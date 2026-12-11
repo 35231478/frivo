@@ -265,8 +265,11 @@ describe("busca e painel de filtros", () => {
     const item = $<HTMLAnchorElement>("[data-menu-acoes] [data-item=lancar-nf]")!;
     expect(txt(item)).toBe("Nota de compra (XML)");
     expect(item.getAttribute("href")).toBe("/estoque/notas?de=contas-pagar");
+    // Sem a permissão de Estoque, o Importar ▾ fica com a planilha de despesas (tests/unit/relatorios-pagar-ui)
     await montarTela({ podeImportarNf: false });
-    expect($("[data-importar]")).toBeNull();
+    await clicar($("[data-importar]"));
+    expect($("[data-menu-acoes] [data-item=lancar-nf]")).toBeNull();
+    expect($("[data-menu-acoes] [data-item=importar-planilha]")).not.toBeNull();
   });
 });
 

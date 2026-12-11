@@ -22,6 +22,7 @@ import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAI
 import { ErroLinha } from "@/lib/importacao/erro-linha";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
+import { carregarContextoDespesas, gravarDespesa } from "@/lib/importacao/despesas-server";
 
 export { PERMISSOES_IMPORTACAO };
 export { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
@@ -211,6 +212,10 @@ export async function carregarContexto(
       await carregarContextoReceitas(empresaId, existentes, refs, mapas);
       break;
     }
+    case "despesas": {
+      await carregarContextoDespesas(empresaId, existentes, refs, mapas);
+      break;
+    }
     case "veiculos": {
       const [vs, ts] = await Promise.all([
         prisma.veiculo.findMany({ where: { empresaId }, select: { id: true, placa: true } }),
@@ -278,7 +283,9 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
     case "contratos":
     case "pmocs":
     // Receitas: a planilha só lança (a lista de Contas a receber tem o Exportar dela)
-    case "receitas": return [];
+    case "receitas":
+    // Despesas: idem (a lista de Contas a pagar tem o Exportar dela)
+    case "despesas": return [];
     case "veiculos": return prisma.veiculo.findMany({
       where: onde(), orderBy: pg ? porId : [{ placa: "asc" }, { id: "asc" }], take,
       select: { id: true, placa: true, modelo: true, marca: true, ano: true, anoModelo: true, tipo: true, combustivel: true, cor: true, chassi: true, renavam: true, quilometragemAtual: true, observacoes: true, responsavel: { select: { cpf: true } } },
@@ -293,7 +300,7 @@ type Delegate = {
 };
 const MODELO: Record<EntidadeImportacao, string> = {
   clientes: "cliente", unidades: "unidade", contatos: "contatoCliente", equipamentos: "equipamento", fornecedores: "fornecedor", servicos: "servico", produtos: "produto",
-  estoque: "produto", colaboradores: "tecnico", veiculos: "veiculo", contratos: "contrato", pmocs: "pmoc", receitas: "contaReceber",
+  estoque: "produto", colaboradores: "tecnico", veiculos: "veiculo", contratos: "contrato", pmocs: "pmoc", receitas: "contaReceber", despesas: "contaPagar",
 };
 const tabela = (e: EntidadeImportacao) => (prisma as unknown as Record<string, Delegate>)[MODELO[e]];
 const semIndefinidos = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -392,7 +399,7 @@ export { ErroLinha };
 type Feito = { r: "criado" | "atualizado" | "igual"; id?: string; extras?: { entidade: string; id: string }[] };
 
 /** O que a gravação fez além de criar/atualizar a linha (vira uma frase no resultado). */
-interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number }
+interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number; despesasPagas: number }
 
 /** Endereço do cliente → a unidade "Principal" (mesmos campos da unidade). */
 function unidadePrincipalDe(c: Record<string, unknown>, empresaId: string, clienteId: string) {
@@ -687,6 +694,13 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
     if (r.recebida) ef.receitasRecebidas++;
     return { r: "criado", id: r.id };
   }
+  // Despesas: só lançam, pelo caminho da Nova despesa (lib/importacao/despesas-server)
+  if (entidade === "despesas") {
+    if (l.status !== "criar") throw new ErroLinha("A planilha só lança despesas novas.");
+    const r = await gravarDespesa(l, dados, empresaId, usuarioId);
+    if (r.paga) ef.despesasPagas++;
+    return { r: "criado", id: r.id };
+  }
   if (entidade === "contratos" || entidade === "pmocs") {
     if (l.status !== "criar") throw new ErroLinha(`A planilha só cadastra ${entidade === "contratos" ? "contratos" : "planos PMOC"} novos.`);
     return entidade === "contratos" ? gravarContrato(dados, empresaId, usuarioId, ef) : gravarPmoc(dados, empresaId, usuarioId);
@@ -726,7 +740,7 @@ export interface ResultadoImportacao {
 export const ENTIDADE_DO_ITEM: Record<EntidadeImportacao, string> = {
   clientes: "clientes", unidades: "unidades", contatos: "contatos", equipamentos: "equipamentos", fornecedores: "fornecedores",
   servicos: "servicos", produtos: "produtos", estoque: "produtos", colaboradores: "colaboradores", veiculos: "veiculos",
-  contratos: "contratos", pmocs: "pmocs", receitas: "receitas",
+  contratos: "contratos", pmocs: "pmocs", receitas: "receitas", despesas: "despesas",
 };
 
 type ItemLote = { entidade: string; registroId: string; acao: "CRIADO" | "ATUALIZADO"; linha: number | null };
@@ -764,7 +778,7 @@ export async function gravarImportacao(
   o: { usuarioId?: string | null; arquivo?: string } = {},
 ): Promise<ResultadoImportacao> {
   const res: ResultadoImportacao = { criados: 0, atualizados: 0, observacoes: [], avisos: [], erros: analise.linhas.filter((l) => l.status === "erro") };
-  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0 };
+  const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0, despesasPagas: 0 };
   const gravar = analise.linhas.filter((l) => l.status !== "erro");
   await reservarCodigos(entidade, gravar, empresaId);
   const itens: ItemLote[] = [];
@@ -778,8 +792,8 @@ export async function gravarImportacao(
     const lote = gravar.slice(i, i + TAMANHO_LOTE);
     // Unidades e contatos: uma linha por vez (o "principal" de um cliente não pode correr em paralelo); contratos
     // também (o número automático e o número digitado não podem disputar o mesmo valor); receitas também (cada uma
-    // espera a numeração CR- da empresa: em paralelo, só ocupariam conexões esperando a mesma trava)
-    const feitos = entidade === "unidades" || entidade === "contatos" || entidade === "contratos" || entidade === "pmocs" || entidade === "receitas"
+    // espera a numeração CR- da empresa: em paralelo, só ocupariam conexões esperando a mesma trava); despesas idem (CP-)
+    const feitos = entidade === "unidades" || entidade === "contatos" || entidade === "contratos" || entidade === "pmocs" || entidade === "receitas" || entidade === "despesas"
       ? await (async () => { const r: PromiseSettledResult<Feito>[] = []; for (const l of lote) r.push(...await Promise.allSettled([gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null, o.arquivo)])); return r; })()
       : await Promise.allSettled(lote.map((l) => gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null, o.arquivo)));
     feitos.forEach((f, k) => {
@@ -808,6 +822,8 @@ export async function gravarImportacao(
     res.observacoes.push(`${ef.contratosSuspensos === 1 ? "1 contrato ativo entrou SUSPENSO" : `${ef.contratosSuspensos} contratos ativos entraram SUSPENSOS`}: faturamento automático, NFS-e, boleto, recorrência de OS, renovação automática e reajuste estão desligados. Revise cada um e ative pela tela do contrato — só então a cobrança começa.`);
   if (ef.receitasRecebidas)
     res.observacoes.push(`${ef.receitasRecebidas === 1 ? "1 receita entrou recebida" : `${ef.receitasRecebidas} receitas entraram recebidas`}, com o recebimento na data da planilha (sem e-mail de confirmação ao cliente).`);
+  if (ef.despesasPagas)
+    res.observacoes.push(`${ef.despesasPagas === 1 ? "1 despesa entrou paga" : `${ef.despesasPagas} despesas entraram pagas`}, com o pagamento na data da planilha.`);
   if (ef.unidadesPrincipais)
     res.observacoes.push(`${ef.unidadesPrincipais} ${ef.unidadesPrincipais === 1 ? "cliente ganhou" : "clientes ganharam"} a unidade “Principal” com o endereço do cadastro.`);
   if (cargosCriados.length)
