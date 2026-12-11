@@ -183,45 +183,43 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
     try { if (await conferirBoletoNoBanco(conta.id)) router.refresh(); } finally { setBaixando(false); }
   }
 
-  // Cada item numa linha, alinhado à esquerda (o "Enviar cobrança por WhatsApp" não quebra)
-  const linha = "whitespace-nowrap text-left";
   const menu = (
     <div className="flex items-center justify-end gap-1">
-      <MenuAcoes ocupado={baixando} largura="w-72">
+      <MenuAcoes ocupado={baixando} largura="min-w-72">
         {(f) => (
           <>
             {/* Os do Conta Azul, na ordem dele */}
             {(!quitada || boletoEmitido) && (
-              <ItemMenu icone={FileText} onClick={() => { f(); abrirBoleto(); }} id="boleto" className={linha}>Acessar cobrança</ItemMenu>
+              <ItemMenu icone={FileText} onClick={() => { f(); abrirBoleto(); }} id="boleto">Acessar cobrança</ItemMenu>
             )}
-            {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf" className={linha}>Download do boleto</ItemMenu>}
-            {!quitada && conta.whatsapp && <ItemMenu icone={MessageSquare} onClick={() => { f(); setModal("whatsapp"); }} id="cobrar-whatsapp" className={linha}>Enviar cobrança por WhatsApp</ItemMenu>}
-            {!quitada && conta.email && <ItemMenu icone={Mail} onClick={() => { f(); setModal("email"); }} id="cobrar-email" className={linha}>Enviar cobrança por e-mail</ItemMenu>}
+            {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Download do boleto</ItemMenu>}
+            {!quitada && conta.whatsapp && <ItemMenu icone={MessageSquare} onClick={() => { f(); setModal("whatsapp"); }} id="cobrar-whatsapp">Enviar cobrança por WhatsApp</ItemMenu>}
+            {!quitada && conta.email && <ItemMenu icone={Mail} onClick={() => { f(); setModal("email"); }} id="cobrar-email">Enviar cobrança por e-mail</ItemMenu>}
             {conta.status !== "CANCELADO" && conta.status !== "RECEBIDO" && (
-              <ItemMenu icone={Ban} onClick={() => { f(); setModal("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar" className={linha}>Cancelar cobrança</ItemMenu>
+              <ItemMenu icone={Ban} onClick={() => { f(); setModal("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar cobrança</ItemMenu>
             )}
-            {!quitada && <ItemMenu icone={CheckCircle2} onClick={() => { f(); setModal("receber"); }} desabilitado={!!naoReceber} motivo={naoReceber} id="receber" className={linha}>Informar recebimento</ItemMenu>}
-            <ItemMenu icone={Pencil} onClick={() => { f(); setModal("editar"); }} id="editar" className={linha}>{ehParcela ? "Editar parcela" : "Editar"}</ItemMenu>
+            {!quitada && <ItemMenu icone={CheckCircle2} onClick={() => { f(); setModal("receber"); }} desabilitado={!!naoReceber} motivo={naoReceber} id="receber">Informar recebimento</ItemMenu>}
+            <ItemMenu icone={Pencil} onClick={() => { f(); setModal("editar"); }} id="editar">{ehParcela ? "Editar parcela" : "Editar"}</ItemMenu>
             {!quitada && conta.status !== "PARCELADO" && (
-              <ItemMenu icone={TrendingDown} onClick={() => { f(); setPerdaDoEditar(false); setModal("perda"); }} desabilitado={!!naoPerda} motivo={naoPerda} id="perda" className={linha}>Marcar como perda</ItemMenu>
+              <ItemMenu icone={TrendingDown} onClick={() => { f(); setPerdaDoEditar(false); setModal("perda"); }} desabilitado={!!naoPerda} motivo={naoPerda} id="perda">Marcar como perda</ItemMenu>
             )}
-            <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes" className={linha}>{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
+            <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
             {ehParcela && onAbrirConta && (
-              <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento" className={linha}>Ver detalhes do lançamento</ItemMenu>
+              <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
             )}
-            <ItemMenu icone={Trash2} onClick={() => { f(); setModal("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir" className={linha}>{ehParcela ? "Excluir parcela" : "Excluir"}</ItemMenu>
+            <ItemMenu icone={Trash2} onClick={() => { f(); setModal("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">{ehParcela ? "Excluir parcela" : "Excluir"}</ItemMenu>
             {!quitada && conta.status !== "PARCELADO" && (
-              <ItemMenu icone={Handshake} onClick={() => { f(); setModal("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar" className={linha}>Renegociar</ItemMenu>
+              <ItemMenu icone={Handshake} onClick={() => { f(); setModal("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar">Renegociar</ItemMenu>
             )}
             {/* Os que só o Frivo tem, depois */}
             <SeparadorMenu />
-            {!quitada && <ItemMenu icone={Split} onClick={() => { f(); setModal("parcelar"); }} desabilitado={!!naoParcelar} motivo={naoParcelar} id="parcelar" className={linha}>Parcelar</ItemMenu>}
-            {temEstorno && <ItemMenu icone={Undo2} onClick={() => { f(); setModal("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar" className={linha}>Estornar recebimento</ItemMenu>}
+            {!quitada && <ItemMenu icone={Split} onClick={() => { f(); setModal("parcelar"); }} desabilitado={!!naoParcelar} motivo={naoParcelar} id="parcelar">Parcelar</ItemMenu>}
+            {temEstorno && <ItemMenu icone={Undo2} onClick={() => { f(); setModal("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>}
             {podeDesfazer && (
-              <ItemMenu icone={Unlink} onClick={() => { f(); setModal("desfazerReneg"); }} desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao" className={linha}>Desfazer renegociação</ItemMenu>
+              <ItemMenu icone={Unlink} onClick={() => { f(); setModal("desfazerReneg"); }} desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao">Desfazer renegociação</ItemMenu>
             )}
-            {boletoEmitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); conferirNoBanco(); }} id="boleto-conferir" className={linha}>Conferir boleto no banco</ItemMenu>}
-            <ItemMenu icone={Receipt} href={`/financeiro/contas-receber/${conta.id}/recibo`} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo" className={linha}>Emitir recibo (PDF)</ItemMenu>
+            {boletoEmitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); conferirNoBanco(); }} id="boleto-conferir">Conferir boleto no banco</ItemMenu>}
+            <ItemMenu icone={Receipt} href={`/financeiro/contas-receber/${conta.id}/recibo`} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo">Emitir recibo (PDF)</ItemMenu>
           </>
         )}
       </MenuAcoes>

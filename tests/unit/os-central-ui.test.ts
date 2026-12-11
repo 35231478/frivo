@@ -940,7 +940,7 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     expect(frase()).toContain("aguardando o cliente confirmar");
     expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("pedir-aceite");
     await clicar($("[data-acao-principal='pedir-aceite'] [data-enviar-aceite]"));
-    expect(chamadas.find((c) => c.metodo === "POST")).toMatchObject({ url: "/api/ordens/os1/aceite/enviar" });
+    expect(chamadas.find((c) => c.metodo === "POST" && !c.url.endsWith("/resumo"))).toMatchObject({ url: "/api/ordens/os1/aceite/enviar" });
     await clicar($("[data-mais-aceite]"));
     expect(doMenu("[data-mais-enviar-aceite]")?.textContent).toContain("Último pedido em 29/10/2026");
     await clicar(doMenu("[data-mais-copiar-aceite]"));

@@ -153,7 +153,7 @@ function ExtratoTela(p: ExtratoViewProps) {
     const id = idTransferencia(l);
     if (id) {
       return (
-        <MenuAcoes rotulo="Ações da transferência" largura="w-56">
+        <MenuAcoes rotulo="Ações da transferência" largura="min-w-56">
           {(fechar) => (
             <>
               <ItemMenu id="editar-transferencia" icone={Pencil} onClick={() => { fechar(); setTransferencia(id); }}>Editar transferência</ItemMenu>
@@ -170,13 +170,13 @@ function ExtratoTela(p: ExtratoViewProps) {
     if (!acoes.length || !conta) {
       if (!l.conciliada) return null;
       return (
-        <MenuAcoes rotulo="Ações do lançamento" largura="w-56">
+        <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
           {(fechar) => <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); void desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
         </MenuAcoes>
       );
     }
     return (
-      <MenuAcoes rotulo="Ações do lançamento" largura="w-56">
+      <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
         {(fechar) => (
           <>
             {href && <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); router.push(href); }}>Editar lançamento</ItemMenu>}
@@ -223,7 +223,7 @@ function ExtratoTela(p: ExtratoViewProps) {
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
-          <MenuAcoes rotulo="Relatórios" largura="w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
             {() => <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>}
           </MenuAcoes>

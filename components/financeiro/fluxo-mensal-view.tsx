@@ -93,7 +93,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
 
       <div className="card overflow-hidden">
         <div className="flex items-center justify-end px-3 py-2 border-b border-surface-border">
-          <MenuAcoes rotulo="Expandir ou recolher" largura="w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={botao}
             gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
             {(fechar) => (
               <>

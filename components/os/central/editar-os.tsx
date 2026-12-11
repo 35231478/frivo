@@ -23,7 +23,7 @@ import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 /** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
-const CAMPOS = ["responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes", "quantidadePrevista"] as const;
+const CAMPOS = ["responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes", "quantidadePrevista", "tipoOsId"] as const;
 type Campo = (typeof CAMPOS)[number];
 
 /**
@@ -57,6 +57,7 @@ const DICA_PRAZO = "Até que dia a OS precisa estar concluída. Depois dele, a O
 const DICA_AGENDA_PELAS_VISITAS = "Esta OS tem visitas agendadas: o dia dela acompanha a última visita. Mude pela visita (na agenda ou no painel de Atividades da OS).";
 const DICA_AGENDA_ENCERRADA = "OS concluída ou cancelada não é reagendada.";
 const DICA_TIPO = "O tipo de serviço da visita (ou das atividades da OS). Muda no painel de Atividades da OS.";
+const DICA_TIPO_OS = "O tipo da OS, como no Field. A atividade nova já vem com ele; cada atividade pode ter o seu.";
 const DICA_PREVISTO = "Quantos equipamentos a OS deve atender. A OS gerada do orçamento já vem com o número dele (Configurações › Ordens de serviço). Diferente dos vinculados, a OS e o relatório avisam, como em \"Previstos 16, vinculados 15\". Vazio: não compara.";
 
 const diaMes = (iso: string) => isoParaBr(iso).slice(0, 5);
@@ -118,6 +119,7 @@ export function EditarOs({
   onReagendado?: (v: { atividadeId: string; data: string; hora: string }) => void;
 }) {
   const [usuarios, setUsuarios] = useState<{ id: string; nome: string }[]>([]);
+  const [tiposOs, setTiposOs] = useState<{ id: string; nome: string; ativo?: boolean }[]>([]);
   const [salvando, setSalvando] = useState(false);
   // ERRO NO CAMPO: cada erro no campo dele (dia/hora, descrição); a faixa no alto da gaveta é o resumo
   const erros = useErrosDoFormulario();
@@ -128,6 +130,8 @@ export function EditarOs({
     descricao: os.descricao ?? "",
     observacoes: os.observacoes ?? "",
     quantidadePrevista: os.quantidadePrevista == null ? "" : String(os.quantidadePrevista),
+    // OS igual ao Field (parte 7): o Tipo de OS da própria OS
+    tipoOsId: os.tipoOsId ?? os.tipoOs?.id ?? "",
   });
   const agendaInicial = () => (visita ? { dia: visita.data, hora: visita.hora } : { dia: soData(os.previsaoConclusao), hora: soHora(os.previsaoConclusao) });
   const [form, setForm] = useState<Record<Campo, string>>(inicial);
@@ -154,6 +158,11 @@ export function EditarOs({
     if (!aberto || somenteLeitura || usuarios.length) return;
     fetch("/api/usuarios", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l) => setUsuarios(Array.isArray(l) ? l : [])).catch(() => {});
   }, [aberto, somenteLeitura, usuarios.length]);
+  // Parte 7: os tipos de OS da empresa (só na OS; na visita o tipo é o da atividade)
+  useEffect(() => {
+    if (!aberto || somenteLeitura || visita || tiposOs.length) return;
+    fetch("/api/tipos-os", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l) => setTiposOs(Array.isArray(l) ? l : [])).catch(() => {});
+  }, [aberto, somenteLeitura, visita, tiposOs.length]);
   // As sugestões (horário e prazo) para o dia que está no campo — só leitura no servidor; nada é gravado
   useEffect(() => {
     if (!aberto || somenteLeitura || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) { setSugestoes(SEM_SUGESTAO); return; }
@@ -342,11 +351,25 @@ export function EditarOs({
           )}
         </div>
 
-        {/* 7. Tipo (só mostra) */}
-        <div className="text-sm" data-tipo-os>
-          <Rotulo texto="Tipo de serviço" dica={DICA_TIPO} />
-          <p className={tipos.length ? "text-ink" : "text-ink-muted"}>{tipos.length ? tipos.join(", ") : "Sem tipo definido"}</p>
-        </div>
+        {/* 7. Tipo: na visita, o da atividade (só mostra); na OS, o Tipo de OS da própria OS (parte 7), como no Field */}
+        {visita ? (
+          <div className="text-sm" data-tipo-os>
+            <Rotulo texto="Tipo de serviço" dica={DICA_TIPO} />
+            <p className={tipos.length ? "text-ink" : "text-ink-muted"}>{tipos.length ? tipos.join(", ") : "Sem tipo definido"}</p>
+          </div>
+        ) : (
+          <div className="text-sm" data-tipo-os>
+            <FormField label="Tipo de OS" dica={DICA_TIPO_OS}>
+              <Select value={form.tipoOsId} onChange={(e) => upd("tipoOsId", e.target.value)} disabled={travado} aria-label="Tipo de OS" data-tipo-os-campo>
+                <option value="">Sem tipo</option>
+                {[...tiposOs.filter((t) => t.ativo !== false || t.id === form.tipoOsId),
+                  ...(os.tipoOs && !tiposOs.some((t) => t.id === os.tipoOs.id) ? [os.tipoOs] : [])]
+                  .map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              </Select>
+            </FormField>
+            {tipos.length > 0 && <p className="mt-1 text-xs text-ink-muted" data-tipos-atividades>Nas atividades: {tipos.join(", ")}</p>}
+          </div>
+        )}
 
         {/* 8. Observações */}
         <FormField label="Observações">

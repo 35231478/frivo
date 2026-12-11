@@ -64,10 +64,12 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
       </header>
 
       {/* ── Resultado (linha curta no topo) ── */}
-      {ve("resultado") && d.resultado.texto && (
+      {ve("resultado") && (d.resultado.texto || d.resumoOs) && (
         <section className="mt-4 rounded-lg border border-acento/20 bg-acento-claro px-4 py-3" data-secao="resultado">
           <p className="text-[11px] uppercase tracking-wider font-semibold text-primary-700">Resumo</p>
-          <p className="text-sm text-ink mt-0.5">{d.resultado.texto}</p>
+          {/* Parte 7: o Resumo da OS (IA ou à mão), como no Field; a contagem fica embaixo */}
+          {d.resumoOs && <p className="text-sm text-ink mt-0.5 whitespace-pre-wrap" data-resumo-os-relatorio>{d.resumoOs}</p>}
+          {d.resultado.texto && <p className={d.resumoOs ? "text-xs text-ink-muted mt-1.5" : "text-sm text-ink mt-0.5"}>{d.resultado.texto}</p>}
         </section>
       )}
 

@@ -3,16 +3,17 @@
 /**
  * EDITAR ATIVIDADE IGUAL AO FIELD (docs/os-field/igual-ao-field.md, parte 2). Toma o lugar da Geral (no lugar das
  * abas, "‹ Geral › Editar atividade"), em duas colunas:
- *  - "Informações gerais": Situação *, Duração estimada, Data * e Hora do agendamento, Observação da atividade (com o
- *    contador), Data e Hora de início e de conclusão ("Ajuste se necessário") e a Descrição da conclusão. Do Frivo,
- *    recolhido no fim, "Mais campos": título, tipo de OS e prazo;
+ *  - "Informações gerais": Situação * e Classificação (parte 7), Duração estimada, Data * e Hora do agendamento,
+ *    Observação da atividade (com o contador), Data e Hora de início e de conclusão ("Ajuste se necessário"), a
+ *    Descrição da conclusão e, no pé, o "Visualizado em" (parte 7). Do Frivo, recolhido no fim, "Mais campos": título,
+ *    tipo de OS e prazo;
  *  - "Atribuição de equipe": quem executa (a equipe, o responsável, os outros colaboradores e o veículo) e
  *    "Salvar e continuar".
  * Salva num PUT só (a mesma rota de antes, que confere as permissões, as travas da conclusão e os horários).
  */
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, AlertTriangle } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, AlertTriangle, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -26,6 +27,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { chaveDiaCivil } from "@/lib/os/prazos";
 import { CONCLUSAO_MAX, OBSERVACAO_MAX, textoContador } from "@/lib/os/ficha/editar-atividade";
+import { CLASSIFICACAO_NOME_MAX, nomeDoCadastro, textoVisualizado } from "@/lib/os/ficha/dados-novos-field";
 import { cn } from "@/lib/utils";
 
 const SITUACOES = [
@@ -69,12 +71,18 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
   const opcoesExecucao = useOpcoesExecucao();
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   useEffect(() => { fetch("/api/tipos-os").then((r) => r.json()).then((l) => setTiposOs(Array.isArray(l) ? l : [])).catch(() => {}); }, []);
+  // Parte 7: a Classificação (lista da empresa); a de agora entra mesmo se foi desativada
+  const [classificacoes, setClassificacoes] = useState<{ id: string; nome: string }[]>([]);
+  useEffect(() => { fetch("/api/classificacoes-atividade").then((r) => r.json()).then((l) => setClassificacoes(Array.isArray(l) ? l : [])).catch(() => {}); }, []);
+  const [novaClassificacao, setNovaClassificacao] = useState<string | null>(null);
+  const [criandoClassificacao, setCriandoClassificacao] = useState(false);
 
   const [f, setF] = useState({
     status: a.status as string,
     titulo: a.titulo ?? "", tipoOsId: a.tipoOs?.id ?? a.tipoOsId ?? "", prazo: a.prazo ? chaveDiaCivil(a.prazo) : "",
     duracaoMin: a.duracaoMin ? String(a.duracaoMin) : "", dataAgendada: iso(a.dataAgendada), observacao: a.observacao ?? "",
     iniciadaEm: iso(a.iniciadaEm), concluidaEm: iso(a.concluidaEm), relatorioConclusao: a.relatorioConclusao ?? "",
+    classificacaoId: a.classificacao?.id ?? a.classificacaoId ?? "",
   });
   const [execucao, setExecucao] = useState<ValorExecucao>(() => valorExecucaoDaAtividade(a));
   const [maisCampos, setMaisCampos] = useState(false);
@@ -83,6 +91,21 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const mudar = (parcial: Partial<typeof f>) => setF((x) => ({ ...x, ...parcial }));
+
+  async function criarClassificacao() {
+    const nome = nomeDoCadastro(novaClassificacao);
+    if (!nome) return;
+    setCriandoClassificacao(true); setErro("");
+    try {
+      const r = await fetch("/api/classificacoes-atividade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.classificacao) { setErro(d.erro ?? "Não foi possível criar a classificação."); return; }
+      setClassificacoes((l) => [...l, d.classificacao].sort((x, y) => x.nome.localeCompare(y.nome)));
+      mudar({ classificacaoId: d.classificacao.id });
+      setNovaClassificacao(null);
+    } catch { setErro("Erro de conexão."); } finally { setCriandoClassificacao(false); }
+  }
+  const opcoesClassificacao = [...classificacoes, ...(a.classificacao && !classificacoes.some((c) => c.id === a.classificacao.id) ? [a.classificacao] : [])];
 
   const iniciada = f.status === "EM_ANDAMENTO" || f.status === "CONCLUIDA";
   const concluida = f.status === "CONCLUIDA";
@@ -97,6 +120,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
         titulo: f.titulo.trim(), tipoOsId: f.tipoOsId, ...corpoExecucao(execucao),
         dataAgendada: f.dataAgendada, prazo: f.prazo, duracaoMin: f.duracaoMin ? Number(f.duracaoMin) : null, observacao: f.observacao,
       };
+      if (f.classificacaoId !== (a.classificacao?.id ?? a.classificacaoId ?? "")) corpo.classificacaoId = f.classificacaoId || null;
       if (f.status !== a.status && podeStatus) corpo.status = f.status;
       // os horários e a conclusão só vão quando a situação tem (a API confere de novo)
       if (iniciada && f.iniciadaEm !== iso(a.iniciadaEm)) corpo.iniciadaEm = f.iniciadaEm || null;
@@ -118,13 +142,31 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
               {SITUACOES.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
             </Select>
           </FormField>
+          <FormField label="Classificação">
+            {novaClassificacao === null ? (
+              <Select value={f.classificacaoId} onChange={(e) => (e.target.value === "__nova__" ? setNovaClassificacao("") : mudar({ classificacaoId: e.target.value }))}
+                disabled={!podeEditar} aria-label="Classificação" data-classificacao-atividade>
+                <option value="">Sem classificação</option>
+                {opcoesClassificacao.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                {podeEditar && <option value="__nova__">+ Nova classificação</option>}
+              </Select>
+            ) : (
+              <div className="flex gap-2" data-nova-classificacao>
+                <Input value={novaClassificacao} onChange={(e) => setNovaClassificacao(e.target.value.slice(0, CLASSIFICACAO_NOME_MAX))} placeholder="Nome da classificação" aria-label="Nome da nova classificação" autoFocus />
+                <Button type="button" variant="secondary" onClick={() => setNovaClassificacao(null)}>Cancelar</Button>
+                <Button type="button" loading={criandoClassificacao} disabled={!nomeDoCadastro(novaClassificacao)} onClick={() => void criarClassificacao()} data-criar-classificacao>Criar</Button>
+              </div>
+            )}
+          </FormField>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Duração estimada (minutos)">
             <Input type="number" min={0} value={f.duracaoMin} onChange={(e) => mudar({ duracaoMin: e.target.value })} aria-label="Duração estimada" />
           </FormField>
+          <FormField label="Data e hora do agendamento" required>
+            <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora agendada" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
+          </FormField>
         </div>
-        <FormField label="Data e hora do agendamento" required>
-          <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora agendada" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
-        </FormField>
         <FormField label="Observação da atividade">
           <Textarea value={f.observacao} onChange={(e) => mudar({ observacao: e.target.value.slice(0, OBSERVACAO_MAX) })} rows={3} aria-label="Observação da atividade" />
           <p className="text-right text-xs text-ink-subtle mt-1" data-contador-observacao>{textoContador(f.observacao, OBSERVACAO_MAX)}</p>
@@ -168,6 +210,10 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
             </FormField>
           </div>
         </div>
+        {/* Parte 7: no pé, como no Field, quando o colaborador abriu a atividade no app pela primeira vez */}
+        <p className="flex items-center gap-1.5 text-xs text-ink-muted border-t border-surface-linha pt-3" data-visualizado-em={a.visualizadaEm ? "sim" : "nao"}>
+          <Eye className="w-3.5 h-3.5" aria-hidden /> {textoVisualizado(a.visualizadaEm)}
+        </p>
       </Cartao>
 
       <div className="space-y-4">

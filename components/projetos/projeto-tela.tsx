@@ -134,7 +134,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
               <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo={false} nome={`${projeto.numero} — ${projeto.titulo}`} entidade="obra" feminino variante="botao" />
             )}
             {(podeEditar || (projeto.ativo && pode("projetos", "excluir"))) && (
-              <MenuAcoes rotulo="Mais ações da obra" largura="w-64" dadosGatilho={{ "data-menu-mais": "" }}
+              <MenuAcoes rotulo="Mais ações da obra" largura="min-w-64" dadosGatilho={{ "data-menu-mais": "" }}
                 classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
                 gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
                 {(fechar) => (

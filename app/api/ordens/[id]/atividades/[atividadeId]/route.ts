@@ -50,7 +50,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Parte 2 do "igual ao Field": o escritório ajusta o início e a conclusão ("Ajuste se necessário") e escreve a
   // descrição da conclusão, como no Editar atividade do Field
   const { iniciadaEm, concluidaEm, relatorioConclusao } = body;
-  const editandoDados = [titulo, tipoOsId, tecnicoId, dataAgendada, duracaoMin, observacao, def, veiculoPedido, prazo, iniciadaEm, concluidaEm, relatorioConclusao].some((v) => v !== undefined);
+  // Parte 7: a Classificação (lista da empresa; "" ou null tira)
+  const classificacaoId: string | null | undefined = body.classificacaoId === undefined ? undefined : (body.classificacaoId || null);
+  const editandoDados = [titulo, tipoOsId, tecnicoId, dataAgendada, duracaoMin, observacao, def, veiculoPedido, prazo, iniciadaEm, concluidaEm, relatorioConclusao, classificacaoId].some((v) => v !== undefined);
   if (editandoDados) {
     if (!pode(session.user!.permissoes, "ordens", "editar", session.user!.role))
       return NextResponse.json({ erro: "Sem permissão para editar a atividade" }, { status: 403 });
@@ -61,6 +63,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // Tipo de OS e técnico precisam ser da mesma empresa
     if (tipoOsId && !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } })))
       return NextResponse.json({ erro: "Tipo de OS inválido." }, { status: 400 });
+    if (classificacaoId && (typeof classificacaoId !== "string" || !(await prisma.classificacaoAtividade.findFirst({ where: { id: classificacaoId, empresaId }, select: { id: true } }))))
+      return NextResponse.json({ erro: "Classificação inválida." }, { status: 400 });
   }
   // Quem executa (o responsável vira o tecnico_id; os demais, atividade_tecnicos). Ao salvar a
   // composição ela é OBRIGATÓRIA — mudar só o status (execução em campo) segue sem exigir nada,
@@ -121,6 +125,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (status !== undefined) Object.assign(data, { status }, marcaDeConclusao(existente.status, status), marcaDeInicio(existente.status, status));
   if (titulo !== undefined) data.titulo = titulo;
   if (tipoOsId !== undefined) data.tipoOsId = tipoOsId || null;
+  if (classificacaoId !== undefined) data.classificacaoId = classificacaoId;
   if (veiculoId !== undefined) data.veiculoId = veiculoId;
   if (dataAgendada !== undefined) data.dataAgendada = dataAgendada ? new Date(dataAgendada) : null;
   // A hora mudou (não só o dia): a visita passa a ter hora marcada — deixa de ser "sem horário". Mudar só o
@@ -143,7 +148,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (data.dataAgendada !== undefined) agendarPush(() => notificarReagendamento(empresaId, atividadeId, existente.dataAgendada));
     return tx.atividadeOs.findUniqueOrThrow({
       where: { id: atividadeId },
-      include: { tipoOs: { select: { id: true, nome: true, cor: true } }, ...INCLUDE_TECNICOS_ATIVIDADE, respostas: { include: { campo: true } } },
+      include: { tipoOs: { select: { id: true, nome: true, cor: true } }, classificacao: { select: { id: true, nome: true } }, ...INCLUDE_TECNICOS_ATIVIDADE, respostas: { include: { campo: true } } },
     });
   });
   const mudouEquipe = !!tecnicos && (
@@ -155,6 +160,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const mudou = [
       titulo !== undefined && titulo !== existente.titulo && "título",
       tipoOsId !== undefined && (tipoOsId || null) !== existente.tipoOsId && "tipo de OS",
+      classificacaoId !== undefined && classificacaoId !== existente.classificacaoId && "classificação",
       mudouEquipe && "técnicos/equipe",
       veiculoId !== undefined && veiculoId !== existente.veiculoId && "veículo",
       dataAgendada !== undefined && "data agendada",
@@ -172,6 +178,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
           : campo === "prazo" ? diaNoHistorico(v as Date | null)
           : v === null || v === undefined || v === "" ? "vazio" : String(v),
       );
+      // Parte 7: a Classificação, pelo nome (antes e depois)
+      if (classificacaoId !== undefined && classificacaoId !== existente.classificacaoId) {
+        const anterior = existente.classificacaoId ? await prisma.classificacaoAtividade.findFirst({ where: { id: existente.classificacaoId, empresaId }, select: { nome: true } }) : null;
+        mudancas.push({ campo: "Classificação", antes: anterior?.nome ?? "vazio", depois: atualizado.classificacao?.nome ?? "vazio" });
+      }
       await prisma.osHistorico.create({
         data: {
           ordemServicoId: id, usuarioId: session.user!.id, acao: "Atividade editada", detalhes: `"${atualizado.titulo}": ${mudou.join(", ")}`,
