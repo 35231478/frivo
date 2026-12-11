@@ -41,6 +41,36 @@ PR da lista (parte C1). Prints: `prints/cadastros/c-antes-lista-1366.png`, `c-de
 **Arquivados:** no Frivo o cliente arquivado é o inativo de sempre (`ativo = false`): sai da lista padrão e volta pelo
 filtro Arquivados; nada é apagado.
 
+## Clientes: o cliente aberto
+
+PR do painel (parte C2). Prints: `prints/cadastros/c-antes-ficha-1366.png`, `c-depois-ficha-geral-1366.png` e
+`c-depois-ficha-atendimento-1366.png`.
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Abrir o cliente | Clicar no cliente abre por cima da lista, encostado à direita | Igual: o nome, a linha da tabela, o cartão do celular e o lápis abrem o painel por cima da lista, que fica montada (filtros, página e rolagem). No celular, a tela toda | Sim (`clientes-painel-field`) |
+| Link direto `/clientes/<id>` | — | Abre o mesmo painel, com a lista por baixo | Sim |
+| X do topo | Fecha e volta à lista | Igual: volta à lista como estava (com os filtros) | Sim |
+| Esc | — | Fecha, como o X, se não há janela, menu ou campo com o foco (a mesma regra da OS) | Sim |
+| Voltar do navegador | Volta | Volta à lista | Sim |
+| Clicar fora | — | Não fecha (como a OS): só o X e o Esc | Sim |
+| Topo | Lápis, nome, "Atualizado dd/mm/aaaa hh:mm"; Exportar, Arquivar e X | Nome e "Atualizado dd/mm/aaaa hh:mm" (a última gravação do cadastro); Exportar, Arquivar e X. Do Frivo, no mesmo lugar: a linha com razão social, documento e cidade, os sinais (média, inadimplente, contrato), "Novo ▾" (OS, orçamento, contrato) e Editar | Sim |
+| Exportar | Exporta o cliente | Abre a impressão da ficha (salvar em PDF ou imprimir) | Sim |
+| Arquivar | Arquiva | Pergunta e arquiva: o cliente sai da lista e volta pelo filtro Arquivados; nada é apagado. Arquivado, o botão vira "Desarquivar". Arquivar com `clientes.excluir`, desarquivar com `clientes.editar` | Sim |
+| Abas | Geral, Atendimento, Modelos, Anexos (n), Campos customizados, Histórico | Geral, Atendimento, Anexos (n, também 0), Histórico e, do Frivo, Portal e Comunicação. **Modelos** e **Campos customizados** sem par | Sim |
+| Link antigo `?aba=enderecos` | — | Abre a Geral (os locais estão nela) | Sim |
+| Geral › Dados do cliente | Imagem (Trocar imagem, excluir), Etiquetas, Nome, CPF/CNPJ, Observações, editáveis ali | Imagem (Enviar, Trocar, Excluir gravam na hora), Nome, CPF/CNPJ e Observações. **Diferença:** no Field os campos se editam ali; no Frivo o lápis "Editar" abre o cadastro completo no mesmo painel (ele confere CNPJ, inscrição estadual e endereço juntos). Etiquetas: parte C4 | Sim |
+| Geral › Dados da localização | Locais com Principal, endereço e lápis; Nova localização | Os locais (o mesmo gerenciador da antiga aba Locais): Principal, endereço, copiar, compartilhar, mapa, laudos, lápis e "Novo endereço" | Sim |
+| Contatos (coluna da direita) | "Contatos (n)", Adicionar contato, lista | "Contatos (n)", a lista e "Novo contato" (o gerenciador de sempre: principal, cargo, telefone, e-mail, inativar) | Sim |
+| Geral (só o Frivo) | — | Depois dos blocos do Field: Próxima manutenção (retorno programado) e os outros dados do cadastro (identificação, endereço principal, fiscal, comercial, cobrança, obras entregues) | Sim |
+| Atendimento | Linha do tempo por dia: avatar, "Atividade concluída", hora, Responsável, Tipo de atendimento, Ordem de serviço e o link | Igual ("Linha do tempo"): as atividades das OS do cliente por dia, da mais nova para a mais antiga, com a situação (agendada, em andamento, concluída, cancelada), a hora ("sem horário" quando não tem), o responsável, o tipo e a OS; o link abre a OS. Só leitura. Do Frivo, ao lado: "Ordens de serviço" (a lista das OS com período, busca e Nova OS) e as conversas do WhatsApp. Rota `GET /api/clientes/[id]/atendimentos` | Sim |
+| Anexos | Anexos do cliente | Os anexos de sempre (ver, enviar, excluir conforme a permissão) | Sim |
+| Histórico | Quem mudou o quê, de e para | Parte C3 | — |
+| Editar | — (edita ali) | Abre a edição no mesmo painel, com a lista por baixo; Salvar e Cancelar voltam à ficha no painel. Aberto por link direto, a edição esconde a ficha enquanto está aberta | Sim |
+| Novo cliente (do alto da lista) | Abre o cadastro | Abre no lugar da lista, sem painel | Sim |
+
 ## Sem par no Frivo (cadastros)
 
-- **Customizados** (campos customizados do cliente): o Frivo não tem esse cadastro.
+- **Customizados** (campos customizados do cliente) e a aba **Campos customizados**: o Frivo não tem esse cadastro.
+- Aba **Modelos** (o estilo dos links públicos da OS e do orçamento por cliente): o Frivo tem um só modelo de relatório
+  por empresa (Configurações › Impressão da OS).
