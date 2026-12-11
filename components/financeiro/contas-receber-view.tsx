@@ -44,6 +44,7 @@ import {
 } from "@/lib/financeiro/lista-receber";
 import { textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
 
@@ -372,9 +373,10 @@ function ContasReceberCorpo({
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
-                // O link baixa o PDF (a página fica); o clique fecha o menu. Depois, a página dos relatórios, como no
-                // Conta Azul (a "Análise de inadimplentes" de lá, a primeira, o Frivo não tem)
+                // Na ordem do Conta Azul: a Análise de inadimplentes, a Relação (o link baixa o PDF, a página fica; o
+                // clique fecha o menu) e a página dos relatórios
                 <>
+                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
                   <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                 </>
@@ -395,6 +397,7 @@ function ContasReceberCorpo({
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
+                  <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
                   <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeCobrar && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Importar por planilha</ItemMenu>}

@@ -237,6 +237,15 @@ const TELAS = {
       await favoritar(page, "fluxo-mensal");
       await page.locator('[data-aba="favoritos"]').click(); await page.waitForTimeout(500);
     } }],
+  // Análise de inadimplentes (decisão 2): o Relatórios ▾ do receber com ela primeiro, e a análise com o cliente que mais
+  // deve aberto
+  "receber-relatorios-inadimplentes": [{ nome: "receber-relatorios-inadimplentes", rota: "/financeiro/contas-receber", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(600); } }],
+  "relatorio-inadimplentes": [{ nome: "relatorio-inadimplentes", rota: "/financeiro/relatorios/inadimplentes", larguras: [1366],
+    antes: async (page) => {
+      const abrir = page.locator("[data-abrir-cliente]");
+      if (await abrir.count()) { await abrir.first().click(); await page.waitForTimeout(500); }
+    } }],
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
 };
