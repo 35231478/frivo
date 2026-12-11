@@ -514,6 +514,31 @@ duas colunas com padrão 0).
 | Editar lançamento | `detalhe-receber-editar-1366.png` | `detalhe-receber-editar-390.png` |
 | Mais ▾ | `detalhe-receber-editar-mais-1366.png` | `detalhe-receber-editar-mais-390.png` |
 
+## Correção do PR B2: máscara de moeda no Editar do receber
+
+O campo **Valor** do Editar lançamento (PR B2) era um campo de número do navegador: sem "R$", com ponto nos centavos
+e sem o milhar. Agora é o `InputDinheiro`, o campo de dinheiro do resto do sistema (o do Informar e o da despesa):
+"R$" na frente, vírgula nos centavos e o milhar com ponto ao sair do campo ("1850,5" vira "1.850,50").
+
+Na mesma revisão, os outros dois campos de dinheiro de `conta-receber-acoes.tsx` que tinham o mesmo defeito:
+- **Valor recebido**, no "Desmarcar perda › O cliente pagou";
+- **Desconto (R$)**, no "Gerar boleto".
+
+### O que cada clique faz (correção)
+
+| Onde | Clique | O que acontece |
+|---|---|---|
+| Editar lançamento | Campo Valor | Aceita "1850,5", "1.850,50" ou "1850.50"; ao sair, mostra "1.850,50"; Salvar manda 1850.5. Travado com boleto emitido, como antes |
+| Desmarcar perda › O cliente pagou | Campo Valor recebido | Vem com o perdido ("600,00"); a mesma máscara; mais que o perdido trava, menos avisa o que continua em aberto |
+| Gerar boleto | Campo Desconto (R$) | A mesma máscara; vazio = sem desconto |
+
+### Prints (correção)
+
+| Tela | 1366 | 390 |
+|---|---|---|
+| Antes (PR B2) | `detalhe-receber-editar-1366.png` | `detalhe-receber-editar-390.png` |
+| Depois | `detalhe-receber-valor-editar-1366.png` | `detalhe-receber-valor-editar-390.png` |
+
 ## Como ficou (PR C — Contas a pagar)
 
 ### O que mudou
