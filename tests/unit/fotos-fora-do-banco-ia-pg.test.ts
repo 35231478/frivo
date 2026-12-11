@@ -25,7 +25,9 @@ describe.skipIf(!URL_PG)("Fotos fora do banco (b) — a IA lê só as fotos que 
    * lista que traga o conteúdo (como antes: 8 anexos e 12 fotos numa consulta) conta como "lista".
    */
   const leituras = () => {
-    const de = (tabela: string, coluna: string) => consultas.filter((q) => q.includes(`"${tabela}"."${coluna}"`));
+    // só leitura (SELECT): o log do Prisma chega assíncrono, e o INSERT ... RETURNING do preparo (que devolve a coluna)
+    // pode chegar depois de zerar a contagem, com a máquina carregada; ele não é foto lida
+    const de = (tabela: string, coluna: string) => consultas.filter((q) => /^\s*SELECT\b/i.test(q) && q.includes(`"${tabela}"."${coluna}"`));
     const umaLinha = (tabela: string) => (q: string) => q.includes(`"${tabela}"."id" = $`);
     const anexos = de("os_anexos", "conteudo"), fotos = de("fotos_atendimento", "url");
     return {
