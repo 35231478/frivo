@@ -11,7 +11,8 @@ import { etiquetaDaLinha, pessoaDaLinha, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EX
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { BarraFiltros, FiltroBusca, inputFiltro } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro } from "@/components/listagem/barra-filtros";
+import { InputData } from "@/components/ui/input-data";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
@@ -41,7 +42,11 @@ export type LinhaExtratoTela = Pick<LinhaExtrato,
   "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "numero" | "descricao" | "nome" | "parcela"
   | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId">;
 
-export interface FiltrosExtratoTela { q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string; conciliacao?: string }
+export interface FiltrosExtratoTela {
+  q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string; conciliacao?: string;
+  /** Baixa (de / até), Valor em aberto e Valor pago/recebido (de / até): lib/financeiro/extrato (PARAMS_FAIXA_EXTRATO) */
+  baixaDe?: string; baixaAte?: string; abertoMin?: string; abertoMax?: string; pagoMin?: string; pagoMax?: string;
+}
 
 interface Opcao { id: string; nome: string; ativo: boolean }
 
@@ -235,7 +240,21 @@ function ExtratoTela(p: ExtratoViewProps) {
       etiqueta={etiquetaDaLinha(l)} />
   );
 
-  const comFiltro = !!(filtros.q || filtros.card || filtros.categoria || filtros.centro || filtros.pessoa || filtros.situacao || filtros.tipo || filtros.conciliacao);
+  const comFiltro = !!(filtros.q || filtros.card || filtros.categoria || filtros.centro || filtros.pessoa || filtros.situacao || filtros.tipo || filtros.conciliacao
+    || filtros.baixaDe || filtros.baixaAte || filtros.abertoMin || filtros.abertoMax || filtros.pagoMin || filtros.pagoMax);
+  // De / até de uma data (a Baixa) e de um valor (Valor em aberto, Valor pago/recebido), cada ponta no seu parâmetro
+  const datas = (de: "baixaDe", ate: "baixaAte", rotulo: string) => (
+    <div className="flex gap-2" data-filtro={de}>
+      <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
+      <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
+    </div>
+  );
+  const valores = (min: "abertoMin" | "pagoMin", max: "abertoMax" | "pagoMax", rotulo: string) => (
+    <div className="flex gap-2" data-filtro={min}>
+      <FiltroTextoUrl param={min} navegar={navegar} tipo="number" placeholder="0,00" rotulo={`${rotulo}: de`} />
+      <FiltroTextoUrl param={max} navegar={navegar} tipo="number" placeholder="0,00" rotulo={`${rotulo}: até`} />
+    </div>
+  );
   const Vazio = () => (
     <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
       <p className="text-sm font-medium text-ink">{comFiltro ? "Nenhum lançamento com estes filtros" : "Nenhum lançamento no período"}</p>
@@ -285,6 +304,8 @@ function ExtratoTela(p: ExtratoViewProps) {
         campos={travada ? undefined : <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />}
         navegar={navegar}
         filtros={[
+          // Em ordem alfabética, como os do Conta Azul (Baixa, Categoria… Tipo, Valor em aberto, Valor pago/recebido)
+          { id: "baixa", label: "Baixa", params: ["baixaDe", "baixaAte"], render: () => datas("baixaDe", "baixaAte", "Baixa") },
           { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
             <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
               opcoes={categorias.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
@@ -315,6 +336,8 @@ function ExtratoTela(p: ExtratoViewProps) {
               {(Object.keys(ROTULO_TIPO_EXTRATO) as (keyof typeof ROTULO_TIPO_EXTRATO)[]).map((t) => <option key={t} value={t}>{ROTULO_TIPO_EXTRATO[t]}</option>)}
             </select>
           ) },
+          { id: "aberto", label: "Valor em aberto", params: ["abertoMin", "abertoMax"], render: () => valores("abertoMin", "abertoMax", "Valor em aberto") },
+          { id: "pago", label: "Valor pago/recebido", params: ["pagoMin", "pagoMax"], render: () => valores("pagoMin", "pagoMax", "Valor pago/recebido") },
         ]}
       />
 

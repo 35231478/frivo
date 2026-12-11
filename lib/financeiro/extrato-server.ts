@@ -11,15 +11,16 @@ import { ehTransferencia, movimentosRealizados } from "@/lib/financeiro/moviment
 import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
 import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
 import {
-  contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, PAGAR_EM_ABERTO, RECEBER_EM_ABERTO,
+  contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, RECEBER_EM_ABERTO,
   type ContaDoExtrato, type Extrato, type FiltrosExtrato,
 } from "@/lib/financeiro/extrato";
 
 /** Os parâmetros da URL que filtram a lista (o período e a conta escolhem as linhas e o saldo) */
-export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo", "conciliacao"] as const;
+export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo", "conciliacao", ...PARAMS_FAIXA_EXTRATO] as const;
 
 export const filtrosDaUrl = (sp: ParamsUrl): FiltrosExtrato => ({
   busca: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), situacao: um(sp.situacao), tipo: um(sp.tipo), pessoa: um(sp.pessoa), conciliacao: um(sp.conciliacao),
+  ...Object.fromEntries(PARAMS_FAIXA_EXTRATO.map((k) => [k, um(sp[k])])),
 });
 
 export interface ExtratoDaEmpresa extends Extrato {

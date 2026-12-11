@@ -106,7 +106,10 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
         }))}
         totais={e.totais}
         periodo={periodo}
-        filtros={{ q: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), situacao: um(sp.situacao), tipo: um(sp.tipo), conciliacao: um(sp.conciliacao) }}
+        filtros={{
+          q: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), situacao: um(sp.situacao), tipo: um(sp.tipo), conciliacao: um(sp.conciliacao),
+          baixaDe: um(sp.baixaDe), baixaAte: um(sp.baixaAte), abertoMin: um(sp.abertoMin), abertoMax: um(sp.abertoMax), pagoMin: um(sp.pagoMin), pagoMax: um(sp.pagoMax),
+        }}
         contas={[]}
         escolhidas={[...e.escolhidas]}
         categorias={categorias} centros={centros} pessoas={e.pessoas}

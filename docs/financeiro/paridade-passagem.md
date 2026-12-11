@@ -26,7 +26,20 @@ Vale a partir de 12/12 e passa por cima do que este documento e os outros da pas
 Todos no master: #742 (detalhe do pagar), #743 (desconto e multa no pagamento; o SQL
 `2027-05-28_pagamento_multa_desconto.sql` já está em produção), #744 (Editar empilhado no pagar), #745 (máscara de
 moeda no Editar do receber), #747 (a despesa abre o painel no Extrato e na Competência), #748 (varredura do Fluxo e
-do Extrato) e #749 (as seis Ações em lote do CA no Extrato). Nenhum PR aberto desta frente.
+do Extrato) e #749 (as seis Ações em lote do CA no Extrato). Na terceira sessão (12/12), #755 (a página
+Relatórios financeiros, item 15) também entrou.
+
+Abertos na terceira sessão (12/12), um PR pequeno por assunto, todos sem SQL. Cada um mexe nesta passagem; ao
+juntar, ficam os dois lados.
+- #756: Importar ▾ por planilha no Extrato e na Competência (item 3).
+- #759: os 12 Mais filtros do CA e o Renegociar no lote do Contas a receber (item 12).
+- #760: o erro de hidratação do cartão da Competência (item 9).
+- #762: Extrato, Mais filtros Baixa, Valor em aberto e Valor pago/recebido (item 1, parte 1).
+
+**Próximo passo:** item 1, parte 2, com o item 2. Levar até a linha do Extrato a forma de pagamento, a
+recorrência, a origem, a data de cadastro, a previsão, o vencimento original e o agendado. Depois vêm os 7
+filtros e as 3 colunas que faltam. Em seguida, o item 13: o pagar com "Data do lançamento" pela competência,
+como o receber em #759.
 
 ## O que falta contra o Conta Azul
 
@@ -34,9 +47,12 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 ### Extrato
 
-1. **Mais filtros: faltam 10 dos 16 do CA.** São Baixa, Forma de pagamento, Origem do lançamento, Previsão de
-   pagamento/recebimento, Recorrência, Situação do agendamento, Valor em aberto, Valor pago/recebido, Vencimento
-   original e Data de cadastro.
+1. **Mais filtros: faltam 7 dos 16 do CA.** São Forma de pagamento, Origem do lançamento, Previsão de
+   pagamento/recebimento, Recorrência, Situação do agendamento, Vencimento original e Data de cadastro.
+   - ✅ Feitos (PR dos filtros do Extrato, parte 1): **Baixa** (`baixaDe`/`baixaAte`: só as realizadas, pelo dia),
+     **Valor em aberto** (`abertoMin`/`abertoMax`: só as em aberto) e **Valor pago/recebido** (`pagoMin`/`pagoMax`:
+     só as realizadas). A transferência fica de fora dos três. Os 9 estão em ordem alfabética, como os do CA
+     (`PARAMS_FAIXA_EXTRATO` e `linhaPassa` em `lib/financeiro/extrato.ts`).
    - Fazer: um item por filtro no `filtros={[...]}` da `BarraFiltros`, cada um com o seu parâmetro na URL, e o teste
      de cada um em `linhaPassa`.
    - Onde: `components/financeiro/extrato-view.tsx` (o `filtros={[` da BarraFiltros); `lib/financeiro/extrato.ts`
