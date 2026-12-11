@@ -100,6 +100,23 @@ Os três saem da master e não mexem nos mesmos arquivos.
 - Com os cinco relatórios do item 7 e a varredura, a sexta rodada fecha o pedido. O que sobra contra o CA está em
   "O que falta contra o Conta Azul", abaixo.
 
+**Sétima rodada (11/12, pedido do Edione: depois do #795, um PR por item, da master; a passagem só no fim):**
+- #801: **Nova receita e Nova despesa no desenho do CA** (prints a11 e a12 de 11/12, fora do repositório).
+  - A primeira linha junta contraparte, Data de competência, Descrição e Valor. O Pedido de compra fica logo abaixo
+    do fornecedor.
+  - A chave "Habilitar rateio" abre a segunda linha, antes de Categoria, Centro de custo e Código de referência.
+  - "Repetir lançamento?" fica no alto do cartão da Condição de pagamento.
+  - Parcelamento (À vista, 1x, 2x…), Condição de pagamento, as abas e o rodapé já batiam.
+  - Conferir ao vivo: o conteúdo do Salvar ▾ do CA (o a11 e o a12 não o mostram aberto). Hoje ele tem Salvar e
+    clonar e Salvar e nova em branco.
+  - Prints: `antes-`/`depois-nova-despesa`, `nova-despesa-condicao` e `nova-receita`, só em 1366.
+- **A sessão parou aqui pelo limite de contexto.** Os próximos, nesta ordem, um PR cada, da master:
+  1. a Relação de contas a receber/pagar em PDF e o Imprimir, conferidos contra o CA (itens 12 e 13);
+  2. o resto dos itens 12 e 13 ("O que falta contra o Conta Azul", abaixo): no receber, as colunas, a ordenação e
+     o fim do menu de lote depois de "Alterar conta"; no pagar, o Editar no lote, a Nova despesa ▾ e o Importar.
+- Os prints do CA desta sessão (a01 a d03) estão só nesta conversa, fora do repositório: o a11 e o a12 são a Nova
+  despesa (o formulário e o Parcelamento aberto).
+
 **Prints do CA de 11/12 (referência, não entram no repo) e o que decidiram:**
 - Item 5: o Extrato do CA só mostra Pago, Recebido, Transferido e Em Aberto (e não havia linha agendada em
   dezembro): **fica "Em aberto"**.
