@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, ReceiptText } from "lucide-react";
 import { formatarMoeda } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { Dica } from "@/components/ui/dica";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { PAGAMENTO_ESCRITORIO, type StatusDespesa } from "@/lib/tecnico/despesas";
 import type { DespesaEscritorio } from "@/lib/execucao/despesas";
+import { AdicionarDespesa, type AtividadeDaDespesa } from "@/components/os/ficha/adicionar-despesa";
 
 const TOM: Record<StatusDespesa, TomStatus> = { PENDENTE: "atencao", APROVADA: "ok", RECUSADA: "atrasado" };
 const ROTULO: Record<StatusDespesa, string> = { PENDENTE: "A aprovar", APROVADA: "Aprovada", RECUSADA: "Recusada" };
@@ -15,8 +16,9 @@ const ROTULO: Record<StatusDespesa, string> = { PENDENTE: "A aprovar", APROVADA:
 /**
  * A aba DESPESAS da OS (como no Field): a lista das despesas de campo desta OS e "Adicionar despesa"; sem nenhuma, o
  * vazio do Field (o 0, "Nenhuma despesa adicionada." e o texto curto). O custo da OS soma só as aprovadas.
- * Por enquanto quem lança é o técnico, no app (com a foto do cupom): o botão fica desabilitado com o motivo, e lançar
- * pelo escritório está nas pendências (docs/os-field/cliques.md).
+ * "Adicionar despesa" abre a janela do Field (components/os/ficha/adicionar-despesa.tsx): o escritório lança em nome do
+ * colaborador e a despesa entra "a aprovar", como a do app. Sem permissão de editar a OS, ou com a OS cancelada, o
+ * botão fica desabilitado com o motivo.
  */
 /**
  * O que a despesa virou no financeiro (nativo): paga pelo colaborador e aprovada → conta a pagar de reembolso, criada
@@ -31,33 +33,58 @@ export function noFinanceiro(d: Pick<DespesaEscritorio, "status" | "pagamento" |
   return d.pagamento === "PROPRIO" ? "Aprovada: reembolso sem conta ligada." : "Paga pela empresa: entra no custo da OS.";
 }
 
-export const MOTIVO_SEM_DESPESA_ESCRITORIO = "Por enquanto, a despesa é lançada pelo técnico, no app, com a foto do cupom.";
-export function DespesasCampoOs({ osId }: { osId: string }) {
+/** Por que "Adicionar despesa" está desabilitado (null = pode lançar) */
+export function motivoSemAdicionarDespesa(o: { podeEditar: boolean; cancelada: boolean; atividades: number }): string | null {
+  if (!o.podeEditar) return "Lançar despesa pede a permissão de editar ordens de serviço.";
+  if (o.cancelada) return "A OS está cancelada: reabra antes de lançar despesa.";
+  if (!o.atividades) return "Crie uma atividade na OS antes: a despesa fica ligada a ela.";
+  return null;
+}
+export function DespesasCampoOs({ osId, atividades = [], podeEditar = false, cancelada = false, onContagem }: {
+  osId: string; atividades?: AtividadeDaDespesa[]; podeEditar?: boolean; cancelada?: boolean;
+  /** O número de despesas, para o selo da aba acompanhar (a lançada aqui conta na hora) */
+  onContagem?: (n: number) => void;
+}) {
   const [lista, setLista] = useState<DespesaEscritorio[] | null>(null);
+  const [aberta, setAberta] = useState(false);
+  const [versao, setVersao] = useState(0);
+  const contagem = useRef(onContagem);
+  contagem.current = onContagem;
+  const motivo = motivoSemAdicionarDespesa({ podeEditar, cancelada, atividades: atividades.length });
   useEffect(() => {
     let vivo = true;
     fetch(`/api/ordens/${osId}/despesas-campo`, { cache: "no-store" })
       .then(async (r) => (r.ok ? (await r.json())?.despesas : null))
-      .then((l) => { if (vivo) setLista(Array.isArray(l) ? l : []); }, () => { if (vivo) setLista([]); });
+      .then((l) => {
+        if (!vivo) return;
+        setLista(Array.isArray(l) ? l : []);
+        if (Array.isArray(l)) contagem.current?.(l.length);
+      }, () => { if (vivo) setLista([]); });
     return () => { vivo = false; };
-  }, [osId]);
+  }, [osId, versao]);
   if (lista === null) return <p className="text-sm text-ink-muted py-6 text-center" aria-busy="true">Carregando as despesas…</p>;
-  const botao = (
-    <span title={MOTIVO_SEM_DESPESA_ESCRITORIO} className="inline-flex">
-      <button type="button" disabled aria-disabled="true" aria-label={`Adicionar despesa: ${MOTIVO_SEM_DESPESA_ESCRITORIO}`} data-adicionar-despesa
+  const botao = motivo ? (
+    <span title={motivo} className="inline-flex">
+      <button type="button" disabled aria-disabled="true" aria-label={`Adicionar despesa: ${motivo}`} data-adicionar-despesa
         className="btn-secondary inline-flex items-center gap-1.5 px-3 opacity-60 cursor-not-allowed">
         Adicionar despesa <Plus className="w-4 h-4" aria-hidden />
       </button>
     </span>
+  ) : (
+    <button type="button" onClick={() => setAberta(true)} data-adicionar-despesa className="btn-primary inline-flex items-center gap-1.5 px-3">
+      Adicionar despesa <Plus className="w-4 h-4" aria-hidden />
+    </button>
   );
+  const janela = aberta && <AdicionarDespesa osId={osId} atividades={atividades} onFechar={() => setAberta(false)} onLancada={() => setVersao((v) => v + 1)} />;
   if (!lista.length) return (
     <section className="rounded-card bg-white border border-surface-border p-4" data-despesas-vazio>
       <div className="flex flex-col items-center text-center gap-2 py-8">
         <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
         <p className="text-sm font-medium text-ink">Nenhuma despesa adicionada.</p>
-        <p className="text-xs text-ink-muted">As despesas de campo desta OS aparecem aqui. {MOTIVO_SEM_DESPESA_ESCRITORIO}</p>
+        <p className="text-xs text-ink-muted">As despesas de campo desta OS aparecem aqui: as lançadas pelo técnico, no app, e as lançadas pelo escritório.</p>
         <div className="mt-2">{botao}</div>
       </div>
+      {janela}
     </section>
   );
   const custo = Math.round(lista.filter((d) => d.status === "APROVADA").reduce((t, d) => t + d.valor, 0) * 100) / 100;
@@ -66,7 +93,7 @@ export function DespesasCampoOs({ osId }: { osId: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-semibold text-ink inline-flex items-center gap-2">
           <ReceiptText className="w-4 h-4 text-ink-muted" /> Despesas de campo
-          <Dica rotulo="Despesas de campo" texto="Lançadas pelo técnico no app, com foto do cupom. O custo da OS soma só as aprovadas." />
+          <Dica rotulo="Despesas de campo" texto="Lançadas pelo técnico no app ou pelo escritório, aqui. O custo da OS soma só as aprovadas." />
         </h3>
         <span className="text-sm text-ink-muted ml-auto">Custo aprovado <span className="font-bold text-ink tabular-nums" data-custo-despesas>{formatarMoeda(custo)}</span></span>
         {botao}
@@ -83,6 +110,7 @@ export function DespesasCampoOs({ osId }: { osId: string }) {
         ))}
       </ul>
       <Link href={`/financeiro/despesas-campo?os=${osId}`} className="text-sm text-acento hover:underline" data-abrir-despesas-os>Abrir no financeiro</Link>
+      {janela}
     </section>
   );
 }

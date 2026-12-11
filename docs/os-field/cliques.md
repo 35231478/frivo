@@ -158,14 +158,17 @@ Separar, usar e devolver material (nos blocos de baixo) recarrega a lista de cim
 |---|---|---|---|
 | Lista | As despesas da OS | Igual, com a situação (a aprovar, aprovada, recusada) e o custo aprovado | Sim |
 | Vazio | O 0, "Nenhuma despesa adicionada." e o botão | Igual (corrigido nesta parte: antes a aba ficava em branco) | Sim |
-| Adicionar despesa | Lança a despesa | Desabilitado, com o motivo: quem lança é o técnico, no app, com a foto do cupom (pendência 1) | Não, ainda |
+| Adicionar despesa | Janela com Atividade, Tipo, Colaborador, Valor, Observação e Comprovante | Igual, mais o Dia e Quem pagou (é isso que diz o que ela vira no financeiro). Com uma atividade só, ela e o responsável já vêm escolhidos; trocar a atividade traz o colaborador dela. O botão Adicionar diz o que falta. O comprovante segue a política da empresa (o padrão exige a foto do cupom). A despesa entra "A aprovar", a lista e o número da aba se atualizam. Desabilitado, com o motivo, sem a permissão de editar OS, com a OS cancelada ou sem atividade | Sim (`os-despesa-escritorio-ui`, `os-despesa-escritorio-pg`, conferido no navegador em 11/12) |
+| Despesa lançada pelo escritório, no app | — | O colaborador vê, marcada "Lançada pelo escritório", mas não corrige, não exclui nem reenvia (quem corrige é o escritório) | Sim (`os-despesa-escritorio-pg`) |
 | Linha da despesa (Frivo) | — | Diz o que ela virou no financeiro: "Reembolso na conta a pagar n · a pagar/paga", "Paga pela empresa: entra no custo da OS", ou o que acontece ao aprovar | Sim |
 | Abrir no financeiro | — | Leva a Financeiro › Despesas de campo já filtrado por esta OS (aprovar, recusar, ver o reembolso) | Sim |
 
 **Ligação com o financeiro (nativo), conferida no banco real** (`app-campo-leva2-despesas-pg`): a despesa do bolso do
 colaborador, ao ser aprovada, vira sozinha **uma** conta a pagar de reembolso (dois cliques não geram duas), no dia da
 regra da empresa; a paga pela empresa (cartão ou dinheiro) só entra no custo da OS, sem conta a pagar, porque o
-dinheiro já saiu. Quem aprova é o escritório, em Despesas de campo.
+dinheiro já saiu. Quem aprova é o escritório, em Despesas de campo. A despesa lançada pelo escritório na OS segue
+exatamente esse caminho (entra "a aprovar"; nada vai ao financeiro no lançamento): o comportamento da paga pela
+empresa não mudou e continua à espera da resposta do Edione.
 
 ## Anexos
 
@@ -187,9 +190,8 @@ dinheiro já saiu. Quem aprova é o escritório, em Despesas de campo.
 
 ## Pendências (entram no plano, nada fica sem ação na tela)
 
-1. **Lançar despesa pelo escritório.** Hoje só o técnico lança, no app. O botão aparece desabilitado com o motivo.
-   Para ligar: a tela de lançamento (categoria, valor, data, colaborador, pagamento e o cupom), com a aprovação e o
-   custo da OS do mesmo jeito que a despesa do app, sem lançamento duplicado no financeiro.
+1. ~~**Lançar despesa pelo escritório.**~~ Feito em 11/12 (parte 10): "Adicionar despesa" na aba Despesas, com a
+   aprovação e o custo da OS do mesmo jeito que a despesa do app, sem lançamento no financeiro antes da aprovação.
 2. **Esc no menu Mais opções.** O menu fecha ao clicar fora; o Esc só fecha com o foco dentro dele. O ajuste é no
    componente do menu, que fica em `components/ui` (fora do que esta sessão pode mexer).
 3. **"Visualizado em" gravado pelo app.** A coluna existe (parte 7) e a tela mostra. Gravar a primeira abertura da
