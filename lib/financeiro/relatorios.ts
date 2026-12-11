@@ -13,6 +13,39 @@ import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 /** A página (o item "Relatórios financeiros" dos menus Relatórios ▾ e o menu lateral) */
 export const URL_RELATORIOS = "/financeiro/relatorios";
 
+/**
+ * O nome do item da relação nos menus Relatórios ▾ do Contas a pagar, do Contas a receber e da Visão de competência,
+ * igual ao do Conta Azul (prints de 11/12). O PDF continua com o título do lado ("Relação de contas a pagar"…).
+ */
+export const ROTULO_RELACAO_MENU = "Relação de contas a receber/pagar";
+
+/**
+ * Relatórios ▾ › "Relação de contas a receber/pagar" da Visão de competência: o PDF da relação do lado escolhido, com as
+ * contas cuja data do lançamento (a competência, ou o vencimento sem ela) cai no período da tela, sem o período de
+ * vencimento das listas (`periodo=todos`). Sem dias (todo o período), a relação inteira.
+ */
+export function hrefRelacaoDaCompetencia(lado: "receber" | "pagar", dias?: { de?: string | null; ate?: string | null } | null): string {
+  const q = new URLSearchParams({ periodo: "todos" });
+  if (dias?.de) q.set("lancDe", dias.de);
+  if (dias?.ate) q.set("lancAte", dias.ate);
+  return `/api/contas-${lado}/relatorios/relacao?${q.toString()}`;
+}
+
+/**
+ * Relatórios ▾ › "Gráfico de despesas por categoria" do Contas a pagar: a Análise por categorias no período da lista,
+ * pelo previsto (as contas pelo vencimento, como a lista), aberta nas despesas. Só o período passa: os demais filtros
+ * da lista não existem na análise.
+ */
+export function hrefGraficoDespesas(params: { get(k: string): string | null } | null): string {
+  const q = new URLSearchParams();
+  for (const k of ["mes", "de", "ate", "periodo"]) {
+    const v = params?.get(k);
+    if (v) q.set(k, v);
+  }
+  q.set("lado", "previsto");
+  return `/financeiro/fluxo-caixa/categorias?${q.toString()}#despesas`;
+}
+
 /** Como o clique abre o relatório: a tela no lugar, a impressão numa aba nova ou o PDF baixado */
 export type ModoRelatorio = "pagina" | "aba" | "baixar";
 

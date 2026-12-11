@@ -2,7 +2,7 @@
 /**
  * Contas a receber, PR 8 (proposta, Parte 4), num DOM de verdade:
  *  - topo: Relatórios ▾, Importar ▾ (PR 9), Exportar e Imprimir, na ordem do Conta Azul;
- *  - Relatórios ▾ abre com "Relação de contas a receber", que baixa o PDF com a query atual (sem a gaveta e a página);
+ *  - Relatórios ▾ abre com "Relação de contas a receber/pagar" (o nome do Conta Azul), que baixa o PDF com a query atual (sem a gaveta e a página);
  *  - Imprimir chama window.print; o CSS de impressão esconde os botões, a barra de filtros, a seleção, as caixas de
  *    marcar, as ações da linha, os cartões e a paginação, e mostra o filtro em texto;
  *  - no celular, os três ficam no "Mais opções".
@@ -89,7 +89,7 @@ describe("topo: Relatórios ▾, Exportar e Imprimir", () => {
     await clicar($("[data-relatorios]"));
     const itens = $$("[data-menu-acoes] [data-item]");
     // Depois da relação, a página dos relatórios, como no Conta Azul (docs/financeiro/relatorios.md)
-    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["relacao", "Relação de contas a receber"], ["relatorios-financeiros", "Relatórios financeiros"]]);
+    expect(itens.map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"]]);
     expect(itens[1].getAttribute("href")).toBe("/financeiro/relatorios");
     const link = itens[0] as HTMLAnchorElement;
     expect(link.tagName).toBe("A");
@@ -160,7 +160,7 @@ describe("celular", () => {
     await tela();
     await clicar($("[data-menu-topo-celular] [data-acao=menu]"));
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
-      ["relacao", "Relação de contas a receber"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
+      ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
     ]);
     expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/api/contas-receber/relatorios/relacao?periodo=todos&origem=CONTRATO");
     await clicar($("[data-menu-acoes] [data-item=imprimir]"));
