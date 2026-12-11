@@ -1,0 +1,54 @@
+/**
+ * OPERACIONAL › ATIVIDADES (op01, op02): a consulta da lista e da planilha. A regra pura está em lib/atividades/lista.
+ */
+import { prisma } from "@/lib/prisma";
+import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
+import { janela, lerPaginacao, paginaValida, type ParamsUrl } from "@/lib/listagem";
+import { linhaAtividade, orderByAtividades, whereAtividades, type LinhaAtividade } from "@/lib/atividades/lista";
+
+export const SELECT_ATIVIDADE_LISTA = {
+  id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, arquivadaEm: true,
+  tecnico: { select: { nome: true, avatar: true } },
+  tipoOs: { select: { nome: true } },
+  ordemServico: {
+    select: {
+      id: true, numero: true, chamadoNumero: true,
+      cliente: { select: { nome: true, nomeFantasia: true } },
+      unidade: { select: { nome: true, logradouro: true, numero: true, cidade: true, estado: true } },
+    },
+  },
+} as const;
+
+export interface OpcoesAtividades { clientes: { value: string; label: string }[]; colaboradores: { value: string; label: string }[] }
+
+export async function carregarAtividades(empresaId: string, sp: ParamsUrl, agora: Date, quem: QuemVe | null | undefined): Promise<{
+  linhas: LinhaAtividade[]; total: number; pagina: number; porPagina: number; opcoes: OpcoesAtividades;
+}> {
+  const where = whereAtividades(empresaId, sp, agora, filtroOrdens(quem));
+  const orderBy = orderByAtividades(sp);
+  const { pagina: pedida, porPagina } = lerPaginacao(sp);
+  const daPagina = (p: number) => prisma.atividadeOs.findMany({ where, orderBy, select: SELECT_ATIVIDADE_LISTA, ...janela(p, porPagina) });
+
+  const [total, paginaPedida, clientes, colaboradores] = await Promise.all([
+    prisma.atividadeOs.count({ where }),
+    daPagina(pedida),
+    prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
+    prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+  ]);
+  const pagina = paginaValida(pedida, porPagina, total);
+  const atividades = pagina === pedida ? paginaPedida : await daPagina(pagina);
+  return {
+    linhas: atividades.map(linhaAtividade), total, pagina, porPagina,
+    opcoes: {
+      clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
+      colaboradores: colaboradores.map((u) => ({ value: u.id, label: u.nome })),
+    },
+  };
+}
+
+/** A planilha: as mesmas linhas, com os mesmos filtros e a mesma ordem (até 5000) */
+export async function atividadesParaPlanilha(empresaId: string, sp: ParamsUrl, agora: Date, quem: QuemVe | null | undefined): Promise<LinhaAtividade[]> {
+  const where = whereAtividades(empresaId, sp, agora, filtroOrdens(quem));
+  const atividades = await prisma.atividadeOs.findMany({ where, orderBy: orderByAtividades(sp), select: SELECT_ATIVIDADE_LISTA, take: 5000 });
+  return atividades.map(linhaAtividade);
+}
