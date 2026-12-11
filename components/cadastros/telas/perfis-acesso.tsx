@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/avisos";
 import { CadastroPadrao, salvarCadastro } from "@/components/cadastros/cadastro-padrao";
 import { EditorPerfil } from "@/components/cadastros/editores/editor-perfil";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { StatusPill } from "@/components/ui/status-pill";
 import { TIPOS_PERFIL_LABEL } from "@/lib/permissoes";
 
 /** Perfis de acesso no padrão: inativar/reativar (nunca apaga), impacto antes de inativar, duplicar. */
@@ -18,6 +19,7 @@ export function PerfisAcessoTela() {
     <CadastroPadrao
       entidade="perfis-acesso"
       Editor={EditorPerfil}
+      atualizar
       ajuda="Permissões de cada perfil. Inativar um perfil remove o acesso de quem o utiliza; os afetados são listados antes da confirmação."
       aviso={erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
       celula={(col, p) => {
@@ -29,6 +31,10 @@ export function PerfisAcessoTela() {
           </span>
         );
         if (col === "tipo") return TIPOS_PERFIL_LABEL[p.tipo] ?? p.tipo;
+        if (col === "descricao") return p.descricao ? <span className="block truncate" title={p.descricao}>{p.descricao}</span> : "—";
+        if (col === "situacao") return (
+          <StatusPill tom={p.ativo ? "ok" : "previsto"} tamanho="sm" data-situacao-perfil={p.ativo ? "ativo" : "inativo"}>{p.ativo ? "Ativo" : "Inativo"}</StatusPill>
+        );
         if (col === "uso") {
           const u = p._count?.usuarios ?? 0, c = p._count?.colaboradores ?? 0;
           return u + c ? `${u} usuário(s) · ${c} colaborador(es)` : "—";

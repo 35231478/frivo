@@ -19,7 +19,7 @@ import { Stamp, AlertTriangle,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
-  History,
+  History, ShieldCheck,
   Target,
   BarChart3,
 } from "lucide-react";
@@ -131,6 +131,9 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Equipes", icone: UsersRound, itens: [
           { href: "/colaboradores", icone: HardHat, label: "Colaboradores" },
+          // Grupos de permissões do Field (q04): a lista em página inteira, junto dos colaboradores. Quem pode listar o
+          // cadastro (Configurações › Visualizar ou Equipes › Gerenciar, lib/cadastros/registro.ts) vê o item
+          { href: "/perfis-acesso", icone: ShieldCheck, label: "Perfis de acesso", qualquer: [["configuracoes", "visualizar"], ["equipes", "gerenciar"]] },
           // Admissão digital: dado sensível de pessoa, permissão própria (não é "ver equipes")
           { href: "/admissoes", icone: UserPlus, label: "Admissões", modulo: "admissao", acao: "gerenciar", somenteAcao: true },
           // Anotações 01/12 (C): "Equipes" saiu do menu — as equipes abrem na gaveta da tela de Colaboradores
