@@ -200,15 +200,18 @@ export function DadosDaOs({ os, central, onAtualizado }: { os: any; central: Pic
 }
 
 /** O que só o Frivo tem, recolhido no fim da coluna (o Field não tem): um título, o resumo numa linha e o conteúdo */
-export function RecolhidoFrivo({ titulo, resumo, children, dados, abertoInicial = false }: {
+export function RecolhidoFrivo({ titulo, resumo, children, dados, abertoInicial = false, abrirVez = 0 }: {
   titulo: string; resumo?: ReactNode; children: ReactNode;
   /** vira data-recolhido="…" (o que os testes e os links procuram) */
   dados?: string;
   /** aberto ao montar e sempre que passar a true (o link dos prazos abre "Mais informações") */
   abertoInicial?: boolean;
+  /** cada vez que muda (maior que 0), abre de novo, mesmo que tenha sido fechado (um botão de fora que leva até aqui) */
+  abrirVez?: number;
 }) {
   const [aberto, setAberto] = useState(abertoInicial);
   useEffect(() => { if (abertoInicial) setAberto(true); }, [abertoInicial]);
+  useEffect(() => { if (abrirVez) setAberto(true); }, [abrirVez]);
   return (
     <section className="bg-white rounded-card border border-surface-border shadow-card" data-recolhido={dados} data-aberto={aberto ? "" : undefined}>
       <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}
