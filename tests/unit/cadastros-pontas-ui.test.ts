@@ -96,16 +96,17 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
       expect($('button[title="Mudar status do cliente"]')).toBeNull();
       await clicar($('[data-inativar-registro="inativar"]'));
       const d = $('[role="dialog"]')!;
-      expect(txt(d)).toContain("Inativar cliente Mercado do Zé?");
-      expect(txt(d)).toContain("Tem certeza? O cliente sai das listas e seletores; nada é apagado e pode ser reativado depois.");
+      // Como no Field, o botão se chama Arquivar (o inativo de sempre: sai da lista e volta pelo filtro Arquivados)
+      expect(txt(d)).toContain("Arquivar cliente Mercado do Zé?");
+      expect(txt(d)).toContain("O cliente sai da lista e volta pelo filtro Arquivados. Nada é apagado: as OS, os contratos e o histórico continuam.");
       expect(txt($("[data-avisos]"))).toContain("Tem 1 contrato ativo (CT-L4-001)");
       // o modal vai para o <body> (portal): dentro do cabeçalho com desfoque da ficha, ele ficava preso
       // ao cabeçalho e cortado pela barra do topo (visto no navegador real)
       expect(caixa.contains(d)).toBe(false);
       expect(d.parentElement).toBe(document.body);
-      await clicar(botao("Sim, inativar"));
+      await clicar(botao("Sim, arquivar"));
       expect(gravacoes()).toEqual([{ url: "/api/clientes/cl1", metodo: "DELETE", corpo: { motivo: "" } }]);
-      expect(await toasts()).toEqual([["Cliente inativado.", "sucesso"]]);
+      expect(await toasts()).toEqual([["Cliente arquivado.", "sucesso"]]);
       expect(status()).toBe("Inativo");
       expect(nav.refresh).toHaveBeenCalled();
       // e o mesmo botão agora reativa
@@ -123,8 +124,8 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
     await ficha(true, montarPermissoes({ clientes: ["visualizar", "editar"] }), { ...CLIENTE, ativo: false });
     expect(status()).toBe("Inativo");
     await clicar($('[data-inativar-registro="reativar"]'));
-    expect(txt($('[role="dialog"]'))).toContain("Reativar cliente Mercado do Zé?");
-    await clicar(botao("Reativar", $('[role="dialog"]')!));
+    expect(txt($('[role="dialog"]'))).toContain("Desarquivar cliente Mercado do Zé?");
+    await clicar(botao("Desarquivar", $('[role="dialog"]')!));
     expect(gravacoes()).toEqual([{ url: "/api/clientes/cl1", metodo: "PATCH", corpo: { ativo: true } }]);
     expect(status()).toBe("Ativo");
     await act(async () => root?.unmount()); caixa.remove();
@@ -137,7 +138,7 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
     respostas["DELETE /api/clientes/cl1"] = { status: 403, corpo: { erro: "Sem permissão" } };
     await ficha(true, permissoesTotais());
     await clicar($('[data-inativar-registro="inativar"]'));
-    await clicar(botao("Sim, inativar"));
+    await clicar(botao("Sim, arquivar"));
     expect(txt($('[role="dialog"]'))).toContain("Sem permissão");
     expect(status()).toBe("Ativo");
   });

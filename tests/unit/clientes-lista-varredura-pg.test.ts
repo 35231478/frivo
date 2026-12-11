@@ -9,6 +9,7 @@
  *    valor vencido só para quem vê o financeiro.
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/clientes-lista-varredura-pg
  */
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -100,7 +101,8 @@ describe.skipIf(!URL_PG)("lista de clientes (PostgreSQL real)", () => {
   it("\"Só inadimplentes\" filtra no banco, só da empresa, com o total certo", async () => {
     const h = await lista("inadimplentes=1");
     expect(cartoes(h)).toEqual(["cA"]);
-    expect(h).toContain("Só inadimplentes");
+    // O filtro mora na gaveta Filtrar do alto da lista (como no Field), que só abre no clique
+    expect(readFileSync("components/clientes/topo-lista-clientes.tsx", "utf8")).toContain("Só inadimplentes");
     // O ?status= dos links antigos continua valendo
     expect(cartoes(await lista("status=ADIMPLENTE"))).toEqual(["cB"]);
     expect(cartoes(await lista("status=SEM_HISTORICO"))).toEqual(["cC"]);
@@ -127,7 +129,8 @@ describe.skipIf(!URL_PG)("lista de clientes (PostgreSQL real)", () => {
     const cartaoAlfa = h.slice(h.indexOf('data-cartao="cA"'), h.indexOf('data-cartao="cB"'));
     expect(cartaoAlfa).toContain("2 locais");
     expect(cartaoAlfa).toContain('href="/ordens?clienteId=cA"');
-    expect(h).toContain(">Locais<");
+    // A coluna Locais saiu da vista padrão (como no Field) e volta pelo botão Colunas
+    expect(readFileSync("app/(dashboard)/clientes/page.tsx", "utf8")).toMatch(/titulo: "Locais"[^}]*oculta: true/);
     expect(h).not.toContain(">Endereços<");
   });
 
