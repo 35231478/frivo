@@ -31,10 +31,35 @@ em cada bloco.
 | Trocar de aba | Clicar no nome da aba | Igual; o número no selo e a aba marcada acompanham | Sim |
 | Sair (X do topo) | Fecha e volta à lista | Igual: aberta por cima da lista, volta a ela; aberta por link, vai à lista | Sim |
 | Voltar do navegador | Volta à tela anterior | Volta à tela anterior à OS (a lista). Trocar de aba não cria um passo a mais | Sim |
+| Avançar do navegador | Abre de novo | Reabre a OS por cima da lista | Sim (conferido em 11/12) |
+| Esc | — | Fecha a OS, como o X (varredura de 11/12: antes não fechava). Não fecha se há janela, gaveta, painel do lançamento ou menu por cima (fecha o de cima), nem com o foco num campo; na aba Comentários, com texto digitado, o rascunho fica e a OS não fecha | Sim (`os-painel`, conferido no navegador) |
+| Fechar e abrir de novo | — | Fechar pelo X e clicar outra vez na mesma OS ou em outra abre normalmente (no servidor de desenvolvimento leva de 1,5 a 3 s) | Sim |
 | Editar atividade (entrar) | O lápis do cartão troca a Geral por "‹ Geral › Editar atividade" | Igual | Sim |
 | Editar atividade (voltar) | "‹ Geral" ou Cancelar | Igual; o Voltar do navegador também fecha a edição e fica na OS | Sim |
 | Janelas (Compartilhar, Arquivar atividades, Editar a OS) | X ou fora da janela | Igual; Esc também fecha | Sim |
 | Menu Mais opções | Clicar fora fecha | Igual. Esc só fecha com o foco dentro do menu (pendência 2) | Em parte |
+
+## Lista de OS
+
+Varredura de 11/12 em `/ordens` (empresa de demonstração, 1366): 183 controles visíveis, nenhum sem ação. O único
+desabilitado sem motivo era "Limpar filtros" sem filtro: agora diz "Nenhum filtro aplicado". A comparação com os prints
+da lista do Field (lista, filtros e colunas) fica para quando os prints chegarem: nesta sessão eles não vieram.
+
+| Clique | Frivo | Ligado |
+|---|---|---|
+| Ajuda (ícone ao lado do título e do período) | Abre a dica | Sim |
+| Nova OS | Abre `/ordens/nova` no lugar (página fixa, sem painel) | Sim |
+| Período: anterior, mês e seguinte | Troca o mês; o mês abre os atalhos de período | Sim |
+| Pesquisar | Busca pelo número, cliente e descrição | Sim |
+| Mais filtros | Abre os filtros; o filtro escolhido aparece marcado e conta | Sim |
+| Limpar filtros | Zera filtros e busca; sem filtro, desabilitado com o motivo | Sim |
+| Exportar | Baixa a planilha da lista com os filtros (`/api/ordens/export`) | Sim |
+| Colunas | Escolhe as colunas da tabela | Sim |
+| Ordenar (Número, Cliente, Status, Abertura, Prevista, Prioridade) | Ordena pela coluna; outro clique inverte | Sim |
+| Selecionar (todos da página e cada linha) | Marca para as ações em lote | Sim |
+| Número da OS (e a linha) | Abre a OS por cima da lista (ver "Entrar, sair e voltar") | Sim |
+| Cancelar OS (na linha) | Pergunta "Cancelar a OS-n?" com o impacto e cancela (nada é apagado; "Reabrir" desfaz). Só com `ordens.excluir` | Sim |
+| Itens por página e paginação | Troca a página; anterior e próxima desabilitadas nas pontas | Sim |
 
 ## Cabeçalho
 
@@ -99,7 +124,7 @@ em cada bloco.
 | Clique | Field | Frivo | Ligado |
 |---|---|---|---|
 | Vínculos › Filtrar e Adicionar vínculo | Liga outra OS | Igual; junta contrato, PMOC, obra e orçamentos | Sim |
-| Produtos/Serviços › Adicionar | Inclui item | Igual | Sim |
+| Produtos/Serviços › Adicionar | "Adicionar serviço" e, em Produtos, "Registrar uso do produto"; vazio, o botão fica no centro, sem o cabeçalho | Igual (nomes e vazio acertados em 11/12) | Sim (`os-vinculos-servicos-ui`) |
 | Produtos/Serviços › Editar e Excluir | Muda a linha | Igual; a linha do orçamento aprovado fica travada, com o motivo | Sim |
 | Marcar executado (Frivo) | — | Marca o previsto como feito | Sim |
 | Orçamentos › Lista | "Orçamentos (n)" e "Adicionar orçamento" no alto | Igual; cada linha com o código, a situação, o nome, as datas e o valor, e leva ao orçamento | Sim |
