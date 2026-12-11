@@ -241,7 +241,7 @@ describe("busca e painel de filtros", () => {
     // P6: os do Conta Azul, na ordem dele; a Data de cadastro no fim, como no receber (#759); depois o do Frivo
     expect($$("[data-filtro-opcao]").map(txt)).toEqual([
       "Fornecedor", "Categoria", "Centro de custo", "Data do lançamento", "Forma de pagamento", "Origem do lançamento", "Previsão de pagamento",
-      "Pagamento", "Recorrência", "Situação", "Situação do agendamento", "Vinculado a boleto", "Valor da parcela (de / até)", "Data de cadastro",
+      "Pagamento", "Recorrência", "Situação", "Situação do agendamento", "Vinculado a boleto", "Valor da parcela", "Data de cadastro",
       "Mostrar cancelados",
     ]);
     await clicar($("[data-filtro-opcao=centro]"));

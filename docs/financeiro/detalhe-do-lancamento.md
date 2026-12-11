@@ -957,9 +957,25 @@ do print. O Frivo agora segue essa ordem e termina com Cancelar.
 | Alterar vencimento e/ou previsão | abre a janela com Vencimento ou Previsão de recebimento; só o nome mudou ("ou" virou "e/ou", como no CA) |
 | Alterar valor | abre a janela do valor novo (já existia) |
 | Alterar conta | abre a escolha da conta financeira (já existia) |
+| Editar (novo, print do CA de 11/12) | com 1 conta marcada, abre o Editar dela por cima do detalhe (o mesmo do ⋮ › Editar; Voltar cai no detalhe). Com 2 ou mais, fica apagado com "marque 1 conta": a edição de várias de uma vez não existe no Frivo |
 | Cancelar | cancela as marcadas, com motivo (já existia) |
 
 O link "Renegociar" da faixa continua onde estava.
+
+**Acertos do print do CA de 11/12** (receber e pagar):
+- A coluna "Forma de pagamento" do receber passou a "Forma de recebimento", o nome do CA.
+- No pagar, o filtro "Valor da parcela (de / até)" passou a "Valor da parcela", como no CA e no receber. Os dois
+  campos (de e até) continuam dentro dele.
+- O lote do pagar ganhou o mesmo **Editar**, no mesmo lugar (antes do Cancelar). Na despesa já paga, o Editar abre e
+  mostra o motivo ("Conta já paga não muda: lance um estorno ou um ajuste."), como o ⋮ › Editar lançamento.
+
+| Tela (1366) | Antes | Depois |
+|---|---|---|
+| Receber: 1 marcada, o lote aberto | `prints/antes-receber-lote1-1366.png` | `prints/depois-receber-lote1-1366.png` |
+| Receber: lote › Editar | (não havia) | `prints/depois-receber-lote-editar-1366.png` |
+| Pagar: 1 marcada, o lote aberto | `prints/antes-pagar-lote1-1366.png` | `prints/depois-pagar-lote1-1366.png` |
+| Pagar: lote › Editar | (não havia) | `prints/depois-pagar-lote-editar-1366.png` |
+| Pagar: Mais filtros (Valor da parcela) | `prints/antes-pagar-valor-parcela-1366.png` | `prints/depois-pagar-valor-parcela-1366.png` |
 
 **Conferido no servidor local (demonstração, 12/12):**
 - Recebimento 09/12 a 09/12: a lista foi de 11 para 6 contas.

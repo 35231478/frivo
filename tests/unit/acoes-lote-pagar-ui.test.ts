@@ -120,8 +120,24 @@ describe("Contas a Pagar, lote do Conta Azul (P7)", () => {
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map(txt)).toEqual([
       "Definir como pago", "Definir como em aberto", "Marcar como agendado", "Desmarcar como agendado", "Alterar vencimento e/ou previsão",
-      "Alterar valor", "Alterar conta", "Cancelar",
+      "Alterar valor", "Alterar conta", "Editar", "Cancelar",
     ]);
+  });
+
+  it("Editar (o penúltimo, como no Conta Azul): com 1 marcada abre o Editar dela por cima do detalhe; com 2, fica apagado com o motivo", async () => {
+    await tela();
+    await marcar("[data-tabela-pagar]", ["cp1", "cp2"]);
+    await clicar($("[data-acoes-lote]"));
+    const editar = $<HTMLButtonElement>("[data-acao-lote=editar]")!;
+    expect(editar.disabled).toBe(true);
+    expect(txt(editar.querySelector("[data-editar-motivo]"))).toBe("marque 1 conta");
+    await clicar($("[data-acoes-lote]"));
+    await marcar("[data-tabela-pagar]", ["cp2"]); // desmarca a CP-2: sobra a CP-1
+    await clicar($("[data-acoes-lote]"));
+    await clicar($("[data-acao-lote=editar]"));
+    expect($("[data-menu-lote]")).toBeNull();
+    expect(window.location.search).toContain("conta=cp1&painel=editar");
+    window.history.replaceState({}, "", "/");
   });
 
   it("o selo Agendado na situação (a paga em parte e agendada mostra Agendado); o menu da linha marca e desmarca pela rota do lote", async () => {
