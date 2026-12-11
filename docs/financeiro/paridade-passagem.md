@@ -79,7 +79,7 @@ Os três saem da master e não mexem nos mesmos arquivos.
     entra nas OS.
   - O `voltar` é navegação em toda lista: não vai para os filtros lembrados, e o "Limpar filtros" o mantém.
   - #794 e #795 criam o mesmo grupo; quem entrar depois junta os dois.
-- #798: a **Visão de caixa** (`/financeiro/relatorios/visao-de-caixa`), item 7. É a tela da DRE com `base="caixa"`.
+- #798 (no master): a **Visão de caixa** (`/financeiro/relatorios/visao-de-caixa`), item 7. É a tela da DRE com `base="caixa"`.
   Entram as linhas realizadas do extrato, no mês do dinheiro, sem transferência e sem saldo inicial. O grupo fica
   depois do Fluxo de caixa. O teste no PostgreSQL confere que o total e o resultado de cada mês batem com o Fluxo
   mensal realizado.
@@ -92,10 +92,11 @@ Os três saem da master e não mexem nos mesmos arquivos.
 **Para quem continuar:**
 - **Regra do Edione (11/12):** um relatório novo só começa depois que o anterior estiver na master (os relatórios
   brigam no mesmo catálogo). Quando um PR do catálogo entra, junte a master no próximo da fila, um por vez, na ordem
-  em que ele publica (#794, depois #795, depois #798).
+  em que ele publica (o #798 entrou; faltam o #794 e depois o #795).
 - Os PRs do item 7 mexem no mesmo catálogo (`relatorios.ts`), no mesmo teste (`relatorios-pagina`, a contagem do
   administrador, mais 1 por relatório que entra) e na mesma tabela da doc. Ao juntar a master, fique com os dois
-  lados. Com o #793 no master, a master já foi juntada no #794, no #795 e no #798.
+  lados. Com o #798 no master, a master já foi juntada no #794 (contagem do administrador: 12); o #795 junta
+  depois que o #794 entrar.
 - Com os cinco relatórios do item 7 e a varredura, a sexta rodada fecha o pedido. O que sobra contra o CA está em
   "O que falta contra o Conta Azul", abaixo.
 
@@ -188,7 +189,7 @@ Os três saem da master e não mexem nos mesmos arquivos.
      teste (`lista-pagar-pg`, `relatorios-pagar-pg`). Não precisaram de PR.
 7. Os relatórios da decisão 2, um PR cada: DRE, Visão de caixa, Análise de inadimplentes, Manutenções e
    Cumprimento de prazos (catálogo em `lib/financeiro/relatorios.ts`, lista em `relatorios.md`). **Sexta rodada:**
-   #791 (DRE) e #793 (Inadimplentes) no master; #794, #795 e #798 na fila, um por vez.
+   #791 (DRE), #793 (Inadimplentes) e #798 (Visão de caixa) no master; #794 e #795 na fila, um por vez.
 
 ## O que falta contra o Conta Azul
 
