@@ -22,6 +22,7 @@ import { especialidadesSchema } from "@/lib/validations";
 import {
   chaveReceita, dataBR, lerValorReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, OPCOES_FORMA_RECEITA,
 } from "@/lib/importacao/receitas";
+import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
 const pNome = (s: string | undefined) => (s ? padronizarNome(s) : s);
@@ -29,14 +30,14 @@ const pNome = (s: string | undefined) => (s ? padronizarNome(s) : s);
 const pEnd = (s: string | undefined) => (s ? padronizarEndereco(s) : s);
 const pLivre = (s: string | undefined) => (s ? apararTextoLivre(s) : s);
 
-export const ENTIDADES_IMPORTACAO = ["clientes", "unidades", "contatos", "equipamentos", "fornecedores", "servicos", "produtos", "estoque", "colaboradores", "veiculos", "contratos", "pmocs", "receitas"] as const;
+export const ENTIDADES_IMPORTACAO = ["clientes", "unidades", "contatos", "equipamentos", "fornecedores", "servicos", "produtos", "estoque", "colaboradores", "veiculos", "contratos", "pmocs", "receitas", "despesas"] as const;
 export type EntidadeImportacao = (typeof ENTIDADES_IMPORTACAO)[number];
 export const ehEntidadeImportacao = (v: string): v is EntidadeImportacao => (ENTIDADES_IMPORTACAO as readonly string[]).includes(v);
 /**
  * As planilhas da IMPLANTAÇÃO (os cadastros que vão também no pacote de exportação). As receitas (Contas a receber,
  * PR 9) usam o mesmo motor, mas entram pela lista de Contas a receber (Importar ▾), não pela Implantação.
  */
-export const ENTIDADES_DA_IMPLANTACAO = ENTIDADES_IMPORTACAO.filter((e) => e !== "receitas");
+export const ENTIDADES_DA_IMPLANTACAO = ENTIDADES_IMPORTACAO.filter((e) => e !== "receitas" && e !== "despesas");
 
 /**
  * Planilhas da mesma família, ligadas pelo CNPJ/CPF do cliente — importadas nesta ordem
@@ -47,7 +48,7 @@ export const FAMILIAS_IMPORTACAO: Partial<Record<EntidadeImportacao, EntidadeImp
 };
 
 /** Planilhas de um MÓDULO de produto: com o módulo desligado na empresa, nem aparecem nem importam. */
-export const MODULO_DA_IMPORTACAO: Partial<Record<EntidadeImportacao, string>> = { equipamentos: "equipamentos", estoque: "estoque", veiculos: "veiculos", contratos: "contratos", pmocs: "pmoc", receitas: "financeiro" };
+export const MODULO_DA_IMPORTACAO: Partial<Record<EntidadeImportacao, string>> = { equipamentos: "equipamentos", estoque: "estoque", veiculos: "veiculos", contratos: "contratos", pmocs: "pmoc", receitas: "financeiro", despesas: "financeiro" };
 export const familiaDe = (e: EntidadeImportacao): EntidadeImportacao[] => FAMILIAS_IMPORTACAO[e] ?? [e];
 
 /**
@@ -1291,7 +1292,99 @@ const receitas: DefImportacao = {
   },
 };
 
-export const IMPORTACOES: Record<EntidadeImportacao, DefImportacao> = { clientes, unidades, contatos, equipamentos, fornecedores, servicos, produtos, estoque, colaboradores, veiculos, contratos, pmocs, receitas };
+/* ───────── Despesas (Contas a pagar: Importar ▾ › Por planilha manualmente) ───────── */
+/**
+ * O molde é a planilha de receitas. Cada linha é uma despesa à vista criada pelo MESMO caminho da Nova despesa
+ * (número CP- da empresa, categoria de despesa, conta padrão): descrição, valor, vencimento e categoria obrigatórios;
+ * o fornecedor é opcional, como na Nova despesa (tarifa de banco, imposto). Sem rateio, parcelamento nem repetição.
+ * Com data do pagamento, a despesa entra paga pelo valor inteiro (a mesma função do "Informar pagamento" da linha,
+ * com a conta de pagamento obrigatória). Só lança: a despesa que já existe (a chave de lib/importacao/despesas) vira
+ * erro na prévia — importar a mesma planilha de novo não duplica nada.
+ */
+const SEM_PAGAMENTO_SEM_CONTA = "conta_de_pagamento: a despesa já paga precisa da conta de pagamento (preencha a coluna ou marque uma conta padrão em Contas bancárias).";
+/** O fornecedor da linha: o CNPJ/CPF ou o nome de um fornecedor ATIVO da empresa (o seletor da Nova despesa) */
+function lerFornecedor(v: Celula, ctx: ContextoImportacao, erros: string[]): string | undefined {
+  const t = texto(v);
+  if (!t) return undefined;
+  const tipo = tipoDoFornecedor(t);
+  const k = "doc" in tipo ? tipo.doc : tipo.nome;
+  const achado = ctx.mapas?.["doc" in tipo ? "fornecedoresDoc" : "fornecedoresNome"]?.get(k);
+  if (achado) return achado;
+  if (ctx.mapas?.["doc" in tipo ? "fornecedoresDocAmbiguos" : "fornecedoresNomeAmbiguos"]?.get(k))
+    erros.push(`fornecedor: há mais de um fornecedor ${"doc" in tipo ? "com este CNPJ/CPF" : `com o nome “${t}”`}. ${"doc" in tipo ? "Use o nome" : "Use o CNPJ/CPF"} ou ajuste o cadastro.`);
+  else if (ctx.mapas?.fornecedoresInativos?.get(k)) erros.push(`fornecedor: “${t}” está inativo. Reative em Cadastros › Fornecedores ou deixe vazio.`);
+  else erros.push(`fornecedor: nenhum fornecedor ${"doc" in tipo ? `com o ${tipo.doc.length === 11 ? "CPF" : "CNPJ"} ${formatarDocumento(tipo.doc)}` : `com o nome “${t}”`} nesta empresa. Cadastre o fornecedor antes (ou deixe vazio).`);
+  return undefined;
+}
+
+const despesas: DefImportacao = {
+  entidade: "despesas", singular: "despesa", plural: "despesas", feminino: true,
+  chaveDescricao: "fornecedor, código de referência e vencimento; sem código, fornecedor, descrição, vencimento e valor",
+  soCadastra: "A planilha só lança despesas novas. A que já existe (mesmo fornecedor, código de referência e vencimento; sem código, mesmo fornecedor, descrição, vencimento e valor) vira erro na prévia: importar a mesma planilha de novo não duplica nada. Para mudar uma despesa, use Editar na lista.",
+  avisoPrevia: "Cada linha é uma despesa à vista, como na Nova despesa: sem rateio, parcelamento ou repetição (faça esses pela Nova despesa). Com data do pagamento, a despesa entra paga pelo valor inteiro, na conta de pagamento.",
+  colunas: [
+    { chave: "fornecedor", titulo: "fornecedor", ajuda: "CNPJ, CPF ou nome de um fornecedor ativo já cadastrado nesta empresa. Opcional, como na Nova despesa (tarifa de banco, imposto)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj_cpf", "cnpj", "cpf", "cpf_cnpj", "fornecedor_cnpj", "cnpj_fornecedor", "nome_do_fornecedor", "favorecido"] },
+    { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da despesa (até ${MAX_DESCRICAO_DESPESA} caracteres)`, exemplo: "Compra de gás refrigerante", apelidos: ["historico", "descricao_da_despesa"] },
+    { chave: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00)", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_despesa", "valor_bruto"] },
+    { chave: "vencimento", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
+    { chave: "data_de_competencia", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a despesa pertence (dd/mm/aaaa). Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia"] },
+    { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome de uma categoria de despesa ativa (Financeiro › Categorias). Obrigatória, como na Nova despesa", exemplo: "Materiais Aplicados na Prestação de Serviços", apelidos: ["categoria_financeira", "plano_de_contas"] },
+    { chave: "centro_de_custo", titulo: "centro_de_custo", ajuda: "Nome de um centro de custo ativo (opcional)", exemplo: "", apelidos: ["centro_custo", "centro"] },
+    { chave: "conta_de_pagamento", titulo: "conta_de_pagamento", ajuda: "Nome de uma conta bancária ativa (Contas bancárias). Vazio = a conta padrão da empresa", exemplo: "", apelidos: ["conta", "conta_bancaria", "banco", "conta_pagamento"] },
+    { chave: "forma_de_pagamento", titulo: "forma_de_pagamento", ajuda: "Forma de pagamento (opcional)", exemplo: "PIX", opcoes: OPCOES_FORMA_RECEITA.map((o) => o.rotulo), apelidos: ["forma_pagamento", "forma", "meio_de_pagamento"] },
+    { chave: "codigo_de_referencia", titulo: "codigo_de_referencia", ajuda: `Número que identifica a despesa no fornecedor, como a nota ou o pedido (até ${MAX_CODIGO_REFERENCIA} caracteres). É o que separa duas despesas iguais do mesmo fornecedor`, exemplo: "NF 98477", apelidos: ["codigo_referencia", "referencia", "nota", "numero_da_nota"] },
+    { chave: "observacao", titulo: "observacao", ajuda: `Observações (até ${MAX_OBSERVACAO_DESPESA} caracteres)`, exemplo: "", apelidos: ["observacoes", "obs"] },
+    { chave: "data_do_pagamento", titulo: "data_do_pagamento", ajuda: "Só para a despesa já paga (dd/mm/aaaa): registra o pagamento do valor inteiro, na conta de pagamento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_pagamento", "pago_em", "data_de_pagamento"] },
+  ],
+  exportar: () => ({}),
+  validar(v, ctx) {
+    const erros: string[] = [];
+    const fornecedorId = lerFornecedor(v.fornecedor, ctx, erros);
+    const descricao = livre(v.descricao);
+    if (!descricao) erros.push("descricao: obrigatória.");
+    else if (descricao.length > MAX_DESCRICAO_DESPESA) erros.push(`descricao: no máximo ${MAX_DESCRICAO_DESPESA} caracteres.`);
+    const valor = lerValorReceita(v.valor, erros);
+    const vencimento = lerData(v.vencimento, "vencimento", erros);
+    if (!texto(v.vencimento)) erros.push("vencimento: obrigatório.");
+    const competencia = lerData(v.data_de_competencia, "data_de_competencia", erros) ?? vencimento;
+    const categoriaId = lerRefPorNome(v.categoria, "categoria", ctx.refs.categoria ?? [], ctx, "categorias", erros);
+    if (!texto(v.categoria)) erros.push("categoria: obrigatória (como na Nova despesa).");
+    const centroCustoId = lerRefPorNome(v.centro_de_custo, "centro_de_custo", ctx.refs.centro_de_custo ?? [], ctx, "centros", erros);
+    const contaInformada = lerRefPorNome(v.conta_de_pagamento, "conta_de_pagamento", ctx.refs.conta_de_pagamento ?? [], ctx, "contas", erros);
+    // Vazio = a conta padrão da empresa (a que a Nova despesa já traz marcada)
+    const contaBancariaId = texto(v.conta_de_pagamento) ? contaInformada : ctx.mapas?.padroes?.get("conta");
+    const forma = opcao(v.forma_de_pagamento, OPCOES_FORMA_RECEITA, "forma_de_pagamento");
+    if (forma.erro) erros.push(forma.erro);
+    const codigoReferencia = texto(v.codigo_de_referencia);
+    if (codigoReferencia && codigoReferencia.length > MAX_CODIGO_REFERENCIA) erros.push(`codigo_de_referencia: no máximo ${MAX_CODIGO_REFERENCIA} caracteres.`);
+    const observacao = pLivre(texto(v.observacao));
+    if (observacao && observacao.length > MAX_OBSERVACAO_DESPESA) erros.push(`observacao: no máximo ${MAX_OBSERVACAO_DESPESA} caracteres.`);
+    const dataPagamento = lerData(v.data_do_pagamento, "data_do_pagamento", erros);
+    if (dataPagamento && !texto(v.conta_de_pagamento) && !contaBancariaId) erros.push(SEM_PAGAMENTO_SEM_CONTA);
+
+    const fornecedor = fornecedorId ? ctx.mapas?.nomesFornecedores?.get(fornecedorId) : texto(v.fornecedor);
+    const rotulo = [
+      [descricao, fornecedor].filter(Boolean).join(" — "),
+      valor !== undefined ? formatarMoeda(valor) : null,
+      vencimento ? `vence ${dataBR(vencimento)}` : null,
+    ].filter(Boolean).join(" · ");
+    if (erros.length) return { ok: false, erros, rotulo };
+
+    const chave = chaveDespesa({ fornecedorId, codigoReferencia, descricao: descricao!, vencimento: vencimento!, valor: valor! });
+    const existente = ctx.existentes.get(chave);
+    if (existente)
+      return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCP?.get(existente) ?? "uma conta a pagar"} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas: para mudar essa, use Editar na lista.`] };
+    return {
+      ok: true, rotulo, chaves: [chave],
+      dados: {
+        fornecedorId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
+        formaPagamento: forma.valor, codigoReferencia, observacao, dataPagamento,
+      },
+    };
+  },
+};
+
+export const IMPORTACOES: Record<EntidadeImportacao, DefImportacao> = { clientes, unidades, contatos, equipamentos, fornecedores, servicos, produtos, estoque, colaboradores, veiculos, contratos, pmocs, receitas, despesas };
 
 /**
  * Baixar a planilha (exportar): ver o módulo da lista (tela e servidor usam esta tabela). Produtos e
@@ -1314,6 +1407,8 @@ export const PERMISSOES_EXPORTACAO: Record<EntidadeImportacao, Requisito> = {
   pmocs: [["pmoc", "visualizar"]],
   // Receitas: a planilha só lança (a lista tem o Exportar dela); a mesma permissão de criar conta a receber
   receitas: [["financeiro", "contasReceber"]],
+  // Despesas: só lança; a mesma permissão de criar conta a pagar (o botão Nova despesa)
+  despesas: [["financeiro", "fluxoCaixa"]],
 };
 
 /**
@@ -1337,6 +1432,8 @@ export const PERMISSOES_IMPORTACAO: Record<EntidadeImportacao, { criar: Requisit
   pmocs: { criar: [["pmoc", "criar"]], editar: [["pmoc", "criar"]] },
   // Receitas: a MESMA permissão do POST de criação (o botão Nova receita); a planilha só lança, nunca atualiza
   receitas: { criar: [["financeiro", "contasReceber"]], editar: [["financeiro", "contasReceber"]] },
+  // Despesas: a MESMA permissão do POST de criação (o botão Nova despesa); a planilha só lança, nunca atualiza
+  despesas: { criar: [["financeiro", "fluxoCaixa"]], editar: [["financeiro", "fluxoCaixa"]] },
 };
 
 /**
