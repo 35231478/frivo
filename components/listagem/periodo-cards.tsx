@@ -66,6 +66,13 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, dica
       <div ref={ref} className="relative flex-1 sm:flex-none">
         <div className="flex w-full sm:w-auto items-stretch h-9 rounded-lg border border-surface-border bg-white overflow-hidden">
           <button type="button" onClick={() => ir(anterior)} disabled={!anterior} aria-label="Período anterior" title="Período anterior" className={seta} data-mes-anterior><ChevronLeft className="w-4 h-4" /></button>
+          {/* Só mês: sem menu, então o rótulo é texto, e não um botão que não faz nada (as setas navegam) */}
+          {somenteMes ? (
+            <span className="flex-1 sm:flex-none inline-flex items-center justify-center px-4 text-sm font-semibold text-primary-700 min-w-0 sm:min-w-[13rem] border-x border-surface-border bg-primary-50"
+              data-periodo-menu data-periodo-atalho={atalho || undefined} title={atalho || undefined}>
+              <span className="truncate" data-mes-rotulo>{periodo.rotulo}</span>
+            </span>
+          ) : (
           <button
             type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="listbox" aria-expanded={aberto} data-periodo-menu data-periodo-atalho={atalho || undefined} title={atalho || undefined}
             className={cn("flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-primary-700 min-w-0 sm:min-w-[13rem] border-x border-surface-border",
@@ -74,8 +81,9 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, dica
             {periodo.tipo === "intervalo"
               ? <span className="truncate" data-periodo-rotulo>{periodo.rotulo}</span>
               : <span className="truncate" data-mes-rotulo>{periodo.rotulo}</span>}
-            {!somenteMes && <ChevronDown className={cn("w-4 h-4 shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden />}
+            <ChevronDown className={cn("w-4 h-4 shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden />
           </button>
+          )}
           <button type="button" onClick={() => ir(seguinte)} disabled={!seguinte} aria-label="Período seguinte" title="Período seguinte" className={seta} data-mes-seguinte><ChevronRight className="w-4 h-4" /></button>
         </div>
 
