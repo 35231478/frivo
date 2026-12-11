@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Equipamentos" };
 const selectLinha = {
   id: true, nome: true, marca: true, modelo: true, numeroSerie: true, patrimonio: true,
   tipo: true, capacidade: true, setor: true, localizacao: true, garantiaAte: true, ativo: true,
-  atualizadoEm: true,
+  atualizadoEm: true, garantiaInicio: true, criadoEm: true,
   tipoEquipamento: { select: { nome: true } },
   qrcode: { select: { id: true } },
   unidade: { select: { id: true, nome: true, cliente: { select: { id: true, nome: true, nomeFantasia: true } } } },
@@ -155,6 +155,9 @@ export default async function EquipamentosPage({
     setor: e.setor,
     ambiente: e.localizacao,
     garantiaAte: e.garantiaAte?.toISOString() ?? null,
+    // Colunas opcionais do Field (Início da garantia e Criado em)
+    garantiaInicio: e.garantiaInicio?.toISOString() ?? null,
+    criadoEm: e.criadoEm.toISOString(),
     ativo: e.ativo,
     qrcodeId: e.qrcode?.id ?? null,
     // Miniatura servida sob demanda, nos dois formatos (o endereço muda quando a capa muda)
