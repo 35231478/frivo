@@ -92,6 +92,15 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   // Parte 7: o ícone de conciliada e o filtro "Situação da conciliação"
   const conciliados = await movimentosConciliados(empresaId, extrato.linhas.filter((l) => l.realizada).map((l) => l.id), db);
   for (const l of extrato.linhas) if (conciliados.has(l.id)) l.conciliada = true;
+  // "Ver comprovante" (paridade, Parte 1): o pagamento com comprovante anexado. Só o id: o arquivo vem pela rota
+  const idsPagamento = extrato.linhas.filter((l) => l.id.startsWith("p-")).map((l) => l.id.slice(2));
+  if (idsPagamento.length) {
+    const comComprovante = await db.pagamentoContaPagar.findMany({
+      where: { id: { in: idsPagamento }, comprovante: { not: null }, contaPagar: { empresaId } }, select: { id: true },
+    });
+    const ids = new Set(comComprovante.map((p) => `p-${p.id}`));
+    for (const l of extrato.linhas) if (ids.has(l.id)) l.comprovante = true;
+  }
   const filtros = filtrosDaUrl(sp);
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));

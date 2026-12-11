@@ -95,12 +95,12 @@ describe("F5: marcar e o lote do extrato", () => {
 });
 
 describe("F5: as ações da linha", () => {
-  it("receita e despesa: Editar lançamento abre a conta; o saldo inicial não tem ações", async () => {
+  it("receita e despesa: os itens do Conta Azul; Editar lançamento abre a conta; o saldo inicial não tem ações", async () => {
     await montar();
     const menus = $$('button[aria-label="Ações do lançamento"]');
     expect(menus.length).toBeGreaterThanOrEqual(2);
     await clicar(menus[0]);
-    expect($$('[data-item]').map((e) => e.getAttribute("data-item"))).toEqual(["editar-lancamento", "excluir-lancamento"]);
+    expect($$('[data-item]').map((e) => e.getAttribute("data-item"))).toEqual(["editar-lancamento", "ver-detalhes", "clonar-lancamento", "excluir-lancamento"]);
     await clicar($('[data-item="editar-lancamento"]'));
     expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-receber?conta=c1");
   });
