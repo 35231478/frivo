@@ -141,6 +141,14 @@ const TELAS = {
       for (const i of [0, 1]) { await caixas.nth(i).scrollIntoViewIfNeeded(); await caixas.nth(i).click(); await page.waitForTimeout(300); }
       await page.locator("[data-acoes-lote]:visible").first().click(); await page.waitForTimeout(600);
     } }],
+  // "Descartar edições?" (passagem, "Próximo passo" 3; só 1366): a Nova despesa com a descrição digitada e o Esc
+  // (antes: o Esc não fazia nada; depois: a pergunta do Conta Azul). O Voltar faz o mesmo
+  "despesa-descartar": [{ nome: "despesa-descartar", rota: "/financeiro/contas-pagar/nova", larguras: [1366],
+    antes: async (page) => {
+      const desc = page.locator('[data-campo-nome="descricao"] input').first();
+      await desc.click(); await desc.fill("Aluguel do galpão"); await page.waitForTimeout(400);
+      await page.keyboard.press("Escape"); await page.waitForTimeout(1000);
+    } }],
   // Importar ▾ (passagem, item 3): no Extrato e na Competência, o menu aberto (antes: o topo sem ele), e a importação
   // aberta pelo Extrato (o voltar leva ao Extrato)
   "extrato-importar": [{ nome: "extrato-importar", rota: "/financeiro/extrato", larguras: [1366, 390],

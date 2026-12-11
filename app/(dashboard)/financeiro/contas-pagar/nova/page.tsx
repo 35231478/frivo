@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { PageHeader } from "@/components/ui/page-header";
@@ -26,7 +27,7 @@ export default async function NovaContaPagarPage({ searchParams }: { searchParam
   return (
     <div className="max-w-6xl mx-auto">
       <PageHeader title="Nova despesa" dica={AJUDA} backHref="/financeiro/contas-pagar" />
-      <ProtegerSaida><NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined} /></ProtegerSaida>
+      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined} /></ProtegerSaida>
     </div>
   );
 }

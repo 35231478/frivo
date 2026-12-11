@@ -3,14 +3,14 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { confirmar } from "@/components/ui/avisos";
-import { devePerguntar, EVENTO_FORMULARIO_SALVO, linkSaiDaTela, TEXTO_SAIR_SEM_SALVAR } from "@/lib/ui/sair-sem-salvar";
+import { devePerguntar, EVENTO_FORMULARIO_SALVO, linkSaiDaTela, TEXTO_SAIR_SEM_SALVAR, type TextoSairSemSalvar } from "@/lib/ui/sair-sem-salvar";
 
 /**
  * O aviso de SAIR SEM SALVAR de um formulário — um jeito só para todas as telas de edição (lib/ui/sair-sem-salvar).
  * Liga sozinho: conta como alteração o que a pessoa digita ou muda dentro do `container`. Pergunta no link interno,
  * no voltar do navegador e ao fechar a aba; não pergunta depois de salvar.
  */
-export function useAvisoSairSemSalvar(container: RefObject<HTMLElement | null>) {
+export function useAvisoSairSemSalvar(container: RefObject<HTMLElement | null>, texto: TextoSairSemSalvar = TEXTO_SAIR_SEM_SALVAR) {
   const router = useRouter();
   const estado = useRef({ sujo: false, enviadoEm: null as number | null, guarda: false, saindo: false });
 
@@ -56,7 +56,7 @@ export function useAvisoSairSemSalvar(container: RefObject<HTMLElement | null>) 
       ev.preventDefault();
       ev.stopPropagation();
       const destino = a.href;
-      void confirmar({ ...TEXTO_SAIR_SEM_SALVAR, perigo: true }).then((ok) => {
+      void confirmar({ ...texto, perigo: true }).then((ok) => {
         if (!ok) return;
         e.saindo = true; e.sujo = false;
         const url = new URL(destino);
@@ -67,7 +67,7 @@ export function useAvisoSairSemSalvar(container: RefObject<HTMLElement | null>) 
       if (e.saindo || !e.guarda) return;
       e.guarda = false;
       if (!perguntar()) { e.saindo = true; window.history.back(); return; }
-      void confirmar({ ...TEXTO_SAIR_SEM_SALVAR, perigo: true }).then((ok) => {
+      void confirmar({ ...texto, perigo: true }).then((ok) => {
         if (ok) { e.saindo = true; e.sujo = false; window.history.back(); }
         else armarGuarda();
       });
@@ -98,12 +98,15 @@ export function useAvisoSairSemSalvar(container: RefObject<HTMLElement | null>) 
       window.removeEventListener("popstate", voltou);
       window.removeEventListener("beforeunload", fechando);
     };
-  }, [container, router]);
+  }, [container, router, texto]);
 }
 
-/** Envolve um formulário de página (novo/editar): o aviso de sair sem salvar, sem mudar o layout */
-export function ProtegerSaida({ children }: { children: ReactNode }) {
+/**
+ * Envolve um formulário de página (novo/editar): o aviso de sair sem salvar, sem mudar o layout. `texto` troca o
+ * da pergunta (o lançamento usa o do Conta Azul, "Descartar edições?")
+ */
+export function ProtegerSaida({ children, texto }: { children: ReactNode; texto?: TextoSairSemSalvar }) {
   const ref = useRef<HTMLDivElement>(null);
-  useAvisoSairSemSalvar(ref);
+  useAvisoSairSemSalvar(ref, texto);
   return <div ref={ref} className="contents" data-proteger-saida>{children}</div>;
 }
