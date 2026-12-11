@@ -626,3 +626,17 @@ describe("auditoria 05/12 — despesas sem beco", () => {
     expect(avisos.toast).not.toHaveBeenCalledWith("Despesa excluída.");
   });
 });
+
+describe("aba Despesas da OS: o que a despesa virou no financeiro", () => {
+  it("pendente, recusada, reembolso com a conta e paga pela empresa", async () => {
+    const { noFinanceiro } = await import("@/components/os/despesas-campo-os");
+    const base = { reembolso: null, contaPagar: null } as const;
+    expect(noFinanceiro({ ...base, status: "PENDENTE", pagamento: "PROPRIO" })).toMatch(/vira conta a pagar/);
+    expect(noFinanceiro({ ...base, status: "PENDENTE", pagamento: "EMPRESA" })).toMatch(/custo da OS/);
+    expect(noFinanceiro({ ...base, status: "RECUSADA", pagamento: "PROPRIO" })).toMatch(/não entra/);
+    const reembolso = { id: "c1", numero: "CP-12", status: "PENDENTE", tipo: "AGRUPADO", dia: null, dadosPendentes: false };
+    expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "PROPRIO", reembolso })).toBe("Reembolso na conta a pagar CP-12 · a pagar.");
+    expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "PROPRIO", reembolso: { ...reembolso, status: "PAGO_TOTAL" } })).toMatch(/· paga\.$/);
+    expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "EMPRESA" })).toMatch(/Paga pela empresa/);
+  });
+});
