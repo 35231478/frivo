@@ -18,6 +18,8 @@ type Delegate = {
   count: (a: object) => Promise<number>;
   create: (a: object) => Promise<Record<string, unknown>>;
   update: (a: object) => Promise<Record<string, unknown>>;
+  /** Só os cadastros `excluivel` (excluirCadastro) */
+  delete: (a: object) => Promise<Record<string, unknown>>;
 };
 export const tabela = (def: DefCadastro) => (prisma as unknown as Record<string, Delegate>)[def.modelo];
 
@@ -200,9 +202,34 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         { rotulo: pl(colab, "colaborador com a competência", "colaboradores com a competência"), total: colab },
       ];
     }
+    // OS igual ao Field (parte 12): o marcador marcado em OS e a classificação escolhida em atividades
+    case "os-marcadores": {
+      const os = await prisma.osMarcadorVinculo.count({ where: { empresaId, marcadorId: id } });
+      return [{ rotulo: pl(os, "OS", "OS"), total: os }];
+    }
+    case "classificacoes-atividade": {
+      const ativ = await prisma.atividadeOs.count({ where: { empresaId, classificacaoId: id } });
+      return [{ rotulo: pl(ativ, "atividade de OS", "atividades de OS"), total: ativ }];
+    }
     default:
       return [];
   }
+}
+
+/**
+ * EXCLUIR de vez (só os cadastros `excluivel`): só quando nada usa. Em uso, recusa com onde está em uso (o caminho é
+ * inativar, que nunca apaga). Fora da empresa ou inexistente: 404.
+ */
+export async function excluirCadastro(entidade: EntidadeCadastro, id: string, empresaId: string): Promise<{ ok: true } | { ok: false; status: number; erro: string }> {
+  const def = CADASTROS[entidade];
+  if (!def.excluivel) return { ok: false, status: 405, erro: `${def.plural[0].toUpperCase()}${def.plural.slice(1)} não se excluem: inative.` };
+  const r = await obterBruto(def, empresaId, id);
+  if (!r) return { ok: false, status: 404, erro: "Não encontrado" };
+  const usos = (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0);
+  const o = def.feminino ? "a" : "o";
+  if (usos.length) return { ok: false, status: 409, erro: `Em uso: ${juntar(usos.map((u) => u.rotulo))}. Para tirar ${o} ${def.singular} das novas escolhas, inative.` };
+  await tabela(def).delete({ where: { id } });
+  return { ok: true };
 }
 
 /**

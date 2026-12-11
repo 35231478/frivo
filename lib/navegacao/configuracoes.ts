@@ -1,4 +1,4 @@
-import { AlertTriangle, PauseCircle, Receipt, Smartphone } from "lucide-react";
+import { AlertTriangle, Bookmark, PauseCircle, Receipt, Shapes, Smartphone } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import {
   Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
@@ -111,6 +111,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Tipos de serviço executados pela empresa", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
           { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais e ISS", termos: ["ISS", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório", "maiúsculas", "minúsculas", "digitação"] },
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades", termos: ["checklist", "questionário", "PMOC"] },
+          // OS igual ao Field (parte 12): as etiquetas da OS e as classificações da atividade, que nasciam só na OS
+          { id: "marcadores", href: "/configuracoes/marcadores", icone: Bookmark, label: "Marcadores", dica: "As etiquetas que marcam a OS e filtram a lista", termos: ["etiqueta", "tag", "marcador"] },
+          { id: "classificacoes", href: "/configuracoes/classificacoes", icone: Shapes, label: "Classificações da atividade", dica: "O que a atividade é para a empresa (Dados da atividade › Classificação)", termos: ["classificação", "atividade"] },
           { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)", termos: ["impedimento", "intervalo", "pausa"] },
           { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },
           // A34: quem trata cada tipo de ocorrência, escalonamento, avisos, lembretes e reincidência

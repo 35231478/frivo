@@ -63,11 +63,13 @@ export const ENTIDADES_CADASTRO = [
   // Modelos de documento: o texto com os campos entre chaves que vira ficha de EPI, termo,
   // advertência ou aditivo na ficha do colaborador
   "modelos-documento",
+  // OS igual ao Field (parte 12): os marcadores da OS e as classificações da atividade, que nasciam só na OS
+  "os-marcadores", "classificacoes-atividade",
 ] as const;
 export type EntidadeCadastro = (typeof ENTIDADES_CADASTRO)[number];
 export type ModeloCadastro = "produto" | "servico" | "cargo" | "categoriaFinanceira" | "perfilAcesso" | "modeloEncargos" | "usuario"
   | "tipoEquipamentoCustom" | "tabelaPreco" | "termoReferenciaTemplate" | "prazoTemplate" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "kitMaterial"
-  | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia";
+  | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia" | "osMarcador" | "classificacaoAtividade";
 export type AcaoCadastro = "listar" | "criar" | "editar" | "inativar" | "reativar";
 
 /** Basta UMA das permissões. `null` = qualquer usuário logado (catálogo lido nos seletores de outras telas). */
@@ -186,6 +188,12 @@ export interface DefCadastro {
   massa?: boolean;
   /** Filtros da lista por vínculo (ex.: produtos por categoria), na URL e no "selecionar todos do filtro" */
   filtros?: FiltroCadastro[];
+  /**
+   * Dá para EXCLUIR de vez quando nada usa (nenhum registro ligado): a lixeira da linha. Em uso, a rota recusa e
+   * diz onde está em uso (o caminho é inativar). Ligado só em cadastros simples, sem histórico próprio (marcadores e
+   * classificações da OS).
+   */
+  excluivel?: boolean;
 }
 
 /* ───────── Peças de validação ───────── */
@@ -1041,6 +1049,31 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       tipoOsId: textoOpcional(40),
       ordem: z.preprocess((v) => (vazio(v) ? 0 : Number(v)), z.number().int().min(0).max(999)),
     }, { urgenciaSugerida: null, tipoOsId: null, ordem: 0 }),
+  },
+
+  "os-marcadores": {
+    entidade: "os-marcadores", modelo: "osMarcador", singular: "marcador", plural: "marcadores",
+    // As etiquetas da OS (Dados da OS › Marcadores; o filtro "Marcador" da lista). Também nascem na própria OS
+    // ("+ Adicionar"). Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Sem uso, dá para excluir.
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/marcadores",
+    busca: ["nome"], ordem: [{ nome: "asc" }], excluivel: true,
+    campos: [
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Garantia, Cliente VIP" },
+      { key: "cor", label: "Cor", tipo: "cor" },
+    ],
+    colunas: [{ key: "nome", label: "Marcador", formato: "cor-nome", ordenar: "nome" }],
+    ...schemas({ nome: nome.max(40), cor }, { cor: corDado.azul }),
+  },
+
+  "classificacoes-atividade": {
+    entidade: "classificacoes-atividade", modelo: "classificacaoAtividade", singular: "classificação", plural: "classificações", feminino: true,
+    // A classificação da atividade (Dados da atividade › Classificação). Também nasce na própria OS ("+ Nova
+    // classificação"). Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Sem uso, dá para excluir.
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/classificacoes",
+    busca: ["nome"], ordem: [{ nome: "asc" }], excluivel: true,
+    campos: [{ key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Preventiva mensal, Chamado do cliente" }],
+    colunas: [{ key: "nome", label: "Classificação", ordenar: "nome" }],
+    ...schemas({ nome: nome.max(60) }, {}),
   },
 
   "motivos-urgencia": {

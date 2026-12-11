@@ -23,6 +23,7 @@ import { TelaUsuarios } from "./usuarios";
 import { TelaPerfis } from "./perfis";
 import { TelaCargos } from "./cargos";
 import { TelaMotivosPausa } from "./motivos-pausa";
+import { TelaClassificacoes, TelaMarcadores } from "./marcadores";
 import { TelaAdmissao } from "./admissao";
 import { TelaModelosDocumento } from "./modelos-documento";
 import { TelaEmail } from "./email";
@@ -74,6 +75,8 @@ const TELAS: Record<string, () => ReactNode> = {
   cargos: () => <TelaCargos />,
   "app-colaborador": () => <TelaAppColaborador />,
   "motivos-pausa": () => <TelaMotivosPausa />,
+  marcadores: () => <TelaMarcadores />,
+  classificacoes: () => <TelaClassificacoes />,
   admissao: () => <TelaAdmissao />,
   "modelos-documento": () => <TelaModelosDocumento />,
   email: () => <TelaEmail />,
