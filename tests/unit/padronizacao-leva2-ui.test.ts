@@ -782,7 +782,9 @@ describe("onde a edição no contexto está ligada (telas de OS e de orçamento)
     expect(vezes(src, "dica={DICA_LINHAS}")).toBe(2);
     expect(src).toContain('const DICA_LINHAS = "Descrição, quantidade e preço valem só neste orçamento. O catálogo não muda.";');
     expect(src).toContain("}, [clienteId, versaoDestinos]);");
-    expect(fonte("app/(dashboard)/orcamentos/[id]/page.tsx")).toContain("edicaoLinhas={vencido ? undefined : { orcamentoId: orcamento.id, faturado: temFaturas, naTabela: [...precosTabela.keys()] }}");
+    // 18c: as linhas da aba Itens (Produtos, Serviços e Despesas) levam o mesmo lápis, com a tabela de preço do cliente
+    expect(fonte("app/(dashboard)/orcamentos/[id]/page.tsx")).toContain("faturado={temFaturas} naTabela={[...precosTabela.keys()]}");
+    expect(fonte("components/orcamento/itens-orcamento.tsx")).toContain("const edicao = travado ? undefined : { orcamentoId: o.id, faturado, status: o.status, naTabela };");
   });
 
   it("o caso perigoso: a edição da linha nunca oferece editar o serviço nem o produto do catálogo", () => {

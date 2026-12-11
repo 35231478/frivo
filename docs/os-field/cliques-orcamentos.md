@@ -83,7 +83,7 @@ Compartilhar), com um orçamento vencido da empresa de demonstração.
 | Aba | Field | Frivo | Situação |
 |---|---|---|---|
 | Geral | Dados do orçamento à esquerda (Identificador, Nome, Situação, Data de expiração, Modelo, Descrição) e Dados do cliente à direita (Cliente, Localização, Moeda, Ordem de serviço) | Igual, com Criado por e o Vendedor (Trocar). Embaixo, do Frivo: "Documento do cliente", Gerar obra, Contrato e Compras, cada um como antes (Gerar OS e Faturar foram para as abas Ordem de serviço e Cobrança, parte 18d). "Nasceu da vistoria" leva à OS de onde o orçamento veio | Ligado |
-| Itens (com o número) | Produtos, Serviços e Despesas | Por enquanto, o documento interno com as linhas (lápis por linha no rascunho). A tabela do Field vem na parte 18c | Em parte |
+| Itens (com o número de linhas, despesas incluídas) | Produtos, Serviços e Despesas | Igual: as três tabelas e, embaixo, Subtotal, Desconto e Total (parte 18c, abaixo) | Ligado |
 | Anexos (com o número) | Arquivos do orçamento | Os anexos e as fotos da OS (Adicionar no rascunho) | Ligado |
 | Histórico | O que aconteceu | "Andamento da proposta": criado, enviado, visualizado, aprovado ou recusado ou vencido, e a linha do tempo dos eventos | Ligado |
 
@@ -93,6 +93,35 @@ Passou da validade sem resposta: no rodapé do painel, preso, "Este orçamento e
 Nada se edita até o Reabrir: o lápis e o Editar ficam apagados com o motivo, as linhas perdem o lápis, as opções do
 documento e os anexos travam (também no servidor: a rota das opções recusa o vencido). O link do cliente já não aceita
 aprovar nem recusar, e o envio já era recusado.
+
+## Itens em Produtos, Serviços e Despesas (parte 18c)
+
+A aba Itens deixou de mostrar o documento interno e ficou como a do Field: Produtos, Serviços e Despesas, cada um com
+a sua tabela e o subtotal, e o fecho Subtotal, Desconto e Total. O ISS, quando há, aparece em linha própria (é a tela
+do escritório; no documento do cliente ele vem embutido nos preços, como sempre). O documento do cliente continua no
+"Gerar PDF ou imprimir" e no link. Prints: `prints/parte18c-antes-itens-1366.png` (antes),
+`prints/parte18c-itens-1366.png`, `prints/parte18c-adicionar-despesa-1366.png` e `prints/parte18c-despesa-salva-1366.png`.
+
+| Clique | Field | Frivo | Situação |
+|---|---|---|---|
+| Incluir produto | Adiciona produto | Abre o formulário do orçamento (catálogo, materiais, preço de tabela), só no rascunho | Ligado |
+| Incluir serviço | Adiciona serviço | O mesmo formulário, só no rascunho | Ligado |
+| Lápis da linha (produto ou serviço) | Edita o item | "Editando este item do orçamento": descrição, quantidade, preço e observação só neste orçamento | Ligado |
+| Adicionar despesa | Adiciona despesa | Janela com descrição, quantidade, valor unitário e observação; mostra o total antes de gravar. Grava e refaz o total (conferido: 2 × R$ 85,00 → total de R$ 890,00 para R$ 1.060,00) | Ligado |
+| Lápis da despesa | Edita a despesa | Edita só o que mudou; "Remover despesa" pergunta antes | Ligado |
+| Subtotal, Desconto, Total | Fecho | Subtotal = produtos + serviços + despesas; Desconto = o dos grupos; Total = o total geral | Ligado |
+
+Regras:
+
+- A despesa soma no total **como veio**: sem desconto e sem ISS.
+- Só no rascunho, com Orçamentos › Editar (a mesma trava das linhas); o vencido fica sem lápis e sem incluir até o Reabrir.
+- No documento do cliente, no PDF e no link (legível no celular), as despesas saem na tabela "Despesas", depois dos produtos.
+- Na fatura do orçamento, cada despesa vira uma linha "Despesa — ...". O total fecha no total geral.
+- A OS gerada leva só serviços e produtos; a despesa é cobrada pela fatura do orçamento.
+- O Exportar Excel ganhou a coluna Despesas.
+- Tabela nova `orcamento_despesas` e coluna `orcamentos.total_despesas`: SQL aditivo
+  `prisma/sql/2027-05-31_orcamento_despesas.sql`, para rodar antes do merge. Os orçamentos de antes ficam com zero despesa e o
+  mesmo total.
 
 ## Aprovado vira OS e cobrança (parte 18d)
 
@@ -129,7 +158,7 @@ Regras:
 ## Pendências
 
 1. ~~**Orçamento por cima da lista**~~ Feito (parte 18b).
-2. **Itens em Produtos, Serviços e Despesas**, com Desconto, Subtotal e Total (parte 18c). Despesas pede tabela nova (SQL aditivo em `prisma/sql`) e entrar nos totais, no documento e no faturar.
+2. ~~**Itens em Produtos, Serviços e Despesas**~~ Feito (parte 18c).
 3. ~~**Expirado travado**~~ Feito (parte 18b).
 4. ~~**Aprovado vira OS e conta a receber sozinho**~~ Feito (parte 18d).
 5. **Etiquetas e Contratante**: os chips que faltam, com o cadastro (SQL aditivo).
