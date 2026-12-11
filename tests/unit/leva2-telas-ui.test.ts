@@ -97,8 +97,9 @@ describe("3. clientes: Segmento e Satisfação fora do padrão", () => {
   it("as duas colunas nascem escondidas (oculta) e continuam no menu Colunas", () => {
     const pagina = fonte("app/(dashboard)/clientes/page.tsx");
     expect(pagina).toContain('{ id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true }');
-    // (leva 3) a Satisfação passou a ser a média do aceite das OS: calculada, sem ordenar pela coluna
-    expect(pagina).toContain('{ id: "satisfacao", titulo: "Satisfação", largura: 110, oculta: true }');
+    // (leva 3) a Satisfação passou a ser a média do aceite das OS: calculada, sem ordenar pela coluna. Cadastros iguais
+    // ao Field: é a coluna "Média de avaliação" do Field e voltou ao padrão
+    expect(pagina).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150 }');
     // sem preferência salva, a regra da tabela esconde exatamente as duas
     const ocultas = ocultasEfetivas(PREFERENCIA_VAZIA, [{ id: "nome" }, { id: "segmento", oculta: true }, { id: "satisfacao", oculta: true }, { id: "os" }] as any);
     expect([...ocultas].sort()).toEqual(["satisfacao", "segmento"]);
@@ -129,14 +130,16 @@ describe("4. ficha do cliente: consulta, com Editar como ação", () => {
     await montarCliente({ consulta: true });
     const ficha = $("[data-ficha-cliente]")!;
     expect(ficha).not.toBeNull();
-    expect(ficha.querySelectorAll("input, textarea, select").length).toBe(0);
+    // (cadastros iguais ao Field) só a escolha da imagem do cliente, que grava na hora, como no Field; contatos e locais
+    // são os gerenciadores de sempre, que abrem o formulário só no "Novo"/lápis
+    expect([...ficha.querySelectorAll("input, textarea, select")].filter((e) => (e as HTMLInputElement).type !== "file").length).toBe(0);
     // e o formulário de Dados gerais não está na página (nem escondido): nada de campo de nome ou documento
     expect(caixa.querySelector('input[name="nome"], input[name="cpfCnpj"], select[name="tipoPessoa"]')).toBeNull();
     expect(txt(ficha)).toContain("11.222.333/0001-81");
-    // Leva H (mudança intencional): em Dados fica o ENDEREÇO PRINCIPAL (o do cadastro, numa linha); os locais de
-    // atendimento (unidades) foram para a aba Endereços, em lista enxuta
+    // Leva H: o ENDEREÇO PRINCIPAL (o do cadastro, numa linha) fica nos dados. Cadastros iguais ao Field (mudança
+    // intencional): os locais de atendimento voltaram para a Geral, no bloco "Dados da localização"
     expect(txt(ficha)).toContain("Av. Brasil, 900 · Jardim América · São Paulo/SP · CEP 01430-000");
-    expect(txt(ficha)).not.toContain("Rua das Flores");
+    expect(txt($("[data-dados-localizacao]"))).toContain("Rua das Flores, 120 · Centro · São Paulo/SP");
     expect(txt($('[data-endereco="u1"]'))).toContain("Rua das Flores, 120 · Centro · São Paulo/SP");
     expect(txt(ficha)).toContain("Marta");
     expect(txt(ficha)).toContain("financeiro@vidaplena.com.br");
@@ -150,7 +153,8 @@ describe("4. ficha do cliente: consulta, com Editar como ação", () => {
     // Leva H: a antiga aba Relacionamento virou o Histórico automático
     await act(async () => { [...caixa.querySelectorAll("[data-abas-cliente] button")].find((b) => txt(b) === "Histórico")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=historico");
-    expect(txt($("[data-observacoes-ficha]"))).toBe("Portaria fecha às 18h.");
+    // (cadastros iguais ao Field) as observações ficam em Dados do cliente, na Geral
+    expect(txt($('[data-campo-cliente="observacoes"]'))).toBe("Portaria fecha às 18h.");
   });
 
   it("sem permissão de editar, a ficha não oferece Editar; o status é só um selo", async () => {

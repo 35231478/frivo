@@ -19,9 +19,9 @@ import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileText, Layers, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
-import { TITULO_RELACAO_PAGAR, textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileText, Layers, PieChart, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
+import { textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
+import { hrefGraficoDespesas, ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
@@ -327,10 +327,12 @@ function ContasPagarCorpo({
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
-                // O link baixa o PDF (a página fica); o clique fecha o menu. Depois, a página dos relatórios (o mesmo
-                // menu do Contas a receber no Conta Azul)
+                // Os três do Conta Azul (print de 11/12), na ordem dele: o gráfico (a Análise por categorias nas
+                // despesas do período, que pede o fluxo de caixa), a relação (o link baixa o PDF da lista filtrada, a
+                // página fica; o clique fecha o menu) e a página dos relatórios
                 <>
-                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO_PAGAR}</ItemMenu></div>
+                  {podeLote && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
+                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                 </>
               )}
@@ -350,7 +352,8 @@ function ContasPagarCorpo({
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
-                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO_PAGAR}</ItemMenu></div>
+                  {podeLote && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
+                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF}>Importar nota de compra (XML)</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>

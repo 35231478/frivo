@@ -1,0 +1,83 @@
+/**
+ * O Histórico do cadastro do cliente, como no Field: quem mudou o quê, de e para. Cada gravação do cadastro (criar,
+ * editar, trocar a imagem, arquivar, desarquivar) vira um registro em `cliente_alteracoes`, com a lista do que mudou.
+ * Só leitura na tela: vem do que foi gravado.
+ */
+export type AcaoCliente = "CRIADO" | "ATUALIZADO" | "ARQUIVADO" | "DESARQUIVADO";
+
+export interface AlteracaoCampo {
+  campo: string;
+  rotulo: string;
+  de: string | null;
+  para: string | null;
+}
+
+/** Os campos do cadastro que entram no histórico, com o rótulo da tela */
+export const CAMPOS_DO_HISTORICO: Record<string, string> = {
+  tipoPessoa: "Tipo de pessoa",
+  nome: "Nome",
+  nomeFantasia: "Nome fantasia",
+  cpfCnpj: "CPF/CNPJ",
+  inscricaoEstadual: "Inscrição estadual",
+  inscricaoMunicipal: "Inscrição municipal",
+  segmento: "Segmento",
+  email: "E-mail",
+  telefone: "Telefone",
+  celular: "Celular",
+  contato: "Contato",
+  cep: "CEP",
+  endereco: "Endereço",
+  numero: "Número",
+  complemento: "Complemento",
+  bairro: "Bairro",
+  cidade: "Cidade",
+  estado: "Estado",
+  observacoes: "Observações",
+  emailsFaturamento: "E-mails de cobrança",
+  whatsappFaturamento: "WhatsApp de cobrança",
+  condicaoPagamento: "Condição de pagamento",
+  comprasNome: "Compras: nome",
+  comprasEmail: "Compras: e-mail",
+  comprasTelefone: "Compras: telefone",
+  logo: "Foto",
+  ativo: "Situação",
+};
+
+const TIPO_PESSOA: Record<string, string> = { FISICA: "Pessoa física", JURIDICA: "Pessoa jurídica" };
+
+/** O valor como texto da tela: vazio vira null; a foto mostra só que mudou; a situação, Ativo ou Arquivado */
+export function textoDoValor(campo: string, v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  if (campo === "ativo") return v ? "Ativo" : "Arquivado";
+  if (campo === "logo") return typeof v === "string" && v.trim() ? "Imagem do cliente" : null;
+  if (campo === "tipoPessoa") return TIPO_PESSOA[String(v)] ?? String(v);
+  if (Array.isArray(v)) return v.length ? v.map(String).join(", ") : null;
+  if (typeof v === "boolean") return v ? "Sim" : "Não";
+  const s = String(v).trim();
+  return s ? s : null;
+}
+
+/** O que mudou entre o antes e o depois, só nos campos do histórico, na ordem da tela */
+export function diferencasDoCliente(antes: Record<string, unknown> | null, depois: Record<string, unknown>): AlteracaoCampo[] {
+  const lista: AlteracaoCampo[] = [];
+  for (const [campo, rotulo] of Object.entries(CAMPOS_DO_HISTORICO)) {
+    if (!(campo in depois)) continue;
+    const de = antes ? textoDoValor(campo, antes[campo]) : null;
+    const para = textoDoValor(campo, depois[campo]);
+    // A foto: trocar uma imagem por outra também é mudança (o texto é o mesmo, o conteúdo não)
+    const mudou = campo === "logo" ? (antes?.[campo] ?? null) !== (depois[campo] ?? null) : de !== para;
+    if (mudou) lista.push({ campo, rotulo, de, para });
+  }
+  return lista;
+}
+
+/** A frase do cartão, como no Field: "Elano Lau atualizou o cliente", "Cliente criado por Elano Lau" */
+export function fraseDaAlteracao(acao: AcaoCliente, quem: string | null): string {
+  const q = quem?.trim() || null;
+  switch (acao) {
+    case "CRIADO": return q ? `Cliente criado por ${q}` : "Cliente criado";
+    case "ARQUIVADO": return q ? `${q} arquivou o cliente` : "Cliente arquivado";
+    case "DESARQUIVADO": return q ? `${q} desarquivou o cliente` : "Cliente desarquivado";
+    default: return q ? `${q} atualizou o cliente` : "Cliente atualizado";
+  }
+}

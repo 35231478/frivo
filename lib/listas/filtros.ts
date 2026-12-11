@@ -10,6 +10,7 @@ import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-r
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO } from "@/lib/financeiro-status";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
+import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
 import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
@@ -175,7 +176,10 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   const porEtapa = etapa ? whereEtapa(etapa, hojeDiaCivil(agora)) : null;
   // Cancelado = orçamento inativado: fica fora da lista padrão (filtre o status ou marque "Mostrar cancelados")
   if (porEtapa) e.push(porEtapa);
-  else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADO" };
+  // Com o chip Situações ligado, ele decide (escolher "Cancelado" traz os cancelados)
+  else if (!mostrarCancelados(sp) && !lerLista(sp.situacoes).length) where.status = { not: "CANCELADO" };
+  // Os chips da lista (Field, op04): Situações, Moeda, Cliente e Criado por (lib/orcamentos/filtros-chips.ts)
+  e.push(...condicoesChips(sp, hojeDiaCivil(agora)));
   // Sino: respostas do cliente (aprovou/recusou) que ninguém abriu ainda
   if (sp.resposta === "nova") e.push({ status: { in: ["APROVADO", "REPROVADO"] }, respostaVistaEm: null });
   // Painel de pendências: enviados que vencem até o prazo do aviso da empresa (lib/orcamentos/ciclo.ts)
@@ -183,7 +187,6 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOrcamentoAguardando());
   if (e.length) where.AND = e;
   if (sp.tipo) where.tipo = sp.tipo;
-  if (sp.clienteId) where.clienteId = sp.clienteId;
   if (sp.dataInicio || sp.dataFim) {
     where.criadoEm = periodoInstanteBR(sp.dataInicio, sp.dataFim) ?? {};
   }

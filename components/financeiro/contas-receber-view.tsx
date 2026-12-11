@@ -42,8 +42,8 @@ import {
   ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO, ROTULO_SITUACAO_FILTRO, SITUACOES_FILTRO_RECEBER, TELA_TABELA_RECEBER, TELA_TABELA_RECEBER_ANTIGA,
   migrarPreferenciaReceber, valorAReceber,
 } from "@/lib/financeiro/lista-receber";
-import { TITULO_RELACAO, textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
+import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
 
@@ -375,7 +375,7 @@ function ContasReceberCorpo({
                 // O link baixa o PDF (a página fica); o clique fecha o menu. Depois, a página dos relatórios, como no
                 // Conta Azul (a "Análise de inadimplentes" de lá, a primeira, o Frivo não tem)
                 <>
-                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO}</ItemMenu></div>
+                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                 </>
               )}
@@ -395,7 +395,7 @@ function ContasReceberCorpo({
             <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
-                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO}</ItemMenu></div>
+                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeCobrar && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Importar por planilha</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>

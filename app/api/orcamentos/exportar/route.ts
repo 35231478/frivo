@@ -1,0 +1,76 @@
+import { NextRequest } from "next/server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
+import { prisma } from "@/lib/prisma";
+import { chaveHojeBR } from "@/lib/fuso";
+import { formatarData } from "@/lib/utils";
+import { protegerFormula } from "@/lib/exportacao/formula";
+import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
+import { whereListaOrcamentos } from "@/lib/listas/filtros";
+import { lerPeriodo } from "@/lib/periodo";
+import { FILTRO_VENCENDO, LABELS_ETAPA, etapaCiclo } from "@/lib/orcamentos/ciclo";
+import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
+import { lerOrdem, ordemPrisma } from "@/lib/listagem";
+import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
+import type { Prisma } from "@prisma/client";
+
+const LIMITE = 5000;
+
+function csvCampo(v: string | number | null | undefined): string {
+  return `"${String(protegerFormula(String(v ?? ""))).replace(/"/g, '""')}"`;
+}
+/** 1234.5 → "1234,50" (o Excel em português lê como número) */
+const numero = (v: unknown) => Number(v ?? 0).toFixed(2).replace(".", ",");
+
+/**
+ * O "Exportar Excel" da lista de Orçamentos (Field, op04): a planilha (CSV com ";" e BOM, abre no Excel) com as
+ * linhas da tela: o mesmo período, os mesmos chips, a mesma busca e a mesma ordem, até 5000 linhas. O "Ver só os
+ * próprios" vale aqui também.
+ */
+export async function GET(req: NextRequest) {
+  const guard = await exigirPermissao("orcamentos", "visualizar");
+  if (guard.erro) return guard.resposta;
+  const u = guard.session.user!;
+  const semModulo = await exigirModuloNaApi(u.empresaId, "orcamentos");
+  if (semModulo) return semModulo;
+  const sp = Object.fromEntries(req.nextUrl.searchParams) as Record<string, string | undefined>;
+  const agora = new Date();
+  const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
+  const diasVencendo = sp.validade === FILTRO_VENCENDO ? await diasOrcamentoVencendo(u.empresaId) : undefined;
+  const where = comEscopo(whereListaOrcamentos(u.empresaId, sp, periodo, agora, diasVencendo), filtroOrcamentos(u));
+  const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
+  const linhas = await prisma.orcamento.findMany({
+    where, orderBy, take: LIMITE,
+    include: {
+      cliente: { select: { nome: true, nomeFantasia: true } },
+      criadoPor: { select: { nome: true } },
+      vendedor: { select: { nome: true } },
+      osGerada: { select: { numero: true } },
+    },
+  });
+
+  const cabecalho = ["Identificador", "Cliente", "Nome", "Situação", "Moeda", "Serviços", "Produtos", "Desconto", "Total", "Validade", "Criado em", "Criado por", "Vendedor", "OS gerada"];
+  const corpo = linhas.map((o) => [
+    o.codigo,
+    o.cliente.nomeFantasia ?? o.cliente.nome,
+    o.nome,
+    LABELS_ETAPA[etapaCiclo(o, agora)],
+    "Real (R$)",
+    numero(o.totalServicos),
+    numero(o.totalProdutos),
+    numero(o.desconto),
+    numero(o.totalGeral),
+    o.validadeEm ? formatarData(o.validadeEm) : "—",
+    formatarData(o.criadoEm),
+    o.criadoPor.nome,
+    o.vendedor?.nome ?? "—",
+    o.osGerada?.numero ?? "—",
+  ].map(csvCampo).join(";"));
+
+  const csv = "﻿" + [cabecalho.map(csvCampo).join(";"), ...corpo].join("\r\n");
+  return new Response(csv, {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="orcamentos-${chaveHojeBR()}.csv"`,
+    },
+  });
+}

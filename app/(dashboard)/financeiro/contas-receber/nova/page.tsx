@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -33,7 +34,7 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
   return (
     <div className="max-w-6xl mx-auto">
       <PageHeader title="Nova receita" dica={AJUDA} backHref="/financeiro/contas-receber" />
-      <ProtegerSaida><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined} /></ProtegerSaida>
+      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined} /></ProtegerSaida>
     </div>
   );
 }

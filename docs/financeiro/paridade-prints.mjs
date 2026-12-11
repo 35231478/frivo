@@ -119,6 +119,17 @@ const TELAS = {
   // Contas a receber: o menu "Mais filtros" aberto (os 12 do CA, na ordem dele) e o menu de Ações em lote aberto
   // Contas a pagar (passagem, item 13; só 1366): o Mais filtros com a Data de cadastro, e o filtro Data do lançamento
   // de dezembro (antes: a data de criação, todas as 27; depois: a competência, 7)
+  // Itens 10 e 13 (prints do CA de 11/12): o Relatórios ▾ do pagar e da Competência abertos, e a relação da Competência
+  "pagar-relatorios": [{ nome: "pagar-relatorios", rota: "/financeiro/contas-pagar", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "competencia-relatorios": [{ nome: "competencia-relatorios", rota: "/financeiro/competencia", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "competencia-relacao": [{ nome: "competencia-relacao", rota: "/financeiro/competencia", larguras: [1366],
+    antes: async (page) => {
+      await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(500);
+      const item = page.locator('[data-menu-acoes] [data-item="relacao"]');
+      if (await item.count()) { await item.first().click(); await page.waitForTimeout(800); }
+    } }],
   "pagar-filtros": [{ nome: "pagar-filtros", rota: "/financeiro/contas-pagar?periodo=todos", larguras: [1366],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "pagar-lancamento": [{ nome: "pagar-lancamento", rota: "/financeiro/contas-pagar?periodo=todos&lancDe=2026-12-01&lancAte=2026-12-31", larguras: [1366] }],
@@ -142,6 +153,14 @@ const TELAS = {
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "pagar-lote-editar": [{ nome: "pagar-lote-editar", rota: "/financeiro/contas-pagar?card=A_VENCER", larguras: [1366],
     antes: async (page) => { await marcarUma(page); await abrirEditarDoLote(page); } }],
+  // "Descartar edições?" (passagem, "Próximo passo" 3; só 1366): a Nova despesa com a descrição digitada e o Esc
+  // (antes: o Esc não fazia nada; depois: a pergunta do Conta Azul). O Voltar faz o mesmo
+  "despesa-descartar": [{ nome: "despesa-descartar", rota: "/financeiro/contas-pagar/nova", larguras: [1366],
+    antes: async (page) => {
+      const desc = page.locator('[data-campo-nome="descricao"] input').first();
+      await desc.click(); await desc.fill("Aluguel do galpão"); await page.waitForTimeout(400);
+      await page.keyboard.press("Escape"); await page.waitForTimeout(1000);
+    } }],
   // Importar ▾ (passagem, item 3): no Extrato e na Competência, o menu aberto (antes: o topo sem ele), e a importação
   // aberta pelo Extrato (o voltar leva ao Extrato)
   "extrato-importar": [{ nome: "extrato-importar", rota: "/financeiro/extrato", larguras: [1366, 390],

@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
+import { ehIdDeCliente, PAGINAS_FIXAS_CLIENTES } from "@/lib/clientes/painel";
+import { destinoDoX } from "@/components/listagem/painel-sobre-lista";
+import { instanteDoAtendimento, porDia } from "@/lib/clientes/atendimentos";
+
+const fonte = (p: string) => readFileSync(p, "utf8");
+const D = "app/(dashboard)/clientes";
+
+describe("cliente por cima da lista (como no Field)", () => {
+  it("Novo cliente é página fixa: aparece no lugar da lista, sem painel", () => {
+    expect(PAGINAS_FIXAS_CLIENTES).toContain("novo");
+    expect(ehIdDeCliente("novo")).toBe(false);
+    expect(ehIdDeCliente("ckx123")).toBe(true);
+    expect(ehIdDeCliente("")).toBe(false);
+    expect(fonte(`${D}/@camada/(.)[id]/page.tsx`)).toMatch(/PaginaFixaNoLugarDaLista><NovoClientePage \/>/);
+  });
+
+  it("as rotas da camada: interceptada (ficha e edição), lista por baixo no link direto, vazia no resto", () => {
+    for (const f of ["layout.tsx", "@camada/default.tsx", "@camada/page.tsx", "@camada/[...resto]/page.tsx", "@camada/[id]/page.tsx", "@camada/(.)[id]/page.tsx", "@camada/(.)[id]/editar/page.tsx", "@camada/(.)[id]/loading.tsx"]) {
+      expect(existsSync(`${D}/${f}`), f).toBe(true);
+    }
+    expect(fonte(`${D}/layout.tsx`)).toMatch(/data-lista-sob-painel/);
+    expect(fonte(`${D}/@camada/[id]/page.tsx`)).toMatch(/<div inert aria-hidden data-lista-sob-cliente>/);
+    // a ficha sempre no painel (aberta pela lista ou por link); o X volta à lista de clientes
+    expect(fonte(`${D}/[id]/page.tsx`)).toMatch(/<PainelSobreLista titulo=\{[^}]+\} rotaLista=\{ROTA_LISTA_CLIENTES\}><ClienteForm consulta/);
+  });
+
+  it("o X volta à lista como estava (com os filtros), ou à lista sem filtros", () => {
+    expect(destinoDoX("/clientes", "/clientes?segmento=CONDOMINIO&pagina=2")).toBe("/clientes?segmento=CONDOMINIO&pagina=2");
+    expect(destinoDoX("/clientes", "/clientes")).toBe("/clientes");
+    expect(destinoDoX("/clientes", null)).toBe("/clientes");
+    // um endereço que não é o da lista (a edição, outra tela) não serve
+    expect(destinoDoX("/clientes", "/clientes/abc/editar")).toBe("/clientes");
+    expect(destinoDoX("/clientes", "/ordens")).toBe("/clientes");
+  });
+
+  it("topo: Atualizado, Exportar, Arquivar (sem apagar) e o X dentro do painel", () => {
+    const cab = fonte("components/clientes/cabecalho-cliente.tsx");
+    expect(cab).toMatch(/Atualizado \{formatarData\(atualizadoEm, "dd\/MM\/yyyy HH:mm"\)\}/);
+    expect(cab).toMatch(/onClick=\{\(\) => window\.print\(\)\}[^>]*data-exportar-cliente/);
+    expect(cab).toMatch(/onClick=\{painel\.fechar\}[^>]*data-fechar-cliente/);
+    const form = fonte("components/forms/cliente-form.tsx");
+    expect(form).toMatch(/rotuloInativar="Arquivar" rotuloReativar="Desarquivar"/);
+    expect(form).toMatch(/Nada é apagado/);
+  });
+
+  it("abas na consulta na ordem do Field: Geral, Atendimento, Anexos e Histórico; depois Portal e Comunicação", () => {
+    const form = fonte("components/forms/cliente-form.tsx");
+    const bloco = form.slice(form.indexOf("const ABAS = consulta ? ["), form.indexOf("] : [", form.indexOf("const ABAS = consulta ? [")));
+    const ids = [...bloco.matchAll(/id: "(\w+)"/g)].map((m) => m[1]);
+    expect(ids).toEqual(["geral", "atendimento", "documentos", "historico", "portal", "comunicacao"]);
+    expect(bloco).toMatch(/label: "Geral"/);
+    // o link antigo ?aba=enderecos abre a Geral (os locais estão nela)
+    expect(form).toMatch(/consulta && abaPedida0 === "enderecos" \? "geral"/);
+  });
+
+  it("Geral: Dados do cliente e Dados da localização à esquerda; Contatos à direita; os dados do Frivo depois", () => {
+    const form = fonte("components/forms/cliente-form.tsx");
+    const geral = form.slice(form.indexOf("data-geral-field"), form.indexOf("<FichaCliente cliente={initialData!} layoutField />"));
+    expect(geral.indexOf("<DadosDoClienteField")).toBeGreaterThan(0);
+    expect(geral.indexOf("Dados da localização")).toBeGreaterThan(geral.indexOf("<DadosDoClienteField"));
+    expect(geral.indexOf("<UnidadesManager")).toBeGreaterThan(geral.indexOf("Dados da localização"));
+    expect(geral.indexOf("data-contatos-cliente")).toBeGreaterThan(geral.indexOf("<UnidadesManager"));
+    expect(geral).toMatch(/<ContatosManager/);
+    expect(geral.indexOf("<ProximaManutencao")).toBeGreaterThan(geral.indexOf("<ContatosManager"));
+  });
+});
+
+describe("aba Atendimento: a linha do tempo", () => {
+  const d = (s: string) => new Date(s);
+  it("o instante do cartão: a conclusão (concluída), o agendado ou, sem os dois, quando foi criada", () => {
+    const criadoEm = d("2026-11-01T10:00:00Z");
+    expect(instanteDoAtendimento({ status: "CONCLUIDA", concluidaEm: d("2026-12-04T17:10:00Z"), dataAgendada: d("2026-12-04T12:00:00Z"), criadoEm })).toEqual(d("2026-12-04T17:10:00Z"));
+    expect(instanteDoAtendimento({ status: "CONCLUIDA", concluidaEm: null, dataAgendada: d("2026-12-03T12:00:00Z"), criadoEm })).toEqual(d("2026-12-03T12:00:00Z"));
+    expect(instanteDoAtendimento({ status: "AGENDADA", concluidaEm: null, dataAgendada: d("2026-12-20T12:00:00Z"), criadoEm })).toEqual(d("2026-12-20T12:00:00Z"));
+    expect(instanteDoAtendimento({ status: "AGENDADA", concluidaEm: null, dataAgendada: null, criadoEm })).toEqual(criadoEm);
+  });
+  it("agrupa por dia na ordem que veio", () => {
+    const itens = [{ quando: "2026-12-04T17:00:00Z" }, { quando: "2026-12-04T14:00:00Z" }, { quando: "2026-12-02T10:00:00Z" }];
+    const g = porDia(itens, (iso) => iso.slice(0, 10));
+    expect(g.map((x) => [x.dia, x.itens.length])).toEqual([["2026-12-04", 2], ["2026-12-02", 1]]);
+  });
+  it("a rota é só leitura, confere o cliente da empresa e o escopo das OS", () => {
+    const rota = fonte("app/api/clientes/[id]/atendimentos/route.ts");
+    expect(rota).toMatch(/export async function GET/);
+    expect(rota).not.toMatch(/export async function (POST|PUT|PATCH|DELETE)/);
+    expect(rota).toMatch(/exigirPermissao\("clientes", "visualizar"\)/);
+    expect(rota).toMatch(/pode\(u\.permissoes, "ordens", "visualizar", u\.role\)/);
+    expect(rota).toMatch(/clienteId: id, \.\.\.filtroOrdens\(u\)/);
+  });
+});

@@ -33,21 +33,80 @@ pago/recebido, item 1, parte 1), #763 (a regra do celular nas telas de gestão),
 lançamento" pela competência e o filtro "Data de cadastro", item 13) e #760 (o erro de hidratação do cartão da
 Competência, item 9).
 
-Aberto na terceira sessão (12/12), sem SQL: #765, os 6 Mais filtros e as 3 colunas do Extrato que olham a conta da
-linha (itens 1, parte 2, e 2). Ele mexe nesta passagem; ao juntar com a master, ficam os dois lados.
+Depois, #765 (os 6 Mais filtros e as 3 colunas do Extrato que olham a conta da linha, itens 1, parte 2, e 2) também
+entrou. Na quarta rodada (12/12, prints do CA de 11/12 e as decisões do Edione), um PR por assunto, cada um da
+master; cada um mexe nesta passagem e, ao juntar, ficam os dois lados.
 
-**Próximo passo.** O que dependia só de código está nos PRs acima. O resto pede print do CA ou decisão do Edione,
-nesta ordem:
-1. **Prints do CA** (conferir e igualar):
-   - item 5: o Extrato do CA mostra "Agendado" na linha?
-   - item 10: o Relatórios ▾ da Visão de competência;
-   - item 6: a página da Análise por categorias;
-   - item 7: o "Acessar relatório avançado ▾" no Mensal;
-   - itens 12 e 13: o que falta conferir no receber e no pagar (os Mais filtros do pagar, o fim do menu de lote
-     depois de "Alterar conta", colunas, Nova receita/despesa, Relação em PDF, Imprimir).
-2. **Decisões do Edione:**
-   - item 15: os relatórios que o CA tem e o Frivo não (lista em `relatorios.md`);
-   - item 1: o Vencimento original (pede SQL aditivo).
+Nesta rodada, #771 (o Relatórios ▾ da Competência e do pagar) já entrou. Abertos para revisar e juntar (nenhum tem
+SQL):
+- #773: o Editar no lote, "Forma de recebimento" e "Valor da parcela".
+- #775: Esc e "Descartar edições?" no lançamento.
+- O PR desta passagem (só documentação).
+
+Os três saem da master e não mexem nos mesmos arquivos. A sessão parou aqui pelo limite de contexto. O próximo é o
+item 4 do "Próximo passo".
+
+**Prints do CA de 11/12 (referência, não entram no repo) e o que decidiram:**
+- Item 5: o Extrato do CA só mostra Pago, Recebido, Transferido e Em Aberto (e não havia linha agendada em
+  dezembro): **fica "Em aberto"**.
+- Item 6: a Análise por categorias não abriu no CA (abre em outra janela): **fica o rascunho**.
+- Item 7: o "Acessar relatório avançado ▾" só existe no Diário e só tem "Análise por categorias" (como o Frivo). O
+  **Mensal do CA** tem: Diário|Mensal, o ano, "Filtrar por conta", "Previsto e Realizado" ▾, o botão "Filtrar
+  relatório", Exportar, o gráfico (barras de recebimentos e pagamentos previstos e realizados, linhas de saldo
+  previsto e realizado) e "Expandir/Recolher" numa tabela por categoria com Previsto e Realizado em cada mês
+  (linhas: Saldo do mês anterior, Total de recebimentos com os grupos 3.01…, Saldo inicial, Total de pagamentos com
+  os grupos 4.01…). **Igualar o Mensal a isso** (a diferença aceita do item 8 sobre "Filtrar relatório" cai).
+- Item 10: o Relatórios ▾ da Competência tem "Relação de contas a receber/pagar" e "Relatórios financeiros".
+- Item 12 (receber): o lote termina em Alterar conta, **Editar** e Excluir (antes: Download de cobrança,
+  Renegociar, Definir como recebido, Definir como em aberto, Alterar vencimento e/ou previsão, Alterar valor). As
+  colunas terminam em Situação e **Forma de recebimento**.
+- Item 13 (pagar): Relatórios ▾ = "Gráfico de despesas por categoria", "Relação de contas a receber/pagar",
+  "Relatórios financeiros". Importar ▾ = "Com ajuda da IA" e "Por planilha manualmente". Mais filtros, nesta
+  ordem: Fornecedor, Categoria, Centro de custo, Data do lançamento, Forma de pagamento, Origem do lançamento,
+  Previsão de pagamento, Pagamento, Recorrência, Situação, Situação do agendamento, Vinculado a boleto, Valor da
+  parcela, Data de cadastro (o Frivo já está nessa ordem). Lote = Definir como pago, Definir como em aberto,
+  Marcar como agendado, Desmarcar como agendado, Alterar vencimento e/ou previsão, Alterar valor, Alterar conta,
+  **Editar**, Excluir. Colunas = Vencimento, Pagamento, Resumo, Total, A pagar, Situação e o + (igual). Nova
+  despesa ▾ = "Preencher com a ajuda da IA" e "Preencher manualmente"; o formulário tem Parcelamento (À vista, 1x,
+  2x…), e o Esc pergunta "Descartar edições?" ("Voltar à edição" / "Descartar edições").
+- O "com ajuda da IA" (Importar e Nova despesa) **fica fora por enquanto**.
+
+**Decisões do Edione (12/12), regra de igual ao CA:**
+1. **Vencimento original entra**, com SQL aditivo em `prisma/sql` (`vencimento_original` no receber e no pagar,
+   gravado na primeira alteração de vencimento). Ele aplica o SQL antes do merge.
+2. **A página Relatórios ganha** a DRE, a Visão de caixa e a Análise de inadimplentes, calculadas dos registros
+   reais, e os do operacional (Manutenções e Cumprimento de prazos). Personalizados e agendador ficam para a fase
+   de melhorias. Os de Vendas, Compras e Estoque só onde o Frivo já tem os dados.
+
+**Próximo passo, na ordem (um PR pequeno cada, da master):**
+1. ✅ Relatórios ▾ da Competência e do pagar (itens 10 e 13; PR do Relatórios ▾).
+2. ✅ Os acertos pequenos do receber e do pagar (PR #773): a coluna "Forma de recebimento" no receber, "Valor da
+   parcela" sem "(de / até)" no pagar, e o **Editar** no lote dos dois. O Editar é o penúltimo, antes do Cancelar
+   (o Excluir do CA): com 1 marcada, abre o Editar dela (`?painel=editar`); com 2 ou mais, fica apagado com
+   "marque 1 conta". É a prop `onEditar` de `AcoesLote`, e não uma ação do servidor.
+3. ✅ A Nova despesa (PR #775). O Parcelamento (À vista, 1x… 48x) já existia. O Esc na página é o Voltar, e a
+   pergunta de sair com alteração passou a "Descartar edições?" (`TEXTO_DESCARTAR_EDICOES`, prop `texto` do
+   `ProtegerSaida`) na Nova receita, na Nova despesa e no Editar despesa.
+   - Falta: o Editar empilhado no detalhe (`?painel=editar`) ainda fecha sem perguntar no Esc e no Voltar. O Esc
+     vem de `useCamadaModal` (`components/ui/modal.tsx`), que chama `onFechar` direto. Só o voltar do aparelho
+     passa por `vigia.podeSair`.
+   - O "Nova despesa ▾" continua botão direto enquanto a IA não entra (o menu teria um item só).
+4. Importar ▾ do pagar: "Por planilha manualmente" (a importação de despesas). É um PR grande; o molde é a de
+   receitas, peça por peça:
+   - `lib/importacao/receitas.ts`: as regras puras (valor, chave de duplicidade, motivos do desfazer). Fazer
+     `despesas.ts` com a chave por fornecedor (opcional na despesa), descrição, vencimento e valor.
+   - `lib/importacao/receitas-server.ts`: o contexto, `gravarReceita` e `excluirReceitaImportada`. Para a despesa,
+     gravar pelo caminho da Nova despesa (a rota `POST /api/contas-pagar` e o que ela chama).
+   - `lib/importacao/entidades.ts` (`receitas: DefImportacao`, perto da linha 1221; `ENTIDADES_IMPORTACAO`,
+     `MODULO_DA_IMPORTACAO`, `IMPORTACOES` e as permissões), `servidor.ts` (os `case "receitas"`) e
+     `lotes.ts`/`lotes-regras.ts` (o desfazer). `ImportacaoLote.entidade` é texto: não pede SQL.
+   - A página `app/(dashboard)/financeiro/contas-receber/importar/page.tsx`, e o item no Importar ▾ do pagar
+     (`contas-pagar-view.tsx`, hoje só "Nota de compra (XML)").
+5. O Fluxo de caixa mensal igual ao do CA (item 7).
+6. O Vencimento original (decisão 1): SQL aditivo, gravar na primeira alteração de vencimento (editar, lote,
+   renegociar) e o filtro no Extrato (`lancamentoPassa`).
+7. Os relatórios da decisão 2, um PR cada: DRE, Visão de caixa, Análise de inadimplentes, Manutenções e
+   Cumprimento de prazos (catálogo em `lib/financeiro/relatorios.ts`, lista em `relatorios.md`).
 
 ## O que falta contra o Conta Azul
 
@@ -84,24 +143,22 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
      da IA". Detalhe em `varredura-fluxo-extrato.md`, Diferenças.
 4. ✅ **Relatórios ▾ › "Relatórios financeiros"**: feito no PR da página Relatórios (`docs/financeiro/relatorios.md`),
    no Extrato, na Competência, no Contas a receber e no Contas a pagar.
-5. **A linha agendada continua "Em aberto"** (no Contas a pagar ela mostra "Agendado").
-   - Conferir no CA se o Extrato dele mostra "Agendado". Se mostrar, a linha `ap-` usa `situacaoPagar` com o
-     `agendadoEm`, como a lista do pagar.
-   - Onde: `lib/financeiro/extrato.ts` (`linhasEmAberto`) e `lib/financeiro-status.ts` (`situacaoPagar`).
+5. ✅ **A linha agendada continua "Em aberto"** (no Contas a pagar ela mostra "Agendado"). Conferido no CA (11/12):
+   o Extrato dele só mostra Pago, Recebido, Transferido e Em Aberto. Fica assim.
 
 ### Fluxo de caixa
 
-6. **Análise por categorias foi feita pelo rascunho.** Não há print da página aberta no CA, só do menu que leva até
-   ela.
-   - Conferir: o print da página no CA, e então igualar colunas, totais e cliques.
+6. **Análise por categorias foi feita pelo rascunho.** No CA ela não abriu na aba (abre em outra janela): fica o
+   rascunho (decisão de 12/12). Ela também é o destino do "Gráfico de despesas por categoria" do pagar (o período da
+   lista, pelo previsto, aberta em `#despesas`).
    - Onde: `components/financeiro/analise-categorias-view.tsx`, `lib/financeiro/analise-categorias.ts` e
      `app/(dashboard)/financeiro/fluxo-caixa/categorias/page.tsx`.
-7. **"Acessar relatório avançado ▾" só existe no Diário.**
-   - Conferir: se o Mensal do CA também tem o menu. Se tiver, é o mesmo `MenuAcoes` no Mensal.
-   - Onde: `components/financeiro/fluxo-diario-view.tsx` (o menu) e a vista mensal do Fluxo
-     (`app/(dashboard)/financeiro/fluxo-caixa/page.tsx`, `?visao=mensal`).
-8. **Diferenças aceitas, sem fazer nada:** o Diário não tem "Gerar relatório" e o Mensal não tem "Filtrar
-   relatório", porque o Frivo calcula na hora (`varredura-fluxo-extrato.md`, Diferenças).
+7. **O Mensal igual ao do CA** (print de 11/12; o desenho está em "Prints do CA de 11/12", acima). O "Acessar
+   relatório avançado ▾" fica só no Diário, como no CA.
+   - Onde: a vista mensal do Fluxo (`app/(dashboard)/financeiro/fluxo-caixa/page.tsx`, `?visao=mensal`) e
+     `lib/financeiro/fluxo-mensal.ts`.
+8. **Diferença aceita, sem fazer nada:** o Diário não tem "Gerar relatório", porque o Frivo calcula na hora
+   (`varredura-fluxo-extrato.md`, Diferenças). O "Filtrar relatório" do Mensal entra com o item 7.
 
 ### Competência
 
@@ -117,9 +174,12 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
    - O Extrato, o Contas a receber e o Contas a pagar no celular já estavam sem erro no console: os cartões do
      Extrato não levam o link da origem. Se a origem entrar neles (item 2), usar o mesmo desenho.
    - Onde: `components/financeiro/competencia-view.tsx` (os `cartoes`).
-10. **Relatórios ▾:** ganhou o "Relatórios financeiros", igual ao do Extrato (PR da página Relatórios).
-    - Conferir: o Relatórios ▾ da Visão de competência no CA. Se não tiver o item, tirar de
-      `components/financeiro/competencia-view.tsx`.
+10. ✅ **Relatórios ▾ como o do CA** (PR do Relatórios ▾): "Relação de contas a receber/pagar" e "Relatórios
+    financeiros"; saiu o "Fluxo de caixa mensal". A relação abre a pergunta "Qual relação?" (Contas a receber ou a
+    pagar) e baixa o PDF das contas com data do lançamento no período da tela (`hrefRelacaoDaCompetencia`:
+    `periodo=todos&lancDe=&lancAte=`). Os outros filtros da Competência não passam (as listas os chamam de outro
+    jeito). Prints: `antes-`/`depois-competencia-relatorios-1366.png` e `antes-`/`depois-competencia-relacao-1366.png`.
+    - Onde: `components/financeiro/competencia-view.tsx` e `lib/financeiro/relatorios.ts`.
 11. **Diferença aceita (decisão 3 da paridade):** não há editar em lote na Competência, só Excluir.
 
 ### Contas a receber
@@ -146,7 +206,14 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
       item 13; `lib/listas/filtros.ts`, o `where` do pagar, e o texto da Relação em `lib/financeiro/relacao-pagar.ts`).
       Ao vivo: dezembro pelo lançamento dá 7 das 27 despesas (antes, as 27, todas cadastradas em dezembro).
       Prints (só 1366): `antes-`/`depois-pagar-filtros-1366.png` e `antes-`/`depois-pagar-lancamento-1366.png`.
-      - Conferir no print do CA: os nomes e a ordem dos Mais filtros do pagar (o Frivo seguiu o receber).
+      - Conferido no print do CA (11/12): os 14 nomes e a ordem batem; só o rótulo "Valor da parcela (de / até)"
+        perde o "(de / até)" (próximo passo 2).
+    - ✅ **Relatórios ▾** (PR do Relatórios ▾): "Gráfico de despesas por categoria" (a Análise por categorias no
+      período da lista, pelo previsto, aberta nas despesas; só com o fluxo de caixa, como a página pede),
+      "Relação de contas a receber/pagar" (o mesmo PDF de antes, com o nome do CA; no receber também) e
+      "Relatórios financeiros". Ao vivo: dezembro dá R$ 20.700,00 nas despesas previstas, o mesmo total do
+      período da lista. Prints: `antes-`/`depois-pagar-relatorios-1366.png`.
+    - O resto do print (lote com Editar, Nova despesa, Importar por planilha): próximos passos 2 a 4.
     - Onde: `components/financeiro/contas-pagar-view.tsx`, `lib/financeiro/acoes-lote.ts` e
       `components/financeiro/acoes-lote.tsx`.
 
@@ -171,10 +238,9 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 15. ✅ **Feita** (PR da página Relatórios): `/financeiro/relatorios`, no desenho do CA (abas Favoritos e Padrão,
     grupos que abrem e fecham, estrela), só com os 8 relatórios que o Frivo tem e abrem de verdade. Tudo em
     `docs/financeiro/relatorios.md`, com a tabela dos cliques.
-    - **Para o Edione decidir:** a lista do que o CA tem e o Frivo não (DRE, Visão de caixa, Análise de
-      inadimplentes, personalizados, agendador, os de Vendas, Compras e Estoque) está em `relatorios.md`, seção
-      "O que o Conta Azul tem e o Frivo não". Também se entram os relatórios do operacional que o CA não tem
-      (Relatório de manutenções e Cumprimento de prazos).
+    - **Decidido (12/12, decisão 2 acima):** entram a DRE, a Visão de caixa, a Análise de inadimplentes e os do
+      operacional (Manutenções e Cumprimento de prazos), dos registros reais; personalizados e agendador ficam
+      para depois; Vendas, Compras e Estoque só onde o Frivo já tem os dados (próximo passo 7).
     - **Onde:** a página em `app/(dashboard)/financeiro/relatorios/page.tsx`; a tela em
       `components/financeiro/relatorios-view.tsx`; o catálogo (relatório novo entra aqui) em
       `lib/financeiro/relatorios.ts`.
