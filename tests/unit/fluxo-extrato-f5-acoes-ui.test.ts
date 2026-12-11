@@ -14,6 +14,11 @@ import { createRoot, type Root } from "react-dom/client";
 const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/financeiro/extrato", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/components/ui/avisos", () => ({ toast: vi.fn(), confirmar: vi.fn(async () => true) }));
+// O painel comum (docs/financeiro/detalhe-do-lancamento.md) tem os testes dele: aqui, só que a linha da receita o abre
+vi.mock("@/components/financeiro/detalhe/detalhe-conta-receber", async () => {
+  const { createElement: h } = await import("react");
+  return { DetalheContaReceber: ({ id }: { id: string | null }) => (id ? h("div", { "data-painel-comum": id }) : null) };
+});
 
 let caixa: HTMLDivElement; let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -22,7 +27,7 @@ beforeEach(() => {
   fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ feitas: [], ignoradas: [], itens: [], valor: null }) }));
   (globalThis as any).fetch = fetchMock;
 });
-afterEach(() => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; window.history.replaceState(null, "", "/financeiro/extrato"); });
 
 const $ = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector(sel) as T | null;
 const $$ = (sel: string) => [...document.body.querySelectorAll(sel)];
@@ -95,14 +100,26 @@ describe("F5: marcar e o lote do extrato", () => {
 });
 
 describe("F5: as ações da linha", () => {
-  it("receita e despesa: os itens do Conta Azul; Editar lançamento abre a conta; o saldo inicial não tem ações", async () => {
+  it("receita e despesa: os itens do Conta Azul; Editar lançamento da receita abre o painel comum; o saldo inicial não tem ações", async () => {
     await montar();
     const menus = $$('button[aria-label="Ações do lançamento"]');
     expect(menus.length).toBeGreaterThanOrEqual(2);
     await clicar(menus[0]);
     expect($$('[data-item]').map((e) => e.getAttribute("data-item"))).toEqual(["editar-lancamento", "ver-detalhes", "clonar-lancamento", "excluir-lancamento"]);
     await clicar($('[data-item="editar-lancamento"]'));
-    expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-receber?conta=c1");
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-painel-comum]")?.getAttribute("data-painel-comum")).toBe("c1");
+    expect(window.location.search).toContain("conta=c1");
+  });
+
+  it("clicar na linha da receita abre o painel comum no lugar; a despesa continua indo para a página dela", async () => {
+    await montar();
+    const tr = $('[data-tabela-extrato] tr[data-linha="ar-c1"]');
+    expect(tr?.getAttribute("data-abrir")).toBe("/financeiro/contas-receber?conta=c1");
+    await clicar(tr!.querySelector("td:nth-child(3)") ?? tr);
+    expect(document.querySelector("[data-painel-comum]")?.getAttribute("data-painel-comum")).toBe("c1");
+    expect(nav.push).not.toHaveBeenCalled();
+    expect($('[data-tabela-extrato] tr[data-linha="p-pg1"]')?.getAttribute("data-abrir")).toBe("/financeiro/contas-pagar/c2");
   });
 
   it("Excluir lançamento pede o motivo e manda para a regra da lista (a despesa, no pagar)", async () => {

@@ -25,8 +25,8 @@ Legenda da coluna "Ligado": ✅ funciona hoje · 🔧 liga neste trabalho (o PR 
 | 5 | Histórico | PR 1 | Feito: a página nova |
 | 3 | Contas financeiras | PR 2 | Feito: a página da conta (Editar) e o acerto do saldo |
 | 4 | Categorias e Centros de custo | PR 3 | Feito: gaveta de editar e Centros de custo no Financeiro › Cadastros |
-| 1 | Extrato | PR 4 | Menu Ações e a regra da conciliada feitos; o clique da linha espera o painel comum (#731) |
-| 2 | Visão de competência | PR 5 | ⏳ painel comum |
+| 1 | Extrato | PR 4 e 5 | Menu Ações, a regra da conciliada e o painel comum na receita; a despesa espera o painel do pagar |
+| 2 | Visão de competência | PR 5 | O clique da receita abre o painel comum; a despesa espera o painel do pagar |
 
 ---
 
@@ -42,12 +42,12 @@ Comprovante. Rodapé: Voltar e "Outras ações" (Emitir recibo).
 
 | Clique | CA | Frivo hoje | Ligado |
 |---|---|---|---|
-| Linha paga/recebida | Painel "Editar pagamento/recebimento" por cima da lista | Abre a despesa (página) ou a receita (gaveta do Contas a receber) | ⏳ PR 4: o painel comum |
-| Linha em aberto | Painel de detalhe do lançamento | Igual à linha paga | ⏳ PR 4 |
+| Linha paga/recebida | Painel "Editar pagamento/recebimento" por cima da lista | Receita: o painel comum "Detalhes da receita" por cima do extrato (`?conta=ID`; Esc, X e Voltar voltam para o extrato). Despesa: a página dela | ✅ receita (PR 5); despesa ⏳ painel do pagar (PR C do detalhe) |
+| Linha em aberto | Painel de detalhe do lançamento | Igual à linha paga | ✅ receita (PR 5); despesa ⏳ PR C |
 | Linha de transferência | Painel da transferência | Gaveta da transferência | ✅ |
-| Lápis de categoria, centro e descrição (no painel) | Edita só aquele campo, no lugar | Não existe (o Editar abre o formulário inteiro) | ⏳ PR 4, no painel comum |
+| Lápis de categoria, centro e descrição (no painel) | Edita só aquele campo, no lugar | Os lápis do painel comum | ✅ receita (PR 5); despesa ⏳ PR C |
 | Aviso "Desfazer a conciliação" | Desfaz e libera a edição | No Editar da linha conciliada: o aviso e o botão "Desfazer a conciliação" (pede confirmação; depois o Editar volta a abrir o formulário inteiro) | ✅ PR 4 (no painel comum, quando ele entrar) |
-| Outras ações › Emitir recibo (no painel) | Gera o recibo | O recibo existe no receber (impressão) | ⏳ PR 4 |
+| Emitir recibo (no painel) | Gera o recibo | O "Emitir recibo" do painel comum | ✅ receita (PR 5) |
 | Ações › Editar lançamento | Abre o formulário; conciliado, só descrição e anexo | Abre o formulário da despesa (Editar) ou a receita (gaveta). **Conciliado:** janela com o aviso, só a Descrição e o link "Anexos do lançamento"; o servidor recusa (409) mudar outro campo, também pela API | ✅ PR 4 |
 | Ações › Desfazer conciliação | Desfaz | Desfaz, com confirmação; o item só aparece na linha conciliada | ✅ |
 | Ações › Ver comprovante | Abre o comprovante da baixa | Aparece quando o pagamento tem comprovante; abre o arquivo numa aba nova (só da empresa de quem pede). A receita não guarda comprovante na baixa, então o item não aparece nela | ✅ PR 4 |
@@ -82,11 +82,25 @@ despesa já paga, que antes não se editava, também troca a descrição quando 
 
 | Clique | CA | Frivo hoje | Ligado |
 |---|---|---|---|
-| Linha de lançamento financeiro | Painel "Detalhes da despesa/receita" | Abre a despesa (página) ou a receita (gaveta) | ⏳ PR 5: o painel comum |
+| Linha de lançamento financeiro | Painel "Detalhes da despesa/receita" | Receita: o painel comum por cima da Competência (`?conta=ID`). Despesa: a página dela | ✅ receita (PR 5); despesa ⏳ PR C |
 | Linha de venda | Abre a venda | A linha que veio de OS, orçamento, medição ou contrato tem o link da origem no resumo | ✅ (o lugar natural do Frivo) |
 | Ações › Editar lançamento / Excluir lançamento | Formulário / exclusão | Igual | ✅ |
 | Nova ▾, Relatórios ▾, Exportar, Imprimir | Cada um faz o seu | Igual | ✅ |
 | Seleção: Editar lançamento(s), Excluir lançamento(s) | Lote | Excluir em lote | ✅; editar em lote fica para depois do financeiro 100% (decisão 3) |
+
+**Feito no PR 5 (o painel comum).** O clique numa receita do Extrato e da Competência (linha, cartão no celular,
+Ações › Ver detalhes e Editar lançamento) abre o painel "Detalhes da receita" do #731 por cima da lista, com o
+endereço `?conta=ID` como no Contas a receber: Esc, X, Voltar do painel e o Voltar do navegador fecham e deixam o
+extrato onde estava; Ctrl/⌘ + clique ainda abre em outra aba. É o mesmo componente (`DetalheContaReceber`), sem
+cópia. A despesa continua indo para a página dela até o painel do pagar (PR C do detalhe) entrar; aí é trocar o
+`receitaDaLinha` pelas duas listas. Antes, o clique saía do extrato para o Contas a receber.
+
+| Extrato (1366) | Extrato (390) | Competência (1366) | Competência (390) |
+|---|---|---|---|
+| ![](prints/depois-extrato-painel-1366.png) | ![](prints/depois-extrato-painel-390.png) | ![](prints/depois-competencia-painel-1366.png) | ![](prints/depois-competencia-painel-390.png) |
+
+**Achado na varredura (não é deste PR):** ao abrir a Competência e o Extrato no servidor local, o React avisa um erro de
+hidratação no cartão do celular (`ResumoLancamento`); acontece igual no master, sem estas mudanças.
 
 ## Parte 3. Contas financeiras (PR 2, feito)
 
