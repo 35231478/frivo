@@ -37,7 +37,7 @@ import { PARAM_DESPESA, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancament
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
   "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "numero" | "descricao" | "nome" | "parcela"
-  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante">;
+  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante" | "contaBancariaId">;
 
 export interface FiltrosExtratoTela { q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string; conciliacao?: string }
 
@@ -417,7 +417,7 @@ function ExtratoTela(p: ExtratoViewProps) {
             </span>
             <div className="flex flex-wrap items-center gap-2 ml-auto">
               <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink px-2 py-1.5" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>
-              <ExtratoLote linhas={marcadas.map((l) => ({ id: l.id, numero: l.numero, valor: l.valor }))} podeReceber={p.podeReceber} onConcluido={() => { limpar(); router.refresh(); }} />
+              <ExtratoLote linhas={marcadas.map((l) => ({ id: l.id, numero: l.numero, valor: l.valor, contaBancariaId: l.contaBancariaId }))} podeReceber={p.podeReceber} onConcluido={() => { limpar(); router.refresh(); }} />
             </div>
           </div>
         </div>

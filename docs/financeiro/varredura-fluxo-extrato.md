@@ -11,8 +11,11 @@ Extrato: filtros, colunas, relatórios, importar, imprimir e lote.
   aberto, arquivo baixado, aba nova, ou nada. Quando abre um menu, clica em cada item, também com a tela carregada de
   novo. Foram **88 controles**, e cada "nada" foi conferido à mão (no código ou clicando de novo).
 - **Comparar com o Conta Azul.** A base foi o que está escrito do CA em `docs/fluxo-extrato/proposta.md` (Partes 2 e
-  4) e em `docs/financeiro/paridade-demais-telas.md`. **Não foi possível clicar no CA ao vivo daqui**: o que pede essa
-  conferência está marcado "conferir ao vivo".
+  4) e em `docs/financeiro/paridade-demais-telas.md`. **Não foi possível clicar no CA ao vivo daqui**: o que pedia
+  essa conferência ficou marcado "conferir ao vivo".
+- **Conferido no CA (11/12).** O usuário abriu no CA o Relatórios ▾ e as Ações em lote do Extrato e o Acessar
+  relatório avançado ▾ do Fluxo diário (prints só de referência, fora do repositório). O resultado está nas
+  Diferenças, e as Ações em lote foram igualadas no PR das Ações em lote.
 
 ```
 node docs/financeiro/varredura-cliques.mjs /tmp/varredura.json diario,mensal,categorias,extrato
@@ -76,10 +79,27 @@ node docs/financeiro/varredura-cliques.mjs /tmp/varredura.json diario,mensal,cat
 | Colunas | Mostra, esconde e reordena as colunas; Restaurar padrão | ✅ (ver diferenças) |
 | Cabeçalho Data | Inverte a ordem | ✅ |
 | Caixa de marcar (linha / página) | Marca; aparece a barra do lote | ✅ |
-| Lote | Definir como quitado, Definir como em aberto (pede motivo), Alterar conta, Alterar data, com o resumo do que entra e do que fica de fora (`extrato-lote`) | ✅ |
+| Ações em lote ▾ | As seis do Conta Azul, na ordem dele: Definir como quitado, Definir como em aberto, Marcar como agendado, Desmarcar como agendado, Alterar data prevista, Alterar conta. Cada uma abre a janela com o resumo do que entra e do que fica de fora (`extrato-lote`). Detalhe de cada uma em "Ações em lote, clique a clique" | ✅ (ordem e as duas do agendado: 🔧 PR das Ações em lote) |
 | Linha ou cartão | Receita: painel "Detalhes da receita"; despesa: "Detalhes da despesa" (PR 6 da paridade); transferência: gaveta | ✅ |
 | Ações ▾ da linha | Editar, Desfazer conciliação, Ver comprovante, Ver detalhes, Clonar, Excluir (tabela da Parte 1 da paridade) | ✅ |
 | Itens por página, páginas | Paginam | ✅ |
+
+### Ações em lote, clique a clique (PR das Ações em lote)
+
+Marque uma ou mais linhas; a barra de baixo mostra quantas e o botão **Ações em lote ▾**. Cada ação abre uma
+janela com o formulário, o resumo (quantas entram, quantas ficam de fora e por quê) e o botão de confirmar, que
+mostra quantas vão. Depois, o resultado: as feitas e as de fora, com o motivo. Fechar recarrega o extrato.
+
+| Clique | O que acontece | Quem entra | Fluxo que já existia |
+|---|---|---|---|
+| Definir como quitado | Pede a data (hoje) e a conta. Sem conta escolhida vale a de cada lançamento, e o que não tem conta fica de fora com "Sem conta de pagamento/recebimento: escolha a conta no lote" (regra do Edione, pergunta 7: quitar pede a conta). O resumo já mostra isso antes de confirmar | Receita e despesa em aberto | O lote "Informar pagamento/recebimento" de Contas a pagar e a receber |
+| Definir como em aberto | Pede o motivo (3 letras ou mais) e estorna o recebimento ou o pagamento | O realizado (recebimento, pagamento, baixa antiga) | O estorno da conta, com o motivo no histórico |
+| Marcar como agendado | Marca quando e quem. No Contas a pagar, a situação mostra "Agendado" até a despesa ser paga; no Extrato a linha continua "Em aberto" (o Extrato não tem a situação do agendamento, ver Diferenças). Não mexe em saldo nem nos cards. A que já está agendada fica de fora. Conferido ao vivo na demonstração: CP-631 agendada e desmarcada pelo lote do Extrato | Só a despesa em aberto. A receita fica de fora com "Agendado só existe na despesa." | O "Marcar como agendado" do lote de Contas a pagar (P7) |
+| Desmarcar como agendado | Tira a marca. A que não está agendada fica de fora | Só a despesa em aberto | O "Desmarcar como agendado" do lote de Contas a pagar |
+| Alterar data prevista | Pede a nova data | Receita e despesa em aberto | O "Alterar vencimento" do lote das listas |
+| Alterar conta | Pede a nova conta | Em aberto e realizado (a baixa antiga, sem registro do recebimento, fica de fora) | A conta da conta em aberto ou do recebimento/pagamento |
+
+Transferência e saldo inicial ficam de fora de todas; sem acesso a Contas a receber, as receitas também.
 
 ## Diferenças com o Conta Azul
 
@@ -89,11 +109,12 @@ node docs/financeiro/varredura-cliques.mjs /tmp/varredura.json diario,mensal,cat
 | Extrato | **Mais filtros**: o Frivo tem 6 dos 16 do CA. Faltam Baixa, Forma de pagamento, Origem do lançamento, Previsão de pagamento/recebimento, Recorrência, Situação do agendamento, Valor em aberto, Valor pago/recebido, Vencimento original e Data de cadastro | depois: PR pequeno (os dados já existem nas linhas, menos agendamento) |
 | Extrato | **Colunas**: 11 das 14 do CA. Faltam Origem do lançamento, Recorrência e Forma de pagamento | depois: PR pequeno, junto com os filtros |
 | Extrato | **Importar ▾** não existe; a importação de extrato (OFX) fica na conta financeira | depois: a sugestão da passagem (Importar ▾ › "Importar extrato (.OFX)", direto com uma conta filtrada, pedindo a conta com várias) |
-| Extrato | **Relatórios ▾** só tem "Fluxo de caixa mensal" | conferir ao vivo se o CA lista o diário e a análise por categorias; se listar, é só ligar (os dois existem) |
-| Extrato | Ordem e nomes das ações em lote | conferir ao vivo |
+| Extrato | **Relatórios ▾**: o CA tem dois itens, "Fluxo de caixa mensal" e "Relatórios financeiros" (conferido em 11/12). O Frivo não tem página de relatórios financeiros: o `/financeiro` é o Painel financeiro (o mês em números), não uma lista de relatórios | fica só o primeiro. O segundo entra quando houver a página de relatórios do financeiro |
+| Extrato | **Ações em lote**: o CA tem, na ordem, Definir como quitado, Definir como em aberto, Marcar como agendado, Desmarcar como agendado, Alterar data prevista e Alterar conta (conferido em 11/12). O Frivo tinha quatro, sem as duas do agendado. O "Pagar pelo CA de Bolso", ao lado, é do banco do CA | 🔧 PR das Ações em lote: as seis, na ordem e com os nomes do CA. O "Pagar pelo CA de Bolso" não entra |
 | Diário | Tela vazia sem "Gerar relatório" | fica: o Frivo calcula na hora (proposta, 4.1) |
 | Mensal | Sem o botão "Filtrar relatório" | fica: os filtros valem na hora, como no resto do Frivo (proposta, 4.2) |
-| Análise por categorias | Feita pelo rascunho, sem print do CA | conferir ao vivo |
+| Diário | **Acessar relatório avançado ▾**: no CA tem um item só, "Análise por categorias" (conferido em 11/12) | igual: o Frivo tem o mesmo item, que abre a análise do mesmo mês e das mesmas contas |
+| Análise por categorias | O menu que leva até ela é igual ao do CA. A página em si foi feita pelo rascunho: o print de 11/12 mostra só o menu, não a página aberta | falta o print da página da análise no CA para comparar o conteúdo |
 
 ## Prints (1366 e 390, demonstração)
 
@@ -103,3 +124,14 @@ clique não fazia nada); depois é texto, e só as setas navegam.
 | Antes | Depois |
 |---|---|
 | `varredura-antes-diario-mes-1366.png`, `varredura-antes-diario-mes-390.png` | `varredura-depois-diario-mes-1366.png`, `varredura-depois-diario-mes-390.png` |
+
+As Ações em lote do Extrato (PR das Ações em lote), com uma receita e uma despesa em aberto marcadas: antes, quatro
+ações; depois, as seis do Conta Azul, na ordem dele. A janela de "Marcar como agendado" só existe depois do PR.
+
+| Antes | Depois |
+|---|---|
+| `antes-extrato-lote-1366.png`, `antes-extrato-lote-390.png` | `depois-extrato-lote-1366.png`, `depois-extrato-lote-390.png` |
+| (não existia) | `depois-extrato-lote-agendar-1366.png`, `depois-extrato-lote-agendar-390.png`: a despesa entra; a receita fica de fora com "Agendado só existe na despesa." |
+
+Gerados com `node docs/financeiro/paridade-prints.mjs antes extrato-lote` (no master) e
+`node docs/financeiro/paridade-prints.mjs depois extrato-lote,extrato-lote-agendar` (neste PR).

@@ -65,6 +65,10 @@ describe.skipIf(!URL_PG)("F5: ações em lote do extrato (PostgreSQL real)", () 
       id: "aluguel", empresaId: "e1", numero: "CP-aluguel", fornecedor: "Imobiliária", descricao: "Aluguel", valorTotal: 800, saldoRestante: 800,
       status: "PENDENTE", dataVencimento: dia("2026-12-12"), contaBancariaId: "itau",
     } });
+    await prisma.contaPagar.create({ data: {
+      id: "luz", empresaId: "e1", numero: "CP-luz", fornecedor: "Energia", descricao: "Conta de luz", valorTotal: 300, saldoRestante: 300,
+      status: "PENDENTE", dataVencimento: dia("2026-12-20"), contaBancariaId: "itau",
+    } });
   }, 180_000);
 
   afterAll(async () => {
@@ -128,5 +132,21 @@ describe.skipIf(!URL_PG)("F5: ações em lote do extrato (PostgreSQL real)", () 
     const r = await srv.executarLoteExtrato({ ...base, podeReceber: false, acao: "data", linhas: ["ar-mudar", "ap-aluguel"], data: "2026-12-20" });
     expect(r.feitas.map((f) => f.id)).toEqual(["ap-aluguel"]);
     expect(r.ignoradas).toEqual([{ id: "ar-mudar", numero: "", motivo: "Sem acesso a Contas a receber." }]);
+  });
+
+  it("Marcar e Desmarcar como agendado: o lote do pagar marca quando e quem, sem mexer no saldo; a receita fica de fora", async () => {
+    const r = await srv.executarLoteExtrato({ ...base, acao: "agendar", linhas: ["ap-luz", "ar-mudar"] });
+    expect(r.feitas.map((f) => f.id)).toEqual(["ap-luz"]);
+    expect(r.ignoradas).toEqual([{ id: "ar-mudar", numero: "", motivo: "Agendado só existe na despesa." }]);
+    let luz = await prisma.contaPagar.findUnique({ where: { id: "luz" } });
+    expect(luz.agendadoEm).toBeInstanceOf(Date);
+    expect(luz.agendadoPorId).toBe("u1");
+    expect([luz.status, Number(luz.saldoRestante)]).toEqual(["PENDENTE", 300]);
+    // De novo: já está agendada (a regra do lote do pagar)
+    const de = await srv.executarLoteExtrato({ ...base, acao: "agendar", linhas: ["ap-luz"] });
+    expect(de.ignoradas.map((i) => i.motivo)).toEqual(["Já está agendada."]);
+    await srv.executarLoteExtrato({ ...base, acao: "desagendar", linhas: ["ap-luz"] });
+    luz = await prisma.contaPagar.findUnique({ where: { id: "luz" } });
+    expect([luz.agendadoEm, luz.agendadoPorId]).toEqual([null, null]);
   });
 });
