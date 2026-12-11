@@ -1,0 +1,121 @@
+// @vitest-environment happy-dom
+/**
+ * Menu de ações (⋮, "Mais opções"): o Esc fecha o menu com o foco em qualquer lugar, não só dentro dele.
+ *  - aberto pelo clique (o foco fica no ⋮, fora do menu), o Esc fecha o menu e devolve o foco ao ⋮;
+ *  - dentro de uma gaveta, o Esc fecha SÓ o menu; o Esc seguinte fecha a gaveta;
+ *  - quem escuta o Esc na janela (o painel da OS) recebe o evento já tratado e não fecha;
+ *  - com a dica (ⓘ) aberta por cima, o 1º Esc é da dica; o menu fecha no seguinte;
+ *  - fechado, o menu não come o Esc de ninguém.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, createElement, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { Pencil } from "lucide-react";
+import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { Drawer } from "@/components/ui/drawer";
+import { Dica } from "@/components/ui/dica";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: () => {} }), usePathname: () => "/ordens", useSearchParams: () => new URLSearchParams("") }));
+
+let root: Root | null = null;
+afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
+
+const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
+const $ = (sel: string) => document.querySelector(sel) as HTMLElement | null;
+async function montar(el: React.ReactElement) {
+  const caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  root = createRoot(caixa);
+  await act(async () => { root!.render(el); });
+  await esperar();
+}
+async function clicar(el: Element | null) { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); }
+/** O Esc como o navegador manda: no elemento com o foco (ou no body), subindo até a janela */
+async function esc(alvo: Element = document.activeElement ?? document.body) {
+  let ev!: KeyboardEvent;
+  await act(async () => { ev = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }); alvo.dispatchEvent(ev); });
+  await esperar();
+  return ev;
+}
+const menu = (extra?: React.ReactNode) => createElement(MenuAcoes, {
+  rotulo: "Mais opções",
+  children: () => [createElement(ItemMenu, { key: "e", icone: Pencil, id: "editar", onClick: () => {} }, "Editar"), extra],
+});
+
+describe("Menu de ações: Esc", () => {
+  it("fecha com o foco fora do menu (no ⋮ e no body) e devolve o foco ao ⋮", async () => {
+    await montar(menu());
+    const gatilho = $('[data-acao="menu"]')!;
+    gatilho.focus();
+    await clicar(gatilho);
+    expect($("[data-menu-acoes]")).not.toBeNull();
+    expect($("[data-menu-acoes]")!.contains(document.activeElement)).toBe(false);
+    const ev = await esc(gatilho);
+    expect($("[data-menu-acoes]")).toBeNull();
+    expect(ev.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(gatilho);
+    expect(gatilho.getAttribute("aria-expanded")).toBe("false");
+
+    // de novo, agora com o foco no body
+    await clicar(gatilho);
+    (document.activeElement as HTMLElement | null)?.blur();
+    await esc(document.body);
+    expect($("[data-menu-acoes]")).toBeNull();
+  });
+
+  it("também fecha com o foco dentro do menu (o caso de antes continua valendo)", async () => {
+    await montar(menu());
+    await clicar($('[data-acao="menu"]'));
+    const item = $('[data-item="editar"]')!;
+    item.focus();
+    await esc(item);
+    expect($("[data-menu-acoes]")).toBeNull();
+  });
+
+  it("dentro de uma gaveta: o Esc fecha só o menu; o seguinte fecha a gaveta", async () => {
+    const fechouGaveta = vi.fn();
+    function Tela() {
+      const [aberto, setAberto] = useState(true);
+      return createElement(Drawer, { aberto, titulo: "Gaveta", onFechar: () => { fechouGaveta(); setAberto(false); } }, menu());
+    }
+    await montar(createElement(Tela));
+    await clicar($('[data-acao="menu"]'));
+    expect($("[data-menu-acoes]")).not.toBeNull();
+    await esc();
+    expect($("[data-menu-acoes]")).toBeNull();
+    expect(fechouGaveta).not.toHaveBeenCalled();
+    await esc();
+    expect(fechouGaveta).toHaveBeenCalledTimes(1);
+  });
+
+  it("quem escuta o Esc na janela (o painel da OS) não recebe o Esc do menu", async () => {
+    const painel = vi.fn();
+    const ouvir = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) painel(); };
+    window.addEventListener("keydown", ouvir);
+    try {
+      await montar(menu());
+      await clicar($('[data-acao="menu"]'));
+      await esc();
+      expect($("[data-menu-acoes]")).toBeNull();
+      expect(painel).not.toHaveBeenCalled();
+      // fechado, o menu não come o Esc: agora é do painel
+      await esc();
+      expect(painel).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("keydown", ouvir);
+    }
+  });
+
+  it("com a dica (ⓘ) aberta por cima, o 1º Esc fecha a dica e o 2º, o menu", async () => {
+    await montar(menu(createElement(Dica, { key: "d", texto: "Só quem pode editar", rotulo: "Editar" })));
+    await clicar($('[data-acao="menu"]'));
+    await clicar($("[data-menu-acoes] [data-dica]"));
+    expect($("[data-dica-texto]:not([hidden])")).not.toBeNull();
+    await esc();
+    expect($("[data-dica-texto]:not([hidden])")).toBeNull();
+    expect($("[data-menu-acoes]")).not.toBeNull();
+    await esc();
+    expect($("[data-menu-acoes]")).toBeNull();
+  });
+});

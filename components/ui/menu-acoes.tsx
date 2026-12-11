@@ -57,6 +57,21 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
     return () => { window.removeEventListener("scroll", fechar, true); window.removeEventListener("resize", fechar); };
   }, [aberto]);
   const fechar = () => setAberto(false);
+  // Esc fecha o menu com o foco em qualquer lugar (o clique no ⋮ deixa o foco no botão, fora do menu). Escuta na
+  // captura da janela, antes de todos: fecha SÓ o menu (a gaveta, a janela e o painel da OS de trás ficam abertos,
+  // e o foco volta ao ⋮). Com uma dica (ⓘ) aberta por cima, o 1º Esc é dela (components/ui/dica)
+  useEffect(() => {
+    if (!aberto) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("[data-dica-texto]:not([hidden])")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setAberto(false);
+      botao.current?.focus();
+    };
+    window.addEventListener("keydown", aoTeclar, true);
+    return () => window.removeEventListener("keydown", aoTeclar, true);
+  }, [aberto]);
   // D15: o voltar do aparelho fecha só o menu
   useEffect(() => (aberto ? registrarVoltar({ fechar: () => setAberto(false) }) : undefined), [aberto]);
   return (
@@ -68,8 +83,7 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
       {aberto && pos && createPortal(
         <>
           <div className={cn("fixed inset-0", CAMADA.flutuante)} onClick={fechar} />
-          <div ref={menu} role="menu" style={pos} className={cn("fixed w-max max-w-[calc(100vw-1rem)] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left", CAMADA.flutuante, largura)} data-menu-acoes
-            onKeyDown={(e) => { if (e.key === "Escape") fechar(); }}>
+          <div ref={menu} role="menu" style={pos} className={cn("fixed w-max max-w-[calc(100vw-1rem)] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left", CAMADA.flutuante, largura)} data-menu-acoes>
             {children(fechar)}
           </div>
         </>,
