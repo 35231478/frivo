@@ -77,6 +77,15 @@ const TELAS = {
   "extrato-filtros-todos": [{ nome: "extrato-filtros-todos", rota: "/financeiro/extrato", larguras: [1366],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "extrato-filtro-forma": [{ nome: "extrato-filtro-forma", rota: "/financeiro/extrato?forma=PIX", larguras: [1366] }],
+  // O Mensal igual ao CA (d02/d03; passagem, "Próximo passo" 5; só 1366): a barra com "Filtrar por conta", "Filtrar
+  // relatório" e Exportar, e a tabela com Expandir tudo (Total › grupo 3.01… › categoria)
+  "fluxo-mensal-ca": [{ nome: "fluxo-mensal-ca", rota: "/financeiro/fluxo-caixa?visao=mensal&ano=2026", larguras: [1366],
+    antes: async (page) => {
+      await page.locator('[data-expandir="menu"]').first().click(); await page.waitForTimeout(400);
+      await page.locator('[data-item="expandir-tudo"]').first().click(); await page.waitForTimeout(800);
+      await page.locator("[data-tabela-mensal]").first().scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
+    } }],
+  "fluxo-mensal-barra": [{ nome: "fluxo-mensal-barra", rota: "/financeiro/fluxo-caixa?visao=mensal&ano=2026", larguras: [1366] }],
   // Vencimento original (decisão 1 do Edione, 12/12; só 1366): o 16º Mais filtros, e a lista de 01 a 10/12 por ele
   // (antes: o parâmetro não existia e a lista vinha inteira; depois: só as contas com o vencimento original no período)
   "extrato-venc-original-menu": [{ nome: "extrato-venc-original-menu", rota: "/financeiro/extrato", larguras: [1366],
