@@ -8,6 +8,7 @@ import { whatsappLink, formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } fro
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { Select } from "@/components/ui/select";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Textarea } from "@/components/ui/textarea";
@@ -507,7 +508,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   const [forma, setForma] = useState(conta.formaPagamento ?? "");
   const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId ?? "");
   const bancoAntigo = !conta.contaBancariaId && conta.banco ? conta.banco : null;
-  const [valor, setValor] = useState(String(conta.valor));
+  const [valor, setValor] = useState<number | null>(conta.valor);
   const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : "");
   const [observacao, setObservacao] = useState(conta.observacao ?? "");
   const [qtdAnexos, setQtdAnexos] = useState(0);
@@ -621,7 +622,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
               <FormGrid>
                 <FormField label="Descrição" required><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={500} aria-label="Descrição" /></FormField>
                 <FormField label="Valor" required>
-                  <Input type="number" step="0.01" min="0.01" value={valor} onChange={(e) => setValor(e.target.value)} disabled={!!travas.valor} aria-label="Valor" />
+                  <InputDinheiro valor={valor} onChange={setValor} disabled={!!travas.valor} aria-label="Valor" data-valor-editar />
                   {travas.valor && <p className="text-xs text-ink-muted mt-1" data-trava-valor>{travas.valor}</p>}
                 </FormField>
               </FormGrid>
@@ -867,7 +868,7 @@ function MarcarPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPro
 function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
   const perdido = Number(conta.valorPerda ?? 0) || Math.max(0, Math.round((conta.valor - (conta.valorRecebido ?? 0)) * 100) / 100);
   const [modo, setModo] = useState<"REABRIR" | "RECUPERAR">("RECUPERAR");
-  const [valor, setValor] = useState(String(perdido));
+  const [valor, setValor] = useState<number | null>(perdido);
   const [data, setData] = useState(chaveHojeBR());
   const [forma, setForma] = useState(conta.formaPagamento ?? "");
   const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId || conta.contaPadraoId || "");
@@ -914,12 +915,12 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
         <>
           <FormGrid>
             <FormField label="Valor recebido" required dica="Menos que o perdido = o restante volta a ficar em aberto.">
-              <Input type="number" step="0.01" min="0.01" max={perdido} value={valor} onChange={(e) => setValor(e.target.value)} aria-label="Valor recebido" data-valor-recuperado />
+              <InputDinheiro valor={valor} onChange={setValor} aria-label="Valor recebido" data-valor-recuperado />
             </FormField>
             <FormField label="Data do recebimento" required><InputData value={data} onChange={setData} aria-label="Data do recebimento" /></FormField>
           </FormGrid>
           {parcial && !invalido && <p className="text-sm text-atencao-texto" data-aviso-parcial>Continuam em aberto <strong>{formatarMoeda(Math.round((perdido - v) * 100) / 100)}</strong>.</p>}
-          {invalido && valor !== "" && <p role="alert" className="text-sm text-atrasado-texto" data-invalido-recuperacao>{invalido}</p>}
+          {invalido && valor != null && <p role="alert" className="text-sm text-atrasado-texto" data-invalido-recuperacao>{invalido}</p>}
           <FormGrid>
             <FormField label="Forma de pagamento">
               <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
@@ -1069,7 +1070,7 @@ type CodigosBoleto = { linhaDigitavel: string | null; codigoBarras: string | nul
 function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: CodigosBoleto) => void }) {
   const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(7));
   const [mensagem, setMensagem] = useState("");
-  const [desconto, setDesconto] = useState("");
+  const [desconto, setDesconto] = useState<number | null>(null);
   // Multa e juros: o padrão da empresa; quem tem a permissão muda nesta emissão
   const podeMudarEncargos = usePermissoes().pode("financeiro", "encargosBoleto");
   const [padrao, setPadrao] = useState<Encargos | null>(null);
@@ -1091,7 +1092,7 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto ? Number(desconto) : undefined, ...encargos }),
+        body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto || undefined, ...encargos }),
       });
       if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao emitir boleto."); return; }
       const d = await res.json();
@@ -1111,7 +1112,7 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
       </div>
       <FormGrid>
         <FormField label="Vencimento"><InputData value={vencimento} onChange={(v) => setVencimento(v)} /></FormField>
-        <FormField label="Desconto (R$)" hint="Opcional"><Input type="number" step="0.01" value={desconto} onChange={(e) => setDesconto(e.target.value)} placeholder="0,00" /></FormField>
+        <FormField label="Desconto (R$)" hint="Opcional"><InputDinheiro valor={desconto} onChange={setDesconto} placeholder="0,00" aria-label="Desconto" data-desconto-emissao /></FormField>
       </FormGrid>
       {podeMudarEncargos ? (
         <FormGrid>

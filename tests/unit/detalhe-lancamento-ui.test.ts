@@ -621,6 +621,21 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
     noDetalhe();
   });
 
+  it("Valor com a máscara de moeda: R$ na frente, '1.500,00'; '1850,5' vira '1.850,50' ao sair e vai como 1850.5", async () => {
+    await abrirDetalheEEditar();
+    const campo = $<HTMLInputElement>("[data-painel-editar] [data-valor-editar]")!;
+    expect(campo.type).toBe("text");
+    expect(campo.inputMode).toBe("decimal");
+    expect(campo.value).toBe("1.500,00");
+    expect(txt(campo.parentElement)).toContain("R$");
+    await digitar(campo, "1850,5");
+    await act(async () => { campo.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    await esperar();
+    expect(campo.value).toBe("1.850,50");
+    await clicar($("[data-salvar-conta]"));
+    expect(enviados("PUT")[0].corpo).toMatchObject({ valor: 1850.5 });
+  });
+
   it("Mais ▾ › Salvar e informar recebimento: grava e troca o Editar pelo Informar (o mesmo nível); Cancelar volta ao detalhe", async () => {
     await abrirDetalheEEditar();
     const antes = window.history.length;
