@@ -593,6 +593,23 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
     expect([...p.querySelectorAll("[data-rodape-detalhe] button")].map((b) => txt(b))).toEqual(["Voltar", "Mais", "Salvar"]);
   });
 
+  // O "Saldo em aberto R$ 0,00" visto num print (11/12) era de uma conta já Recebida (CR-946); a A vencer mostra o
+  // valor cheio. Aqui o saldo do Editar segue o que falta receber: cheio, recebida em parte e recebida (0,00)
+  it.each([
+    ["a vencer", { valorRecebido: 0, status: "A_RECEBER" }, "1.500,00"],
+    ["recebida em parte", { valorRecebido: 600, status: "A_RECEBER" }, "900,00"],
+    ["recebida", { valorRecebido: 1500, status: "RECEBIDO" }, "0,00"],
+  ])("Saldo em aberto do Editar: %s", async (_, mudanca, saldo) => {
+    const valorRecebido = mudanca.valorRecebido;
+    respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: { ...DETALHE, ...mudanca, saldo: 1500 - valorRecebido } };
+    window.history.replaceState(null, "", URL_LISTA);
+    nav.qs = URL_LISTA.split("?")[1];
+    await tela({ contas: [{ ...base, ...mudanca }, contas[1]], filtros: { q: "manut", status: "A_RECEBER" } });
+    await clicar($("[data-linha-conta=cr1] [data-valor]"));
+    await clicar($("[data-rodape-detalhe] [data-detalhes-editar]"));
+    expect(txt($("[data-painel-editar] [data-saldo-editar] [data-detalhe-valor]"))).toBe(`R$ ${saldo}`);
+  });
+
   it.each([
     ["Voltar", () => clicar($("[data-voltar-editar]"))],
     ["X", () => clicar($("[data-painel-editar] [data-fechar-detalhe]"))],
