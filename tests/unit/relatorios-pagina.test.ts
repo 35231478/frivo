@@ -23,9 +23,9 @@ describe("O catálogo", () => {
 
   it("Manutenções de contratos abre o relatório do Contratos, vindo da página (a seta volta para ela), com a permissão do Contratos", () => {
     const r = cat.find((g) => g.id === "servicos")!.relatorios[0];
-    expect(r).toMatchObject({ id: "manutencoes", nome: "Manutenções de contratos", href: "/contratos/relatorio?de=relatorios", modo: "pagina" });
+    expect(r).toMatchObject({ id: "manutencoes", nome: "Manutenções de contratos", href: "/contratos/relatorio?voltar=relatorios", modo: "pagina" });
     expect(r.exige).toEqual({ modulo: "contratos", permissao: ["contratos", "visualizar"] });
-    expect(hrefManutencoes({ mes: 3, ano: 2026, deRelatorios: true })).toBe("/contratos/relatorio?mes=3&ano=2026&de=relatorios");
+    expect(hrefManutencoes({ mes: 3, ano: 2026, deRelatorios: true })).toBe("/contratos/relatorio?mes=3&ano=2026&voltar=relatorios");
     expect(hrefManutencoes({ mes: 3, ano: 2026 })).toBe("/contratos/relatorio?mes=3&ano=2026");
     expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"contratos"/);
   });

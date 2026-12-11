@@ -44,7 +44,7 @@ describe("Relatório de manutenções: de onde veio", () => {
     // O navegador de mês: ‹ mês ano ›
     const botoes = [...($("select")!.closest("div")!.querySelectorAll(":scope > button"))];
     await clicar(botoes.at(-1)!);
-    expect(nav.push).toHaveBeenLastCalledWith("/contratos/relatorio?mes=4&ano=2026&de=relatorios");
+    expect(nav.push).toHaveBeenLastCalledWith("/contratos/relatorio?mes=4&ano=2026&voltar=relatorios");
   });
 
   it("vindo do Contratos (sem a origem), a seta volta para os contratos e o mês não leva a origem", async () => {

@@ -48,13 +48,14 @@ export function hrefGraficoDespesas(params: { get(k: string): string | null } | 
 
 /**
  * Contratos › Relatório de manutenções (o do operacional, decisão 2). Aberto pela página Relatórios, leva
- * `de=relatorios`: a seta da tela volta para a página, e a troca de mês guarda a origem.
+ * `voltar=relatorios`: a seta da tela volta para a página, e a troca de mês guarda a origem. `voltar`, o mesmo nome
+ * do Cumprimento de prazos (lá o `de` é o começo do período).
  */
 export function hrefManutencoes(p: { mes?: number; ano?: number; deRelatorios?: boolean } = {}): string {
   const q = new URLSearchParams();
   if (p.mes) q.set("mes", String(p.mes));
   if (p.ano) q.set("ano", String(p.ano));
-  if (p.deRelatorios) q.set("de", "relatorios");
+  if (p.deRelatorios) q.set("voltar", "relatorios");
   const s = q.toString();
   return `/contratos/relatorio${s ? `?${s}` : ""}`;
 }

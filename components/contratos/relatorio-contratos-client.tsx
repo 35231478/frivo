@@ -41,7 +41,7 @@ const COR_FREQ: Record<string, string> = {
 const AJUDA = "Uma linha por contrato com manutenção prevista no mês escolhido. O progresso é das atividades da OS do mês. Atrasado é previsão vencida sem conclusão. A OS do mês vem do plano de manutenção (PMOC) ligado ao contrato.";
 
 /**
- * `deRelatorios`: aberto pela página Relatórios (`?de=relatorios`): a seta volta para ela, e a troca de mês guarda a
+ * `deRelatorios`: aberto pela página Relatórios (`?voltar=relatorios`): a seta volta para ela, e a troca de mês guarda a
  * origem. Sem ela, a seta volta para Contratos.
  */
 export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, deRelatorios = false }: {
