@@ -66,6 +66,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "checklists-veiculo": "Checklists de veículo",
   "contas-bancarias": "Contas bancárias",
   "contas-financeiras": "Contas financeiras",
+  historico: "Histórico",
   faturas: "Faturas",
   perfil: "Meu Perfil",
   configuracoes: "Configurações",

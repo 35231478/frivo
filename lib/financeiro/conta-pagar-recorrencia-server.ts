@@ -367,6 +367,8 @@ export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
         formaPagamento: (dados.formaPagamento || null) as never, contaBancariaId: dados.contaBancariaId,
         categoriaId: dados.categoriaId, centroCustoId: dados.centroCustoId, codigoReferencia: dados.codigoReferencia,
         observacao: dados.observacao, projetoId: dados.projetoId,
+        // Financeiro › Histórico: quem pediu a repetição adicionou todas as ocorrências (nascem juntas)
+        criadoPorId: p.usuarioId ?? null,
       },
       select: { id: true, numero: true, recorrenciaNumero: true },
     });

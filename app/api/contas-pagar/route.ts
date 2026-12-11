@@ -164,6 +164,8 @@ export async function POST(req: NextRequest) {
       projetoId: obra.projetoId ?? null,
       dataCompetencia: d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
       codigoReferencia: d.codigoReferencia || null,
+      // Financeiro › Histórico: quem adicionou
+      criadoPorId: guard.session.user.id ?? null,
   };
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação
