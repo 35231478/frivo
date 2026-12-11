@@ -56,7 +56,7 @@ export function ProjetoOs({ projeto, os, opcoes, podeEditar }: { projeto: Projet
           <div className="flex items-center gap-2 w-full sm:w-auto">
             {podeGerar && <Button onClick={() => setDialogo("gerar")} className="flex-1 sm:flex-none" data-gerar-os><CalendarPlus className="w-4 h-4" aria-hidden /> Gerar OS</Button>}
             {(podeReagendar || podeCancelar || podeLigar) && (
-              <MenuAcoes rotulo="Mais ações das OS" largura="w-60" dadosGatilho={{ "data-menu-os": "" }}
+              <MenuAcoes rotulo="Mais ações das OS" largura="min-w-60" dadosGatilho={{ "data-menu-os": "" }}
                 classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
                 gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
                 {(fechar) => (

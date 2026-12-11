@@ -195,7 +195,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             <Button size="sm" variant="outline" onClick={desvincularLote} disabled={!comPar.length || !!lote} data-lote-desvincular><Unlink className="w-4 h-4" />Desvincular</Button>
             <Button size="sm" variant="outline" onClick={arquivarLote} loading={lote === "arquivar"} disabled={!marcados.length || !!lote} data-lote-arquivar><Archive className="w-4 h-4" />Arquivar</Button>
           </div>
-          <MenuAcoes rotulo="Ordenar" largura="w-64" dadosGatilho={{ "data-ordenar": "menu" }}
+          <MenuAcoes rotulo="Ordenar" largura="min-w-64" dadosGatilho={{ "data-ordenar": "menu" }}
             classeGatilho="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt"
             gatilho={<><ArrowDownUp className="w-4 h-4" />Ordenar</>}>
             {(fechar) => (Object.keys(ROTULO_ORDEM) as OrdemPendentes[]).map((o) => (
