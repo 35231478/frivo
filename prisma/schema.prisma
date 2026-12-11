@@ -1651,6 +1651,8 @@ model Cliente {
   codigoIbge                 String?          @map("codigo_ibge") @db.VarChar(7)
   cep                        String?
   observacoes                String?
+  /// Etiquetas do cliente, como no Field (Geral › Adicionar etiquetas): marcas livres para agrupar e filtrar
+  etiquetas                  String[]         @default([])
   ativo                      Boolean          @default(true)
 
   // Perfil de faturamento
