@@ -72,6 +72,14 @@ const TELAS = {
   "extrato-filtros": [{ nome: "extrato-filtros", rota: "/financeiro/extrato", larguras: [1366, 390],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "extrato-filtro-pago": [{ nome: "extrato-filtro-pago", rota: "/financeiro/extrato?pagoMax=1000", larguras: [1366, 390] }],
+  // Item 1, parte 2 (só 1366, regra de 12/12): os 15 Mais filtros; o filtro Forma de pagamento (antes: o parâmetro
+  // não existia e a lista vinha inteira); as três colunas novas ligadas (e desligadas de novo depois do print)
+  "extrato-filtros-todos": [{ nome: "extrato-filtros-todos", rota: "/financeiro/extrato", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "extrato-filtro-forma": [{ nome: "extrato-filtro-forma", rota: "/financeiro/extrato?forma=PIX", larguras: [1366] }],
+  "extrato-colunas": [{ nome: "extrato-colunas", rota: "/financeiro/extrato", larguras: [1366],
+    antes: (page) => colunasNovasDoExtrato(page, true),
+    limpar: (page) => colunasNovasDoExtrato(page, false) }],
   // O clique numa receita: o painel comum "Detalhes da receita" por cima da lista (antes: ia para o Contas a receber)
   "extrato-painel": [{ nome: "extrato-painel", rota: "/financeiro/extrato", larguras: [1366, 390],
     antes: async (page) => { await abrirReceita(page, "extrato", ["r-", "ar-"]); } }],
@@ -156,6 +164,25 @@ const TELAS = {
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
 };
 
+/**
+ * Liga (ou desliga) no Extrato as colunas Origem do lançamento, Recorrência e Forma de pagamento, pelo que o
+ * cabeçalho mostra: só clica na que está do outro jeito (a escolha fica gravada para a pessoa). Sem a coluna no menu
+ * (antes do PR), não faz nada.
+ */
+async function colunasNovasDoExtrato(page, ligar) {
+  const titulos = { origem: "Origem do lançamento", recorrencia: "Recorrência", forma: "Forma de pagamento" };
+  await page.locator("[data-colunas-menu]:visible").first().click(); await page.waitForTimeout(400);
+  for (const [id, titulo] of Object.entries(titulos)) {
+    const op = page.locator(`[data-coluna-opcao="${id}"]`);
+    if (!(await op.count())) continue;
+    const visivel = (await page.locator("[data-tabela-extrato] thead th").filter({ hasText: titulo }).count()) > 0;
+    if (visivel !== ligar) { await op.click(); await page.waitForTimeout(400); }
+  }
+  await page.keyboard.press("Escape");
+  // A preferência vai para o servidor depois de um instante
+  await page.waitForTimeout(1500);
+}
+
 /** A estrela de um relatório marcada (sem desmarcar o que já estava: o favorito fica guardado para a pessoa) */
 async function favoritar(page, id) {
   const estrela = page.locator(`[data-favoritar-relatorio="${id}"]`).first();
@@ -208,6 +235,8 @@ try {
         const arquivo = join(PASTA, `${prefixo}-${s.nome}-${w}.png`);
         await page.screenshot({ path: arquivo, fullPage: false });
         console.log(arquivo);
+        // Desfaz o que o print mudou e fica gravado (a preferência de colunas do usuário da demonstração)
+        if (s.limpar) await s.limpar(page);
         await ctx.close();
       }
     }

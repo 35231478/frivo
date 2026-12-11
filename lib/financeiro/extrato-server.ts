@@ -10,17 +10,22 @@ import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { ehTransferencia, movimentosRealizados } from "@/lib/financeiro/movimentos";
 import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
 import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
+import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import {
-  contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, RECEBER_EM_ABERTO,
+  contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
   type ContaDoExtrato, type Extrato, type FiltrosExtrato,
 } from "@/lib/financeiro/extrato";
 
 /** Os parâmetros da URL que filtram a lista (o período e a conta escolhem as linhas e o saldo) */
-export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo", "conciliacao", ...PARAMS_FAIXA_EXTRATO] as const;
+export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo", "conciliacao", ...PARAMS_FAIXA_EXTRATO, ...PARAMS_LANCAMENTO_EXTRATO] as const;
+
+/** Os filtros como a tela os recebe (o nome do parâmetro da URL; sem ele, "") */
+export const filtrosDaTela = (sp: ParamsUrl) =>
+  Object.fromEntries(PARAMS_FILTRO_EXTRATO.map((k) => [k, um(sp[k])])) as Record<(typeof PARAMS_FILTRO_EXTRATO)[number], string>;
 
 export const filtrosDaUrl = (sp: ParamsUrl): FiltrosExtrato => ({
   busca: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), situacao: um(sp.situacao), tipo: um(sp.tipo), pessoa: um(sp.pessoa), conciliacao: um(sp.conciliacao),
-  ...Object.fromEntries(PARAMS_FAIXA_EXTRATO.map((k) => [k, um(sp[k])])),
+  ...Object.fromEntries([...PARAMS_FAIXA_EXTRATO, ...PARAMS_LANCAMENTO_EXTRATO].map((k) => [k, um(sp[k])])),
 });
 
 export interface ExtratoDaEmpresa extends Extrato {
@@ -103,6 +108,9 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     for (const l of extrato.linhas) if (ids.has(l.id)) l.comprovante = true;
   }
   const filtros = filtrosDaUrl(sp);
+  // Forma, origem, previsão, recorrência, agendamento e cadastro da conta: com um desses filtros, de todas as linhas.
+  // Sem eles, a página marca só as linhas que mostra (as colunas); o Fluxo, que também usa o extrato, não precisa
+  if (PARAMS_LANCAMENTO_EXTRATO.some((k) => !!filtros[k]?.trim())) await marcarDadosDoLancamento(empresaId, extrato.linhas, db);
   const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
   const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
   if (ordem === "desc") visiveis.reverse();

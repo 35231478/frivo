@@ -20,6 +20,8 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { diaMais } from "@/lib/periodo";
 import { ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoDia, somaSaldos, type ContaParaSaldo, type Movimento, type OrigemMovimento } from "@/lib/financeiro/movimentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO } from "@/lib/financeiro/lista-receber";
+import { ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR } from "@/lib/financeiro/lista-pagar";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
@@ -82,7 +84,41 @@ export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   conciliada?: boolean;
   /** O pagamento tem comprovante anexado (o servidor marca; "Ver comprovante" nas Ações da linha) */
   comprovante?: boolean;
+  /** O que vem da conta a receber ou a pagar da linha (o servidor preenche; a transferência e o saldo inicial não têm) */
+  lancamento?: DadosDoLancamento;
 }
+
+/**
+ * Da conta a receber ou a pagar de onde a linha veio: os Mais filtros e as colunas do Conta Azul que olham o
+ * lançamento, não o movimento (Forma de pagamento, Origem, Previsão, Recorrência, Agendamento, Data de cadastro).
+ */
+export interface DadosDoLancamento {
+  /** A forma gravada na conta (BOLETO, PIX…); null = sem forma */
+  forma: string | null;
+  /** Gerada por uma repetição (recorrência) */
+  recorrente: boolean;
+  /** A origem, numa das chaves de ORIGENS_EXTRATO */
+  origem: OrigemLancamento;
+  /** "AAAA-MM-DD": o dia em que a conta foi cadastrada (em Brasília) */
+  cadastro: string;
+  /** "AAAA-MM-DD": a previsão de recebimento ou de pagamento gravada; null = sem previsão */
+  previsao: string | null;
+  /** A despesa em aberto já agendada no banco (só a linha em aberto do pagar) */
+  agendado: boolean;
+}
+
+/**
+ * As origens do filtro "Origem do lançamento": as do Contas a receber e as do Contas a pagar, com as regras e os nomes
+ * delas (origemFiltroDaConta e origemPagarDaConta). "Lançamento manual" e "Repetição" valem para os dois.
+ */
+export const ROTULO_ORIGEM_EXTRATO = { ...ROTULO_ORIGEM_FILTRO, ...ROTULO_ORIGEM_PAGAR } as const;
+export type OrigemLancamento = keyof typeof ROTULO_ORIGEM_EXTRATO;
+export const ORIGENS_EXTRATO = [...new Set<OrigemLancamento>([...ORIGENS_RECEBER, ...ORIGENS_PAGAR])];
+
+/** Situação do agendamento (Mais filtros): o "Agendado" é o do Contas a pagar (Marcar como agendado) */
+export const ROTULO_AGENDAMENTO_EXTRATO = { AGENDADO: "Agendado", NAO_AGENDADO: "Não agendado" } as const;
+/** Recorrência (Mais filtros): a conta veio de uma repetição ou não */
+export const ROTULO_RECORRENCIA_EXTRATO = { SIM: "Com recorrência", NAO: "Sem recorrência" } as const;
 
 /** A situação de uma linha em aberto pelo dia: Vencido (antes de hoje) ou Em aberto */
 export const situacaoEmAberto = (dia: string, hoje: string): SituacaoExtrato => (dia < hoje ? "VENCIDO" : "EM_ABERTO");
@@ -261,10 +297,43 @@ export interface FiltrosExtrato {
   /** Valor pago/recebido, de / até (reais): só as linhas realizadas, pelo que entrou ou saiu */
   pagoMin?: string;
   pagoMax?: string;
+  /** Forma de pagamento/recebimento gravada na conta (BOLETO, PIX…) */
+  forma?: string;
+  /** Origem do lançamento (ORIGENS_EXTRATO) */
+  origem?: string;
+  /** Previsão de pagamento/recebimento, de / até ("AAAA-MM-DD"): só as contas com previsão gravada */
+  prevDe?: string;
+  prevAte?: string;
+  /** Recorrência: SIM (veio de uma repetição) | NAO */
+  recorrencia?: string;
+  /** Situação do agendamento: AGENDADO | NAO_AGENDADO */
+  agendamento?: string;
+  /** Data de cadastro da conta, de / até ("AAAA-MM-DD") */
+  cadDe?: string;
+  cadAte?: string;
 }
 
 /** Os filtros de data e valor do Extrato (Mais filtros), na ordem da URL */
 export const PARAMS_FAIXA_EXTRATO = ["baixaDe", "baixaAte", "abertoMin", "abertoMax", "pagoMin", "pagoMax"] as const;
+/** Os filtros que olham a conta de onde a linha veio (DadosDoLancamento): os mesmos nomes da URL das listas */
+export const PARAMS_LANCAMENTO_EXTRATO = ["forma", "origem", "prevDe", "prevAte", "recorrencia", "agendamento", "cadDe", "cadAte"] as const;
+
+/** O dia na faixa ("AAAA-MM-DD"; os limites incluídos; sem limite, passa) */
+const noIntervalo = (dia: string, de: string | undefined, ate: string | undefined) => (!de || dia >= de) && (!ate || dia <= ate);
+
+/** A linha passa nos filtros do lançamento? (sem dados do lançamento, como a transferência, não passa em nenhum) */
+function lancamentoPassa(d: DadosDoLancamento | undefined, f: FiltrosExtrato): boolean {
+  if (!d) return false;
+  if (f.forma && d.forma !== f.forma) return false;
+  if (f.origem && d.origem !== f.origem) return false;
+  if ((f.prevDe || f.prevAte) && (!d.previsao || !noIntervalo(d.previsao, f.prevDe, f.prevAte))) return false;
+  if (f.recorrencia === "SIM" && !d.recorrente) return false;
+  if (f.recorrencia === "NAO" && d.recorrente) return false;
+  if (f.agendamento === "AGENDADO" && !d.agendado) return false;
+  if (f.agendamento === "NAO_AGENDADO" && d.agendado) return false;
+  if ((f.cadDe || f.cadAte) && !noIntervalo(d.cadastro, f.cadDe, f.cadAte)) return false;
+  return true;
+}
 
 /** Um número da URL ("1500", "1500.5" ou "1.500,50"); vazio ou inválido = sem limite */
 export function numeroDoFiltro(v: string | undefined): number | null {
@@ -304,11 +373,13 @@ export const cardDaLinha = (l: Pick<LinhaExtrato, "origem" | "tipo" | "realizada
 
 export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
   const faixa = PARAMS_FAIXA_EXTRATO.some((k) => !!f[k]?.trim());
-  const algum = !!(f.busca?.trim() || f.card || f.categoria || f.centro || f.situacao || f.tipo || f.pessoa || f.conciliacao) || faixa;
+  const doLancamento = PARAMS_LANCAMENTO_EXTRATO.some((k) => !!f[k]?.trim());
+  const algum = !!(f.busca?.trim() || f.card || f.categoria || f.centro || f.situacao || f.tipo || f.pessoa || f.conciliacao) || faixa || doLancamento;
   // O saldo inicial não é receita nem despesa: aparece só sem filtro
   if (l.origem === "SALDO_INICIAL") return !algum;
   // Baixa e os valores são de lançamento (receita ou despesa): a transferência fica de fora, como no Cliente/Fornecedor
   if (faixa && ehTransferencia(l)) return false;
+  if (doLancamento && (ehTransferencia(l) || !lancamentoPassa(l.lancamento, f))) return false;
   if ((f.baixaDe || f.baixaAte) && (!l.realizada || (f.baixaDe && l.dia < f.baixaDe) || (f.baixaAte && l.dia > f.baixaAte))) return false;
   if ((f.abertoMin?.trim() || f.abertoMax?.trim()) && (l.realizada || !naFaixa(l.valor, f.abertoMin, f.abertoMax))) return false;
   if ((f.pagoMin?.trim() || f.pagoMax?.trim()) && (!l.realizada || !naFaixa(l.valor, f.pagoMin, f.pagoMax))) return false;
