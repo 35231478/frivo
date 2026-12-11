@@ -25,6 +25,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { APROVACAO_MANUAL } from "@/lib/orcamentos/aprovado";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_leva5_${process.pid}`;
@@ -94,7 +95,8 @@ describe.skipIf(!URL_PG)("Leva 5 — contrato × previsão × medição (Postgre
     await prisma.empresa.create({ data: { id: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", email: "e@x.com" } });
     await prisma.usuario.create({ data: { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x", role: "ADMIN" } });
     // Parte 5a: este teste é do faturamento, não da conferência — a empresa fatura sem esperar a conferência
-    await prisma.configuracao.create({ data: { empresaId: "e1", faturarEsperaConferencia: false } });
+    // e fatura pela OS (consolidado do contrato): a geração na aprovação (18d) fica desligada
+    await prisma.configuracao.create({ data: { empresaId: "e1", faturarEsperaConferencia: false, ...APROVACAO_MANUAL } });
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11.111.111/0001-11", diaFaturamento: 5, cep: "74000-000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" } });
     comoAdmin();
   }, 240_000);

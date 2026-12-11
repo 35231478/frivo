@@ -11,6 +11,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { comContaDaBaixa } from "../util/conta-da-baixa";
+import { APROVACAO_MANUAL } from "@/lib/orcamentos/aprovado";
 
 // Relógio fixo no meio do mês (dia 15, 15h UTC = 12h no Brasil) — o mês de HOJE NO BRASIL, que é o do banco (os carimbos
 // `now()` do Postgres seguem o relógio real). Os cenários montam "o mês corrente" em UTC e datam as OS com "agora − 1 dia":
@@ -117,7 +118,8 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
 
     await prisma.empresa.createMany({ data: EMPRESAS.map((e, i) => ({ id: e, nome: `Clima Fictícia ${e}`, cnpj: `1122233300${String(i).padStart(2, "0")}81`, email: `${e}@ficticio.test` })) });
     // Parte 5a: este teste é da comissão sobre o faturado, não da conferência — as empresas faturam sem esperar a conferência
-    await prisma.configuracao.createMany({ data: EMPRESAS.map((empresaId) => ({ empresaId, faturarEsperaConferencia: false })) });
+    // e faturam à mão (Opção A): a geração na aprovação (18d) fica desligada
+    await prisma.configuracao.createMany({ data: EMPRESAS.map((empresaId) => ({ empresaId, faturarEsperaConferencia: false, ...APROVACAO_MANUAL })) });
     await prisma.usuario.createMany({ data: Object.entries(USUARIOS).map(([id, u]) => ({ id, empresaId: u.empresaId, nome: u.nome, email: `${id}@ficticio.test`, senha: "x" })) });
     await prisma.cliente.createMany({ data: EMPRESAS.map((e, i) => ({ id: `c${e}`, empresaId: e, nome: `Hospital Fictício ${e}`, cpfCnpj: `4572317400${String(i).padStart(2, "0")}10` })) });
     await prisma.tecnico.createMany({ data: [

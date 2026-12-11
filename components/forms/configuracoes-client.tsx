@@ -49,6 +49,8 @@ type BoolKey = {
 type ConfigTela = Omit<Configuracao, "issAliquota"> & { issAliquota: number };
 
 /* A25: a explicação do previsto vai para o ⓘ (o texto longo não fica solto na tela) */
+const DICA_APROVACAO_OS = "Ligado: a OS nasce sem técnico e sem data, na fila Sem técnico. Desligado: use Gerar OS.";
+const DICA_APROVACAO_COBRANCA = "Ligado: a conta a receber nasce com o total. Desligado: fature pela OS ou em partes.";
 const DICA_PREVISTO_ORCAMENTO = "Ligado: a OS gerada do orçamento já nasce com os equipamentos previstos (os equipamentos cobertos da proposta; sem eles, a soma das quantidades inteiras dos serviços). A OS e o relatório avisam quando o previsto é diferente dos vinculados, como em \"Previstos 16, vinculados 15\". Desligado: a OS nasce sem previsto e o escritório digita na OS, se quiser.";
 
 interface Props {
@@ -455,6 +457,18 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             />
           </FormField>
         </FormSection>
+
+        {/* Orçamentos 18d (lib/orcamentos/aprovado-server): aprovado pelo escritório ou pelo cliente no link */}
+        <ToggleGroup title="Quando o orçamento é aprovado">
+          <div data-cfg-aprovacao-gera-os>
+            <ToggleSwitch label="Gerar a OS sozinho" dica={DICA_APROVACAO_OS}
+              checked={cfg.aprovacaoGeraOs} onChange={() => toggleCfg("aprovacaoGeraOs")} />
+          </div>
+          <div data-cfg-aprovacao-gera-cobranca>
+            <ToggleSwitch label="Gerar a cobrança sozinho" dica={DICA_APROVACAO_COBRANCA}
+              checked={cfg.aprovacaoGeraCobranca} onChange={() => toggleCfg("aprovacaoGeraCobranca")} />
+          </div>
+        </ToggleGroup>
 
         </fieldset>
 

@@ -46,10 +46,90 @@ contrato) e "Mostrar cancelados".
 - O indicador Vistorias e orçamentos e o painel de totais embaixo da tabela.
 - Na linha: baixar o PDF, enviar por e-mail e WhatsApp, e Cancelar/Reabrir.
 
+## Orçamento aberto (parte 18b)
+
+Testes: `tests/unit/orcamento-painel-field.test.ts`. Prints: `prints/parte18-antes-orcamento-1366.png` (antes: a
+página inteira, sem abas) e `prints/parte18b-*-1366.png` (depois: Geral, Itens, Anexos, Histórico, Mais ações e
+Compartilhar), com um orçamento vencido da empresa de demonstração.
+
+### Entrar, sair e voltar
+
+| Ação | Field | Frivo | Situação |
+|---|---|---|---|
+| Abrir (clique no código ou na linha) | Abre por cima da lista | Igual: a lista fica montada por baixo, com os chips, a página e a rolagem | Ligado |
+| Link direto `/orcamentos/<id>` (e-mail, aviso, sino) | — | Abre no mesmo painel, com a lista por baixo; o X leva à lista | Ligado |
+| X do topo | Fecha e volta à lista | Igual: aberto pela lista, volta a ela como estava; aberto por link, vai à lista | Ligado |
+| Esc | — | Fecha o orçamento, como o X. Não fecha com menu, janela ou lista de opções por cima (fecha o de cima), nem com o foco num campo | Ligado |
+| Clique no fundo escuro | — | Fecha, como o X | Ligado |
+| Voltar do navegador | Volta à lista | Igual | Ligado |
+| Trocar de aba | Clica no nome | Igual; a aba vai para o endereço (`?aba=itens`), sem criar um passo a mais no histórico | Ligado |
+| Novo orçamento (da lista) | — | Abre a página de criação no lugar da lista, sem painel | Ligado |
+
+### Topo
+
+| Clique | Field | Frivo | Situação |
+|---|---|---|---|
+| Lápis no círculo | Edita | Abre a edição (`/orcamentos/<id>/editar`) no rascunho, para quem pode editar. Fora do rascunho, apagado, com o motivo (no vencido: "use Reabrir para editar") | Ligado |
+| Atualizado em | Data e hora da última mudança | Igual | Ligado |
+| Reabrir | Reabre o expirado | Volta para Rascunho, pergunta antes. Vale para enviado, visualizado, vencido e recusado (PUT da situação) e para o cancelado (reativa). Apagado, com o motivo, no rascunho, no aprovado (já virou OS e cobrança) e no convertido | Ligado |
+| Mais ações › Editar | — | O mesmo do lápis | Ligado |
+| Mais ações › Gerar PDF ou imprimir | Exporta | Abre a impressão do documento do cliente, em outra aba | Ligado |
+| Mais ações › Abrir o link do cliente | — | Abre o link público, como o cliente vê | Ligado |
+| Mais ações › Cancelar orçamento | Cancela | Pergunta e cancela (nada é apagado; o Reabrir desfaz). Só com Orçamentos › Excluir; apagado no cancelado e no convertido | Ligado |
+| Compartilhar | Janela de envio | Janela "Compartilhar orçamento": Enviar por e-mail, WhatsApp, Copiar link, Gerar PDF e, do Frivo, "Cliente aprovou" e "Cliente recusou" registrados pela equipe e "Voltar para rascunho". No vencido, só o PDF e o Voltar para rascunho, com o aviso | Ligado |
+
+### Abas
+
+| Aba | Field | Frivo | Situação |
+|---|---|---|---|
+| Geral | Dados do orçamento à esquerda (Identificador, Nome, Situação, Data de expiração, Modelo, Descrição) e Dados do cliente à direita (Cliente, Localização, Moeda, Ordem de serviço) | Igual, com Criado por e o Vendedor (Trocar). Embaixo, do Frivo: "Documento do cliente", Gerar obra, Contrato e Compras, cada um como antes (Gerar OS e Faturar foram para as abas Ordem de serviço e Cobrança, parte 18d). "Nasceu da vistoria" leva à OS de onde o orçamento veio | Ligado |
+| Itens (com o número) | Produtos, Serviços e Despesas | Por enquanto, o documento interno com as linhas (lápis por linha no rascunho). A tabela do Field vem na parte 18c | Em parte |
+| Anexos (com o número) | Arquivos do orçamento | Os anexos e as fotos da OS (Adicionar no rascunho) | Ligado |
+| Histórico | O que aconteceu | "Andamento da proposta": criado, enviado, visualizado, aprovado ou recusado ou vencido, e a linha do tempo dos eventos | Ligado |
+
+### Vencido travado
+
+Passou da validade sem resposta: no rodapé do painel, preso, "Este orçamento expirou e não pode mais ser editado.".
+Nada se edita até o Reabrir: o lápis e o Editar ficam apagados com o motivo, as linhas perdem o lápis, as opções do
+documento e os anexos travam (também no servidor: a rota das opções recusa o vencido). O link do cliente já não aceita
+aprovar nem recusar, e o envio já era recusado.
+
+## Aprovado vira OS e cobrança (parte 18d)
+
+Operacional e financeiro num sistema só: aprovou, a OS e a conta a receber nascem sozinhas, sem digitar de novo.
+Prints: `prints/parte18d-os-1366.png`, `prints/parte18d-cobranca-1366.png`, `prints/parte18d-historico-1366.png`.
+
+| Clique | O que acontece | Situação |
+|---|---|---|
+| Cliente aprova no link (página pública) | Grava Aprovado, avisa o responsável e, no mesmo pedido, gera a OS (gerar-os-server) e a cobrança (faturar-server) | Ligado |
+| Aprovar pelo escritório (perm. aprovar) | Mesmo caminho; a resposta traz o que foi gerado | Ligado |
+| Aba **Ordem de serviço** (com o número) | As OS vinculadas, com link; o Gerar OS manual continua ali para mais uma OS | Ligado |
+| Aba **Cobrança** (com o número) | A medição e as contas a receber do orçamento; o Faturar manual continua ali | Ligado |
+| Histórico | Evento "Gerado na aprovação" com o resumo (ex.: "OS OS-1273 gerada · Cobrança MED-1 gerada") | Ligado |
+
+Regras:
+
+- A OS nasce **sem técnico e sem data**: cai na fila "Sem técnico" do escritório, que agenda como sempre.
+- Sem o módulo Ordens, não gera OS; sem o Financeiro, não cobra. O motivo vai para "Gerado na aprovação".
+- O que travar (pedido do cliente pendente, material de campo, já faturado) não impede a aprovação: fica anotado e o botão manual resolve depois.
+- Já existia OS ou cobrança: não duplica (as duas rotinas já eram idempotentes).
+- Proposta de contrato (PMOC) não gera nada sozinha: segue pelo contrato, como antes.
+- **Mudou:** antes aprovar não criava conta a receber (Opção A da P2). Agora cria, como pedido.
+- Cada passo tem a sua chave em Configurações › Operação › Preferências › "Quando o orçamento é aprovado"
+  (`aprovacao_gera_os` e `aprovacao_gera_cobranca`, SQL aditivo `prisma/sql/2027-05-30_aprovacao_gera_os_cobranca.sql`),
+  ligadas de fábrica. Quem fatura pela OS ou em partes (Faturar com percentual) desliga "Gerar a cobrança sozinho": a
+  OS continua nascendo e o Histórico anota "Desligado em Configurações. Use Faturar.".
+  Prints: `prints/parte18d-antes-configuracoes-1366.png` e `prints/parte18d-configuracoes-1366.png`.
+
+| Clique (Configurações) | O que acontece | Situação |
+|---|---|---|
+| Gerar a OS sozinho (liga/desliga) + Salvar preferências | Grava; a próxima aprovação segue a chave | Ligado |
+| Gerar a cobrança sozinho (liga/desliga) + Salvar preferências | Grava; desligada, a aprovação só gera a OS e anota o motivo (conferido: ORC-2417 → OS-1274, sem cobrança) | Ligado |
+
 ## Pendências
 
-1. **Orçamento por cima da lista** (Geral, Itens, Anexos, Histórico; Reabrir, Mais ações, Compartilhar, X; Esc).
-2. **Itens em Produtos, Serviços e Despesas**, com Desconto, Subtotal e Total.
-3. **Expirado travado**, com o aviso no rodapé e o Reabrir.
-4. **Aprovado vira OS e conta a receber sozinho** (gerar-os-server e faturar-server), as duas nas abas do orçamento.
+1. ~~**Orçamento por cima da lista**~~ Feito (parte 18b).
+2. **Itens em Produtos, Serviços e Despesas**, com Desconto, Subtotal e Total (parte 18c). Despesas pede tabela nova (SQL aditivo em `prisma/sql`) e entrar nos totais, no documento e no faturar.
+3. ~~**Expirado travado**~~ Feito (parte 18b).
+4. ~~**Aprovado vira OS e conta a receber sozinho**~~ Feito (parte 18d).
 5. **Etiquetas e Contratante**: os chips que faltam, com o cadastro (SQL aditivo).

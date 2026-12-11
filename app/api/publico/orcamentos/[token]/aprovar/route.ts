@@ -7,12 +7,13 @@ import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { comissoesNaAprovacao } from "@/lib/comissoes/servidor";
 import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
+import { aoAprovarOrcamento } from "@/lib/orcamentos/aprovado-server";
 
 /**
  * Aceite digital no link público: nome, CPF e assinatura de quem aprova, com data/hora, IP e
  * navegador gravados. Só um orçamento ENVIADO e dentro da validade; a troca de status é atômica
- * (dois cliques não aprovam duas vezes). Avisa o responsável (e-mail + sino). Não cria conta a
- * receber: o aprovado fica "a faturar" até o "Faturar" (Opção A, P2).
+ * (dois cliques não aprovam duas vezes). Avisa o responsável (e-mail + sino) e gera a OS e a conta a
+ * receber (parte 18d, aprovado-server).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -56,9 +57,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   // O escritório recebe o push "Orçamento aprovado" (depois da resposta)
   agendarPush(() => notificarRespostaOrcamento(orcamento.empresaId, orcamento.id));
 
-  // Opção A (P2): aprovar NÃO cria conta a receber. O orçamento aprovado fica "a faturar" (calculado:
-  // lib/financeiro/a-faturar.ts) e entra na previsão do painel; a cobrança nasce no "Faturar".
   await avisarResponsavel(orcamento.id, "APROVADO");
+  // Field (parte 18d): operacional e financeiro num sistema só. A aprovação gera a OS e a conta a receber sozinha
+  // (lib/orcamentos/aprovado-server.ts); o que não der fica anotado no orçamento e não desfaz a aprovação.
+  await aoAprovarOrcamento(orcamento.empresaId, orcamento.id, null);
 
   return NextResponse.json({ ok: true, status: "APROVADO" });
 }
