@@ -27,18 +27,14 @@ Todos no master: #742 (detalhe do pagar), #743 (desconto e multa no pagamento; o
 `2027-05-28_pagamento_multa_desconto.sql` já está em produção), #744 (Editar empilhado no pagar), #745 (máscara de
 moeda no Editar do receber), #747 (a despesa abre o painel no Extrato e na Competência), #748 (varredura do Fluxo e
 do Extrato) e #749 (as seis Ações em lote do CA no Extrato). Na terceira sessão (12/12), #755 (a página
-Relatórios financeiros, item 15) também entrou, e depois #756 (Importar ▾ por planilha, item 3) e #759 (os 12 Mais
-filtros e o Renegociar no lote do receber, item 12).
+Relatórios financeiros, item 15) também entrou, e depois #756 (Importar ▾ por planilha, item 3), #759 (os 12 Mais
+filtros e o Renegociar no lote do receber, item 12), #762 (Extrato, Mais filtros Baixa, Valor em aberto e Valor
+pago/recebido, item 1, parte 1), #763 (a regra do celular nas telas de gestão) e #766 (o pagar com "Data do
+lançamento" pela competência e o filtro "Data de cadastro", item 13).
 
-Abertos na terceira sessão (12/12), um PR pequeno por assunto, todos sem SQL. Cada um mexe nesta passagem; ao
-juntar, ficam os dois lados.
+Abertos na terceira sessão (12/12), sem SQL. Cada um mexe nesta passagem; ao juntar, ficam os dois lados.
 - #760: o erro de hidratação do cartão da Competência (item 9).
-- #762: Extrato, Mais filtros Baixa, Valor em aberto e Valor pago/recebido (item 1, parte 1).
-- #763: a regra do celular nas telas de gestão (prints só em 1366).
-- #765: os 6 Mais filtros e as 3 colunas do Extrato que olham a conta da linha (itens 1, parte 2, e 2). Saiu do
-  branch do #762: publicar depois dele.
-- #766: o pagar com "Data do lançamento" pela competência e o filtro "Data de cadastro" (item 13). Saiu do branch
-  do #759: publicar depois dele.
+- #765: os 6 Mais filtros e as 3 colunas do Extrato que olham a conta da linha (itens 1, parte 2, e 2).
 
 **Próximo passo.** O que dependia só de código está nos PRs acima. O resto pede print do CA ou decisão do Edione,
 nesta ordem:
