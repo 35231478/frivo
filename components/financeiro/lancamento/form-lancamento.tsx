@@ -18,7 +18,7 @@ import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
 import { chaveHojeBR } from "@/lib/fuso";
-import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import { escPodeSair, marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import {
   CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, opcoesColaboradores, type DadosLancamento, type TipoLancamento,
 } from "@/lib/financeiro/lancamento";
@@ -207,6 +207,20 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const router = useRouter();
   const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
+  // Na página (Nova receita/despesa, Editar), o Esc é o Voltar, como no Conta Azul: com alteração, o aviso de sair da
+  // página (ProtegerSaida) pergunta "Descartar edições?"; sem, sai. Com uma janela, menu ou lista aberta, o Esc é dela.
+  // Empilhado no detalhe (noPainel), o Esc é da camada do painel
+  const naPagina = !edicao?.noPainel;
+  useEffect(() => {
+    if (!naPagina || salvando) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !escPodeSair(document)) return;
+      router.back();
+    };
+    // Na captura: antes que o menu ou a lista fechem e saiam da tela (a conferência os veria fechados)
+    window.addEventListener("keydown", tecla, true);
+    return () => window.removeEventListener("keydown", tecla, true);
+  }, [naPagina, salvando, router]);
   // A tela recomeça (nova em branco) trocando a chave: os seletores voltam ao estado inicial
   const [versao, setVersao] = useState(0);
   const [f, setF] = useState<Form>(() => (edicao ? daConta(edicao.conta)

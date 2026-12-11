@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { notFound } from "next/navigation";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
@@ -32,7 +33,7 @@ export default async function EditarContaPagarPage({ params }: { params: Promise
   return (
     <div className="max-w-6xl mx-auto">
       <PageHeader title={`Editar ${r.conta.numero}`} description={r.subtitulo ?? undefined} dica={AJUDA} backHref="/financeiro/contas-pagar" />
-      <ProtegerSaida><EditarDespesa conta={r.conta} /></ProtegerSaida>
+      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><EditarDespesa conta={r.conta} /></ProtegerSaida>
     </div>
   );
 }

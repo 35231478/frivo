@@ -16,6 +16,23 @@ export const TEXTO_SAIR_SEM_SALVAR = {
   cancelarTexto: "Continuar editando",
 } as const;
 
+export type TextoSairSemSalvar = { titulo: string; mensagem: string; confirmarTexto: string; cancelarTexto: string };
+
+/**
+ * O texto do Conta Azul no lançamento (Nova receita/despesa e Editar, print de 11/12): o Esc e o Voltar com alteração
+ * perguntam "Descartar edições?"
+ */
+export const TEXTO_DESCARTAR_EDICOES: TextoSairSemSalvar = {
+  titulo: "Descartar edições?",
+  mensagem: "As alterações deste lançamento ainda não foram salvas.",
+  confirmarTexto: "Descartar",
+  cancelarTexto: "Continuar editando",
+};
+
+/** O Esc pode sair da tela? Não quando há uma janela, um menu ou uma lista aberta: o Esc é deles */
+export const escPodeSair = (doc: Pick<Document, "querySelector">) =>
+  !doc.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]');
+
 /** Depois do envio, o tempo em que o salvar costuma navegar para a próxima tela (sem perguntar) */
 export const JANELA_DO_ENVIO_MS = 8000;
 
