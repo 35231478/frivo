@@ -63,7 +63,8 @@ beforeEach(() => {
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
   }));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); // o painel do detalhe põe ?conta= no endereço
+  document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 async function montar(el: React.ReactElement, permissoes: Permissoes = permissoesTotais()) {
@@ -322,7 +323,7 @@ const DETALHE = {
   eventos: [{ id: "e1", tipo: "EDITADA", detalhe: "Observações alterada", criadoEm: "2026-11-03T12:00:00.000Z", usuario: "Ana" }],
 };
 
-describe("gaveta de detalhes e a lista", () => {
+describe("painel do detalhe (PR A; era a gaveta) e a lista", () => {
   const props = {
     contas: [{ ...base, medicaoId: "m1", medicaoNumero: "MED-2026-0003" }], clientes: CLIENTES, categorias: [], interAtivo: true,
     resumo: { VENCIDO: { v: 0, q: 0 }, VENCE_HOJE: { v: 0, q: 0 }, A_VENCER: { v: 0, q: 0 }, RECEBIDO: { v: 0, q: 0 }, PERDA: { v: 0, q: 0 }, TOTAL: { v: 0, q: 0 } },
@@ -331,7 +332,7 @@ describe("gaveta de detalhes e a lista", () => {
     filtros: { q: "", card: "", clienteId: "", categoria: "", forma: "", banco: "", valorMin: "", valorMax: "", vencDe: "", vencAte: "", status: "", conta: "" },
   };
 
-  it("?conta= abre a gaveta: origem com links (medição, OS), itens, documentos e histórico (com a criação)", async () => {
+  it("?conta= abre o painel: origem com links (medição, OS) ao lado do título, itens, documentos e histórico (com a criação)", async () => {
     respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: DETALHE };
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
     await montar(createElement(ContasReceberView, { ...props, filtros: { ...props.filtros, conta: "cr1" } } as any));

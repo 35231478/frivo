@@ -14,6 +14,8 @@ import { detalheDaRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
 import { formatarMoeda } from "@/lib/utils";
+import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 type Cliente = Prisma.TransactionClient | typeof prisma;
 
@@ -91,7 +93,13 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     where: { id, empresaId, excluidaEm: null },
     include: {
       ...INCLUDE_ORIGEM,
-      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
+      // O painel "Detalhe do lançamento" monta as ações sozinho (fora da lista também: a aba Cobrança da OS): o
+      // contato da cobrança (WhatsApp, e-mail) vem junto
+      cliente: {
+        select: {
+          id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, celular: true, whatsappFaturamento: true, emailsFaturamento: true,
+        },
+      },
       categoriaFinanceira: { select: { id: true, nome: true, cor: true, ativo: true } },
       centroCusto: { select: { id: true, nome: true, ativo: true } },
       contaBancaria: { select: { id: true, nome: true, ativo: true } },
@@ -164,8 +172,24 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       ? [...c.orcamento.servicos, ...c.orcamento.produtos].map((i) => ({ descricao: i.descricao, quantidade: num(i.quantidade), valorUnitario: num(i.valorUnitario), valorTotal: num(i.valorTotal) }))
       : [];
 
+  // Repetição: quantas seguintes ainda estão em aberto (Editar e Cancelar perguntam o alcance)
+  const proximas = conta.recorrenciaId ? (await contarProximasEmAberto(prisma, empresaId, [conta])).get(conta.id) ?? 0 : 0;
+
   return {
     id: c.id, numero: c.numero, descricao: c.descricao, valor: num(c.valor), status: c.status,
+    // Painel "Detalhe do lançamento" (PR A): o que as ações da conta precisam quando ela não está na página da lista
+    clienteId: c.cliente.id,
+    whatsapp: c.cliente.whatsappFaturamento ?? c.cliente.celular ?? c.cliente.telefone ?? null,
+    email: c.cliente.emailsFaturamento?.[0] ?? c.cliente.email ?? null,
+    centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
+    boletoEmitidoEm: c.boletoEmitidoEm, boletoVencimento: c.boletoVencimento, boletoLinhaDigitavel: c.boletoLinhaDigitavel,
+    boletoCodigoBarras: c.boletoCodigoBarras, boletoPixCopiaECola: c.boletoPixCopiaECola,
+    valorPerda: c.valorPerda == null ? null : num(c.valorPerda),
+    recorrenciaId: conta.recorrenciaId, recorrenciaProximas: proximas,
+    /** "Recorrente" (Sim/Não) do Conta Azul: a conta (ou o lançamento da parcela) nasceu de uma repetição */
+    recorrente: !!(conta.recorrenciaId || lanc?.recorrenciaId),
+    projetoId: lanc ? lanc.projetoId : c.projetoId, projetoMedicaoId: lanc ? lanc.projetoMedicaoId : c.projetoMedicaoId,
+    projetoMedicaoNumero: (lanc ?? c).projetoMedicao?.numero ?? null, projetoRetencao: lanc ? lanc.projetoRetencao : c.projetoRetencao,
     // Baixa parcial: quanto entrou e quanto falta; cada recebimento
     valorRecebido: recebidoDaConta(c), saldo: saldoDaConta(c),
     recebimentos: conta.recebimentos.map((r) => ({
@@ -206,7 +230,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     anexos,
     cliente: { id: c.cliente.id, nome: c.cliente.nomeFantasia ?? c.cliente.nome, cpfCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj },
     origem: origemDaConta(c),
-    medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, rotulo: rotuloMedicao(c.medicao), relatorios: c.medicao.relatorios.map((r) => ({ id: r.id, numero: r.numero })) } : null,
+    medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, avulsa: c.medicao.avulsa, rotulo: rotuloMedicao(c.medicao), relatorios: c.medicao.relatorios.map((r) => ({ id: r.id, numero: r.numero })) } : null,
     // Faturas da venda (origem faturada em partes); null quando é fatura única (sem consolidação a mostrar)
     faturamento,
     // Bruto, cada retenção e o líquido — só quando a medição tem retenção marcada
@@ -225,6 +249,24 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     eventos: conta.eventos.map((e) => ({ id: e.id, tipo: e.tipo, detalhe: e.detalhe, criadoEm: e.criadoEm, usuario: e.usuario?.nome ?? null })),
     notasParaRegra: c.notasFiscais.map((n) => ({ status: n.status })),
     medicaoId: c.medicaoId, orcamentoId: c.orcamentoId, contratoId: c.contratoId, boletoStatus: c.boletoStatus,
+  };
+}
+
+/**
+ * O que vale para a empresa toda e as ações da conta usam (o painel aberto fora da lista: link direto, aba Cobrança da
+ * OS): a integração do Banco Inter ligada (boleto), quem cobra e a chave PIX (mensagem de cobrança) e a conta bancária
+ * padrão (vem marcada no Informar recebimento). A lista manda os mesmos pela página.
+ */
+export async function contextoDasAcoes(empresaId: string) {
+  const [integracao, empresa, contaPadraoId] = await Promise.all([
+    prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
+    contaPadraoDaEmpresa(empresaId),
+  ]);
+  return {
+    interAtivo: !!integracao?.ativo,
+    remetente: empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : null,
+    contaPadraoId,
   };
 }
 

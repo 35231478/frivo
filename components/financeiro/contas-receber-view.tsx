@@ -12,7 +12,10 @@ import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENT
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, statusVisualReceber } from "@/lib/financeiro-status";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
 import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-receita";
-import { ContaReceberDetalhes } from "@/components/financeiro/conta-receber-detalhes";
+import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
+import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
+import { Dica } from "@/components/ui/dica";
+import { linhasDaDicaDoResumo, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefContaReceber, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { SincronizarBoletos, sincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
@@ -41,7 +44,7 @@ import {
 } from "@/lib/financeiro/lista-receber";
 import { TITULO_RELACAO, textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
-import type { LinhaRateioView } from "@/lib/financeiro/rateio";
+import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
 
 export interface ContaView {
   id: string; numero: string; descricao: string; valor: number;
@@ -146,6 +149,9 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
   { key: "TOTAL", rotulo: "Total do período (R$)", cor: "text-ink", dica: "Todas as contas do período, menos as canceladas. Vencidos, vencem hoje e a vencer contam pelo que falta receber. A renegociação não soma de novo: entra a conta original." },
 ];
 
+/** O painel do detalhe (?conta=) não é filtro */
+const NAVEGACAO_RECEBER = [PARAM_DETALHE] as const;
+
 /** A Relação de contas a receber (PDF): o filtro da tela vai na query */
 export const URL_RELACAO = "/api/contas-receber/relatorios/relacao";
 /** Os botões secundários do topo (Relatórios ▾, Exportar, Imprimir) */
@@ -160,16 +166,16 @@ function ContasReceberCorpo({
 }: PropsReceber) {
   const { pode } = usePermissoes();
   const podeCobrar = pode("financeiro", "contasReceber");
+  // ?conta= é o painel aberto, não filtro: não entra no filtro lembrado nem conta para a tela "abrir limpa"
   const { busca, setBusca, navegar, pendente } = useListagemUrl({
-    chave: "contas-receber", qAtual: filtros.q, paramBusca: "q",
+    chave: "contas-receber", qAtual: filtros.q, paramBusca: "q", navegacao: NAVEGACAO_RECEBER,
   });
   const router = useRouter();
-  const [detalheId, setDetalheId] = useState<string | null>(filtros.conta || null);
-  // Editar ou receber pela gaveta: ela relê a conta
-  const [versaoDetalhe, setVersaoDetalhe] = useState(0);
-  const fecharDetalhe = () => { setDetalheId(null); if (filtros.conta) navegar({ conta: null }); };
+  // O detalhe do lançamento (painel por cima da lista): abrir põe ?conta= na URL (pushState, sem ir ao servidor) e
+  // fechar volta uma entrada do histórico; a lista por baixo (filtros, página, rolagem, seleção) não muda
+  const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe } = useDetalheNaUrl({ inicial: filtros.conta || null, param: PARAM_DETALHE });
   const acoes = (c: ContaView) => (
-    <ContaReceberAcoes conta={{ ...c, interAtivo, remetente, contaPadraoId }} categorias={categorias} onDetalhes={() => setDetalheId(c.id)} onAbrirConta={setDetalheId} />
+    <ContaReceberAcoes conta={{ ...c, interAtivo, remetente, contaPadraoId }} categorias={categorias} onDetalhes={() => abrirDetalhe(c.id)} onAbrirConta={abrirDetalhe} />
   );
   // Seleção de linhas (caixa em toda conta): pinta a linha, soma no painel do rodapé e vale para a faixa de cima da
   // tabela — "Renegociar" (quem tem Financeiro › Perdas) e "Ações em lote" (quem pode cobrar)
@@ -440,14 +446,14 @@ function ContasReceberCorpo({
                   id: c.id,
                   atributos: { "data-linha-conta": c.id },
                   // Clicar na conta abre os detalhes (Ctrl/⌘ + clique: a conta numa aba nova, pelo ?conta=)
-                  href: hrefContaReceber(c.id), aoAbrir: () => setDetalheId(c.id),
+                  href: hrefContaReceber(c.id), aoAbrir: () => abrirDetalhe(c.id),
                   classe: sv.linhaVermelha ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
                   titulos: { numero: c.numero },
                   celulas: {
                     sel: caixa(c),
                     vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{c.dataVencimento ? formatarData(c.dataVencimento) : "—"}</span>,
                     recebimento: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-recebimento>{c.dataRecebimento ? formatarData(c.dataRecebimento) : "—"}</span>,
-                    resumo: <ResumoLancamento c={c} categorias={categorias} origem={origem} onAbrir={() => setDetalheId(c.id)} />,
+                    resumo: <ResumoLancamento c={c} categorias={categorias} origem={origem} onAbrir={() => abrirDetalhe(c.id)} />,
                     total: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(c.valor)}</span>,
                     // O que falta: igual ao valor sem baixa; menor na baixa parcial; 0 na recebida; "—" na cancelada,
                     // na perda e na renegociada. Dinheiro na cor do texto: a cor fica no chip da situação
@@ -492,7 +498,7 @@ function ContasReceberCorpo({
             return (
               <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && "bg-atrasado-claro", selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
                 <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>
-                <button type="button" onClick={() => setDetalheId(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
+                <button type="button" onClick={() => abrirDetalhe(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-medium text-ink truncate">{c.clienteNome}</p>
                     {/* Dinheiro na cor do texto (Parte 5): a cor fica no chip da situação */}
@@ -547,11 +553,8 @@ function ContasReceberCorpo({
           )}
         </div>
       </div>
-      <ContaReceberDetalhes id={detalheId} versao={versaoDetalhe} onFechar={fecharDetalhe} onAbrirConta={setDetalheId} onAlterada={() => router.refresh()}
-        acoes={contaDetalhe ? (
-          <ContaReceberAcoes variante="detalhes" conta={{ ...contaDetalhe, interAtivo, remetente, contaPadraoId }} categorias={categorias}
-            onDetalhes={() => {}} onAlterada={() => setVersaoDetalhe((v) => v + 1)} />
-        ) : undefined} />
+      <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe} categorias={categorias} fundo="[data-lista-receber]"
+        contaDaLista={contaDetalhe ? { ...contaDetalhe, interAtivo, remetente, contaPadraoId } : undefined} />
 
       <Modal aberto={renegociando} onFechar={() => setRenegociando(false)} titulo={`Renegociar — ${listaEscolhidas[0]?.clienteNome ?? ""}`} tamanho="lg">
         {renegociando && listaEscolhidas.length > 0 && (
@@ -571,9 +574,13 @@ function ResumoLancamento({ c, categorias, origem, onAbrir }: {
   c: ContaView; categorias: CategoriaFinanceiraOpcao[]; origem: { rotulo: string; href: string } | null; onAbrir: () => void;
 }) {
   const resumo = resumoDoLancamento(c);
+  // Parar o mouse em cima mostra o documento, a categoria e o cliente (como o Conta Azul); pelo teclado, ao focar
+  const dica = linhasDaDicaDoResumo({ numero: c.numero, origem: origem?.rotulo ?? null, categoria: nomeDaCategoria(c, categorias), pessoa: c.clienteNome }, "receita");
   return (
     <div className="min-w-0 py-0.5" data-resumo-lancamento>
-      <button type="button" onClick={onAbrir} title={resumo} className="block max-w-full text-left text-ink hover:text-primary-600 truncate" data-abrir-detalhes={c.id}>{resumo}</button>
+      <Dica texto={<>{dica.map((l, i) => <span key={i} className={cn("block", i === 0 && "font-semibold")} data-linha-dica>{l}</span>)}</>}>
+        <button type="button" onClick={onAbrir} className="block max-w-full text-left text-ink hover:text-primary-600 truncate" data-abrir-detalhes={c.id}>{resumo}</button>
+      </Dica>
       <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
         <span className="shrink-0 max-w-[45%] min-w-0"><CategoriaBadge conta={c} categorias={categorias} linhaUnica /></span>
         <span className="min-w-0 truncate text-[12px] text-ink-muted" title={c.clienteCnpj ? `${c.clienteNome} · ${formatarCpfCnpj(c.clienteCnpj)}` : c.clienteNome} data-cliente-conta>{c.clienteNome}</span>
@@ -582,6 +589,13 @@ function ResumoLancamento({ c, categorias, origem, onAbrir }: {
       </div>
     </div>
   );
+}
+
+/** O nome da categoria para a dica do resumo; com rateio, "N categorias" */
+function nomeDaCategoria(c: ContaView, categorias: CategoriaFinanceiraOpcao[]): string | null {
+  if (c.rateio && c.rateio.length > 1) return rotuloCategorias(c.rateio.length);
+  if (c.categoriaId) return categorias.find((k) => k.id === c.categoriaId)?.nome ?? c.categoria ?? null;
+  return c.categoria ?? null;
 }
 
 /** O centro de custo da conta; com rateio, o da linha ou "N centros" */

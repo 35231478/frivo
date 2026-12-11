@@ -63,7 +63,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-15T15:00:00.000Z"));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); // o painel do detalhe põe ?conta= no endereço
+  vi.useRealTimers(); document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 async function montar(el: React.ReactElement) {
@@ -240,12 +241,16 @@ describe("lista, celular e gaveta", () => {
     respostas["GET /api/contas-receber/p3"] = { status: 200, corpo: detalhe("p3", 3) };
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
     await montar(createElement(ContasReceberView, { ...props([{ id: "p2" }]), filtros: { ...props([]).filtros, conta: "p2" } } as any));
-    expect(txt($("[data-detalhe-parcial]"))).toMatch(/^Valor recebido\s?R\$\s?100,00\s?Valor em aberto\s?R\$\s?233,33$/);
-    expect(txt($("[data-detalhes-conta] h3"))).toBeTruthy();
+    // PR A: o quadro "Valor em aberto (R$)" × "Valor recebido (R$)" embaixo da tabela do recebimento
+    expect(txt($("[data-total-recebido]"))).toBe("Valor recebido (R$)100,00");
+    expect(txt($("[data-total-aberto]"))).toBe("Valor em aberto (R$)233,33");
+    expect(txt($("[data-titulo-detalhe]"))).toBe("Detalhes da parcela 2/3");
     expect(txt($("[data-detalhe-parcelas]")?.closest("section")?.querySelector("h3") ?? null)).toMatch(/^Parcelas de CR-2026-0042 · total R\$\s?1\.000,00$/);
     expect($("[data-parcela-detalhe='2']")!.getAttribute("aria-current")).toBe("true");
     expect($("[data-parcela-detalhe='2'] button")).toBeNull();
-    expect(txt($("[data-recebimento=rc1]"))).toMatch(/^10\/11\/2026 · Informado à mão.*PIX · Inter PJ · Ana.*100,00$/);
+    const rc1 = $("[data-recebimento=rc1]")!;
+    expect([...rc1.querySelectorAll("[role=cell]")].slice(0, 4).map((c) => txt(c.lastElementChild))).toEqual(["10/12/2026", "PIX", "Inter PJ", "100,00"]);
+    expect(txt(rc1.querySelector("[data-detalhe-situacao]"))).toBe("em 10/11/2026 · Informado à mão · Ana");
     await clicar($("[data-parcela-detalhe='3'] button"));
     expect(chamadas.some((c) => c.url === "/api/contas-receber/p3")).toBe(true);
     expect($("[data-detalhes-conta=p3]")).not.toBeNull();

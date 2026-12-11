@@ -144,3 +144,213 @@ precisar, deve ser só aditivo, num arquivo em `prisma/sql`.
 **Pedido novo do Edione (20:04):** não se limite ao que ele aponta. Varra todas as telas e funcionalidades do Contas
 a receber e do Contas a pagar (lista, detalhe, nova, editar, informar, lote, filtros, colunas, relatórios, importar,
 imprimir), clicando em tudo, entrando e saindo. Liste no documento cada diferença com o Conta Azul e corrija.
+
+## Como ficou (PR A — receber)
+
+### O que mudou
+
+- **Painel "Detalhe do lançamento"** (`components/financeiro/detalhe/`): largura total por cima da lista (no celular,
+  a tela inteira), no lugar da gaveta estreita. A gaveta antiga (`conta-receber-detalhes.tsx`) saiu.
+  - `painel-detalhe.tsx`: a moldura, que não sabe de receita nem de despesa. Tem o cabeçalho (título, documento ao
+    lado e o X), o miolo que rola, o rodapé fixo, os blocos, as seções que abrem e fecham, a tabela do movimento e o
+    quadro de valores.
+  - `detalhe-conta-receber.tsx`: o receber. Busca a conta sozinho (`GET /api/contas-receber/[id]`), então abre por
+    cima da lista e fora dela.
+  - `editor-inline.tsx`: o lápis.
+  - `use-detalhe-na-url.ts`: o `?conta=` no endereço.
+  - `lib/financeiro/detalhe-lancamento.ts`: as regras puras (rótulos receita/despesa, título, "Tipo de receita",
+    endereço, quadro de valores, dica do resumo). Os rótulos de despesa já estão lá para o PR C.
+- **Endereço.** Abrir põe `?conta=ID` com `history.pushState`, sem ir ao servidor. O Next 15 acompanha o endereço
+  (`useSearchParams`) sem buscar a página de novo.
+  - Fechar (Voltar, X, Esc) volta essa entrada do histórico. O voltar do navegador também fecha.
+  - Link direto e recarregar continuam funcionando: a página do servidor lê o `conta`. Ao fechar um painel que abriu
+    assim, o `conta` sai do endereço no lugar, sem voltar para a página anterior.
+  - Trocar de conta dentro do painel (parcela → lançamento, parcela irmã, renegociação) troca o endereço no lugar.
+    Continua um nível só, e um voltar fecha o painel.
+  - O painel é uma camada (`components/ui/camadas`): Esc fecha só ele, e um modal aberto de dentro dele fecha
+    primeiro. A camada não empilha entrada no histórico (o `?conta=` já é a entrada), então não há voltar em dobro.
+- **A lista por baixo não muda.** Ficam período, filtros, busca, `pagina` e linhas selecionadas. A rolagem de
+  `#conteudo-scroll` é guardada ao abrir e devolvida ao fechar, e a lista fica inerte enquanto o painel está aberto.
+  Os testes medem cada um desses pontos.
+- **API.** O `GET /api/contas-receber/[id]` passou a mandar o que as ações precisam quando a conta não está na página
+  da lista: os campos da conta, os códigos do boleto, a recorrência e o `contexto` (Inter ativo, remetente, conta
+  padrão).
+  - Sem mudança de banco nem de `ContaReceberRecebimento`.
+- **Ações.** As ações do ⋮ viraram o hook `useAcoesContaReceber` (`conta-receber-acoes.tsx`). O menu ⋮ da lista e o
+  painel usam os mesmos modais, as mesmas regras (`motivoNao*`) e as mesmas permissões. O menu ⋮ não mudou.
+- **Dica do resumo.** O `Dica` (a única implementação de tooltip) ganhou um modo que envolve um elemento.
+  - Mouse: abre depois de 250 ms parado em cima.
+  - Teclado: abre ao focar. O clique do mouse não abre a dica, porque o clique abre o painel.
+  - Vale `aria-describedby`.
+  - O `title` nativo do resumo saiu.
+- **Filtro lembrado.** A lista de receber passa `navegacao: ["conta"]` ao `useListagemUrl`. O `conta` nunca é
+  guardado e não conta para a tela "abrir limpa".
+
+### Decisões
+
+- **Tipo de receita.** O Conta Azul mostra "Venda". O Frivo não tem venda, então o tipo é a origem da conta
+  (`tipoDeReceita`):
+
+  | Origem | Tipo de receita |
+  |---|---|
+  | Fatura avulsa de uma OS | Ordem de serviço |
+  | Fatura avulsa sem OS | Fatura |
+  | Medição | Medição |
+  | Orçamento | Orçamento |
+  | Contrato | Contrato |
+  | Obra | Obra |
+  | Conta nova de uma renegociação | Renegociação |
+  | O resto | Lançamento manual |
+
+- **Editar recebimento** e **Enviar cobrança** na conta recebida ficaram de fora.
+  - O Frivo não tem fluxo para editar um recebimento: o caminho é estornar e informar de novo. O Informar/Editar
+    empilhado com juros, multa, desconto e tarifa é o PR B.
+  - A cobrança por WhatsApp ou e-mail do Frivo é aviso de pendência, que não serve para conta paga.
+  - Nenhum botão foi posto sem ligação.
+- **Juros, Multas e Tarifas no quadro.** "Juros" mostra o `jurosMulta` do recebimento (o Frivo grava os dois juntos).
+  "Multas" e "Tarifas" mostram 0,00 até o PR B separar os campos.
+  - A coluna "Desconto/Tarifas R$" mostra o desconto.
+  - O "Valor em aberto" é o saldo: o Frivo não calcula juros antes do recebimento.
+  - O recebido total é o dinheiro que entrou (parcelas + juros − descontos). Estornado não conta.
+- **"Editar lançamento" na parcela** virou "Editar parcela". O lançamento parcelado não se edita no Frivo (o servidor
+  responde "edite as parcelas"). O "Visualizar lançamento" abre o lançamento no mesmo painel.
+- **Lápis.** Só em Categoria, Centro de custo e Descrição.
+  - Manda `PUT /api/contas-receber/[id]` só com aquele campo, então valem as travas do servidor (boleto, nota,
+    parcelado). O erro aparece embaixo do campo.
+  - Some sem a permissão de Contas a receber e no lançamento parcelado.
+  - Com rateio, a categoria mostra "N informadas" (o clique abre o bloco do rateio) e o lápis abre o Editar, porque o
+    servidor recusa mudar categoria e centro fora das linhas do rateio.
+  - O lápis da parcela muda só a parcela (alcance "esta").
+- **O que só o Frivo tem** foi para o lugar natural, depois dos blocos do Conta Azul:
+  - origem com link ao lado do número, no topo, com os relatórios da medição;
+  - avisos de perda, renegociação, cancelamento e retenções dentro do primeiro bloco;
+  - previsão de recebimento, NSU e repetição como campos;
+  - seções que abrem e fecham: Parcelas (na parcela), Renegociação, Faturas desta venda, Itens, Boleto e notas
+    fiscais (PDF, conferir no banco, NFS-e) e Histórico, por último.
+- **OS → Cobrança.** O "Abrir" de `ContasReceberVinculadas` abre o mesmo painel ali mesmo, por cima da página. Vale
+  na OS, no orçamento, na medição e no contrato.
+  - O endereço ganha `?conta=`, e o voltar fecha o painel com a pessoa ainda na OS.
+  - Ctrl/⌘ + clique e o botão do meio seguem o link da lista, numa aba nova.
+  - A escolha foi abrir no lugar e não levar para a lista, porque o Voltar da lista não voltaria para a OS.
+  - O painel só é montado aberto, então a página da OS não busca nada enquanto ninguém abre.
+- **Voltar com um modal aberto.** No escritório as camadas não empilham histórico. O voltar do navegador com um modal
+  aberto de dentro do painel fecha os dois. Os níveis empilhados (Detalhe → Informar/Editar) são do PR B.
+- **Período lembrado.** O Conta Azul guarda o último período de cada lista entre os dias. O `useFiltrosLembrados` do
+  Frivo funciona assim, e a regra do mesmo dia não mudou:
+  - guarda por usuário e empresa, no navegador, o último filtro inteiro da lista (período, busca, filtros, sem a
+    página);
+  - devolve só quando a lista abre "limpa" e só no mesmo dia de Brasília;
+  - no dia seguinte, a lista abre no mês atual.
+
+  Por causa do `navegacao: ["conta"]`, um link direto `?conta=` numa lista limpa também devolve o filtro de hoje, por
+  baixo do painel.
+
+### O que cada clique faz
+
+| Onde | Clique | O que acontece |
+|---|---|---|
+| Lista (linha, desktop) | Qualquer ponto da linha, menos a caixa e o ⋮ | Abre o painel e empilha `?conta=ID` |
+| Lista (linha) | Ctrl/⌘ + clique, botão do meio | Abre a conta numa aba nova (`/financeiro/contas-receber?conta=ID`) |
+| Lista (linha) | Caixa de seleção | Marca a linha (não abre) |
+| Lista (linha) | ⋮ › Ver detalhes / Ver detalhes do lançamento | Abre o painel (da conta / do lançamento) |
+| Lista (celular) | Cartão | Abre o painel |
+| Lista | Mouse parado no "Resumo do lançamento" (ou Tab até ele) | Dica: documento, Categoria, Cliente |
+| OS / orçamento / medição / contrato | Abrir (conta vinculada) | Abre o mesmo painel ali mesmo (`?conta=`) |
+| Painel, topo | Número e links da origem (Medição, OS, Contrato, Orçamento, Obra) | Vai para a origem |
+| Painel, topo | X | Fecha |
+| Painel | Esc | Fecha (com um modal aberto, fecha só o modal) |
+| Painel | Fundo escuro (desktop) | Fecha |
+| Navegador | Voltar | Fecha o painel; a lista fica como estava |
+| Painel, bloco | Cliente | Cadastro do cliente |
+| Painel, bloco | ✎ Categoria / Centro de custo / Descrição | Edita ali; ✓ grava só o campo, ✗ ou Esc cancela |
+| Painel, bloco (rateio) | "N informadas" | Abre o bloco "Informações de categoria e centro de custo" |
+| Painel, bloco (rateio) | ✎ Categoria / Centro | Abre o Editar (o rateio muda nas linhas) |
+| Painel, parcela | "acesse diretamente o lançamento" | Abre o lançamento no mesmo painel |
+| Painel, ? | Código de referência, Valor da parcela, Previsão | Dica |
+| Tabela, linha em aberto | Ações › Gerar cobrança / Acessar cobrança | Emite o boleto Inter / abre o boleto emitido |
+| | Ações › Informar recebimento | Modal Informar recebimento |
+| | Ações › Editar | Modal Editar |
+| | Ações › Marcar como perda | Modal Perda (apagado com o motivo quando não pode) |
+| | Ações › Renegociar | Modal Renegociar |
+| | Ações › Download do boleto / Conferir boleto no banco | PDF / consulta o Inter e dá baixa se pago |
+| | Ações › Enviar cobrança por WhatsApp / e-mail | Modais de cobrança |
+| | Ações › Parcelar / Desfazer renegociação / Cancelar cobrança / Excluir | Os modais de sempre (com o motivo quando apagado) |
+| Tabela, recebimento | Ações › Acessar cobrança | Abre o boleto (quando houve boleto) |
+| | Ações › Estornar recebimento | Modal Estornar, já com este recebimento |
+| | Ações › Emitir recibo | Recibo em aba nova |
+| Tabela, perda | Ações › Reverter perda | Modal Reverter |
+| Tabela, renegociada | Ações › Ver renegociação | Abre a renegociação no painel |
+| Tabela, cancelada | Ações › Excluir | Modal Excluir |
+| Tabela, lançamento parcelado | Ações › Ver detalhes da parcela | Abre a parcela no painel |
+| Tabela | Ícone do boleto | Abre o boleto emitido |
+| Quadro de valores | Seta | Mostra / esconde o detalhe por Parcelas, Descontos, Juros, Multas, Tarifas |
+| Observações | Inserir observação | Campo; Salvar manda só `observacao` |
+| Anexos | Inserir anexos | Envia arquivos (o mesmo componente do Editar); Concluir relê |
+| Seções | Seta (Observações, Anexos, Categoria e centro, Parcelas, Renegociação, Faturas, Itens, Boleto e notas, Histórico) | Abre / fecha |
+| Parcelas | Outra parcela | Abre a parcela no painel |
+| Renegociação | Conta original | Abre a original no painel |
+| Boleto e notas fiscais | Conferir boleto no banco / Boleto (PDF) / NFS-e | Consulta o Inter / PDF / central de notas (todo o período, com canceladas) |
+| Rodapé | Voltar | Fecha |
+| Rodapé (sem parcelas) | Editar | Modal Editar |
+| Rodapé (parcela) | Outras ações › Adicionar anexos / Adicionar observação | Abre Anexos / Observações no modo de inserir |
+| Rodapé (parcela) | Outras ações › Visualizar lançamento / Editar parcela | Abre o lançamento no painel / Modal Editar |
+| Rodapé | Informar recebimento (em aberto) | Modal Informar recebimento |
+| Rodapé | Emitir recibo (recebida) | Recibo em aba nova |
+| Rodapé | Reverter perda (perda) | Modal Reverter |
+
+### Prints
+
+Os prints não foram tirados neste ambiente, que não tem o app rodando com a base de demonstração. Ficam para tirar
+antes do merge, com dados fictícios, nestes nomes, em `docs/financeiro/prints/`:
+
+| Tela | 1366 | 390 |
+|---|---|---|
+| Antes: a gaveta | `detalhe-receber-antes-gaveta-1366.png` | `detalhe-receber-antes-gaveta-390.png` |
+| Conta em aberto | `detalhe-receber-depois-conta-1366.png` | `detalhe-receber-depois-conta-390.png` |
+| Ações ▾ da linha | `detalhe-receber-depois-acoes-1366.png` | `detalhe-receber-depois-acoes-390.png` |
+| Parcela | `detalhe-receber-depois-parcela-1366.png` | `detalhe-receber-depois-parcela-390.png` |
+| Outras ações ▾ | `detalhe-receber-depois-outras-acoes-1366.png` | `detalhe-receber-depois-outras-acoes-390.png` |
+| Recebida | `detalhe-receber-depois-recebida-1366.png` | `detalhe-receber-depois-recebida-390.png` |
+| Dica do resumo | `detalhe-receber-depois-dica-1366.png` | `detalhe-receber-depois-dica-390.png` |
+
+## Diferenças com o Conta Azul (varredura)
+
+Esta varredura saiu da comparação com os prints e com a descrição acima, não de clicar no Conta Azul ao vivo. O que
+precisa de conferência ao vivo está marcado assim.
+
+Legenda: **PR A** = corrigido aqui; **PR B** = Informar/Editar empilhados (juros, multa, desconto, tarifa);
+**PR C** = Contas a pagar; **fica** = diferença aceita, com o motivo.
+
+| Tela | Diferença | Onde |
+|---|---|---|
+| Detalhe | Gaveta estreita à direita em vez de painel de largura total | PR A |
+| Detalhe | Ordem e nomes dos blocos diferentes do Conta Azul | PR A |
+| Detalhe | Sem "Ações ▾" na linha do recebimento | PR A |
+| Detalhe | Sem o quadro "Valor em aberto × Valor recebido" | PR A |
+| Detalhe | Rodapé sem a ação principal (Informar recebimento / Emitir recibo) | PR A |
+| Detalhe | Parcela sem "Informações sobre a competência" e sem "Outras ações ▾" | PR A |
+| Detalhe | Sem lápis em Categoria, Centro de custo e Descrição | PR A |
+| Detalhe | Sem "Inserir observação" / "Inserir anexos" no próprio detalhe | PR A |
+| Detalhe | Origem como seção, e não ao lado do título | PR A |
+| Detalhe | Endereço sem o parâmetro empilhado; o voltar do navegador não fechava a gaveta | PR A |
+| Detalhe | "Tipo de receita" = Venda | fica (o Frivo não tem venda; vale a origem, ver Decisões) |
+| Detalhe | Recebida: "Editar recebimento" e "Enviar cobrança" | PR B (editar recebimento); enviar cobrança fica (ver Decisões) |
+| Detalhe | Multas e Tarifas separadas de Juros e Desconto | PR B |
+| Detalhe | Níveis empilhados (Detalhe → Informar/Editar com voltar de um nível) | PR B |
+| Detalhe | "Editar lançamento" na parcela edita o lançamento inteiro | fica (o Frivo edita a parcela; o lançamento parcelado não se edita) |
+| Detalhe | "Desfazer conciliação" | fica ("Estornar recebimento" no Frivo) |
+| Lista | Dica no "Resumo do lançamento" | PR A |
+| Lista | Clique na linha abre o detalhe sem navegar | PR A (já abria sem navegar; agora com `?conta=` no histórico) |
+| Lista | Período lembrado entre os dias (o Frivo lembra só no mesmo dia) | fica (regra da casa; ver Decisões) |
+| Lista | Colunas e ordenação do Conta Azul | já igual (PR 6); conferir ao vivo |
+| Filtros | "Mais filtros" na ordem do Conta Azul | já igual (PR 6); conferir ao vivo |
+| Nova receita | Campos e parcelamento | já igual (PR 5/6); conferir ao vivo |
+| Editar | Painel "Editar lançamento" (Saldo em aberto, Condição de pagamento, Previsão com Juros/Multa/Desconto/Tarifa, Salvar ▾) | PR B |
+| Informar recebimento | Painel "Informações do recebimento" com Juros, Multa, Desconto e Tarifa obrigatórios e "Total Recebido"; "Confirmar e emitir recibo" | PR B |
+| Ações em lote | Itens e ordem | já existe; conferir ao vivo |
+| Relatórios | Relação de contas a receber (PDF do filtro) | já existe (PR 8); conferir ao vivo |
+| Importar | Importar por planilha | já existe (PR 9); conferir ao vivo |
+| Imprimir | Impressão da lista | já existe (PR 8); conferir ao vivo |
+| Contas a pagar | Todo o detalhe acima, com Fornecedor, "Detalhes da despesa", "Valor pago", Desconto R$ (sem Tarifas), Agendado | PR C |
+| Contas a pagar | "Ver detalhes" leva a outra página (`/financeiro/contas-pagar/[id]`) | PR C (a página passa a abrir a lista com o painel) |
+| Contas a pagar | "Vincular a um boleto DDA" | fica (o Frivo não tem DDA) |
