@@ -102,9 +102,28 @@ em cada bloco.
 | Produtos/Serviços › Adicionar | Inclui item | Igual | Sim |
 | Produtos/Serviços › Editar e Excluir | Muda a linha | Igual; a linha do orçamento aprovado fica travada, com o motivo | Sim |
 | Marcar executado (Frivo) | — | Marca o previsto como feito | Sim |
-| Orçamentos › Criar e Vincular existente | Liga orçamento | Igual; "Remover da OS" só desfaz a ligação | Sim |
-| Movimentações › Solicitar compra (Frivo) | — | Abre a solicitação de compra | Sim |
+| Orçamentos › Lista | "Orçamentos (n)" e "Adicionar orçamento" no alto | Igual; cada linha com o código, a situação, o nome, as datas e o valor, e leva ao orçamento | Sim |
+| Orçamentos › Vazio | O 0, a frase e "Adicionar orçamento" | Igual (com "Vincular existente", do Frivo, ao lado) | Sim (`os-orcamento-inline-ui`) |
+| Orçamentos › Adicionar orçamento | Cria orçamento da OS | Abre o construtor do comercial numa gaveta, sem sair da OS; o orçamento já nasce ligado | Sim |
+| Orçamentos › Vincular existente (Frivo) | — | Liga um orçamento do mesmo cliente, em rascunho ou enviado | Sim |
+| Orçamentos › Remover da OS (Frivo) | — | Só desfaz a ligação: pergunta antes e diz que o orçamento não é apagado | Sim |
+| Movimentações | Filtro, busca e lista | Ver a seção Movimentações, abaixo | Sim |
 | Cobrança (Frivo) › Abrir | — | Abre a conta a receber da OS. Com o PR #731 (financeiro), abre ali mesmo o painel comum "Detalhe do lançamento" (o mesmo da lista de Contas a receber), sem sair da OS | Sim; o painel entra com o #731 |
+
+## Movimentações
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Filtrar por | Depósito ou Inventário | Igual, com quantas há em cada um. **Depósito** = o estoque da empresa para esta OS (separado, usado em campo, devolvido e os estornos, do razão do estoque). **Inventário** = o que foi carregado no veículo para esta OS ("O que levar"). Abre no Depósito; se só o veículo tem algo, abre no Inventário | Sim (`os-movimentacoes-ui`) |
+| Busca | Acha a movimentação | Igual: produto, código, o que aconteceu, local e quem, sem diferença de acento | Sim |
+| Lista | Uma linha por movimentação | Produto (com o código), o que aconteceu, de onde, quem, a quantidade com o sinal (− sai, + volta) e quando | Sim (GET `/api/ordens/[id]/movimentacoes`) |
+| Vazio | O 0 e o texto | Igual, com o texto do filtro escolhido (e outro quando a busca não acha) | Sim |
+| Erro ao carregar | — | Diz que não carregou e oferece "Tentar de novo" (não finge que está vazio) | Sim |
+| Conferir materiais (Frivo) | — | Abre, logo abaixo, "Materiais da OS" (a conferência com o Aprovar, a separação e o material lançado em campo) e rola até ele. Só para quem tem "Conferir materiais do campo" | Sim |
+| Solicitar compra (Frivo) | — | Abre, logo abaixo, "Compras" já com o pedido novo aberto e rola até ele. Mesma permissão do pedido de compra da OS | Sim |
+| Links antigos `?aba=materiais` e `?aba=compras` | — | Abrem Movimentações com o bloco certo já aberto | Sim |
+
+Separar, usar e devolver material (nos blocos de baixo) recarrega a lista de cima.
 
 ## Despesas
 

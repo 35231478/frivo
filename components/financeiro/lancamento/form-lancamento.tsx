@@ -190,6 +190,8 @@ export interface FormLancamentoProps {
   extras?: Record<string, unknown> | ((e: EstadoDoLancamento) => Record<string, unknown>);
   /** Editar: a conta que a tela abre (sem ela, é a Nova) */
   edicao?: EdicaoLancamento;
+  /** Clonar lançamento: a Nova abre preenchida com os campos de outra conta (sem anexos, baixas nem situação) */
+  copia?: CamposDaConta;
   /** Os erros dos campos dos encaixes (campo → mensagem), conferidos junto com os da tela antes de gravar */
   validarEncaixes?: (e: EstadoDoLancamento) => Record<string, string>;
 }
@@ -200,14 +202,16 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, validarEncaixes }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, validarEncaixes }: FormLancamentoProps) {
   const cfg = CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
   // A tela recomeça (nova em branco) trocando a chave: os seletores voltam ao estado inicial
   const [versao, setVersao] = useState(0);
-  const [f, setF] = useState<Form>(() => (edicao ? daConta(edicao.conta) : vazio(contaPadraoId, categoriaInicial)));
+  const [f, setF] = useState<Form>(() => (edicao ? daConta(edicao.conta)
+    : copia ? { ...daConta(copia), vencimento: copia.vencimento, contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
+    : vazio(contaPadraoId, categoriaInicial)));
   // Editar: o que a conta já não tinha (as antigas, sem competência, categoria ou vencimento) não trava a gravação
   const legado = {
     competencia: !!edicao && !edicao.conta.competencia,

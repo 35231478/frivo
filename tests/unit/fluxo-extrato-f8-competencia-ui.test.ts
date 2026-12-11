@@ -13,6 +13,11 @@ import { createRoot, type Root } from "react-dom/client";
 const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/financeiro/competencia", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/components/ui/avisos", () => ({ toast: vi.fn(), confirmar: vi.fn(async () => true) }));
+// O painel comum (docs/financeiro/detalhe-do-lancamento.md) tem os testes dele: aqui, só que a linha da receita o abre
+vi.mock("@/components/financeiro/detalhe/detalhe-conta-receber", async () => {
+  const { createElement: h } = await import("react");
+  return { DetalheContaReceber: ({ id }: { id: string | null }) => (id ? h("div", { "data-painel-comum": id }) : null) };
+});
 
 let caixa: HTMLDivElement; let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -95,13 +100,15 @@ describe("F8: a tela da competência", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
-  it("Ações da linha: Editar lançamento abre a conta; sem a permissão da lista, a linha não abre nem exclui", async () => {
+  it("Ações da linha: Editar lançamento da receita abre o painel comum; sem a permissão da lista, a linha não abre nem exclui", async () => {
     await montar({ podeVerPagar: false });
     const menus = $$('[data-tabela-competencia] button[aria-label="Ações do lançamento"]');
     expect(menus.length).toBe(1);
     await clicar(menus[0]);
     await clicar($('[data-item="editar-lancamento"]'));
-    expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-receber?conta=r1");
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-painel-comum]")?.getAttribute("data-painel-comum")).toBe("r1");
+    expect(window.location.search).toContain("conta=r1");
     expect($('[data-linha-competencia="cp-p1"]')!.getAttribute("data-abrir")).toBeNull();
   });
 });

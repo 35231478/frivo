@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownCircle, ArrowUpCircle, BarChart3, ChevronDown, Download, Link2, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Unlink, Wallet, X } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, BarChart3, ChevronDown, Copy, Download, Eye, Link2, Paperclip, Pencil, Printer, Sigma, Trash2, TrendingDown, TrendingUp, Unlink, Wallet, X } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
@@ -26,13 +26,17 @@ import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { Modal } from "@/components/ui/modal";
 import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
-import { acoesDaLinha, contaDaLinha, linhaSelecionavel } from "@/lib/financeiro/extrato-acoes";
+import { acoesDaLinha, contaDaLinha, enderecosDaLinha, linhaSelecionavel } from "@/lib/financeiro/extrato-acoes";
+import { EditarLancamentoConciliado, type LancamentoConciliado } from "@/components/financeiro/editar-lancamento-conciliado";
 import { SITUACOES_CONCILIACAO } from "@/lib/financeiro/conciliacao";
+import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
+import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
+import { PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
 
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
   "id" | "origem" | "tipo" | "dia" | "valor" | "saldo" | "realizada" | "situacao" | "numero" | "descricao" | "nome" | "parcela"
-  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada">;
+  | "href" | "categoriaId" | "categoria" | "centroCustoId" | "contaId" | "conciliada" | "comprovante">;
 
 export interface FiltrosExtratoTela { q: string; card: string; categoria: string; centro: string; pessoa: string; situacao: string; tipo: string; conciliacao?: string }
 
@@ -108,6 +112,10 @@ function ExtratoTela(p: ExtratoViewProps) {
   const { selecionados, limpar } = useSelecaoLinhas();
   const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
   const [exclusao, setExclusao] = useState<ItemExclusao | null>(null);
+  const [conciliado, setConciliado] = useState<(LancamentoConciliado & { linhaId: string }) | null>(null);
+  // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima do extrato, no endereço
+  // (?conta=ID), como no Contas a receber. A despesa abre a página dela até o painel do pagar (PR C) entrar
+  const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, fecharPainel } = useDetalheNaUrl({ param: PARAM_DETALHE });
 
   const query = () => {
     if (typeof window === "undefined") return "";
@@ -131,6 +139,11 @@ function ExtratoTela(p: ExtratoViewProps) {
   const saldoCls = (l: LinhaExtratoTela) => (l.realizada ? (l.saldo < 0 ? "text-atrasado" : "text-ink") : "text-ink-subtle");
   const tipoTexto = (l: LinhaExtratoTela) => (l.origem === "SALDO_INICIAL" ? "" : ROTULO_TIPO_EXTRATO[tipoDaLinha(l)]);
   const idTransferencia = (l: LinhaExtratoTela) => (l.origem === "TRANSFERENCIA" ? transferenciaDaLinha(l.id) : null);
+  /** A receita por trás da linha, quando quem vê pode abrir o receber (o clique abre o painel comum) */
+  const receitaDaLinha = (l: LinhaExtratoTela) => {
+    const c = p.podeReceber && hrefLinha(l) ? contaDaLinha(l) : null;
+    return c?.lista === "receber" ? c.id : null;
+  };
 
   async function excluirTransferencia(id: string) {
     if (!(await confirmar({ mensagem: "Excluir esta transferência? Ela sai do saldo das duas contas.", perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Voltar" }))) return;
@@ -140,15 +153,17 @@ function ExtratoTela(p: ExtratoViewProps) {
     router.refresh();
   }
   // Desfazer conciliação (Parte 7): a linha do banco volta para as pendentes da conta; o lançamento fica
-  async function desfazerConciliacao(l: LinhaExtratoTela) {
-    if (!(await confirmar({ titulo: "Desfazer conciliação?", mensagem: "O lançamento do banco volta para as conciliações pendentes da conta. Este lançamento fica como está.", confirmarTexto: "Desfazer", cancelarTexto: "Voltar" }))) return;
+  async function desfazerConciliacao(l: Pick<LinhaExtratoTela, "id">): Promise<boolean> {
+    if (!(await confirmar({ titulo: "Desfazer conciliação?", mensagem: "O lançamento do banco volta para as conciliações pendentes da conta. Este lançamento fica como está.", confirmarTexto: "Desfazer", cancelarTexto: "Voltar" }))) return false;
     const res = await fetch("/api/financeiro/conciliacao/desfazer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ movimento: l.id }) }).catch(() => null);
-    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível desfazer a conciliação.", "erro"); return; }
+    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível desfazer a conciliação.", "erro"); return false; }
     toast("Conciliação desfeita.");
     router.refresh();
+    return true;
   }
-  // As ações da linha, na ordem do Conta Azul. Transferência: editar e excluir a transferência. Receita e despesa:
-  // Editar lançamento (abre a conta) e Excluir lançamento (a regra da lista dela)
+  // As ações da linha, na ordem do Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 1). Transferência:
+  // editar e excluir a transferência. Receita e despesa: Editar, Desfazer conciliação, Ver comprovante, Ver detalhes,
+  // Clonar e Excluir lançamento, cada uma no fluxo que já existe (lib/financeiro/extrato-acoes)
   const Acoes = ({ l }: { l: LinhaExtratoTela }) => {
     const id = idTransferencia(l);
     if (id) {
@@ -164,9 +179,8 @@ function ExtratoTela(p: ExtratoViewProps) {
         </MenuAcoes>
       );
     }
-    const acoes = acoesDaLinha(l.id, { receber: p.podeReceber, pagar: p.podeVerPagar });
+    const acoes = acoesDaLinha(l.id, { receber: p.podeReceber, pagar: p.podeVerPagar }, l);
     const conta = contaDaLinha(l);
-    const href = hrefLinha(l);
     if (!acoes.length || !conta) {
       if (!l.conciliada) return null;
       return (
@@ -175,13 +189,23 @@ function ExtratoTela(p: ExtratoViewProps) {
         </MenuAcoes>
       );
     }
+    const end = enderecosDaLinha(conta, l.id);
+    // Conciliada: o Editar só deixa a descrição e os anexos, com o aviso e o Desfazer a conciliação (como no CA)
+    // A receita (editar e ver detalhes) abre o painel comum por cima do extrato; a despesa, a página dela
+    const abrir = (href: string) => (conta.lista === "receber" ? abrirDetalhe(conta.id) : router.push(href));
+    const editar = () => (l.conciliada
+      ? setConciliado({ lista: conta.lista, id: conta.id, numero: l.numero, descricao: l.descricao, hrefAnexos: end.detalhes, linhaId: l.id })
+      : abrir(end.editar));
     return (
-      <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
+      <MenuAcoes rotulo="Ações do lançamento" largura="min-w-60">
         {(fechar) => (
           <>
-            {href && <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); router.push(href); }}>Editar lançamento</ItemMenu>}
-            {l.conciliada && <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); void desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
-            <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao({ ...conta, numero: l.numero }); }}>Excluir lançamento</ItemMenu>
+            {acoes.includes("editar") && <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); editar(); }}>Editar lançamento</ItemMenu>}
+            {acoes.includes("desfazer") && <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); void desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
+            {acoes.includes("comprovante") && end.comprovante && <ItemMenu id="ver-comprovante" icone={Paperclip} onClick={() => { fechar(); window.open(end.comprovante!, "_blank", "noopener"); }}>Ver comprovante</ItemMenu>}
+            {acoes.includes("detalhes") && <ItemMenu id="ver-detalhes" icone={Eye} onClick={() => { fechar(); abrir(end.detalhes); }}>Ver detalhes do lançamento</ItemMenu>}
+            {acoes.includes("clonar") && <ItemMenu id="clonar-lancamento" icone={Copy} onClick={() => { fechar(); router.push(end.clonar); }}>Clonar lançamento</ItemMenu>}
+            {acoes.includes("excluir") && <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao({ ...conta, numero: l.numero }); }}>Excluir lançamento</ItemMenu>}
           </>
         )}
       </MenuAcoes>
@@ -213,7 +237,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-lista-extrato>
       <div className={cn("flex items-center gap-3 flex-wrap", travada ? "justify-end" : "justify-between")}>
         {!travada && (
           <div className="flex items-center gap-3">
@@ -310,6 +334,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                 {linhas.map((l) => {
                   const href = hrefLinha(l);
                   const idT = idTransferencia(l);
+                  const receita = receitaDaLinha(l);
                   const corpo = (
                     <>
                       <div className="flex items-center justify-between gap-2">
@@ -326,7 +351,8 @@ function ExtratoTela(p: ExtratoViewProps) {
                   return (
                     <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
                       <div className="pl-4 pt-3.5 w-8 shrink-0">{linhaSelecionavel(l.id) && <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} />}</div>
-                      {href ? <Link href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1">{corpo}</Link>
+                      {href ? <Link href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
+                          onClick={receita ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirDetalhe(receita); } : undefined}>{corpo}</Link>
                         : idT ? <button type="button" onClick={() => setTransferencia(idT)} className="flex-1 min-w-0 text-left pl-2 pr-1 py-3 space-y-1">{corpo}</button>
                         : <div className="flex-1 min-w-0 pl-2 pr-4 py-3 space-y-1">{corpo}</div>}
                       {(href || idT) && <div className="px-1 py-2"><Acoes l={l} /></div>}
@@ -338,7 +364,8 @@ function ExtratoTela(p: ExtratoViewProps) {
             linhas={linhas.map((l) => ({
               id: l.id,
               href: hrefLinha(l),
-              aoAbrir: idTransferencia(l) ? () => setTransferencia(idTransferencia(l)) : undefined,
+              aoAbrir: idTransferencia(l) ? () => setTransferencia(idTransferencia(l))
+                : receitaDaLinha(l) ? () => abrirDetalhe(receitaDaLinha(l)!) : undefined,
               atributos: { "data-linha-extrato": l.id, "data-realizada": l.realizada ? "" : undefined },
               classe: selecionados.has(l.id) ? "bg-primary-50" : l.situacao === "VENCIDO" ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
               celulas: {
@@ -389,6 +416,16 @@ function ExtratoTela(p: ExtratoViewProps) {
           </div>
         </div>
       )}
+
+      <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe} categorias={categorias}
+        painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} fundo="[data-lista-extrato]" onAlterada={() => router.refresh()} />
+
+      <Modal aberto={!!conciliado} onFechar={() => setConciliado(null)} titulo={conciliado ? `Editar ${conciliado.numero || "lançamento"}` : "Editar lançamento"}>
+        {conciliado && (
+          <EditarLancamentoConciliado l={conciliado} onFechar={() => setConciliado(null)}
+            onSalvo={() => { setConciliado(null); router.refresh(); }} onDesfazer={() => desfazerConciliacao({ id: conciliado.linhaId })} />
+        )}
+      </Modal>
 
       <Modal aberto={!!exclusao} onFechar={() => setExclusao(null)} titulo="Excluir lançamento">
         {exclusao && <ExcluirLancamento itens={[exclusao]} onFechar={(feito) => { setExclusao(null); if (feito) router.refresh(); }} />}
