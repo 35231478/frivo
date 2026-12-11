@@ -19,9 +19,9 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 - **A página:** `app/(dashboard)/financeiro/relatorios/page.tsx`, com a tela em
   `components/financeiro/relatorios-view.tsx` e o catálogo em `lib/financeiro/relatorios.ts`.
 - **Abas:** Favoritos e Padrão, nesta ordem, e a página abre em Padrão, como no CA.
-- **Grupos:** os do CA, na ordem dele, só com o que o Frivo tem: DRE, Fluxo de caixa, Análise financeira, Vendas e
-  Estoque. Depois, o Serviços, com os do operacional, que o CA não tem. Abrem fechados; o número ao lado do nome é
-  quantos relatórios há no grupo.
+- **Grupos:** os do CA, na ordem dele, só com o que o Frivo tem: DRE, Fluxo de caixa, Visão de caixa, Análise
+  financeira, Vendas e Estoque. Depois, o Serviços, com os do operacional, que o CA não tem. Abrem fechados; o número
+  ao lado do nome é quantos relatórios há no grupo.
 - **Quem vê o quê:** cada relatório só aparece para quem pode abrir a tela dele (a mesma permissão da tela) e com o
   módulo dele ligado na empresa. Grupo sem relatório some. Quem não vê nenhum vai para "sem permissão".
 - **A estrela:** guarda o favorito para a pessoa (no navegador e no servidor, pela rota das preferências, chave
@@ -37,6 +37,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 | DRE | DRE | O resultado do ano mês a mês pela competência, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/dre?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
 | Fluxo de caixa | Fluxo de caixa diário | Recebimentos, pagamentos, transferências e o saldo de cada dia do mês | `/financeiro/fluxo-caixa` | Financeiro › Fluxo de caixa |
 | Fluxo de caixa | Fluxo de caixa mensal | Recebimentos e pagamentos por categoria, mês a mês, previsto e realizado | `/financeiro/fluxo-caixa?visao=mensal&ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
+| Visão de caixa | Visão de caixa | O resultado do ano mês a mês pelo realizado, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/visao-de-caixa?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
 | Análise financeira | Análise de inadimplentes | As contas a receber vencidas em aberto por cliente, com os dias e as faixas de atraso | `/financeiro/relatorios/inadimplentes` | Financeiro › Contas a receber |
 | Análise financeira | Análise por categorias | Quanto entrou e saiu em cada categoria no período | `/financeiro/fluxo-caixa/categorias` | Financeiro › Fluxo de caixa |
 | Análise financeira | Relação de contas a receber | PDF das contas a receber do mês, por vencimento | `/api/contas-receber/relatorios/relacao` (baixa) | Financeiro › Contas a receber |
@@ -66,6 +67,7 @@ lista, e por isso são dois itens.
 | DRE › ← Relatórios | Volta para a página | ✅ |
 | Fluxo de caixa diário | Abre o Fluxo de caixa diário do mês de hoje | ✅ |
 | Fluxo de caixa mensal | Abre o Fluxo de caixa mensal do ano de hoje | ✅ |
+| Visão de caixa | Abre a Visão de caixa do ano de hoje; os filtros, as análises, as seções e o Exportar (`visao-de-caixa-<ano>.csv`) são os da DRE | ✅ |
 | Análise por categorias | Abre a análise do mês de hoje | ✅ |
 | Análise de inadimplentes | Abre a análise das vencidas de hoje | ✅ |
 | Inadimplentes › faixa de atraso (card) | Mostra só as contas da faixa (o total vira "Total do filtro"); de novo, tira o filtro | ✅ |
@@ -110,7 +112,6 @@ Nada disto aparece na página. Para cada um, o que seria preciso:
 | Agendador de relatórios | Não há envio programado de relatório | Uma rotina que gera o PDF e manda por e-mail |
 | Aba Antigos | Não há relatórios antigos no Frivo | Nada (não se aplica) |
 | DRE Gerencial (a DRE com outro desenho de linhas) | A DRE do Frivo é uma só, com a estrutura do plano padrão | Decidir se faz falta |
-| Visão de caixa (análise de resultados por mês, com análise vertical e horizontal, por centro de custo) | Não existe como relatório (o Fluxo mensal tem as categorias por mês, sem a análise vertical e horizontal) | A mesma estrutura da DRE, pelo realizado |
 | Fluxo de caixa: os gráficos e os "(beta)" | O Frivo tem o diário e o mensal, cada um com o seu gráfico | Nada a mais |
 | Análise de pagamentos, de recebimentos, por centros de custo; Gráficos de despesas, receitas e saldo por centro de custo | Não existem | Relatórios novos sobre as mesmas contas |
 | Posição de contas por cliente/fornecedor, Relação de lançamentos por categorias e centros de custo, Relação detalhada de recebimentos e pagamentos, Situação financeira por vendedores | Não existem (não há vendedor no Frivo) | Relatórios novos |
@@ -153,6 +154,16 @@ contratos"; OS › Cumprimento de prazos (`/ordens/cumprimento`, módulo Relató
 - **Filtros:** o ano e o centro de custo ("por centros de custo" do CA), com "Filtrar relatório", como no Mensal.
 - **O que fica diferente:** o rateio entra pela categoria principal da conta, como na Visão de competência.
 
+## Visão de caixa (decisão 2)
+
+- **Base:** o realizado, as linhas do extrato do ano que mexem no saldo, sem transferência e sem saldo inicial (as
+  mesmas do Fluxo de caixa realizado). A data é a do pagamento ou recebimento.
+- **Tela:** a da DRE (`components/financeiro/dre-view.tsx` com `base="caixa"`): as mesmas seções, resultados,
+  colunas, análises, filtros e o Exportar (`visao-de-caixa-<ano>.csv`).
+- **Onde fica:** o grupo Visão de caixa do catálogo, depois do Fluxo de caixa, como no CA. Permissão: Financeiro ›
+  Fluxo de caixa.
+- **Conferência:** o total do ano de cada seção bate com o Fluxo de caixa mensal realizado das mesmas categorias.
+
 ## Diferenças aceitas
 
 - Os relatórios do Frivo abrem a tela (ou o PDF) já no mês de hoje; os filtros ficam na própria tela. O CA abre uma
@@ -177,6 +188,8 @@ contratos"; OS › Cumprimento de prazos (`/ordens/cumprimento`, módulo Relató
 | Contas a pagar › Relatórios ▾ (12/12, só 1366) | `antes-pagar-relatorios-1366.png` (a relação e a página) | `depois-pagar-relatorios-1366.png` (os três do CA) |
 | Competência › Relatórios ▾ (12/12, só 1366) | `antes-competencia-relatorios-1366.png` (Fluxo mensal e a página) | `depois-competencia-relatorios-1366.png` (os dois do CA) |
 | Competência › "Qual relação?" (12/12, só 1366) | `antes-competencia-relacao-1366.png` (não existia: o menu aberto) | `depois-competencia-relacao-1366.png` |
+| A página com o grupo Visão de caixa aberto (só 1366) | `antes-relatorios-visao-caixa-1366.png` (o grupo não existia) | `depois-relatorios-visao-caixa-1366.png` |
+| Visão de caixa, tudo aberto e com a análise horizontal (só 1366) | `antes-relatorio-visao-caixa-1366.png` (a tela não existia) | `depois-relatorio-visao-caixa-1366.png` |
 
 Gerados com `node docs/financeiro/paridade-prints.mjs antes extrato-relatorios,receber-relatorios` (no master) e
 `node docs/financeiro/paridade-prints.mjs depois extrato-relatorios,receber-relatorios,relatorios,relatorios-abertos,relatorios-favoritos`.

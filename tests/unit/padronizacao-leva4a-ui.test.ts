@@ -520,7 +520,9 @@ describe("Equipamentos", () => {
     expect(txt(celulaDoNome("eq1"))).not.toContain("Inativo");
     expect(txt($('tr[data-equipamento="eq1"]'))).toContain("Split da recepção · LG S4-W12 · S/N SN-1 · TAG AC-01");
     // a soma das larguras cabe em 1110px (1440px de tela com o menu aberto): as ações não saem da vista
-    const larguras = [...fonte("app/(dashboard)/equipamentos/equipamentos-lista-client.tsx").matchAll(/(?:largura|minimo): (\d+)/g)].map((m) => Number(m[1]));
+    // Só as colunas à vista por padrão: as opcionais (oculta: true) entram pelo menu Colunas, quem as marca aceita rolar
+    const larguras = fonte("app/(dashboard)/equipamentos/equipamentos-lista-client.tsx").split("\n").filter((l) => !l.includes("oculta: true"))
+      .flatMap((l) => [...l.matchAll(/(?:largura|minimo): (\d+)/g)].map((m) => Number(m[1])));
     expect(larguras.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(1110);
   });
 

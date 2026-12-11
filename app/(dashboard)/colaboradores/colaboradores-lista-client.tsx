@@ -1,17 +1,17 @@
 "use client";
 
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BellOff,
   CheckCircle2, ChevronRight, FileWarning, FileX, HardHat, Loader2, Pencil, Phone, Plane, Plus,
-  SlidersHorizontal, UserX, Users, UsersRound, Wrench, X, Ban,
+  SlidersHorizontal, UserX, Users, UsersRound, Wrench, X, Ban, RefreshCw, Sheet,
 } from "lucide-react";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
 import { PARAMS_GAVETA, inicioDaGaveta } from "@/lib/equipes/endereco";
-import { cn, formatarData, formatarTelefone } from "@/lib/utils";
+import { cn, formatarCpfCnpj, formatarData, formatarTelefone } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
@@ -29,9 +29,14 @@ import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { Button } from "@/components/ui/button";
 import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/colaborador/funcao";
 
+/** Os botões brancos do alto da lista (o mesmo tamanho do Equipes e do Importar planilha) */
+const BOTAO_TOPO = "inline-flex items-center gap-2 shrink-0 border border-surface-border bg-white text-ink hover:bg-surface-page px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60";
+
 export type ColaboradorLinha = {
   id: string; nome: string; funcao: string; funcaoLabel: string; cargo: string | null;
   telefone: string; email: string | null; ativo: boolean; status: string; demitidoEm?: string | null; especialidades: string[];
+  /** Colunas opcionais do Field. O CPF vem nulo para quem não gerencia a equipe */
+  cpf?: string | null; admitidoEm?: string | null;
   foto: string | null; equipes: { id: string; nome: string; cor: string }[]; lider: boolean; semEquipe: boolean;
   atividades: number; documento: { nome: string; data: string; vencido: boolean } | null;
   /** Aviso obrigatório pela empresa e o celular não recebe: há quantos dias (null = recebe, ou nada é obrigatório) */
@@ -79,6 +84,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   // Mesmo hook das listagens de Equipamentos e Veículos
   const { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente } = useListagemUrl({ chave: "colaboradores", qAtual: f.q });
   const roteador = useRouter();
+  const [atualizando, startAtualizar] = useTransition();
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=colaboradores"), []);
   const [filtrosMobile, setFiltrosMobile] = useState(false);
   const [novoAberto, setNovoAberto] = useState(false);
@@ -129,7 +135,18 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
             className="inline-flex items-center gap-2 border border-surface-border bg-white text-ink hover:bg-surface-page px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento">
             <UsersRound className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Equipes</span><span className="sr-only sm:hidden">Equipes</span>
           </button>
-          {podeGerenciar && <ImportarPlanilha entidade="colaboradores" />}
+          {/* Exportar Excel e Atualizar, como no alto da lista do Field (a planilha sai para quem gerencia a equipe) */}
+          {podeGerenciar && (
+            <a href="/api/importacao/colaboradores/exportar" download className={BOTAO_TOPO} data-exportar-colaboradores
+              title="Baixar a planilha com todos os colaboradores (o mesmo formato da importação: editar e subir de novo atualiza)">
+              <Sheet className="w-4 h-4" aria-hidden /> <span className="hidden lg:inline">Exportar para o Excel</span>
+            </a>
+          )}
+          <button type="button" className={BOTAO_TOPO} onClick={() => startAtualizar(() => roteador.refresh())} disabled={atualizando} data-atualizar-lista
+            aria-label="Atualizar a lista" title={atualizando ? "Atualizando…" : "Carregar de novo os colaboradores"}>
+            <RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} aria-hidden /> <span className="hidden lg:inline">Atualizar</span>
+          </button>
+          {podeGerenciar && <ImportarPlanilha entidade="colaboradores" onConcluido={() => roteador.refresh()} />}
           {podeGerenciar && (
             <button onClick={() => setNovoAberto(true)} data-novo-colaborador
               className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
@@ -304,6 +321,11 @@ const COLUNAS: ColunaPro[] = [
   { id: "atividades", titulo: "Atividades", largura: 90, alinhar: "direita" },
   { id: "avisos", titulo: "Avisos", largura: 132 },
   { id: "status", titulo: "Status", largura: 96 },
+  // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
+  { id: "cpf", titulo: "CPF", largura: 130, classe: "truncate", oculta: true },
+  { id: "email", titulo: "E-mail", largura: 190, classe: "truncate", oculta: true },
+  { id: "admissao", titulo: "Admissão", largura: 96, oculta: true },
+  { id: "demissao", titulo: "Demissão", largura: 96, oculta: true },
   { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
 ];
 
@@ -343,6 +365,10 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar }: {
               ? <span className="inline-flex flex-wrap gap-1 max-w-full"><DocSelo c={c} /><SemNotificacaoSelo c={c} compacto /></span>
               : <span className="text-xs text-ink-subtle">—</span>,
             status: <StatusColaboradorSelo status={c.status} demitidoEm={c.demitidoEm} />,
+            cpf: c.cpf ? <span className="tabular-nums" data-cpf>{formatarCpfCnpj(c.cpf)}</span> : <span className="text-ink-subtle">—</span>,
+            email: c.email ? <span className={PLANILHA.apagado} title={c.email}>{c.email}</span> : <span className="text-ink-subtle">—</span>,
+            admissao: c.admitidoEm ? <span className={PLANILHA.data}>{formatarData(c.admitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
+            demissao: c.demitidoEm ? <span className={PLANILHA.data}>{formatarData(c.demitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-colaborador={c.id}>
                 {podeGerenciar && (
