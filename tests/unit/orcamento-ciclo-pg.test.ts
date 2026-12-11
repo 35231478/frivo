@@ -213,8 +213,12 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect(db).toMatchObject({ status: "APROVADO", assinadoPor: "Juliana Ramos", assinadoCpf: "12345678909", assinaturaUrl: ASSINATURA, aprovadoIp: "200.10.20.30", aprovadoUserAgent: NAVEGADOR, respostaVistaEm: null });
       expect(Date.now() - db.assinadoEm.getTime()).toBeLessThan(60_000);
       const ev = await eventos(o.id);
-      expect(ev.at(-1)).toMatchObject({ tipo: "APROVADO", detalhe: "Juliana Ramos", ip: "200.10.20.30", usuarioId: null });
-      // Opção A (P2): aprovar não cria conta — o orçamento fica "a faturar" até o Faturar
+      expect(ev.find((e: { tipo: string }) => e.tipo === "APROVADO")).toMatchObject({ detalhe: "Juliana Ramos", ip: "200.10.20.30", usuarioId: null });
+      // Orçamentos 18d (de fábrica ligado): a aprovação no link gera a OS sozinha e anota o que fez. Este orçamento
+      // não tem item com valor, então a cobrança não nasce e o motivo fica no evento (sem conta a receber)
+      expect(ev.at(-1)).toMatchObject({ tipo: "APROVADO_AUTOMATICO", usuarioId: null });
+      expect(ev.at(-1).detalhe).toMatch(/^OS OS-\d+ gerada · Cobrança não gerada: /);
+      expect(await prisma.ordemServico.count({ where: { orcamentoOrigemId: o.id } })).toBe(1);
       expect(await prisma.contaReceber.count({ where: { orcamentoId: o.id } })).toBe(0);
       // E-mail ao responsável (quem criou), pelo Resend da empresa
       expect(resend.enviados).toHaveLength(1);

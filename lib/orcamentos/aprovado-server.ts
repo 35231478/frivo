@@ -43,10 +43,15 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
     return { os: { feito: "nao", motivo }, cobranca: { feito: "nao", motivo } };
   }
   const usuarioId = quemId ?? orc.vendedorId ?? orc.criadoPorId;
+  // Configurações › Orçamentos: cada passo pode ser desligado (sem a linha da configuração, valem os de fábrica: ligados)
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { aprovacaoGeraOs: true, aprovacaoGeraCobranca: true } });
+  const geraOs = cfg?.aprovacaoGeraOs ?? true;
+  const geraCobranca = cfg?.aprovacaoGeraCobranca ?? true;
 
   let os: PassoAutomatico;
   try {
-    if (!(await temModulo(empresaId, "ordens"))) os = { feito: "nao", motivo: "O módulo de OS está desligado." };
+    if (!geraOs) os = { feito: "nao", motivo: "Desligado em Configurações. Use Gerar OS." };
+    else if (!(await temModulo(empresaId, "ordens"))) os = { feito: "nao", motivo: "O módulo de OS está desligado." };
     else {
       const r = await gerarOsDoOrcamento({ empresaId, usuarioId, orcamentoId, execucao: await execucaoSemTecnico(empresaId) });
       if (r.tipo === "criada") {
@@ -62,7 +67,8 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
 
   let cobranca: PassoAutomatico;
   try {
-    if (!(await temModulo(empresaId, "financeiro"))) cobranca = { feito: "nao", motivo: "O módulo Financeiro está desligado." };
+    if (!geraCobranca) cobranca = { feito: "nao", motivo: "Desligado em Configurações. Use Faturar." };
+    else if (!(await temModulo(empresaId, "financeiro"))) cobranca = { feito: "nao", motivo: "O módulo Financeiro está desligado." };
     else {
       const r = await faturarOrcamento({ empresaId, usuarioId, orcamentoId });
       if (r.tipo === "criada") cobranca = { feito: "criada", numero: r.fatura.numero, id: r.fatura.id };

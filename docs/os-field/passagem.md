@@ -14,12 +14,15 @@ Tabela de cliques: `cliques-orcamentos.md`. Prints só em 1366, dados fictícios
 |---|---|---|---|
 | #770 | `claude/compassionate-goodall-t00cpw` | master | 18a: lista com Exportar Excel, Colunas, Atualizar, Novo orçamento e chips (Situações, Moeda, Cliente, Criado por) |
 | #772 | `…-p2` | #770 | 18b: orçamento por cima da lista (Geral, Itens, Anexos, Histórico; Reabrir, Mais ações, Compartilhar, X; Esc); vencido travado com aviso no rodapé |
-| (PR3) | `…-p3` | #772 | 18d: aprovado (link ou escritório) gera OS e cobrança sozinho; abas Ordem de serviço e Cobrança; evento "Gerado na aprovação" |
+| #774 | `…-p3` | #772 | 18d: aprovado (link ou escritório) gera OS e cobrança sozinho; abas Ordem de serviço e Cobrança; evento "Gerado na aprovação" |
 
-Os PRs estão empilhados: publicar na ordem #770, #772, PR3. Nenhum SQL até aqui.
+Os PRs estão empilhados: publicar na ordem #770, #772, #774. Único SQL: `prisma/sql/2027-05-30_aprovacao_gera_os_cobranca.sql`
+(#774; aditivo, rodar antes do merge do #774).
 
 **Mudança de comportamento para o Edione saber:** aprovar agora cria a conta a receber (antes, Opção A da P2, não
-criava). A OS nasce sem técnico e sem data (fila "Sem técnico"). Sem módulo Ordens/Financeiro, não gera; o motivo fica
+criava). Cada passo tem chave em Configurações › Preferências › "Quando o orçamento é aprovado", ligadas de fábrica;
+quem fatura pela OS ou em partes desliga a cobrança (os testes do faturamento à mão desligam as duas com
+`APROVACAO_MANUAL`, de `lib/orcamentos/aprovado.ts`). A OS nasce sem técnico e sem data (fila "Sem técnico"). Sem módulo Ordens/Financeiro, não gera; o motivo fica
 no Histórico. Proposta de contrato não gera nada sozinha.
 
 O que falta (próxima sessão):

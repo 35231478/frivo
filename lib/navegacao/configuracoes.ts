@@ -109,7 +109,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         titulo: "Ordens de serviço",
         itens: [
           { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Tipos de serviço executados pela empresa", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
-          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais e ISS", termos: ["ISS", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório", "maiúsculas", "minúsculas", "digitação"] },
+          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais, ISS e orçamento aprovado", termos: ["ISS", "orçamento aprovado", "gerar OS", "cobrança", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório", "maiúsculas", "minúsculas", "digitação"] },
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades", termos: ["checklist", "questionário", "PMOC"] },
           // OS igual ao Field (parte 12): as etiquetas da OS e as classificações da atividade, que nasciam só na OS
           { id: "marcadores", href: "/configuracoes/marcadores", icone: Bookmark, label: "Marcadores", dica: "As etiquetas que marcam a OS e filtram a lista", termos: ["etiqueta", "tag", "marcador"] },

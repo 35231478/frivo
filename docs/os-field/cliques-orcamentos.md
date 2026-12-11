@@ -115,6 +115,16 @@ Regras:
 - Já existia OS ou cobrança: não duplica (as duas rotinas já eram idempotentes).
 - Proposta de contrato (PMOC) não gera nada sozinha: segue pelo contrato, como antes.
 - **Mudou:** antes aprovar não criava conta a receber (Opção A da P2). Agora cria, como pedido.
+- Cada passo tem a sua chave em Configurações › Operação › Preferências › "Quando o orçamento é aprovado"
+  (`aprovacao_gera_os` e `aprovacao_gera_cobranca`, SQL aditivo `prisma/sql/2027-05-30_aprovacao_gera_os_cobranca.sql`),
+  ligadas de fábrica. Quem fatura pela OS ou em partes (Faturar com percentual) desliga "Gerar a cobrança sozinho": a
+  OS continua nascendo e o Histórico anota "Desligado em Configurações. Use Faturar.".
+  Prints: `prints/parte18d-antes-configuracoes-1366.png` e `prints/parte18d-configuracoes-1366.png`.
+
+| Clique (Configurações) | O que acontece | Situação |
+|---|---|---|
+| Gerar a OS sozinho (liga/desliga) + Salvar preferências | Grava; a próxima aprovação segue a chave | Ligado |
+| Gerar a cobrança sozinho (liga/desliga) + Salvar preferências | Grava; desligada, a aprovação só gera a OS e anota o motivo (conferido: ORC-2417 → OS-1274, sem cobrança) | Ligado |
 
 ## Pendências
 

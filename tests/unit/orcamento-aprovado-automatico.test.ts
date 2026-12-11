@@ -43,4 +43,14 @@ describe("ligação", () => {
     expect(p).toContain('data-aba-conteudo="os"');
     expect(p).toContain('data-aba-conteudo="cobranca"');
   });
+  it("Configurações desliga cada passo (de fábrica ligados): quem fatura pela OS ou em partes desliga a cobrança", () => {
+    const s = ler("lib/orcamentos/aprovado-server.ts");
+    expect(s).toContain("const geraOs = cfg?.aprovacaoGeraOs ?? true;");
+    expect(s).toContain("const geraCobranca = cfg?.aprovacaoGeraCobranca ?? true;");
+    expect(s).toContain('if (!geraCobranca) cobranca = { feito: "nao", motivo: "Desligado em Configurações. Use Faturar." };');
+    expect(ler("app/api/configuracoes/route.ts")).toMatch(/aprovacaoGeraOs: z\.boolean\(\)\.optional\(\),\s+aprovacaoGeraCobranca: z\.boolean\(\)\.optional\(\),/);
+    const tela = ler("components/forms/configuracoes-client.tsx");
+    expect(tela).toContain('checked={cfg.aprovacaoGeraOs} onChange={() => toggleCfg("aprovacaoGeraOs")}');
+    expect(tela).toContain('checked={cfg.aprovacaoGeraCobranca} onChange={() => toggleCfg("aprovacaoGeraCobranca")}');
+  });
 });

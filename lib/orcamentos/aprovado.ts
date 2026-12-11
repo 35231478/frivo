@@ -17,3 +17,6 @@ function passo(nome: string, p: PassoAutomatico): string {
 export function resumoAutomatico(r: { os: PassoAutomatico; cobranca: PassoAutomatico }): string {
   return `${passo("OS", r.os)} · ${passo("Cobrança", r.cobranca)}`;
 }
+
+/** Configurações › "Quando o orçamento é aprovado" desligadas: a OS e a fatura saem só pelos botões (Opção A) */
+export const APROVACAO_MANUAL = { aprovacaoGeraOs: false, aprovacaoGeraCobranca: false } as const;
