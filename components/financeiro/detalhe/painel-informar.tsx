@@ -69,13 +69,13 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
-  // Abriu de novo (outra conta, ou depois de cancelar): começa do zero
+  // Abriu de novo (outra conta, ou depois de cancelar) ou o saldo mudou (o Editar acabou de gravar outro valor): começa do zero
   useEffect(() => {
     if (!aberto) return;
     setValor(saldo); setData(chaveHojeBR()); setForma(inicial.formaPagamento ?? ""); setContaId(inicial.contaBancariaId);
     setEnc({ juros: 0, multa: 0, desconto: 0, tarifa: 0 }); setComentario(""); setObsAberta(false); setAnexosAbertos(false); setErro("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto, numero]);
+  }, [aberto, numero, saldo]);
 
   const v = valor ?? 0;
   const total = totalDoRecebimento(v, enc);

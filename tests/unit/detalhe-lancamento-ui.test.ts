@@ -393,8 +393,13 @@ describe("rodapé: Voltar | Editar ou Outras ações | a ação principal", () =
     const rodape = "[data-rodape-detalhe]";
     expect($$(`${rodape} button, ${rodape} a`).map((b) => txt(b))).toEqual(["Voltar", "Editar", "Informar recebimento"]);
     await clicar($(`${rodape} [data-detalhes-editar]`));
-    expect($("[data-editar-conta]")).not.toBeNull();
+    expect($("[data-painel-editar] [data-editar-conta]")).not.toBeNull();
+    expect(new URL(window.location.href).searchParams.get("painel")).toBe("editar"); // PR B2: o Editar empilha
+    await clicar($("[data-voltar-editar]"));
+    await esperar();
+    expect($("[data-painel-editar]")).toBeNull();
 
+    window.history.replaceState(null, "", "/financeiro/contas-receber");
     await tela({ filtros: { conta: "cr2" } });
     expect($$(`${rodape} button, ${rodape} a`).map((b) => txt(b))).toEqual(["Voltar", "Editar", "Emitir recibo"]);
     const recibo = $<HTMLAnchorElement>(`${rodape} [data-detalhes-recibo]`)!;
@@ -434,8 +439,13 @@ describe("rodapé: Voltar | Editar ou Outras ações | a ação principal", () =
 
     await clicar($("[data-rodape-detalhe] [data-outras-acoes]"));
     await clicar($('[data-menu-acoes] [data-item="editar-parcela"]'));
-    expect($("[data-editar-conta]")).not.toBeNull();
+    expect($("[data-painel-editar] [data-editar-conta]")).not.toBeNull();
+    expect(txt($("[data-painel-editar] [data-titulo-detalhe]"))).toBe("Editar parcela 2/3");
+    expect(window.location.search).toBe("?conta=p2&painel=editar"); // o `conta` vai junto, mesmo lido pelo servidor
     await tecla("Escape");
+    await esperar();
+    expect($("[data-painel-editar]")).toBeNull();
+    expect($("[data-detalhes-conta=p2]")).not.toBeNull(); // Esc voltou um nível só
 
     await clicar($("[data-rodape-detalhe] [data-outras-acoes]"));
     await clicar($('[data-menu-acoes] [data-item="visualizar-lancamento"]'));
@@ -536,8 +546,8 @@ describe("PR B — Informar recebimento empilhado (?painel=receber): Cancelar, V
     expect(window.history.length).toBe(antes);
   });
 
-  it("painel desconhecido no endereço (?painel=editar, que é do PR B2) não abre nada por cima", async () => {
-    window.history.replaceState(null, "", "/financeiro/contas-receber?conta=cr1&painel=editar");
+  it("painel desconhecido no endereço (?painel=qualquer) não abre nada por cima", async () => {
+    window.history.replaceState(null, "", "/financeiro/contas-receber?conta=cr1&painel=qualquer");
     await tela({ filtros: { conta: "cr1" } });
     expect($("[data-detalhes-conta=cr1]")).not.toBeNull();
     expect($("[data-painel-informar]")).toBeNull();
@@ -551,6 +561,113 @@ describe("PR B — Informar recebimento empilhado (?painel=receber): Cancelar, V
     const recebido = (k: string) => txt($(`[data-linha-quadro=${k}] [data-recebido]`));
     expect([recebido("parcelas"), recebido("juros"), recebido("multas"), recebido("descontos"), recebido("tarifas")]).toEqual(["790,00", "5,00", "10,00", "5,00", "2,50"]);
     expect(txt($("[data-total-recebido]"))).toMatch(/797,50$/); // 790 + 5 + 10 − 5 − 2,50
+  });
+});
+
+describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
+  const endereco = () => window.location.pathname + window.location.search;
+  async function abrirDetalheEEditar() {
+    window.history.replaceState(null, "", URL_LISTA);
+    nav.qs = URL_LISTA.split("?")[1];
+    await tela({ filtros: { q: "manut", status: "A_RECEBER" } });
+    await clicar($("[data-linha-conta=cr1] [data-valor]"));
+    const comDetalhe = window.history.length;
+    await clicar($("[data-rodape-detalhe] [data-detalhes-editar]"));
+    expect($("[data-painel-editar=receita]")).not.toBeNull();
+    expect($("[data-detalhes-conta=cr1]")).not.toBeNull();
+    expect(endereco()).toBe(`${URL_LISTA}&conta=cr1&painel=editar`);
+    expect(window.history.length).toBe(comDetalhe + 1);
+  }
+  const noDetalhe = () => {
+    expect($("[data-painel-editar]")).toBeNull();
+    expect($("[data-detalhes-conta=cr1]")).not.toBeNull();
+    expect(endereco()).toBe(`${URL_LISTA}&conta=cr1`);
+  };
+
+  it("os blocos do Conta Azul, na ordem; o Saldo em aberto grande; Voltar | Mais ▾ | Salvar", async () => {
+    await abrirDetalheEEditar();
+    const p = $("[data-painel-editar]")!;
+    expect(txt(p.querySelector("[data-titulo-detalhe]"))).toBe("Editar lançamento");
+    expect([...p.querySelectorAll("[data-bloco] h3")].map((h) => txt(h))).toEqual(["Informações do lançamento", "Condição de pagamento", "Previsão de recebimento"]);
+    expect(txt(p.querySelector("[data-saldo-editar] [data-detalhe-valor]"))).toMatch(/1\.500,00/);
+    expect([...p.querySelectorAll("[data-rodape-detalhe] button")].map((b) => txt(b))).toEqual(["Voltar", "Mais", "Salvar"]);
+  });
+
+  it.each([
+    ["Voltar", () => clicar($("[data-voltar-editar]"))],
+    ["X", () => clicar($("[data-painel-editar] [data-fechar-detalhe]"))],
+    ["Esc", () => tecla("Escape")],
+    ["voltar do navegador", voltarNavegador],
+  ])("%s fecha só o Editar, sem gravar; o detalhe fica", async (_n, fechar) => {
+    await abrirDetalheEEditar();
+    await digitar($('[data-painel-editar] input[aria-label="Descrição"]'), "Mudança que não vai");
+    await fechar();
+    await esperar();
+    noDetalhe();
+    expect(enviados("PUT")).toEqual([]);
+  });
+
+  it("Salvar manda só o que mudou, avisa, atualiza e volta para o detalhe", async () => {
+    await abrirDetalheEEditar();
+    await digitar($('[data-painel-editar] input[aria-label="Descrição"]'), "Manutenção preventiva — bloco B");
+    await clicar($("[data-salvar-conta]"));
+    const [put] = enviados("PUT");
+    expect(put.url).toBe("/api/contas-receber/cr1");
+    expect(put.corpo).toMatchObject({ descricao: "Manutenção preventiva — bloco B" });
+    expect(put.corpo).not.toHaveProperty("categoriaId");
+    expect(avisos.toast).toHaveBeenCalledWith("CR-2026-0042 atualizada.", "sucesso");
+    expect(nav.refresh).toHaveBeenCalled();
+    await esperar();
+    noDetalhe();
+  });
+
+  it("Mais ▾ › Salvar e informar recebimento: grava e troca o Editar pelo Informar (o mesmo nível); Cancelar volta ao detalhe", async () => {
+    await abrirDetalheEEditar();
+    const antes = window.history.length;
+    await clicar($("[data-mais-salvar]"));
+    await clicar($('[data-menu-acoes] [data-item="salvar-informar"]'));
+    expect(enviados("PUT").map((c) => c.url)).toEqual(["/api/contas-receber/cr1"]);
+    expect($("[data-painel-editar]")).toBeNull();
+    expect($("[data-painel-informar=receita]")).not.toBeNull();
+    expect(endereco()).toBe(`${URL_LISTA}&conta=cr1&painel=receber`);
+    expect(window.history.length).toBe(antes); // trocou no lugar
+    await clicar($("[data-cancelar-informar]"));
+    await esperar();
+    expect($("[data-painel-informar]")).toBeNull();
+    expect(endereco()).toBe(`${URL_LISTA}&conta=cr1`);
+  });
+
+  it("conta recebida: 'Salvar e informar recebimento' apagado com o motivo", async () => {
+    await tela({ filtros: { conta: "cr2" } });
+    await clicar($("[data-rodape-detalhe] [data-detalhes-editar]"));
+    await clicar($("[data-mais-salvar]"));
+    const item = $('[data-menu-acoes] [data-item="salvar-informar"]')!;
+    expect(item.hasAttribute("data-desabilitado")).toBe(true);
+    expect(item.getAttribute("title")).toBe("Esta conta não tem o que receber.");
+  });
+
+  it("da lista (⋮ › Editar): uma entrada só; Voltar volta direto para a lista", async () => {
+    window.history.replaceState(null, "", URL_LISTA);
+    nav.qs = URL_LISTA.split("?")[1];
+    await tela({ filtros: { q: "manut", status: "A_RECEBER" } });
+    await clicar($("[data-linha-conta=cr1] [data-acao=menu]"));
+    await clicar($('[data-menu-acoes] [data-item="editar"]'));
+    expect($("[data-painel-editar]")).not.toBeNull();
+    expect(endereco()).toBe(`${URL_LISTA}&conta=cr1&painel=editar`);
+    await clicar($("[data-voltar-editar]"));
+    await esperar();
+    expect($("[data-painel-detalhe]")).toBeNull();
+    expect(endereco()).toBe(URL_LISTA);
+  });
+
+  it("Marcar como perda de dentro do Editar: o modal abre por cima; Voltar do modal volta ao Editar", async () => {
+    await abrirDetalheEEditar();
+    await clicar($("[data-marcar-perda-edicao]"));
+    expect($("[data-marcar-perda]")).not.toBeNull();
+    await tecla("Escape");
+    expect($("[data-marcar-perda]")).toBeNull();
+    expect($("[data-painel-editar]")).not.toBeNull();
+    expect(endereco()).toBe(`${URL_LISTA}&conta=cr1&painel=editar`);
   });
 });
 

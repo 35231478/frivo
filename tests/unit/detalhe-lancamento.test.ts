@@ -128,9 +128,9 @@ describe("o nível empilhado ?painel=", () => {
     expect(enderecoComPainel(`http://localhost${aberto}&painel=receber`, null)).toBe(aberto);
   });
 
-  it("só os painéis conhecidos valem (o 'editar' entra no PR B2)", () => {
+  it("só os painéis conhecidos valem: receber (PR B) e editar (PR B2)", () => {
     expect(ehPainel("receber")).toBe(true);
-    expect(ehPainel("editar")).toBe(false);
+    expect(ehPainel("editar")).toBe(true);
     expect(ehPainel("qualquer")).toBe(false);
     expect(ehPainel(null)).toBe(false);
   });

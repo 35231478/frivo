@@ -5,6 +5,7 @@
 //   ex.: node docs/financeiro/detalhe-prints.mjs detalhe-receber-antes gaveta          (servidor na master)
 //        node docs/financeiro/detalhe-prints.mjs detalhe-receber-depois conta,acoes,parcela,outras-acoes,recebida,dica
 //        node docs/financeiro/detalhe-prints.mjs detalhe-receber informar,informar-parcial,informar-outras   (PR B)
+//        node docs/financeiro/detalhe-prints.mjs detalhe-receber editar,editar-mais                          (PR B2)
 //
 // "preparar" (sempre roda antes): cria, uma vez, uma receita parcelada em 3 (a primeira vence neste mês) e uma despesa
 // parcelada em 3, pela API do sistema, para haver parcela na demonstração. Os dados são os fictícios do seed.
@@ -118,7 +119,21 @@ const TELAS = {
     await page.locator("[data-painel-informar] [data-outras-acoes-informar]").click();
     await page.waitForTimeout(500);
   } },
+  // PR B2: o "Editar lançamento" empilhado (pelo rodapé "Editar" do detalhe)
+  editar: { larguras: [1366, 390], conta: "aberta", antes: (page) => abrirEditar(page) },
+  "editar-mais": { larguras: [1366, 390], conta: "aberta", antes: async (page) => {
+    await abrirEditar(page);
+    await page.locator("[data-painel-editar] [data-mais-salvar]").click();
+    await page.waitForTimeout(500);
+  } },
 };
+
+async function abrirEditar(page) {
+  await page.locator("[data-rodape-detalhe] [data-detalhes-editar]").last().click();
+  await page.locator("[data-painel-editar]").waitFor({ timeout: 60_000 });
+  await page.waitForFunction(() => !document.querySelector("[data-painel-editar]")?.textContent?.includes("Carregando"), null, { timeout: 60_000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+}
 
 async function abrirInformar(page) {
   await page.locator("[data-rodape-detalhe] [data-detalhes-receber]").last().click();

@@ -440,13 +440,87 @@ duas colunas com padrão 0).
 | Parcial, com juros e tarifa | `detalhe-receber-informar-parcial-1366.png` | `detalhe-receber-informar-parcial-390.png` |
 | Outras ações ▾ | `detalhe-receber-informar-outras-1366.png` | `detalhe-receber-informar-outras-390.png` |
 
+## Como ficou (PR B2 — Editar lançamento empilhado)
+
+### O que mudou
+
+- **O Editar virou o segundo nível empilhado** (`?conta=ID&painel=editar`), como no Conta Azul (r11, r12), no lugar
+  do modal. Abre pelo rodapé "Editar" do detalhe, pelo "Editar parcela" das Outras ações, pelo lápis da categoria com
+  rateio e pelo ⋮ / Ações ▾ da lista. As regras do endereço são as do Informar (PR B): do detalhe, Voltar, X, Esc e o
+  voltar do navegador voltam um nível; da lista, uma entrada só, e Voltar volta para a lista.
+- **Os blocos do Conta Azul**, com os campos e as travas que o Editar do Frivo já tinha:
+  - "Informações do lançamento": Cliente (em leitura quando a origem trava), Data de competência, Descrição, Valor
+    (travado com boleto emitido), Origem com link e, à direita, o **"Saldo em aberto"** grande. Depois, "Habilitar
+    rateio", Categoria, Centro de custo e Código de referência.
+  - "Informações de categoria e centro de custo" (o rateio), quando ligado.
+  - "Condição de pagamento": Vencimento (travado com boleto), Forma de pagamento, Conta de recebimento e NSU.
+  - "Previsão de recebimento": a data que o cliente prometeu.
+  - As abas Observações/Anexo, e o que só o Frivo tem: Marcar/Desmarcar perda e o alcance da repetição.
+- **Rodapé:** Voltar | Mais ▾ (Salvar e informar recebimento) | Salvar.
+  - "Salvar" manda só o que mudou (`PUT /api/contas-receber/[id]`), avisa, atualiza e volta para o detalhe.
+  - "Salvar e informar recebimento" grava e troca o Editar pelo Informar no mesmo nível (`painel=editar` vira
+    `painel=receber` no lugar). Cancelar do Informar volta para o detalhe. Na conta sem o que receber (recebida,
+    cancelada, em perda, renegociada), fica apagado com o motivo.
+- **Marcar como perda de dentro do Editar:** o modal abre por cima do Editar. Voltar ou Esc fecham só o modal;
+  marcar fecha o modal e o Editar, e o detalhe mostra a perda.
+- **Endereço:** quando o detalhe abriu pelo `conta` lido pelo servidor (sem o parâmetro no endereço do navegador),
+  empilhar um nível primeiro escreve o `conta` na entrada de baixo. Assim, voltar um nível cai no detalhe, e não na
+  lista. Isso vale também para o Informar.
+- **Interface:** `ContaReceberAcoes` e `useAcoesContaReceber` trocaram o `onInformar()` do PR B por
+  `onPainel(p)`, com `p` igual a `"receber"` ou `"editar"`. O `DetalheContaReceber` e o `useDetalheNaUrl` não mudaram.
+
+### Decisões
+
+- **"Recebido" na Condição de pagamento** (o Conta Azul baixa a conta ao salvar) virou "Mais ▾ › Salvar e informar
+  recebimento". O recebimento passa pelo mesmo painel do Informar, com data, conta, juros, multa, desconto e tarifa,
+  e não sai baixado sem esses dados.
+- **Juros, Multa, Desconto, Tarifa e "Valor a receber" previstos** (a Previsão do Conta Azul) ficam de fora. O
+  Frivo não guarda encargo previsto na conta: os encargos entram quando o recebimento é informado (PR B). A Previsão
+  de recebimento fica só com a data.
+- **Parcelamento na Condição de pagamento:** no Frivo, parcelar é a ação "Parcelar", e o lançamento parcelado não se
+  edita. O Editar da parcela edita só a parcela.
+- **Salvar ▾ do Conta Azul** (salvar e clonar, salvar e nova) é da Nova receita, que já tem. No Editar, o "Mais ▾"
+  traz o que serve na edição.
+
+### O que cada clique faz (PR B2)
+
+| Onde | Clique | O que acontece |
+|---|---|---|
+| Detalhe, rodapé | Editar | Abre o Editar por cima e empilha `&painel=editar` |
+| Detalhe, parcela | Outras ações › Editar parcela | O mesmo, com o título "Editar parcela n/N" |
+| Detalhe (com rateio) | ✎ Categoria / Centro | O mesmo |
+| Detalhe, tabela | Ações › Editar | O mesmo |
+| Lista | ⋮ / Ações › Editar | Abre detalhe + Editar numa entrada só (`?conta=ID&painel=editar`) |
+| Editar | Voltar, X, Esc, voltar do navegador | Volta um nível (para o detalhe, ou para a lista se abriu da lista); nada é gravado |
+| Editar | Cliente | Pesquisa no cadastro (em leitura quando a origem trava, com ⓘ do motivo) |
+| Editar | Origem | Vai para a OS, a medição, o contrato, o orçamento ou a obra |
+| Editar | Habilitar rateio | Troca Categoria e Centro pelo bloco do rateio (e volta, levando a principal) |
+| Editar | ⓘ Saldo em aberto, Conta de recebimento, Previsão | Dica |
+| Editar | Observações / Anexo | Abas; os anexos gravam na hora |
+| Editar | Marcar como perda / Desmarcar perda | Abre o modal por cima; Voltar fecha só o modal; confirmar fecha os dois e atualiza |
+| Editar, rodapé | Salvar | `PUT` só com o que mudou; toast; atualiza; volta um nível. Erro: fica no Editar |
+| Editar, rodapé | Mais › Salvar e informar recebimento | Grava e abre o Informar no lugar; apagado com o motivo quando não há o que receber |
+
+### Conferido (11/12)
+
+- `tsc` limpo. Suíte inteira: 969 arquivos (580 pulados, os de PostgreSQL), 12.985 testes, nenhuma falha. Entram os
+  10 testes novos do Editar empilhado.
+- Na tela, com a demonstração: os prints abaixo.
+
+### Prints (PR B2)
+
+| Tela | 1366 | 390 |
+|---|---|---|
+| Editar lançamento | `detalhe-receber-editar-1366.png` | `detalhe-receber-editar-390.png` |
+| Mais ▾ | `detalhe-receber-editar-mais-1366.png` | `detalhe-receber-editar-mais-390.png` |
+
 ## Diferenças com o Conta Azul (varredura)
 
 Esta varredura saiu da comparação com os prints e com a descrição acima, não de clicar no Conta Azul ao vivo. O que
 precisa de conferência ao vivo está marcado assim.
 
 Legenda: **PR A** = corrigido aqui; **PR B** = Informar recebimento empilhado (juros, multa, desconto, tarifa), feito;
-**PR B2** = Editar lançamento empilhado;
+**PR B2** = Editar lançamento empilhado, feito;
 **PR C** = Contas a pagar; **fica** = diferença aceita, com o motivo.
 
 | Tela | Diferença | Onde |
@@ -464,7 +538,7 @@ Legenda: **PR A** = corrigido aqui; **PR B** = Informar recebimento empilhado (j
 | Detalhe | "Tipo de receita" = Venda | fica (o Frivo não tem venda; vale a origem, ver Decisões) |
 | Detalhe | Recebida: "Editar recebimento" e "Enviar cobrança" | fica: editar recebimento = estornar e informar de novo; enviar cobrança é aviso de pendência (ver Decisões) |
 | Detalhe | Multas e Tarifas separadas de Juros e Desconto | PR B (feito) |
-| Detalhe | Níveis empilhados (Detalhe → Informar/Editar com voltar de um nível) | PR B (Informar, feito); PR B2 (Editar) |
+| Detalhe | Níveis empilhados (Detalhe → Informar/Editar com voltar de um nível) | PR B (Informar) e PR B2 (Editar), feitos |
 | Detalhe | "Editar lançamento" na parcela edita o lançamento inteiro | fica (o Frivo edita a parcela; o lançamento parcelado não se edita) |
 | Detalhe | "Desfazer conciliação" | fica ("Estornar recebimento" no Frivo) |
 | Lista | Dica no "Resumo do lançamento" | PR A |
@@ -473,7 +547,7 @@ Legenda: **PR A** = corrigido aqui; **PR B** = Informar recebimento empilhado (j
 | Lista | Colunas e ordenação do Conta Azul | já igual (PR 6); conferir ao vivo |
 | Filtros | "Mais filtros" na ordem do Conta Azul | já igual (PR 6); conferir ao vivo |
 | Nova receita | Campos e parcelamento | já igual (PR 5/6); conferir ao vivo |
-| Editar | Painel "Editar lançamento" (Saldo em aberto, Condição de pagamento, Previsão com Juros/Multa/Desconto/Tarifa, Salvar ▾) | PR B2 |
+| Editar | Painel "Editar lançamento" (Saldo em aberto, Condição de pagamento, Previsão com Juros/Multa/Desconto/Tarifa, Salvar ▾) | PR B2 (feito; "Recebido" virou "Salvar e informar recebimento"; encargos previstos ficam, ver Decisões do PR B2) |
 | Informar recebimento | Painel "Informações do recebimento" com Juros, Multa, Desconto e Tarifa obrigatórios e "Total Recebido"; "Confirmar e emitir recibo" | PR B (feito) |
 | Ações em lote | Itens e ordem | já existe; conferir ao vivo |
 | Relatórios | Relação de contas a receber (PDF do filtro) | já existe (PR 8); conferir ao vivo |
