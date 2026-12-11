@@ -1,61 +1,65 @@
-# Passagem: paridade das demais telas do financeiro (11/12)
+# Passagem: financeiro, paridade com o Conta Azul (11/12, segunda sessão)
 
-O plano, as tabelas "o que cada clique faz" e as decisões estão em `docs/financeiro/paridade-demais-telas.md`. Esta
-passagem diz onde o trabalho parou e o que falta. Aqui o contexto da sessão chegou a 85%, como pedido.
+Esta sessão juntou as duas frentes: o "Detalhe do lançamento" (`docs/financeiro/detalhe-do-lancamento.md` e
+`detalhe-do-lancamento-passagem.md`) e a paridade das demais telas (`docs/financeiro/paridade-demais-telas.md`).
+Parou aos 85% do contexto, como pedido.
 
 ## Situação dos PRs
-| PR | O quê | Situação |
-|---|---|---|
-| #728 | Histórico | No master |
-| #729 | Contas financeiras (página da conta, Editar, saldo) | No master |
-| #730 | Categorias e Centros de custo | No master |
-| #738 | Extrato: menu Ações da linha igual ao CA e a regra da linha conciliada | Aberto, base master |
-| #739 | Extrato e Competência: o clique na receita abre o painel comum do #731 | Aberto. A base é a branch do #738: depois do #738, mudar a base para master |
 
-As quatro perguntas foram respondidas pelo Edione (11/12), e as quatro sugestões valem. Estão registradas no fim do
-documento da paridade.
+| PR | O quê | Base | Situação |
+|---|---|---|---|
+| #742 | Detalhe no Contas a pagar (PR C) | master | No master |
+| #743 | Pagar: desconto e multa à parte no pagamento (PR D) | master | No master. O SQL `2027-05-28_pagamento_multa_desconto.sql` já foi aplicado em produção |
+| #744 | Pagar: Editar lançamento empilhado (PR E) | master | No master |
+| #745 | Receber: máscara de moeda no Valor do Editar (pendência do #737) | master | No master |
+| #747 (PR 6 da paridade) | A despesa abre o painel comum no Extrato e na Competência (`?despesa=ID`) | master | Aberto (base já trocada para master) |
+| Varredura | Fluxo de caixa e Extrato: a tabela "o que cada clique faz", as diferenças com o CA e o rótulo do mês sem ação, corrigido | master | Aberto (branch `claude/varredura-fluxo-extrato`; é o PR desta passagem) |
+
+Falta entrar: #747 e a varredura; os dois vão direto no master e não dependem um do outro.
 
 ## O que falta
-1. **Despesa no painel comum.** Quando o painel do pagar entrar (o PR C da sessão "Detalhe do lançamento"), faça a
-   despesa usar o painel também. No Extrato e na Competência, a função `receitaDaLinha` só aceita a lista
-   `"receber"`: passe a aceitar `"pagar"` e use o componente do pagar. Faça o mesmo nos itens Ver detalhes e Editar
-   (`abrir` em `components/financeiro/extrato-view.tsx`). Na Competência, o ponto é `abrirLinha` em
-   `components/financeiro/competencia-view.tsx`.
-2. **Varredura (b): Fluxo de caixa e Extrato de movimentações** (filtros, colunas, relatórios, importar, imprimir e
-   lote). Ainda não está feita. O que o CA tem no Fluxo de caixa está em `docs/fluxo-extrato/proposta.md`, Parte 4
-   (4.1 Diário, 4.2 Mensal, 4.3 Análise por categorias). O inventário do Frivo, olhando o código:
-   - **Diário** (`components/financeiro/fluxo-diario-view.tsx`):
-     - Diário | Mensal, ‹ mês ›, Filtrar por conta.
-     - Acessar relatório avançado ▾ › Análise por categorias.
-     - Exportar ▾ › PDF e Planilha.
-     - Gráfico e tabela por dia, cartões no celular, dias sem movimento recolhidos.
-     - O clique no dia abre o extrato do dia.
-     - Falta clicar em cada um e comparar com o CA.
-   - **Mensal** (`components/financeiro/fluxo-mensal-view.tsx`): ano, conta, Mostrar (Previsto e Realizado), Exportar e
-     Expandir/Recolher.
-   - **Análise por categorias**: `app/(dashboard)/financeiro/fluxo-caixa/categorias`.
-   - **Extrato**, diferenças já vistas:
-     - **Importar ▾**: não existe no Extrato. A importação fica na conta
-       (`/financeiro/contas-financeiras/{id}?aba=pendentes&importar=1`). Sugestão: no Extrato, um Importar ▾ com
-       "Importar extrato (.OFX)" que leva a essa janela. Com uma conta filtrada, vai direto; com várias, pede a conta.
-     - **Relatórios ▾**: só tem "Fluxo de caixa mensal". Conferir no CA se lá também estão o diário e a análise por
-       categorias; esses dois já existem no Frivo, é só ligar.
-     - **Lote**: `components/financeiro/extrato-lote.tsx`. Conferir as ações e a ordem com as do CA.
-     - **Colunas**: o menu Colunas da TabelaPro. Conferir as colunas que o CA deixa escolher.
-3. **Achado:** erro de hidratação do React no cartão do celular (`ResumoLancamento`) ao abrir a Competência e o
-   Extrato. Já acontece no master. Não é da paridade: vale um PR à parte.
+
+1. **Extrato: Mais filtros e Colunas do CA** (`varredura-fluxo-extrato.md`, Diferenças):
+   - Faltam 10 dos 16 filtros: Baixa, Forma de pagamento, Origem, Previsão, Recorrência, Situação do agendamento,
+     Valor em aberto, Valor pago/recebido, Vencimento original e Data de cadastro.
+   - Faltam 3 das 14 colunas: Origem, Recorrência e Forma de pagamento.
+   - Cabe num PR pequeno: os dados já estão nas linhas do extrato, menos o agendamento.
+2. **Extrato: Importar ▾** com "Importar extrato (.OFX)":
+   - leva à janela da conta (`/financeiro/contas-financeiras/{id}?aba=pendentes&importar=1`);
+   - com uma conta filtrada, vai direto;
+   - com várias, pede a conta.
+3. **Conferir ao vivo no Conta Azul** (não dá daqui):
+   - o Relatórios ▾ do Extrato: se lista o diário e a análise por categorias, é só ligar;
+   - a ordem das ações em lote do Extrato;
+   - a Análise por categorias, feita sem print;
+   - as linhas "conferir ao vivo" da varredura do receber e do pagar (`detalhe-do-lancamento.md`).
+4. **Achado antigo, ainda aberto:** o erro de hidratação do React no cartão do celular (`ResumoLancamento`) na
+   Competência e no Extrato. Acontece no master. Vale um PR à parte.
+
+## Decisões desta sessão
+
+- **Despesa no Extrato e na Competência:** vai em `?despesa=ID` (`PARAM_DESPESA`), e a receita continua em
+  `?conta=ID`. Nessas telas, o id sozinho não diz a lista. O `painel` de cima é o mesmo.
+- **Ações › Editar lançamento** (Extrato e Competência, receita e despesa): abre o detalhe e, por cima, o Editar.
+  Voltar cai no detalhe. Quando a conta não se edita (a despesa paga), o Editar mostra o motivo.
+- **Editar do pagar:** usa o mesmo formulário da página (`EditarDespesa` no modo `noPainel`), e não um formulário novo.
+- **Máscara de moeda:** todo campo de dinheiro usa `InputDinheiro`. O #745 trocou os três que restavam em
+  `conta-receber-acoes.tsx`.
+- **"Só mês" da BarraPeriodo:** o rótulo é texto, e não botão, porque o menu de atalhos não existe nesse modo.
 
 ## Como conferir (servidor local)
-- Banco `frivo_qa` (usuário frivo/frivo). Login da demonstração: marina@polarclima.exemplo / demo-prints-polar.
-- Servidor: `NODE_OPTIONS=--max-old-space-size=3072 npx next dev -p 3300`. Pare o servidor antes do typecheck e da
-  suíte inteira de testes, porque juntos estouram a memória.
-- Prints: `NODE_PATH=/opt/node22/lib/node_modules node docs/financeiro/paridade-prints.mjs <antes|depois> <telas>`.
-  As telas novas são `extrato-acoes`, `extrato-conciliado`, `extrato-painel` e `competencia-painel` (as duas últimas
-  estão no #739). O selo de desenvolvimento do Next fica escondido nos prints.
-- Para ter uma linha conciliada na demonstração, só no banco local, criei:
-  - uma importação `demo-imp-dez`;
-  - os itens `demo-ei-1` e `demo-ei-2`;
-  - as conciliações `demo-k-1` (pagamento do "Hotel da viagem de PMOC", com um comprovante PDF fictício) e
-    `demo-k-2` (recebimento CR-948, Clínica Vitta).
-- Os testes com PostgreSQL rodam um arquivo por vez: `PG_TESTE_URL=postgresql://frivo:frivo@localhost:5432/frivo_qa`.
-  Vários em paralelo disputam o `db push`.
+
+- **Banco e login:**
+  - banco `frivo_prints` (usuário frivo/frivo), com o seed da demonstração e o SQL do #743 aplicado;
+  - login marina@polarclima.exemplo / demo-prints-polar.
+- **Servidor:** `NODE_OPTIONS=--max-old-space-size=3072 npx next dev -p 3300`. Pare o servidor antes da suíte inteira.
+- **Prints:**
+  - `docs/financeiro/detalhe-prints.mjs`, para o detalhe;
+  - `docs/financeiro/paridade-prints.mjs`, para a paridade. As telas novas são `extrato-despesa`,
+    `extrato-despesa-editar` e `competencia-despesa`, no PR 6.
+- **Varredura:** `node docs/financeiro/varredura-cliques.mjs <saida.json> diario,mensal,categorias,extrato`. Um "nada"
+  no resultado pede conferência à mão. O script não percebe:
+  - a caixa de marcar que espera o Aplicar;
+  - a linha que abre no lugar;
+  - a rota que ainda está compilando no servidor de desenvolvimento.
+- **Testes com PostgreSQL:** um arquivo por vez, com `PG_TESTE_URL=postgresql://frivo:frivo@localhost:5432/frivo_prints`.
