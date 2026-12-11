@@ -36,10 +36,10 @@ function PilulaFiltro({ rotulo, dado }: { rotulo: string; dado: string }) {
   );
 }
 
-export function PeriodoCardsOrcamentos({ periodo, resumo, card, opcoes = { tipos: [], status: [], clientes: [] }, resposta, diasVencendo = null, resumoPedido = null }: {
+export function PeriodoCardsOrcamentos({ periodo, resumo, card, opcoes = { tipos: [] }, resposta, diasVencendo = null, resumoPedido = null }: {
   periodo: PeriodoTela; resumo: ResumoOrcamentos; card: string;
-  /** As opções dos filtros do painel "Mais filtros" */
-  opcoes?: { tipos: Opcao[]; status: Opcao[]; clientes: Opcao[] };
+  /** As opções do painel "Mais filtros" (Situações e Cliente viraram chips: topo-lista-orcamentos) */
+  opcoes?: { tipos: Opcao[] };
   /** ?resposta=nova (link do sino): a pílula para tirar o filtro */
   resposta?: string;
   /** ?validade=vencendo (painel de pendências): o prazo do aviso da empresa, para a pílula; null = sem o filtro */
@@ -61,8 +61,6 @@ export function PeriodoCardsOrcamentos({ periodo, resumo, card, opcoes = { tipos
           : undefined}
         filtros={[
           { id: "tipo", label: "Tipo", params: ["tipo"], render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={opcoes.tipos} rotulo="Tipo" className="w-full" /> },
-          { id: "status", label: "Status", params: ["status"], render: () => <FiltroSelectUrl param="status" vazio="Todos status" opcoes={opcoes.status} rotulo="Status" className="w-full" /> },
-          { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => <FiltroSelectUrl param="clienteId" vazio="Todos clientes" opcoes={opcoes.clientes} rotulo="Cliente" className="w-full" /> },
           { id: "inativos", label: "Cancelados", params: ["inativos"], render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
         ]}
       />
