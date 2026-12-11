@@ -81,7 +81,7 @@ function Conteudo({ r, ficha }: { r: ResumoCliente; ficha: string }) {
       <section className="space-y-1">
         {r.nomeFantasia && <p className="text-ink-muted">{r.nome}</p>}
         <CopiarDocumento documento={r.cpfCnpj} />
-        {!r.ativo && <p><span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span></p>}
+        {!r.ativo && <p><span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Arquivado</span></p>}
       </section>
 
       {r.financeiro.emAtraso && (
