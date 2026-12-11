@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Repeat } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
@@ -8,7 +8,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Dica } from "@/components/ui/dica";
 import { CampoBoleto } from "@/components/financeiro/campo-boleto";
 import { CampoObra } from "@/components/financeiro/lancamento/nova-despesa";
-import { FormLancamento, type CamposDaConta } from "@/components/financeiro/lancamento/form-lancamento";
+import { FormLancamento, type CamposDaConta, type EdicaoLancamento } from "@/components/financeiro/lancamento/form-lancamento";
 import {
   AJUDA_ESCOPO, ESCOPOS, MAX_OCORRENCIAS, MSG_TERMINO_INVALIDO, ROTULO_ESCOPO, ocorrenciasValidas, type EscopoEdicao,
 } from "@/lib/financeiro/conta-pagar-recorrencia";
@@ -64,7 +64,21 @@ export function avisoDoEditar(r: Record<string, unknown> | null, numero: string)
  * o Editar da despesa tem entra pelos encaixes: o alcance do ajuste na conta de uma repetição (no alto), o aviso do
  * fornecedor antigo sem cadastro (ao lado do fornecedor), a obra, a previsão de pagamento e a linha digitável.
  */
-export function EditarDespesa({ conta }: { conta: ContaDoEditar }) {
+export function EditarDespesa({ conta, noPainel, focoBoleto = false }: {
+  conta: ContaDoEditar;
+  /** PR E: empilhado por cima do detalhe (Voltar volta um nível; salvar volta ao detalhe). Sem ele, a página */
+  noPainel?: EdicaoLancamento["noPainel"];
+  /** "Adicionar boleto": abre com a linha digitável à vista */
+  focoBoleto?: boolean;
+}) {
+  useEffect(() => {
+    if (!focoBoleto) return;
+    const t = setTimeout(() => {
+      document.getElementById("boleto")?.scrollIntoView({ block: "center" });
+      document.querySelector<HTMLInputElement>("#boleto input")?.focus({ preventScroll: true });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [focoBoleto]);
   const [projetoId, setProjetoId] = useState(conta.projetoId ?? "");
   const [boleto, setBoleto] = useState(conta.linhaDigitavel ?? "");
   const [previsao, setPrevisao] = useState(conta.previsaoPagamento ?? "");
@@ -86,7 +100,7 @@ export function EditarDespesa({ conta }: { conta: ContaDoEditar }) {
     <FormLancamento tipo="despesa"
       edicao={{
         id: conta.id, conta: campos, semRateio: daRecorrencia, contraparteTravada: conta.contraparteTravada,
-        colaborador: conta.colaborador, aviso: (r) => avisoDoEditar(r, conta.numero),
+        colaborador: conta.colaborador, aviso: (r) => avisoDoEditar(r, conta.numero), noPainel,
       }}
       encaixes={{
         antesDasInformacoes: daRecorrencia ? (

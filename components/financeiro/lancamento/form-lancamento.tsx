@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Copy, FilePlus2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, Copy, FilePlus2 } from "lucide-react";
 import { LABELS_FORMA_PAGAMENTO, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -99,7 +99,8 @@ function daConta(c: CamposDaConta): Form {
   };
 }
 
-type Depois = "voltar" | "clonar" | "nova";
+/** "informar": no Editar empilhado, salva e abre o Informar pagamento no lugar (PR E) */
+type Depois = "voltar" | "clonar" | "nova" | "informar";
 
 /** O que os encaixes enxergam da tela (para aparecer só quando servem: o pedido do fornecedor, o boleto à vista) */
 export interface EstadoDoLancamento {
@@ -166,6 +167,16 @@ export interface EdicaoLancamento {
   colaborador?: { id: string; nome: string } | null;
   /** O aviso de salvo, a partir da resposta da rota */
   aviso: (resposta: Record<string, unknown> | null) => string;
+  /**
+   * PR E do detalhe: o Editar empilhado por cima do detalhe (sem página). Voltar volta UM nível (`onVoltar`), e
+   * salvar chama `onSalvo` em vez de ir para a lista. `informar`: o "Salvar e informar pagamento" do Mais ▾ (motivo =
+   * por que não dá; null = dá). Sem ele, a página de sempre.
+   */
+  noPainel?: {
+    onVoltar: () => void;
+    onSalvo: () => void;
+    informar?: { rotulo: string; motivo: string | null; onSalvo: () => void };
+  };
 }
 
 export interface FormLancamentoProps {
@@ -302,7 +313,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   }
 
   /** Editar: um PUT na conta. O rateio desligado numa conta que tinha vai como null (tira) */
-  async function salvarEdicao(e: EdicaoLancamento) {
+  async function salvarEdicao(e: EdicaoLancamento, depois: Depois) {
     const dados: DadosLancamento = {
       contraparteId: f.contraparteId, competencia: f.competencia, descricao: f.descricao, valor: f.valor ?? 0,
       categoriaId: f.categoriaId, centroCustoId: f.centroCustoId, codigoReferencia: f.codigoReferencia,
@@ -320,6 +331,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar a conta."); return; }
     toast(e.aviso(await res.json().catch(() => null)));
     marcarFormularioSalvo();
+    // Empilhado no detalhe: volta para ele (ou abre o Informar), sem sair da lista
+    if (e.noPainel) { (depois === "informar" && e.noPainel.informar ? e.noPainel.informar.onSalvo : e.noPainel.onSalvo)(); return; }
     router.push(cfg.lista);
     router.refresh();
   }
@@ -328,7 +341,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     if (salvando || !validar()) return;
     setSalvando(true);
     if (edicao) {
-      try { await salvarEdicao(edicao); } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
+      try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
       return;
     }
     try {
@@ -554,10 +567,25 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         )}
 
         {/* Rodapé fixo: Voltar e Salvar ▾ (salvar e clonar, salvar e nova em branco) */}
-        <div className="sticky bottom-20 lg:bottom-4 z-20" data-rodape-lancamento>
+        {/* PR E: empilhado no detalhe, o rodapé fica no pé do painel (bottom-0) e o Voltar volta um nível */}
+        <div className={cn("sticky z-20", edicao?.noPainel ? "bottom-0" : "bottom-20 lg:bottom-4")} data-rodape-lancamento>
           <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
-            <Button type="button" variant="secondary" onClick={() => router.back()} data-voltar>Voltar</Button>
-            {edicao ? (
+            <Button type="button" variant="secondary" onClick={() => (edicao?.noPainel ? edicao.noPainel.onVoltar() : router.back())} disabled={salvando && !!edicao?.noPainel} data-voltar>Voltar</Button>
+            {edicao?.noPainel?.informar ? (
+              <div className="flex items-center justify-end gap-2 min-w-0">
+                <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
+                  gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}
+                  classeGatilho="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap">
+                  {(fechar) => (
+                    <ItemMenu id="salvar-informar" icone={CheckCircle2} desabilitado={!!edicao.noPainel!.informar!.motivo || salvando} motivo={edicao.noPainel!.informar!.motivo}
+                      onClick={() => { fechar(); void salvar("informar"); }}>
+                      {edicao.noPainel!.informar!.rotulo}
+                    </ItemMenu>
+                  )}
+                </MenuAcoes>
+                <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
+              </div>
+            ) : edicao ? (
               <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
             ) : (
             <div className="inline-flex" data-salvar-dividido>
