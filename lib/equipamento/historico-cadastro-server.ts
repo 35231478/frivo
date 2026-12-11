@@ -30,11 +30,12 @@ export async function registrarAlteracaoEquipamento(
 
 /** O nome do local (unidade) e do tipo, para o histórico mostrar o nome e não o id */
 export async function nomesDoEquipamento(empresaId: string, unidadeId: string | null | undefined, tipoEquipamentoId: string | null | undefined, tipo: string | null | undefined) {
+  // Só para o histórico: uma falha aqui nunca derruba a gravação do equipamento (fica sem o nome, só isso)
   const [unidade, tipoCustom] = await Promise.all([
-    unidadeId ? prisma.unidade.findFirst({ where: { id: unidadeId, empresaId }, select: { nome: true, cliente: { select: { nome: true, nomeFantasia: true } } } }) : null,
-    tipoEquipamentoId ? prisma.tipoEquipamentoCustom.findFirst({ where: { id: tipoEquipamentoId, empresaId }, select: { nome: true } }) : null,
+    unidadeId ? prisma.unidade.findFirst({ where: { id: unidadeId, empresaId }, select: { nome: true, cliente: { select: { nome: true, nomeFantasia: true } } } }).catch(() => null) : null,
+    tipoEquipamentoId ? prisma.tipoEquipamentoCustom.findFirst({ where: { id: tipoEquipamentoId, empresaId }, select: { nome: true } }).catch(() => null) : null,
   ]);
-  const cliente = unidade?.cliente.nomeFantasia || unidade?.cliente.nome;
+  const cliente = unidade?.cliente?.nomeFantasia || unidade?.cliente?.nome;
   return {
     local: unidade ? (cliente ? `${cliente} · ${unidade.nome}` : unidade.nome) : null,
     tipoNome: tipoCustom?.nome ?? (tipo ? (LABELS_TIPO_EQUIPAMENTO as Record<string, string>)[tipo] ?? tipo : null),
