@@ -18,7 +18,7 @@ import { Stamp, AlertTriangle,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
-  CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
+  CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
   History,
   Target,
   BarChart3,
@@ -79,6 +79,8 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Operações", icone: ClipboardList, itens: [
           { href: "/ordens", icone: ClipboardList, label: "Ordens de serviço" },
+          // Atividades (Field op01): uma linha por atividade; o Editar abre a OS por cima da lista. OS › Visualizar
+          { href: "/atividades", icone: ListTodo, label: "Atividades", modulo: "ordens", acao: "visualizar" },
           // CHAT-1: o chat interno com o campo, uma conversa por OS (lib/chat)
           { href: "/conversas", icone: MessageCircle, label: "Conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
           { href: "/calendario", icone: CalendarDays, label: "Agenda" },

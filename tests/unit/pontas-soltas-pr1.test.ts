@@ -34,7 +34,9 @@ describe("N1: a trilha do topo só faz link do que tem página", () => {
       .filter((f) => /(^|\/)page\.tsx$/.test(f))
       // Como o Next lê o endereço: grupo "(x)" e camada paralela "@x" não entram; a rota interceptada "(.)[id]" é o
       // mesmo endereço "[id]" (a OS por cima da lista, Field parte 1b)
+      // "(..)x" sobe um segmento (as Atividades abrem /ordens/[id] por cima delas: atividades/@camada/(..)ordens/[id])
       .map((f) => "/" + f.replace(/(^|\/)page\.tsx$/, "").split("/").filter((s) => s && !/^\(.*\)$/.test(s) && !s.startsWith("@"))
+        .reduce<string[]>((acc, s) => (s.startsWith("(..)") && !s.startsWith("(...)") ? [...acc.slice(0, -1), s.slice(4)] : [...acc, s]), [])
         .map((s) => s.replace(/^\(\.{1,3}\)/, "")).map((s) => (/^\[.+\]$/.test(s) ? "[id]" : s)).join("/"))
       .map((r) => (r === "/" ? "/" : r.replace(/\/$/, "")));
     expect([...new Set(reais)].sort()).toEqual([...new Set(PAGINAS_DO_PAINEL)].sort());

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Paperclip, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
-import { formatarDataHora } from "@/lib/utils";
+import { cn, formatarDataHora } from "@/lib/utils";
 import {
   ANEXOS_MAX_COMENTARIO, PARA_TODOS, TEXTO_MAX_COMENTARIO, enderecoAnexoComentario, erroDoComentario, textoTamanho,
   type ComentarioExterno, type OpcaoDestinatario,
@@ -79,12 +79,17 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
         {carregando ? (
           <p className="text-sm text-ink-muted text-center py-8">Carregando…</p>
         ) : comentarios.length === 0 ? (
-          <p className="text-sm text-ink-muted text-center py-8" data-comentarios-externos-vazio>Nenhum comentário. O que for escrito aqui o cliente vê no portal e recebe por e-mail.</p>
+          <p className="text-sm text-ink-muted text-center py-8" data-comentarios-externos-vazio>Nenhum comentário. O cliente vê no portal, recebe por e-mail e responde por lá.</p>
         ) : comentarios.map((c) => (
-          <article key={c.id} className="flex gap-3" data-comentario-externo={c.id}>
-            <span className="w-8 h-8 rounded-full bg-acento-claro text-acento text-sm font-semibold flex items-center justify-center shrink-0" aria-hidden>{(c.autor.trim()[0] ?? "?").toUpperCase()}</span>
-            <div className="min-w-0 flex-1 rounded-lg border border-surface-border bg-surface-page px-3 py-2">
-              <p className="text-xs text-ink-muted"><span className="font-semibold text-ink">{c.autor}</span> · {formatarDataHora(c.criadoEm)}</p>
+          <article key={c.id} className="flex gap-3" data-comentario-externo={c.id} data-de={c.doCliente ? "cliente" : "equipe"}>
+            <span className={cn("w-8 h-8 rounded-full text-sm font-semibold flex items-center justify-center shrink-0", c.doCliente ? "bg-atencao-claro text-atencao-texto" : "bg-acento-claro text-acento")} aria-hidden>{(c.autor.trim()[0] ?? "?").toUpperCase()}</span>
+            <div className={cn("min-w-0 flex-1 rounded-lg border px-3 py-2", c.doCliente ? "border-atencao/30 bg-atencao-claro/40" : "border-surface-border bg-surface-page")}>
+              <p className="text-xs text-ink-muted">
+                <span className="font-semibold text-ink">{c.autor}</span>
+                {/* Parte 16: a resposta que o cliente escreveu no portal */}
+                {c.doCliente && <span className="ml-1.5 rounded bg-atencao-claro px-1.5 py-0.5 text-[11px] font-semibold text-atencao-texto" data-resposta-portal>Cliente, pelo portal</span>}
+                {" "}· {formatarDataHora(c.criadoEm)}
+              </p>
               {c.texto && <p className="mt-1 text-sm text-ink whitespace-pre-wrap break-words">{c.texto}</p>}
               {c.anexos.length > 0 && (
                 <ul className="mt-2 flex flex-wrap gap-1.5">

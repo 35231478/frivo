@@ -1,5 +1,7 @@
 // Prints da paridade das demais telas do financeiro (docs/financeiro/paridade-demais-telas.md), na empresa de
-// demonstração, em 1366 e 390. Só contra um servidor local (o banco é o da demonstração, nunca a produção).
+// demonstração, só em 1366. Só contra um servidor local (o banco é o da demonstração, nunca a produção).
+// Regra do dono do produto (12/12): tela de gestão não tem print de celular (390). O 390 que sobrou em `larguras`
+// é ignorado (docs/financeiro/paridade-passagem.md, "Celular nas telas de gestão").
 //
 //   node docs/financeiro/paridade-prints.mjs <prefixo> <tela>[,<tela>...]
 //   ex.: node docs/financeiro/paridade-prints.mjs antes historico,contas
@@ -108,6 +110,11 @@ const TELAS = {
       await page.locator('[data-acao-lote="agendar"]').click(); await page.waitForTimeout(1200);
     } }],
   // Contas a receber: o menu "Mais filtros" aberto (os 12 do CA, na ordem dele) e o menu de Ações em lote aberto
+  // Contas a pagar (passagem, item 13; só 1366): o Mais filtros com a Data de cadastro, e o filtro Data do lançamento
+  // de dezembro (antes: a data de criação, todas as 27; depois: a competência, 7)
+  "pagar-filtros": [{ nome: "pagar-filtros", rota: "/financeiro/contas-pagar?periodo=todos", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "pagar-lancamento": [{ nome: "pagar-lancamento", rota: "/financeiro/contas-pagar?periodo=todos&lancDe=2026-12-01&lancAte=2026-12-31", larguras: [1366] }],
   "receber-filtros": [{ nome: "receber-filtros", rota: "/financeiro/contas-receber", larguras: [1366, 390],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "receber-lote": [{ nome: "receber-lote", rota: "/financeiro/contas-receber", larguras: [1366, 390],
@@ -204,7 +211,7 @@ try {
   for (const [id, shots] of Object.entries(TELAS)) {
     if (pedidas.size && !pedidas.has(id)) continue;
     for (const s of shots) {
-      for (const w of s.larguras) {
+      for (const w of s.larguras.filter((l) => l >= 1366)) {
         const ctx = await browser.newContext({ viewport: { width: w, height: w > 500 ? 768 : 844 }, deviceScaleFactor: 2 });
         const page = await ctx.newPage();
         await page.goto(`${URL_BASE}/login`, { waitUntil: "load", timeout: 240_000 });

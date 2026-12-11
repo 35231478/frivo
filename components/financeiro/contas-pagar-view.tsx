@@ -93,6 +93,8 @@ export interface FiltrosPagar {
   /** P6: a Conta da barra ("id1,id2,branco"; vazio = todas) e os Mais filtros do Conta Azul */
   contas?: string; forma?: string; lancDe?: string; lancAte?: string; prevDe?: string; prevAte?: string; pagDe?: string; pagAte?: string;
   recorrencia?: string; boleto?: string; agendado?: string; valorMin?: string; valorMax?: string;
+  /** Data de cadastro (de/até): quando a despesa foi criada no sistema ("Data do lançamento" é a competência) */
+  cadDe?: string; cadAte?: string;
   /** PR C: a conta aberta no painel "Detalhes da despesa" (?conta=), lida pelo servidor (não é filtro) */
   conta?: string;
   /** P6: a coluna da ordem e o sentido (vazio = vencimento, do mais antigo) */
@@ -133,7 +135,7 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
 const NAVEGACAO_PAGAR = [PARAM_DETALHE, PARAM_PAINEL] as const;
 
 /** Os filtros que contam como "além do período" (o "Total do filtro" do rodapé) */
-const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados", "contas", "forma", "lancDe", "lancAte", "prevDe", "prevAte", "pagDe", "pagAte", "recorrencia", "boleto", "agendado", "valorMin", "valorMax"];
+const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categoria", "centro", "origem", "cancelados", "contas", "forma", "lancDe", "lancAte", "prevDe", "prevAte", "pagDe", "pagAte", "recorrencia", "boleto", "agendado", "valorMin", "valorMax", "cadDe", "cadAte"];
 
 function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
@@ -217,8 +219,8 @@ function ContasPagarCorpo({
     value: filtros[k] ?? "", onChange: (e: React.ChangeEvent<HTMLSelectElement>) => navegar({ [k]: e.target.value || null }),
     className: inputFiltro(filtros[k] ?? ""), "data-filtro": k, "aria-label": rotulo,
   });
-  // Data de / até (lançamento, previsão, pagamento): dois campos de data, na URL
-  const deAte = (de: "lancDe" | "prevDe" | "pagDe", ate: "lancAte" | "prevAte" | "pagAte", rotulo: string) => (
+  // Data de / até (lançamento, previsão, pagamento, cadastro): dois campos de data, na URL
+  const deAte = (de: "lancDe" | "prevDe" | "pagDe" | "cadDe", ate: "lancAte" | "prevAte" | "pagAte" | "cadAte", rotulo: string) => (
     <div className="flex gap-2" data-filtro-datas={de}>
       <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
       <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
@@ -282,6 +284,8 @@ function ContasPagarCorpo({
         <FiltroTextoUrl param="valorMax" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor até" />
       </div>
     ) },
+    // Como no receber (#759): a data de criação, separada da "Data do lançamento" (a competência)
+    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
     filtroCancelados(navegar),
   ];
 
