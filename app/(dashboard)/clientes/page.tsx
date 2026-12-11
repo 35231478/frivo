@@ -137,7 +137,7 @@ export default async function ClientesPage({
                     <span className="text-ink-subtle">
                       {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link href={`/ordens?clienteId=${c.id}`} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
                     </span>
-                    {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
+                    {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Arquivado</span>}
                   </div>
                 </div>
                 <ClienteAcoes id={c.id} nome={c.nomeFantasia ?? c.nome} ativo={c.ativo} />
@@ -176,7 +176,7 @@ export default async function ClientesPage({
                 nome: (
                   <span className="flex items-center gap-2 min-w-0">
                     <Link href={`/clientes/${c.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{nome}</Link>
-                    {!c.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
+                    {!c.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Arquivado</span>}
                     {inadimplente(c.id) && <SeloInadimplente />}
                     {c._count.contratos > 0 && (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-ok-claro text-ok-texto px-2 py-0.5 rounded-full whitespace-nowrap" title="Tem contrato ativo">

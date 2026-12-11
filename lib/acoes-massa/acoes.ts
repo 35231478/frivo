@@ -90,8 +90,9 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   clientes: {
     modulo: "clientes", singular: "cliente", plural: "clientes",
     acoes: {
-      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["clientes", "excluir"]], perigo: true, impacto: "Os clientes saem da lista padrão e dos seletores. Nada é apagado (OS, contratos e financeiro ficam) e dá para reativar depois." },
-      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["clientes", "editar"]], impacto: "Os clientes voltam à lista e aos seletores." },
+      // Como no Field e na ficha: Arquivar e Desarquivar (o inativo de sempre; volta pelo filtro Arquivados)
+      inativar: { rotulo: "Arquivar", feito: "arquivados", permissao: [["clientes", "excluir"]], perigo: true, impacto: "Os clientes saem da lista padrão e dos seletores e voltam pelo filtro Arquivados. Nada é apagado (OS, contratos e financeiro ficam) e dá para desarquivar depois." },
+      reativar: { rotulo: "Desarquivar", feito: "desarquivados", permissao: [["clientes", "editar"]], impacto: "Os clientes voltam à lista e aos seletores." },
     },
   },
   orcamentos: {
