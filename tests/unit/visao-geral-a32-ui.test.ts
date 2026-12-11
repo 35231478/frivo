@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 /**
  * A32 — Equipamentos › Visão geral num DOM de verdade: as seções da ficha do app (foto, selos, pendências,
- * atendimentos, medições, peças, unidade externa, dados técnicos com "falta") mais os valores; a aba abre por padrão
- * e o ?aba=dados continua na Ficha técnica; sem os valores (sem Financeiro › Visualizar), a seção nem aparece.
+ * atendimentos, medições, peças, unidade externa, dados técnicos com "falta") mais os valores; desde a paridade com o
+ * Field a ficha abre na Geral e a Visão geral vem depois das abas do Field; sem os valores (sem Financeiro ›
+ * Visualizar), a seção nem aparece.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactElement } from "react";
@@ -132,10 +133,14 @@ describe("A32: a aba Visão geral", () => {
     expect(txt($("[data-visao-externa]"))).toContain("Sem unidade externa no cadastro.");
   });
 
-  it("no perfil: abre na Visão geral; 'Ver todos' vai para Atendimentos; ?aba=dados abre a Ficha técnica", async () => {
+  it("no perfil: as abas do Field primeiro, abre na Geral; ?aba=visao abre a Visão geral; 'Ver todos' vai para Atendimento", async () => {
     const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
     await montar(createElement(EquipamentoPerfil as any, perfil({ visaoGeral: DADOS })));
-    expect($$("[data-aba]").map((b) => b.getAttribute("data-aba"))).toEqual(["visao", "dados", "atendimentos", "formularios"]);
+    expect($$("[data-aba]").map((b) => b.getAttribute("data-aba"))).toEqual(["dados", "anexos", "atendimentos", "historico", "visao", "formularios"]);
+    expect($("[data-aba='dados']")?.getAttribute("aria-pressed")).toBe("true");
+    expect($("[data-geral-field]")).not.toBeNull();
+    act(() => raiz.unmount()); caixa.remove();
+    await montar(createElement(EquipamentoPerfil as any, perfil({ visaoGeral: DADOS, abaInicial: "visao" })));
     expect($("[data-aba='visao']")?.getAttribute("aria-pressed")).toBe("true");
     expect($("[data-visao-geral='eqA']")).not.toBeNull();
     await act(async () => { $<HTMLButtonElement>("[data-ver-atendimentos]")!.click(); });
@@ -147,7 +152,7 @@ describe("A32: a aba Visão geral", () => {
     expect(txt(document.body)).toContain("Especificações técnicas");
   });
 
-  it("sem os dados da Visão geral: o perfil de sempre (a aba não aparece, abre na Ficha técnica)", async () => {
+  it("sem os dados da Visão geral: a aba não aparece, abre na Geral", async () => {
     const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
     await montar(createElement(EquipamentoPerfil as any, perfil()));
     expect($("[data-aba='visao']")).toBeNull();

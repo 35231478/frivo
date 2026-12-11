@@ -25,7 +25,7 @@ type Tx = Prisma.TransactionClient;
  * Nomes do cadastro → opções da planilha. Só as que servem entram nas opções; o nome repetido entre as que servem
  * fica "ambíguo" (com a dica de como escolher) e o nome que existe mas não serve fica "recusado" (com o porquê).
  */
-function porNome<T extends { id: string; nome: string; codigo?: string | null }>(
+export function porNome<T extends { id: string; nome: string; codigo?: string | null }>(
   todas: T[], serve: (x: T) => boolean, porque: (x: T) => string, comoEscolher: (xs: T[]) => string,
 ) {
   const validas = todas.filter(serve).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));

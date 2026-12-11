@@ -32,6 +32,7 @@ const f = montarFluxoMensal({
 const props = {
   ano: 2026, anos: [2024, 2025, 2026, 2027], ver: "ambos", meses: f.meses, total: f.total,
   categoriasRecebimento: f.categoriasRecebimento, categoriasPagamento: f.categoriasPagamento,
+  gruposRecebimento: f.gruposRecebimento, gruposPagamento: f.gruposPagamento,
   contas: [{ id: "inter", nome: "Inter PJ" }], escolhidas: ["inter"], contasParam: "inter", mesDoDiario: "2026-12",
 };
 
@@ -74,14 +75,47 @@ describe("F6: a tela do fluxo mensal", () => {
     expect($("[data-categoria-mensal]")).toBeNull();
   });
 
-  it("ano e Mostrar vão para a URL com a conta; Diário | Mensal leva a conta; Exportar com os mesmos filtros", async () => {
+  it("com o plano de categorias: Total › grupo (3.01…, em ordem de código, com a soma) › categoria; Expandir tudo abre os grupos", async () => {
+    const plano = [
+      { id: "g2", nome: "Outras receitas", cor: "#000", grupo: true, tipo: "RECEITA", codigo: "3.02", ativo: true },
+      { id: "g1", nome: "Receitas de serviços", cor: "#000", grupo: true, tipo: "RECEITA", codigo: "3.01", ativo: true },
+      { id: "srv", nome: "Serviços", cor: "#000", grupoId: "g1", tipo: "RECEITA", ativo: true },
+      { id: "jur", nome: "Juros recebidos", cor: "#000", grupoId: "g2", tipo: "RECEITA", ativo: true },
+    ];
+    const g = montarFluxoMensal({
+      ano: 2026, saldoAnterior: 0, categorias: plano,
+      realizados: [{ dia: "2026-01-10", tipo: "ENTRADA", valor: 500, origem: "RECEBIMENTO", categoriaId: "srv" }],
+      previstos: [{ dia: "2026-01-15", tipo: "ENTRADA", valor: 700, categoriaId: "srv" }, { dia: "2026-01-20", tipo: "ENTRADA", valor: 30, categoriaId: "jur" },
+        { dia: "2026-02-10", tipo: "SAIDA", valor: 60, categoriaId: null }],
+    });
+    await montar({ meses: g.meses, total: g.total, gruposRecebimento: g.gruposRecebimento, gruposPagamento: g.gruposPagamento });
+    await clicar($('[data-abrir-grupo="recebimentos"]'));
+    expect($$("[data-grupo-mensal]").map((e) => e.getAttribute("data-grupo-mensal"))).toEqual(["3.01 Receitas de serviços", "3.02 Outras receitas"]);
+    expect($("[data-categoria-mensal]")).toBeNull();
+    const jan = (sel: string, lado: string) => txt($(`${sel} [data-mes="2026-01"][data-lado="${lado}"]`));
+    expect([jan('[data-grupo-mensal="3.01 Receitas de serviços"]', "previsto"), jan('[data-grupo-mensal="3.01 Receitas de serviços"]', "realizado")]).toEqual(["700,00", "500,00"]);
+    await clicar($('[data-abrir-grupo-plano="3.01 Receitas de serviços"]'));
+    expect($$("[data-categoria-mensal]").map((e) => e.getAttribute("data-categoria-mensal"))).toEqual(["Serviços"]);
+    await clicar($('[data-expandir="menu"]'));
+    await clicar($('[data-item="expandir-tudo"]'));
+    // Nos pagamentos nenhuma categoria tem grupo: as categorias direto, sem linha de grupo
+    expect($$("[data-categoria-mensal]").map((e) => `${e.getAttribute("data-grupo")}:${e.getAttribute("data-categoria-mensal")}`))
+      .toEqual(["recebimentos:Serviços", "recebimentos:Juros recebidos", "pagamentos:Sem categoria"]);
+    expect($$('[data-grupo-mensal][data-grupo="pagamentos"]')).toEqual([]);
+  });
+
+  it("ano e Mostrar só valem no 'Filtrar relatório' (CA d02), com a conta; Diário | Mensal leva a conta; Exportar com os mesmos filtros", async () => {
     await montar();
+    expect([...$$("[data-barra-fluxo] [data-seletor-contas] span")].map(txt)[0]).toBe("Filtrar por conta");
     const ano = $<HTMLSelectElement>("[data-filtro-ano]")!;
     await act(async () => { ano.value = "2025"; ano.dispatchEvent(new Event("change", { bubbles: true })); });
-    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/fluxo-caixa?visao=mensal&ano=2025&contas=inter");
     const ver = $<HTMLSelectElement>("[data-filtro-ver]")!;
     await act(async () => { ver.value = "previsto"; ver.dispatchEvent(new Event("change", { bubbles: true })); });
-    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/fluxo-caixa?visao=mensal&ano=2026&contas=inter&ver=previsto");
+    expect(nav.push).not.toHaveBeenCalled();
+    await clicar($("[data-filtrar-relatorio]"));
+    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/fluxo-caixa?visao=mensal&ano=2025&contas=inter&ver=previsto");
+    // O Exportar fica na barra, com os filtros da tela (os aplicados)
+    expect($("[data-barra-fluxo] [data-exportar-mensal]")).not.toBeNull();
     expect($('[data-visao="diario"]')!.getAttribute("href")).toBe("/financeiro/fluxo-caixa?mes=2026-12&contas=inter");
     expect($("[data-exportar-mensal]")!.getAttribute("href")).toBe("/api/financeiro/fluxo-caixa/exportar?visao=mensal&ano=2026&contas=inter");
   });

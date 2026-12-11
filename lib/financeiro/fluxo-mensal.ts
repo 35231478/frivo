@@ -13,6 +13,7 @@
  *    receber; até lá, as categorias numa lista só.
  */
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { compararCodigo, rotuloGrupo } from "@/lib/financeiro/plano-categorias";
 
 export const SEM_CATEGORIA = "Sem categoria";
 
@@ -61,6 +62,9 @@ export interface FluxoMensal {
   /** As categorias que aparecem no ano, em ordem alfabética, com "Sem categoria" no fim */
   categoriasRecebimento: string[];
   categoriasPagamento: string[];
+  /** As mesmas categorias nos grupos do plano (3.01…, 4.01…), como o Conta Azul abre os totais */
+  gruposRecebimento: GrupoMensal[];
+  gruposPagamento: GrupoMensal[];
   /** O ano todo: a soma dos meses; o saldo anterior é o de janeiro e o final, o de dezembro */
   total: Omit<MesFluxo, "mes">;
 }
@@ -153,7 +157,51 @@ export function montarFluxoMensal(e: {
     total.transferenciasEntrada = somar(total.transferenciasEntrada, m.transferenciasEntrada);
     total.transferenciasSaida = somar(total.transferenciasSaida, m.transferenciasSaida);
   }
-  return { ano: e.ano, meses, categoriasRecebimento: ordemCategorias(catsR), categoriasPagamento: ordemCategorias(catsP), total };
+  const categoriasRecebimento = ordemCategorias(catsR), categoriasPagamento = ordemCategorias(catsP);
+  return {
+    ano: e.ano, meses, categoriasRecebimento, categoriasPagamento, total,
+    gruposRecebimento: gruposDoMensal(categoriasRecebimento, e.categorias),
+    gruposPagamento: gruposDoMensal(categoriasPagamento, e.categorias),
+  };
+}
+
+/** Um grupo do plano de categorias na tabela ("3.01 Receitas de serviços"), com as categorias do ano dele */
+export interface GrupoMensal { rotulo: string; categorias: string[] }
+export const SEM_GRUPO = "Sem grupo";
+
+/**
+ * As categorias do ano nos grupos do plano, como no Conta Azul (Total de recebimentos › 3.01… › categoria): os grupos
+ * em ordem de código, as categorias na ordem que já vieram. A categoria fora de grupo (e "Sem categoria") vai para
+ * "Sem grupo", no fim. Sem nenhum grupo no plano, um grupo só, sem rótulo (a tabela mostra as categorias direto).
+ */
+export function gruposDoMensal(nomes: readonly string[], categorias: readonly CategoriaFinanceiraOpcao[]): GrupoMensal[] {
+  const grupos = new Map(categorias.filter((c) => c.grupo).map((g) => [g.id, g]));
+  const porNome = new Map(categorias.filter((c) => !c.grupo).map((c) => [c.nome, c]));
+  const doGrupo = new Map<string, string[]>();
+  const soltas: string[] = [];
+  for (const nome of nomes) {
+    const g = porNome.get(nome)?.grupoId ? grupos.get(porNome.get(nome)!.grupoId!) : undefined;
+    if (!g) { soltas.push(nome); continue; }
+    if (!doGrupo.has(g.id)) doGrupo.set(g.id, []);
+    doGrupo.get(g.id)!.push(nome);
+  }
+  if (!doGrupo.size) return nomes.length ? [{ rotulo: "", categorias: [...nomes] }] : [];
+  const ordenados = [...doGrupo.keys()].map((id) => grupos.get(id)!)
+    .sort((a, b) => compararCodigo(a.codigo, b.codigo) || a.nome.localeCompare(b.nome, "pt-BR"));
+  return [
+    ...ordenados.map((g) => ({ rotulo: rotuloGrupo(g), categorias: doGrupo.get(g.id)! })),
+    ...(soltas.length ? [{ rotulo: SEM_GRUPO, categorias: soltas }] : []),
+  ];
+}
+
+/** A soma de um grupo num mês (ou no total do ano): as categorias dele */
+export function parDoGrupo(porCategoria: Record<string, Par>, g: GrupoMensal): Par {
+  let previsto = 0, realizado = 0;
+  for (const nome of g.categorias) {
+    const v = porCategoria[nome];
+    if (v) { previsto += cent(v.previsto); realizado += cent(v.realizado); }
+  }
+  return { previsto: reais(previsto), realizado: reais(realizado) };
 }
 
 /** O ano da URL ("ano=2026"); fora do razoável, o ano de hoje */

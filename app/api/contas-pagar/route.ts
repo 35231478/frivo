@@ -11,6 +11,7 @@ import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, cont
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { ehParcelado, motivoNaoParcelarDespesa, parcelasDaDespesa } from "@/lib/financeiro/nova-despesa";
+import { dadosDaNovaDespesa } from "@/lib/financeiro/nova-despesa-server";
 import { principalDoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
 import { conferirRateioDespesa, gravarRateioPagar, rateioDasParcelas } from "@/lib/financeiro/rateio-pagar-server";
@@ -139,34 +140,15 @@ export async function POST(req: NextRequest) {
   }
 
   const numero = await proximoNumeroContaPagar(empresaId);
-  const dados = {
-      empresaId,
-      numero,
-      // Vínculo pelo ID; nome/CNPJ copiados do cadastro só como histórico
-      fornecedorId: fornecedor.fornecedorId,
-      fornecedor: favorecido,
-      fornecedorCnpj: fornecedor.documento ?? null,
-      tecnicoId,
-      descricao: d.descricao,
-      valorTotal: d.valorTotal,
-      valorPago: 0,
-      saldoRestante: d.valorTotal,
-      status: "PENDENTE" as const,
-      dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null,
-      formaPagamento: d.formaPagamento || null,
-      // `banco` é o banco do fornecedor (texto); a conta de onde sai é o vínculo
-      banco: d.banco || null,
-      contaBancariaId: contaPagamento.contaBancariaId ?? null,
-      pedidoCompraId: d.pedidoCompraId || null,
-      observacao: d.observacao || null,
-      categoriaId: categoria.categoriaId ?? null,
-      centroCustoId: centro.centroCustoId ?? null,
-      projetoId: obra.projetoId ?? null,
-      dataCompetencia: d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
-      codigoReferencia: d.codigoReferencia || null,
-      // Financeiro › Histórico: quem adicionou
-      criadoPorId: guard.session.user.id ?? null,
-  };
+  // Os mesmos campos da importação de despesas por planilha (lib/financeiro/nova-despesa-server)
+  const dados = dadosDaNovaDespesa(empresaId, numero, {
+    fornecedorId: fornecedor.fornecedorId, favorecido, fornecedorCnpj: fornecedor.documento ?? null, tecnicoId,
+    descricao: d.descricao, valor: d.valorTotal, dataVencimento: d.dataVencimento, dataCompetencia: d.dataCompetencia,
+    formaPagamento: d.formaPagamento, banco: d.banco, contaBancariaId: contaPagamento.contaBancariaId ?? null,
+    pedidoCompraId: d.pedidoCompraId, observacao: d.observacao, categoriaId: categoria.categoriaId ?? null,
+    centroCustoId: centro.centroCustoId ?? null, projetoId: obra.projetoId ?? null, codigoReferencia: d.codigoReferencia,
+    criadoPorId: guard.session.user.id ?? null,
+  });
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação
     const conta = await prisma.$transaction(async (tx) => {

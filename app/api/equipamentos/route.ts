@@ -12,6 +12,7 @@ import { equipamentoSchema } from "@/lib/validations";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { colunasDaExterna } from "@/lib/equipamento-externa";
 import { ligacaoDoFormulario } from "@/lib/equipamento-externa-server";
+import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadastro-server";
 
 /**
  * Lista equipamentos ativos. Além de quem visualiza o módulo, libera a leitura para
@@ -124,6 +125,8 @@ export async function POST(req: NextRequest) {
       garantiaAte: garantiaAte ? new Date(garantiaAte) : null,
     },
   }));
+  // Histórico do cadastro (como no Field): "Equipamento cadastrado por …"
+  await registrarAlteracaoEquipamento(equipamento.id, "CRIADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, null, equipamento);
 
   // Cadastro pela foto da etiqueta pede o QR já na criação (mesma geração da aba "QR Code").
   // Com o módulo QR Codes desligado o equipamento nasce sem etiqueta — e nasce assim mesmo:
