@@ -1,0 +1,80 @@
+/**
+ * Operacional e financeiro num sistema só (Field, op05): o orçamento APROVADO, pelo escritório ("Cliente aprovou")
+ * ou pelo cliente no link, gera sozinho a OS e a conta a receber, sem ninguém redigitar nada. Usa os mesmos
+ * caminhos dos botões manuais, que continuam valendo:
+ *  - a OS: `gerarOsDoOrcamento` (cliente, local, itens, vendedor e pedido do cliente do orçamento). Nasce aberta,
+ *    sem técnico e sem data: entra na fila "Sem técnico" e o escritório agenda. Já tem OS: não cria outra;
+ *  - a cobrança: `faturarOrcamento` (a fatura avulsa liberada e a conta a receber pelo líquido, no vencimento do
+ *    cliente). Só com o módulo Financeiro ligado. Já faturado (direto ou pela OS): não cobra de novo.
+ *
+ * O que não der (proposta de contrato, cliente que exige pedido, módulo desligado, orçamento sem valor) não
+ * desfaz a aprovação: fica anotado na linha do tempo do orçamento com o motivo, e o botão manual continua lá.
+ */
+import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
+import { gerarOsDoOrcamento } from "@/lib/orcamentos/gerar-os-server";
+import { faturarOrcamento } from "@/lib/faturamento/faturar-server";
+import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { resolverTecnicos } from "@/lib/atividade-tecnicos";
+import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
+import type { ExecucaoPreparada } from "@/lib/os/abertura";
+import { resumoAutomatico, type PassoAutomatico } from "@/lib/orcamentos/aprovado";
+
+export interface ResultadoAprovado { os: PassoAutomatico; cobranca: PassoAutomatico }
+
+/** A 1ª atividade da OS automática: sem técnico, sem data (o escritório agenda pela OS ou pelo Calendário) */
+async function execucaoSemTecnico(empresaId: string): Promise<ExecucaoPreparada> {
+  const tecnicos = await resolverTecnicos(empresaId, { tecnicoIds: [], responsavelId: null, equipeId: null }, null, { exigir: false });
+  return { titulo: "Atendimento", tipoOsId: null, prazoExecucaoDias: null, dataAgendada: null, semHorario: false, duracaoMin: null, tecnicos, veiculoId: null };
+}
+
+/**
+ * Chamar DEPOIS da aprovação gravada. `quemId`: quem registrou (escritório); nulo = o cliente pelo link, e a OS e a
+ * fatura ficam em nome do vendedor (ou de quem criou o orçamento). Nunca lança: cada passo devolve o que fez.
+ */
+export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string, quemId: string | null): Promise<ResultadoAprovado> {
+  const orc = await prisma.orcamento.findFirst({
+    where: { id: orcamentoId, empresaId },
+    select: { id: true, tipo: true, status: true, vendedorId: true, criadoPorId: true },
+  });
+  if (!orc || orc.status !== "APROVADO") return { os: { feito: "nao", motivo: "O orçamento não está aprovado." }, cobranca: { feito: "nao", motivo: "O orçamento não está aprovado." } };
+  if (orc.tipo !== "COMUM") {
+    const motivo = "Proposta de contrato: vira contrato em Converter em contrato.";
+    return { os: { feito: "nao", motivo }, cobranca: { feito: "nao", motivo } };
+  }
+  const usuarioId = quemId ?? orc.vendedorId ?? orc.criadoPorId;
+
+  let os: PassoAutomatico;
+  try {
+    if (!(await temModulo(empresaId, "ordens"))) os = { feito: "nao", motivo: "O módulo de OS está desligado." };
+    else {
+      const r = await gerarOsDoOrcamento({ empresaId, usuarioId, orcamentoId, execucao: await execucaoSemTecnico(empresaId) });
+      if (r.tipo === "criada") {
+        await sincronizarStatusOs(r.os.id, empresaId, usuarioId);
+        os = { feito: "criada", numero: r.os.numero, id: r.os.id };
+      } else if (r.tipo === "existente") os = { feito: "existente", numero: r.os.numero, id: r.os.id };
+      else os = { feito: "nao", motivo: r.tipo === "bloqueado" ? r.erro : "Orçamento não encontrado." };
+    }
+  } catch (e) {
+    console.error("[orcamento aprovado] OS automática", orcamentoId, e);
+    os = { feito: "nao", motivo: "Erro ao gerar a OS. Use Gerar OS." };
+  }
+
+  let cobranca: PassoAutomatico;
+  try {
+    if (!(await temModulo(empresaId, "financeiro"))) cobranca = { feito: "nao", motivo: "O módulo Financeiro está desligado." };
+    else {
+      const r = await faturarOrcamento({ empresaId, usuarioId, orcamentoId });
+      if (r.tipo === "criada") cobranca = { feito: "criada", numero: r.fatura.numero, id: r.fatura.id };
+      else if (r.tipo === "existente") cobranca = { feito: "existente", numero: r.fatura.numero, id: r.fatura.id };
+      else cobranca = { feito: "nao", motivo: r.tipo === "nao-encontrado" ? "Orçamento não encontrado." : r.erro };
+    }
+  } catch (e) {
+    console.error("[orcamento aprovado] cobrança automática", orcamentoId, e);
+    cobranca = { feito: "nao", motivo: "Erro ao gerar a cobrança. Use Faturar." };
+  }
+
+  // O que a aprovação fez (ou por que não fez), na linha do tempo do orçamento
+  await registrarEvento({ empresaId, orcamentoId, tipo: "APROVADO_AUTOMATICO", detalhe: resumoAutomatico({ os, cobranca }), usuarioId: quemId }).catch(() => undefined);
+  return { os, cobranca };
+}

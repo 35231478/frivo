@@ -22,9 +22,9 @@ export function ehIdDeOrcamento(segmento: string): boolean {
 }
 
 /** As abas do Field (Geral, Itens, Anexos, Histórico) e, do Frivo, a OS e a Cobrança que nascem da aprovação */
-export const ABAS_ORCAMENTO = ["geral", "itens", "anexos", "historico"] as const;
+export const ABAS_ORCAMENTO = ["geral", "itens", "anexos", "historico", "os", "cobranca"] as const;
 export type AbaOrcamento = (typeof ABAS_ORCAMENTO)[number];
-export const ROTULO_ABA: Record<AbaOrcamento, string> = { geral: "Geral", itens: "Itens", anexos: "Anexos", historico: "Histórico" };
+export const ROTULO_ABA: Record<AbaOrcamento, string> = { geral: "Geral", itens: "Itens", anexos: "Anexos", historico: "Histórico", os: "Ordem de serviço", cobranca: "Cobrança" };
 
 export function lerAbaOrcamento(v: string | string[] | undefined | null): AbaOrcamento {
   const s = Array.isArray(v) ? v[0] : v;

@@ -5,7 +5,38 @@ atualizada na tarde do mesmo dia, quando a construção parou (seção seguinte)
 documentos da fase 1 estão nesta pasta: `README.md`, `diagnostico.md`, `proposta.md`, `perguntas.md`,
 `rascunho/` e `prints/`. Em dúvida, vale a `proposta.md`.
 
-## Situação em 11/12, de manhã (passagem mais nova; vale esta)
+## Situação em 11/12, à tarde: Orçamentos iguais ao Field (passagem mais nova; vale esta)
+
+Sessão dos **Orçamentos** (item 2). A OS, as Atividades e os Clientes são de outras sessões; o Calendário não muda.
+Tabela de cliques: `cliques-orcamentos.md`. Prints só em 1366, dados fictícios (Polar Climatização).
+
+| PR | Branch | Base | O que faz |
+|---|---|---|---|
+| #770 | `claude/compassionate-goodall-t00cpw` | master | 18a: lista com Exportar Excel, Colunas, Atualizar, Novo orçamento e chips (Situações, Moeda, Cliente, Criado por) |
+| #772 | `…-p2` | #770 | 18b: orçamento por cima da lista (Geral, Itens, Anexos, Histórico; Reabrir, Mais ações, Compartilhar, X; Esc); vencido travado com aviso no rodapé |
+| (PR3) | `…-p3` | #772 | 18d: aprovado (link ou escritório) gera OS e cobrança sozinho; abas Ordem de serviço e Cobrança; evento "Gerado na aprovação" |
+
+Os PRs estão empilhados: publicar na ordem #770, #772, PR3. Nenhum SQL até aqui.
+
+**Mudança de comportamento para o Edione saber:** aprovar agora cria a conta a receber (antes, Opção A da P2, não
+criava). A OS nasce sem técnico e sem data (fila "Sem técnico"). Sem módulo Ordens/Financeiro, não gera; o motivo fica
+no Histórico. Proposta de contrato não gera nada sozinha.
+
+O que falta (próxima sessão):
+1. **18c, Itens em Produtos, Serviços e Despesas** com Desconto, Subtotal e Total. Hoje a aba Itens mostra o documento
+   interno. Despesas pede tabela nova (SQL aditivo em `prisma/sql`) e entrar nos totais, no documento, no link público e
+   no faturar (`lib/faturamento/faturar-server.ts`).
+2. **Chips Etiquetas e Contratante**: o Frivo não tem esses cadastros; precisam de cadastro e SQL aditivo. Etiquetas do
+   cliente dependem da sessão de Clientes.
+3. Moeda: só Real (R$). Outra moeda filtra para vazio.
+
+Para rodar: Postgres local `frivo_qa`, `npx prisma db push`, seed `npx vite-node --config vitest.config.ts
+scripts/vendas/seed-demo.ts` (login marina@polarclima.exemplo / demo-prints-polar), `next dev` na porta 3100. Pasta nova
+em `@camada` só aparece depois de reiniciar o `next dev`. No Playwright, use "load" e espere uns segundos (o
+`networkidle` não termina por causa do polling). Dados mexidos no demo: ORC-2412 com validade vencida; ORC-2411 aprovado,
+com OS-1273 e MED-1.
+
+## Situação em 11/12, de manhã
 
 ### Decisões do dono do produto (11/12, de manhã): valem acima do resto desta passagem
 

@@ -166,15 +166,6 @@ export default async function OrcamentoDetalhePage({
           )}
         </section>
 
-        {/* Faturamento avulso, caminho inverso: orçamento aprovado → OS */}
-        {orcamento.tipo === "COMUM" && (orcamento.status === "APROVADO" || osDoOrcamento) && (
-          <div className="card-padded" data-secao-gerar-os>
-            <GerarOs
-              orcamentoId={orcamento.id} codigo={orcamento.codigo} clienteId={orcamento.clienteId} os={osDoOrcamento}
-              itens={totalItens} podeCriar={pode(u.permissoes, "ordens", "criar", u.role)} podeVer={podeVerOs}
-            />
-          </div>
-        )}
         {obraDoOrcamento.mostrar && (
           <div className="card-padded" data-secao-gerar-obra>
             <GerarObra
@@ -186,21 +177,6 @@ export default async function OrcamentoDetalhePage({
                 responsavelId: null, dataInicio: null, dataFim: null, valorFechado: Number(orcamento.totalGeral), orcamentoId: orcamento.id,
               }}
             />
-          </div>
-        )}
-        {orcamento.tipo === "COMUM" && faturamento && (orcamento.status === "APROVADO" || temFaturas) && (podeFaturar || temFaturas) && (
-          <div className="card-padded" data-secao-faturar-orcamento>
-            <BotaoFaturar
-              url={`/api/orcamentos/${orcamento.id}/faturar`} origem="orçamento" fatura={faturaExistente}
-              faturamento={faturaExistente ? null : faturamento}
-              valor={faturaDoOrcamento(orcamento).valorLiquido} itens={totalItens}
-              podeFaturar={podeFaturar} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
-            />
-          </div>
-        )}
-        {contasReceber.length > 0 && (
-          <div className="card-padded" data-secao-conta-receber>
-            <ContasReceberVinculadas contas={contasReceber} podeAbrir={pode(u.permissoes, "financeiro", "contasReceber", u.role)} />
           </div>
         )}
         {ehProposta && orcamento.status === "APROVADO" && (
@@ -304,12 +280,61 @@ export default async function OrcamentoDetalhePage({
     </div>
   );
 
+  const automatico = eventos.find((e) => e.tipo === "APROVADO_AUTOMATICO");
+  const notaAutomatico = automatico?.detalhe ? (
+    <p className="text-sm text-ink-muted bg-surface-alt rounded-lg px-3 py-2" data-gerado-na-aprovacao>
+      Na aprovação ({formatarData(automatico.criadoEm, "dd/MM/yyyy HH:mm")}): {automatico.detalhe}
+    </p>
+  ) : null;
+
+  const abaOs = (
+    <div className="space-y-6" data-aba-conteudo="os">
+      {notaAutomatico}
+        {/* Faturamento avulso, caminho inverso: orçamento aprovado → OS */}
+        {orcamento.tipo === "COMUM" && (orcamento.status === "APROVADO" || osDoOrcamento) && (
+          <div className="card-padded" data-secao-gerar-os>
+            <GerarOs
+              orcamentoId={orcamento.id} codigo={orcamento.codigo} clienteId={orcamento.clienteId} os={osDoOrcamento}
+              itens={totalItens} podeCriar={pode(u.permissoes, "ordens", "criar", u.role)} podeVer={podeVerOs}
+            />
+          </div>
+        )}
+      {!osDoOrcamento && orcamento.status !== "APROVADO" && (
+        <div className="card-padded text-sm text-ink-muted" data-os-vazio>Nenhuma OS ainda. Ela nasce sozinha quando o orçamento é aprovado.</div>
+      )}
+    </div>
+  );
+
+  const abaCobranca = (
+    <div className="space-y-6" data-aba-conteudo="cobranca">
+      {notaAutomatico}
+        {orcamento.tipo === "COMUM" && faturamento && (orcamento.status === "APROVADO" || temFaturas) && (podeFaturar || temFaturas) && (
+          <div className="card-padded" data-secao-faturar-orcamento>
+            <BotaoFaturar
+              url={`/api/orcamentos/${orcamento.id}/faturar`} origem="orçamento" fatura={faturaExistente}
+              faturamento={faturaExistente ? null : faturamento}
+              valor={faturaDoOrcamento(orcamento).valorLiquido} itens={totalItens}
+              podeFaturar={podeFaturar} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
+            />
+          </div>
+        )}
+        {contasReceber.length > 0 && (
+          <div className="card-padded" data-secao-conta-receber>
+            <ContasReceberVinculadas contas={contasReceber} podeAbrir={pode(u.permissoes, "financeiro", "contasReceber", u.role)} />
+          </div>
+        )}
+      {contasReceber.length === 0 && !temFaturas && (
+        <div className="card-padded text-sm text-ink-muted" data-cobranca-vazio>Nenhuma cobrança ainda. A conta a receber nasce sozinha na aprovação.</div>
+      )}
+    </div>
+  );
+
   return (
     <>
       <NomeNaTrilha id={orcamento.id} nome={orcamento.codigo} />
       <PainelOrcamento
         aba={aba}
-        abas={[{ id: "geral" }, { id: "itens", total: totalItens }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }]}
+        abas={[{ id: "geral" }, { id: "itens", total: totalItens }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) }]}
         topo={{
           id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar,
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
@@ -319,7 +344,7 @@ export default async function OrcamentoDetalhePage({
             podeEditar={podeEditar} etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
         }
       >
-        {aba === "itens" ? itens : aba === "anexos" ? anexos : aba === "historico" ? historico : geral}
+        {aba === "itens" ? itens : aba === "anexos" ? anexos : aba === "historico" ? historico : aba === "os" ? abaOs : aba === "cobranca" ? abaCobranca : geral}
       </PainelOrcamento>
     </>
   );
