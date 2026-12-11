@@ -62,7 +62,7 @@ export function MovimentacoesAba({ osId, versao = 0, conferir, solicitarCompra }
         </label>
         <div className="relative w-full sm:w-64 sm:ml-2 order-last sm:order-none">
           <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto" aria-label="Buscar nas movimentações" className="pl-9" data-busca-movimentacoes />
+          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar produto" aria-label="Pesquisar nas movimentações" className="pl-9" data-busca-movimentacoes />
         </div>
         {/* Frivo: no lugar dos botões do alto; cada um abre o bloco dele, logo abaixo */}
         <div className="flex flex-wrap items-center gap-2 ml-auto">
