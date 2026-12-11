@@ -45,7 +45,9 @@ const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency",
  * Um filtro com valor na URL aparece sozinho (já marcado). "Limpar filtros" zera todos e a busca; o
  * período fica (é navegação, não filtro). No celular tudo empilha.
  */
-export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [] }: {
+export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [], paramsGaveta = [] }: {
+  /** Os parâmetros dos filtros que moram na gaveta Filtros (GavetaFiltros): contam e saem no "Limpar filtros" daqui */
+  paramsGaveta?: string[];
   /** O seletor de período (BarraPeriodo) — opcional nas listas sem período */
   periodo?: ReactNode;
   /** O campo de busca (BuscaUrl / CampoBusca) */
@@ -80,7 +82,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
 
   const ativo = (f: FiltroDef) => f.params.some((k) => (sp.get(k) ?? "") !== "");
   const rapidoLigado = (f: FiltroRapido) => sp.get(f.param) === f.valor;
-  const ativos = filtros.filter(ativo).length + rapidos.filter(rapidoLigado).length;
+  const ativos = filtros.filter(ativo).length + rapidos.filter(rapidoLigado).length + paramsGaveta.filter((k) => (sp.get(k) ?? "") !== "").length;
   const temBusca = (sp.get(paramBusca) ?? "") !== "";
   // Visíveis: os com valor na URL + os escolhidos no menu (na ordem do menu)
   const visiveis = filtros.filter((f) => ativo(f) || escolhidos.includes(f.id));
@@ -94,7 +96,7 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   };
   const limpar = () => {
     setEscolhidos([]);
-    navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...rapidos.map((f) => f.param), paramBusca].map((k) => [k, null])));
+    navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...rapidos.map((f) => f.param), ...paramsGaveta, paramBusca].map((k) => [k, null])));
   };
 
   const botaoLimpar = (

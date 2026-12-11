@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { CHAVE_PREFERENCIA, lerPreferenciaTabela, preferenciaTabelaSchema } from "@/lib/preferencias";
+import { CHAVE_FILTROS, CHAVE_PREFERENCIA, filtrosFavoritosSchema, lerFiltrosFavoritos, lerPreferenciaTabela, preferenciaTabelaSchema } from "@/lib/preferencias";
 import { CHAVE_PREFERENCIA_INICIO, alteracaoPreferenciaInicioSchema } from "@/lib/inicio/tela-inicial";
 import { gravarPreferenciaInicio, visaoPreferenciaInicio } from "@/lib/inicio/servidor";
 
@@ -11,11 +11,12 @@ import { gravarPreferenciaInicio, visaoPreferenciaInicio } from "@/lib/inicio/se
  * não existe jeito de ler ou gravar a de outro. Não tem permissão de módulo: qualquer usuário logado guarda as suas.
  * Chaves aceitas (cada uma com o seu formato, validado aqui):
  *  - "tabela:<tela>": larguras/colunas das tabelas (lib/preferencias);
+ *  - "filtros:<tela>": os filtros favoritos da gaveta Filtros (lib/preferencias);
  *  - "inicio": a tela inicial (lib/inicio) — só tela do catálogo que a pessoa pode ver; null = o padrão da empresa.
  */
 type Params = { params: Promise<{ chave: string }> };
 
-const chaveValida = (chave: string) => CHAVE_PREFERENCIA.test(chave) || chave === CHAVE_PREFERENCIA_INICIO;
+const chaveValida = (chave: string) => CHAVE_PREFERENCIA.test(chave) || CHAVE_FILTROS.test(chave) || chave === CHAVE_PREFERENCIA_INICIO;
 
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
@@ -25,6 +26,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (chave === CHAVE_PREFERENCIA_INICIO) return NextResponse.json(await visaoPreferenciaInicio(session.user));
 
   const pref = await prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId: session.user!.id, chave } }, select: { valor: true } });
+  if (CHAVE_FILTROS.test(chave)) return NextResponse.json({ chave, valor: pref ? lerFiltrosFavoritos(pref.valor) : null });
   return NextResponse.json({ chave, valor: pref ? lerPreferenciaTabela(pref.valor) : null });
 }
 
@@ -43,7 +45,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json(await visaoPreferenciaInicio(session.user, r.valor));
   }
 
-  const parsed = preferenciaTabelaSchema.safeParse(corpo);
+  const parsed = CHAVE_FILTROS.test(chave) ? filtrosFavoritosSchema.safeParse(corpo) : preferenciaTabelaSchema.safeParse(corpo);
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
   const usuarioId = session.user!.id;

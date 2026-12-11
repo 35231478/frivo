@@ -141,6 +141,11 @@ export interface TabelaProProps {
    * uma vez, passa pelo `migrar` (null = nada a trazer) e fica gravada na nova. A antiga fica como estava.
    */
   preferenciaAntiga?: PreferenciaAntiga;
+  /**
+   * O id do elemento, no alto da tela, onde o botão "Colunas" fica (como no Field: Colunas ao lado de Filtrar e
+   * Nova OS). Sem ele, o botão fica na faixa de cima da tabela.
+   */
+  slotColunas?: string;
 }
 
 export interface PreferenciaAntiga { tela: string; migrar: (p: PreferenciaTabela) => PreferenciaTabela | null }
@@ -246,8 +251,13 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
   if (roteador) roteador.push(href); else window.location.assign(href);
 }
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga }: TabelaProProps) {
+const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
+  // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setSlot(slotColunas ? document.getElementById(slotColunas) : null); }, [slotColunas]);
   const roteador = useRoteadorSeguro();
   // Linhas marcadas (seleção em massa ou seleção simples da lista em volta): ganham o realce permanente
   const selecionados = useLinhasSelecionadas();
@@ -330,6 +340,16 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
   const restaurar = () => { gravar(PREFERENCIA_VAZIA); setMenu(false); setAviso("Colunas restauradas ao padrão."); };
   const personalizada = !preferenciaVazia(pref);
   const noMenu = ordenadas.filter((c) => !c.fixa);
+  // "Pesquisar coluna" (sem acento e sem caixa) e "Todas as colunas" (as obrigatórias ficam sempre)
+  const [filtroColunas, setFiltroColunas] = useState("");
+  useEffect(() => { if (!menu) setFiltroColunas(""); }, [menu]);
+  const noMenuFiltrado = filtroColunas ? noMenu.filter((c) => semAcento(c.titulo).includes(semAcento(filtroColunas.trim()))) : noMenu;
+  const escondiveis = noMenu.filter((c) => !c.obrigatoria);
+  const todasVisiveis = escondiveis.every((c) => !ocultas.has(c.id));
+  const alternarTodas = () => {
+    gravar({ ...pref, ocultas: todasVisiveis ? escondiveis.map((c) => c.id) : [] });
+    setAviso(todasVisiveis ? "Só as colunas obrigatórias ficaram." : "Todas as colunas à vista.");
+  };
 
   // ── Reordenar no menu: teclado (setas na alça) e arrastar (mouse ou dedo) ──
   const [aviso, setAviso] = useState("");
@@ -407,26 +427,43 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
   // Coluna de serviço (caixa de marcar, ações): não vai ao papel
   const naoImprime = (c: ColunaPro) => (c.fixa ? "print:hidden" : undefined);
 
-  return (
-    <div className={className} data-tabela-pro={tela}>
-      {cartoes !== undefined && <div className={esconder}>{cartoes}</div>}
-      <div className={mostrar}>
-        {/* Faixa de cima: o que a tela quiser à esquerda; "Colunas" à direita */}
-        <div className="flex items-center justify-between gap-3 px-3 py-1.5 border-b border-surface-border print:hidden">
-          <div className="min-w-0 text-xs text-ink-muted">{barra}</div>
+  const controleColunas = (
           <div ref={menuRef} className="relative shrink-0">
             <button
               ref={botaoMenuRef} type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-colunas-menu
-              className={cn("inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-xs font-semibold border transition-colors",
-                menu || personalizada ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-ink-muted hover:text-primary-700 hover:bg-primary-50")}
+              className={cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
+                slot ? "h-9 px-3 text-sm rounded-lg" : "h-7 px-2 text-xs",
+                menu || personalizada ? "bg-primary-50 border-primary-200 text-primary-700" : slot ? "bg-white border-primary-200 text-primary-700 hover:bg-primary-50" : "bg-white border-surface-border text-ink-muted hover:text-primary-700 hover:bg-primary-50")}
               title="Escolher as colunas e restaurar o padrão"
             >
-              <Settings2 className="w-3.5 h-3.5" aria-hidden /> Colunas
+              <Settings2 className={slot ? "w-4 h-4" : "w-3.5 h-3.5"} aria-hidden /> Colunas
             </button>
             {menu && posMenu && createPortal(
               <div ref={listaMenuRef} role="menu" aria-label="Colunas" style={posMenu}
-                className={cn("fixed w-60 overflow-y-auto overscroll-contain bg-white border border-surface-border rounded-lg shadow-elevated py-1", CAMADA.flutuante)} data-menu-colunas>
-                {noMenu.map((c) => {
+                className={cn("fixed w-64 overflow-y-auto overscroll-contain bg-white border border-surface-border rounded-lg shadow-elevated py-1", CAMADA.flutuante)} data-menu-colunas>
+                {/* Pesquisar e "Todas as colunas" (como no Field): achar a coluna numa lista longa e ligar ou desligar todas */}
+                <div className="px-2 pt-1 pb-1.5">
+                  <input
+                    type="search" value={filtroColunas} onChange={(e) => setFiltroColunas(e.target.value)} placeholder="Pesquisar coluna…"
+                    aria-label="Pesquisar coluna" data-pesquisar-coluna
+                    className="w-full h-8 px-2.5 text-sm rounded-md border border-surface-border focus:outline-none focus:ring-2 focus:ring-primary-200"
+                  />
+                </div>
+                {!filtroColunas && escondiveis.length > 1 && (
+                  <button
+                    type="button" role="menuitemcheckbox" aria-checked={todasVisiveis} onClick={alternarTodas} data-todas-colunas
+                    className="w-full flex items-center justify-between gap-2 pl-3 pr-3 py-2 text-sm text-left text-ink font-medium hover:bg-surface-alt border-b border-surface-border mb-1"
+                    title={todasVisiveis ? "Esconder as colunas que podem sair" : "Mostrar todas as colunas"}
+                  >
+                    Todas as colunas
+                    <span className={cn("w-4 h-4 rounded border flex items-center justify-center shrink-0",
+                      todasVisiveis ? "bg-primary-500 border-primary-500 text-white" : "border-surface-border bg-white")} aria-hidden>
+                      {todasVisiveis && <Check className="w-3 h-3" />}
+                    </span>
+                  </button>
+                )}
+                {filtroColunas && !noMenuFiltrado.length && <p className="px-3 py-2 text-sm text-ink-muted" data-sem-coluna>Nenhuma coluna com “{filtroColunas}”.</p>}
+                {noMenuFiltrado.map((c) => {
                   const visivel = !ocultas.has(c.id);
                   const travada = !!c.obrigatoria;
                   return (
@@ -459,6 +496,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                 })}
                 <div className="border-t border-surface-border mt-1 pt-1">
                   <button type="button" role="menuitem" onClick={restaurar} disabled={!personalizada} data-restaurar-colunas
+                    title={personalizada ? undefined : "As colunas já estão no padrão"}
                     className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-primary-700 font-medium hover:bg-surface-alt disabled:opacity-40 disabled:hover:bg-transparent">
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden /> Restaurar padrão
                   </button>
@@ -469,7 +507,21 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
             {/* O que mudou na ordem, para o leitor de tela */}
             <span className="sr-only" aria-live="polite" data-aviso-colunas>{aviso}</span>
           </div>
-        </div>
+  );
+
+  return (
+    <div className={className} data-tabela-pro={tela}>
+      {cartoes !== undefined && <div className={esconder}>{cartoes}</div>}
+      <div className={mostrar}>
+        {/* Faixa de cima: o que a tela quiser à esquerda; "Colunas" à direita. Com o "Colunas" no alto da tela
+            (slotColunas) e sem nada à esquerda, a faixa some */}
+        {(!slot || barra) && (
+          <div className="flex items-center justify-between gap-3 px-3 py-1.5 border-b border-surface-border print:hidden">
+            <div className="min-w-0 text-xs text-ink-muted">{barra}</div>
+            {!slot && controleColunas}
+          </div>
+        )}
+        {slot && createPortal(controleColunas, slot)}
         {/* A barra nativa some (a flutuante, logo abaixo, faz o papel dela e fica sempre à vista) */}
         <div ref={rolagemRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden print:overflow-visible" data-rolagem-tabela>
           <table className={cn(PLANILHA.tabela, "table-fixed print:!min-w-0", arrastando && "select-none")} data-tabela-planilha style={{ minWidth }} {...atributos}>
