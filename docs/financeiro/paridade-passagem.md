@@ -2,7 +2,8 @@
 
 Esta sessão juntou as duas frentes: o "Detalhe do lançamento" (`docs/financeiro/detalhe-do-lancamento.md` e
 `detalhe-do-lancamento-passagem.md`) e a paridade das demais telas (`docs/financeiro/paridade-demais-telas.md`).
-A varredura do Fluxo e do Extrato está em `docs/financeiro/varredura-fluxo-extrato.md`.
+A varredura do Fluxo e do Extrato está em `docs/financeiro/varredura-fluxo-extrato.md`; a das outras telas do
+financeiro, em `docs/financeiro/varredura-financeiro.md`.
 
 ## Celular nas telas de gestão (regra do dono do produto, 12/12)
 
@@ -52,10 +53,52 @@ Os três saem da master e não mexem nos mesmos arquivos.
   merge.
 - O PR do Mensal igual ao CA (item 5).
 
-A sessão parou aqui pelo limite de contexto. Os próximos são:
-- o item 7 (os relatórios da decisão 2);
-- a varredura de cliques do financeiro contra o CA (anotado no item 6: os cards do Extrato não acompanham os Mais
-  filtros).
+**Sexta rodada (11/12, pedido do Edione: o bug primeiro, um PR por item, cada um da master):**
+- #788 (no master): o "Saldo em aberto R$ 0,00" no Editar de uma receita A vencer **não era bug**. A conta do print
+  (CR-946, Polar) foi recebida às 17:06, e o print é das 18:20; a linha que aparecia atrás do Editar era outra
+  conta. As A vencer abrem o Editar com o saldo cheio (conferido no app: 2.250, 3.280, 4.850, 5.940). O PR deixa o
+  teste que faltava (`detalhe-lancamento-ui`, "Editar lançamento empilhado"): a vencer mostra o saldo cheio, a
+  recebida em parte mostra o que falta, e a recebida mostra 0,00.
+- #789 (no master): os cards do Extrato seguem a busca e os Mais filtros. `totaisDoFiltro` (`extrato.ts`) soma as
+  linhas que passam no filtro, sem o card escolhido (o card não zera os outros). Era a anotação do item 6.
+- #791 (no master): a **DRE** (`/financeiro/relatorios/dre`), item 7. Ela é calculada pela competência. A seção vem
+  do código do grupo da categoria no plano (3.01 → receita bruta, 4.01 → deduções, 4.02 → custos, 4.03 a 4.09 →
+  operacionais, 3.02 e 4.10 → financeiras, outros → outras; 5.x fica fora do resultado). Tem ano, centro de custo,
+  análise vertical e horizontal, Exportar e Expandir/Recolher. O motor (`dre.ts`, `dre-server.ts`) já aceita a
+  base "caixa".
+- #793 (no master): a **Análise de inadimplentes** (`/financeiro/relatorios/inadimplentes`), item 7.
+  - Entra o que o card "Vencidos" conta, pelo saldo. O total bate com o card.
+  - Tem as faixas de atraso (filtram), a busca, a tabela por cliente que abre as contas, os links (as vencidas do
+    cliente e o detalhe da conta) e o Exportar.
+  - É a primeira do Relatórios ▾ do receber, como no CA.
+  - O banco dos prints ganhou 6 vencidas fictícias (CR-INAD-*) para o print.
+- #794: **Manutenções de contratos** no grupo novo **Serviços** (depois dos grupos do CA), item 7. Aberta pela
+  página, leva `?voltar=relatorios` e a seta volta para Relatórios.
+- #795: **Cumprimento de prazos** no grupo Serviços, item 7.
+  - A tela fica em /ordens, então o catálogo ganhou o `entrar` (a porta do middleware): só aparece para quem também
+    entra nas OS.
+  - O `voltar` é navegação em toda lista: não vai para os filtros lembrados, e o "Limpar filtros" o mantém.
+  - #794 e #795 criam o mesmo grupo; quem entrar depois junta os dois.
+- #798 (no master): a **Visão de caixa** (`/financeiro/relatorios/visao-de-caixa`), item 7. É a tela da DRE com `base="caixa"`.
+  Entram as linhas realizadas do extrato, no mês do dinheiro, sem transferência e sem saldo inicial. O grupo fica
+  depois do Fluxo de caixa. O teste no PostgreSQL confere que o total e o resultado de cada mês batem com o Fluxo
+  mensal realizado.
+- #799: a **varredura de cliques do resto do financeiro**, item 4 do pedido: **nenhum botão morto** em 194
+  controles e 169 itens de menu de nove telas, em `docs/financeiro/varredura-financeiro.md`. Cada "nada" do script
+  foi conferido à mão: ou o efeito é na própria tela, ou o item está desabilitado com o motivo, ou é o Imprimir do
+  navegador. Conferir ao vivo no CA: os itens que o Frivo deixa cinza (Emitir recibo antes do recebimento, Excluir
+  conta recebida) somem do menu de lá ou também ficam desabilitados?
+
+**Para quem continuar:**
+- **Regra do Edione (11/12):** um relatório novo só começa depois que o anterior estiver na master (os relatórios
+  brigam no mesmo catálogo). Quando um PR do catálogo entra, junte a master no próximo da fila, um por vez, na ordem
+  em que ele publica (o #798 entrou; faltam o #794 e depois o #795).
+- Os PRs do item 7 mexem no mesmo catálogo (`relatorios.ts`), no mesmo teste (`relatorios-pagina`, a contagem do
+  administrador, mais 1 por relatório que entra) e na mesma tabela da doc. Ao juntar a master, fique com os dois
+  lados. Com o #798 no master, a master já foi juntada no #794 (contagem do administrador: 12); o #795 junta
+  depois que o #794 entrar.
+- Com os cinco relatórios do item 7 e a varredura, a sexta rodada fecha o pedido. O que sobra contra o CA está em
+  "O que falta contra o Conta Azul", abaixo.
 
 **Prints do CA de 11/12 (referência, não entram no repo) e o que decidiram:**
 - Item 5: o Extrato do CA só mostra Pago, Recebido, Transferido e Em Aberto (e não havia linha agendada em
@@ -140,12 +183,13 @@ A sessão parou aqui pelo limite de contexto. Os próximos são:
      de contrato, que o sistema ajusta sozinho (`financeiro-server`), também não contam.
    - O filtro é o 16º Mais filtros do Extrato (`vencOrigDe`/`vencOrigAte`, em `lancamentoPassa`). A conta que nunca
      mudou vale pelo próprio vencimento.
-   - Para a varredura: os cards do Extrato são os totais do período e não acompanham nenhum dos Mais filtros. Conferir
-     no CA se os dele acompanham.
+   - Para a varredura: os cards do Extrato eram os totais do período e não acompanhavam nenhum dos Mais filtros.
+     **Feito na sexta rodada (#789):** agora seguem a busca e os Mais filtros.
    - Os Mais filtros do pagar já estavam na ordem do CA, com "Situação do agendamento" e "Vinculado a boleto", e com
      teste (`lista-pagar-pg`, `relatorios-pagar-pg`). Não precisaram de PR.
 7. Os relatórios da decisão 2, um PR cada: DRE, Visão de caixa, Análise de inadimplentes, Manutenções e
-   Cumprimento de prazos (catálogo em `lib/financeiro/relatorios.ts`, lista em `relatorios.md`).
+   Cumprimento de prazos (catálogo em `lib/financeiro/relatorios.ts`, lista em `relatorios.md`). **Sexta rodada:**
+   #791 (DRE), #793 (Inadimplentes) e #798 (Visão de caixa) no master; #794 e #795 na fila, um por vez.
 
 ## O que falta contra o Conta Azul
 
@@ -309,7 +353,10 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
   - `docs/financeiro/detalhe-prints.mjs`, para o detalhe;
   - `docs/financeiro/paridade-prints.mjs`, para a paridade (as telas estão no objeto `TELAS`; as últimas são
     `extrato-lote` e `extrato-lote-agendar`).
-- **Varredura:** `node docs/financeiro/varredura-cliques.mjs <saida.json> diario,mensal,categorias,extrato`. Um "nada"
+- **Varredura:** `node docs/financeiro/varredura-cliques.mjs <saida.json> diario,mensal,categorias,extrato`. As outras
+  telas do financeiro são as chaves seguintes de `TELAS` (competencia, receber, pagar, relatorios …). Rode contra
+  um build de produção (`next build` e `next start -p 3301`, com `E2E_BASE_URL=http://localhost:3301`): no
+  servidor de desenvolvimento cada clique leva uns 70 s, e uma navegação lenta sai como "nada". Um "nada"
   no resultado pede conferência à mão. O script não percebe:
   - a caixa de marcar que espera o Aplicar;
   - a linha que abre no lugar;
