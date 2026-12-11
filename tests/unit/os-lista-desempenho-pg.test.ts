@@ -182,7 +182,9 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
       expect(semOpcoes.linhas.every((l) => "obra" in l && l.obra === null), JSON.stringify(sp)).toBe(true);
       // A19: o início do andamento ao vivo (campo novo de cada linha, fora do carregamento antigo; a regra tem teste próprio)
       expect(semOpcoes.linhas.every((l) => "aoVivoDesde" in l), JSON.stringify(sp)).toBe(true);
-      const semNovos = { ...semOpcoes, linhas: semOpcoes.linhas.map(({ pedidoCliente: _p, vendedor: _v, pausa: _pa, obra: _o, aoVivoDesde: _av, tipos: _t, equipes: _e, ...l }) =>
+      // Parte 11 (lista igual ao Field): as colunas Endereço, Descrição e Marcadores (campos novos; testes em lista-os-field-ui)
+      expect(semOpcoes.linhas.every((l) => "endereco" in l && Array.isArray(l.marcadores) && "descricao" in l), JSON.stringify(sp)).toBe(true);
+      const semNovos = { ...semOpcoes, linhas: semOpcoes.linhas.map(({ pedidoCliente: _p, vendedor: _v, pausa: _pa, obra: _o, aoVivoDesde: _av, tipos: _t, equipes: _e, endereco: _en, descricao: _de, marcadores: _m, ...l }) =>
         ({ ...l, tecnicos: l.tecnicos.map((t) => ({ ...t, avatar: t.avatar ? "foto" : null })) })) };
       expect(semNovos, JSON.stringify(sp)).toEqual(antigo);
     }

@@ -120,16 +120,17 @@ describe("lista de OS: filtro 'Atribuição › Sem técnico'", () => {
 
   it("escolher 'Sem técnico' vai para a URL; chegando pelo painel, o filtro já está ligado e 'Limpar filtros' o tira", async () => {
     await lista();
-    await clicar($("[data-mais-filtros]"));
-    await clicar($("[data-filtro-opcao=tecnico]"));
-    const sel = $<HTMLSelectElement>("select[aria-label='Atribuição']")!;
+    // a gaveta Filtros (como no Field): cada filtro é um cartão aberto
+    await clicar($("[data-abrir-filtros]"));
+    const sel = $<HTMLSelectElement>("[data-corpo-filtro=tecnico] select[aria-label='Atribuição']")!;
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todas"], ["sem", "Sem técnico"]]);
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "sem"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
     await esperar();
     expect(ultimaUrl()).toBe("/ordens?tecnico=sem");
     await lista("tecnico=sem");
     expect(txt($("[data-filtros-ativos]"))).toBe("1");
-    expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["tecnico"]);
+    await clicar($("[data-abrir-filtros]"));
+    expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["tecnico"]);
     expect($<HTMLSelectElement>("select[aria-label='Atribuição']")!.value).toBe("sem");
     await clicar($("[data-limpar-filtros]"));
     expect(new URLSearchParams(ultimaUrl().split("?")[1] ?? "").get("tecnico")).toBeNull();
