@@ -5,7 +5,9 @@
 //
 //   node docs/financeiro/varredura-cliques.mjs <saida.json> [tela,...]      telas: as chaves de TELAS abaixo
 //
-// E2E_BASE_URL (padrão http://localhost:3300), E2E_ADMIN e E2E_SENHA (a gestora da demonstração).
+// E2E_BASE_URL (padrão http://localhost:3300), E2E_ADMIN e E2E_SENHA (a gestora da demonstração). Prefira um build
+// de produção (`next build` e `next start -p 3301`, com E2E_BASE_URL=http://localhost:3301): no servidor de
+// desenvolvimento cada clique leva perto de um minuto, e uma navegação que passa dos 2,5 s de espera sai como "nada".
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -64,6 +66,9 @@ async function entrar(browser) {
   return { ctx, page };
 }
 async function carregar(page, rota) {
+  // Cada clique parte da tela no padrão: os filtros lembrados (lib/listagem/filtros-lembrados.ts) de um clique
+  // anterior (um período escolhido no menu, por exemplo) mudariam os botões da tela
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("frivo:filtros:")) localStorage.removeItem(k); }).catch(() => {});
   // O servidor de desenvolvimento recompila e às vezes derruba a conexão: tenta de novo uma vez
   await page.goto(`${URL_BASE}${rota}`, { waitUntil: "load", timeout: 240_000 })
     .catch(async () => { await page.waitForTimeout(10_000); await page.goto(`${URL_BASE}${rota}`, { waitUntil: "load", timeout: 240_000 }); });
