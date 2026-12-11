@@ -59,6 +59,10 @@ const TELAS = {
       await page.locator('[data-item="editar-lancamento"]:visible').first().click(); await page.waitForTimeout(4000);
     } }],
   competencia: [{ nome: "competencia", rota: "/financeiro/competencia", larguras: [1366, 390] }],
+  // Itens 1 e 2 da passagem (parte 1): o Mais filtros do Extrato aberto, e a lista com Valor pago/recebido até 1.000
+  "extrato-filtros": [{ nome: "extrato-filtros", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "extrato-filtro-pago": [{ nome: "extrato-filtro-pago", rota: "/financeiro/extrato?pagoMax=1000", larguras: [1366, 390] }],
   // O clique numa receita: o painel comum "Detalhes da receita" por cima da lista (antes: ia para o Contas a receber)
   "extrato-painel": [{ nome: "extrato-painel", rota: "/financeiro/extrato", larguras: [1366, 390],
     antes: async (page) => { await abrirReceita(page, "extrato", ["r-", "ar-"]); } }],

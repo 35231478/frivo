@@ -106,7 +106,7 @@ Transferência e saldo inicial ficam de fora de todas; sem acesso a Contas a rec
 | Tela | Diferença | Onde |
 |---|---|---|
 | Diário | Rótulo do mês clicável sem ação | 🔧 corrigido aqui (vale também para Faturamento de contratos e a página da conta financeira, que usam o mesmo "só mês") |
-| Extrato | **Mais filtros**: o Frivo tem 6 dos 16 do CA. Faltam Baixa, Forma de pagamento, Origem do lançamento, Previsão de pagamento/recebimento, Recorrência, Situação do agendamento, Valor em aberto, Valor pago/recebido, Vencimento original e Data de cadastro | depois: PR pequeno (os dados já existem nas linhas, menos agendamento) |
+| Extrato | **Mais filtros**: o Frivo tem 9 dos 16 do CA (entraram Baixa, Valor em aberto e Valor pago/recebido, 12/12). Faltam Forma de pagamento, Origem do lançamento, Previsão de pagamento/recebimento, Recorrência, Situação do agendamento, Vencimento original e Data de cadastro | depois: esses precisam levar dados novos até a linha (passagem, item 1) |
 | Extrato | **Colunas**: 11 das 14 do CA. Faltam Origem do lançamento, Recorrência e Forma de pagamento | depois: PR pequeno, junto com os filtros |
 | Extrato | **Importar ▾** não existe; a importação de extrato (OFX) fica na conta financeira | depois: a sugestão da passagem (Importar ▾ › "Importar extrato (.OFX)", direto com uma conta filtrada, pedindo a conta com várias) |
 | Extrato | **Relatórios ▾**: o CA tem dois itens, "Fluxo de caixa mensal" e "Relatórios financeiros" (conferido em 11/12). O Frivo não tem página de relatórios financeiros: o `/financeiro` é o Painel financeiro (o mês em números), não uma lista de relatórios | fica só o primeiro. O segundo entra quando houver a página de relatórios do financeiro |

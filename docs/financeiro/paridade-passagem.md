@@ -17,9 +17,12 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 ### Extrato
 
-1. **Mais filtros: faltam 10 dos 16 do CA.** São Baixa, Forma de pagamento, Origem do lançamento, Previsão de
-   pagamento/recebimento, Recorrência, Situação do agendamento, Valor em aberto, Valor pago/recebido, Vencimento
-   original e Data de cadastro.
+1. **Mais filtros: faltam 7 dos 16 do CA.** São Forma de pagamento, Origem do lançamento, Previsão de
+   pagamento/recebimento, Recorrência, Situação do agendamento, Vencimento original e Data de cadastro.
+   - ✅ Feitos (PR dos filtros do Extrato, parte 1): **Baixa** (`baixaDe`/`baixaAte`: só as realizadas, pelo dia),
+     **Valor em aberto** (`abertoMin`/`abertoMax`: só as em aberto) e **Valor pago/recebido** (`pagoMin`/`pagoMax`:
+     só as realizadas). A transferência fica de fora dos três. Os 9 estão em ordem alfabética, como os do CA
+     (`PARAMS_FAIXA_EXTRATO` e `linhaPassa` em `lib/financeiro/extrato.ts`).
    - Fazer: um item por filtro no `filtros={[...]}` da `BarraFiltros`, cada um com o seu parâmetro na URL, e o teste
      de cada um em `linhaPassa`.
    - Onde: `components/financeiro/extrato-view.tsx` (o `filtros={[` da BarraFiltros); `lib/financeiro/extrato.ts`
