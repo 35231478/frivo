@@ -278,7 +278,7 @@ function ContasPagarCorpo({
       </select>
     ) },
     { id: "boleto", label: "Vinculado a boleto", params: ["boleto"], render: () => simNao("boleto", "Vinculado a boleto") },
-    { id: "valor", label: "Valor da parcela (de / até)", params: ["valorMin", "valorMax"], render: () => (
+    { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], render: () => (
       <div className="flex gap-2">
         <FiltroTextoUrl param="valorMin" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor de" />
         <FiltroTextoUrl param="valorMax" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor até" />
@@ -297,7 +297,8 @@ function ContasPagarCorpo({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" {...(celular ? { "data-barra-selecao-celular": "" } : { "data-barra-selecao": "" })}>
       <span className="text-ink whitespace-nowrap" data-barra-contagem>{rotuloSelecao(n)}</span>
       {podeLote && (selecionadas.length > 0
-        ? <AcoesLote emCima lista={{ tipo: "pagar", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }} />
+        ? <AcoesLote emCima lista={{ tipo: "pagar", contas: selecionadas }} onConcluido={() => { limpar(); router.refresh(); }}
+            onEditar={(id) => abrirComPainel(id, "editar")} />
         : (
           <button type="button" disabled title="Selecione as contas" data-acoes-lote=""
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink bg-white border border-surface-border px-3 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">

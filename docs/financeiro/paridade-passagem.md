@@ -37,6 +37,15 @@ Depois, #765 (os 6 Mais filtros e as 3 colunas do Extrato que olham a conta da l
 entrou. Na quarta rodada (12/12, prints do CA de 11/12 e as decisões do Edione), um PR por assunto, cada um da
 master; cada um mexe nesta passagem e, ao juntar, ficam os dois lados.
 
+Nesta rodada, #771 (o Relatórios ▾ da Competência e do pagar) já entrou. Abertos para revisar e juntar (nenhum tem
+SQL):
+- #773: o Editar no lote, "Forma de recebimento" e "Valor da parcela".
+- #775: Esc e "Descartar edições?" no lançamento.
+- O PR desta passagem (só documentação).
+
+Os três saem da master e não mexem nos mesmos arquivos. A sessão parou aqui pelo limite de contexto. O próximo é o
+item 4 do "Próximo passo".
+
 **Prints do CA de 11/12 (referência, não entram no repo) e o que decidiram:**
 - Item 5: o Extrato do CA só mostra Pago, Recebido, Transferido e Em Aberto (e não havia linha agendada em
   dezembro): **fica "Em aberto"**.
@@ -71,13 +80,28 @@ master; cada um mexe nesta passagem e, ao juntar, ficam os dois lados.
 
 **Próximo passo, na ordem (um PR pequeno cada, da master):**
 1. ✅ Relatórios ▾ da Competência e do pagar (itens 10 e 13; PR do Relatórios ▾).
-2. Os acertos pequenos do receber e do pagar: a coluna "Forma de recebimento" no receber, "Valor da parcela" sem
-   "(de / até)" no pagar, e o **Editar** no lote dos dois (penúltimo, antes do Excluir; com 1 marcado, abre o
-   Editar dele). Onde: `lib/financeiro/acoes-lote.ts` (`ACOES_DA_LISTA`) e `components/financeiro/acoes-lote.tsx`.
-3. A Nova despesa: o Parcelamento (À vista, 1x, 2x…) e o "Descartar edições?" no Esc e no Voltar com algo
-   preenchido. O "Nova despesa ▾" continua botão direto enquanto a IA não entra (o menu teria um item só).
-4. Importar ▾ do pagar: "Por planilha manualmente" (a importação de despesas, no molde da de receitas,
-   `lib/importacao/receitas.ts`).
+2. ✅ Os acertos pequenos do receber e do pagar (PR #773): a coluna "Forma de recebimento" no receber, "Valor da
+   parcela" sem "(de / até)" no pagar, e o **Editar** no lote dos dois. O Editar é o penúltimo, antes do Cancelar
+   (o Excluir do CA): com 1 marcada, abre o Editar dela (`?painel=editar`); com 2 ou mais, fica apagado com
+   "marque 1 conta". É a prop `onEditar` de `AcoesLote`, e não uma ação do servidor.
+3. ✅ A Nova despesa (PR #775). O Parcelamento (À vista, 1x… 48x) já existia. O Esc na página é o Voltar, e a
+   pergunta de sair com alteração passou a "Descartar edições?" (`TEXTO_DESCARTAR_EDICOES`, prop `texto` do
+   `ProtegerSaida`) na Nova receita, na Nova despesa e no Editar despesa.
+   - Falta: o Editar empilhado no detalhe (`?painel=editar`) ainda fecha sem perguntar no Esc e no Voltar. O Esc
+     vem de `useCamadaModal` (`components/ui/modal.tsx`), que chama `onFechar` direto. Só o voltar do aparelho
+     passa por `vigia.podeSair`.
+   - O "Nova despesa ▾" continua botão direto enquanto a IA não entra (o menu teria um item só).
+4. Importar ▾ do pagar: "Por planilha manualmente" (a importação de despesas). É um PR grande; o molde é a de
+   receitas, peça por peça:
+   - `lib/importacao/receitas.ts`: as regras puras (valor, chave de duplicidade, motivos do desfazer). Fazer
+     `despesas.ts` com a chave por fornecedor (opcional na despesa), descrição, vencimento e valor.
+   - `lib/importacao/receitas-server.ts`: o contexto, `gravarReceita` e `excluirReceitaImportada`. Para a despesa,
+     gravar pelo caminho da Nova despesa (a rota `POST /api/contas-pagar` e o que ela chama).
+   - `lib/importacao/entidades.ts` (`receitas: DefImportacao`, perto da linha 1221; `ENTIDADES_IMPORTACAO`,
+     `MODULO_DA_IMPORTACAO`, `IMPORTACOES` e as permissões), `servidor.ts` (os `case "receitas"`) e
+     `lotes.ts`/`lotes-regras.ts` (o desfazer). `ImportacaoLote.entidade` é texto: não pede SQL.
+   - A página `app/(dashboard)/financeiro/contas-receber/importar/page.tsx`, e o item no Importar ▾ do pagar
+     (`contas-pagar-view.tsx`, hoje só "Nota de compra (XML)").
 5. O Fluxo de caixa mensal igual ao do CA (item 7).
 6. O Vencimento original (decisão 1): SQL aditivo, gravar na primeira alteração de vencimento (editar, lote,
    renegociar) e o filtro no Extrato (`lancamentoPassa`).

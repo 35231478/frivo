@@ -16,7 +16,7 @@ const agora = new Date("2026-12-11T15:00:00Z");
 
 describe("abas e rota", () => {
   it("as abas do Field, na ordem; aba desconhecida cai na Geral", () => {
-    expect(ABAS_ORCAMENTO).toEqual(["geral", "itens", "anexos", "historico"]);
+    expect(ABAS_ORCAMENTO).toEqual(["geral", "itens", "anexos", "historico", "os", "cobranca"]);
     expect(lerAbaOrcamento("itens")).toBe("itens");
     expect(lerAbaOrcamento("xyz")).toBe("geral");
     expect(lerAbaOrcamento(undefined)).toBe("geral");

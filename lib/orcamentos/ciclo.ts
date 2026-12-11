@@ -243,6 +243,8 @@ export const ROTULO_EVENTO: Record<string, string> = {
   RECUSADO: "Recusado pelo cliente",
   STATUS: "Status alterado",
   OS_GERADA: "OS gerada",
+  // Parte 18d: o que a aprovação gerou sozinha (OS e cobrança) ou por que não gerou (lib/orcamentos/aprovado-server.ts)
+  APROVADO_AUTOMATICO: "Gerado na aprovação",
   FATURADO: "Faturado",
   // Leva G: preço que veio da tabela do cliente alterado por quem tem a permissão, com o motivo no detalhe
   PRECO_TABELA: "Preço de tabela alterado",

@@ -24,6 +24,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { APROVACAO_MANUAL } from "@/lib/orcamentos/aprovado";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_opcao_a_${process.pid}`;
@@ -101,6 +102,8 @@ describe.skipIf(!URL_PG)("Faturamento — Opção A ligada: P2 + P3 (PostgreSQL 
       { id: "e2", nome: "Antes (fluxo antigo)", cnpj: "98765432000110", email: "o@x.com" },
       { id: "e3", nome: "Depois (fluxo novo)", cnpj: "11222333000181", email: "d@x.com" },
     ] });
+    // A Opção A é o faturamento à mão: a geração na aprovação (18d) fica desligada nestas empresas
+    await prisma.configuracao.createMany({ data: ["e1", "e2", "e3"].map((empresaId) => ({ empresaId, ...APROVACAO_MANUAL })) });
     await prisma.usuario.createMany({ data: [
       { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x" },
       { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },

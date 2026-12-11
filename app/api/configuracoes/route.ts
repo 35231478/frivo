@@ -45,6 +45,9 @@ const configuracaoSchema = z.object({
   osExigirPrestacaoMaterial: z.boolean().optional(),
   // A25: o previsto da OS gerada do orçamento vem dele
   osPrevistoDoOrcamento: z.boolean().optional(),
+  // Orçamentos 18d: o aprovado gera sozinho a OS e a cobrança
+  aprovacaoGeraOs: z.boolean().optional(),
+  aprovacaoGeraCobranca: z.boolean().optional(),
   // App do colaborador (modo técnico) — por empresa
   appExibirDadosCliente: z.boolean().optional(),
   appExibirContatosCliente: z.boolean().optional(),

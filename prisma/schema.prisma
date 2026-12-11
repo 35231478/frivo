@@ -802,6 +802,12 @@ model Configuracao {
   /// A25: ao gerar a OS do orçamento, a quantidade prevista vem dele (lib/os/previsto-executado › previstoDoOrcamento).
   /// Desligado: a OS nasce sem previsto e o escritório digita, se quiser.
   osPrevistoDoOrcamento     Boolean @default(true) @map("os_previsto_do_orcamento")
+  /// Orçamentos 18d (lib/orcamentos/aprovado-server): o orçamento aprovado (escritório ou link) gera sozinho a OS.
+  /// Desligado: a OS sai pelo Gerar OS, como antes
+  aprovacaoGeraOs           Boolean @default(true) @map("aprovacao_gera_os")
+  /// Orçamentos 18d: o orçamento aprovado gera sozinho a cobrança (fatura avulsa + conta a receber, 100%).
+  /// Desligado: fatura pela OS ou em partes pelo Faturar, como antes
+  aprovacaoGeraCobranca     Boolean @default(true) @map("aprovacao_gera_cobranca")
 
   // ─────────────────────────────────────────────
   // App do colaborador (modo técnico) — o que o colaborador VÊ e PODE FAZER no app.

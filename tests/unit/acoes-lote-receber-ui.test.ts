@@ -110,12 +110,34 @@ describe("Ações em lote do receber (PR 7)", () => {
     await marcar(["cr1"]);
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map(txt)).toEqual([
-      "Download de cobrança", "Renegociar", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Cancelar",
+      "Download de cobrança", "Renegociar", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Editar", "Cancelar",
     ]);
     expect($("[data-barra-selecao] [data-abrir-renegociar]")).not.toBeNull();
     await clicar($("[data-acao-lote=cancelar]"));
     expect(txt($('[role="dialog"] h3'))).toBe("Cancelar — 1 conta");
     expect(txt($("[data-confirmar-lote]"))).toBe("Cancelar (1)");
+  });
+
+  it("Editar (o penúltimo, como no Conta Azul): com 1 marcada abre o Editar dela por cima do detalhe; com 2, fica apagado com o motivo", async () => {
+    await tela();
+    await marcar(["cr1", "cr4"]);
+    await clicar($("[data-acoes-lote]"));
+    const editar = $<HTMLButtonElement>("[data-acao-lote=editar]")!;
+    expect(editar.disabled).toBe(true);
+    expect(txt(editar.querySelector("[data-editar-motivo]"))).toBe("marque 1 conta");
+    await clicar(editar);
+    expect($("[data-menu-lote]")).not.toBeNull(); // não fez nada: o menu continua aberto
+    expect(window.location.search).not.toContain("painel=");
+    await clicar($("[data-acoes-lote]"));
+    await marcar(["cr4"]); // desmarca a CR-4: sobra a CR-1
+    await clicar($("[data-acoes-lote]"));
+    const so1 = $<HTMLButtonElement>("[data-acao-lote=editar]")!;
+    expect(so1.disabled).toBe(false);
+    expect(so1.querySelector("[data-editar-motivo]")).toBeNull();
+    await clicar(so1);
+    expect($("[data-menu-lote]")).toBeNull();
+    expect(window.location.search).toContain("conta=cr1&painel=editar");
+    window.history.replaceState({}, "", "/");
   });
 
   it("Download de cobrança: só as com boleto emitido (as outras contadas no resumo); baixa o PDF com os ids marcados; fechar não recarrega a lista", async () => {

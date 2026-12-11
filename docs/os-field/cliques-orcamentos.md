@@ -82,7 +82,7 @@ Compartilhar), com um orçamento vencido da empresa de demonstração.
 
 | Aba | Field | Frivo | Situação |
 |---|---|---|---|
-| Geral | Dados do orçamento à esquerda (Identificador, Nome, Situação, Data de expiração, Modelo, Descrição) e Dados do cliente à direita (Cliente, Localização, Moeda, Ordem de serviço) | Igual, com Criado por e o Vendedor (Trocar). Embaixo, do Frivo: "Documento do cliente", Gerar OS, Gerar obra, Faturar, Contas a receber, Contrato e Compras, cada um como antes. "Nasceu da vistoria" leva à OS de onde o orçamento veio | Ligado |
+| Geral | Dados do orçamento à esquerda (Identificador, Nome, Situação, Data de expiração, Modelo, Descrição) e Dados do cliente à direita (Cliente, Localização, Moeda, Ordem de serviço) | Igual, com Criado por e o Vendedor (Trocar). Embaixo, do Frivo: "Documento do cliente", Gerar obra, Contrato e Compras, cada um como antes (Gerar OS e Faturar foram para as abas Ordem de serviço e Cobrança, parte 18d). "Nasceu da vistoria" leva à OS de onde o orçamento veio | Ligado |
 | Itens (com o número) | Produtos, Serviços e Despesas | Por enquanto, o documento interno com as linhas (lápis por linha no rascunho). A tabela do Field vem na parte 18c | Em parte |
 | Anexos (com o número) | Arquivos do orçamento | Os anexos e as fotos da OS (Adicionar no rascunho) | Ligado |
 | Histórico | O que aconteceu | "Andamento da proposta": criado, enviado, visualizado, aprovado ou recusado ou vencido, e a linha do tempo dos eventos | Ligado |
@@ -94,10 +94,42 @@ Nada se edita até o Reabrir: o lápis e o Editar ficam apagados com o motivo, a
 documento e os anexos travam (também no servidor: a rota das opções recusa o vencido). O link do cliente já não aceita
 aprovar nem recusar, e o envio já era recusado.
 
+## Aprovado vira OS e cobrança (parte 18d)
+
+Operacional e financeiro num sistema só: aprovou, a OS e a conta a receber nascem sozinhas, sem digitar de novo.
+Prints: `prints/parte18d-os-1366.png`, `prints/parte18d-cobranca-1366.png`, `prints/parte18d-historico-1366.png`.
+
+| Clique | O que acontece | Situação |
+|---|---|---|
+| Cliente aprova no link (página pública) | Grava Aprovado, avisa o responsável e, no mesmo pedido, gera a OS (gerar-os-server) e a cobrança (faturar-server) | Ligado |
+| Aprovar pelo escritório (perm. aprovar) | Mesmo caminho; a resposta traz o que foi gerado | Ligado |
+| Aba **Ordem de serviço** (com o número) | As OS vinculadas, com link; o Gerar OS manual continua ali para mais uma OS | Ligado |
+| Aba **Cobrança** (com o número) | A medição e as contas a receber do orçamento; o Faturar manual continua ali | Ligado |
+| Histórico | Evento "Gerado na aprovação" com o resumo (ex.: "OS OS-1273 gerada · Cobrança MED-1 gerada") | Ligado |
+
+Regras:
+
+- A OS nasce **sem técnico e sem data**: cai na fila "Sem técnico" do escritório, que agenda como sempre.
+- Sem o módulo Ordens, não gera OS; sem o Financeiro, não cobra. O motivo vai para "Gerado na aprovação".
+- O que travar (pedido do cliente pendente, material de campo, já faturado) não impede a aprovação: fica anotado e o botão manual resolve depois.
+- Já existia OS ou cobrança: não duplica (as duas rotinas já eram idempotentes).
+- Proposta de contrato (PMOC) não gera nada sozinha: segue pelo contrato, como antes.
+- **Mudou:** antes aprovar não criava conta a receber (Opção A da P2). Agora cria, como pedido.
+- Cada passo tem a sua chave em Configurações › Operação › Preferências › "Quando o orçamento é aprovado"
+  (`aprovacao_gera_os` e `aprovacao_gera_cobranca`, SQL aditivo `prisma/sql/2027-05-30_aprovacao_gera_os_cobranca.sql`),
+  ligadas de fábrica. Quem fatura pela OS ou em partes (Faturar com percentual) desliga "Gerar a cobrança sozinho": a
+  OS continua nascendo e o Histórico anota "Desligado em Configurações. Use Faturar.".
+  Prints: `prints/parte18d-antes-configuracoes-1366.png` e `prints/parte18d-configuracoes-1366.png`.
+
+| Clique (Configurações) | O que acontece | Situação |
+|---|---|---|
+| Gerar a OS sozinho (liga/desliga) + Salvar preferências | Grava; a próxima aprovação segue a chave | Ligado |
+| Gerar a cobrança sozinho (liga/desliga) + Salvar preferências | Grava; desligada, a aprovação só gera a OS e anota o motivo (conferido: ORC-2417 → OS-1274, sem cobrança) | Ligado |
+
 ## Pendências
 
 1. ~~**Orçamento por cima da lista**~~ Feito (parte 18b).
-2. **Itens em Produtos, Serviços e Despesas**, com Desconto, Subtotal e Total.
+2. **Itens em Produtos, Serviços e Despesas**, com Desconto, Subtotal e Total (parte 18c). Despesas pede tabela nova (SQL aditivo em `prisma/sql`) e entrar nos totais, no documento e no faturar.
 3. ~~**Expirado travado**~~ Feito (parte 18b).
-4. **Aprovado vira OS e conta a receber sozinho** (gerar-os-server e faturar-server), as duas nas abas do orçamento.
+4. ~~**Aprovado vira OS e conta a receber sozinho**~~ Feito (parte 18d).
 5. **Etiquetas e Contratante**: os chips que faltam, com o cadastro (SQL aditivo).

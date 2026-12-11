@@ -258,6 +258,33 @@ existia). Testes: `tests/unit/financeiro-historico.test.ts` (regras), `tests/uni
 
 ---
 
+## Parte 6. Nova receita/despesa e Editar: "Descartar edições?" (print do CA de 11/12)
+
+No CA, o Esc no formulário do lançamento pergunta "Descartar edições?". O Parcelamento (À vista, 1x, 2x… até 48x)
+o Frivo já tinha, no mesmo lugar (Condição de pagamento).
+
+| O que se faz | Conta Azul | Frivo antes | Frivo agora |
+|---|---|---|---|
+| Esc com algo digitado | "Descartar edições?" | Nada | "Descartar edições?", com Continuar editando e Descartar |
+| Esc sem nada digitado | Sai | Nada | Sai (o mesmo do Voltar) |
+| Esc com um menu, lista, calendário ou janela aberta | Fecha só ela | Fecha só ela | Fecha só ela (não sai da tela) |
+| Voltar, ‹ do título, voltar do navegador ou link do menu, com algo digitado | Pergunta | "Sair sem salvar?" | "Descartar edições?" (o mesmo aviso, com o texto do CA) |
+| Descartar | Sai sem gravar | — | Sai para a tela de onde veio, sem gravar |
+| Continuar editando | Fica | — | Fica, com o que foi digitado |
+
+Vale na Nova receita, na Nova despesa e no Editar despesa (as páginas). As outras telas do Frivo continuam com
+"Sair sem salvar?". O Editar empilhado no detalhe (`?painel=editar`) não muda aqui: o Esc e o Voltar fecham o
+painel como antes.
+
+Conferido no servidor local (1366): Esc com a descrição digitada mostrou a pergunta; Continuar editando ficou com
+o texto; Voltar › Descartar foi para Contas a pagar; Esc sem nada digitado saiu; Esc com o menu do Salvar aberto só
+fechou o menu. Nenhum erro no console.
+
+Prints: `prints/antes-despesa-descartar-1366.png` e `prints/depois-despesa-descartar-1366.png`. Testes:
+`tests/unit/lancamento-descartar-ui.test.ts`.
+
+---
+
 ## Perguntas para o Edione (respondidas em 11/12)
 
 O Edione respondeu: valem as quatro sugestões, porque batem com as regras dele ("igual ao Conta Azul"; editar em lote
