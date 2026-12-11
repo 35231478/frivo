@@ -54,10 +54,12 @@ describe("tela da lista de clientes", () => {
   it("sem a coluna e o filtro de status financeiro; com \"Só inadimplentes\" e o aviso ao lado do nome", () => {
     expect(pagina).not.toContain('titulo: "Status financeiro"');
     expect(pagina).not.toContain('param="status"');
-    expect(pagina).toContain('<FiltroCheckUrl param="inadimplentes" rotulo="Só inadimplentes" />');
+    // Cadastros iguais ao Field: o filtro foi para a gaveta "Filtros" (components/clientes/topo-lista-clientes.tsx)
+    expect(fs.readFileSync(path.resolve(process.cwd(), "components/clientes/topo-lista-clientes.tsx"), "utf8")).toContain('opcao("inadimplentes", "1", "Só inadimplentes');
     expect(pagina).toContain("<SeloInadimplente />");
-    // Nada de ler todos os clientes para filtrar em memória
-    expect(pagina).not.toMatch(/select: \{ id: true \}, orderBy \}/);
+    // Nada de ler todos os clientes para filtrar em memória: só os ids, e só para ordenar pelas colunas de visita
+    expect(pagina.match(/select: \{ id: true \}, orderBy \}/g)?.length ?? 0).toBeLessThanOrEqual(1);
+    expect(pagina).toMatch(/if \(total && ehOrdemDeVisita\(ordem\.campo\)\) \{\n    const todos = await prisma\.cliente\.findMany\(\{ where, select: \{ id: true \}, orderBy \}\);/);
   });
   it("Locais (só os ativos), Telefone, CPF/CNPJ com copiar e OS com link", () => {
     expect(pagina).toContain('{ id: "unidades", titulo: "Locais"');
