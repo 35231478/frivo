@@ -81,7 +81,7 @@ PR do painel (parte C2). Prints: `prints/cadastros/c-antes-ficha-1366.png`, `c-d
 | Arquivar | Arquiva | Pergunta e arquiva: o cliente sai da lista e volta pelo filtro Arquivados; nada é apagado. Arquivado, o botão vira "Desarquivar". Arquivar com `clientes.excluir`, desarquivar com `clientes.editar` | Sim |
 | Abas | Geral, Atendimento, Modelos, Anexos (n), Campos customizados, Histórico | Geral, Atendimento, Anexos (n, também 0), Histórico e, do Frivo, Portal e Comunicação. **Modelos** e **Campos customizados** sem par | Sim |
 | Link antigo `?aba=enderecos` | — | Abre a Geral (os locais estão nela) | Sim |
-| Geral › Dados do cliente | Imagem (Trocar imagem, excluir), Etiquetas, Nome, CPF/CNPJ, Observações, editáveis ali | Imagem (Enviar, Trocar, Excluir gravam na hora), Nome, CPF/CNPJ e Observações. **Diferença:** no Field os campos se editam ali; no Frivo o lápis "Editar" abre o cadastro completo no mesmo painel (ele confere CNPJ, inscrição estadual e endereço juntos). Etiquetas: parte C4 | Sim |
+| Geral › Dados do cliente | Imagem (Trocar imagem, excluir), Etiquetas, Nome, CPF/CNPJ, Observações, editáveis ali | Imagem (Enviar, Trocar, Excluir gravam na hora), Nome, CPF/CNPJ e Observações. **Diferença:** no Field os campos se editam ali; no Frivo o lápis "Editar" abre o cadastro completo no mesmo painel (ele confere CNPJ, inscrição estadual e endereço juntos). Etiquetas: veja "Clientes: etiquetas" | Sim |
 | Geral › Dados da localização | Locais com Principal, endereço e lápis; Nova localização | Os locais (o mesmo gerenciador da antiga aba Locais): Principal, endereço, copiar, compartilhar, mapa, laudos, lápis e "Novo endereço" | Sim |
 | Contatos (coluna da direita) | "Contatos (n)", Adicionar contato, lista | "Contatos (n)", a lista e "Novo contato" (o gerenciador de sempre: principal, cargo, telefone, e-mail, inativar) | Sim |
 | Geral (só o Frivo) | — | Depois dos blocos do Field: Próxima manutenção (retorno programado) e os outros dados do cadastro (identificação, endereço principal, fiscal, comercial, cobrança, obras entregues) | Sim |
@@ -91,6 +91,22 @@ PR do painel (parte C2). Prints: `prints/cadastros/c-antes-ficha-1366.png`, `c-d
 | Histórico › gravar sem a tabela | — | Se o SQL ainda não rodou, o cadastro grava normalmente; só o histórico fica sem a linha | Sim |
 | Editar | — (edita ali) | Abre a edição no mesmo painel, com a lista por baixo; Salvar e Cancelar voltam à ficha no painel. Aberto por link direto, a edição esconde a ficha enquanto está aberta | Sim |
 | Novo cliente (do alto da lista) | Abre o cadastro | Abre no lugar da lista, sem painel | Sim |
+
+### Clientes: etiquetas (C4)
+
+PR das etiquetas. Prints: `prints/cadastros/etq-antes-geral-1366.png`, `etq-depois-geral-1366.png`,
+`etq-depois-gaveta-1366.png` e `etq-depois-filtro-1366.png`.
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Adicionar etiquetas | Botão acima do nome, na Geral | **Novo:** o mesmo botão, entre a imagem e o nome. Abre o campo com as etiquetas já usadas na empresa como sugestão; Enter (ou Adicionar) grava na hora. Repetida (maiúsculas e minúsculas contam igual) é ignorada; a grafia que a empresa já usa vale. Até 20 por cliente, 40 letras cada | Sim (`clientes-etiquetas`) |
+| Fechar o campo | — | Esc ou Fechar fecham o campo sem fechar o painel | Sim |
+| Tirar uma etiqueta | X da etiqueta | X da etiqueta: grava na hora | Sim |
+| Sem permissão de editar | — | Só mostra as etiquetas (sem botão nem X); sem etiqueta, nada aparece | Sim |
+| Histórico | De e para | Cada mudança entra no Histórico do cadastro: "Etiquetas", de e para | Sim |
+| Filtrar a lista | — | **Novo:** filtro "Etiqueta" na gaveta Filtrar, com as etiquetas da empresa (`?etiqueta=`, lembrado no dia); some quando a empresa não usa nenhuma | Sim |
+| Coluna | — | **Novo:** coluna "Etiquetas" em Colunas (desligada no padrão) | Sim |
+| Onde fica | — | Coluna `etiquetas` (texto[]) em `clientes`, com índice para o filtro (SQL aditivo `prisma/sql/2027-06-01_cliente_etiquetas.sql`); rotas `PUT /api/clientes/[id]/etiquetas` (Clientes › Editar) e `GET /api/clientes/etiquetas` (sugestões). **O SQL roda antes do merge**: o cliente é lido com todas as colunas | Sim |
 
 ## Equipamentos: a lista e o equipamento aberto
 
