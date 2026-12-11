@@ -5,6 +5,7 @@
  * emitem dois boletos — o segundo espera e encontra o boleto do primeiro.
  */
 import { prisma } from "@/lib/prisma";
+import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import { emitirBoletoInter, carregarConfigInter, alterarVencimentoBoletoInter, consultarBoletoInter, cancelarBoletoInter, type BoletoEmitido } from "@/lib/inter-api";
 import { codigosDaConsulta, faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
@@ -201,6 +202,7 @@ export async function alterarVencimentoDoBoleto(empresaId: string, contaId: stri
       data: {
         boletoVencimento: nova,
         dataVencimento: nova,
+        ...vencimentoOriginalAoTrocar(conta, nova),
         status: statusReceberPeloVencimento(conta.status, nova),
         ...(codigos?.linhaDigitavel ? { boletoLinhaDigitavel: codigos.linhaDigitavel } : {}),
         ...(codigos?.codigoBarras ? { boletoCodigoBarras: codigos.codigoBarras } : {}),

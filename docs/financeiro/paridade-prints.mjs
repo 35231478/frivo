@@ -77,6 +77,11 @@ const TELAS = {
   "extrato-filtros-todos": [{ nome: "extrato-filtros-todos", rota: "/financeiro/extrato", larguras: [1366],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "extrato-filtro-forma": [{ nome: "extrato-filtro-forma", rota: "/financeiro/extrato?forma=PIX", larguras: [1366] }],
+  // Vencimento original (decisão 1 do Edione, 12/12; só 1366): o 16º Mais filtros, e a lista de 01 a 10/12 por ele
+  // (antes: o parâmetro não existia e a lista vinha inteira; depois: só as contas com o vencimento original no período)
+  "extrato-venc-original-menu": [{ nome: "extrato-venc-original-menu", rota: "/financeiro/extrato", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
+  "extrato-venc-original": [{ nome: "extrato-venc-original", rota: "/financeiro/extrato?vencOrigDe=2026-12-01&vencOrigAte=2026-12-10", larguras: [1366] }],
   "extrato-colunas": [{ nome: "extrato-colunas", rota: "/financeiro/extrato", larguras: [1366],
     antes: (page) => colunasNovasDoExtrato(page, true),
     limpar: (page) => colunasNovasDoExtrato(page, false) }],

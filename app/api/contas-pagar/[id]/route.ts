@@ -3,6 +3,7 @@ import { motivoEdicaoConciliada, soCamposLivres } from "@/lib/financeiro/lancame
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import { contaPagarUpdateSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { recalcularContaPagar } from "@/lib/financeiro-server";
@@ -179,6 +180,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
           valorTotal: d.valorTotal,
           saldoRestante: d.valorTotal !== undefined ? Math.max(0, d.valorTotal - Number(existente.valorPago)) : undefined,
           dataVencimento: d.dataVencimento === undefined ? undefined : d.dataVencimento ? new Date(d.dataVencimento) : null,
+          ...vencimentoOriginalAoTrocar(existente, d.dataVencimento === undefined ? undefined : d.dataVencimento ? new Date(d.dataVencimento) : null),
         }),
         formaPagamento: d.formaPagamento === undefined ? undefined : d.formaPagamento || null,
         banco: d.banco === undefined ? undefined : d.banco || null,

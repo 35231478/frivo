@@ -103,8 +103,19 @@ item 4 do "Próximo passo".
    - A página `app/(dashboard)/financeiro/contas-receber/importar/page.tsx`, e o item no Importar ▾ do pagar
      (`contas-pagar-view.tsx`, hoje só "Nota de compra (XML)").
 5. O Fluxo de caixa mensal igual ao do CA (item 7).
-6. O Vencimento original (decisão 1): SQL aditivo, gravar na primeira alteração de vencimento (editar, lote,
-   renegociar) e o filtro no Extrato (`lancamentoPassa`).
+6. ✅ O Vencimento original (decisão 1). **SQL: `prisma/sql/2027-06-01_vencimento_original.sql`** (só ADD COLUMN
+   `vencimento_original` DATE em `contas_receber` e `contas_pagar`; rodar antes do merge).
+   - Grava o vencimento de antes da PRIMEIRA troca (`vencimentoOriginalAoTrocar`, `lib/financeiro/vencimento-original.ts`).
+     Vale para o Editar e o lápis do receber e do pagar (rotas PUT), o lote "Alterar vencimento", o "Alterar vencimento"
+     do boleto (`boleto-server`) e o "esta e as próximas" da despesa recorrente. As trocas seguintes não mexem nele.
+   - A renegociação cria contas novas (as antigas ficam canceladas): não é troca de vencimento. As contas de medição e
+     de contrato, que o sistema ajusta sozinho (`financeiro-server`), também não contam.
+   - O filtro é o 16º Mais filtros do Extrato (`vencOrigDe`/`vencOrigAte`, em `lancamentoPassa`). A conta que nunca
+     mudou vale pelo próprio vencimento.
+   - Para a varredura: os cards do Extrato são os totais do período e não acompanham nenhum dos Mais filtros. Conferir
+     no CA se os dele acompanham.
+   - Os Mais filtros do pagar já estavam na ordem do CA, com "Situação do agendamento" e "Vinculado a boleto", e com
+     teste (`lista-pagar-pg`, `relatorios-pagar-pg`). Não precisaram de PR.
 7. Os relatórios da decisão 2, um PR cada: DRE, Visão de caixa, Análise de inadimplentes, Manutenções e
    Cumprimento de prazos (catálogo em `lib/financeiro/relatorios.ts`, lista em `relatorios.md`).
 
@@ -114,10 +125,8 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 ### Extrato
 
-1. ✅ **Mais filtros: 15 dos 16 do CA**, em ordem alfabética como os dele. Falta só o **Vencimento original**, que
-   ficou como diferença aceita: o Frivo não guarda o vencimento de antes de uma alteração, e o filtro exigiria uma
-   coluna nova e um histórico. Se o Edione quiser, é SQL aditivo (`vencimento_original` no receber e no pagar,
-   gravado na primeira troca de vencimento), e o filtro entra em `lancamentoPassa`.
+1. ✅ **Mais filtros: os 16 do CA** (o Vencimento original entrou com a decisão 1; "Próximo passo" 6; antes
+   era diferença aceita, porque o Frivo não guardava o vencimento de antes de uma alteração).
    - Parte 1 (#762): **Baixa** (`baixaDe`/`baixaAte`: só as realizadas, pelo dia), **Valor em aberto**
      (`abertoMin`/`abertoMax`: só as em aberto) e **Valor pago/recebido** (`pagoMin`/`pagoMax`: só as realizadas). A
      transferência fica de fora dos três (`PARAMS_FAIXA_EXTRATO`).

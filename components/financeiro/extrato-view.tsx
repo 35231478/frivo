@@ -50,7 +50,7 @@ export interface FiltrosExtratoTela {
   /** Baixa (de / até), Valor em aberto e Valor pago/recebido (de / até): lib/financeiro/extrato (PARAMS_FAIXA_EXTRATO) */
   baixaDe?: string; baixaAte?: string; abertoMin?: string; abertoMax?: string; pagoMin?: string; pagoMax?: string;
   /** Os que olham a conta da linha (PARAMS_LANCAMENTO_EXTRATO): forma, origem, previsão, recorrência, agendamento, cadastro */
-  forma?: string; origem?: string; prevDe?: string; prevAte?: string; recorrencia?: string; agendamento?: string; cadDe?: string; cadAte?: string;
+  forma?: string; origem?: string; prevDe?: string; prevAte?: string; recorrencia?: string; agendamento?: string; cadDe?: string; cadAte?: string; vencOrigDe?: string; vencOrigAte?: string;
 }
 
 interface Opcao { id: string; nome: string; ativo: boolean }
@@ -248,7 +248,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   const comFiltro = Object.values(filtros).some((v) => !!v);
   // De / até de uma data (Baixa, Data de cadastro, Previsão) e de um valor (Valor em aberto, Valor pago/recebido),
   // cada ponta no seu parâmetro
-  const datas = (de: "baixaDe" | "cadDe" | "prevDe", ate: "baixaAte" | "cadAte" | "prevAte", rotulo: string) => (
+  const datas = (de: "baixaDe" | "cadDe" | "prevDe" | "vencOrigDe", ate: "baixaAte" | "cadAte" | "prevAte" | "vencOrigAte", rotulo: string) => (
     <div className="flex gap-2" data-filtro={de}>
       <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
       <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
@@ -370,6 +370,8 @@ function ExtratoTela(p: ExtratoViewProps) {
           ) },
           { id: "aberto", label: "Valor em aberto", params: ["abertoMin", "abertoMax"], render: () => valores("abertoMin", "abertoMax", "Valor em aberto") },
           { id: "pago", label: "Valor pago/recebido", params: ["pagoMin", "pagoMax"], render: () => valores("pagoMin", "pagoMax", "Valor pago/recebido") },
+          // O 16º do CA: o vencimento de antes da primeira troca (a conta que nunca mudou vale pelo próprio vencimento)
+          { id: "vencimento", label: "Vencimento original", params: ["vencOrigDe", "vencOrigAte"], render: () => datas("vencOrigDe", "vencOrigAte", "Vencimento original") },
         ]}
       />
 
