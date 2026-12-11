@@ -75,7 +75,8 @@ describe("vencido travado", () => {
     expect(AVISO_VENCIDO).toBe("Este orçamento expirou e não pode mais ser editado.");
     const p = ler("app/(dashboard)/orcamentos/[id]/page.tsx");
     expect(p).toContain("edicaoLinhas={vencido ? undefined");
-    expect(p).toContain("editavel={podeEditar && !vencido}");
+    // anexos: podeEditar já exige rascunho, e o vencido é sempre um enviado
+    expect(p).toContain("editavel={podeEditar}");
     expect(ler("app/api/orcamentos/[id]/opcoes-documento/route.ts")).toContain("travadoPorVencer(o)");
   });
 });

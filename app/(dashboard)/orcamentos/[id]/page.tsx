@@ -292,7 +292,7 @@ export default async function OrcamentoDetalhePage({
   const anexos = (
     <div className="card-padded" data-aba-conteudo="anexos">
       {ehProposta ? <p className="text-sm text-ink-muted">A proposta de contrato não tem anexos próprios.</p> : (
-        <AnexosProposta orcamentoId={orcamento.id} editavel={podeEditar && !vencido}
+        <AnexosProposta orcamentoId={orcamento.id} editavel={podeEditar}
           temOs={orcamento.ordensServico.length > 0 || !!orcamento.osOrigem} podeVerOs={podeVerOs} />
       )}
     </div>
