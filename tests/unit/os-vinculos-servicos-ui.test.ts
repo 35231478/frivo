@@ -131,13 +131,17 @@ describe("abas Serviços e Produtos (igual ao Field)", () => {
   it("Produtos: só os produtos; vazio, o zero e a frase do Field", async () => {
     await montarItens("PRODUTO");
     expect(txt($("[data-titulo-itens]"))).toBe("Produtos (1)");
+    // o nome do Field para o botão de Produtos
+    expect(txt($("[data-cabecalho-itens] [data-acao=adicionar-produto]"))).toBe("Registrar uso do produto");
     expect($$("[data-item-os]").map((i) => i.getAttribute("data-item-os"))).toEqual(["p1"]);
     expect(txt($("[data-rodape-itens]"))).toMatch(/Valor total dos produtos: R\$\s80,00/);
     act(() => root.unmount()); caixa.remove();
     await montarItens("SERVICO", ITENS.filter((i) => i.tipo === "PRODUTO"));
-    expect(txt($("[data-titulo-itens]"))).toBe("Serviços (0)");
+    // vazio como no Field: sem o cabeçalho; o 0, a frase e o botão no centro
+    expect($("[data-titulo-itens]")).toBeNull();
     expect(txt($("[data-itens-vazio]"))).toContain("0");
     expect(txt($("[data-itens-vazio]"))).toContain("Nenhum serviço adicionado.");
+    expect(txt($("[data-itens-vazio] [data-acao=adicionar-servico]"))).toBe("Adicionar serviço");
     expect($("[data-rodape-itens]")).toBeNull();
   });
 });

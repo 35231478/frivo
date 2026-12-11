@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PAGINAS_FIXAS_ORDENS, ROTA_LISTA_OS, ehIdDeOs, fecharPainelOs } from "@/lib/os/painel";
+import { PAGINAS_FIXAS_ORDENS, ROTA_LISTA_OS, ehIdDeOs, escFechaPainelOs, fecharPainelOs } from "@/lib/os/painel";
 import { valorCamada } from "@/lib/ui/camadas";
 
 const raiz = path.resolve(__dirname, "../..");
@@ -17,6 +17,12 @@ describe("o X do painel", () => {
     expect(fecharPainelOs("sobre-lista")).toBe("voltar");
     expect(fecharPainelOs("direto")).toBe("ir-para-lista");
     expect(ROTA_LISTA_OS).toBe("/ordens");
+  });
+  it("o Esc fecha como o X, só quando nada mais quer o Esc (campo, outra camada por cima, já tratado)", () => {
+    expect(escFechaPainelOs({ jaTratado: false, digitando: false, outrasCamadas: 0 })).toBe(true);
+    expect(escFechaPainelOs({ jaTratado: true, digitando: false, outrasCamadas: 0 })).toBe(false);
+    expect(escFechaPainelOs({ jaTratado: false, digitando: true, outrasCamadas: 0 })).toBe(false);
+    expect(escFechaPainelOs({ jaTratado: false, digitando: false, outrasCamadas: 1 })).toBe(false);
   });
 });
 
