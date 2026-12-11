@@ -102,9 +102,39 @@ const TELAS = {
   "competencia-importar": [{ nome: "competencia-importar", rota: "/financeiro/competencia", larguras: [1366, 390],
     antes: async (page) => { const m = page.locator("[data-importar]:visible"); if (await m.count()) { await m.first().click(); await page.waitForTimeout(600); } } }],
   "importar-do-extrato": [{ nome: "importar-do-extrato", rota: "/financeiro/contas-receber/importar?de=extrato", larguras: [1366, 390] }],
+  // Relatórios (docs/financeiro/relatorios.md): o Relatórios ▾ do Extrato e do Contas a receber (no celular, o menu do
+  // topo do receber), a página com os grupos fechados, dois grupos abertos com uma estrela, e a aba Favoritos
+  "extrato-relatorios": [{ nome: "extrato-relatorios", rota: "/financeiro/extrato", larguras: [1366, 390],
+    antes: async (page) => { await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(600); } }],
+  "receber-relatorios": [{ nome: "receber-relatorios", rota: "/financeiro/contas-receber", larguras: [1366, 390],
+    antes: async (page) => {
+      const gatilho = page.locator("[data-relatorios]:visible");
+      if (await gatilho.count()) await gatilho.first().click();
+      else await page.locator('[data-menu-topo-celular] button[aria-label="Mais opções"]').click();
+      await page.waitForTimeout(600);
+    } }],
+  relatorios: [{ nome: "relatorios", rota: "/financeiro/relatorios", larguras: [1366, 390] }],
+  "relatorios-abertos": [{ nome: "relatorios-abertos", rota: "/financeiro/relatorios", larguras: [1366, 390],
+    antes: async (page) => {
+      for (const g of ["fluxo-caixa", "analise-financeira"]) await page.locator(`[data-abrir-grupo="${g}"]`).click();
+      await favoritar(page, "fluxo-mensal");
+    } }],
+  "relatorios-favoritos": [{ nome: "relatorios-favoritos", rota: "/financeiro/relatorios", larguras: [1366, 390],
+    antes: async (page) => {
+      await page.locator('[data-abrir-grupo="fluxo-caixa"]').click();
+      await favoritar(page, "fluxo-mensal");
+      await page.locator('[data-aba="favoritos"]').click(); await page.waitForTimeout(500);
+    } }],
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
 };
+
+/** A estrela de um relatório marcada (sem desmarcar o que já estava: o favorito fica guardado para a pessoa) */
+async function favoritar(page, id) {
+  const estrela = page.locator(`[data-favoritar-relatorio="${id}"]`).first();
+  if ((await estrela.getAttribute("aria-pressed")) !== "true") await estrela.click();
+  await page.waitForTimeout(600);
+}
 
 /** Marca a primeira receita e a primeira despesa em aberto visíveis (a caixa de marcar da linha ou do cartão) */
 async function marcarAbertas(page) {

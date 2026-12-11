@@ -26,7 +26,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Printer, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Printer, RefreshCw, X } from "lucide-react";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
@@ -43,6 +43,7 @@ import {
   migrarPreferenciaReceber, valorAReceber,
 } from "@/lib/financeiro/lista-receber";
 import { TITULO_RELACAO, textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
+import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
 
@@ -358,8 +359,12 @@ function ContasReceberCorpo({
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
-                // O link baixa o PDF (a página fica); o clique fecha o menu
-                <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO}</ItemMenu></div>
+                // O link baixa o PDF (a página fica); o clique fecha o menu. Depois, a página dos relatórios, como no
+                // Conta Azul (a "Análise de inadimplentes" de lá, a primeira, o Frivo não tem)
+                <>
+                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO}</ItemMenu></div>
+                  <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                </>
               )}
             </MenuAcoes>
             {podeCobrar && (
@@ -378,6 +383,7 @@ function ContasReceberCorpo({
               {(f) => (
                 <>
                   <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO}</ItemMenu></div>
+                  <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeCobrar && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Importar por planilha</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
                   <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
