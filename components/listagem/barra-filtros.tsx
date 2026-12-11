@@ -100,6 +100,8 @@ export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca 
   const botaoLimpar = (
     <button
       type="button" onClick={limpar} disabled={!ativos && !temBusca && !escolhidos.length} data-limpar-filtros
+      // desabilitado, diz por quê (varredura da OS: nenhum botão apagado sem o motivo)
+      title={!ativos && !temBusca && !escolhidos.length ? "Nenhum filtro aplicado" : undefined}
       className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline"
     >
       <Trash2 className="w-4 h-4" aria-hidden /> Limpar filtros

@@ -9,6 +9,7 @@ import { OsOrcamentosVinculados } from "@/components/os/os-orcamentos-vinculados
 import { OsRelatorios } from "@/components/os/os-relatorios";
 import { FormulariosAba } from "@/components/os/ficha/formularios-aba";
 import { VinculosAba } from "@/components/os/ficha/vinculos-aba";
+import { MovimentacoesAba } from "@/components/os/ficha/movimentacoes-aba";
 import { vinculosDaOs } from "@/lib/os/ficha/vinculos-field";
 import { totalDeAnexos } from "@/lib/os/ficha/anexos-field";
 import { ComprasSecao } from "@/components/compras/compras-secao";
@@ -98,6 +99,12 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const [erroAcao, setErroAcao] = useState("");
   // Corrigir ou estornar um material do campo muda os destaques da conferência: o aviso relê
   const [versaoMateriais, setVersaoMateriais] = useState(0);
+  // Movimentações: os botões do alto ("Conferir materiais", "Solicitar compra") abrem o bloco deles (cada clique soma 1)
+  // os links antigos ?aba=materiais e ?aba=compras já chegam com o bloco deles aberto
+  const [abrirMateriais, setAbrirMateriais] = useState(abaInicial === "materiais" ? 1 : 0);
+  const [abrirCompra, setAbrirCompra] = useState(0);
+  const comprasAberto = abaInicial === "compras";
+  const rolarAte = (seletor: string) => setTimeout(() => document.querySelector(seletor)?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 50);
   // Parte 5c: o painel Conferir, no alto do atendimento (o botão do topo abre; aprovar ou o X fecha)
   const [conferindo, setConferindo] = useState(conferirInicial && osConcluida(initialOs));
   const conferirRef = useRef<HTMLElement>(null);
@@ -110,6 +117,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   // Loja de Módulos: a OS é do núcleo e continua inteira; o que é do Estoque (separar, reservar,
   // devolver) some quando a empresa não usa o módulo. O material consumido FICA: é custo da OS.
   const temEstoque = modulos.tem("estoque");
+  // Movimentações › Solicitar compra: a mesma porta do pedido de compra da OS (ComprasSecao e POST /api/pedidos-compra)
+  const podeSolicitarCompra = modulos.tem("compras") && (pode("compras", "gerenciar") || pode("ordens", "editar"));
   // Os valores (o cartão Valores): só para quem vê o financeiro
   const verValores = temFinanceiro && pode("financeiro", "visualizar");
   // QA-24: nos registros da abertura feita pelo cliente (QR, portal), o autor é quem pediu, não o gestor dono do registro
@@ -258,29 +267,36 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         </RecolhidoFrivo>
       </div>
     ),
+    // OS igual ao Field: "Orçamentos (n)" e "Adicionar orçamento"; sem nenhum, o vazio com o 0
     orcamentos: () => (
       <section data-secao-orcamentos>
-        <h3 className="section-title mb-3">Orçamentos do comercial</h3>
         <OsOrcamentosVinculados osId={os.id} clienteId={os.cliente.id} numeroOs={os.chamadoNumero ?? os.numero} vinculados={os.orcamentos ?? []} />
       </section>
     ),
     despesas: () => <DespesasCampoOs osId={os.id} />,
+    // OS igual ao Field: a lista das movimentações (Depósito/Inventário, busca, o vazio com o 0). Frivo: "Conferir
+    // materiais" e "Solicitar compra" no alto, cada um abrindo o seu bloco recolhido logo abaixo da lista
     movimentacoes: () => (
-      <div className="space-y-6">
-        {/* A conferência dos materiais desta OS (a regra da fila): aviso, destaques e aprovar */}
-        <ConferenciaMateriaisOs osId={os.id} versao={versaoMateriais} onAprovada={() => router.refresh()} />
-        {/* E4.1: o que já foi separado (parcial/total), por quem, e o gancho da prestação de contas */}
-        <OsSeparacao
-          osId={os.id} materiais={materiaisOs} resumo={separacao} podeSeparar={pode("estoque", "separar")} temEstoque={temEstoque}
-          produtosFora={produtosFora} onIrComercial={() => trocarAba("produtos")}
-          podeConsumir={pode("ordens", "editar") || pode("ordens", "concluir")} finalizada={os.status === "CONCLUIDA" || os.status === "CANCELADA" || !!os.fatura}
-          cancelada={os.status === "CANCELADA"} exigirPrestacao={!!os.exigirPrestacaoMaterial} onMudou={() => router.refresh()}
-        />
-        {/* App do técnico: o que foi lançado em campo (o escritório corrige ou estorna, com registro) */}
-        <MateriaisCampo osId={os.id} podeCorrigir={pode("ordens", "editar")} onMudou={() => { setVersaoMateriais((v) => v + 1); router.refresh(); }} />
-        <div className="border-t border-surface-linha pt-6" data-secao-compras>
-          <ComprasSecao ordemServicoId={os.id} />
-        </div>
+      <div className="space-y-4">
+        <MovimentacoesAba osId={os.id} versao={versaoMateriais}
+          conferir={pode("ordens", "conferirMateriais") ? () => { setAbrirMateriais((v) => v + 1); rolarAte("[data-recolhido=materiais-os]"); } : null}
+          solicitarCompra={podeSolicitarCompra ? () => { setAbrirCompra((v) => v + 1); rolarAte("[data-recolhido=compras-os]"); } : null} />
+        <RecolhidoFrivo titulo="Materiais da OS" resumo="Conferência, separação e o material lançado em campo" dados="materiais-os" abrirVez={abrirMateriais}>
+          {/* A conferência dos materiais desta OS (a regra da fila): aviso, destaques e aprovar */}
+          <ConferenciaMateriaisOs osId={os.id} versao={versaoMateriais} onAprovada={() => router.refresh()} />
+          {/* E4.1: o que já foi separado (parcial/total), por quem, e o gancho da prestação de contas */}
+          <OsSeparacao
+            osId={os.id} materiais={materiaisOs} resumo={separacao} podeSeparar={pode("estoque", "separar")} temEstoque={temEstoque}
+            produtosFora={produtosFora} onIrComercial={() => trocarAba("produtos")}
+            podeConsumir={pode("ordens", "editar") || pode("ordens", "concluir")} finalizada={os.status === "CONCLUIDA" || os.status === "CANCELADA" || !!os.fatura}
+            cancelada={os.status === "CANCELADA"} exigirPrestacao={!!os.exigirPrestacaoMaterial} onMudou={() => { setVersaoMateriais((v) => v + 1); router.refresh(); }}
+          />
+          {/* App do técnico: o que foi lançado em campo (o escritório corrige ou estorna, com registro) */}
+          <MateriaisCampo osId={os.id} podeCorrigir={pode("ordens", "editar")} onMudou={() => { setVersaoMateriais((v) => v + 1); router.refresh(); }} />
+        </RecolhidoFrivo>
+        <RecolhidoFrivo titulo="Compras" resumo="Os pedidos de compra de material desta OS" dados="compras-os" abrirVez={abrirCompra} abertoInicial={comprasAberto}>
+          <div data-secao-compras><ComprasSecao ordemServicoId={os.id} abrirNovo={abrirCompra} /></div>
+        </RecolhidoFrivo>
       </div>
     ),
     cobranca: () => (

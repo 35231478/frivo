@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Calculator, ExternalLink, Link2, X, Trash2 } from "lucide-react";
+import { Calculator, ExternalLink, Link2, Unlink, X } from "lucide-react";
 import { formatarData, formatarMoeda, cn, LABELS_STATUS_ORCAMENTO, CLASSE_STATUS_ORCAMENTO } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -87,7 +87,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
   }
 
   async function desvincular(orcamentoId: string, codigo: string) {
-    if (!(await confirmar({ mensagem: `Remover o orçamento ${codigo} desta OS?`, perigo: true, confirmarTexto: "Remover" }))) return;
+    if (!(await confirmar({ titulo: "Remover da OS?", mensagem: `O orçamento ${codigo} deixa de estar ligado a esta OS. Ele não é apagado: continua em Orçamentos.`, perigo: true, confirmarTexto: "Remover da OS" }))) return;
     setSalvando(orcamentoId); setErro("");
     try {
       const res = await fetch(`/api/ordens/${osId}/orcamentos?orcamentoId=${orcamentoId}`, {
@@ -104,37 +104,41 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
     }
   }
 
+  // Field: "Adicionar orçamento" abre o construtor do comercial numa gaveta, sem sair da OS (o orçamento já nasce ligado)
+  const adicionar = pode("orcamentos", "criar") && temOrcamentos ? (
+    <OsNovoOrcamento
+      osId={osId} numeroOs={numeroOs ?? "OS"} rotuloField
+      onCriado={(orc) => {
+        setVinculados((prev) => prev.some((v) => v.orcamento.id === orc.id) ? prev : [...prev, { id: `novo-${orc.id}`, orcamento: orc }]);
+        router.refresh();
+      }}
+    />
+  ) : null;
+  // Frivo: ligar um orçamento que já existe (do mesmo cliente, em rascunho ou enviado)
+  const vincularExistente = podeVincular ? (
+    <Button variant="outline" size="sm" onClick={() => setMostraVincular((v) => !v)} aria-expanded={mostraVincular} data-vincular-orcamento>
+      <Link2 className="w-4 h-4" /> Vincular existente
+    </Button>
+  ) : null;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-aba-orcamentos>
       {erro && <p className="text-sm text-atrasado bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-vinculo>{erro}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-ink-muted">
-          {vinculados.length === 0
-            ? "Nenhum orçamento vinculado a esta OS."
-            : `${vinculados.length} orçamento(s) vinculado(s).`}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {podeVincular && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setMostraVincular((v) => !v)}
-            >
-              <Link2 className="w-4 h-4" /> Vincular existente
-            </Button>
-          )}
-          {/* Construtor do comercial numa gaveta, sem sair da OS (orçamento já nasce vinculado) */}
-          {pode("orcamentos", "criar") && temOrcamentos && (
-            <OsNovoOrcamento
-              osId={osId} numeroOs={numeroOs ?? "OS"}
-              onCriado={(orc) => {
-                setVinculados((prev) => prev.some((v) => v.orcamento.id === orc.id) ? prev : [...prev, { id: `novo-${orc.id}`, orcamento: orc }]);
-                router.refresh();
-              }}
-            />
-          )}
+      {/* OS igual ao Field: "Orçamentos (n)" e "Adicionar orçamento" no alto (com a lista); sem nenhum, o vazio com o 0 */}
+      {vinculados.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2" data-cabecalho-orcamentos>
+          <h3 className="text-base font-semibold text-ink">Orçamentos ({vinculados.length})</h3>
+          <div className="flex flex-wrap items-center gap-2">{vincularExistente}{adicionar}</div>
         </div>
-      </div>
+      )}
+      {vinculados.length === 0 && !mostraVincular && (
+        <div className="flex flex-col items-center text-center gap-2 py-8" data-orcamentos-vazio>
+          <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
+          <p className="text-sm font-medium text-ink">Nenhum orçamento adicionado.</p>
+          <p className="text-xs text-ink-muted">Os orçamentos ligados a esta OS aparecem aqui.</p>
+          {(adicionar || vincularExistente) && <div className="mt-2 flex flex-wrap justify-center gap-2">{adicionar}{vincularExistente}</div>}
+        </div>
+      )}
 
       {mostraVincular && (
         <div className="border-2 border-primary-200 bg-primary-50/30 rounded-card p-4 space-y-3">
@@ -186,9 +190,9 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
       )}
 
       {vinculados.length > 0 && (
-        <div className="divide-y divide-surface-border">
+        <div className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden bg-white" data-lista-orcamentos>
           {vinculados.map((v) => (
-            <div key={v.id} className="flex items-center justify-between py-3 gap-3">
+            <div key={v.id} className="flex items-center justify-between px-3 py-2.5 gap-3" data-orcamento-os={v.orcamento.id}>
               <Link
                 href={`/orcamentos/${v.orcamento.id}`}
                 className="flex items-center gap-3 min-w-0 flex-1 hover:bg-surface-alt px-2 -mx-2 py-1 rounded-lg transition-colors"
@@ -217,9 +221,9 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
                 onClick={() => desvincular(v.orcamento.id, v.orcamento.codigo)}
                 disabled={salvando === v.orcamento.id}
                 className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded transition-colors disabled:opacity-50"
-                title="Remover da OS"
+                title="Remover da OS (o orçamento não é apagado)" aria-label={`Remover ${v.orcamento.codigo} da OS`} data-remover-orcamento-os
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Unlink className="w-3.5 h-3.5" />
               </button>}
             </div>
           ))}

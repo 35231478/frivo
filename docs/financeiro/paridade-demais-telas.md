@@ -18,15 +18,15 @@ Competência, quando o painel comum "Detalhe do lançamento" (`docs/financeiro/d
 Contas a receber) estiver no master. Esses dois **reusam** o painel; não nasce um segundo.
 
 Legenda da coluna "Ligado": ✅ funciona hoje · 🔧 liga neste trabalho (o PR está na coluna) · ⏳ espera o painel comum
-· ❓ pergunta para o Edione (no fim).
+· ❓ pergunta para o Edione (no fim; respondidas em 11/12).
 
 | Parte | Tela | PR | Situação |
 |---|---|---|---|
 | 5 | Histórico | PR 1 | Feito: a página nova |
 | 3 | Contas financeiras | PR 2 | Feito: a página da conta (Editar) e o acerto do saldo |
 | 4 | Categorias e Centros de custo | PR 3 | Feito: gaveta de editar e Centros de custo no Financeiro › Cadastros |
-| 1 | Extrato | PR 4 | ⏳ painel comum |
-| 2 | Visão de competência | PR 5 | ⏳ painel comum |
+| 1 | Extrato | PR 4 e 5 | Menu Ações, a regra da conciliada e o painel comum na receita; a despesa espera o painel do pagar |
+| 2 | Visão de competência | PR 5 | O clique da receita abre o painel comum; a despesa espera o painel do pagar |
 
 ---
 
@@ -42,21 +42,37 @@ Comprovante. Rodapé: Voltar e "Outras ações" (Emitir recibo).
 
 | Clique | CA | Frivo hoje | Ligado |
 |---|---|---|---|
-| Linha paga/recebida | Painel "Editar pagamento/recebimento" por cima da lista | Abre a despesa (página) ou a receita (gaveta do Contas a receber) | ⏳ PR 4: o painel comum |
-| Linha em aberto | Painel de detalhe do lançamento | Igual à linha paga | ⏳ PR 4 |
+| Linha paga/recebida | Painel "Editar pagamento/recebimento" por cima da lista | Receita: o painel comum "Detalhes da receita" por cima do extrato (`?conta=ID`; Esc, X e Voltar voltam para o extrato). Despesa: a página dela | ✅ receita (PR 5); despesa ⏳ painel do pagar (PR C do detalhe) |
+| Linha em aberto | Painel de detalhe do lançamento | Igual à linha paga | ✅ receita (PR 5); despesa ⏳ PR C |
 | Linha de transferência | Painel da transferência | Gaveta da transferência | ✅ |
-| Lápis de categoria, centro e descrição (no painel) | Edita só aquele campo, no lugar | Não existe (o Editar abre o formulário inteiro) | ⏳ PR 4, no painel comum |
-| Aviso "Desfazer a conciliação" (no painel) | Desfaz e libera a edição | Só pelo menu da linha | ⏳ PR 4 |
-| Outras ações › Emitir recibo (no painel) | Gera o recibo | O recibo existe no receber (impressão) | ⏳ PR 4 |
-| Ações › Editar lançamento | Abre o formulário | Abre a despesa/receita | ✅ (vira o painel no PR 4) |
-| Ações › Desfazer conciliação | Desfaz | Desfaz | ✅ |
-| Ações › Ver comprovante | Abre o comprovante da baixa | Não existe no menu (o comprovante está no detalhe) | ⏳ PR 4 |
-| Ações › Ver detalhes do lançamento | Abre o painel de detalhe | Não existe | ⏳ PR 4 |
-| Ações › Clonar lançamento | Abre a Nova com os dados copiados | Não existe | ⏳ PR 4 (o "Duplicar" do formulário comum) |
-| Ações › Excluir lançamento | Exclui com confirmação | Exclui/cancela com motivo | ✅ |
+| Lápis de categoria, centro e descrição (no painel) | Edita só aquele campo, no lugar | Os lápis do painel comum | ✅ receita (PR 5); despesa ⏳ PR C |
+| Aviso "Desfazer a conciliação" | Desfaz e libera a edição | No Editar da linha conciliada: o aviso e o botão "Desfazer a conciliação" (pede confirmação; depois o Editar volta a abrir o formulário inteiro) | ✅ PR 4 (no painel comum, quando ele entrar) |
+| Emitir recibo (no painel) | Gera o recibo | O "Emitir recibo" do painel comum | ✅ receita (PR 5) |
+| Ações › Editar lançamento | Abre o formulário; conciliado, só descrição e anexo | Abre o formulário da despesa (Editar) ou a receita (gaveta). **Conciliado:** janela com o aviso, só a Descrição e o link "Anexos do lançamento"; o servidor recusa (409) mudar outro campo, também pela API | ✅ PR 4 |
+| Ações › Desfazer conciliação | Desfaz | Desfaz, com confirmação; o item só aparece na linha conciliada | ✅ |
+| Ações › Ver comprovante | Abre o comprovante da baixa | Aparece quando o pagamento tem comprovante; abre o arquivo numa aba nova (só da empresa de quem pede). A receita não guarda comprovante na baixa, então o item não aparece nela | ✅ PR 4 |
+| Ações › Ver detalhes do lançamento | Abre o painel de detalhe | Abre o detalhe da despesa (página) ou a gaveta "Detalhes da receita" | ✅ PR 4 (vira o painel comum quando ele entrar) |
+| Ações › Clonar lançamento | Abre a Nova com os dados copiados | Abre a Nova despesa/receita já preenchida (contato, descrição, valor, categoria, centro, rateio, conta, vencimento); só grava ao Salvar | ✅ PR 4 |
+| Ações › Excluir lançamento | Exclui com confirmação | Exclui/cancela com motivo (o fluxo de sempre; a paga pede o estorno antes) | ✅ |
 | Nova ▾, Relatórios ▾, Exportar, Imprimir, Importar ▾ | Cada um faz o seu | Nova ▾, Relatórios ▾, Exportar e Imprimir funcionam; Importar fica na conta (Contas financeiras › Importar) | ✅ |
 | Período, Pesquisar, Conta, Mais filtros, Limpar filtros, cards | Filtram | Filtram | ✅ |
 | Seleção e Ações em lote | Lote | Lote (Excluir) | ✅ |
+
+**Feito no PR 4 (menu Ações da linha, sem esperar o painel).** O menu de receita e despesa tem os itens do CA, na
+mesma ordem: Editar lançamento, Desfazer conciliação (só na conciliada), Ver comprovante (só no pagamento com
+comprovante), Ver detalhes do lançamento, Clonar lançamento e Excluir lançamento. A regra da linha conciliada vale na
+tela e no servidor (`lib/financeiro/lancamento-conciliado.ts`): enquanto a baixa está conciliada com o extrato do
+banco, a despesa e a receita só trocam a descrição (os anexos ficam no detalhe da conta, que não mexe no valor). A
+despesa já paga, que antes não se editava, também troca a descrição quando está conciliada, como no CA. Testes:
+`tests/unit/extrato-acoes-linha.test.ts` e `tests/unit/extrato-acoes-linha-pg.test.ts` (PostgreSQL de verdade).
+
+| Antes (1366) | Depois (1366) |
+|---|---|
+| ![](prints/antes-extrato-acoes-1366.png) | ![](prints/depois-extrato-acoes-1366.png) |
+
+| Antes (390) | Depois (390) | Editar conciliado (1366) | Editar conciliado (390) |
+|---|---|---|---|
+| ![](prints/antes-extrato-acoes-390.png) | ![](prints/depois-extrato-acoes-390.png) | ![](prints/depois-extrato-conciliado-1366.png) | ![](prints/depois-extrato-conciliado-390.png) |
 
 ## Parte 2. Visão de competência
 
@@ -66,11 +82,25 @@ Comprovante. Rodapé: Voltar e "Outras ações" (Emitir recibo).
 
 | Clique | CA | Frivo hoje | Ligado |
 |---|---|---|---|
-| Linha de lançamento financeiro | Painel "Detalhes da despesa/receita" | Abre a despesa (página) ou a receita (gaveta) | ⏳ PR 5: o painel comum |
+| Linha de lançamento financeiro | Painel "Detalhes da despesa/receita" | Receita: o painel comum por cima da Competência (`?conta=ID`). Despesa: a página dela | ✅ receita (PR 5); despesa ⏳ PR C |
 | Linha de venda | Abre a venda | A linha que veio de OS, orçamento, medição ou contrato tem o link da origem no resumo | ✅ (o lugar natural do Frivo) |
 | Ações › Editar lançamento / Excluir lançamento | Formulário / exclusão | Igual | ✅ |
 | Nova ▾, Relatórios ▾, Exportar, Imprimir | Cada um faz o seu | Igual | ✅ |
-| Seleção: Editar lançamento(s), Excluir lançamento(s) | Lote | Excluir em lote | ✅; editar em lote ❓ (pergunta 3) |
+| Seleção: Editar lançamento(s), Excluir lançamento(s) | Lote | Excluir em lote | ✅; editar em lote fica para depois do financeiro 100% (decisão 3) |
+
+**Feito no PR 5 (o painel comum).** O clique numa receita do Extrato e da Competência (linha, cartão no celular,
+Ações › Ver detalhes e Editar lançamento) abre o painel "Detalhes da receita" do #731 por cima da lista, com o
+endereço `?conta=ID` como no Contas a receber: Esc, X, Voltar do painel e o Voltar do navegador fecham e deixam o
+extrato onde estava; Ctrl/⌘ + clique ainda abre em outra aba. É o mesmo componente (`DetalheContaReceber`), sem
+cópia. A despesa continua indo para a página dela até o painel do pagar (PR C do detalhe) entrar; aí é trocar o
+`receitaDaLinha` pelas duas listas. Antes, o clique saía do extrato para o Contas a receber.
+
+| Extrato (1366) | Extrato (390) | Competência (1366) | Competência (390) |
+|---|---|---|---|
+| ![](prints/depois-extrato-painel-1366.png) | ![](prints/depois-extrato-painel-390.png) | ![](prints/depois-competencia-painel-1366.png) | ![](prints/depois-competencia-painel-390.png) |
+
+**Achado na varredura (não é deste PR):** ao abrir a Competência e o Extrato no servidor local, o React avisa um erro de
+hidratação no cartão do celular (`ResumoLancamento`); acontece igual no master, sem estas mudanças.
 
 ## Parte 3. Contas financeiras (PR 2, feito)
 
@@ -107,7 +137,7 @@ nasce. Sem data de saldo inicial, o botão leva a "Informar saldo inicial". Sem 
 | Página › Ver movimentações e conciliação | — | — | Abre o detalhe da conta | ✅ (só o Frivo) |
 | Página › Voltar | Volta à lista | — | Volta à lista | ✅ |
 | Excluir (lista) | Exclui com confirmação | Igual; com movimento, Inativar | Igual (o mesmo código da página) | ✅ |
-| Automatizar / selo "Automação ativa: Open Finance" | Liga o extrato automático | Não existe (o Frivo importa OFX) | Igual | ❓ pergunta 2 |
+| Automatizar / selo "Automação ativa: Open Finance" | Liga o extrato automático | Não existe (o Frivo importa OFX) | Igual | Fora por decisão (2) |
 | Saldo atual, "(Em branco)", "Saldo de todas as contas" | — (o CA não mostra na lista) | Mostra | Igual | ✅ (só o Frivo; fica) |
 
 Cliques conferidos no navegador (empresa de demonstração): Editar saldo da conta grava e o saldo de hoje passa a
@@ -142,7 +172,7 @@ Configurações › Centros de custo continua (o mesmo cadastro). Sem SQL.
 | Abas Receita / Despesa | Trocam | Trocam (e "A classificar", só do Frivo) | Igual | ✅ |
 | Seta do grupo | Abre e fecha | Abre e fecha | Igual | ✅ |
 | ⊕ no grupo | Nova categoria dentro dele | Igual (janela) | Igual, na gaveta | ✅ |
-| ⊕ na subcategoria | Nova subcategoria dentro dela (3º nível) | Não existe: o plano do Frivo tem dois níveis | Igual | ❓ pergunta 4 |
+| ⊕ na subcategoria | Nova subcategoria dentro dela (3º nível) | Não existe: o plano do Frivo tem dois níveis | Igual | Fora por decisão (4) |
 | Lápis | Gaveta lateral | Janela no meio da tela | Gaveta lateral | ✅ |
 | Gaveta › Cancelar / Salvar | Fecha / grava | (janela) | Fecha / grava; Enter grava; com mudança, pergunta antes de fechar | ✅ |
 | Lixeira (subcategoria) | Exclui | Exclui; com uso, inativa | Igual | ✅ |
@@ -201,9 +231,10 @@ existia). Testes: `tests/unit/financeiro-historico.test.ts` (regras), `tests/uni
 
 ---
 
-## Perguntas para o Edione
+## Perguntas para o Edione (respondidas em 11/12)
 
-Cada uma com a sugestão; até a resposta, vale a sugestão.
+O Edione respondeu: valem as quatro sugestões, porque batem com as regras dele ("igual ao Conta Azul"; editar em lote
+fica para depois do financeiro 100%).
 
 1. **"Editar saldo da conta"** (Contas financeiras › Ações). O Frivo não cria lançamento de ajuste sozinho. Sugestão:
    a pessoa informa o saldo de hoje do banco e o Frivo acerta o **saldo inicial** pela diferença, mostrando antes o
@@ -214,3 +245,7 @@ Cada uma com a sugestão; até a resposta, vale a sugestão.
    na Competência fica só Excluir.
 4. **Terceiro nível de categoria** (⊕ na subcategoria). Sugestão: o plano fica em dois níveis (grupo e categoria),
    como os relatórios do Frivo já somam; sem ⊕ na categoria.
+
+**Decisões (11/12).** 1: o saldo inicial é acertado pela diferença, sem lançamento de ajuste (feito no PR 2). 2: sem
+extrato automático e sem o botão "Automatizar" até haver o contrato. 3: na Competência o lote é só Excluir; editar em
+lote volta depois do financeiro 100%. 4: o plano de categorias fica em dois níveis.

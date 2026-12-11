@@ -21,13 +21,16 @@ interface PedidoLinha {
  * Compras dentro da OS / do orçamento: solicitar material e, na lista, abrir cada pedido ALI MESMO
  * (editar, baixar/enviar o PC ao fornecedor, histórico) — sem trocar de tela.
  */
-export function ComprasSecao({ ordemServicoId, orcamentoId, projetoId, versaoExterna = 0, onMudou }: {
+export function ComprasSecao({ ordemServicoId, orcamentoId, projetoId, versaoExterna = 0, onMudou, abrirNovo = 0 }: {
   ordemServicoId?: string; orcamentoId?: string;
   /** Projetos O-3: os pedidos da obra (aba Materiais); `versaoExterna` recarrega a lista e `onMudou` avisa a aba */
   projetoId?: string; versaoExterna?: number; onMudou?: () => void;
+  /** OS › Movimentações: o "Solicitar compra" do alto da aba abre o pedido novo aqui (cada clique soma 1) */
+  abrirNovo?: number;
 }) {
   const [pedidos, setPedidos] = useState<PedidoLinha[]>([]);
   const [novo, setNovo] = useState(false);
+  useEffect(() => { if (abrirNovo) setNovo(true); }, [abrirNovo]);
   const [aberto, setAberto] = useState<string | null>(null);
   const [detalhe, setDetalhe] = useState<Record<string, PedidoTela>>({});
   const [erroAbrir, setErroAbrir] = useState("");

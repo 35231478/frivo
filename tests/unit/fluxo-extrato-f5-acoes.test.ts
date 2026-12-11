@@ -86,10 +86,10 @@ describe("F5: ações em lote, na ordem do Conta Azul", () => {
 });
 
 describe("F5: ações da linha", () => {
-  it("receita e despesa: Editar e Excluir, com a permissão da lista; transferência e saldo inicial não", () => {
+  it("receita e despesa: as ações do Conta Azul, com a permissão da lista; transferência e saldo inicial não", () => {
     const tudo = { receber: true, pagar: true };
-    expect(acoesDaLinha("ar-1", tudo)).toEqual(["editar", "excluir"]);
-    expect(acoesDaLinha("p-1", tudo)).toEqual(["editar", "excluir"]);
+    expect(acoesDaLinha("ar-1", tudo)).toEqual(["editar", "detalhes", "clonar", "excluir"]);
+    expect(acoesDaLinha("p-1", tudo)).toEqual(["editar", "detalhes", "clonar", "excluir"]);
     expect(acoesDaLinha("r-1", { receber: false, pagar: true })).toEqual([]);
     expect(acoesDaLinha("ap-1", { receber: true, pagar: false })).toEqual([]);
     expect(acoesDaLinha("ts-1", tudo)).toEqual([]);
