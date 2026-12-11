@@ -140,7 +140,6 @@ const data = (d: string | null | undefined) => (d ? formatarData(d) : "—");
 const GATILHO = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-sm font-semibold text-acento bg-acento-claro hover:bg-acento-claro/70 whitespace-nowrap";
 const GATILHO_RODAPE = "inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap";
 const BOTAO_SECAO = "inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold text-white bg-acento hover:bg-acento-hover";
-const linhaMenu = "whitespace-nowrap text-left";
 
 type Secao = "observacoes" | "anexos" | "categorias" | "parcelas" | "renegociacao" | "faturas" | "itens" | "documentos" | "historico";
 
@@ -274,17 +273,17 @@ function Rodape({ d, acoes, onFechar, onAbrirConta, abrirSecao }: {
       <Button variant="secondary" onClick={onFechar} data-detalhes-voltar>Voltar</Button>
       <div className="flex flex-wrap items-center justify-end gap-2" data-acoes-detalhes>
         {ehParcela ? (
-          <MenuAcoes rotulo="Outras ações" largura="w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes": "" }}
+          <MenuAcoes rotulo="Outras ações" largura="min-w-64" classeGatilho={GATILHO_RODAPE} dadosGatilho={{ "data-outras-acoes": "" }}
             gatilho={<>Outras ações <ChevronDown className="w-4 h-4" /></>}>
             {(f) => (
               <>
                 <p role="presentation" className="px-3 pt-2 pb-1 text-xs font-semibold text-acento" data-grupo-menu="parcela">Ações da parcela</p>
-                <ItemMenu icone={Paperclip} onClick={() => { f(); abrirSecao("anexos", true); }} id="adicionar-anexos" className={linhaMenu}>Adicionar anexos</ItemMenu>
-                <ItemMenu icone={StickyNote} onClick={() => { f(); abrirSecao("observacoes", true); }} id="adicionar-observacao" className={linhaMenu}>Adicionar observação</ItemMenu>
+                <ItemMenu icone={Paperclip} onClick={() => { f(); abrirSecao("anexos", true); }} id="adicionar-anexos">Adicionar anexos</ItemMenu>
+                <ItemMenu icone={StickyNote} onClick={() => { f(); abrirSecao("observacoes", true); }} id="adicionar-observacao">Adicionar observação</ItemMenu>
                 <p role="presentation" className="px-3 pt-3 pb-1 text-xs font-semibold text-acento" data-grupo-menu="outras">Outras ações</p>
-                <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(d.lancamentoId!); }} id="visualizar-lancamento" className={linhaMenu}>Visualizar lançamento</ItemMenu>
+                <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(d.lancamentoId!); }} id="visualizar-lancamento">Visualizar lançamento</ItemMenu>
                 {/* O lançamento parcelado não se edita no Frivo (o servidor recusa: "edite as parcelas"); o que se edita é a parcela */}
-                <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar-parcela" className={linhaMenu}>Editar parcela</ItemMenu>
+                <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar-parcela">Editar parcela</ItemMenu>
               </>
             )}
           </MenuAcoes>
@@ -602,7 +601,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
     </button>
   ) : null;
   const menu = (linha: string, itens: (f: () => void) => ReactNode) => (
-    <MenuAcoes rotulo="Ações" largura="w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
+    <MenuAcoes rotulo="Ações" largura="min-w-72" classeGatilho={GATILHO} dadosGatilho={{ "data-acoes-linha": linha }} gatilho={<>Ações <ChevronDown className="w-3.5 h-3.5" /></>}>
       {itens}
     </MenuAcoes>
   );
@@ -617,7 +616,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
         valor: p.valor, juros: 0, desconto: 0, situacao: { rotulo: svp.label, classe: svp.classe, detalhe: `Parcela ${rotuloNoConjunto(p.parcelaNumero, p.parcelaTotal)}` },
         dados: { "data-linha-parcela": p.id },
         acoes: menu(`parcela-${p.id}`, (f) => (
-          <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(p.id); }} id="ver-parcela" className={linhaMenu}>Ver detalhes da parcela</ItemMenu>
+          <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(p.id); }} id="ver-parcela">Ver detalhes da parcela</ItemMenu>
         )),
       });
     }
@@ -638,9 +637,9 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
       dados: { "data-recebimento": r.id, ...(estornado ? { "data-estornado": "" } : {}) },
       acoes: estornado ? null : menu(r.id, (f) => (
         <>
-          {temBoleto && <ItemMenu icone={FileText} onClick={() => { f(); abrir("boletoEmitido"); }} id="acessar-cobranca" className={linhaMenu}>Acessar cobrança</ItemMenu>}
-          <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar", { recebimentoId: r.id }); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar" className={linhaMenu}>Estornar recebimento</ItemMenu>
-          <ItemMenu icone={Receipt} href={hrefRecibo(d.id)} novaAba desabilitado={!!regras.naoRecibo} motivo={regras.naoRecibo} id="recibo" className={linhaMenu}>Emitir recibo</ItemMenu>
+          {temBoleto && <ItemMenu icone={FileText} onClick={() => { f(); abrir("boletoEmitido"); }} id="acessar-cobranca">Acessar cobrança</ItemMenu>}
+          <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar", { recebimentoId: r.id }); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>
+          <ItemMenu icone={Receipt} href={hrefRecibo(d.id)} novaAba desabilitado={!!regras.naoRecibo} motivo={regras.naoRecibo} id="recibo">Emitir recibo</ItemMenu>
         </>
       )),
     });
@@ -654,9 +653,9 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
       boleto: icone,
       acoes: menu("baixa-antiga", (f) => (
         <>
-          {temBoleto && <ItemMenu icone={FileText} onClick={() => { f(); abrir("boletoEmitido"); }} id="acessar-cobranca" className={linhaMenu}>Acessar cobrança</ItemMenu>}
-          <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar" className={linhaMenu}>Estornar recebimento</ItemMenu>
-          <ItemMenu icone={Receipt} href={hrefRecibo(d.id)} novaAba desabilitado={!!regras.naoRecibo} motivo={regras.naoRecibo} id="recibo" className={linhaMenu}>Emitir recibo</ItemMenu>
+          {temBoleto && <ItemMenu icone={FileText} onClick={() => { f(); abrir("boletoEmitido"); }} id="acessar-cobranca">Acessar cobrança</ItemMenu>}
+          <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>
+          <ItemMenu icone={Receipt} href={hrefRecibo(d.id)} novaAba desabilitado={!!regras.naoRecibo} motivo={regras.naoRecibo} id="recibo">Emitir recibo</ItemMenu>
         </>
       )),
     });
@@ -671,22 +670,22 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
       boleto: emitido ? icone : null, dados: { "data-linha-aberta": "" },
       acoes: menu("em-aberto", (f) => (
         <>
-          <ItemMenu icone={FileText} onClick={() => { f(); abrirBoleto(); }} id="cobranca" className={linhaMenu}>{emitido ? "Acessar cobrança" : "Gerar cobrança"}</ItemMenu>
-          <ItemMenu icone={CheckCircle2} onClick={() => { f(); abrir("receber"); }} desabilitado={!!regras.naoReceber} motivo={regras.naoReceber} id="receber" className={linhaMenu}>Informar recebimento</ItemMenu>
-          <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar" className={linhaMenu}>Editar</ItemMenu>
-          <ItemMenu icone={TrendingDown} onClick={() => { f(); abrir("perda"); }} desabilitado={!!regras.naoPerda} motivo={regras.naoPerda} id="perda" className={linhaMenu}>Marcar como perda</ItemMenu>
-          <ItemMenu icone={Handshake} onClick={() => { f(); abrir("renegociar"); }} desabilitado={!!regras.naoRenegociar} motivo={regras.naoRenegociar} id="renegociar" className={linhaMenu}>Renegociar</ItemMenu>
+          <ItemMenu icone={FileText} onClick={() => { f(); abrirBoleto(); }} id="cobranca">{emitido ? "Acessar cobrança" : "Gerar cobrança"}</ItemMenu>
+          <ItemMenu icone={CheckCircle2} onClick={() => { f(); abrir("receber"); }} desabilitado={!!regras.naoReceber} motivo={regras.naoReceber} id="receber">Informar recebimento</ItemMenu>
+          <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">Editar</ItemMenu>
+          <ItemMenu icone={TrendingDown} onClick={() => { f(); abrir("perda"); }} desabilitado={!!regras.naoPerda} motivo={regras.naoPerda} id="perda">Marcar como perda</ItemMenu>
+          <ItemMenu icone={Handshake} onClick={() => { f(); abrir("renegociar"); }} desabilitado={!!regras.naoRenegociar} motivo={regras.naoRenegociar} id="renegociar">Renegociar</ItemMenu>
           <SeparadorMenu />
-          {emitido && <ItemMenu icone={Download} onClick={() => { f(); void baixarPdfBoleto(); }} id="boleto-pdf" className={linhaMenu}>Download do boleto</ItemMenu>}
-          {emitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); void conferirNoBanco(); }} id="boleto-conferir" className={linhaMenu}>Conferir boleto no banco</ItemMenu>}
-          {conta.whatsapp && <ItemMenu icone={MessageSquare} onClick={() => { f(); abrir("whatsapp"); }} id="cobrar-whatsapp" className={linhaMenu}>Enviar cobrança por WhatsApp</ItemMenu>}
-          {conta.email && <ItemMenu icone={Mail} onClick={() => { f(); abrir("email"); }} id="cobrar-email" className={linhaMenu}>Enviar cobrança por e-mail</ItemMenu>}
-          <ItemMenu icone={Split} onClick={() => { f(); abrir("parcelar"); }} desabilitado={!!regras.naoParcelar} motivo={regras.naoParcelar} id="parcelar" className={linhaMenu}>Parcelar</ItemMenu>
+          {emitido && <ItemMenu icone={Download} onClick={() => { f(); void baixarPdfBoleto(); }} id="boleto-pdf">Download do boleto</ItemMenu>}
+          {emitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); void conferirNoBanco(); }} id="boleto-conferir">Conferir boleto no banco</ItemMenu>}
+          {conta.whatsapp && <ItemMenu icone={MessageSquare} onClick={() => { f(); abrir("whatsapp"); }} id="cobrar-whatsapp">Enviar cobrança por WhatsApp</ItemMenu>}
+          {conta.email && <ItemMenu icone={Mail} onClick={() => { f(); abrir("email"); }} id="cobrar-email">Enviar cobrança por e-mail</ItemMenu>}
+          <ItemMenu icone={Split} onClick={() => { f(); abrir("parcelar"); }} desabilitado={!!regras.naoParcelar} motivo={regras.naoParcelar} id="parcelar">Parcelar</ItemMenu>
           {regras.podeDesfazer && (
-            <ItemMenu icone={Unlink} onClick={() => { f(); abrir("desfazerReneg"); }} desabilitado={!regras.podePerdas} motivo={regras.podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao" className={linhaMenu}>Desfazer renegociação</ItemMenu>
+            <ItemMenu icone={Unlink} onClick={() => { f(); abrir("desfazerReneg"); }} desabilitado={!regras.podePerdas} motivo={regras.podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao">Desfazer renegociação</ItemMenu>
           )}
-          <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!regras.naoCancelar} motivo={regras.naoCancelar} perigo id="cancelar" className={linhaMenu}>Cancelar cobrança</ItemMenu>
-          <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!regras.naoExcluir} motivo={regras.naoExcluir} perigo id="excluir" className={linhaMenu}>{d.lancamentoId ? "Excluir parcela" : "Excluir"}</ItemMenu>
+          <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!regras.naoCancelar} motivo={regras.naoCancelar} perigo id="cancelar">Cancelar cobrança</ItemMenu>
+          <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!regras.naoExcluir} motivo={regras.naoExcluir} perigo id="excluir">{d.lancamentoId ? "Excluir parcela" : "Excluir"}</ItemMenu>
         </>
       )),
     });
@@ -698,7 +697,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
       id: "perda", vencimento: data(d.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta, valor: d.perda?.valor ?? d.valorPerda ?? 0, juros: 0, desconto: 0,
       situacao: { rotulo: sv.label, classe: sv.classe, detalhe: d.perda?.em ? `em ${formatarData(d.perda.em)}` : undefined },
       acoes: menu("perda", (f) => (
-        <ItemMenu icone={RotateCcw} onClick={() => { f(); abrir("reverterPerda"); }} desabilitado={!regras.podePerdas} motivo={regras.podePerdas ? null : SEM_PERMISSAO_PERDAS} id="reverter-perda" className={linhaMenu}>Reverter perda</ItemMenu>
+        <ItemMenu icone={RotateCcw} onClick={() => { f(); abrir("reverterPerda"); }} desabilitado={!regras.podePerdas} motivo={regras.podePerdas ? null : SEM_PERMISSAO_PERDAS} id="reverter-perda">Reverter perda</ItemMenu>
       )),
     });
   }
@@ -709,7 +708,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
       valor: Math.max(0, Math.round((d.valor - (d.valorRecebido ?? 0)) * 100) / 100), juros: 0, desconto: 0,
       situacao: { rotulo: sv.label, classe: sv.classe, detalhe: d.renegociadaEm ? `em ${d.renegociadaEm.numero}` : undefined },
       acoes: d.renegociadaEm ? menu("renegociada", (f) => (
-        <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(d.renegociadaEm!.id); }} id="ver-renegociacao" className={linhaMenu}>Ver renegociação</ItemMenu>
+        <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(d.renegociadaEm!.id); }} id="ver-renegociacao">Ver renegociação</ItemMenu>
       )) : null,
     });
   }
@@ -719,7 +718,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
       id: "cancelada", vencimento: data(d.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta, valor: d.valor, juros: 0, desconto: 0,
       situacao: { rotulo: sv.label, classe: sv.classe, detalhe: d.canceladaEm ? `em ${formatarData(d.canceladaEm)}` : undefined },
       acoes: menu("cancelada", (f) => (
-        <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!regras.naoExcluir} motivo={regras.naoExcluir} perigo id="excluir" className={linhaMenu}>{d.lancamentoId ? "Excluir parcela" : "Excluir"}</ItemMenu>
+        <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!regras.naoExcluir} motivo={regras.naoExcluir} perigo id="excluir">{d.lancamentoId ? "Excluir parcela" : "Excluir"}</ItemMenu>
       )),
     });
   }

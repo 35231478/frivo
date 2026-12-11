@@ -132,6 +132,8 @@ export interface RelatorioOsDados {
   local: { nome: string; endereco: string } | null;
   equipe: { atividade: string; tecnicos: string | null; veiculo: string | null }[];
   resultado: { texto: string; atendidos: number; totalEquipamentos: number; atividades: number; concluidas: number };
+  /** OS igual ao Field (parte 7): o Resumo da OS (o da IA ou o escrito à mão), no alto, junto do Resumo */
+  resumoOs?: string | null;
   /** A25: "Previstos 16, vinculados 15" (null = sem previsto na OS, ou o previsto bate com os vinculados) */
   previstoVinculado: { previsto: number; vinculados: number; aviso: string } | null;
   equipamentos: BlocoEquipamento[];
@@ -207,6 +209,8 @@ type AdicionalEntrada = {
 };
 export interface OsParaRelatorio {
   numero: string; status: string; descricao: string; observacoes: string | null;
+  /** Parte 7: o Resumo da OS (ausente em quem monta o relatório sem carregá-lo) */
+  resumo?: string | null;
   criadoEm: Date; dataInicio: Date | null; dataConclusao: Date | null; previsaoConclusao: Date | null;
   /** A25: quantos equipamentos a OS deve atender (ausente em quem monta o relatório sem carregá-lo) */
   quantidadePrevista?: number | null;
@@ -510,6 +514,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     } : null,
     equipe,
     resultado: { texto, atendidos: blocos.length, totalEquipamentos: total, atividades: ativs.length, concluidas },
+    resumoOs: os.resumo?.trim() || null,
     previstoVinculado: avisoPrevisto && os.quantidadePrevista != null ? { previsto: os.quantidadePrevista, vinculados, aviso: avisoPrevisto } : null,
     equipamentos: blocos,
     naoAtendidos,

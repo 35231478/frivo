@@ -59,8 +59,10 @@ export const ATIVIDADES_MAX = 20;
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "" }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
+  /** OS igual ao Field (parte 7): a atividade nova já vem com o Tipo de OS da OS */
+  tipoOsPadrao?: string;
   novaNoTopo?: boolean; cabecalho?: (botaoNova: ReactNode) => ReactNode; antesDaLista?: ReactNode;
   /**
    * Ficha da OS (parte 2): o atendimento da visita (equipamentos, relato, checklist, fotos, adicionais, relatório) no
@@ -101,7 +103,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   /** RP2: a atividade que pergunta a próxima manutenção antes de concluir */
   const [concluirComRetorno, setConcluirComRetorno] = useState<{ atividadeId: string; oferta: OfertaRetorno } | null>(null);
   const [concluindoRetorno, setConcluindoRetorno] = useState(false);
-  const [form, setForm] = useState({ titulo: "", tipoOsId: "", dataAgendada: "", prazo: "", duracaoMin: "", observacao: "" });
+  const [form, setForm] = useState({ titulo: "", tipoOsId: tipoOsPadrao, dataAgendada: "", prazo: "", duracaoMin: "", observacao: "" });
   // Quem executa (equipe e/ou colaboradores; responsável = tecnicoId) + veículo da atividade
   const opcoesExecucao = useOpcoesExecucao();
   const [tecnicosNova, setTecnicosNova] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
@@ -233,7 +235,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         return;
       }
       setAtividades((p) => [...p, d]);
-      setForm({ titulo: "", tipoOsId: "", dataAgendada: "", prazo: "", duracaoMin: "", observacao: "" });
+      setForm({ titulo: "", tipoOsId: tipoOsPadrao, dataAgendada: "", prazo: "", duracaoMin: "", observacao: "" });
       setTecnicosNova(VALOR_EXECUCAO_VAZIO);
       setFaltaExecutor(false);
       setMostraForm(false);

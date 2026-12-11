@@ -1,0 +1,89 @@
+// Prints da paridade das demais telas do financeiro (docs/financeiro/paridade-demais-telas.md), na empresa de
+// demonstração, em 1366 e 390. Só contra um servidor local (o banco é o da demonstração, nunca a produção).
+//
+//   node docs/financeiro/paridade-prints.mjs <prefixo> <tela>[,<tela>...]
+//   ex.: node docs/financeiro/paridade-prints.mjs antes historico,contas
+//
+// E2E_BASE_URL (padrão http://localhost:3300), E2E_ADMIN e E2E_SENHA (a gestora da demonstração).
+import { createRequire } from "node:module";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// O Playwright do computador (require resolve também a pasta global; E2E_PLAYWRIGHT_DIR aponta outra)
+const exigir = createRequire(import.meta.url);
+const { chromium } = exigir(process.env.E2E_PLAYWRIGHT_DIR ? join(process.env.E2E_PLAYWRIGHT_DIR, "playwright") : "playwright");
+
+const URL_BASE = process.env.E2E_BASE_URL ?? "http://localhost:3300";
+if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(URL_BASE)) throw new Error("Só contra um servidor local.");
+const QUEM = { email: process.env.E2E_ADMIN ?? "marina@polarclima.exemplo", senha: process.env.E2E_SENHA ?? "demo-prints-polar" };
+const PASTA = join(dirname(fileURLToPath(import.meta.url)), "prints");
+mkdirSync(PASTA, { recursive: true });
+
+const [prefixo = "depois", lista = ""] = process.argv.slice(2);
+const pedidas = new Set(lista.split(",").filter(Boolean));
+
+/** Cada tela: a rota, as larguras e o que fazer antes do print (opcional) */
+const TELAS = {
+  // O plano padrão de categorias, uma vez, como o botão "Criar plano padrão" da tela
+  preparar: [{ nome: "preparar", rota: "/", larguras: [1366] }],
+  historico: [{ nome: "historico", rota: "/financeiro/historico", larguras: [1366, 390] }],
+  "historico-busca": [{ nome: "historico-busca", rota: "/financeiro/historico?q=receita", larguras: [1366] }],
+  contas: [{ nome: "contas", rota: "/financeiro/contas-financeiras", larguras: [1366, 390] }],
+  "contas-editar": [{
+    nome: "contas-editar", rota: "/financeiro/contas-financeiras", larguras: [1366, 390],
+    antes: async (page) => { await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForTimeout(1500); },
+  }],
+  "conta-pagina": [{ nome: "conta-pagina", rota: "/financeiro/contas-financeiras", larguras: [1366, 390],
+    antes: async (page) => { await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForURL(/\/editar$/, { timeout: 240_000 }); await page.waitForTimeout(2500); } }],
+  "conta-acoes": [{ nome: "conta-acoes", rota: "/financeiro/contas-financeiras", larguras: [1366],
+    antes: async (page) => {
+      await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForURL(/\/editar$/, { timeout: 240_000 }); await page.waitForTimeout(2500);
+      await page.locator("[data-acoes-conta]:visible").first().click(); await page.waitForTimeout(500);
+    } }],
+  categorias: [{ nome: "categorias", rota: "/financeiro/categorias", larguras: [1366, 390] }],
+  // o lápis de uma categoria (a primeira dentro do primeiro grupo): antes a janela no meio, depois a gaveta lateral
+  "categoria-editar": [{ nome: "categoria-editar", rota: "/financeiro/categorias", larguras: [1366, 390],
+    antes: async (page) => { await page.locator("[data-editar]").nth(1).click({ force: true }); await page.waitForTimeout(1200); } }],
+  centros: [{ nome: "centros", rota: "/financeiro/centros-custo", larguras: [1366, 390] }],
+  "centros-antes": [{ nome: "centros", rota: "/configuracoes?secao=centros-custo", larguras: [1366, 390] }],
+  extrato: [{ nome: "extrato", rota: "/financeiro/extrato", larguras: [1366, 390] }],
+  competencia: [{ nome: "competencia", rota: "/financeiro/competencia", larguras: [1366, 390] }],
+  "conta-saldo": [{ nome: "conta-saldo", rota: "/financeiro/contas-financeiras", larguras: [1366, 390],
+    antes: async (page) => {
+      await page.locator("[data-editar-conta]:visible").first().click(); await page.waitForURL(/\/editar$/, { timeout: 240_000 }); await page.waitForTimeout(2500);
+      await page.locator("[data-acoes-conta]:visible").first().click(); await page.waitForTimeout(300);
+      await page.locator('[data-menu-item="editar-saldo-conta"], button:has-text("Editar saldo da conta")').first().click(); await page.waitForTimeout(500);
+      await page.locator('[data-campo="saldoHoje"]').fill("95.000,00"); await page.waitForTimeout(500);
+    } }],
+  menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
+    antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
+};
+
+const browser = await chromium.launch();
+try {
+  for (const [id, shots] of Object.entries(TELAS)) {
+    if (pedidas.size && !pedidas.has(id)) continue;
+    for (const s of shots) {
+      for (const w of s.larguras) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: w > 500 ? 768 : 844 }, deviceScaleFactor: 2 });
+        const page = await ctx.newPage();
+        await page.goto(`${URL_BASE}/login`, { waitUntil: "load", timeout: 240_000 });
+        await page.fill('input[type="email"]', QUEM.email);
+        await page.fill('input[type="password"]', QUEM.senha);
+        await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 240_000 }), page.click('button[type="submit"]')]);
+        if (id === "preparar") { await page.request.post(`${URL_BASE}/api/categorias-financeiras/plano-padrao`); await ctx.close(); continue; }
+        await page.goto(`${URL_BASE}${s.rota}`, { waitUntil: "load", timeout: 240_000 });
+        await page.waitForFunction(() => !document.body.innerText.includes("Carregando") && !document.querySelector(".animate-pulse"), null, { timeout: 60_000 }).catch(() => {});
+        await page.waitForTimeout(2500);
+        if (s.antes) await s.antes(page);
+        const arquivo = join(PASTA, `${prefixo}-${s.nome}-${w}.png`);
+        await page.screenshot({ path: arquivo, fullPage: false });
+        console.log(arquivo);
+        await ctx.close();
+      }
+    }
+  }
+} finally {
+  await browser.close();
+}

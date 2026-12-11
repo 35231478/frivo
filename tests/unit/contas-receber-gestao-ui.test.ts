@@ -562,7 +562,7 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr3]"));
     await clicar($("[data-cartoes-receber] [data-selecao-linha=cr6]"));
     expect($("[data-painel-totais]")!.getAttribute("data-modo")).toBe("selecao");
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 3 contas selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total das 3 contas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 99.565,40"); // 98.765,40 + 500 + 300 (o valor das receitas)
     expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 98.765,40", "1 conta"]);
     expect([valor("VENCE_HOJE"), qtd("VENCE_HOJE")]).toEqual(["R$ 500,00", "1 conta"]);
@@ -574,7 +574,7 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($("[data-tabela-receber] [data-linha-conta=cr2]")!.className).not.toMatch(/(^| )bg-atrasado-claro( |$)/);
 
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr2]"));
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 contas selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total das 2 contas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 800,00");
     expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 0,00", "0 contas"]);
     // A recebida e a perda marcadas entram na quebra delas

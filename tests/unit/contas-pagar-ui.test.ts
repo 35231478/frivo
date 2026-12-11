@@ -299,7 +299,7 @@ describe("seleção de linhas + painel de totais (Total dos N selecionados)", ()
     await clicar(caixaTabela("cp3"));
     await clicar($("[data-cartoes-pagar] [data-selecao-linha=cp5]")); // pelo cartão do celular também
     expect(painel().getAttribute("data-modo")).toBe("selecao");
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 3 contas selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total das 3 contas selecionadas");
     expect(txt($("[data-painel-subtitulo]"))).toBe("Só do que está marcado");
     expect(txt($("[data-painel-total]"))).toBe("R$ 99.565,40"); // 98.765,40 + 500 + 300
     expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 98.000,00", "1 conta"]);
@@ -316,7 +316,7 @@ describe("seleção de linhas + painel de totais (Total dos N selecionados)", ()
 
     // Desmarca a de hoje: recalcula na hora
     await clicar(caixaTabela("cp3"));
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 contas selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total das 2 contas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 99.065,40");
     expect([valor("VENCE_HOJE"), qtd("VENCE_HOJE")]).toEqual(["R$ 0,00", "0 contas"]);
 
@@ -324,7 +324,7 @@ describe("seleção de linhas + painel de totais (Total dos N selecionados)", ()
     const pagina = $<HTMLInputElement>("[data-tabela-pagar] [data-selecao-pagina]")!;
     expect(pagina.indeterminate).toBe(true);
     await clicar(pagina);
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 6 contas selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total das 6 contas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 100.845,40"); // 1.200 + 98.765,40 + 500 + 80 + 300
     expect([valor("PAGO"), qtd("PAGO")]).toEqual(["R$ 80,00", "1 conta"]);
     await clicar(pagina);

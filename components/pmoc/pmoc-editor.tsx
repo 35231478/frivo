@@ -348,7 +348,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="botao" ativo={false} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
                 aoConcluir={(ativo) => { setPmoc((p) => (p ? { ...p, ativo } : p)); router.refresh(); }} />
             )}
-            <MenuAcoes rotulo="Mais ações do plano" largura="w-64" dadosGatilho={{ "data-menu-mais": "" }}
+            <MenuAcoes rotulo="Mais ações do plano" largura="min-w-64" dadosGatilho={{ "data-menu-mais": "" }}
               classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
               gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}>
               {(fechar) => (

@@ -20,7 +20,7 @@ import { hrefContaReceber, origemComLink } from "@/lib/financeiro/conta-receber-
 import { SincronizarBoletos, sincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
-import { FaixaResumo, type ItemFaixa } from "@/components/financeiro/faixa-resumo";
+import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -354,17 +354,17 @@ function ContasReceberCorpo({
               permissão do Nova receita (lançar conta a receber); dele, só "Por planilha manualmente" — o "Com ajuda da IA"
               do Conta Azul é a tela de Importações que ainda não existe no Frivo (PR 9) */}
           <div className="hidden md:flex items-center gap-2" data-botoes-topo>
-            <MenuAcoes rotulo="Relatórios" largura="w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
+            <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
                 // O link baixa o PDF (a página fica); o clique fecha o menu
-                <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao} className="whitespace-nowrap text-left">{TITULO_RELACAO}</ItemMenu></div>
+                <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO}</ItemMenu></div>
               )}
             </MenuAcoes>
             {podeCobrar && (
-              <MenuAcoes rotulo="Importar" largura="w-64" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
+              <MenuAcoes rotulo="Importar" largura="min-w-64" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
                 gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
-                {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS} className="whitespace-nowrap text-left">Por planilha manualmente</ItemMenu>}
+                {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Por planilha manualmente</ItemMenu>}
               </MenuAcoes>
             )}
             <button type="button" onClick={exportar} className={BOTAO_TOPO} data-exportar><Download className="w-4 h-4" /> Exportar</button>
@@ -373,15 +373,15 @@ function ContasReceberCorpo({
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
           <div className="md:hidden" data-menu-topo-celular>
-            <MenuAcoes rotulo="Mais opções" largura="w-64">
+            <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
-                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao} className="whitespace-nowrap text-left">{TITULO_RELACAO}</ItemMenu></div>
-                  {podeCobrar && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS} className="whitespace-nowrap text-left">Importar por planilha</ItemMenu>}
-                  <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }} className="whitespace-nowrap text-left">Exportar</ItemMenu>
-                  <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }} className="whitespace-nowrap text-left">Imprimir</ItemMenu>
+                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO}</ItemMenu></div>
+                  {podeCobrar && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Importar por planilha</ItemMenu>}
+                  <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
+                  <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
                   {interAtivo && (
-                    <ItemMenu id="sincronizar-boletos" icone={RefreshCw} className="whitespace-nowrap text-left"
+                    <ItemMenu id="sincronizar-boletos" icone={RefreshCw}
                       onClick={async () => { f(); const r = await sincronizarBoletos(); toast(r.msg, r.ok ? "sucesso" : "erro"); if (r.ok) router.refresh(); }}>
                       Sincronizar boletos
                     </ItemMenu>

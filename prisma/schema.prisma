@@ -587,6 +587,7 @@ model Empresa {
   conciliacoes            Conciliacao[]
   conciliacaoPreferencia  ConciliacaoPreferencia?
   contaReceberEventos     ContaReceberEvento[]
+  contaPagarEventos       ContaPagarEvento[]
   recebimentosReceber     ContaReceberRecebimento[]
   fornecedores            Fornecedor[]
   emailTemplates          EmailTemplate[]
@@ -672,6 +673,9 @@ model Empresa {
   osVinculos              OsVinculo[]
   osComentariosExternos   OsComentarioExterno[]
   osComentarioAnexos      OsComentarioAnexo[]
+  osMarcadores            OsMarcador[]
+  osMarcadorVinculos      OsMarcadorVinculo[]
+  classificacoesAtividade ClassificacaoAtividade[]
   @@map("empresas")
 }
 
@@ -1230,6 +1234,9 @@ model Usuario {
   estornosReceber        ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoEstorno")
   estornosPagar          PagamentoContaPagar[]       @relation("PagamentoContaPagarEstorno")
   contasPagarAgendadas   ContaPagar[]                @relation("ContaPagarAgendadoPor")
+  contasPagarCriadas     ContaPagar[]                @relation("ContaPagarCriadoPor")
+  pagamentosPagar        PagamentoContaPagar[]       @relation("PagamentoContaPagarUsuario")
+  contaPagarEventos      ContaPagarEvento[]          @relation("ContaPagarEventoUsuario")
   perdasReceber          ContaReceber[]              @relation("ContaReceberPerdaPor")
   pedidoCompraEventos    PedidoCompraEvento[]        @relation("PedidoCompraEventoAutor")
   pedidoCompraVinculos   PedidoCompraVinculo[]       @relation("PedidoCompraVinculoAutor")
@@ -1340,6 +1347,7 @@ model Usuario {
   formulariosOsArquivados OsFormularioEstado[] @relation("FormularioOsArquivadoPor")
   osVinculosCriados       OsVinculo[]          @relation("OsVinculoCriadoPor")
   osComentariosExternos   OsComentarioExterno[] @relation("OsComentarioExternoAutor")
+  osResumos               OrdemServico[]        @relation("OsResumoPor")
   @@map("usuarios")
   licitacoesResponsavel  Licitacao[]                 @relation("LicitacaoResponsavel")
   licitacaoDatasResponsavel LicitacaoData[]           @relation("LicitacaoDataResponsavel")
@@ -2708,6 +2716,8 @@ model TipoOs {
   formTypeMappings         FormTypeMapping[]
   contratosRecorrencia     Contrato[]           @relation("ContratoTipoOsRecorrencia")
   colaboradoresCompetentes Tecnico[]            @relation("ColaboradorCompetencias")
+  /// Parte 7 do "igual ao Field": as OS que têm este tipo como o Tipo de OS delas
+  ordensServico            OrdemServico[]       @relation("TipoDaOs")
 
   pmocCronogramas PmocCronograma[]
   projetoEtapas       ProjetoEtapa[]       @relation("ProjetoEtapaTipoOs")
@@ -2894,6 +2904,19 @@ model OrdemServico {
   vinculosRecebidos    OsVinculo[]          @relation("OsVinculoDestino")
   /// OS igual ao Field (parte 5): a comunicação externa (com o cliente) da aba Comentários
   comentariosExternos  OsComentarioExterno[]
+  /// OS igual ao Field (parte 7): o RESUMO DA OS feito pela IA. `resumoBase` é a marca do que a IA leu (a OS mudou,
+  /// a marca muda e o resumo é refeito ao abrir); `resumoEditado` = alguém escreveu à mão e a IA não troca sozinha
+  resumo               String?
+  resumoEm             DateTime?            @map("resumo_em")
+  resumoPorId          String?              @map("resumo_por_id")
+  resumoPor            Usuario?             @relation("OsResumoPor", fields: [resumoPorId], references: [id], onDelete: SetNull)
+  resumoEditado        Boolean              @default(false) @map("resumo_editado")
+  resumoBase           String?              @map("resumo_base")
+  /// Parte 7: o Tipo de OS da própria OS (Dados da OS). Vazio nas OS de antes: a tela mostra o das atividades
+  tipoOsId             String?              @map("tipo_os_id")
+  tipoOs               TipoOs?              @relation("TipoDaOs", fields: [tipoOsId], references: [id], onDelete: SetNull)
+  /// Parte 7: os Marcadores da OS (Dados da OS)
+  marcadores           OsMarcadorVinculo[]
   historico            OsHistorico[]
   orcamentos           OrcamentoOs[]
   medicaoItens         MedicaoItem[]
@@ -2998,6 +3021,11 @@ model AtividadeOs {
   arquivadaEm    DateTime?       @map("arquivada_em")
   arquivadaPorId String?         @map("arquivada_por_id")
   arquivadaPor   Usuario?        @relation("AtividadeArquivadaPor", fields: [arquivadaPorId], references: [id], onDelete: SetNull)
+  /// OS igual ao Field (parte 7): a Classificação (lista de cada empresa) e o "Visualizado em" (a primeira vez que o
+  /// colaborador abriu a atividade no app; esta tela só mostra)
+  classificacaoId String?                 @map("classificacao_id")
+  classificacao   ClassificacaoAtividade? @relation(fields: [classificacaoId], references: [id], onDelete: SetNull)
+  visualizadaEm   DateTime?               @map("visualizada_em")
   duracaoMin     Int?            @map("duracao_min")
   observacao     String?
   resumo         String?         @db.Text
@@ -5771,6 +5799,9 @@ model ContaPagar {
   /// situação mostra "Agendado" até a conta ser paga. Não mexe em saldo, status nem nos cards
   agendadoEm         DateTime?        @map("agendado_em")
   agendadoPorId      String?          @map("agendado_por_id")
+  /// Histórico do financeiro (docs/financeiro/paridade-demais-telas.md, Parte 5): quem criou a despesa. Nulo = o Frivo
+  /// criou sozinho (nota de compra, reembolso, repetição, comissão) ou a conta é de antes desta coluna
+  criadoPorId        String?          @map("criado_por_id")
   /// PARCELADO (P1): cada parcela é uma conta a pagar inteira. Todas apontam para a 1ª parcela (inclusive ela),
   /// que é o lançamento; o número e o total viram o "2/3" da lista. As duplicatas da nota de compra gravam o
   /// número e o total. Nulos nas contas antigas (prisma/sql/2027-05-20_nova_despesa.sql)
@@ -5799,6 +5830,9 @@ model ContaPagar {
   projeto             Projeto?                    @relation("ContaPagarProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?              @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   agendadoPor         Usuario?                    @relation("ContaPagarAgendadoPor", fields: [agendadoPorId], references: [id], onDelete: SetNull)
+  criadoPor           Usuario?                    @relation("ContaPagarCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  /// A linha do tempo da despesa (editada, excluída), como a da receita
+  eventos             ContaPagarEvento[]
   /// O lançamento parcelado (a 1ª parcela) e as parcelas dele
   lancamento          ContaPagar?                 @relation("ParcelasDaDespesa", fields: [lancamentoId], references: [id], onDelete: Restrict)
   parcelas            ContaPagar[]                @relation("ParcelasDaDespesa")
@@ -5924,9 +5958,12 @@ model PagamentoContaPagar {
   estornadoEm    DateTime?       @map("estornado_em")
   motivoEstorno  String?         @map("motivo_estorno")
   estornadoPorId String?         @map("estornado_por_id")
+  /// Quem informou o pagamento (Histórico do financeiro). Nulo = o Frivo ou pagamento de antes da coluna
+  usuarioId      String?         @map("usuario_id")
   criadoEm       DateTime        @default(now()) @map("criado_em")
 
   contaPagar    ContaPagar     @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  usuario       Usuario?       @relation("PagamentoContaPagarUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
   estornadoPor  Usuario?       @relation("PagamentoContaPagarEstorno", fields: [estornadoPorId], references: [id], onDelete: SetNull)
   contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   /// A linha do extrato do banco ligada a este pagamento (conciliação)
@@ -5934,6 +5971,28 @@ model PagamentoContaPagar {
 
   @@index([contaBancariaId])
   @@map("pagamentos_conta_pagar")
+}
+
+/// Linha do tempo da despesa, como a da receita (conta_receber_eventos): só o que não tem outro registro. A criação
+/// fica na própria conta (criado_por_id) e o pagamento em pagamentos_conta_pagar; aqui, a edição e a exclusão. Lida
+/// pelo Financeiro › Histórico (lib/financeiro/historico-server.ts).
+model ContaPagarEvento {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  contaPagarId String   @map("conta_pagar_id")
+  /// EDITADA | CANCELADA (o "Excluir lançamento" da despesa)
+  tipo         String
+  detalhe      String?  @db.Text
+  usuarioId    String?  @map("usuario_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaPagar ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  usuario    Usuario?   @relation("ContaPagarEventoUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([contaPagarId, criadoEm])
+  @@index([empresaId, criadoEm])
+  @@map("conta_pagar_eventos")
 }
 
 // ─────────────────────────────────────────────
@@ -10508,4 +10567,53 @@ model OsComentarioAnexo {
   @@index([comentarioId])
   @@index([empresaId])
   @@map("os_comentario_anexos")
+}
+
+/// OS igual ao Field (parte 7): os MARCADORES que cada empresa cadastra (nome e cor) e marca nas OS, em Dados da OS.
+/// Na tela o nome é "Marcadores" (a "etiqueta" do Frivo é a do QR). Desativar tira da lista sem desmarcar as OS.
+model OsMarcador {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  nome      String
+  cor       String
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa  Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  vinculos OsMarcadorVinculo[]
+
+  @@unique([empresaId, nome])
+  @@map("os_marcadores")
+}
+
+/// Parte 7: qual marcador está em qual OS
+model OsMarcadorVinculo {
+  ordemServicoId String   @map("ordem_servico_id")
+  marcadorId     String   @map("marcador_id")
+  empresaId      String   @map("empresa_id")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  marcador     OsMarcador   @relation(fields: [marcadorId], references: [id], onDelete: Cascade)
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@id([ordemServicoId, marcadorId])
+  @@index([marcadorId])
+  @@index([empresaId])
+  @@map("os_marcador_vinculos")
+}
+
+/// Parte 7: a CLASSIFICAÇÃO da atividade (Editar atividade), uma lista que cada empresa cadastra
+model ClassificacaoAtividade {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  nome      String
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa    Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  atividades AtividadeOs[]
+
+  @@unique([empresaId, nome])
+  @@map("classificacoes_atividade")
 }

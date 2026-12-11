@@ -10,7 +10,7 @@ import { situacaoPagar, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-statu
 import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
-import { FaixaResumo, type ItemFaixa } from "@/components/financeiro/faixa-resumo";
+import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
@@ -305,18 +305,18 @@ function ContasPagarCorpo({
           )}
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir */}
           <div className="hidden md:flex items-center gap-2" data-botoes-topo>
-            <MenuAcoes rotulo="Relatórios" largura="w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
+            <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
                 // O link baixa o PDF (a página fica); o clique fecha o menu
-                <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao} className="whitespace-nowrap text-left">{TITULO_RELACAO_PAGAR}</ItemMenu></div>
+                <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO_PAGAR}</ItemMenu></div>
               )}
             </MenuAcoes>
             {/* Importar: a nota de compra (o "Lançar a partir de NF" de antes), com a permissão de Estoque */}
             {podeImportarNf && (
-              <MenuAcoes rotulo="Importar" largura="w-56" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
+              <MenuAcoes rotulo="Importar" largura="min-w-56" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
                 gatilho={<><Upload className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
-                {() => <ItemMenu id="lancar-nf" icone={FileText} href={URL_IMPORTAR_NF} className="whitespace-nowrap text-left">Nota de compra (XML)</ItemMenu>}
+                {() => <ItemMenu id="lancar-nf" icone={FileText} href={URL_IMPORTAR_NF}>Nota de compra (XML)</ItemMenu>}
               </MenuAcoes>
             )}
             <button type="button" onClick={exportar} className={BOTAO_TOPO} data-exportar-pagar><Download className="w-4 h-4" /> Exportar</button>
@@ -324,13 +324,13 @@ function ContasPagarCorpo({
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
           <div className="md:hidden" data-menu-topo-celular>
-            <MenuAcoes rotulo="Mais opções" largura="w-64">
+            <MenuAcoes rotulo="Mais opções" largura="min-w-64">
               {(f) => (
                 <>
-                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao} className="whitespace-nowrap text-left">{TITULO_RELACAO_PAGAR}</ItemMenu></div>
-                  {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF} className="whitespace-nowrap text-left">Importar nota de compra (XML)</ItemMenu>}
-                  <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }} className="whitespace-nowrap text-left">Exportar</ItemMenu>
-                  <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }} className="whitespace-nowrap text-left">Imprimir</ItemMenu>
+                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{TITULO_RELACAO_PAGAR}</ItemMenu></div>
+                  {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF}>Importar nota de compra (XML)</ItemMenu>}
+                  <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
+                  <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
                 </>
               )}
             </MenuAcoes>

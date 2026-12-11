@@ -9,7 +9,7 @@
  * (vale com a OS fechada), e o lápis do topo abre "Editar a OS" (descrição, prazo, identificador).
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, ChevronDown, ChevronUp, Copy, Check, Map as MapaIcone, MapPin, Sparkles } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronUp, Copy, Check, Map as MapaIcone, MapPin } from "lucide-react";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { EditarNoContexto } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
@@ -19,7 +19,11 @@ import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { atendimentoDaOs } from "@/lib/atendimento/prazo";
 import type { CentralOs } from "@/lib/os/central";
-import { enderecoPorExtenso, linkDoMapa, resumoProvisorio, tipoDaOs } from "@/lib/os/ficha/geral-field";
+import { enderecoPorExtenso, linkDoMapa } from "@/lib/os/ficha/geral-field";
+import { tipoNaOs } from "@/lib/os/ficha/dados-novos-field";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { MarcadoresOs } from "@/components/os/ficha/marcadores-os";
+import { ReescreverDescricao } from "@/components/os/ficha/reescrever-descricao";
 
 /** O cartão branco do Field */
 function CartaoField({ titulo, children, dados }: { titulo: ReactNode; children: ReactNode; dados?: Record<`data-${string}`, string> }) {
@@ -68,25 +72,8 @@ function LapisQuadrado({ children }: { children: ReactNode }) {
   return <span className="shrink-0 w-10 h-10 rounded-lg border border-acento text-acento bg-white inline-flex items-center justify-center [&_button]:text-acento">{children}</span>;
 }
 
-/** Resumo da OS: o fundo azul claro do Field, o título no centro e "Mostrar mais". A IA (refazer, editar) é a parte 7 */
-export function ResumoDaOs({ os }: { os: any }) {
-  const texto = resumoProvisorio(os);
-  const [aberto, setAberto] = useState(false);
-  if (!texto) return null;
-  return (
-    <section className="rounded-card bg-acento-claro p-5" data-resumo-os>
-      <h2 className="flex items-center justify-center gap-2 font-display text-[15px] font-semibold text-ink mb-3">
-        <Sparkles className="w-4 h-4 text-acento" aria-hidden /> Resumo da OS
-      </h2>
-      <p className={cn("text-sm text-ink-muted whitespace-pre-wrap break-words", !aberto && "line-clamp-4")} data-resumo-texto>{texto}</p>
-      {/* "Mostrar mais" só quando o texto passa das 4 linhas */}
-      {(texto.length > 320 || texto.split("\n").length > 4) && <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-resumo-mostrar
-        className="mt-3 mx-auto flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
-        {aberto ? <>Mostrar menos <ChevronUp className="w-3.5 h-3.5" aria-hidden /></> : <>Mostrar mais <ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}
-      </button>}
-    </section>
-  );
-}
+/** Resumo da OS com a IA (parte 7): components/os/ficha/resumo-os */
+export { ResumoDaOs } from "@/components/os/ficha/resumo-os";
 
 /** Dados do cliente: Cliente *, o quadro com o CPF/CNPJ e "Ver mais detalhes", Localização do cliente * e o Endereço da OS */
 export function DadosDoCliente({ os, onAtualizado }: { os: any; onAtualizado?: (parcial: any) => void }) {
@@ -161,11 +148,14 @@ export function DadosDoCliente({ os, onAtualizado }: { os: any; onAtualizado?: (
 }
 
 /**
- * Dados da OS, na ordem do Field: Identificador * e Prazo lado a lado, Tipo de OS * com os minutos, Descrição com o
- * contador e o Acordo de atendimento. Os Marcadores e o "Reescrever texto" chegam na parte 7 (precisam de banco e da IA).
+ * Dados da OS, na ordem do Field: Marcadores (com "+ Adicionar"), Identificador * e Prazo lado a lado, Tipo de OS *
+ * com os minutos (o da OS; nas OS de antes, o das atividades), Descrição com o contador e "Reescrever texto", e o
+ * Acordo de atendimento.
  */
-export function DadosDaOs({ os, central }: { os: any; central: Pick<CentralOs, "prazoOs"> }) {
-  const tipo = tipoDaOs(os.atividades ?? []);
+export function DadosDaOs({ os, central, onAtualizado }: { os: any; central: Pick<CentralOs, "prazoOs">; onAtualizado?: (parcial: any) => void }) {
+  const { pode } = usePermissoes();
+  const podeEditar = pode("ordens", "editar");
+  const tipo = tipoNaOs(os);
   const prazo = prazoEfetivo(os);
   const descricao: string = os.descricao ?? "";
   const atendimento = atendimentoDaOs(os);
@@ -175,6 +165,7 @@ export function DadosDaOs({ os, central }: { os: any; central: Pick<CentralOs, "
   ].filter(Boolean).join(" · ");
   return (
     <CartaoField titulo="Dados da OS" dados={{ "data-dados-da-os": "" }}>
+      <MarcadoresOs osId={os.id} iniciais={(os.marcadores ?? []).map((m: any) => m.marcador ?? m)} podeEditar={podeEditar} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
         <div>
           <Rotulo>Identificador *</Rotulo>
@@ -190,13 +181,16 @@ export function DadosDaOs({ os, central }: { os: any; central: Pick<CentralOs, "
         </div>
       </div>
       <Rotulo className="mt-4">Tipo de OS *</Rotulo>
-      <Campo dados={{ "data-tipo-os": "" }}>
+      <Campo dados={{ "data-tipo-os": tipo?.daOs ? "os" : tipo ? "atividades" : "" }}>
         {tipo ? <><strong className="font-semibold truncate">{tipo.nome}</strong>{tipo.minutos && <span className="text-ink-muted shrink-0">{tipo.minutos} minutos</span>}</>
           : <span className="text-ink-subtle">Sem tipo</span>}
       </Campo>
       <Rotulo className="mt-4">Descrição</Rotulo>
       <Campo className="items-start min-h-[5.5rem] whitespace-pre-wrap break-words" dados={{ "data-descricao-os": "" }}>{descricao}</Campo>
-      <p className="mt-1 text-right text-xs text-ink-subtle tabular-nums" data-contador-descricao>{descricao.length} / 10000</p>
+      <div className="mt-1 flex items-start justify-between gap-3">
+        {podeEditar ? <ReescreverDescricao osId={os.id} descricao={descricao} onAtualizado={onAtualizado} /> : <span />}
+        <p className="text-xs text-ink-subtle tabular-nums shrink-0" data-contador-descricao>{descricao.length} / 10000</p>
+      </div>
       <Rotulo className="mt-2">Acordo de atendimento</Rotulo>
       <Campo dados={{ "data-acordo-atendimento": "" }}>
         {acordo ? <span className="text-ink-muted">{acordo}</span> : <span className="text-ink-subtle">Sem acordo</span>}

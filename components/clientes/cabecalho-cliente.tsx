@@ -56,7 +56,7 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:justify-end" data-acoes-cliente>
           {acoes}
           {itensNovo.length > 0 && (
-            <MenuAcoes rotulo="Novo" largura="w-72" dadosGatilho={{ "data-menu-novo": "" }}
+            <MenuAcoes rotulo="Novo" largura="min-w-72" dadosGatilho={{ "data-menu-novo": "" }}
               classeGatilho="btn-primary min-h-[44px]"
               gatilho={<><Plus className="w-4 h-4" aria-hidden /> Novo <ChevronDown className="w-4 h-4" aria-hidden /></>}>
               {() => itensNovo.map((i) => (

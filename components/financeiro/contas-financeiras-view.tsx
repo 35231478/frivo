@@ -10,7 +10,8 @@ import { tipoNaLista } from "@/lib/financeiro/contas-financeiras";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { Input } from "@/components/ui/input";
 import { StatusPill } from "@/components/ui/status-pill";
-import { confirmar, toast } from "@/components/ui/avisos";
+import { toast } from "@/components/ui/avisos";
+import { excluirContaFinanceira, mudarAtivoConta } from "@/components/financeiro/excluir-conta-financeira";
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { EditorContaFinanceira } from "@/components/cadastros/editores/editor-conta-financeira";
 
@@ -61,35 +62,21 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
   }, [ativas, inativas, aba, busca, ordem]);
 
   const atualizar = () => router.refresh();
+  const hrefEditar = (c: ContaDaLista) => `/financeiro/contas-financeiras/${encodeURIComponent(c.id)}/editar`;
   const hrefDetalhe = (c: ContaDaLista) => (podeVerDetalhe ? `/financeiro/contas-financeiras/${c.id}` : undefined);
 
   async function excluir(c: ContaDaLista) {
-    if (!(await confirmar({ mensagem: `Excluir a conta “${c.nome}”?`, perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Voltar" }))) return;
-    const res = await fetch(`/api/contas-bancarias/${encodeURIComponent(c.id)}`, { method: "DELETE" }).catch(() => null);
-    if (res?.ok) { toast("Conta excluída."); atualizar(); return; }
-    const erro = (await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir a conta.";
-    // Com movimento, a conta não se exclui: o motivo e a saída de hoje, inativar
-    if (res?.status === 409 && /Inative/.test(erro)) {
-      if (!(await confirmar({ titulo: "Não dá para excluir", mensagem: erro, confirmarTexto: "Inativar", cancelarTexto: "Voltar" }))) return;
-      await mudarAtivo(c, false);
-      return;
-    }
-    toast(erro, "erro");
+    if (await excluirContaFinanceira(c)) atualizar();
   }
-
   async function mudarAtivo(c: ContaDaLista, ativo: boolean) {
-    const res = await fetch(`/api/cadastros/contas-bancarias/${encodeURIComponent(c.id)}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo }),
-    }).catch(() => null);
-    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível mudar a conta.", "erro"); return; }
-    toast(ativo ? "Conta reativada." : "Conta inativada.");
-    atualizar();
+    if (await mudarAtivoConta(c, ativo)) atualizar();
   }
 
   const botao = "inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt transition-colors";
   const Acoes = ({ c }: { c: ContaDaLista }) => !podeEditar ? null : (
     <div className="flex items-center justify-end gap-2 ml-auto">
-      <button type="button" className={botao} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setEditando(c); }} data-editar-conta={c.id}>Editar</button>
+      {/* Editar: a página da conta, como no Conta Azul (os cartões Informações da conta e Saldo inicial) */}
+      <Link href={hrefEditar(c)} className={botao} onClick={(e) => e.stopPropagation()} data-editar-conta={c.id}>Editar</Link>
       {c.ativo
         ? <button type="button" className={botao} onClick={(e) => { e.preventDefault(); e.stopPropagation(); void excluir(c); }} data-excluir-conta={c.id}>Excluir</button>
         : <button type="button" className={botao} onClick={(e) => { e.preventDefault(); e.stopPropagation(); void mudarAtivo(c, true); }} data-reativar-conta={c.id}>Reativar</button>}
@@ -102,9 +89,17 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
     </span>
   );
   /** Conciliações: as pendências do extrato importado (vazio enquanto a conta nunca importou) */
-  const Conciliacoes = ({ c }: { c: ContaDaLista }) => !c.conciliacao ? <span className={PLANILHA.apagado}>—</span> : c.conciliacao.pendencias > 0
-    ? <StatusPill tom="atencao" tamanho="sm" data-pendencias={c.conciliacao.pendencias}>{c.conciliacao.pendencias} {c.conciliacao.pendencias === 1 ? "pendência" : "pendências"}</StatusPill>
-    : <StatusPill tom="ok" tamanho="sm" data-pendencias={0}>Sem pendências</StatusPill>;
+  const Conciliacoes = ({ c }: { c: ContaDaLista }) => {
+    if (!c.conciliacao) return <span className={PLANILHA.apagado}>—</span>;
+    const n = c.conciliacao.pendencias;
+    const selo = n > 0
+      ? <StatusPill tom="atencao" tamanho="sm" data-pendencias={n}>{n} {n === 1 ? "pendência" : "pendências"}</StatusPill>
+      : <StatusPill tom="ok" tamanho="sm" data-pendencias={0}>Sem pendências</StatusPill>;
+    // "N pendências" abre as Conciliações pendentes da conta, como no Conta Azul
+    return podeVerDetalhe
+      ? <Link href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes`} onClick={(e) => e.stopPropagation()} className="hover:opacity-80" data-abrir-pendencias={c.id}>{selo}</Link>
+      : selo;
+  };
   /** Extrato bancário: "Importar" abre o detalhe da conta já com a janela de importar */
   const Importar = ({ c }: { c: ContaDaLista }) => !podeVerDetalhe || !c.ativo ? null : (
     <Link href={`/financeiro/contas-financeiras/${c.id}?aba=pendentes&importar=1`} onClick={(e) => e.stopPropagation()} data-importar-extrato={c.id}
@@ -198,7 +193,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
             linhas={linhas.map((c) => ({
               id: c.id,
               href: hrefDetalhe(c),
-              aoAbrir: !hrefDetalhe(c) && podeEditar ? () => setEditando(c) : undefined,
+              aoAbrir: !hrefDetalhe(c) && podeEditar ? () => router.push(hrefEditar(c)) : undefined,
               atributos: { "data-linha-conta": c.id },
               celulas: {
                 banco: <span className={c.bancoNome ? "" : PLANILHA.apagado}>{c.bancoNome || "—"}</span>,
