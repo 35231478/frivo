@@ -34,8 +34,9 @@ function LinhaRelatorio({ r, favorito, alternar }: { r: Relatorio; favorito: boo
       <button type="button" onClick={() => alternar(r.id)} aria-pressed={favorito} data-favoritar-relatorio={r.id}
         aria-label={favorito ? `Tirar ${r.nome} dos favoritos` : `Marcar ${r.nome} como favorito`}
         title={favorito ? "Tirar dos favoritos" : "Favorito: fica na aba Favoritos"}
-        className="p-1.5 -m-1 rounded-md text-ink-subtle hover:text-amber-500 hover:bg-surface-alt transition-colors shrink-0">
-        <Star className={cn("w-4 h-4", favorito && "fill-amber-400 text-amber-500")} />
+        className="p-1.5 -m-1 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt transition-colors shrink-0">
+        {/* A mesma estrela dos filtros favoritos (gaveta Filtros) */}
+        <Star className={cn("w-4 h-4", favorito && "fill-atencao text-atencao")} aria-hidden />
       </button>
     </li>
   );
@@ -49,7 +50,8 @@ function Grupo({ g, favoritos, alternar }: { g: GrupoRelatorios; favoritos: stri
     <section className="rounded-card border border-surface-border bg-white" data-grupo-relatorios={g.id}>
       <h2>
         <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} aria-controls={idLista} data-abrir-grupo={g.id}
-          className="w-full flex items-center justify-between gap-3 px-4 py-4 text-left font-display text-base font-semibold text-ink hover:bg-surface-alt rounded-card transition-colors">
+          className={cn("w-full flex items-center justify-between gap-3 px-4 py-4 text-left font-display text-base font-semibold text-ink hover:bg-surface-alt transition-colors",
+            aberto ? "rounded-t-card" : "rounded-card")}>
           <span>{g.nome} <span className="ml-1 text-xs font-normal text-ink-subtle">{g.relatorios.length}</span></span>
           <ChevronDown className={cn("w-5 h-5 text-ink-muted transition-transform", aberto && "rotate-180")} />
         </button>
