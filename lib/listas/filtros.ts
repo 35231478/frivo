@@ -301,10 +301,18 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   // PR 6 (Mais filtros do Conta Azul): origem, data do lançamento (quando foi criada) e previsão de recebimento
   const origem = condOrigemReceber(sp.origem ?? "");
   if (origem) and.push(origem);
-  const lancamento = periodoInstanteBR(sp.lancDe, sp.lancAte);
-  if (lancamento) and.push({ criadoEm: lancamento });
+  // Os 12 do Conta Azul (prints de 11/12): "Data do lançamento" é a data da receita (a competência; sem ela, o
+  // vencimento, como na Visão de competência) e "Data de cadastro" é quando foi criada no sistema
+  const lancamento = periodoDiaCivil(sp.lancDe, sp.lancAte);
+  if (lancamento) and.push({ OR: [{ dataCompetencia: lancamento }, { dataCompetencia: null, dataVencimento: lancamento }] });
+  const cadastro = periodoInstanteBR(sp.cadDe, sp.cadAte);
+  if (cadastro) and.push({ criadoEm: cadastro });
   const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
   if (previsao) and.push({ previsaoRecebimento: previsao });
+  const recebimento = periodoDiaCivil(sp.recDe, sp.recAte);
+  if (recebimento) and.push({ dataRecebimento: recebimento });
+  if (sp.recorrencia === "SIM") and.push({ recorrenciaId: { not: null } });
+  else if (sp.recorrencia === "NAO") and.push({ recorrenciaId: null });
   if (sp.valorMin) where.valor = { ...(where.valor ?? {}), gte: Number(sp.valorMin) };
   if (sp.valorMax) where.valor = { ...(where.valor ?? {}), lte: Number(sp.valorMax) };
   const venc = periodoDiaCivil(sp.vencDe, sp.vencAte);
