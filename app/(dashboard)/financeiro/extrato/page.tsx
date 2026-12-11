@@ -4,8 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { hojeBR, periodoTela } from "@/lib/periodo";
-import { lerPaginacao, paginaValida, um } from "@/lib/listagem";
-import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { lerPaginacao, paginaValida } from "@/lib/listagem";
+import { extratoDaEmpresa, filtrosDaTela } from "@/lib/financeiro/extrato-server";
+import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { ExtratoView } from "@/components/financeiro/extrato-view";
 
@@ -33,6 +34,8 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
   const total = e.visiveis.length;
   const pagina = paginaValida(pedida, porPagina, total);
   const linhas = e.visiveis.slice((pagina - 1) * porPagina, pagina * porPagina);
+  // Origem, Recorrência e Forma de pagamento (colunas do CA): só das linhas da página
+  await marcarDadosDoLancamento(empresaId, linhas);
 
   return (
     <ExtratoView
@@ -40,13 +43,11 @@ export default async function ExtratoPage({ searchParams }: { searchParams: Prom
         id: l.id, origem: l.origem, tipo: l.tipo, dia: l.dia, valor: l.valor, saldo: l.saldo, realizada: l.realizada,
         situacao: l.situacao, numero: l.numero, descricao: l.descricao, nome: l.nome, parcela: l.parcela, href: l.href,
         categoriaId: l.categoriaId, categoria: l.categoria, centroCustoId: l.centroCustoId, contaId: l.contaId, conciliada: l.conciliada, comprovante: l.comprovante, contaBancariaId: l.contaBancariaId,
+        lancamento: l.lancamento,
       }))}
       totais={e.totais}
       periodo={periodoTela(e.periodo)}
-      filtros={{
-        q: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), pessoa: um(sp.pessoa), situacao: um(sp.situacao), tipo: um(sp.tipo), conciliacao: um(sp.conciliacao),
-        baixaDe: um(sp.baixaDe), baixaAte: um(sp.baixaAte), abertoMin: um(sp.abertoMin), abertoMax: um(sp.abertoMax), pagoMin: um(sp.pagoMin), pagoMax: um(sp.pagoMax),
-      }}
+      filtros={filtrosDaTela(sp)}
       contas={e.contas.filter((c) => c.ativo).map((c) => ({ id: c.id, nome: c.nome }))}
       escolhidas={[...e.escolhidas]}
       categorias={categorias} centros={centros} pessoas={e.pessoas}

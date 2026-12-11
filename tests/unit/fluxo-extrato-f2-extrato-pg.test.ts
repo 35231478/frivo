@@ -124,4 +124,41 @@ describe.skipIf(!URL_PG)("F2: o extrato da empresa (PostgreSQL real)", () => {
     expect(e.linhas).toEqual([]);
     expect([...e.escolhidas]).toEqual([]);
   });
+
+  // Por último: muda as contas da e1 (forma, previsão, agendado, cadastro)
+  it("Mais filtros e colunas do CA: forma, origem, previsão, recorrência, agendamento e cadastro vêm da conta da linha", async () => {
+    await prisma.contaReceber.update({ where: { id: "parcial" }, data: { formaPagamento: "PIX", previsaoRecebimento: dia("2026-12-22"), criadoEm: new Date("2026-11-10T13:00:00Z") } });
+    await prisma.contaPagar.update({ where: { id: "aluguel" }, data: { formaPagamento: "BOLETO", agendadoEm: new Date("2026-12-09T12:00:00Z"), criadoEm: new Date("2026-12-01T02:30:00Z") } });
+    await prisma.contaPagar.update({ where: { id: "gas" }, data: { agendadoEm: new Date("2026-12-04T12:00:00Z") } });
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const { marcarDadosDoLancamento } = await import("@/lib/financeiro/extrato-lancamento-server");
+
+    // Sem esses filtros o extrato não busca nada a mais (o Fluxo usa o mesmo extrato); a página marca as linhas que mostra
+    const e = await extratoDaEmpresa("e1", { mes: "2026-12" }, AGORA);
+    expect(e.linhas.every((l) => !l.lancamento)).toBe(true);
+    await marcarDadosDoLancamento("e1", e.linhas);
+    expect(e.linhas.map((l) => [l.numero, l.lancamento?.forma, l.lancamento?.origem, l.lancamento?.previsao, l.lancamento?.agendado, l.lancamento?.recorrente])).toEqual([
+      ["CR-parcial", "PIX", "MANUAL", "2026-12-22", false, false],
+      // O pagamento feito não é mais agendamento, mesmo com a conta marcada antes
+      ["CP-gas", null, "MANUAL", null, false, false],
+      ["CP-aluguel", "BOLETO", "MANUAL", null, true, false],
+      ["CR-parc", null, "MANUAL", null, false, false],
+      ["CR-parcial", "PIX", "MANUAL", "2026-12-22", false, false],
+    ]);
+    // O cadastro é o dia de Brasília: 01/12 às 02:30 UTC é 30/11 à noite
+    expect(e.linhas.find((l) => l.numero === "CP-aluguel")!.lancamento!.cadastro).toBe("2026-11-30");
+
+    // Com um desses filtros, o extrato marca todas as linhas antes de filtrar
+    const num = async (sp: Record<string, string>) => (await extratoDaEmpresa("e1", { mes: "2026-12", ...sp }, AGORA)).visiveis.map((l) => l.numero);
+    expect(await num({ forma: "PIX" })).toEqual(["CR-parcial", "CR-parcial"]);
+    expect(await num({ agendamento: "AGENDADO" })).toEqual(["CP-aluguel"]);
+    expect(await num({ prevDe: "2026-12-20", prevAte: "2026-12-31" })).toEqual(["CR-parcial", "CR-parcial"]);
+    expect(await num({ cadAte: "2026-11-30" })).toEqual(["CR-parcial", "CP-aluguel", "CR-parcial"]);
+    expect(await num({ origem: "MANUAL", recorrencia: "NAO", forma: "BOLETO" })).toEqual(["CP-aluguel"]);
+    expect(await num({ recorrencia: "SIM" })).toEqual([]);
+    // A outra empresa não enxerga a conta da e1 nem pelo id
+    const linhaDaE1 = { ...e.linhas[0], lancamento: undefined };
+    await marcarDadosDoLancamento("e2", [linhaDaE1]);
+    expect(linhaDaE1.lancamento).toBeUndefined();
+  });
 });

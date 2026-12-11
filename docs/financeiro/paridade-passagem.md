@@ -19,10 +19,11 @@ juntar, ficam os dois lados.
 - #760: o erro de hidratação do cartão da Competência (item 9).
 - #762: Extrato, Mais filtros Baixa, Valor em aberto e Valor pago/recebido (item 1, parte 1).
 
-**Próximo passo:** item 1, parte 2, com o item 2. Levar até a linha do Extrato a forma de pagamento, a
-recorrência, a origem, a data de cadastro, a previsão, o vencimento original e o agendado. Depois vêm os 7
-filtros e as 3 colunas que faltam. Em seguida, o item 13: o pagar com "Data do lançamento" pela competência,
-como o receber em #759.
+- PR dos filtros do lançamento (itens 1, parte 2, e 2): os 6 Mais filtros e as 3 colunas do Extrato que olham a
+  conta da linha. Saiu do branch do #762: publicar depois dele.
+
+**Próximo passo:** o item 13, o pagar com "Data do lançamento" pela competência, como o receber em #759 (sai do
+branch do #759).
 
 ## O que falta contra o Conta Azul
 
@@ -30,26 +31,27 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
 
 ### Extrato
 
-1. **Mais filtros: faltam 7 dos 16 do CA.** São Forma de pagamento, Origem do lançamento, Previsão de
-   pagamento/recebimento, Recorrência, Situação do agendamento, Vencimento original e Data de cadastro.
-   - ✅ Feitos (PR dos filtros do Extrato, parte 1): **Baixa** (`baixaDe`/`baixaAte`: só as realizadas, pelo dia),
-     **Valor em aberto** (`abertoMin`/`abertoMax`: só as em aberto) e **Valor pago/recebido** (`pagoMin`/`pagoMax`:
-     só as realizadas). A transferência fica de fora dos três. Os 9 estão em ordem alfabética, como os do CA
-     (`PARAMS_FAIXA_EXTRATO` e `linhaPassa` em `lib/financeiro/extrato.ts`).
-   - Fazer: um item por filtro no `filtros={[...]}` da `BarraFiltros`, cada um com o seu parâmetro na URL, e o teste
-     de cada um em `linhaPassa`.
-   - Onde: `components/financeiro/extrato-view.tsx` (o `filtros={[` da BarraFiltros); `lib/financeiro/extrato.ts`
-     (`FiltrosExtrato`, `linhaPassa`); a leitura dos parâmetros em `lib/financeiro/extrato-server.ts`
-     (`extratoDaEmpresa`).
-   - Datas e valores já estão nas linhas. Forma de pagamento, recorrência, origem, data de cadastro e o agendado
-     (`agendadoEm`) ainda não chegam à linha: entram nos `select` de `lib/financeiro/movimentos-server.ts` e
-     `lib/financeiro/extrato-server.ts`, e depois no `Movimento` e na `LinhaExtrato` de `lib/financeiro/extrato.ts`
-     (`linhasEmAberto` para as linhas `ar-`/`ap-`).
-2. **Colunas: faltam 3 das 14 do CA** (Origem do lançamento, Recorrência e Forma de pagamento).
-   - Fazer: entram no menu "Colunas", desmarcadas, na ordem do CA.
-   - Onde: `components/financeiro/extrato-view.tsx` (a lista "As 14 do Conta Azul"). O dado é o mesmo que os filtros
-     do item 1 precisam levar até a linha.
-   - Cabe no mesmo PR dos filtros.
+1. ✅ **Mais filtros: 15 dos 16 do CA**, em ordem alfabética como os dele. Falta só o **Vencimento original**, que
+   ficou como diferença aceita: o Frivo não guarda o vencimento de antes de uma alteração, e o filtro exigiria uma
+   coluna nova e um histórico. Se o Edione quiser, é SQL aditivo (`vencimento_original` no receber e no pagar,
+   gravado na primeira troca de vencimento), e o filtro entra em `lancamentoPassa`.
+   - Parte 1 (#762): **Baixa** (`baixaDe`/`baixaAte`: só as realizadas, pelo dia), **Valor em aberto**
+     (`abertoMin`/`abertoMax`: só as em aberto) e **Valor pago/recebido** (`pagoMin`/`pagoMax`: só as realizadas). A
+     transferência fica de fora dos três (`PARAMS_FAIXA_EXTRATO`).
+   - Parte 2 (PR dos filtros do lançamento): **Data de cadastro** (`cadDe`/`cadAte`, o dia de Brasília do
+     `criadoEm`), **Forma de pagamento** (`forma`), **Origem do lançamento** (`origem`: as 7 do receber e as 7 do
+     pagar, sem repetir "Lançamento manual" e "Repetição", 12 ao todo), **Previsão de pagamento/recebimento**
+     (`prevDe`/`prevAte`: só as contas com previsão gravada), **Recorrência** (`recorrencia` SIM/NAO) e **Situação do
+     agendamento** (`agendamento` AGENDADO/NAO_AGENDADO: Agendado é só a despesa em aberto marcada; o pagamento feito
+     não é mais agendamento). Os mesmos nomes de parâmetro das listas do receber e do pagar
+     (`PARAMS_LANCAMENTO_EXTRATO`).
+   - Como o dado chega: `lib/financeiro/extrato-lancamento-server.ts` (`marcarDadosDoLancamento`) busca à parte,
+     só da empresa, as contas das linhas e preenche `LinhaExtrato.lancamento`. A origem é a das listas
+     (`origemFiltroDaConta` e `origemPagarDaConta`). O realizado do Fluxo e o saldo das contas não mudam: com um
+     desses filtros o extrato marca todas as linhas antes de filtrar; sem eles, a página marca só as da página
+     (as colunas).
+2. ✅ **Colunas: as 14 do CA**, na ordem dele. Origem do lançamento, Recorrência ("Sim"/"Não") e Forma de pagamento
+   entraram desmarcadas no menu "Colunas" (PR dos filtros do lançamento).
 3. **Importar ▾ não existe.** No CA ele fica ao lado de Imprimir.
    - Fazer: o item "Importar extrato (.OFX)" leva à importação da conta
      (`/financeiro/contas-financeiras/{id}?aba=pendentes&importar=1`). Com uma conta filtrada vai direto; com

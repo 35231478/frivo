@@ -84,8 +84,10 @@ describe("F11: o extrato", () => {
     expect(s).toMatch(/\/api\/financeiro\/conciliacao\/desfazer/);
     for (const f of ["app/(dashboard)/financeiro/extrato/page.tsx", "app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx"]) {
       expect(ler(f), f).toMatch(/conciliada: l\.conciliada/);
-      expect(ler(f), f).toMatch(/conciliacao: um\(sp\.conciliacao\)/);
+      // Os filtros vão pela lista da URL do extrato (PARAMS_FILTRO_EXTRATO), que tem o "conciliacao"
+      expect(ler(f), f).toContain("filtros={filtrosDaTela(sp)}");
     }
+    expect(ler("lib/financeiro/extrato-server.ts")).toMatch(/PARAMS_FILTRO_EXTRATO = \[[^\]]*"conciliacao"/);
   });
 });
 
