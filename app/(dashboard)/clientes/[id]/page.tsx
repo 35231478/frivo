@@ -7,6 +7,8 @@ import { carregarFichaCliente } from "@/lib/clientes/ficha-server";
 import { valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { pode } from "@/lib/permissoes";
 import { conversasDoCliente } from "@/lib/whatsapp/os-server";
+import { PainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { ROTA_LISTA_CLIENTES } from "@/lib/clientes/painel";
 
 export const metadata: Metadata = { title: "Cliente" };
 
@@ -27,5 +29,7 @@ export default async function ClienteFichaPage({ params, searchParams }: { param
   const valores = valoresDoCabecalho(ficha, veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(u.empresaId, "financeiro")));
   // Atendimento WhatsApp (PR 4): as conversas do cliente na aba Atendimento (só as que a pessoa vê)
   const conversasWhatsapp = await conversasDoCliente(u, u.empresaId, id).catch(() => []);
-  return <ClienteForm consulta abaInicial={aba} laudosIniciais={laudos ?? null} initialData={ficha.dados} {...valores} perdas12m={ficha.perdas12m} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} />;
+  // Como no Field: a ficha abre num painel por cima da lista (aberta pela lista, a lista fica montada por baixo; por um
+  // link, a lista vem por baixo pela camada @camada/[id]); o X volta à lista
+  return <PainelSobreLista titulo={ficha.dados.nomeFantasia || ficha.dados.nome} rotaLista={ROTA_LISTA_CLIENTES}><ClienteForm consulta abaInicial={aba} laudosIniciais={laudos ?? null} initialData={ficha.dados} {...valores} perdas12m={ficha.perdas12m} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></PainelSobreLista>;
 }

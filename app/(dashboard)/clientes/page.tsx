@@ -6,21 +6,23 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { whereClientes } from "@/lib/listas/filtros";
-import { formatarCpfCnpj, cn, LABELS_SEGMENTO } from "@/lib/utils";
+import { formatarCpfCnpj, formatarData, cn, LABELS_SEGMENTO } from "@/lib/utils";
 import { calcularStatusFinanceiroEmLote, COR_STATUS_FINANCEIRO_CALC } from "@/lib/status-financeiro";
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
 import { Users, Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
+import { TopoListaClientes } from "@/components/clientes/topo-lista-clientes";
+import { visitasDosClientes } from "@/lib/clientes/visitas-server";
+import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/visitas";
+
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
 import { telefoneDaLista, type TelefoneDaLista } from "@/lib/clientes/lista";
-import { ImportarClientes } from "@/components/clientes/importar-clientes";
-import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
-import { BuscaUrl, ConteudoUrl, FiltroCheckUrl, FiltroSelectUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { BuscaUrl, ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
 import { SatisfacaoCelula } from "@/components/clientes/satisfacao-cliente";
@@ -40,7 +42,8 @@ export default async function ClientesPage({
   const massa = temAcaoMassa(session!.user!.permissoes, session!.user!.role, "clientes");
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   // COM-1.1: com "Ver só os próprios" em OS, ordenar pela contagem de OS revelaria o volume dos outros: vale o padrão
-  const orderBy = ordemPrisma(ordemSemVolumeDosOutros(session!.user, lerOrdem(sp, ORDEM_CLIENTES)), ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES) as Prisma.ClienteOrderByWithRelationInput[];
+  const ordem = ordemSemVolumeDosOutros(session!.user, lerOrdem(sp, ORDEM_CLIENTES));
+  const orderBy = ordemPrisma(ordem, ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES) as Prisma.ClienteOrderByWithRelationInput[];
 
   // "Só inadimplentes" (e o status financeiro dos links antigos) filtra no banco: a lista não lê todos os clientes
   // para calcular um por um. "Mostrar inativos" mostra só os inativos.
@@ -56,7 +59,23 @@ export default async function ClientesPage({
 
   const total = await prisma.cliente.count({ where });
   const pagina = paginaValida(paginaPedida, porPagina, total);
-  const clientes = total ? await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) }) : [];
+  // Primeira visita, Última visita e Total de visitas (como no Field): atividades concluídas das OS do cliente. Para
+  // ordenar por elas, conta de todos os clientes do filtro e corta a página depois; senão, só da página.
+  let clientes;
+  let visitas;
+  if (total && ehOrdemDeVisita(ordem.campo)) {
+    const todos = await prisma.cliente.findMany({ where, select: { id: true }, orderBy });
+    visitas = await visitasDosClientes(empresaId, todos.map((c) => c.id), session!.user);
+    const { skip, take } = janela(pagina, porPagina);
+    const ids = ordenarPorVisita(todos.map((c) => c.id), visitas, ordem.campo, ordem.dir).slice(skip, skip + take);
+    const linhas = await prisma.cliente.findMany({ where: { ...where, id: { in: ids } }, include: incluir });
+    const porId = new Map(linhas.map((c) => [c.id, c]));
+    clientes = ids.map((id) => porId.get(id)).filter((c): c is NonNullable<typeof c> => !!c);
+  } else {
+    clientes = total ? await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) }) : [];
+    visitas = await visitasDosClientes(empresaId, clientes.map((c) => c.id), session!.user);
+  }
+  const visitasDe = (id: string) => visitas.get(id) ?? SEM_VISITAS;
   // O status financeiro vira só o aviso de inadimplente ao lado do nome (calculado só para a página)
   const statusFinanceiroMap = await calcularStatusFinanceiroEmLote(empresaId, clientes.map((c) => c.id));
   const inadimplente = (id: string) => statusFinanceiroMap[id] === "INADIMPLENTE";
@@ -76,22 +95,7 @@ export default async function ClientesPage({
           <h1 className="page-title">Clientes</h1>
           <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
         </div>
-        {/* No celular: Baixar | Importar numa linha e "Novo cliente" embaixo, na largura toda */}
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-          <BaixarPlanilha entidade="clientes" className="flex-1 sm:flex-none" />
-        {podeCriar && (
-          <>
-            <ImportarClientes className="flex-1 sm:flex-none" />
-            <Link
-              href="/clientes/novo"
-              data-novo-cliente
-              className="basis-full sm:basis-auto inline-flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"
-            >
-              <Plus className="w-4 h-4" aria-hidden /> Novo cliente
-            </Link>
-          </>
-        )}
-        </div>
+        <TopoListaClientes podeCriar={podeCriar} />
       </div>
 
       <div className="card overflow-hidden">
@@ -100,9 +104,6 @@ export default async function ClientesPage({
           <div className="flex-1 min-w-[220px]">
             <BuscaUrl lista="clientes" placeholder="Pesquisar por nome, fantasia ou CPF/CNPJ" rotulo="Pesquisar clientes" />
           </div>
-          <FiltroSelectUrl param="segmento" vazio="Segmento" opcoes={Object.entries(LABELS_SEGMENTO).map(([value, label]) => ({ value, label }))} />
-          <FiltroCheckUrl param="inadimplentes" rotulo="Só inadimplentes" />
-          <FiltroCheckUrl param="inativos" rotulo="Mostrar inativos" />
         </div>
 
         <ConteudoUrl>
@@ -145,19 +146,22 @@ export default async function ClientesPage({
           })}
         </ul>
         <TabelaProUrl
-          tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }}
+          tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }} slotColunas="colunas-clientes"
           barra={<span>{total === 1 ? "1 cliente" : `${total} clientes`}</span>}
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
             { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
             { id: "documento", titulo: "CPF/CNPJ", largura: 178, ordenar: "documento" },
+            // Como no Field: as visitas (atividades concluídas) e a média de avaliação (as notas do aceite das OS)
+            { id: "primeiraVisita", titulo: "Primeira visita", largura: 132, ordenar: "primeiraVisita" },
+            { id: "ultimaVisita", titulo: "Última visita", largura: 124, ordenar: "ultimaVisita" },
+            { id: "visitas", titulo: "Total de visitas", largura: 132, alinhar: "centro", ordenar: "visitas" },
+            { id: "satisfacao", titulo: "Média de avaliação", largura: 150 },
+            // Só o Frivo: o telefone fica no padrão; segmento, locais e OS ligam em "Colunas"
             { id: "telefone", titulo: "Telefone", largura: 156 },
-            // Fora do padrão (continuam em "Colunas"). A Satisfação é a média das notas do aceite das OS (calculada,
-            // por isso sem ordenar pela coluna); o campo de estrelas digitado à mão saiu da tela.
             { id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true },
-            { id: "satisfacao", titulo: "Satisfação", largura: 110, oculta: true },
-            { id: "unidades", titulo: "Locais", largura: 96, alinhar: "centro", ordenar: "unidades" },
-            { id: "os", titulo: "OS", largura: 60, alinhar: "centro", ordenar: "os" },
+            { id: "unidades", titulo: "Locais", largura: 96, alinhar: "centro", ordenar: "unidades", oculta: true },
+            { id: "os", titulo: "OS", largura: 60, alinhar: "centro", ordenar: "os", oculta: true },
             { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={clientes.map((c) => {
@@ -183,6 +187,9 @@ export default async function ClientesPage({
                 ),
                 documento: <CopiarDocumento documento={c.cpfCnpj} className={cn(PLANILHA.apagado, "inline-flex items-center gap-1 min-w-0")} />,
                 telefone: fone ? <LinkTelefone fone={fone} /> : null,
+                primeiraVisita: <DiaDaVisita dia={visitasDe(c.id).primeira} />,
+                ultimaVisita: <DiaDaVisita dia={visitasDe(c.id).ultima} />,
+                visitas: <span className={cn(PLANILHA.apagado, "tabular-nums")} data-total-visitas={visitasDe(c.id).total}>{visitasDe(c.id).total}</span>,
                 segmento: c.segmento ? <span className={PLANILHA.apagado}>{LABELS_SEGMENTO[c.segmento] ?? c.segmento}</span> : <span className="text-ink-subtle">—</span>,
                 satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
@@ -205,6 +212,11 @@ export default async function ClientesPage({
     <BarraAcoesMassa />
     </SelecaoMassaProvider>
   );
+}
+
+/** O dia da visita (dd/mm/aaaa); sem visita, "-" como no Field */
+function DiaDaVisita({ dia }: { dia: Date | null }) {
+  return dia ? <span className={cn(PLANILHA.apagado, "tabular-nums")}>{formatarData(dia)}</span> : <span className="text-ink-subtle">-</span>;
 }
 
 /** O status financeiro na lista é só o aviso: aparece quando há parcela vencida em aberto */

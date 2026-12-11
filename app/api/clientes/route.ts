@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { locaisDoClienteNovo } from "@/lib/clientes/endereco-principal";
@@ -179,5 +180,7 @@ export async function POST(req: NextRequest) {
     include: { unidades: true },
   });
 
+  // Histórico do cadastro (como no Field): "Cliente criado por ..."
+  await registrarAlteracaoClienteFora(cliente.id, "CRIADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, null, cliente);
   return NextResponse.json(cliente, { status: 201 });
 }

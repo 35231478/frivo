@@ -28,6 +28,10 @@ import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { formatoDoDocumento, MSG_FORMATO } from "@/lib/forms/erros";
 import { UnidadesManager } from "@/components/forms/unidades-manager";
+import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
+import { AtendimentoField } from "@/components/clientes/atendimento-field";
+import { HistoricoCadastroCliente } from "@/components/clientes/historico-cadastro";
+import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { UnidadesLocal, type UnidadeLocal } from "@/components/forms/unidades-local";
 import { mesclarContato, type ContatoConsulta } from "@/lib/cadastros/autofill-cnpj";
 import { AnexosManager } from "@/components/forms/anexos-manager";
@@ -130,6 +134,7 @@ function Painel({ ativo, id, children }: { ativo: boolean; id: string; children:
 
 export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, laudosIniciais, conversasWhatsapp = [] }: ClienteFormProps) {
   const router = useRouter();
+  const painel = usePainelSobreLista();
   const isEditing = !!initialData;
   // Consulta só existe para um cliente que já existe (o "novo" é sempre formulário)
   const consulta = !!consultaPedida && isEditing;
@@ -150,7 +155,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const [config, setConfig] = useState<Partial<Configuracao>>({});
 
   // Abas
-  const abaPedida = abaInicial ? ABA_ANTIGA[abaInicial] ?? abaInicial : "";
+  // Na consulta (igual ao Field), os locais estão na Geral: o link antigo ?aba=enderecos abre a Geral
+  const abaPedida0 = abaInicial ? ABA_ANTIGA[abaInicial] ?? abaInicial : "";
+  const abaPedida = consulta && abaPedida0 === "enderecos" ? "geral" : abaPedida0;
   const [aba, setAba] = useState(IDS_ABAS.includes(abaPedida) && (isEditing || !["historico", "atendimento", "comunicacao"].includes(abaPedida)) ? abaPedida : "geral");
   const [cnpjInfo, setCnpjInfo] = useState<{ nome: string; cidade?: string; estado?: string } | null>(null);
 
@@ -367,7 +374,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         router.refresh();
       } else {
         // Salvou a edição: volta para a ficha do cliente, em consulta, na aba em que estava
-        router.push(aba === "geral" ? fichaHref : `${fichaHref}?aba=${aba}`); router.refresh();
+        // Cadastros iguais ao Field: no painel (aberta pela lista), a ficha volta no mesmo painel. Aberta por um link (fora
+        // do painel), /clientes/<id> é interceptado pela camada da lista: a ficha carrega de novo, já no painel dela
+        const destino = aba === "geral" ? fichaHref : `${fichaHref}?aba=${aba}`;
+        if (painel) { router.push(destino); router.refresh(); } else window.location.assign(destino);
       }
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
   }
@@ -377,7 +387,16 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   // Anotação do Edione: Dados · Locais · Atendimento · Portal · Anexos · Histórico · Comunicação (Histórico e
   // Comunicação entre as últimas). O que só existe depois de salvar (atendimento, histórico, comunicação) não aparece
   // no cliente novo. O id "enderecos" fica (?aba= dos links antigos); o rótulo segue o vocabulário (docs/vocabulario.md).
-  const ABAS = [
+  // Na consulta, a ordem do Field: Geral (com os locais e os contatos), Atendimento, Anexos e Histórico; depois os do
+  // Frivo (Portal e Comunicação). Modelos e Campos customizados do Field não têm par (docs/os-field/cliques-cadastros.md)
+  const ABAS = consulta ? [
+    { id: "geral", label: "Geral", icone: FileText },
+    { id: "atendimento", label: "Atendimento", icone: ClipboardList },
+    { id: "documentos", label: "Anexos", icone: Paperclip, badge: qtdAnexos, zero: true },
+    { id: "historico", label: "Histórico", icone: History },
+    { id: "portal", label: "Portal", icone: Headset },
+    { id: "comunicacao", label: "Comunicação", icone: Send },
+  ] : [
     { id: "geral", label: "Dados", icone: FileText },
     { id: "enderecos", label: "Locais", icone: MapPin },
     ...(isEditing ? [{ id: "atendimento", label: "Atendimento", icone: ClipboardList }] : []),
@@ -429,6 +448,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     <InativarRegistro
       url={`/api/clientes/${initialData!.id}`} modulo="clientes" acaoReativar="editar" variante="botao"
       ativo={ativoVal} nome={initialData?.nomeFantasia || initialData?.nome || ""} entidade="cliente" comMotivo={false}
+      // Como no Field: Arquivar (o inativo de sempre: sai da lista e volta pelo filtro Arquivados; nada é apagado)
+      rotuloInativar="Arquivar" rotuloReativar="Desarquivar"
+      textoInativar="O cliente sai da lista e volta pelo filtro Arquivados. Nada é apagado: as OS, os contratos e o histórico continuam."
+      textoReativar="O cliente volta para a lista de clientes."
+      avisoConcluido={ativoVal ? "Cliente arquivado." : "Cliente desarquivado."}
       className="min-h-[44px]"
       aoConcluir={(novo) => { setValue("ativo", novo); router.refresh(); }}
     />
@@ -447,6 +471,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           voltarHref={voltar.href} voltarRotulo={voltar.rotulo}
           sinais={consulta ? sinais : sinais.filter((x) => x.id === "inativo")}
           itensNovo={itensNovo} editarHref={editarHref} inativar={inativar} acoes={acoesEdicao}
+          atualizadoEm={consulta ? initialData!.atualizadoEm : null} exportar={consulta}
         />
 
         {!podeSalvar && !consulta && (
@@ -476,8 +501,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 >
                   <t.icone className="w-4 h-4" aria-hidden />
                   {t.label}
-                  {t.badge != null && t.badge > 0 && (
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-surface-alt text-ink-muted">{t.badge}</span>
+                  {t.badge != null && (t.badge > 0 || ("zero" in t && t.zero)) && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary-500 text-white min-w-[1.25rem] text-center" data-selo-aba={t.id}>{t.badge}</span>
                   )}
                   <IndicadorErroAba n={nErros} />
                 </button>
@@ -488,11 +513,35 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <div className="p-4 sm:p-6 lg:p-8">
           {consulta && (
             <div className={cn("space-y-8", aba !== "geral" && "hidden")} data-ficha-cliente>
-              {/* Retorno programado: a próxima manutenção combinada (módulo ligado e permissão de ver) */}
+              {/* Como no Field: Dados do cliente e Dados da localização à esquerda; Contatos numa coluna à direita */}
+              <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]" data-geral-field>
+                <div className="space-y-6 min-w-0">
+                  <DadosDoClienteField cliente={initialData!} podeEditar={pode("clientes", "editar")} editarHref={editarHref} />
+                  <section className="rounded-card border border-surface-border bg-white p-4 sm:p-5" data-dados-localizacao>
+                    <h2 className="text-sm font-semibold text-ink mb-3">Dados da localização</h2>
+                    <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
+                      somenteLeitura={!pode("clientes", "editar")}
+                      contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
+                      razaoSocialCliente={initialData!.tipoPessoa === "FISICA" ? null : initialData!.nome}
+                      laudos={temModulo("pmoc") && pode("pmoc", "visualizar") ? { podeRegistrar: pode("pmoc", "criar"), podeExcluir: pode("pmoc", "excluir"), podeEditar: pode("pmoc", "editar"), abrir: laudosIniciais } : null}
+                      enderecoCliente={{ endereco: initialData!.endereco, numero: initialData!.numero, complemento: initialData!.complemento, bairro: initialData!.bairro, cidade: initialData!.cidade, estado: initialData!.estado, cep: initialData!.cep, telefone: initialData!.telefone }}
+                      onLocais={setEnderecosLocais}
+                      onEnderecoClienteAtualizado={() => router.refresh()} />
+                  </section>
+                </div>
+                <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0 self-start" data-contatos-cliente>
+                  <h2 className="text-sm font-semibold text-ink mb-3" data-titulo-contatos>Contatos ({initialData!.contatosCliente?.length ?? 0})</h2>
+                  <fieldset disabled={!pode("clientes", "editar")} className="min-w-0">
+                    <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []} />
+                  </fieldset>
+                </aside>
+              </div>
+              {/* Só o Frivo, no lugar natural, depois dos blocos do Field: a próxima manutenção combinada (retorno programado,
+                  com o módulo ligado e a permissão de ver) e os outros dados do cadastro (fiscal, comercial, cobrança, obras) */}
               {temModulo("retornos") && pode("retornos", "visualizar") && (
                 <ProximaManutencao clienteId={initialData!.id} podeGerenciar={pode("retornos", "gerenciar")} />
               )}
-              <FichaCliente cliente={initialData!} />
+              <FichaCliente cliente={initialData!} layoutField />
             </div>
           )}
           <fieldset disabled={!podeSalvar && !consulta} className="min-w-0">
@@ -733,7 +782,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
       {/* LOCAIS — os locais do cliente (unidades no banco): ligados às OS, aos equipamentos, aos contratos e ao PMOC.
           Na consulta também: a lista é a mesma, e quem pode editar o cliente adiciona, edita e inativa daqui. */}
-      <Painel ativo={aba === "enderecos"} id="enderecos">
+      {!consulta && <Painel ativo={aba === "enderecos"} id="enderecos">
         <FormSection title="Locais" icon={<MapPin className="w-3.5 h-3.5" />} dica={DICA_LOCAIS}>
           {isEditing ? (
             <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
@@ -757,13 +806,15 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             </div>
           )}
         </FormSection>
-      </Painel>
+      </Painel>}
 
       {/* HISTÓRICO — automático (OS, orçamentos, faturas e pagamentos, pedidos, portal, e-mails, contratos e notas) */}
       {isEditing && (
         <Painel ativo={aba === "historico"} id="historico">
           <FormSection title="Histórico do cliente" icon={<History className="w-3.5 h-3.5" />}>
-            <HistoricoCliente clienteId={initialData!.id} ativo={aba === "historico"} />
+            {consulta
+              ? <HistoricoCadastroCliente clienteId={initialData!.id} ativo={aba === "historico"} />
+              : <HistoricoCliente clienteId={initialData!.id} ativo={aba === "historico"} />}
           </FormSection>
         </Painel>
       )}
@@ -771,7 +822,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {isEditing && (
         <Painel ativo={aba === "atendimento"} id="atendimento">
           <FormSection title="Atendimento" icon={<ClipboardList className="w-3.5 h-3.5" />}>
-            <AtendimentoCliente clienteId={initialData!.id} ativo={aba === "atendimento"} />
+            {consulta
+              ? <AtendimentoField clienteId={initialData!.id} ativo={aba === "atendimento"} />
+              : <AtendimentoCliente clienteId={initialData!.id} ativo={aba === "atendimento"} />}
           </FormSection>
           {conversasWhatsapp.length > 0 && (
             <FormSection title="Conversas do WhatsApp" icon={<MessageCircle className="w-3.5 h-3.5" />}>
