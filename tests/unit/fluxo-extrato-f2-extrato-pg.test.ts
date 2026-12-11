@@ -91,6 +91,14 @@ describe.skipIf(!URL_PG)("F2: o extrato da empresa (PostgreSQL real)", () => {
       ["CR-parcial", "2026-12-20", "EM_ABERTO", 700, "inter", null, 1530],
     ]);
     expect(e.totais.total).toEqual({ v: 530, q: 5 });
+    // Os cards seguem os filtros (menos o próprio card): só as despesas dão −920 em 2 lançamentos
+    const despesas = await extratoDaEmpresa("e1", { mes: "2026-12", tipo: "DESPESA" }, AGORA);
+    expect(despesas.totais.receitasEmAberto).toEqual({ v: 0, q: 0 });
+    expect(despesas.totais.despesasEmAberto).toEqual({ v: 800, q: 1 });
+    expect(despesas.totais.total).toEqual({ v: -920, q: 2 });
+    const comCard = await extratoDaEmpresa("e1", { mes: "2026-12", card: "DESPESAS_ABERTO" }, AGORA);
+    expect(comCard.visiveis.map((l) => l.numero)).toEqual(["CP-aluguel"]);
+    expect(comCard.totais).toEqual(e.totais);
   });
 
   it("a vencida em aberto: no mês dela, com o selo Vencido, sem mexer no saldo", async () => {

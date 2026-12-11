@@ -149,3 +149,24 @@ PR de Colaboradores. Prints: `prints/cadastros/q-antes-lista-1366.png`, `q-antes
 | Do Frivo, na ficha | — | Documentos, Admissão, Acesso ao app, Dados financeiros / Folha, a assinatura e os dados de pagamento, cada um com a permissão dele | Sim |
 | Salvar e Cancelar | Grava ali | No painel, voltam à lista como estava; fora dele, à lista | Sim |
 | Novo colaborador | Abre o cadastro | A janela de cadastro rápido de sempre, por cima da lista | Sim |
+
+## Equipes: Perfis de acesso (os Grupos de permissões do Field)
+
+PR de Perfis de acesso. Prints: `prints/cadastros/gp-antes-perfis-1366.png` (a gaveta de Configurações, o único
+caminho até aqui), `gp-depois-lista-1366.png`, `gp-depois-inativos-1366.png` e `gp-depois-novo-1366.png`.
+
+O nome continua "Perfis de acesso": é o termo do Frivo em todo o sistema (o seletor do usuário e do colaborador, as
+travas, as mensagens). O que muda é o lugar e a lista.
+
+| Clique | Field | Frivo | Ligado |
+|---|---|---|---|
+| Entrar | Equipes › Grupos de permissões | **Novo:** Equipes › Perfis de acesso, logo abaixo de Colaboradores, uma página inteira (`/perfis-acesso`). O item aparece para quem pode listar o cadastro (Configurações › Visualizar ou Equipes › Gerenciar, a regra de sempre); quem chega pelo endereço sem isso vai para "Sem permissão". A gaveta de Configurações › Pessoas e acesso › Perfis de acesso continua, com a mesma tela | Sim (`perfis-acesso-field`) |
+| Lista | Nome, Descrição, Tipo, Status e Editar | **Nome** (com a cor e o selo "Padrão"), **Descrição** (numa linha, o texto inteiro no título), **Tipo**, **Situação** (Ativo ou Inativo) e, do Frivo, **Em uso** (quantos usuários e colaboradores). Todas ordenam pelo cabeçalho. Antes: Perfil, Tipo e Em uso | Sim |
+| Editar (lápis) | Abre o grupo | Abre a gaveta do perfil: nome, cor, tipo, descrição e a matriz de permissões | Sim |
+| Filtrar por Tipo | Tipo | **Novo:** filtro Tipo (Administrador, Supervisor, Financeiro, Técnico, Auxiliar, Administrativo, Personalizado), na URL (`?tipo=`) e lembrado no dia como os outros filtros | Sim |
+| Filtrar por Estado | Estado | As abas Ativos, Inativos e Todos, com as contagens | Sim |
+| Pesquisar | Lupa | Campo de busca por nome e descrição | Sim |
+| Atualizar | Relê a lista | **Novo:** Atualizar relê a lista sem recarregar a página (filtros e página ficam) | Sim |
+| Novo grupo | Abre o cadastro | Novo perfil de acesso: a gaveta do perfil vazia; Esc fecha | Sim |
+| Do Frivo, na linha | — | Duplicar (cria "<nome> (cópia)", personalizado) e Inativar, que lista quem usa o perfil antes de confirmar. Nada é apagado; o inativo volta pela aba Inativos | Sim |
+| Paginação | Itens por página | 50 por página e as setas | Sim |

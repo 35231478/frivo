@@ -67,6 +67,8 @@ export interface CadastroPadraoProps {
   aviso?: ReactNode | ((recarregar: () => void) => ReactNode);
   /** Seções do formulário com desenho próprio, pelo nome do grupo (ex.: "Dados fiscais (NFS-e)" do serviço) */
   grupos?: Partial<Record<string, ComponentType<GrupoFormProps>>>;
+  /** Botão Atualizar na barra (relê a lista sem recarregar a página), como nos Grupos de permissão do Field */
+  atualizar?: boolean;
 }
 
 /** O que uma seção de desenho próprio recebe: os campos do grupo e o estado do formulário genérico. */
@@ -129,7 +131,7 @@ function ComSelecao({ ativo, entidade, ids, total, children }: { ativo: boolean;
 interface PaginaLista { itens: Item[]; total: number; pagina: number; porPagina: number; contagens: Record<Aba, number> }
 const FILTRO_ABA: Record<Aba, string> = { ativos: "sim", inativos: "nao", todos: "todos" };
 
-function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, atualizar }: CadastroPadraoProps) {
   const def = CADASTROS[entidade];
   const podeCad = usePodeCadastro(def);
   const massa = useMassa(def);
@@ -279,6 +281,11 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
           <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:ml-auto shrink-0 empty:hidden">
             {/* Baixar a planilha (mesmo formato da importação): quem vê o módulo; o servidor confere de novo */}
             {ehEntidadeImportacao(entidade) && <BaixarPlanilha entidade={entidade} className="flex-1 sm:flex-none" />}
+            {atualizar && (
+              <Button type="button" variant="secondary" onClick={() => void carregar()} disabled={carregando} className="flex-1 sm:flex-none" data-atualizar-cadastro>
+                <RefreshCw className={cn("w-4 h-4", carregando && "animate-spin")} aria-hidden /> Atualizar
+              </Button>
+            )}
             {podeCad("criar") && (
               <>
                 {/* Importação em massa: mesma permissão de criar (o servidor confere de novo) */}
@@ -428,15 +435,27 @@ function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; prim
 
 /** Select de um filtro por vínculo: "Todas", a opção "sem" e os registros do outro cadastro (os inativos marcados) */
 function FiltroVinculo({ filtro: fl, valor, onChange }: { filtro: FiltroCadastro; valor: string; onChange: (v: string) => void }) {
-  const outro = CADASTROS[fl.opcoesDe];
-  const { itens } = useCadastro(fl.opcoesDe);
+  // Opções fixas (ex.: tipo do perfil) ou os itens de outro cadastro (o vínculo)
+  if (fl.opcoes) return <FiltroSelect filtro={fl} valor={valor} onChange={onChange} opcoes={fl.opcoes} todos="Todos" />;
+  return <FiltroVinculoCadastro filtro={fl} entidade={fl.opcoesDe!} valor={valor} onChange={onChange} />;
+}
+
+function FiltroVinculoCadastro({ filtro: fl, entidade, valor, onChange }: { filtro: FiltroCadastro; entidade: EntidadeCadastro; valor: string; onChange: (v: string) => void }) {
+  const outro = CADASTROS[entidade];
+  const { itens } = useCadastro(entidade);
   const opcoes = opcoesCadastro(itens, [valor === "sem" ? null : valor], "id", { feminino: outro.feminino });
+  return <FiltroSelect filtro={fl} valor={valor} onChange={onChange} opcoes={opcoes} todos={outro.feminino ? "Todas" : "Todos"} />;
+}
+
+function FiltroSelect({ filtro: fl, valor, onChange, opcoes, todos }: {
+  filtro: FiltroCadastro; valor: string; onChange: (v: string) => void; opcoes: readonly { valor: string; rotulo: string }[]; todos: string;
+}) {
   return (
     <label className="flex items-center gap-2 text-sm text-ink-muted">
       <span className="sr-only sm:not-sr-only">{fl.rotulo}</span>
       <select value={valor} onChange={(e) => onChange(e.target.value)} aria-label={fl.rotulo} data-filtro-vinculo={fl.param}
         className={cn("bg-white border rounded-lg px-2.5 py-2 text-sm text-ink focus:outline-none focus:border-primary-500", valor ? "border-primary-300 text-primary-700 bg-primary-50/50" : "border-surface-border")}>
-        <option value="">{outro.feminino ? "Todas" : "Todos"}</option>
+        <option value="">{todos}</option>
         {fl.semValor && <option value="sem">{fl.semValor}</option>}
         {opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
       </select>
