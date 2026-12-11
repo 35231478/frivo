@@ -10,27 +10,27 @@ desta parte, `cliques-cadastros.md`, que é a referência do que já está igual
 - Os prints do Field são só referência (têm dados reais): **nunca** entram no repositório, no PR nem em teste.
 - Telas de gestão só no computador: prints antes e depois só em 1366, com dados fictícios (o banco de demonstração
   local); no celular, basta não quebrar. Os prints ficam em `docs/os-field/prints/cadastros/`.
-- PRs pequenos, um por tela. SQL só aditivo e idempotente, em `prisma/sql/`, copiado no corpo do PR.
+- PRs pequenos, um por tela, **cada um com base na master** (pedido do Edione: nada de PR em cima de PR). SQL só
+  aditivo e idempotente, em `prisma/sql/`, copiado no corpo do PR.
 - Arquivar e Inativar não apagam: somem da lista padrão e voltam pelo filtro. Atendimento e Histórico vêm dos
   registros reais e são só leitura. Cada botão funciona de verdade.
 - O que só o Frivo tem (PMOC, contratos, portal do cliente, acessos por local, próxima manutenção) fica no lugar natural.
 - Avisar numa linha ao abrir cada PR. Aos 85% de contexto: escrever esta passagem, abrir o PR e parar.
 - Não mexer em `components/ui/*` (é da sessão das Configurações), nem em permissões ou dados de cliente.
 
-## O que está feito (PRs empilhados, nenhum com merge)
+## O que está feito
 
-| Parte | PR | Branch | Base | O quê |
-|---|---|---|---|---|
-| C1 | 35231478/frivo#764 | `claude/wizardly-carson-p528p2` | master | Lista de clientes: Importar, Exportar para o Excel, Mapa, Colunas, Filtrar (gaveta), Atualizar, Novo cliente; colunas Primeira/Última visita e Total de visitas (ordenáveis); filtro Arquivados |
-| C2 | 35231478/frivo#767 | `claude/wizardly-carson-p528p2-c2` | C1 | O cliente abre por cima da lista (painel com X e Esc, a lista por baixo); topo com Atualizado, Exportar, Arquivar e X; Geral no desenho do Field (dados, localizações, Contatos à direita); Atendimento em linha do tempo |
-| C3 | 35231478/frivo#768 | `claude/wizardly-carson-p528p2-c3` | C2 | Histórico do cadastro com de e para (tabela `cliente_alteracoes`, SQL `prisma/sql/2027-05-29_cliente_alteracoes.sql`) |
+As três partes de Clientes foram feitas em PRs empilhados: 35231478/frivo#764 (C1), 35231478/frivo#767 (C2) e
+35231478/frivo#768 (C3). O #767 e o #768 entraram no branch do anterior, e o #764 foi fechado. Por isso as três
+partes vão juntas para a master num PR só, do branch `claude/wizardly-carson-p528p2-c2` (já com a master mergeada):
 
-Merge na ordem C1 → C2 → C3. Quando o C1 entrar, mude a base do C2 para master (e o mesmo com o C3). O SQL do C3
-roda antes do merge do C3.
+| Parte | O quê |
+|---|---|
+| C1 | Lista de clientes: Importar, Exportar para o Excel, Mapa, Colunas, Filtrar (gaveta), Atualizar, Novo cliente; colunas Primeira/Última visita e Total de visitas (ordenáveis); filtro Arquivados |
+| C2 | O cliente abre por cima da lista (painel com X e Esc, a lista por baixo); topo com Atualizado, Exportar, Arquivar e X; Geral no desenho do Field (dados, localizações, Contatos à direita); Atendimento em linha do tempo |
+| C3 | Histórico do cadastro com de e para (tabela `cliente_alteracoes`, SQL `prisma/sql/2027-05-29_cliente_alteracoes.sql`, **já aplicado na produção**) |
 
-Na última verificação, o CI do C1 e do C2 tinha falhado só em testes antigos que o redesenho deixou para trás. Já
-corrigi (commits "Teste da lista de clientes no PostgreSQL…" e "Testes da ficha do cliente…"), mas é preciso
-conferir se ficou verde.
+Daqui para a frente: um branch novo a partir da master para cada tela, e o PR com base na master.
 
 ## O que falta
 
