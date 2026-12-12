@@ -46,7 +46,7 @@ export function TopoListaEstoque({ total, ajuda, podeLancar, situacoes, usos }: 
     <>
       <CabecalhoLista
         titulo="Estoque" ajuda={ajuda} total={total} carregando={pendente}
-        busca={<BuscaUrl lista="estoque" placeholder="Pesquisar produto, código ou local" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
+        busca={<BuscaUrl lista="estoque" placeholder="Pesquisar produtos" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
         filtros={<BotaoFiltros tela="estoque" filtros={filtros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         // Quem lança tem a NF de compra como ação principal (a entrada do estoque); quem só vê acha as notas no Mais ações
