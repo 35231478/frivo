@@ -311,6 +311,15 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
       que vem depois de "Alterar conta".
     - "Data do lançamento" (`lancDe`) agora é a competência (ou o vencimento); a data de criação virou "Data de
       cadastro" (`cadDe`).
+    - ✅ **Importar por planilha, com o modelo do CA** (receber e pagar; referência: ajuda.contaazul.com, "Lançamentos
+      financeiros: como preencher a planilha modelo?", 45671579196685). A planilha baixada do CA entra sem renomear
+      colunas: "Data de Pagamento" e "CNPJ/CPF Cliente/Fornecedor" viraram apelidos (as outras já casavam); nas
+      despesas, o sinal de menos da saída ("-154,00") é aceito e some; nas receitas, a linha negativa é recusada
+      ("importe essa linha nas despesas"); e, como no CA, a data de pagamento ou recebimento **não pode ser futura**.
+      A coluna "Cliente/Fornecedor" (o nome) do CA fica de fora: o Frivo acha o cliente e o fornecedor pelo CNPJ/CPF
+      (no pagar, o nome só vale na coluna `fornecedor` do modelo do Frivo). Diferenças que ficam: o CA cadastra na
+      hora a categoria, o centro e a pessoa que não existem; o Frivo pede o cadastro antes. Testes:
+      `importar-receitas` e `importar-despesas` ("a planilha modelo do Conta Azul").
     - Fazer: comparar com prints do CA e igualar o que divergir.
     - Onde: `components/financeiro/contas-receber-view.tsx` (lista, filtros, Relatórios, Importar),
       `lib/financeiro/acoes-lote.ts` (`ACOES_DA_LISTA`, a ordem do lote) e `components/financeiro/acoes-lote.tsx`.

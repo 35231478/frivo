@@ -44,14 +44,25 @@ const APELIDOS_FORMA: Record<string, string[]> = {
 };
 export const OPCOES_FORMA_RECEITA: OpcaoRef[] = Object.entries(LABELS_FORMA_PAGAMENTO).map(([valor, rotulo]) => ({ valor, rotulo, aceitos: APELIDOS_FORMA[valor] ?? [] }));
 
+export const MSG_VALOR_NEGATIVO_RECEITA = "valor: o sinal de menos marca uma saída (como na planilha do Conta Azul): importe essa linha nas despesas.";
+/** Como no Conta Azul ("Linha N com baixa em data futura"): o pagamento ou recebimento da planilha não pode ser futuro */
+export const baixaFutura = (dia: string | undefined, hoje: string) => !!dia && dia > hoje;
+export const msgBaixaFutura = (coluna: string) => `${coluna}: não pode ser uma data futura (o que ainda não foi pago fica sem esta data).`;
+
 /**
  * Valor da receita: obrigatório, maior que zero, em reais com no máximo duas casas ("1.250,00", "1250.5", 1250).
  * Devolve o valor em reais já arredondado nos centavos; o que não serve vira erro (nunca vira zero).
  */
-export function lerValorReceita(v: Celula, erros: string[]): number | undefined {
-  const n = numero(v);
+export function lerValorReceita(v: Celula, erros: string[], op: { saida?: boolean } = {}): number | undefined {
+  let n = numero(v);
   if (n === undefined) { erros.push("valor: obrigatório."); return undefined; }
   if (Number.isNaN(n)) { erros.push(`valor: “${String(v).trim()}” não é um número.`); return undefined; }
+  // A planilha do Conta Azul marca a saída com o sinal de menos ("-154,00"): nas despesas o sinal é aceito e some; nas
+  // receitas, a linha negativa é uma despesa que veio no arquivo errado
+  if (n < 0) {
+    if (!op.saida) { erros.push(MSG_VALOR_NEGATIVO_RECEITA); return undefined; }
+    n = -n;
+  }
   const c = Math.round(n * 100);
   // A célula numérica do Excel traz 1234.5600000001: isso é centavo; 10,555 não é
   if (Math.abs(n * 100 - c) > 1e-6) { erros.push("valor: use no máximo duas casas decimais (centavos)."); return undefined; }

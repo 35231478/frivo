@@ -225,10 +225,10 @@ describe.skipIf(!URL_PG)("Contas a receber, PR 9 — importar receitas por plani
   it("recebida pela planilha = o mesmo que o 'Informar recebimento' da linha (sem e-mail ao cliente)", async () => {
     // A linha: Nova receita + Informar recebimento (total), pelas rotas reais
     const nova = await novaReceita({ clienteId: "cB", descricao: "Comparação", valor: 1250, dataVencimento: "2027-01-10", categoriaId: "catS", contaBancariaId: "cbP" });
-    expect((await informarRecebimento(nova.json.id, { data: "2027-01-12", formaPagamento: "PIX" })).status).toBe(201);
+    expect((await informarRecebimento(nova.json.id, { data: "2026-12-05", formaPagamento: "PIX" })).status).toBe(201);
     email.enviarConfirmacaoPagamento.mockClear();
 
-    const r = await importar(csv([CAB, L({ data_do_recebimento: "12/01/2027", forma_de_pagamento: "PIX" })]));
+    const r = await importar(csv([CAB, L({ data_do_recebimento: "05/12/2026", forma_de_pagamento: "PIX" })]));
     expect(r.json).toMatchObject({ criados: 1, comErro: 0 });
     expect(r.json.observacoes.join(" ")).toMatch(/1 receita.* entr.* recebida/);
     const linha = await prisma.contaReceber.findUnique({ where: { id: nova.json.id }, include: { recebimentos: true } });
@@ -238,13 +238,13 @@ describe.skipIf(!URL_PG)("Contas a receber, PR 9 — importar receitas por plani
       recebimentos: c.recebimentos.map((x: any) => ({ valor: Number(x.valor), data: dia(x.data), origem: x.origem, contaBancariaId: x.contaBancariaId, formaPagamento: x.formaPagamento, usuarioId: x.usuarioId })),
     });
     expect(resumo(imp)).toEqual(resumo(linha));
-    expect(resumo(imp)).toMatchObject({ status: "RECEBIDO", valorRecebido: 1250, dataRecebimento: "2027-01-12", contaBancariaId: "cbP" });
+    expect(resumo(imp)).toMatchObject({ status: "RECEBIDO", valorRecebido: 1250, dataRecebimento: "2026-12-05", contaBancariaId: "cbP" });
     expect(imp.recebimentos[0].observacao).toBe("Recebimento importado por planilha");
     expect(email.enviarConfirmacaoPagamento).not.toHaveBeenCalled();
 
     // Sem conta padrão e sem a coluna: erro na linha (a recebida precisa da conta)
     await prisma.contaBancaria.updateMany({ where: { id: "cbP" }, data: { padrao: false } });
-    const r2 = await importar(csv([CAB, L({ descricao: "Sem conta", data_do_recebimento: "12/01/2027" })]), "previa");
+    const r2 = await importar(csv([CAB, L({ descricao: "Sem conta", data_do_recebimento: "05/12/2026" })]), "previa");
     expect(errosDe(r2)[2]).toMatch(/^conta_de_recebimento: a receita já recebida precisa da conta/);
   });
 
@@ -252,7 +252,7 @@ describe.skipIf(!URL_PG)("Contas a receber, PR 9 — importar receitas por plani
     const r = await importar(csv([
       CAB,
       L({ descricao: "Parada" }),
-      L({ descricao: "Recebida na planilha", data_do_recebimento: "12/01/2027" }),
+      L({ descricao: "Recebida na planilha", data_do_recebimento: "05/12/2026" }),
       L({ descricao: "Recebida depois", cnpj_cpf: CNPJ_B }),
       L({ descricao: "Com boleto", cnpj_cpf: CNPJ_B }),
     ]));
