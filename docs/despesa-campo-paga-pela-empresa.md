@@ -43,6 +43,17 @@ O app do técnico continua simples. Ele marca uma de três opções, e o escrit�
 | C1 | **Desaprovar a aprovada estorna a conta gerada.** A despesa volta a pendente, com motivo. | #807 (mergeado) |
 | C2 | **O escritório exclui a despesa, de qualquer situação, e a conta gerada é estornada.** | #808 (mergeado) |
 
+## Vários reembolsos pagos de uma vez
+
+Não precisou de PR: o lote do Contas a pagar já faz isso. Marque as contas de reembolso (de um técnico ou de vários) e use **Definir como pago**:
+- cada conta é paga pelo saldo inteiro, na data, na forma e na conta escolhidas no lote (sem conta escolhida, sai da conta de pagamento de cada uma);
+- a conta que já está paga, como a da despesa paga pela empresa, fica de fora, com o motivo "Esta conta já foi paga.";
+- no escritório, o reembolso da despesa aparece pago; no app, a despesa vira "Reembolsada";
+- a próxima despesa aprovada do técnico abre outra conta de reembolso, porque a conta paga não recebe mais nada;
+- "Definir como em aberto", no mesmo lote, estorna os pagamentos, e as despesas voltam para "Aprovada".
+
+O teste é o `reembolso-lote-pagar-pg`.
+
 ## Desaprovar e excluir (C1 e C2)
 
 As duas ações estão na linha e na gaveta da despesa (Financeiro › Despesas de campo), só no escritório, com a permissão do fluxo de caixa. A janela mostra o que vai acontecer antes de confirmar e pede o motivo (3 letras ou mais).
