@@ -655,6 +655,30 @@ describe("lista de veículos", () => {
     expect(src).not.toMatch(/<table|<thead|ThOrd/);
   });
 
+  it("o alto da lista (cabeçalho padrão): título, total, busca, Filtros, Mais ações › Importar e Novo veículo; indicadores só com contagem", async () => {
+    await abrir(V(["visualizar", "gerenciar"]));
+    const topo = $("[data-cabecalho-lista]")!;
+    expect(txt($("h1", topo))).toBe("Veículos");
+    expect(txt($("[data-total-lista]", topo))).toBe("2");
+    expect($('[data-busca-lista] input[aria-label="Pesquisar veículo"]', topo)).toBeTruthy();
+    expect($("[data-abrir-filtros]", topo)).toBeTruthy();
+    expect($<HTMLAnchorElement>("[data-novo-veiculo]", topo)!.getAttribute("href")).toBe("/veiculos/novo");
+    expect($("[data-atualizar-lista]")).toBeNull();
+    expect($("[data-indicadores]")).toBeNull();
+    // Em uso sempre; os outros só com contagem (Inativos 1, Sem checklist hoje 1)
+    // (a mesma faixa no celular e na barra da tabela: a última é a da tabela)
+    expect($$("[data-contador]", $$("[data-contadores-lista]").at(-1)!).map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "inativos", "sem_checklist"]);
+    await clicar($("[data-mais-acoes]", topo));
+    expect($$("[data-menu-acoes] [data-item]").map((b) => b.getAttribute("data-item"))).toEqual(["importar"]);
+    await clicar($('[data-menu-acoes] [data-item="importar"]'));
+    expect($("[data-gaveta-importacao]")).toBeTruthy();
+    // quem só visualiza: sem Mais ações (vazio) e sem Novo
+    act(() => root.unmount()); caixa.remove();
+    await abrir(V(["visualizar"]));
+    expect($("[data-mais-acoes]")).toBeNull();
+    expect($("[data-novo-veiculo]")).toBeNull();
+  });
+
   it("quem só visualiza: abre a ficha para ver (olho); sem Novo, checklist, Inativar nem Reativar", async () => {
     await abrir(V(["visualizar"]));
     expect(acoes("1")).toEqual(["Ver ficha"]);
