@@ -11,7 +11,7 @@ import { calcularStatusFinanceiroEmLote, COR_STATUS_FINANCEIRO_CALC } from "@/li
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
-import { Users, Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
+import { Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
 import { TopoListaClientes } from "@/components/clientes/topo-lista-clientes";
 import { etiquetasEmUso } from "@/lib/clientes/etiquetas-server";
 import { visitasDosClientes } from "@/lib/clientes/visitas-server";
@@ -23,7 +23,7 @@ import { telefoneDaLista, type TelefoneDaLista } from "@/lib/clientes/lista";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
-import { BuscaUrl, ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
 import { SatisfacaoCelula } from "@/components/clientes/satisfacao-cliente";
@@ -89,24 +89,9 @@ export default async function ClientesPage({
   return (
     <SelecaoMassaProvider entidade="clientes" idsPagina={clientes.map((c) => c.id)} total={total}>
     <ListaUrl chave="clientes" paramBusca="busca" qAtual={busca}>
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><Users className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-          <h1 className="page-title">Clientes</h1>
-          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
-        </div>
-        <TopoListaClientes podeCriar={podeCriar} etiquetas={etiquetas} />
-      </div>
-
+    <div className="space-y-3">
+      <TopoListaClientes podeCriar={podeCriar} etiquetas={etiquetas} total={total} />
       <div className="card overflow-hidden">
-        {/* Busca ao vivo + filtros (mudam a URL; o servidor devolve a página nova) */}
-        <div className="p-4 border-b border-surface-border flex flex-wrap items-center gap-2 bg-surface-alt/40">
-          <div className="flex-1 min-w-[220px]">
-            <BuscaUrl lista="clientes" placeholder="Pesquisar por nome, fantasia ou CPF/CNPJ" rotulo="Pesquisar clientes" />
-          </div>
-        </div>
-
         <ConteudoUrl>
         {clientes.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
@@ -147,8 +132,7 @@ export default async function ClientesPage({
           })}
         </ul>
         <TabelaProUrl
-          tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }} slotColunas="colunas-clientes"
-          barra={<span>{total === 1 ? "1 cliente" : `${total} clientes`}</span>}
+          tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }}
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
             { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
