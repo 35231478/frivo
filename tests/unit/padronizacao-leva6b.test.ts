@@ -26,8 +26,8 @@ describe("prioridade nº 1 — o que grava só aparece para quem pode", () => {
     const src = ler(LISTA);
     expect(src).toMatch(/const podeCriar = pode\(session!\.user!\.permissoes, "orcamentos", "criar", session!\.user!\.role\)/);
     // o botão mora no topo da lista (parte 18a), que recebe a mesma regra
-    expect(src).toContain("<TopoListaOrcamentos podeCriar={podeCriar} />");
-    expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toMatch(/\{podeCriar && \(\s*<Link\s+href="\/orcamentos\/novo"/);
+    expect(src).toMatch(/<TopoListaOrcamentos\s+total=\{total\} podeCriar=\{podeCriar\}/);
+    expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toContain('novo={podeCriar ? <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo"');
     expect(ler("app/api/orcamentos/route.ts")).toContain('exigirPermissao("orcamentos", "criar")');
   });
 

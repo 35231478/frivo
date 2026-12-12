@@ -1,155 +1,115 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Check, ChevronDown, FileSpreadsheet, Plus, RefreshCw, Search, X } from "lucide-react";
-import { useListaUrl } from "@/components/listagem/lista-url";
+import { useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { Check, FileSpreadsheet, Search } from "lucide-react";
+import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
+import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
+import { CARDS_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
+import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { escreverLista, lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
+import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { cn } from "@/lib/utils";
-
-export const BOTAO_TOPO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-primary-200 text-primary-700 hover:bg-primary-50 disabled:opacity-60";
 
 type Opcao = { value: string; label: string };
 
-/**
- * O alto da lista de Orçamentos como no Field (op04): Exportar Excel, Colunas, Atualizar e Novo orçamento.
- * O "Colunas" é o da tabela (components/listagem/tabela-pro), que se encaixa no lugar marcado aqui.
- */
-export function TopoListaOrcamentos({ podeCriar }: { podeCriar: boolean }) {
-  const router = useRouter();
-  const sp = useSearchParams();
-  const [pendente, startTransition] = useTransition();
-  const exportar = `/api/orcamentos/exportar${sp.toString() ? `?${sp.toString()}` : ""}`;
-  return (
-    <div className="flex items-center gap-2 flex-wrap md:justify-end" data-topo-orcamentos>
-      <a href={exportar} className={BOTAO_TOPO} title="Baixar a planilha da lista, com os filtros e a ordem da tela" data-exportar-orcamentos>
-        <FileSpreadsheet className="w-4 h-4" aria-hidden /> Exportar Excel
-      </a>
-      <span id="colunas-orcamentos" className="hidden md:inline-flex" data-slot-colunas />
-      <button type="button" onClick={() => startTransition(() => router.refresh())} disabled={pendente} className={BOTAO_TOPO}
-        title={pendente ? "Atualizando…" : "Carregar de novo a lista (o que a equipe mudou agora)"} data-atualizar-orcamentos>
-        <RefreshCw className={cn("w-4 h-4", pendente && "animate-spin")} aria-hidden /> Atualizar
-      </button>
-      {podeCriar && (
-        <Link href="/orcamentos/novo" data-novo-orcamento className="btn-primary shrink-0">
-          <Plus className="w-4 h-4" aria-hidden /> Novo orçamento
-        </Link>
-      )}
-    </div>
-  );
-}
+/** Um filtro de várias escolhas (os chips do Field, op04): Situações, Moeda, Cliente, Marcadores, Contratante, Criado por */
+export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O que dizer quando ainda não há opção */ vazio?: string }
 
-export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O que dizer quando o chip ainda não tem opção */ vazio?: string }
+/** Os parâmetros que não são do painel: o cartão de funil, o atalho Aguardando pedido e os links do sino e das pendências */
+const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade"];
 
-/**
- * "Filtrar por:" e os chips (Field, op04). Cada chip abre a lista de opções com marcar e desmarcar; vale na hora
- * (a URL muda e o servidor devolve a lista). Ligado, o chip mostra o que está escolhido e um X que o limpa.
- */
-export function ChipsFiltroOrcamentos({ chips }: { chips: ChipDef[] }) {
-  const sp = useSearchParams();
-  const { navegar } = useListaUrl();
-  const algum = chips.some((c) => lerLista(sp.get(c.param)).length);
-  return (
-    <div className="flex items-center gap-2 overflow-x-auto pb-1" data-chips-orcamentos>
-      <span className="text-sm text-ink-muted shrink-0">Filtrar por:</span>
-      {chips.map((c) => (
-        <Chip key={c.param} def={c} escolhidos={lerLista(sp.get(c.param))} aoMudar={(v) => navegar({ [c.param]: escreverLista(v) })} />
-      ))}
-      {algum && (
-        <button type="button" className="text-sm text-primary-600 hover:underline shrink-0 px-1" data-limpar-chips
-          onClick={() => navegar(Object.fromEntries(chips.map((c) => [c.param, null])))}>
-          Limpar
-        </button>
-      )}
-    </div>
-  );
-}
+const semAcento = (t: string) => t.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
 
-function Chip({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: string[]; aoMudar: (v: string[]) => void }) {
-  const [aberto, setAberto] = useState(false);
+/** As opções de um filtro de várias escolhas, no painel Filtros: marcar e desmarcar valem na hora */
+function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: string[]; aoMudar: (v: string[]) => void }) {
   const [filtro, setFiltro] = useState("");
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const botao = useRef<HTMLButtonElement>(null);
-  const caixa = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!aberto) { setFiltro(""); return; }
-    const fora = (e: PointerEvent) => {
-      if (!caixa.current?.contains(e.target as Node) && !botao.current?.contains(e.target as Node)) setAberto(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault(); // o Esc fecha só a lista do chip
-      setAberto(false);
-      botao.current?.focus();
-    };
-    const fechar = () => setAberto(false);
-    document.addEventListener("pointerdown", fora, true);
-    document.addEventListener("keydown", esc, true);
-    window.addEventListener("resize", fechar);
-    return () => {
-      document.removeEventListener("pointerdown", fora, true);
-      document.removeEventListener("keydown", esc, true);
-      window.removeEventListener("resize", fechar);
-    };
-  }, [aberto]);
-
-  const abrir = () => {
-    const r = botao.current?.getBoundingClientRect();
-    if (r) setPos({ top: r.bottom + 4, left: Math.min(r.left, window.innerWidth - 288) });
-    setAberto((a) => !a);
-  };
   const opcoes = useMemo(() => {
-    const t = filtro.trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
-    return t ? def.opcoes.filter((o) => o.label.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "").includes(t)) : def.opcoes;
+    const t = semAcento(filtro.trim());
+    return t ? def.opcoes.filter((o) => semAcento(o.label).includes(t)) : def.opcoes;
   }, [def.opcoes, filtro]);
   const alternar = (v: string) => aoMudar(escolhidos.includes(v) ? escolhidos.filter((x) => x !== v) : [...escolhidos, v]);
-  const nomes = escolhidos.map((v) => def.opcoes.find((o) => o.value === v)?.label ?? v);
-  const resumo = nomes.length === 0 ? null : nomes.length === 1 ? nomes[0] : `${nomes.length} escolhidos`;
+  return (
+    <div className="space-y-1" data-lista-chip={def.param}>
+      {def.busca && def.opcoes.length > 6 && (
+        <label className="flex items-center gap-2 h-8 px-2 rounded-md border border-surface-border bg-white">
+          <Search className="w-4 h-4 text-ink-muted" aria-hidden />
+          <input type="search" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Pesquisar…"
+            aria-label={`Pesquisar ${def.rotulo.toLowerCase()}`} className="w-full text-sm outline-none bg-transparent" />
+        </label>
+      )}
+      <div role="listbox" aria-multiselectable="true" aria-label={def.rotulo} className="max-h-48 overflow-y-auto">
+        {opcoes.map((o) => {
+          const marcado = escolhidos.includes(o.value);
+          return (
+            <button key={o.value} type="button" role="option" aria-selected={marcado} onClick={() => alternar(o.value)} data-opcao-chip={o.value}
+              className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left text-ink hover:bg-surface-alt">
+              <span className={cn("w-4 h-4 rounded border flex items-center justify-center shrink-0", marcado ? "bg-primary-500 border-primary-500 text-white" : "border-surface-border")}>
+                {marcado && <Check className="w-3 h-3" aria-hidden />}
+              </span>
+              <span className="truncate">{o.label}</span>
+            </button>
+          );
+        })}
+        {!opcoes.length && <p className="px-2 py-2 text-sm text-ink-muted" data-chip-vazio>{filtro.trim() ? `Nada com “${filtro}”.` : def.vazio ?? "Nada para escolher."}</p>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, busca, Filtros (os seis filtros do
+ * Field, Tipo e Cancelados), Mais ações (Exportar para o Excel) e Novo orçamento. Logo abaixo, as etiquetas dos
+ * filtros aplicados, os atalhos inclusive (cartão do funil, Aguardando pedido, links do sino e das pendências).
+ * O período e os contadores do funil ficam na faixa da tabela (FaixaOrcamentos).
+ */
+export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, diasVencendo = null }: {
+  total: number; podeCriar: boolean; chips: ChipDef[]; tipos: Opcao[];
+  /** O ⓘ ao lado do título (Dica) */
+  ajuda?: ReactNode;
+  /** ?validade=vencendo (painel de pendências): o prazo do aviso da empresa; null = sem o filtro */
+  diasVencendo?: number | null;
+}) {
+  const sp = useSearchParams();
+  const { navegar, pendente } = useListaUrl();
+  const exportar = `/api/orcamentos/exportar${sp.toString() ? `?${sp.toString()}` : ""}`;
+
+  const filtros: FiltroDef[] = [
+    ...chips.map((c): FiltroDef => ({
+      id: c.param, label: c.rotulo, params: [c.param], largo: true,
+      etiqueta: () => {
+        const nomes = lerLista(sp.get(c.param)).map((v) => c.opcoes.find((o) => o.value === v)?.label ?? v);
+        return `${c.rotulo}: ${nomes.length === 1 ? nomes[0] : `${nomes.length} escolhidos`}`;
+      },
+      render: () => <ListaMarcar def={c} escolhidos={lerLista(sp.get(c.param))} aoMudar={(v) => navegar({ [c.param]: escreverLista(v) })} />,
+    })),
+    { id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => `Tipo: ${tipos.find((t) => t.value === sp.get("tipo"))?.label ?? sp.get("tipo")}`,
+      render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> },
+    { id: "inativos", label: "Cancelados", params: ["inativos"], etiqueta: () => "Com os cancelados", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
+  ];
+
+  const card = sp.get("card") ?? "";
+  const extras: EtiquetaFiltro[] = [
+    ...(card ? [{ id: "card", texto: CARDS_ORCAMENTOS.find((c) => c.key === card)?.rotulo ?? card, remover: () => navegar({ card: null }) }] : []),
+    ...(sp.get("pedido") === FILTRO_AGUARDANDO_PEDIDO ? [{ id: "pedido", texto: "Aguardando pedido", remover: () => navegar({ pedido: null }) }] : []),
+    ...(sp.get("resposta") === "nova" ? [{ id: "resposta", texto: "Respostas novas do cliente", remover: () => navegar({ resposta: null }) }] : []),
+    ...(sp.get("validade") === FILTRO_VENCENDO ? [{ id: "vencendo", texto: diasVencendo != null ? `Vencem em até ${diasVencendo} dias` : "Vencendo", remover: () => navegar({ validade: null }) }] : []),
+  ];
+  // "Limpar filtros" tira os filtros e os atalhos; a busca e o período ficam
+  const limpar = () => navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...PARAMS_ATALHOS].map((k) => [k, null])));
 
   return (
-    <div className="shrink-0 inline-flex" data-chip={def.param}>
-      <button ref={botao} type="button" onClick={abrir} aria-expanded={aberto} aria-haspopup="listbox"
-        title={nomes.length ? `${def.rotulo}: ${nomes.join(", ")}` : `Filtrar por ${def.rotulo.toLowerCase()}`}
-        className={cn("inline-flex items-center gap-1.5 h-8 pl-3 rounded-full border text-sm font-medium",
-          resumo ? "bg-acento-claro border-acento/40 text-acento pr-8" : "bg-white border-surface-border text-ink hover:bg-surface-alt pr-2.5")}>
-        <span>{def.rotulo}{resumo && ":"}</span>
-        {resumo && <span className="font-semibold max-w-[10rem] truncate">{resumo}</span>}
-        {!resumo && <ChevronDown className="w-4 h-4" aria-hidden />}
-      </button>
-      {resumo && (
-        <button type="button" onClick={() => aoMudar([])} aria-label={`Limpar o filtro ${def.rotulo}`} data-limpar-chip={def.param}
-          className="-ml-7 mr-2 self-center p-0.5 rounded-full text-acento hover:bg-acento/10">
-          <X className="w-3.5 h-3.5" aria-hidden />
-        </button>
-      )}
-      {aberto && pos && (
-        <div ref={caixa} role="listbox" aria-multiselectable="true" aria-label={def.rotulo} data-lista-chip={def.param}
-          style={{ position: "fixed", top: pos.top, left: Math.max(8, pos.left) }}
-          className="z-50 w-72 max-h-80 overflow-y-auto rounded-lg border border-surface-border bg-white shadow-elevated p-1">
-          {def.busca && (
-            <label className="flex items-center gap-2 px-2 py-1.5 border-b border-surface-border mb-1">
-              <Search className="w-4 h-4 text-ink-muted" aria-hidden />
-              <input autoFocus type="search" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Pesquisar…"
-                aria-label={`Pesquisar ${def.rotulo.toLowerCase()}`} className="w-full text-sm outline-none bg-transparent" />
-            </label>
-          )}
-          {opcoes.map((o) => {
-            const marcado = escolhidos.includes(o.value);
-            return (
-              <button key={o.value} type="button" role="option" aria-selected={marcado} onClick={() => alternar(o.value)}
-                className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left text-ink hover:bg-surface-alt" data-opcao-chip={o.value}>
-                <span className={cn("w-4 h-4 rounded border flex items-center justify-center shrink-0", marcado ? "bg-primary-500 border-primary-500 text-white" : "border-surface-border")}>
-                  {marcado && <Check className="w-3 h-3" aria-hidden />}
-                </span>
-                <span className="truncate">{o.label}</span>
-              </button>
-            );
-          })}
-          {!opcoes.length && <p className="px-2 py-2 text-sm text-ink-muted" data-chip-vazio>{filtro.trim() ? `Nada com “${filtro}”.` : def.vazio ?? "Nada para escolher."}</p>}
-        </div>
-      )}
+    <div className="space-y-2" data-topo-orcamentos>
+      <CabecalhoLista
+        titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
+        busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar orçamentos" rotulo="Pesquisar orçamentos" />}
+        filtros={<BotaoFiltros tela="orcamentos" filtros={filtros} navegar={navegar} paramsExtras={PARAMS_ATALHOS} />}
+        maisAcoes={<MaisAcoes acoes={[{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }]} />}
+        novo={podeCriar ? <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo" dados={{ "data-novo-orcamento": "" }} /> : null}
+      />
+      <FiltrosAplicados filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />
     </div>
   );
 }

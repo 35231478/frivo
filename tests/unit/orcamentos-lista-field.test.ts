@@ -1,6 +1,6 @@
 /**
- * ORÇAMENTOS igual ao Field (op04): os chips de Filtrar por (Situações, Moeda, Cliente, Criado por), o where da lista
- * com eles e o alto da lista (Exportar Excel, Colunas, Atualizar, Novo orçamento).
+ * ORÇAMENTOS igual ao Field (op04): os filtros de várias escolhas (Situações, Moeda, Cliente, Criado por…), o where da
+ * lista com eles e o alto da lista no cabeçalho padrão (busca, Filtros, Mais ações › Exportar, Novo orçamento).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -57,17 +57,17 @@ describe("chips da lista de orçamentos", () => {
 });
 
 describe("alto da lista", () => {
-  it("tem Exportar Excel, Colunas, Atualizar e Novo orçamento, nessa ordem", () => {
+  it("cabeçalho padrão: busca, Filtros, Mais ações (Exportar para o Excel) e Novo orçamento; sem Atualizar", () => {
     const f = ler("components/orcamento/topo-lista-orcamentos.tsx");
-    const ordem = ["data-exportar-orcamentos", "colunas-orcamentos", "data-atualizar-orcamentos", "data-novo-orcamento"].map((t) => f.indexOf(t));
-    expect(ordem.every((i) => i > 0)).toBe(true);
-    expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
+    for (const t of ["<CabecalhoLista", "<BuscaUrl", "<BotaoFiltros", "<MaisAcoes", "data-exportar-orcamentos", "data-novo-orcamento", "<FiltrosAplicados"]) expect(f).toContain(t);
+    expect(f).not.toContain("data-atualizar-orcamentos"); // a lista se atualiza sozinha
     expect(f).toContain("/api/orcamentos/exportar");
   });
 
-  it("a lista põe o Colunas da tabela no alto e mostra os seis chips, na ordem do Field", () => {
+  it("Colunas, período e contadores na faixa da tabela; os seis filtros do Field no painel, na mesma ordem", () => {
     const p = ler("app/(dashboard)/orcamentos/page.tsx");
-    expect(p).toContain('slotColunas="colunas-orcamentos"');
+    expect(p).toContain("barra={faixa}");
+    expect(p).not.toContain("slotColunas");
     const ordem = ["situacoes", "moeda", "clienteId", "marcadorId", "contratanteId", "criadoPorId"].map((param) => p.indexOf(`param: "${param}"`));
     expect(ordem.every((i) => i > 0)).toBe(true);
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
