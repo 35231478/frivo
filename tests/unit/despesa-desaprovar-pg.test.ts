@@ -289,7 +289,10 @@ describe.skipIf(!URL_PG)("desaprovar despesa de campo aprovada estorna a conta g
     const g2 = await nova({ pagamento: "PROPRIO", valor: 45 });
     const grupoB = (await aprovar(g1)).json.contaPagarId as string;
     expect((await aprovar(g2)).json.contaPagarId).toBe(grupoB);
-    await prisma.contaPagarAnexo.createMany({ data: [g1, g2].map((d) => ({ empresaId: "e1", contaPagarId: grupoB, nome: `comprovante-despesa-${d}.png`, tipo: "image/png", tamanho: 10, conteudo: FOTO, criadoPorId: "uA" })) });
+    // Os comprovantes das duas na conta: só os que a aprovação ainda não anexou (o B2 anexa sozinho)
+    const jaAnexados = new Set((await prisma.contaPagarAnexo.findMany({ where: { contaPagarId: grupoB }, select: { nome: true } })).map((a) => a.nome));
+    const faltam = [g1, g2].map((d) => `comprovante-despesa-${d}.png`).filter((nome) => !jaAnexados.has(nome));
+    if (faltam.length) await prisma.contaPagarAnexo.createMany({ data: faltam.map((nome) => ({ empresaId: "e1", contaPagarId: grupoB, nome, tipo: "image/png", tamanho: 10, conteudo: FOTO, criadoPorId: "uA" })) });
     const i = await impactoExcluir(g1);
     expect(i.json.aviso).toBeNull();
     expect(i.json.efeito).toContain("fica com a outra despesa (R$ 45,00), e é excluída");
