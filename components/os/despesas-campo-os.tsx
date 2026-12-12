@@ -22,15 +22,19 @@ const ROTULO: Record<StatusDespesa, string> = { PENDENTE: "A aprovar", APROVADA:
  */
 /**
  * O que a despesa virou no financeiro (nativo): paga pelo colaborador e aprovada → conta a pagar de reembolso, criada
- * sozinha na aprovação (lib/execucao/despesas.ts → ligarAoReembolso); paga pela empresa → só o custo da OS.
+ * sozinha na aprovação (lib/execucao/despesas.ts → ligarAoReembolso); paga pela empresa (decisão de 12/12) → conta a
+ * pagar JÁ PAGA na conta ou no cartão que pagou, também criada na aprovação. O custo da OS e a conta são o mesmo registro.
  */
-export function noFinanceiro(d: Pick<DespesaEscritorio, "status" | "pagamento" | "reembolso" | "contaPagar">): string {
+export function noFinanceiro(d: Pick<DespesaEscritorio, "status" | "pagamento" | "reembolso" | "contaPagar"> & { contaQuePagou?: string | null }): string {
   if (d.status === "RECUSADA") return "Recusada: não entra no custo nem no financeiro.";
-  if (d.status === "PENDENTE") return d.pagamento === "PROPRIO" ? "Ao aprovar, vira conta a pagar de reembolso ao colaborador." : "Ao aprovar, entra no custo da OS.";
-  const conta = d.reembolso ?? d.contaPagar;
+  if (d.status === "PENDENTE") return d.pagamento === "PROPRIO" ? "Ao aprovar, vira conta a pagar de reembolso ao colaborador." : "Ao aprovar, vira conta a pagar já paga na conta ou no cartão da empresa.";
   const situacao = (st: string) => (st === "PAGO_TOTAL" ? "paga" : st === "CANCELADO" ? "cancelada" : "a pagar");
+  if (d.pagamento === "EMPRESA") {
+    return d.contaPagar ? `Conta a pagar ${d.contaPagar.numero} · ${situacao(d.contaPagar.status)}${d.contaQuePagou ? ` em ${d.contaQuePagou}` : ""}.` : "Paga pela empresa: aprovada antes da conta automática (só no custo da OS).";
+  }
+  const conta = d.reembolso ?? d.contaPagar;
   if (conta) return `Reembolso na conta a pagar ${conta.numero} · ${situacao(conta.status)}.`;
-  return d.pagamento === "PROPRIO" ? "Aprovada: reembolso sem conta ligada." : "Paga pela empresa: entra no custo da OS.";
+  return "Aprovada: reembolso sem conta ligada.";
 }
 
 /** Por que "Adicionar despesa" está desabilitado (null = pode lançar) */

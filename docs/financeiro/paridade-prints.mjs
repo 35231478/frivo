@@ -294,6 +294,17 @@ const TELAS = {
     antes: async (page) => { await page.waitForTimeout(1500); } }],
   menu: [{ nome: "menu", rota: "/financeiro/historico", larguras: [1366],
     antes: async (page) => { await page.locator('a[href="/financeiro/historico"]').first().scrollIntoViewIfNeeded().catch(() => {}); } }],
+  // Despesa de campo paga pela empresa (decisão de 12/12): a aprovação escolhe a conta ou o cartão e a conta nasce já
+  // paga. Precisa de uma despesa a aprovar paga com o cartão da empresa (id prt-desp-1) na demonstração.
+  "despesa-empresa-aprovar": [{ nome: "despesa-empresa-aprovar", rota: "/financeiro/despesas-campo", larguras: [1366],
+    antes: async (page) => {
+      await page.locator("[data-despesa-campo=prt-desp-1] [data-aprovar]").click();
+      // Antes da leva não havia prévia nesta janela; depois, espera as contas chegarem (a rota compila no 1º acesso)
+      await page.locator("[data-previa-empresa], [data-previa-falhou]").first().waitFor({ timeout: 120_000 }).catch(() => {});
+      await page.waitForTimeout(800);
+    } }],
+  "despesa-empresa-aprovada": [{ nome: "despesa-empresa-aprovada", rota: "/financeiro/despesas-campo?situacao=APROVADA", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-despesa-campo=prt-desp-1] [data-ver-detalhes]").click(); await page.waitForTimeout(1500); } }],
 };
 
 /**

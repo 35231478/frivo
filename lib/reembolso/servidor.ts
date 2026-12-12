@@ -121,8 +121,9 @@ async function travarColaborador(tx: Prisma.TransactionClient, empresaId: string
 const moeda = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const diaBR = (dia: string) => dia.split("-").reverse().join("/");
 
-/** A categoria financeira de UMA despesa (a escolhida na aprovação vale só para a conta própria) */
-async function categoriaDaDespesa(tx: Prisma.TransactionClient, empresaId: string, categoria: CategoriaDespesa, escolhida?: string | null): Promise<string> {
+/** A categoria financeira de UMA despesa (a escolhida na aprovação vale só para a conta própria; também a da conta
+ *  já paga da despesa paga pela empresa, lib/financeiro/despesa-campo-conta-server) */
+export async function categoriaDaDespesa(tx: Prisma.TransactionClient, empresaId: string, categoria: CategoriaDespesa, escolhida?: string | null): Promise<string> {
   const [ativas, cfg] = await Promise.all([
     // Plano de categorias: só categorias de despesa (ou ainda sem tipo), nunca grupo
     tx.categoriaFinanceira.findMany({ where: { empresaId, ativo: true, grupo: false, OR: [{ tipo: "DESPESA" }, { tipo: null }] }, select: { id: true, nome: true } }),

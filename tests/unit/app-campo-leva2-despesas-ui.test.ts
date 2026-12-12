@@ -299,6 +299,8 @@ async function montarEscritorio(podeDecidir = true) {
     if (u.startsWith("/api/despesas-campo?")) return json({ despesas: lista, total: lista.length, situacoes: situacoesDe(lista), qtdExcluidas });
     if (u.endsWith("/aprovar")) return json({ contaPagarId: "cp1" });
     // REEMBOLSO: o modal de aprovação pede a prévia (o dia sai da regra "Quando reembolsar"; aqui, "Na aprovação")
+    // Decisão de 12/12: a paga pela empresa pede a conta ou o cartão que pagou (a prévia traz as contas e a sugerida)
+    if (u.endsWith("/d2/previa")) return json({ empresa: { dia: "2026-11-12", meio: null, contas: [{ id: "cbX", nome: "Caixa", tipo: "CAIXINHA" }], sugerida: "cbX", centros: [], centroPadrao: null } });
     if (u.endsWith("/previa")) return json({ quando: "NA_APROVACAO", dia: "2026-11-12", agrupa: false, destino: "PIX · CPF ***.***.**9-09 · João Silva", semDadosPagamento: false, grupo: null });
     return json({ ok: true });
   }));
@@ -311,7 +313,7 @@ async function montarEscritorio(podeDecidir = true) {
 
 describe("escritório: Financeiro › Despesas de campo", () => {
   // REEMBOLSO: o vencimento saiu do modal (vem da regra da empresa e aparece na prévia); a categoria segue indo
-  it("lista as pendentes com o resumo; a do bolso mostra a prévia do reembolso e manda a categoria; a da empresa não manda nada", async () => {
+  it("lista as pendentes com o resumo; a do bolso mostra a prévia do reembolso e manda a categoria; a da empresa manda a conta que pagou", async () => {
     lista = [D({}), D({ id: "d2", categoria: "ESTACIONAMENTO", categoriaNome: "Estacionamento", valor: 18, pagamento: "EMPRESA", descricao: null, os: { id: "osA", numero: "OS-1" } })];
     await montarEscritorio();
     expect(pedidos[0].url).toBe("/api/despesas-campo?status=PENDENTE");
@@ -331,10 +333,11 @@ describe("escritório: Financeiro › Despesas de campo", () => {
     await clicar($("[data-confirmar-aprovar]"));
     expect(pedidos.find((p) => p.metodo === "POST")).toEqual({ url: "/api/despesas-campo/d1/aprovar", metodo: "POST", corpo: { categoriaId: "cfV" } });
     await clicar($("[data-despesa-campo=d2] [data-aprovar]"));
-    expect($("[data-sem-reembolso]")).not.toBeNull();
-    expect($("[data-categoria-financeira]")).toBeNull();
+    await esperarAte(() => !!$("[data-conta-que-pagou]"), "contas");
+    expect($("[data-previa-reembolso]")).toBeNull();
+    expect(($("[data-conta-que-pagou]") as HTMLSelectElement).value).toBe("cbX");
     await clicar($("[data-confirmar-aprovar]"));
-    expect(pedidos.filter((p) => p.metodo === "POST")[1]).toEqual({ url: "/api/despesas-campo/d2/aprovar", metodo: "POST", corpo: {} });
+    expect(pedidos.filter((p) => p.metodo === "POST")[1]).toEqual({ url: "/api/despesas-campo/d2/aprovar", metodo: "POST", corpo: { contaBancariaId: "cbX", centroCustoId: null } });
   });
 
   it("recusar só com motivo (3+ letras), enviado sem espaços nas pontas", async () => {
@@ -634,11 +637,14 @@ describe("aba Despesas da OS: o que a despesa virou no financeiro", () => {
     const { noFinanceiro } = await import("@/components/os/despesas-campo-os");
     const base = { reembolso: null, contaPagar: null } as const;
     expect(noFinanceiro({ ...base, status: "PENDENTE", pagamento: "PROPRIO" })).toMatch(/vira conta a pagar/);
-    expect(noFinanceiro({ ...base, status: "PENDENTE", pagamento: "EMPRESA" })).toMatch(/custo da OS/);
+    expect(noFinanceiro({ ...base, status: "PENDENTE", pagamento: "EMPRESA" })).toBe("Ao aprovar, vira conta a pagar já paga na conta ou no cartão da empresa.");
     expect(noFinanceiro({ ...base, status: "RECUSADA", pagamento: "PROPRIO" })).toMatch(/não entra/);
     const reembolso = { id: "c1", numero: "CP-12", status: "PENDENTE", tipo: "AGRUPADO", dia: null, dadosPendentes: false };
     expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "PROPRIO", reembolso })).toBe("Reembolso na conta a pagar CP-12 · a pagar.");
     expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "PROPRIO", reembolso: { ...reembolso, status: "PAGO_TOTAL" } })).toMatch(/· paga\.$/);
-    expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "EMPRESA" })).toMatch(/Paga pela empresa/);
+    // Decisão de 12/12: a paga pela empresa vira conta a pagar JÁ PAGA na conta ou no cartão; a aprovada antes, sem conta
+    expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "EMPRESA", contaPagar: { id: "c9", numero: "CP-30", status: "PAGO_TOTAL" }, contaQuePagou: "Cartão Visa" }))
+      .toBe("Conta a pagar CP-30 · paga em Cartão Visa.");
+    expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "EMPRESA" })).toMatch(/aprovada antes da conta automática/);
   });
 });

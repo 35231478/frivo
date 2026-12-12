@@ -353,6 +353,71 @@ describe("Despesas de campo: a prévia na aprovação e antecipar", () => {
   });
 });
 
+/* ───────── Paga pela empresa → conta a pagar JÁ PAGA (decisão do dono do produto, 12/12) ───────── */
+
+describe("Despesas de campo: aprovar a paga pela empresa escolhe a conta ou o cartão que pagou", () => {
+  const CONTAS = [
+    { id: "cbCaixa", nome: "Caixa da loja", tipo: "CAIXINHA" }, { id: "cbBanco", nome: "Inter PJ", tipo: "CORRENTE" },
+    { id: "cbCartao", nome: "Visa final 1234", tipo: "CARTAO_CREDITO" },
+  ];
+  const PREVIA_EMPRESA = { empresa: { dia: "2026-11-28", meio: "CARTAO", contas: CONTAS, sugerida: "cbCartao", centros: [{ id: "cc1", nome: "Campo" }, { id: "cc2", nome: "Obras" }], centroPadrao: "cc1" } };
+  const EMPRESA = (x: Record<string, unknown> = {}) => D({ pagamento: "EMPRESA", meio: "CARTAO", contaQuePagou: null, ...x });
+
+  it("o cartão sugerido já vem marcado; a prévia diz que entra na fatura; manda a conta, a categoria e o centro", async () => {
+    lista = [EMPRESA()];
+    responder("GET /api/despesas-campo/d1/previa", PREVIA_EMPRESA);
+    responder("POST /api/despesas-campo/d1/aprovar", { contaPagarId: "cp30" });
+    await abrirDespesas();
+    await clicar("[data-aprovar]");
+    expect($("[data-previa-reembolso]")).toBeNull();
+    expect(texto($("[data-meio-do-app]"))).toBe("O técnico marcou: pagou com cartão da empresa.");
+    const conta = $<HTMLSelectElement>("[data-conta-que-pagou]")!;
+    expect(conta.value).toBe("cbCartao");
+    expect([...conta.querySelectorAll("optgroup")].map((g) => g.label)).toEqual(["Caixa", "Contas bancárias", "Cartões de crédito"]);
+    expect($<HTMLSelectElement>("[data-centro-custo]")!.value).toBe("cc1");
+    expect(texto($("[data-previa-empresa]"))).toBe("Nasce a conta a pagar já paga no cartão Visa final 1234, em 28/11/2026: entra na fatura do cartão, com o comprovante. O custo da OS-R1 e a conta são o mesmo registro.");
+    await clicar("[data-confirmar-aprovar]");
+    expect(posts("/aprovar")).toEqual([{ url: "/api/despesas-campo/d1/aprovar", metodo: "POST", corpo: { contaBancariaId: "cbCartao", categoriaId: "cfC", centroCustoId: "cc1" } }]);
+    expect(avisos.toast).toHaveBeenCalledWith("Aprovada. A conta a pagar já paga nasceu em Visa final 1234.");
+  });
+
+  it("sem conta sugerida: Aprovar fica desligado até escolher; trocar para o caixa muda a prévia; sem centro vai null", async () => {
+    lista = [EMPRESA({ meio: "DINHEIRO" })];
+    responder("GET /api/despesas-campo/d1/previa", { empresa: { ...PREVIA_EMPRESA.empresa, meio: "DINHEIRO", sugerida: null, centroPadrao: null } });
+    await abrirDespesas();
+    await clicar("[data-aprovar]");
+    const botao = () => $<HTMLButtonElement>("[data-confirmar-aprovar]")!;
+    expect(botao().disabled).toBe(true);
+    expect(texto($("[data-previa-empresa]"))).toMatch(/^Escolha a conta ou o cartão que pagou\./);
+    await escolher("[data-conta-que-pagou]", "cbCaixa");
+    expect(botao().disabled).toBe(false);
+    expect(texto($("[data-previa-empresa]"))).toMatch(/^Nasce a conta a pagar já paga em Caixa da loja, em 28\/11\/2026, com o comprovante\./);
+    await clicar(botao());
+    expect(posts("/aprovar")[0].corpo).toEqual({ contaBancariaId: "cbCaixa", categoriaId: "cfC", centroCustoId: null });
+  });
+
+  it("sem nenhuma conta financeira: diz onde cadastrar e não aprova", async () => {
+    lista = [EMPRESA()];
+    responder("GET /api/despesas-campo/d1/previa", { empresa: { ...PREVIA_EMPRESA.empresa, contas: [], sugerida: null } });
+    await abrirDespesas();
+    await clicar("[data-aprovar]");
+    expect(texto($("[data-sem-contas]"))).toBe("Nenhuma conta financeira ativa. Cadastre o caixa, a conta ou o cartão em Contas financeiras.");
+    expect($("[data-sem-contas] a")!.getAttribute("href")).toBe("/financeiro/contas-financeiras");
+    expect($<HTMLButtonElement>("[data-confirmar-aprovar]")!.disabled).toBe(true);
+  });
+
+  it("a gaveta da aprovada mostra quem pagou (meio e conta) e a conta a pagar já paga, com o link", async () => {
+    lista = [EMPRESA({ id: "d8", status: "APROVADA", decididoPor: "Ana Escritório", decididoEm: "2026-11-28T15:00:00.000Z", contaQuePagou: "Visa final 1234", contaPagar: { id: "cp30", numero: "CP-30", status: "PAGO_TOTAL" } })];
+    await abrirDespesas();
+    // Na linha: a conta já paga, não "Reembolso"
+    expect(texto($("[data-despesa-campo=d8] [data-conta-reembolso]"))).toBe("Conta a pagar: CP-30 · paga em Visa final 1234");
+    await clicar("[data-despesa-campo=d8] [data-ver-detalhes]");
+    expect(texto($('[data-linha="quem-pagou"] dd'))).toBe("Pago pela empresa · cartão da empresa · Visa final 1234");
+    expect(texto($('[data-linha="conta-empresa"] dd'))).toBe("CP-30 · paga em Visa final 1234");
+    expect($('[data-linha="conta-empresa"] a')!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp30");
+  });
+});
+
 /* ───────── Configurações › Despesas e reembolso ───────── */
 
 describe("Configurações: Quando reembolsar e a política", () => {

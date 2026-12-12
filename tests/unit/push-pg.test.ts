@@ -399,7 +399,9 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     const r2 = await lancar("dp-2", 30);
     await depoisDaResposta();
     limpar();
-    expect((await aprovarDespesa("e1", (r2 as any).dados.id, "uAdmin")).status).toBe(200);
+    // paga pela empresa: a aprovação lança a conta a pagar já paga na conta escolhida
+    await prisma.contaBancaria.create({ data: { id: "cbPush", empresaId: "e1", nome: "Caixa (fictício)", tipo: "CAIXINHA" } });
+    expect((await aprovarDespesa("e1", (r2 as any).dados.id, "uAdmin", { contaBancariaId: "cbPush" })).status).toBe(200);
     await depoisDaResposta();
     expect(recebidos().sort()).toEqual([["carlos-cel", "Despesa aprovada"], ["carlos-tab", "Despesa aprovada"]]);
 
