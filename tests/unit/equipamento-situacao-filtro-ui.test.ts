@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Anotação do Edione (varredura operacional, PR 3): filtro de situação Parado e Atenção na lista de equipamentos.
- * A tela: os atalhos Parados e Em atenção, a opção "Situação" nos filtros e o selo na linha; tudo some quando a
+ * A tela: os contadores Parados e Em atenção, a opção "Situação" no painel Filtros e o selo na linha; tudo some quando a
  * empresa desligou a situação no app e não tem nenhuma gravada (`usaSituacao` falso).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -54,8 +54,11 @@ async function abrir(usaSituacao: boolean) {
             resumo: { ativos: 3, vencendo: 0, vencidas: 0, semQr: 0, parados: 1, emAtencao: 1 }, usaSituacao,
           }))) }));
   });
+  // O filtro mora no painel Filtros (a gaveta, em portal no body)
+  await act(async () => { (caixa!.querySelector("[data-abrir-filtros]") as HTMLElement).click(); });
   return caixa!;
 }
+const opcoesNaTela = () => [...document.querySelectorAll("option")].map((o) => o.textContent);
 const texto = (c: HTMLElement) => c.textContent ?? "";
 
 describe("lista de equipamentos: filtro de situação", () => {
@@ -63,7 +66,7 @@ describe("lista de equipamentos: filtro de situação", () => {
     const c = await abrir(true);
     expect(texto(c)).toContain("Parados");
     expect(texto(c)).toContain("Em atenção");
-    const opcoes = [...c.querySelectorAll("option")].map((o) => o.textContent);
+    const opcoes = opcoesNaTela();
     expect(opcoes).toEqual(expect.arrayContaining(["Situação: todas", "Parado", "Atenção", "Parado ou Atenção"]));
     const selos = [...c.querySelectorAll("[data-situacao-equipamento]")].map((s) => s.getAttribute("data-situacao-equipamento"));
     expect(selos).toContain("PARADO");
@@ -74,7 +77,7 @@ describe("lista de equipamentos: filtro de situação", () => {
     const c = await abrir(false);
     expect(texto(c)).not.toContain("Parados");
     expect(texto(c)).not.toContain("Em atenção");
-    expect([...c.querySelectorAll("option")].map((o) => o.textContent)).not.toContain("Situação: todas");
+    expect(opcoesNaTela()).not.toContain("Situação: todas");
     expect(c.querySelector("[data-situacao-equipamento]")).toBeNull();
   });
 });

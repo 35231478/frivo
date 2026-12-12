@@ -496,7 +496,12 @@ describe("Equipamentos", () => {
   it("lista de quem tem tudo: Novo e Por foto; na linha, ficha, QR, editar e Inativar (ativo) ou Reativar (inativo)", async () => {
     await abrirLista(E(["visualizar", "criar", "editar", "excluir"]));
     expect($("[data-novo-equipamento]")).toBeTruthy();
-    expect($("[data-novo-por-foto]")!.getAttribute("aria-label")).toBe("Cadastrar pela foto da etiqueta");
+    // Por foto é uma opção do botão Novo (a seta do botão dividido)
+    expect($("[data-novo-por-foto]")).toBeNull();
+    await clicar($("[data-novo-opcoes]"));
+    expect(txt($("[data-novo-por-foto]"))).toContain("Por foto da etiqueta");
+    expect($("[data-novo-por-foto]")!.getAttribute("href")).toBe("/equipamentos/novo/foto");
+    await clicar($("[data-novo-opcoes]"));
     expect($$("a, button", acoes("eq1")).map((b) => b.getAttribute("title"))).toEqual(["Ver ficha", "Gerar ou vincular QR Code", "Editar", "Inativar"]);
     expect($$("a, button", acoes("eq2")).map((b) => b.getAttribute("title"))).toEqual(["Ver ficha", "QR Code vinculado", "Editar", "Reativar"]);
   });

@@ -126,6 +126,8 @@ export interface TabelaProProps {
   cartoes?: ReactNode;
   /** O que vai à esquerda na faixa de cima da tabela (contador, totais…); o botão "Colunas" fica à direita */
   barra?: ReactNode;
+  /** O que vai à direita da faixa, antes do "Colunas" (ex.: a troca lista/cartões) */
+  barraDireita?: ReactNode;
   /** Quebra entre cartões e tabela: "md" (listas) ou "sm" (cadastros) */
   quebra?: "sm" | "md";
   className?: string;
@@ -253,7 +255,7 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas }: TabelaProProps) {
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -515,10 +517,15 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
       <div className={mostrar}>
         {/* Faixa de cima: o que a tela quiser à esquerda; "Colunas" à direita. Com o "Colunas" no alto da tela
             (slotColunas) e sem nada à esquerda, a faixa some */}
-        {(!slot || barra) && (
+        {(!slot || barra || barraDireita) && (
           <div className="flex items-center justify-between gap-3 px-3 py-1.5 border-b border-surface-border print:hidden">
             <div className="min-w-0 text-xs text-ink-muted">{barra}</div>
-            {!slot && controleColunas}
+            {(barraDireita || !slot) && (
+              <div className="flex items-center gap-2 shrink-0">
+                {barraDireita}
+                {!slot && controleColunas}
+              </div>
+            )}
           </div>
         )}
         {slot && createPortal(controleColunas, slot)}
