@@ -60,7 +60,7 @@ describe.skipIf(!URL_PG)("Análise de inadimplentes (PostgreSQL real)", () => {
     await cr({ status: "PERDA", dataVencimento: d("2026-06-01") });
     await cr({ excluidaEm: AGORA, dataVencimento: d("2026-11-01") });
     await cr({ empresaId: "e2", clienteId: "cX", dataVencimento: d("2026-11-01") });
-  });
+  }, 180_000);
 
   afterAll(async () => {
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
