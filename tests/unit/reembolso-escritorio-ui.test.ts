@@ -418,6 +418,70 @@ describe("Despesas de campo: aprovar a paga pela empresa escolhe a conta ou o ca
   });
 });
 
+describe("Despesas de campo: desaprovar a aprovada estorna a conta gerada (decisão de 12/12, regra 3)", () => {
+  const PAGA = () => D({ pagamento: "EMPRESA", meio: "CARTAO", id: "d8", status: "APROVADA", decididoPor: "Ana Escritório", decididoEm: "2026-11-28T15:00:00.000Z", contaQuePagou: "Visa final 1234", contaPagar: { id: "cp30", numero: "CP-30", status: "PAGO_TOTAL" } });
+  const AVISO = "A conta a pagar nº CP-30 já está paga (R$ 100,00 no cartão Visa final 1234). O pagamento será estornado e sai da fatura do cartão.";
+
+  it("conta já paga: mostra o que acontece e o aviso; só desaprova com o motivo e a confirmação do estorno", async () => {
+    lista = [PAGA()];
+    responder("GET /api/despesas-campo/d8/desaprovar", { impacto: {}, aviso: AVISO, efeito: "A conta a pagar nº CP-30 é cancelada e a despesa volta para \"A aprovar\"." });
+    await abrirDespesas();
+    const botao = $("[data-despesa-campo=d8] [data-desaprovar]");
+    expect(alvo44(botao)).toBe(true);
+    await clicar(botao);
+    expect(texto($("[data-desaprovar-efeito]"))).toBe("A conta a pagar nº CP-30 é cancelada e a despesa volta para \"A aprovar\".");
+    expect(texto($("[data-desaprovar-aviso]"))).toContain(AVISO);
+    const confirmar = () => $<HTMLButtonElement>("[data-confirmar-desaprovar]")!;
+    expect(confirmar().disabled).toBe(true);
+    await digitar("[data-motivo-desaprovar]", "Cupom de outra viagem");
+    expect(confirmar().disabled).toBe(true); // falta confirmar o estorno
+    await clicar("[data-confirmar-estorno]");
+    expect(confirmar().disabled).toBe(false);
+    const antes = pedidos.filter((p) => p.url.startsWith("/api/despesas-campo?")).length;
+    await clicar(confirmar());
+    expect(posts("/desaprovar")).toEqual([{ url: "/api/despesas-campo/d8/desaprovar", metodo: "POST", corpo: { motivo: "Cupom de outra viagem", confirmarEstorno: true } }]);
+    expect(avisos.toast).toHaveBeenCalledWith("Desaprovada. O pagamento foi estornado e a despesa voltou para \"A aprovar\".");
+    expect($("[data-modal-desaprovar]")).toBeNull();
+    expect(pedidos.filter((p) => p.url.startsWith("/api/despesas-campo?")).length).toBeGreaterThan(antes);
+  });
+
+  it("reembolso em aberto: sem aviso, basta o motivo; a gaveta também oferece; o erro do servidor aparece", async () => {
+    lista = [APROVADA()];
+    responder("GET /api/despesas-campo/d3/desaprovar", { impacto: {}, aviso: null, efeito: "A despesa sai da conta a pagar nº CP-9 do reembolso, que fica com a outra despesa (R$ 60,00), e volta para \"A aprovar\"." });
+    responder("POST /api/despesas-campo/d3/desaprovar", { erro: "A despesa mudou enquanto a tela estava aberta. Abra de novo." }, 409);
+    await abrirDespesas();
+    await clicar("[data-despesa-campo=d3] [data-ver-detalhes]");
+    await clicar("[data-gaveta-desaprovar]");
+    expect($("[data-desaprovar-aviso]")).toBeNull();
+    expect(texto($("[data-desaprovar-efeito]"))).toContain("fica com a outra despesa (R$ 60,00)");
+    await digitar("[data-motivo-desaprovar]", "Lançada em dobro");
+    await clicar("[data-confirmar-desaprovar]");
+    expect(posts("/desaprovar").at(-1)!.corpo).toEqual({ motivo: "Lançada em dobro", confirmarEstorno: false });
+    expect(avisos.toast).toHaveBeenCalledWith("A despesa mudou enquanto a tela estava aberta. Abra de novo.", "erro");
+    expect($("[data-modal-desaprovar]")).not.toBeNull();
+  });
+
+  it("sem a conta (falha ao ler): diz o porquê e não deixa desaprovar; quem só vê, nem o botão; a pendente, também não", async () => {
+    lista = [PAGA()];
+    responder("GET /api/despesas-campo/d8/desaprovar", { erro: "Só uma despesa aprovada pode ser desaprovada." }, 409);
+    await abrirDespesas();
+    await clicar("[data-despesa-campo=d8] [data-desaprovar]");
+    expect(texto($("[data-desaprovar-falhou]"))).toBe("Só uma despesa aprovada pode ser desaprovada.");
+    await digitar("[data-motivo-desaprovar]", "Qualquer motivo");
+    expect($<HTMLButtonElement>("[data-confirmar-desaprovar]")!.disabled).toBe(true);
+    act(() => root!.unmount()); root = undefined; caixa?.remove(); document.body.innerHTML = "";
+
+    lista = [PAGA(), D({ id: "d1" })];
+    await abrirDespesas({ podeDecidir: false });
+    expect($$("[data-desaprovar]")).toHaveLength(0);
+    act(() => root!.unmount()); root = undefined; caixa?.remove(); document.body.innerHTML = "";
+
+    await abrirDespesas();
+    expect($("[data-despesa-campo=d1] [data-desaprovar]")).toBeNull();
+    expect($("[data-despesa-campo=d8] [data-desaprovar]")).not.toBeNull();
+  });
+});
+
 /* ───────── Configurações › Despesas e reembolso ───────── */
 
 describe("Configurações: Quando reembolsar e a política", () => {
