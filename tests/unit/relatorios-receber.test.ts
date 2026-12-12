@@ -239,4 +239,19 @@ describe("a paginação", () => {
     const vazio = await desenharRelacao(modelo([]));
     expect((await PDFDocument.load(vazio.pdf)).getPageCount()).toBe(1);
   });
+
+  it("o cabeçalho leva a logo da empresa, como no Conta Azul; a logo ilegível fica de fora, sem erro", async () => {
+    // PNG 1x1 (dados fictícios): a imagem entra no PDF, e as folhas não mudam
+    const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    const contas = Array.from({ length: 100 }, (_, i) => conta(`L-${i}`));
+    const sem = await desenharRelacao(modelo(contas));
+    const com = await desenharRelacao({ ...modelo(contas), logo: PNG });
+    expect(com.folhas).toBe(sem.folhas);
+    const imagens = (pdf: Uint8Array) => (Buffer.from(pdf).toString("latin1").match(/\/Subtype\s*\/Image/g) ?? []).length;
+    expect(imagens(sem.pdf)).toBe(0);
+    expect(imagens(com.pdf)).toBeGreaterThan(0); // a imagem (e a máscara do PNG)
+    const ruim = await desenharRelacao({ ...modelo(contas), logo: "data:image/png;base64,naoeimagem" });
+    expect(imagens(ruim.pdf)).toBe(0);
+    expect(ruim.folhas).toBe(sem.folhas);
+  });
 });

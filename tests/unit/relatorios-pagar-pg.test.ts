@@ -185,7 +185,8 @@ describe.skipIf(!URL_PG)("Contas a pagar, Relatórios e Exportar do P8 (PostgreS
       expect(m.grupos.at(-1)!.rotulo).toBe("Sem vencimento");
       expect(m.colunas).toEqual({ pessoa: "Fornecedor", quitado: "Pago" });
       expect(m.titulo).toBe("Relação de contas a pagar");
-      expect(m.empresa).toBe("Clima Fictício");
+      expect(m.empresa).toBe("Clima Fictício Ltda"); // a razão social, como no cabeçalho do Conta Azul
+      expect(m.logo).toBeNull();
     });
 
     it("o cabeçalho tem o filtro em texto, com os nomes da empresa (o id de outra empresa não mostra nada dela)", async () => {

@@ -126,7 +126,10 @@ export interface GrupoRelacao {
   subtotal: SomaRelacao;
 }
 export interface ModeloRelacao {
+  /** A razão social, como no cabeçalho do PDF do Conta Azul */
   empresa: string;
+  /** A logo da empresa (data URL PNG ou JPG), no canto do cabeçalho; sem ela, só o texto */
+  logo?: string | null;
   titulo: string;
   filtro: string[];
   geradoEm: string;

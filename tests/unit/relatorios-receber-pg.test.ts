@@ -178,7 +178,8 @@ describe.skipIf(!URL_PG)("Contas a receber, Relatórios e Exportar do PR 8 (Post
       expect(linhas.ORIG).toMatchObject({ situacao: "Renegociada", emAberto: null });
       expect(m.grupos.at(-1)!.rotulo).toBe("Sem vencimento");
       expect(m.grupos[0].rotulo).toBe("Vencimento em 10/09/2026");
-      expect(m.empresa).toBe("Clima Fictício");
+      expect(m.empresa).toBe("Clima Fictício Ltda"); // a razão social, como no cabeçalho do Conta Azul
+      expect(m.logo).toBeNull();
       expect(m.geradoEm).toBe("15/11/2026 às 12:00");
     });
 
