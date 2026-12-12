@@ -305,6 +305,20 @@ const TELAS = {
     } }],
   "despesa-empresa-aprovada": [{ nome: "despesa-empresa-aprovada", rota: "/financeiro/despesas-campo?situacao=APROVADA", larguras: [1366],
     antes: async (page) => { await page.locator("[data-despesa-campo=prt-desp-1] [data-ver-detalhes]").click(); await page.waitForTimeout(1500); } }],
+  // Desaprovar a aprovada estorna a conta gerada (regra 3): a janela com o efeito e o aviso do estorno. Antes do PR não
+  // havia o botão: o print mostra a linha da aprovada. Só abre a janela (não desaprova: a demonstração não muda).
+  "despesa-desaprovar": [{ nome: "despesa-desaprovar", rota: "/financeiro/despesas-campo?situacao=APROVADA", larguras: [1366],
+    antes: async (page) => {
+      // A lista compila no 1º acesso: espera a linha antes de procurar o botão
+      await page.locator("[data-despesa-campo=prt-desp-1]").waitFor({ timeout: 120_000 }).catch(() => {});
+      const botao = page.locator("[data-despesa-campo=prt-desp-1] [data-desaprovar]");
+      if (!(await botao.count())) { await page.waitForTimeout(800); return; }
+      await botao.click();
+      await page.locator("[data-desaprovar-efeito], [data-desaprovar-falhou]").first().waitFor({ timeout: 120_000 }).catch(() => {});
+      await page.locator("[data-motivo-desaprovar]").fill("Cupom de outra viagem");
+      await page.locator("[data-confirmar-estorno]").check().catch(() => {});
+      await page.waitForTimeout(600);
+    } }],
   // "Quem pagou" na OS: Empresa (com a conta ou o cartão) ou Técnico (reembolso), na OS-1180 dos dados fictícios
   "os-quem-pagou": [{ nome: "os-quem-pagou", rota: "/ordens/cmxj8na1200ga7d36s40orso2?aba=despesas", larguras: [1366],
     antes: async (page) => {
