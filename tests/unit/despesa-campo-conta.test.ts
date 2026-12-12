@@ -49,6 +49,9 @@ describe("o meio, o seletor e os textos", () => {
   it("a descrição da conta: categoria – OS nº (e a descrição do técnico)", () => {
     expect(descricaoDespesaEmpresa({ categoria: "COMBUSTIVEL", osNumero: "1234" })).toBe("Combustível – OS nº 1234");
     expect(descricaoDespesaEmpresa({ categoria: "PEDAGIO", osNumero: "88", descricao: "  Fernão Dias " })).toBe("Pedágio – OS nº 88 · Fernão Dias");
+    // O número sem o prefixo "OS-", como na descrição do reembolso
+    expect(descricaoDespesaEmpresa({ categoria: "COMBUSTIVEL", osNumero: "OS-1180" })).toBe("Combustível – OS nº 1180");
+    expect(descricaoDespesaEmpresa({ categoria: "COMBUSTIVEL", osNumero: " " })).toBe("Combustível – despesa de campo");
     expect(descricaoDespesaEmpresa({ categoria: "ALIMENTACAO", osNumero: null })).toBe("Alimentação – despesa de campo");
   });
   it("o favorecido e a observação dizem de onde a conta veio", () => {

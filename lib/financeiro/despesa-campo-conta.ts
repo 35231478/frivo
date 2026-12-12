@@ -8,10 +8,10 @@
  * sai do cartão: entra na fatura dele e depois é conciliado com o extrato, como qualquer despesa paga no cartão.
  * A despesa conta uma vez só: o custo da OS e a conta a pagar são o mesmo registro ligado.
  */
-import { NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
+import { MEIOS_DESPESA, NOME_CATEGORIA, numeroDaOs, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 
-/** Como a empresa pagou, quando o técnico disse no app */
-export const MEIOS_EMPRESA = ["DINHEIRO", "CARTAO"] as const;
+/** Como a empresa pagou, quando o técnico disse no app (as mesmas opções do app) */
+export const MEIOS_EMPRESA = MEIOS_DESPESA;
 export type MeioEmpresa = (typeof MEIOS_EMPRESA)[number];
 export const ehMeioEmpresa = (v: unknown): v is MeioEmpresa => typeof v === "string" && (MEIOS_EMPRESA as readonly string[]).includes(v);
 
@@ -50,7 +50,8 @@ export function gruposDoSeletor(contas: readonly ContaDaEmpresa[]): { rotulo: st
 
 /** A descrição da conta a pagar: "Combustível – OS nº 1234" (e a descrição do técnico, quando há) */
 export function descricaoDespesaEmpresa(d: { categoria: CategoriaDespesa; osNumero?: string | null; descricao?: string | null }): string {
-  const base = `${NOME_CATEGORIA[d.categoria] ?? d.categoria} – ${d.osNumero ? `OS nº ${d.osNumero}` : "despesa de campo"}`;
+  // "OS-1180" → "OS nº 1180" (o mesmo número da descrição do reembolso)
+  const base = `${NOME_CATEGORIA[d.categoria] ?? d.categoria} – ${d.osNumero?.trim() ? `OS nº ${numeroDaOs(d.osNumero)}` : "despesa de campo"}`;
   const extra = (d.descricao ?? "").trim();
   return (extra ? `${base} · ${extra}` : base).slice(0, 300);
 }

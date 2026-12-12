@@ -174,7 +174,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       const r = await minhas();
       expect(r.despesas.map((d: any) => d.clientId).sort()).toEqual(["d1", "d12", "d2", "d3", "d4"]);
       const d3 = r.despesas.find((d: any) => d.clientId === "d3");
-      expect(d3).toEqual({ id: expect.any(String), clientId: "d3", categoria: "ESTACIONAMENTO", valor: 18, data: HOJE, pagamento: "EMPRESA", descricao: null, osNumero: "OS-1", situacao: "PENDENTE", motivoRecusa: null, previsao: null }); // REEMBOLSO: pendente ainda não tem previsão
+      expect(d3).toEqual({ id: expect.any(String), clientId: "d3", categoria: "ESTACIONAMENTO", valor: 18, data: HOJE, pagamento: "EMPRESA", meio: null, descricao: null, osNumero: "OS-1", situacao: "PENDENTE", motivoRecusa: null, previsao: null }); // REEMBOLSO: pendente ainda não tem previsão
       expect(JSON.stringify(r)).not.toMatch(/data:image|contaPagar|custo/);
     });
     it("a foto: a própria sim; a da Maria não (não encontrada)", async () => {

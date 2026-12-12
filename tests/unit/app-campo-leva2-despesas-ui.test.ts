@@ -192,14 +192,17 @@ describe("técnico: lançar despesa", () => {
     await clicar($(`[data-lancar-despesa="${SEM_OS}"]`));
     await clicar($('[data-categoria="PEDAGIO"]'));
     await digitar($("[data-valor-despesa-campo]"), "12,50");
-    await clicar($('[data-modal-despesa] [data-pagamento="EMPRESA"]'));
+    // As três escolhas do app (decisão do dono do produto): dinheiro da empresa, cartão da empresa, meu dinheiro
+    expect($$('[data-modal-despesa] [data-forma-pagamento]').map((b) => b.getAttribute("data-forma-pagamento"))).toEqual(["EMPRESA_DINHEIRO", "EMPRESA_CARTAO", "PROPRIO"]);
+    expect(texto($('[data-forma-pagamento="EMPRESA_CARTAO"]'))).toBe("Paguei com cartão da empresaEntra na fatura do cartão.");
+    await clicar($('[data-modal-despesa] [data-forma-pagamento="EMPRESA_CARTAO"]'));
     await clicar($("[data-foto-falsa]"));
     await clicar(salvar());
     expect($("[data-modal-despesa]")).toBeNull();
     const fila = (await banco.fila()).filter((o) => o.tipo === "despesa");
     expect(fila).toHaveLength(1);
     expect(fila[0].atividadeId).toBe(SEM_OS);
-    expect((fila[0] as any).dados).toEqual({ clientId: expect.any(String), categoria: "PEDAGIO", valor: 12.5, data: HOJE, pagamento: "EMPRESA", foto: FOTO });
+    expect((fila[0] as any).dados).toEqual({ clientId: expect.any(String), categoria: "PEDAGIO", valor: 12.5, data: HOJE, pagamento: "EMPRESA", meio: "CARTAO", foto: FOTO });
     fechar();
     await abrirApp("/tecnico?ver=despesas");
     await esperarAte(() => !!$("[data-despesa][data-pendente]"), "no aparelho");

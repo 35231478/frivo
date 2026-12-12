@@ -160,7 +160,7 @@ describe("no aparelho", () => {
     const outra = { ...opDespesa("k9"), tipo: "comentario" } as unknown as OperacaoFila;
     const l = despesasDoAparelho([opDespesa("k1"), opDespesa("k2"), outra], servidor);
     expect(l).toEqual([{
-      id: null, clientId: "k1", categoria: "COMBUSTIVEL", valor: 187.4, data: "2026-11-20", pagamento: "PROPRIO", descricao: null,
+      id: null, clientId: "k1", categoria: "COMBUSTIVEL", valor: 187.4, data: "2026-11-20", pagamento: "PROPRIO", meio: null, descricao: null,
       osNumero: null, situacao: "PENDENTE", motivoRecusa: null, pendente: true, fotoLocal: FOTO, atividadeFila: "sem-os", // D7: a correção vai atrás, na mesma fila
     }]);
   });

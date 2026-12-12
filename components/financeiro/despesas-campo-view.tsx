@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import Link from "next/link";
-import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, ScrollText, Tags, X } from "lucide-react";
+import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, ScrollText, Tags, Undo2, X } from "lucide-react";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
@@ -86,6 +86,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
   const [aprovando, setAprovando] = useState<DespesaEscritorio | null>(null);
   const [recusando, setRecusando] = useState<DespesaEscritorio | null>(null);
   const [antecipando, setAntecipando] = useState<DespesaEscritorio | null>(null);
+  const [desaprovando, setDesaprovando] = useState<DespesaEscritorio | null>(null);
   const [mapaAberto, setMapaAberto] = useState(false);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [recusaEmMassa, setRecusaEmMassa] = useState(false);
@@ -324,6 +325,9 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
                   {podeAnteciparReembolso && podeAntecipar(d) && d.reembolso?.tipo !== "ANTECIPADO" && (
                     <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => setAntecipando(d)} data-antecipar><FastForward className="w-4 h-4" /> Antecipar</Button>
                   )}
+                  {podeDecidir && d.status === "APROVADA" && (
+                    <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => setDesaprovando(d)} data-desaprovar><Undo2 className="w-4 h-4" /> Desaprovar</Button>
+                  )}
                 </div>
               </li>
             );
@@ -336,7 +340,8 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
       {aberta && (
         <DetalhesDespesa d={aberta} onFechar={() => setAberta(null)} onCupom={() => setCupom(aberta)} podeDecidir={podeDecidir}
           podeAntecipar={podeAnteciparReembolso && podeAntecipar(aberta) && aberta.reembolso?.tipo !== "ANTECIPADO"}
-          onAprovar={() => setAprovando(aberta)} onRecusar={() => setRecusando(aberta)} onAntecipar={() => setAntecipando(aberta)} />
+          onAprovar={() => setAprovando(aberta)} onRecusar={() => setRecusando(aberta)} onAntecipar={() => setAntecipando(aberta)}
+          onDesaprovar={() => setDesaprovando(aberta)} />
       )}
       {cupom && (
         <Lightbox indice={0} onIndice={() => {}} onFechar={() => setCupom(null)}
@@ -348,6 +353,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
       {aprovando && <ModalAprovar d={aprovando} cats={cats} podeAntecipar={podeAnteciparReembolso} onFechar={() => setAprovando(null)} onFeito={() => { setAprovando(null); decidiu(); }} />}
       {recusando && <ModalRecusar d={recusando} onFechar={() => setRecusando(null)} onFeito={() => { setRecusando(null); decidiu(); }} />}
       {antecipando && <ModalAntecipar d={antecipando} onFechar={() => setAntecipando(null)} onFeito={() => { setAntecipando(null); decidiu(); }} />}
+      {desaprovando && <ModalDesaprovar d={desaprovando} onFechar={() => setDesaprovando(null)} onFeito={() => { setDesaprovando(null); setAberta(null); decidiu(); }} />}
       {recusaEmMassa && <ModalRecusarMassa total={marcadas.size} salvando={emMassa} onFechar={() => setRecusaEmMassa(false)} onRecusar={(m) => void decidirEmMassa("recusar", m)} />}
       {mapaAberto && cats && <ModalCategorias cats={cats} onFechar={() => setMapaAberto(false)} onSalvo={() => { setMapaAberto(false); void carregarCats(); }} />}
     </div>
@@ -356,10 +362,11 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
 
 /** A gaveta da despesa: tudo para decidir sem abrir outras telas — a foto grande, a OS, a atividade naquele dia, onde
  *  o colaborador estava, os sinais, as correções (D7), a antecipação e para onde vai o reembolso. */
-function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onAprovar, onRecusar, onAntecipar }: {
+function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onAprovar, onRecusar, onAntecipar, onDesaprovar }: {
   d: DespesaEscritorio; onFechar: () => void; onCupom: () => void; podeDecidir: boolean; podeAntecipar: boolean;
-  onAprovar: () => void; onRecusar: () => void; onAntecipar: () => void;
+  onAprovar: () => void; onRecusar: () => void; onAntecipar: () => void; onDesaprovar: () => void;
 }) {
+  const podeDesaprovar = podeDecidir && d.status === "APROVADA";
   const c = d.contexto;
   const linha = (rotulo: string, valor: React.ReactNode, attr?: string) => (
     <div className="flex gap-3 py-1.5" data-linha={attr}><dt className="w-36 shrink-0 text-sm text-ink-muted">{rotulo}</dt><dd className="text-sm text-ink min-w-0">{valor}</dd></div>
@@ -371,8 +378,11 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
           <Button variant="secondary" onClick={onRecusar} data-gaveta-recusar><X className="w-4 h-4" /> Recusar</Button>
           <Button onClick={onAprovar} data-gaveta-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
         </div>
-      ) : podeAntecipar ? (
-        <div className="flex justify-end"><Button variant="secondary" onClick={onAntecipar} data-gaveta-antecipar><FastForward className="w-4 h-4" /> Antecipar este reembolso</Button></div>
+      ) : podeAntecipar || podeDesaprovar ? (
+        <div className="flex justify-end gap-2">
+          {podeDesaprovar && <Button variant="secondary" onClick={onDesaprovar} data-gaveta-desaprovar><Undo2 className="w-4 h-4" /> Desaprovar</Button>}
+          {podeAntecipar && <Button variant="secondary" onClick={onAntecipar} data-gaveta-antecipar><FastForward className="w-4 h-4" /> Antecipar este reembolso</Button>}
+        </div>
       ) : undefined}>
       <div className="space-y-4" data-gaveta-despesa={d.id}>
         {c?.temFoto !== false ? (
@@ -625,6 +635,64 @@ function ModalRecusarMassa({ total, salvando, onFechar, onRecusar }: { total: nu
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
           <Button variant="danger" onClick={() => onRecusar(motivo.trim())} loading={salvando} disabled={motivo.trim().length < 3} data-confirmar-recusar-massa>Recusar</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Desaprovar uma aprovada (decisão de 12/12, regra 3): a despesa volta para "A aprovar" e a conta gerada é desfeita.
+ * Antes, a tela mostra o que acontece com a conta e, se ela já está paga, o aviso do estorno (a confirmação é pedida).
+ */
+function ModalDesaprovar({ d, onFechar, onFeito }: { d: DespesaEscritorio; onFechar: () => void; onFeito: () => void }) {
+  const [info, setInfo] = useState<{ aviso: string | null; efeito: string } | null>(null);
+  const [falhou, setFalhou] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
+  const [entendi, setEntendi] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/despesas-campo/${d.id}/desaprovar`)
+      .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok && j) setInfo({ aviso: j.aviso, efeito: j.efeito }); else setFalhou(j?.erro ?? "Não foi possível ver a conta desta despesa."); })
+      .catch(() => { if (vivo) setFalhou("Sem conexão. Tente de novo."); });
+    return () => { vivo = false; };
+  }, [d.id]);
+  const ok = !!info && motivo.trim().length >= 3 && (!info.aviso || entendi);
+  async function desaprovar() {
+    setSalvando(true);
+    const erro = await enviar(`/api/despesas-campo/${d.id}/desaprovar`, { motivo: motivo.trim(), confirmarEstorno: !!info?.aviso && entendi });
+    setSalvando(false);
+    if (erro) { toast(erro, "erro"); return; }
+    toast(info?.aviso ? "Desaprovada. O pagamento foi estornado e a despesa voltou para \"A aprovar\"." : "Desaprovada. A despesa voltou para \"A aprovar\".");
+    onFeito();
+  }
+  return (
+    <Modal aberto titulo="Desaprovar despesa" onFechar={onFechar} tamanho="sm">
+      <div className="space-y-4" data-modal-desaprovar>
+        <p className="text-sm text-ink">{d.colaborador} · {d.categoriaNome} · <span className="font-semibold">{formatarMoeda(d.valor)}</span></p>
+        {falhou ? <p className="text-sm text-atrasado-texto" data-desaprovar-falhou>{falhou}</p>
+          : !info ? <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Vendo a conta desta despesa…</p>
+          : (
+            <>
+              <p className="text-sm text-ink" data-desaprovar-efeito>{info.efeito}</p>
+              {info.aviso && (
+                <div className="rounded-lg bg-atencao-claro px-3 py-2 space-y-2" data-desaprovar-aviso>
+                  <p className="text-sm text-atencao-texto flex gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /><span>{info.aviso}</span></p>
+                  <label className="flex items-center gap-2 text-sm text-ink">
+                    <input type="checkbox" checked={entendi} onChange={(e) => setEntendi(e.target.checked)} data-confirmar-estorno /> Estornar o pagamento
+                  </label>
+                </div>
+              )}
+            </>
+          )}
+        <label className="block space-y-1">
+          <span className="text-sm font-semibold text-ink">Motivo</span>
+          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} rows={2} aria-label="Motivo de desaprovar" data-motivo-desaprovar />
+        </label>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
+          <Button variant="danger" onClick={desaprovar} loading={salvando} disabled={!ok} data-confirmar-desaprovar>Desaprovar</Button>
         </div>
       </div>
     </Modal>

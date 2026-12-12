@@ -36,9 +36,10 @@ O app do técnico continua simples. Ele marca uma de três opções, e o escrit�
 
 | PR | O quê | Situação |
 |---|---|---|
-| A1 | **A aprovação gera a conta já paga.** SQL aditivo `2027-06-02_despesa_campo_paga_pela_empresa.sql`, que cria duas colunas: `pagamento_meio` e `conta_bancaria_id`. A janela de aprovar pede a conta ou o cartão, com a sugerida já marcada. A conta nasce `PAGO_TOTAL`, com o pagamento na conta escolhida. | Este PR |
-| A2 | **O "Quem pagou" no app e no escritório.** O app ganha as três opções acima. "Adicionar despesa" da OS ganha Empresa (escolhendo a conta ou o cartão) e Técnico (reembolso). | Próximo |
-| B | **Reembolso descrito como "Reembolso – OS nº", com o comprovante anexado** à conta do reembolso. | Depois |
+| A1 | **A aprovação gera a conta já paga.** SQL aditivo `2027-06-02_despesa_campo_paga_pela_empresa.sql`, que cria duas colunas: `pagamento_meio` e `conta_bancaria_id`. A janela de aprovar pede a conta ou o cartão, com a sugerida já marcada. A conta nasce `PAGO_TOTAL`, com o pagamento na conta escolhida. | #803 (mergeado) |
+| A2 | **O "Quem pagou" no app e no escritório.** O app ganha as três opções acima e grava o meio (DINHEIRO ou CARTAO). "Adicionar despesa" da OS ganha Empresa (escolhendo a conta ou o cartão, que vem marcada na aprovação) e Técnico (reembolso). Rota `GET /api/despesas-campo/contas`. | Este PR |
+| B1 | **Reembolso descrito como "Reembolso – OS nº".** | #804 (mergeado) |
+| B2 | **O comprovante anexado à conta do reembolso.** | Próximo |
 | C | **Desaprovar ou excluir a aprovada estorna a conta gerada**, com aviso se ela já estiver paga. | Depois |
 
 ## A conta sugerida na aprovação

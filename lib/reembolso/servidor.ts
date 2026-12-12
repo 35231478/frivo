@@ -135,7 +135,7 @@ const camposDoDestino = (destino: DestinoPagamento | null) => ({
 /* ───────── a conta a pagar do reembolso ───────── */
 
 /** Uma transação por colaborador de cada vez (o grupo nunca nasce duas vezes) */
-async function travarColaborador(tx: Prisma.TransactionClient, empresaId: string, tecnicoId: string) {
+export async function travarColaborador(tx: Prisma.TransactionClient, empresaId: string, tecnicoId: string) {
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${`reembolso:${empresaId}:${tecnicoId}`}))`;
 }
 
@@ -166,14 +166,14 @@ async function categoriaDoGrupo(tx: Prisma.TransactionClient, empresaId: string)
  * Refaz a conta a partir das despesas ligadas a ela: valor, saldo, descrição, a lista das despesas (observação) e a
  * categoria (a de todas, quando é uma só; senão a do grupo). Sem despesas (todas antecipadas): a conta é cancelada.
  */
-async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, contaId: string, nome: string) {
+async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, contaId: string, nome: string, semDespesas = "Sem despesas: todas foram antecipadas para contas próprias.") {
   const conta = await tx.contaPagar.findUniqueOrThrow({ where: { id: contaId }, select: { reembolsoTipo: true, categoriaId: true } });
   const ds = await tx.despesaCampo.findMany({
     where: { reembolsoContaId: contaId, empresaId, status: "APROVADA" }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
     select: { categoria: true, valor: true, data: true, descricao: true, ordemServico: { select: { numero: true, chamadoNumero: true } } },
   });
   if (!ds.length) {
-    await tx.contaPagar.update({ where: { id: contaId }, data: { valorTotal: 0, saldoRestante: 0, status: "CANCELADO", observacao: "Sem despesas: todas foram antecipadas para contas próprias." } });
+    await tx.contaPagar.update({ where: { id: contaId }, data: { valorTotal: 0, saldoRestante: 0, status: "CANCELADO", observacao: semDespesas } });
     return;
   }
   const total = Math.round(ds.reduce((s, d) => s + Number(d.valor) * 100, 0)) / 100;
@@ -319,4 +319,21 @@ export async function previaDoReembolso(empresaId: string, tecnicoId: string, ho
     quando: cfg.quando, dia, agrupa, destino: resumoDestino(destino), semDadosPagamento: !destino,
     grupo: grupo ? { id: grupo.id, numero: grupo.numero, valor: Number(grupo.valorTotal), despesas: grupo._count.despesasReembolso } : null,
   };
+}
+
+/**
+ * Desaprovar (regra 3 da decisão de 12/12): a despesa — já desligada da conta, dentro da transação — sai do reembolso.
+ * O comprovante dela sai da conta, e a conta é refeita com as outras despesas, ou cancelada (com o motivo e o evento),
+ * se era a única. Quem chama já travou o colaborador e estornou o pagamento, se a conta estava paga.
+ */
+export async function tirarDoReembolso(tx: Prisma.TransactionClient, p: { empresaId: string; despesaId: string; contaId: string; tecnicoId: string; motivo: string; usuarioId: string }): Promise<{ cancelada: boolean }> {
+  await tx.contaPagarAnexo.deleteMany({ where: { contaPagarId: p.contaId, empresaId: p.empresaId, nome: { startsWith: `comprovante-despesa-${p.despesaId}.` } } });
+  const t = await tx.tecnico.findFirst({ where: { id: p.tecnicoId, empresaId: p.empresaId }, select: { nome: true } });
+  const motivo = `Despesa de campo desaprovada: ${p.motivo}`.slice(0, 500);
+  await refazerConta(tx, p.empresaId, p.contaId, t?.nome ?? "Colaborador", `Sem despesas: ${motivo}`);
+  const c = await tx.contaPagar.findUniqueOrThrow({ where: { id: p.contaId }, select: { status: true } });
+  if (c.status !== "CANCELADO") return { cancelada: false };
+  await tx.contaPagar.update({ where: { id: p.contaId }, data: { motivoCancelamento: motivo } });
+  await tx.contaPagarEvento.create({ data: { empresaId: p.empresaId, contaPagarId: p.contaId, tipo: "CANCELADA", detalhe: motivo, usuarioId: p.usuarioId } });
+  return { cancelada: true };
 }
