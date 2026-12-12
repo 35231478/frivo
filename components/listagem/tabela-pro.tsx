@@ -520,12 +520,13 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
         {(!slot || barra || barraDireita) && (
           <div className="flex items-center justify-between gap-3 px-3 py-1.5 border-b border-surface-border print:hidden">
             <div className="min-w-0 text-xs text-ink-muted">{barra}</div>
-            {(barraDireita || !slot) && (
+            {/* Sem nada à direita, o "Colunas" fica direto na faixa (o mesmo DOM de antes nas outras telas) */}
+            {barraDireita ? (
               <div className="flex items-center gap-2 shrink-0">
                 {barraDireita}
                 {!slot && controleColunas}
               </div>
-            )}
+            ) : !slot && controleColunas}
           </div>
         )}
         {slot && createPortal(controleColunas, slot)}

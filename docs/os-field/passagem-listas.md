@@ -1,0 +1,89 @@
+# Listas do Operacional no padrão do Field: passagem
+
+Pedido do Edione em 12/12/2026: padronizar o alto de todas as listas do Operacional no estilo do Field Control (tela
+limpa), começando por Equipamentos. Os prints do Field que ele mandou são só referência: não entram no repositório nem
+em PR. Exceções: o Calendário (Agenda) fica como está; o Financeiro não entra (segue o Conta Azul).
+
+## O padrão (vale para todas as listas)
+
+1. **Uma linha de cabeçalho**: título e total à esquerda, a busca compacta na mesma linha; à direita o botão
+   Filtros, o Mais ações (menu: Importar planilha, Exportar para o Excel, QR Codes e afins) e o primário Novo X
+   (botão dividido quando há outro jeito de criar). Sem botão Atualizar: a lista se relê sozinha.
+2. **Filtros atrás do botão Filtros** (a gaveta da casa). Os aplicados viram etiquetas removíveis com X, numa linha
+   que só existe quando há filtro, com "Limpar filtros". Sem duplicidade (o status padrão não é filtro; um campo só
+   de cliente). A unidade só aparece depois do cliente.
+3. **Contadores de situação compactos** na barra da tabela: só os maiores que zero; o principal (Ativos) sempre.
+4. **Colunas e a troca lista/cartões** na barra da própria tabela (não no alto da tela: sem `slotColunas`).
+5. A lista começa logo abaixo do cabeçalho.
+
+Nada some, só muda de lugar; os filtros continuam com os mesmos parâmetros na URL. Sem emoji, sem texto explicativo na
+tela. Gestão é só desktop: prints em 1366; no celular basta não quebrar (sem rolagem lateral).
+
+## Os componentes (PR 1)
+
+| Arquivo | O que tem |
+|---|---|
+| `components/listagem/cabecalho-lista.tsx` | `CabecalhoLista`, `BotaoNovo` (dividido, `opcoes`), `MaisAcoes` (`AcaoLista[]`), `useAtualizarSozinha` (60 s com a aba à vista e ao voltar para a aba) |
+| `components/listagem/filtros-lista.tsx` | `BotaoFiltros` (GavetaFiltros com o rótulo "Filtros"), `FiltrosAplicados` (etiquetas pelas `FiltroDef`; `etiqueta()` dá o texto), `ContadoresLista`, `BarraDaLista` (a faixa de cima nos cartões e no celular) |
+| `components/listagem/tabela-pro.tsx` | `barraDireita` (a troca lista/cartões antes do Colunas) |
+| `components/importacao/importar-planilha.tsx` | `GavetaImportacao` (a gaveta sem o botão, para abrir pelo Mais ações) |
+| `components/ui/menu-acoes.tsx` | `ItemMenu` com `download` e `dados` |
+
+Exemplo completo: `app/(dashboard)/equipamentos/equipamentos-lista-client.tsx` (`filtrosEquipamentos` monta as
+`FiltroDef` com `etiqueta`). Teste dos componentes: `tests/unit/cabecalho-lista-ui.test.ts`.
+
+**Lista montada no servidor** (Clientes, Orçamentos, Contratos, PMOC, Obras…): `MaisAcoes` e `BotaoNovo` com
+`onClick` ou ícones não passam do servidor para o cliente. Faça um componente cliente pequeno do alto da tela (como o
+`TopoListaClientes` de hoje) que monta o `CabecalhoLista` com `BuscaUrl` e as ações.
+
+## PRs
+
+Um por vez, sempre da master para a master, sem empilhar. Commits com o prefixo "Frivo - ".
+
+| # | Lista | Situação |
+|---|---|---|
+| 1 | Componentes + Equipamentos | Aberto (branch `claude/elegant-johnson-vuz5fu`) |
+| 2 | Clientes | Falta |
+| 3 | Colaboradores | Falta |
+| 4 | Ordens de serviço | Falta |
+| 5 | Atividades | Falta |
+| 6 | Orçamentos | Falta |
+| 7 | Contratos (e Reajustes) | Falta |
+| 8 | Estoque: Saldos e extrato, Notas de compra, A separar, A devolver, Contagens; Pedidos de compra | Falta |
+| 9 | Veículos | Falta |
+| 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Falta |
+| 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Falta |
+| 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Falta |
+| 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta |
+
+Fora: Agenda (Calendário), Conversas, Mapa, Desempenho e Pendências (não são listas com esse alto), o Financeiro.
+Ordem sugerida: as listas de uso diário primeiro (2 a 7), depois o resto.
+
+## Levantamento no código (12/12)
+
+| Lista | Arquivo do alto | O que tem hoje |
+|---|---|---|
+| Clientes | `components/clientes/topo-lista-clientes.tsx` | Importar, Exportar Excel, Mapa, Colunas no alto (`slotColunas`), Filtrar (gaveta), Atualizar, Novo cliente. Mapa vai para o Mais ações |
+| Colaboradores | `app/(dashboard)/colaboradores/colaboradores-lista-client.tsx` | Chips de resumo, busca em linha própria, Importar, Exportar (só quem gerencia a equipe), Atualizar, troca lista/cartões |
+| Ordens de serviço | `components/ordens/ordens-lista-client.tsx` | Busca, `BarraFiltros` e gaveta, Colunas no alto, Atualizar |
+| Atividades | `components/atividades/atividades-lista-client.tsx` | Gaveta de filtros, Colunas no alto |
+| Orçamentos | `components/orcamento/topo-lista-orcamentos.tsx` e `app/(dashboard)/orcamentos/page.tsx` | Período em cartões, painel de totais, chips de filtro (Situações, Moeda, Cliente, Criado por, Marcadores, Contratante), Colunas no alto |
+| Contratos | `components/contratos/contratos-lista-client.tsx` | A ver no PR |
+| Estoque | `components/estoque/estoque-barra.tsx` e as páginas de `app/(dashboard)/estoque/` | `BarraFiltros` com `BuscaUrl` |
+| Veículos | `app/(dashboard)/veiculos/veiculos-lista-client.tsx` | O mesmo desenho antigo de Equipamentos (chips, busca em linha própria, Importar, troca de visão) |
+| QR Codes | `app/(dashboard)/qrcodes/qrcodes-client.tsx` | Busca filtrada no navegador |
+| PMOC, Obras, Pedidos de compra, Leads | as `page.tsx` de cada uma | `BuscaUrl` montada no servidor |
+
+Os testes que olham o alto de cada lista estão em `tests/unit` (procure o nome do arquivo do alto, `data-atualizar-lista`,
+`data-novo-*`, `ChipResumo`). Atualize junto com a lista.
+
+## Prints
+
+`prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
+ações, o Novo aberto, o painel Filtros e a lista com três filtros em etiquetas. Tudo em 1366, dados fictícios.
+
+## Para rodar e tirar os prints
+
+Postgres local `frivo_qa`, `npx prisma db push`, seed `npx vite-node --config vitest.config.ts scripts/vendas/seed-demo.ts`
+(login marina@polarclima.exemplo / demo-prints-polar), `next dev -p 3100` com `AUTH_SECRET`, `AUTH_TRUST_HOST=true` e
+`NEXTAUTH_URL=http://localhost:3100`. No Playwright, espere uns segundos depois do "load".
