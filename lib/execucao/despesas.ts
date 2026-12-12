@@ -581,6 +581,8 @@ export async function aprovarDespesa(
       const reembolso = await ligarAoReembolso(tx, {
         empresaId, despesaId: id, tecnicoId: d.tecnicoId, categoria: agora.categoria as CategoriaDespesa, categoriaEscolhida: op.categoriaId,
         antecipar: op.antecipar ? { ...op.antecipar, usuarioId } : null, hoje,
+        // Regra 2 do dono do produto: a conta do reembolso leva o comprovante
+        comprovante, usuarioId,
       });
       return { ok: true as const, status: 200, dados: { contaPagarId: reembolso.contaPagarId, reembolso } };
     }, { timeout: 20_000 });
