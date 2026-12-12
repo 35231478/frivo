@@ -175,28 +175,31 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
         <fieldset className="space-y-1.5" data-campo-despesa="pagamento">
           <legend className="text-sm font-medium text-ink">Quem pagou<span className="text-atrasado ml-0.5" aria-hidden>*</span></legend>
           {QUEM_PAGOU.map((p) => (
-            <label key={p.id} className="flex items-start gap-2 text-sm text-ink cursor-pointer">
-              <input type="radio" name="pagamento-despesa" value={p.id} checked={f.pagamento === p.id} onChange={() => muda("pagamento", p.id)} className="mt-0.5 accent-acento" data-pagamento-despesa={p.id} />
-              <span>{p.nome}<span className="block text-xs text-ink-muted">{p.dica}</span></span>
-            </label>
-          ))}
-          {f.pagamento === "EMPRESA" && (
-            <div className="pl-6 pt-1" data-conta-que-pagou-os>
-              {contas === null ? <p className="text-xs text-ink-muted">Carregando as contas…</p>
-                : contas.length === 0 ? (
-                  <p className="text-xs text-ink-muted" data-sem-contas-os>Nenhuma conta ou cartão cadastrado: a conta é escolhida na aprovação, em Despesas de campo.</p>
-                ) : (
-                  <Select value={f.contaBancariaId ?? ""} onChange={(e) => muda("contaBancariaId", e.target.value)} aria-label="Conta ou cartão que pagou" data-campo-despesa="conta">
-                    <option value="">Escolha a conta ou o cartão</option>
-                    {gruposDoSeletor(contas).map((g) => (
-                      <optgroup key={g.rotulo} label={g.rotulo}>
-                        {g.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                      </optgroup>
-                    ))}
-                  </Select>
-                )}
+            <div key={p.id}>
+              <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
+                <input type="radio" name="pagamento-despesa" value={p.id} checked={f.pagamento === p.id} onChange={() => muda("pagamento", p.id)} className="mt-0.5 accent-acento" data-pagamento-despesa={p.id} />
+                <span>{p.nome}<span className="block text-xs text-ink-muted">{p.dica}</span></span>
+              </label>
+              {/* A conta ou o cartão logo abaixo de "Empresa" */}
+              {p.id === "EMPRESA" && f.pagamento === "EMPRESA" && (
+                <div className="pl-6 pt-1.5 pb-1" data-conta-que-pagou-os>
+                  {contas === null ? <p className="text-xs text-ink-muted">Carregando as contas…</p>
+                    : contas.length === 0 ? (
+                      <p className="text-xs text-ink-muted" data-sem-contas-os>Nenhuma conta ou cartão cadastrado: a conta é escolhida na aprovação, em Despesas de campo.</p>
+                    ) : (
+                      <Select value={f.contaBancariaId ?? ""} onChange={(e) => muda("contaBancariaId", e.target.value)} aria-label="Conta ou cartão que pagou" data-campo-despesa="conta">
+                        <option value="">Escolha a conta ou o cartão</option>
+                        {gruposDoSeletor(contas).map((g) => (
+                          <optgroup key={g.rotulo} label={g.rotulo}>
+                            {g.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                          </optgroup>
+                        ))}
+                      </Select>
+                    )}
+                </div>
+              )}
             </div>
-          )}
+          ))}
         </fieldset>
         <FormField label="Observação" required={f.categoria === "OUTROS"}>
           <Textarea value={f.descricao} onChange={(e) => muda("descricao", e.target.value)} maxLength={200} rows={2} data-campo-despesa="observacao" />
