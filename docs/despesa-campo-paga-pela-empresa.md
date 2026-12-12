@@ -37,10 +37,39 @@ O app do técnico continua simples. Ele marca uma de três opções, e o escrit�
 | PR | O quê | Situação |
 |---|---|---|
 | A1 | **A aprovação gera a conta já paga.** SQL aditivo `2027-06-02_despesa_campo_paga_pela_empresa.sql`, que cria duas colunas: `pagamento_meio` e `conta_bancaria_id`. A janela de aprovar pede a conta ou o cartão, com a sugerida já marcada. A conta nasce `PAGO_TOTAL`, com o pagamento na conta escolhida. | #803 (mergeado) |
-| A2 | **O "Quem pagou" no app e no escritório.** O app ganha as três opções acima e grava o meio (DINHEIRO ou CARTAO). "Adicionar despesa" da OS ganha Empresa (escolhendo a conta ou o cartão, que vem marcada na aprovação) e Técnico (reembolso). Rota `GET /api/despesas-campo/contas`. | Este PR |
+| A2 | **O "Quem pagou" no app e no escritório.** O app ganha as três opções acima e grava o meio (DINHEIRO ou CARTAO). "Adicionar despesa" da OS ganha Empresa (escolhendo a conta ou o cartão, que vem marcada na aprovação) e Técnico (reembolso). Rota `GET /api/despesas-campo/contas`. | #805 (mergeado) |
 | B1 | **Reembolso descrito como "Reembolso – OS nº".** | #804 (mergeado) |
-| B2 | **O comprovante anexado à conta do reembolso.** | Próximo |
-| C | **Desaprovar ou excluir a aprovada estorna a conta gerada**, com aviso se ela já estiver paga. | Depois |
+| B2 | **O comprovante anexado à conta do reembolso.** Na aprovação, o cupom vira o anexo `comprovante-despesa-<id>.<ext>` da conta do técnico (uma vez só; no antecipar, o anexo muda de conta). | #806 (mergeado) |
+| C1 | **Desaprovar a aprovada estorna a conta gerada.** A despesa volta a pendente, com motivo. | #807 (mergeado) |
+| C2 | **O escritório exclui a despesa, de qualquer situação, e a conta gerada é estornada.** | #808 (mergeado) |
+
+## Vários reembolsos pagos de uma vez
+
+Não precisou de PR: o lote do Contas a pagar já faz isso. Marque as contas de reembolso (de um técnico ou de vários) e use **Definir como pago**:
+- cada conta é paga pelo saldo inteiro, na data, na forma e na conta escolhidas no lote (sem conta escolhida, sai da conta de pagamento de cada uma);
+- a conta que já está paga, como a da despesa paga pela empresa, fica de fora, com o motivo "Esta conta já foi paga.";
+- no escritório, o reembolso da despesa aparece pago; no app, a despesa vira "Reembolsada";
+- a próxima despesa aprovada do técnico abre outra conta de reembolso, porque a conta paga não recebe mais nada;
+- "Definir como em aberto", no mesmo lote, estorna os pagamentos, e as despesas voltam para "Aprovada".
+
+O teste é o `reembolso-lote-pagar-pg`.
+
+## Desaprovar e excluir (C1 e C2)
+
+As duas ações estão na linha e na gaveta da despesa (Financeiro › Despesas de campo), só no escritório, com a permissão do fluxo de caixa. A janela mostra o que vai acontecer antes de confirmar e pede o motivo (3 letras ou mais).
+
+| A conta gerada | O que acontece |
+|---|---|
+| Nenhuma (pendente, rejeitada ou aprovada antes da conta automática) | Só a despesa muda. |
+| A conta só desta despesa (a paga pela empresa, ou o reembolso antigo, de uma despesa só) | É cancelada, com o motivo. Se já estava paga, o pagamento é estornado antes. |
+| O reembolso do técnico, que junta as despesas dele | É refeito sem esta despesa, e o comprovante dela sai da conta. Se não sobra nenhuma, é cancelado. Se já estava pago, o pagamento é estornado antes e a conta volta em aberto com as outras. |
+
+Quando há pagamento a estornar, a janela avisa e pede a confirmação do estorno. Sem ela, a rota responde 409 e nada muda.
+
+- **Desaprovar** (`/api/despesas-campo/[id]/desaprovar`): a despesa volta a **pendente**, sem a conta, e o histórico ganha `DESAPROVADA` com o motivo.
+- **Excluir** (`/api/despesas-campo/[id]/excluir`): a despesa sai do custo da OS. O histórico ganha `EXCLUIDA` com "Excluída pelo escritório: motivo. Era: …", e a lista "Excluídas" mostra quem excluiu: o escritório (com o nome) ou o colaborador no app. O app não recria a despesa se o celular reenviar.
+- A trava é a mesma nas duas: se a despesa mudou no meio (outra aprovação, outro reembolso), nada é gravado.
+- Regras puras em `lib/execucao/desfazer-despesa.ts`; servidor em `lib/execucao/desfazer-despesa-server.ts` (`desfazerConta`, usado pelas duas). Testes: `despesa-desaprovar-pg` (a–h) e `despesa-desaprovar-regras`.
 
 ## A conta sugerida na aprovação
 

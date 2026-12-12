@@ -110,10 +110,18 @@ Os três saem da master e não mexem nos mesmos arquivos.
   - Conferir ao vivo: o conteúdo do Salvar ▾ do CA (o a11 e o a12 não o mostram aberto). Hoje ele tem Salvar e
     clonar e Salvar e nova em branco.
   - Prints: `antes-`/`depois-nova-despesa`, `nova-despesa-condicao` e `nova-receita`, só em 1366.
-- **A sessão parou aqui pelo limite de contexto.** Os próximos, nesta ordem, um PR cada, da master:
-  1. a Relação de contas a receber/pagar em PDF e o Imprimir, conferidos contra o CA (itens 12 e 13);
-  2. o resto dos itens 12 e 13 ("O que falta contra o Conta Azul", abaixo): no receber, as colunas, a ordenação e
-     o fim do menu de lote depois de "Alterar conta"; no pagar, o Editar no lote, a Nova despesa ▾ e o Importar.
+- **Despesa de campo (decisão do dono do produto, 12/12), antes do resto da fila:** #803 (a aprovação gera a conta
+  já paga), #804 (reembolso "Reembolso – OS nº"), #805 ("Quem pagou" no app e na OS), #806 (o comprovante na conta
+  do reembolso), #807 (desaprovar estorna a conta) e #808 (o escritório exclui a despesa e a conta é estornada).
+  Todos na master. A regra, as contas e o desfazer estão em `docs/despesa-campo-paga-pela-empresa.md`.
+  - SQL desta leva: só o `prisma/sql/2027-06-02_despesa_campo_paga_pela_empresa.sql` (do #803). Os outros não têm SQL.
+- **O que sobra da fila:**
+  1. **Parado:** a Relação de contas a receber/pagar em PDF e o Imprimir, conferidos contra o CA (itens 12 e 13).
+     Falta o print do CA dos dois (o PDF da Relação e a janela do Imprimir), pedido ao Edione.
+  2. ✅ O resto dos itens 12 e 13 já estava na master: a coluna Forma de recebimento, a ordenação por coluna e o
+     Editar no lote do receber e do pagar (#773), a Nova despesa (#775; o "Nova despesa ▾" continua botão direto
+     enquanto a IA não entra) e o Importar por planilha do pagar (próximo passo 4, abaixo). A nota antiga desta
+     seção estava atrasada.
 - Os prints do CA desta sessão (a01 a d03) estão só nesta conversa, fora do repositório: o a11 e o a12 são a Nova
   despesa (o formulário e o Parcelamento aberto).
 
