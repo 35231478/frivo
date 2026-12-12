@@ -1,26 +1,84 @@
 "use client";
 
-import { BarraFiltros } from "@/components/listagem/barra-filtros";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { AlertTriangle, FileText, FileUp, MinusCircle, PackageX } from "lucide-react";
+import { BarraFiltros, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { CampoBusca, type Opcao } from "@/components/listagem/listagem-ui";
+import { CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
+import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 
 /**
- * A barra enxuta da tela Estoque (padrão da casa): busca por produto + "Mais filtros" (situação, uso, inativos). A busca
- * acha pelo nome, descrição, código (número), código de origem e local (lib/estoque/servidor › whereEstoque).
+ * O ALTO DA TELA ESTOQUE (o cabeçalho padrão das listas): título com o ⓘ, total e busca por produto numa linha; à
+ * direita Filtros (situação, uso, inativos), Mais ações (Importar planilha; Notas de compra para quem não lança) e,
+ * para quem lança, o primário Importar NF de compra. Os filtros aplicados viram etiquetas logo abaixo. A busca acha
+ * pelo nome, descrição, código (número), código de origem e local (lib/estoque/servidor › whereEstoque).
  */
-export function BarraEstoque({ situacoes, usos }: { situacoes: Opcao[]; usos: Opcao[] }) {
-  const { navegar } = useListaUrl();
+export function TopoListaEstoque({ total, ajuda, podeLancar, situacoes, usos }: {
+  total: number; ajuda?: ReactNode; podeLancar: boolean; situacoes: Opcao[]; usos: Opcao[];
+}) {
+  const { navegar, pendente } = useListaUrl();
+  const sp = useSearchParams();
+  const [importando, setImportando] = useState(false);
+  const get = (k: string) => sp.get(k) ?? "";
+  const rotuloDe = (ops: Opcao[], v: string) => ops.find((o) => o.value === v)?.label ?? v;
+  const filtros: FiltroDef[] = [
+    {
+      id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => `Situação: ${rotuloDe(situacoes, get("situacao"))}`,
+      render: () => <FiltroSelectUrl param="situacao" vazio="Todas as situações" opcoes={situacoes} rotulo="Situação" className="w-full" />,
+    },
+    {
+      id: "uso", label: "Uso", params: ["uso"], etiqueta: () => `Uso: ${rotuloDe(usos, get("uso"))}`,
+      render: () => <FiltroSelectUrl param="uso" vazio="Material e Peça" opcoes={usos} rotulo="Uso" className="w-full" />,
+    },
+    { id: "inativos", label: "Inativos", params: ["inativos"], etiqueta: () => "Com os inativos", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar inativos" /> },
+  ];
+  // Mais ações: a importação por planilha (antes um botão solto) e, para quem só vê, as Notas de compra
+  const maisAcoes: AcaoLista[] = [
+    ...(podeLancar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "estoque" } } satisfies AcaoLista] : []),
+    ...(!podeLancar ? [{ id: "notas", rotulo: "Notas de compra", icone: FileText, href: "/estoque/notas", dados: { "data-ir-notas": "" } } satisfies AcaoLista] : []),
+  ];
   return (
-    <BarraFiltros
-      busca={<BuscaUrl lista="estoque" placeholder="Pesquisar produto, código ou local" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
-      paramBusca="busca" navegar={navegar}
-      filtros={[
-        { id: "situacao", label: "Situação", params: ["situacao"], render: () => <FiltroSelectUrl param="situacao" vazio="Todas as situações" opcoes={situacoes} rotulo="Situação" className="w-full" /> },
-        { id: "uso", label: "Uso", params: ["uso"], render: () => <FiltroSelectUrl param="uso" vazio="Material e Peça" opcoes={usos} rotulo="Uso" className="w-full" /> },
-        { id: "inativos", label: "Inativos", params: ["inativos"], render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar inativos" /> },
-      ]}
-    />
+    <>
+      <CabecalhoLista
+        titulo="Estoque" ajuda={ajuda} total={total} carregando={pendente}
+        busca={<BuscaUrl lista="estoque" placeholder="Pesquisar produtos" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
+        filtros={<BotaoFiltros tela="estoque" filtros={filtros} navegar={navegar} />}
+        maisAcoes={<MaisAcoes acoes={maisAcoes} />}
+        // Quem lança tem a NF de compra como ação principal (a entrada do estoque); quem só vê acha as notas no Mais ações
+        novo={podeLancar ? (
+          <Link href="/estoque/notas" data-ir-notas title="Importar NF de compra" className="btn-primary shrink-0 h-9 py-0">
+            <FileUp className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Importar NF de compra</span><span className="sm:hidden">NF de compra</span>
+          </Link>
+        ) : null}
+      />
+      {podeLancar && <GavetaImportacao entidade="estoque" aberto={importando} onFechar={() => setImportando(false)} />}
+      <FiltrosAplicados filtros={filtros} navegar={navegar} />
+    </>
+  );
+}
+
+/**
+ * Os contadores da faixa de cima da tabela (o antigo aviso do topo): saldo negativo, sem estoque e abaixo do mínimo,
+ * só os que têm produto (ou o ligado). O clique liga a situação (o mesmo `situacao` do filtro).
+ */
+export function ContadoresEstoque({ negativo, semEstoque, abaixo }: { negativo: number; semEstoque: number; abaixo: number }) {
+  const { navegar } = useListaUrl();
+  const sp = useSearchParams();
+  const situacao = sp.get("situacao") ?? "";
+  const item = (id: string, rotulo: string, valor: number, icone: Contador["icone"], cor: string): Contador => ({
+    id, rotulo, valor, icone, cor, ativo: situacao === id, onClick: () => navegar({ situacao: situacao === id ? null : id }),
+  });
+  return (
+    <ContadoresLista contadores={[
+      item("negativo", "Saldo negativo", negativo, MinusCircle, "text-atrasado"),
+      item("zerado", "Sem estoque", semEstoque, PackageX, "text-atrasado"),
+      item("abaixo", "Abaixo do mínimo", abaixo, AlertTriangle, "text-atencao-texto"),
+    ]} />
   );
 }
 
