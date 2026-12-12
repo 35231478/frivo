@@ -4093,12 +4093,17 @@ model DespesaCampo {
   descricao      String?
   /// PROPRIO (do bolso: reembolso) | EMPRESA (cartão ou dinheiro da empresa)
   pagamento      String
+  /// Paga pela empresa: DINHEIRO | CARTAO, como o técnico disse no app (vazio: do bolso, ou lançada antes)
+  pagamentoMeio  String?   @map("pagamento_meio")
+  /// Paga pela empresa: a conta ou o cartão que pagou (o escritório escolhe ao lançar ou confirma na aprovação)
+  contaBancariaId String?  @map("conta_bancaria_id")
   /// PENDENTE | APROVADA | RECUSADA
   status         String    @default("PENDENTE")
   motivoRecusa   String?   @map("motivo_recusa")
   decididoPorId  String?   @map("decidido_por_id")
   decididoEm     DateTime? @map("decidido_em")
-  /// A conta a pagar de reembolso (só PROPRIO aprovada)
+  /// A conta a pagar da despesa (1-1): a JÁ PAGA da aprovada paga pela empresa (desde 12/12), ou a de reembolso das
+  /// do bolso aprovadas antes do reembolso agrupado
   contaPagarId   String?   @unique @map("conta_pagar_id")
   /// REEMBOLSO — a conta a pagar do reembolso desde esta leva: a do GRUPO (vários reembolsos do colaborador num
   /// pagamento) ou a ANTECIPADA. A antiga `contaPagarId` (1-1) fica para as aprovadas antes.
@@ -4122,6 +4127,7 @@ model DespesaCampo {
   atividade    AtividadeOs?      @relation(fields: [atividadeId], references: [id], onDelete: SetNull)
   contaPagar   ContaPagar?       @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
   reembolsoConta ContaPagar?     @relation("ReembolsoDespesas", fields: [reembolsoContaId], references: [id], onDelete: SetNull)
+  contaBancaria ContaBancaria?   @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   foto         DespesaCampoFoto?
 
   @@unique([empresaId, clientId])
@@ -4129,6 +4135,7 @@ model DespesaCampo {
   @@index([tecnicoId])
   @@index([ordemServicoId])
   @@index([reembolsoContaId])
+  @@index([contaBancariaId])
   @@map("despesas_campo")
 }
 
@@ -5177,6 +5184,8 @@ model ContaBancaria {
   /// Conciliação bancária: os extratos importados nesta conta e as linhas deles
   extratoImportacoes ExtratoImportacao[]
   extratoItens       ExtratoItem[]
+  /// Despesas de campo pagas pela empresa com esta conta ou este cartão
+  despesasCampo      DespesaCampo[]
 
   @@index([empresaId, ativo])
   @@index([contaPagamentoId])

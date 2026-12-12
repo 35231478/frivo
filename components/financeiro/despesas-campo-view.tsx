@@ -30,6 +30,7 @@ import {
 } from "@/lib/tecnico/despesas";
 import { semSinalDeAtencao } from "@/lib/reembolso/sinais";
 import { ROTULO_QUANDO, type QuandoTipo } from "@/lib/reembolso/config";
+import { gruposDoSeletor, previaDespesaEmpresa, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 import type { DespesaEscritorio, DespesaExcluida, SituacoesDespesas } from "@/lib/execucao/despesas";
 
 type Filtro = StatusDespesa | "TODAS" | "EXCLUIDAS";
@@ -57,7 +58,8 @@ const podeAntecipar = (d: DespesaEscritorio) => d.status === "APROVADA" && d.pag
  * Financeiro › Despesas de campo: o que o técnico lançou pelo app, com a foto do cupom e o CONTEXTO para decidir sem
  * abrir outras telas (OS, cliente, a atividade naquele dia, onde o colaborador estava, os sinais de atenção). Aprovar a
  * do bolso põe o reembolso na conta a pagar do colaborador (a do grupo, no dia da regra da empresa); a paga pela empresa
- * fica como custo da OS. Recusar pede o motivo. Aprovar/recusar em massa só as sem sinal.
+ * vira conta a pagar JÁ PAGA na conta ou no cartão que pagou (decisão de 12/12), ligada à despesa. Recusar pede o
+ * motivo. Aprovar/recusar em massa só as sem sinal (a paga pela empresa, só com a conta sugerida).
  */
 export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false }: { podeDecidir: boolean; podeAnteciparReembolso?: boolean }) {
   // A situação e os filtros vão para a URL e são lembrados ao voltar (o mesmo das outras listas); padrão: a aprovar
@@ -173,7 +175,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
   return (
     <div data-tela="despesas-campo" className="space-y-3">
       <PageHeader title="Despesas de campo" backHref="/financeiro"
-        dica="Despesas que os técnicos lançaram pelo app, com a foto do cupom. Aprovar a paga do bolso do colaborador põe o reembolso na conta a pagar dele (no dia de reembolso da empresa); a paga pela empresa fica registrada como custo da OS. Os alertas pedem um segundo olhar e tiram a despesa da aprovação em massa. Até a decisão, o colaborador pode corrigir ou excluir pelo app."
+        dica="Despesas que os técnicos lançaram pelo app, com a foto do cupom. Aprovar a paga do bolso do colaborador põe o reembolso na conta a pagar dele (no dia de reembolso da empresa); a paga pela empresa vira conta a pagar já paga na conta ou no cartão que pagou, com o comprovante (o custo da OS e a conta são o mesmo registro). Os alertas pedem um segundo olhar e tiram a despesa da aprovação em massa. Até a decisão, o colaborador pode corrigir ou excluir pelo app."
         // FIN-91 e FIN-93: os dois atalhos num ⋮ (no celular alargavam a página), cada um com o seu ícone
         actions={podeDecidir && (
           <MenuAcoes rotulo="Configurar despesas de campo" dadosGatilho={{ "data-menu-despesas": "" }}>
@@ -299,7 +301,9 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
                   )}
                   {!d.reembolso && d.contaPagar && (
                     <Link href={`/financeiro/contas-pagar/${d.contaPagar.id}`} className="inline-block text-sm text-acento hover:underline" data-conta-reembolso>
-                      Reembolso: {d.contaPagar.numero}
+                      {d.pagamento === "EMPRESA"
+                        ? <>Conta a pagar: {d.contaPagar.numero} · {d.contaPagar.status === "PAGO_TOTAL" ? "paga" : d.contaPagar.status === "CANCELADO" ? "cancelada" : "em aberto"}{d.contaQuePagou ? ` em ${d.contaQuePagou}` : ""}</>
+                        : <>Reembolso: {d.contaPagar.numero}</>}
                     </Link>
                   )}
                 </div>
@@ -390,7 +394,7 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
         <dl className="divide-y divide-surface-border">
           {linha("Colaborador", <>{d.colaborador}{c ? ` · ${c.colaborador.equipe}` : ""}</>)}
           {linha("Despesa", <>{d.categoriaNome} · {formatarMoeda(d.valor)} · {dataBR(d.data)}</>)}
-          {linha("Quem pagou", PAGAMENTO_ESCRITORIO[d.pagamento])}
+          {linha("Quem pagou", <>{PAGAMENTO_ESCRITORIO[d.pagamento]}{d.pagamento === "EMPRESA" && d.meio && MEIO_DO_APP[d.meio] ? ` · ${MEIO_DO_APP[d.meio]}` : ""}{d.pagamento === "EMPRESA" && d.contaQuePagou ? ` · ${d.contaQuePagou}` : ""}</>, "quem-pagou")}
           {d.descricao && linha("Descrição", d.descricao)}
           {linha("OS", c?.os ? <><Link href={`/ordens/${c.os.id}`} className="text-acento hover:underline">{c.os.numero}</Link> · {c.os.cliente}{c.os.unidade ? ` · ${c.os.unidade}` : ""}{c.os.cidade ? ` (${c.os.cidade})` : ""}{c.os.contrato ? ` · contrato ${c.os.contrato}` : ""}</> : "Sem OS", "os")}
           {c?.atividade && linha("Atividade", <>{c.atividade.titulo} · {c.atividade.status === "CONCLUIDA" ? "concluída" : c.atividade.status === "EM_ANDAMENTO" ? "em andamento" : c.atividade.status.toLowerCase()}
@@ -400,6 +404,7 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
             {c.distancia && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" aria-hidden /> {c.distancia} (posição do app na hora)</span>}</>, "onde")}
           {d.pagamento === "PROPRIO" && c && linha("Reembolso para", <span className={c.semDadosPagamento ? "text-atrasado-texto" : undefined}>{c.destino}</span>, "destino")}
           {d.reembolso && linha("Conta a pagar", <Link href={`/financeiro/contas-pagar/${d.reembolso.id}`} className="text-acento hover:underline">{d.reembolso.numero}{d.reembolso.dia ? ` · vence ${dataBR(d.reembolso.dia)}` : ""}{d.reembolso.tipo ? ` · ${TIPO_REEMBOLSO[d.reembolso.tipo] ?? ""}` : ""}</Link>)}
+          {!d.reembolso && d.pagamento === "EMPRESA" && d.contaPagar && linha("Conta a pagar", <Link href={`/financeiro/contas-pagar/${d.contaPagar.id}`} className="text-acento hover:underline">{d.contaPagar.numero} · {d.contaPagar.status === "PAGO_TOTAL" ? "paga" : d.contaPagar.status === "CANCELADO" ? "cancelada" : "em aberto"}{d.contaQuePagou ? ` em ${d.contaQuePagou}` : ""}</Link>, "conta-empresa")}
           {d.antecipacao && linha("Antecipado", <>{formatarDataHora(d.antecipacao.em)}{d.antecipacao.motivo ? `: ${d.antecipacao.motivo}` : ""}</>, "antecipacao")}
           {d.status !== "PENDENTE" && d.decididoEm && linha(d.status === "APROVADA" ? "Aprovada" : "Recusada", <>{d.decididoPor ? `${d.decididoPor} · ` : ""}{formatarDataHora(d.decididoEm)}{d.motivoRecusa ? ` · ${d.motivoRecusa}` : ""}</>)}
         </dl>
@@ -427,11 +432,17 @@ export async function enviar(url: string, corpo: unknown, method = "POST"): Prom
 }
 
 interface Previa { quando: QuandoTipo; dia: string; agrupa: boolean; destino: string; semDadosPagamento: boolean; grupo: { id: string; numero: string; valor: number; despesas: number } | null }
+/** Pela empresa: as contas e os cartões para escolher quem pagou, e os centros de custo da conta já paga */
+interface PreviaEmpresa { dia: string; meio: string | null; contas: ContaDaEmpresa[]; sugerida: string | null; centros: { id: string; nome: string }[]; centroPadrao: string | null }
+const MEIO_DO_APP: Record<string, string> = { CARTAO: "cartão da empresa", DINHEIRO: "dinheiro da empresa" };
 
 function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: DespesaEscritorio; cats: Categorias | null; podeAntecipar: boolean; onFechar: () => void; onFeito: () => void }) {
   const doBolso = d.pagamento === "PROPRIO";
   const [categoriaId, setCategoriaId] = useState(cats?.efetivas[d.categoria] ?? "");
   const [previa, setPrevia] = useState<Previa | null>(null);
+  const [empresa, setEmpresa] = useState<PreviaEmpresa | null>(null);
+  const [contaId, setContaId] = useState("");
+  const [centroId, setCentroId] = useState("");
   const [antecipar, setAntecipar] = useState(false);
   const [dia, setDia] = useState(chaveHojeBR());
   const [motivo, setMotivo] = useState("");
@@ -439,21 +450,29 @@ function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: Despes
   // Prévia que falha não fica em "Calculando…" para sempre: avisa e a aprovação segue a regra da empresa
   const [previaFalhou, setPreviaFalhou] = useState(false);
   useEffect(() => {
-    if (!doBolso) return;
     setPreviaFalhou(false);
     fetch(`/api/despesas-campo/${d.id}/previa`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (j?.dia) setPrevia(j); else setPreviaFalhou(true); })
+      .then((j) => {
+        if (j?.empresa) { setEmpresa(j.empresa); setContaId(j.empresa.sugerida ?? ""); setCentroId(j.empresa.centroPadrao ?? ""); }
+        else if (j?.dia) setPrevia(j);
+        else setPreviaFalhou(true);
+      })
       .catch(() => setPreviaFalhou(true));
-  }, [d.id, doBolso]);
+  }, [d.id]);
   const contaPropria = antecipar || (previa ? !previa.agrupa : false);
+  const contaEscolhida = empresa?.contas.find((c) => c.id === contaId) ?? null;
   async function aprovar() {
     if (antecipar && motivo.trim().length < 3) { toast("Diga o motivo da antecipação.", "erro"); return; }
+    if (!doBolso && !contaId) { toast("Escolha a conta ou o cartão que pagou.", "erro"); return; }
     setSalvando(true);
-    const erro = await enviar(`/api/despesas-campo/${d.id}/aprovar`, doBolso ? { ...(contaPropria && categoriaId && { categoriaId }), ...(antecipar && { antecipar: { dia, motivo: motivo.trim() } }) } : {});
+    const corpo = doBolso
+      ? { ...(contaPropria && categoriaId && { categoriaId }), ...(antecipar && { antecipar: { dia, motivo: motivo.trim() } }) }
+      : { contaBancariaId: contaId, ...(categoriaId && { categoriaId }), centroCustoId: centroId || null };
+    const erro = await enviar(`/api/despesas-campo/${d.id}/aprovar`, corpo);
     setSalvando(false);
     if (erro) { toast(erro, "erro"); return; }
-    toast(!doBolso ? "Aprovada." : antecipar ? `Aprovada. Reembolso antecipado para ${dataBR(dia)}.` : previa ? `Aprovada. Reembolso em ${dataBR(previa.dia)}${previa.agrupa ? " (com as outras do colaborador)" : ""}.` : "Aprovada.");
+    toast(!doBolso ? `Aprovada. A conta a pagar já paga nasceu em ${contaEscolhida?.nome ?? "a conta escolhida"}.` : antecipar ? `Aprovada. Reembolso antecipado para ${dataBR(dia)}.` : previa ? `Aprovada. Reembolso em ${dataBR(previa.dia)}${previa.agrupa ? " (com as outras do colaborador)" : ""}.` : "Aprovada.");
     onFeito();
   }
   return (
@@ -510,11 +529,49 @@ function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: Despes
             )}
           </>
         ) : (
-          <p className="text-sm text-ink-muted" data-sem-reembolso>Paga pela empresa: fica registrada como custo{d.os ? ` da ${d.os.numero}` : ""}, sem conta a pagar.</p>
+          <div className="space-y-3" data-aprovar-empresa>
+            {empresa ? (
+              <>
+                {empresa.meio && MEIO_DO_APP[empresa.meio] && <p className="text-sm text-ink-muted" data-meio-do-app>O técnico marcou: pagou com {MEIO_DO_APP[empresa.meio]}.</p>}
+                {empresa.contas.length ? (
+                  <label className="block space-y-1">
+                    <span className="text-sm font-semibold text-ink">Conta ou cartão que pagou<span className="text-atrasado ml-0.5" aria-hidden>*</span></span>
+                    <Select value={contaId} onChange={(e) => setContaId(e.target.value)} aria-label="Conta ou cartão que pagou" data-conta-que-pagou>
+                      <option value="">Escolha…</option>
+                      {gruposDoSeletor(empresa.contas).map((g) => (
+                        <optgroup key={g.rotulo} label={g.rotulo}>{g.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</optgroup>
+                      ))}
+                    </Select>
+                  </label>
+                ) : (
+                  <p className="text-sm text-atrasado-texto" data-sem-contas>Nenhuma conta financeira ativa. Cadastre o caixa, a conta ou o cartão em <Link href="/financeiro/contas-financeiras" className="text-acento hover:underline">Contas financeiras</Link>.</p>
+                )}
+                <label className="block space-y-1">
+                  <span className="text-sm font-semibold text-ink">Categoria financeira</span>
+                  <Select value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)} aria-label="Categoria financeira" data-categoria-financeira>
+                    <option value="">{d.categoriaNome} (nova)</option>
+                    {cats?.ativas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                  </Select>
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-semibold text-ink">Centro de custo</span>
+                  <Select value={centroId} onChange={(e) => setCentroId(e.target.value)} aria-label="Centro de custo" data-centro-custo>
+                    <option value="">Sem centro de custo</option>
+                    {empresa.centros.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                  </Select>
+                </label>
+                <p className="text-sm rounded-lg border border-surface-border px-3 py-2 text-ink" data-previa-empresa>
+                  {previaDespesaEmpresa(contaEscolhida, empresa.dia)} {d.os ? `O custo da ${d.os.numero} e a conta são o mesmo registro.` : ""}
+                </p>
+              </>
+            ) : previaFalhou
+              ? <p className="text-sm text-atencao-texto" data-previa-falhou>Não foi possível carregar as contas agora. Feche e abra de novo.</p>
+              : <p className="text-sm text-ink-muted">Carregando as contas…</p>}
+          </div>
         )}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
-          <Button onClick={aprovar} loading={salvando} disabled={antecipar && motivo.trim().length < 3} data-confirmar-aprovar>Aprovar</Button>
+          <Button onClick={aprovar} loading={salvando} disabled={(antecipar && motivo.trim().length < 3) || (!doBolso && !contaId)} data-confirmar-aprovar>Aprovar</Button>
         </div>
       </div>
     </Modal>

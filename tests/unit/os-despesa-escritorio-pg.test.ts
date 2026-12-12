@@ -115,12 +115,17 @@ describe.skipIf(!URL_PG)("Adicionar despesa pelo escritório (PostgreSQL real)",
     expect((await lancar("osA", corpo())).status).toBe(403);
   });
 
-  it("segue o caminho do app: do bolso aprovada vira UMA conta de reembolso; paga pela empresa, nenhuma", async () => {
+  it("segue o caminho do app: do bolso aprovada vira UMA conta de reembolso; paga pela empresa, a conta já paga na conta escolhida", async () => {
     comoEscritorio();
+    await prisma.contaBancaria.createMany({ data: [{ id: "cbA", empresaId: "e1", nome: "Inter PJ (fictício)", tipo: "CORRENTE" }, { id: "cbB", empresaId: "e1", nome: "Caixa (fictício)", tipo: "CAIXINHA" }] });
     const bolso = (await lancar("osA", corpo())).json.id;
     const empresa = (await lancar("osA", corpo({ pagamento: "EMPRESA", valor: 50 }))).json.id;
-    expect((await chamar("despesas-campo/[id]/aprovar", "POST", { id: empresa }, {})).status).toBe(200);
+    // Duas contas e nenhuma escolhida: pede a conta, nada nasce
+    expect((await chamar("despesas-campo/[id]/aprovar", "POST", { id: empresa }, {})).status).toBe(422);
     expect(await prisma.contaPagar.count()).toBe(0);
+    expect((await chamar("despesas-campo/[id]/aprovar", "POST", { id: empresa }, { contaBancariaId: "cbA" })).status).toBe(200);
+    const paga = await prisma.contaPagar.findFirst({ where: { despesaCampo: { id: empresa } } });
+    expect([paga.status, paga.contaBancariaId, Number(paga.valorTotal), paga.tecnicoId]).toEqual(["PAGO_TOTAL", "cbA", 50, null]);
     expect((await chamar("despesas-campo/[id]/aprovar", "POST", { id: bolso }, {})).status).toBe(200);
     const contas = await prisma.contaPagar.findMany({ where: { tecnicoId: "t1" } });
     expect(contas).toHaveLength(1);

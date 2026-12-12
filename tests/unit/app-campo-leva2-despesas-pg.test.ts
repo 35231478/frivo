@@ -102,6 +102,8 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
     await prisma.categoriaFinanceira.createMany({ data: [
       { id: "cfV", empresaId: "e1", nome: "Veículos" }, { id: "cfEst", empresaId: "e1", nome: "ESTACIONAMENTO" }, { id: "cfX", empresaId: "e2", nome: "Da outra" },
     ] });
+    // A conta única da empresa: a paga pela empresa vira conta já paga nela (decisão de 12/12)
+    await prisma.contaBancaria.create({ data: { id: "cbUnica", empresaId: "e1", nome: "Caixa (fictício)", tipo: "CAIXINHA" } });
   }, 180_000);
   afterAll(async () => {
     await prisma?.$disconnect();
@@ -226,14 +228,17 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       expect((await aprovar(await idDe("d3"))).status).toBe(404);
       expect((await chamar("despesas-campo/[id]/foto", "GET", { id: await idDe("d3") })).status).toBe(404);
     });
-    it("paga pela empresa: aprovar só registra (nenhuma conta a pagar)", async () => {
+    it("paga pela empresa: aprovar cria UMA conta a pagar JÁ PAGA na conta da empresa, ligada à despesa (decisão de 12/12)", async () => {
       comoEscritorio();
       const contas = await prisma.contaPagar.count();
       const r = await aprovar(await idDe("d3"));
-      expect(r).toMatchObject({ status: 200, json: { contaPagarId: null } });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      expect(r.json.reembolso).toBeNull();
       const d = await prisma.despesaCampo.findFirst({ where: { clientId: "d3" } });
-      expect([d.status, d.decididoPorId, !!d.decididoEm, d.contaPagarId]).toEqual(["APROVADA", "uA", true, null]);
-      expect(await prisma.contaPagar.count()).toBe(contas);
+      expect([d.status, d.decididoPorId, !!d.decididoEm, d.contaPagarId, d.contaBancariaId]).toEqual(["APROVADA", "uA", true, r.json.contaPagarId, "cbUnica"]);
+      expect(await prisma.contaPagar.count()).toBe(contas + 1);
+      const conta = await prisma.contaPagar.findUnique({ where: { id: r.json.contaPagarId } });
+      expect([conta.status, conta.tecnicoId, conta.contaBancariaId, Number(conta.saldoRestante)]).toEqual(["PAGO_TOTAL", null, "cbUnica", 0]);
     });
     it("do bolso: gera UMA conta a pagar de reembolso ao colaborador, no dia da regra da empresa (dois cliques não geram duas)", async () => {
       comoEscritorio();

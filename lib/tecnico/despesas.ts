@@ -5,7 +5,8 @@
  * `clientId` gerado no aparelho faz a reenviada não duplicar). O escritório decide em Financeiro › Despesas de campo:
  *  - APROVAR "do próprio bolso": gera a conta a pagar de REEMBOLSO ao colaborador (favorecido = o colaborador), na
  *    categoria financeira ligada à categoria da despesa;
- *  - APROVAR "pela empresa" (cartão ou dinheiro da empresa): só registra — o custo fica na OS;
+ *  - APROVAR "pela empresa" (cartão ou dinheiro da empresa): nasce a conta a pagar JÁ PAGA na conta ou no cartão que
+ *    pagou, ligada à despesa (o custo da OS e a conta são o mesmo registro; lib/financeiro/despesa-campo-conta);
  *  - RECUSAR: com o motivo, obrigatório (o colaborador vê no app). P-23: o colaborador corrige e reenvia pelo app; a
  *    despesa volta a "a decidir" e a recusa anterior fica no histórico.
  * O técnico vê só as despesas DELE (nunca custo da OS).
@@ -84,7 +85,7 @@ export const despesaExclusaoSchema = z.object({ clientId: camposDespesa.clientId
 /**
  * Os campos do Field (Atividade, Tipo, Colaborador, Valor, Observação e Comprovante) mais o dia e quem pagou, que o
  * financeiro precisa. A despesa entra "a aprovar" e segue o MESMO caminho da despesa do app: é a aprovação em
- * Despesas de campo que gera o reembolso (do bolso) ou só põe no custo da OS (paga pela empresa).
+ * Despesas de campo que gera o reembolso (do bolso) ou a conta a pagar já paga (paga pela empresa).
  */
 export const despesaEscritorioSchema = z.object({
   atividadeId: z.string({ required_error: "Escolha a atividade." }).min(1, "Escolha a atividade."),
@@ -194,6 +195,10 @@ export const aprovacaoSchema = z.object({
   /** Troca a categoria financeira só nesta aprovação (vale para a conta própria; o grupo usa a de todas) */
   categoriaId: z.string().min(1).max(64).optional(),
   antecipar: antecipacaoSchema.optional(),
+  /** Paga pela empresa: a conta ou o cartão que pagou (sem: a sugerida — a gravada, a única do meio ou a única da empresa) */
+  contaBancariaId: z.string().min(1).max(64).optional(),
+  /** Paga pela empresa: o centro de custo da conta já paga (sem: o da política; null: nenhum) */
+  centroCustoId: z.string().min(1).max(64).nullable().optional(),
 }).strict();
 
 /** A categoria financeira ligada a cada categoria da despesa (o que a empresa configurou). */

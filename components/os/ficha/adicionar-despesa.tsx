@@ -3,7 +3,7 @@
 /**
  * "ADICIONAR DESPESA" da aba Despesas, como no Field: Atividade, Tipo, Colaborador, Valor, Observação e Comprovante.
  * O Frivo pede também o dia e quem pagou, porque é isso que diz o que a despesa vira no financeiro (do bolso → reembolso
- * ao colaborador; paga pela empresa → só o custo da OS). Entra "a aprovar" e segue o mesmo caminho da despesa do app:
+ * ao colaborador; paga pela empresa → conta a pagar já paga na conta ou no cartão, na aprovação). Entra "a aprovar" e segue o mesmo caminho da despesa do app:
  * quem aprova é o escritório, em Financeiro › Despesas de campo (POST /api/ordens/[id]/despesas-campo).
  */
 import { useEffect, useState, type ChangeEvent } from "react";
@@ -153,7 +153,7 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
           {(["PROPRIO", "EMPRESA"] as const).map((p) => (
             <label key={p} className="flex items-start gap-2 text-sm text-ink cursor-pointer">
               <input type="radio" name="pagamento-despesa" value={p} checked={f.pagamento === p} onChange={() => muda("pagamento", p)} className="mt-0.5 accent-acento" data-pagamento-despesa={p} />
-              <span>{PAGAMENTO_ESCRITORIO[p]}<span className="block text-xs text-ink-muted">{p === "PROPRIO" ? "Ao aprovar, vira conta a pagar de reembolso ao colaborador." : "Ao aprovar, entra no custo da OS."}</span></span>
+              <span>{PAGAMENTO_ESCRITORIO[p]}<span className="block text-xs text-ink-muted">{p === "PROPRIO" ? "Ao aprovar, vira conta a pagar de reembolso ao colaborador." : "Ao aprovar, vira conta a pagar já paga na conta ou no cartão da empresa."}</span></span>
             </label>
           ))}
         </fieldset>

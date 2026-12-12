@@ -3,7 +3,8 @@
  *  - app (fila offline): `lancarDespesa` (idempotente pelo clientId; com ou sem OS; só o próprio colaborador);
  *    `despesasDoColaborador` e `fotoDaDespesa` (só as dele);
  *  - escritório (Financeiro › Despesas de campo): `listarDespesas`, `aprovarDespesa` (do bolso → conta a pagar de
- *    reembolso ao colaborador, na mesma transação; pela empresa → só registra), `recusarDespesa` (motivo obrigatório),
+ *    reembolso ao colaborador, na mesma transação; pela empresa → conta a pagar JÁ PAGA na conta ou no cartão que
+ *    pagou, também na mesma transação), `recusarDespesa` (motivo obrigatório),
  *    o mapa de categorias e as despesas de uma OS (o custo fica na OS);
  *  - sino: as pendentes.
  */
@@ -24,6 +25,11 @@ import { contextoDasDespesas, type ContextoDespesa } from "@/lib/reembolso/conte
 import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { agendarPush, notificarDespesa, URL_DESPESAS_APP, URL_DESPESAS_ESCRITORIO } from "@/lib/push/eventos";
 import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
+import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { MSG_ESCOLHA_CONTA } from "@/lib/financeiro/despesa-campo-conta";
+import {
+  comprovanteDaDespesa, contaSugeridaDaDespesa, ErroContaDespesa, lancarContaPagaDaDespesa, type ContaDaDespesaEmpresa,
+} from "@/lib/financeiro/despesa-campo-conta-server";
 import {
   categoriaFinanceiraDe, dataDespesaValida, detalhesDoReenvio, lerMapa, MSG_DESPESA_DECIDIDA_CORRIGIR, MSG_REENVIO_APROVADA, MSG_REENVIO_SEM_MUDANCA, MSG_REENVIO_SO_RECUSADA, MSG_DESPESA_DE_OUTRO, MSG_DESPESA_EXCLUIDA,
   MSG_DESPESAS_DESLIGADAS, MSG_DESPESAS_DESLIGADAS_CORRIGIR, MSG_JA_DECIDIDA, MSG_SEM_COLABORADOR, mudancasDaDespesa, NOME_CATEGORIA, resumoDaDespesa,
@@ -131,7 +137,7 @@ export async function lancarDespesa(
 /**
  * O ESCRITÓRIO lança a despesa pela OS (aba Despesas, "Adicionar despesa", como no Field): na atividade desta OS, em
  * nome do colaborador que gastou. Entra "a aprovar", como a do app, e segue o mesmo caminho: a aprovação em Despesas de
- * campo gera o reembolso (do bolso) ou só põe no custo da OS (paga pela empresa). Nada vai ao financeiro aqui, então
+ * campo gera o reembolso (do bolso) ou a conta já paga (paga pela empresa). Nada vai ao financeiro aqui, então
  * não há lançamento em dobro. A política "exige foto" da empresa vale também aqui; "Lançar despesas pelo app" não
  * (é do app). O colaborador vê a despesa no app, mas não corrige nem exclui (quem lançou foi o escritório).
  */
@@ -361,6 +367,8 @@ export interface DespesaEscritorio {
   id: string; colaborador: string; categoria: CategoriaDespesa; categoriaNome: string; valor: number; data: string; pagamento: Pagamento;
   descricao: string | null; os: { id: string; numero: string } | null; status: StatusDespesa; motivoRecusa: string | null;
   decididoPor: string | null; decididoEm: string | null; contaPagar: { id: string; numero: string; status: string } | null; criadoEm: string;
+  /** Paga pela empresa: como o técnico disse que pagou (DINHEIRO | CARTAO) e a conta ou o cartão que pagou */
+  meio: string | null; contaQuePagou: string | null;
   /** D7 — o que o colaborador corrigiu pelo app antes da decisão (a mais recente primeiro) */
   correcoes: { em: string; detalhes: string }[];
   /** REEMBOLSO — a conta do reembolso (do grupo, antecipada ou avulsa) e a antecipação */
@@ -450,7 +458,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
     orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip: f.skip, take: f.take ?? 500,
     select: {
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,
-      antecipadaEm: true, antecipacaoMotivo: true,
+      antecipadaEm: true, antecipacaoMotivo: true, pagamentoMeio: true, contaBancaria: { select: { nome: true } },
       tecnico: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } }, contaPagar: { select: { id: true, numero: true, status: true } },
       reembolsoConta: { select: { id: true, numero: true, status: true, reembolsoTipo: true, dataVencimento: true, dadosPagamentoPendentes: true } },
     },
@@ -471,6 +479,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
       os: d.ordemServico ? { id: d.ordemServico.id, numero: d.ordemServico.chamadoNumero ?? d.ordemServico.numero } : null,
       status: d.status as StatusDespesa, motivoRecusa: d.motivoRecusa, decididoPor: d.decididoPorId ? nomes.get(d.decididoPorId) ?? null : null,
       decididoEm: d.decididoEm?.toISOString() ?? null, contaPagar: d.contaPagar, criadoEm: d.criadoEm.toISOString(),
+      meio: d.pagamentoMeio, contaQuePagou: d.contaBancaria?.nome ?? null,
       correcoes: correcoes.get(d.id) ?? [],
       reembolso: r ? { id: r.id, numero: r.numero, status: r.status, tipo: r.reembolsoTipo, dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, dadosPendentes: r.dadosPagamentoPendentes } : null,
       antecipacao: d.antecipadaEm ? { em: d.antecipadaEm.toISOString(), motivo: d.antecipacaoMotivo } : null,
@@ -504,38 +513,63 @@ async function mapaDaEmpresa(empresaId: string, db: Prisma.TransactionClient | t
  * Aprova. Do próprio bolso: liga a despesa à conta a pagar do REEMBOLSO, pronta para pagar (lib/reembolso/servidor):
  * a do grupo do colaborador no dia do reembolso (a regra da empresa), ou uma conta própria ("na aprovação" ou
  * ANTECIPADA, com data e motivo — quem chama confere a permissão "Antecipar reembolso"). Dois cliques ou duas pessoas
- * ao mesmo tempo: só a primeira aprovação passa. Pela empresa: só registra.
+ * ao mesmo tempo: só a primeira aprovação passa. Pela empresa (decisão do dono do produto, 12/12): nasce a conta a
+ * pagar JÁ PAGA na conta ou no cartão que pagou (a escolhida, ou a sugerida: lib/financeiro/despesa-campo-conta), na
+ * mesma transação; sem conta escolhida nem sugerida, não aprova (pede a conta).
  */
 export async function aprovarDespesa(
   empresaId: string, id: string, usuarioId: string,
-  op: { categoriaId?: string; antecipar?: { dia: string; motivo: string } } = {}, hoje: string = chaveHojeBR(),
-): Promise<Resultado<{ contaPagarId: string | null; reembolso: ReembolsoDaAprovacao | null }>> {
+  op: { categoriaId?: string; antecipar?: { dia: string; motivo: string }; contaBancariaId?: string; centroCustoId?: string | null } = {},
+  hoje: string = chaveHojeBR(),
+): Promise<Resultado<{ contaPagarId: string | null; reembolso: ReembolsoDaAprovacao | null; contaEmpresa?: ContaDaDespesaEmpresa | null }>> {
   const d = await prisma.despesaCampo.findFirst({
     where: { id, empresaId },
-    select: { id: true, status: true, pagamento: true, categoria: true, valor: true, descricao: true, tecnicoId: true, usuarioId: true },
+    select: { id: true, status: true, pagamento: true, categoria: true, valor: true, descricao: true, tecnicoId: true, usuarioId: true, pagamentoMeio: true, contaBancariaId: true },
   });
   if (!d) return erro(404, "Despesa não encontrada.");
   if (d.status !== "PENDENTE") return erro(409, MSG_JA_DECIDIDA);
   if (op.antecipar && op.antecipar.dia < hoje) return erro(400, "Para antecipar, escolha hoje ou uma data adiante.");
+  // Pela empresa: a conta que pagou é conferida ANTES de travar (sem ela, nada muda); o comprovante é lido fora da
+  // transação (pode ir ao armazenamento de arquivos)
+  let contaEscolhida: string | null = null;
+  if (d.pagamento === "EMPRESA") {
+    contaEscolhida = op.contaBancariaId ?? (await contaSugeridaDaDespesa(empresaId, d)).sugerida;
+    if (!contaEscolhida) return erro(422, MSG_ESCOLHA_CONTA);
+  }
+  const comprovante = await comprovanteDaDespesa(id);
   // Push "Despesa aprovada" para quem lançou, depois da resposta (relê a situação: transação desfeita não avisa)
   agendarPush(() => notificarDespesa({
     empresaId, despesaId: id, situacao: "APROVADA", autorUsuarioId: d.usuarioId,
     descricao: d.descricao || NOME_CATEGORIA[d.categoria as CategoriaDespesa], valor: Number(d.valor), url: URL_DESPESAS_APP,
   }));
-  return prisma.$transaction(async (tx): Promise<Resultado<{ contaPagarId: string | null; reembolso: ReembolsoDaAprovacao | null }>> => {
-    // Trava: só a primeira aprovação passa (dois cliques ou duas pessoas ao mesmo tempo não geram duas contas)
-    const { count } = await tx.despesaCampo.updateMany({ where: { id, empresaId, status: "PENDENTE" }, data: { status: "APROVADA", decididoPorId: usuarioId, decididoEm: new Date() } });
-    if (!count) return erro(409, MSG_JA_DECIDIDA);
-    // D7: o colaborador pode ter corrigido entre a tela e o clique — vale o que está gravado AGORA (a linha já está
-    // travada pela aprovação: nenhuma correção entra depois daqui)
-    const agora = await tx.despesaCampo.findUniqueOrThrow({ where: { id }, select: { pagamento: true, categoria: true } });
-    if (agora.pagamento !== "PROPRIO") return { ok: true as const, status: 200, dados: { contaPagarId: null, reembolso: null } };
-    const reembolso = await ligarAoReembolso(tx, {
-      empresaId, despesaId: id, tecnicoId: d.tecnicoId, categoria: agora.categoria as CategoriaDespesa, categoriaEscolhida: op.categoriaId,
-      antecipar: op.antecipar ? { ...op.antecipar, usuarioId } : null, hoje,
-    });
-    return { ok: true as const, status: 200, dados: { contaPagarId: reembolso.contaPagarId, reembolso } };
-  });
+  try {
+    return await prisma.$transaction(async (tx): Promise<Resultado<{ contaPagarId: string | null; reembolso: ReembolsoDaAprovacao | null; contaEmpresa?: ContaDaDespesaEmpresa | null }>> => {
+      // Trava: só a primeira aprovação passa (dois cliques ou duas pessoas ao mesmo tempo não geram duas contas)
+      const { count } = await tx.despesaCampo.updateMany({ where: { id, empresaId, status: "PENDENTE" }, data: { status: "APROVADA", decididoPorId: usuarioId, decididoEm: new Date() } });
+      if (!count) return erro(409, MSG_JA_DECIDIDA);
+      // D7: o colaborador pode ter corrigido entre a tela e o clique — vale o que está gravado AGORA (a linha já está
+      // travada pela aprovação: nenhuma correção entra depois daqui)
+      const agora = await tx.despesaCampo.findUniqueOrThrow({ where: { id }, select: { pagamento: true, categoria: true, pagamentoMeio: true, contaBancariaId: true } });
+      if (agora.pagamento === "EMPRESA") {
+        // Virou "pela empresa" depois que a tela abriu: vale a sugerida agora; sem ela, desfaz a aprovação e pede a conta
+        const conta = contaEscolhida ?? (await contaSugeridaDaDespesa(empresaId, agora, tx)).sugerida;
+        if (!conta) throw new ErroContaDespesa(422, MSG_ESCOLHA_CONTA);
+        const contaEmpresa = await lancarContaPagaDaDespesa(tx, {
+          empresaId, despesaId: id, contaBancariaId: conta, usuarioId, categoriaId: op.categoriaId, centroCustoId: op.centroCustoId, comprovante,
+        });
+        return { ok: true as const, status: 200, dados: { contaPagarId: contaEmpresa.contaPagarId, reembolso: null, contaEmpresa } };
+      }
+      const reembolso = await ligarAoReembolso(tx, {
+        empresaId, despesaId: id, tecnicoId: d.tecnicoId, categoria: agora.categoria as CategoriaDespesa, categoriaEscolhida: op.categoriaId,
+        antecipar: op.antecipar ? { ...op.antecipar, usuarioId } : null, hoje,
+      });
+      return { ok: true as const, status: 200, dados: { contaPagarId: reembolso.contaPagarId, reembolso } };
+    }, { timeout: 20_000 });
+  } catch (e) {
+    if (e instanceof ErroContaDespesa) return erro(e.status, e.message);
+    if (e instanceof ErroConta) return erro(e.status, e.message);
+    throw e;
+  }
 }
 
 
