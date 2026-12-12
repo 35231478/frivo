@@ -1,24 +1,27 @@
 "use client";
 
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  CheckCircle2, ChevronRight, ClipboardCheck, ClipboardX, Eye, FileWarning, FileX, Fuel, Loader2, Pencil, Plus,
-  SlidersHorizontal, Truck, UserCog, Users, Wrench, X, Ban,
+  CheckCircle2, ChevronRight, ClipboardCheck, ClipboardX, Eye, FileUp, FileWarning, FileX, Fuel, Pencil,
+  Truck, UserCog, Users, Wrench, Ban,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
-import { AlternarVisao, CampoBusca, sugerirPorUrl, ChipResumo, MultiSelect, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
+import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
+import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
+import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { ChecklistSelo, DocumentoSelo, RevisaoSelo, VeiculoStatusSelo } from "@/components/veiculos/selos";
 import type { FiltrosVeiculos, OrdemVeiculos } from "@/lib/veiculo-listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
-import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 
 export type VeiculoLinha = {
   id: string;
@@ -65,7 +68,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
   const { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente } = useListagemUrl({ chave: "veiculos", qAtual: f.q });
   const roteador = useRouter();
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=veiculos"), []);
-  const [filtrosMobile, setFiltrosMobile] = useState(false);
+  const [importando, setImportando] = useState(false);
 
   function ordenar(k: OrdemVeiculos) {
     const dir = f.ordem === k ? (f.dir === "asc" ? "desc" : "asc") : "asc";
@@ -73,109 +76,78 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
   }
   const filtrosAtivos = [f.q, f.tipos.length, f.status !== "ativo", f.aviso].filter(Boolean).length;
   const alternarAviso = (a: FiltrosVeiculos["aviso"]) => navegar({ aviso: f.aviso === a ? null : a, ...(f.status === "inativo" ? { status: null } : {}) });
+  const filtros = filtrosVeiculos({ f, tipos, navegar, diasAviso: resumo.diasAviso, usaChecklist: resumo.semChecklist != null });
+
+  // Os indicadores da frota (só os que têm contagem; Em uso sempre). Em uso volta ao padrão: em uso, sem atalho
+  const contadores: Contador[] = [
+    { id: "ativos", rotulo: "Em uso", valor: resumo.ativos, principal: true, icone: CheckCircle2, cor: "text-ok-texto", ativo: f.status === "ativo" && !f.aviso, onClick: () => navegar({ status: null, inativos: null, aviso: null }) },
+    { id: "manutencao", rotulo: "Em manutenção", valor: resumo.manutencao, icone: Wrench, cor: "text-atencao-texto", ativo: f.status === "manutencao", onClick: () => navegar({ status: f.status === "manutencao" ? null : "manutencao", inativos: null, aviso: null }) },
+    { id: "inativos", rotulo: "Inativos", valor: resumo.inativos, icone: Ban, cor: "text-ink-muted", ativo: f.status === "inativo", onClick: () => navegar({ status: f.status === "inativo" ? null : "inativo", inativos: null, aviso: null }) },
+    { id: "doc_vencido", rotulo: "Documento vencido", valor: resumo.docVencido, icone: FileX, cor: "text-atrasado", ativo: f.aviso === "doc_vencido" || f.aviso === "documentos", onClick: () => alternarAviso("doc_vencido") },
+    { id: "doc_vencendo", rotulo: "Documento vencendo", valor: resumo.docVencendo, icone: FileWarning, cor: "text-atencao-texto", ativo: f.aviso === "doc_vencendo" || f.aviso === "documentos", onClick: () => alternarAviso("doc_vencendo") },
+    { id: "revisao_vencida", rotulo: "Revisão vencida", valor: resumo.revisaoVencida, icone: Wrench, cor: "text-atrasado", ativo: f.aviso === "revisao_vencida", onClick: () => alternarAviso("revisao_vencida") },
+    { id: "revisao_proxima", rotulo: `Revisão em ${resumo.diasAviso ?? VEICULO_AVISO_DIAS_PADRAO} dias`, valor: resumo.revisaoProxima, icone: Wrench, cor: "text-atencao-texto", ativo: f.aviso === "revisao_proxima", onClick: () => alternarAviso("revisao_proxima") },
+    ...(resumo.semChecklist != null ? [{ id: "sem_checklist", rotulo: "Sem checklist hoje", valor: resumo.semChecklist, icone: ClipboardX, cor: "text-ink-muted", ativo: f.aviso === "sem_checklist", onClick: () => alternarAviso("sem_checklist") }] : []),
+  ];
+  const contadoresUi = <ContadoresLista contadores={contadores} />;
+  const alternar = <AlternarVisao visao={visao} onTrocar={trocarVisao} />;
+
+  // Mais ações: Importar planilha (o que antes era o botão solto no alto), para quem gerencia a frota
+  const maisAcoes: AcaoLista[] = podeGerenciar
+    ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "veiculos" } }]
+    : [];
 
   return (
-    <div className="space-y-4" data-listagem-veiculos>
-      {/* ── Cabeçalho ── */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <div className="p-2 bg-surface-alt rounded-lg hidden sm:block"><Truck className="w-5 h-5 text-ink-muted" /></div>
-          <h1 className="page-title">Veículos</h1>
-          <span data-total className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">
-            {total.toLocaleString("pt-BR")}
-          </span>
-          {pendente && <Loader2 className="w-4 h-4 text-primary-500 animate-spin" />}
-        </div>
-        <div className="flex items-center gap-2">
-          <AlternarVisao visao={visao} onTrocar={trocarVisao} />
-          {podeGerenciar && <ImportarPlanilha entidade="veiculos" />}
-          {podeGerenciar && (
-            <Link href="/veiculos/novo" className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
-              <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Novo veículo</span><span className="sm:hidden">Novo</span>
-            </Link>
-          )}
-        </div>
-      </div>
+    <div className="space-y-3" data-listagem-veiculos>
+      <CabecalhoLista
+        titulo="Veículos" total={total} carregando={pendente}
+        busca={<CampoBusca valor={busca} onChange={setBusca} carregando={pendente} sugerir={sugerir} onEscolher={(s) => s.href && roteador.push(s.href)} rotulo="Pesquisar veículo" placeholder="Pesquisar veículos" />}
+        filtros={<BotaoFiltros tela="veiculos" filtros={filtros} navegar={navegar} />}
+        maisAcoes={<MaisAcoes acoes={maisAcoes} />}
+        novo={podeGerenciar ? <BotaoNovo rotulo="Novo veículo" href="/veiculos/novo" dados={{ "data-novo-veiculo": "" }} /> : null}
+      />
+      {podeGerenciar && <GavetaImportacao entidade="veiculos" aberto={importando} onFechar={() => setImportando(false)} onConcluido={() => roteador.refresh()} />}
 
-      {/* ── Indicadores da frota (atalhos de filtro) ── */}
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" data-indicadores>
-        <ChipResumo id="ativos" ativo={f.status === "ativo" && !f.aviso} onClick={() => navegar({ status: null, aviso: null })}
-          icone={CheckCircle2} cor="text-ok-texto" rotulo="Em uso" valor={resumo.ativos} />
-        <ChipResumo id="manutencao" ativo={f.status === "manutencao"} onClick={() => navegar({ status: f.status === "manutencao" ? null : "manutencao", aviso: null })}
-          icone={Wrench} cor="text-atencao-texto" rotulo="Em manutenção" valor={resumo.manutencao} />
-        <ChipResumo id="inativos" ativo={f.status === "inativo"} onClick={() => navegar({ status: f.status === "inativo" ? null : "inativo", aviso: null })}
-          icone={Ban} cor="text-ink-muted" rotulo="Inativos" valor={resumo.inativos} />
-        <ChipResumo id="doc_vencido" ativo={f.aviso === "doc_vencido" || f.aviso === "documentos"} onClick={() => alternarAviso("doc_vencido")}
-          icone={FileX} cor="text-atrasado" rotulo="Documento vencido" valor={resumo.docVencido} />
-        <ChipResumo id="doc_vencendo" ativo={f.aviso === "doc_vencendo" || f.aviso === "documentos"} onClick={() => alternarAviso("doc_vencendo")}
-          icone={FileWarning} cor="text-atencao-texto" rotulo="Documento vencendo" valor={resumo.docVencendo} />
-        <ChipResumo id="revisao_vencida" ativo={f.aviso === "revisao_vencida"} onClick={() => alternarAviso("revisao_vencida")}
-          icone={Wrench} cor="text-atrasado" rotulo="Revisão vencida" valor={resumo.revisaoVencida} />
-        <ChipResumo id="revisao_proxima" ativo={f.aviso === "revisao_proxima"} onClick={() => alternarAviso("revisao_proxima")}
-          icone={Wrench} cor="text-atencao-texto" rotulo={`Revisão em ${resumo.diasAviso ?? VEICULO_AVISO_DIAS_PADRAO} dias`} valor={resumo.revisaoProxima} />
-        {resumo.semChecklist != null && (
-          <ChipResumo id="sem_checklist" ativo={f.aviso === "sem_checklist"} onClick={() => alternarAviso("sem_checklist")}
-            icone={ClipboardX} cor="text-ink-muted" rotulo="Sem checklist hoje" valor={resumo.semChecklist} />
-        )}
-      </div>
-
-      {/* ── Busca + filtros ── */}
-      <div className="bg-white border border-surface-border rounded-card p-3 sm:p-4 space-y-3">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_auto] gap-2 items-center">
-          <CampoBusca valor={busca} onChange={setBusca} carregando={pendente} sugerir={sugerir} onEscolher={(s) => s.href && roteador.push(s.href)} rotulo="Pesquisar veículo" placeholder="Pesquisar placa, modelo, marca, RENAVAM, responsável ou equipe…" />
-          <button
-            onClick={() => setFiltrosMobile((v) => !v)}
-            className="lg:hidden w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium text-primary-600 border border-surface-border rounded-lg py-2"
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            {filtrosMobile ? "Ocultar filtros" : `Filtros${filtrosAtivos > 0 ? ` (${filtrosAtivos})` : ""}`}
-          </button>
-          <div className={cn("flex-wrap items-center gap-2", filtrosMobile ? "flex" : "hidden lg:flex")}>
-            <SelectFiltro
-              rotulo="Status" valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null })}
-              vazio="Status: em uso" opcoes={[
-                { value: "manutencao", label: "Status: em manutenção" }, { value: "inativo", label: "Status: inativos" }, { value: "todos", label: "Status: todos" },
-              ]}
-            />
-            <MultiSelect titulo="Tipo" opcoes={tipos} selecionados={f.tipos} onChange={(v) => navegar({ tipos: v.join(",") || null })} />
-            <label className="inline-flex items-center gap-2 text-sm text-ink-muted select-none px-1">
-              <input type="checkbox" checked={f.status === "todos"} onChange={(e) => navegar({ status: e.target.checked ? "todos" : null })} className="accent-primary-600" aria-label="Mostrar inativos" />
-              Mostrar inativos
-            </label>
-            {filtrosAtivos > 0 && (
-              <button onClick={limpar} className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-atrasado">
-                <X className="w-3.5 h-3.5" /> Limpar filtros ({filtrosAtivos})
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
 
       {/* ── Resultados ── */}
       <div className={cn("transition-opacity", pendente && "opacity-60")}>
         {itens.length === 0 ? (
-          <div className="bg-white border border-surface-border rounded-card text-center py-16">
+          <div className="bg-white border border-surface-border rounded-card overflow-hidden">
+            <BarraDaLista esquerda={contadoresUi} />
+            <div className="text-center py-16">
             <Truck className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
             <p className="text-ink font-medium">{f.q ? `Nenhum veículo encontrado para “${f.q}”` : "Nenhum veículo encontrado"}</p>
             <p className="text-sm text-ink-muted mt-1">{filtrosAtivos > 0 ? "Ajuste a busca ou os filtros." : "Cadastre o primeiro veículo da frota."}</p>
             {filtrosAtivos > 0 && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
+            </div>
           </div>
         ) : (
           <>
             {/* Celular: lista compacta (sempre) */}
-            <div className="md:hidden bg-white border border-surface-border rounded-card divide-y divide-surface-border overflow-hidden" data-visao="mobile">
-              {itens.map((v) => (
-                <div key={v.id} className="flex items-stretch">
-                  {massa && <div className="pl-3 pt-4"><CheckboxLinha id={v.id} rotulo={v.placa} /></div>}
-                  <div className="min-w-0 flex-1"><LinhaMobile v={v} /></div>
-                </div>
-              ))}
+            <div className="md:hidden bg-white border border-surface-border rounded-card overflow-hidden">
+              <BarraDaLista esquerda={contadoresUi} />
+              <div className="divide-y divide-surface-border" data-visao="mobile">
+                {itens.map((v) => (
+                  <div key={v.id} className="flex items-stretch">
+                    {massa && <div className="pl-3 pt-4"><CheckboxLinha id={v.id} rotulo={v.placa} /></div>}
+                    <div className="min-w-0 flex-1"><LinhaMobile v={v} /></div>
+                  </div>
+                ))}
+              </div>
             </div>
-            {/* Desktop: tabela (padrão) ou cards */}
+            {/* Desktop: tabela (padrão) ou cartões; os indicadores e a troca lista/cartões na faixa de cima */}
             <div className="hidden md:block">
               {visao === "lista"
-                ? <Tabela massa={massa} itens={itens} f={f} onOrdenar={ordenar} podeGerenciar={podeGerenciar} podeChecklist={podeChecklist} />
-                : <Cards massa={massa} itens={itens} />}
+                ? <Tabela massa={massa} itens={itens} f={f} onOrdenar={ordenar} podeGerenciar={podeGerenciar} podeChecklist={podeChecklist} barra={contadoresUi} barraDireita={alternar} />
+                : (
+                  <div className="space-y-3">
+                    <div className="bg-white border border-surface-border rounded-card overflow-hidden">
+                      <BarraDaLista esquerda={contadoresUi} direita={alternar} className="border-b-0" />
+                    </div>
+                    <Cards massa={massa} itens={itens} />
+                  </div>
+                )}
             </div>
           </>
         )}
@@ -184,6 +156,53 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
       <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} />
     </div>
   );
+}
+
+/* ───────── Filtros (o painel do botão Filtros e as etiquetas) ───────── */
+const ROTULO_STATUS: Record<string, string> = { manutencao: "Em manutenção", inativo: "Inativos", todos: "Todos" };
+
+function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
+  f: FiltrosVeiculos; tipos: Opcao[]; navegar: (m: Record<string, string | null>) => void; diasAviso?: number; usaChecklist: boolean;
+}): FiltroDef[] {
+  const largo = "w-full max-w-none";
+  const avisos: { value: Exclude<FiltrosVeiculos["aviso"], "">; label: string }[] = [
+    { value: "doc_vencido", label: "Documento vencido" }, { value: "doc_vencendo", label: "Documento vencendo" },
+    { value: "documentos", label: "Documento vencido ou vencendo" },
+    { value: "revisao_vencida", label: "Revisão vencida" }, { value: "revisao_proxima", label: `Revisão em ${diasAviso ?? VEICULO_AVISO_DIAS_PADRAO} dias` },
+    ...(usaChecklist || f.aviso === "sem_checklist" ? [{ value: "sem_checklist" as const, label: "Sem checklist hoje" }] : []),
+  ];
+  return [
+    {
+      // "?inativos=1" é o endereço antigo de "todos": a etiqueta e o X valem para ele também
+      id: "status", label: "Status", params: ["status", "inativos"], etiqueta: () => `Status: ${ROTULO_STATUS[f.status] ?? f.status}`,
+      render: () => (
+        <SelectFiltro rotulo="Status" valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Em uso" className={largo}
+          opcoes={[{ value: "manutencao", label: "Em manutenção" }, { value: "inativo", label: "Inativos" }, { value: "todos", label: "Todos" }]} />
+      ),
+    },
+    {
+      id: "tipos", label: "Tipo", params: ["tipos"],
+      etiqueta: () => `Tipo: ${f.tipos.map((t) => tipos.find((o) => o.value === t)?.label ?? t).join(", ")}`,
+      render: () => (
+        <div className="grid grid-cols-1 gap-0.5 max-h-64 overflow-y-auto" data-multiselect="Tipo">
+          {tipos.map((o) => (
+            <label key={o.value} className="flex items-center gap-2 px-1 py-1 rounded hover:bg-surface-alt cursor-pointer text-sm">
+              <input type="checkbox" className="accent-primary-600" checked={f.tipos.includes(o.value)}
+                onChange={() => navegar({ tipos: (f.tipos.includes(o.value) ? f.tipos.filter((t) => t !== o.value) : [...f.tipos, o.value]).join(",") || null })} />
+              <span className="truncate">{o.label}</span>
+            </label>
+          ))}
+        </div>
+      ),
+    },
+    {
+      // Os atalhos dos indicadores (documentos, revisão, checklist)
+      id: "aviso", label: "Situação", params: ["aviso"], etiqueta: () => `Situação: ${avisos.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
+      render: () => (
+        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={avisos} />
+      ),
+    },
+  ];
 }
 
 /* ───────── Avisos da linha ───────── */
@@ -214,15 +233,16 @@ const COLUNAS: ColunaPro[] = [
   { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 108, alinhar: "direita", classe: "py-0.5" },
 ];
 
-function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist }: {
+function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barra, barraDireita }: {
   massa: boolean; itens: VeiculoLinha[]; f: FiltrosVeiculos; onOrdenar: (k: OrdemVeiculos) => void; podeGerenciar: boolean; podeChecklist: boolean;
+  barra?: ReactNode; barraDireita?: ReactNode;
 }) {
   const btn = "p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50";
   return (
     <TabelaPro
       tela="veiculos" className="bg-white border border-surface-border rounded-card overflow-hidden" atributos={{ "data-visao": "lista", "data-tabela-veiculos": true }}
       ordenacao={{ ativa: f.ordem, dir: f.dir, onOrdenar: (k) => onOrdenar(k as OrdemVeiculos) }}
-      barra={<span>{itens.length === 1 ? "1 veículo nesta página" : `${itens.length} veículos nesta página`}</span>}
+      barra={barra} barraDireita={barraDireita}
       colunas={[
         ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
         ...COLUNAS,
