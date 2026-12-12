@@ -18,7 +18,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
 import { chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
-import { MSG_CONFIRMAR_ESTORNO, MSG_MOTIVO_DESAPROVAR, MSG_SO_APROVADA } from "@/lib/execucao/desfazer-despesa";
+import { MSG_CONFIRMAR_ESTORNO, MSG_CONFIRMAR_ESTORNO_EXCLUIR, MSG_MOTIVO_DESAPROVAR, MSG_MOTIVO_EXCLUIR, MSG_SO_APROVADA } from "@/lib/execucao/desfazer-despesa";
 
 vi.hoisted(() => {
   const noBrasil = new Date(Date.now() - 3 * 3_600_000);
@@ -81,7 +81,7 @@ describe.skipIf(!URL_PG)("desaprovar despesa de campo aprovada estorna a conta g
     process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
-    await Promise.all(["despesas-campo/[id]/aprovar", "despesas-campo/[id]/desaprovar", "contas-pagar/[id]/pagamentos"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
+    await Promise.all(["despesas-campo/[id]/aprovar", "despesas-campo/[id]/desaprovar", "despesas-campo/[id]/excluir", "contas-pagar/[id]/pagamentos"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
 
     await prisma.empresa.create({ data: { id: "e1", nome: "Clima Total (fictícia)", cnpj: "12.345.678/0001-90", email: "e@clima.test" } });
     await prisma.configuracao.create({ data: { empresaId: "e1", reembolsoConfig: { centroCustoId: "cc1" } } });
@@ -243,5 +243,85 @@ describe.skipIf(!URL_PG)("desaprovar despesa de campo aprovada estorna a conta g
     const [um, dois] = await Promise.all([desaprovar(id, { motivo: "Duplicada" }), desaprovar(id, { motivo: "Duplicada" })]);
     expect([um.status, dois.status].sort()).toEqual([200, 409]);
     expect(await trilha(id)).toHaveLength(1);
+  });
+
+  /* ───────── C2: o escritório exclui a despesa (aprovada: a conta gerada é desfeita) ───────── */
+  const impactoExcluir = (id: string) => chamar("despesas-campo/[id]/excluir", "GET", { id });
+  const excluir = (id: string, corpo: unknown) => chamar("despesas-campo/[id]/excluir", "POST", { id }, corpo);
+  const excluidaNaTrilha = (id: string) => prisma.despesaCampoHistorico.findMany({ where: { despesaId: id, acao: "EXCLUIDA" } });
+
+  it("(f) excluir a aprovada paga pela empresa: avisa, pede confirmação, estorna, cancela e a despesa sai (a trilha diz quem e o que era)", async () => {
+    comoEscritorio();
+    const id = await nova({ valor: 55.9, meio: "CARTAO", categoria: "PEDAGIO" });
+    const ap = await aprovar(id, { contaBancariaId: "cbCartao" });
+    expect(ap.status, JSON.stringify(ap.json)).toBe(200);
+    const contaId = ap.json.contaPagarId as string;
+
+    const i = await impactoExcluir(id);
+    expect(i.json.efeito).toContain("é cancelada e a despesa é excluída (sai do custo da OS)");
+    expect(i.json.aviso).toContain("já está paga (R$ 55,90 no cartão Visa final 1234)");
+    const sem = await excluir(id, { motivo: "Lançada na OS errada" });
+    expect(sem).toMatchObject({ status: 409, json: { erro: MSG_CONFIRMAR_ESTORNO_EXCLUIR, precisaConfirmar: true } });
+    expect(await despesa(id)).not.toBeNull();
+    expect((await excluir(id, { motivo: "x" })).json.erro).toBe(MSG_MOTIVO_EXCLUIR);
+
+    const r = await excluir(id, { motivo: "Lançada na OS errada", confirmarEstorno: true });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(await despesa(id)).toBeNull();
+    const c = await conta(contaId);
+    expect(c).toMatchObject({ status: "CANCELADO", motivoCancelamento: "Despesa de campo excluída: Lançada na OS errada" });
+    expect(c.pagamentos[0].estornadoEm).not.toBeNull();
+    const t = await excluidaNaTrilha(id);
+    expect(t).toHaveLength(1);
+    expect(t[0].detalhes).toBe(`Excluída pelo escritório: Lançada na OS errada. Era: Pedágio · R$ 55,90 · ${ONTEM.split("-").reverse().join("/")} · Cartão da empresa. Conta a pagar nº ${c.numero} cancelada (pagamento de R$ 55,90 estornado).`);
+    // A lista "Excluídas": pelo escritório, com quem excluiu (sem o prefixo no texto)
+    const { despesasExcluidas, contarExcluidas } = await import("@/lib/execucao/despesas");
+    const ex = (await despesasExcluidas("e1")).find((x) => x.id === id)!;
+    expect(ex).toMatchObject({ porEscritorio: true, quem: "Ana Escritório", colaborador: "Ana Lima" });
+    expect(ex.detalhes.startsWith("Lançada na OS errada. Era: Pedágio")).toBe(true);
+    expect(await contarExcluidas("e1")).toBeGreaterThanOrEqual(1);
+  });
+
+  it("(g) excluir o reembolso do grupo: a conta fica com a outra e perde só o comprovante desta", async () => {
+    comoEscritorio();
+    // A Ana não tem grupo aberto (o do (c) foi cancelado; a do (e) foi desaprovada); o do Bruno ainda tem a do (d)
+    const g1 = await nova({ pagamento: "PROPRIO", valor: 30 });
+    const g2 = await nova({ pagamento: "PROPRIO", valor: 45 });
+    const grupoB = (await aprovar(g1)).json.contaPagarId as string;
+    expect((await aprovar(g2)).json.contaPagarId).toBe(grupoB);
+    await prisma.contaPagarAnexo.createMany({ data: [g1, g2].map((d) => ({ empresaId: "e1", contaPagarId: grupoB, nome: `comprovante-despesa-${d}.png`, tipo: "image/png", tamanho: 10, conteudo: FOTO, criadoPorId: "uA" })) });
+    const i = await impactoExcluir(g1);
+    expect(i.json.aviso).toBeNull();
+    expect(i.json.efeito).toContain("fica com a outra despesa (R$ 45,00), e é excluída");
+    const r = await excluir(g1, { motivo: "Duplicada no app" });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(r.json.contaCancelada).toBe(false);
+    expect(await despesa(g1)).toBeNull();
+    const c = await conta(grupoB);
+    expect(Number(c.valorTotal)).toBe(45);
+    expect(c.anexos.map((a: any) => a.nome)).toEqual([`comprovante-despesa-${g2}.png`]);
+  });
+
+  it("(h) excluir a pendente ou a recusada: sem conta, só sai; dois cliques: o segundo não acha; o técnico não exclui por aqui", async () => {
+    comoEscritorio();
+    const p = await nova({ pagamento: "PROPRIO", valor: 9 });
+    const i = await impactoExcluir(p);
+    expect(i.json).toMatchObject({ aviso: null, efeito: "A despesa é excluída (sai do custo da OS). Ela não tem conta a pagar ligada." });
+    comoTecnico();
+    expect((await excluir(p, { motivo: "Pelo app" })).status).toBe(403);
+    comoEscritorio();
+    const [um, dois] = await Promise.all([excluir(p, { motivo: "Teste da OS" }), excluir(p, { motivo: "Teste da OS" })]);
+    // O segundo: 409 (leu antes, a trava não acha) ou 404 (leu depois)
+    const [a, b] = [um.status, dois.status].sort();
+    expect(a).toBe(200);
+    expect([404, 409]).toContain(b);
+    expect(await despesa(p)).toBeNull();
+    expect(await excluidaNaTrilha(p)).toHaveLength(1);
+    expect((await excluidaNaTrilha(p))[0].detalhes).toBe(`Excluída pelo escritório: Teste da OS. Era: Combustível · R$ 9,00 · ${ONTEM.split("-").reverse().join("/")} · Do meu bolso.`);
+
+    const rec = await nova({ pagamento: "PROPRIO", valor: 11 });
+    await prisma.despesaCampo.update({ where: { id: rec }, data: { status: "RECUSADA", motivoRecusa: "Sem cupom" } });
+    expect((await excluir(rec, { motivo: "Limpeza" })).status).toBe(200);
+    expect(await despesa(rec)).toBeNull();
   });
 });
