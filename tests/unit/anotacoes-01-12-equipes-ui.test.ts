@@ -78,6 +78,11 @@ async function montar(el: ReactElement, permissoes: Permissoes) {
   await esperar();
 }
 
+/** Equipes fica no menu Mais ações do alto da lista (o cabeçalho padrão das listas) */
+async function abrirEquipes() {
+  await clicar($("[data-mais-acoes]"));
+  await clicar($("[data-menu-acoes] [data-abrir-equipes]"));
+}
 async function abrirColaboradores(permissoes = montarPermissoes({ equipes: ["visualizar", "gerenciar"] })) {
   const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
   const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
@@ -112,8 +117,9 @@ describe("gaveta Equipes na tela de Colaboradores", () => {
     await abrirColaboradores();
     expect($("[data-gaveta-equipes]")).toBeNull();
     expect(chamadas.filter((c) => c.url === "/api/equipes/montador")).toHaveLength(0);
-    const abrir = $("[data-abrir-equipes]")!;
-    expect(abrir.getAttribute("aria-expanded")).toBe("false");
+    await clicar($("[data-mais-acoes]"));
+    const abrir = $("[data-menu-acoes] [data-abrir-equipes]")!;
+    expect(abrir.textContent).toContain("Equipes");
     await clicar(abrir);
     expect($("[data-gaveta-equipes]")).toBeTruthy();
     expect(chamadas.filter((c) => c.url === "/api/equipes/montador" && c.metodo === "GET")).toHaveLength(1);
@@ -135,7 +141,7 @@ describe("gaveta Equipes na tela de Colaboradores", () => {
 
   it("mover entre equipes e definir o líder sem arrastar (menu ⋮); salvar manda a composição", async () => {
     await abrirColaboradores();
-    await clicar($("[data-abrir-equipes]"));
+    await abrirEquipes();
     // Bia: Alfa → Beta; o menu só oferece as outras equipes
     await clicar($('[data-acoes-membro="t2"]'));
     expect($$("[data-menu-acoes] [data-item^='mover-']").map((b) => b.getAttribute("data-item"))).toEqual(["mover-eqB"]);
@@ -168,7 +174,7 @@ describe("gaveta Equipes na tela de Colaboradores", () => {
 
   it("teclado: cada pessoa é uma alça focável do arrastar, com as instruções em português", async () => {
     await abrirColaboradores();
-    await clicar($("[data-abrir-equipes]"));
+    await abrirEquipes();
     const alca = $('[data-colab-pool="t3"] [role="button"][tabindex="0"]');
     expect(alca, "alça do arrastar no quadro").toBeTruthy();
     const instrucoes = document.getElementById(alca!.getAttribute("aria-describedby")!);
@@ -192,7 +198,7 @@ describe("gaveta Equipes na tela de Colaboradores", () => {
 
   it("só visualizar: a gaveta abre, sem mover, sem salvar e sem ficha", async () => {
     await abrirColaboradores(montarPermissoes({ equipes: ["visualizar"] }));
-    await clicar($("[data-abrir-equipes]"));
+    await abrirEquipes();
     expect($("[data-somente-leitura]")).toBeTruthy();
     expect($("[data-acoes-membro]")).toBeNull();
     expect($('button[aria-label^="Adicionar "]')).toBeNull();

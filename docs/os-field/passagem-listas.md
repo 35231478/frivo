@@ -43,8 +43,8 @@ Um por vez, sempre da master para a master, sem empilhar. Commits com o prefixo 
 | # | Lista | Situação |
 |---|---|---|
 | 1 | Componentes + Equipamentos | Na master (#813) |
-| 2 | Clientes | Aberto (branch `claude/elegant-johnson-vuz5fu`, refeita da master) |
-| 3 | Colaboradores | Falta |
+| 2 | Clientes | Na master (#814) |
+| 3 | Colaboradores | Aberto (branch `claude/elegant-johnson-vuz5fu`, refeita da master) |
 | 4 | Ordens de serviço | Falta |
 | 5 | Atividades | Falta |
 | 6 | Orçamentos | Falta |
@@ -64,7 +64,7 @@ Ordem sugerida: as listas de uso diário primeiro (2 a 7), depois o resto.
 | Lista | Arquivo do alto | O que tem hoje |
 |---|---|---|
 | Clientes | `components/clientes/topo-lista-clientes.tsx` | Importar, Exportar Excel, Mapa, Colunas no alto (`slotColunas`), Filtrar (gaveta), Atualizar, Novo cliente. Mapa vai para o Mais ações |
-| Colaboradores | `app/(dashboard)/colaboradores/colaboradores-lista-client.tsx` | Chips de resumo, busca em linha própria, Importar, Exportar (só quem gerencia a equipe), Atualizar, troca lista/cartões |
+| Colaboradores | `app/(dashboard)/colaboradores/colaboradores-lista-client.tsx` | Chips de resumo, busca em linha própria, Importar, Exportar (só quem gerencia a equipe), Atualizar, troca lista/cartões. Feito no PR 3: Importar, Exportar e Equipes (a gaveta) no Mais ações; Status, Função, Cargo, Equipe e Situação (os atalhos dos contadores) no painel; `?inativos=1` antigo vira a etiqueta Status: Todos |
 | Ordens de serviço | `components/ordens/ordens-lista-client.tsx` | Busca, `BarraFiltros` e gaveta, Colunas no alto, Atualizar |
 | Atividades | `components/atividades/atividades-lista-client.tsx` | Gaveta de filtros, Colunas no alto |
 | Orçamentos | `components/orcamento/topo-lista-orcamentos.tsx` e `app/(dashboard)/orcamentos/page.tsx` | Período em cartões, painel de totais, chips de filtro (Situações, Moeda, Cliente, Criado por, Marcadores, Contratante), Colunas no alto |
@@ -79,7 +79,7 @@ Os testes que olham o alto de cada lista estão em `tests/unit` (procure o nome 
 
 ## Prints
 
-`prints/listas-clientes-*` (PR 2). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
+`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
 ações, o Novo aberto, o painel Filtros e a lista com três filtros em etiquetas. Tudo em 1366, dados fictícios.
 
 ## Para rodar e tirar os prints

@@ -1,13 +1,13 @@
 "use client";
 
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BellOff,
-  CheckCircle2, ChevronRight, FileWarning, FileX, HardHat, Loader2, Pencil, Phone, Plane, Plus,
-  SlidersHorizontal, UserX, Users, UsersRound, Wrench, X, Ban, RefreshCw, Sheet,
+  CheckCircle2, ChevronRight, FileUp, FileWarning, FileX, HardHat, Pencil, Phone, Plane, Plus,
+  UserX, Users, UsersRound, Wrench, Ban, Sheet,
 } from "lucide-react";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
 import { PARAMS_GAVETA, inicioDaGaveta } from "@/lib/equipes/endereco";
@@ -19,18 +19,19 @@ import { textoDemitido } from "@/lib/colaborador/demissao";
 import { CadastroRapidoModal, type CampoRapido } from "@/components/ui/select-cadastro-rapido";
 import { TECNICO } from "@/components/cadastro-rapido/definicoes";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
-import { AlternarVisao, CampoBusca, sugerirPorUrl, ChipResumo, MultiSelect, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
+import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
+import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
+import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { textoSemNotificacoes } from "@/lib/push/regras-app";
 import { toast } from "@/components/ui/avisos";
 import type { FiltrosColaboradores, OrdemColaboradores } from "@/lib/colaborador-listagem";
-import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { Button } from "@/components/ui/button";
 import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/colaborador/funcao";
 
-/** Os botões brancos do alto da lista (o mesmo tamanho do Equipes e do Importar planilha) */
-const BOTAO_TOPO = "inline-flex items-center gap-2 shrink-0 border border-surface-border bg-white text-ink hover:bg-surface-page px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors disabled:opacity-60";
 
 export type ColaboradorLinha = {
   id: string; nome: string; funcao: string; funcaoLabel: string; cargo: string | null;
@@ -84,10 +85,9 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   // Mesmo hook das listagens de Equipamentos e Veículos
   const { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente } = useListagemUrl({ chave: "colaboradores", qAtual: f.q });
   const roteador = useRouter();
-  const [atualizando, startAtualizar] = useTransition();
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=colaboradores"), []);
-  const [filtrosMobile, setFiltrosMobile] = useState(false);
   const [novoAberto, setNovoAberto] = useState(false);
+  const [importando, setImportando] = useState(false);
   // Anotações 01/12 (C): as equipes abrem aqui, numa gaveta (?equipes=1 abre direto: o endereço antigo do montador)
   const sp = useSearchParams();
   const caminho = usePathname();
@@ -109,6 +109,32 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   }
   const filtrosAtivos = [f.q, f.funcoes.length, f.cargo, f.equipe, f.status !== "ativo", f.aviso].filter(Boolean).length;
   const alternarAviso = (a: FiltrosColaboradores["aviso"]) => navegar({ aviso: f.aviso === a ? null : a, ...(f.status === "inativo" ? { status: null } : {}) });
+  const filtros = filtrosColaboradores({ f, opcoes, navegar });
+
+  // Os contadores da equipe (só os que têm contagem; Ativos sempre). Ativos volta ao padrão: ativos, sem atalho
+  const contadores: Contador[] = [
+    { id: "ativos", rotulo: "Ativos", valor: resumo.ativos, principal: true, icone: CheckCircle2, cor: "text-ok-texto", ativo: f.status === "ativo" && !f.aviso, onClick: () => navegar({ status: null, inativos: null, aviso: null }) },
+    { id: "inativos", rotulo: "Inativos", valor: resumo.inativos, icone: Ban, cor: "text-ink-muted", ativo: f.status === "inativo", onClick: () => navegar({ status: f.status === "inativo" ? null : "inativo", inativos: null, aviso: null }) },
+    { id: "demitidos", rotulo: "Demitidos", valor: resumo.demitidos ?? 0, icone: UserX, cor: "text-atrasado", ativo: f.status === "demitido", onClick: () => navegar({ status: f.status === "demitido" ? null : "demitido", inativos: null, aviso: null }) },
+    { id: "tecnicos", rotulo: "Técnicos", valor: resumo.tecnicos, icone: Wrench, cor: "text-primary-600", ativo: f.aviso === "tecnicos", onClick: () => alternarAviso("tecnicos") },
+    { id: "sem_equipe", rotulo: "Sem equipe", valor: resumo.semEquipe, icone: UserX, cor: "text-atencao-texto", ativo: f.aviso === "sem_equipe", onClick: () => alternarAviso("sem_equipe") },
+    { id: "ausente", rotulo: "Férias / afastados", valor: resumo.ausentes, icone: Plane, cor: "text-acento-hover", ativo: f.aviso === "ausente", onClick: () => alternarAviso("ausente") },
+    { id: "doc_vencido", rotulo: "Documento vencido", valor: resumo.docVencido, icone: FileX, cor: "text-atrasado", ativo: f.aviso === "doc_vencido", onClick: () => alternarAviso("doc_vencido") },
+    { id: "doc_vencendo", rotulo: "Documento vencendo", valor: resumo.docVencendo, icone: FileWarning, cor: "text-atencao-texto", ativo: f.aviso === "doc_vencendo", onClick: () => alternarAviso("doc_vencendo") },
+    { id: "sem_notificacoes", rotulo: "Sem notificações no celular", valor: resumo.semNotificacoes ?? 0, icone: BellOff, cor: "text-atencao-texto", ativo: f.aviso === "sem_notificacoes", onClick: () => alternarAviso("sem_notificacoes") },
+  ];
+  const contadoresUi = <ContadoresLista contadores={contadores} />;
+  const alternar = <AlternarVisao visao={visao} onTrocar={trocarVisao} />;
+
+  // Mais ações: o que antes eram botões soltos no alto (Importar planilha, Exportar para o Excel, Equipes).
+  // A planilha (entrada e saída) só para quem gerencia a equipe: dados pessoais
+  const maisAcoes: AcaoLista[] = [
+    ...(podeGerenciar ? [
+      { id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "colaboradores" } },
+      { id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/colaboradores/exportar", download: true, dados: { "data-exportar-colaboradores": "" } },
+    ] satisfies AcaoLista[] : []),
+    { id: "equipes", rotulo: "Equipes", icone: UsersRound, onClick: () => setEquipesAberta(true), separar: podeGerenciar, dados: { "data-abrir-equipes": "" } },
+  ];
 
   // Cadastro direto (mesmo mini-cadastro do #9/#10) + a função (as duas chaves da ficha, lib/colaborador/funcao) e cargo
   const camposNovo: CampoRapido[] = [
@@ -120,98 +146,24 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   ];
 
   return (
-    <div className="space-y-4" data-listagem-colaboradores>
-      {/* ── Cabeçalho ── */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <div className="p-2 bg-surface-alt rounded-lg hidden sm:block"><HardHat className="w-5 h-5 text-ink-muted" /></div>
-          <h1 className="page-title">Colaboradores</h1>
-          <span data-total className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total.toLocaleString("pt-BR")}</span>
-          {pendente && <Loader2 className="w-4 h-4 text-primary-500 animate-spin" />}
-        </div>
-        <div className="flex items-center gap-2">
-          <AlternarVisao visao={visao} onTrocar={trocarVisao} />
-          <button type="button" onClick={() => setEquipesAberta(true)} data-abrir-equipes aria-haspopup="dialog" aria-expanded={equipesAberta}
-            className="inline-flex items-center gap-2 border border-surface-border bg-white text-ink hover:bg-surface-page px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento">
-            <UsersRound className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Equipes</span><span className="sr-only sm:hidden">Equipes</span>
-          </button>
-          {/* Exportar Excel e Atualizar, como no alto da lista do Field (a planilha sai para quem gerencia a equipe) */}
-          {podeGerenciar && (
-            <a href="/api/importacao/colaboradores/exportar" download className={BOTAO_TOPO} data-exportar-colaboradores
-              title="Baixar a planilha com todos os colaboradores (o mesmo formato da importação: editar e subir de novo atualiza)">
-              <Sheet className="w-4 h-4" aria-hidden /> <span className="hidden lg:inline">Exportar para o Excel</span>
-            </a>
-          )}
-          <button type="button" className={BOTAO_TOPO} onClick={() => startAtualizar(() => roteador.refresh())} disabled={atualizando} data-atualizar-lista
-            aria-label="Atualizar a lista" title={atualizando ? "Atualizando…" : "Carregar de novo os colaboradores"}>
-            <RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} aria-hidden /> <span className="hidden lg:inline">Atualizar</span>
-          </button>
-          {podeGerenciar && <ImportarPlanilha entidade="colaboradores" onConcluido={() => roteador.refresh()} />}
-          {podeGerenciar && (
-            <button onClick={() => setNovoAberto(true)} data-novo-colaborador
-              className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
-              <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Novo colaborador</span><span className="sm:hidden">Novo</span>
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="space-y-3" data-listagem-colaboradores>
+      <CabecalhoLista
+        titulo="Colaboradores" total={total} carregando={pendente}
+        busca={<CampoBusca valor={busca} onChange={setBusca} carregando={pendente} sugerir={sugerir} onEscolher={(s) => (s.href ? roteador.push(s.href) : setBusca(s.rotulo))} rotulo="Pesquisar colaborador" placeholder="Pesquisar colaboradores" />}
+        filtros={<BotaoFiltros tela="colaboradores" filtros={filtros} navegar={navegar} />}
+        maisAcoes={<MaisAcoes acoes={maisAcoes} />}
+        novo={podeGerenciar ? <BotaoNovo rotulo="Novo colaborador" onClick={() => setNovoAberto(true)} dados={{ "data-novo-colaborador": "" }} /> : null}
+      />
+      {podeGerenciar && <GavetaImportacao entidade="colaboradores" aberto={importando} onFechar={() => setImportando(false)} onConcluido={() => roteador.refresh()} />}
 
-      {/* ── Indicadores ── */}
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" data-indicadores>
-        <ChipResumo id="ativos" ativo={f.status === "ativo" && !f.aviso} onClick={() => navegar({ status: null, aviso: null })}
-          icone={CheckCircle2} cor="text-ok-texto" rotulo="Ativos" valor={resumo.ativos} />
-        <ChipResumo id="inativos" ativo={f.status === "inativo"} onClick={() => navegar({ status: f.status === "inativo" ? null : "inativo", aviso: null })}
-          icone={Ban} cor="text-ink-muted" rotulo="Inativos" valor={resumo.inativos} />
-        <ChipResumo id="demitidos" ativo={f.status === "demitido"} onClick={() => navegar({ status: f.status === "demitido" ? null : "demitido", aviso: null })}
-          icone={UserX} cor="text-atrasado" rotulo="Demitidos" valor={resumo.demitidos ?? 0} />
-        <ChipResumo id="tecnicos" ativo={f.aviso === "tecnicos"} onClick={() => alternarAviso("tecnicos")}
-          icone={Wrench} cor="text-primary-600" rotulo="Técnicos" valor={resumo.tecnicos} />
-        <ChipResumo id="sem_equipe" ativo={f.aviso === "sem_equipe"} onClick={() => alternarAviso("sem_equipe")}
-          icone={UserX} cor="text-atencao-texto" rotulo="Sem equipe" valor={resumo.semEquipe} />
-        <ChipResumo id="ausente" ativo={f.aviso === "ausente"} onClick={() => alternarAviso("ausente")}
-          icone={Plane} cor="text-acento-hover" rotulo="Férias / afastados" valor={resumo.ausentes} />
-        <ChipResumo id="doc_vencido" ativo={f.aviso === "doc_vencido"} onClick={() => alternarAviso("doc_vencido")}
-          icone={FileX} cor="text-atrasado" rotulo="Documento vencido" valor={resumo.docVencido} />
-        <ChipResumo id="doc_vencendo" ativo={f.aviso === "doc_vencendo"} onClick={() => alternarAviso("doc_vencendo")}
-          icone={FileWarning} cor="text-atencao-texto" rotulo="Documento vencendo" valor={resumo.docVencendo} />
-        {(!!resumo.semNotificacoes || f.aviso === "sem_notificacoes") && (
-          <ChipResumo id="sem_notificacoes" ativo={f.aviso === "sem_notificacoes"} onClick={() => alternarAviso("sem_notificacoes")}
-            icone={BellOff} cor="text-atencao-texto" rotulo="Sem notificações no celular" valor={resumo.semNotificacoes ?? 0} />
-        )}
-      </div>
-
-      {/* ── Busca + filtros ── */}
-      <div className="bg-white border border-surface-border rounded-card p-3 sm:p-4 space-y-3">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_auto] gap-2 items-center">
-          <CampoBusca valor={busca} onChange={setBusca} carregando={pendente} sugerir={sugerir} onEscolher={(s) => (s.href ? roteador.push(s.href) : setBusca(s.rotulo))} rotulo="Pesquisar colaborador" placeholder="Pesquisar nome, CPF, telefone, e-mail ou cargo…" />
-          <button onClick={() => setFiltrosMobile((v) => !v)}
-            className="lg:hidden w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium text-primary-600 border border-surface-border rounded-lg py-2">
-            <SlidersHorizontal className="w-4 h-4" />
-            {filtrosMobile ? "Ocultar filtros" : `Filtros${filtrosAtivos > 0 ? ` (${filtrosAtivos})` : ""}`}
-          </button>
-          <div className={cn("flex-wrap items-center gap-2", filtrosMobile ? "flex" : "hidden lg:flex")}>
-            <SelectFiltro rotulo="Status" valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null })}
-              vazio="Status: ativos" opcoes={[{ value: "inativo", label: "Status: inativos" }, { value: "demitido", label: "Status: demitidos" }, { value: "todos", label: "Status: todos" }]} />
-            <MultiSelect titulo="Função" opcoes={opcoes.funcoes} selecionados={f.funcoes} onChange={(v) => navegar({ funcoes: v.join(",") || null })} />
-            {opcoes.cargos.length > 0 && <SelectFiltro rotulo="Cargo" valor={f.cargo} onChange={(v) => navegar({ cargo: v || null })} vazio="Cargo: todos" opcoes={opcoes.cargos} />}
-            {opcoes.equipes.length > 0 && <SelectFiltro rotulo="Equipe" valor={f.equipe} onChange={(v) => navegar({ equipe: v || null })} vazio="Equipe: todas" opcoes={opcoes.equipes} />}
-            <label className="inline-flex items-center gap-2 text-sm text-ink-muted select-none px-1">
-              <input type="checkbox" checked={f.status === "todos"} onChange={(e) => navegar({ status: e.target.checked ? "todos" : null })} className="accent-primary-600" aria-label="Mostrar inativos" />
-              Mostrar inativos
-            </label>
-            {filtrosAtivos > 0 && (
-              <button onClick={limpar} className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-atrasado">
-                <X className="w-3.5 h-3.5" /> Limpar filtros ({filtrosAtivos})
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
 
       {/* ── Resultados ── */}
       <div className={cn("transition-opacity", pendente && "opacity-60")}>
         {itens.length === 0 ? (
-          <div className="bg-white border border-surface-border rounded-card text-center py-16">
+          <div className="bg-white border border-surface-border rounded-card overflow-hidden">
+            <BarraDaLista esquerda={contadoresUi} />
+            <div className="text-center py-16">
             <HardHat className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
             <p className="text-ink font-medium">{f.q ? `Nenhum colaborador encontrado para “${f.q}”` : "Nenhum colaborador encontrado"}</p>
             {filtrosAtivos > 0 && <p className="text-sm text-ink-muted mt-1">Ajuste a busca ou os filtros.</p>}
@@ -222,18 +174,32 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
               </Button>
             )}
           </div>
+          </div>
         ) : (
           <>
-            <div className="md:hidden bg-white border border-surface-border rounded-card divide-y divide-surface-border overflow-hidden" data-visao="mobile">
-              {itens.map((c) => (
-                <div key={c.id} className="flex items-stretch">
-                  {massa && <div className="pl-3 pt-4"><CheckboxLinha id={c.id} rotulo={c.nome} /></div>}
-                  <div className="min-w-0 flex-1"><LinhaMobile c={c} podeGerenciar={podeGerenciar} /></div>
-                </div>
-              ))}
+            <div className="md:hidden bg-white border border-surface-border rounded-card overflow-hidden">
+              <BarraDaLista esquerda={contadoresUi} />
+              <div className="divide-y divide-surface-border" data-visao="mobile">
+                {itens.map((c) => (
+                  <div key={c.id} className="flex items-stretch">
+                    {massa && <div className="pl-3 pt-4"><CheckboxLinha id={c.id} rotulo={c.nome} /></div>}
+                    <div className="min-w-0 flex-1"><LinhaMobile c={c} podeGerenciar={podeGerenciar} /></div>
+                  </div>
+                ))}
+              </div>
             </div>
+            {/* Desktop: tabela (padrão) ou cartões; os contadores e a troca lista/cartões na faixa de cima */}
             <div className="hidden md:block">
-              {visao === "lista" ? <Tabela massa={massa} itens={itens} f={f} onOrdenar={ordenar} podeGerenciar={podeGerenciar} /> : <Cards massa={massa} itens={itens} podeGerenciar={podeGerenciar} />}
+              {visao === "lista"
+                ? <Tabela massa={massa} itens={itens} f={f} onOrdenar={ordenar} podeGerenciar={podeGerenciar} barra={contadoresUi} barraDireita={alternar} />
+                : (
+                  <div className="space-y-3">
+                    <div className="bg-white border border-surface-border rounded-card overflow-hidden">
+                      <BarraDaLista esquerda={contadoresUi} direita={alternar} className="border-b-0" />
+                    </div>
+                    <Cards massa={massa} itens={itens} podeGerenciar={podeGerenciar} />
+                  </div>
+                )}
             </div>
           </>
         )}
@@ -269,6 +235,61 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
       )}
     </div>
   );
+}
+
+/* ───────── Filtros (o painel do botão Filtros e as etiquetas) ───────── */
+const ROTULO_STATUS: Record<string, string> = { inativo: "Inativos", demitido: "Demitidos", todos: "Todos" };
+const AVISOS: { value: Exclude<FiltrosColaboradores["aviso"], "">; label: string }[] = [
+  { value: "tecnicos", label: "Técnicos" }, { value: "sem_equipe", label: "Sem equipe" }, { value: "ausente", label: "Férias / afastados" },
+  { value: "doc_vencido", label: "Documento vencido" }, { value: "doc_vencendo", label: "Documento vencendo" },
+  { value: "sem_notificacoes", label: "Sem notificações no celular" },
+];
+
+function filtrosColaboradores({ f, opcoes, navegar }: {
+  f: FiltrosColaboradores; opcoes: Props["opcoes"]; navegar: (m: Record<string, string | null>) => void;
+}): FiltroDef[] {
+  const rotuloDe = (ops: Opcao[], v: string) => ops.find((o) => o.value === v)?.label ?? v;
+  const largo = "w-full max-w-none";
+  return [
+    {
+      // "?inativos=1" é o endereço antigo de "todos": a etiqueta e o X valem para ele também
+      id: "status", label: "Status", params: ["status", "inativos"], etiqueta: () => `Status: ${ROTULO_STATUS[f.status] ?? f.status}`,
+      render: () => (
+        <SelectFiltro valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Ativos" rotulo="Status" className={largo}
+          opcoes={[{ value: "inativo", label: "Inativos" }, { value: "demitido", label: "Demitidos" }, { value: "todos", label: "Todos" }]} />
+      ),
+    },
+    {
+      id: "funcoes", label: "Função", params: ["funcoes"],
+      etiqueta: () => `Função: ${f.funcoes.map((x) => rotuloDe(opcoes.funcoes, x)).join(", ")}`,
+      render: () => (
+        <div className="grid grid-cols-1 gap-0.5 max-h-64 overflow-y-auto" data-multiselect="Função">
+          {opcoes.funcoes.map((o) => (
+            <label key={o.value} className="flex items-center gap-2 px-1 py-1 rounded hover:bg-surface-alt cursor-pointer text-sm">
+              <input type="checkbox" className="accent-primary-600" checked={f.funcoes.includes(o.value)}
+                onChange={() => navegar({ funcoes: (f.funcoes.includes(o.value) ? f.funcoes.filter((x) => x !== o.value) : [...f.funcoes, o.value]).join(",") || null })} />
+              <span className="truncate">{o.label}</span>
+            </label>
+          ))}
+        </div>
+      ),
+    },
+    ...(opcoes.cargos.length || f.cargo ? [{
+      id: "cargo", label: "Cargo", params: ["cargo"], etiqueta: () => `Cargo: ${rotuloDe(opcoes.cargos, f.cargo)}`,
+      render: () => <SelectFiltro rotulo="Cargo" valor={f.cargo} onChange={(v) => navegar({ cargo: v || null })} vazio="Todos os cargos" className={largo} opcoes={opcoes.cargos} />,
+    } satisfies FiltroDef] : []),
+    ...(opcoes.equipes.length || f.equipe ? [{
+      id: "equipe", label: "Equipe", params: ["equipe"], etiqueta: () => `Equipe: ${rotuloDe(opcoes.equipes, f.equipe)}`,
+      render: () => <SelectFiltro rotulo="Equipe" valor={f.equipe} onChange={(v) => navegar({ equipe: v || null })} vazio="Todas as equipes" className={largo} opcoes={opcoes.equipes} />,
+    } satisfies FiltroDef] : []),
+    {
+      // Os atalhos dos contadores (Técnicos, Sem equipe, Férias / afastados, documentos, notificações)
+      id: "aviso", label: "Situação", params: ["aviso"], etiqueta: () => `Situação: ${AVISOS.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
+      render: () => (
+        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS} />
+      ),
+    },
+  ];
 }
 
 /* ───────── Equipes / avisos ───────── */
@@ -333,14 +354,15 @@ const COLUNAS: ColunaPro[] = [
  * A ficha do colaborador (CPF, documentos) só abre para quem tem Equipes › gerenciar — a página e a
  * rota recusam os demais. Sem a permissão, o nome não é link e a linha não tem Editar nem Inativar.
  */
-function Tabela({ massa, itens, f, onOrdenar, podeGerenciar }: {
+function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita }: {
   massa: boolean; itens: ColaboradorLinha[]; f: FiltrosColaboradores; onOrdenar: (k: OrdemColaboradores) => void; podeGerenciar: boolean;
+  barra?: React.ReactNode; barraDireita?: React.ReactNode;
 }) {
   return (
     <TabelaPro
       tela="colaboradores" className="bg-white border border-surface-border rounded-card overflow-hidden" atributos={{ "data-visao": "lista", "data-tabela-colaboradores": true }}
       ordenacao={{ ativa: f.ordem, dir: f.dir, onOrdenar: (k) => onOrdenar(k as OrdemColaboradores) }}
-      barra={<span>{itens.length === 1 ? "1 colaborador nesta página" : `${itens.length} colaboradores nesta página`}</span>}
+      barra={barra} barraDireita={barraDireita}
       colunas={[
         ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
         ...COLUNAS,

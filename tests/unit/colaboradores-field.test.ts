@@ -40,7 +40,8 @@ describe("Colaboradores como no Field: Demitir", () => {
     expect(WHERE_STATUS_COLABORADOR.inativo).toEqual({ ativo: false, dataDemissao: null });
     expect(WHERE_STATUS_COLABORADOR.demitido).toEqual({ dataDemissao: { not: null } });
     const lista = fonte("app/(dashboard)/colaboradores/colaboradores-lista-client.tsx");
-    expect(lista).toMatch(/rotulo="Demitidos"/);
+    expect(lista).toMatch(/id: "demitidos", rotulo: "Demitidos"/);
+    expect(lista).toMatch(/\{ value: "demitido", label: "Demitidos" \}/);
     expect(lista).toMatch(/DEMITIDO: \{ txt: "Demitido"/);
     expect(lista).toMatch(/rotuloReativar: "Readmitir"/);
   });
