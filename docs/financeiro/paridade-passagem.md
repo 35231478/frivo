@@ -133,6 +133,14 @@ Os três saem da master e não mexem nos mesmos arquivos.
      Editar no lote do receber e do pagar (#773), a Nova despesa (#775; o "Nova despesa ▾" continua botão direto
      enquanto a IA não entra) e o Importar por planilha do pagar (próximo passo 4, abaixo). A nota antiga desta
      seção estava atrasada.
+  3. ✅ #810 (cabeçalho da Relação em PDF: logo e razão social) e o PR do Importar com o modelo do CA (item 12,
+     abaixo), os dois conferidos na central de ajuda do CA.
+- **A sessão parou aqui (12/12, limite de contexto).** O que segue nos itens 12 e 13 depende de print do CA (a
+  ajuda não mostra): as colunas e o agrupamento da Relação, o que o Imprimir da lista imprime, e o fim do menu de
+  lote depois de "Alterar conta" no receber (o print de 11/12 mostrou Editar e Excluir, já feitos no #773). Para
+  consultar a ajuda do CA: `https://ajuda.contaazul.com/api/v2/help_center/articles/search.json?query=...&locale=pt-br`
+  (o host está liberado na rede do ambiente frivo). O teste `fotos-fora-do-banco-ia-pg` é instável e conhecido
+  (decisão do Edione, 12/12: sem PR por enquanto).
 - Os prints do CA desta sessão (a01 a d03) estão só nesta conversa, fora do repositório: o a11 e o a12 são a Nova
   despesa (o formulário e o Parcelamento aberto).
 
