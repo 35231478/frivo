@@ -43,9 +43,11 @@ describe("Equipamentos: o alto da lista como no Field", () => {
 
 describe("Colaboradores: o alto da lista e as colunas como no Field", () => {
   const s = fonte(COL);
-  it("Exportar Excel só para quem gerencia a equipe (dados pessoais), e Atualizar", () => {
-    expect(s).toMatch(/podeGerenciar && \(\s*<a href="\/api\/importacao\/colaboradores\/exportar" download/);
-    expect(s).toMatch(/startAtualizar\(\(\) => roteador\.refresh\(\)\)/);
+  it("Importar e Exportar para o Excel (no menu Mais ações) só para quem gerencia a equipe (dados pessoais); sem Atualizar", () => {
+    expect(s).toMatch(/\.\.\.\(podeGerenciar \? \[\s*\{ id: "importar", rotulo: "Importar planilha"[^\n]*\n\s*\{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "\/api\/importacao\/colaboradores\/exportar", download: true/);
+    expect(s).toMatch(/\{podeGerenciar && <GavetaImportacao entidade="colaboradores"/);
+    expect(s).toMatch(/<CabecalhoLista/);
+    expect(s).not.toMatch(/data-atualizar-lista/);
   });
   it("CPF, E-mail, Admissão e Demissão são colunas opcionais", () => {
     for (const [id, titulo] of [["cpf", "CPF"], ["email", "E-mail"], ["admissao", "Admissão"], ["demissao", "Demissão"]]) {
