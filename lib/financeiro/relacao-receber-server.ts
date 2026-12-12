@@ -25,7 +25,7 @@ export async function dadosDaRelacaoReceber(p: { empresaId: string; sp: SP; agor
   const [noFiltro, consulta, empresa, categorias, cliente, centro, contasBancarias] = await Promise.all([
     prisma.contaReceber.count({ where: f.where }),
     consultaNaOrdemReceber(f, { skip: 0, take: max }, agora),
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, logo: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
     // Os nomes do filtro: só do cadastro da empresa (o id de outra empresa não mostra nada dela)
     sp.clienteId ? prisma.cliente.findFirst({ where: { id: sp.clienteId, empresaId }, select: { id: true, nome: true, nomeFantasia: true } }) : null,
@@ -53,8 +53,10 @@ export async function dadosDaRelacaoReceber(p: { empresaId: string; sp: SP; agor
     clientes: cliente ? [{ id: cliente.id, nome: cliente.nomeFantasia ?? cliente.nome }] : [],
     categorias, centros: centro ? [centro] : [], contas: contasBancarias,
   });
-  return montarRelacao({
+  const modelo = montarRelacao({
     contas, categorias, filtro, noFiltro, agora,
-    empresa: empresa?.nomeFantasia ?? empresa?.nome ?? "", geradoEm: geradoEmBR(agora),
+    empresa: empresa?.nome ?? "", geradoEm: geradoEmBR(agora),
   });
+  // A logo vai no cabeçalho do PDF, como no Conta Azul
+  return { ...modelo, logo: empresa?.logo ?? null };
 }

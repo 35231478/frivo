@@ -116,8 +116,19 @@ Os três saem da master e não mexem nos mesmos arquivos.
   Todos na master. A regra, as contas e o desfazer estão em `docs/despesa-campo-paga-pela-empresa.md`.
   - SQL desta leva: só o `prisma/sql/2027-06-02_despesa_campo_paga_pela_empresa.sql` (do #803). Os outros não têm SQL.
 - **O que sobra da fila:**
-  1. **Parado:** a Relação de contas a receber/pagar em PDF e o Imprimir, conferidos contra o CA (itens 12 e 13).
-     Falta o print do CA dos dois (o PDF da Relação e a janela do Imprimir), pedido ao Edione.
+  1. A Relação de contas a receber/pagar em PDF e o Imprimir (itens 12 e 13). Sem os prints do CA, a referência é a
+     central de ajuda do CA (ajuda.contaazul.com, liberada na rede do ambiente em 12/12):
+     - "Relatórios: como exportar relatórios?" (artigo 37572222269325): o PDF (Exportar › Imprimir) traz no cabeçalho
+       **a logo, a razão social, o título, o período e os filtros**; data, hora e paginação vêm do rodapé. ✅ Feito no PR
+       do cabeçalho da Relação: a logo da empresa (PNG ou JPG) à esquerda do título e a razão social (`nome`) no lugar
+       do nome fantasia. O resto do cabeçalho (título, período, filtros, "Gerado em", "Página N de M") já batia.
+     - "Relatórios financeiros: quais são e como funcionam?" (artigo 27092209971469): no CA, a "Relação de contas a
+       receber/pagar" é **um relatório só**, das duas listas, com os valores a vencer, vencidos, em aberto, baixados e
+       perda, por competência, vencimento ou baixa (Relatórios › Padrão › Análise financeira). As colunas e o desenho
+       dele não estão na ajuda.
+     - **Ainda por conferir no print do CA:** as colunas e o agrupamento da Relação (e se o Frivo junta as duas listas
+       num relatório só), e o que o botão Imprimir da lista imprime. Hoje o Imprimir é a lista da tela
+       (`window.print()`).
   2. ✅ O resto dos itens 12 e 13 já estava na master: a coluna Forma de recebimento, a ordenação por coluna e o
      Editar no lote do receber e do pagar (#773), a Nova despesa (#775; o "Nova despesa ▾" continua botão direto
      enquanto a IA não entra) e o Importar por planilha do pagar (próximo passo 4, abaixo). A nota antiga desta

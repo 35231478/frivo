@@ -9,6 +9,10 @@ import {
   ALTURA_RELACAO, NENHUMA_CONTA, cortarTexto, paginarRelacao, paraWinAnsi, reaisDeCentavos, rotuloQuantidade,
   type ItemRelacao, type LinhaRelacao, type ModeloRelacao, type SomaRelacao,
 } from "@/lib/financeiro/relacao-receber";
+import { embutirLogo } from "@/lib/pmoc-documento-pdf";
+
+/** A logo no cabeçalho: no máximo esta largura (pt), com a altura do bloco do título */
+const LOGO_MAX_LARG = 110;
 
 const RECUO = 5;
 const TAM = 7.5;
@@ -141,12 +145,23 @@ export async function desenharRelacao(m: ModeloRelacao): Promise<{ pdf: Uint8Arr
     d.y += h;
   };
 
+  // O cabeçalho do Conta Azul: a logo, a razão social, o título, o período e os filtros. A logo fica à esquerda do
+  // título, na altura do bloco do título (não muda a conta de quantas linhas cabem na 1ª folha)
+  const logo = await embutirLogo(doc, m.logo ?? null);
+  const LOGO_ALT = TITULO_ALTURA - 6;
+  const logoLarg = logo ? Math.min(LOGO_MAX_LARG, (logo.width / logo.height) * LOGO_ALT) : 0;
+  const xTitulo = MARGEM + (logo ? logoLarg + 10 : 0);
+
   folhas.forEach((itens, i) => {
     d.novaPagina(true);
     if (i === 0) {
-      d.escrever(paraWinAnsi(m.titulo), MARGEM, d.y, { tamanho: 15, fonte: negrito });
+      if (logo) {
+        const alt = (logoLarg / logo.width) * logo.height;
+        d.pagina.drawImage(logo, { x: MARGEM, y: d.altura - d.y - alt, width: logoLarg, height: alt });
+      }
+      d.escrever(paraWinAnsi(m.titulo), xTitulo, d.y, { tamanho: 15, fonte: negrito });
       d.y += 22;
-      texto(`${empresa} · Gerado em ${m.geradoEm}`, MARGEM, d.y, { tamanho: 8.5, cor: C.apoio, largura: UTIL });
+      texto(`${empresa} · Gerado em ${m.geradoEm}`, xTitulo, d.y, { tamanho: 8.5, cor: C.apoio, largura: UTIL - (xTitulo - MARGEM) });
       d.y += 14;
       for (const linha of filtro) { d.escrever(linha, MARGEM, d.y, { tamanho: TAM_FILTRO }); d.y += ENTRELINHA_FILTRO; }
       d.y += 8;
