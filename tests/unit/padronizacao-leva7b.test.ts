@@ -145,7 +145,8 @@ describe("prioridade 1: botão sensível só com permissão", () => {
   });
 
   it("novo pedido avulso: botão só com Compras › gerenciar, e a página também barra", () => {
-    expect(ler(PEDIDOS)).toContain("{podeCriar && (");
+    expect(ler(PEDIDOS)).toContain("<TopoListaPedidos total={total} podeCriar={podeCriar}");
+    expect(ler("components/compras/topo-lista-pedidos.tsx")).toContain('novo={podeCriar ? <BotaoNovo rotulo="Novo pedido avulso" href="/compras/pedidos/novo"');
     expect(ler(NOVO)).toContain('if (!pode(u.permissoes, "compras", "gerenciar", u.role)) redirect("/sem-permissao");');
   });
 
