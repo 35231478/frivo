@@ -166,8 +166,8 @@ describe.skipIf(!URL_PG)("desaprovar despesa de campo aprovada estorna a conta g
     expect(a2.json.contaPagarId).toBe(a1.json.contaPagarId);
     grupo = a1.json.contaPagarId;
     expect(Number((await conta(grupo)).valorTotal)).toBe(100);
-    // Os comprovantes das duas na conta (como o B2 anexa)
-    await prisma.contaPagarAnexo.createMany({ data: [d1, d2].map((d) => ({ empresaId: "e1", contaPagarId: grupo, nome: `comprovante-despesa-${d}.png`, tipo: "image/png", tamanho: 10, conteudo: FOTO, criadoPorId: "uA" })) });
+    // A aprovação anexou o comprovante de cada uma à conta do grupo (B2)
+    expect((await conta(grupo)).anexos.map((a: any) => a.nome).sort()).toEqual([`comprovante-despesa-${d1}.png`, `comprovante-despesa-${d2}.png`].sort());
 
     const i = await impacto(d1);
     expect(i.json.aviso).toBeNull();
