@@ -226,10 +226,28 @@ export function categoriaFinanceiraDe(
 }
 const normal = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("pt-BR").trim();
 
-/** A descrição da conta a pagar de reembolso */
+/** "OS-1261" → "1261" (o "OS nº" já vem na frase) */
+export const numeroDaOs = (n: string) => n.trim().replace(/^OS\s*(?:n[º°]\s*)?[-–]?\s*/i, "") || n.trim();
+
+/**
+ * A descrição da conta a pagar de reembolso (decisão do dono do produto): "Reembolso – OS nº 1261", e depois o que é, o dia
+ * e o detalhe. Sem OS: "Reembolso – despesa de campo".
+ */
 export function descricaoReembolso(d: { categoria: CategoriaDespesa; data: string; osNumero?: string | null; descricao?: string | null }): string {
   const [a, m, dd] = d.data.split("-");
-  return [`Reembolso de despesa de campo: ${NOME_CATEGORIA[d.categoria]}`, `${dd}/${m}/${a}`, d.osNumero, (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ").slice(0, 300);
+  const titulo = d.osNumero?.trim() ? `Reembolso – OS nº ${numeroDaOs(d.osNumero)}` : "Reembolso – despesa de campo";
+  return [titulo, NOME_CATEGORIA[d.categoria], `${dd}/${m}/${a}`, (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ").slice(0, 300);
+}
+
+/**
+ * A descrição da conta que junta vários reembolsos do colaborador: "Reembolso – OS nº 1261, 1270 — Ana Lima (2 despesas)".
+ * As OS aparecem uma vez cada, na ordem; passando de 5, "e mais N". Sem nenhuma OS: "Reembolso – despesas de campo — …".
+ */
+export function descricaoReembolsoGrupo(nome: string, osNumeros: (string | null | undefined)[], quantas: number): string {
+  const os = [...new Set(osNumeros.filter((n): n is string => !!n?.trim()).map(numeroDaOs))];
+  const lista = os.length > 5 ? `${os.slice(0, 5).join(", ")} e mais ${os.length - 5}` : os.join(", ");
+  const titulo = os.length ? `Reembolso – OS nº ${lista}` : "Reembolso – despesas de campo";
+  return `${titulo} — ${nome} (${quantas} ${quantas === 1 ? "despesa" : "despesas"})`.slice(0, 300);
 }
 
 /** Uma despesa como o app mostra (só as do próprio colaborador) */

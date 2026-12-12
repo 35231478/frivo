@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  aprovacaoSchema, CATEGORIAS_DESPESA, categoriaFinanceiraDe, dataDespesaValida, descricaoReembolso, DIAS_MAX_ATRAS, despesaSchema, lerMapa, lerValor,
+  aprovacaoSchema, CATEGORIAS_DESPESA, categoriaFinanceiraDe, dataDespesaValida, descricaoReembolso, descricaoReembolsoGrupo, numeroDaOs, DIAS_MAX_ATRAS, despesaSchema, lerMapa, lerValor,
   mapaSchema, NOME_CATEGORIA, PAGAMENTO_ESCRITORIO, PAGAMENTOS, recusaSchema, resumoDespesas, SEM_OS, situacaoDespesa, VALOR_MAX, type DespesaTela,
 } from "@/lib/tecnico/despesas";
 import { despesasDoAparelho } from "@/components/tecnico/despesas";
@@ -125,10 +125,20 @@ describe("escritório: aprovar, recusar, categorias", () => {
     expect(lerMapa({ COMBUSTIVEL: "c1", MULTA: "c2", PEDAGIO: 3, HOSPEDAGEM: "" })).toEqual({ COMBUSTIVEL: "c1" });
     expect(mapaSchema.safeParse({ MULTA: "c" }).success).toBe(false);
   });
-  it("a descrição da conta de reembolso diz o que é, o dia, a OS e o detalhe", () => {
+  it("a descrição da conta de reembolso: \"Reembolso – OS nº\", o que é, o dia e o detalhe", () => {
     expect(descricaoReembolso({ categoria: "COMBUSTIVEL", data: "2026-11-20", osNumero: "OS-1261", descricao: " Van " }))
-      .toBe("Reembolso de despesa de campo: Combustível · 20/11/2026 · OS-1261 · Van");
-    expect(descricaoReembolso({ categoria: "PEDAGIO", data: "2026-11-20" })).toBe("Reembolso de despesa de campo: Pedágio · 20/11/2026");
+      .toBe("Reembolso – OS nº 1261 · Combustível · 20/11/2026 · Van");
+    expect(descricaoReembolso({ categoria: "PEDAGIO", data: "2026-11-20" })).toBe("Reembolso – despesa de campo · Pedágio · 20/11/2026");
+    expect(descricaoReembolso({ categoria: "PEDAGIO", data: "2026-11-20", osNumero: "  " })).toBe("Reembolso – despesa de campo · Pedágio · 20/11/2026");
+  });
+  it("o número da OS sem o prefixo, qualquer que seja a grafia", () => {
+    expect(["OS-1261", "OS 1261", "os nº 1261", "OS–1261", "1261", "CH-88", "OS-N12"].map(numeroDaOs))
+      .toEqual(["1261", "1261", "1261", "1261", "1261", "CH-88", "N12"]);
+  });
+  it("a conta que junta reembolsos: as OS uma vez cada, o colaborador e quantas despesas", () => {
+    expect(descricaoReembolsoGrupo("Ana Lima", ["OS-1261", null, "OS-1270", "OS-1261"], 4)).toBe("Reembolso – OS nº 1261, 1270 — Ana Lima (4 despesas)");
+    expect(descricaoReembolsoGrupo("Ana Lima", [null], 1)).toBe("Reembolso – despesas de campo — Ana Lima (1 despesa)");
+    expect(descricaoReembolsoGrupo("Ana", ["1", "2", "3", "4", "5", "6", "7"], 7)).toBe("Reembolso – OS nº 1, 2, 3, 4, 5 e mais 2 — Ana (7 despesas)");
   });
   it("resumo do topo: quantas e quanto esperam decisão, e quanto disso é reembolso", () => {
     const l = [

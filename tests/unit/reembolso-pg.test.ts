@@ -156,7 +156,7 @@ describe.skipIf(!URL_PG)("reembolso pronto para pagar (PostgreSQL real)", () => 
     expect(c.pagamentoDestino).toEqual({ forma: "PIX", pix: { tipo: "CPF", chave: "52998224725" }, titular: { nome: "Ana Lima", documento: "52998224725" } });
     expect(c.observacao).toContain("Combustível · R$ 100,00 · OS-R1");
     expect(c.observacao).toContain("Estacionamento · R$ 50,25");
-    expect(c.descricao).toBe("Reembolso de despesas de campo — Ana Lima (2 despesas)");
+    expect(c.descricao).toBe("Reembolso – OS nº R1 — Ana Lima (2 despesas)");
     expect((await prisma.categoriaFinanceira.findUnique({ where: { id: c.categoriaId } })).nome).toBe("Reembolsos de despesas de campo");
     expect((await prisma.despesaCampo.findMany({ where: { id: { in: [d1, d2] } } })).map((d: any) => d.reembolsoContaId)).toEqual([c.id, c.id]);
     const cB = await contasDe("tB");
