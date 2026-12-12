@@ -76,13 +76,20 @@ describe.skipIf(!URL_PG)("Fotos fora do banco (b) — a IA lê só as fotos que 
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  beforeEach(() => { consultas.length = 0; });
+  /** O log do Prisma chega assíncrono: espera ele parar de crescer antes de zerar ou de contar */
+  const assentar = async () => {
+    let antes = -1;
+    while (antes !== consultas.length) { antes = consultas.length; await new Promise((r) => setTimeout(r, 25)); }
+  };
+
+  beforeEach(async () => { await assentar(); consultas.length = 0; });
 
   it("com anexos: as 4 mais recentes entram, e só elas são lidas do banco (antes: 8 anexos e 12 fotos)", async () => {
     const { contextoDaOs } = await import("@/lib/ia/descricao-orcamento");
     const ctx = (await contextoDaOs("os1", "e1"))!;
     expect(ctx.fotos.map((f) => f.legenda)).toEqual([8, 7, 6, 5].map((n) => `Geral da OS — Anexo ${n}`));
     expect(ctx.fotos.every((f) => f.mediaType === "image/png" && f.base64 === Buffer.from(PNG).toString("base64"))).toBe(true);
+    await assentar();
     expect(leituras()).toEqual({ anexos: 4, fotos: 0, lista: 0 });
   });
 
@@ -91,12 +98,14 @@ describe.skipIf(!URL_PG)("Fotos fora do banco (b) — a IA lê só as fotos que 
     const ctx = (await contextoDaOs("os2", "e1"))!;
     expect(ctx.fotos).toHaveLength(4);
     expect(ctx.fotos.map((f) => [f.mediaType, f.legenda.endsWith(" — depois do serviço")])).toEqual(Array(4).fill(["image/jpeg", true]));
+    await assentar();
     expect(leituras()).toEqual({ anexos: 0, fotos: 4, lista: 0 });
   });
 
   it("outra empresa: nada da OS, nenhuma foto lida", async () => {
     const { contextoDaOs } = await import("@/lib/ia/descricao-orcamento");
     expect(await contextoDaOs("os1", "e2")).toBeNull();
+    await assentar();
     expect(leituras()).toEqual({ anexos: 0, fotos: 0, lista: 0 });
   });
 });

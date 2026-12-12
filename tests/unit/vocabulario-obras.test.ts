@@ -79,6 +79,7 @@ describe("vocabulário único nas telas de Obras", () => {
     expect(tela).toContain('entidade="obra" feminino');
     const lista = semComentarios("app/(dashboard)/projetos/page.tsx");
     expect(lista).toContain('title: "Obras"');
-    expect(lista).toContain('<h1 className="page-title">Obras</h1>');
+    expect(lista).toContain("<TopoListaObras");
+    expect(semComentarios("components/projetos/projetos-barra.tsx")).toContain('titulo="Obras"');
   });
 });

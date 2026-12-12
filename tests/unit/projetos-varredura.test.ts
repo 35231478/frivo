@@ -87,7 +87,8 @@ describe("PRJ-01: a lista de obras", () => {
     const pagina = fonte("app/(dashboard)/projetos/page.tsx");
     expect(pagina.match(/pendenciasDasMedicoes\(/g)).toHaveLength(1);
     expect(pagina).not.toContain("data-total>");
-    expect(pagina).toContain("<BarraProjetos");
+    expect(pagina).toContain("<TopoListaObras");
+    expect(pagina).toContain("<ContadoresObras");
     expect(pagina).not.toMatch(/FiltroCheckUrl|FiltroSelectUrl/);
   });
 });
@@ -172,7 +173,7 @@ describe("PRJ-04 e PRJ-05: o vazio e a barra", () => {
     expect(fonte("app/(dashboard)/projetos/page.tsx")).toContain("{podeCriar && !filtrouProjetos(f, outrosFiltros) && <NovoProjetoBotao");
   });
 
-  it("dois rápidos com contagem (Atrasadas, Com alerta) e o resto em 'Mais filtros'", () => {
+  it("dois rápidos com contagem (Atrasadas, Com alerta) na barra da tabela e o resto no painel Filtros", () => {
     const barra = fonte("components/projetos/projetos-barra.tsx");
     expect([...barra.matchAll(/param: "(\w+)", valor: "1"/g)].map((m) => m[1])).toEqual(["atrasadas", "alerta"]);
     expect([...barra.matchAll(/\{ id: "(\w+)", label:|id: "(\w+)", label: "/g)].map((m) => m[1] ?? m[2])).toEqual(["situacao", "responsavel", "periodo", "medicao", "inativos"]);
