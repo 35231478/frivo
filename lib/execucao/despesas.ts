@@ -26,6 +26,7 @@ import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { agendarPush, notificarDespesa, URL_DESPESAS_APP, URL_DESPESAS_ESCRITORIO } from "@/lib/push/eventos";
 import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { PREFIXO_EXCLUIDA_ESCRITORIO } from "@/lib/execucao/desfazer-despesa";
 import { meioDaConta, MSG_CONTA_INVALIDA, MSG_ESCOLHA_CONTA } from "@/lib/financeiro/despesa-campo-conta";
 import {
   comprovanteDaDespesa, contaSugeridaDaDespesa, ErroContaDespesa, lancarContaPagaDaDespesa, type ContaDaDespesaEmpresa,
@@ -397,7 +398,8 @@ export interface DespesaEscritorio {
   contexto?: ContextoDespesa;
 }
 /** D7 — a despesa que o colaborador excluiu pelo app antes da decisão (o que ela era) */
-export interface DespesaExcluida { id: string; colaborador: string; em: string; detalhes: string }
+/** `porEscritorio`: o escritório excluiu (com motivo; `quem` é a pessoa), não o colaborador pelo app */
+export interface DespesaExcluida { id: string; colaborador: string; em: string; detalhes: string; porEscritorio?: boolean; quem?: string | null }
 
 /** REEMBOLSO — os filtros da lista: colaborador, OS (número), período (dia da despesa), categoria e "com sinal" */
 export interface FiltrosDespesas {
@@ -509,7 +511,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
   return linhas.filter((d) => (d.contexto?.sinais.length ?? 0) > 0 === f.comSinal);
 }
 
-/** Quantas o colaborador excluiu pelo app nos últimos 90 dias (o número do filtro "Excluídas pelo colaborador") */
+/** Quantas foram excluídas nos últimos 90 dias, pelo app ou pelo escritório (o número do filtro "Excluídas") */
 export async function contarExcluidas(empresaId: string): Promise<number> {
   return prisma.despesaCampoHistorico.count({ where: { empresaId, acao: "EXCLUIDA", criadoEm: { gte: new Date(Date.now() - 90 * 86_400_000) } } });
 }
@@ -517,10 +519,19 @@ export async function contarExcluidas(empresaId: string): Promise<number> {
 /** D7 — as excluídas pelo colaborador nos últimos 90 dias (a trilha), da mais recente */
 export async function despesasExcluidas(empresaId: string): Promise<DespesaExcluida[]> {
   const desde = new Date(Date.now() - 90 * 86_400_000);
-  const l = await prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: "EXCLUIDA", criadoEm: { gte: desde } }, orderBy: { criadoEm: "desc" }, take: 100, select: { despesaId: true, tecnicoId: true, criadoEm: true, detalhes: true } });
+  const l = await prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: "EXCLUIDA", criadoEm: { gte: desde } }, orderBy: { criadoEm: "desc" }, take: 100, select: { despesaId: true, tecnicoId: true, usuarioId: true, criadoEm: true, detalhes: true } });
   const tecs = [...new Set(l.map((x) => x.tecnicoId))];
   const nomes = new Map((tecs.length ? await prisma.tecnico.findMany({ where: { id: { in: tecs }, empresaId }, select: { id: true, nome: true } }) : []).map((t) => [t.id, t.nome]));
-  return l.map((x) => ({ id: x.despesaId, colaborador: nomes.get(x.tecnicoId) ?? "Colaborador", em: x.criadoEm.toISOString(), detalhes: x.detalhes }));
+  const doEscritorio = l.filter((x) => x.detalhes.startsWith(PREFIXO_EXCLUIDA_ESCRITORIO) && x.usuarioId);
+  const usuarios = new Map((doEscritorio.length ? await prisma.usuario.findMany({ where: { id: { in: [...new Set(doEscritorio.map((x) => x.usuarioId!))] }, empresaId }, select: { id: true, nome: true } }) : []).map((u) => [u.id, u.nome]));
+  return l.map((x) => {
+    const porEscritorio = x.detalhes.startsWith(PREFIXO_EXCLUIDA_ESCRITORIO);
+    return {
+      id: x.despesaId, colaborador: nomes.get(x.tecnicoId) ?? "Colaborador", em: x.criadoEm.toISOString(),
+      detalhes: porEscritorio ? x.detalhes.slice(PREFIXO_EXCLUIDA_ESCRITORIO.length) : x.detalhes,
+      porEscritorio, quem: porEscritorio && x.usuarioId ? usuarios.get(x.usuarioId) ?? null : null,
+    };
+  });
 }
 
 async function mapaDaEmpresa(empresaId: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<MapaCategorias> {
