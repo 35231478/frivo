@@ -32,6 +32,37 @@ export type Pagamento = keyof typeof PAGAMENTOS;
 /** O mesmo, como o escritório lê */
 export const PAGAMENTO_ESCRITORIO: Record<Pagamento, string> = { PROPRIO: "Do bolso do colaborador", EMPRESA: "Pago pela empresa" };
 
+/** Paga pela empresa: com o dinheiro (caixa) ou com o cartão dela — o que o técnico marca no app */
+export const MEIOS_DESPESA = ["DINHEIRO", "CARTAO"] as const;
+export type MeioDespesa = (typeof MEIOS_DESPESA)[number];
+
+/**
+ * As três escolhas do app (decisão do dono do produto): "Paguei com dinheiro da empresa / cartão da empresa / meu
+ * dinheiro". O app continua simples: a conta ou o cartão exato o escritório confirma na aprovação.
+ */
+export const FORMAS_PAGAMENTO_APP = [
+  { id: "EMPRESA_DINHEIRO", pagamento: "EMPRESA", meio: "DINHEIRO", nome: "Paguei com dinheiro da empresa", dica: "O dinheiro do caixa." },
+  { id: "EMPRESA_CARTAO", pagamento: "EMPRESA", meio: "CARTAO", nome: "Paguei com cartão da empresa", dica: "Entra na fatura do cartão." },
+  { id: "PROPRIO", pagamento: "PROPRIO", meio: null, nome: "Paguei com meu dinheiro", dica: "A empresa te reembolsa." },
+] as const satisfies readonly { id: string; pagamento: Pagamento; meio: MeioDespesa | null; nome: string; dica: string }[];
+export type FormaPagamentoApp = (typeof FORMAS_PAGAMENTO_APP)[number]["id"];
+
+/** A escolha do app que a despesa gravada representa (paga pela empresa sem o meio, de antes: nenhuma — o técnico escolhe de novo) */
+export function formaDaDespesa(pagamento: Pagamento | null | undefined, meio: MeioDespesa | null | undefined): FormaPagamentoApp | null {
+  if (pagamento === "PROPRIO") return "PROPRIO";
+  if (pagamento === "EMPRESA" && meio) return meio === "CARTAO" ? "EMPRESA_CARTAO" : "EMPRESA_DINHEIRO";
+  return null;
+}
+
+/** O meio só vale para a paga pela empresa (do bolso, nunca grava meio) */
+export const meioGravado = (pagamento: Pagamento, meio: MeioDespesa | null | undefined): MeioDespesa | null => (pagamento === "EMPRESA" ? meio ?? null : null);
+
+/** Como o pagamento se lê na trilha e no app: "Do meu bolso", "Dinheiro da empresa", "Cartão da empresa" (sem o meio: o texto de antes) */
+export function rotuloPagamento(pagamento: Pagamento, meio?: MeioDespesa | null): string {
+  if (pagamento === "PROPRIO") return PAGAMENTOS.PROPRIO;
+  return meio === "CARTAO" ? "Cartão da empresa" : meio === "DINHEIRO" ? "Dinheiro da empresa" : PAGAMENTOS.EMPRESA;
+}
+
 export type StatusDespesa = "PENDENTE" | "APROVADA" | "RECUSADA";
 /** O que o colaborador lê no app (aprovada do bolso e já paga = reembolsada) */
 export type SituacaoDespesa = StatusDespesa | "REEMBOLSADA";
@@ -61,6 +92,8 @@ const camposDespesa = {
   /** O dia da despesa (Brasília), "AAAA-MM-DD" */
   data: z.string().regex(DIA, "Data inválida."),
   pagamento: z.enum(["PROPRIO", "EMPRESA"], { errorMap: () => ({ message: "Diga como foi paga." }) }),
+  /** Paga pela empresa: dinheiro ou cartão (o app de antes não manda: o escritório escolhe a conta na aprovação) */
+  meio: z.enum(MEIOS_DESPESA).optional(),
   descricao: z.string().trim().max(DESCRICAO_MAX).optional(),
   foto: z.string().min(30, "Tire a foto do cupom.").startsWith("data:image/", "Tire a foto do cupom."),
 };
@@ -91,6 +124,8 @@ export const despesaEscritorioSchema = z.object({
   atividadeId: z.string({ required_error: "Escolha a atividade." }).min(1, "Escolha a atividade."),
   tecnicoId: z.string({ required_error: "Escolha o colaborador." }).min(1, "Escolha o colaborador."),
   categoria: camposDespesa.categoria, valor: camposDespesa.valor, data: camposDespesa.data, pagamento: camposDespesa.pagamento,
+  /** "Quem pagou: Empresa" — a conta ou o cartão que pagou (vira a sugerida na aprovação) */
+  contaBancariaId: z.string().min(1).max(64).optional(),
   descricao: camposDespesa.descricao, foto: fotoOpcional,
 }).strict().refine(outrosDescrita, MSG_OUTROS);
 export type DadosDespesaEscritorio = z.infer<typeof despesaEscritorioSchema>;
@@ -117,14 +152,15 @@ export const MSG_DESPESA_DE_OUTRO = "Só quem lançou corrige ou exclui a despes
 
 const moeda = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const diaBR = (dia: string) => dia.split("-").reverse().join("/");
-type CamposComparados = { categoria: CategoriaDespesa; valor: number; data: string; pagamento: Pagamento; descricao: string | null };
+type CamposComparados = { categoria: CategoriaDespesa; valor: number; data: string; pagamento: Pagamento; meio?: MeioDespesa | null; descricao: string | null };
 /** D7 — a trilha da correção: o que mudou, "campo: antes → depois" (a foto, só "trocada"). Nada mudou = []. */
 export function mudancasDaDespesa(antes: CamposComparados, depois: CamposComparados, fotoTrocada = false): string[] {
   const m: string[] = [];
   if (antes.categoria !== depois.categoria) m.push(`Tipo: ${NOME_CATEGORIA[antes.categoria] ?? antes.categoria} → ${NOME_CATEGORIA[depois.categoria] ?? depois.categoria}`);
   if (Math.round(antes.valor * 100) !== Math.round(depois.valor * 100)) m.push(`Valor: ${moeda(antes.valor)} → ${moeda(depois.valor)}`);
   if (antes.data !== depois.data) m.push(`Dia: ${diaBR(antes.data)} → ${diaBR(depois.data)}`);
-  if (antes.pagamento !== depois.pagamento) m.push(`Pagamento: ${PAGAMENTOS[antes.pagamento]} → ${PAGAMENTOS[depois.pagamento]}`);
+  const pa = rotuloPagamento(antes.pagamento, antes.meio), pd = rotuloPagamento(depois.pagamento, depois.meio);
+  if (pa !== pd) m.push(`Pagamento: ${pa} → ${pd}`);
   const da = (antes.descricao ?? "").trim(), dd = (depois.descricao ?? "").trim();
   if (da !== dd) m.push(`Descrição: ${da ? `“${da}”` : "(sem)"} → ${dd ? `“${dd}”` : "(sem)"}`);
   if (fotoTrocada) m.push("Foto do cupom trocada");
@@ -132,7 +168,7 @@ export function mudancasDaDespesa(antes: CamposComparados, depois: CamposCompara
 }
 /** D7 — o que a despesa excluída era (fica na trilha) */
 export function resumoDaDespesa(d: CamposComparados): string {
-  return [NOME_CATEGORIA[d.categoria] ?? d.categoria, moeda(d.valor), diaBR(d.data), PAGAMENTOS[d.pagamento], (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ");
+  return [NOME_CATEGORIA[d.categoria] ?? d.categoria, moeda(d.valor), diaBR(d.data), rotuloPagamento(d.pagamento, d.meio), (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ");
 }
 /**
  * D7 — o técnico ainda pode corrigir/excluir? Só a dele que o escritório não decidiu (e que não deu erro ao enviar).
@@ -258,6 +294,8 @@ export function descricaoReembolsoGrupo(nome: string, osNumeros: (string | null 
 /** Uma despesa como o app mostra (só as do próprio colaborador) */
 export interface DespesaTela {
   id: string | null; clientId: string; categoria: CategoriaDespesa; valor: number; data: string; pagamento: Pagamento;
+  /** Paga pela empresa: dinheiro ou cartão (null: do bolso, ou de antes da escolha) */
+  meio?: MeioDespesa | null;
   descricao: string | null; osNumero: string | null; situacao: SituacaoDespesa; motivoRecusa: string | null;
   /** Gravada no aparelho, ainda não enviada (a foto é a local) */
   pendente?: boolean; fotoLocal?: string;

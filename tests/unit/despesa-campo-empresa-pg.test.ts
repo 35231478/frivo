@@ -128,7 +128,7 @@ describe.skipIf(!URL_PG)("despesa de campo paga pela empresa → conta a pagar j
 
     const conta = await prisma.contaPagar.findUnique({ where: { id: r.json.contaPagarId }, include: { pagamentos: true, anexos: true } });
     expect(conta).toMatchObject({
-      status: "PAGO_TOTAL", descricao: "Combustível – OS nº OS-E1", fornecedor: "Despesa de campo — Ana Lima", tecnicoId: null,
+      status: "PAGO_TOTAL", descricao: "Combustível – OS nº E1", fornecedor: "Despesa de campo — Ana Lima", tecnicoId: null,
       categoriaId: "cfComb", centroCustoId: "cc1", contaBancariaId: "cbCartao", formaPagamento: "CARTAO", criadoPorId: "uA",
     });
     expect(Number(conta.valorTotal)).toBe(187.4);
@@ -184,7 +184,7 @@ describe.skipIf(!URL_PG)("despesa de campo paga pela empresa → conta a pagar j
     const ok = await aprovar(d, { contaBancariaId: "cbCaixa2", categoriaId: "cfAlim", centroCustoId: null });
     expect(ok.status, JSON.stringify(ok.json)).toBe(200);
     const conta = await prisma.contaPagar.findUnique({ where: { id: ok.json.contaPagarId }, include: { pagamentos: true } });
-    expect(conta).toMatchObject({ status: "PAGO_TOTAL", categoriaId: "cfAlim", centroCustoId: null, contaBancariaId: "cbCaixa2", formaPagamento: "DINHEIRO", descricao: "Alimentação – OS nº OS-E1" });
+    expect(conta).toMatchObject({ status: "PAGO_TOTAL", categoriaId: "cfAlim", centroCustoId: null, contaBancariaId: "cbCaixa2", formaPagamento: "DINHEIRO", descricao: "Alimentação – OS nº E1" });
     expect(conta.pagamentos[0]).toMatchObject({ contaBancariaId: "cbCaixa2", formaPagamento: "DINHEIRO" });
   });
 

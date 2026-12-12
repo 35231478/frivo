@@ -17,7 +17,8 @@ import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { InputData } from "@/components/ui/input-data";
 import { toast } from "@/components/ui/avisos";
 import { chaveHojeBR } from "@/lib/fuso";
-import { CATEGORIAS_DESPESA, PAGAMENTO_ESCRITORIO, type CategoriaDespesa, type Pagamento } from "@/lib/tecnico/despesas";
+import { CATEGORIAS_DESPESA, type CategoriaDespesa, type Pagamento } from "@/lib/tecnico/despesas";
+import { contaSugerida, gruposDoSeletor, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 
 export interface AtividadeDaDespesa { id: string; titulo: string; tecnicoId?: string | null; equipe?: string[] }
 interface Colaborador { id: string; nome: string }
@@ -28,7 +29,15 @@ export const TAMANHO_MAX_COMPROVANTE = 5 * 1024 * 1024;
 export interface FormDespesa {
   atividadeId: string; tecnicoId: string; categoria: CategoriaDespesa | ""; valor: number | null; data: string;
   pagamento: Pagamento | ""; descricao: string; foto: string | null;
+  /** "Quem pagou: Empresa" — a conta ou o cartão que pagou */
+  contaBancariaId?: string;
 }
+
+/** "Quem pagou", como a decisão do dono do produto nomeia: Empresa (escolhendo a conta ou o cartão) ou Técnico (reembolso) */
+export const QUEM_PAGOU: { id: Pagamento; nome: string; dica: string }[] = [
+  { id: "EMPRESA", nome: "Empresa", dica: "Ao aprovar, vira conta a pagar já paga na conta ou no cartão escolhido, com o comprovante." },
+  { id: "PROPRIO", nome: "Técnico (reembolso)", dica: "Ao aprovar, vira conta a pagar de reembolso ao colaborador." },
+];
 
 /** O colaborador que já vem escolhido: o responsável pela atividade (ou o primeiro da equipe dela). */
 export function colaboradorDaAtividade(a: AtividadeDaDespesa | undefined): string {
@@ -36,7 +45,7 @@ export function colaboradorDaAtividade(a: AtividadeDaDespesa | undefined): strin
 }
 
 /** O que falta para lançar, na ordem da tela (vazio = pode lançar) */
-export function faltaNaDespesaDoEscritorio(f: FormDespesa, exigeFoto = false): string[] {
+export function faltaNaDespesaDoEscritorio(f: FormDespesa, exigeFoto = false, temContas = false): string[] {
   const falta: string[] = [];
   if (!f.atividadeId) falta.push("a atividade");
   if (!f.categoria) falta.push("o tipo");
@@ -44,6 +53,8 @@ export function faltaNaDespesaDoEscritorio(f: FormDespesa, exigeFoto = false): s
   if (!(f.valor && f.valor > 0)) falta.push("o valor");
   if (!f.data) falta.push("o dia");
   if (!f.pagamento) falta.push("quem pagou");
+  // Sem conta cadastrada, a empresa ainda lança: a conta é escolhida (ou cadastrada) na aprovação
+  if (f.pagamento === "EMPRESA" && temContas && !f.contaBancariaId) falta.push("a conta ou o cartão que pagou");
   if (f.categoria === "OUTROS" && f.descricao.trim().length < 3) falta.push("a observação (em Outros, descreva a despesa)");
   if (exigeFoto && !f.foto) falta.push("o comprovante");
   return falta;
@@ -65,6 +76,8 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
     data: chaveHojeBR(), pagamento: "", descricao: "", foto: null,
   }));
   const [colaboradores, setColaboradores] = useState<Colaborador[] | null>(null);
+  // As contas ativas da empresa para "Quem pagou: Empresa" (null = carregando; a falha vira lista vazia)
+  const [contas, setContas] = useState<ContaDaEmpresa[] | null>(null);
   // O padrão da empresa é exigir a foto do cupom (lib/reembolso/config); a política lida abaixo pode liberar
   const [exigeFoto, setExigeFoto] = useState(true);
   const [nomeArquivo, setNomeArquivo] = useState("");
@@ -81,6 +94,16 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
     fetch("/api/despesas-campo/politica", { cache: "no-store" })
       .then(async (r) => (r.ok ? (await r.json())?.config : null))
       .then((c) => { if (vivo && c) setExigeFoto(!!c.exigeFoto); }, () => {});
+    fetch("/api/despesas-campo/contas", { cache: "no-store" })
+      .then(async (r) => (r.ok ? (await r.json())?.contas : []))
+      .then((l) => {
+        if (!vivo) return;
+        const lista: ContaDaEmpresa[] = Array.isArray(l) ? l : [];
+        setContas(lista);
+        // A única conta da empresa já vem marcada (a mesma regra da sugestão na aprovação)
+        const unica = contaSugerida(lista, {});
+        if (unica) setF((x) => (x.contaBancariaId ? x : { ...x, contaBancariaId: unica }));
+      }, () => { if (vivo) setContas([]); });
     return () => { vivo = false; };
   }, []);
 
@@ -100,13 +123,14 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
     try { muda("foto", await lerArquivo(arq)); setNomeArquivo(arq.name); setErro(null); } catch { setErro("Não foi possível ler o arquivo."); }
   }
 
-  const falta = faltaNaDespesaDoEscritorio(f, exigeFoto);
+  const falta = faltaNaDespesaDoEscritorio(f, exigeFoto, !!contas?.length);
   async function lancar() {
     if (falta.length) return;
     setSalvando(true); setErro(null);
     try {
       const corpo = {
         atividadeId: f.atividadeId, tecnicoId: f.tecnicoId, categoria: f.categoria, valor: f.valor, data: f.data, pagamento: f.pagamento,
+        ...(f.pagamento === "EMPRESA" && f.contaBancariaId && { contaBancariaId: f.contaBancariaId }),
         ...(f.descricao.trim() && { descricao: f.descricao.trim() }), ...(f.foto && { foto: f.foto }),
       };
       const r = await fetch(`/api/ordens/${osId}/despesas-campo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
@@ -150,11 +174,31 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
         </div>
         <fieldset className="space-y-1.5" data-campo-despesa="pagamento">
           <legend className="text-sm font-medium text-ink">Quem pagou<span className="text-atrasado ml-0.5" aria-hidden>*</span></legend>
-          {(["PROPRIO", "EMPRESA"] as const).map((p) => (
-            <label key={p} className="flex items-start gap-2 text-sm text-ink cursor-pointer">
-              <input type="radio" name="pagamento-despesa" value={p} checked={f.pagamento === p} onChange={() => muda("pagamento", p)} className="mt-0.5 accent-acento" data-pagamento-despesa={p} />
-              <span>{PAGAMENTO_ESCRITORIO[p]}<span className="block text-xs text-ink-muted">{p === "PROPRIO" ? "Ao aprovar, vira conta a pagar de reembolso ao colaborador." : "Ao aprovar, vira conta a pagar já paga na conta ou no cartão da empresa."}</span></span>
-            </label>
+          {QUEM_PAGOU.map((p) => (
+            <div key={p.id}>
+              <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
+                <input type="radio" name="pagamento-despesa" value={p.id} checked={f.pagamento === p.id} onChange={() => muda("pagamento", p.id)} className="mt-0.5 accent-acento" data-pagamento-despesa={p.id} />
+                <span>{p.nome}<span className="block text-xs text-ink-muted">{p.dica}</span></span>
+              </label>
+              {/* A conta ou o cartão logo abaixo de "Empresa" */}
+              {p.id === "EMPRESA" && f.pagamento === "EMPRESA" && (
+                <div className="pl-6 pt-1.5 pb-1" data-conta-que-pagou-os>
+                  {contas === null ? <p className="text-xs text-ink-muted">Carregando as contas…</p>
+                    : contas.length === 0 ? (
+                      <p className="text-xs text-ink-muted" data-sem-contas-os>Nenhuma conta ou cartão cadastrado: a conta é escolhida na aprovação, em Despesas de campo.</p>
+                    ) : (
+                      <Select value={f.contaBancariaId ?? ""} onChange={(e) => muda("contaBancariaId", e.target.value)} aria-label="Conta ou cartão que pagou" data-campo-despesa="conta">
+                        <option value="">Escolha a conta ou o cartão</option>
+                        {gruposDoSeletor(contas).map((g) => (
+                          <optgroup key={g.rotulo} label={g.rotulo}>
+                            {g.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                          </optgroup>
+                        ))}
+                      </Select>
+                    )}
+                </div>
+              )}
+            </div>
           ))}
         </fieldset>
         <FormField label="Observação" required={f.categoria === "OUTROS"}>

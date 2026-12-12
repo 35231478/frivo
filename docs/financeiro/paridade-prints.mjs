@@ -305,6 +305,20 @@ const TELAS = {
     } }],
   "despesa-empresa-aprovada": [{ nome: "despesa-empresa-aprovada", rota: "/financeiro/despesas-campo?situacao=APROVADA", larguras: [1366],
     antes: async (page) => { await page.locator("[data-despesa-campo=prt-desp-1] [data-ver-detalhes]").click(); await page.waitForTimeout(1500); } }],
+  // "Quem pagou" na OS: Empresa (com a conta ou o cartão) ou Técnico (reembolso), na OS-1180 dos dados fictícios
+  "os-quem-pagou": [{ nome: "os-quem-pagou", rota: "/ordens/cmxj8na1200ga7d36s40orso2?aba=despesas", larguras: [1366],
+    antes: async (page) => {
+      await page.locator("[data-adicionar-despesa]").first().click({ timeout: 120_000 });
+      await page.locator('[data-campo-despesa="tipo"]').selectOption("COMBUSTIVEL");
+      await page.locator('input[data-campo-despesa="valor"]').fill("187,40");
+      await page.locator('[data-pagamento-despesa="EMPRESA"]').check();
+      // Os colaboradores (e, depois, as contas) chegam por fetch: espera a lista sair do "Carregando…"
+      await page.locator('[data-campo-despesa="colaborador"]:not([disabled])').waitFor({ timeout: 60_000 }).catch(() => {});
+      // Depois: escolhe o cartão que pagou (antes não havia o seletor)
+      const conta = page.locator('[data-campo-despesa="conta"]');
+      if (await conta.count()) await conta.selectOption({ label: "Visa final 4821" });
+      await page.waitForTimeout(1500);
+    } }],
 };
 
 /**
