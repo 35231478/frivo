@@ -48,14 +48,14 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 1 | Componentes + Equipamentos | Na master (#813) |
 | 2 | Clientes | Na master (#814) |
 | 3 | Colaboradores | Na master (#815) |
-| 4 | Ordens de serviço | Aberto (#816, branch `claude/elegant-johnson-vuz5fu`) |
-| 5 | Atividades | Falta |
+| 4 | Ordens de serviço | Na master (#816) |
+| 5 | Atividades | Aberto (branch `claude/listas-atividades`) |
 | 6 | Orçamentos | Falta |
 | 7 | Contratos (e Reajustes) | Falta |
 | 8 | Estoque: Saldos e extrato, Notas de compra, A separar, A devolver, Contagens; Pedidos de compra | Falta |
-| 9 | Veículos | Aberto (#817, branch `claude/listas-veiculos`, saiu da master) |
+| 9 | Veículos | Na master (#817) |
 | 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Falta |
-| 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Obras aberto (#818, branch `claude/listas-obras`, saiu da master); o resto falta |
+| 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Obras na master (#818); o resto falta |
 | 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Falta |
 | 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta |
 
@@ -69,7 +69,7 @@ Ordem sugerida: as listas de uso diário primeiro (2 a 7), depois o resto.
 | Clientes | `components/clientes/topo-lista-clientes.tsx` | Importar, Exportar Excel, Mapa, Colunas no alto (`slotColunas`), Filtrar (gaveta), Atualizar, Novo cliente. Mapa vai para o Mais ações |
 | Colaboradores | `app/(dashboard)/colaboradores/colaboradores-lista-client.tsx` | Chips de resumo, busca em linha própria, Importar, Exportar (só quem gerencia a equipe), Atualizar, troca lista/cartões. Feito no PR 3: Importar, Exportar e Equipes (a gaveta) no Mais ações; Status, Função, Cargo, Equipe e Situação (os atalhos dos contadores) no painel; `?inativos=1` antigo vira a etiqueta Status: Todos |
 | Ordens de serviço | `components/ordens/ordens-lista-client.tsx` | Busca, `BarraFiltros` e gaveta, Colunas no alto, Atualizar. Feito no PR 4: o período e os filtros rápidos (Aguardando pedido, Sem agendamento, as filas das Pendências) na faixa da tabela, como contadores; ligados, viram etiqueta. Exportar no Mais ações |
-| Atividades | `components/atividades/atividades-lista-client.tsx` | Gaveta de filtros, Colunas no alto |
+| Atividades | `components/atividades/atividades-lista-client.tsx` | Gaveta de filtros, Colunas no alto. Feito no PR 5: a busca do cabeçalho é o número da OS (o antigo filtro Identificador, mesmo `numero`); Ver hoje na faixa da tabela (vira etiqueta); Exportar e Otimizador de rotas no Mais ações (`OtimizadorRotas` agora é só a gaveta, aberta pelo menu) |
 | Orçamentos | `components/orcamento/topo-lista-orcamentos.tsx` e `app/(dashboard)/orcamentos/page.tsx` | Período em cartões, painel de totais, chips de filtro (Situações, Moeda, Cliente, Criado por, Marcadores, Contratante), Colunas no alto |
 | Contratos | `components/contratos/contratos-lista-client.tsx` | A ver no PR |
 | Estoque | `components/estoque/estoque-barra.tsx` e as páginas de `app/(dashboard)/estoque/` | `BarraFiltros` com `BuscaUrl` |
@@ -82,7 +82,7 @@ Os testes que olham o alto de cada lista estão em `tests/unit` (procure o nome 
 
 ## Prints
 
-`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3), `prints/listas-ordens-*` (PR 4), `prints/listas-veiculos-*` (#817), `prints/listas-obras-*` (#818). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
+`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3), `prints/listas-ordens-*` (PR 4), `prints/listas-veiculos-*` (#817), `prints/listas-obras-*` (#818), `prints/listas-atividades-*` (PR 5). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
 ações, o Novo aberto, o painel Filtros e a lista com três filtros em etiquetas. Tudo em 1366, dados fictícios.
 
 ## Para rodar e tirar os prints
