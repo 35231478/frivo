@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -10,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
+import { BotaoNovo } from "@/components/listagem/cabecalho-lista";
 
 interface Opcao { id: string; nome: string }
 
@@ -54,7 +54,7 @@ export function NovaContagem({ pessoas, veiculos, categorias }: { pessoas: Opcao
 
   return (
     <>
-      <Button type="button" onClick={abrir} data-nova-contagem><Plus className="w-4 h-4" /> Nova contagem</Button>
+      <BotaoNovo rotulo="Nova contagem" onClick={abrir} dados={{ "data-nova-contagem": "" }} />
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Nova contagem" tamanho="sm">
         <form onSubmit={enviar} className="space-y-4" noValidate data-form-contagem>
           <div role="tablist" aria-label="Local" className="grid grid-cols-2 gap-1 p-1 bg-surface-alt rounded-lg">
