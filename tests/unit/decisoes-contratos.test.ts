@@ -74,6 +74,10 @@ describe("D14: filtro \"Vencido\" da lista usa a regra única", () => {
     expect(w).toEqual({ empresaId: "e1", status: { in: ["ATIVO", "EM_RENOVACAO"] }, dataFim: { lt: dia("2026-12-05") } });
   });
 
+  it("status=ATIVOS (o contador principal da lista): Ativo e Em renovação, a mesma regra do número", () => {
+    expect(whereContratos("e1", { status: "ATIVOS" }, NOITE_DIA_5_BR)).toEqual({ empresaId: "e1", ...condContratoAtivo() });
+  });
+
   it("o filtro junta com busca e cliente sem perder nada", () => {
     const w = whereContratos("e1", { status: "VENCIDO", busca: "CT-9", clienteId: "c1" }, NOITE_DIA_5_BR);
     expect(w.empresaId).toBe("e1");
