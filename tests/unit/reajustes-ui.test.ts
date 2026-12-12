@@ -76,11 +76,14 @@ async function montar(linhas = LINHAS, permissoes = permissoesTotais()) {
 }
 
 describe("Reajustes a aplicar", () => {
-  it("cards com o aumento por mês; planilha e cartões com aniversário, %, de → para e situação; ⓘ fora de botão", async () => {
+  it("contadores com o aumento por mês; planilha e cartões com aniversário, %, de → para e situação; ⓘ fora de botão", async () => {
     await montar();
-    expect(sp($('[data-card="pendentes"]')!.textContent!)).toContain("R$ 140,002 contratos"); // 50 + 90
-    expect(sp($('[data-card="adiados"]')!.textContent!)).toContain("R$ 40,001 contrato");
-    expect(sp($('[data-card="em-breve"]')!.textContent!)).toContain("R$ 45,001 contrato");
+    const contador = (id: string) => sp(caixa.querySelector(`[data-contador="${id}"]`)!.textContent!);
+    expect(contador("pendentes")).toBe("2Para aplicar · R$ 140,00"); // 50 + 90
+    expect(contador("adiados")).toBe("1Adiados · R$ 40,00");
+    expect(contador("em-breve")).toBe("1Vêm chegando · R$ 45,00");
+    expect(caixa.querySelector('[data-contador="pendentes"]')!.getAttribute("title")).toBe("O aumento por mês, somado, se todos forem aplicados.");
+    expect(caixa.querySelector("[data-cabecalho-lista] [data-total-lista]")!.textContent).toBe("4");
     expect([tr("b").querySelector("[data-aniversario]")!.textContent, tr("b").querySelector("[data-percentual]")!.textContent,
       tr("b").querySelector("[data-valor-atual]")!.textContent, tr("b").querySelector("[data-valor-novo]")!.textContent]).toEqual(["nov/2026", "4,5%", "2.000,00", "2.090,00"]);
     expect(tr("a").querySelector("[data-situacao]")!.textContent).toBe("Para aplicar");
@@ -93,7 +96,28 @@ describe("Reajustes a aplicar", () => {
     expect(tr("d").textContent).toContain("Aplica a partir de dez/2026");
     // Adiado: aplica ou dispensa, sem "Adiar" de novo
     expect([!!tr("c").querySelector("[data-aplicar]"), !!tr("c").querySelector("[data-adiar]"), !!tr("c").querySelector("[data-dispensar]")]).toEqual([true, false, true]);
-    for (const d of caixa.querySelectorAll('button[aria-label*="Reajustes"], [data-card] button[aria-label]')) expect(d.parentElement!.closest("button, a")).toBeNull();
+    for (const d of caixa.querySelectorAll('button[aria-label*="Reajustes"]')) expect(d.parentElement!.closest("button, a")).toBeNull();
+  });
+
+  it("o clique no contador mostra só aquela situação (vira etiqueta); de novo, ou o X da etiqueta, volta tudo", async () => {
+    await montar();
+    const linhasTabela = () => [...caixa.querySelectorAll("tr[data-linha-reajuste]")].map((t) => t.getAttribute("data-linha-reajuste"));
+    expect(linhasTabela()).toHaveLength(4);
+    await clicar(caixa.querySelector('[data-contador="adiados"]')!);
+    expect(linhasTabela()).toEqual(["c"]);
+    expect(sp(caixa.querySelector("[data-etiqueta-filtro='situacao']")!.textContent!)).toBe("Situação: Adiados");
+    await clicar(caixa.querySelector("[data-tirar-etiqueta='situacao']")!);
+    expect(linhasTabela()).toHaveLength(4);
+    expect(caixa.querySelector("[data-filtros-aplicados]")).toBeNull();
+    await clicar(caixa.querySelector('[data-contador="pendentes"]')!);
+    await clicar(caixa.querySelector('[data-contador="pendentes"]')!);
+    expect(linhasTabela()).toHaveLength(4);
+  });
+
+  it("Ver contratos fica no Mais ações", async () => {
+    await montar();
+    await clicar(caixa.querySelector("[data-mais-acoes]")!);
+    expect(document.querySelector("[data-ir-contratos]")!.getAttribute("href")).toBe("/contratos");
   });
 
   it("Aplicar: pergunta com o texto da sugestão e manda o ano e o valor que a pessoa viu; cancelar não chama nada", async () => {

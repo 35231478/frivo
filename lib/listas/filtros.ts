@@ -17,7 +17,7 @@ import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguarda
 import { FILTRO_SEM_NOTA, whereMedicaoSemNota } from "@/lib/nfse/nota";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER, WHERE_OS_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
-import { condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
+import { condContratoAtivo, condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
 import { condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
@@ -225,6 +225,8 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   const STATUS_ENUM = ["ATIVO", "SUSPENSO", "ENCERRADO", "CANCELADO", "EM_RENOVACAO", "AGUARDANDO_ASSINATURA"];
   if (sp.status && STATUS_ENUM.includes(sp.status)) where.status = sp.status;
   else if (sp.status === "INATIVO") where.status = { in: ["SUSPENSO", "ENCERRADO", "CANCELADO"] };
+  // "Ativos" (o contador principal da lista): Ativo e Em renovação, a mesma regra do número (lib/contratos/vigencia)
+  else if (sp.status === "ATIVOS") Object.assign(where, condContratoAtivo());
   // D14: "Vencido" é a regra única de lib/contratos/vigencia (Ativo ou Em renovação com o fim antes de hoje)
   else if (sp.status === "VENCIDO") Object.assign(where, condContratoVencido(agora));
   else if (sp.status === "VENCENDO") Object.assign(where, condContratoVencendo(diasVencendo, agora));

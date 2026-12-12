@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Clock, TrendingUp } from "lucide-react";
+import { CalendarClock, Clock, FileText, TrendingUp } from "lucide-react";
 import { formatarData, formatarMoeda } from "@/lib/utils";
-import { CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
+import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { BarraDaLista, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { valorSemMoeda } from "@/lib/planilha";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -61,9 +62,23 @@ export function ReajustesView({ linhas }: { linhas: LinhaReajuste[] }) {
     const ls = linhas.filter((l) => l.situacao === s);
     return { q: ls.length, v: ls.reduce((t, l) => t + (l.valorNovo - l.valorAtual), 0) };
   };
-  const pendentes = soma("PENDENTE");
-  const adiados = soma("ADIADO");
-  const emBreve = soma("EM_BREVE");
+  // Os cartões de resumo viram contadores (quantidade e o aumento por mês somado); o clique mostra só aquela situação
+  const [situacao, setSituacao] = useState<LinhaReajuste["situacao"] | null>(null);
+  const CONTADORES: { id: string; s: LinhaReajuste["situacao"]; rotulo: string; icone: Contador["icone"]; cor: string; dica?: string }[] = [
+    { id: "pendentes", s: "PENDENTE", rotulo: "Para aplicar", icone: TrendingUp, cor: "text-atencao", dica: "O aumento por mês, somado, se todos forem aplicados." },
+    { id: "adiados", s: "ADIADO", rotulo: "Adiados", icone: Clock, cor: "text-ink-muted" },
+    { id: "em-breve", s: "EM_BREVE", rotulo: "Vêm chegando", icone: CalendarClock, cor: "text-acento", dica: "Aniversários próximos dos contratos com “Avisar antes” ligado." },
+  ];
+  const contadores: Contador[] = CONTADORES.map((c, i) => {
+    const { q, v } = soma(c.s);
+    return {
+      id: c.id, rotulo: `${c.rotulo} · ${formatarMoeda(v)}`, valor: q, icone: c.icone, cor: c.cor, dica: c.dica, principal: i === 0,
+      ativo: situacao === c.s, onClick: () => setSituacao(situacao === c.s ? null : c.s),
+    };
+  });
+  const contadoresUi = <ContadoresLista contadores={contadores} />;
+  const mostradas = situacao ? linhas.filter((l) => l.situacao === situacao) : linhas;
+  const rotuloSituacao = CONTADORES.find((c) => c.s === situacao)?.rotulo;
 
   async function decidir(l: LinhaReajuste, corpo: Record<string, unknown>, sucesso: string) {
     setOcupado(l.contratoId);
@@ -106,36 +121,31 @@ export function ReajustesView({ linhas }: { linhas: LinhaReajuste[] }) {
   );
 
   return (
-    <div className="space-y-5" data-tela-reajustes>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><TrendingUp className="w-5 h-5 text-ink-muted" /></div>
-          <h1 className="page-title">Reajustes a aplicar</h1>
-          <Dica rotulo="Reajustes a aplicar" texto="Contratos com reajuste anual por percentual fixo que fizeram aniversário. O sistema só sugere: aplicar, adiar ou dispensar é manual. Aplicado, vale só para as cobranças futuras; o já cobrado não muda." />
-        </div>
-        <Link href="/contratos" className="text-sm text-ink-muted hover:text-ink">Ver contratos</Link>
-      </div>
-
-      <GradeCards colunas={4}>
-        <CardResumo id="pendentes" rotulo="Para aplicar" icone={TrendingUp} cor="text-atencao" v={pendentes.v} q={pendentes.q} unidade={["contrato", "contratos"]}
-          dica="O aumento por mês, somado, se todos forem aplicados." />
-        <CardResumo id="adiados" rotulo="Adiados" icone={Clock} cor="text-ink-muted" v={adiados.v} q={adiados.q} unidade={["contrato", "contratos"]} />
-        <CardResumo id="em-breve" rotulo="Vêm chegando" icone={CalendarClock} cor="text-acento" v={emBreve.v} q={emBreve.q} unidade={["contrato", "contratos"]}
-          dica="Aniversários próximos dos contratos com “Avisar antes” ligado." />
-      </GradeCards>
+    <div className="space-y-3" data-tela-reajustes>
+      <CabecalhoLista
+        titulo="Reajustes a aplicar" total={linhas.length}
+        ajuda={<Dica rotulo="Reajustes a aplicar" texto="Contratos com reajuste anual por percentual fixo que fizeram aniversário. O sistema só sugere: aplicar, adiar ou dispensar é manual. Aplicado, vale só para as cobranças futuras; o já cobrado não muda." />}
+        maisAcoes={<MaisAcoes acoes={[{ id: "contratos", rotulo: "Ver contratos", icone: FileText, href: "/contratos", dados: { "data-ir-contratos": "" } }]} />}
+      />
+      {rotuloSituacao && (
+        <FiltrosAplicados filtros={[]} navegar={() => {}} extras={[{ id: "situacao", texto: `Situação: ${rotuloSituacao}`, remover: () => setSituacao(null) }]} />
+      )}
 
       {linhas.length === 0 ? (
-        <div className="card flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
+        <div className="card overflow-hidden">
+        <BarraDaLista esquerda={contadoresUi} />
+        <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
           <TrendingUp className="w-6 h-6 text-ink-subtle" />
           <p className="text-sm font-medium text-ink">Nenhum reajuste para decidir</p>
           <p className="text-xs text-ink-muted max-w-sm">Ligue “Reajuste anual” no contrato (aba Gestão), com percentual fixo.</p>
+        </div>
         </div>
       ) : (
         <TabelaPro
           tela="contratos-reajustes"
           atributos={{ "data-reajustes-lista": true }}
           colunas={COLUNAS}
-          linhas={linhas.map((l) => ({
+          linhas={mostradas.map((l) => ({
             id: l.contratoId,
             atributos: { "data-linha-reajuste": l.contratoId },
             titulos: { cliente: l.cliente },
@@ -157,7 +167,8 @@ export function ReajustesView({ linhas }: { linhas: LinhaReajuste[] }) {
           }))}
           cartoes={
             <ul className="divide-y divide-surface-border">
-              {linhas.map((l) => (
+              <li><BarraDaLista esquerda={contadoresUi} /></li>
+              {mostradas.map((l) => (
                 <li key={l.contratoId} className="px-4 py-3 space-y-1.5" data-linha-reajuste={l.contratoId}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -175,7 +186,7 @@ export function ReajustesView({ linhas }: { linhas: LinhaReajuste[] }) {
               ))}
             </ul>
           }
-          barra={<span className="text-sm text-ink-muted">{linhas.length === 1 ? "1 contrato" : `${linhas.length} contratos`} para decidir</span>}
+          barra={contadoresUi}
         />
       )}
 

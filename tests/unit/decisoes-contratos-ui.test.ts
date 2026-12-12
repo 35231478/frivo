@@ -83,13 +83,14 @@ describe("D14 na lista /contratos", () => {
     expect(txt($("[data-cartao='ct-s']"))).not.toContain("Vencido");
   });
 
-  it("card \"Vencidos\" com o número e em destaque; \"Contratos ativos\" com a contagem recebida", async () => {
+  it("contador \"Vencidos\" com o número e em destaque; \"Ativos\" com a contagem recebida", async () => {
     await abrirLista([linha("ct-a", "ATIVO", "2026-12-04T00:00:00.000Z")], { ativos: 7, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 3, diasAviso: 60 });
-    const vencidos = $("[data-card-resumo='Vencidos']")!;
+    const vencidos = $("[data-contador='vencidos']")!;
     expect(txt(vencidos)).toContain("3");
-    expect(vencidos.querySelector("p")!.className).toContain("text-atrasado-texto");
-    expect(txt($("[data-card-resumo='Contratos ativos']"))).toContain("7");
-    // o filtro de status oferece "Vencido"
+    expect(vencidos.querySelector("svg")!.getAttribute("class")).toContain("text-atrasado");
+    expect(txt($("[data-contador='ativos']"))).toContain("7");
+    // o filtro de status (no painel Filtros) oferece "Vencido"
+    await act(async () => { ($("[data-abrir-filtros]") as HTMLElement).click(); });
     expect([...document.querySelectorAll("option")].some((o) => o.value === "VENCIDO" && txt(o) === "Vencido")).toBe(true);
   });
 
