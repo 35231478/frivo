@@ -87,6 +87,8 @@ export interface Contador {
   cor?: string;
   /** O principal (Ativos) aparece sempre, mesmo com zero */
   principal?: boolean;
+  /** O que o contador conta, no title (sem texto na tela) */
+  dica?: string;
 }
 
 /**
@@ -98,9 +100,9 @@ export function ContadoresLista({ contadores, className }: { contadores: Contado
   if (!mostrados.length) return null;
   return (
     <div className={cn("flex items-center gap-1 overflow-x-auto min-w-0", className)} data-contadores-lista>
-      {mostrados.map(({ id, rotulo, valor, ativo, onClick, icone: Icone, cor }) => (
+      {mostrados.map(({ id, rotulo, valor, ativo, onClick, icone: Icone, cor, dica }) => (
         <button
-          key={id} type="button" onClick={onClick} aria-pressed={ativo} data-chip={id} data-contador={id}
+          key={id} type="button" onClick={onClick} aria-pressed={ativo} data-chip={id} data-contador={id} title={dica}
           className={cn("shrink-0 inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-xs transition-colors whitespace-nowrap",
             ativo ? "bg-primary-50 text-primary-700 ring-1 ring-primary-200" : "text-ink-muted hover:bg-surface-alt hover:text-ink")}
         >

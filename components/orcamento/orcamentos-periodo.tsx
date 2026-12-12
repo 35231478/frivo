@@ -1,21 +1,20 @@
 "use client";
 
 import type { ComponentType } from "react";
-import { CheckCircle2, Send, Sigma, ThumbsDown, TimerOff } from "lucide-react";
-import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
-import { BarraFiltros } from "@/components/listagem/barra-filtros";
-import Link from "next/link";
-import { X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { CheckCircle2, Clock, Send, Sigma, ThumbsDown, TimerOff } from "lucide-react";
+import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { useListaUrl } from "@/components/listagem/lista-url";
+import { ContadoresLista, type Contador } from "@/components/listagem/filtros-lista";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { DICA_FILTRO_AGUARDANDO } from "@/lib/pedido-cliente/regra";
-import type { Opcao } from "@/components/listagem/listagem-ui";
+import { formatarMoeda } from "@/lib/utils";
 
 type CardKey = "EM_ABERTO" | "APROVADO" | "RECUSADO" | "VENCIDO" | "TOTAL";
-/** Cards de funil do período (lib/listas/filtros: CARDS_PERIODO_ORCAMENTOS): quantidade + R$ */
+/** Os números do funil do período (lib/listas/filtros: CARDS_PERIODO_ORCAMENTOS): quantidade + R$ */
 export type ResumoOrcamentos = Record<CardKey, { v: number; q: number }>;
 
-const CARDS: { key: CardKey; rotulo: string; icone: ComponentType<{ className?: string }>; cor: string; dica: string }[] = [
+export const CARDS_ORCAMENTOS: { key: CardKey; rotulo: string; icone: ComponentType<{ className?: string }>; cor: string; dica: string }[] = [
   { key: "EM_ABERTO", rotulo: "Em aberto", icone: Send, cor: "text-acento", dica: "Enviados ao cliente e ainda na validade (vistos ou não), esperando resposta." },
   { key: "APROVADO", rotulo: "Aprovados", icone: CheckCircle2, cor: "text-success-600", dica: "Aprovados pelo cliente, inclusive os que já viraram contrato." },
   { key: "RECUSADO", rotulo: "Recusados", icone: ThumbsDown, cor: "text-atrasado", dica: "Recusados pelo cliente." },
@@ -24,54 +23,36 @@ const CARDS: { key: CardKey; rotulo: string; icone: ComponentType<{ className?: 
 ];
 
 /**
- * Orçamentos no padrão da casa (o mesmo de Contas a Receber/Pagar): período pela DATA DE CRIAÇÃO
- * e cards de funil do período, clicáveis como filtro. A lista é do servidor: isto só mexe na URL.
+ * A faixa da tabela de Orçamentos: o período (pela DATA DE CRIAÇÃO: mês com ‹ ›, intervalo ou todo o período) e os
+ * contadores do funil do período (quantidade e R$), compactos: só os que têm orçamento, o Total sempre. O clique no
+ * contador filtra a lista (o mesmo `card` de antes); o atalho "Aguardando pedido" fica ao lado, quando a empresa usa.
+ * A lista é do servidor: isto só mexe na URL.
  */
-/** A pílula de um filtro que veio de um link (sino ou painel de pendências): o rótulo e o × que o tira */
-function PilulaFiltro({ rotulo, dado }: { rotulo: string; dado: string }) {
-  return (
-    <Link href="/orcamentos?periodo=todos" className="inline-flex items-center gap-1.5 rounded-full bg-acento-claro text-acento text-xs font-semibold px-3 py-1.5" {...{ [`data-filtro-${dado}`]: "" }}>
-      {rotulo} <X className="w-3.5 h-3.5" aria-hidden /><span className="sr-only">Limpar filtro</span>
-    </Link>
-  );
-}
-
-export function PeriodoCardsOrcamentos({ periodo, resumo, card, opcoes = { tipos: [] }, resposta, diasVencendo = null, resumoPedido = null }: {
-  periodo: PeriodoTela; resumo: ResumoOrcamentos; card: string;
-  /** As opções do painel "Mais filtros" (Situações e Cliente viraram chips: topo-lista-orcamentos) */
-  opcoes?: { tipos: Opcao[] };
-  /** ?resposta=nova (link do sino): a pílula para tirar o filtro */
-  resposta?: string;
-  /** ?validade=vencendo (painel de pendências): o prazo do aviso da empresa, para a pílula; null = sem o filtro */
-  diasVencendo?: number | null;
-  /** O filtro rápido "Aguardando pedido" (contagem e R$); null = a empresa não tem cliente que exige pedido */
+export function FaixaOrcamentos({ periodo, resumo, resumoPedido = null }: {
+  periodo: PeriodoTela; resumo: ResumoOrcamentos;
+  /** O atalho "Aguardando pedido" (contagem e R$); null = a empresa não tem cliente que exige pedido */
   resumoPedido?: { quantidade: number; total: number } | null;
 }) {
   const { navegar } = useListaUrl();
+  const sp = useSearchParams();
+  const card = sp.get("card") ?? "";
+  const pedido = sp.get("pedido") === FILTRO_AGUARDANDO_PEDIDO;
+  const contadores: Contador[] = [
+    ...CARDS_ORCAMENTOS.map((c): Contador => ({
+      id: c.key, rotulo: `${c.rotulo} · ${formatarMoeda(resumo[c.key].v)}`, valor: resumo[c.key].q, icone: c.icone, cor: c.cor, dica: c.dica,
+      ativo: card === c.key, principal: c.key === "TOTAL", onClick: () => navegar({ card: card === c.key ? null : c.key }),
+    })),
+    ...(resumoPedido ? [{
+      id: "pedido", rotulo: `Aguardando pedido · ${formatarMoeda(resumoPedido.total)}`, valor: resumoPedido.quantidade, icone: Clock, dica: DICA_FILTRO_AGUARDANDO,
+      ativo: pedido, onClick: () => navegar({ pedido: pedido ? null : FILTRO_AGUARDANDO_PEDIDO }),
+    }] : []),
+  ];
   return (
-    <>
-      {/* Barra enxuta: período (pela criação) + busca + "Mais filtros" (painel recolhido) — padrão da casa */}
-      <BarraFiltros
-        periodo={<BarraPeriodo rotulo="Criação" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de criação do orçamento." />}
-        busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar" rotulo="Pesquisar orçamentos" />}
-        paramBusca="busca" navegar={navegar}
-        rapidos={resumoPedido ? [{ param: "pedido", valor: FILTRO_AGUARDANDO_PEDIDO, rotulo: "Aguardando pedido", quantidade: resumoPedido.quantidade, total: resumoPedido.total, dica: DICA_FILTRO_AGUARDANDO }] : []}
-        extras={resposta === "nova" ? <PilulaFiltro rotulo="Respostas novas do cliente" dado="resposta" />
-          : diasVencendo !== null ? <PilulaFiltro rotulo={`Vencem em até ${diasVencendo} dias`} dado="vencendo" />
-          : undefined}
-        filtros={[
-          { id: "tipo", label: "Tipo", params: ["tipo"], render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={opcoes.tipos} rotulo="Tipo" className="w-full" /> },
-          { id: "inativos", label: "Cancelados", params: ["inativos"], render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
-        ]}
-      />
-      <GradeCards colunas={5}>
-        {CARDS.map((c) => (
-          <CardResumo key={c.key} id={c.key} rotulo={c.rotulo} icone={c.icone} cor={c.cor} dica={c.dica}
-            v={resumo[c.key].v} q={resumo[c.key].q} unidade={["orçamento", "orçamentos"]}
-            ativo={card === c.key} onClick={() => navegar({ card: card === c.key ? null : c.key })} />
-        ))}
-      </GradeCards>
-    </>
+    <div className="flex items-center gap-2 min-w-0" data-faixa-orcamentos>
+      <BarraPeriodo rotulo="Criação" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de criação do orçamento."
+        className="shrink-0 [&>[data-periodo-rotulo-tela]]:sr-only" />
+      <ContadoresLista contadores={contadores} />
+    </div>
   );
 }
 

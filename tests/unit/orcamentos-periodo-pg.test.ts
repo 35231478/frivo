@@ -44,8 +44,9 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
     const h = renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve(sp) }));
     const linhas = [...h.matchAll(/<tr [^>]*data-linha-orcamento="([^"]+)"/g)].map((m) => m[1]).sort();
     const cards: Record<string, { q: number; v: string }> = {};
-    for (const m of h.matchAll(/data-card="([A-Z_]+)"[\s\S]*?data-card-valor="true">([^<]+)<[\s\S]*?data-card-qtd="true">(\d+)/g)) {
-      cards[m[1]] = { v: m[2].replace(/\s/g, " "), q: Number(m[3]) };
+    // os contadores do funil na faixa da tabela: "<quantidade><rótulo> · R$ <valor>" (só os que têm orçamento; o Total sempre)
+    for (const m of h.matchAll(/data-contador="([A-Z_]+)"[^>]*>(?:<svg[\s\S]*?<\/svg>)?<span[^>]*>([\d.]+)<\/span>[^<]*? · ([^<]+)</g)) {
+      cards[m[1]] = { v: m[3].replace(/\s/g, " "), q: Number(m[2].replace(/\./g, "")) };
     }
     return { h, linhas, cards, rotulo: h.match(/data-mes-rotulo="true">(?:<svg[\s\S]*?<\/svg>\s*)?([^<]+)</)?.[1]?.trim() };
   }

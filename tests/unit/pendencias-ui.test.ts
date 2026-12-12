@@ -144,27 +144,25 @@ describe("lista de OS: filtro 'Atribuição › Sem técnico'", () => {
 });
 
 /* ───────── a lista de orçamentos ───────── */
-describe("lista de orçamentos: a pílula do filtro 'vencendo'", () => {
-  const resumo = { EM_ABERTO: { q: 0, v: 0 }, APROVADO: { q: 0, v: 0 }, RECUSADO: { q: 0, v: 0 }, VENCIDO: { q: 0, v: 0 }, TOTAL: { q: 0, v: 0 } };
-  const TODOS = { tipo: "todos", mes: null, de: null, ate: null, rotulo: "Todo o período" } as const;
-  async function cartoes(props: Record<string, unknown>) {
-    nav.caminho = "/orcamentos";
+describe("lista de orçamentos: a etiqueta do filtro 'vencendo'", () => {
+  async function topo(qs: string, props: Record<string, unknown> = {}) {
+    nav.caminho = "/orcamentos"; nav.qs = qs;
     const { ListaUrl } = await import("@/components/listagem/lista-url");
-    const { PeriodoCardsOrcamentos } = await import("@/components/orcamento/orcamentos-periodo");
-    await montar(createElement(ListaUrl, { chave: "orcamentos", paramBusca: "busca", qAtual: "", children:
-      createElement(PeriodoCardsOrcamentos, { periodo: TODOS, resumo, card: "", ...props } as any) } as any));
+    const { TopoListaOrcamentos } = await import("@/components/orcamento/topo-lista-orcamentos");
+    await montar(createElement(ListaUrl, { chave: "orcamentos", paramBusca: "busca", qAtual: "", lembrarFiltros: false, children:
+      createElement(TopoListaOrcamentos, { total: 0, podeCriar: false, chips: [], tipos: [], ...props } as any) } as any));
   }
 
-  it("com o filtro: 'Vencem em até N dias' (o prazo da empresa) e o × volta à lista sem ele; sem o filtro, nada", async () => {
-    await cartoes({ diasVencendo: 5 });
-    const p = $("[data-filtro-vencendo]");
-    expect(txt(p)).toBe("Vencem em até 5 dias Limpar filtro");
-    expect(p?.getAttribute("href")).toBe("/orcamentos?periodo=todos");
-    await cartoes({});
-    expect($("[data-filtro-vencendo]")).toBeNull();
-    // a pílula das respostas do sino continua a mesma
-    await cartoes({ resposta: "nova" });
-    expect(txt($("[data-filtro-resposta]"))).toBe("Respostas novas do cliente Limpar filtro");
+  it("com o filtro: 'Vencem em até N dias' (o prazo da empresa) e o X tira só ele; sem o filtro, nada", async () => {
+    await topo("periodo=todos&validade=vencendo", { diasVencendo: 5 });
+    expect(txt($('[data-etiqueta-filtro="vencendo"]'))).toBe("Vencem em até 5 dias");
+    await clicar($('[data-tirar-etiqueta="vencendo"]'));
+    expect(ultimaUrl()).toBe("/orcamentos?periodo=todos");
+    await topo("periodo=todos");
+    expect($('[data-etiqueta-filtro="vencendo"]')).toBeNull();
+    // a etiqueta das respostas do sino também
+    await topo("resposta=nova");
+    expect(txt($('[data-etiqueta-filtro="resposta"]'))).toBe("Respostas novas do cliente");
   });
 });
 
