@@ -138,9 +138,10 @@ describe("a tela e as rotas", () => {
     expect(fs.existsSync(path.join(raiz, "app/(dashboard)/atividades/@camada/default.tsx"))).toBe(true);
   });
 
-  it("o alto da lista tem os botões do Field, cada um com ação; clicar na linha só marca", () => {
+  it("o alto da lista no cabeçalho padrão (Ver hoje na faixa, Exportar e Otimizador no Mais ações); clicar na linha só marca", () => {
     const tela = ler("components/atividades/atividades-lista-client.tsx");
-    for (const b of ["data-ver-hoje", "data-exportar-atividades", "<OtimizadorRotas", 'id="colunas-atividades"', "<GavetaFiltros", "data-atualizar-atividades", 'href="/ordens/nova"']) expect(tela).toContain(b);
+    for (const b of ["<CabecalhoLista", "<BotaoFiltros", "<FiltrosAplicados", "data-ver-hoje", "data-exportar-atividades", "<OtimizadorRotas", "data-otimizador", 'href="/ordens/nova"']) expect(tela).toContain(b);
+    expect(tela).not.toContain("data-atualizar-atividades"); // a lista se atualiza sozinha (useAtualizarSozinha)
     expect(tela).toContain("aoAbrir: () => setMarcada(");
     expect(tela).not.toMatch(/href: `\/ordens\/\$\{a\.osId\}`/); // a linha não navega: só o Editar
     for (const c of ['"identificador"', '"agendamento"', '"cliente"', '"localizacao"', '"editar"']) expect(tela).toContain(`id: ${c}`);

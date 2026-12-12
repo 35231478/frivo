@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarCheck, Download, ListTodo, Pencil, Plus, RefreshCw } from "lucide-react";
+import { CalendarCheck, FileSpreadsheet, Pencil, Route } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
@@ -13,9 +13,11 @@ import { InputData } from "@/components/ui/input-data";
 import { AvatarStack } from "@/components/ui/avatar-stack";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
-import { FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
-import { Paginacao } from "@/components/listagem/listagem-ui";
+import { inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
+import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
+import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BarraDaLista, BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import {
   PARAMS_FILTROS_ATIVIDADES, ROTULO_SITUACAO_ATIVIDADE, SITUACOES_ATIVIDADE, textoAgendamento,
@@ -26,7 +28,6 @@ import {
 export const ROTA_ATIVIDADES = "/atividades";
 
 const AJUDA = "Uma linha por atividade das OS, a mais nova (pelo agendamento) em cima. Clicar na linha só marca; o lápis (Editar) abre a OS por cima da lista e o X volta para cá como estava.";
-const AVISO_FILTROS = "Sem filtro, a lista mostra as atividades de todas as OS, menos as arquivadas. \"Ver hoje\" mostra só as de hoje.";
 
 const TOM_SITUACAO: Record<string, "previsto" | "atencao" | "ok" | "atrasado"> = {
   AGENDADA: "previsto", EM_ANDAMENTO: "atencao", CONCLUIDA: "ok", CANCELADA: "atrasado",
@@ -43,7 +44,43 @@ function Situacao({ a }: { a: LinhaAtividade }) {
   );
 }
 
-const BOTAO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-primary-200 text-primary-700 hover:bg-primary-50 disabled:opacity-60";
+const rotuloDe = (opcoes: OpcaoBusca[], v: string) => opcoes.find((o) => o.value === v)?.label ?? v;
+const dataCurta = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
+const etiquetaPeriodo = (de: string, ate: string) =>
+  de && ate ? `Agendada de ${dataCurta(de)} a ${dataCurta(ate)}` : de ? `Agendada a partir de ${dataCurta(de)}` : `Agendada até ${dataCurta(ate)}`;
+
+/**
+ * A busca do cabeçalho: o número da OS (o mesmo parâmetro `numero` de antes, que era o filtro Identificador). Digitar
+ * espera um instante e vai para a URL; com o campo em foco, a URL não sobrescreve o que está sendo digitado.
+ */
+function BuscaNumero({ navegar }: { navegar: (m: Record<string, string | null>) => void }) {
+  const sp = useSearchParams();
+  const naUrl = sp.get("numero") ?? "";
+  const [valor, setValor] = useState(naUrl);
+  useEffect(() => {
+    if (document.activeElement?.closest("[data-busca-lista]")) return;
+    setValor(naUrl);
+  }, [naUrl]);
+  useEffect(() => {
+    if (valor.trim() === naUrl) return;
+    const t = setTimeout(() => navegar({ numero: valor.trim() || null }), DEBOUNCE_BUSCA_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valor]);
+  return <CampoBusca valor={valor} onChange={setValor} placeholder="Pesquisar pelo número da OS" rotulo="Pesquisar pelo número da OS" />;
+}
+
+/** "Ver hoje" na faixa da tabela: liga só as atividades agendadas para hoje (o mesmo `hoje=1` de antes) */
+function VerHoje({ ligado, onClick }: { ligado: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={ligado} data-ver-hoje
+      title={ligado ? "Voltar a ver todas as atividades" : "Só as atividades agendadas para hoje"}
+      className={cn("shrink-0 inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-xs transition-colors whitespace-nowrap",
+        ligado ? "bg-primary-50 text-primary-700 ring-1 ring-primary-200" : "text-ink-muted hover:bg-surface-alt hover:text-ink")}>
+      <CalendarCheck className="w-3.5 h-3.5" aria-hidden /> Ver hoje
+    </button>
+  );
+}
 
 export function AtividadesListaClient({ atividades, total, pagina, porPagina, opcoes }: {
   atividades: LinhaAtividade[]; total: number; pagina: number; porPagina: number;
@@ -56,6 +93,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   const [pendente, startTransition] = useTransition();
   // Clicar na linha só MARCA (como no Field): a marca fica na linha até outro clique
   const [marcada, setMarcada] = useState<string | null>(null);
+  const [otimizador, setOtimizador] = useState(false);
 
   function setParams(updates: Record<string, string | null>, manterPagina = false) {
     const novo = new URLSearchParams(sp.toString());
@@ -79,10 +117,9 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
     ligado ? "bg-acento-claro border-acento/40 text-acento font-semibold" : "bg-white border-surface-border text-ink-muted hover:border-acento/40 hover:text-ink");
 
   const filtros: FiltroDef[] = [
-    { id: "numero", label: "Identificador (número da OS)", params: ["numero"], render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Identificador" /> },
-    { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
-    { id: "tecnicoId", label: "Colaborador", params: ["tecnicoId"], render: () => <BuscaSelect value={get("tecnicoId")} onChange={(v) => setParams({ tecnicoId: v || null })} options={opcoes.colaboradores} placeholder="Todos" rotulo="Colaborador" /> },
-    { id: "situacao", label: "Situação", params: ["situacao"], largo: true, render: () => (
+    { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
+    { id: "tecnicoId", label: "Colaborador", params: ["tecnicoId"], etiqueta: () => `Colaborador: ${rotuloDe(opcoes.colaboradores, get("tecnicoId"))}`, render: () => <BuscaSelect value={get("tecnicoId")} onChange={(v) => setParams({ tecnicoId: v || null })} options={opcoes.colaboradores} placeholder="Todos" rotulo="Colaborador" /> },
+    { id: "situacao", label: "Situação", params: ["situacao"], largo: true, etiqueta: () => `Situação: ${ROTULO_SITUACAO_ATIVIDADE[situacoes as SituacaoAtividadeLista] ?? situacoes}`, render: () => (
       <div className="flex flex-wrap items-center gap-1.5">
         {SITUACOES_ATIVIDADE.map((s) => (
           <button key={s} type="button" onClick={() => setParams({ situacao: situacoes === s ? null : s })} aria-pressed={situacoes === s} className={chip(situacoes === s)} data-filtro-situacao={s}>
@@ -91,13 +128,13 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
         ))}
       </div>
     ) },
-    { id: "agendamento", label: "Data do agendamento", params: ["de", "ate"], render: () => (
+    { id: "agendamento", label: "Data do agendamento", params: ["de", "ate"], etiqueta: () => etiquetaPeriodo(get("de"), get("ate")), render: () => (
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1 text-xs text-ink-muted">De<InputData value={get("de")} onChange={(v) => setParams({ de: v || null, hoje: null })} aria-label="Agendada de" /></label>
         <label className="flex flex-col gap-1 text-xs text-ink-muted">Até<InputData value={get("ate")} onChange={(v) => setParams({ ate: v || null, hoje: null })} aria-label="Agendada até" /></label>
       </div>
     ) },
-    { id: "arquivadas", label: "Arquivadas", params: ["arquivadas"], render: () => (
+    { id: "arquivadas", label: "Arquivadas", params: ["arquivadas"], etiqueta: () => "Com as arquivadas", render: () => (
       <select value={get("arquivadas")} onChange={(e) => setParams({ arquivadas: e.target.value || null })} className={inputFiltro(get("arquivadas"))} aria-label="Arquivadas">
         <option value="">Esconder as arquivadas</option>
         <option value="1">Mostrar também as arquivadas</option>
@@ -105,6 +142,15 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
     ) },
   ];
   const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje;
+  // "Limpar filtros" tira tudo, menos a busca (o número da OS fica no campo)
+  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "numero"), "hoje"].map((k) => [k, null])));
+  const etiquetasExtras: EtiquetaFiltro[] = hoje ? [{ id: "hoje", texto: "Agendadas hoje", remover: () => setParams({ hoje: null }) }] : [];
+  const verHoje = <VerHoje ligado={hoje} onClick={() => setParams({ hoje: hoje ? null : "1", de: null, ate: null })} />;
+
+  const acoes: AcaoLista[] = [
+    { id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportUrl, download: true, dados: { "data-exportar-atividades": "" } },
+    { id: "otimizador", rotulo: "Otimizador de rotas", icone: Route, onClick: () => setOtimizador(true), dados: { "data-otimizador": "" } },
+  ];
 
   const editar = (a: LinhaAtividade, classe?: string) => (
     <Link href={`/ordens/${a.osId}`} prefetch={false} aria-label={`Editar a OS ${a.identificador}`} title="Editar (abre a OS por cima da lista)" data-editar-atividade={a.id}
@@ -115,41 +161,21 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2 bg-surface-alt rounded-lg"><ListTodo className="w-5 h-5 text-ink-muted" aria-hidden="true" /></div>
-          <h1 className="page-title flex items-center gap-1.5">Atividades <Dica texto={AJUDA} rotulo="Atividades" lado="direita" /></h1>
-          <span className="pill-previsto font-display tabular-nums" data-total-atividades>{total}</span>
-        </div>
-        {/* O alto da lista como no Field: Ver hoje, Exportar, Otimizador, Colunas, Filtrar, Atualizar e Nova OS */}
-        <div className="flex items-center gap-2 flex-wrap w-full md:w-auto md:justify-end" data-topo-atividades>
-          <button type="button" onClick={() => setParams({ hoje: hoje ? null : "1", de: null, ate: null })} aria-pressed={hoje} data-ver-hoje
-            title={hoje ? "Voltar a ver todas as atividades" : "Só as atividades agendadas para hoje"}
-            className={cn(BOTAO, hoje && "bg-acento-claro border-acento/40 text-acento")}>
-            <CalendarCheck className="w-4 h-4" aria-hidden /> Ver hoje
-          </button>
-          <a href={exportUrl} className={BOTAO} title="Baixar a planilha da lista (com os filtros)" data-exportar-atividades>
-            <Download className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Exportar</span>
-          </a>
-          <OtimizadorRotas colaboradores={opcoes.colaboradores} className={BOTAO} />
-          <span id="colunas-atividades" className="hidden md:inline-flex" data-slot-colunas />
-          <GavetaFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} aviso={AVISO_FILTROS} paramsExtras={["hoje"]} />
-          <button type="button" onClick={() => startTransition(() => router.refresh())} disabled={pendente} data-atualizar-atividades aria-label="Atualizar a lista"
-            title={pendente ? "Atualizando…" : "Carregar de novo as atividades (o que a equipe mudou agora)"} className={BOTAO}>
-            <RefreshCw className={cn("w-4 h-4", pendente && "animate-spin")} aria-hidden /> <span className="hidden sm:inline">Atualizar</span>
-          </button>
-          {pode("ordens", "criar") && (
-            <Link href="/ordens/nova" className="btn-primary shrink-0" data-nova-os-atividades><Plus className="w-4 h-4" /> Nova OS</Link>
-          )}
-        </div>
-      </div>
+      <CabecalhoLista
+        titulo="Atividades" ajuda={<Dica texto={AJUDA} rotulo="Atividades" lado="direita" />} total={total} carregando={pendente}
+        busca={<BuscaNumero navegar={(m) => setParams(m)} />}
+        filtros={<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje"]} />}
+        maisAcoes={<MaisAcoes acoes={acoes} />}
+        novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os-atividades": "" }} /> : null}
+      />
+      <FiltrosAplicados filtros={filtros} navegar={(m) => setParams(m)} extras={etiquetasExtras} onLimpar={limparFiltros} />
+      <OtimizadorRotas colaboradores={opcoes.colaboradores} aberto={otimizador} onFechar={() => setOtimizador(false)} />
 
       <div className="card overflow-hidden">
-        <div className="px-4 sm:px-5 py-2.5 border-b border-surface-border text-sm text-ink-muted" data-contador>
-          <strong className="text-ink">{total.toLocaleString("pt-BR")}</strong> {total === 1 ? "atividade" : "atividades"}{hoje ? " · hoje" : ""}
-        </div>
         <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
           {atividades.length === 0 ? (
+            <>
+            <BarraDaLista esquerda={verHoje} />
             <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
               <p className="text-sm font-medium text-ink">Nenhuma atividade encontrada</p>
               {ligados ? (
@@ -158,10 +184,13 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                 <p className="text-xs text-ink-muted">As atividades aparecem aqui quando uma OS é agendada.</p>
               )}
             </div>
+            </>
           ) : (
+            <>
+            <BarraDaLista esquerda={verHoje} className="md:hidden" />
             <TabelaPro
               tela="atividades"
-              slotColunas="colunas-atividades"
+              barra={verHoje}
               ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
               cartoes={
                 <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3" data-cartoes>
@@ -218,6 +247,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                 },
               }))}
             />
+            </>
           )}
         </div>
         <div className="px-4 sm:px-5 py-3 border-t border-surface-border">
