@@ -48,14 +48,14 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 1 | Componentes + Equipamentos | Na master (#813) |
 | 2 | Clientes | Na master (#814) |
 | 3 | Colaboradores | Na master (#815) |
-| 4 | Ordens de serviço | Aberto (branch `claude/elegant-johnson-vuz5fu`) |
+| 4 | Ordens de serviço | Aberto (#816, branch `claude/elegant-johnson-vuz5fu`) |
 | 5 | Atividades | Falta |
 | 6 | Orçamentos | Falta |
 | 7 | Contratos (e Reajustes) | Falta |
 | 8 | Estoque: Saldos e extrato, Notas de compra, A separar, A devolver, Contagens; Pedidos de compra | Falta |
-| 9 | Veículos | Falta |
+| 9 | Veículos | Aberto (#817, branch `claude/listas-veiculos`, saiu da master) |
 | 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Falta |
-| 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Falta |
+| 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Obras aberto (#818, branch `claude/listas-obras`, saiu da master); o resto falta |
 | 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Falta |
 | 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta |
 
@@ -82,7 +82,7 @@ Os testes que olham o alto de cada lista estão em `tests/unit` (procure o nome 
 
 ## Prints
 
-`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3), `prints/listas-ordens-*` (PR 4). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
+`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3), `prints/listas-ordens-*` (PR 4), `prints/listas-veiculos-*` (#817), `prints/listas-obras-*` (#818). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
 ações, o Novo aberto, o painel Filtros e a lista com três filtros em etiquetas. Tudo em 1366, dados fictícios.
 
 ## Para rodar e tirar os prints
