@@ -252,7 +252,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       const c = contas[0];
       expect([c.fornecedor, c.tecnicoId, Number(c.valorTotal), Number(c.saldoRestante), Number(c.valorPago), c.status, c.dataVencimento.toISOString().slice(0, 10)])
         .toEqual(["João Silva", "t1", 187.4, 187.4, 0, "PENDENTE", venc]);
-      expect(c.descricao).toBe(`Reembolso de despesa de campo: Combustível · ${HOJE.split("-").reverse().join("/")} · Abastecimento da van`);
+      expect(c.descricao).toBe(`Reembolso – despesa de campo · Combustível · ${HOJE.split("-").reverse().join("/")} · Abastecimento da van`);
       expect(c.numero).toMatch(/\S/);
       // Nenhuma categoria ligada nem de mesmo nome: criou "Combustível"
       expect((await prisma.categoriaFinanceira.findUnique({ where: { id: c.categoriaId } })).nome).toBe("Combustível");

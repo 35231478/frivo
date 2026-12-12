@@ -17,7 +17,7 @@ import { chaveDiaCivil, chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { agendarPush } from "@/lib/push/eventos";
 import { enviarPush, usuariosComAparelho } from "@/lib/push/servidor";
-import { categoriaFinanceiraDe, descricaoReembolso, lerMapa, NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
+import { categoriaFinanceiraDe, descricaoReembolso, descricaoReembolsoGrupo, lerMapa, NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import { agrupaReembolsos, diaDoReembolso, lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
 import {
   destinoDoColaborador, mudancasDosDados, paraGravar, resumoDestino, type DadosDoColaborador, type DadosPagamento, type DestinoPagamento,
@@ -159,7 +159,7 @@ async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, con
   const os = (d: (typeof ds)[number]) => (d.ordemServico ? d.ordemServico.chamadoNumero ?? d.ordemServico.numero : null);
   const linhas = ds.map((d) => [diaBR(chaveDiaCivil(d.data)).slice(0, 5), NOME_CATEGORIA[d.categoria as CategoriaDespesa] ?? d.categoria, moeda(Number(d.valor)), os(d), (d.descricao ?? "").trim() || null].filter(Boolean).join(" · "));
   const descricao = conta.reembolsoTipo === "AGRUPADO"
-    ? `Reembolso de despesas de campo — ${nome} (${ds.length} ${ds.length === 1 ? "despesa" : "despesas"})`.slice(0, 300)
+    ? descricaoReembolsoGrupo(nome, ds.map(os), ds.length)
     : descricaoReembolso({ categoria: ds[0].categoria as CategoriaDespesa, data: chaveDiaCivil(ds[0].data), osNumero: os(ds[0]), descricao: ds[0].descricao });
   let categoriaId = conta.categoriaId;
   if (conta.reembolsoTipo === "AGRUPADO") {
@@ -185,7 +185,7 @@ async function novaConta(tx: Prisma.TransactionClient, empresaId: string, t: Dad
   return tx.contaPagar.create({
     data: {
       empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: t.nome, tecnicoId: t.id,
-      descricao: "Reembolso de despesas de campo", valorTotal: 0, valorPago: 0, saldoRestante: 0, status: "PENDENTE",
+      descricao: "Reembolso – despesas de campo", valorTotal: 0, valorPago: 0, saldoRestante: 0, status: "PENDENTE",
       dataVencimento: diaCivilDeChave(op.dia)!, categoriaId: op.categoriaId, centroCustoId: centro, reembolsoTipo: op.tipo,
       ...camposDoDestino(destino), formaPagamento: destino?.forma ?? op.cfg.formaPagamento,
       contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx),
