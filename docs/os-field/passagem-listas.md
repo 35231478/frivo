@@ -51,9 +51,10 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 4 | Ordens de serviço | Na master (#816) |
 | 5 | Atividades | Na master (#819) |
 | 6 | Orçamentos | Na master (#820) |
-| 7 | Contratos (e Reajustes) | Aberto (#821, branch `claude/listas-contratos`, saiu da master) |
-| 8a | Estoque: Saldos | Aberto (#822, branch `claude/listas-estoque`, saiu da master; não toca arquivo do #821) |
-| 8b | Estoque: Notas de compra, A separar, A devolver, Contagens; Pedidos de compra | Falta (levantamento abaixo). O extrato do produto (`/estoque/[produtoId]`) fica: é página do produto, não lista com esse alto |
+| 7 | Contratos (e Reajustes) | Na master (#821) |
+| 8a | Estoque: Saldos | Na master (#822) |
+| 8b | Estoque: Notas de compra | Aberto (branch `claude/listas-notas-compra`, saiu da master) |
+| 8c | Estoque: A separar, A devolver, Contagens; Pedidos de compra | Falta (levantamento abaixo). O extrato do produto (`/estoque/[produtoId]`) fica: é página do produto, não lista com esse alto |
 | 9 | Veículos | Na master (#817) |
 | 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Falta |
 | 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Obras na master (#818); o resto falta |
@@ -74,7 +75,7 @@ Ordem sugerida: as listas de uso diário primeiro (2 a 7), depois o resto.
 | Orçamentos | `components/orcamento/topo-lista-orcamentos.tsx` e `app/(dashboard)/orcamentos/page.tsx` | Período em cartões, painel de totais, chips de filtro (Situações, Moeda, Cliente, Criado por, Marcadores, Contratante), Colunas no alto. Feito no #820: os seis chips viram listas de marcar no painel Filtros; os cartões do funil viram contadores com R$ na faixa da tabela (`FaixaOrcamentos`, com o período); Vistorias e orçamentos desce para baixo da lista; `Contador` ganhou `dica` (title) |
 | Contratos | `components/contratos/contratos-lista-client.tsx` e `components/contratos/reajustes-view.tsx` | Feito no #821: Relatório de manutenções e Reajustes a aplicar (só quem edita contrato) no Mais ações; Status, Frequência, Cliente, Início da vigência, Valor da cobrança e Cancelados no painel (`filtrosContratos`); os 5 cartões viram contadores na faixa: Ativos sempre (R$/mês no rótulo, R$/ano no title; liga o status novo `ATIVOS` = Ativo e Em renovação, em `whereContratos`), Vencendo e Vencidos; as somas filtradas seguem na faixa (`data-somas-filtradas`). Reajustes: os 3 cartões viram contadores que filtram no navegador (etiqueta "Situação: …"), Ver contratos no Mais ações |
 | Estoque › Saldos | `components/estoque/estoque-barra.tsx` (`TopoListaEstoque`, `ContadoresEstoque`) e `app/(dashboard)/estoque/page.tsx` | Feito no #822: Situação, Uso e Inativos no painel; Importar planilha no Mais ações (Notas de compra também, para quem não lança); o primário Importar NF de compra só para quem lança; o aviso amarelo vira contadores (Saldo negativo, Sem estoque, Abaixo do mínimo) que ligam `situacao`. `avisosEstoque` (lib/estoque/regras) ficou só com o teste dela |
-| Estoque › Notas de compra | `app/(dashboard)/estoque/notas/page.tsx` e `NotasLista` | Levantado: link Voltar (Estoque ou Contas a pagar com `?de=`), título com ⓘ e total, `ImportarNota` (o campo do XML) logo abaixo, o atalho `?semObra=1` como etiqueta caseira (link com ×), o período dentro da `NotasLista`. Plano: cabeçalho padrão; Importar nota como primário (abre o que hoje é o `ImportarNota`, sem mudar o fluxo); `semObra` vira etiqueta (`extras`) |
+| Estoque › Notas de compra | `components/compras/topo-lista-notas.tsx` (`TopoListaNotas`), `app/(dashboard)/estoque/notas/page.tsx` e `NotasLista` | Feito: cabeçalho padrão com busca; Situação e Data do período (emissão ou entrada) no painel, com etiquetas; o atalho `?semObra=1` vira etiqueta (`extras`, tira só ele); o primário Importar XML (`data-importar-xml`, só quem gerencia o estoque) abre a gaveta com o mesmo `ImportarNota` (`data-gaveta-importar-xml`; vindo de Contas a pagar, a frase de que vira conta a pagar fica na gaveta). O período vai para a faixa da tabela (e numa faixa própria no celular). Voltar ficou |
 | Estoque › A separar / A devolver | `app/(dashboard)/estoque/separacao/page.tsx`, `.../devolucao/page.tsx` | Levantado: Voltar, título, total (`data-total-fila`) e Dica soltos; filas sem busca nem filtro (lista inteira, TabelaPro com cartões). Plano: só `CabecalhoLista` (título, ajuda, total), sem Filtros nem Mais ações; testes em `padronizacao-leva7a` (as filas) |
 | Estoque › Contagens | `app/(dashboard)/estoque/contagens/page.tsx` | Levantado: Voltar (`voltar`), título e `NovaContagem` (gestor). Plano: `CabecalhoLista` com `NovaContagem` no lugar do Novo (ela já é botão + gaveta) |
 | Pedidos de compra | `app/(dashboard)/compras/pedidos/page.tsx` | Levantado: título com ⓘ, Novo pedido avulso (`data-novo-avulso`), busca e três `FiltroSelectUrl` (status, origem, comprador) na linha. Plano: o mesmo do Estoque (componente cliente do alto em `components/compras/`, filtros no painel com etiquetas) |
@@ -87,7 +88,7 @@ Os testes que olham o alto de cada lista estão em `tests/unit` (procure o nome 
 
 ## Prints
 
-`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3), `prints/listas-ordens-*` (PR 4), `prints/listas-veiculos-*` (#817), `prints/listas-obras-*` (#818), `prints/listas-atividades-*` (#819), `prints/listas-orcamentos-*` (#820), `prints/listas-contratos-*` e `prints/listas-reajustes-*` (#821), `prints/listas-estoque-*` (#822). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
+`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3), `prints/listas-ordens-*` (PR 4), `prints/listas-veiculos-*` (#817), `prints/listas-obras-*` (#818), `prints/listas-atividades-*` (#819), `prints/listas-orcamentos-*` (#820), `prints/listas-contratos-*` e `prints/listas-reajustes-*` (#821), `prints/listas-estoque-*` (#822), `prints/listas-notas-*` (Notas de compra; o demo não tem notas: para os prints entram 9 notas e 3 fornecedores direto no `frivo_qa`). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
 ações, o Novo aberto, o painel Filtros e a lista com três filtros em etiquetas. Tudo em 1366, dados fictícios.
 
 ## Para rodar e tirar os prints
