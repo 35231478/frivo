@@ -66,11 +66,13 @@ describe("Mapa dos clientes", () => {
 describe("alto e colunas da lista de clientes como no Field", () => {
   const topo = readFileSync("components/clientes/topo-lista-clientes.tsx", "utf8");
   const pagina = readFileSync("app/(dashboard)/clientes/page.tsx", "utf8");
-  it("Importar, Exportar Excel, Mapa, Colunas, Filtrar, Atualizar e Novo cliente, nessa ordem", () => {
-    const ordem = ['rotulo="Importar"', "data-exportar-clientes", "data-mapa-clientes", 'id="colunas-clientes"', "<GavetaFiltros", "data-atualizar-lista", "data-novo-cliente"];
+  it("cabeçalho padrão: Filtros, Mais ações (Importar, Exportar, Mapa) e Novo cliente; sem Atualizar", () => {
+    const ordem = ['rotulo: "Importar planilha"', "data-exportar-clientes", "data-mapa-clientes", "<CabecalhoLista", "<BotaoFiltros", "<MaisAcoes", 'rotulo="Novo cliente"'];
     const pos = ordem.map((t) => topo.indexOf(t));
     expect(pos.every((p) => p >= 0)).toBe(true);
     expect([...pos].sort((a, b) => a - b)).toEqual(pos);
+    expect(topo).not.toContain("data-atualizar-lista");
+    expect(topo).toContain("<FiltrosAplicados");
   });
   it("os filtros vão para a gaveta, com Arquivados (os inativos voltam por ele)", () => {
     expect(topo).toMatch(/label: "Arquivados", params: \["inativos"\]/);
@@ -82,6 +84,7 @@ describe("alto e colunas da lista de clientes como no Field", () => {
     expect(pos.every((p) => p >= 0)).toBe(true);
     expect([...pos].sort((a, b) => a - b)).toEqual(pos);
     expect(pagina).toMatch(/titulo: "Média de avaliação", largura: 150 \}/);
-    expect(pagina).toMatch(/slotColunas="colunas-clientes"/);
+    // Colunas fica na barra da própria tabela (não no alto da tela)
+    expect(pagina).not.toContain("slotColunas");
   });
 });

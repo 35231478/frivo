@@ -42,8 +42,8 @@ Um por vez, sempre da master para a master, sem empilhar. Commits com o prefixo 
 
 | # | Lista | Situação |
 |---|---|---|
-| 1 | Componentes + Equipamentos | Aberto: #813 (branch `claude/elegant-johnson-vuz5fu`) |
-| 2 | Clientes | Falta |
+| 1 | Componentes + Equipamentos | Na master (#813) |
+| 2 | Clientes | Aberto (branch `claude/elegant-johnson-vuz5fu`, refeita da master) |
 | 3 | Colaboradores | Falta |
 | 4 | Ordens de serviço | Falta |
 | 5 | Atividades | Falta |
@@ -79,7 +79,7 @@ Os testes que olham o alto de cada lista estão em `tests/unit` (procure o nome 
 
 ## Prints
 
-`prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
+`prints/listas-clientes-*` (PR 2). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
 ações, o Novo aberto, o painel Filtros e a lista com três filtros em etiquetas. Tudo em 1366, dados fictícios.
 
 ## Para rodar e tirar os prints

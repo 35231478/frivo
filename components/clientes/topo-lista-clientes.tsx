@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Map as IconeMapa, Plus, RefreshCw, Sheet } from "lucide-react";
-import { cn, LABELS_SEGMENTO } from "@/lib/utils";
+import { useSearchParams } from "next/navigation";
+import { FileUp, Map as IconeMapa, Sheet } from "lucide-react";
+import { LABELS_SEGMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { useListaUrl } from "@/components/listagem/lista-url";
-import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
 
@@ -19,25 +19,25 @@ const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-cli
   ssr: false, loading: () => <p className="p-6 text-sm text-ink-muted">Carregando o mapa…</p>,
 });
 
-export const BOTAO_TOPO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-primary-200 text-primary-700 hover:bg-primary-50 disabled:opacity-60";
-
-/** Os filtros da lista de clientes, na gaveta "Filtros" (como no Field). Os parâmetros são os de sempre (links antigos valem). */
+/** Os filtros da lista de clientes, no painel Filtros. Os parâmetros são os de sempre (links antigos valem). */
 export const PARAMS_FILTROS_CLIENTES = ["segmento", "etiqueta", "inadimplentes", "inativos"] as const;
 
-const AVISO = "A lista mostra os clientes ativos. Os arquivados voltam pelo filtro Arquivados.";
+/** ?status= dos links antigos (status financeiro): o filtro Situação financeira mostra e tira junto */
+const ROTULO_STATUS_FINANCEIRO: Record<string, string> = { INADIMPLENTE: "Só inadimplentes", ADIMPLENTE: "Adimplentes", SEM_HISTORICO: "Sem histórico" };
 
 /**
- * O alto da lista de clientes como no Field: Importar, Exportar Excel, Mapa, Colunas, Filtrar, Atualizar e Novo cliente.
+ * O alto da lista de clientes no cabeçalho padrão das listas (components/listagem/cabecalho-lista): título, total e
+ * busca; Filtros, Mais ações (Importar planilha, Exportar para o Excel, Mapa) e Novo cliente. Embaixo, os filtros
+ * aplicados em etiquetas. Colunas fica na barra da tabela; sem Atualizar (a lista se relê sozinha).
  * "Customizados" do Field não tem par no Frivo (não há cadastro de campos customizados): fica escrito em
  * docs/os-field/cliques-cadastros.md.
  */
-export function TopoListaClientes({ podeCriar, etiquetas = [] }: { podeCriar: boolean; etiquetas?: string[] }) {
-  const { navegar } = useListaUrl();
-  const router = useRouter();
+export function TopoListaClientes({ podeCriar, etiquetas = [], total }: { podeCriar: boolean; etiquetas?: string[]; total: number }) {
+  const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
   const { pode } = usePermissoes();
-  const [pendente, startTransition] = useTransition();
   const [mapaAberto, setMapaAberto] = useState(false);
+  const [importando, setImportando] = useState(false);
   const podeExportar = (PERMISSOES_EXPORTACAO.clientes ?? [["clientes", "visualizar"]]).some(([m, a]) => pode(m, a));
 
   const opcao = (param: string, valor: string, rotulo: string) => (
@@ -46,11 +46,13 @@ export function TopoListaClientes({ podeCriar, etiquetas = [] }: { podeCriar: bo
       {rotulo}
     </label>
   );
+  const segmento = sp.get("segmento") ?? "";
+  const etiqueta = sp.get("etiqueta") ?? "";
   const filtros: FiltroDef[] = [
     {
-      id: "segmento", label: "Segmento", params: ["segmento"],
+      id: "segmento", label: "Segmento", params: ["segmento"], etiqueta: () => `Segmento: ${LABELS_SEGMENTO[segmento] ?? segmento}`,
       render: () => (
-        <select value={sp.get("segmento") ?? ""} onChange={(e) => navegar({ segmento: e.target.value || null })} aria-label="Segmento"
+        <select value={segmento} onChange={(e) => navegar({ segmento: e.target.value || null })} aria-label="Segmento"
           className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">
           <option value="">Todos os segmentos</option>
           {Object.entries(LABELS_SEGMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -58,45 +60,43 @@ export function TopoListaClientes({ podeCriar, etiquetas = [] }: { podeCriar: bo
       ),
     },
     // Etiquetas do cliente (Geral › Adicionar etiquetas): as que a empresa usa; sem nenhuma, o filtro não aparece
-    ...(etiquetas.length || sp.get("etiqueta") ? [{
-      id: "etiqueta", label: "Etiqueta", params: ["etiqueta"],
+    ...(etiquetas.length || etiqueta ? [{
+      id: "etiqueta", label: "Etiqueta", params: ["etiqueta"], etiqueta: () => `Etiqueta: ${etiqueta}`,
       render: () => (
-        <select value={sp.get("etiqueta") ?? ""} onChange={(e) => navegar({ etiqueta: e.target.value || null })} aria-label="Etiqueta" data-filtro-etiqueta
+        <select value={etiqueta} onChange={(e) => navegar({ etiqueta: e.target.value || null })} aria-label="Etiqueta" data-filtro-etiqueta
           className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">
           <option value="">Todas as etiquetas</option>
-          {[...new Set([...etiquetas, ...(sp.get("etiqueta") ? [sp.get("etiqueta")!] : [])])].map((e) => <option key={e} value={e}>{e}</option>)}
+          {[...new Set([...etiquetas, ...(etiqueta ? [etiqueta] : [])])].map((e) => <option key={e} value={e}>{e}</option>)}
         </select>
       ),
     } satisfies FiltroDef] : []),
-    { id: "inadimplentes", label: "Situação financeira", params: ["inadimplentes"], render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)") },
-    { id: "inativos", label: "Arquivados", params: ["inativos"], render: () => opcao("inativos", "1", "Mostrar só os arquivados") },
+    {
+      id: "inadimplentes", label: "Situação financeira", params: ["inadimplentes", "status"],
+      etiqueta: () => (sp.get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[sp.get("status") ?? ""] ?? "Situação financeira"),
+      render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
+    },
+    { id: "inativos", label: "Arquivados", params: ["inativos"], etiqueta: () => "Arquivados", render: () => opcao("inativos", "1", "Mostrar só os arquivados") },
+  ];
+
+  const maisAcoes: AcaoLista[] = [
+    ...(podeCriar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "clientes" } } satisfies AcaoLista] : []),
+    ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/clientes/exportar", download: true, dados: { "data-exportar-clientes": "" } } satisfies AcaoLista] : []),
+    { id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), separar: true, dados: { "data-mapa-clientes": "" } },
   ];
 
   return (
-    <div className="flex items-center gap-2 flex-wrap justify-end" data-topo-lista-clientes>
-      {podeCriar && <ImportarPlanilha entidade="clientes" onConcluido={() => router.refresh()} className="h-9 py-0" rotulo="Importar" />}
-      {podeExportar && (
-        <a href="/api/importacao/clientes/exportar" download className={BOTAO_TOPO} data-exportar-clientes
-          title="Baixar a planilha com todos os clientes (o mesmo formato da importação: editar e subir de novo atualiza)">
-          <Sheet className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Exportar para o Excel</span>
-        </a>
-      )}
-      <button type="button" className={BOTAO_TOPO} onClick={() => setMapaAberto(true)} data-mapa-clientes title="Ver no mapa os locais dos clientes da lista">
-        <IconeMapa className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Mapa</span>
-      </button>
-      <span id="colunas-clientes" className="hidden md:inline-flex" data-slot-colunas />
-      <GavetaFiltros tela="clientes" filtros={filtros} navegar={navegar} aviso={AVISO} paramsExtras={["busca"]} />
-      <button type="button" className={BOTAO_TOPO} onClick={() => startTransition(() => router.refresh())} disabled={pendente} data-atualizar-lista
-        aria-label="Atualizar a lista" title={pendente ? "Atualizando…" : "Carregar de novo os clientes"}>
-        <RefreshCw className={cn("w-4 h-4", pendente && "animate-spin")} aria-hidden /> <span className="hidden sm:inline">Atualizar</span>
-      </button>
-      {podeCriar && (
-        <Link href="/clientes/novo" data-novo-cliente className="btn-primary shrink-0 h-9 py-0">
-          <Plus className="w-4 h-4" aria-hidden /> Novo cliente
-        </Link>
-      )}
+    <>
+      <CabecalhoLista
+        titulo="Clientes" total={total} carregando={pendente}
+        busca={<BuscaUrl lista="clientes" placeholder="Pesquisar clientes" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" />}
+        filtros={<BotaoFiltros tela="clientes" filtros={filtros} navegar={navegar} />}
+        maisAcoes={<MaisAcoes acoes={maisAcoes} />}
+        novo={podeCriar ? <BotaoNovo rotulo="Novo cliente" href="/clientes/novo" dados={{ "data-novo-cliente": "" }} /> : null}
+      />
+      <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
+      {podeCriar && <GavetaImportacao entidade="clientes" aberto={importando} onFechar={() => setImportando(false)} />}
       <MapaClientes aberto={mapaAberto} onFechar={() => setMapaAberto(false)} consulta={sp.toString()} />
-    </div>
+    </>
   );
 }
 
