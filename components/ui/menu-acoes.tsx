@@ -97,8 +97,12 @@ export function SeparadorMenu() {
   return <div role="separator" className="my-1 border-t border-surface-border" />;
 }
 
-export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, desabilitado, motivo, perigo, id, className }: {
+export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, download, dados, desabilitado, motivo, perigo, id, className }: {
   icone: React.ComponentType<{ className?: string }>; children: React.ReactNode; onClick?: () => void; href?: string; novaAba?: boolean;
+  /** O link baixa um arquivo (Exportar para o Excel) */
+  download?: boolean;
+  /** Atributos data-* extras (os que os testes de cada tela já usam) */
+  dados?: Record<`data-${string}`, string | boolean>;
   desabilitado?: boolean; motivo?: string | null; perigo?: boolean; id: string; className?: string;
 }) {
   // Desabilitado vence tudo: vira texto (sem link nem clique) com o motivo na dica.
@@ -112,9 +116,9 @@ export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, desab
     );
   }
   if (href) {
-    return novaAba || href.startsWith("/api/")
-      ? <a role="menuitem" href={href} target={novaAba ? "_blank" : undefined} rel="noreferrer" className={cls} data-item={id}><Icone className="w-3.5 h-3.5" />{children}</a>
-      : <Link role="menuitem" href={href} className={cls} data-item={id}><Icone className="w-3.5 h-3.5" />{children}</Link>;
+    return novaAba || download || href.startsWith("/api/")
+      ? <a role="menuitem" href={href} target={novaAba ? "_blank" : undefined} rel="noreferrer" download={download || undefined} onClick={onClick} className={cls} data-item={id} {...dados}><Icone className="w-3.5 h-3.5" />{children}</a>
+      : <Link role="menuitem" href={href} onClick={onClick} className={cls} data-item={id} {...dados}><Icone className="w-3.5 h-3.5" />{children}</Link>;
   }
-  return <button type="button" role="menuitem" onClick={onClick} className={cls} data-item={id}><Icone className="w-3.5 h-3.5" />{children}</button>;
+  return <button type="button" role="menuitem" onClick={onClick} className={cls} data-item={id} {...dados}><Icone className="w-3.5 h-3.5" />{children}</button>;
 }

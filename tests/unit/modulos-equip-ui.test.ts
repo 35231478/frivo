@@ -235,7 +235,8 @@ describe("QR Codes desligado na lista: somem o atalho 'Sem QR', o filtro e o bot
     itens: [linha], total: 1,
     filtros: { q: "", cliente: "", unidade: "", setor: "", tipos: [], status: "ativo", garantia: "", qr: "", fluido: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 },
     opcoes: { clientes: [], unidades: [], setores: [], fluidos: [], tipos: [] },
-    resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 0 },
+    // Os contadores só aparecem com contagem (o principal, Ativos, sempre)
+    resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 1 },
   };
 
   /** A lista mora dentro do provedor de seleção em massa (é ele que dá os checkboxes da página). */

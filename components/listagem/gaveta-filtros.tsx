@@ -50,7 +50,9 @@ export function useFiltrosFavoritos(tela: string) {
  * estrela (favorito, fica guardado para a pessoa) e a seta que recolhe. O filtro vale na hora (vai ao endereço); o
  * número no botão diz quantos estão ligados. "Limpar filtros", no rodapé, tira todos.
  */
-export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = [] }: {
+export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = [], rotulo = "Filtrar" }: {
+  /** O texto do botão ("Filtros" no cabeçalho padrão das listas, components/listagem/cabecalho-lista) */
+  rotulo?: string;
   /** A lista (a chave dos favoritos) */
   tela: string;
   filtros: FiltroDef[];
@@ -92,7 +94,7 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
         className={cn("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border transition-colors",
           ativos ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-primary-200 text-primary-700 hover:bg-primary-50")}
       >
-        <Filter className="w-4 h-4" aria-hidden /> Filtrar
+        <Filter className="w-4 h-4" aria-hidden /> {rotulo}
         {ativos > 0 && <span className="text-[10px] font-bold bg-primary-500 text-white rounded-full min-w-4 h-4 px-1 flex items-center justify-center" data-filtros-ativos>{ativos}</span>}
       </button>
       <Drawer

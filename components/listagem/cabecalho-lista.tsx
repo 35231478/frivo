@@ -1,0 +1,168 @@
+"use client";
+
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronDown, Loader2, MoreHorizontal, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
+
+type Icone = ComponentType<{ className?: string }>;
+
+/** O intervalo em que a lista aberta e à vista se carrega de novo sozinha */
+export const ATUALIZAR_LISTA_MS = 60_000;
+
+/**
+ * A lista se atualiza sozinha (por isso o alto não tem botão Atualizar): a cada minuto enquanto a aba está à vista e
+ * assim que a pessoa volta para a aba. `router.refresh()` relê só os dados do servidor: busca, filtros, seleção e
+ * rolagem ficam como estão.
+ */
+export function useAtualizarSozinha(ligado = true, intervalo = ATUALIZAR_LISTA_MS) {
+  const roteador = useRouter();
+  useEffect(() => {
+    if (!ligado) return;
+    let ultima = Date.now();
+    const atualizar = () => {
+      if (document.visibilityState !== "visible") return;
+      ultima = Date.now();
+      roteador.refresh();
+    };
+    const t = setInterval(atualizar, intervalo);
+    // Volta para a aba: relê na hora se passou um tempo (trocar de aba e voltar logo não recarrega)
+    const aoVoltar = () => { if (document.visibilityState === "visible" && Date.now() - ultima > intervalo / 2) atualizar(); };
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", aoVoltar); };
+  }, [ligado, intervalo, roteador]);
+}
+
+/**
+ * O CABEÇALHO PADRÃO DAS LISTAS (uma linha só, como no Field):
+ *   Título  [total]  [Pesquisar…]                       [Filtros] [Mais ações] [Novo X | ⌄]
+ * A busca é compacta e fica na mesma linha; no celular ela desce para a linha de baixo, com a largura toda.
+ * Os filtros aplicados (FiltrosAplicados) e os contadores (ContadoresLista) ficam fora daqui: a lista começa logo
+ * abaixo. Sem botão Atualizar: a lista se atualiza sozinha (useAtualizarSozinha).
+ */
+export function CabecalhoLista({ titulo, total, carregando, busca, filtros, maisAcoes, novo, atualizarSozinha = true, className }: {
+  titulo: string;
+  /** O total de registros com os filtros de agora */
+  total?: number;
+  /** A lista está recarregando (troca de filtro, busca) */
+  carregando?: boolean;
+  /** O campo de busca (CampoBusca) */
+  busca?: ReactNode;
+  /** O botão Filtros (BotaoFiltros, components/listagem/filtros-lista) */
+  filtros?: ReactNode;
+  /** O menu Mais ações (MaisAcoes) */
+  maisAcoes?: ReactNode;
+  /** O botão primário Novo X (BotaoNovo) */
+  novo?: ReactNode;
+  atualizarSozinha?: boolean;
+  className?: string;
+}) {
+  useAtualizarSozinha(atualizarSozinha);
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)} data-cabecalho-lista>
+      <div className="flex items-center gap-2 min-w-0">
+        <h1 className="page-title truncate">{titulo}</h1>
+        {total != null && (
+          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full tabular-nums" data-total-lista>
+            {total.toLocaleString("pt-BR")}
+          </span>
+        )}
+        {carregando && <Loader2 className="w-4 h-4 text-primary-500 animate-spin" aria-label="Carregando" />}
+      </div>
+      {busca && <div className="order-last basis-full sm:order-none sm:basis-auto sm:w-64 xl:w-80 min-w-0" data-busca-lista>{busca}</div>}
+      <div className="ml-auto flex items-center gap-2">
+        {filtros}
+        {maisAcoes}
+        {novo}
+      </div>
+    </div>
+  );
+}
+
+/** Uma ação do menu Mais ações (ou uma opção do Novo): link, download ou clique */
+export interface AcaoLista {
+  id: string;
+  rotulo: string;
+  icone: Icone;
+  href?: string;
+  /** O link baixa um arquivo (Exportar para o Excel) */
+  download?: boolean;
+  onClick?: () => void;
+  /** Atributos data-* (os testes de cada tela) */
+  dados?: Record<`data-${string}`, string | boolean>;
+  /** Começa um grupo novo no menu (linha antes) */
+  separar?: boolean;
+  /** O porquê de estar desligada (sem isso, a ação está ativa) */
+  desabilitado?: string | null;
+}
+
+function ItensAcoes({ acoes, fechar }: { acoes: AcaoLista[]; fechar: () => void }) {
+  return (
+    <>
+      {acoes.map((a, i) => (
+        <div key={a.id} role="none">
+          {a.separar && i > 0 && <SeparadorMenu />}
+          <ItemMenu
+            id={a.id} icone={a.icone} href={a.href} download={a.download} dados={a.dados}
+            desabilitado={!!a.desabilitado} motivo={a.desabilitado}
+            onClick={() => { fechar(); a.onClick?.(); }}
+          >
+            {a.rotulo}
+          </ItemMenu>
+        </div>
+      ))}
+    </>
+  );
+}
+
+const BOTAO_SECUNDARIO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
+
+/** O botão Mais ações (Importar planilha, Exportar para o Excel, QR Codes…). Sem ação, não aparece. */
+export function MaisAcoes({ acoes }: { acoes: AcaoLista[] }) {
+  if (!acoes.length) return null;
+  return (
+    <MenuAcoes
+      rotulo="Mais ações" largura="min-w-56"
+      gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /><span className="hidden lg:inline">Mais ações</span></>}
+      classeGatilho={BOTAO_SECUNDARIO} dadosGatilho={{ "data-mais-acoes": "" }}
+    >
+      {(fechar) => <ItensAcoes acoes={acoes} fechar={fechar} />}
+    </MenuAcoes>
+  );
+}
+
+/**
+ * O botão primário "Novo X". Com `opcoes`, vira botão dividido: o clique no texto cria do jeito de sempre e a seta abre
+ * os outros jeitos (ex.: "Por foto" em Equipamentos).
+ */
+export function BotaoNovo({ rotulo, href, onClick, opcoes = [], dados }: {
+  /** "Novo equipamento" (no celular fica só "Novo") */
+  rotulo: string;
+  href?: string;
+  onClick?: () => void;
+  opcoes?: AcaoLista[];
+  dados?: Record<`data-${string}`, string | boolean>;
+}) {
+  const [classePrincipal, conteudo] = [
+    cn("btn-primary shrink-0 h-9 py-0", opcoes.length > 0 && "rounded-r-none"),
+    <><Plus className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">{rotulo}</span><span className="sm:hidden">Novo</span></>,
+  ];
+  const principal = href
+    ? <Link href={href} className={classePrincipal} title={rotulo} {...dados}>{conteudo}</Link>
+    : <button type="button" onClick={onClick} className={classePrincipal} title={rotulo} {...dados}>{conteudo}</button>;
+  if (!opcoes.length) return principal;
+  return (
+    <div className="inline-flex items-stretch shrink-0" data-botao-novo-dividido>
+      {principal}
+      <MenuAcoes
+        rotulo={`Outros jeitos de ${rotulo.charAt(0).toLowerCase()}${rotulo.slice(1)}`} largura="min-w-56"
+        gatilho={<ChevronDown className="w-4 h-4" aria-hidden />}
+        classeGatilho="btn-primary h-9 py-0 px-2 rounded-l-none border-l border-white/30" dadosGatilho={{ "data-novo-opcoes": "" }}
+      >
+        {(fechar) => <ItensAcoes acoes={opcoes} fechar={fechar} />}
+      </MenuAcoes>
+    </div>
+  );
+}

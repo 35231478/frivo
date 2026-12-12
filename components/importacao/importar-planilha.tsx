@@ -39,6 +39,23 @@ export function ImportarPlanilha({ entidade, onConcluido, className, rotulo, var
   variante?: "primary" | "secondary";
 }) {
   const [aberto, setAberto] = useState(false);
+  return (
+    <>
+      <Button type="button" variant={variante} onClick={() => setAberto(true)} className={cn("shrink-0", className)} data-acao="importar-planilha" data-importar={entidade}>
+        <FileUp className="w-4 h-4" /> {rotulo ?? <><span className="sm:hidden">Importar</span><span className="hidden sm:inline">Importar planilha</span></>}
+      </Button>
+      <GavetaImportacao entidade={entidade} aberto={aberto} onFechar={() => setAberto(false)} onConcluido={onConcluido} />
+    </>
+  );
+}
+
+/**
+ * A gaveta da importação sem o botão: abre de outro lugar (o item "Importar planilha" do menu Mais ações do alto
+ * das listas, components/listagem/cabecalho-lista).
+ */
+export function GavetaImportacao({ entidade, aberto, onFechar, onConcluido }: {
+  entidade: EntidadeImportacao; aberto: boolean; onFechar: () => void; onConcluido?: () => void;
+}) {
   const { pode } = usePermissoes();
   const roteador = useRouter();
   // Sem callback (ex.: lista montada no servidor), a página recarrega os dados ao concluir
@@ -50,20 +67,15 @@ export function ImportarPlanilha({ entidade, onConcluido, className, rotulo, var
     || ((REQUISITO_FAMILIA[e] ?? []).some(([m, a]) => pode(m, a)) && (!MODULO_DA_IMPORTACAO[e] || modulos.tem(MODULO_DA_IMPORTACAO[e]!))));
   const [atual, setAtual] = useState<EntidadeImportacao>(entidade);
   return (
-    <>
-      <Button type="button" variant={variante} onClick={() => setAberto(true)} className={cn("shrink-0", className)} data-acao="importar-planilha" data-importar={entidade}>
-        <FileUp className="w-4 h-4" /> {rotulo ?? <><span className="sm:hidden">Importar</span><span className="hidden sm:inline">Importar planilha</span></>}
-      </Button>
-      <Drawer aberto={aberto} onFechar={() => setAberto(false)} titulo={familia.length > 1 ? "Importar por planilha" : `Importar ${IMPORTACOES[entidade].plural} por planilha`}>
-        {aberto && (
-          <div className="space-y-4">
-            {familia.length > 1 && <EscolherPlanilha familia={familia} atual={atual} onEscolher={setAtual} />}
-            {/* key: trocar de planilha recomeça o assistente do zero */}
-            <AssistenteImportacao key={atual} entidade={atual} onConcluido={concluido} />
-          </div>
-        )}
-      </Drawer>
-    </>
+    <Drawer aberto={aberto} onFechar={onFechar} titulo={familia.length > 1 ? "Importar por planilha" : `Importar ${IMPORTACOES[entidade].plural} por planilha`}>
+      {aberto && (
+        <div className="space-y-4" data-gaveta-importacao={entidade}>
+          {familia.length > 1 && <EscolherPlanilha familia={familia} atual={atual} onEscolher={setAtual} />}
+          {/* key: trocar de planilha recomeça o assistente do zero */}
+          <AssistenteImportacao key={atual} entidade={atual} onConcluido={concluido} />
+        </div>
+      )}
+    </Drawer>
   );
 }
 

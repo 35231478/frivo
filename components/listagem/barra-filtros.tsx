@@ -17,6 +17,11 @@ export interface FiltroDef {
   render: () => ReactNode;
   /** Ocupa a linha toda (chips de status, por exemplo) */
   largo?: boolean;
+  /**
+   * O texto da etiqueta do filtro aplicado (FiltrosAplicados, components/listagem/filtros-lista), ex.: "Cliente: Hospital
+   * Central". Sem ele, a etiqueta leva só o nome do filtro.
+   */
+  etiqueta?: () => string | null;
 }
 
 /**

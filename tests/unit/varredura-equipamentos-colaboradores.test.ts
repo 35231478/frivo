@@ -8,20 +8,25 @@ const COL = "app/(dashboard)/colaboradores/colaboradores-lista-client.tsx";
 /** Varredura dos cliques de Equipamentos e Colaboradores (docs/os-field/cliques-cadastros.md) */
 describe("Equipamentos: o alto da lista como no Field", () => {
   const s = fonte(EQ);
-  it("Exportar para o Excel baixa a planilha dos equipamentos (o formato da importação), para quem vê o módulo", () => {
-    expect(s).toMatch(/pode\("equipamentos", "visualizar"\) && \(\s*<a href="\/api\/importacao\/equipamentos\/exportar" download/);
+  it("Exportar para o Excel (no menu Mais ações) baixa a planilha dos equipamentos (o formato da importação), para quem vê o módulo", () => {
+    expect(s).toMatch(/pode\("equipamentos", "visualizar"\) \? \[\{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "\/api\/importacao\/equipamentos\/exportar", download: true/);
     expect(s).toContain("data-exportar-equipamentos");
   });
-  it("Atualizar carrega a lista de novo e gira enquanto carrega", () => {
-    expect(s).toMatch(/data-atualizar-lista/);
-    expect(s).toMatch(/startAtualizar\(\(\) => roteador\.refresh\(\)\)/);
-    expect(s).toMatch(/atualizando && "animate-spin"/);
+  it("sem botão Atualizar: o cabeçalho padrão relê a lista sozinho", () => {
+    expect(s).not.toMatch(/data-atualizar-lista/);
+    expect(s).toContain("<CabecalhoLista");
+    const cab = fonte("components/listagem/cabecalho-lista.tsx");
+    expect(cab).toMatch(/useAtualizarSozinha\(atualizarSozinha\)/);
+    expect(cab).toMatch(/roteador\.refresh\(\)/);
   });
-  it("QR Codes leva à tela das etiquetas, só com o módulo e a permissão", () => {
-    expect(s).toMatch(/temQr && pode\("qrcodes", "visualizar"\) && \(\s*<Link href="\/qrcodes"/);
+  it("QR Codes (no menu Mais ações) leva à tela das etiquetas, só com o módulo e a permissão", () => {
+    expect(s).toMatch(/temQr && pode\("qrcodes", "visualizar"\) \? \[\{ id: "qrcodes", rotulo: "QR Codes", icone: QrCode, href: "\/qrcodes"/);
   });
-  it("em 1366 o alto cabe numa linha: os três ficam só com o ícone (com nome acessível) até a tela larga", () => {
-    expect(s.match(/sr-only 2xl:not-sr-only/g)?.length).toBe(3);
+  it("em 1366 o alto cabe numa linha: Importar, Exportar e QR Codes moram no Mais ações; Por foto é opção do Novo", () => {
+    expect(s).toContain("<MaisAcoes acoes={maisAcoes} />");
+    expect(s).toMatch(/rotulo: "Importar planilha", icone: FileUp, onClick: \(\) => setImportando\(true\)/);
+    expect(s).toMatch(/<BotaoNovo[\s\S]*?opcoes=\{\[\{ id: "por-foto"/);
+    expect(s).not.toContain("sr-only 2xl:not-sr-only");
   });
   it("as colunas do Field (Início da garantia, Cadastrado em) entram pelo menu Colunas, escondidas por padrão", () => {
     expect(s).toMatch(/\{ id: "garantiaInicio", titulo: "Início da garantia",[^}]*oculta: true \}/);
