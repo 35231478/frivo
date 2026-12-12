@@ -355,7 +355,8 @@ describe("app › lançar despesa: a política da empresa", () => {
     expect(texto($("[data-foto-falsa]"))).toBe("Foto do cupom (opcional)");
     expect(salvar().disabled).toBe(false);
     await clicar(salvar());
-    expect((await lancada()).dados).toEqual({ clientId: expect.any(String), categoria: "PEDAGIO", valor: 12.5, data: HOJE, pagamento: "EMPRESA" });
+    // "EMPRESA" toca a 1ª das escolhas da empresa: dinheiro
+    expect((await lancada()).dados).toEqual({ clientId: expect.any(String), categoria: "PEDAGIO", valor: 12.5, data: HOJE, pagamento: "EMPRESA", meio: "DINHEIRO" });
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await abrirDespesas();
     await preencher("PEDAGIO", "12,50", "EMPRESA");

@@ -35,6 +35,14 @@ describe("regra do lançamento pelo escritório", () => {
     expect(faltaNaDespesaDoEscritorio(FORM, true)).toEqual(["o comprovante"]);
     expect(faltaNaDespesaDoEscritorio({ ...FORM, foto: "data:image/png;base64,xx" }, true)).toEqual([]);
   });
+  it("Quem pagou: Empresa pede a conta ou o cartão quando a empresa tem conta cadastrada (sem nenhuma, a aprovação escolhe)", () => {
+    const empresa = { ...FORM, pagamento: "EMPRESA" as const };
+    expect(faltaNaDespesaDoEscritorio(empresa, false, true)).toEqual(["a conta ou o cartão que pagou"]);
+    expect(faltaNaDespesaDoEscritorio({ ...empresa, contaBancariaId: "cb1" }, false, true)).toEqual([]);
+    expect(faltaNaDespesaDoEscritorio(empresa, false, false)).toEqual([]);
+    expect(faltaNaDespesaDoEscritorio({ ...FORM, pagamento: "PROPRIO" }, false, true)).toEqual([]);
+    expect(despesaEscritorioSchema.safeParse({ atividadeId: "a1", tecnicoId: "t1", categoria: "PEDAGIO", valor: 1, data: "2026-12-10", pagamento: "EMPRESA", contaBancariaId: "cb1" }).success).toBe(true);
+  });
   it("o botão só fica desabilitado com o motivo: sem permissão, OS cancelada ou sem atividade", () => {
     expect(motivoSemAdicionarDespesa({ podeEditar: true, cancelada: false, atividades: 1 })).toBeNull();
     expect(motivoSemAdicionarDespesa({ podeEditar: false, cancelada: false, atividades: 1 })).toMatch(/permissão de editar/);
@@ -69,6 +77,7 @@ let root: Root | null = null;
 let caixa: HTMLDivElement | null = null;
 const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "Content-Type": "application/json" } });
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s);
+const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
 const esperar = async (n = 6) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 async function escolher(sel: HTMLSelectElement | null, valor: string) {
@@ -88,11 +97,13 @@ async function digitar(input: HTMLInputElement | null, valor: string) {
 
 let politica = { exigeFoto: false };
 let respostaPost: { status: number; corpo: unknown } = { status: 201, corpo: { id: "nova" } };
+/** As contas ativas da empresa (GET /api/despesas-campo/contas); null = a rota responde 404 */
+let contasDaEmpresa: { id: string; nome: string; tipo: string }[] | null = null;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 beforeAll(async () => { await import("@/components/os/despesas-campo-os"); }, 120_000);
 afterEach(() => {
   act(() => root?.unmount()); caixa?.remove(); root = null; caixa = null;
-  document.body.innerHTML = ""; chamadas.length = 0; politica = { exigeFoto: false }; respostaPost = { status: 201, corpo: { id: "nova" } };
+  document.body.innerHTML = ""; chamadas.length = 0; politica = { exigeFoto: false }; respostaPost = { status: 201, corpo: { id: "nova" } }; contasDaEmpresa = null;
   vi.unstubAllGlobals();
 });
 
@@ -102,6 +113,7 @@ async function montar(props: Record<string, unknown> = {}) {
     chamadas.push({ url, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null });
     if (url === "/api/tecnicos") return json([{ id: "t1", nome: "João Silva" }, { id: "t2", nome: "Maria Souza" }]);
     if (url === "/api/despesas-campo/politica") return json({ config: politica });
+    if (url === "/api/despesas-campo/contas" && contasDaEmpresa) return json({ contas: contasDaEmpresa });
     if (url === "/api/ordens/osA/despesas-campo" && metodo === "POST") return json(respostaPost.corpo, respostaPost.status);
     if (url === "/api/ordens/osA/despesas-campo") return json({ despesas: [] });
     return json({}, 404);
@@ -145,6 +157,54 @@ describe("Adicionar despesa (escritório), como no Field", () => {
     // Fechou a janela e a lista buscou de novo
     expect($("[data-form-despesa]")).toBeNull();
     expect(chamadas.filter((c) => c.url === "/api/ordens/osA/despesas-campo" && c.metodo === "GET").length).toBe(listasAntes + 1);
+  });
+
+  it("Quem pagou: Empresa (escolhendo a conta ou o cartão, em grupos) ou Técnico (reembolso); a conta vai no corpo", async () => {
+    contasDaEmpresa = [
+      { id: "cbCaixa", nome: "Caixa da loja", tipo: "CAIXINHA" }, { id: "cbBanco", nome: "Inter PJ", tipo: "CORRENTE" },
+      { id: "cbVisa", nome: "Visa final 4821", tipo: "CARTAO_CREDITO" },
+    ];
+    await montar();
+    await clicar($("[data-adicionar-despesa]"));
+    expect($$("[data-pagamento-despesa]").map((r) => r.closest("label")!.textContent!.trim().split("Ao aprovar")[0])).toEqual(["Empresa", "Técnico (reembolso)"]);
+    await escolher($('[data-campo-despesa="tipo"]'), "PEDAGIO");
+    await digitar($<HTMLInputElement>('input[data-campo-despesa="valor"]'), "12,50");
+    expect($("[data-conta-que-pagou-os]")).toBeNull(); // só aparece com "Empresa"
+    await clicar($('[data-pagamento-despesa="EMPRESA"]'));
+    const sel = $<HTMLSelectElement>('[data-campo-despesa="conta"]')!;
+    expect([...sel.querySelectorAll("optgroup")].map((g) => g.label)).toEqual(["Caixa", "Contas bancárias", "Cartões de crédito"]);
+    expect(sel.value).toBe(""); // três contas: nenhuma vem marcada
+    expect(lancar().title).toBe("Falta a conta ou o cartão que pagou.");
+    await escolher(sel, "cbVisa");
+    expect(lancar().disabled).toBe(false);
+    await clicar(lancar());
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ pagamento: "EMPRESA", contaBancariaId: "cbVisa" });
+  });
+
+  it("Empresa com uma conta só: já vem marcada; sem conta cadastrada, lança e a conta fica para a aprovação; Técnico não manda conta", async () => {
+    contasDaEmpresa = [{ id: "cbUnica", nome: "Caixa da loja", tipo: "CAIXINHA" }];
+    await montar();
+    await clicar($("[data-adicionar-despesa]"));
+    await escolher($('[data-campo-despesa="tipo"]'), "PEDAGIO");
+    await digitar($<HTMLInputElement>('input[data-campo-despesa="valor"]'), "9");
+    await clicar($('[data-pagamento-despesa="EMPRESA"]'));
+    expect($<HTMLSelectElement>('[data-campo-despesa="conta"]')!.value).toBe("cbUnica");
+    // Mudou para Técnico (reembolso): a conta escolhida não vai junto
+    await clicar($('[data-pagamento-despesa="PROPRIO"]'));
+    await clicar(lancar());
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).not.toHaveProperty("contaBancariaId");
+    act(() => root?.unmount()); caixa?.remove(); root = null; chamadas.length = 0;
+
+    contasDaEmpresa = [];
+    await montar();
+    await clicar($("[data-adicionar-despesa]"));
+    await escolher($('[data-campo-despesa="tipo"]'), "PEDAGIO");
+    await digitar($<HTMLInputElement>('input[data-campo-despesa="valor"]'), "9");
+    await clicar($('[data-pagamento-despesa="EMPRESA"]'));
+    expect($("[data-sem-contas-os]")!.textContent).toMatch(/a conta é escolhida na aprovação/);
+    expect(lancar().disabled).toBe(false);
+    await clicar(lancar());
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).not.toHaveProperty("contaBancariaId");
   });
 
   it("com a política da empresa, o comprovante é obrigatório; o erro do servidor aparece na janela", async () => {
