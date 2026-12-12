@@ -215,8 +215,8 @@ describe("lista de OS: barra enxuta", () => {
     await montar();
     expect(txt($("[data-mes-rotulo]"))).toBe("Novembro de 2026");
     expect($<HTMLButtonElement>("[data-mes-anterior]")!.disabled).toBe(false);
-    expect($<HTMLInputElement>("[data-busca]")!.placeholder).toBe("Pesquisar");
-    expect(document.body.textContent).toContain("Pesquisar no período selecionado"); // o rótulo em cima do campo
+    // a busca compacta no cabeçalho da lista; o período na faixa de cima da tabela
+    expect($<HTMLInputElement>("[data-cabecalho-lista] [data-busca-lista] [data-busca]")!.placeholder).toBe("Pesquisar ordens de serviço");
     expect($("[data-painel-filtros]")).toBeNull();
     await tecla("t");
     expect(ultimaUrl()).toBe("/ordens?periodo=hoje");

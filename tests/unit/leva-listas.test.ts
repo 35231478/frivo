@@ -386,12 +386,12 @@ describe("listas renderizadas no servidor", () => {
   it("OS: o período do seletor filtra no servidor (últimos 12 meses = todas; um intervalo antigo = nenhuma); a barra mostra o rótulo", async () => {
     const h = await html(() => import("@/app/(dashboard)/ordens/page"), "periodo=12m");
     expect(h).toContain("1–50");
-    expect(h).toContain("130</strong> ordens de serviço"); // o contador
+    expect(h).toMatch(/data-total-lista[^>]*>130</); // o total no cabeçalho
     expect(h).toContain("Últimos 12 meses");
     const v = await html(() => import("@/app/(dashboard)/ordens/page"), "de=2000-01-01&ate=2000-01-31");
     expect(v).toContain("Nenhuma OS encontrada");
     expect(v).toContain("01/01/2000 a 31/01/2000");
-    expect(v).toContain("Pesquisar no período selecionado");
+    expect(v).toContain("Pesquisar ordens de serviço");
   });
 
   it("Contratos: paginado (antes cortava em 200; agora 25/50/100)", async () => {

@@ -42,8 +42,10 @@ export function useAtualizarSozinha(ligado = true, intervalo = ATUALIZAR_LISTA_M
  * Os filtros aplicados (FiltrosAplicados) e os contadores (ContadoresLista) ficam fora daqui: a lista começa logo
  * abaixo. Sem botão Atualizar: a lista se atualiza sozinha (useAtualizarSozinha).
  */
-export function CabecalhoLista({ titulo, total, carregando, busca, filtros, maisAcoes, novo, atualizarSozinha = true, className }: {
+export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtros, maisAcoes, novo, atualizarSozinha = true, className }: {
   titulo: string;
+  /** O ⓘ ao lado do título (Dica): o que a lista mostra, sem parágrafo na tela */
+  ajuda?: ReactNode;
   /** O total de registros com os filtros de agora */
   total?: number;
   /** A lista está recarregando (troca de filtro, busca) */
@@ -64,6 +66,7 @@ export function CabecalhoLista({ titulo, total, carregando, busca, filtros, mais
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)} data-cabecalho-lista>
       <div className="flex items-center gap-2 min-w-0">
         <h1 className="page-title truncate">{titulo}</h1>
+        {ajuda}
         {total != null && (
           <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full tabular-nums" data-total-lista>
             {total.toLocaleString("pt-BR")}
