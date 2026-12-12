@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { analisar, linhasModelo, type ContextoImportacao } from "@/lib/importacao/motor";
 import { ENTIDADES_DA_IMPLANTACAO, ENTIDADES_IMPORTACAO, IMPORTACOES, MODULO_DA_IMPORTACAO, PERMISSOES_IMPORTACAO } from "@/lib/importacao/entidades";
 import {
-  chaveReceita, chavesDaConta, lerValorReceita, motivosDaReceitaImportada, URL_IMPORTAR_RECEITAS,
+  chaveReceita, chavesDaConta, lerValorReceita, motivosDaReceitaImportada, MSG_VALOR_NEGATIVO_RECEITA, URL_IMPORTAR_RECEITAS,
 } from "@/lib/importacao/receitas";
 
 const R = IMPORTACOES.receitas;
@@ -84,7 +84,7 @@ describe("receitas: valor", () => {
     expect(ler("abc").e).toEqual(["valor: “abc” não é um número."]);
     expect(ler("10,555").e).toEqual(["valor: use no máximo duas casas decimais (centavos)."]);
     expect(ler("0").e).toEqual(["valor: precisa ser maior que zero."]);
-    expect(ler("-5").e).toEqual(["valor: precisa ser maior que zero."]);
+    expect(ler("-5").e).toEqual([MSG_VALOR_NEGATIVO_RECEITA]); // o sinal de menos é a saída do Conta Azul
     expect(ler("10000000000").e[0]).toMatch(/acima do limite/);
   });
 });
@@ -104,8 +104,8 @@ describe("receitas: a linha", () => {
   });
 
   it("competência, centro, conta e categoria pelo código; recebida com data", () => {
-    const r = linha({ cnpj_cpf: "529.982.247-25", data_de_competencia: "01/12/2026", categoria: "3.1", centro_de_custo: "obras", conta_de_recebimento: "CAIXA", data_do_recebimento: "12/01/2027", forma_de_pagamento: "transferência bancária" });
-    expect(r.ok && r.dados).toMatchObject({ clienteId: "c2", competencia: "2026-12-01", categoriaId: "cat-serv", centroCustoId: "cc-1", contaBancariaId: "cb-2", dataRecebimento: "2027-01-12", formaPagamento: "TRANSFERENCIA" });
+    const r = linha({ cnpj_cpf: "529.982.247-25", data_de_competencia: "01/12/2026", categoria: "3.1", centro_de_custo: "obras", conta_de_recebimento: "CAIXA", data_do_recebimento: "05/12/2026", forma_de_pagamento: "transferência bancária" });
+    expect(r.ok && r.dados).toMatchObject({ clienteId: "c2", competencia: "2026-12-01", categoriaId: "cat-serv", centroCustoId: "cc-1", contaBancariaId: "cb-2", dataRecebimento: "2026-12-05", formaPagamento: "TRANSFERENCIA" });
   });
 
   it("obrigatórias vazias e valores inválidos viram erro na linha", () => {
@@ -135,9 +135,9 @@ describe("receitas: a linha", () => {
     const semPadrao = ctx({}, { padroes: new Map() });
     const r = linha({}, semPadrao);
     expect(r.ok && r.dados.contaBancariaId).toBeUndefined();
-    expect(erros(linha({ data_do_recebimento: "12/01/2027" }, semPadrao))[0]).toMatch(/^conta_de_recebimento: a receita já recebida precisa da conta/);
+    expect(erros(linha({ data_do_recebimento: "05/12/2026" }, semPadrao))[0]).toMatch(/^conta_de_recebimento: a receita já recebida precisa da conta/);
     // Com a padrão, a recebida usa a padrão
-    expect(linha({ data_do_recebimento: "12/01/2027" }).ok).toBe(true);
+    expect(linha({ data_do_recebimento: "05/12/2026" }).ok).toBe(true);
   });
 });
 
@@ -178,6 +178,22 @@ describe("receitas: a chave (não lança duas vezes)", () => {
     ], R, ctx());
     expect(a.resumo).toMatchObject({ total: 3, criar: 2, atualizar: 0, erros: 1 });
     expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo cliente, descrição, vencimento e valor)."]);
+  });
+});
+
+describe("receitas: a planilha modelo do Conta Azul", () => {
+  // As colunas do modelo de lançamentos do CA (ajuda.contaazul.com), na ordem do artigo
+  const CAB_CA = ["Data de Competência", "Data de Vencimento", "Data de Pagamento", "Valor", "Categoria", "Descrição", "Cliente/Fornecedor", "CNPJ/CPF Cliente/Fornecedor", "Centro de custo", "Observações"];
+
+  it("a planilha do CA entra sem renomear colunas: o CNPJ acha o cliente e a data de pagamento vira o recebimento", () => {
+    const a = analisar([CAB_CA, ["01/12/2026", "05/12/2026", "05/12/2026", "1.250,00", "Receitas de Serviços", "Manutenção de dezembro", "Hospital", "11.222.333/0001-81", "", "Contrato 12"]], R, ctx());
+    expect(a.linhas[0].erros).toEqual([]);
+    expect(a.resumo).toMatchObject({ total: 1, criar: 1, erros: 0 });
+  });
+
+  it("a linha com o sinal de menos é uma saída: vai para as despesas; e a data do recebimento não pode ser futura", () => {
+    expect(erros(linha({ valor: "-154,00" }))).toEqual(["valor: o sinal de menos marca uma saída (como na planilha do Conta Azul): importe essa linha nas despesas."]);
+    expect(erros(linha({ data_do_recebimento: "31/12/2099" }))).toEqual(["data_do_recebimento: não pode ser uma data futura (o que ainda não foi pago fica sem esta data)."]);
   });
 });
 

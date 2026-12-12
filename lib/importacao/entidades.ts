@@ -20,8 +20,10 @@ import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import { gravarFuncao, MSG_RT_SEM_CREA, type TipoEquipe } from "@/lib/colaborador/funcao";
 import { especialidadesSchema } from "@/lib/validations";
 import {
-  chaveReceita, dataBR, lerValorReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, OPCOES_FORMA_RECEITA,
+  baixaFutura, chaveReceita, dataBR, lerValorReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, msgBaixaFutura,
+  OPCOES_FORMA_RECEITA,
 } from "@/lib/importacao/receitas";
+import { chaveHojeBR } from "@/lib/fuso";
 import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
@@ -1225,7 +1227,7 @@ const receitas: DefImportacao = {
   soCadastra: "A planilha só lança receitas novas. A que já existe (mesmo cliente, código de referência e vencimento; sem código, mesmo cliente, descrição, vencimento e valor) vira erro na prévia: importar a mesma planilha de novo não duplica nada. Para mudar uma receita, use Editar na lista.",
   avisoPrevia: "Cada linha é uma receita à vista, como na Nova receita: sem rateio, parcelamento ou repetição (faça esses pela Nova receita). Com data do recebimento, a receita entra recebida pelo valor inteiro, na conta de recebimento. A importação não emite boleto nem envia e-mail ao cliente.",
   colunas: [
-    { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente, já cadastrado nesta empresa (cadastre o cliente antes)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente"] },
+    { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ ou CPF do cliente, já cadastrado nesta empresa (cadastre o cliente antes)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", "documento_cliente", "cnpj_cpf_cliente_fornecedor"] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da receita (até ${MAX_DESCRICAO_RECEITA} caracteres)`, exemplo: "Manutenção preventiva de janeiro", apelidos: ["historico", "descricao_da_receita"] },
     { chave: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00)", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_receita", "valor_bruto"] },
     { chave: "vencimento", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
@@ -1237,7 +1239,7 @@ const receitas: DefImportacao = {
     { chave: "codigo_de_referencia", titulo: "codigo_de_referencia", ajuda: `Número que o cliente usa para identificar a cobrança, como o pedido de compra (até ${MAX_CODIGO_REFERENCIA} caracteres). É o que separa duas receitas iguais do mesmo cliente`, exemplo: "PED-4521", apelidos: ["codigo_referencia", "referencia", "pedido", "pedido_de_compra"] },
     { chave: "nsu", titulo: "nsu", ajuda: `NSU da maquininha (até ${MAX_NSU_RECEITA} caracteres)`, exemplo: "", apelidos: ["nsu_cartao"] },
     { chave: "observacao", titulo: "observacao", ajuda: `Observações (até ${MAX_OBSERVACAO_RECEITA} caracteres)`, exemplo: "", apelidos: ["observacoes", "obs"] },
-    { chave: "data_do_recebimento", titulo: "data_do_recebimento", ajuda: "Só para a receita já recebida (dd/mm/aaaa): registra o recebimento do valor inteiro, na conta de recebimento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_recebimento", "recebido_em", "data_de_recebimento", "data_pagamento", "pago_em"] },
+    { chave: "data_do_recebimento", titulo: "data_do_recebimento", ajuda: "Só para a receita já recebida (dd/mm/aaaa): registra o recebimento do valor inteiro, na conta de recebimento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_recebimento", "recebido_em", "data_de_recebimento", "data_pagamento", "data_de_pagamento", "pago_em"] },
   ],
   exportar: () => ({}),
   validar(v, ctx) {
@@ -1268,6 +1270,7 @@ const receitas: DefImportacao = {
     const observacao = pLivre(texto(v.observacao));
     if (observacao && observacao.length > MAX_OBSERVACAO_RECEITA) erros.push(`observacao: no máximo ${MAX_OBSERVACAO_RECEITA} caracteres.`);
     const dataRecebimento = lerData(v.data_do_recebimento, "data_do_recebimento", erros);
+    if (baixaFutura(dataRecebimento, chaveHojeBR())) erros.push(msgBaixaFutura("data_do_recebimento"));
     if (dataRecebimento && !texto(v.conta_de_recebimento) && !contaBancariaId) erros.push(SEM_RECEBIMENTO_SEM_CONTA);
 
     const cliente = clienteId ? ctx.mapas?.nomesClientes?.get(clienteId) : undefined;
@@ -1323,9 +1326,9 @@ const despesas: DefImportacao = {
   soCadastra: "A planilha só lança despesas novas. A que já existe (mesmo fornecedor, código de referência e vencimento; sem código, mesmo fornecedor, descrição, vencimento e valor) vira erro na prévia: importar a mesma planilha de novo não duplica nada. Para mudar uma despesa, use Editar na lista.",
   avisoPrevia: "Cada linha é uma despesa à vista, como na Nova despesa: sem rateio, parcelamento ou repetição (faça esses pela Nova despesa). Com data do pagamento, a despesa entra paga pelo valor inteiro, na conta de pagamento.",
   colunas: [
-    { chave: "fornecedor", titulo: "fornecedor", ajuda: "CNPJ, CPF ou nome de um fornecedor ativo já cadastrado nesta empresa. Opcional, como na Nova despesa (tarifa de banco, imposto)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj_cpf", "cnpj", "cpf", "cpf_cnpj", "fornecedor_cnpj", "cnpj_fornecedor", "nome_do_fornecedor", "favorecido"] },
+    { chave: "fornecedor", titulo: "fornecedor", ajuda: "CNPJ, CPF ou nome de um fornecedor ativo já cadastrado nesta empresa. Opcional, como na Nova despesa (tarifa de banco, imposto)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj_cpf", "cnpj", "cpf", "cpf_cnpj", "fornecedor_cnpj", "cnpj_fornecedor", "nome_do_fornecedor", "favorecido", "cnpj_cpf_cliente_fornecedor"] },
     { chave: "descricao", titulo: "descricao", obrig: true, ajuda: `Descrição da despesa (até ${MAX_DESCRICAO_DESPESA} caracteres)`, exemplo: "Compra de gás refrigerante", apelidos: ["historico", "descricao_da_despesa"] },
-    { chave: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00)", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_despesa", "valor_bruto"] },
+    { chave: "valor", titulo: "valor", obrig: true, ajuda: "Valor em reais, maior que zero, com até duas casas (1.250,00). O sinal de menos da planilha do Conta Azul (-154,00) é aceito", exemplo: "1.250,00", apelidos: ["valor_total", "valor_r", "valor_da_despesa", "valor_bruto"] },
     { chave: "vencimento", titulo: "vencimento", obrig: true, ajuda: "Data de vencimento (dd/mm/aaaa)", exemplo: "10/01/2027", apelidos: ["data_vencimento", "data_de_vencimento", "vencto", "venc"] },
     { chave: "data_de_competencia", titulo: "data_de_competencia", ajuda: "Data de competência: o mês a que a despesa pertence (dd/mm/aaaa). Vazio = o vencimento", exemplo: "01/01/2027", apelidos: ["competencia", "data_competencia"] },
     { chave: "categoria", titulo: "categoria", obrig: true, ajuda: "Nome de uma categoria de despesa ativa (Financeiro › Categorias). Obrigatória, como na Nova despesa", exemplo: "Materiais Aplicados na Prestação de Serviços", apelidos: ["categoria_financeira", "plano_de_contas"] },
@@ -1343,7 +1346,7 @@ const despesas: DefImportacao = {
     const descricao = livre(v.descricao);
     if (!descricao) erros.push("descricao: obrigatória.");
     else if (descricao.length > MAX_DESCRICAO_DESPESA) erros.push(`descricao: no máximo ${MAX_DESCRICAO_DESPESA} caracteres.`);
-    const valor = lerValorReceita(v.valor, erros);
+    const valor = lerValorReceita(v.valor, erros, { saida: true });
     const vencimento = lerData(v.vencimento, "vencimento", erros);
     if (!texto(v.vencimento)) erros.push("vencimento: obrigatório.");
     const competencia = lerData(v.data_de_competencia, "data_de_competencia", erros) ?? vencimento;
@@ -1360,6 +1363,7 @@ const despesas: DefImportacao = {
     const observacao = pLivre(texto(v.observacao));
     if (observacao && observacao.length > MAX_OBSERVACAO_DESPESA) erros.push(`observacao: no máximo ${MAX_OBSERVACAO_DESPESA} caracteres.`);
     const dataPagamento = lerData(v.data_do_pagamento, "data_do_pagamento", erros);
+    if (baixaFutura(dataPagamento, chaveHojeBR())) erros.push(msgBaixaFutura("data_do_pagamento"));
     if (dataPagamento && !texto(v.conta_de_pagamento) && !contaBancariaId) erros.push(SEM_PAGAMENTO_SEM_CONTA);
 
     const fornecedor = fornecedorId ? ctx.mapas?.nomesFornecedores?.get(fornecedorId) : texto(v.fornecedor);

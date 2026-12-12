@@ -127,6 +127,24 @@ describe("despesas: a chave (não lança duas vezes)", () => {
   });
 });
 
+describe("despesas: a planilha modelo do Conta Azul", () => {
+  // As colunas do modelo de lançamentos do CA (ajuda.contaazul.com, "Lançamentos financeiros: como preencher a planilha
+  // modelo?"), na ordem do artigo; a saída vem com o sinal de menos
+  const CAB_CA = ["Data de Competência", "Data de Vencimento", "Data de Pagamento", "Valor", "Categoria", "Descrição", "Cliente/Fornecedor", "CNPJ/CPF Cliente/Fornecedor", "Centro de custo", "Observações"];
+
+  it("a planilha do CA entra sem renomear colunas: o sinal de menos some, o CNPJ acha o fornecedor e a data de pagamento paga", () => {
+    const a = analisar([CAB_CA, ["01/12/2026", "05/12/2026", "05/12/2026", "-154,00", "Combustíveis", "Abastecimento da van", "Clima Rio", "11.222.333/0001-81", "Obras", "Nota 88"]], D, ctx());
+    expect(a.linhas[0].erros).toEqual([]);
+    expect(a.resumo).toMatchObject({ total: 1, criar: 1, erros: 0 });
+    const r = linha({ valor: "-154,00", data_do_pagamento: "05/12/2026" });
+    expect(r.ok && r.dados).toMatchObject({ valor: 154, fornecedorId: "f1", dataPagamento: "2026-12-05", contaBancariaId: "cb-1" });
+  });
+
+  it("como no CA, a data de pagamento não pode ser futura", () => {
+    expect(erros(linha({ data_do_pagamento: "31/12/2099" }))).toEqual(["data_do_pagamento: não pode ser uma data futura (o que ainda não foi pago fica sem esta data)."]);
+  });
+});
+
 describe("despesas: desfazer", () => {
   it("sem movimento = pode sair; com movimento diz o porquê", () => {
     const ok = { status: "PENDENTE", pagamentosDeFora: 0 };

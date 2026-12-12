@@ -166,8 +166,8 @@ describe.skipIf(!URL_PG)("Contas a pagar — importar despesas por planilha (Pos
 
   it("paga pela planilha = o mesmo que o 'Informar pagamento' da linha", async () => {
     const nova = await novaDespesa({ fornecedorId: "fB", descricao: "Comparação", valorTotal: 687.14, dataVencimento: "2027-01-10", categoriaId: "catM" });
-    expect((await informarPagamento(nova.json.id, { valor: 687.14, dataPagamento: "2027-01-12", formaPagamento: "PIX" })).status).toBe(201);
-    const r = await importar(csv([CAB, L({ data_do_pagamento: "12/01/2027", forma_de_pagamento: "PIX" })]));
+    expect((await informarPagamento(nova.json.id, { valor: 687.14, dataPagamento: "2026-12-05", formaPagamento: "PIX" })).status).toBe(201);
+    const r = await importar(csv([CAB, L({ data_do_pagamento: "05/12/2026", forma_de_pagamento: "PIX" })]));
     expect(r.json).toMatchObject({ criados: 1, comErro: 0 });
     expect(r.json.observacoes.join(" ")).toMatch(/1 despesa entrou paga/);
     const linha = await prisma.contaPagar.findUnique({ where: { id: nova.json.id }, include: { pagamentos: true } });
@@ -177,12 +177,12 @@ describe.skipIf(!URL_PG)("Contas a pagar — importar despesas por planilha (Pos
       pagamentos: c.pagamentos.map((x: any) => ({ valor: Number(x.valor), data: dia(x.dataPagamento), contaBancariaId: x.contaBancariaId, banco: x.banco, formaPagamento: x.formaPagamento, usuarioId: x.usuarioId })),
     });
     expect(resumo(imp)).toEqual(resumo(linha));
-    expect(resumo(imp)).toMatchObject({ status: "PAGO_TOTAL", valorPago: 687.14, saldoRestante: 0, dataPagamento: "2027-01-12" });
+    expect(resumo(imp)).toMatchObject({ status: "PAGO_TOTAL", valorPago: 687.14, saldoRestante: 0, dataPagamento: "2026-12-05" });
     expect(imp.pagamentos[0].observacao).toBe("Pagamento importado por planilha");
   });
 
   it("desfazer: cancela a sem movimento (estornando o pagamento da importação); a com movimento fica; desfeita, importa de novo", async () => {
-    const r = await importar(csv([CAB, L({ descricao: "Parada" }), L({ descricao: "Paga na planilha", data_do_pagamento: "12/01/2027" }), L({ descricao: "Paga depois" }), L({ descricao: "Agendada" })]));
+    const r = await importar(csv([CAB, L({ descricao: "Parada" }), L({ descricao: "Paga na planilha", data_do_pagamento: "05/12/2026" }), L({ descricao: "Paga depois" }), L({ descricao: "Agendada" })]));
     expect(r.json.criados).toBe(4);
     const lote = await prisma.importacaoLote.findFirst({ where: { entidade: "despesas" } });
     const por = (d: string) => prisma.contaPagar.findFirst({ where: { descricao: d }, include: { pagamentos: true } });

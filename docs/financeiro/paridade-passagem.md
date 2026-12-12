@@ -133,6 +133,14 @@ Os três saem da master e não mexem nos mesmos arquivos.
      Editar no lote do receber e do pagar (#773), a Nova despesa (#775; o "Nova despesa ▾" continua botão direto
      enquanto a IA não entra) e o Importar por planilha do pagar (próximo passo 4, abaixo). A nota antiga desta
      seção estava atrasada.
+  3. ✅ #810 (cabeçalho da Relação em PDF: logo e razão social) e o PR do Importar com o modelo do CA (item 12,
+     abaixo), os dois conferidos na central de ajuda do CA.
+- **A sessão parou aqui (12/12, limite de contexto).** O que segue nos itens 12 e 13 depende de print do CA (a
+  ajuda não mostra): as colunas e o agrupamento da Relação, o que o Imprimir da lista imprime, e o fim do menu de
+  lote depois de "Alterar conta" no receber (o print de 11/12 mostrou Editar e Excluir, já feitos no #773). Para
+  consultar a ajuda do CA: `https://ajuda.contaazul.com/api/v2/help_center/articles/search.json?query=...&locale=pt-br`
+  (o host está liberado na rede do ambiente frivo). O teste `fotos-fora-do-banco-ia-pg` é instável e conhecido
+  (decisão do Edione, 12/12: sem PR por enquanto).
 - Os prints do CA desta sessão (a01 a d03) estão só nesta conversa, fora do repositório: o a11 e o a12 são a Nova
   despesa (o formulário e o Parcelamento aberto).
 
@@ -311,6 +319,15 @@ Uma linha por item: o que fazer e onde fica no código. "Conferir" pede o CA abe
       que vem depois de "Alterar conta".
     - "Data do lançamento" (`lancDe`) agora é a competência (ou o vencimento); a data de criação virou "Data de
       cadastro" (`cadDe`).
+    - ✅ **Importar por planilha, com o modelo do CA** (receber e pagar; referência: ajuda.contaazul.com, "Lançamentos
+      financeiros: como preencher a planilha modelo?", 45671579196685). A planilha baixada do CA entra sem renomear
+      colunas: "Data de Pagamento" e "CNPJ/CPF Cliente/Fornecedor" viraram apelidos (as outras já casavam); nas
+      despesas, o sinal de menos da saída ("-154,00") é aceito e some; nas receitas, a linha negativa é recusada
+      ("importe essa linha nas despesas"); e, como no CA, a data de pagamento ou recebimento **não pode ser futura**.
+      A coluna "Cliente/Fornecedor" (o nome) do CA fica de fora: o Frivo acha o cliente e o fornecedor pelo CNPJ/CPF
+      (no pagar, o nome só vale na coluna `fornecedor` do modelo do Frivo). Diferenças que ficam: o CA cadastra na
+      hora a categoria, o centro e a pessoa que não existem; o Frivo pede o cadastro antes. Testes:
+      `importar-receitas` e `importar-despesas` ("a planilha modelo do Conta Azul").
     - Fazer: comparar com prints do CA e igualar o que divergir.
     - Onde: `components/financeiro/contas-receber-view.tsx` (lista, filtros, Relatórios, Importar),
       `lib/financeiro/acoes-lote.ts` (`ACOES_DA_LISTA`, a ordem do lote) e `components/financeiro/acoes-lote.tsx`.
