@@ -53,7 +53,9 @@ const OS1 = {
 };
 const OPCOES = { clientes: [], usuarios: [], tiposOs: [], contratos: [], ufs: ["GO", "SP"], marcadores: [{ value: "m1", label: "Garantia", cor: "#16a34a" }] };
 
-async function montar(qs = "", ordens: unknown[] = [OS1]) {
+/** Desenha de novo a mesma tela (o endereço muda sem remontar, como na navegação do Next) */
+let desenhar: () => void = () => {};
+async function montar(qs = "", ordens: unknown[] = [OS1], extras: Record<string, unknown> = {}) {
   nav.qs = qs;
   if (root) { act(() => root.unmount()); caixa.remove(); }
   const [{ OrdensListaClient }, { PermissoesProvider }, { periodoTela }, { SelecaoMassaProvider }] = await Promise.all([
@@ -61,28 +63,61 @@ async function montar(qs = "", ordens: unknown[] = [OS1]) {
   ]);
   const periodo = periodoTela(periodoOrdens(Object.fromEntries(new URLSearchParams(qs).entries()), AGORA));
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => {
-    root.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais(), children:
-      createElement(SelecaoMassaProvider as any, { entidade: "ordens", idsPagina: (ordens as { id: string }[]).map((o) => o.id), total: ordens.length, children:
-        createElement(OrdensListaClient as any, { ordens, total: ordens.length, pagina: 1, porPagina: 50, periodo, opcoes: OPCOES }),
-      }),
-    }));
-  });
+  desenhar = () => root.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais(), children:
+    createElement(SelecaoMassaProvider as any, { entidade: "ordens", idsPagina: (ordens as { id: string }[]).map((o) => o.id), total: ordens.length, children:
+      createElement(OrdensListaClient as any, { ordens, total: ordens.length, pagina: 1, porPagina: 50, periodo, opcoes: OPCOES, ...extras }),
+    }),
+  }));
+  await act(async () => { desenhar(); });
   await esperar();
 }
 
 describe("lista de OS igual ao Field", () => {
-  it("o alto da lista: Colunas, Filtrar, Atualizar, Exportar e Nova OS, cada um com ação", async () => {
+  it("o alto da lista (cabeçalho padrão): busca, Filtros, Mais ações › Exportar e Nova OS; Colunas na barra da tabela; sem Atualizar", async () => {
     await montar("status=ABERTA");
-    const topo = $("[data-topo-lista-os]")!;
-    expect(topo.querySelector("[data-slot-colunas] [data-colunas-menu]")).not.toBeNull(); // o "Colunas" da tabela mora aqui
-    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtrar");
-    expect(topo.querySelector("[data-exportar-lista]")!.getAttribute("href")).toBe("/api/ordens/export?status=ABERTA");
-    expect(topo.querySelector("a[href='/ordens/nova']")).not.toBeNull();
-    await clicar(topo.querySelector("[data-atualizar-lista]"));
-    expect(nav.refresh).toHaveBeenCalledTimes(1);
-    // sem "Mais filtros" nem "Exportar" na barra do período: foram para o alto
+    const topo = $("[data-cabecalho-lista]")!;
+    expect(txt(topo.querySelector("h1"))).toBe("Ordens de serviço");
+    expect(topo.querySelector("[data-busca-lista] [data-busca]")).not.toBeNull();
+    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtros");
+    expect(topo.querySelector("[data-nova-os]")!.getAttribute("href")).toBe("/ordens/nova");
+    expect(topo.querySelector("[data-colunas-menu]")).toBeNull(); // o "Colunas" mora na barra da própria tabela
+    expect($("[data-colunas-menu]")).not.toBeNull();
+    expect($("[data-atualizar-lista]")).toBeNull();
+    await clicar(topo.querySelector("[data-mais-acoes]"));
+    expect($("[data-menu-acoes] [data-exportar-lista]")!.getAttribute("href")).toBe("/api/ordens/export?status=ABERTA");
+    // o filtro aplicado vira etiqueta com X
+    expect(txt($('[data-etiqueta-filtro="status"]'))).toBe("Status: Aberta");
     expect($("[data-mais-filtros]")).toBeNull();
+  });
+
+  it("os filtros rápidos viram contadores na barra da tabela (só os que têm contagem), com o período ao lado; ligados, viram etiqueta", async () => {
+    const extras = { semAgendamento: 3, orcamentoAFazer: 0, materialConferir: 2, resumoPedido: { quantidade: 4, total: 2050, conferir: 0 } };
+    await montar("", [OS1], extras);
+    // a mesma faixa no celular e na tabela do desktop: a última é a da tabela
+    const barra = $$("[data-contadores-lista]").at(-1)!;
+    const ids = [...barra.querySelectorAll("[data-contador]")].map((b) => b.getAttribute("data-contador")!.split("-")[0]);
+    expect(ids).toEqual(["pedido", "agenda", "material"]); // sem o "Pedido recebido — conferir" e sem o "Orçamento a fazer" (zero)
+    expect(txt(barra.querySelector('[data-contador^="pedido-"]'))).toBe("4Aguardando pedido · R$ 2.050,00");
+    expect($$("[data-periodo] [data-mes-rotulo]").length).toBeGreaterThan(0);
+    await clicar(barra.querySelector('[data-contador^="agenda-"]'));
+    expect(ultimaUrl()).toMatch(/[?&]agenda=/);
+    // ligado: a etiqueta com X, e "Limpar filtros" tira o atalho junto com os filtros
+    const agenda = new URL(`http://x${ultimaUrl()}`).searchParams.get("agenda")!;
+    await montar(`agenda=${agenda}&status=ABERTA`, [OS1], extras);
+    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Status: Aberta", "Sem agendamento"]);
+    expect($$("[data-periodo]")).toHaveLength(0); // sem agendamento, o período não vale
+    await clicar($("[data-limpar-filtros]"));
+    expect(ultimaUrl()).toBe("/ordens?");
+  });
+
+  it("a busca que chega pelo endereço depois de abrir (filtros lembrados, link) aparece no campo", async () => {
+    await montar("");
+    const campo = () => $<HTMLInputElement>("[data-busca-lista] [data-busca]")!;
+    expect(campo().value).toBe("");
+    nav.qs = "busca=Hotel";
+    await act(async () => { desenhar(); });
+    await esperar();
+    expect(campo().value).toBe("Hotel");
   });
 
   it("colunas novas: Localização à vista; Endereço, Descrição e Marcadores ligam em Colunas; o lápis Editar abre a OS", async () => {
