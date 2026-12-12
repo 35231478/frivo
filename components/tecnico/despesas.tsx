@@ -18,7 +18,8 @@ import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { chaveHojeBR } from "@/lib/fuso";
 import {
-  CATEGORIAS_DESPESA, dataDespesaValida, DESCRICAO_MAX, lerValor, NOME_CATEGORIA, PAGAMENTOS, podeCorrigirDespesa, podeReenviarDespesa, ROTULO_DESPESAS_SO_LEITURA, ROTULO_SITUACAO, SEM_OS, VALOR_MAX,
+  CATEGORIAS_DESPESA, dataDespesaValida, DESCRICAO_MAX, lerValor, NOME_CATEGORIA, podeCorrigirDespesa, podeReenviarDespesa, ROTULO_DESPESAS_SO_LEITURA, ROTULO_SITUACAO, SEM_OS, VALOR_MAX,
+  FORMAS_PAGAMENTO_APP, formaDaDespesa, meioGravado, type FormaPagamentoApp, type MeioDespesa,
   type CategoriaDespesa, type DadosDespesa, type DespesaTela, type EdicaoDespesa, type Pagamento, type SituacaoDespesa,
   faltaNaDespesa, textoFaltaDespesa,
 } from "@/lib/tecnico/despesas";
@@ -54,6 +55,11 @@ const TOM_SITUACAO: Record<SituacaoDespesa | "NAO_ENVIADA", TomLinha> = {
 };
 /** g4-20: na linha da lista, o pagamento curto (no formulário fica o nome inteiro, para escolher) */
 export const PAGAMENTO_NA_LISTA: Record<Pagamento, string> = { PROPRIO: "Do meu bolso", EMPRESA: "Da empresa" };
+/** Paga pela empresa, com o meio que o técnico marcou: "Dinheiro da empresa" / "Cartão da empresa" (sem: "Da empresa") */
+export function pagamentoNaLista(p: Pagamento, meio?: MeioDespesa | null): string {
+  if (p === "EMPRESA" && meio) return meio === "CARTAO" ? "Cartão da empresa" : "Dinheiro da empresa";
+  return PAGAMENTO_NA_LISTA[p];
+}
 const ACAO_DESPESA ="flex-1 min-w-0 min-h-[44px] px-2 text-sm font-semibold text-ink inline-flex items-center justify-center gap-1.5 active:bg-surface-alt touch-target";
 const dataBR = (dia: string) => dia.split("-").reverse().join("/");
 
@@ -64,7 +70,7 @@ export function despesasDoAparelho(fila: OperacaoFila[], servidor: DespesaTela[]
     if (o.tipo !== "despesa" || ja.has(o.dados.clientId)) return [];
     const d = o.dados;
     return [{
-      id: null, clientId: d.clientId, categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento, descricao: d.descricao ?? null,
+      id: null, clientId: d.clientId, categoria: d.categoria, valor: d.valor, data: d.data, pagamento: d.pagamento, meio: meioGravado(d.pagamento, d.meio), descricao: d.descricao ?? null,
       osNumero: null, situacao: "PENDENTE" as const, motivoRecusa: null, pendente: true, fotoLocal: d.foto, atividadeFila: o.atividadeId,
       ...(o.estado === "erro" && { erroEnvio: o.erro ?? "Recusada pelo servidor." }),
     }];
@@ -95,7 +101,9 @@ export function minhasDespesas(fila: OperacaoFila[], servidor: DespesaTela[]): D
     // guarda a recusa no histórico). Enviado, vale a situação que o servidor mandar (o escritório pode recusar de novo)
     const reenvio = o.tipo === "despesaReenviar";
     lista = lista.map((d) => (d.clientId !== alvo ? d : {
-      ...d, categoria: e.categoria, valor: e.valor, data: e.data, pagamento: e.pagamento, descricao: (e.descricao ?? "").trim() || null,
+      ...d, categoria: e.categoria, valor: e.valor, data: e.data, pagamento: e.pagamento,
+      // a correção do app de antes não manda o meio: continuando paga pela empresa, fica o que já estava (como no servidor)
+      meio: meioGravado(e.pagamento, e.meio ?? (d.pagamento === "EMPRESA" ? d.meio : null)), descricao: (e.descricao ?? "").trim() || null,
       ...(e.foto && { fotoLocal: e.foto }),
       ...(noAparelho && (reenvio ? { reenviadaNoAparelho: true, situacao: "PENDENTE" as const, motivoRecusa: null } : { corrigidaNoAparelho: true })),
     }));
@@ -247,7 +255,7 @@ export function VistaDespesas() {
                 <p className="flex flex-wrap gap-x-3 text-sm text-ink-muted" data-meta-despesa>
                   <span className="tabular-nums">{dataBR(d.data)}</span>
                   {d.osNumero && <span className="font-semibold text-ink">{d.osNumero}</span>}
-                  <span data-pagamento-despesa>{PAGAMENTO_NA_LISTA[d.pagamento]}</span>
+                  <span data-pagamento-despesa>{pagamentoNaLista(d.pagamento, d.meio)}</span>
                   {d.descricao && <span className="min-w-0 break-words">{d.descricao}</span>}
                 </p>
                 <p className="flex flex-wrap gap-x-3 text-sm">
@@ -362,7 +370,11 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
   const [categoria, setCategoria] = useState<CategoriaDespesa | null>(corrigir?.categoria ?? null);
   const [valor, setValor] = useState(corrigir ? valorParaCampo(corrigir.valor) : "");
   const [data, setData] = useState(corrigir?.data ?? hoje);
-  const [pagamento, setPagamento] = useState<Pagamento | null>(corrigir?.pagamento ?? null);
+  // "Paguei com dinheiro da empresa / cartão da empresa / meu dinheiro": a escolha vira pagamento + meio
+  const [forma, setForma] = useState<FormaPagamentoApp | null>(formaDaDespesa(corrigir?.pagamento, corrigir?.meio));
+  const escolhida = FORMAS_PAGAMENTO_APP.find((f) => f.id === forma);
+  const pagamento: Pagamento | null = escolhida?.pagamento ?? null;
+  const meio: MeioDespesa | null = escolhida?.meio ?? null;
   const [descricao, setDescricao] = useState(corrigir?.descricao ?? "");
   const [foto, setFoto] = useState<string | null>(null);
   // P-20: o botão do cupom abre a câmera do app (a galeria é o atalho dentro dela; sem câmera ao vivo, o botão de foto)
@@ -381,7 +393,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
   const semOsBloqueada = politica.exigeOs && !atividadeId && !corrigir;
   // g4-22: na correção, "Salvar correção" só depois de mudar alguma coisa
   const semMudanca = !!corrigir && !foto && categoria === corrigir.categoria && n === corrigir.valor && data === corrigir.data
-    && pagamento === corrigir.pagamento && descricao.trim() === (corrigir.descricao ?? "").trim();
+    && forma === formaDaDespesa(corrigir.pagamento, corrigir.meio) && descricao.trim() === (corrigir.descricao ?? "").trim();
   const pronta = falta.length === 0 && !semOsBloqueada && !semMudanca;
   // REEMBOLSO: acima do limite da categoria — avisa e deixa lançar (o escritório vê o sinal)
   const avisoLimite = categoria && valorOk
@@ -394,13 +406,13 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
     try {
       const semSinal = typeof navigator !== "undefined" && !navigator.onLine;
       if (corrigir) {
-        const dados: EdicaoDespesa = { clientId: corrigir.clientId, categoria: categoria!, valor: n, data, pagamento: pagamento!, descricao: descricao.trim(), ...(foto && { foto }) };
+        const dados: EdicaoDespesa = { clientId: corrigir.clientId, categoria: categoria!, valor: n, data, pagamento: pagamento!, ...(meio && { meio }), descricao: descricao.trim(), ...(foto && { foto }) };
         await motor.registrar([{ tipo: reenviar ? "despesaReenviar" : "despesaEditar", atividadeId: corrigir.atividadeFila ?? SEM_OS, dados }]);
         // g4-25: curto (o indicador do topo já mostra o que espera o sinal)
         if (reenviar) toast(semSinal ? "Reenvio guardado." : "Despesa reenviada.");
         else toast(semSinal ? "Correção guardada." : "Despesa corrigida.");
       } else {
-        const dados: DadosDespesa = { clientId: novoClientId(), categoria: categoria!, valor: n, data, pagamento: pagamento!, ...(foto && { foto }), ...(descricao.trim() && { descricao: descricao.trim() }) };
+        const dados: DadosDespesa = { clientId: novoClientId(), categoria: categoria!, valor: n, data, pagamento: pagamento!, ...(meio && { meio }), ...(foto && { foto }), ...(descricao.trim() && { descricao: descricao.trim() }) };
         await motor.registrar([{ tipo: "despesa", atividadeId: atividadeId ?? SEM_OS, dados }]);
         toast(semSinal ? "Despesa guardada." : "Despesa lançada.");
       }
@@ -455,10 +467,11 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
           </FormField>
         </div>
         <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Como foi paga">
-          {(Object.keys(PAGAMENTOS) as Pagamento[]).map((p) => (
-            <button key={p} type="button" role="radio" aria-checked={pagamento === p} onClick={() => setPagamento(p)} data-pagamento={p}
-              className={cn("rounded-card border-2 px-3 py-3 text-sm font-semibold text-left touch-target", pagamento === p ? "border-primary-600 bg-primary-50 text-ink" : "border-surface-border bg-white text-ink")}>
-              {PAGAMENTOS[p]}
+          {FORMAS_PAGAMENTO_APP.map((f) => (
+            <button key={f.id} type="button" role="radio" aria-checked={forma === f.id} onClick={() => setForma(f.id)} data-forma-pagamento={f.id} data-pagamento={f.pagamento}
+              className={cn("rounded-card border-2 px-3 py-2.5 text-sm font-semibold text-left touch-target", forma === f.id ? "border-primary-600 bg-primary-50 text-ink" : "border-surface-border bg-white text-ink")}>
+              {f.nome}
+              <span className="block text-xs font-normal text-ink-muted">{f.dica}</span>
             </button>
           ))}
         </div>

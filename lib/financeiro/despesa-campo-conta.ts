@@ -8,10 +8,10 @@
  * sai do cartão: entra na fatura dele e depois é conciliado com o extrato, como qualquer despesa paga no cartão.
  * A despesa conta uma vez só: o custo da OS e a conta a pagar são o mesmo registro ligado.
  */
-import { NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
+import { MEIOS_DESPESA, NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 
-/** Como a empresa pagou, quando o técnico disse no app */
-export const MEIOS_EMPRESA = ["DINHEIRO", "CARTAO"] as const;
+/** Como a empresa pagou, quando o técnico disse no app (as mesmas opções do app) */
+export const MEIOS_EMPRESA = MEIOS_DESPESA;
 export type MeioEmpresa = (typeof MEIOS_EMPRESA)[number];
 export const ehMeioEmpresa = (v: unknown): v is MeioEmpresa => typeof v === "string" && (MEIOS_EMPRESA as readonly string[]).includes(v);
 
