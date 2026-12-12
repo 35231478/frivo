@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Building2, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
@@ -20,7 +20,8 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { NovoProjetoBotao } from "@/components/projetos/projeto-gaveta";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
-import { BarraProjetos } from "@/components/projetos/projetos-barra";
+import { ContadoresObras, TopoListaObras } from "@/components/projetos/projetos-barra";
+import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { PLANILHA } from "@/lib/planilha";
 import { alertasDasObras } from "@/lib/projetos/alertas-server";
 import { hrefAlerta, LABEL_ALERTA, TOM_ALERTA, type Alerta } from "@/lib/projetos/alertas";
@@ -109,28 +110,23 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
     </div>
   );
 
+  // Atrasadas e Com alerta: os contadores da faixa de cima da lista (só com contagem)
+  const contadores = <ContadoresObras atrasadas={atrasadas} comAlerta={alertas.size} />;
+  // A faixa fora da tabela (celular, lista vazia) só existe com algum contador à vista
+  const temContador = atrasadas > 0 || alertas.size > 0 || sp.atrasadas === "1" || soComAlerta;
+
   return (
     <ListaUrl chave="projetos" paramBusca="busca" qAtual={f.busca}>
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><Building2 className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-          <h1 className="page-title">Obras</h1>
-        </div>
-        {podeCriar && <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto"><NovoProjetoBotao usuarios={usuarios} /></div>}
-      </div>
+    <div className="space-y-3">
+      <TopoListaObras
+        total={total} podeCriar={podeCriar} usuarios={usuarios}
+        situacoes={[{ value: "ANDAMENTO", label: ROTULO_EM_ANDAMENTO }, ...SITUACOES.map((s) => ({ value: s, label: LABEL_SITUACAO[s] }))]}
+      />
 
       <div className="card overflow-hidden">
-        <div className="p-4 border-b border-surface-border bg-surface-alt/40">
-          {/* PRJ-05: busca, os rápidos com a contagem e o resto em "Mais filtros" */}
-          <BarraProjetos
-            situacoes={[{ value: "ANDAMENTO", label: ROTULO_EM_ANDAMENTO }, ...SITUACOES.map((s) => ({ value: s, label: LABEL_SITUACAO[s] }))]}
-            responsaveis={usuarios.map((u) => ({ value: u.id, label: u.nome }))} atrasadas={atrasadas} comAlerta={alertas.size}
-          />
-        </div>
-
         <ConteudoUrl>
-        {projetos.length === 0 ? (
+        {projetos.length === 0 ? (<>
+          {temContador && <BarraDaLista esquerda={contadores} />}
           <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
             <p className="text-sm font-medium text-ink">Nenhuma obra encontrada</p>
             <p className="text-xs text-ink-muted">{mensagemListaVazia(f, podeCriar, outrosFiltros)}</p>
@@ -138,8 +134,9 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
             {/* PRJ-04: sem filtro e sem obra, o botão de criar no próprio vazio */}
             {podeCriar && !filtrouProjetos(f, outrosFiltros) && <NovoProjetoBotao usuarios={usuarios} />}
           </div>
-        ) : (
+        </>) : (
         <>
+        {temContador && <BarraDaLista esquerda={contadores} className="md:hidden" />}
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {projetos.map((p) => (
             <li key={p.id} data-projeto-card={p.id} className={cn("p-4 space-y-1.5", !p.ativo && "opacity-60")}>
@@ -167,7 +164,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
         </ul>
         <TabelaProUrl
           tela="projetos" padrao="prazo" atributos={{ "data-tabela-projetos": true }}
-          barra={<span>{total === 1 ? "1 obra" : `${total} obras`}</span>}
+          barra={contadores}
           colunas={[
             { id: "numero", titulo: "Número", ordenar: "numero", largura: 96 },
             { id: "titulo", titulo: "Título", ordenar: "titulo", obrigatoria: true, minimo: 220 },
