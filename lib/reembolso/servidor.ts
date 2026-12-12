@@ -25,6 +25,27 @@ import {
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import type { ComprovantePronto } from "@/lib/financeiro/despesa-campo-conta-server";
+
+/**
+ * O comprovante da despesa na conta do REEMBOLSO (decisão do dono do produto, regra 2): um anexo por despesa, com o
+ * MESMO arquivo do cupom (nada é copiado: o armazenamento nunca apaga o que é referenciado). O nome leva o id da
+ * despesa, para o anexo acompanhar a despesa quando ela sai do grupo (antecipar).
+ */
+const prefixoComprovante = (despesaId: string) => `comprovante-despesa-${despesaId}.`;
+async function anexarComprovante(tx: Prisma.TransactionClient, p: { empresaId: string; contaId: string; despesaId: string; usuarioId?: string | null; comprovante: ComprovantePronto }) {
+  const ext = p.comprovante.nome.split(".").pop() || "jpg";
+  // Reaprovar (ou a fila reenviar) nunca anexa duas vezes
+  const ja = await tx.contaPagarAnexo.count({ where: { contaPagarId: p.contaId, nome: { startsWith: prefixoComprovante(p.despesaId) } } });
+  if (ja) return;
+  await tx.contaPagarAnexo.create({
+    data: { empresaId: p.empresaId, contaPagarId: p.contaId, ...p.comprovante, nome: `${prefixoComprovante(p.despesaId)}${ext}`, criadoPorId: p.usuarioId ?? null },
+    select: { id: true },
+  });
+}
+/** A despesa saiu de uma conta para outra (antecipar): o comprovante dela vai junto */
+const moverComprovante = (tx: Prisma.TransactionClient, despesaId: string, de: string, para: string) =>
+  tx.contaPagarAnexo.updateMany({ where: { contaPagarId: de, nome: { startsWith: prefixoComprovante(despesaId) } }, data: { contaPagarId: para } });
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
@@ -205,6 +226,8 @@ export interface ReembolsoDaAprovacao { contaPagarId: string; numero: string; di
 export async function ligarAoReembolso(tx: Prisma.TransactionClient, p: {
   empresaId: string; despesaId: string; tecnicoId: string; categoria: CategoriaDespesa; categoriaEscolhida?: string | null;
   antecipar?: { dia: string; motivo: string; usuarioId: string } | null; hoje?: string;
+  /** O comprovante da despesa (lido fora da transação), anexado à conta do reembolso */
+  comprovante?: ComprovantePronto | null; usuarioId?: string | null;
 }): Promise<ReembolsoDaAprovacao> {
   await travarColaborador(tx, p.empresaId, p.tecnicoId);
   const cfg = await configDaEmpresa(p.empresaId, tx);
@@ -228,6 +251,7 @@ export async function ligarAoReembolso(tx: Prisma.TransactionClient, p: {
     data: { reembolsoContaId: conta.id, ...(p.antecipar && { antecipadaEm: new Date(), antecipadaPorId: p.antecipar.usuarioId, antecipacaoMotivo: p.antecipar.motivo }) },
   });
   if (p.antecipar) await trilhaAntecipacao(tx, p.empresaId, p.despesaId, p.antecipar);
+  if (p.comprovante) await anexarComprovante(tx, { empresaId: p.empresaId, contaId: conta.id, despesaId: p.despesaId, usuarioId: p.usuarioId ?? p.antecipar?.usuarioId, comprovante: p.comprovante });
   await refazerConta(tx, p.empresaId, conta.id, t.nome);
   const destino = destinoDoColaborador(t, cfg.formaPagamento);
   return { contaPagarId: conta.id, numero: conta.numero, dia, tipo, semDadosPagamento: !destino, destino: resumoDestino(destino) };
@@ -271,6 +295,7 @@ export async function anteciparReembolso(empresaId: string, despesaId: string, u
     }
     const nova = await novaConta(tx, empresaId, t, { tipo: "ANTECIPADO", dia: a.dia, categoriaId: await categoriaDaDespesa(tx, empresaId, d.categoria as CategoriaDespesa), cfg });
     await tx.despesaCampo.update({ where: { id: despesaId }, data: { reembolsoContaId: nova.id, ...marca } });
+    await moverComprovante(tx, despesaId, conta.id, nova.id);
     await trilhaAntecipacao(tx, empresaId, despesaId, { ...a, usuarioId });
     await refazerConta(tx, empresaId, nova.id, t.nome);
     await refazerConta(tx, empresaId, conta.id, t.nome);
