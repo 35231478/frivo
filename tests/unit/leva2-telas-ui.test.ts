@@ -84,10 +84,10 @@ describe("2. estoque: sem estoque não é OK", () => {
     expect(renderToStaticMarkup(createElement(SaldoQtd, { saldo: 12, unidade: "un", situacao: "ok" }))).toContain("text-ink");
   });
 
-  it("a lista filtra por Sem estoque, e o aviso do topo vem da regra (uma frase por situação)", async () => {
+  it("a lista filtra por Sem estoque, e os contadores da faixa vêm da contagem de alertas (um por situação)", async () => {
     const { FILTROS_SITUACAO } = await import("@/lib/estoque/servidor");
     expect(FILTROS_SITUACAO).toEqual({ zerado: "Sem estoque", abaixo: "Abaixo do mínimo", negativo: "Saldo negativo" });
-    expect(fonte("app/(dashboard)/estoque/page.tsx")).toContain("const avisos = avisosEstoque(alertas);");
+    expect(fonte("app/(dashboard)/estoque/page.tsx")).toContain("<ContadoresEstoque negativo={alertas.negativo} semEstoque={alertas.semEstoque} abaixo={alertas.abaixo} />");
   });
 });
 

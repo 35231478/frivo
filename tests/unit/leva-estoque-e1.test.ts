@@ -539,10 +539,12 @@ describe("complemento da E1", () => {
     expect(h).toContain('data-tipo-mov="SAIDA"');
   });
 
-  it("lista no padrão da casa: barra de filtros + TabelaPro; linha negativa em vermelho; cartões no celular", async () => {
+  it("lista no padrão da casa: cabeçalho de lista (busca, Filtros) + TabelaPro; linha negativa em vermelho; cartões no celular", async () => {
     await mov("p2", "SAIDA", 1);
     const h = await lista();
-    expect(h).toContain("data-barra-filtros");
+    expect(h).toContain("data-cabecalho-lista");
+    expect(h).toContain("data-busca-lista");
+    expect(h).toContain("data-abrir-filtros");
     expect(h).toContain("data-tabela-estoque");
     expect(h).toContain("data-tabela-planilha");
     expect(h).toMatch(/data-linha="p2"[^>]*data-situacao-linha="negativo"/);
@@ -580,7 +582,7 @@ const extrato = (id: string, qs = "") => html(() => import("@/app/(dashboard)/es
 const attrs = (h: string, a: string) => [...h.matchAll(new RegExp(`${a}="([^"]+)"`, "g"))].map((m) => m[1]);
 
 describe("telas", () => {
-  it("lista: saldo com destaque (negativo/mínimo), aviso no topo com contadores, Lançar só para quem gerencia", async () => {
+  it("lista: saldo com destaque (negativo/mínimo), contadores na faixa da tabela, Lançar só para quem gerencia", async () => {
     await mov("p1", "ENTRADA", 8);
     await mov("p2", "SAIDA", 1.5);
     const h = await lista();
@@ -590,10 +592,10 @@ describe("telas", () => {
     expect(h).toMatch(/data-saldo="0" class="[^"]*text-atrasado(?!-)/); // saldo zero: sem estoque, em vermelho
     expect(h).toContain(">Sem estoque<");
     expect(h).not.toContain(">OK<");
-    expect(h).toMatch(/data-alerta="negativo"[^>]*>1 produto com saldo negativo</);
-    expect(h).toMatch(/data-alerta="zerado"[^>]*>1 produto sem estoque</);
-    expect(h).toContain('href="/estoque?situacao=zerado"');
-    expect(h).toContain('href="/estoque?situacao=negativo"');
+    // o antigo aviso do topo: um contador por situação com produto (o clique liga ?situacao=, como o link de antes)
+    expect(h).toMatch(/data-contador="negativo"[^>]*>.*?>1<\/span>Saldo negativo</);
+    expect(h).toMatch(/data-contador="zerado"[^>]*>.*?>1<\/span>Sem estoque</);
+    expect(h).not.toContain('data-contador="abaixo"');
     expect(attrs(h, "data-lancar")).toEqual(["p3", "p2", "p1", "p3", "p2", "p1"]); // cartões + tabela
     expect(h).toContain('href="/estoque/p1"');
     logar(so({ visualizar: true }));
@@ -605,7 +607,7 @@ describe("telas", () => {
   it("lista: sem alerta não mostra o aviso; vazio com busca mostra a mensagem", async () => {
     // sem alerta = todos com saldo e acima do mínimo (saldo 0 agora é "Sem estoque" e avisa)
     T("produto").forEach((p) => { p.estoqueMinimo = null; p.saldo = 4; });
-    expect(await lista()).not.toContain("data-alertas");
+    expect(await lista()).not.toContain("data-contador=");
     const v = await lista("busca=zzz");
     expect(v).toContain("data-lista-vazia");
     expect(v).toContain("Nada combina com “zzz”");

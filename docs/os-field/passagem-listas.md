@@ -49,10 +49,11 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 2 | Clientes | Na master (#814) |
 | 3 | Colaboradores | Na master (#815) |
 | 4 | Ordens de serviço | Na master (#816) |
-| 5 | Atividades | Aberto (#819, branch `claude/listas-atividades`) |
-| 6 | Orçamentos | Aberto (#820, branch `claude/listas-orcamentos`, saiu da master) |
-| 7 | Contratos (e Reajustes) | Falta |
-| 8 | Estoque: Saldos e extrato, Notas de compra, A separar, A devolver, Contagens; Pedidos de compra | Falta |
+| 5 | Atividades | Na master (#819) |
+| 6 | Orçamentos | Na master (#820) |
+| 7 | Contratos (e Reajustes) | Aberto (#821, branch `claude/listas-contratos`, saiu da master) |
+| 8a | Estoque: Saldos | Aberto (#822, branch `claude/listas-estoque`, saiu da master; não toca arquivo do #821) |
+| 8b | Estoque: Notas de compra, A separar, A devolver, Contagens; Pedidos de compra | Falta (levantamento abaixo). O extrato do produto (`/estoque/[produtoId]`) fica: é página do produto, não lista com esse alto |
 | 9 | Veículos | Na master (#817) |
 | 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Falta |
 | 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Obras na master (#818); o resto falta |
@@ -71,8 +72,12 @@ Ordem sugerida: as listas de uso diário primeiro (2 a 7), depois o resto.
 | Ordens de serviço | `components/ordens/ordens-lista-client.tsx` | Busca, `BarraFiltros` e gaveta, Colunas no alto, Atualizar. Feito no PR 4: o período e os filtros rápidos (Aguardando pedido, Sem agendamento, as filas das Pendências) na faixa da tabela, como contadores; ligados, viram etiqueta. Exportar no Mais ações |
 | Atividades | `components/atividades/atividades-lista-client.tsx` | Gaveta de filtros, Colunas no alto. Feito no PR 5: a busca do cabeçalho é o número da OS (o antigo filtro Identificador, mesmo `numero`); Ver hoje na faixa da tabela (vira etiqueta); Exportar e Otimizador de rotas no Mais ações (`OtimizadorRotas` agora é só a gaveta, aberta pelo menu) |
 | Orçamentos | `components/orcamento/topo-lista-orcamentos.tsx` e `app/(dashboard)/orcamentos/page.tsx` | Período em cartões, painel de totais, chips de filtro (Situações, Moeda, Cliente, Criado por, Marcadores, Contratante), Colunas no alto. Feito no #820: os seis chips viram listas de marcar no painel Filtros; os cartões do funil viram contadores com R$ na faixa da tabela (`FaixaOrcamentos`, com o período); Vistorias e orçamentos desce para baixo da lista; `Contador` ganhou `dica` (title) |
-| Contratos | `components/contratos/contratos-lista-client.tsx` (278 linhas) e `app/(dashboard)/contratos/page.tsx` | Levantado (não começado): título com ⓘ (AJUDA), Relatório (link `/contratos/relatorio`) e Novo contrato (`data-novo-contrato`, só com contratos › criar); 5 cartões de resumo (Contratos ativos, Valor mensal total, Valor anual total, Vencendo em N dias, Vencidos); faixa de filtros com busca (sugestões), Status (select, com VENCENDO/VENCIDO), Frequência, "Mais filtros" (vigência início de/até, valor mensal de/até com espera de 600 ms, Cliente) e `FiltroCanceladosUrl`; linha "N contratos" + "Limpar filtros"; a barra da TabelaPro já mostra filtrados, R$/mês e R$/ano. Plano: cabeçalho padrão (Relatório e Reajustes a aplicar no Mais ações), todos os filtros no painel com etiquetas, Ativos/Vencendo/Vencidos como contadores (Ativos principal; Vencendo e Vencidos ligam `status=VENCENDO`/`VENCIDO`), os totais R$/mês e R$/ano continuam na barra da tabela. Testes que leem a tela: padronizacao-leva6a(-ui), decisoes-contratos(-ui/-pg), visualizar-editar-ui, despoluicao-onda2, contrato-renovacao-pg |
-| Estoque | `components/estoque/estoque-barra.tsx` e as páginas de `app/(dashboard)/estoque/` | `BarraFiltros` com `BuscaUrl` |
+| Contratos | `components/contratos/contratos-lista-client.tsx` e `components/contratos/reajustes-view.tsx` | Feito no #821: Relatório de manutenções e Reajustes a aplicar (só quem edita contrato) no Mais ações; Status, Frequência, Cliente, Início da vigência, Valor da cobrança e Cancelados no painel (`filtrosContratos`); os 5 cartões viram contadores na faixa: Ativos sempre (R$/mês no rótulo, R$/ano no title; liga o status novo `ATIVOS` = Ativo e Em renovação, em `whereContratos`), Vencendo e Vencidos; as somas filtradas seguem na faixa (`data-somas-filtradas`). Reajustes: os 3 cartões viram contadores que filtram no navegador (etiqueta "Situação: …"), Ver contratos no Mais ações |
+| Estoque › Saldos | `components/estoque/estoque-barra.tsx` (`TopoListaEstoque`, `ContadoresEstoque`) e `app/(dashboard)/estoque/page.tsx` | Feito no #822: Situação, Uso e Inativos no painel; Importar planilha no Mais ações (Notas de compra também, para quem não lança); o primário Importar NF de compra só para quem lança; o aviso amarelo vira contadores (Saldo negativo, Sem estoque, Abaixo do mínimo) que ligam `situacao`. `avisosEstoque` (lib/estoque/regras) ficou só com o teste dela |
+| Estoque › Notas de compra | `app/(dashboard)/estoque/notas/page.tsx` e `NotasLista` | Levantado: link Voltar (Estoque ou Contas a pagar com `?de=`), título com ⓘ e total, `ImportarNota` (o campo do XML) logo abaixo, o atalho `?semObra=1` como etiqueta caseira (link com ×), o período dentro da `NotasLista`. Plano: cabeçalho padrão; Importar nota como primário (abre o que hoje é o `ImportarNota`, sem mudar o fluxo); `semObra` vira etiqueta (`extras`) |
+| Estoque › A separar / A devolver | `app/(dashboard)/estoque/separacao/page.tsx`, `.../devolucao/page.tsx` | Levantado: Voltar, título, total (`data-total-fila`) e Dica soltos; filas sem busca nem filtro (lista inteira, TabelaPro com cartões). Plano: só `CabecalhoLista` (título, ajuda, total), sem Filtros nem Mais ações; testes em `padronizacao-leva7a` (as filas) |
+| Estoque › Contagens | `app/(dashboard)/estoque/contagens/page.tsx` | Levantado: Voltar (`voltar`), título e `NovaContagem` (gestor). Plano: `CabecalhoLista` com `NovaContagem` no lugar do Novo (ela já é botão + gaveta) |
+| Pedidos de compra | `app/(dashboard)/compras/pedidos/page.tsx` | Levantado: título com ⓘ, Novo pedido avulso (`data-novo-avulso`), busca e três `FiltroSelectUrl` (status, origem, comprador) na linha. Plano: o mesmo do Estoque (componente cliente do alto em `components/compras/`, filtros no painel com etiquetas) |
 | Veículos | `app/(dashboard)/veiculos/veiculos-lista-client.tsx` | O mesmo desenho antigo de Equipamentos (chips, busca em linha própria, Importar, troca de visão) |
 | QR Codes | `app/(dashboard)/qrcodes/qrcodes-client.tsx` | Busca filtrada no navegador |
 | PMOC, Obras, Pedidos de compra, Leads | as `page.tsx` de cada uma | `BuscaUrl` montada no servidor |
@@ -82,7 +87,7 @@ Os testes que olham o alto de cada lista estão em `tests/unit` (procure o nome 
 
 ## Prints
 
-`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3), `prints/listas-ordens-*` (PR 4), `prints/listas-veiculos-*` (#817), `prints/listas-obras-*` (#818), `prints/listas-atividades-*` (#819), `prints/listas-orcamentos-*` (#820). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
+`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3), `prints/listas-ordens-*` (PR 4), `prints/listas-veiculos-*` (#817), `prints/listas-obras-*` (#818), `prints/listas-atividades-*` (#819), `prints/listas-orcamentos-*` (#820), `prints/listas-contratos-*` e `prints/listas-reajustes-*` (#821), `prints/listas-estoque-*` (#822). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
 ações, o Novo aberto, o painel Filtros e a lista com três filtros em etiquetas. Tudo em 1366, dados fictícios.
 
 ## Para rodar e tirar os prints
@@ -90,3 +95,16 @@ ações, o Novo aberto, o painel Filtros e a lista com três filtros em etiqueta
 Postgres local `frivo_qa`, `npx prisma db push`, seed `npx vite-node --config vitest.config.ts scripts/vendas/seed-demo.ts`
 (login marina@polarclima.exemplo / demo-prints-polar), `next dev -p 3100` com `AUTH_SECRET`, `AUTH_TRUST_HOST=true` e
 `NEXTAUTH_URL=http://localhost:3100`. No Playwright, espere uns segundos depois do "load".
+
+Notas da sessão do #821/#822:
+- A suíte inteira leva horas em 4 núcleos (o CI a divide em 6 shards). Rode os arquivos que tocam a tela
+  (`grep -rlE "<arquivo do alto>|cabecalho-lista|filtros-lista" tests/unit`) com `PG_TESTE_URL` e deixe o resto para o CI.
+- Postgres local: `service postgresql start`; se os testes `-pg` derem "out of shared memory", suba
+  `max_locks_per_transaction` (`ALTER SYSTEM SET max_locks_per_transaction = 1024` e reinicie).
+- Duas listas em paralelo: `git worktree add` saindo da master, com `node_modules` em link simbólico. Para o print
+  "depois", copie os arquivos da outra branch para o checkout onde roda o `next dev` (`git checkout <branch> -- <arquivos>`)
+  e devolva com `git checkout HEAD -- <arquivos>`.
+- No Playwright: os contadores existem duas vezes (faixa do celular e faixa da tabela), use `:visible`; o checkbox de
+  filtro é controlado pela URL (clique em vez de `check`); digite na busca (`keyboard.type`), o `fill` às vezes não dispara.
+- O seed não tem reajuste nem alerta de estoque: para os prints, no `frivo_qa` liguei `reajuste_ativo` com
+  `PERCENTUAL_FIXO` 5% em CT-38 a CT-42 e mexi no `estoque_minimo`/`saldo` de três produtos.

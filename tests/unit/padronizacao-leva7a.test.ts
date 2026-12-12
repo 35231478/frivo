@@ -46,10 +46,10 @@ describe("o ⓘ e o vocabulário", () => {
   });
 
   it("o botão do topo não promete importar NF para quem não lança", () => {
-    const src = ler(ESTOQUE);
-    expect(src).toMatch(/podeLancar \? "Importar NF de compra" : "Notas de compra"/);
-    // e nem se veste de ação principal nesse caso
-    expect(src).toMatch(/podeLancar\s*\n?\s*\?\s*"bg-primary-500/);
+    const src = ler("components/estoque/estoque-barra.tsx");
+    // quem lança: o primário "Importar NF de compra"; quem não lança: "Notas de compra" no Mais ações, sem primário
+    expect(src).toMatch(/novo=\{podeLancar \? \(\s*<Link href="\/estoque\/notas" data-ir-notas title="Importar NF de compra" className="btn-primary/);
+    expect(src).toMatch(/\.\.\.\(!podeLancar \? \[\{ id: "notas", rotulo: "Notas de compra"/);
   });
 });
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, FileUp, Package, ScrollText } from "lucide-react";
+import { ScrollText } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
@@ -9,15 +9,14 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { contarAlertas, FILTROS_SITUACAO, listarEstoque } from "@/lib/estoque/servidor";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { LancarEstoque } from "@/components/estoque/lancar-estoque";
-import { BarraEstoque } from "@/components/estoque/estoque-barra";
+import { ContadoresEstoque, TopoListaEstoque } from "@/components/estoque/estoque-barra";
 import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
-import { avisosEstoque } from "@/lib/estoque/regras";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { Dica } from "@/components/ui/dica";
 import { LABEL_USO, USOS } from "@/lib/estoque/categoria";
-import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
+import { BarraDaLista } from "@/components/listagem/filtros-lista";
 
 export const metadata: Metadata = { title: "Estoque" };
 
@@ -27,7 +26,7 @@ const DICA_LOCAL = "Onde o produto fica guardado (cadastro do produto ou planilh
 /** Custo por unidade: 2 casas na célula; as 4 do custo no hover */
 const custo4 = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-const AJUDA = "O saldo de cada produto que controla estoque: a soma dos movimentos (entrada, saída, ajuste e contagem), que ficam no extrato do produto. Quem gerencia lança movimento aqui mesmo; nenhum movimento é apagado: corrigir é lançar ajuste, e o extrato guarda os dois. Sem estoque (saldo zero), abaixo do mínimo (saldo até o mínimo cadastrado) e saldo negativo aparecem destacados e no aviso de cima.";
+const AJUDA = "O saldo de cada produto que controla estoque: a soma dos movimentos (entrada, saída, ajuste e contagem), que ficam no extrato do produto. Quem gerencia lança movimento aqui mesmo; nenhum movimento é apagado: corrigir é lançar ajuste, e o extrato guarda os dois. Sem estoque (saldo zero), abaixo do mínimo (saldo até o mínimo cadastrado) e saldo negativo aparecem destacados e contados na faixa da lista.";
 
 /**
  * Estoque (padrão da casa: barra de busca/filtros + TabelaPro): o saldo de cada produto que
@@ -43,7 +42,6 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
   // Custo médio: só para quem pode ver custo de compra (para os outros a coluna nem existe e o dado nem é calculado)
   const veCusto = usuarioVeCustoDeCompra(u);
   const [lista, alertas] = await Promise.all([listarEstoque(u.empresaId, sp, { comCusto: veCusto }), contarAlertas(u.empresaId)]);
-  const avisos = avisosEstoque(alertas);
   const { itens, total, pagina, porPagina, busca } = lista;
   /**
    * ANOTAÇÕES 02/12: uma informação por coluna. Visíveis por padrão: Cód., Produto, Categoria, Un., Saldo, Custo médio,
@@ -67,52 +65,21 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
     { id: "acoes", titulo: "Ações", fixa: true, largura: podeLancar ? 176 : 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
   ];
   const vazio = <span className="text-ink-subtle">—</span>;
+  const contadores = <ContadoresEstoque negativo={alertas.negativo} semEstoque={alertas.semEstoque} abaixo={alertas.abaixo} />;
 
   return (
     <ListaUrl chave="estoque" paramBusca="busca" qAtual={busca}>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-surface-alt rounded-lg"><Package className="w-5 h-5 text-ink-muted" /></div>
-            <h1 className="page-title flex items-center gap-1.5">Estoque <Dica texto={AJUDA} rotulo="Estoque" lado="direita" /></h1>
-            <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
-          </div>
-          <div className="flex items-center gap-2">
-          {podeLancar && <ImportarPlanilha entidade="estoque" />}
-          <Link
-            href="/estoque/notas" data-ir-notas
-            className={cn(
-              "inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold",
-              podeLancar
-                ? "bg-primary-500 hover:bg-primary-600 text-white shadow-sm"
-                : "border border-surface-border bg-white text-ink hover:bg-surface-alt",
-            )}
-          >
-            <FileUp className="w-4 h-4" /> {podeLancar ? "Importar NF de compra" : "Notas de compra"}
-          </Link>
-          </div>
-        </div>
-
-        {/* Barra enxuta (padrão da casa): busca por produto + "Mais filtros" (situação, uso, inativos) */}
-        <BarraEstoque situacoes={Object.entries(FILTROS_SITUACAO).map(([value, label]) => ({ value, label }))} usos={USOS.map((value) => ({ value, label: LABEL_USO[value] }))} />
-
-        {/* Aviso no topo: quantos sem estoque, abaixo do mínimo e negativos — cada frase filtra a lista */}
-        {avisos.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-card border border-atencao/20 bg-atencao-claro px-4 py-3 text-sm" data-alertas>
-            <AlertTriangle className="w-4 h-4 text-atencao-texto shrink-0" />
-            {avisos.map((a, i) => (
-              <span key={a.situacao} className="inline-flex items-center gap-2">
-                {i > 0 && <span className="text-atencao-texto">·</span>}
-                <Link href={a.href} className={cn("font-semibold hover:underline", a.situacao === "abaixo" ? "text-atencao-texto" : "text-atrasado-texto")} data-alerta={a.situacao}>
-                  {a.texto}
-                </Link>
-              </span>
-            ))}
-          </div>
-        )}
+      <div className="space-y-3">
+        <TopoListaEstoque
+          total={total} podeLancar={podeLancar} ajuda={<Dica texto={AJUDA} rotulo="Estoque" lado="direita" />}
+          situacoes={Object.entries(FILTROS_SITUACAO).map(([value, label]) => ({ value, label }))}
+          usos={USOS.map((value) => ({ value, label: LABEL_USO[value] }))}
+        />
 
         <div className="card overflow-hidden">
           <ConteudoUrl>
+            {/* Os contadores (o antigo aviso do topo) na faixa de cima: no celular e na lista vazia numa faixa própria */}
+            <BarraDaLista esquerda={contadores} className={itens.length ? "md:hidden" : undefined} />
             {itens.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
                 <p className="text-sm font-medium text-ink">Nenhum produto encontrado</p>
@@ -150,7 +117,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                 {/* Desktop: a tabela profissional (colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
                 <div data-tabela-estoque>
                   <TabelaProUrl
-                    tela="estoque-saldos" padrao="nome"
+                    tela="estoque-saldos" padrao="nome" barra={contadores}
                     colunas={colunas}
                     linhas={itens.map((p) => ({
                       id: p.id,

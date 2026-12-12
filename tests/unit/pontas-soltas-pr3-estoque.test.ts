@@ -76,7 +76,7 @@ vi.mock("@/components/compras/pedido-da-nota", () => ({ PedidoDaNota: () => null
 vi.mock("@/components/compras/descartar-nota", () => ({ DescartarNota: () => null }));
 vi.mock("@/components/projetos/obra-da-nota", () => ({ ObraDaNota: () => null }));
 vi.mock("@/components/estoque/lancar-estoque", () => ({ LancarEstoque: () => null }));
-vi.mock("@/components/estoque/estoque-barra", () => ({ BarraEstoque: () => null }));
+vi.mock("@/components/estoque/estoque-barra", () => ({ TopoListaEstoque: () => null, ContadoresEstoque: () => null }));
 vi.mock("@/components/estoque/situacao", () => ({ SaldoQtd: () => null, SeloSituacao: () => null }));
 vi.mock("@/components/importacao/importar-planilha", () => ({ ImportarPlanilha: () => null }));
 vi.mock("@/components/listagem/lista-url", async () => {
