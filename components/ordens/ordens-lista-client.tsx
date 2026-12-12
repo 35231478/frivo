@@ -78,6 +78,8 @@ interface Opcoes {
 }
 
 /** Os marcadores (etiquetas) da OS: a cor e o nome; mais de dois, os dois primeiros e "+N" (todos no título) */
+const rotuloAtendimento = (v: string) => ROTULO_FILTRO_ATENDIMENTO[v as keyof typeof ROTULO_FILTRO_ATENDIMENTO] ?? v;
+
 function MarcadoresDaOs({ marcadores }: { marcadores: { nome: string; cor: string }[] }) {
   if (!marcadores.length) return <span className={PLANILHA.apagado}>—</span>;
   const [a, b, ...resto] = marcadores;
@@ -340,7 +342,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             </select>
           ) },
           // O que o contrato prometeu ao cliente (comparecer / resolver) — outro prazo, outro filtro
-          { id: "atendimento", label: "Prazo de atendimento", params: ["atendimento"], etiqueta: () => `Prazo de atendimento: ${ROTULO_FILTRO_ATENDIMENTO[get("atendimento") as keyof typeof ROTULO_FILTRO_ATENDIMENTO] ?? get("atendimento")}`, render: () => (
+          { id: "atendimento", label: "Prazo de atendimento", params: ["atendimento"], etiqueta: () => `Prazo de atendimento: ${rotuloAtendimento(get("atendimento"))}`, render: () => (
             <select value={get("atendimento")} onChange={(e) => setParams({ atendimento: e.target.value || null })} className={inputFiltro(get("atendimento"))} aria-label="Prazo de atendimento">
               <option value="">Todos</option>
               {ALERTAS_ATENDIMENTO.map((f) => <option key={f} value={f}>{ROTULO_FILTRO_ATENDIMENTO[f]}</option>)}
