@@ -319,6 +319,20 @@ const TELAS = {
       await page.locator("[data-confirmar-estorno]").check().catch(() => {});
       await page.waitForTimeout(600);
     } }],
+  // O escritório exclui a despesa (regra 3): na gaveta, o Excluir abre a janela com o efeito e o aviso do estorno.
+  // Antes do PR não havia o Excluir: o print mostra a gaveta. Só abre a janela (a demonstração não muda).
+  "despesa-excluir": [{ nome: "despesa-excluir", rota: "/financeiro/despesas-campo?situacao=APROVADA", larguras: [1366],
+    antes: async (page) => {
+      await page.locator("[data-despesa-campo=prt-desp-1] [data-ver-detalhes]").click({ timeout: 120_000 });
+      await page.waitForTimeout(1200);
+      const botao = page.locator("[data-gaveta-excluir]");
+      if (!(await botao.count())) return;
+      await botao.click();
+      await page.locator("[data-excluir-efeito], [data-excluir-falhou]").first().waitFor({ timeout: 120_000 }).catch(() => {});
+      await page.locator("[data-motivo-excluir]").fill("Lançada na OS errada");
+      await page.locator("[data-confirmar-estorno]").check().catch(() => {});
+      await page.waitForTimeout(600);
+    } }],
   // "Quem pagou" na OS: Empresa (com a conta ou o cartão) ou Técnico (reembolso), na OS-1180 dos dados fictícios
   "os-quem-pagou": [{ nome: "os-quem-pagou", rota: "/ordens/cmxj8na1200ga7d36s40orso2?aba=despesas", larguras: [1366],
     antes: async (page) => {

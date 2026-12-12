@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  avisoDoEstorno, detalheDoDesfazer, efeitoDoDesfazer, motivoDesaprovarValido, precisaConfirmarEstorno, type ImpactoDesfazer,
+  avisoDoEstorno, detalheDoDesfazer, detalheDoExcluir, efeitoDoDesfazer, motivoDesaprovarValido, precisaConfirmarEstorno, PREFIXO_EXCLUIDA_ESCRITORIO,
+  type ImpactoDesfazer,
 } from "@/lib/execucao/desfazer-despesa";
 
 const conta = (x: Partial<NonNullable<ImpactoDesfazer["conta"]>> = {}) => ({ id: "cp1", numero: "CP-12", valorPago: 0, onde: "Inter PJ", cartao: false, ...x });
@@ -39,6 +40,15 @@ describe("desaprovar: o que acontece com a conta", () => {
     expect(avisoDoEstorno(i)).toBeNull();
     expect(efeitoDoDesfazer(i)).toBe("A despesa volta para \"A aprovar\". Ela não tem conta a pagar ligada.");
     expect(detalheDoDesfazer(i, "Valor errado")).toBe("Aprovação desfeita: Valor errado.");
+  });
+
+  it("excluir (pelo escritório): a despesa sai do custo da OS; a trilha começa com o prefixo e diz o que ela era", () => {
+    expect(efeitoDoDesfazer(I({ pagamento: "EMPRESA", conta: conta({ valorPago: 10 }) }), "excluir")).toBe("A conta a pagar nº CP-12 é cancelada e a despesa é excluída (sai do custo da OS).");
+    expect(efeitoDoDesfazer(I({ outras: { quantas: 1, valor: 45 } }), "excluir")).toBe("A despesa sai da conta a pagar nº CP-12 do reembolso, que fica com a outra despesa (R$ 45,00), e é excluída (sai do custo da OS).");
+    expect(efeitoDoDesfazer(I({ conta: null }), "excluir")).toBe("A despesa é excluída (sai do custo da OS). Ela não tem conta a pagar ligada.");
+    const era = "Pedágio · R$ 9,90 · 10/12/2026 · Cartão da empresa";
+    expect(detalheDoExcluir(null, "Teste", era)).toBe(`${PREFIXO_EXCLUIDA_ESCRITORIO}Teste. Era: ${era}.`);
+    expect(detalheDoExcluir(I({ pagamento: "EMPRESA", conta: conta({ valorPago: 9.9 }) }), "OS errada.", era)).toBe(`Excluída pelo escritório: OS errada. Era: ${era}. Conta a pagar nº CP-12 cancelada (pagamento de R$ 9,90 estornado).`);
   });
 
   it("a trilha: o motivo e o que aconteceu com a conta; o motivo precisa de 3 letras", () => {

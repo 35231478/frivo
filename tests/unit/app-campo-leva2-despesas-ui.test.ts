@@ -536,8 +536,8 @@ describe("D7: o escritório vê a trilha", () => {
     vi.stubGlobal("fetch", vi.fn(async (u: string) => (u.includes("status=EXCLUIDAS")
       ? json({ despesas: [], excluidas: [{ id: "dx", colaborador: "João Silva", em: "2026-11-12T13:00:00.000Z", detalhes: "Pedágio · R$ 12,50 · 10/11/2026 · Cartão ou dinheiro da empresa" }] })
       : json(u.includes("categorias") ? CATS : { despesas: lista }))));
-    // FIN-90: "Excluídas pelo colaborador" é o filtro rápido ao lado de "Mais filtros", com a quantidade
-    expect(texto($('[data-filtro-rapido="situacao"]'))).toBe("Excluídas pelo colaborador1");
+    // FIN-90: "Excluídas" é o filtro rápido ao lado de "Mais filtros", com a quantidade (as do app e as do escritório)
+    expect(texto($('[data-filtro-rapido="situacao"]'))).toBe("Excluídas1");
     await clicar($('[data-filtro-rapido="situacao"]'));
     await esperarAte(() => !!$("[data-despesa-excluida]"), "excluídas");
     expect(texto($("[data-despesa-excluida=dx]"))).toContain("Pedágio · R$ 12,50 · 10/11/2026");

@@ -33,14 +33,20 @@ const moeda = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDi
 
 export const precisaConfirmarEstorno = (i: ImpactoDesfazer) => !!i.conta && i.conta.valorPago > 0;
 
+/** Desaprovar: a despesa volta para "A aprovar". Excluir: ela sai de vez (do custo da OS e da lista). */
+export type AcaoDesfazer = "desaprovar" | "excluir";
+
 /** O que acontece com a conta, numa frase (o rodapé da confirmação) */
-export function efeitoDoDesfazer(i: ImpactoDesfazer): string {
-  if (!i.conta) return "A despesa volta para \"A aprovar\". Ela não tem conta a pagar ligada.";
+export function efeitoDoDesfazer(i: ImpactoDesfazer, acao: AcaoDesfazer = "desaprovar"): string {
+  const fim = acao === "excluir" ? "a despesa é excluída (sai do custo da OS)" : "a despesa volta para \"A aprovar\"";
+  if (!i.conta) return acao === "excluir" ? "A despesa é excluída (sai do custo da OS). Ela não tem conta a pagar ligada." : "A despesa volta para \"A aprovar\". Ela não tem conta a pagar ligada.";
   const n = `A conta a pagar nº ${i.conta.numero}`;
-  if (i.pagamento === "EMPRESA") return `${n} é cancelada e a despesa volta para "A aprovar".`;
-  if (!i.outras.quantas) return `${n} do reembolso é cancelada e a despesa volta para "A aprovar".`;
+  if (i.pagamento === "EMPRESA") return `${n} é cancelada e ${fim}.`;
+  if (!i.outras.quantas) return `${n} do reembolso é cancelada e ${fim}.`;
   const outras = i.outras.quantas === 1 ? "a outra despesa" : `as outras ${i.outras.quantas} despesas`;
-  return `A despesa sai da conta a pagar nº ${i.conta.numero} do reembolso, que fica com ${outras} (${moeda(i.outras.valor)}), e volta para "A aprovar".`;
+  return acao === "excluir"
+    ? `A despesa sai da conta a pagar nº ${i.conta.numero} do reembolso, que fica com ${outras} (${moeda(i.outras.valor)}), e é excluída (sai do custo da OS).`
+    : `A despesa sai da conta a pagar nº ${i.conta.numero} do reembolso, que fica com ${outras} (${moeda(i.outras.valor)}), e volta para "A aprovar".`;
 }
 
 /** O aviso de conta já paga (null quando não está paga) */
@@ -53,12 +59,24 @@ export function avisoDoEstorno(i: ImpactoDesfazer): string | null {
   return `${base} inteiro e a conta volta a ficar em aberto, só com as outras despesas: pague de novo o valor certo. Se já foi conciliado, a linha do extrato volta a ficar sem par.`;
 }
 
+const textoDaConta = (i: ImpactoDesfazer) => !i.conta ? "" : i.pagamento === "EMPRESA" || !i.outras.quantas
+  ? ` Conta a pagar nº ${i.conta.numero} cancelada${i.conta.valorPago > 0 ? ` (pagamento de ${moeda(i.conta.valorPago)} estornado)` : ""}.`
+  : ` Saiu da conta a pagar nº ${i.conta.numero} do reembolso${i.conta.valorPago > 0 ? ` (pagamento de ${moeda(i.conta.valorPago)} estornado)` : ""}.`;
+
 /** O que fica na trilha da despesa */
 export function detalheDoDesfazer(i: ImpactoDesfazer, motivo: string): string {
-  const conta = !i.conta ? "" : i.pagamento === "EMPRESA" || !i.outras.quantas
-    ? ` Conta a pagar nº ${i.conta.numero} cancelada${i.conta.valorPago > 0 ? ` (pagamento de ${moeda(i.conta.valorPago)} estornado)` : ""}.`
-    : ` Saiu da conta a pagar nº ${i.conta.numero} do reembolso${i.conta.valorPago > 0 ? ` (pagamento de ${moeda(i.conta.valorPago)} estornado)` : ""}.`;
-  return `Aprovação desfeita: ${motivo.trim()}.${conta}`.replace(/\.\./g, ".");
+  return `Aprovação desfeita: ${motivo.trim()}.${textoDaConta(i)}`.replace(/\.\./g, ".");
 }
+
+/** Excluída pelo escritório: a trilha começa assim (a lista "Excluídas" diz quem excluiu) */
+export const PREFIXO_EXCLUIDA_ESCRITORIO = "Excluída pelo escritório: ";
+
+/** A trilha da excluída pelo escritório: o motivo, o que ela era e o que aconteceu com a conta */
+export function detalheDoExcluir(i: ImpactoDesfazer | null, motivo: string, era: string): string {
+  return `${PREFIXO_EXCLUIDA_ESCRITORIO}${motivo.trim()}. Era: ${era}.${i ? textoDaConta(i) : ""}`.replace(/\.\./g, ".");
+}
+
+export const MSG_MOTIVO_EXCLUIR = "Diga o motivo de excluir (pelo menos 3 letras).";
+export const MSG_CONFIRMAR_ESTORNO_EXCLUIR = "A conta desta despesa já está paga. Confirme o estorno para excluir.";
 
 export const motivoDesaprovarValido = (m: string | undefined | null) => (m ?? "").trim().length >= 3;
