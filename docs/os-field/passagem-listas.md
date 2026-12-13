@@ -53,7 +53,7 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 6 | Orçamentos | Na master (#820) |
 | 7 | Contratos (e Reajustes) | Na master (#821) |
 | 8a | Estoque: Saldos | Na master (#822) |
-| 8b | Estoque: Notas de compra | Aberto (#823; é o único PR aberto que mexe nesta passagem). Os demais da rodada (#824 a #837) já estão na master |
+| 8b | Estoque: Notas de compra | Na master (#823) |
 | 8c | Estoque: A separar e A devolver | Na master (#824) |
 | 8d | Estoque: Contagens | Na master (#825) |
 | 8e | Pedidos de compra | Na master (#826). O extrato do produto (`/estoque/[produtoId]`) fica: é página do produto, não lista com esse alto |
@@ -61,7 +61,7 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Na master: Conferir cadastro (#827), QR Codes (#828), PMOC (#829), ARTs (#830) |
 | 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Na master: Obras (#818), Ocorrências (#831), Etapas com prazo (#832, `/ordens/etapas`, para onde `/prazos` redireciona), Cumprimento de prazos (#833, `/ordens/cumprimento`, o do menu), Conferir materiais (#834) |
 | 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Na master: Leads do site (#835), Documentos da empresa (#836), Licitações (#837) |
-| 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta. Levantado em Admissões (`app/(dashboard)/admissoes/page.tsx`): título + Dica + total (`data-total-admissoes`) soltos, `NovaAdmissao` (botão próprio `data-nova-admissao`, como era a NovaContagem), linha com `BuscaSimplesUrl`, `FiltroSelectUrl` Situação e `FiltroCheckUrl` "Mostrar admitidas e canceladas" (só sem situação). Plano: topo cliente com `CabecalhoLista` (ajuda como texto, Dica montada no cliente), Situação e Concluídas no painel, `NovaAdmissao` com `BotaoNovo`. Testes de fonte a acompanhar: `decisoes-estoque-equipes` (procura o `FiltroCheckUrl` na página) e `decisoes-estoque-equipes-pg` (lê o número de `data-total-admissoes`); e `admissao-ui` |
+| 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Abertos, cada um saindo da master: Documentação da equipe (#838), Perfis de acesso (#839), Admissões (#840). Com eles a tabela fecha |
 
 Fora: Agenda (Calendário), Conversas, Mapa, Desempenho e Pendências (não são listas com esse alto), o Financeiro.
 Ordem sugerida: as listas de uso diário primeiro (2 a 7), depois o resto.
@@ -124,3 +124,15 @@ Notas da sessão do #821/#822:
 - `/ordens` também tem a camada (`@camada`): a página antiga fica escondida depois de navegar; use `:visible` nos cliques. O "Voltar" para `/ordens` demora a compilar no dev.
 - Leads do site, Documentos da empresa e Licitações nascem desligados (módulos `leadsSite`, `documentosEmpresa` e `licitacoes`): para os prints liguei em `empresa_modulos` no `frivo_qa` e criei leads (cópias de orçamentos com nome "Lead do site — …"), documentos e licitações por SQL.
 - Filtro com Select que já existe na página (servidor) pode entrar no painel passando o campo pronto como `ReactNode` (`campoStatus`), como em Etapas com prazo; assim os testes de fonte da página continuam achando o `FiltroSelectUrl`.
+
+### Notas de Equipes (#838 a #840)
+
+- Perfis de acesso usa o `CadastroPadrao`: a prop `titulo` (opcional) troca a barra pelo cabeçalho padrão (Tipo no
+  painel, Atualizar no Mais ações, abas logo abaixo). Sem `titulo` (gaveta de Configurações e os demais cadastros)
+  nada muda; o próximo cadastro em página inteira só precisa passar o título.
+- `NovaAdmissao` ganhou `naLista` (vira o `BotaoNovo`), como a `NovaContagem`.
+- `despoluicao-onda7`: o piso deixou de contar só o chip de ícone neutro (que some a cada lista padronizada) e conta as
+  telas com chip neutro ou `CabecalhoLista` (50 na rodada, piso 45; ao menos 20 no padrão novo). A regra de nenhum
+  chip colorido segue igual.
+- O `tsc` precisa de `NODE_OPTIONS=--max-old-space-size=9000` com um `next dev` no ar; não rode `tsc` e a suíte
+  inteira juntos (a máquina mata um deles).
