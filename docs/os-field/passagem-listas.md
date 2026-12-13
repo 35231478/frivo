@@ -53,10 +53,12 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 6 | Orçamentos | Na master (#820) |
 | 7 | Contratos (e Reajustes) | Na master (#821) |
 | 8a | Estoque: Saldos | Na master (#822) |
-| 8b | Estoque: Notas de compra | Aberto (branch `claude/listas-notas-compra`, saiu da master) |
-| 8c | Estoque: A separar, A devolver, Contagens; Pedidos de compra | Falta (levantamento abaixo). O extrato do produto (`/estoque/[produtoId]`) fica: é página do produto, não lista com esse alto |
+| 8b | Estoque: Notas de compra | Aberto (#823; é o único PR aberto que mexe nesta passagem) |
+| 8c | Estoque: A separar e A devolver | Aberto (#824) |
+| 8d | Estoque: Contagens | Aberto (#825) |
+| 8e | Pedidos de compra | Aberto (#826). O extrato do produto (`/estoque/[produtoId]`) fica: é página do produto, não lista com esse alto |
 | 9 | Veículos | Na master (#817) |
-| 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Falta |
+| 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Abertos: Conferir cadastro (#827), QR Codes (#828), PMOC (#829), ARTs (#830) |
 | 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Obras na master (#818); o resto falta |
 | 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Falta |
 | 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta |
@@ -109,3 +111,12 @@ Notas da sessão do #821/#822:
   filtro é controlado pela URL (clique em vez de `check`); digite na busca (`keyboard.type`), o `fill` às vezes não dispara.
 - O seed não tem reajuste nem alerta de estoque: para os prints, no `frivo_qa` liguei `reajuste_ativo` com
   `PERCENTUAL_FIXO` 5% em CT-38 a CT-42 e mexi no `estoque_minimo`/`saldo` de três produtos.
+
+### Notas da rodada de 12-13/12 (#823 a #830)
+
+- Cada PR saiu da master e só o #823 mexe nesta passagem (para não dar conflito); quando ele entrar, o próximo PR marca na tabela o que já estiver na master.
+- O demo (`frivo_qa`) não tem notas de compra, pedidos de compra, alterações em campo nem ARTs: para os prints entraram dados no banco local (notas e fornecedores por SQL; pedidos e ARTs pela API logada, a ART é `multipart/form-data`; alterações em campo por SQL). Nada disso vai para o repositório.
+- `/equipamentos/conferir` e as outras páginas fixas de /equipamentos, quando se navega dentro delas, renderizam na camada (`@camada/(.)[id]` → `PaginaFixaNoLugarDaLista`) e a cópia antiga fica escondida (`display: none`): nos testes de clique use `:visible`.
+- O ratchet de despoluição (`tests/unit/despoluicao-ratchet.test.ts`) recusa "você" em texto novo, inclusive no ⓘ: rode-o antes de abrir o PR.
+- No `next dev` os cliques encadeados podem se perder se a rota ainda está compilando (primeiro acesso a uma API, por exemplo): espere 4 a 5 s entre os passos antes de concluir que algo quebrou.
+- O `next dev` em segundo plano tem limite de tempo; suba com `timeout` longo.
