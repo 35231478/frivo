@@ -200,8 +200,9 @@ describe("QR Codes — ações em massa na tela", () => {
   it("Canceladas: só no filtro próprio, com quem/quando/motivo e o equipamento que tinham, sem ações; o total do topo não as conta", async () => {
     await abrir(GERENCIA);
     expect($$("tr[data-qr]").map((l) => l.getAttribute("data-qr"))).toEqual(["q1", "q2", "q3", "q5"]);
-    expect(txt($("[data-total-qr]"))).toBe("4");
+    expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("4");
     expect(txt($('tr[data-qr="q3"] [data-motivo-qr]'))).toBe("Etiqueta riscada · Ana Gestora em 20/11/2026");
+    await clicar($("[data-abrir-filtros]"));
     await escolher($("[data-filtro-status]"), "cancelado");
     expect($$("tr[data-qr]").map((l) => l.getAttribute("data-qr"))).toEqual(["q4"]);
     expect(txt($("[data-contagem-qr]"))).toBe("1 de 1");

@@ -148,7 +148,7 @@ describe("QR Codes (lista)", () => {
     await abrir(GERENCIA);
     expect($('[data-tabela-pro="qrcodes"]')).toBeTruthy();
     expect($$("[data-cartoes] [data-cartao]").map((c) => c.getAttribute("data-cartao"))).toEqual(["q1", "q2", "q3"]);
-    expect(txt($("[data-total-qr]"))).toBe("3");
+    expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("3");
     expect(txt($("[data-contagem-qr]"))).toBe("3 de 3");
     expect(dica("QR Codes")).toContain("pode ser reativada");
     expect($$("[data-qrcodes] p").filter((p) => txt(p).length > 60)).toEqual([]);
@@ -163,6 +163,7 @@ describe("QR Codes (lista)", () => {
     expect(txt($("[data-contagem-qr]"))).toBe("1 de 3");
     await digitar($("[data-busca]"), "qr-10");
     expect(linhas()).toEqual(["q1", "q2", "q3"]);
+    await clicar($("[data-abrir-filtros]"));
     await escolher($("[data-filtro-vinculo]"), "nao");
     expect(linhas()).toEqual(["q2", "q3"]);
     await escolher($("[data-filtro-status]"), "inativo");
