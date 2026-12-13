@@ -61,7 +61,7 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Abertos: Conferir cadastro (#827), QR Codes (#828), PMOC (#829), ARTs (#830) |
 | 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Obras na master (#818). Abertos: Ocorrências (#831), Etapas com prazo (#832, `/ordens/etapas`, para onde `/prazos` redireciona), Cumprimento de prazos (#833, `/ordens/cumprimento`, o do menu), Conferir materiais (#834) |
 | 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Abertos: Leads do site (#835), Documentos da empresa (#836), Licitações (#837) |
-| 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta |
+| 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta. Levantado em Admissões (`app/(dashboard)/admissoes/page.tsx`): título + Dica + total (`data-total-admissoes`) soltos, `NovaAdmissao` (botão próprio `data-nova-admissao`, como era a NovaContagem), linha com `BuscaSimplesUrl`, `FiltroSelectUrl` Situação e `FiltroCheckUrl` "Mostrar admitidas e canceladas" (só sem situação). Plano: topo cliente com `CabecalhoLista` (ajuda como texto, Dica montada no cliente), Situação e Concluídas no painel, `NovaAdmissao` com `BotaoNovo`. Testes de fonte a acompanhar: `decisoes-estoque-equipes` (procura o `FiltroCheckUrl` na página) e `decisoes-estoque-equipes-pg` (lê o número de `data-total-admissoes`); e `admissao-ui` |
 
 Fora: Agenda (Calendário), Conversas, Mapa, Desempenho e Pendências (não são listas com esse alto), o Financeiro.
 Ordem sugerida: as listas de uso diário primeiro (2 a 7), depois o resto.
