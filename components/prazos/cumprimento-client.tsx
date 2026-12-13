@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Download, Headset, Timer, Users } from "lucide-react";
-import { BarraFiltros } from "@/components/listagem/barra-filtros";
+import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -82,7 +85,7 @@ const COLUNAS: ColunaPro[] = [
  * cobrar o uso do "Cheguei"; a "causa do cliente", porque tirar um prazo da conta sem mostrar o
  * motivo seria pedir confiança no escuro.
  */
-export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, podeExportar, urlPdf }: {
+export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, podeExportar, urlPdf, ajuda }: {
   periodo: PeriodoTela;
   resumo: ResumoCumprimento;
   linhas: LinhaCumprimento[];
@@ -91,28 +94,31 @@ export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, p
   podeExportar: boolean;
   /** A mesma URL da tela, só que em PDF: o papel é o retrato do que está aqui */
   urlPdf: string;
+  /** O texto do ⓘ do título (vem da página) */
+  ajuda?: string;
 }) {
   const { navegar } = useListaUrl();
   const { pode } = usePermissoes();
   // A permissão vem do servidor (a tela é dele), mas o botão respeita o provedor como todas as outras
   const exportar = podeExportar && pode("relatorios", "exportar");
+  const sp = useSearchParams();
+  const rotulo = (ops: Opcao[], v: string | null) => ops.find((o) => o.value === v)?.label ?? v ?? "";
+  const filtros: FiltroDef[] = [
+    { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotulo(opcoes.clientes, sp.get("clienteId"))}`, render: () => <FiltroSelectUrl param="clienteId" vazio="Todos os clientes" opcoes={opcoes.clientes} rotulo="Cliente" className="w-full" /> },
+    { id: "contratoId", label: "Contrato", params: ["contratoId"], etiqueta: () => `Contrato: ${rotulo(opcoes.contratos, sp.get("contratoId"))}`, render: () => <FiltroSelectUrl param="contratoId" vazio="Todos os contratos" opcoes={opcoes.contratos} rotulo="Contrato" className="w-full" /> },
+  ];
 
   return (
     <>
-      <BarraFiltros
-        periodo={<BarraPeriodo rotulo="Abertura" periodo={periodo} navegar={navegar} permitirTodos dica="Pela abertura do chamado; sem chamado, pela abertura da OS." />}
-        busca={null}
-        navegar={navegar}
-        extras={exportar ? (
-          <a href={urlPdf} className="inline-flex items-center gap-2 bg-white border border-surface-border text-ink hover:bg-surface-alt px-3 py-2 rounded-lg text-sm font-semibold transition-colors" data-baixar-pdf>
-            <Download className="w-4 h-4" aria-hidden /> PDF do cliente
-          </a>
-        ) : undefined}
-        filtros={[
-          { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => <FiltroSelectUrl param="clienteId" vazio="Todos os clientes" opcoes={opcoes.clientes} rotulo="Cliente" className="w-full" /> },
-          { id: "contratoId", label: "Contrato", params: ["contratoId"], render: () => <FiltroSelectUrl param="contratoId" vazio="Todos os contratos" opcoes={opcoes.contratos} rotulo="Contrato" className="w-full" /> },
-        ]}
+      <CabecalhoLista
+        titulo="Cumprimento de prazos" ajuda={ajuda ? <Dica texto={ajuda} rotulo="Cumprimento de prazos" lado="direita" /> : null} total={linhas.length}
+        filtros={<BotaoFiltros tela="cumprimento-prazos" filtros={filtros} navegar={navegar} />}
+        maisAcoes={exportar ? <MaisAcoes acoes={[{ id: "pdf", rotulo: "PDF do cliente", icone: Download, href: urlPdf, dados: { "data-baixar-pdf": "" } }]} /> : null}
       />
+      <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      <div className="mt-2" data-barra-periodo>
+        <BarraPeriodo rotulo="Abertura" periodo={periodo} navegar={navegar} permitirTodos dica="Pela abertura do chamado; sem chamado, pela abertura da OS." />
+      </div>
 
       {/* O número do período e, ao lado, cada prazo prometido */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-2 mt-3" data-resumo-cumprimento>
