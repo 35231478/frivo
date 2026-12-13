@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import { CalendarClock, FolderOutput, Plus } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { Dica } from "@/components/ui/dica";
-import { ListaUrl, BuscaSimplesUrl, FiltroSelectUrl, ConteudoUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ListaUrl, FiltroSelectUrl, ConteudoUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
@@ -13,6 +12,7 @@ import { ROTULO_LINK, ROTULO_VIA, type SituacaoLink } from "@/lib/documentacao/p
 import { listarEnvios, type EnvioDaLista } from "@/lib/documentacao/pacote-server";
 import { AcoesEnvio } from "@/components/documentacao/acoes-envio";
 import { SeloLink } from "@/components/documentacao/selo-link";
+import { TopoListaEnvios } from "@/components/documentacao/topo-lista-envios";
 
 export const metadata: Metadata = { title: "Documentação da equipe" };
 
@@ -53,6 +53,8 @@ export default async function DocumentacaoEquipePage({ searchParams }: { searchP
   const pagina = Math.max(1, Number(sp.pagina) || 1);
 
   const { envios, total } = await listarEnvios(user.empresaId, { busca, situacao: situacao || null, pagina, porPagina: POR_PAGINA });
+
+  const opcoesSituacao = SITUACOES.map((s) => ({ value: s, label: ROTULO_LINK[s] }));
 
   const colunas = [
     { id: "cliente", titulo: "Cliente", obrigatoria: true, classe: "truncate" },
@@ -114,30 +116,11 @@ export default async function DocumentacaoEquipePage({ searchParams }: { searchP
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><FolderOutput className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-          <h1 className="page-title flex items-center gap-1.5">
-            Documentação da equipe
-            <Dica rotulo="Documentação da equipe" lado="direita" texto={AJUDA} />
-          </h1>
-          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full" data-total-envios>{total}</span>
-        </div>
-        <Link href="/documentacao-equipe/novo" className="btn-primary w-full sm:w-auto justify-center" data-novo-envio>
-          <Plus className="w-4 h-4" aria-hidden /> Novo envio
-        </Link>
-      </div>
-
       <ListaUrl chave="documentacao-equipe" paramBusca="q" qAtual={busca}>
-        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-          <div className="flex-1 min-w-0">
-            <BuscaSimplesUrl placeholder="Pesquisar pelo cliente" rotulo="Pesquisar envios" />
-          </div>
-          <FiltroSelectUrl
-            param="situacao" vazio="Todos os links" rotulo="Situação do link"
-            opcoes={SITUACOES.map((s) => ({ value: s, label: ROTULO_LINK[s] }))}
-          />
-        </div>
+        <TopoListaEnvios
+          total={total} ajuda={AJUDA} situacoes={opcoesSituacao}
+          campoSituacao={<FiltroSelectUrl param="situacao" vazio="Todos os links" rotulo="Situação do link" className="w-full" opcoes={opcoesSituacao} />}
+        />
 
         <ConteudoUrl>
           {envios.length === 0 ? (
