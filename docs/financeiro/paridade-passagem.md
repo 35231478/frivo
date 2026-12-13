@@ -135,7 +135,23 @@ Os três saem da master e não mexem nos mesmos arquivos.
      seção estava atrasada.
   3. ✅ #810 (cabeçalho da Relação em PDF: logo e razão social) e o PR do Importar com o modelo do CA (item 12,
      abaixo), os dois conferidos na central de ajuda do CA.
-- **A sessão parou aqui (12/12, limite de contexto).** O que segue nos itens 12 e 13 depende de print do CA (a
+- **Relação de contas a receber/pagar como a do CA (prints r01 a r06 de 13/12, só referência, fora do repo):**
+  - ✅ #843: um relatório só, em tabela dinâmica (Filtrar período por, o mês, Data › Descrição › Nome, as seis colunas,
+    o pagar negativo, Total geral, o chip "A pagar ou a receber", Expandir/Recolher e tela cheia). Saíram os dois PDFs
+    da página Relatórios.
+  - ✅ PR do Exportar (Imprimir em PDF, CSV, XLS).
+  - **Falta, um PR por vez da master:**
+    1. os Relatórios ▾ do Contas a receber, do Contas a pagar e da Competência abrindo esta tela (`lados=receber`,
+       `lados=pagar`, `filtro=competencia&mes=`) no lugar do PDF da lista. Mexe nos testes
+       `relatorios-receber-ui`, `relatorios-pagar-ui` e `fluxo-extrato-f8-competencia-ui`. Depois disso, as rotas
+       `/api/contas-*/relatorios/relacao` ficam sem botão: avaliar a retirada;
+    2. os chips Origem do lançamento, Categoria e Centro de custo (a mesma lista com "Selecionar tudo", Cancelar e
+       Aplicar do chip dos lados);
+    3. a engrenagem de cada nível: filtrar valores e ordenar AZ/ZA.
+  - O menu de lote do receber já estava fechado (Alterar conta, Editar, Excluir: confirmado pelo Edione em 13/12).
+  - Tudo em `docs/financeiro/relatorios.md`, seção "Relação de contas a receber/pagar".
+- **A sessão parou aqui (13/12, limite de contexto), depois do PR do Exportar.**
+- **Parada anterior (12/12, limite de contexto).** O que segue nos itens 12 e 13 depende de print do CA (a
   ajuda não mostra): as colunas e o agrupamento da Relação, o que o Imprimir da lista imprime, e o fim do menu de
   lote depois de "Alterar conta" no receber (o print de 11/12 mostrou Editar e Excluir, já feitos no #773). Para
   consultar a ajuda do CA: `https://ajuda.contaazul.com/api/v2/help_center/articles/search.json?query=...&locale=pt-br`
