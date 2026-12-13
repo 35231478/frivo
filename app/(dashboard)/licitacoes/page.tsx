@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Gavel } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { LicitacoesTela } from "@/components/licitacoes/licitacoes-tela";
@@ -17,10 +16,6 @@ export default async function LicitacoesPage() {
   if (!pode(u.permissoes, "licitacao", "visualizar", u.role)) redirect("/sem-permissao");
   return (
     <div className="space-y-5" data-pagina-licitacoes>
-      <div className="flex items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg"><Gavel className="w-5 h-5 text-ink-muted" /></div>
-        <h1 className="page-title">Licitações</h1>
-      </div>
       <LicitacoesTela
         podeCriar={pode(u.permissoes, "licitacao", "criar", u.role)}
         podeEditar={pode(u.permissoes, "licitacao", "editar", u.role)}
