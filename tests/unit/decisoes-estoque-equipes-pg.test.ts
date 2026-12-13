@@ -94,7 +94,7 @@ describe.skipIf(!URL_PG)("Decisões D18 a D20 (PostgreSQL real)", () => {
       const { default: Pagina } = await import("@/app/(dashboard)/admissoes/page");
       return renderToStaticMarkup(await (Pagina as any)({ searchParams: Promise.resolve(sp) }));
     };
-    const total = (h: string) => Number(/data-total-admissoes[^>]*>(\d+)</.exec(h)?.[1]);
+    const total = (h: string) => Number(/data-total-lista[^>]*>(\d+)</.exec(h)?.[1]);
     const ids = (h: string) => [...h.matchAll(/data-admissao="(ad\w+)"/g)].map((m) => m[1]);
     const situacoes = (h: string) => [...h.matchAll(/data-situacao="([A-Z_]+)"/g)].map((m) => m[1]);
 
@@ -102,7 +102,8 @@ describe.skipIf(!URL_PG)("Decisões D18 a D20 (PostgreSQL real)", () => {
       entrar("uAdm", undefined, "e1", "ADMIN");
       const p1 = await html({});
       expect(total(p1)).toBe(30);
-      expect(p1).toContain("Mostrar admitidas e canceladas");
+      // O filtro de concluídas fica no painel Filtros (fechado); ligado, vira etiqueta abaixo do alto
+      expect(p1).not.toContain("Com admitidas e canceladas");
       expect(p1).toContain("30 admissões");
       expect(ids(p1)).toHaveLength(25);
       expect(situacoes(p1).every((s) => s !== "ADMITIDO" && s !== "CANCELADA")).toBe(true);
@@ -112,14 +113,15 @@ describe.skipIf(!URL_PG)("Decisões D18 a D20 (PostgreSQL real)", () => {
 
       const todas = await html({ concluidas: "1" });
       expect(total(todas)).toBe(42);
+      expect(todas).toContain("Com admitidas e canceladas");
       const todas2 = await html({ concluidas: "1", pagina: "2" });
       expect(ids(todas2)).toHaveLength(17);
 
       const admitidas = await html({ situacao: "ADMITIDO" });
       expect(total(admitidas)).toBe(8);
       expect(new Set(situacoes(admitidas))).toEqual(new Set(["ADMITIDO"]));
-      // Com a situação escolhida, a caixa de concluídas não faz sentido e some
-      expect(admitidas).not.toContain("Mostrar admitidas e canceladas");
+      // Com a situação escolhida, a caixa de concluídas não faz sentido e some (nem etiqueta, se vier no endereço)
+      expect(await html({ situacao: "ADMITIDO", concluidas: "1" })).not.toContain("Com admitidas e canceladas");
     });
 
     it("empresa só com admitida e cancelada: a fila diz 'em andamento' vazia; o filtro mostra as duas", async () => {

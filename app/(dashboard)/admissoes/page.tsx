@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { CalendarClock, Send, UserPlus } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { Dica } from "@/components/ui/dica";
-import { ListaUrl, BuscaSimplesUrl, FiltroCheckUrl, FiltroSelectUrl, ConteudoUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ListaUrl, FiltroCheckUrl, FiltroSelectUrl, ConteudoUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
@@ -14,6 +14,7 @@ import { SITUACOES, ROTULO_SITUACAO, filtroDaFila, type SituacaoAdmissao } from 
 import { admissoesDaEmpresa, configDaEmpresa, contarAdmissoes, type AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
 import { NovaAdmissao } from "@/components/admissao/nova-admissao";
+import { TopoListaAdmissoes } from "@/components/admissao/topo-lista-admissoes";
 import { AvisosDaAdmissao } from "@/components/admissao/aviso-jornada";
 
 export const metadata: Metadata = { title: "Admissões" };
@@ -71,6 +72,8 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
     configDaEmpresa(empresaId),
     prisma.cargo.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
   ]);
+
+  const opcoesSituacao = SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }));
 
   const colunas = [
     { id: "colaborador", titulo: "Colaborador", obrigatoria: true, classe: "truncate" },
@@ -156,31 +159,13 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><UserPlus className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-          <h1 className="page-title flex items-center gap-1.5">
-            Admissões
-            <Dica rotulo="Admissão digital" lado="direita" texto={AJUDA} />
-          </h1>
-          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full" data-total-admissoes>{total}</span>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-          <NovaAdmissao cargos={cargos.map((c) => ({ value: c.id, label: c.nome }))} validadePadrao={cfg.validadeDias} />
-        </div>
-      </div>
-
       <ListaUrl chave="admissoes" paramBusca="q" qAtual={busca}>
-        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-          <div className="flex-1 min-w-0">
-            <BuscaSimplesUrl placeholder="Pesquisar por nome ou CPF" rotulo="Pesquisar admissões" />
-          </div>
-          <FiltroSelectUrl
-            param="situacao" vazio="Todas as situações" rotulo="Situação"
-            opcoes={SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }))}
-          />
-          {!situacao && <FiltroCheckUrl param="concluidas" rotulo="Mostrar admitidas e canceladas" />}
-        </div>
+        <TopoListaAdmissoes
+          total={total} ajuda={AJUDA} situacoes={opcoesSituacao}
+          campoSituacao={<FiltroSelectUrl param="situacao" vazio="Todas as situações" rotulo="Situação" className="w-full" opcoes={opcoesSituacao} />}
+          campoConcluidas={<FiltroCheckUrl param="concluidas" rotulo="Mostrar admitidas e canceladas" />}
+          novo={<NovaAdmissao naLista cargos={cargos.map((c) => ({ value: c.id, label: c.nome }))} validadePadrao={cfg.validadeDias} />}
+        />
 
         <ConteudoUrl>
           {itens.length === 0 ? (
