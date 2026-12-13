@@ -138,4 +138,36 @@ describe.skipIf(!URL_PG)("Relação de contas a receber/pagar (PostgreSQL real)"
       vi.useRealTimers();
     }
   });
+
+  it("o Exportar: Imprimir (PDF), CSV e XLS com os filtros da tela; cada lado pela permissão", async () => {
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("@/app/api/financeiro/relatorios/relacao-contas/route");
+    const { lerXlsx } = await import("@/lib/folha/planilha");
+    const { PDFDocument } = await import("pdf-lib");
+    const pedir = (qs: string) => GET(new NextRequest(`http://localhost/api/financeiro/relatorios/relacao-contas?${qs}`));
+    logar();
+    const pdf = await pedir("formato=pdf&mes=2026-12");
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+    expect(pdf.headers.get("content-disposition")).toContain("inline");
+    expect((await PDFDocument.load(new Uint8Array(await pdf.arrayBuffer()))).getTitle()).toBe("Relação de contas a receber/pagar");
+
+    const csv = await pedir("formato=csv&mes=2026-12&lados=pagar");
+    expect(csv.headers.get("content-disposition")).toBe('attachment; filename="relacao-contas-2026-12-vencimento.csv"');
+    const texto = await csv.text();
+    expect(texto.split("\r\n")[1]).toBe("01/12/2026;Aluguel;Imobiliária Fictícia;0,00;0,00;0,00;0,00;-2000,00;0,00");
+    expect(texto).not.toContain("Hospital");
+
+    const xlsx = await pedir("formato=xlsx&mes=2026-12&filtro=baixa");
+    const linhas = lerXlsx(Buffer.from(await xlsx.arrayBuffer()));
+    expect(linhas[0][0]).toBe("Data da baixa");
+    expect(linhas.slice(1).map((l) => [l[0], l[7]])).toEqual([["03/12/2026", -2000], ["05/12/2026", 410], ["Total geral", -1590]]);
+
+    // Só o receber: o pagar pedido não vem; sem nenhum dos dois, 403
+    logar(montarPermissoes({ financeiro: ["contasReceber"] }));
+    expect(await (await pedir("formato=csv&mes=2026-12&lados=pagar")).text()).not.toContain("Aluguel");
+    logar(montarPermissoes({ financeiro: ["fluxoCaixa"] }));
+    expect((await pedir("formato=csv")).status).toBe(403);
+    sessao.atual = null;
+    expect((await pedir("formato=csv")).status).toBe(401);
+  });
 });

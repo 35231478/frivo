@@ -65,6 +65,16 @@ export function hrefRelacaoContas(p: Partial<ParamsRelacao> = {}, hoje?: string)
   return `${URL_RELACAO_CONTAS}${s ? `?${s}` : ""}`;
 }
 
+/** Exportar ▾ (print r03 do CA): Imprimir (PDF), CSV e XLS. A geração fica em relacao-contas-exportar.ts (servidor) */
+export const FORMATOS_EXPORTAR = ["pdf", "csv", "xlsx"] as const;
+export type FormatoExportar = (typeof FORMATOS_EXPORTAR)[number];
+export const URL_EXPORTAR_RELACAO = "/api/financeiro/relatorios/relacao-contas";
+/** O endereço do arquivo, com os filtros da tela */
+export function hrefExportarRelacao(formato: FormatoExportar, p: ParamsRelacao): string {
+  const q = new URLSearchParams({ formato, mes: p.mes, filtro: p.filtro, lados: p.lados.join(",") });
+  return `${URL_EXPORTAR_RELACAO}?${q.toString()}`;
+}
+
 /* ───────── A parcela ───────── */
 
 /**

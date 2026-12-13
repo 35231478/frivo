@@ -1,0 +1,62 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { chaveHojeBR } from "@/lib/fuso";
+import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
+import { filtroPeriodoDaUrl, mesDaUrl } from "@/lib/financeiro/relacao-contas";
+import { ladosDoPedido, ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
+import {
+  desenharRelacaoContas, FORMATOS_EXPORTAR, linhasPlanilha, nomeDoArquivo, numeroCsv, titulosPlanilha, type FormatoExportar,
+} from "@/lib/financeiro/relacao-contas-exportar";
+import { geradoEmBR } from "@/lib/financeiro/relacao-receber-server";
+
+const TIPOS: Record<FormatoExportar, string> = {
+  pdf: "application/pdf",
+  csv: "text/csv; charset=utf-8",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+
+/**
+ * Exportar da Relação de contas a receber/pagar (Imprimir, CSV, XLS; lib/financeiro/relacao-contas-exportar): os
+ * mesmos filtros e as mesmas regras da tela. Cada lado só para quem vê a lista dele; só a empresa de quem chama.
+ * GET /api/financeiro/relatorios/relacao-contas?formato=pdf|csv|xlsx&mes=AAAA-MM&filtro=vencimento|competencia|baixa&lados=pagar,receber
+ */
+export async function GET(req: NextRequest) {
+  const session = await auth();
+  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const u = session.user!;
+  const permitidos = ladosPermitidos(u);
+  if (!permitidos.length) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+
+  const sp = new URL(req.url).searchParams;
+  const formato = (FORMATOS_EXPORTAR as readonly string[]).includes(sp.get("formato") ?? "") ? (sp.get("formato") as FormatoExportar) : "pdf";
+  const agora = new Date();
+  const params = {
+    mes: mesDaUrl(sp.get("mes"), chaveHojeBR(0, agora)),
+    filtro: filtroPeriodoDaUrl(sp.get("filtro")),
+    lados: ladosDoPedido(sp.get("lados") ?? undefined, permitidos),
+  };
+  const relacao = await relacaoContasDaEmpresa(u.empresaId, params, agora);
+
+  let corpo: Buffer;
+  if (formato === "pdf") {
+    const empresa = await prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } });
+    const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, geradoEm: geradoEmBR(agora) });
+    corpo = Buffer.from(pdf);
+  } else {
+    const titulos = titulosPlanilha(params);
+    const linhas = linhasPlanilha(relacao);
+    corpo = formato === "xlsx"
+      ? gerarXlsx([{ nome: "Relação", linhas: [titulos, ...linhas], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }])
+      : Buffer.from(gerarCsv([titulos, ...linhas.map((l) => l.map((v) => (typeof v === "number" ? numeroCsv(v) : v)))]), "utf8");
+  }
+  return new NextResponse(new Uint8Array(corpo), {
+    status: 200,
+    headers: {
+      "Content-Type": TIPOS[formato],
+      // O PDF abre no navegador (o Imprimir); as planilhas baixam
+      "Content-Disposition": `${formato === "pdf" ? "inline" : "attachment"}; filename="${nomeDoArquivo(formato, params)}"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}
