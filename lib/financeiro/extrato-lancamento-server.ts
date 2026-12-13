@@ -29,6 +29,39 @@ const DOCUMENTOS_RECEBER = {
   medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true,
   medicao: { select: { avulsa: true } }, _count: { select: { renegociadas: true } },
 } as const;
+/** O que a conta a receber precisa trazer do banco para a origem (origemDaContaReceber) */
+export const SELECT_ORIGEM_RECEBER = { recorrenciaId: true, ...DOCUMENTOS_RECEBER, lancamento: { select: DOCUMENTOS_RECEBER } } as const;
+type DocumentosDoBanco = {
+  medicaoId: string | null; orcamentoId: string | null; contratoId: string | null; projetoId: string | null;
+  medicao: { avulsa: boolean } | null; _count: { renegociadas: number };
+};
+/** A origem da conta a receber vinda do banco (SELECT_ORIGEM_RECEBER), pelas regras do filtro da lista */
+export const origemDaContaReceber = (c: DocumentosDoBanco & { recorrenciaId: string | null; lancamento: DocumentosDoBanco | null }) =>
+  origemFiltroDaConta({
+    ...c, medicaoAvulsa: c.medicao?.avulsa,
+    ehRenegociacao: c._count.renegociadas > 0 || (c.lancamento?._count.renegociadas ?? 0) > 0,
+    lancamento: c.lancamento ? { ...c.lancamento, medicaoAvulsa: c.lancamento.medicao?.avulsa } : null,
+  });
+
+/** O que a conta a pagar precisa trazer do banco para a origem (origemDaContaPagar) */
+export const SELECT_ORIGEM_PAGAR = {
+  recorrenciaId: true, notaCompraId: true, pedidoCompraId: true, reembolsoTipo: true, despesaCampo: { select: { id: true } },
+  _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
+} as const;
+/** A origem da conta a pagar vinda do banco (SELECT_ORIGEM_PAGAR), pelas regras do filtro da lista */
+export const origemDaContaPagar = (c: {
+  recorrenciaId: string | null; notaCompraId: string | null; pedidoCompraId: string | null; reembolsoTipo: string | null;
+  despesaCampo: { id: string } | null; _count: { despesasReembolso: number; fechamentoLinhas: number };
+}, deVeiculo: boolean) => origemPagarDaConta({
+  ...c, deVeiculo, deComissao: c._count.fechamentoLinhas > 0,
+  deDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0 || !!c.reembolsoTipo,
+});
+/** As contas a pagar (dos ids) que vieram de um documento de veículo (ele guarda o id da conta, sem FK) */
+export async function contasDeVeiculo(empresaId: string, ids: string[], db: Db = prisma): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const docs = await db.veiculoDocumento.findMany({ where: { veiculo: { empresaId }, contaPagarId: { in: ids } }, select: { contaPagarId: true } });
+  return new Set(docs.flatMap((d) => (d.contaPagarId ? [d.contaPagarId] : [])));
+}
 
 /**
  * Preenche `lancamento` em cada linha de receita ou despesa (a transferência e o saldo inicial ficam sem). A linha que
@@ -38,13 +71,12 @@ export async function marcarDadosDoLancamento(empresaId: string, todas: LinhaExt
   const linhas = todas.filter((l) => !l.lancamento);
   const idsReceber = [...new Set(linhas.filter((l) => DO_RECEBER.has(l.origem)).map((l) => l.contaId))];
   const idsPagar = [...new Set(linhas.filter((l) => DO_PAGAR.has(l.origem)).map((l) => l.contaId))];
-  const [receber, pagar, docsVeiculo] = await Promise.all([
+  const [receber, pagar, deVeiculo] = await Promise.all([
     idsReceber.length
       ? db.contaReceber.findMany({
           where: { empresaId, id: { in: idsReceber } },
           select: {
-            id: true, formaPagamento: true, recorrenciaId: true, criadoEm: true, previsaoRecebimento: true, dataVencimento: true, vencimentoOriginal: true, ...DOCUMENTOS_RECEBER,
-            lancamento: { select: DOCUMENTOS_RECEBER },
+            id: true, formaPagamento: true, criadoEm: true, previsaoRecebimento: true, dataVencimento: true, vencimentoOriginal: true, ...SELECT_ORIGEM_RECEBER,
           },
         })
       : [],
@@ -52,38 +84,27 @@ export async function marcarDadosDoLancamento(empresaId: string, todas: LinhaExt
       ? db.contaPagar.findMany({
           where: { empresaId, id: { in: idsPagar } },
           select: {
-            id: true, formaPagamento: true, recorrenciaId: true, criadoEm: true, previsaoPagamento: true, agendadoEm: true, dataVencimento: true, vencimentoOriginal: true,
-            notaCompraId: true, pedidoCompraId: true, reembolsoTipo: true, despesaCampo: { select: { id: true } },
-            _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
+            id: true, formaPagamento: true, criadoEm: true, previsaoPagamento: true, agendadoEm: true, dataVencimento: true, vencimentoOriginal: true,
+            ...SELECT_ORIGEM_PAGAR,
           },
         })
       : [],
     // O documento do veículo guarda o id da conta (sem FK): a origem "Despesa de veículo"
-    idsPagar.length
-      ? db.veiculoDocumento.findMany({ where: { veiculo: { empresaId }, contaPagarId: { in: idsPagar } }, select: { contaPagarId: true } })
-      : [],
+    contasDeVeiculo(empresaId, idsPagar, db),
   ]);
-  const deVeiculo = new Set(docsVeiculo.map((d) => d.contaPagarId));
 
   const doReceber = new Map<string, Omit<DadosDoLancamento, "agendado">>(receber.map((c) => [c.id, {
     forma: c.formaPagamento, recorrente: !!c.recorrenciaId, cadastro: chaveDiaBR(c.criadoEm),
     previsao: c.previsaoRecebimento ? chaveDiaCivil(c.previsaoRecebimento) : null,
     vencimentoOriginal: diaDoOriginal(c),
-    origem: origemFiltroDaConta({
-      ...c, medicaoAvulsa: c.medicao?.avulsa,
-      ehRenegociacao: c._count.renegociadas > 0 || (c.lancamento?._count.renegociadas ?? 0) > 0,
-      lancamento: c.lancamento ? { ...c.lancamento, medicaoAvulsa: c.lancamento.medicao?.avulsa } : null,
-    }),
+    origem: origemDaContaReceber(c),
   }]));
   const doPagar = new Map(pagar.map((c) => [c.id, {
     dados: {
       forma: c.formaPagamento, recorrente: !!c.recorrenciaId, cadastro: chaveDiaBR(c.criadoEm),
       previsao: c.previsaoPagamento ? chaveDiaCivil(c.previsaoPagamento) : null,
       vencimentoOriginal: diaDoOriginal(c),
-      origem: origemPagarDaConta({
-        ...c, deVeiculo: deVeiculo.has(c.id), deComissao: c._count.fechamentoLinhas > 0,
-        deDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0 || !!c.reembolsoTipo,
-      }),
+      origem: origemDaContaPagar(c, deVeiculo.has(c.id)),
     },
     agendadoEm: c.agendadoEm,
   }]));

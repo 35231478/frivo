@@ -10,8 +10,8 @@ import { A4, C, Desenho, MARGEM, RODAPE, TOPO_CONTEUDO } from "@/lib/pdf/desenho
 import { cortarTexto, paraWinAnsi } from "@/lib/financeiro/relacao-receber";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import {
-  COLUNAS_VALOR, LADOS, ROTULO_FILTRO_PERIODO, ROTULO_LADO, rotuloMes, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
-  type FormatoExportar, type NoRelacao, type ParamsRelacao, type Relacao,
+  CHIPS, COLUNAS_VALOR, LADOS, ROTULO_FILTRO_PERIODO, ROTULO_LADO, rotuloMes, TITULO_CHIP, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
+  type FormatoExportar, type NoRelacao, type OpcoesChips, type ParamsRelacao, type Relacao,
 } from "@/lib/financeiro/relacao-contas";
 
 export { FORMATOS_EXPORTAR, type FormatoExportar } from "@/lib/financeiro/relacao-contas";
@@ -19,13 +19,17 @@ export { FORMATOS_EXPORTAR, type FormatoExportar } from "@/lib/financeiro/relaca
 /** "relacao-contas-2026-12-vencimento.csv" */
 export const nomeDoArquivo = (formato: FormatoExportar, p: ParamsRelacao) => `relacao-contas-${p.mes}-${p.filtro}.${formato}`;
 
-/** O filtro em texto, como o cabeçalho do CA: o período e cada chip */
-export function textoDoFiltro(p: ParamsRelacao): string[] {
+/** O filtro em texto, como o cabeçalho do CA: o período e cada chip (os chips em Todos não aparecem, menos o dos lados) */
+export function textoDoFiltro(p: ParamsRelacao, opcoes?: OpcoesChips): string[] {
   const todos = LADOS.every((l) => p.lados.includes(l));
   return [
     `Filtrar período por: ${ROTULO_FILTRO_PERIODO[p.filtro]}`,
     `Período: ${rotuloMes(p.mes)}`,
     `A pagar ou a receber: ${todos ? "Todos" : p.lados.map((l) => ROTULO_LADO[l]).join(", ")}`,
+    ...CHIPS.filter((c) => p[c]?.length).map((c) => {
+      const nomes = (opcoes?.[c] ?? []).filter((o) => p[c]!.includes(o.valor)).map((o) => o.rotulo);
+      return `${TITULO_CHIP[c]}: ${nomes.length ? nomes.join(", ") : "Nenhum"}`;
+    }),
   ];
 }
 
@@ -118,7 +122,7 @@ export async function desenharRelacaoContas(m: ModeloImpressao): Promise<{ pdf: 
   d.y += 22;
   texto(`${empresa} · Gerado em ${m.geradoEm}`, xTitulo, d.y, { tamanho: 8.5, cor: C.apoio, largura: UTIL - (xTitulo - MARGEM) });
   d.y += 14;
-  for (const linha of d.linhas(paraWinAnsi(`Filtro: ${textoDoFiltro(m.params).join(" · ")}`), UTIL, 8.5)) { d.escrever(linha, MARGEM, d.y, { tamanho: 8.5 }); d.y += 12; }
+  for (const linha of d.linhas(paraWinAnsi(`Filtro: ${textoDoFiltro(m.params, m.relacao.opcoes).join(" · ")}`), UTIL, 8.5)) { d.escrever(linha, MARGEM, d.y, { tamanho: 8.5 }); d.y += 12; }
   d.y += 8;
   if (d.y < TOPO_CONTEUDO) d.y = TOPO_CONTEUDO;
 

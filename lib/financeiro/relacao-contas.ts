@@ -10,6 +10,8 @@
  * relacao-contas-server.ts; a tela, em components/financeiro/relacao-contas-view.tsx.
  */
 
+import { ORIGENS_EXTRATO, ROTULO_ORIGEM_EXTRATO } from "@/lib/financeiro/extrato";
+
 export const URL_RELACAO_CONTAS = "/financeiro/relatorios/relacao-contas";
 export const TITULO_RELACAO_CONTAS = "Relação de contas a receber/pagar";
 
@@ -54,13 +56,40 @@ export function diasDoMes(mes: string): { de: string; ate: string } {
   return { de: `${mes}-01`, ate: `${mes}-${String(ultimo).padStart(2, "0")}` };
 }
 
-export interface ParamsRelacao { mes: string; filtro: FiltroPeriodo; lados: Lado[] }
-/** O endereço da tela (os padrões ficam fora: mês de hoje, vencimento, os dois lados) */
+/* ───────── Os chips Origem do lançamento, Categoria e Centro de custo ───────── */
+
+/**
+ * Os chips do CA depois do "A pagar ou a receber" (print r01), na ordem dele. Cada um guarda os valores marcados (null =
+ * Todos, sem o parâmetro na URL): `origens=MANUAL,NF`, `categorias=<id>,sem`, `centros=<id>`.
+ */
+export const CHIPS = ["origens", "categorias", "centros"] as const;
+export type ChaveChip = (typeof CHIPS)[number];
+export const TITULO_CHIP: Record<ChaveChip, string> = { origens: "Origem do lançamento", categorias: "Categoria", centros: "Centro de custo" };
+/** O valor da parcela sem categoria ou sem centro de custo */
+export const SEM_VALOR = "sem";
+const ROTULO_SEM: Record<ChaveChip, string> = { origens: "", categorias: "(Sem categoria)", centros: "(Sem centro de custo)" };
+export type FiltrosChips = { [K in ChaveChip]?: string[] | null };
+/** Uma opção da lista do chip */
+export interface OpcaoChip { valor: string; rotulo: string }
+export type OpcoesChips = Record<ChaveChip, OpcaoChip[]>;
+
+/** `a,b` → ["a", "b"]; sem o parâmetro (ou vazio), null (Todos) */
+export function listaDaUrl(v: string | undefined | null): string[] | null {
+  const lista = [...new Set((v ?? "").split(",").map((s) => s.trim()).filter(Boolean))];
+  return lista.length ? lista : null;
+}
+/** Os chips da URL */
+export const chipsDaUrl = (sp: { [k: string]: string | undefined | null }): FiltrosChips =>
+  Object.fromEntries(CHIPS.map((c) => [c, listaDaUrl(sp[c])])) as FiltrosChips;
+
+export interface ParamsRelacao extends FiltrosChips { mes: string; filtro: FiltroPeriodo; lados: Lado[] }
+/** O endereço da tela (os padrões ficam fora: mês de hoje, vencimento, os dois lados, os chips em Todos) */
 export function hrefRelacaoContas(p: Partial<ParamsRelacao> = {}, hoje?: string): string {
   const q = new URLSearchParams();
   if (p.filtro && p.filtro !== "vencimento") q.set("filtro", p.filtro);
   if (p.mes && p.mes !== hoje?.slice(0, 7)) q.set("mes", p.mes);
   if (p.lados && p.lados.length === 1) q.set("lados", p.lados[0]);
+  for (const c of CHIPS) if (p[c]?.length) q.set(c, p[c]!.join(","));
   const s = q.toString();
   return `${URL_RELACAO_CONTAS}${s ? `?${s}` : ""}`;
 }
@@ -72,6 +101,7 @@ export const URL_EXPORTAR_RELACAO = "/api/financeiro/relatorios/relacao-contas";
 /** O endereço do arquivo, com os filtros da tela */
 export function hrefExportarRelacao(formato: FormatoExportar, p: ParamsRelacao): string {
   const q = new URLSearchParams({ formato, mes: p.mes, filtro: p.filtro, lados: p.lados.join(",") });
+  for (const c of CHIPS) if (p[c]?.length) q.set(c, p[c]!.join(","));
   return `${URL_EXPORTAR_RELACAO}?${q.toString()}`;
 }
 
@@ -98,6 +128,59 @@ export interface ParcelaRelacao {
   perda: number;
   /** A tela da conta (o nome no último nível abre a conta quando a linha é uma parcela só) */
   href: string;
+  /** A origem do lançamento (as chaves do filtro do Extrato: as do receber e as do pagar); sem ela, lançamento manual */
+  origem?: string;
+  /** As categorias da conta (a principal e as do rateio, por id); vazio = sem categoria */
+  categorias?: string[];
+  /** Os centros de custo da conta (o principal e os do rateio, por id); vazio = sem centro de custo */
+  centros?: string[];
+}
+
+/** Os valores da parcela num chip: a origem, as categorias ou os centros ("sem" quando não tem) */
+export function valoresNoChip(p: ParcelaRelacao, chip: ChaveChip): string[] {
+  if (chip === "origens") return [p.origem ?? "MANUAL"];
+  const lista = chip === "categorias" ? p.categorias : p.centros;
+  return lista?.length ? lista : [SEM_VALOR];
+}
+
+/**
+ * Os chips aplicados: a parcela fica quando, em cada chip com seleção, um valor dela está marcado (a conta com rateio
+ * entra inteira se uma das categorias ou um dos centros dela estiver marcado, como o filtro das listas).
+ */
+export function filtrarParcelas(parcelas: ParcelaRelacao[], f: FiltrosChips): ParcelaRelacao[] {
+  const ativos = CHIPS.filter((c) => f[c]?.length).map((c) => [c, new Set(f[c])] as const);
+  if (!ativos.length) return parcelas;
+  return parcelas.filter((p) => ativos.every(([c, marcados]) => valoresNoChip(p, c).some((v) => marcados.has(v))));
+}
+
+/**
+ * A lista de cada chip: os valores que as parcelas do mês têm (como o filtro de uma tabela dinâmica), com os nomes do
+ * cadastro da empresa. A origem na ordem do filtro do Extrato; categorias e centros pelo alfabeto, o "sem" no fim.
+ */
+export function opcoesDosChips(parcelas: ParcelaRelacao[], nomes: { categorias: Map<string, string>; centros: Map<string, string> }): OpcoesChips {
+  const presentes = (c: ChaveChip) => new Set(parcelas.flatMap((p) => valoresNoChip(p, c)));
+  const origens = presentes("origens");
+  const porNome = (c: "categorias" | "centros"): OpcaoChip[] => {
+    const valores = presentes(c);
+    const lista = [...valores].filter((v) => v !== SEM_VALOR)
+      .map((v) => ({ valor: v, rotulo: nomes[c].get(v) ?? (c === "categorias" ? "(Categoria não encontrada)" : "(Centro não encontrado)") }))
+      .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR", { sensitivity: "base" }));
+    return valores.has(SEM_VALOR) ? [...lista, { valor: SEM_VALOR, rotulo: ROTULO_SEM[c] }] : lista;
+  };
+  return {
+    origens: ORIGENS_EXTRATO.filter((o) => origens.has(o)).map((o) => ({ valor: o, rotulo: ROTULO_ORIGEM_EXTRATO[o] })),
+    categorias: porNome("categorias"),
+    centros: porNome("centros"),
+  };
+}
+
+/** O texto do chip: "Todos", os nomes marcados (até dois) ou "3 de 8"; nenhum dos marcados no mês, "Nenhum" */
+export function rotuloDoChip(marcados: string[] | null | undefined, opcoes: OpcaoChip[]): string {
+  if (!marcados?.length) return "Todos";
+  const escolhidas = opcoes.filter((o) => marcados.includes(o.valor));
+  if (!escolhidas.length) return "Nenhum";
+  if (escolhidas.length === opcoes.length) return "Todos";
+  return escolhidas.length <= 2 ? escolhidas.map((o) => o.rotulo).join(", ") : `${escolhidas.length} de ${opcoes.length}`;
 }
 
 export interface ValoresRelacao {
@@ -156,6 +239,8 @@ export interface Relacao {
   total: ValoresRelacao;
   /** Quantas parcelas entraram */
   parcelas: number;
+  /** A lista de cada chip (o servidor põe: os valores do mês, antes dos chips) */
+  opcoes?: OpcoesChips;
 }
 
 /** "2026-12-01" → "01/12/2026" */
