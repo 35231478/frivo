@@ -60,7 +60,7 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 9 | Veículos | Na master (#817) |
 | 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Abertos: Conferir cadastro (#827), QR Codes (#828), PMOC (#829), ARTs (#830) |
 | 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Obras na master (#818). Abertos: Ocorrências (#831), Etapas com prazo (#832, `/ordens/etapas`, para onde `/prazos` redireciona), Cumprimento de prazos (#833, `/ordens/cumprimento`, o do menu), Conferir materiais (#834) |
-| 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Abertos: Leads do site (#835), Documentos da empresa (#836). Falta Licitações |
+| 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Abertos: Leads do site (#835), Documentos da empresa (#836), Licitações (#837) |
 | 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta |
 
 Fora: Agenda (Calendário), Conversas, Mapa, Desempenho e Pendências (não são listas com esse alto), o Financeiro.
@@ -112,7 +112,7 @@ Notas da sessão do #821/#822:
 - O seed não tem reajuste nem alerta de estoque: para os prints, no `frivo_qa` liguei `reajuste_ativo` com
   `PERCENTUAL_FIXO` 5% em CT-38 a CT-42 e mexi no `estoque_minimo`/`saldo` de três produtos.
 
-### Notas da rodada de 12-13/12 (#823 a #836)
+### Notas da rodada de 12-13/12 (#823 a #837)
 
 - Cada PR saiu da master e só o #823 mexe nesta passagem (para não dar conflito); quando ele entrar, o próximo PR marca na tabela o que já estiver na master.
 - O demo (`frivo_qa`) não tem notas de compra, pedidos de compra, alterações em campo nem ARTs: para os prints entraram dados no banco local (notas e fornecedores por SQL; pedidos e ARTs pela API logada, a ART é `multipart/form-data`; alterações em campo por SQL). Nada disso vai para o repositório.
@@ -122,5 +122,5 @@ Notas da sessão do #821/#822:
 - O `next dev` em segundo plano tem limite de tempo; suba com `timeout` longo. Ao trocar de branch com ele no ar, um arquivo que só existe na outra branch derruba a rota (500 "Module not found"): reinicie o servidor.
 - Elemento criado na página (servidor) e passado como prop para o `CabecalhoLista` de um componente cliente pode gerar o aviso de `key` do React no dev (Cumprimento de prazos): passe o texto do ⓘ como string e monte o `Dica` no cliente.
 - `/ordens` também tem a camada (`@camada`): a página antiga fica escondida depois de navegar; use `:visible` nos cliques. O "Voltar" para `/ordens` demora a compilar no dev.
-- Leads do site e Documentos da empresa nascem desligados (módulos `leadsSite` e `documentosEmpresa`): para os prints liguei em `empresa_modulos` no `frivo_qa` e criei leads (cópias de orçamentos com nome "Lead do site — …") e documentos por SQL.
+- Leads do site, Documentos da empresa e Licitações nascem desligados (módulos `leadsSite`, `documentosEmpresa` e `licitacoes`): para os prints liguei em `empresa_modulos` no `frivo_qa` e criei leads (cópias de orçamentos com nome "Lead do site — …"), documentos e licitações por SQL.
 - Filtro com Select que já existe na página (servidor) pode entrar no painel passando o campo pronto como `ReactNode` (`campoStatus`), como em Etapas com prazo; assim os testes de fonte da página continuam achando o `FiltroSelectUrl`.
