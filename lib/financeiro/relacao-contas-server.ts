@@ -19,7 +19,8 @@ import { FORNECEDOR_DA_CONTA, fontesDoRealizado } from "@/lib/financeiro/movimen
 import { hrefContaPagar, movimentosRealizados } from "@/lib/financeiro/movimentos";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
-import { diasDoMes, montarRelacao, type Lado, type ParamsRelacao, type ParcelaRelacao, type Relacao } from "@/lib/financeiro/relacao-contas";
+import { diasDoMes, ladosDaUrl, montarRelacao, type Lado, type ParamsRelacao, type ParcelaRelacao, type Relacao } from "@/lib/financeiro/relacao-contas";
+import { pode, type Permissoes } from "@/lib/permissoes";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
@@ -130,6 +131,20 @@ export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, ago
     });
   }
   return out;
+}
+
+/** Os lados que a pessoa vê: o receber com a permissão do Contas a receber, o pagar com a do Contas a pagar */
+export function ladosPermitidos(u: { permissoes: Permissoes | null | undefined; role?: string }): Lado[] {
+  return [
+    ...(pode(u.permissoes, "financeiro", "visualizar", u.role) ? (["pagar"] as const) : []),
+    ...(pode(u.permissoes, "financeiro", "contasReceber", u.role) ? (["receber"] as const) : []),
+  ];
+}
+
+/** Os lados pedidos na URL que a pessoa pode ver; nenhum deles, todos os que ela vê */
+export function ladosDoPedido(pedido: string | undefined, permitidos: Lado[]): Lado[] {
+  const lados = ladosDaUrl(pedido).filter((l) => permitidos.includes(l));
+  return lados.length ? lados : permitidos;
 }
 
 export async function relacaoContasDaEmpresa(empresaId: string, p: ParamsRelacao, agora = new Date()): Promise<Relacao> {

@@ -62,9 +62,15 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 - **Chip "A pagar ou a receber":** Selecionar tudo, Contas a pagar, Contas a receber; Cancelar e Aplicar.
 - **Botões:** Expandir/Recolher tudo e tela cheia.
 - Ficam fora: a conta cancelada, a excluída e o lançamento parcelado do receber.
-- **Ainda não (próximos PRs):** os chips Origem do lançamento, Categoria e Centro de custo; a engrenagem de cada nível
-  (filtrar valores, ordenar AZ/ZA); o Exportar (Imprimir em PDF, CSV, XLS); e os Relatórios ▾ das listas apontando
-  para esta tela (hoje ainda baixam o PDF da lista).
+- **Exportar ▾** (print r03; `lib/financeiro/relacao-contas-exportar.ts`, rota `/api/financeiro/relatorios/relacao-contas`),
+  sempre com os filtros da tela:
+  - Imprimir: o PDF numa aba nova, A4 deitado, com o cabeçalho do CA (logo, razão social, título, filtros; data, hora
+    e página no rodapé) e os três níveis abertos e recuados, cada um com a soma dele, e o Total geral;
+  - CSV (`;`, números como "-1500,00") e XLS (.xlsx, números de verdade): uma linha por Data › Descrição › Nome e o
+    Total geral.
+- **Ainda não (próximos PRs):** os Relatórios ▾ das listas e da Competência apontando para esta tela (hoje ainda baixam
+  o PDF da lista); os chips Origem do lançamento, Categoria e Centro de custo; a engrenagem de cada nível (filtrar
+  valores, ordenar AZ/ZA).
 
 ## O que cada clique faz
 

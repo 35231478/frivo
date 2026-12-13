@@ -246,6 +246,9 @@ const TELAS = {
     } }],
   "relacao-contas-lados": [{ nome: "relacao-contas-lados", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366],
     antes: async (page) => { await page.locator("[data-chip-lados]").click(); await page.waitForTimeout(400); } }],
+  // O Exportar ▾ da relação (print r03 do CA): Imprimir, CSV e XLS
+  "relacao-contas-exportar": [{ nome: "relacao-contas-exportar", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-exportar-relacao]").click(); await page.waitForTimeout(400); } }],
   // Os relatórios da decisão 2 (pedido de 11/12, item 3; só 1366): a página com o grupo de cada um aberto (antes: sem
   // ele) e o relatório aberto, com Expandir tudo e a análise vertical (antes: a tela não existia)
   "relatorios-dre": [{ nome: "relatorios-dre", rota: "/financeiro/relatorios", larguras: [1366],

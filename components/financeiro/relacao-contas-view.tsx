@@ -3,11 +3,15 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Maximize2, Minimize2, RotateCw, Settings } from "lucide-react";
+import {
+  ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileSpreadsheet, FileText, Maximize2, Minimize2,
+  Printer, RotateCw, Settings, Upload,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
-  chavesQueAbrem, COLUNAS_VALOR, FILTROS_PERIODO, hrefRelacaoContas, LADOS, mesMais, ROTULO_FILTRO_PERIODO, ROTULO_LADO,
+  chavesQueAbrem, COLUNAS_VALOR, FILTROS_PERIODO, hrefExportarRelacao, hrefRelacaoContas, LADOS, mesMais, ROTULO_FILTRO_PERIODO, ROTULO_LADO,
   rotuloMes, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
   type FiltroPeriodo, type Lado, type NoRelacao, type ParamsRelacao, type Relacao, type ValoresRelacao,
 } from "@/lib/financeiro/relacao-contas";
@@ -108,6 +112,18 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
             </div>
           </div>
           <div className="flex items-center gap-1">
+            {/* Exportar ▾ do CA (print r03): Imprimir (o PDF numa aba nova), CSV e XLS, com os filtros da tela */}
+            <MenuAcoes rotulo="Exportar" largura="min-w-44" dadosGatilho={{ "data-exportar-relacao": "" }}
+              classeGatilho="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border border-surface-border bg-surface-alt text-primary-700 hover:bg-white"
+              gatilho={<><Upload className="w-4 h-4" /> Exportar <ChevronDown className="w-3.5 h-3.5" /></>}>
+              {(f) => (
+                <div role="none" onClick={f}>
+                  <ItemMenu id="imprimir" icone={Printer} href={hrefExportarRelacao("pdf", params)} novaAba>Imprimir</ItemMenu>
+                  <ItemMenu id="csv" icone={FileText} href={hrefExportarRelacao("csv", params)} download>CSV</ItemMenu>
+                  <ItemMenu id="xls" icone={FileSpreadsheet} href={hrefExportarRelacao("xlsx", params)} download>XLS</ItemMenu>
+                </div>
+              )}
+            </MenuAcoes>
             <button type="button" onClick={() => setAbertos(tudoAberto ? new Set() : new Set(todasQueAbrem))} disabled={!todasQueAbrem.length}
               className={icone} aria-label={tudoAberto ? "Recolher tudo" : "Expandir tudo"} title={tudoAberto ? "Recolher tudo" : "Expandir tudo"} data-expandir-tudo>
               {tudoAberto ? <ChevronsDownUp className="w-5 h-5" /> : <ChevronsUpDown className="w-5 h-5" />}
