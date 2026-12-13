@@ -45,7 +45,7 @@ export default async function ContagensPage() {
       {voltar && <Link href={voltar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Voltar</Link>}
       <CabecalhoLista
         titulo="Contagens" total={contagens.length}
-        ajuda={<Dica rotulo="Contagens" lado="direita" texto={gestor ? "Todas as contagens de estoque. Quem conta vê só as dele e entra por aqui para contar." : "As contagens que você tem para fazer."} />}
+        ajuda={<Dica rotulo="Contagens" lado="direita" texto={gestor ? "Todas as contagens de estoque. Quem conta vê só as dele e entra por aqui para contar." : "As contagens a fazer."} />}
         novo={gestor ? <NovaContagem pessoas={pessoas} veiculos={veiculos.map((v) => ({ id: v.id, nome: `${v.placa} · ${v.modelo}` }))} categorias={categorias} /> : null}
       />
 
