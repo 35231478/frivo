@@ -6,9 +6,8 @@ import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
 import { chipsDaUrl, filtroPeriodoDaUrl, mesDaUrl, niveisDaUrl } from "@/lib/financeiro/relacao-contas";
 import { ladosDoPedido, ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
 import {
-  desenharRelacaoContas, FORMATOS_EXPORTAR, linhasPlanilha, nomeDoArquivo, numeroCsv, titulosPlanilha, type FormatoExportar,
+  desenharRelacaoContas, FORMATOS_EXPORTAR, geradoEmBR, linhasPlanilha, nomeDoArquivo, numeroCsv, titulosPlanilha, type FormatoExportar,
 } from "@/lib/financeiro/relacao-contas-exportar";
-import { geradoEmBR } from "@/lib/financeiro/relacao-receber-server";
 
 const TIPOS: Record<FormatoExportar, string> = {
   pdf: "application/pdf",

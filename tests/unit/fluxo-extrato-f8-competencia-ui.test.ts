@@ -68,7 +68,7 @@ const escrever = async (el: HTMLTextAreaElement, v: string) => act(async () => {
 });
 
 describe("Relatórios ▾ (print do Conta Azul de 11/12)", () => {
-  it("a relação de contas a receber/pagar e os relatórios financeiros; a relação pergunta o lado e baixa o PDF do período", async () => {
+  it("a relação de contas a receber/pagar e os relatórios financeiros; a relação abre a tela dela pela competência, no mês da tela", async () => {
     await montar();
     await clicar($("[data-relatorios]"));
     const itens = $$("[data-menu-acoes] [data-item]");
@@ -76,18 +76,14 @@ describe("Relatórios ▾ (print do Conta Azul de 11/12)", () => {
       ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"],
     ]);
     expect(itens[1].getAttribute("href")).toBe("/financeiro/relatorios");
-    await clicar(itens[0]);
-    expect($("[data-menu-acoes]")).toBeNull();
-    expect(txt($("[data-relacao-competencia]"))).toContain("01/12/2026 a 31/12/2026");
-    const lados = $$("[data-relacao-lado]");
-    expect(lados.map((a) => [a.getAttribute("data-relacao-lado"), txt(a)])).toEqual([["receber", "Contas a receber"], ["pagar", "Contas a pagar"]]);
-    // A data do lançamento (a competência) no período da tela; o período de vencimento das listas sai
-    expect(lados[0].getAttribute("href")).toBe("/api/contas-receber/relatorios/relacao?periodo=todos&lancDe=2026-12-01&lancAte=2026-12-31");
-    expect(lados[1].getAttribute("href")).toBe("/api/contas-pagar/relatorios/relacao?periodo=todos&lancDe=2026-12-01&lancAte=2026-12-31");
+    // A tela da relação (não mais "Qual relação?" e o PDF de um lado): os dois lados, pela competência, no mês do período
+    expect(itens[0].tagName).toBe("A");
+    expect(itens[0].getAttribute("href")).toBe("/financeiro/relatorios/relacao-contas?filtro=competencia&mes=2026-12");
     const impedir = (e: Event) => e.preventDefault();
     document.addEventListener("click", impedir, { capture: true });
-    await clicar(lados[1]);
+    await clicar(itens[0]);
     document.removeEventListener("click", impedir, { capture: true });
+    expect($("[data-menu-acoes]")).toBeNull();
     expect($("[data-relacao-competencia]")).toBeNull();
   });
 });

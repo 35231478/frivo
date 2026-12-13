@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
@@ -44,6 +44,7 @@ import {
 } from "@/lib/financeiro/lista-receber";
 import { textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
@@ -156,8 +157,6 @@ const CARDS: { key: CardKey; rotulo: string; cor: string; dica?: string }[] = [
 /** O painel aberto (?conta= e o nível de cima, &painel=) não é filtro */
 const NAVEGACAO_RECEBER = [PARAM_DETALHE, PARAM_PAINEL] as const;
 
-/** A Relação de contas a receber (PDF): o filtro da tela vai na query */
-export const URL_RELACAO = "/api/contas-receber/relatorios/relacao";
 /** Os botões secundários do topo (Relatórios ▾, Exportar, Imprimir) */
 const BOTAO_TOPO = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
 
@@ -215,15 +214,8 @@ function ContasReceberCorpo({
   function exportar() {
     window.location.href = `/api/contas-receber/exportar${window.location.search}`;
   }
-  // PR 8 (Parte 4): Relatórios ▾ › Relação de contas a receber, o PDF do filtro da tela (a mesma query; a conta aberta
-  // na gaveta e a página não entram: o relatório é o filtro inteiro)
-  const params = useSearchParams();
-  const hrefRelacao = useMemo(() => {
-    const q = new URLSearchParams(params?.toString() ?? "");
-    for (const k of ["conta", "pagina", "por"]) q.delete(k);
-    const qs = q.toString();
-    return `${URL_RELACAO}${qs ? `?${qs}` : ""}`;
-  }, [params]);
+  // Relatórios ▾ › Relação de contas a receber/pagar: a tela da relação (a do CA), só do receber, no mês da lista
+  const hrefRelacao = hrefRelacaoDaTela({ lado: "receber", periodo });
   // Imprimir: a lista como está na tela (o CSS de impressão esconde o resto: menu, barra de filtros, seleção, ações)
   const imprimir = () => window.print();
   // O filtro em texto, para o papel (os nomes do cadastro, não os ids): o mesmo texto do cabeçalho do PDF
@@ -373,11 +365,11 @@ function ContasReceberCorpo({
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
-                // Na ordem do Conta Azul: a Análise de inadimplentes, a Relação (o link baixa o PDF, a página fica; o
-                // clique fecha o menu) e a página dos relatórios
+                // Na ordem do Conta Azul: a Análise de inadimplentes, a Relação (a tela dela, só do receber, no mês da
+                // lista) e a página dos relatórios
                 <>
                   <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
-                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
+                  <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                 </>
               )}
@@ -398,7 +390,7 @@ function ContasReceberCorpo({
               {(f) => (
                 <>
                   <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
-                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
+                  <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeCobrar && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Importar por planilha</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>

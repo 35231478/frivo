@@ -18,21 +18,9 @@ export const URL_RELATORIOS = "/financeiro/relatorios";
 
 /**
  * O nome do item da relação nos menus Relatórios ▾ do Contas a pagar, do Contas a receber e da Visão de competência,
- * igual ao do Conta Azul (prints de 11/12). O PDF continua com o título do lado ("Relação de contas a pagar"…).
+ * igual ao do Conta Azul (prints de 11/12). O item abre a tela da Relação (hrefRelacaoDaTela, em relacao-contas.ts).
  */
 export const ROTULO_RELACAO_MENU = "Relação de contas a receber/pagar";
-
-/**
- * Relatórios ▾ › "Relação de contas a receber/pagar" da Visão de competência: o PDF da relação do lado escolhido, com as
- * contas cuja data do lançamento (a competência, ou o vencimento sem ela) cai no período da tela, sem o período de
- * vencimento das listas (`periodo=todos`). Sem dias (todo o período), a relação inteira.
- */
-export function hrefRelacaoDaCompetencia(lado: "receber" | "pagar", dias?: { de?: string | null; ate?: string | null } | null): string {
-  const q = new URLSearchParams({ periodo: "todos" });
-  if (dias?.de) q.set("lancDe", dias.de);
-  if (dias?.ate) q.set("lancAte", dias.ate);
-  return `/api/contas-${lado}/relatorios/relacao?${q.toString()}`;
-}
 
 /**
  * Relatórios ▾ › "Gráfico de despesas por categoria" do Contas a pagar: a Análise por categorias no período da lista,

@@ -23,6 +23,7 @@ import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadshe
 import { URL_IMPORTAR_DESPESAS } from "@/lib/importacao/despesas";
 import { textoDoFiltroPagar } from "@/lib/financeiro/relacao-pagar";
 import { hrefGraficoDespesas, ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
@@ -79,7 +80,6 @@ interface Opcao { id: string; nome: string; ativo: boolean }
 
 type CardKey = "VENCIDO" | "VENCE_HOJE" | "A_VENCER" | "PAGO" | "TOTAL";
 const BOTAO_TOPO = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
-const URL_RELACAO_PAGAR = "/api/contas-pagar/relatorios/relacao";
 /** Importar ▾ › Nota de compra (XML): a importação de notas do Estoque, voltando para Contas a pagar */
 const URL_IMPORTAR_NF = "/estoque/notas?de=contas-pagar";
 
@@ -174,15 +174,9 @@ function ContasPagarCorpo({
   function exportar() {
     window.location.href = `/api/contas-pagar/exportar${window.location.search}`;
   }
-  // P8 (Parte 4): Relatórios ▾ › Relação de contas a pagar, o PDF do filtro da tela (a mesma query; a página não entra:
-  // o relatório é o filtro inteiro)
   const params = useSearchParams();
-  const hrefRelacao = useMemo(() => {
-    const q = new URLSearchParams(params?.toString() ?? "");
-    for (const k of ["pagina", "por"]) q.delete(k);
-    const qs = q.toString();
-    return `${URL_RELACAO_PAGAR}${qs ? `?${qs}` : ""}`;
-  }, [params]);
+  // Relatórios ▾ › Relação de contas a receber/pagar: a tela da relação (a do CA), só do pagar, no mês da lista
+  const hrefRelacao = hrefRelacaoDaTela({ lado: "pagar", periodo });
   // Imprimir: a lista como está na tela (o CSS de impressão esconde o resto: menu, barra de filtros, seleção, ações)
   const imprimir = () => window.print();
   // O filtro em texto, para o papel (os nomes do cadastro, não os ids): o mesmo texto do cabeçalho do PDF
@@ -329,11 +323,11 @@ function ContasPagarCorpo({
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
               {(f) => (
                 // Os três do Conta Azul (print de 11/12), na ordem dele: o gráfico (a Análise por categorias nas
-                // despesas do período, que pede o fluxo de caixa), a relação (o link baixa o PDF da lista filtrada, a
-                // página fica; o clique fecha o menu) e a página dos relatórios
+                // despesas do período, que pede o fluxo de caixa), a relação (a tela dela, só do pagar, no mês da
+                // lista) e a página dos relatórios
                 <>
                   {podeLote && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
-                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
+                  <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                 </>
               )}
@@ -360,7 +354,7 @@ function ContasPagarCorpo({
               {(f) => (
                 <>
                   {podeLote && <ItemMenu id="grafico-despesas" icone={PieChart} href={hrefGraficoDespesas(params)}>Gráfico de despesas por categoria</ItemMenu>}
-                  <div role="none" onClick={f}><ItemMenu id="relacao" icone={FileText} href={hrefRelacao}>{ROTULO_RELACAO_MENU}</ItemMenu></div>
+                  <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
                   {podeLote && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_DESPESAS}>Importar por planilha</ItemMenu>}
                   {podeImportarNf && <ItemMenu id="lancar-nf" icone={Upload} href={URL_IMPORTAR_NF}>Importar nota de compra (XML)</ItemMenu>}
