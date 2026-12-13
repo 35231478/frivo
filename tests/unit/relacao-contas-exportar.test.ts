@@ -62,6 +62,10 @@ describe("o endereço, o nome do arquivo e o filtro", () => {
   it("o cabeçalho do CA: o período e o chip", () => {
     expect(textoDoFiltro(PARAMS)).toEqual(["Filtrar período por: Vencimento (caixa)", "Período: Dezembro de 2026", "A pagar ou a receber: Todos"]);
     expect(textoDoFiltro({ ...PARAMS, lados: ["receber"] })[2]).toBe("A pagar ou a receber: Contas a receber");
+    // Os chips com seleção entram com os nomes (os em Todos ficam fora)
+    const opcoes = { origens: [{ valor: "NF", rotulo: "Nota de compra" }], categorias: [{ valor: "c1", rotulo: "Peças" }, { valor: "sem", rotulo: "(Sem categoria)" }], centros: [] };
+    expect(textoDoFiltro({ ...PARAMS, categorias: ["c1", "sem"], centros: ["de-outro-mes"] }, opcoes).slice(3))
+      .toEqual(["Categoria: Peças, (Sem categoria)", "Centro de custo: Nenhum"]);
   });
 });
 

@@ -60,6 +60,20 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 - **Colunas:** Valor em aberto, Valor a vencer, Valor vencendo hoje, Valor vencido (vermelho), Valor baixado (líquido:
   com juros e multa, menos desconto e tarifa) e Valor da perda; o pagar negativo, o receber positivo; Total geral.
 - **Chip "A pagar ou a receber":** Selecionar tudo, Contas a pagar, Contas a receber; Cancelar e Aplicar.
+- **Chips "Origem do lançamento", "Categoria" e "Centro de custo"** (depois do dos lados, na ordem do CA): a mesma lista,
+  com "Selecionar tudo", a contagem ("3 de 4 selecionados"), o Pesquisar (sem acento nem maiúsculas) e uma caixa por
+  valor; Cancelar, Esc e um clique fora fecham sem mudar; Aplicar recarrega. A lista de cada chip são os valores das
+  contas do mês (como o filtro de uma tabela dinâmica), com os nomes do cadastro da empresa:
+  - Origem: as do filtro das listas e do Extrato (Lançamento manual, Contrato, Medição, Nota de compra, Despesa de
+    campo…), pelas mesmas regras;
+  - Categoria e Centro de custo: o principal da conta e os do rateio; "(Sem categoria)" e "(Sem centro de custo)" no
+    fim. A conta com rateio entra inteira quando uma das categorias (ou um dos centros) dela está marcada, como no
+    filtro das listas.
+
+  Na URL: `origens=`, `categorias=` e `centros=` (ids, `sem` para o vazio); tudo marcado tira o parâmetro (Todos). O
+  chip mostra "Todos", até dois nomes ou "3 de 8". Os chips somam com o período e os lados, e o Exportar leva todos
+  (no PDF, cada chip com seleção entra no "Filtro" com os nomes). Só a empresa de quem abre: um id de outra empresa na
+  URL não traz nada.
 - **Botões:** Expandir/Recolher tudo e tela cheia.
 - Ficam fora: a conta cancelada, a excluída e o lançamento parcelado do receber.
 - **Exportar ▾** (print r03; `lib/financeiro/relacao-contas-exportar.ts`, rota `/api/financeiro/relatorios/relacao-contas`),
@@ -74,8 +88,7 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
   outros filtros da lista não passam (a tela não os tem). Saíram os PDFs antigos de cada lista
   (`/api/contas-receber/relatorios/relacao` e `/api/contas-pagar/relatorios/relacao`, com o modelo e o desenho deles) e
   o "Qual relação?" da Competência: nenhum botão os abria mais. O filtro em texto da impressão da lista (Imprimir) fica.
-- **Ainda não (próximos PRs):** os chips Origem do lançamento, Categoria e Centro de custo; a engrenagem de cada nível
-  (filtrar valores, ordenar AZ/ZA).
+- **Ainda não (próximo PR):** a engrenagem de cada nível (filtrar valores, ordenar AZ/ZA).
 
 ## O que cada clique faz
 
@@ -193,6 +206,9 @@ middleware). O `voltar=relatorios` é navegação, não filtro: nenhuma lista o 
 - **Conferência:** o total do ano de cada seção bate com o Fluxo de caixa mensal realizado das mesmas categorias.
 
 ## Diferenças aceitas
+
+- Na Relação, a conta com rateio entra inteira no chip Categoria ou Centro de custo (com o valor todo), como no filtro
+  das listas; o CA não mostrou se divide o valor pelo rateio.
 
 - Os relatórios do Frivo abrem a tela (ou o PDF) já no mês de hoje; os filtros ficam na própria tela. O CA abre uma
   página de filtro antes de gerar.

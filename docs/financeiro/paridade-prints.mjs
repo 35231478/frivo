@@ -248,6 +248,18 @@ const TELAS = {
     } }],
   "relacao-contas-lados": [{ nome: "relacao-contas-lados", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366],
     antes: async (page) => { await page.locator("[data-chip-lados]").click(); await page.waitForTimeout(400); } }],
+  // Os chips Origem do lançamento, Categoria e Centro de custo (print r01 do CA; a lista igual à do r06): a Categoria
+  // aberta, e a relação com uma categoria aplicada
+  "relacao-contas-categoria": [{ nome: "relacao-contas-categoria", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366],
+    antes: async (page) => { await page.locator('[data-chip="categorias"]').click(); await page.waitForTimeout(400); } }],
+  "relacao-contas-chips": [{ nome: "relacao-contas-chips", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366],
+    antes: async (page) => {
+      await page.locator('[data-chip="categorias"]').click(); await page.waitForTimeout(300);
+      await page.locator('[data-painel-chip="categorias"] [data-chip-todos]').click();
+      await page.locator('[data-painel-chip="categorias"] [data-opcao]').first().click();
+      await page.locator('[data-painel-chip="categorias"] [data-aplicar-chip]').click();
+      await page.waitForURL(/categorias=/, { timeout: 120_000 }); await page.waitForTimeout(2500);
+    } }],
   // O Exportar ▾ da relação (print r03 do CA): Imprimir, CSV e XLS
   "relacao-contas-exportar": [{ nome: "relacao-contas-exportar", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366],
     antes: async (page) => { await page.locator("[data-exportar-relacao]").click(); await page.waitForTimeout(400); } }],

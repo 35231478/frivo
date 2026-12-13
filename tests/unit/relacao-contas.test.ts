@@ -5,8 +5,8 @@
 import { describe, expect, it } from "vitest";
 import {
   hrefRelacaoDaTela,
-  chavesQueAbrem, filtroPeriodoDaUrl, hrefRelacaoContas, ladosDaUrl, mesDaUrl, mesMais, montarRelacao, rotuloMes,
-  valorBr, valoresDaParcela, type ParcelaRelacao,
+  chavesQueAbrem, chipsDaUrl, filtrarParcelas, filtroPeriodoDaUrl, hrefExportarRelacao, hrefRelacaoContas, ladosDaUrl, listaDaUrl, mesDaUrl,
+  mesMais, montarRelacao, opcoesDosChips, rotuloDoChip, rotuloMes, valorBr, valoresDaParcela, valoresNoChip, type ParcelaRelacao,
 } from "@/lib/financeiro/relacao-contas";
 
 const HOJE = "2026-12-12";
@@ -118,5 +118,66 @@ describe("a URL", () => {
     // Todo o período (sem dias): o mês de hoje, que é o padrão da tela
     expect(hrefRelacaoDaTela({ lado: "pagar", periodo: { mes: null, dias: null } })).toBe("/financeiro/relatorios/relacao-contas?lados=pagar");
     expect(hrefRelacaoDaTela({ filtro: "competencia", periodo: null })).toBe("/financeiro/relatorios/relacao-contas?filtro=competencia");
+  });
+});
+
+describe("os chips Origem do lançamento, Categoria e Centro de custo", () => {
+  const nf = p({ lado: "pagar", origem: "NF", categorias: ["cPecas"], centros: ["ccObras"] });
+  const rateio = p({ origem: "CONTRATO", categorias: ["cManut", "cInstal"], centros: ["ccObras", "ccAdm"] });
+  const nada = p({});
+  const NOMES = {
+    categorias: new Map([["cPecas", "Peças"], ["cManut", "Manutenção"], ["cInstal", "Instalação"]]),
+    centros: new Map([["ccObras", "Obras"], ["ccAdm", "Administrativo"]]),
+  };
+
+  it("os valores da parcela: sem origem, lançamento manual; sem categoria ou centro, 'sem'", () => {
+    expect(valoresNoChip(nada, "origens")).toEqual(["MANUAL"]);
+    expect(valoresNoChip(nada, "categorias")).toEqual(["sem"]);
+    expect(valoresNoChip(nada, "centros")).toEqual(["sem"]);
+    expect(valoresNoChip(rateio, "categorias")).toEqual(["cManut", "cInstal"]);
+  });
+
+  it("filtra: em cada chip com seleção, um valor da parcela marcado; a conta com rateio entra por qualquer categoria dela", () => {
+    const todas = [nf, rateio, nada];
+    expect(filtrarParcelas(todas, {})).toBe(todas);
+    expect(filtrarParcelas(todas, { origens: null, categorias: null })).toBe(todas);
+    expect(filtrarParcelas(todas, { origens: ["NF", "MANUAL"] })).toEqual([nf, nada]);
+    expect(filtrarParcelas(todas, { categorias: ["cInstal"] })).toEqual([rateio]);
+    expect(filtrarParcelas(todas, { categorias: ["sem"] })).toEqual([nada]);
+    // Os chips somam: a origem E o centro
+    expect(filtrarParcelas(todas, { origens: ["NF", "CONTRATO"], centros: ["ccAdm"] })).toEqual([rateio]);
+    expect(filtrarParcelas(todas, { centros: ["nenhum-deste-mes"] })).toEqual([]);
+  });
+
+  it("a lista de cada chip: os valores do mês com os nomes; a origem na ordem do filtro, os nomes pelo alfabeto e o 'sem' no fim", () => {
+    const o = opcoesDosChips([nf, rateio, nada], NOMES);
+    expect(o.origens).toEqual([
+      { valor: "MANUAL", rotulo: "Lançamento manual" }, { valor: "CONTRATO", rotulo: "Contrato" }, { valor: "NF", rotulo: "Nota de compra" },
+    ]);
+    expect(o.categorias.map((x) => x.rotulo)).toEqual(["Instalação", "Manutenção", "Peças", "(Sem categoria)"]);
+    expect(o.centros.map((x) => [x.valor, x.rotulo])).toEqual([["ccAdm", "Administrativo"], ["ccObras", "Obras"], ["sem", "(Sem centro de custo)"]]);
+    // Sem parcela nenhuma, listas vazias; o id sem nome no cadastro não quebra
+    expect(opcoesDosChips([], NOMES)).toEqual({ origens: [], categorias: [], centros: [] });
+    expect(opcoesDosChips([p({ categorias: ["xx"] })], NOMES).categorias).toEqual([{ valor: "xx", rotulo: "(Categoria não encontrada)" }]);
+  });
+
+  it("o texto do chip: Todos, os nomes (até dois), 'N de M' ou Nenhum", () => {
+    const opcoes = opcoesDosChips([nf, rateio, nada], NOMES).categorias;
+    expect(rotuloDoChip(null, opcoes)).toBe("Todos");
+    expect(rotuloDoChip(["cPecas"], opcoes)).toBe("Peças");
+    expect(rotuloDoChip(["cPecas", "sem"], opcoes)).toBe("Peças, (Sem categoria)");
+    expect(rotuloDoChip(["cPecas", "sem", "cManut"], opcoes)).toBe("3 de 4");
+    expect(rotuloDoChip(["cPecas", "sem", "cManut", "cInstal"], opcoes)).toBe("Todos");
+    expect(rotuloDoChip(["de-outro-mes"], opcoes)).toBe("Nenhum");
+  });
+
+  it("a URL guarda os chips (sem eles, Todos) e o Exportar leva os mesmos", () => {
+    expect(listaDaUrl(" a, b,,a ")).toEqual(["a", "b"]);
+    expect(listaDaUrl("")).toBeNull();
+    expect(chipsDaUrl({ origens: "NF", categorias: "c1,sem", outro: "x" })).toEqual({ origens: ["NF"], categorias: ["c1", "sem"], centros: null });
+    expect(hrefRelacaoContas({ mes: "2026-12", origens: ["NF"], categorias: null, centros: ["cc1", "sem"] }, HOJE))
+      .toBe("/financeiro/relatorios/relacao-contas?origens=NF&centros=cc1%2Csem");
+    expect(hrefExportarRelacao("pdf", { mes: "2026-12", filtro: "vencimento", lados: ["pagar"], categorias: ["c1"] }))
+      .toBe("/api/financeiro/relatorios/relacao-contas?formato=pdf&mes=2026-12&filtro=vencimento&lados=pagar&categorias=c1");
   });
 });

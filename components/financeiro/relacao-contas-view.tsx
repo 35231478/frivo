@@ -5,15 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileSpreadsheet, FileText, Maximize2, Minimize2,
-  Printer, RotateCw, Settings, Upload,
+  Printer, RotateCw, Search, Settings, Upload,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
-  chavesQueAbrem, COLUNAS_VALOR, FILTROS_PERIODO, hrefExportarRelacao, hrefRelacaoContas, LADOS, mesMais, ROTULO_FILTRO_PERIODO, ROTULO_LADO,
-  rotuloMes, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
-  type FiltroPeriodo, type Lado, type NoRelacao, type ParamsRelacao, type Relacao, type ValoresRelacao,
+  chavesQueAbrem, CHIPS, COLUNAS_VALOR, FILTROS_PERIODO, hrefExportarRelacao, hrefRelacaoContas, LADOS, mesMais, ROTULO_FILTRO_PERIODO, ROTULO_LADO,
+  rotuloDoChip, rotuloMes, TITULO_CHIP, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
+  type FiltroPeriodo, type Lado, type NoRelacao, type OpcaoChip, type ParamsRelacao, type Relacao, type ValoresRelacao,
 } from "@/lib/financeiro/relacao-contas";
 
 export interface RelacaoContasViewProps {
@@ -45,7 +45,7 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
   const ir = (p: Partial<ParamsRelacao>) => iniciar(() => router.push(hrefRelacaoContas({ ...params, ...p }, hoje)));
 
   // Novo filtro, novo relatório: tudo recolhido
-  const chaveDados = `${params.mes}|${params.filtro}|${params.lados.join(",")}`;
+  const chaveDados = [params.mes, params.filtro, params.lados.join(","), ...CHIPS.map((c) => params[c]?.join(",") ?? "")].join("|");
   useEffect(() => { setAbertos(new Set()); }, [chaveDados]);
   useEffect(() => {
     const aoMudar = () => setTelaCheia(document.fullscreenElement === quadro.current && !!quadro.current);
@@ -137,7 +137,19 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
 
         <div className={cn("mx-4 mb-4 border border-surface-border rounded flex flex-col min-h-0", telaCheia && "flex-1")}>
           <div className="flex items-center gap-2 flex-wrap px-2 py-2 bg-surface-alt border-b border-surface-border" data-chips-relacao>
-            <ChipLados lados={params.lados} permitidos={permitidos} aoAplicar={(lados) => ir({ lados })} />
+            <ChipLista id="lados" titulo="A pagar ou a receber" opcoes={LADOS.filter((l) => permitidos.includes(l)).map((l) => ({ valor: l, rotulo: ROTULO_LADO[l] }))}
+              marcados={params.lados} pesquisar={false}
+              rotulo={LADOS.filter((l) => permitidos.includes(l)).every((l) => params.lados.includes(l)) ? "Todos" : params.lados.map((l) => ROTULO_LADO[l]).join(", ")}
+              aoAplicar={(lados) => ir({ lados: lados as Lado[] })} />
+            {/* Os chips do CA depois dos lados (print r01): a lista de cada um são os valores das contas do mês */}
+            {CHIPS.map((c) => {
+              const opcoes = relacao.opcoes?.[c] ?? [];
+              return (
+                <ChipLista key={c} id={c} titulo={TITULO_CHIP[c]} opcoes={opcoes} marcados={params[c] ?? opcoes.map((o) => o.valor)}
+                  rotulo={rotuloDoChip(params[c], opcoes)}
+                  aoAplicar={(valores) => ir({ [c]: valores.length === opcoes.length ? null : valores })} />
+              );
+            })}
           </div>
           <div className={cn("overflow-auto", telaCheia ? "flex-1" : "max-h-[60vh]", carregando && "opacity-60")} data-tabela-relacao>
             <table className="w-full text-sm">
@@ -207,50 +219,90 @@ function Valor({ chave, centavos }: { chave: keyof ValoresRelacao; centavos: num
   );
 }
 
+/** Sem acento e sem maiúsculas, para o Pesquisar */
+const simples = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 /**
- * O chip "A pagar ou a receber" (print r06): abre a lista com "Selecionar tudo", Contas a pagar e Contas a receber;
- * Cancelar fecha sem mudar, Aplicar recarrega. Nada marcado não aplica (o relatório ficaria vazio).
+ * Um chip do CA (print r06): o título, o que está escolhido e a engrenagem. Abre a lista com "Selecionar tudo" (as
+ * visíveis), a contagem, o Pesquisar e uma caixa por valor; Cancelar fecha sem mudar, Aplicar recarrega. Nada marcado
+ * não aplica (o relatório ficaria vazio). Usado pelo "A pagar ou a receber" (sem o Pesquisar: são dois) e pelos chips
+ * Origem do lançamento, Categoria e Centro de custo.
  */
-function ChipLados({ lados, permitidos, aoAplicar }: { lados: Lado[]; permitidos: Lado[]; aoAplicar: (l: Lado[]) => void }) {
+function ChipLista({ id, titulo, opcoes, marcados: marcadosAgora, rotulo, pesquisar = true, aoAplicar }: {
+  id: string; titulo: string; opcoes: OpcaoChip[]; marcados: string[]; rotulo: string; pesquisar?: boolean;
+  aoAplicar: (valores: string[]) => void;
+}) {
   const [aberto, setAberto] = useState(false);
-  const [marcados, setMarcados] = useState<Set<Lado>>(() => new Set(lados));
-  const opcoes = LADOS.filter((l) => permitidos.includes(l));
-  const todos = opcoes.every((l) => lados.includes(l));
-  const abrir = () => { setMarcados(new Set(lados)); setAberto(true); };
-  const todosMarcados = opcoes.every((l) => marcados.has(l));
+  const [marcados, setMarcados] = useState<Set<string>>(() => new Set());
+  const [busca, setBusca] = useState("");
+  const caixaRef = useRef<HTMLDivElement>(null);
+  const abrir = () => { setMarcados(new Set(marcadosAgora.filter((v) => opcoes.some((o) => o.valor === v)))); setBusca(""); setAberto(true); };
+  // Esc ou um clique fora fecham sem aplicar, como o Cancelar
+  useEffect(() => {
+    if (!aberto) return;
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };
+    const fora = (e: MouseEvent) => { if (caixaRef.current && !caixaRef.current.contains(e.target as Node)) setAberto(false); };
+    document.addEventListener("keydown", tecla);
+    document.addEventListener("mousedown", fora);
+    return () => { document.removeEventListener("keydown", tecla); document.removeEventListener("mousedown", fora); };
+  }, [aberto]);
+  const visiveis = busca.trim() ? opcoes.filter((o) => simples(o.rotulo).includes(simples(busca.trim()))) : opcoes;
+  const todasVisiveis = visiveis.length > 0 && visiveis.every((o) => marcados.has(o.valor));
+  const alternarTodas = () => setMarcados((s) => {
+    const n = new Set(s);
+    for (const o of visiveis) { if (todasVisiveis) n.delete(o.valor); else n.add(o.valor); }
+    return n;
+  });
   const caixa = "w-4 h-4 accent-primary-600";
   return (
-    <div className="relative">
-      <button type="button" onClick={abrir} aria-expanded={aberto}
-        className="inline-flex items-center gap-1.5 rounded-full border border-surface-border bg-white px-3 py-1 text-sm hover:border-primary-300" data-chip-lados>
-        <span className="font-semibold text-primary-700">A pagar ou a receber</span>
-        <span className="text-primary-700">{todos ? "Todos" : lados.map((l) => ROTULO_LADO[l]).join(", ")}</span>
+    <div className="relative" ref={caixaRef}>
+      <button type="button" onClick={() => (aberto ? setAberto(false) : abrir())} aria-expanded={aberto}
+        className="inline-flex items-center gap-1.5 rounded-full border border-surface-border bg-white px-3 py-1 text-sm hover:border-primary-300" data-chip={id}
+        {...(id === "lados" && { "data-chip-lados": "" })}>
+        <span className="font-semibold text-primary-700">{titulo}</span>
+        <span className="text-primary-700 max-w-[14rem] truncate" data-chip-rotulo>{rotulo}</span>
         <Settings className="w-3.5 h-3.5 text-primary-700" aria-hidden />
       </button>
       {aberto && (
-        <div role="dialog" aria-label="A pagar ou a receber" className="absolute left-0 top-full mt-1 z-20 w-80 rounded-lg border border-surface-border bg-white shadow-lg p-4 space-y-3" data-painel-lados>
+        <div role="dialog" aria-label={titulo} className="absolute left-0 top-full mt-1 z-20 w-80 rounded-lg border border-surface-border bg-white shadow-lg p-4 space-y-3"
+          data-painel-chip={id} {...(id === "lados" && { "data-painel-lados": "" })}>
           <div className="flex items-center justify-between gap-2">
-            <p className="font-semibold text-ink">A pagar ou a receber</p>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setAberto(false)} className="px-3 py-1.5 rounded-lg border border-surface-border text-sm" data-cancelar-lados>Cancelar</button>
-              <button type="button" disabled={marcados.size === 0} onClick={() => { setAberto(false); aoAplicar(opcoes.filter((l) => marcados.has(l))); }}
-                className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-sm disabled:opacity-50" data-aplicar-lados>Aplicar</button>
+            <p className="font-semibold text-ink truncate" title={titulo}>{titulo}</p>
+            <div className="flex gap-2 shrink-0">
+              <button type="button" onClick={() => setAberto(false)} className="px-3 py-1.5 rounded-lg border border-surface-border text-sm"
+                data-cancelar-chip {...(id === "lados" && { "data-cancelar-lados": "" })}>Cancelar</button>
+              <button type="button" disabled={marcados.size === 0} onClick={() => { setAberto(false); aoAplicar(opcoes.filter((o) => marcados.has(o.valor)).map((o) => o.valor)); }}
+                className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-sm disabled:opacity-50"
+                data-aplicar-chip {...(id === "lados" && { "data-aplicar-lados": "" })}>Aplicar</button>
             </div>
           </div>
           <div className="border border-surface-border rounded text-sm">
-            <label className="flex items-center gap-2 px-3 py-2 border-b border-surface-border bg-surface-alt font-medium">
-              <input type="checkbox" className={caixa} checked={todosMarcados}
-                onChange={() => setMarcados(todosMarcados ? new Set() : new Set(opcoes))} data-lados-todos />
-              Selecionar tudo
-              <span className="ml-auto text-xs text-ink-muted font-normal">{marcados.size} de {opcoes.length} selecionados</span>
-            </label>
-            {opcoes.map((l) => (
-              <label key={l} className="flex items-center gap-2 px-3 py-2">
-                <input type="checkbox" className={caixa} checked={marcados.has(l)} data-lado={l}
-                  onChange={() => setMarcados((s) => { const n = new Set(s); if (n.has(l)) n.delete(l); else n.add(l); return n; })} />
-                {ROTULO_LADO[l]}
+            <div className="flex items-center gap-2 px-3 py-2 border-b border-surface-border bg-surface-alt">
+              <label className="flex items-center gap-2 font-medium min-w-0">
+                <input type="checkbox" className={caixa} checked={todasVisiveis} disabled={!visiveis.length} onChange={alternarTodas}
+                  data-chip-todos {...(id === "lados" && { "data-lados-todos": "" })} />
+                <span className="truncate">Selecionar tudo</span>
               </label>
-            ))}
+              <span className="ml-auto text-xs text-ink-muted whitespace-nowrap" data-chip-contagem>{marcados.size} de {opcoes.length} selecionados</span>
+            </div>
+            {pesquisar && (
+              <div className="flex items-center gap-2 px-3 py-1.5 border-b border-surface-border">
+                <Search className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden />
+                <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar" aria-label={`Pesquisar em ${titulo}`}
+                  className="w-full bg-transparent text-sm outline-none" data-chip-pesquisar />
+              </div>
+            )}
+            <div className="max-h-60 overflow-auto">
+              {opcoes.length === 0 && <p className="px-3 py-2 text-ink-muted" data-chip-vazio>Nenhum valor neste mês.</p>}
+              {opcoes.length > 0 && visiveis.length === 0 && <p className="px-3 py-2 text-ink-muted">Nada encontrado.</p>}
+              {visiveis.map((o) => (
+                <label key={o.valor} className="flex items-center gap-2 px-3 py-2 hover:bg-surface-alt/60">
+                  <input type="checkbox" className={caixa} checked={marcados.has(o.valor)} data-opcao={o.valor} {...(id === "lados" && { "data-lado": o.valor })}
+                    onChange={() => setMarcados((s) => { const n = new Set(s); if (n.has(o.valor)) n.delete(o.valor); else n.add(o.valor); return n; })} />
+                  <span className="truncate" title={o.rotulo}>{o.rotulo}</span>
+                </label>
+              ))}
+            </div>
           </div>
         </div>
       )}
