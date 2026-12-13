@@ -140,7 +140,7 @@ Os três saem da master e não mexem nos mesmos arquivos.
     o pagar negativo, Total geral, o chip "A pagar ou a receber", Expandir/Recolher e tela cheia). Saíram os dois PDFs
     da página Relatórios.
   - ✅ PR do Exportar (Imprimir em PDF, CSV, XLS).
-  - ✅ Os três que faltavam, um por PR e mesclados nesta ordem:
+  - ✅ Os três que faltavam, um por PR (o #846 entrou antes do #845):
     1. ✅ #845: os Relatórios ▾ do Contas a receber, do Contas a pagar e da Competência abrem esta tela
        (`hrefRelacaoDaTela`: `lados=receber`, `lados=pagar`, `filtro=competencia&mes=`, no mês em que começa o
        período da tela de origem). Saíram as rotas `/api/contas-receber/relatorios/relacao` e
@@ -150,11 +150,12 @@ Os três saem da master e não mexem nos mesmos arquivos.
        (Selecionar tudo, Pesquisar, Cancelar, Aplicar). A origem segue a regra do Extrato, e a conta com rateio entra
        quando qualquer valor dela está marcado. Vão na URL (`origens=`, `categorias=`, `centros=`, `sem` para o
        vazio) e no Exportar;
-    3. ✅ #847 (empilhado sobre o #846): a engrenagem de cada nível, com ordem de A a Z ou de Z a A e a lista dos
+    3. ✅ #847: a engrenagem de cada nível, com ordem de A a Z ou de Z a A e a lista dos
        valores do nível. Vai na URL (`ordemN=za`, `ocultarN=`) e no Exportar. O nível com filtro ou Z a A mantém o
        título e a engrenagem mesmo sem linha aberta nele, para poder desfazer.
-  - Para mesclar: #846 e #847 conflitam com o #845 só na linha "Ainda não" de `docs/financeiro/relatorios.md`, que
-    sai, e nos imports de `tests/unit/relacao-contas.test.ts`, em que os dois lados ficam.
+  - **Regra do Edione (13/12): PR sempre com base na master, nunca em outra branch.** Quando um PR depende de
+    outro, espera o primeiro entrar e sai da master atualizada; se dois mexem no mesmo trecho, quem entra depois
+    junta a master e resolve.
   - Diferença aceita: a conta com rateio entra inteira (o valor não é dividido pelo rateio), como já estava em
     `relatorios.md`.
   - Suíte local: o Postgres do ambiente precisa de `max_locks_per_transaction` alto (1024) para a suíte inteira em
