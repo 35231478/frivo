@@ -9,6 +9,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { filaSeparacao } from "@/lib/estoque/separacao-server";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
+import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { PLANILHA } from "@/lib/planilha";
@@ -28,14 +29,9 @@ export default async function FilaSeparacaoPage() {
   const fila = await filaSeparacao(u.empresaId);
 
   return (
-    <div className="space-y-6" data-fila-separacao>
+    <div className="space-y-3" data-fila-separacao>
       {verEstoque && <Link href="/estoque" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Estoque</Link>}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg"><PackageOpen className="w-5 h-5 text-ink-muted" /></div>
-        <h1 className="page-title">A separar</h1>
-        <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full" data-total-fila>{fila.length}</span>
-        <Dica rotulo="A separar" texto="Toda OS com material nos itens entra aqui sozinha enquanto houver material ainda não separado; some quando tudo foi separado. Separar reserva o material para a OS no estoque." />
-      </div>
+      <CabecalhoLista titulo="A separar" total={fila.length} ajuda={<Dica rotulo="A separar" lado="direita" texto="Toda OS com material nos itens entra aqui sozinha enquanto houver material ainda não separado; some quando tudo foi separado. Separar reserva o material para a OS no estoque." />} />
 
       <div className="card overflow-hidden">
         {fila.length === 0 ? (

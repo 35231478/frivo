@@ -8,6 +8,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { filaDevolucao } from "@/lib/estoque/devolucao-server";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
+import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 
@@ -26,14 +27,9 @@ export default async function FilaDevolucaoPage() {
   const itensTexto = (o: (typeof fila)[number]) => o.itens.map((i) => `${i.descricao} ${formatarQtd(i.quantidade)} ${i.unidade}`).join(" · ") + (o.aDevolver > o.itens.length ? " · …" : "");
 
   return (
-    <div className="space-y-6" data-fila-devolucao>
+    <div className="space-y-3" data-fila-devolucao>
       {verEstoque && <Link href="/estoque" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Estoque</Link>}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg"><PackageMinus className="w-5 h-5 text-ink-muted" /></div>
-        <h1 className="page-title">A devolver</h1>
-        <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full" data-total-fila>{fila.length}</span>
-        <Dica rotulo="A devolver" texto="Material separado que sobrou depois do consumo informado, e material reservado de OS cancelada: volta ao estoque ao confirmar a devolução. A OS some daqui quando tudo voltou." />
-      </div>
+      <CabecalhoLista titulo="A devolver" total={fila.length} ajuda={<Dica rotulo="A devolver" lado="direita" texto="Material separado que sobrou depois do consumo informado, e material reservado de OS cancelada: volta ao estoque ao confirmar a devolução. A OS some daqui quando tudo voltou." />} />
 
       <div className="card overflow-hidden">
         {fila.length === 0 ? (

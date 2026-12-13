@@ -69,6 +69,16 @@ describe("as filas na tabela da casa", () => {
     });
   }
 
+  it("o alto é o cabeçalho padrão das listas: título, ⓘ e total; Voltar continua para quem vê o estoque", () => {
+    for (const [arq, titulo] of [[SEPARACAO, "A separar"], [DEVOLUCAO, "A devolver"]] as const) {
+      const src = ler(arq);
+      expect(src, arq).toContain('import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";');
+      expect(src, arq).toContain(`<CabecalhoLista titulo="${titulo}" total={fila.length} ajuda={<Dica rotulo="${titulo}" lado="direita"`);
+      expect(src, arq).not.toContain("data-total-fila");
+      expect(src, arq).toContain('{verEstoque && <Link href="/estoque"');
+    }
+  });
+
   it("as duas filas continuam sendo de quem separa (a página redireciona sem a permissão)", () => {
     for (const arq of [SEPARACAO, DEVOLUCAO]) {
       expect(ler(arq), arq).toMatch(/if \(!pode\(u\.permissoes, "estoque", "separar", u\.role\)\) redirect\("\/sem-permissao"\);/);
