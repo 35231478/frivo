@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  hrefRelacaoDaTela,
   chavesQueAbrem, filtroPeriodoDaUrl, hrefRelacaoContas, ladosDaUrl, mesDaUrl, mesMais, montarRelacao, rotuloMes,
   valorBr, valoresDaParcela, type ParcelaRelacao,
 } from "@/lib/financeiro/relacao-contas";
@@ -107,5 +108,15 @@ describe("a URL", () => {
     expect(hrefRelacaoContas({ mes: "2026-12", filtro: "vencimento", lados: ["pagar", "receber"] }, HOJE)).toBe("/financeiro/relatorios/relacao-contas");
     expect(hrefRelacaoContas({ mes: "2026-11", filtro: "competencia", lados: ["receber"] }, HOJE))
       .toBe("/financeiro/relatorios/relacao-contas?filtro=competencia&mes=2026-11&lados=receber");
+  });
+
+  it("Relatórios ▾ das listas e da Competência: o lado ou a competência, no mês em que começa o período da tela", () => {
+    expect(hrefRelacaoDaTela({ lado: "receber", periodo: { mes: "2026-11" } })).toBe("/financeiro/relatorios/relacao-contas?mes=2026-11&lados=receber");
+    expect(hrefRelacaoDaTela({ lado: "pagar", periodo: { mes: null, dias: { de: "2026-10-15" } } })).toBe("/financeiro/relatorios/relacao-contas?mes=2026-10&lados=pagar");
+    expect(hrefRelacaoDaTela({ filtro: "competencia", periodo: { mes: "2026-12", dias: { de: "2026-12-01" } } }))
+      .toBe("/financeiro/relatorios/relacao-contas?filtro=competencia&mes=2026-12");
+    // Todo o período (sem dias): o mês de hoje, que é o padrão da tela
+    expect(hrefRelacaoDaTela({ lado: "pagar", periodo: { mes: null, dias: null } })).toBe("/financeiro/relatorios/relacao-contas?lados=pagar");
+    expect(hrefRelacaoDaTela({ filtro: "competencia", periodo: null })).toBe("/financeiro/relatorios/relacao-contas?filtro=competencia");
   });
 });

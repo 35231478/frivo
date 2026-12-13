@@ -1,25 +1,14 @@
 /**
- * RELAÇÃO DE CONTAS A PAGAR (docs/contas-pagar/proposta.md, Parte 4; P8): as regras puras, sem Prisma e sem PDF. O
- * desenho e o agrupamento são os da Relação de contas a receber (lib/financeiro/relacao-receber e relacao-receber-pdf):
- * a lista filtrada agrupada por vencimento, subtotal por grupo, total geral e o filtro no cabeçalho. Aqui ficam o que é
- * do pagar: o filtro em texto (os filtros da tela de Contas a pagar) e a linha (fornecedor, situação com o Agendado,
- * pago e em aberto pelas mesmas funções da lista).
+ * O filtro em texto do Contas a pagar (os filtros da tela, com os nomes do cadastro): vai na impressão da lista
+ * (Imprimir). A antiga Relação de contas a pagar em PDF saiu: a Relação agora é a do CA, uma tela só das duas listas
+ * (lib/financeiro/relacao-contas.ts).
  */
-import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
-import { LABELS_STATUS_CONTA_PAGAR, situacaoPagar } from "@/lib/financeiro-status";
+import { LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
-import { type NoConjunto } from "@/lib/financeiro/parcelas";
-import { rotuloCategorias } from "@/lib/financeiro/rateio";
-import { ROTULO_ORIGEM_PAGAR, origemPagarDaUrl, valorAPagar } from "@/lib/financeiro/lista-pagar";
+import { ROTULO_ORIGEM_PAGAR, origemPagarDaUrl } from "@/lib/financeiro/lista-pagar";
 import { contasDoFiltro } from "@/lib/financeiro/lista-receber";
-import {
-  agruparPorVencimento, centavos, corteDaRelacao, faixaDatas, nomeDe, numeroComConjunto,
-  type LinhaRelacao, type ModeloRelacao, type NomesDoFiltro,
-} from "@/lib/financeiro/relacao-receber";
+import { faixaDatas, nomeDe, type NomesDoFiltro } from "@/lib/financeiro/relacao-receber";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-
-export const TITULO_RELACAO_PAGAR = "Relação de contas a pagar";
-export const COLUNAS_RELACAO_PAGAR = { pessoa: "Fornecedor", quitado: "Pago" } as const;
 
 type SP = Record<string, string | undefined>;
 
@@ -73,61 +62,4 @@ export function textoDoFiltroPagar(sp: SP, periodoRotulo: string, nomes: NomesDo
   if (cad) out.push(`Data de cadastro: ${cad}`);
   if (sp.cancelados === "1" && sp.status !== "CANCELADO") out.push("Com as canceladas");
   return out;
-}
-
-/** Uma conta a pagar como a relação precisa (a busca no banco monta; o teste monta à mão) */
-export interface ContaPagarDaRelacao extends NoConjunto {
-  numero: string;
-  descricao: string;
-  fornecedor: string;
-  status: string;
-  valorTotal: number;
-  valorPago: number;
-  saldoRestante: number;
-  dataVencimento: Date | string | null;
-  agendadoEm?: Date | string | null;
-  categoriaId: string | null;
-  /** Quantas categorias o rateio tem (2 ou mais: "2 categorias", como a lista) */
-  categoriasRateio?: number;
-}
-
-/** A linha: situação (com o Agendado) e "A pagar" pelas funções da lista (situacaoPagar, valorAPagar) */
-export function linhaDaContaPagar(c: ContaPagarDaRelacao, categorias: readonly CategoriaFinanceiraOpcao[], agora = new Date()): LinhaRelacao {
-  const aPagar = valorAPagar(c);
-  return {
-    numero: numeroComConjunto(c),
-    cliente: c.fornecedor,
-    descricao: c.descricao,
-    categoria: (c.categoriasRateio ?? 0) >= 2 ? rotuloCategorias(c.categoriasRateio!) : categoriaDaConta({ categoriaId: c.categoriaId, categoria: null }, categorias)?.nome ?? "—",
-    situacao: situacaoPagar(c.status, c.dataVencimento, c.agendadoEm ?? null, agora).label,
-    valor: centavos(c.valorTotal),
-    recebido: centavos(c.valorPago),
-    emAberto: aPagar === null ? null : centavos(aPagar),
-  };
-}
-
-/**
- * A relação de contas a pagar, como a de receber: agrupada por vencimento na ordem da tela. As somas, como a lista: o
- * Valor soma todas as contas do filtro (a cancelada só aparece com "Mostrar canceladas"); o Em aberto, o que falta
- * pagar (a cancelada não soma); o Pago, o que saiu.
- */
-export function montarRelacaoPagar(e: {
-  contas: readonly ContaPagarDaRelacao[];
-  categorias: readonly CategoriaFinanceiraOpcao[];
-  empresa: string;
-  filtro: string[];
-  geradoEm: string;
-  noFiltro?: number;
-  agora?: Date;
-}): ModeloRelacao {
-  const agora = e.agora ?? new Date();
-  const { grupos, total } = agruparPorVencimento(e.contas, {
-    linha: (c) => linhaDaContaPagar(c, e.categorias, agora),
-    soma: (_c, l) => ({ valor: l.valor, emAberto: l.emAberto ?? 0 }),
-  });
-  const { corte, avisos } = corteDaRelacao(e.contas.length, e.noFiltro);
-  return {
-    empresa: e.empresa, titulo: TITULO_RELACAO_PAGAR, filtro: e.filtro, geradoEm: e.geradoEm, grupos, total, corte, avisos,
-    colunas: { ...COLUNAS_RELACAO_PAGAR },
-  };
 }

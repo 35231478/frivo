@@ -9,6 +9,7 @@ import { PDFDocument, StandardFonts, type PDFFont, type RGB } from "pdf-lib";
 import { A4, C, Desenho, MARGEM, RODAPE, TOPO_CONTEUDO } from "@/lib/pdf/desenho";
 import { cortarTexto, paraWinAnsi } from "@/lib/financeiro/relacao-receber";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
+import { formatarData } from "@/lib/utils";
 import {
   COLUNAS_VALOR, LADOS, ROTULO_FILTRO_PERIODO, ROTULO_LADO, rotuloMes, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
   type FormatoExportar, type NoRelacao, type ParamsRelacao, type Relacao,
@@ -59,6 +60,9 @@ const RECUO_NIVEL = 12;
 const TAM = 7.5;
 const ALT_LINHA = 13;
 const ALT_CAB = 16;
+
+/** "10/12/2026 às 14:30", no relógio de Brasília (o "Gerado em" do cabeçalho do PDF) */
+export const geradoEmBR = (agora: Date) => formatarData(agora, "dd/MM/yyyy 'às' HH:mm");
 
 export interface ModeloImpressao { relacao: Relacao; params: ParamsRelacao; empresa: string; logo?: string | null; geradoEm: string }
 

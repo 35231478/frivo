@@ -141,12 +141,14 @@ const TELAS = {
     antes: async (page) => { await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(800); } }],
   "competencia-relatorios": [{ nome: "competencia-relatorios", rota: "/financeiro/competencia", larguras: [1366],
     antes: async (page) => { await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(800); } }],
+  // Relatórios ▾ › Relação de contas a receber/pagar (13/12): antes, "Qual relação?" (o PDF de um lado); depois, a tela
+  // da Relação pela competência, no mês da tela. No receber e no pagar, a Relação só daquele lado, no mês da lista
   "competencia-relacao": [{ nome: "competencia-relacao", rota: "/financeiro/competencia", larguras: [1366],
-    antes: async (page) => {
-      await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(500);
-      const item = page.locator('[data-menu-acoes] [data-item="relacao"]');
-      if (await item.count()) { await item.first().click(); await page.waitForTimeout(800); }
-    } }],
+    antes: async (page) => { await relacaoPeloMenu(page); } }],
+  "receber-relacao": [{ nome: "receber-relacao", rota: "/financeiro/contas-receber", larguras: [1366],
+    antes: async (page) => { await relacaoPeloMenu(page); } }],
+  "pagar-relacao": [{ nome: "pagar-relacao", rota: "/financeiro/contas-pagar", larguras: [1366],
+    antes: async (page) => { await relacaoPeloMenu(page); } }],
   "pagar-filtros": [{ nome: "pagar-filtros", rota: "/financeiro/contas-pagar?periodo=todos", larguras: [1366],
     antes: async (page) => { await page.locator("[data-mais-filtros]:visible").first().click(); await page.waitForTimeout(800); } }],
   "pagar-lancamento": [{ nome: "pagar-lancamento", rota: "/financeiro/contas-pagar?periodo=todos&lancDe=2026-12-01&lancAte=2026-12-31", larguras: [1366] }],
@@ -422,6 +424,16 @@ async function acoesDaConciliada(page) {
   const linha = page.locator(sel).first();
   await linha.scrollIntoViewIfNeeded();
   await linha.locator('button[aria-label="Ações do lançamento"]').click(); await page.waitForTimeout(500);
+}
+
+/** Relatórios ▾ › Relação de contas a receber/pagar: o item abre a tela da Relação (antes do PR dela, a janela ou o PDF) */
+async function relacaoPeloMenu(page) {
+  await page.locator("[data-relatorios]:visible").first().click(); await page.waitForTimeout(500);
+  const item = page.locator('[data-menu-acoes] [data-item="relacao"]');
+  if (!(await item.count())) return;
+  await item.first().click();
+  await page.waitForURL(/relacao-contas/, { timeout: 120_000 }).catch(() => {});
+  await page.waitForTimeout(2500);
 }
 
 /** Clica (como a pessoa) na primeira receita da lista: a linha da tabela no computador, o cartão no celular */

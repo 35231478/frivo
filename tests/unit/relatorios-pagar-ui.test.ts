@@ -80,7 +80,7 @@ describe("topo: Relatórios ▾, Importar ▾, Exportar e Imprimir", () => {
     expect([...$("[data-botoes-topo]")!.children].map((b) => txt(b))).toEqual(["Relatórios", "Importar", "Exportar", "Imprimir"]);
   });
 
-  it("Relatórios ▾ abre com os três do Conta Azul: o gráfico de despesas, a relação (o PDF com a query atual, sem a página) e a página", async () => {
+  it("Relatórios ▾ abre com os três do Conta Azul: o gráfico de despesas, a relação (a tela dela, só do pagar, no mês da lista) e a página", async () => {
     nav.qs = "mes=2026-11&contas=cb1%2Cbranco&fornecedor=PED-9&agendado=SIM&ordem=total&dir=desc&pagina=2&por=50";
     await tela();
     await clicar($("[data-relatorios]"));
@@ -94,9 +94,9 @@ describe("topo: Relatórios ▾, Importar ▾, Exportar e Imprimir", () => {
     expect(itens[2].getAttribute("href")).toBe("/financeiro/relatorios");
     const link = itens[1] as HTMLAnchorElement;
     expect(link.tagName).toBe("A");
-    const url = new URL(link.getAttribute("href")!, "http://x");
-    expect(url.pathname).toBe("/api/contas-pagar/relatorios/relacao");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ mes: "2026-11", contas: "cb1,branco", fornecedor: "PED-9", agendado: "SIM", ordem: "total", dir: "desc" });
+    expect(link.hasAttribute("download")).toBe(false);
+    // A tela da relação (não mais o PDF da lista), só do pagar, no mês da lista
+    expect(link.getAttribute("href")).toBe("/financeiro/relatorios/relacao-contas?mes=2026-11&lados=pagar");
     const impedir = (e: Event) => e.preventDefault();
     document.addEventListener("click", impedir, { capture: true });
     await clicar(link);
@@ -164,7 +164,7 @@ describe("celular", () => {
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
       ["grafico-despesas", "Gráfico de despesas por categoria"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-planilha", "Importar por planilha"], ["lancar-nf", "Importar nota de compra (XML)"], ["exportar", "Exportar"], ["imprimir", "Imprimir"],
     ]);
-    expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/api/contas-pagar/relatorios/relacao?periodo=todos&origem=NF");
+    expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/financeiro/relatorios/relacao-contas?mes=2026-11&lados=pagar");
     await clicar($("[data-menu-acoes] [data-item=imprimir]"));
     expect(imprimir).toHaveBeenCalledTimes(1);
     expect($("[data-menu-acoes]")).toBeNull();

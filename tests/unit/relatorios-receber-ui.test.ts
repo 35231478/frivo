@@ -2,7 +2,8 @@
 /**
  * Contas a receber, PR 8 (proposta, Parte 4), num DOM de verdade:
  *  - topo: Relatórios ▾, Importar ▾ (PR 9), Exportar e Imprimir, na ordem do Conta Azul;
- *  - Relatórios ▾ abre com "Relação de contas a receber/pagar" (o nome do Conta Azul), que baixa o PDF com a query atual (sem a gaveta e a página);
+ *  - Relatórios ▾ abre com "Relação de contas a receber/pagar" (o nome do Conta Azul), que abre a tela da relação só do
+ *    receber, no mês da lista (o relatório é mensal, como o do CA);
  *  - Imprimir chama window.print; o CSS de impressão esconde os botões, a barra de filtros, a seleção, as caixas de
  *    marcar, as ações da linha, os cartões e a paginação, e mostra o filtro em texto;
  *  - no celular, os três ficam no "Mais opções".
@@ -83,7 +84,7 @@ describe("topo: Relatórios ▾, Exportar e Imprimir", () => {
     expect([...topo.children].map((b) => txt(b))).toEqual(["Relatórios", "Importar", "Exportar", "Imprimir", "Sincronizar boletos"]);
   });
 
-  it("Relatórios ▾ abre com 'Relação de contas a receber', que baixa o PDF com a query atual (sem a gaveta nem a página)", async () => {
+  it("Relatórios ▾ abre com 'Relação de contas a receber/pagar', que abre a tela da relação só do receber, no mês da lista", async () => {
     nav.qs = "mes=2026-11&contas=cb1%2Cbranco&q=PED-9&ordem=total&dir=desc&conta=cr1&pagina=2";
     await tela();
     await clicar($("[data-relatorios]"));
@@ -97,10 +98,10 @@ describe("topo: Relatórios ▾, Exportar e Imprimir", () => {
     const link = itens[1] as HTMLAnchorElement;
     expect(link.tagName).toBe("A");
     expect(link.getAttribute("target")).toBeNull();
-    const url = new URL(link.getAttribute("href")!, "http://x");
-    expect(url.pathname).toBe("/api/contas-receber/relatorios/relacao");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ mes: "2026-11", contas: "cb1,branco", q: "PED-9", ordem: "total", dir: "desc" });
-    // O clique baixa (o navegador segue o link) e fecha o menu
+    expect(link.hasAttribute("download")).toBe(false);
+    // A tela (não mais o PDF da lista): só o mês e o lado; os outros filtros da lista não existem nela
+    expect(link.getAttribute("href")).toBe("/financeiro/relatorios/relacao-contas?mes=2026-11&lados=receber");
+    // O clique leva à tela e fecha o menu
     const impedir = (e: Event) => e.preventDefault();
     document.addEventListener("click", impedir, { capture: true });
     await clicar(link);
@@ -108,10 +109,13 @@ describe("topo: Relatórios ▾, Exportar e Imprimir", () => {
     expect($("[data-menu-acoes]")).toBeNull();
   });
 
-  it("sem filtro na URL: o link vai sem query", async () => {
-    await tela();
+  it("o mês é o do começo do período da lista; em todo o período, o mês de hoje (sem mês no endereço)", async () => {
+    await tela({ periodo: { tipo: "intervalo", mes: null, de: "2026-10-15", ate: "2026-11-14", dias: { de: "2026-10-15", ate: "2026-11-14" }, rotulo: "15/10/2026 a 14/11/2026" } });
     await clicar($("[data-relatorios]"));
-    expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/api/contas-receber/relatorios/relacao");
+    expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/financeiro/relatorios/relacao-contas?mes=2026-10&lados=receber");
+    await tela({ periodo: { tipo: "todos", mes: null, de: null, ate: null, dias: null, rotulo: "Todo o período" } });
+    await clicar($("[data-relatorios]"));
+    expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/financeiro/relatorios/relacao-contas?lados=receber");
   });
 
   it("Imprimir chama a impressão do navegador", async () => {
@@ -165,7 +169,7 @@ describe("celular", () => {
     expect($$("[data-menu-acoes] [data-item]").map((i) => [i.getAttribute("data-item"), txt(i)])).toEqual([
       ["inadimplentes", "Análise de inadimplentes"], ["relacao", "Relação de contas a receber/pagar"], ["relatorios-financeiros", "Relatórios financeiros"], ["importar-planilha", "Importar por planilha"], ["exportar", "Exportar"], ["imprimir", "Imprimir"], ["sincronizar-boletos", "Sincronizar boletos"],
     ]);
-    expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/api/contas-receber/relatorios/relacao?periodo=todos&origem=CONTRATO");
+    expect($("[data-menu-acoes] [data-item=relacao]")!.getAttribute("href")).toBe("/financeiro/relatorios/relacao-contas?mes=2026-11&lados=receber");
     await clicar($("[data-menu-acoes] [data-item=imprimir]"));
     expect(imprimir).toHaveBeenCalledTimes(1);
     expect($("[data-menu-acoes]")).toBeNull();
