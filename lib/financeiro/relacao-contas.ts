@@ -94,6 +94,21 @@ export function hrefRelacaoContas(p: Partial<ParamsRelacao> = {}, hoje?: string)
   return `${URL_RELACAO_CONTAS}${s ? `?${s}` : ""}`;
 }
 
+/**
+ * Relatórios ▾ › "Relação de contas a receber/pagar" do Contas a receber (`lado: "receber"`), do Contas a pagar
+ * (`lado: "pagar"`) e da Visão de competência (`filtro: "competencia"`, os dois lados): abre esta tela no mês em que
+ * começa o período da tela de origem (o relatório é mensal, como o do CA). Sem período (todo o período), o mês de hoje.
+ * O mês vai sempre no endereço, para a tela abrir no mesmo mês da lista mesmo que o dia vire.
+ */
+export function hrefRelacaoDaTela(o: {
+  lado?: Lado; filtro?: FiltroPeriodo;
+  periodo?: { mes?: string | null; de?: string | null; dias?: { de?: string | null } | null } | null;
+}): string {
+  const p = o.periodo;
+  const mes = [p?.mes, p?.dias?.de?.slice(0, 7), p?.de?.slice(0, 7)].find((m) => RE_MES.test(m ?? ""));
+  return hrefRelacaoContas({ filtro: o.filtro, ...(mes && { mes }), ...(o.lado && { lados: [o.lado] }) });
+}
+
 /** Exportar ▾ (print r03 do CA): Imprimir (PDF), CSV e XLS. A geração fica em relacao-contas-exportar.ts (servidor) */
 export const FORMATOS_EXPORTAR = ["pdf", "csv", "xlsx"] as const;
 export type FormatoExportar = (typeof FORMATOS_EXPORTAR)[number];

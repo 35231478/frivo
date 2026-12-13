@@ -82,8 +82,13 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
     e página no rodapé) e os três níveis abertos e recuados, cada um com a soma dele, e o Total geral;
   - CSV (`;`, números como "-1500,00") e XLS (.xlsx, números de verdade): uma linha por Data › Descrição › Nome e o
     Total geral.
-- **Ainda não (próximos PRs):** os Relatórios ▾ das listas e da Competência apontando para esta tela (hoje ainda baixam
-  o PDF da lista); a engrenagem de cada nível (filtrar valores, ordenar AZ/ZA).
+- **Relatórios ▾ › Relação de contas a receber/pagar** do Contas a receber, do Contas a pagar e da Competência abrem
+  esta tela (`hrefRelacaoDaTela`), no mês em que começa o período da tela de origem (em todo o período, o mês de hoje):
+  o receber com `lados=receber`, o pagar com `lados=pagar` e a Competência com `filtro=competencia` e os dois lados. Os
+  outros filtros da lista não passam (a tela não os tem). Saíram os PDFs antigos de cada lista
+  (`/api/contas-receber/relatorios/relacao` e `/api/contas-pagar/relatorios/relacao`, com o modelo e o desenho deles) e
+  o "Qual relação?" da Competência: nenhum botão os abria mais. O filtro em texto da impressão da lista (Imprimir) fica.
+- **Ainda não (próximo PR):** a engrenagem de cada nível (filtrar valores, ordenar AZ/ZA).
 
 ## O que cada clique faz
 
@@ -127,11 +132,9 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 | Contas a receber › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
 | Contas a pagar › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
 | Contas a pagar › Relatórios ▾ › Gráfico de despesas por categoria | Abre a Análise por categorias no período da lista, pelo previsto, nas despesas (só com o fluxo de caixa) | ✅ |
-| Contas a pagar › Relatórios ▾ › Relação de contas a receber/pagar | Baixa o PDF da relação de contas a pagar com o filtro da lista; a página fica | ✅ |
-| Contas a receber › Relatórios ▾ › Relação de contas a receber/pagar | Baixa o PDF da relação de contas a receber com o filtro da lista; a página fica | ✅ |
-| Competência › Relatórios ▾ › Relação de contas a receber/pagar | Abre "Qual relação?" | ✅ |
-| Competência › "Qual relação?" › Contas a receber / Contas a pagar | Baixa o PDF das contas com data do lançamento no período da tela e fecha a janela | ✅ |
-| Competência › "Qual relação?" › ✕ ou Esc | Fecha sem baixar | ✅ |
+| Contas a pagar › Relatórios ▾ › Relação de contas a receber/pagar | Abre a Relação só com as contas a pagar, pelo vencimento, no mês da lista | ✅ |
+| Contas a receber › Relatórios ▾ › Relação de contas a receber/pagar | Abre a Relação só com as contas a receber, pelo vencimento, no mês da lista | ✅ |
+| Competência › Relatórios ▾ › Relação de contas a receber/pagar | Abre a Relação pela competência, no mês da tela, com os dois lados | ✅ |
 
 Conferido com um script do Playwright contra o servidor local (a demonstração): cada link da página foi clicado, os
 dois PDFs baixaram (começam com `%PDF`), a aba nova abriu a impressão e a estrela continuou marcada depois de
@@ -211,9 +214,8 @@ middleware). O `voltar=relatorios` é navegação, não filtro: nenhuma lista o 
   página de filtro antes de gerar.
 - Os Relatórios ▾ do Contas a pagar e da Competência seguem os prints do CA de 11/12 (passagem, itens 10 e 13): no
   pagar, "Gráfico de despesas por categoria", "Relação de contas a receber/pagar" e "Relatórios financeiros"; na
-  Competência, os dois últimos. A relação leva o nome do CA nos três menus (no receber também); o PDF continua com
-  o título do lado. Na Competência, o CA não mostrou o que vem depois do clique: o Frivo pergunta o lado e baixa o
-  PDF das contas com data do lançamento no período da tela.
+  Competência, os dois últimos. A relação leva o nome do CA nos três menus (no receber também) e abre a tela da
+  Relação (13/12). A Relação é mensal, como a do CA: a lista aberta num intervalo leva o mês em que ele começa.
 - O "Gráfico de despesas por categoria" abre a Análise por categorias (que tem as barras por categoria), não uma
   tela só de gráfico.
 
