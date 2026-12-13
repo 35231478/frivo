@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { Stamp } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -23,11 +22,7 @@ export default async function ArtsPage() {
     responsaveisParaArt(u.empresaId),
   ]);
   return (
-    <div className="space-y-5 max-w-4xl" data-pagina-arts>
-      <div className="flex items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg"><Stamp className="w-5 h-5 text-ink-muted" /></div>
-        <h1 className="page-title">ARTs</h1>
-      </div>
+    <div className="max-w-4xl" data-pagina-arts>
       <Suspense>
         <ArtsTela clientes={clientes} rts={rts}
           podeCriar={pode(u.permissoes, "clientes", "criar", u.role)} podeEditar={pode(u.permissoes, "clientes", "editar", u.role)} podeExcluir={pode(u.permissoes, "clientes", "excluir", u.role)} />

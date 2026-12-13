@@ -123,6 +123,8 @@ describe("tela de ARTs", () => {
 
   it("a renovação: abre com a configuração e grava a chave, os dias e o e-mail do escritório", async () => {
     await abrirTela();
+    // Renovação da ART fica no Mais ações
+    await clicar($("[data-mais-acoes]"));
     await clicar($("[data-config-art]"));
     await digitar($("[data-campo-aviso-dias]"), "45");
     await digitar($("[data-campo-email-escritorio]"), "escritorio@exemplo.com");
@@ -131,8 +133,26 @@ describe("tela de ARTs", () => {
     expect(put?.corpo).toEqual({ renovacaoAuto: false, avisoDias: "45", lembreteDias: "7", emailEscritorio: "escritorio@exemplo.com" });
   });
 
+  it("o alto é o cabeçalho padrão; Cliente e Encerradas vão para a URL e viram etiquetas", async () => {
+    await abrirTela();
+    expect(txt($("[data-cabecalho-lista] h1"))).toBe("ARTs");
+    expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("2");
+    await clicar($("[data-abrir-filtros]"));
+    await clicar($("[data-cartao-filtro='encerradas'] input[type=checkbox]"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/arts?encerradas=1", { scroll: false });
+    act(() => root?.unmount()); caixa?.remove(); root = null; chamadas.length = 0;
+
+    nav.busca = "cliente=c1&encerradas=1";
+    await abrirTela();
+    expect(chamadas.find((c) => c.url.startsWith("/api/arts?"))?.url).toBe("/api/arts?clienteId=c1&encerradas=1");
+    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Cliente: Condomínio Aurora (fictício)", "Com as encerradas"]);
+    await clicar($("[data-tirar-etiqueta='cliente']"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/arts?encerradas=1", { scroll: false });
+  });
+
   it("quem não edita não vê a configuração", async () => {
     await abrirTela({ podeEditar: false });
+    expect($("[data-mais-acoes]")).toBeNull();
     expect($("[data-config-art]")).toBeNull();
     expect($("[data-nova-art]")).toBeTruthy();
   });
