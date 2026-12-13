@@ -36,6 +36,9 @@ import { ehEntidadeImportacao } from "@/lib/importacao/entidades";
 import { CADASTROS, padraoAoCriar, type AcaoCadastro, type CampoCadastro, type ColunaCadastro, type DefCadastro, type EntidadeCadastro, type FiltroCadastro } from "@/lib/cadastros/registro";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
+import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { opcoesCadastro } from "@/lib/cadastros/opcoes";
 
 /**
@@ -69,6 +72,11 @@ export interface CadastroPadraoProps {
   grupos?: Partial<Record<string, ComponentType<GrupoFormProps>>>;
   /** Botão Atualizar na barra (relê a lista sem recarregar a página), como nos Grupos de permissão do Field */
   atualizar?: boolean;
+  /**
+   * A lista em página inteira (ex.: Equipes › Perfis de acesso): o alto vira o cabeçalho padrão das listas (título com
+   * o ⓘ, total, busca; Filtros, Mais ações e Novo à direita). Sem título (a gaveta de Configurações), a barra de sempre.
+   */
+  titulo?: string;
 }
 
 /** O que uma seção de desenho próprio recebe: os campos do grupo e o estado do formulário genérico. */
@@ -131,7 +139,7 @@ function ComSelecao({ ativo, entidade, ids, total, children }: { ativo: boolean;
 interface PaginaLista { itens: Item[]; total: number; pagina: number; porPagina: number; contagens: Record<Aba, number> }
 const FILTRO_ABA: Record<Aba, string> = { ativos: "sim", inativos: "nao", todos: "todos" };
 
-function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, atualizar }: CadastroPadraoProps) {
+function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, atualizar, titulo }: CadastroPadraoProps) {
   const def = CADASTROS[entidade];
   const podeCad = usePodeCadastro(def);
   const massa = useMassa(def);
@@ -260,7 +268,28 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
     <ComSelecao ativo={!!def.massa} entidade={entidade} ids={itens.map((i) => i.id)} total={dados?.total ?? 0}>
       <div className="space-y-4" data-cadastro={entidade}>
         {typeof aviso === "function" ? aviso(() => void carregar()) : aviso}
-        {/* Abas + busca + Novo */}
+        {titulo ? (
+          <AltoPaginaCadastro
+            titulo={titulo} def={def} entidade={entidade} ajuda={ajuda} total={dados?.total} carregando={carregando && !!dados}
+            busca={(
+              <CampoBusca
+                valor={busca} onChange={setBusca} placeholder={`Pesquisar ${def.plural}…`} rotulo={`Pesquisar ${def.plural}`}
+                sugerir={sugerir} carregando={carregando && !!dados}
+              />
+            )}
+            navegar={mudarUrl} sp={sp}
+            atualizar={atualizar ? () => void carregar() : undefined}
+            novo={podeCad("criar") && (
+              <>
+                {ehEntidadeImportacao(entidade) && <BaixarPlanilha entidade={entidade} />}
+                {ehEntidadeImportacao(entidade) && <ImportarPlanilha entidade={entidade} onConcluido={() => void carregar()} />}
+                <BotaoNovo rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => setEditando("novo")} dados={{ "data-acao": "novo-cadastro" }} />
+              </>
+            )}
+            abas={<AbasSituacao abas={ABAS} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === "ativos" ? null : id })} />}
+          />
+        ) : (
+        /* Abas + busca + Novo */
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
           <div className="flex items-center gap-1.5 w-full sm:w-auto">
           <AbasSituacao abas={ABAS} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === "ativos" ? null : id })} />
@@ -297,6 +326,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
             )}
           </div>
         </div>
+        )}
 
         {erroLista ? (
           <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />
@@ -433,28 +463,67 @@ function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; prim
   return <span className={cn(primeira && "font-medium")}>{texto}</span>;
 }
 
-/** Select de um filtro por vínculo: "Todas", a opção "sem" e os registros do outro cadastro (os inativos marcados) */
-function FiltroVinculo({ filtro: fl, valor, onChange }: { filtro: FiltroCadastro; valor: string; onChange: (v: string) => void }) {
-  // Opções fixas (ex.: tipo do perfil) ou os itens de outro cadastro (o vínculo)
-  if (fl.opcoes) return <FiltroSelect filtro={fl} valor={valor} onChange={onChange} opcoes={fl.opcoes} todos="Todos" />;
-  return <FiltroVinculoCadastro filtro={fl} entidade={fl.opcoesDe!} valor={valor} onChange={onChange} />;
+/**
+ * O alto do cadastro em página inteira, no cabeçalho padrão das listas: os filtros por vínculo vão para o painel
+ * Filtros (com etiqueta), o Atualizar para o Mais ações e as abas Ativos / Inativos / Todos logo abaixo.
+ */
+function AltoPaginaCadastro({ titulo, def, entidade, ajuda, total, carregando, busca, navegar, sp, atualizar, novo, abas }: {
+  titulo: string; def: DefCadastro; entidade: EntidadeCadastro; ajuda?: ReactNode; total?: number; carregando: boolean;
+  busca: ReactNode; navegar: (m: Record<string, string | null>) => void; sp: URLSearchParams | { get: (k: string) => string | null };
+  atualizar?: () => void; novo: ReactNode; abas: ReactNode;
+}) {
+  const filtros: FiltroDef[] = (def.filtros ?? []).map((fl) => ({
+    id: fl.param, label: fl.rotulo, params: [fl.param],
+    etiqueta: () => {
+      const v = sp.get(fl.param) ?? "";
+      const nome = v === "sem" ? fl.semValor : fl.opcoes?.find((o) => o.valor === v)?.rotulo;
+      return nome ? `${fl.rotulo}: ${nome}` : fl.rotulo;
+    },
+    render: () => <FiltroVinculo filtro={fl} valor={sp.get(fl.param) ?? ""} onChange={(v) => navegar({ [fl.param]: v || null })} noPainel />,
+  }));
+  const acoes: AcaoLista[] = atualizar
+    ? [{ id: "atualizar", rotulo: "Atualizar", icone: RefreshCw, onClick: atualizar, dados: { "data-atualizar-cadastro": "" } }]
+    : [];
+  return (
+    <div className="space-y-2">
+      <CabecalhoLista
+        titulo={titulo} total={total} carregando={carregando} atualizarSozinha={false}
+        ajuda={ajuda && <Dica texto={ajuda} rotulo={`Sobre ${def.plural}`} lado="direita" />}
+        busca={busca}
+        filtros={filtros.length > 0 && <BotaoFiltros tela={`cadastro-${entidade}`} filtros={filtros} navegar={navegar} />}
+        maisAcoes={<MaisAcoes acoes={acoes} />}
+        novo={novo}
+      />
+      {filtros.length > 0 && <FiltrosAplicados filtros={filtros} navegar={navegar} />}
+      {abas}
+    </div>
+  );
 }
 
-function FiltroVinculoCadastro({ filtro: fl, entidade, valor, onChange }: { filtro: FiltroCadastro; entidade: EntidadeCadastro; valor: string; onChange: (v: string) => void }) {
+/** Select de um filtro por vínculo: "Todas", a opção "sem" e os registros do outro cadastro (os inativos marcados) */
+function FiltroVinculo({ filtro: fl, valor, onChange, noPainel }: { filtro: FiltroCadastro; valor: string; onChange: (v: string) => void; noPainel?: boolean }) {
+  // Opções fixas (ex.: tipo do perfil) ou os itens de outro cadastro (o vínculo)
+  if (fl.opcoes) return <FiltroSelect filtro={fl} valor={valor} onChange={onChange} opcoes={fl.opcoes} todos="Todos" noPainel={noPainel} />;
+  return <FiltroVinculoCadastro filtro={fl} entidade={fl.opcoesDe!} valor={valor} onChange={onChange} noPainel={noPainel} />;
+}
+
+function FiltroVinculoCadastro({ filtro: fl, entidade, valor, onChange, noPainel }: { filtro: FiltroCadastro; entidade: EntidadeCadastro; valor: string; onChange: (v: string) => void; noPainel?: boolean }) {
   const outro = CADASTROS[entidade];
   const { itens } = useCadastro(entidade);
   const opcoes = opcoesCadastro(itens, [valor === "sem" ? null : valor], "id", { feminino: outro.feminino });
-  return <FiltroSelect filtro={fl} valor={valor} onChange={onChange} opcoes={opcoes} todos={outro.feminino ? "Todas" : "Todos"} />;
+  return <FiltroSelect filtro={fl} valor={valor} onChange={onChange} opcoes={opcoes} todos={outro.feminino ? "Todas" : "Todos"} noPainel={noPainel} />;
 }
 
-function FiltroSelect({ filtro: fl, valor, onChange, opcoes, todos }: {
+function FiltroSelect({ filtro: fl, valor, onChange, opcoes, todos, noPainel }: {
   filtro: FiltroCadastro; valor: string; onChange: (v: string) => void; opcoes: readonly { valor: string; rotulo: string }[]; todos: string;
+  /** No cartão do painel de Filtros o título já diz o nome: o rótulo fica só para leitor de tela e o select ocupa a linha */
+  noPainel?: boolean;
 }) {
   return (
     <label className="flex items-center gap-2 text-sm text-ink-muted">
-      <span className="sr-only sm:not-sr-only">{fl.rotulo}</span>
+      <span className={noPainel ? "sr-only" : "sr-only sm:not-sr-only"}>{fl.rotulo}</span>
       <select value={valor} onChange={(e) => onChange(e.target.value)} aria-label={fl.rotulo} data-filtro-vinculo={fl.param}
-        className={cn("bg-white border rounded-lg px-2.5 py-2 text-sm text-ink focus:outline-none focus:border-primary-500", valor ? "border-primary-300 text-primary-700 bg-primary-50/50" : "border-surface-border")}>
+        className={cn("bg-white border rounded-lg px-2.5 py-2 text-sm text-ink focus:outline-none focus:border-primary-500", noPainel && "w-full", valor ? "border-primary-300 text-primary-700 bg-primary-50/50" : "border-surface-border")}>
         <option value="">{todos}</option>
         {fl.semValor && <option value="sem">{fl.semValor}</option>}
         {opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}

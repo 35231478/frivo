@@ -10,7 +10,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { TIPOS_PERFIL_LABEL } from "@/lib/permissoes";
 
 /** Perfis de acesso no padrão: inativar/reativar (nunca apaga), impacto antes de inativar, duplicar. */
-export function PerfisAcessoTela() {
+export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
   const { pode } = usePermissoes();
   const [erro, setErro] = useState("");
   const [duplicando, setDuplicando] = useState<string | null>(null);
@@ -18,6 +18,7 @@ export function PerfisAcessoTela() {
   return (
     <CadastroPadrao
       entidade="perfis-acesso"
+      titulo={titulo}
       Editor={EditorPerfil}
       atualizar
       ajuda="Permissões de cada perfil. Inativar um perfil remove o acesso de quem o utiliza; os afetados são listados antes da confirmação."

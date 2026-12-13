@@ -38,7 +38,7 @@ describe("Perfis de acesso: a lista do Field", () => {
     const pagina = ler("app/(dashboard)/perfis-acesso/page.tsx");
     expect(pagina).toContain('CADASTROS["perfis-acesso"].permissoes.listar');
     expect(pagina).toContain('redirect("/sem-permissao")');
-    expect(pagina).toContain("<PerfisAcessoTela />");
+    expect(pagina).toContain('<PerfisAcessoTela titulo="Perfis de acesso" />');
     expect(ler("components/config/telas/perfis.tsx")).toContain("<PerfisAcessoTela />");
   });
 
