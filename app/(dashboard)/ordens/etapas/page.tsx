@@ -13,7 +13,8 @@ import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import {
   cn, formatarDataHora, LABELS_STATUS_OS_PRAZO, LABELS_RESPONSAVEL_PRAZO, LABELS_STATUS_PRAZO_ETAPA,
 } from "@/lib/utils";
-import { Timer, AlertTriangle, Clock } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
+import { TopoListaPrazos } from "@/components/os/topo-lista-prazos";
 
 export const metadata: Metadata = { title: "Etapas com prazo" };
 
@@ -75,28 +76,22 @@ export default async function EtapasComPrazoPage({
   const pagina = paginaValida(paginaPedida, porPagina, totalPaginavel);
   const { skip, take } = janela(pagina, porPagina);
   const paginaDePrazos = enriquecidos.slice(skip, skip + take);
+  const opcoesStatus = [
+    ...Object.entries(LABELS_STATUS_OS_PRAZO).map(([value, label]) => ({ value, label })),
+    { value: STATUS_VENCE_HOJE, label: "Vence hoje" },
+  ];
+  const opcoesModelo = templates.map((t) => ({ value: t.id, label: t.nome }));
 
   return (
     <ListaUrl chave="prazos" paramBusca="q" qAtual="">
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg"><Timer className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-        <h1 className="page-title flex items-center gap-1.5">Etapas com prazo <Dica texto={AJUDA} rotulo="Etapas com prazo" lado="direita" /></h1>
-        <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
-      </div>
+    <div className="space-y-3">
+      <TopoListaPrazos
+        total={total} ajuda={<Dica texto={AJUDA} rotulo="Etapas com prazo" lado="direita" />} status={opcoesStatus} modelos={opcoesModelo}
+        campoStatus={<FiltroSelectUrl param="status" vazio="Todos os status" rotulo="Filtrar por status" className="w-full" opcoes={opcoesStatus} />}
+        campoModelo={<FiltroSelectUrl param="templateId" vazio="Todos os modelos" rotulo="Filtrar por modelo de etapas" className="w-full" opcoes={opcoesModelo} />}
+      />
 
       <div className="card overflow-hidden">
-        {/* Filtros do padrão da casa: mudam a URL na hora (sem botão "Filtrar") */}
-        <div className="p-4 border-b border-surface-border flex flex-wrap items-center gap-2 bg-surface-alt/40">
-          <FiltroSelectUrl param="status" vazio="Todos os status" rotulo="Filtrar por status"
-            opcoes={[
-              ...Object.entries(LABELS_STATUS_OS_PRAZO).map(([value, label]) => ({ value, label })),
-              { value: STATUS_VENCE_HOJE, label: "Vence hoje" },
-            ]} />
-          <FiltroSelectUrl param="templateId" vazio="Todos os modelos" rotulo="Filtrar por modelo de etapas"
-            opcoes={templates.map((t) => ({ value: t.id, label: t.nome }))} />
-        </div>
-
         <ConteudoUrl>
         {paginaDePrazos.length === 0 ? (
           <ListaVazia mensagem="Nenhuma etapa com prazo encontrada" />
