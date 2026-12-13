@@ -139,6 +139,73 @@ describe.skipIf(!URL_PG)("Relação de contas a receber/pagar (PostgreSQL real)"
     }
   });
 
+  it("os chips: a origem, a categoria (a principal e as do rateio) e o centro de custo; a lista é a do mês, só da empresa", async () => {
+    await prisma.categoriaFinanceira.createMany({ data: [
+      { id: "catPecas", empresaId: "e1", nome: "Peças" }, { id: "catManut", empresaId: "e1", nome: "Manutenção" },
+      { id: "catInst", empresaId: "e1", nome: "Instalação" }, { id: "catOutra", empresaId: "e2", nome: "Da outra empresa" },
+    ] });
+    await prisma.centroCusto.createMany({ data: [{ id: "ccObras", empresaId: "e1", nome: "Obras" }, { id: "ccOutra", empresaId: "e2", nome: "Centro da outra" }] });
+    const jan = d("2027-01-10");
+    // Pagar: reembolso de despesa de campo, na categoria Peças e no centro Obras; outro manual, sem nada
+    await cp({ id: "pReembolso", descricao: "Reembolso", reembolsoTipo: "GRUPO", categoriaId: "catPecas", centroCustoId: "ccObras", dataVencimento: jan });
+    await cp({ id: "pManual", descricao: "Avulsa", dataVencimento: jan });
+    // Receber: a renegociação (uma conta foi renegociada para dentro dela), com rateio em Manutenção e Instalação
+    await cr({ id: "rReneg", descricao: "Renegociação", valor: 1000, dataVencimento: jan });
+    await cr({ id: "rVelha", status: "RENEGOCIADO", renegociadaEmId: "rReneg", dataVencimento: d("2026-10-01") });
+    const ra = await prisma.contaReceberRateio.create({ data: { empresaId: "e1", contaReceberId: "rReneg", categoriaId: "catManut", valor: 600, percentual: 60 } });
+    await prisma.contaReceberRateio.create({ data: { empresaId: "e1", contaReceberId: "rReneg", categoriaId: "catInst", valor: 400, percentual: 40, ordem: 1 } });
+    await prisma.contaReceberRateioCentro.create({ data: { empresaId: "e1", rateioId: ra.id, centroCustoId: "ccObras", valor: 600, percentual: 100 } });
+    // A outra empresa, no mesmo mês, com a categoria e o centro dela
+    await cp({ id: "pOutraJan", empresaId: "e2", categoriaId: "catOutra", centroCustoId: "ccOutra", dataVencimento: jan });
+
+    const { relacaoContasDaEmpresa } = await import("@/lib/financeiro/relacao-contas-server");
+    const base = { mes: "2027-01", filtro: "vencimento" as const, lados: ["pagar", "receber"] as ("pagar" | "receber")[] };
+    const tudo = await relacaoContasDaEmpresa("e1", base, AGORA);
+    expect(tudo.parcelas).toBe(3);
+    expect(tudo.opcoes.origens.map((o) => o.rotulo)).toEqual(["Lançamento manual", "Renegociação", "Despesa de campo"]);
+    expect(tudo.opcoes.categorias.map((o) => [o.valor, o.rotulo])).toEqual([
+      ["catInst", "Instalação"], ["catManut", "Manutenção"], ["catPecas", "Peças"], ["sem", "(Sem categoria)"],
+    ]);
+    expect(tudo.opcoes.centros.map((o) => o.rotulo)).toEqual(["Obras", "(Sem centro de custo)"]);
+
+    const descricoes = async (f: Record<string, string[]>) =>
+      (await relacaoContasDaEmpresa("e1", { ...base, ...f }, AGORA)).linhas.flatMap((l) => l.filhos.map((x) => x.rotulo));
+    expect(await descricoes({ origens: ["DESPESA_CAMPO", "RENEGOCIACAO"] })).toEqual(["Reembolso", "Renegociação"]);
+    // A categoria do rateio leva a conta inteira; a lista do chip continua a do mês
+    expect(await descricoes({ categorias: ["catInst"] })).toEqual(["Renegociação"]);
+    expect(await descricoes({ categorias: ["sem"] })).toEqual(["Avulsa"]);
+    expect(await descricoes({ centros: ["ccObras"] })).toEqual(["Reembolso", "Renegociação"]);
+    expect(await descricoes({ centros: ["ccObras"], origens: ["MANUAL"] })).toEqual([]);
+    // O id de outra empresa na URL não traz nada dela
+    expect(await descricoes({ categorias: ["catOutra"] })).toEqual([]);
+    const filtrada = await relacaoContasDaEmpresa("e1", { ...base, categorias: ["catInst"] }, AGORA);
+    expect(filtrada.total.emAberto).toBe(100000);
+    expect(filtrada.opcoes.categorias).toHaveLength(4);
+    // A outra empresa só vê o dela
+    const outra = await relacaoContasDaEmpresa("e2", base, AGORA);
+    expect(outra.opcoes.categorias.map((o) => o.rotulo)).toEqual(["Da outra empresa"]);
+    expect(outra.opcoes.centros.map((o) => o.rotulo)).toEqual(["Centro da outra"]);
+  });
+
+  it("a página e o Exportar levam os chips da URL", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AGORA);
+    try {
+      const { default: Pagina } = await import("@/app/(dashboard)/financeiro/relatorios/relacao-contas/page");
+      logar();
+      const el: any = await Pagina({ searchParams: Promise.resolve({ mes: "2027-01", categorias: "catPecas", centros: "" }) });
+      expect(el.props.params).toMatchObject({ mes: "2027-01", categorias: ["catPecas"], centros: null, origens: null });
+      expect(el.props.relacao.parcelas).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("@/app/api/financeiro/relatorios/relacao-contas/route");
+    const texto = await (await GET(new NextRequest("http://localhost/api/financeiro/relatorios/relacao-contas?formato=csv&mes=2027-01&origens=RENEGOCIACAO"))).text();
+    expect(texto).toContain("Renegociação");
+    expect(texto).not.toContain("Reembolso");
+  });
+
   it("o Exportar: Imprimir (PDF), CSV e XLS com os filtros da tela; cada lado pela permissão", async () => {
     const { NextRequest } = await import("next/server");
     const { GET } = await import("@/app/api/financeiro/relatorios/relacao-contas/route");

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { chaveHojeBR } from "@/lib/fuso";
 import { ladosDoPedido, ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
-import { filtroPeriodoDaUrl, mesDaUrl, TITULO_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
+import { chipsDaUrl, filtroPeriodoDaUrl, mesDaUrl, TITULO_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
 import { RelacaoContasView } from "@/components/financeiro/relacao-contas-view";
 
 export const metadata: Metadata = { title: TITULO_RELACAO_CONTAS };
@@ -24,6 +24,7 @@ export default async function RelacaoContasPage({ searchParams }: { searchParams
   const filtro = filtroPeriodoDaUrl(sp.filtro);
   const mes = mesDaUrl(sp.mes, hoje);
   const lados = ladosDoPedido(sp.lados, permitidos);
-  const relacao = await relacaoContasDaEmpresa(u.empresaId, { mes, filtro, lados }, agora);
-  return <RelacaoContasView relacao={relacao} params={{ mes, filtro, lados }} permitidos={permitidos} hoje={hoje} />;
+  const params = { mes, filtro, lados, ...chipsDaUrl(sp) };
+  const relacao = await relacaoContasDaEmpresa(u.empresaId, params, agora);
+  return <RelacaoContasView relacao={relacao} params={params} permitidos={permitidos} hoje={hoje} />;
 }

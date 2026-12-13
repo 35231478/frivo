@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { chaveHojeBR } from "@/lib/fuso";
 import { gerarCsv, gerarXlsx } from "@/lib/folha/planilha";
-import { filtroPeriodoDaUrl, mesDaUrl } from "@/lib/financeiro/relacao-contas";
+import { chipsDaUrl, filtroPeriodoDaUrl, mesDaUrl } from "@/lib/financeiro/relacao-contas";
 import { ladosDoPedido, ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
 import {
   desenharRelacaoContas, FORMATOS_EXPORTAR, linhasPlanilha, nomeDoArquivo, numeroCsv, titulosPlanilha, type FormatoExportar,
@@ -20,6 +20,7 @@ const TIPOS: Record<FormatoExportar, string> = {
  * Exportar da Relação de contas a receber/pagar (Imprimir, CSV, XLS; lib/financeiro/relacao-contas-exportar): os
  * mesmos filtros e as mesmas regras da tela. Cada lado só para quem vê a lista dele; só a empresa de quem chama.
  * GET /api/financeiro/relatorios/relacao-contas?formato=pdf|csv|xlsx&mes=AAAA-MM&filtro=vencimento|competencia|baixa&lados=pagar,receber
+ *   &origens=&categorias=&centros= (os chips; sem eles, Todos)
  */
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -35,6 +36,7 @@ export async function GET(req: NextRequest) {
     mes: mesDaUrl(sp.get("mes"), chaveHojeBR(0, agora)),
     filtro: filtroPeriodoDaUrl(sp.get("filtro")),
     lados: ladosDoPedido(sp.get("lados") ?? undefined, permitidos),
+    ...chipsDaUrl(Object.fromEntries(sp)),
   };
   const relacao = await relacaoContasDaEmpresa(u.empresaId, params, agora);
 
