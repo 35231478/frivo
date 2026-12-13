@@ -70,7 +70,9 @@ describe("shell", () => {
     const coloridos = UI.flatMap((f) => [...ler(f).matchAll(/className="p-2(?:\.5)? (?:bg-primary-50|bg-acento-claro) rounded-(?:lg|card)[^"]*"><\w+ className="[^"]*"/g)].map(() => f));
     expect(coloridos).toEqual([]);
     const neutros = UI.filter((f) => /className="p-2(?:\.5)? bg-surface-alt rounded-(?:lg|card)[^"]*"><\w+ className="[^"]*text-ink-muted[^"]*"/.test(ler(f)));
-    expect(neutros.length).toBeGreaterThanOrEqual(25);
+    // O piso só confirma que o padrão ainda acha os chips neutros. As listas no cabeçalho padrão (estilo Field, 12-13/12)
+    // tiraram o chip decorativo do título, então o número cai a cada lista padronizada; a regra é a de cima (sem cor).
+    expect(neutros.length).toBeGreaterThanOrEqual(15);
   });
   it("painel sem saudação (anotação do Edione, 07/12); rótulos do shell em caixa de frase", () => {
     const dash = ler("app/(dashboard)/dashboard/page.tsx");
