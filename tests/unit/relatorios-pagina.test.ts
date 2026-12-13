@@ -36,7 +36,7 @@ describe("O catálogo", () => {
     expect(r).toMatchObject({ nome: "Cumprimento de prazos", href: "/ordens/cumprimento?voltar=relatorios", modo: "pagina" });
     expect(r.exige).toEqual({ modulo: "relatorios", permissao: ["relatorios", "visualizar"], entrar: "ordens" });
     const pagina = ler("app/(dashboard)/ordens/cumprimento/page.tsx");
-    expect(pagina).toMatch(/backHref=\{sp\.voltar === "relatorios" \? URL_RELATORIOS : "\/ordens"\}/);
+    expect(pagina).toMatch(/href=\{sp\.voltar === "relatorios" \? URL_RELATORIOS : "\/ordens"\}/);
     expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"relatorios"/);
   });
 

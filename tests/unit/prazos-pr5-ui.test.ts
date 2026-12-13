@@ -212,7 +212,7 @@ describe("Os filtros: período pela abertura, cliente e contrato", () => {
     expect($("[data-periodo] [data-dica]")).not.toBeNull();
     // a tela não tem o que pesquisar: nem campo, nem rótulo solto de busca
     expect($("[data-busca-caixa]")).toBeNull();
-    expect(txt($("[data-barra-filtros]"))).not.toContain("Pesquisar");
+    expect(txt($("[data-cabecalho-lista]"))).not.toContain("Pesquisar");
     await clicar($("[data-mes-anterior]"));
     expect(ultimaUrl()).toBe("/ordens/cumprimento?mes=2026-10");
     await clicar($("[data-periodo-menu]"));
@@ -220,15 +220,17 @@ describe("Os filtros: período pela abertura, cliente e contrato", () => {
     expect(ultimaUrl()).toBe("/ordens/cumprimento?periodo=todos");
   });
 
-  it("cliente e contrato entram na URL sem derrubar o período (e o avançado fica atrás do botão de filtros)", async () => {
+  it("cliente e contrato entram na URL sem derrubar o período (no painel de Filtros do cabeçalho, com etiquetas)", async () => {
     nav.qs = "mes=2026-10";
     await montar();
-    // progressive disclosure: cliente e contrato não poluem a barra; vêm do menu "Mais filtros"
+    const topo = $("[data-cabecalho-lista]")!;
+    expect(txt(topo.querySelector("h1"))).toBe("Cumprimento de prazos");
+    expect(txt(topo.querySelector("[data-total-lista]"))).toBe("3");
+    // cliente e contrato não poluem a tela: ficam no painel de Filtros
     expect($("select[aria-label='Cliente']")).toBeNull();
-    await clicar($("[data-mais-filtros]"));
-    expect($$("[data-filtro-opcao]").map((o) => o.getAttribute("data-filtro-opcao"))).toEqual(["clienteId", "contratoId"]);
-    await clicar($("[data-filtro-opcao='clienteId']"));
-    const cliente = $("select[aria-label='Cliente']");
+    await clicar($("[data-abrir-filtros]"));
+    expect($$("[data-cartao-filtro]").map((o) => o.getAttribute("data-cartao-filtro"))).toEqual(["clienteId", "contratoId"]);
+    const cliente = $("[data-cartao-filtro='clienteId'] select");
     expect(cliente, "seletor de cliente").not.toBeNull();
     await act(async () => {
       (cliente as HTMLSelectElement).value = "c1";
@@ -238,12 +240,24 @@ describe("Os filtros: período pela abertura, cliente e contrato", () => {
     expect(ultimaUrl()).toContain("mes=2026-10");
     expect(ultimaUrl()).toContain("clienteId=c1");
   });
+
+  it("cliente e contrato na URL viram etiquetas; o X tira só aquele e o período fica", async () => {
+    nav.qs = "mes=2026-10&clienteId=c2&contratoId=ct1";
+    await montar();
+    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Cliente: Padaria do Bairro", "Contrato: CT-2026/001"]);
+    await clicar($("[data-tirar-etiqueta='contratoId']"));
+    expect(ultimaUrl()).not.toContain("contratoId");
+    expect(ultimaUrl()).toContain("clienteId=c2");
+    expect(ultimaUrl()).toContain("mes=2026-10");
+  });
 });
 
 /* ═════════ permissão ═════════ */
 describe("A permissão do PDF", () => {
   it("com Relatórios › Exportar, o botão do PDF aponta para a rota com os mesmos parâmetros da tela", async () => {
     await montar({ permissoes: montarPermissoes({ relatorios: ["visualizar", "exportar"] }) });
+    // fica no Mais ações do cabeçalho
+    await clicar($("[data-mais-acoes]"));
     const botao = $("[data-baixar-pdf]");
     expect(txt(botao)).toBe("PDF do cliente");
     expect(botao!.getAttribute("href")).toBe("/api/relatorios/cumprimento-prazos?mes=2026-11");
@@ -252,6 +266,7 @@ describe("A permissão do PDF", () => {
   it("sem a permissão, o botão NÃO existe — nem desabilitado (a tela não muda de outra forma)", async () => {
     await montar({ permissoes: montarPermissoes({ relatorios: ["visualizar"] }) });
     expect($("[data-baixar-pdf]")).toBeNull();
+    expect($("[data-mais-acoes]")).toBeNull();
     // e o relatório continua todo lá: quem só vê, vê tudo
     expect($$("[data-linha-cumprimento]")).toHaveLength(3);
     expect(txt($("[data-quadro-prazo='geral'] [data-percentual]"))).toBe("57%");
