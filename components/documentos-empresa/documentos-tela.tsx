@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, FileText, Pencil, Plus, RefreshCw, Settings2, Trash2 } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ExternalLink, FileText, Pencil, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -9,6 +10,10 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
+import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { FormDocumento, documentoVazio, type Pessoa, type ValoresDocumento } from "@/components/documentos-empresa/form-documento";
 import { ROTULO_SITUACAO, textoValidade, type SituacaoDocumento } from "@/lib/documentos-empresa/regras";
 import { GRUPOS_DOCUMENTO, ROTULO_GRUPO, TIPOS_COM_SITE, TIPOS_DOCUMENTO, tipoDocumento } from "@/lib/documentos-empresa/tipos";
@@ -29,7 +34,19 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
   const [dados, setDados] = useState<Dados | null>(null);
   const [erroLista, setErroLista] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
-  const [anteriores, setAnteriores] = useState(false);
+  const router = useRouter();
+  const caminho = usePathname();
+  const sp = useSearchParams();
+  // "Mostrar anteriores" fica na URL (?anteriores=1): vira etiqueta no alto da lista
+  const anteriores = sp.get("anteriores") === "1";
+  const navegar = (m: Record<string, string | null>) => {
+    const q = new URLSearchParams(sp.toString());
+    for (const [k, v] of Object.entries(m)) { if (v) q.set(k, v); else q.delete(k); }
+    router.replace(q.size ? `${caminho}?${q}` : caminho, { scroll: false });
+  };
+  const filtros: FiltroDef[] = [
+    { id: "anteriores", label: "Anteriores", params: ["anteriores"], etiqueta: () => "Com os anteriores", render: () => <FiltroCanceladosUrl navegar={navegar} param="anteriores" rotulo="Mostrar anteriores" /> },
+  ];
   const [form, setForm] = useState<Formulario | null>(null);
   const [sites, setSites] = useState<{ avisoDias: string; sites: Record<string, string> } | null>(null);
   const [errosSites, setErrosSites] = useState<Record<string, string>>({});
@@ -91,14 +108,14 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
 
   return (
     <div className="space-y-4" data-documentos-empresa-tela>
-      <div className="flex flex-wrap items-center gap-2">
-        <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Pesquisar" className="max-w-xs" aria-label="Pesquisar documentos" />
-        <label className="flex items-center gap-1.5 text-sm text-ink"><input type="checkbox" checked={anteriores} onChange={(e) => setAnteriores(e.target.checked)} data-mostrar-anteriores /> Mostrar anteriores</label>
-        <div className="ml-auto flex gap-2">
-          {podeEditar && <Button variant="secondary" size="sm" onClick={abrirSites} disabled={!dados} data-sites-emissao><Settings2 className="h-4 w-4" /> Sites de emissão</Button>}
-          {podeCriar && <Button size="sm" onClick={() => novo()} data-novo-documento><Plus className="h-4 w-4" /> Novo documento</Button>}
-        </div>
-      </div>
+      <CabecalhoLista
+        titulo="Documentos da empresa" total={dados ? filtrados.length : undefined}
+        busca={<CampoBusca valor={texto} onChange={setTexto} placeholder="Pesquisar documentos" rotulo="Nome, número ou responsável" atalho={false} />}
+        filtros={<BotaoFiltros tela="documentos-empresa" filtros={filtros} navegar={navegar} />}
+        maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "sites", rotulo: "Sites de emissão", icone: Settings2, onClick: abrirSites, desabilitado: dados ? null : "Carregando os documentos", dados: { "data-sites-emissao": "" } }]} /> : null}
+        novo={podeCriar ? <BotaoNovo rotulo="Novo documento" onClick={() => novo()} dados={{ "data-novo-documento": "" }} /> : null}
+      />
+      <FiltrosAplicados filtros={filtros} navegar={navegar} />
 
       {podeCriar && faltam.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-sm" data-faltam>
