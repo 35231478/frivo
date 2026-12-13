@@ -239,7 +239,8 @@ describe("B5: o Painel de Pendências e a lista", () => {
     expect(f).toMatch(/if \(f\.atrasadas\) where\.id = \{ in: \(await contarOsPmocAtrasadas\(empresaId\)\)\.planos \}/);
     expect(f).toMatch(/\{ id: "cumprido", titulo: "Cumprido"/);
     expect(f).toMatch(/\{ id: "atrasadas", titulo: "OS atrasadas"/);
-    expect(f).toMatch(/<FiltroCheckUrl param="atrasadas" rotulo="Só com OS atrasadas" \/>/);
+    // o filtro foi para o painel do cabeçalho padrão (components/pmoc/topo-lista-pmoc.tsx)
+    expect(readFileSync(path.resolve(__dirname, "../../components/pmoc/topo-lista-pmoc.tsx"), "utf8")).toMatch(/<FiltroCanceladosUrl navegar=\{navegar\} param="atrasadas" rotulo="Só com OS atrasadas" \/>/);
     expect(f.slice(f.indexOf("data-cartoes"), f.indexOf("TabelaProUrl", f.indexOf("data-cartoes")))).toMatch(/data-cumprimento-card/);
     // o painel pede a contagem cara; o sino (a rota /api/alertas) não
     expect(readFileSync(path.resolve(__dirname, "../../app/(dashboard)/pendencias/page.tsx"), "utf8")).toMatch(/painel: true/);

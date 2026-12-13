@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,8 +16,21 @@ import { DIAS_AVISO_MAX, DIAS_AVISO_MIN } from "@/lib/pmoc-avisos";
  * texto técnico que os planos novos recebem. Quem edita PMOC altera; o servidor confere de novo.
  */
 export function PmocConfigBotao() {
-  const router = useRouter();
   const [aberto, setAberto] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setAberto(true)} data-config-pmoc
+        className="inline-flex items-center gap-2 border border-surface-border bg-white text-ink hover:bg-surface-alt px-3 py-2.5 rounded-lg text-sm font-medium">
+        <Settings className="w-4 h-4" /> Configurações
+      </button>
+      <PmocConfigModal aberto={aberto} onFechar={() => setAberto(false)} />
+    </>
+  );
+}
+
+/** O mesmo formulário, aberto de fora (o Mais ações da lista de PMOC): carrega ao abrir */
+export function PmocConfigModal({ aberto, onFechar }: { aberto: boolean; onFechar: () => void }) {
+  const router = useRouter();
   const [dias, setDias] = useState("");
   // PMOC PR C (C3): a antecedência do aviso do laudo da qualidade do ar
   const [diasLaudo, setDiasLaudo] = useState("");
@@ -27,8 +40,9 @@ export function PmocConfigBotao() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
-  async function abrir() {
-    setAberto(true); setErro(""); setCarregando(true);
+  useEffect(() => { if (aberto) void carregar(); }, [aberto]);
+  async function carregar() {
+    setErro(""); setCarregando(true);
     try {
       const res = await fetch("/api/pmocs/configuracao");
       const d = await res.json().catch(() => ({}));
@@ -46,18 +60,13 @@ export function PmocConfigBotao() {
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
       toast("Configurações do PMOC salvas.");
-      setAberto(false);
+      onFechar();
       router.refresh();
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
   return (
-    <>
-      <button type="button" onClick={abrir} data-config-pmoc
-        className="inline-flex items-center gap-2 border border-surface-border bg-white text-ink hover:bg-surface-alt px-3 py-2.5 rounded-lg text-sm font-medium">
-        <Settings className="w-4 h-4" /> Configurações
-      </button>
-      <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Configurações do PMOC" tamanho="lg">
+      <Modal aberto={aberto} onFechar={onFechar} titulo="Configurações do PMOC" tamanho="lg">
         <fieldset disabled={carregando} className="space-y-4" data-form-config-pmoc>
           <FormField label="Avisar quantos dias antes da expiração" required hint={`De ${DIAS_AVISO_MIN} a ${DIAS_AVISO_MAX} dias`}
             dica="A partir desse prazo o plano aparece no sino e no dashboard como perto de expirar.">
@@ -78,11 +87,10 @@ export function PmocConfigBotao() {
           )}
           {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-config>{erro}</p>}
           <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
-            <Button type="button" variant="secondary" onClick={() => setAberto(false)}>Cancelar</Button>
+            <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
             <Button type="button" loading={salvando} onClick={salvar} data-salvar-config>Salvar</Button>
           </div>
         </fieldset>
       </Modal>
-    </>
   );
 }

@@ -262,7 +262,8 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
   it("prazos e PMOC usam os filtros da casa: sem <form method=\"get\"> nem botão \"Filtrar\"", () => {
     // a tela de prazos virou "Etapas com prazo" e mora em /ordens/etapas (/prazos só redireciona)
     for (const p of ["app/(dashboard)/ordens/etapas/page.tsx", "app/(dashboard)/pmoc/page.tsx"]) {
-      const f = fonte(p);
+      // O PMOC monta o alto (busca e filtros no painel) em components/pmoc/topo-lista-pmoc
+      const f = fonte(p) + (p.includes("pmoc") ? fonte("components/pmoc/topo-lista-pmoc.tsx") : "");
       expect(f, p).not.toMatch(/method="get"/);
       expect(f, p).not.toMatch(/>Filtrar</);
       expect(f, p).toMatch(/FiltroSelectUrl/);
