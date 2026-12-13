@@ -4,9 +4,9 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Eye } from "lucide-react";
-import { BarraFiltros } from "@/components/listagem/barra-filtros";
+import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
-import { BuscaUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { ChaveCopiavel } from "@/components/compras/chave-copiavel";
 import { GavetaNota } from "@/components/compras/gaveta-nota";
 import { cn, formatarCpfCnpj, formatarData, formatarMoeda } from "@/lib/utils";
@@ -55,6 +55,10 @@ export function NotasLista({ notas, periodo, doFinanceiro, vazio, paginacao }: {
   const [aberta, setAberta] = useState<string | null>(null);
   const hrefNota = (id: string) => `/estoque/notas/${id}${doFinanceiro ? "?de=contas-pagar" : ""}`;
   const porEntrada = sp.get("data") === "entrada";
+  const periodoUi = (
+    <BarraPeriodo rotulo={porEntrada ? "Entrada" : "Emissão"} periodo={periodo} navegar={navegar} permitirTodos
+      dica={porEntrada ? "Pela data de entrada (o lançamento no estoque). Nota ainda não lançada não tem entrada." : "Pela data de emissão da nota."} />
+  );
   const olho = (n: NotaDaLista, extra?: string) => (
     <button type="button" onClick={() => setAberta(n.id)} data-ver-nota={n.numero} aria-label={`Visualizar a NF ${n.numero}/${n.serie}`}
       title="Visualização rápida" className={cn("inline-flex items-center justify-center w-8 h-8 rounded-lg text-ink-muted hover:text-primary-700 hover:bg-primary-50", extra)}>
@@ -64,23 +68,14 @@ export function NotasLista({ notas, periodo, doFinanceiro, vazio, paginacao }: {
 
   return (
     <>
-      <BarraFiltros
-        periodo={<BarraPeriodo rotulo={porEntrada ? "Entrada" : "Emissão"} periodo={periodo} navegar={navegar} permitirTodos
-          dica={porEntrada ? "Pela data de entrada (o lançamento no estoque). Nota ainda não lançada não tem entrada." : "Pela data de emissão da nota."} />}
-        busca={<BuscaUrl lista="notas-compra" placeholder="Pesquisar nº, fornecedor, CNPJ ou chave" rotulo="Pesquisar notas de compra" />}
-        paramBusca="q" navegar={navegar}
-        filtros={[
-          { id: "status", label: "Situação", params: ["status"], render: () => <FiltroSelectUrl param="status" vazio="Todas as situações" rotulo="Situação" className="w-full"
-            opcoes={(["IMPORTADA", "CONCILIADA", "LANCADA"] as const).map((s) => ({ value: s, label: LABEL_STATUS_NOTA[s] }))} /> },
-          { id: "data", label: "Data do período", params: ["data"], render: () => <FiltroSelectUrl param="data" vazio="Emissão" rotulo="Data do período" className="w-full"
-            opcoes={[{ value: "entrada", label: "Entrada (lançamento)" }]} /> },
-        ]}
-      />
-      <div className="card overflow-hidden mt-4">
+      {/* O período (pela emissão ou pela entrada: o filtro Data do período) na faixa de cima da tabela */}
+      <div className="card overflow-hidden">
         <ConteudoUrl>
-        {notas.length === 0 ? vazio : (
+        {notas.length === 0 ? <><BarraDaLista esquerda={periodoUi} />{vazio}</> : (<>
+          {/* No celular a faixa da tabela não aparece: o período fica numa faixa própria acima dos cartões */}
+          <BarraDaLista esquerda={periodoUi} className="md:hidden" />
           <TabelaProUrl
-            tela="notas-compra"
+            tela="notas-compra" barra={periodoUi}
             atributos={{ "data-tabela-notas": true }}
             cartoes={
               <ul className="divide-y divide-surface-border" data-cartoes>
@@ -137,7 +132,7 @@ export function NotasLista({ notas, periodo, doFinanceiro, vazio, paginacao }: {
               },
             }))}
           />
-        )}
+        </>)}
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border">{paginacao}</div>
       </div>
