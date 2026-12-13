@@ -126,7 +126,10 @@ describe("prioridade 1: botão sensível só com permissão", () => {
   it("importar NF só aparece para quem lança estoque", () => {
     const src = ler(NOTAS);
     expect(src).toContain('const podeImportar = pode(u.permissoes, "estoque", "gerenciar", u.role);');
-    expect(src).toContain("{podeImportar && <ImportarNota");
+    expect(src).toContain("<TopoListaNotas total={total} podeImportar={podeImportar}");
+    const topo = ler("components/compras/topo-lista-notas.tsx");
+    expect(topo).toContain('novo={podeImportar ? <BotaoNovo rotulo="Importar XML"');
+    expect(topo).toContain("{podeImportar && (");
   });
 
   it("a tela da nota passa cada poder adiante (lançar, precificar, vincular pedido)", () => {
