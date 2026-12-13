@@ -630,7 +630,7 @@ describe("atalho 'Lançar a partir de NF' e telas", () => {
     expect(await listaContas()).not.toContain("data-importar");
     logar();
     const imp = await listaNotas("contas-pagar");
-    expect(imp).toContain("data-upload-xml");
+    expect(imp).toContain("data-importar-xml");
     expect(imp).toMatch(/<a (?=[^>]*data-voltar="contas-pagar")(?=[^>]*href="\/financeiro\/contas-pagar")/);
     expect(await listaNotas()).not.toContain('data-voltar="contas-pagar"'); // pelo Estoque: volta ao Estoque
     const id = await nota1();
