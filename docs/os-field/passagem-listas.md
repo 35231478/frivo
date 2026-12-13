@@ -61,7 +61,7 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Na master: Conferir cadastro (#827), QR Codes (#828), PMOC (#829), ARTs (#830) |
 | 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Na master: Obras (#818), Ocorrências (#831), Etapas com prazo (#832, `/ordens/etapas`, para onde `/prazos` redireciona), Cumprimento de prazos (#833, `/ordens/cumprimento`, o do menu), Conferir materiais (#834) |
 | 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Na master: Leads do site (#835), Documentos da empresa (#836), Licitações (#837) |
-| 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Abertos, cada um saindo da master: Documentação da equipe (#838), Perfis de acesso (#839), Admissões (#840). Com eles a tabela fecha |
+| 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Na master: Documentação da equipe (#838), Perfis de acesso (#839), Admissões (#840). Com eles a tabela fechou |
 
 Fora: Agenda (Calendário), Conversas, Mapa, Desempenho e Pendências (não são listas com esse alto), o Financeiro.
 Ordem sugerida: as listas de uso diário primeiro (2 a 7), depois o resto.
