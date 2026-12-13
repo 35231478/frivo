@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Copy, Mail, Send, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BotaoNovo } from "@/components/listagem/cabecalho-lista";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { FormField, FormGrid } from "@/components/ui/form-field";
@@ -31,13 +32,15 @@ interface Criada {
  *
  * Com `colaboradorId`, o convite sai da ficha de quem já existe: não pede nome nem CPF de novo.
  */
-export function NovaAdmissao({ cargos, colaborador, validadePadrao, rotulo = "Nova admissão", variante = "primary" }: {
+export function NovaAdmissao({ cargos, colaborador, validadePadrao, rotulo = "Nova admissão", variante = "primary", naLista = false }: {
   cargos: OpcaoCargo[];
   /** Convite a partir de um colaborador que já existe (a ficha dele) */
   colaborador?: { id: string; nome: string; cargoId: string | null };
   validadePadrao: number;
   rotulo?: string;
   variante?: "primary" | "secondary";
+  /** No alto da lista de Admissões: o botão primário padrão das listas (BotaoNovo) */
+  naLista?: boolean;
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -111,9 +114,13 @@ export function NovaAdmissao({ cargos, colaborador, validadePadrao, rotulo = "No
 
   return (
     <>
-      <Button type="button" variant={variante} onClick={() => { limpar(); setAberto(true); }} data-nova-admissao>
-        <UserPlus className="w-4 h-4" /> {rotulo}
-      </Button>
+      {naLista ? (
+        <BotaoNovo rotulo={rotulo} onClick={() => { limpar(); setAberto(true); }} dados={{ "data-nova-admissao": "" }} />
+      ) : (
+        <Button type="button" variant={variante} onClick={() => { limpar(); setAberto(true); }} data-nova-admissao>
+          <UserPlus className="w-4 h-4" /> {rotulo}
+        </Button>
+      )}
 
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo={daFicha ? "Gerar convite de admissão" : "Nova admissão"} tamanho="lg">
         <div className="p-5 space-y-4" data-form-admissao>
