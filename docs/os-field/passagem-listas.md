@@ -53,14 +53,14 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 6 | Orçamentos | Na master (#820) |
 | 7 | Contratos (e Reajustes) | Na master (#821) |
 | 8a | Estoque: Saldos | Na master (#822) |
-| 8b | Estoque: Notas de compra | Aberto (#823; é o único PR aberto que mexe nesta passagem) |
-| 8c | Estoque: A separar e A devolver | Aberto (#824) |
-| 8d | Estoque: Contagens | Aberto (#825) |
-| 8e | Pedidos de compra | Aberto (#826). O extrato do produto (`/estoque/[produtoId]`) fica: é página do produto, não lista com esse alto |
+| 8b | Estoque: Notas de compra | Aberto (#823; é o único PR aberto que mexe nesta passagem). Os demais da rodada (#824 a #837) já estão na master |
+| 8c | Estoque: A separar e A devolver | Na master (#824) |
+| 8d | Estoque: Contagens | Na master (#825) |
+| 8e | Pedidos de compra | Na master (#826). O extrato do produto (`/estoque/[produtoId]`) fica: é página do produto, não lista com esse alto |
 | 9 | Veículos | Na master (#817) |
-| 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Abertos: Conferir cadastro (#827), QR Codes (#828), PMOC (#829), ARTs (#830) |
-| 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Obras na master (#818). Abertos: Ocorrências (#831), Etapas com prazo (#832, `/ordens/etapas`, para onde `/prazos` redireciona), Cumprimento de prazos (#833, `/ordens/cumprimento`, o do menu), Conferir materiais (#834) |
-| 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Abertos: Leads do site (#835), Documentos da empresa (#836), Licitações (#837) |
+| 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Na master: Conferir cadastro (#827), QR Codes (#828), PMOC (#829), ARTs (#830) |
+| 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Na master: Obras (#818), Ocorrências (#831), Etapas com prazo (#832, `/ordens/etapas`, para onde `/prazos` redireciona), Cumprimento de prazos (#833, `/ordens/cumprimento`, o do menu), Conferir materiais (#834) |
+| 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Na master: Leads do site (#835), Documentos da empresa (#836), Licitações (#837) |
 | 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta. Levantado em Admissões (`app/(dashboard)/admissoes/page.tsx`): título + Dica + total (`data-total-admissoes`) soltos, `NovaAdmissao` (botão próprio `data-nova-admissao`, como era a NovaContagem), linha com `BuscaSimplesUrl`, `FiltroSelectUrl` Situação e `FiltroCheckUrl` "Mostrar admitidas e canceladas" (só sem situação). Plano: topo cliente com `CabecalhoLista` (ajuda como texto, Dica montada no cliente), Situação e Concluídas no painel, `NovaAdmissao` com `BotaoNovo`. Testes de fonte a acompanhar: `decisoes-estoque-equipes` (procura o `FiltroCheckUrl` na página) e `decisoes-estoque-equipes-pg` (lê o número de `data-total-admissoes`); e `admissao-ui` |
 
 Fora: Agenda (Calendário), Conversas, Mapa, Desempenho e Pendências (não são listas com esse alto), o Financeiro.
