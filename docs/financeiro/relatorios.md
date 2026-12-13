@@ -82,8 +82,15 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
     e página no rodapé) e os três níveis abertos e recuados, cada um com a soma dele, e o Total geral;
   - CSV (`;`, números como "-1500,00") e XLS (.xlsx, números de verdade): uma linha por Data › Descrição › Nome e o
     Total geral.
+- **A engrenagem de cada nível** (no título de cada nível aberto, como nos prints r01 a r03 do CA): a ordem ("De A a
+  Z" ou "De Z a A"; na data, do mais antigo ao mais novo ou o contrário) e a mesma lista dos chips com os valores do
+  nível (as datas, as descrições ou os nomes das contas do mês, depois dos chips). Desmarcar tira o valor: as contas
+  dele saem e as somas de cima e o Total geral descontam. Cancelar, Esc, um clique fora e rolar a tela fecham sem
+  mudar; a engrenagem de um nível ordenado ou filtrado fica azul. Ordenar ou filtrar não recolhe o que estava aberto.
+  Na URL: `ordem1=za` e um `ocultar1=<valor>` por valor tirado (0 é a data, 1 a descrição, 2 o nome); o Exportar leva
+  os dois (no PDF, no "Filtro": "Descrição da parcela: de Z a A; sem Aluguel").
 - **Ainda não (próximos PRs):** os Relatórios ▾ das listas e da Competência apontando para esta tela (hoje ainda baixam
-  o PDF da lista); a engrenagem de cada nível (filtrar valores, ordenar AZ/ZA).
+  o PDF da lista).
 
 ## O que cada clique faz
 

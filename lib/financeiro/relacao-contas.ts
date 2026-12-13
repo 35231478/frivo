@@ -82,7 +82,37 @@ export function listaDaUrl(v: string | undefined | null): string[] | null {
 export const chipsDaUrl = (sp: { [k: string]: string | undefined | null }): FiltrosChips =>
   Object.fromEntries(CHIPS.map((c) => [c, listaDaUrl(sp[c])])) as FiltrosChips;
 
-export interface ParamsRelacao extends FiltrosChips { mes: string; filtro: FiltroPeriodo; lados: Lado[] }
+/* ───────── A engrenagem de cada nível: ordenar e filtrar valores ───────── */
+
+/** Os três níveis da tabela: Data › Descrição da parcela › Nome do cliente ou fornecedor */
+export const NIVEIS = [0, 1, 2] as const;
+/** A ordem de um nível: de A a Z (a data, do mais antigo ao mais novo) ou de Z a A */
+export type Ordem = "az" | "za";
+export interface NiveisRelacao {
+  /** A ordem de cada nível (sem ela, de A a Z) */
+  ordem?: Ordem[];
+  /** Os valores de cada nível que a engrenagem tirou (desmarcados), como o filtro de uma tabela dinâmica */
+  ocultos?: string[][];
+}
+/** Na URL: `ordem1=za` e `ocultar1=<valor>` (um por valor) */
+const pOrdem = (i: number) => `ordem${i}`;
+const pOcultar = (i: number) => `ocultar${i}`;
+const comoLista = (v: string | string[] | undefined | null) => (Array.isArray(v) ? v : v ? [v] : []);
+/** A engrenagem da URL (a página recebe um valor ou uma lista por parâmetro) */
+export function niveisDaUrl(sp: { [k: string]: string | string[] | undefined | null }): NiveisRelacao {
+  return {
+    ordem: NIVEIS.map((i) => (comoLista(sp[pOrdem(i)])[0] === "za" ? "za" : "az")),
+    ocultos: NIVEIS.map((i) => [...new Set(comoLista(sp[pOcultar(i)]).filter(Boolean))]),
+  };
+}
+function porNaUrl(q: URLSearchParams, p: NiveisRelacao) {
+  for (const i of NIVEIS) {
+    if (p.ordem?.[i] === "za") q.set(pOrdem(i), "za");
+    for (const v of p.ocultos?.[i] ?? []) q.append(pOcultar(i), v);
+  }
+}
+
+export interface ParamsRelacao extends FiltrosChips, NiveisRelacao { mes: string; filtro: FiltroPeriodo; lados: Lado[] }
 /** O endereço da tela (os padrões ficam fora: mês de hoje, vencimento, os dois lados, os chips em Todos) */
 export function hrefRelacaoContas(p: Partial<ParamsRelacao> = {}, hoje?: string): string {
   const q = new URLSearchParams();
@@ -90,6 +120,7 @@ export function hrefRelacaoContas(p: Partial<ParamsRelacao> = {}, hoje?: string)
   if (p.mes && p.mes !== hoje?.slice(0, 7)) q.set("mes", p.mes);
   if (p.lados && p.lados.length === 1) q.set("lados", p.lados[0]);
   for (const c of CHIPS) if (p[c]?.length) q.set(c, p[c]!.join(","));
+  porNaUrl(q, p);
   const s = q.toString();
   return `${URL_RELACAO_CONTAS}${s ? `?${s}` : ""}`;
 }
@@ -102,6 +133,7 @@ export const URL_EXPORTAR_RELACAO = "/api/financeiro/relatorios/relacao-contas";
 export function hrefExportarRelacao(formato: FormatoExportar, p: ParamsRelacao): string {
   const q = new URLSearchParams({ formato, mes: p.mes, filtro: p.filtro, lados: p.lados.join(",") });
   for (const c of CHIPS) if (p[c]?.length) q.set(c, p[c]!.join(","));
+  porNaUrl(q, p);
   return `${URL_EXPORTAR_RELACAO}?${q.toString()}`;
 }
 
@@ -241,6 +273,8 @@ export interface Relacao {
   parcelas: number;
   /** A lista de cada chip (o servidor põe: os valores do mês, antes dos chips) */
   opcoes?: OpcoesChips;
+  /** A lista da engrenagem de cada nível (o servidor põe: os valores depois dos chips, antes da engrenagem) */
+  niveis?: OpcaoChip[][];
 }
 
 /** "2026-12-01" → "01/12/2026" */
@@ -249,6 +283,27 @@ export const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/$
 const ordemTexto = (a: string, b: string) => a.localeCompare(b, "pt-BR", { sensitivity: "base" });
 const SEM_DESCRICAO = "(Sem descrição)";
 const SEM_NOME = "(Sem nome)";
+
+const ordemData = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/** O valor da parcela em cada nível: o dia (AAAA-MM-DD), a descrição e o nome (sem eles, "(Sem descrição)" e "(Sem nome)") */
+export const valorNoNivel: readonly ((p: ParcelaRelacao) => string)[] = [
+  (p) => p.data, (p) => p.descricao.trim() || SEM_DESCRICAO, (p) => p.nome.trim() || SEM_NOME,
+];
+
+/** Os valores tirados na engrenagem saem (a parcela some com eles, e as somas de cima descontam) */
+export function filtrarNiveis(parcelas: ParcelaRelacao[], ocultos: string[][] = []): ParcelaRelacao[] {
+  const fora = NIVEIS.map((i) => new Set(ocultos[i] ?? []));
+  if (fora.every((f) => !f.size)) return parcelas;
+  return parcelas.filter((p) => NIVEIS.every((i) => !fora[i].has(valorNoNivel[i](p))));
+}
+
+/** A lista da engrenagem de cada nível: os valores das parcelas (antes da engrenagem), de A a Z; a data escrita dd/mm/aaaa */
+export function opcoesDosNiveis(parcelas: ParcelaRelacao[]): OpcaoChip[][] {
+  return NIVEIS.map((i) => {
+    const valores = [...new Set(parcelas.map(valorNoNivel[i]))].sort(i === 0 ? ordemData : ordemTexto);
+    return valores.map((v) => ({ valor: v, rotulo: i === 0 ? dataBr(v) : v }));
+  });
+}
 
 interface Grupo { rotulo: string; itens: ParcelaRelacao[] }
 function agrupar(itens: ParcelaRelacao[], chave: (p: ParcelaRelacao) => string, ordem: (a: string, b: string) => number): Grupo[] {
@@ -265,17 +320,19 @@ function agrupar(itens: ParcelaRelacao[], chave: (p: ParcelaRelacao) => string, 
  * As parcelas viram a árvore Data › Descrição da parcela › Nome, cada nó com a soma das parcelas dele, e o total
  * geral. As datas do mais antigo ao mais novo; descrições e nomes pelo alfabeto.
  */
-export function montarRelacao(parcelas: ParcelaRelacao[], hoje: string): Relacao {
+export function montarRelacao(parcelas: ParcelaRelacao[], hoje: string, ordem: Ordem[] = []): Relacao {
   const valoresDe = (lista: ParcelaRelacao[]) => lista.reduce((s, p) => somar(s, valoresDaParcela(p, hoje)), zerados());
-  const linhas = agrupar(parcelas, (p) => p.data, (a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((d) => ({
+  // A engrenagem de cada nível pode inverter a ordem (de Z a A; a data, do mais novo ao mais antigo)
+  const sentido = (i: number, f: (a: string, b: string) => number) => (ordem[i] === "za" ? (a: string, b: string) => f(b, a) : f);
+  const linhas = agrupar(parcelas, valorNoNivel[0], sentido(0, ordemData)).map((d) => ({
     chave: d.rotulo,
     rotulo: dataBr(d.rotulo),
     valores: valoresDe(d.itens),
-    filhos: agrupar(d.itens, (p) => p.descricao.trim() || SEM_DESCRICAO, ordemTexto).map((g) => ({
+    filhos: agrupar(d.itens, valorNoNivel[1], sentido(1, ordemTexto)).map((g) => ({
       chave: `${d.rotulo}|${g.rotulo}`,
       rotulo: g.rotulo,
       valores: valoresDe(g.itens),
-      filhos: agrupar(g.itens, (p) => p.nome.trim() || SEM_NOME, ordemTexto).map((n) => ({
+      filhos: agrupar(g.itens, valorNoNivel[2], sentido(2, ordemTexto)).map((n) => ({
         chave: `${d.rotulo}|${g.rotulo}|${n.rotulo}`,
         rotulo: n.rotulo,
         valores: valoresDe(n.itens),

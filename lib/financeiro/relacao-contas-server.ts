@@ -22,7 +22,8 @@ import { hrefContaPagar, movimentosRealizados } from "@/lib/financeiro/movimento
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import {
-  diasDoMes, filtrarParcelas, ladosDaUrl, montarRelacao, opcoesDosChips, type Lado, type OpcoesChips, type ParamsRelacao, type ParcelaRelacao, type Relacao,
+  diasDoMes, filtrarNiveis, filtrarParcelas, ladosDaUrl, montarRelacao, opcoesDosChips, opcoesDosNiveis,
+  type Lado, type OpcaoChip, type OpcoesChips, type ParamsRelacao, type ParcelaRelacao, type Relacao,
 } from "@/lib/financeiro/relacao-contas";
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import {
@@ -189,10 +190,13 @@ export function ladosDoPedido(pedido: string | undefined, permitidos: Lado[]): L
 }
 
 /**
- * A relação do mês com os chips aplicados e, em `opcoes`, a lista de cada chip: os valores das parcelas do mês (antes
- * dos chips), com os nomes do cadastro da empresa.
+ * A relação do mês com os chips e a engrenagem de cada nível aplicados (os valores tirados e a ordem). Em `opcoes`, a
+ * lista de cada chip: os valores das parcelas do mês (antes dos chips), com os nomes do cadastro da empresa; em
+ * `niveis`, a lista da engrenagem de cada nível: os valores depois dos chips, antes da engrenagem.
  */
-export async function relacaoContasDaEmpresa(empresaId: string, p: ParamsRelacao, agora = new Date()): Promise<Relacao & { opcoes: OpcoesChips }> {
+export async function relacaoContasDaEmpresa(
+  empresaId: string, p: ParamsRelacao, agora = new Date(),
+): Promise<Relacao & { opcoes: OpcoesChips; niveis: OpcaoChip[][] }> {
   const [parcelas, categorias, centros] = await Promise.all([
     parcelasDaRelacao(empresaId, p, agora),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
@@ -201,5 +205,6 @@ export async function relacaoContasDaEmpresa(empresaId: string, p: ParamsRelacao
   const opcoes = opcoesDosChips(parcelas, {
     categorias: new Map(categorias.map((c) => [c.id, c.nome])), centros: new Map(centros.map((c) => [c.id, c.nome])),
   });
-  return { ...montarRelacao(filtrarParcelas(parcelas, p), chaveHojeBR(0, agora)), opcoes };
+  const nosChips = filtrarParcelas(parcelas, p);
+  return { ...montarRelacao(filtrarNiveis(nosChips, p.ocultos), chaveHojeBR(0, agora), p.ordem), opcoes, niveis: opcoesDosNiveis(nosChips) };
 }

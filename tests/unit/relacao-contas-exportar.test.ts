@@ -66,6 +66,10 @@ describe("o endereço, o nome do arquivo e o filtro", () => {
     const opcoes = { origens: [{ valor: "NF", rotulo: "Nota de compra" }], categorias: [{ valor: "c1", rotulo: "Peças" }, { valor: "sem", rotulo: "(Sem categoria)" }], centros: [] };
     expect(textoDoFiltro({ ...PARAMS, categorias: ["c1", "sem"], centros: ["de-outro-mes"] }, opcoes).slice(3))
       .toEqual(["Categoria: Peças, (Sem categoria)", "Centro de custo: Nenhum"]);
+    // A engrenagem dos níveis: a ordem invertida e os valores tirados (até três pelo nome)
+    expect(textoDoFiltro({ ...PARAMS, ordem: ["za", "az", "za"], ocultos: [["2026-12-01"], ["A", "B", "C", "D", "E"], []] }).slice(3)).toEqual([
+      "Data de vencimento: de Z a A; sem 01/12/2026", "Descrição da parcela: sem A, B, C e mais 2", "Nome do cliente ou fornecedor: de Z a A",
+    ]);
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,7 +13,7 @@ import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
   chavesQueAbrem, CHIPS, COLUNAS_VALOR, FILTROS_PERIODO, hrefExportarRelacao, hrefRelacaoContas, LADOS, mesMais, ROTULO_FILTRO_PERIODO, ROTULO_LADO,
   rotuloDoChip, rotuloMes, TITULO_CHIP, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
-  type FiltroPeriodo, type Lado, type NoRelacao, type OpcaoChip, type ParamsRelacao, type Relacao, type ValoresRelacao,
+  type FiltroPeriodo, type Lado, type NoRelacao, type OpcaoChip, type Ordem, type ParamsRelacao, type Relacao, type ValoresRelacao,
 } from "@/lib/financeiro/relacao-contas";
 
 export interface RelacaoContasViewProps {
@@ -45,7 +45,13 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
   const ir = (p: Partial<ParamsRelacao>) => iniciar(() => router.push(hrefRelacaoContas({ ...params, ...p }, hoje)));
 
   // Novo filtro, novo relatório: tudo recolhido
+  // (a engrenagem de um nível não recolhe: os nós abertos continuam com a mesma chave)
   const chaveDados = [params.mes, params.filtro, params.lados.join(","), ...CHIPS.map((c) => params[c]?.join(",") ?? "")].join("|");
+  // A engrenagem de um nível: a ordem e os valores tirados dele (os outros níveis ficam)
+  const aplicarNivel = (i: number, r: { ordem: Ordem; ocultos: string[] }) => ir({
+    ordem: [0, 1, 2].map((n) => (n === i ? r.ordem : params.ordem?.[n] ?? "az")),
+    ocultos: [0, 1, 2].map((n) => (n === i ? r.ocultos : params.ocultos?.[n] ?? [])),
+  });
   useEffect(() => { setAbertos(new Set()); }, [chaveDados]);
   useEffect(() => {
     const aoMudar = () => setTelaCheia(document.fullscreenElement === quadro.current && !!quadro.current);
@@ -65,7 +71,10 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
     });
     return achatar(relacao.linhas, []);
   }, [relacao, abertos]);
-  const niveis = Math.max(1, ...linhas.map((l) => l.celulas.length));
+  // Um nível com ordem ou filtro aplicado mantém o título e a engrenagem, mesmo sem linha aberta nele:
+  // sem isso, filtrar tudo de um nível tiraria da tela o único jeito de desfazer.
+  const ativos = [0, 1, 2].filter((i) => params.ordem?.[i] === "za" || (params.ocultos?.[i]?.length ?? 0) > 0);
+  const niveis = Math.max(1, ...linhas.map((l) => l.celulas.length), ...ativos.map((i) => i + 1));
   const titulos = TITULOS_NIVEL(params.filtro).slice(0, niveis);
 
   const telaCheiaAlternar = () => {
@@ -156,7 +165,14 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
               <thead className="sticky top-0 z-10 bg-white text-xs font-semibold text-ink">
                 <tr className="border-b border-surface-border">
                   {titulos.map((t, i) => (
-                    <th key={t} className={cn("px-2 py-2 text-left whitespace-nowrap", i === 1 && "min-w-[18rem]")} data-titulo-nivel={i}>{t}</th>
+                    <th key={t} className={cn("px-2 py-2 text-left whitespace-nowrap", i === 1 && "min-w-[18rem]")} data-titulo-nivel={i}>
+                      {/* A engrenagem do nível, logo depois do título (prints r01 a r03 do CA) */}
+                      <span className="inline-flex items-center gap-1.5">
+                        {t}
+                        <EngrenagemNivel nivel={i} titulo={t} opcoes={relacao.niveis?.[i] ?? []} ordem={params.ordem?.[i] ?? "az"}
+                          ocultos={params.ocultos?.[i] ?? []} aoAplicar={(r) => aplicarNivel(i, r)} />
+                      </span>
+                    </th>
                   ))}
                   {COLUNAS_VALOR.map((c) => <th key={c.chave} className="px-2 py-2 text-right whitespace-nowrap" data-coluna={c.chave}>{c.titulo}</th>)}
                 </tr>
@@ -222,30 +238,34 @@ function Valor({ chave, centavos }: { chave: keyof ValoresRelacao; centavos: num
 /** Sem acento e sem maiúsculas, para o Pesquisar */
 const simples = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/**
- * Um chip do CA (print r06): o título, o que está escolhido e a engrenagem. Abre a lista com "Selecionar tudo" (as
- * visíveis), a contagem, o Pesquisar e uma caixa por valor; Cancelar fecha sem mudar, Aplicar recarrega. Nada marcado
- * não aplica (o relatório ficaria vazio). Usado pelo "A pagar ou a receber" (sem o Pesquisar: são dois) e pelos chips
- * Origem do lançamento, Categoria e Centro de custo.
- */
-function ChipLista({ id, titulo, opcoes, marcados: marcadosAgora, rotulo, pesquisar = true, aoAplicar }: {
-  id: string; titulo: string; opcoes: OpcaoChip[]; marcados: string[]; rotulo: string; pesquisar?: boolean;
-  aoAplicar: (valores: string[]) => void;
-}) {
-  const [aberto, setAberto] = useState(false);
-  const [marcados, setMarcados] = useState<Set<string>>(() => new Set());
-  const [busca, setBusca] = useState("");
-  const caixaRef = useRef<HTMLDivElement>(null);
-  const abrir = () => { setMarcados(new Set(marcadosAgora.filter((v) => opcoes.some((o) => o.valor === v)))); setBusca(""); setAberto(true); };
-  // Esc ou um clique fora fecham sem aplicar, como o Cancelar
+/** Esc ou um clique fora de `ref` fecham (sem aplicar, como o Cancelar) */
+function useFecharFora(aberto: boolean, ref: React.RefObject<HTMLElement | null>, fechar: () => void) {
   useEffect(() => {
     if (!aberto) return;
-    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };
-    const fora = (e: MouseEvent) => { if (caixaRef.current && !caixaRef.current.contains(e.target as Node)) setAberto(false); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") fechar(); };
+    const fora = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) fechar(); };
     document.addEventListener("keydown", tecla);
     document.addEventListener("mousedown", fora);
     return () => { document.removeEventListener("keydown", tecla); document.removeEventListener("mousedown", fora); };
-  }, [aberto]);
+  }, [aberto, ref, fechar]);
+}
+
+/** Atributos data-* (os nomes antigos do chip dos lados continuam, para os testes e os prints) */
+type Dados = Record<`data-${string}`, string>;
+
+/**
+ * A lista do CA (print r06), a mesma nos chips e na engrenagem de cada nível: o título, Cancelar e Aplicar; "Selecionar
+ * tudo" (as visíveis), a contagem, o Pesquisar e uma caixa por valor. Abre com `marcados`; nada marcado não aplica (o
+ * relatório ficaria vazio). `topo` vai entre o título e a lista (a ordem, na engrenagem).
+ */
+function PainelLista({ id, titulo, opcoes, marcados: iniciais, pesquisar = true, topo, aoAplicar, aoCancelar, dados = {}, className, style }: {
+  id: string; titulo: string; opcoes: OpcaoChip[]; marcados: string[]; pesquisar?: boolean; topo?: React.ReactNode;
+  aoAplicar: (valores: string[]) => void; aoCancelar: () => void;
+  dados?: { painel?: Dados; cancelar?: Dados; aplicar?: Dados; todos?: Dados; opcao?: (v: string) => Dados };
+  className?: string; style?: React.CSSProperties;
+}) {
+  const [marcados, setMarcados] = useState<Set<string>>(() => new Set(iniciais.filter((v) => opcoes.some((o) => o.valor === v))));
+  const [busca, setBusca] = useState("");
   const visiveis = busca.trim() ? opcoes.filter((o) => simples(o.rotulo).includes(simples(busca.trim()))) : opcoes;
   const todasVisiveis = visiveis.length > 0 && visiveis.every((o) => marcados.has(o.valor));
   const alternarTodas = () => setMarcados((s) => {
@@ -255,57 +275,134 @@ function ChipLista({ id, titulo, opcoes, marcados: marcadosAgora, rotulo, pesqui
   });
   const caixa = "w-4 h-4 accent-primary-600";
   return (
+    <div role="dialog" aria-label={titulo} className={cn("z-30 w-80 rounded-lg border border-surface-border bg-white shadow-lg p-4 space-y-3 text-left font-normal", className)}
+      style={style} data-painel-chip={id} {...dados.painel}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold text-ink truncate" title={titulo}>{titulo}</p>
+        <div className="flex gap-2 shrink-0">
+          <button type="button" onClick={aoCancelar} className="px-3 py-1.5 rounded-lg border border-surface-border text-sm" data-cancelar-chip {...dados.cancelar}>Cancelar</button>
+          <button type="button" disabled={marcados.size === 0} onClick={() => aoAplicar(opcoes.filter((o) => marcados.has(o.valor)).map((o) => o.valor))}
+            className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-sm disabled:opacity-50" data-aplicar-chip {...dados.aplicar}>Aplicar</button>
+        </div>
+      </div>
+      {topo}
+      <div className="border border-surface-border rounded text-sm">
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-surface-border bg-surface-alt">
+          <label className="flex items-center gap-2 font-medium min-w-0">
+            <input type="checkbox" className={caixa} checked={todasVisiveis} disabled={!visiveis.length} onChange={alternarTodas} data-chip-todos {...dados.todos} />
+            <span className="truncate">Selecionar tudo</span>
+          </label>
+          <span className="ml-auto text-xs text-ink-muted whitespace-nowrap" data-chip-contagem>{marcados.size} de {opcoes.length} selecionados</span>
+        </div>
+        {pesquisar && (
+          <div className="flex items-center gap-2 px-3 py-1.5 border-b border-surface-border">
+            <Search className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden />
+            <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar" aria-label={`Pesquisar em ${titulo}`}
+              className="w-full bg-transparent text-sm outline-none" data-chip-pesquisar />
+          </div>
+        )}
+        <div className="max-h-60 overflow-auto">
+          {opcoes.length === 0 && <p className="px-3 py-2 text-ink-muted" data-chip-vazio>Nenhum valor neste mês.</p>}
+          {opcoes.length > 0 && visiveis.length === 0 && <p className="px-3 py-2 text-ink-muted">Nada encontrado.</p>}
+          {visiveis.map((o) => (
+            <label key={o.valor} className="flex items-center gap-2 px-3 py-2 hover:bg-surface-alt/60">
+              <input type="checkbox" className={caixa} checked={marcados.has(o.valor)} data-opcao={o.valor} {...dados.opcao?.(o.valor)}
+                onChange={() => setMarcados((s) => { const n = new Set(s); if (n.has(o.valor)) n.delete(o.valor); else n.add(o.valor); return n; })} />
+              <span className="truncate" title={o.rotulo}>{o.rotulo}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Um chip do CA (print r06): o título, o que está escolhido e a engrenagem; abre a lista (PainelLista). Usado pelo "A
+ * pagar ou a receber" (sem o Pesquisar: são dois) e pelos chips Origem do lançamento, Categoria e Centro de custo.
+ */
+function ChipLista({ id, titulo, opcoes, marcados, rotulo, pesquisar = true, aoAplicar }: {
+  id: string; titulo: string; opcoes: OpcaoChip[]; marcados: string[]; rotulo: string; pesquisar?: boolean;
+  aoAplicar: (valores: string[]) => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const caixaRef = useRef<HTMLDivElement>(null);
+  const fechar = useCallback(() => setAberto(false), []);
+  useFecharFora(aberto, caixaRef, fechar);
+  const lados = id === "lados";
+  return (
     <div className="relative" ref={caixaRef}>
-      <button type="button" onClick={() => (aberto ? setAberto(false) : abrir())} aria-expanded={aberto}
+      <button type="button" onClick={() => setAberto((a) => !a)} aria-expanded={aberto}
         className="inline-flex items-center gap-1.5 rounded-full border border-surface-border bg-white px-3 py-1 text-sm hover:border-primary-300" data-chip={id}
-        {...(id === "lados" && { "data-chip-lados": "" })}>
+        {...(lados && { "data-chip-lados": "" })}>
         <span className="font-semibold text-primary-700">{titulo}</span>
         <span className="text-primary-700 max-w-[14rem] truncate" data-chip-rotulo>{rotulo}</span>
         <Settings className="w-3.5 h-3.5 text-primary-700" aria-hidden />
       </button>
       {aberto && (
-        <div role="dialog" aria-label={titulo} className="absolute left-0 top-full mt-1 z-20 w-80 rounded-lg border border-surface-border bg-white shadow-lg p-4 space-y-3"
-          data-painel-chip={id} {...(id === "lados" && { "data-painel-lados": "" })}>
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-semibold text-ink truncate" title={titulo}>{titulo}</p>
-            <div className="flex gap-2 shrink-0">
-              <button type="button" onClick={() => setAberto(false)} className="px-3 py-1.5 rounded-lg border border-surface-border text-sm"
-                data-cancelar-chip {...(id === "lados" && { "data-cancelar-lados": "" })}>Cancelar</button>
-              <button type="button" disabled={marcados.size === 0} onClick={() => { setAberto(false); aoAplicar(opcoes.filter((o) => marcados.has(o.valor)).map((o) => o.valor)); }}
-                className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-sm disabled:opacity-50"
-                data-aplicar-chip {...(id === "lados" && { "data-aplicar-lados": "" })}>Aplicar</button>
-            </div>
-          </div>
-          <div className="border border-surface-border rounded text-sm">
-            <div className="flex items-center gap-2 px-3 py-2 border-b border-surface-border bg-surface-alt">
-              <label className="flex items-center gap-2 font-medium min-w-0">
-                <input type="checkbox" className={caixa} checked={todasVisiveis} disabled={!visiveis.length} onChange={alternarTodas}
-                  data-chip-todos {...(id === "lados" && { "data-lados-todos": "" })} />
-                <span className="truncate">Selecionar tudo</span>
-              </label>
-              <span className="ml-auto text-xs text-ink-muted whitespace-nowrap" data-chip-contagem>{marcados.size} de {opcoes.length} selecionados</span>
-            </div>
-            {pesquisar && (
-              <div className="flex items-center gap-2 px-3 py-1.5 border-b border-surface-border">
-                <Search className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden />
-                <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar" aria-label={`Pesquisar em ${titulo}`}
-                  className="w-full bg-transparent text-sm outline-none" data-chip-pesquisar />
-              </div>
-            )}
-            <div className="max-h-60 overflow-auto">
-              {opcoes.length === 0 && <p className="px-3 py-2 text-ink-muted" data-chip-vazio>Nenhum valor neste mês.</p>}
-              {opcoes.length > 0 && visiveis.length === 0 && <p className="px-3 py-2 text-ink-muted">Nada encontrado.</p>}
-              {visiveis.map((o) => (
-                <label key={o.valor} className="flex items-center gap-2 px-3 py-2 hover:bg-surface-alt/60">
-                  <input type="checkbox" className={caixa} checked={marcados.has(o.valor)} data-opcao={o.valor} {...(id === "lados" && { "data-lado": o.valor })}
-                    onChange={() => setMarcados((s) => { const n = new Set(s); if (n.has(o.valor)) n.delete(o.valor); else n.add(o.valor); return n; })} />
-                  <span className="truncate" title={o.rotulo}>{o.rotulo}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        </div>
+        <PainelLista id={id} titulo={titulo} opcoes={opcoes} marcados={marcados} pesquisar={pesquisar} className="absolute left-0 top-full mt-1"
+          aoCancelar={fechar} aoAplicar={(v) => { fechar(); aoAplicar(v); }}
+          dados={lados ? {
+            painel: { "data-painel-lados": "" }, cancelar: { "data-cancelar-lados": "" }, aplicar: { "data-aplicar-lados": "" },
+            todos: { "data-lados-todos": "" }, opcao: (v) => ({ "data-lado": v }),
+          } : undefined} />
       )}
     </div>
+  );
+}
+
+/**
+ * A engrenagem do título de cada nível (prints r01 a r03 do CA): a ordem (de A a Z ou de Z a A; na data, do mais antigo
+ * ao mais novo ou o contrário) e a lista dos valores do nível para filtrar, com Cancelar e Aplicar. A lista abre por
+ * cima da tabela (fixa na tela, para a rolagem da tabela não a cortar); rolar a página fecha sem aplicar.
+ */
+function EngrenagemNivel({ nivel, titulo, opcoes, ordem, ocultos, aoAplicar }: {
+  nivel: number; titulo: string; opcoes: OpcaoChip[]; ordem: Ordem; ocultos: string[];
+  aoAplicar: (r: { ordem: Ordem; ocultos: string[] }) => void;
+}) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [escolhida, setEscolhida] = useState<Ordem>(ordem);
+  const caixaRef = useRef<HTMLSpanElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  const fechar = useCallback(() => setPos(null), []);
+  useFecharFora(!!pos, caixaRef, fechar);
+  useEffect(() => {
+    if (!pos) return;
+    const rolar = (e: Event) => { if (!caixaRef.current?.contains(e.target as Node)) fechar(); };
+    window.addEventListener("scroll", rolar, true);
+    window.addEventListener("resize", fechar);
+    return () => { window.removeEventListener("scroll", rolar, true); window.removeEventListener("resize", fechar); };
+  }, [pos, fechar]);
+  const abrir = () => {
+    const r = botao.current?.getBoundingClientRect();
+    setEscolhida(ordem);
+    setPos({ top: (r?.bottom ?? 0) + 4, left: Math.max(8, Math.min((r?.left ?? 0) - 8, window.innerWidth - 400)) });
+  };
+  const filtrado = ocultos.some((v) => opcoes.some((o) => o.valor === v));
+  const textoOrdem = nivel === 0 ? (["Do mais antigo ao mais novo (A-Z)", "Do mais novo ao mais antigo (Z-A)"] as const) : (["De A a Z", "De Z a A"] as const);
+  return (
+    <span className="relative inline-flex" ref={caixaRef}>
+      <button ref={botao} type="button" onClick={() => (pos ? fechar() : abrir())} aria-expanded={!!pos} aria-label={`Ordenar e filtrar ${titulo}`}
+        title={`Ordenar e filtrar ${titulo}`} className={cn("p-0.5 rounded hover:bg-surface-alt", filtrado || ordem === "za" ? "text-primary-700" : "text-ink-muted")}
+        data-engrenagem-nivel={nivel} {...((filtrado || ordem === "za") && { "data-engrenagem-ativa": "" })}>
+        <Settings className="w-3.5 h-3.5" />
+      </button>
+      {pos && (
+        <PainelLista id={`nivel-${nivel}`} titulo={titulo} opcoes={opcoes} marcados={opcoes.map((o) => o.valor).filter((v) => !ocultos.includes(v))}
+          className="fixed w-96" style={{ top: pos.top, left: pos.left }}
+          topo={(
+            <div className="flex gap-2" role="radiogroup" aria-label="Ordenar" data-ordem-nivel={nivel}>
+              {(["az", "za"] as const).map((o, i) => (
+                <button key={o} type="button" role="radio" aria-checked={escolhida === o} onClick={() => setEscolhida(o)} data-ordem={o}
+                  className={cn("flex-1 px-2 py-1.5 rounded-lg border text-xs", escolhida === o ? "border-primary-600 bg-primary-50 text-primary-700 font-semibold" : "border-surface-border text-ink")}>
+                  {textoOrdem[i]}
+                </button>
+              ))}
+            </div>
+          )}
+          aoCancelar={fechar}
+          aoAplicar={(valores) => { fechar(); aoAplicar({ ordem: escolhida, ocultos: opcoes.filter((o) => !valores.includes(o.valor)).map((o) => o.valor) }); }} />
+      )}
+    </span>
   );
 }
