@@ -40,16 +40,31 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 | Visão de caixa | Visão de caixa | O resultado do ano mês a mês pelo realizado, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/visao-de-caixa?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
 | Análise financeira | Análise de inadimplentes | As contas a receber vencidas em aberto por cliente, com os dias e as faixas de atraso | `/financeiro/relatorios/inadimplentes` | Financeiro › Contas a receber |
 | Análise financeira | Análise por categorias | Quanto entrou e saiu em cada categoria no período | `/financeiro/fluxo-caixa/categorias` | Financeiro › Fluxo de caixa |
-| Análise financeira | Relação de contas a receber | PDF das contas a receber do mês, por vencimento | `/api/contas-receber/relatorios/relacao` (baixa) | Financeiro › Contas a receber |
-| Análise financeira | Relação de contas a pagar | PDF das contas a pagar do mês, por vencimento | `/api/contas-pagar/relatorios/relacao` (baixa) | Financeiro › Visualizar |
+| Análise financeira | Relação de contas a receber/pagar | As duas listas do mês em tabela dinâmica: data › descrição › cliente ou fornecedor, com em aberto, a vencer, vencendo hoje, vencido, baixado e perda | `/financeiro/relatorios/relacao-contas` | Financeiro › Contas a receber ou Visualizar (cada lado só para quem vê a lista dele) |
 | Análise financeira | Relação de lançamentos no caixa | Os lançamentos do mês em todas as contas, com o saldo | `/financeiro/extrato/imprimir` (aba nova) | Financeiro › Fluxo de caixa |
 | Vendas | Faturamento de contratos | Cada contrato com faturamento no mês: medição, nota, boleto e falhas | `/financeiro/faturamento-contratos` | Financeiro › Medições |
 | Estoque | Posição de estoque | O saldo de cada produto, com o custo médio e o mínimo | `/estoque` | Estoque › Visualizar (módulo Estoque ligado) |
 | Serviços | Manutenções de contratos | Cada contrato com manutenção no mês: a OS, o técnico, o progresso, o pendente e o atrasado | `/contratos/relatorio?voltar=relatorios` | Contratos › Visualizar (módulo Contratos ligado) |
 | Serviços | Cumprimento de prazos | O prometido e o cumprido: o atendimento e a conclusão de cada OS no prazo | `/ordens/cumprimento?voltar=relatorios` | Relatórios › Visualizar e entrar em OS (módulo Relatórios ligado) |
 
-O CA junta receber e pagar num relatório só ("Relação de contas a receber/pagar"). O Frivo tem um PDF para cada
-lista, e por isso são dois itens.
+## Relação de contas a receber/pagar (como a do CA, prints r01 a r06 de 13/12)
+
+Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro/relacao-contas.ts` (regras),
+`relacao-contas-server.ts` (busca) e `components/financeiro/relacao-contas-view.tsx` (tela):
+- **Filtrar período por:** Vencimento (caixa), Competência (sem ela, o vencimento) ou Baixa (pago/recebido: as baixas
+  do mês, as mesmas do fluxo de caixa, uma linha por conta e dia; o em aberto e a perda vão na linha da última baixa
+  da conta no mês). O mês com as setas e o Atualizar.
+- **Níveis que abrem:** Data (de vencimento, de competência ou da baixa) › Descrição da parcela › Nome do cliente ou
+  fornecedor. Abrir um nível mostra a coluna do seguinte; o rótulo de cima só na primeira linha (como o CA). O nome
+  de uma parcela só abre a conta.
+- **Colunas:** Valor em aberto, Valor a vencer, Valor vencendo hoje, Valor vencido (vermelho), Valor baixado (líquido:
+  com juros e multa, menos desconto e tarifa) e Valor da perda; o pagar negativo, o receber positivo; Total geral.
+- **Chip "A pagar ou a receber":** Selecionar tudo, Contas a pagar, Contas a receber; Cancelar e Aplicar.
+- **Botões:** Expandir/Recolher tudo e tela cheia.
+- Ficam fora: a conta cancelada, a excluída e o lançamento parcelado do receber.
+- **Ainda não (próximos PRs):** os chips Origem do lançamento, Categoria e Centro de custo; a engrenagem de cada nível
+  (filtrar valores, ordenar AZ/ZA); o Exportar (Imprimir em PDF, CSV, XLS); e os Relatórios ▾ das listas apontando
+  para esta tela (hoje ainda baixam o PDF da lista).
 
 ## O que cada clique faz
 
@@ -80,8 +95,7 @@ lista, e por isso são dois itens.
 | Inadimplentes › Exportar | Baixa `inadimplentes-<hoje>.csv`, uma linha por conta do que está na tela | ✅ |
 | Inadimplentes › ← | Volta à página Relatórios | ✅ |
 | Contas a receber › Relatórios ▾ › Análise de inadimplentes | Abre a análise (o primeiro item, como no CA; também no "Mais opções" do celular) | ✅ |
-| Relação de contas a receber | Baixa `relacao-contas-a-receber.pdf` (as do mês de hoje); a página fica | ✅ |
-| Relação de contas a pagar | Baixa `relacao-contas-a-pagar.pdf` (as do mês de hoje); a página fica | ✅ |
+| Relação de contas a receber/pagar | Abre a tabela dinâmica do mês de hoje, pelo vencimento, das duas listas | ✅ |
 | Relação de lançamentos no caixa | Abre a impressão do extrato do mês numa aba nova, com a janela de imprimir | ✅ |
 | Faturamento de contratos | Abre o faturamento do mês de hoje | ✅ |
 | Posição de estoque | Abre Estoque (saldos) | ✅ |

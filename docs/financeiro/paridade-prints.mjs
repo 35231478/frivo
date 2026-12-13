@@ -234,6 +234,18 @@ const TELAS = {
       for (const g of ["fluxo-caixa", "analise-financeira"]) await page.locator(`[data-abrir-grupo="${g}"]`).click();
       await favoritar(page, "fluxo-mensal");
     } }],
+  // A Relação de contas a receber/pagar como a do CA (prints r01 a r06, 13/12; só 1366): o grupo Análise financeira da
+  // página, a tabela dinâmica recolhida, aberta no primeiro dia e na primeira descrição, e o chip "A pagar ou a receber"
+  "relatorios-analise": [{ nome: "relatorios-analise", rota: "/financeiro/relatorios", larguras: [1366],
+    antes: async (page) => { await page.locator('[data-abrir-grupo="analise-financeira"]').click(); await page.waitForTimeout(400); } }],
+  "relacao-contas": [{ nome: "relacao-contas", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366] }],
+  "relacao-contas-aberta": [{ nome: "relacao-contas-aberta", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366],
+    antes: async (page) => {
+      await page.locator("[data-abrir-nivel]").first().click(); await page.waitForTimeout(300);
+      await page.locator('[data-nivel="1"] [data-abrir-nivel]').first().click(); await page.waitForTimeout(400);
+    } }],
+  "relacao-contas-lados": [{ nome: "relacao-contas-lados", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-chip-lados]").click(); await page.waitForTimeout(400); } }],
   // Os relatórios da decisão 2 (pedido de 11/12, item 3; só 1366): a página com o grupo de cada um aberto (antes: sem
   // ele) e o relatório aberto, com Expandir tudo e a análise vertical (antes: a tela não existia)
   "relatorios-dre": [{ nome: "relatorios-dre", rota: "/financeiro/relatorios", larguras: [1366],

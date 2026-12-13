@@ -131,6 +131,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   dre: "DRE",
   "visao-de-caixa": "Visão de caixa",
   inadimplentes: "Análise de inadimplentes",
+  "relacao-contas": "Relação de contas a receber/pagar",
   imprimir: "Imprimir",
   executar: "Executar",
   foto: "Foto",
