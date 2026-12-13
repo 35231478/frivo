@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Ban, CalendarPlus, CheckCircle2, FilePlus2, History, Plus, RotateCcw, Search, X } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Ban, CalendarPlus, CheckCircle2, FilePlus2, History, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
 import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { Modal } from "@/components/ui/modal";
@@ -21,6 +20,10 @@ import { toast } from "@/components/ui/avisos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { cn } from "@/lib/utils";
+import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
 import {
   ABAS_OCORRENCIAS, ETAPAS, ROTULO_ETAPA, ROTULO_EVENTO, ROTULO_TIPO, agruparPorLocal, etapaAberta, podeAgendarCorretiva, podeGerarOrcamento,
   rotuloOrigem, type EtapaOcorrencia, type EventoOcorrencia, type TipoOcorrencia,
@@ -55,14 +58,19 @@ export interface PropsPainel {
  * em aberto e a etapa, as ações em lote (gerar orçamento juntando o mesmo local, agendar corretiva, dispensar) e a
  * gaveta com o histórico, as fotos do problema e as ações de cada uma.
  */
+const AJUDA = "Equipamentos parados e em atenção, reclamações e impedimentos até a solução. Abre sozinha quando o técnico conclui a visita com o equipamento em Atenção ou Parado, ou não consegue concluir. Quem trata cada tipo fica em Configurações › Ocorrências.";
+
 export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrcar, podeCriarOs }: PropsPainel) {
   const router = useRouter();
+  const sp = useSearchParams();
+  const caminho = usePathname();
   const abas = ABAS_OCORRENCIAS.filter((a) => a.tipos.some((t) => tipos.includes(t)));
   const [aba, setAba] = useState(abas.some((a) => a.id === abaInicial) ? abaInicial : abas[0]?.id ?? "equipamentos");
-  const [situacao, setSituacao] = useState<"abertas" | "encerradas">("abertas");
-  const [etapa, setEtapa] = useState("");
+  // Situação, etapa e "só as minhas" ficam na URL (?situacao=encerradas, ?etapa=, ?minhas=1): viram etiquetas no alto da lista
+  const situacao: "abertas" | "encerradas" = sp.get("situacao") === "encerradas" ? "encerradas" : "abertas";
+  const etapa = sp.get("etapa") ?? "";
+  const minhas = sp.get("minhas") === "1";
   const [busca, setBusca] = useState("");
-  const [minhas, setMinhas] = useState(false);
   const [linhas, setLinhas] = useState<LinhaPainel[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
@@ -110,37 +118,46 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
 
   const etapasDaSituacao = ETAPAS.filter((e) => (situacao === "abertas" ? etapaAberta(e) : !etapaAberta(e)));
 
+  const navegar = (m: Record<string, string | null>) => {
+    const q = new URLSearchParams(sp.toString());
+    for (const [k, v] of Object.entries(m)) { if (v) q.set(k, v); else q.delete(k); }
+    router.replace(q.size ? `${caminho}?${q}` : caminho, { scroll: false });
+  };
+  const filtros: FiltroDef[] = [
+    {
+      id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => "Situação: Encerradas",
+      render: () => (
+        <Select aria-label="Situação" value={situacao} onChange={(e) => navegar({ situacao: e.target.value === "encerradas" ? "encerradas" : null, etapa: null })} data-filtro-situacao>
+          <option value="abertas">Abertas</option>
+          <option value="encerradas">Encerradas</option>
+        </Select>
+      ),
+    },
+    {
+      id: "etapa", label: "Etapa", params: ["etapa"], etiqueta: () => `Etapa: ${ROTULO_ETAPA[etapa as keyof typeof ROTULO_ETAPA] ?? etapa}`,
+      render: () => (
+        <Select aria-label="Etapa" value={etapa} onChange={(e) => navegar({ etapa: e.target.value || null })} data-filtro-etapa>
+          <option value="">Todas as etapas</option>
+          {etapasDaSituacao.map((e) => <option key={e} value={e}>{ROTULO_ETAPA[e]}</option>)}
+        </Select>
+      ),
+    },
+    { id: "minhas", label: "Só as minhas", params: ["minhas"], etiqueta: () => "Só as minhas", render: () => <FiltroCanceladosUrl navegar={navegar} param="minhas" rotulo="Só as minhas" /> },
+  ];
+
   return (
-    <div className="space-y-4" data-painel-ocorrencias>
+    <div className="space-y-3" data-painel-ocorrencias>
+      <CabecalhoLista
+        titulo="Ocorrências" total={linhas ? lista.length : undefined} ajuda={<Dica texto={AJUDA} rotulo="Ocorrências" lado="direita" />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar ocorrências" rotulo="Cliente, equipamento ou descrição" atalho={false} />}
+        filtros={<BotaoFiltros tela="ocorrencias" filtros={filtros} navegar={navegar} />}
+        novo={<BotaoNovo rotulo="Registrar ocorrência" onClick={() => setModal("registrar")} dados={{ "data-registrar-ocorrencia": "" }} />}
+      />
+      <FiltrosAplicados filtros={filtros} navegar={navegar} />
       {aviso && <p role="alert" className="text-sm font-medium text-atrasado" data-aviso-ocorrencias>{aviso}</p>}
       <Tabs tabs={abas.map((a) => ({ id: a.id, label: a.rotulo }))} active={aba} onChange={setAba}>
         {() => (
           <div className="space-y-4 pt-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="flex rounded-lg border border-surface-border overflow-hidden" role="group" aria-label="Situação">
-                {(["abertas", "encerradas"] as const).map((s) => (
-                  <button key={s} type="button" onClick={() => { setSituacao(s); setEtapa(""); }} data-situacao={s} aria-pressed={situacao === s}
-                    className={cn("px-3 py-2 text-sm font-medium", situacao === s ? "bg-acento text-white" : "bg-surface text-ink-muted hover:text-ink")}>
-                    {s === "abertas" ? "Abertas" : "Encerradas"}
-                  </button>
-                ))}
-              </div>
-              <div className="w-48">
-                <Select aria-label="Etapa" value={etapa} onChange={(e) => setEtapa(e.target.value)} data-filtro-etapa>
-                  <option value="">Todas as etapas</option>
-                  {etapasDaSituacao.map((e) => <option key={e} value={e}>{ROTULO_ETAPA[e]}</option>)}
-                </Select>
-              </div>
-              <div className="relative flex-1 min-w-[12rem]">
-                <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-                <Input aria-label="Pesquisar ocorrências"placeholder="Cliente, equipamento ou descrição" value={busca} onChange={(e) => setBusca(e.target.value)} className="pl-9" />
-              </div>
-              <label className="flex items-center gap-2 text-sm text-ink cursor-pointer select-none py-2">
-                <input type="checkbox" checked={minhas} onChange={(e) => setMinhas(e.target.checked)} data-so-minhas /> Só as minhas
-              </label>
-              <Button type="button" variant="secondary" onClick={() => setModal("registrar")} data-registrar-ocorrencia><Plus className="w-4 h-4" /> Registrar</Button>
-            </div>
-
             {escolhidas.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-acento/40 bg-acento-claro/40 px-3 py-2" data-barra-lote>
                 <span className="text-sm font-semibold text-ink mr-auto">{escolhidas.length} {escolhidas.length === 1 ? "escolhida" : "escolhidas"}</span>
