@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus, ShoppingCart } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
@@ -8,10 +7,11 @@ import { prisma } from "@/lib/prisma";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { wherePedidosCompra } from "@/lib/listas/filtros";
 import { cn, formatarData } from "@/lib/utils";
-import { CICLO_PEDIDO, LABEL_STATUS_PEDIDO, type StatusPedido } from "@/lib/compras/pedido";
+import type { StatusPedido } from "@/lib/compras/pedido";
 import { origemDoPedidoCompleto } from "@/lib/compras/pedido-server";
 import { OrigemPedido, StatusPedidoBadge } from "@/components/compras/pedido-painel";
-import { BuscaUrl, ConteudoUrl, FiltroCheckUrl, FiltroSelectUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { TopoListaPedidos } from "@/components/compras/topo-lista-pedidos";
 import { Dica } from "@/components/ui/dica";
 import { PLANILHA } from "@/lib/planilha";
 import { semDecimal } from "@/lib/decimal";
@@ -67,32 +67,10 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
 
   return (
     <ListaUrl chave="pedidos-compra" paramBusca="q" qAtual={busca}>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-surface-alt rounded-lg"><ShoppingCart className="w-5 h-5 text-ink-muted" /></div>
-            <h1 className="page-title flex items-center gap-1.5">Pedidos de compra <Dica texto={AJUDA} rotulo="Pedidos de compra" lado="direita" /></h1>
-            <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
-          </div>
-          {podeCriar && (
-            <Link href="/compras/pedidos/novo" className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm" data-novo-avulso>
-              <Plus className="w-4 h-4" /> Novo pedido avulso
-            </Link>
-          )}
-        </div>
+      <div className="space-y-3">
+        <TopoListaPedidos total={total} podeCriar={podeCriar} compradores={compradores} ajuda={<Dica texto={AJUDA} rotulo="Pedidos de compra" lado="direita" />} />
 
         <div className="card overflow-hidden">
-          <div className="p-4 border-b border-surface-border flex flex-wrap items-center gap-2 bg-surface-alt/40">
-            <div className="flex-1 min-w-[220px]">
-              <BuscaUrl lista="pedidos-compra" placeholder="Pesquisar nº, item, fornecedor, OS…" rotulo="Pesquisar pedidos de compra" />
-            </div>
-            <FiltroSelectUrl param="status" vazio="Todos os status" opcoes={CICLO_PEDIDO.map((s) => ({ value: s, label: LABEL_STATUS_PEDIDO[s] }))} />
-            <FiltroSelectUrl param="origem" vazio="Toda origem" opcoes={[{ value: "OS", label: "OS" }, { value: "ORCAMENTO", label: "Orçamento" }, { value: "OBRA", label: "Obra" }, { value: "AVULSO", label: "Avulso" }]} />
-            {compradores.length > 0 && <FiltroSelectUrl param="compradorId" vazio="Todos compradores" opcoes={compradores.map((c) => ({ value: c.id, label: c.nome }))} />}
-            <FiltroCheckUrl param="abertos" rotulo="Só abertos" />
-            <FiltroCheckUrl param="cancelados" rotulo="Mostrar cancelados" />
-          </div>
-
           <ConteudoUrl>
             {linhas.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>

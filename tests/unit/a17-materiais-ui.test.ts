@@ -137,7 +137,8 @@ describe("fila Conferir materiais", () => {
     });
     await abrirFila();
     await esperarAte(() => $$("[data-os-conferencia]").length === 3, "os cartões");
-    expect(texto($("[data-total-fila]"))).toBe("3");
+    expect(texto($("[data-cabecalho-lista] [data-total-lista]"))).toBe("3");
+    expect(texto($("[data-cabecalho-lista] h1"))).toBe("Conferir materiais");
     const c1 = $("[data-os-conferencia='1']")!;
     expect(texto($("[data-destaque]", c1))).toMatch(/Fora do previsto: Bactericida: lançado 3 L, previsto 1 L/);
     expect(texto($("[data-lancados]", c1))).toMatch(/Bactericida · João\s*3 L/);
@@ -157,6 +158,15 @@ describe("fila Conferir materiais", () => {
     // conferidas: sem seleção, sem aprovar, sem corrigir
     expect($("[data-barra-lote]")).toBeNull();
     expect($("[data-acao=corrigir-linha]")).toBeNull();
+  });
+
+  it("a busca fica no cabeçalho e vale enquanto se digita (sem botão Pesquisar)", async () => {
+    const chamadas = api({ pendentes: [item("1")], conferidas: [] });
+    await abrirFila();
+    await esperarAte(() => $$("[data-os-conferencia]").length === 1, "o cartão");
+    expect($$("button").some((b) => texto(b) === "Pesquisar")).toBe(false);
+    await digitar($<HTMLInputElement>("[data-cabecalho-lista] [data-busca-lista] input"), "OS-1");
+    await esperarAte(() => chamadas.some((c) => c.url.includes("busca=OS-1")), "a busca na API");
   });
 
   it("marcar todas e corrigir a quantidade de uma linha (PATCH da correção de sempre)", async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, CalendarClock, CheckSquare, ExternalLink, FileText, MoveRight, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarClock, CheckSquare, ExternalLink, FileText, MoveRight, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -10,6 +10,8 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
+import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { Campo, FormLicitacao, licitacaoVazia, valorParaCampo, type Pessoa, type ValoresLicitacao } from "@/components/licitacoes/form-licitacao";
 import { formatarMoeda } from "@/lib/utils";
 import {
@@ -172,6 +174,13 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
 
   return (
     <div className="space-y-4" data-licitacoes-tela>
+      <CabecalhoLista
+        titulo="Licitações" total={aba === "datas" ? todasDatas?.itens.length : dados ? filtradas.length : undefined}
+        busca={aba !== "datas" ? <CampoBusca valor={texto} onChange={setTexto} placeholder="Pesquisar licitações" rotulo="Número, órgão, objeto, responsável ou portal" atalho={false} /> : null}
+        novo={aba === "datas"
+          ? podeEditar ? <BotaoNovo rotulo="Nova data" onClick={() => { if (todasDatas?.cartoes.length) setNovaData(true); else toast("Nenhuma licitação aberta para receber a data.", "erro"); }} dados={{ "data-nova-data-aba": "" }} /> : null
+          : podeCriar ? <BotaoNovo rotulo="Nova licitação" onClick={novo} dados={{ "data-nova-licitacao": "" }} /> : null}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-surface-border bg-surface-card p-0.5" role="tablist">
           {ABAS.map((a) => (
@@ -181,10 +190,6 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
             </button>
           ))}
         </div>
-        {aba !== "datas" && <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Pesquisar" className="max-w-xs" aria-label="Pesquisar licitações" />}
-        {aba === "datas"
-          ? podeEditar && <Button size="sm" className="ml-auto" onClick={() => setNovaData(true)} disabled={!todasDatas?.cartoes.length} data-nova-data-aba><Plus className="h-4 w-4" /> Nova data</Button>
-          : podeCriar && <Button size="sm" className="ml-auto" onClick={novo} data-nova-licitacao><Plus className="h-4 w-4" /> Nova licitação</Button>}
       </div>
 
       {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}

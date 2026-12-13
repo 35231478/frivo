@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo, periodoTela, PARAMS_PERIODO } from "@/lib/periodo";
-import { PageHeader } from "@/components/ui/page-header";
 import { ListaUrl } from "@/components/listagem/lista-url";
 import { CumprimentoClient } from "@/components/prazos/cumprimento-client";
 import { relatorioCumprimento } from "@/lib/prazos/cumprimento-server";
@@ -51,8 +52,10 @@ export default async function CumprimentoPage({ searchParams }: { searchParams: 
   if (contratoId) params.set("contratoId", contratoId);
 
   return (
-    <div className="max-w-7xl mx-auto">
-      <PageHeader title="Cumprimento de prazos" description="O que foi prometido e o que foi cumprido" dica={AJUDA} backHref={sp.voltar === "relatorios" ? URL_RELATORIOS : "/ordens"} />
+    <div className="max-w-7xl mx-auto space-y-3">
+      <Link href={sp.voltar === "relatorios" ? URL_RELATORIOS : "/ordens"} aria-label="Voltar" data-voltar className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink">
+        <ArrowLeft className="w-4 h-4" /> {sp.voltar === "relatorios" ? "Relatórios" : "Ordens de serviço"}
+      </Link>
       <ListaUrl chave="cumprimento-prazos" qAtual="">
         <CumprimentoClient
           periodo={periodoTela(periodo)}
@@ -66,6 +69,7 @@ export default async function CumprimentoPage({ searchParams }: { searchParams: 
             contratos: contratos.map((c) => ({ value: c.id, label: c.numero })),
           }}
           podeExportar={pode(u.permissoes, "relatorios", "exportar", u.role)}
+          ajuda={AJUDA}
           urlPdf={`/api/relatorios/cumprimento-prazos${params.toString() ? `?${params}` : ""}`}
         />
       </ListaUrl>

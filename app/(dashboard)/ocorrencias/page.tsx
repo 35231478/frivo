@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { pode, type Permissoes } from "@/lib/permissoes";
-import { PageHeader } from "@/components/ui/page-header";
 import { PainelOcorrencias } from "@/components/ocorrencias/painel-ocorrencias";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
@@ -22,17 +24,14 @@ export default async function OcorrenciasPage({ searchParams }: { searchParams: 
   if (!tipos.length || !(await ocorrenciasLigadas(u.empresaId))) redirect("/");
   const { aba, id, aviso } = await searchParams;
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title="Ocorrências"
-        backHref="/dashboard"
-        description="Equipamentos parados e em atenção, reclamações e impedimentos até a solução"
-        dica="Abre sozinha quando o técnico conclui a visita com o equipamento em Atenção ou Parado, ou não consegue concluir. Quem trata cada tipo fica em Configurações › Ocorrências."
-      />
-      <PainelOcorrencias
-        tipos={tipos} abaInicial={aba ?? "equipamentos"} idInicial={id ?? null} aviso={aviso?.slice(0, 300) ?? null}
-        podeOrcar={pode(u.permissoes, "orcamentos", "criar", u.role)} podeCriarOs={pode(u.permissoes, "ordens", "criar", u.role)}
-      />
+    <div className="space-y-3">
+      <Link href="/dashboard" aria-label="Voltar" data-voltar className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Início</Link>
+      <Suspense>
+        <PainelOcorrencias
+          tipos={tipos} abaInicial={aba ?? "equipamentos"} idInicial={id ?? null} aviso={aviso?.slice(0, 300) ?? null}
+          podeOrcar={pode(u.permissoes, "orcamentos", "criar", u.role)} podeCriarOs={pode(u.permissoes, "ordens", "criar", u.role)}
+        />
+      </Suspense>
     </div>
   );
 }
