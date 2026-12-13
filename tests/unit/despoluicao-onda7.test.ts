@@ -69,8 +69,13 @@ describe("shell", () => {
   it("chip de ícone do cabeçalho neutro em todo o app", () => {
     const coloridos = UI.flatMap((f) => [...ler(f).matchAll(/className="p-2(?:\.5)? (?:bg-primary-50|bg-acento-claro) rounded-(?:lg|card)[^"]*"><\w+ className="[^"]*"/g)].map(() => f));
     expect(coloridos).toEqual([]);
+    // Cabeçalho sem cor: ou o chip neutro antigo ou o cabeçalho padrão das listas (CabecalhoLista, estilo Field,
+    // 12-13/12), que não tem chip. Cada lista padronizada sai de um grupo e entra no outro, então a soma não cai;
+    // o piso confirma que os dois padrões ainda são achados.
     const neutros = UI.filter((f) => /className="p-2(?:\.5)? bg-surface-alt rounded-(?:lg|card)[^"]*"><\w+ className="[^"]*text-ink-muted[^"]*"/.test(ler(f)));
-    expect(neutros.length).toBeGreaterThanOrEqual(25);
+    const padrao = UI.filter((f) => /<CabecalhoLista\b/.test(semComentarios(ler(f))));
+    expect(padrao.length).toBeGreaterThanOrEqual(20);
+    expect(new Set([...neutros, ...padrao]).size).toBeGreaterThanOrEqual(45);
   });
   it("painel sem saudação (anotação do Edione, 07/12); rótulos do shell em caixa de frase", () => {
     const dash = ler("app/(dashboard)/dashboard/page.tsx");

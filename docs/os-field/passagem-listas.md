@@ -51,14 +51,17 @@ componentes compartilhados (`components/listagem/*`) num PR só por vez, e atual
 | 4 | Ordens de serviço | Na master (#816) |
 | 5 | Atividades | Na master (#819) |
 | 6 | Orçamentos | Na master (#820) |
-| 7 | Contratos (e Reajustes) | Aberto (#821, branch `claude/listas-contratos`, saiu da master) |
-| 8a | Estoque: Saldos | Aberto (#822, branch `claude/listas-estoque`, saiu da master; não toca arquivo do #821) |
-| 8b | Estoque: Notas de compra, A separar, A devolver, Contagens; Pedidos de compra | Falta (levantamento abaixo). O extrato do produto (`/estoque/[produtoId]`) fica: é página do produto, não lista com esse alto |
+| 7 | Contratos (e Reajustes) | Na master (#821) |
+| 8a | Estoque: Saldos | Na master (#822) |
+| 8b | Estoque: Notas de compra | Aberto (#823; é o único PR aberto que mexe nesta passagem). Os demais da rodada (#824 a #837) já estão na master |
+| 8c | Estoque: A separar e A devolver | Na master (#824) |
+| 8d | Estoque: Contagens | Na master (#825) |
+| 8e | Pedidos de compra | Na master (#826). O extrato do produto (`/estoque/[produtoId]`) fica: é página do produto, não lista com esse alto |
 | 9 | Veículos | Na master (#817) |
-| 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Falta |
-| 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Obras na master (#818); o resto falta |
-| 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Falta |
-| 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta |
+| 10 | Equipamentos › Conferir cadastro, QR Codes, PMOC, ARTs | Na master: Conferir cadastro (#827), QR Codes (#828), PMOC (#829), ARTs (#830) |
+| 11 | Obras, Ocorrências, Cumprimento de prazos, Conferir materiais | Na master: Obras (#818), Ocorrências (#831), Etapas com prazo (#832, `/ordens/etapas`, para onde `/prazos` redireciona), Cumprimento de prazos (#833, `/ordens/cumprimento`, o do menu), Conferir materiais (#834) |
+| 12 | Comercial: Leads do site, Documentos da empresa, Licitações | Na master: Leads do site (#835), Documentos da empresa (#836), Licitações (#837) |
+| 13 | Equipes: Admissões, Documentação da equipe, Perfis de acesso | Falta. Levantado em Admissões (`app/(dashboard)/admissoes/page.tsx`): título + Dica + total (`data-total-admissoes`) soltos, `NovaAdmissao` (botão próprio `data-nova-admissao`, como era a NovaContagem), linha com `BuscaSimplesUrl`, `FiltroSelectUrl` Situação e `FiltroCheckUrl` "Mostrar admitidas e canceladas" (só sem situação). Plano: topo cliente com `CabecalhoLista` (ajuda como texto, Dica montada no cliente), Situação e Concluídas no painel, `NovaAdmissao` com `BotaoNovo`. Testes de fonte a acompanhar: `decisoes-estoque-equipes` (procura o `FiltroCheckUrl` na página) e `decisoes-estoque-equipes-pg` (lê o número de `data-total-admissoes`); e `admissao-ui` |
 
 Fora: Agenda (Calendário), Conversas, Mapa, Desempenho e Pendências (não são listas com esse alto), o Financeiro.
 Ordem sugerida: as listas de uso diário primeiro (2 a 7), depois o resto.
@@ -74,7 +77,7 @@ Ordem sugerida: as listas de uso diário primeiro (2 a 7), depois o resto.
 | Orçamentos | `components/orcamento/topo-lista-orcamentos.tsx` e `app/(dashboard)/orcamentos/page.tsx` | Período em cartões, painel de totais, chips de filtro (Situações, Moeda, Cliente, Criado por, Marcadores, Contratante), Colunas no alto. Feito no #820: os seis chips viram listas de marcar no painel Filtros; os cartões do funil viram contadores com R$ na faixa da tabela (`FaixaOrcamentos`, com o período); Vistorias e orçamentos desce para baixo da lista; `Contador` ganhou `dica` (title) |
 | Contratos | `components/contratos/contratos-lista-client.tsx` e `components/contratos/reajustes-view.tsx` | Feito no #821: Relatório de manutenções e Reajustes a aplicar (só quem edita contrato) no Mais ações; Status, Frequência, Cliente, Início da vigência, Valor da cobrança e Cancelados no painel (`filtrosContratos`); os 5 cartões viram contadores na faixa: Ativos sempre (R$/mês no rótulo, R$/ano no title; liga o status novo `ATIVOS` = Ativo e Em renovação, em `whereContratos`), Vencendo e Vencidos; as somas filtradas seguem na faixa (`data-somas-filtradas`). Reajustes: os 3 cartões viram contadores que filtram no navegador (etiqueta "Situação: …"), Ver contratos no Mais ações |
 | Estoque › Saldos | `components/estoque/estoque-barra.tsx` (`TopoListaEstoque`, `ContadoresEstoque`) e `app/(dashboard)/estoque/page.tsx` | Feito no #822: Situação, Uso e Inativos no painel; Importar planilha no Mais ações (Notas de compra também, para quem não lança); o primário Importar NF de compra só para quem lança; o aviso amarelo vira contadores (Saldo negativo, Sem estoque, Abaixo do mínimo) que ligam `situacao`. `avisosEstoque` (lib/estoque/regras) ficou só com o teste dela |
-| Estoque › Notas de compra | `app/(dashboard)/estoque/notas/page.tsx` e `NotasLista` | Levantado: link Voltar (Estoque ou Contas a pagar com `?de=`), título com ⓘ e total, `ImportarNota` (o campo do XML) logo abaixo, o atalho `?semObra=1` como etiqueta caseira (link com ×), o período dentro da `NotasLista`. Plano: cabeçalho padrão; Importar nota como primário (abre o que hoje é o `ImportarNota`, sem mudar o fluxo); `semObra` vira etiqueta (`extras`) |
+| Estoque › Notas de compra | `components/compras/topo-lista-notas.tsx` (`TopoListaNotas`), `app/(dashboard)/estoque/notas/page.tsx` e `NotasLista` | Feito: cabeçalho padrão com busca; Situação e Data do período (emissão ou entrada) no painel, com etiquetas; o atalho `?semObra=1` vira etiqueta (`extras`, tira só ele); o primário Importar XML (`data-importar-xml`, só quem gerencia o estoque) abre a gaveta com o mesmo `ImportarNota` (`data-gaveta-importar-xml`; vindo de Contas a pagar, a frase de que vira conta a pagar fica na gaveta). O período vai para a faixa da tabela (e numa faixa própria no celular). Voltar ficou |
 | Estoque › A separar / A devolver | `app/(dashboard)/estoque/separacao/page.tsx`, `.../devolucao/page.tsx` | Levantado: Voltar, título, total (`data-total-fila`) e Dica soltos; filas sem busca nem filtro (lista inteira, TabelaPro com cartões). Plano: só `CabecalhoLista` (título, ajuda, total), sem Filtros nem Mais ações; testes em `padronizacao-leva7a` (as filas) |
 | Estoque › Contagens | `app/(dashboard)/estoque/contagens/page.tsx` | Levantado: Voltar (`voltar`), título e `NovaContagem` (gestor). Plano: `CabecalhoLista` com `NovaContagem` no lugar do Novo (ela já é botão + gaveta) |
 | Pedidos de compra | `app/(dashboard)/compras/pedidos/page.tsx` | Levantado: título com ⓘ, Novo pedido avulso (`data-novo-avulso`), busca e três `FiltroSelectUrl` (status, origem, comprador) na linha. Plano: o mesmo do Estoque (componente cliente do alto em `components/compras/`, filtros no painel com etiquetas) |
@@ -87,7 +90,7 @@ Os testes que olham o alto de cada lista estão em `tests/unit` (procure o nome 
 
 ## Prints
 
-`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3), `prints/listas-ordens-*` (PR 4), `prints/listas-veiculos-*` (#817), `prints/listas-obras-*` (#818), `prints/listas-atividades-*` (#819), `prints/listas-orcamentos-*` (#820), `prints/listas-contratos-*` e `prints/listas-reajustes-*` (#821), `prints/listas-estoque-*` (#822). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
+`prints/listas-clientes-*` (PR 2), `prints/listas-colaboradores-*` (PR 3), `prints/listas-ordens-*` (PR 4), `prints/listas-veiculos-*` (#817), `prints/listas-obras-*` (#818), `prints/listas-atividades-*` (#819), `prints/listas-orcamentos-*` (#820), `prints/listas-contratos-*` e `prints/listas-reajustes-*` (#821), `prints/listas-estoque-*` (#822), `prints/listas-notas-*` (Notas de compra; o demo não tem notas: para os prints entram 9 notas e 3 fornecedores direto no `frivo_qa`). `prints/listas-equipamentos-antes-*` (a master antes do PR 1) e `prints/listas-equipamentos-depois-*`: o alto, o Mais
 ações, o Novo aberto, o painel Filtros e a lista com três filtros em etiquetas. Tudo em 1366, dados fictícios.
 
 ## Para rodar e tirar os prints
@@ -108,3 +111,16 @@ Notas da sessão do #821/#822:
   filtro é controlado pela URL (clique em vez de `check`); digite na busca (`keyboard.type`), o `fill` às vezes não dispara.
 - O seed não tem reajuste nem alerta de estoque: para os prints, no `frivo_qa` liguei `reajuste_ativo` com
   `PERCENTUAL_FIXO` 5% em CT-38 a CT-42 e mexi no `estoque_minimo`/`saldo` de três produtos.
+
+### Notas da rodada de 12-13/12 (#823 a #837)
+
+- Cada PR saiu da master e só o #823 mexe nesta passagem (para não dar conflito); quando ele entrar, o próximo PR marca na tabela o que já estiver na master.
+- O demo (`frivo_qa`) não tem notas de compra, pedidos de compra, alterações em campo nem ARTs: para os prints entraram dados no banco local (notas e fornecedores por SQL; pedidos e ARTs pela API logada, a ART é `multipart/form-data`; alterações em campo por SQL). Nada disso vai para o repositório.
+- `/equipamentos/conferir` e as outras páginas fixas de /equipamentos, quando se navega dentro delas, renderizam na camada (`@camada/(.)[id]` → `PaginaFixaNoLugarDaLista`) e a cópia antiga fica escondida (`display: none`): nos testes de clique use `:visible`.
+- O ratchet de despoluição (`tests/unit/despoluicao-ratchet.test.ts`) recusa "você" em texto novo, inclusive no ⓘ: rode-o antes de abrir o PR.
+- No `next dev` os cliques encadeados podem se perder se a rota ainda está compilando (primeiro acesso a uma API, por exemplo): espere 4 a 5 s entre os passos antes de concluir que algo quebrou.
+- O `next dev` em segundo plano tem limite de tempo; suba com `timeout` longo. Ao trocar de branch com ele no ar, um arquivo que só existe na outra branch derruba a rota (500 "Module not found"): reinicie o servidor.
+- Elemento criado na página (servidor) e passado como prop para o `CabecalhoLista` de um componente cliente pode gerar o aviso de `key` do React no dev (Cumprimento de prazos): passe o texto do ⓘ como string e monte o `Dica` no cliente.
+- `/ordens` também tem a camada (`@camada`): a página antiga fica escondida depois de navegar; use `:visible` nos cliques. O "Voltar" para `/ordens` demora a compilar no dev.
+- Leads do site, Documentos da empresa e Licitações nascem desligados (módulos `leadsSite`, `documentosEmpresa` e `licitacoes`): para os prints liguei em `empresa_modulos` no `frivo_qa` e criei leads (cópias de orçamentos com nome "Lead do site — …"), documentos e licitações por SQL.
+- Filtro com Select que já existe na página (servidor) pode entrar no painel passando o campo pronto como `ReactNode` (`campoStatus`), como em Etapas com prazo; assim os testes de fonte da página continuam achando o `FiltroSelectUrl`.

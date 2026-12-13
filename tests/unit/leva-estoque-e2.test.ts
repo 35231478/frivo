@@ -490,12 +490,12 @@ describe("telas", () => {
     T("pedidoCompraInterno").forEach((p) => { p.status = "COMPRADO"; });
     const id = (await importar(XML1)).json.nota.id;
     const h = await lista();
-    expect(h).toContain("data-upload-xml");
+    expect(h).toContain("data-importar-xml"); // o primário Importar XML (abre a gaveta com o campo do XML)
     expect(attrs(h, "data-nota")).toEqual([id, id]); // cartão + linha
     expect(h).toContain("FRIGELAR COMERCIO E DISTRIBUICAO S.A.");
     expect(h).toContain("Importada");
     logar(so({ estoque: { visualizar: true } }));
-    expect(await lista()).not.toContain("data-upload-xml");
+    expect(await lista()).not.toContain("data-importar-xml");
   });
 
   it("conciliação: itens, aprendido marcado, aviso de unidade, parcelas e pedidos; sem Financeiro não lança", async () => {
