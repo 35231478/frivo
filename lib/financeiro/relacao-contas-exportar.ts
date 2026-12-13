@@ -11,7 +11,7 @@ import { cortarTexto, paraWinAnsi } from "@/lib/financeiro/relacao-receber";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import { formatarData } from "@/lib/utils";
 import {
-  CHIPS, COLUNAS_VALOR, LADOS, ROTULO_FILTRO_PERIODO, ROTULO_LADO, rotuloMes, TITULO_CHIP, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
+  CHIPS, COLUNAS_VALOR, dataBr, LADOS, NIVEIS, ROTULO_FILTRO_PERIODO, ROTULO_LADO, rotuloMes, TITULO_CHIP, TITULO_NIVEL_DATA, TITULO_RELACAO_CONTAS, valorBr,
   type FormatoExportar, type NoRelacao, type OpcoesChips, type ParamsRelacao, type Relacao,
 } from "@/lib/financeiro/relacao-contas";
 
@@ -31,8 +31,20 @@ export function textoDoFiltro(p: ParamsRelacao, opcoes?: OpcoesChips): string[] 
       const nomes = (opcoes?.[c] ?? []).filter((o) => p[c]!.includes(o.valor)).map((o) => o.rotulo);
       return `${TITULO_CHIP[c]}: ${nomes.length ? nomes.join(", ") : "Nenhum"}`;
     }),
+    // A engrenagem de cada nível: a ordem invertida e os valores tirados (até três pelo nome)
+    ...NIVEIS.flatMap((i) => {
+      const fora = (p.ocultos?.[i] ?? []).map((v) => (i === 0 ? dataBr(v) : v));
+      const partes = [
+        ...(p.ordem?.[i] === "za" ? ["de Z a A"] : []),
+        ...(fora.length ? [`sem ${fora.slice(0, 3).join(", ")}${fora.length > 3 ? ` e mais ${fora.length - 3}` : ""}`] : []),
+      ];
+      return partes.length ? [`${titulosNiveis(p)[i]}: ${partes.join("; ")}`] : [];
+    }),
   ];
 }
+
+/** Os títulos dos três níveis (o primeiro muda com o "Filtrar período por") */
+const titulosNiveis = (p: ParamsRelacao) => [TITULO_NIVEL_DATA[p.filtro], "Descrição da parcela", "Nome do cliente ou fornecedor"];
 
 /* ───────── CSV e XLS ───────── */
 

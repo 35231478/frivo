@@ -260,6 +260,14 @@ const TELAS = {
       await page.locator('[data-painel-chip="categorias"] [data-aplicar-chip]').click();
       await page.waitForURL(/categorias=/, { timeout: 120_000 }); await page.waitForTimeout(2500);
     } }],
+  // A engrenagem de cada nível (prints r01 a r03 do CA): a da descrição aberta, e a relação com ela de Z a A
+  "relacao-contas-engrenagem": [{ nome: "relacao-contas-engrenagem", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366],
+    antes: async (page) => {
+      await page.locator("[data-abrir-nivel]").first().click(); await page.waitForTimeout(300);
+      await page.locator('[data-engrenagem-nivel="1"]').click(); await page.waitForTimeout(400);
+    } }],
+  "relacao-contas-za": [{ nome: "relacao-contas-za", rota: "/financeiro/relatorios/relacao-contas?ordem0=za", larguras: [1366],
+    antes: async (page) => { await page.locator("[data-abrir-nivel]").first().click(); await page.waitForTimeout(400); } }],
   // O Exportar ▾ da relação (print r03 do CA): Imprimir, CSV e XLS
   "relacao-contas-exportar": [{ nome: "relacao-contas-exportar", rota: "/financeiro/relatorios/relacao-contas", larguras: [1366],
     antes: async (page) => { await page.locator("[data-exportar-relacao]").click(); await page.waitForTimeout(400); } }],

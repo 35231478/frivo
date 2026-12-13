@@ -82,13 +82,19 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
     e página no rodapé) e os três níveis abertos e recuados, cada um com a soma dele, e o Total geral;
   - CSV (`;`, números como "-1500,00") e XLS (.xlsx, números de verdade): uma linha por Data › Descrição › Nome e o
     Total geral.
+- **A engrenagem de cada nível** (no título de cada nível aberto, como nos prints r01 a r03 do CA): a ordem ("De A a
+  Z" ou "De Z a A"; na data, do mais antigo ao mais novo ou o contrário) e a mesma lista dos chips com os valores do
+  nível (as datas, as descrições ou os nomes das contas do mês, depois dos chips). Desmarcar tira o valor: as contas
+  dele saem e as somas de cima e o Total geral descontam. Cancelar, Esc, um clique fora e rolar a tela fecham sem
+  mudar; a engrenagem de um nível ordenado ou filtrado fica azul. Ordenar ou filtrar não recolhe o que estava aberto.
+  Na URL: `ordem1=za` e um `ocultar1=<valor>` por valor tirado (0 é a data, 1 a descrição, 2 o nome); o Exportar leva
+  os dois (no PDF, no "Filtro": "Descrição da parcela: de Z a A; sem Aluguel").
 - **Relatórios ▾ › Relação de contas a receber/pagar** do Contas a receber, do Contas a pagar e da Competência abrem
   esta tela (`hrefRelacaoDaTela`), no mês em que começa o período da tela de origem (em todo o período, o mês de hoje):
   o receber com `lados=receber`, o pagar com `lados=pagar` e a Competência com `filtro=competencia` e os dois lados. Os
   outros filtros da lista não passam (a tela não os tem). Saíram os PDFs antigos de cada lista
   (`/api/contas-receber/relatorios/relacao` e `/api/contas-pagar/relatorios/relacao`, com o modelo e o desenho deles) e
   o "Qual relação?" da Competência: nenhum botão os abria mais. O filtro em texto da impressão da lista (Imprimir) fica.
-- **Ainda não (próximo PR):** a engrenagem de cada nível (filtrar valores, ordenar AZ/ZA).
 
 ## O que cada clique faz
 

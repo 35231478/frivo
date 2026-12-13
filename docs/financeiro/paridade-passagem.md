@@ -140,17 +140,31 @@ Os três saem da master e não mexem nos mesmos arquivos.
     o pagar negativo, Total geral, o chip "A pagar ou a receber", Expandir/Recolher e tela cheia). Saíram os dois PDFs
     da página Relatórios.
   - ✅ PR do Exportar (Imprimir em PDF, CSV, XLS).
-  - **Falta, um PR por vez da master:**
-    1. os Relatórios ▾ do Contas a receber, do Contas a pagar e da Competência abrindo esta tela (`lados=receber`,
-       `lados=pagar`, `filtro=competencia&mes=`) no lugar do PDF da lista. Mexe nos testes
-       `relatorios-receber-ui`, `relatorios-pagar-ui` e `fluxo-extrato-f8-competencia-ui`. Depois disso, as rotas
-       `/api/contas-*/relatorios/relacao` ficam sem botão: avaliar a retirada;
-    2. os chips Origem do lançamento, Categoria e Centro de custo (a mesma lista com "Selecionar tudo", Cancelar e
-       Aplicar do chip dos lados);
-    3. a engrenagem de cada nível: filtrar valores e ordenar AZ/ZA.
+  - ✅ Os três que faltavam, um por PR (o #846 entrou antes do #845):
+    1. ✅ #845: os Relatórios ▾ do Contas a receber, do Contas a pagar e da Competência abrem esta tela
+       (`hrefRelacaoDaTela`: `lados=receber`, `lados=pagar`, `filtro=competencia&mes=`, no mês em que começa o
+       período da tela de origem). Saíram as rotas `/api/contas-receber/relatorios/relacao` e
+       `/api/contas-pagar/relatorios/relacao`, com o PDF e o modelo delas, e o "Qual relação?" da Competência.
+       O filtro em texto do Imprimir da lista ficou;
+    2. ✅ #846: os chips Origem do lançamento, Categoria e Centro de custo, com a mesma lista do chip dos lados
+       (Selecionar tudo, Pesquisar, Cancelar, Aplicar). A origem segue a regra do Extrato, e a conta com rateio entra
+       quando qualquer valor dela está marcado. Vão na URL (`origens=`, `categorias=`, `centros=`, `sem` para o
+       vazio) e no Exportar;
+    3. ✅ #847: a engrenagem de cada nível, com ordem de A a Z ou de Z a A e a lista dos
+       valores do nível. Vai na URL (`ordemN=za`, `ocultarN=`) e no Exportar. O nível com filtro ou Z a A mantém o
+       título e a engrenagem mesmo sem linha aberta nele, para poder desfazer.
+  - **Regra do Edione (13/12): PR sempre com base na master, nunca em outra branch.** Quando um PR depende de
+    outro, espera o primeiro entrar e sai da master atualizada; se dois mexem no mesmo trecho, quem entra depois
+    junta a master e resolve.
+  - Diferença aceita: a conta com rateio entra inteira (o valor não é dividido pelo rateio), como já estava em
+    `relatorios.md`.
+  - Suíte local: o Postgres do ambiente precisa de `max_locks_per_transaction` alto (1024) para a suíte inteira em
+    paralelo. Com o padrão, cerca de 96 arquivos `-pg` falham por "out of shared memory", sem relação com o código.
   - O menu de lote do receber já estava fechado (Alterar conta, Editar, Excluir: confirmado pelo Edione em 13/12).
   - Tudo em `docs/financeiro/relatorios.md`, seção "Relação de contas a receber/pagar".
-- **A sessão parou aqui (13/12, limite de contexto), depois do PR do Exportar.**
+- **A sessão parou aqui (13/12), depois dos três PRs da Relação (#845, #846, #847).** A Relação de contas não tem
+  item pendente da lista de 13/12.
+- Parada anterior (13/12, limite de contexto), depois do PR do Exportar.
 - **Parada anterior (12/12, limite de contexto).** O que segue nos itens 12 e 13 depende de print do CA (a
   ajuda não mostra): as colunas e o agrupamento da Relação, o que o Imprimir da lista imprime, e o fim do menu de
   lote depois de "Alterar conta" no receber (o print de 11/12 mostrou Editar e Excluir, já feitos no #773). Para

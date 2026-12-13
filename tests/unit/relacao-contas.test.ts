@@ -7,6 +7,7 @@ import {
   hrefRelacaoDaTela,
   chavesQueAbrem, chipsDaUrl, filtrarParcelas, filtroPeriodoDaUrl, hrefExportarRelacao, hrefRelacaoContas, ladosDaUrl, listaDaUrl, mesDaUrl,
   mesMais, montarRelacao, opcoesDosChips, rotuloDoChip, rotuloMes, valorBr, valoresDaParcela, valoresNoChip, type ParcelaRelacao,
+  filtrarNiveis, niveisDaUrl, opcoesDosNiveis,
 } from "@/lib/financeiro/relacao-contas";
 
 const HOJE = "2026-12-12";
@@ -179,5 +180,62 @@ describe("os chips Origem do lançamento, Categoria e Centro de custo", () => {
       .toBe("/financeiro/relatorios/relacao-contas?origens=NF&centros=cc1%2Csem");
     expect(hrefExportarRelacao("pdf", { mes: "2026-12", filtro: "vencimento", lados: ["pagar"], categorias: ["c1"] }))
       .toBe("/api/financeiro/relatorios/relacao-contas?formato=pdf&mes=2026-12&filtro=vencimento&lados=pagar&categorias=c1");
+  });
+});
+
+describe("a engrenagem de cada nível: ordenar e filtrar valores", () => {
+  const lista = [
+    p({ data: "2026-12-01", descricao: "Combustível", nome: "Posto", aberto: 100 }),
+    p({ data: "2026-12-01", descricao: "Aluguel", nome: "Imobiliária", aberto: 200 }),
+    p({ data: "2026-12-05", descricao: "Combustível", nome: "Auto Posto", aberto: 400 }),
+    p({ data: "2026-12-05", descricao: "  ", nome: "", aberto: 800 }),
+  ];
+
+  it("ordena cada nível de Z a A (a data, do mais novo ao mais antigo); o padrão é de A a Z", () => {
+    const az = montarRelacao(lista, HOJE);
+    expect(az.linhas.map((l) => l.rotulo)).toEqual(["01/12/2026", "05/12/2026"]);
+    expect(az.linhas[1].filhos.map((f) => f.rotulo)).toEqual(["(Sem descrição)", "Combustível"]);
+    const za = montarRelacao(lista, HOJE, ["za", "za", "az"]);
+    expect(za.linhas.map((l) => l.rotulo)).toEqual(["05/12/2026", "01/12/2026"]);
+    expect(za.linhas[1].filhos.map((f) => f.rotulo)).toEqual(["Combustível", "Aluguel"]);
+    const nomes = montarRelacao([...lista, p({ data: "2026-12-01", descricao: "Combustível", nome: "Auto Posto" })], HOJE, ["az", "az", "za"]);
+    expect(nomes.linhas[0].filhos.find((f) => f.rotulo === "Combustível")!.filhos.map((f) => f.rotulo)).toEqual(["Posto", "Auto Posto"]);
+    // A ordem não muda as somas
+    expect(za.total).toEqual(az.total);
+  });
+
+  it("tira os valores desmarcados de um nível; as somas de cima e o total descontam", () => {
+    expect(filtrarNiveis(lista)).toBe(lista);
+    expect(filtrarNiveis(lista, [[], [], []])).toBe(lista);
+    const semComb = montarRelacao(filtrarNiveis(lista, [[], ["Combustível"], []]), HOJE);
+    expect(semComb.linhas.map((l) => [l.rotulo, l.valores.emAberto])).toEqual([["01/12/2026", 200], ["05/12/2026", 800]]);
+    expect(semComb.total.emAberto).toBe(1000);
+    // O dia some quando nada dele fica; o "(Sem nome)" e o "(Sem descrição)" também se tiram
+    expect(montarRelacao(filtrarNiveis(lista, [["2026-12-01"], [], ["(Sem nome)"]]), HOJE).linhas.map((l) => [l.rotulo, l.valores.emAberto]))
+      .toEqual([["05/12/2026", 400]]);
+    expect(filtrarNiveis(lista, [[], ["(Sem descrição)"], []])).toHaveLength(3);
+  });
+
+  it("a lista de cada nível: os valores das parcelas, de A a Z, a data como dd/mm/aaaa", () => {
+    expect(opcoesDosNiveis(lista)).toEqual([
+      [{ valor: "2026-12-01", rotulo: "01/12/2026" }, { valor: "2026-12-05", rotulo: "05/12/2026" }],
+      [{ valor: "(Sem descrição)", rotulo: "(Sem descrição)" }, { valor: "Aluguel", rotulo: "Aluguel" }, { valor: "Combustível", rotulo: "Combustível" }],
+      [{ valor: "(Sem nome)", rotulo: "(Sem nome)" }, { valor: "Auto Posto", rotulo: "Auto Posto" }, { valor: "Imobiliária", rotulo: "Imobiliária" }, { valor: "Posto", rotulo: "Posto" }],
+    ]);
+  });
+
+  it("a URL: ordem1=za e um ocultar por valor; a página e o Exportar leem igual", () => {
+    expect(niveisDaUrl({})).toEqual({ ordem: ["az", "az", "az"], ocultos: [[], [], []] });
+    expect(niveisDaUrl({ ordem0: "za", ordem1: "xx", ocultar1: ["Aluguel", "Combustível, diesel", "Aluguel"], ocultar2: "Posto" }))
+      .toEqual({ ordem: ["za", "az", "az"], ocultos: [[], ["Aluguel", "Combustível, diesel"], ["Posto"]] });
+    const href = hrefRelacaoContas({ mes: "2026-12", ordem: ["az", "za", "az"], ocultos: [[], ["Aluguel", "Combustível, diesel"], []] }, HOJE);
+    expect(href).toBe("/financeiro/relatorios/relacao-contas?ordem1=za&ocultar1=Aluguel&ocultar1=Combust%C3%ADvel%2C+diesel");
+    // Ida e volta
+    const q = new URL(href, "http://x").searchParams;
+    expect(niveisDaUrl(Object.fromEntries([...new Set(q.keys())].map((k) => [k, q.getAll(k)])))).toEqual({
+      ordem: ["az", "za", "az"], ocultos: [[], ["Aluguel", "Combustível, diesel"], []],
+    });
+    expect(hrefExportarRelacao("csv", { mes: "2026-12", filtro: "vencimento", lados: ["pagar"], ordem: ["za"], ocultos: [["2026-12-01"]] }))
+      .toBe("/api/financeiro/relatorios/relacao-contas?formato=csv&mes=2026-12&filtro=vencimento&lados=pagar&ordem0=za&ocultar0=2026-12-01");
   });
 });

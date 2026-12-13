@@ -206,6 +206,29 @@ describe.skipIf(!URL_PG)("Relação de contas a receber/pagar (PostgreSQL real)"
     expect(texto).not.toContain("Reembolso");
   });
 
+  it("a engrenagem de cada nível: a ordem e os valores tirados, na página e no Exportar", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AGORA);
+    try {
+      const { default: Pagina } = await import("@/app/(dashboard)/financeiro/relatorios/relacao-contas/page");
+      logar();
+      // Janeiro: Avulsa, Reembolso e Renegociação, todas em 10/01
+      const el: any = await Pagina({ searchParams: Promise.resolve({ mes: "2027-01", ordem1: "za", ocultar1: ["Avulsa", "Outra que não existe"] }) });
+      expect(el.props.params).toMatchObject({ ordem: ["az", "za", "az"], ocultos: [[], ["Avulsa", "Outra que não existe"], []] });
+      expect(el.props.relacao.linhas[0].filhos.map((f: any) => f.rotulo)).toEqual(["Renegociação", "Reembolso"]);
+      // A lista do nível continua com todas (a engrenagem não tira da lista)
+      expect(el.props.relacao.niveis[1].map((o: any) => o.valor)).toEqual(["Avulsa", "Reembolso", "Renegociação"]);
+      expect(el.props.relacao.total.emAberto).toBe(100000 - 150000);
+    } finally {
+      vi.useRealTimers();
+    }
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("@/app/api/financeiro/relatorios/relacao-contas/route");
+    const texto = await (await GET(new NextRequest("http://localhost/api/financeiro/relatorios/relacao-contas?formato=csv&mes=2027-01&ordem1=za&ocultar1=Avulsa"))).text();
+    expect(texto.split("\r\n").slice(1, 3).map((l) => l.split(";")[1])).toEqual(["Renegociação", "Reembolso"]);
+    expect(texto).not.toContain("Avulsa");
+  });
+
   it("o Exportar: Imprimir (PDF), CSV e XLS com os filtros da tela; cada lado pela permissão", async () => {
     const { NextRequest } = await import("next/server");
     const { GET } = await import("@/app/api/financeiro/relatorios/relacao-contas/route");
