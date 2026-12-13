@@ -2,6 +2,7 @@ import { pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/perm
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
+import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
 
 /**
  * Relatórios (docs/financeiro/relatorios.md): a página única que reúne os relatórios, no desenho do Conta Azul
@@ -84,7 +85,7 @@ export interface GrupoRelatorios {
  * O que a pessoa precisa para abrir o relatório: o módulo ligado, a permissão da tela e, quando a tela fica num endereço
  * de outro módulo, a porta dele no middleware (`entrar`: `podeEntrarNoModulo`, como o Cumprimento de prazos em /ordens)
  */
-interface Exige { modulo: string; permissao: [string, Acao]; entrar?: string }
+interface Exige { modulo: string; permissao: [string, Acao]; ou?: [string, Acao]; entrar?: string }
 interface Definicao extends Relatorio { exige: Exige }
 
 const FLUXO: Exige = { modulo: "financeiro", permissao: ["financeiro", "fluxoCaixa"] };
@@ -119,12 +120,10 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
           descricao: "As contas a receber vencidas em aberto por cliente, com os dias de atraso e as faixas de atraso." },
         { id: "analise-categorias", nome: "Análise por categorias", href: "/financeiro/fluxo-caixa/categorias", modo: "pagina", exige: FLUXO,
           descricao: "Quanto entrou e saiu em cada categoria no período, realizado ou previsto." },
-        { id: "relacao-receber", nome: "Relação de contas a receber", href: "/api/contas-receber/relatorios/relacao", modo: "baixar",
-          exige: RECEBER,
-          descricao: "PDF das contas a receber com vencimento no mês, agrupadas por vencimento, com subtotais e total." },
-        { id: "relacao-pagar", nome: "Relação de contas a pagar", href: "/api/contas-pagar/relatorios/relacao", modo: "baixar",
-          exige: { modulo: "financeiro", permissao: ["financeiro", "visualizar"] },
-          descricao: "PDF das contas a pagar com vencimento no mês, agrupadas por vencimento, com subtotais e total." },
+        // Um relatório só das duas listas, como o do CA (prints r01 a r06): abre para quem vê o receber ou o pagar
+        { id: "relacao-contas", nome: ROTULO_RELACAO_MENU, href: URL_RELACAO_CONTAS, modo: "pagina",
+          exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
+          descricao: "As contas a receber e a pagar do mês por data, descrição e cliente ou fornecedor: em aberto, a vencer, vencido, baixado e perda." },
         { id: "relacao-lancamentos", nome: "Relação de lançamentos no caixa", href: "/financeiro/extrato/imprimir", modo: "aba", exige: FLUXO,
           descricao: "Os lançamentos do mês em todas as contas, com a situação, o valor e o saldo, pronto para imprimir." },
       ],
@@ -176,7 +175,8 @@ export function relatoriosVisiveis(
     .map((g) => ({
       id: g.id, nome: g.nome,
       relatorios: g.relatorios
-        .filter((r) => moduloLigado(r.exige.modulo) && pode(u.permissoes, r.exige.permissao[0], r.exige.permissao[1], u.role)
+        .filter((r) => moduloLigado(r.exige.modulo)
+          && (pode(u.permissoes, r.exige.permissao[0], r.exige.permissao[1], u.role) || (!!r.exige.ou && pode(u.permissoes, r.exige.ou[0], r.exige.ou[1], u.role)))
           && (!r.exige.entrar || podeEntrarNoModulo(u.permissoes, r.exige.entrar, u.role)))
         .map(({ exige: _exige, ...r }) => r),
     }))
