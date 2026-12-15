@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * Ocorrências no cabeçalho padrão das listas: título com ⓘ, total, busca, Filtros (Situação, Etapa, Só as minhas) na
- * URL com etiquetas e o primário Registrar ocorrência. Os filtros seguem indo para a API do painel.
+ * Pendências técnicas (o antigo menu Ocorrências) no cabeçalho padrão das listas: título com ⓘ, total, busca, Filtros (Situação, Etapa, Só as minhas) na
+ * URL com etiquetas e o primário Registrar pendência. Os filtros seguem indo para a API do painel.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -41,20 +41,20 @@ async function montar() {
   await esperar();
 }
 
-describe("Ocorrências: o alto da lista", () => {
-  it("uma linha: título com ⓘ, total, busca, Filtros e Registrar ocorrência", async () => {
+describe("Pendências técnicas: o alto da lista", () => {
+  it("uma linha: título com ⓘ, total, busca, Filtros e Registrar pendência", async () => {
     await montar();
     const topo = $("[data-cabecalho-lista]")!;
-    expect(txt(topo.querySelector("h1"))).toBe("Ocorrências");
+    expect(txt(topo.querySelector("h1"))).toBe("Pendências técnicas");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("0");
     expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
     expect(topo.querySelector("[data-abrir-filtros]")).toBeTruthy();
-    expect(txt(topo.querySelector("[data-registrar-ocorrencia]"))).toContain("Registrar ocorrência");
+    expect(txt(topo.querySelector("[data-registrar-ocorrencia]"))).toContain("Registrar pendência");
     expect($("[data-situacao]")).toBeNull();
     expect(urlsApi().at(-1)).toContain("situacao=abertas");
   });
 
-  it("Registrar ocorrência abre o mesmo formulário", async () => {
+  it("Registrar pendência abre o mesmo formulário", async () => {
     await montar();
     expect($("[data-modal-registrar]")).toBeNull();
     await clicar($("[data-registrar-ocorrencia]"));
