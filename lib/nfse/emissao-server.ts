@@ -73,9 +73,11 @@ async function carregar(empresaId: string, medicaoId: string) {
       where: { id: medicaoId, empresaId },
       include: {
         cliente: true,
+        // Contratos PR2: a observação da nota do contrato vai no fim da discriminação
+        contrato: { select: { observacaoNota: true } },
         itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } } } },
         nfs: true,
-        contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true } },
+        contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, contrato: { select: { observacaoNota: true } } } },
         notasFiscais: { select: { id: true, status: true, numero: true, itens: { select: { medicaoItemId: true } } } },
       },
     }),
@@ -93,6 +95,16 @@ async function carregar(empresaId: string, medicaoId: string) {
   return { medicao, regras, locais, fiscal: empresa?.fiscal ?? null, cnaeEmpresa: empresa?.cnaePrincipal ?? null, aliquotaPadrao: config?.issAliquota != null ? Number(config.issAliquota) : null };
 }
 type Carga = Awaited<ReturnType<typeof carregar>>;
+
+/**
+ * Contratos PR2: a observação da nota do contrato da medição. Medição de vários contratos do mesmo cliente: as de cada
+ * um (sem repetir), na ordem das cobranças.
+ */
+function observacaoDaNota(c: Carga): string | null {
+  const textos = [c.medicao.contrato?.observacaoNota, ...c.medicao.contasReceber.map((cr) => cr.contrato?.observacaoNota)]
+    .map((t) => t?.trim()).filter((t): t is string => !!t);
+  return [...new Set(textos)].join(" ") || null;
+}
 
 const ambienteDe = (fiscal: Carga["fiscal"]): Ambiente => (fiscal?.ambiente === "PRODUCAO" ? "PRODUCAO" : "HOMOLOGACAO");
 
@@ -141,7 +153,7 @@ async function preparar(empresaId: string, medicaoId: string) {
   };
   const itens = itensDe(c);
   const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa };
-  const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaNota(c.medicao) });
+  const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaNota(c.medicao), observacao: observacaoDaNota(c) });
   const tomador = await tomadorDe(c, await codigoCidadeTomador(c.medicao.cliente, c.fiscal));
   const pendencias = [
     ...pendenciasEmitente(emitente),

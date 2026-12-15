@@ -2234,6 +2234,22 @@ model Contrato {
   materiaisCampoDesde   DateTime?               @map("materiais_campo_desde")
 
   // Faturamento automático (rotina diária): cada etapa só anda com a sua chave ligada
+  /// Contratos PR2 (faturamento como no CA): classificação e informações de pagamento que as cobranças do contrato
+  /// levam para o Contas a Receber (previsões e contas da medição). Vazio = como antes (a categoria padrão "Mensalidade
+  /// de contrato", sem centro de custo, sem conta, sem forma). `primeiroVencimento`: a data da 1ª cobrança (a da
+  /// competência do início); as demais seguem a regra de vencimento. `observacaoNota` vai no fim da discriminação da
+  /// NFS-e da medição do contrato; `observacoesPagamento`, na observação da conta a receber.
+  categoriaId          String?         @map("categoria_id")
+  centroCustoId        String?         @map("centro_custo_id")
+  contaBancariaId      String?         @map("conta_bancaria_id")
+  formaPagamento       FormaPagamento? @map("forma_pagamento")
+  primeiroVencimento   DateTime?       @map("primeiro_vencimento") @db.Date
+  observacoesPagamento String?         @map("observacoes_pagamento")
+  observacaoNota       String?         @map("observacao_nota")
+  categoriaFinanceira  CategoriaFinanceira? @relation("ContratoCategoria", fields: [categoriaId], references: [id], onDelete: SetNull)
+  centroCusto          CentroCusto?         @relation("ContratoCentroCusto", fields: [centroCustoId], references: [id], onDelete: SetNull)
+  contaBancaria        ContaBancaria?       @relation("ContratoContaBancaria", fields: [contaBancariaId], references: [id], onDelete: SetNull)
+
   faturamentoAutomatico Boolean        @default(false) @map("faturamento_automatico")
   aprovacaoAutomatica   Boolean        @default(false) @map("aprovacao_automatica")
   emitirNfseAuto        Boolean        @default(false) @map("emitir_nfse_auto")
@@ -2280,6 +2296,9 @@ model Contrato {
   @@index([responsavelTecnicoId])
   @@index([servicoId])
   @@index([empresaId, vendedorId])
+  @@index([categoriaId])
+  @@index([centroCustoId])
+  @@index([contaBancariaId])
   @@map("contratos")
 }
 
@@ -5196,6 +5215,7 @@ model ContaBancaria {
 
   empresa         Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   contasReceber   ContaReceber[]
+  contratos          Contrato[]              @relation("ContratoContaBancaria")
   recebimentos    ContaReceberRecebimento[]
   /// Contas a pagar: a conta de pagamento, os pagamentos que saíram dela e as despesas recorrentes
   contasPagar       ContaPagar[]
@@ -5410,6 +5430,7 @@ model CategoriaFinanceira {
   categoriasDoGrupo  CategoriaFinanceira[]   @relation("GrupoDaCategoria")
   padroes            CategoriaPadrao[]
   contasReceber      ContaReceber[]
+  contratos          Contrato[]              @relation("ContratoCategoria")
   contasPagar        ContaPagar[]
   /// Linhas de rateio das contas a receber (PR 3): em uso, a categoria não é excluída (RESTRICT)
   rateiosReceber     ContaReceberRateio[]
@@ -5823,6 +5844,7 @@ model CentroCusto {
   contasPagar        ContaPagar[]
   recorrenciasPagar  ContaPagarRecorrencia[]
   contasReceber      ContaReceber[]
+  contratos          Contrato[]              @relation("ContratoCentroCusto")
   /// Repetir lançamento (PR 4): as regras que levam este centro
   recorrenciasReceber ContaReceberRecorrencia[]
   /// Centros dentro das linhas de rateio das contas a receber (PR 3)

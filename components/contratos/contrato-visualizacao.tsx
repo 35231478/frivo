@@ -16,7 +16,7 @@ import { MudarStatusContrato, type HistoricoStatusItem } from "@/components/cont
 import { HistoricoReajustes, HistoricoStatusContrato, ProximoReajuste, type ReajusteItem } from "@/components/contratos/historico-contrato";
 import {
   LABELS_AJUSTE_FIM_SEMANA, LABELS_INDICE_REAJUSTE, LABELS_MES, LABELS_PERIODICIDADE, LABELS_PRIORIDADE, LABELS_TIPO_CONTRATO,
-  LABELS_TIPO_VENCIMENTO, formatarCpfCnpj, formatarData, formatarMoeda,
+  LABELS_FORMA_PAGAMENTO, LABELS_TIPO_VENCIMENTO, formatarCpfCnpj, formatarData, formatarMoeda,
 } from "@/lib/utils";
 import { chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
 import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
@@ -46,6 +46,9 @@ export interface ContratoParaVer {
   diaFaturamento: number | null; tipoVencimento: string | null; diasAposVencimento: number | null; diaFixoMes: number | null;
   ajusteFinsDeSemana: string | null; nfseReferencia: string; servico: { id: string; nome: string; codigo: string | null } | null;
   faturamentoAdicionais: string; materiaisCampo: string | null;
+  // Contratos PR2 (faturamento como no CA): classificação e pagamento das cobranças (opcionais: dados antigos não têm)
+  categoriaFinanceira?: { nome: string } | null; centroCusto?: { nome: string } | null; contaBancaria?: { nome: string } | null;
+  formaPagamento?: string | null; primeiroVencimento?: Data | null; observacoesPagamento?: string | null; observacaoNota?: string | null;
   faturamentoAutomatico: boolean; aprovacaoAutomatica: boolean; emitirNfseAuto: boolean; emitirBoletoAuto: boolean; reembolsaDespesas: boolean;
   reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null;
   reajusteAdiadoAte: Data | null; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
@@ -290,6 +293,13 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
         ["Dia de faturamento", c.diaFaturamento ? `Dia ${c.diaFaturamento}` : "O dia de faturamento do cliente"],
         ["Vencimento", vencimento],
         ["Vencimento em dia não útil", c.ajusteFinsDeSemana ? LABELS_AJUSTE_FIM_SEMANA[c.ajusteFinsDeSemana] ?? c.ajusteFinsDeSemana : null],
+        ["1º vencimento", c.primeiroVencimento ? formatarData(c.primeiroVencimento) : null],
+        ["Categoria financeira", c.categoriaFinanceira?.nome ?? "A categoria padrão de mensalidade de contrato"],
+        ["Centro de custo", c.centroCusto?.nome ?? null],
+        ["Forma de pagamento", c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : null],
+        ["Conta de recebimento", c.contaBancaria?.nome ?? null],
+        ["Observações de pagamento", c.observacoesPagamento ?? null],
+        ["Observação da nota", c.observacaoNota ?? null],
         ["Serviço da nota", c.servico ? `${c.servico.codigo ? `${c.servico.codigo} · ` : ""}${c.servico.nome}${(c.itens?.length ?? 0) > 1 ? " (e os dos outros itens)" : ""}` : "Sem serviço do catálogo nos itens"],
         ["Período na nota", c.nfseReferencia === "ANTERIOR" ? "Período anterior" : "Período corrente"],
         ["Serviços avulsos das OS", c.faturamentoAdicionais === "CONSOLIDADO" ? "Consolidados na fatura do mês" : "Faturas separadas"],

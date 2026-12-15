@@ -106,7 +106,38 @@ export type CobrancaContrato = {
   tipoVencimento: string | null;
   diasAposVencimento: number | null;
   ajusteFinsDeSemana: string | null;
+  /** PR2: a data da 1ª cobrança (a da competência do início); vazio = pela regra */
+  primeiroVencimento?: Date | null;
+} & ClassificacaoCobranca;
+
+/** PR2 (faturamento como no CA): o que o contrato define para as contas a receber das cobranças dele */
+export type ClassificacaoCobranca = {
+  categoriaId?: string | null;
+  centroCustoId?: string | null;
+  contaBancariaId?: string | null;
+  formaPagamento?: string | null;
+  observacoesPagamento?: string | null;
 };
+
+/**
+ * Os campos da conta a receber que vêm do contrato (previsão nova, revivida ou sincronizada). A categoria do contrato
+ * vence a padrão ("Mensalidade de contrato"); o resto vazio fica vazio, como sempre foi.
+ */
+export function camposDaCobranca(c: ClassificacaoCobranca, categoriaPadrao: string | null) {
+  return {
+    categoriaId: c.categoriaId ?? categoriaPadrao,
+    centroCustoId: c.centroCustoId ?? null,
+    contaBancariaId: c.contaBancariaId ?? null,
+    formaPagamento: (c.formaPagamento ?? null) as "BOLETO" | "PIX" | "TRANSFERENCIA" | "DINHEIRO" | "CARTAO" | "CHEQUE" | null,
+    observacao: c.observacoesPagamento?.trim() || null,
+  };
+}
+
+/** Mudou a classificação ou o pagamento das cobranças (as previsões abertas acompanham) */
+export function mudouClassificacao(antes: ClassificacaoCobranca, depois: ClassificacaoCobranca): boolean {
+  return (["categoriaId", "centroCustoId", "contaBancariaId", "formaPagamento", "observacoesPagamento"] as const)
+    .some((k) => k in antes && (antes[k] ?? null) !== (depois[k] ?? null));
+}
 
 export const valorMensalDe = (c: Pick<CobrancaContrato, "valorMensal">) => (c.valorMensal == null ? 0 : Number(c.valorMensal));
 
@@ -116,9 +147,15 @@ export const diaFaturamentoDe = (c: Pick<CobrancaContrato, "diaFaturamento" | "d
 
 /** Vencimento da previsão de uma competência (mes 1–12): dia de faturamento + regra de vencimento + fim de semana */
 export function vencimentoDaCompetencia(
-  c: Omit<CobrancaContrato, "numero" | "dataInicio" | "dataFim" | "valorMensal" | "periodicidade">, ano: number, mes: number, diaCliente?: number | null,
+  c: Omit<CobrancaContrato, "numero" | "dataInicio" | "dataFim" | "valorMensal" | "periodicidade"> & { dataInicio?: Date | null },
+  ano: number, mes: number, diaCliente?: number | null,
 ): Date {
   const mes0 = mes - 1;
+  // PR2: a 1ª cobrança (a competência do início) vence na data escolhida no contrato, sem ajuste de fim de semana
+  if (c.primeiroVencimento && c.dataInicio) {
+    const ini = new Date(c.dataInicio);
+    if (ini.getFullYear() === ano && ini.getMonth() === mes0) return new Date(c.primeiroVencimento);
+  }
   const diaFat = diaFaturamentoDe(c, diaCliente);
   const venc = c.tipoVencimento === "DIA_FIXO_MES" && c.diaFixoMes
     ? diaDoMes(ano, mes0, c.diaFixoMes)
@@ -132,7 +169,8 @@ export function mudancasDaCobranca(antes: CobrancaContrato, depois: CobrancaCont
   return {
     valor: valorMensalDe(antes) !== valorMensalDe(depois),
     vencimento: (["diaFaturamento", "diaFixoMes", "diaVencimento", "tipoVencimento", "diasAposVencimento", "ajusteFinsDeSemana"] as const)
-      .some((k) => (antes[k] ?? null) !== (depois[k] ?? null)),
+      .some((k) => (antes[k] ?? null) !== (depois[k] ?? null))
+      || dia(antes.primeiroVencimento ?? null) !== dia(depois.primeiroVencimento ?? null),
     vigencia: dia(antes.dataInicio) !== dia(depois.dataInicio) || dia(antes.dataFim) !== dia(depois.dataFim)
       || passoCobranca(antes.periodicidade) !== passoCobranca(depois.periodicidade),
   };

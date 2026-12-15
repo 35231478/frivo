@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
 import { descricaoDaLinha, itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
-import { descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
+import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/materiais-campo-server";
@@ -292,7 +292,9 @@ export async function gerarMedicaoDeContratos(o: {
             empresaId, clienteId: cliente.id, contratoId: ct.id, refAno: ano, refMes: mes, medicaoId: medicao.id,
             numero: `${ct.numero}/${ano}${String(mes).padStart(2, "0")}`,
             descricao: descricaoDaCobranca({ ...ct, descricaoNFSe: null }, ano, mes),
-            valor: valorCt, status: "PREVISTO", dataVencimento: vencimento, categoria: "Contrato", categoriaId: await categoriaPadraoId(tx, empresaId, "CONTRATO"), clienteCnpj: cliente.cpfCnpj ?? null,
+            valor: valorCt, status: "PREVISTO", dataVencimento: vencimento, categoria: "Contrato", clienteCnpj: cliente.cpfCnpj ?? null,
+            // PR2: a classificação e o pagamento do contrato (sem categoria no contrato, a padrão)
+            ...camposDaCobranca(ct, ct.categoriaId ? null : await categoriaPadraoId(tx, empresaId, "CONTRATO")),
           },
         });
       }

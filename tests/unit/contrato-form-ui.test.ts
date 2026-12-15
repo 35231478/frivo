@@ -137,11 +137,20 @@ describe("5 abas com os campos certos", () => {
     expect(p.querySelector("[data-recorrencia-antiga]")?.textContent).toContain("não gera mais OS");
   });
 
-  it("aba Contrato: cliente, número (+gerar), status, vigência, valores, faturamento, vencimento; o resto em “Mais opções”", async () => {
+  it("aba Contrato: cliente, número (+gerar), status, vigência, valores e o faturamento na ordem do CA; o resto em “Opções avançadas”", async () => {
     await montar();
     const t = painel("contrato").textContent!;
-    for (const campo of ["Cliente", "Número do contrato", "Gerar automático", "Status", "Início da vigência", "Fim da vigência", "Valor mensal", "Valor total", "Dia de faturamento", "Tipo de vencimento", "Mais opções"])
+    for (const campo of ["Cliente", "Número do contrato", "Gerar automático", "Status", "Início da vigência", "Fim da vigência", "Valor mensal", "Valor total",
+      "Repetir a cada", "Dia da geração das cobranças", "Classificação", "Categoria financeira", "Centro de custo", "Informações de pagamento",
+      "Forma de pagamento", "Conta de recebimento", "1º vencimento", "Vencimento", "Observações de pagamento", "Observação da nota", "Envio automático", "Opções avançadas"])
       expect(t).toContain(campo);
+    // PR2: a ordem do CA (cobrança → classificação → pagamento → envio automático → avançadas)
+    const ordem = ["Repetir a cada", "Classificação", "Informações de pagamento", "Envio automático", "Opções avançadas"].map((x) => t.indexOf(x));
+    expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
+    // O que é só do Frivo fica fechado: avulsos e materiais na fatura, despesas de campo
+    expect($("[data-faturamento-adicionais]")).toBeNull();
+    expect($("[data-materiais-campo-contrato]")).toBeNull();
+    expect($("[data-reembolsa-despesas-contrato]")).toBeNull();
     // À vista: a cobrança (PR3-A). Recolhidos: tipo, ajuste e período na nota
     expect($<HTMLSelectElement>('select[name="periodicidade"]')!.value).toBe("MENSAL");
     expect($('select[name="tipo"]')).toBeNull();
@@ -152,6 +161,9 @@ describe("5 abas com os campos certos", () => {
     expect($<HTMLSelectElement>('select[name="tipo"]')!.value).toBe("MANUTENCAO_PREVENTIVA");
     expect($<HTMLSelectElement>('select[name="nfseReferencia"]')!.value).toBe("CORRENTE");
     expect(painel("contrato").textContent).toContain("Sábados, domingos e feriados");
+    expect($("[data-faturamento-adicionais]")).toBeTruthy();
+    expect($("[data-materiais-campo-contrato]")).toBeTruthy();
+    expect($("[data-reembolsa-despesas-contrato]")).toBeTruthy();
   });
 
   it("cobrança: só mensal…anual; o detalhe fica na ⓘ, fora de botão", async () => {
@@ -159,7 +171,7 @@ describe("5 abas com os campos certos", () => {
     const sel = $<HTMLSelectElement>('select[name="periodicidade"]')!;
     expect([...sel.options].map((o) => o.textContent)).toEqual(["Mensal", "Bimestral", "Trimestral", "Semestral", "Anual"]);
     const campo = sel.closest("div")!.parentElement!;
-    const dica = campo.querySelector<HTMLButtonElement>('button[aria-label*="Cobrança"]')!;
+    const dica = campo.querySelector<HTMLButtonElement>('button[aria-label*="Repetir a cada"]')!;
     expect(dica).toBeTruthy();
     expect(dica.parentElement!.closest("button, a")).toBeNull();
     expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toContain("o valor de cada cobrança, sem multiplicar");
