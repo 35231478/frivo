@@ -194,3 +194,37 @@ O mapa é o Leaflet de verdade, com as imagens do OpenStreetMap; o GPS do aparel
 
 A bateria que aparece nos prints (100%, carregando) é a que o navegador de teste informa. Não testei
 em iPhone de verdade nem em Android de verdade.
+
+## Padrão Field (dezembro de 2026)
+
+O mapa foi comparado com o Mapa do Field Control e completado. Nada saiu: as posições, o frescor, o cartão do
+técnico, as listas "No mapa" e "Sem localização", o "Enquadrar todos", o "Atualizar" e o consentimento continuam
+iguais.
+
+### O que o mapa já tinha × o que entrou
+
+| Item do Field | Antes | Agora |
+|---|---|---|
+| Seletor de dia com setas e Hoje | Não tinha (o mapa era só "agora") | Dia por extenso, campo de data, ‹ › e Hoje, no endereço (`?dia=`) |
+| Atividades do dia no mapa | Não tinha: só a posição dos técnicos | Um pino por atividade do dia no endereço do local do cliente (coordenadas da unidade), na cor da situação. Clicar abre o cartão com a OS, o cliente, a situação, o horário, o local, quem executa e "Abrir a OS" |
+| Legenda das situações | Só a do frescor da posição (continua, na lista) | Pendente, Agendada, Em deslocamento, Em andamento, Impedida, Concluída, Cancelada, com as mesmas cores da Linha do tempo (`lib/operacao/situacao.ts`) |
+| Agrupamento dos pinos por região, com o número | Não tinha | Perto um do outro (56 px no zoom atual), viram um grupo com o número. Com técnico dentro, a foto dele com o número. Clicar aproxima. No mesmo endereço (duas OS no mesmo cliente), o clique abre a lista do que está ali, porque aproximar não separaria. A partir do zoom 16 só se agrupa o que está no mesmo lugar (`lib/mapa/agrupar.ts`) |
+| Foto do técnico na posição atual | Iniciais | A foto (a mesma da ficha); sem foto, as iniciais. A borda continua dizendo a idade da posição |
+| Filtro | Não tinha | Técnico, Equipe, Tipo de OS, Situação. Técnico e equipe valem para os técnicos, os pinos e as listas; tipo e situação, para os pinos |
+| Tela cheia | Não tinha | Botão no canto do mapa; o mapa recalcula o tamanho ao entrar e ao sair |
+| + Nova atividade | Não tinha | Abre a Nova OS já com o dia (8h). Só para quem tem Ordens › Criar |
+| Atualizar | Buscava as posições | Busca as posições e recarrega as atividades do dia |
+
+**Nada some.** A atividade cujo local não tem coordenadas fica na lista "Sem endereço no mapa", com o link da OS.
+
+**Rastreamento desligado.** Os técnicos não aparecem (como antes). As atividades continuam: são endereços de clientes,
+não a posição de pessoas.
+
+**De onde vêm as atividades.** A mesma consulta da Linha do tempo (`lib/operacao/atividades-do-dia-server.ts`): por
+empresa, "Ver só os próprios" em OS, a solicitação de cliente pendente fica de fora, o dia é o de Brasília.
+
+**Banco.** Nada novo. Sem SQL. As coordenadas já existiam no local do cliente (`unidades.latitude/longitude`).
+
+**Testes.** `mapa-field-ui` (9): o agrupamento, os pinos por situação, a lista "Sem endereço no mapa", o dia, a
+legenda, o filtro, a foto, a tela cheia, o "+ Nova atividade" e o rastreio desligado. O `mapa-ui` de antes continua
+passando sem mudança.
