@@ -22,9 +22,9 @@ import { conteudoFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/
 import { cobertoPeloPlano, dataISO, hojeISO } from "@/lib/pmoc";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { ErroOcorrencia } from "@/lib/pmoc-ocorrencias-server";
-import { rotuloDoEquipamento, TAMANHO_MAX_ANEXO_OCORRENCIA, TIPOS_ANEXO_OCORRENCIA } from "@/lib/pmoc-ocorrencias";
+import { ROTULO_GERAL, rotuloDoEquipamento, TAMANHO_MAX_ANEXO_OCORRENCIA, TIPOS_ANEXO_OCORRENCIA } from "@/lib/pmoc-ocorrencias";
 import {
-  ACAO_AUTO_APP, ACAO_AUTO_DESFEITA, ACAO_AUTO_FORA_DA_OS, ACAO_AUTO_OS, ACAO_AUTO_RETIRADA, ACAO_AUTO_SITUACAO, ACAO_AUTO_VOLTOU, ACAO_TRAZIDAS,
+  ACAO_AUTO_APP, ACAO_AUTO_DESFEITA, ACAO_AUTO_FORA_DA_OS, ACAO_AUTO_LOCAL_COM_EQUIPAMENTO, ACAO_AUTO_OS, ACAO_AUTO_RETIRADA, ACAO_AUTO_SITUACAO, ACAO_AUTO_VOLTOU, ACAO_TRAZIDAS,
   GRAVIDADE_PADRAO_APP, GRAVIDADES_DO_SINO, ORIGEM_APP, ORIGEM_CHECKLIST, ORIGEM_OS, ORIGENS_AUTOMATICAS, ORIGENS_DO_CHECKLIST, origemDoCanal, type CanalDoChecklist,
   descricaoDaOs, descricaoDaResposta, gravidadeDaPrioridade, osGeraOcorrencia, resolucaoDaOs, respostaPedeOcorrencia, situacaoDaOs,
 } from "@/lib/pmoc-ocorrencias-auto";
@@ -51,6 +51,19 @@ export async function planoVigenteDoEquipamento(db: Db, empresaId: string, equip
   const p = ligacoes.filter((l) => cobertoPeloPlano(l.equipamento, l.pmoc.clienteId)).map((l) => l.pmoc)
     .sort((a, b) => b.dataExpiracao.getTime() - a.dataExpiracao.getTime())[0];
   return p ? { id: p.id, clienteId: p.clienteId } : null;
+}
+
+/**
+ * Item 4 (PMOC 12/2026): o plano VIGENTE do LOCAL (publicado, ativo, começado e não expirado no `diaIso`), do mesmo
+ * cliente. Serve à OS sem equipamento: ela entra como ocorrência do local ("Geral da unidade"). Com mais de um plano
+ * no local (permitido: um por sistema), o que vence por último.
+ */
+export async function planoVigenteDoLocal(db: Db, empresaId: string, unidadeId: string, clienteId: string, diaIso: string): Promise<{ id: string; clienteId: string } | null> {
+  const d = dia(diaIso);
+  return db.pmoc.findFirst({
+    where: { empresaId, unidadeId, clienteId, ativo: true, status: "PUBLICADO", dataInicio: { lte: d }, dataExpiracao: { gte: d } },
+    orderBy: [{ dataExpiracao: "desc" }, { criadoEm: "asc" }], select: { id: true, clienteId: true },
+  });
 }
 
 const detalheCurto = (descricao: string, equipamento: string | null) => `${equipamento ?? "Geral"}: ${descricao.replace(/\s+/g, " ")}`.slice(0, 400);
@@ -161,7 +174,7 @@ export async function sincronizarOcorrenciaDaResposta(a: { empresaId: string; at
 
 const SELECT_OS = {
   id: true, numero: true, status: true, origem: true, periodoRecorrencia: true, descricao: true, prioridade: true, criadoEm: true, chamadoAbertoEm: true,
-  dataConclusao: true, clienteId: true, equipamentoId: true, orcamentoOrigemId: true,
+  dataConclusao: true, clienteId: true, unidadeId: true, equipamentoId: true, orcamentoOrigemId: true,
   atividades: { select: { id: true, status: true, resumo: true, equipamentos: { select: { equipamentoId: true, observacao: true } } } },
   _count: { select: { pmocExecucoes: true } },
 } satisfies Prisma.OrdemServicoSelect;
@@ -169,7 +182,7 @@ type Os = Prisma.OrdemServicoGetPayload<{ select: typeof SELECT_OS }>;
 
 const equipamentosDaOs = (os: Os) => [...new Set([os.equipamentoId, ...os.atividades.flatMap((t) => t.equipamentos.map((e) => e.equipamentoId))].filter((x): x is string => !!x))];
 const diaDaAbertura = (os: Os) => hojeISO(os.chamadoAbertoEm ?? os.criadoEm);
-const fimDaOs = (os: Os, equipamentoId: string) => {
+const fimDaOs = (os: Os, equipamentoId: string | null) => {
   const situacao = situacaoDaOs(os.status);
   if (situacao !== "RESOLVIDA") return { situacao, resolvidaEm: null, resolucao: null };
   const resolucao = resolucaoDaOs(os.atividades.map((t) => ({ status: t.status, resumo: t.resumo, observacaoDoEquipamento: t.equipamentos.find((e) => e.equipamentoId === equipamentoId)?.observacao ?? null })));
@@ -184,7 +197,7 @@ async function osDeOcorrencia(os: { id: string; orcamentoOrigemId: string | null
 }
 
 /** Cria a ocorrência da OS para UM equipamento no plano (usada pelo gancho e pelo "Trazer do período") */
-async function criarDaOs(tx: Db, a: { empresaId: string; pmocId: string; os: Os; equipamentoId: string; usuarioId: string | null; vista: Date | null; historico: boolean }) {
+async function criarDaOs(tx: Db, a: { empresaId: string; pmocId: string; os: Os; equipamentoId: string | null; usuarioId: string | null; vista: Date | null; historico: boolean }) {
   const fim = fimDaOs(a.os, a.equipamentoId);
   const descricao = descricaoDaOs(a.os.descricao);
   const o = await tx.pmocOcorrencia.create({
@@ -210,8 +223,11 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
   // A OS gerada de uma ocorrência (ou do orçamento gerado de uma) não vira outra: o problema já está registrado nela
   if (await osDeOcorrencia(os)) return;
   const equips = equipamentosDaOs(os);
-  // Atalho: OS sem equipamento e sem ocorrência automática — nada a fazer (o caso comum fora do PMOC)
-  if (!equips.length && !(await prisma.pmocOcorrencia.count({ where: { ordemServicoId: os.id, origem: ORIGEM_OS } }))) return;
+  // Item 4: a OS SEM equipamento entra como ocorrência do LOCAL (equipamento vazio = "Geral da unidade") quando o local
+  // tem plano vigente. Os alvos: cada equipamento da OS, ou o local (null) quando ela não tem nenhum.
+  const alvos: (string | null)[] = equips.length ? equips : [null];
+  // Atalho: OS sem equipamento, sem local e sem ocorrência automática — nada a fazer (o caso comum fora do PMOC)
+  if (!equips.length && !os.unidadeId && !(await prisma.pmocOcorrencia.count({ where: { ordemServicoId: os.id, origem: ORIGEM_OS } }))) return;
 
   await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pmoc-ocorrencia-os:${os.id}`}))`;
@@ -230,14 +246,16 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
       return;
     }
 
-    for (const equipamentoId of equips) {
+    for (const equipamentoId of alvos) {
       const o = autos.find((x) => x.equipamentoId === equipamentoId);
       const fim = fimDaOs(os, equipamentoId);
       if (!o) {
-        // Nada de duplicar a ocorrência que o escritório já ligou à mesma OS e equipamento
+        // Nada de duplicar a ocorrência que o escritório já ligou à mesma OS e equipamento (ou ao local, sem equipamento)
         const manual = await tx.pmocOcorrencia.count({ where: { empresaId, ordemServicoId: os.id, equipamentoId, origem: { notIn: [...ORIGENS_AUTOMATICAS] }, ativo: true, tipo: null } });
         if (manual) continue;
-        const plano = await planoVigenteDoEquipamento(tx, empresaId, equipamentoId, diaDaAbertura(os));
+        const plano = equipamentoId
+          ? await planoVigenteDoEquipamento(tx, empresaId, equipamentoId, diaDaAbertura(os))
+          : os.unidadeId ? await planoVigenteDoLocal(tx, empresaId, os.unidadeId, os.clienteId, diaDaAbertura(os)) : null;
         if (!plano || plano.clienteId !== os.clienteId) continue;
         await criarDaOs(tx, { empresaId, pmocId: plano.id, os, equipamentoId, usuarioId, vista: null, historico: true });
         continue;
@@ -262,10 +280,11 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
       else if (mudouSituacao) await registrarHistorico(tx, { pmocId: o.pmocId, usuarioId, acao: ACAO_AUTO_SITUACAO, detalhes: `${os.numero}: ${o.situacao} → ${fim.situacao}` });
     }
 
-    // O equipamento saiu da OS: a automática dele sai também (a que o escritório já viu, fica)
-    for (const o of autos.filter((x) => x.ativo && !x.vistaEm && x.equipamentoId && !equips.includes(x.equipamentoId))) {
+    // O equipamento saiu da OS: a automática dele sai também (a que o escritório já viu, fica). A do local (sem
+    // equipamento) sai quando a OS ganha equipamento: o problema passa a ser registrado em cada equipamento coberto.
+    for (const o of autos.filter((x) => x.ativo && !x.vistaEm && !alvos.includes(x.equipamentoId))) {
       await tx.pmocOcorrencia.update({ where: { id: o.id }, data: { ativo: false } });
-      await registrarHistorico(tx, { pmocId: o.pmocId, usuarioId, acao: ACAO_AUTO_FORA_DA_OS, detalhes: `${os.numero} · ${o.descricao.replace(/\s+/g, " ")}`.slice(0, 400) });
+      await registrarHistorico(tx, { pmocId: o.pmocId, usuarioId, acao: o.equipamentoId ? ACAO_AUTO_FORA_DA_OS : ACAO_AUTO_LOCAL_COM_EQUIPAMENTO, detalhes: `${os.numero} · ${o.descricao.replace(/\s+/g, " ")}`.slice(0, 400) });
     }
   });
 }
@@ -277,7 +296,7 @@ const origemDaRespostaAntiga = (r: { respondidoPor: { role: string } | null }) =
   (!r.respondidoPor || r.respondidoPor.role === "TECNICO" ? ORIGEM_APP : ORIGEM_CHECKLIST) as typeof ORIGEM_APP | typeof ORIGEM_CHECKLIST;
 
 export interface ItemDoPeriodo {
-  /** "R:<resposta>" ou "O:<os>:<equipamento>" */
+  /** "R:<resposta>" ou "O:<os>:<equipamento>" ("O:<os>:local" = a OS sem equipamento, geral da unidade) */
   chave: string;
   origem: typeof ORIGEM_APP | typeof ORIGEM_CHECKLIST | typeof ORIGEM_OS;
   data: string;
@@ -288,7 +307,7 @@ export interface ItemDoPeriodo {
 
 /** O plano desta empresa com a janela da vigência até hoje; null = não existe (ou ainda não começou) */
 async function janelaDoPlano(pmocId: string, empresaId: string, agora: Date) {
-  const p = await prisma.pmoc.findFirst({ where: { id: pmocId, empresaId }, select: { id: true, clienteId: true, ativo: true, dataInicio: true, dataExpiracao: true, equipamentos: { select: { equipamentoId: true } } } });
+  const p = await prisma.pmoc.findFirst({ where: { id: pmocId, empresaId }, select: { id: true, clienteId: true, unidadeId: true, ativo: true, dataInicio: true, dataExpiracao: true, equipamentos: { select: { equipamentoId: true } } } });
   if (!p) return null;
   const hoje = hojeISO(agora);
   const ate = dataISO(p.dataExpiracao)! < hoje ? dataISO(p.dataExpiracao)! : hoje;
@@ -298,15 +317,23 @@ async function janelaDoPlano(pmocId: string, empresaId: string, agora: Date) {
 async function candidatosDoPeriodo(pmocId: string, empresaId: string, agora: Date) {
   const j = await janelaDoPlano(pmocId, empresaId, agora);
   if (!j) return null;
-  const vazio = { janela: j, respostas: [] as (Resposta & { atividadeId: string; equipamentoId: string; itemId: string; equipamento: string })[], ordens: [] as { os: Os; equipamentoId: string; equipamento: string }[] };
-  if (!j.equips.length || j.de > j.ate) return vazio;
+  const vazio = { janela: j, respostas: [] as (Resposta & { atividadeId: string; equipamentoId: string; itemId: string; equipamento: string })[], ordens: [] as { os: Os; equipamentoId: string | null; equipamento: string }[] };
+  if (j.de > j.ate) return vazio;
   const inicio = dia(j.de), fim = new Date(dia(j.ate).getTime() + 86_400_000);
-  const equipamentos = await prisma.equipamento.findMany({ where: { id: { in: j.equips }, empresaId }, select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, ativo: true, unidade: { select: { clienteId: true } } } });
+  const equipamentos = j.equips.length ? await prisma.equipamento.findMany({ where: { id: { in: j.equips }, empresaId }, select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, ativo: true, unidade: { select: { clienteId: true } } } }) : [];
   const rotulo = new Map(equipamentos.map((e) => [e.id, rotuloDoEquipamento(e)]));
   const cobertos = equipamentos.filter((e) => cobertoPeloPlano(e, j.plano.clienteId)).map((e) => e.id);
-  if (!cobertos.length) return vazio;
+  // Item 4: as OS SEM equipamento do local do plano (do mesmo cliente) entram como ocorrência do local
+  const doLocal = (await prisma.ordemServico.findMany({
+    where: {
+      empresaId, clienteId: j.plano.clienteId, unidadeId: j.plano.unidadeId, status: { not: "CANCELADA" }, criadoEm: { gte: inicio, lt: fim },
+      equipamentoId: null, atividades: { none: { equipamentos: { some: {} } } },
+    },
+    select: SELECT_OS, orderBy: { criadoEm: "asc" }, take: 500,
+  })).filter(geraOcorrencia);
+  if (!cobertos.length && !doLocal.length) return vazio;
 
-  const [respostas, ordens] = await Promise.all([
+  const [respostas, ordens] = !cobertos.length ? [[], []] : await Promise.all([
     prisma.checklistResposta.findMany({
       where: {
         empresaId, equipamentoId: { in: cobertos }, respondidoEm: { gte: inicio, lt: fim }, OR: [{ status: "ATENCAO" }, { foraDaFaixa: true }],
@@ -323,14 +350,20 @@ async function candidatosDoPeriodo(pmocId: string, empresaId: string, agora: Dat
     }),
   ]);
   const jaLigadas = new Set((await prisma.pmocOcorrencia.findMany({
-    where: { empresaId, tipo: null, ordemServicoId: { in: ordens.map((o) => o.id) }, OR: [{ origem: ORIGEM_OS }, { origem: { notIn: [...ORIGENS_AUTOMATICAS] } }] },
+    where: { empresaId, tipo: null, ordemServicoId: { in: [...ordens, ...doLocal].map((o) => o.id) }, OR: [{ origem: ORIGEM_OS }, { origem: { notIn: [...ORIGENS_AUTOMATICAS] } }] },
     select: { ordemServicoId: true, equipamentoId: true },
   })).map((o) => `${o.ordemServicoId}:${o.equipamentoId}`));
+  // A OS gerada de uma ocorrência (ou do orçamento dela) já está registrada nela: não volta como do local
+  const geradas = new Set<string>();
+  for (const os of doLocal) if (await osDeOcorrencia(os)) geradas.add(os.id);
   return {
     janela: j,
     respostas: respostas.map((r) => ({ ...r, equipamento: rotulo.get(r.equipamentoId) ?? "" })),
-    ordens: ordens.filter(geraOcorrencia).flatMap((os) => equipamentosDaOs(os).filter((e) => cobertos.includes(e) && !jaLigadas.has(`${os.id}:${e}`))
-      .map((equipamentoId) => ({ os, equipamentoId, equipamento: rotulo.get(equipamentoId) ?? "" }))),
+    ordens: [
+      ...ordens.filter(geraOcorrencia).flatMap((os) => equipamentosDaOs(os).filter((e) => cobertos.includes(e) && !jaLigadas.has(`${os.id}:${e}`))
+        .map((equipamentoId) => ({ os, equipamentoId: equipamentoId as string | null, equipamento: rotulo.get(equipamentoId) ?? "" }))),
+      ...doLocal.filter((os) => !jaLigadas.has(`${os.id}:null`) && !geradas.has(os.id)).map((os) => ({ os, equipamentoId: null, equipamento: ROTULO_GERAL })),
+    ],
   };
 }
 
@@ -340,7 +373,7 @@ export async function previaDoPeriodo(pmocId: string, empresaId: string, agora =
   if (!c) return null;
   const itens: ItemDoPeriodo[] = [
     ...c.respostas.map((r) => ({ chave: `R:${r.id}`, origem: origemDaRespostaAntiga(r), data: hojeISO(r.respondidoEm ?? new Date()), equipamento: r.equipamento, descricao: descricaoDaResposta(paraRegra(r)), os: null })),
-    ...c.ordens.map((o) => ({ chave: `O:${o.os.id}:${o.equipamentoId}`, origem: ORIGEM_OS as typeof ORIGEM_OS, data: diaDaAbertura(o.os), equipamento: o.equipamento, descricao: descricaoDaOs(o.os.descricao), os: { id: o.os.id, numero: o.os.numero } })),
+    ...c.ordens.map((o) => ({ chave: `O:${o.os.id}:${o.equipamentoId ?? "local"}`, origem: ORIGEM_OS as typeof ORIGEM_OS, data: diaDaAbertura(o.os), equipamento: o.equipamento, descricao: descricaoDaOs(o.os.descricao), os: { id: o.os.id, numero: o.os.numero } })),
   ].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
   return { de: c.janela.de, ate: c.janela.ate, itens };
 }
