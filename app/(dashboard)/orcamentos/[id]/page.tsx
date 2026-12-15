@@ -16,6 +16,8 @@ import { OpcoesDocumento } from "@/components/orcamento/opcoes-documento";
 import { motivoOpcoesTravadas } from "@/lib/orcamentos/documento-opcoes";
 import { ConverterContrato } from "@/components/orcamento/converter-contrato";
 import { GerarContrato } from "@/components/orcamento/gerar-contrato";
+import { PlanosDaProposta } from "@/components/pmoc/planos-da-proposta";
+import { locaisDoContrato } from "@/lib/pmoc-do-contrato-server";
 import { GerarObra } from "@/components/orcamento/gerar-obra";
 import { obraDoOrcamentoNaTela } from "@/lib/projetos/obra-do-orcamento-server";
 import { ComprasSecao } from "@/components/compras/compras-secao";
@@ -122,6 +124,9 @@ export default async function OrcamentoDetalhePage({
   const temFaturas = !!faturamento && (faturamento.faturas.length > 0 || !!faturamento.outra);
   const faturaExistente = faturamento?.outra ?? null;
   const obraDoOrcamento = await obraDoOrcamentoNaTela(empresaId, orcamento, u);
+  // A proposta convertida oferece os planos de manutenção do contrato (em rascunho, já preenchidos): quem vê PMOC, com o módulo
+  const locaisDoPlano = ehProposta && orcamento.contratoGerado && pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(empresaId, "pmoc"))
+    ? await locaisDoContrato(empresaId, orcamento.contratoGerado.id) : null;
   const equipamentos = ehProposta && orcamento.equipamentosCobertos.length
     ? (await prisma.equipamento.findMany({
         where: { id: { in: orcamento.equipamentosCobertos }, empresaId },
@@ -217,6 +222,9 @@ export default async function OrcamentoDetalhePage({
             <FileSignature className="w-5 h-5 shrink-0" /> {ehProposta ? "Convertida em contrato" : "Contrato gerado a partir deste orçamento:"} {orcamento.contratoGerado.numero}
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>
+        )}
+        {orcamento.contratoGerado && locaisDoPlano && locaisDoPlano.length > 0 && (
+          <PlanosDaProposta contratoId={orcamento.contratoGerado.id} locais={locaisDoPlano} podeCriar={pode(u.permissoes, "pmoc", "criar", u.role)} />
         )}
         <div className="card-padded">
           <ComprasSecao orcamentoId={orcamento.id} />
