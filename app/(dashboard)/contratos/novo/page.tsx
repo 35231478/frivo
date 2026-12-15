@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { ContratoForm } from "@/components/forms/contrato-form";
+import { catalogoServicosDoContrato } from "@/lib/contratos/itens-server";
 import { prisma } from "@/lib/prisma";
 import { rotuloDaJornada } from "@/lib/atendimento/prazo";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
@@ -22,15 +23,16 @@ export default async function NovoContratoPage({ searchParams }: { searchParams:
   if (!pode(session!.user!.permissoes, "contratos", "criar", session!.user!.role)) redirect("/sem-permissao");
   const empresaId = session!.user!.empresaId;
   const { orcamentoId } = await searchParams;
-  const [horarioComercial, cfg, doOrcamento] = await Promise.all([
+  const [horarioComercial, cfg, doOrcamento, catalogoServicos] = await Promise.all([
     jornadaDaEmpresa(prisma, empresaId).then(rotuloDaJornada),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { orcamentoCobrancaMateriais: true } }),
     contratoDoOrcamentoNaTela(empresaId, orcamentoId, session!.user!),
+    catalogoServicosDoContrato(empresaId),
   ]);
   return (
     <Suspense>
       <ProtegerSaida>
-        <ContratoForm horarioComercial={horarioComercial} regraMateriaisEmpresa={cfg?.orcamentoCobrancaMateriais ?? "INCLUSO"} doOrcamento={doOrcamento} />
+        <ContratoForm catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} regraMateriaisEmpresa={cfg?.orcamentoCobrancaMateriais ?? "INCLUSO"} doOrcamento={doOrcamento} />
       </ProtegerSaida>
     </Suspense>
   );

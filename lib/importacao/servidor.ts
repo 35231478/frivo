@@ -2,6 +2,8 @@
  * Importação por planilha — lado do servidor: permissões, contexto (o que já existe NA EMPRESA DA
  * SESSÃO) e gravação em lotes. Só cria e atualiza: nunca apaga, nunca inativa, nunca reativa.
  */
+import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
+import { itensDaCobranca } from "@/lib/contratos/itens";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -614,8 +616,10 @@ async function gravarContrato(dados: Record<string, unknown>, empresaId: string,
         notificarClienteRenovacao: false, alertaEmailCliente: false,
         unidades: { create: unidadeIds.map((unidadeId) => ({ unidadeId })) },
       },
-      select: { id: true },
+      select: { id: true, numero: true, valorMensal: true, periodicidade: true },
     });
+    // Contratos (itens, 15/12): o valor da planilha vira o item único do contrato
+    await gravarItensDoContrato(tx, c.id, itensDaCobranca(c));
     if (status === "SUSPENSO" && autor)
       await tx.contratoHistoricoStatus.create({
         data: {
