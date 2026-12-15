@@ -54,7 +54,9 @@ const CORRENDO = ["EM_ANDAMENTO", "IMPEDIDA"];
 /** Onde a barra fica no dia (minutos). null = visita "sem horário" ainda não começada (vai para a faixa "Sem horário") */
 export function intervaloDaBarra(a: BarraBase, dia: string, agora: Date): Intervalo | null {
   const dur = a.duracaoMin && a.duracaoMin > 0 ? a.duracaoMin : DURACAO_PADRAO_MIN;
-  if (a.iniciadaEm && chaveDiaBR(a.iniciadaEm) <= dia && (!a.concluidaEm || chaveDiaBR(a.concluidaEm) >= dia)) {
+  // A execução real cobre o dia? (dia em que começou .. dia em que terminou, ou ainda aberta). Só posição da barra, não é prazo.
+  const diaQueTerminou = a.concluidaEm ? chaveDiaBR(a.concluidaEm) : null;
+  if (a.iniciadaEm && chaveDiaBR(a.iniciadaEm) <= dia && (diaQueTerminou === null || dia <= diaQueTerminou)) {
     const ini = minutosNoDia(a.iniciadaEm, dia);
     const fimReal = a.concluidaEm ? minutosNoDia(a.concluidaEm, dia)
       : CORRENDO.includes(a.situacao) ? minutosNoDia(agora, dia) : ini + dur;
