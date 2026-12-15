@@ -2254,6 +2254,10 @@ model Contrato {
   aprovacaoAutomatica   Boolean        @default(false) @map("aprovacao_automatica")
   emitirNfseAuto        Boolean        @default(false) @map("emitir_nfse_auto")
   emitirBoletoAuto      Boolean        @default(false) @map("emitir_boleto_auto")
+  /// Contratos PR2b: com a NFS-e automática, a nota só sai quando a cobrança é paga (a cobrança é liberada na aprovação)
+  nfseSoQuandoPago      Boolean        @default(false) @map("nfse_so_quando_pago")
+  /// Contratos PR2b: dia do mês em que a rotina manda ao cliente, por e-mail, os detalhes da cobrança em aberto
+  emailDetalhesDia      Int?           @map("email_detalhes_dia")
   /// D5: a nota descreve o período corrente (padrão) ou o anterior (cobrança vencida)
   nfseReferencia        ReferenciaNfse @default(CORRENTE) @map("nfse_referencia")
 

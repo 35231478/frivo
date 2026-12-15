@@ -345,6 +345,9 @@ export const contratoSchema = z.object({
   reembolsaDespesas: z.boolean().optional(),
   emitirNfseAuto: z.boolean().optional(),
   emitirBoletoAuto: z.boolean().optional(),
+  // Contratos PR2b (envio automático como no CA): a NFS-e só quando a cobrança é paga; o dia do e-mail com os detalhes
+  nfseSoQuandoPago: z.boolean().optional(),
+  emailDetalhesDia: z.preprocess((v) => (v === "" ? null : v), z.coerce.number().int("Dia inválido.").min(1, "Escolha um dia de 1 a 31.").max(31, "Escolha um dia de 1 a 31.").nullable()).optional(),
   nfseReferencia: z.enum(["CORRENTE", "ANTERIOR"]).optional(),
   // Contratos PR2 (faturamento como no CA): classificação e pagamento das cobranças. Ausente = não mexe; "" = limpa
   categoriaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
