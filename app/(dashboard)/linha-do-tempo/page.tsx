@@ -1,0 +1,44 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { pode } from "@/lib/permissoes";
+import { chaveDiaBR } from "@/lib/fuso";
+import { atividadesDoDia, lerDia, tecnicosDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
+import { LinhaDoTempo } from "@/components/linha-do-tempo/linha-do-tempo";
+
+export const metadata: Metadata = { title: "Linha do tempo" };
+export const dynamic = "force-dynamic";
+
+/**
+ * Operações › Linha do tempo (padrão Field Control): uma linha por técnico, as horas do dia no eixo, cada atividade
+ * como barra na cor da situação, com o deslocamento em cinza. Mesma permissão e mesmo módulo da Agenda (é a OS no
+ * tempo); arrastar exige "ordens › editar" e o "+" exige "ordens › criar". Multiempresa e "Ver só os próprios"
+ * ficam na consulta (lib/operacao/atividades-do-dia-server).
+ */
+export default async function LinhaDoTempoPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const session = await exigirModuloNaPagina("calendario");
+  const u = session.user!;
+  if (!pode(u.permissoes, "calendario", "visualizar", u.role)) redirect("/sem-permissao");
+  const sp = await searchParams;
+  const agora = new Date();
+  const dia = lerDia(sp.dia) ?? chaveDiaBR(agora);
+
+  const atividades = await atividadesDoDia(u.empresaId, u, dia, agora);
+  const { tecnicos, equipes } = await tecnicosDaOperacao(u.empresaId, [...new Set(atividades.flatMap((a) => a.tecnicoIds))]);
+  const tipos = [...new Map(atividades.filter((a) => a.tipoOs).map((a) => [a.tipoOs!.id, a.tipoOs!])).values()].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
+
+  return (
+    <LinhaDoTempo
+      key={dia}
+      dia={dia}
+      hoje={chaveDiaBR(agora)}
+      agoraIso={agora.toISOString()}
+      atividades={atividades}
+      tecnicos={tecnicos}
+      equipes={equipes}
+      tiposOs={tipos}
+      podeMover={pode(u.permissoes, "ordens", "editar", u.role)}
+      podeCriar={pode(u.permissoes, "ordens", "criar", u.role)}
+    />
+  );
+}

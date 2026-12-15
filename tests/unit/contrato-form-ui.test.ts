@@ -289,92 +289,109 @@ describe("1º local coberto vem do cadastro do cliente", () => {
   });
 });
 
-// ═════════════════════════ Serviço padrão + prévia da cobrança (PR2) ═════════════════════════
-describe("serviço da nota e prévia: cobrança − retenções = cobrado", () => {
+// ═════════════════════════ Itens (Contratos 15/12) + prévia da cobrança (PR2) ═════════════════════════
+describe("itens do contrato: valor e serviço da nota derivados; prévia cobrança − retenções = cobrado", () => {
   const esperar = async (ms = 300) => { await act(async () => { await new Promise((r) => setTimeout(r, ms)); }); await flush(); };
-  // o serviço da nota é o campo COM BUSCA da casa: escolher é abrir a lista e clicar; "" é limpar
-  const seletor = () => $('[data-servico-padrao] [name="servicoId"]')!;
-  const servicoEscolhido = () => valorDaBusca(seletor(), "serviço da nota");
-  const escolher = async (v: string) => {
-    if (v === "") await limparBusca(seletor(), "serviço da nota");
-    else await escolherNaBusca(seletor(), v);
-    await esperar();
-  };
   const previas = () => chamadas.filter((c) => c.url.startsWith("/api/contratos/previa-cobranca"));
+  const linhas = () => $$("[data-itens-contrato] [data-item-linha]");
+  const celula = (linha: Element, c: string) => linha.querySelector<HTMLInputElement>(`[data-campo='${c}']`)!;
+  const adicionar = async (nome: string) => {
+    await digitar($<HTMLInputElement>("[data-itens-contrato] input[placeholder='Pesquisar serviço por nome ou código...']")!, nome.slice(0, 5));
+    await clicar($$("button").find((b) => b.textContent?.includes(nome))!);
+  };
   const editar = (extra: Record<string, unknown> = {}) => ({
     id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL",
     dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [], ...extra,
   });
+  const montarComCatalogo = async (initialData?: any) => {
+    const { ContratoForm } = await import("@/components/forms/contrato-form");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { ModulosProvider } = await import("@/components/providers/modulos-provider");
+    caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    root = createRoot(caixa);
+    const catalogoServicos = [
+      { id: "s1", codigo: "MANU01", nome: "Manutenção preventiva", valorPadrao: 1000 },
+      { id: "s2", codigo: "CONS01", nome: "Consultoria", valorPadrao: 250 },
+    ];
+    await act(async () => {
+      root.render(createElement(ModulosProvider, { desligados: [], children: createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ContratoForm, { initialData, catalogoServicos }) }) }));
+    });
+    await flush();
+  };
 
-  it("sem serviço: aviso curto + ⓘ (fora de botão) dizendo que definir libera a emissão automática; nada é calculado", async () => {
-    await montar();
-    expect(painel("contrato").textContent).toContain("Serviço da nota");
-    expect(servicoEscolhido()).toBe("");
-    expect(seletor().textContent).toContain("Sem serviço padrão"); // o vazio é o estado do campo
-    const lista = opcoesDaBusca(await abrirBusca(seletor(), "serviço da nota"));
-    expect(lista).toEqual(expect.arrayContaining(["Manutenção preventiva", "Consultoria"]));
-    expect(lista.some((o) => o.startsWith("Antigo"))).toBe(false); // inativo não é escolha nova
-    await clicar(seletor()); // fecha a lista para o resto do teste
+  it("contrato novo: sem itens, o valor é “—”, a prévia avisa que falta o serviço; nada é calculado; o seletor “Serviço da nota” saiu", async () => {
+    await montarComCatalogo();
+    expect(sp($("[data-valor-cobranca]")!.textContent!)).toBe("—");
+    expect($('[data-servico-padrao] [name="servicoId"]')).toBeNull();
     const aviso = $("[data-sem-servico]")!;
-    expect(aviso.textContent).toContain("Sem serviço padrão, a nota da mensalidade fica pendente até alguém escolher o serviço.");
+    expect(aviso.textContent).toContain("Sem serviço do catálogo nos itens, a nota da cobrança fica pendente até alguém escolher o serviço.");
     const dica = aviso.querySelector<HTMLButtonElement>('button[aria-label*="Serviço padrão"]')!;
     expect(dica.parentElement!.closest("button, a")).toBeNull();
     expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toContain("libera a emissão automática");
     expect(previas()).toHaveLength(0);
   });
 
-  it("com serviço que retém: “Cobrança R$ 1.000,00 − retenções R$ 65,00 = cobrado R$ 935,00” e o detalhe; salvar manda o serviço", async () => {
-    nav.sp = new URLSearchParams();
-    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
-    await montar(permissoesTotais(), editar({ servicoId: "s1" }));
+  it("adicionar itens: subtotal, desconto em R$ e em %, total líquido = valor da cobrança (só leitura); o POST leva os itens e o desconto, não o valor", async () => {
+    await montarComCatalogo();
+    await adicionar("Manutenção preventiva");
+    await adicionar("Consultoria");
+    expect(linhas()).toHaveLength(2);
+    await digitar(celula(linhas()[1], "quantidade"), "2");
+    expect(sp($("[data-total-itens]")!.textContent!)).toBe("R$ 1.500,00");
+    expect(sp($("[data-valor-cobranca]")!.textContent!)).toBe("R$ 1.500,00");
+    await digitar($<HTMLInputElement>("[data-campo-desconto]")!, "100");
+    expect(sp($("[data-total-desconto]")!.textContent!)).toBe("R$ 100,00");
+    expect(sp($("[data-total-liquido]")!.textContent!)).toBe("R$ 1.400,00");
+    await clicar($('[data-tipo-desconto="PERCENTUAL"]'));
+    expect(sp($("[data-total-desconto]")!.textContent!)).toBe("R$ 1.500,00"); // 100% (o campo ficou em 100)
+    await digitar($<HTMLInputElement>("[data-campo-desconto]")!, "10");
+    expect(sp($("[data-total-liquido]")!.textContent!)).toBe("R$ 1.350,00");
+    expect(sp($("[data-valor-cobranca]")!.textContent!)).toBe("R$ 1.350,00");
+    // o serviço da nota é o do 1º item: a prévia usa ele e o valor líquido
     await esperar();
-    expect(servicoEscolhido()).toBe("s1");
-    // ISS por município (anotações 01/12, B): a prévia leva o cliente (e os locais) do contrato
-    expect(previas().at(-1)!.url).toBe("/api/contratos/previa-cobranca?servicoId=s1&valor=1000&clienteId=c1");
-    const p = $("[data-previa-cobranca]")!;
-    expect(p.textContent!.replace(/\s+/g, " ")).toContain("Cobrança R$ 1.000,00 − retenções R$ 65,00 = cobrado R$ 935,00");
-    expect($("[data-previa-retencoes]")!.textContent!.replace(/\s/g, " ")).toBe("ISS retido 5% (−R$ 50,00) · IR 1,5% (−R$ 15,00)");
-    expect($("[data-sem-servico]")).toBeNull();
-    // Trocar para um serviço sem retenção e sem código: "Sem retenção" + o que falta, com link
-    await escolher("s2");
-    expect($("[data-previa-cobranca]")!.textContent!.replace(/\s/g, " ")).toContain("Sem retenção: cobrado R$ 1.000,00");
-    expect($("[data-previa-retencoes]")).toBeNull();
-    const falta = $("[data-previa-pendencias]")!;
-    expect(falta.textContent).toContain("Para a nota sair, falta no serviço: Código do serviço (LC 116).");
-    expect(falta.querySelector("a")!.getAttribute("href")).toBe("/configuracoes/servicos");
-    // Tirar o serviço: volta o aviso; salvar manda servicoId nulo (o servidor grava "sem serviço")
-    await escolher("");
-    expect($("[data-sem-servico]")).toBeTruthy();
-    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
-    const put = chamadas.find((c) => c.metodo === "PUT" && c.url === "/api/contratos/ct1")!;
-    expect(put.corpo.servicoId).toBeNull();
-  });
-
-  it("serviço inativo já gravado continua no contrato (com aviso); valor vazio pede o valor; erro do servidor aparece", async () => {
-    nav.sp = new URLSearchParams();
-    await montar(permissoesTotais(), editar({ servicoId: "s9" }));
-    await esperar();
-    expect(servicoEscolhido()).toBe("s9");
-    expect($("[data-servico-inativo]")!.textContent).toBe("Este serviço está inativo. Ele continua valendo neste contrato.");
-    await digitar($<HTMLInputElement>('input[name="valorMensal"]')!, "");
-    await esperar();
-    expect($("[data-previa-sem-valor]")!.textContent).toBe("Informe o valor mensal para ver quanto entra de fato.");
-    // Valor zero também não calcula (não há cobrança)
-    await digitar($<HTMLInputElement>('input[name="valorMensal"]')!, "0");
-    await esperar();
-    expect($("[data-previa-sem-valor]")).toBeTruthy();
-    expect(previas().some((c) => c.url.includes("valor=0&") || c.url.endsWith("valor=0"))).toBe(false);
-    await digitar($<HTMLInputElement>('input[name="valorMensal"]')!, "777");
-    await esperar();
-    expect($("[data-previa-erro]")!.textContent).toBe("Não foi possível calcular a prévia.");
-  });
-
-  it("contrato novo: escolher o serviço já entra no POST", async () => {
-    await montar();
-    await escolher("s1");
+    expect(previas().at(-1)!.url).toBe("/api/contratos/previa-cobranca?servicoId=s1&valor=1350&clienteId=c1");
     await digitar($<HTMLInputElement>('input[aria-label="Início da vigência"]')!, "01/11/2026");
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
-    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo.servicoId).toBe("s1");
+    const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo;
+    expect(post.itens).toEqual([
+      { servicoId: "s1", descricao: "Manutenção preventiva", quantidade: 1, valorUnitario: 1000 },
+      { servicoId: "s2", descricao: "Consultoria", quantidade: 2, valorUnitario: 250 },
+    ]);
+    expect([post.descontoTipo, post.desconto]).toEqual(["PERCENTUAL", 10]);
+    expect([post.valorMensal, post.valorTotal, post.servicoId]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("contrato de antes (sem item): abre com o item único de sempre (o valor e o serviço da nota); a prévia é a dele", async () => {
+    nav.sp = new URLSearchParams();
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    await montarComCatalogo(editar({ servicoId: "s1" }));
+    await esperar();
+    expect(linhas()).toHaveLength(1);
+    // (o item do catálogo mostra o nome e o detalhe em partes; o texto inteiro vai no PUT, abaixo)
+    expect(previas().at(-1)!.url).toBe("/api/contratos/previa-cobranca?servicoId=s1&valor=1000&clienteId=c1");
+    expect($("[data-previa-cobranca]")!.textContent!.replace(/\s+/g, " ")).toContain("Cobrança R$ 1.000,00 − retenções R$ 65,00 = cobrado R$ 935,00");
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    const put = chamadas.find((c) => c.metodo === "PUT" && c.url === "/api/contratos/ct1")!.corpo;
+    expect(put.itens).toEqual([{ servicoId: "s1", descricao: "Contrato CT-1 — mensalidade", quantidade: 1, valorUnitario: 1000 }]);
+  });
+
+  it("os itens gravados abrem na ordem; item com quantidade zero não sai: o erro fica na célula e nada vai ao servidor", async () => {
+    nav.sp = new URLSearchParams();
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    await montarComCatalogo(editar({
+      valorMensal: 900, descontoTipo: "VALOR", desconto: 100,
+      itens: [
+        { id: "i1", servicoId: "s2", descricao: "Consultoria", quantidade: 2, valorUnitario: 250 },
+        { id: "i2", servicoId: null, descricao: "Relatório mensal", quantidade: 1, valorUnitario: 500 },
+      ],
+    }));
+    expect(linhas().map((l) => l.querySelector<HTMLInputElement>('input[aria-label="Descrição do item"]')!.value)).toEqual(["Consultoria", "Relatório mensal"]);
+    expect(sp($("[data-total-liquido]")!.textContent!)).toBe("R$ 900,00");
+    await digitar(celula(linhas()[0], "quantidade"), "0");
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    expect(chamadas.some((c) => c.metodo === "PUT")).toBe(false);
+    expect(celula(linhas()[0], "quantidade").getAttribute("aria-invalid")).toBe("true");
   });
 });
 
@@ -507,7 +524,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     await clicar(sw("Faturamento automático"));
     await clicar(sw("Emitir a NFS-e sozinha"));
     await clicar(sw("Emitir e enviar o boleto sozinho"));
-    expect($("[data-automacao]")!.textContent).toContain("Escolha o serviço da nota acima: sem ele, a NFS-e fica pendente.");
+    expect($("[data-automacao]")!.textContent).toContain("Escolha o serviço do catálogo nos itens: sem ele, a NFS-e fica pendente.");
     for (const rotulo of ["Emitir a NFS-e sozinha", "Emitir e enviar o boleto sozinho"]) {
       const dica = $(`[data-automacao] button[aria-label*="${rotulo}"]`)!;
       expect(dica.parentElement!.closest("button, a")).toBeNull();

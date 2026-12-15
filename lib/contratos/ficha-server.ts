@@ -24,6 +24,8 @@ export const INCLUIR_CONTRATO = {
   recorrenciasLocais: true,
   prazosAtendimento: { select: CAMPOS_REGRA_ATENDIMENTO },
   vendedor: { select: { id: true, nome: true } },
+  // Contratos (itens, 15/12): os itens de serviço, na ordem da tela
+  itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], include: { servico: { select: { nome: true, codigo: true } } } },
 } satisfies Prisma.ContratoInclude;
 
 interface Quem { permissoes: Permissoes | null | undefined; role?: string; empresaId: string }

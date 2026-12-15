@@ -10,6 +10,9 @@ import { semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { contratoSchema } from "@/lib/validations";
 import { ErroOrcamentoDoContrato, orcamentoParaContrato, type ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
 import { contratoGeraFinanceiro, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
+import { ErroItensContrato, gravarItensDoContrato, itensParaGravar } from "@/lib/contratos/itens-server";
+import { itensDaCobranca } from "@/lib/contratos/itens";
+import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 
 export async function GET(req: NextRequest) {
   // PMOC B-1: o plano escolhe o contrato do cliente (a lista é só número, tipo e status)
@@ -51,7 +54,8 @@ export async function POST(req: NextRequest) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, {}, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, origemOrcamentoId, ...resto } = parsed.data;
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal: _valorTotalDigitado, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, origemOrcamentoId, itens: itensDaTela, descontoTipo, desconto, servicoId: servicoDaTela, ...resto } = parsed.data;
+  void _valorTotalDigitado; // derivado: valor da cobrança × cobranças na vigência (abaixo)
   // OR-07: o contrato do orçamento aprovado (da empresa, no escopo, comum, aprovado, do mesmo cliente e ainda sem contrato)
   let doOrcamento: ContratoDoOrcamento | null = null;
   if (origemOrcamentoId) {
@@ -64,17 +68,25 @@ export async function POST(req: NextRequest) {
   // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
   // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
   void _recorrenciaAntiga;
-  // Cliente, locais, tipos de OS e técnicos precisam ser da mesma empresa
+  // Contratos (itens, 15/12): os itens e o desconto; o valor da cobrança e o serviço da nota são DERIVADOS deles.
+  // Tela antiga (sem itens): o valor e o serviço que ela mandou viram um item único.
+  const entradaItens = itensDaTela
+    ? { itens: itensDaTela, descontoTipo, desconto }
+    : { itens: itensDaCobranca({ numero: resto.numero, valorMensal, servicoId: servicoDaTela, periodicidade: resto.periodicidade }) };
+  let itensGravar: Awaited<ReturnType<typeof itensParaGravar>>;
+  // Cliente, locais, tipos de OS, técnicos e serviços dos itens precisam ser da mesma empresa
   try {
-    await Promise.all([
+    [itensGravar] = await Promise.all([
+      itensParaGravar(empresaId, entradaItens),
       validarRefEmpresa("cliente", resto.clienteId, empresaId, "Cliente"),
       validarRefsEmpresa("unidade", unidadeIds, empresaId, "Local"),
       validarRefsEmpresa("tipoOs", [tipoOsRecorrenciaId], empresaId, "Tipo de OS"),
       validarRefsEmpresa("tecnico", [responsavelTecnicoId, tecnicoRecorrenciaId], empresaId, "Técnico"),
-      // Serviço padrão: da empresa; escolha nova precisa estar ativo (manter o atual, mesmo inativo, vale)
-      validarRefEmpresa("servico", resto.servicoId, empresaId, "Serviço padrão", { novoAtivo: true }),
     ]);
-  } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  } catch (e) {
+    if (e instanceof ErroItensContrato) return erroNoCampo(e.campo, e.message, 400);
+    const r = respostaRefEmpresa(e); if (r) return r; throw e;
+  }
   // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
   try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
   catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
@@ -86,8 +98,9 @@ export async function POST(req: NextRequest) {
       empresaId,
       dataInicio: new Date(dataInicio),
       dataFim: dataFim ? new Date(dataFim) : null,
-      valorMensal: valorMensal ?? null,
-      valorTotal: valorTotal ?? null,
+      // Derivados dos itens: valor da cobrança, desconto, serviço da nota e o total da vigência
+      ...itensGravar.contrato,
+      valorTotal: valorTotalDaVigencia(itensGravar.contrato.valorMensal, dataInicio.slice(0, 10), dataFim ? dataFim.slice(0, 10) : null, resto.periodicidade),
       responsavelTecnicoId: responsavelTecnicoId || null,
       tipoOsRecorrenciaId: tipoOsRecorrenciaId || null,
       tecnicoRecorrenciaId: tecnicoRecorrenciaId || null,
@@ -105,6 +118,7 @@ export async function POST(req: NextRequest) {
     include: { unidades: true },
   });
 
+  await gravarItensDoContrato(prisma, contrato.id, itensGravar.itens);
   // Prazo de atendimento prometido, por prioridade do chamado
   if (prazosAtendimento?.length) await salvarRegrasDoContrato(prisma, empresaId, contrato.id, prazosAtendimento);
   // A ART do contrato: o item da ART que aponta para ele (e o espelho do número/vencimento)

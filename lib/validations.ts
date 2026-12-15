@@ -320,6 +320,16 @@ export const contratoSchema = z.object({
   diaFaturamento: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(28).nullable()).default(null),
   // Serviço padrão da mensalidade (NFS-e e retenções). Ausente = não mexe; vazio = sem serviço
   servicoId: z.preprocess((v) => (v === "" ? null : v), z.string().min(1).nullable().optional()),
+  // Contratos (itens, 15/12): os itens de serviço e o desconto. O valor da cobrança (valorMensal) e o serviço da nota
+  // (servicoId) passam a ser DERIVADOS deles no servidor (lib/contratos/itens.ts). Ausente = não mexe nos itens.
+  itens: z.array(z.object({
+    servicoId: z.preprocess((v) => (v === "" ? null : v), z.string().min(1).nullable().optional()).transform((v) => v ?? null),
+    descricao: z.string().trim().min(1, "Informe a descrição do item.").max(500, "Descrição do item muito longa."),
+    quantidade: z.preprocess((v) => (v === "" || v == null ? 1 : Number(v)), z.number().positive("A quantidade tem de ser maior que zero.")),
+    valorUnitario: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().nonnegative("O valor não pode ser negativo.")),
+  })).max(100, "No máximo 100 itens.").optional(),
+  descontoTipo: z.preprocess((v) => (v === "" ? null : v), z.enum(["VALOR", "PERCENTUAL"]).nullable().optional()),
+  desconto: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().nonnegative("O desconto não pode ser negativo.").nullable().optional()),
   tipoVencimento: z.preprocess((v) => (v === "" || v == null ? null : v), z.nativeEnum(TipoVencimento).nullable()).default(null),
   diasAposVencimento: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).max(365).nullable()).default(null),
   diaFixoMes: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(31).nullable()).default(null),

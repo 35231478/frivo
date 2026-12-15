@@ -39,7 +39,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/financeiro/competencia", "/financeiro/competencia/imprimir", "/financeiro/despesas-campo", "/financeiro/extrato", "/financeiro/extrato/imprimir", "/financeiro/faturamento-contratos", "/financeiro/faturas", "/financeiro/faturas/[id]",
   "/financeiro/fiscal", "/financeiro/fluxo-caixa", "/financeiro/fluxo-caixa/categorias", "/financeiro/fluxo-caixa/imprimir", "/financeiro/fornecedores", "/financeiro/historico", "/financeiro/relatorios/dre", "/financeiro/relatorios/visao-de-caixa","/financeiro/medicoes",
   "/financeiro/medicoes/[id]", "/financeiro/medicoes/[id]/editar", "/financeiro/medicoes/nova", "/financeiro/notas-fiscais", "/financeiro/relatorios", "/financeiro/relatorios/inadimplentes", "/financeiro/relatorios/relacao-contas",
-  "/instalar", "/leads-site", "/licitacoes", "/mapa",
+  "/instalar", "/leads-site", "/licitacoes", "/linha-do-tempo", "/mapa",
   "/ocorrencias",
   "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/novo",
   "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
