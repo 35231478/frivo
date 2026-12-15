@@ -9,7 +9,7 @@ import { PainelOcorrencias } from "@/components/ocorrencias/painel-ocorrencias";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
 
-export const metadata: Metadata = { title: "Ocorrências" };
+export const metadata: Metadata = { title: "Pendências técnicas" };
 
 /**
  * A34 — Operacional › Ocorrências: os equipamentos parados e em atenção, as reclamações e os impedimentos, cada um no

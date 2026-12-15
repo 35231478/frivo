@@ -91,7 +91,7 @@ const OPERACIONAL: Secao[] = [
           // A17: a conferência do material do campo das OS concluídas; some com a configuração desligada (rotaDesligada)
           { href: "/ordens/conferir-materiais", icone: PackageCheck, label: "Conferir materiais", modulo: "ordens", acao: "conferirMateriais" },
           // A34: equipamentos parados e em atenção, reclamações e impedimentos (quem trata algum tipo); some desligado
-          { href: "/ocorrencias", icone: AlertTriangle, label: "Ocorrências", qualquer: [["ocorrencias", "tratarParado"], ["ocorrencias", "tratarAtencao"], ["ocorrencias", "tratarReclamacao"], ["ocorrencias", "tratarImpedimento"]] },
+          { href: "/ocorrencias", icone: AlertTriangle, label: "Pendências técnicas", qualquer: [["ocorrencias", "tratarParado"], ["ocorrencias", "tratarAtencao"], ["ocorrencias", "tratarReclamacao"], ["ocorrencias", "tratarImpedimento"]] },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)
           { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", acao: "gerenciar" },
         ],
