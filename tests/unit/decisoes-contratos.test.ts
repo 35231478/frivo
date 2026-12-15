@@ -92,10 +92,11 @@ describe("D14: a regra é uma só (lista, cards e painel inicial)", () => {
     const pagina = ler("app/(dashboard)/contratos/page.tsx");
     expect(pagina).toContain("@/lib/contratos/vigencia");
     expect(pagina).toMatch(/const vencido = contratoVencido\(c, agora\)/);
-    expect(pagina).toMatch(/count\(\{ where: \{ empresaId, \.\.\.condContratoAtivo\(\) \} \}\)/);
-    expect(pagina).toMatch(/count\(\{ where: \{ empresaId, \.\.\.condContratoVencido\(agora\) \} \}\)/);
-    // o valor dos cards soma o mesmo conjunto da contagem de ativos
-    expect(pagina).toMatch(/groupBy\(\{ by: \["periodicidade"\], where: \{ empresaId, \.\.\.condContratoAtivo\(\) \}/);
+    // item 4: a contagem e o valor de cada cartão saem da MESMA consulta (somaDe), sobre a regra de lib/contratos/vigencia
+    expect(pagina).toMatch(/groupBy\(\{ by: \["periodicidade"\], where: \{ empresaId, \.\.\.cond \}, _sum: \{ valorMensal: true \}, _count: \{ _all: true \} \}\)/);
+    expect(pagina).toMatch(/somaDe\(condContratoAtivo\(\)\)/);
+    expect(pagina).toMatch(/somaDe\(condContratoVencido\(agora\)\)/);
+    expect(pagina).toMatch(/somaDe\(condContratoVencendo\(diasAviso, agora\)\)/);
     expect(pagina).not.toMatch(/status !== "ENCERRADO"/);
     expect(pagina).not.toMatch(/status: \{ not: "ENCERRADO" \}/);
 

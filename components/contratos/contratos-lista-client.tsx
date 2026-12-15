@@ -15,19 +15,31 @@ import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previs
 import { cn, formatarData, formatarMoeda, LABELS_PERIODICIDADE } from "@/lib/utils";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
-import { FileText, BarChart3, CalendarClock, AlertTriangle, TrendingUp } from "lucide-react";
+import { BarChart3, TrendingUp } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
-import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
+import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
+import { chaveDiaCivil } from "@/lib/fuso";
+import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
 
 interface ContratoView {
   id: string; numero: string; cliente: string; clienteLogo: string | null; periodicidade: string; valorMensal: number | null;
   dataInicio: string; dataFim: string | null; status: string; vencido: boolean; vencendo: boolean;
   proximaOs: { id: string; numero: string; status: string; previsaoConclusao: string | null } | null;
+  /** A cobrança em aberto mais antiga do contrato (previsão ou conta liberada) */
+  proximoVencimento?: { id: string; data: string; valor: number; status: string } | null;
 }
 /** `diasAviso`: os dias de aviso do fim da vigência da empresa (Configurações › contratoAvisoDias) */
-interface Resumo { ativos: number; valorMensalTotal: number; valorAnualTotal: number; vencendo: number; vencidos: number; diasAviso: number }
+interface Resumo {
+  ativos: number; valorMensalTotal: number; valorAnualTotal: number; vencendo: number; vencidos: number; diasAviso: number;
+  /** Os cartões do alto: quantidade e soma (equivalente por mês) de cada situação, da empresa inteira */
+  cartoes?: Record<CartaoContrato, { q: number; v: number }>;
+}
+type CartaoContrato = "encerrados" | "vencidos" | "vencendo" | "ativos" | "todos";
+/** O status da URL que cada cartão liga (Todos = a lista padrão, sem status) */
+const STATUS_DO_CARTAO: Record<CartaoContrato, string> = { encerrados: "ENCERRADO", vencidos: "VENCIDO", vencendo: "VENCENDO", ativos: "ATIVOS", todos: "" };
 
 const LABELS_STATUS: Record<string, string> = {
   ATIVO: "Ativo", SUSPENSO: "Suspenso", EM_RENOVACAO: "Em renovação", ENCERRADO: "Encerrado", CANCELADO: "Cancelado", VENCIDO: "Vencido", AGUARDANDO_ASSINATURA: "Aguardando assinatura",
@@ -48,11 +60,14 @@ const STATUS_ATIVOS = "ATIVOS";
 
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
 // Os dias de aviso da empresa aparecem no atalho "Vencendo" do resumo (resumo.diasAviso); aqui o texto é fixo
-const AJUDA = "Contratos de manutenção: o valor é o de CADA cobrança, e o valor por ano segue a frequência. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o contrato ativo com o fim da vigência já passado: ele continua ativo e não encerra sozinho. Vencidos e os que vencem dentro dos dias de aviso da empresa aparecem destacados; a renovação é pelo botão Renovar do contrato. O reajuste anual é decidido em Contratos › Reajustes a aplicar.";
+const AJUDA = "Contratos de manutenção: o valor é o de CADA cobrança, e o valor por ano segue a frequência. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o contrato ativo com o fim da vigência já passado: ele continua ativo e não encerra sozinho. Os cartões do alto contam e somam (por mês) cada situação da empresa inteira e filtram a lista com um clique. No Término, quanto falta para o fim (em amarelo nos dias de aviso da empresa) e a barra de Progresso da vigência; o Próximo vencimento é a cobrança em aberto mais antiga. A renovação é pelo botão Renovar do contrato. O reajuste anual é decidido em Contratos › Reajustes a aplicar.";
 
-export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, resumo, opcoesClientes }: {
+export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, resumo, opcoesClientes, hoje: hojeProp }: {
   contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
+  /** Hoje (dia civil, "AAAA-MM-DD"), do servidor: o "Restam X meses" e o progresso saem dele */
+  hoje?: string;
 }) {
+  const hoje = hojeProp ?? chaveDiaCivil(new Date());
   const massa = useAcoesMassaDisponiveis("contratos");
   const { pode } = usePermissoes();
   // Prioridade 1: o formulário recusa quem não pode criar — o botão não oferece o caminho
@@ -89,26 +104,34 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
 
   const filtros = filtrosContratos({ get, navegar: setParams, diasAviso: resumo.diasAviso, opcoesClientes });
 
-  // Os cartões de resumo viram contadores na faixa da tabela (só os que têm contrato; Ativos sempre). O clique liga o
-  // status: Ativos (Ativo e Em renovação), Vencendo nos dias de aviso da empresa, Vencidos
+  // Os cartões do alto (item 4, como no CA): contagem e soma por mês de cada situação; o clique filtra a lista pelo
+  // status (clicar de novo volta para Todos). A cor só aparece quando há o que alertar
   const status = get("status");
-  const alternarStatus = (v: string) => setParams({ status: status === v ? null : v });
-  const contadores: Contador[] = [
+  const cartaoAtivo = (Object.keys(STATUS_DO_CARTAO) as CartaoContrato[]).find((k) => STATUS_DO_CARTAO[k] === status) ?? "";
+  const c = resumo.cartoes ?? {
+    encerrados: { q: 0, v: 0 }, vencidos: { q: resumo.vencidos, v: 0 }, vencendo: { q: resumo.vencendo, v: 0 },
+    ativos: { q: resumo.ativos, v: resumo.valorMensalTotal }, todos: { q: resumo.ativos, v: resumo.valorMensalTotal },
+  };
+  const faixa: ItemFaixa[] = [
+    { id: "encerrados", rotulo: "Encerrados (R$/mês)", v: c.encerrados.v, q: c.encerrados.q, cor: "text-ink-muted", dica: "Contratos com o status Encerrado." },
     {
-      id: "ativos", rotulo: `Ativos · ${formatarMoeda(resumo.valorMensalTotal)}/mês`, valor: resumo.ativos, principal: true,
-      icone: FileText, cor: "text-ok-texto", ativo: status === STATUS_ATIVOS, onClick: () => alternarStatus(STATUS_ATIVOS),
+      id: "vencidos", rotulo: "Vencidos (R$/mês)", v: c.vencidos.v, q: c.vencidos.q, cor: c.vencidos.q > 0 ? "text-atrasado-texto" : "text-ink",
+      dica: "Contratos ativos com o fim da vigência já passado: continuam ativos até alguém renovar ou encerrar.",
+    },
+    {
+      id: "vencendo", rotulo: "Próximos do término (R$/mês)", v: c.vencendo.v, q: c.vencendo.q, cor: c.vencendo.q > 0 ? "text-atencao-texto" : "text-ink",
+      dica: `Contratos ativos que terminam nos próximos ${resumo.diasAviso} dias (os dias de aviso da empresa, em Configurações).`,
+    },
+    {
+      id: "ativos", rotulo: "Ativos (R$/mês)", v: c.ativos.v, q: c.ativos.q, cor: "text-ok-texto",
       dica: `Contratos com status Ativo ou Em renovação: ${formatarMoeda(resumo.valorMensalTotal)} por mês, ${formatarMoeda(resumo.valorAnualTotal)} por ano.`,
     },
-    {
-      id: "vencendo", rotulo: `Vencendo em ${resumo.diasAviso} dias`, valor: resumo.vencendo, icone: CalendarClock, cor: "text-atencao-texto",
-      ativo: status === "VENCENDO", onClick: () => alternarStatus("VENCENDO"),
-    },
-    {
-      id: "vencidos", rotulo: "Vencidos", valor: resumo.vencidos, icone: AlertTriangle, cor: "text-atrasado",
-      ativo: status === "VENCIDO", onClick: () => alternarStatus("VENCIDO"),
-    },
+    { id: "todos", rotulo: "Todos (R$/mês)", v: c.todos.v, q: c.todos.q, cor: "text-ink", dica: "Todos os contratos, menos os cancelados. A soma é o equivalente por mês do valor de cada cobrança." },
   ];
-  const contadoresUi = <ContadoresLista contadores={contadores} />;
+  const escolherCartao = (id: string) => {
+    const alvo = STATUS_DO_CARTAO[id as CartaoContrato] ?? "";
+    setParams({ status: !alvo || status === alvo ? null : alvo });
+  };
 
   // Mais ações: o Relatório (antes um botão no alto) e os Reajustes a aplicar (de quem edita contrato)
   const maisAcoes: AcaoLista[] = [
@@ -131,12 +154,12 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
         novo={podeCriar ? <BotaoNovo rotulo="Novo contrato" href="/contratos/novo" dados={{ "data-novo-contrato": "" }} /> : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={setParams} />
+      <FaixaResumo itens={faixa} ativo={cartaoAtivo} onEscolher={escolherCartao} unidade={["contrato", "contratos"]} />
 
       <div className="card overflow-hidden">
         <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
         {contratos.length === 0 ? (
           <div className="pb-2">
-            <BarraDaLista esquerda={contadoresUi} />
             <ListaVazia mensagem="Nenhum contrato encontrado" busca={buscaLocal || undefined} onLimpar={limpar} />
             {filtrosAtivos > 0 && !buscaLocal && (
               <p className="text-center -mt-1"><button type="button" onClick={limpar} className="text-sm text-primary-600 hover:underline">Limpar filtros</button></p>
@@ -144,14 +167,13 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           </div>
         ) : (<>
         {/* Celular: os contadores e um cartão por contrato */}
-        <BarraDaLista esquerda={contadoresUi} className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {contratos.map((ct) => (
             <li key={ct.id} data-cartao={ct.id} className={cn("flex items-start gap-3 px-4 py-3", ct.vencido && "bg-atrasado-claro/60", (ct.status === "ENCERRADO" || ct.status === "CANCELADO") && "opacity-60")}>
               {massa && <span className="pt-0.5"><CheckboxLinha id={ct.id} rotulo={ct.numero} /></span>}
               <Link href={`/contratos/${ct.id}`} className="min-w-0 flex-1">
                 <p className="text-sm"><span className="font-mono font-semibold text-primary-600">{ct.numero}</span> <span className="text-ink font-medium">{ct.cliente}</span></p>
-                <p className="text-xs text-ink-muted">{LABELS_PERIODICIDADE[ct.periodicidade] ?? ct.periodicidade} · {ct.dataFim ? `até ${formatarData(ct.dataFim)}` : "indeterminado"}</p>
+                <p className="text-xs text-ink-muted">{LABELS_PERIODICIDADE[ct.periodicidade] ?? ct.periodicidade} · {ct.dataFim ? `até ${formatarData(ct.dataFim)}` : "indeterminado"}{ct.proximoVencimento ? ` · vence ${formatarData(ct.proximoVencimento.data)}` : ""}</p>
                 <div className="mt-1.5 flex items-center gap-2">
                   {ct.vencido ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-atrasado-claro text-atrasado-texto">Vencido</span>
                     : ct.vencendo ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-atencao-claro text-atencao-texto">Vence em breve</span>
@@ -167,9 +189,8 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
           barra={
             <span className="flex items-center gap-3 min-w-0">
-              {contadoresUi}
               {/* O que a lista mostra agora (com os filtros), em R$ por mês e por ano */}
-              <span className="flex items-center gap-3 shrink-0 pl-3 border-l border-surface-border" data-somas-filtradas>
+              <span className="flex items-center gap-3 shrink-0" data-somas-filtradas>
                 <span>{total === 1 ? "1 filtrado" : `${total} filtrados`}</span>
                 <span className="tabular-nums" title="O que a lista mostra, equivalente por mês">{formatarMoeda(somaMensalFiltrada)}<span className="text-ink-muted">/mês</span></span>
                 <span className="tabular-nums" title="O que a lista mostra, equivalente por ano">{formatarMoeda(somaMensalFiltrada * 12)}<span className="text-ink-muted">/ano</span></span>
@@ -180,13 +201,16 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
             { id: "numero", titulo: "Número", ordenar: "numero", obrigatoria: true, largura: 120 },
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 200, classe: "truncate" },
-            { id: "frequencia", titulo: "Frequência", largura: 128 },
-            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 148, alinhar: "direita" },
-            { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita" },
-            { id: "inicio", titulo: "Início", ordenar: "dataInicio", largura: 104 },
-            { id: "fim", titulo: "Fim", ordenar: "dataFim", largura: 124 },
-            { id: "status", titulo: "Status", ordenar: "status", largura: 148 },
-            { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate" },
+            // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano, Início e Próxima OS ligam no menu Colunas
+            { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
+            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 140, alinhar: "direita" },
+            { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
+            { id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 136 },
+            { id: "inicio", titulo: "Início", ordenar: "dataInicio", largura: 104, oculta: true },
+            { id: "fim", titulo: "Término", ordenar: "dataFim", largura: 150 },
+            { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120 },
+            { id: "status", titulo: "Status", ordenar: "status", largura: 140 },
+            { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
           ]}
           linhas={contratos.map((ct) => ({
             id: ct.id, atributos: { "data-contrato": ct.id }, href: `/contratos/${ct.id}`,
@@ -210,7 +234,9 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               ),
               ano: <span className={cn(PLANILHA.numero, PLANILHA.apagado)}>{ct.valorMensal != null ? formatarMoeda(ct.valorMensal * 12 / passoCobranca(ct.periodicidade)) : "—"}</span>,
               inicio: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{formatarData(ct.dataInicio)}</span>,
-              fim: <span className={cn(PLANILHA.data, ct.vencido ? "text-atrasado font-medium" : PLANILHA.apagado)}>{ct.dataFim ? formatarData(ct.dataFim) : "indeterminado"}</span>,
+              proximoVencimento: <ProximoVencimento pv={ct.proximoVencimento ?? null} hoje={hoje} />,
+              fim: <Termino ct={ct} hoje={hoje} />,
+              progresso: <Progresso ct={ct} hoje={hoje} />,
               status: ct.vencido
                 ? <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-atrasado-claro text-atrasado-texto whitespace-nowrap">Vencido</span>
                 : ct.vencendo
@@ -229,6 +255,51 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
         </div>
       </div>
     </div>
+  );
+}
+
+/** Encerrado e cancelado não têm mais prazo correndo: sem "Restam" nem barra */
+const encerrado = (status: string) => status === "ENCERRADO" || status === "CANCELADO";
+
+/** Próximo vencimento: a data da cobrança em aberto mais antiga; vencida, em vermelho */
+function ProximoVencimento({ pv, hoje }: { pv: ContratoView["proximoVencimento"] | null; hoje: string }) {
+  if (!pv) return <span className="text-xs text-ink-subtle">—</span>;
+  const atrasada = pv.data.slice(0, 10) < hoje;
+  return (
+    <span className={cn(PLANILHA.data, atrasada ? "text-atrasado-texto font-medium" : "text-ink")} data-proximo-vencimento={pv.data.slice(0, 10)}
+      title={`${atrasada ? "Vencida" : "Vence"} em ${formatarData(pv.data)}: ${formatarMoeda(pv.valor)}`}>
+      {formatarData(pv.data)}
+    </span>
+  );
+}
+
+/** Término: a data do fim e, embaixo, quanto falta ("Restam 5 meses"); em amarelo perto do fim, vermelho vencido */
+function Termino({ ct, hoje }: { ct: ContratoView; hoje: string }) {
+  if (!ct.dataFim) return <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-termino="indeterminado">Indeterminado</span>;
+  const restante = encerrado(ct.status) ? null : textoRestante(ct.dataFim.slice(0, 10), hoje);
+  return (
+    <span className="flex flex-col items-start gap-0.5" data-termino={ct.dataFim.slice(0, 10)}>
+      <span className={cn(PLANILHA.data, ct.vencido ? "text-atrasado font-medium" : PLANILHA.apagado)}>{formatarData(ct.dataFim)}</span>
+      {restante && (
+        <span data-restam className={cn("text-[11px] font-semibold px-1.5 py-px rounded-full whitespace-nowrap",
+          ct.vencendo ? "bg-atencao-claro text-atencao-texto" : "bg-surface-linha text-ink-muted")}>{restante}</span>
+      )}
+    </span>
+  );
+}
+
+/** Progresso da vigência (como no Field): a barra com a fração do prazo já corrida */
+function Progresso({ ct, hoje }: { ct: ContratoView; hoje: string }) {
+  const p = encerrado(ct.status) ? null : progressoDaVigencia(ct.dataInicio.slice(0, 10), ct.dataFim?.slice(0, 10), hoje);
+  if (!p) return <span className="text-xs text-ink-subtle">—</span>;
+  const cor = ct.vencido ? "bg-atrasado" : ct.vencendo ? "bg-atencao" : "bg-acento";
+  return (
+    <span className="flex items-center gap-2" data-progresso={p.pct} title={`${p.pct}% da vigência: dia ${p.decorridos} de ${p.total}`}>
+      <span className="h-1.5 flex-1 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-valuenow={p.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso da vigência">
+        <span className={cn("block h-full rounded-full", cor)} style={{ width: `${p.pct}%` }} />
+      </span>
+      <span className="text-[11px] tabular-nums text-ink-muted w-8 text-right">{p.pct}%</span>
+    </span>
   );
 }
 
