@@ -166,6 +166,11 @@ export default function NovaOrdemPage() {
     const unidadeId = sp.get("unidadeId") ?? "";
     const descricao = sp.get("descricao") ?? "";
     if (unidadeId || descricao) setForm((f) => ({ ...f, unidadeId: unidadeId || f.unidadeId, descricao: descricao || f.descricao }));
+    // Linha do tempo / Mapa: o "+" já traz o dia (e a hora) e, da linha de um técnico, quem executa
+    const agendar = sp.get("agendarPara");
+    if (agendar && !Number.isNaN(Date.parse(agendar))) setAgendarPara(new Date(agendar).toISOString());
+    const tecnicoUrl = sp.get("tecnicoId");
+    if (tecnicoUrl) setExecucao((v) => (temExecutor(v) ? v : { ...v, tecnicoIds: [tecnicoUrl], responsavelId: tecnicoUrl }));
     // D17 (O10): "Abrir OS" no equipamento já traz ele como atendido. Vem da mesma lista da gaveta (da empresa,
     // do cliente e do endereço da OS); fora dela, não entra. O servidor confere de novo ao criar.
     const equipamentoId = sp.get("equipamentoId");

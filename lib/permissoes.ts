@@ -335,6 +335,7 @@ const ROTA_MODULO: Record<string, string> = {
   mapa: "equipes", // Operações › Mapa (posição dos técnicos): a página exige Equipes › Gerenciar
   tecnico: "ordens", // app do técnico (Meu dia)
   calendario: "calendario",
+  "linha-do-tempo": "calendario", // Operações › Linha do tempo: a OS no tempo, como a Agenda
   qrcodes: "qrcodes",
   orcamentos: "orcamentos",
   contratos: "contratos",

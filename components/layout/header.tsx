@@ -109,6 +109,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   pedidos: "Pedidos",
   orcamentos: "Orçamentos",
   calendario: "Agenda",
+  "linha-do-tempo": "Linha do tempo",
   atividades: "Atividades",
   prazos: "Prazos",
   etapas: "Etapas com prazo",
