@@ -29,12 +29,16 @@ import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendime
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
 import type { TomStatus } from "@/components/ui/status-pill";
 import { nomeComFormacao, registroRt } from "@/lib/rt/registro";
+import { itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
 
 type Data = Date | string;
 
 export interface ContratoParaVer {
   id: string; numero: string; status: string; tipo: string; periodicidade: string;
   valorMensal: number | null; valorTotal: number | null;
+  /** Contratos (itens, 15/12): os itens de serviço e o desconto (o valor da cobrança é derivado deles) */
+  itens?: { id: string; descricao: string; quantidade: number; valorUnitario: number; servico: { nome: string; codigo: string | null } | null }[];
+  descontoTipo?: "VALOR" | "PERCENTUAL" | null; desconto?: number | null;
   dataInicio: Data; dataFim: Data | null; criadoEm: Data;
   cliente: { id: string; nome: string; nomeFantasia: string | null; cpfCnpj: string | null };
   origemOrcamento: { id: string; codigo: string } | null;
@@ -176,6 +180,7 @@ function PainelContrato({ contrato: c, veClientes, diasAviso }: ContratoVisualiz
         ["Origem", c.origemOrcamento ? <Link href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>Proposta {c.origemOrcamento.codigo}</Link> : null],
         ["Cadastrado em", formatarData(c.criadoEm)],
       ]} />
+      <ItensDaVisualizacao c={c} />
       <Secao id="valores" titulo="Valores" icone={<DollarSign className="w-3.5 h-3.5" />} linhas={[
         ["Cobrança", LABELS_PERIODICIDADE[c.periodicidade] ?? c.periodicidade],
         [passoCobranca(c.periodicidade) > 1 ? "Valor da cobrança" : "Valor mensal", c.valorMensal != null ? formatarMoeda(c.valorMensal) : null],
@@ -285,7 +290,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
         ["Dia de faturamento", c.diaFaturamento ? `Dia ${c.diaFaturamento}` : "O dia de faturamento do cliente"],
         ["Vencimento", vencimento],
         ["Vencimento em dia não útil", c.ajusteFinsDeSemana ? LABELS_AJUSTE_FIM_SEMANA[c.ajusteFinsDeSemana] ?? c.ajusteFinsDeSemana : null],
-        ["Serviço da nota", c.servico ? `${c.servico.codigo ? `${c.servico.codigo} · ` : ""}${c.servico.nome}` : "Sem serviço padrão"],
+        ["Serviço da nota", c.servico ? `${c.servico.codigo ? `${c.servico.codigo} · ` : ""}${c.servico.nome}${(c.itens?.length ?? 0) > 1 ? " (e os dos outros itens)" : ""}` : "Sem serviço do catálogo nos itens"],
         ["Período na nota", c.nfseReferencia === "ANTERIOR" ? "Período anterior" : "Período corrente"],
         ["Serviços avulsos das OS", c.faturamentoAdicionais === "CONSOLIDADO" ? "Consolidados na fatura do mês" : "Faturas separadas"],
         ["Materiais usados nas OS", c.materiaisCampo ? ROTULO_MODO[c.materiaisCampo as ModoMateriaisCampo] ?? c.materiaisCampo : ROTULO_SEM_MODO],
@@ -407,6 +412,57 @@ function Linhas({ linhas }: { linhas: Linha[] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Os itens de serviço do contrato (como na venda recorrente): serviço, detalhe, quantidade, valor unitário e subtotal */
+function ItensDaVisualizacao({ c }: { c: ContratoParaVer }) {
+  const gravados = c.itens ?? [];
+  const linhas = itensDaCobranca({ ...c, servicoId: null, itens: gravados.map((i) => ({ ...i, servicoId: null })) });
+  const totais = totaisDoContrato(linhas, { tipo: c.descontoTipo ?? null, valor: c.desconto ?? null });
+  return (
+    <FormSection title="Itens" icon={<ClipboardList className="w-3.5 h-3.5" />}>
+      {linhas.length === 0 ? (
+        <p className="text-sm text-ink-muted" data-sem-itens>Sem itens: o contrato não gera cobrança.</p>
+      ) : (
+        <div className="space-y-3" data-itens-visualizacao>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-ink-muted border-b border-surface-border">
+                  <th className="py-2 pr-3 font-medium">Serviço</th>
+                  <th className="py-2 pr-3 font-medium">Detalhes</th>
+                  <th className="py-2 pr-3 font-medium text-right">Quantidade</th>
+                  <th className="py-2 pr-3 font-medium text-right">Valor unitário (R$)</th>
+                  <th className="py-2 font-medium text-right">Subtotal (R$)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhas.map((it, i) => {
+                  const sv = gravados[i]?.servico;
+                  return (
+                    <tr key={gravados[i]?.id ?? i} className="border-b border-surface-linha last:border-0" data-item-contrato>
+                      <td className="py-2 pr-3 text-ink">{sv ? `${sv.codigo ? `${sv.codigo} · ` : ""}${sv.nome}` : <span className="text-ink-muted">Sem serviço do catálogo</span>}</td>
+                      <td className="py-2 pr-3 text-ink break-words">{it.descricao}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{it.quantidade.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{formatarMoeda(it.valorUnitario)}</td>
+                      <td className="py-2 text-right tabular-nums">{formatarMoeda(subtotalDoItem(it))}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-end justify-end gap-3 text-right tabular-nums" data-total-itens-visualizacao>
+            <div><p className="text-[11px] text-ink-muted">Itens (R$)</p><p className="text-sm font-semibold">{formatarMoeda(totais.itens)}</p></div>
+            <span className="pb-0.5 text-ink-muted">−</span>
+            <div><p className="text-[11px] text-ink-muted">Desconto{c.descontoTipo === "PERCENTUAL" && c.desconto ? ` (${c.desconto.toLocaleString("pt-BR")}%)` : ""} (R$)</p><p className="text-sm font-semibold text-atrasado-texto">{formatarMoeda(totais.desconto)}</p></div>
+            <span className="pb-0.5 text-ink-muted">=</span>
+            <div><p className="text-[11px] text-ink-muted">Total líquido (R$)</p><p className="text-base font-bold">{formatarMoeda(totais.liquido)}</p></div>
+          </div>
+        </div>
+      )}
+    </FormSection>
   );
 }
 
