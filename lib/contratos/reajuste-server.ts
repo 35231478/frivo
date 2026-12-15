@@ -9,6 +9,8 @@
  * Depois, a sincronização do PR1 leva o valor novo às previsões que ainda são só previsão, da competência
  * corrente em diante. Não é retroativo e não mexe no que já virou cobrança (medição, boleto, recebimento).
  */
+import { itensDaCobranca, reajustarItens } from "@/lib/contratos/itens";
+import { gravarItensDoContrato, itensDoContrato } from "@/lib/contratos/itens-server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
@@ -122,14 +124,25 @@ export async function decidirReajuste(empresaId: string, contratoId: string, a: 
       throw new ErroReajuste(`O valor do contrato mudou (agora ${formatarMoeda(s.valorAtual)}). Atualize a tela e confira o reajuste.`);
     }
     const antes = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId } });
+    // Contratos (itens, 15/12): o valor é a soma dos itens − desconto — o percentual vai para cada item (e para o
+    // desconto em R$), e o valor novo é o que os itens somam (igual ao sugerido; a sobra de centavo vai num item)
+    const r = reajustarItens(
+      itensDaCobranca({ ...antes, itens: await itensDoContrato(tx, contratoId) }),
+      { tipo: antes.descontoTipo, valor: antes.desconto != null ? Number(antes.desconto) : null }, s.valorNovo,
+    );
+    const feitoS = { ...s, valorNovo: r.liquido };
     await tx.reajusteContrato.create({
       data: {
-        empresaId, contratoId, indice: "PERCENTUAL_FIXO", percentual: s.percentual, valorAnterior: s.valorAtual, valorNovo: s.valorNovo,
+        empresaId, contratoId, indice: "PERCENTUAL_FIXO", percentual: s.percentual, valorAnterior: s.valorAtual, valorNovo: feitoS.valorNovo,
         anoReferencia: s.aniversario.ano, mesReferencia: s.aniversario.mes, situacao: "APLICADO", usuarioId, data: agora,
       },
     });
-    await tx.contrato.update({ where: { id: contratoId }, data: { valorMensal: s.valorNovo, reajusteAdiadoAte: null } });
-    return { antes, s };
+    await gravarItensDoContrato(tx, contratoId, r.itens);
+    await tx.contrato.update({
+      where: { id: contratoId },
+      data: { valorMensal: feitoS.valorNovo, ...(r.desconto.tipo === "VALOR" ? { desconto: r.desconto.valor } : {}), reajusteAdiadoAte: null },
+    });
+    return { antes, s: feitoS };
   }).catch(duplicado);
 
   // As previsões que ainda são só previsão acompanham (da competência corrente em diante), com evento na linha do tempo

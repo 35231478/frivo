@@ -2151,6 +2151,11 @@ model Contrato {
   /// pendência "vincule o serviço" e retenções herdadas do cadastro do serviço). Opcional.
   servicoId            String?        @map("servico_id")
   servico              Servico?       @relation("ContratoServicoPadrao", fields: [servicoId], references: [id], onDelete: SetNull)
+  /// Contratos (itens, 15/12): o desconto do contrato sobre a soma dos itens — em R$ (VALOR) ou % (PERCENTUAL).
+  /// Nulo = sem desconto. O `valorMensal` é DERIVADO: soma dos itens − desconto (lib/contratos/itens.ts), gravado
+  /// pelo servidor a cada salvar para todo o resto (previsões, medição, reajuste, comissão) seguir lendo dele.
+  descontoTipo         TipoDesconto?  @map("desconto_tipo")
+  desconto             Decimal?       @db.Decimal(12, 2)
   dataInicio           DateTime       @map("data_inicio")
   dataFim              DateTime?      @map("data_fim")
   diaVencimento        Int?           @map("dia_vencimento")
@@ -2247,6 +2252,8 @@ model Contrato {
   tipoOsRecorrencia    TipoOs?                       @relation("ContratoTipoOsRecorrencia", fields: [tipoOsRecorrenciaId], references: [id])
   tecnicoRecorrencia   Tecnico?                      @relation("ContratoTecnicoRecorrencia", fields: [tecnicoRecorrenciaId], references: [id])
   unidades             ContratoUnidade[]
+  /// Contratos (itens, 15/12): os serviços cobrados a cada cobrança (serviço, quantidade, valor unitário)
+  itens                ContratoItem[]
   ordensServico        OrdemServico[]
   medicoes             Medicao[]
   relatorios           RelatorioOs[]
@@ -2274,6 +2281,27 @@ model Contrato {
   @@index([servicoId])
   @@index([empresaId, vendedorId])
   @@map("contratos")
+}
+
+/// Contratos (itens, 15/12): os itens de serviço do contrato, como na venda recorrente — cada cobrança sai com eles.
+/// O subtotal (quantidade × valor unitário) não é gravado: é sempre calculado. Ordem = a da tela.
+model ContratoItem {
+  id            String   @id @default(cuid())
+  contratoId    String   @map("contrato_id")
+  /// O serviço do catálogo (NFS-e e retenções). Apagar o serviço deixa o item sem ele (a descrição fica)
+  servicoId     String?  @map("servico_id")
+  descricao     String
+  quantidade    Decimal  @default(1) @db.Decimal(10, 2)
+  valorUnitario Decimal  @map("valor_unitario") @db.Decimal(12, 2)
+  ordem         Int      @default(0)
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  servico  Servico? @relation(fields: [servicoId], references: [id], onDelete: SetNull)
+
+  @@index([contratoId])
+  @@index([servicoId])
+  @@map("contrato_itens")
 }
 
 // Configuração de recorrência de OS por local coberto do contrato
@@ -2486,6 +2514,7 @@ model Servico {
   medicaoItens    MedicaoItem[]
   tabelaItens     TabelaPrecoItem[]
   contratosPadrao Contrato[]         @relation("ContratoServicoPadrao")
+  contratoItens   ContratoItem[]
 
   notasFiscaisItens NotaFiscalItem[]
   osItens           OsItemOrcamento[]

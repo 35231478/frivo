@@ -166,13 +166,15 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     } finally { PARAMS.valor = ""; }
   });
 
-  it("os cartões de resumo viram contadores na faixa: Ativos sempre, Vencendo e Vencidos só com contagem; o clique liga o status", async () => {
+  it("item 4: os cartões do alto (Encerrados, Vencidos, Próximos do término, Ativos, Todos) com quantidade e R$; o clique liga o status", async () => {
     await abrirLista(permissoesTotais());
-    expect($$("[data-contador]").map((c) => c.getAttribute("data-contador"))).toContain("ativos");
-    expect($("[data-contador='vencidos']")).toBeNull();
-    const ativos = $$("[data-contador='ativos']").find((c) => c.closest("[data-tabela-pro]"))!;
-    expect(txt(ativos)).toContain("Ativos · R$");
-    expect(ativos.getAttribute("title")).toContain("por ano");
+    expect($$("[data-card]").map((c) => c.getAttribute("data-card"))).toEqual(["encerrados", "vencidos", "vencendo", "ativos", "todos"]);
+    const ativos = $("[data-card='ativos']")!;
+    expect(txt(ativos)).toContain("Ativos (R$/mês)");
+    expect(txt(ativos)).toContain("1.200,00");
+    expect(txt(ativos)).toContain("1 contrato");
+    // sem status na URL, o marcado é Todos
+    expect($("[data-card='todos']")!.getAttribute("aria-pressed")).toBe("true");
     nav.replace.mockClear();
     await clicar(ativos);
     expect(String(nav.replace.mock.calls[0][0])).toContain("status=ATIVOS");
@@ -185,7 +187,6 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect($("[data-contrato='ct1']")).toBeTruthy();
 
     const faixa = txt($("[data-colunas-menu]")!.closest("div")!.parentElement);
-    expect(faixa).toContain("Ativos");
     expect(faixa).toContain("1 filtrado");
     expect(faixa).toContain("/mês");
     expect(faixa).toContain("/ano");
@@ -343,7 +344,9 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
     expect($("[data-status-contrato='ATIVO']")).toBeTruthy();
     expect($("[data-somente-leitura]")).toBeNull();
     expect($("fieldset[disabled]")).toBeNull();
-    expect($<HTMLInputElement>("[data-valor-cobranca]")!.value).toBe("1200");
+    // Contratos (itens, 15/12): o valor da cobrança é derivado dos itens (só leitura); o contrato de antes abre com o item único
+    expect($("[data-valor-cobranca]")!.textContent!.replace(/\u00a0/g, " ")).toBe("R$ 1.200,00");
+    expect($$("[data-itens-contrato] [data-item-linha]")).toHaveLength(1);
     // Cancelar volta para a visualização do contrato
     expect($("[data-cancelar-contrato]")?.getAttribute("href")).toBe("/contratos/ct1");
   });

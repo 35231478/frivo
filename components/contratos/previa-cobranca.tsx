@@ -52,12 +52,12 @@ export function PreviaCobrancaContrato({ servicoId, valor, clienteId, unidadeIds
     return (
       <div data-sem-servico className="flex items-start gap-2 rounded-lg border border-atencao/20 bg-atencao-claro px-3 py-2 text-xs text-atencao-texto">
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <span>Sem serviço padrão, a nota da mensalidade fica pendente até alguém escolher o serviço.</span>
-        <Dica rotulo="Serviço padrão" lado="esquerda" texto="Escolha o serviço do catálogo que vai na nota da mensalidade. Com ele, a NFS-e do contrato sai sem pendência e as retenções vêm do cadastro do serviço. É isso que libera a emissão automática." />
+        <span>Sem serviço do catálogo nos itens, a nota da cobrança fica pendente até alguém escolher o serviço.</span>
+        <Dica rotulo="Serviço padrão" lado="esquerda" texto="Escolha nos itens o serviço do catálogo que vai na nota. Com ele, a NFS-e do contrato sai sem pendência e as retenções vêm do cadastro do serviço. É isso que libera a emissão automática." />
       </div>
     );
   }
-  if (!temValor) return <p data-previa-sem-valor className="text-xs text-ink-muted">Informe o valor mensal para ver quanto entra de fato.</p>;
+  if (!temValor) return <p data-previa-sem-valor className="text-xs text-ink-muted">Informe os itens para ver quanto entra de fato.</p>;
   if (erro) return <p data-previa-erro className="text-xs text-atrasado-texto">{erro}</p>;
   if (!previa) return <p className="text-xs text-ink-muted">Calculando…</p>;
 

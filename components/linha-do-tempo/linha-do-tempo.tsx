@@ -1,0 +1,412 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Filter, GanttChartSquare, Minus, Plus, RefreshCw, TriangleAlert } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { Dica } from "@/components/ui/dica";
+import { InputData } from "@/components/ui/input-data";
+import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { toast } from "@/components/ui/avisos";
+import { instanteBR } from "@/lib/fuso";
+import { rotuloDaOs } from "@/lib/os/rotulo";
+import { ROTULO_SITUACAO, SITUACOES, estiloSituacao, type Situacao } from "@/lib/operacao/situacao";
+import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
+import {
+  NIVEIS_ZOOM, conflitosNoHorario, encaixar, faixaDeHoras, faixasDaLinha, horaDe, intervaloDaBarra, intervaloDoDeslocamento,
+  minutosNoDia, somarDia, textoDoConflito, type Intervalo, type VisitaMarcada,
+} from "@/lib/linha-do-tempo/regras";
+
+/** A linha das atividades ainda sem quem execute */
+const SEM_TECNICO = "__sem_tecnico__";
+const ALTURA_FAIXA = 34;
+const CHAVE_PREFS = "frivo:linha-do-tempo:prefs";
+const INTERVALO_ATUALIZAR_MS = 60_000;
+
+const AJUDA = "Uma linha por técnico, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Clique para abrir a OS. Arraste para outro horário ou outro técnico: o sistema pede confirmação e confere a competência e o conflito de horário.";
+
+interface Props {
+  dia: string;
+  hoje: string;
+  agoraIso: string;
+  atividades: AtividadeDoDia[];
+  tecnicos: TecnicoDaOperacao[];
+  equipes: EquipeDaOperacao[];
+  tiposOs: { id: string; nome: string }[];
+  podeMover: boolean;
+  podeCriar: boolean;
+}
+
+interface Filtros { tecnico: string; equipe: string; tipo: string; situacao: string }
+const SEM_FILTRO: Filtros = { tecnico: "", equipe: "", tipo: "", situacao: "" };
+
+/** O arrasto em andamento: a barra, a linha de origem, onde está agora e o deslocamento do ponteiro dentro dela */
+interface Arrasto { atividade: AtividadeDoDia; de: string; para: string; ini: number; offsetPx: number; x0: number; y0: number; movendo: boolean }
+/** O que a confirmação mostra */
+interface Pedido { atividade: AtividadeDoDia; de: string; para: string; ini: number; conflitos: string[]; erro: string; forcar: boolean }
+
+function dataBR(dia: string) {
+  const [a, m, d] = dia.split("-");
+  return `${d}/${m}/${a}`;
+}
+const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+function diaDaSemana(dia: string) {
+  const [a, m, d] = dia.split("-").map(Number);
+  const nome = DIAS[new Date(Date.UTC(a, m - 1, d)).getUTCDay()];
+  return nome[0].toUpperCase() + nome.slice(1);
+}
+
+/**
+ * OPERAÇÕES › LINHA DO TEMPO (padrão Field Control). Recebe o dia pronto do servidor; o filtro é na tela (nada é
+ * buscado de novo), a data e o "Atualizar" buscam de novo. Técnico sem atividade também tem a linha dele.
+ */
+export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipes, tiposOs, podeMover, podeCriar }: Props) {
+  const router = useRouter();
+  const [atualizando, iniciar] = useTransition();
+  const [agora, setAgora] = useState(() => new Date(agoraIso));
+  const [zoom, setZoom] = useState(0);
+  const [arrastar, setArrastar] = useState(true);
+  const [periodico, setPeriodico] = useState(false);
+  const [filtros, setFiltros] = useState<Filtros>(SEM_FILTRO);
+  const [verFiltros, setVerFiltros] = useState(false);
+  const [arrasto, setArrasto] = useState<Arrasto | null>(null);
+  const [pedido, setPedido] = useState<Pedido | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const trilhaRef = useRef<HTMLDivElement>(null);
+
+  // As preferências da tela (arrastar, atualizar sozinho, zoom) ficam neste navegador
+  useEffect(() => {
+    try {
+      const p = JSON.parse(window.localStorage.getItem(CHAVE_PREFS) ?? "{}");
+      if (typeof p.arrastar === "boolean") setArrastar(p.arrastar);
+      if (typeof p.periodico === "boolean") setPeriodico(p.periodico);
+      if (Number.isInteger(p.zoom) && p.zoom >= 0 && p.zoom < NIVEIS_ZOOM.length) setZoom(p.zoom);
+    } catch { /* modo privado */ }
+  }, []);
+  const lembrar = (p: Partial<{ arrastar: boolean; periodico: boolean; zoom: number }>) => {
+    try { window.localStorage.setItem(CHAVE_PREFS, JSON.stringify({ arrastar, periodico, zoom, ...p })); } catch { /* modo privado */ }
+  };
+
+  const atualizar = useCallback(() => iniciar(() => { setAgora(new Date()); router.refresh(); }), [router]);
+  useEffect(() => { setAgora(new Date(agoraIso)); }, [agoraIso]);
+  // O "agora" anda (a linha vermelha e a barra que ainda corre); com "Atualizar periodicamente", busca de novo
+  useEffect(() => {
+    const relogio = setInterval(() => setAgora(new Date()), 30_000);
+    const busca = periodico ? setInterval(() => { if (document.visibilityState === "visible") atualizar(); }, INTERVALO_ATUALIZAR_MS) : null;
+    return () => { clearInterval(relogio); if (busca) clearInterval(busca); };
+  }, [periodico, atualizar]);
+
+  const podeArrastar = podeMover && arrastar;
+
+  // As atividades que passam no filtro de tipo e de situação
+  const visiveis = useMemo(() => atividades.filter((a) =>
+    (!filtros.tipo || a.tipoOs?.id === filtros.tipo) && (!filtros.situacao || a.situacao === filtros.situacao)), [atividades, filtros.tipo, filtros.situacao]);
+
+  // As linhas: os técnicos (todos, com ou sem atividade) que passam no filtro de técnico e de equipe; a linha
+  // "Sem técnico" só quando há atividade sem ninguém e nenhum desses dois filtros
+  const linhas = useMemo(() => {
+    const lista: { id: string; nome: string; foto: string | null }[] = tecnicos
+      .filter((t) => (!filtros.tecnico || t.id === filtros.tecnico) && (!filtros.equipe || t.equipeIds.includes(filtros.equipe)))
+      .map((t) => ({ id: t.id, nome: t.nome, foto: t.foto }));
+    const semNinguem = visiveis.some((a) => a.tecnicoIds.length === 0);
+    if (semNinguem && !filtros.tecnico && !filtros.equipe) lista.unshift({ id: SEM_TECNICO, nome: "Sem técnico", foto: null });
+    return lista;
+  }, [tecnicos, visiveis, filtros.tecnico, filtros.equipe]);
+
+  const daLinha = useCallback((linha: string) => visiveis.filter((a) => (linha === SEM_TECNICO ? a.tecnicoIds.length === 0 : a.tecnicoIds.includes(linha))), [visiveis]);
+
+  // O eixo cabe todas as barras do dia (não só as filtradas: o eixo não pula ao filtrar)
+  const faixa = useMemo(() => {
+    const ints: Intervalo[] = [];
+    for (const a of atividades) {
+      const b = intervaloDaBarra(a, dia, agora); if (b) ints.push(b);
+      const d = intervaloDoDeslocamento(a, dia, agora); if (d) ints.push(d);
+    }
+    return faixaDeHoras(ints, dia, agora);
+  }, [atividades, dia, agora]);
+  const totalMin = (faixa.ate - faixa.de) * 60;
+  const pct = (min: number) => `${((min - faixa.de * 60) / totalMin) * 100}%`;
+  const larg = (i: Intervalo) => `${((i.fim - i.ini) / totalMin) * 100}%`;
+  const horas = Array.from({ length: faixa.ate - faixa.de + 1 }, (_, i) => faixa.de + i);
+  const minutosAgora = dia === hoje ? minutosNoDia(agora, dia) : null;
+
+  /** Minutos do dia na posição x da tela (a trilha de todas as linhas tem o mesmo começo e a mesma largura) */
+  const minutoEm = (clientX: number) => {
+    const r = trilhaRef.current?.getBoundingClientRect();
+    if (!r || !r.width) return faixa.de * 60;
+    return faixa.de * 60 + ((clientX - r.left) / r.width) * totalMin;
+  };
+
+  function aoApertar(e: React.PointerEvent, a: AtividadeDoDia, linha: string, iniAtual: number | null) {
+    if (e.button !== 0) return;
+    const alvo = e.currentTarget as HTMLElement;
+    const offsetPx = iniAtual == null ? 0 : e.clientX - alvo.getBoundingClientRect().left;
+    if (podeArrastar && a.movel) alvo.setPointerCapture?.(e.pointerId);
+    setArrasto({ atividade: a, de: linha, para: linha, ini: iniAtual ?? encaixar(minutoEm(e.clientX)), offsetPx, x0: e.clientX, y0: e.clientY, movendo: false });
+  }
+  function aoMover(e: React.PointerEvent) {
+    if (!arrasto || !podeArrastar || !arrasto.atividade.movel) return;
+    const andou = Math.abs(e.clientX - arrasto.x0) + Math.abs(e.clientY - arrasto.y0) > 5;
+    if (!arrasto.movendo && !andou) return;
+    const sob = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-linha-tecnico]");
+    const para = sob?.dataset.linhaTecnico ?? arrasto.para;
+    setArrasto({ ...arrasto, movendo: true, para, ini: encaixar(minutoEm(e.clientX - arrasto.offsetPx)) });
+  }
+  function aoSoltar(e: React.PointerEvent) {
+    const a = arrasto;
+    setArrasto(null);
+    if (!a) return;
+    (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+    // Clique (sem arrastar): abre a OS
+    if (!a.movendo) { if (Math.abs(e.clientX - a.x0) + Math.abs(e.clientY - a.y0) <= 5) router.push(`/ordens/${a.atividade.osId}`); return; }
+    if (a.para === SEM_TECNICO) { toast("Solte a atividade na linha de um técnico.", "erro"); return; }
+    const iniAntes = a.atividade.inicio && !a.atividade.semHorario ? minutosNoDia(a.atividade.inicio, dia) : null;
+    if (a.para === a.de && a.ini === iniAntes) return;
+    setPedido({ atividade: a.atividade, de: a.de, para: a.para, ini: a.ini, conflitos: conflitosNaTela(a.atividade, a.para, a.ini), erro: "", forcar: false });
+  }
+
+  /** O conflito que a tela já enxerga (o servidor confere de novo, com todas as visitas do técnico) */
+  function conflitosNaTela(a: AtividadeDoDia, para: string, ini: number): string[] {
+    const outras: VisitaMarcada[] = atividades
+      .filter((o) => o.id !== a.id && o.tecnicoIds.includes(para) && o.inicio && !o.semHorario && o.situacao !== "CANCELADA")
+      .map((o) => ({ id: o.id, inicioMin: minutosNoDia(o.inicio!, dia), duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.numero) }));
+    return conflitosNoHorario(outras, ini, a.duracaoMin).map(textoDoConflito);
+  }
+
+  async function confirmar() {
+    if (!pedido) return;
+    setEnviando(true);
+    try {
+      const r = await fetch("/api/linha-do-tempo/mover", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          atividadeId: pedido.atividade.id, de: pedido.de === SEM_TECNICO ? null : pedido.de, para: pedido.para,
+          dia, hora: horaDe(pedido.ini), confirmarConflito: pedido.forcar || pedido.conflitos.length > 0,
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 409 && Array.isArray(d.conflitos)) { setPedido({ ...pedido, conflitos: d.conflitos, forcar: true, erro: "" }); return; }
+      if (!r.ok) { setPedido({ ...pedido, erro: typeof d.erro === "string" ? d.erro : "Não foi possível mover a atividade." }); return; }
+      toast(`${rotuloDaOs(pedido.atividade.numero)} movida para ${horaDe(pedido.ini)}.`);
+      setPedido(null);
+      atualizar();
+    } catch {
+      setPedido({ ...pedido, erro: "Sem conexão. Tente de novo." });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const nomeDaLinha = (id: string) => (id === SEM_TECNICO ? "Sem técnico" : tecnicos.find((t) => t.id === id)?.nome ?? "—");
+  const filtrosAtivos = Object.values(filtros).filter(Boolean).length;
+  const novaOs = (tecnicoId?: string, hora = 8) => {
+    const [a, m, d] = dia.split("-").map(Number);
+    const p = new URLSearchParams({ agendarPara: instanteBR(a, m - 1, d, hora, 0).toISOString() });
+    if (tecnicoId && tecnicoId !== SEM_TECNICO) p.set("tecnicoId", tecnicoId);
+    return `/ordens/nova?${p}`;
+  };
+  const trocarZoom = (delta: number) => setZoom((z) => { const n = Math.min(NIVEIS_ZOOM.length - 1, Math.max(0, z + delta)); lembrar({ zoom: n }); return n; });
+
+  return (
+    <div className="card overflow-visible -mt-2 sm:-mt-3" data-linha-do-tempo data-dia={dia}>
+      {/* Barra: título · dia · ferramentas */}
+      <div className="px-3 py-2 sm:px-4 border-b border-surface-border flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <GanttChartSquare className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
+          <h1 className="page-title text-lg sm:text-xl flex items-center gap-1.5">Linha do tempo <Dica texto={AJUDA} rotulo="Linha do tempo" lado="direita" /></h1>
+        </div>
+        <div className="flex items-center gap-2 sm:pl-3 sm:border-l sm:border-surface-border">
+          <Link href={`?dia=${somarDia(dia, -1)}`} aria-label="Dia anterior" title="Dia anterior" className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-anterior><ChevronLeft className="w-4 h-4" aria-hidden /></Link>
+          <InputData value={dia} aria-label="Dia" className="w-36" onChange={(iso) => { if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) router.push(`?dia=${iso}`); }} />
+          <Link href={`?dia=${somarDia(dia, 1)}`} aria-label="Próximo dia" title="Próximo dia" className="p-1.5 rounded-lg border border-surface-border hover:bg-surface-alt" data-dia-seguinte><ChevronRight className="w-4 h-4" aria-hidden /></Link>
+          <Link href={`?dia=${hoje}`} className="inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50" data-hoje>Hoje</Link>
+          <span className="hidden lg:inline text-sm text-ink-muted" data-dia-semana>{diaDaSemana(dia)}</span>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="flex items-center rounded-lg border border-surface-border" role="group" aria-label="Zoom">
+            <button type="button" className="p-1.5 hover:bg-surface-alt disabled:opacity-40" onClick={() => trocarZoom(-1)} disabled={zoom === 0} aria-label="Diminuir zoom" data-zoom-menos><Minus className="w-4 h-4" aria-hidden /></button>
+            <span className="px-2 text-xs tabular-nums text-ink-muted" data-zoom>{zoom + 1}</span>
+            <button type="button" className="p-1.5 hover:bg-surface-alt disabled:opacity-40" onClick={() => trocarZoom(1)} disabled={zoom === NIVEIS_ZOOM.length - 1} aria-label="Aumentar zoom" data-zoom-mais><Plus className="w-4 h-4" aria-hidden /></button>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} data-abrir-filtros>
+            <Filter className="w-4 h-4" /> Filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
+          </Button>
+          <Button variant="outline" size="sm" onClick={atualizar} disabled={atualizando} aria-busy={atualizando} aria-label="Atualizar" title="Atualizar" data-atualizar>
+            <RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} />
+          </Button>
+          {podeCriar && (
+            <Link href={novaOs()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-500 text-white text-sm font-semibold whitespace-nowrap hover:bg-primary-600" data-nova-os>
+              <Plus className="w-4 h-4" aria-hidden /> Nova OS
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* Opções e filtros */}
+      <div className="px-3 sm:px-4 py-2 border-b border-surface-border flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        {podeMover && (
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" checked={arrastar} onChange={(e) => { setArrastar(e.target.checked); lembrar({ arrastar: e.target.checked }); }} data-permitir-arrastar /> Permitir arrastar atividades
+          </label>
+        )}
+        <label className="inline-flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" checked={periodico} onChange={(e) => { setPeriodico(e.target.checked); lembrar({ periodico: e.target.checked }); }} data-atualizar-periodico /> Atualizar a cada minuto
+        </label>
+        <span className="ml-auto text-xs text-ink-muted" data-total-atividades>{visiveis.length} {visiveis.length === 1 ? "atividade" : "atividades"} em {dataBR(dia)}</span>
+      </div>
+      {verFiltros && (
+        <div className="px-3 sm:px-4 py-2 border-b border-surface-border flex flex-wrap items-center gap-2" data-filtros>
+          <FiltroSelect rotulo="Técnico" valor={filtros.tecnico} onChange={(v) => setFiltros((f) => ({ ...f, tecnico: v }))} opcoes={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} />
+          <FiltroSelect rotulo="Equipe" valor={filtros.equipe} onChange={(v) => setFiltros((f) => ({ ...f, equipe: v }))} opcoes={equipes.map((e) => ({ value: e.id, label: e.nome }))} />
+          <FiltroSelect rotulo="Tipo de OS" valor={filtros.tipo} onChange={(v) => setFiltros((f) => ({ ...f, tipo: v }))} opcoes={tiposOs.map((t) => ({ value: t.id, label: t.nome }))} />
+          <FiltroSelect rotulo="Situação" valor={filtros.situacao} onChange={(v) => setFiltros((f) => ({ ...f, situacao: v }))} opcoes={SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }))} />
+          {filtrosAtivos > 0 && <button type="button" className="text-sm font-semibold text-acento-hover hover:underline" onClick={() => setFiltros(SEM_FILTRO)} data-limpar-filtros>Limpar filtros</button>}
+        </div>
+      )}
+
+      {/* A grade: a coluna dos técnicos fica parada; as horas rolam de lado com zoom */}
+      <div className="overflow-x-auto overscroll-x-contain" data-grade>
+        <div className="grid grid-cols-[9rem_minmax(0,1fr)] sm:grid-cols-[13rem_minmax(0,1fr)] min-w-[48rem] lg:min-w-full" style={{ width: `${NIVEIS_ZOOM[zoom] * 100}%` }}
+          onPointerMove={aoMover} onPointerUp={aoSoltar} onPointerCancel={() => setArrasto(null)}>
+          {/* Cabeçalho das horas */}
+          <div className="sticky left-0 z-20 bg-surface-alt border-b border-r border-surface-border px-3 py-1.5 text-xs font-semibold text-ink-muted uppercase tracking-wider flex items-end">Técnico</div>
+          <div ref={trilhaRef} className="relative h-9 bg-surface-alt border-b border-surface-border" data-eixo>
+            <span className="absolute top-0.5 left-1/2 -translate-x-1/2 text-[11px] text-ink-muted">{dataBR(dia)}</span>
+            {horas.map((h) => (
+              <span key={h} className={cn("absolute bottom-1 text-xs text-ink-muted tabular-nums", h === faixa.ate ? "-translate-x-full pr-1" : "-translate-x-1/2")} style={{ left: pct(h * 60) }}>{h === faixa.de ? "" : h}</span>
+            ))}
+          </div>
+
+          {linhas.length === 0 && (
+            <div className="col-span-2 px-4 py-8 text-center text-sm text-ink-muted" data-sem-linhas>Nenhum técnico com este filtro.</div>
+          )}
+          {linhas.map((l) => {
+            const doTecnico = daLinha(l.id);
+            const comHora = doTecnico.map((a) => ({ a, i: intervaloDaBarra(a, dia, agora) })).filter((x): x is { a: AtividadeDoDia; i: Intervalo } => !!x.i);
+            const semHora = doTecnico.filter((a) => !intervaloDaBarra(a, dia, agora));
+            const { faixa: faixaDe, total } = faixasDaLinha(comHora.map(({ a, i }) => ({ id: a.id, ini: Math.min(i.ini, intervaloDoDeslocamento(a, dia, agora)?.ini ?? i.ini), fim: i.fim })));
+            const fantasma = arrasto?.movendo && arrasto.para === l.id ? arrasto : null;
+            return (
+              <div key={l.id} className="contents" data-linha={l.id}>
+                <div className="group sticky left-0 z-10 bg-white border-b border-r border-surface-border px-3 py-1.5 flex items-center gap-2 min-w-0" style={{ minHeight: total * ALTURA_FAIXA + 10 }}>
+                  {l.id === SEM_TECNICO
+                    ? <span className="w-7 h-7 rounded-full border border-dashed border-ink-subtle shrink-0" aria-hidden />
+                    : <AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={28} />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm text-ink truncate" title={l.nome} data-nome-tecnico>{l.nome}</span>
+                    {semHora.length > 0 && (
+                      <span className="flex flex-wrap gap-1 mt-0.5" data-sem-horario>
+                        {semHora.map((a) => (
+                          <button key={a.id} type="button" title={`${rotuloDaOs(a.numero)} · ${a.cliente} · sem horário`}
+                            className={cn("max-w-[9rem] truncate rounded px-1.5 text-[11px] leading-5 touch-none", podeArrastar && a.movel ? "cursor-grab" : "cursor-pointer")}
+                            style={estiloSituacao(a.situacao)} data-atividade={a.id} data-sem-hora
+                            onPointerDown={(e) => aoApertar(e, a, l.id, null)}>
+                            {a.cliente}
+                          </button>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                  {podeCriar && (
+                    <Link href={novaOs(l.id)} aria-label={`Nova OS para ${l.nome}`} title={`Nova OS para ${l.nome}`}
+                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded hover:bg-surface-alt text-ink-muted" data-nova-os-tecnico={l.id}>
+                      <Plus className="w-4 h-4" aria-hidden />
+                    </Link>
+                  )}
+                </div>
+                <div className={cn("relative border-b border-surface-border", fantasma && "bg-acento-claro/60")} data-linha-tecnico={l.id} style={{ minHeight: total * ALTURA_FAIXA + 10 }}>
+                  {horas.map((h) => <span key={h} className="absolute inset-y-0 border-l border-surface-border/70" style={{ left: pct(h * 60) }} aria-hidden />)}
+                  {minutosAgora != null && <span className="absolute inset-y-0 border-l-2 border-atrasado/70 z-[1]" style={{ left: pct(minutosAgora) }} aria-hidden data-agora />}
+                  {comHora.map(({ a, i }) => {
+                    const top = 5 + (faixaDe.get(a.id) ?? 0) * ALTURA_FAIXA;
+                    const desloc = intervaloDoDeslocamento(a, dia, agora);
+                    const arrastandoEsta = arrasto?.movendo && arrasto.atividade.id === a.id && arrasto.de === l.id;
+                    return (
+                      <div key={a.id}>
+                        {desloc && (
+                          <span className="absolute h-3 rounded-sm bg-surface-border" style={{ left: pct(desloc.ini), width: larg(desloc), top: top + 10 }}
+                            title={`Deslocamento ${horaDe(Math.round(desloc.ini))}–${a.deslocamento?.ate ? horaDe(Math.round(desloc.fim)) : "agora"}`} data-deslocamento={a.id} />
+                        )}
+                        <button type="button"
+                          className={cn("absolute h-7 rounded px-1.5 text-xs font-medium text-left truncate shadow-sm touch-none z-[2] focus-visible:ring-2 focus-visible:ring-acento",
+                            podeArrastar && a.movel ? "cursor-grab" : "cursor-pointer", arrastandoEsta && "opacity-40", a.situacao === "CANCELADA" && "line-through")}
+                          style={{ left: pct(i.ini), width: `max(${larg(i)}, 1.75rem)`, top, ...estiloSituacao(a.situacao) }}
+                          title={`${rotuloDaOs(a.numero)} · ${a.cliente}\n${a.titulo}${a.tipoOs ? ` · ${a.tipoOs.nome}` : ""}\n${ROTULO_SITUACAO[a.situacao]} · ${horaDe(Math.round(i.ini))}–${horaDe(Math.round(i.fim))}`}
+                          aria-label={`${rotuloDaOs(a.numero)}, ${a.cliente}, ${ROTULO_SITUACAO[a.situacao]}, ${horaDe(Math.round(i.ini))}`}
+                          data-atividade={a.id} data-situacao={a.situacao} data-movel={a.movel ? "" : undefined}
+                          onPointerDown={(e) => aoApertar(e, a, l.id, i.ini)}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); router.push(`/ordens/${a.osId}`); } }}>
+                          {a.cliente}
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {fantasma && (() => {
+                    const dur = fantasma.atividade.duracaoMin && fantasma.atividade.duracaoMin > 0 ? fantasma.atividade.duracaoMin : 60;
+                    return (
+                      <span className="absolute h-7 rounded border-2 border-dashed border-acento bg-white/80 text-xs font-semibold text-acento-hover px-1.5 flex items-center z-[3] pointer-events-none whitespace-nowrap"
+                        style={{ left: pct(fantasma.ini), width: `max(${larg({ ini: fantasma.ini, fim: fantasma.ini + dur })}, 3.5rem)`, top: 5 }} data-fantasma>
+                        {horaDe(fantasma.ini)}
+                      </span>
+                    );
+                  })()}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Legenda: as mesmas cores do Mapa */}
+      <div className="px-3 sm:px-4 py-2 border-t border-surface-border flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted" data-legenda-situacoes>
+        {SITUACOES.map((s) => (
+          <span key={s} className="inline-flex items-center gap-1.5"><span className="w-3.5 h-3 rounded-sm" style={estiloSituacao(s)} aria-hidden />{ROTULO_SITUACAO[s]}</span>
+        ))}
+        <span className="inline-flex items-center gap-1.5"><span className="w-5 h-2 rounded-sm bg-surface-border" aria-hidden />Deslocamento</span>
+      </div>
+
+      <Modal aberto={!!pedido} onFechar={() => !enviando && setPedido(null)} titulo="Mover atividade" tamanho="sm">
+        {pedido && (
+          <div className="space-y-3 text-sm" data-confirmar-mover>
+            <p className="font-semibold text-ink">{rotuloDaOs(pedido.atividade.numero)} · {pedido.atividade.cliente}</p>
+            <dl className="grid grid-cols-[5rem_1fr] gap-y-1">
+              <dt className="text-ink-muted">De</dt>
+              <dd data-mover-de>{nomeDaLinha(pedido.de)}{pedido.atividade.inicio && !pedido.atividade.semHorario ? `, ${horaDe(minutosNoDia(pedido.atividade.inicio, dia))}` : ", sem horário"}</dd>
+              <dt className="text-ink-muted">Para</dt>
+              <dd className="font-semibold text-ink" data-mover-para>{nomeDaLinha(pedido.para)}, {horaDe(pedido.ini)} de {dataBR(dia)}</dd>
+            </dl>
+            {pedido.para !== pedido.de && pedido.atividade.tipoOs && (
+              <p className="text-xs text-ink-muted">A competência em {pedido.atividade.tipoOs.nome} é conferida ao mover.</p>
+            )}
+            {pedido.conflitos.length > 0 && (
+              <p className="flex items-start gap-2 rounded-lg bg-atencao-claro text-atencao-texto px-3 py-2" data-conflito>
+                <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+                <span>Conflito de horário com {pedido.conflitos.join(", ")}.</span>
+              </p>
+            )}
+            {pedido.erro && <p className="rounded-lg bg-atrasado-claro text-atrasado-texto px-3 py-2" role="alert" data-erro-mover>{pedido.erro}</p>}
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="outline" size="sm" onClick={() => setPedido(null)} disabled={enviando}>Cancelar</Button>
+              <Button size="sm" onClick={confirmar} disabled={enviando} data-confirmar>
+                {enviando ? "Movendo…" : pedido.conflitos.length ? "Mover mesmo assim" : "Mover"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function FiltroSelect({ rotulo, valor, onChange, opcoes }: { rotulo: string; valor: string; onChange: (v: string) => void; opcoes: { value: string; label: string }[] }) {
+  return (
+    <select aria-label={rotulo} value={valor} onChange={(e) => onChange(e.target.value)} data-filtro={rotulo}
+      className={cn("h-8 rounded-lg border border-surface-border bg-white px-2 text-sm max-w-[13rem]", valor ? "text-ink font-medium" : "text-ink-muted")}>
+      <option value="">{rotulo}</option>
+      {opcoes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  );
+}

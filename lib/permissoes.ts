@@ -100,7 +100,7 @@ export const SECOES: SecaoDef[] = [
       // "visualizar": entra quem trata algum tipo e vê só os tipos que trata (podeEntrarNoModulo). Perfil gravado antes
       // não as tem (nenhum UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem
       // sempre; o perfil Supervisor novo nasce com as quatro. Sem ninguém com a permissão, o tipo cai no administrador.
-      { id: "ocorrencias", label: "Ocorrências", icone: "AlertTriangle", acoes: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] },
+      { id: "ocorrencias", label: "Pendências técnicas", icone: "AlertTriangle", acoes: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] },
       // RETORNO PROGRAMADO (09/12): ver as próximas manutenções (ficha do cliente, Pendências, Retornos previstos) e
       // gerenciar (combinar, editar, excluir, confirmar, adiar, desistir). Perfil gravado antes não a tem (nenhum UPDATE
       // em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre; o Gestor novo nasce com as duas.
@@ -335,6 +335,7 @@ const ROTA_MODULO: Record<string, string> = {
   mapa: "equipes", // Operações › Mapa (posição dos técnicos): a página exige Equipes › Gerenciar
   tecnico: "ordens", // app do técnico (Meu dia)
   calendario: "calendario",
+  "linha-do-tempo": "calendario", // Operações › Linha do tempo: a OS no tempo, como a Agenda
   qrcodes: "qrcodes",
   orcamentos: "orcamentos",
   contratos: "contratos",

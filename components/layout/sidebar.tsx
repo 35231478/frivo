@@ -15,7 +15,7 @@ import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
 import { Stamp, AlertTriangle,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
-  Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, QrCode, MapPinned,
+  Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
@@ -84,6 +84,8 @@ const OPERACIONAL: Secao[] = [
           // CHAT-1: o chat interno com o campo, uma conversa por OS (lib/chat)
           { href: "/conversas", icone: MessageCircle, label: "Conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
           { href: "/calendario", icone: CalendarDays, label: "Agenda" },
+          // Linha do tempo (padrão Field): uma linha por técnico, as horas do dia no eixo. A permissão e o módulo da Agenda
+          { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar" },
           // Projetos / obras (O-1): a obra com etapas e OS geradas; módulo desligável e permissão própria
           { href: "/projetos", icone: Building2, label: "Obras" },
           // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
@@ -91,7 +93,7 @@ const OPERACIONAL: Secao[] = [
           // A17: a conferência do material do campo das OS concluídas; some com a configuração desligada (rotaDesligada)
           { href: "/ordens/conferir-materiais", icone: PackageCheck, label: "Conferir materiais", modulo: "ordens", acao: "conferirMateriais" },
           // A34: equipamentos parados e em atenção, reclamações e impedimentos (quem trata algum tipo); some desligado
-          { href: "/ocorrencias", icone: AlertTriangle, label: "Ocorrências", qualquer: [["ocorrencias", "tratarParado"], ["ocorrencias", "tratarAtencao"], ["ocorrencias", "tratarReclamacao"], ["ocorrencias", "tratarImpedimento"]] },
+          { href: "/ocorrencias", icone: AlertTriangle, label: "Pendências técnicas", qualquer: [["ocorrencias", "tratarParado"], ["ocorrencias", "tratarAtencao"], ["ocorrencias", "tratarReclamacao"], ["ocorrencias", "tratarImpedimento"]] },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)
           { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", acao: "gerenciar" },
         ],

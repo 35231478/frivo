@@ -16,14 +16,14 @@ import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
-import { agendarPush, notificarOsCancelada, notificarReagendamento } from "@/lib/push/eventos";
+import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
 import { estagioAutomatico, statusCorresponde } from "@/lib/os/status";
 import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
 import { lerPrevistoDigitado, PREVISTO_MAXIMO } from "@/lib/os/previsto-executado";
 import { travaIniciarOs } from "@/lib/pedido-cliente/server";
 import { diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
-import { ultimaVisita } from "@/lib/os/visitas";
+import { aposReagendarVisita } from "@/lib/os/reagendar-server";
 import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
 import { LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
 
@@ -141,6 +141,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return instanteBR(y, mo, d, p.hora, p.minuto);
   };
 
+  const detalhes = `Movida para ${ds}/${ms}/${ys}${horaTexto ? ` às ${horaTexto}` : ""}`;
   if (atividadeId) {
     const ativ = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id } });
     if (!ativ) return NextResponse.json({ erro: "Atividade não encontrada." }, { status: 404 });
@@ -148,21 +149,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       where: { id: atividadeId },
       data: { dataAgendada: desloca(ativ.dataAgendada), ...(horaNova ? { semHorario: false } : {}) },
     });
-    // A data prevista acompanha as visitas (a última não cancelada); OS sem visita com data fica como está
-    const visitas = await prisma.atividadeOs.findMany({ where: { ordemServicoId: id }, select: { status: true, dataAgendada: true } });
-    const prevista = ultimaVisita(visitas);
-    if (prevista && prevista.getTime() !== os.previsaoConclusao?.getTime())
-      await prisma.ordemServico.update({ where: { id }, data: { previsaoConclusao: prevista } });
-    // Arrastou no calendário: os técnicos da atividade recebem o push "OS reagendada"
-    agendarPush(() => notificarReagendamento(empresaId, atividadeId, ativ.dataAgendada));
+    // A data prevista acompanha as visitas, o push "OS reagendada", o histórico e o status: o mesmo da Linha do tempo
+    await aposReagendarVisita({ empresaId, usuarioId, osId: id, atividadeId, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes });
   } else {
     await prisma.ordemServico.update({ where: { id }, data: { previsaoConclusao: desloca(os.previsaoConclusao, true) } });
+    await prisma.osHistorico.create({ data: { ordemServicoId: id, usuarioId, acao: "OS reagendada", detalhes } });
+    await sincronizarStatusOs(id, empresaId, usuarioId);
   }
-
-  await prisma.osHistorico.create({
-    data: { ordemServicoId: id, usuarioId, acao: "OS reagendada", detalhes: `Movida para ${ds}/${ms}/${ys}${horaTexto ? ` às ${horaTexto}` : ""}` },
-  });
-  await sincronizarStatusOs(id, empresaId, usuarioId);
 
   return NextResponse.json({ ok: true });
 }

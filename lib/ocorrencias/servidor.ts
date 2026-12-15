@@ -351,7 +351,7 @@ async function dasQueTrata(ator: Ator, ids: string[], extra: Prisma.PmocOcorrenc
     where: { empresaId: ator.empresaId, ...DO_A34, id: { in: ids.slice(0, 200) }, tipo: { in: ator.tipos }, ...extra },
     select: { id: true, tipo: true, etapa: true, situacao: true, dispensadaEm: true, confirmarEm: true, confirmarOs: { select: { numero: true } } },
   });
-  if (!linhas.length) throw new ErroOcorrencias("Nenhuma das ocorrências escolhidas está liberada para esta conta.", 404);
+  if (!linhas.length) throw new ErroOcorrencias("Nenhuma das pendências escolhidas está liberada para esta conta.", 404);
   return linhas;
 }
 

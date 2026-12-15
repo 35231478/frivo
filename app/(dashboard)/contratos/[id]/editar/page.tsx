@@ -5,6 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { ContratoForm } from "@/components/forms/contrato-form";
+import { catalogoServicosDoContrato } from "@/lib/contratos/itens-server";
 import { rotuloDaJornada } from "@/lib/atendimento/prazo";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
@@ -30,7 +31,10 @@ export default async function EditarContratoPage({ params }: { params: Promise<{
 
   const contrato = await prisma.contrato.findFirst({ where: { id, empresaId }, include: INCLUIR_CONTRATO });
   if (!contrato) notFound();
-  const horarioComercial = rotuloDaJornada(await jornadaDaEmpresa(prisma, empresaId));
+  const [horarioComercial, catalogoServicos] = await Promise.all([
+    jornadaDaEmpresa(prisma, empresaId).then(rotuloDaJornada),
+    catalogoServicosDoContrato(empresaId),
+  ]);
   // COM-1.2: o vendedor do contrato, travado; "Trocar" só com Orçamentos › "Trocar vendedor" (a mesma permissão da venda)
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
   const pessoas = podeTrocarVendedor ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [];
@@ -44,5 +48,5 @@ export default async function EditarContratoPage({ params }: { params: Promise<{
   const planosManutencao = planos ? <PlanosManutencaoDoContrato {...planos} /> : null;
 
   // Decimal não atravessa para o formulário (lib/decimal): valor mensal/total, % de reajuste e o histórico vão como número
-  return <ProtegerSaida><ContratoForm initialData={semDecimal(dados)} horarioComercial={horarioComercial} vendedor={vendedorNoCabecalho} planosManutencao={planosManutencao} /></ProtegerSaida>;
+  return <ProtegerSaida><ContratoForm initialData={semDecimal(dados)} catalogoServicos={catalogoServicos} horarioComercial={horarioComercial} vendedor={vendedorNoCabecalho} planosManutencao={planosManutencao} /></ProtegerSaida>;
 }

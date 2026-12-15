@@ -32,7 +32,7 @@ export async function agendarCorretivas(ator: Ator, ids: string[], execucao: unk
     },
   });
   const livres = linhas.filter((l) => l.clienteId && podeAgendarCorretiva(etapaDaLinha(l)));
-  if (!livres.length) throw new ErroOcorrencias("Nenhuma das ocorrências escolhidas pode ter corretiva agendada agora (já têm corretiva em andamento ou estão encerradas).", 409);
+  if (!livres.length) throw new ErroOcorrencias("Nenhuma das pendências escolhidas pode ter corretiva agendada agora (já têm corretiva em andamento ou estão encerradas).", 409);
   const prep = await prepararExecucao(ator.empresaId, execucao);
   if ("erro" in prep) throw Object.assign(new ErroOcorrencias(prep.erro, 400), { campo: "execucao" });
 
@@ -51,7 +51,7 @@ export async function agendarCorretivas(ator: Ator, ids: string[], execucao: unk
         data: {
           empresaId: ator.empresaId, numero, clienteId: grupo[0].clienteId!, unidadeId: grupo[0].unidadeId, responsavelId: ator.usuarioId, criadoPorId: ator.usuarioId,
           prioridade: prioridadeDaGravidade(maiorGravidade(grupo.map((l) => l.gravidade))), status: "ABERTA",
-          equipamentoId: equips.length === 1 ? equips[0].id : null, descricao: `Corretiva das ocorrências:\n${descricao}`.slice(0, 4000),
+          equipamentoId: equips.length === 1 ? equips[0].id : null, descricao: `Corretiva das pendências:\n${descricao}`.slice(0, 4000),
         },
         select: { id: true, numero: true },
       });
@@ -59,7 +59,7 @@ export async function agendarCorretivas(ator: Ator, ids: string[], execucao: unk
       await tx.pmocOcorrencia.updateMany({ where: { id: { in: vao } }, data: { osCorretivaId: criada.id } });
       const atividadeId = await criarPrimeiraAtividade(tx, ator.empresaId, criada.id, prep.execucao);
       if (equips.length) await tx.atividadeEquipamento.createMany({ data: equips.map((e) => ({ atividadeId, equipamentoId: e.id })) });
-      await tx.osHistorico.create({ data: { ordemServicoId: criada.id, usuarioId: ator.usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} criada como corretiva de ${vao.length} ${vao.length === 1 ? "ocorrência" : "ocorrências"}.` } });
+      await tx.osHistorico.create({ data: { ordemServicoId: criada.id, usuarioId: ator.usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} criada como corretiva de ${vao.length} ${vao.length === 1 ? "pendência" : "pendências"}.` } });
       for (const id of vao) await registrarEvento(tx, { empresaId: ator.empresaId, ocorrenciaId: id, tipo: "CORRETIVA", texto: `Corretiva ${numero} agendada.`, ordemServicoId: criada.id, usuarioId: ator.usuarioId });
       return { ...criada, ocorrencias: vao };
     }, { timeout: 30_000 });
@@ -69,6 +69,6 @@ export async function agendarCorretivas(ator: Ator, ids: string[], execucao: unk
     await atualizarEtapas(ator.empresaId, { ids: os.ocorrencias, usuarioId: ator.usuarioId });
     criadas.push({ id: os.id, numero: os.numero, ocorrencias: os.ocorrencias.length });
   }
-  if (!criadas.length) throw new ErroOcorrencias("As ocorrências escolhidas já tiveram a corretiva agendada.", 409);
+  if (!criadas.length) throw new ErroOcorrencias("As pendências escolhidas já tiveram a corretiva agendada.", 409);
   return criadas;
 }

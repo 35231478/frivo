@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const parsed = novaOcorrenciaSchema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
-  if (!g.ator.tipos.includes(d.tipo)) return NextResponse.json({ erro: "Sem permissão para tratar este tipo de ocorrência." }, { status: 403 });
+  if (!g.ator.tipos.includes(d.tipo)) return NextResponse.json({ erro: "Sem permissão para tratar este tipo de pendência." }, { status: 403 });
   try {
     const r = await registrarOcorrencia({
       empresaId: g.ator.empresaId, origem: "ESCRITORIO", tipo: d.tipo, clienteId: d.clienteId, unidadeId: d.unidadeId ?? null,
