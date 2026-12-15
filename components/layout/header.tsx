@@ -44,7 +44,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   clientes: "Clientes",
   equipamentos: "Equipamentos",
   pmoc: "PMOC",
-  ocorrencias: "Ocorrências",
+  ocorrencias: "Pendências técnicas",
   ordens: "Ordens de serviço",
   contratos: "Contratos",
   "faturamento-contratos": "Faturamento de contratos",

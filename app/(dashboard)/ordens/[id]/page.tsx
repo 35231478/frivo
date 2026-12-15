@@ -1,4 +1,5 @@
 import { temModulo } from "@/lib/modulos/servidor";
+import { equipamentosForaDoPlano } from "@/lib/pmoc-fora-do-plano-server";
 import type { Metadata } from "next";
 import { obraDaOs } from "@/lib/projetos/os-server";
 import { noEscopo } from "@/lib/escopo/proprios-server";
@@ -195,6 +196,9 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   // PMOC (Etapa 2): a OS foi gerada pelo cronograma de um plano? Leitura à parte e tolerante: se as
   // tabelas do cronograma ainda não existirem no banco, a OS abre normalmente, só sem o atalho.
   const pmoc = await prisma.pmocExecucao.findFirst({ where: { ordemServicoId: os.id }, select: { pmoc: { select: { id: true, nome: true } } } }).then((x) => x?.pmoc ?? null).catch(() => null);
+  // Item 4 (PMOC 12/2026): o equipamento do cliente fora do plano vigente do local ("incluir?"); só para quem vê PMOC, tolerante
+  const foraDoPlano = pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(empresaId, "pmoc"))
+    ? await equipamentosForaDoPlano(empresaId, os.id).catch(() => []) : [];
   // Projetos (O-1, PR B): a OS é de uma obra? (a obra, a etapa e a quantidade executada; tolerante, como o PMOC)
   const obra = await obraDaOs(empresaId, os.id);
   // OS igual ao Field (parte 4): as OS ligadas à mão (o selo da aba Vínculos; tolerante, sem a tabela fica 0)
@@ -217,7 +221,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const avisosChegada = await avisosChegadaDaOs(empresaId, os.id).catch(() => []);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,

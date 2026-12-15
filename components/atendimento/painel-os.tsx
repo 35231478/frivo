@@ -206,7 +206,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
         (j) => `Solicitação ${j.os?.chamado ?? j.os?.numero ?? ""} aberta. Aceite na caixa de Solicitações para agendar.`);
     } else if (form.tipo === "reclamacao") {
       await aoEnviar({ acao: "reclamacao", descricao: descricao.trim(), unidadeId: unidadeId || null, equipamentoId: equipamentoId || null },
-        () => "Reclamação registrada em Ocorrências.");
+        () => "Reclamação registrada em Pendências técnicas.");
     } else if (form.tipo === "vincular") {
       await aoEnviar({ acao: "vincular", ordemServicoId: osId, midias }, () => "Conversa vinculada à OS.");
     } else {
@@ -224,7 +224,7 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
             <p className="text-sm text-ink-muted">
               {tipo === "abrir"
                 ? <>Entra na caixa de Solicitações de {opcoes.cliente?.nome ?? "cliente"}, como os chamados do portal. O Aceitar agenda.</>
-                : <>Entra em Ocorrências como reclamação de {opcoes.cliente?.nome ?? "cliente"}, para quem trata reclamações.</>}
+                : <>Entra em Pendências técnicas como reclamação de {opcoes.cliente?.nome ?? "cliente"}, para quem trata reclamações.</>}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <FormField label="Endereço">

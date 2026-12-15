@@ -36,10 +36,10 @@ async function escolhidas(empresaId: string, ids: string[], tipos: TipoOcorrenci
     },
   });
   const livres = linhas.filter((l) => podeGerarOrcamento(etapaDaLinha(l), l.orcamento));
-  if (!livres.length) throw new ErroOcorrencias("Nenhuma das ocorrências escolhidas pode ir para um orçamento agora (já têm orçamento valendo, corretiva ou estão encerradas).", 409);
+  if (!livres.length) throw new ErroOcorrencias("Nenhuma das pendências escolhidas pode ir para um orçamento agora (já têm orçamento valendo, corretiva ou estão encerradas).", 409);
   const locais = new Set(livres.map((l) => `${l.clienteId ?? ""}:${l.unidadeId ?? ""}`));
-  if (locais.size > 1) throw new ErroOcorrencias("Escolha ocorrências do mesmo local (cliente e unidade) para um orçamento.", 400);
-  if (!livres[0].clienteId) throw new ErroOcorrencias("A ocorrência não tem cliente.", 400);
+  if (locais.size > 1) throw new ErroOcorrencias("Escolha pendências do mesmo local (cliente e unidade) para um orçamento.", 400);
+  if (!livres[0].clienteId) throw new ErroOcorrencias("A pendência não tem cliente.", 400);
   return livres;
 }
 
@@ -80,7 +80,7 @@ export async function orcamentoDasOcorrencias(empresaId: string, ids: string[], 
   const oQue = primeiro ? `${primeiro.nome.trim()}${resto.length ? ` +${resto.length}` : ""}` : "Corretiva";
   const nome = cortarTexto(`${[oQue, onde].filter(Boolean).join(" · ")}${nomeCliente ? ` — ${nomeCliente}` : ""}`, NOME_MAX);
   const descricao = livres.map((l) => `• ${titulo(l)}: ${l.descricao.trim().replace(/\s+/g, " ")}`).join("\n");
-  const resumo = `${livres.length} ${livres.length === 1 ? "ocorrência" : "ocorrências"}${livres[0].unidade?.nome ? ` · ${livres[0].unidade.nome}` : ""}`;
+  const resumo = `${livres.length} ${livres.length === 1 ? "pendência" : "pendências"}${livres[0].unidade?.nome ? ` · ${livres[0].unidade.nome}` : ""}`;
   return { ids: livres.map((l) => l.id), clienteId, unidadeId: livres[0].unidadeId, nome, descricao, itens, resumo };
 }
 

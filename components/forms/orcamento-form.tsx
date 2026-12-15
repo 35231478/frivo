@@ -720,7 +720,7 @@ export function OrcamentoForm({
       {mode === "novo" && ocorrencias && (
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-das-ocorrencias={ocorrencias.ids.length}>
           <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
-          Orçamento de {ocorrencias.resumo}. Ao criar, as ocorrências ficam ligadas a ele.
+          Orçamento de {ocorrencias.resumo}. Ao criar, as pendências ficam ligadas a ele.
         </p>
       )}
 

@@ -288,7 +288,7 @@ export const PENDENCIAS = {
   },
   ocorrenciasComigo: {
     // A34: uma só abre a gaveta dela; mais de uma, o painel Ocorrências
-    area: "operacao", rotulo: "Ocorrências a tratar", tom: "atencao", icone: "impedimento", escopo: "ocorrencias",
+    area: "operacao", rotulo: "Pendências técnicas a tratar", tom: "atencao", icone: "impedimento", escopo: "ocorrencias",
     valor: (d) => d.ocorrenciasComigo ?? 0,
     href: (d) => umOuLista(d.ocorrenciasComigo ?? 0, d.ocorrenciaComigoId ?? null, (id) => `/ocorrencias?id=${id}`, "/ocorrencias"),
   },

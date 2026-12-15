@@ -129,7 +129,7 @@ export async function registrarReclamacao(
   const c = await conversaDe(ctx.empresaId, id);
   if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada.");
   if (!c.clienteId) return falha(409, MSG_SEM_CLIENTE);
-  if (!(await podeReclamar(ctx, c))) return falha(403, "Sem permissão para registrar reclamação (precisa atender, e as Ocorrências ligadas).");
+  if (!(await podeReclamar(ctx, c))) return falha(403, "Sem permissão para registrar reclamação (precisa atender, e as Pendências técnicas ligadas).");
   const equipamentoId = pedido.equipamentoId && (await temModulo(ctx.empresaId, "equipamentos")) ? pedido.equipamentoId : null;
   try {
     await registrarOcorrencia({

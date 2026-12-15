@@ -28,7 +28,7 @@ export interface Registrar {
 
 /** Confere o cliente, a unidade e o equipamento e abre a ocorrência (push a quem trata, pela regra do tipo) */
 export async function registrarOcorrencia(r: Registrar): Promise<{ id: string }> {
-  if (!(await ocorrenciasLigadas(r.empresaId))) throw new ErroOcorrencias("Ocorrências estão desligadas nesta empresa (Configurações › Ocorrências).", 409);
+  if (!(await ocorrenciasLigadas(r.empresaId))) throw new ErroOcorrencias("As pendências técnicas estão desligadas nesta empresa (Configurações › Pendências técnicas).", 409);
   const cliente = await prisma.cliente.findFirst({ where: { id: r.clienteId, empresaId: r.empresaId }, select: { id: true } });
   if (!cliente) throw new ErroOcorrencias("Cliente não encontrado.", 404);
   let unidadeId = r.unidadeId ?? null;
