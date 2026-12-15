@@ -12,7 +12,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (g.erro) return g.resposta;
   const { id } = await params;
   const d = await detalheOcorrencia(g.ator.empresaId, id, g.ator.tipos);
-  if (!d) return NextResponse.json({ erro: "Ocorrência não encontrada" }, { status: 404 });
+  if (!d) return NextResponse.json({ erro: "Pendência não encontrada" }, { status: 404 });
   return NextResponse.json(d);
 }
 

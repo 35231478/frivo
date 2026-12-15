@@ -61,7 +61,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento aprovado ou recusado", dica: "O cliente respondeu um orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
   { id: "PEDIDO_CLIENTE", rotulo: "Pedido do cliente recebido pelo portal", dica: "O comprador do cliente anexou o pedido de compra no portal. Confira e confirme (ou recuse) para liberar o faturamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   // A34: a ocorrência que esta pessoa trata (aberta, escalonada para ela ou parada na etapa além do lembrete)
-  { id: "OCORRENCIA", rotulo: "Ocorrências a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
+  { id: "OCORRENCIA", rotulo: "Pendências técnicas a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
   { id: "ESTOQUE_NEGATIVO", rotulo: "Saldo negativo por uso em campo", dica: "O material lançado em campo deixou um produto com saldo negativo.", podeReceber: (q) => escritorio(q) && p(q, "estoque", "visualizar") },
 ];
 
@@ -279,7 +279,7 @@ export function msgImpedimento(a: { osNumero: string; tecnico?: string | null; m
 
 /** A34: a ocorrência aberta, escalonada ou parada na etapa (o porquê vem em `motivo`) */
 export function msgOcorrencia(a: { id: string; motivo: string; tipo: string; titulo: string; cliente?: string | null }): MensagemPush {
-  return { titulo: `${curto(a.motivo, 50)}: ${curto(a.tipo, 40)}`, corpo: juntar(a.titulo, a.cliente), url: `/ocorrencias?id=${encodeURIComponent(a.id)}`, tag: `ocorrencia-${a.id}`, acao: "Ver a ocorrência" };
+  return { titulo: `${curto(a.motivo, 50)}: ${curto(a.tipo, 40)}`, corpo: juntar(a.titulo, a.cliente), url: `/ocorrencias?id=${encodeURIComponent(a.id)}`, tag: `ocorrencia-${a.id}`, acao: "Ver a pendência" };
 }
 
 export function msgEstoqueNegativo(a: { produto: string; saldo: number; unidade?: string | null; osNumero?: string | null }): MensagemPush {
