@@ -38,6 +38,7 @@ import { HistoricoOs } from "@/components/os/ficha/historico-os";
 import { SecaoOsRecolhida } from "@/components/os/ficha/secoes-os";
 import { PainelOs } from "@/components/os/ficha/painel-os";
 import { AvisoChegadaOs } from "@/components/os/central/aviso-chegada";
+import { ForaDoPlanoOs } from "@/components/pmoc/fora-do-plano-os";
 import { PrevistoExecutado } from "@/components/os/central/previsto-executado";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -417,6 +418,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         <div className="os-col-atendimento space-y-4 min-w-0" data-coluna-atendimento>
           {/* Pedido da sessão App: o "Cheguei" que não avisou o cliente (lib/os/aviso-chegada), até o "Ciente" */}
           <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
+          {/* Item 4 (PMOC 12/2026): o equipamento do cliente que não está no plano vigente do local — incluir? */}
+          <ForaDoPlanoOs osId={os.id} itens={os.foraDoPlano ?? []} />
 
           {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
           <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita}

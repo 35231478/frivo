@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { SELECT_PMOC } from "@/lib/pmoc-server";
 import { conflitosVigentes, mensagemConflito } from "@/lib/pmoc-vigente-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
+import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -24,7 +25,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { p, erro } = await pmocEditavel(id, empresaId);
   if (erro) return erro;
 
-  const parsed = z.object({ equipamentoIds: z.array(z.string()).min(1).max(500) }).safeParse(await req.json().catch(() => ({})));
+  // Item 4 (PMOC 12/2026): `osId` opcional — o "incluir?" da OS; com o equipamento no plano, a ocorrência da OS entra na hora
+  const parsed = z.object({ equipamentoIds: z.array(z.string()).min(1).max(500), osId: z.string().optional() }).safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Selecione ao menos um equipamento." }, { status: 400 });
   const ids = [...new Set(parsed.data.equipamentoIds)];
   const validos = await prisma.equipamento.findMany({
@@ -41,6 +43,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   await prisma.pmocEquipamento.createMany({ data: ids.map((equipamentoId) => ({ pmocId: id, equipamentoId })), skipDuplicates: true });
   // Plano publicado: as OS do equipamento novo já são geradas (antes, só no próximo salvar ou "Reagendar")
   const gerado = p!.status === "PUBLICADO" ? await gerarAoSalvar(id, atorDoCronograma(guard.session)) : null;
+  if (parsed.data.osId) await semDerrubar("incluir no plano pela OS", () => sincronizarOcorrenciasDaOs(parsed.data.osId!, empresaId, guard.session.user!.id));
   return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0 });
 }
 
