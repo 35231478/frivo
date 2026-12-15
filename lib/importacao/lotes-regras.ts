@@ -54,7 +54,7 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   clientes: { delegate: "cliente", model: "Cliente", singular: "cliente", plural: "clientes", ordem: 3, permissao: [["clientes", "excluir"]] },
   cargos: { delegate: "cargo", model: "Cargo", singular: "cargo", plural: "cargos", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
   // Leva 6. Contrato: pela tela, "excluir" encerra (Contratos › Editar); aqui só sai o que o lote criou e ninguém usou
-  contratos: { delegate: "contrato", model: "Contrato", singular: "contrato", plural: "contratos", ordem: 1, permissao: [["contratos", "editar"]], modulo: "contratos", falta: "editar contratos", ignorar: ["unidades", "historicoStatus"] },
+  contratos: { delegate: "contrato", model: "Contrato", singular: "contrato", plural: "contratos", ordem: 1, permissao: [["contratos", "editar"]], modulo: "contratos", falta: "editar contratos", ignorar: ["unidades", "historicoStatus", "itens"] },
   pmocs: { delegate: "pmoc", model: "Pmoc", singular: "plano PMOC", plural: "planos PMOC", ordem: 1, permissao: [["pmoc", "excluir"]], modulo: "pmoc", falta: "excluir planos PMOC", ignorar: ["equipamentos", "historico"] },
   // Contas a receber, PR 9: a receita importada sai como no Excluir da linha (a mesma permissão de lançar e excluir
   // conta a receber). A linha do tempo é da própria importação; os recebimentos são conferidos à parte (o da
@@ -98,7 +98,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   whatsappConversas: "conversas do WhatsApp",
   desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes", recorrenciasReceber: "receitas recorrentes",
   notasCompra: "notas de compra", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
-  orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos",
+  orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",
   movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de material",
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",

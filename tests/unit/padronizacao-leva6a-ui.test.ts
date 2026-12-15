@@ -344,7 +344,9 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
     expect($("[data-status-contrato='ATIVO']")).toBeTruthy();
     expect($("[data-somente-leitura]")).toBeNull();
     expect($("fieldset[disabled]")).toBeNull();
-    expect($<HTMLInputElement>("[data-valor-cobranca]")!.value).toBe("1200");
+    // Contratos (itens, 15/12): o valor da cobrança é derivado dos itens (só leitura); o contrato de antes abre com o item único
+    expect($("[data-valor-cobranca]")!.textContent!.replace(/\u00a0/g, " ")).toBe("R$ 1.200,00");
+    expect($$("[data-itens-contrato] [data-item-linha]")).toHaveLength(1);
     // Cancelar volta para a visualização do contrato
     expect($("[data-cancelar-contrato]")?.getAttribute("href")).toBe("/contratos/ct1");
   });

@@ -41,10 +41,13 @@ import {
 import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { CampoArt } from "@/components/arts/campo-art";
 import { InputData } from "@/components/ui/input-data";
-import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
-import { filtroDoCliente } from "@/lib/precos/catalogo-cliente";
 import { PreviaCobrancaContrato } from "@/components/contratos/previa-cobranca";
+import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contratos/itens-contrato";
+import type { CadastroCatalogo, CatalogoItem, ItemTabela } from "@/components/orcamento/itens-tabela";
+import { SERVICO } from "@/components/cadastro-rapido/definicoes";
+import { itensDaCobranca, problemaDosItens, servicoPrincipal, totaisDoContrato, type DescontoContrato } from "@/lib/contratos/itens";
+import { mesesDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
@@ -83,10 +86,14 @@ interface ContratoComRelacoes extends SemDecimal<Contrato> {
   historicoStatus?: HistoricoStatusItem[];
   prazosAtendimento?: RegraAtendimento[];
   artItens?: { artId: string }[];
+  /** Contratos (itens, 15/12): os itens de serviço gravados */
+  itens?: { id: string; servicoId: string | null; descricao: string; quantidade: number | string; valorUnitario: number | string }[];
 }
 
 interface ContratoFormProps {
   initialData?: ContratoComRelacoes;
+  /** Contratos (itens, 15/12): o catálogo de serviços ativos da empresa (lib/contratos/itens-server) */
+  catalogoServicos?: CatalogoItem[];
   /** COM-1.2: o vendedor do contrato (travado, com o "Trocar" para quem pode), mostrado no cabeçalho */
   vendedor?: React.ReactNode;
   /**
@@ -125,7 +132,7 @@ type AbaContrato = (typeof ABAS_CONTRATO)[number]["id"];
 // Campo → aba: o ponto vermelho da aba e o "abre a aba sozinha" (ERRO NO CAMPO)
 const CAMPO_ABA: Record<string, AbaContrato> = {
   clienteId: "contrato", numero: "contrato", tipo: "contrato", status: "contrato", periodicidade: "contrato",
-  valorMensal: "contrato", valorTotal: "contrato", dataInicio: "contrato", dataFim: "contrato",
+  valorMensal: "contrato", valorTotal: "contrato", itens: "contrato", desconto: "contrato", dataInicio: "contrato", dataFim: "contrato",
   diaFaturamento: "contrato", servicoId: "contrato", diasAposVencimento: "contrato", diaFixoMes: "contrato", ajusteFinsDeSemana: "contrato",
   descricaoServicos: "escopo", unidadeIds: "escopo", prazosAtendimento: "escopo",
   artNumero: "rt", artVencimento: "rt", artId: "rt", responsavelTecnicoId: "rt",
@@ -139,7 +146,7 @@ const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia"];
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
@@ -161,10 +168,9 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [responsaveis, setResponsaveis] = useState<ResponsavelItem[]>([]);
   const [clienteIdSelecionado, setClienteIdSelecionado] = useState(initialData?.clienteId ?? clienteIdParam);
-  // Anotações 03/12: o "Serviço da nota" oferece só o que o cliente pode ver (sem tabela, o catálogo geral; com tabela,
-  // os dela primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente
+  // Anotações 03/12: os itens oferecem só o que o cliente pode ver (sem tabela, o catálogo geral; com tabela, os dela
+  // primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente
   const { tabela: tabelaDoCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteIdSelecionado || null);
-  const servicosDoCliente = useMemo(() => filtroDoCliente(tabelaDoClienteId, tabelaDoCliente?.itens), [tabelaDoClienteId, tabelaDoCliente]);
   // Anotações 01/12 (D): a ART vem do cadastro único (o número digitado antes fica como "sem cadastro" até escolher)
   const [artSel, setArtSel] = useState<{ id: string | null; numero: string | null }>({ id: initialData?.artItens?.[0]?.artId ?? null, numero: initialData?.artNumero ?? null });
   // Trocou o cliente: a ART escolhida era do outro cliente
@@ -173,6 +179,32 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
     if (clienteDaArt.current !== clienteIdSelecionado) { clienteDaArt.current = clienteIdSelecionado; setArtSel({ id: null, numero: null }); }
   }, [clienteIdSelecionado]);
   const [gerandoNumero, setGerandoNumero] = useState(false);
+
+  // Contratos (itens, 15/12): os itens de serviço e o desconto; o valor de cada cobrança é DERIVADO deles (só exibido).
+  // Contrato de antes do SQL dos itens abre com o item único de sempre; o do orçamento, com o valor dele num item.
+  const [itens, setItens] = useState<ItemTabela[]>(() => {
+    if (initialData) {
+      return itensDaCobranca({ ...initialData, itens: initialData.itens ?? [] })
+        .map((it, i) => linhaDoItem({ ...it, id: initialData.itens?.[i]?.id }, i));
+    }
+    if (doOrcamento?.valorMensal) return [linhaDoItem({ servicoId: null, descricao: `Orçamento ${doOrcamento.codigo}`, quantidade: 1, valorUnitario: doOrcamento.valorMensal }, 0)];
+    return [];
+  });
+  const [desconto, setDesconto] = useState<DescontoContrato>(() => ({
+    tipo: initialData?.descontoTipo ?? null, valor: initialData?.desconto != null ? Number(initialData.desconto) : null,
+  }));
+  const [catalogo, setCatalogo] = useState<CatalogoItem[]>(catalogoServicos);
+  const cadastroServico: CadastroCatalogo = {
+    entidade: SERVICO.entidade, campos: SERVICO.campos, permissao: SERVICO.permissao, link: SERVICO.link,
+    criar: async (v) => {
+      const sv = await SERVICO.criar(v);
+      const item = { ...sv, valorPadrao: sv.valorPadrao != null ? Number(sv.valorPadrao) : null };
+      setCatalogo((l) => [...l, item]);
+      return item;
+    },
+  };
+  const itensContrato = useMemo(() => itens.map(itemDaTabela), [itens]);
+  const totaisItens = totaisDoContrato(itensContrato, desconto);
 
   const historicoStatus: HistoricoStatusItem[] = initialData?.historicoStatus ?? [];
 
@@ -301,8 +333,9 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
   const statusVal = watch("status");
   const dataInicioVal = watch("dataInicio");
   const dataFimVal = watch("dataFim");
-  const valorMensalVal = watch("valorMensal");
-  const servicoIdVal = watch("servicoId");
+  // Derivados dos itens: o valor de cada cobrança e o serviço da nota (o do 1º item com serviço)
+  const valorMensalVal = totaisItens.liquido > 0 ? totaisItens.liquido : null;
+  const servicoIdVal = servicoPrincipal(itensContrato);
   const descricaoVal = watch("descricaoServicos") ?? "";
 
   useEffect(() => {
@@ -370,21 +403,13 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
     } catch {} finally { setGerandoNumero(false); }
   }
 
-  // Meses COBRADOS na vigência (CO4): fim no aniversário do início conta até o mês anterior
-  // (01/01 → 01/01 do ano seguinte = 12 meses); qualquer dia depois disso inclui o mês do fim.
-  const mesesVigencia = (() => {
-    if (!dataInicioVal || !dataFimVal) return null;
-    const a = new Date(`${dataInicioVal}T00:00:00`);
-    const b = new Date(`${dataFimVal}T00:00:00`);
-    if (b < a) return null;
-    const diff = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
-    return b.getDate() < a.getDate() ? diff : b.getDate() === a.getDate() ? Math.max(diff, 1) : diff + 1;
-  })();
-  const valorMensalNum = typeof valorMensalVal === "number" && !isNaN(valorMensalVal) ? valorMensalVal : null;
-  // D1: o valor é o de CADA cobrança; o total = valor × cobranças na vigência (1 a cada N meses)
+  // Meses COBRADOS na vigência (CO4) e o total = valor de cada cobrança × cobranças (D1): a mesma conta do servidor
+  // e da renovação (lib/contratos/renovacao)
+  const mesesVigencia = dataInicioVal ? mesesDaVigencia(dataInicioVal, dataFimVal || null) : null;
+  const valorMensalNum = valorMensalVal;
   const passo = passoCobranca(watch("periodicidade"));
   const cobrancasNaVigencia = mesesVigencia != null ? Math.ceil(mesesVigencia / passo) : null;
-  const valorTotalCalc = valorMensalNum != null && cobrancasNaVigencia != null ? valorMensalNum * cobrancasNaVigencia : null;
+  const valorTotalCalc = dataInicioVal ? valorTotalDaVigencia(valorMensalNum, dataInicioVal, dataFimVal || null, watch("periodicidade") ?? "MENSAL") : null;
   const { pode: podePerm } = usePermissoes();
   const podeAutomatizar = podePerm("financeiro", "medicoes");
   const faturamentoAutomaticoVal = !!watch("faturamentoAutomatico");
@@ -417,6 +442,9 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
       erros.validar({ prazosAtendimento: msg });
       return;
     }
+    // Itens: confere antes de enviar (a mesma regra que o servidor aplica)
+    const problemaItens = problemaDosItens(itensContrato, desconto);
+    if (problemaItens) { erros.validar({ [problemaItens.campo]: problemaItens.erro }); return; }
     // 1º local vindo do cadastro do cliente: cria o local agora (só se ainda não existir um igual)
     let unidadeIds = [...(data.unidadeIds ?? [])];
     if (localPendente && data.clienteId === clienteIdSelecionado) {
@@ -432,8 +460,12 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
       // CT-08: os padrões do schema (renovação automática e alertas) não vão; a rota também os ignora
       ...semCamposSemRotina(data),
       unidadeIds,
-      // Valor total calculado automaticamente (valor mensal × meses de vigência)
-      valorTotal: valorTotalCalc ?? undefined,
+      // Contratos (itens, 15/12): os itens e o desconto; o valor da cobrança, o serviço da nota e o total da vigência
+      // são calculados no servidor a partir deles (não vão digitados)
+      itens: itensContrato,
+      descontoTipo: desconto.valor ? desconto.tipo ?? "VALOR" : null,
+      desconto: desconto.valor ?? null,
+      valorMensal: undefined, valorTotal: undefined, servicoId: undefined,
       // Prazo de atendimento prometido, por prioridade do chamado
       prazosAtendimento: prazos.data,
       // Fallback: vencimento da ART = fim da vigência, se não informado
@@ -637,6 +669,16 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           </p>
         </FormSection>
 
+        <FormSection title="Itens" icon={<ClipboardList className="w-3.5 h-3.5" />}>
+          <ItensDoContrato
+            itens={itens} onChange={(l) => { setItens(l); erros.limpar("itens"); }}
+            desconto={desconto} onDesconto={(d) => { setDesconto(d); erros.limpar("desconto"); }}
+            catalogo={catalogo} cadastro={cadastroServico}
+            tabela={tabelaDoCliente} tabelaDoClienteId={tabelaDoClienteId}
+            erroDesconto={erros.erroDe("desconto")}
+          />
+        </FormSection>
+
         <FormSection title="Valores e faturamento" icon={<DollarSign className="w-3.5 h-3.5" />}>
           <FormGrid>
             <FormField
@@ -654,10 +696,12 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             </FormField>
             <FormField
               label={passo > 1 ? "Valor da cobrança (R$)" : "Valor mensal (R$)"}
-              hint={passo > 1 ? (valorMensalNum ? `${formatarMoeda(valorMensalNum)} · ${textoFrequencia(passo)}` : `Cobrado ${textoFrequencia(passo)}`) : "Gera previsão de contas a receber"}
-              name="valorMensal"
+              hint={passo > 1 ? (valorMensalNum ? `${formatarMoeda(valorMensalNum)} · ${textoFrequencia(passo)}` : `Cobrado ${textoFrequencia(passo)}`) : "Calculado: total líquido dos itens"}
+              dica="A soma dos itens menos o desconto. Gera a previsão no Contas a Receber e a medição de cada período."
             >
-              <Input {...register("valorMensal", { valueAsNumber: true })} type="number" step="0.01" min="0" placeholder="0,00" data-valor-cobranca />
+              <div className="flex h-10 items-center rounded-lg border border-surface-border bg-surface-alt/60 px-3 text-sm font-medium text-ink" data-valor-cobranca>
+                {valorMensalNum != null ? formatarMoeda(valorMensalNum) : "—"}
+              </div>
             </FormField>
             <FormField label="Valor total (R$)" hint={passo > 1 ? "Calculado: valor da cobrança × cobranças na vigência" : "Calculado: valor mensal × meses de vigência"}>
               <div className="flex h-10 items-center rounded-lg border border-surface-border bg-surface-alt/60 px-3 text-sm font-medium text-ink" data-valor-total>
@@ -668,22 +712,9 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           </FormGrid>
 
           <div className="space-y-2" data-servico-padrao>
-            <FormField
-              label="Serviço da nota"
-              hint="Recomendado"
-              dica="O serviço do catálogo que vai na NFS-e da mensalidade. Dele vêm o código fiscal e as retenções (ISS retido, IR, PIS, COFINS, CSLL, INSS)."
-              name="servicoId" valor={servicoIdVal ?? ""}
-            >
-              <Controller
-                control={control}
-                name="servicoId"
-                render={({ field }) => (
-                  <SeletorCadastro entidade="servicos" id="servicoId" nome="servicoId" valor={field.value ?? ""} vazio="Sem serviço padrão" filtrar={servicosDoCliente} onChange={(v) => field.onChange(v || "")} />
-                )}
-              />
-            </FormField>
+            {/* O serviço da nota é o do 1º item com serviço (derivado); a prévia mostra cobrança − retenções */}
             <PreviaCobrancaContrato
-              servicoId={servicoIdVal || null} valor={typeof valorMensalVal === "number" ? valorMensalVal : null}
+              servicoId={servicoIdVal || null} valor={valorMensalVal}
               clienteId={clienteIdSelecionado || null} unidadeIds={(watch("unidadeIds") ?? []) as string[]}
             />
           </div>
@@ -716,7 +747,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             />
             <ToggleSwitch
               label="Emitir a NFS-e sozinha"
-              description={emitirNfseAutoVal && !servicoIdVal ? "Escolha o serviço da nota acima: sem ele, a NFS-e fica pendente." : undefined}
+              description={emitirNfseAutoVal && !servicoIdVal ? "Escolha o serviço do catálogo nos itens: sem ele, a NFS-e fica pendente." : undefined}
               dica="Após a aprovação, a NFS-e da medição é emitida pela empresa (Dados fiscais), no ambiente configurado. Faltando dado (serviço, cliente, emitente), não emite e avisa no sino o que falta. Pede também a permissão Financeiro › Fiscal."
               checked={emitirNfseAutoVal}
               onChange={(v) => setValue("emitirNfseAuto", v, { shouldDirty: true })}
