@@ -202,7 +202,7 @@ export async function POST(req: NextRequest) {
   if (tiposOcorrencia.length) {
     await semDerrubarOcorrencias("orçamento", () => ligarOcorrenciasAoOrcamento(empresaId, data.ocorrenciaIds!, orcamento, usuarioId!, tiposOcorrencia));
     if (vendedorIndicado && vendedorIndicado !== usuarioId) {
-      await semDerrubarOcorrencias("trilha do vendedor", () => registrarEvento({ empresaId, orcamentoId: orcamento.id, tipo: "VENDEDOR", usuarioId: usuarioId!, detalhe: "Vendedor: o técnico que indicou as ocorrências (comissão por indicação, Configurações › Ocorrências)." }));
+      await semDerrubarOcorrencias("trilha do vendedor", () => registrarEvento({ empresaId, orcamentoId: orcamento.id, tipo: "VENDEDOR", usuarioId: usuarioId!, detalhe: "Vendedor: o técnico que indicou as pendências (comissão por indicação, Configurações › Pendências técnicas)." }));
     }
   }
 

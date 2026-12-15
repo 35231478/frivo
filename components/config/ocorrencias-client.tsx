@@ -59,7 +59,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
       setDados(j); setConfig(j.config); setRegras(j.regras);
-      toast("Ocorrências salvas.");
+      toast("Pendências técnicas salvas.");
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }
@@ -77,7 +77,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
     <div className="space-y-6" data-ocorrencias-config>
       <fieldset disabled={!podeEditar} className="space-y-6 min-w-0">
         <section className="card-padded" data-ocorrencias-ligadas>
-          <ToggleSwitch checked={config.ligadas} onChange={(v) => setConfig({ ...config, ligadas: v })} label="Ocorrências ligadas"
+          <ToggleSwitch checked={config.ligadas} onChange={(v) => setConfig({ ...config, ligadas: v })} label="Pendências técnicas ligadas"
             dica="Desligadas, nada abre sozinho, e o menu e o portal não mostram. Religar não traz o que aconteceu enquanto estava desligado." />
         </section>
 
@@ -174,7 +174,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
             <label className="flex items-center justify-between gap-3 text-sm">
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 font-semibold text-ink">Reincidência
-                  <Dica texto="O mesmo problema volta dentro destes dias depois de resolvido: a ocorrência nova vem marcada como reincidente. Zero desliga." rotulo="Reincidência" />
+                  <Dica texto="O mesmo problema volta dentro destes dias depois de resolvido: a pendência nova vem marcada como reincidente. Zero desliga." rotulo="Reincidência" />
                 </span>
               </span>
               <span className="flex items-center gap-1 shrink-0">
@@ -185,7 +185,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
             </label>
             <div data-comissao-indicacao>
               <ToggleSwitch checked={config.comissaoIndicacao} onChange={(v) => setConfig({ ...config, comissaoIndicacao: v })} label="Comissão por indicação do técnico"
-                dica="Ligada, o orçamento gerado das ocorrências que um técnico indicou nasce com ele como vendedor, e a comissão de vendedor segue a regra de Configurações › Comissões." />
+                dica="Ligada, o orçamento gerado das pendências que um técnico indicou nasce com ele como vendedor, e a comissão de vendedor segue a regra de Configurações › Comissões." />
             </div>
           </div>
         </section>
@@ -195,7 +195,7 @@ export function OcorrenciasConfigClient({ inicial, podeEditar }: { inicial: Dado
           <ToggleSwitch checked={config.portalAtencao} onChange={(v) => setConfig({ ...config, portalAtencao: v })} label="Equipamentos que precisam de atenção"
             dica="O cliente vê no portal os equipamentos parados e em atenção que ainda estão abertos: a situação, desde quando, a foto e a etapa. Só para o contato que vê os equipamentos." />
           <ToggleSwitch checked={config.portalReclamacao} onChange={(v) => setConfig({ ...config, portalReclamacao: v })} label="Registrar reclamação pelo portal"
-            dica="O contato que abre chamados também pode registrar uma reclamação, que entra aqui como ocorrência do tipo Reclamação." />
+            dica="O contato que abre chamados também pode registrar uma reclamação, que entra aqui como pendência do tipo Reclamação." />
         </section>
       </fieldset>
 
