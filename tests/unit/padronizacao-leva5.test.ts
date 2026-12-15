@@ -248,7 +248,8 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
     const cron = fonte("app/api/cron/faturar-contratos/route.ts");
     // Anotação do dono (30/11): a rotina NÃO gera mais OS de contrato — a OS periódica vem do plano de manutenção
     expect(cron).not.toMatch(/rolarHorizonteDeOsRecorrentes|osRecorrentes/);
-    expect(cron).toMatch(/NextResponse\.json\(\{ ok: true, horizonte, recorrentes, \.\.\.faturamento \}\)/);
+    // Contratos PR2b: + o e-mail com os detalhes da cobrança no dia escolhido (nenhuma OS)
+    expect(cron).toMatch(/NextResponse\.json\(\{ ok: true, horizonte, recorrentes, \.\.\.faturamento, detalhes \}\)/);
   });
 
   it("os seletores do diálogo 'Nova OS' do calendário são os do padrão (cadastro inline + editar no contexto)", () => {
