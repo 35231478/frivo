@@ -248,7 +248,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — App do colaborador e Mapa da equi
       const r = await chamarRota("mapa/posicoes", "GET");
       expect([r.status, r.json.modulo]).toEqual([403, "mapa"]);
       const Pagina = (await import("@/app/(dashboard)/mapa/page")).default;
-      await expect(Pagina()).rejects.toThrow("REDIRECT /sem-permissao?modulo=mapa");
+      await expect(Pagina({})).rejects.toThrow("REDIRECT /sem-permissao?modulo=mapa");
       const { posicoesDoMapa } = await import("@/lib/tecnico/posicao-server");
       expect((await posicoesDoMapa("e1")).tecnicos).toEqual([]);
       expect(await contar(prisma, ["tecnicoPosicao", "tecnico"], { empresaId: "e1" })).toEqual(antes);

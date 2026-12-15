@@ -1,52 +1,89 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
-import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
-import { CartaoPosicao } from "@/components/mapa/cartao-posicao";
+import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { CartaoAtividade, CartaoPosicao } from "@/components/mapa/cartao-posicao";
 import { frescor, iniciais, type Frescor, type PosicaoNoMapa, type TecnicoNoMapa } from "@/lib/tecnico/posicao";
+import { COR_SITUACAO } from "@/lib/operacao/situacao";
+import { MESMO_LUGAR_PX, RAIO_GRUPO_PX, ZOOM_SEM_GRUPOS, agrupar } from "@/lib/mapa/agrupar";
+import type { AtividadeDoDia } from "@/lib/operacao/atividades-do-dia-server";
 
 export type TecnicoComPosicao = TecnicoNoMapa & { posicao: PosicaoNoMapa };
+/** A atividade do dia com o endereço no mapa (a unidade da OS com coordenadas) */
+export type AtividadeNoMapa = AtividadeDoDia & { lat: number; lng: number };
 
 /** Sem nenhum marcador, o mapa abre no Brasil inteiro */
 const BRASIL: L.LatLngTuple = [-14.2, -51.9];
 
-/** O marcador muda com a idade da posição: cheio (atual), contorno (recente), cinza e apagado (antiga) */
+/** O marcador do técnico muda com a idade da posição: cheio (atual), contorno (recente), cinza e apagado (antiga) */
 const VISUAL: Record<Frescor, string> = {
   atual: "bg-acento text-white border-white",
   recente: "bg-white text-acento-hover border-acento",
   antiga: "bg-surface-linha text-ink-muted border-ink-subtle opacity-70",
 };
 
-function icone(nome: string, idade: Frescor, selecionado: boolean): L.DivIcon {
+const escapar = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+
+/** A foto do técnico na posição atual (sem foto, as iniciais); a borda diz a idade da posição */
+function conteudoTecnico(nome: string, foto: string | null | undefined): string {
+  return foto
+    ? `<img src="${escapar(foto)}" alt="" class="w-full h-full object-cover rounded-full" />`
+    : escapar(iniciais(nome));
+}
+
+function iconeTecnico(nome: string, foto: string | null | undefined, idade: Frescor, selecionado: boolean): L.DivIcon {
   const anel = selecionado ? " ring-4 ring-acento/30" : "";
   return L.divIcon({
     className: "",
-    html: `<span data-marcador="${idade}" class="flex items-center justify-center w-10 h-10 rounded-full border-2 text-xs font-bold shadow-elevated ${VISUAL[idade]}${anel}">${iniciais(nome)}</span>`,
+    html: `<span data-marcador="${idade}" data-foto="${foto ? "1" : "0"}" class="flex items-center justify-center w-10 h-10 rounded-full border-2 overflow-hidden text-xs font-bold shadow-elevated ${VISUAL[idade]}${anel}">${conteudoTecnico(nome, foto)}</span>`,
     iconSize: [40, 40], iconAnchor: [20, 20], popupAnchor: [0, -22],
   });
 }
 
+/** O pino da atividade, na cor da situação (as mesmas da Linha do tempo) */
+function iconeAtividade(a: AtividadeNoMapa): L.DivIcon {
+  const c = COR_SITUACAO[a.situacao];
+  const borda = a.situacao === "PENDENTE" ? `2px dashed ${c.borda}` : "2px solid #fff";
+  return L.divIcon({
+    className: "",
+    html: `<span data-pino-atividade="${a.situacao}" style="display:block;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${c.fundo};border:${borda};box-shadow:0 1px 4px rgba(26,34,48,.35)"></span>`,
+    iconSize: [22, 22], iconAnchor: [11, 27], popupAnchor: [0, -26],
+  });
+}
+
+/** O grupo: o número de itens; com técnico dentro, a foto do primeiro com o número ao lado (como no Field) */
+function iconeGrupo(total: number, tecnico: TecnicoComPosicao | null, foto: string | null | undefined): L.DivIcon {
+  const numero = `<span class="absolute -bottom-1 -right-1 min-w-[1.25rem] h-5 px-1 rounded-full bg-ok text-white text-[11px] font-bold flex items-center justify-center border-2 border-white">${total}</span>`;
+  const html = tecnico
+    ? `<span data-grupo="${total}" class="relative flex items-center justify-center w-11 h-11 rounded-full border-2 border-white bg-acento text-white text-xs font-bold shadow-elevated"><span class="w-full h-full rounded-full overflow-hidden flex items-center justify-center">${conteudoTecnico(tecnico.nome, foto)}</span>${numero}</span>`
+    : `<span data-grupo="${total}" class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white/70 bg-ok text-white text-sm font-bold shadow-elevated">${total}</span>`;
+  return L.divIcon({ className: "", html, iconSize: [44, 44], iconAnchor: [22, 22] });
+}
+
+type Item = { tipo: "tecnico"; id: string; lat: number; lng: number; t: TecnicoComPosicao } | { tipo: "atividade"; id: string; lat: number; lng: number; a: AtividadeNoMapa };
+
 /** Enquadra todos os marcadores (na chegada dos dados e a cada pedido) e leva ao técnico escolhido */
-function Enquadramento({ tecnicos, selecionado, enquadrar, marcadores }: {
-  tecnicos: TecnicoComPosicao[]; selecionado: string | null; enquadrar: number; marcadores: React.MutableRefObject<Map<string, L.Marker>>;
+function Enquadramento({ itens, selecionado, enquadrar, tamanho, marcadores }: {
+  itens: Item[]; selecionado: string | null; enquadrar: number; tamanho: number; marcadores: React.MutableRefObject<Map<string, L.Marker>>;
 }) {
   const mapa = useMap();
-  const tem = tecnicos.length > 0;
-  const pontos = useRef(tecnicos);
-  pontos.current = tecnicos;
+  const tem = itens.length > 0;
+  const pontos = useRef(itens);
+  pontos.current = itens;
+  useEffect(() => { mapa.invalidateSize(); }, [mapa, tamanho]);
   useEffect(() => {
     const p = pontos.current;
     if (!p.length) { mapa.setView(BRASIL, 4); return; }
-    mapa.fitBounds(L.latLngBounds(p.map((t) => [t.posicao.lat, t.posicao.lng] as L.LatLngTuple)), { padding: [48, 48], maxZoom: 15 });
+    mapa.fitBounds(L.latLngBounds(p.map((t) => [t.lat, t.lng] as L.LatLngTuple)), { padding: [48, 48], maxZoom: 15 });
   }, [mapa, enquadrar, tem]);
   useEffect(() => {
-    const t = selecionado ? pontos.current.find((x) => x.id === selecionado) : null;
+    const t = selecionado ? pontos.current.find((x) => x.tipo === "tecnico" && x.id === selecionado) : null;
     if (!t) return;
     const zoom = Math.max(mapa.getZoom(), 15);
     // O marcador fica um pouco abaixo do centro: sobra espaço em cima para o cartão (mapa baixo no celular)
-    const centro = mapa.unproject(mapa.project([t.posicao.lat, t.posicao.lng], zoom).subtract([0, mapa.getSize().y * 0.22]), zoom);
+    const centro = mapa.unproject(mapa.project([t.lat, t.lng], zoom).subtract([0, mapa.getSize().y * 0.22]), zoom);
     // O cartão abre quando o mapa chega: assim o Leaflet o encaixa na área visível
     const abrir = () => { const m = marcadores.current.get(t.id); if (m && !m.isPopupOpen()) m.openPopup(); };
     mapa.flyTo(centro, zoom, { duration: 0.6 });
@@ -58,33 +95,103 @@ function Enquadramento({ tecnicos, selecionado, enquadrar, marcadores }: {
   return null;
 }
 
-/**
- * O mapa (Leaflet + OpenStreetMap: sem chave de API e sem custo). Um marcador por técnico, na última
- * posição conhecida. Recebe só dados — a mesma tela serve quando as posições passarem a chegar do
- * app nativo, em segundo plano: muda a frequência com que `tecnicos` é atualizado, não o mapa.
- */
-export function MapaLeaflet({ tecnicos, agora, selecionado, enquadrar, onSelecionar }: {
-  tecnicos: TecnicoComPosicao[]; agora: number; selecionado: string | null;
-  /** Muda quando alguém pede "Enquadrar todos" */ enquadrar: number;
-  onSelecionar: (id: string | null) => void;
+/** Os marcadores, agrupados por região no zoom atual (o técnico escolhido fica sempre fora do grupo) */
+function Camada({ itens, agora, selecionado, fotos, nomes, onSelecionar, marcadores }: {
+  itens: Item[]; agora: number; selecionado: string | null; fotos: Record<string, string | null>; nomes: Record<string, string>;
+  onSelecionar: (id: string | null) => void; marcadores: React.MutableRefObject<Map<string, L.Marker>>;
 }) {
-  const marcadores = useRef(new Map<string, L.Marker>());
-  const centro = useMemo<L.LatLngTuple>(() => (tecnicos[0] ? [tecnicos[0].posicao.lat, tecnicos[0].posicao.lng] : BRASIL), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const mapa = useMap();
+  const [zoom, setZoom] = useState(() => mapa.getZoom());
+  useMapEvents({ zoomend: () => setZoom(mapa.getZoom()) });
+  const grupos = useMemo(() => {
+    const soltos = itens.filter((i) => i.tipo === "tecnico" && i.id === selecionado);
+    const agrupaveis = itens.filter((i) => !soltos.includes(i));
+    // De perto (zoom 16 em diante) só se juntam os que estão no mesmo lugar: senão um pino escondia o outro
+    const raio = zoom >= ZOOM_SEM_GRUPOS ? MESMO_LUGAR_PX : RAIO_GRUPO_PX;
+    const g = agrupar(agrupaveis.map((i) => { const p = mapa.project([i.lat, i.lng], zoom); return { item: i, x: p.x, y: p.y }; }), raio);
+    return [...soltos.map((i) => ({ itens: [i] })), ...g];
+  }, [itens, selecionado, mapa, zoom]);
+
   return (
-    <MapContainer center={centro} zoom={tecnicos.length ? 13 : 4} scrollWheelZoom className="h-full w-full" data-mapa-leaflet>
-      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-      <Enquadramento tecnicos={tecnicos} selecionado={selecionado} enquadrar={enquadrar} marcadores={marcadores} />
-      {tecnicos.map((t) => {
-        const idade = frescor(t.posicao.registradoEm, agora);
+    <>
+      {grupos.map((g) => {
+        if (g.itens.length > 1) {
+          const tecnico = (g.itens.find((i) => i.tipo === "tecnico") as Extract<Item, { tipo: "tecnico" }> | undefined)?.t ?? null;
+          const limites = L.latLngBounds(g.itens.map((i) => [i.lat, i.lng] as L.LatLngTuple));
+          const chave = `g:${g.itens.map((i) => i.id).sort().join(",")}`;
+          // No mesmo lugar (ou já de perto), aproximar não separa: o clique abre a lista do que está ali
+          const noMesmoLugar = zoom >= ZOOM_SEM_GRUPOS || limites.getNorthEast().distanceTo(limites.getSouthWest()) < 1;
+          if (noMesmoLugar) {
+            return (
+              <Marker key={chave} position={limites.getCenter()} icon={iconeGrupo(g.itens.length, tecnico, tecnico ? fotos[tecnico.id] : null)}
+                title={`${g.itens.length} no mesmo lugar: clique para ver`} alt={`${g.itens.length} itens`} zIndexOffset={300}>
+                <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}>
+                  <div data-lista-do-lugar className="max-h-72 overflow-y-auto space-y-3 pr-1">
+                    {g.itens.map((i) => (
+                      <div key={i.id} className="border-b border-surface-border last:border-0 pb-2 last:pb-0">
+                        {i.tipo === "tecnico"
+                          ? <CartaoPosicao nome={i.t.nome} os={i.t.os} posicao={i.t.posicao} agora={agora} />
+                          : <CartaoAtividade atividade={i.a} nomes={nomes} />}
+                      </div>
+                    ))}
+                  </div>
+                </Popup>
+              </Marker>
+            );
+          }
+          return (
+            <Marker key={chave} position={limites.getCenter()} icon={iconeGrupo(g.itens.length, tecnico, tecnico ? fotos[tecnico.id] : null)}
+              title={`${g.itens.length} no mapa: clique para aproximar`} alt={`${g.itens.length} itens`} zIndexOffset={300}
+              eventHandlers={{ click: () => mapa.fitBounds(limites, { padding: [64, 64], maxZoom: ZOOM_SEM_GRUPOS }) }} />
+          );
+        }
+        const i = g.itens[0];
+        if (i.tipo === "tecnico") {
+          const t = i.t;
+          const idade = frescor(t.posicao.registradoEm, agora);
+          return (
+            <Marker key={`t:${t.id}`} position={[i.lat, i.lng]} icon={iconeTecnico(t.nome, fotos[t.id], idade, selecionado === t.id)} title={t.nome} alt={t.nome}
+              zIndexOffset={idade === "antiga" ? -500 : selecionado === t.id ? 500 : 200}
+              ref={(m) => { if (m) marcadores.current.set(t.id, m); else marcadores.current.delete(t.id); }}
+              eventHandlers={{ click: () => onSelecionar(t.id) }}>
+              <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}><CartaoPosicao nome={t.nome} os={t.os} posicao={t.posicao} agora={agora} /></Popup>
+            </Marker>
+          );
+        }
+        const a = i.a;
         return (
-          <Marker key={t.id} position={[t.posicao.lat, t.posicao.lng]} icon={icone(t.nome, idade, selecionado === t.id)} title={t.nome} alt={t.nome}
-            zIndexOffset={idade === "antiga" ? -500 : selecionado === t.id ? 500 : 0}
-            ref={(m) => { if (m) marcadores.current.set(t.id, m); else marcadores.current.delete(t.id); }}
-            eventHandlers={{ click: () => onSelecionar(t.id) }}>
-            <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}><CartaoPosicao nome={t.nome} os={t.os} posicao={t.posicao} agora={agora} /></Popup>
+          <Marker key={`a:${a.id}`} position={[i.lat, i.lng]} icon={iconeAtividade(a)} title={`${a.numero} · ${a.cliente}`} alt={`${a.numero} · ${a.cliente}`}>
+            <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}><CartaoAtividade atividade={a} nomes={nomes} /></Popup>
           </Marker>
         );
       })}
+    </>
+  );
+}
+
+/**
+ * O mapa (Leaflet + OpenStreetMap: sem chave de API e sem custo). Um marcador por técnico, na última posição
+ * conhecida (com a foto), e um pino por atividade do dia no endereço do cliente, na cor da situação; perto um do
+ * outro, viram um grupo com o número. Recebe só dados — a mesma tela serve quando as posições passarem a chegar do
+ * app nativo, em segundo plano: muda a frequência com que `tecnicos` é atualizado, não o mapa.
+ */
+export function MapaLeaflet({ tecnicos, atividades = [], fotos = {}, nomes = {}, agora, selecionado, enquadrar, tamanho = 0, onSelecionar }: {
+  tecnicos: TecnicoComPosicao[]; atividades?: AtividadeNoMapa[]; fotos?: Record<string, string | null>; nomes?: Record<string, string>; agora: number; selecionado: string | null;
+  /** Muda quando alguém pede "Enquadrar todos" */ enquadrar: number;
+  /** Muda quando a área do mapa muda de tamanho (tela cheia) */ tamanho?: number;
+  onSelecionar: (id: string | null) => void;
+}) {
+  const marcadores = useRef(new Map<string, L.Marker>());
+  const itens = useMemo<Item[]>(() => [
+    ...tecnicos.map((t) => ({ tipo: "tecnico" as const, id: t.id, lat: t.posicao.lat, lng: t.posicao.lng, t })),
+    ...atividades.map((a) => ({ tipo: "atividade" as const, id: a.id, lat: a.lat, lng: a.lng, a })),
+  ], [tecnicos, atividades]);
+  const centro = useMemo<L.LatLngTuple>(() => (itens[0] ? [itens[0].lat, itens[0].lng] : BRASIL), []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <MapContainer center={centro} zoom={itens.length ? 13 : 4} scrollWheelZoom className="h-full w-full" data-mapa-leaflet>
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      <Enquadramento itens={itens} selecionado={selecionado} enquadrar={enquadrar} tamanho={tamanho} marcadores={marcadores} />
+      <Camada itens={itens} agora={agora} selecionado={selecionado} fotos={fotos} nomes={nomes} onSelecionar={onSelecionar} marcadores={marcadores} />
     </MapContainer>
   );
 }
