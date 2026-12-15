@@ -1,0 +1,142 @@
+/**
+ * AS ATIVIDADES DE UM DIA, para a Linha do tempo e o Mapa (lado do servidor). Uma consulta só, as mesmas regras da
+ * Agenda (app/(dashboard)/calendario): por empresa, "Ver só os próprios" em OS (COM-1), a solicitação de cliente
+ * ainda pendente não é agendamento, e o dia é o de Brasília. A OS inativada aparece como Cancelada (a legenda do
+ * Field mostra) e nunca se move.
+ *
+ * Quem aparece: os técnicos de CAMPO ativos (os mesmos do Mapa) e, para nada sumir, quem tem atividade no dia
+ * mesmo que não seja de campo ou tenha sido inativado depois.
+ */
+import { prisma } from "@/lib/prisma";
+import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
+import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
+import { diaCivilDeChave, inicioDiaBR } from "@/lib/fuso";
+import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
+import { situacaoDaAtividade, type Situacao } from "@/lib/operacao/situacao";
+
+export interface AtividadeDoDia {
+  id: string;
+  osId: string;
+  numero: string;
+  /** O nome que aparece na barra e no pino (o fantasia, quando há) */
+  cliente: string;
+  titulo: string;
+  unidade: { nome: string; lat: number | null; lng: number | null } | null;
+  tipoOs: { id: string; nome: string } | null;
+  /** O responsável (tecnico_id) */
+  responsavelId: string | null;
+  /** O responsável e os demais da atividade */
+  tecnicoIds: string[];
+  /** Início agendado (ISO); a visita "sem horário" vem com `semHorario` */
+  inicio: string | null;
+  semHorario: boolean;
+  duracaoMin: number | null;
+  iniciadaEm: string | null;
+  concluidaEm: string | null;
+  /** O deslocamento do dia ("A caminho" → "Cheguei" ou o início); `ate` nulo = ainda a caminho */
+  deslocamento: { de: string; ate: string | null } | null;
+  situacao: Situacao;
+  /** Dá para reagendar arrastando: atividade ainda não começada, de OS aberta */
+  movel: boolean;
+}
+
+export interface TecnicoDaOperacao { id: string; nome: string; foto: string | null; equipeIds: string[] }
+export interface EquipeDaOperacao { id: string; nome: string }
+
+/** "AAAA-MM-DD" válido, senão null */
+export function lerDia(texto: string | null | undefined): string | null {
+  if (!texto || !/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
+  // 2026-02-31 não existe: o Date rolaria para março
+  return diaCivilDeChave(texto)?.toISOString().slice(0, 10) === texto ? texto : null;
+}
+
+/** O começo e o fim (exclusivo) do dia de Brasília */
+export function limitesDoDia(dia: string): { gte: Date; lt: Date } {
+  const [a, m, d] = dia.split("-").map(Number);
+  return { gte: inicioDiaBR(a, m - 1, d), lt: inicioDiaBR(a, m - 1, d + 1) };
+}
+
+const FINALIZADAS = ["CONCLUIDA", "CANCELADA"];
+
+/** As atividades agendadas no dia, já com a situação (a ordem é a do horário) */
+export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: string, agora: Date = new Date()): Promise<AtividadeDoDia[]> {
+  const diaCivil = diaCivilDeChave(dia)!;
+  const linhas = await prisma.atividadeOs.findMany({
+    where: {
+      empresaId,
+      dataAgendada: limitesDoDia(dia),
+      ordemServico: comEscopo({ empresaId, NOT: { ...SOLICITACAO_PENDENTE } }, filtroOrdens(quem)),
+    },
+    select: {
+      id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, iniciadaEm: true, concluidaEm: true,
+      tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true }, orderBy: { criadoEm: "asc" } },
+      tipoOs: { select: { id: true, nome: true } },
+      pausas: { where: { fim: null }, select: { impedimento: true } },
+      avisosCliente: { where: { dia: diaCivil }, select: { evento: true, registradoEm: true } },
+      ordemServico: {
+        select: {
+          id: true, numero: true, status: true,
+          cliente: { select: { nome: true, nomeFantasia: true } },
+          unidade: { select: { nome: true, latitude: true, longitude: true } },
+        },
+      },
+    },
+    orderBy: [{ dataAgendada: "asc" }, { criadoEm: "asc" }],
+    take: 2000,
+  });
+
+  return linhas.map((a) => {
+    const os = a.ordemServico;
+    const tecnicoIds = [...new Set([a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
+    const caminho = a.avisosCliente.find((v) => v.evento === "A_CAMINHO")?.registradoEm ?? null;
+    const chegou = a.avisosCliente.find((v) => v.evento === "CHEGOU")?.registradoEm ?? null;
+    const fimDesloc = chegou ?? (a.iniciadaEm && caminho && a.iniciadaEm > caminho ? a.iniciadaEm : null);
+    const osInativada = os.status === "CANCELADA";
+    const situacao = osInativada ? "CANCELADA" : situacaoDaAtividade({
+      status: a.status, temExecutor: tecnicoIds.length > 0, avisosCliente: a.avisosCliente, pausasAbertas: a.pausas,
+    }, agora);
+    return {
+      id: a.id,
+      osId: os.id,
+      numero: os.numero,
+      cliente: (os.cliente.nomeFantasia ?? "").trim() || os.cliente.nome,
+      titulo: a.titulo,
+      unidade: os.unidade ? { nome: os.unidade.nome, lat: os.unidade.latitude, lng: os.unidade.longitude } : null,
+      tipoOs: a.tipoOs,
+      responsavelId: a.tecnicoId,
+      tecnicoIds,
+      inicio: a.dataAgendada?.toISOString() ?? null,
+      semHorario: a.semHorario,
+      duracaoMin: a.duracaoMin,
+      iniciadaEm: a.iniciadaEm?.toISOString() ?? null,
+      concluidaEm: a.concluidaEm?.toISOString() ?? null,
+      deslocamento: caminho ? { de: caminho.toISOString(), ate: fimDesloc?.toISOString() ?? null } : null,
+      situacao,
+      movel: a.status === "AGENDADA" && !FINALIZADAS.includes(os.status),
+    };
+  });
+}
+
+/**
+ * Os técnicos das linhas: os de CAMPO ativos e quem mais tiver atividade no dia (`extras`), com a foto (endereço,
+ * não o base64) e as equipes de que faz parte (membro ou líder) para o filtro por equipe.
+ */
+export async function tecnicosDaOperacao(empresaId: string, extras: string[] = []): Promise<{ tecnicos: TecnicoDaOperacao[]; equipes: EquipeDaOperacao[] }> {
+  const [tecnicos, equipes] = await Promise.all([
+    prisma.tecnico.findMany({
+      where: { empresaId, OR: [{ ativo: true, tipoEquipe: "CAMPO" }, ...(extras.length ? [{ id: { in: extras } }] : [])] },
+      select: { id: true, nome: true, equipesMembro: { select: { id: true } } },
+      orderBy: { nome: "asc" },
+      take: 1000,
+    }),
+    prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true, liderId: true }, orderBy: { nome: "asc" } }),
+  ]);
+  const fotos = await fotosDosColaboradores(tecnicos.map((t) => t.id));
+  return {
+    tecnicos: tecnicos.map((t) => ({
+      id: t.id, nome: t.nome, foto: fotos.get(t.id) ?? null,
+      equipeIds: [...new Set([...t.equipesMembro.map((e) => e.id), ...equipes.filter((e) => e.liderId === t.id).map((e) => e.id)])],
+    })),
+    equipes: equipes.map((e) => ({ id: e.id, nome: e.nome })),
+  };
+}
