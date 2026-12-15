@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FileBadge, Plus } from "lucide-react";
 import { dataBR, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
 import { Dica } from "@/components/ui/dica";
+import { CriarPlanosDosLocais } from "@/components/pmoc/criar-planos-dos-locais";
 
 export interface PlanoDoContrato { id: string; nome: string; status?: string; dataInicio: Date | string; dataExpiracao: Date | string }
 
@@ -28,9 +29,12 @@ export function PlanosDoContrato({ planos }: { planos: PlanoDoContrato[] }) {
  *
  * `novoHref` só vem para quem pode criar plano (PMOC › Criar). `recorrenciaAntiga`: o contrato tinha a recorrência
  * de OS configurada — o aviso explica que ela não gera mais OS (as já geradas continuam na agenda).
+ * `locaisSemPlano` (item 3, 12/2026; só para quem cria plano): os locais do contrato ainda sem plano ligado a ele — o
+ * "Criar planos para os locais sem plano" faz um rascunho por local, de uma vez.
  */
-export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false }: {
+export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null }: {
   planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga?: boolean;
+  locaisSemPlano?: { contratoId: string; nomes: string[] } | null;
 }) {
   return (
     <div className="space-y-3" data-planos-do-contrato>
@@ -57,6 +61,7 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
           })}
         </ul>
       )}
+      {locaisSemPlano && locaisSemPlano.nomes.length > 0 && <CriarPlanosDosLocais contratoId={locaisSemPlano.contratoId} nomes={locaisSemPlano.nomes} />}
       {novoHref && (
         <Link href={novoHref} data-novo-plano
           className="inline-flex items-center gap-1.5 text-sm font-medium bg-white border border-surface-border px-3 py-1.5 rounded-lg hover:bg-surface-alt">

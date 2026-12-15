@@ -6,6 +6,7 @@ import { ErroPmoc, artDoPmoc, dadosArt, mudancaDaArt, paraData, dadosB1, respost
 import { validarExecutorDoPlano } from "@/lib/pmoc-executor-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
+import { rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
 
 /** Cria um PMOC (sempre começa como Rascunho: publicar exige RT, ART e equipamentos). */
 export async function POST(req: NextRequest) {
@@ -20,6 +21,12 @@ export async function POST(req: NextRequest) {
   const d = parsed.data;
   try {
     await validarVinculos(empresaId, d);
+    // Item 2 (PMOC 12/2026): o plano ligado a um contrato herda o RT e a ART dele quando o pedido não traz os seus
+    if (d.contratoId && (!d.rtNome?.trim() || (!d.artNumero?.trim() && !d.artId))) {
+      const c = await rtEArtDoContrato(empresaId, d.contratoId);
+      if (c && !d.rtNome?.trim() && c.rtNome) Object.assign(d, { responsavelTecnicoId: c.responsavelTecnicoId, rtNome: c.rtNome, rtCrea: d.rtCrea?.trim() ? d.rtCrea : c.rtCrea });
+      if (c && !d.artNumero?.trim() && !d.artId && (c.artId || c.artNumero)) Object.assign(d, { artId: c.artId ?? undefined, artNumero: c.artNumero });
+    }
     await validarExecutorDoPlano(empresaId, null, d);
     const artDoCadastro = await artDoPmoc(empresaId, d);
     const pmoc = await prisma.pmoc.create({

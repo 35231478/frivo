@@ -94,7 +94,7 @@ const NUCLEO: ModuloCatalogo[] = [
   {
     id: "calendario", nome: "Agenda", icone: "CalendarDays", categoria: "operacao", nucleo: true,
     descricao: "A agenda das atividades da OS — não é um módulo à parte, é a OS no tempo.",
-    rotas: ["/calendario"], permissoes: [["calendario"]],
+    rotas: ["/calendario", "/linha-do-tempo", "/api/linha-do-tempo"], permissoes: [["calendario"]],
   },
   {
     id: "equipes", nome: "Equipe", icone: "UsersRound", categoria: "equipe", nucleo: true,

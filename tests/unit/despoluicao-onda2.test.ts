@@ -67,22 +67,20 @@ describe("contrato-form", () => {
 
 describe("lista de contratos", () => {
   const base = { contratos: [], total: 0, pagina: 1, porPagina: 25, somaMensalFiltrada: 0, opcoesClientes: [] };
-  it("contadores compactos: os alertas só aparecem quando há vencendo/vencidos, com a cor deles; 'Novo contrato' em caixa de frase", async () => {
+  it("cartões do alto: a cor de alerta só quando há vencendo/vencidos; 'Novo contrato' em caixa de frase", async () => {
     const { ContratosListaClient } = await import("@/components/contratos/contratos-lista-client");
     await montar(createElement(ContratosListaClient, { ...base, resumo: { ativos: 3, valorMensalTotal: 1000, valorAnualTotal: 12000, vencendo: 0, vencidos: 0, diasAviso: 30 } } as any));
-    // sem alerta, só o principal (Ativos, com o valor mensal; o anual no title)
-    expect([...caixa.querySelectorAll("[data-contador]")].map((c) => c.getAttribute("data-contador"))).toEqual(["ativos"]);
-    const ativos = $('[data-contador="ativos"]')!;
-    expect(ativos.textContent!.replace(/\s/g, " ")).toContain("R$ 1.000,00/mês");
-    expect(ativos.getAttribute("title")!.replace(/\s/g, " ")).toContain("R$ 12.000,00 por ano");
-    expect(ativos.innerHTML).not.toMatch(/atencao|atrasado|font-bold/);
+    const valor = (id: string) => $(`[data-card="${id}"] [data-card-valor]`)!;
+    expect(valor("ativos").textContent).toContain("1.000,00");
+    expect(valor("vencendo").getAttribute("class")).not.toMatch(/atencao|atrasado/);
+    expect(valor("vencidos").getAttribute("class")).not.toMatch(/atencao|atrasado/);
     expect(caixa.textContent).toContain("Novo contrato");
     expect(caixa.textContent).not.toContain("Novo Contrato");
     act(() => root.unmount()); caixa.remove();
     await montar(createElement(ContratosListaClient, { ...base, resumo: { ativos: 3, valorMensalTotal: 1000, valorAnualTotal: 12000, vencendo: 2, vencidos: 1, diasAviso: 30 } } as any));
-    expect($('[data-contador="vencendo"]')!.textContent).toContain("Vencendo em 30 dias");
-    expect($('[data-contador="vencendo"]')!.innerHTML).toContain("atencao");
-    expect($('[data-contador="vencidos"]')!.innerHTML).toContain("atrasado");
+    expect($('[data-card="vencendo"]')!.textContent).toContain("Próximos do término");
+    expect(valor("vencendo").getAttribute("class")).toContain("atencao");
+    expect(valor("vencidos").getAttribute("class")).toContain("atrasado");
   });
 });
 

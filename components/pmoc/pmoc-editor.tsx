@@ -1,5 +1,6 @@
 "use client";
 
+import { avisoDaHeranca, comRtEArtDoContrato, type RtEArt } from "@/lib/pmoc-rt-art-do-contrato";
 import { CampoArt } from "@/components/arts/campo-art";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -209,6 +210,33 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       if (Array.isArray(l)) setContratos(l.map((c: { id: string; numero: string; status: string }) => ({ id: c.id, numero: c.numero, status: c.status })));
     }).catch(() => {});
   }, [form.clienteId, temContratos]);
+  // Item 2 (PMOC 12/2026): o plano ligado a um contrato herda o RT e a ART dele (editáveis) — no plano novo que vem do
+  // contrato e ao trocar o contrato. O que o contrato não tem fica como estava.
+  const [heranca, setHeranca] = useState("");
+  const formRef = useRef(form);
+  formRef.current = form;
+  async function herdarDoContrato(contratoId: string) {
+    setHeranca("");
+    if (!contratoId) return;
+    const r = await fetch(`/api/pmocs/rt-art-do-contrato?contratoId=${encodeURIComponent(contratoId)}`).catch(() => null);
+    const c: (RtEArt & { clienteId?: string }) | null = r?.ok ? await r.json().catch(() => null) : null;
+    if (!c) return;
+    // A resposta que chega depois de a pessoa trocar de novo o contrato (ou o cliente) não vale mais
+    if (formRef.current.contratoId !== contratoId) return;
+    const { herdou } = comRtEArtDoContrato(formRef.current, c);
+    setForm((f) => (f.contratoId === contratoId ? comRtEArtDoContrato(f, c).campos : f));
+    if (c.responsavelTecnicoId && c.rtNome) {
+      const rt = { id: c.responsavelTecnicoId, nome: c.rtNome, crea: c.rtCrea, ativo: true };
+      setRts((l) => (l.some((x) => x.id === rt.id) ? l : [...l, rt]));
+    }
+    const numero = contratos.find((x) => x.id === contratoId)?.numero ?? null;
+    setHeranca(avisoDaHeranca(herdou, numero));
+  }
+  // O "Novo plano de manutenção" do contrato: o plano novo já vem com o RT e a ART dele
+  useEffect(() => {
+    if (novo && daObra?.contratoId) void herdarDoContrato(daObra.contratoId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const opcoesExecutor = useOpcoesExecutor(null, !somenteLeitura);
   const executorAtual = inicial?.tecnicoPadrao ? { valor: `t:${inicial.tecnicoPadrao.id}`, nome: inicial.tecnicoPadrao.nome }
     : inicial?.equipePadrao ? { valor: `e:${inicial.equipePadrao.id}`, nome: rotuloEquipe(inicial.equipePadrao.nome) } : null;
@@ -515,7 +543,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
             </FormGrid>
             <FormGrid>
               <FormField label="ART" name="artNumero" hint="Do cadastro de ARTs do cliente">
-                <CampoArt clienteId={form.clienteId || null} artId={form.artId || null} numeroLegado={inicial?.artId ? null : inicial?.artNumero ?? null}
+                <CampoArt clienteId={form.clienteId || null} artId={form.artId || null} numeroLegado={form.artId ? null : form.artNumero || null}
                   podeCadastrar={!somenteLeitura} onChange={(id, numero) => setForm((f) => ({ ...f, artId: id ?? "", artNumero: numero ?? "" }))} />
               </FormField>
               {form.artId ? (
@@ -558,8 +586,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               {/* Loja de Módulos: com Contratos desligado o campo some (o vínculo que o plano já tem fica guardado) */}
               {temContratos && (
                 <FormField label="Contrato do cliente" name="contratoId" valor={form.contratoId}
-                  hint={form.clienteId ? "Opcional. A ficha do contrato mostra este plano." : "Selecione um cliente primeiro."}>
-                  <Select aria-label="Contrato do cliente" value={form.contratoId} onChange={(e) => set("contratoId", e.target.value)} disabled={somenteLeitura || !form.clienteId}>
+                  hint={(form.contratoId && heranca) || (form.clienteId ? "Opcional. A ficha do contrato mostra este plano. O RT e a ART vêm dele." : "Selecione um cliente primeiro.")}>
+                  <Select aria-label="Contrato do cliente" value={form.contratoId} disabled={somenteLeitura || !form.clienteId}
+                    onChange={(e) => { const v = e.target.value; set("contratoId", v); void herdarDoContrato(v); }}>
                     <option value="">Sem contrato</option>
                     {contratos.map((c) => <option key={c.id} value={c.id}>{c.numero}{c.status && c.status !== "ATIVO" ? ` (${c.status.toLowerCase()})` : ""}</option>)}
                   </Select>
