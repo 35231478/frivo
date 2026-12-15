@@ -24,6 +24,10 @@ export const INCLUIR_CONTRATO = {
   recorrenciasLocais: true,
   prazosAtendimento: { select: CAMPOS_REGRA_ATENDIMENTO },
   vendedor: { select: { id: true, nome: true } },
+  // Contratos PR2: a classificação e a conta de recebimento das cobranças, pelo nome
+  categoriaFinanceira: { select: { nome: true } },
+  centroCusto: { select: { nome: true } },
+  contaBancaria: { select: { nome: true } },
   // Contratos (itens, 15/12): os itens de serviço, na ordem da tela
   itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], include: { servico: { select: { nome: true, codigo: true } } } },
 } satisfies Prisma.ContratoInclude;

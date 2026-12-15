@@ -1,3 +1,4 @@
+import { faturamentoParaGravar } from "@/lib/contratos/faturamento-server";
 import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -63,7 +64,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, existente, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal: _valorDigitado, valorTotal: _valorTotalDigitado, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, status: _statusIgnorado, origemOrcamentoId: _origemIgnorada, itens: itensDaTela, descontoTipo, desconto, servicoId: _servicoDigitado, ...resto } = parsed.data;
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal: _valorDigitado, valorTotal: _valorTotalDigitado, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, status: _statusIgnorado, origemOrcamentoId: _origemIgnorada, categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota, itens: itensDaTela, descontoTipo, desconto, servicoId: _servicoDigitado, ...resto } = parsed.data;
   // Contratos (itens, 15/12): o valor da cobrança, o serviço da nota e o total são DERIVADOS dos itens (o total digitado
   // nunca vale; o valor e o serviço só valem da tela antiga, no contrato de item único — abaixo)
   void _valorTotalDigitado;
@@ -90,11 +91,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
         }
       : { itens: linhasGravadas, descontoTipo: existente.descontoTipo, desconto: Number(existente.desconto) };
   let itensGravar: Awaited<ReturnType<typeof itensParaGravar>>;
+  let faturamentoGravar: Awaited<ReturnType<typeof faturamentoParaGravar>>;
   // Cliente, locais, tipos de OS, técnicos e serviços dos itens precisam ser da mesma empresa (o serviço que o
   // contrato já tinha, mesmo inativo, vale)
   try {
-    [itensGravar] = await Promise.all([
+    [itensGravar, faturamentoGravar] = await Promise.all([
       itensParaGravar(empresaId, entradaItens, [existente.servicoId, ...gravados.map((g) => g.servicoId)]),
+      // PR2: categoria, centro de custo e conta de recebimento da empresa (os que o contrato já tinha valem)
+      faturamentoParaGravar(empresaId, { categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota }, existente),
       validarRefEmpresa("cliente", resto.clienteId, empresaId, "Cliente"),
       validarRefsEmpresa("unidade", unidadeIds, empresaId, "Local"),
       validarRefsEmpresa("tipoOs", [tipoOsRecorrenciaId], empresaId, "Tipo de OS"),
@@ -122,6 +126,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
         dataFim: dataFim ? new Date(dataFim) : null,
         // Derivados dos itens: valor da cobrança, desconto, serviço da nota e o total da vigência
         ...itensGravar.contrato,
+        // PR2: classificação e informações de pagamento das cobranças
+        ...faturamentoGravar,
         valorTotal: valorTotalDaVigencia(itensGravar.contrato.valorMensal, dataInicio.slice(0, 10), dataFim ? dataFim.slice(0, 10) : null, resto.periodicidade),
         responsavelTecnicoId: responsavelTecnicoId || null,
         tipoOsRecorrenciaId: tipoOsRecorrenciaId || null,

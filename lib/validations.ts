@@ -346,6 +346,15 @@ export const contratoSchema = z.object({
   emitirNfseAuto: z.boolean().optional(),
   emitirBoletoAuto: z.boolean().optional(),
   nfseReferencia: z.enum(["CORRENTE", "ANTERIOR"]).optional(),
+  // Contratos PR2 (faturamento como no CA): classificação e pagamento das cobranças. Ausente = não mexe; "" = limpa
+  categoriaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  centroCustoId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  contaBancariaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  formaPagamento: z.preprocess((v) => (v === "" ? null : v), z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).nullable()).optional(),
+  /** A data da 1ª cobrança ("AAAA-MM-DD"); vazio = pela regra de vencimento */
+  primeiroVencimento: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data inválida.").nullable()).optional(),
+  observacoesPagamento: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().max(1000, "Observações de pagamento: no máximo 1000 caracteres.").nullable()).optional(),
+  observacaoNota: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable()).optional(),
 
   // Escopo: só a descrição (itens inclusos e visitas saíram do formulário; o já gravado fica como está)
   descricaoServicos: z.string().max(MAX_DESCRICAO_SERVICOS, `Descrição dos serviços: no máximo ${MAX_DESCRICAO_SERVICOS} caracteres.`).optional().nullable(),
