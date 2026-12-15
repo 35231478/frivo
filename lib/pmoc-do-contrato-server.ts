@@ -1,7 +1,7 @@
 /**
  * PMOC — o plano de manutenção que nasce do CONTRATO (servidor). As regras estão em lib/pmoc-do-contrato.
  *
- *  - `rtEArtDoContrato`: o responsável técnico e a ART que o contrato tem (o plano ligado a ele herda, editável).
+ *  - o RT e a ART do contrato vêm de lib/pmoc-rt-art-do-contrato-server (o plano ligado a ele herda, editável).
  *  - `locaisDoContrato`: os locais cobertos e o plano ativo ligado a este contrato em cada um.
  *  - `criarRascunhosDoContrato`: um plano em RASCUNHO por local SEM plano ligado a este contrato, já preenchido.
  *    Rascunho não gera OS (só publicar gera), então criar nunca mexe na agenda. Sob uma trava por contrato: dois
@@ -18,44 +18,7 @@ import {
   diaDoRascunho, intervaloDaPeriodicidade, nomeDoRascunho, tipoOsDoRascunho, vigenciaDoRascunho,
   type LocalDoContrato, type ResultadoRascunhos,
 } from "@/lib/pmoc-do-contrato";
-
-/** O RT e a ART do contrato, no formato dos campos do plano (null = o contrato não tem) */
-export interface RtEArtDoContrato {
-  responsavelTecnicoId: string | null;
-  rtNome: string | null;
-  rtCrea: string | null;
-  /** A ART do cadastro que cobre o contrato (o item aberto); sem ela, só o número antigo do contrato (`artNumero`) */
-  artId: string | null;
-  artNumero: string | null;
-}
-
-export const SEM_RT_E_ART: RtEArtDoContrato = { responsavelTecnicoId: null, rtNome: null, rtCrea: null, artId: null, artNumero: null };
-
-/**
- * O RT e a ART do contrato (null = o contrato não é desta empresa). A ART do cadastro só vale se é do mesmo cliente
- * do contrato (a regra do plano: a ART é do cadastro do cliente).
- */
-export async function rtEArtDoContrato(empresaId: string, contratoId: string): Promise<(RtEArtDoContrato & { clienteId: string }) | null> {
-  const c = await prisma.contrato.findFirst({
-    where: { id: contratoId, empresaId },
-    select: {
-      clienteId: true, artNumero: true,
-      responsavelTecnico: { select: { id: true, nome: true, crea: true } },
-      artItens: { where: { encerradoEm: null }, orderBy: { criadoEm: "desc" }, take: 1, select: { art: { select: { id: true, numero: true, clienteId: true } } } },
-    },
-  });
-  if (!c) return null;
-  const art = c.artItens[0]?.art;
-  const artDoCliente = art && art.clienteId === c.clienteId ? art : null;
-  return {
-    clienteId: c.clienteId,
-    responsavelTecnicoId: c.responsavelTecnico?.id ?? null,
-    rtNome: c.responsavelTecnico?.nome ?? null,
-    rtCrea: c.responsavelTecnico?.crea ?? null,
-    artId: artDoCliente?.id ?? null,
-    artNumero: artDoCliente?.numero ?? (c.artNumero?.trim() || null),
-  };
-}
+import { rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
 
 const SELECT_CONTRATO = {
   id: true, numero: true, clienteId: true, periodicidade: true, dataInicio: true, dataFim: true,

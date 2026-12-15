@@ -62,7 +62,7 @@ Contrato sem local: 409 ("Inclua o local no contrato para criar o plano").
 ## Onde está no código
 
 - Regras puras: `lib/pmoc-do-contrato.ts` (vigência, frequência, dia, tipo de OS, nome).
-- Servidor: `lib/pmoc-do-contrato-server.ts` (`rtEArtDoContrato`, `locaisDoContrato`, `criarRascunhosDoContrato`).
+- Servidor: `lib/pmoc-do-contrato-server.ts` (`locaisDoContrato`, `criarRascunhosDoContrato`) e `lib/pmoc-rt-art-do-contrato-server.ts` (`rtEArtDoContrato`: o RT e a ART do contrato, que o item 2 também usa).
 - Rota: `app/api/pmocs/do-contrato/route.ts`.
 - Tela: `components/pmoc/planos-da-proposta.tsx`, na página do orçamento.
 
