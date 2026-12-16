@@ -56,7 +56,7 @@ Severidade: **alta** = quebrado para o usuário; **média** = confuso, redundant
 | FR 5 | Textos do checklist apontam para lugares errados | Textos "Configurações › Checklists de veículo": #877. O resto: pendente |
 | FR 6 | App do técnico só preenche pelo checklist obrigatório | Pendente (decisão) |
 | FR 7 | Permissão "Veículos › Checklist" sozinha não abre a tela | Corrigido: #893 |
-| FR 8 a 16 | Rota sem tela, trilhas, termos, textos repetidos, código morto | FR 14 (sino): #873. O resto: pendente |
+| FR 8 a 16 | Rota sem tela, trilhas, termos, textos repetidos, código morto | FR 14 (sino): #873. Trilhas FR 9 e FR 10: #894. O resto: pendente |
 
 Outros textos com caminho de menu velho, achados no caminho (Usuários, ficha do colaborador, app do técnico): #877.
 
@@ -599,8 +599,7 @@ Pela ordem sugerida (um PR por tema, saindo da master):
    (OP M11, EQ M10), Colaborador (OP M9), Conversa da OS (OP M13), etiqueta do fabricante e etiqueta QR (EQ M9),
    termos da Frota (FR 11).
 2. Textos repetidos (OP M8, FR 12) e dicas que só repetem o óbvio (OP B7).
-3. Trilhas da frota: modelos de checklist e ficha do veículo (FR 9, FR 10).
-4. Código morto e rotas sem tela (OP B1 a B5, B9; Equipamentos, código morto; FR 8, FR 16).
-5. Precisam de decisão antes de mexer, porque tiram algo que o usuário vê: OP M2, OP M3, OP M4, OP M12, editar
+3. Código morto e rotas sem tela (OP B1 a B5, B9; Equipamentos, código morto; FR 8, FR 16).
+4. Precisam de decisão antes de mexer, porque tiram algo que o usuário vê: OP M2, OP M3, OP M4, OP M12, editar
    pendência (OP M5), EQ M6, EQ M7, FR 4, FR 6, FR 15.
 
