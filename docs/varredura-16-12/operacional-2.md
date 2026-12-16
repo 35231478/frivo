@@ -166,6 +166,7 @@ Conferido OK: hub e busca (todo id tem tela; as 37 rotas antigas redirecionam), 
 | #919 (entrou) | Painel sem cara de IA no botão do Frivo IA | Anotação do /dashboard |
 | #925 (entrou) | Ajuda de Pendências diz como usar a tela | IN-14 |
 | #930 | Ajuda do Atendimento diz "atendente", não "dono" | IN-18 (resto) |
+| #935 | Portal do cliente: acesso pelo convite, senha provisória em "Avançado" | Anotação C8 |
 
 ### Junções do menu (tarefa de 16/12, 09:43)
 Feitas como abas da mesma tela, sem perder nada; os links antigos continuam abrindo.
@@ -204,8 +205,11 @@ Dois termos entraram em `docs/vocabulario.md` pelo PR #888 marcados "Varredura 1
 - **Não houve dados de teste** para abrir o detalhe de orçamento, de nota de compra e de pedido de compra. Essas telas foram conferidas no código e nos testes.
 
 ### O que falta
-- Os quatro itens que esperam outro PR (acima).
-- Os itens de decisão, depois da resposta do Edione.
+Desde 16/12 (noite), Configurações, o comportamento do menu lateral e o Painel são de outra sessão. Ficam com esta: Clientes, Colaboradores, Equipes, Estoque e Comercial.
+- **Equipes:** conferir na tela o arrastar e soltar das equipes (no código está feito: dnd-kit com mouse, toque e teclado).
+- **Telas sem dado de teste na passada:** detalhe do orçamento, da nota de compra e do pedido de compra. Abrir com dados criados na hora.
+- **Formulário do contrato** (é de outra sessão): CO-17, resto ("Excluir do contrato" que só desvincula) e "Agrupa adicionais na fatura" no contrato.
+- **Decisões do Edione:** a lista acima, os conflitos com o menu (abaixo), "Atendente" e "Desativar o link" no vocabulário e a linha 28 de `docs/vocabulario.md` ("Remover" × "Excluir").
 
 ## Anotações abertas do Edione (lista de 16/12), parte desta sessão
 
@@ -241,7 +245,7 @@ Conferido na master de 16/12 (depois do #891). As anotações de 07/12 a 09/12 q
 | Locais: CNPJ com consulta, contato responsável, copiar, compartilhar e mapa | Já feito, menos a consulta automática (hoje é pelo botão "Consultar") |
 | Locais: consulta automática do CNPJ e nome do primeiro local | Corrigido no #908 |
 | Texto "Digite o CEP: o endereço é preenchido sozinho" | Corrigido no #905 |
-| Portal: e-mail de login mais profissional, com "Enviar convite de acesso" | Em parte: o convite existe, mas só depois de "Liberar acesso", e a tela ainda mostra senha provisória. O caminho por convite (components/acesso/acesso-por-convite.tsx) já existe para usuários e para o app do colaborador; levar ao portal é um PR próprio |
+| Portal: e-mail de login mais profissional, com "Enviar convite de acesso" | PR #935: "Enviar convite de acesso" libera e manda o convite (o contato cria a senha pelo link); a senha provisória só aparece se o e-mail não sai, ou em "Avançado" |
 | Aba Comunicação: ir para as últimas abas; filtro de data pelas OS agendadas | Já feito |
 
 ### /colaboradores e /equipes/app-colaborador
