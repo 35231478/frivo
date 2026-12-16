@@ -81,7 +81,7 @@ export function ChecklistPreenchimento({ veiculos, templates, colaboradores, vei
           <Button type="button" variant="secondary" onClick={() => { setConcluido(null); setRespostas({}); setObservacaoGeral(""); }}>Novo checklist</Button>
           {onVerPreenchidos
             ? <Button type="button" onClick={onVerPreenchidos} data-ver-preenchidos>Ver preenchidos</Button>
-            : <Button type="button" onClick={() => router.push("/veiculos")}>Voltar para veículos</Button>}
+            : <Button type="button" onClick={() => router.push("/")} data-voltar-inicio>Voltar ao início</Button>}
         </div>
       </div>
     );

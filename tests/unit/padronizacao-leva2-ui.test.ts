@@ -755,11 +755,11 @@ describe("ficha da OS: cliente e local (referência)", () => {
 
 describe("onde a edição no contexto está ligada (telas de OS e de orçamento)", () => {
   const vezes = (src: string, trecho: string) => src.split(trecho).length - 1;
-  it("OS — abertura: cliente, endereço, equipamento da solicitação e a lista de equipamentos atendidos", () => {
+  // (o modo "aceitar solicitação" saiu da Nova OS na varredura de 16/12: o aceite é na gaveta da Agenda)
+  it("OS — abertura: cliente, endereço e a lista de equipamentos atendidos", () => {
     const src = fonte("app/(dashboard)/ordens/nova/page.tsx");
     expect(vezes(src, "edicao={CLIENTE.edicao()}")).toBe(1);
     expect(vezes(src, "edicao={UNIDADE.edicao<UnidadeItem>(clienteId,")).toBe(1);
-    expect(vezes(src, "EQUIPAMENTO.edicao<EquipItem>(")).toBe(1);
     expect(vezes(src, "<EditarNoContexto id={e.id}")).toBe(1);
     expect(vezes(src, "EQUIPAMENTO.edicao<EquipamentoResumo>(")).toBe(1);
   });

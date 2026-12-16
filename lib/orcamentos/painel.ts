@@ -5,14 +5,16 @@
  * "sobre-lista": aberto pela lista (rota interceptada `orcamentos/@camada/(.)[id]`). A lista fica montada por baixo;
  * o X e o Esc voltam no histórico e ela aparece como estava (chips, página e rolagem).
  * "direto": aberto por um link ou recarregado. O X leva à lista de orçamentos.
+ * Sem a lista por baixo (o orçamento recém-salvo, vindo do Novo ou do Editar), voltar levaria ao formulário: o X
+ * também leva à lista.
  */
 import { etapaCiclo, type EtapaCiclo, type OrcamentoCiclo } from "@/lib/orcamentos/ciclo";
 
 export type ModoPainelOrcamento = "sobre-lista" | "direto";
 export const ROTA_LISTA_ORCAMENTOS = "/orcamentos";
 
-export function fecharPainelOrcamento(modo: ModoPainelOrcamento): "voltar" | "ir-para-lista" {
-  return modo === "sobre-lista" ? "voltar" : "ir-para-lista";
+export function fecharPainelOrcamento(modo: ModoPainelOrcamento, listaPorBaixo = true): "voltar" | "ir-para-lista" {
+  return modo === "sobre-lista" && listaPorBaixo ? "voltar" : "ir-para-lista";
 }
 
 /** As páginas fixas dentro de /orcamentos que a rota interceptada mostra no lugar, sem painel */
