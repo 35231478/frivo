@@ -362,6 +362,31 @@ function laudos(d: Desenho, m: ModeloDocumento, numero: number) {
   );
 }
 
+/** A relação dos ambientes climatizados (Portaria GM/MS 3.523/1998, anexo I, item 4): sem ambiente, a seção não sai */
+export const TITULO_AMBIENTES = "Relação dos ambientes climatizados";
+
+function ambientes(d: Desenho, m: ModeloDocumento, numero: number) {
+  const a = m.ambientes;
+  if (!a) return;
+  d.y += 14;
+  // O título não fica sozinho no pé da folha: título, cabeçalho da tabela e a primeira linha juntos
+  d.garantir(36 + 27 + 30);
+  d.secao(numero, TITULO_AMBIENTES);
+  const numeros = { direita: true } as const;
+  const larguras = [112, 84, 80, 50, 54, 60];
+  d.tabela(
+    [{ titulo: "Ambiente", largura: larguras[0], negrito: true }, { titulo: "Equipamentos", largura: larguras[1] },
+      { titulo: "Capacidade\ninstalada (BTU/h)", largura: larguras[2], ...numeros }, { titulo: "Área (m²)", largura: larguras[3], ...numeros },
+      { titulo: "Ocupantes\nfixos", largura: larguras[4], ...numeros }, { titulo: "Flutuantes", largura: larguras[5], ...numeros },
+      { titulo: "Carga térmica\n(BTU/h)", largura: d.util - larguras.reduce((s, x) => s + x, 0), ...numeros }],
+    [
+      ...a.linhas.map((l) => [l.ambiente, l.equipamentos, l.capacidade, l.area, l.fixos, l.flutuantes, l.carga]),
+      ["Total", "", "", a.total.area, a.total.fixos, a.total.flutuantes, ""],
+    ],
+  );
+  if (a.estimada) d.paragrafo("* Área estimada.", { tamanho: 8, cor: C.apoio });
+}
+
 /** As linhas da assinatura do RT no documento do PMOC (pura, testável) */
 export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): string[] {
   const registro = registroRt(m.rt.crea);
@@ -433,11 +458,14 @@ async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRA
   } else d.paragrafo("Nenhum equipamento ativo neste plano.", { cor: C.apoio });
   if (m.inativos > 0) d.paragrafo(`${m.inativos === 1 ? "1 equipamento do plano está inativo" : `${m.inativos} equipamentos do plano estão inativos`} no cadastro e não entra${m.inativos === 1 ? "" : "m"} no cronograma.`, { tamanho: 8, cor: C.apoio });
 
-  cronograma(d, m, 3);
-  cumprimento(d, m, 4);
-  planejamento(d, m, 5);
-  ocorrencias(d, m, 6);
-  laudos(d, m, 7);
+  // A relação dos ambientes entra depois dos equipamentos, só quando há ambiente; as seções seguintes andam um número
+  let numero = 3;
+  if (m.ambientes) ambientes(d, m, numero++);
+  cronograma(d, m, numero++);
+  cumprimento(d, m, numero++);
+  planejamento(d, m, numero++);
+  ocorrencias(d, m, numero++);
+  laudos(d, m, numero);
   assinaturas(d, m);
 
   // ART: a imagem vira uma página do documento; o PDF entra depois, com as páginas como são

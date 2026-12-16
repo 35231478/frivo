@@ -54,7 +54,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
   }
 
   async function remover(a: AnexoMeta) {
-    const ok = await confirmar({ titulo: "Tirar da proposta?", mensagem: `“${a.legenda ?? a.nome}” deixa de ir no documento do cliente.`, confirmarTexto: "Tirar" });
+    const ok = await confirmar({ titulo: "Tirar do orçamento?", mensagem: `“${a.legenda ?? a.nome}” deixa de ir no documento do cliente.`, confirmarTexto: "Tirar" });
     if (!ok) return;
     const r = await fetch(`${base}/${a.id}`, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { const j = await r?.json().catch(() => ({})); toast(j?.erro ?? "Não foi possível tirar o anexo.", "erro"); return; }
@@ -70,9 +70,9 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="titulo-anexos-proposta" className="card-title flex items-center gap-2">
-            <Paperclip className="w-4 h-4 text-primary-600" aria-hidden /> Anexos da proposta
+            <Paperclip className="w-4 h-4 text-primary-600" aria-hidden /> Anexos do orçamento
             <span className="text-xs font-normal text-ink-muted tabular-nums" data-contagem-anexos>{anexos?.length ?? 0}/{MAX}</span>
-            <Dica rotulo="Anexos da proposta" texto={`Fotos saem no registro fotográfico do documento; arquivos (datasheet, catálogo) saem como anexos para baixar. Até ${MAX}. Os anexos só mudam com o orçamento em rascunho: o documento enviado fica como foi enviado.`} />
+            <Dica rotulo="Anexos do orçamento" texto={`Fotos saem no registro fotográfico do documento; arquivos (datasheet, catálogo) saem como anexos para baixar. Até ${MAX}. Os anexos só mudam com o orçamento em rascunho: o documento enviado fica como foi enviado.`} />
           </h2>
         </div>
         {editavel && (
@@ -98,7 +98,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
       ) : (
         <div className="space-y-4">
           {fotos.length > 0 && (
-            <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Fotos da proposta">
+            <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="Fotos do orçamento">
               {fotos.map((f) => (
                 <li key={f.id} className="rounded-lg border border-surface-border overflow-hidden bg-white" data-anexo-foto={f.id}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -109,7 +109,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
                       {f.origem && <span className="block text-ink-subtle">{f.origem}</span>}
                     </p>
                     {editavel && (
-                      <button type="button" onClick={() => remover(f)} aria-label={`Tirar a foto “${f.legenda ?? f.nome}” da proposta`} className="p-1 -mr-1 rounded text-ink-subtle hover:text-atrasado hover:bg-atrasado-claro">
+                      <button type="button" onClick={() => remover(f)} aria-label={`Tirar a foto “${f.legenda ?? f.nome}” do orçamento`} className="p-1 -mr-1 rounded text-ink-subtle hover:text-atrasado hover:bg-atrasado-claro">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
@@ -119,7 +119,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
             </ul>
           )}
           {arquivos.length > 0 && (
-            <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg" aria-label="Arquivos da proposta">
+            <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg" aria-label="Arquivos do orçamento">
               {arquivos.map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-3 px-3 py-2" data-anexo-arquivo={a.id}>
                   <a href={`${base}/${a.id}`} className="flex items-center gap-2 min-w-0 text-sm text-primary-600 hover:underline">
@@ -128,7 +128,7 @@ export function AnexosProposta({ orcamentoId, editavel, temOs, podeVerOs }: { or
                     <span className="text-xs text-ink-subtle shrink-0">{tamanho(a.tamanho)}</span>
                   </a>
                   {editavel && (
-                    <button type="button" onClick={() => remover(a)} aria-label={`Tirar “${a.nome}” da proposta`} className="p-1 rounded text-ink-subtle hover:text-atrasado hover:bg-atrasado-claro">
+                    <button type="button" onClick={() => remover(a)} aria-label={`Tirar “${a.nome}” do orçamento`} className="p-1 rounded text-ink-subtle hover:text-atrasado hover:bg-atrasado-claro">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
@@ -171,14 +171,14 @@ function EscolherFotosOs({ base, restam, onFechar, onCopiadas }: { base: string;
       const fotos = marcadas.map((k) => { const [origem, id] = k.split(":"); return { origem, id }; });
       const r = await fetch(`${base}/fotos-os`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fotos }) });
       if (!r.ok) { const j = await r.json().catch(() => ({})); toast(j.erro ?? "Não foi possível adicionar as fotos.", "erro"); return; }
-      toast(`${marcadas.length} foto(s) adicionada(s) à proposta.`);
+      toast(`${marcadas.length} foto(s) adicionada(s) ao orçamento.`);
       onCopiadas();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
   const total = grupos?.reduce((s, g) => s + g.fotos.length, 0) ?? 0;
   return (
-    <Modal aberto onFechar={onFechar} titulo="Fotos da OS para a proposta" tamanho="lg">
+    <Modal aberto onFechar={onFechar} titulo="Fotos da OS para o orçamento" tamanho="lg">
       <div className="space-y-4" data-modal-fotos-os>
         {grupos === null ? (
           <p className="text-sm text-ink-muted">Carregando fotos…</p>
@@ -213,7 +213,7 @@ function EscolherFotosOs({ base, restam, onFechar, onCopiadas }: { base: string;
           <p className="text-xs text-ink-muted">{marcadas.length} marcada(s) · cabem mais {restam}</p>
           <div className="flex gap-2">
             <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
-            <Button type="button" onClick={copiar} disabled={!marcadas.length} loading={salvando} data-confirmar-fotos-os>Adicionar à proposta</Button>
+            <Button type="button" onClick={copiar} disabled={!marcadas.length} loading={salvando} data-confirmar-fotos-os>Adicionar ao orçamento</Button>
           </div>
         </div>
       </div>

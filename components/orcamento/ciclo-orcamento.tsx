@@ -55,7 +55,7 @@ export function CicloOrcamento({ orcamento, eventos, agora = new Date() }: { orc
   return (
     <section className="space-y-5" data-ciclo-orcamento aria-labelledby="titulo-ciclo">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="titulo-ciclo" className="card-title flex items-center gap-2"><Clock className="w-4 h-4 text-primary-600" aria-hidden /> Andamento da proposta</h2>
+        <h2 id="titulo-ciclo" className="card-title flex items-center gap-2"><Clock className="w-4 h-4 text-primary-600" aria-hidden /> Andamento do orçamento</h2>
         <PilulaEtapa etapa={etapa} />
       </div>
 

@@ -78,7 +78,7 @@ describe("lista de contratos", () => {
     expect(caixa.textContent).not.toContain("Novo Contrato");
     act(() => root.unmount()); caixa.remove();
     await montar(createElement(ContratosListaClient, { ...base, resumo: { ativos: 3, valorMensalTotal: 1000, valorAnualTotal: 12000, vencendo: 2, vencidos: 1, diasAviso: 30 } } as any));
-    expect($('[data-card="vencendo"]')!.textContent).toContain("Próximos do término");
+    expect($('[data-card="vencendo"]')!.textContent).toContain("Vencendo");
     expect(valor("vencendo").getAttribute("class")).toContain("atencao");
     expect(valor("vencidos").getAttribute("class")).toContain("atrasado");
   });
