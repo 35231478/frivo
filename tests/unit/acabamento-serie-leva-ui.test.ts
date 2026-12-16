@@ -52,12 +52,14 @@ async function escolherFoto(rotulo: string, nome: string) {
   await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
   await esperar();
 }
-async function montar() {
+async function montar(desligados: string[] = []) {
   const { CadastroPorFoto } = await import("@/components/equipamentos/cadastro-por-foto");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  const { ModulosProvider } = await import("@/components/providers/modulos-provider");
   caixa = document.createElement("div"); document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais(), children: createElement(CadastroPorFoto) })); });
+  const tela = createElement(ModulosProvider, { desligados, children: createElement(CadastroPorFoto) });
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais(), children: tela })); });
   await esperar();
 }
 /** Fotografa etiqueta + equipamento e manda ler: para na conferência */
@@ -150,5 +152,29 @@ describe("cadastro por foto: série repetida na mesma leva", () => {
     serieLida = "OUTRA-777";
     await fotografarELer(); await esperar(480);
     expect($("[data-aviso-serie]")).toBeNull();
+  });
+});
+
+describe("cadastro por foto com o módulo QR Codes desligado (varredura 16/12)", () => {
+  it("o botão só salva, não pede o QR, e a tela final não fala de etiqueta: leva à ficha", async () => {
+    await montar(["qrcodes"]);
+    await fotografarELer();
+    await ateRevisao();
+    expect(botao(/Salvar e gerar QR Code/)).toBeUndefined();
+    await clicar(botao(/^\s*Salvar$/));
+    expect($("[data-pronto]")).toBeTruthy();
+    expect(salvos[0].gerarQrCode).toBe(false);
+    expect($("[data-ver-qr]")).toBeNull();
+    expect($("[data-pronto]")!.textContent).not.toMatch(/QR Code/);
+    expect($<HTMLAnchorElement>("[data-ver-equipamento]")!.getAttribute("href")).toBe("/equipamentos/eq1");
+  });
+
+  it("com o módulo ligado continua igual: 'Salvar e gerar QR Code' e o link da etiqueta", async () => {
+    await montar();
+    await fotografarELer();
+    await ateRevisao();
+    await salvar();
+    expect(salvos[0].gerarQrCode).toBe(true);
+    expect($("[data-ver-qr]")).toBeTruthy();
   });
 });
