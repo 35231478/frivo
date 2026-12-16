@@ -55,8 +55,16 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
   useEffect(() => { setAbertos(new Set()); }, [chaveDados]);
   useEffect(() => {
     const aoMudar = () => setTelaCheia(document.fullscreenElement === quadro.current && !!quadro.current);
+    // Esc sai da tela cheia (o navegador nem sempre faz isso sozinho); antes, fecha o que estiver aberto por cima
+    // (o menu Exportar para o Esc na captura; uma lista de chip ou de nível, ou uma dica, fica com este Esc)
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.fullscreenElement !== quadro.current) return;
+      if (document.querySelector("[data-painel-chip], [data-dica-texto]:not([hidden])")) return;
+      void document.exitFullscreen();
+    };
     document.addEventListener("fullscreenchange", aoMudar);
-    return () => document.removeEventListener("fullscreenchange", aoMudar);
+    window.addEventListener("keydown", tecla);
+    return () => { document.removeEventListener("fullscreenchange", aoMudar); window.removeEventListener("keydown", tecla); };
   }, []);
 
   const todasQueAbrem = useMemo(() => chavesQueAbrem(relacao.linhas), [relacao]);
@@ -115,9 +123,8 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
             </div>
             <div className="flex items-center gap-4 text-sm mt-1">
               <Link href={URL_RELATORIOS} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
-                <ArrowLeft className="w-4 h-4" /> Voltar para Relatórios
+                <ArrowLeft className="w-4 h-4" /> Relatórios
               </Link>
-              <Link href={URL_RELATORIOS} className="text-primary-700 hover:underline" data-outro-relatorio>Acessar outro relatório</Link>
             </div>
           </div>
           <div className="flex items-center gap-1">

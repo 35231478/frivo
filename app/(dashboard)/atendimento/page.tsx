@@ -8,6 +8,8 @@ import { AtendimentoDesligado } from "@/components/atendimento/atendimento-desli
 import { temModulo } from "@/lib/modulos/servidor";
 import { rotuloModulo } from "@/lib/modulos/catalogo";
 import { hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
+import { AbasDaTela } from "@/components/layout/abas-da-tela";
+import { abasDoAtendimento, abreConversas, estiloComAbas } from "@/lib/navegacao/abas-atendimento";
 
 export const metadata: Metadata = { title: "Atendimento" };
 
@@ -39,9 +41,12 @@ export default async function AtendimentoPage({ searchParams }: { searchParams: 
     );
   }
   const { c, filtro } = await searchParams;
+  // Junção de 16/12: as Conversas da equipe são a outra aba (só para quem pode abrir /conversas)
+  const abas = abasDoAtendimento({ clientes: true, equipe: abreConversas(session!) });
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" style={estiloComAbas(abas)}>
       <h1 className="page-title flex items-center gap-1.5">Atendimento <Dica texto={AJUDA} rotulo="Atendimento" lado="direita" /></h1>
+      <AbasDaTela abas={abas} />
       <AtendimentoTela conversaInicial={c && /^[\w-]{1,40}$/.test(c) ? c : null} filtroInicial={ehFiltro(filtro) ? filtro : "abertas"} />
     </div>
   );

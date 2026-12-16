@@ -18,7 +18,7 @@ import { Stamp,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
-  CalendarClock, PackageOpen, PackageCheck, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
+  CalendarClock, PackageOpen, PackageCheck, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck,
   Target,
   BarChart3,
@@ -83,10 +83,12 @@ const OPERACIONAL: Secao[] = [
       { href: "/pendencias", icone: ListChecks, label: "Pendências", abas: [
         { href: "/ocorrencias", qualquer: [["ocorrencias", "tratarParado"], ["ocorrencias", "tratarAtencao"], ["ocorrencias", "tratarReclamacao"], ["ocorrencias", "tratarImpedimento"]] },
       ] },
-      // Atendimento WhatsApp: só com o módulo ligado (rotaDesligada) e para quem atende ou vê todas (podeEntrarNoModulo)
-      { href: "/atendimento", icone: MessagesSquare, label: "Atendimento" },
-      // CHAT-1: o chat interno com o campo, uma conversa por OS (lib/chat). Ao lado de Atendimento até a junção (PR próprio)
-      { href: "/conversas", icone: MessageCircle, label: "Conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
+      // Atendimento WhatsApp: só com o módulo ligado (rotaDesligada) e para quem atende ou vê todas (podeEntrarNoModulo).
+      // Junção de 16/12: Conversas (CHAT-1, o chat interno com o campo, lib/chat) é a outra aba; com o módulo desligado
+      // ou sem o Atendimento, o item abre direto as Conversas
+      { href: "/atendimento", icone: MessagesSquare, label: "Atendimento", abas: [
+        { href: "/conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
+      ] },
       { href: "/clientes", icone: Users, label: "Clientes" },
     ],
   },

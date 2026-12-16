@@ -49,6 +49,7 @@ import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
+import { plural } from "@/lib/texto/plural";
 
 export interface ContaView {
   id: string; numero: string; descricao: string; valor: number;
@@ -163,8 +164,8 @@ const NAVEGACAO_RECEBER = [PARAM_DETALHE, PARAM_PAINEL] as const;
 /** Os botões secundários do topo (Relatórios ▾, Exportar, Imprimir) */
 const BOTAO_TOPO = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
 
-/** "N registro(s) selecionado(s)", como no Conta Azul */
-export const rotuloSelecao = (n: number) => `${n} registro(s) selecionado(s)`;
+/** "N registros selecionados" (o lugar e o texto do Conta Azul, com o plural certo) */
+export const rotuloSelecao = (n: number) => plural(n, "registro selecionado", "registros selecionados");
 
 function ContasReceberCorpo({
   contas, clientes, categorias, centros = [], contasBancarias = [], contasEscolhidas = null, interAtivo, remetente, contaPadraoId, resumo, total, totalFiltrado, abertoFiltrado,

@@ -94,8 +94,8 @@ describe("Abas do cliente", () => {
     expect(corpo).not.toContain("Dia de faturamento");
     expect(corpo).not.toContain("Condição de pagamento");
     expect(corpo).not.toContain("Perfil de faturamento");
-    // mas a tabela de preços continua (migrada para Dados gerais)
-    expect(corpo).toContain("Tabela de preços");
+    // a tabela de preços também saiu (anotação 07/12, C4): é escolhida só em Tabelas de preços
+    expect(corpo).not.toContain("Tabela de preços");
   });
 
   it("na ficha, o sinal de contratos no cabeçalho é link para os contratos do cliente", async () => {

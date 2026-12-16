@@ -123,15 +123,15 @@ async function telaCR(permissoes?: Permissoes) {
 }
 
 describe("Contas a Receber", () => {
-  // PR 6: a seleção fica em cima da tabela, sempre à vista ("0 registro(s) selecionado(s)"), como no
+  // PR 6: a seleção fica em cima da tabela, sempre à vista ("0 registros selecionados"), como no
   // Conta Azul; sem barra flutuante e sem o "falta" (o total das marcadas está no painel de totais)
   // PR 7: o menu tem as 7 ações do Conta Azul, na ordem e com os nomes dele
-  it("seleção em cima da tabela: 'N registro(s) selecionado(s)', menu 'Ações em lote' com as 7 ações do Conta Azul, na ordem; limpar volta a 0", async () => {
+  it("seleção em cima da tabela: 'N registros selecionados', menu 'Ações em lote' com as 7 ações do Conta Azul, na ordem; limpar volta a 0", async () => {
     await telaCR();
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)");
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados");
     expect($<HTMLButtonElement>("[data-barra-selecao] [data-acoes-lote]")!.disabled).toBe(true);
     await marcar("[data-tabela-receber]", ["cr1", "cr2"]);
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("2 registro(s) selecionado(s)");
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("2 registros selecionados");
     expect($("[data-menu-lote]")).toBeNull();
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map((b) => [b.getAttribute("data-acao-lote"), txt(b)])).toEqual([
@@ -140,7 +140,7 @@ describe("Contas a Receber", () => {
     ]);
     expect($("[data-acoes-lote]")!.getAttribute("aria-expanded")).toBe("true");
     await clicar($("[data-limpar-escolha]"));
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)");
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados");
     expect($("[data-limpar-escolha]")).toBeNull();
     expect($$("[data-selecionada]")).toHaveLength(0);
   });
@@ -173,7 +173,7 @@ describe("Contas a Receber", () => {
     expect(nav.refresh).not.toHaveBeenCalled();
     await clicar($("[data-fechar-lote]"));
     expect($('[role="dialog"]')).toBeNull();
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)"); // seleção limpa
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados"); // seleção limpa
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -233,7 +233,7 @@ describe("Contas a Receber", () => {
     await telaCR(semPerdas);
     expect($("[data-barra-selecao-celular]")).toBeNull(); // no celular, só aparece com conta marcada
     await marcar("[data-cartoes-receber]", ["cr1"]); // pelo cartão do celular
-    expect(txt($("[data-barra-selecao-celular] [data-barra-contagem]"))).toBe("1 registro(s) selecionado(s)");
+    expect(txt($("[data-barra-selecao-celular] [data-barra-contagem]"))).toBe("1 registro selecionado");
     expect($("[data-barra-selecao-celular] [data-acoes-lote]")).not.toBeNull();
     expect($("[data-abrir-renegociar]")).toBeNull();
   });
@@ -274,7 +274,7 @@ describe("Contas a Pagar", () => {
     await telaCP();
     await marcar("[data-tabela-pagar]", ["cp1", "cp2", "cp3", "cp4", "cp5"]);
     // P6: a seleção em cima da tabela, como no receber (o total das marcadas está no painel de totais)
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("5 registro(s) selecionado(s)");
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("5 registros selecionados");
     await abrirAcao("baixar");
     expect(txt($('[role="dialog"] h3'))).toBe("Definir como pago — 5 contas");
     // Pergunta 7: "A de cada conta" e as contas sem conta de pagamento ficam de fora até escolher a conta no lote
@@ -292,7 +292,7 @@ describe("Contas a Pagar", () => {
     expect($$("[data-resultado-lote] [data-ignorada]").map(txt)).toEqual(["CP-3 Esta conta já foi paga.", "CP-5 Conta cancelada não recebe baixa."]);
     await clicar($("[data-fechar-lote]"));
     expect(nav.refresh).toHaveBeenCalledTimes(1);
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)");
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados");
   });
 
   it("cancelar: paga, com pagamento lançado e cancelada ficam de fora; vencimento: data única; sem a permissão de Fluxo de caixa não há barra (a seleção e o painel continuam)", async () => {
@@ -306,7 +306,7 @@ describe("Contas a Pagar", () => {
     expect(posts()[0].corpo).toMatchObject({ acao: "cancelar", motivo: "Fornecedor cancelou" });
     expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("2 canceladas");
     await clicar($("[data-fechar-lote]"));
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)"); // fez algo: a seleção limpa
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados"); // fez algo: a seleção limpa
     await marcar("[data-tabela-pagar]", ["cp1", "cp3"]);
     await abrirAcao("vencimento");
     expect(txt($("[data-resumo-lote] > p"))).toBe("1 será alterada, 1 ignorada (1 paga)");
@@ -319,7 +319,7 @@ describe("Contas a Pagar", () => {
     await marcar("[data-tabela-pagar]", ["cp1"]);
     expect($("[data-tabela-pagar] tr[data-selecionada]")).not.toBeNull();
     expect($("[data-painel-totais]")!.getAttribute("data-modo")).toBe("selecao");
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("1 registro(s) selecionado(s)");
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("1 registro selecionado");
     expect($("[data-barra-selecao] [data-acoes-lote]")).toBeNull();
     expect($("[data-espaco-barra]")).toBeNull();
   });

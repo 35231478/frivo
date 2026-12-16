@@ -290,6 +290,9 @@ describe("4. isolamento entre empresas", () => {
       expect(linha("cliente", "c1").tabelaPrecoId).toBeNull();
       expect((await chamar(clientes, "PUT", { id: "c1" }, { ...base, tabelaPrecoId: "tabA" })).status).toBe(200);
       expect(linha("cliente", "c1").tabelaPrecoId).toBe("tabA");
+      // Anotação 07/12 (C4): o formulário do cliente não manda mais a tabela; sem o campo, o vínculo fica
+      expect((await chamar(clientes, "PUT", { id: "c1" }, base)).status).toBe(200);
+      expect(linha("cliente", "c1").tabelaPrecoId).toBe("tabA");
     });
 
     it("orçamento: catalogoId e cliente", async () => {

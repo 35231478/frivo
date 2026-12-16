@@ -178,7 +178,7 @@ describe("tela: Importar receitas", () => {
     // 3. Confirmação → resultado
     await clicar($("[data-acao='confirmar-importacao']"));
     expect(enviados.map((e) => e.body.get("etapa"))).toEqual(["previa", "confirmar"]);
-    expect(txt($("[data-resumo-final]"))).toBe("1 criado(s), 1 com erro.");
+    expect(txt($("[data-resumo-final]"))).toBe("1 criada, 1 com erro.");
     expect(txt($("[data-observacoes]"))).toMatch(/entrou recebida/);
     expect($("[data-acao='baixar-erros']")).not.toBeNull();
     expect($("[data-resultado] [data-acao='ver-contas-receber']")!.getAttribute("href")).toBe("/financeiro/contas-receber");
