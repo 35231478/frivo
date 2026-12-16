@@ -75,7 +75,7 @@ export interface RetratoPresentes {
   pessoas: { id: string; nome: string; responsavel: boolean; presente: boolean; horas: number | null }[];
 }
 
-export const MSG_PRESENTES_DESLIGADO = "A empresa não pergunta quem está junto na atividade (Equipes › App do colaborador).";
+export const MSG_PRESENTES_DESLIGADO = "A empresa não pergunta quem está junto na atividade (Configurações › App do colaborador).";
 export const MSG_PRESENTES_FORA = "Só os técnicos desta atividade podem ser marcados como presentes.";
 export const MSG_PRESENTES_ENCERRADA = "A atividade já foi concluída: a correção dos presentes é pelo escritório.";
 export const MSG_PRESENTES_CANCELADA = "A atividade foi cancelada.";

@@ -78,7 +78,7 @@ export function DetalhesLocalizacao() {
       </dl>
       {bloqueada && <p className="rounded-card bg-atrasado-claro border border-atrasado/20 px-3 py-2 text-atrasado-texto" data-localizacao-bloqueada>A localização está bloqueada neste navegador. Nada é enviado até a permissão ser liberada.</p>}
       {semGps && <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-ink-muted" data-localizacao-sem-gps>O aparelho não informou a posição na última tentativa. O app tenta de novo sozinho.</p>}
-      <p className="text-xs text-ink-muted">Quem liga e desliga é a empresa, em Equipes › App do colaborador.</p>
+      <p className="text-xs text-ink-muted">Quem liga e desliga é a empresa, em Configurações › App do colaborador.</p>
     </div>
   );
 }
