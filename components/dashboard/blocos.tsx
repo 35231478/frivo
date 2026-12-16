@@ -1,9 +1,5 @@
 import Link from "next/link";
-import {
-  AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Clock, FileSignature,
-  FileText, Headset, HardHat, Inbox, PlayCircle, ShieldCheck, ShoppingCart, Thermometer, Timer, TrendingUp,
-  Truck, Wallet, Wrench, QrCode, Banknote, CalendarRange, FileBadge, ShieldAlert, ShieldX, Gauge, Building2,
-} from "lucide-react";
+import { AlertTriangle, ShieldAlert, ShieldX, Gauge } from "lucide-react";
 import { hrefAlerta, LABEL_ALERTA, TOM_ALERTA } from "@/lib/projetos/alertas";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { chaveDiaBR, horaBR, partesBR } from "@/lib/fuso";
@@ -39,16 +35,16 @@ export function dataCurta(iso: string, semHorario = false) {
 
 export function BlocoOperacional({ d }: { d: DadosBloco["operacional"] }) {
   return (
-    <Bloco id="operacional" titulo="Operacional" icone={ClipboardList} href="/ordens" link="Ver OS">
+    <Bloco id="operacional" titulo="Operacional" href="/ordens" link="Ver OS">
       <GradeKpi>
         {/* Varredura 16/12, IN-04: conta todo status em aberto, de qualquer data; o link abre o mesmo recorte */}
-        <Kpi rotulo="OS abertas" valor={d.abertas} icone={ClipboardList} tom="info" href={HREF_OS_ABERTAS}
+        <Kpi rotulo="OS abertas" valor={d.abertas} tom="info" href={HREF_OS_ABERTAS}
           detalhe={d.emAndamento ? plural(d.emAndamento, "em andamento", "em andamento") : "nenhuma em andamento"} />
         {/* DSH-03: conta OS (cada uma uma vez); o bloco por técnico e a Agenda contam atividades */}
-        <Kpi rotulo="OS com atividade hoje" valor={d.agendadasHoje} icone={CalendarClock} tom="info" href="/calendario?view=semanal" detalhe="em aberto" />
-        <Kpi rotulo="Atrasadas" valor={d.atrasadas} icone={AlertTriangle} tom={d.atrasadas ? "critico" : "ok"} href="/ordens?prazo=atrasadas&periodo=todos"
+        <Kpi rotulo="OS com atividade hoje" valor={d.agendadasHoje} tom="info" href="/calendario?view=semanal" detalhe="em aberto" />
+        <Kpi rotulo="Atrasadas" valor={d.atrasadas} tom={d.atrasadas ? "critico" : "ok"} href="/ordens?prazo=atrasadas&periodo=todos"
           detalhe={d.atrasadas ? "prazo vencido" : "nenhuma atrasada"} />
-        <Kpi rotulo="Concluídas no mês" valor={d.concluidasMes} icone={CheckCircle2} tom="ok" href="/ordens?status=CONCLUIDA" />
+        <Kpi rotulo="Concluídas no mês" valor={d.concluidasMes} tom="ok" href="/ordens?status=CONCLUIDA" />
       </GradeKpi>
     </Bloco>
   );
@@ -56,7 +52,7 @@ export function BlocoOperacional({ d }: { d: DadosBloco["operacional"] }) {
 
 export function BlocoOsDoDia({ d }: { d: DadosBloco["os-do-dia"] }) {
   return (
-    <Bloco id="os-do-dia" titulo="Atividades de hoje por técnico" icone={HardHat} href="/calendario?view=semanal" link="Agenda">
+    <Bloco id="os-do-dia" titulo="Atividades de hoje por técnico" href="/calendario?view=semanal" link="Agenda">
       {d.total === 0 ? <Vazio>Nenhuma atividade agendada para hoje.</Vazio> : (
         <ul className="divide-y divide-surface-border -my-1">
           {d.linhas.map((l) => {
@@ -90,13 +86,12 @@ export function BlocoOsDoDia({ d }: { d: DadosBloco["os-do-dia"] }) {
 
 export function BlocoSolicitacoes({ d }: { d: DadosBloco["solicitacoes"] }) {
   return (
-    <Bloco id="solicitacoes" titulo="Solicitações pendentes" icone={Headset} href={URL_SOLICITACOES} link={d.total ? `Ver ${d.total}` : "Ver"}>
+    <Bloco id="solicitacoes" titulo="Solicitações pendentes" href={URL_SOLICITACOES} link={d.total ? `Ver ${d.total}` : "Ver"}>
       {d.total === 0 ? <Vazio>Nenhuma solicitação aguardando atendimento.</Vazio> : (
         <ul className="divide-y divide-surface-border -my-1">
           {d.recentes.map((s) => (
             <li key={s.id}>
               <Link href={`/ordens/${s.id}`} className="py-2.5 flex items-start gap-3 hover:bg-surface-alt -mx-2 px-2 rounded-lg">
-                <Inbox className="w-4 h-4 text-acento mt-0.5 shrink-0" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-ink truncate"><span className="font-mono text-xs font-semibold text-primary-600 mr-1.5">{s.numero}</span>{s.cliente}</p>
                   <p className="text-xs text-ink-subtle truncate">{s.resumo}</p>
@@ -115,41 +110,35 @@ export function BlocoSolicitacoes({ d }: { d: DadosBloco["solicitacoes"] }) {
   );
 }
 
-/** Faixa de 14 dias: mais atividades = tom mais escuro (um só tom). Número e dia sempre escritos. */
-function corDia(total: number, max: number) {
-  if (!total) return "bg-surface-alt text-ink-subtle border-surface-border";
-  const r = total / Math.max(max, 1);
-  if (r > 0.75) return "bg-primary-700 text-white border-primary-700";
-  if (r > 0.5) return "bg-primary-500 text-white border-primary-500";
-  if (r > 0.25) return "bg-primary-200 text-primary-900 border-primary-200";
-  return "bg-primary-50 text-primary-800 border-primary-100";
-}
-
+/**
+ * Faixa de 14 dias, sóbria (16/12, padrão Field/Conta Azul): cartões brancos iguais, o dia e o número de atividades
+ * escritos; o dia com atividade mostra o número na cor de destaque, o vazio fica apagado; hoje tem a borda de destaque.
+ */
 export function BlocoAgenda({ d }: { d: DadosBloco["agenda"] }) {
-  const max = Math.max(...d.dias.map((x) => x.total), 0);
   const total = d.dias.reduce((s, x) => s + x.total, 0);
   return (
-    <Bloco id="agenda" titulo="Agenda: próximos 14 dias" icone={CalendarDays} href="/calendario" link="Agenda">
-      <div>
-        <ol className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-label={`${total} atividades nos próximos 14 dias`}>
-          {d.dias.map((dia, i) => {
-            const { ano, mes, dia: n } = partesBR(new Date(dia.inicio));
-            const semana = new Date(Date.UTC(ano, mes, n)).getUTCDay();
-            return (
-              <li key={dia.chave}>
-                <Link href={`/calendario?view=semanal&ano=${ano}&mes=${mes + 1}&dia=${n}`}
-                  title={`${DIAS_SEMANA[semana]} ${n}/${mes + 1}: ${plural(dia.total, "atividade", "atividades")}`}
-                  className={cn("flex flex-col items-center rounded-lg border py-1.5 transition-transform hover:-translate-y-0.5", corDia(dia.total, max), i === 0 && "ring-2 ring-offset-1 ring-primary-300")}>
-                  <span className="text-[9px] sm:text-[10px] uppercase tracking-wide opacity-80">{i === 0 ? "hoje" : DIAS_SEMANA[semana]}</span>
-                  <span className="text-sm font-semibold leading-tight">{n}</span>
-                  <span className="text-[11px] tabular-nums font-medium">{dia.total || "–"}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-      <p className="label-uppercase mt-4 mb-2">Próximas atividades</p>
+    <Bloco id="agenda" titulo="Agenda dos próximos 14 dias" href="/calendario" link="Agenda">
+      <ol className="grid grid-cols-7 lg:grid-cols-[repeat(14,minmax(0,1fr))] gap-1.5" aria-label={`${total} atividades nos próximos 14 dias`} data-agenda-dias>
+        {d.dias.map((dia, i) => {
+          const { ano, mes, dia: n } = partesBR(new Date(dia.inicio));
+          const semana = new Date(Date.UTC(ano, mes, n)).getUTCDay();
+          const fimDeSemana = semana === 0 || semana === 6;
+          return (
+            <li key={dia.chave}>
+              <Link href={`/calendario?view=semanal&ano=${ano}&mes=${mes + 1}&dia=${n}`}
+                title={`${DIAS_SEMANA[semana]} ${n}/${mes + 1}: ${plural(dia.total, "atividade", "atividades")}`}
+                aria-current={i === 0 ? "date" : undefined}
+                className={cn("flex flex-col items-center rounded-md border py-2 transition-colors hover:border-acento/60",
+                  i === 0 ? "border-acento bg-acento-claro/40" : "border-surface-border", fimDeSemana && i !== 0 && "bg-surface-alt")}>
+                <span className={cn("text-[11px] capitalize", i === 0 ? "text-acento font-medium" : "text-ink-muted")}>{i === 0 ? "Hoje" : DIAS_SEMANA[semana]}</span>
+                <span className="text-sm font-semibold text-ink leading-tight">{n}</span>
+                <span className={cn("text-xs tabular-nums mt-0.5", dia.total ? "font-semibold text-acento" : "text-ink-subtle")}>{dia.total || "–"}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      <h3 className="text-[13px] font-medium text-ink-muted mt-5 mb-1">Próximas atividades</h3>
       {d.proximas.length === 0 ? <Vazio>Nada agendado nos próximos 14 dias.</Vazio> : (
         <ul className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
           {d.proximas.map((a) => (
@@ -171,22 +160,22 @@ export function BlocoAgenda({ d }: { d: DadosBloco["agenda"] }) {
 
 export function BlocoComercial({ d }: { d: DadosBloco["comercial"] }) {
   return (
-    <Bloco id="comercial" titulo="Comercial" icone={FileSignature}>
+    <Bloco id="comercial" titulo="Comercial">
       <GradeKpi colunas={2} valores>
-        {d.contratosAtivos !== null && <Kpi rotulo="Contratos ativos" valor={d.contratosAtivos} icone={FileText} tom="info" href="/contratos" detalhe="ativo ou em renovação" />}
+        {d.contratosAtivos !== null && <Kpi rotulo="Contratos ativos" valor={d.contratosAtivos} tom="info" href="/contratos" detalhe="ativo ou em renovação" />}
         {d.contratosVencendo !== null && (
           // Proposta 5.4: os dias de aviso da empresa; o link abre a lista no filtro Vencendo (o mesmo número)
-          <Kpi rotulo={`Vencendo em ${d.contratoAvisoDias} dias`} valor={d.contratosVencendo} icone={CalendarRange} tom={d.contratosVencendo ? "atencao" : "ok"}
+          <Kpi rotulo={`Vencendo em ${d.contratoAvisoDias} dias`} valor={d.contratosVencendo} tom={d.contratosVencendo ? "atencao" : "ok"}
             href="/contratos?status=VENCENDO" detalhe={d.contratosVencendo ? "renovar ou encerrar" : "nenhum vencendo"} />
         )}
         {/* D14: a mesma regra do card "Vencidos" da lista; o link abre a lista já no filtro Vencido */}
         {d.contratosVencidos !== null && (
-          <Kpi rotulo="Contratos vencidos" valor={d.contratosVencidos} icone={AlertTriangle} tom={d.contratosVencidos ? "critico" : "ok"}
+          <Kpi rotulo="Contratos vencidos" valor={d.contratosVencidos} tom={d.contratosVencidos ? "critico" : "ok"}
             href="/contratos?status=VENCIDO" detalhe={d.contratosVencidos ? "fim da vigência já passou" : "nenhum vencido"} />
         )}
-        {d.orcamentosAbertos !== null && <Kpi rotulo="Orçamentos em aberto" valor={d.orcamentosAbertos} icone={ClipboardList} tom="info" href="/orcamentos" detalhe="rascunho ou enviado" />}
+        {d.orcamentosAbertos !== null && <Kpi rotulo="Orçamentos em aberto" valor={d.orcamentosAbertos} tom="info" href="/orcamentos" detalhe="rascunho ou enviado" />}
         {d.orcamentosEnviados && (
-          <Kpi rotulo="Aguardando cliente" valor={d.orcamentosEnviados.valor} moeda icone={TrendingUp} tom="neutro" href="/orcamentos?status=ENVIADO&periodo=todos"
+          <Kpi rotulo="Aguardando cliente" valor={d.orcamentosEnviados.valor} moeda tom="neutro" href="/orcamentos?status=ENVIADO&periodo=todos"
             detalhe={plural(d.orcamentosEnviados.quantidade, "orçamento enviado", "orçamentos enviados")} />
         )}
       </GradeKpi>
@@ -216,15 +205,15 @@ export function destinosFinanceiro(agora = new Date()) {
 export function BlocoFinanceiro({ d }: { d: DadosBloco["financeiro"] }) {
   const destino = destinosFinanceiro();
   return (
-    <Bloco id="financeiro" titulo="Financeiro" icone={Wallet} href="/financeiro/contas-receber" link="Contas a receber">
+    <Bloco id="financeiro" titulo="Financeiro" href="/financeiro/contas-receber" link="Contas a receber">
       <GradeKpi colunas={2} valores>
-        <Kpi rotulo="Faturado no mês" valor={d.faturadoMes} moeda icone={TrendingUp} tom="info" href={destino.faturadoMes}
+        <Kpi rotulo="Faturado no mês" valor={d.faturadoMes} moeda tom="info" href={destino.faturadoMes}
           detalhe={`recebido: ${d.recebidoMes.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`} />
-        <Kpi rotulo="A receber" valor={d.aReceber.valor} moeda icone={Banknote} tom="neutro" href={destino.aReceber}
+        <Kpi rotulo="A receber" valor={d.aReceber.valor} moeda tom="neutro" href={destino.aReceber}
           detalhe={plural(d.aReceber.quantidade, "título em aberto", "títulos em aberto")} />
-        <Kpi rotulo="Vencidos" valor={d.vencidos.valor} moeda icone={AlertTriangle} tom={d.vencidos.quantidade ? "critico" : "ok"} href={destino.vencidos}
+        <Kpi rotulo="Vencidos" valor={d.vencidos.valor} moeda tom={d.vencidos.quantidade ? "critico" : "ok"} href={destino.vencidos}
           detalhe={d.vencidos.quantidade ? `${plural(d.vencidos.quantidade, "título", "títulos")} · ${plural(d.vencidos.clientes, "cliente", "clientes")}` : "nenhum vencido"} />
-        <Kpi rotulo="Próximos 7 dias" valor={d.proximos7.valor} moeda icone={Clock} tom={d.proximos7.quantidade ? "atencao" : "neutro"} href={destino.proximos7}
+        <Kpi rotulo="Próximos 7 dias" valor={d.proximos7.valor} moeda tom={d.proximos7.quantidade ? "atencao" : "neutro"} href={destino.proximos7}
           detalhe={plural(d.proximos7.quantidade, "título a vencer", "títulos a vencer")} />
       </GradeKpi>
     </Bloco>
@@ -233,18 +222,18 @@ export function BlocoFinanceiro({ d }: { d: DadosBloco["financeiro"] }) {
 
 export function BlocoEquipamentos({ d, temQr = true }: { d: DadosBloco["equipamentos"]; temQr?: boolean }) {
   return (
-    <Bloco id="equipamentos" titulo="Equipamentos" icone={Thermometer} href="/equipamentos" link="Ver equipamentos">
+    <Bloco id="equipamentos" titulo="Equipamentos" href="/equipamentos" link="Ver equipamentos">
       <GradeKpi colunas={2}>
-        <Kpi rotulo="Cadastrados" valor={d.total} icone={Thermometer} tom="info" href="/equipamentos" />
+        <Kpi rotulo="Cadastrados" valor={d.total} tom="info" href="/equipamentos" />
         {/* auditoria 05/12, N8: a lista com o filtro de garantia (lib/equipamento-listagem › lerFiltros) */}
-        <Kpi rotulo="Garantia vencendo" valor={d.garantiaVencendo} icone={ShieldCheck} tom={d.garantiaVencendo ? "atencao" : "ok"} href="/equipamentos?garantia=vencendo"
+        <Kpi rotulo="Garantia vencendo" valor={d.garantiaVencendo} tom={d.garantiaVencendo ? "atencao" : "ok"} href="/equipamentos?garantia=vencendo"
           detalhe={d.garantiaVencendo ? `nos próximos ${d.avisoGarantiaDias ?? DIAS_AVISO_GARANTIA} dias` : `${d.garantiaVigente} em garantia`} />
         {/* Campo-ponte: a contagem "Sem QR Code" só faz sentido para quem usa o módulo QR Codes */}
-        {temQr && <Kpi rotulo="Sem QR Code" valor={d.semQr} icone={QrCode} tom={d.semQr ? "atencao" : "ok"} href="/qrcodes" detalhe="sem etiqueta vinculada" />}
+        {temQr && <Kpi rotulo="Sem QR Code" valor={d.semQr} tom={d.semQr ? "atencao" : "ok"} href="/qrcodes" detalhe="sem etiqueta vinculada" />}
         {/* Medição fora da faixa esperada (app de campo): só alerta. DSH-02: o número conta equipamentos e abre a lista
             deles (antes abria só a OS da última leitura); cada leitura abaixo abre a sua OS */}
         {d.foraDaFaixa && (
-          <Kpi rotulo="Fora do esperado" valor={d.foraDaFaixa.equipamentos} icone={Gauge} tom={d.foraDaFaixa.equipamentos ? "atencao" : "ok"}
+          <Kpi rotulo="Fora do esperado" valor={d.foraDaFaixa.equipamentos} tom={d.foraDaFaixa.equipamentos ? "atencao" : "ok"}
             href="/equipamentos?medicao=fora"
             detalhe={`${d.foraDaFaixa.equipamentos === 1 ? "equipamento" : "equipamentos"} · ${d.foraDaFaixaDias ?? DIAS_FORA_DA_FAIXA} dias`} />
         )}
@@ -270,11 +259,11 @@ export function BlocoEquipamentos({ d, temQr = true }: { d: DadosBloco["equipame
 
 export function BlocoPmoc({ d }: { d: DadosBloco["pmoc"] }) {
   return (
-    <Bloco id="pmoc" titulo="PMOC" icone={FileBadge} href="/pmoc" link="Ver planos">
+    <Bloco id="pmoc" titulo="PMOC" href="/pmoc" link="Ver planos">
       <GradeKpi colunas={3}>
-        <Kpi rotulo="Vigentes" valor={d.vigentes} icone={ShieldCheck} tom="info" href="/pmoc?status=VIGENTE" />
-        <Kpi rotulo="Vencendo" valor={d.vencendo} icone={ShieldAlert} tom={d.vencendo ? "atencao" : "ok"} href="/pmoc?status=VENCENDO" detalhe={`em até ${d.diasAviso} dias`} />
-        <Kpi rotulo="Expirados" valor={d.expirados} icone={ShieldX} tom={d.expirados ? "critico" : "ok"} href="/pmoc?status=EXPIRADO" />
+        <Kpi rotulo="Vigentes" valor={d.vigentes} tom="info" href="/pmoc?status=VIGENTE" />
+        <Kpi rotulo="Vencendo" valor={d.vencendo} tom={d.vencendo ? "atencao" : "ok"} href="/pmoc?status=VENCENDO" detalhe={`em até ${d.diasAviso} dias`} />
+        <Kpi rotulo="Expirados" valor={d.expirados} tom={d.expirados ? "critico" : "ok"} href="/pmoc?status=EXPIRADO" />
       </GradeKpi>
       {d.avisos.length > 0 && (
         <ul className="divide-y divide-surface-border mt-3" data-avisos-pmoc>
@@ -297,14 +286,14 @@ export function BlocoPmoc({ d }: { d: DadosBloco["pmoc"] }) {
 
 export function BlocoFrota({ d }: { d: DadosBloco["frota"] }) {
   return (
-    <Bloco id="frota" titulo="Frota" icone={Truck} href="/veiculos" link="Ver veículos">
+    <Bloco id="frota" titulo="Frota" href="/veiculos" link="Ver veículos">
       <GradeKpi colunas={2}>
         {/* auditoria 05/12, N8: a frota com o filtro do número (lib/veiculo-listagem › lerFiltrosVeiculos); os
             números contam todo status, então os avisos abrem com "todos"; documentos: a mesma regra do sino */}
-        <Kpi rotulo="Em manutenção" valor={d.veiculosManutencao} icone={Wrench} tom={d.veiculosManutencao ? "atencao" : "ok"} href="/veiculos?status=manutencao" />
-        <Kpi rotulo="Checklist pendente" valor={d.checklistPendente} icone={ClipboardCheck} tom={d.checklistPendente ? "atencao" : "ok"} href="/veiculos/checklist" detalhe="hoje" />
-        <Kpi rotulo="Documentos vencendo" valor={d.documentosVencendo} icone={AlertTriangle} tom={d.documentosVencendo ? "critico" : "ok"} href={hrefDocumentosVencendo(d.documentosVencendo, d.documentoVencendoVeiculoId)} detalhe={`próximos ${d.diasAvisoVeiculo} dias`} />
-        <Kpi rotulo="Revisões chegando" valor={d.revisaoChegando} icone={PlayCircle} tom={d.revisaoChegando ? "atencao" : "ok"} href="/veiculos?aviso=revisao_proxima&status=todos" detalhe={`próximos ${d.diasAvisoVeiculo} dias`} />
+        <Kpi rotulo="Em manutenção" valor={d.veiculosManutencao} tom={d.veiculosManutencao ? "atencao" : "ok"} href="/veiculos?status=manutencao" />
+        <Kpi rotulo="Checklist pendente" valor={d.checklistPendente} tom={d.checklistPendente ? "atencao" : "ok"} href="/veiculos/checklist" detalhe="hoje" />
+        <Kpi rotulo="Documentos vencendo" valor={d.documentosVencendo} tom={d.documentosVencendo ? "critico" : "ok"} href={hrefDocumentosVencendo(d.documentosVencendo, d.documentoVencendoVeiculoId)} detalhe={`próximos ${d.diasAvisoVeiculo} dias`} />
+        <Kpi rotulo="Revisões chegando" valor={d.revisaoChegando} tom={d.revisaoChegando ? "atencao" : "ok"} href="/veiculos?aviso=revisao_proxima&status=todos" detalhe={`próximos ${d.diasAvisoVeiculo} dias`} />
       </GradeKpi>
     </Bloco>
   );
@@ -312,11 +301,11 @@ export function BlocoFrota({ d }: { d: DadosBloco["frota"] }) {
 
 export function BlocoPrazos({ d }: { d: DadosBloco["prazos"] }) {
   return (
-    <Bloco id="prazos" titulo="Etapas com prazo" icone={Timer} href="/ordens/etapas" link="Ver etapas">
+    <Bloco id="prazos" titulo="Etapas com prazo" href="/ordens/etapas" link="Ver etapas">
       <GradeKpi colunas={d.pedidosPendentes === null ? 2 : 3}>
-        <Kpi rotulo="Etapas vencidas" valor={d.prazosVencidos} icone={AlertTriangle} tom={d.prazosVencidos ? "critico" : "ok"} href="/ordens/etapas?status=ATRASADO" />
-        <Kpi rotulo="Vencendo hoje" valor={d.etapasVencendoHoje} icone={Clock} tom={d.etapasVencendoHoje ? "atencao" : "ok"} href={`/ordens/etapas?status=${STATUS_VENCE_HOJE}`} />
-        {d.pedidosPendentes !== null && <Kpi rotulo="Compras pendentes" valor={d.pedidosPendentes} icone={ShoppingCart} tom={d.pedidosPendentes ? "atencao" : "ok"} href="/compras/pedidos?abertos=1" />}
+        <Kpi rotulo="Etapas vencidas" valor={d.prazosVencidos} tom={d.prazosVencidos ? "critico" : "ok"} href="/ordens/etapas?status=ATRASADO" />
+        <Kpi rotulo="Vencendo hoje" valor={d.etapasVencendoHoje} tom={d.etapasVencendoHoje ? "atencao" : "ok"} href={`/ordens/etapas?status=${STATUS_VENCE_HOJE}`} />
+        {d.pedidosPendentes !== null && <Kpi rotulo="Compras pendentes" valor={d.pedidosPendentes} tom={d.pedidosPendentes ? "atencao" : "ok"} href="/compras/pedidos?abertos=1" />}
       </GradeKpi>
     </Bloco>
   );
@@ -326,11 +315,11 @@ export function BlocoPrazos({ d }: { d: DadosBloco["prazos"] }) {
 export function BlocoObras({ d }: { d: DadosBloco["obras"] }) {
   if (!d.temObra) return null;
   return (
-    <Bloco id="obras" titulo="Obras em andamento" icone={Building2} href="/projetos?situacao=ANDAMENTO" link="Ver obras">
+    <Bloco id="obras" titulo="Obras em andamento" href="/projetos?situacao=ANDAMENTO" link="Ver obras">
       <GradeKpi colunas={3}>
-        <Kpi rotulo="Em andamento" valor={d.emAndamento} icone={Building2} tom="info" href="/projetos?situacao=ANDAMENTO" />
-        <Kpi rotulo="Com alerta" valor={d.comAlerta} icone={AlertTriangle} tom={d.comAlerta ? "atencao" : "ok"} href="/projetos?alerta=1" />
-        <Kpi rotulo="Atrasadas" valor={d.atrasadas} icone={Clock} tom={d.atrasadas ? "critico" : "ok"} href="/projetos?atrasadas=1" />
+        <Kpi rotulo="Em andamento" valor={d.emAndamento} tom="info" href="/projetos?situacao=ANDAMENTO" />
+        <Kpi rotulo="Com alerta" valor={d.comAlerta} tom={d.comAlerta ? "atencao" : "ok"} href="/projetos?alerta=1" />
+        <Kpi rotulo="Atrasadas" valor={d.atrasadas} tom={d.atrasadas ? "critico" : "ok"} href="/projetos?atrasadas=1" />
       </GradeKpi>
       {d.obras.length > 0 && (
         <ul className="divide-y divide-surface-border mt-3" data-obras-alerta>

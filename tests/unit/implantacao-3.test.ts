@@ -424,6 +424,7 @@ describe("tela: Implantação", () => {
     const a = $("[data-implantacao-destaque]")!;
     expect(a.dataset.implantacaoDestaque).toBe("71");
     expect(a.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=implantacao");
-    expect(a.textContent).toMatch(/Implantação: 5 de 7 etapas.*Próxima: Equipamentos.*71%/);
+    // 16/12 (Painel sem cara de IA): "Implantação · 5 de 7 etapas concluídas · Próxima: …", sem ícone
+    expect(a.textContent).toMatch(/Implantação.*5 de 7 etapas concluídas.*Próxima: Equipamentos.*71%.*Continuar implantação/);
   });
 });
