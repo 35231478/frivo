@@ -470,7 +470,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "estoqueMinimo", label: "Estoque mínimo", tipo: "inteiro", placeholder: "0" },
       // ANOTAÇÕES 02/12 (Estoque): texto livre, colunas da lista do Estoque (e da planilha de produtos)
       { key: "localEstoque", label: "Local no estoque", placeholder: "Ex.: Almoxarifado · prateleira B3", ajuda: "Onde o produto fica guardado. Só informativo: o saldo continua um só por produto." },
-      { key: "codigoOrigem", label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior (ex.: Field Control), para achar pela busca. O código do Frivo continua sendo o número gerado." },
+      { key: "codigoOrigem", label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca. O código do Frivo continua sendo o número gerado." },
       // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
       { key: "fabricante", label: "Fabricante", placeholder: "Ex.: Fabricante do produto" },
       {

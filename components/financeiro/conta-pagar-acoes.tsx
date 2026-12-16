@@ -23,6 +23,7 @@ import { EditarDespesa, type ContaDoEditar } from "@/components/financeiro/lanca
 import { corpoDoPagamento, motivoValorPagamento, type PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import type { ControlePainel } from "@/components/financeiro/conta-receber-acoes";
+import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
 
 export interface ContaPagarAcao {
   id: string; numero: string; fornecedor: string;
@@ -137,12 +138,12 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
     <>
       {!onPainel && conta.id && (
         <InformarPagamento conta={conta} contaPadraoId={contaPadraoId} aberto={ctlPainel.atual === "pagar"} onCancelar={ctlPainel.fechar}
-          onPronto={() => { ctlPainel.fechar(); router.refresh(); onAlterada?.(); }} />
+          onPronto={() => { ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); }} />
       )}
       {/* PR E: o "Editar lançamento" empilhado (Voltar volta um nível). Monta só aberto: cada vez, a conta como está */}
       {!onPainel && conta.id && ctlPainel.atual === "editar" && (
         <EditarLancamentoPagar id={conta.id} numero={conta.numero} onCancelar={ctlPainel.fechar}
-          onPronto={() => { ctlPainel.fechar(); router.refresh(); onAlterada?.(); }}
+          onPronto={() => { ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); }}
           onSalvoInformar={() => { ctlPainel.abrir("pagar"); router.refresh(); onAlterada?.(); }} />
       )}
 

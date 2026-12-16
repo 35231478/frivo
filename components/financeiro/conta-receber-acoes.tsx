@@ -29,6 +29,7 @@ import {
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
+import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
 import { Bloco, PainelDetalhe, ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import type { PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
 
@@ -169,7 +170,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
   const ctlPainel: ControlePainel = painel ?? { atual: painelLocal, abrir: setPainelLocal, fechar: () => setPainelLocal(null) };
   // Uma ação gravou. A perda marcada (ou revertida) de dentro do Editar fecha o Editar junto: volta ao detalhe
-  const pronto = () => { fechar(); if (ctlPainel.atual === "editar") ctlPainel.fechar(); router.refresh(); onAlterada?.(); };
+  const pronto = () => { fechar(); if (ctlPainel.atual === "editar") ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); };
   const ehParcela = !!conta.lancamentoId;
 
   const regra = { ...conta, notas: conta.notas ?? [] };
@@ -242,7 +243,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
     toast(parcial ? `Recebimento parcial de ${formatarMoeda(d.valor)} em ${conta.numero}. Falta ${falta}.` : `${conta.numero} recebida.`, "sucesso");
     if (janela) janela.location.href = hrefRecibo(conta.id);
     ctlPainel.fechar();
-    router.refresh(); onAlterada?.();
+    depoisDoVoltar(() => router.refresh()); onAlterada?.();
     return null;
   }
 

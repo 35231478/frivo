@@ -15,15 +15,21 @@ const DATAS = [{ value: "entrada", label: "Entrada (lançamento)" }];
 
 /**
  * O ALTO DE NOTAS DE COMPRA (o cabeçalho padrão das listas): título com o ⓘ, total e busca numa linha; à direita
- * Filtros (Situação e Data do período) e, para quem gerencia o estoque, o primário Importar XML, que abre a gaveta com
- * o campo do XML de antes (arrastar ou escolher o arquivo). O atalho "Sem obra" (aviso das obras) vira etiqueta.
+ * Filtros (Situação e Data do período) e, para quem gerencia o estoque, o primário Importar NF de compra, que abre a
+ * gaveta com o campo do XML (arrastar ou escolher o arquivo). `?importar=1` (o botão de mesmo nome no Estoque) abre a
+ * tela com a gaveta aberta; fechar tira o parâmetro. O atalho "Sem obra" (aviso das obras) vira etiqueta.
  */
 export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro }: {
   total: number; ajuda?: ReactNode; podeImportar: boolean; doFinanceiro: boolean;
 }) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
-  const [importando, setImportando] = useState(false);
+  const pediuImportar = sp.get("importar") === "1";
+  const [importando, setImportando] = useState(() => podeImportar && pediuImportar);
+  function fecharImportacao() {
+    setImportando(false);
+    if (pediuImportar) navegar({ importar: null });
+  }
   const rotuloDe = (ops: { value: string; label: string }[], v: string | null) => ops.find((o) => o.value === v)?.label ?? v ?? "";
   const filtros: FiltroDef[] = [
     {
@@ -43,11 +49,11 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro }: {
         titulo="Notas de compra" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="notas-compra" placeholder="Pesquisar notas" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
         filtros={<BotaoFiltros tela="notas-compra" filtros={filtros} navegar={navegar} paramsExtras={["semObra"]} />}
-        novo={podeImportar ? <BotaoNovo rotulo="Importar XML" onClick={() => setImportando(true)} dados={{ "data-importar-xml": "" }} /> : null}
+        novo={podeImportar ? <BotaoNovo rotulo="Importar NF de compra" onClick={() => setImportando(true)} dados={{ "data-importar-xml": "" }} /> : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} extras={extras} />
       {podeImportar && (
-        <Drawer aberto={importando} onFechar={() => setImportando(false)} titulo="Importar XML da NF-e">
+        <Drawer aberto={importando} onFechar={fecharImportacao} titulo="Importar NF de compra">
           <div className="space-y-3" data-gaveta-importar-xml>
             {doFinanceiro && <p className="text-sm text-ink-muted">Ao confirmar, a nota vira conta a pagar e entrada no estoque de uma vez.</p>}
             <ImportarNota de={doFinanceiro ? "contas-pagar" : null} />

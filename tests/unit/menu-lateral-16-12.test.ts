@@ -26,7 +26,6 @@ describe("menu lateral de 16/12: Operacional", () => {
     expect(grupos("operacional")).toEqual([
       [null, ["Painel"]],
       [null, ["Pendências"]],
-      [null, ["Pendências técnicas"]],
       [null, ["Atendimento"]],
       [null, ["Conversas"]],
       [null, ["Clientes"]],

@@ -13,7 +13,7 @@ import { ROTAS_PAGINA_CONFIG, secoesVisiveis as secoesVisiveisConfig } from "@/l
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
-import { Stamp, AlertTriangle,
+import { Stamp,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
@@ -77,11 +77,12 @@ const OPERACIONAL: Secao[] = [
     titulo: "Início",
     entries: [
       { href: "/dashboard", icone: LayoutDashboard, label: "Painel" },
-      // O que precisa de ação hoje (os números do sino; cada item pela permissão): lib/alertas/pendencias
-      { href: "/pendencias", icone: ListChecks, label: "Pendências" },
-      // A34: equipamentos parados e em atenção, reclamações e impedimentos (quem trata algum tipo); some desligado.
-      // Fica ao lado de Pendências até a junção das duas telas (PR próprio)
-      { href: "/ocorrencias", icone: AlertTriangle, label: "Pendências técnicas", qualquer: [["ocorrencias", "tratarParado"], ["ocorrencias", "tratarAtencao"], ["ocorrencias", "tratarReclamacao"], ["ocorrencias", "tratarImpedimento"]] },
+      // O que precisa de ação hoje (os números do sino; cada item pela permissão): lib/alertas/pendencias. Junção de 16/12:
+      // Pendências técnicas (A34: parados, atenção, reclamações e impedimentos; quem trata algum tipo; some desligado) é a
+      // outra aba da mesma tela
+      { href: "/pendencias", icone: ListChecks, label: "Pendências", abas: [
+        { href: "/ocorrencias", qualquer: [["ocorrencias", "tratarParado"], ["ocorrencias", "tratarAtencao"], ["ocorrencias", "tratarReclamacao"], ["ocorrencias", "tratarImpedimento"]] },
+      ] },
       // Atendimento WhatsApp: só com o módulo ligado (rotaDesligada) e para quem atende ou vê todas (podeEntrarNoModulo)
       { href: "/atendimento", icone: MessagesSquare, label: "Atendimento" },
       // CHAT-1: o chat interno com o campo, uma conversa por OS (lib/chat). Ao lado de Atendimento até a junção (PR próprio)

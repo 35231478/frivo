@@ -118,9 +118,12 @@ export interface DadosPendencias {
 }
 
 /** O laudo mais urgente (o mesmo de lib/pmoc-laudos-server › AvisoLaudo, sem depender do servidor) */
-export interface AvisoDoLaudo { clienteId: string; clienteNome: string; unidadeId: string; unidadeNome: string; dias: number }
-/** O toque leva à ficha do cliente, aba Endereços, com os laudos daquele local abertos */
-export const hrefDoLaudo = (a: AvisoDoLaudo | null | undefined) => (a ? `/clientes/${a.clienteId}?aba=enderecos&laudos=${encodeURIComponent(a.unidadeId)}` : "/pmoc");
+export interface AvisoDoLaudo { clienteId: string; clienteNome: string; unidadeId: string; unidadeNome: string; pmocId?: string | null; dias: number }
+/**
+ * O toque leva ao PMOC em vigor do local, onde ficam os laudos dele. "Laudos do ar" saiu da ficha do cliente por
+ * enquanto (anotação de 16/12). Sem o plano, vai à lista do PMOC.
+ */
+export const hrefDoLaudo = (a: AvisoDoLaudo | null | undefined) => (a?.pmocId ? `/pmoc/${encodeURIComponent(a.pmocId)}` : "/pmoc");
 const localDoLaudo = (n: number, a: AvisoDoLaudo | null | undefined) => (n === 1 && a ? `${a.clienteNome} · ${a.unidadeNome}` : null);
 
 /** A ART mais urgente (o mesmo de lib/arts/art-server › AvisoArt, sem depender do servidor) */
