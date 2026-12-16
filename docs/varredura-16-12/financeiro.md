@@ -56,7 +56,7 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 - Menus de um item só: Importar › "Por planilha manualmente" (Receber, Extrato, Competência, conta); "Acessar relatório avançado" › "Análise por categorias"; Custo de pessoal › "Fechar outro mês".
 - Custo de pessoal: "Importar planilha" no topo e no estado vazio; "Preencher salários" só abre a ficha do primeiro colaborador. "Fechar outro mês" confirma duas vezes.
 - Parcelamento oferece "À vista" e "1x".
-- Notas fiscais: rodapé "Totais do período" repete os 4 cards; "Cancelar nota" fica sempre desabilitado ("Em breve"); "Emitir NFS-e" aparece em medição cancelada.
+- Notas fiscais: rodapé "Totais do período" repete os 4 cards; "Cancelar nota" fica sempre desabilitado ("Em breve"); **PR** "Emitir NFS-e" aparece em medição cancelada (#929).
 - Ajuda duplicada com texto quase igual em Centros de custo e Fornecedores (título e bloco "Sobre").
 - Mesma mensagem de erro duas ou três vezes (faixa, campo e aviso) em Categorias, Lançamentos do mês, CNPJ duplicado e OFX inválido.
 - Relatórios: "Voltar para Relatórios" e "Acessar outro relatório" levam ao mesmo lugar; Faturamento de contratos e Posição de estoque estão listados como relatórios; Cumprimento de prazos mostra "Cumprimento no período" e "Prazo de execução" iguais.
@@ -106,13 +106,14 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 | Contas financeiras: padrão da lista, logo dos bancos, Reativar, hidratação, agência (2.2, 2.3, 2.11) | #916 | mergeado |
 | Enter na busca de produto da medição (2.4) | #914 | mergeado |
 | Fornecedores: busca pelo CNPJ com pontuação (2.9) | #915 | mergeado |
-| Painel: regra única dos cards, links pelo filtro da lista, barras dos gráficos (1.6–1.8, 2.6) | #917 | aberto |
+| Painel: regra única dos cards, links pelo filtro da lista, barras dos gráficos (1.6–1.8, 2.6) | #917 | aberto, verde |
 | Relação de contas em tela cheia: menu Exportar por cima, Esc sai (2.5) | #921 | mergeado |
 | Textos: plural escrito no lugar de "(s)" (seção 5) | #922 | mergeado |
 | Relatórios: volta "← Relatórios" sem o link repetido; vazio de contratos sem citar filtro (seções 4 e 5) | #926 | aberto |
 | Teste instável da NFS-e (ordem dos números das notas da medição) | #923 | fechado: o #920, de outra sessão, faz o mesmo (mergeado) |
 | Medições: gerar o mês sem criar nada não aparece em verde (seção 5) | #927 | aberto |
 | Categorias: exemplo do número pelo tipo e "Receitas automáticas" (seção 5) | #928 | aberto |
+| NFS-e: medição cancelada não oferece "Emitir NFS-e" (seção 4) | #929 | aberto |
 
 Em 16/12 a varredura parou duas vezes: primeiro pelo PMOC da Belma (cancelado depois) e depois pela relação dos ambientes climatizados do PMOC (#913, fora do Financeiro, mergeado).
 
