@@ -4,6 +4,7 @@ import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { alvoPortal } from "@/lib/ui/portal";
 import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -122,7 +123,7 @@ export function Dica({ texto, rotulo, className, lado = "centro", children }: {
     >
       {texto}
     </span>,
-    document.body,
+    alvoPortal(),
   );
 
   if (children && isValidElement(children)) {

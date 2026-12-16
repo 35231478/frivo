@@ -10,6 +10,7 @@ import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
+import { alvoPortal } from "@/lib/ui/portal";
 
 const ALTURA_MENU = 300;
 
@@ -87,7 +88,7 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
             {children(fechar)}
           </div>
         </>,
-        document.body,
+        alvoPortal(),
       )}
     </>
   );
