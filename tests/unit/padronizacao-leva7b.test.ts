@@ -69,7 +69,8 @@ describe("o ⓘ e o vocabulário", () => {
       // O do pedido lê o ciclo da própria lista de status (CICLO_PEDIDO); o texto montado é conferido em pontas-soltas-pr3-estoque
       if (arq === PEDIDO) expect(ler(arq)).toMatch(/const CICLO = .*CICLO_PEDIDO/);
       expect(ajuda, arq).toMatch(arq === PEDIDO ? /\$\{CICLO\}/ : /Solicitado/);
-      expect(ajuda, arq).toMatch(arq === PEDIDO ? /\$\{L\.CONCLUIDO\}/ : /Concluído/);
+      // ES-14 (varredura 16/12): o do pedido ficou curto; o Concluído dele vem do ${CICLO}
+      if (arq === PEDIDOS) expect(ajuda, arq).toMatch(/Concluído/);
       expect(ajuda, arq).toMatch(/Notas de compra/);
     }
   });
@@ -128,7 +129,7 @@ describe("prioridade 1: botão sensível só com permissão", () => {
     expect(src).toContain('const podeImportar = pode(u.permissoes, "estoque", "gerenciar", u.role);');
     expect(src).toContain("<TopoListaNotas total={total} podeImportar={podeImportar}");
     const topo = ler("components/compras/topo-lista-notas.tsx");
-    expect(topo).toContain('novo={podeImportar ? <BotaoNovo rotulo="Importar XML"');
+    expect(topo).toContain('novo={podeImportar ? <BotaoNovo rotulo="Importar NF de compra"');
     expect(topo).toContain("{podeImportar && (");
   });
 

@@ -132,7 +132,7 @@ describe("central da NF: sugestão antes de lançar", () => {
   it("sem Compras › gerenciar (sem pedidos para escolher): mostra a sugestão, sem botão nem select", async () => {
     await central({ pedidos: [] });
     expect($("[data-sugestoes-pedido]")).toBeTruthy();
-    expect($("[data-sem-compras]")).toBeTruthy();
+    expect($("[data-sem-compras]")).toBeNull(); // ES-16: sem o aviso fixo de permissão
     expect($("[data-escolher-pedido]")).toBeNull();
     expect($("[data-pedido]")).toBeNull();
   });
@@ -212,7 +212,7 @@ describe("painel da NF lançada", () => {
     expect($("[data-vinculo-pedido]")).toBeTruthy();
     expect($("[data-desvincular-pedido]")).toBeNull();
     expect($("[data-vincular-pedido]")).toBeNull();
-    expect(txt(caixa)).toContain("Só quem tem Compras › gerenciar vincula a nota ao pedido.");
+    expect(txt(caixa)).not.toContain("Compras › gerenciar"); // ES-16: sem o aviso fixo de permissão
   });
 
   it("nada vinculado nem sugerido: o painel não aparece", async () => {
