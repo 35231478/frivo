@@ -167,7 +167,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     logar(ESTOQUE_FIN, "uAdm");
     const sem = renderToStaticMarkup(await NotaPage({ params: Promise.resolve({ id: n1 }) }));
     expect(sem).toContain("data-sugestoes-pedido");
-    expect(sem).toContain("data-sem-compras");
+    expect(sem).not.toContain("data-sem-compras"); // ES-16: sem o aviso fixo de permissão
     expect(sem).not.toContain("data-escolher-pedido");
     expect(sem).not.toContain("data-pedido=");
   });

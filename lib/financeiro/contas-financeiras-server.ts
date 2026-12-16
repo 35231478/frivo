@@ -14,7 +14,7 @@ export interface ContaFinanceiraTela {
   id: string; nome: string; ativo: boolean; padrao: boolean;
   tipo: string | null; modalidade: string | null;
   codigoBanco: string | null; banco: string | null; agencia: string | null; conta: string | null;
-  /** O nome curto do banco (a coluna Banco; o Frivo não tem logotipos) */
+  /** O nome do banco (a coluna Banco, ao lado do selo de components/financeiro/logo-banco) */
   bancoNome: string;
   saldoInicial: number | null; saldoInicialEm: string | null;
   cartaoFinal: string | null; cartaoBandeira: string | null; contaPagamentoId: string | null; diaFechamento: number | null; diaVencimento: number | null;

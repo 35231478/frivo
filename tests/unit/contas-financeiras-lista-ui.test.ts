@@ -1,0 +1,317 @@
+// @vitest-environment happy-dom
+/**
+ * Contas financeiras: a lista no padrão das listas do Financeiro e o selo de cada banco.
+ *  - o selo (lib/financeiro/bancos-marcas + components/financeiro/logo-banco): a sigla na cor da marca pelo código
+ *    COMPE, as iniciais num selo neutro para o banco fora da tabela, a carteira para a conta sem banco; o nome do
+ *    banco no aria-label e no title; a sigla fora do texto da página;
+ *  - a lista: cabeçalho "Saldo atual" (o R$ vai no valor, igual em toda linha), Tipo vazio com traço, ações da linha
+ *    em ícones (Editar abre a gaveta, não a página), "Lançamentos sem conta" com a ⓘ no lugar do "(Em branco)",
+ *    nenhum link dentro de link (a hidratação quebrava), Excluir pergunta com título de verdade;
+ *  - Reativar na aba Inativas: as abas continuam e a lista acompanha o refresh;
+ *  - Agência: só números.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { permissoesTotais } from "@/lib/permissoes";
+import { BANCOS, bancoDoCodigo } from "@/lib/financeiro/bancos";
+import { MARCAS_BANCO, iniciaisDoBanco, marcaDoBanco, nomeCurtoBanco } from "@/lib/financeiro/bancos-marcas";
+import { AGENCIA_VALIDA, MSG, errosDosDados, limparAgencia } from "@/lib/financeiro/contas-financeiras";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: nav.replace, back: () => {}, prefetch: () => {} }),
+  usePathname: () => "/financeiro/contas-financeiras", useSearchParams: () => new URLSearchParams(""),
+}));
+const avisos = vi.hoisted(() => ({ toast: vi.fn(), confirmar: vi.fn(async (_o: unknown) => false) }));
+vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<object>()), toast: avisos.toast, confirmar: avisos.confirmar }));
+
+const RAIZ = path.resolve(__dirname, "../..");
+const ler = (f: string) => readFileSync(path.join(RAIZ, f), "utf8");
+
+describe("O selo do banco: a tabela de marcas", () => {
+  it("os bancos mais comuns têm a sigla deles, pelo código COMPE", () => {
+    const sigla = (c: string) => marcaDoBanco(c)?.sigla;
+    expect(["001", "341", "077", "260", "336", "237", "033", "104", "756", "748", "208", "323", "290", "197", "403"].map(sigla))
+      .toEqual(["BB", "itaú", "inter", "nu", "C6", "B", "S", "CAIXA", "sicoob", "sicredi", "BTG", "MP", "pag", "stone", "cora"]);
+  });
+
+  it("toda marca é de um banco da lista do Banco Central e tem cor de fundo e de texto", () => {
+    for (const [codigo, m] of Object.entries(MARCAS_BANCO)) {
+      expect(bancoDoCodigo(codigo), codigo).not.toBeNull();
+      expect(m.fundo, codigo).toMatch(/^#[0-9A-F]{6}$/);
+      expect(m.texto, codigo).toMatch(/^#[0-9A-F]{6}$/);
+      expect(m.sigla.length, codigo).toBeLessThanOrEqual(7);
+    }
+    // Os dez do topo do seletor de banco têm selo
+    for (const b of BANCOS.slice(0, 10)) expect(marcaDoBanco(b.codigo), b.codigo).not.toBeNull();
+  });
+
+  it("banco fora da tabela: sem marca, as iniciais do que diz o banco; a conta antiga acha a marca pelo nome digitado", () => {
+    expect(marcaDoBanco("707")).toBeNull();
+    expect(iniciaisDoBanco("Banco Daycoval S.A.")).toBe("D");
+    expect(iniciaisDoBanco("Banco Exemplo")).toBe("E");
+    expect(iniciaisDoBanco("BANESTES S.A. Banco do Estado do Espírito Santo")).toBe("BE");
+    expect(iniciaisDoBanco("")).toBe("");
+    expect(marcaDoBanco(null, "Itaú")?.sigla).toBe("itaú");
+    expect(marcaDoBanco(null, " Banco do Brasil ")?.sigla).toBe("BB");
+    expect(marcaDoBanco(null, "Banco Exemplo")).toBeNull();
+    expect(marcaDoBanco(null, null)).toBeNull();
+  });
+
+  it("o nome curto quando a lista traz a razão social; senão o nome que veio", () => {
+    expect(nomeCurtoBanco("290", "PAGSEGURO INTERNET INSTITUIÇÃO DE PAGAMENTO S.A.")).toBe("PagBank");
+    expect(nomeCurtoBanco("323", "MERCADO PAGO INSTITUIÇÃO DE PAGAMENTO LTDA.")).toBe("Mercado Pago");
+    expect(nomeCurtoBanco("341", "Itaú Unibanco")).toBe("Itaú Unibanco");
+    expect(nomeCurtoBanco(null, "Banco Exemplo")).toBe("Banco Exemplo");
+    expect(nomeCurtoBanco(null, "")).toBe("");
+  });
+
+  it("as cores das marcas ficam fora das telas (a guarda de cor crua vale para components/ e app/)", () => {
+    expect(ler("components/financeiro/logo-banco.tsx")).not.toMatch(/#[0-9A-Fa-f]{6}/);
+  });
+});
+
+describe("O selo do banco: o componente", () => {
+  let LogoBanco: typeof import("@/components/financeiro/logo-banco").LogoBanco;
+  beforeAll(async () => { ({ LogoBanco } = await import("@/components/financeiro/logo-banco")); });
+  const html = (props: Record<string, unknown>) => {
+    const d = document.createElement("div");
+    d.innerHTML = renderToStaticMarkup(createElement(LogoBanco, props));
+    return d.firstElementChild as HTMLElement;
+  };
+
+  it("banco da tabela: a sigla na cor da marca, o nome no aria-label e no title, a sigla fora do texto", () => {
+    const el = html({ codigoBanco: "341" });
+    expect([el.getAttribute("role"), el.getAttribute("aria-label"), el.getAttribute("title")]).toEqual(["img", "Itaú Unibanco", "Itaú Unibanco"]);
+    expect(el.getAttribute("data-logo-banco")).toBe("341");
+    expect(el.querySelector("[data-sigla]")?.getAttribute("data-sigla")).toBe("itaú");
+    expect(el.getAttribute("style")).toMatch(/background-color:\s*#EC7000/i);
+    expect(el.textContent).toBe("");
+    expect(html({ codigoBanco: "290" }).getAttribute("aria-label")).toBe("PagBank");
+  });
+
+  it("outro banco: selo neutro com as iniciais; conta antiga com o nome digitado", () => {
+    const el = html({ codigoBanco: "707" });
+    expect([el.getAttribute("data-logo-banco"), el.getAttribute("aria-label")]).toEqual(["neutro", "Banco Daycoval S.A."]);
+    expect(el.querySelector("[data-sigla]")?.getAttribute("data-sigla")).toBe("D");
+    expect(html({ banco: "Banco Exemplo" }).querySelector("[data-sigla]")?.getAttribute("data-sigla")).toBe("E");
+    expect(html({ banco: "Bradesco" }).querySelector("[data-sigla]")?.getAttribute("data-sigla")).toBe("B");
+  });
+
+  it("sem banco (Caixinha, dinheiro): a carteira, com o nome acessível", () => {
+    const el = html({ codigoBanco: null, banco: "", semBanco: "Caixinha, sem banco" });
+    expect([el.getAttribute("data-logo-banco"), el.getAttribute("aria-label"), el.getAttribute("title")]).toEqual(["sem-banco", "Caixinha, sem banco", "Caixinha, sem banco"]);
+    expect(el.querySelector("svg")).not.toBeNull();
+  });
+
+  it("o mesmo selo no seletor de banco, no topo do detalhe e na página da conta", () => {
+    expect(ler("components/cadastros/editores/editor-conta-financeira.tsx")).toMatch(/icone: <LogoBanco codigoBanco=\{b\.codigo\} banco=\{b\.nome\} \/>/);
+    expect(ler("components/ui/busca-select.tsx")).toMatch(/icone\?: ReactNode;/);
+    expect(ler("components/financeiro/conta-financeira-topo.tsx")).toMatch(/<LogoBanco codigoBanco=\{conta\.codigoBanco\}/);
+    expect(ler("components/financeiro/conta-financeira-editar.tsx")).toMatch(/<LogoBanco codigoBanco=\{conta\.codigoBanco\}/);
+  });
+});
+
+describe("Agência: só números", () => {
+  const ok = { tipo: "CORRENTE", nome: "Itaú PJ", codigoBanco: "341", agencia: "1234", conta: "12345-6", modalidade: "PJ" };
+  it("letra ou dígito na agência não passa (a tela e o servidor usam a mesma regra)", () => {
+    expect(errosDosDados(ok)).toEqual({});
+    expect(errosDosDados({ ...ok, agencia: "12a34" })).toEqual({ agencia: MSG.agenciaNumeros });
+    expect(errosDosDados({ ...ok, agencia: "1234-5" })).toEqual({ agencia: MSG.agenciaNumeros });
+    expect(errosDosDados({ ...ok, agencia: "" })).toEqual({ agencia: MSG.agencia });
+    expect(AGENCIA_VALIDA.test("0001")).toBe(true);
+  });
+  it("o campo guarda só os números enquanto se digita; colar com o dígito deixa a agência", () => {
+    expect(limparAgencia("12a34")).toBe("1234");
+    expect(limparAgencia("1234-5")).toBe("1234");
+    expect(limparAgencia("ag. 0001")).toBe("0001");
+    expect(limparAgencia("12345678")).toBe("123456");
+    expect(ler("components/cadastros/editores/editor-conta-financeira.tsx")).toMatch(/onChange=\{\(e\) => setAgencia\(limparAgencia\(e\.target\.value\)\)\}/);
+  });
+});
+
+// ── A lista ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+type Conta = Record<string, any>;
+const ITAU: Conta = { id: "itau", nome: "QA Conta Itau", ativo: true, padrao: false, tipo: "CORRENTE", codigoBanco: "341", banco: "Itaú Unibanco", bancoNome: "Itaú Unibanco", saldo: 1234.5, contaPagamentoId: null, conciliacao: { pendencias: 3 } };
+const PRINCIPAL: Conta = { id: "principal", nome: "Conta principal", ativo: true, padrao: true, tipo: null, codigoBanco: null, banco: "Banco Exemplo", bancoNome: "Banco Exemplo", saldo: -80, contaPagamentoId: null, conciliacao: null };
+const CAIXA: Conta = { id: "caixa", nome: "Caixa da loja", ativo: true, padrao: false, tipo: "CAIXINHA", codigoBanco: null, banco: null, bancoNome: "", saldo: 0, contaPagamentoId: null, conciliacao: null };
+const ANTIGA: Conta = { id: "antiga", nome: "Bradesco antiga", ativo: false, padrao: false, tipo: "CORRENTE", codigoBanco: "237", banco: "Bradesco", bancoNome: "Bradesco", saldo: 0, contaPagamentoId: null, conciliacao: null };
+
+let root: Root;
+let caixa: HTMLDivElement;
+const chamadas: { url: string; metodo: string; corpo: any }[] = [];
+
+beforeAll(async () => {
+  await import("@/components/ui/avisos");
+  for (const m of [() => import("@/components/providers/permissoes-provider"), () => import("@/components/financeiro/contas-financeiras-view")]) await m();
+}, 120_000);
+beforeEach(() => {
+  chamadas.length = 0;
+  nav.refresh.mockClear(); nav.push.mockClear(); avisos.toast.mockClear(); avisos.confirmar.mockClear();
+  try { localStorage.clear(); } catch { /* sem storage */ }
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    chamadas.push({ url, metodo: String(init.method ?? "GET"), corpo: init.body ? JSON.parse(String(init.body)) : null });
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+  }));
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+
+const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
+async function elemento(contas: Conta[], extra: Record<string, unknown> = {}) {
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  const { ContasFinanceirasView } = await import("@/components/financeiro/contas-financeiras-view");
+  const props = { contas, emBranco: -150.25, total: 1004.25, podeEditar: true, podeVerDetalhe: true, hoje: "2026-12-16", ...extra };
+  return createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ContasFinanceirasView, props as any) });
+}
+async function montar(contas: Conta[], extra: Record<string, unknown> = {}) {
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  root = createRoot(caixa);
+  const el = await elemento(contas, extra);
+  await act(async () => { root.render(el); });
+  await esperar();
+}
+async function renderDeNovo(contas: Conta[]) {
+  const el = await elemento(contas);
+  await act(async () => { root.render(el); });
+  await esperar();
+}
+const $ = <T extends Element = HTMLElement>(sel: string, de: ParentNode = document) => de.querySelector(sel) as T | null;
+const $$ = (sel: string, de: ParentNode = document) => [...de.querySelectorAll(sel)] as HTMLElement[];
+const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (el: Element | null) => { await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+const tabela = () => $("[data-tabela-contas]")!;
+const celula = (linha: string, col: string) => $(`[data-linha-conta="${linha}"] [data-celula="${col}"]`, tabela());
+
+describe("A lista de contas financeiras", () => {
+  it("o cabeçalho no padrão: título com Voltar e ⓘ, Nova conta financeira; Saldo atual sem o (R$) e o R$ em todo valor", async () => {
+    await montar([ITAU, PRINCIPAL, CAIXA, ANTIGA]);
+    expect(txt($("h1"))).toBe("Contas financeiras");
+    expect($("[data-voltar]")?.getAttribute("href")).toBe("/financeiro");
+    expect($("[data-nova-conta]")).not.toBeNull();
+    const titulos = $$("th", tabela()).map(txt);
+    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Conciliações", "Extrato bancário", "Saldo atual", "Ações"]);
+    expect(titulos.join(" ")).not.toMatch(/R\$/);
+    for (const id of ["itau", "principal", "caixa"]) expect(txt(celula(id, "saldo"))).toMatch(/^-?R\$\s/);
+    expect(txt(celula("principal", "saldo"))).toBe("-R$ 80,00");
+  });
+
+  it("Banco com o selo; Tipo vazio com traço; a conta sem banco diz que não tem banco", async () => {
+    await montar([ITAU, PRINCIPAL, CAIXA]);
+    expect($("[data-logo-banco]", celula("itau", "banco")!)?.getAttribute("aria-label")).toBe("Itaú Unibanco");
+    expect(txt(celula("itau", "banco"))).toBe("Itaú Unibanco");
+    expect($("[data-logo-banco]", celula("principal", "banco")!)?.getAttribute("data-logo-banco")).toBe("neutro");
+    expect(txt(celula("principal", "tipo"))).toBe("—");
+    expect(txt(celula("itau", "tipo"))).toBe("Corrente");
+    expect($("[data-logo-banco]", celula("caixa", "banco")!)?.getAttribute("aria-label")).toBe("Caixinha, sem banco");
+    expect(txt(celula("caixa", "banco"))).toBe("Sem banco");
+  });
+
+  it("ações da linha em ícones com o nome da conta (nada de botões de texto); o lápis abre a gaveta, não a página", async () => {
+    await montar([ITAU, PRINCIPAL]);
+    const acoes = celula("itau", "acoes")!;
+    expect($$("button[aria-label]", acoes).map((b) => b.getAttribute("aria-label")).filter((r) => !r!.startsWith("Ações"))).toEqual(["Editar QA Conta Itau", "Excluir QA Conta Itau"]);
+    expect($$("a", acoes)).toHaveLength(0);
+    expect(txt($("[data-editar-conta]", acoes))).toBe("");
+    await clicar($("[data-editar-conta]", acoes));
+    expect(nav.push).not.toHaveBeenCalled();
+    expect($("[data-editor-conta-financeira]")).not.toBeNull();
+  });
+
+  it("a linha abre a conta: o detalhe com o Fluxo de caixa; sem ele, a página da conta", async () => {
+    await montar([ITAU]);
+    expect($("[data-linha-conta=\"itau\"]")?.getAttribute("data-abrir")).toBe("/financeiro/contas-financeiras/itau");
+    act(() => root.unmount()); caixa.remove();
+    await montar([ITAU], { podeVerDetalhe: false });
+    await clicar(celula("itau", "nome"));
+    expect(nav.push).toHaveBeenCalledWith("/financeiro/contas-financeiras/itau/editar");
+  });
+
+  it("nenhum link dentro de outro link (o cartão da conta com pendências quebrava a hidratação)", async () => {
+    await montar([ITAU, PRINCIPAL, CAIXA]);
+    expect($$("a a")).toHaveLength(0);
+    expect($("[data-cartao-conta=\"itau\"] [data-abrir-pendencias]")).not.toBeNull();
+    // E no HTML do servidor: o navegador desmonta <a> dentro de <a>, e a árvore deixa de bater com a do React
+    const { renderToString } = await import("react-dom/server");
+    const d = document.createElement("div");
+    d.innerHTML = renderToString(await elemento([ITAU, PRINCIPAL, CAIXA]));
+    expect($$("a a", d)).toHaveLength(0);
+    expect($$("[data-abrir-pendencias]", d).length).toBeGreaterThan(0);
+  });
+
+  it("o rodapé: Lançamentos sem conta, com a ⓘ do que ele junta e o número que veio; o saldo de todas as contas", async () => {
+    await montar([ITAU, PRINCIPAL]);
+    const linha = $("[data-saldo-em-branco]")!;
+    expect(txt($("dt", linha))).toBe("Lançamentos sem conta");
+    expect(txt($("dd", linha))).toBe("-R$ 150,25");
+    const dica = $("[data-dica]", linha)!;
+    expect(dica.getAttribute("aria-label")).toBe("Ajuda: Lançamentos sem conta");
+    expect(txt(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe(
+      "Pagamentos e recebimentos registrados sem conta financeira. Entram no saldo de todas as contas.");
+    expect(document.body.textContent).not.toMatch(/Em branco/);
+    expect(txt($("[data-saldo-total] dd"))).toBe("R$ 1.004,25");
+  });
+
+  it("Excluir pergunta com título de verdade", async () => {
+    await montar([ITAU]);
+    await clicar($("[data-excluir-conta=\"itau\"]"));
+    expect(avisos.confirmar).toHaveBeenCalledTimes(1);
+    const o = avisos.confirmar.mock.calls[0][0] as { titulo?: string; mensagem: string; confirmarTexto?: string };
+    expect(o.titulo).toBe("Excluir conta financeira?");
+    expect(o.mensagem).toContain("QA Conta Itau");
+    expect(o.confirmarTexto).toBe("Excluir");
+    expect(chamadas.filter((c) => c.metodo === "DELETE")).toHaveLength(0);
+  });
+
+  it("as abas ficam à vista mesmo sem conta inativa", async () => {
+    await montar([ITAU, PRINCIPAL]);
+    expect($$("[role=tab]").map(txt)).toEqual(["Ativas (2)", "Inativas (0)"]);
+  });
+
+  it("Reativar na aba Inativas: grava, atualiza e as abas continuam; a lista acompanha o que veio do servidor", async () => {
+    await montar([ITAU, ANTIGA]);
+    await clicar($("[role=tab][data-aba=\"inativas\"]"));
+    expect($("[data-linha-conta=\"antiga\"]")).not.toBeNull();
+    const reativar = $("[data-reativar-conta=\"antiga\"]")!;
+    expect(reativar.getAttribute("aria-label")).toBe("Reativar Bradesco antiga");
+    expect($("[data-excluir-conta=\"antiga\"]")).toBeNull();
+    await clicar(reativar);
+    expect(chamadas.find((c) => c.metodo === "PATCH")).toEqual({ url: "/api/cadastros/contas-bancarias/antiga", metodo: "PATCH", corpo: { ativo: true } });
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+    // O refresh traz a conta ativa: as abas continuam, a aba Inativas fica vazia e diz isso
+    await renderDeNovo([ITAU, { ...ANTIGA, ativo: true }]);
+    expect($$("[role=tab]").map(txt)).toEqual(["Ativas (2)", "Inativas (0)"]);
+    expect($("[role=tab][data-aba=\"inativas\"]")?.getAttribute("aria-selected")).toBe("true");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma conta inativa.");
+    await clicar($("[role=tab][data-aba=\"ativas\"]"));
+    expect($("[data-linha-conta=\"antiga\"]")).not.toBeNull();
+    expect($("[data-excluir-conta=\"antiga\"]")).not.toBeNull();
+  });
+
+  it("a busca sem resultado: o estado vazio da casa, com Limpar busca", async () => {
+    await montar([ITAU]);
+    const campo = $<HTMLInputElement>("[data-busca-contas] input")!;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      set.call(campo, "zzz");
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await esperar();
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma conta encontrada");
+  });
+});
+
+describe("O motivo de não excluir", () => {
+  it("conta as importações de extrato como arquivos importados", () => {
+    const s = ler("lib/financeiro/contas-bancarias-server.ts");
+    expect(s).toMatch(/"arquivo de extrato foi importado" : "arquivos de extrato foram importados"/);
+    expect(s).not.toMatch(/extratos do banco foram importados/);
+  });
+});

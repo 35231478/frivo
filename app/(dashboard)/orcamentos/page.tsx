@@ -34,7 +34,7 @@ import { AcaoMassaPedido } from "@/components/pedido-cliente/acao-massa-pedido";
 
 export const metadata: Metadata = { title: "Orçamentos" };
 
-const AJUDA = "Proposta com itens e valores, do rascunho ao envio e à aprovação. Os contadores ao lado do período são do período escolhido e filtram a lista ao clicar. Cancelar não apaga nada: o orçamento sai da lista padrão e pode ser reaberto. Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Converter em contrato.";
+const AJUDA = "Itens e valores, do rascunho à aprovação. Os contadores do período filtram a lista. Cancelar não apaga nada e o orçamento pode ser reaberto. Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Gerar contrato.";
 
 export default async function OrcamentosPage({
   searchParams,
@@ -175,7 +175,7 @@ export default async function OrcamentosPage({
               { id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" },
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
-              { id: "status", titulo: "Status", largura: 196, ordenar: "status" },
+              { id: "status", titulo: "Situação", largura: 196, ordenar: "status" },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, ordenar: "valor", obrigatoria: true },
               { id: "validade", titulo: "Validade", largura: 92 },
               { id: "os", titulo: "OS", alinhar: "centro", largura: 48, oculta: true },
@@ -208,8 +208,9 @@ export default async function OrcamentosPage({
                         url={`/api/orcamentos/${o.id}`} modulo="orcamentos" acaoReativar="editar"
                         ativo={o.status !== "CANCELADO"} nome={o.codigo} entidade="orçamento"
                         rotuloInativar="Cancelar" rotuloReativar="Reabrir" comMotivo={false}
-                        textoInativar="Tem certeza? O orçamento passa para Cancelado e sai da lista padrão. Nada é apagado: itens, vínculos e o link público ficam preservados, e ele pode ser reaberto (volta para Rascunho)."
-                        textoReativar="O orçamento volta para Rascunho (editável) e reaparece na lista."
+                        avisoConcluido={o.status !== "CANCELADO" ? "Orçamento cancelado." : "Orçamento reaberto."}
+                        textoInativar="O orçamento passa para Cancelado e sai da lista padrão. Nada é apagado e ele pode ser reaberto."
+                        textoReativar="O orçamento volta para Rascunho e reaparece na lista."
                       />
                     </div>
                   ),

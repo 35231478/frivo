@@ -8,6 +8,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { PainelOcorrencias } from "@/components/ocorrencias/painel-ocorrencias";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
+import { AbasDaTela } from "@/components/layout/abas-da-tela";
 
 export const metadata: Metadata = { title: "Pendências técnicas" };
 
@@ -26,6 +27,8 @@ export default async function OcorrenciasPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-3">
       <Link href="/dashboard" aria-label="Voltar" data-voltar className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Início</Link>
+      {/* Junção de 16/12: Pendências (/pendencias) entra todo mundo do painel; quem chega aqui vê as duas abas */}
+      <AbasDaTela abas={[{ href: "/pendencias", label: "Pendências" }, { href: "/ocorrencias", label: "Pendências técnicas" }]} />
       <Suspense>
         <PainelOcorrencias
           tipos={tipos} abaInicial={aba ?? "equipamentos"} idInicial={id ?? null} aviso={aviso?.slice(0, 300) ?? null}

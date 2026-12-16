@@ -30,16 +30,15 @@ export const dynamic = "force-dynamic";
 const NOME_PREFIXO = "Lead do site";
 
 const AJUDA =
-  "Cada pedido da calculadora de BTU do site vira um orçamento em rascunho e entra aqui, do mais novo para o mais antigo. " +
-  "O nome abre o orçamento e o atalho ao lado abre a ficha do cliente. Descartar não apaga nada: o lead vai para " +
-  "“Descartados”, com quem descartou e quando, e pode ser reaberto a qualquer momento.";
+  "Cada pedido da calculadora de BTU do site vira um orçamento em rascunho e entra aqui. " +
+  "Descartar não apaga nada: o lead vai para “Descartados” e pode ser reaberto.";
 
 const FILTROS: { key: string; label: string; status: string[] | null }[] = [
   // "Todos" esconde os descartados (o padrão da casa); eles têm filtro próprio
   { key: "todos", label: "Todos", status: ["RASCUNHO", "ENVIADO", "APROVADO", "REPROVADO", "CONVERTIDA"] },
   // Os das últimas 24h, em qualquer situação: o mesmo que o sino conta ("Novos leads do site")
   { key: "novos", label: "Novos em 24h", status: null },
-  { key: "aguardando", label: "Aguardando", status: ["RASCUNHO"] },
+  { key: "aguardando", label: "Rascunho", status: ["RASCUNHO"] },
   { key: "andamento", label: "Em andamento", status: ["ENVIADO", "APROVADO"] },
   { key: "convertido", label: "Convertido", status: ["CONVERTIDA"] },
   { key: "descartados", label: "Descartados", status: ["CANCELADO"] },
@@ -156,8 +155,9 @@ export default async function LeadsSitePage({
         url={`/api/orcamentos/${l.id}`} modulo="orcamentos" acaoReativar="editar"
         ativo={l.ativo} nome={l.codigo} entidade="lead"
         rotuloInativar="Descartar" rotuloReativar="Reabrir" comMotivo={false}
-        textoInativar="Tem certeza? O lead sai da lista e passa a aparecer em “Descartados”, com quem descartou e quando. Nada é apagado: o orçamento, o cliente e o link público ficam preservados, e ele pode ser reaberto."
-        textoReativar="O lead volta para Aguardando e reaparece na lista."
+        avisoConcluido={l.ativo ? "Lead descartado." : "Lead reaberto."}
+        textoInativar="O lead vai para “Descartados”, com quem descartou e quando. Nada é apagado e ele pode ser reaberto."
+        textoReativar="O lead volta para Rascunho e reaparece na lista."
       />
     </div>
   );

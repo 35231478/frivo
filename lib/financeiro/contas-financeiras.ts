@@ -84,6 +84,7 @@ export const MSG = {
   codigoBanco: "Escolha o banco.",
   emissor: "Escolha o emissor do cartão.",
   agencia: "Informe a agência.",
+  agenciaNumeros: "A agência tem só números, sem o dígito.",
   conta: "Informe a conta com o dígito.",
   modalidade: "Escolha a modalidade da conta.",
   cartaoFinal: "Informe os 4 últimos números do cartão.",
@@ -95,6 +96,17 @@ export const MSG = {
   saldoInicialFuturo: "A data de início vai até hoje.",
   saldoInicial: "Informe o saldo final da conta no dia anterior.",
 } as const;
+
+/** A agência: só números, sem o dígito (o rótulo do campo é "Agência (sem dígito)") */
+export const AGENCIA_VALIDA = /^\d{1,6}$/;
+export const AGENCIA_MAX = 6;
+
+/**
+ * O que o campo Agência aceita enquanto se digita: só os números, até o hífen do dígito (colar "1234-5" fica "1234").
+ */
+export function limparAgencia(v: string): string {
+  return v.split("-")[0].replace(/\D/g, "").slice(0, AGENCIA_MAX);
+}
 
 /** Os erros do passo 2 (dados do tipo), por campo. Vazio = pode continuar */
 /**
@@ -113,6 +125,7 @@ export function errosDosDados(d: DadosConta): Record<string, string> {
   if (d.tipo === "CORRENTE") {
     if (vazio(d.codigoBanco)) e.codigoBanco = MSG.codigoBanco;
     if (vazio(d.agencia)) e.agencia = MSG.agencia;
+    else if (!AGENCIA_VALIDA.test(String(d.agencia).trim())) e.agencia = MSG.agenciaNumeros;
     if (vazio(d.conta)) e.conta = MSG.conta;
     if (!(MODALIDADES as readonly unknown[]).includes(d.modalidade)) e.modalidade = MSG.modalidade;
   }

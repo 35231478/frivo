@@ -7,7 +7,8 @@ import { confirmar, toast } from "@/components/ui/avisos";
  * oferece Inativar, que é a saída de hoje. Devolve o que aconteceu, para a tela atualizar ou voltar à lista.
  */
 export async function excluirContaFinanceira(c: { id: string; nome: string }): Promise<"excluida" | "inativada" | null> {
-  if (!(await confirmar({ mensagem: `Excluir a conta “${c.nome}”?`, perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Voltar" }))) return null;
+  const mensagem = `A conta “${c.nome}” sai de vez da lista. Não dá para desfazer.`;
+  if (!(await confirmar({ titulo: "Excluir conta financeira?", mensagem, perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Voltar" }))) return null;
   const res = await fetch(`/api/contas-bancarias/${encodeURIComponent(c.id)}`, { method: "DELETE" }).catch(() => null);
   if (res?.ok) { toast("Conta excluída."); return "excluida"; }
   const erro = (await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir a conta.";
