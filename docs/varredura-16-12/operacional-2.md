@@ -238,7 +238,7 @@ Conferido na master de 16/12 (depois do #891). As anotações de 07/12 a 09/12 q
 | Menu lateral: ícone de recolher e abrir ao passar o mouse | O abrir/fechar ao passar o mouse e fixar ao clicar já funciona. O botão de recolher (círculo de 24px na borda) segue igual |
 | Usuários x colaboradores | Já separados: usuários em Configurações › Pessoas e acesso; colaboradores em Equipes |
 | Empresa: vários responsáveis técnicos | Já feito (lista de responsáveis técnicos) |
-| Empresa: tirar a padronização de digitação | Em andamento (PR desta sessão) |
+| Empresa: tirar a padronização de digitação | Corrigido no #912 (a coluna fica no banco, sem SQL) |
 | Termos de referência | Já saiu do menu. Segue em uso só para ler e imprimir propostas antigas que têm termo; não remover |
 
 ### Conflitos com o menu aprovado em 16/12 (vale o menu; levar ao Edione)
