@@ -37,7 +37,7 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 10. **[quebrado] Nova receita lista categorias de despesa** (Aluguel, Combustível, Ferramentas, Materiais e peças: tipo vazio no banco) e Nova despesa lista no Fornecedor só colaboradores quando não há fornecedor ativo.
 11. **[quebrado] Contas financeiras:** Agência aceita letras ("12a34"); telefone do fornecedor digitado fica sem máscara.
 12. **[quebrado] Importar (receitas e custo de pessoal) recusa os clientes e colaboradores do demo** por CNPJ/CPF com dígito inválido (dado do seed, não da tela).
-13. **[quebrado, sem rota] `/financeiro/contas-pagar/imprimir`** chama `GET /api/contas-pagar/imprimir/detalhe` (404) e **`/financeiro/contas-receber/imprimir`** dá 404. Nenhum botão leva a elas (Imprimir usa a impressão do navegador): candidatas a remoção.
+13. **[não é defeito] `/financeiro/contas-pagar/imprimir` e `/financeiro/contas-receber/imprimir`** não existem como rotas. O primeiro cai no redirecionamento dos links antigos da conta a pagar (`contas-pagar/[id]`), que abre a lista com o painel mostrando "Conta não encontrada."; o segundo dá 404. Nenhum botão leva a eles e não há código a remover.
 
 ## 3. Cadastro sem editar ou excluir, e diferenças entre cadastros
 
@@ -92,7 +92,6 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 
 ## 7. Sujeira
 
-- `/financeiro/contas-pagar/imprimir` e `/financeiro/contas-receber/imprimir` (ver 2.13).
 - `/financeiro/contas-bancarias` e `/financeiro/faturas` são redirecionamentos de propósito (endereços antigos).
 - A busca de rotas sem tela (rotas `app/api` e páginas sem link) não acusou mais nada: as de exportação da competência e do extrato e as de conciliação parecem órfãs, mas são chamadas por URL montada. Não foi feita uma busca ampla de código morto (funções exportadas sem uso).
 
@@ -109,6 +108,9 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 | Fornecedores: busca pelo CNPJ com pontuação (2.9) | #915 | mergeado |
 | Painel: regra única dos cards, links pelo filtro da lista, barras dos gráficos (1.6–1.8, 2.6) | #917 | aberto |
 | Relação de contas em tela cheia: menu Exportar por cima, Esc sai (2.5) | #921 | aberto |
+| Textos: plural escrito no lugar de "(s)" (seção 5) | #922 | aberto |
+| Relatórios: volta "← Relatórios" sem o link repetido; vazio de contratos sem citar filtro (seções 4 e 5) | #926 | aberto |
+| Teste instável da NFS-e (ordem dos números das notas da medição) | #923 | fechado: o #920, de outra sessão, faz o mesmo |
 
 Em 16/12 a varredura parou duas vezes: primeiro pelo PMOC da Belma (cancelado depois) e depois pela relação dos ambientes climatizados do PMOC (#913, fora do Financeiro).
 
@@ -128,6 +130,8 @@ Em ordem de prioridade, um tema por PR, saindo da master:
 
 1. Cards de receber/pagar com parcial e renegociação (1.5; a linha a mais de 1.6 é a original RENEGOCIADO) e filtro de conta (1.9). Mexe no mesmo código do #917 (`lib/listas/filtros.ts` e as duas listas): começar depois que ele entrar.
 2. Pede decisão do Edione antes de mexer: pagamento sem conta e saldo inicial (1.1–1.4), histórico com valor da época (1.11), excluir em Contas a pagar (seção 3).
-3. Rotas de impressão sem botão (2.13), redundâncias (seção 4) e textos restantes (seção 5).
+3. Redundâncias (seção 4) e textos restantes (seção 5).
+
+Em 16/12 à noite o CI parou de rodar os testes em todos os PRs e na master: o Docker Hub recusa baixar a imagem `postgres:16` ("authentication required"). Proposta, aguardando decisão: usar `public.ecr.aws/docker/library/postgres:16` no `.github/workflows/ci.yml`.
 
 Dados de teste deixados em `frivo_qa` (banco local, não vai para produção): lançamentos "QA-B …", contas "Caixa QA-B" e "QA Conta Itau Ed", medições MED-1 a MED-14, 4 despesas de campo, fornecedores e centro de custo "QA …", modelo de encargos "QA Modelo PJ Ed", colaborador "QA Novo Colab", novembro/2026 fechado.
