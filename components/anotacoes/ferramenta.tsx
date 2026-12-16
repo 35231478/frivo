@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Check, Loader2, MessageSquarePlus, Pin, RotateCcw, X } from "lucide-react";
+import { Check, MessageSquarePlus, Pin, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -80,6 +80,9 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
   const [texto, setTexto] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [capturando, setCapturando] = useState(false);
+  /** O print sai em paralelo com a caixa: o número da captura atual e a promessa dela (salvar espera por ela) */
+  const capturaAtual = useRef(0);
+  const printPendente = useRef<Promise<Rascunho["print"]> | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
   const [imagensRascunho, setImagensRascunho] = useState<ImagemDoRascunho[]>([]);
   const [preparando, setPreparando] = useState(false);
@@ -256,25 +259,36 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
     if (!abaixo) return;
     const ancora = ancorarElemento(abaixo, x, y);
 
-    setCapturando(true);
-    let print: Rascunho["print"] = null;
-    try {
-      // o chunk da captura só baixa agora, na primeira anotação da sessão
-      const { capturarPrintDaViewport } = await import("@/lib/anotacoes/print-cliente");
-      print = await capturarPrintDaViewport({ x, y });
-    } catch { /* sem print: a anotação salva do mesmo jeito */ } finally {
-      setCapturando(false);
-    }
+    // A caixa abre NA HORA; o print sai em paralelo (o balão e o véu ficam fora dele). Antes, a caixa só
+    // aparecia depois do print, e o print de uma tela pesada levava segundos (anotação do Edione de 16/12)
+    const id = ++capturaAtual.current;
     setTexto("");
     setImagensRascunho([]);
-    setRascunho({ ancora, print, left: x, top: y });
+    setRascunho({ ancora, print: null, left: x, top: y });
     setTimeout(() => campoRef.current?.focus(), 30);
+    setCapturando(true);
+    const promessa = (async (): Promise<Rascunho["print"]> => {
+      try {
+        // o chunk da captura só baixa agora, na primeira anotação da sessão
+        const { capturarPrintDaViewport } = await import("@/lib/anotacoes/print-cliente");
+        return await capturarPrintDaViewport({ x, y });
+      } catch { return null; /* sem print: a anotação salva do mesmo jeito */ }
+    })();
+    printPendente.current = promessa;
+    const print = await promessa;
+    // Fechou ou abriu outra caixa no meio: este print não é mais desta anotação
+    if (capturaAtual.current !== id) return;
+    printPendente.current = null;
+    setCapturando(false);
+    setRascunho((r) => (r ? { ...r, print } : r));
   }
 
   async function salvar() {
     if (!rascunho || !texto.trim()) return;
     setSalvando(true);
     try {
+      // Salvou antes de o print ficar pronto: espera por ele (a captura tem teto de tempo) para ir junto
+      const print = printPendente.current ? await printPendente.current : rascunho.print;
       const r = await fetch("/api/anotacoes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -284,7 +298,7 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
           rota: `${pathname}${params?.toString() ? `?${params.toString()}` : ""}`,
           tituloTela: document.querySelector("h1")?.textContent?.trim().slice(0, 200) ?? null,
           texto: texto.trim(),
-          print: rascunho.print,
+          print,
         }),
       });
       const d = await r.json().catch(() => ({}));
@@ -536,18 +550,12 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
                 </Button>
               </div>
               <p className="mt-1.5 text-[11px] leading-snug text-ink-subtle">
-                <span data-anotacoes-estado-print>{rascunho.print ? "Print do momento guardado" : "Sem print desta tela"}</span>
+                <span data-anotacoes-estado-print>{capturando ? "Guardando o print da tela…" : rascunho.print ? "Print do momento guardado" : "Sem print desta tela"}</span>
                 {" · "}até {IMAGENS_MAX} imagens: arquivo do computador, foto do celular ou Ctrl+V
               </p>
             </div>
           )}
 
-          {capturando && (
-            <div {...CLASSE_FORA_DO_PRINT} className="fixed z-[89] right-4 top-4 inline-flex items-center gap-2 rounded-full bg-white border border-surface-border px-3 py-1.5 shadow-sm">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-ink-muted" />
-              <span className="text-xs text-ink-muted">Guardando o print</span>
-            </div>
-          )}
         </>
       )}
     </>

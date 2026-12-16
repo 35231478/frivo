@@ -71,6 +71,8 @@ export default async function OrcamentosPage({
 
   // R5: vistorias concluídas x orçamentos enviados x aprovados, no mesmo período (só para quem vê OS; COM-1: no escopo das OS)
   const verVistorias = pode(session!.user!.permissoes, "ordens", "visualizar", session!.user!.role);
+  // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
+  const usaPedidoP = usaPedidoCliente(empresaId);
   const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes] = await Promise.all([
     prisma.orcamento.count({ where }),
     prisma.cliente.findMany({
@@ -79,9 +81,8 @@ export default async function OrcamentosPage({
       orderBy: { nome: "asc" },
     }),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
-    // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido"
-    usaPedidoCliente(empresaId),
-    usaPedidoCliente(empresaId).then((u) => (u ? resumoOrcamentosAguardando(where) : null)),
+    usaPedidoP,
+    usaPedidoP.then((u) => (u ? resumoOrcamentosAguardando(where) : null)),
     verVistorias ? indicadorVistorias(empresaId, { gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined }, filtroOrdens(session!.user)) : Promise.resolve(null),
     // Chip "Criado por": quem já criou orçamento na empresa (ativo ou não)
     prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
