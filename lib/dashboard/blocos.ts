@@ -37,7 +37,7 @@ export const BLOCOS: BlocoDef[] = [
   },
   {
     id: "solicitacoes", titulo: "Solicitações pendentes",
-    descricao: "Chamados do portal, do QR Code e do WhatsApp aguardando atendimento",
+    descricao: "Solicitações do portal, do QR Code e do WhatsApp aguardando atendimento",
     visivel: (p, r) => pode(p, "ordens", "visualizar", r),
   },
   {

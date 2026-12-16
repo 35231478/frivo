@@ -333,6 +333,17 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       expect([m.status, m.nfNumero]).toEqual(["PAGO", "1, 2"]);
     });
 
+    it("nº das NFs na medição em ordem de emissão, mesmo autorizadas fora de ordem", async () => {
+      await emitir();
+      situar("pn0001", { situacao: "CONCLUIDO", numeroNfse: "1" });
+      situar("pn0002", { situacao: "CONCLUIDO", numeroNfse: "2" });
+      const [n1, n2] = await notasDb();
+      await consultar(n2.id);
+      await consultar(n1.id);
+      const m = await prisma.medicao.findUnique({ where: { id: "m1" } });
+      expect(m.nfNumero).toBe("1, 2");
+    });
+
     it("rejeitada: o motivo do PlugNotas (sem o token), os itens voltam a ficar livres e dá para emitir de novo", async () => {
       await emitir();
       const [n1] = await notasDb();

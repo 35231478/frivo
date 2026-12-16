@@ -197,7 +197,7 @@ describe("abrir e fechar: o endereço e a lista", () => {
     expect(window.location.pathname + window.location.search).toBe(URL_LISTA);
     expect($("[data-lista-receber]")!.hasAttribute("inert")).toBe(false);
     expect($<HTMLInputElement>("[data-tabela-receber] [data-selecao-linha=cr2]")!.checked).toBe(true);
-    expect(txt($("[data-tabela-receber] [data-barra-contagem]"))).toBe("1 registro(s) selecionado(s)");
+    expect(txt($("[data-tabela-receber] [data-barra-contagem]"))).toBe("1 registro selecionado");
     expect(rolagem.scrollTop).toBe(300);
     expect(nav.push).not.toHaveBeenCalled(); expect(nav.replace).not.toHaveBeenCalled();
   }

@@ -225,7 +225,7 @@ describe("lista e gaveta", () => {
     { id: "r", numero: "CR-5", status: "RENEGOCIADO", valorRecebido: 100, renegociadaEmNumero: "CR-9" },
   ];
 
-  // PR 6: a seleção fica em cima da tabela ("N registro(s) selecionado(s)"), sem barra flutuante; Renegociar é um
+  // PR 6: a seleção fica em cima da tabela ("N registros selecionados"), sem barra flutuante; Renegociar é um
   // link e o porquê só aparece ao clicar (sem o aviso permanente); mudar a seleção tira o aviso
   it("a caixa de seleção fica em toda linha; a seleção em cima da tabela conta as marcadas; Renegociar avisa o porquê só ao clicar (outro cliente, boleto, renegociada); o mesmo cliente abre o modal com as escolhidas; sem a permissão: só as ações em lote", async () => {
     respostas["GET /api/contas-receber/renegociar"] = { status: 200, corpo: [
@@ -236,7 +236,7 @@ describe("lista e gaveta", () => {
     const caixa = (id: string) => $(`[data-linha-conta=${id}] [data-escolher-conta]`);
     const renegociar = () => $("[data-barra-selecao] [data-abrir-renegociar]");
     expect(["a", "b", "x", "bol", "r"].map((id) => !!caixa(id))).toEqual([true, true, true, true, true]);
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)");
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("0 registros selecionados");
     // Sem nenhuma marcada, o link diz o que fazer
     await clicar(renegociar());
     expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("Selecione as contas que vão para a renegociação.");
@@ -244,7 +244,7 @@ describe("lista e gaveta", () => {
     expect($("[data-motivo-escolha]")).toBeNull(); // mudou a seleção: o aviso sai
     expect($("[data-linha-conta=a]")!.hasAttribute("data-selecionada")).toBe(true); // a linha marcada ganha o realce
     await clicar(caixa("b"));
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("2 registro(s) selecionado(s)");
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("2 registros selecionados");
     expect($("[data-espaco-barra]")).toBeNull(); // sem barra flutuante
     await clicar(caixa("x"));
     expect($("[data-motivo-escolha]")).toBeNull(); // nada de aviso permanente
@@ -273,7 +273,7 @@ describe("lista e gaveta", () => {
     await clicar(caixa("a"));
     await clicar(caixa("x"));
     expect($("[data-linha-conta=a]")!.hasAttribute("data-selecionada")).toBe(true);
-    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("2 registro(s) selecionado(s)");
+    expect(txt($("[data-barra-selecao] [data-barra-contagem]"))).toBe("2 registros selecionados");
     expect($("[data-barra-selecao] [data-acoes-lote]")).not.toBeNull();
     expect($("[data-abrir-renegociar]")).toBeNull();
     expect($("[data-motivo-escolha]")).toBeNull();

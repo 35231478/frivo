@@ -20,7 +20,7 @@ import { AvisosDaAdmissao } from "@/components/admissao/aviso-jornada";
 export const metadata: Metadata = { title: "Admissões" };
 
 /** Princípio 7: a explicação da tela sai do corpo e vira o ⓘ do título. */
-const AJUDA = "O RH pré-cadastra o colaborador (nome, CPF, cargo e salário) e manda um link pessoal. Pelo link, no celular, o colaborador aceita o tratamento dos dados, preenche a ficha, envia os documentos e assina o contrato — com nome, IP, navegador, data e foto como prova. Depois de assinado, o RH marca o envio ao contador e conclui a admissão.";
+const AJUDA = "O RH pré-cadastra o colaborador e manda um link pessoal. Pelo celular, ele preenche a ficha, envia os documentos e assina o contrato; depois o RH conclui a admissão.";
 
 const POR_PAGINA = 25;
 
@@ -187,7 +187,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
                   {total.toLocaleString("pt-BR")} {total === 1 ? "admissão" : "admissões"}
                   <Dica
                     rotulo="Como a admissão anda"
-                    texto="Convidado → Preenchendo → Aguardando assinatura → Assinado → Enviado ao contador → Admitido. Cancelar não apaga: guarda a razão. Invalidar mata o link na hora; reenviar dá prazo novo."
+                    texto="Convidado → Preenchendo → Aguardando assinatura → Assinado → Enviado ao contador → Admitido. Desativar o link corta o acesso na hora; reenviar dá prazo novo."
                   />
                 </span>
               }

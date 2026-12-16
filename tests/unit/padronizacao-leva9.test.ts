@@ -173,7 +173,7 @@ describe("a pergunta antes é a confirmação da casa", () => {
 
   it("tirar do ranking, descartar a mudança agendada e desligar a TV também perguntam", () => {
     const src = ler(C.configuracao);
-    for (const titulo of ["Tirar do ranking", "Descartar a mudança", "Desligar o modo TV"]) {
+    for (const titulo of ["Excluir do ranking", "Descartar a mudança", "Desligar o modo TV"]) {
       expect(src, titulo).toContain(`titulo: "${titulo}"`);
     }
   });

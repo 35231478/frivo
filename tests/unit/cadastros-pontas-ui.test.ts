@@ -157,8 +157,8 @@ describe("endereço e contato: Inativar, com o texto padrão", () => {
     expect(txt($('[data-inativar-registro="inativar"]'))).toBe("Inativar");
     await clicar($('[data-inativar-registro="inativar"]'));
     const d = $('[role="dialog"]')!;
-    expect(txt(d)).toContain("Inativar endereço Depósito?");
-    expect(txt(d)).toContain("Tem certeza? O endereço sai das listas e seletores; nada é apagado e pode ser reativado depois.");
+    expect(txt(d)).toContain("Inativar local Depósito?");
+    expect(txt(d)).toContain("Tem certeza? O local sai das listas e seletores; nada é apagado e pode ser reativado depois.");
     expect(txt(d)).toContain("Voltar");
     await clicar(botao("Sim, inativar", d));
     expect(gravacoes()).toEqual([{ url: "/api/unidades/u2", metodo: "DELETE", corpo: { motivo: "" } }]);
