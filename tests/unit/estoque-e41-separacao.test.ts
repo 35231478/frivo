@@ -4,7 +4,7 @@
  * a marca "prestação de contas pendente", o aviso de saldo que não cobre (não trava) e o corpo do POST.
  */
 import { describe, expect, it } from "vitest";
-import { calcularMovimento } from "@/lib/estoque/regras";
+import { calcularMovimento, LABEL_TIPO } from "@/lib/estoque/regras";
 import { moduloDaRota, PRESETS, pode } from "@/lib/permissoes";
 import {
   avisoSaldoSeparacao, faltaSeparar, mensagemSeparacao, planoSeparacao, precisaSeparar, resumoSeparacao, separacaoSchema, situacaoDoMaterial,
@@ -20,6 +20,11 @@ describe("E4.1 — separação de material (regra pura)", () => {
     expect(calcularMovimento("RESERVA", 10, 3)).toEqual({ tipo: "RESERVA", origem: "OS", delta: -3 });
     expect(calcularMovimento("ESTORNO_RESERVA", 7, 3)).toEqual({ tipo: "RESERVA", origem: "OS", delta: 3 });
     expect(calcularMovimento("ESTORNO_RESERVA", 7, 0.1255)).toEqual({ tipo: "RESERVA", origem: "OS", delta: 0.126 });
+  });
+
+  it("ES-18: no extrato o movimento RESERVA se chama Separação, o mesmo nome da tela Separar (o dado segue RESERVA)", () => {
+    expect(LABEL_TIPO.RESERVA).toBe("Separação");
+    expect(calcularMovimento("RESERVA", 10, 3).tipo).toBe("RESERVA");
   });
 
   it("permissão: 'Separar material' é ação do Estoque; a fila e a tela de separação não exigem 'Estoque › Visualizar' (a página confere a ação); supervisor novo já separa", () => {

@@ -208,7 +208,6 @@ function Danfe({ d }: { d: DanfeJson }) {
           <p className="text-xs text-ink-muted whitespace-pre-line">{d.informacoes}</p>
         </Quadro>
       )}
-      <p className="text-[11px] text-ink-subtle">Espelho para consulta, gerado do XML importado. Não substitui a DANFE do emitente.</p>
     </div>
   );
 }

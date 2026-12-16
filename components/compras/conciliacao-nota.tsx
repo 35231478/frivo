@@ -213,7 +213,6 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
                   options={pedidos.map((p) => ({ value: p.id, label: p.numero }))}
                 />
               </div>
-              <span className="text-xs text-ink-muted">Itens da nota casados com os do pedido: o custo real vai para o pedido, que fica Parcial ou Concluído.</span>
             </div>
           )}
         </div>
@@ -222,7 +221,6 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
       {msg && <p role={msg.tipo === "erro" ? "alert" : "status"} className={cn("text-sm font-medium", msg.tipo === "ok" ? "text-success-700" : "text-atrasado")}>{msg.texto}</p>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2">
         {!podeLancar && motivoSemLancar && <p className="text-xs text-ink-muted sm:mr-auto" data-sem-lancar>{motivoSemLancar}</p>}
-        {podeLancar && <p className="text-xs text-ink-muted sm:mr-auto">{temFinanceiro ? "Nada vai para o estoque nem para o financeiro antes de confirmar: até lá, é rascunho." : "Nada vai para o estoque antes de confirmar: até lá, é rascunho."}</p>}
         <Button type="button" variant="secondary" onClick={() => enviar("salvar")} loading={enviando === "salvar"} disabled={!!enviando} data-salvar-rascunho>
           <Save className="w-4 h-4" /> Salvar rascunho
         </Button>

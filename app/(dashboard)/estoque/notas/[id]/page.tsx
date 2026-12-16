@@ -27,7 +27,7 @@ import { ObraDaNota } from "@/components/projetos/obra-da-nota";
 
 export const metadata: Metadata = { title: "Nota de compra" };
 
-const AJUDA = "A nota do fornecedor, item a item. Conciliar é dizer qual produto do cadastro é cada item (ou criar o produto na hora); lançar faz a entrada no estoque e cria a conta a pagar, as duas com esta nota como referência. Antes de lançar, a nota importada por engano pode ser descartada. Depois de lançada, a nota não se apaga: corrigir é pela conta a pagar e por ajuste de estoque.";
+const AJUDA = "Ligue cada item da nota a um produto do cadastro e lance: a nota vira entrada no estoque e conta a pagar. Depois de lançada, ela não se apaga; corrija pela conta a pagar ou por um ajuste de estoque.";
 
 const diaBr = (d: Date) => formatarData(d); // dia de Brasília
 /** "19/10/2026 às 22:15" no horário de Brasília (o mesmo do aviso de nota repetida) */
@@ -57,6 +57,8 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   // Projetos O-3: a obra da nota (inteira ou por item), para quem vê as obras, com o módulo Projetos ligado
   const verObras = pode(u.permissoes, "projetos", "visualizar", u.role) && (await temModulo(u.empresaId, "projetos"));
   const ligaObra = verObras && (gerencia || compras);
+  // Os pedidos ligados item a item (o cartão Pedido de compra da nota lançada)
+  const vinculos = lancada ? await vinculosDaNota(u.empresaId, nota.id) : [];
 
   return (
     <div className="space-y-5 max-w-5xl">
@@ -87,7 +89,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
 
       {lancada ? (
         <Resultado nota={nota} financeiroLigado={financeiroLigado} movs={await entradasDaNota(u.empresaId, nota.id)} avisos={await avisosDeCusto(u.empresaId, nota)}
-          pedido={<PedidoDaNota notaId={nota.id} vinculos={await vinculosDaNota(u.empresaId, nota.id)} sugestoes={paraTela(conc?.sugestoes ?? [])} podeGerenciar={compras} />} />
+          vinculos={vinculos} pedido={<PedidoDaNota notaId={nota.id} vinculos={vinculos} sugestoes={paraTela(conc?.sugestoes ?? [])} podeGerenciar={compras} />} />
       ) : gerencia ? (
         <ConciliacaoNota
           notaId={nota.id}
@@ -96,7 +98,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
           sugestoes={paraTela(conc?.sugestoes ?? [])}
           automaticoId={conc?.automatico?.pedidoId ?? null}
           podeLancar={financeiro}
-          motivoSemLancar={financeiro ? null : "Lançar gera conta a pagar: requer Financeiro › fluxo de caixa. O rascunho dos itens pode ser salvo."}
+          motivoSemLancar={financeiro ? null : "Lançar requer a permissão Financeiro › fluxo de caixa."}
           financeiro={financeiroDaNota(nota)}
           podePrecificar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
         />
@@ -195,7 +197,6 @@ function ItensSomenteLeitura({ nota }: { nota: Nota }) {
           </li>
         ))}
       </ul>
-      <p className="px-4 py-3 text-xs text-ink-muted border-t border-surface-border">Só quem gerencia o Estoque concilia e lança a nota.</p>
     </div>
   );
 }
@@ -224,8 +225,12 @@ async function avisosDeCusto(empresaId: string, nota: Nota) {
   });
 }
 
-/** Com o Financeiro desligado a nota entra sem conta a pagar: nem a frase nem o cartão de contas aparecem */
-function Resultado({ nota, financeiroLigado, movs, avisos, pedido }: { nota: Nota; financeiroLigado: boolean; movs: Awaited<ReturnType<typeof entradasDaNota>>; avisos: Awaited<ReturnType<typeof avisosDeCusto>>; pedido: React.ReactNode }) {
+/**
+ * Com o Financeiro desligado a nota entra sem conta a pagar: nem a frase nem o cartão de contas aparecem.
+ * O pedido da nota só ganha a linha no cartão quando NÃO está no cartão Pedido de compra (o vinculado item a item já
+ * aparece lá, com o link): sobra o pedido escolhido que não casou com nenhum item.
+ */
+function Resultado({ nota, financeiroLigado, movs, avisos, vinculos, pedido }: { nota: Nota; financeiroLigado: boolean; movs: Awaited<ReturnType<typeof entradasDaNota>>; avisos: Awaited<ReturnType<typeof avisosDeCusto>>; vinculos: { pedidoId: string }[]; pedido: React.ReactNode }) {
   const convertidos = nota.itens.filter((i) => i.produto && (Number(i.fatorConversao) !== 1 || !mesmaUnidade(i.unidade, i.produto.unidade)));
   // fiscal da nota ≠ cadastro (o vazio já foi preenchido no lançamento; o que sobra é diferença — ficou o do cadastro)
   const divergenciasFiscais = nota.itens.flatMap((i) => {
@@ -237,7 +242,8 @@ function Resultado({ nota, financeiroLigado, movs, avisos, pedido }: { nota: Not
   });
   const totalContas = nota.contasPagar.reduce((t, c) => t + Number(c.valorTotal), 0);
   const comPreco = nota.itens.filter((i) => i.produto && precoRascunho(i));
-  const pedidoDaConta = nota.pedidoCompra && <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted" data-pedido-da-conta>Pedido de compra <Link href={`/compras/pedidos/${nota.pedidoCompra.id}`} className="font-semibold text-primary-600 hover:underline">{nota.pedidoCompra.numero}</Link>.</p>;
+  const pedidoNoCartao = !!nota.pedidoCompra && vinculos.some((v) => v.pedidoId === nota.pedidoCompra!.id);
+  const pedidoDaConta = nota.pedidoCompra && !pedidoNoCartao && <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted" data-pedido-da-conta>Pedido de compra <Link href={`/compras/pedidos/${nota.pedidoCompra.id}`} className="font-semibold text-primary-600 hover:underline">{nota.pedidoCompra.numero}</Link>.</p>;
   return (
     <div className="space-y-4" data-resultado>
       <p className="flex items-center gap-2 text-sm font-semibold text-success-700 bg-success-50 border border-success-200 rounded-lg px-3 py-2">
