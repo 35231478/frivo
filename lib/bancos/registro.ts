@@ -14,20 +14,25 @@ export interface BancoCobranca {
   compe: string;
   /** false = o cartão aparece como "Em breve" (sem configuração) */
   disponivel: boolean;
+  /**
+   * O adaptador do banco está liberado: emite, consulta e testa a conexão. false = dá para salvar a configuração, mas
+   * nada sai por este banco (o Itaú, até o adaptador ser escrito pela documentação oficial: docs/boletos/passagem.md)
+   */
+  emite: boolean;
 }
 
 export const BANCOS_COBRANCA: readonly BancoCobranca[] = [
-  { id: "INTER", nome: "Banco Inter", compe: "077", disponivel: true },
-  { id: "ITAU", nome: "Itaú", compe: "341", disponivel: false },
+  { id: "INTER", nome: "Banco Inter", compe: "077", disponivel: true, emite: true },
+  { id: "ITAU", nome: "Itaú", compe: "341", disponivel: true, emite: false },
 ];
 
 export const bancoCobranca = (id: string | null | undefined): BancoCobranca | null => BANCOS_COBRANCA.find((b) => b.id === id) ?? null;
 
-export type CodigoSituacaoBanco = "CONECTADO" | "PENDENTE" | "ERRO";
+export type CodigoSituacaoBanco = "CONECTADO" | "PENDENTE" | "ERRO" | "AGUARDANDO";
 
 export interface SituacaoBanco {
   codigo: CodigoSituacaoBanco;
-  texto: "Conectado" | "Pendente" | "Erro";
+  texto: "Conectado" | "Pendente" | "Erro" | "Configurado";
   tom: TomStatus;
   /** O porquê de Pendente/Erro (curto, para o cartão); null em Conectado */
   motivo: string | null;
@@ -43,6 +48,8 @@ export interface EstadoIntegracao {
   faltas: string[];
   ultimoErro: string | null;
   certificado: { validoAte: Date; dias: number; vencido: boolean; vencendo: boolean } | null;
+  /** O adaptador do banco está liberado (BancoCobranca.emite); false = configuração completa fica "Configurado" */
+  emite?: boolean;
 }
 
 /** Conectado / Pendente / Erro de uma integração, com o motivo */
@@ -52,6 +59,8 @@ export function situacaoDoBanco(e: EstadoIntegracao): SituacaoBanco {
   if (!e.configurada) return pendente("Não configurado");
   if (e.faltas.length) return pendente(`Falta ${juntar(e.faltas)}`);
   if (e.certificado?.vencido) return erro(`Certificado vencido em ${formatarData(e.certificado.validoAte)}`);
+  // Tudo salvo, mas o banco ainda não emite pelo Frivo: nada a ligar nem a testar
+  if (e.emite === false) return { codigo: "AGUARDANDO", texto: "Configurado", tom: "previsto", motivo: "Emissão por este banco em breve", alerta: null };
   if (!e.ativo) return pendente("Desligado");
   if (e.ultimoErro) return erro(e.ultimoErro);
   const c = e.certificado;
@@ -77,5 +86,26 @@ export function faltasDoInter(i: { clientId?: string | null; temSecret: boolean;
   if (!i.temChave) f.push("chave privada");
   const conta = (i.contaCorrente ?? "").trim();
   if (conta && !/^\d+$/.test(conta)) f.push("conta corrente só com números");
+  return f;
+}
+
+/**
+ * O que falta na integração do Itaú: as credenciais da aplicação (Client ID e Secret), o certificado e a chave (mTLS)
+ * e o beneficiário (agência, conta com dígito e carteira). Agência, conta e carteira só com números.
+ */
+export function faltasDoItau(i: {
+  clientId?: string | null; temSecret: boolean; temCertificado: boolean; temChave: boolean;
+  agencia?: string | null; conta?: string | null; carteira?: string | null;
+}): string[] {
+  const f: string[] = [];
+  if (!i.clientId?.trim()) f.push("Client ID");
+  if (!i.temSecret) f.push("Client Secret");
+  if (!i.temCertificado) f.push("certificado");
+  if (!i.temChave) f.push("chave privada");
+  for (const [nome, v] of [["agência", i.agencia], ["conta", i.conta], ["carteira", i.carteira]] as const) {
+    const x = (v ?? "").trim();
+    if (!x) f.push(nome);
+    else if (!/^\d+$/.test(x)) f.push(`${nome} só com números`);
+  }
   return f;
 }
