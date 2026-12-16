@@ -171,7 +171,7 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     const linha = h.slice(ini, h.indexOf("</tr>", ini));
     expect(linha.replace(/<[^>]+>/g, "|").split("|").filter((x) => x.trim())).toEqual(["2026", "2", "3.000,00", "1.500,00", "1.500,00"]);
     // O último reajuste aplicado, com o de-para
-    expect(h).toMatch(/Último reajuste.*5% \(R\$\s?1\.428,57 para R\$\s?1\.500,00\)/s);
+    expect(h).toMatch(/Último reajuste[\s\S]*5% \(R\$\s?1\.428,57 para R\$\s?1\.500,00\)/);
   });
 
   it("quem só visualiza: sem Editar, sem menu de status, sem cobranças (nem valores do financeiro) e sem a lista de equipamentos", async () => {
