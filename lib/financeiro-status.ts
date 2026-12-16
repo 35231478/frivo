@@ -65,6 +65,29 @@ export function statusVisualReceber(status: string, dataVencimento: Date | strin
   return badge("A_VENCER", "A vencer");
 }
 
+/** A conta a receber em aberto (falta receber): a previsão, a liberada e a atrasada */
+export const STATUS_RECEBER_EM_ABERTO = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
+
+/** Os cards da conta em aberto, na ordem da faixa; o card "EM_ABERTO" (link do Painel) é a soma dos três */
+export const CARDS_EM_ABERTO = ["VENCIDO", "VENCE_HOJE", "A_VENCER"] as const;
+export type CardEmAberto = (typeof CARDS_EM_ABERTO)[number];
+
+/**
+ * Varredura 16/12 (item 6): o card de cada conta a receber em aberto, a regra única do Painel financeiro, da faixa de
+ * Contas a receber e do filtro que o card liga (no banco: lib/listas/filtros › condCardPeriodoReceber). Cada conta em
+ * aberto cai em UM card só: ATRASADO e a liberada de vencimento passado em "Vencidos"; a que vence hoje, a previsão
+ * inclusive, em "Vencem hoje"; o resto em "A vencer" (a sem data e a previsão de outro dia, que não é cobrança
+ * vencida: C6/F5). null = não está em aberto.
+ */
+export function cardEmAbertoReceber(status: string, dataVencimento: Date | string | null, agora: Date = new Date()): CardEmAberto | null {
+  if (!(STATUS_RECEBER_EM_ABERTO as readonly string[]).includes(status)) return null;
+  if (status === "ATRASADO") return "VENCIDO";
+  const dias = diasAteVencimento(dataVencimento, agora);
+  if (dias === 0) return "VENCE_HOJE";
+  if (status === "A_RECEBER" && dias !== null && dias < 0) return "VENCIDO";
+  return "A_VENCER";
+}
+
 export function statusVisualPagar(status: string, dataVencimento: Date | string | null, agora: Date = new Date()): StatusVisual {
   if (status === "PAGO_TOTAL") return badge("PAGO", "Pago");
   if (status === "CANCELADO") return badge("CANCELADO", "Cancelado");

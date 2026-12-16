@@ -6,9 +6,11 @@ import { aFaturar, chaveMesBR } from "@/lib/financeiro/a-faturar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { diaCivilPassou, hojeDiaCivil, inicioMesDiaCivil, partesBR } from "@/lib/fuso";
 import { calcularVencimento } from "@/lib/medicao-helpers";
-import { condCardPeriodoPagar, condVencidaSemAviso } from "@/lib/listas/filtros";
+import { condVencidaSemAviso, whereListaPagar, whereListaReceber } from "@/lib/listas/filtros";
+import { filtrosPainel } from "@/lib/financeiro/painel-links";
+import { lerPeriodo } from "@/lib/periodo";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
-import { saldoPrevisto, STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
+import { saldoPrevisto } from "@/lib/financeiro/fluxo-caixa";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cancelarParcelas, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
@@ -967,7 +969,6 @@ export async function resumoFinanceiro(empresaId: string) {
   const inicioMes = inicioMesDiaCivil(agora);
   const fimMes = new Date(inicioMesDiaCivil(agora, 1).getTime() - 1);
   const hojeIni = hojeDiaCivil(agora);
-  const hojeFim = new Date(hojeDiaCivil(agora, 1).getTime() - 1);
 
   // Marca contas vencidas (receber e pagar)
   await marcarContasReceberVencidas(empresaId);
@@ -976,25 +977,30 @@ export async function resumoFinanceiro(empresaId: string) {
     data: { status: "VENCIDO" },
   });
 
-  const naoRecebido: any[] = ["PREVISTO", "A_RECEBER", "ATRASADO"];
-  // A mesma "em aberto" do Previsto do fluxo de caixa (lib/financeiro/fluxo-caixa)
-  const naoPago: any[] = [...STATUS_PAGAR_EM_ABERTO];
+  // Varredura 16/12 (itens 6 a 8): cada número com link conta pelo MESMO where da lista que o link abre
+  // (lib/financeiro/painel-links): o número do card e as linhas da lista não se separam
+  const f = filtrosPainel(agora);
+  const naLista = (sp: Record<string, string>) => ({ AND: [whereListaReceber(empresaId, sp, lerPeriodo(sp, agora, { permitirTodos: true }), agora)] });
+  const naListaPagar = (sp: Record<string, string>) => ({ AND: [whereListaPagar(empresaId, sp, lerPeriodo(sp, agora, { permitirTodos: true }), agora)] });
 
   const [
-    aReceberMes, recebidoMes, vencidoReceber, aPagarMesAgg, pagasVencidas,
+    aReceberMes, recebidoMes, contasRecebidasMes, vencidoReceber, aPagarMesAgg, pagasVencidas,
     vencemHojeReceber, vencemHojePagar,
   ] = await Promise.all([
     // Em aberto pelo SALDO (a baixa parcial já entrou: valor − valorRecebido)
-    prisma.contaReceber.aggregate({ where: { empresaId, status: { in: naoRecebido }, dataVencimento: { gte: inicioMes, lte: fimMes } }, _sum: { valor: true, valorRecebido: true }, _count: true }),
+    prisma.contaReceber.aggregate({ where: naLista(f.aReceberMes), _sum: { valor: true, valorRecebido: true }, _count: true }),
     // Recebido pela data de cada recebimento (parcial ou total) + as recebidas antigas
     recebidoNoPeriodo(empresaId, { gte: inicioMes, lte: fimMes }),
-    prisma.contaReceber.aggregate({ where: { empresaId, status: "ATRASADO" }, _sum: { valor: true, valorRecebido: true }, _count: true }),
-    prisma.contaPagar.aggregate({ where: { empresaId, status: { in: naoPago }, dataVencimento: { gte: inicioMes, lte: fimMes } }, _sum: { saldoRestante: true }, _count: true }),
+    // As contas desse dinheiro (a que recebeu duas vezes no mês conta uma vez): as linhas que o link mostra
+    prisma.contaReceber.count({ where: naLista(f.recebidoMes) }),
+    prisma.contaReceber.aggregate({ where: naLista(f.vencidoReceber), _sum: { valor: true, valorRecebido: true }, _count: true }),
+    // A mesma "em aberto" do Previsto do fluxo de caixa (lib/financeiro/fluxo-caixa), pelo saldo restante
+    prisma.contaPagar.aggregate({ where: naListaPagar(f.aPagarMes), _sum: { saldoRestante: true }, _count: true }),
     // auditoria 05/12, F8: a mesma condição do card "Vencidos" da lista que o card abre (inclui a paga
     // em parte já vencida), pelo saldo restante (CAMPO_CARD_PAGAR.VENCIDO)
-    prisma.contaPagar.aggregate({ where: { empresaId, AND: [condCardPeriodoPagar("VENCIDO", agora) ?? {}] as object[] }, _sum: { saldoRestante: true }, _count: true }),
-    prisma.contaReceber.count({ where: { empresaId, status: { in: naoRecebido }, dataVencimento: { gte: hojeIni, lte: hojeFim } } }),
-    prisma.contaPagar.count({ where: { empresaId, status: { in: naoPago }, dataVencimento: { gte: hojeIni, lte: hojeFim } } }),
+    prisma.contaPagar.aggregate({ where: naListaPagar(f.vencidoPagar), _sum: { saldoRestante: true }, _count: true }),
+    prisma.contaReceber.count({ where: naLista(f.vencemHojeReceber) }),
+    prisma.contaPagar.count({ where: naListaPagar(f.vencemHojePagar) }),
   ]);
 
   // Série de 6 meses (entradas recebidas x saídas pagas): FIN-14, os 6 meses de uma vez (antes, um mês por vez),
@@ -1033,7 +1039,7 @@ export async function resumoFinanceiro(empresaId: string) {
       contas: contasAReceberMes,
       aFaturar: { valor: faturar.valor, qtd: faturar.qtd },
     },
-    recebidoMes: { valor: recebidoMes.valor, qtd: recebidoMes.qtd },
+    recebidoMes: { valor: recebidoMes.valor, qtd: contasRecebidasMes },
     vencidoReceber: { valor: saldoDoAgregado(vencidoReceber), qtd: vencidoReceber._count },
     aPagarMes: { valor: totalAPagarMes, qtd: aPagarMesAgg._count },
     pagasVencidas: { valor: num(pagasVencidas._sum?.saldoRestante), qtd: pagasVencidas._count },

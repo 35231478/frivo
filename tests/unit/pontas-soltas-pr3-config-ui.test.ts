@@ -89,7 +89,8 @@ describe("N9: Dashboard financeiro", () => {
     const saldo = $("[data-card-financeiro='Saldo previsto']")!;
     expect(saldo.querySelector("a")).toBeNull();
     expect(saldo.querySelector("[data-card-sem-link]")?.textContent).toContain("Saldo previsto");
-    expect($("[data-card-financeiro='A receber este mês'] a")?.getAttribute("href")).toBe("/financeiro/contas-receber");
+    // Varredura 16/12 (item 8): abre as contas em aberto do mês (card Em aberto), as que o card conta
+    expect($("[data-card-financeiro='A receber este mês'] a")?.getAttribute("href")).toBe("/financeiro/contas-receber?card=EM_ABERTO");
     expect([...document.querySelectorAll("a")].some((a) => a.getAttribute("href") === "/financeiro")).toBe(false);
   }, 60_000);
 });

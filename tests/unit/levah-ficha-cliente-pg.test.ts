@@ -205,7 +205,7 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
     logar();
   });
 
-  it("cliente NOVO com endereço principal: ganha o local \"Principal\" com esse endereço", async () => {
+  it("cliente NOVO com endereço principal: ganha o local principal com esse endereço e o nome do cliente (07/12 C6)", async () => {
     logar();
     const r = await criarCliente({
       tipoPessoa: "JURIDICA", nome: "Clínica Nova", cpfCnpj: "44.444.444/0001-91", telefone: "6233334444",
@@ -215,7 +215,8 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
     const c = await prisma.cliente.findUnique({ where: { id: r.json.id }, include: { unidades: true } });
     expect([c.endereco, c.cidade, c.cep]).toEqual(["Avenida Central", "Goiânia", "74000-000"]); // o principal fica no cadastro
     expect(c.unidades.map((u: any) => [u.nome, u.principal, u.logradouro, u.numero, u.estado, u.cep, u.telefone, u.empresaId]))
-      .toEqual([["Principal", true, "Avenida Central", "1000", "GO", "74000-000", "6233334444", "e1"]]);
+      .toEqual([[c.nome, true, "Avenida Central", "1000", "GO", "74000-000", "6233334444", "e1"]]);
+    expect(c.nome).toBe("Clínica Nova");
   });
 
   it("cliente NOVO com endereço principal e outros locais: Principal + os outros como secundários", async () => {
@@ -225,7 +226,7 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
     });
     expect(r.status).toBe(201);
     const us = await prisma.unidade.findMany({ where: { clienteId: r.json.id }, orderBy: { nome: "asc" } });
-    expect(us.map((u: any) => [u.nome, u.principal])).toEqual([["Anexo", false], ["Principal", true]]);
+    expect(us.map((u: any) => [u.nome, u.principal])).toEqual([["Anexo", false], ["Clínica Duas", true]]);
   });
 
   it("um local informado igual ao endereço principal não duplica; sem endereço nem local, nenhum local", async () => {

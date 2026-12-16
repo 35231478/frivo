@@ -106,7 +106,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
       </div>
 
       <div className="card-padded">
-        <GraficoFluxoMensal meses={p.meses} ver={p.ver} />
+        <GraficoFluxoMensal meses={p.meses} ver={p.ver} contasParam={p.contasParam} />
       </div>
 
       <div className="card overflow-hidden">

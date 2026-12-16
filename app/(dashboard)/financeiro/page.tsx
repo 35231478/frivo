@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO } from "@/lib/listas/filtros";
+import { linksPainel } from "@/lib/financeiro/painel-links";
 
 export const metadata: Metadata = { title: "Painel financeiro" };
 
@@ -26,18 +27,22 @@ export default async function FinanceiroDashboardPage() {
   // auditoria 05/12, N4: Contas a receber exige Financeiro › Contas a receber (a mesma exigência da página dela)
   const podeReceber = pode(session!.user!.permissoes, "financeiro", "contasReceber", session!.user!.role);
   const seReceber = (href: string) => (podeReceber ? href : undefined);
+  // Varredura 16/12 (itens 6 a 8): cada link abre o filtro pelo qual o número foi contado (lib/financeiro/painel-links)
+  const links = linksPainel();
+  // As barras do gráfico abrem o fluxo de caixa do mês (exige Financeiro › Fluxo de caixa, a exigência da página dele)
+  const podeFluxo = pode(session!.user!.permissoes, "financeiro", "fluxoCaixa", session!.user!.role);
 
   const cards = [
     {
-      titulo: "A receber este mês", valor: r.aReceberMes.valor, qtd: r.aReceberMes.qtd, icone: Receipt, cor: "text-primary-600", bg: "bg-primary-50", href: seReceber("/financeiro/contas-receber"),
+      titulo: "A receber este mês", valor: r.aReceberMes.valor, qtd: r.aReceberMes.qtd, icone: Receipt, cor: "text-primary-600", bg: "bg-primary-50", href: seReceber(links.aReceberMes),
       // Opção A: os orçamentos aprovados ainda sem fatura entram na previsão, numa linha à parte
       aFaturar: r.aReceberMes.aFaturar,
     },
-    { titulo: "Recebido este mês", valor: r.recebidoMes.valor, qtd: r.recebidoMes.qtd, icone: CheckCircle, cor: "text-success-600", bg: "bg-success-50", href: seReceber("/financeiro/contas-receber?card=RECEBIDO") },
+    { titulo: "Recebido este mês", valor: r.recebidoMes.valor, qtd: r.recebidoMes.qtd, icone: CheckCircle, cor: "text-success-600", bg: "bg-success-50", href: seReceber(links.recebidoMes) },
     // FIN-13: "Vencido a receber" e "Vencido a pagar", lado a lado no mesmo padrão
-    { titulo: "Vencido a receber", valor: r.vencidoReceber.valor, qtd: r.vencidoReceber.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: seReceber("/financeiro/contas-receber?card=VENCIDO&periodo=todos"), alerta: r.vencidoReceber.qtd > 0 },
-    { titulo: "A pagar este mês", valor: r.aPagarMes.valor, qtd: r.aPagarMes.qtd, icone: Upload, cor: "text-atencao", bg: "bg-atencao-claro", href: "/financeiro/contas-pagar" },
-    { titulo: "Vencido a pagar", valor: r.pagasVencidas.valor, qtd: r.pagasVencidas.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: "/financeiro/contas-pagar?card=VENCIDO&periodo=todos", alerta: r.pagasVencidas.qtd > 0 },
+    { titulo: "Vencido a receber", valor: r.vencidoReceber.valor, qtd: r.vencidoReceber.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: seReceber(links.vencidoReceber), alerta: r.vencidoReceber.qtd > 0 },
+    { titulo: "A pagar este mês", valor: r.aPagarMes.valor, qtd: r.aPagarMes.qtd, icone: Upload, cor: "text-atencao", bg: "bg-atencao-claro", href: links.aPagarMes },
+    { titulo: "Vencido a pagar", valor: r.pagasVencidas.valor, qtd: r.pagasVencidas.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: links.vencidoPagar, alerta: r.pagasVencidas.qtd > 0 },
     { titulo: "Saldo previsto", valor: r.saldoPrevisto, icone: Wallet, cor: r.saldoPrevisto >= 0 ? "text-success-600" : "text-atrasado", bg: r.saldoPrevisto >= 0 ? "bg-success-50" : "bg-atrasado-claro",
       // Sem link: é uma conta sobre os outros cards (não há uma lista que a explique)
       // FIN-10: o Saldo previsto (lib/financeiro/fluxo-caixa, saldoPrevisto); saiu do Fluxo de caixa e ficou aqui (Parte 4)
@@ -93,7 +98,7 @@ export default async function FinanceiroDashboardPage() {
       </div>
 
       {/* Entradas × Saídas: um eixo, valores no eixo, resultado do mês e do período (components/financeiro/grafico-entradas-saidas) */}
-      <GraficoEntradasSaidas meses={r.meses} />
+      <GraficoEntradasSaidas meses={r.meses} abrirMes={podeFluxo} />
 
       {/* Alertas do dia. FIN-11: o saldo previsto já está no card de cima (não se repete aqui). FIN-12: cada número
           abre a lista já filtrada (as mesmas contas que ele conta) */}
@@ -101,9 +106,9 @@ export default async function FinanceiroDashboardPage() {
         <h2 className="card-title mb-3">Alertas do dia</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <AlertaItem icone={CalendarClock} cor="text-atencao" bg="bg-atencao-claro" titulo="Vencem hoje" valor={plural(r.alertas.vencemHoje, "conta", "contas")} dados="vencem-hoje">
-            <AlertaLink href={seReceber("/financeiro/contas-receber?card=VENCE_HOJE")} id="receber">{r.alertas.vencemHojeReceber} a receber</AlertaLink>
+            <AlertaLink href={seReceber(links.vencemHojeReceber)} id="receber">{r.alertas.vencemHojeReceber} a receber</AlertaLink>
             {" · "}
-            <AlertaLink href="/financeiro/contas-pagar?card=VENCE_HOJE" id="pagar">{r.alertas.vencemHojePagar} a pagar</AlertaLink>
+            <AlertaLink href={links.vencemHojePagar} id="pagar">{r.alertas.vencemHojePagar} a pagar</AlertaLink>
           </AlertaItem>
           <AlertaItem icone={AlertTriangle} cor="text-atrasado" bg="bg-atrasado-claro" titulo="Vencidas sem aviso" valor={plural(r.alertas.vencidasSemNotificacao, "conta", "contas")} dados="sem-aviso"
             href={seReceber(`/financeiro/contas-receber?aviso=${AVISO_PENDENTE}&periodo=todos`)}>

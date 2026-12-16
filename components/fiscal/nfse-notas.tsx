@@ -57,7 +57,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   /** Abre a emissão ao carregar (botão "Emitir NFS-e" do cabeçalho da OS; "Corrigir e reemitir" da central) */
   abrirEmissao?: boolean; onAbriu?: () => void;
 }) {
-  const [dados, setDados] = useState<{ medicaoId: string | null; podeEmitir: boolean; notas: Nota[] } | null>(null);
+  const [dados, setDados] = useState<{ medicaoId: string | null; podeEmitir: boolean; medicaoCancelada?: boolean; notas: Nota[] } | null>(null);
   const [erro, setErro] = useState("");
   const [emitindo, setEmitindo] = useState(false);
   const [atualizando, setAtualizando] = useState<string | null>(null);
@@ -78,7 +78,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   const abriu = useRef(false);
   useEffect(() => {
     if (!abrirEmissao) { abriu.current = false; return; }
-    if (!abriu.current && dados?.podeEmitir && dados.medicaoId) { abriu.current = true; setEmitindo(true); onAbriu?.(); }
+    if (!abriu.current && dados?.podeEmitir && dados.medicaoId && !dados.medicaoCancelada) { abriu.current = true; setEmitindo(true); onAbriu?.(); }
   }, [abrirEmissao, dados, onAbriu]);
 
   const consultar = useCallback(async (id: string, manual = false) => {
@@ -114,7 +114,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
     <section className="space-y-3" data-nfse-notas>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="section-title flex items-center gap-2"><FileText className="w-4 h-4 text-acento" /> Notas fiscais (NFS-e)</h3>
-        {dados.podeEmitir && dados.medicaoId && (
+        {dados.podeEmitir && dados.medicaoId && !dados.medicaoCancelada && (
           <Button size="sm" onClick={() => setEmitindo(true)} data-acao="emitir-nfse"><Send className="w-4 h-4" /> Emitir NFS-e</Button>
         )}
       </div>
@@ -170,7 +170,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
                   <p>{n.motivo}</p>
-                  {n.status !== "ENVIANDO" && dados.podeEmitir && <p className="text-xs mt-1">Corrija o que a prefeitura apontou e use “Emitir NFS-e” de novo: estes serviços voltaram a ficar livres.</p>}
+                  {n.status !== "ENVIANDO" && dados.podeEmitir && !dados.medicaoCancelada && <p className="text-xs mt-1">Corrija o que a prefeitura apontou e use “Emitir NFS-e” de novo: estes serviços voltaram a ficar livres.</p>}
                 </div>
               </div>
             )}

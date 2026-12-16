@@ -468,7 +468,7 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar }: { form: For
       <form className="space-y-4" data-form-categoria onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
         {f.grupo ? (
           <div className="grid grid-cols-[110px_1fr] gap-3">
-            <FormField label="Número" error={erros.codigo} hint="Ex.: 3.01">
+            <FormField label="Número" error={erros.codigo} hint={f.tipo === "DESPESA" ? "Ex.: 4.01" : "Ex.: 3.01"}>
               <Input value={f.codigo} maxLength={20} onChange={(e) => setF({ ...f, codigo: e.target.value })} data-campo="codigo" inputMode="decimal" />
             </FormField>
             <FormField label="Nome do grupo" required error={erros.nome}>

@@ -8,7 +8,8 @@ import { whereOrigemOs } from "@/lib/solicitacoes";
 import { variantesDocumento } from "@/lib/listagem";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
-import { AVISO_PENDENTE, DIAS_SEM_AVISO } from "@/lib/financeiro-status";
+import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
+import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { BOLETO_PROBLEMA, condBoletoComProblema } from "@/lib/financeiro/boleto-problema";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
@@ -265,9 +266,8 @@ export function condStatusVisualReceber(chave: string, agora = new Date()) {
 export function condCardReceber(card: string, agora = new Date()) {
   const inicioMes = inicioMesDiaCivil(agora);
   switch (card) {
-    case "A_RECEBER": return { OR: [condStatusVisualReceber("PREVISTO", agora)!, condStatusVisualReceber("A_VENCER", agora)!] };
-    case "VENCIDO": return condStatusVisualReceber("VENCIDO", agora);
-    case "VENCE_HOJE": return condStatusVisualReceber("VENCE_HOJE", agora);
+    // Varredura 16/12 (item 6): os abertos pela regra única dos cards (condCardPeriodoReceber)
+    case "A_RECEBER": case "VENCIDO": case "VENCE_HOJE": return condCardPeriodoReceber(card, agora);
     case "RECEBIDO": return { status: "RECEBIDO", dataRecebimento: { gte: inicioMes } };
     default: return null;
   }
@@ -318,7 +318,7 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
   if (previsao) and.push({ previsaoRecebimento: previsao });
   const recebimento = periodoDiaCivil(sp.recDe, sp.recAte);
-  if (recebimento) and.push({ dataRecebimento: recebimento });
+  if (recebimento) and.push(condRecebidaNoPeriodo(recebimento));
   if (sp.recorrencia === "SIM") and.push({ recorrenciaId: { not: null } });
   else if (sp.recorrencia === "NAO") and.push({ recorrenciaId: null });
   if (sp.valorMin) where.valor = { ...(where.valor ?? {}), gte: Number(sp.valorMin) };
@@ -342,6 +342,16 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
 
 export { AVISO_PENDENTE, DIAS_SEM_AVISO };
 
+/**
+ * Filtro "Recebimento" (recDe/recAte): a conta que recebeu dinheiro no período, pela data de cada recebimento (o
+ * parcial também; o estornado não) ou, na recebida antiga sem recebimento gravado, pela data de recebimento. É o que o
+ * "Recebido este mês" do Painel conta (lib/financeiro/parcelas-server › recebidoNoPeriodo), e o link dele abre este
+ * filtro (varredura 16/12, item 7).
+ */
+export function condRecebidaNoPeriodo(faixa: { gte?: Date; lt?: Date }) {
+  return { OR: [{ dataRecebimento: faixa }, { recebimentos: { some: { data: faixa, estornadoEm: null } } }] };
+}
+
 /** As contas do filtro "Conta": a regra mora em lib/financeiro/lista-receber (a tela e o texto do filtro também a usam) */
 export { contasDoFiltro };
 /**
@@ -364,12 +374,22 @@ export type CardPeriodoReceber = (typeof CARDS_PERIODO_RECEBER)[number];
  * sem contar duas vezes a renegociação).
  * "A_RECEBER" (links antigos) = A vencer. Parcela é uma cobrança como outra: a vencida conta em
  * "Vencidos"; o lançamento parcelado fica de fora (CARD_SO_COBRANCAS).
+ * Varredura 16/12 (itens 6 e 8): a regra de lib/financeiro-status › cardEmAbertoReceber, no banco. Cada conta em aberto
+ * cai em UM dos três cards (a previsão que vence hoje em "Vencem hoje", como o Painel conta); "EM_ABERTO" (o link do
+ * "A receber este mês" do Painel) é a soma deles.
  */
 export function condCardPeriodoReceber(card: string, agora = new Date()) {
+  const hoje = hojeDiaCivil(agora);
+  const amanha = hojeDiaCivil(agora, 1);
   switch (card) {
     case "VENCIDO": return condStatusVisualReceber("VENCIDO", agora);
-    case "VENCE_HOJE": return condStatusVisualReceber("VENCE_HOJE", agora);
-    case "A_VENCER": case "A_RECEBER": return { OR: [condStatusVisualReceber("PREVISTO", agora)!, condStatusVisualReceber("A_VENCER", agora)!] };
+    case "VENCE_HOJE": return { status: { in: ["PREVISTO", "A_RECEBER"] }, dataVencimento: { gte: hoje, lt: amanha } };
+    case "A_VENCER": case "A_RECEBER": return { OR: [
+      // A previsão de outro dia (ou sem data) não é cobrança vencida (C6/F5): fica em "A vencer"
+      { status: "PREVISTO", OR: [{ dataVencimento: null }, { dataVencimento: { lt: hoje } }, { dataVencimento: { gte: amanha } }] },
+      { status: "A_RECEBER", OR: [{ dataVencimento: null }, { dataVencimento: { gte: amanha } }] },
+    ] };
+    case "EM_ABERTO": return { status: { in: [...STATUS_RECEBER_EM_ABERTO] } };
     case "RECEBIDO": return { status: "RECEBIDO" };
     case "PERDA": return { status: "PERDA" };
     // A renegociação não soma de novo: no total vale a cobrança original (RENEGOCIADO), não a nova
@@ -470,7 +490,8 @@ export const CARDS_PERIODO_PAGAR = ["VENCIDO", "VENCE_HOJE", "A_VENCER", "PAGO",
 export type CardPeriodoPagar = (typeof CARDS_PERIODO_PAGAR)[number];
 
 /** Conta a pagar ainda devendo algo (o "pago parcial" entra aqui, pelo saldo) */
-const PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"];
+// A mesma "em aberto" do Painel e do Previsto do fluxo de caixa (lib/financeiro/fluxo-caixa)
+const PAGAR_ABERTA: string[] = [...STATUS_PAGAR_EM_ABERTO];
 
 /**
  * O que cada card soma: abertos pelo SALDO RESTANTE (o pago parcial conta pelo que falta),
@@ -489,6 +510,8 @@ export function condCardPeriodoPagar(card: string, agora = new Date()) {
     case "VENCE_HOJE": return { status: { in: PAGAR_ABERTA }, dataVencimento: { gte: hoje, lt: amanha } };
     // Sem vencimento ainda não venceu: fica em "A vencer"
     case "A_VENCER": return { status: { in: PAGAR_ABERTA }, OR: [{ dataVencimento: { gte: amanha } }, { dataVencimento: null }] };
+    // Os três de cima juntos: o link do "A pagar este mês" do Painel (varredura 16/12, item 8)
+    case "EM_ABERTO": return { status: { in: PAGAR_ABERTA } };
     case "PAGO": return { status: "PAGO_TOTAL" };
     case "TOTAL": return { status: { not: "CANCELADO" } };
     default: return null;

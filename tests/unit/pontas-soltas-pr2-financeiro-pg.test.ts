@@ -168,7 +168,8 @@ describe.skipIf(!URL_PG)("Pontas soltas PR 2 — Financeiro (PostgreSQL real)", 
       // Com a permissão, só o Saldo previsto fica sem link (N9)
       expect(h.match(/data-card-sem-link/g)).toHaveLength(1);
       expect(h).toMatch(/data-card-financeiro="Saldo previsto"><div class="[^"]*" data-card-sem-link/);
-      expect(h).toContain('href="/financeiro/contas-receber?card=RECEBIDO"');
+      // Varredura 16/12 (item 7): o recebido do mês abre a lista pelo dia do recebimento, não pelo vencimento
+      expect(h).toContain('href="/financeiro/contas-receber?periodo=todos&amp;recDe=2026-11-01&amp;recAte=2026-11-30"');
       expect(h).toContain('href="/financeiro/contas-receber?card=VENCIDO&amp;periodo=todos"');
     });
   });

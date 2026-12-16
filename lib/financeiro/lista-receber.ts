@@ -64,6 +64,8 @@ export const ROTULO_SITUACAO_FILTRO: Record<string, string> = {
 /** A parte da faixa do resumo escolhida (`card`); "A_RECEBER" é o link antigo do A vencer */
 export const ROTULO_CARD_RECEBER: Record<string, string> = {
   VENCIDO: "Vencidos", VENCE_HOJE: "Vencem hoje", A_VENCER: "A vencer", A_RECEBER: "A vencer", RECEBIDO: "Recebidos", PERDA: "Perdas", TOTAL: "Total do período",
+  // O link do "A receber este mês" do Painel financeiro: Vencidos, Vencem hoje e A vencer juntos
+  EM_ABERTO: "Em aberto",
 };
 
 /** Sem nenhum documento de origem (a conta, ou o lançamento da parcela) */

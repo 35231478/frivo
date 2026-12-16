@@ -173,6 +173,14 @@ describe("as notas da medição", () => {
     expect(texto(nota("n2").querySelector("[data-motivo]"))).toBe("Código de tributação inválido para o município");
   });
 
+  it("medição cancelada: sem o botão e sem o convite a reemitir (a emissão recusaria)", async () => {
+    lista = { ...lista, medicaoCancelada: true };
+    await montar({ medicaoId: "m1", origem: "MEDICAO", abrirEmissao: true });
+    expect(document.querySelector('[data-acao="emitir-nfse"]')).toBeNull();
+    expect(texto(document.querySelector("[data-nfse-notas]"))).not.toContain("use “Emitir NFS-e” de novo");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it("OS ainda sem medição: explica que a nota sai da medição; sem botão", async () => {
     lista = { medicaoId: null, podeEmitir: true, notas: [] };
     await montar({ osId: "os1", origem: "OS" });
