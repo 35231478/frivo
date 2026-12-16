@@ -18,7 +18,7 @@ import { Stamp,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
-  CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
+  CalendarClock, PackageOpen, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck,
   Target,
   BarChart3,
@@ -120,9 +120,10 @@ const OPERACIONAL: Secao[] = [
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
           { href: "/estoque", icone: Package, label: "Saldos e extrato" },
           { href: "/estoque/notas", icone: FileText, label: "Notas de compra" },
-          // Separar e devolver: juntam numa tela só no PR da junção
-          { href: "/estoque/separacao", icone: PackageOpen, label: "A separar", modulo: "estoque", acao: "separar", somenteAcao: true },
-          { href: "/estoque/devolucao", icone: PackageMinus, label: "A devolver", modulo: "estoque", acao: "separar", somenteAcao: true },
+          // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela
+          { href: "/estoque/separacao", icone: PackageOpen, label: "Separar e devolver", modulo: "estoque", acao: "separar", somenteAcao: true, abas: [
+            { href: "/estoque/devolucao", modulo: "estoque", acao: "separar", somenteAcao: true },
+          ] },
           { href: "/estoque/contagens", icone: ClipboardCheck, label: "Contagens", modulo: "estoque", qualquer: [["estoque", "contar"], ["estoque", "aprovarContagem"]] },
           { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
         ],

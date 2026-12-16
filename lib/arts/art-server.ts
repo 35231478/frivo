@@ -205,6 +205,17 @@ export async function encerrarArt(empresaId: string, id: string): Promise<void> 
   if (!r.count && !(await prisma.art.findFirst({ where: { id, empresaId }, select: { id: true } }))) throw new ErroArt("ART não encontrada.", 404);
 }
 
+export const MSG_ART_RENOVADA_NAO_REABRE = "ART renovada não volta: a que vale é a renovação.";
+
+/** Desfaz o "Encerrar ART" feito à mão. A renovada (substituída por outra) não volta. */
+export async function reabrirArt(empresaId: string, id: string): Promise<void> {
+  const r = await prisma.art.updateMany({ where: { id, empresaId, encerradaEm: { not: null }, substituidaPorId: null }, data: { encerradaEm: null } });
+  if (r.count) return;
+  const a = await prisma.art.findFirst({ where: { id, empresaId }, select: { substituidaPorId: true } });
+  if (!a) throw new ErroArt("ART não encontrada.", 404);
+  if (a.substituidaPorId) throw new ErroArt(MSG_ART_RENOVADA_NAO_REABRE, 409);
+}
+
 /** Exclui só a ART que ninguém usa (sem contrato, local, PMOC, orçamento ou renovação). A usada, encerra-se. */
 export async function excluirArt(empresaId: string, id: string): Promise<void> {
   const a = await prisma.art.findFirst({ where: { id, empresaId }, select: { substituidaPorId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true, anteriores: true, envios: true } } } });

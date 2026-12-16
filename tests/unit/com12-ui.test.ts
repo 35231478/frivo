@@ -93,7 +93,7 @@ describe("Configurações › Comissões: regra sobre contrato", () => {
     await escolher($("[data-campo-sobre]"), "CONTRATOS");
     expect(opcoesDe("[data-campo-base]").map((o) => o[0])).toEqual(["PERC_MENSALIDADE", "FIXO_CONTRATO"]);
     expect(($("[data-campo-base]") as HTMLSelectElement).value).toBe("PERC_MENSALIDADE");
-    expect(opcoesDe("[data-campo-papel]")).toEqual([["VENDEDOR", "Vendedor", false], ["EXECUTOR", "Técnico que executou", true], ["RESPONSAVEL", "Responsável (em breve)", true]]);
+    expect(opcoesDe("[data-campo-papel]")).toEqual([["VENDEDOR", "Vendedor", false], ["EXECUTOR", "Técnico que executou", true]]);
     expect(opcoesDe("[data-campo-tipo-contrato]").map((o) => o[1])).toEqual(["Todos os contratos", "Manutenção Preventiva", "Manutenção Corretiva", "Manutenção Completa", "Instalação", "Locação", "Assistência Técnica"]);
     expect(($("[data-campo-meses]") as HTMLInputElement).value).toBe("3");
     expect(texto($("[data-form-regra]"))).toContain("A comissão vale nos 3 primeiros meses.");

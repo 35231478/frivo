@@ -31,7 +31,7 @@ describe("menu lateral de 16/12: Operacional", () => {
       [null, ["Clientes"]],
       ["Operações", ["Ordens de serviço", "Atividades", "Agenda", "Linha do tempo", "Mapa", "Obras"]],
       ["Equipamentos", ["Equipamentos", "PMOC", "ARTs", "QR Codes"]],
-      ["Estoque", ["Saldos e extrato", "Notas de compra", "A separar", "A devolver", "Contagens", "Pedidos de compra"]],
+      ["Estoque", ["Saldos e extrato", "Notas de compra", "Separar e devolver", "Contagens", "Pedidos de compra"]],
       ["Comercial", ["Orçamentos", "Contratos", "Reajustes", "Leads do site", "Licitações"]],
       ["Equipes", ["Colaboradores", "Admissões", "Documentação da equipe", "Desempenho"]],
       ["Frota", ["Veículos"]],
