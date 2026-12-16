@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import {
   baseAtividades, baseEquipamentos, baseFotos, baseOs, DICA_PAINEL, METRICAS, PERIODOS_DIAS, textoMinutos, textoNumero, textoPct,
   type MetricasApp as Metricas,
@@ -37,7 +38,7 @@ export function MetricasApp({ painel }: { painel: PainelMetricasApp }) {
   const { total, tecnicos, dias } = painel;
   return (
     <div className="max-w-6xl" data-metricas-app>
-      <PageHeader title="Métricas do app" dica={DICA_PAINEL} backHref="/equipes/app-colaborador" />
+      <PageHeader title="Métricas do app" dica={DICA_PAINEL} backHref={hrefSecaoConfig("app-colaborador")} />
 
       <nav aria-label="Período" className="flex flex-wrap items-center gap-2 mb-5" data-periodo>
         <span className="text-sm text-ink-muted">Últimos</span>
