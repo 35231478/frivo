@@ -239,7 +239,8 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
       </Tabs>
 
       {linhaAberta && <GavetaOcorrencia linha={linhaAberta} aoFechar={() => setAberta(null)} aoMudar={aoMudar} podeOrcar={podeOrcar} podeCriarOs={podeCriarOs}
-        aoCorretiva={() => { setMarcadas(new Set([linhaAberta.id])); setModal("corretiva"); }} />}
+        aoCorretiva={() => { setMarcadas(new Set([linhaAberta.id])); setModal("corretiva"); }}
+        aoDispensar={() => { setMarcadas(new Set([linhaAberta.id])); setModal("dispensar"); }} />}
       {modal === "dispensar" && <ModalDispensar ids={escolhidas.map((l) => l.id)} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "corretiva" && <ModalCorretiva linhas={paraCorretiva.length ? paraCorretiva : escolhidas} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "orcamento" && <ModalOrcamentoPorLocal linhas={paraOrcar} aoFechar={() => setModal(null)} />}
@@ -256,8 +257,8 @@ interface Detalhe {
   fotos: { id: string; legenda: string | null; criadoEm: string }[];
 }
 
-function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, podeOrcar, podeCriarOs }: {
-  linha: LinhaPainel; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void>; aoCorretiva: () => void; podeOrcar: boolean; podeCriarOs: boolean;
+function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensar, podeOrcar, podeCriarOs }: {
+  linha: LinhaPainel; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void>; aoCorretiva: () => void; aoDispensar: () => void; podeOrcar: boolean; podeCriarOs: boolean;
 }) {
   const [d, setD] = useState<Detalhe | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -317,6 +318,7 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, podeOrcar,
             {podeOrcar && podeGerarOrcamento(l.etapa, l.orcamento) && <Link href={`/orcamentos/novo?ocorrencias=${l.id}`} className={LINK_BOTAO} data-gerar-orcamento><FilePlus2 className="w-4 h-4" /> Gerar orçamento</Link>}
             {podeCriarOs && podeAgendarCorretiva(l.etapa) && <Button type="button" size="sm" variant="secondary" onClick={aoCorretiva} data-agendar-corretiva><CalendarPlus className="w-4 h-4" /> Agendar corretiva</Button>}
             {!resolvendo && <Button type="button" size="sm" variant="secondary" onClick={() => setResolvendo(true)} data-resolver><CheckCircle2 className="w-4 h-4" /> Resolver</Button>}
+            {!resolvendo && <Button type="button" size="sm" variant="secondary" onClick={aoDispensar} data-dispensar><Ban className="w-4 h-4" /> Dispensar</Button>}
           </div>
         ) : (
           <Button type="button" size="sm" variant="secondary" loading={salvando} onClick={() => agir({ acao: "reabrir" }, "Pendência reaberta.")} data-reabrir><RotateCcw className="w-4 h-4" /> Reabrir</Button>

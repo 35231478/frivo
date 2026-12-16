@@ -93,6 +93,8 @@ describe("F8: a tela da competência", () => {
     await montar();
     expect(txt($("h1"))).toBe("Competência");
     expect($$("[data-card-valor]").map(txt)).toEqual(["R$ 900,00", "-R$ 250,00", "R$ 650,00"]);
+    // Varredura 16/12: o card já mostra "R$" no valor; o rótulo não repete "(R$)"
+    expect($$("[data-card-caixa] p.truncate").map(txt)).toEqual(["Receitas", "Despesas", "Total do período"]);
     expect(txt($("[data-tabela-competencia] thead"))).toMatch(/Competência.*Origem do lançamento.*Resumo do lançamento.*Cond\. pagto.*Valor \(R\$\)/);
     const r = $('[data-linha-competencia="cr-r1"]')!;
     expect(txt(r.querySelector("[data-origem]"))).toBe("Venda");

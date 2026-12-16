@@ -87,7 +87,8 @@ export function CalendarioPainel({
     setFiltros(FILTROS_VAZIOS);
   }
 
-  const statusOpts = Object.entries(LABELS_STATUS_OS).map(([value, label]) => ({ value, label }));
+  // A OS cancelada não entra na Agenda (page.tsx): oferecer "Cancelada" no filtro só dava zero
+  const statusOpts = Object.entries(LABELS_STATUS_OS).filter(([value]) => value !== "CANCELADA").map(([value, label]) => ({ value, label }));
   const prioridadeOpts = Object.entries(LABELS_PRIORIDADE).map(([value, label]) => ({ value, label }));
 
   const resumo = (

@@ -179,6 +179,15 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `${SAUDACAO("colaborador_nome")}<p>O código para confirmar este e-mail na admissão em <strong>{{empresa_nome}}</strong> é:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;margin:20px 0">{{codigo}}</p><p style="${APOIO}">O código vale por {{validade_link}}. Se não foi pedido por quem está lendo, basta ignorar este e-mail.</p>` },
 ];
 
+/**
+ * CF-03 (varredura 16/12): tipos que nenhuma rotina envia. "Carregar modelos padrão" não os cria (o modelo ficaria
+ * na lista sem nunca sair); o modelo que a empresa já tem gravado continua, e a definição fica para a prévia dele.
+ */
+export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["COBRANCA_ATRASO", "CONTRATO_ASSINATURA"]);
+
+/** Os modelos que "Carregar modelos padrão" cria: os padrões menos os que nada envia */
+export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
+
 /** Os campos que já chegam em HTML (montados pelo sistema); todo o resto é texto e entra escapado no corpo */
 export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto"]);
 

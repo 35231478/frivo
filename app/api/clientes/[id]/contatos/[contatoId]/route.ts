@@ -40,6 +40,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
 
   const body = await req.json();
+
+  // "Tornar principal" (como nos locais): o principal anterior deste cliente deixa de ser, na mesma transação
+  if (body?._marcarPrincipal) {
+    if (!existente.ativo) return NextResponse.json({ erro: "Reative o contato antes de torná-lo principal." }, { status: 409 });
+    const [, atualizado] = await prisma.$transaction([
+      prisma.contatoCliente.updateMany({ where: { clienteId: id, empresaId, principal: true }, data: { principal: false } }),
+      prisma.contatoCliente.update({ where: { id: contatoId }, data: { principal: true } }),
+    ]);
+    return NextResponse.json(contatoSeguro(atualizado));
+  }
+
   const parsed = contatoClienteSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });

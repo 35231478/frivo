@@ -167,6 +167,9 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
       (ehIdDeRegistro(seg) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
     itens.push({ label, href: acc, temPagina: temPaginaNoPainel(acc, ehIdDeRegistro) });
   }
+  // Os modelos de checklist da frota moram em /configuracoes, mas são da Frota (o portão pede Veículos, não
+  // Configurações): a trilha começa em Veículos, como o Voltar da página, e não leva a Configurações
+  if (segs[0] === "configuracoes" && segs[1] === "checklists-veiculo") itens[0] = { label: ROTULOS_ROTA.veiculos, href: "/veiculos", temPagina: true };
   return itens;
 }
 

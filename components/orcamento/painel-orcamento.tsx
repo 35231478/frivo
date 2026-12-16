@@ -64,7 +64,8 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, children }: {
   const painelRef = useRef<HTMLDivElement>(null);
   const [janela, setJanela] = useState(false);
   const fechar = useCallback(() => {
-    if (fecharPainelOrcamento(modo) === "voltar") router.back();
+    const listaPorBaixo = !!document.querySelector("[data-lista-orcamentos-sob-painel] [data-topo-orcamentos]");
+    if (fecharPainelOrcamento(modo, listaPorBaixo) === "voltar") router.back();
     else router.push(ROTA_LISTA_ORCAMENTOS);
   }, [modo, router]);
 

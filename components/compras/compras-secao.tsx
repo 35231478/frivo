@@ -105,7 +105,6 @@ export function ComprasSecao({ ordemServicoId, orcamentoId, projetoId, versaoExt
             onSalvo={(p) => {
               setNovo(false);
               toast(`Pedido ${p.numero} solicitado.`);
-              if (p.whatsappUrl) window.open(p.whatsappUrl, "_blank", "noopener");
               mudou();
             }}
           />

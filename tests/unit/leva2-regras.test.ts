@@ -185,12 +185,14 @@ describe("gráfico Entradas × Saídas: um eixo que se lê", () => {
 describe("ficha do cliente em consulta", () => {
   it("mostra só o que está preenchido; seção vazia some", () => {
     const secoes = secoesDaFicha({ tipoPessoa: "JURIDICA", nome: "Clínica Vida Plena Ltda", nomeFantasia: "Vida Plena", cpfCnpj: "11222333000181" });
-    expect(secoes.map((s) => s.id)).toEqual(["identificacao", "comercial"]);
+    // sem tabela de preços vinculada (nem segmento), Comercial some: nada de "Preços do catálogo" (anotação de 16/12)
+    expect(secoes.map((s) => s.id)).toEqual(["identificacao"]);
     expect(secoes[0].linhas).toEqual([
       { rotulo: "Tipo", valor: "Pessoa jurídica" }, { rotulo: "CNPJ", valor: "11.222.333/0001-81" },
       { rotulo: "Razão social", valor: "Clínica Vida Plena Ltda" }, { rotulo: "Nome fantasia", valor: "Vida Plena" },
     ]);
-    expect(secoes[1].linhas).toEqual([{ rotulo: "Tabela de preços", valor: "Preços do catálogo" }]);
+    const comSegmento = secoesDaFicha({ tipoPessoa: "JURIDICA", nome: "X", segmento: "SAUDE" });
+    expect(comSegmento.find((s) => s.id === "comercial")!.linhas).toEqual([{ rotulo: "Segmento", valor: "Saúde" }]);
   });
 
   it("pessoa física usa CPF, nome completo e apelido; fiscal e cobrança aparecem quando preenchidos", () => {

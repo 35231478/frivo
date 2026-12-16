@@ -146,6 +146,40 @@ describe("editor do pedido", () => {
     expect(salvo).toHaveBeenCalledOnce();
   });
 
+  it("ES-01: pedido novo com comprador abre a aba do WhatsApp já no clique (antes da resposta) e leva ao wa.me", async () => {
+    const aba = { closed: false, opener: {}, location: { href: "" }, close: vi.fn() };
+    const ordem: string[] = [];
+    const abrir = vi.fn(() => { ordem.push("abriu"); return aba; });
+    vi.stubGlobal("open", abrir);
+    respostas["POST /api/pedidos-compra"] = { status: 201, corpo: { ...PEDIDO, whatsappUrl: "https://wa.me/5531988887777?text=y" } };
+    const fetchOriginal = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
+    vi.stubGlobal("fetch", vi.fn((u: string, i: RequestInit = {}) => { if (i.method === "POST") ordem.push("post"); return fetchOriginal(u, i); }));
+    const { NovoPedidoAvulso } = await import("@/components/compras/novo-pedido-avulso");
+    await renderizar(createElement(NovoPedidoAvulso));
+    await digitar(campo("descricao"), "Fita isolante");
+    await digitar(campo("quantidade"), "2");
+    await escolher($('[data-campo="comprador"]'), "uComp");
+    await clicar($("[data-salvar-pedido]"));
+    expect(ordem).toEqual(["abriu", "post"]);
+    expect(abrir).toHaveBeenCalledWith("", "_blank");
+    expect(aba.location.href).toBe("https://wa.me/5531988887777?text=y");
+    expect(aba.close).not.toHaveBeenCalled();
+  });
+
+  it("ES-01: sem WhatsApp na resposta (ou com erro), a aba aberta no clique fecha", async () => {
+    const aba = { closed: false, opener: {}, location: { href: "" }, close: vi.fn() };
+    vi.stubGlobal("open", vi.fn(() => aba));
+    respostas["POST /api/pedidos-compra"] = { status: 201, corpo: { ...PEDIDO, whatsappUrl: null } };
+    const { EditorPedido } = await import("@/components/compras/editor-pedido");
+    await renderizar(createElement(EditorPedido, { ordemServicoId: "os1", onSalvo: () => {}, onCancelar: () => {} }));
+    await digitar(campo("descricao"), "Fita isolante");
+    await digitar(campo("quantidade"), "2");
+    await escolher($('[data-campo="comprador"]'), "uComp");
+    await clicar($("[data-salvar-pedido]"));
+    expect(aba.close).toHaveBeenCalledOnce();
+    expect(aba.location.href).toBe("");
+  });
+
   it("validações na tela e erro do servidor aparecem sem salvar", async () => {
     respostas["POST /api/pedidos-compra"] = { status: 400, corpo: { erro: "O comprador precisa ser um usuário ativo com acesso a Compras." } };
     const salvo = vi.fn();
