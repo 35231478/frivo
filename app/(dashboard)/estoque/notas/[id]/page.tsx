@@ -14,7 +14,7 @@ import { chaveDePara, diaNoBrasil, lerNfe, type DuplicataNfe } from "@/lib/compr
 import { parcelasDaNf } from "@/lib/compras/parcelas";
 import { custosMedios } from "@/lib/estoque/custo";
 import { avisoCusto, formatarFator, formatarPct, mesmaUnidade } from "@/lib/estoque/preco";
-import { chaveEmBlocos, COR_STATUS_NOTA, LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
+import { COR_STATUS_NOTA, LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { ConciliacaoNota, type ItemConciliacao } from "@/components/compras/conciliacao-nota";
 import type { FinanceiroNota } from "@/components/compras/financeiro-nota";
 import { PedidoDaNota, type SugestaoPedidoTela } from "@/components/compras/pedido-da-nota";

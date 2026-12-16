@@ -6,7 +6,7 @@ import { AJUDA_MATERIAL_EQUIPAMENTO, MAX_LINHAS_MATERIAL_EQUIPAMENTO, MSG_FAIXA_
 import { TIPOS_PERFIL_LABEL, type Acao } from "@/lib/permissoes";
 import { REGIMES, REGIME_LABEL } from "@/lib/folha/calculo";
 import { itensEncargoSchema } from "@/lib/folha/validacao";
-import type { Direcao, MapaOrdem } from "@/lib/listagem";
+import { variantesDocumento, type Direcao, type MapaOrdem } from "@/lib/listagem";
 import { descricaoLc116, LISTA_LC116 } from "@/lib/nfse/lc116";
 import type { OpcaoCodigo } from "@/lib/nfse/busca-codigo";
 import { erroAliquota, formatarCnae, normalizarCnae, normalizarLc116, TRIBUTACOES_ISS } from "@/lib/nfse/servico";
@@ -158,6 +158,8 @@ export interface DefCadastro {
   busca: string[];
   /** Campos numéricos que a busca acha quando se digita só o número (ex.: código do produto) */
   buscaNumero?: string[];
+  /** CNPJ/CPF gravado só com dígitos: a busca acha também pelo número digitado com pontuação */
+  buscaDocumento?: string[];
   /** Campo mostrado ao lado do nome nas sugestões da busca (ex.: CNPJ do fornecedor) */
   detalheSugestao?: string;
   /** O que os outros registros gravam ao escolher este cadastro (categoria: o NOME) */
@@ -756,7 +758,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       reativar: [["financeiro", "fluxoCaixa"], ["configuracoes", "gerenciar"]],
     },
     chave: "id", rota: "/financeiro/fornecedores",
-    busca: ["nome", "documento", "email", "telefone"], detalheSugestao: "documento",
+    busca: ["nome", "documento", "email", "telefone"], buscaDocumento: ["documento"], detalheSugestao: "documento",
     incluir: { _count: { select: { contasPagar: true } } },
     campos: [
       { key: "nome", label: "Nome / razão social", obrigatorio: true, placeholder: "Ex: Frigelar Distribuidora", caixa: "nome" },
@@ -1145,6 +1147,8 @@ export function whereCadastro(def: DefCadastro, empresaId: string, f: { ativo: F
       ...def.busca.map((k) => ({ [k]: { contains: q, mode: "insensitive" as const } })),
       // Só o número digitado: acha também pelo código numérico (produto 15)
       ...(/^\d{1,9}$/.test(q) ? (def.buscaNumero ?? []).map((k) => ({ [k]: Number(q) })) : []),
+      // "11.222.333/0001-81" acha o CNPJ gravado como 11222333000181 (varredura 16/12, 2.9)
+      ...(def.buscaDocumento ?? []).flatMap((k) => variantesDocumento(q).map((v) => ({ [k]: { contains: v } }))),
     ] } : {}),
   };
 }

@@ -202,7 +202,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Central da OS: "Voltar ao automático" desliga o ajuste manual e recalcula pelos fatos
   if (body.voltarAutomatico === true) {
     if (existente.status === "CANCELADA")
-      return NextResponse.json({ erro: "OS inativada: use “Reabrir” para voltar a trabalhar nela." }, { status: 409 });
+      return NextResponse.json({ erro: "OS cancelada: use “Reabrir” para voltar a trabalhar nela." }, { status: 409 });
     if (existente.statusManual) {
       await prisma.ordemServico.update({ where: { id }, data: { statusManual: false } });
       await prisma.osHistorico.create({ data: { ordemServicoId: id, usuarioId, acao: "Status voltou ao automático", detalhes: `Ajuste manual (${existente.status}) desligado` } });

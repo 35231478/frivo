@@ -1087,8 +1087,3 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
     + `<p>A ficha e os documentos estão prontos em <a href="${origem}/admissoes">Admissões</a>.</p>`;
   return enviarEmailInterno(a.empresaId, para, `Admissão assinada: ${a.colaborador.nome}`, html);
 }
-
-/** As orientações finais da empresa (a última tela do colaborador). */
-export async function orientacoesDaEmpresa(empresaId: string): Promise<string> {
-  return (await configDaEmpresa(empresaId)).orientacoes;
-}

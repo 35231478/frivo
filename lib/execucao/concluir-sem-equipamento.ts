@@ -26,7 +26,7 @@ export async function concluirSemEquipamento(p: {
   const { empresaId, usuarioId, osId, motivo } = p;
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, status: true, semEquipamentoMotivo: true } });
   if (!os) return { ok: false, status: 404, erro: "Ordem de serviço não encontrada" };
-  if (os.status === "CANCELADA") return { ok: false, status: 409, erro: "OS inativada: reabra antes de concluir." };
+  if (os.status === "CANCELADA") return { ok: false, status: 409, erro: "OS cancelada: reabra antes de concluir." };
   const ctx = await p.contexto();
   if (ctx && !ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
   // A fila chegou depois de outra pessoa concluir: nada a autorizar (a conclusão já vale; o motivo não é gravado)

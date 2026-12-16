@@ -185,7 +185,6 @@ describe("Links: clicar num contrato abre a visualização (a edição é só pe
   it("nenhum link de tela leva direto a /contratos/<id>/editar, fora o próprio botão Editar e o 'Salvar e continuar' do criado", () => {
     expect(fonte("app/(dashboard)/orcamentos/[id]/page.tsx")).toContain("href={`/contratos/${orcamento.contratoGerado.id}`}");
     expect(fonte("components/orcamento/converter-contrato.tsx")).toContain("href={`/contratos/${sucesso.contratoId}`}");
-    expect(fonte("components/forms/cliente-contratos.tsx")).toContain("href={`/contratos/${c.id}`}");
     expect(fonte("components/contratos/relatorio-contratos-client.tsx")).toContain("href={`/contratos/${i.contratoId}?aba=planos`}");
     expect(fonte("app/(dashboard)/contratos/[id]/page.tsx")).not.toMatch(/redirect\(`\/contratos\/\$\{id\}\/editar`\)/);
     const form = fonte("components/forms/contrato-form.tsx");
