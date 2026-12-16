@@ -16,8 +16,8 @@ export const metadata: Metadata = { title: "Atendimento" };
 /** O id do módulo no catálogo (lib/modulos/catalogo.ts): o mesmo que a API confere */
 const MODULO_ATENDIMENTO = "whatsapp";
 
-const AJUDA = "As conversas do WhatsApp da empresa. Cada uma tem um dono por vez: só ele responde. "
-  + "Quem responde uma conversa sem dono vira o dono dela. Atualiza sozinha enquanto a tela está aberta.";
+const AJUDA = "As conversas do WhatsApp da empresa. Cada uma tem um atendente por vez: só ele responde. "
+  + "Quem responde uma conversa sem atendente passa a ser o atendente dela. Atualiza sozinha enquanto a tela está aberta.";
 
 /**
  * ATENDIMENTO WHATSAPP — a tela de quem atende o WhatsApp da empresa (3 colunas). O middleware confere o perfil; o

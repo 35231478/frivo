@@ -48,6 +48,10 @@ describe("Início: clientes, atendimento e painel", () => {
     expect(ROTULO_FILTRO.semDono).toBe("Sem atendente");
     const tela = semComentarios("components/atendimento/atendimento-tela.tsx");
     expect(tela).not.toMatch(/[">\s][Ss]em dono/);
+    // a (i) da página também: era "Cada uma tem um dono por vez" e "Quem responde uma conversa sem dono vira o dono dela"
+    const ajuda = /const AJUDA = ([\s\S]+?);\n/.exec(readFileSync("app/(dashboard)/atendimento/page.tsx", "utf8"))?.[1] ?? "";
+    expect(ajuda).toMatch(/um atendente por vez/);
+    expect(ajuda).not.toMatch(/\bdono\b/);
   });
 });
 
