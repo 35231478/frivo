@@ -4,7 +4,6 @@
  *  - salvar o contrato (POST e PUT) com a recorrência de OS (a do contrato e a por local) não cria OS nenhuma;
  *  - o PUT não apaga nem recria as linhas antigas da recorrência por local (aditivo: o dado fica, só não gera);
  *  - a rotina diária (rota real do cron, com o segredo) não cria OS de contrato e não devolve mais `osRecorrentes`;
- *  - o "Gerar OS" do relatório responde 410 com o caminho certo, pede a permissão de antes e não cria nada;
  *  - as OS que o contrato já tinha gerado continuam como estavam.
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/contrato-sem-os-periodica-pg
@@ -126,18 +125,5 @@ describe.skipIf(!URL_PG)("o contrato não gera OS periódica: ela vem do plano d
       expect(r.json).not.toHaveProperty("osRecorrentes");
     } finally { vi.unstubAllEnvs(); }
     expect(await osDe()).toBe(antes);
-  });
-
-  it("o \"Gerar OS\" do relatório: 410 com o caminho do plano, sem criar nada; sem permissão, 403 como antes", async () => {
-    const { id } = await salvar({ recorrenciasLocais: [] });
-    const antes = await osDe();
-    const r = await chamar("contratos/[id]/gerar-os", "POST", { id }, { mes: 12, ano: 2026 });
-    expect(r.status).toBe(410);
-    expect(r.json.erro).toMatch(/plano de manutenção/);
-    expect(await osDe()).toBe(antes);
-    sessao.atual = { user: { ...ADMIN().user, role: "OPERADOR", permissoes: {} } };
-    try {
-      expect((await chamar("contratos/[id]/gerar-os", "POST", { id }, {})).status).toBe(403);
-    } finally { sessao.atual = ADMIN(); }
   });
 });

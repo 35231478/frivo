@@ -68,7 +68,6 @@ import type { ResumoSatisfacao } from "@/lib/clientes/satisfacao";
 
 type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea">;
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string | Date };
-type InteracaoItem = { id: string; tipo: string; descricao: string; criadoEm: string | Date; usuario: { id: string; nome: string } };
 
 interface ClienteFormProps {
   initialData?: Cliente & {
@@ -78,7 +77,6 @@ interface ClienteFormProps {
     contatosCliente?: ContatoSeguro<ContatoCliente>[];
     unidadesInativas?: Unidade[];
     contatosInativos?: ContatoSeguro<ContatoCliente>[];
-    interacoes?: InteracaoItem[];
     _count?: { contratos: number };
     /** Projetos O-5 (PR C): as obras entregues e a garantia de cada uma (a ficha em consulta) */
     obrasEntregues?: ObraEntregueFicha[];

@@ -219,7 +219,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     const ev = await eventos(c.id);
     expect(ev).toHaveLength(1);
     expect(ev[0][0]).toBe("EXCLUIDA");
-    expect(ev[0][1]).toMatch(/^CR-2026-\d{4} — R\$\s?1\.234,56 \(status anterior: A_RECEBER\) · Duplicada$/);
+    expect(ev[0][1]).toMatch(/^CR-2026-\d{4} — R\$\s?1\.234,56 \(situação anterior: Em aberto\) · Duplicada$/);
     const deNovo = await item("DELETE", c.id);
     expect(deNovo.status).toBe(409);
     expect(deNovo.json.erro).toBe("Esta conta já foi excluída.");

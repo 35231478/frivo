@@ -10,7 +10,8 @@ const gerarSchema = z.object({
 });
 
 export async function GET(req: NextRequest) {
-  const guard = await exigirAlgumaPermissao([["qrcodes", "visualizar"], ["equipamentos", "editar"]]);
+  // Equipamentos › Criar também lê: a ficha oferece "Vincular QR existente" a quem cria, e o vínculo (POST da ficha) já aceita
+  const guard = await exigirAlgumaPermissao([["qrcodes", "visualizar"], ["equipamentos", "editar"], ["equipamentos", "criar"]]);
   if (guard.erro) return guard.resposta;
   const { session } = guard;
   const empresaId = session.user!.empresaId;

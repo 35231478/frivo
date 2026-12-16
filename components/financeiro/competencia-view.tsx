@@ -132,9 +132,9 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const comFiltro = !!(filtros.q || filtros.categoria || filtros.centro || filtros.pessoa || filtros.origem);
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const CARDS = [
-    { id: "RECEITAS", rotulo: "Receitas (R$)", icone: TrendingUp, cor: "text-success-600", t: totais.receitas },
-    { id: "DESPESAS", rotulo: "Despesas (R$)", icone: TrendingDown, cor: "text-atrasado", t: totais.despesas },
-    { id: "TOTAL", rotulo: "Total do período (R$)", icone: Sigma, cor: "text-ink", t: totais.total },
+    { id: "RECEITAS", rotulo: "Receitas", icone: TrendingUp, cor: "text-success-600", t: totais.receitas },
+    { id: "DESPESAS", rotulo: "Despesas", icone: TrendingDown, cor: "text-atrasado", t: totais.despesas },
+    { id: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink", t: totais.total },
   ];
 
   return (

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, ChevronRight, PackageOpen } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
+import { filtroOrdens } from "@/lib/escopo/proprios";
 import { cn, formatarData } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { filaSeparacao } from "@/lib/estoque/separacao-server";
@@ -28,8 +29,9 @@ export default async function FilaSeparacaoPage() {
   const u = (await exigirModuloNaPagina("estoque"))!.user!;
   if (!pode(u.permissoes, "estoque", "separar", u.role)) redirect("/sem-permissao");
   const verEstoque = pode(u.permissoes, "estoque", "visualizar", u.role);
+  const escopo = filtroOrdens(u); // ES-02: "Ver só os próprios" vale aqui como na OS
   // Junção 16/12: A devolver é a outra aba desta tela (mesma permissão); o rótulo leva a contagem de cada fila
-  const [fila, aDevolver] = await Promise.all([filaSeparacao(u.empresaId), contarFilaDevolucao(u.empresaId)]);
+  const [fila, aDevolver] = await Promise.all([filaSeparacao(u.empresaId, escopo), contarFilaDevolucao(u.empresaId, escopo)]);
 
   return (
     <div className="space-y-3" data-fila-separacao>

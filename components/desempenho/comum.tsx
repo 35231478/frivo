@@ -88,9 +88,3 @@ export const Erro = ({ texto, ...dados }: { texto: string } & Record<`data-${str
 );
 
 export const posicaoTexto = (posicao: number | null) => (posicao === null ? "—" : `${posicao}º`);
-
-/** Lê a resposta de uma rota: os dados, ou a mensagem de erro que o servidor mandou. */
-export async function lerResposta<T>(res: Response, padrao: string): Promise<{ ok: true; dados: T } | { ok: false; erro: string }> {
-  const d = await res.json().catch(() => ({}));
-  return res.ok ? { ok: true, dados: d as T } : { ok: false, erro: (d as { erro?: string }).erro ?? padrao };
-}

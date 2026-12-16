@@ -194,6 +194,27 @@ describe("contatos: inativar com o aviso do portal e reativar", () => {
     expect(txt(caixa)).toContain("Comprador");
     expect(await toasts()).toEqual([["Contato inativado.", "sucesso"], ["Contato reativado.", "sucesso"]]);
   });
+
+  it("Tornar principal (como nos locais): só no que não é; troca o selo; erro do servidor aparece", async () => {
+    const { ContatosManager } = await import("@/components/forms/contatos-manager");
+    await montar(createElement(ContatosManager, {
+      clienteId: "cl1", contatosIniciais: [ct("c1", "Marina Alves", { principal: true }), ct("c3", "Rita Souza")] as any,
+    }), EDITA_CLIENTES);
+    const abrirContato = (nome: string) => clicar($$("button").find((b) => txt(b).startsWith(nome)));
+    await abrirContato("Marina Alves");
+    await abrirContato("Rita Souza");
+    expect($('[data-tornar-principal="c1"]')).toBeNull();
+    respostas["PUT /api/clientes/cl1/contatos/c3"] = { status: 409, corpo: { erro: "Reative o contato antes de torná-lo principal." } };
+    await clicar($('[data-tornar-principal="c3"]'));
+    expect(txt(caixa)).toContain("Reative o contato antes de torná-lo principal.");
+    respostas["PUT /api/clientes/cl1/contatos/c3"] = { status: 200, corpo: ct("c3", "Rita Souza", { principal: true }) };
+    await clicar($('[data-tornar-principal="c3"]'));
+    expect(gravacoes().at(-1)).toEqual({ url: "/api/clientes/cl1/contatos/c3", metodo: "PUT", corpo: { _marcarPrincipal: true } });
+    expect($('[data-tornar-principal="c3"]')).toBeNull();
+    expect($('[data-tornar-principal="c1"]')).toBeTruthy();
+    // o principal vem primeiro na lista
+    expect(txt($$("button").find((b) => txt(b).includes("Principal")))).toBe("Rita Souza Principal");
+  });
 });
 
 /* ───────── Veículo ───────── */

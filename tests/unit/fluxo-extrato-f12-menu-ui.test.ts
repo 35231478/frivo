@@ -54,42 +54,49 @@ function abrirFinanceiro(permissoes: Permissoes, role?: string) {
 }
 
 describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
-  it("uma lista só, com o Painel em cima e Cadastros recolhido antes do que é só do Frivo no fim", () => {
+  it("16/12: a lista na ordem do Conta Azul, depois Faturamento e Cadastros recolhidos", () => {
     abrirFinanceiro(permissoesTotais(), "ADMIN");
     expect(ordem()).toEqual([
-      "Painel financeiro",
-      "Contas financeiras",
-      "Visão de competência",
-      "Contas a pagar", "Despesas de campo", "Pedidos de compra",
-      "Contas a receber", "Medições", "Faturamento de contratos",
+      "Painel",
+      "Contas a receber",
+      "Contas a pagar", "Despesas de campo", // Despesas de campo entra em Contas a pagar no PR da junção
       "Extrato de movimentações",
       "Fluxo de caixa",
-      "Histórico",
+      "Visão de competência",
+      "Contas financeiras",
+      "Notas fiscais",
       "Relatórios",
+      "Histórico",
+      "Faturamento",
       "Cadastros",
-      "Notas fiscais", "Dados fiscais (NFS-e)", "Custo de pessoal",
     ]);
     const hrefs = [...nav().querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs.slice(0, 4)).toEqual(["/financeiro", "/financeiro/contas-financeiras", "/financeiro/competencia", "/financeiro/contas-pagar"]);
-    expect(hrefs).toContain("/financeiro/extrato");
+    expect(hrefs.slice(0, 3)).toEqual(["/financeiro", "/financeiro/contas-receber", "/financeiro/contas-pagar"]);
+    // Pedidos de compra fica só no Estoque; Custo de pessoal abre pela página Relatórios
+    expect(hrefs).not.toContain("/compras/pedidos");
+    expect(hrefs).not.toContain("/financeiro/custo-pessoal");
   });
 
-  it("Cadastros abre com Categorias financeiras, Centros de custo e Fornecedores; os grupos de antes não existem mais", () => {
+  it("Faturamento e Cadastros abrem com os itens aprovados; os grupos de antes não existem mais", () => {
     abrirFinanceiro(permissoesTotais(), "ADMIN");
     for (const velho of ["Recebimentos", "Pagamentos", "Tesouraria", "Fiscal", "Pessoal"]) expect(botao(velho), velho).toBeUndefined();
+    act(() => { botao("Faturamento")!.click(); });
+    let depois = ordem();
+    let i = depois.indexOf("Faturamento");
+    expect(depois.slice(i, i + 3)).toEqual(["Faturamento", "Faturamento de contratos", "Medições"]);
     act(() => { botao("Cadastros")!.click(); });
-    const depois = ordem();
-    const i = depois.indexOf("Cadastros");
-    expect(depois.slice(i, i + 4)).toEqual(["Cadastros", "Categorias financeiras", "Centros de custo", "Fornecedores"]);
+    depois = ordem();
+    i = depois.indexOf("Cadastros");
+    expect(depois.slice(i, i + 5)).toEqual(["Cadastros", "Categorias", "Centros de custo", "Fornecedores", "Dados fiscais (NFS-e)"]);
     expect(nav().querySelector('a[href="/financeiro/centros-custo"]')).not.toBeNull();
-    expect(nav().querySelector('a[href="/financeiro/fornecedores"]')).not.toBeNull();
+    expect(nav().querySelector('a[href="/financeiro/fiscal"]')).not.toBeNull();
   });
 
   it("cada item segue a permissão da página: só Contas a receber não vê extrato, competência nem fluxo", () => {
     abrirFinanceiro(montarPermissoes({ financeiro: ["visualizar", "contasReceber"] }));
     const itens = ordem();
     expect(itens).toContain("Contas a receber");
-    expect(itens).toContain("Painel financeiro");
+    expect(itens).toContain("Painel");
     for (const fora of ["Extrato de movimentações", "Visão de competência", "Fluxo de caixa", "Histórico", "Medições", "Notas fiscais", "Custo de pessoal"]) {
       expect(itens, fora).not.toContain(fora);
     }

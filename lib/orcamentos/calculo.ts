@@ -198,10 +198,6 @@ export function descontoGeralPorGrupo(subtotalServicos: number, subtotalProdutos
   return { descontoServicos: servicos, descontoProdutos: round2(d - servicos) };
 }
 
-/** Rótulo do desconto: "10%" ou "" (valor em R$ não precisa de rótulo). */
-export const rotuloDesconto = (valor: unknown, tipo: TipoDesconto) =>
-  (tipo === "PERCENTUAL" ? `${String(num(valor)).replace(".", ",")}%` : "");
-
 /** Validade padrão do orçamento: a data dele + 10 dias (dia civil "AAAA-MM-DD"). */
 export const DIAS_VALIDADE_PADRAO = 10;
 export function validadePadrao(diaOrcamento: string, dias = DIAS_VALIDADE_PADRAO): string {
