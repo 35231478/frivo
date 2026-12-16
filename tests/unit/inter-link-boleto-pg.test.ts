@@ -48,7 +48,7 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
   return { status: res.status, tipo, json: tipo.includes("json") ? await res.json() : null, bytes: tipo.includes("pdf") ? Buffer.from(await res.arrayBuffer()) : null };
 }
 const pdfPeloLink = (token: string) => chamar("publico/boleto/[token]", "GET", { token });
-const tokenDoLink = (url: string) => url.slice(`${BASE}/api/publico/boleto/`.length);
+const tokenDoLink = (url: string) => url.slice(`${BASE}/boleto/`.length);
 
 const AGORA = new Date("2026-11-15T15:00:00.000Z");
 vi.setConfig({ testTimeout: 90_000 });
@@ -65,7 +65,7 @@ describe.skipIf(!URL_PG)("Boleto do Inter — link no e-mail (PostgreSQL real)",
   const linkDoEmail = async (id: string) => {
     resend.enviados.length = 0;
     expect((await chamar("contas-receber/[id]/boleto/enviar", "POST", { id })).status).toBe(200);
-    const href = /href="([^"]*\/api\/publico\/boleto\/[^"]+)"/.exec(resend.enviados[0].html)?.[1];
+    const href = /href="([^"]*\/boleto\/[^"]+)"/.exec(resend.enviados[0].html)?.[1];
     expect(href).toBeTruthy();
     inter.pdfs = []; // o anexo do e-mail já baixou o PDF; daqui em diante conta só o link
     return href!;
@@ -108,7 +108,7 @@ describe.skipIf(!URL_PG)("Boleto do Inter — link no e-mail (PostgreSQL real)",
   it("o e-mail do boleto leva o botão com o link, e o link abre o PDF do banco sem login", async () => {
     const c = await comBoleto();
     const link = await linkDoEmail(c.id);
-    expect(link.startsWith(`${BASE}/api/publico/boleto/${c.id}.`)).toBe(true);
+    expect(link.startsWith(`${BASE}/boleto/${c.id}.`)).toBe(true);
     expect(resend.enviados[0].html).toContain("Baixar boleto");
     sessao.atual = null;
     const r = await pdfPeloLink(tokenDoLink(link));

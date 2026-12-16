@@ -9,7 +9,7 @@ import { signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao } from "@/lib/permissoes";
 import { FrivoLogo, FrivoMark } from "./frivo-logo";
-import { secoesVisiveis as secoesVisiveisConfig } from "@/lib/navegacao/configuracoes";
+import { ROTAS_PAGINA_CONFIG, secoesVisiveis as secoesVisiveisConfig } from "@/lib/navegacao/configuracoes";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
@@ -67,7 +67,11 @@ const MODULO_KEY = "frivo:sidebar-modulo";
 // O título das seções serve apenas para agrupar/espaçar (não é exibido).
 // ─────────────────────────────────────────────
 
-/** Módulo OPERACIONAL — dia a dia de campo, comercial, equipes e frota. */
+/**
+ * Módulo OPERACIONAL — dia a dia de campo, comercial, equipes e frota. Menu aprovado pelo Edione em 16/12/2026
+ * (docs/menu-lateral-16-12.md): nenhuma tela saiu, só mudou de lugar; Documentos da empresa, Perfis de acesso,
+ * Conferir cadastro e Checklists de veículo ficam em Configurações (cartões que abrem a própria página).
+ */
 const OPERACIONAL: Secao[] = [
   {
     titulo: "Início",
@@ -81,6 +85,8 @@ const OPERACIONAL: Secao[] = [
       ] },
       // Atendimento WhatsApp: só com o módulo ligado (rotaDesligada) e para quem atende ou vê todas (podeEntrarNoModulo)
       { href: "/atendimento", icone: MessagesSquare, label: "Atendimento" },
+      // CHAT-1: o chat interno com o campo, uma conversa por OS (lib/chat). Ao lado de Atendimento até a junção (PR próprio)
+      { href: "/conversas", icone: MessageCircle, label: "Conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
       { href: "/clientes", icone: Users, label: "Clientes" },
     ],
   },
@@ -92,35 +98,29 @@ const OPERACIONAL: Secao[] = [
           { href: "/ordens", icone: ClipboardList, label: "Ordens de serviço" },
           // Atividades (Field op01): uma linha por atividade; o Editar abre a OS por cima da lista. OS › Visualizar
           { href: "/atividades", icone: ListTodo, label: "Atividades", modulo: "ordens", acao: "visualizar" },
-          // CHAT-1: o chat interno com o campo, uma conversa por OS (lib/chat)
-          { href: "/conversas", icone: MessageCircle, label: "Conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
           { href: "/calendario", icone: CalendarDays, label: "Agenda" },
           // Linha do tempo (padrão Field): uma linha por técnico, as horas do dia no eixo. A permissão e o módulo da Agenda
           { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar" },
-          // Projetos / obras (O-1): a obra com etapas e OS geradas; módulo desligável e permissão própria
-          { href: "/projetos", icone: Building2, label: "Obras" },
-          // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
-          { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
-          // A17: a conferência do material do campo das OS concluídas; some com a configuração desligada (rotaDesligada)
-          { href: "/ordens/conferir-materiais", icone: PackageCheck, label: "Conferir materiais", modulo: "ordens", acao: "conferirMateriais" },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)
           { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", acao: "gerenciar" },
+          // Projetos / obras (O-1): a obra com etapas e OS geradas; módulo desligável e permissão própria
+          { href: "/projetos", icone: Building2, label: "Obras" },
         ],
       },
       {
         tipo: "grupo", label: "Equipamentos", icone: Thermometer, itens: [
-          { href: "/equipamentos", icone: Thermometer, label: "Todos os equipamentos" },
-          { href: "/equipamentos/conferir", icone: ClipboardCheck, label: "Conferir cadastro", modulo: "equipamentos", acao: "editar" },
-          { href: "/qrcodes", icone: QrCode, label: "QR Codes" },
+          { href: "/equipamentos", icone: Thermometer, label: "Equipamentos" },
           { href: "/pmoc", icone: FileBadge, label: "PMOC" },
           // Anotações 01/12 (D): o cadastro único das ARTs (por cliente), com o vencimento e a renovação
           { href: "/arts", icone: Stamp, label: "ARTs", modulo: "clientes", acao: "visualizar" },
+          { href: "/qrcodes", icone: QrCode, label: "QR Codes" },
         ],
       },
       {
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
           { href: "/estoque", icone: Package, label: "Saldos e extrato" },
           { href: "/estoque/notas", icone: FileText, label: "Notas de compra" },
+          // Separar e devolver: juntam numa tela só no PR da junção
           { href: "/estoque/separacao", icone: PackageOpen, label: "A separar", modulo: "estoque", acao: "separar", somenteAcao: true },
           { href: "/estoque/devolucao", icone: PackageMinus, label: "A devolver", modulo: "estoque", acao: "separar", somenteAcao: true },
           { href: "/estoque/contagens", icone: ClipboardCheck, label: "Contagens", modulo: "estoque", qualquer: [["estoque", "contar"], ["estoque", "aprovarContagem"]] },
@@ -133,8 +133,6 @@ const OPERACIONAL: Secao[] = [
           { href: "/contratos", icone: FileText, label: "Contratos" },
           { href: "/contratos/reajustes", icone: TrendingUp, label: "Reajustes", modulo: "contratos", acao: "editar" },
           { href: "/leads-site", icone: Globe, label: "Leads do site" },
-          // Licitações, fase 1: certidões e documentos da empresa com validade; só com o módulo ligado (rotaDesligada)
-          { href: "/documentos-empresa", icone: FileBadge, label: "Documentos da empresa" },
           // Licitações, fase 1: o quadro dos editais; só com o módulo ligado (rotaDesligada)
           { href: "/licitacoes", icone: Gavel, label: "Licitações" },
         ],
@@ -142,9 +140,6 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Equipes", icone: UsersRound, itens: [
           { href: "/colaboradores", icone: HardHat, label: "Colaboradores" },
-          // Grupos de permissões do Field (q04): a lista em página inteira, junto dos colaboradores. Quem pode listar o
-          // cadastro (Configurações › Visualizar ou Equipes › Gerenciar, lib/cadastros/registro.ts) vê o item
-          { href: "/perfis-acesso", icone: ShieldCheck, label: "Perfis de acesso", qualquer: [["configuracoes", "visualizar"], ["equipes", "gerenciar"]] },
           // Admissão digital: dado sensível de pessoa, permissão própria (não é "ver equipes")
           { href: "/admissoes", icone: UserPlus, label: "Admissões", modulo: "admissao", acao: "gerenciar", somenteAcao: true },
           // Anotações 01/12 (C): "Equipes" saiu do menu — as equipes abrem na gaveta da tela de Colaboradores
@@ -157,7 +152,15 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Frota", icone: Truck, itens: [
           { href: "/veiculos", icone: Truck, label: "Veículos" },
-          { href: "/configuracoes/checklists-veiculo", icone: ClipboardCheck, label: "Checklists", modulo: "veiculos" },
+        ],
+      },
+      {
+        // Relatórios da operação (16/12): o SLA e a conferência do material do campo
+        tipo: "grupo", label: "Relatórios", icone: BarChart3, itens: [
+          // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
+          { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
+          // A17: a conferência do material do campo das OS concluídas; some com a configuração desligada (rotaDesligada)
+          { href: "/ordens/conferir-materiais", icone: PackageCheck, label: "Conferir materiais", modulo: "ordens", acao: "conferirMateriais" },
         ],
       },
     ],
@@ -214,16 +217,18 @@ const FINANCEIRO: Secao[] = [
 type Modulo = "operacional" | "financeiro";
 type Vista = Modulo;
 
-const VISTAS: Record<Vista, Secao[]> = { operacional: OPERACIONAL, financeiro: FINANCEIRO };
+export const VISTAS: Record<Vista, Secao[]> = { operacional: OPERACIONAL, financeiro: FINANCEIRO };
 
 /**
  * Configurações: item ÚNICO no rodapé (sem submenu). Abre a página de Configurações, onde cada
- * item abre numa gaveta (lib/navegacao/configuracoes.ts). Ativo em /configuracoes e nas rotas
- * antigas dos itens (que redirecionam para lá) — menos os checklists da frota, que são do Frota.
+ * item abre numa gaveta (lib/navegacao/configuracoes.ts). Ativo em /configuracoes, nas rotas
+ * antigas dos itens (que redirecionam para lá) e nas telas que ganharam cartão lá em 16/12
+ * (ROTAS_PAGINA_CONFIG: Documentos da empresa, Perfis de acesso, Conferir cadastro, Checklists de veículo).
  */
 const CONFIG_HREF = "/configuracoes";
 const ehRotaConfiguracoes = (pathname: string) =>
-  (pathname === CONFIG_HREF || pathname.startsWith(CONFIG_HREF + "/")) && !pathname.startsWith("/configuracoes/checklists-veiculo");
+  pathname === CONFIG_HREF || pathname.startsWith(CONFIG_HREF + "/") ||
+  ROTAS_PAGINA_CONFIG.some((r) => pathname === r || pathname.startsWith(r + "/"));
 
 const baseHref = (i: Item) => i.href.split("#")[0];
 
@@ -396,7 +401,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   );
   let ativoHref: string | null = null;
   let tamanhoAtivo = -1;
-  for (const { b, item } of basesAtuais) {
+  for (const { b, item } of configAtiva ? [] : basesAtuais) {
     if (pathname === b || pathname.startsWith(b + "/")) {
       if (b.length > tamanhoAtivo) { tamanhoAtivo = b.length; ativoHref = item; }
     }
