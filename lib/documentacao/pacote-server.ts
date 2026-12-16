@@ -555,7 +555,7 @@ export async function gerarLink(id: string, validadeDias: unknown, ator: Ator, a
 /** Revogar: o link morre na hora, o histórico fica. Revogar duas vezes não muda nada. */
 export async function revogarLink(id: string, ator: Ator, agora: Date = new Date()): Promise<EnvioResumo> {
   const e = await exigirEnvio(id, ator.empresaId);
-  if (!e.token) throw new ErroDocumentacao("Este pacote não tem link para revogar.", 409);
+  if (!e.token) throw new ErroDocumentacao("Este pacote não tem link para desativar.", 409);
   if (!e.revogadoEm) {
     const r = await prisma.documentacaoEnvio.updateMany({
       where: { id: e.id, empresaId: ator.empresaId, revogadoEm: null },

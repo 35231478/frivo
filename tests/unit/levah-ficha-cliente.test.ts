@@ -125,9 +125,9 @@ describe("cabeçalho: só o que importa", () => {
   it("a receber nos próximos 30 dias: só com valor", () => {
     expect(sinaisDoCliente({ ...base, totalProximos30Dias: 1200.5 })).toEqual([{ id: "aReceber", rotulo: "A receber em 30 dias · R$ 1.200,50", tom: "acento" }]);
   });
-  it("satisfação: a média do aceite e quantas avaliações, com a origem no título", () => {
+  it("satisfação: a média do aceite e quantas avaliações, com a origem no título (o ícone Star, sem emoji no texto)", () => {
     expect(sinaisDoCliente({ ...base, satisfacao: { media: 4.65, avaliacoes: 12 } })).toEqual([
-      { id: "satisfacao", rotulo: "★ 4,7 (12)", tom: "previsto", titulo: "Média 4,7 de 5 em 12 avaliações no aceite das OS" },
+      { id: "satisfacao", rotulo: "4,7 (12)", icone: "estrela", tom: "previsto", titulo: "Média 4,7 de 5 em 12 avaliações no aceite das OS" },
     ]);
     expect(sinaisDoCliente({ ...base, satisfacao: { media: 4, avaliacoes: 0 } })).toEqual([]);
   });
