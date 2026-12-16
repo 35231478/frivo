@@ -84,7 +84,8 @@ export function secoesDaFicha(c: ClienteDaFicha): SecaoFicha[] {
     ]) },
     { id: "comercial", titulo: "Comercial", linhas: linhas([
       ["Segmento", c.segmento ? LABELS_SEGMENTO[c.segmento] ?? c.segmento : ""],
-      ["Tabela de preços", c.tabelaPreco ? `${c.tabelaPreco.nome}${c.tabelaPreco.ativo === false ? " (inativa: valem os preços do catálogo)" : ""}` : "Preços do catálogo"],
+      // Anotação de 16/12: sem tabela vinculada a linha some (não mostra "Preços do catálogo"); sem segmento, a seção some junto
+      ["Tabela de preços", c.tabelaPreco ? `${c.tabelaPreco.nome}${c.tabelaPreco.ativo === false ? " (inativa: valem os preços do catálogo)" : ""}` : ""],
     ]) },
     { id: "cobranca", titulo: "Cobrança e faturamento", linhas: linhas([
       ["E-mails de cobrança", (c.emailsFaturamento ?? []).map(texto).filter(Boolean).join(", ")],

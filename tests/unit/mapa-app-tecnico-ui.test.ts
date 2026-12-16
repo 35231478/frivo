@@ -196,7 +196,7 @@ describe("rastreamento LIGADO: o técnico vê que a localização é compartilha
     expect(texto(d.querySelector("[data-ultima-leitura]"))).toBe("12:00");
     expect(texto(d.querySelector("[data-ultimo-envio]"))).toBe("12:00");
     expect(d.querySelector("[data-posicoes-a-enviar]")).toBeNull();
-    expect(texto(d)).toContain("Quem liga e desliga é a empresa, em Equipes › App do colaborador.");
+    expect(texto(d)).toContain("Quem liga e desliga é a empresa, em Configurações › Pessoas e acesso › App do colaborador.");
   });
 
   it("o indicador acompanha o técnico dentro da OS também", async () => {
