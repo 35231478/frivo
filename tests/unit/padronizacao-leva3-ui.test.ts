@@ -503,7 +503,7 @@ describe("Banco Inter (gaveta de Integrações bancárias)", () => {
     const amb = $<HTMLSelectElement>("[data-ambiente]")!;
     await act(async () => { amb.value = "PRODUCAO"; amb.dispatchEvent(new Event("change", { bubbles: true })); });
     await clicar($("[data-salvar-inter]"));
-    expect(gravacoes()).toEqual([{ url: "/api/integracoes/inter", metodo: "PUT", corpo: { ambiente: "PRODUCAO", clientId: "cid", contaCorrente: "123", contaBancariaId: null } }]);
+    expect(gravacoes()).toEqual([{ url: "/api/integracoes/inter", metodo: "PUT", corpo: { ambiente: "PRODUCAO", clientId: "cid", contaCorrente: "123" } }]);
     expect(await toasts()).toEqual([["Integração do Banco Inter salva.", "sucesso"]]);
   });
 

@@ -65,13 +65,17 @@ export function juntar(itens: string[]): string {
   return `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}`;
 }
 
-/** O que falta na integração do Inter para conectar */
+/**
+ * O que falta na integração do Inter para conectar: as mesmas peças que carregarConfigInter exige para emitir. A conta
+ * corrente é opcional no Inter (vazia vale, como sempre valeu): só não pode ser outra coisa que dígitos.
+ */
 export function faltasDoInter(i: { clientId?: string | null; temSecret: boolean; temCertificado: boolean; temChave: boolean; contaCorrente?: string | null }): string[] {
   const f: string[] = [];
   if (!i.clientId?.trim()) f.push("Client ID");
   if (!i.temSecret) f.push("Client Secret");
   if (!i.temCertificado) f.push("certificado");
   if (!i.temChave) f.push("chave privada");
-  if (!/^\d+$/.test((i.contaCorrente ?? "").trim())) f.push("conta corrente");
+  const conta = (i.contaCorrente ?? "").trim();
+  if (conta && !/^\d+$/.test(conta)) f.push("conta corrente só com números");
   return f;
 }

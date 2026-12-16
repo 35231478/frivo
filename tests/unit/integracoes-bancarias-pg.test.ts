@@ -95,7 +95,7 @@ describe.skipIf(!URL_PG)("Integrações bancárias — cartões e gaveta (Postgr
     logar(permissoesTotais(), "e2");
     const i = (await cartoes()).json.bancos[0];
     expect(i.situacao.codigo).toBe("PENDENTE");
-    expect(i.situacao.motivo).toBe("Falta Client Secret, certificado, chave privada e conta corrente");
+    expect(i.situacao.motivo).toBe("Falta Client Secret, certificado e chave privada");
   });
 
   it("erro na conversa com o banco vira Erro com a causa no cartão", async () => {

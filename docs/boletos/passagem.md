@@ -2,6 +2,15 @@
 
 Estado da sessão BOLETOS (virada da Termofrio). O retrato do código e o plano estão em `levantamento.md`.
 
+## Regra do dono (16/12): o Inter já emite em produção para a Termofrio
+
+- Nada pode quebrar o que funciona: a credencial e a configuração do Inter que estão no banco continuam valendo sem
+  reconectar; boletos já emitidos continuam abrindo (PDF, link, baixa). Telas e interface única vão POR CIMA do que
+  existe, sem trocar o comportamento do Inter.
+- Todo PR roda `tests/unit/boletos-regressao-inter-pg.test.ts` (rede simulada no módulo `https`, código real de
+  `lib/inter-api.ts`: Testar conexão com a integração de produção, emitir, PDF, link público, cancelar, baixa pelo
+  aviso e pela sincronização, boleto antigo). Nada chama a API real. O PR lista o que muda para quem já usa.
+
 ## Feito
 
 ### PR 1 — Integrações bancárias (telas)

@@ -113,7 +113,7 @@ describe("Integrações bancárias — a gaveta do Inter", () => {
     expect($("[data-client-secret]")).toBeNull();
     const opcoes = [...$<HTMLSelectElement>("[data-conta-frivo]")!.options].map((o) => o.textContent);
     expect(opcoes).toEqual(["Nenhuma", "Inter PJ", "Inter reserva"]);
-    expect($("[data-aviso-registrado]")!.getAttribute("data-aviso-registrado")).toBe("nao");
+    expect($("[data-aviso-registrado]")!.getAttribute("data-aviso-registrado")).toBe("gerado");
     expect(txt("[data-motivo-situacao]")).toBe("Falha ao obter token (401)");
     await clicar($("[data-trocar-secret]"));
     expect($("[data-client-secret]")).toBeTruthy();

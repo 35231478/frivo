@@ -108,7 +108,9 @@ export function GavetaInter({ aberto, onFechar, onMudou }: { aberto: boolean; on
   async function salvar() {
     if (!d) return;
     setSalvando(true);
-    const body: Record<string, unknown> = { ambiente, clientId, contaCorrente, contaBancariaId: contaId || null };
+    const body: Record<string, unknown> = { ambiente, clientId, contaCorrente };
+    // A conta de recebimento só vai quando mudou (a ligada hoje continua como está)
+    if (contaId !== (d.contaBancariaId ?? "")) body.contaBancariaId = contaId || null;
     if (clientSecret) body.clientSecret = clientSecret;
     if (certificado) body.certificado = certificado;
     if (chavePrivada) body.chavePrivada = chavePrivada;
@@ -270,8 +272,9 @@ export function GavetaInter({ aberto, onFechar, onMudou }: { aberto: boolean; on
                 <div className="flex items-center justify-between gap-3" data-linha-aviso-pagamento>
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink flex items-center gap-1">Aviso de pagamento <Dica rotulo="Aviso de pagamento" texto={DICA_AVISO} /></p>
-                    <p className={`text-sm ${d.webhookRegistradoEm ? "text-ink-muted" : "text-atencao-texto"}`} data-aviso-registrado={d.webhookRegistradoEm ? "sim" : "nao"}>
-                      {d.webhookRegistradoEm ? `Registrado no banco em ${formatarData(d.webhookRegistradoEm)}` : "Não registrado no banco"}
+                    {/* Integração de antes desta tela: o aviso foi gerado, mas a data do registro no banco não era guardada */}
+                    <p className={`text-sm ${d.temWebhookSecret ? "text-ink-muted" : "text-atencao-texto"}`} data-aviso-registrado={d.webhookRegistradoEm ? "sim" : d.temWebhookSecret ? "gerado" : "nao"}>
+                      {d.webhookRegistradoEm ? `Registrado no banco em ${formatarData(d.webhookRegistradoEm)}` : d.temWebhookSecret ? "Gerado" : "Não gerado"}
                     </p>
                   </div>
                   {podeEditar && (
