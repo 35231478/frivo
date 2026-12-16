@@ -102,12 +102,13 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 |---|---|---|
 | Zero negativo nos totais ("-R$ 0,00") | #864 | mergeado |
 | Textos: "(R$)" da competência, histórico, erro da NFS-e | #897 | mergeado |
-| Lista parada depois de informar recebimento/pagamento (2.1) | #911 | aberto (receber conferido no navegador; pagar só nos testes) |
+| Lista parada depois de informar recebimento/pagamento (2.1) | #911 | mergeado (receber e pagar conferidos no navegador) |
 | Busca de cliente ignorava acento ("clinica" não achava "Clínica"), placeholder | #910 | mergeado |
 | Contas financeiras: padrão da lista, logo dos bancos, Reativar, hidratação, agência (2.2, 2.3, 2.11) | #916 | mergeado |
 | Enter na busca de produto da medição (2.4) | #914 | mergeado |
 | Fornecedores: busca pelo CNPJ com pontuação (2.9) | #915 | mergeado |
 | Painel: regra única dos cards, links pelo filtro da lista, barras dos gráficos (1.6–1.8, 2.6) | #917 | aberto |
+| Relação de contas em tela cheia: menu Exportar por cima, Esc sai (2.5) | #921 | aberto |
 
 Em 16/12 a varredura parou duas vezes: primeiro pelo PMOC da Belma (cancelado depois) e depois pela relação dos ambientes climatizados do PMOC (#913, fora do Financeiro).
 
@@ -125,10 +126,9 @@ Em 16/12 a varredura parou duas vezes: primeiro pelo PMOC da Belma (cancelado de
 
 Em ordem de prioridade, um tema por PR, saindo da master:
 
-1. Conferir no navegador o pagamento pela linha em Contas a pagar (#911).
-2. Cards de receber/pagar com parcial e renegociação (1.5; a linha a mais de 1.6 é a original RENEGOCIADO) e filtro de conta (1.9).
-3. Relação de contas em tela cheia (2.5).
-4. Pede decisão do Edione antes de mexer: pagamento sem conta e saldo inicial (1.1–1.4), histórico com valor da época (1.11), excluir em Contas a pagar (seção 3).
-5. Rotas de impressão sem botão (2.13), redundâncias (seção 4) e textos restantes (seção 5).
+1. Cards de receber/pagar com parcial e renegociação (1.5; a linha a mais de 1.6 é a original RENEGOCIADO) e filtro de conta (1.9). Mexe no mesmo código do #917 (`lib/listas/filtros.ts` e as duas listas): começar depois que ele entrar.
+2. Informar pagamento: o aviso vermelho "Informe a conta de pagamento." aparece antes de a pessoa mexer no campo Conta (enquanto as contas carregam).
+3. Pede decisão do Edione antes de mexer: pagamento sem conta e saldo inicial (1.1–1.4), histórico com valor da época (1.11), excluir em Contas a pagar (seção 3).
+4. Rotas de impressão sem botão (2.13), redundâncias (seção 4) e textos restantes (seção 5).
 
 Dados de teste deixados em `frivo_qa` (banco local, não vai para produção): lançamentos "QA-B …", contas "Caixa QA-B" e "QA Conta Itau Ed", medições MED-1 a MED-14, 4 despesas de campo, fornecedores e centro de custo "QA …", modelo de encargos "QA Modelo PJ Ed", colaborador "QA Novo Colab", novembro/2026 fechado.
