@@ -22,7 +22,7 @@ const TAMANHOS: Record<string, number> = { "3x3": 3, "5x5": 5, "8x8": 8, "10x10"
 const AJUDA = "Escolha o tamanho, o layout e os dados da etiqueta. A prévia mostra a folha em tamanho real; no celular, ela rola de lado.";
 const POR_PAGINA: Record<string, number> = { "1": 1, "4": 2, "9": 3, "24": 4 }; // colunas no grid
 
-export function ImprimirClient({ etiquetas, empresa }: { etiquetas: Etiqueta[]; empresa: EmpresaInfo }) {
+export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotuloVoltar = "Voltar para QR Codes" }: { etiquetas: Etiqueta[]; empresa: EmpresaInfo; voltar?: string; rotuloVoltar?: string }) {
   const [tamanho, setTamanho] = useState("5x5");
   const [layout, setLayout] = useState<"centro" | "lateral">("centro");
   const [porPagina, setPorPagina] = useState("9");
@@ -44,7 +44,7 @@ export function ImprimirClient({ etiquetas, empresa }: { etiquetas: Etiqueta[]; 
       <div className="print:hidden space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
-            <Link href="/qrcodes" aria-label="Voltar para QR Codes" className="p-2 -ml-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt shrink-0">
+            <Link href={voltar} aria-label={rotuloVoltar} data-voltar-impressao className="p-2 -ml-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt shrink-0">
               <ChevronLeft className="w-5 h-5" aria-hidden />
             </Link>
             <div className="min-w-0">
