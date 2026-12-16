@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { TEMPLATES_PADRAO } from "@/lib/email-templates";
+import { TEMPLATES_PARA_CARREGAR } from "@/lib/email-templates";
 
 const schema = z.object({
   tipo: z.string().min(1),
@@ -25,9 +25,9 @@ export async function POST(req: NextRequest) {
   const empresaId = guard.session.user.empresaId;
   const body = await req.json();
 
-  // Ação especial: criar/restaurar todos os templates padrão
+  // Ação especial: criar os modelos padrão que faltam (CF-03: sem os tipos que nada envia; os já gravados ficam)
   if (body.restaurarPadroes) {
-    for (const t of TEMPLATES_PADRAO) {
+    for (const t of TEMPLATES_PARA_CARREGAR) {
       await prisma.emailTemplate.upsert({
         where: { empresaId_tipo: { empresaId, tipo: t.tipo } },
         create: { empresaId, tipo: t.tipo, nome: t.nome, assunto: t.assunto, corpo: t.corpo, ativo: true },

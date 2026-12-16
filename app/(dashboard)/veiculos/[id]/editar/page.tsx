@@ -6,6 +6,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/page-header";
+import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { VeiculoForm } from "@/components/forms/veiculo-form";
 import { PedirFotosVeiculo } from "@/components/veiculos/pedir-fotos-veiculo";
@@ -83,6 +84,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
 
   return (
     <div className="max-w-4xl mx-auto">
+      <NomeNaTrilha id={veiculo.id} nome={veiculo.placa} />
       <PageHeader
         title={`Veículo ${veiculo.placa}`} description={[veiculo.marca, veiculo.modelo].filter(Boolean).join(" ")} backHref="/veiculos"
         actions={<InativarRegistro url={`/api/veiculos/${veiculo.id}`} modulo="veiculos" acaoReativar="gerenciar" variante="botao" ativo={veiculo.status !== "INATIVO"} nome={veiculo.placa} entidade="veículo" />}

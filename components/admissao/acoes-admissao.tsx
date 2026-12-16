@@ -358,6 +358,10 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
             )}
             <ItemMenu id="progresso" icone={Eye} onClick={() => { fechar(); verProgresso(); }}>Ver o progresso</ItemMenu>
             {abreFicha && <ItemMenu id="editar" icone={Pencil} href={fichaHref}>Editar os dados</ItemMenu>}
+            {/* EQ-03: o mesmo botão da ficha (a mesma rota e permissão): quem só tem Admissão digital não abre a ficha */}
+            {admissao.semEmail && !admissao.semEmailConfirmadoEm && podeConfirmarSemEmail(s) && (
+              <ItemMenu id="sem-email" icone={MailX} onClick={() => { fechar(); semEmail(); }}>Confirmar sem e-mail</ItemMenu>
+            )}
             {temEntregaAgora && (
               <>
                 <SeparadorMenu />

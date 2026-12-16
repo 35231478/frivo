@@ -198,6 +198,30 @@ describe("Calendário — o cartão da OS é neutro e o status é uma barra à e
     expect(new Set(descritos)).toEqual(new Set(["agenda-dnd"]));
   });
 
+  it("o responsável com foto aparece com a foto pequena no cartão (sem foto, a sigla cinza); o +N da equipe continua", async () => {
+    const { CalendarioGrid } = await import("@/components/calendario/calendario-grid");
+    await montar(createElement(CalendarioGrid, { celulas: CELULAS, opcoes: OPCOES, eventosPorDia: {
+      "2026-11-16": [card("f", "2026-11-16", { tecnicoAvatar: "/api/tecnicos/t1/avatar?v=1", membros: [{ nome: "Ana Dias", avatar: null }] })],
+      "2026-11-17": [card("s", "2026-11-17")],
+    } } as any));
+    const c = (dia: string) => $$(`[data-dia="${dia}"] [data-cartao-os]`)[0];
+    const comFoto = $("[data-sigla-tecnico]", c("2026-11-16"))!;
+    const img = $("img[data-avatar-foto]", comFoto)!;
+    expect(img.getAttribute("src")).toBe("/api/tecnicos/t1/avatar?v=1");
+    expect(img.getAttribute("style")).toContain("width: 16px");
+    expect(txt(comFoto)).toBe("+1");
+    expect(comFoto.getAttribute("title")).toBe("João Silva, Ana Dias");
+    const semFoto = $("[data-sigla-tecnico]", c("2026-11-17"))!;
+    expect($("img", semFoto)).toBeNull();
+    expect(txt(semFoto)).toBe("JS");
+  });
+
+  it("o filtro Status não oferece Cancelada (a OS cancelada não entra na Agenda)", () => {
+    const painel = fonte("components/calendario/calendario-painel.tsx");
+    expect(painel).toMatch(/LABELS_STATUS_OS\)\.filter\(\(\[value\]\) => value !== "CANCELADA"\)/);
+    expect(fonte("app/(dashboard)/calendario/page.tsx")).toContain('status: { not: "CANCELADA" }');
+  });
+
   it("'Em deslocamento': barra índigo e hora normal; vence o status da OS, perde para a atrasada; no celular o ponto vem logo depois do atrasado; o cartão grande ganha a pílula", async () => {
     const { CalendarioGrid } = await import("@/components/calendario/calendario-grid");
     await montar(createElement(CalendarioGrid, { celulas: CELULAS, opcoes: OPCOES, eventosPorDia: {

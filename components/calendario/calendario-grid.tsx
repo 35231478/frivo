@@ -593,13 +593,19 @@ function CardVisual({ card, className }: { card: CardOs; className?: string }) {
   );
 }
 
-/** A sigla do responsável, discreta (cinza, pequena) — "+N" quando a atividade tem mais técnicos. Sem cor por técnico. */
+/**
+ * O responsável no cartão: a FOTO dele, pequena, quando tem (anotação do Edione: a foto do colaborador não aparecia
+ * na Agenda); sem foto, a sigla discreta (cinza, pequena, sem cor por técnico). "+N" quando a atividade tem mais técnicos.
+ */
 function SiglaTecnico({ card }: { card: CardOs }) {
   const extra = card.membros?.length ?? 0;
   const nomes = [card.tecnicoNome, ...(card.membros ?? []).map((m) => m.nome)].filter(Boolean).join(", ");
   return (
-    <span className="text-[9px] font-medium text-ink-muted tracking-wide shrink-0" data-sigla-tecnico title={nomes || "Sem técnico definido"}>
-      {card.tecnicoNome ? iniciais(card.tecnicoNome) : "—"}{extra > 0 ? `+${extra}` : ""}
+    <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-ink-muted tracking-wide shrink-0" data-sigla-tecnico title={nomes || "Sem técnico definido"}>
+      {card.tecnicoNome && card.tecnicoAvatar
+        ? <AvatarTecnico nome={card.tecnicoNome} fotoUrl={card.tecnicoAvatar} size={16} title="" className="border-0 shadow-none" />
+        : card.tecnicoNome ? iniciais(card.tecnicoNome) : "—"}
+      {extra > 0 ? `+${extra}` : ""}
     </span>
   );
 }

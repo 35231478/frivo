@@ -614,7 +614,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
         )}
       </div>
 
-      {aba === "folha" || aba === "acesso" || aba === "documentos" ? null : somenteLeitura ? (
+      {/* As abas que salvam sozinhas (API própria) não têm o Cancelar / Salvar do cadastro */}
+      {aba === "folha" || aba === "acesso" || aba === "documentos" || aba === "admissao" ? null : somenteLeitura ? (
         <p data-somente-leitura className="text-right text-xs text-ink-muted pt-1">Somente leitura: requer a permissão Equipes › gerenciar.</p>
       ) : (
         <div className="flex items-center justify-end gap-3 pt-1">

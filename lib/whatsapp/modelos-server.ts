@@ -78,7 +78,7 @@ export async function excluirModelo(empresaId: string, id: string): Promise<bool
 /** O conteúdo do envio a partir do modelo escolhido na tela (ativo, da empresa e do número) e dos valores preenchidos */
 export async function conteudoDoModelo(empresaId: string, modeloId: string, valores: string[]): Promise<{ ok: true; conteudo: Conteudo } | { ok: false; status: number; erro: string }> {
   const m = await doNumero(empresaId, modeloId);
-  if (!m || !m.ativo) return { ok: false, status: 404, erro: "Modelo não encontrado (excluído ou desativado). Escolha outro." };
+  if (!m || !m.ativo) return { ok: false, status: 404, erro: "Modelo não encontrado (excluído ou inativo). Escolha outro." };
   const v = conferirValores(m.corpo, valores);
   if (!v.ok) return { ok: false, status: 400, erro: v.erro };
   return { ok: true, conteudo: { tipo: "modelo", nome: m.nome, idioma: m.idioma, variaveis: v.valores, textoExibido: preencher(m.corpo, v.valores) } };

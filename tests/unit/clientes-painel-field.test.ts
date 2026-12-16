@@ -21,7 +21,7 @@ describe("cliente por cima da lista (como no Field)", () => {
       expect(existsSync(`${D}/${f}`), f).toBe(true);
     }
     expect(fonte(`${D}/layout.tsx`)).toMatch(/data-lista-sob-painel/);
-    expect(fonte(`${D}/@camada/[id]/page.tsx`)).toMatch(/<div inert aria-hidden data-lista-sob-cliente>/);
+    expect(fonte(`${D}/@camada/[id]/page.tsx`)).toMatch(/<div inert aria-hidden className="print:hidden" data-lista-sob-cliente>/);
     // a ficha sempre no painel (aberta pela lista ou por link); o X volta à lista de clientes
     expect(fonte(`${D}/[id]/page.tsx`)).toMatch(/<PainelSobreLista titulo=\{[^}]+\} rotaLista=\{ROTA_LISTA_CLIENTES\}><ClienteForm consulta/);
   });
@@ -35,10 +35,12 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(destinoDoX("/clientes", "/ordens")).toBe("/clientes");
   });
 
-  it("topo: Atualizado, Exportar, Arquivar (sem apagar) e o X dentro do painel", () => {
+  it("topo: Atualizado, Imprimir, Arquivar (sem apagar) e o X dentro do painel", () => {
     const cab = fonte("components/clientes/cabecalho-cliente.tsx");
     expect(cab).toMatch(/Atualizado \{formatarData\(atualizadoEm, "dd\/MM\/yyyy HH:mm"\)\}/);
     expect(cab).toMatch(/onClick=\{\(\) => window\.print\(\)\}[^>]*data-exportar-cliente/);
+    // IN-17: a ficha imprime ("Exportar" na lista baixa xlsx)
+    expect(cab).toMatch(/<Printer [^>]*\/> Imprimir/);
     expect(cab).toMatch(/onClick=\{painel\.fechar\}[^>]*data-fechar-cliente/);
     const form = fonte("components/forms/cliente-form.tsx");
     expect(form).toMatch(/rotuloInativar="Arquivar" rotuloReativar="Desarquivar"/);
