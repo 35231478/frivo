@@ -22,6 +22,7 @@ import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentua
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj } from "@/lib/utils";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { registroRt } from "@/lib/pmoc-rt-relatorio";
+import { linhasDosAmbientes, textoArea, textoBtuh, totaisDosAmbientes, type AmbienteDados } from "@/lib/pmoc-ambientes";
 
 /* ───────── o que entra ───────── */
 
@@ -89,6 +90,8 @@ export interface DadosDocumento {
   linksOs?: Record<string, string>;
   /** Antecedência do aviso do laudo (Configurações do PMOC) */
   diasAvisoLaudo?: number;
+  /** A relação dos ambientes climatizados do plano (ausente ou vazia = a seção não sai) */
+  ambientes?: AmbienteDados[];
   /** Texto técnico padrão da EMPRESA (usado quando o plano não tem o seu) */
   textoPadrao?: string | null;
   geradoEm: Date;
@@ -129,6 +132,18 @@ export interface CumprimentoDoc {
   pendencias: PendenciaDoc[];
 }
 export interface LinhaLaudoDoc { local: string; coleta: string; laboratorio: string; validade: string; resultado: string; situacao: string; observacao: string }
+export interface LinhaAmbienteDoc {
+  /** O nome e, na linha de baixo, o setor */
+  ambiente: string; equipamentos: string; capacidade: string;
+  /** Com "*" quando estimada */
+  area: string; fixos: string; flutuantes: string; carga: string;
+}
+export interface AmbientesDoc {
+  linhas: LinhaAmbienteDoc[];
+  total: { area: string; fixos: string; flutuantes: string };
+  /** Alguma área foi estimada (a nota sai) */
+  estimada: boolean;
+}
 export interface PlanejamentoDoc { tipo: string; equipamentos: number; atividades: string[]; formularios: { servico: string; nome: string; campos: string[] }[] }
 
 export interface ModeloDocumento {
@@ -156,6 +171,8 @@ export interface ModeloDocumento {
   resumoOcorrencias: string;
   /** O último laudo da qualidade do ar de cada local (vazio = sem a seção) */
   laudos: LinhaLaudoDoc[];
+  /** A relação dos ambientes climatizados (null = o plano não tem ambiente e a seção não sai) */
+  ambientes: AmbientesDoc | null;
   /** B4: planejado × executado (null = o plano ainda não gerou nenhuma OS) */
   cumprimento: CumprimentoDoc | null;
   geradoEm: string;
@@ -319,6 +336,33 @@ export function linhasDosLaudos(d: Pick<DadosDocumento, "laudos" | "diasAvisoLau
   });
 }
 
+/* ───────── os ambientes climatizados ───────── */
+
+const comAsterisco = (texto: string, estimada: boolean) => (estimada && texto !== "—" ? `${texto}*` : texto);
+const quantos = (n: number | null) => (n === null ? "—" : String(n));
+
+/** A tabela dos ambientes: os equipamentos do plano (os cobertos) que estão em cada um e os totais */
+export function montarAmbientes(ambientes: AmbienteDados[] | undefined, equipamentos: EquipamentoDoDocumento[]): AmbientesDoc | null {
+  if (!ambientes?.length) return null;
+  const linhas = linhasDosAmbientes(ambientes, equipamentos);
+  const t = totaisDosAmbientes(ambientes);
+  return {
+    linhas: linhas.map((a) => {
+      const fora = a.capacidade.naoSomados.length;
+      return {
+        ambiente: a.setor ? `${a.nome}\n${a.setor}` : a.nome,
+        // A capacidade que não deu para ler (vazia ou texto livre) fica fora da soma, e a linha diz quantas
+        equipamentos: a.equipamentos.join(", ") || "—",
+        capacidade: fora ? `${textoBtuh(a.capacidade.btuh)}\n${fora} não somado${fora === 1 ? "" : "s"}` : textoBtuh(a.capacidade.btuh),
+        area: comAsterisco(textoArea(a.areaM2), a.areaEstimada),
+        fixos: quantos(a.ocupantesFixos), flutuantes: quantos(a.ocupantesFlutuantes), carga: textoBtuh(a.cargaTermicaBtuh),
+      };
+    }),
+    total: { area: comAsterisco(textoArea(t.areaM2), t.areaEstimada), fixos: String(t.ocupantesFixos), flutuantes: String(t.ocupantesFlutuantes) },
+    estimada: t.areaEstimada,
+  };
+}
+
 /* ───────── o documento ───────── */
 
 export function montarDocumento(d: DadosDocumento): ModeloDocumento {
@@ -443,6 +487,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),
     cumprimento: montarCumprimento(d, (id) => nomesDoItem.get(id)?.tipoOsNome ?? "Serviço"),
     laudos: linhasDosLaudos(d),
+    ambientes: montarAmbientes(d.ambientes, ativos),
     geradoEm: dataBR(chaveDiaBR(d.geradoEm)),
     nomeArquivo: nomeArquivoDocumento(d.pmoc.nome),
   };
