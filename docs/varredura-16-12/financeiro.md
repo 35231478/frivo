@@ -73,14 +73,14 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 - Contas a pagar: filtro Situação é lista sem "Pago" nem "A vencer"; receber usa botões com todas.
 - Repetição de despesa: "Cobrar sempre no" e predefinições diferentes do modal "Repetir lançamento".
 - Migalhas: "Competencia" sem acento e "Notas-fiscais" (vêm do mapa de rótulos do cabeçalho, `components/layout/header.tsx`, que está com outra sessão).
-- Medições: selo "Pedido recebido" sem pedido de compra; "0 criadas, 6 ignoradas." em verde de sucesso; "Selecione um cliente." só no topo, fora da vista.
-- Despesas de campo: "Do meu bolso" x "Do bolso do colaborador"; "Reembolso – OS nº 1261 — …" (dois tipos de travessão e "OS nº" em vez de "OS-1261"); "a conta nasce incompleta".
-- Fornecedores (importação): "(mesmo id_sistema, CNPJ/CPF (ou nome, sem documento))"; "Serão gravados 1 novo(s) e 1 atualização(ões). As 1 linha(s) com erro…"; coluna "1 conta(s)". Receber/pagar: "0 registro(s) selecionado(s)".
-- Categorias: dica "Ex.: 3.01" no grupo de despesa (é número de receita); "Lançamentos automáticos" ao lado de "Despesas automáticas"; nota de "A classificar" diz que aparecem nos dois lados e não aparecem.
+- Medições: selo "Pedido recebido" sem pedido de compra; **PR** "0 criadas, 6 ignoradas." em verde de sucesso (#927); "Selecione um cliente." só no topo, fora da vista.
+- Despesas de campo: "Do meu bolso" x "Do bolso do colaborador"; "Reembolso – OS nº 1261 — …" (dois tipos de travessão e "OS nº" em vez de "OS-1261"; **não mexer**: o formato é decisão do dono, registrada em `lib/tecnico/despesas.ts`); "a conta nasce incompleta".
+- **PR** Fornecedores (importação): "(mesmo id_sistema, CNPJ/CPF (ou nome, sem documento))"; "Serão gravados 1 novo(s) e 1 atualização(ões). As 1 linha(s) com erro…"; coluna "1 conta(s)". Receber/pagar: "0 registro(s) selecionado(s)" (#922).
+- Categorias: **PR** dica "Ex.: 3.01" no grupo de despesa (é número de receita) e "Lançamentos automáticos" ao lado de "Despesas automáticas" (#928); nota de "A classificar" diz que aparecem nos dois lados e não aparecem.
 - Custo de pessoal: ajuda de ~700 caracteres com aviso legal repetido em Modelos de encargos; diálogo de inativar com "Tem certeza? … Antes de confirmar, saiba que: Não está em uso em nenhum registro."; cabeçalho "NÚMERO DA LINHA" na importação.
-- Contas financeiras: "Excluir bloqueado: 2 extratos do banco foram importados nela" (foi 1 arquivo com 2 lançamentos), título do diálogo só "Confirmar"; "Conta principal" com Tipo vazio; linha "(Em branco)" sem explicação; valores com e sem "R$" na mesma coluna.
+- Contas financeiras: **PR** "Excluir bloqueado: 2 extratos do banco foram importados nela" (foi 1 arquivo com 2 lançamentos) e título do diálogo só "Confirmar" (#916: agora conta arquivos e o diálogo se chama "Não dá para excluir"); "Conta principal" com Tipo vazio; linha "(Em branco)" sem explicação; valores com e sem "R$" na mesma coluna.
 - Dados fiscais: "Dados salvos. Para cadastrar no emissor de NFS-e, falta o que aparece em cima, na situação."; subtítulo cita o fornecedor ("Emitente de NFS-e no PlugNotas").
-- Relatórios: "Voltar para Relatórios" x "Voltar aos relatórios" x "← Relatórios"; "Relação de lançamentos no caixa" abre a impressão do Extrato em outra aba sem filtros; Manutenções de contratos diz "com os filtros aplicados" sem filtro.
+- Relatórios: **PR** "Voltar para Relatórios" x "Voltar aos relatórios" x "← Relatórios" (#926); "Relação de lançamentos no caixa" abre a impressão do Extrato em outra aba sem filtros; **PR** Manutenções de contratos diz "com os filtros aplicados" sem filtro (#926).
 
 ## 6. Visual a 1366 px
 
@@ -107,12 +107,14 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 | Enter na busca de produto da medição (2.4) | #914 | mergeado |
 | Fornecedores: busca pelo CNPJ com pontuação (2.9) | #915 | mergeado |
 | Painel: regra única dos cards, links pelo filtro da lista, barras dos gráficos (1.6–1.8, 2.6) | #917 | aberto |
-| Relação de contas em tela cheia: menu Exportar por cima, Esc sai (2.5) | #921 | aberto |
-| Textos: plural escrito no lugar de "(s)" (seção 5) | #922 | aberto |
+| Relação de contas em tela cheia: menu Exportar por cima, Esc sai (2.5) | #921 | mergeado |
+| Textos: plural escrito no lugar de "(s)" (seção 5) | #922 | mergeado |
 | Relatórios: volta "← Relatórios" sem o link repetido; vazio de contratos sem citar filtro (seções 4 e 5) | #926 | aberto |
-| Teste instável da NFS-e (ordem dos números das notas da medição) | #923 | fechado: o #920, de outra sessão, faz o mesmo |
+| Teste instável da NFS-e (ordem dos números das notas da medição) | #923 | fechado: o #920, de outra sessão, faz o mesmo (mergeado) |
+| Medições: gerar o mês sem criar nada não aparece em verde (seção 5) | #927 | aberto |
+| Categorias: exemplo do número pelo tipo e "Receitas automáticas" (seção 5) | #928 | aberto |
 
-Em 16/12 a varredura parou duas vezes: primeiro pelo PMOC da Belma (cancelado depois) e depois pela relação dos ambientes climatizados do PMOC (#913, fora do Financeiro).
+Em 16/12 a varredura parou duas vezes: primeiro pelo PMOC da Belma (cancelado depois) e depois pela relação dos ambientes climatizados do PMOC (#913, fora do Financeiro, mergeado).
 
 ## Anotações do Edione (Financeiro, 16/12)
 
@@ -130,8 +132,8 @@ Em ordem de prioridade, um tema por PR, saindo da master:
 
 1. Cards de receber/pagar com parcial e renegociação (1.5; a linha a mais de 1.6 é a original RENEGOCIADO) e filtro de conta (1.9). Mexe no mesmo código do #917 (`lib/listas/filtros.ts` e as duas listas): começar depois que ele entrar.
 2. Pede decisão do Edione antes de mexer: pagamento sem conta e saldo inicial (1.1–1.4), histórico com valor da época (1.11), excluir em Contas a pagar (seção 3).
-3. Redundâncias (seção 4) e textos restantes (seção 5).
+3. Redundâncias (seção 4) e textos restantes (seção 5), os que não têm **PR**. Os da seção 5 que sobram são quase todos nomes da mesma situação em telas diferentes ("A vencer" x "Em aberto", "quitado" x "recebido/pago", "Pago parcial"): pedem uma decisão de vocabulário antes, para não trocar um termo por outro só em parte do sistema.
 
-Em 16/12 à noite o CI parou de rodar os testes em todos os PRs e na master: o Docker Hub recusa baixar a imagem `postgres:16` ("authentication required"). Proposta, aguardando decisão: usar `public.ecr.aws/docker/library/postgres:16` no `.github/workflows/ci.yml`.
+Em 16/12 à noite o CI parou de rodar os testes em todos os PRs e na master: o Docker Hub recusava baixar a imagem `postgres:16`. Resolvido na master por outra sessão (o Postgres do CI vem do espelho público da AWS); os PRs voltaram a passar depois de atualizados com a master.
 
 Dados de teste deixados em `frivo_qa` (banco local, não vai para produção): lançamentos "QA-B …", contas "Caixa QA-B" e "QA Conta Itau Ed", medições MED-1 a MED-14, 4 despesas de campo, fornecedores e centro de custo "QA …", modelo de encargos "QA Modelo PJ Ed", colaborador "QA Novo Colab", novembro/2026 fechado.
