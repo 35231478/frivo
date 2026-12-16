@@ -33,6 +33,20 @@ const TELAS = {
   "categorias-financeiras": "/financeiro/categorias",
   "centros-custo": "/financeiro/centros-custo",
   fornecedores: "/financeiro/fornecedores",
+  // Varredura geral de 16/12 (docs/varredura-16-12/financeiro.md): as telas que faltavam
+  painel: "/financeiro",
+  "despesas-campo": "/financeiro/despesas-campo",
+  medicoes: "/financeiro/medicoes",
+  "faturamento-contratos": "/financeiro/faturamento-contratos",
+  "notas-fiscais": "/financeiro/notas-fiscais",
+  fiscal: "/financeiro/fiscal",
+  "custo-pessoal": "/financeiro/custo-pessoal",
+  encargos: "/financeiro/custo-pessoal/encargos",
+  "receber-nova": "/financeiro/contas-receber/nova",
+  "pagar-nova": "/financeiro/contas-pagar/nova",
+  dre: "/financeiro/relatorios/dre",
+  inadimplentes: "/financeiro/relatorios/inadimplentes",
+  "visao-de-caixa": "/financeiro/relatorios/visao-de-caixa",
 };
 const [saida, filtro] = process.argv.slice(2);
 if (!saida) throw new Error("Diga o arquivo de saída.");
@@ -78,6 +92,11 @@ async function carregar(page, rota) {
 /** Clica e anota o que aconteceu */
 async function clicarEAnotar(page, ctx, alvo) {
   const antes = page.url();
+  // Varredura de 16/12: o que quebrou por trás do clique (resposta 4xx/5xx da API, erro no navegador)
+  const falhas = [];
+  const naResposta = (r) => { if (r.status() >= 400 && r.url().startsWith(URL_BASE)) falhas.push(`${r.status()} ${r.request().method()} ${r.url().replace(URL_BASE, "").slice(0, 80)}`); };
+  const noErro = (e) => falhas.push(`erro: ${String(e.message).slice(0, 100)}`);
+  page.on("response", naResposta); page.on("pageerror", noErro);
   const abertosAntes = await page.evaluate(ABERTOS);
   const baixou = page.waitForEvent("download", { timeout: 4000 }).then((d) => d.suggestedFilename()).catch(() => null);
   const aba = ctx.waitForEvent("page", { timeout: 4000 }).then(async (p) => { await p.waitForLoadState("load").catch(() => {}); return p.url(); }).catch(() => null);
@@ -87,7 +106,8 @@ async function clicarEAnotar(page, ctx, alvo) {
   const [arquivo, novaAba] = await Promise.all([baixou, aba]);
   const depois = page.url();
   const abertos = (await page.evaluate(ABERTOS)).filter((a) => !abertosAntes.includes(a));
-  return { erro, url: depois !== antes ? depois.replace(URL_BASE, "") : null, abriu: abertos, arquivo, novaAba: novaAba?.replace(URL_BASE, "") ?? null };
+  page.off("response", naResposta); page.off("pageerror", noErro);
+  return { ...(falhas.length ? { falhas } : {}), erro, url: depois !== antes ? depois.replace(URL_BASE, "") : null, abriu: abertos, arquivo, novaAba: novaAba?.replace(URL_BASE, "") ?? null };
 }
 
 const browser = await chromium.launch();
