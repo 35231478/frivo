@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Atendimento" };
 const MODULO_ATENDIMENTO = "whatsapp";
 
 const AJUDA = "As conversas do WhatsApp da empresa. Cada uma tem um atendente por vez: só ele responde. "
-  + "Quem responde uma conversa sem atendente passa a ser o atendente dela. Atualiza sozinha enquanto a tela está aberta.";
+  + "Quem responde uma conversa sem atendente vira o atendente dela. Atualiza sozinha com a tela aberta.";
 
 /**
  * ATENDIMENTO WHATSAPP — a tela de quem atende o WhatsApp da empresa (3 colunas). O middleware confere o perfil; o
