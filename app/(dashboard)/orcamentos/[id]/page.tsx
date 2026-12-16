@@ -157,11 +157,11 @@ export default async function OrcamentoDetalhePage({
         <section className="card-padded" data-dados-orcamento>
           <h3 className="card-title mb-4">Dados do orçamento</h3>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
-            <Campo rotulo="Identificador"><span className="font-mono">{orcamento.codigo}</span></Campo>
+            <Campo rotulo="Código"><span className="font-mono">{orcamento.codigo}</span></Campo>
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
             <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} /></Campo>
-            <Campo rotulo="Data de expiração">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>
-            <Campo rotulo="Modelo">{LABELS_TIPO_ORCAMENTO[orcamento.tipo]}</Campo>
+            <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>
+            <Campo rotulo="Tipo">{LABELS_TIPO_ORCAMENTO[orcamento.tipo]}</Campo>
             <Campo rotulo="Criado por">{orcamento.criadoPor.nome} · {formatarData(orcamento.criadoEm)}</Campo>
             <div className="sm:col-span-2">
               <Campo rotulo="Marcadores">
@@ -244,13 +244,13 @@ export default async function OrcamentoDetalhePage({
               <ContratanteOrcamento orcamentoId={orcamento.id} clienteId={orcamento.clienteId} podeEditar={podeEditarMarcas}
                 inicial={orcamento.contratante ? { id: orcamento.contratante.id, nome: orcamento.contratante.nomeFantasia || orcamento.contratante.nome } : null} />
             </Campo>
-            <Campo rotulo="Localização">
+            <Campo rotulo="Local">
               {orcamento.unidade ? (
                 <span className="block rounded-lg bg-surface-alt px-3 py-2">
                   <span className="block font-semibold text-ink">{orcamento.unidade.nome}</span>
                   {enderecoDaUnidade(orcamento.unidade) && <span className="block text-ink-muted">{enderecoDaUnidade(orcamento.unidade)}</span>}
                 </span>
-              ) : <span className="text-ink-muted">Sem localização</span>}
+              ) : <span className="text-ink-muted">Sem local</span>}
             </Campo>
             <Campo rotulo="Moeda">Real (R$)</Campo>
             {/* R5: a OS (a vistoria) de onde o orçamento nasceu */}

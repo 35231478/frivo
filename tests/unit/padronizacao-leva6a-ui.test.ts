@@ -158,6 +158,9 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
       for (const id of ["status", "frequencia", "cliente", "vigencia", "valor", "cancelados"]) expect($(`[data-cartao-filtro='${id}']`), id).toBeTruthy();
       expect([...document.querySelectorAll("[data-cartao-filtro='status'] option")].map((o) => (o as HTMLOptionElement).value))
         .toEqual(["", "ATIVOS", "ATIVO", "AGUARDANDO_ASSINATURA", "SUSPENSO", "EM_RENOVACAO", "ENCERRADO", "CANCELADO", "VENCENDO", "VENCIDO"]);
+      // CO-20: a frequência oferece só o que o formulário do contrato aceita (sem Semanal e Quinzenal)
+      expect([...document.querySelectorAll("[data-cartao-filtro='frequencia'] option")].map((o) => (o as HTMLOptionElement).value))
+        .toEqual(["", "MENSAL", "BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"]);
       // tirar a etiqueta tira o filtro da URL (e só ele)
       nav.replace.mockClear();
       await clicar($("[data-tirar-etiqueta='status']"));
@@ -166,7 +169,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     } finally { PARAMS.valor = ""; }
   });
 
-  it("item 4: os cartões do alto (Encerrados, Vencidos, Próximos do término, Ativos, Todos) com quantidade e R$; o clique liga o status", async () => {
+  it("item 4: os cartões do alto (Encerrados, Vencidos, Vencendo, Ativos, Todos) com quantidade e R$; o clique liga o status", async () => {
     await abrirLista(permissoesTotais());
     expect($$("[data-card]").map((c) => c.getAttribute("data-card"))).toEqual(["encerrados", "vencidos", "vencendo", "ativos", "todos"]);
     const ativos = $("[data-card='ativos']")!;
@@ -201,8 +204,8 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
   it("a instrução da tela fica no ⓘ do título, não num parágrafo acima da lista", async () => {
     await abrirLista(permissoesTotais());
     const ajuda = dica("Contratos");
-    expect(ajuda).toContain("o valor é o de CADA cobrança");
-    expect(ajuda).toContain("Reajustes a aplicar");
+    expect(ajuda).toContain("O valor é o de cada cobrança");
+    // CO-12: a ajuda ficou curta; os Reajustes a aplicar estão no Mais ações
     expect($("h1")!.textContent).toContain("Contratos");
   });
 
@@ -284,7 +287,7 @@ describe("Leva 6A — /contratos/reajustes: a decisão é de quem edita contrato
     expect($("[data-aplicar='ct1']")).toBeNull();
     expect($("[data-adiar='ct1']")).toBeNull();
     expect($("[data-dispensar='ct1']")).toBeNull();
-    expect(txt($("[data-sem-permissao='ct1']"))).toBe("Quem cuida de contratos decide");
+    expect(txt($("[data-sem-permissao='ct1']"))).toBe("Só quem edita contratos decide");
     // continua sendo informação útil: o de-para do valor segue na linha
     expect(txt($("[data-valor-novo]"))).toContain("1.260");
   });

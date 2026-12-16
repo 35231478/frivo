@@ -11,7 +11,7 @@ import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
+import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { cn, formatarData, formatarMoeda, LABELS_PERIODICIDADE } from "@/lib/utils";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
@@ -60,7 +60,7 @@ const STATUS_ATIVOS = "ATIVOS";
 
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
 // Os dias de aviso da empresa aparecem no atalho "Vencendo" do resumo (resumo.diasAviso); aqui o texto é fixo
-const AJUDA = "Contratos de manutenção: o valor é o de CADA cobrança, e o valor por ano segue a frequência. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o contrato ativo com o fim da vigência já passado: ele continua ativo e não encerra sozinho. Os cartões do alto contam e somam (por mês) cada situação da empresa inteira e filtram a lista com um clique. No Término, quanto falta para o fim (em amarelo nos dias de aviso da empresa) e a barra de Progresso da vigência; o Próximo vencimento é a cobrança em aberto mais antiga. A renovação é pelo botão Renovar do contrato. O reajuste anual é decidido em Contratos › Reajustes a aplicar.";
+const AJUDA = "O valor é o de cada cobrança. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o ativo com a vigência já passada: continua ativo e não encerra sozinho. Os cartões do alto filtram a lista.";
 
 export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, resumo, opcoesClientes, hoje: hojeProp }: {
   contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
@@ -119,7 +119,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       dica: "Contratos ativos com o fim da vigência já passado: continuam ativos até alguém renovar ou encerrar.",
     },
     {
-      id: "vencendo", rotulo: "Próximos do término (R$/mês)", v: c.vencendo.v, q: c.vencendo.q, cor: c.vencendo.q > 0 ? "text-atencao-texto" : "text-ink",
+      id: "vencendo", rotulo: "Vencendo (R$/mês)", v: c.vencendo.v, q: c.vencendo.q, cor: c.vencendo.q > 0 ? "text-atencao-texto" : "text-ink",
       dica: `Contratos ativos que terminam nos próximos ${resumo.diasAviso} dias (os dias de aviso da empresa, em Configurações).`,
     },
     {
@@ -176,7 +176,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
                 <p className="text-xs text-ink-muted">{LABELS_PERIODICIDADE[ct.periodicidade] ?? ct.periodicidade} · {ct.dataFim ? `até ${formatarData(ct.dataFim)}` : "indeterminado"}{ct.proximoVencimento ? ` · vence ${formatarData(ct.proximoVencimento.data)}` : ""}</p>
                 <div className="mt-1.5 flex items-center gap-2">
                   {ct.vencido ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-atrasado-claro text-atrasado-texto">Vencido</span>
-                    : ct.vencendo ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-atencao-claro text-atencao-texto">Vence em breve</span>
+                    : ct.vencendo ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-atencao-claro text-atencao-texto">Vencendo</span>
                     : <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full", COR_STATUS[ct.status])}>{LABELS_STATUS[ct.status] ?? ct.status}</span>}
                   <span className="ml-auto text-sm font-semibold text-ink">{formatarMoeda(ct.valorMensal)}<span className="text-xs font-normal text-ink-muted">{passoCobranca(ct.periodicidade) > 1 ? ` · ${textoFrequencia(passoCobranca(ct.periodicidade))}` : "/mês"}</span></span>
                 </div>
@@ -240,7 +240,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               status: ct.vencido
                 ? <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-atrasado-claro text-atrasado-texto whitespace-nowrap">Vencido</span>
                 : ct.vencendo
-                ? <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-atencao-claro text-atencao-texto whitespace-nowrap">Vence em breve</span>
+                ? <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-atencao-claro text-atencao-texto whitespace-nowrap">Vencendo</span>
                 : <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap", COR_STATUS[ct.status])}>{LABELS_STATUS[ct.status] ?? ct.status}</span>,
               proximaOs: ct.proximaOs
                 ? <Link href={`/ordens/${ct.proximaOs.id}`} className="text-xs text-primary-600 hover:underline">{ct.proximaOs.numero}{ct.proximaOs.previsaoConclusao ? ` · ${formatarData(ct.proximaOs.previsaoConclusao)}` : ""}</Link>
@@ -329,7 +329,8 @@ function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
   get: (k: string) => string; navegar: (m: Record<string, string | null>) => void; diasAviso: number; opcoesClientes: OpcaoBusca[];
 }): FiltroDef[] {
   const status = OPCOES_STATUS(diasAviso);
-  const frequencias = Object.entries(LABELS_PERIODICIDADE).map(([value, label]) => ({ value, label }));
+  // CO-20: as mesmas frequências que o formulário do contrato aceita (Semanal e Quinzenal não existem lá)
+  const frequencias = PERIODICIDADES_COBRANCA.map((value) => ({ value, label: LABELS_PERIODICIDADE[value] ?? value }));
   const rotuloDe = (ops: { value: string; label: string }[], v: string) => ops.find((o) => o.value === v)?.label ?? v;
   const largo = "w-full max-w-none";
   const reais = (v: string) => formatarMoeda(Number(v));
