@@ -7671,6 +7671,7 @@ model Pmoc {
   historico          PmocHistorico[]
   avisos             PmocAviso[]
   ocorrencias        PmocOcorrencia[]
+  ambientes          PmocAmbiente[]
 
   /// Anotações 01/12 (D): a ART do cadastro único (artNumero e o arquivo acima viram espelho/legado)
   artId String? @map("art_id")
@@ -8137,6 +8138,33 @@ model PmocEquipamento {
   @@unique([pmocId, equipamentoId])
   @@index([equipamentoId])
   @@map("pmoc_equipamentos")
+}
+
+/// PMOC — a relação dos ambientes climatizados do plano (Portaria GM/MS 3.523/1998, anexo I, item 4). O ambiente
+/// encontra os equipamentos do plano pelo par setor + localização do cadastro (lib/pmoc-ambientes); a capacidade
+/// instalada é a soma deles, calculada na hora (não é gravada). Setor vazio é "" (a chave única não aceita NULL igual).
+model PmocAmbiente {
+  id                  String   @id @default(cuid())
+  empresaId           String   @map("empresa_id")
+  pmocId              String   @map("pmoc_id")
+  nome                String
+  setor               String   @default("")
+  areaM2              Decimal? @map("area_m2") @db.Decimal(10, 2)
+  /// A área foi estimada (sai com asterisco no documento)
+  areaEstimada        Boolean  @default(false) @map("area_estimada")
+  ocupantesFixos      Int?     @map("ocupantes_fixos")
+  ocupantesFlutuantes Int?     @map("ocupantes_flutuantes")
+  /// O tipo de atividade exercida no ambiente
+  atividade           String?
+  cargaTermicaBtuh    Int?     @map("carga_termica_btuh")
+  criadoEm            DateTime @default(now()) @map("criado_em")
+  atualizadoEm        DateTime @updatedAt @map("atualizado_em")
+
+  pmoc Pmoc @relation(fields: [pmocId], references: [id], onDelete: Cascade)
+
+  @@unique([pmocId, setor, nome])
+  @@index([empresaId])
+  @@map("pmoc_ambientes")
 }
 
 // ─────────────────────────────────────────────

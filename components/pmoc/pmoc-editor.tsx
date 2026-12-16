@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
-  ChevronLeft, Save, Loader2, AlertTriangle, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX,
+  ChevronLeft, Save, Loader2, AlertTriangle, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen,
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
@@ -40,7 +40,8 @@ import { PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
-import { DESCRICAO_PADRAO_PMOC, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
+import { PmocAmbientes } from "@/components/pmoc/pmoc-ambientes";
+import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 
@@ -67,13 +68,13 @@ export interface PmocDados {
   contrato?: { id: string; numero: string } | null;
 }
 
-type Aba = "identificacao" | "equipamentos" | "cronograma" | "ocorrencias" | "historico";
+type Aba = "identificacao" | "equipamentos" | "ambientes" | "cronograma" | "ocorrencias" | "historico";
 const ABAS = [
-  ["identificacao", "Identificação", ClipboardList], ["equipamentos", "Equipamentos AVAC", Thermometer], ["cronograma", "Cronograma", CalendarRange],
-  ["ocorrencias", "Ocorrências", AlertOctagon], ["historico", "Histórico", History],
+  ["identificacao", "Identificação", ClipboardList], ["equipamentos", "Equipamentos AVAC", Thermometer], ["ambientes", "Ambientes", DoorOpen],
+  ["cronograma", "Cronograma", CalendarRange], ["ocorrencias", "Ocorrências", AlertOctagon], ["historico", "Histórico", History],
 ] as const;
 // As abas que só existem com o plano salvo
-const SO_SALVO: Aba[] = ["equipamentos", "cronograma", "ocorrencias", "historico"];
+const SO_SALVO: Aba[] = ["equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"];
 /** Os campos do formulário da aba Identificação (o erro deles abre a aba) */
 const CAMPOS_IDENTIFICACAO = new Set(["nome", "clienteId", "unidadeId", "dataInicio", "dataExpiracao", "responsavelTecnicoId", "rtNome", "rtCrea", "artNumero", "artArquivo", "descricao", "executorPadrao", "contratoId"]);
 const RT_MANUAL = "Digitar manualmente";
@@ -265,6 +266,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const [historicoVersao, setHistoricoVersao] = useState(0);
   // Ocorrências: o número da aba acompanha o que a aba faz, e cada mudança dela entra no histórico
   const [pendentes, setPendentes] = useState(ocorrenciasPendentes ?? 0);
+  // A relação dos ambientes conta só os equipamentos que o plano cobre (ativos e do mesmo cliente), como no documento
+  const equipamentosDosAmbientes = useMemo(
+    () => (pmoc?.equipamentos ?? []).map(({ equipamento: e }) => e).filter((e) => cobertoPeloPlano({ ativo: e.ativo, unidade: e.unidade ?? null }, pmoc!.clienteId)),
+    [pmoc?.equipamentos, pmoc?.clienteId],
+  );
   const equipamentosDoPlano = useMemo(
     () => (pmoc?.equipamentos ?? []).map(({ equipamento: e }) => ({ id: e.id, rotulo: [e.patrimonio, rotuloEquip(e)].filter(Boolean).join(" · ") })),
     [pmoc?.equipamentos],
@@ -622,6 +628,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       {/* ── Equipamentos AVAC ── */}
       {aba === "equipamentos" && pmoc && (
         <EquipamentosPmoc pmoc={pmoc} somenteLeitura={somenteLeitura} onAtualizar={(d) => setPmoc(serializar(d))} onErro={setErro} />
+      )}
+
+      {/* ── Ambientes: a relação dos ambientes climatizados (entra no documento) ── */}
+      {aba === "ambientes" && pmoc && (
+        <PmocAmbientes pmocId={pmoc.id} equipamentos={equipamentosDosAmbientes} somenteLeitura={somenteLeitura} />
       )}
 
       {/* ── Cronograma (Etapa 2): relê ao mudar o status, a validade ou os equipamentos do plano ── */}
