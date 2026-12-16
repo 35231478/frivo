@@ -114,7 +114,7 @@ describe("o cabeçalho: a ação principal e o menu 'Mais'", () => {
     await abrir(PROJETO(), montarPermissoes({ projetos: ["visualizar", "editar"] }));
     expect(await itensDoMais()).not.toContain("inativar");
     await abrir(PROJETO({ ativo: false }), montarPermissoes({ projetos: ["visualizar", "editar"] }));
-    expect($("[data-selo-inativo]")).toBeTruthy();
+    expect($("[data-selo-inativo]")?.textContent).toBe("Inativa"); // a obra
     expect($("[data-acao-principal]")).toBeNull();
     expect($("[data-inativar-registro='reativar']")).toBeTruthy();
   });

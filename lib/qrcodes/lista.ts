@@ -53,9 +53,9 @@ export function paraLinhaQr(q: RegistroQr): LinhaQr {
 }
 
 export const FILTROS_STATUS_QR = [
-  { valor: "", rotulo: "Status: ativos e inativos" },
-  { valor: "ativo", rotulo: "Ativos" },
-  { valor: "inativo", rotulo: "Inativos" },
+  { valor: "", rotulo: "Status: ativas e inativas" },
+  { valor: "ativo", rotulo: "Ativas" },
+  { valor: "inativo", rotulo: "Inativas" },
   { valor: "cancelado", rotulo: "Canceladas" },
 ] as const;
 
