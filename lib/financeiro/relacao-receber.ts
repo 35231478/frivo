@@ -5,6 +5,7 @@
  *  - o TEXTO que a fonte padrão do PDF escreve (WinAnsi) e o corte do que não cabe na coluna: o PDF da Relação usa.
  */
 import { DIAS_SEM_AVISO, AVISO_PENDENTE } from "@/lib/financeiro-status";
+import { BOLETO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { ROTULO_CARD_RECEBER, ROTULO_ORIGEM_FILTRO, ROTULO_SITUACAO_FILTRO, contasDoFiltro, type OrigemFiltro } from "@/lib/financeiro/lista-receber";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -71,6 +72,7 @@ export function textoDoFiltroReceber(sp: SP, periodoRotulo: string, nomes: Nomes
   const venc = faixaDatas(sp.vencDe, sp.vencAte);
   if (venc) out.push(`Vencimento (de/até): ${venc}`);
   if (sp.aviso === AVISO_PENDENTE) out.push(`Aviso ao cliente: vencidas há mais de ${DIAS_SEM_AVISO} dias, sem aviso`);
+  if (sp.boleto === BOLETO_PROBLEMA) out.push("Boleto: com problema");
   if ((sp.cancelados === "1" || sp.inativos === "1") && !situacoes.includes("CANCELADO")) out.push("Com as canceladas");
   return out;
 }

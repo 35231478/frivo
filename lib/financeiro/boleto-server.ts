@@ -6,9 +6,9 @@
  */
 import { prisma } from "@/lib/prisma";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
-import { emitirBoletoInter, carregarConfigInter, alterarVencimentoBoletoInter, consultarBoletoInter, cancelarBoletoInter, type BoletoEmitido } from "@/lib/inter-api";
-import { codigosDaConsulta, faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
-import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
+import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
+import { adaptadorDoBoleto, bancoDeEmissao } from "@/lib/bancos";
+import type { AdaptadorBanco, BoletoEmitido, CodigosBoleto } from "@/lib/bancos/tipos";
 import { statusReceberPeloVencimento } from "@/lib/financeiro-server";
 import { enviarBoleto, type ResultadoEmail } from "@/lib/email";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
@@ -16,22 +16,14 @@ import { formatarData } from "@/lib/utils";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { camposDoConjunto, mensagemBoletoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { ENCARGOS_FABRICA, encargosDaEmissao, type Encargos } from "@/lib/financeiro/boleto-encargos";
+import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 
 export class ErroBoleto extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
 
-/** Por que a conta NÃO pode receber boleto (null = pode). Mesmas regras de sempre da rota. */
-export function motivoSemBoleto(c: { status: string; boletoId?: string | null; boletoStatus?: string | null }): string | null {
-  // F5: previsão não é cobrança — boleto só depois que a medição for aprovada e a conta liberada
-  if (c.status === "PREVISTO") return "Esta conta ainda é uma PREVISÃO do contrato. Gere e aprove a medição do mês (a previsão vira a cobrança) antes de emitir o boleto.";
-  if (c.status === "RECEBIDO" || c.status === "CANCELADO") return "Conta recebida/cancelada não emite boleto.";
-  if (c.status === "PERDA") return "Conta em perda: reverta a perda antes de cobrar.";
-  if (c.status === "RENEGOCIADO") return "Conta renegociada: cobre pelas contas novas da renegociação.";
-  if (c.status === "PARCELADO") return "Conta parcelada: emita o boleto em cada parcela.";
-  if (c.boletoId && (c.boletoStatus === "EMITIDO" || c.boletoStatus === "PAGO")) return "Já existe um boleto emitido para esta conta.";
-  return null;
-}
+// A regra é pura (a tela do lote usa a mesma): lib/financeiro/boleto-motivo
+export { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 
 export interface OpcoesBoleto {
   /** Quem emitiu (null = a rotina automática) */
@@ -57,11 +49,10 @@ export async function encargosDaEmpresa(empresaId: string): Promise<Encargos> {
  * função do e-mail confere a chave da empresa e a preferência do cliente). Erros: ErroBoleto.
  */
 export async function emitirBoletoDaConta(empresaId: string, contaId: string, o: OpcoesBoleto) {
-  const { ativo, config } = await carregarConfigInter(empresaId);
-  if (!ativo) throw new ErroBoleto("Integração com o Banco Inter não está configurada/ativa.");
-  // Certificado vencido: o banco recusaria a conexão com um erro técnico; aqui a causa e o caminho
-  const cert = situacaoDoCertificadoPem(config?.certificado);
-  if (cert?.vencido) throw new ErroBoleto(`O certificado do Banco Inter venceu em ${formatarData(cert.validoAte)}: envie o novo em Configurações › Banco Inter.`);
+  // O banco ligado da empresa (interface única, lib/bancos); desligado ou com certificado vencido: a causa de sempre
+  const banco = await bancoDeEmissao(empresaId);
+  const bloqueio = await banco.bloqueioDeEmissao(empresaId);
+  if (bloqueio) throw new ErroBoleto(bloqueio);
   // Multa e juros: os da empresa; outros valores só para quem pode mudar
   const enc = encargosDaEmissao(await encargosDaEmpresa(empresaId), { multaPercentual: o.multaPercentual, jurosPercentualMes: o.jurosPercentualMes }, o.podeMudarEncargos ?? false);
   if (!enc.ok) throw new ErroBoleto(enc.erro, enc.status);
@@ -85,7 +76,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
     const vencimento = (o.vencimento || (conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : "")) || chaveHojeBR(7);
     let boleto;
     try {
-      boleto = await emitirBoletoInter(empresaId, {
+      boleto = await banco.emitir(empresaId, {
         seuNumero: conta.numero.replace(/\D/g, "").slice(-15) || conta.id.slice(-15),
         // O que falta receber (baixa parcial já descontada); parcela = o valor dela
         valorNominal: saldoDaConta(conta),
@@ -112,10 +103,10 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
       throw new ErroBoleto((e as Error)?.message || "Erro ao emitir boleto.", 502);
     }
     noBanco.emitido = { boleto, vencimento };
-    const atualizada = await tx.contaReceber.update({ where: { id: contaId }, data: dadosDoBoletoEmitido(boleto, vencimento), select: SELECAO_EMITIDA });
+    const atualizada = await tx.contaReceber.update({ where: { id: contaId }, data: dadosDoBoletoEmitido(banco, boleto, vencimento), select: SELECAO_EMITIDA });
     await registrarEventoCR({
       empresaId, contaReceberId: contaId, tipo: "BOLETO_EMITIDO",
-      detalhe: `Banco Inter · vence ${formatarData(vencimento)}${o.usuarioId ? "" : " · pela rotina do contrato"}`, usuarioId: o.usuarioId,
+      detalhe: `${banco.nome} · vence ${formatarData(vencimento)}${o.usuarioId ? "" : " · pela rotina do contrato"}`, usuarioId: o.usuarioId,
     }, tx);
     return atualizada;
   }, { timeout: 45_000, maxWait: 45_000 });
@@ -123,7 +114,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
     // O banco emitiu e a gravação daqui falhou (tempo da transação, queda do banco de dados): o boleto não fica órfão
     const orfao = noBanco.emitido;
     if (!orfao) throw e;
-    emitida = await salvarOuCancelarOrfao(empresaId, contaId, orfao.boleto, orfao.vencimento, o.usuarioId, e);
+    emitida = await salvarOuCancelarOrfao(banco, empresaId, contaId, orfao.boleto, orfao.vencimento, o.usuarioId, e);
   }
 
   const email: ResultadoEmail = await enviarBoleto(contaId).catch((e) => ({ ok: false, erro: (e as Error)?.message ?? "Erro no envio." }));
@@ -131,7 +122,8 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
 }
 
 const SELECAO_EMITIDA = { id: true, boletoId: true, boletoNossoNumero: true, boletoCodigoBarras: true, boletoLinhaDigitavel: true, boletoPixCopiaECola: true, boletoEmitidoEm: true, boletoVencimento: true } as const;
-const dadosDoBoletoEmitido = (b: BoletoEmitido, vencimento: string) => ({
+const dadosDoBoletoEmitido = (banco: AdaptadorBanco, b: BoletoEmitido, vencimento: string) => ({
+  boletoBanco: banco.id,
   boletoId: b.codigoSolicitacao, boletoNossoNumero: b.nossoNumero, boletoCodigoBarras: b.codigoBarras, boletoLinhaDigitavel: b.linhaDigitavel,
   boletoPixCopiaECola: b.pixCopiaECola,
   boletoStatus: "EMITIDO" as const, boletoEmitidoEm: new Date(), boletoVencimento: new Date(vencimento),
@@ -142,22 +134,22 @@ const dadosDoBoletoEmitido = (b: BoletoEmitido, vencimento: string) => ({
  * transação (só se a conta continuar sem boleto). Não deu: cancela no banco, para o cliente não receber um
  * boleto que o sistema não conhece. Nem isso: a mensagem traz o código no banco para cancelar à mão.
  */
-async function salvarOuCancelarOrfao(empresaId: string, contaId: string, boleto: BoletoEmitido, vencimento: string, usuarioId: string | null, causa: unknown) {
+async function salvarOuCancelarOrfao(banco: AdaptadorBanco, empresaId: string, contaId: string, boleto: BoletoEmitido, vencimento: string, usuarioId: string | null, causa: unknown) {
   console.error("[boleto] o banco emitiu e a gravação falhou", { contaId, codigoSolicitacao: boleto.codigoSolicitacao, causa: (causa as Error)?.message });
   try {
     const r = await prisma.contaReceber.updateMany({
       where: { id: contaId, empresaId, OR: [{ boletoId: null }, { boletoStatus: { notIn: ["EMITIDO", "PAGO"] } }] },
-      data: dadosDoBoletoEmitido(boleto, vencimento),
+      data: dadosDoBoletoEmitido(banco, boleto, vencimento),
     });
     if (r.count === 1) {
-      await registrarEventoCR({ empresaId, contaReceberId: contaId, tipo: "BOLETO_EMITIDO", detalhe: `Banco Inter · vence ${formatarData(vencimento)}`, usuarioId }).catch(() => {});
+      await registrarEventoCR({ empresaId, contaReceberId: contaId, tipo: "BOLETO_EMITIDO", detalhe: `${banco.nome} · vence ${formatarData(vencimento)}`, usuarioId }).catch(() => {});
       return prisma.contaReceber.findUniqueOrThrow({ where: { id: contaId }, select: SELECAO_EMITIDA });
     }
   } catch { /* segue para cancelar no banco */ }
   try {
-    await cancelarBoletoInter(empresaId, boleto.codigoSolicitacao, "Falha ao gravar no sistema");
+    await banco.cancelar(empresaId, boleto.codigoSolicitacao, "Falha ao gravar no sistema");
   } catch {
-    throw new ErroBoleto(`O banco emitiu o boleto, mas o sistema não conseguiu gravar nem cancelar. Cancele no Internet Banking do Inter o boleto de código ${boleto.codigoSolicitacao} antes de emitir de novo.`, 500);
+    throw new ErroBoleto(`O banco emitiu o boleto, mas o sistema não conseguiu gravar nem cancelar. Cancele no Internet Banking do ${banco.id === "INTER" ? "Inter" : banco.nome} o boleto de código ${boleto.codigoSolicitacao} antes de emitir de novo.`, 500);
   }
   throw new ErroBoleto("O banco emitiu o boleto, mas o sistema não conseguiu gravar. O boleto foi cancelado no banco: emita de novo.", 500);
 }
@@ -187,13 +179,14 @@ export async function alterarVencimentoDoBoleto(empresaId: string, contaId: stri
     if (motivo) throw new ErroBoleto(motivo);
 
     try {
-      await alterarVencimentoBoletoInter(empresaId, conta.boletoId!, vencimento);
+      await adaptadorDoBoleto(conta.boletoBanco).alterarVencimento(empresaId, conta.boletoId!, vencimento);
     } catch (e) {
       throw new ErroBoleto((e as Error)?.message || "O banco recusou a alteração.", 502);
     }
     // Códigos novos (o vencimento entra no código de barras); banco sem resposta: ficam os de antes até a conferência
-    let codigos: ReturnType<typeof codigosDaConsulta> | null = null;
-    try { codigos = codigosDaConsulta(await consultarBoletoInter(empresaId, conta.boletoId!)); } catch { /* segue */ }
+    let codigos: CodigosBoleto | null = null;
+    const bancoDoBoleto = adaptadorDoBoleto(conta.boletoBanco);
+    try { codigos = bancoDoBoleto.ler(await bancoDoBoleto.consultar(empresaId, conta.boletoId!)).codigos; } catch { /* segue */ }
 
     const nova = new Date(`${vencimento}T00:00:00.000Z`);
     const antes = conta.boletoVencimento ?? conta.dataVencimento;

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
-import { cancelarBoletoInter } from "@/lib/inter-api";
+import { adaptadorDoBoleto } from "@/lib/bancos";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { alterarVencimentoDoBoleto, emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
 import { conferirBoletoDaConta } from "@/lib/financeiro/boleto-conferir-server";
@@ -71,7 +71,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (conta.boletoStatus === "CANCELADO" || conta.boletoStatus === "VENCIDO") return NextResponse.json({ erro: "Este boleto já não vale no banco." }, { status: 400 });
 
   try {
-    await cancelarBoletoInter(empresaId, conta.boletoId);
+    await adaptadorDoBoleto(conta.boletoBanco).cancelar(empresaId, conta.boletoId);
   } catch (e: any) {
     // O banco recusou: talvez já esteja pago, cancelado ou vencido lá. Confere e aplica o que o banco diz.
     const r = await conferirBoletoDaConta(empresaId, id);
@@ -80,6 +80,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: e?.message ?? "Erro ao cancelar boleto." }, { status: 502 });
   }
   await prisma.contaReceber.update({ where: { id }, data: { boletoStatus: "CANCELADO" } });
-  await registrarEventoCR({ empresaId, contaReceberId: id, tipo: "BOLETO_CANCELADO", detalhe: "Banco Inter", usuarioId: guard.session.user.id });
+  await registrarEventoCR({ empresaId, contaReceberId: id, tipo: "BOLETO_CANCELADO", detalhe: adaptadorDoBoleto(conta.boletoBanco).nome, usuarioId: guard.session.user.id });
   return NextResponse.json({ ok: true, boletoStatus: "CANCELADO" });
 }
