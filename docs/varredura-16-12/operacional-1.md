@@ -591,6 +591,96 @@ Telas abertas e clicadas: /ordens, uma OS, /ordens/nova, /ordens/etapas, /ativid
 - Os endereços /agenda, /pendencias-tecnicas, /arts/[id] e /veiculos/[id] não existem, e nenhuma tela leva a eles.
   O menu usa /calendario, /ocorrencias, a gaveta /arts?art= e /veiculos/[id]/editar.
 
+## Anotações abertas do Edione (lista de 16/12)
+
+Aqui está a situação de cada anotação da minha parte: itens 1 e 2 de "Hoje" e a seção "Operacional 1". Conferi cada uma na master de 16/12 e, quando a anotação era sobre a tela, também no navegador, com dados de teste locais.
+
+### Hoje (16/12)
+
+| Anotação | Situação |
+|---|---|
+| 1. /ordens/[id], card "Orçamento a fazer: prazo vencido" desconfigurado | Corrigido no #900. O card fica na coluna da direita da OS, com 384 px. Os botões dividiam a linha com o texto e o espremiam a uma palavra por linha: o card chegava a 1172 px de altura e agora tem 242 px. O texto "Pedido pelo técnico Fernanda Alves no app." também virou "Pedido no app por Fernanda Alves.". |
+| 2. Caixa de anotação lenta para abrir | Corrigido no #904. Medi de 35 a 38 s do clique até a caixa; agora são 35 ms. A caixa abre na hora e o print sai em paralelo. O print esperava 30 s por avatares escondidos que nunca carregam; agora espera no máximo 1,5 s. |
+
+### Operacional 1
+
+| Tela | Anotação | Situação |
+|---|---|---|
+| /ordens | Lista: coluna "Tipo de OS" | Já feito no #770. |
+| /ordens | Lista: foto do colaborador ou da equipe no lugar das iniciais | Foto do colaborador: já feito no #770, e aparece quando o colaborador tem foto. Equipe: o cadastro da equipe não tem foto, só cor, e a lista mostra a bolinha da cor com o nome. A foto da equipe pediria campo novo (SQL aditivo) e envio de imagem. Pendente de decisão. |
+| /ordens | Relatório: foto do técnico ou da equipe | Já feito no #770: o bloco "Quem atendeu" mostra a foto de cada um. |
+| /ordens | Relatório: foto tirada com o celular deitado na orientação certa, na tela e no PDF | Já feito. O app grava a foto já girada (`lib/imagem-cliente.ts`). O servidor aplica a orientação do EXIF na foto e na miniatura da tela (`lib/relatorio-os/foto-servir.ts`) e no PDF (#760). Se alguma ainda aparecer deitada, é preciso o número da OS: seria uma foto antiga gravada por outro caminho. |
+| /ordens | Sino: a notificação clicada continua como se não tivesse sido clicada (27/11) | Já feito no #770. Clicar marca o aviso como lido e o número cai na hora. O aviso fica apagado na lista até o dia seguinte ou até chegar um novo. |
+| /ordens | Tela da OS (OS-4469): profissionalizar, simplificar, clarificar | É o projeto "OS igual ao Field", de outra sessão, com passagem própria em `docs/os-field/passagem.md`. Não mexi. |
+| /ordens | Conferir materiais dentro da OS, e não num menu à parte | Ponto para o Edione (abaixo). Hoje existem as duas portas (OP M2). |
+| /calendario | A foto do colaborador não aparece em lugar nenhum | Corrigido no #906. Antes a foto aparecia só no balão e na lista do dia; agora aparece também no cartão do mês e da semana. |
+| /calendario | Não pode haver OS sem horário | Já feito no #770: agendar pela tela exige horário. Só as visitas geradas pelo PMOC e pela obra continuam "sem horário", e ficam em "A definir horário" no dia. |
+| /calendario | Está perdendo muito espaço | Pendente de decisão. Na vista do mês, a grade já ocupa a tela toda em 1366 px. Na semana, os cartões são os mesmos do mês: pequenos e com o nome do cliente cortado, e mais da metade da altura fica vazia. Proposta: na semana, um cartão maior, com o cliente inteiro, o local e a foto. A decisão de 11/12 diz que a Agenda fica como está, então é preciso confirmar com o Edione. |
+| /calendario | Conferir se todos os filtros funcionam | Conferido no navegador: Cliente, Tipo de OS, Número da OS, Localização, Técnico, Status e Prioridade filtram e gravam na URL. A opção "Cancelada" saiu do Status no #906, porque a OS cancelada nunca aparece na Agenda. No caminho apareceu um aviso de hidratação no console a cada abertura da Agenda, corrigido no #907. |
+| /conversas | Poder arrastar para alargar a coluna, com a fonte um pouco menor | Já feito no #770. Vale no computador, e a largura fica guardada. |
+| /conversas | Nome cortado mostra tudo ao passar o mouse | Já feito no #770. |
+| /equipamentos | Filtro de parados ou com atenção | Já feito no #770: filtro Situação e os atalhos Parados e Em atenção. |
+| /equipamentos | A aba de edição diz "Nenhuma ordem de serviço registrada" com atendimentos | Já feito no #770: a aba passou a contar também as OS das atividades; antes contava só a OS ligada direto ao equipamento. Essa aba repete a ficha (EQ M6, pendente). |
+| /equipamentos | QR Code gerado sozinho | Ponto para o Edione (abaixo). Não mexi. |
+| /equipamentos | A ART deveria ficar no PMOC e ir automaticamente para os locais | O #849 já faz o PMOC herdar o RT e a ART. O menu aprovado em 16/12 mantém ARTs. Ponto para o Edione (abaixo). |
+| /veiculos | Campo "Equipe" só aparece se o motorista tiver equipe, e não é editável | Já feito no #770. |
+| /veiculos | Link para o app do responsável pelo veículo inserir as fotos | Já feito no #770: botão "Pedir fotos ao responsável". |
+| /veiculos | Seguro em Contas a pagar, com aviso do vencimento | Só desenho, sem construir (proposta abaixo). |
+
+### Pontos para levar ao Edione
+
+1. **Anotações de 07/12 que conflitam com o menu aprovado em 16/12.** Vale o menu de 16/12, que mantém:
+   - **ARTs**: o Edione quer a ART dentro do PMOC; o #849 já herda o RT e a ART no PMOC;
+   - **Conferir cadastro**, em Configurações;
+   - **Conferir materiais**, em Relatórios: o Edione acha que a conferência deveria ser feita dentro da OS. Hoje existem as duas portas: o menu e o filtro "OS a conferir" da lista de OS (OP M2).
+2. **QR Code gerado sem pedir.** Com o módulo QR Codes ligado, o sistema gera o QR sozinho em três casos:
+   - no cadastro em campo pelo técnico, quando ele não leu uma etiqueta (`lib/execucao/cadastro-campo.ts`);
+   - no cadastro por foto, cujo botão diz "Salvar e gerar QR Code";
+   - na entrega da obra, para cada equipamento cadastrado (`lib/projetos/entrega-server.ts`).
+
+   O formulário de equipamento só gera o QR quando pedido. O QR gerado fica ligado ao equipamento sem etiqueta impressa, então o equipamento sai da lista "Sem QR" sem ter etiqueta de verdade. Decidir se os três casos continuam ou se passam a só oferecer o QR.
+3. **Foto da equipe**, para a lista de OS: o cadastro da equipe não tem campo de foto.
+4. **Agenda, vista da semana:** fazer um cartão maior, que contraria a decisão de 11/12 de deixar a Agenda como está.
+
+### Proposta: seguro do veículo (só desenho, não construído)
+
+**O que já existe (#770, varredura operacional, PR 6).**
+- O documento do veículo do tipo Seguro (também IPVA e CRLV) aceita valor e vencimento.
+- Com os dois preenchidos, ele gera **uma** conta a pagar.
+- O aviso sai em Pendências e no sino, `veiculoAvisoDias` dias antes; o padrão é 30.
+
+**O que falta para cobrir o seguro de verdade:**
+- **Parcelas:** hoje um documento gera uma conta só, e o seguro costuma ser pago em parcelas.
+- **Dados da apólice:** seguradora, número da apólice, corretor, vigência, valor total e franquia.
+- **Aviso da renovação**, ou seja, do fim da vigência, separado do vencimento de cada parcela.
+
+**Desenho**
+- **Modelo novo `VeiculoSeguro`**, com SQL aditivo e idempotente. Campos:
+  - `empresaId`, `veiculoId`;
+  - seguradora (opcional, do cadastro de fornecedores), apólice, corretor;
+  - início e fim da vigência;
+  - valor total, franquia, número de parcelas e primeiro vencimento;
+  - `documentoId`, para a apólice em PDF, que continua no documento do tipo Seguro;
+  - `ativo`.
+- **Ao salvar:** gera uma conta a pagar por parcela, pela numeração do Financeiro, com:
+  - categoria "Seguro de veículo";
+  - fornecedor igual à seguradora;
+  - o vínculo guardado sem FK, como o `contaPagarId` do documento faz hoje.
+
+  Alternativa: usar a recorrência de contas a pagar que já existe (`ContaPagarRecorrencia`, mensal e com N vezes). Avaliar com a sessão do Financeiro.
+- **Editar:** muda só as parcelas em aberto; as pagas ficam como estão. **Inativar o seguro:** cancela as parcelas em aberto, depois de uma confirmação que diz quantas são.
+- **Avisos:**
+  - cada parcela já aparece em Contas a pagar;
+  - a renovação avisa `veiculoAvisoDias` antes do fim da vigência, em Pendências e no sino, pelo mesmo caminho do documento hoje.
+- **Tela:** um bloco "Seguro" na ficha do veículo.
+  - Mostra a seguradora, a apólice, a vigência, as parcelas pagas sobre o total e o link para as contas.
+  - Ações: "Cadastrar seguro", "Editar" e "Renovar". Renovar copia os dados para uma vigência nova.
+- **Permissão:** cadastrar e editar com Veículos › Gerenciar. As contas nascem no Financeiro mesmo para quem não vê o Financeiro, como o documento faz hoje.
+- **Perguntas para o Edione:**
+  - também à vista, ou só parcelado;
+  - seguradora como fornecedor do cadastro;
+  - onde a franquia aparece, por exemplo num registro de sinistro.
+
 ## O que falta
 
 Pela ordem sugerida (um PR por tema, saindo da master):
@@ -611,3 +701,7 @@ Pela ordem sugerida (um PR por tema, saindo da master):
      Tirar quebra versões antigas do app que ainda chamem.
    - FR 8: dias de aviso do veículo sem tela (`/api/configuracoes/veiculos`) e a dica fixa em 30 dias.
    - Tiram algo que o usuário vê: OP M2, OP M3, OP M4, OP M12, editar pendência (OP M5), EQ M6, EQ M7, FR 4, FR 6, FR 15.
+5. Anotações abertas: as decisões estão em "Pontos para levar ao Edione" e o seguro está em "Proposta: seguro do veículo".
+   Fora do Operacional 1, para a sessão dessas telas: `components/config/formularios/construtor.tsx` e
+   `components/equipes/montador-equipes.tsx` usam o `DndContext` sem `id`, o mesmo aviso de hidratação que o #907
+   corrigiu na Agenda.
