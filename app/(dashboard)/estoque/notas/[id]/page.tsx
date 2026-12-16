@@ -50,6 +50,9 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   // (desligado, a nota entra no estoque sem conta, e quem gerencia o estoque lança)
   const financeiroLigado = await temModulo(u.empresaId, "financeiro");
   const financeiro = !financeiroLigado || pode(u.permissoes, "financeiro", "fluxoCaixa", u.role);
+  // A conta a pagar da nota lançada vira link só para quem abre o Contas a pagar (módulo ligado e Financeiro ›
+  // Visualizar, a mesma barreira da lista); os outros veem o número em texto (varredura 16/12, ES-06)
+  const veContasPagar = financeiroLigado && pode(u.permissoes, "financeiro", "visualizar", u.role);
   const lancada = nota.status === "LANCADA";
   // Conciliação com o pedido de compra: quem vê a nota vê a sugestão; confirmar/desvincular = Compras › gerenciar
   const compras = pode(u.permissoes, "compras", "gerenciar", u.role);
@@ -88,7 +91,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
       </div>
 
       {lancada ? (
-        <Resultado nota={nota} financeiroLigado={financeiroLigado} movs={await entradasDaNota(u.empresaId, nota.id)} avisos={await avisosDeCusto(u.empresaId, nota)}
+        <Resultado nota={nota} financeiroLigado={financeiroLigado} veContasPagar={veContasPagar} movs={await entradasDaNota(u.empresaId, nota.id)} avisos={await avisosDeCusto(u.empresaId, nota)}
           vinculos={vinculos} pedido={<PedidoDaNota notaId={nota.id} vinculos={vinculos} sugestoes={paraTela(conc?.sugestoes ?? [])} podeGerenciar={compras} />} />
       ) : gerencia ? (
         <ConciliacaoNota
@@ -230,7 +233,7 @@ async function avisosDeCusto(empresaId: string, nota: Nota) {
  * O pedido da nota só ganha a linha no cartão quando NÃO está no cartão Pedido de compra (o vinculado item a item já
  * aparece lá, com o link): sobra o pedido escolhido que não casou com nenhum item.
  */
-function Resultado({ nota, financeiroLigado, movs, avisos, vinculos, pedido }: { nota: Nota; financeiroLigado: boolean; movs: Awaited<ReturnType<typeof entradasDaNota>>; avisos: Awaited<ReturnType<typeof avisosDeCusto>>; vinculos: { pedidoId: string }[]; pedido: React.ReactNode }) {
+function Resultado({ nota, financeiroLigado, veContasPagar, movs, avisos, vinculos, pedido }: { nota: Nota; financeiroLigado: boolean; veContasPagar: boolean; movs: Awaited<ReturnType<typeof entradasDaNota>>; avisos: Awaited<ReturnType<typeof avisosDeCusto>>; vinculos: { pedidoId: string }[]; pedido: React.ReactNode }) {
   const convertidos = nota.itens.filter((i) => i.produto && (Number(i.fatorConversao) !== 1 || !mesmaUnidade(i.unidade, i.produto.unidade)));
   // fiscal da nota ≠ cadastro (o vazio já foi preenchido no lançamento; o que sobra é diferença — ficou o do cadastro)
   const divergenciasFiscais = nota.itens.flatMap((i) => {
@@ -308,7 +311,9 @@ function Resultado({ nota, financeiroLigado, movs, avisos, vinculos, pedido }: {
             {nota.contasPagar.map((c) => (
               <li key={c.id} className="px-4 py-2.5 flex justify-between gap-3" data-conta={c.numero}>
                 <div>
-                  <Link href={`/financeiro/contas-pagar/${c.id}`} className="font-medium text-ink hover:text-primary-600">{c.numero}</Link>
+                  {veContasPagar
+                    ? <Link href={`/financeiro/contas-pagar/${c.id}`} className="font-medium text-ink hover:text-primary-600" data-link-conta-pagar>{c.numero}</Link>
+                    : <span className="font-medium text-ink">{c.numero}</span>}
                   <p className="text-xs text-ink-muted">{c.descricao} · vence {c.dataVencimento ? diaBr(c.dataVencimento) : "—"}
                     {c.linhaDigitavel && <span className="ml-1 inline-flex items-center gap-0.5 text-primary-700" data-conta-boleto><Barcode className="w-3 h-3" /> boleto</span>}</p>
                 </div>

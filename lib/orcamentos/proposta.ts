@@ -106,7 +106,7 @@ export function quantidadesAlinhadas(qtds: readonly number[]): string[] {
 
 /** Valor em reais sem o "R$" (a coluna diz "(R$)"), sempre com 2 casas: alinha pela vírgula. */
 export const valorSemMoeda = (v: number) =>
-  (Number(v) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  (Math.abs(Number(v) || 0) < 0.005 ? 0 : Number(v)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // ───────────────────────── Item do documento ─────────────────────────
 

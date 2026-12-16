@@ -3,7 +3,7 @@ import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import {
   Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  Hash, UserPlus, Blocks, Rocket, DatabaseBackup, Percent, House, MessageCircle, Send,
+  Hash, UserPlus, Blocks, Rocket, DatabaseBackup, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -31,6 +31,8 @@ export interface ItemConfig {
   soAdmin?: boolean;
   /** Outras palavras que acham o cartão na busca (as opções de dentro da tela: "ISS", "marca d'água", "raio") */
   termos?: string[];
+  /** O cartão abre a PÁGINA do item (`href`), não a gaveta: telas que vieram do menu lateral em 16/12 */
+  pagina?: boolean;
 }
 
 /** Um bloco de cartões dentro do grupo. `titulo` vazio = sem título; `avancado` = fechado até "Mostrar avançado" */
@@ -62,6 +64,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // Mesma permissão dos Módulos: quem configura a empresa
           { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Rocket, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
           { id: "empresa", href: "/configuracoes", icone: Building2, label: "Dados da empresa", dica: "Razão social, CNPJ, endereço e logo", termos: ["CNPJ", "logo", "logomarca", "endereço", "dados bancários", "responsável técnico", "ART", "CNAE", "inscrição"] },
+          // 16/12: saiu do menu Comercial (certidões e documentos com validade); só com o módulo ligado
+          { id: "documentos-empresa", href: "/documentos-empresa", pagina: true, icone: FileBadge, label: "Documentos da empresa", dica: "Certidões e documentos da empresa com validade", termos: ["certidão", "CND", "alvará", "licitação", "vencimento"] },
           // Loja de Módulos: a EMPRESA liga e desliga o que usa (acima do RBAC do usuário).
           // Mexer exige "Configurações › Gerenciar" — a mesma de quem cuida dos perfis de acesso.
           { id: "modulos", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Blocks, label: "Módulos", dica: "O que esta empresa usa do Frivo: ligar e desligar módulos", termos: ["ligar", "desligar", "estoque", "frota", "PMOC", "QR"] },
@@ -124,12 +128,16 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // Retorno programado (09/12): dias de aviso antes da próxima manutenção e o texto da mensagem ao cliente.
           // A rota antiga é do módulo Retorno programado: desligado, o cartão some
           { id: "retornos", href: "/configuracoes/retornos", modulo: "configuracoes", icone: CalendarClock, label: "Retorno programado", dica: "Quando a próxima manutenção avisa em Pendências e a mensagem ao cliente", termos: ["próxima manutenção", "retorno", "aviso", "preventiva", "mensagem"] },
+          // 16/12: saiu do menu Frota; a permissão continua a da Frota (moduloDaRota) e some com a Frota desligada
+          { id: "checklists-veiculo", href: "/configuracoes/checklists-veiculo", pagina: true, icone: ClipboardCheck, label: "Checklists de veículo", dica: "Modelos de checklist que os colaboradores preenchem no veículo", termos: ["frota", "veículo", "checklist veículo", "inspeção"] },
         ],
       },
       {
         titulo: "Catálogo",
         itens: [
           { id: "tipos-equipamento", href: "/configuracoes/tipos-equipamento", icone: Thermometer, label: "Tipos de equipamento", dica: "Categorias de equipamento e formulários de cada tipo", termos: ["categoria", "formulário por tipo"] },
+          // 16/12: saiu do menu Equipamentos (A24/A30); a mesma permissão de antes (Equipamentos › Editar)
+          { id: "conferir-cadastro", href: "/equipamentos/conferir", pagina: true, modulo: "equipamentos", acao: "editar", icone: ClipboardCheck, label: "Conferir cadastro", dica: "O que o técnico alterou no cadastro em campo e modelos com tipos diferentes", termos: ["equipamento", "alterado em campo", "sugestão", "marca", "modelo"] },
           { id: "servicos", href: "/configuracoes/servicos", icone: Wrench, label: "Serviços", dica: "Serviços prestados, usados em OS e orçamentos", termos: ["serviço", "preço", "ISS por serviço"] },
           { id: "produtos", href: "/configuracoes/produtos", icone: Package, label: "Produtos", dica: "Peças e materiais usados nos serviços", termos: ["peça", "material"] },
           { id: "categorias-produto", href: "/configuracoes/categorias-produto", icone: Tags, label: "Categorias de produto", dica: "Grupos de produtos para listas, filtros e contagens", termos: ["grupo de produto"] },
@@ -196,6 +204,15 @@ export const secaoConfig = (id: SecaoConfigId) => SECOES_CONFIGURACOES.find((s) 
 export const ITENS_CONFIGURACOES: (ItemConfig & { aba: SecaoConfigId })[] = [
   ...SECOES_CONFIGURACOES.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.map((i) => ({ ...i, aba: s.id })))),
   ...ITENS_SEM_CARTAO,
+];
+
+/**
+ * As telas que têm cartão em Configurações mas abrem a própria página (o menu lateral acende Configurações nelas).
+ * /perfis-acesso é a página inteira dos Perfis de acesso, que também abrem na gaveta (cartão "perfis").
+ */
+export const ROTAS_PAGINA_CONFIG: string[] = [
+  ...SECOES_CONFIGURACOES.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.filter((i) => i.pagina).map((i) => i.href))),
+  "/perfis-acesso",
 ];
 
 export const itemConfig = (id: string | null | undefined) => ITENS_CONFIGURACOES.find((i) => i.id === id) ?? null;

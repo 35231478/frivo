@@ -128,7 +128,8 @@ describe.skipIf(!URL_PG)("lista de clientes (PostgreSQL real)", () => {
     const h = await lista("");
     const cartaoAlfa = h.slice(h.indexOf('data-cartao="cA"'), h.indexOf('data-cartao="cB"'));
     expect(cartaoAlfa).toContain("2 locais");
-    expect(cartaoAlfa).toContain('href="/ordens?clienteId=cA"');
+    // O número conta desde sempre: o link abre a lista em "todos" (varredura 16/12, IN-03)
+    expect(cartaoAlfa).toContain('href="/ordens?clienteId=cA&amp;periodo=todos"');
     // A coluna Locais saiu da vista padrão (como no Field) e volta pelo botão Colunas
     expect(readFileSync("app/(dashboard)/clientes/page.tsx", "utf8")).toMatch(/titulo: "Locais"[^}]*oculta: true/);
     expect(h).not.toContain(">Endereços<");

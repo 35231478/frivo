@@ -26,26 +26,23 @@ Estado da sessão BOLETOS (virada da Termofrio). O retrato do código e o plano 
 - SQL: `prisma/sql/2027-06-06_integracao_bancaria_aviso_registrado.sql` (uma coluna, aditivo, idempotente).
 - Saiu `components/config/inter-config-client.tsx` (a tela antiga) e os textos explicativos da tela.
 
+### PR 2 — Ciclo do boleto fechado
+
+- Interface única de banco: `lib/bancos/tipos.ts` (`AdaptadorBanco`), `lib/bancos/inter.ts` (envolve
+  `lib/inter-api.ts` sem mudar nada) e `lib/bancos/index.ts` (`bancoDeEmissao`, `adaptadorDoBoleto`). Emissão,
+  consulta, cancelamento, vencimento, PDF (conta, link, portal, e-mail, lote) e conferência vão ao banco do boleto.
+- `contas_receber.boleto_banco` (SQL `prisma/sql/2027-06-07_boleto_banco.sql`): a emissão grava; vazio = Inter.
+- Página pública `/boleto/<token>` (celular): valor, vencimento, Pix com QR e copia e cola, linha digitável,
+  PDF. O link do e-mail e do WhatsApp abre a página; o link antigo do PDF continua abrindo o PDF.
+- Janela do boleto: QR do Pix e "Copiar link"; segunda via (boleto vencido no banco ou cancelado) com data nova.
+- Ações em lote de Contas a receber: **Emitir boletos** (`/api/contas-receber/lote/boletos`, uma conta por vez
+  pelo `emitirBoletoDaConta`, motivo de cada uma de fora).
+- Boletos com problema (`lib/financeiro/boleto-problema.ts`): sem linha digitável há mais de 1 h, pago no banco
+  sem baixa, pago no banco e baixado à mão, vencido no banco com a conta em aberto. Filtro "Boleto › Com problema"
+  na lista, código de barras vermelho na linha e contagem no cartão do banco (leva à lista filtrada).
+- Conferência diária percorre todos os bancos ligados.
+
 ## Falta
-
-### PR 2 — Ciclo do boleto fechado (base: master depois do PR 1)
-
-1. Interface única `lib/bancos/tipos.ts` (`AdaptadorBanco`: testar, emitir, consultar, cancelar, alterarVencimento,
-   pdf, registrarAviso, situação da consulta e códigos) e `lib/bancos/inter.ts` envolvendo `lib/inter-api.ts`.
-   `contas_receber.boleto_banco` (VARCHAR, vazio = INTER): emissão grava; consulta, cancelamento, PDF, link,
-   portal, e-mail e conferência vão ao adaptador do banco do boleto. Trocar os `import ... from "@/lib/inter-api"`
-   de `boleto-server`, `boleto-conferir-server`, `lote-cobranca-server`, `email`, rotas de PDF e cancelamento.
-2. Emitir em lote: ação "Emitir boletos" nas marcadas de Contas a receber (`lib/financeiro/acoes-lote.ts`,
-   `lote-server.ts`), pelo `emitirBoletoDaConta`, com o motivo de cada uma de fora.
-3. Página pública `/boleto/[token]` (mobile): valor, vencimento, linha digitável com Copiar, QR do Pix (lib
-   `qrcode`, já no package.json) e copia e cola, botão do PDF (o PDF continua em `/api/publico/boleto/[token]`).
-   O e-mail (`link_boleto`) e o WhatsApp (`mensagemDoBoleto`) levam esse link. Liberar `/boleto` no middleware.
-4. QR do Pix também na janela do boleto (Contas a receber).
-5. Segunda via: boleto VENCIDO/CANCELADO no banco = "Emitir segunda via" com nova data (já permitido por
-   `motivoSemBoleto`; falta o botão e o texto); em aberto = "Editar vencimento" (existe).
-6. Boletos com problema: filtro em Contas a receber (emitido sem linha digitável há mais de 1 h; recusa na rotina;
-   pago no banco com conta já baixada à mão; conferência com erro) e contagem no cartão do banco.
-7. Conferência agendada por todos os bancos ligados (`conferirBoletosDeTodasEmpresas`).
 
 ### PR 3 — Itaú
 
