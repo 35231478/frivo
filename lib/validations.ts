@@ -174,10 +174,12 @@ export const clienteSchema = z.object({
   emailReceberOrcamentos: z.boolean().default(true),
   emailReceberOs: z.boolean().default(true),
   emailsCopia: z.array(z.string()).default([]),
+  // Anotação 07/12 (C4): a tabela do cliente é escolhida só em Tabelas de preços; o formulário do cliente não manda
+  // o campo. Sem o campo = não mexe (sem padrão null, que apagaria o vínculo); "" ou null = sem tabela.
   tabelaPrecoId: z.preprocess(
-    (v) => (v === "" || v == null ? null : v),
+    (v) => (v === "" || v === null ? null : v),
     z.string().nullable()
-  ).default(null),
+  ).optional(),
   // CLI-07: "Portal ativo" saiu do cadastro do cliente (o acesso é pelo convite de cada contato). A edição do
   // cadastro não grava mais a coluna; quem a liga é liberar o acesso ou enviar o convite (acesso-portal).
 });
