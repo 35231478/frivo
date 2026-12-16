@@ -54,8 +54,8 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 - Categorias: "Configurar categorias padrão", "Criar o plano padrão" e Cadastrar › "Completar com o plano padrão" (o primeiro configura categorias das operações automáticas, não o plano).
 - Contas financeiras: "Editar" da lista abre uma página de leitura; "Editar saldo inicial" e "Ações › Editar saldo da conta" fazem o mesmo; a página da conta tem mais duas entradas para a mesma gaveta.
 - Menus de um item só: Importar › "Por planilha manualmente" (Receber, Extrato, Competência, conta); "Acessar relatório avançado" › "Análise por categorias"; Custo de pessoal › "Fechar outro mês".
-- Custo de pessoal: "Importar planilha" no topo e no estado vazio; "Preencher salários" só abre a ficha do primeiro colaborador. "Fechar outro mês" confirma duas vezes.
-- Parcelamento oferece "À vista" e "1x".
+- Custo de pessoal: "Importar planilha" no topo e no estado vazio; "Preencher salários" só abre a ficha do primeiro colaborador. **PR** "Fechar outro mês" confirma duas vezes (#932).
+- Parcelamento oferece "À vista" e "1x". **Não mexer**: é o seletor do Conta Azul, e os dois diferem no vencimento sugerido (à vista = competência; 1x = competência + 30 dias, `lib/financeiro/parcelas.ts`).
 - Notas fiscais: rodapé "Totais do período" repete os 4 cards; "Cancelar nota" fica sempre desabilitado ("Em breve"); **PR** "Emitir NFS-e" aparece em medição cancelada (#929).
 - Ajuda duplicada com texto quase igual em Centros de custo e Fornecedores (título e bloco "Sobre").
 - Mesma mensagem de erro duas ou três vezes (faixa, campo e aviso) em Categorias, Lançamentos do mês, CNPJ duplicado e OFX inválido.
@@ -109,11 +109,12 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 | Painel: regra única dos cards, links pelo filtro da lista, barras dos gráficos (1.6–1.8, 2.6) | #917 | aberto, verde |
 | Relação de contas em tela cheia: menu Exportar por cima, Esc sai (2.5) | #921 | mergeado |
 | Textos: plural escrito no lugar de "(s)" (seção 5) | #922 | mergeado |
-| Relatórios: volta "← Relatórios" sem o link repetido; vazio de contratos sem citar filtro (seções 4 e 5) | #926 | aberto |
+| Relatórios: volta "← Relatórios" sem o link repetido; vazio de contratos sem citar filtro (seções 4 e 5) | #926 | mergeado |
 | Teste instável da NFS-e (ordem dos números das notas da medição) | #923 | fechado: o #920, de outra sessão, faz o mesmo (mergeado) |
 | Medições: gerar o mês sem criar nada não aparece em verde (seção 5) | #927 | aberto |
 | Categorias: exemplo do número pelo tipo e "Receitas automáticas" (seção 5) | #928 | aberto |
 | NFS-e: medição cancelada não oferece "Emitir NFS-e" (seção 4) | #929 | aberto |
+| Custo de pessoal: "Fechar outro mês" confirma uma vez só (seção 4) | #932 | aberto |
 
 Em 16/12 a varredura parou duas vezes: primeiro pelo PMOC da Belma (cancelado depois) e depois pela relação dos ambientes climatizados do PMOC (#913, fora do Financeiro, mergeado).
 
@@ -136,5 +137,7 @@ Em ordem de prioridade, um tema por PR, saindo da master:
 3. Redundâncias (seção 4) e textos restantes (seção 5), os que não têm **PR**. Os da seção 5 que sobram são quase todos nomes da mesma situação em telas diferentes ("A vencer" x "Em aberto", "quitado" x "recebido/pago", "Pago parcial"): pedem uma decisão de vocabulário antes, para não trocar um termo por outro só em parte do sistema.
 
 Em 16/12 à noite o CI parou de rodar os testes em todos os PRs e na master: o Docker Hub recusava baixar a imagem `postgres:16`. Resolvido na master por outra sessão (o Postgres do CI vem do espelho público da AWS); os PRs voltaram a passar depois de atualizados com a master.
+
+Medições: em 16/12 à noite o Edione aprovou "Medições vira Faturas" e depois pediu para parar (está repensando: talvez sem menu próprio, escolhendo as OS do mês na hora de faturar). Nada foi publicado; a troca de nome e rota ficou num commit local da sessão. Até a decisão, os itens de Medições desta varredura (selo "Pedido recebido", "Selecione um cliente." fora da vista) ficam parados.
 
 Dados de teste deixados em `frivo_qa` (banco local, não vai para produção): lançamentos "QA-B …", contas "Caixa QA-B" e "QA Conta Itau Ed", medições MED-1 a MED-14, 4 despesas de campo, fornecedores e centro de custo "QA …", modelo de encargos "QA Modelo PJ Ed", colaborador "QA Novo Colab", novembro/2026 fechado.
