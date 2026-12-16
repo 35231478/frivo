@@ -100,7 +100,8 @@ interface UnidadesManagerProps {
   /** PJ4.2 (decisão 12): com o "sim", o endereço principal do cliente acompanhou o local Principal */
   onEnderecoClienteAtualizado?: (e: Record<"endereco" | "numero" | "complemento" | "bairro" | "cidade" | "estado" | "cep", string | null>) => void;
   /**
-   * PMOC PR C (C3): os laudos da qualidade do ar de cada local (com PMOC › Visualizar e o módulo ligado). `abrir`: o
+   * PMOC PR C (C3): os laudos da qualidade do ar de cada local (com PMOC › Visualizar e o módulo ligado). Desde 16/12 a
+   * ficha do cliente não passa (anotação do Edione: "Laudos do ar" sai por enquanto; os laudos ficam no PMOC). `abrir`: o
    * local cujos laudos abrem já ao entrar (o toque no aviso do sino).
    */
   laudos?: { podeRegistrar: boolean; podeExcluir: boolean; podeEditar?: boolean; abrir?: string | null } | null;

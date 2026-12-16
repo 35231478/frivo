@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { DespesasCampoView } from "@/components/financeiro/despesas-campo-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { abasContasPagar } from "@/lib/financeiro/abas-contas-pagar";
 
 export const metadata: Metadata = { title: "Despesas de campo" };
 
@@ -11,5 +12,5 @@ export default async function DespesasCampoPage() {
   const session = await exigirModuloNaPagina("financeiro");
   const u = session!.user!;
   if (!pode(u.permissoes, "financeiro", "visualizar", u.role)) redirect("/sem-permissao");
-  return <DespesasCampoView podeDecidir={pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)} podeAnteciparReembolso={pode(u.permissoes, "financeiro", "anteciparReembolso", u.role)} />;
+  return <DespesasCampoView podeDecidir={pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)} podeAnteciparReembolso={pode(u.permissoes, "financeiro", "anteciparReembolso", u.role)} abas={abasContasPagar(u.permissoes, u.role)} />;
 }

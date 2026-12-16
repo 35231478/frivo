@@ -81,7 +81,7 @@ describe("Reajustes a aplicar", () => {
     const contador = (id: string) => sp(caixa.querySelector(`[data-contador="${id}"]`)!.textContent!);
     expect(contador("pendentes")).toBe("2Para aplicar · R$ 140,00"); // 50 + 90
     expect(contador("adiados")).toBe("1Adiados · R$ 40,00");
-    expect(contador("em-breve")).toBe("1Vêm chegando · R$ 45,00");
+    expect(contador("em-breve")).toBe("1Em breve · R$ 45,00");
     expect(caixa.querySelector('[data-contador="pendentes"]')!.getAttribute("title")).toBe("O aumento por mês, somado, se todos forem aplicados.");
     expect(caixa.querySelector("[data-cabecalho-lista] [data-total-lista]")!.textContent).toBe("4");
     expect([tr("b").querySelector("[data-aniversario]")!.textContent, tr("b").querySelector("[data-percentual]")!.textContent,
@@ -91,7 +91,7 @@ describe("Reajustes a aplicar", () => {
     expect(tr("c").textContent).toContain("até 15/12/2026");
     expect(tr("a").querySelector("a")!.getAttribute("href")).toBe("/contratos/a");
     expect(sp(card("b").querySelector("[data-de-para]")!.textContent!)).toBe("R$ 2.000,00 → R$ 2.090,00 · 4,5%");
-    // Vem chegando: sem botões
+    // Em breve: sem botões
     expect(tr("d").querySelector("button")).toBeNull();
     expect(tr("d").textContent).toContain("Aplica a partir de dez/2026");
     // Adiado: aplica ou dispensa, sem "Adiar" de novo

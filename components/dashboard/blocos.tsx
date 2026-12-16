@@ -129,7 +129,7 @@ export function BlocoAgenda({ d }: { d: DadosBloco["agenda"] }) {
   const max = Math.max(...d.dias.map((x) => x.total), 0);
   const total = d.dias.reduce((s, x) => s + x.total, 0);
   return (
-    <Bloco id="agenda" titulo="Agenda: próximos 14 dias" icone={CalendarDays} href="/calendario" link="Calendário">
+    <Bloco id="agenda" titulo="Agenda: próximos 14 dias" icone={CalendarDays} href="/calendario" link="Agenda">
       <div>
         <ol className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-label={`${total} atividades nos próximos 14 dias`}>
           {d.dias.map((dia, i) => {
