@@ -27,15 +27,16 @@ Severidade: **alta** = quebrado para o usuário; **média** = confuso, redundant
 | OP M4 | Lápis da lista só abre a OS; clique na linha de Atividades não abre | Pendente |
 | OP M5 | Pendência técnica: Dispensar só em lote; não se edita | Dispensar na gaveta: #881. Editar: pendente (decisão) |
 | OP M6 | Mapa: "Nova atividade" e texto do link de configuração | Texto: #877. "Nova atividade" fica: pedido do Edione na tarefa do Mapa (#857) |
-| OP M7 | OS "inativada" no lugar de "cancelada" | Pendente |
+| OP M7 | OS "inativada" no lugar de "cancelada" | Corrigido nas mensagens: #885. O texto gravado no histórico fica (o portal o reconhece) |
 | OP M8 | A mesma explicação três vezes na lista de OS | Pendente |
 | OP M9 | Técnico ou Colaborador conforme a tela | Pendente (vocabulário) |
-| OP M10 | "Calendário" no lugar de "Agenda" | Pendente |
+| OP M10 | "Calendário" no lugar de "Agenda" | Corrigido: #885 |
 | OP M11 | "Unidade" ou "local de atendimento" no lugar de "Local" | Pendente (vocabulário) |
 | OP M12 | Duas telas de Nova OS | Pendente (decisão) |
 | OP M13 | "Comentários" na OS, "Conversas" no menu | Pendente (vocabulário) |
 | OP M14 | Obra: Cancelar e Inativar; selo no masculino | Selo: #879. Cancelar e Inativar ficam: não são a mesma coisa (explicado no #879) |
-| OP B1 a B9 | Código morto, rotas sem tela, dicas, "Filtrar"/"Filtros" | Pendente |
+| OP B8 | "Filtrar" no Mapa | Corrigido: #885 |
+| OP B1 a B7, B9 | Código morto, rotas sem tela, dicas | Pendente |
 | EQ A1 | Cadastro por foto promete QR com o módulo desligado | Corrigido: #874 |
 | EQ M1 | "Vincular QR existente" vazio para quem só cria | Pendente |
 | EQ M2 | Duas portas para vincular etiqueta, regras diferentes | Corrigido o que divergia (cancelada e corrida): #874 |
@@ -594,7 +595,7 @@ Telas abertas e clicadas: /ordens, uma OS, /ordens/nova, /ordens/etapas, /ativid
 
 Pela ordem sugerida (um PR por tema, saindo da master):
 
-1. Vocabulário, seguindo `docs/vocabulario.md`: OS cancelada (OP M7), Agenda (OP M10), Filtros (OP B8), Local
+1. Vocabulário, seguindo `docs/vocabulario.md` (OS cancelada, Agenda e Filtros já no #885): Local
    (OP M11, EQ M10), Colaborador (OP M9), Conversa da OS (OP M13), etiqueta do fabricante e etiqueta QR (EQ M9),
    termos da Frota (FR 11).
 2. Textos repetidos (OP M8, FR 12) e dicas que só repetem o óbvio (OP B7).
