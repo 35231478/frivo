@@ -8,11 +8,10 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: boolean;
   valido?: boolean;
   /**
-   * Padroniza a digitação ao sair do campo (onBlur): "nome" → Nome Próprio, "email" → minúsculo,
-   * "cidade"/"endereco" → preserva siglas e o digitado (só conserta texto todo em CAPS ou todo
-   * minúsculo), "livre" → só apara espaços. A MESMA função roda no servidor
-   * ao gravar — aqui é só o conforto de ver o valor já ajeitado. Não usar em senha, documento
-   * mascarado nem campo fiscal.
+   * Limpa a digitação ao sair do campo (onBlur): "nome", "cidade", "endereco" e "livre" só aparam
+   * espaços (maiúsculas e minúsculas ficam como foram digitadas), "email" → minúsculo. A MESMA função
+   * roda no servidor ao gravar — aqui é só o conforto de ver o valor já ajeitado. Não usar em senha,
+   * documento mascarado nem campo fiscal.
    */
   caixa?: TipoTexto;
 }
@@ -27,7 +26,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         const novo = normalizarTexto(el.value, caixa);
         if (novo !== el.value) {
           // Troca o valor pelo caminho nativo e dispara "input": tanto o estado controlado quanto o
-          // react-hook-form (register) ouvem esse evento e recebem o valor já padronizado.
+          // react-hook-form (register) ouvem esse evento e recebem o valor já limpo.
           const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
           setter?.call(el, novo);
           el.dispatchEvent(new Event("input", { bubbles: true }));

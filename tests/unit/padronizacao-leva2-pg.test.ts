@@ -169,7 +169,7 @@ describe.skipIf(!URL_PG)("Leva 2: editar no contexto na OS e no orçamento (Post
       expect((await chamar("clientes/[id]/contatos/[contatoId]", "PATCH", { nome: "Invadido" }, { id: "c1", contatoId: "ct9" })).status).toBe(404);
       const novo = await chamar("clientes/[id]/contatos", "POST", { nome: "paulo souza", telefone: "(11) 91111-2222" }, { id: "c1" });
       expect(novo.status).toBe(201);
-      expect(await prisma.contatoCliente.findUnique({ where: { id: novo.json.id } })).toMatchObject({ clienteId: "c1", empresaId: "e1", nome: "Paulo Souza", telefone: "(11) 91111-2222", principal: false });
+      expect(await prisma.contatoCliente.findUnique({ where: { id: novo.json.id } })).toMatchObject({ clienteId: "c1", empresaId: "e1", nome: "paulo souza", telefone: "(11) 91111-2222", principal: false });
     });
 
     it("unidade: nome e endereço; cliente, principal e telefone da unidade não são tocados", async () => {

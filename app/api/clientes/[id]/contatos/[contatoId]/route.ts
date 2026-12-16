@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -41,7 +40,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
 
   const body = await req.json();
-  const parsed = await comCorrecaoDaEmpresa(empresaId, () => contatoClienteSchema.safeParse(body));
+  const parsed = contatoClienteSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   }
@@ -81,7 +80,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const reativado = await prisma.contatoCliente.update({ where: { id: contatoId }, data: { ativo: true } });
     return NextResponse.json(contatoSeguro(reativado));
   }
-  const parsed = await comCorrecaoDaEmpresa(empresaId, () => contatoContextoSchema.safeParse(body));
+  const parsed = contatoContextoSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const dados = dadosParciais(parsed.data);
   if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
