@@ -95,8 +95,6 @@ interface ClienteFormProps {
   consulta?: boolean;
   /** Aba aberta ao chegar (?aba=), para "Editar" manter a aba em que a pessoa estava */
   abaInicial?: string;
-  /** PMOC PR C (C3): o local cujos laudos da qualidade do ar abrem já ao entrar (?laudos=, o toque no aviso do sino) */
-  laudosIniciais?: string | null;
   /** A satisfação de verdade: a média das notas do aceite das OS do cliente (lib/clientes/satisfacao) */
   satisfacaoAceite?: ResumoSatisfacao | null;
   /** Atendimento WhatsApp (PR 4): as conversas do cliente (só para quem vê o atendimento; vazio sem o módulo) */
@@ -132,7 +130,7 @@ function Painel({ ativo, id, children }: { ativo: boolean; id: string; children:
   return <div className={cn("space-y-8", !ativo && "hidden")} data-aba-painel={id}>{children}</div>;
 }
 
-export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, laudosIniciais, conversasWhatsapp = [] }: ClienteFormProps) {
+export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [] }: ClienteFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const isEditing = !!initialData;
@@ -523,7 +521,6 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                       somenteLeitura={!pode("clientes", "editar")}
                       contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
                       razaoSocialCliente={initialData!.tipoPessoa === "FISICA" ? null : initialData!.nome}
-                      laudos={temModulo("pmoc") && pode("pmoc", "visualizar") ? { podeRegistrar: pode("pmoc", "criar"), podeExcluir: pode("pmoc", "excluir"), podeEditar: pode("pmoc", "editar"), abrir: laudosIniciais } : null}
                       enderecoCliente={{ endereco: initialData!.endereco, numero: initialData!.numero, complemento: initialData!.complemento, bairro: initialData!.bairro, cidade: initialData!.cidade, estado: initialData!.estado, cep: initialData!.cep, telefone: initialData!.telefone }}
                       onLocais={setEnderecosLocais}
                       onEnderecoClienteAtualizado={() => router.refresh()} />
@@ -789,7 +786,6 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               somenteLeitura={!pode("clientes", "editar")}
               contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
               razaoSocialCliente={tipoPessoa === "FISICA" ? null : watch("nome")}
-              laudos={temModulo("pmoc") && pode("pmoc", "visualizar") ? { podeRegistrar: pode("pmoc", "criar"), podeExcluir: pode("pmoc", "excluir"), podeEditar: pode("pmoc", "editar"), abrir: laudosIniciais } : null}
               enderecoCliente={{ endereco: watch("endereco"), numero: watch("numero"), complemento: watch("complemento"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado"), cep: watch("cep"), telefone: initialData!.telefone }}
               onLocais={setEnderecosLocais}
               onEnderecoClienteAtualizado={(e) => {

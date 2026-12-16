@@ -179,11 +179,11 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       expect([put.status, put.json.diasAvisoLaudo]).toEqual([200, 150]);
       expect((await rota("pmocs/configuracao", "GET")).json.diasAvisoLaudo).toBe(150);
       const c = await contarAvisosLaudo("e1", AGORA);
-      expect(c).toMatchObject({ laudosVencendo: 1, laudosVencidos: 0, laudoVencendo: { clienteId: "c1", unidadeId: "u1", unidadeNome: "Sede", dias: 122 } });
+      expect(c).toMatchObject({ laudosVencendo: 1, laudosVencidos: 0, laudoVencendo: { clienteId: "c1", unidadeId: "u1", unidadeNome: "Sede", pmocId: "p1", dias: 122 } });
       // u2: o laudo VENCEU (2027-02-10), mas o local só tem plano em rascunho, inativo ou já expirado → não avisa
       // a mesma regra conta o vencido quando o local tem plano em vigor: põe um plano em u2
       await prisma.pmoc.create({ data: { id: "pAnexo", empresaId: "e1", clienteId: "c1", unidadeId: "u2", nome: "PMOC Anexo", dataInicio: dia("2027-01-01"), dataExpiracao: dia("2027-12-31"), status: "PUBLICADO" } });
-      expect(await contarAvisosLaudo("e1", AGORA)).toMatchObject({ laudosVencendo: 1, laudosVencidos: 1, laudoVencido: { unidadeId: "u2", dias: -28 } });
+      expect(await contarAvisosLaudo("e1", AGORA)).toMatchObject({ laudosVencendo: 1, laudosVencidos: 1, laudoVencido: { unidadeId: "u2", pmocId: "pAnexo", dias: -28 } });
       // um laudo novo do Anexo tira o aviso do antigo
       definirArmazenamento(armazenamentoEmMemoria());
       expect((await laudo({ ...VALIDO, unidadeId: "u2", dataColeta: "2027-03-01", validade: "2027-09-01" })).status).toBe(201);
@@ -347,7 +347,7 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
     it("2: local com plano VIGENTE e nenhum laudo entra nas Pendências (fora do número do sino); com laudo, sai", async () => {
       const { contarLocaisSemLaudo } = await import("@/lib/pmoc-laudos-server");
       // a Delta (pDelta em vigor, sem laudo) entra; a Sede e o Anexo têm laudo; o Depósito não tem plano
-      expect(await contarLocaisSemLaudo("e1", AGORA)).toEqual({ locaisSemLaudo: 1, localSemLaudo: expect.objectContaining({ clienteId: "c2", unidadeId: "u3", unidadeNome: "Matriz Delta" }) });
+      expect(await contarLocaisSemLaudo("e1", AGORA)).toEqual({ locaisSemLaudo: 1, localSemLaudo: expect.objectContaining({ clienteId: "c2", unidadeId: "u3", unidadeNome: "Matriz Delta", pmocId: "pDelta" }) });
       // antes de o plano começar, não conta
       expect((await contarLocaisSemLaudo("e1", new Date("2026-12-20T15:00:00Z"))).locaisSemLaudo).toBe(0);
       // na contagem do sino: em foraDoNumero (o número do sino não muda)
