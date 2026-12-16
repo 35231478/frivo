@@ -9,6 +9,7 @@ import { variantesDocumento } from "@/lib/listagem";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
+import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { BOLETO_PROBLEMA, condBoletoComProblema } from "@/lib/financeiro/boleto-problema";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
 import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
@@ -489,7 +490,8 @@ export const CARDS_PERIODO_PAGAR = ["VENCIDO", "VENCE_HOJE", "A_VENCER", "PAGO",
 export type CardPeriodoPagar = (typeof CARDS_PERIODO_PAGAR)[number];
 
 /** Conta a pagar ainda devendo algo (o "pago parcial" entra aqui, pelo saldo) */
-const PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"];
+// A mesma "em aberto" do Painel e do Previsto do fluxo de caixa (lib/financeiro/fluxo-caixa)
+const PAGAR_ABERTA: string[] = [...STATUS_PAGAR_EM_ABERTO];
 
 /**
  * O que cada card soma: abertos pelo SALDO RESTANTE (o pago parcial conta pelo que falta),
