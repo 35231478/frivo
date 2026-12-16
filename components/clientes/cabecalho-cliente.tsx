@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Calculator, ChevronDown, ChevronLeft, ClipboardPlus, FileSignature, Pencil, Plus, Send, Star, Upload, X } from "lucide-react";
+import { Calculator, ChevronDown, ChevronLeft, ClipboardPlus, FileSignature, Pencil, Plus, Printer, Send, Star, X } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -33,7 +33,7 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
   acoes?: React.ReactNode;
   /** Como no Field: "Atualizado dd/mm/aaaa hh:mm" ao lado do nome (a última gravação do cadastro) */
   atualizadoEm?: Date | string | null;
-  /** Como no Field: "Exportar" (a ficha do cliente para salvar em PDF ou imprimir) */
+  /** "Imprimir" (a ficha do cliente para imprimir ou salvar em PDF; "Exportar" na lista baixa xlsx) */
   exportar?: boolean;
 }) {
   const sub = (subtitulo ?? []).filter(Boolean);
@@ -85,8 +85,8 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
             </Link>
           )}
           {exportar && (
-            <button type="button" onClick={() => window.print()} className="btn-secondary min-h-[44px] print:hidden" data-exportar-cliente title="Exportar a ficha do cliente (salvar em PDF ou imprimir)">
-              <Upload className="w-4 h-4" aria-hidden /> Exportar
+            <button type="button" onClick={() => window.print()} className="btn-secondary min-h-[44px] print:hidden" data-exportar-cliente title="Imprimir a ficha do cliente (ou salvar em PDF)">
+              <Printer className="w-4 h-4" aria-hidden /> Imprimir
             </button>
           )}
           {inativar}

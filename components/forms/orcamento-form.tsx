@@ -664,7 +664,8 @@ export function OrcamentoForm({
       }
       const saved = await res.json();
       if (embutido) { embutido.onSalvo(saved); return; }
-      router.push(`/orcamentos/${saved.id}`);
+      // replace: o formulário sai do histórico, e o X/Esc do orçamento salvo não volta para ele (CO-01)
+      router.replace(`/orcamentos/${saved.id}`);
       router.refresh();
     } catch {
       erros.definirGeral("Erro de conexão.");

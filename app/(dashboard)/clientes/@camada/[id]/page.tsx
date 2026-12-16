@@ -10,7 +10,7 @@ export default async function ListaSobCliente({ params }: { params: Promise<{ id
   const { id } = await params;
   if (!ehIdDeCliente(id)) return null;
   return (
-    <div inert aria-hidden data-lista-sob-cliente>
+    <div inert aria-hidden className="print:hidden" data-lista-sob-cliente>
       <Suspense fallback={null}>
         <ClientesPage searchParams={Promise.resolve({})} />
       </Suspense>
