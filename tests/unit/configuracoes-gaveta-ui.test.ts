@@ -65,20 +65,22 @@ const cartoes = () => $$("[data-cartao-config]").map((c) => c.getAttribute("data
 describe("abas e cartões", () => {
   const grupos = () => $$("[role='tab']").map((t) => [t.querySelector("[data-rotulo-grupo]")?.textContent, t.getAttribute("aria-selected")]);
 
-  it("D12: 5 grupos; cada um mostra os seus cartões; trocar de grupo não vai ao servidor e a URL acompanha", async () => {
+  it("16/12: 6 grupos na ordem de uso; cada um mostra os seus cartões; trocar de grupo não vai ao servidor e a URL acompanha", async () => {
     const replaceState = vi.spyOn(window.history, "replaceState");
     await montar({});
-    expect(grupos()).toEqual([["Empresa", "true"], ["Pessoas e acesso", "false"], ["Operação", "false"], ["Comercial e financeiro", "false"], ["Clientes e comunicação", "false"]]);
+    expect(grupos()).toEqual([["Empresa", "true"], ["Usuários e acesso", "false"], ["Equipe de campo", "false"], ["Operação", "false"], ["Comercial e financeiro", "false"], ["Clientes e comunicação", "false"]]);
     expect(cartoes()).toEqual(["empresa"]);
     await clicar($("[data-aba-config='operacao']"));
-    expect(cartoes()).toEqual(["tipos-os", "preferencias", "formularios", "prazos", "impressao-os", "tipos-equipamento", "servicos", "produtos", "tabelas-preco"]);
+    expect(cartoes()).toEqual(["tipos-os", "formularios", "preferencias", "impressao-os", "prazos", "servicos", "produtos", "tabelas-preco", "tipos-equipamento"]);
     expect(replaceState).toHaveBeenLastCalledWith(null, "", "/configuracoes?aba=operacao");
     await clicar($("[data-aba-config='comercial']"));
     expect(cartoes()).toEqual(["categorias-financeiras", "centros-custo", "banco-inter"]);
     await clicar($("[data-aba-config='pessoas']"));
-    expect(cartoes()).toEqual(["usuarios", "perfis", "cargos"]);
+    expect(cartoes()).toEqual(["usuarios", "perfis"]);
+    await clicar($("[data-aba-config='equipe']"));
+    expect(cartoes()).toEqual(["cargos"]);
     await clicar($("[data-aba-config='clientes']"));
-    expect(cartoes()).toEqual(["portal", "qr-code", "email"]);
+    expect(cartoes()).toEqual(["portal", "email", "qr-code"]);
     expect(nav.push).not.toHaveBeenCalled();
     // Cada cartão também é um link de verdade (abrir em nova aba leva à mesma gaveta)
     expect($("[data-cartao-config='portal']")?.getAttribute("href")).toBe("/configuracoes?aba=clientes&secao=portal");
@@ -88,7 +90,7 @@ describe("abas e cartões", () => {
 
   it("grupo inicial pela URL; só os grupos e cartões liberados para o perfil", async () => {
     await montar({ abaInicial: "pessoas", visiveis: ["usuarios", "tipos-os"] });
-    expect(grupos().map((g) => g[0])).toEqual(["Pessoas e acesso", "Operação"]);
+    expect(grupos().map((g) => g[0])).toEqual(["Usuários e acesso", "Operação"]);
     expect(cartoes()).toEqual(["usuarios"]);
   });
 
