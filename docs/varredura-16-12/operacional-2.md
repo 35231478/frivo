@@ -148,9 +148,9 @@ Conferido OK: hub e busca (todo id tem tela; as 37 rotas antigas redirecionam), 
 | PR | Tema | IDs |
 |---|---|---|
 | #866 (entrou) | Links que levavam ao lugar errado ou a /sem-permissao | IN-03, IN-04, IN-05, IN-06, IN-12, ES-05, ES-06, CO-03, EQ-04, EQ-19 |
-| #867 | Código morto | IN-21, CO-19, EQ-16, EQ-18, ES-21, CF-13 (só `secaoConfig`) |
+| #867 (entrou) | Código morto | IN-21, CO-19, EQ-16, EQ-18, ES-21, CF-13 (só `secaoConfig`) |
 | #868 (entrou) | Cliques que perdiam o digitado ou não respondiam | IN-01, IN-02, IN-07, IN-17, ES-01, ES-04, CO-01, CO-04, EQ-05, CF-04 |
-| #884 | Textos e termos do Comercial | CO-10 a CO-18, CO-20 (CO-17 sem o "Excluir do contrato", que está no formulário do contrato) |
+| #884 (entrou) | Textos e termos do Comercial | CO-10 a CO-18, CO-20 (CO-17 sem o "Excluir do contrato", que está no formulário do contrato) |
 | #886 (entrou) | Cadastros sem editar e botões sem efeito | IN-08, IN-09, EQ-02, EQ-03, CF-03 |
 | #887 | Textos e termos do Estoque e Compras | ES-07, ES-13 a ES-19 |
 | #888 | Textos, termos e emoji de Início e Equipes | IN-13, IN-15, IN-16, IN-18 (em parte), IN-19, EQ-10, EQ-12, EQ-13, EQ-14 |
@@ -158,15 +158,20 @@ Conferido OK: hub e busca (todo id tem tela; as 37 rotas antigas redirecionam), 
 | #891 (entrou) | Configurações: busca do hub, textos e termos | CF-05, CF-14, CF-15 e a dica de notificação do Atendimento (resto do IN-18) |
 | #899 (entrou) | "Ver só os próprios" nas filas A separar e A devolver, nas telas da OS e no sino | ES-02 |
 | #902 (entrou) | Ficha do cliente: Tabela de preços só quando há uma vinculada | Anotação HOJE 3 |
-| #903 | Laudos saem da ficha do cliente; o aviso de laudo abre o PMOC | Anotação HOJE 4 |
+| #903 (entrou) | Laudos saem da ficha do cliente; o aviso de laudo abre o PMOC | Anotação HOJE 4 |
 | #905 (entrou) | Texto do campo CEP | Anotação C7 |
 | #908 | Locais: consulta automática do CNPJ e nome do primeiro local | Anotação C6 |
 | #909 | Tabela de preços sai do formulário do cliente (fica em Tabelas de preços) | Anotação C4 |
 | #912 | Sem correção automática de maiúsculas e minúsculas | Anotação F4 |
-| #919 | Painel sem cara de IA no botão do Frivo IA | Anotação do /dashboard |
+| #919 (entrou) | Painel sem cara de IA no botão do Frivo IA | Anotação do /dashboard |
+| Este PR | Ajuda de Pendências diz como usar a tela | IN-14 |
+
+### Fora da varredura, achado no caminho
+| PR | Tema |
+|---|---|
+| #920 | NFS-e: o nº das NFs gravado na medição saía às vezes "2, 1" (a lista vinha sem ordem). Era a causa do `nfse-emissao-pg` que falhava de vez em quando no CI |
 
 ### Seguro, mas espera outro PR entrar
-- **IN-14** (ajuda de Pendências): mexe na página que o PR #878 (junção Pendências) também muda.
 - **IN-18, resto:** a ajuda da página do Atendimento ainda fala em "dono". Espera o PR #880 (junção Atendimento e Conversas).
 - **CO-17, resto:** "Excluir do contrato" que só desvincula, no formulário do contrato.
 

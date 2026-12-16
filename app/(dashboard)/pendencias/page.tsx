@@ -17,7 +17,7 @@ import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
 
 export const metadata: Metadata = { title: "Pendências" };
 
-const AJUDA = "Os números do sino, por área, só com o que o perfil pode ver. As contas do dia aparecem só aqui.";
+const AJUDA = "O que precisa de ação hoje, por área, conforme o seu perfil. As contas do dia aparecem só aqui.";
 
 /** Painel de pendências do escritório: o que precisa de ação hoje (lib/alertas/pendencias). */
 export default async function PendenciasPage() {
