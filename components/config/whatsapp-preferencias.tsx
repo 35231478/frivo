@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { Dica } from "@/components/ui/dica";
 import { ALARME_MAX, ALARME_MIN, TEXTO_AUTOMATICO_MAX, type PreferenciasAtendimento } from "@/lib/whatsapp/preferencias";
 
 const minutosDe = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -60,10 +61,9 @@ export function WhatsappPreferencias() {
   return (
     <div className="space-y-6" data-whatsapp-preferencias>
       <section className="space-y-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><BellRing className="w-4 h-4 text-primary-600" aria-hidden /> Alarmes</h3>
-        <p className="text-sm text-ink-muted">
-          Contam só no horário comercial ({horario}). A conversa em alarme vai para as Pendências e o sino, e quem atende recebe o aviso no celular. Deixe vazio para desligar.
-        </p>
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><BellRing className="w-4 h-4 text-primary-600" aria-hidden /> Alarmes
+          <Dica rotulo="Alarmes" texto={`Os alarmes contam só no horário comercial (${horario}). A conversa em alarme vai para as Pendências e o sino, e quem atende recebe o aviso no celular. Deixe vazio para desligar.`} />
+        </h3>
         <FormGrid>
           <FormField label="Sem resposta depois de (minutos)" error={erros["alarmes.semRespostaMin"]}
             dica="Conta da última mensagem do cliente. A resposta automática não conta como resposta: o alarme fica até uma pessoa responder.">

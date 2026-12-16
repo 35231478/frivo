@@ -78,11 +78,14 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
   const cartao = (i: ItemConfig, grupo?: string) => (
     <Link
       key={i.id}
-      href={hrefSecaoConfig(i.id)}
+      href={i.pagina ? i.href : hrefSecaoConfig(i.id)}
       scroll={false}
-      aria-haspopup="dialog"
+      aria-haspopup={i.pagina ? undefined : "dialog"}
       data-cartao-config={i.id}
+      data-cartao-pagina={i.pagina ? "" : undefined}
       onClick={(e) => {
+        // A tela que tem página própria (veio do menu lateral) abre a página, não a gaveta
+        if (i.pagina) return;
         // Ctrl/⌘/meio: abre em outra aba normalmente; clique simples: gaveta na hora
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();

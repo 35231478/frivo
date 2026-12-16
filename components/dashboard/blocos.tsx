@@ -18,6 +18,7 @@ import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { STATUS_VENCE_HOJE } from "@/lib/prazo-helpers";
+import { HREF_OS_ABERTAS } from "@/lib/navegacao/links-os";
 
 /** Blocos do dashboard (Server Components). Cada um recebe só os agregados do seu bloco. */
 
@@ -40,7 +41,8 @@ export function BlocoOperacional({ d }: { d: DadosBloco["operacional"] }) {
   return (
     <Bloco id="operacional" titulo="Operacional" icone={ClipboardList} href="/ordens" link="Ver OS">
       <GradeKpi>
-        <Kpi rotulo="OS abertas" valor={d.abertas} icone={ClipboardList} tom="info" href="/ordens"
+        {/* Varredura 16/12, IN-04: conta todo status em aberto, de qualquer data; o link abre o mesmo recorte */}
+        <Kpi rotulo="OS abertas" valor={d.abertas} icone={ClipboardList} tom="info" href={HREF_OS_ABERTAS}
           detalhe={d.emAndamento ? plural(d.emAndamento, "em andamento", "em andamento") : "nenhuma em andamento"} />
         {/* DSH-03: conta OS (cada uma uma vez); o bloco por técnico e a Agenda contam atividades */}
         <Kpi rotulo="OS com atividade hoje" valor={d.agendadasHoje} icone={CalendarClock} tom="info" href="/calendario?view=semanal" detalhe="em aberto" />
@@ -314,7 +316,7 @@ export function BlocoPrazos({ d }: { d: DadosBloco["prazos"] }) {
       <GradeKpi colunas={d.pedidosPendentes === null ? 2 : 3}>
         <Kpi rotulo="Etapas vencidas" valor={d.prazosVencidos} icone={AlertTriangle} tom={d.prazosVencidos ? "critico" : "ok"} href="/ordens/etapas?status=ATRASADO" />
         <Kpi rotulo="Vencendo hoje" valor={d.etapasVencendoHoje} icone={Clock} tom={d.etapasVencendoHoje ? "atencao" : "ok"} href={`/ordens/etapas?status=${STATUS_VENCE_HOJE}`} />
-        {d.pedidosPendentes !== null && <Kpi rotulo="Compras pendentes" valor={d.pedidosPendentes} icone={ShoppingCart} tom={d.pedidosPendentes ? "atencao" : "ok"} href="/compras/pedidos" />}
+        {d.pedidosPendentes !== null && <Kpi rotulo="Compras pendentes" valor={d.pedidosPendentes} icone={ShoppingCart} tom={d.pedidosPendentes ? "atencao" : "ok"} href="/compras/pedidos?abertos=1" />}
       </GradeKpi>
     </Bloco>
   );

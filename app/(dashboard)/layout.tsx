@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { COOKIE_MENU_LATERAL, fixacaoDoCookie } from "@/lib/layout/menu-lateral";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
+import { LarguraConteudo } from "@/components/layout/largura-conteudo";
 import { MobileShell } from "@/components/layout/mobile-shell";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { InstallBanner } from "@/components/pwa/install-banner";
@@ -99,7 +100,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 (--folga-anotacoes; sem ela, os 1.5rem de sempre): o rodapé do formulário rola até acima dele */}
             <main id="conteudo-scroll" className="relative flex-1 overflow-y-auto scroller-mobile p-4 sm:p-6 pb-24 lg:pb-[max(1.5rem,var(--folga-anotacoes,0px))] print:block print:h-auto print:overflow-visible print:p-0">
               <PullToRefresh scrollTargetId="conteudo-scroll" />
-              {children}
+              {/* A largura máxima do módulo (Financeiro 1606px como o CA; no Operacional, formulários, detalhes, Painel
+                  e configurações 1440px, e as listas na largura toda, como o Field) */}
+              <LarguraConteudo>{children}</LarguraConteudo>
             </main>
           </div>
           <MobileBottomNav />

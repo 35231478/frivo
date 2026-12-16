@@ -170,9 +170,9 @@ describe("pendência: cliente sem contato para receber relatório", () => {
   it("um cliente: o nome dele e o toque abre a aba Comunicação; vários: o primeiro; sem dado: zero", () => {
     expect(PENDENCIAS.relatorioSemContato).toMatchObject({ area: "operacao", rotulo: "Cliente sem contato para receber relatório", tom: "atencao", icone: "relatorio" });
     expect(itemPendencia("relatorioSemContato", { ...base, foraDoNumero: fora({ relatoriosSemContato: 1, relatorioSemContatoClienteId: "cli9", relatorioSemContatoCliente: "Padaria Sol" }) }))
-      .toMatchObject({ valor: 1, href: "/clientes/cli9?aba=comunicacao", detalhe: "Padaria Sol" });
+      .toMatchObject({ valor: 1, href: "/clientes/cli9/editar?aba=comunicacao", detalhe: "Padaria Sol" });
     expect(itemPendencia("relatorioSemContato", { ...base, foraDoNumero: fora({ relatoriosSemContato: 3, relatorioSemContatoClienteId: "cli1", relatorioSemContatoCliente: null }) }))
-      .toMatchObject({ valor: 3, href: "/clientes/cli1?aba=comunicacao", detalhe: null });
+      .toMatchObject({ valor: 3, href: "/clientes/cli1/editar?aba=comunicacao", detalhe: null });
     expect(itemPendencia("relatorioSemContato", base)).toMatchObject({ valor: 0, href: "/clientes" });
   });
 

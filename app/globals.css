@@ -479,3 +479,20 @@ html:has(.app-tecnico-rolagem) body {
 /* Brilho frio de ambiente atrás da unidade */
 .calc-glow { background: radial-gradient(58% 48% at 60% 36%, rgba(56, 189, 248, 0.20), transparent 72%); }
 @media (prefers-reduced-motion: reduce) { .calc-glow { opacity: 0.6; } }
+
+/* Largura máxima do conteúdo (lib/layout/largura-conteudo.ts; components/layout/largura-conteudo.tsx):
+   Financeiro como no CA (1606px), Operacional como no Field (listas na largura toda; formulários, detalhes, Painel e
+   configurações com 1440px). O menu, o cabeçalho e a barra do topo ficam fora e continuam de ponta a ponta. */
+[data-largura-conteudo] { width: 100%; margin-inline: auto; }
+[data-largura-conteudo="financeiro"] { max-width: 1606px; }
+[data-largura-conteudo="limitada"] { max-width: 1440px; }
+/* Registro aberto por link sobre a lista: a página é um painel fixo (largura própria) e a lista por baixo, como lista */
+[data-largura-conteudo]:has([data-lista-sob-os], [data-lista-sob-orcamento], [data-lista-sob-cliente],
+  [data-lista-sob-equipamento], [data-lista-sob-colaborador]) { max-width: none; }
+/* Página que entra no lugar da lista pela rota interceptada (Novo colaborador): é formulário */
+[data-largura-conteudo="total"]:has([data-pagina-fixa-lista]) { max-width: 1440px; }
+/* A ficha da OS é a página do detalhe aberta num painel fixo da tela toda (components/os/ficha/painel-os.tsx): no
+   desktop, o mesmo limite dos detalhes do Operacional, centralizada. Os painéis laterais (orçamento, cadastro sobre a
+   lista) e as gavetas (detalhe do lançamento) têm largura própria e não mudam. */
+@media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1440px; margin-inline: auto; } }
+@media print { [data-largura-conteudo] { max-width: none; } }

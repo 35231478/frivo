@@ -7,9 +7,11 @@ import { pode } from "@/lib/permissoes";
 import { cn, formatarData } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { filaSeparacao } from "@/lib/estoque/separacao-server";
+import { contarFilaDevolucao } from "@/lib/estoque/devolucao-server";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { AbasDaTela } from "@/components/layout/abas-da-tela";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { PLANILHA } from "@/lib/planilha";
@@ -26,12 +28,14 @@ export default async function FilaSeparacaoPage() {
   const u = (await exigirModuloNaPagina("estoque"))!.user!;
   if (!pode(u.permissoes, "estoque", "separar", u.role)) redirect("/sem-permissao");
   const verEstoque = pode(u.permissoes, "estoque", "visualizar", u.role);
-  const fila = await filaSeparacao(u.empresaId);
+  // Junção 16/12: A devolver é a outra aba desta tela (mesma permissão); o rótulo leva a contagem de cada fila
+  const [fila, aDevolver] = await Promise.all([filaSeparacao(u.empresaId), contarFilaDevolucao(u.empresaId)]);
 
   return (
     <div className="space-y-3" data-fila-separacao>
       {verEstoque && <Link href="/estoque" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Estoque</Link>}
       <CabecalhoLista titulo="A separar" total={fila.length} ajuda={<Dica rotulo="A separar" lado="direita" texto="Toda OS com material nos itens entra aqui sozinha enquanto houver material ainda não separado; some quando tudo foi separado. Separar reserva o material para a OS no estoque." />} />
+      <AbasDaTela abas={[{ href: "/estoque/separacao", label: `A separar (${fila.length})` }, { href: "/estoque/devolucao", label: `A devolver (${aDevolver})` }]} />
 
       <div className="card overflow-hidden">
         {fila.length === 0 ? (

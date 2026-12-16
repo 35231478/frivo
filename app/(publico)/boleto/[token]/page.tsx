@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import { AlertCircle, Download } from "lucide-react";
+import { boletoDoLink } from "@/lib/financeiro/boleto-publico-server";
+import { BotaoCopiar } from "@/components/financeiro/botao-copiar";
+import { formatarData, formatarMoeda } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Boleto", robots: { index: false, follow: false } };
+
+/**
+ * O boleto que o cliente abre pelo link do e-mail ou do WhatsApp, sem login e no celular: valor, vencimento, Pix (QR e
+ * copia e cola), linha digitável e o PDF do banco. Link que não vale mais diz isso e nada mais.
+ */
+export default async function BoletoPublicoPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const b = await boletoDoLink(token);
+
+  return (
+    <main className="mx-auto max-w-md space-y-4 px-4 py-6 sm:py-10" data-boleto-publico>
+      {!b ? (
+        <div className="bg-white rounded-card border border-surface-border flex items-start gap-3 p-5 text-sm text-ink" data-boleto-invalido>
+          <AlertCircle className="h-5 w-5 shrink-0 text-atencao" aria-hidden />
+          <p>Este boleto não vale mais. Peça um novo a quem cobrou.</p>
+        </div>
+      ) : (
+        <>
+          <header className="bg-white rounded-card border border-surface-border p-5 space-y-3">
+            <p className="text-sm text-ink-muted" data-empresa>{b.empresa}</p>
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-xs text-ink-muted">Valor</p>
+                <p className="text-2xl font-bold text-ink" data-valor>{formatarMoeda(b.valor)}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-ink-muted">Vencimento</p>
+                <p className="text-base font-semibold text-ink" data-vencimento>{b.vencimento ? formatarData(b.vencimento) : "—"}</p>
+              </div>
+            </div>
+            <p className="text-xs text-ink-muted">Cobrança {b.numero}</p>
+          </header>
+
+          {b.pix && (
+            <section className="bg-white rounded-card border border-surface-border p-5 space-y-3" data-pix>
+              <h2 className="text-base font-semibold text-ink">Pix</h2>
+              {b.qrPix && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={b.qrPix} alt="QR code do Pix" width={220} height={220} className="mx-auto w-56 h-56" data-qr-pix />
+              )}
+              <p className="font-mono text-xs text-ink break-all bg-surface-alt rounded-lg p-3" data-pix-copia-e-cola>{b.pix}</p>
+              <BotaoCopiar texto={b.pix} rotulo="Copiar código Pix" aviso="Código Pix copiado" />
+            </section>
+          )}
+
+          {b.linhaDigitavel && (
+            <section className="bg-white rounded-card border border-surface-border p-5 space-y-3" data-linha>
+              <h2 className="text-base font-semibold text-ink">Boleto</h2>
+              <p className="font-mono text-sm text-ink break-all bg-surface-alt rounded-lg p-3" data-linha-digitavel>{b.linhaDigitavel}</p>
+              <BotaoCopiar texto={b.linhaDigitavel.replace(/\D/g, "")} rotulo="Copiar linha digitável" aviso="Linha digitável copiada" />
+            </section>
+          )}
+
+          <a href={b.urlPdf} target="_blank" rel="noopener"
+            className="flex items-center justify-center gap-2 w-full rounded-lg border border-surface-border bg-white px-4 py-3 text-sm font-semibold text-ink hover:bg-surface-alt" data-pdf>
+            <Download className="w-4 h-4" aria-hidden /> Baixar boleto em PDF
+          </a>
+        </>
+      )}
+    </main>
+  );
+}

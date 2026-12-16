@@ -532,7 +532,7 @@ describe("Tipos de OS no padrão", () => {
     await abrir();
     const tela = $("[data-tela-cadastro-apoio]")!;
     expect(txt(tela.querySelector("h1"))).toBe("Tipos de OS");
-    expect(txt(tela)).toContain("Tipos de serviço executados pela empresa");
+    expect(txt(tela)).toContain("Cada tipo de OS com seu prazo, o que exige e o que o app mostra");
     expect(tela.querySelector("[data-voltar]")!.getAttribute("href")).toBe("/configuracoes");
     expect(tela.querySelector("[data-cadastro='tipos-os']")).not.toBeNull();
     expect($$("[role='tab']").map(txt)).toEqual(["Ativos (2)", "Inativos (1)", "Todos (3)"]);
@@ -774,9 +774,13 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
       { id: "g1", nome: "Receitas de serviços", tipo: "RECEITA", grupo: true, codigo: "3.01", ativo: true },
       { id: "c1", nome: "Manutenção", tipo: "RECEITA", grupo: false, grupoId: "g1", ativo: true },
       { id: "c2", nome: "Antiga", tipo: null, grupo: false, ativo: true },
-    ], uso: {} } };
+      { id: "c3", nome: "Instalação", tipo: "RECEITA", grupo: false, grupoId: "g1", ativo: true },
+    ], uso: {}, usadas: ["c1"] } };
     const { TelaCategoriasFinanceiras } = await import("@/components/config/telas/categorias-financeiras");
     await montar(createElement(TelaCategoriasFinanceiras));
+    // CF-15: a categoria já usada é inativada pelo servidor, então o botão diz "Inativar"; a sem uso, "Excluir"
+    expect($("[data-excluir='c1']")!.getAttribute("aria-label")).toBe("Inativar Manutenção");
+    expect($("[data-excluir='c3']")!.getAttribute("aria-label")).toBe("Excluir Instalação");
     const tela = $("[data-tela-cadastro-apoio]")!;
     const [cabecalho, cartao] = [...tela.children];
     expect(tela.children).toHaveLength(2);
