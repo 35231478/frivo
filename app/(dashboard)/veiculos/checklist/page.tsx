@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { destinoSemPermissao, pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/page-header";
 import { ChecklistTela } from "@/components/veiculos/checklist-tela";
@@ -13,7 +14,11 @@ export default async function ChecklistVeiculoPage({ searchParams }: { searchPar
   const { veiculoId = "", aba = "" } = await searchParams;
   // Módulo da empresa (entitlement): desligado, a rota redireciona — acima do RBAC do usuário
   const session = await exigirModuloNaPagina("veiculos");
-  const empresaId = session!.user!.empresaId;
+  const u = session!.user!;
+  const empresaId = u.empresaId;
+  // O portão do middleware deixa esta tela para a página (moduloDaRota): entra quem preenche OU quem vê a frota
+  const podeVer = pode(u.permissoes, "veiculos", "visualizar", u.role);
+  if (!podeVer && !pode(u.permissoes, "veiculos", "checklist", u.role)) redirect(destinoSemPermissao("/veiculos/checklist"));
 
   const [veiculos, templates, colaboradores] = await Promise.all([
     prisma.veiculo.findMany({ where: { empresaId, status: { not: "INATIVO" } }, select: { id: true, placa: true, modelo: true }, orderBy: { placa: "asc" } }),
@@ -23,7 +28,7 @@ export default async function ChecklistVeiculoPage({ searchParams }: { searchPar
 
   return (
     <div className="max-w-6xl mx-auto">
-      <PageHeader title="Checklist de veículo" dica={AJUDA} backHref="/veiculos" />
+      <PageHeader title="Checklist de veículo" dica={AJUDA} backHref={podeVer ? "/veiculos" : "/"} />
       <ChecklistTela veiculos={veiculos} templates={templates} colaboradores={colaboradores} veiculoInicial={veiculoId} abaInicial={aba} />
     </div>
   );

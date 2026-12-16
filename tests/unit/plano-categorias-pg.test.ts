@@ -88,12 +88,14 @@ describe.skipIf(!URL_PG)("Plano de categorias (PostgreSQL real)", () => {
     expect(await prisma.categoriaFinanceira.count({ where: { empresaId: "e2" } })).toBe(1);
   });
 
-  it("GET: o plano inteiro e o uso das que estão A classificar", async () => {
+  it("GET: o plano inteiro, o uso das que estão A classificar e as usadas (que o DELETE inativa)", async () => {
     const r = await chamar("plano", "GET");
     expect(r.status).toBe(200);
     expect(r.json.itens.some((c: any) => c.id === "daOutra")).toBe(false);
     expect(r.json.uso.contratos).toMatchObject({ contasReceber: 1, contasPagar: 0 });
     expect(r.json.uso.aluguel).toBeUndefined();
+    // CF-15: a tela mostra "Inativar" nestas; as sem uso (Aluguel, as do plano padrão) continuam com "Excluir"
+    expect([...r.json.usadas].sort()).toEqual(["contratos", "usada"]);
   });
 
   it("cadastrar: categoria no grupo do mesmo lado; grupo do outro lado, de outra empresa ou número inválido recusa", async () => {

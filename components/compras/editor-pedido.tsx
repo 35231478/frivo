@@ -10,6 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SugestoesCompra, useSugestoesCompra } from "@/components/compras/sugestoes-compra";
+import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
@@ -161,15 +162,19 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
         valorEstimado: i.valorEstimado.trim() === "" ? null : lerNumeroCampo(i.valorEstimado),
       })),
     };
+    // Pedido novo com comprador: o servidor devolve o WhatsApp do aviso. A aba abre já no clique (depois do await o
+    // navegador bloqueia o pop-up) e vai para o wa.me quando a resposta chega, ou fecha
+    const aba = !editando && compradorId ? abaPendente() : null;
     setSalvando(true);
     try {
       const res = await fetch(editando ? `/api/pedidos-compra/${pedido.id}` : "/api/pedidos-compra", {
         method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o pedido."); return; }
+      if (!res.ok) { aba?.fechar(); setErro(d.erro ?? "Não foi possível salvar o pedido."); return; }
+      if (d.whatsappUrl) aba?.ir(d.whatsappUrl); else aba?.fechar();
       onSalvo(d);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { aba?.fechar(); setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
   const semComprador = compradores !== null && compradores.length === 0;

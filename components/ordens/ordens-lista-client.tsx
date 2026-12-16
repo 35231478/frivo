@@ -133,7 +133,7 @@ const AJUDA = "As OS do período, pela data agendada ou de execução das ativid
 const SELO_PRAZO: Record<string, string> = { ATRASADO: "pill-atrasado", VENCE_HOJE: "pill-atencao" };
 
 /** Quando a OS não tem prazo próprio, o prazo que vale é a data prevista — a coluna diz isso em vez de repetir a data como se fosse outra coisa */
-export const TITULO_PRAZO_HERDADO = "Sem prazo próprio: vale a data prevista";
+const TITULO_PRAZO_HERDADO = "Sem prazo próprio: vale a data prevista";
 
 /**
  * O STATUS de uma OS na lista: o estágio (o mesmo selo e as mesmas cores da barra de andamento e do
@@ -369,25 +369,25 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
 
   // Os filtros rápidos (Aguardando pedido, Sem agendamento, as filas das Pendências): contadores na barra da tabela,
   // só os que têm contagem (ou o ligado, para poder desligar); ligados, também viram etiqueta com X
-  const rapidos: { param: string; valor: string; rotulo: string; quantidade: number; total?: number | null }[] = [
+  const rapidos: { param: string; valor: string; rotulo: string; quantidade: number; total?: number | null; dica?: string }[] = [
     ...(resumoPedido ? [
-      { param: "pedido", valor: FILTRO_AGUARDANDO_PEDIDO, rotulo: "Aguardando pedido", quantidade: resumoPedido.quantidade, total: resumoPedido.total },
+      { param: "pedido", valor: FILTRO_AGUARDANDO_PEDIDO, rotulo: "Aguardando pedido", quantidade: resumoPedido.quantidade, total: resumoPedido.total, dica: DICA_FILTRO_AGUARDANDO },
       // PC-2: o sino leva para cá
-      { param: "pedido", valor: FILTRO_CONFERIR_PEDIDO, rotulo: "Pedido recebido — conferir", quantidade: resumoPedido.conferir ?? 0 },
+      { param: "pedido", valor: FILTRO_CONFERIR_PEDIDO, rotulo: "Pedido recebido — conferir", quantidade: resumoPedido.conferir ?? 0, dica: DICA_FILTRO_CONFERIR },
     ] : []),
     // Leva I: o período olha a data agendada; a OS sem data aparece aqui, para não se perder
-    { param: "agenda", valor: FILTRO_SEM_AGENDAMENTO, rotulo: "Sem agendamento", quantidade: semAgendamento },
+    { param: "agenda", valor: FILTRO_SEM_AGENDAMENTO, rotulo: "Sem agendamento", quantidade: semAgendamento, dica: DICA_SEM_AGENDAMENTO },
     // A conferência dos materiais (só para quem confere), A faturar (só para quem fatura), material de campo e orçamento a fazer
-    ...(materiaisAConferir != null ? [{ param: "conferencia", valor: FILTRO_MATERIAIS_A_CONFERIR, rotulo: ROTULO_MATERIAIS_A_CONFERIR, quantidade: materiaisAConferir }] : []),
-    ...(osAFaturar != null ? [{ param: "faturar", valor: FILTRO_A_FATURAR, rotulo: ROTULO_OS_A_FATURAR, quantidade: osAFaturar }] : []),
-    { param: "material", valor: FILTRO_MATERIAL_CONFERIR, rotulo: ROTULO_FILTRO_MATERIAL, quantidade: materialConferir },
-    { param: "orcamento", valor: FILTRO_ORCAMENTO_A_FAZER, rotulo: ROTULO_FILTRO_ORCAMENTO, quantidade: orcamentoAFazer },
+    ...(materiaisAConferir != null ? [{ param: "conferencia", valor: FILTRO_MATERIAIS_A_CONFERIR, rotulo: ROTULO_MATERIAIS_A_CONFERIR, quantidade: materiaisAConferir, dica: DICA_MATERIAIS_A_CONFERIR }] : []),
+    ...(osAFaturar != null ? [{ param: "faturar", valor: FILTRO_A_FATURAR, rotulo: ROTULO_OS_A_FATURAR, quantidade: osAFaturar, dica: DICA_OS_A_FATURAR }] : []),
+    { param: "material", valor: FILTRO_MATERIAL_CONFERIR, rotulo: ROTULO_FILTRO_MATERIAL, quantidade: materialConferir, dica: DICA_FILTRO_MATERIAL },
+    { param: "orcamento", valor: FILTRO_ORCAMENTO_A_FAZER, rotulo: ROTULO_FILTRO_ORCAMENTO, quantidade: orcamentoAFazer, dica: DICA_FILTRO_ORCAMENTO },
   ];
   const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const contadores: Contador[] = rapidos.map((r) => {
     const ligado = get(r.param) === r.valor;
     return {
-      id: `${r.param}-${r.valor}`, rotulo: r.total ? `${r.rotulo} · ${reais(r.total)}` : r.rotulo, valor: r.quantidade, ativo: ligado,
+      id: `${r.param}-${r.valor}`, rotulo: r.total ? `${r.rotulo} · ${reais(r.total)}` : r.rotulo, valor: r.quantidade, ativo: ligado, dica: r.dica,
       onClick: () => setParams({ [r.param]: ligado ? null : r.valor }),
     };
   });

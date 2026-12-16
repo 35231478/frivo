@@ -163,6 +163,15 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   function addDoc() { setDocumentos((p) => [...p, { ...DOC_NOVO, tipo: "CRLV", nome: "" }]); }
   function updDoc(i: number, k: keyof DocItem, v: string | null) { setDocumentos((p) => p.map((d, idx) => (idx === i ? { ...d, [k]: v } : d))); }
   function removeDoc(i: number) { setDocumentos((p) => p.filter((_, idx) => idx !== i)); }
+  /** Abre o arquivo anexado (guardado como data URL) numa aba nova: o navegador não abre data URL direto, então vira blob */
+  function abrirArquivo(dataUrl: string) {
+    const [cabecalho, base64 = ""] = dataUrl.split(",");
+    const tipo = /data:([^;]+)/.exec(cabecalho)?.[1] ?? "application/octet-stream";
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: tipo }));
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
   function escolherArquivo(i: number) { docIdx.current = i; docRef.current?.click(); }
   function handleDocFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; const i = docIdx.current;
@@ -296,7 +305,11 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                     <Button type="button" variant="secondary" onClick={() => escolherArquivo(i)} className="text-xs py-1 px-2.5 h-auto">
                       <Upload className="w-3.5 h-3.5" /> {doc.arquivoUrl ? "Trocar arquivo" : "Anexar arquivo"}
                     </Button>
-                    {doc.arquivoUrl && <span className="text-xs text-success-600">Arquivo anexado</span>}
+                    {doc.arquivoUrl && (
+                      <button type="button" onClick={() => abrirArquivo(doc.arquivoUrl!)} className="text-xs text-acento hover:underline inline-flex items-center gap-1" data-abrir-documento>
+                        Abrir arquivo <ExternalLink className="w-3 h-3" />
+                      </button>
+                    )}
                     {vencido && <span className="text-xs font-semibold bg-atrasado-claro text-atrasado-texto px-2 py-0.5 rounded-full">Vencido</span>}
                     {alerta && <span className="text-xs font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full">{rotuloVencendo(diasAviso)}</span>}
                     {conta && (

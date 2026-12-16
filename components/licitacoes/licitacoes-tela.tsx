@@ -82,12 +82,13 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
   // As datas: as próximas (o quadro) e todas (a aba Datas, com as pessoas e os cartões para "Nova data")
   const carregarDatas = useCallback(async () => {
     const r = await fetch(`/api/licitacoes/datas${aba === "datas" ? "?todas=1" : ""}`).catch(() => null);
-    const d = r?.ok ? await r.json().catch(() => null) : null;
+    // O JSON também no erro: a mensagem da API ({ erro }) aparece na aba Datas
+    const d = r ? await r.json().catch(() => null) : null;
     if (aba === "datas") {
       if (!r) { setErroLista("Erro de conexão: as datas não foram carregadas."); return; }
-      if (!Array.isArray(d?.itens)) { setErroLista(d?.erro ?? "Não foi possível carregar as datas."); return; }
+      if (!r.ok || !Array.isArray(d?.itens)) { setErroLista(d?.erro ?? "Não foi possível carregar as datas."); return; }
       setTodasDatas(d);
-    } else setProximas(Array.isArray(d?.itens) ? d.itens : []);
+    } else setProximas(r?.ok && Array.isArray(d?.itens) ? d.itens : []);
   }, [aba]);
 
   const carregar = useCallback(async () => {

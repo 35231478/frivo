@@ -471,12 +471,15 @@ describe("tela do checklist de veículo (Preencher | Preenchidos)", () => {
     expect($('[data-item-checklist="i1"] [data-opcao="OK"]')!.getAttribute("aria-pressed")).toBe("true");
     expect(await toasts()).toEqual([]);
 
-    // aceito: quem só preenche NÃO ganha "Ver preenchidos" (não pode ver a lista) — sai por "Voltar para veículos"
+    // aceito: quem só preenche NÃO ganha "Ver preenchidos" (não pode ver a lista) nem "Voltar para veículos" (a lista
+    // de veículos pede Veículos › Visualizar) — sai por "Voltar ao início"
     respostas["POST /api/checklists"] = { status: 201, corpo: { id: "novo", temAlerta: false } };
     await clicar($("[data-enviar-checklist]"));
     expect($("[data-checklist-enviado]")).toBeTruthy();
     expect($("[data-ver-preenchidos]")).toBeNull();
-    expect(botao("Voltar para veículos")).toBeTruthy();
+    expect(botao("Voltar para veículos")).toBeFalsy();
+    await clicar(botao("Voltar ao início"));
+    expect(nav.push).toHaveBeenCalledWith("/");
   });
 
   it("vocabulário: 'modelo de checklist' (nunca 'template') e a instrução da página no ⓘ", () => {
