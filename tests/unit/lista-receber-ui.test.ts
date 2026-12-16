@@ -180,7 +180,7 @@ describe("seleção, colunas e ordem", () => {
     expect($(".fixed [data-barra-contagem]")).toBeNull();
     await clicar(barra.querySelector("[data-acoes-lote]"));
     // As ações do Conta Azul, na ordem dele, com o Renegociar em 2º (o link da faixa continua)
-    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "renegociar", "baixar", "emAberto", "vencimento", "valor", "conta", "editar", "cancelar"]);
+    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "renegociar", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "editar", "cancelar"]);
   });
 
   it("colunas do Conta Azul, todas ordenáveis; as do Frivo no 'Colunas' (desligadas); a Previsão ligada mostra a data", async () => {
@@ -254,7 +254,7 @@ describe("barra e Mais filtros", () => {
     await tela();
     await clicar($("[data-mais-filtros]"));
     expect($$("[data-filtro-opcao]").map((o) => o.getAttribute("data-filtro-opcao"))).toEqual([
-      "clienteId", "categoria", "centro", "lancamento", "forma", "origem", "previsao", "recebimento", "recorrencia", "status", "valor", "cadastro", "aviso", "cancelados",
+      "clienteId", "categoria", "centro", "lancamento", "forma", "origem", "previsao", "recebimento", "recorrencia", "status", "valor", "cadastro", "aviso", "boleto", "cancelados",
     ]);
     // Os nomes dos 12 do Conta Azul (prints de 11/12), na ordem dele
     expect($$("[data-filtro-opcao]").slice(0, 12).map((o) => txt(o))).toEqual([

@@ -5,6 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
+import { condBoletoComProblema } from "@/lib/financeiro/boleto-problema";
 import { BANCOS_COBRANCA, faltasDoInter, situacaoDoBanco, type IdBancoCobranca, type SituacaoBanco } from "@/lib/bancos/registro";
 
 export interface CartaoBanco {
@@ -18,6 +19,8 @@ export interface CartaoBanco {
   conta: { id: string; nome: string } | null;
   ultimoAviso: string | null;
   webhookRegistradoEm: string | null;
+  /** Boletos deste banco com problema (lib/financeiro/boleto-problema): o cartão leva à lista filtrada */
+  problemas: number;
 }
 
 function certificadoDe(cifrado: string | null, agora: Date) {
@@ -45,8 +48,14 @@ export async function cartoesDosBancos(empresaId: string, agora: Date = new Date
     where: { empresaId },
     include: { contaBancaria: { select: { id: true, nome: true, ativo: true } } },
   });
+  // Os boletos com problema de cada banco (o boleto sem banco gravado é do Inter, os de antes)
+  const porBanco = await prisma.contaReceber.groupBy({
+    by: ["boletoBanco"], where: { empresaId, excluidaEm: null, ...condBoletoComProblema(agora) }, _count: { _all: true },
+  });
+  const problemasDe = (id: IdBancoCobranca) =>
+    porBanco.filter((g) => (g.boletoBanco ?? "INTER") === id).reduce((n, g) => n + g._count._all, 0);
   return BANCOS_COBRANCA.map((b): CartaoBanco => {
-    const base = { id: b.id, nome: b.nome, compe: b.compe, disponivel: b.disponivel };
+    const base = { id: b.id, nome: b.nome, compe: b.compe, disponivel: b.disponivel, problemas: problemasDe(b.id) };
     if (b.id !== "INTER" || !b.disponivel) return { ...base, situacao: null, ambiente: null, conta: null, ultimoAviso: null, webhookRegistradoEm: null };
     const conta = inter?.contaBancaria?.ativo ? { id: inter.contaBancaria.id, nome: inter.contaBancaria.nome } : null;
     return {

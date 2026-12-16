@@ -1,0 +1,51 @@
+/**
+ * A página do boleto que o cliente abre no celular (/boleto/<token>), renderizada de verdade (sem login): valor,
+ * vencimento, Pix com QR e copia e cola, linha digitável, PDF; sem Pix, só o boleto; link que não vale, só o aviso.
+ * Os dados vêm de boletoDoLink (conferido contra o PostgreSQL em boletos-regressao-inter-pg.test.ts).
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const dados = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/financeiro/boleto-publico-server", () => ({ boletoDoLink: vi.fn(async () => dados.atual) }));
+
+async function html(token = "tk") {
+  const { default: Pagina } = await import("@/app/(publico)/boleto/[token]/page");
+  return renderToStaticMarkup(await Pagina({ params: Promise.resolve({ token }) }));
+}
+const BOLETO = {
+  empresa: "Termofrio", numero: "CR-947", valor: 4050, vencimento: new Date("2026-12-17T00:00:00Z"),
+  linhaDigitavel: "07790.00116 01234", pix: "00020101pix", qrPix: "data:image/png;base64,AAA", urlPdf: "/api/publico/boleto/tk",
+};
+
+describe("página pública do boleto", () => {
+  beforeEach(() => { dados.atual = null; });
+
+  it("mostra valor, vencimento, QR e código do Pix, linha digitável e o PDF; estreita para o celular", async () => {
+    dados.atual = BOLETO;
+    const h = await html();
+    expect(h).toContain("max-w-md");
+    expect(h).toContain("Termofrio");
+    expect(h).toMatch(/R\$\s?4\.050,00/);
+    expect(h).toContain("17/12/2026");
+    expect(h).toContain('src="data:image/png;base64,AAA"');
+    expect(h).toContain("00020101pix");
+    expect(h).toContain("07790.00116 01234");
+    expect(h).toContain('href="/api/publico/boleto/tk"');
+    expect(h).not.toContain("não vale mais");
+  });
+
+  it("sem Pix no boleto: sem QR nem código Pix, o boleto continua", async () => {
+    dados.atual = { ...BOLETO, pix: null, qrPix: null };
+    const h = await html();
+    expect(h).not.toContain("data:image/png");
+    expect(h).not.toContain("00020101pix");
+    expect(h).toContain("07790.00116 01234");
+  });
+
+  it("link que não vale (cancelado, pago, trocado, inventado): só o aviso, nada do boleto", async () => {
+    const h = await html("inventado");
+    expect(h).toContain("Este boleto não vale mais. Peça um novo a quem cobrou.");
+    expect(h).not.toContain("/api/publico/boleto/");
+  });
+});
