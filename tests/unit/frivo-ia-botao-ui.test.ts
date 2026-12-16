@@ -41,3 +41,20 @@ describe("IN-08: o botão Frivo IA", () => {
     expect(pagina).toContain("<FrivoIA configurada={!!process.env.ANTHROPIC_API_KEY} />");
   });
 });
+
+describe("anotação do Edione (16/12): o Painel sem cara de IA", () => {
+  it("o botão e o painel do Frivo IA não usam o ícone de brilho (Sparkles)", () => {
+    const fonte = readFileSync(path.resolve(__dirname, "../../components/ia/frivo-ia.tsx"), "utf8");
+    expect(fonte).not.toMatch(/\bSparkles\b/);
+  });
+
+  it("indisponível: a mensagem não fala de chave nem de fornecedor", async () => {
+    (globalThis as any).fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ disponivel: false, ferramentas: [] }) }));
+    await montar(true);
+    await act(async () => { (document.querySelector('[data-acao="abrir-frivo-ia"]') as HTMLButtonElement).click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    const painel = document.querySelector('[data-painel="frivo-ia"]')?.textContent ?? "";
+    expect(painel).toContain("O Frivo IA está indisponível no momento.");
+    expect(painel).not.toMatch(/Anthropic|chave/i);
+  });
+});

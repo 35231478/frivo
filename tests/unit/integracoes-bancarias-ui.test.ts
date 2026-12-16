@@ -20,9 +20,16 @@ const flush = async () => { for (let i = 0; i < 8; i++) await act(async () => { 
 
 const CARTOES = {
   bancos: [
-    { id: "INTER", nome: "Banco Inter", compe: "077", disponivel: true, situacao: { codigo: "ERRO", texto: "Erro", tom: "atrasado", motivo: "Falha ao obter token (401)", alerta: null }, ambiente: "PRODUCAO", conta: { id: "k1", nome: "Inter PJ" }, ultimoAviso: "2026-12-08T13:42:00.000Z", webhookRegistradoEm: "2026-12-01T12:00:00.000Z", problemas: 3 },
-    { id: "ITAU", nome: "Itaú", compe: "341", disponivel: false, situacao: null, ambiente: null, conta: null, ultimoAviso: null, webhookRegistradoEm: null, problemas: 0 },
+    { id: "INTER", nome: "Banco Inter", compe: "077", disponivel: true, situacao: { codigo: "ERRO", texto: "Erro", tom: "atrasado", motivo: "Falha ao obter token (401)", alerta: null }, ambiente: "PRODUCAO", conta: { id: "k1", nome: "Inter PJ" }, ultimoAviso: "2026-12-08T13:42:00.000Z", webhookRegistradoEm: "2026-12-01T12:00:00.000Z", problemas: 3, emite: true },
+    { id: "ITAU", nome: "Itaú", compe: "341", disponivel: true, emite: false, situacao: { codigo: "AGUARDANDO", texto: "Configurado", tom: "previsto", motivo: "Emissão por este banco em breve", alerta: null }, ambiente: "SANDBOX", conta: { id: "k4", nome: "Itaú PJ" }, ultimoAviso: null, webhookRegistradoEm: null, problemas: 0 },
   ],
+};
+const ITAU = {
+  emite: false, ativo: false, ambiente: "SANDBOX", clientId: "cid-itau", agencia: "1234", conta: "567890", carteira: "109",
+  temClientSecret: true, temCertificado: true, temChavePrivada: true,
+  certificadoValidoAte: "2027-06-01T00:00:00.000Z", certificadoTom: "ok", contaBancariaId: "k4",
+  situacaoBanco: { codigo: "AGUARDANDO", texto: "Configurado", tom: "previsto", motivo: "Emissão por este banco em breve", alerta: null },
+  contas: [{ id: "k4", nome: "Itaú PJ" }, { id: "k5", nome: "Itaú reserva" }],
 };
 const INTER = {
   ativo: true, ambiente: "PRODUCAO", clientId: "cid", contaCorrente: "12345678",
@@ -60,7 +67,7 @@ beforeEach(() => {
     const metodo = init?.method ?? "GET";
     const url = String(u);
     chamadas.push({ url, metodo, corpo: init?.body ? JSON.parse(init.body) : undefined });
-    const corpo = metodo === "GET" ? (url.endsWith("/bancos") ? CARTOES : INTER) : { ok: true };
+    const corpo = metodo === "GET" ? (url.endsWith("/bancos") ? CARTOES : url.endsWith("/bancos/itau") ? ITAU : INTER) : { ok: true };
     return new Response(JSON.stringify(corpo), { status: 200, headers: { "content-type": "application/json" } });
   }));
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -85,8 +92,12 @@ describe("Integrações bancárias — os cartões", () => {
     expect(txt("[data-banco=INTER] [data-ambiente]")).toBe("Produção");
     expect(txt("[data-banco=INTER] [data-conta]")).toBe("Inter PJ");
     expect(txt("[data-banco=INTER] [data-ultimo-aviso]")).toBe("hoje, 10:42");
-    expect(txt("[data-banco=ITAU] [data-situacao]")).toBe("Em breve");
-    expect($("[data-banco=ITAU] button")).toBeNull();
+    // Itaú: configurável, sem emissão ainda (sem Testar conexão)
+    expect(txt("[data-banco=ITAU] [data-situacao]")).toBe("Configurado");
+    expect(txt("[data-banco=ITAU] [data-motivo]")).toBe("Emissão por este banco em breve");
+    expect(txt("[data-banco=ITAU] [data-conta]")).toBe("Itaú PJ");
+    expect($("[data-testar=ITAU]")).toBeNull();
+    expect(txt("[data-configurar=ITAU]")).toBe("Configurar");
   });
 
   it("boletos com problema: o cartão conta e leva à lista de Contas a receber filtrada", async () => {
@@ -163,6 +174,43 @@ describe("Integrações bancárias — a gaveta do Inter", () => {
     expect($("[data-trocar-secret]")).toBeNull();
     expect($("[data-gerar-webhook]")).toBeNull();
     expect($<HTMLFieldSetElement>("[data-gaveta-inter] fieldset")!.disabled).toBe(true);
+  });
+});
+
+describe("Integrações bancárias — a gaveta do Itaú", () => {
+  it("Configurar abre a gaveta do Itaú: segredo 'Salvo', beneficiário, conta só do Itaú; sem Ligar nem Testar", async () => {
+    await abrir();
+    await clicar($("[data-configurar=ITAU]"));
+    expect($("[data-gaveta-itau]")).toBeTruthy();
+    expect($("[data-gaveta-inter]")).toBeNull();
+    expect(txt("[data-gaveta-itau] [data-secret-salvo]")).toBe("Salvo");
+    expect([$<HTMLInputElement>("[data-agencia]")!.value, $<HTMLInputElement>("[data-conta-banco]")!.value, $<HTMLInputElement>("[data-carteira]")!.value]).toEqual(["1234", "567890", "109"]);
+    expect([...$<HTMLSelectElement>("[data-gaveta-itau] [data-conta-frivo]")!.options].map((o) => o.textContent)).toEqual(["Nenhuma", "Itaú PJ", "Itaú reserva"]);
+    expect(txt("[data-gaveta-itau] [data-situacao-certificado]")).toBe("Válido até 01/06/2027");
+    expect($("[data-ligar-inter], [data-desligar-inter], [data-testar-inter]")).toBeNull();
+    expect(txt("[data-gaveta-itau] [data-motivo-situacao]")).toContain("Emissão por este banco em breve");
+  });
+
+  it("Salvar só com mudança; beneficiário só com números; manda a conta escolhida e nenhum segredo não digitado", async () => {
+    await abrir();
+    await clicar($("[data-configurar=ITAU]"));
+    expect($<HTMLButtonElement>("[data-salvar-itau]")!.disabled).toBe(true);
+    await mudar("[data-agencia]", "12a-3.4");
+    expect($<HTMLInputElement>("[data-agencia]")!.value).toBe("1234");
+    await mudar("[data-carteira]", "112");
+    await mudar("[data-gaveta-itau] [data-conta-frivo]", "k5");
+    await clicar($("[data-salvar-itau]"));
+    expect(gravacoes()).toEqual([{ url: "/api/integracoes/bancos/itau", metodo: "PUT",
+      corpo: { ambiente: "SANDBOX", clientId: "cid-itau", agencia: "1234", conta: "567890", carteira: "112", contaBancariaId: "k5" } }]);
+  });
+
+  it("quem só vê: a gaveta do Itaú abre travada, sem Salvar nem Trocar", async () => {
+    await abrir(montarPermissoes({ configuracoes: ["visualizar"] }));
+    expect(txt("[data-configurar=ITAU]")).toBe("Ver");
+    await clicar($("[data-configurar=ITAU]"));
+    expect($("[data-salvar-itau]")).toBeNull();
+    expect($("[data-gaveta-itau] [data-trocar-secret]")).toBeNull();
+    expect($<HTMLFieldSetElement>("[data-gaveta-itau] fieldset")!.disabled).toBe(true);
   });
 });
 

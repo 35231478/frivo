@@ -13,6 +13,7 @@ import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-ser
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
 import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta } from "@/lib/financeiro/lista-pagar-server";
+import { abasContasPagar } from "@/lib/financeiro/abas-contas-pagar";
 
 export const metadata: Metadata = { title: "Contas a pagar" };
 
@@ -155,6 +156,7 @@ export default async function ContasPagarPage({
       totalFiltrado={Number(agFiltrado._sum.valorTotal ?? 0)} totalAberto={Number(agAberto._sum.saldoRestante ?? 0)}
       podeImportarNf={podeImportarNf}
       contaPadraoId={contaPadraoId}
+      abas={abasContasPagar(u.permissoes, u.role)}
     />
   );
 }

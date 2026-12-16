@@ -21,13 +21,17 @@ const temPagina = (href: string) => existsSync(join(process.cwd(), "app/(dashboa
 describe("menu lateral de 16/12: Financeiro", () => {
   it("a ordem do Conta Azul, Faturamento e Cadastros; Custo de pessoal em Relatórios; Pedidos de compra só no Estoque", async () => {
     expect(grupos("financeiro")).toEqual([
-      [null, ["Painel"]], [null, ["Contas a receber"]], [null, ["Contas a pagar"]], [null, ["Despesas de campo"]],
+      [null, ["Painel"]], [null, ["Contas a receber"]], [null, ["Contas a pagar"]],
       [null, ["Extrato de movimentações"]], [null, ["Fluxo de caixa"]], [null, ["Visão de competência"]], [null, ["Contas financeiras"]],
       [null, ["Notas fiscais"]], [null, ["Relatórios"]], [null, ["Histórico"]],
       ["Faturamento", ["Faturamento de contratos", "Medições"]],
       ["Cadastros", ["Categorias", "Centros de custo", "Fornecedores", "Dados fiscais (NFS-e)"]],
     ]);
     const fin = VISTAS.financeiro.flatMap((s) => s.entries.flatMap((e) => itensDe(e).map((i) => i.href)));
+    // Despesas de campo é aba de Contas a pagar (junção de 16/12), não item próprio
+    const pagar = VISTAS.financeiro.flatMap((s) => s.entries.flatMap((e) => itensDe(e))).find((i) => i.href === "/financeiro/contas-pagar");
+    expect(pagar?.abas?.map((a) => a.href)).toEqual(["/financeiro/despesas-campo"]);
+    expect(fin).not.toContain("/financeiro/despesas-campo");
     expect(fin).not.toContain("/compras/pedidos");
     expect(fin).not.toContain("/financeiro/custo-pessoal");
     const { catalogoRelatorios } = await import("@/lib/financeiro/relatorios");
