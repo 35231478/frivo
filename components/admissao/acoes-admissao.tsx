@@ -103,12 +103,12 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
 
   async function invalidar() {
     const ok = await confirmar({
-      titulo: "Invalidar o link?",
+      titulo: "Desativar o link?",
       mensagem: "O link para de funcionar na hora. “Enviar o link” depois dá um prazo novo, no mesmo endereço.",
-      confirmarTexto: "Invalidar o link", perigo: true,
+      confirmarTexto: "Desativar o link", perigo: true,
     });
     if (!ok) return;
-    if (await chamar("invalidar", "/invalidar")) toast("Link invalidado.");
+    if (await chamar("invalidar", "/invalidar")) toast("Link desativado.");
   }
 
   async function cancelar() {
@@ -330,7 +330,7 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
         )}
         {podeIr(s, "EXPIRADA") && (
           <Button type="button" variant="secondary" onClick={invalidar} loading={ocupado === "invalidar"} data-acao-invalidar>
-            <Link2Off className="w-4 h-4" /> Invalidar o link
+            <Link2Off className="w-4 h-4" /> Desativar o link
           </Button>
         )}
         {podeCancelarAgora && (
@@ -374,7 +374,7 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
             {podeContador && <ItemMenu id="contador" icone={FileSignature} onClick={() => { fechar(); contador(); }}>Enviado ao contador</ItemMenu>}
             {podeAdmitir && <ItemMenu id="admitir" icone={UserCheck} onClick={() => { fechar(); admitir(); }}>Admitir</ItemMenu>}
             {(podeIr(s, "EXPIRADA") || podeCancelarAgora) && <SeparadorMenu />}
-            {podeIr(s, "EXPIRADA") && <ItemMenu id="invalidar" icone={Link2Off} onClick={() => { fechar(); invalidar(); }}>Invalidar o link</ItemMenu>}
+            {podeIr(s, "EXPIRADA") && <ItemMenu id="invalidar" icone={Link2Off} onClick={() => { fechar(); invalidar(); }}>Desativar o link</ItemMenu>}
             {podeCancelarAgora && <ItemMenu id="cancelar" icone={Ban} perigo onClick={() => { fechar(); setCancelando(true); }}>Cancelar a admissão</ItemMenu>}
           </>
         )}

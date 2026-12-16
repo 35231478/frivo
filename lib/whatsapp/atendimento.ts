@@ -103,7 +103,7 @@ export function naoLida(ultimaEntradaEm: Date | string | null, lidaAte: Date | s
 export const FILTROS = ["abertas", "naoLidas", "minhas", "semDono", "alarmes", "encerradas"] as const;
 export type Filtro = (typeof FILTROS)[number];
 export const ROTULO_FILTRO: Record<Filtro, string> = {
-  abertas: "Abertas", naoLidas: "Não lidas", minhas: "Minhas", semDono: "Sem dono", alarmes: "Em alarme", encerradas: "Encerradas",
+  abertas: "Abertas", naoLidas: "Não lidas", minhas: "Minhas", semDono: "Sem atendente", alarmes: "Em alarme", encerradas: "Encerradas",
 };
 export const ehFiltro = (f: unknown): f is Filtro => typeof f === "string" && (FILTROS as readonly string[]).includes(f);
 

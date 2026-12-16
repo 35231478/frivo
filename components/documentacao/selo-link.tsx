@@ -6,7 +6,7 @@ const TOM: Record<SituacaoLink, TomStatus> = { ATIVO: "ok", EXPIRADO: "atencao",
 const AJUDA: Record<SituacaoLink, string> = {
   ATIVO: "O cliente consegue abrir e baixar.",
   EXPIRADO: "O prazo passou. Dá para gerar um link novo.",
-  REVOGADO: "Desativado pela empresa. Dá para gerar um link novo.",
+  REVOGADO: "A empresa desativou o link. Dá para gerar um link novo.",
   SEM_LINK: "O pacote só foi baixado em zip. Dá para gerar um link.",
 };
 
