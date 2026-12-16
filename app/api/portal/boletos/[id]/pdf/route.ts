@@ -4,7 +4,7 @@ import { getPortalSession } from "@/lib/auth-portal";
 import { MSG_TROCA_PENDENTE_PORTAL } from "@/lib/portal/senha-provisoria";
 import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
 import { STATUS_CONTA_PORTAL } from "@/lib/portal-server";
-import { baixarPdfBoletoInter } from "@/lib/inter-api";
+import { adaptadorDoBoleto } from "@/lib/bancos";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 
 /**
@@ -25,12 +25,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       id, empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId, excluidaEm: null,
       status: { in: [...STATUS_CONTA_PORTAL] }, boletoStatus: "EMITIDO", boletoId: { not: null },
     },
-    select: { numero: true, boletoId: true },
+    select: { numero: true, boletoId: true, boletoBanco: true },
   });
   if (!conta?.boletoId) return NextResponse.json({ erro: "Boleto não encontrado." }, { status: 404 });
 
   try {
-    const pdf = pdfDoDataUrl(await baixarPdfBoletoInter(sessao.user.empresaId, conta.boletoId));
+    const pdf = pdfDoDataUrl(await adaptadorDoBoleto(conta.boletoBanco).pdf(sessao.user.empresaId, conta.boletoId));
     return new Response(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",

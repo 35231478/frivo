@@ -4,18 +4,21 @@ import Link from "next/link";
 import { TrendingDown } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { Dica } from "@/components/ui/dica";
 
 export interface PerdasCliente { qtd: number; valor: number; ultimaEm: string | Date | null }
 
 /**
  * Inadimplência: o cliente teve cobrança dada como perda nos últimos 12 meses. Só INFORMA (não bloqueia
- * nada) — no cadastro do cliente e antes de atender (Nova OS). Quem tem Contas a Receber abre as cobranças.
+ * nada) — no cadastro do cliente e antes de atender (Nova OS). Quem tem Contas a Receber abre as cobranças
+ * (com o módulo Financeiro ligado: desligado, a tela não abre; varredura 16/12, IN-06).
  */
 export function AlertaPerdasCliente({ clienteId, perdas, className }: { clienteId: string; perdas: PerdasCliente | null | undefined; className?: string }) {
   const { pode } = usePermissoes();
+  const { tem } = useModulos();
   if (!perdas || perdas.qtd <= 0) return null;
-  const verCobrancas = pode("financeiro", "contasReceber");
+  const verCobrancas = pode("financeiro", "contasReceber") && tem("financeiro");
   return (
     <div role="status" className={cn("bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-4 py-3 flex flex-wrap items-center gap-x-2 gap-y-1", className)} data-alerta-perdas={perdas.qtd}>
       <TrendingDown className="w-4 h-4 shrink-0" />

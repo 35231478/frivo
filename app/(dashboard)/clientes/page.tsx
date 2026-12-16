@@ -20,6 +20,7 @@ import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/v
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
 import { telefoneDaLista, type TelefoneDaLista } from "@/lib/clientes/lista";
+import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
@@ -121,7 +122,7 @@ export default async function ClientesPage({
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                     {inadimplente(c.id) && <SeloInadimplente />}
                     <span className="text-ink-subtle">
-                      {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link href={`/ordens?clienteId=${c.id}`} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
+                      {c._count.unidades} {c._count.unidades === 1 ? "local" : "locais"} · <Link href={hrefOsDoCliente(c.id)} className="hover:text-primary-600 hover:underline" data-os-cliente>{c._count.ordensServico} OS</Link>
                     </span>
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Arquivado</span>}
                   </div>
@@ -181,7 +182,7 @@ export default async function ClientesPage({
                 satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
                 // O número abre as OS do cliente (a lista de OS já filtrada)
-                os: <Link href={`/ordens?clienteId=${c.id}`} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
+                os: <Link href={hrefOsDoCliente(c.id)} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
                 acoes: <ClienteAcoes id={c.id} nome={nome} ativo={c.ativo} />,
               },
             };

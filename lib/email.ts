@@ -7,7 +7,7 @@ import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { diasAteDiaCivil } from "@/lib/fuso";
-import { baixarPdfBoletoInter } from "@/lib/inter-api";
+import { adaptadorDoBoleto } from "@/lib/bancos";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
 
@@ -290,7 +290,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
   // O PDF do banco (a segunda via); o banco ainda emitindo: segue com a linha digitável, se já houver
   let pdf: Uint8Array | null = null;
   if (c.boletoId && c.boletoStatus === "EMITIDO") {
-    try { pdf = new Uint8Array(pdfDoDataUrl(await baixarPdfBoletoInter(c.empresaId, c.boletoId))); } catch { pdf = null; }
+    try { pdf = new Uint8Array(pdfDoDataUrl(await adaptadorDoBoleto(c.boletoBanco).pdf(c.empresaId, c.boletoId))); } catch { pdf = null; }
   }
   const linha = c.boletoLinhaDigitavel ?? c.boletoCodigoBarras ?? "";
   if (c.boletoId && !pdf && !linha) return { ok: false, erro: "O banco ainda não entregou o boleto. Tente de novo em instantes." };
