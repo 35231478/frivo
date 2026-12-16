@@ -42,7 +42,7 @@ Severidade: **alta** = quebrado para o usuário; **média** = confuso, redundant
 | EQ M2 | Duas portas para vincular etiqueta, regras diferentes | Corrigido o que divergia (cancelada e corrida): #874 |
 | EQ M3 | Imprimir etiqueta pela ficha: o voltar leva a QR Codes | Pendente |
 | EQ M4 | Mensagem cita botão que não existe | Corrigido: #874 |
-| EQ M5 | "Cadastrar condensadora" sem a volta e sem conferir permissão | #889 |
+| EQ M5 | "Cadastrar condensadora" sem a volta e sem conferir permissão | Corrigido: #889 |
 | EQ M6 | Aba "Atendimentos" repetida na edição | Pendente |
 | EQ M7 | Filtro da lista repete "Conferir cadastro" | Pendente |
 | EQ M8 | ART encerrada trava | Corrigido: #882 |
