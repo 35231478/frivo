@@ -102,16 +102,28 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 |---|---|---|
 | Zero negativo nos totais ("-R$ 0,00") | #864 | mergeado |
 | Textos: "(R$)" da competência, histórico, erro da NFS-e | #897 | aberto |
-| Lista parada depois de informar recebimento/pagamento (2.1) | branch `claude/gracious-mayer-afsa5x-lista-baixa` | pronto, sem PR: falta conferir no navegador |
+| Lista parada depois de informar recebimento/pagamento (2.1) | #911 | aberto (receber conferido no navegador; pagar só nos testes) |
+| Busca de cliente ignorava acento ("clinica" não achava "Clínica"), placeholder | #910 | aberto |
+| Contas financeiras: padrão da lista, logo dos bancos, Reativar, hidratação, agência (2.2, 2.3, 2.11) | branch `claude/gracious-mayer-afsa5x-contas-financeiras` | em andamento |
 
-**Varredura pausada em 16/12** pela prioridade do PMOC da Belma. Para retomar: conferir a branch da lista parada no navegador (build local, receber uma conta pela linha e ver a linha mudar sem recarregar) e abrir o PR; depois seguir "O que falta". As anotações do Edione da parte do Financeiro (contas bancárias, nova receita, configurações financeiras, ISS e retenções) entram depois do PMOC.
+Em 16/12 a varredura parou duas vezes: primeiro pelo PMOC da Belma (cancelado depois) e depois pela relação dos ambientes climatizados do PMOC (#913, fora do Financeiro).
+
+## Anotações do Edione (Financeiro, 16/12)
+
+| Anotação | Situação |
+|---|---|
+| Contas bancárias: profissionalizar no padrão; logo dos bancos | Em andamento na branch `claude/gracious-mayer-afsa5x-contas-financeiras`. Logo: um selo na cor de cada banco, pelo código COMPE, sem copiar arquivo de marca de terceiros. |
+| Contas a receber › Nova: o filtro de busca não funciona | Corrigido em #910: a busca de cliente diferenciava acento. A busca por CNPJ já funcionava. |
+| Contas a receber › Nova: tela fora do padrão | Pede decisão: a tela usa o `Select` nativo (`components/ui/select.tsx`), como o resto do sistema, enquanto outras telas novas usam seletores próprios. Trocar só aqui deixaria duas linguagens; a troca vale para o sistema todo. |
+| Configurações financeiras: organização igual à das outras abas | Conferido: `/configuracoes/financeiras` abre o grupo "Comercial e financeiro", com os mesmos cartões e gavetas dos outros grupos (subgrupos Comercial e Financeiro). Não ficou claro o que ainda difere; falta o Edione apontar a tela. |
+| ISS e retenções por município (01/12 e 04/12) | Já entrou. Dados fiscais › ISS por município: alíquota e ISS retido por cidade, mais IR, PIS, COFINS, CSLL e INSS retidos por cidade (a alíquota federal fica no serviço). O faturamento e a NFS-e usam a cidade do local de prestação; sem a cidade na tabela, vale o cadastro do serviço. A conta a receber guarda as retenções. |
 
 ## O que falta (para a próxima sessão)
 
 Em ordem de prioridade, um tema por PR, saindo da master:
 
-1. Lista de receber/pagar parada depois de informar recebimento/pagamento (2.1): feita na branch acima, falta conferir e abrir o PR.
-2. Contas financeiras: Reativar e erro de hidratação (2.2, 2.3).
+1. Contas financeiras (2.2, 2.3, 2.11): em andamento, ver a tabela acima.
+2. Conferir no navegador o pagamento pela linha em Contas a pagar (#911).
 3. Medição: Enter na busca de produto (2.4).
 4. Painel: "Vencem hoje" com conta "Previsto" e filtros dos links dos cards (1.6–1.8); barras do gráfico como botão sem ação (2.6).
 5. Cards de receber/pagar com parcial e renegociação (1.5) e filtro de conta (1.9).
