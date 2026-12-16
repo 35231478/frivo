@@ -38,9 +38,9 @@ Severidade: **alta** = quebrado para o usuário; **média** = confuso, redundant
 | OP B8 | "Filtrar" no Mapa | Corrigido: #885 |
 | OP B1 a B7, B9 | Código morto, rotas sem tela, dicas | Pendente |
 | EQ A1 | Cadastro por foto promete QR com o módulo desligado | Corrigido: #874 |
-| EQ M1 | "Vincular QR existente" vazio para quem só cria | Pendente |
+| EQ M1 | "Vincular QR existente" vazio para quem só cria | Corrigido: #890 |
 | EQ M2 | Duas portas para vincular etiqueta, regras diferentes | Corrigido o que divergia (cancelada e corrida): #874 |
-| EQ M3 | Imprimir etiqueta pela ficha: o voltar leva a QR Codes | Pendente |
+| EQ M3 | Imprimir etiqueta pela ficha: o voltar leva a QR Codes | Corrigido: #890 |
 | EQ M4 | Mensagem cita botão que não existe | Corrigido: #874 |
 | EQ M5 | "Cadastrar condensadora" sem a volta e sem conferir permissão | Corrigido: #889 |
 | EQ M6 | Aba "Atendimentos" repetida na edição | Pendente |
@@ -599,9 +599,8 @@ Pela ordem sugerida (um PR por tema, saindo da master):
    (OP M11, EQ M10), Colaborador (OP M9), Conversa da OS (OP M13), etiqueta do fabricante e etiqueta QR (EQ M9),
    termos da Frota (FR 11).
 2. Textos repetidos (OP M8, FR 12) e dicas que só repetem o óbvio (OP B7).
-3. QR Codes: "Vincular QR existente" para quem só cria (EQ M1) e a volta da impressão (EQ M3).
-4. Checklist de veículo: paginação (FR 3), a permissão "Checklist" sozinha (FR 7), trilhas (FR 9, FR 10).
-5. Código morto e rotas sem tela (OP B1 a B5, B9; Equipamentos, código morto; FR 8, FR 16).
-6. Precisam de decisão antes de mexer, porque tiram algo que o usuário vê: OP M2, OP M3, OP M4, OP M12, editar
+3. Checklist de veículo: paginação (FR 3), a permissão "Checklist" sozinha (FR 7), trilhas (FR 9, FR 10).
+4. Código morto e rotas sem tela (OP B1 a B5, B9; Equipamentos, código morto; FR 8, FR 16).
+5. Precisam de decisão antes de mexer, porque tiram algo que o usuário vê: OP M2, OP M3, OP M4, OP M12, editar
    pendência (OP M5), EQ M6, EQ M7, FR 4, FR 6, FR 15.
 
