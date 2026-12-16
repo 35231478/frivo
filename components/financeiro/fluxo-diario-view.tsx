@@ -118,7 +118,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
       ) : (
         <>
           <div className="card-padded">
-            <GraficoFluxoDiario dias={p.dias} />
+            <GraficoFluxoDiario dias={p.dias} contasParam={p.contasParam} />
           </div>
 
           <div className="card overflow-hidden">

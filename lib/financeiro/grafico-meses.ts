@@ -9,6 +9,14 @@
  *  - o mês com o ano quando o ano muda (jan/2026), e o nome completo no detalhe.
  */
 
+import { hrefFluxoDiario } from "@/lib/financeiro/fluxo-diario";
+
+/**
+ * Clicar num mês do gráfico (varredura 16/12, item 2.6): o fluxo de caixa diário daquele mês, que abre o mesmo
+ * recebido e pago dia a dia (e cada dia abre o extrato). null sem o mês "AAAA-MM".
+ */
+export const hrefMesDoGrafico = (ref: string) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(ref) ? hrefFluxoDiario(ref) : null);
+
 export interface MesFinanceiro {
   /** "jun" (o rótulo curto que o servidor já mandava) */
   mes: string;

@@ -4,7 +4,7 @@
  * condCardPeriodoReceber/Pagar/Orcamentos, CAMPO_CARD_*), só que calculadas na hora, sobre as
  * linhas que o usuário marcou. Puro: entra a lista das linhas marcadas, sai { chave: { v, q } }.
  */
-import { statusVisualPagar, statusVisualReceber } from "@/lib/financeiro-status";
+import { cardEmAbertoReceber, statusVisualPagar } from "@/lib/financeiro-status";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { diaCivilPassou } from "@/lib/fuso";
 
@@ -27,21 +27,21 @@ export interface ContaReceberSoma {
   renegociacao?: boolean;
 }
 /**
- * Como os cards: abertas pelo SALDO (vencida, vence hoje, a vencer — a previsão entra em "a vencer");
+ * Como os cards: abertas pelo SALDO (vencida, vence hoje, a vencer — a previsão entra em "a vencer", ou em "vence
+ * hoje" no dia do vencimento: lib/financeiro-status › cardEmAbertoReceber);
  * recebidas pelo valor; perdas pelo valor perdido; total = tudo menos canceladas, renegociações e o
  * lançamento parcelado (as parcelas é que são cobranças).
  */
 export function totaisReceber(contas: ContaReceberSoma[], agora = new Date()): Totais<ChaveReceber> {
   return somar(CHAVES_RECEBER, contas.filter((c) => c.status !== "PARCELADO").map((c) => {
-    const sv = statusVisualReceber(c.status, c.dataVencimento, agora);
     const chaves: ChaveReceber[] = [];
     const valores: Partial<Record<ChaveReceber, number>> = {};
     const saldo = saldoDaConta({ status: c.status, valor: c.valor, valorRecebido: c.valorRecebido ?? 0 });
-    if (sv.chave === "VENCIDO") { chaves.push("VENCIDO"); valores.VENCIDO = saldo; }
-    else if (sv.chave === "VENCE_HOJE") { chaves.push("VENCE_HOJE"); valores.VENCE_HOJE = saldo; }
-    else if (sv.chave === "A_VENCER" || sv.chave === "PREVISTO") { chaves.push("A_VENCER"); valores.A_VENCER = saldo; }
-    else if (sv.chave === "PAGO") { chaves.push("RECEBIDO"); valores.RECEBIDO = c.valor; }
-    else if (sv.chave === "PERDA") { chaves.push("PERDA"); valores.PERDA = Number(c.valorPerda ?? 0); }
+    // A conta em aberto vai para o card da regra única (a previsão que vence hoje em "Vencem hoje")
+    const aberto = cardEmAbertoReceber(c.status, c.dataVencimento, agora);
+    if (aberto) { chaves.push(aberto); valores[aberto] = saldo; }
+    else if (c.status === "RECEBIDO") { chaves.push("RECEBIDO"); valores.RECEBIDO = c.valor; }
+    else if (c.status === "PERDA") { chaves.push("PERDA"); valores.PERDA = Number(c.valorPerda ?? 0); }
     if (c.status !== "CANCELADO" && !c.renegociacao) { chaves.push("TOTAL"); valores.TOTAL = c.valor; }
     return { chaves, valores };
   }));
