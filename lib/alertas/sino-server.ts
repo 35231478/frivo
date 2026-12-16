@@ -214,9 +214,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // PR4 (D8): contrato fez aniversário e o reajuste espera alguém aplicar/adiar/dispensar (Contratos › Editar)
     e.reajustes && temContratos ? contarReajustesPendentes(empresaId) : Promise.resolve(0),
     // E4.1: OS viva com material ainda não separado (fila "A separar") — só para quem tem Estoque › Separar material
-    e.separacao && temEstoque ? contarFilaSeparacao(empresaId) : Promise.resolve(0),
+    e.separacao && temEstoque ? contarFilaSeparacao(empresaId, eo) : Promise.resolve(0),
     // E4.3: OS com sobra separada a devolver (ou cancelada com material reservado) — mesma permissão
-    e.separacao && temEstoque ? contarFilaDevolucao(empresaId) : Promise.resolve(0),
+    e.separacao && temEstoque ? contarFilaDevolucao(empresaId, eo) : Promise.resolve(0),
     // PMOC perto de expirar (antecedência da empresa) e expirado, menos os que já tiveram ciência (PMOC › Visualizar)
     e.pmoc && temPmoc ? contarAvisosPmoc(empresaId) : Promise.resolve({ pmocsVencendo: 0, pmocsExpirados: 0 }),
     // Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém do escritório abriu a OS
