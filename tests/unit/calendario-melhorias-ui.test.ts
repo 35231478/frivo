@@ -189,6 +189,15 @@ describe("Calendário — o cartão da OS é neutro e o status é uma barra à e
     expect($("[data-sigla-tecnico]", c("2026-11-19"))!.getAttribute("title")).toBe("Sem técnico definido");
   });
 
+  it("o arrastar e soltar tem id fixo: a descrição de acessibilidade não muda entre o servidor e o navegador (sem 'hydration mismatch')", async () => {
+    const { CalendarioGrid } = await import("@/components/calendario/calendario-grid");
+    await montar(createElement(CalendarioGrid, { celulas: CELULAS, opcoes: OPCOES, eventosPorDia: { "2026-11-16": [card("n", "2026-11-16")] } } as any));
+    // com o id, o dnd-kit usa ele mesmo; sem id, "DndDescribedBy-N" de um contador que muda entre servidor e navegador
+    const descritos = $$("[aria-roledescription='draggable']").map((e) => e.getAttribute("aria-describedby"));
+    expect(descritos.length).toBeGreaterThan(0);
+    expect(new Set(descritos)).toEqual(new Set(["agenda-dnd"]));
+  });
+
   it("'Em deslocamento': barra índigo e hora normal; vence o status da OS, perde para a atrasada; no celular o ponto vem logo depois do atrasado; o cartão grande ganha a pílula", async () => {
     const { CalendarioGrid } = await import("@/components/calendario/calendario-grid");
     await montar(createElement(CalendarioGrid, { celulas: CELULAS, opcoes: OPCOES, eventosPorDia: {

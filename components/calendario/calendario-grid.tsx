@@ -251,7 +251,9 @@ export function CalendarioGrid({
 
   return (
     <div className="p-2" data-arrastando={arrastando ? "" : undefined}>
-      <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={aoIniciarArrasto} onDragEnd={aoTerminarArrasto}>
+      {/* `id` fixo: sem ele o dnd-kit numera a descrição de acessibilidade (DndDescribedBy-N) por um contador que difere entre o
+          servidor e o navegador, e a tela acusava "hydration mismatch" no console a cada abertura */}
+      <DndContext id="agenda-dnd" sensors={sensors} collisionDetection={pointerWithin} onDragStart={aoIniciarArrasto} onDragEnd={aoTerminarArrasto}>
         {/* Sem overflow-hidden: o dia expandido cresce POR CIMA dos vizinhos sem mexer na grade */}
         <div className="grid grid-cols-7 gap-px bg-surface-border rounded-lg md:min-w-[680px]">
           {DIAS_SEMANA.map((d, i) => (
