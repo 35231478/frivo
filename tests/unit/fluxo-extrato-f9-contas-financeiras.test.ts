@@ -133,11 +133,11 @@ describe("As telas", () => {
     expect(s).toMatch(/cartão tem a fatura paga/);
   });
 
-  it("a lista: colunas do Conta Azul, o saldo (pergunta 7), (Em branco) e o saldo de todas as contas; o detalhe pelo clique", () => {
+  it("a lista: colunas do Conta Azul, o saldo (pergunta 7), os lançamentos sem conta e o saldo de todas as contas; o detalhe pelo clique", () => {
     const v = ler("components/financeiro/contas-financeiras-view.tsx");
     const titulos = [...v.matchAll(/\{ id: "(\w+)", titulo: "([^"]+)"/g)].map((m) => m[2]);
-    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Conciliações", "Extrato bancário", "Saldo atual (R$)", "Ações"]);
-    expect(v).toMatch(/Pesquise pelo nome da conta/);
+    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Conciliações", "Extrato bancário", "Saldo atual", "Ações"]);
+    expect(v).toMatch(/Pesquisar pelo nome da conta/);
     expect(v).toMatch(/Nova conta financeira/);
     expect(v).toMatch(/podeVerDetalhe \? `\/financeiro\/contas-financeiras\/\$\{c\.id\}` : undefined/);
     const pg = ler("app/(dashboard)/financeiro/contas-financeiras/page.tsx");

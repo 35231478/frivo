@@ -18,7 +18,7 @@ import { Stamp, AlertTriangle,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
-  CalendarClock, PackageOpen, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
+  CalendarClock, PackageOpen, PackageCheck, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck,
   Target,
   BarChart3,
@@ -183,9 +183,10 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro", acao: "contasReceber" },
       // "Perdas" saiu do menu: ver perdas = filtro de status "Perda" em Contas a receber; marcar/desmarcar
       // perda virou ação dentro de "Editar" a conta.
-      { href: "/financeiro/contas-pagar", icone: Upload, label: "Contas a pagar", modulo: "financeiro" },
-      // Despesas de campo: entra em Contas a pagar no PR da junção; até lá, logo abaixo
-      { href: "/financeiro/despesas-campo", icone: ReceiptText, label: "Despesas de campo", modulo: "financeiro" },
+      // Despesas de campo é aba de Contas a pagar (junção de 16/12): a mesma regra que o item dela tinha
+      { href: "/financeiro/contas-pagar", icone: Upload, label: "Contas a pagar", modulo: "financeiro", abas: [
+        { href: "/financeiro/despesas-campo", modulo: "financeiro" },
+      ] },
       { href: "/financeiro/extrato", icone: ScrollText, label: "Extrato de movimentações", modulo: "financeiro", acao: "fluxoCaixa" },
       // auditoria 05/12, N3: a mesma ação que a página exige (fluxo-caixa/page.tsx)
       { href: "/financeiro/fluxo-caixa", icone: TrendingUp, label: "Fluxo de caixa", modulo: "financeiro", acao: "fluxoCaixa" },

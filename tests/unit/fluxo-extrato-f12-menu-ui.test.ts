@@ -59,7 +59,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
     expect(ordem()).toEqual([
       "Painel",
       "Contas a receber",
-      "Contas a pagar", "Despesas de campo", // Despesas de campo entra em Contas a pagar no PR da junção
+      "Contas a pagar", // Despesas de campo é aba de Contas a pagar (junção de 16/12)
       "Extrato de movimentações",
       "Fluxo de caixa",
       "Visão de competência",
