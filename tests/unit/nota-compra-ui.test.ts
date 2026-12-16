@@ -176,6 +176,16 @@ describe("conciliação (de-para)", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
+  it("ES-04: com o Financeiro desligado, o aviso de lançada não fala em conta a pagar", async () => {
+    const { ConciliacaoNota } = await import("@/components/compras/conciliacao-nota");
+    const { ModulosProvider } = await import("@/components/providers/modulos-provider");
+    await montar(createElement(ModulosProvider, { desligados: ["financeiro"], children: createElement(ConciliacaoNota, props({ itens: [ITENS[0]], pedidos: [] })) }));
+    respostas["/api/compras/notas/n1/lancar"] = { status: 201, corpo: { entradas: [], contas: [] } };
+    await clicar(botao("Confirmar e lançar"));
+    expect(chamadas.at(-1)!.corpo.financeiro).toBeUndefined();
+    expect(avisos.lista).toEqual([["Nota lançada: entrada no estoque registrada.", "sucesso"]]);
+  });
+
   it("salvar rascunho parcial; 'criar para todos'; trocar volta a pendente; erro da API aparece", async () => {
     const { ConciliacaoNota } = await import("@/components/compras/conciliacao-nota");
     await montar(createElement(ConciliacaoNota, props()));
