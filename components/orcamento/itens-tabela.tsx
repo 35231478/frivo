@@ -593,6 +593,14 @@ function BuscaCatalogo({
           value={query}
           onChange={(e) => { setQuery(e.target.value); setAberto(true); }}
           onFocus={() => setAberto(true)}
+          onKeyDown={(e) => {
+            // Enter dentro de um formulário não envia o formulário: escolhe o primeiro item achado (varredura 16/12, 2.4)
+            if (e.key === "Enter") {
+              e.preventDefault();
+              const primeiro = q ? filtrados[0] : undefined;
+              if (primeiro) { onSelect(primeiro); setQuery(""); setAberto(false); }
+            } else if (e.key === "Escape") setAberto(false);
+          }}
           placeholder={placeholder}
           aria-label={placeholder}
           aria-invalid={erroId ? true : undefined} aria-describedby={erroId}
