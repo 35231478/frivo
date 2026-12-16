@@ -123,9 +123,8 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
             </div>
             <div className="flex items-center gap-4 text-sm mt-1">
               <Link href={URL_RELATORIOS} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
-                <ArrowLeft className="w-4 h-4" /> Voltar para Relatórios
+                <ArrowLeft className="w-4 h-4" /> Relatórios
               </Link>
-              <Link href={URL_RELATORIOS} className="text-primary-700 hover:underline" data-outro-relatorio>Acessar outro relatório</Link>
             </div>
           </div>
           <div className="flex items-center gap-1">
