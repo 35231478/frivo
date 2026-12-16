@@ -12,6 +12,7 @@ import { toast } from "@/components/ui/avisos";
 import { EditorContaFinanceira, type ContaParaCartao } from "@/components/cadastros/editores/editor-conta-financeira";
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
+import { LogoBanco } from "@/components/financeiro/logo-banco";
 
 export interface ContaFinanceiraTopoProps {
   /** A conta aberta (o mesmo item da gaveta do cadastro) */
@@ -60,9 +61,11 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt transition-colors";
   return (
     <div className="space-y-3">
-      <h1 className="page-title" data-titulo-conta>
-        <Link href="/financeiro/contas-financeiras" className="hover:underline">Contas financeiras</Link>
-        <span className="text-ink-subtle font-normal"> / {conta.nome}</span>
+      <h1 className="page-title flex items-center gap-2 min-w-0" data-titulo-conta>
+        <Link href="/financeiro/contas-financeiras" className="hover:underline shrink-0">Contas financeiras</Link>
+        <span className="text-ink-subtle font-normal shrink-0">/</span>
+        <LogoBanco codigoBanco={conta.codigoBanco} banco={conta.bancoNome} semBanco={conta.tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} tamanho="md" />
+        <span className="text-ink-subtle font-normal truncate">{conta.nome}</span>
       </h1>
 
       <div className="card p-4 space-y-4">

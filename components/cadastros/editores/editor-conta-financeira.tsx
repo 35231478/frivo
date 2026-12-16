@@ -17,8 +17,9 @@ import { salvarCadastro, type ItemCadastroTela } from "@/components/cadastros/ca
 import { BANCOS, CODIGO_INTER, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
 import {
   BANDEIRAS, MODALIDADES, ROTULO_BANDEIRA, ROTULO_MODALIDADE, ROTULO_TIPO, TIPOS_DESTAQUE, TIPOS_OUTRAS,
-  errosDoSaldo, errosDosDados, limparParaTipo, resumoDosDados, rotuloNome, tipoSugerido, type TipoConta,
+  AGENCIA_MAX, errosDoSaldo, errosDosDados, limparAgencia, limparParaTipo, resumoDosDados, rotuloNome, tipoSugerido, type TipoConta,
 } from "@/lib/financeiro/contas-financeiras";
+import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 
@@ -86,7 +87,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     const t = item ? tipoSugerido({ tipo: item.tipo, codigoBanco: item.codigoBanco }) : null;
     setErro(""); setErros({});
     setTipo(t); setNome(texto(item?.nome)); setCodigoBanco(texto(item?.codigoBanco));
-    setAgencia(texto(item?.agencia)); setConta(texto(item?.conta));
+    setAgencia(limparAgencia(texto(item?.agencia))); // conta antiga com "1234-5" ou letras: abre já limpa setConta(texto(item?.conta));
     setModalidade(texto(item?.modalidade) || "PJ"); setPadrao(item?.padrao === true);
     setCartaoFinal(texto(item?.cartaoFinal)); setCartaoBandeira(texto(item?.cartaoBandeira)); setContaPagamentoId(texto(item?.contaPagamentoId));
     setDiaFechamento(texto(item?.diaFechamento)); setDiaVencimento(texto(item?.diaVencimento));
@@ -96,12 +97,15 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     // Conta nova: começa no passo 1. Conta existente: feitos os passos que já estão completos, aberto o dos dados
     // (ou o saldo, pelo atalho); se falta algo nos dados (conta antiga), abre nele
     if (!item || !t) { setFeitos(new Set()); setAberto1(1); return; }
-    const dadosOk = Object.keys(errosDosDados({ ...item, tipo: t, modalidade: texto(item.modalidade) || "PJ" })).length === 0;
+    const dadosOk = Object.keys(errosDosDados({ ...item, agencia: limparAgencia(texto(item.agencia)), tipo: t, modalidade: texto(item.modalidade) || "PJ" })).length === 0;
     setFeitos(new Set<Passo>(dadosOk ? [1, 2, 3] : [1]));
     setAberto1(!dadosOk ? 2 : foco === "saldo" ? 3 : 2);
   }, [aberto, item, foco]);
 
-  const opcoesBanco = useMemo(() => BANCOS.map((b) => ({ value: b.codigo, label: rotuloBanco(b) })), []);
+  // Cada banco com o selo dele (components/financeiro/logo-banco), como na lista de contas
+  const opcoesBanco = useMemo(() => BANCOS.map((b) => ({
+    value: b.codigo, label: rotuloBanco(b), icone: <LogoBanco codigoBanco={b.codigo} banco={b.nome} />,
+  })), []);
   const opcoesPagamento = useMemo(() => contas
     .filter((c) => c.id !== item?.id && c.tipo !== "CARTAO_CREDITO" && (c.ativo || c.id === contaPagamentoId))
     .map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` })), [contas, item?.id, contaPagamentoId]);
@@ -209,7 +213,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
                   <BuscaSelect value={codigoBanco} onChange={setCodigoBanco} options={opcoesBanco} placeholder="Selecionar banco" rotulo="Banco" atributos={{ "data-campo-banco": true }} />
                 </FormField>
                 <FormField label="Agência (sem dígito)" required error={erros.agencia}>
-                  <Input value={agencia} onChange={(e) => setAgencia(e.target.value)} inputMode="numeric" data-campo="agencia" />
+                  <Input value={agencia} onChange={(e) => setAgencia(limparAgencia(e.target.value))} inputMode="numeric" maxLength={AGENCIA_MAX} data-campo="agencia" />
                 </FormField>
                 <FormField label="Conta (com dígito)" required error={erros.conta}>
                   <Input value={conta} onChange={(e) => setConta(e.target.value)} data-campo="conta" />
