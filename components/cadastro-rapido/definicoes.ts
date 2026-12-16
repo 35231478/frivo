@@ -203,7 +203,7 @@ export const TECNICO = {
       cpf: formatarCpfCnpj(cpf),
       telefone: v.telefone,
       competenciaIds: competenciaId ? [competenciaId] : [],
-    }, "Erro ao cadastrar o técnico.");
+    }, "Erro ao cadastrar o colaborador.");
   },
 };
 

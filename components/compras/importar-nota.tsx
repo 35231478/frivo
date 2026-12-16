@@ -63,8 +63,7 @@ export function ImportarNota({ de }: { de?: string | null }) {
           {enviando ? <Loader2 className="w-6 h-6 text-primary-600 animate-spin" /> : <FileUp className="w-6 h-6 text-primary-600" />}
         </div>
         <div className="min-w-0">
-          <p className="font-semibold text-ink">{enviando ? "Lendo a nota…" : "Importar XML da NF-e de compra"}</p>
-          <p className="text-xs text-ink-muted">Arraste o arquivo .xml aqui ou clique para escolher. Layout 4.00 · a mesma nota não entra duas vezes.</p>
+          <p className="font-semibold text-ink">{enviando ? "Lendo a nota…" : "Arraste o XML da nota aqui ou clique para escolher"}</p>
         </div>
         <input ref={input} type="file" accept=".xml,text/xml,application/xml" className="hidden" onChange={(e) => enviar(e.target.files?.[0])} data-input-xml />
       </div>

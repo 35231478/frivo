@@ -11,7 +11,7 @@ import { NovoEnvio } from "@/components/documentacao/novo-envio";
 
 export const metadata: Metadata = { title: "Novo envio de documentação" };
 
-const AJUDA = "Escolha o cliente: a tela sugere quem atende a ele. Marque os tipos de documento e veja a prévia antes de entregar. Documento vencido segura o envio até ser renovado ou até o colaborador sair do pacote.";
+const AJUDA = "Escolha o cliente: a tela sugere quem atende a ele. Documento vencido segura o envio até ser renovado ou até o colaborador sair do pacote.";
 
 /**
  * NOVO ENVIO (Equipes › Documentação da equipe › Novo): monta o pacote de documentos dos
