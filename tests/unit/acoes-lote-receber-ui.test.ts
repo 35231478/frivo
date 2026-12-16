@@ -110,7 +110,7 @@ describe("Ações em lote do receber (PR 7)", () => {
     await marcar(["cr1"]);
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map(txt)).toEqual([
-      "Download de cobrança", "Renegociar", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Editar", "Cancelar",
+      "Download de cobrança", "Renegociar", "Emitir boletos", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Editar", "Cancelar",
     ]);
     expect($("[data-barra-selecao] [data-abrir-renegociar]")).not.toBeNull();
     await clicar($("[data-acao-lote=cancelar]"));
@@ -158,6 +158,38 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect(txt($("[data-resultado-lote] [data-ignoradas-n]"))).toBe("2 ignoradas");
     await clicar($("[data-fechar-lote]"));
     expect(nav.refresh).not.toHaveBeenCalled();
+  });
+
+  it("Emitir boletos: entram as em aberto sem boleto (a com boleto e a recebida ficam, com o motivo); o pedido leva os ids; o resultado diz o que saiu e o que o banco recusou; fechar recarrega", async () => {
+    respostas["POST /api/contas-receber/lote/boletos"] = { status: 200, corpo: {
+      feitas: [{ id: "cr1", numero: "CR-1", detalhe: "vence 20/11/2026 · e-mail enviado" }],
+      ignoradas: [{ id: "cr3", numero: "CR-3", motivo: "Conta recebida/cancelada não emite boleto." }, { id: "cr4", numero: "CR-4", motivo: "Já existe um boleto emitido para esta conta." }, { id: "cr5", numero: "CR-5", motivo: "Complete o cadastro do cliente: CEP." }],
+      total: 0,
+    } };
+    await tela();
+    await marcar(["cr1", "cr3", "cr4", "cr5"]);
+    await abrirAcao("boletos");
+    expect(txt($('[role="dialog"] h3'))).toBe("Emitir boletos — 4 contas");
+    expect(resumo()).toBe("2 serão cobradas por boleto, 2 ignoradas (1 recebida/cancelada não emite boleto · 1 já existe um boleto emitido para esta conta)");
+    expect(ignoradas()).toEqual(["CR-3 Conta recebida/cancelada não emite boleto.", "CR-4 Já existe um boleto emitido para esta conta."]);
+    expect(txt($("[data-confirmar-lote]"))).toBe("Emitir boletos (2)");
+    await clicar($("[data-confirmar-lote]"));
+    expect(posts()).toEqual([{ url: "/api/contas-receber/lote/boletos", metodo: "POST", corpo: { ids: ["cr1", "cr3", "cr4", "cr5"] } }]);
+    expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("1 cobrada por boleto");
+    expect(txt($("[data-resultado-lote] [data-feitas-lista]"))).toBe("CR-1 · vence 20/11/2026 · e-mail enviado");
+    expect($$("[data-resultado-lote] [data-ignorada]").map(txt)).toContain("CR-5 Complete o cadastro do cliente: CEP.");
+    await clicar($("[data-fechar-lote]"));
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("Emitir boletos: banco desligado, a causa aparece na janela e nada muda", async () => {
+    respostas["POST /api/contas-receber/lote/boletos"] = { status: 400, corpo: { erro: "Integração com o Banco Inter não está configurada/ativa." } };
+    await tela();
+    await marcar(["cr1"]);
+    await abrirAcao("boletos");
+    await clicar($("[data-confirmar-lote]"));
+    expect(txt($("[data-erro-lote]"))).toBe("Integração com o Banco Inter não está configurada/ativa.");
+    expect($("[data-resultado-lote]")).toBeNull();
   });
 
   it("Definir como recebido: a conta padrão da empresa vem marcada (a sem conta entra nela); o pedido leva a conta", async () => {
@@ -254,7 +286,7 @@ describe("Ações em lote do receber (PR 7)", () => {
   it("celular: as janelas não têm colunas fixas (toda grade começa com uma coluna)", async () => {
     await tela();
     await marcar(["cr1"]);
-    for (const acao of ["cobranca", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar"]) {
+    for (const acao of ["cobranca", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar"]) {
       await abrirAcao(acao);
       const grades = $$('[data-form-lote] [class*="grid-cols-"]');
       for (const g of grades) expect(g.className, acao).toMatch(/(^|\s)grid-cols-1(\s|$)/);

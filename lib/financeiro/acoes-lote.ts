@@ -6,6 +6,7 @@
  *    (no receber, também a previsão de recebimento: PR 7);
  *  - "cancelar": cancelamento (reversível, o registro fica), nunca exclusão.
  * Só no receber (PR 7, docs/contas-receber/proposta.md, Parte 3), com os nomes do Conta Azul:
+ *  - "boletos": emite no banco o boleto de cada marcada que pode ter (Emitir boletos; rota própria, uma conta por vez);
  *  - "cobranca": os boletos das marcadas num PDF só (Download de cobrança);
  *  - "emAberto": desfaz os recebimentos, pelo mesmo estorno da linha (Definir como em aberto);
  *  - "valor": um valor novo, só onde o Editar da linha deixaria mudar o valor (Alterar valor);
@@ -22,15 +23,16 @@ import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obr
 import { motivoNaoEstornar, motivoTextoInvalido, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 
 /** Todas as ações, na ordem dos menus (a do Conta Azul). "agendar" e "desagendar" só existem no pagar */
-export const ACOES_LOTE = ["cobranca", "baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar"] as const;
+export const ACOES_LOTE = ["cobranca", "boletos", "baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar"] as const;
 export type AcaoLote = (typeof ACOES_LOTE)[number];
 export type TipoLista = "receber" | "pagar";
 
 /** As ações de cada lista, na ordem do menu do Conta Azul (a peça é comum; o tipo diz quais entram) */
 export const ACOES_DA_LISTA: Record<TipoLista, readonly AcaoLote[]> = {
-  receber: ["cobranca", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar"],
+  receber: ["cobranca", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar"],
   pagar: ["baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar"],
 };
 
@@ -65,6 +67,7 @@ export interface RotuloLote { rotulo: string; feito: [singular: string, plural: 
 export const ROTULOS: { receber: Partial<Record<AcaoLote, RotuloLote>>; pagar: Partial<Record<AcaoLote, RotuloLote>> } = {
   // Os nomes do Conta Azul (proposta, Parte 5: "Definir como recebido", "Alterar vencimento ou previsão"…)
   receber: {
+    boletos: { rotulo: "Emitir boletos", feito: ["cobrada por boleto", "cobradas por boleto"] },
     cobranca: { rotulo: "Download de cobrança", feito: ["incluída no PDF", "incluídas no PDF"] },
     baixar: { rotulo: "Definir como recebido", feito: ["baixada", "baixadas"] },
     emAberto: { rotulo: "Definir como em aberto", feito: ["reaberta", "reabertas"] },
@@ -111,6 +114,15 @@ const cent = (n: number) => Math.round(n * 100) / 100;
 export function motivoSemCobranca(c: ContaReceberLote): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
   return c.boletoStatus === "EMITIDO" ? null : SEM_BOLETO;
+}
+
+/**
+ * Emitir boletos: a mesma regra da emissão da linha (lib/financeiro/boleto-motivo). Na lista não vem o id do boleto: o
+ * boleto emitido ou pago já basta para ficar de fora.
+ */
+export function motivoNaoEmitirBoleto(c: { status: string; boletoStatus?: string | null; boletoId?: string | null; excluidaEm?: Date | string | null }): string | null {
+  if (c.excluidaEm) return "Esta conta foi excluída.";
+  return motivoSemBoleto({ status: c.status, boletoStatus: c.boletoStatus, boletoId: c.boletoId ?? (c.boletoStatus ? "sim" : null) });
 }
 
 /**
@@ -177,6 +189,7 @@ export function motivoLoteReceber(acao: AcaoLote, c: ContaReceberLote, params?: 
   }
   if (acao === "cancelar") return motivoNaoCancelar(c);
   if (acao === "cobranca") return motivoSemCobranca(c);
+  if (acao === "boletos") return motivoNaoEmitirBoleto(c);
   if (acao === "emAberto") return motivoNaoDefinirEmAberto(c);
   if (acao === "valor") return motivoNaoMudarValor(c, extra?.valor);
   if (acao === "conta") return motivoNaoTrocarConta(c, contaDoLote);

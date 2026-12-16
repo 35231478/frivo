@@ -6,7 +6,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * tabela e sem validade fixa: o link morre quando o boleto deixa de valer (cancelado, pago, vencido no
  * banco) ou é trocado por outro (alterar vencimento, nova emissão), porque a assinatura é do boleto.
  */
+/** O PDF do banco (links de antes, que já foram por e-mail, continuam abrindo) */
 const PREFIXO = "/api/publico/boleto/";
+/** A página do boleto (Pix com QR, linha digitável e o PDF), legível no celular */
+const PREFIXO_PAGINA = "/boleto/";
 
 function segredo(): string | null {
   return process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET ?? null;
@@ -21,8 +24,15 @@ export function tokenDoBoleto(contaId: string, boletoId: string): string | null 
   return chave ? `${contaId}.${assinatura(chave, contaId, boletoId)}` : null;
 }
 
-/** O link completo; vazio sem endereço do sistema, sem segredo ou sem boleto (o e-mail sai sem o botão). */
+/** O link da página do boleto; vazio sem endereço do sistema, sem segredo ou sem boleto (o e-mail sai sem o botão). */
 export function linkDoBoleto(base: string, c: { id: string; boletoId: string | null }): string {
+  if (!base || !c.boletoId) return "";
+  const t = tokenDoBoleto(c.id, c.boletoId);
+  return t ? `${base}${PREFIXO_PAGINA}${t}` : "";
+}
+
+/** O link direto do PDF (o mesmo token) */
+export function linkPdfDoBoleto(base: string, c: { id: string; boletoId: string | null }): string {
   if (!base || !c.boletoId) return "";
   const t = tokenDoBoleto(c.id, c.boletoId);
   return t ? `${base}${PREFIXO}${t}` : "";

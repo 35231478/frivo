@@ -196,7 +196,7 @@ export default async function ContasReceberPage({
         q: sp.q ?? "", card: sp.card === "A_RECEBER" ? "A_VENCER" : sp.card ?? "", clienteId: sp.clienteId ?? "", categoria: sp.categoria ?? "", centro: sp.centro ?? "",
         forma: sp.forma ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
         vencDe: sp.vencDe ?? "", vencAte: sp.vencAte ?? "", status: sp.status ?? "", conta: sp.conta ?? "", cancelados: sp.cancelados ?? "",
-        aviso: sp.aviso ?? "",
+        aviso: sp.aviso ?? "", boleto: sp.boleto ?? "",
         // PR 6: a Conta da barra, a origem, a data do lançamento, a previsão e a ordem das colunas
         contas: sp.contas ?? "", origem: sp.origem ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "",
         recDe: sp.recDe ?? "", recAte: sp.recAte ?? "", recorrencia: sp.recorrencia ?? "", cadDe: sp.cadDe ?? "", cadAte: sp.cadAte ?? "",

@@ -66,7 +66,7 @@ describe("tela da lista de clientes", () => {
     expect(pagina).toContain("unidades: { where: { ativo: true } }");
     expect(pagina).toContain('{ id: "telefone", titulo: "Telefone"');
     expect(pagina).toContain("<CopiarDocumento");
-    expect(pagina).toContain("href={`/ordens?clienteId=${c.id}`}");
+    expect(pagina).toContain("href={hrefOsDoCliente(c.id)}");
   });
   it("lista vazia com \"Novo cliente\" (CLI-10)", () => {
     expect(pagina).toContain("data-vazio-novo-cliente");
