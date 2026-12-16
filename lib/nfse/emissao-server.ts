@@ -339,6 +339,9 @@ async function osDaNota(notaId: string) {
   return itens.map((i) => i.medicaoItem?.ordemServicoId);
 }
 
+/** "2" antes de "10"; número antes de nota ainda sem número (que entra pelo id) */
+export const ordemNumeroNf = (a: string, b: string) => a.localeCompare(b, "pt-BR", { numeric: true });
+
 /**
  * Nota autorizada: o nº entra na medição (e na lista de NFs dela). Quando TODOS os serviços da
  * medição estão em notas autorizadas e a medição esperava a NF (PC recebido), ela vira "NF emitida"
@@ -362,7 +365,8 @@ async function efeitosAutorizacao(notaId: string, usuarioId: string | null) {
   }
   const cobertos = new Set(medicao.notasFiscais.flatMap((n) => n.itens.map((i) => i.medicaoItemId)));
   const completa = medicao.itens.every((i) => cobertos.has(i.id));
-  const numeros = medicao.notasFiscais.map((n) => n.numero ?? n.id).join(", ");
+  // Em ordem de número ("1, 2, 10"): a lista aparece na medição, no faturamento e na exportação
+  const numeros = medicao.notasFiscais.map((n) => n.numero ?? n.id).sort(ordemNumeroNf).join(", ");
   await prisma.medicao.update({
     where: { id: medicao.id },
     data: { nfNumero: numeros || numeroNf, ...(completa && medicao.status === "PC_RECEBIDO" ? { status: "NF_EMITIDA" as const } : {}) },
