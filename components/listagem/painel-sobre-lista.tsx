@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { useRouter } from "next/navigation";
 import { escFechaPainelOs } from "@/lib/os/painel";
 import { CAMADA } from "@/lib/ui/camadas";
+import { confirmarFecharSemSalvar } from "@/components/ui/proteger-saida";
 import { cn } from "@/lib/utils";
 
 /**
@@ -79,7 +80,11 @@ export function PainelSobreLista({ titulo, rotaLista, children }: { titulo: stri
   const painelRef = useRef<HTMLDivElement>(null);
   const raizRef = useRef<HTMLDivElement>(null);
   const fechar = useCallback(() => {
-    router.push(destinoDoX(rotaLista, modo === "sobre-lista" ? enderecoDaLista : null), { scroll: false });
+    const ir = () => router.push(destinoDoX(rotaLista, modo === "sobre-lista" ? enderecoDaLista : null), { scroll: false });
+    // Editando com alterações (o aviso de sair sem salvar só pega links): o X e o Esc perguntam antes de fechar
+    const pergunta = confirmarFecharSemSalvar(painelRef.current);
+    if (!pergunta) return ir();
+    void pergunta.then((ok) => { if (ok) ir(); });
   }, [modo, router, rotaLista]);
 
   useLayoutEffect(() => {
@@ -89,6 +94,8 @@ export function PainelSobreLista({ titulo, rotaLista, children }: { titulo: stri
     const antes = rolagem?.style.overflowY ?? "";
     if (rolagem) rolagem.style.overflowY = "hidden";
     fundo?.setAttribute("inert", "");
+    // Imprimir a ficha não leva a lista de baixo junto
+    fundo?.classList.add("print:hidden");
     const p = painelRef.current;
     if (p && !p.contains(document.activeElement)) p.focus({ preventScroll: true });
     // Um painel por vez: a edição aberta por cima da ficha (link direto) esconde a ficha enquanto está aberta
@@ -98,6 +105,7 @@ export function PainelSobreLista({ titulo, rotaLista, children }: { titulo: stri
       for (const el of debaixo) el.style.display = "";
       if (rolagem) rolagem.style.overflowY = antes;
       fundo?.removeAttribute("inert");
+      fundo?.classList.remove("print:hidden");
       if (modo === "sobre-lista") devolverRolagem();
     };
   }, [modo]);
