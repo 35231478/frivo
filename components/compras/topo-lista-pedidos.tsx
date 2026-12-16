@@ -13,7 +13,7 @@ const ORIGENS = [{ value: "OS", label: "OS" }, { value: "ORCAMENTO", label: "Or�
 
 /**
  * O ALTO DE PEDIDOS DE COMPRA (o cabeçalho padrão das listas): título com o ⓘ, total e busca numa linha; à direita
- * Filtros (Status, Origem, Comprador, Só abertos e Cancelados, com etiquetas) e, para quem gerencia Compras, o
+ * Filtros (Situação, Origem, Comprador, Só abertos e Cancelados, com etiquetas) e, para quem gerencia Compras, o
  * primário Novo pedido avulso.
  */
 export function TopoListaPedidos({ total, ajuda, podeCriar, compradores }: {
@@ -25,8 +25,8 @@ export function TopoListaPedidos({ total, ajuda, podeCriar, compradores }: {
   const COMPRADORES = compradores.map((c) => ({ value: c.id, label: c.nome }));
   const filtros: FiltroDef[] = [
     {
-      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${rotuloDe(STATUS, sp.get("status"))}`,
-      render: () => <FiltroSelectUrl param="status" vazio="Todos os status" rotulo="Status" className="w-full" opcoes={STATUS} />,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${rotuloDe(STATUS, sp.get("status"))}`,
+      render: () => <FiltroSelectUrl param="status" vazio="Todas as situações" rotulo="Situação" className="w-full" opcoes={STATUS} />,
     },
     {
       id: "origem", label: "Origem", params: ["origem"], etiqueta: () => `Origem: ${rotuloDe(ORIGENS, sp.get("origem"))}`,

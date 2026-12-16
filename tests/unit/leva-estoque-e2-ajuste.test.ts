@@ -250,7 +250,8 @@ describe("preço de venda por margem (sobre a venda) ou fixo", () => {
     logar(so({ estoque: { visualizar: true, gerenciar: true } }));
     const leitura = await paginaProduto("pGas");
     expect(leitura).not.toContain("data-salvar-preco");
-    expect(texto(leitura)).toContain("Para mudar o preço, precisa de Configurações › gerenciar");
+    // ES-16 (varredura 16/12): só os valores, sem o aviso fixo de permissão
+    expect(texto(leitura)).not.toContain("Para mudar o preço");
   });
 });
 
