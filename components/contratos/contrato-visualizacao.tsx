@@ -16,8 +16,10 @@ import { MudarStatusContrato, type HistoricoStatusItem } from "@/components/cont
 import { HistoricoReajustes, HistoricoStatusContrato, ProximoReajuste, type ReajusteItem } from "@/components/contratos/historico-contrato";
 import {
   LABELS_AJUSTE_FIM_SEMANA, LABELS_INDICE_REAJUSTE, LABELS_MES, LABELS_PERIODICIDADE, LABELS_PRIORIDADE, LABELS_TIPO_CONTRATO,
-  LABELS_FORMA_PAGAMENTO, LABELS_TIPO_VENCIMENTO, formatarCpfCnpj, formatarData, formatarMoeda,
+  LABELS_FORMA_PAGAMENTO, LABELS_TIPO_VENCIMENTO, cn, formatarCpfCnpj, formatarData, formatarMoeda,
 } from "@/lib/utils";
+import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import { ultimoReajuste, type ResumoAno } from "@/lib/contratos/parcela";
 import { chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
 import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { ROTULO_MODO, ROTULO_SEM_MODO, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
@@ -83,7 +85,7 @@ export interface ContratoVisualizacaoProps {
   /** Os equipamentos dos locais passam de `limiteEquipamentos`: o "Ver todos" leva à lista filtrada */
   limiteEquipamentos: number;
   /** As cobranças (contas a receber) do contrato: null = a pessoa não vê o financeiro (os valores nem saem do servidor) */
-  cobrancas: { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number } | null;
+  cobrancas: { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number; porAno?: ResumoAno[] } | null;
   /** Financeiro › Contas a receber: o "Abrir" de cada cobrança */
   podeAbrirConta: boolean;
   /** Financeiro › Medições: o atalho para o Faturamento de contratos */
@@ -206,6 +208,7 @@ function PainelContrato({ contrato: c, veClientes, diasAviso }: ContratoVisualiz
               ["Percentual ao ano", c.reajusteIndice === "PERCENTUAL_FIXO" && c.reajustePercentual != null ? `${c.reajustePercentual.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}%` : null],
               ["Mês de aniversário", c.reajusteMesAniversario ? LABELS_MES[c.reajusteMesAniversario] : "O mês do início"],
               ["Avisar antes do aniversário", c.reajusteNotificar ? `Sim${c.reajusteNotificarDias != null ? `, ${c.reajusteNotificarDias} dias antes` : ""}` : "Não"],
+              ["Último reajuste", textoUltimoReajuste(c.reajustes) ?? "Nenhum aplicado ainda"],
             ]} />
             <ProximoReajuste
               c={c} comSugestao
@@ -279,6 +282,14 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
   );
 }
 
+/** Contratos PR3: "dd/mm/aaaa: +x% (R$ a para R$ b)" do último reajuste aplicado; null = nenhum */
+function textoUltimoReajuste(reajustes: ReajusteItem[]): string | null {
+  const r = ultimoReajuste(reajustes);
+  if (!r) return null;
+  const pct = Number(r.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+  return `${formatarData(r.data)}: ${pct}% (${formatarMoeda(Number(r.valorAnterior))} para ${formatarMoeda(Number(r.valorNovo))})`;
+}
+
 function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamento }: ContratoVisualizacaoProps) {
   const passo = passoCobranca(c.periodicidade);
   const vencimento = c.tipoVencimento === "DIA_FIXO_MES"
@@ -328,6 +339,34 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
               <div data-cobrancas-ultimas>
                 <p className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Últimas</p>
                 <ContasReceberVinculadas contas={cobrancas.ultimas} podeAbrir={podeAbrirConta} />
+              </div>
+            )}
+            {/* Contratos PR3: o histórico das cobranças por ano (o ano da competência), do mais recente */}
+            {(cobrancas.porAno?.length ?? 0) > 0 && (
+              <div className="overflow-x-auto" data-cobrancas-por-ano>
+                <p className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Histórico por ano</p>
+                <table className={PLANILHA.tabela}>
+                  <thead>
+                    <tr className={PLANILHA.cabecalho}>
+                      <th className={cn(PLANILHA.th, "text-left")}>Ano</th>
+                      <th className={cn(PLANILHA.th, "text-right")}>Cobranças</th>
+                      <th className={cn(PLANILHA.th, "text-right")}>Total (R$)</th>
+                      <th className={cn(PLANILHA.th, "text-right")}>Recebido (R$)</th>
+                      <th className={cn(PLANILHA.th, "text-right")}>A receber (R$)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cobrancas.porAno!.map((a) => (
+                      <tr key={a.ano} className={PLANILHA.linha} data-ano-cobrancas={a.ano}>
+                        <td className={PLANILHA.td}>{a.ano}</td>
+                        <td className={cn(PLANILHA.td, PLANILHA.numero)}>{a.cobrancas}</td>
+                        <td className={cn(PLANILHA.td, PLANILHA.numero)}>{valorSemMoeda(a.valor)}</td>
+                        <td className={cn(PLANILHA.td, PLANILHA.numero)}>{valorSemMoeda(a.recebido)}</td>
+                        <td className={cn(PLANILHA.td, PLANILHA.numero, a.aReceber > 0 ? "font-medium text-ink" : "text-ink-muted")}>{valorSemMoeda(a.aReceber)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
             {podeAbrirConta && cobrancas.total > 0 && (

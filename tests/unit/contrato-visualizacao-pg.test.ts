@@ -98,8 +98,8 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     await prisma.contratoHistoricoStatus.create({ data: { id: "h1", empresaId: "e1", contratoId: "ct1", statusAnterior: "SUSPENSO", statusNovo: "ATIVO", motivo: "Retomado", usuarioId: "uA" } });
     await prisma.art.create({ data: { id: "art1", empresaId: "e1", clienteId: "c1", numero: "ART-2026-1", termino: new Date("2027-06-30T00:00:00Z"), itens: { create: [{ id: "ai1", empresaId: "e1", contratoId: "ct1" }] } } });
     await prisma.contaReceber.createMany({ data: [
-      { id: "cr1", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0001", descricao: "Mensalidade", valor: 1500, status: "RECEBIDO", valorRecebido: 1500, dataVencimento: new Date("2026-10-15T12:00:00Z") },
-      { id: "cr2", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0002", descricao: "Mensalidade", valor: 1500, status: "PREVISTO", dataVencimento: new Date("2027-01-15T12:00:00Z") },
+      { id: "cr1", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0001", descricao: "Mensalidade", valor: 1500, status: "RECEBIDO", valorRecebido: 1500, dataVencimento: new Date("2026-10-15T12:00:00Z"), refAno: 2026, refMes: 10 },
+      { id: "cr2", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0002", descricao: "Mensalidade", valor: 1500, status: "PREVISTO", dataVencimento: new Date("2027-01-15T12:00:00Z"), refAno: 2026, refMes: 12 },
       { id: "cr3", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0003", descricao: "Cancelada", valor: 999, status: "CANCELADO", dataVencimento: new Date("2026-09-15T12:00:00Z") },
     ] });
   }, 240_000);
@@ -157,6 +157,21 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     // ações
     expect(h).toContain('href="/contratos/ct1/editar"');
     expect(h).toContain("data-mudar-status-contrato");
+  });
+
+  it("Contratos PR3 (como no CA): \"Parcela X de N\" nas cobranças, o histórico por ano e o último reajuste", async () => {
+    logar(permissoesTotais());
+    const h = await abrir();
+    // Vigência 10/01/2026 a 10/01/2027 = 12 cobranças mensais: outubro é a 10ª, dezembro a 12ª
+    expect(h).toMatch(/data-parcela-contrato="true">Parcela 10 de 12:/);
+    expect(h).toContain("Parcela 12 de 12:");
+    // Por ano (a cancelada fica de fora): 2 cobranças, 3.000,00; recebido 1.500,00; a receber 1.500,00
+    expect(h).toContain('data-ano-cobrancas="2026"');
+    const ini = h.indexOf(">", h.indexOf('data-ano-cobrancas="2026"')) + 1;
+    const linha = h.slice(ini, h.indexOf("</tr>", ini));
+    expect(linha.replace(/<[^>]+>/g, "|").split("|").filter((x) => x.trim())).toEqual(["2026", "2", "3.000,00", "1.500,00", "1.500,00"]);
+    // O último reajuste aplicado, com o de-para
+    expect(h).toMatch(/Último reajuste.*5% \(R\$\s?1\.428,57 para R\$\s?1\.500,00\)/s);
   });
 
   it("quem só visualiza: sem Editar, sem menu de status, sem cobranças (nem valores do financeiro) e sem a lista de equipamentos", async () => {
