@@ -287,7 +287,8 @@ function textoUltimoReajuste(reajustes: ReajusteItem[]): string | null {
   const r = ultimoReajuste(reajustes);
   if (!r) return null;
   const pct = Number(r.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
-  return `${formatarData(r.data)}: ${pct}% (${formatarMoeda(Number(r.valorAnterior))} para ${formatarMoeda(Number(r.valorNovo))})`;
+  const dePara = `${formatarMoeda(Number(r.valorAnterior))} para ${formatarMoeda(Number(r.valorNovo))}`;
+  return `${formatarData(r.data)}: ${pct}% (${dePara})`;
 }
 
 function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamento }: ContratoVisualizacaoProps) {
