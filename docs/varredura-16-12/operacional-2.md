@@ -215,11 +215,11 @@ Conferido na master de 16/12 (depois do #891). As anotações de 07/12 a 09/12 q
 |---|---|
 | "Exige pedido do cliente" vira caixa que mostra as opções do pedido | Já feito |
 | Tirar "Reembolsa as despesas de campo" e "Boleto único mensal" | Já feito (as colunas ficam no banco) |
-| Tirar a seleção de tabela de preços (fica em Tabelas de preços) | Em andamento (PR desta sessão) |
+| Tirar a seleção de tabela de preços (fica em Tabelas de preços) | Corrigido no #909 (o vínculo continua em Cadastros › Tabelas de preços › Clientes desta tabela) |
 | "Agrupa adicionais na fatura" vai para o contrato | Em parte: o campo existe no contrato (schema e regra de faturamento, #774), mas a chave segue no cliente e não há campo na tela do contrato. Depende do formulário do contrato, que é de outra sessão. Levar ao Edione/coordenação |
 | Locais: CNPJ com consulta, contato responsável, copiar, compartilhar e mapa | Já feito, menos a consulta automática (hoje é pelo botão "Consultar") |
-| Locais: consulta automática do CNPJ e nome do primeiro local | Em andamento (PR desta sessão) |
-| Texto "Digite o CEP: o endereço é preenchido sozinho" | Em andamento (PR desta sessão) |
+| Locais: consulta automática do CNPJ e nome do primeiro local | Corrigido no #908 |
+| Texto "Digite o CEP: o endereço é preenchido sozinho" | Corrigido no #905 |
 | Portal: e-mail de login mais profissional, com "Enviar convite de acesso" | Em parte: o convite existe, mas só depois de "Liberar acesso", e a tela ainda mostra senha provisória. O caminho por convite (components/acesso/acesso-por-convite.tsx) já existe para usuários e para o app do colaborador; levar ao portal é um PR próprio |
 | Aba Comunicação: ir para as últimas abas; filtro de data pelas OS agendadas | Já feito |
 
