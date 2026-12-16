@@ -42,12 +42,14 @@ const AJUDA = "Pessoas: a conversa com cada técnico, com e sem OS; cada mensage
  * No celular, uma coisa de cada vez (a lista; tocar abre; voltar). A conversa aberta fica no endereço (?pessoa= ou ?os=),
  * para o push e o sino.
  */
-export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, podeConversas, podeEnviarConversas, setorInicial = null, podeVerOs = true }: {
+export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, podeConversas, podeEnviarConversas, setorInicial = null, podeVerOs = true, abas = null }: {
   pessoaInicial: string | null; osInicial: string | null; podeEscrever: boolean; podeConversas: boolean; podeEnviarConversas: boolean;
   /** Varredura do chat: vê OS? (sem isso, a visão por OS não aparece — ela pede "OS › Visualizar") */
   podeVerOs?: boolean;
   /** CHAT-2 (PR B): o setor aberto (o push de quem atende traz ?setor=) */
   setorInicial?: string | null;
+  /** Junção de 16/12: a barra de abas Atendimento | Conversas, logo abaixo do título */
+  abas?: React.ReactNode;
 }) {
   const router = useRouter();
   const [visao, setVisao] = useState<Visao>(osInicial || !podeConversas ? "os" : "pessoas");
@@ -197,7 +199,8 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
           </div>
         )}
       </div>
-      <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[var(--largura-lista)_minmax(0,1fr)] h-[calc(100dvh-11rem)] min-h-[28rem]"
+      {abas && <div className={cn(aberta && "hidden lg:block")}>{abas}</div>}
+      <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[var(--largura-lista)_minmax(0,1fr)] h-[calc(100dvh-11rem-var(--altura-abas,0px))] min-h-[28rem]"
         style={{ "--largura-lista": `${larguraLista.largura}px` } as React.CSSProperties} data-largura-lista={larguraLista.largura}>
         {/* Lista */}
         <aside className={cn("relative flex flex-col min-h-0 border-r border-surface-border", aberta && "hidden lg:flex")} data-lista-conversas>

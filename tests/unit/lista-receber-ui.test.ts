@@ -3,7 +3,7 @@
  * Contas a receber, PR 6 (proposta, Parte 2 e linha/gaveta da Parte 3), num DOM de verdade:
  *  - topo: título sem ícone; Nova receita e Exportar (Relatórios ▾ e Imprimir vieram no PR 8, Importar ▾ no PR 9); no celular, num menu;
  *  - faixa: 5 partes em "(R$)", sem ícones, cor por token, ⓘ só no Total; clicar filtra e marca;
- *  - seleção em cima da tabela: "N registro(s) selecionado(s)", Renegociar e "Ações em lote ▾";
+ *  - seleção em cima da tabela: "N registros selecionados", Renegociar e "Ações em lote ▾";
  *  - colunas do Conta Azul, ordenáveis (clicar de novo inverte); as do Frivo desligadas no "Colunas";
  *    a preferência da lista antiga vem para a nova uma vez;
  *  - Conta na barra (o cadastro, "(inativa)") e Mais filtros na ordem, com origem, data do lançamento e previsão;
@@ -169,13 +169,13 @@ describe("seleção, colunas e ordem", () => {
     await tela();
     const barra = $("[data-tabela-receber] [data-barra-selecao]")!;
     expect(barra).not.toBeNull();
-    expect(txt(barra.querySelector("[data-barra-contagem]"))).toBe("0 registro(s) selecionado(s)");
+    expect(txt(barra.querySelector("[data-barra-contagem]"))).toBe("0 registros selecionados");
     expect(barra.querySelector("[data-abrir-renegociar]")!.tagName).toBe("BUTTON");
     expect(txt(barra.querySelector("[data-acoes-lote]"))).toBe("Ações em lote");
     expect($("[data-motivo-escolha]")).toBeNull(); // nada de aviso permanente
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr1]"));
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr2]"));
-    expect(txt(barra.querySelector("[data-barra-contagem]"))).toBe("2 registro(s) selecionado(s)");
+    expect(txt(barra.querySelector("[data-barra-contagem]"))).toBe("2 registros selecionados");
     expect($("[data-espaco-barra]")).toBeNull();
     expect($(".fixed [data-barra-contagem]")).toBeNull();
     await clicar(barra.querySelector("[data-acoes-lote]"));
