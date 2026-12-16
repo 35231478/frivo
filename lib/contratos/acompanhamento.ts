@@ -11,18 +11,15 @@ export type SituacaoPrazoContrato = "DENTRO" | "EM_RISCO" | "VIOLADO";
 
 export const ROTULO_PRAZO_CONTRATO: Record<SituacaoPrazoContrato, string> = { DENTRO: "Dentro do prazo", EM_RISCO: "Em risco", VIOLADO: "Violado" };
 
-export interface OsParaAcompanhar {
+/**
+ * A OS como o motor do prazo a lê (os campos gravados vêm do select CAMPOS_PRAZO_ATENDIMENTO_OS de
+ * lib/atendimento/prazo-server: os nomes das colunas não se repetem fora de lib/atendimento).
+ */
+export type OsParaAcompanhar = Parameters<typeof atendimentoDaOs>[0] & Parameters<typeof temPrazoDeAtendimento>[0] & {
   status: string;
-  origem?: string | null;
-  contratoId?: string | null;
-  chamadoAbertoEm?: Date | string | null;
-  atendimentoComparecerAte?: Date | string | null;
-  atendimentoResolverAte?: Date | string | null;
-  atendimentoComparecidoEm?: Date | string | null;
-  dataConclusao?: Date | string | null;
   /** true = gerada pelo cronograma de um plano ligado ao contrato */
   prevista: boolean;
-}
+};
 
 const VIOLA: SituacaoAtendimento[] = ["ESTOURADO", "CUMPRIDO_FORA"];
 const DENTRO: SituacaoAtendimento[] = ["NO_PRAZO", "CUMPRIDO"];

@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { CAMPOS_PRAZO_ATENDIMENTO_OS } from "@/lib/atendimento/prazo-server";
 import { acompanhamentoDoContrato, situacaoDoPrazo, type Acompanhamento, type SituacaoPrazoContrato } from "@/lib/contratos/acompanhamento";
 
 /** Uma linha das listas "Previstas" e "Ocorrências" da aba OS do contrato */
@@ -33,9 +34,7 @@ export async function osDoContrato(
   const doPlano = { pmocExecucoes: { some: { pmoc: { contratoId, empresaId } } } };
   const where: Prisma.OrdemServicoWhereInput = { AND: [{ empresaId, OR: [{ contratoId }, doPlano] }, escopo] };
   const select = {
-    id: true, numero: true, descricao: true, status: true, origem: true, contratoId: true,
-    previsaoConclusao: true, criadoEm: true, dataConclusao: true,
-    chamadoAbertoEm: true, atendimentoComparecerAte: true, atendimentoResolverAte: true, atendimentoComparecidoEm: true,
+    ...CAMPOS_PRAZO_ATENDIMENTO_OS, id: true, numero: true, descricao: true, previsaoConclusao: true, criadoEm: true,
     tipoOs: { select: { nome: true } }, unidade: { select: { nome: true } },
     pmocExecucoes: { where: { pmoc: { contratoId } }, select: { id: true }, take: 1 },
   } as const;
@@ -44,8 +43,7 @@ export async function osDoContrato(
     prisma.ordemServico.findMany({
       where,
       select: {
-        status: true, origem: true, contratoId: true, dataConclusao: true,
-        chamadoAbertoEm: true, atendimentoComparecerAte: true, atendimentoResolverAte: true, atendimentoComparecidoEm: true,
+        ...CAMPOS_PRAZO_ATENDIMENTO_OS,
         pmocExecucoes: { where: { pmoc: { contratoId } }, select: { id: true }, take: 1 },
       },
     }),
