@@ -20,8 +20,8 @@ const flush = async () => { for (let i = 0; i < 8; i++) await act(async () => { 
 
 const CARTOES = {
   bancos: [
-    { id: "INTER", nome: "Banco Inter", compe: "077", disponivel: true, situacao: { codigo: "ERRO", texto: "Erro", tom: "atrasado", motivo: "Falha ao obter token (401)", alerta: null }, ambiente: "PRODUCAO", conta: { id: "k1", nome: "Inter PJ" }, ultimoAviso: "2026-12-08T13:42:00.000Z", webhookRegistradoEm: "2026-12-01T12:00:00.000Z" },
-    { id: "ITAU", nome: "Itaú", compe: "341", disponivel: false, situacao: null, ambiente: null, conta: null, ultimoAviso: null, webhookRegistradoEm: null },
+    { id: "INTER", nome: "Banco Inter", compe: "077", disponivel: true, situacao: { codigo: "ERRO", texto: "Erro", tom: "atrasado", motivo: "Falha ao obter token (401)", alerta: null }, ambiente: "PRODUCAO", conta: { id: "k1", nome: "Inter PJ" }, ultimoAviso: "2026-12-08T13:42:00.000Z", webhookRegistradoEm: "2026-12-01T12:00:00.000Z", problemas: 3 },
+    { id: "ITAU", nome: "Itaú", compe: "341", disponivel: false, situacao: null, ambiente: null, conta: null, ultimoAviso: null, webhookRegistradoEm: null, problemas: 0 },
   ],
 };
 const INTER = {
@@ -87,6 +87,13 @@ describe("Integrações bancárias — os cartões", () => {
     expect(txt("[data-banco=INTER] [data-ultimo-aviso]")).toBe("hoje, 10:42");
     expect(txt("[data-banco=ITAU] [data-situacao]")).toBe("Em breve");
     expect($("[data-banco=ITAU] button")).toBeNull();
+  });
+
+  it("boletos com problema: o cartão conta e leva à lista de Contas a receber filtrada", async () => {
+    await abrir();
+    expect(txt("[data-banco=INTER] [data-problemas]")).toBe("3 boletos com problema");
+    expect($<HTMLAnchorElement>("[data-banco=INTER] [data-problemas]")!.getAttribute("href")).toBe("/financeiro/contas-receber?boleto=problema&periodo=todos");
+    expect($("[data-banco=ITAU] [data-problemas]")).toBeNull();
   });
 
   it("Testar conexão no cartão chama o teste e relê os cartões", async () => {

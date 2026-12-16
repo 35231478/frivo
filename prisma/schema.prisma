@@ -5012,6 +5012,8 @@ model ContaReceber {
   boletoEmitidoEm      DateTime?     @map("boleto_emitido_em")
   boletoVencimento     DateTime?     @map("boleto_vencimento")
   boletoStatus         BoletoStatus? @map("boleto_status")
+  /// Por qual banco o boleto saiu (lib/bancos: INTER, ITAU...). Vazio = Banco Inter (os boletos de antes)
+  boletoBanco          String?       @map("boleto_banco") @db.VarChar(20)
 
   // Categoria financeira: o vínculo é o ID (Leva 5.1). `categoria` (nome) fica como histórico/fallback
   // das contas antigas cujo nome não casou com nenhuma categoria cadastrada.

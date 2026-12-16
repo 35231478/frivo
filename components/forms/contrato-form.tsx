@@ -581,7 +581,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
     <ProximoReajuste
       c={{ status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
       decididos={(initialData?.reajustes ?? []).map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
-      comSugestao={isEditing}
+      comSugestao={isEditing} podeDecidir={podePerm("contratos", "editar")}
     />
   );
 

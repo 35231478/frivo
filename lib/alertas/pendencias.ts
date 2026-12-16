@@ -246,10 +246,11 @@ export const PENDENCIAS = {
   },
   relatorioSemContato: {
     // Leva 05/12 (R2): OS concluída esperando o envio do relatório e o cliente sem contato marcado para receber. O toque
-    // abre a aba Comunicação do cliente (um só: ele; vários: o primeiro, e o número cai a cada um resolvido)
+    // abre a aba Comunicação do cliente (um só: ele; vários: o primeiro, e o número cai a cada um resolvido). Na EDIÇÃO:
+    // a ficha em consulta não tem a aba Comunicação, e é lá que se marca o contato (varredura 16/12, IN-05)
     area: "operacao", rotulo: "Cliente sem contato para receber relatório", tom: "atencao", icone: "relatorio", escopo: "relatorioSemContato",
     valor: (d) => d.foraDoNumero?.relatoriosSemContato ?? 0,
-    href: (d) => (d.foraDoNumero?.relatorioSemContatoClienteId ? `/clientes/${d.foraDoNumero.relatorioSemContatoClienteId}?aba=comunicacao` : "/clientes"),
+    href: (d) => (d.foraDoNumero?.relatorioSemContatoClienteId ? `/clientes/${d.foraDoNumero.relatorioSemContatoClienteId}/editar?aba=comunicacao` : "/clientes"),
     detalhe: (d) => d.foraDoNumero?.relatorioSemContatoCliente ?? null,
   },
   avisosChegada: {
