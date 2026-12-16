@@ -13,7 +13,7 @@ import { bloqueioInativarEndereco } from "@/lib/cadastros/regras-arquivar";
  *  - IN-16: a aba Locais diz "local" (docs/vocabulario.md); "Endereço" fica só para a rua e o que se copia.
  *  - IN-18: Atendimento diz "atendente" ("Sem atendente"), não "dono".
  *  - EQ-12: um termo só para tirar o link do ar: "Desativar o link".
- *  - EQ-13: "Remover" no lugar de "Tirar".
+ *  - EQ-13: "Excluir" no lugar de "Tirar" (vocabulário da casa: Pesquisar, Excluir); "Desmarcar todas" nas habilidades.
  */
 const fonte = (caminho: string) => readFileSync(join(process.cwd(), caminho), "utf8");
 /** O arquivo sem comentários (o termo vale para o texto da tela) */
@@ -62,9 +62,9 @@ describe("Equipes: admissões, documentação e desempenho", () => {
     }
   });
 
-  it("EQ-13: Remover no lugar de Tirar", () => {
-    expect(fonte("components/equipes/montador-equipes.tsx")).toContain(">Remover da equipe</ItemMenu>");
-    expect(fonte("components/desempenho/configuracao-client.tsx")).toContain('titulo: "Remover do ranking"');
-    expect(fonte("components/forms/colaborador-form.tsx")).toContain("Remover todas");
+  it("EQ-13: Excluir no lugar de Tirar", () => {
+    expect(fonte("components/equipes/montador-equipes.tsx")).toContain(">Excluir da equipe</ItemMenu>");
+    expect(fonte("components/desempenho/configuracao-client.tsx")).toContain('titulo: "Excluir do ranking"');
+    expect(fonte("components/forms/colaborador-form.tsx")).toContain("Desmarcar todas");
   });
 });

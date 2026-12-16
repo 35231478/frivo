@@ -204,9 +204,9 @@ function CartaoPerfil({ perfil, cfg, aoMudar, aoEditar, aoRegra, aoExcluir }: {
                 onChange={(e) => fazer("/api/desempenho/participantes", "POST", { tecnicoId: x.tecnicoId, perfilId: e.target.value }, `${x.nome} mudou de perfil.`)}>
                 {cfg.perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
               </Select>
-              <button type="button" className={cn(botaoIcone, "hover:text-atrasado hover:bg-atrasado-claro")} disabled={ocupado} title="Remover do ranking" aria-label={`Remover ${x.nome} do Desempenho`}
+              <button type="button" className={cn(botaoIcone, "hover:text-atrasado hover:bg-atrasado-claro")} disabled={ocupado} title="Excluir do ranking" aria-label={`Excluir ${x.nome} do Desempenho`}
                 onClick={async () => {
-                  const ok = await confirmar({ titulo: "Remover do ranking", mensagem: `${x.nome} sai do ranking e deixa de ser medido. O histórico dos meses já fechados continua como está.`, confirmarTexto: "Remover do ranking", perigo: true });
+                  const ok = await confirmar({ titulo: "Excluir do ranking", mensagem: `${x.nome} sai do ranking e deixa de ser medido. O histórico dos meses já fechados continua como está.`, confirmarTexto: "Excluir do ranking", perigo: true });
                   if (ok) await fazer(`/api/desempenho/participantes/${x.tecnicoId}`, "DELETE", undefined, `${x.nome} saiu do ranking.`);
                 }} data-tirar-participante><Trash2 className="w-4 h-4" /></button>
             </li>

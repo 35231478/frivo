@@ -577,7 +577,7 @@ describe("Configuração do Desempenho", () => {
     expect(enviados("POST")[1].corpo).toEqual({ tecnicoId: "t3", perfilId: "p4" });
     responder("DELETE /api/desempenho/participantes/t3", { erro: "Este colaborador não está no Desempenho." }, 404);
     await clicar(`${prev} [data-participante="Edu Prado"] [data-tirar-participante]`);
-    expect(avisos.confirmacoes.at(-1)?.titulo).toBe("Remover do ranking");
+    expect(avisos.confirmacoes.at(-1)?.titulo).toBe("Excluir do ranking");
     expect(enviados("DELETE").map((p) => p.url)).toEqual(["/api/desempenho/participantes/t3"]);
     expect(texto($(`${prev} [data-erro-perfil]`))).toBe("Este colaborador não está no Desempenho.");
     expect(texto($('[data-perfil="Encarregado"] [data-sem-participantes]'))).toBe("Ninguém neste perfil.");
