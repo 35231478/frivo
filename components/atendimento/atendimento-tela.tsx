@@ -118,7 +118,7 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
   }, [carregarLista, carregarConversa, abertaId]);
 
   return (
-    <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)_19rem] h-[calc(100dvh-11rem)] min-h-[30rem]" data-atendimento>
+    <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)_19rem] h-[calc(100dvh-11rem-var(--altura-abas,0px))] min-h-[30rem]" data-atendimento>
       {/* 1. As conversas */}
       <aside className={cn("flex flex-col min-h-0 border-r border-surface-border", abertaId && "hidden lg:flex")} data-lista-conversas>
         <div className="p-3 space-y-2 border-b border-surface-border">

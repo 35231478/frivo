@@ -15,7 +15,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/modulos/servidor", () => ({ temModulo: vi.fn(async (_e: string, m: string) => (m === "whatsapp" ? estado.ligado : true)) }));
 vi.mock("@/components/atendimento/atendimento-tela", () => ({ AtendimentoTela: () => createElement("div", { "data-tela-atendimento": "" }) }));
-vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect:${u}`); } }));
+vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect:${u}`); }, usePathname: () => "/atendimento" }));
 
 async function render() {
   const { default: AtendimentoPage } = await import("@/app/(dashboard)/atendimento/page");
