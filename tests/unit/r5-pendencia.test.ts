@@ -94,7 +94,7 @@ describe("a situação da pendência", () => {
   it("de onde veio: o tipo da OS ou o técnico", () => {
     expect(textoDaOrigem({ origem: "CONCLUSAO", tipos: ["Vistoria"] })).toBe("A OS de Vistoria foi concluída e pede orçamento.");
     expect(textoDaOrigem({ origem: "CONCLUSAO" })).toBe("A OS foi concluída e pede orçamento.");
-    expect(textoDaOrigem({ origem: "TECNICO", tecnico: "Rafael Moura" })).toBe("Pedido pelo técnico Rafael Moura no app.");
+    expect(textoDaOrigem({ origem: "TECNICO", tecnico: "Rafael Moura" })).toBe("Pedido no app por Rafael Moura.");
     expect(textoDaOrigem({ origem: "TECNICO" })).toBe("Pedido pelo técnico no app.");
   });
 

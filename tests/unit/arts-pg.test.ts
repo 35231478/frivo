@@ -213,6 +213,31 @@ describe.skipIf(!URL_PG)("ARTs (PostgreSQL real)", () => {
     expect(r.status).toBe(409);
   });
 
+  it("encerrada à mão: reabre (volta a valer) e, se ninguém usa, exclui; a renovada não reabre", async () => {
+    const usada = await novaArt({ numero: "SP-24" });
+    await chamar("itens", "POST", { id: usada, form: formulario({ unidadeId: "u1" }) });
+    await chamar("art", "PUT", { id: usada, form: formulario({ acao: "encerrar" }) });
+    expect((await chamar("art", "PUT", { id: usada, form: formulario({ acao: "reabrir" }) })).status).toBe(200);
+    expect((await chamar("art", "GET", { id: usada })).json.encerrada).toBe(false);
+    // Reabrir a que está aberta não muda nada
+    expect((await chamar("art", "PUT", { id: usada, form: formulario({ acao: "reabrir" }) })).status).toBe(200);
+
+    const engano = await novaArt({ numero: "SP-25" });
+    await chamar("art", "PUT", { id: engano, form: formulario({ acao: "encerrar" }) });
+    expect((await chamar("art", "DELETE", { id: engano })).status).toBe(200);
+
+    const velha = await novaArt({ numero: "SP-26" });
+    const nova = await novaArt({ numero: "SP-27" });
+    await prisma.art.update({ where: { id: velha }, data: { encerradaEm: new Date(), substituidaPorId: nova } });
+    const r = await chamar("art", "PUT", { id: velha, form: formulario({ acao: "reabrir" }) });
+    expect(r).toMatchObject({ status: 409, json: { erro: srv.MSG_ART_RENOVADA_NAO_REABRE } });
+    expect((await chamar("art", "GET", { id: velha })).json.encerrada).toBe(true);
+    // Outra empresa não reabre
+    await chamar("art", "PUT", { id: usada, form: formulario({ acao: "encerrar" }) });
+    como(permissoesTotais(), "e2");
+    expect((await chamar("art", "PUT", { id: usada, form: formulario({ acao: "reabrir" }) })).status).toBe(404);
+  });
+
   /* ───────────────────────── um jeito só: contrato, PMOC, orçamento ───────────────────────── */
 
   it("o contrato tem UMA ART aberta (o item) e o número/vencimento dele são o espelho; o local de outro cliente não entra", async () => {

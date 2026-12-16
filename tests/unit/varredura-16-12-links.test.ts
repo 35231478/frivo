@@ -97,7 +97,9 @@ describe("IN-05: cliente sem contato para o relatório abre a edição na aba Co
     } as unknown as DadosPendencias;
     expect(itemPendencia("relatorioSemContato", d).href).toBe("/clientes/cli9/editar?aba=comunicacao");
     // A ficha em consulta manda "comunicacao" para a Geral; a edição abre a aba pedida
-    expect(fonte("components/forms/cliente-form.tsx")).toContain('(isEditing || !["historico", "atendimento", "comunicacao"].includes(abaPedida))');
+    // (a lista das abas só da edição pode crescer: o que importa é "comunicacao" estar nela)
+    const soNaEdicao = fonte("components/forms/cliente-form.tsx").match(/\(isEditing \|\| !\[([^\]]*)\]\.includes\(abaPedida\)\)/);
+    expect(soNaEdicao?.[1]).toContain('"comunicacao"');
   });
 });
 

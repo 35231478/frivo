@@ -19,16 +19,21 @@ export function BoletoEncargosConfig() {
   const [juros, setJuros] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  // Salvar só depois de ler o que está gravado: antes (ou se a leitura falhar) os campos vazios gravariam 0%
+  const [leitura, setLeitura] = useState<"lendo" | "ok" | "falhou">("lendo");
 
   useEffect(() => {
     fetch("/api/configuracoes/boleto").then((r) => (r.ok ? r.json() : null)).then((d) => {
-      if (!d) return;
+      if (!d) { setLeitura("falhou"); return; }
       setMulta(String(d.multaPercentual));
       setJuros(String(d.jurosPercentualMes));
-    }).catch(() => {});
+      setLeitura("ok");
+    }).catch(() => setLeitura("falhou"));
   }, []);
 
   async function salvar() {
+    if (leitura !== "ok") return;
+    if (!multa.trim() || !juros.trim()) { setErro("Preencha a multa e os juros. Para não cobrar, use 0."); return; }
     setErro(""); setSalvando(true);
     try {
       const res = await fetch("/api/configuracoes/boleto", {
@@ -55,10 +60,11 @@ export function BoletoEncargosConfig() {
           </FormField>
         </FormGrid>
       </fieldset>
+      {leitura === "falhou" && <p role="alert" className="text-sm text-atrasado-texto" data-encargos-falha-leitura>Não foi possível ler a multa e os juros. Recarregue a página.</p>}
       {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
       {podeEditar && (
         <div className="flex justify-end">
-          <Button type="button" variant="secondary" loading={salvando} onClick={salvar} data-salvar-encargos>Salvar multa e juros</Button>
+          <Button type="button" variant="secondary" loading={salvando} disabled={leitura !== "ok"} onClick={salvar} data-salvar-encargos>Salvar multa e juros</Button>
         </div>
       )}
     </div>

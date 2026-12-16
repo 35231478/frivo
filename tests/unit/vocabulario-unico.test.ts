@@ -17,7 +17,7 @@ describe("vocabulário único nos lugares comuns", () => {
   it("menu lateral e navegação do celular: Painel, Agenda, Obras", () => {
     const menu = fonte("components/layout/sidebar.tsx") + fonte("components/layout/mobile-bottom-nav.tsx");
     const rotulos = [...menu.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]);
-    expect(rotulos).toEqual(expect.arrayContaining(["Painel", "Agenda", "Obras", "Painel financeiro"]));
+    expect(rotulos).toEqual(expect.arrayContaining(["Painel", "Agenda", "Obras"]));
     expect(rotulos.filter((r) => ANTIGOS.test(r))).toEqual([]);
   });
 

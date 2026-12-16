@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, ChevronRight, PackageMinus } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
+import { filtroOrdens } from "@/lib/escopo/proprios";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { filaDevolucao } from "@/lib/estoque/devolucao-server";
 import { contarFilaSeparacao } from "@/lib/estoque/separacao-server";
@@ -26,7 +27,8 @@ export default async function FilaDevolucaoPage() {
   if (!pode(u.permissoes, "estoque", "separar", u.role)) redirect("/sem-permissao");
   const verEstoque = pode(u.permissoes, "estoque", "visualizar", u.role);
   // Junção 16/12: A separar é a outra aba desta tela (mesma permissão); o rótulo leva a contagem de cada fila
-  const [fila, aSeparar] = await Promise.all([filaDevolucao(u.empresaId), contarFilaSeparacao(u.empresaId)]);
+  const escopo = filtroOrdens(u); // ES-02: "Ver só os próprios" vale aqui como na OS
+  const [fila, aSeparar] = await Promise.all([filaDevolucao(u.empresaId, escopo), contarFilaSeparacao(u.empresaId, escopo)]);
   const itensTexto = (o: (typeof fila)[number]) => o.itens.map((i) => `${i.descricao} ${formatarQtd(i.quantidade)} ${i.unidade}`).join(" · ") + (o.aDevolver > o.itens.length ? " · …" : "");
 
   return (

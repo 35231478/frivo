@@ -356,7 +356,8 @@ describe.skipIf(!URL_PG)("Documentos da ficha do colaborador (PostgreSQL real)",
     expect(env.status, JSON.stringify(env.json)).toBe(201);
 
     como();
-    const r = await chamar("tecnico", "PUT", { id: admissao.colaboradorId, corpo: { ...CADASTRO, nome: "Marina Alves", cpf: "52998224725", telefone: "11988887777" } });
+    // Durante a admissão o colaborador fica Inativo (só "Admitir" ativa); a ficha salva com o status que carregou
+    const r = await chamar("tecnico", "PUT", { id: admissao.colaboradorId, corpo: { ...CADASTRO, statusColaborador: "INATIVO", nome: "Marina Alves", cpf: "52998224725", telefone: "11988887777" } });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect(await listar(admissao.colaboradorId)).toHaveLength(1);
   });

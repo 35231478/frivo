@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, FolderPlus, Pencil, Plus, RotateCcw, Search, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
+import { Ban, ChevronDown, ChevronRight, FolderPlus, Pencil, Plus, RotateCcw, Search, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -59,6 +59,8 @@ function textoUso(u?: UsoCategoria) {
 export function PlanoCategorias() {
   const [itens, setItens] = useState<Item[]>([]);
   const [uso, setUso] = useState<Record<string, UsoCategoria>>({});
+  // As categorias já usadas: o DELETE as inativa em vez de excluir, e a tela diz isso no botão
+  const [usadas, setUsadas] = useState<Set<string>>(new Set());
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [aba, setAba] = useState<Aba>("RECEITA");
@@ -80,6 +82,7 @@ export function PlanoCategorias() {
       if (!r.ok || !Array.isArray(d?.itens)) { setErro(d?.erro ?? "Não foi possível carregar as categorias."); return; }
       setItens(d.itens);
       setUso(d.uso ?? {});
+      setUsadas(new Set(Array.isArray(d.usadas) ? d.usadas : []));
     } catch { setErro("Erro de conexão."); } finally { setCarregando(false); }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -106,17 +109,22 @@ export function PlanoCategorias() {
     setForm({ id: c.id, tipo: (c.tipo as TipoCategoria) ?? "RECEITA", grupo: !!c.grupo, nome: c.nome, codigo: c.codigo ?? "", grupoId: c.grupoId ?? "", cor: c.cor || corDado.cinza });
 
   const excluir = async (c: Item) => {
-    const ok = await confirmar({
+    const inativa = !c.grupo && usadas.has(c.id);
+    const ok = await confirmar(inativa ? {
+      titulo: "Inativar categoria",
+      mensagem: `Inativar a categoria "${c.nome}"? Ela já foi usada: sai dos seletores e os lançamentos continuam com ela.`,
+      confirmarTexto: "Inativar", perigo: true,
+    } : {
       titulo: c.grupo ? "Excluir grupo" : "Excluir categoria",
       mensagem: c.grupo
         ? `Excluir o grupo "${rotuloGrupo(c)}"? Só sai se não tiver categoria dentro.`
-        : `Excluir a categoria "${c.nome}"? Se já foi usada, fica inativa e sai dos seletores.`,
+        : `Excluir a categoria "${c.nome}"? Ela ainda não foi usada e sai de vez.`,
       confirmarTexto: "Excluir", perigo: true,
     });
     if (!ok) return;
     const r = await fetch(`/api/categorias-financeiras/plano/${c.id}`, { method: "DELETE" });
     const d = await r.json().catch(() => null);
-    if (!r.ok) { toast(d?.erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!r.ok) { toast(d?.erro ?? (inativa ? "Não foi possível inativar." : "Não foi possível excluir."), "erro"); return; }
     toast(d.resultado === "inativada" ? "Categoria inativada: ela já tinha uso." : c.grupo ? "Grupo excluído." : "Categoria excluída.");
     await carregar();
   };
@@ -198,7 +206,7 @@ export function PlanoCategorias() {
         <Arvore
           tipo={aba} itens={itens} busca={busca} inativas={inativas} fechados={fechados} alternar={alternar}
           podeCriar={podeCriar} podeEditar={podeEditar} semGrupos={!temGrupo} criandoPlano={criandoPlano} criarPlano={criarPlano}
-          novo={(grupoId) => abrirNovo(aba, false, grupoId)} editar={abrirEditar} excluir={excluir} reativar={reativar}
+          novo={(grupoId) => abrirNovo(aba, false, grupoId)} editar={abrirEditar} excluir={excluir} reativar={reativar} usadas={usadas}
         />
       )}
 
@@ -221,10 +229,12 @@ function BotaoIcone({ rotulo, onClick, children, perigo, dados }: { rotulo: stri
   );
 }
 
-function Arvore({ tipo, itens, busca, inativas, fechados, alternar, podeCriar, podeEditar, semGrupos, criandoPlano, criarPlano, novo, editar, excluir, reativar }: {
+function Arvore({ tipo, itens, busca, inativas, fechados, alternar, podeCriar, podeEditar, semGrupos, criandoPlano, criarPlano, novo, editar, excluir, reativar, usadas }: {
   tipo: TipoCategoria; itens: Item[]; busca: string; inativas: boolean; fechados: Set<string>; alternar: (id: string) => void;
   podeCriar: boolean; podeEditar: boolean; semGrupos: boolean; criandoPlano: boolean; criarPlano: () => void;
   novo: (grupoId: string) => void; editar: (c: Item) => void; excluir: (c: Item) => void; reativar: (c: Item) => void;
+  /** Categorias já usadas: o botão é "Inativar" (o DELETE inativa), não "Excluir" */
+  usadas: Set<string>;
 }) {
   const arvore = useMemo(() => arvoreDoTipo(itens, tipo, { busca, inativas }), [itens, tipo, busca, inativas]);
   const vazio = !arvore.grupos.length && !arvore.semGrupo.length;
@@ -241,7 +251,11 @@ function Arvore({ tipo, itens, busca, inativas, fechados, alternar, podeCriar, p
       ) : (
         <>
           <BotaoIcone rotulo={`Editar ${c.nome}`} onClick={() => editar(c)} dados={{ "data-editar": c.id }}><Pencil className="w-4 h-4" /></BotaoIcone>
-          <BotaoIcone rotulo={`Excluir ${c.nome}`} onClick={() => excluir(c)} perigo dados={{ "data-excluir": c.id }}><Trash2 className="w-4 h-4" /></BotaoIcone>
+          {usadas.has(c.id) ? (
+            <BotaoIcone rotulo={`Inativar ${c.nome}`} onClick={() => excluir(c)} perigo dados={{ "data-excluir": c.id, "data-inativar": c.id }}><Ban className="w-4 h-4" /></BotaoIcone>
+          ) : (
+            <BotaoIcone rotulo={`Excluir ${c.nome}`} onClick={() => excluir(c)} perigo dados={{ "data-excluir": c.id }}><Trash2 className="w-4 h-4" /></BotaoIcone>
+          )}
         </>
       ))}
     </li>

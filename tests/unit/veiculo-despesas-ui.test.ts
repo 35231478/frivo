@@ -92,6 +92,23 @@ describe("despesas do veículo na ficha", () => {
     expect(txt($$("[data-documento-veiculo]")[0])).not.toMatch(/Vence em/);
   });
 
+  it("documento com arquivo: 'Abrir arquivo' abre o arquivo numa aba nova; sem arquivo, só 'Anexar arquivo'", async () => {
+    const pdf = `data:application/pdf;base64,${btoa("%PDF-1.4 teste")}`;
+    const { VeiculoForm } = await import("@/components/forms/veiculo-form");
+    const comArquivo = { ...INICIAL, documentos: [{ ...INICIAL.documentos[0], arquivoUrl: pdf }, INICIAL.documentos[1]] };
+    await montar(createElement(VeiculoForm, { initialData: comArquivo, abaInicial: "documentos", geraConta: false, diasAviso: 30 }), GERENCIA);
+    const [ipva, cnh] = $$("[data-documento-veiculo]");
+    expect($("[data-abrir-documento]", cnh)).toBeNull();
+    expect(txt(cnh)).toContain("Anexar arquivo");
+    const criar = vi.fn((b: Blob) => { expect(b.type).toBe("application/pdf"); return "blob:teste"; });
+    vi.stubGlobal("URL", Object.assign(Object.create(URL), { createObjectURL: criar, revokeObjectURL: vi.fn() }));
+    const abrirAba = vi.spyOn(window, "open").mockReturnValue(null);
+    await act(async () => { $<HTMLButtonElement>("[data-abrir-documento]", ipva)!.click(); });
+    expect(criar).toHaveBeenCalledTimes(1);
+    expect(abrirAba).toHaveBeenCalledWith("blob:teste", "_blank", "noopener");
+    expect(txt(ipva)).toContain("Trocar arquivo");
+  });
+
   it("salvar manda o valor e a conta de cada documento e avisa a conta gerada", async () => {
     respostaSalvar = { id: "v1", despesas: { criadas: 1, atualizadas: 0 } };
     await abrir({ geraConta: true, diasAviso: 30 });
