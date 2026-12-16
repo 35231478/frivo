@@ -277,7 +277,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
         </div>
       </Modal>
 
-      <Modal aberto={modal === "boletoEmitir"} onFechar={fechar} titulo="Emitir boleto — Banco Inter">
+      <Modal aberto={modal === "boletoEmitir"} onFechar={fechar} titulo={conta.boletoStatus === "VENCIDO" || conta.boletoStatus === "CANCELADO" ? "Emitir segunda via" : "Emitir boleto"}>
         <EmitirBoleto conta={conta} onEmitido={(b) => { setBoleto(b); setModal("boletoEmitido"); router.refresh(); onAlterada?.(); }} />
       </Modal>
       <Modal aberto={modal === "boletoEmitido"} onFechar={fechar} titulo="Boleto">
@@ -1078,7 +1078,12 @@ function DesfazerRenegociacao({ conta, onPronto, onCancelar }: { conta: ContaAco
 type CodigosBoleto = { linhaDigitavel: string | null; codigoBarras: string | null; pix: string | null };
 
 function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: CodigosBoleto) => void }) {
-  const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(7));
+  // Segunda via (o boleto anterior venceu ou foi cancelado no banco): vencimento já passado vira daqui a 3 dias
+  const segundaVia = conta.boletoStatus === "VENCIDO" || conta.boletoStatus === "CANCELADO";
+  const [vencimento, setVencimento] = useState(() => {
+    const original = conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(7);
+    return original < chaveHojeBR() ? chaveHojeBR(3) : original;
+  });
   const [mensagem, setMensagem] = useState("");
   const [desconto, setDesconto] = useState<number | null>(null);
   // Multa e juros: o padrão da empresa; quem tem a permissão muda nesta emissão
@@ -1117,6 +1122,7 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
         <Link href={`/clientes/${conta.clienteId}/editar`} className="inline-flex text-sm font-medium text-acento hover:text-acento-hover" data-completar-cadastro>Completar cadastro do cliente</Link>
       )}
       <div className="bg-surface-alt rounded-lg p-3 text-sm">
+        {segundaVia && <p className="text-xs text-ink-muted" data-segunda-via>Boleto anterior: {conta.boletoStatus === "VENCIDO" ? "vencido no banco" : "cancelado"}</p>}
         <p className="font-semibold text-ink">{conta.clienteNome}</p>
         <p className="text-ink-muted">Valor: <strong className="text-success-700">{formatarMoeda(saldoDaConta(conta))}</strong>{(conta.valorRecebido ?? 0) > 0 && <span> (o que falta receber)</span>}</p>
       </div>
@@ -1134,7 +1140,7 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
       )}
       <FormField label="Mensagem / instrução"><Textarea value={mensagem} onChange={(e) => setMensagem(e.target.value)} rows={2} placeholder="Instrução que aparece no boleto" /></FormField>
       <div className="flex justify-end gap-2">
-        <Button loading={salvando} onClick={emitir}><FileText className="w-4 h-4" /> Emitir Boleto</Button>
+        <Button loading={salvando} onClick={emitir} data-emitir-boleto><FileText className="w-4 h-4" /> {segundaVia ? "Emitir segunda via" : "Emitir boleto"}</Button>
       </div>
     </div>
   );
@@ -1145,12 +1151,14 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
  * receber (saldoDaConta, o mesmo valorNominal da emissão em lib/financeiro/boleto-server), não o
  * valor cheio. Com boleto emitido a baixa parcial é recusada, então o saldo não muda depois da emissão.
  */
-export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string, pix?: string | null) {
+export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string, pix?: string | null, link?: string | null) {
   // Conta já quitada por fora com o boleto ainda emitido: sem saldo, vale o valor da conta (nunca "R$ 0,00")
   const saldo = saldoDaConta(conta);
   // Corpo da mensagem que vai ao cliente (não é texto da tela), no mesmo formato da cobrança acima
   const corpo = `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
-  return pix ? `${corpo}\nOu pague por Pix (copia e cola): ${pix}` : corpo;
+  const comPix = pix ? `${corpo}\nOu pague por Pix (copia e cola): ${pix}` : corpo;
+  // A página do boleto (Pix com QR, linha digitável e o PDF), que abre no celular
+  return link ? `${comPix}\nBoleto e Pix: ${link}` : comPix;
 }
 
 function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: CodigosBoleto; onAlterado: () => void }) {
@@ -1197,7 +1205,16 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
 
   // O Pix do boleto só enquanto ele vale no banco
   const pix = conta.boletoStatus === "EMITIDO" ? boleto.pix : null;
-  const msgBoleto = mensagemDoBoleto(conta, linha, pix);
+  // O link da página do boleto (vai no WhatsApp) e o QR do Pix vêm do servidor (o link é assinado lá)
+  const [publico, setPublico] = useState<{ link: string | null; qrPix: string | null }>({ link: null, qrPix: null });
+  useEffect(() => {
+    if (conta.boletoStatus !== "EMITIDO") return;
+    let vivo = true;
+    fetch(`/api/contas-receber/${conta.id}/boleto/link`).then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (vivo && d) setPublico({ link: d.link ?? null, qrPix: d.qrPix ?? null }); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [conta.id, conta.boletoStatus, pix]);
+  const msgBoleto = mensagemDoBoleto(conta, linha, pix, publico.link);
   async function copiarPix() {
     if (!pix) return;
     try { await navigator.clipboard.writeText(pix); toast("Pix copia e cola copiado.", "sucesso"); } catch { toast("Não foi possível copiar. Selecione o código e copie.", "erro"); }
@@ -1235,7 +1252,22 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
             <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider">Pix copia e cola</p>
             <button type="button" onClick={copiarPix} className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover"><Copy className="w-3.5 h-3.5" /> Copiar</button>
           </div>
-          <div className="bg-surface-alt rounded-lg p-3 font-mono text-xs text-ink break-all">{pix}</div>
+          <div className="flex items-start gap-3">
+            {publico.qrPix && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={publico.qrPix} alt="QR code do Pix" width={112} height={112} className="w-28 h-28 shrink-0 rounded border border-surface-border" data-qr-pix />
+            )}
+            <div className="bg-surface-alt rounded-lg p-3 font-mono text-xs text-ink break-all flex-1">{pix}</div>
+          </div>
+        </div>
+      )}
+      {publico.link && (
+        <div className="flex items-center justify-between gap-2 text-sm" data-link-publico>
+          <span className="text-ink-muted truncate">Página do boleto para o cliente</span>
+          <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover shrink-0"
+            onClick={() => navigator.clipboard.writeText(publico.link!).then(() => toast("Link copiado.", "sucesso"), () => toast("Não foi possível copiar.", "erro"))} data-copiar-link>
+            <Copy className="w-3.5 h-3.5" /> Copiar link
+          </button>
         </div>
       )}
       <div className="flex flex-wrap gap-2">

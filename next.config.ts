@@ -83,13 +83,28 @@ const withPWA = withPWAInit({
 //   job Typecheck do CI (`tsc --noEmit`, portão obrigatório do PR); no CI e local o next build continua checando;
 // - webpackBuildWorker: compila num processo à parte, que termina antes da geração das páginas e devolve a memória.
 //   O Next só liga sozinho quando não há `webpack` próprio, e o next-pwa tem o dele. O PWA sai igual (medido);
-// - webpackMemoryOptimizations: um pouco menos de memória na compilação (medido: também um pouco mais rápido).
+// - webpackMemoryOptimizations: um pouco menos de memória na compilação (medido: também um pouco mais rápido);
+// - na Vercel, sem o cache do webpack (16/12): com ele a compilação chegava a 5,5 GB de RSS e o deploy morria.
 const naVercel = !!process.env.VERCEL;
+
+/**
+ * Cache do webpack desligado só no build de produção da Vercel (16/12, docs/build-memoria.md). O cache em disco é
+ * guardado e serializado dentro do processo da compilação: com ele esse processo chegou a 5,5 GB de RSS e a máquina
+ * de 8 GB da Vercel matou o build. Sem ele a compilação fica em cerca de 3,5 GB. No CI, local e no `next dev` continua.
+ */
+export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: boolean): boolean {
+  return !!env.VERCEL && !dev;
+}
 
 const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: naVercel },
   eslint: { ignoreDuringBuilds: naVercel },
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true },
+  // Na Vercel (produção) sem o cache do webpack: era o que levava a compilação a 5,5 GB e estourava a máquina de 8 GB
+  webpack: (config, { dev }) => {
+    if (semCacheDoWebpack(process.env, dev)) config.cache = false;
+    return config;
+  },
   // A letra de rubrica do bloco "Executado por" é lida do disco ao gerar o PDF (lib/pdf/executado-por.ts):
   // sem esta linha a função na Vercel não leva o arquivo e o PDF cai para a itálica padrão
   outputFileTracingIncludes: { "/relatorio/atividade/[id]/pdf": ["./lib/pdf/fontes/allura-latim.ttf"] },

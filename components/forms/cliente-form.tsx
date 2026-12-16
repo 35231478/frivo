@@ -419,7 +419,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const sinais = isEditing ? sinaisDoCliente({
     clienteId: initialData!.id, ativo: ativoVal, valorEmAtraso: veFinanceiro ? valorEmAtraso ?? 0 : 0, totalProximos30Dias: veFinanceiro ? totalProximos30Dias ?? 0 : 0,
     emAtraso: emAtraso ?? (valorEmAtraso ?? 0) > 0,
-    contratosAtivos: initialData!._count?.contratos ?? 0, satisfacao: satisfacaoAceite, podeVerReceber: pode("financeiro", "contasReceber"),
+    contratosAtivos: initialData!._count?.contratos ?? 0, satisfacao: satisfacaoAceite, podeVerReceber: pode("financeiro", "contasReceber") && temModulo("financeiro"),
     podeVerContratos: pode("contratos", "visualizar") && temModulo("contratos"),
   }) : [];
   // Loja de Módulos: o "Novo ▾" não oferece criar em módulo desligado (a permissão diz de qual módulo é)
@@ -856,7 +856,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {!temModulo("portal") ? (
             // Loja de Módulos: o módulo desligado guarda tudo (chave e acessos de cada contato) e volta igual ao religar
             <p className="text-sm text-ink-muted border border-dashed border-surface-border rounded-card p-4" data-portal-desligado-ficha>
-              Portal do cliente desligado em Configurações › Conta › Módulos. Os acessos ficam guardados.
+              Portal do cliente desligado em Configurações › Empresa › Módulos. Os acessos ficam guardados.
             </p>
           ) : (
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
