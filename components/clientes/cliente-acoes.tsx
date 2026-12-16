@@ -12,8 +12,8 @@ import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
  * Ações da linha de cliente na lista, no padrão das outras listas: ícones discretos na própria linha
  * (cinza; primário ou vermelho ao passar), sem menu de três pontos.
  *
- * Não há tela de detalhes separada: a ficha do cliente é a tela de edição, que abre somente leitura
- * para quem não pode editar. Por isso o ícone é o lápis (com permissão) ou o olho (sem).
+ * A ficha do cliente tem a consulta (/clientes/[id]) e a edição (/clientes/[id]/editar). Quem pode editar vai
+ * direto à edição pelo lápis; quem não pode abre a ficha em consulta pelo olho.
  *
  * O primeiro ícone abre a visualização rápida (gaveta com contatos, locais, OS em aberto e contratos), sem sair da lista.
  *

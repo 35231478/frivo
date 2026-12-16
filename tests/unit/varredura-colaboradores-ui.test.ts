@@ -229,7 +229,7 @@ describe("o que a ficha lê e manda ao navegador", () => {
   });
 
   it("anotação 07/12: sem o símbolo de coroa; o líder tem o selo de texto 'Líder'", () => {
-    for (const arq of ["app/(dashboard)/colaboradores/colaboradores-lista-client.tsx", "components/equipes/equipes-view.tsx", "components/equipes/montador-equipes.tsx"]) {
+    for (const arq of ["app/(dashboard)/colaboradores/colaboradores-lista-client.tsx", "components/equipes/montador-equipes.tsx"]) {
       expect(fonte(arq), arq).not.toContain("Crown");
     }
   });

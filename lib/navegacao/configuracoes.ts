@@ -190,8 +190,6 @@ export const ITENS_SEM_CARTAO: (ItemConfig & { aba: SecaoConfigId; origem: strin
   { id: "email-templates", aba: "clientes", href: "/configuracoes/email/templates", icone: Mail, label: "Modelos de e-mail", dica: "Assunto e corpo dos e-mails automáticos", origem: "email" },
 ];
 
-export const secaoConfig = (id: SecaoConfigId) => SECOES_CONFIGURACOES.find((s) => s.id === id)!;
-
 /** Todos os itens que abrem na gaveta, com a aba de cada um */
 export const ITENS_CONFIGURACOES: (ItemConfig & { aba: SecaoConfigId })[] = [
   ...SECOES_CONFIGURACOES.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.map((i) => ({ ...i, aba: s.id })))),
