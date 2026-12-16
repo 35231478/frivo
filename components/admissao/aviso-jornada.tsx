@@ -28,7 +28,7 @@ export function AvisosDaAdmissao({ semJornada, semEmailAguardando, compacto = fa
     return (
       <span className="inline-flex items-center gap-1.5 shrink-0 text-atencao-texto">
         {semJornada && <span title={DICA_JORNADA_VAZIA} aria-label={AVISO_JORNADA_VAZIA} role="img" data-aviso-jornada-contrato><AlertTriangle className="w-3.5 h-3.5" aria-hidden /></span>}
-        {semEmailAguardando && <span title={DICA_SEM_EMAIL} aria-label="Sem e-mail: confirmar na ficha" role="img" data-aviso-sem-email><MailX className="w-3.5 h-3.5" aria-hidden /></span>}
+        {semEmailAguardando && <span title={DICA_SEM_EMAIL} aria-label="Sem e-mail: falta confirmar" role="img" data-aviso-sem-email><MailX className="w-3.5 h-3.5" aria-hidden /></span>}
       </span>
     );
   }

@@ -54,7 +54,11 @@ function BotaoCopiar({ texto }: { texto: string }) {
   );
 }
 
-export function FrivoIA() {
+/**
+ * `configurada`: a chave da IA existe no servidor (o painel manda só o booleano, nunca a chave). Sem ela o
+ * botão nem aparece (IN-08): antes abria só para dizer que estava indisponível.
+ */
+export function FrivoIA({ configurada }: { configurada: boolean }) {
   const [aberto, setAberto] = useState(false);
   const [montado, setMontado] = useState(false);
   const [estado, setEstado] = useState<{ disponivel: boolean; ferramentas: string[] } | null>(null);
@@ -100,7 +104,7 @@ export function FrivoIA() {
 
   const sugestoes = SUGESTOES.filter((s) => estado?.ferramentas.includes(s.ferramenta));
 
-  if (!montado) return null;
+  if (!montado || !configurada) return null;
   return createPortal(
     <>
       <button type="button" onClick={() => setAberto(true)} data-acao="abrir-frivo-ia"

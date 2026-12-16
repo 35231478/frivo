@@ -254,7 +254,8 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     // saída do CSV, o cálculo e a leitura da planilha ficam como estão.
     // Anotações 01/12 (B): ISS por município — a emissão usa a regra da cidade do local de prestação (itensDe) e separa
     // as notas por cidade com regra própria (agruparNotas); sem cidade na tabela, a nota é a mesma de antes.
-    const mudouDeProposito = ["lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts"];
+    // Varredura 16/12: em lib/nfse/plugnotas.ts só o texto do erro "sem token" mudou (não cita mais a variável de ambiente).
+    const mudouDeProposito = ["lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts", "lib/nfse/plugnotas.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 
