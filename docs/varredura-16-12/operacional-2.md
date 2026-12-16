@@ -152,8 +152,8 @@ Conferido OK: hub e busca (todo id tem tela; as 37 rotas antigas redirecionam), 
 | #868 (entrou) | Cliques que perdiam o digitado ou não respondiam | IN-01, IN-02, IN-07, IN-17, ES-01, ES-04, CO-01, CO-04, EQ-05, CF-04 |
 | #884 (entrou) | Textos e termos do Comercial | CO-10 a CO-18, CO-20 (CO-17 sem o "Excluir do contrato", que está no formulário do contrato) |
 | #886 (entrou) | Cadastros sem editar e botões sem efeito | IN-08, IN-09, EQ-02, EQ-03, CF-03 |
-| #887 | Textos e termos do Estoque e Compras | ES-07, ES-13 a ES-19 |
-| #888 | Textos, termos e emoji de Início e Equipes | IN-13, IN-15, IN-16, IN-18 (em parte), IN-19, EQ-10, EQ-12, EQ-13, EQ-14 |
+| #887 (entrou) | Textos e termos do Estoque e Compras | ES-07, ES-13 a ES-19 |
+| #888 (entrou) | Textos, termos e emoji de Início e Equipes | IN-13, IN-15, IN-16, IN-18 (em parte), IN-19, EQ-10, EQ-12, EQ-13, EQ-14 |
 | #863 (entrou, menu) | Checklists de veículo entrou no hub de Configurações | CF-12 |
 | #891 (entrou) | Configurações: busca do hub, textos e termos | CF-05, CF-14, CF-15 e a dica de notificação do Atendimento (resto do IN-18) |
 | #899 (entrou) | "Ver só os próprios" nas filas A separar e A devolver, nas telas da OS e no sino | ES-02 |
@@ -161,18 +161,27 @@ Conferido OK: hub e busca (todo id tem tela; as 37 rotas antigas redirecionam), 
 | #903 (entrou) | Laudos saem da ficha do cliente; o aviso de laudo abre o PMOC | Anotação HOJE 4 |
 | #905 (entrou) | Texto do campo CEP | Anotação C7 |
 | #908 | Locais: consulta automática do CNPJ e nome do primeiro local | Anotação C6 |
-| #909 | Tabela de preços sai do formulário do cliente (fica em Tabelas de preços) | Anotação C4 |
+| #909 (entrou) | Tabela de preços sai do formulário do cliente (fica em Tabelas de preços) | Anotação C4 |
 | #912 | Sem correção automática de maiúsculas e minúsculas | Anotação F4 |
 | #919 (entrou) | Painel sem cara de IA no botão do Frivo IA | Anotação do /dashboard |
-| Este PR | Ajuda de Pendências diz como usar a tela | IN-14 |
+| #925 (entrou) | Ajuda de Pendências diz como usar a tela | IN-14 |
+| #930 | Ajuda do Atendimento diz "atendente", não "dono" | IN-18 (resto) |
+
+### Junções do menu (tarefa de 16/12, 09:43)
+Feitas como abas da mesma tela, sem perder nada; os links antigos continuam abrindo.
+
+| PR | Junção |
+|---|---|
+| #876 (entrou) | Despesas de campo vira aba de Contas a pagar |
+| #878 (entrou) | Pendências com Pendências técnicas |
+| #880 (entrou) | Atendimento com Conversas (com o módulo de WhatsApp desligado, o item abre direto as Conversas) |
 
 ### Fora da varredura, achado no caminho
 | PR | Tema |
 |---|---|
-| #920 | NFS-e: o nº das NFs gravado na medição saía às vezes "2, 1" (a lista vinha sem ordem). Era a causa do `nfse-emissao-pg` que falhava de vez em quando no CI |
+| #920 (entrou) | NFS-e: o nº das NFs gravado na medição saía às vezes "2, 1" (a lista vinha sem ordem). Era a causa do `nfse-emissao-pg` que falhava de vez em quando no CI |
 
 ### Seguro, mas espera outro PR entrar
-- **IN-18, resto:** a ajuda da página do Atendimento ainda fala em "dono". Espera o PR #880 (junção Atendimento e Conversas).
 - **CO-17, resto:** "Excluir do contrato" que só desvincula, no formulário do contrato.
 
 ### Precisa de decisão do Edione
