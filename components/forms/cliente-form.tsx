@@ -800,7 +800,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           ) : (
             <div className="space-y-3">
               {temEndereco(enderecoAtual) && (
-                <p className="text-sm text-ink-muted" data-principal-automatico>O endereço principal vira o local “Principal” ao salvar.</p>
+                <p className="text-sm text-ink-muted" data-principal-automatico>O endereço principal vira o local principal ao salvar, com o nome do cliente.</p>
               )}
               <UnidadesLocal unidades={unidadesNovas} onChange={setUnidadesNovas} principalNoCadastro={temEndereco(enderecoAtual)} />
             </div>

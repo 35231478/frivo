@@ -2,7 +2,7 @@
 
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 import { enderecoDoCep } from "@/lib/cep";
 import { CampoCep } from "@/components/ui/campo-cep";
@@ -163,6 +163,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       f.telefone = enderecoCliente.telefone ?? "";
     }
     setForm(f);
+    cnpjConsultado.current = "";
     setEditando("novo");
     setErro("");
   }
@@ -177,6 +178,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       latitude: u.latitude, longitude: u.longitude,
       telefone: u.telefone ?? "", observacoes: u.observacoes ?? "", exigePedido: (u as { exigePedido?: string | null }).exigePedido ?? "",
     });
+    // o CNPJ que o local já tem não é consultado de novo ao abrir (só se mudar, ou pelo botão)
+    cnpjConsultado.current = (u.cnpj ?? "").replace(/\D/g, "");
     setEditando(u.id);
     setErro("");
   }
@@ -185,9 +188,10 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
 
   // Locais (07/12): a consulta do CNPJ preenche razão social, fantasia e o endereço vazio; o nome dado fica
   const [consultandoCnpj, setConsultandoCnpj] = useState(false);
-  async function consultarCnpj() {
-    const digitos = form.cnpj.replace(/\D/g, "");
+  const cnpjConsultado = useRef("");
+  async function consultarCnpj(digitos = form.cnpj.replace(/\D/g, "")) {
     if (!cnpjValido(digitos)) { setErro("CNPJ inválido."); return; }
+    cnpjConsultado.current = digitos;
     setConsultandoCnpj(true); setErro("");
     try {
       const res = await fetch(`/api/cnpj/${digitos}`);
@@ -196,6 +200,16 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       setForm((f) => ({ ...aplicarConsultaNoLocal(f, d), cnpj: formatarDocumento(digitos) }));
     } catch { setErro("Falha na consulta do CNPJ. Tente novamente."); } finally { setConsultandoCnpj(false); }
   }
+
+  // Anotação 07/12 (C6): com 14 dígitos de um CNPJ válido, consulta sozinho (uma vez por CNPJ, depois de parar de
+  // digitar); o botão Consultar continua para tentar de novo
+  const digitosCnpj = editando ? form.cnpj.replace(/\D/g, "") : "";
+  useEffect(() => {
+    if (!cnpjValido(digitosCnpj) || digitosCnpj === cnpjConsultado.current) return;
+    const t = setTimeout(() => { if (digitosCnpj !== cnpjConsultado.current) void consultarCnpj(digitosCnpj); }, 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [digitosCnpj]);
 
   // Locais (07/12): copiar e compartilhar levam o nome, o endereço numa linha e o link do mapa
   async function copiarEndereco(u: Unidade) {
@@ -313,7 +327,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
             <div className="flex gap-2">
               <Input value={form.cnpj} onChange={(e) => updateField("cnpj", e.target.value)} placeholder="00.000.000/0000-00"
                 inputMode="numeric" className="min-w-0 flex-1" data-local-cnpj />
-              <Button type="button" variant="secondary" onClick={consultarCnpj} loading={consultandoCnpj} aria-label="Consultar CNPJ"
+              <Button type="button" variant="secondary" onClick={() => consultarCnpj()} loading={consultandoCnpj} aria-label="Consultar CNPJ"
                 disabled={form.cnpj.replace(/\D/g, "").length !== 14} className="shrink-0 px-3" data-local-consultar-cnpj>
                 <Search className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Consultar</span>
               </Button>
@@ -416,7 +430,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                   <p className="flex items-center gap-2 flex-wrap text-sm font-semibold text-ink">
                     <MapPin className="w-4 h-4 text-ink-muted shrink-0" aria-hidden />
                     <span data-endereco-nome>{u.nome}</span>
-                    {u.principal && <span className="text-[10px] font-semibold uppercase tracking-wider text-acento bg-acento-claro rounded px-1.5 py-0.5" data-endereco-principal>Principal</span>}
+                    {u.principal && <span className="text-[10px] font-semibold uppercase tracking-wider text-acento bg-acento-claro rounded px-1.5 py-0.5" title="Local responsável pelo contrato" data-endereco-principal>Principal</span>}
                     {dist && <span className="inline-flex items-center gap-0.5 text-[11px] font-normal text-ink-muted"><Navigation className="w-3 h-3" aria-hidden /> {dist}</span>}
                   </p>
                   <p className={cn("text-sm mt-0.5 sm:pl-6 break-words", linha ? "text-ink-muted" : "text-ink-muted italic")}>{linha || "Sem endereço preenchido"}</p>
