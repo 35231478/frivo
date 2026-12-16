@@ -104,8 +104,8 @@ Legenda: **[quebrado]** não funciona; **[diverge]** números ou estados que nã
 | Textos: "(R$)" da competência, histórico, erro da NFS-e | #897 | mergeado |
 | Lista parada depois de informar recebimento/pagamento (2.1) | #911 | aberto (receber conferido no navegador; pagar só nos testes) |
 | Busca de cliente ignorava acento ("clinica" não achava "Clínica"), placeholder | #910 | mergeado |
-| Contas financeiras: padrão da lista, logo dos bancos, Reativar, hidratação, agência (2.2, 2.3, 2.11) | #916 | aberto |
-| Enter na busca de produto da medição (2.4) | #914 | aberto |
+| Contas financeiras: padrão da lista, logo dos bancos, Reativar, hidratação, agência (2.2, 2.3, 2.11) | #916 | mergeado |
+| Enter na busca de produto da medição (2.4) | #914 | mergeado |
 | Fornecedores: busca pelo CNPJ com pontuação (2.9) | #915 | mergeado |
 | Painel: regra única dos cards, links pelo filtro da lista, barras dos gráficos (1.6–1.8, 2.6) | #917 | aberto |
 
