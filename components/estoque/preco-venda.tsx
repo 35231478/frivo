@@ -175,9 +175,7 @@ export function PrecoVenda({ produtoId, unidade, custo, rotuloCusto = "Custo mé
             <Button type="button" onClick={salvar} loading={enviando} disabled={enviando || !mudou || !!erroMargem} data-salvar-preco><Tag className="w-4 h-4" /> Salvar preço</Button>
           )}
         </div>
-      ) : (
-        <p className="text-xs text-ink-muted">Para mudar o preço, precisa de Configurações › gerenciar (o mesmo do cadastro de produtos).</p>
-      )}
+      ) : null}
       {(erroMargem || erroPreco) && <p className="text-xs text-atrasado" role="alert">{erroMargem ?? erroPreco}</p>}
       {podeEditar && precoDaMargemAlvo != null && salvo.preco != null && Math.abs(precoDaMargemAlvo - salvo.preco) >= 0.01 && (
         <p className="text-xs text-ink-muted" data-sugestao-margem-alvo>

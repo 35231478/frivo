@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 /**
  * Notas de compra no cabeçalho padrão das listas: título, total, busca, Filtros (Situação e Data do período) e o
- * primário Importar XML (só para quem gerencia o estoque), que abre a gaveta com o campo do XML de antes. O atalho
- * "Sem obra" (?semObra=1, aviso das obras) vira etiqueta removível; o período fica na faixa da tabela.
+ * primário Importar NF de compra (só para quem gerencia o estoque), que abre a gaveta com o campo do XML. O botão de
+ * mesmo nome no Estoque chega com `?importar=1` e a gaveta já abre (ES-07). O atalho "Sem obra" (?semObra=1, aviso
+ * das obras) vira etiqueta removível; o período fica na faixa da tabela.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -43,7 +44,7 @@ async function montar(props: Record<string, unknown> = {}) {
 }
 
 describe("Notas de compra: o alto da lista", () => {
-  it("uma linha: título, total, busca, Filtros e Importar XML; o campo do XML só aparece na gaveta", async () => {
+  it("uma linha: título, total, busca, Filtros e Importar NF de compra; o campo do XML só aparece na gaveta", async () => {
     await montar();
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Notas de compra");
@@ -51,11 +52,33 @@ describe("Notas de compra: o alto da lista", () => {
     expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
     expect(topo.querySelector("[data-abrir-filtros]")).toBeTruthy();
     expect($("[data-upload-xml]")).toBeNull();
+    expect(txt(topo.querySelector("[data-importar-xml]"))).toContain("Importar NF de compra");
     await clicar(topo.querySelector("[data-importar-xml]"));
     expect($("[data-gaveta-importar-xml] [data-upload-xml]")).toBeTruthy();
   });
 
-  it("sem permissão de gerenciar o estoque: sem Importar XML", async () => {
+  it("ES-07: vindo do Estoque (?importar=1), a gaveta já abre; fechar tira o parâmetro e mantém os filtros", async () => {
+    nav.qs = "importar=1&status=IMPORTADA";
+    await montar();
+    expect($("[data-gaveta-importar-xml] [data-upload-xml]")).toBeTruthy();
+    expect(txt(document.querySelector("[role='dialog']"))).toContain("Importar NF de compra");
+    nav.replace.mockClear();
+    await clicar($("[role='dialog'] [aria-label='Fechar']"));
+    expect(nav.replace).toHaveBeenCalledTimes(1);
+    expect(ultimaUrl()).not.toContain("importar");
+    expect(ultimaUrl()).toContain("status=IMPORTADA");
+  });
+
+  it("ES-07: sem ?importar=1 a gaveta começa fechada; sem permissão, o parâmetro não abre nada", async () => {
+    await montar();
+    expect($("[data-gaveta-importar-xml]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    nav.qs = "importar=1";
+    await montar({ podeImportar: false });
+    expect($("[data-gaveta-importar-xml]")).toBeNull();
+  });
+
+  it("sem permissão de gerenciar o estoque: sem Importar NF de compra", async () => {
     await montar({ podeImportar: false });
     expect($("[data-importar-xml]")).toBeNull();
   });
