@@ -26,7 +26,8 @@ export function formatarDataHora(data: Date | string | null | undefined): string
 
 export function formatarMoeda(valor: number | null | undefined): string {
   if (valor == null) return "—";
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
+  // Abaixo de meio centavo é zero: "-R$ 0,00" (total de saída zerado, resto de arredondamento) vira "R$ 0,00".
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Math.abs(valor) < 0.005 ? 0 : valor);
 }
 
 export function formatarCpfCnpj(valor: string): string {
