@@ -87,7 +87,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     const t = item ? tipoSugerido({ tipo: item.tipo, codigoBanco: item.codigoBanco }) : null;
     setErro(""); setErros({});
     setTipo(t); setNome(texto(item?.nome)); setCodigoBanco(texto(item?.codigoBanco));
-    setAgencia(texto(item?.agencia)); setConta(texto(item?.conta));
+    setAgencia(limparAgencia(texto(item?.agencia))); // conta antiga com "1234-5" ou letras: abre já limpa setConta(texto(item?.conta));
     setModalidade(texto(item?.modalidade) || "PJ"); setPadrao(item?.padrao === true);
     setCartaoFinal(texto(item?.cartaoFinal)); setCartaoBandeira(texto(item?.cartaoBandeira)); setContaPagamentoId(texto(item?.contaPagamentoId));
     setDiaFechamento(texto(item?.diaFechamento)); setDiaVencimento(texto(item?.diaVencimento));
@@ -97,7 +97,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     // Conta nova: começa no passo 1. Conta existente: feitos os passos que já estão completos, aberto o dos dados
     // (ou o saldo, pelo atalho); se falta algo nos dados (conta antiga), abre nele
     if (!item || !t) { setFeitos(new Set()); setAberto1(1); return; }
-    const dadosOk = Object.keys(errosDosDados({ ...item, tipo: t, modalidade: texto(item.modalidade) || "PJ" })).length === 0;
+    const dadosOk = Object.keys(errosDosDados({ ...item, agencia: limparAgencia(texto(item.agencia)), tipo: t, modalidade: texto(item.modalidade) || "PJ" })).length === 0;
     setFeitos(new Set<Passo>(dadosOk ? [1, 2, 3] : [1]));
     setAberto1(!dadosOk ? 2 : foco === "saldo" ? 3 : 2);
   }, [aberto, item, foco]);
