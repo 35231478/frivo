@@ -36,8 +36,8 @@ async function chamar(url: string, metodo: string, corpo?: unknown): Promise<str
  * Configuração do Desempenho: perfis (com a regra de cada um e quem participa), ajustes gerais e o
  * link do modo TV. A regra é travada no mês: a primeira vale já; mudança depois vale no mês seguinte.
  */
-const AJUDA_PERFIS = "Cada colaborador participa por um perfil, e cada perfil tem a sua regra: o peso de cada métrica, a meta mínima, as faixas e o bônus de cada faixa. Quem não está em nenhum perfil fica fora do ranking. A regra em vigor no mês não muda: uma alteração vale a partir do mês seguinte.";
-const AJUDA_TV = "O modo TV mostra o ranking e o prêmio em disputa numa tela da empresa, sem login e só para leitura. Quem tem o link vê o ranking, então trocar o link desliga o anterior. Valor em reais nunca aparece ali.";
+const AJUDA_PERFIS = "Cada perfil tem a sua regra: pesos, meta mínima, faixas e bônus. Quem não está em nenhum perfil fica fora do ranking, e a mudança na regra vale a partir do mês seguinte.";
+const AJUDA_TV = "O ranking numa tela da empresa, sem login e sem valores em reais. Trocar o link desativa o anterior.";
 
 export function ConfiguracaoDesempenho({ pode }: { pode: PodeDesempenho }) {
   const [cfg, setCfg] = useState<Cfg | null>(null);
@@ -204,9 +204,9 @@ function CartaoPerfil({ perfil, cfg, aoMudar, aoEditar, aoRegra, aoExcluir }: {
                 onChange={(e) => fazer("/api/desempenho/participantes", "POST", { tecnicoId: x.tecnicoId, perfilId: e.target.value }, `${x.nome} mudou de perfil.`)}>
                 {cfg.perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
               </Select>
-              <button type="button" className={cn(botaoIcone, "hover:text-atrasado hover:bg-atrasado-claro")} disabled={ocupado} title="Tirar do ranking" aria-label={`Tirar ${x.nome} do Desempenho`}
+              <button type="button" className={cn(botaoIcone, "hover:text-atrasado hover:bg-atrasado-claro")} disabled={ocupado} title="Remover do ranking" aria-label={`Remover ${x.nome} do Desempenho`}
                 onClick={async () => {
-                  const ok = await confirmar({ titulo: "Tirar do ranking", mensagem: `${x.nome} sai do ranking e deixa de ser medido. O histórico dos meses já fechados continua como está.`, confirmarTexto: "Tirar do ranking", perigo: true });
+                  const ok = await confirmar({ titulo: "Remover do ranking", mensagem: `${x.nome} sai do ranking e deixa de ser medido. O histórico dos meses já fechados continua como está.`, confirmarTexto: "Remover do ranking", perigo: true });
                   if (ok) await fazer(`/api/desempenho/participantes/${x.tecnicoId}`, "DELETE", undefined, `${x.nome} saiu do ranking.`);
                 }} data-tirar-participante><Trash2 className="w-4 h-4" /></button>
             </li>
@@ -343,17 +343,18 @@ function FormularioRegra({ perfil, cfg, aoFechar, aoSalvar }: PropsDialogo & { p
         </fieldset>
 
         <fieldset className="space-y-2">
-          <legend className="text-sm font-semibold text-ink">Meta mínima e penalidades</legend>
+          <legend className="text-sm font-semibold text-ink flex items-center gap-1.5">Meta mínima e penalidades
+            <Dica rotulo="Meta mínima e penalidades" texto="Abaixo da meta mínima não há faixa nem bônus. O desconto só vale para o que a revisão marcou “Conta”." /></legend>
           <div className="grid gap-3 sm:grid-cols-3">
             {campoNumero("metaMinima", "Meta mínima", "%")}
             {campoNumero("penalidadeRetorno", "Desconto por retorno", "pontos")}
             {campoNumero("penalidadeReclamacao", "Desconto por reclamação", "pontos")}
           </div>
-          <p className="text-xs text-ink-muted">Abaixo da meta mínima não há faixa nem bônus. O desconto só vale para o que a revisão marcou “Conta”.</p>
         </fieldset>
 
         <fieldset className="space-y-2">
-          <legend className="text-sm font-semibold text-ink">Faixas e valor do bônus</legend>
+          <legend className="text-sm font-semibold text-ink flex items-center gap-1.5">Faixas e valor do bônus
+            <Dica rotulo="Faixas e valor do bônus" texto="O valor é o bônus de quem fecha o mês na faixa. Só a gestão vê os valores." /></legend>
           <ul className="space-y-2" data-faixas>
             {faixas.map((x, i) => (
               <li key={i} className="grid grid-cols-[1fr_6rem_8rem_auto] gap-2 items-end" data-faixa-linha={i}>
@@ -376,7 +377,6 @@ function FormularioRegra({ perfil, cfg, aoFechar, aoSalvar }: PropsDialogo & { p
           {faixas.length < MAX_FAIXAS && (
             <Button type="button" variant="ghost" size="sm" onClick={() => setFaixas((l) => [...l, { nome: "", minimo: "", valor: "0" }])} data-nova-faixa><Plus className="w-3.5 h-3.5" /> Nova faixa</Button>
           )}
-          <p className="text-xs text-ink-muted">O valor é o bônus de quem fecha o mês na faixa. Só a gestão vê os valores.</p>
         </fieldset>
 
         <Erro texto={erro} data-erro-regra="" />
@@ -413,8 +413,8 @@ function Ajustes({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
   return (
     <section className="bg-white border border-surface-border rounded-xl overflow-hidden" data-secao-ajustes>
       <div className="px-4 py-3 border-b border-surface-border">
-        <h2 className="font-semibold text-ink">O que entra na lista “A revisar”</h2>
-        <p className="text-sm text-ink-muted">Estes ajustes só dizem o que é levado à revisão. Nada pesa no escore sem alguém marcar “Conta”.</p>
+        <h2 className="font-semibold text-ink flex items-center gap-1.5">O que entra na lista “A revisar”
+          <Dica rotulo="O que entra na lista A revisar" texto="Estes ajustes só dizem o que vai para a revisão. Nada pesa no escore sem alguém marcar “Conta”." /></h2>
       </div>
       <div className="px-4 py-4 space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -427,8 +427,8 @@ function Ajustes({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
           </p>
         </div>
         <fieldset>
-          <legend className="text-sm font-medium text-ink">Tipos de OS que contam como corretiva</legend>
-          <p className="text-xs text-ink-muted mb-2">Sem nenhum tipo marcado, nenhum retorno é detectado.</p>
+          <legend className="text-sm font-medium text-ink flex items-center gap-1.5 mb-2">Tipos de OS que contam como corretiva
+            <Dica rotulo="Tipos de OS que contam como corretiva" texto="Sem nenhum tipo marcado, nenhum retorno é detectado." /></legend>
           {cfg.tiposOs.length === 0 ? <p className="text-sm text-ink-muted">Nenhum tipo de OS cadastrado.</p> : (
             <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3" data-tipos-corretiva>
               {cfg.tiposOs.map((t) => (
@@ -475,7 +475,7 @@ function ModoTv({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
   // QA-10: o link antigo para na hora e não tem desfazer (a TV que usa ele sai do ar): pergunta antes
   const trocar = async () => {
     const ok = await confirmar({ titulo: "Trocar o link da TV", mensagem: "A TV que usa o link atual vai parar de mostrar o ranking até receber o link novo.", confirmarTexto: "Trocar link", perigo: true });
-    if (ok) await fazer("POST", "Link novo gerado: o anterior parou de funcionar.");
+    if (ok) await fazer("POST", "Link novo gerado: o anterior foi desativado.");
   };
   const copiar = async () => { try { await navigator.clipboard.writeText(link); setCopiado(true); } catch { setErro("Não foi possível copiar. Selecione o link e copie."); } };
 
@@ -489,7 +489,7 @@ function ModoTv({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
       <div className="px-4 py-4 space-y-3">
         {cfg.tvToken ? (
           <>
-            <FormField label="Link da TV" hint="Quem tem este link vê o ranking. Trocar o link desliga o anterior.">
+            <FormField label="Link da TV" hint="Quem tem este link vê o ranking. Trocar o link desativa o anterior.">
               <Input aria-label="Link da TV" readOnly value={link} onFocus={(e) => e.currentTarget.select()} data-link-tv />
             </FormField>
             <div className="flex flex-wrap items-center gap-2">

@@ -429,7 +429,7 @@ export async function invalidarConvite(
   const a = await daEmpresa(ator.empresaId, admissaoId);
   const situacao = a.situacao as SituacaoAdmissao;
   if (!podeIr(situacao, "EXPIRADA")) {
-    throw new ErroAdmissao(`Esta admissão está em "${ROTULO_SITUACAO[situacao]}": não há link para invalidar.`, 409);
+    throw new ErroAdmissao(`Esta admissão está em "${ROTULO_SITUACAO[situacao]}": não há link para desativar.`, 409);
   }
   const atualizada = await prisma.admissao.update({
     where: { id: a.id }, data: { situacao: "EXPIRADA", expiraEm: agora }, select: SELECT_RH,

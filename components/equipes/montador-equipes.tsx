@@ -189,7 +189,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <p className="text-sm text-ink-muted flex items-center gap-1.5">Montar equipes
-            <Dica texto="Arraste os colaboradores para a equipe; de volta para a lista, a pessoa sai da equipe. Sem arrastar: o + de cada colaborador e o menu de cada membro (líder, mover, tirar)." rotulo="Montar equipes" lado="direita" />
+            <Dica texto="Arraste os colaboradores para a equipe; de volta para a lista, a pessoa sai da equipe. Sem arrastar: o + de cada colaborador e o menu de cada membro (líder, mover, remover)." rotulo="Montar equipes" lado="direita" />
           </p>
           {!podeGerenciar && <p className="text-sm text-ink-muted mt-0.5" data-somente-leitura>Somente leitura: requer a permissão Equipes › gerenciar.</p>}
         </div>
@@ -302,7 +302,7 @@ function Pool({ tirando, children }: { tirando: boolean; children: React.ReactNo
         tirando && isOver ? "border-atrasado/60 bg-atrasado-claro/40" : tirando ? "border-dashed border-atrasado/40" : "border-surface-border")}>
       {tirando && (
         <p className={cn("px-3 py-2 text-xs font-medium flex items-center gap-1.5 border-b", isOver ? "text-atrasado bg-atrasado-claro border-atrasado/20" : "text-ink-muted border-surface-border")} data-soltar-tirar>
-          <UserMinus className="w-3.5 h-3.5" /> Soltar aqui tira da equipe
+          <UserMinus className="w-3.5 h-3.5" /> Soltar aqui remove da equipe
         </p>
       )}
       {children}
@@ -435,7 +435,7 @@ function LinhaMembro({ chave, c, lider, podeGerenciar, outras, onLider, onMover,
                 <ItemMenu key={e.chave} id={`mover-${e.chave}`} icone={ArrowRightLeft} onClick={() => { fechar(); onMover(e.chave); }}>Mover para {e.nome}</ItemMenu>
               ))}
               <SeparadorMenu />
-              <ItemMenu id="tirar" icone={UserMinus} perigo onClick={() => { fechar(); onRemover(); }}>Tirar da equipe</ItemMenu>
+              <ItemMenu id="tirar" icone={UserMinus} perigo onClick={() => { fechar(); onRemover(); }}>Remover da equipe</ItemMenu>
             </>
           )}
         </MenuAcoes>

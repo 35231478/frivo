@@ -21,9 +21,9 @@ const sp = (xs: string[]) => xs.map((x) => x.replace(/\u00a0/g, " "));
 
 describe("endereço: o que bloqueia e o que só avisa", () => {
   it("principal bloqueia antes de tudo; equipamentos ativos bloqueiam; sem nada, libera", () => {
-    expect(bloqueioInativarEndereco({ principal: true, equipamentosAtivos: 3 })).toBe("Endereço principal não pode ser inativado: marque outro endereço como principal antes.");
-    expect(bloqueioInativarEndereco({ principal: false, equipamentosAtivos: 1 })).toBe("Tem 1 equipamento ativo neste endereço: mova ou inative os equipamentos antes.");
-    expect(bloqueioInativarEndereco({ principal: false, equipamentosAtivos: 2 })).toBe("Tem 2 equipamentos ativos neste endereço: mova ou inative os equipamentos antes.");
+    expect(bloqueioInativarEndereco({ principal: true, equipamentosAtivos: 3 })).toBe("O local principal não pode ser inativado: marque outro local como principal antes.");
+    expect(bloqueioInativarEndereco({ principal: false, equipamentosAtivos: 1 })).toBe("Tem 1 equipamento ativo neste local: mova ou inative os equipamentos antes.");
+    expect(bloqueioInativarEndereco({ principal: false, equipamentosAtivos: 2 })).toBe("Tem 2 equipamentos ativos neste local: mova ou inative os equipamentos antes.");
     expect(bloqueioInativarEndereco({ principal: false, equipamentosAtivos: 0 })).toBeNull();
   });
 

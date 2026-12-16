@@ -230,7 +230,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   }
 
   async function salvar() {
-    if (!form.nome.trim()) { setErro("Nome do endereço é obrigatório."); return; }
+    if (!form.nome.trim()) { setErro("Nome do local é obrigatório."); return; }
     setSalvando(true); setErro("");
     const payload = { ...form, clienteId };
     try {
@@ -239,7 +239,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao criar endereço."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao criar o local."); return; }
         const nova = await res.json();
         setUnidades((prev) => [...prev, nova]);
       } else {
@@ -267,7 +267,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ _marcarPrincipal: true }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este endereço o principal."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este local o principal."); return; }
       setUnidades((prev) => prev.map((u) => ({ ...u, principal: u.id === id })));
     } catch { setErro("Erro de conexão."); }
   }
@@ -294,13 +294,13 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-4">
         <div className="flex items-center justify-between">
           <h4 className="text-sm font-semibold text-frivo-800">
-            {editando === "novo" ? "Novo endereço" : "Editar endereço"}
+            {editando === "novo" ? "Novo local" : "Editar local"}
           </h4>
           <button type="button" onClick={cancelar} className="text-ink-muted hover:text-ink"><X className="w-4 h-4" /></button>
         </div>
 
         <FormGrid>
-          <FormField label="Nome do endereço" required>
+          <FormField label="Nome do local" required>
             <Input value={form.nome} onChange={(e) => updateField("nome", e.target.value)} placeholder="Ex: Matriz, Filial, Depósito" />
           </FormField>
           <FormField label="Telefone">
@@ -371,8 +371,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         <FormField label="Observações">
           <Textarea value={form.observacoes} onChange={(e) => updateField("observacoes", e.target.value)} rows={2} />
         </FormField>
-        <FormField label="Exige pedido do cliente" dica="Uma unidade pode ter a regra dela (ex.: uma filial que paga com o pedido de compra dela). Sem escolher, vale a do cliente.">
-          <Select value={form.exigePedido} onChange={(e) => updateField("exigePedido", e.target.value)} aria-label="Exige pedido do cliente nesta unidade" data-unidade-pedido className="max-w-[300px]">
+        <FormField label="Exige pedido do cliente" dica="Um local pode ter a regra dele (ex.: uma filial que paga com o pedido de compra dela). Sem escolher, vale a do cliente.">
+          <Select value={form.exigePedido} onChange={(e) => updateField("exigePedido", e.target.value)} aria-label="Exige pedido do cliente neste local" data-unidade-pedido className="max-w-[300px]">
             <option value="">{ROTULO_HERDA}</option>
             {MODOS_PEDIDO.map((m) => <option key={m} value={m}>{ROTULO_MODO_PEDIDO[m]}</option>)}
           </Select>
@@ -397,7 +397,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-enderecos>{erro}</div>}
 
       {ordenadas.length === 0 && !editando && (
-        <p className="text-sm text-ink-muted py-2" data-enderecos-vazio>Nenhum local de atendimento cadastrado.</p>
+        <p className="text-sm text-ink-muted py-2" data-enderecos-vazio>Nenhum local cadastrado.</p>
       )}
 
       {/* Leva H: lista enxuta — nome, selo Principal e o endereço numa linha; as ações ao lado (sem sanfona) */}
@@ -459,7 +459,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                           Tornar principal
                         </Button>
                         <InativarRegistro url={`/api/unidades/${u.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
-                          ativo nome={u.nome} entidade="endereço" variante="botao" comMotivo={false}
+                          ativo nome={u.nome} entidade="local" variante="botao" comMotivo={false}
                           className="min-h-[44px] text-sm border-transparent bg-transparent"
                           aoConcluir={() => inativada(u)} />
                       </>
@@ -477,12 +477,12 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       <SecaoInativos itens={inativas} detalhe={(u) => [u.logradouro, u.numero].filter(Boolean).join(", ") || u.cidade}
         acao={(u) => somenteLeitura ? null : (
           <InativarRegistro url={`/api/unidades/${u.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
-            ativo={false} nome={u.nome} entidade="endereço" aoConcluir={(_, dados) => reativada(u, dados)} />
+            ativo={false} nome={u.nome} entidade="local" aoConcluir={(_, dados) => reativada(u, dados)} />
         )} />
 
       {!editando && !somenteLeitura && (
         <Button type="button" variant="secondary" onClick={abrirNova} className="min-h-[44px]" data-novo-endereco>
-          <Plus className="w-4 h-4" /> Novo endereço
+          <Plus className="w-4 h-4" /> Novo local
         </Button>
       )}
 
