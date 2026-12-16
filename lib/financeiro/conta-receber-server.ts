@@ -3,6 +3,7 @@
  * onde/quando a conta nasce fica em lib/financeiro-server.ts (gerarContaReceberDoOrcamento /
  * gerarContaReceberDaMedicao).
  */
+import { cobrancasPorAno, parcelaDoContrato, textoParcela, type ResumoAno } from "@/lib/contratos/parcela";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { origemDaConta } from "@/lib/financeiro/conta-receber-gestao";
@@ -273,10 +274,12 @@ export async function contextoDasAcoes(empresaId: string) {
 export interface ContaResumo {
   id: string; numero: string; valor: number; status: string; dataVencimento: Date | null;
   valorRecebido: number; parcelaNumero: number | null; parcelaTotal: number | null;
+  /** Contratos PR3: a competência (do contrato) e o rótulo "Parcela X de N" (derivado, só nas cobranças do contrato) */
+  refAno?: number | null; refMes?: number | null; rotulo?: string | null;
 }
 
-const RESUMO = { id: true, numero: true, valor: true, status: true, dataVencimento: true, valorRecebido: true, parcelaNumero: true, parcelaTotal: true } as const;
-type LinhaResumo = { id: string; numero: string; valor: unknown; status: string; dataVencimento: Date | null; valorRecebido: unknown; parcelaNumero: number | null; parcelaTotal: number | null };
+const RESUMO = { id: true, numero: true, valor: true, status: true, dataVencimento: true, valorRecebido: true, parcelaNumero: true, parcelaTotal: true, refAno: true, refMes: true } as const;
+type LinhaResumo = { id: string; numero: string; valor: unknown; status: string; dataVencimento: Date | null; valorRecebido: unknown; parcelaNumero: number | null; parcelaTotal: number | null; refAno: number | null; refMes: number | null };
 
 /** A conta parcelada (o lançamento) aparece pelas parcelas dela — são elas as cobranças */
 async function resumir(xs: LinhaResumo[]): Promise<ContaResumo[]> {
@@ -288,6 +291,7 @@ async function resumir(xs: LinhaResumo[]): Promise<ContaResumo[]> {
   return linhas.map((x) => ({
     id: x.id, numero: x.numero, valor: Number(x.valor), status: x.status, dataVencimento: x.dataVencimento,
     valorRecebido: Number(x.valorRecebido), parcelaNumero: x.parcelaNumero, parcelaTotal: x.parcelaTotal,
+    refAno: x.refAno, refMes: x.refMes,
   }));
 }
 
@@ -298,15 +302,23 @@ const ABERTAS = new Set(["PREVISTO", "A_RECEBER", "ATRASADO"]);
  * primeiro) e as últimas (recebidas, perdidas, renegociadas — da mais recente). A parcelada aparece pelas parcelas.
  * Sem as canceladas. Quem chama só pede para quem vê o financeiro.
  */
-export async function cobrancasDoContrato(empresaId: string, contratoId: string, limite = { proximas: 3, ultimas: 6 }): Promise<{ proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number }> {
-  const xs = await resumir(await prisma.contaReceber.findMany({
-    where: { empresaId, contratoId, excluidaEm: null, status: { not: "CANCELADO" } }, select: RESUMO, orderBy: { dataVencimento: "asc" },
-  }));
+export async function cobrancasDoContrato(empresaId: string, contratoId: string, limite = { proximas: 3, ultimas: 6 }): Promise<CobrancasDoContrato> {
+  const [linhas, contrato] = await Promise.all([
+    prisma.contaReceber.findMany({ where: { empresaId, contratoId, excluidaEm: null, status: { not: "CANCELADO" } }, select: RESUMO, orderBy: { dataVencimento: "asc" } }),
+    prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { dataInicio: true, dataFim: true, periodicidade: true } }),
+  ]);
+  // Contratos PR3: "Parcela X de N" na cobrança da competência (a parcela de uma conta parcelada mantém o "Parcela x/y" dela)
+  const xs = (await resumir(linhas)).map((c) => {
+    if (!contrato || c.parcelaNumero != null || c.refAno == null || c.refMes == null) return c;
+    const p = parcelaDoContrato(contrato, c.refAno, c.refMes);
+    return p ? { ...c, rotulo: textoParcela(p) } : c;
+  });
   const vence = (c: ContaResumo) => c.dataVencimento?.getTime() ?? 0;
   const abertas = xs.filter((c) => ABERTAS.has(c.status)).sort((a, b) => vence(a) - vence(b));
   const outras = xs.filter((c) => !ABERTAS.has(c.status) && c.status !== "CANCELADO").sort((a, b) => vence(b) - vence(a));
-  return { proximas: abertas.slice(0, limite.proximas), ultimas: outras.slice(0, limite.ultimas), total: xs.length };
+  return { proximas: abertas.slice(0, limite.proximas), ultimas: outras.slice(0, limite.ultimas), total: xs.length, porAno: cobrancasPorAno(xs) };
 }
+export type CobrancasDoContrato = { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number; porAno: ResumoAno[] };
 
 /** Contas a receber de um orçamento, de uma medição ou de uma OS (pela medição ou pelo orçamento ligado). */
 export async function contasVinculadas(empresaId: string, de: { orcamentoId?: string; medicaoId?: string; ordemServicoId?: string }): Promise<ContaResumo[]> {

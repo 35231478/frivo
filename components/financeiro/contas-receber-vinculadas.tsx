@@ -14,6 +14,8 @@ export interface ContaVinculada {
   id: string; numero: string; valor: number; status: string; dataVencimento: Date | string | null;
   /** Baixa parcial e parcela (opcionais: telas antigas mandam só o básico) */
   valorRecebido?: number; parcelaNumero?: number | null; parcelaTotal?: number | null;
+  /** Contratos PR3: "Parcela X de N" do contrato (derivado no servidor) */
+  rotulo?: string | null;
 }
 
 /**
@@ -58,7 +60,7 @@ export function ContasReceberVinculadas({ contas, podeAbrir, className }: { cont
           <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-conta-vinculada={c.id}>
             <Receipt className="w-4 h-4 text-acento shrink-0" aria-hidden />
             <p className="text-sm text-ink">
-              {rotuloParcela(c) ? <>{rotuloParcela(c)}:</> : <>Conta a receber:</>} <strong className="font-mono">{c.numero}</strong>{" "}
+              {c.rotulo ? <span data-parcela-contrato>{c.rotulo}:</span> : rotuloParcela(c) ? <>{rotuloParcela(c)}:</> : <>Conta a receber:</>} <strong className="font-mono">{c.numero}</strong>{" "}
               <span className="text-ink-muted">({formatarMoeda(c.valor)} · </span>
               <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}</span>
               {recebidaEmParte({ valor: c.valor, valorRecebido: c.valorRecebido, status: c.status }) && (
