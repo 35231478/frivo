@@ -22,7 +22,7 @@ import { Dica } from "@/components/ui/dica";
 
 export const metadata: Metadata = { title: "Extrato do estoque" };
 
-const AJUDA = "Cada movimento deste produto, do mais novo para o mais antigo, com a quantidade com sinal e o saldo que ficou depois dele. O saldo atual é a soma de tudo. Movimento não se apaga nem se edita: para corrigir, lance um ajuste; os dois ficam aqui, com quem fez e quando.";
+const AJUDA = "Cada movimento deste produto, do mais novo para o mais antigo, e o saldo que ficou depois dele. Movimento não se apaga nem se edita: para corrigir, lance um ajuste.";
 
 const dataHora = (d: Date) => formatarData(d, "dd/MM/yyyy, HH:mm"); // Brasília
 const moeda = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

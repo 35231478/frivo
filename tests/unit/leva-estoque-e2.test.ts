@@ -524,7 +524,8 @@ describe("telas", () => {
     logar(so({ estoque: { visualizar: true } }));
     const leitura = await detalhe(id2);
     expect(leitura).not.toContain("Confirmar e lançar");
-    expect(leitura).toContain("Só quem gerencia o Estoque concilia e lança a nota.");
+    // ES-16 (varredura 16/12): sem o aviso fixo de permissão embaixo dos itens
+    expect(leitura).not.toContain("Só quem gerencia o Estoque");
   });
 
   it("resultado: entradas com custo, contas a pagar e a conversão usada; outra empresa = 404", async () => {
