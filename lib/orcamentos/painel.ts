@@ -35,7 +35,7 @@ export function lerAbaOrcamento(v: string | string[] | undefined | null): AbaOrc
 
 // ───────────────────────── Vencido (expirado) travado ─────────────────────────
 
-export const AVISO_VENCIDO = "Este orçamento expirou e não pode mais ser editado.";
+export const AVISO_VENCIDO = "Este orçamento venceu. Para editar, use Reabrir.";
 export const MOTIVO_REABRA = "Orçamento vencido: use Reabrir para editar.";
 
 /** Passou da validade sem resposta: nada se edita (itens, opções, anexos) até reabrir */

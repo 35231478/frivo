@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Pedidos de compra no cabeçalho padrão das listas: título, total, busca, Filtros (Status, Origem, Comprador, Só
+ * Pedidos de compra no cabeçalho padrão das listas: título, total, busca, Filtros (Situação, Origem, Comprador, Só
  * abertos, Cancelados) com etiquetas, e o primário Novo pedido avulso só para quem gerencia Compras.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -60,7 +60,7 @@ describe("Pedidos de compra: o alto da lista", () => {
   it("os filtros da URL viram etiquetas; o X tira só aquele; o painel tem os cinco", async () => {
     nav.qs = "status=COTANDO&origem=AVULSO&compradorId=u1&abertos=1&cancelados=1";
     await montar();
-    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Status: Em cotação", "Origem: Avulso", "Comprador: Rui", "Só abertos", "Com os cancelados"]);
+    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Situação: Em cotação", "Origem: Avulso", "Comprador: Rui", "Só abertos", "Com os cancelados"]);
     await clicar($("[data-tirar-etiqueta='origem']"));
     expect(ultimaUrl()).not.toContain("origem");
     expect(ultimaUrl()).toContain("status=COTANDO");

@@ -107,7 +107,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
           <div className="grid grid-cols-3 gap-3">
             <Resumo label="Requerem atendimento" valor={total} cor="text-ink" />
             <Resumo label="Realizadas (concluídas)" valor={concluidos} cor="text-ok-texto" />
-            <Resumo label="Pendentes" valor={total - concluidos} cor="text-atencao-texto" />
+            <Resumo label="Não concluídas" valor={total - concluidos} cor="text-atencao-texto" />
           </div>
           <div>
             <div className="flex items-center justify-between mb-1">

@@ -70,24 +70,25 @@ describe("C3 — o laudo da qualidade do ar", () => {
 });
 
 describe("o aviso do laudo no sino e nas Pendências", () => {
-  const aviso = { clienteId: "c1", clienteNome: "Clínica Boa Saúde (fictícia)", unidadeId: "u1", unidadeNome: "Sede", dias: -3 };
+  const aviso = { clienteId: "c1", clienteNome: "Clínica Boa Saúde (fictícia)", unidadeId: "u1", unidadeNome: "Sede", pmocId: "p1", dias: -3 };
   const d = (extra: object) => ({ laudosVencidos: 0, laudosVencendo: 0, ...extra }) as any;
-  it("o toque leva à ficha do cliente, aba Endereços, com os laudos do local abertos; um só local aparece no detalhe", () => {
-    expect(hrefDoLaudo(aviso)).toBe("/clientes/c1?aba=enderecos&laudos=u1");
+  it("o toque leva ao PMOC em vigor do local, onde ficam os laudos (saíram da ficha do cliente em 16/12); um só local aparece no detalhe", () => {
+    expect(hrefDoLaudo(aviso)).toBe("/pmoc/p1");
+    expect(hrefDoLaudo({ ...aviso, pmocId: null })).toBe("/pmoc");
     expect(hrefDoLaudo(null)).toBe("/pmoc");
     const vencido = itemPendencia("laudosVencidos", d({ laudosVencidos: 1, laudoVencido: aviso }));
-    expect(vencido).toMatchObject({ valor: 1, href: "/clientes/c1?aba=enderecos&laudos=u1", tom: "atrasado", detalhe: "Clínica Boa Saúde (fictícia) · Sede" });
+    expect(vencido).toMatchObject({ valor: 1, href: "/pmoc/p1", tom: "atrasado", detalhe: "Clínica Boa Saúde (fictícia) · Sede" });
     // vários locais: o toque vai ao mais urgente, sem o nome no detalhe
     expect(itemPendencia("laudosVencendo", d({ laudosVencendo: 3, laudoVencendo: { ...aviso, dias: 2 } }))).toMatchObject({ valor: 3, tom: "atencao", detalhe: null });
   });
 });
 
 describe("decisões do PR C (regras puras)", () => {
-  const aviso = { clienteId: "c1", clienteNome: "Clínica Boa Saúde (fictícia)", unidadeId: "u1", unidadeNome: "Sede", dias: 0 };
-  it("2: 'Sem laudo da qualidade do ar' vem de foraDoNumero (não conta no sino) e leva à ficha com os laudos do local", () => {
+  const aviso = { clienteId: "c1", clienteNome: "Clínica Boa Saúde (fictícia)", unidadeId: "u1", unidadeNome: "Sede", pmocId: "p1", dias: 0 };
+  it("2: 'Sem laudo da qualidade do ar' vem de foraDoNumero (não conta no sino) e leva ao PMOC do local", () => {
     const d = (fora: object | undefined) => ({ laudosVencidos: 0, laudosVencendo: 0, foraDoNumero: fora }) as any;
     expect(itemPendencia("laudosAusentes", d({ locaisSemLaudo: 1, localSemLaudo: aviso }))).toMatchObject({
-      valor: 1, rotulo: "Sem laudo da qualidade do ar", tom: "atencao", href: "/clientes/c1?aba=enderecos&laudos=u1", detalhe: "Clínica Boa Saúde (fictícia) · Sede",
+      valor: 1, rotulo: "Sem laudo da qualidade do ar", tom: "atencao", href: "/pmoc/p1", detalhe: "Clínica Boa Saúde (fictícia) · Sede",
     });
     expect(itemPendencia("laudosAusentes", d({ locaisSemLaudo: 4, localSemLaudo: aviso }))).toMatchObject({ valor: 4, detalhe: null });
     expect(itemPendencia("laudosAusentes", d(undefined))).toMatchObject({ valor: 0, href: "/pmoc" });
@@ -110,5 +111,17 @@ describe("C2 — a chave nova do QR", () => {
     expect(mesclarQrConfig(null).mostrarPmoc).toBe(true);
     expect(mesclarQrConfig({ mostrarHistorico: false }).mostrarPmoc).toBe(true);
     expect(mesclarQrConfig({ mostrarPmoc: false }).mostrarPmoc).toBe(false);
+  });
+});
+
+describe("anotação de 16/12: Laudos do ar saiu da ficha do cliente (por enquanto)", () => {
+  it("a ficha e o editar do cliente não passam os laudos aos locais, e a página não lê mais ?laudos=", async () => {
+    const { readFileSync } = await import("node:fs");
+    const form = readFileSync("components/forms/cliente-form.tsx", "utf8");
+    expect(form).not.toMatch(/\blaudos=\{/);
+    expect(form).not.toContain("laudosIniciais");
+    expect(readFileSync("app/(dashboard)/clientes/[id]/page.tsx", "utf8")).not.toContain("laudos");
+    // os laudos continuam na página do PMOC
+    expect(readFileSync("app/(dashboard)/pmoc/[id]/page.tsx", "utf8")).toContain("<LaudosQualidadeAr unidadeId={pmoc.unidadeId}");
   });
 });

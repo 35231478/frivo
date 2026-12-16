@@ -20,13 +20,13 @@ import { BarraDaLista } from "@/components/listagem/filtros-lista";
 
 export const metadata: Metadata = { title: "Estoque" };
 
-const DICA_CUSTO_MEDIO = "Custo médio ponderado de cada unidade em estoque: a cada entrada com custo (compra, entrada manual ou planilha), a média entre o que já havia (pelo custo médio) e o que entrou (pelo custo da entrada). Saídas e ajustes não mudam o custo médio. “—” = nenhuma entrada com custo.";
-const DICA_ORIGEM = "Código do produto no sistema anterior (ex.: Field Control). Preencha no cadastro do produto ou pela planilha de produtos (coluna codigo_origem).";
+const DICA_CUSTO_MEDIO = "Custo médio ponderado de cada unidade, refeito a cada entrada com custo. Saídas e ajustes não mudam o custo médio; “—” quer dizer nenhuma entrada com custo.";
+const DICA_ORIGEM = "Código do produto no sistema anterior. Preencha no cadastro do produto ou pela planilha de produtos (coluna codigo_origem).";
 const DICA_LOCAL = "Onde o produto fica guardado (cadastro do produto ou planilha de produtos, coluna local_estoque).";
 /** Custo por unidade: 2 casas na célula; as 4 do custo no hover */
 const custo4 = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-const AJUDA = "O saldo de cada produto que controla estoque: a soma dos movimentos (entrada, saída, ajuste e contagem), que ficam no extrato do produto. Quem gerencia lança movimento aqui mesmo; nenhum movimento é apagado: corrigir é lançar ajuste, e o extrato guarda os dois. Sem estoque (saldo zero), abaixo do mínimo (saldo até o mínimo cadastrado) e saldo negativo aparecem destacados e contados na faixa da lista.";
+const AJUDA = "O saldo de cada produto que controla estoque, com destaque para os sem estoque, abaixo do mínimo ou negativos. Nenhum movimento é apagado: para corrigir, lance um ajuste.";
 
 /**
  * Estoque (padrão da casa: barra de busca/filtros + TabelaPro): o saldo de cada produto que

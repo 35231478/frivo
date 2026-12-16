@@ -63,7 +63,6 @@ export function SugestoesPedido({ sugestoes, automaticoId, escolhido, onEscolher
           </div>
         );
       })}
-      {!podeEscolher && <p className="text-xs text-ink-muted" data-sem-compras>Quem tem Compras › gerenciar confirma o vínculo com o pedido depois do lançamento.</p>}
     </div>
   );
 }
@@ -153,7 +152,6 @@ export function PedidoDaNota({ notaId, vinculos, sugestoes, podeGerenciar }: {
               )}
             </div>
           ))}
-          {!podeGerenciar && <p className="text-xs text-ink-muted">Só quem tem Compras › gerenciar vincula a nota ao pedido.</p>}
         </div>
       )}
     </div>

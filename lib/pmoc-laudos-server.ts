@@ -180,7 +180,8 @@ export async function arquivoDoLaudo(empresaId: string, laudoId: string, cliente
   return l ? { conteudo: l.conteudo, chaveArquivo: l.chaveArquivo, tipo: l.arquivoTipo, nome: l.arquivoNome, tamanho: l.arquivoTamanho } : null;
 }
 
-export interface AvisoLaudo { clienteId: string; clienteNome: string; unidadeId: string; unidadeNome: string; situacao: SituacaoLaudo; dias: number }
+/** `pmocId`: o plano em vigor do local, onde os laudos ficam (o toque do aviso leva a ele; anotação de 16/12) */
+export interface AvisoLaudo { clienteId: string; clienteNome: string; unidadeId: string; unidadeNome: string; pmocId: string | null; situacao: SituacaoLaudo; dias: number }
 /** O sino: quantos locais com o laudo vencendo e vencido, e o mais urgente de cada (para onde o toque leva) */
 export interface ContagemLaudos { laudosVencendo: number; laudosVencidos: number; laudoVencendo: AvisoLaudo | null; laudoVencido: AvisoLaudo | null }
 export const SEM_LAUDOS: ContagemLaudos = { laudosVencendo: 0, laudosVencidos: 0, laudoVencendo: null, laudoVencido: null };
@@ -196,7 +197,8 @@ export async function contarAvisosLaudo(empresaId: string, agora = new Date()): 
     prisma.laudoQualidadeAr.findMany({
       where: { empresaId, ativo: true, unidade: { ativo: true, pmocs: { some: { empresaId, ativo: true, status: "PUBLICADO", dataExpiracao: { gte: hoje } } } } },
       select: { unidadeId: true, dataColeta: true, criadoEm: true, validade: true,
-        unidade: { select: { nome: true, clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } } } },
+        unidade: { select: { nome: true, clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } },
+          pmocs: { where: { empresaId, ativo: true, status: "PUBLICADO", dataExpiracao: { gte: hoje } }, orderBy: { dataExpiracao: "desc" }, take: 1, select: { id: true } } } } },
     }),
     diasAvisoLaudo(empresaId),
   ]);
@@ -207,7 +209,7 @@ export async function contarAvisosLaudo(empresaId: string, agora = new Date()): 
     const atual = laudoAtual(ls)!;
     const s = situacaoLaudo(atual.validade, agora, diasAviso);
     if (s.situacao === "VIGENTE") continue;
-    const aviso: AvisoLaudo = { clienteId: atual.unidade.clienteId, clienteNome: atual.unidade.cliente.nomeFantasia || atual.unidade.cliente.nome, unidadeId, unidadeNome: atual.unidade.nome, ...s };
+    const aviso: AvisoLaudo = { clienteId: atual.unidade.clienteId, clienteNome: atual.unidade.cliente.nomeFantasia || atual.unidade.cliente.nome, unidadeId, unidadeNome: atual.unidade.nome, pmocId: atual.unidade.pmocs[0]?.id ?? null, ...s };
     if (s.situacao === "VENCIDO") {
       r.laudosVencidos++;
       if (!r.laudoVencido || s.dias < r.laudoVencido.dias) r.laudoVencido = aviso;
@@ -233,10 +235,11 @@ export async function contarLocaisSemLaudo(empresaId: string, agora = new Date()
     where: { empresaId, ativo: true,
       pmocs: { some: { empresaId, ativo: true, status: "PUBLICADO", dataInicio: { lte: hoje }, dataExpiracao: { gte: hoje } } },
       laudosQualidadeAr: { none: { ativo: true } } },
-    select: { id: true, nome: true, clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    select: { id: true, nome: true, clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } },
+      pmocs: { where: { empresaId, ativo: true, status: "PUBLICADO", dataInicio: { lte: hoje }, dataExpiracao: { gte: hoje } }, orderBy: { dataExpiracao: "desc" }, take: 1, select: { id: true } } },
   });
   const ordenados = locais
-    .map((u) => ({ clienteId: u.clienteId, clienteNome: u.cliente.nomeFantasia || u.cliente.nome, unidadeId: u.id, unidadeNome: u.nome, situacao: "VENCIDO" as SituacaoLaudo, dias: 0 }))
+    .map((u) => ({ clienteId: u.clienteId, clienteNome: u.cliente.nomeFantasia || u.cliente.nome, unidadeId: u.id, unidadeNome: u.nome, pmocId: u.pmocs[0]?.id ?? null, situacao: "VENCIDO" as SituacaoLaudo, dias: 0 }))
     .sort((a, b) => a.clienteNome.localeCompare(b.clienteNome, "pt-BR") || a.unidadeNome.localeCompare(b.unidadeNome, "pt-BR"));
   return { locaisSemLaudo: ordenados.length, localSemLaudo: ordenados[0] ?? null };
 }

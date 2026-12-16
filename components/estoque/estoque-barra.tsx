@@ -49,9 +49,10 @@ export function TopoListaEstoque({ total, ajuda, podeLancar, situacoes, usos }: 
         busca={<BuscaUrl lista="estoque" placeholder="Pesquisar produtos" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
         filtros={<BotaoFiltros tela="estoque" filtros={filtros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
-        // Quem lança tem a NF de compra como ação principal (a entrada do estoque); quem só vê acha as notas no Mais ações
+        // Quem lança tem a NF de compra como ação principal (a entrada do estoque); quem só vê acha as notas no Mais ações.
+        // `?importar=1`: as Notas de compra abrem já com a gaveta de importação (TopoListaNotas)
         novo={podeLancar ? (
-          <Link href="/estoque/notas" data-ir-notas title="Importar NF de compra" className="btn-primary shrink-0 h-9 py-0">
+          <Link href="/estoque/notas?importar=1" data-ir-notas title="Importar NF de compra" className="btn-primary shrink-0 h-9 py-0">
             <FileUp className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Importar NF de compra</span><span className="sm:hidden">NF de compra</span>
           </Link>
         ) : null}

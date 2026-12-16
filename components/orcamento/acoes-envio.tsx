@@ -218,7 +218,7 @@ function LinkParaCopiar({ url }: { url: string }) {
       value={url}
       onFocus={(ev) => ev.currentTarget.select()}
       onClick={(ev) => ev.currentTarget.select()}
-      aria-label="Link da proposta para copiar"
+      aria-label="Link do orçamento para copiar"
       className="w-full rounded-lg border border-surface-border bg-white px-3 py-2 text-sm font-mono text-ink"
       data-link-manual
     />
