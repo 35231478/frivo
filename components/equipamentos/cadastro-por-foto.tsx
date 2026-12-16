@@ -20,6 +20,7 @@ import { SlotFoto } from "@/components/ui/slot-foto";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { toast } from "@/components/ui/avisos";
 import { urlQrDoEquipamento } from "@/lib/equipamento/qr";
+import { useModulos } from "@/components/providers/modulos-provider";
 
 /* ───────── Campos lidos da etiqueta (mesmos nomes do JSON pedido à IA) ───────── */
 type Campo =
@@ -78,6 +79,8 @@ async function lerComIa(tipo: "etiqueta" | "placa", imagem: string): Promise<{ o
 }
 
 export function CadastroPorFoto() {
+  // Sem o módulo QR Codes o cadastro só salva: a API não gera a etiqueta e a ficha não mostra QR
+  const temQr = useModulos().tem("qrcodes");
   const [etapa, setEtapa] = useState<Etapa>("foto");
   // Fotos: etiqueta (a IA lê; fica como foto de apoio) · equipamento por completo (CAPA) · outro ângulo (opcional)
   const [foto, setFoto] = useState<string | null>(null);
@@ -283,7 +286,7 @@ export function CadastroPorFoto() {
         observacoesTecnicas: obsIa || undefined,
         // Capa (fotos[0]) = equipamento por completo; a etiqueta fica como foto de apoio, nunca como capa
         fotos: [fotoFrente, foto, fotoExtra].filter((x): x is string => !!x),
-        gerarQrCode: true,
+        gerarQrCode: temQr,
       };
       const res = await fetch("/api/equipamentos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const d = await res.json().catch(() => ({}));
@@ -570,7 +573,7 @@ export function CadastroPorFoto() {
             )}
             {erroEtapa && <p className="text-sm text-atrasado">{erroEtapa}</p>}
             <button type="button" onClick={salvar} disabled={salvando} className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold disabled:opacity-60">
-              {salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />} Salvar e gerar QR Code
+              {salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : temQr ? <QrCode className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />} {temQr ? "Salvar e gerar QR Code" : "Salvar"}
             </button>
           </div>
         )}
@@ -580,13 +583,20 @@ export function CadastroPorFoto() {
           <div className="text-center space-y-3 py-4" data-pronto>
             <CheckCircle2 className="w-12 h-12 text-ok-texto mx-auto" />
             <h2 className="text-lg font-semibold text-ink">Equipamento cadastrado.</h2>
-            {salvo.qr
+            {/* Sem o módulo QR Codes não há etiqueta: nem o aviso, nem o link (a ficha também não mostra o QR) */}
+            {temQr && (salvo.qr
               ? <p className="text-sm text-ink-muted">QR Code gerado: <strong className="font-mono text-ink" data-qr>{salvo.qr}</strong></p>
-              : <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">{salvo.avisoQr ?? "O QR Code não foi gerado. Gere pela ficha do equipamento (botão “QR Code”)."}</p>}
+              : <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">{salvo.avisoQr ?? "O QR Code não foi gerado. Gere pela ficha do equipamento (botão “QR Code”)."}</p>)}
             <div className="flex flex-col sm:flex-row gap-2 justify-center">
-              <Link href={urlQrDoEquipamento(salvo.id)} data-ver-qr className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
-                <QrCode className="w-4 h-4" /> Ver e imprimir a etiqueta
-              </Link>
+              {temQr ? (
+                <Link href={urlQrDoEquipamento(salvo.id)} data-ver-qr className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
+                  <QrCode className="w-4 h-4" /> Ver e imprimir a etiqueta
+                </Link>
+              ) : (
+                <Link href={`/equipamentos/${salvo.id}`} data-ver-equipamento className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
+                  Ver o equipamento
+                </Link>
+              )}
               <button type="button" onClick={recomecar} className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-surface-border text-sm text-ink hover:bg-surface-alt">
                 <Camera className="w-4 h-4" /> Cadastrar outro
               </button>

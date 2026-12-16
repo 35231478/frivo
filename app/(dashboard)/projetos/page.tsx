@@ -190,7 +190,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
                 <span className="flex flex-col gap-0.5 min-w-0">
                   <span className="flex items-center gap-2 min-w-0">
                     <Link href={`/projetos/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.titulo}</Link>
-                    {!p.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
+                    {!p.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativa</span>}
                   </span>
                   {chips(p)}
                 </span>
