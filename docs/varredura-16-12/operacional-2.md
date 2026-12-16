@@ -156,9 +156,9 @@ Conferido OK: hub e busca (todo id tem tela; as 37 rotas antigas redirecionam), 
 | #888 | Textos, termos e emoji de Início e Equipes | IN-13, IN-15, IN-16, IN-18 (em parte), IN-19, EQ-10, EQ-12, EQ-13, EQ-14 |
 | #863 (entrou, menu) | Checklists de veículo entrou no hub de Configurações | CF-12 |
 | #891 | Configurações: busca do hub, textos e termos | CF-05, CF-14, CF-15 e a dica de notificação do Atendimento (resto do IN-18) |
+| #899 | "Ver só os próprios" nas filas A separar e A devolver, nas telas da OS e no sino | ES-02 |
 
 ### Seguro, mas espera outro PR entrar
-- **ES-02** (escopo "Ver só os próprios" na fila de separação e devolução): mexe nas páginas que o PR #871 (junção Separar e devolver) também muda.
 - **IN-14** (ajuda de Pendências): mexe na página que o PR #878 (junção Pendências) também muda.
 - **IN-18, resto:** a ajuda da página do Atendimento ainda fala em "dono". Espera o PR #880 (junção Atendimento e Conversas).
 - **CO-17, resto:** "Excluir do contrato" que só desvincula, no formulário do contrato.
