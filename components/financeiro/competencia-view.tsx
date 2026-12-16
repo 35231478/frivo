@@ -30,6 +30,7 @@ import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-con
 import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { PARAM_DESPESA, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
+import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
 
 /** Uma linha da competência já pronta para a tela */
 export type LinhaCompetenciaTela = Omit<LinhaCompetencia, "contaId">;
@@ -132,9 +133,9 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const comFiltro = !!(filtros.q || filtros.categoria || filtros.centro || filtros.pessoa || filtros.origem);
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const CARDS = [
-    { id: "RECEITAS", rotulo: "Receitas (R$)", icone: TrendingUp, cor: "text-success-600", t: totais.receitas },
-    { id: "DESPESAS", rotulo: "Despesas (R$)", icone: TrendingDown, cor: "text-atrasado", t: totais.despesas },
-    { id: "TOTAL", rotulo: "Total do período (R$)", icone: Sigma, cor: "text-ink", t: totais.total },
+    { id: "RECEITAS", rotulo: "Receitas", icone: TrendingUp, cor: "text-success-600", t: totais.receitas },
+    { id: "DESPESAS", rotulo: "Despesas", icone: TrendingDown, cor: "text-atrasado", t: totais.despesas },
+    { id: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink", t: totais.total },
   ];
 
   return (
@@ -313,9 +314,9 @@ function CompetenciaTela(p: CompetenciaViewProps) {
       )}
 
       <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe} categorias={categorias}
-        painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} fundo="[data-lista-competencia]" onAlterada={() => router.refresh()} />
+        painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} fundo="[data-lista-competencia]" onAlterada={() => depoisDoVoltar(() => router.refresh())} />
       <DetalheContaPagar id={despesa.id} onFechar={despesa.fechar} onAbrirConta={despesa.abrir}
-        painel={despesa.painel} onAbrirPainel={despesa.abrirPainel} onFecharPainel={despesa.fecharPainel} fundo="[data-lista-competencia]" onAlterada={() => router.refresh()} />
+        painel={despesa.painel} onAbrirPainel={despesa.abrirPainel} onFecharPainel={despesa.fecharPainel} fundo="[data-lista-competencia]" onAlterada={() => depoisDoVoltar(() => router.refresh())} />
 
       <Modal aberto={!!exclusao?.length} onFechar={() => setExclusao(null)} titulo={exclusao && exclusao.length > 1 ? "Excluir lançamentos" : "Excluir lançamento"}>
         {exclusao && <ExcluirLancamento itens={exclusao} onFechar={(feito) => { setExclusao(null); if (feito) { limpar(); router.refresh(); } }} />}

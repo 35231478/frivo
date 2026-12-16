@@ -95,7 +95,7 @@ beforeAll(async () => {
   for (const m of [
     () => import("@/components/providers/permissoes-provider"), () => import("@/components/veiculos/checklists-preenchidos"), () => import("@/components/veiculos/checklist-tela"),
     () => import("@/components/forms/configuracoes-client"), () => import("@/components/config/telas/formularios"), () => import("@/components/config/checklist-templates-client"),
-    () => import("@/app/(dashboard)/veiculos/veiculos-lista-client"), () => import("@/app/(dashboard)/colaboradores/colaboradores-lista-client"), () => import("@/components/equipes/equipes-view"),
+    () => import("@/app/(dashboard)/veiculos/veiculos-lista-client"), () => import("@/app/(dashboard)/colaboradores/colaboradores-lista-client"),
     () => import("@/components/forms/equipe-form"), () => import("@/components/forms/veiculo-form"), () => import("@/components/equipes/montador-equipes"),
     () => import("@/components/ui/inativar-registro"), () => import("@/components/acoes-massa/selecao"), () => import("@/components/cadastro-rapido/definicoes"),
   ]) await m();
@@ -858,47 +858,6 @@ describe("lista de colaboradores", () => {
   });
 });
 
-describe("equipes (cartões)", () => {
-  const GRUPOS = [
-    { id: "eqA", nome: "Alfa", cor: "#0EA5E9", status: "ATIVA", lider: { id: "t1", nome: "João", avatar: null }, membros: [{ id: "t1", nome: "João", avatar: null }], veiculos: [] },
-    { id: "eqB", nome: "Antiga", cor: "#0EA5E9", status: "INATIVA", lider: null, membros: [], veiculos: [] },
-  ];
-  const COLABS = [{ id: "t1", nome: "João", avatar: null, tipoEquipe: "CAMPO", cargo: null, perfilAcesso: null }];
-  async function abrir(permissoes: Permissoes, aba: "grupos" | "campo" = "grupos") {
-    const { EquipesView } = await import("@/components/equipes/equipes-view");
-    await montar(createElement(EquipesView, { aba, q: "", grupos: aba === "grupos" ? GRUPOS as any : [], colaboradores: aba === "campo" ? COLABS as any : [], perfis: [], contagens: { grupos: 2, campo: 1, administrativa: 0 }, total: aba === "grupos" ? 2 : 1, pagina: 1, porPagina: 50 }), permissoes);
-  }
-
-  it("quem só visualiza: os cartões não são link (a ficha recusaria); sem 'Nova equipe', Inativar nem Reativar", async () => {
-    await abrir(E(["visualizar"]));
-    expect($$("[data-card-id]")).toHaveLength(2);
-    expect($$('a[href^="/equipes/eq"]')).toEqual([]);
-    expect($$('a[href^="/equipes/novo"]')).toEqual([]);
-    expect($$("[data-inativar-registro]")).toEqual([]);
-    expect(txt($('[data-card-id="eqA"]'))).toContain("1 membro");
-    expect(txt($('[data-card-id="eqB"]'))).toContain("0 membros");
-    act(() => root.unmount()); caixa.remove();
-    await abrir(E(["visualizar"]), "campo");
-    expect($$("[data-colaborador-equipe]")).toHaveLength(1);
-    expect($$('a[href^="/colaboradores/"]')).toEqual([]);
-  });
-
-  it("quem gerencia: cartões abrem a ficha, 'Nova equipe' (caixa de frase) e Reativar; Inativar pede 'excluir'", async () => {
-    await abrir(E(["visualizar", "gerenciar"]));
-    // Os links levam a origem (?de=), para salvar voltar à lista (pontas soltas PR 3, E12)
-    expect($$('a[href^="/equipes/eq"]').map((a) => a.getAttribute("href")?.split("?")[0])).toEqual(["/equipes/eqA/editar", "/equipes/eqB/editar"]);
-    expect(txt($('a[href^="/equipes/novo"]'))).toBe("Nova equipe");
-    expect($$("[data-inativar-registro]").map((b) => b.getAttribute("data-inativar-registro"))).toEqual(["reativar"]);
-    expect(dica("Equipes")).toContain("Grupos de equipe");
-    act(() => root.unmount()); caixa.remove();
-    await abrir(E(["visualizar", "gerenciar", "excluir"]));
-    expect($$("[data-inativar-registro]").map((b) => b.getAttribute("data-inativar-registro"))).toEqual(["inativar", "reativar"]);
-    act(() => root.unmount()); caixa.remove();
-    await abrir(E(["visualizar", "gerenciar"]), "campo");
-    expect($$('a[href="/colaboradores/t1/editar"]')).toHaveLength(1);
-  });
-});
-
 /* ═════════ Formulários: toast, recusa e cadastro no contexto ═════════ */
 describe("formulário da equipe", () => {
   const GERENCIA = E(["visualizar", "gerenciar"]);
@@ -1156,7 +1115,7 @@ describe("montador de equipes e app do colaborador", () => {
 /* ═════════ O padrão no código ═════════ */
 describe("padrão da casa nas telas da leva", () => {
   const TELAS = [
-    "app/(dashboard)/veiculos/veiculos-lista-client.tsx", "app/(dashboard)/colaboradores/colaboradores-lista-client.tsx", "components/equipes/equipes-view.tsx",
+    "app/(dashboard)/veiculos/veiculos-lista-client.tsx", "app/(dashboard)/colaboradores/colaboradores-lista-client.tsx",
     "components/forms/veiculo-form.tsx", "components/forms/equipe-form.tsx", "components/equipes/montador-equipes.tsx", "components/equipes/app-colaborador-client.tsx",
     "components/veiculos/checklists-preenchidos.tsx", "components/veiculos/checklist-preenchimento.tsx", "components/veiculos/itens-checklist.tsx", "components/veiculos/checklist-tela.tsx",
   ];

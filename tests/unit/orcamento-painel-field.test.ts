@@ -25,6 +25,14 @@ describe("abas e rota", () => {
   it("aberto pela lista, o X volta; aberto por link, vai para a lista", () => {
     expect(fecharPainelOrcamento("sobre-lista")).toBe("voltar");
     expect(fecharPainelOrcamento("direto")).toBe("ir-para-lista");
+    // CO-01: o orçamento recém-salvo (Novo/Editar) não tem a lista por baixo: voltar levaria ao formulário
+    expect(fecharPainelOrcamento("sobre-lista", false)).toBe("ir-para-lista");
+  });
+
+  it("CO-01: salvar troca o formulário pelo orçamento no histórico (replace, não push)", () => {
+    const f = ler("components/forms/orcamento-form.tsx");
+    expect(f).toMatch(/router\.replace\(`\/orcamentos\/\$\{saved\.id\}`\)/);
+    expect(f).not.toMatch(/router\.push\(`\/orcamentos\/\$\{saved\.id\}`\)/);
   });
 
   it("o Novo orçamento não é um id: aparece no lugar da lista, sem painel", () => {
@@ -72,7 +80,7 @@ describe("vencido travado", () => {
   });
   it("o painel mostra o aviso no rodapé e a página tira a edição das linhas, das opções e dos anexos", () => {
     expect(ler("components/orcamento/painel-orcamento.tsx")).toContain("AVISO_VENCIDO");
-    expect(AVISO_VENCIDO).toBe("Este orçamento expirou e não pode mais ser editado.");
+    expect(AVISO_VENCIDO).toBe("Este orçamento venceu. Para editar, use Reabrir.");
     const p = ler("app/(dashboard)/orcamentos/[id]/page.tsx");
     // 18c: a aba Itens recebe a trava; sem lápis nem incluir no vencido (components/orcamento/itens-orcamento.tsx)
     expect(p).toContain("travado={vencido ? MOTIVO_REABRA : null}");

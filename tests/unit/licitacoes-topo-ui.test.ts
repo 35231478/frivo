@@ -69,6 +69,15 @@ describe("Licitações: o alto da lista", () => {
     expect($("[role='dialog']")).toBeTruthy();
   });
 
+  it("CO-04: na aba Datas, a mensagem de erro da API aparece (antes virava a mensagem genérica)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => String(url).startsWith("/api/licitacoes/datas?todas=1")
+      ? new Response(JSON.stringify({ erro: "Sem permissão para ver as datas." }), { status: 403, headers: { "Content-Type": "application/json" } })
+      : new Response(JSON.stringify(String(url).startsWith("/api/licitacoes/datas") ? DATAS : LICITACOES), { status: 200, headers: { "Content-Type": "application/json" } })));
+    await montar();
+    await clicar($("[data-aba='datas']"));
+    expect(txt($("[data-erro-lista]"))).toContain("Sem permissão para ver as datas.");
+  });
+
   it("sem criar: sem Nova licitação", async () => {
     await montar({ podeCriar: false });
     expect($("[data-nova-licitacao]")).toBeNull();

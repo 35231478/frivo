@@ -253,7 +253,7 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     logar(COMERCIAL, "uVend");
     const g = await chamar(PEND, "GET", { id: manut.os });
     expect(g.status).toBe(200);
-    expect(g.json.pendencia).toMatchObject({ estado: "ABERTA", origem: "TECNICO", origemTexto: "Pedido pelo técnico João Silva no app.", pedidoTecnico: "Compressor com ruído, trocar." });
+    expect(g.json.pendencia).toMatchObject({ estado: "ABERTA", origem: "TECNICO", origemTexto: "Pedido no app por João Silva.", pedidoTecnico: "Compressor com ruído, trocar." });
     expect(g.json.podeAgir).toBe(true);
   });
 

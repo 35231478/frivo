@@ -4,14 +4,19 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { gerarQrDataUrl } from "@/lib/portal-server";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
+import { rotaInternaSegura } from "@/lib/permissoes";
 import { ImprimirClient } from "./imprimir-client";
 
 export const metadata: Metadata = { title: "Imprimir etiquetas" };
 
-export default async function ImprimirQrPage({ searchParams }: { searchParams: Promise<{ ids?: string }> }) {
+export default async function ImprimirQrPage({ searchParams }: { searchParams: Promise<{ ids?: string; de?: string }> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("qrcodes");
   const empresaId = session!.user!.empresaId;
+
+  // Aberta pela ficha do equipamento, a seta volta para a ficha; pela tela de QR Codes, para a lista
+  const voltar = rotaInternaSegura(sp.de) ?? "/qrcodes";
+  const rotuloVoltar = voltar.startsWith("/equipamentos/") ? "Voltar ao equipamento" : "Voltar para QR Codes";
 
   const ids = (sp.ids ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -19,7 +24,7 @@ export default async function ImprimirQrPage({ searchParams }: { searchParams: P
     return (
       <div className="max-w-xl mx-auto text-center py-16 px-4" data-sem-etiquetas>
         <p className="text-ink-muted">Nenhuma etiqueta selecionada para impressão.</p>
-        <Link href="/qrcodes" className="text-primary-600 hover:underline text-sm mt-2 inline-block">Voltar para QR Codes</Link>
+        <Link href={voltar} className="text-primary-600 hover:underline text-sm mt-2 inline-block">{rotuloVoltar}</Link>
       </div>
     );
   }
@@ -51,5 +56,5 @@ export default async function ImprimirQrPage({ searchParams }: { searchParams: P
     logo: empresa?.logo ?? null,
   };
 
-  return <ImprimirClient etiquetas={etiquetas} empresa={empresaInfo} />;
+  return <ImprimirClient etiquetas={etiquetas} empresa={empresaInfo} voltar={voltar} rotuloVoltar={rotuloVoltar} />;
 }

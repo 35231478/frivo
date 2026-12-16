@@ -18,6 +18,7 @@ import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo"
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { InputData } from "@/components/ui/input-data";
 import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, Layers, PieChart, Plus, Printer, Repeat, ShoppingCart, Upload, X } from "lucide-react";
 import { URL_IMPORTAR_DESPESAS } from "@/lib/importacao/despesas";
@@ -110,6 +111,8 @@ interface PropsPagar {
   total: number; pagina: number; porPagina: number; totalFiltrado: number; totalAberto: number; podeImportarNf: boolean;
   /** A conta padrão da empresa: vem marcada no pagamento das contas sem conta de pagamento */
   contaPadraoId?: string | null;
+  /** Junção de 16/12: as abas da tela (Contas a pagar e Despesas de campo) que a pessoa pode abrir */
+  abas?: AbaDaTela[];
 }
 
 /**
@@ -140,7 +143,7 @@ const CHAVES_FILTRO = ["fornecedor", "card", "status", "fornecedorId", "categori
 
 function ContasPagarCorpo({
   contas, resumo, periodo, filtros, categorias, centros, fornecedores, contasBancarias = [], contasEscolhidas = null,
-  total, pagina, porPagina, totalFiltrado, totalAberto, podeImportarNf, contaPadraoId,
+  total, pagina, porPagina, totalFiltrado, totalAberto, podeImportarNf, contaPadraoId, abas = [],
 }: PropsPagar) {
   const { selecionados, limpar } = useSelecaoLinhas();
   // ?conta= e &painel= são o painel aberto, não filtro: não entram no filtro lembrado nem contam para "abrir limpa"
@@ -366,6 +369,8 @@ function ContasPagarCorpo({
           </div>
         </div>
       </div>
+      {/* Junção de 16/12: Despesas de campo é aba de Contas a pagar (acima da barra e da faixa da situação, sem misturar) */}
+      <div className="print:hidden"><AbasDaTela abas={abas} /></div>
 
       {/* No papel: o filtro em texto no lugar da barra (que é de mexer, não de ler) */}
       <div className="hidden print:block text-xs text-ink-muted space-y-0.5" data-filtro-impressao>

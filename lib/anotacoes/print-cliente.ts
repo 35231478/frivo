@@ -33,6 +33,22 @@ const TENTATIVAS = [
 ];
 
 /**
+ * Teto da espera pelas imagens da tela. A biblioteca espera TODA imagem do body carregar antes de
+ * copiar, com 30 s de padrão; uma imagem `loading="lazy"` escondida (o avatar da versão de celular,
+ * por exemplo) nunca carrega e segurava o print os 30 s inteiros. Com o teto, o print sai em poucos
+ * segundos e o que não carregou simplesmente não aparece nele (também não aparecia na tela).
+ */
+export const ESPERA_IMAGENS_MS = 1500;
+
+/** Fica fora da cópia: a própria ferramenta e a imagem que não carregou (não desenha nada e só atrasaria) */
+export function entraNoPrint(no: Node): boolean {
+  if (!(no instanceof Element)) return true;
+  if (no.hasAttribute?.("data-anotacoes-fora-do-print")) return false;
+  if (no instanceof HTMLImageElement && (!no.complete || no.naturalWidth === 0)) return false;
+  return true;
+}
+
+/**
  * Captura a viewport e devolve o data URL já no tamanho de guardar, mais a posição do ponto
  * anotado DENTRO da imagem (fração 0..1) — para a tela desenhar o alvo sem reprocessar nada.
  */
@@ -48,9 +64,9 @@ export async function capturarPrintDaViewport(ponto?: { x: number; y: number }):
         scale,
         quality,
         backgroundColor: "#ffffff",
-        // o overlay da própria ferramenta não entra no print (ele some antes, mas vai dobrado)
-        filter: (no: Node) =>
-          !(no instanceof Element && no.hasAttribute?.("data-anotacoes-fora-do-print")),
+        timeout: ESPERA_IMAGENS_MS,
+        // o balão e o véu da própria ferramenta não entram no print (a caixa já está aberta enquanto ele sai)
+        filter: entraNoPrint,
       });
       if (bytesDoDataUrl(conteudo) <= PRINT_MAX_BYTES) {
         return {

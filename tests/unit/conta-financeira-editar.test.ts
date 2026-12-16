@@ -57,9 +57,10 @@ describe("A página da conta (Editar da lista)", () => {
     expect(v).toMatch(/mudarAtivoConta\(/);
   });
 
-  it("na lista, Editar abre a página e N pendências leva à conciliação da conta", () => {
+  it("na lista, a linha abre a conta (sem o Fluxo de caixa, esta página), o lápis edita na gaveta e N pendências leva à conciliação", () => {
     expect(lista).toMatch(/\/financeiro\/contas-financeiras\/\$\{encodeURIComponent\(c\.id\)\}\/editar|\/financeiro\/contas-financeiras\/\$\{c\.id\}\/editar/);
-    expect(lista).toMatch(/data-editar-conta/);
+    expect(lista).toMatch(/aoAbrir: !hrefDetalhe\(c\) && podeEditar \? \(\) => router\.push\(hrefPagina\(c\)\) : undefined/);
+    expect(lista).toMatch(/onClick=\{\(\) => setEditando\(c\)\} data-editar-conta/);
     expect(lista).toMatch(/data-abrir-pendencias/);
     expect(lista).toMatch(/aba=pendentes/);
   });

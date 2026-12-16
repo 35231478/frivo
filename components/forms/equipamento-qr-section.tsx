@@ -61,8 +61,8 @@ export function EquipamentoQrSection({
   useEffect(() => {
     if (qr || !podeVincular) return;
     fetch("/api/qrcodes?vinculado=false")
-      .then((r) => r.json())
-      .then((lista) => setDisponiveis(lista.map((q: any) => ({ id: q.id, codigo: q.codigo }))))
+      .then((r) => (r.ok ? r.json() : []))
+      .then((lista) => setDisponiveis(Array.isArray(lista) ? lista.map((q: any) => ({ id: q.id, codigo: q.codigo })) : []))
       .catch(() => {});
   }, [qr, podeVincular]);
 
@@ -142,7 +142,7 @@ export function EquipamentoQrSection({
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
               {podeImprimir && (
-                <a href={`/qrcodes/imprimir?ids=${qr.id}`} target="_blank" rel="noreferrer" data-imprimir-qr
+                <a href={`/qrcodes/imprimir?ids=${qr.id}&de=${encodeURIComponent(`/equipamentos/${equipamentoId}`)}`} data-imprimir-qr
                   className="btn-secondary inline-flex items-center gap-1.5 text-sm px-3 py-1.5">
                   <Printer className="w-3.5 h-3.5" aria-hidden /> Imprimir etiqueta
                 </a>

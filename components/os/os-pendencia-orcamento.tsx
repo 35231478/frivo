@@ -78,7 +78,9 @@ export function CartaoPendenciaOrcamento({ dados, osId, numero, podeAgir, dispen
 
   return (
     <section className={cn("border rounded-card px-4 py-3 space-y-2", caixa)} data-pendencia-orcamento={p ? estado : "RASTRO"}>
-      <div className="flex items-start gap-3 flex-wrap">
+      {/* O cartão mora na coluna estreita da OS (cerca de 380 px): o texto ocupa a largura toda e os botões vêm
+          numa linha própria, abaixo (lado a lado, o texto era espremido a uma palavra por linha) */}
+      <div className="flex items-start gap-3">
         <Icone className={cn("w-5 h-5 shrink-0 mt-0.5", texto)} aria-hidden />
         <div className="min-w-0 flex-1 space-y-0.5">
           <p className={cn("text-sm font-semibold", texto)} data-pendencia-titulo>{p ? ROTULO_ESTADO_PENDENCIA[estado] : "Orçamentos desta OS"}</p>
@@ -103,15 +105,15 @@ export function CartaoPendenciaOrcamento({ dados, osId, numero, podeAgir, dispen
             </p>
           )}
         </div>
-        {aberta && podeAgir && (
-          <div className="flex items-center gap-2 flex-wrap" data-acoes-pendencia>
-            <OsNovoOrcamento origem osId={osId} numeroOs={numero} onCriado={() => void aoMudar()} />
-            <Button type="button" size="sm" variant="secondary" onClick={() => setDispensando(true)} data-dispensar-pendencia>
-              <XCircle className="w-4 h-4" aria-hidden /> Dispensar
-            </Button>
-          </div>
-        )}
       </div>
+      {aberta && podeAgir && (
+        <div className="flex items-center gap-2 flex-wrap pl-8" data-acoes-pendencia>
+          <OsNovoOrcamento origem osId={osId} numeroOs={numero} onCriado={() => void aoMudar()} />
+          <Button type="button" size="sm" variant="secondary" onClick={() => setDispensando(true)} data-dispensar-pendencia>
+            <XCircle className="w-4 h-4" aria-hidden /> Dispensar
+          </Button>
+        </div>
+      )}
 
       {orcamentos.length > 0 && (
         <ul className="divide-y divide-surface-linha border-t border-surface-linha pt-1" data-orcamentos-nascidos>

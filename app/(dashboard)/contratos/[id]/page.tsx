@@ -58,7 +58,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       ...INCLUIR_CONTRATO,
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
       servico: { select: { id: true, nome: true, codigo: true } },
-      origemOrcamento: { select: { id: true, codigo: true } },
+      origemOrcamento: { select: { id: true, codigo: true, tipo: true } },
       artItens: { where: { encerradoEm: null }, select: { artId: true, termino: true, art: { select: { id: true, numero: true, tipo: true, termino: true, encerradaEm: true } } }, take: 1 },
     },
   });

@@ -99,10 +99,10 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
     modulo: "orcamentos", singular: "orçamento", plural: "orçamentos",
     acoes: {
       inativar: {
-        rotulo: "Cancelar (inativar)", feito: "cancelados", permissao: [["orcamentos", "excluir"]], perigo: true,
-        impacto: "Os orçamentos viram CANCELADOS (o link público mostra \"cancelado\" e os lembretes param). Orçamentos convertidos em contrato, no financeiro ou aprovados em execução não são cancelados e aparecem no resultado com o motivo.",
+        rotulo: "Cancelar", feito: "cancelados", permissao: [["orcamentos", "excluir"]], perigo: true,
+        impacto: "Os orçamentos passam para Cancelado (o link público mostra \"cancelado\" e os lembretes param). Orçamentos convertidos em contrato, no financeiro ou aprovados em execução não são cancelados e aparecem no resultado com o motivo.",
       },
-      reativar: { rotulo: "Reabrir", feito: "reabertos", permissao: [["orcamentos", "editar"]], impacto: "Orçamentos cancelados voltam para RASCUNHO (editáveis). Os que não estão cancelados ficam como estão." },
+      reativar: { rotulo: "Reabrir", feito: "reabertos", permissao: [["orcamentos", "editar"]], impacto: "Orçamentos cancelados voltam para Rascunho e podem ser editados. Os que não estão cancelados ficam como estão." },
     },
   },
   contratos: {
@@ -110,9 +110,9 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
     acoes: {
       inativar: {
         rotulo: "Suspender", feito: "suspensos", permissao: [["contratos", "editar"]], perigo: true, comMotivo: true,
-        impacto: "Os contratos ficam SUSPENSOS (a mudança entra no histórico de status de cada um). Encerrados e cancelados não mudam. Dá para reativar depois.",
+        impacto: "Os contratos passam para Suspenso (a mudança entra no histórico de status de cada um). Encerrados e cancelados não mudam. Dá para reativar depois.",
       },
-      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["contratos", "editar"]], impacto: "Contratos SUSPENSOS voltam para ATIVO (com registro no histórico). Encerrados ou cancelados só pela tela do contrato." },
+      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["contratos", "editar"]], impacto: "Contratos suspensos voltam para Ativo (com registro no histórico). Encerrados ou cancelados só pela tela do contrato." },
     },
   },
   veiculos: {

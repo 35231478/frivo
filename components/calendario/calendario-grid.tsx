@@ -251,7 +251,9 @@ export function CalendarioGrid({
 
   return (
     <div className="p-2" data-arrastando={arrastando ? "" : undefined}>
-      <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={aoIniciarArrasto} onDragEnd={aoTerminarArrasto}>
+      {/* `id` fixo: sem ele o dnd-kit numera a descrição de acessibilidade (DndDescribedBy-N) por um contador que difere entre o
+          servidor e o navegador, e a tela acusava "hydration mismatch" no console a cada abertura */}
+      <DndContext id="agenda-dnd" sensors={sensors} collisionDetection={pointerWithin} onDragStart={aoIniciarArrasto} onDragEnd={aoTerminarArrasto}>
         {/* Sem overflow-hidden: o dia expandido cresce POR CIMA dos vizinhos sem mexer na grade */}
         <div className="grid grid-cols-7 gap-px bg-surface-border rounded-lg md:min-w-[680px]">
           {DIAS_SEMANA.map((d, i) => (
@@ -591,13 +593,19 @@ function CardVisual({ card, className }: { card: CardOs; className?: string }) {
   );
 }
 
-/** A sigla do responsável, discreta (cinza, pequena) — "+N" quando a atividade tem mais técnicos. Sem cor por técnico. */
+/**
+ * O responsável no cartão: a FOTO dele, pequena, quando tem (anotação do Edione: a foto do colaborador não aparecia
+ * na Agenda); sem foto, a sigla discreta (cinza, pequena, sem cor por técnico). "+N" quando a atividade tem mais técnicos.
+ */
 function SiglaTecnico({ card }: { card: CardOs }) {
   const extra = card.membros?.length ?? 0;
   const nomes = [card.tecnicoNome, ...(card.membros ?? []).map((m) => m.nome)].filter(Boolean).join(", ");
   return (
-    <span className="text-[9px] font-medium text-ink-muted tracking-wide shrink-0" data-sigla-tecnico title={nomes || "Sem técnico definido"}>
-      {card.tecnicoNome ? iniciais(card.tecnicoNome) : "—"}{extra > 0 ? `+${extra}` : ""}
+    <span className="inline-flex items-center gap-0.5 text-[9px] font-medium text-ink-muted tracking-wide shrink-0" data-sigla-tecnico title={nomes || "Sem técnico definido"}>
+      {card.tecnicoNome && card.tecnicoAvatar
+        ? <AvatarTecnico nome={card.tecnicoNome} fotoUrl={card.tecnicoAvatar} size={16} title="" className="border-0 shadow-none" />
+        : card.tecnicoNome ? iniciais(card.tecnicoNome) : "—"}
+      {extra > 0 ? `+${extra}` : ""}
     </span>
   );
 }
