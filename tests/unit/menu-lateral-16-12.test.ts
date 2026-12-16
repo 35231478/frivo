@@ -27,7 +27,6 @@ describe("menu lateral de 16/12: Operacional", () => {
       [null, ["Painel"]],
       [null, ["Pendências"]],
       [null, ["Atendimento"]],
-      [null, ["Conversas"]],
       [null, ["Clientes"]],
       ["Operações", ["Ordens de serviço", "Atividades", "Agenda", "Linha do tempo", "Mapa", "Obras"]],
       ["Equipamentos", ["Equipamentos", "PMOC", "ARTs", "QR Codes"]],

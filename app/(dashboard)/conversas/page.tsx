@@ -5,6 +5,9 @@ import { pode } from "@/lib/permissoes";
 import { escopoDaSessao } from "@/lib/tecnico/escopo";
 import { urlConversaApp } from "@/lib/chat/regras";
 import { ConversasEscritorio } from "@/components/chat/conversas-escritorio";
+import { AbasDaTela } from "@/components/layout/abas-da-tela";
+import { temModulo } from "@/lib/modulos/servidor";
+import { abasDoAtendimento, abreAtendimento, estiloComAbas } from "@/lib/navegacao/abas-atendimento";
 
 export const metadata: Metadata = { title: "Conversas" };
 
@@ -21,8 +24,13 @@ export default async function ConversasPage({ searchParams }: { searchParams: Pr
   // Quem vê OS usa a visão por OS; a por pessoa pede "Conversas" (o administrador sempre)
   const podeVerOs = pode(u.permissoes, "ordens", "visualizar", u.role);
   if (!podeVerOs && !podeConversas) redirect("/sem-permissao");
+  // Junção de 16/12: o Atendimento (WhatsApp) é a outra aba, só com o módulo ligado e para quem atende ou vê todas
+  const abas = abasDoAtendimento({ clientes: abreAtendimento(session!, await temModulo(u.empresaId as string, "whatsapp")), equipe: true });
   return (
-    <ConversasEscritorio osInicial={podeVerOs ? os ?? null : null} pessoaInicial={pessoa ?? null} setorInicial={setor ?? null} podeConversas={podeConversas} podeVerOs={podeVerOs}
-      podeEscrever={pode(u.permissoes, "ordens", "editar", u.role)} podeEnviarConversas={pode(u.permissoes, "conversas", "enviar", u.role)} />
+    <div style={estiloComAbas(abas)}>
+      <ConversasEscritorio osInicial={podeVerOs ? os ?? null : null} pessoaInicial={pessoa ?? null} setorInicial={setor ?? null} podeConversas={podeConversas} podeVerOs={podeVerOs}
+        podeEscrever={pode(u.permissoes, "ordens", "editar", u.role)} podeEnviarConversas={pode(u.permissoes, "conversas", "enviar", u.role)}
+        abas={<AbasDaTela abas={abas} />} />
+    </div>
   );
 }
