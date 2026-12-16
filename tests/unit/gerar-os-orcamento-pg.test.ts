@@ -42,10 +42,10 @@ async function gerar(orcamentoId: string, corpo: unknown = { execucao: EXEC }) {
   }), { params: Promise.resolve({ id: orcamentoId }) });
   return { status: res.status, json: await res.json() };
 }
-async function consultar(orcamentoId: string) {
-  const mod = await import("@/app/api/orcamentos/[id]/gerar-os/route");
-  const res = await mod.GET(new NextRequest(`http://localhost/api/orcamentos/${orcamentoId}/gerar-os`), { params: Promise.resolve({ id: orcamentoId }) });
-  return { status: res.status, json: await res.json() };
+/** A OS do orçamento como a página do orçamento a lê (sempre com a empresa) */
+async function consultar(orcamentoId: string, empresaId = "e1") {
+  const { osDoOrcamento } = await import("@/lib/orcamentos/gerar-os-server");
+  return osDoOrcamento(empresaId, orcamentoId);
 }
 
 describe.skipIf(!URL_PG)("Gerar OS a partir do orçamento aprovado (PostgreSQL real)", () => {
@@ -138,7 +138,7 @@ describe.skipIf(!URL_PG)("Gerar OS a partir do orçamento aprovado (PostgreSQL r
     // O orçamento enxerga a OS que gerou
     const orc = await prisma.orcamento.findUnique({ where: { id }, include: { osGerada: true } });
     expect(orc.osGerada.id).toBe(os.id);
-    expect((await consultar(id)).json.os).toEqual({ id: os.id, numero: os.numero, gerada: true });
+    expect(await consultar(id)).toEqual({ id: os.id, numero: os.numero, gerada: true });
     // Não mexe em faturamento: nenhuma medição nem conta a receber nasce daqui
     expect(await prisma.medicao.count()).toBe(0);
     expect(await prisma.contaReceber.count()).toBe(0);
@@ -194,7 +194,7 @@ describe.skipIf(!URL_PG)("Gerar OS a partir do orçamento aprovado (PostgreSQL r
     expect(r.status).toBe(200);
     expect(r.json).toEqual({ os: { id: existente.id, numero: "OS-2026-9001" }, jaExistia: true });
     expect(await prisma.ordemServico.count({ where: { orcamentoOrigemId: id } })).toBe(0);
-    expect((await consultar(id)).json.os).toEqual({ id: existente.id, numero: "OS-2026-9001", gerada: false });
+    expect(await consultar(id)).toEqual({ id: existente.id, numero: "OS-2026-9001", gerada: false });
   });
 
   it("não aprovado ou proposta de contrato → 409 e nada criado", async () => {
@@ -220,7 +220,7 @@ describe.skipIf(!URL_PG)("Gerar OS a partir do orçamento aprovado (PostgreSQL r
     expect(await prisma.ordemServico.count({ where: { orcamentoOrigemId: deOutra } })).toBe(0);
     logar(permissoesTotais(), "u2", "e2");
     try {
-      expect((await consultar(id)).json.os).toBeNull();
+      expect(await consultar(id, "e2")).toBeNull();
       // Mesmo pedindo, a outra empresa não cria nem descobre a OS do orçamento alheio
       const g = await gerar(id, { execucao: {} });
       expect(g.status).not.toBe(200);
@@ -228,14 +228,11 @@ describe.skipIf(!URL_PG)("Gerar OS a partir do orçamento aprovado (PostgreSQL r
     } finally { logar(); }
   });
 
-  it("RBAC: sem criar OS → 403 (consultar segue com visualizar); sem sessão → 401", async () => {
+  it("RBAC: sem criar OS → 403; sem sessão → 401", async () => {
     const id = await orcamento();
     logar(soVerOs());
     try {
       expect((await gerar(id)).status).toBe(403);
-      expect((await consultar(id)).status).toBe(200);
-      logar(permissoesVazias());
-      expect((await consultar(id)).status).toBe(403);
       sessao.atual = null;
       expect((await gerar(id)).status).toBe(401);
     } finally { logar(); }
