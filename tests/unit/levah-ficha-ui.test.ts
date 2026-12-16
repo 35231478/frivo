@@ -316,7 +316,7 @@ describe("endereços (locais de atendimento)", () => {
     await montar({ abaInicial: "enderecos" });
     expect($("[data-principal-automatico]")).toBeNull();
     await digitar($('input[name="cidade"]'), "Goiânia");
-    expect(txt($("[data-principal-automatico]"))).toBe("O endereço principal vira o local “Principal” ao salvar.");
+    expect(txt($("[data-principal-automatico]"))).toBe("O endereço principal vira o local principal ao salvar, com o nome do cliente.");
     await clicar($("[data-novo-endereco]"));
     expect((caixa.querySelector('input[placeholder="Ex: Matriz, Filial, Depósito"]') as HTMLInputElement).value).toBe("");
   });
