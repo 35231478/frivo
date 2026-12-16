@@ -5,7 +5,9 @@
  *  - CLI-04 (aprovado em 07/12): o Segmento volta ao formulário e aparece na ficha;
  *  - "Boleto único mensal" e "Reembolsa as despesas de campo" saem da tela; a edição não manda os dois campos e o
  *    esquema não os preenche com o padrão, então o valor gravado fica como está (sem UPDATE);
- *  - vocabulário (docs/vocabulario.md): a aba e a seção dos locais se chamam "Locais".
+ *  - vocabulário (docs/vocabulario.md): a aba e a seção dos locais se chamam "Locais";
+ *  - anotação 07/12 (C4): a tabela de preços sai do formulário (fica só em Tabelas de preços); o salvar não manda
+ *    tabelaPrecoId e o esquema não o preenche, então a tabela ligada ao cliente fica como está.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -101,6 +103,27 @@ describe("o que saiu da tela não é apagado ao salvar", () => {
     expect(r.reembolsaDespesas).toBeUndefined();
     // quem mandar o campo (uma integração antiga) ainda grava
     expect(clienteSchema.parse({ ...base, boletoUnicoMensal: true }).boletoUnicoMensal).toBe(true);
+  });
+});
+
+describe("C4 (07/12): a tabela de preços fica só em Tabelas de preços", () => {
+  it("o formulário não tem o seletor e salvar não manda tabelaPrecoId (a tabela ligada fica)", async () => {
+    await montar({ initialData: { ...CLIENTE, tabelaPrecoId: "tab-hosp", tabelaPreco: { id: "tab-hosp", nome: "Hospitais", ativo: true } } });
+    expect(txt(caixa)).not.toContain("Tabela de preços");
+    expect(chamadas.some((c) => c.url.includes("tabelas-preco"))).toBe(false);
+    await clicar($("[data-salvar-cliente]"));
+    const put = chamadas.find((c) => c.metodo === "PUT")!;
+    expect(put.url).toBe("/api/clientes/cl9");
+    expect("tabelaPrecoId" in put.corpo).toBe(false);
+  });
+
+  it("o esquema não preenche tabelaPrecoId: sem o campo, o servidor não toca no vínculo", () => {
+    const base = { tipoPessoa: "JURIDICA", nome: "Mercado Fictício", cpfCnpj: "11222333000181" };
+    expect("tabelaPrecoId" in clienteSchema.parse(base)).toBe(false);
+    // quem mandar o campo ainda grava ("" e null = sem tabela)
+    expect(clienteSchema.parse({ ...base, tabelaPrecoId: "tab-hosp" }).tabelaPrecoId).toBe("tab-hosp");
+    expect(clienteSchema.parse({ ...base, tabelaPrecoId: "" }).tabelaPrecoId).toBeNull();
+    expect(clienteSchema.parse({ ...base, tabelaPrecoId: null }).tabelaPrecoId).toBeNull();
   });
 });
 

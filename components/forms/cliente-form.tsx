@@ -52,7 +52,6 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { cn, LABELS_SEGMENTO } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { DICA_MODO_PEDIDO, MODOS_PEDIDO, ROTULO_MODO_PEDIDO, camposDoModo, modoDoCliente, type ModoPedido } from "@/lib/pedido-cliente/regra";
-import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import type { Cliente, Tecnico, Unidade, Configuracao, ContatoCliente } from "@prisma/client";
 import type { ContatoSeguro } from "@/lib/contato-cliente";
 import {
@@ -184,12 +183,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Tabela de preços (em Dados gerais). O perfil de faturamento (tipo/dia/condição e canais de
-  // cobrança) saiu da UI do cliente: as colunas ficam no banco e são preservadas na edição porque
-  // não entram mais no payload. A configuração de faturamento vive em cada contrato.
-  const [tabelaPrecoId, setTabelaPrecoId] = useState<string>(initialData?.tabelaPrecoId ?? "");
-  const tabelasPreco = useCadastro("tabelas-preco");
-  const tabelaInativa = tabelasPreco.itens.find((t) => t.id === tabelaPrecoId && t.ativo === false) ?? null;
+  // O perfil de faturamento (tipo/dia/condição e canais de cobrança) saiu da UI do cliente: as colunas ficam no
+  // banco e são preservadas na edição porque não entram mais no payload. A configuração de faturamento vive em
+  // cada contrato. A tabela de preços também saiu (anotação 07/12, C4): é escolhida só em Tabelas de preços, e o
+  // salvar não manda tabelaPrecoId (sem o campo, o servidor mantém a tabela ligada).
   // CLI-07: a chave "Portal ativo" saiu (o acesso é pelo convite de cada contato). O valor só serve ao aviso de
   // cadastro antigo com o portal desligado; liberar um acesso ou enviar um convite liga o portal do cliente.
   const [portalAtivo, setPortalAtivo] = useState<boolean>(initialData?.portalAtivo ?? false);
@@ -328,7 +325,6 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
     const payload: any = {
       ...data,
-      tabelaPrecoId: tabelaPrecoId || null,
       // A Origem não é editável no formulário; preserva o valor já cadastrado (a edição zeraria o campo se ele
       // não viesse no payload). O Segmento voltou ao formulário (decisão de 07/12) e vem em `data`.
       origem: initialData?.origem ?? null,
@@ -690,15 +686,6 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               <Select {...register("segmento")} placeholder="Sem segmento" data-segmento-cliente>
                 {Object.entries(LABELS_SEGMENTO).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
               </Select>
-            </FormField>
-            <FormField label="Tabela de preços">
-              {/* Só ativas para nova escolha; a do cliente continua visível mesmo inativa (“(inativa)”) */}
-              <SeletorCadastro entidade="tabelas-preco" valor={tabelaPrecoId} onChange={(v) => setTabelaPrecoId(v)} vazio="Sem tabela (preços do catálogo)" itens={tabelasPreco.itens} />
-              {tabelaInativa && (
-                <p className="text-xs text-atencao-texto mt-1" data-aviso-tabela-inativa>
-                  “{tabelaInativa.nome}” está inativa: valem os preços do catálogo. Escolha outra ou reative-a.
-                </p>
-              )}
             </FormField>
           </FormGrid>
         </FormSection>
