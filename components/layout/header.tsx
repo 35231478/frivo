@@ -126,6 +126,9 @@ const ROTULOS_ROTA: Record<string, string> = {
   "documentos-empresa": "Documentos da empresa",
   licitacoes: "Licitações",
   qrcodes: "QR Codes",
+  arts: "ARTs",
+  conferir: "Conferir cadastro",
+  cumprimento: "Cumprimento de prazos",
   "qr-code": "QR Code",
   relatorio: "Relatório",
   relatorios: "Relatórios",
@@ -164,6 +167,9 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
       (ehIdDeRegistro(seg) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
     itens.push({ label, href: acc, temPagina: temPaginaNoPainel(acc, ehIdDeRegistro) });
   }
+  // Os modelos de checklist da frota moram em /configuracoes, mas são da Frota (o portão pede Veículos, não
+  // Configurações): a trilha começa em Veículos, como o Voltar da página, e não leva a Configurações
+  if (segs[0] === "configuracoes" && segs[1] === "checklists-veiculo") itens[0] = { label: ROTULOS_ROTA.veiculos, href: "/veiculos", temPagina: true };
   return itens;
 }
 
@@ -370,7 +376,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {doPainel("estoqueNegativoCampo")}
                   {(alertas?.nfPedidos ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.nfPedidos, alertas?.nfPedidoId, (id) => `/compras/pedidos/${id}`, "/compras/pedidos?periodo=todos")} icone={PackageCheck} cor="text-ok" label="NF chegou nos seus pedidos" valor={alertas?.nfPedidos ?? 0} {...toque("nfPedidos")} />}
                   {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=ATRASADO" icone={AlertTriangle} cor="text-atrasado" label="Etapas com prazo vencidas" valor={alertas?.prazosVencidos ?? 0} {...toque("prazosVencidos")} />}
-                  {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=ATIVO" icone={Clock} cor="text-atencao" label="Etapas vencendo hoje" valor={alertas?.etapasVencendoHoje ?? 0} {...toque("etapasVencendoHoje")} />}
+                  {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=VENCE_HOJE" icone={Clock} cor="text-atencao" label="Etapas vencendo hoje" valor={alertas?.etapasVencendoHoje ?? 0} {...toque("etapasVencendoHoje")} />}
                   {podeVer("compras") && <AlertaItem href="/compras/pedidos?abertos=1" icone={ShoppingCart} cor="text-atencao" label="Compras pendentes" valor={alertas?.pedidosPendentes ?? 0} {...toque("pedidosPendentes")} />}
                   {doPainel("whatsappSemResposta")}
                   {doPainel("whatsappSemOs")}
@@ -380,7 +386,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {/* Prazo de ATENDIMENTO do contrato (comparecer / resolver) — não é o prazo de execução da OS. Só aparece quando há o que ver */}
                   {podeVer("ordens") && (alertas?.atendimentoEstourado ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=estourado&periodo=todos" icone={Headset} cor="text-atrasado" label="Prazo de atendimento estourado" valor={alertas?.atendimentoEstourado ?? 0} {...toque("atendimentoEstourado")} />}
                   {podeVer("ordens") && (alertas?.atendimentoVencendo ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=vencendo&periodo=todos" icone={Headset} cor="text-atencao" label="Prazo de atendimento vencendo" valor={alertas?.atendimentoVencendo ?? 0} {...toque("atendimentoVencendo")} />}
-                  {podeVer("veiculos") && <AlertaItem href="/veiculos/checklist" icone={ClipboardCheck} cor="text-acento" label="Checklists pendentes" valor={alertas?.checklistPendente ?? 0} {...toque("checklistPendente")} />}
+                  {podeVer("veiculos") && <AlertaItem href="/veiculos?aviso=sem_checklist" icone={ClipboardCheck} cor="text-acento" label="Checklists pendentes" valor={alertas?.checklistPendente ?? 0} {...toque("checklistPendente")} />}
                   {podeVer("veiculos") && <AlertaItem href={hrefChecklistsComAlertas(alertas?.checklistsComAlertas, alertas?.checklistAlertaVeiculoId)} icone={AlertTriangle} cor="text-atencao" label="Checklists com alertas" valor={alertas?.checklistsComAlertas ?? 0} {...toque("checklistsComAlertas")} />}
                   {podeVer("veiculos") && (alertas?.checklistNaoVaiUsar ?? 0) > 0 && <AlertaItem href="/veiculos/checklist?aba=diario" icone={ClipboardCheck} cor="text-atencao" label="Não vão usar o veículo hoje" valor={alertas?.checklistNaoVaiUsar ?? 0} {...toque("checklistNaoVaiUsar")} />}
                   {podeVer("veiculos") && <AlertaItem href={hrefDocumentosVencendo(alertas?.documentosVencendo, alertas?.documentoVencendoVeiculoId)} icone={FileWarning} cor="text-atencao" label="Documentos de veículo vencendo" valor={alertas?.documentosVencendo ?? 0} {...toque("documentosVencendo")} />}

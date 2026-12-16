@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao, exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
-import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
+import { MSG_QR_CANCELADO, gerarQrCodeEquipamento } from "@/lib/qrcode-server";
+import { MSG_QR_JA_VINCULADO } from "@/lib/qrcodes/regras";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -43,9 +44,13 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (parsed.data.qrcodeId) {
     const qr = await prisma.qrcode.findFirst({ where: { id: parsed.data.qrcodeId, empresaId } });
     if (!qr) return NextResponse.json({ erro: "QR Code inválido" }, { status: 400 });
-    if (qr.equipamentoId) return NextResponse.json({ erro: "Este QR Code já está vinculado." }, { status: 400 });
-    const atualizado = await prisma.qrcode.update({ where: { id: qr.id }, data: { equipamentoId: id } });
-    return NextResponse.json(atualizado, { status: 200 });
+    // As mesmas regras da tela QR Codes (lib/qrcodes/regras): etiqueta cancelada nunca volta a ser vinculada
+    if (qr.canceladoEm) return NextResponse.json({ erro: `${MSG_QR_CANCELADO(qr.codigo)} Cancelamento não se desfaz.` }, { status: 400 });
+    if (qr.equipamentoId) return NextResponse.json({ erro: MSG_QR_JA_VINCULADO }, { status: 400 });
+    // Gravação condicional: duas pessoas vinculando a mesma etiqueta ao mesmo tempo, só uma ganha
+    const { count } = await prisma.qrcode.updateMany({ where: { id: qr.id, empresaId, canceladoEm: null, equipamentoId: null }, data: { equipamentoId: id } });
+    if (!count) return NextResponse.json({ erro: MSG_QR_JA_VINCULADO }, { status: 400 });
+    return NextResponse.json({ ...qr, equipamentoId: id }, { status: 200 });
   }
 
   // Gerar um novo QR e vincular
