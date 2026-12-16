@@ -25,7 +25,7 @@ import {
 } from "@/lib/atividades/lista";
 
 /** O endereço da lista (debaixo do painel da OS o endereço é o da OS: a lista navega sempre para cá) */
-export const ROTA_ATIVIDADES = "/atividades";
+const ROTA_ATIVIDADES = "/atividades";
 
 const AJUDA = "Uma linha por atividade das OS, a mais nova (pelo agendamento) em cima. Clicar na linha só marca; o lápis (Editar) abre a OS por cima da lista e o X volta para cá como estava.";
 
