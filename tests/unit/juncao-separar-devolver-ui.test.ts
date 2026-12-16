@@ -114,8 +114,8 @@ describe("AbasDaTela", () => {
 describe("as duas listas mostram as abas (as telas da OS não)", () => {
   const fonte = (p: string) => readFileSync(p, "utf8");
   it.each([
-    ["app/(dashboard)/estoque/separacao/page.tsx", "contarFilaDevolucao(u.empresaId)"],
-    ["app/(dashboard)/estoque/devolucao/page.tsx", "contarFilaSeparacao(u.empresaId)"],
+    ["app/(dashboard)/estoque/separacao/page.tsx", "contarFilaDevolucao(u.empresaId, escopo)"],
+    ["app/(dashboard)/estoque/devolucao/page.tsx", "contarFilaSeparacao(u.empresaId, escopo)"],
   ])("%s", (arquivo, contagem) => {
     const f = fonte(arquivo);
     expect(f).toContain("<AbasDaTela abas={[{ href: \"/estoque/separacao\", label: `A separar (");
