@@ -197,7 +197,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
 
 /* ───────── Painéis ───────── */
 
-function PainelContrato({ contrato: c, veClientes, diasAviso }: ContratoVisualizacaoProps) {
+function PainelContrato({ contrato: c, veClientes, diasAviso, podeEditar }: ContratoVisualizacaoProps) {
   const meses = mesesDaVigencia(chaveDiaCivil(c.dataInicio), c.dataFim ? chaveDiaCivil(c.dataFim) : null);
   return (
     <>
@@ -234,7 +234,7 @@ function PainelContrato({ contrato: c, veClientes, diasAviso }: ContratoVisualiz
               ["Último reajuste", textoUltimoReajuste(c.reajustes) ?? "Nenhum aplicado ainda"],
             ]} />
             <ProximoReajuste
-              c={c} comSugestao
+              c={c} comSugestao podeDecidir={podeEditar}
               decididos={c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
             />
           </div>

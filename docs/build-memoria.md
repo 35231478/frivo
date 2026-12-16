@@ -27,8 +27,12 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
      build do CI morreu com "heap out of memory" no teto de 6 GB. O runner do GitHub tem 16 GB, e o processo da
      compilação já terminou quando os tipos são checados.
    - O job Typecheck (`tsc --noEmit`, `npm run typecheck`) segue com 6144 MB: o tsc sozinho cabe.
-   - Um `--max-old-space-size` já presente no `NODE_OPTIONS` (no painel da Vercel, por exemplo) vale e não é trocado.
+   - Na Vercel o teto é sempre o do script (desde 16/12, ver abaixo): qualquer `--max-old-space-size` ou
+     `--max_old_space_size` herdado do painel sai, e todos os processos (o build worker herda o `NODE_OPTIONS`)
+     ficam com um valor só. Fora da Vercel, um teto já presente no `NODE_OPTIONS`, com hífen ou underline, vale.
    - O CI deixou de fixar o heap por fora: a fonte é o script.
+5. **Na Vercel, sem o cache do webpack** (desde 16/12, `semCacheDoWebpack` em `next.config.ts`). No CI, local e no
+   `next dev` o cache continua.
 
 ## Medições
 
@@ -67,6 +71,45 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
 - As mesmas 814 entradas no precache, com a mesma forma (só os hashes do build mudam).
 - `/offline` continua sendo o fallback de documento, e a página `/offline` é gerada.
 - Os 5 caches `frivo-*` do runtime são os mesmos.
+
+## 16/12: OOM de novo, na compilação (deploys do #858 ao #861)
+
+**Problema:** a produção ficou no #854. Os deploys de produção do #858, #859, #860 e #861 morreram com
+"Next.js build worker exited with code: null and signal: SIGKILL" e "Out of Memory event", na etapa "Creating an
+optimized production build" (máquina padrão da Vercel, 4 CPUs e 8 GB). O CI passava: o runner tem 16 GB.
+
+**O que o log mostrava:** `NODE_OPTIONS=--max_old_space_size=8192 --max-old-space-size=4096`. O `8192` com underline
+vem do painel da Vercel. O script só reconhecia a grafia com hífen e acrescentava o 4096. O Node fica com o último
+(medido: 4096 no processo principal e no build worker), então os dois tetos não eram a causa do estouro, mas
+deixavam o valor real dependendo da ordem. Agora o script tira qualquer teto herdado na Vercel e põe um só.
+
+**A causa:** o projeto cresceu e o **cache do webpack** passou a pesar. O cache em disco é guardado e serializado
+dentro do processo da compilação (o build worker). Com ele, esse processo foi a 5,5 GB de RSS com heap de 4 GB.
+Somando o resto do container da Vercel, os 8 GB acabavam. Sem o cache, a compilação fica em 3,5 GB.
+
+**Como medi:** igual às medições de 06/12, na master de 16/12 (`0d968511`): build limpo, 4 CPUs, `VERCEL=1`,
+`NODE_OPTIONS=--max_old_space_size=8192` (o do painel) e o build dentro de um cgroup de 8 GB, como a máquina da
+Vercel. Pico = soma do RSS do processo e de todos os filhos, a cada 0,2 s.
+
+| # | Cenário | Heap | Cache do webpack | cpus | Compilação | Geração das páginas | **Pico total (RSS)** | Tempo |
+|---|---|---|---|---|---|---|---|---|
+| A | **master de 16/12 na Vercel** (o que estourou) | 8192 + 4096 (vale 4096) | sim | padrão | 5,54 GB | 4,29 GB | **5,77 GB** | 316 s |
+| B | só o build.mjs (um teto só) | 4096 | sim | padrão | 5,61 GB | 4,55 GB | 5,84 GB | 307 s |
+| C | + cache do webpack desligado | 4096 | não | padrão | 3,54 GB | 4,27 GB | 4,27 GB | 309 s |
+| D | C com heap 3 GB | 3072 | não | padrão | 3,08 GB | 4,29 GB | 4,29 GB | 268 s |
+| E | C com `experimental.cpus: 2` | 4096 | não | 2 | 3,47 GB | 4,26 GB | 4,26 GB | 294 s |
+| **F** | **escolhido: build.mjs + sem cache** | **4096** | **não** | padrão | 3,44 GB | 3,98 GB | **3,98 GB** | 317 s |
+
+**O que os números dizem:**
+- **O teto duplicado não era a causa (B):** com um valor só o pico fica igual. A correção fica porque o valor real
+  não pode depender da ordem das opções.
+- **O cache do webpack era (C e F):** a compilação cai de 5,5 para 3,5 GB, e o pico do build passa a ser a geração
+  das páginas, em 4,0 a 4,3 GB. No escolhido (F) o pico é 3,98 GB: sobram cerca de 4 GB nos 8 GB da máquina.
+- **Heap menor (D) e menos `cpus` (E) não ajudam:** a compilação cai um pouco, mas o pico está na geração das
+  páginas, que não muda. Não entraram.
+- **O que o cache desligado custa:** na Vercel o build não reaproveita a compilação do deploy anterior. O tempo
+  medido aqui é de build limpo nos dois casos.
+- **O app não muda:** só o `next build` da Vercel. O CI e a máquina local seguem com o cache e com o teto de 8192.
 
 ## Plano B
 

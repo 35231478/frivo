@@ -12,7 +12,8 @@ import { executarLotePagar, executarLoteReceber, type PedidoLote, type Resultado
  * estiver errado) e a execução numa transação só. Devolve o que foi feito e o que foi ignorado com o
  * motivo; se a transação cair, nada foi feito e a resposta diz isso.
  * Cada lista aceita só as ações dela (ACOES_DA_LISTA): o "agendado" só no pagar (P7), o "Download de cobrança" só no
- * receber, com rota própria (devolve o PDF): /api/contas-receber/lote/cobranca.
+ * receber, com rota própria (devolve o PDF): /api/contas-receber/lote/cobranca; o "Emitir boletos" também (chama o
+ * banco conta a conta, fora de uma transação só): /api/contas-receber/lote/boletos.
  */
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida");
 const schema = z.object({
@@ -43,7 +44,7 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Requisição inválida", detalhes: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
   // A ação que a lista não tem e o campo de data que ela não tem ("os dois" só no pagar): pedido inválido
-  if (d.acao === "cobranca" || !ACOES_DA_LISTA[tipo].includes(d.acao)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
+  if (d.acao === "cobranca" || d.acao === "boletos" || !ACOES_DA_LISTA[tipo].includes(d.acao)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
   if (d.vencimento?.campo && !CAMPOS_DA_LISTA[tipo].includes(d.vencimento.campo)) return NextResponse.json({ erro: "Ação inválida para esta lista." }, { status: 400 });
   const invalido = motivoPedidoInvalido(d.acao, d, tipo);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });

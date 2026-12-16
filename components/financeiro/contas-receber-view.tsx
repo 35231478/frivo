@@ -10,6 +10,7 @@ import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { motivoSelecaoInvalida } from "@/lib/financeiro/renegociacao";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, statusVisualReceber } from "@/lib/financeiro-status";
+import { BOLETO_PROBLEMA, problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
 import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-receita";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
@@ -106,6 +107,8 @@ export interface FiltrosReceber {
   cancelados?: string;
   /** FIN-12: "pendente" = só as vencidas há mais de DIAS_SEM_AVISO dias sem aviso ao cliente (alerta do painel) */
   aviso?: string;
+  /** "problema" = só os boletos com problema (lib/financeiro/boleto-problema; o cartão do banco abre assim) */
+  boleto?: string;
   /** PR 6: a Conta da barra ("id1,id2,branco"; vazio = todas), a origem, a data do lançamento e a previsão (de/até) */
   contas?: string; origem?: string; lancDe?: string; lancAte?: string; prevDe?: string; prevAte?: string;
   /** Os do Conta Azul que faltavam: recebimento (de/até), recorrência (SIM/NAO) e data de cadastro (de/até) */
@@ -318,6 +321,12 @@ function ContasReceberCorpo({
         <option value={AVISO_PENDENTE}>Vencidas há mais de {DIAS_SEM_AVISO} dias, sem aviso</option>
       </select>
     ) },
+    { id: "boleto", label: "Boleto", params: ["boleto"], render: () => (
+      <select value={filtros.boleto ?? ""} onChange={(e) => navegar({ boleto: e.target.value || null })} className={inputFiltro(filtros.boleto ?? "")} aria-label="Boleto" data-filtro="boleto">
+        <option value="">Todos</option>
+        <option value={BOLETO_PROBLEMA}>Com problema</option>
+      </select>
+    ) },
     filtroCancelados(navegar),
   ];
 
@@ -486,7 +495,7 @@ function ContasReceberCorpo({
                           {sv.linhaVermelha && <AlertTriangle className="w-3 h-3" />}{sv.label}
                         </span>
                         {recebidaEmParte(c) && <SeloParcial />}
-                        {c.boletoStatus === "EMITIDO" && <Barcode className="w-3.5 h-3.5 text-ok-texto" aria-label="Boleto emitido" />}
+                        <MarcaBoleto conta={c} />
                       </span>
                     ),
                     forma: <span className="text-ink" data-forma>{c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : "—"}</span>,
@@ -541,7 +550,7 @@ function ContasReceberCorpo({
                     <span className="text-xs text-ink-muted">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                     {origem && <span className="text-xs text-acento">{origem.rotulo}</span>}
                     {c.aguardandoPedido && <span className="pill-atencao text-[11px] px-2" data-aguardando-pedido-conta>Aguardando pedido</span>}
-                    {c.boletoStatus === "EMITIDO" && <Barcode className="w-3.5 h-3.5 text-ok-texto" aria-label="Boleto emitido" />}
+                    <MarcaBoleto conta={c} />
                   </div>
                 </button>
                 <div className="shrink-0 -mr-1">{acoes(c)}</div>
@@ -638,7 +647,7 @@ const VAZIO_CARD: Record<string, string> = {
 };
 
 /** FIN-21: algum filtro além do período (busca, card, Conta, painel "Mais filtros") */
-export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "contas", "origem", "lancDe", "lancAte", "prevDe", "prevAte", "recDe", "recAte", "recorrencia", "cadDe", "cadAte", "valorMin", "valorMax", "status", "cancelados", "aviso"]): boolean {
+export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "contas", "origem", "lancDe", "lancAte", "prevDe", "prevAte", "recDe", "recAte", "recorrencia", "cadDe", "cadAte", "valorMin", "valorMax", "status", "cancelados", "aviso", "boleto"]): boolean {
   return chaves.some((k) => !!(f as Record<string, unknown>)[k]);
 }
 
@@ -647,3 +656,15 @@ function SeloParcial() {
   return <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-atencao-claro text-atencao-texto" data-selo-parcial>Parcial</span>;
 }
 
+/**
+ * O código de barras da linha: verde = boleto emitido; vermelho = boleto com problema (lib/financeiro/boleto-problema),
+ * com a causa no texto da marca (o filtro "Boleto › Com problema" mostra todas)
+ */
+function MarcaBoleto({ conta }: { conta: ContaView }) {
+  const problema = problemaDoBoleto(conta);
+  if (problema) {
+    const texto = TEXTO_PROBLEMA[problema];
+    return <span title={texto} aria-label={`Boleto com problema: ${texto}`} data-boleto-problema={problema}><Barcode className="w-3.5 h-3.5 text-atrasado" /></span>;
+  }
+  return conta.boletoStatus === "EMITIDO" ? <Barcode className="w-3.5 h-3.5 text-ok-texto" aria-label="Boleto emitido" /> : null;
+}

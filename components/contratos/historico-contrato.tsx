@@ -84,11 +84,13 @@ export function HistoricoStatusContrato({ historico }: { historico: HistoricoSta
 /**
  * PR4 (D8): o próximo reajuste (ou o que está esperando decisão), pelas mesmas regras da lista "Reajustes".
  * `comSugestao`: o contrato já existe (o aniversário vencido e não decidido aparece como pendente).
+ * `podeDecidir`: Contratos › Editar, o que a tela Reajustes exige; sem ela, o caminho fica em texto, sem link.
  */
-export function ProximoReajuste({ c, decididos, comSugestao }: {
+export function ProximoReajuste({ c, decididos, comSugestao, podeDecidir }: {
   c: { status: string | null | undefined; dataInicio: Date | string | null | undefined; valorMensal: number | null; reajusteIndice: string | null | undefined; reajustePercentual: unknown; reajusteMesAniversario: number | null | undefined; reajusteAdiadoAte?: Date | string | null };
   decididos: number[];
   comSugestao: boolean;
+  podeDecidir: boolean;
 }) {
   const pct = percentualDe({ reajusteIndice: c.reajusteIndice ?? null, reajustePercentual: c.reajustePercentual });
   if (!c.dataInicio || pct == null || !c.valorMensal) return null;
@@ -103,7 +105,9 @@ export function ProximoReajuste({ c, decididos, comSugestao }: {
     return (
       <p className="text-sm text-atencao-texto" data-proximo-reajuste="pendente">
         Aniversário de {textoCompetencia(s.aniversario)}: {formatarMoeda(s.valorAtual)} → {formatarMoeda(s.valorNovo)}.{" "}
-        <Link href="/contratos/reajustes" className="font-medium text-acento hover:underline">Decidir em Contratos › Reajustes</Link>
+        {podeDecidir
+          ? <Link href="/contratos/reajustes" className="font-medium text-acento hover:underline" data-link-reajustes>Decidir em Contratos › Reajustes</Link>
+          : <span className="font-medium">Decidir em Contratos › Reajustes</span>}
       </p>
     );
   }
