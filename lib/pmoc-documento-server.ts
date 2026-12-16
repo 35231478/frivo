@@ -142,7 +142,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   const idsTipos = tipos.map((t) => t.id);
   // O laudo da qualidade do ar: o local do plano e os locais dos equipamentos cobertos (o do plano primeiro)
   const locais = [...new Map([[p.unidadeId, p.unidade?.nome ?? ""], ...ativos.map((e) => [e.unidadeId, e.unidadeNome ?? ""] as [string, string])]).entries()];
-  const [checklist, formularios, config, ocorrencias, laudos, diasLaudo] = await Promise.all([
+  const [checklist, formularios, config, ocorrencias, laudos, diasLaudo, ambientes] = await Promise.all([
     prisma.checklistTipoItem.findMany({ where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, ativo: true, modeloId: null }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { tipoEquipamentoId: true, texto: true } }),
     prisma.formTypeMapping.findMany({
       where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, tipoOsId: { in: servicos }, formularioTemplate: { ativo: true } },
@@ -162,6 +162,11 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
       select: { unidadeId: true, dataColeta: true, criadoEm: true, laboratorio: true, validade: true, resultado: true, observacao: true },
     }),
     diasAvisoLaudo(p.empresaId),
+    // A relação dos ambientes climatizados (a capacidade instalada é calculada em lib/pmoc-ambientes, não é gravada)
+    prisma.pmocAmbiente.findMany({
+      where: { pmocId: p.id, empresaId: p.empresaId },
+      select: { id: true, nome: true, setor: true, areaM2: true, areaEstimada: true, ocupantesFixos: true, ocupantesFlutuantes: true, atividade: true, cargaTermicaBtuh: true },
+    }),
   ]);
   const atividades: AtividadesDoTipo[] = tipos.map((t) => ({
     tipoEquipamentoId: t.id, nome: t.nome, chaveEnum: t.chaveEnum,
@@ -204,6 +209,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
         return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao } : null };
       }),
       diasAvisoLaudo: diasLaudo,
+      ambientes: ambientes.map((a) => ({ ...a, areaM2: a.areaM2 === null ? null : Number(a.areaM2) })),
       linksOs,
       ocorrencias: ocorrencias.map(({ ordemServico, osCorretiva, ...o }) => ({
         ...o, data: dataISO(o.data)!, criadoEm: o.criadoEm.toISOString(), resolvidaEm: dataISO(o.resolvidaEm), os: ordemServico?.numero ?? osCorretiva?.numero ?? null, osId: ordemServico?.id ?? osCorretiva?.id ?? null,
