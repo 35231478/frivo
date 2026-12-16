@@ -10,6 +10,8 @@
  *  - PDF pela conta e pelo link público assinado; link de boleto cancelado morre;
  *  - cancelar no banco; baixa pelo aviso do banco (webhook) e pela sincronização, no caixa da conta do Inter;
  *  - um boleto emitido ANTES (gravado direto no banco, sem campos novos) continua abrindo, com PDF, link e baixa.
+ * PR2 (ciclo completo): a página do link no celular (valor, linha, Pix com QR e PDF), a segunda via com data nova, o
+ * "Emitir boletos" em lote e o banco do boleto gravado (o antigo, sem banco, segue no Inter).
  *   PG_TESTE_URL=postgresql://ci:ci@localhost:5432/ci npx vitest run tests/unit/boletos-regressao-inter-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -119,12 +121,14 @@ describe.skipIf(!URL_PG)("Regressão do Inter — o que funciona em produção c
     ({ tokenDoBoleto } = await import("@/lib/financeiro/boleto-link"));
     await Promise.all([
       "integracoes/inter", "integracoes/bancos", "contas-receber/[id]/boleto", "contas-receber/[id]/boleto/pdf", "contas-receber/[id]/boleto/situacao",
-      "publico/boleto/[token]", "webhooks/inter", "inter/sincronizar",
+      "publico/boleto/[token]", "webhooks/inter", "inter/sincronizar", "contas-receber/[id]/boleto/link", "contas-receber/lote/boletos",
     ].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
     const { criptografar } = await import("@/lib/crypto");
     await prisma.empresa.create({ data: { id: "e1", nome: "Termofrio de teste", cnpj: "12345678000190", email: "e@x.com" } });
     await prisma.usuario.create({ data: { id: "u1", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x" } });
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181", cep: "74000000", endereco: "Rua 1", numero: "10", bairro: "Centro", cidade: "Goiânia", estado: "GO" } });
+    await prisma.empresa.create({ data: { id: "e2", nome: "Outra empresa", cnpj: "98765432000110", email: "o@x.com" } });
+    await prisma.cliente.create({ data: { id: "c2", empresaId: "e2", nome: "Cliente da outra", cpfCnpj: "11222333000181", cep: "74000000", endereco: "Rua 2", cidade: "Goiânia", estado: "GO" } });
     await prisma.contaBancaria.create({ data: { id: "kInter", empresaId: "e1", nome: "Inter PJ", codigoBanco: "077" } });
     // Como está em produção hoje: gravada pela tela antiga, sem webhook_registrado_em
     await prisma.integracaoInter.create({ data: {
@@ -213,6 +217,70 @@ describe.skipIf(!URL_PG)("Regressão do Inter — o que funciona em produção c
     banco.situacao["cs-antigo"] = "RECEBIDO";
     expect((await chamar("contas-receber/[id]/boleto/situacao", "POST", { id: "cr-antiga" })).status).toBe(200);
     expect((await conta("cr-antiga")).status).toBe("RECEBIDO");
+  });
+
+  it("o banco do boleto fica gravado (Inter); o link da conta abre a página do celular com valor, linha, Pix e QR, e o PDF", async () => {
+    const id = await emitir();
+    const c = await conta(id);
+    expect(c.boletoBanco).toBe("INTER");
+    const r = await chamar("contas-receber/[id]/boleto/link", "GET", { id });
+    expect(r.json.link).toBe(`https://frivo.teste/boleto/${tokenDoBoleto(id, c.boletoId)}`);
+    expect(r.json.qrPix).toMatch(/^data:image\/png;base64,/);
+    sessao.atual = null;
+    const { boletoDoLink } = await import("@/lib/financeiro/boleto-publico-server");
+    const pagina = await boletoDoLink(tokenDoBoleto(id, c.boletoId)!);
+    expect(pagina).toMatchObject({ empresa: "Termofrio de teste", valor: 700, linhaDigitavel: `07790.00116 ${c.boletoId}`, pix: `00020101pix-${c.boletoId}`,
+      urlPdf: `/api/publico/boleto/${tokenDoBoleto(id, c.boletoId)}` });
+    expect(pagina!.qrPix).toMatch(/^data:image\/png;base64,/);
+    expect(await boletoDoLink("token-inventado")).toBeNull();
+  });
+
+  it("segunda via: depois de cancelado, emite outro com a data nova; o link velho morre e o novo abre", async () => {
+    const id = await emitir();
+    const antigo = (await conta(id)).boletoId;
+    await chamar("contas-receber/[id]/boleto", "DELETE", { id });
+    expect((await chamar("contas-receber/[id]/boleto", "POST", { id }, { vencimento: "2027-01-10" })).status).toBe(201);
+    const c = await conta(id);
+    expect(c.boletoId).not.toBe(antigo);
+    expect([c.boletoStatus, c.boletoVencimento.toISOString().slice(0, 10)]).toEqual(["EMITIDO", "2027-01-10"]);
+    expect(chamadasA("/cobranca/v3/cobrancas", "POST").at(-1)!.corpo.dataVencimento).toBe("2027-01-10");
+    expect((await chamar("publico/boleto/[token]", "GET", { token: tokenDoBoleto(id, antigo)! })).status).toBe(404);
+    expect((await chamar("publico/boleto/[token]", "GET", { token: tokenDoBoleto(id, c.boletoId)! })).bytes).toBe(`%PDF-1.4 boleto ${c.boletoId}`);
+  });
+
+  it("Emitir boletos em lote: emite a que pode; a que já tem boleto e a de outra empresa ficam de fora, com o motivo", async () => {
+    const nova = await novaConta();
+    const ja = await emitir();
+    await prisma.contaReceber.create({ data: { id: "cr-outra", empresaId: "e2", clienteId: "c2", numero: "CR-1", descricao: "x", valor: 100, status: "A_RECEBER" } });
+    banco.chamadas.length = 0;
+    const r = await chamar("contas-receber/lote/boletos", "POST", {}, { ids: [nova, ja, "cr-outra"] });
+    expect(r.status).toBe(200);
+    expect(r.json.feitas.map((f: any) => f.id)).toEqual([nova]);
+    expect(r.json.ignoradas.map((i: any) => [i.id, i.motivo])).toEqual([[ja, "Já existe um boleto emitido para esta conta."], ["cr-outra", "Conta não encontrada."]]);
+    expect(chamadasA("/cobranca/v3/cobrancas", "POST")).toHaveLength(1);
+    expect((await conta(nova)).boletoStatus).toBe("EMITIDO");
+    expect((await prisma.contaReceber.findUnique({ where: { id: "cr-outra" } })).boletoId).toBeNull();
+  });
+
+  it("boletos com problema: o filtro da lista e a contagem do cartão acham as mesmas contas, e só elas", async () => {
+    const hora = (h: number) => new Date(Date.now() - h * 3_600_000);
+    const criar = (id: string, d: Record<string, unknown>) => prisma.contaReceber.create({ data: {
+      id, empresaId: "e1", clienteId: "c1", numero: id.toUpperCase(), descricao: "x", valor: 100, status: "A_RECEBER", boletoId: `cs-${id}`, boletoEmitidoEm: hora(3), ...d } });
+    await criar("p-sem-codigo", { boletoStatus: "EMITIDO" });
+    await criar("p-registrando", { boletoStatus: "EMITIDO", boletoEmitidoEm: hora(0.2) });            // ainda registrando: não
+    await criar("p-pago-aberto", { boletoStatus: "PAGO", boletoLinhaDigitavel: "x", status: "ATRASADO" });
+    await criar("p-dobro", { boletoStatus: "PAGO", boletoLinhaDigitavel: "x", status: "RECEBIDO", valorRecebido: 100 });
+    await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: "p-dobro", valor: 100, data: new Date("2026-12-10T00:00:00Z"), origem: "MANUAL" } });
+    await criar("p-vencido", { boletoStatus: "VENCIDO", boletoLinhaDigitavel: "x", boletoBanco: "INTER" });
+    await criar("p-cancelado", { boletoStatus: "CANCELADO", boletoLinhaDigitavel: "x" });           // cancelado à mão: não
+    const { whereListaReceber } = await import("@/lib/listas/filtros");
+    const { lerPeriodo } = await import("@/lib/periodo");
+    const sp = { boleto: "problema", periodo: "todos" };
+    const achadas = await prisma.contaReceber.findMany({ where: whereListaReceber("e1", sp, lerPeriodo(sp, new Date(), { permitirTodos: true })), select: { id: true }, orderBy: { id: "asc" } });
+    expect(achadas.map((c: any) => c.id)).toEqual(["p-dobro", "p-pago-aberto", "p-sem-codigo", "p-vencido"]);
+    const cartao = (await chamar("integracoes/bancos", "GET")).json.bancos.find((b: any) => b.id === "INTER");
+    expect(cartao.problemas).toBe(4);
+    await prisma.contaReceber.deleteMany({ where: { id: { startsWith: "p-" } } });
   });
 
   it("nenhuma chamada saiu para outro lugar: só o Inter de mentira", () => {
