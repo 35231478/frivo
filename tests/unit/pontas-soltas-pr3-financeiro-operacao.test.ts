@@ -154,13 +154,15 @@ describe("F21: \"cole na edição da conta\" só em conta a pagar aberta", () =>
 });
 
 describe("O13: a ajuda da lista de orçamentos", () => {
-  it("aponta a conversão onde ela está: na página do orçamento (Gerar OS, Converter em contrato)", () => {
+  it("aponta a conversão onde ela está: na página do orçamento (Gerar OS, Gerar contrato)", () => {
     const ajuda = ler("app/(dashboard)/orcamentos/page.tsx").match(/^const AJUDA = "(.*)";$/m)![1];
     expect(ajuda).not.toContain("pelas ações da linha");
-    expect(ajuda).toContain("Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Converter em contrato.");
+    // CO-10: o orçamento comum vira contrato em "Gerar contrato"; "Converter em contrato" é só da proposta de contrato
+    expect(ajuda).toContain("Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Gerar contrato.");
+    expect(ajuda).not.toContain("Converter em contrato");
     // os botões existem com esses nomes na página do orçamento, e não nas ações da linha
     expect(ler("components/orcamento/gerar-os.tsx")).toContain("Gerar OS");
-    expect(ler("components/orcamento/converter-contrato.tsx")).toContain("Converter em Contrato");
+    expect(ler("components/orcamento/gerar-contrato.tsx")).toContain("Gerar contrato");
     const linha = ler("components/orcamento/acoes-linha-orcamento.tsx");
     expect(linha).not.toMatch(/Gerar OS|Converter em/);
   });

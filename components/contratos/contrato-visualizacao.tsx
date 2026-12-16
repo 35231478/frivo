@@ -46,7 +46,8 @@ export interface ContratoParaVer {
   descontoTipo?: "VALOR" | "PERCENTUAL" | null; desconto?: number | null;
   dataInicio: Data; dataFim: Data | null; criadoEm: Data;
   cliente: { id: string; nome: string; nomeFantasia: string | null; cpfCnpj: string | null };
-  origemOrcamento: { id: string; codigo: string } | null;
+  /** O orçamento de origem: o comum (Gerar contrato) ou a proposta de contrato (Converter em contrato) */
+  origemOrcamento: { id: string; codigo: string; tipo: string } | null;
   descricaoServicos: string | null; observacoes: string | null;
   diaFaturamento: number | null; tipoVencimento: string | null; diasAposVencimento: number | null; diaFixoMes: number | null;
   ajusteFinsDeSemana: string | null; nfseReferencia: string; servico: { id: string; nome: string; codigo: string | null } | null;
@@ -206,7 +207,7 @@ function PainelContrato({ contrato: c, veClientes, diasAviso }: ContratoVisualiz
         ["CPF/CNPJ do cliente", c.cliente.cpfCnpj ? formatarCpfCnpj(c.cliente.cpfCnpj) : null],
         ["Número", c.numero],
         ["Tipo", LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo],
-        ["Origem", c.origemOrcamento ? <Link href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>Proposta {c.origemOrcamento.codigo}</Link> : null],
+        ["Origem", c.origemOrcamento ? <Link href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</Link> : null],
         ["Cadastrado em", formatarData(c.criadoEm)],
       ]} />
       <ItensDaVisualizacao c={c} />
