@@ -16,9 +16,9 @@ export const metadata: Metadata = { title: "Cliente" };
  * A FICHA do cliente em modo consulta — é para onde a lista, a busca e os atalhos levam. O cadastro aparece
  * como texto; "Editar" é uma ação do cabeçalho (/clientes/[id]/editar). Mesmas abas da edição.
  */
-export default async function ClienteFichaPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; laudos?: string }> }) {
+export default async function ClienteFichaPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
   const { id } = await params;
-  const { aba, laudos } = await searchParams;
+  const { aba } = await searchParams;
   const session = await auth();
   const ficha = await carregarFichaCliente(id, session!.user!.empresaId, session!.user);
   if (!ficha) notFound();
@@ -31,5 +31,5 @@ export default async function ClienteFichaPage({ params, searchParams }: { param
   const conversasWhatsapp = await conversasDoCliente(u, u.empresaId, id).catch(() => []);
   // Como no Field: a ficha abre num painel por cima da lista (aberta pela lista, a lista fica montada por baixo; por um
   // link, a lista vem por baixo pela camada @camada/[id]); o X volta à lista
-  return <PainelSobreLista titulo={ficha.dados.nomeFantasia || ficha.dados.nome} rotaLista={ROTA_LISTA_CLIENTES}><ClienteForm consulta abaInicial={aba} laudosIniciais={laudos ?? null} initialData={ficha.dados} {...valores} perdas12m={ficha.perdas12m} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></PainelSobreLista>;
+  return <PainelSobreLista titulo={ficha.dados.nomeFantasia || ficha.dados.nome} rotaLista={ROTA_LISTA_CLIENTES}><ClienteForm consulta abaInicial={aba} initialData={ficha.dados} {...valores} perdas12m={ficha.perdas12m} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></PainelSobreLista>;
 }

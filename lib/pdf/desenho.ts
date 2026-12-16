@@ -207,20 +207,24 @@ export class Desenho {
   } = {}) {
     const tamanho = op.tamanho ?? 8.5, recuo = 5, entrelinha = tamanho * 1.35;
     const x0 = MARGEM;
+    // O título da coluna pode ter quebra de linha ("Ocupantes\nfixos"): o cabeçalho cresce 8,5 pt por linha a mais
+    const titulos = colunas.map((c) => this.limpo(c.titulo.toUpperCase()).split("\n"));
+    const alturaCabecalho = 18 + (Math.max(...titulos.map((t) => t.length)) - 1) * 8.5;
     const cabecalho = () => {
-      this.caixa(x0, this.y, this.util, 18, C.fundo, C.borda);
+      this.caixa(x0, this.y, this.util, alturaCabecalho, C.fundo, C.borda);
       let x = x0;
-      for (const c of colunas) {
+      colunas.forEach((c, i) => {
         // coluna de número tem o cabeçalho à direita também: "QTD." à esquerda de uma coluna de
         // números alinhados à direita fica solto, parecendo cabeçalho da coluna vizinha
-        const titulo = c.titulo.toUpperCase();
-        const dx = c.direita ? c.largura - recuo - this.negrito.widthOfTextAtSize(titulo, 7) : recuo;
-        this.escrever(titulo, x + dx, this.y + 5.5, { tamanho: 7, fonte: this.negrito, cor: C.apoio });
+        titulos[i].forEach((titulo, n) => {
+          const dx = c.direita ? c.largura - recuo - this.negrito.widthOfTextAtSize(titulo, 7) : recuo;
+          this.escrever(titulo, x + dx, this.y + 5.5 + n * 8.5, { tamanho: 7, fonte: this.negrito, cor: C.apoio });
+        });
         x += c.largura;
-      }
-      this.y += 18;
+      });
+      this.y += alturaCabecalho;
     };
-    this.garantir(18 + entrelinha * 2);
+    this.garantir(alturaCabecalho + entrelinha * 2);
     cabecalho();
     const anterior = this.aoQuebrar;
     this.aoQuebrar = cabecalho;

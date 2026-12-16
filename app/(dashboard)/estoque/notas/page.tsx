@@ -16,7 +16,9 @@ import { Dica } from "@/components/ui/dica";
 
 export const metadata: Metadata = { title: "Notas de compra" };
 
-const AJUDA = "O XML da NF-e do fornecedor entra aqui. Ao conciliar, cada item da nota é ligado a um produto do cadastro e, ao lançar, a nota vira entrada no estoque e conta a pagar de uma vez — nos dois lugares com a mesma nota como referência. Nota importada por engano e ainda não lançada pode ser descartada na própria nota (fica registrado quem descartou e quando) e restaurada depois, em “Notas descartadas”. Nota já lançada não se apaga: o estorno é pela conta a pagar e pelo ajuste de estoque.";
+const AJUDA = "As NF de compra dos fornecedores. Ao lançar, a nota vira entrada no estoque e conta a pagar e não se apaga mais; antes disso, a importada por engano pode ser descartada.";
+/** `importar` abre a gaveta de importação (o botão Importar NF de compra do Estoque): é da tela, não é filtro */
+const NAVEGACAO = ["importar"] as const;
 
 /**
  * Estoque › Notas de compra: importar o XML da NF-e e acompanhar as notas (rota: Estoque › visualizar).
@@ -40,7 +42,7 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
   const { notas } = await listarNotas(u.empresaId, { pagina, porPagina }, sp);
 
   return (
-    <ListaUrl chave="notas-compra" paramBusca="q" qAtual={busca}>
+    <ListaUrl chave="notas-compra" paramBusca="q" qAtual={busca} navegacao={NAVEGACAO}>
       <div className="space-y-3">
         {doFinanceiro
           ? <Link href="/financeiro/contas-pagar" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar="contas-pagar"><ArrowLeft className="w-4 h-4" /> Contas a pagar</Link>

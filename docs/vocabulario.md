@@ -17,6 +17,7 @@ Quem escreve texto de tela consulta esta lista antes. Termo novo entra aqui ante
 | OS a faturar | Faturamento pendente, OS para faturar | A fila das OS concluídas com algo a cobrar, ainda sem fatura nem medição. Com a conferência ligada, entram depois de conferidas. |
 | App do colaborador | App do técnico, App de campo | O app de quem trabalha em campo. "Técnico" fica só como função da pessoa. No código: `lib/colaborador/app.ts`. Aprovado em 09/12/2026. |
 | Etiqueta | QR Code (quando é o adesivo) | O adesivo físico com o QR, colado no equipamento. "QR Code" continua como o código. Aprovado em 09/12/2026. |
+| Atendente | Dono (da conversa) | Quem está com a conversa do WhatsApp no Atendimento: "Sem atendente", "em atendimento por". Varredura 16/12/2026. |
 
 ## Ações
 
@@ -28,6 +29,7 @@ Quem escreve texto de tela consulta esta lista antes. Termo novo entra aqui ante
 | Cancelar | OS e orçamento que não vão seguir | Cadastro |
 | Conferir | Revisar o material e os valores da OS concluída antes de faturar (a etapa "A conferir"; a OS fica "Conferida") | A confirmação do cliente (aceite), a aprovação do orçamento, o relatório ao cliente ("Revisar e enviar") |
 | Revisar e enviar | Ler o relatório da visita (e corrigir o texto do técnico) antes de mandar ao cliente | A conferência da OS para cobrar |
+| Desativar o link | Tirar do ar um link enviado (admissão, documentação da equipe, modo TV); o selo fica "Link desativado". Varredura 16/12/2026 | Inativar um cadastro |
 
 ## O que não muda
 

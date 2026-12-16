@@ -160,7 +160,7 @@ export function ComunicacaoPreferencias({ clienteId, ativo, onGerenciar, linkCon
       ))}
 
       <p className="text-xs text-ink-subtle">
-        WhatsApp em breve: por enquanto só o e-mail é enviado automaticamente; o canal escolhido fica salvo.
+        O e-mail sai automaticamente. No WhatsApp, o escritório envia pelo próprio número, com a mensagem pronta.
       </p>
     </div>
   );

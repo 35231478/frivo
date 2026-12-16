@@ -19,7 +19,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { textoCompetencia, textoPercentual, textoSugestao } from "@/lib/contratos/reajuste";
 import type { LinhaReajuste } from "@/lib/contratos/reajuste-server";
 
-const ROTULO: Record<LinhaReajuste["situacao"], string> = { PENDENTE: "Para aplicar", ADIADO: "Adiado", EM_BREVE: "Vem chegando" };
+const ROTULO: Record<LinhaReajuste["situacao"], string> = { PENDENTE: "Para aplicar", ADIADO: "Adiado", EM_BREVE: "Em breve" };
 const TOM: Record<LinhaReajuste["situacao"], TomStatus> = { PENDENTE: "atencao", ADIADO: "previsto", EM_BREVE: "acento" };
 
 /** As colunas da planilha: a elástica é "Cliente · contrato"; o resto tem largura fixa. */
@@ -67,7 +67,7 @@ export function ReajustesView({ linhas }: { linhas: LinhaReajuste[] }) {
   const CONTADORES: { id: string; s: LinhaReajuste["situacao"]; rotulo: string; icone: Contador["icone"]; cor: string; dica?: string }[] = [
     { id: "pendentes", s: "PENDENTE", rotulo: "Para aplicar", icone: TrendingUp, cor: "text-atencao", dica: "O aumento por mês, somado, se todos forem aplicados." },
     { id: "adiados", s: "ADIADO", rotulo: "Adiados", icone: Clock, cor: "text-ink-muted" },
-    { id: "em-breve", s: "EM_BREVE", rotulo: "Vêm chegando", icone: CalendarClock, cor: "text-acento", dica: "Aniversários próximos dos contratos com “Avisar antes” ligado." },
+    { id: "em-breve", s: "EM_BREVE", rotulo: "Em breve", icone: CalendarClock, cor: "text-acento", dica: "Aniversários próximos dos contratos com “Avisar antes” ligado." },
   ];
   const contadores: Contador[] = CONTADORES.map((c, i) => {
     const { q, v } = soma(c.s);
@@ -87,7 +87,7 @@ export function ReajustesView({ linhas }: { linhas: LinhaReajuste[] }) {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ano: l.aniversario.ano, ...corpo }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não deu certo. Tente de novo.", "erro"); return false; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return false; }
       toast(d.texto ?? sucesso);
       router.refresh();
       return true;
@@ -111,7 +111,7 @@ export function ReajustesView({ linhas }: { linhas: LinhaReajuste[] }) {
   const Acoes = ({ l }: { l: LinhaReajuste }) => l.situacao === "EM_BREVE" ? (
     <span className="text-[11px] text-ink-subtle">Aplica a partir de {textoCompetencia(l.aniversario)}</span>
   ) : !podeDecidir ? (
-    <span className="text-[11px] text-ink-subtle" data-sem-permissao={l.contratoId}>Quem cuida de contratos decide</span>
+    <span className="text-[11px] text-ink-subtle" data-sem-permissao={l.contratoId}>Só quem edita contratos decide</span>
   ) : (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1" data-acoes={l.contratoId}>
       <button type="button" onClick={() => aplicar(l)} disabled={ocupado === l.contratoId} className="text-xs font-semibold text-acento hover:underline disabled:opacity-50" data-aplicar={l.contratoId}>Aplicar</button>

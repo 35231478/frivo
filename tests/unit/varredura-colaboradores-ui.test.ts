@@ -249,7 +249,7 @@ describe("o que a ficha lê e manda ao navegador", () => {
     expect(src).not.toMatch(/text-sm text-ink truncate">\{c\.nome\}/);
     expect(src).toContain("break-words");
     expect(src).toContain("Soltar em {e.nome}");
-    expect(src).toContain("Soltar aqui tira da equipe");
+    expect(src).toContain("Soltar aqui exclui da equipe");
     expect(src).toContain("<MenuAcoes");
   });
 

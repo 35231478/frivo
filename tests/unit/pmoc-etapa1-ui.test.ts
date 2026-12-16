@@ -206,7 +206,7 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     expect(($("textarea[aria-label='Descrição']") as HTMLTextAreaElement).value).toBe(DESCRICAO_PADRAO_PMOC);
     expect($$("input[data-input-data]").map((i) => [(i as HTMLInputElement).getAttribute("aria-label"), (i as HTMLInputElement).value])).toEqual([["Data de início", "12/11/2026"], ["Data de expiração", "11/11/2027"]]);
     const abas = $$("[role=tablist] > button").map((b) => ({ rotulo: texto(b).replace(/ em breve$/, ""), desabilitada: (b as HTMLButtonElement).disabled, futura: b.hasAttribute("data-aba-futura") }));
-    expect(abas.slice(0, 3)).toEqual([{ rotulo: "Identificação", desabilitada: false, futura: false }, { rotulo: "Equipamentos AVAC", desabilitada: true, futura: false }, { rotulo: "Cronograma", desabilitada: true, futura: false }]);
+    expect(abas.slice(0, 3)).toEqual([{ rotulo: "Identificação", desabilitada: false, futura: false }, { rotulo: "Equipamentos AVAC", desabilitada: true, futura: false }, { rotulo: "Ambientes", desabilitada: true, futura: false }]);
     expect(botao("Criar PMOC")).toBeTruthy();
     expect(botao("Publicar")).toBeUndefined(); // só existe depois de salvo
   });
@@ -215,10 +215,10 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
   it("escopo: só as abas que existem (Identificação, Equipamentos, Cronograma, Ocorrências, Histórico); nada de 'em breve'", async () => {
     await abrirEditor({ inicial: plano() });
     expect($$("[data-aba-futura]")).toEqual([]);
-    expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba"))).toEqual(["identificacao", "equipamentos", "cronograma", "ocorrencias", "historico"]);
+    expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba"))).toEqual(["identificacao", "equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"]);
     expect(texto($("[role=tablist]"))).not.toMatch(/em breve/i);
     // Etapa 3: documento em PDF, aviso de vencimento, envio ao cliente e histórico entraram — cada um na sua rota
-    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["art", "aviso", "copia", "cronograma", "documento", "enviar", "equipamentos", "futuras", "historico", "impacto", "ocorrencias", "relatorio-mensal", "renovacao", "route.ts"]); // C4: o relatório mensal
+    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["ambientes", "art", "aviso", "copia", "cronograma", "documento", "enviar", "equipamentos", "futuras", "historico", "impacto", "ocorrencias", "relatorio-mensal", "renovacao", "route.ts"]); // C4: o relatório mensal; a relação dos ambientes
     // O cronograma (regras e geração de OS) continua sem saber de envio nem de PDF
     const fonte = ["components/pmoc/pmoc-cronograma.tsx", "lib/pmoc-cronograma.ts", "lib/pmoc-cronograma-server.ts", "lib/pmoc-cronograma-rotas.ts"]
       .map((f) => fs.readFileSync(path.join(RAIZ, f), "utf8")).join("\n");

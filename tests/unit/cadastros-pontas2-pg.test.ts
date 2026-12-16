@@ -94,8 +94,8 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
   it("endereço: impacto bloqueia principal e equipamento ativo; avisa contrato, PMOC e OS daquele local; outra empresa, 404", async () => {
     como();
     const imp = (id: string) => rota("api/unidades/[id]/impacto", "GET", undefined, { id });
-    expect((await imp("uPrinc")).json.bloqueio).toBe("Endereço principal não pode ser inativado: marque outro endereço como principal antes.");
-    expect((await imp("uComEquip")).json.bloqueio).toBe("Tem 1 equipamento ativo neste endereço: mova ou inative os equipamentos antes.");
+    expect((await imp("uPrinc")).json.bloqueio).toBe("O local principal não pode ser inativado: marque outro local como principal antes.");
+    expect((await imp("uComEquip")).json.bloqueio).toBe("Tem 1 equipamento ativo neste local: mova ou inative os equipamentos antes.");
     // contrato CANCELADO, OS concluída e equipamento inativo não contam
     expect(await imp("uLoja")).toEqual({ status: 200, json: { bloqueio: null, avisos: [
       "Está em 1 contrato ativo (CT-L5-001): continua atendendo este local até ser alterado.",
@@ -112,7 +112,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
   it("endereço: o DELETE usa o mesmo bloqueio; inativa com aviso; reativa pelo PATCH { ativo: true }", async () => {
     como();
     const del = (id: string) => rota("api/unidades/[id]", "DELETE", { motivo: "" }, { id });
-    expect(await del("uPrinc")).toEqual({ status: 409, json: { erro: "Endereço principal não pode ser inativado: marque outro endereço como principal antes." } });
+    expect(await del("uPrinc")).toEqual({ status: 409, json: { erro: "O local principal não pode ser inativado: marque outro local como principal antes." } });
     expect((await del("uComEquip")).status).toBe(409);
     expect(await del("uLoja")).toEqual({ status: 200, json: { ok: true } });
     expect((await prisma.unidade.findUnique({ where: { id: "uLoja" } })).ativo).toBe(false);

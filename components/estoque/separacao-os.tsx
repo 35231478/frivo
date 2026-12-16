@@ -214,7 +214,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-surface-border bg-surface-page">
             <p className="text-xs text-ink-muted">
-              {pendentes.length === 0 ? "Tudo separado para esta OS." : `${resumoPendentes} separar. Confirmar reserva o material no estoque.`}
+              {pendentes.length === 0 ? "Tudo separado para esta OS." : `${resumoPendentes} separar.`}
             </p>
             {pendentes.length > 0 && (
               <Button onClick={confirmarSeparacao} loading={salvando} data-acao="confirmar-separacao"><Check className="w-4 h-4" /> Confirmar separação</Button>

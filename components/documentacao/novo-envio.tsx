@@ -45,7 +45,7 @@ const PASSOS = [
 ];
 
 const SAIDAS: { via: Via; rotulo: string; ajuda: string; icone: React.ComponentType<{ className?: string }> }[] = [
-  { via: "LINK", rotulo: "Gerar link", ajuda: "Um endereço com prazo, só de leitura, que dá para revogar.", icone: Link2 },
+  { via: "LINK", rotulo: "Gerar link", ajuda: "Um endereço com prazo, só de leitura, que dá para desativar.", icone: Link2 },
   { via: "ZIP", rotulo: "Baixar zip", ajuda: "O pacote em pastas, baixado neste computador.", icone: FolderDown },
   { via: "EMAIL", rotulo: "Enviar e-mail", ajuda: "O e-mail leva o link, não os anexos.", icone: Mail },
 ];
