@@ -7,6 +7,7 @@ import { Cpu, Link2, Link2Off, Loader2, Repeat, X } from "lucide-react";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 /**
  * A24/A30: a UNIDADE EXTERNA na ficha do equipamento (Ficha técnica).
@@ -33,6 +34,8 @@ interface Props {
 type Opcao = { id: string; rotulo: string; ligadaA: string | null };
 
 export function UnidadeExternaLigacao({ equipamentoId, externo, interno, ligadaA, internas, externa, unidadeId, podeEditar }: Props) {
+  // Cadastrar a condensadora pede Equipamentos › Criar (sem ela a página nova volta para a lista); ao salvar, volta a esta ficha
+  const podeCriar = usePermissoes().pode("equipamentos", "criar");
   const router = useRouter();
   const [escolhendo, setEscolhendo] = useState(false);
   const [opcoes, setOpcoes] = useState<Opcao[] | null>(null);
@@ -93,7 +96,7 @@ export function UnidadeExternaLigacao({ equipamentoId, externo, interno, ligadaA
       ) : opcoes.length === 0 ? (
         <p className="text-sm text-ink-muted" data-sem-opcoes>
           {externo ? "Nenhuma unidade interna deste cliente para ligar." : "Nenhuma condensadora cadastrada neste cliente."}{" "}
-          {!externo && <Link href={`/equipamentos/novo?unidadeId=${unidadeId}`} className="text-primary-600 hover:text-primary-700 font-medium">Cadastrar condensadora</Link>}
+          {!externo && podeCriar && <Link href={`/equipamentos/novo?unidadeId=${unidadeId}&de=${encodeURIComponent(`/equipamentos/${equipamentoId}`)}`} className="text-primary-600 hover:text-primary-700 font-medium" data-cadastrar-condensadora>Cadastrar condensadora</Link>}
         </p>
       ) : (
         <div className="flex flex-col sm:flex-row gap-2">

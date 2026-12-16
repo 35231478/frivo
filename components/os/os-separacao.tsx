@@ -10,7 +10,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { arred, formatarQtd } from "@/lib/estoque/regras";
 import {
-  aDevolver as aDevolverDe, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, resumoSeparacao, ROTULO_CONTAS_PRESTADAS, situacaoDoMaterial,
+  aDevolver as aDevolverDe, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, ROTULO_CONTAS_PRESTADAS, situacaoDoMaterial,
   type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type ResumoSeparacao, type SituacaoMaterial, type SituacaoSeparacao,
 } from "@/lib/estoque/separacao";
 import { ProdutosForaSeparacao } from "@/components/estoque/produtos-fora-separacao";
@@ -288,6 +288,3 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
     </section>
   );
 }
-
-/** Resumo recalculado na tela (quando a lista muda localmente) */
-export const resumoDaLista = (materiais: MaterialDaOs[], cancelada = false) => resumoSeparacao(materiais, cancelada);

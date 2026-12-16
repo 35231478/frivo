@@ -6,7 +6,7 @@ import {
   TipoEquipamento, TipoContrato, StatusContrato,
   Periodicidade, TipoPessoa, TipoTecnico,
   Segmento, OrigemCliente, StatusFinanceiro,
-  TipoContato, TipoInteracao,
+  TipoContato,
   TipoDesconto, TipoOrcamento,
   PerfilFaturamento, TipoMedicao, TipoItemMedicao,
   StatusMedicaoFin, StatusContaReceber, FormaPagamento,
@@ -107,11 +107,6 @@ export const comunicacaoPreferenciaItemSchema = z.object({
 
 export const comunicacaoPreferenciasSchema = z.object({
   preferencias: z.array(comunicacaoPreferenciaItemSchema),
-});
-
-export const interacaoClienteSchema = z.object({
-  tipo: z.nativeEnum(TipoInteracao),
-  descricao: z.string().min(3, "Descrição é obrigatória"),
 });
 
 export const clienteSchema = z.object({

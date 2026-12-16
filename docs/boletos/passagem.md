@@ -42,15 +42,31 @@ Estado da sessão BOLETOS (virada da Termofrio). O retrato do código e o plano 
   na lista, código de barras vermelho na linha e contagem no cartão do banco (leva à lista filtrada).
 - Conferência diária percorre todos os bancos ligados.
 
+### PR 3 — Base do Itaú (sem emissão)
+
+- Tabela `integracoes_bancarias` (SQL `prisma/sql/2027-06-08_integracoes_bancarias.sql`): uma linha por empresa e
+  banco; Client ID, Client Secret, certificado e chave cifrados com `lib/crypto`; ambiente; agência, conta e
+  carteira; conta do Frivo; webhook; último aviso e erro. O Inter continua em `integracoes_inter`, intocado.
+- `BANCOS_COBRANCA` ganhou `emite`: Inter `true`, Itaú `false` (configurável, não emite). Situação nova
+  "Configurado" (código `AGUARDANDO`) para banco configurado que ainda não emite.
+- `/api/integracoes/bancos/[banco]`: GET (sem segredos), PUT (salva cifrado; recusa ligar enquanto `emite` é
+  falso), POST de teste recusado com o mesmo motivo.
+- Gaveta do Itaú (`components/config/bancos/gaveta-itau.tsx`): Conexão, Certificado, Beneficiário, Recebimento;
+  só "Salvar". Cartão do Itaú sem "Testar conexão".
+- O adaptador do Itaú não está em `ADAPTADORES`: nada sai pelo Itaú.
+
 ## Falta
 
-### PR 3 — Itaú
+### Adaptador do Itaú (espera a documentação oficial)
 
-- Tabela `integracoes_bancarias` (empresa + banco únicos; segredos cifrados; ambiente; conta do Frivo; webhook;
-  último aviso/erro) e `lib/bancos/itau.ts` no mesmo `AdaptadorBanco`: API de cobrança do Itaú (boleto com Pix),
-  OAuth2 client_credentials com certificado (mTLS), sandbox e produção, webhook. Conferir os endpoints na
-  documentação oficial do Itaú (developer portal) antes de codificar; testes só com respostas simuladas.
-- `BANCOS_COBRANCA` passa o Itaú a `disponivel: true`; gaveta do Itaú no mesmo molde da do Inter.
+- O developer portal do Itaú (devportal.itau.com.br) bloqueia acesso fora do Brasil (CloudFront 403), então os
+  endpoints da Cobrança v2 / boleto com Pix não foram conferidos. O dono exporta a documentação oficial (PDF ou
+  páginas salvas) para `docs/boletos/itau/`; sem ela, não codificar o adaptador.
+- Com a documentação: `lib/bancos/itau.ts` no `AdaptadorBanco` (OAuth2 client_credentials com mTLS, emitir,
+  consultar, cancelar, PDF, vencimento, conferência), lendo de `integracoes_bancarias`; registrar em
+  `ADAPTADORES`; `emite: true` no registro; liberar "Testar conexão" e "Ligar" na gaveta (POST da rota já tem o
+  lugar); webhook do Itaú gravando `webhook_registrado_em`; `adaptadorDoBoleto` já usa `boleto_banco`.
+- Testes só com respostas simuladas; nunca a API real, nunca dinheiro de verdade. Regressão do Inter em cada PR.
 
 ## Como testar aqui
 

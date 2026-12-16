@@ -361,7 +361,7 @@ const DETALHE = {
   itens: [{ descricao: "Troca de compressor", quantidade: 1, valorUnitario: 1234.56, valorTotal: 1234.56 }],
   boleto: { status: "EMITIDO", emitidoEm: "2026-11-02T12:00:00.000Z", vencimento: "2026-11-20T00:00:00.000Z", linhaDigitavel: "0779", temPdf: true },
   notas: [{ id: "n1", numero: "123", status: "CONCLUIDO" }],
-  eventos: [{ id: "e1", tipo: "EDITADA", detalhe: "Observações alterada", criadoEm: "2026-11-03T12:00:00.000Z", usuario: "Ana" }],
+  eventos: [{ id: "e1", tipo: "EDITADA", detalhe: "Observações alteradas", criadoEm: "2026-11-03T12:00:00.000Z", usuario: "Ana" }],
 };
 
 describe("painel do detalhe (PR A; era a gaveta) e a lista", () => {
@@ -388,7 +388,7 @@ describe("painel do detalhe (PR A; era a gaveta) e a lista", () => {
     // auditoria 05/12, F11: a central abre em todo o período e com as canceladas (a nota pode ser de outro mês)
     expect($("[data-detalhe-nota=CONCLUIDO]")!.getAttribute("href")).toBe("/financeiro/notas-fiscais?q=123&periodo=todos&cancelados=1");
     expect($$("[data-detalhe-historico] [data-evento]").map((e) => e.getAttribute("data-evento"))).toEqual(["EDITADA", "CRIADA"]);
-    expect(txt($("[data-detalhe-historico]"))).toContain("Editada — Observações alterada");
+    expect(txt($("[data-detalhe-historico]"))).toContain("Editada — Observações alteradas");
   });
 
   it("gaveta: 'Conferir boleto no banco' com boleto emitido; a baixa relê a gaveta e atualiza a lista", async () => {

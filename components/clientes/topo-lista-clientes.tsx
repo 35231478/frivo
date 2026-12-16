@@ -19,9 +19,6 @@ const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-cli
   ssr: false, loading: () => <p className="p-6 text-sm text-ink-muted">Carregando o mapa…</p>,
 });
 
-/** Os filtros da lista de clientes, no painel Filtros. Os parâmetros são os de sempre (links antigos valem). */
-export const PARAMS_FILTROS_CLIENTES = ["segmento", "etiqueta", "inadimplentes", "inativos"] as const;
-
 /** ?status= dos links antigos (status financeiro): o filtro Situação financeira mostra e tira junto */
 const ROTULO_STATUS_FINANCEIRO: Record<string, string> = { INADIMPLENTE: "Só inadimplentes", ADIMPLENTE: "Adimplentes", SEM_HISTORICO: "Sem histórico" };
 
