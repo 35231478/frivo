@@ -113,7 +113,7 @@ const numeroDaAba = () => ($("[data-ocorrencias-pendentes]") ? texto($("[data-oc
 describe("PMOC › aba Ocorrências no editor", () => {
   it("é uma aba de verdade, entre Cronograma e Histórico; só carrega a lista quando é aberta", async () => {
     await abrirEditor({ ocorrenciasPendentes: 2 });
-    expect($$("[role=tab]").map((b) => texto(b).replace(/\s*\d+$/, ""))).toEqual(["Identificação", "Equipamentos AVAC", "Cronograma", "Ocorrências", "Histórico"]);
+    expect($$("[role=tab]").map((b) => texto(b).replace(/\s*\d+$/, ""))).toEqual(["Identificação", "Equipamentos AVAC", "Ambientes", "Cronograma", "Ocorrências", "Histórico"]);
     expect($$("[data-aba-futura]").map((b) => texto(b))).not.toContain("Ocorrências em breve");
     expect(($("[role=tab][data-aba='ocorrencias']") as HTMLButtonElement).disabled).toBe(false);
     expect(numeroDaAba()).toBe("2"); // o que a página contou no servidor

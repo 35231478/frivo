@@ -90,4 +90,10 @@ describe("next.config: tipos e lint no next build", () => {
     expect(tc).toMatch(/(^|\/)tsc --noEmit$/);
     expect(tc).toMatch(/--max-old-space-size=10240/);
   });
+
+  it("o Postgres dos testes vem do espelho público da AWS, não do Docker Hub (429 por limite anônimo derrubava os shards)", () => {
+    const imagens = [...ler(".github/workflows/ci.yml").matchAll(/^\s*image:\s*(\S+)/gm)].map((m) => m[1]);
+    expect(imagens).toContain("public.ecr.aws/docker/library/postgres:16");
+    for (const img of imagens) expect(img).toMatch(/^public\.ecr\.aws\//);
+  });
 });

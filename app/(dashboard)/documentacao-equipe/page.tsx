@@ -17,7 +17,7 @@ import { TopoListaEnvios } from "@/components/documentacao/topo-lista-envios";
 export const metadata: Metadata = { title: "Documentação da equipe" };
 
 /** Princípio 7: a explicação da tela sai do corpo e vira o ⓘ do título. */
-const AJUDA = "Monta o pacote com os documentos dos colaboradores que atendem um cliente (ASO, NRs, treinamentos, fichas) e entrega por link, zip ou e-mail. Documento vencido não sai: o envio segura e mostra o que venceu e de quem. Cada envio fica aqui com a linha do tempo, inclusive quando o cliente abriu e baixou.";
+const AJUDA = "Monta o pacote com os documentos da equipe que atende um cliente (ASO, NRs, treinamentos) e entrega por link, zip ou e-mail. Documento vencido não sai.";
 
 const POR_PAGINA = 25;
 const SITUACOES: SituacaoLink[] = ["ATIVO", "EXPIRADO", "REVOGADO", "SEM_LINK"];

@@ -67,12 +67,12 @@ export function AcoesEnvio({ envio }: { envio: EnvioDaLista }) {
 
   async function revogar() {
     const ok = await confirmar({
-      titulo: "Revogar o link?",
+      titulo: "Desativar o link?",
       mensagem: `O link de ${envio.clienteNome} para de abrir na hora. O envio continua no histórico.`,
-      confirmarTexto: "Revogar o link", perigo: true,
+      confirmarTexto: "Desativar o link", perigo: true,
     });
     if (!ok) return;
-    if (await chamar("revogar", "/revogar")) toast("Link revogado.");
+    if (await chamar("revogar", "/revogar")) toast("Link desativado.");
   }
 
   /** Abre o diálogo do e-mail já com os contatos do cadastro do cliente. */
@@ -122,7 +122,7 @@ export function AcoesEnvio({ envio }: { envio: EnvioDaLista }) {
             {ativo && (
               <>
                 <SeparadorMenu />
-                <ItemMenu id="revogar" icone={Link2Off} perigo onClick={() => { fechar(); void revogar(); }}>Revogar o link</ItemMenu>
+                <ItemMenu id="revogar" icone={Link2Off} perigo onClick={() => { fechar(); void revogar(); }}>Desativar o link</ItemMenu>
               </>
             )}
           </>
