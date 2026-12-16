@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
+import Link from "next/link";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { neutro, serieGrafico } from "@/lib/ui/tokens";
 import { moedaCurta } from "@/lib/financeiro/grafico-meses";
-import { escalaDoFluxo, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
+import { escalaDoFluxo, hrefDiaNoExtrato, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
 
 const ENTRADA = serieGrafico.serie1;
 const SAIDA = serieGrafico.serie2;
@@ -35,8 +36,10 @@ const SERIES = [
  * O gráfico do fluxo diário (Parte 4.1): uma barra por dia, entradas para cima e saídas para baixo, e a linha do
  * saldo, no mesmo eixo. Passar o mouse (ou tocar) num dia mostra os cinco números; a tabela embaixo é a versão em
  * texto. No celular, rola de lado.
+ * Varredura 16/12 (item 2.6): cada dia era um botão que não levava a lugar nenhum; agora abre o extrato daquele dia
+ * com o mesmo filtro de conta, como a linha do dia na tabela.
  */
-export function GraficoFluxoDiario({ dias }: { dias: DiaFluxo[] }) {
+export function GraficoFluxoDiario({ dias, contasParam }: { dias: DiaFluxo[]; contasParam?: string | null }) {
   const { piso, topo, marcas } = escalaDoFluxo(dias);
   const faixa = topo - piso || 1;
   const y = (v: number) => ((topo - v) / faixa) * 100;
@@ -71,10 +74,10 @@ export function GraficoFluxoDiario({ dias }: { dias: DiaFluxo[] }) {
               ))}
               <div className="absolute inset-0 flex">
                 {dias.map((d, i) => (
-                  <button
-                    key={d.dia} type="button" className="relative flex-1 h-full focus:outline-none focus-visible:bg-acento/10"
-                    onMouseEnter={() => setAtivo(i)} onFocus={() => setAtivo(i)} onClick={() => setAtivo(ativo === i ? null : i)}
-                    aria-label={rotuloDoDia(d)}
+                  <Link
+                    key={d.dia} href={hrefDiaNoExtrato(d.dia, contasParam)} className="relative flex-1 h-full focus:outline-none focus-visible:bg-acento/10"
+                    onMouseEnter={() => setAtivo(i)} onFocus={() => setAtivo(i)}
+                    aria-label={`${rotuloDoDia(d)}. Abrir o extrato do dia`}
                     data-dia-grafico={d.dia}
                   >
                     {ativo === i && <span className="absolute inset-y-0 inset-x-0.5 bg-acento/5 rounded pointer-events-none" />}
@@ -88,7 +91,7 @@ export function GraficoFluxoDiario({ dias }: { dias: DiaFluxo[] }) {
                       <span className="rounded-b-[3px]" style={{ height: `${(d.pagamentos / (d.pagamentos + d.transferenciasSaida || 1)) * 100}%`, background: SAIDA }} data-barra="pagamentos" />
                       <span className={d.pagamentos ? "" : "rounded-b-[3px]"} style={{ height: `${(d.transferenciasSaida / (d.pagamentos + d.transferenciasSaida || 1)) * 100}%`, ...listrada(SAIDA) }} data-barra="transferencias-saida" />
                     </span>
-                  </button>
+                  </Link>
                 ))}
               </div>
               <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible" viewBox={`0 0 ${dias.length} 100`} preserveAspectRatio="none" aria-hidden="true">
