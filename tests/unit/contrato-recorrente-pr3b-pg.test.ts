@@ -11,7 +11,8 @@
  *    pendência; Inter fora = 3 tentativas; e-mail que não sai = pendência e "Tentar de novo" só reenvia;
  *  - concorrência: rodadas + tela ao mesmo tempo → 1 nota; aviso + rodada + rota do boleto → 1 boleto;
  *  - a tela emite entre a leitura das notas e a prévia da rotina → a rotina espera (sem pendência falsa);
- *  - RBAC das chaves: NFS-e pede Fiscal; boleto pede Contas a receber; a tela mostra NF e boleto com links.
+ *  - RBAC das chaves: NFS-e pede Fiscal; boleto pede Contas a receber; a tela mostra NF e boleto com links;
+ *  - Contratos PR2b: NFS-e só quando pago (boleto antes, nota depois do pagamento) e o e-mail com os detalhes no dia X.
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/contrato-recorrente-pr3b-pg
  */
@@ -30,12 +31,20 @@ const BASE = "https://api.sandbox.plugnotas.com.br";
 const SEGREDO = "a".repeat(64);
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
-const email = vi.hoisted(() => ({ boleto: [] as string[], respostaBoleto: { ok: true } as { ok: boolean; erro?: string } }));
+const email = vi.hoisted(() => ({ boleto: [] as string[], lembrete: [] as string[], respostaBoleto: { ok: true } as { ok: boolean; erro?: string } }));
 const inter = vi.hoisted(() => ({ n: 0, ativo: true, falha: null as string | null, atraso: 0 }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("@/lib/email", () => ({
   enviarMedicao: vi.fn(async () => ({ ok: true })), enviarConfirmacaoPagamento: vi.fn(async () => {}),
   enviarBoleto: vi.fn(async (id: string) => { email.boleto.push(id); return email.respostaBoleto; }),
+  // Contratos PR2b: o lembrete (detalhes da cobrança sem boleto) registra o envio, como o de verdade
+  enviarLembreteVencimento: vi.fn(async (id: string) => {
+    email.lembrete.push(id);
+    const { prisma } = await import("@/lib/prisma");
+    const c = await prisma.contaReceber.findUnique({ where: { id }, select: { empresaId: true } });
+    await prisma.emailLog.create({ data: { empresaId: c!.empresaId, para: "fin@x.com", assunto: "Lembrete", referenciaId: id, referenciaTipo: "ContaReceber" } });
+    return { ok: true };
+  }),
 }));
 vi.mock("@/lib/inter-api", () => ({
   carregarConfigInter: vi.fn(async () => ({ ativo: inter.ativo, config: inter.ativo ? {} : null })),
@@ -197,7 +206,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-B — NFS-e e boleto automáti
     vi.stubGlobal("fetch", vi.fn(fetchFalso));
     vi.stubEnv("PLUGNOTAS_API_TOKEN", TOKEN);
     vi.stubEnv("PLUGNOTAS_API_URL", "");
-    email.boleto = []; email.respostaBoleto = { ok: true };
+    email.boleto = []; email.lembrete = []; email.respostaBoleto = { ok: true };
     inter.ativo = true; inter.falha = null; inter.atraso = 0;
     pn.atrasoEnvio = 0;
     logar();
@@ -655,5 +664,79 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-B — NFS-e e boleto automáti
     logar(usuario({ contratos: ["visualizar", "editar"], financeiro: ["visualizar", "medicoes", "contasReceber"] }));
     expect((await editar(base, { emitirNfseAuto: false })).status).toBe(403);
     logar();
+  });
+
+  it("PR2b — NFS-e só quando pago: aprova → cobrança liberada e boleto na hora (sem NF) → a nota espera, sem sino → paga → a rodada seguinte emite → autorizada → concluída", async () => {
+    em("2026-11-10T11:23:00.000Z");
+    const q = await criar({ nfseSoQuandoPago: true });
+    const envios = pn.envios;
+    const nInter = inter.n;
+    await rodar();
+    let ex = await execucao(q.id);
+    expect([ex.etapa, ex.situacao, ex.erro]).toEqual(["NFSE", "AGUARDANDO", null]);
+    expect(await notasDo(q.id)).toHaveLength(0);
+    expect(pn.envios).toBe(envios);
+    const [conta] = await contasDo(q.id);
+    expect([conta.status, conta.boletoStatus, inter.n - nInter]).toEqual(["A_RECEBER", "EMITIDO", 1]);
+    expect(email.boleto).toEqual([conta.id]);
+    expect((await prisma.medicao.findUnique({ where: { id: ex.medicaoId } })).status).toBe("PC_RECEBIDO"); // aprovada, sem pedido de compra
+    // Ainda não paga: as rodadas seguintes não emitem nota nem outro boleto
+    em("2026-11-11T11:23:00.000Z");
+    await rodar();
+    expect([pn.envios - envios, inter.n - nInter, (await execucao(q.id)).situacao]).toEqual([0, 1, "AGUARDANDO"]);
+
+    // O cliente paga (pelo boleto): a medição fica paga; a rodada do dia seguinte emite a nota
+    const { registrarRecebimento } = await import("@/lib/financeiro/parcelas-server");
+    await prisma.$transaction((tx: any) => registrarRecebimento(tx, { empresaId: "e1", contaId: conta.id, data: new Date("2026-11-11"), origem: "BOLETO", boletoPago: true }));
+    expect((await prisma.medicao.findUnique({ where: { id: ex.medicaoId } })).status).toBe("PAGO");
+    em("2026-11-12T11:23:00.000Z");
+    await rodar();
+    const [nota] = await notasDo(q.id);
+    expect([nota.status, pn.envios - envios]).toEqual(["PROCESSANDO", 1]);
+    ex = await execucao(q.id);
+    expect([ex.etapa, ex.situacao]).toEqual(["NFSE", "AGUARDANDO"]);
+    // Autorizada (aviso): concluída na hora; nenhum boleto novo; a medição continua paga
+    situar(nota.plugnotasId, { situacao: "CONCLUIDO", numeroNfse: "8800", codigoVerificacao: "PG-1" });
+    await aviso({ id: nota.plugnotasId }, new Date("2026-11-12T11:30:00.000Z"));
+    ex = await execucao(q.id);
+    expect([ex.etapa, ex.situacao, ex.erro]).toEqual(["CONCLUIDA", "CONCLUIDA", null]);
+    expect([inter.n - nInter, email.boleto.length, (await prisma.medicao.findUnique({ where: { id: ex.medicaoId } })).status]).toEqual([1, 1, "PAGO"]);
+  });
+
+  it("PR2b — NFS-e só quando pago sem boleto automático: a cobrança fica liberada para receber à mão; a nota espera o pagamento", async () => {
+    em("2026-11-10T11:23:00.000Z");
+    const s = await criar({ nfseSoQuandoPago: true, emitirBoletoAuto: false });
+    const envios = pn.envios;
+    await rodar();
+    const ex = await execucao(s.id);
+    expect([ex.etapa, ex.situacao, ex.erro]).toEqual(["NFSE", "AGUARDANDO", null]);
+    const [conta] = await contasDo(s.id);
+    expect([conta.status, conta.boletoStatus ?? null, pn.envios - envios]).toEqual(["A_RECEBER", null, 0]);
+  });
+
+  it("PR2b — e-mail com os detalhes no dia escolhido: com boleto, o e-mail do boleto; sem boleto, o lembrete; uma vez no dia; outro dia não manda", async () => {
+    em("2026-11-10T11:23:00.000Z");
+    const comBoleto = await criar({ nfseSoQuandoPago: true, emailDetalhesDia: 10 });
+    const semBoleto = await criar({ nfseSoQuandoPago: true, emitirBoletoAuto: false, emailDetalhesDia: 10 });
+    const outroDia = await criar({ nfseSoQuandoPago: true, emitirBoletoAuto: false, emailDetalhesDia: 11 });
+    await rodar();
+    const [cb] = await contasDo(comBoleto.id);
+    const [sb] = await contasDo(semBoleto.id);
+    email.boleto = [];
+    const { enviarDetalhesDoDia } = await import("@/lib/contratos/envio-detalhes-server");
+    const r = await enviarDetalhesDoDia({ agora: new Date("2026-11-10T12:00:00.000Z"), empresaId: "e1" });
+    expect(email.boleto).toEqual([cb.id]);
+    expect(email.lembrete).toEqual([sb.id]);
+    expect(r.enviados).toBe(2);
+    // Rodar de novo no mesmo dia: o lembrete já saiu hoje, não sai outro
+    await enviarDetalhesDoDia({ agora: new Date("2026-11-10T15:00:00.000Z"), empresaId: "e1" });
+    expect(email.lembrete).toEqual([sb.id]);
+    // No dia 11 só o contrato do dia 11
+    const [od] = await contasDo(outroDia.id);
+    await enviarDetalhesDoDia({ agora: new Date("2026-11-11T12:00:00.000Z"), empresaId: "e1" });
+    expect(email.lembrete).toEqual([sb.id, od.id]);
+    // As opções aparecem salvas no contrato
+    const salvo = await prisma.contrato.findUnique({ where: { id: comBoleto.id } });
+    expect([salvo.nfseSoQuandoPago, salvo.emailDetalhesDia]).toEqual([true, 10]);
   });
 });

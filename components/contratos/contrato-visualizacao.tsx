@@ -50,6 +50,7 @@ export interface ContratoParaVer {
   categoriaFinanceira?: { nome: string } | null; centroCusto?: { nome: string } | null; contaBancaria?: { nome: string } | null;
   formaPagamento?: string | null; primeiroVencimento?: Data | null; observacoesPagamento?: string | null; observacaoNota?: string | null;
   faturamentoAutomatico: boolean; aprovacaoAutomatica: boolean; emitirNfseAuto: boolean; emitirBoletoAuto: boolean; reembolsaDespesas: boolean;
+  nfseSoQuandoPago?: boolean; emailDetalhesDia?: number | null;
   reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null;
   reajusteAdiadoAte: Data | null; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
   responsavelTecnico: { id: string; nome: string; crea: string | null; formacao?: string | null } | null; exibirRTPDF: boolean;
@@ -285,7 +286,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
     : c.tipoVencimento === "DIAS_APOS_FATURAMENTO"
       ? `${LABELS_TIPO_VENCIMENTO.DIAS_APOS_FATURAMENTO}${c.diasAposVencimento != null ? `: ${c.diasAposVencimento} dias` : ""}`
       : null;
-  const etapas = [c.faturamentoAutomatico && "medição", c.aprovacaoAutomatica && "aprovação", c.emitirNfseAuto && "NFS-e", c.emitirBoletoAuto && "boleto"].filter(Boolean) as string[];
+  const etapas = [c.faturamentoAutomatico && "medição", c.aprovacaoAutomatica && "aprovação", c.emitirNfseAuto && (c.nfseSoQuandoPago ? "NFS-e quando paga" : "NFS-e"), c.emitirBoletoAuto && "boleto"].filter(Boolean) as string[];
   return (
     <>
       <Secao id="regra-faturamento" titulo="Regra de faturamento" icone={<Receipt className="w-3.5 h-3.5" />} linhas={[
@@ -305,6 +306,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
         ["Serviços avulsos das OS", c.faturamentoAdicionais === "CONSOLIDADO" ? "Consolidados na fatura do mês" : "Faturas separadas"],
         ["Materiais usados nas OS", c.materiaisCampo ? ROTULO_MODO[c.materiaisCampo as ModoMateriaisCampo] ?? c.materiaisCampo : ROTULO_SEM_MODO],
         ["Faturamento automático", c.faturamentoAutomatico ? `Ligado (${etapas.join(", ")})` : "Desligado"],
+        ["E-mail com os detalhes da cobrança", c.emailDetalhesDia ? `Todo dia ${c.emailDetalhesDia}` : null],
         ["Cliente reembolsa despesas de campo", c.reembolsaDespesas ? "Sim" : "Não"],
       ]} />
       {veFaturamento && (

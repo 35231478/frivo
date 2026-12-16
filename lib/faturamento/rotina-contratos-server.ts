@@ -17,17 +17,17 @@ import { MSG_ROTINA_MATERIAIS } from "@/lib/contratos/materiais-campo";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
 import {
-  aposFalha, competenciaDevida, emailDesligado, etapaAposAprovacao, etapaAposNf, LEASE_MS, medicaoComNf, medicaoJaAprovada,
-  mensagemDeErro, textoPendenciaNfse,
+  aposFalha, competenciaDevida, emailDesligado, etapaAposAprovacao, etapaAposBoleto, etapaAposNf, LEASE_MS, medicaoComNf,
+  medicaoJaAprovada, mensagemDeErro, nfseQuandoPago, textoPendenciaNfse,
 } from "@/lib/faturamento/rotina-contratos";
 import { emitirNotas, ErroEmissao, previaEmissao } from "@/lib/nfse/emissao-server";
 import { statusVivo } from "@/lib/nfse/nota";
 import { emitirBoletoDaConta, ErroBoleto, motivoSemBoleto } from "@/lib/financeiro/boleto-server";
-import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
+import { cobrancasDaMedicao, liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 
 const ABERTAS = ["PENDENTE", "AGUARDANDO", "PENDENCIA"] as const;
-const execucaoCompleta = { contrato: { include: { cliente: true } }, medicao: { select: { id: true, numero: true, status: true } } } as const;
+const execucaoCompleta = { contrato: { include: { cliente: true } }, medicao: { select: { id: true, numero: true, status: true, nfNumero: true } } } as const;
 
 type Execucao = NonNullable<Awaited<ReturnType<typeof carregar>>>;
 const carregar = (id: string) => prisma.faturamentoContratoExecucao.findUnique({ where: { id }, include: execucaoCompleta });
@@ -157,7 +157,11 @@ async function etapaNfse(ex: Execucao): Promise<boolean> {
   if (await medicaoCancelada(ex)) return false;
   const m = ex.medicao!;
   const ct = ex.contrato;
-  if (medicaoComNf(m.status)) {
+  const notas = await prisma.notaFiscal.findMany({ where: { medicaoId: m.id }, select: { status: true, motivo: true }, orderBy: { criadoEm: "desc" } });
+  // Contratos PR2b: com a NFS-e só quando pago, "paga" não quer dizer "com NF" — a NF é a autorizada ou a registrada à mão
+  const quandoPago = nfseQuandoPago(ct);
+  const temNf = quandoPago ? !!m.nfNumero?.trim() || notas.some((n) => n.status === "CONCLUIDO") : medicaoComNf(m.status);
+  if (temNf) {
     const proxima = etapaAposNf(ct);
     if (proxima === "CONCLUIDA") { await encerrar(ex.id, "CONCLUIDA"); return false; }
     await gravar(ex.id, { etapa: proxima, situacao: "PENDENTE", tentativas: 0, erro: null, proximaTentativa: null });
@@ -165,8 +169,13 @@ async function etapaNfse(ex: Execucao): Promise<boolean> {
   }
   // Aprovada, mas o cliente exige o pedido de compra antes da NF: espera o PC
   if (m.status === "AGUARDANDO_PC") { await aguardar(ex); return false; }
+  // NFS-e só quando pago: a cobrança já pode ser recebida (liberada sem a NF); a nota espera o pagamento (sem sino)
+  if (quandoPago && m.status !== "PAGO") {
+    await liberarCobrancasDaMedicao(m.id);
+    await aguardar(ex);
+    return false;
+  }
 
-  const notas = await prisma.notaFiscal.findMany({ where: { medicaoId: m.id }, select: { status: true, motivo: true }, orderBy: { criadoEm: "desc" } });
   if (notas.some((n) => statusVivo(n.status) && n.status !== "CONCLUIDO")) { await aguardar(ex); return false; }
   // Loja de Módulos: NFS-e desligada não emite nota nova (a que já está na prefeitura, acima, a rotina espera).
   // A cobrança segue quando alguém registra a NF à mão na medição — ou religa o módulo e usa "Tentar de novo".
@@ -219,7 +228,11 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
   if (await medicaoCancelada(ex)) return false;
   const m = ex.medicao!;
   const ct = ex.contrato;
-  if (!medicaoComNf(m.status)) { await aguardar(ex); return false; } // a conta só libera com a NF
+  if (nfseQuandoPago(ct)) {
+    // Contratos PR2b: a NFS-e espera o pagamento, então a cobrança é liberada sem ela (o pedido de compra, se exigido, antes)
+    if (m.status === "AGUARDANDO_PC") { await aguardar(ex); return false; }
+    await liberarCobrancasDaMedicao(m.id);
+  } else if (!medicaoComNf(m.status)) { await aguardar(ex); return false; } // a conta só libera com a NF
 
   const cobrancas = await prisma.contaReceber.findMany({
     where: { ...cobrancasDaMedicao(m.id), empresaId: ct.empresaId, excluidaEm: null, status: { in: ["A_RECEBER", "ATRASADO"] } },
@@ -259,6 +272,10 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
   if (naoSaiu.length) {
     await pendencia(ex, `Boleto emitido, mas o e-mail não saiu (${naoSaiu.join("; ")}). Mande pela conta a receber ou use "Tentar de novo".`);
     return false;
+  }
+  if (etapaAposBoleto(ct) === "NFSE") {
+    await gravar(ex.id, { etapa: "NFSE", situacao: "PENDENTE", tentativas: 0, erro: null, proximaTentativa: null });
+    return true;
   }
   await encerrar(ex.id, "CONCLUIDA");
   return false;

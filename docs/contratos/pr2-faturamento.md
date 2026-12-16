@@ -35,7 +35,7 @@ colunas nascem vazias. Vazio é exatamente o comportamento de hoje.
 - Multiempresa: categoria, centro de custo e conta têm de ser da empresa. A nova escolha tem de estar ativa; a que o
   contrato já tinha continua valendo.
 
-## Fica para o PR seguinte (envio automático, parte 2)
+## Fica para o PR seguinte (envio automático, parte 2): feito no PR2b (`docs/contratos/pr2b-envio-automatico.md`)
 
 - "Enviar os detalhes da cobrança por e-mail no dia X" (não existe envio agendado disso hoje).
 - "Emitir a NFS-e só quando pago" (hoje a rotina emite assim que a medição é aprovada).

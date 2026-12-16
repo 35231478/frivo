@@ -1,6 +1,7 @@
 /**
  * Rotina de faturamento automático dos contratos — regras PURAS (sem banco).
- * Etapas: MEDICAO → APROVACAO → (NFSE → BOLETO, no PR3-B) → CONCLUIDA.
+ * Etapas: MEDICAO → APROVACAO → (NFSE → BOLETO, no PR3-B) → CONCLUIDA. Com a NFS-e só quando pago (Contratos PR2b):
+ * MEDICAO → APROVACAO → BOLETO → NFSE (quando paga) → CONCLUIDA.
  * D7: 3 tentativas por etapa (1 por dia); na 3ª falha a execução fica em FALHA e avisa no sino.
  */
 import { contratoCobraNaCompetencia, diaFaturamentoDe, passoCobranca } from "@/lib/financeiro/contrato-previsao";
@@ -69,11 +70,24 @@ export function mensagemDeErro(e: unknown): string {
 export const MEDICAO_COM_NF = ["NF_EMITIDA", "BOLETO_GERADO", "PAGO"] as const;
 export const medicaoComNf = (status: string) => (MEDICAO_COM_NF as readonly string[]).includes(status);
 
-type ChavesEtapas = { emitirNfseAuto?: boolean | null; emitirBoletoAuto?: boolean | null };
-/** Depois da aprovação: a NFS-e (se a chave está ligada), senão o boleto (que espera a NF feita à mão), senão acabou */
-export const etapaAposAprovacao = (c: ChavesEtapas) => (c.emitirNfseAuto ? "NFSE" : c.emitirBoletoAuto ? "BOLETO" : "CONCLUIDA") as "NFSE" | "BOLETO" | "CONCLUIDA";
-/** Depois da NF: o boleto (se a chave está ligada), senão acabou */
-export const etapaAposNf = (c: ChavesEtapas) => (c.emitirBoletoAuto ? "BOLETO" : "CONCLUIDA") as "BOLETO" | "CONCLUIDA";
+type ChavesEtapas = { emitirNfseAuto?: boolean | null; emitirBoletoAuto?: boolean | null; nfseSoQuandoPago?: boolean | null };
+type Etapa = "NFSE" | "BOLETO" | "CONCLUIDA";
+/**
+ * Contratos PR2b ("Emitir a NFS-e: só quando pago", como no CA): com a NFS-e automática, a nota espera o pagamento. A
+ * cobrança é liberada já na aprovação (sem esperar a NF); o boleto (se ligado) sai antes; a nota sai quando a medição
+ * fica paga. Sem a NFS-e automática a opção não muda nada.
+ */
+export const nfseQuandoPago = (c: ChavesEtapas) => !!c.emitirNfseAuto && !!c.nfseSoQuandoPago;
+/** Depois da aprovação: a NFS-e (se a chave está ligada), senão o boleto (que espera a NF feita à mão), senão acabou.
+ *  Com a NFS-e só quando pago: o boleto primeiro (se ligado), senão a NFS-e (que espera o pagamento) */
+export function etapaAposAprovacao(c: ChavesEtapas): Etapa {
+  if (nfseQuandoPago(c)) return c.emitirBoletoAuto ? "BOLETO" : "NFSE";
+  return c.emitirNfseAuto ? "NFSE" : c.emitirBoletoAuto ? "BOLETO" : "CONCLUIDA";
+}
+/** Depois da NF: o boleto (se a chave está ligada), senão acabou. Com a NFS-e só quando pago o boleto já saiu: acabou */
+export const etapaAposNf = (c: ChavesEtapas) => (c.emitirBoletoAuto && !nfseQuandoPago(c) ? "BOLETO" : "CONCLUIDA") as "BOLETO" | "CONCLUIDA";
+/** Depois do boleto: acabou; com a NFS-e só quando pago, a NFS-e (que espera o pagamento) */
+export const etapaAposBoleto = (c: ChavesEtapas) => (nfseQuandoPago(c) ? "NFSE" : "CONCLUIDA") as "NFSE" | "CONCLUIDA";
 
 /** O texto da pendência da NFS-e (o mesmo da tela "Emitir NFS-e"), curto o bastante para a tela e o sino */
 export function textoPendenciaNfse(pendencias: { texto: string }[]): string {

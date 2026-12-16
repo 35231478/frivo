@@ -508,6 +508,28 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     caixa.remove();
   });
 
+  it("PR2b (como no CA): com a NFS-e automática, escolhe quando emitir (assim que gerada / só quando paga); o dia do e-mail com os detalhes vai no salvar", async () => {
+    nav.sp = new URLSearchParams();
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    chamadas.length = 0;
+    await montar(permissoesTotais(), editarCt({ faturamentoAutomatico: true }));
+    expect($("[data-nfse-quando]")).toBeNull(); // só com a NFS-e automática
+    await clicar(sw("Emitir a NFS-e sozinha"));
+    const radios = $$('[data-nfse-quando] input[type="radio"]') as HTMLInputElement[];
+    expect(radios.map((r) => r.parentElement!.textContent)).toEqual(["Assim que a cobrança for gerada", "Só quando a cobrança for paga"]);
+    expect(radios.map((r) => r.checked)).toEqual([true, false]);
+    expect($("[data-nfse-quando-pago-aviso]")).toBeNull();
+    await clicar(radios[1]);
+    expect($("[data-nfse-quando-pago-aviso]")!.textContent).toContain("a nota sai na rodada do dia seguinte ao pagamento");
+    const dia = $<HTMLInputElement>('[data-email-detalhes] input[name="emailDetalhesDia"]')!;
+    expect(dia.disabled).toBe(false);
+    await digitar(dia, "5");
+    const corpo = await salvar();
+    expect([corpo.emitirNfseAuto, corpo.nfseSoQuandoPago, Number(corpo.emailDetalhesDia)]).toEqual([true, true, 5]);
+    await act(async () => root.unmount());
+    caixa.remove();
+  });
+
   it("PR3-B: NFS-e e boleto automáticos — cada um pede a sua permissão; ligam com o automático; desligar o automático desliga os dois; sem serviço avisa", async () => {
     nav.sp = new URLSearchParams();
     rotas["PUT /api/contratos/ct1"] = { id: "ct1" };

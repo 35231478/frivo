@@ -136,7 +136,7 @@ const CAMPO_ABA: Record<string, AbaContrato> = {
   clienteId: "contrato", numero: "contrato", tipo: "contrato", status: "contrato", periodicidade: "contrato",
   valorMensal: "contrato", valorTotal: "contrato", itens: "contrato", desconto: "contrato", dataInicio: "contrato", dataFim: "contrato",
   diaFaturamento: "contrato", servicoId: "contrato", categoriaId: "contrato", centroCustoId: "contrato", contaBancariaId: "contrato",
-  formaPagamento: "contrato", primeiroVencimento: "contrato", observacoesPagamento: "contrato", observacaoNota: "contrato", diasAposVencimento: "contrato", diaFixoMes: "contrato", ajusteFinsDeSemana: "contrato",
+  formaPagamento: "contrato", primeiroVencimento: "contrato", emailDetalhesDia: "contrato", observacoesPagamento: "contrato", observacaoNota: "contrato", diasAposVencimento: "contrato", diaFixoMes: "contrato", ajusteFinsDeSemana: "contrato",
   descricaoServicos: "escopo", unidadeIds: "escopo", prazosAtendimento: "escopo",
   artNumero: "rt", artVencimento: "rt", artId: "rt", responsavelTecnicoId: "rt",
   reajusteIndice: "gestao", reajustePercentual: "gestao", reajusteMesAniversario: "gestao", reajusteNotificarDias: "gestao",
@@ -266,6 +266,8 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
           reembolsaDespesas: initialData.reembolsaDespesas ?? false,
           emitirNfseAuto: initialData.emitirNfseAuto ?? false,
           emitirBoletoAuto: initialData.emitirBoletoAuto ?? false,
+          nfseSoQuandoPago: initialData.nfseSoQuandoPago ?? false,
+          emailDetalhesDia: initialData.emailDetalhesDia ?? undefined,
           nfseReferencia: initialData.nfseReferencia ?? "CORRENTE",
           diaFaturamento: initialData.diaFaturamento ?? undefined,
           servicoId: (initialData as { servicoId?: string | null }).servicoId ?? "",
@@ -314,6 +316,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
           reembolsaDespesas: false,
           emitirNfseAuto: false,
           emitirBoletoAuto: false,
+          nfseSoQuandoPago: false,
           nfseReferencia: "CORRENTE",
           diaFaturamento: undefined,
           tipoVencimento: "DIAS_APOS_FATURAMENTO",
@@ -433,6 +436,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
   const podeBoletoAuto = podeAutomatizar && podePerm("financeiro", "contasReceber");
   const emitirNfseAutoVal = !!watch("emitirNfseAuto");
   const emitirBoletoAutoVal = !!watch("emitirBoletoAuto");
+  const nfseSoQuandoPagoVal = !!watch("nfseSoQuandoPago");
   const duracaoTexto = mesesVigencia != null ? `${mesesVigencia} ${mesesVigencia === 1 ? "mês" : "meses"}` : "Indeterminado";
 
 
@@ -832,6 +836,26 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
               onChange={(v) => setValue("emitirNfseAuto", v, { shouldDirty: true })}
               disabled={!podeNfseAuto || !faturamentoAutomaticoVal}
             />
+            {/* Contratos PR2b (como no CA): a NFS-e assim que a medição é aprovada ou só quando a cobrança é paga */}
+            {emitirNfseAutoVal && (
+              <div className="py-2 space-y-1" data-nfse-quando role="radiogroup" aria-label="Quando emitir a NFS-e">
+                <p className="text-xs font-medium text-ink-muted">Emitir a NFS-e</p>
+                <div className="flex flex-wrap gap-x-6 gap-y-1">
+                  {([[false, "Assim que a cobrança for gerada"], [true, "Só quando a cobrança for paga"]] as const).map(([v, rotulo]) => (
+                    <label key={String(v)} className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+                      <input type="radio" name="nfseSoQuandoPago" checked={nfseSoQuandoPagoVal === v} disabled={!podeNfseAuto || !faturamentoAutomaticoVal}
+                        onChange={() => setValue("nfseSoQuandoPago", v, { shouldDirty: true })} className="accent-primary-600" />
+                      {rotulo}
+                    </label>
+                  ))}
+                </div>
+                {nfseSoQuandoPagoVal && (
+                  <p className="text-xs text-ink-muted" data-nfse-quando-pago-aviso>
+                    A cobrança fica liberada para receber logo na aprovação; a nota sai na rodada do dia seguinte ao pagamento.
+                  </p>
+                )}
+              </div>
+            )}
             <ToggleSwitch
               label="Emitir e enviar o boleto sozinho"
               dica="Com a NF autorizada (automática ou manual), o boleto do Banco Inter de cada cobrança da medição é emitido e enviado por e-mail ao cliente. Cobrança com boleto não ganha outro. Pede também a permissão Financeiro › Contas a receber."
@@ -839,6 +863,13 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
               onChange={(v) => setValue("emitirBoletoAuto", v, { shouldDirty: true })}
               disabled={!podeBoletoAuto || !faturamentoAutomaticoVal}
             />
+            {/* Contratos PR2b (como no CA): os detalhes da cobrança em aberto por e-mail, no dia escolhido */}
+            <div className="py-2" data-email-detalhes>
+              <FormField label="Enviar os detalhes da cobrança por e-mail no dia" hint="1 a 31" name="emailDetalhesDia"
+                dica="No dia escolhido, todo mês, o cliente recebe por e-mail a cobrança em aberto do contrato que vence primeiro: com boleto, o e-mail do boleto; sem boleto, o lembrete com valor e vencimento. Em branco, não envia. Dia 29 a 31 em mês mais curto: no último dia do mês.">
+                <Input {...register("emailDetalhesDia")} type="number" min={1} max={31} placeholder="Não enviar" disabled={!podeAutomatizar} className="max-w-[8rem]" />
+              </FormField>
+            </div>
             {podeAutomatizar && !temNfse && (
               <p className="py-2 text-xs text-ink-muted" data-nfse-desligada>
                 O módulo NFS-e está desligado: a cobrança espera a NF registrada à mão na medição.
