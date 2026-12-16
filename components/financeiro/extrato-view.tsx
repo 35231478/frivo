@@ -39,6 +39,7 @@ import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-con
 import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { PARAM_DESPESA, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
+import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
 
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
@@ -504,9 +505,9 @@ function ExtratoTela(p: ExtratoViewProps) {
       )}
 
       <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe} categorias={categorias}
-        painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} fundo="[data-lista-extrato]" onAlterada={() => router.refresh()} />
+        painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} fundo="[data-lista-extrato]" onAlterada={() => depoisDoVoltar(() => router.refresh())} />
       <DetalheContaPagar id={despesa.id} onFechar={despesa.fechar} onAbrirConta={despesa.abrir}
-        painel={despesa.painel} onAbrirPainel={despesa.abrirPainel} onFecharPainel={despesa.fecharPainel} fundo="[data-lista-extrato]" onAlterada={() => router.refresh()} />
+        painel={despesa.painel} onAbrirPainel={despesa.abrirPainel} onFecharPainel={despesa.fecharPainel} fundo="[data-lista-extrato]" onAlterada={() => depoisDoVoltar(() => router.refresh())} />
 
       <Modal aberto={!!conciliado} onFechar={() => setConciliado(null)} titulo={conciliado ? `Editar ${conciliado.numero || "lançamento"}` : "Editar lançamento"}>
         {conciliado && (
