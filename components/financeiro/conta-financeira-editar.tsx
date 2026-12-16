@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, ChevronDown, Landmark, Scale, Trash2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, Scale, Trash2 } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import {
   ehTipoConta, ROTULO_BANDEIRA, ROTULO_MODALIDADE, ROTULO_TIPO, rotuloNome, saldoInicialParaAcertar,
@@ -18,10 +18,11 @@ import { toast } from "@/components/ui/avisos";
 import { EditorContaFinanceira, type ContaParaCartao } from "@/components/cadastros/editores/editor-conta-financeira";
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { excluirContaFinanceira, mudarAtivoConta } from "@/components/financeiro/excluir-conta-financeira";
+import { LogoBanco } from "@/components/financeiro/logo-banco";
 
 /** A conta (lib/financeiro/contas-financeiras-server › ContaFinanceiraTela, como item do cadastro) */
 export type ContaParaEditar = ItemCadastroTela & {
-  tipo: string | null; modalidade: string | null; bancoNome: string; agencia: string | null; conta: string | null;
+  tipo: string | null; modalidade: string | null; codigoBanco?: string | null; bancoNome: string; agencia: string | null; conta: string | null;
   saldoInicial: number | null; saldoInicialEm: string | null; saldo: number;
   cartaoFinal: string | null; cartaoBandeira: string | null; contaPagamentoId: string | null;
   diaFechamento: number | null; diaVencimento: number | null;
@@ -81,7 +82,7 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
     <div className="max-w-5xl mx-auto space-y-4" data-pagina-conta={conta.id}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="p-3 rounded-lg bg-primary-50 text-primary-600 shrink-0"><Landmark className="w-6 h-6" aria-hidden /></div>
+          <LogoBanco codigoBanco={conta.codigoBanco} banco={conta.bancoNome} semBanco={tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} tamanho="lg" />
           <div className="min-w-0">
             <p className="text-sm text-ink-muted">{tipo ? ROTULO_TIPO[tipo] : "Conta financeira"}{conta.ativo ? "" : " · inativa"}</p>
             <h1 className="page-title truncate" data-nome-conta>{conta.nome}</h1>
