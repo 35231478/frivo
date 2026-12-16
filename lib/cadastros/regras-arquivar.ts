@@ -179,10 +179,10 @@ export interface UsoEndereco {
  * os equipamentos ativos (ficariam num local que some dos seletores).
  */
 export function bloqueioInativarEndereco(u: Pick<UsoEndereco, "principal" | "equipamentosAtivos">): string | null {
-  if (u.principal) return "Endereço principal não pode ser inativado: marque outro endereço como principal antes.";
+  if (u.principal) return "O local principal não pode ser inativado: marque outro local como principal antes.";
   if (u.equipamentosAtivos > 0) {
     const qtd = pl(u.equipamentosAtivos, "equipamento ativo", "equipamentos ativos");
-    return `Tem ${qtd} neste endereço: mova ou inative os equipamentos antes.`;
+    return `Tem ${qtd} neste local: mova ou inative os equipamentos antes.`;
   }
   return null;
 }

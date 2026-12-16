@@ -276,7 +276,7 @@ export async function executarAcao(empresaId: string, p: PapelAtendimento, id: s
     case "assumir":
     case "tomar": {
       const de = pedido.acao === "assumir" ? null : visto;
-      if (pedido.acao === "tomar" && !de) return falha(409, "A conversa não tem dono: use Assumir.");
+      if (pedido.acao === "tomar" && !de) return falha(409, "A conversa não tem atendente: use Assumir.");
       const r = await prisma.whatsappConversa.updateMany({
         where: { id: c.id, empresaId, situacao: "ABERTA", atendenteId: de },
         data: { atendenteId: p.usuarioId, atendenteDesde: agora },

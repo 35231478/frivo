@@ -76,14 +76,15 @@ describe("b) satisfação do aceite", () => {
     satisfacao: 5, unidades: [], anexos: [], contatosCliente: [], interacoes: [], _count: { contratos: 0 },
   };
   // Leva H (mudança intencional): a seção "Satisfação" da aba Relacionamento virou um sinal no cabeçalho da ficha
-  // ("★ 3,7 (3)", com a origem no title) — e só aparece quando há avaliação ("só o que importa")
+  // ("3,7 (3)" com o ícone Star na frente, como a lista; a origem no title) — e só aparece quando há avaliação
   for (const consulta of [true, false]) {
     it(`ficha (${consulta ? "consulta" : "edição"}): a média do aceite, sem as estrelas digitadas à mão`, async () => {
       const { ClienteForm } = await import("@/components/forms/cliente-form");
       await montar(await comPermissoes(permissoesTotais(), createElement(ClienteForm, { initialData: CLIENTE, consulta, satisfacaoAceite: { media: 3.7, avaliacoes: 3 } } as any)));
       const s = $('[data-sinal="satisfacao"]');
       if (consulta) {
-        expect(txt(s)).toBe("★ 3,7 (3)");
+        expect(txt(s)).toBe("3,7 (3)");
+        expect(s!.querySelector("svg[data-icone-estrela]")).not.toBeNull(); // IN-15: o ícone, não o caractere
         expect(s!.parentElement!.getAttribute("title")).toBe("Média 3,7 de 5 em 3 avaliações no aceite das OS");
       } else {
         expect(s).toBeNull(); // na edição, o cabeçalho é só cancelar/salvar

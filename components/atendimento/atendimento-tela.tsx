@@ -234,7 +234,7 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
 
 function DonoEtiqueta({ c }: { c: Pick<ItemLista, "situacao" | "atendenteNome" | "atendenteId"> & { minha?: boolean } }) {
   if (c.situacao !== "ABERTA") return <span className="rounded bg-surface-alt px-1.5 py-0.5 text-ink-muted" data-dono="encerrada">Encerrada</span>;
-  if (!c.atendenteNome) return <span className="rounded bg-atencao-claro px-1.5 py-0.5 font-semibold text-atencao-texto" data-dono="sem-dono">Sem dono</span>;
+  if (!c.atendenteNome) return <span className="rounded bg-atencao-claro px-1.5 py-0.5 font-semibold text-atencao-texto" data-dono="sem-dono">Sem atendente</span>;
   return (
     <span className="inline-flex items-center gap-1 rounded bg-primary-50 px-1.5 py-0.5 text-primary-700" data-dono="com-dono">
       <UserRound className="w-3 h-3" aria-hidden />{c.atendenteNome.split(" ")[0]}
@@ -320,7 +320,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-ink truncate" data-titulo-conversa>{c.cliente ?? tituloDe(c)}</p>
           <p className="text-xs text-ink-muted truncate" data-situacao-conversa>
-            {temNome(c) && `${c.telefoneFormatado} · `}{c.situacao !== "ABERTA" ? "encerrada" : c.atendenteNome ? `em atendimento por ${c.atendenteNome}` : "sem dono"}
+            {temNome(c) && `${c.telefoneFormatado} · `}{c.situacao !== "ABERTA" ? "encerrada" : c.atendenteNome ? `em atendimento por ${c.atendenteNome}` : "sem atendente"}
           </p>
         </div>
         {/* No celular, só o ícone: o nome e o telefone precisam do espaço */}
@@ -504,7 +504,7 @@ function PainelContato({ d, aoFechar, aoMudar }: { d: DetalheConversa; aoFechar:
         <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Atendimento</h3>
         <dl className="text-sm space-y-1">
           <Linha rotulo="Situação">{c.situacao === "ABERTA" ? "Aberta" : "Encerrada"}</Linha>
-          <Linha rotulo="Com">{c.atendenteNome ?? (c.situacao === "ABERTA" ? "Sem dono" : "Ninguém")}</Linha>
+          <Linha rotulo="Com">{c.atendenteNome ?? (c.situacao === "ABERTA" ? "Sem atendente" : "Ninguém")}</Linha>
           <Linha rotulo="Chegou em">{formatarData(c.abertaEm, "dd/MM/yyyy 'às' HH:mm")}</Linha>
           {c.encerradaEm && <Linha rotulo="Encerrada">{formatarData(c.encerradaEm, "dd/MM/yyyy 'às' HH:mm")}{c.encerradaPor ? ` por ${c.encerradaPor}` : ""}</Linha>}
           {c.motivoEncerramento && <Linha rotulo="Motivo">{c.motivoEncerramento}</Linha>}
@@ -568,7 +568,7 @@ function EncerrarModal({ aberto, onFechar, aoConfirmar }: { aberto: boolean; onF
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo="Encerrar a conversa" tamanho="sm">
       <div className="space-y-4" data-modal-encerrar>
-        <p className="text-sm text-ink-muted">Sai da caixa. Se o cliente escrever de novo, ela volta sem dono.</p>
+        <p className="text-sm text-ink-muted">Sai da caixa. Se o cliente escrever de novo, ela volta sem atendente.</p>
         <FormField label="Motivo" hint="Opcional. Ex.: resolvido, engano, propaganda.">
           <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value.slice(0, MOTIVO_MAX))} rows={2} data-campo="motivo-encerrar" />
         </FormField>

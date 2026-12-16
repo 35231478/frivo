@@ -38,8 +38,8 @@ describe("glossário nos rótulos", () => {
   it("botão principal de criar é 'Novo/Nova <entidade>'; o diálogo de edição salva com 'Salvar'", () => {
     for (const f of ["components/forms/contatos-manager.tsx", "components/forms/unidades-manager.tsx", "components/forms/contatos-local.tsx", "components/forms/unidades-local.tsx"]) {
       const src = ler(f);
-      expect(src, f).toMatch(/Nov[oa] (contato|endereço)/);
-      expect(src, f).not.toMatch(/Adicionar (contato|endereço)/);
+      expect(src, f).toMatch(/Nov[oa] (contato|local)/);
+      expect(src, f).not.toMatch(/Adicionar (contato|local|endereço)/);
       expect(src, f).not.toMatch(/"Adicionar" : "Salvar"/);
     }
     for (const f of ["components/cadastros/cadastro-padrao.tsx", "components/os/os-orcamento.tsx"]) expect(ler(f), f).not.toMatch(/\? "Salvar" : "Adicionar"|"Adicionar" : "Salvar"/);
