@@ -60,7 +60,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
       "Painel financeiro",
       "Contas financeiras",
       "Visão de competência",
-      "Contas a pagar", "Despesas de campo", "Pedidos de compra",
+      "Contas a pagar", "Pedidos de compra",
       "Contas a receber", "Medições", "Faturamento de contratos",
       "Extrato de movimentações",
       "Fluxo de caixa",

@@ -18,7 +18,7 @@ import { Stamp, AlertTriangle,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
-  CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
+  CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck,
   Target,
   BarChart3,
@@ -38,6 +38,13 @@ interface Item {
   somenteAcao?: boolean;
   /** Aparece para quem tem QUALQUER uma destas permissões (ex.: Conversas = ver OS ou "Conversas") */
   qualquer?: [string, Acao][];
+  /**
+   * As outras abas da mesma tela (junções de 16/12): o item aparece para quem vê o item OU alguma aba, abre a primeira
+   * que a pessoa vê e acende em todas elas.
+   */
+  abas?: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer">[];
+  /** Rotas que também acendem o item (preenchido pelo filtro a partir de `abas`) */
+  tambem?: string[];
 }
 interface Grupo {
   tipo: "grupo";
@@ -158,7 +165,7 @@ const OPERACIONAL: Secao[] = [
 /**
  * Módulo FINANCEIRO (docs/fluxo-extrato/proposta.md, Parte 8; pergunta 5): uma lista só, na ordem do Conta Azul,
  * com o Painel financeiro em cima. O que só o Frivo tem fica logo depois do item vizinho (Medições e Faturamento de
- * contratos depois de Contas a receber; Despesas de campo e Pedidos de compra depois de Contas a pagar); Cadastros
+ * contratos depois de Contas a receber; Pedidos de compra depois de Contas a pagar, que tem Despesas de campo como aba); Cadastros
  * recolhido, como lá, com Fornecedores; Notas fiscais, Dados fiscais e Custo de pessoal no fim.
  */
 const FINANCEIRO: Secao[] = [
@@ -169,8 +176,10 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
       // As telas do fluxo (Partes 2, 4 e 5) pedem o Fluxo de caixa: o item segue a mesma ação da página
       { href: "/financeiro/competencia", icone: CalendarRange, label: "Visão de competência", modulo: "financeiro", acao: "fluxoCaixa" },
-      { href: "/financeiro/contas-pagar", icone: Upload, label: "Contas a pagar", modulo: "financeiro" },
-      { href: "/financeiro/despesas-campo", icone: ReceiptText, label: "Despesas de campo", modulo: "financeiro" },
+      // Despesas de campo é aba de Contas a pagar (junção de 16/12): a mesma regra que o item dela tinha
+      { href: "/financeiro/contas-pagar", icone: Upload, label: "Contas a pagar", modulo: "financeiro", abas: [
+        { href: "/financeiro/despesas-campo", modulo: "financeiro" },
+      ] },
       { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
       // auditoria 05/12, N3: a mesma ação que a página exige (contas-receber/page.tsx)
       { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro", acao: "contasReceber" },
@@ -220,7 +229,7 @@ const baseHref = (i: Item) => i.href.split("#")[0];
 
 /** Todas as bases de rota marcadas com sua vista (para descobrir a qual módulo uma rota pertence). */
 const BASES_POR_VISTA: { base: string; vista: Vista }[] = (Object.keys(VISTAS) as Vista[]).flatMap((vista) =>
-  VISTAS[vista].flatMap((s) => s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).map((i) => ({ base: baseHref(i), vista })))),
+  VISTAS[vista].flatMap((s) => s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).flatMap((i) => [baseHref(i), ...(i.abas ?? []).map((a) => baseHref(a as Item))].map((base) => ({ base, vista }))))),
 );
 
 /**
@@ -326,7 +335,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   // Os MÓDULOS que a empresa desligou: um gate acima do RBAC — o item some do menu mesmo para
   // quem tem todas as permissões, porque a empresa não tem o módulo (lib/modulos/catalogo).
   const { rotaDesligada, contador } = useModulos();
-  const podeVer = (i: Item) => {
+  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer">) => {
     const href = i.href.split("#")[0];
     if (rotaDesligada(href)) return false;
     if (i.qualquer) return i.qualquer.some(([mod, a]) => pode(permissoes, mod, a, role));
@@ -337,13 +346,21 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
     return podeEntrarNoModulo(permissoes, m, role) && (!i.acao || pode(permissoes, m, i.acao, role));
   };
 
+  // Junções de 16/12: o item com abas aparece se a pessoa vê alguma delas, abre a primeira visível e acende em todas
+  const comAbas = (i: Item): Item | null => {
+    if (!i.abas) return podeVer(i) ? i : null;
+    const visiveis = [i, ...i.abas].filter((a) => podeVer(a));
+    if (visiveis.length === 0) return null;
+    return { ...i, href: visiveis[0].href, tambem: visiveis.map((a) => baseHref(a as Item)) };
+  };
+
   // Filtra seções por permissão (itens sem permissão somem; grupos/seções vazios somem)
   const filtrar = (secoes: Secao[]) =>
     secoes.map((sec) => {
       const entries = sec.entries
         .map((e) => {
-          if (!ehGrupo(e)) return podeVer(e) ? e : null;
-          const itens = e.itens.filter((i) => podeVer(i));
+          if (!ehGrupo(e)) return comAbas(e);
+          const itens = e.itens.map(comAbas).filter((i): i is Item => i !== null);
           return itens.length > 0 ? { ...e, itens } : null;
         })
         .filter(Boolean) as (Item | Grupo)[];
@@ -375,12 +392,13 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
 
   // Item ativo pelo prefixo mais longo dentro da vista atual
   const basesAtuais = secoesVisiveis.flatMap((s) =>
-    s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).map((i) => baseHref(i))),
+    s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).flatMap((i) => [baseHref(i), ...(i.tambem ?? [])].map((b) => ({ b, item: baseHref(i) })))),
   );
   let ativoHref: string | null = null;
-  for (const b of basesAtuais) {
+  let tamanhoAtivo = -1;
+  for (const { b, item } of basesAtuais) {
     if (pathname === b || pathname.startsWith(b + "/")) {
-      if (!ativoHref || b.length > ativoHref.length) ativoHref = b;
+      if (b.length > tamanhoAtivo) { tamanhoAtivo = b.length; ativoHref = item; }
     }
   }
   const itemAtivo = (i: Item) => baseHref(i) === ativoHref;
