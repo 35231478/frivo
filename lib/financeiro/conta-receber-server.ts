@@ -14,7 +14,7 @@ import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { detalheDaRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
-import { formatarMoeda } from "@/lib/utils";
+import { formatarMoeda, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
@@ -50,7 +50,7 @@ export async function excluirContaReceber(
   if (!r.count) return false;
   await registrarEventoCR({
     empresaId: p.empresaId, contaReceberId: c.id, tipo: "EXCLUIDA", usuarioId: p.usuarioId ?? null,
-    detalhe: [`${c.numero} — ${formatarMoeda(Number(c.valor))} (status anterior: ${c.status})`, p.justificativa].filter(Boolean).join(" · "),
+    detalhe: [`${c.numero} — ${formatarMoeda(Number(c.valor))} (situação anterior: ${LABELS_STATUS_CONTA_RECEBER[c.status] ?? c.status})`, p.justificativa].filter(Boolean).join(" · "),
   }, db);
   return true;
 }

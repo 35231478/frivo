@@ -594,7 +594,9 @@ describe("Equipamentos", () => {
     respostas["GET /api/qrcodes/q1"] = { status: 200, corpo: { imagem: "data:image/png;base64,AAAA", urlPublica: "https://x/qr/t" } };
     await montar(createElement(QrBotao, { equipamentoId: "eq1", qr: { id: "q1", codigo: "QR-101" }, podeVincular: false, podeDesvincular: false, podeImprimir: true }), E(["visualizar"]));
     await clicar($("[data-qr-botao]"));
-    expect($("[data-imprimir-qr]")!.getAttribute("href")).toBe("/qrcodes/imprimir?ids=q1");
+    // Mesma aba, e a seta da impressão volta para a ficha (antes abria outra aba que voltava para QR Codes)
+    expect($("[data-imprimir-qr]")!.getAttribute("href")).toBe("/qrcodes/imprimir?ids=q1&de=%2Fequipamentos%2Feq1");
+    expect($("[data-imprimir-qr]")!.getAttribute("target")).toBeNull();
     expect($("[data-baixar-qr]")).toBeTruthy();
     expect($("[data-desvincular-qr]")).toBeNull();
     expect(gravacoes()).toEqual([]);
@@ -607,6 +609,14 @@ describe("Equipamentos", () => {
       respostas["GET /api/qrcodes/q1"] = { status: 200, corpo: { imagem: "data:image/png;base64,AAAA", urlPublica: "https://x/qr/t" } };
       await montar(createElement(EquipamentoQrSection, { equipamentoId: "eq1", qrInicial: qr }), E(["visualizar", "editar"]));
     }
+
+    it("a lista de etiquetas livres recusada (403) deixa o seletor vazio, sem quebrar a seção", async () => {
+      const { EquipamentoQrSection } = await import("@/components/forms/equipamento-qr-section");
+      respostas["GET /api/qrcodes"] = { status: 403, corpo: { erro: "Sem permissão." } };
+      await montar(createElement(EquipamentoQrSection, { equipamentoId: "eq1", qrInicial: null }), E(["visualizar", "criar"]));
+      expect($("[data-gerar-qr]")).toBeTruthy();
+      expect($$("select option").filter((o) => (o as HTMLOptionElement).value)).toHaveLength(0);
+    });
 
     it("desvincular pede confirmação; cancelar não grava; confirmar grava, avisa e a aba volta ao 'sem QR'", async () => {
       await abrir({ id: "q1", codigo: "QR-101" });

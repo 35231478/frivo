@@ -90,9 +90,10 @@ export interface OsNaFila {
  * Toda OS viva com material (produto) ainda não separado por inteiro entra sozinha; sai quando tudo foi separado.
  * Ordem: previsão mais próxima primeiro (sem previsão por último), depois a mais antiga.
  */
-export async function filaSeparacao(empresaId: string): Promise<OsNaFila[]> {
+export async function filaSeparacao(empresaId: string, escopo: Prisma.OrdemServicoWhereInput = {}): Promise<OsNaFila[]> {
   const materiais = await prisma.osMaterial.findMany({
-    where: { ordemServico: { empresaId, status: { notIn: [...STATUS_FORA_DA_FILA] } }, produtoId: { not: null }, quantidade: { gt: 0 }, OR: [{ estadoSeparacao: null }, { estadoSeparacao: "SEPARADO" }] },
+    // ES-02: `escopo` = filtroOrdens da pessoa ("Ver só os próprios"), o mesmo que a rota da OS aplica
+    where: { ordemServico: { empresaId, status: { notIn: [...STATUS_FORA_DA_FILA] }, AND: [escopo] }, produtoId: { not: null }, quantidade: { gt: 0 }, OR: [{ estadoSeparacao: null }, { estadoSeparacao: "SEPARADO" }] },
     select: {
       id: true, produtoId: true, descricao: true, unidade: true, quantidade: true, quantidadeSeparada: true, estadoSeparacao: true, ordem: true,
       ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true, descricao: true, previsaoConclusao: true, criadoEm: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } } } },
@@ -122,8 +123,8 @@ export async function filaSeparacao(empresaId: string): Promise<OsNaFila[]> {
 }
 
 /** Quantas OS estão na fila (o sino de quem tem "Estoque › Separar material"). */
-export async function contarFilaSeparacao(empresaId: string): Promise<number> {
-  return (await filaSeparacao(empresaId)).length;
+export async function contarFilaSeparacao(empresaId: string, escopo: Prisma.OrdemServicoWhereInput = {}): Promise<number> {
+  return (await filaSeparacao(empresaId, escopo)).length;
 }
 
 /* ───────── Materiais de uma OS ───────── */

@@ -157,8 +157,11 @@ describe("14. os filtros vão para a URL", () => {
     nav.pathname = "/veiculos/checklist";
     nav.sp = new URLSearchParams("aba=preenchidos&alertas=1");
     respostas["GET /api/checklists?"] = { status: 200, corpo: [CK("1", "CONCLUIDO"), CK("2", "COM_ALERTAS")] };
+    // "Só com alertas" vai também ao servidor (vale para todos os checklists, não só para a primeira página)
+    respostas["GET /api/checklists?alertas=1"] = { status: 200, corpo: [CK("2", "COM_ALERTAS")] };
     const { ChecklistsPreenchidos } = await import("@/components/veiculos/checklists-preenchidos");
     await montar(createElement(ChecklistsPreenchidos, { colaboradores: [] }), montarPermissoes({ veiculos: ["visualizar"] }));
+    expect(chamadas.map((c) => c.url)).toContain("/api/checklists?alertas=1");
     expect($<HTMLInputElement>("[data-filtro-alertas] input")!.checked).toBe(true);
     expect($$("tr[data-checklist]").map((l) => l.getAttribute("data-checklist"))).toEqual(["2"]);
     await clicar($("[data-filtro-alertas] input"));
@@ -168,12 +171,34 @@ describe("14. os filtros vão para a URL", () => {
     // (a URL simulada não muda: o alertas=1 de antes continua nela)
     expect(ultimaUrl()).toBe("/veiculos/checklist?aba=preenchidos&alertas=1&situacao=inativos");
   });
+  it("lista longa: mostra 'N de T', e 'Mostrar mais' pede a próxima leva sem esvaziar a tela", async () => {
+    nav.pathname = "/veiculos/checklist";
+    nav.sp = new URLSearchParams("aba=preenchidos");
+    const { PAGINA_CHECKLISTS } = await import("@/lib/veiculos/checklist");
+    const muitos = Array.from({ length: PAGINA_CHECKLISTS + 1 }, (_, i) => CK(String(i + 1), "CONCLUIDO"));
+    const pedidos: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      pedidos.push(String(url));
+      const limite = Number(new URL(String(url), "http://x").searchParams.get("limite") ?? PAGINA_CHECKLISTS);
+      return new Response(JSON.stringify(String(url).startsWith("/api/checklists") ? muitos.slice(0, limite) : {}), { status: 200, headers: { "Content-Type": "application/json", "X-Total-Count": String(muitos.length) } });
+    }));
+    const { ChecklistsPreenchidos } = await import("@/components/veiculos/checklists-preenchidos");
+    await montar(createElement(ChecklistsPreenchidos, { colaboradores: [] }), montarPermissoes({ veiculos: ["visualizar"] }));
+    expect(txt($("[data-contagem-checklists]"))).toBe(`${PAGINA_CHECKLISTS} de ${PAGINA_CHECKLISTS + 1} checklists`);
+    await clicar($("[data-mostrar-mais-checklists]"));
+    expect(pedidos.at(-1)).toBe(`/api/checklists?limite=${PAGINA_CHECKLISTS * 2}`);
+    expect($$("tr[data-checklist]")).toHaveLength(PAGINA_CHECKLISTS + 1);
+    expect(txt($("[data-contagem-checklists]"))).toBe(`${PAGINA_CHECKLISTS + 1} checklists`);
+    expect($("[data-mostrar-mais-checklists]")).toBeNull();
+  });
   it("na ficha do veículo, os filtros ficam só na tela (sem mexer na URL do cadastro)", async () => {
     nav.pathname = "/veiculos/v1/editar";
     respostas["GET /api/checklists?veiculoId=v1"] = { status: 200, corpo: [CK("1", "CONCLUIDO"), CK("2", "COM_ALERTAS")] };
+    respostas["GET /api/checklists?veiculoId=v1&alertas=1"] = { status: 200, corpo: [CK("2", "COM_ALERTAS")] };
     const { ChecklistsPreenchidos } = await import("@/components/veiculos/checklists-preenchidos");
     await montar(createElement(ChecklistsPreenchidos, { colaboradores: [], veiculoId: "v1" }), montarPermissoes({ veiculos: ["visualizar"] }));
     await clicar($("[data-filtro-alertas] input"));
+    expect(chamadas.at(-1)!.url).toBe("/api/checklists?veiculoId=v1&alertas=1");
     expect($$("tr[data-checklist]").map((l) => l.getAttribute("data-checklist"))).toEqual(["2"]);
     expect(nav.replace).not.toHaveBeenCalled();
   });

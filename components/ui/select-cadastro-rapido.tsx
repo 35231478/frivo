@@ -606,7 +606,7 @@ function MiniCadastro({
       setNotaConsulta({ campo: c.nome, texto: notaDaSugestao(r.preenchidos, Object.fromEntries(outros.map((x) => [x.nome, x.label])), c.consulta.origem) });
       setFaltando((f) => { const n = new Set(f); for (const k of r.preenchidos) n.delete(k); return n; });
     } catch (e) {
-      setNotaConsulta({ campo: c.nome, texto: e instanceof Error && e.message ? e.message : "Não foi possível consultar. Preencha à mão.", erro: true });
+      setNotaConsulta({ campo: c.nome, texto: e instanceof Error && e.message ? e.message : "Não foi possível consultar. Preencha manualmente.", erro: true });
     } finally { setConsultando(null); }
   }
 

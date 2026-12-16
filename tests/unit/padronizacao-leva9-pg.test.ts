@@ -176,7 +176,13 @@ describe.skipIf(!URL_PG)("Leva 9 — Desempenho: o dinheiro atrás da permissão
     expect(painel.grupos.flatMap((g: any) => g.regra?.faixas ?? []).every((f: any) => f.valor === null)).toBe(true);
     const ficha = (await chamar(R.ficha, "GET", { id: "t1" }, undefined, `?mes=${MES}`)).json;
     expect(ficha.linha.bonus).toBeNull();
-    expect(JSON.stringify(painel)).not.toContain("350");
+    // Nenhum campo traz o valor da faixa (350). Confere os valores, e não o texto do JSON: um id gerado ao acaso
+    // (cuid) pode conter "350" e derrubava o teste sem haver dinheiro na resposta.
+    const valores = (x: unknown): unknown[] =>
+      Array.isArray(x) ? x.flatMap(valores) : x && typeof x === "object" ? Object.values(x).flatMap(valores) : [x];
+    const ehValorDaFaixa = (v: unknown) => (typeof v === "number" || typeof v === "string") && v !== "" && Number(v) === 350;
+    expect(valores(painel).filter(ehValorDaFaixa)).toEqual([]);
+    expect(valores(ficha).filter(ehValorDaFaixa)).toEqual([]);
 
     // a mesma leitura, com Gerenciar, traz os valores
     gestao();
