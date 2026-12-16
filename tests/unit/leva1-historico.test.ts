@@ -35,6 +35,9 @@ vi.mock("@/lib/prisma", async () => {
       atividadeOs: (r, T) => ({ tipoOs: null, tecnico: null, equipe: null, tecnicosEquipe: [], veiculo: null, respostas: [], ordemServico: T("ordemServico").find((o) => o.id === r.ordemServicoId) }),
       checklistItemTemplate: (r, T) => ({ _count: { itensPreenchidos: T("checklistItemPreenchido").filter((i) => i.itemTemplateId === r.id).length } }),
       checklistTemplate: (r, T) => ({ itens: T("checklistItemTemplate").filter((i) => i.templateId === r.id).sort((a, b) => a.ordem - b.ordem) }),
+    }, {
+      // O checklist preenchido grava os itens junto (itens: { create })
+      checklistPreenchido: { itens: ["checklistItemPreenchido", "checklistId"] },
     }),
   };
 });
@@ -258,6 +261,20 @@ describe("checklist de veículo com histórico: editar sem apagar", () => {
     expect(r.json.itens.map((i: Linha) => i.descricao)).toEqual(["Pneus", "Óleo", "Extintor"]);
   });
 
+  it("preenchido pelo escritório: o alerta é calculado no servidor (não vem da tela) e veículo inativo é recusado", async () => {
+    const nok = await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [
+      { itemTemplateId: "iA", valor: "NOK", alerta: false }, { itemTemplateId: "iB", valor: "OK", alerta: true }, { itemTemplateId: "iC", valor: "OK" },
+    ] });
+    expect(nok.status).toBe(201);
+    expect([nok.json.status, nok.json.temAlerta]).toEqual(["COM_ALERTAS", true]);
+    const gravados = db.t.checklistItemPreenchido.filter((i) => i.checklistId === nok.json.id);
+    expect(Object.fromEntries(gravados.map((i) => [i.itemTemplateId, i.alerta]))).toEqual({ iA: true, iB: false, iC: false });
+
+    db.t.veiculo.find((v) => v.id === "v1")!.status = "INATIVO";
+    const inativo = await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iA", valor: "OK" }] });
+    expect([inativo.status, inativo.json.erro]).toEqual([400, "Veículo inativo não recebe checklist. Reative o veículo antes."]);
+  });
+
   it("preenchimento novo só vê/aceita itens ativos", async () => {
     await chamar(modelo, "PUT", { id: "ckA" }, editarSemFarois);
     const lista = await chamar(modelos, "GET", {});
@@ -265,7 +282,12 @@ describe("checklist de veículo com histórico: editar sem apagar", () => {
     expect((await chamar(modelo, "GET", { id: "ckA" })).json.itens.map((i: Linha) => i.id)).not.toContain("iB");
     const comRemovido = await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iB", valor: "OK" }] });
     expect(comRemovido.status).toBe(400);
-    expect((await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iA", valor: "OK" }] })).status).toBe(201);
+    // obrigatório sem resposta é recusado no servidor (varredura 16/12), como na edição e no app
+    const semObrigatorio = await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iA", valor: "OK" }] });
+    expect([semObrigatorio.status, semObrigatorio.json.erro]).toEqual([400, "Preencha: Óleo"]);
+    const extintor = db.t.checklistItemTemplate.find((i) => i.descricao === "Extintor")!.id as string;
+    const completo = await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iA", valor: "OK" }, { itemTemplateId: "iC", valor: "OK" }, { itemTemplateId: extintor, valor: "OK" }] });
+    expect(completo.status).toBe(201);
   });
 
   it("mudar o texto de um item já usado cria nova versão (o preenchido antigo fica com o texto original)", async () => {

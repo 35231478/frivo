@@ -6,9 +6,11 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { filaDevolucao } from "@/lib/estoque/devolucao-server";
+import { contarFilaSeparacao } from "@/lib/estoque/separacao-server";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { AbasDaTela } from "@/components/layout/abas-da-tela";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 
@@ -23,13 +25,15 @@ export default async function FilaDevolucaoPage() {
   const u = (await exigirModuloNaPagina("estoque"))!.user!;
   if (!pode(u.permissoes, "estoque", "separar", u.role)) redirect("/sem-permissao");
   const verEstoque = pode(u.permissoes, "estoque", "visualizar", u.role);
-  const fila = await filaDevolucao(u.empresaId);
+  // Junção 16/12: A separar é a outra aba desta tela (mesma permissão); o rótulo leva a contagem de cada fila
+  const [fila, aSeparar] = await Promise.all([filaDevolucao(u.empresaId), contarFilaSeparacao(u.empresaId)]);
   const itensTexto = (o: (typeof fila)[number]) => o.itens.map((i) => `${i.descricao} ${formatarQtd(i.quantidade)} ${i.unidade}`).join(" · ") + (o.aDevolver > o.itens.length ? " · …" : "");
 
   return (
     <div className="space-y-3" data-fila-devolucao>
       {verEstoque && <Link href="/estoque" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Estoque</Link>}
       <CabecalhoLista titulo="A devolver" total={fila.length} ajuda={<Dica rotulo="A devolver" lado="direita" texto="Material separado que sobrou depois do consumo informado, e material reservado de OS cancelada: volta ao estoque ao confirmar a devolução. A OS some daqui quando tudo voltou." />} />
+      <AbasDaTela abas={[{ href: "/estoque/separacao", label: `A separar (${aSeparar})` }, { href: "/estoque/devolucao", label: `A devolver (${fila.length})` }]} />
 
       <div className="card overflow-hidden">
         {fila.length === 0 ? (

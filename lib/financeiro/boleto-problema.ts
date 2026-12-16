@@ -1,0 +1,66 @@
+/**
+ * Boletos com problema: o que o escritório precisa resolver, num lugar só (filtro "Boleto" de Contas a receber, a marca
+ * na linha e a contagem no cartão do banco). Regra PURA: a lista, o filtro no banco e o cartão usam as mesmas.
+ *  - SEM_CODIGO: emitido há mais de 1 h e o banco ainda não devolveu a linha digitável (o cliente não tem o que pagar);
+ *  - PAGO_SEM_BAIXA: pago no banco e a conta continua em aberto (a baixa não entrou);
+ *  - PAGO_EM_DOBRO: pago no banco e a conta já tinha sido baixada à mão (o cliente pode ter pago duas vezes);
+ *  - VENCIDO: o banco deu o boleto por vencido e a conta continua em aberto (falta a segunda via).
+ * A falha da rotina dos contratos vira pendência no contrato, e o erro de conversa com o banco aparece no cartão do
+ * banco: não entram aqui.
+ */
+export const BOLETO_PROBLEMA = "problema";
+/** Depois disso sem linha digitável, o boleto é problema (antes, o banco ainda pode estar registrando) */
+export const HORAS_SEM_CODIGO = 1;
+
+export type ProblemaBoleto = "SEM_CODIGO" | "PAGO_SEM_BAIXA" | "PAGO_EM_DOBRO" | "VENCIDO";
+export const TEXTO_PROBLEMA: Record<ProblemaBoleto, string> = {
+  SEM_CODIGO: "O banco ainda não devolveu a linha digitável: confira o boleto no banco.",
+  PAGO_SEM_BAIXA: "Pago no banco e a conta não baixou: confira o boleto no banco.",
+  PAGO_EM_DOBRO: "Pago no banco e já baixado à mão: veja se o cliente pagou duas vezes.",
+  VENCIDO: "Boleto vencido no banco: emita a segunda via.",
+};
+
+const EM_ABERTO = ["A_RECEBER", "ATRASADO"] as const;
+
+export interface ContaComBoleto {
+  status: string;
+  boletoStatus?: string | null;
+  boletoLinhaDigitavel?: string | null;
+  boletoCodigoBarras?: string | null;
+  boletoEmitidoEm?: Date | string | null;
+  /** Os recebimentos que ainda valem (não estornados) */
+  recebimentos?: readonly { origem: string }[] | null;
+}
+
+export function problemaDoBoleto(c: ContaComBoleto, agora = new Date()): ProblemaBoleto | null {
+  const aberta = (EM_ABERTO as readonly string[]).includes(c.status);
+  if (c.boletoStatus === "EMITIDO") {
+    const emitido = c.boletoEmitidoEm ? new Date(c.boletoEmitidoEm).getTime() : null;
+    const semCodigo = !c.boletoLinhaDigitavel && !c.boletoCodigoBarras;
+    return semCodigo && emitido !== null && agora.getTime() - emitido > HORAS_SEM_CODIGO * 3_600_000 ? "SEM_CODIGO" : null;
+  }
+  if (c.boletoStatus === "PAGO") {
+    if (aberta) return "PAGO_SEM_BAIXA";
+    const rec = c.recebimentos ?? [];
+    if (c.status === "RECEBIDO" && rec.length > 0 && !rec.some((r) => r.origem === "BOLETO")) return "PAGO_EM_DOBRO";
+    return null;
+  }
+  if (c.boletoStatus === "VENCIDO" && aberta) return "VENCIDO";
+  return null;
+}
+
+/** As mesmas regras, como condição do Prisma (filtro da lista e contagem do cartão) */
+export function condBoletoComProblema(agora = new Date()) {
+  const limite = new Date(agora.getTime() - HORAS_SEM_CODIGO * 3_600_000);
+  return {
+    OR: [
+      { boletoStatus: "EMITIDO" as const, boletoLinhaDigitavel: null, boletoCodigoBarras: null, boletoEmitidoEm: { lt: limite } },
+      { boletoStatus: "PAGO" as const, status: { in: [...EM_ABERTO] } },
+      {
+        boletoStatus: "PAGO" as const, status: "RECEBIDO" as const,
+        AND: [{ recebimentos: { some: { estornadoEm: null } } }, { recebimentos: { none: { estornadoEm: null, origem: "BOLETO" } } }],
+      },
+      { boletoStatus: "VENCIDO" as const, status: { in: [...EM_ABERTO] } },
+    ],
+  };
+}

@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
-import { Plug, Settings } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Plug, Settings } from "lucide-react";
+import { BOLETO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { GavetaInter } from "@/components/config/bancos/gaveta-inter";
@@ -80,6 +82,13 @@ export function IntegracoesBancarias() {
                   <div className="min-w-0"><dt className="text-xs text-ink-muted">Conta de recebimento</dt><dd className="text-ink truncate" title={b.conta?.nome} data-conta>{b.conta?.nome ?? "Nenhuma"}</dd></div>
                   <div className="min-w-0"><dt className="text-xs text-ink-muted">Último aviso</dt><dd className="text-ink truncate" data-ultimo-aviso>{b.ultimoAviso ? quandoFoi(b.ultimoAviso) : "Nenhum"}</dd></div>
                 </dl>
+                {b.problemas > 0 && (
+                  <div className="px-5 pb-4 -mt-1">
+                    <Link href={`/financeiro/contas-receber?boleto=${BOLETO_PROBLEMA}&periodo=todos`} className="inline-flex items-center gap-1.5 text-sm font-medium text-atrasado-texto hover:underline" data-problemas={b.problemas}>
+                      <AlertTriangle className="w-4 h-4" aria-hidden /> {b.problemas === 1 ? "1 boleto com problema" : `${b.problemas} boletos com problema`}
+                    </Link>
+                  </div>
+                )}
                 <footer className="mt-auto flex items-center justify-end gap-2 px-5 py-3 border-t border-surface-border">
                   {podeEditar && b.situacao?.codigo !== "PENDENTE" && (
                     <Button type="button" variant="ghost" loading={testando === b.id} onClick={() => void testar(b.id)} data-testar={b.id}>

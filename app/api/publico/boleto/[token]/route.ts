@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { STATUS_CONTA_PORTAL } from "@/lib/portal-server";
-import { baixarPdfBoletoInter } from "@/lib/inter-api";
+import { adaptadorDoBoleto } from "@/lib/bancos";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { contaDoToken, conferirTokenDoBoleto } from "@/lib/financeiro/boleto-link";
 
@@ -17,12 +17,12 @@ export async function GET(_: Request, { params }: { params: Promise<{ token: str
 
   const conta = await prisma.contaReceber.findFirst({
     where: { id, excluidaEm: null, status: { in: [...STATUS_CONTA_PORTAL] }, boletoStatus: "EMITIDO", boletoId: { not: null } },
-    select: { empresaId: true, numero: true, boletoId: true },
+    select: { empresaId: true, numero: true, boletoId: true, boletoBanco: true },
   });
   if (!conta?.boletoId || !conferirTokenDoBoleto(token, conta.boletoId)) return naoAchou();
 
   try {
-    const pdf = pdfDoDataUrl(await baixarPdfBoletoInter(conta.empresaId, conta.boletoId));
+    const pdf = pdfDoDataUrl(await adaptadorDoBoleto(conta.boletoBanco).pdf(conta.empresaId, conta.boletoId));
     return new Response(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Ban, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, Handshake, Landmark, Layers, Loader2, Pencil, Undo2, XCircle } from "lucide-react";
+import { Ban, Barcode, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, Handshake, Landmark, Layers, Loader2, Pencil, Undo2, XCircle } from "lucide-react";
 import { cn, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
 import { Modal } from "@/components/ui/modal";
@@ -35,7 +35,7 @@ type Lista =
   | { tipo: "pagar"; contas: (ContaPagarLote & { id: string; numero: string })[] };
 
 const ICONE: Record<AcaoLote, React.ComponentType<{ className?: string }>> = {
-  cobranca: Download, baixar: CheckCircle2, emAberto: Undo2, agendar: CalendarCheck, desagendar: CalendarX, vencimento: CalendarClock, valor: CircleDollarSign, conta: Landmark, cancelar: Ban,
+  boletos: Barcode, cobranca: Download, baixar: CheckCircle2, emAberto: Undo2, agendar: CalendarCheck, desagendar: CalendarX, vencimento: CalendarClock, valor: CircleDollarSign, conta: Landmark, cancelar: Ban,
 };
 // FIN-01: nas duas listas o objeto é "conta" (a receber ou a pagar)
 const unidade = (_tipo: TipoLista, n: number) => (n === 1 ? "conta" : "contas");
@@ -175,6 +175,13 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
     setErro(""); setEtapa("enviando");
     try {
       const ids = lista.contas.map((c) => c.id);
+      if (acao === "boletos") {
+        const r = await fetch("/api/contas-receber/lote/boletos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { setErro(d.erro ?? "Não foi possível emitir os boletos."); setEtapa("form"); return; }
+        setResultado(d as Resultado); setEtapa("resultado");
+        return;
+      }
       if (acao === "cobranca") {
         const r = await fetch("/api/contas-receber/lote/cobranca", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
         if (!r.ok) { const d = await r.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível baixar os boletos."); setEtapa("form"); return; }
@@ -242,6 +249,13 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
   return (
     <div className="space-y-4" data-form-lote={acao}>
       {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-lote>{erro}</div>}
+
+      {acao === "boletos" && (
+        <p className="text-sm text-ink-muted">
+          Um boleto por conta, no banco ligado.{" "}
+          <Dica rotulo="Emitir boletos" texto="Vale o vencimento de cada conta e a multa e os juros da empresa. O cliente recebe o boleto por e-mail, se tiver. A conta já com boleto, recebida, cancelada ou parcelada fica de fora, com o motivo." />
+        </p>
+      )}
 
       {acao === "cobranca" && (
         <p className="text-sm text-ink-muted">

@@ -8,33 +8,14 @@
  *  - códigos que o Inter ainda não tinha na emissão (nosso número, linha digitável) entram agora.
  */
 import { prisma } from "@/lib/prisma";
-import { carregarConfigInter, consultarBoletoInter } from "@/lib/inter-api";
+import { adaptadorDoBoleto, adaptadores } from "@/lib/bancos";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
-import {
-  codigosDaConsulta, conferenciaDaSituacao, dataDoPagamento, partesDoRecebimento, situacaoDaConsulta, valorRecebidoDaConsulta, type Conferencia,
-} from "@/lib/financeiro/boleto-situacao";
+import { partesDoRecebimento, type Conferencia } from "@/lib/financeiro/boleto-situacao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 
-/**
- * A conta bancária onde o dinheiro do boleto do Inter entra: a ligada em "Emite boleto" (cadastro de contas
- * bancárias); sem ela, a cadastrada com o número da conta corrente da integração; sem ela, a única conta ativa do
- * banco Inter (código 077 ou "inter" no nome). Nenhuma (ou mais de uma sem o número): null, e vale a conta bancária
- * da própria conta a receber, como antes.
- */
-export async function contaBancariaDoInter(empresaId: string): Promise<string | null> {
-  const so = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
-  const [integ, contas] = await Promise.all([
-    prisma.integracaoInter.findUnique({ where: { empresaId }, select: { contaCorrente: true, contaBancariaId: true } }),
-    prisma.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, banco: true, conta: true, codigoBanco: true } }),
-  ]);
-  if (integ?.contaBancariaId && contas.some((c) => c.id === integ.contaBancariaId)) return integ.contaBancariaId;
-  const numero = so(integ?.contaCorrente);
-  const pelaConta = numero ? contas.filter((c) => so(c.conta) === numero) : [];
-  if (pelaConta.length === 1) return pelaConta[0].id;
-  const doInter = contas.filter((c) => c.codigoBanco === "077" || (!c.codigoBanco && /\binter\b/i.test(`${c.banco ?? ""} ${c.nome}`)));
-  return doInter.length === 1 ? doInter[0].id : null;
-}
+/** A conta bancária onde o dinheiro do boleto do Inter entra (mudou para o adaptador do Inter; o nome de sempre fica) */
+export { contaBancariaDoInter } from "@/lib/bancos/inter";
 
 export interface ResultadoConferencia {
   /** null = não deu para consultar o banco (fora do ar, sem integração, conta sem boleto) */
@@ -54,23 +35,25 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
     where: { id: contaId, empresaId, excluidaEm: null },
     select: {
       id: true, status: true, valor: true, valorRecebido: true,
-      boletoId: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
+      boletoId: true, boletoBanco: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
     },
   });
   if (!conta?.boletoId) return { conferencia: null, situacaoBanco: null, mudou: false, erro: "Esta conta não tem boleto." };
 
-  let det: any;
+  // O banco que emitiu este boleto (vazio = Inter, os de antes)
+  const banco = adaptadorDoBoleto(conta.boletoBanco);
+  let leitura: ReturnType<typeof banco.ler>;
   try {
-    det = await consultarBoletoInter(empresaId, conta.boletoId);
+    leitura = banco.ler(await banco.consultar(empresaId, conta.boletoId));
   } catch (e) {
     return { conferencia: null, situacaoBanco: null, mudou: false, erro: (e as Error)?.message || "Banco fora do ar." };
   }
-  const situacaoBanco = situacaoDaConsulta(det) || null;
-  const conferencia = conferenciaDaSituacao(situacaoBanco);
+  const situacaoBanco = leitura.situacaoBanco || null;
+  const conferencia = leitura.conferencia;
   let mudou = false;
 
   // Códigos que faltavam (só preenche o que está vazio: nunca troca o código de um boleto)
-  const cod = codigosDaConsulta(det);
+  const cod = leitura.codigos;
   const faltando = {
     ...(!conta.boletoNossoNumero && cod.nossoNumero ? { boletoNossoNumero: cod.nossoNumero } : {}),
     ...(!conta.boletoLinhaDigitavel && cod.linhaDigitavel ? { boletoLinhaDigitavel: cod.linhaDigitavel } : {}),
@@ -88,11 +71,11 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
 
   if (conferencia === "PAGO" && conta.boletoStatus !== "PAGO") {
     // O valor que o banco recebeu (com juros e multa, ou com desconto), no dia que ele informou, na conta do Inter
-    const partes = partesDoRecebimento(saldoDaConta(conta), valorRecebidoDaConsulta(det));
-    const contaBancariaId = await contaBancariaDoInter(empresaId);
+    const partes = partesDoRecebimento(saldoDaConta(conta), leitura.valorRecebido);
+    const contaBancariaId = await banco.contaDeRecebimento(empresaId);
     try {
       await prisma.$transaction((tx) => registrarRecebimento(tx, {
-        empresaId, contaId: conta.id, data: dataDoPagamento(det, reservaData), formaPagamento: "BOLETO", origem: "BOLETO", boletoPago: true,
+        empresaId, contaId: conta.id, data: leitura.dataPagamento(reservaData), formaPagamento: "BOLETO", origem: "BOLETO", boletoPago: true,
         valor: partes.valor > 0 ? partes.valor : undefined, jurosMulta: partes.jurosMulta, desconto: partes.desconto, contaBancariaId,
       }), { timeout: 20_000 });
     } catch (e) {
@@ -153,12 +136,15 @@ export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: n
  * própria credencial; uma empresa com erro não para as outras.
  */
 export async function conferirBoletosDeTodasEmpresas(prazo = Date.now() + 240_000) {
-  const integracoes = await prisma.integracaoInter.findMany({ where: { ativo: true }, select: { empresaId: true }, orderBy: { empresaId: "asc" } });
+  // Todas as empresas com algum banco ligado (cada boleto é conferido no banco que o emitiu)
+  const ligadas = new Set<string>();
+  for (const a of adaptadores()) for (const e of await a.empresasLigadas()) ligadas.add(e);
   const empresas: Record<string, Awaited<ReturnType<typeof conferirBoletosEmAberto>> | { erro: string }> = {};
-  for (const { empresaId } of integracoes) {
+  for (const empresaId of [...ligadas].sort()) {
     if (Date.now() >= prazo) { empresas[empresaId] = { erro: "sem tempo nesta rodada" }; continue; }
     try {
-      const { ativo } = await carregarConfigInter(empresaId);
+      let ativo = false;
+      for (const a of adaptadores()) if (await a.ativo(empresaId)) { ativo = true; break; }
       if (!ativo) continue;
       empresas[empresaId] = await conferirBoletosEmAberto(empresaId, { limite: 2000, prazo });
     } catch (e) {

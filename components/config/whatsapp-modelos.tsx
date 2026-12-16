@@ -85,7 +85,7 @@ export function WhatsappModelos() {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-ink break-all">
                   {m.nome} <span className="font-normal text-ink-muted">· {m.idioma} · {ROTULO_CATEGORIA[m.categoria as CategoriaModelo] ?? m.categoria}</span>
-                  {!m.ativo && <span className="ml-2 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink-muted">Desativado</span>}
+                  {!m.ativo && <span className="ml-2 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink-muted">Inativo</span>}
                 </p>
                 <p className={cn("text-sm text-ink-muted line-clamp-2 whitespace-pre-wrap break-words", !m.ativo && "opacity-60")}>{m.corpo}</p>
               </div>
@@ -121,7 +121,7 @@ export function WhatsappModelos() {
               <Textarea rows={4} maxLength={CORPO_MAX} value={form.corpo} onChange={(e) => campo("corpo", e.target.value)} data-campo="corpo"
                 placeholder="Olá {{1}}, seu atendimento {{2}} foi registrado." />
             </FormField>
-            <ToggleSwitch checked={form.ativo} onChange={(v) => campo("ativo", v)} label="Ativo" description="Desativado, não aparece para quem atende." />
+            <ToggleSwitch checked={form.ativo} onChange={(v) => campo("ativo", v)} label="Ativo" description="Inativo, não aparece para quem atende." />
             {erros.geral && <p className="text-sm text-atrasado" role="alert">{erros.geral}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setForm(null)}>Cancelar</Button>

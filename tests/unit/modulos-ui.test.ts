@@ -92,7 +92,8 @@ describe("O menu some junto com o módulo", () => {
     const itens = todosOsItens([]);
     expect(tem(itens, "/veiculos")).toBe(true);
     expect(tem(itens, "/compras")).toBe(true);
-    expect(itens).toContain("/configuracoes/checklists-veiculo");
+    // 16/12: os Checklists de veículo saíram do menu Frota e viraram cartão em Configurações (lib/navegacao/configuracoes)
+    expect(itens).not.toContain("/configuracoes/checklists-veiculo");
   });
 
   it("Frota desligada: os itens dela somem (inclusive o checklist, que mora em /configuracoes)", () => {
