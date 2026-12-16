@@ -89,3 +89,55 @@ describe("Pendências técnicas: o alto da lista", () => {
     expect(ultimaUrl()).not.toContain("etapa");
   });
 });
+
+describe("Pendências técnicas: dispensar uma pela gaveta", () => {
+  const LINHA = {
+    id: "oc1", tipo: "ATENCAO", origem: "VISITA", gravidade: null, descricao: "Dreno entupido (fictício)", etapa: "A_ORCAR", aberta: true,
+    criadoEm: "2026-12-10T12:00:00.000Z", diasAberta: 6, diasNaEtapa: 6, reincidente: false, eventos: 1, dispensaMotivo: null,
+    clienteId: "c1", unidadeId: null, cliente: "Cliente (fictício)", unidade: null, equipamento: { id: "eq1", nome: "Split 1", local: null },
+    os: null, orcamento: null, corretiva: null, responsaveis: ["Ana"], confirmar: false,
+  };
+
+  it("a gaveta tem Dispensar, que pede o motivo e manda só aquela pendência", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const u = String(url);
+      const corpo = u.startsWith("/api/ocorrencias?") ? { linhas: [LINHA] } : u === "/api/ocorrencias/oc1" ? { reincidenteDe: null, eventos: [], fotos: [] } : u === "/api/ocorrencias/lote" ? { dispensadas: 1 } : [];
+      return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    const { PainelOcorrencias } = await import("@/components/ocorrencias/painel-ocorrencias");
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => {
+      root.render(createElement(PainelOcorrencias, { tipos: ["PARADO", "ATENCAO", "RECLAMACAO", "IMPEDIMENTO"], abaInicial: "equipamentos", idInicial: "oc1", aviso: null, podeOrcar: true, podeCriarOs: true }));
+    });
+    await esperar();
+    expect($("[data-gaveta-ocorrencia='oc1']")).toBeTruthy();
+    await clicar($("[data-gaveta-ocorrencia='oc1'] [data-dispensar]"));
+    const modal = $("[data-modal-dispensar]")!;
+    expect(modal).toBeTruthy();
+    expect(txt(document.body)).toContain("Dispensar 1 pendência");
+    const campo = modal.querySelector("textarea, input") as HTMLTextAreaElement;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(campo), "value")!.set!;
+      set.call(campo, "Cliente trocou o aparelho"); campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await clicar($("[data-confirmar-dispensar]"));
+    const envio = vi.mocked(fetch).mock.calls.find((c) => String(c[0]) === "/api/ocorrencias/lote")!;
+    expect(JSON.parse(String((envio[1] as RequestInit).body))).toMatchObject({ acao: "dispensar", ids: ["oc1"] });
+  });
+
+  it("pendência encerrada não oferece Dispensar (só Reabrir)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const u = String(url);
+      const corpo = u.startsWith("/api/ocorrencias?") ? { linhas: [{ ...LINHA, etapa: "RESOLVIDA", aberta: false }] } : { reincidenteDe: null, eventos: [], fotos: [] };
+      return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    const { PainelOcorrencias } = await import("@/components/ocorrencias/painel-ocorrencias");
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => {
+      root.render(createElement(PainelOcorrencias, { tipos: ["ATENCAO"], abaInicial: "equipamentos", idInicial: "oc1", aviso: null, podeOrcar: true, podeCriarOs: true }));
+    });
+    await esperar();
+    expect($("[data-gaveta-ocorrencia='oc1'] [data-reabrir]")).toBeTruthy();
+    expect($("[data-gaveta-ocorrencia='oc1'] [data-dispensar]")).toBeNull();
+  });
+});

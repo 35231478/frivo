@@ -79,7 +79,7 @@ export const textoDoPrazo = (prazoEm: Date | string) => `até ${formatarData(pra
 
 /** De onde veio: o tipo da OS ou o pedido do técnico */
 export function textoDaOrigem(o: { origem: string; tecnico?: string | null; tipos?: string[] }): string {
-  if (o.origem === "TECNICO") return o.tecnico ? `Pedido pelo técnico ${o.tecnico} no app.` : "Pedido pelo técnico no app.";
+  if (o.origem === "TECNICO") return o.tecnico ? `Pedido no app por ${o.tecnico}.` : "Pedido pelo técnico no app.";
   const tipos = (o.tipos ?? []).filter(Boolean);
   return tipos.length ? `A OS de ${tipos.join(", ")} foi concluída e pede orçamento.` : "A OS foi concluída e pede orçamento.";
 }

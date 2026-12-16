@@ -133,7 +133,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
     como();
     expect(await rota("api/clientes/[id]/contatos/[contatoId]/impacto", "GET", undefined, { id: "c1", contatoId: "ctoPortal" })).toEqual({ status: 200, json: { bloqueio: null, avisos: [
       "Tem acesso ao Portal do Cliente: o acesso fica bloqueado enquanto estiver inativo.",
-      "É o contato principal: escolha outro contato principal depois.",
+      "É o contato principal: use \"Tornar principal\" em outro contato.",
     ] } });
     expect((await rota("api/clientes/[id]/contatos/[contatoId]/impacto", "GET", undefined, { id: "cE2", contatoId: "ctoE2" })).status).toBe(404);
     // o contato de outro cliente pela URL de c1 também não aparece
@@ -145,6 +145,31 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
     const re = await rota("api/clientes/[id]/contatos/[contatoId]", "PATCH", { ativo: true }, { id: "c1", contatoId: "ctoInativo" });
     expect([re.status, re.json.ativo, re.json.nome, "senha" in re.json]).toEqual([200, true, "Paulo", false]);
     expect((await rota("api/clientes/[id]/contatos/[contatoId]", "PATCH", { ativo: true }, { id: "cE2", contatoId: "ctoE2" })).status).toBe(404);
+  });
+
+  it("contato: Tornar principal tira o principal anterior do mesmo cliente (só dele); inativo e outra empresa, não", async () => {
+    como();
+    await prisma.contatoCliente.createMany({ data: [
+      { id: "ctoNovoPrinc", empresaId: "e1", clienteId: "c1", nome: "Rita" },
+      { id: "ctoInativo2", empresaId: "e1", clienteId: "c1", nome: "Joel", ativo: false },
+      { id: "ctoE2Princ", empresaId: "e2", clienteId: "cE2", nome: "Principal da outra", principal: true },
+    ] });
+    const marcar = (id: string, contatoId: string) => rota("api/clientes/[id]/contatos/[contatoId]", "PUT", { _marcarPrincipal: true }, { id, contatoId });
+    const r = await marcar("c1", "ctoNovoPrinc");
+    expect([r.status, r.json.principal, "senha" in r.json]).toEqual([200, true, false]);
+    const principais = async (clienteId: string) =>
+      (await prisma.contatoCliente.findMany({ where: { clienteId, principal: true }, select: { id: true } })).map((c: { id: string }) => c.id);
+    expect(await principais("c1")).toEqual(["ctoNovoPrinc"]);
+    // o principal de outro cliente (mesma empresa ou outra) continua
+    expect(await principais("c2")).toEqual(["ctoHotel"]);
+    expect(await principais("cE2")).toEqual(["ctoE2Princ"]);
+    // inativo: recusa e nada muda
+    expect((await marcar("c1", "ctoInativo2")).status).toBe(409);
+    expect(await principais("c1")).toEqual(["ctoNovoPrinc"]);
+    // outra empresa: 404 pela URL dela e pela de c1
+    expect((await marcar("cE2", "ctoE2")).status).toBe(404);
+    expect((await marcar("c1", "ctoE2")).status).toBe(404);
+    expect(await principais("cE2")).toEqual(["ctoE2Princ"]);
   });
 
   /* ───────── Contrato ───────── */

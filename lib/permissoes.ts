@@ -379,6 +379,9 @@ export function moduloDaRota(pathname: string): string | null {
   // Exceção: os modelos de checklist da frota moram em /configuracoes, mas o link fica no
   // grupo Frota — quem tem "veiculos" entra sem precisar de "configuracoes" (I3)
   if (seg === "configuracoes" && segs[1] === "checklists-veiculo") return "veiculos";
+  // Exceção: preencher o checklist de veículo é de quem tem "Veículos › Checklist", mesmo sem "Veículos › Visualizar"
+  // (quem só preenche, como o motorista). A página confere sozinha: Checklist ou Visualizar.
+  if (seg === "veiculos" && segs[1] === "checklist" && segs.length === 2) return null;
   // Exceção: o DETALHE de um pedido de compra decide sozinho quem entra (podeVerPedido: Compras,
   // comprador designado, quem pediu ou quem vê a OS/orçamento) — é para lá que o sino do
   // solicitante leva quando chega a NF do pedido dele (Compras 2/2)

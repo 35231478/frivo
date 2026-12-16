@@ -76,8 +76,8 @@ function conexao(ambiente: Ambiente) {
   const token = process.env[b.envToken]?.trim();
   if (!token) {
     throw new ErroPlugNotas(ambiente === "PRODUCAO"
-      ? "Produção ainda não está liberada neste servidor (falta PLUGNOTAS_API_TOKEN_PRODUCAO). Use homologação."
-      : "A integração com o PlugNotas não está configurada neste servidor (falta PLUGNOTAS_API_TOKEN).", 503);
+      ? "A emissão em Produção ainda não está liberada: nesta fase as notas saem só em Homologação (testes)."
+      : "A emissão de NFS-e ainda não está ligada. Fale com o suporte do Frivo.", 503);
   }
   const base = (process.env[b.envUrl]?.trim() || b.url).replace(/\/$/, "");
   if (!baseSegura(base)) throw new ErroPlugNotas(`O endereço do PlugNotas (${b.envUrl}) precisa começar com https://. Nada foi enviado.`, 503);

@@ -211,18 +211,36 @@ describe("PJ4.2 (decisões 9 e 6): o painel do RH", () => {
     await montar(createElement(PainelAdmissao, props(ADMISSAO({ semEmail: true, situacao: "AGUARDANDO_ASSINATURA" }))));
     expect($("[data-acao-sem-email]")).toBeNull();
   });
+  it("EQ-03: na lista, o menu da linha tem \"Confirmar sem e-mail\" (a mesma rota da ficha); sem a pendência, não tem", async () => {
+    const { AcoesAdmissao } = await import("@/components/admissao/acoes-admissao");
+    await montar(createElement(AcoesAdmissao, { admissao: ADMISSAO({ semEmail: true }), abreFicha: false }));
+    await clicar($('[data-acao="menu"]'));
+    expect(txt($('[data-item="sem-email"]'))).toBe("Confirmar sem e-mail");
+    await clicar($('[data-item="sem-email"]'));
+    expect(txt($("[data-confirmacao]"))).toContain("Nenhum acesso ao sistema é criado.");
+    await clicar($("[data-confirmar-sim]"));
+    expect(chamadas.at(-1)).toEqual({ url: "/api/admissoes/a1/sem-email", metodo: "POST" });
+    const semItem: Partial<AdmissaoDoRh>[] = [{}, { semEmail: true, semEmailConfirmadoEm: "2026-11-16T13:00:00.000Z" }, { semEmail: true, situacao: "AGUARDANDO_ASSINATURA" }];
+    for (const extra of semItem) {
+      await montar(createElement(AcoesAdmissao, { admissao: ADMISSAO(extra), abreFicha: false }));
+      await clicar($('[data-acao="menu"]'));
+      expect($('[data-item="sem-email"]')).toBeNull();
+      expect($('[data-item="progresso"]')).toBeTruthy();
+      await esc();
+    }
+  });
   it("a lista do RH: os avisos junto ao nome (fora da coluna de progresso, que corta o texto); sem nada, nada", async () => {
     await montar(createElement(AvisosDaAdmissao, { semJornada: true, semEmailAguardando: true }));
     expect(txt($("[data-aviso-jornada-contrato]"))).toBe("Sem jornada");
     expect(txt($("[data-aviso-sem-email]"))).toBe("Sem e-mail");
-    expect(document.body.textContent).toContain("o RH confirma na ficha do colaborador (aba Admissão)");
+    expect(document.body.textContent).toContain("o RH usa “Confirmar sem e-mail” nas ações da admissão");
     await montar(createElement(AvisosDaAdmissao, { semJornada: false, semEmailAguardando: false }));
     expect($("[data-aviso-jornada-contrato]")).toBeNull();
     expect($("[data-aviso-sem-email]")).toBeNull();
     // na tabela, só os ícones (o nome não some), com o porquê no título
     await montar(createElement(AvisosDaAdmissao, { semJornada: true, semEmailAguardando: true, compacto: true }));
     expect($("[data-aviso-jornada-contrato]")!.getAttribute("title")).toContain("{{jornada}}");
-    expect($("[data-aviso-sem-email]")!.getAttribute("aria-label")).toBe("Sem e-mail: confirmar na ficha");
+    expect($("[data-aviso-sem-email]")!.getAttribute("aria-label")).toBe("Sem e-mail: falta confirmar");
     expect(txt($("[data-aviso-sem-email]"))).toBe("");
   });
   it("6: a jornada em branco no contrato vira um aviso (com o porquê na dica), sem tirar nenhuma ação", async () => {

@@ -214,7 +214,7 @@ export interface UsoContato { principal: boolean; temAcessoPortal: boolean }
 export function avisosInativarContato(c: UsoContato): string[] {
   const a: string[] = [];
   if (c.temAcessoPortal) a.push("Tem acesso ao Portal do Cliente: o acesso fica bloqueado enquanto estiver inativo.");
-  if (c.principal) a.push("É o contato principal: escolha outro contato principal depois.");
+  if (c.principal) a.push("É o contato principal: use \"Tornar principal\" em outro contato.");
   return a;
 }
 

@@ -5,10 +5,23 @@ import { useRouter } from "next/navigation";
 import { confirmar } from "@/components/ui/avisos";
 import { devePerguntar, EVENTO_FORMULARIO_SALVO, linkSaiDaTela, TEXTO_SAIR_SEM_SALVAR, type TextoSairSemSalvar } from "@/lib/ui/sair-sem-salvar";
 
+/** Os formulários com o aviso ligados agora: um fechar que não é link (o X e o Esc do painel) também pergunta */
+type Guarda = { el: HTMLElement; perguntar: () => boolean; confirmarSaida: () => Promise<boolean> };
+const guardas = new Set<Guarda>();
+
+/**
+ * Fechar sem ser por um link (o X ou o Esc do painel sobre a lista): com alterações num formulário dentro de `dentro`,
+ * devolve a pergunta "Sair sem salvar?" (true = pode sair); sem alterações, null (fecha direto).
+ */
+export function confirmarFecharSemSalvar(dentro: HTMLElement | null): Promise<boolean> | null {
+  const g = [...guardas].find((x) => (!dentro || dentro.contains(x.el)) && x.perguntar());
+  return g ? g.confirmarSaida() : null;
+}
+
 /**
  * O aviso de SAIR SEM SALVAR de um formulário — um jeito só para todas as telas de edição (lib/ui/sair-sem-salvar).
  * Liga sozinho: conta como alteração o que a pessoa digita ou muda dentro do `container`. Pergunta no link interno,
- * no voltar do navegador e ao fechar a aba; não pergunta depois de salvar.
+ * no voltar do navegador, ao fechar a aba e no X/Esc do painel (confirmarFecharSemSalvar); não pergunta depois de salvar.
  */
 export function useAvisoSairSemSalvar(container: RefObject<HTMLElement | null>, texto: TextoSairSemSalvar = TEXTO_SAIR_SEM_SALVAR) {
   const router = useRouter();
@@ -78,6 +91,15 @@ export function useAvisoSairSemSalvar(container: RefObject<HTMLElement | null>, 
       ev.returnValue = ""; // o navegador mostra o aviso dele
     };
 
+    const guarda: Guarda = {
+      el, perguntar: () => !e.saindo && perguntar(),
+      confirmarSaida: () => confirmar({ ...texto, perigo: true }).then((ok) => {
+        if (ok) { e.saindo = true; e.sujo = false; }
+        return ok;
+      }),
+    };
+    guardas.add(guarda);
+
     el.addEventListener("input", mudou, true);
     el.addEventListener("change", mudou, true);
     el.addEventListener("submit", enviou, true);
@@ -88,6 +110,7 @@ export function useAvisoSairSemSalvar(container: RefObject<HTMLElement | null>, 
     window.addEventListener("popstate", voltou);
     window.addEventListener("beforeunload", fechando);
     return () => {
+      guardas.delete(guarda);
       el.removeEventListener("input", mudou, true);
       el.removeEventListener("change", mudou, true);
       el.removeEventListener("submit", enviou, true);
