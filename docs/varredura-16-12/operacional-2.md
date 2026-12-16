@@ -5,7 +5,7 @@ Telas: Início (Painel, Pendências, Atendimento, Clientes), Estoque, Comercial,
 ## Como foi feita
 - Cada tela foi lida no código, botão por botão: de onde se entra, para onde cada link leva, o que cada ação chama na API, a permissão e o filtro de empresa de cada lado.
 - Com dados de teste locais (seed do PostgreSQL), as ações de criar, editar, excluir e inativar foram conferidas pela API e pelos testes de cada tela.
-- A passada no navegador, tela a tela, não terminou. O servidor de desenvolvimento compila cada rota devagar e foi encerrado por falta de memória junto com o typecheck. Só /clientes/[id]/editar e /estoque/[produtoId] chegaram a ser abertas, e as duas sem erro. Falta repetir essa passada com o build de produção (ver "O que falta").
+- A passada no navegador foi feita depois, com o build de produção da master (43fd9d96), em 1366x768. Foram 87 telas, contando as rotas antigas de Configurações. Em cada uma foram anotados o status, os erros do console, as chamadas à API com erro, os emoji e a largura. O resultado está na seção "Passada no navegador".
 - Tipo: **Seguro** se corrige sem mudar regra nem tirar nada que o usuário usa; **Decisão** se precisa do Edione (tira algo da tela, muda dado gravado ou muda regra).
 
 Legenda dos IDs: ES Estoque, EQ Equipes, IN Início, CO Comercial, CF Configurações.
@@ -171,9 +171,17 @@ Estes tiram algo da tela, mudam dado gravado ou mudam regra. Cada um está nas t
 - **Comercial:** CO-02, CO-05, CO-06, CO-07, CO-08, CO-09, CO-21
 - **Configurações:** CF-01, CF-02, CF-06 a CF-11
 
+No PR #888, "Tirar" virou "Excluir" em Equipes e no Desempenho ("Excluir da equipe", "Excluir do ranking"), seguindo o vocabulário da casa (Pesquisar, Excluir), que o teste `padronizacao-leva4b-ui` confere. A linha 28 de `docs/vocabulario.md` ainda diz "Remover" para tirar um colaborador da equipe. Falta acertar o documento.
+
 Dois termos entraram em `docs/vocabulario.md` pelo PR #888 marcados "Varredura 16/12", e não "Aprovado": "Atendente" e "Desativar o link". Falta o Edione confirmar.
 
+### Passada no navegador (build de produção, 1366x768)
+- **Abriram sem erro:** as 87 telas de Início, Estoque, Comercial, Equipes e Configurações. Nenhuma tela tem emoji nem passa de 1366 px de largura, e o console fica sem erro.
+- **Rotas antigas de Configurações:** todas as 37 redirecionam para o cartão certo do hub (`/configuracoes?aba=...&secao=...`).
+- **Leads do site, Documentos da empresa e Licitações:** levam a /sem-permissao com o módulo desligado na empresa de teste, como esperado.
+- **Ficha do Desempenho de quem não participa:** a API responde 404 com "Este colaborador não participa do Desempenho.", e a tela mostra a mensagem. Só se chega lá pelo endereço, porque o painel lista só quem participa.
+- **Não houve dados de teste** para abrir o detalhe de orçamento, de nota de compra e de pedido de compra. Essas telas foram conferidas no código e nos testes.
+
 ### O que falta
-- Refazer a passada no navegador, tela a tela, com o build de produção (`next build` e `next start`) e nada mais rodando na máquina: o servidor de desenvolvimento não aguentou junto com o typecheck.
 - Os quatro itens que esperam outro PR (acima).
 - Os itens de decisão, depois da resposta do Edione.
