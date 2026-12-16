@@ -7,6 +7,9 @@
  * - Checklist inativado não se edita (reative antes).
  */
 
+/** A lista de checklists preenchidos vem de tantos em tantos ("Mostrar mais" pede a próxima leva) */
+export const PAGINA_CHECKLISTS = 200;
+
 export type StatusChecklistVeiculo = "PENDENTE" | "CONCLUIDO" | "COM_ALERTAS";
 
 export interface ItemDoModelo {
