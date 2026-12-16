@@ -29,7 +29,7 @@ const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ")
 const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const ultimaUrl = () => String(nav.replace.mock.calls.at(-1)?.[0] ?? "");
 
-const SITUACOES = [{ value: "ATIVO", label: "Link ativo" }, { value: "REVOGADO", label: "Link revogado" }];
+const SITUACOES = [{ value: "ATIVO", label: "Link ativo" }, { value: "REVOGADO", label: "Link desativado" }];
 
 async function montar() {
   const { ListaUrl, FiltroSelectUrl } = await import("@/components/listagem/lista-url");
@@ -65,7 +65,7 @@ describe("Documentação da equipe: o alto da lista", () => {
   it("a situação do link vira etiqueta e o X tira; o painel tem o select", async () => {
     nav.qs = "situacao=REVOGADO&q=Hospital";
     await montar();
-    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Link revogado"]);
+    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Link desativado"]);
     await clicar($("[data-tirar-etiqueta='situacao']"));
     expect(ultimaUrl()).not.toContain("situacao");
     await clicar($("[data-abrir-filtros]"));

@@ -221,7 +221,7 @@ describe("as ações do envio no histórico", () => {
     await clicar($("[data-item='revogar']"));
     await clicar($("[data-confirmar-sim]"));
     expect(feitas("/revogar").map((c) => c.url)).toEqual(["/api/documentacao/envios/env1/revogar"]);
-    expect(toasts("sucesso")).toEqual(["Link revogado."]);
+    expect(toasts("sucesso")).toEqual(["Link desativado."]);
     expect(rota.refresh).toBe(1);
   });
 
@@ -305,7 +305,7 @@ describe("as ações do envio no histórico", () => {
   });
 
   it("o selo do link fala a situação com as palavras da casa", async () => {
-    for (const [situacao, rotulo] of [["ATIVO", "Link ativo"], ["EXPIRADO", "Link expirado"], ["REVOGADO", "Link revogado"], ["SEM_LINK", "Sem link"]]) {
+    for (const [situacao, rotulo] of [["ATIVO", "Link ativo"], ["EXPIRADO", "Link expirado"], ["REVOGADO", "Link desativado"], ["SEM_LINK", "Sem link"]]) {
       await act(async () => { root.render(null); });
       await montar(createElement(SeloLink, { situacao }));
       expect(txt($(`[data-selo-link='${situacao}']`))).toBe(rotulo);

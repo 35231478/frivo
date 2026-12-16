@@ -11,7 +11,8 @@ import type { TomStatus } from "@/components/ui/status-pill";
 import type { Acao } from "@/lib/permissoes";
 import { avaliacoesTexto, mediaTexto } from "@/lib/clientes/satisfacao";
 
-export interface SinalCliente { id: "inativo" | "inadimplente" | "contratos" | "aReceber" | "satisfacao"; rotulo: string; tom: TomStatus; href?: string; titulo?: string }
+/** `icone: "estrela"`: o selo da satisfação leva o ícone Star na frente (como a lista), não um caractere no texto */
+export interface SinalCliente { id: "inativo" | "inadimplente" | "contratos" | "aReceber" | "satisfacao"; rotulo: string; tom: TomStatus; href?: string; titulo?: string; icone?: "estrela" }
 
 export interface DadosDoCabecalho {
   clienteId: string;
@@ -40,7 +41,7 @@ export function sinaisDoCliente(d: DadosDoCabecalho): SinalCliente[] {
   const aReceber = centavos(d.totalProximos30Dias);
   if (aReceber > 0) s.push({ id: "aReceber", rotulo: `A receber em 30 dias · ${formatarMoeda(aReceber)}`, tom: "acento" });
   const sat = d.satisfacao;
-  if (sat && sat.avaliacoes > 0 && sat.media != null) s.push({ id: "satisfacao", rotulo: `★ ${mediaTexto(sat.media)} (${sat.avaliacoes})`, tom: "previsto", titulo: `Média ${mediaTexto(sat.media)} de 5 em ${avaliacoesTexto(sat.avaliacoes)} no aceite das OS` });
+  if (sat && sat.avaliacoes > 0 && sat.media != null) s.push({ id: "satisfacao", rotulo: `${mediaTexto(sat.media)} (${sat.avaliacoes})`, icone: "estrela", tom: "previsto", titulo: `Média ${mediaTexto(sat.media)} de 5 em ${avaliacoesTexto(sat.avaliacoes)} no aceite das OS` });
   return s;
 }
 

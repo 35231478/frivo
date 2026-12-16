@@ -44,7 +44,7 @@ export function CamposEmail({ valor, onValor, desabilitado, semCopiaParaMim }: {
 /** O prazo do link: os quatro que a casa permite. Curto de propósito — é dado de pessoa fora da empresa. */
 export function SeletorValidade({ valor, onValor, desabilitado }: { valor: number; onValor: (dias: number) => void; desabilitado?: boolean }) {
   return (
-    <FormField label="O link vale por" dica="Depois do prazo o link para de abrir. Dá para gerar outro pelo histórico, e revogar antes do prazo.">
+    <FormField label="O link vale por" dica="Depois do prazo o link para de abrir. Dá para gerar outro pelo histórico, e desativar antes do prazo.">
       <Select value={String(valor)} onChange={(e) => onValor(Number(e.target.value))} disabled={desabilitado} data-validade-link>
         {VALIDADES_DIAS.map((d) => <option key={d} value={d}>{d} dias</option>)}
       </Select>

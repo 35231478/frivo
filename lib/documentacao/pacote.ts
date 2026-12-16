@@ -96,7 +96,7 @@ export const ROTULO_LINK: Record<SituacaoLink, string> = {
   SEM_LINK: "Sem link",
   ATIVO: "Link ativo",
   EXPIRADO: "Link expirado",
-  REVOGADO: "Link revogado",
+  REVOGADO: "Link desativado",
 };
 
 /** O caminho da página pública. A barra final é o que separa do que é interno no middleware. */
@@ -120,7 +120,7 @@ export const ROTULO_EVENTO: Record<TipoEvento, string> = {
   ZIP_BAIXADO: "Zip baixado",
   EMAIL_ENVIADO: "E-mail enviado",
   EMAIL_FALHOU: "E-mail não enviado",
-  REVOGADO: "Link revogado",
+  REVOGADO: "Link desativado",
   ACESSO: "Cliente abriu o link",
   DOWNLOAD: "Cliente baixou um arquivo",
   DOWNLOAD_ZIP: "Cliente baixou o pacote",

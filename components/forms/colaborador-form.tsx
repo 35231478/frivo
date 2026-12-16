@@ -492,7 +492,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
                   </span>
                   <Button type="button" variant="secondary" onClick={() => setCompetenciaIds([])} disabled={competenciaIds.length === 0}
                     className="shrink-0" data-tirar-habilidades title="Desmarcar todos os tipos de OS (vale ao salvar)">
-                    <X className="w-4 h-4" aria-hidden /> Tirar todas
+                    <X className="w-4 h-4" aria-hidden /> Desmarcar todas
                   </Button>
                 </div>
                 {tiposFiltrados.length === 0 && <p className="text-sm text-ink-subtle" data-habilidades-sem-resultado>Nenhum tipo de OS com &quot;{filtroHab.trim()}&quot;.</p>}
