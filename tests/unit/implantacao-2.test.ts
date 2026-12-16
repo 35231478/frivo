@@ -184,12 +184,12 @@ describe("tela: equipamentos", () => {
     expect($("[data-acao='baixar-cadastrados']")!.getAttribute("href")).toBe("/api/importacao/equipamentos/exportar");
     await escolherArquivo();
     expect($$("[data-linha-aviso]").map((e) => e.textContent)).toEqual([`• ${AVISO}`]);
-    expect($("[data-previa]")!.textContent).toMatch(/1 linha\(s\) entram com aviso para revisar/);
+    expect($("[data-previa]")!.textContent).toMatch(/1 linha entra com aviso para revisar/);
     expect($("[data-aviso-previa]")!.textContent).toMatch(/possíveis duplicados/);
     await clicar("[data-filtro='aviso']");
     expect($$("[data-linha-status]").length).toBe(1);
     await clicar("[data-acao='confirmar-importacao']");
-    expect($("[data-avisos-resultado]")!.textContent).toMatch(/1 gravada\(s\) com aviso — revise:.*linha 2 \(LG S4\): Sem nº de série/);
+    expect($("[data-avisos-resultado]")!.textContent).toMatch(/1 linha gravada com aviso — revise:.*linha 2 \(LG S4\): Sem nº de série/);
     await clicar("[data-acao='baixar-avisos']");
     const pedido = enviados.find((e) => e.url.endsWith("/erros"))!;
     expect(JSON.parse(String(pedido.body))).toEqual({ tipo: "avisos", erros: [{ linha: 2, erros: [AVISO], valores: { marca: "LG" } }] });

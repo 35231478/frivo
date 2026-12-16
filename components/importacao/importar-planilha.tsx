@@ -10,7 +10,14 @@ import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { defPara, familiaDe, IMPORTACOES, MODULO_DA_IMPORTACAO, REQUISITO_FAMILIA, type EntidadeImportacao } from "@/lib/importacao/entidades";
+import { plural } from "@/lib/texto/plural";
 import type { Analise, ColunaImportacao, LigacaoColunas, Ligacoes, LinhaAnalisada, StatusLinha } from "@/lib/importacao/motor";
+
+/** O resumo antes e depois de gravar, com o plural escrito */
+const textoNovos = (n: number, feminino: boolean) => (feminino ? (n === 1 ? "nova" : "novas") : n === 1 ? "novo" : "novos");
+const textoErros = (n: number) => (n === 1 ? "A linha com erro fica de fora." : `As ${n} linhas com erro ficam de fora.`);
+const textoFeitos = (n: number, raiz: string, feminino: boolean) => raiz + (feminino ? "a" : "o") + (n === 1 ? "" : "s");
+const textoAvisos = (n: number) => (n === 1 ? "1 linha entra com aviso para revisar." : `${n} linhas entram com aviso para revisar.`);
 
 /**
  * Importação em massa por planilha — o MESMO componente nas listas de clientes, fornecedores,
@@ -298,7 +305,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
           <div className="px-4 py-4 border-t border-surface-border space-y-3">
             <p className="text-sm text-ink">
               {gravaveis > 0
-                ? <>Serão gravados <strong>{analise.resumo.criar}</strong> novo(s){!def.soCadastra && <> e <strong>{analise.resumo.atualizar}</strong> atualização(ões)</>}.{analise.resumo.erros > 0 && <> As {analise.resumo.erros} linha(s) com erro ficam de fora.</>}{nAvisos > 0 && <> {nAvisos} linha(s) entram com aviso para revisar.</>}</>
+                ? <>Serão {def.feminino ? "gravadas" : "gravados"} <strong>{analise.resumo.criar}</strong> {textoNovos(analise.resumo.criar, !!def.feminino)}{!def.soCadastra && <> e <strong>{analise.resumo.atualizar}</strong> {analise.resumo.atualizar === 1 ? "atualização" : "atualizações"}</>}.{analise.resumo.erros > 0 && <> {textoErros(analise.resumo.erros)}</>}{nAvisos > 0 && <> {textoAvisos(nAvisos)}</>}</>
                 : "Nada a gravar: corrija a planilha e envie de novo."}
             </p>
             <div className="flex flex-wrap gap-2 justify-end">
@@ -321,7 +328,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
         <section className="card-padded space-y-3" data-resultado>
           <p className="flex items-center gap-2 text-base font-semibold text-ink"><CheckCircle2 className="w-5 h-5 text-success-600" /> Importação concluída</p>
           <p className="text-sm text-ink" data-resumo-final>
-            <strong>{resultado.criados}</strong> criado(s), {!def.soCadastra && <><strong>{resultado.atualizados}</strong> atualizado(s), </>}<strong>{resultado.comErro}</strong> com erro.
+            <strong>{resultado.criados}</strong> {textoFeitos(resultado.criados, "criad", !!def.feminino)}, {!def.soCadastra && <><strong>{resultado.atualizados}</strong> {textoFeitos(resultado.atualizados, "atualizad", !!def.feminino)}, </>}<strong>{resultado.comErro}</strong> com erro.
           </p>
           {!!resultado.observacoes?.length && (
             <ul className="text-sm text-ink-muted space-y-0.5" data-observacoes>
@@ -330,7 +337,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois }: { entida
           )}
           {!!resultado.avisos?.length && (
             <div className="space-y-1" data-avisos-resultado>
-              <p className="text-sm font-medium text-atencao-texto">{resultado.avisos.length} gravada(s) com aviso — revise:</p>
+              <p className="text-sm font-medium text-atencao-texto">{plural(resultado.avisos.length, "linha gravada", "linhas gravadas")} com aviso — revise:</p>
               <ul className="text-xs text-atencao-texto space-y-0.5 max-h-48 overflow-y-auto">
                 {resultado.avisos.slice(0, 50).map((a) => <li key={a.linha}>linha {a.linha}{a.rotulo ? ` (${a.rotulo})` : ""}: {a.avisos.join(" ")}</li>)}
                 {resultado.avisos.length > 50 && <li>… e mais {resultado.avisos.length - 50} — veja todos na planilha de avisos.</li>}
