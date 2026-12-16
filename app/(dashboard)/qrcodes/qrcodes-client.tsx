@@ -153,7 +153,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
   const selo = (x: QrItem) => (
     <span className={cn("inline-flex px-2 py-0.5 rounded-full text-xs font-medium",
       x.status === "ativo" ? "bg-ok-claro text-ok-texto" : x.status === "cancelado" ? "bg-atrasado-claro text-atrasado-texto" : "bg-surface-linha text-ink-muted")} data-status-qr>
-      {x.status === "ativo" ? "Ativo" : x.status === "cancelado" ? "Cancelada" : "Inativo"}
+      {x.status === "ativo" ? "Ativa" : x.status === "cancelado" ? "Cancelada" : "Inativa"}
     </span>
   );
   const equipamento = (x: QrItem) => x.equipamento

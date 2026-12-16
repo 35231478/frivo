@@ -152,7 +152,7 @@ describe("QR Codes (lista)", () => {
     expect(txt($("[data-contagem-qr]"))).toBe("3 de 3");
     expect(dica("QR Codes")).toContain("pode ser reativada");
     expect($$("[data-qrcodes] p").filter((p) => txt(p).length > 60)).toEqual([]);
-    expect(txt($('tr[data-qr="q3"] [data-status-qr]'))).toBe("Inativo");
+    expect(txt($('tr[data-qr="q3"] [data-status-qr]'))).toBe("Inativa");
     expect(txt($('tr[data-qr="q2"]'))).toContain("Não vinculado");
   });
 

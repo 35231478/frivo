@@ -1,0 +1,36 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+
+export interface AbaDaTela { href: string; label: string }
+
+/**
+ * Duas telas que o menu junta num item só (16/12): cada rota continua a mesma e vira uma aba. A página passa só as
+ * abas que a pessoa pode abrir (a permissão de cada tela fica igual); com uma aba só, a barra não aparece.
+ */
+export function AbasDaTela({ abas }: { abas: AbaDaTela[] }) {
+  const pathname = usePathname() ?? "";
+  if (abas.length < 2) return null;
+  return (
+    <nav aria-label="Abas da tela" className="flex gap-1 border-b border-surface-border" data-abas-da-tela>
+      {abas.map((a) => {
+        const ativa = pathname === a.href || pathname.startsWith(a.href + "/");
+        return (
+          <Link
+            key={a.href}
+            href={a.href}
+            aria-current={ativa ? "page" : undefined}
+            className={cn(
+              "px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors",
+              ativa ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink",
+            )}
+          >
+            {a.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

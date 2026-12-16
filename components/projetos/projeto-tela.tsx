@@ -121,7 +121,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
             </h1>
             <div className="flex items-center gap-2 flex-wrap text-sm text-ink-muted">
               <StatusPill tom={TOM_SITUACAO[projeto.situacao]} data-situacao={projeto.situacao}>{LABEL_SITUACAO[projeto.situacao]}</StatusPill>
-              {!projeto.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
+              {!projeto.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativa</span>}
               <span>{projeto.clienteNome}</span>
               {projeto.unidadeNome && <span className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5" aria-hidden /> {projeto.unidadeNome}</span>}
             </div>

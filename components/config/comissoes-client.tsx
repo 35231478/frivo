@@ -12,7 +12,7 @@ import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import {
-  BASES, BASES_CONTRATO, DIVISOES, MESES_MAX, MESES_PADRAO, ROTULO_TIPO_CONTRATO, TIPOS_CONTRATO, textoDosMeses, MAX_DIA_FIXO, MAX_DIA_UTIL, ORDEM_PRECEDENCIA, PAPEIS, PAPEIS_ATIVOS, QUANDO, QUANDO_EXECUTOR, QUEM, RETORNO_DIAS_MAX, ROTULO_BASE, ROTULO_DIVISAO,
+  BASES, BASES_CONTRATO, DIVISOES, MESES_MAX, MESES_PADRAO, ROTULO_TIPO_CONTRATO, TIPOS_CONTRATO, textoDosMeses, MAX_DIA_FIXO, MAX_DIA_UTIL, ORDEM_PRECEDENCIA, PAPEIS_ATIVOS, QUANDO, QUANDO_EXECUTOR, QUEM, RETORNO_DIAS_MAX, ROTULO_BASE, ROTULO_DIVISAO,
   ROTULO_QUANDO, ROTULO_QUANDO_EXECUTOR, ROTULO_VENCIMENTO_TIPO, SOBRE, VENCIMENTO_TIPOS, descricaoDoVencimento,
   type Base, type Divisao, type Papel, type Quando, type QuandoExecutor, type Quem, type RegraComissao, type Sobre, type VencimentoFechamento, type VencimentoTipo,
 } from "@/lib/comissoes/regras";
@@ -36,7 +36,7 @@ export interface TelaComissoesDados {
   tetos: TetoNaTela[];
 }
 
-const DICA_PRECEDENCIA = `Quando mais de uma regra serve, vale a primeira nesta ordem: ${ORDEM_PRECEDENCIA.map((o, i) => `${i + 1}. ${o}`).join("; ")}. O item manda, a pessoa desempata; peças só valem para as linhas de peça. Exemplo: Ana tem 7% fixo (pessoa + todos os serviços); no item Instalação VRF vale a regra do serviço (3%). Regra não se apaga: desativada, a comissão que já nasceu guarda a regra como era.`;
+const DICA_PRECEDENCIA = `Quando mais de uma regra serve, vale a primeira nesta ordem: ${ORDEM_PRECEDENCIA.map((o, i) => `${i + 1}. ${o}`).join("; ")}. O item manda, a pessoa desempata; peças só valem para as linhas de peça. Exemplo: Ana tem 7% fixo (pessoa + todos os serviços); no item Instalação VRF vale a regra do serviço (3%). Regra não se apaga: inativada, a comissão que já nasceu guarda a regra como era.`;
 const DICA_QUANDO = "Por data de recebimento: cada parcela paga libera a parte proporcional da comissão. Na aprovação do orçamento ou na conclusão da OS: libera tudo de uma vez (e estorna se a fatura for cancelada). No fechamento do mês dá para ver por data de emissão da fatura ou de recebimento. A comissão nasce na aprovação e guarda a regra daquele dia: mudar aqui não mexe no passado.";
 const DICA_VENCIMENTO = "A data de vencimento da conta a pagar que o fechamento do mês gera para cada pessoa (bônus e comissão juntos). Dia útil = segunda a sexta; feriados não entram. Se a data já passou quando o mês é fechado, vence no dia.";
 
@@ -66,7 +66,7 @@ const numero = (v: string) => Number(String(v).replace(",", "."));
  * COM-1 — Configurações › Comissões. A tela é a LISTA DAS REGRAS em linguagem natural (lib/comissoes/frase) e um
  * resumo do pagamento; criar/editar abre numa gaveta com o caminho curto (quem recebe, sobre o quê, quanto) e o resto
  * recolhido em "Mais opções". Quando paga, vencimento, técnico, contrato e tetos ficam na gaveta "Pagamento".
- * Regra não se apaga: desativa. O servidor confere tudo; nada aqui mexe no motor das comissões.
+ * Regra não se apaga: inativa. O servidor confere tudo; nada aqui mexe no motor das comissões.
  */
 export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
   const [dados, setDados] = useState(inicial);
@@ -152,7 +152,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
   async function alternar(r: RegraNaTela) {
     const e = await gravar({ ...paraForm(r) }, { ativo: !r.ativo });
     if (e) { toast(e, "erro"); return; }
-    toast(r.ativo ? "Regra desativada." : "Regra reativada.");
+    toast(r.ativo ? "Regra inativada." : "Regra reativada.");
     await recarregar();
   }
 
@@ -262,7 +262,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                         <span data-divisao-regra>Divisão: {ROTULO_DIVISAO[r.divisao ?? "IGUAL"].toLowerCase()}{r.divisao === "POR_CARGO" && r.divisaoCargos
                           ? ` (${Object.entries(r.divisaoCargos).map(([c, v]) => `${nomeDoCargo(c)} ${String(v).replace(".", ",")}%`).join(" · ")})` : ""}</span>
                       )}
-                      {!r.ativo && <span className="ml-1 font-semibold">· Desativada</span>}
+                      {!r.ativo && <span className="ml-1 font-semibold">· Inativa</span>}
                     </p>
                   )}
                 </button>
@@ -273,7 +273,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                   </button>
                   <button type="button" onClick={() => alternar(r)} data-alternar-regra
                     className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 rounded text-ink-muted hover:text-ink hover:bg-surface-alt"
-                    aria-label={r.ativo ? "Desativar regra" : "Reativar regra"} title={r.ativo ? "Desativar" : "Reativar"}>
+                    aria-label={r.ativo ? "Inativar regra" : "Reativar regra"} title={r.ativo ? "Inativar" : "Reativar"}>
                     {r.ativo ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
                   </button>
                 </div>
@@ -474,10 +474,8 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
             <p className="text-sm text-ink bg-surface-alt border border-surface-border rounded-lg px-3 py-2" data-frase-regra aria-live="polite">{fraseDoForm(form)}</p>
             <FormField label="Quem recebe" required>
               <Select value={form.papel} onChange={(e) => set("papel", e.target.value as Papel)} data-campo-papel>
-                {PAPEIS.map((p) => (
-                  <option key={p} value={p} disabled={!(PAPEIS_ATIVOS as readonly string[]).includes(p) || (form.sobreTipo === "CONTRATOS" && p !== "VENDEDOR")}>
-                    {ROTULO_PAPEL_TELA[p]}{(PAPEIS_ATIVOS as readonly string[]).includes(p) ? "" : " (em breve)"}
-                  </option>
+                {PAPEIS_ATIVOS.map((p) => (
+                  <option key={p} value={p} disabled={form.sobreTipo === "CONTRATOS" && p !== "VENDEDOR"}>{ROTULO_PAPEL_TELA[p]}</option>
                 ))}
               </Select>
             </FormField>

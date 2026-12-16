@@ -84,6 +84,18 @@ describe("estrutura: 5 grupos com cartões; cada item tem id, tela e a rota anti
     expect(achar("xyzzy")).toEqual([]);
   });
 
+  it("busca (CF-05): cada opção acha o cartão onde ela se configura", () => {
+    const achar = (q: string) => ITENS_CONFIGURACOES.filter((i) => itemCasaComBusca(i, q)).map((i) => i.id);
+    // A comissão por indicação do técnico é uma chave de Pendências técnicas, não de Comissões
+    expect(achar("indicação")).toEqual(["ocorrencias"]);
+    expect(achar("indicacao")).toEqual(["ocorrencias"]);
+    // As opções do portal (atenção e reclamação) ficam em Pendências técnicas: "portal" acha os dois cartões
+    expect(achar("portal")).toEqual(expect.arrayContaining(["portal", "ocorrencias"]));
+    expect(achar("atenção")).toContain("ocorrencias");
+    expect(achar("reclamacao")).toContain("ocorrencias");
+    expect(achar("comissão")).toEqual(expect.arrayContaining(["comissoes", "ocorrencias"]));
+  });
+
   it("nenhum item de antes sumiu; ids únicos; cada um tem a tela completa para a gaveta", async () => {
     const { temTelaConfig } = await import("@/components/config/telas");
     for (const h of ANTES) expect(cartoes.some((i) => i.href === h), h).toBe(true);
