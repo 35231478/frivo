@@ -95,6 +95,25 @@ describe("Gerar medições do mês", () => {
     expect(caixa.querySelector("[data-sem-cobranca-mes]")).toBeNull();
     expect(caixa.querySelector("[data-pelo-automatico]")).toBeNull();
   });
+  it("Varredura 16/12: sem medição criada, o resumo é neutro (sem o verde de sucesso)", async () => {
+    resposta = { ok: true, criadas: 0, ignoradas: 6, foraDaVigencia: [], resultado: [] };
+    await gerar();
+    const nada = caixa.querySelector("[data-resumo-geracao='nada']")!;
+    expect(nada.textContent).toBe(" Nenhuma medição criada; 6 ignoradas.");
+    expect(nada.className).not.toContain("ok-");
+    expect(caixa.querySelector("[data-resumo-geracao='criou']")).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(caixa);
+    resposta = { ok: true, criadas: 0, ignoradas: 0, foraDaVigencia: [], resultado: [] };
+    await gerar();
+    expect(caixa.querySelector("[data-resumo-geracao='nada']")!.textContent).toBe(" Nenhuma medição criada.");
+    act(() => root.unmount());
+    root = createRoot(caixa);
+    resposta = { ok: true, criadas: 2, ignoradas: 1, foraDaVigencia: [], resultado: [] };
+    await gerar();
+    expect(caixa.querySelector("[data-resumo-geracao='criou']")!.className).toContain("ok-");
+    expect(caixa.querySelector("[data-resumo-geracao='nada']")).toBeNull();
+  });
   it("QA-32: contrato com a conta do mês já lançada aparece como Já cobrado, com o link da conta", async () => {
     resposta = { ok: true, criadas: 0, ignoradas: 1, foraDaVigencia: [], jaCobrados: [{ contrato: "CT-45", conta: { id: "cr1", numero: "CT-45/202701" } }], resultado: [] };
     await gerar();
