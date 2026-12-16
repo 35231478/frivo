@@ -198,7 +198,7 @@ describe("CAL-12 e CAL-13: textos curtos", () => {
   it("gaveta da OS: os motivos de só leitura cabem numa linha", async () => {
     const { MSG_OS_INATIVADA, MSG_SEM_PERMISSAO_EDITAR } = await import("@/components/calendario/gaveta-os");
     expect(MSG_SEM_PERMISSAO_EDITAR).toBe("Só leitura: sem permissão para editar OS.");
-    expect(MSG_OS_INATIVADA).toBe("OS inativada. Para editar, use “Reabrir” na página da OS.");
+    expect(MSG_OS_INATIVADA).toBe("OS cancelada. Para editar, use “Reabrir” na página da OS.");
     for (const m of [MSG_OS_INATIVADA, MSG_SEM_PERMISSAO_EDITAR]) expect(m.length).toBeLessThan(70);
   });
 
