@@ -1,0 +1,43 @@
+// @vitest-environment happy-dom
+/**
+ * Menu lateral aprovado pelo Edione em 16/12/2026 (docs/menu-lateral-16-12.md), PR 2: o Financeiro.
+ * Cada item abre uma página que existe; Custo de pessoal abre pela página Relatórios.
+ */
+import { describe, expect, it, vi } from "vitest";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+vi.mock("next/navigation", () => ({ usePathname: () => "/financeiro", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
+
+import { VISTAS } from "@/components/layout/sidebar";
+
+type Entrada = (typeof VISTAS)["financeiro"][number]["entries"][number];
+const itensDe = (e: Entrada) => ("tipo" in e ? e.itens : [e]);
+const grupos = (vista: "operacional" | "financeiro") =>
+  VISTAS[vista].flatMap((s) => s.entries).map((e) => ("tipo" in e ? [e.label, e.itens.map((i) => i.label)] : [null, [e.label]]));
+const temPagina = (href: string) => existsSync(join(process.cwd(), "app/(dashboard)", href.split(/[?#]/)[0], "page.tsx"));
+
+describe("menu lateral de 16/12: Financeiro", () => {
+  it("a ordem do Conta Azul, Faturamento e Cadastros; Custo de pessoal em Relatórios; Pedidos de compra só no Estoque", async () => {
+    expect(grupos("financeiro")).toEqual([
+      [null, ["Painel"]], [null, ["Contas a receber"]], [null, ["Contas a pagar"]], [null, ["Despesas de campo"]],
+      [null, ["Extrato de movimentações"]], [null, ["Fluxo de caixa"]], [null, ["Visão de competência"]], [null, ["Contas financeiras"]],
+      [null, ["Notas fiscais"]], [null, ["Relatórios"]], [null, ["Histórico"]],
+      ["Faturamento", ["Faturamento de contratos", "Medições"]],
+      ["Cadastros", ["Categorias", "Centros de custo", "Fornecedores", "Dados fiscais (NFS-e)"]],
+    ]);
+    const fin = VISTAS.financeiro.flatMap((s) => s.entries.flatMap((e) => itensDe(e).map((i) => i.href)));
+    expect(fin).not.toContain("/compras/pedidos");
+    expect(fin).not.toContain("/financeiro/custo-pessoal");
+    const { catalogoRelatorios } = await import("@/lib/financeiro/relatorios");
+    const r = catalogoRelatorios(2026).flatMap((g) => g.relatorios).find((x) => x.id === "custo-pessoal");
+    expect(r).toMatchObject({ href: "/financeiro/custo-pessoal", modo: "pagina" });
+  });
+
+  it("cada item do menu (Operacional e Financeiro) abre uma página que existe", () => {
+    for (const vista of ["operacional", "financeiro"] as const) {
+      for (const s of VISTAS[vista]) for (const e of s.entries) for (const i of itensDe(e as Entrada)) expect(temPagina(i.href), i.href).toBe(true);
+    }
+  });
+});

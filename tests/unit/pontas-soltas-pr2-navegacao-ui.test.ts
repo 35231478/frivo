@@ -96,21 +96,10 @@ describe("menu lateral", () => {
     expect(await linksDaVista()).toEqual(expect.arrayContaining(["/financeiro", "/financeiro/contas-receber", "/financeiro/fluxo-caixa"]));
   });
 
-  it("N5: com Compras e sem o Financeiro, 'Financeiro' leva a Pedidos de compra e a vista fica no Financeiro", async () => {
+  it("N5 (16/12): Pedidos de compra fica só no Estoque; com Compras e sem o Financeiro, não há a vista Financeiro", async () => {
     await menu(montarPermissoes({ ordens: ["visualizar"], compras: ["visualizar"] }));
-    await clicar(botao("Financeiro"));
-    expect(nav.push).toHaveBeenLastCalledWith("/compras/pedidos");
-    expect(nav.push).not.toHaveBeenCalledWith("/financeiro");
-    // Chegou na página (rota das duas vistas): o menu continua no Financeiro
-    nav.pathname = "/compras/pedidos";
-    const { Sidebar } = await import("@/components/layout/sidebar");
-    const perms = montarPermissoes({ ordens: ["visualizar"], compras: ["visualizar"] });
-    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
-    await act(async () => { root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: perms, children: createElement(Sidebar, { session: sessao(perms) }) })); });
-    await esperar();
-    expect(vistaAtiva()).toEqual(["Financeiro"]);
-    await clicar(botao("Operacional"));
-    expect(nav.push).toHaveBeenLastCalledWith("/dashboard");
+    expect(botao("Financeiro")).toBeUndefined();
+    expect(botao("Estoque")).toBeTruthy(); // os Pedidos de compra ficam no grupo Estoque
   });
 
   it("N5: com tudo, os destinos continuam o Dashboard financeiro e o Dashboard", async () => {
