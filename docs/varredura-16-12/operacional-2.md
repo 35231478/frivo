@@ -185,3 +185,63 @@ Dois termos entraram em `docs/vocabulario.md` pelo PR #888 marcados "Varredura 1
 ### O que falta
 - Os quatro itens que esperam outro PR (acima).
 - Os itens de decisão, depois da resposta do Edione.
+
+## Anotações abertas do Edione (lista de 16/12), parte desta sessão
+
+Conferido na master de 16/12 (depois do #891). As anotações de 07/12 a 09/12 que já estavam feitas entraram até o #770; o histórico raso desta cópia não mostra o PR exato. O código traz o comentário "anotação do Edione (07/12)" em cada uma.
+
+### Hoje (16/12)
+| Anotação | Situação |
+|---|---|
+| 3. /clientes/[id], "Preços do catálogo" só com tabela vinculada | PR #902 |
+| 4. /clientes/[id], tirar "Laudos do ar" por enquanto | PR #903. Os laudos seguem no PMOC do local, e o aviso do sino leva ao PMOC em vigor do local |
+
+### /dashboard
+| Anotação | Situação |
+|---|---|
+| Tirar a cara de IA e profissionalizar | Em parte, já feito: sem saudação nem texto, o painel abre nos indicadores. Falta o botão flutuante "Frivo IA" com ícone de brilho (components/ia/frivo-ia.tsx). Espera o #886, que mexe no mesmo arquivo |
+
+### /clientes (lista)
+| Anotação | Situação |
+|---|---|
+| Visualização rápida, com o telefone abrindo o WhatsApp | Já feito (gaveta `VisualizacaoRapidaCliente`) |
+| CNPJ: clicar copia | Já feito (`CopiarDocumento`) |
+| Status financeiro só como aviso de inadimplente | Já feito (`SeloInadimplente`) |
+| Número de OS clicável | Já feito (abre as OS do cliente; o #866 acertou o link) |
+| "Mostrar inativos" mostra só os inativos | Já feito (lib/listas/filtros.ts) |
+
+### /clientes/[id] e editar
+| Anotação | Situação |
+|---|---|
+| "Exige pedido do cliente" vira caixa que mostra as opções do pedido | Já feito |
+| Tirar "Reembolsa as despesas de campo" e "Boleto único mensal" | Já feito (as colunas ficam no banco) |
+| Tirar a seleção de tabela de preços (fica em Tabelas de preços) | Em andamento (PR desta sessão) |
+| "Agrupa adicionais na fatura" vai para o contrato | Em parte: o campo existe no contrato (schema e regra de faturamento, #774), mas a chave segue no cliente e não há campo na tela do contrato. Depende do formulário do contrato, que é de outra sessão. Levar ao Edione/coordenação |
+| Locais: CNPJ com consulta, contato responsável, copiar, compartilhar e mapa | Já feito, menos a consulta automática (hoje é pelo botão "Consultar") |
+| Locais: consulta automática do CNPJ e nome do primeiro local | Em andamento (PR desta sessão) |
+| Texto "Digite o CEP: o endereço é preenchido sozinho" | Em andamento (PR desta sessão) |
+| Portal: e-mail de login mais profissional, com "Enviar convite de acesso" | Em parte: o convite existe, mas só depois de "Liberar acesso", e a tela ainda mostra senha provisória. O caminho por convite (components/acesso/acesso-por-convite.tsx) já existe para usuários e para o app do colaborador; levar ao portal é um PR próprio |
+| Aba Comunicação: ir para as últimas abas; filtro de data pelas OS agendadas | Já feito |
+
+### /colaboradores e /equipes/app-colaborador
+| Anotação | Situação |
+|---|---|
+| Tirar o símbolo de líder | Já feito (só o texto "Líder") |
+| Arrastar e soltar das equipes não interativo e cortando nomes | Feito no código (dnd-kit com mouse, toque e teclado; nomes quebram linha; "+" e menu como alternativa). Não conferido na tela nesta passada |
+| Usuários do sistema não aparecem, só colaboradores | Já feito (a lista lê só colaboradores) |
+| App do colaborador para Configurações | Já feito (Configurações › Pessoas e acesso; o link antigo redireciona) |
+
+### /configuracoes
+| Anotação | Situação |
+|---|---|
+| Organização geral e aba Conta | Já feito: a aba Conta saiu (redireciona para Empresa), "Empresas (Frivo)" é link de rodapé só para o suporte |
+| Menu lateral: ícone de recolher e abrir ao passar o mouse | O abrir/fechar ao passar o mouse e fixar ao clicar já funciona. O botão de recolher (círculo de 24px na borda) segue igual |
+| Usuários x colaboradores | Já separados: usuários em Configurações › Pessoas e acesso; colaboradores em Equipes |
+| Empresa: vários responsáveis técnicos | Já feito (lista de responsáveis técnicos) |
+| Empresa: tirar a padronização de digitação | Em andamento (PR desta sessão) |
+| Termos de referência | Já saiu do menu. Segue em uso só para ler e imprimir propostas antigas que têm termo; não remover |
+
+### Conflitos com o menu aprovado em 16/12 (vale o menu; levar ao Edione)
+- **Conferir materiais:** o Edione acha que deveria ser feito dentro da OS. Pelo menu aprovado, fica em Relatórios.
+- **ARTs:** o Edione acha que a ART deveria ficar no PMOC, replicada para os locais. O #849 já herda o RT e a ART do PMOC; o menu mantém ARTs em Equipamentos.
+- **Conferir cadastro:** pelo menu aprovado, fica em Configurações.
