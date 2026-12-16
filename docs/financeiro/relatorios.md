@@ -1,0 +1,244 @@
+# Relatórios (`/financeiro/relatorios`), como a página do Conta Azul
+
+Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relatórios financeiros" nos Relatórios ▾).
+
+## Como o Conta Azul faz (prints de 11/12, só de referência, fora do repositório)
+
+- Uma página única, "Relatórios", aberta pelo menu lateral e por Relatórios ▾ › Relatórios financeiros (Extrato,
+  Contas a receber).
+- No topo, "Novo relatório personalizado" e "Agendador de relatórios". Abas: Favoritos, Padrão, Personalizados e
+  Antigos.
+- Na aba Padrão, grupos que abrem e fecham (todos fechados ao abrir): DRE, Fluxo de caixa, Visão de caixa, Análise
+  financeira, Vendas, Compras e Estoque. Cada relatório tem o nome, uma linha do que mostra e a estrela de favorito.
+  Cada grupo termina com "Sentiu falta de algum relatório? Comece a personalizar seu relatório de <grupo>".
+- O Relatórios ▾ do Contas a receber tem, nesta ordem: Análise de inadimplentes, Relação de contas a receber/pagar e
+  Relatórios financeiros. O do Extrato tem Fluxo de caixa mensal e Relatórios financeiros.
+
+## Como ficou no Frivo
+
+- **A página:** `app/(dashboard)/financeiro/relatorios/page.tsx`, com a tela em
+  `components/financeiro/relatorios-view.tsx` e o catálogo em `lib/financeiro/relatorios.ts`.
+- **Abas:** Favoritos e Padrão, nesta ordem, e a página abre em Padrão, como no CA.
+- **Grupos:** os do CA, na ordem dele, só com o que o Frivo tem: DRE, Fluxo de caixa, Visão de caixa, Análise
+  financeira, Vendas e Estoque. Depois, o Serviços, com os do operacional, que o CA não tem. Abrem fechados; o número
+  ao lado do nome é quantos relatórios há no grupo.
+- **Quem vê o quê:** cada relatório só aparece para quem pode abrir a tela dele (a mesma permissão da tela) e com o
+  módulo dele ligado na empresa. Grupo sem relatório some. Quem não vê nenhum vai para "sem permissão".
+- **A estrela:** guarda o favorito para a pessoa (no navegador e no servidor, pela rota das preferências, chave
+  `filtros:relatorios`). Nenhuma tabela nova, nenhum SQL.
+- **Menu lateral:** "Relatórios" depois de Histórico, para quem entra no financeiro.
+- **Relatórios ▾ › Relatórios financeiros:** no Extrato, na Competência, no Contas a receber e no Contas a pagar
+  (também no menu "Mais opções" do celular, nas duas listas).
+
+### Os relatórios
+
+| Grupo | Relatório | O que mostra | Destino | Permissão |
+|---|---|---|---|---|
+| DRE | DRE | O resultado do ano mês a mês pela competência, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/dre?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
+| Fluxo de caixa | Fluxo de caixa diário | Recebimentos, pagamentos, transferências e o saldo de cada dia do mês | `/financeiro/fluxo-caixa` | Financeiro › Fluxo de caixa |
+| Fluxo de caixa | Fluxo de caixa mensal | Recebimentos e pagamentos por categoria, mês a mês, previsto e realizado | `/financeiro/fluxo-caixa?visao=mensal&ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
+| Visão de caixa | Visão de caixa | O resultado do ano mês a mês pelo realizado, na estrutura da DRE, com análise vertical e horizontal | `/financeiro/relatorios/visao-de-caixa?ano=<ano de hoje>` | Financeiro › Fluxo de caixa |
+| Análise financeira | Análise de inadimplentes | As contas a receber vencidas em aberto por cliente, com os dias e as faixas de atraso | `/financeiro/relatorios/inadimplentes` | Financeiro › Contas a receber |
+| Análise financeira | Análise por categorias | Quanto entrou e saiu em cada categoria no período | `/financeiro/fluxo-caixa/categorias` | Financeiro › Fluxo de caixa |
+| Análise financeira | Relação de contas a receber/pagar | As duas listas do mês em tabela dinâmica: data › descrição › cliente ou fornecedor, com em aberto, a vencer, vencendo hoje, vencido, baixado e perda | `/financeiro/relatorios/relacao-contas` | Financeiro › Contas a receber ou Visualizar (cada lado só para quem vê a lista dele) |
+| Análise financeira | Relação de lançamentos no caixa | Os lançamentos do mês em todas as contas, com o saldo | `/financeiro/extrato/imprimir` (aba nova) | Financeiro › Fluxo de caixa |
+| Vendas | Faturamento de contratos | Cada contrato com faturamento no mês: medição, nota, boleto e falhas | `/financeiro/faturamento-contratos` | Financeiro › Medições |
+| Estoque | Posição de estoque | O saldo de cada produto, com o custo médio e o mínimo | `/estoque` | Estoque › Visualizar (módulo Estoque ligado) |
+| Serviços | Manutenções de contratos | Cada contrato com manutenção no mês: a OS, o técnico, o progresso, o pendente e o atrasado | `/contratos/relatorio?voltar=relatorios` | Contratos › Visualizar (módulo Contratos ligado) |
+| Serviços | Cumprimento de prazos | O prometido e o cumprido: o atendimento e a conclusão de cada OS no prazo | `/ordens/cumprimento?voltar=relatorios` | Relatórios › Visualizar e entrar em OS (módulo Relatórios ligado) |
+
+## Relação de contas a receber/pagar (como a do CA, prints r01 a r06 de 13/12)
+
+Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro/relacao-contas.ts` (regras),
+`relacao-contas-server.ts` (busca) e `components/financeiro/relacao-contas-view.tsx` (tela):
+- **Filtrar período por:** Vencimento (caixa), Competência (sem ela, o vencimento) ou Baixa (pago/recebido: as baixas
+  do mês, as mesmas do fluxo de caixa, uma linha por conta e dia; o em aberto e a perda vão na linha da última baixa
+  da conta no mês). O mês com as setas e o Atualizar.
+- **Níveis que abrem:** Data (de vencimento, de competência ou da baixa) › Descrição da parcela › Nome do cliente ou
+  fornecedor. Abrir um nível mostra a coluna do seguinte; o rótulo de cima só na primeira linha (como o CA). O nome
+  de uma parcela só abre a conta.
+- **Colunas:** Valor em aberto, Valor a vencer, Valor vencendo hoje, Valor vencido (vermelho), Valor baixado (líquido:
+  com juros e multa, menos desconto e tarifa) e Valor da perda; o pagar negativo, o receber positivo; Total geral.
+- **Chip "A pagar ou a receber":** Selecionar tudo, Contas a pagar, Contas a receber; Cancelar e Aplicar.
+- **Chips "Origem do lançamento", "Categoria" e "Centro de custo"** (depois do dos lados, na ordem do CA): a mesma lista,
+  com "Selecionar tudo", a contagem ("3 de 4 selecionados"), o Pesquisar (sem acento nem maiúsculas) e uma caixa por
+  valor; Cancelar, Esc e um clique fora fecham sem mudar; Aplicar recarrega. A lista de cada chip são os valores das
+  contas do mês (como o filtro de uma tabela dinâmica), com os nomes do cadastro da empresa:
+  - Origem: as do filtro das listas e do Extrato (Lançamento manual, Contrato, Medição, Nota de compra, Despesa de
+    campo…), pelas mesmas regras;
+  - Categoria e Centro de custo: o principal da conta e os do rateio; "(Sem categoria)" e "(Sem centro de custo)" no
+    fim. A conta com rateio entra inteira quando uma das categorias (ou um dos centros) dela está marcada, como no
+    filtro das listas.
+
+  Na URL: `origens=`, `categorias=` e `centros=` (ids, `sem` para o vazio); tudo marcado tira o parâmetro (Todos). O
+  chip mostra "Todos", até dois nomes ou "3 de 8". Os chips somam com o período e os lados, e o Exportar leva todos
+  (no PDF, cada chip com seleção entra no "Filtro" com os nomes). Só a empresa de quem abre: um id de outra empresa na
+  URL não traz nada.
+- **Botões:** Expandir/Recolher tudo e tela cheia.
+- Ficam fora: a conta cancelada, a excluída e o lançamento parcelado do receber.
+- **Exportar ▾** (print r03; `lib/financeiro/relacao-contas-exportar.ts`, rota `/api/financeiro/relatorios/relacao-contas`),
+  sempre com os filtros da tela:
+  - Imprimir: o PDF numa aba nova, A4 deitado, com o cabeçalho do CA (logo, razão social, título, filtros; data, hora
+    e página no rodapé) e os três níveis abertos e recuados, cada um com a soma dele, e o Total geral;
+  - CSV (`;`, números como "-1500,00") e XLS (.xlsx, números de verdade): uma linha por Data › Descrição › Nome e o
+    Total geral.
+- **A engrenagem de cada nível** (no título de cada nível aberto, como nos prints r01 a r03 do CA): a ordem ("De A a
+  Z" ou "De Z a A"; na data, do mais antigo ao mais novo ou o contrário) e a mesma lista dos chips com os valores do
+  nível (as datas, as descrições ou os nomes das contas do mês, depois dos chips). Desmarcar tira o valor: as contas
+  dele saem e as somas de cima e o Total geral descontam. Cancelar, Esc, um clique fora e rolar a tela fecham sem
+  mudar; a engrenagem de um nível ordenado ou filtrado fica azul. Ordenar ou filtrar não recolhe o que estava aberto.
+  Na URL: `ordem1=za` e um `ocultar1=<valor>` por valor tirado (0 é a data, 1 a descrição, 2 o nome); o Exportar leva
+  os dois (no PDF, no "Filtro": "Descrição da parcela: de Z a A; sem Aluguel").
+- **Relatórios ▾ › Relação de contas a receber/pagar** do Contas a receber, do Contas a pagar e da Competência abrem
+  esta tela (`hrefRelacaoDaTela`), no mês em que começa o período da tela de origem (em todo o período, o mês de hoje):
+  o receber com `lados=receber`, o pagar com `lados=pagar` e a Competência com `filtro=competencia` e os dois lados. Os
+  outros filtros da lista não passam (a tela não os tem). Saíram os PDFs antigos de cada lista
+  (`/api/contas-receber/relatorios/relacao` e `/api/contas-pagar/relatorios/relacao`, com o modelo e o desenho deles) e
+  o "Qual relação?" da Competência: nenhum botão os abria mais. O filtro em texto da impressão da lista (Imprimir) fica.
+
+## O que cada clique faz
+
+| Clique | O que acontece | Conferido |
+|---|---|---|
+| Menu lateral › Relatórios | Abre `/financeiro/relatorios` na aba Padrão, com os grupos fechados | ✅ |
+| Aba Favoritos | Mostra os relatórios com estrela, na ordem em que foram marcados; sem nenhum, explica como marcar | ✅ |
+| Aba Padrão | Mostra os grupos | ✅ |
+| Nome do grupo (ou a seta) | Abre e fecha o grupo | ✅ |
+| DRE | Abre a DRE do ano de hoje | ✅ |
+| DRE › Ano / Centro de custo | Ficam escolhidos; só valem no "Filtrar relatório" | ✅ |
+| DRE › Filtrar relatório | Recarrega no ano e no centro escolhidos | ✅ |
+| DRE › Análise vertical / Análise horizontal | Mostra a coluna AV% (sobre a receita bruta do mês) / AH% (sobre o mês anterior) | ✅ |
+| DRE › seção, grupo, Expandir/Recolher | A seção abre os grupos do plano; o grupo, as categorias | ✅ |
+| DRE › Exportar | Baixa `dre-<ano>.csv` com as seções, os grupos e as categorias | ✅ |
+| DRE › ← Relatórios | Volta para a página | ✅ |
+| Fluxo de caixa diário | Abre o Fluxo de caixa diário do mês de hoje | ✅ |
+| Fluxo de caixa mensal | Abre o Fluxo de caixa mensal do ano de hoje | ✅ |
+| Visão de caixa | Abre a Visão de caixa do ano de hoje; os filtros, as análises, as seções e o Exportar (`visao-de-caixa-<ano>.csv`) são os da DRE | ✅ |
+| Análise por categorias | Abre a análise do mês de hoje | ✅ |
+| Análise de inadimplentes | Abre a análise das vencidas de hoje | ✅ |
+| Inadimplentes › faixa de atraso (card) | Mostra só as contas da faixa (o total vira "Total do filtro"); de novo, tira o filtro | ✅ |
+| Inadimplentes › Pesquisar | Filtra pelo cliente, número ou descrição da conta (sem acento) | ✅ |
+| Inadimplentes › Limpar filtro | Tira a faixa e a busca | ✅ |
+| Inadimplentes › seta do cliente / Expandir tudo | Abre as contas do cliente (a mais antiga primeiro); Recolher tudo fecha | ✅ |
+| Inadimplentes › nome do cliente | Abre o Contas a receber nas vencidas dele, em todo o período | ✅ |
+| Inadimplentes › conta | Abre o detalhe da conta no Contas a receber | ✅ |
+| Inadimplentes › Exportar | Baixa `inadimplentes-<hoje>.csv`, uma linha por conta do que está na tela | ✅ |
+| Inadimplentes › ← | Volta à página Relatórios | ✅ |
+| Contas a receber › Relatórios ▾ › Análise de inadimplentes | Abre a análise (o primeiro item, como no CA; também no "Mais opções" do celular) | ✅ |
+| Relação de contas a receber/pagar | Abre a tabela dinâmica do mês de hoje, pelo vencimento, das duas listas | ✅ |
+| Relação de lançamentos no caixa | Abre a impressão do extrato do mês numa aba nova, com a janela de imprimir | ✅ |
+| Faturamento de contratos | Abre o faturamento do mês de hoje | ✅ |
+| Posição de estoque | Abre Estoque (saldos) | ✅ |
+| Manutenções de contratos | Abre o relatório de manutenções do mês de hoje; a seta ‹ volta para a página Relatórios, e trocar o mês guarda isso (aberto pelo Contratos, a seta volta para os contratos, como antes) | ✅ |
+| Cumprimento de prazos | Abre o cumprimento do mês de hoje; a seta volta para a página Relatórios, e os filtros e o "Limpar filtros" guardam isso (aberto pelas OS, a seta volta para as OS, como antes) | ✅ |
+| Estrela ☆ | Marca o favorito; aparece na aba Favoritos e continua marcado depois de recarregar a página | ✅ |
+| Estrela ★ (em Padrão ou em Favoritos) | Tira dos favoritos | ✅ |
+| Extrato › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
+| Competência › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
+| Contas a receber › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
+| Contas a pagar › Relatórios ▾ › Relatórios financeiros | Abre a página | ✅ |
+| Contas a pagar › Relatórios ▾ › Gráfico de despesas por categoria | Abre a Análise por categorias no período da lista, pelo previsto, nas despesas (só com o fluxo de caixa) | ✅ |
+| Contas a pagar › Relatórios ▾ › Relação de contas a receber/pagar | Abre a Relação só com as contas a pagar, pelo vencimento, no mês da lista | ✅ |
+| Contas a receber › Relatórios ▾ › Relação de contas a receber/pagar | Abre a Relação só com as contas a receber, pelo vencimento, no mês da lista | ✅ |
+| Competência › Relatórios ▾ › Relação de contas a receber/pagar | Abre a Relação pela competência, no mês da tela, com os dois lados | ✅ |
+
+Conferido com um script do Playwright contra o servidor local (a demonstração): cada link da página foi clicado, os
+dois PDFs baixaram (começam com `%PDF`), a aba nova abriu a impressão e a estrela continuou marcada depois de
+recarregar. Os quatro Relatórios ▾ levaram à página.
+
+## O que o Conta Azul tem e o Frivo não (para o Edione decidir)
+
+Nada disto aparece na página. Para cada um, o que seria preciso:
+
+| No Conta Azul | Por que não está | O que seria preciso |
+|---|---|---|
+| Novo relatório personalizado, aba Personalizados e o "Sentiu falta de algum relatório?" de cada grupo | O Frivo não monta relatório pelo usuário | Um construtor de relatórios (colunas, filtros, agrupamento) |
+| Agendador de relatórios | Não há envio programado de relatório | Uma rotina que gera o PDF e manda por e-mail |
+| Aba Antigos | Não há relatórios antigos no Frivo | Nada (não se aplica) |
+| DRE Gerencial (a DRE com outro desenho de linhas) | A DRE do Frivo é uma só, com a estrutura do plano padrão | Decidir se faz falta |
+| Fluxo de caixa: os gráficos e os "(beta)" | O Frivo tem o diário e o mensal, cada um com o seu gráfico | Nada a mais |
+| Análise de pagamentos, de recebimentos, por centros de custo; Gráficos de despesas, receitas e saldo por centro de custo | Não existem | Relatórios novos sobre as mesmas contas |
+| Posição de contas por cliente/fornecedor, Relação de lançamentos por categorias e centros de custo, Relação detalhada de recebimentos e pagamentos, Situação financeira por vendedores | Não existem (não há vendedor no Frivo) | Relatórios novos |
+| Vendas: CMV, lucro bruto e margem, maiores clientes, impostos, relação de vendas, produtos vendidos, serviços prestados, por vendedor, Situação dos orçamentos | O Frivo não tem venda; tem contrato, OS, orçamento e medição | Decidir quais destes fazem sentido com OS e orçamentos |
+| Compras (por categoria e produto, por mês, relação, produtos comprados) | O Frivo tem Pedidos de compra, sem relatório | Relatórios sobre os pedidos e as notas de compra |
+| Estoque: giro, curva ABC, histórico de movimentações | O Frivo tem a posição e o extrato de cada produto, sem visão de todos | Relatórios novos sobre o razão do estoque |
+
+**O que o Frivo tem e o CA não** (decisão 2, 12/12): entram num grupo "Serviços", depois dos grupos do CA, com a
+permissão de cada tela. Os dois já entraram: Contratos › Relatório de manutenções (`/contratos/relatorio`), como
+"Manutenções de contratos", e OS › Cumprimento de prazos (`/ordens/cumprimento`, módulo Relatórios). Como o
+Cumprimento fica em /ordens, ele só aparece para quem também entra nas OS (`entrar` no catálogo, a porta do
+middleware). O `voltar=relatorios` é navegação, não filtro: nenhuma lista o guarda nos filtros lembrados, e o
+"Limpar filtros" o mantém.
+
+## Análise de inadimplentes (decisão 2)
+
+- **O que entra:** as contas a receber vencidas em aberto, com a régua do card "Vencidos" do Contas a receber
+  (`condStatusVisualReceber("VENCIDO")`): conta liberada (A receber ou Atrasada) com vencimento antes de hoje, no dia
+  de Brasília. A excluída fica fora. O total bate com o card "Vencidos" em todo o período.
+- **O valor:** é o saldo, o que falta receber. A recebida em parte entra só com o que falta. Previsão de contrato,
+  perda, renegociada, cancelada e recebida não entram.
+- **A tela:** o resumo (total vencido, clientes, contas e o atraso médio pesado pelo valor) e as quatro faixas de
+  atraso (1 a 30, 31 a 60, 61 a 90 e mais de 90 dias), que filtram. Depois, a busca e a tabela por cliente: quem mais
+  deve primeiro, com as contas, o maior atraso, a parte do total e o valor. O cliente abre as contas dele.
+- **O endereço:** a faixa e a busca ficam nele (`?faixa=ate30&busca=…`), para quem volta de uma conta.
+- **Onde:** a regra em `lib/financeiro/inadimplentes.ts`, a leitura em `inadimplentes-server.ts` e a tela em
+  `components/financeiro/inadimplentes-view.tsx`.
+- **Sem o print do relatório do CA:** a tela segue o padrão das outras análises do Frivo. Sem SQL.
+
+## DRE (decisão 2)
+
+- **Base:** a competência, com as mesmas linhas da Visão de competência (`competenciaDaEmpresa`), o ano inteiro.
+- **Estrutura:** `lib/financeiro/dre.ts`. A seção vem do código do grupo da categoria:
+  - 3.01 Receita bruta, 4.01 Deduções, 4.02 Custos e 4.03 a 4.09 Despesas operacionais;
+  - 3.02 Receitas financeiras e 4.10 Despesas financeiras;
+  - outros 3.x Outras receitas, 4.11 e outros 4.x Outras despesas;
+  - 5.x Investimentos e financiamentos: aparecem no fim, mas fora do resultado.
+
+  Categoria sem grupo (ou lançamento sem categoria) entra em Outras receitas ou Outras despesas, pelo lado. Os
+  resultados ficam entre as seções: Receita líquida, Lucro bruto, Resultado operacional e Resultado líquido.
+- **Colunas:** os doze meses e o total do ano. A Análise vertical põe AV% (sobre a receita bruta da coluna), e a
+  horizontal põe AH% (sobre o mês anterior).
+- **Filtros:** o ano e o centro de custo ("por centros de custo" do CA), com "Filtrar relatório", como no Mensal.
+- **O que fica diferente:** o rateio entra pela categoria principal da conta, como na Visão de competência.
+
+## Visão de caixa (decisão 2)
+
+- **Base:** o realizado, as linhas do extrato do ano que mexem no saldo, sem transferência e sem saldo inicial (as
+  mesmas do Fluxo de caixa realizado). A data é a do pagamento ou recebimento.
+- **Tela:** a da DRE (`components/financeiro/dre-view.tsx` com `base="caixa"`): as mesmas seções, resultados,
+  colunas, análises, filtros e o Exportar (`visao-de-caixa-<ano>.csv`).
+- **Onde fica:** o grupo Visão de caixa do catálogo, depois do Fluxo de caixa, como no CA. Permissão: Financeiro ›
+  Fluxo de caixa.
+- **Conferência:** o total do ano de cada seção bate com o Fluxo de caixa mensal realizado das mesmas categorias.
+
+## Diferenças aceitas
+
+- Na Relação, a conta com rateio entra inteira no chip Categoria ou Centro de custo (com o valor todo), como no filtro
+  das listas; o CA não mostrou se divide o valor pelo rateio.
+
+- Os relatórios do Frivo abrem a tela (ou o PDF) já no mês de hoje; os filtros ficam na própria tela. O CA abre uma
+  página de filtro antes de gerar.
+- Os Relatórios ▾ do Contas a pagar e da Competência seguem os prints do CA de 11/12 (passagem, itens 10 e 13): no
+  pagar, "Gráfico de despesas por categoria", "Relação de contas a receber/pagar" e "Relatórios financeiros"; na
+  Competência, os dois últimos. A relação leva o nome do CA nos três menus (no receber também) e abre a tela da
+  Relação (13/12). A Relação é mensal, como a do CA: a lista aberta num intervalo leva o mês em que ele começa.
+- O "Gráfico de despesas por categoria" abre a Análise por categorias (que tem as barras por categoria), não uma
+  tela só de gráfico.
+
+## Prints (1366 e 390, demonstração)
+
+| Tela | Antes | Depois |
+|---|---|---|
+| Extrato › Relatórios ▾ | `antes-extrato-relatorios-1366.png`, `-390.png` (só o Fluxo mensal) | `depois-extrato-relatorios-1366.png`, `-390.png` (os dois do CA) |
+| Contas a receber › Relatórios ▾ (no celular, "Mais opções") | `antes-receber-relatorios-1366.png`, `-390.png` | `depois-receber-relatorios-1366.png`, `-390.png` |
+| A página, grupos fechados | (não existia) | `depois-relatorios-1366.png`, `-390.png` |
+| Fluxo de caixa e Análise financeira abertos, uma estrela | (não existia) | `depois-relatorios-abertos-1366.png`, `-390.png` |
+| Aba Favoritos | (não existia) | `depois-relatorios-favoritos-1366.png`, `-390.png` |
+| Contas a pagar › Relatórios ▾ (12/12, só 1366) | `antes-pagar-relatorios-1366.png` (a relação e a página) | `depois-pagar-relatorios-1366.png` (os três do CA) |
+| Competência › Relatórios ▾ (12/12, só 1366) | `antes-competencia-relatorios-1366.png` (Fluxo mensal e a página) | `depois-competencia-relatorios-1366.png` (os dois do CA) |
+| Competência › "Qual relação?" (12/12, só 1366) | `antes-competencia-relacao-1366.png` (não existia: o menu aberto) | `depois-competencia-relacao-1366.png` |
+| A página com o grupo Visão de caixa aberto (só 1366) | `antes-relatorios-visao-caixa-1366.png` (o grupo não existia) | `depois-relatorios-visao-caixa-1366.png` |
+| Visão de caixa, tudo aberto e com a análise horizontal (só 1366) | `antes-relatorio-visao-caixa-1366.png` (a tela não existia) | `depois-relatorio-visao-caixa-1366.png` |
+
+Gerados com `node docs/financeiro/paridade-prints.mjs antes extrato-relatorios,receber-relatorios` (no master) e
+`node docs/financeiro/paridade-prints.mjs depois extrato-relatorios,receber-relatorios,relatorios,relatorios-abertos,relatorios-favoritos`.

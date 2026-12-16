@@ -75,16 +75,18 @@ export function previstoDaOs(regras: readonly RegraPrevista[], capacidades: read
 
 /** O filtro da lista de OS (`/ordens?conferencia=materiais`): as OS da fila de conferência ainda não conferidas */
 export const FILTRO_MATERIAIS_A_CONFERIR = "materiais";
-export const ROTULO_MATERIAIS_A_CONFERIR = "Materiais a conferir";
+/** Parte 5c: "OS a conferir" (era "Materiais a conferir"): desde a 5a, a fila traz também a OS com algo a cobrar, sem material */
+export const ROTULO_MATERIAIS_A_CONFERIR = "OS a conferir";
 export const DICA_MATERIAIS_A_CONFERIR =
-  "OS concluídas com material lançado em campo, ou sem material quando era esperado, ainda não conferidas. A conferência fica na aba Materiais de cada OS.";
+  "OS concluídas esperando a conferência do material e dos valores antes de faturar. Em cada OS, \"Conferir materiais\" abre o painel Conferir.";
 /** A lista já filtrada, sem o recorte do período (a conferência não depende da data) */
 export const URL_MATERIAIS_A_CONFERIR = `/ordens?conferencia=${FILTRO_MATERIAIS_A_CONFERIR}&periodo=todos`;
 
 /* ───────── Fila "Conferir materiais": destaques ───────── */
 
 export type TipoDestaque = "SEM_MATERIAL" | "FORA_DO_PREVISTO" | "ESTOQUE_NEGATIVO";
-export interface Destaque { tipo: TipoDestaque; texto: string }
+/** Parte 5c: `produtoId` marca a linha do painel Conferir (estoque negativo e fora do previsto); sem ele, é da OS */
+export interface Destaque { tipo: TipoDestaque; texto: string; produtoId?: string }
 export const ROTULO_DESTAQUE: Record<TipoDestaque, string> = {
   SEM_MATERIAL: "Não usei material",
   FORA_DO_PREVISTO: "Fora do previsto",
@@ -120,14 +122,14 @@ export function destaquesDaOs(e: EntradaDestaques): Destaque[] {
   for (const l of e.lancados) if (l.produtoId) lancadoPorProduto.set(l.produtoId, arred((lancadoPorProduto.get(l.produtoId) ?? 0) + l.quantidade));
 
   const negativos = [...new Map(e.lancados.filter((l) => l.produtoId && (e.saldos.get(l.produtoId) ?? 0) < 0).map((l) => [l.produtoId!, l])).values()];
-  for (const l of negativos) saida.push({ tipo: "ESTOQUE_NEGATIVO", texto: `${l.nome}: saldo ${formatarQtd(e.saldos.get(l.produtoId!)!)} ${l.unidade}` });
+  for (const l of negativos) saida.push({ tipo: "ESTOQUE_NEGATIVO", texto: `${l.nome}: saldo ${formatarQtd(e.saldos.get(l.produtoId!)!)} ${l.unidade}`, produtoId: l.produtoId! });
 
   for (const p of e.previstos) {
     const lancado = lancadoPorProduto.get(p.produtoId) ?? 0;
     if (!e.lancados.length) break;
     const d = desvioPct(lancado, p.quantidade);
     if (d != null && d > e.toleranciaPct) {
-      saida.push({ tipo: "FORA_DO_PREVISTO", texto: `${p.nome}: lançado ${formatarQtd(lancado)} ${p.unidade}, previsto ${formatarQtd(p.quantidade)} ${p.unidade}` });
+      saida.push({ tipo: "FORA_DO_PREVISTO", texto: `${p.nome}: lançado ${formatarQtd(lancado)} ${p.unidade}, previsto ${formatarQtd(p.quantidade)} ${p.unidade}`, produtoId: p.produtoId });
     }
   }
 

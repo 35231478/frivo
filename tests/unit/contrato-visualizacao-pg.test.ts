@@ -98,9 +98,28 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     await prisma.contratoHistoricoStatus.create({ data: { id: "h1", empresaId: "e1", contratoId: "ct1", statusAnterior: "SUSPENSO", statusNovo: "ATIVO", motivo: "Retomado", usuarioId: "uA" } });
     await prisma.art.create({ data: { id: "art1", empresaId: "e1", clienteId: "c1", numero: "ART-2026-1", termino: new Date("2027-06-30T00:00:00Z"), itens: { create: [{ id: "ai1", empresaId: "e1", contratoId: "ct1" }] } } });
     await prisma.contaReceber.createMany({ data: [
-      { id: "cr1", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0001", descricao: "Mensalidade", valor: 1500, status: "RECEBIDO", valorRecebido: 1500, dataVencimento: new Date("2026-10-15T12:00:00Z") },
-      { id: "cr2", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0002", descricao: "Mensalidade", valor: 1500, status: "PREVISTO", dataVencimento: new Date("2027-01-15T12:00:00Z") },
+      { id: "cr1", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0001", descricao: "Mensalidade", valor: 1500, status: "RECEBIDO", valorRecebido: 1500, dataVencimento: new Date("2026-10-15T12:00:00Z"), refAno: 2026, refMes: 10 },
+      { id: "cr2", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0002", descricao: "Mensalidade", valor: 1500, status: "PREVISTO", dataVencimento: new Date("2027-01-15T12:00:00Z"), refAno: 2026, refMes: 12 },
       { id: "cr3", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0003", descricao: "Cancelada", valor: 999, status: "CANCELADO", dataVencimento: new Date("2026-09-15T12:00:00Z") },
+    ] });
+    // Item 5: o plano ligado ao contrato gerou duas visitas (a OS do plano sem o contratoId, como acontece) e um chamado do
+    // contrato fora do plano estourou o prazo de comparecer; a OS da outra empresa e a do outro contrato não entram
+    await prisma.usuario.create({ data: { id: "uC", empresaId: "e1", nome: "Caio", email: "caio@x.com", senha: "x" } });
+    await prisma.tipoOs.create({ data: { id: "to1", empresaId: "e1", nome: "Preventiva mensal" } });
+    await prisma.pmoc.create({ data: { id: "pm1", empresaId: "e1", clienteId: "c1", unidadeId: "un1", contratoId: "ct1", nome: "PMOC Hotel", dataInicio: new Date("2026-01-10"), dataExpiracao: new Date("2027-01-10") } });
+    await prisma.pmocCronograma.create({ data: { id: "pc1", pmocId: "pm1", tipoOsId: "to1", dataInicio: new Date("2026-01-10"), diaExecucao: 10 } });
+    const os = (id: string, o: Record<string, unknown>) => ({ id, empresaId: "e1", clienteId: "c1", numero: id.toUpperCase(), descricao: `Serviço ${id}`, criadoPorId: "uA", ...o });
+    await prisma.ordemServico.createMany({ data: [
+      os("os1", { status: "CONCLUIDA", tipoOsId: "to1", unidadeId: "un1", origem: "RECORRENTE", previsaoConclusao: new Date("2026-11-10T12:00:00Z") }),
+      os("os2", { status: "AGENDADA", tipoOsId: "to1", unidadeId: "un1", origem: "RECORRENTE", previsaoConclusao: new Date("2026-12-10T12:00:00Z") }),
+      os("os3", { status: "ABERTA", contratoId: "ct1", origem: "PORTAL_CLIENTE", criadoPorId: "uC", chamadoAbertoEm: new Date("2026-12-01T12:00:00Z"),
+        atendimentoComparecerAte: new Date("2026-12-02T12:00:00Z"), atendimentoResolverAte: new Date("2026-12-04T12:00:00Z") }),
+      os("os5", { status: "CANCELADA", contratoId: "ct1" }),
+      { id: "os4", empresaId: "e2", clienteId: "c2", numero: "OS4", descricao: "Da outra empresa", criadoPorId: "uB", contratoId: "ct2" },
+    ] });
+    await prisma.pmocExecucao.createMany({ data: [
+      { id: "ex1", pmocId: "pm1", cronogramaId: "pc1", equipamentoId: "eq1", periodo: "2026-11", dataPrevista: new Date("2026-11-10T12:00:00Z"), ordemServicoId: "os1" },
+      { id: "ex2", pmocId: "pm1", cronogramaId: "pc1", equipamentoId: "eq1", periodo: "2026-12", dataPrevista: new Date("2026-12-10T12:00:00Z"), ordemServicoId: "os2" },
     ] });
   }, 240_000);
 
@@ -145,6 +164,9 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     // ART do cadastro, documentos (só ver/baixar), histórico
     expect(h).toContain('href="/arts?art=art1"');
     expect(h).toContain("ART ART-2026-1");
+    // Anotação do Edione (PR 4): trocar a ART é na edição do contrato, na aba do RT
+    expect(h).toContain('href="/contratos/ct1/editar?aba=rt"');
+    expect(h).toContain("Trocar a ART");
     expect(h).toContain('data-anexo-contrato="an1"');
     expect(h).toContain('data-ver-anexo="an1"');
     expect(h).not.toContain("Outros anexos");
@@ -156,10 +178,27 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).toContain("data-mudar-status-contrato");
   });
 
+  it("Contratos PR3 (como no CA): \"Parcela X de N\" nas cobranças, o histórico por ano e o último reajuste", async () => {
+    logar(permissoesTotais());
+    const h = await abrir();
+    // Vigência 10/01/2026 a 10/01/2027 = 12 cobranças mensais: outubro é a 10ª, dezembro a 12ª
+    expect(h).toMatch(/data-parcela-contrato="true">Parcela 10 de 12:/);
+    expect(h).toContain("Parcela 12 de 12:");
+    // Por ano (a cancelada fica de fora): 2 cobranças, 3.000,00; recebido 1.500,00; a receber 1.500,00
+    expect(h).toContain('data-ano-cobrancas="2026"');
+    const ini = h.indexOf(">", h.indexOf('data-ano-cobrancas="2026"')) + 1;
+    const linha = h.slice(ini, h.indexOf("</tr>", ini));
+    expect(linha.replace(/<[^>]+>/g, "|").split("|").filter((x) => x.trim())).toEqual(["2026", "2", "3.000,00", "1.500,00", "1.500,00"]);
+    // O último reajuste aplicado, com o de-para
+    expect(h).toMatch(/Último reajuste[\s\S]*5% \(R\$\s?1\.428,57 para R\$\s?1\.500,00\)/);
+  });
+
   it("quem só visualiza: sem Editar, sem menu de status, sem cobranças (nem valores do financeiro) e sem a lista de equipamentos", async () => {
     logar(SO_VER());
     const h = await abrir();
     expect(h).toContain("Contrato CT-77");
+    expect(h).not.toContain("data-escolher-art");
+    expect(h).toContain('href="/arts?art=art1"'); // ver a ART continua (Clientes › Visualizar)
     expect(h).not.toContain('href="/contratos/ct1/editar"');
     expect(h).not.toContain("data-editar-contrato");
     expect(h).not.toContain("data-mudar-status-contrato");
@@ -192,6 +231,67 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     const h = await abrir();
     expect(h).toContain("data-mudar-status-contrato");
     expect(h).toContain('href="/contratos/ct1/editar"');
+  });
+
+  it("Item 5 (como no Field): Acompanhamento, OS do contrato (Previstas e Ocorrências), cronograma só leitura, Pausar e Duplicar", async () => {
+    logar(permissoesTotais());
+    const h = await abrir();
+    for (const aba of ["acompanhamento", "os", "cronograma"]) expect(h, aba).toContain(`data-aba-visualizacao="${aba}"`);
+    // as canceladas não contam; a OS do plano conta como prevista mesmo sem o contratoId
+    expect(h).toContain('data-acompanhamento-previstas="1/2"');
+    expect(h).toContain('data-acompanhamento-ocorrencias="0/1"');
+    expect(h).toContain('data-acompanhamento-prazos="0/0/1"');
+    expect(h).toMatch(/data-acompanhamento-progresso="\d+"/);
+    const previstas = h.slice(h.indexOf("data-os-previstas"), h.indexOf("data-os-ocorrencias"));
+    const ocorrencias = h.slice(h.indexOf("data-os-ocorrencias"));
+    expect(previstas).toContain('data-os-contrato="os1"');
+    expect(previstas).toContain('data-os-contrato="os2"');
+    expect(previstas).not.toContain('data-os-contrato="os3"');
+    expect(ocorrencias).toContain('data-os-contrato="os3"');
+    expect(ocorrencias).toContain("Violado");
+    expect(h).toContain('href="/ordens/os3"');
+    expect(h).not.toContain('data-os-contrato="os4"');
+    // o cronograma é o do plano, só leitura, com o link para editar no plano
+    expect(h).toContain('data-cronograma-plano="pm1"');
+    expect(h).toContain('href="/pmoc/pm1?aba=cronograma"');
+    expect(h).not.toContain("data-novo-item");
+    // ações do cabeçalho
+    expect(h).toContain("data-pausar-contrato");
+    expect(h).toContain('href="/contratos/novo?duplicar=ct1"');
+  });
+
+  it("Item 5: sem ver OS, sem Acompanhamento e sem OS do contrato; \"Ver só os próprios\" vale nas OS do contrato; só ver: sem Pausar e sem Duplicar", async () => {
+    logar(SO_VER());
+    let h = await abrir();
+    expect(h).not.toContain('data-aba-visualizacao="acompanhamento"');
+    expect(h).not.toContain('data-aba-visualizacao="os"');
+    expect(h).not.toContain("data-pausar-contrato");
+    expect(h).not.toContain("data-duplicar-contrato");
+    logar(montarPermissoes({ contratos: ["visualizar"], ordens: ["visualizar", "verSoProprios"] }));
+    h = await abrir();
+    expect(h).toContain('data-os-contrato="os1"');
+    expect(h).not.toContain('data-os-contrato="os3"');
+    expect(h).toContain('data-acompanhamento-ocorrencias="0/0"');
+  });
+
+  it("Item 5: o Duplicar abre o Novo contrato preenchido com este (sem número nem datas); de outra empresa, vazio", async () => {
+    const { default: Novo } = await import("@/app/(dashboard)/contratos/novo/page");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const render = async (duplicar: string) => {
+      const el = await Novo({ searchParams: Promise.resolve({ duplicar }) });
+      const u = sessao.atual.user;
+      return renderToStaticMarkup(createElement(PermissoesProvider, { role: u.role, permissoes: u.permissoes, children: el }));
+    };
+    logar(permissoesTotais());
+    const h = await render("ct1");
+    expect(h).toContain('data-contrato-duplicado="ct1"');
+    // o que sai já no servidor: o item (o valor do contrato de origem) e o prazo de resolver (72 h) vieram do modelo
+    expect(h).toContain('value="1500,00"');
+    expect(h).toContain('value="72"');
+    expect(h).not.toMatch(/value="CT-77"/);
+    expect(h).not.toMatch(/value="2026-01-10"/);
+    logar(permissoesTotais(), "e2");
+    expect(await render("ct1")).not.toContain("data-contrato-duplicado");
   });
 
   it("?aba=planos abre na aba dos planos", async () => {

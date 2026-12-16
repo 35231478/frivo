@@ -8,7 +8,7 @@ import { toast } from "@/components/ui/avisos";
 import { baixarArquivo } from "@/lib/baixar-cliente";
 import { ChaveCopiavel } from "@/components/compras/chave-copiavel";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
-import { chaveEmBlocos, COR_STATUS_NOTA, LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
+import { COR_STATUS_NOTA, LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { enderecoEmLinha, type DanfeJson, type Json } from "@/lib/compras/danfe-texto";
 import type { VisualizacaoNota } from "@/lib/compras/notas";
 
@@ -208,7 +208,6 @@ function Danfe({ d }: { d: DanfeJson }) {
           <p className="text-xs text-ink-muted whitespace-pre-line">{d.informacoes}</p>
         </Quadro>
       )}
-      <p className="text-[11px] text-ink-subtle">Espelho para consulta, gerado do XML importado. Não substitui a DANFE do emitente.</p>
     </div>
   );
 }

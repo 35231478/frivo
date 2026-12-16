@@ -1,7 +1,8 @@
 /**
  * A ESCALA DE CAMADAS (z-index) DO PAINEL — um lugar só. Quem abre por cima de quem:
  *
- *   conteúdo (cabeçalhos presos, listas)       z-10 … z-50 (dentro da página)
+ *   conteúdo (cabeçalhos presos, listas)       z-10 … z-40 (dentro da página)
+ *   PAINEL DA OS (por cima da lista de OS)     50  — ainda é a página: gavetas, modais e menus abertos de dentro dela ficam por cima
  *   GAVETA (Drawer)                            60
  *   MODAL (Modal, inativar/excluir com impacto) 70  — acima da gaveta: o modal aberto de dentro dela fica clicável
  *   LIGHTBOX (foto em tela cheia)              75
@@ -14,6 +15,7 @@
  * As classes ficam literais aqui (o Tailwind lê lib/), e cada componente compartilhado usa a sua.
  */
 export const CAMADA = {
+  painelPagina: "z-[50]",
   gaveta: "z-[60]",
   modal: "z-[70]",
   lightbox: "z-[75]",

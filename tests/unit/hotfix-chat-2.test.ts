@@ -80,7 +80,8 @@ describe("a recusa: o porquê e o que fazer", () => {
     // Fotos do veículo pelo app: as fotos pedidas pelo escritório recusadas (pedido cancelado, outro responsável) também não
     // P-25 (g4-35): "Minha assinatura" (do cadastro do colaborador, sempre sem OS) recusada também não segura nada
     // P-23: o reenvio da despesa recusada, recusado (ex.: o escritório aprovou antes), também não
-    expect([...NAO_TRAVAM].sort()).toEqual(["audioSituacao", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desvincularEquipamento", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoExterna", "fotoMomento", "fotosVeiculo", "gravarSerie", "iniciarLimpeza", "ligarExterna", "minhaAssinatura", "primeiroAcesso", "recado", "scan", "situacaoEquipamento"]);
+    // OS igual ao Field (parte 14): a 1ª abertura da atividade ("visualizada") recusada também não segura nada
+    expect([...NAO_TRAVAM].sort()).toEqual(["audioSituacao", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "despesaReenviar", "desvincularEquipamento", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoExterna", "fotoMomento", "fotosVeiculo", "gravarSerie", "iniciarLimpeza", "ligarExterna", "minhaAssinatura", "primeiroAcesso", "recado", "scan", "situacaoEquipamento", "visualizada"]);
     expect(travaAtividade({ estado: "erro", tipo: "minhaAssinatura" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "primeiroAcesso" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "fotosVeiculo" })).toBe(false);

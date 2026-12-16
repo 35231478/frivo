@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ChevronRight, ClipboardCheck } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { formatarData } from "@/lib/utils";
@@ -10,6 +10,8 @@ import { listarContagens, pessoasQueContam } from "@/lib/estoque/contagem-server
 import { ROTULO_SITUACAO_CONTAGEM, type SituacaoContagem } from "@/lib/estoque/contagem";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { NovaContagem } from "@/components/estoque/contagem/nova-contagem";
+import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { Dica } from "@/components/ui/dica";
 import { CancelarContagem, ExcluirContagem } from "@/components/estoque/contagem/acoes-contagem";
 import { prisma } from "@/lib/prisma";
 
@@ -39,15 +41,13 @@ export default async function ContagensPage() {
   const destino = (c: (typeof contagens)[number]) => (c.minha && c.situacao === "ABERTA" ? `/estoque/contagens/${c.id}/contar` : gestor ? `/estoque/contagens/${c.id}` : null);
 
   return (
-    <div className="space-y-5 max-w-3xl" data-contagens>
+    <div className="space-y-3 max-w-3xl" data-contagens>
       {voltar && <Link href={voltar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Voltar</Link>}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><ClipboardCheck className="w-5 h-5 text-ink-muted" /></div>
-          <h1 className="page-title">Contagens</h1>
-        </div>
-        {gestor && <NovaContagem pessoas={pessoas} veiculos={veiculos.map((v) => ({ id: v.id, nome: `${v.placa} · ${v.modelo}` }))} categorias={categorias} />}
-      </div>
+      <CabecalhoLista
+        titulo="Contagens" total={contagens.length}
+        ajuda={<Dica rotulo="Contagens" lado="direita" texto={gestor ? "Todas as contagens de estoque. Quem conta vê só as dele e entra por aqui para contar." : "As contagens a fazer."} />}
+        novo={gestor ? <NovaContagem pessoas={pessoas} veiculos={veiculos.map((v) => ({ id: v.id, nome: `${v.placa} · ${v.modelo}` }))} categorias={categorias} /> : null}
+      />
 
       {contagens.length === 0 ? (
         <div className="card py-12 text-center text-sm text-ink-muted" data-lista-vazia>{gestor ? "Nenhuma contagem ainda." : "Nenhuma contagem a fazer."}</div>

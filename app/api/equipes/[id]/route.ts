@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { z } from "zod";
 import { caixaNome } from "@/lib/texto/zod";
@@ -42,7 +43,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
 
   const body = await req.json();
-  const parsed = equipeSchema.safeParse(body);
+  const parsed = await comCorrecaoDaEmpresa(empresaId, () => equipeSchema.safeParse(body));
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
   const { membroIds, veiculoId, veiculoIds, confirmarDesvinculo, liderId, status, ...rest } = parsed.data;
@@ -129,7 +130,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const corpo = await req.json().catch(() => null);
   if (corpo?.ativo !== true) {
     // Edição parcial pelo "editar no contexto" de um seletor: só o nome e a cor (membros e veículos são da ficha)
-    const parsed = edicaoRapidaSchema.safeParse(corpo);
+    const parsed = await comCorrecaoDaEmpresa(empresaId, () => edicaoRapidaSchema.safeParse(corpo));
     if (!parsed.success) {
       const campo = parsed.error.issues.find((i) => i.code !== "unrecognized_keys" && i.path.length > 0);
       return NextResponse.json({ erro: campo?.message ?? "Ação inválida" }, { status: 400 });

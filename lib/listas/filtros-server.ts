@@ -11,6 +11,8 @@ import { FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-cliente/where";
 import { osEmConferencia } from "@/lib/pedido-cliente/portal-server";
 import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
+import { FILTRO_A_FATURAR } from "@/lib/os/a-faturar";
+import { idsAFaturar } from "@/lib/os/a-faturar-server";
 import { whereOrdens } from "./filtros";
 
 type SP = Parameters<typeof whereOrdens>[1];
@@ -24,10 +26,14 @@ export async function whereOrdensDaLista(empresaId: string, sp: SP, agora: Date 
   const where = whereOrdens(empresaId, sp, agora, filtro ? await idsPorAtendimento(empresaId, filtro, agora) : null);
   // PC-2: "Pedido recebido — conferir" (o sino e o push levam para cá quando há mais de uma OS)
   const comPedido = sp.pedido === FILTRO_CONFERIR_PEDIDO ? { AND: [where, { id: { in: await osEmConferencia(empresaId) } }] } : where;
-  // "Materiais a conferir": as OS da fila de conferência, a regra única (lib/materiais/conferencia-server)
+  // "OS a conferir": as OS da fila de conferência, a regra única (lib/materiais/conferencia-server)
   const comConferencia = sp.conferencia === FILTRO_MATERIAIS_A_CONFERIR
     ? { AND: [comPedido, { id: { in: (await osPendentesConferencia(empresaId, quem ?? {})) ?? [] } }] }
     : comPedido;
+  // Ficha da OS, parte 5b: "OS a faturar" — a fila A faturar, a regra única (lib/os/a-faturar-server)
+  const comFaturar = sp.faturar === FILTRO_A_FATURAR
+    ? { AND: [comConferencia, { id: { in: await idsAFaturar(empresaId, quem ?? {}) } }] }
+    : comConferencia;
   // COM-1: "Ver só os próprios" (sem a marca, o where fica igual)
-  return comEscopo(comConferencia, filtroOrdens(quem));
+  return comEscopo(comFaturar, filtroOrdens(quem));
 }

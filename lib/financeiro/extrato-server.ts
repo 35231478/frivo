@@ -1,0 +1,119 @@
+/**
+ * Extrato de movimentações no servidor: busca só da empresa e passa pelas regras puras de lib/financeiro/extrato.
+ * Uma função para a tela, o Exportar e o Imprimir (a mesma lista, os mesmos filtros, o mesmo saldo).
+ */
+import { prisma } from "@/lib/prisma";
+import { chaveDiaCivil } from "@/lib/fuso";
+import { hojeBR, lerPeriodo, type Periodo } from "@/lib/periodo";
+import { um, type ParamsUrl } from "@/lib/listagem";
+import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
+import { ehTransferencia, movimentosRealizados } from "@/lib/financeiro/movimentos";
+import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
+import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
+import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
+import {
+  contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
+  type ContaDoExtrato, type Extrato, type FiltrosExtrato,
+} from "@/lib/financeiro/extrato";
+
+/** Os parâmetros da URL que filtram a lista (o período e a conta escolhem as linhas e o saldo) */
+export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo", "conciliacao", ...PARAMS_FAIXA_EXTRATO, ...PARAMS_LANCAMENTO_EXTRATO] as const;
+
+/** Os filtros como a tela os recebe (o nome do parâmetro da URL; sem ele, "") */
+export const filtrosDaTela = (sp: ParamsUrl) =>
+  Object.fromEntries(PARAMS_FILTRO_EXTRATO.map((k) => [k, um(sp[k])])) as Record<(typeof PARAMS_FILTRO_EXTRATO)[number], string>;
+
+export const filtrosDaUrl = (sp: ParamsUrl): FiltrosExtrato => ({
+  busca: um(sp.q), card: um(sp.card), categoria: um(sp.categoria), centro: um(sp.centro), situacao: um(sp.situacao), tipo: um(sp.tipo), pessoa: um(sp.pessoa), conciliacao: um(sp.conciliacao),
+  ...Object.fromEntries([...PARAMS_FAIXA_EXTRATO, ...PARAMS_LANCAMENTO_EXTRATO].map((k) => [k, um(sp[k])])),
+});
+
+export interface ExtratoDaEmpresa extends Extrato {
+  periodo: Periodo;
+  /** Todas as contas da empresa (a tela mostra as ativas no seletor) */
+  contas: ContaDoExtrato[];
+  escolhidas: Set<string>;
+  /** As linhas que passam nos filtros da lista, na ordem pedida (o saldo de cada uma é o da conta) */
+  visiveis: Extrato["linhas"];
+  filtros: FiltrosExtrato;
+  ordem: "asc" | "desc";
+  /** Os clientes e fornecedores das linhas do período (o filtro Cliente/Fornecedor) */
+  pessoas: string[];
+}
+
+/** Do começo do saldo ao fim do período ("AAAA-MM-DD" ou null = sem limite) */
+function faixaDoSaldo(desde: string | undefined, ate: string | null, agora: Date): PeriodoDias {
+  if (!desde && !ate) return { dias: null, gte: null, lt: null };
+  return lerPeriodo({ de: desde, ate: ate ?? undefined }, agora);
+}
+
+/**
+ * `contaTravada`: a aba Movimentações do detalhe da conta (Parte 6). Só essa conta, mesmo inativa (o histórico dela);
+ * o parâmetro "contas" da URL não vale
+ */
+export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string } = {}): Promise<ExtratoDaEmpresa> {
+  const periodo = lerPeriodo(sp, agora);
+  const hoje = hojeBR(agora);
+  const dias = periodo.dias ?? { de: null, ate: null };
+  const contasDb = await db.contaBancaria.findMany({
+    where: { empresaId },
+    select: { id: true, nome: true, ativo: true, saldoInicial: true, saldoInicialEm: true },
+    orderBy: [{ ativo: "desc" }, { padrao: "desc" }, { nome: "asc" }],
+  });
+  const contas: ContaDoExtrato[] = contasDb;
+  // Com todas as contas com data de saldo inicial, o realizado começa na mais antiga (antes disso já está no saldo)
+  const datas = contas.map((c) => (c.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null));
+  const desde = contas.length && datas.every(Boolean) ? (datas as string[]).sort()[0] : undefined;
+  // O realizado até o fim do período; com o período no passado, a projeção não chega nele (em aberto entra de hoje em diante)
+  const ateRealizado = dias.ate;
+
+  const [fontes, receber, pagar] = await Promise.all([
+    fontesDoRealizado(empresaId, faixaDoSaldo(desde, ateRealizado, agora), db),
+    db.contaReceber.findMany({
+      // A cobrança em aberto: o lançamento parcelado fica fora (as parcelas entram); excluída também
+      where: { empresaId, excluidaEm: null, status: { in: [...RECEBER_EM_ABERTO] }, dataVencimento: { not: null } },
+      select: {
+        id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, excluidaEm: true,
+        contaBancariaId: true, ...CLASSIFICACAO_RECEBER, cliente: { select: { nome: true, nomeFantasia: true } },
+      },
+    }),
+    db.contaPagar.findMany({
+      where: { empresaId, status: { in: [...PAGAR_EM_ABERTO] }, saldoRestante: { gt: 0 }, dataVencimento: { not: null } },
+      select: {
+        id: true, numero: true, descricao: true, valorTotal: true, saldoRestante: true, status: true, dataVencimento: true,
+        categoriaId: true, centroCustoId: true, contaBancariaId: true, ...FORNECEDOR_DA_CONTA,
+      },
+    }),
+  ]);
+  const realizados = movimentosRealizados(fontes, faixaDoSaldo(desde, ateRealizado, agora).dias);
+  const abertos = linhasEmAberto({
+    receber: receber.map((c) => ({ ...c, nome: c.cliente.nomeFantasia ?? c.cliente.nome })),
+    // A conta de onde a despesa vai sair (a conta de pagamento, P0 do contas a pagar); sem ela, "(Em branco)"
+    pagar: pagar.map((c) => ({ ...c, nome: fornecedorDaConta(c).nome })),
+  }, hoje);
+
+  const escolhidas = opts.contaTravada ? new Set(contas.some((c) => c.id === opts.contaTravada) ? [opts.contaTravada] : [])
+    : contasEscolhidas(um(sp.contas), contas);
+  const extrato = montarExtrato({ contas, realizados, abertos, dias, escolhidas });
+  // Parte 7: o ícone de conciliada e o filtro "Situação da conciliação"
+  const conciliados = await movimentosConciliados(empresaId, extrato.linhas.filter((l) => l.realizada).map((l) => l.id), db);
+  for (const l of extrato.linhas) if (conciliados.has(l.id)) l.conciliada = true;
+  // "Ver comprovante" (paridade, Parte 1): o pagamento com comprovante anexado. Só o id: o arquivo vem pela rota
+  const idsPagamento = extrato.linhas.filter((l) => l.id.startsWith("p-")).map((l) => l.id.slice(2));
+  if (idsPagamento.length) {
+    const comComprovante = await db.pagamentoContaPagar.findMany({
+      where: { id: { in: idsPagamento }, comprovante: { not: null }, contaPagar: { empresaId } }, select: { id: true },
+    });
+    const ids = new Set(comComprovante.map((p) => `p-${p.id}`));
+    for (const l of extrato.linhas) if (ids.has(l.id)) l.comprovante = true;
+  }
+  const filtros = filtrosDaUrl(sp);
+  // Forma, origem, previsão, recorrência, agendamento e cadastro da conta: com um desses filtros, de todas as linhas.
+  // Sem eles, a página marca só as linhas que mostra (as colunas); o Fluxo, que também usa o extrato, não precisa
+  if (PARAMS_LANCAMENTO_EXTRATO.some((k) => !!filtros[k]?.trim())) await marcarDadosDoLancamento(empresaId, extrato.linhas, db);
+  const ordem = um(sp.ordem) === "desc" ? "desc" : "asc";
+  const visiveis = extrato.linhas.filter((l) => linhaPassa(l, filtros));
+  if (ordem === "desc") visiveis.reverse();
+  const pessoas = [...new Set(extrato.linhas.filter((l) => !ehTransferencia(l)).map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return { ...extrato, totais: totaisDoFiltro(extrato.linhas, filtros), periodo, contas, escolhidas, visiveis, filtros, ordem, pessoas };
+}

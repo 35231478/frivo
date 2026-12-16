@@ -8,9 +8,14 @@
  *  - códigos que o Inter ainda não tinha na emissão (nosso número, linha digitável) entram agora.
  */
 import { prisma } from "@/lib/prisma";
-import { consultarBoletoInter } from "@/lib/inter-api";
+import { adaptadorDoBoleto, adaptadores } from "@/lib/bancos";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
-import { codigosDaConsulta, conferenciaDaSituacao, dataDoPagamento, situacaoDaConsulta, type Conferencia } from "@/lib/financeiro/boleto-situacao";
+import { partesDoRecebimento, type Conferencia } from "@/lib/financeiro/boleto-situacao";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
+
+/** A conta bancária onde o dinheiro do boleto do Inter entra (mudou para o adaptador do Inter; o nome de sempre fica) */
+export { contaBancariaDoInter } from "@/lib/bancos/inter";
 
 export interface ResultadoConferencia {
   /** null = não deu para consultar o banco (fora do ar, sem integração, conta sem boleto) */
@@ -28,26 +33,33 @@ export interface ResultadoConferencia {
 export async function conferirBoletoDaConta(empresaId: string, contaId: string, reservaData = new Date()): Promise<ResultadoConferencia> {
   const conta = await prisma.contaReceber.findFirst({
     where: { id: contaId, empresaId, excluidaEm: null },
-    select: { id: true, status: true, boletoId: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true },
+    select: {
+      id: true, status: true, valor: true, valorRecebido: true,
+      boletoId: true, boletoBanco: true, boletoStatus: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
+    },
   });
   if (!conta?.boletoId) return { conferencia: null, situacaoBanco: null, mudou: false, erro: "Esta conta não tem boleto." };
 
-  let det: any;
+  // O banco que emitiu este boleto (vazio = Inter, os de antes)
+  const banco = adaptadorDoBoleto(conta.boletoBanco);
+  let leitura: ReturnType<typeof banco.ler>;
   try {
-    det = await consultarBoletoInter(empresaId, conta.boletoId);
+    leitura = banco.ler(await banco.consultar(empresaId, conta.boletoId));
   } catch (e) {
     return { conferencia: null, situacaoBanco: null, mudou: false, erro: (e as Error)?.message || "Banco fora do ar." };
   }
-  const situacaoBanco = situacaoDaConsulta(det) || null;
-  const conferencia = conferenciaDaSituacao(situacaoBanco);
+  const situacaoBanco = leitura.situacaoBanco || null;
+  const conferencia = leitura.conferencia;
   let mudou = false;
 
   // Códigos que faltavam (só preenche o que está vazio: nunca troca o código de um boleto)
-  const cod = codigosDaConsulta(det);
+  const cod = leitura.codigos;
   const faltando = {
     ...(!conta.boletoNossoNumero && cod.nossoNumero ? { boletoNossoNumero: cod.nossoNumero } : {}),
     ...(!conta.boletoLinhaDigitavel && cod.linhaDigitavel ? { boletoLinhaDigitavel: cod.linhaDigitavel } : {}),
     ...(!conta.boletoCodigoBarras && cod.codigoBarras ? { boletoCodigoBarras: cod.codigoBarras } : {}),
+    // O Pix só do boleto em aberto (o cliente não recebe código de boleto pago ou cancelado)
+    ...(!conta.boletoPixCopiaECola && cod.pixCopiaECola && conferencia === "EM_ABERTO" ? { boletoPixCopiaECola: cod.pixCopiaECola } : {}),
   };
   if (Object.keys(faltando).length) {
     await prisma.contaReceber.update({ where: { id: conta.id }, data: faltando });
@@ -58,9 +70,13 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
   if (conta.status === "CANCELADO") return { conferencia, situacaoBanco, mudou };
 
   if (conferencia === "PAGO" && conta.boletoStatus !== "PAGO") {
+    // O valor que o banco recebeu (com juros e multa, ou com desconto), no dia que ele informou, na conta do Inter
+    const partes = partesDoRecebimento(saldoDaConta(conta), leitura.valorRecebido);
+    const contaBancariaId = await banco.contaDeRecebimento(empresaId);
     try {
       await prisma.$transaction((tx) => registrarRecebimento(tx, {
-        empresaId, contaId: conta.id, data: dataDoPagamento(det, reservaData), formaPagamento: "BOLETO", origem: "BOLETO", boletoPago: true,
+        empresaId, contaId: conta.id, data: leitura.dataPagamento(reservaData), formaPagamento: "BOLETO", origem: "BOLETO", boletoPago: true,
+        valor: partes.valor > 0 ? partes.valor : undefined, jurosMulta: partes.jurosMulta, desconto: partes.desconto, contaBancariaId,
       }), { timeout: 20_000 });
     } catch (e) {
       if (!(e instanceof ErroConta)) throw e;
@@ -75,22 +91,65 @@ export async function conferirBoletoDaConta(empresaId: string, contaId: string, 
   return { conferencia, situacaoBanco, mudou };
 }
 
-/** Confere os boletos ainda em aberto de uma empresa, dos mais antigos aos mais novos */
-export async function conferirBoletosEmAberto(empresaId: string, limite = 200) {
-  const contas = await prisma.contaReceber.findMany({
-    where: { empresaId, boletoStatus: "EMITIDO", boletoId: { not: null }, excluidaEm: null },
-    select: { id: true },
-    orderBy: [{ boletoEmitidoEm: "asc" }, { id: "asc" }],
-    take: limite,
-  });
-  let pagos = 0, cancelados = 0, erros = 0;
-  for (const c of contas) {
-    try {
-      const r = await conferirBoletoDaConta(empresaId, c.id);
-      if (r.conferencia === null) erros++;
-      else if (r.mudou && r.conferencia === "PAGO") pagos++;
-      else if (r.mudou && (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO")) cancelados++;
-    } catch { erros++; }
+const LOTE = 100;
+
+/**
+ * Confere os boletos ainda em aberto de uma empresa, dos mais antigos aos mais novos, em lotes (o que
+ * continua em aberto não é visto de novo na mesma rodada). Para em `limite` boletos ou no `prazo`
+ * (Date.now() máximo); `completo` diz se chegou ao fim.
+ */
+export async function conferirBoletosEmAberto(empresaId: string, o: { limite?: number; prazo?: number } = {}) {
+  const limite = o.limite ?? 200;
+  let total = 0, pagos = 0, cancelados = 0, erros = 0;
+  let ultimaCausa: string | null = null;
+  // Os já vistos nesta rodada ficam de fora (os que seguem em aberto continuam EMITIDO)
+  const vistos: string[] = [];
+  let completo = false;
+  while (total < limite && (!o.prazo || Date.now() < o.prazo)) {
+    const lote: { id: string }[] = await prisma.contaReceber.findMany({
+      where: { empresaId, boletoStatus: "EMITIDO", boletoId: { not: null }, excluidaEm: null, ...(vistos.length ? { id: { notIn: vistos } } : {}) },
+      select: { id: true },
+      orderBy: [{ boletoEmitidoEm: { sort: "asc", nulls: "first" } }, { id: "asc" }],
+      take: Math.min(LOTE, limite - total),
+    });
+    if (!lote.length) { completo = true; break; }
+    for (const c of lote) {
+      if (o.prazo && Date.now() >= o.prazo) break;
+      total++;
+      vistos.push(c.id);
+      try {
+        const r = await conferirBoletoDaConta(empresaId, c.id);
+        if (r.conferencia === null) { erros++; ultimaCausa = r.erro ?? ultimaCausa; }
+        else if (r.mudou && r.conferencia === "PAGO") pagos++;
+        else if (r.mudou && (r.conferencia === "CANCELADO" || r.conferencia === "VENCIDO")) cancelados++;
+      } catch (e) { erros++; ultimaCausa = (e as Error)?.message || ultimaCausa; }
+    }
   }
-  return { total: contas.length, pagos, cancelados, erros };
+  // A tela de integração: nenhuma conferência deu certo = "Com erro" com a causa; alguma deu = some o erro
+  if (total > 0) await registrarConversaComBanco(empresaId, erros === total ? ultimaCausa ?? "o banco não respondeu" : null);
+  return { total, pagos, cancelados, erros, completo };
+}
+
+/**
+ * Conferência automática (cron diário): todas as empresas com o Inter ligado e completo. Cobre o aviso
+ * de pagamento que não chegou (webhook fora do ar, URL errada, banco sem reenviar). Cada empresa com a
+ * própria credencial; uma empresa com erro não para as outras.
+ */
+export async function conferirBoletosDeTodasEmpresas(prazo = Date.now() + 240_000) {
+  // Todas as empresas com algum banco ligado (cada boleto é conferido no banco que o emitiu)
+  const ligadas = new Set<string>();
+  for (const a of adaptadores()) for (const e of await a.empresasLigadas()) ligadas.add(e);
+  const empresas: Record<string, Awaited<ReturnType<typeof conferirBoletosEmAberto>> | { erro: string }> = {};
+  for (const empresaId of [...ligadas].sort()) {
+    if (Date.now() >= prazo) { empresas[empresaId] = { erro: "sem tempo nesta rodada" }; continue; }
+    try {
+      let ativo = false;
+      for (const a of adaptadores()) if (await a.ativo(empresaId)) { ativo = true; break; }
+      if (!ativo) continue;
+      empresas[empresaId] = await conferirBoletosEmAberto(empresaId, { limite: 2000, prazo });
+    } catch (e) {
+      empresas[empresaId] = { erro: (e as Error)?.message || "erro" };
+    }
+  }
+  return empresas;
 }

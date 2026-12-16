@@ -248,7 +248,8 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
     const cron = fonte("app/api/cron/faturar-contratos/route.ts");
     // Anotação do dono (30/11): a rotina NÃO gera mais OS de contrato — a OS periódica vem do plano de manutenção
     expect(cron).not.toMatch(/rolarHorizonteDeOsRecorrentes|osRecorrentes/);
-    expect(cron).toMatch(/NextResponse\.json\(\{ ok: true, horizonte, recorrentes, \.\.\.faturamento \}\)/);
+    // Contratos PR2b: + o e-mail com os detalhes da cobrança no dia escolhido (nenhuma OS)
+    expect(cron).toMatch(/NextResponse\.json\(\{ ok: true, horizonte, recorrentes, \.\.\.faturamento, detalhes \}\)/);
   });
 
   it("os seletores do diálogo 'Nova OS' do calendário são os do padrão (cadastro inline + editar no contexto)", () => {
@@ -262,7 +263,8 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
   it("prazos e PMOC usam os filtros da casa: sem <form method=\"get\"> nem botão \"Filtrar\"", () => {
     // a tela de prazos virou "Etapas com prazo" e mora em /ordens/etapas (/prazos só redireciona)
     for (const p of ["app/(dashboard)/ordens/etapas/page.tsx", "app/(dashboard)/pmoc/page.tsx"]) {
-      const f = fonte(p);
+      // O PMOC monta o alto (busca e filtros no painel) em components/pmoc/topo-lista-pmoc
+      const f = fonte(p) + (p.includes("pmoc") ? fonte("components/pmoc/topo-lista-pmoc.tsx") : "");
       expect(f, p).not.toMatch(/method="get"/);
       expect(f, p).not.toMatch(/>Filtrar</);
       expect(f, p).toMatch(/FiltroSelectUrl/);

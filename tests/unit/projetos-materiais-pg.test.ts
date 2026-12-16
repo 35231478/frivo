@@ -244,7 +244,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR A — os materiais da obra (PostgreSQ
     // Obra de outra empresa: no campo do item
     const obraB = await prisma.projeto.create({ data: { empresaId: "e2", numero: "OBR-1", titulo: "B (fictícia)", clienteId: "c2" } });
     const x = await chamar("notaObra", "PUT", { id: nota.id, corpo: { itens: [{ id: i2.id, projetoId: obraB.id }] } });
-    expect([x.status, x.json.campos]).toEqual([404, { "itens.0.projetoId": "Projeto não encontrado." }]);
+    expect([x.status, x.json.campos]).toEqual([404, { "itens.0.projetoId": "Obra não encontrada." }]);
     const y = await chamar("notaObra", "PUT", { id: nota.id, corpo: { itens: [{ id: "item-de-outra-nota", projetoId: obra }] } });
     expect([y.status, y.json.campos]).toEqual([404, { "itens.0.id": "Item não pertence a esta nota." }]);
     // A nota de outra empresa não existe para a e2; sem Estoque nem Compras › Gerenciar, 403

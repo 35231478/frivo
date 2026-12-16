@@ -11,7 +11,8 @@ import type { TomStatus } from "@/components/ui/status-pill";
 import type { Acao } from "@/lib/permissoes";
 import { avaliacoesTexto, mediaTexto } from "@/lib/clientes/satisfacao";
 
-export interface SinalCliente { id: "inativo" | "inadimplente" | "contratos" | "aReceber" | "satisfacao"; rotulo: string; tom: TomStatus; href?: string; titulo?: string }
+/** `icone: "estrela"`: o selo da satisfação leva o ícone Star na frente (como a lista), não um caractere no texto */
+export interface SinalCliente { id: "inativo" | "inadimplente" | "contratos" | "aReceber" | "satisfacao"; rotulo: string; tom: TomStatus; href?: string; titulo?: string; icone?: "estrela" }
 
 export interface DadosDoCabecalho {
   clienteId: string;
@@ -33,14 +34,14 @@ const centavos = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 
 export function sinaisDoCliente(d: DadosDoCabecalho): SinalCliente[] {
   const s: SinalCliente[] = [];
-  if (!d.ativo) s.push({ id: "inativo", rotulo: "Inativo", tom: "previsto" });
+  if (!d.ativo) s.push({ id: "inativo", rotulo: "Arquivado", tom: "previsto" });
   const atraso = centavos(d.valorEmAtraso);
   if (atraso > 0 || d.emAtraso) s.push({ id: "inadimplente", rotulo: atraso > 0 ? `Inadimplente · ${formatarMoeda(atraso)} em atraso` : "Inadimplente", tom: "atrasado", ...(d.podeVerReceber ? { href: `/financeiro/contas-receber?clienteId=${d.clienteId}&card=VENCIDO&periodo=todos` } : {}) });
   if (d.contratosAtivos > 0) s.push({ id: "contratos", rotulo: `${d.contratosAtivos} contrato${d.contratosAtivos > 1 ? "s" : ""} ativo${d.contratosAtivos > 1 ? "s" : ""}`, tom: "ok", ...(d.podeVerContratos ? { href: `/contratos?clienteId=${d.clienteId}&status=ATIVO` } : {}) });
   const aReceber = centavos(d.totalProximos30Dias);
   if (aReceber > 0) s.push({ id: "aReceber", rotulo: `A receber em 30 dias · ${formatarMoeda(aReceber)}`, tom: "acento" });
   const sat = d.satisfacao;
-  if (sat && sat.avaliacoes > 0 && sat.media != null) s.push({ id: "satisfacao", rotulo: `★ ${mediaTexto(sat.media)} (${sat.avaliacoes})`, tom: "previsto", titulo: `Média ${mediaTexto(sat.media)} de 5 em ${avaliacoesTexto(sat.avaliacoes)} no aceite das OS` });
+  if (sat && sat.avaliacoes > 0 && sat.media != null) s.push({ id: "satisfacao", rotulo: `${mediaTexto(sat.media)} (${sat.avaliacoes})`, icone: "estrela", tom: "previsto", titulo: `Média ${mediaTexto(sat.media)} de 5 em ${avaliacoesTexto(sat.avaliacoes)} no aceite das OS` });
   return s;
 }
 

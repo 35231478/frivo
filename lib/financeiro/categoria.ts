@@ -2,7 +2,11 @@
  * Categoria financeira de uma conta (a receber / a pagar) — Leva 5.1: o vínculo é o ID.
  * Puro (sem Prisma): usado pelas telas, pela exportação e pelos testes.
  */
-export interface CategoriaFinanceiraOpcao { id: string; nome: string; cor: string; ativo: boolean }
+export interface CategoriaFinanceiraOpcao {
+  id: string; nome: string; cor: string; ativo: boolean;
+  /** Plano de categorias (PR 2): RECEITA, DESPESA ou vazio ("A classificar"); grupo só agrupa */
+  tipo?: string | null; grupo?: boolean; grupoId?: string | null; codigo?: string | null;
+}
 
 export const COR_SEM_CATEGORIA = "#64748B";
 

@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
 /**
  * Decisões D15 e D17 (auditoria 05/12, O8 e O10), as telas reais num DOM de verdade (happy-dom), API simulada:
- *  - D15: no contrato, renovação automática, alertas de vencimento e "RT e ART no PDF" ficam fora da tela
- *    (formulário e visualização) enquanto não fazem nada. O dado gravado não muda: salvar reenvia o valor
- *    que já estava (inclusive o alerta vazio, que não vira 30). O ponto único para religar é
- *    `CONTRATO_OPCOES_ATIVAS` (lib/contratos/opcoes-sem-rotina);
+ *  - D15: no contrato, "RT e ART no PDF" fica fora da tela (formulário e visualização) enquanto não faz nada; o ponto
+ *    único para religar é `CONTRATO_OPCOES_ATIVAS` (lib/contratos/opcoes-sem-rotina). CT-08 (proposta 5.4): renovação
+ *    automática e alertas por contrato não existem; saíram da tela e do formulário, e a gravação não mexe nas colunas;
  *  - D17: "Abrir OS" na ficha do equipamento leva o equipamento na URL; a Nova OS já o traz como atendido
  *    (a mesma lista da gaveta: cliente e endereço da OS) e o POST manda `equipamentoIds`. Equipamento fora
  *    da lista (outra empresa, outro cliente, outro endereço) não entra.
@@ -87,9 +86,9 @@ async function montar(el: ReactElement, url = "/") {
 }
 
 // ═════════════════════════ D15 ═════════════════════════
-describe("D15: renovação, alertas e RT e ART no PDF fora do contrato até existirem", () => {
-  it("o ponto único para religar está desligado nas três opções", () => {
-    expect(CONTRATO_OPCOES_ATIVAS).toEqual({ renovacao: false, alertas: false, rtArtNoPdf: false });
+describe("D15 e CT-08: renovação automática e alertas não existem; RT e ART no PDF fora até existir", () => {
+  it("o ponto único para religar só tem o RT e ART no PDF (renovação e alertas saíram: proposta 5.4, CT-08)", () => {
+    expect(CONTRATO_OPCOES_ATIVAS).toEqual({ rtArtNoPdf: false });
   });
 
   const gravado = {
@@ -101,7 +100,7 @@ describe("D15: renovação, alertas e RT e ART no PDF fora do contrato até exis
     alertaDias: null, alertaEmailCliente: true, exibirRTPDF: true,
   };
 
-  it("formulário: nenhuma das opções aparece; salvar reenvia o valor gravado sem mudar nada", async () => {
+  it("formulário: nenhuma das opções aparece; salvar não manda renovação nem alertas (a rota não mexe nessas colunas)", async () => {
     respostas = {
       "GET /api/clientes": { status: 200, corpo: [{ id: "c1", nome: "Hotel Fictício" }] },
       "PUT /api/contratos/ct1": { status: 200, corpo: { id: "ct1" } },
@@ -118,10 +117,10 @@ describe("D15: renovação, alertas e RT e ART no PDF fora do contrato até exis
     await clicar($$("button").find((b) => txt(b) === "Salvar"));
     const put = chamadas.find((c) => c.metodo === "PUT" && c.url === "/api/contratos/ct1");
     expect(put, "o PUT saiu").toBeTruthy();
-    expect(put!.corpo).toMatchObject({
-      renovacaoAutomatica: true, renovacaoMeses: 12, notificarClienteRenovacao: true, notificarClienteDias: 15,
-      alertaDias: null, alertaEmailCliente: true, exibirRTPDF: true,
-    });
+    expect(put!.corpo).toMatchObject({ exibirRTPDF: true });
+    for (const campo of ["renovacaoAutomatica", "renovacaoMeses", "notificarClienteRenovacao", "notificarClienteDias", "alertaDias", "alertaEmailCliente"]) {
+      expect(put!.corpo, campo).not.toHaveProperty(campo);
+    }
   });
 
   it("contrato novo: o formulário também não mostra", async () => {
@@ -147,6 +146,7 @@ describe("D15: renovação, alertas e RT e ART no PDF fora do contrato até exis
     await montar(createElement(ContratoVisualizacao, {
       contrato, podeEditar: true, podeCancelar: true, veClientes: true, art: null, locais: [], limiteEquipamentos: 20,
       cobrancas: null, podeAbrirConta: false, veFaturamento: false, planos: null, vendedor: null, horarioComercial: "comercial",
+      diasAviso: 60, renovacao: null,
     } as any));
     expect($('[data-secao-contrato="vigencia"]')).toBeTruthy();
     expect($('[data-secao-contrato="renovacao"]')).toBeNull();

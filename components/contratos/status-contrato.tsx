@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ChevronDown, FileCheck, Loader2, PauseCircle, RefreshCw, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, FileCheck, Loader2, PauseCircle, PenLine, PlayCircle, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
@@ -16,7 +16,9 @@ export type HistoricoStatusItem = { id: string; statusAnterior: string; statusNo
 // Opções de mudança de status (ícone, cor e descrição).
 const STATUS_OPCOES: { valor: string; label: string; descricao: string; icone: React.ComponentType<{ className?: string }>; cor: string }[] = [
   { valor: "ATIVO", label: "Ativo", descricao: "Contrato vigente e em execução", icone: CheckCircle2, cor: "text-success-600" },
-  { valor: "SUSPENSO", label: "Suspenso", descricao: "Pausado temporariamente", icone: PauseCircle, cor: "text-atencao-texto" },
+  // CT-07: o contrato ainda não assinado; ao ativar, nascem as cobranças e a comissão do fechamento
+  { valor: "AGUARDANDO_ASSINATURA", label: "Aguardando assinatura", descricao: "Sem cobranças até ser assinado e ativado", icone: PenLine, cor: "text-acento" },
+  { valor: "SUSPENSO", label: "Suspenso", descricao: "Suspenso temporariamente", icone: PauseCircle, cor: "text-atencao-texto" },
   { valor: "EM_RENOVACAO", label: "Em renovação", descricao: "Em processo de renovação", icone: RefreshCw, cor: "text-acento" },
   { valor: "ENCERRADO", label: "Encerrado", descricao: "Encerrado naturalmente ao fim da vigência", icone: FileCheck, cor: "text-ink-muted" },
   { valor: "CANCELADO", label: "Cancelado", descricao: "Cancelado antes do prazo", icone: XCircle, cor: "text-atrasado" },
@@ -38,13 +40,15 @@ export function PilulaStatusContrato({ status }: { status: string }) {
  * Quem não pode editar vê só a pílula. O PATCH /api/contratos/[id]/status confere as mesmas permissões. Mudou: a
  * página recarrega do servidor (o histórico de status e o que a troca cancelou).
  */
-export function MudarStatusContrato({ contratoId, status: statusInicial, podeMudar, podeCancelar }: {
+export function MudarStatusContrato({ contratoId, status: statusInicial, podeMudar, podeCancelar, atalhoPausar = false }: {
   contratoId: string;
   status: string;
   /** Contratos › editar */
   podeMudar: boolean;
   /** Contratos › excluir (Cancelado tem permissão própria) */
   podeCancelar: boolean;
+  /** Item 5 (como no Field): o atalho Pausar no ativo e Retomar no suspenso (a mesma confirmação, com o motivo) */
+  atalhoPausar?: boolean;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState(statusInicial);
@@ -121,6 +125,25 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
           </>
         )}
       </div>
+      {/* CT-07: o contrato aguardando assinatura tem o atalho do passo seguinte (a mesma confirmação, para Ativo) */}
+      {status === "AGUARDANDO_ASSINATURA" && (
+        <button type="button" onClick={() => abrirConfirmacao("ATIVO")} data-assinado-ativar
+          className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border border-success-600/30 text-success-600 hover:bg-success-50">
+          <CheckCircle2 className="w-3 h-3" aria-hidden /> Assinado: ativar
+        </button>
+      )}
+      {atalhoPausar && status === "ATIVO" && (
+        <button type="button" onClick={() => abrirConfirmacao("SUSPENSO")} data-pausar-contrato title="Suspender o contrato temporariamente"
+          className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border border-atencao/30 text-atencao-texto hover:bg-atencao-claro">
+          <PauseCircle className="w-3 h-3" aria-hidden /> Suspender
+        </button>
+      )}
+      {atalhoPausar && status === "SUSPENSO" && (
+        <button type="button" onClick={() => abrirConfirmacao("ATIVO")} data-retomar-contrato title="Voltar o contrato para Ativo"
+          className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border border-success-600/30 text-success-600 hover:bg-success-50">
+          <PlayCircle className="w-3 h-3" aria-hidden /> Retomar
+        </button>
+      )}
 
       {/* Confirmação da mudança de status (Modal da casa: Esc, X, foco e voltar do aparelho; gravando, não fecha) */}
       <Modal aberto={!!alvo} onFechar={() => { if (!salvando) setAlvo(null); }} tamanho="sm"

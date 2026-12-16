@@ -1,0 +1,458 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight, FileUp, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { cn, formatarMoeda } from "@/lib/utils";
+import { Modal } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { StatusPill } from "@/components/ui/status-pill";
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
+import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import {
+  DIAS_APROXIMADA, ROTULO_TIPO_AUTOMACAO, TIPOS_AUTOMACAO, nomeDoMes,
+  type Automacao, type PreferenciasConciliacao, type TipoAutomacao,
+} from "@/lib/financeiro/conciliacao";
+
+type Janela = null | "importar" | "arquivados" | "configurar";
+interface Ctx { abrir: (j: Exclude<Janela, null>) => void }
+const ContextoConciliacao = createContext<Ctx | null>(null);
+
+/** As janelas da conciliação, para o topo (Ações da conta) e a aba Conciliações pendentes abrirem */
+export const useJanelasConciliacao = () => useContext(ContextoConciliacao);
+
+const br = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
+const mesMais = (mes: string, n: number) => {
+  const d = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+};
+const fimDoMes = (mes: string) => new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10);
+const capitalizar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * As janelas da conciliação bancária do detalhe da conta (docs/fluxo-extrato/proposta.md, Parte 7): Importar extrato
+ * (.OFX), Lançamentos arquivados e Configurar conciliação (Preferências e Automações). `?importar=1` na URL (o "Importar" da lista de contas)
+ * abre a de importar.
+ */
+export function JanelasConciliacao({ conta, mes, preferencias, children }: {
+  conta: { id: string; nome: string; tipo: string | null; ativo: boolean };
+  /** O mês da tela ("AAAA-MM") */
+  mes: string;
+  preferencias: PreferenciasConciliacao;
+  children: ReactNode;
+}) {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [janela, setJanela] = useState<Janela>(sp.get("importar") === "1" ? "importar" : null);
+  const abrir = useCallback((j: Exclude<Janela, null>) => setJanela(j), []);
+  const fechar = () => {
+    setJanela(null);
+    if (sp.get("importar")) {
+      const p = new URLSearchParams(sp.toString());
+      p.delete("importar");
+      router.replace(p.size ? `${pathname}?${p}` : pathname, { scroll: false });
+    }
+  };
+  return (
+    <ContextoConciliacao.Provider value={{ abrir }}>
+      {children}
+      <ImportarExtrato aberto={janela === "importar"} onFechar={fechar} conta={conta} />
+      <LancamentosArquivados aberto={janela === "arquivados"} onFechar={fechar} conta={conta} mesInicial={mes} />
+      <ConfigurarConciliacao aberto={janela === "configurar"} onFechar={fechar} preferencias={preferencias} />
+    </ContextoConciliacao.Provider>
+  );
+}
+
+function ImportarExtrato({ aberto, onFechar, conta }: { aberto: boolean; onFechar: () => void; conta: { id: string; nome: string; ativo: boolean } }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const sp = useSearchParams();
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [feito, setFeito] = useState<{ novos: number; repetidos: number; fim: string | null } | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (aberto) { setArquivo(null); setErro(""); setFeito(null); } }, [aberto]);
+
+  async function importar() {
+    if (!arquivo || enviando) { if (!arquivo) setErro("Escolha o arquivo OFX."); return; }
+    setEnviando(true); setErro("");
+    const corpo = new FormData();
+    corpo.set("contaId", conta.id);
+    corpo.set("arquivo", arquivo);
+    try {
+      const r = await fetch("/api/financeiro/conciliacao/importar", { method: "POST", body: corpo });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível importar o arquivo."); return; }
+      setFeito({ novos: d.novos, repetidos: d.repetidos, fim: d.fim });
+      router.refresh();
+    } catch { setErro("Erro de conexão."); } finally { setEnviando(false); }
+  }
+
+  function verPendentes() {
+    const p = new URLSearchParams(sp.toString());
+    for (const k of ["de", "ate", "periodo", "ref", "pagina", "importar"]) p.delete(k);
+    if (feito?.fim) p.set("mes", feito.fim.slice(0, 7));
+    p.set("aba", "pendentes");
+    onFechar();
+    router.push(`${pathname}?${p}`);
+  }
+
+  return (
+    <Modal aberto={aberto} onFechar={onFechar} titulo="Importar extrato (.OFX)">
+      {feito ? (
+        <div className="space-y-4" data-importacao-feita>
+          <p className="text-sm text-ink">
+            {feito.novos === 1 ? "1 lançamento do banco entrou" : `${feito.novos} lançamentos do banco entraram`} em {conta.nome}.
+            {feito.repetidos > 0 && ` ${feito.repetidos === 1 ? "1 já estava" : `${feito.repetidos} já estavam`} no Frivo e não ${feito.repetidos === 1 ? "entrou" : "entraram"} de novo.`}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onFechar}>Fechar</Button>
+            <Button onClick={verPendentes} data-ver-pendentes>Ver conciliações pendentes</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <p className="text-sm text-ink">Conta: <b>{conta.nome}</b></p>
+          <button type="button" onClick={() => input.current?.click()} data-escolher-arquivo
+            className={cn("w-full rounded-card border-2 border-dashed px-4 py-8 text-center transition-colors", arquivo ? "border-primary-400 bg-primary-50/50" : "border-surface-border hover:bg-surface-alt")}>
+            <FileUp className="w-6 h-6 mx-auto text-ink-subtle" aria-hidden />
+            <span className="block mt-2 text-sm font-medium text-ink">{arquivo ? arquivo.name : "Escolher arquivo OFX"}</span>
+            <span className="block mt-1 text-xs text-ink-muted">No site ou no aplicativo do banco, exporte o extrato no formato OFX (Money).</span>
+          </button>
+          <input ref={input} type="file" accept=".ofx,.OFX,application/x-ofx" className="hidden" data-arquivo-ofx
+            onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); setErro(""); }} />
+          <p className="text-xs text-ink-muted">O lançamento que já foi importado nesta conta não entra de novo.</p>
+          {erro && <p className="text-sm text-atrasado" role="alert" data-erro-importar>{erro}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onFechar}>Cancelar</Button>
+            <Button onClick={importar} loading={enviando} disabled={!conta.ativo} data-importar>Importar</Button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+interface LinhaArquivadaTela { id: string; dia: string; valor: number; descricao: string; documento: string | null }
+
+function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto: boolean; onFechar: () => void; conta: { id: string; nome: string; tipo: string | null }; mesInicial: string }) {
+  const router = useRouter();
+  const [mes, setMes] = useState(mesInicial);
+  const [q, setQ] = useState("");
+  const [dados, setDados] = useState<{ linhas: LinhaArquivadaTela[]; outrosMeses: { mes: string; quantidade: number }[] } | null>(null);
+  const [erro, setErro] = useState("");
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => { if (aberto) { setMes(mesInicial); setQ(""); setSel(new Set()); } }, [aberto, mesInicial]);
+
+  const carregar = useCallback(async () => {
+    setErro("");
+    try {
+      const u = new URLSearchParams({ conta: conta.id, de: `${mes}-01`, ate: fimDoMes(mes), q });
+      const r = await fetch(`/api/financeiro/conciliacao/arquivados?${u}`, { cache: "no-store" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar."); return; }
+      setDados(d);
+    } catch { setErro("Erro de conexão."); }
+  }, [conta.id, mes, q]);
+  useEffect(() => {
+    if (!aberto) return;
+    const t = setTimeout(() => void carregar(), 250);
+    return () => clearTimeout(t);
+  }, [aberto, carregar]);
+
+  async function agir(acao: "restaurar" | "excluir") {
+    if (!sel.size || ocupado) return;
+    if (acao === "excluir" && !(await confirmar({
+      titulo: "Excluir lançamentos do banco?",
+      mensagem: `${sel.size === 1 ? "O lançamento arquivado sai" : `Os ${sel.size} lançamentos arquivados saem`} do Frivo. Importar o mesmo arquivo de novo ${sel.size === 1 ? "o traz" : "os traz"} de volta.`,
+      confirmarTexto: "Excluir", perigo: true,
+    }))) return;
+    setOcupado(true);
+    try {
+      const r = await fetch("/api/financeiro/conciliacao/itens", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao, ids: [...sel] }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
+      toast(acao === "restaurar" ? (d.feitos === 1 ? "Lançamento restaurado." : `${d.feitos} lançamentos restaurados.`) : (d.feitos === 1 ? "Lançamento excluído." : `${d.feitos} lançamentos excluídos.`));
+      setSel(new Set());
+      await carregar();
+      router.refresh();
+    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(false); }
+  }
+
+  const linhas = dados?.linhas ?? [];
+  const outro = dados?.outrosMeses[0];
+  const todas = linhas.length > 0 && linhas.every((l) => sel.has(l.id));
+  return (
+    <Modal aberto={aberto} onFechar={onFechar} titulo="Lançamentos arquivados" tamanho="xl">
+      <div className="space-y-4" data-janela-arquivados>
+        {outro && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-atencao/40 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto">
+            <span>{dados!.outrosMeses.reduce((s, m) => s + m.quantidade, 0) === 1 ? "Existe 1 lançamento arquivado" : `Existem ${dados!.outrosMeses.reduce((s, m) => s + m.quantidade, 0)} lançamentos arquivados`} em outros meses.</span>
+            <button type="button" onClick={() => { setMes(outro.mes); setSel(new Set()); }} className="font-medium underline">Ver {nomeDoMes(outro.mes)}</button>
+          </div>
+        )}
+        <div className="text-sm text-ink"><b>{conta.nome}</b>{conta.tipo && <span className="text-ink-muted"> · {conta.tipo}</span>}</div>
+        <p className="text-xs text-ink-muted">
+          Restaurado, volta para as pendentes. Se repete outro já conciliado, o dinheiro conta duas vezes.
+        </p>
+        <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <span className="block text-sm font-medium text-ink mb-1">Período</span>
+            <div className="inline-flex items-center rounded-lg border border-surface-border bg-white">
+              <button type="button" onClick={() => { setMes(mesMais(mes, -1)); setSel(new Set()); }} className="px-2.5 py-2 hover:bg-surface-alt" aria-label="Mês anterior"><ChevronLeft className="w-4 h-4" /></button>
+              <span className="px-3 text-sm font-medium text-primary-700 min-w-[10rem] text-center" data-mes-arquivados>{capitalizar(nomeDoMes(mes))}</span>
+              <button type="button" onClick={() => { setMes(mesMais(mes, 1)); setSel(new Set()); }} className="px-2.5 py-2 hover:bg-surface-alt" aria-label="Próximo mês"><ChevronRight className="w-4 h-4" /></button>
+            </div>
+          </div>
+          <label className="block flex-1 min-w-[12rem]">
+            <span className="block text-sm font-medium text-ink mb-1">Pesquisar</span>
+            <span className="relative block">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle" aria-hidden />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Descrição ou documento"
+                className="w-full h-10 pl-9 pr-3 rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500" />
+            </span>
+          </label>
+          {(q || mes !== mesInicial) && <button type="button" onClick={() => { setQ(""); setMes(mesInicial); }} className="h-10 text-sm text-primary-600 hover:underline">Limpar filtros</button>}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-ink-muted">{sel.size} selecionado(s)</span>
+          <Button variant="outline" size="sm" onClick={() => agir("restaurar")} disabled={!sel.size || ocupado} data-restaurar>Restaurar</Button>
+          <Button variant="outline" size="sm" onClick={() => agir("excluir")} disabled={!sel.size || ocupado} className="text-atrasado" data-excluir-arquivados>Excluir</Button>
+        </div>
+        {erro && <p className="text-sm text-atrasado">{erro}</p>}
+        <div className="overflow-x-auto rounded-card border border-surface-border">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-alt text-xs uppercase tracking-wide text-ink-muted">
+              <tr>
+                <th className="w-10 px-3 py-2"><input type="checkbox" aria-label="Selecionar todos" checked={todas} onChange={() => setSel(todas ? new Set() : new Set(linhas.map((l) => l.id)))} /></th>
+                <th className="px-3 py-2 text-left">Data</th><th className="px-3 py-2 text-left">Origem</th><th className="px-3 py-2 text-left">Descrição</th>
+                <th className="px-3 py-2 text-right">Valor (R$)</th><th className="px-3 py-2 text-left">Situação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!dados ? <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-muted">Carregando…</td></tr>
+                : linhas.length === 0 ? <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-muted" data-sem-arquivados>Nenhum lançamento arquivado neste mês.</td></tr>
+                : linhas.map((l) => (
+                  <tr key={l.id} className="border-t border-surface-border" data-arquivado={l.id}>
+                    <td className="px-3 py-2"><input type="checkbox" aria-label={`Selecionar ${l.descricao}`} checked={sel.has(l.id)} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); return n; })} /></td>
+                    <td className="px-3 py-2 tabular-nums whitespace-nowrap">{br(l.dia)}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">Arquivo OFX</td>
+                    <td className="px-3 py-2">{l.descricao}{l.documento && <span className="block text-xs text-ink-muted">Documento {l.documento}</span>}</td>
+                    <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap", l.valor < 0 ? "text-atrasado" : "text-ok-texto")}>{formatarMoeda(l.valor).replace("R$", "").trim()}</td>
+                    <td className="px-3 py-2">Arquivado</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function ConfigurarConciliacao({ aberto, onFechar, preferencias }: { aberto: boolean; onFechar: () => void; preferencias: PreferenciasConciliacao }) {
+  const router = useRouter();
+  const [p, setP] = useState(preferencias);
+  const [salvando, setSalvando] = useState(false);
+  const [aba, setAba] = useState<"preferencias" | "automacoes">("preferencias");
+  useEffect(() => { if (aberto) setP(preferencias); }, [aberto, preferencias]);
+  // A aba volta para Preferências só quando a janela abre (não a cada atualização da tela atrás)
+  useEffect(() => { if (aberto) setAba("preferencias"); }, [aberto]);
+  async function salvar() {
+    setSalvando(true);
+    try {
+      const r = await fetch("/api/financeiro/conciliacao/preferencias", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      toast("Preferências salvas.");
+      onFechar();
+      router.refresh();
+    } catch { toast("Erro de conexão.", "erro"); } finally { setSalvando(false); }
+  }
+  return (
+    <Modal aberto={aberto} onFechar={onFechar} titulo="Configurar conciliação" tamanho="lg">
+      <div className="space-y-4" data-janela-configurar>
+        <div className="flex gap-6 border-b border-surface-border" role="tablist">
+          {([["preferencias", "Preferências"], ["automacoes", "Automações"]] as const).map(([k, r]) => (
+            <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)} data-aba-configurar={k}
+              className={cn("-mb-px border-b-2 px-1 pb-2 text-sm font-semibold", aba === k ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>{r}</button>
+          ))}
+        </div>
+        {aba === "automacoes" ? <Automacoes aberto={aberto} onFechar={onFechar} /> : (<>
+        <div>
+          <h3 className="text-sm font-semibold text-ink">Conciliação automática</h3>
+          <p className="text-xs text-ink-muted mt-0.5">Como o Frivo acha sozinho o lançamento de cada linha do banco. Vale para todas as contas da empresa.</p>
+        </div>
+        <ToggleSwitch checked={p.exata} onChange={(v) => setP((x) => ({ ...x, exata: v }))} label="Correspondência exata" description="Mesmo valor e mesma data." />
+        <ToggleSwitch checked={p.aproximada} onChange={(v) => setP((x) => ({ ...x, aproximada: v }))} label="Correspondência aproximada" description={`Mesmo valor, até ${DIAS_APROXIMADA} dias antes ou depois.`} />
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" onClick={onFechar}>Cancelar</Button>
+          <Button onClick={salvar} loading={salvando} data-salvar-preferencias>Salvar</Button>
+        </div>
+        </>)}
+      </div>
+    </Modal>
+  );
+}
+
+const campoAut = "w-full h-10 px-3 rounded-lg border border-surface-border bg-white text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary-500";
+const AUTOMACAO_VAZIA = { tipo: "DESPESA" as TipoAutomacao, texto: "", descricao: "", categoriaId: "", contraparteId: "", centroCustoId: "", ativo: true };
+
+/**
+ * Configurar conciliação › Automações: "quando a descrição do banco contiver" um texto, o Novo lançamento da linha já
+ * vem com a descrição, a categoria, o cliente ou fornecedor e o centro de custo da regra. Vale para a empresa toda;
+ * nada é lançado sozinho (só sugere, quem concilia confere).
+ */
+function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => void }) {
+  const router = useRouter();
+  const categorias = useCadastro("categorias-financeiras");
+  const fornecedores = useCadastro("fornecedores");
+  const centros = useCadastro("centros-custo");
+  const [lista, setLista] = useState<Automacao[] | null>(null);
+  const [erro, setErro] = useState("");
+  const [form, setForm] = useState<(typeof AUTOMACAO_VAZIA & { id?: string }) | null>(null);
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [salvando, setSalvando] = useState(false);
+
+  const carregar = useCallback(async () => {
+    setErro("");
+    try {
+      const r = await fetch("/api/financeiro/conciliacao/automacoes");
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as automações."); return; }
+      setLista(d.automacoes);
+    } catch { setErro("Erro de conexão."); }
+  }, []);
+  useEffect(() => { if (aberto) { setForm(null); carregar(); } }, [aberto, carregar]);
+
+  const nomeCategoria = (id: string | null) => (id ? categorias.itens.find((c) => c.id === id)?.nome ?? "—" : "—");
+
+  async function salvar() {
+    if (!form) return;
+    const e: Record<string, string> = {};
+    if (!form.texto.trim()) e.texto = "Informe o texto da descrição do banco.";
+    setErros(e);
+    if (Object.keys(e).length) return;
+    setSalvando(true);
+    try {
+      const corpo = {
+        tipo: form.tipo, texto: form.texto.trim(), descricao: form.descricao.trim() || null, categoriaId: form.categoriaId || null,
+        contraparteId: form.contraparteId || null, centroCustoId: form.centroCustoId || null, ativo: form.ativo,
+      };
+      const r = await fetch(form.id ? `/api/financeiro/conciliacao/automacoes/${encodeURIComponent(form.id)}` : "/api/financeiro/conciliacao/automacoes", {
+        method: form.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { if (d.campos) setErros(d.campos); toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      toast(form.id ? "Automação salva." : "Automação criada.");
+      setForm(null);
+      await carregar();
+      router.refresh();
+    } catch { toast("Erro de conexão.", "erro"); } finally { setSalvando(false); }
+  }
+
+  async function excluir(a: Automacao) {
+    if (!(await confirmar({ titulo: "Excluir automação?", mensagem: `As linhas com "${a.texto}" deixam de vir com a sugestão desta regra.`, confirmarTexto: "Excluir", perigo: true }))) return;
+    const r = await fetch(`/api/financeiro/conciliacao/automacoes/${encodeURIComponent(a.id)}`, { method: "DELETE" });
+    if (!r.ok) { toast("Não foi possível excluir.", "erro"); return; }
+    toast("Automação excluída.");
+    await carregar();
+    router.refresh();
+  }
+
+  if (form) {
+    const receita = form.tipo === "RECEITA";
+    const msg = (k: string) => erros[k] && <span className="block mt-1 text-xs text-atrasado">{erros[k]}</span>;
+    return (
+      <div className="space-y-4" data-form-automacao>
+        <h3 className="text-sm font-semibold text-ink">{form.id ? "Editar automação" : "Nova automação"}</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="block text-sm font-medium text-ink mb-1">Tipo <span className="text-atrasado">*</span></span>
+            <select value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as TipoAutomacao, categoriaId: "", contraparteId: "" })} className={campoAut} data-campo-automacao="tipo">
+              {TIPOS_AUTOMACAO.map((t) => <option key={t} value={t}>{ROTULO_TIPO_AUTOMACAO[t]}</option>)}
+            </select>
+          </label>
+          <label className="block">
+            <span className="block text-sm font-medium text-ink mb-1">Quando a descrição do banco contiver <span className="text-atrasado">*</span></span>
+            <input value={form.texto} onChange={(e) => setForm({ ...form, texto: e.target.value })} maxLength={120} placeholder="Ex.: POSTO SHELL" className={campoAut} data-campo-automacao="texto" />
+            {msg("texto")}
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="block text-sm font-medium text-ink mb-1">Descrição do lançamento</span>
+            <input value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} maxLength={300} placeholder="Opcional" className={campoAut} data-campo-automacao="descricao" />
+          </label>
+          <div>
+            <span className="block text-sm font-medium text-ink mb-1">Categoria</span>
+            <SeletorCategoria tipo={receita ? "RECEITA" : "DESPESA"} valor={form.categoriaId} onChange={(v) => setForm({ ...form, categoriaId: v })} itens={categorias.itens} placeholder="Opcional" nome="categoriaId" />
+            {msg("categoriaId")}
+          </div>
+          <div>
+            <span className="block text-sm font-medium text-ink mb-1">{receita ? "Cliente" : "Fornecedor"}</span>
+            {receita
+              ? <ClienteCombobox value={form.contraparteId} onChange={(v) => setForm({ ...form, contraparteId: v })} />
+              : <SeletorCadastro entidade="fornecedores" valor={form.contraparteId} itens={fornecedores.itens} vazio="Opcional" onChange={(v) => setForm({ ...form, contraparteId: v })} nome="fornecedorId" />}
+            {msg("contraparteId")}
+          </div>
+          <div>
+            <span className="block text-sm font-medium text-ink mb-1">Centro de custo</span>
+            <SeletorCadastro entidade="centros-custo" valor={form.centroCustoId} itens={centros.itens} vazio="Opcional" onChange={(v) => setForm({ ...form, centroCustoId: v })} nome="centroCustoId" />
+            {msg("centroCustoId")}
+          </div>
+          <div className="self-end">
+            <ToggleSwitch checked={form.ativo} onChange={(v) => setForm({ ...form, ativo: v })} label="Ativa" />
+          </div>
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" onClick={() => { setForm(null); setErros({}); }}>Voltar</Button>
+          <Button onClick={salvar} loading={salvando} data-salvar-automacao>Salvar</Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4" data-lista-automacoes>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-xs text-ink-muted max-w-md">Achou o texto na descrição do banco, o Novo lançamento já vem preenchido.</p>
+        <Button size="sm" onClick={() => { setErros({}); setForm({ ...AUTOMACAO_VAZIA }); }} data-nova-automacao><Plus className="w-4 h-4" />Nova automação</Button>
+      </div>
+      {erro && <p className="text-sm text-atrasado">{erro}</p>}
+      {!lista ? <p className="text-sm text-ink-muted">Carregando…</p> : !lista.length ? (
+        <p className="rounded-card border border-dashed border-surface-border p-6 text-center text-sm text-ink-muted" data-automacoes-vazia>Nenhuma automação ainda.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-card border border-surface-border">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-alt text-left text-xs text-ink-muted">
+              <tr><th className="px-3 py-2 font-medium">Tipo</th><th className="px-3 py-2 font-medium">Descrição do banco contém</th><th className="px-3 py-2 font-medium">Descrição</th><th className="px-3 py-2 font-medium">Categoria</th><th className="px-3 py-2" /></tr>
+            </thead>
+            <tbody>
+              {lista.map((a) => (
+                <tr key={a.id} className="border-t border-surface-border" data-automacao={a.id}>
+                  <td className="px-3 py-2 whitespace-nowrap">{ROTULO_TIPO_AUTOMACAO[a.tipo]}{!a.ativo && <> <StatusPill tom="previsto" tamanho="sm">Inativa</StatusPill></>}</td>
+                  <td className="px-3 py-2 font-medium">{a.texto}</td>
+                  <td className="px-3 py-2">{a.descricao || "—"}</td>
+                  <td className="px-3 py-2">{nomeCategoria(a.categoriaId)}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-right">
+                    <button type="button" aria-label={`Editar ${a.texto}`} className="p-1 text-ink-muted hover:text-ink" data-editar-automacao
+                      onClick={() => { setErros({}); setForm({ id: a.id, tipo: a.tipo, texto: a.texto, descricao: a.descricao ?? "", categoriaId: a.categoriaId ?? "", contraparteId: a.contraparteId ?? "", centroCustoId: a.centroCustoId ?? "", ativo: a.ativo }); }}>
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button type="button" aria-label={`Excluir ${a.texto}`} className="p-1 text-ink-muted hover:text-atrasado" onClick={() => excluir(a)} data-excluir-automacao><Trash2 className="w-4 h-4" /></button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="flex justify-end pt-2"><Button variant="outline" onClick={onFechar}>Fechar</Button></div>
+    </div>
+  );
+}

@@ -9,7 +9,7 @@
  *   PG_TESTE_URL="postgresql://postgres@localhost:5433/frivo" npx vitest run tests/unit/sql-tipo-os-cor-paleta --maxWorkers=1
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { corPermitidaTipoOs, familiaProibida } from "@/lib/os/cor-tipo-os";
@@ -22,17 +22,32 @@ const APLICAR = path.join(RAIZ, "prisma/sql/2027-05-06_tipo_os_cor_paleta_aplica
 const SCHEMA = `teste_p14_cor_tipo_os_${process.pid}`;
 const urlDo = (schema: string) => `${URL}${URL!.includes("?") ? "&" : "?"}schema=${schema}`;
 
-function psql(args: string[], input?: string, schema = SCHEMA) {
-  return execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-At", "-F", "|", ...args], {
-    env: { ...process.env, PGOPTIONS: `--search_path=${schema} --client_min_messages=warning` }, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"],
-    maxBuffer: 64 * 1024 * 1024, input,
-  }).trim();
+const MAX_SAIDA = 64 * 1024 * 1024;
+const envDo = (schema: string) => ({ ...process.env, PGOPTIONS: `--search_path=${schema} --client_min_messages=warning` });
+const argsPsql = (args: string[]) => [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-At", "-F", "|", ...args];
+
+/**
+ * O preparo roda sem travar o processo do teste. Num shard carregado do CI ele passa de 60 s (24 s na master, 105 s
+ * num PR) e, síncrono, o vitest derruba a rodada inteira com "Timeout calling onTaskUpdate", mesmo com tudo verde.
+ */
+function rodar(cmd: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; input?: string } = {}) {
+  return new Promise<string>((ok, falha) => {
+    const p = execFile(cmd, args, { cwd: opts.cwd, env: opts.env, encoding: "utf8", maxBuffer: MAX_SAIDA }, (erro, saida, saidaErro) =>
+      erro ? falha(new Error(`${erro.message}\n${saidaErro}`)) : ok(saida));
+    p.stdin?.end(opts.input ?? "");
+  });
 }
+
+function psql(args: string[], input?: string, schema = SCHEMA) {
+  return execFileSync("psql", argsPsql(args), { env: envDo(schema), encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], maxBuffer: MAX_SAIDA, input }).trim();
+}
+const psqlNoPreparo = async (args: string[], input?: string) => (await rodar("psql", argsPsql(args), { env: envDo(SCHEMA), input })).trim();
 /** A consulta vai pela entrada padrão (o INSERT das 4.096 cores passa do limite de um argumento) */
 const sql = (q: string) => psql(["-f", "-"], q);
+const sqlNoPreparo = (q: string) => psqlNoPreparo(["-f", "-"], q);
 /** As linhas de cada consulta do conferir, separadas (o psql -At junta tudo; a consulta 2 começa depois do "(total)") */
-function conferir() {
-  const linhas = psql(["-f", CONFERIR]).split("\n").filter(Boolean);
+async function conferir() {
+  const linhas = (await psqlNoPreparo(["-f", CONFERIR])).split("\n").filter(Boolean);
   const fim = linhas.findIndex((l) => l.startsWith("(total)|"));
   return { resumo: linhas.slice(0, fim + 1), dePara: linhas.slice(fim + 1) };
 }
@@ -48,45 +63,41 @@ const AVULSAS = [
 ];
 
 describe.skipIf(!URL)("SQL P-14: cor do tipo de OS na paleta (PostgreSQL real)", () => {
-  let antes: ReturnType<typeof conferir>;
-  let depois: ReturnType<typeof conferir>;
+  let antes: Awaited<ReturnType<typeof conferir>>;
+  let depois: Awaited<ReturnType<typeof conferir>>;
   let saidaUpdate = "";
   let segundaRodada = "";
   const esperado = new Map<string, { antiga: string; nova: string }>();
 
-  beforeAll(() => {
-    execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`], { stdio: "pipe" });
-    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
-      cwd: RAIZ, env: { ...process.env, DATABASE_URL: urlDo(SCHEMA) }, stdio: "pipe",
+  beforeAll(async () => {
+    await rodar("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`]);
+    await rodar(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
+      cwd: RAIZ, env: { ...process.env, DATABASE_URL: urlDo(SCHEMA) },
     });
-    sql(`INSERT INTO "empresas" ("id", "nome", "cnpj", "email", "atualizado_em") VALUES
+    await sqlNoPreparo(`INSERT INTO "empresas" ("id", "nome", "cnpj", "email", "atualizado_em") VALUES
       ('e1', 'Clima (fictícia)', '12.345.678/0001-90', 'e1@x.exemplo', now()), ('e2', 'Outra (fictícia)', '98.765.432/0001-10', 'e2@x.exemplo', now())`);
     // e1: os tipos de fábrica antigos (um inativo) e uma atividade; e2: a grade e as avulsas
-    sql(`INSERT INTO "tipos_os" ("id", "empresa_id", "nome", "cor", "ativo", "descricao") VALUES
+    await sqlNoPreparo(`INSERT INTO "tipos_os" ("id", "empresa_id", "nome", "cor", "ativo", "descricao") VALUES
       ('fPrev', 'e1', 'Manutenção Preventiva', '#22c55e', true, 'desc'), ('fCorr', 'e1', 'Manutenção Corretiva', '#ef4444', true, null),
       ('fPmoc', 'e1', 'PMOC', '#0d9488', false, null), ('fOrc', 'e1', 'Orçamento/Vistoria', '#f59e0b', true, null),
       ('fInst', 'e1', 'Instalação', '#3b82f6', true, null), ('fVis', 'e1', 'Visita Técnica', '#8b5cf6', true, null),
       ('fPet', 'e1', 'Limpeza', '#0E7490', true, null)`);
-    sql(`SET session_replication_role = replica;
+    await sqlNoPreparo(`SET session_replication_role = replica;
       INSERT INTO "atividades_os" ("id", "empresa_id", "ordem_servico_id", "titulo", "tipo_os_id", "atualizado_em") VALUES
         ('a1', 'e1', 'os1', 'Preventiva', 'fPrev', now()), ('a2', 'e1', 'os1', 'Preventiva', 'fPrev', now())`);
     const todas = [...GRADE, ...AVULSAS];
     const valores = todas.map((c, i) => `('g${i}', 'e2', 'Tipo ${i}', '${c}')`).join(",");
-    sql(`INSERT INTO "tipos_os" ("id", "empresa_id", "nome", "cor") VALUES ${valores}`);
+    await sqlNoPreparo(`INSERT INTO "tipos_os" ("id", "empresa_id", "nome", "cor") VALUES ${valores}`);
     todas.forEach((c, i) => esperado.set(`g${i}`, { antiga: c, nova: familiaProibida(c) ? corPermitidaTipoOs(c)! : c }));
     for (const [id, c] of [["fPrev", "#22c55e"], ["fCorr", "#ef4444"], ["fPmoc", "#0d9488"], ["fOrc", "#f59e0b"], ["fInst", "#3b82f6"], ["fVis", "#8b5cf6"], ["fPet", "#0E7490"]]) {
       esperado.set(id, { antiga: c, nova: familiaProibida(c) ? corPermitidaTipoOs(c)! : c });
     }
-    sql(`CREATE TABLE "copia_antes" AS SELECT * FROM "tipos_os"`);
+    await sqlNoPreparo(`CREATE TABLE "copia_antes" AS SELECT * FROM "tipos_os"`);
 
-    antes = conferir();
-    saidaUpdate = execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-f", APLICAR], {
-      env: { ...process.env, PGOPTIONS: `--search_path=${SCHEMA} --client_min_messages=warning` }, encoding: "utf8",
-    });
-    segundaRodada = execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-f", APLICAR], {
-      env: { ...process.env, PGOPTIONS: `--search_path=${SCHEMA} --client_min_messages=warning` }, encoding: "utf8",
-    });
-    depois = conferir();
+    antes = await conferir();
+    saidaUpdate = await rodar("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-f", APLICAR], { env: envDo(SCHEMA) });
+    segundaRodada = await rodar("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-f", APLICAR], { env: envDo(SCHEMA) });
+    depois = await conferir();
   });
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" }); });
 

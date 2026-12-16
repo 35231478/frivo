@@ -1,7 +1,9 @@
 import { marcaDeConclusao } from "@/lib/os/conclusao-atividade";
 import { marcaDeInicio } from "@/lib/tecnico/andamento";
 import { NextRequest, NextResponse } from "next/server";
-import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
+import { MSG_SO_AO_CONCLUIR, proximaManutencaoSchema, type ProximaManutencao } from "@/lib/retornos/regras";
+import { combinarAoConcluir, conferirAoConcluir } from "@/lib/retornos/ao-concluir";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { respostaAcao, travaConclusao } from "@/lib/execucao/acoes";
@@ -13,6 +15,10 @@ import { chaveDiaCivil, horaBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
+import { CONCLUSAO_MAX, conferirHorarios } from "@/lib/os/ficha/editar-atividade";
+import { formatarDataHora } from "@/lib/utils";
+import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
+import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -41,15 +47,24 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // continua podendo mudar o status e o resumo.
   const def = lerDefinicao(body);
   const veiculoPedido = lerVeiculo(body);
-  const editandoDados = [titulo, tipoOsId, tecnicoId, dataAgendada, duracaoMin, observacao, def, veiculoPedido, prazo].some((v) => v !== undefined);
+  // Parte 2 do "igual ao Field": o escritório ajusta o início e a conclusão ("Ajuste se necessário") e escreve a
+  // descrição da conclusão, como no Editar atividade do Field
+  const { iniciadaEm, concluidaEm, relatorioConclusao } = body;
+  // Parte 7: a Classificação (lista da empresa; "" ou null tira)
+  const classificacaoId: string | null | undefined = body.classificacaoId === undefined ? undefined : (body.classificacaoId || null);
+  const editandoDados = [titulo, tipoOsId, tecnicoId, dataAgendada, duracaoMin, observacao, def, veiculoPedido, prazo, iniciadaEm, concluidaEm, relatorioConclusao, classificacaoId].some((v) => v !== undefined);
   if (editandoDados) {
     if (!pode(session.user!.permissoes, "ordens", "editar", session.user!.role))
       return NextResponse.json({ erro: "Sem permissão para editar a atividade" }, { status: 403 });
+    if (relatorioConclusao !== undefined && relatorioConclusao !== null && (typeof relatorioConclusao !== "string" || relatorioConclusao.length > CONCLUSAO_MAX))
+      return NextResponse.json({ erro: `A descrição da conclusão tem no máximo ${CONCLUSAO_MAX} caracteres.` }, { status: 400 });
     if (titulo !== undefined && !String(titulo).trim())
       return NextResponse.json({ erro: "O título da atividade é obrigatório." }, { status: 400 });
     // Tipo de OS e técnico precisam ser da mesma empresa
     if (tipoOsId && !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } })))
       return NextResponse.json({ erro: "Tipo de OS inválido." }, { status: 400 });
+    if (classificacaoId && (typeof classificacaoId !== "string" || !(await prisma.classificacaoAtividade.findFirst({ where: { id: classificacaoId, empresaId }, select: { id: true } }))))
+      return NextResponse.json({ erro: "Classificação inválida." }, { status: 400 });
   }
   // Quem executa (o responsável vira o tecnico_id; os demais, atividade_tecnicos). Ao salvar a
   // composição ela é OBRIGATÓRIA — mudar só o status (execução em campo) segue sem exigir nada,
@@ -80,17 +95,37 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const trava = await travaConclusao(empresaId, id, atividadeId);
     if (trava) return respostaAcao(trava);
   }
+  // RP2: a próxima manutenção combinada no Concluir (opcional; um aviso, não uma OS). Tudo conferido ANTES de concluir
+  let proxima: ProximaManutencao | null = null;
+  if (body.proximaManutencao !== undefined && body.proximaManutencao !== null) {
+    if (status !== "CONCLUIDA" || existente.status === "CONCLUIDA") return NextResponse.json({ erro: MSG_SO_AO_CONCLUIR }, { status: 400 });
+    const desligado = await exigirModuloNaApi(empresaId, "retornos");
+    if (desligado) return desligado;
+    if (!pode(session.user!.permissoes, "retornos", "gerenciar", session.user!.role))
+      return NextResponse.json({ erro: "Sem permissão para combinar a próxima manutenção." }, { status: 403 });
+    const lida = proximaManutencaoSchema.safeParse(body.proximaManutencao);
+    if (!lida.success) return NextResponse.json({ erro: lida.error.issues[0]?.message ?? "Próxima manutenção inválida." }, { status: 400 });
+    const conferida = await conferirAoConcluir(empresaId, id, lida.data);
+    if (!conferida.ok) return NextResponse.json({ erro: conferida.erro }, { status: conferida.status });
+    proxima = lida.data;
+  }
   // Começar (Em andamento): o cliente que exige o pedido dele antes da execução trava aqui também (lib/pedido-cliente)
   if (status === "EM_ANDAMENTO" && existente.status !== "EM_ANDAMENTO") {
     const semPedido = await travaIniciarAtividade(empresaId, atividadeId);
     if (semPedido) return NextResponse.json({ erro: semPedido }, { status: 409 });
   }
 
+  const horarios = iniciadaEm !== undefined || concluidaEm !== undefined
+    ? conferirHorarios({ status: status ?? existente.status, iniciadaEm, concluidaEm, iniciadaAntes: existente.iniciadaEm, concluidaAntes: existente.concluidaEm }, new Date())
+    : null;
+  if (horarios && !horarios.ok) return NextResponse.json({ erro: horarios.erro }, { status: 400 });
+
   const data: any = {};
   // Concluir grava a data da conclusão; reabrir limpa (Desempenho: "no prazo")
   if (status !== undefined) Object.assign(data, { status }, marcaDeConclusao(existente.status, status), marcaDeInicio(existente.status, status));
   if (titulo !== undefined) data.titulo = titulo;
   if (tipoOsId !== undefined) data.tipoOsId = tipoOsId || null;
+  if (classificacaoId !== undefined) data.classificacaoId = classificacaoId;
   if (veiculoId !== undefined) data.veiculoId = veiculoId;
   if (dataAgendada !== undefined) data.dataAgendada = dataAgendada ? new Date(dataAgendada) : null;
   // A hora mudou (não só o dia): a visita passa a ter hora marcada — deixa de ser "sem horário". Mudar só o
@@ -101,6 +136,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (prazo !== undefined) data.prazo = prazo ? new Date(prazo) : null;
   if (observacao !== undefined) data.observacao = observacao;
   if (resumo !== undefined) data.resumo = resumo;
+  if (relatorioConclusao !== undefined) data.relatorioConclusao = relatorioConclusao ? String(relatorioConclusao) : null;
+  // o ajuste à mão vale mais que a marca automática do mesmo salvar (concluir agora e acertar a hora junto)
+  if (horarios?.ok && horarios.iniciadaEm !== undefined) data.iniciadaEm = horarios.iniciadaEm;
+  if (horarios?.ok && horarios.concluidaEm !== undefined) data.concluidaEm = horarios.concluidaEm;
 
   const atualizado = await prisma.$transaction(async (tx) => {
     if (Object.keys(data).length) await tx.atividadeOs.update({ where: { id: atividadeId }, data });
@@ -109,7 +148,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (data.dataAgendada !== undefined) agendarPush(() => notificarReagendamento(empresaId, atividadeId, existente.dataAgendada));
     return tx.atividadeOs.findUniqueOrThrow({
       where: { id: atividadeId },
-      include: { tipoOs: { select: { id: true, nome: true, cor: true } }, ...INCLUDE_TECNICOS_ATIVIDADE, respostas: { include: { campo: true } } },
+      include: { tipoOs: { select: { id: true, nome: true, cor: true } }, classificacao: { select: { id: true, nome: true } }, ...INCLUDE_TECNICOS_ATIVIDADE, respostas: { include: { campo: true } } },
     });
   });
   const mudouEquipe = !!tecnicos && (
@@ -121,6 +160,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const mudou = [
       titulo !== undefined && titulo !== existente.titulo && "título",
       tipoOsId !== undefined && (tipoOsId || null) !== existente.tipoOsId && "tipo de OS",
+      classificacaoId !== undefined && classificacaoId !== existente.classificacaoId && "classificação",
       mudouEquipe && "técnicos/equipe",
       veiculoId !== undefined && veiculoId !== existente.veiculoId && "veículo",
       dataAgendada !== undefined && "data agendada",
@@ -129,8 +169,25 @@ export async function PUT(req: NextRequest, { params }: Params) {
       observacao !== undefined && observacao !== existente.observacao && "observação",
     ].filter(Boolean);
     if (mudou.length) {
+      // Como no Field: o antes e o depois dos campos simples (técnicos e tipo seguem só no texto)
+      const mudancas = mudancasEntre(
+        { titulo: existente.titulo, dataAgendada: existente.dataAgendada, prazo: existente.prazo, duracaoMin: existente.duracaoMin, observacao: existente.observacao } as Record<string, unknown>,
+        { titulo: atualizado.titulo, dataAgendada: atualizado.dataAgendada, prazo: atualizado.prazo, duracaoMin: atualizado.duracaoMin, observacao: atualizado.observacao },
+        { titulo: "Título", dataAgendada: "Data agendada", prazo: "Prazo", duracaoMin: "Duração (min)", observacao: "Observação" },
+        (campo, v) => campo === "dataAgendada" ? (v ? formatarDataHora(v as Date) : "vazio")
+          : campo === "prazo" ? diaNoHistorico(v as Date | null)
+          : v === null || v === undefined || v === "" ? "vazio" : String(v),
+      );
+      // Parte 7: a Classificação, pelo nome (antes e depois)
+      if (classificacaoId !== undefined && classificacaoId !== existente.classificacaoId) {
+        const anterior = existente.classificacaoId ? await prisma.classificacaoAtividade.findFirst({ where: { id: existente.classificacaoId, empresaId }, select: { nome: true } }) : null;
+        mudancas.push({ campo: "Classificação", antes: anterior?.nome ?? "vazio", depois: atualizado.classificacao?.nome ?? "vazio" });
+      }
       await prisma.osHistorico.create({
-        data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Atividade editada", detalhes: `"${atualizado.titulo}": ${mudou.join(", ")}` },
+        data: {
+          ordemServicoId: id, usuarioId: session.user!.id, acao: "Atividade editada", detalhes: `"${atualizado.titulo}": ${mudou.join(", ")}`,
+          alteracoes: { atividadeId, mudancas },
+        },
       });
     }
   }
@@ -141,18 +198,49 @@ export async function PUT(req: NextRequest, { params }: Params) {
       .catch((e) => { console.error("[projetos] custo por hora não congelado", e); return false; });
   }
 
+  // O ajuste dos horários fica no histórico (antes → depois)
+  const mudou = (antes: Date | null, depois: Date | null | undefined) => depois !== undefined && (antes?.getTime() ?? null) !== (depois?.getTime() ?? null);
+  const hora = (d: Date | null | undefined) => (d ? formatarDataHora(d) : "vazio");
+  const trocas = [
+    horarios?.ok && mudou(existente.iniciadaEm, horarios.iniciadaEm) ? `início ${hora(existente.iniciadaEm)} → ${hora(horarios.iniciadaEm)}` : null,
+    horarios?.ok && mudou(existente.concluidaEm, horarios.concluidaEm) ? `conclusão ${hora(existente.concluidaEm)} → ${hora(horarios.concluidaEm)}` : null,
+  ].filter(Boolean);
+  if (trocas.length) {
+    await prisma.osHistorico.create({
+      data: {
+        ordemServicoId: id, usuarioId: session.user!.id, acao: "Horários da atividade ajustados", detalhes: `"${existente.titulo}": ${trocas.join("; ")}`,
+        alteracoes: {
+          atividadeId,
+          mudancas: [
+            ...(horarios?.ok && mudou(existente.iniciadaEm, horarios.iniciadaEm) ? [{ campo: "Início", antes: hora(existente.iniciadaEm), depois: hora(horarios.iniciadaEm) }] : []),
+            ...(horarios?.ok && mudou(existente.concluidaEm, horarios.concluidaEm) ? [{ campo: "Conclusão", antes: hora(existente.concluidaEm), depois: hora(horarios.concluidaEm) }] : []),
+          ],
+        },
+      },
+    });
+  }
+
   if (status && status !== existente.status) {
     await prisma.osHistorico.create({
       data: {
         ordemServicoId: id, usuarioId: session.user!.id,
         acao: "Status da atividade alterado",
         detalhes: `"${existente.titulo}": ${existente.status} → ${status}`,
+        alteracoes: { atividadeId, mudancas: [{ campo: "Status", antes: ROTULO_ESTADO_ATIVIDADE[existente.status as keyof typeof ROTULO_ESTADO_ATIVIDADE] ?? existente.status, depois: ROTULO_ESTADO_ATIVIDADE[status as keyof typeof ROTULO_ESTADO_ATIVIDADE] ?? status }] },
       },
     });
   }
 
   await sincronizarStatusOs(id, empresaId, session.user!.id);
-  return NextResponse.json(await especialidadesConformeEmpresa(empresaId, atualizado));
+  const resposta = await especialidadesConformeEmpresa(empresaId, atualizado);
+  if (!proxima) return NextResponse.json(resposta);
+  // A atividade já concluiu: uma falha aqui não desfaz a conclusão, só avisa (dá para combinar na ficha do cliente)
+  const combinado = await combinarAoConcluir({ empresaId, nome: session.user!.name ?? "Usuário" }, id, atividadeId, proxima)
+    .catch((e) => { console.error("[retornos] combinar ao concluir", e); return null; });
+  const retornoProgramado = combinado?.ok
+    ? { dataPrevista: combinado.dataPrevista }
+    : { erro: `${combinado?.erro ?? "Não foi possível combinar a próxima manutenção."} A atividade foi concluída.` };
+  return NextResponse.json({ ...resposta, retornoProgramado });
 }
 
 /**

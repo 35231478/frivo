@@ -3,7 +3,7 @@
  * Prova que o financeiro deixou de cortar em fatia fixa (500/300/100/200):
  *  - whereContasReceber roda TODO filtro no banco: busca (número/descrição/cliente),
  *    chips de status VISUAL (Previsto/A vencer/Vence hoje/Vencido/Pago/Cancelado),
- *    cartões (A Receber/Vencido/Vence hoje/Recebido do mês), categoria/forma/banco,
+ *    cartões (A Receber/Vencido/Vence hoje/Recebido do mês), categoria/forma (o banco, na busca),
  *    faixa de valor e de vencimento — com a MESMA régua do selo statusVisualReceber;
  *  - paginação por janela: nada some (total = tudo que bate no filtro) e a soma do
  *    filtro vem por agregado (não da página);
@@ -136,7 +136,9 @@ describe.skipIf(!URL_PG)("UX-4 — financeiro em escala (PostgreSQL real)", () =
     expect(await contar({ clienteId: "c2" })).toBe(1);
     expect(await contar({ categoria: "cat1" })).toBe(1);
     expect(await contar({ forma: "PIX" })).toBe(1);
-    expect(await contar({ banco: "inter" })).toBe(1);
+    // PR 6: o filtro de texto "Banco" saiu (a Conta é o seletor do cadastro); o texto antigo entra na busca
+    expect(await contar({ banco: "inter" })).toBe(await contar({}));
+    expect(await contar({ q: "inter" })).toBe(1);
     expect(await contar({ valorMin: "9000" })).toBe(1);
     expect(await contar({ valorMax: "99" })).toBe(0);
     const de = dia(1).toISOString().slice(0, 10);

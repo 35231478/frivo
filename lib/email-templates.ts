@@ -18,7 +18,7 @@ export interface DefTemplate {
 export const VARIAVEIS_DISPONIVEIS = [
   "cliente_nome", "cliente_cnpj", "valor", "vencimento", "dias_para_vencer", "dias_em_atraso",
   "descricao", "numero_os", "numero_orcamento", "numero_contrato",
-  "link_boleto", "link_documento", "link_orcamento",
+  "link_boleto", "linha_digitavel", "link_documento", "link_orcamento",
   "empresa_nome", "empresa_telefone", "empresa_email", "empresa_site",
   "mes_referencia", "data_aprovacao",
   "usuario_nome", "link_definir_senha", "validade_convite", "validade_link",
@@ -28,9 +28,11 @@ export const VARIAVEIS_DISPONIVEIS = [
   "contato_nome", "quantidade_pendente", "total_pendente", "lista_pendencias", "link_portal",
   "motivo_recusa",
   "rt_nome", "art_numero", "art_termino", "art_situacao", "dados_art", "link_renovacao", "mensagem_escritorio",
-  "mensagem_relatorio", "prazo_vencimento",
+  "mensagem_relatorio", "prazo_vencimento", "pix_boleto",
   // Os dos modelos de PMOC e de obra (Varredura EML-13: estavam nos modelos e faltavam na lista do editor)
   "pmoc_nome", "vigencia", "obra", "medicao", "periodo", "aditivo",
+  // OS igual ao Field (parte 5): o comentário da comunicação externa
+  "autor_comentario", "mensagem_comentario", "anexos_comentario",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -53,7 +55,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "ART_ESCRITORIO", nome: "Aviso da ART ao escritório", assunto: "ART {{art_numero}} — {{cliente_nome}}: {{mensagem_escritorio}}",
     corpo: "<p><strong>{{mensagem_escritorio}}</strong></p><p>ART <strong>{{art_numero}}</strong> (término {{art_termino}}) — {{cliente_nome}}.</p>{{dados_art}}" },
   { tipo: "BOLETO_EMITIDO", nome: "Boleto Emitido", assunto: "Boleto de {{descricao}} — vencimento {{vencimento}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>O boleto está no botão abaixo.</p>`,
+    corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>Linha digitável:</p><p style="font-family:monospace;word-break:break-all">{{linha_digitavel}}</p>{{pix_boleto}}`,
     botaoLabel: "Baixar boleto", botaoVar: "link_boleto" },
   { tipo: "LEMBRETE_VENCIMENTO", nome: "Lembrete de Vencimento", assunto: "Lembrete: cobrança vence {{prazo_vencimento}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence <strong>{{prazo_vencimento}}</strong> ({{vencimento}}).</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
@@ -109,6 +111,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Ver orçamento", botaoVar: "link_orcamento" },
   { tipo: "ORCAMENTO_APROVADO_SEM_OS", nome: "Orçamento Aprovado — OS Pendente", assunto: "Orçamento {{numero_orcamento}} aprovado — agendamento do serviço",
     corpo: `${SAUDACAO("cliente_nome")}<p>O orçamento <strong>{{numero_orcamento}}</strong> foi aprovado. Para agendar a execução, responda a este e-mail com a melhor data.</p>` },
+  // OS igual ao Field (parte 6): o "Link da OS" da janela Compartilhar (o relatório da OS ou o chamado no Portal)
+  { tipo: "OS_LINK", nome: "Link da OS", assunto: "Ordem de serviço {{numero_os}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue o link para acompanhar a ordem de serviço <strong>{{numero_os}}</strong>.</p>`,
+    botaoLabel: "Ver a OS", botaoVar: "link_documento" },
   { tipo: "OS_CONCLUIDA", nome: "OS Concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; se você ainda não confirmou o recebimento, a confirmação fica no fim da página.</p>`,
     botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
@@ -120,6 +126,11 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "OS_CONFIRMACAO", nome: "Confirmação do serviço (aceite do cliente)", assunto: "Confirme o serviço da OS {{numero_os}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Concluímos o serviço da ordem de serviço <strong>{{numero_os}}</strong>.</p><p>Veja o relatório do que foi feito e confirme o recebimento pelo botão abaixo.</p>`,
     botaoLabel: "Ver o relatório e confirmar", botaoVar: "link_documento" },
+  // OS igual ao Field (parte 5): a comunicação externa da aba Comentários. O texto é o do comentário (escapado); os
+  // anexos vão no e-mail; o botão abre o chamado no Portal do cliente
+  { tipo: "OS_COMENTARIO", nome: "Comentário da OS ao cliente", assunto: "Mensagem sobre a OS {{numero_os}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p><strong>{{autor_comentario}}</strong> escreveu sobre a ordem de serviço <strong>{{numero_os}}</strong>:</p><p style="white-space:pre-wrap">{{mensagem_comentario}}</p><p style="${APOIO}">{{anexos_comentario}}</p>`,
+    botaoLabel: "Ver no portal", botaoVar: "link_portal" },
   // App do técnico: aviso curto ao cliente quando o técnico sai ("A caminho") e quando chega ("Cheguei"). A mesma frase
   // do WhatsApp (lib/tecnico/aviso-cliente), com o nome da empresa na frente
   { tipo: "TECNICO_A_CAMINHO", nome: "Técnico a caminho", assunto: "Técnico a caminho — {{empresa_nome}}",
@@ -141,6 +152,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "PORTAL_RECUPERACAO_SENHA", nome: "Nova senha do portal do cliente", assunto: "Nova senha do portal do cliente — {{empresa_nome}}",
     corpo: `${SAUDACAO("usuario_nome")}<p>Recebemos um pedido para criar uma nova senha do portal do cliente de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Se não foi você quem pediu, ignore este e-mail: a sua senha atual continua valendo.</p>`,
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
+  // CLI-07: o convite do PORTAL DO CLIENTE, mandado pela equipe ao liberar o acesso de um contato (lib/portal/recuperacao)
+  { tipo: "PORTAL_CONVITE", nome: "Convite do portal do cliente", assunto: "Acesso ao portal do cliente — {{empresa_nome}}",
+    corpo: `${SAUDACAO("usuario_nome")}<p>O acesso ao portal do cliente de <strong>{{empresa_nome}}</strong> está pronto. No portal ficam as ordens de serviço, os documentos e as faturas. Crie a sua senha pelo botão abaixo; o login é este e-mail.</p><p style="${APOIO}">O link vale por {{validade_convite}} e só pode ser usado uma vez. Se o prazo passar, use "Esqueci minha senha" na tela de entrada do portal. Se não esperava este convite, ignore este e-mail.</p>`,
+    botaoLabel: "Criar minha senha", botaoVar: "link_definir_senha" },
   // Compras: o Pedido de Compra (sem preços) vai ao contato do fornecedor para cotação
   { tipo: "PEDIDO_COMPRA", nome: "Pedido de Compra ao fornecedor", assunto: "Pedido de Compra {{numero_pedido}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("fornecedor_nome")}<p>Segue o Pedido de Compra <strong>{{numero_pedido}}</strong> para cotação{{prazo_necessario}}. Pedimos o preço, a validade da proposta e o prazo de entrega de cada item, em resposta a este e-mail.</p>`,
@@ -164,10 +179,26 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `${SAUDACAO("colaborador_nome")}<p>O código para confirmar este e-mail na admissão em <strong>{{empresa_nome}}</strong> é:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;margin:20px 0">{{codigo}}</p><p style="${APOIO}">O código vale por {{validade_link}}. Se não foi pedido por quem está lendo, basta ignorar este e-mail.</p>` },
 ];
 
+/**
+ * CF-03 (varredura 16/12): tipos que nenhuma rotina envia. "Carregar modelos padrão" não os cria (o modelo ficaria
+ * na lista sem nunca sair); o modelo que a empresa já tem gravado continua, e a definição fica para a prévia dele.
+ */
+export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["COBRANCA_ATRASO", "CONTRATO_ASSINATURA"]);
+
+/** Os modelos que "Carregar modelos padrão" cria: os padrões menos os que nada envia */
+export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
+
 /** Os campos que já chegam em HTML (montados pelo sistema); todo o resto é texto e entra escapado no corpo */
-export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio"]);
+export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto"]);
 
 export const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/** O Pix do boleto no e-mail ("copia e cola", escapado); boleto sem Pix: nada */
+export function blocoPixDoBoleto(copiaECola: string | null | undefined): string {
+  const c = copiaECola?.trim();
+  if (!c) return "";
+  return `<p>Ou pague por Pix, com o código copia e cola:</p><p style="font-family:monospace;font-size:12px;word-break:break-all">${escaparHtml(c)}</p>`;
+}
 
 /** O prazo pronto para a frase: "hoje", "amanhã", "em 3 dias" (nunca "em 0 dias" ou "em 1 dias") */
 export function textoPrazo(dias: number): string {

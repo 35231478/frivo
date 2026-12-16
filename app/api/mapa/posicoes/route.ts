@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
-import { posicoesDoMapa } from "@/lib/tecnico/posicao-server";
 import { mapaDoEscritorio } from "@/lib/os/andamento-ao-vivo-server";
 
 /**
@@ -13,7 +12,6 @@ export async function GET() {
   if (guard.erro) return guard.resposta;
   const semMapa = await exigirModuloNaApi(guard.session.user.empresaId, "mapa");
   if (semMapa) return semMapa;
-  const empresaId = guard.session.user.empresaId;
   // A19: o "Em andamento há 1h12" só com a chave da empresa ligada
-  return NextResponse.json(await mapaDoEscritorio(empresaId, await posicoesDoMapa(empresaId)), { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json(await mapaDoEscritorio(guard.session.user.empresaId), { headers: { "Cache-Control": "private, no-store" } });
 }

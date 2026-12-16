@@ -3,6 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { aprovacaoEquipeSchema } from "@/lib/orcamentos/aprovacao-equipe";
 import { registrarAprovacaoDaEquipe } from "@/lib/orcamentos/aprovacao-equipe-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { aoAprovarOrcamento } from "@/lib/orcamentos/aprovado-server";
 
 /**
  * "Cliente aprovou" pela equipe (por telefone, WhatsApp...): quem aprovou, o canal e a observação.
@@ -19,5 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const u = guard.session.user!;
   const r = await registrarAprovacaoDaEquipe(u.empresaId, id, parsed.data, { id: u.id, nome: u.name ?? "usuário" });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
-  return NextResponse.json({ ok: true, status: "APROVADO" });
+  // Field (parte 18d): a aprovação gera a OS e a conta a receber sozinha (lib/orcamentos/aprovado-server.ts)
+  const gerado = await aoAprovarOrcamento(u.empresaId, id, u.id);
+  return NextResponse.json({ ok: true, status: "APROVADO", gerado });
 }

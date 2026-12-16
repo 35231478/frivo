@@ -19,6 +19,12 @@ export interface FiltroLembrado { q: string; dia: string }
  * DATA (o início do período, AAAA-MM-DD), que é filtro.
  */
 const NAO_LEMBRAR = ["pagina"];
+/**
+ * Parâmetros de navegação de TODA tela (não são filtro): `voltar` diz de onde a pessoa veio (ex.: `voltar=relatorios`,
+ * aberta pela página Relatórios, a seta volta para ela). Não se guarda, não impede o lembrado e fica na URL.
+ */
+const NAVEGACAO_SEMPRE = ["voltar"];
+const comSempre = (navegacao: readonly string[]) => [...NAVEGACAO_SEMPRE, ...navegacao];
 const ehData = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 export const chaveFiltrosLembrados = (empresaId: string, usuarioId: string, tela: string) => `frivo:filtros:${empresaId}:${usuarioId}:${tela}`;
@@ -29,7 +35,7 @@ export const chaveFiltrosLembrados = (empresaId: string, usuarioId: string, tela
  */
 export function paraLembrar(query: string, navegacao: readonly string[] = []): string {
   const p = new URLSearchParams(query);
-  for (const k of [...NAO_LEMBRAR, ...navegacao]) p.delete(k);
+  for (const k of [...NAO_LEMBRAR, ...comSempre(navegacao)]) p.delete(k);
   if (p.has("de") && !ehData(p.get("de"))) p.delete("de");
   return p.toString();
 }
@@ -54,7 +60,7 @@ export function filtroDeHoje(guardado: string | null | undefined, hoje: string):
 /** A lista abriu "limpa" (sem nenhum parâmetro, fora os de `navegacao`)? Só então o lembrado entra. */
 export function abriuLimpa(query: string, navegacao: readonly string[] = []): boolean {
   const p = new URLSearchParams(query);
-  for (const k of navegacao) p.delete(k);
+  for (const k of comSempre(navegacao)) p.delete(k);
   return p.toString() === "";
 }
 
@@ -62,6 +68,6 @@ export function abriuLimpa(query: string, navegacao: readonly string[] = []): bo
 export function comNavegacao(salvo: string, atual: string, navegacao: readonly string[]): string {
   const p = new URLSearchParams(salvo);
   const a = new URLSearchParams(atual);
-  for (const k of navegacao) { const v = a.get(k); if (v !== null) p.set(k, v); }
+  for (const k of comSempre(navegacao)) { const v = a.get(k); if (v !== null) p.set(k, v); }
   return p.toString();
 }

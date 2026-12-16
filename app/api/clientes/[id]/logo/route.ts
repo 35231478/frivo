@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -36,6 +37,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const logo = r.arquivo.conteudo;
 
   await prisma.cliente.update({ where: { id }, data: { logo } });
+  await registrarAlteracaoClienteFora(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, cliente, { logo });
 
   return NextResponse.json({ logo });
 }
@@ -52,5 +54,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
 
   await prisma.cliente.update({ where: { id }, data: { logo: null } });
+  await registrarAlteracaoClienteFora(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, cliente, { logo: null });
   return NextResponse.json({ ok: true });
 }

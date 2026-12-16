@@ -31,7 +31,10 @@ export function EquipamentoAtivoBotao({
   async function executar() {
     // Reativar não destrói nada: vai direto. Inativar pede confirmação.
     // PMOC B-1: o impacto diz de quais OS futuras dos planos ele sai sozinho
+    // Enquanto busca o impacto, o botão fica travado (o clique responde na hora, mesmo com a rede lenta)
+    if (ativo) setCarregando(true);
     const avisos: string[] = ativo ? await fetch(`/api/equipamentos/${id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((d: { avisos?: string[] }) => d.avisos ?? []).catch(() => []) : [];
+    setCarregando(false);
     if (ativo && !(await confirmar({
       titulo: `Inativar ${nome}?`,
       mensagem: ["Sai das listas de seleção. O histórico e o QR Code ficam, e o equipamento pode ser reativado.", ...avisos].join("\n\n"),

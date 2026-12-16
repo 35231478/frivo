@@ -63,7 +63,8 @@ describe.skipIf(!URL_PG)("Coerência material/peça nos caminhos de cobrança (P
     await Promise.all(["ordens/[id]/gerar-medicao", "ordens/[id]/gerar-medicao-completa", "ordens/[id]/faturar"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
     await prisma.empresa.createMany({ data: [{ id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" }, { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" }] });
     await prisma.usuario.createMany({ data: [{ id: "u1", empresaId: "e1", nome: "Ana", email: "a@x.com", senha: "x" }, { id: "u3", empresaId: "e1", nome: "Zé do Almoxarifado", email: "z@x.com", senha: "x" }, { id: "u4", empresaId: "e1", nome: "Carlos Técnico", email: "c@x.com", senha: "x" }, { id: "u2", empresaId: "e2", nome: "Bia", email: "b@x.com", senha: "x" }] });
-    await prisma.configuracao.create({ data: { empresaId: "e1" } });
+    // Parte 5a: este teste é do faturamento, não da conferência — a empresa fatura sem esperar a conferência
+    await prisma.configuracao.create({ data: { empresaId: "e1", faturarEsperaConferencia: false } });
     await prisma.cliente.createMany({ data: [{ id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "22101333000111" }, { id: "c9", empresaId: "e2", nome: "Da outra", cpfCnpj: "33444555000100" }] });
     await prisma.produto.createMany({ data: [{ id: "tubo", empresaId: "e1", nome: "Tubo de cobre 1/4", unidade: "m" }, { id: "cap", empresaId: "e1", nome: "Capacitor 35uF", unidade: "un" }] });
     await prisma.servico.create({ data: { id: "sInst", empresaId: "e1", codigo: "INST01", nome: "Instalação split", valorPadrao: 800 } });

@@ -97,7 +97,7 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.body.queryS
 const $$ = (sel: string) => [...document.body.querySelectorAll<HTMLElement>(sel)];
 const texto = (el: Element | null = document.body) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
-const fila = async () => (await banco.fila()).map((o) => ({ tipo: o.tipo, dados: (o as any).dados }));
+const fila = async () => (await banco.fila()).filter((o) => o.tipo !== "visualizada").map((o) => ({ tipo: o.tipo, dados: (o as any).dados }));
 const vista = () => $("[data-vista]")?.getAttribute("data-vista");
 
 async function abrir(r: RetratoAtividade, o: { permissoes?: Permissoes; role?: string } = {}) {

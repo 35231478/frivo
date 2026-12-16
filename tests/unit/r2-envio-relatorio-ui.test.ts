@@ -5,7 +5,7 @@
  *  - Configurações › Envio do relatório: o modo (conferir é o padrão), o modelo com os campos automáticos e a prévia;
  *    salvar manda o que a tela mostra; sem o link não salva; sem permissão, só leitura;
  *  - aba Relatórios da OS: o registro dos envios (a quem, canal, quando, aberto, automático, falha) com "Reenviar";
- *    "Conferir e enviar" só na atividade concluída e só com a permissão; o modal com a prévia, os destinatários, a
+ *    "Revisar e enviar" só na atividade concluída e só com a permissão; o modal com a prévia, os destinatários, a
  *    mensagem e o envio por e-mail e pelo WhatsApp do escritório; sem contato marcado, o caminho para a aba Comunicação.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -151,12 +151,14 @@ describe("aba Relatórios da OS: envio ao cliente", () => {
     expect($('[data-envio-relatorio="a2"]')).toBeNull();
   });
 
-  it("'Conferir e enviar' só na concluída e só com a permissão; o modal mostra a prévia, quem recebe e a mensagem; envia por e-mail", async () => {
+  it("'Revisar e enviar' só na concluída e só com a permissão; o modal mostra a prévia, quem recebe e a mensagem; envia por e-mail", async () => {
     await aba(comOrdens("visualizar", "editar"));
     expect($("[data-conferir-enviar]")).toBeNull();
     act(() => root.unmount()); caixa.remove();
     await aba(comOrdens("visualizar", "enviarRelatorio"));
     expect($$("[data-conferir-enviar]")).toHaveLength(1);
+    // parte 5c: "Conferir" ficou para a etapa antes de faturar; o relatório é "Revisar e enviar"
+    expect($("[data-conferir-enviar]")!.textContent!.trim()).toBe("Revisar e enviar");
     expect($('[data-envio-relatorio="a1"] [data-sem-envio]')!.textContent).toBe("Ainda não enviado.");
     respostas["GET /api/ordens/os1/atividades/a1/envio-relatorio"] = { status: 200, corpo: CONFERENCIA([JORGE, RITA]) };
     await clicar($("[data-conferir-enviar]"));

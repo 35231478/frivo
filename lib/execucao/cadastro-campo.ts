@@ -25,6 +25,7 @@ import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { ACAO_CADASTRO_CAMPO } from "@/lib/tecnico/desfazer-cadastro";
 import { grafiaExistente } from "@/lib/texto/comparar";
 import { aprenderTipoDoModelo, conhecimentoParaRetrato } from "@/lib/execucao/tipo-sugestao-server";
+import { DO_APP } from "@/lib/colaborador/app";
 
 /** A observação técnica com que o equipamento cadastrado em campo nasce (N6: marca o que nasceu aqui) */
 export const MARCA_CADASTRO_CAMPO = "Cadastrado em campo, pelo app do colaborador.";
@@ -215,7 +216,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
   await prisma.osHistorico.create({
     data: {
       ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: ACAO_CADASTRO_CAMPO,
-      detalhes: [`${titulo}${qr ? ` · ${qr}` : ""} (app do técnico)`, ...avisos, correcao].filter(Boolean).join(" "),
+      detalhes: [`${titulo}${qr ? ` · ${qr}` : ""} ${DO_APP}`, ...avisos, correcao].filter(Boolean).join(" "),
     },
   });
 

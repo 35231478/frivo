@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from "next/server";
+import { exigirPermissao } from "@/lib/permissoes-server";
+import { prisma } from "@/lib/prisma";
+import { paramsDe } from "@/lib/listagem";
+import { formatarData } from "@/lib/utils";
+import { protegerFormula } from "@/lib/exportacao/formula";
+import { categoriaDaConta } from "@/lib/financeiro/categoria";
+import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { pessoaDaLinha, ROTULO_SITUACAO_EXTRATO, ROTULO_TIPO_EXTRATO, tipoDaLinha } from "@/lib/financeiro/extrato";
+
+/**
+ * Exportar do extrato: a lista da tela inteira (período, conta e filtros da URL), não só a página visível, com o saldo
+ * de cada linha. A mesma permissão da tela (Fluxo de caixa). GET /api/financeiro/extrato/exportar?<os da tela>
+ */
+export async function GET(req: NextRequest) {
+  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  if (g.erro) return g.resposta;
+  const empresaId = g.session.user!.empresaId;
+  const sp = paramsDe(new URL(req.url).searchParams);
+
+  const [e, categorias, centros] = await Promise.all([
+    extratoDaEmpresa(empresaId, sp),
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
+    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
+  ]);
+  const conta = new Map(e.contas.map((c) => [c.id, c.nome]));
+  const centro = new Map(centros.map((c) => [c.id, c.nome]));
+  const reais = (v: number) => String(v).replace(".", ",");
+
+  // As colunas do Conta Azul que o Frivo tem, na ordem dele, e a conta de cada linha
+  const linhas = [["Data", "Descrição", "Situação", "Valor", "Saldo", "Cliente/Fornecedor", "Categoria", "Centro de custo", "Tipo", "Código de referência", "Conta"]];
+  for (const l of e.visiveis) {
+    linhas.push([
+      formatarData(l.dia), l.parcela ? `${l.parcela} - ${l.descricao}` : l.descricao, ROTULO_SITUACAO_EXTRATO[l.situacao],
+      reais(l.tipo === "SAIDA" ? -l.valor : l.valor), reais(l.saldo), pessoaDaLinha(l),
+      categoriaDaConta(l, categorias)?.nome ?? "", l.centroCustoId ? centro.get(l.centroCustoId) ?? "" : "",
+      l.origem === "SALDO_INICIAL" ? "" : ROTULO_TIPO_EXTRATO[tipoDaLinha(l)], l.numero,
+      l.contaBancariaId ? conta.get(l.contaBancariaId) ?? "" : "(Em branco)",
+    ]);
+  }
+  // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
+  const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
+  return new NextResponse("﻿" + csv, {
+    status: 200,
+    headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="extrato.csv"' },
+  });
+}

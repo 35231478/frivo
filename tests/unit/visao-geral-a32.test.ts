@@ -52,13 +52,17 @@ describe("A32: os valores do equipamento", () => {
 });
 
 describe("A32: a aba que abre", () => {
-  it("sem aba pedida, a Visão geral; ?aba=dados, a Ficha técnica; o nome antigo continua valendo", async () => {
+  it("sem aba pedida, a Geral (como no Field); os nomes da tela também valem; ?aba=historico é o do cadastro", async () => {
     const { resolverAba } = await import("@/components/equipamentos/equipamento-perfil");
-    expect(resolverAba(undefined)).toBe("visao");
-    expect(resolverAba("dados")).toBe("dados");
-    expect(resolverAba("historico")).toBe("atendimentos");
-    expect(resolverAba("qualquer")).toBe("visao");
-    // Sem a Visão geral (dados não carregados), a Ficha técnica como sempre
+    expect(resolverAba(undefined)).toBe("dados");
+    expect(resolverAba("visao")).toBe("visao");
+    expect(resolverAba("geral")).toBe("dados");
+    expect(resolverAba("atendimento")).toBe("atendimentos");
+    expect(resolverAba("atendimentos")).toBe("atendimentos");
+    expect(resolverAba("anexos")).toBe("anexos");
+    expect(resolverAba("historico")).toBe("historico");
+    expect(resolverAba("qualquer")).toBe("dados");
+    // Sem a Visão geral (dados não carregados), a Geral
     expect(resolverAba(undefined, false)).toBe("dados");
     expect(resolverAba("visao", false)).toBe("dados");
   });

@@ -15,6 +15,27 @@ type Db = Prisma.TransactionClient | typeof prisma;
 const minutosBR = (d: Date) => { const p = partesBR(d); return p.hora * 60 + p.minuto; };
 
 /**
+ * As OUTRAS visitas com hora marcada destes técnicos (responsável ou na equipe) no intervalo — o que ocupa a agenda
+ * deles. A visita "sem horário" não ocupa hora nenhuma; a cancelada, nada. Usada pela sugestão de horário da gaveta e
+ * pelo conflito do arrastar da Linha do tempo (lib/linha-do-tempo/regras › conflitosNoHorario).
+ */
+export async function visitasDosTecnicosNoDia(db: Db, empresaId: string, tecnicos: string[], dia: { gte: Date; lt: Date }, excetoAtividadeId?: string) {
+  if (!tecnicos.length) return [];
+  return db.atividadeOs.findMany({
+    where: {
+      empresaId, ...(excetoAtividadeId && { id: { not: excetoAtividadeId } }), status: { not: "CANCELADA" }, semHorario: false,
+      dataAgendada: dia,
+      OR: [{ tecnicoId: { in: tecnicos } }, { tecnicosEquipe: { some: { tecnicoId: { in: tecnicos } } } }],
+    },
+    select: {
+      id: true, dataAgendada: true, duracaoMin: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } },
+      ordemServico: { select: { numero: true, unidade: { select: { latitude: true, longitude: true } } } },
+    },
+    orderBy: { dataAgendada: "asc" },
+  });
+}
+
+/**
  * O horário sugerido para a visita `atividadeId` (da OS `osId`, na empresa) no dia "AAAA-MM-DD". null = a
  * atividade não é desta OS/empresa, ou não há horário livre no expediente daquele dia.
  */
@@ -35,14 +56,7 @@ export async function sugestaoDeHorario(db: Db, empresaId: string, osId: string,
 
   const tecnicos = [...new Set([atividade.tecnicoId, ...atividade.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
   // As outras visitas do(s) técnico(s) no dia, com hora marcada (a "sem horário" não ocupa hora nenhuma)
-  const outras = tecnicos.length ? await db.atividadeOs.findMany({
-    where: {
-      empresaId, id: { not: atividade.id }, status: { not: "CANCELADA" }, semHorario: false,
-      dataAgendada: { gte: inicio, lt: fim },
-      OR: [{ tecnicoId: { in: tecnicos } }, { tecnicosEquipe: { some: { tecnicoId: { in: tecnicos } } } }],
-    },
-    select: { dataAgendada: true, duracaoMin: true, ordemServico: { select: { unidade: { select: { latitude: true, longitude: true } } } } },
-  }) : [];
+  const outras = await visitasDosTecnicosNoDia(db, empresaId, tecnicos, { gte: inicio, lt: fim }, atividade.id);
 
   const u = atividade.ordemServico.unidade;
   return sugerirHorario({

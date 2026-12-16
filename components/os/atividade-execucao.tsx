@@ -14,6 +14,9 @@ import { ScannerQR } from "@/components/os/scanner-qr";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { EquipamentoExecucaoCard, type AcoesEquipamento, type CampoTela, type EquipamentoTela } from "@/components/os/execucao-equipamento";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
+import { ModalConcluirComRetorno, buscarOfertaRetorno, textoRetornoCombinado } from "@/components/retornos/concluir-com-retorno";
+import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
+import type { ProximaManutencao } from "@/lib/retornos/regras";
 import { completo, faltasEquipamento, paraPendencia, textoFaltas, verificarConclusao, type DispensaEquipamento, type ResultadoConclusao, type StatusItem } from "@/lib/execucao/pendencias";
 
 interface Props {
@@ -65,6 +68,7 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
   const [mensagem, setMensagem] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [pendencias, setPendencias] = useState<Pendencias | null>(null);
   const [concluindo, setConcluindo] = useState(false);
+  const [ofertaRetorno, setOfertaRetorno] = useState<OfertaRetorno | null>(null);
   const primeiraCarga = useRef(true);
 
   const carregar = useCallback(async () => {
@@ -199,13 +203,28 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
       mensagem: `${nao === 1 ? "1 equipamento vinculado não foi atendido e vai" : `${nao} equipamentos vinculados não foram atendidos e vão`} como “não atendido” no relatório.`,
       confirmarTexto: "Concluir mesmo assim", cancelarTexto: "Voltar",
     }))) return;
+    // RP2: a última atividade em aberto pergunta a próxima manutenção (o servidor decide se pergunta)
+    setConcluindo(true);
+    const oferta = await buscarOfertaRetorno(osId, atividadeId);
+    if (oferta) { setConcluindo(false); setOfertaRetorno(oferta); return; }
+    await enviarConclusao(null);
+  }
+
+  async function enviarConclusao(proximaManutencao: ProximaManutencao | null) {
     setConcluindo(true);
     try {
-      const r = await fetch(base, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "CONCLUIDA" }) });
+      const r = await fetch(base, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "CONCLUIDA", ...(proximaManutencao && { proximaManutencao }) }),
+      });
       const d = await r.json().catch(() => ({}));
+      setOfertaRetorno(null);
       if (!r.ok) { setPendencias({ erro: d.erro ?? "Não foi possível concluir.", pendencias: d.pendencias, servidor: true }); return; }
-      setMensagem({ tipo: "ok", texto: "Atividade concluída." });
+      setMensagem(textoRetornoCombinado(d) ?? { tipo: "ok", texto: "Atividade concluída." });
       await carregar();
+    } catch {
+      setOfertaRetorno(null);
+      setMensagem({ tipo: "erro", texto: "Sem conexão: a atividade não foi concluída. Tente de novo." });
     } finally { setConcluindo(false); }
   }
 
@@ -325,6 +344,8 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
         </>
       )}
 
+      {ofertaRetorno && <ModalConcluirComRetorno oferta={ofertaRetorno} concluindo={concluindo}
+        onVoltar={() => setOfertaRetorno(null)} onConcluir={(p) => void enviarConclusao(p)} />}
       {scanAberto && <ScannerQR onFechar={() => setScanAberto(false)} onLer={(valor) => { setScanAberto(false); processarScan(valor); }} />}
     </div>
   );

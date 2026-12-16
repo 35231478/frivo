@@ -13,7 +13,8 @@ import { ROTULO_ETAPA_CLIENTE, ROTULO_TIPO, TIPOS_DO_EQUIPAMENTO, diasEntre, eta
 import { configOcorrencias } from "@/lib/ocorrencias/quem-trata-server";
 import { ABERTA, corretivaDa, ondeFotosDoProblema, SELECT_LIGACOES } from "@/lib/ocorrencias/servidor";
 
-export interface ClienteDaOcorrencia { empresaId: string; clienteId: string }
+/** `unidadeId`: só um local do cliente (o filtro de local do Início do portal) */
+export interface ClienteDaOcorrencia { empresaId: string; clienteId: string; unidadeId?: string }
 
 export interface EquipamentoAtencao {
   /** A ocorrência */
@@ -47,7 +48,7 @@ export const rotaFotoOcorrenciaPortal = (ocorrenciaId: string, fotoId: string) =
 /** O filtro das abertas que o cliente vê (a rota da foto usa o mesmo) */
 export const ondeAtencaoDoCliente = (c: ClienteDaOcorrencia) => ({
   empresaId: c.empresaId, ...ABERTA, tipo: { in: [...TIPOS_DO_EQUIPAMENTO] }, clienteId: c.clienteId,
-  equipamento: { ativo: true, unidade: { empresaId: c.empresaId, clienteId: c.clienteId, ativo: true } },
+  equipamento: { ativo: true, unidade: { empresaId: c.empresaId, clienteId: c.clienteId, ativo: true, ...(c.unidadeId ? { id: c.unidadeId } : {}) } },
 });
 
 /** A reclamação pelo portal desligada (Configurações › Ocorrências › Portal do cliente) */

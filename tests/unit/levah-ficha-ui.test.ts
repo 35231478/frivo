@@ -3,7 +3,7 @@
  * Leva H — Ficha do cliente profissional, na tela:
  *  - cabeçalho: voltar, nome e só os sinais que importam; "Inadimplente" só com atraso (link só para quem vê o
  *    contas a receber); o botão único "Novo ▾" na consulta; na edição, só Cancelar / Salvar;
- *  - abas Dados · Locais · Histórico · Atendimento · Comunicação · Portal · Anexos (links antigos de
+ *  - abas Dados · Locais · Atendimento · Portal · Anexos · Histórico · Comunicação (links antigos de
  *    "Relacionamento" abrem o Histórico);
  *  - histórico automático: carrega ao abrir a aba, filtra por tipo, agrupa por mês, diz quando não há nada;
  *  - endereço principal: o Consultar do CNPJ preenche só os campos vazios; o CEP completo busca a rua;
@@ -105,8 +105,12 @@ describe("cabeçalho da ficha: só o que importa", () => {
 
   it("consulta: Editar mantém a aba; Inativar à vista; sem permissão de editar, nem Editar", async () => {
     nav.sp = new URLSearchParams();
+    await montar({ initialData: CLIENTE, consulta: true, abaInicial: "portal" });
+    expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=portal");
+    await act(async () => root.unmount()); caixa.remove();
+    // Os locais agora ficam na Geral (como no Field): o link antigo ?aba=enderecos abre a Geral e o Editar vai sem aba
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "enderecos" });
-    expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=enderecos");
+    expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar");
     expect($('[data-inativar-registro="inativar"]')).toBeTruthy();
     await act(async () => root.unmount()); caixa.remove();
     await montar({ initialData: CLIENTE, consulta: true }, montarPermissoes({ clientes: ["visualizar"] }));
@@ -125,12 +129,19 @@ describe("cabeçalho da ficha: só o que importa", () => {
     expect($("a[data-cancelar-cliente]", acoes)!.getAttribute("href")).toBe("/clientes/cl1?aba=enderecos");
   });
 
-  it("cliente novo: título \"Novo cliente\", sem Histórico/Atendimento/Comunicação (só existem depois de salvar)", async () => {
+  it("cliente novo: título \"Novo cliente\", sem Histórico/Atendimento/Portal/Comunicação (só existem depois de salvar)", async () => {
     await montar({ abaInicial: "historico" }); // pedir uma aba que o novo não tem: abre em Dados
     expect($('[data-aba="geral"]')!.getAttribute("aria-selected")).toBe("true");
     expect(txt($("[data-titulo-cliente]"))).toBe("Novo cliente");
-    expect($$("[data-abas-cliente] button").map(txt)).toEqual(["Dados", "Locais", "Portal", "Anexos"]);
+    // IN-07: o Portal é por contato salvo; no novo a aba ficava vazia
+    expect($$("[data-abas-cliente] button").map(txt)).toEqual(["Dados", "Locais", "Anexos"]);
     expect($("[data-voltar-cliente]")!.getAttribute("href")).toBe("/clientes");
+  });
+
+  it("IN-07: o link ?aba=portal no cliente novo abre em Dados (a aba Portal não existe antes de salvar)", async () => {
+    await montar({ abaInicial: "portal" });
+    expect($('[data-aba="geral"]')!.getAttribute("aria-selected")).toBe("true");
+    expect($('[data-aba="portal"]')).toBeNull();
   });
 
   it("o \"Novo ▾\" abre no <body> com os itens do perfil, cada um com o cliente já escolhido", async () => {
@@ -155,23 +166,33 @@ describe("abas e histórico automático", () => {
 
   it("?aba=relacionamento (link antigo) abre o Histórico; ele só busca ao abrir a aba", async () => {
     rotas["GET /api/clientes/cl1/historico"] = { corpo: { eventos: EVENTOS } };
+    const busca = (trecho: string) => chamadas.filter((c) => c.url.includes(trecho)).length;
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "relacionamento" });
     expect($('[data-aba="historico"]')!.getAttribute("aria-selected")).toBe("true");
-    expect(chamadas.filter((c) => c.url.includes("/historico")).length).toBe(1);
+    // Abre no Cadastro (de e para, como no Field); o histórico de sempre só busca quando se pede "Tudo o que aconteceu"
+    expect(busca("/alteracoes")).toBe(1);
+    expect(busca("/historico")).toBe(0);
+    await clicar($('[data-vista-historico="tudo"]'));
+    expect(busca("/historico")).toBe(1);
     await act(async () => root.unmount()); caixa.remove();
     chamadas = [];
     await montar({ initialData: CLIENTE, consulta: true });
-    expect(chamadas.filter((c) => c.url.includes("/historico")).length).toBe(0);
+    expect(busca("/alteracoes")).toBe(0);
+    expect(busca("/historico")).toBe(0);
     await clicar($('[data-aba="historico"]'));
-    expect(chamadas.filter((c) => c.url.includes("/historico")).length).toBe(1);
+    expect(busca("/alteracoes")).toBe(1);
+    await clicar($('[data-vista-historico="tudo"]'));
+    expect(busca("/historico")).toBe(1);
     await clicar($('[data-aba="geral"]'));
     await clicar($('[data-aba="historico"]'));
-    expect(chamadas.filter((c) => c.url.includes("/historico")).length).toBe(1); // não busca de novo
+    expect(busca("/historico")).toBe(1); // não busca de novo
+    expect(busca("/alteracoes")).toBe(1);
   });
 
   it("linha do tempo por mês; filtro por tipo com contagem; o título leva ao registro; autor e detalhe juntos", async () => {
     rotas["GET /api/clientes/cl1/historico"] = { corpo: { eventos: EVENTOS } };
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
+    await clicar($('[data-vista-historico="tudo"]')); // o histórico de sempre, ao lado do Cadastro (como no Field)
     expect($$("[data-filtro]").map((b) => [b.getAttribute("data-filtro"), txt(b)])).toEqual([
       ["todos", "Tudo4"], ["os", "Ordens de serviço2"], ["portal", "Ações do cliente1"], ["nota", "Notas1"],
     ]);
@@ -190,16 +211,50 @@ describe("abas e histórico automático", () => {
   it("um tipo só: sem a fila de filtros; nada registrado: diz isso; falha: pede para recarregar", async () => {
     rotas["GET /api/clientes/cl1/historico"] = { corpo: { eventos: [EVENTOS[0]] } };
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
+    await clicar($('[data-vista-historico="tudo"]')); // o histórico de sempre, ao lado do Cadastro (como no Field)
     expect($("[data-filtro-historico]")).toBeNull();
     expect($$("[data-evento]").length).toBe(1);
     await act(async () => root.unmount()); caixa.remove();
     rotas["GET /api/clientes/cl1/historico"] = { corpo: { eventos: [] } };
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
+    await clicar($('[data-vista-historico="tudo"]')); // o histórico de sempre, ao lado do Cadastro (como no Field)
     expect(txt($("[data-historico-vazio]"))).toBe("Nada registrado ainda para este cliente.");
     await act(async () => root.unmount()); caixa.remove();
     rotas["GET /api/clientes/cl1/historico"] = { status: 500, corpo: {} };
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
+    await clicar($('[data-vista-historico="tudo"]')); // o histórico de sempre, ao lado do Cadastro (como no Field)
     expect($("[data-historico-erro]")).toBeTruthy();
+  });
+
+  it("período (anotação do Edione): De e Até refazem a busca; vazio no período mantém o filtro; Limpar volta ao todo", async () => {
+    rotas["GET /api/clientes/cl1/historico"] = { corpo: { eventos: EVENTOS } };
+    rotas["GET /api/clientes/cl1/historico?periodoDe=2026-12-01"] = { corpo: { eventos: [] } };
+    rotas["GET /api/clientes/cl1/historico?periodoDe=2026-11-01&periodoAte=2026-11-30"] = { corpo: { eventos: [EVENTOS[0]], maisAntigos: true, proximo: "2026-11-20T12:00:00.000Z" } };
+    await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
+    await clicar($('[data-vista-historico="tudo"]')); // o histórico de sempre, ao lado do Cadastro (como no Field)
+    expect($("[data-periodo-historico]")).toBeTruthy();
+    expect($("[data-periodo-limpar]")).toBeNull();
+
+    // O campo de data da casa (InputData, dd/mm/aaaa): nenhum campo nativo de data nas telas (tema 6)
+    const de = () => $("[data-periodo-de] input[data-input-data]");
+    const ate = () => $("[data-periodo-ate] input[data-input-data]");
+    await digitar(de(), "01/12/2026");
+    expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico?periodoDe=2026-12-01");
+    expect(txt($("[data-historico-vazio-periodo]"))).toBe("Nada registrado neste período.");
+    expect($("[data-historico-vazio]")).toBeNull();
+    expect($("[data-periodo-historico]")).toBeTruthy();
+
+    await digitar(de(), "01/11/2026");
+    await digitar(ate(), "30/11/2026");
+    expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico?periodoDe=2026-11-01&periodoAte=2026-11-30");
+    expect($$("[data-evento]").length).toBe(1);
+    // "Carregar mais" continua dentro do período
+    await clicar($("[data-carregar-mais]"));
+    expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico?periodoDe=2026-11-01&periodoAte=2026-11-30&ate=2026-11-20T12%3A00%3A00.000Z");
+
+    await clicar($("[data-periodo-limpar]"));
+    expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico");
+    expect($$("[data-evento]").length).toBe(4);
   });
 
   it("sem \"Registrar interação\" nem a aba Relacionamento", async () => {

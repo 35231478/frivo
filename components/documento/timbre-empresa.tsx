@@ -44,8 +44,10 @@ export const textoEmissao = (quando: Date | string) => `Emitido em ${formatarDat
  * o rótulo com "Nº", o número e "Emitido em dd/mm/aaaa às hh:mm" (`children` embaixo: a situação, a referência, a marca
  * da versão interna); e o título no centro, em caixa alta.
  */
-export function CabecalhoDocumento({ empresa, rotulo, numero, titulo, emitidoEm, semIniciais, atributosNumero, children }: {
+export function CabecalhoDocumento({ empresa, rotulo, numero, titulo, emitidoEm, textoEmitido, semIniciais, atributosNumero, children }: {
   empresa: EmpresaDocumento;
+  /** O "Emitido em …" já escrito (o relatório no idioma do seletor); sem ele, o de sempre, em português */
+  textoEmitido?: (quando: Date | string) => string;
   /** "Ordem de serviço", "Relatório", "Orçamento", "Medição", "Recibo" (o "Nº" vem daqui) */
   rotulo: string;
   numero: string;
@@ -64,7 +66,7 @@ export function CabecalhoDocumento({ empresa, rotulo, numero, titulo, emitidoEm,
           <p className="text-xs uppercase tracking-wider text-ink-muted" data-rotulo-documento>{rotulo} Nº</p>
           {/* Números tabulares na fonte normal, sem mono (FIN-47) */}
           <p className="text-2xl font-bold text-primary-600 tabular-nums" data-numero-documento {...atributosNumero}>{numero}</p>
-          <p className="text-xs text-ink-muted" data-emissao-documento>{textoEmissao(emitidoEm ?? new Date())}</p>
+          <p className="text-xs text-ink-muted" data-emissao-documento>{(textoEmitido ?? textoEmissao)(emitidoEm ?? new Date())}</p>
           {children}
         </div>
       </TimbreEmpresa>

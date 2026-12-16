@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Decisões 05/12 (PR B), a tela num DOM de verdade (happy-dom), API simulada:
- *  - D6: as abas do Fluxo de caixa são links (a aba fica na URL, com o mês escolhido); a aba aberta marcada;
+ *  - D6: as abas do Fluxo de caixa saíram no F4 (o fluxo diário; tests/unit/fluxo-extrato-f4-diario-ui.test.ts);
  *  - D13: "Outro mês" no Custo de pessoal abre a escolha do mês (começa no mês anterior); mês futuro fica recusado na
  *    tela (aviso e botão desligado, nada vai ao servidor); mês passado fecha com a pergunta de sempre; mês já fechado
  *    avisa e a pergunta diz que a foto anterior é substituída. O botão principal continua fechando o mês atual.
@@ -56,24 +56,6 @@ const escolher = async (el: Element | null, v: string) => {
     el!.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
   });
 };
-
-describe("D6: abas do Fluxo de caixa", () => {
-  it("Previsto e Realizado são links com o mês escolhido; a aberta fica marcada", async () => {
-    const { AbasLink } = await import("@/components/ui/tabs");
-    const { ABAS_FLUXO, hrefFluxoCaixa } = await import("@/lib/financeiro/fluxo-caixa");
-    await montar(createElement(AbasLink, { rotulo: "Fluxo de caixa", active: "realizado", tabs: ABAS_FLUXO.map((a) => ({ id: a.id, label: a.label, href: hrefFluxoCaixa(a.id, 11, 2026) })) }));
-    const previsto = $("[data-aba='previsto']")!, realizado = $("[data-aba='realizado']")!;
-    expect([txt(previsto), txt(realizado)]).toEqual(["Previsto", "Realizado"]);
-    expect(previsto.tagName).toBe("A");
-    expect(previsto.getAttribute("href")).toBe("/financeiro/fluxo-caixa?mes=2026-11");
-    expect(realizado.getAttribute("href")).toBe("/financeiro/fluxo-caixa?aba=realizado&mes=2026-11");
-    expect(realizado.getAttribute("aria-current")).toBe("page");
-    expect(previsto.getAttribute("aria-current")).toBeNull();
-    // a mesma aparência das abas da casa
-    expect(realizado.className).toContain("border-acento");
-    expect(previsto.className).toContain("border-transparent");
-  });
-});
 
 describe("D13: fechar outro mês", () => {
   async function abrir() {

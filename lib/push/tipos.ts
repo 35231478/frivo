@@ -56,12 +56,12 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) || veConversas(q) },
   { id: "ACEITE", rotulo: "Ressalva, comentário ou nota baixa no aceite", dica: "O cliente confirmou o serviço com ressalva, comentário ou nota de 1 ou 2 estrelas. O técnico recebe só o da OS dele.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || p(q, "financeiro", "fluxoCaixa") },
-  { id: "WHATSAPP_ALARME", rotulo: "Conversa do WhatsApp em alarme", dica: "Cliente sem resposta, ou conversa sem OS, além do tempo da empresa (contado só no horário comercial). Vai para quem atende a conversa; sem dono, para quem atende o WhatsApp.", podeReceber: (q) => escritorio(q) && p(q, "atendimento", "atender") },
+  { id: "WHATSAPP_ALARME", rotulo: "Conversa do WhatsApp em alarme", dica: "Cliente sem resposta, ou conversa sem OS, além do tempo da empresa (contado só no horário comercial). Vai para o atendente da conversa; sem atendente, para quem atende o WhatsApp.", podeReceber: (q) => escritorio(q) && p(q, "atendimento", "atender") },
   { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do portal", dica: "O cliente abriu um chamado pelo Portal do Cliente.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento aprovado ou recusado", dica: "O cliente respondeu um orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
   { id: "PEDIDO_CLIENTE", rotulo: "Pedido do cliente recebido pelo portal", dica: "O comprador do cliente anexou o pedido de compra no portal. Confira e confirme (ou recuse) para liberar o faturamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   // A34: a ocorrência que esta pessoa trata (aberta, escalonada para ela ou parada na etapa além do lembrete)
-  { id: "OCORRENCIA", rotulo: "Ocorrências a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
+  { id: "OCORRENCIA", rotulo: "Pendências técnicas a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
   { id: "ESTOQUE_NEGATIVO", rotulo: "Saldo negativo por uso em campo", dica: "O material lançado em campo deixou um produto com saldo negativo.", podeReceber: (q) => escritorio(q) && p(q, "estoque", "visualizar") },
 ];
 
@@ -250,6 +250,11 @@ export function msgSolicitacaoPortal(a: { osId: string; osNumero: string; client
   return { titulo: `Chamado novo do portal: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.descricao, 100)), url: urlOs(a.osId), tag: `os-${a.osId}`, acao: "Abrir" };
 }
 
+/** Parte 16: o cliente respondeu no portal, na comunicação externa da OS (mesmo público do chamado novo do portal) */
+export function msgRespostaPortal(a: { osId: string; osNumero: string; cliente?: string | null; texto?: string | null }): MensagemPush {
+  return { titulo: `Resposta do cliente no portal: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.texto, 100)), url: `${urlOs(a.osId)}?aba=comentarios`, tag: `os-${a.osId}-portal`, acao: "Abrir" };
+}
+
 /** ATENDIMENTO WHATSAPP (PR 5): a conversa passou do tempo da empresa sem resposta, ou sem virar OS */
 export function msgAlarmeWhatsapp(a: { conversaId: string; tipo: "SEM_RESPOSTA" | "SEM_OS"; titulo: string; minutos: number }): MensagemPush {
   const tempo = a.minutos < 60 ? `${a.minutos} min` : a.minutos % 60 ? `${Math.floor(a.minutos / 60)} h ${a.minutos % 60} min` : `${a.minutos / 60} h`;
@@ -274,7 +279,7 @@ export function msgImpedimento(a: { osNumero: string; tecnico?: string | null; m
 
 /** A34: a ocorrência aberta, escalonada ou parada na etapa (o porquê vem em `motivo`) */
 export function msgOcorrencia(a: { id: string; motivo: string; tipo: string; titulo: string; cliente?: string | null }): MensagemPush {
-  return { titulo: `${curto(a.motivo, 50)}: ${curto(a.tipo, 40)}`, corpo: juntar(a.titulo, a.cliente), url: `/ocorrencias?id=${encodeURIComponent(a.id)}`, tag: `ocorrencia-${a.id}`, acao: "Ver a ocorrência" };
+  return { titulo: `${curto(a.motivo, 50)}: ${curto(a.tipo, 40)}`, corpo: juntar(a.titulo, a.cliente), url: `/ocorrencias?id=${encodeURIComponent(a.id)}`, tag: `ocorrencia-${a.id}`, acao: "Ver a pendência" };
 }
 
 export function msgEstoqueNegativo(a: { produto: string; saldo: number; unidade?: string | null; osNumero?: string | null }): MensagemPush {

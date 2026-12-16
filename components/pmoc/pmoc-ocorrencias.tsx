@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertOctagon, CheckCircle2, ClipboardPlus, FilePlus2, FileText, History, Loader2, Paperclip, Pencil, Plus, RotateCcw, Search, Trash2, Undo2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
@@ -298,6 +299,7 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
   const router = useRouter();
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [agendarPara, setAgendarPara] = useState("");
+  const horaPadrao = useHoraPadraoAgenda();
   const [horaRuim, setHoraRuim] = useState<string | null>(null);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
   const [erro, setErro] = useState("");
@@ -329,7 +331,7 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro(""); } }} erro={faltaExecutor} />
         </FormField>
         <FormField label="Agendar para" dica="Opcional. Data e hora da primeira atividade.">
-          <InputDataHora aria-label="Agendar para" value={agendarPara} onChange={setAgendarPara}
+          <InputDataHora aria-label="Agendar para" value={agendarPara} onChange={setAgendarPara} horaPadrao={horaPadrao}
             onProblema={(p) => { setHoraRuim(p); if (!p) setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
         </FormField>
         <Erro texto={erro} />

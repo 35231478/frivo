@@ -7,10 +7,11 @@ import type { Ator, Registro } from "@/lib/cadastros/especificos";
 import {
   CADASTROS, ehEntidadeCadastro, lerFiltroAtivo, type AcaoCadastro, type DefCadastro, type EntidadeCadastro, type FiltroAtivo,
 } from "@/lib/cadastros/registro";
-import { criarCadastro, editarCadastro, impactoCadastro, listarCadastro, listarCadastroPaginado, obterBruto, obterCadastro, sugestoesCadastro } from "@/lib/cadastros/servidor";
+import { criarCadastro, editarCadastro, excluirCadastro, impactoCadastro, listarCadastro, listarCadastroPaginado, obterBruto, obterCadastro, sugestoesCadastro } from "@/lib/cadastros/servidor";
 import { paramsDe, pediuPaginacao } from "@/lib/listagem";
 import { MSG_MODULO_DESLIGADO, moduloDaPermissao, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 
 /**
  * Handlers HTTP dos cadastros padronizados. Os mesmos atendem:
@@ -105,7 +106,8 @@ export function rotasColecao(fixa?: EntidadeCadastro, opts: { ativoPadrao?: Filt
       if ("resposta" in g) return g.resposta;
       const corpo = await lerCorpo(req);
       if (!corpo) return json({ erro: "Dados inválidos." }, 400);
-      const r = await criarCadastro(def, atorDe(g.sessao, req), corpo);
+      const ator = atorDe(g.sessao, req);
+      const r = await comCorrecaoDaEmpresa(ator.empresaId, () => criarCadastro(def, ator, corpo));
       return r.ok ? json(r.item, 201) : recusa(r);
     },
   };
@@ -143,7 +145,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
       }
     }
     if (temCampos) {
-      const r = await editarCadastro(def, ator, id, campos);
+      const r = await comCorrecaoDaEmpresa(ator.empresaId, () => editarCadastro(def, ator, id, campos));
       if (!r.ok) return recusa(r);
     }
     // Ativo: a MESMA regra das ações em massa (com as travas do cadastro)
@@ -172,6 +174,20 @@ export function rotasItem(fixa?: EntidadeCadastro) {
       if ("resposta" in g) return g.resposta;
       const r = await definirAtivoCadastro(def.entidade, id, false, ctxDe(atorDe(g.sessao)));
       return r.ok ? json({ ok: true, detalhe: r.detalhe }) : json({ erro: r.motivo }, statusHttp(r));
+    },
+  };
+}
+
+/** Excluir de vez (só cadastros `excluivel`, e só sem uso): exige a mesma permissão de inativar. */
+export function rotaExcluir(fixa?: EntidadeCadastro) {
+  return {
+    async POST(_req: NextRequest, ctx: Ctx) {
+      const { def, id } = await resolver(ctx, fixa);
+      if (!def || !id) return naoExiste();
+      const g = await exigirCadastro(def, "inativar");
+      if ("resposta" in g) return g.resposta;
+      const r = await excluirCadastro(def.entidade, id, g.sessao.user.empresaId);
+      return r.ok ? json({ ok: true }) : json({ erro: r.erro }, r.status);
     },
   };
 }

@@ -6,6 +6,7 @@ import { descricaoDosEquipamentos } from "@/lib/orcamentos/pendencia";
 import { sugestoesDaOsDeOrigem } from "@/lib/orcamentos/sugestoes-os-server";
 import { orcamentoDasOcorrencias } from "@/lib/ocorrencias/orcamento-server";
 import type { TipoOcorrencia } from "@/lib/ocorrencias/regras";
+import { responsaveisTecnicos } from "@/lib/rt/responsaveis-server";
 
 /**
  * Tudo o que o construtor de orçamento (components/forms/orcamento-form.tsx) precisa para abrir em
@@ -46,11 +47,8 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
           select: { id: true, numero: true, descricao: true, status: true, clienteId: true, ...contextoOsSelect },
         })
       : Promise.resolve(null),
-    prisma.tecnico.findMany({
-      where: { empresaId, ativo: true, tipo: "RESPONSAVEL_TECNICO" },
-      select: { id: true, nome: true, crea: true },
-      orderBy: { nome: "asc" },
-    }),
+    // A lista de responsáveis técnicos da empresa (o principal na frente; ele já vem escolhido: padroes-server)
+    responsaveisTecnicos(empresaId),
     prisma.termoReferenciaTemplate.findMany({
       where: { empresaId, ativo: true },
       select: { id: true, nome: true, conteudo: true },

@@ -207,7 +207,8 @@ describe("N6: desfazer o próprio cadastro de equipamento", () => {
     expect(conf).toHaveBeenCalledTimes(1);
     expect((conf.mock.calls[0][0] as any).mensagem).toContain("O equipamento sai desta OS.");
     await esperarAte(async () => (await banco.fila()).some((o) => o.tipo === "desfazerCadastroEquipamento"), "na fila");
-    expect((await banco.fila()).map((o) => [o.tipo, "dados" in o ? o.dados : null])).toEqual([["desfazerCadastroEquipamento", { equipamentoId: E }]]);
+    // (sem a "visualizada" da 1ª abertura da OS: parte 14, teste próprio em app-tecnico-ui)
+    expect((await banco.fila()).filter((o) => o.tipo !== "visualizada").map((o) => [o.tipo, "dados" in o ? o.dados : null])).toEqual([["desfazerCadastroEquipamento", { equipamentoId: E }]]);
     expect(avisos.toast).toHaveBeenCalledWith(MSG_DESFEITO_SERVIDOR);
     // Volta à OS, e o equipamento já não está nela
     await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") !== "equipamento", "voltou à OS");

@@ -5,6 +5,7 @@ import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDoToken } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
+import { idiomaDoEndereco } from "@/lib/relatorio-os/idioma";
 import { metadataImpressaoRelatorio } from "@/lib/impressao/titulo-arquivo-server";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +15,9 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 }
 
 /** PDF/impressão do link público = VERSÃO DO CLIENTE. */
-export default async function ImprimirRelatorioOsPage({ params }: { params: Promise<{ token: string }> }) {
+export default async function ImprimirRelatorioOsPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Promise<{ idioma?: string | string[] }> }) {
   const { token } = await params;
+  const idioma = idiomaDoEndereco((await searchParams)?.idioma);
   // As fotos vêm pela rota de foto do link, já no tamanho de impressão (não dentro do HTML)
   const r = await relatorioPorToken(token, { fotos: "referencia" });
   if (!r) notFound();
@@ -30,7 +32,7 @@ export default async function ImprimirRelatorioOsPage({ params }: { params: Prom
       `}</style>
       <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <RelatorioOsDocumento dados={dados} config={config} versao="cliente" executadoPor={executadoPor} />
+          <RelatorioOsDocumento dados={dados} config={config} versao="cliente" executadoPor={executadoPor} idioma={idioma} />
         </div>
         <AutoPrint />
       </div>

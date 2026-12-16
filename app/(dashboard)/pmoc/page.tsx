@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileBadge, Plus, Pencil, MapPin } from "lucide-react";
+import { Pencil, MapPin } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
@@ -9,7 +9,7 @@ import { contarCobertos, dataBR, lerFiltrosPmoc, mensagemListaVazia, wherePmoc, 
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { PmocCopiarBotao } from "@/components/pmoc/pmoc-copiar-botao";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
-import { PmocConfigBotao } from "@/components/pmoc/pmoc-config-botao";
+import { TopoListaPmoc } from "@/components/pmoc/topo-lista-pmoc";
 import { configPmoc } from "@/lib/pmoc-documento-server";
 import { contarOsPmocAtrasadas, numerosDosPlanos } from "@/lib/pmoc-cumprimento-server";
 import { textoPercentual } from "@/lib/pmoc-cumprimento";
@@ -17,7 +17,7 @@ import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib
 import { ORDEM_PMOC, ORDEM_PADRAO_PMOC } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
 import {
-  BuscaUrl, ConteudoUrl, FiltroCheckUrl, FiltroSelectUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl,
+  ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl,
 } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
@@ -74,39 +74,17 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
 
   return (
     <ListaUrl chave="pmoc" paramBusca="busca" qAtual={f.busca}>
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><FileBadge className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-          <h1 className="page-title flex items-center gap-1.5">PMOC <Dica texto={AJUDA} rotulo="PMOC" lado="direita" /></h1>
-          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-          {podeEditar && <PmocConfigBotao />}
-          {podeCriar && (
-            <Link href="/pmoc/novo" data-novo-pmoc
-              className="basis-full sm:basis-auto inline-flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm">
-              <Plus className="w-4 h-4" aria-hidden /> Novo PMOC
-            </Link>
-          )}
-        </div>
-      </div>
+    <div className="space-y-3">
+      <TopoListaPmoc
+        total={total} podeCriar={podeCriar} podeEditar={podeEditar}
+        ajuda={<Dica texto={AJUDA} rotulo="PMOC" lado="direita" />}
+        status={[
+          ...Object.entries(LABELS_STATUS_PMOC).map(([value, label]) => ({ value, label })),
+          { value: "VENCENDO", label: `Vencendo em até ${diasAviso} dias` },
+        ]}
+      />
 
       <div className="card overflow-hidden">
-        {/* Busca ao vivo + filtros (mudam a URL; o servidor devolve a página nova) */}
-        <div className="p-4 border-b border-surface-border flex flex-wrap items-center gap-2 bg-surface-alt/40">
-          <div className="flex-1 min-w-[220px]">
-            <BuscaUrl lista="pmoc" placeholder="Pesquisar por nome, cliente ou local" rotulo="Pesquisar PMOC" />
-          </div>
-          <FiltroSelectUrl param="status" vazio="Todos os status" rotulo="Filtrar por status"
-            opcoes={[
-              ...Object.entries(LABELS_STATUS_PMOC).map(([value, label]) => ({ value, label })),
-              { value: "VENCENDO", label: `Vencendo em até ${diasAviso} dias` },
-            ]} />
-          <FiltroCheckUrl param="atrasadas" rotulo="Só com OS atrasadas" />
-          <FiltroCheckUrl param="inativos" rotulo="Mostrar inativos" />
-        </div>
-
         <ConteudoUrl>
         {pmocs.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>

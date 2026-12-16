@@ -538,16 +538,21 @@ export function dentroDaCompetencia(competencia: string): [{ gte: Date; lt: Date
   return [{ gte: inicioDaCompetenciaBR(competencia), ...ateOFimDaCompetencia(competencia) }, { equals: inicioDaCompetencia(competencia) }];
 }
 
-export interface ComissaoDaPessoa { usuarioId: string; nome: string; tecnicoId: string | null; valor: number }
+/** `chave`: o login ou, para o colaborador sem login (QA-59), "t:" + o colaborador. `usuarioId` vazio = sem login. */
+export interface ComissaoDaPessoa { chave: string; usuarioId: string | null; nome: string; tecnicoId: string | null; valor: number }
+
+/** A chave da pessoa nos movimentos do mês: o login; sem login, o colaborador (QA-59); sem nenhum dos dois, nada */
+export const chaveDaPessoa = (m: { usuarioId: string | null; tecnicoId: string | null }) => m.usuarioId ?? (m.tecnicoId ? `t:${m.tecnicoId}` : null);
 
 /** Soma os movimentos em aberto por pessoa. Pessoa com saldo negativo (só estorno) não entra: o saldo fica para o mês seguinte. */
 export function comissoesPorPessoa(movs: readonly { usuarioId: string | null; nome: string; tecnicoId: string | null; valor: number }[]): ComissaoDaPessoa[] {
   const por = new Map<string, ComissaoDaPessoa>();
   for (const m of movs) {
-    if (!m.usuarioId) continue;
-    const a = por.get(m.usuarioId) ?? { usuarioId: m.usuarioId, nome: m.nome, tecnicoId: m.tecnicoId, valor: 0 };
+    const chave = chaveDaPessoa(m);
+    if (!chave) continue;
+    const a = por.get(chave) ?? { chave, usuarioId: m.usuarioId, nome: m.nome, tecnicoId: m.tecnicoId, valor: 0 };
     a.valor = round2(a.valor + num(m.valor));
-    por.set(m.usuarioId, a);
+    por.set(chave, a);
   }
   return [...por.values()].filter((p) => p.valor > 0).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }

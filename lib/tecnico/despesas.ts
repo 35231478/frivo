@@ -5,7 +5,8 @@
  * `clientId` gerado no aparelho faz a reenviada não duplicar). O escritório decide em Financeiro › Despesas de campo:
  *  - APROVAR "do próprio bolso": gera a conta a pagar de REEMBOLSO ao colaborador (favorecido = o colaborador), na
  *    categoria financeira ligada à categoria da despesa;
- *  - APROVAR "pela empresa" (cartão ou dinheiro da empresa): só registra — o custo fica na OS;
+ *  - APROVAR "pela empresa" (cartão ou dinheiro da empresa): nasce a conta a pagar JÁ PAGA na conta ou no cartão que
+ *    pagou, ligada à despesa (o custo da OS e a conta são o mesmo registro; lib/financeiro/despesa-campo-conta);
  *  - RECUSAR: com o motivo, obrigatório (o colaborador vê no app). P-23: o colaborador corrige e reenvia pelo app; a
  *    despesa volta a "a decidir" e a recusa anterior fica no histórico.
  * O técnico vê só as despesas DELE (nunca custo da OS).
@@ -30,6 +31,37 @@ export const PAGAMENTOS = { PROPRIO: "Do meu bolso", EMPRESA: "Cartão ou dinhei
 export type Pagamento = keyof typeof PAGAMENTOS;
 /** O mesmo, como o escritório lê */
 export const PAGAMENTO_ESCRITORIO: Record<Pagamento, string> = { PROPRIO: "Do bolso do colaborador", EMPRESA: "Pago pela empresa" };
+
+/** Paga pela empresa: com o dinheiro (caixa) ou com o cartão dela — o que o técnico marca no app */
+export const MEIOS_DESPESA = ["DINHEIRO", "CARTAO"] as const;
+export type MeioDespesa = (typeof MEIOS_DESPESA)[number];
+
+/**
+ * As três escolhas do app (decisão do dono do produto): "Paguei com dinheiro da empresa / cartão da empresa / meu
+ * dinheiro". O app continua simples: a conta ou o cartão exato o escritório confirma na aprovação.
+ */
+export const FORMAS_PAGAMENTO_APP = [
+  { id: "EMPRESA_DINHEIRO", pagamento: "EMPRESA", meio: "DINHEIRO", nome: "Paguei com dinheiro da empresa", dica: "O dinheiro do caixa." },
+  { id: "EMPRESA_CARTAO", pagamento: "EMPRESA", meio: "CARTAO", nome: "Paguei com cartão da empresa", dica: "Entra na fatura do cartão." },
+  { id: "PROPRIO", pagamento: "PROPRIO", meio: null, nome: "Paguei com meu dinheiro", dica: "A empresa te reembolsa." },
+] as const satisfies readonly { id: string; pagamento: Pagamento; meio: MeioDespesa | null; nome: string; dica: string }[];
+export type FormaPagamentoApp = (typeof FORMAS_PAGAMENTO_APP)[number]["id"];
+
+/** A escolha do app que a despesa gravada representa (paga pela empresa sem o meio, de antes: nenhuma — o técnico escolhe de novo) */
+export function formaDaDespesa(pagamento: Pagamento | null | undefined, meio: MeioDespesa | null | undefined): FormaPagamentoApp | null {
+  if (pagamento === "PROPRIO") return "PROPRIO";
+  if (pagamento === "EMPRESA" && meio) return meio === "CARTAO" ? "EMPRESA_CARTAO" : "EMPRESA_DINHEIRO";
+  return null;
+}
+
+/** O meio só vale para a paga pela empresa (do bolso, nunca grava meio) */
+export const meioGravado = (pagamento: Pagamento, meio: MeioDespesa | null | undefined): MeioDespesa | null => (pagamento === "EMPRESA" ? meio ?? null : null);
+
+/** Como o pagamento se lê na trilha e no app: "Do meu bolso", "Dinheiro da empresa", "Cartão da empresa" (sem o meio: o texto de antes) */
+export function rotuloPagamento(pagamento: Pagamento, meio?: MeioDespesa | null): string {
+  if (pagamento === "PROPRIO") return PAGAMENTOS.PROPRIO;
+  return meio === "CARTAO" ? "Cartão da empresa" : meio === "DINHEIRO" ? "Dinheiro da empresa" : PAGAMENTOS.EMPRESA;
+}
 
 export type StatusDespesa = "PENDENTE" | "APROVADA" | "RECUSADA";
 /** O que o colaborador lê no app (aprovada do bolso e já paga = reembolsada) */
@@ -60,6 +92,8 @@ const camposDespesa = {
   /** O dia da despesa (Brasília), "AAAA-MM-DD" */
   data: z.string().regex(DIA, "Data inválida."),
   pagamento: z.enum(["PROPRIO", "EMPRESA"], { errorMap: () => ({ message: "Diga como foi paga." }) }),
+  /** Paga pela empresa: dinheiro ou cartão (o app de antes não manda: o escritório escolhe a conta na aprovação) */
+  meio: z.enum(MEIOS_DESPESA).optional(),
   descricao: z.string().trim().max(DESCRICAO_MAX).optional(),
   foto: z.string().min(30, "Tire a foto do cupom.").startsWith("data:image/", "Tire a foto do cupom."),
 };
@@ -79,20 +113,54 @@ export type EdicaoDespesa = z.infer<typeof despesaEdicaoSchema>;
 /** D7 — EXCLUIR a despesa enquanto o escritório não decidiu (pelo clientId do aparelho) */
 export const despesaExclusaoSchema = z.object({ clientId: camposDespesa.clientId }).strict();
 
+/* ───────── O escritório lança a despesa pela OS (aba Despesas, "Adicionar despesa", como no Field) ───────── */
+
+/**
+ * Os campos do Field (Atividade, Tipo, Colaborador, Valor, Observação e Comprovante) mais o dia e quem pagou, que o
+ * financeiro precisa. A despesa entra "a aprovar" e segue o MESMO caminho da despesa do app: é a aprovação em
+ * Despesas de campo que gera o reembolso (do bolso) ou a conta a pagar já paga (paga pela empresa).
+ */
+export const despesaEscritorioSchema = z.object({
+  atividadeId: z.string({ required_error: "Escolha a atividade." }).min(1, "Escolha a atividade."),
+  tecnicoId: z.string({ required_error: "Escolha o colaborador." }).min(1, "Escolha o colaborador."),
+  categoria: camposDespesa.categoria, valor: camposDespesa.valor, data: camposDespesa.data, pagamento: camposDespesa.pagamento,
+  /** "Quem pagou: Empresa" — a conta ou o cartão que pagou (vira a sugerida na aprovação) */
+  contaBancariaId: z.string().min(1).max(64).optional(),
+  descricao: camposDespesa.descricao, foto: fotoOpcional,
+}).strict().refine(outrosDescrita, MSG_OUTROS);
+export type DadosDespesaEscritorio = z.infer<typeof despesaEscritorioSchema>;
+
+/** O escritório lança o atrasado (o app para em DIAS_MAX_ATRAS), mas não o futuro nem um dia de mais de um ano atrás (erro de digitação). */
+export const DIAS_MAX_ATRAS_ESCRITORIO = 366;
+export function dataDespesaEscritorioValida(dia: string, hoje: string): string | null {
+  if (!DIA.test(dia) || Number.isNaN(Date.parse(`${dia}T12:00:00Z`))) return "Data inválida.";
+  if (dia > hoje) return "A data não pode ser no futuro.";
+  const dias = Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${dia}T12:00:00Z`)) / 86_400_000);
+  if (dias > DIAS_MAX_ATRAS_ESCRITORIO) return "A data passa de um ano atrás: confira o dia.";
+  return null;
+}
+
+/** A despesa lançada pelo escritório leva este começo no identificador (o do app é gerado no aparelho). */
+export const PREFIXO_DESPESA_ESCRITORIO = "escritorio:";
+export const lancadaPeloEscritorio = (clientId: string) => clientId.startsWith(PREFIXO_DESPESA_ESCRITORIO);
+/** O colaborador vê no app a despesa que o escritório lançou por ele, mas quem corrige é o escritório. */
+export const MSG_DESPESA_DO_ESCRITORIO = "Esta despesa foi lançada pelo escritório: quem corrige é o escritório.";
+
 export const MSG_DESPESA_DECIDIDA_CORRIGIR = "O escritório já decidiu esta despesa: não dá mais para corrigir nem excluir.";
 export const MSG_DESPESA_EXCLUIDA = "Esta despesa foi excluída.";
 export const MSG_DESPESA_DE_OUTRO = "Só quem lançou corrige ou exclui a despesa.";
 
 const moeda = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const diaBR = (dia: string) => dia.split("-").reverse().join("/");
-type CamposComparados = { categoria: CategoriaDespesa; valor: number; data: string; pagamento: Pagamento; descricao: string | null };
+type CamposComparados = { categoria: CategoriaDespesa; valor: number; data: string; pagamento: Pagamento; meio?: MeioDespesa | null; descricao: string | null };
 /** D7 — a trilha da correção: o que mudou, "campo: antes → depois" (a foto, só "trocada"). Nada mudou = []. */
 export function mudancasDaDespesa(antes: CamposComparados, depois: CamposComparados, fotoTrocada = false): string[] {
   const m: string[] = [];
   if (antes.categoria !== depois.categoria) m.push(`Tipo: ${NOME_CATEGORIA[antes.categoria] ?? antes.categoria} → ${NOME_CATEGORIA[depois.categoria] ?? depois.categoria}`);
   if (Math.round(antes.valor * 100) !== Math.round(depois.valor * 100)) m.push(`Valor: ${moeda(antes.valor)} → ${moeda(depois.valor)}`);
   if (antes.data !== depois.data) m.push(`Dia: ${diaBR(antes.data)} → ${diaBR(depois.data)}`);
-  if (antes.pagamento !== depois.pagamento) m.push(`Pagamento: ${PAGAMENTOS[antes.pagamento]} → ${PAGAMENTOS[depois.pagamento]}`);
+  const pa = rotuloPagamento(antes.pagamento, antes.meio), pd = rotuloPagamento(depois.pagamento, depois.meio);
+  if (pa !== pd) m.push(`Pagamento: ${pa} → ${pd}`);
   const da = (antes.descricao ?? "").trim(), dd = (depois.descricao ?? "").trim();
   if (da !== dd) m.push(`Descrição: ${da ? `“${da}”` : "(sem)"} → ${dd ? `“${dd}”` : "(sem)"}`);
   if (fotoTrocada) m.push("Foto do cupom trocada");
@@ -100,15 +168,15 @@ export function mudancasDaDespesa(antes: CamposComparados, depois: CamposCompara
 }
 /** D7 — o que a despesa excluída era (fica na trilha) */
 export function resumoDaDespesa(d: CamposComparados): string {
-  return [NOME_CATEGORIA[d.categoria] ?? d.categoria, moeda(d.valor), diaBR(d.data), PAGAMENTOS[d.pagamento], (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ");
+  return [NOME_CATEGORIA[d.categoria] ?? d.categoria, moeda(d.valor), diaBR(d.data), rotuloPagamento(d.pagamento, d.meio), (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ");
 }
 /**
  * D7 — o técnico ainda pode corrigir/excluir? Só a dele que o escritório não decidiu (e que não deu erro ao enviar).
  * N2 (decisão do Edione): com "lançar despesas" desligado na empresa, a lista fica só para leitura — nem corrigir nem
  * excluir (`lancamentoLigado` = config.lancarDespesas; o servidor recusa igual, MSG_DESPESAS_DESLIGADAS_CORRIGIR).
  */
-export const podeCorrigirDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio">, lancamentoLigado = true) =>
-  lancamentoLigado && d.situacao === "PENDENTE" && !d.erroEnvio;
+export const podeCorrigirDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio" | "doEscritorio">, lancamentoLigado = true) =>
+  lancamentoLigado && d.situacao === "PENDENTE" && !d.erroEnvio && !d.doEscritorio;
 
 /* ───────── P-23 (varredura g4-23): corrigir e reenviar a despesa RECUSADA ───────── */
 
@@ -119,8 +187,8 @@ export const MSG_REENVIO_SEM_MUDANCA = "Corrija a despesa antes de reenviar.";
  * P-23 — o técnico pode corrigir e reenviar? Só a dele que o escritório RECUSOU (e que não ficou com um envio ou uma
  * correção parada na fila). Com "lançar despesas" desligado, não (a lista fica só para leitura, como na correção).
  */
-export const podeReenviarDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio" | "erroCorrecao">, lancamentoLigado = true) =>
-  lancamentoLigado && d.situacao === "RECUSADA" && !d.erroEnvio && !d.erroCorrecao;
+export const podeReenviarDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio" | "erroCorrecao" | "doEscritorio">, lancamentoLigado = true) =>
+  lancamentoLigado && d.situacao === "RECUSADA" && !d.erroEnvio && !d.erroCorrecao && !d.doEscritorio;
 /**
  * P-23 — a trilha do reenvio (vai para o histórico da despesa, a mesma "correção" que o escritório já lê): a recusa
  * anterior (quem, quando e o motivo, que assim não se perde) e o que mudou.
@@ -163,6 +231,10 @@ export const aprovacaoSchema = z.object({
   /** Troca a categoria financeira só nesta aprovação (vale para a conta própria; o grupo usa a de todas) */
   categoriaId: z.string().min(1).max(64).optional(),
   antecipar: antecipacaoSchema.optional(),
+  /** Paga pela empresa: a conta ou o cartão que pagou (sem: a sugerida — a gravada, a única do meio ou a única da empresa) */
+  contaBancariaId: z.string().min(1).max(64).optional(),
+  /** Paga pela empresa: o centro de custo da conta já paga (sem: o da política; null: nenhum) */
+  centroCustoId: z.string().min(1).max(64).nullable().optional(),
 }).strict();
 
 /** A categoria financeira ligada a cada categoria da despesa (o que a empresa configurou). */
@@ -178,29 +250,52 @@ export function lerMapa(json: unknown): MapaCategorias {
 }
 
 /**
- * A categoria financeira do reembolso: a escolhida na aprovação; senão a do mapa; senão a de MESMO NOME (sem
- * diferença de maiúsculas/acentos) entre as ativas; senão null (o servidor cria a de mesmo nome).
+ * A categoria financeira do reembolso: a escolhida na aprovação; senão a do mapa; senão a categoria padrão "Despesa de
+ * campo" (P2 do contas a pagar); senão a de MESMO NOME (sem diferença de maiúsculas/acentos) entre as ativas; senão
+ * null (o servidor cria a de mesmo nome).
  */
 export function categoriaFinanceiraDe(
-  categoria: CategoriaDespesa, op: { escolhida?: string | null; mapa: MapaCategorias; ativas: { id: string; nome: string }[] },
+  categoria: CategoriaDespesa, op: { escolhida?: string | null; mapa: MapaCategorias; ativas: { id: string; nome: string }[]; padrao?: string | null },
 ): string | null {
   const existe = (id?: string | null) => !!id && op.ativas.some((c) => c.id === id);
   if (existe(op.escolhida)) return op.escolhida!;
   if (existe(op.mapa[categoria])) return op.mapa[categoria]!;
+  // P2 do contas a pagar: depois do mapa de Configurações, a categoria padrão "Despesa de campo"
+  if (existe(op.padrao)) return op.padrao!;
   const alvo = normal(NOME_CATEGORIA[categoria]);
   return op.ativas.find((c) => normal(c.nome) === alvo)?.id ?? null;
 }
 const normal = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("pt-BR").trim();
 
-/** A descrição da conta a pagar de reembolso */
+/** "OS-1261" → "1261" (o "OS nº" já vem na frase) */
+export const numeroDaOs = (n: string) => n.trim().replace(/^OS\s*(?:n[º°]\s*)?[-–]?\s*/i, "") || n.trim();
+
+/**
+ * A descrição da conta a pagar de reembolso (decisão do dono do produto): "Reembolso – OS nº 1261", e depois o que é, o dia
+ * e o detalhe. Sem OS: "Reembolso – despesa de campo".
+ */
 export function descricaoReembolso(d: { categoria: CategoriaDespesa; data: string; osNumero?: string | null; descricao?: string | null }): string {
   const [a, m, dd] = d.data.split("-");
-  return [`Reembolso de despesa de campo: ${NOME_CATEGORIA[d.categoria]}`, `${dd}/${m}/${a}`, d.osNumero, (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ").slice(0, 300);
+  const titulo = d.osNumero?.trim() ? `Reembolso – OS nº ${numeroDaOs(d.osNumero)}` : "Reembolso – despesa de campo";
+  return [titulo, NOME_CATEGORIA[d.categoria], `${dd}/${m}/${a}`, (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ").slice(0, 300);
+}
+
+/**
+ * A descrição da conta que junta vários reembolsos do colaborador: "Reembolso – OS nº 1261, 1270 — Ana Lima (2 despesas)".
+ * As OS aparecem uma vez cada, na ordem; passando de 5, "e mais N". Sem nenhuma OS: "Reembolso – despesas de campo — …".
+ */
+export function descricaoReembolsoGrupo(nome: string, osNumeros: (string | null | undefined)[], quantas: number): string {
+  const os = [...new Set(osNumeros.filter((n): n is string => !!n?.trim()).map(numeroDaOs))];
+  const lista = os.length > 5 ? `${os.slice(0, 5).join(", ")} e mais ${os.length - 5}` : os.join(", ");
+  const titulo = os.length ? `Reembolso – OS nº ${lista}` : "Reembolso – despesas de campo";
+  return `${titulo} — ${nome} (${quantas} ${quantas === 1 ? "despesa" : "despesas"})`.slice(0, 300);
 }
 
 /** Uma despesa como o app mostra (só as do próprio colaborador) */
 export interface DespesaTela {
   id: string | null; clientId: string; categoria: CategoriaDespesa; valor: number; data: string; pagamento: Pagamento;
+  /** Paga pela empresa: dinheiro ou cartão (null: do bolso, ou de antes da escolha) */
+  meio?: MeioDespesa | null;
   descricao: string | null; osNumero: string | null; situacao: SituacaoDespesa; motivoRecusa: string | null;
   /** Gravada no aparelho, ainda não enviada (a foto é a local) */
   pendente?: boolean; fotoLocal?: string;
@@ -216,6 +311,8 @@ export interface DespesaTela {
   erroCorrecao?: string | null;
   /** REEMBOLSO — "Reembolso previsto para 05/04 (com o salário)" / "… antecipado para …" / "Reembolsado em …" */
   previsao?: string | null;
+  /** Lançada pelo escritório (aba Despesas da OS): o colaborador vê, mas não corrige nem exclui */
+  doEscritorio?: boolean;
 }
 
 /** Resumo do topo da tela do escritório: o que espera decisão e quanto disso é reembolso */

@@ -431,7 +431,7 @@ describe("seleção de linhas + painel de totais", () => {
     await clicar($("[data-tabela] [data-selecao-linha=nC]"));   // processando 70
     await clicar($("[data-cartoes] [data-selecao-linha=nD]"));  // rejeitada 300 (pelo cartão)
     expect(painel().getAttribute("data-modo")).toBe("selecao");
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 3 notas selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total das 3 notas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 180,00"); // total emitido: só a autorizada
     expect([valor("transmissao"), qtd("transmissao")]).toEqual(["R$ 70,00", "1 nota"]);
     expect([valor("emitidas"), qtd("emitidas")]).toEqual(["R$ 180,00", "1 nota"]);
@@ -444,7 +444,7 @@ describe("seleção de linhas + painel de totais", () => {
     expect($("[data-tabela] tr[data-linha=nB]")!.hasAttribute("data-selecionada")).toBe(false);
 
     await clicar($("[data-tabela] [data-selecao-linha=nA]"));
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 notas selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total das 2 notas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 0,00");
     await clicar($("[data-tabela] [data-selecao-linha=nC]"));
     await clicar($("[data-tabela] [data-selecao-linha=nD]"));

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -13,8 +14,6 @@ import { aliviarFotos } from "@/lib/imagem-cliente";
 import { AvisoSerieDuplicada } from "@/components/equipamentos/aviso-serie-duplicada";
 import { Bloco, Opcionais } from "@/components/ui/bloco-cadastro";
 import { MapaEndereco } from "@/components/ui/mapa-endereco";
-import { EquipamentoQrSection } from "@/components/forms/equipamento-qr-section";
-import { useModulos } from "@/components/providers/modulos-provider";
 import { TipoBadge, TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { StatusSelo } from "@/components/equipamentos/selos";
 import { SelectCadastroRapido, type CampoRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
@@ -22,7 +21,7 @@ import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import Link from "next/link";
 import { LABELS_TIPO_EQUIPAMENTO, cn, comparaNatural, formatarData } from "@/lib/utils";
 import { opcoesTipoEquipamento, PREFIXO_TIPO_CUSTOM, type TipoEquipamentoCadastro } from "@/lib/cadastros/tipos-equipamento";
-import { Thermometer, ImageIcon, MapPin, Cog, QrCode, History, CheckCircle2, ClipboardList, ChevronLeft, ExternalLink, Camera, Sparkles, ChevronDown, Circle } from "lucide-react";
+import { Thermometer, ImageIcon, MapPin, Cog, History, CheckCircle2, ClipboardList, ChevronLeft, ExternalLink, Camera, Sparkles, ChevronDown, Circle } from "lucide-react";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
@@ -67,10 +66,10 @@ function CamposUnidadeExterna({ form, set, daUnidade, proprioId, atual }: {
         </FormField>
         {!ligada && (
           <FormGrid cols={2}>
-            <FormField label="Marca da externa"><Input aria-label="Marca da externa" value={form.externaMarca} onChange={(e) => set("externaMarca", e.target.value)} maxLength={80} /></FormField>
+            <FormField label="Marca da externa"><Input aria-label="Marca da externa" caixa="nome" value={form.externaMarca} onChange={(e) => set("externaMarca", e.target.value)} maxLength={80} /></FormField>
             <FormField label="Modelo da externa"><Input aria-label="Modelo da externa" value={form.externaModelo} onChange={(e) => set("externaModelo", e.target.value)} maxLength={120} /></FormField>
             <FormField label="Nº de série da externa"><Input aria-label="Nº de série da externa" value={form.externaNumeroSerie} onChange={(e) => set("externaNumeroSerie", e.target.value)} maxLength={80} /></FormField>
-            <FormField label="Local da externa"><Input aria-label="Local da externa" value={form.externaLocal} onChange={(e) => set("externaLocal", e.target.value)} maxLength={120} placeholder="Ex: Telhado, Fachada" /></FormField>
+            <FormField label="Local da externa"><Input aria-label="Local da externa" caixa="endereco" value={form.externaLocal} onChange={(e) => set("externaLocal", e.target.value)} maxLength={120} placeholder="Ex: Telhado, Fachada" /></FormField>
           </FormGrid>
         )}
       </div>
@@ -121,7 +120,8 @@ function opcoesComValor(base: string[], valor?: string) {
 
 type UnidadeItem = { id: string; nome: string; cidade?: string | null; logradouro?: string | null; numero?: string | null; estado?: string | null; cep?: string | null; clienteId: string };
 
-type Aba = "identificacao" | "localizacao" | "tecnicos" | "qrcode" | "historico";
+/** EQP-01 (09/12): a aba QR Code saiu; ?aba=qrcode antigo vai para a ficha com o "QR Code" aberto (página de edição) */
+type Aba = "identificacao" | "localizacao" | "tecnicos" | "historico";
 
 interface EquipamentoFormProps {
   initialData?: any;
@@ -131,20 +131,19 @@ interface EquipamentoFormProps {
   voltar?: string | null;
 }
 
-const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos", "qrcode", "historico"];
+const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos", "historico"];
 
 export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar }: EquipamentoFormProps) {
   const router = useRouter();
+  const painel = usePainelSobreLista();
   const isEditing = !!initialData;
   // Salvar (e a seta de voltar) leva de volta à origem; sem origem, a ficha na edição e a lista no cadastro.
   // Endereço de fora do sistema (//site, https:, barra invertida) não é aceito (rotaInternaSegura)
   const destino = rotaInternaSegura(voltar) ?? (isEditing ? `/equipamentos/${initialData.id}` : "/equipamentos");
-  const temQr = useModulos().tem("qrcodes");
 
   const abaInicialValida =
     abaInicial && ABAS_VALIDAS.includes(abaInicial as Aba)
-    && (isEditing || (abaInicial !== "qrcode" && abaInicial !== "historico"))
-    && (abaInicial !== "qrcode" || temQr)
+    && (isEditing || abaInicial !== "historico")
       ? (abaInicial as Aba)
       : "identificacao";
   const [aba, setAba] = useState<Aba>(abaInicialValida);
@@ -375,8 +374,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
       const salvo = await res.json().catch(() => ({}));
       toast(isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.");
       if (salvo?.pmoc) toast(salvo.pmoc, "info");
-      router.push(destino);
-      router.refresh();
+      // Dentro do painel sobre a lista, volta à ficha no painel. Aberta por um link direto, a edição recarrega a ficha:
+      // a navegação suave de /editar para a ficha ficaria presa na rota interceptada (o mesmo do cliente)
+      if (isEditing && !painel) window.location.assign(destino);
+      else { router.push(destino); router.refresh(); }
     } catch { setErroGlobal("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
@@ -397,13 +398,11 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
     { id: "identificacao", label: "Identificação", icone: ImageIcon },
     { id: "localizacao", label: "Localização", icone: MapPin },
     { id: "tecnicos", label: "Dados técnicos", icone: Cog },
-    // Campo-ponte: com o módulo QR Codes desligado, a aba inteira some do formulário
-    { id: "qrcode", label: "QR Code", icone: QrCode, oculta: !temQr },
     { id: "historico", label: "Atendimentos", icone: History, oculta: !isEditing },
   ];
 
   // ── NOVO EQUIPAMENTO: página única, em blocos, com a IA em destaque ──
-  // (a edição continua em abas: QR Code e Atendimentos só fazem sentido depois de salvo)
+  // (a edição continua em abas: Atendimentos só faz sentido depois de salvo)
   if (!isEditing) {
     const obrigatorios: [string, boolean][] = [
       ["Tipo", !!form.tipo], ["Marca", !!form.marca.trim()], ["Modelo", !!form.modelo.trim()],
@@ -469,7 +468,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
           </FormField>
           <FormGrid>
             <FormField label="Marca" required>
-              <Input aria-label="Marca" value={form.marca} onChange={(e) => set("marca", e.target.value)} placeholder="Ex: LG, Carrier, Daikin" />
+              <Input aria-label="Marca" caixa="nome" value={form.marca} onChange={(e) => set("marca", e.target.value)} placeholder="Ex: LG, Carrier, Daikin" />
             </FormField>
             <FormField label="Modelo" required>
               <Input aria-label="Modelo" value={form.modelo} onChange={(e) => set("modelo", e.target.value)} placeholder="Como está na etiqueta" />
@@ -509,11 +508,11 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
           <Opcionais rotulo="Ambiente (recomendado)">
             <FormGrid>
               <FormField label="Ambiente / sala" dica="Sala ou ambiente de instalação, exibido na lista de equipamentos e no relatório da OS. Ex.: Recepção, Sala 201, CPD.">
-                <Input aria-label="Ambiente" value={form.localizacao} onChange={(e) => set("localizacao", e.target.value)} placeholder="Ex: Recepção" list="sugestoes-ambiente-novo" />
+                <Input aria-label="Ambiente" caixa="endereco" value={form.localizacao} onChange={(e) => set("localizacao", e.target.value)} placeholder="Ex: Recepção" list="sugestoes-ambiente-novo" />
                 <datalist id="sugestoes-ambiente-novo">{sugestoesLocal.ambientes.map((v) => <option key={v} value={v} />)}</datalist>
               </FormField>
               <FormField label="Setor" dica="Andar, bloco ou área dentro do endereço.">
-                <Input aria-label="Setor" value={form.setor} onChange={(e) => set("setor", e.target.value)} placeholder="Ex: 2º andar" list="sugestoes-setor-novo" />
+                <Input aria-label="Setor" caixa="endereco" value={form.setor} onChange={(e) => set("setor", e.target.value)} placeholder="Ex: 2º andar" list="sugestoes-setor-novo" />
                 <datalist id="sugestoes-setor-novo">{sugestoesLocal.setores.map((v) => <option key={v} value={v} />)}</datalist>
               </FormField>
             </FormGrid>
@@ -805,22 +804,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
             </div>
           )}
 
-          {/* ABA 4 — QR Code */}
-          {aba === "qrcode" && temQr && (
-            isEditing ? (
-              <EquipamentoQrSection
-                equipamentoId={initialData.id}
-                qrInicial={initialData.qrcode ? { id: initialData.qrcode.id, codigo: initialData.qrcode.codigo } : null}
-              />
-            ) : (
-              <div className="text-center py-10 text-ink-muted">
-                <QrCode className="w-10 h-10 mx-auto mb-2 text-ink-subtle" />
-                <p>Salve o equipamento primeiro para gerar ou vincular um QR Code.</p>
-              </div>
-            )
-          )}
-
-          {/* ABA 5 — Histórico */}
+          {/* ABA 4 — Histórico (EQP-01: a aba QR Code saiu; o QR fica no botão "QR Code" da ficha) */}
           {aba === "historico" && isEditing && (
             <div className="space-y-3">
               <Link href={`/equipamentos/${initialData.id}?aba=atendimentos`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700">

@@ -23,7 +23,7 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
-import { Sparkles, RefreshCw, MessageCircle, ClipboardList } from "lucide-react";
+import { Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
@@ -44,6 +44,7 @@ import {
   FormaPagamentoCampo, GARANTIAS_PECAS_SUGERIDAS, GARANTIAS_SERVICO_SUGERIDAS, NaoInclusoCampo, NormasCampo,
 } from "@/components/orcamento/campos-corporativos";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { rotuloRt } from "@/lib/rt/registro";
 
 interface ClienteOpt {
   id: string;
@@ -55,6 +56,8 @@ interface TecnicoOpt {
   id: string;
   nome: string;
   crea?: string | null;
+  formacao?: string | null;
+  ativo?: boolean;
 }
 
 interface TermoTemplateOpt {
@@ -167,6 +170,8 @@ interface OrcamentoFormProps {
   itensDaOs?: ItemSugeridoDaOs[];
   /** A34: as ocorrências escolhidas no painel (mesmo local); ao criar, ficam ligadas ao orçamento */
   ocorrencias?: { ids: string[]; resumo: string };
+  /** Retorno programado: o cliente confirmou a manutenção em Pendências; ao criar, o retorno fica Confirmado */
+  retornoProgramado?: { id: string; rotulo: string };
 }
 
 export interface PadroesOrcamentoForm {
@@ -249,6 +254,7 @@ export function OrcamentoForm({
   nomeInicial,
   itensDaOs,
   ocorrencias,
+  retornoProgramado,
 }: OrcamentoFormProps) {
   const router = useRouter();
 
@@ -607,6 +613,8 @@ export function OrcamentoForm({
       ...(mode === "novo" && conversaWhatsapp ? { conversaWhatsappId: conversaWhatsapp.id } : {}),
       // A34: as ocorrências escolhidas no painel ficam ligadas ao orçamento
       ...(mode === "novo" && ocorrencias?.ids.length ? { ocorrenciaIds: ocorrencias.ids } : {}),
+      // Retorno programado: o servidor marca o retorno como Confirmado (só do mesmo cliente)
+      ...(mode === "novo" && retornoProgramado ? { retornoId: retornoProgramado.id } : {}),
     };
 
     if (tipo === "PROPOSTA_CONTRATO") {
@@ -656,7 +664,8 @@ export function OrcamentoForm({
       }
       const saved = await res.json();
       if (embutido) { embutido.onSalvo(saved); return; }
-      router.push(`/orcamentos/${saved.id}`);
+      // replace: o formulário sai do histórico, e o X/Esc do orçamento salvo não volta para ele (CO-01)
+      router.replace(`/orcamentos/${saved.id}`);
       router.refresh();
     } catch {
       erros.definirGeral("Erro de conexão.");
@@ -695,6 +704,13 @@ export function OrcamentoForm({
         </p>
       )}
 
+      {mode === "novo" && retornoProgramado && (
+        <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-do-retorno={retornoProgramado.id}>
+          <CalendarClock className="w-4 h-4 text-acento shrink-0" aria-hidden />
+          Retorno programado: {retornoProgramado.rotulo}. Ao criar, o retorno fica como Confirmado.
+        </p>
+      )}
+
       {mode === "novo" && osOrigem && (
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-da-os={osOrigem.id}>
           <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
@@ -705,7 +721,7 @@ export function OrcamentoForm({
       {mode === "novo" && ocorrencias && (
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-das-ocorrencias={ocorrencias.ids.length}>
           <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
-          Orçamento de {ocorrencias.resumo}. Ao criar, as ocorrências ficam ligadas a ele.
+          Orçamento de {ocorrencias.resumo}. Ao criar, as pendências ficam ligadas a ele.
         </p>
       )}
 
@@ -921,9 +937,9 @@ export function OrcamentoForm({
 
           <FormSection title="Responsável técnico e normas">
             <FormGrid cols={2}>
-              <FormField label="Responsável técnico" dica="Nome e CREA impressos no documento. Em branco, o bloco não é exibido.">
+              <FormField label="Responsável técnico" dica="Da lista de responsáveis técnicos da empresa; o orçamento novo já vem com o principal. Nome, formação e registro impressos no documento. Em branco, o bloco não é exibido.">
                 <Select value={proposta.responsavelTecnicoId} onChange={(e) => patchProposta({ responsavelTecnicoId: e.target.value })} placeholder="Sem responsável técnico" data-rt-orcamento>
-                  {tecnicos.map((t) => <option key={t.id} value={t.id}>{t.nome}{t.crea ? ` — CREA ${t.crea}` : ""}</option>)}
+                  {tecnicos.map((t) => <option key={t.id} value={t.id}>{rotuloRt(t)}</option>)}
                 </Select>
               </FormField>
               <FormField label="ART" dica={`Do cadastro de ARTs do cliente. Em branco, o documento exibe “${NOTA_ART_APOS_APROVACAO}”.`}>

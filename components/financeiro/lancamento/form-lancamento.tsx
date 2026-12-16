@@ -1,0 +1,638 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { CheckCircle2, ChevronDown, Copy, FilePlus2 } from "lucide-react";
+import { LABELS_FORMA_PAGAMENTO, cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/ui/form-field";
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { toast } from "@/components/ui/avisos";
+import { InputData } from "@/components/ui/input-data";
+import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
+import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
+import { chaveHojeBR } from "@/lib/fuso";
+import { escPodeSair, marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
+import {
+  CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, opcoesColaboradores, type DadosLancamento, type TipoLancamento,
+} from "@/lib/financeiro/lancamento";
+import { ChaveRepetir, ConfiguracaoRepeticao, PreviaRepeticao } from "@/components/financeiro/lancamento/bloco-repeticao";
+import {
+  REPETICAO_PADRAO, avisoRepeticao, chaveUltimasRepeticoes, guardarUltima, lerUltimas, motivoRegraComFim, temDiaDeCobranca, vencimentoNoDia,
+  type ConfigRepeticao, type RegraComFim,
+} from "@/lib/financeiro/recorrencia";
+import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
+import { AbasObservacoesAnexo, AnexosDaConta, EscolherAnexos, ListaAnexos, conferirArquivos, enviarAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
+import { avisoAnexosNaoEnviados } from "@/lib/financeiro/anexos-receber";
+import {
+  motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
+} from "@/lib/financeiro/rateio";
+import {
+  DIAS_INTERVALO_PADRAO, MAX_DIAS_INTERVALO, MIN_DIAS_INTERVALO, OPCOES_PARCELAMENTO, dividirEmParcelas, geraParcelas,
+  motivoIntervaloInvalido, motivoPlanoInvalido, rotuloParcelamento, vencimentoPadrao,
+  type IntervaloParcelas, type Parcelamento, type ParcelaPlano,
+} from "@/lib/financeiro/parcelas";
+
+/** Os dias do "Cobrar sempre no": 1º … 31º dia do mês */
+const DIAS_DO_MES = Array.from({ length: 31 }, (_, i) => String(i + 1));
+
+/** Os limites do servidor (app/api/contas-receber) */
+export const MAX_CODIGO_REFERENCIA = 60;
+export const MAX_NSU = 40;
+
+const AJUDA_INTERVALO = "Mensal: as parcelas vencem no mesmo dia dos meses seguintes (dia 31 em mês curto cai no último dia). A cada N dias: conta a partir do 1º vencimento.";
+
+type Form = {
+  /** O cliente (receita) ou o fornecedor (despesa) */
+  contraparteId: string;
+  competencia: string;
+  descricao: string;
+  valor: number | null;
+  categoriaId: string;
+  centroCustoId: string;
+  codigoReferencia: string;
+  parcelamento: Parcelamento;
+  /** Vencimento (ou 1º vencimento) digitado; null = segue o padrão (competência, ou competência + 30 dias) */
+  vencimento: string | null;
+  intervalo: "MENSAL" | "DIAS";
+  dias: string;
+  forma: string;
+  contaBancariaId: string;
+  informarNsu: boolean;
+  nsu: string;
+  observacao: string;
+  /**
+   * Habilitar rateio: as linhas (categoria, valor, %, centros) no lugar de Categoria e Centro de custo. Guardadas com o
+   * valor da conta da hora: mudar o valor depois leva o rateio junto, na proporção (rateioNoTotal)
+   */
+  rateio: boolean;
+  rateioBase: BaseRateio;
+  /** Repetir lançamento: a frequência e o término (sempre com fim); o vencimento é o da 1ª ocorrência */
+  repetir: boolean;
+  /** "Cobrar sempre no" (mês e ano); "" = o dia do 1º vencimento */
+  diaCobranca: string;
+  repeticao: ConfigRepeticao;
+};
+
+const vazio = (contaPadraoId: string | null, categoriaInicial = ""): Form => ({
+  contraparteId: "", competencia: chaveHojeBR(), descricao: "", valor: null, categoriaId: categoriaInicial, centroCustoId: "", codigoReferencia: "",
+  parcelamento: "AVISTA", vencimento: null, intervalo: "MENSAL", dias: String(DIAS_INTERVALO_PADRAO), forma: "",
+  contaBancariaId: contaPadraoId ?? "", informarNsu: false, nsu: "", observacao: "", rateio: false, rateioBase: { linhas: [], total: 0 },
+  repetir: false, diaCobranca: "", repeticao: REPETICAO_PADRAO,
+});
+
+/** A conta que o Editar abre: os campos dela no formato da tela */
+function daConta(c: CamposDaConta): Form {
+  const rateio = c.rateio ?? [];
+  return {
+    ...vazio(null), contraparteId: c.contraparteId, competencia: c.competencia ?? "", descricao: c.descricao, valor: c.valor,
+    categoriaId: c.categoriaId ?? "", centroCustoId: c.centroCustoId ?? "", codigoReferencia: c.codigoReferencia ?? "",
+    vencimento: c.vencimento ?? "", forma: c.forma ?? "", contaBancariaId: c.contaBancariaId ?? "", observacao: c.observacao ?? "",
+    rateio: temRateio(rateio), rateioBase: { linhas: rateio, total: c.valor ?? 0 },
+  };
+}
+
+/** "informar": no Editar empilhado, salva e abre o Informar pagamento no lugar (PR E) */
+type Depois = "voltar" | "clonar" | "nova" | "informar";
+
+/** O que os encaixes enxergam da tela (para aparecer só quando servem: o pedido do fornecedor, o boleto à vista) */
+export interface EstadoDoLancamento {
+  contraparteId: string;
+  descricao: string;
+  valor: number | null;
+  forma: string;
+  parcelado: boolean;
+  /** O vencimento (ou 1º vencimento) em vigor */
+  vencimento: string | null;
+  /** A repetição está ligada (os campos de parcela e vencimento saem) */
+  repetindo: boolean;
+}
+
+/** Um encaixe: um pedaço de tela pronto, ou uma função do estado da tela */
+export type Encaixe = ReactNode | ((e: EstadoDoLancamento) => ReactNode);
+const mostrar = (x: Encaixe | undefined, e: EstadoDoLancamento): ReactNode => (typeof x === "function" ? x(e) : x);
+
+/**
+ * Os lugares para o que só a despesa tem, sem lógica de despesa aqui dentro (docs/contas-pagar/componente-comum.md,
+ * item 2). Quem liga a despesa guarda o estado desses campos e manda o que eles gravam em `extras`.
+ */
+export interface EncaixesLancamento {
+  /** Ao lado da contraparte: Pedido de compra */
+  aoLadoDaContraparte?: Encaixe;
+  /** No fim de Informações do lançamento: Obra */
+  fimDasInformacoes?: Encaixe;
+  /** Abaixo da forma de pagamento: Linha digitável do boleto */
+  abaixoDaForma?: Encaixe;
+  /** Dentro da repetição, abaixo das configurações: Valor a confirmar (despesa) */
+  naRepeticao?: Encaixe;
+  /** No alto, antes de Informações do lançamento: o alcance do ajuste na conta de uma repetição (Editar da despesa) */
+  antesDasInformacoes?: Encaixe;
+}
+
+/** Os campos de uma conta que já existe (vazio = a conta não tinha) */
+export interface CamposDaConta {
+  contraparteId: string;
+  competencia: string | null;
+  descricao: string;
+  valor: number;
+  categoriaId: string | null;
+  centroCustoId: string | null;
+  codigoReferencia: string | null;
+  vencimento: string | null;
+  forma: string | null;
+  contaBancariaId: string | null;
+  observacao: string | null;
+  rateio?: LinhaRateio[];
+}
+
+/**
+ * EDITAR no formulário comum: a mesma tela da Nova, aberta com a conta. Sai o que é de criar (parcelamento, Repetir,
+ * Salvar ▾); a gravação é um PUT na conta e os anexos gravam na hora, na aba Anexo.
+ */
+export interface EdicaoLancamento {
+  id: string;
+  conta: CamposDaConta;
+  /** Sem "Habilitar rateio" (a conta de uma repetição: a regra guarda uma categoria só) */
+  semRateio?: boolean;
+  /** A contraparte não troca (a conta da nota, do reembolso, da comissão): o motivo, abaixo do campo */
+  contraparteTravada?: string | null;
+  /** O colaborador da conta: entra no grupo mesmo inativo */
+  colaborador?: { id: string; nome: string } | null;
+  /** O aviso de salvo, a partir da resposta da rota */
+  aviso: (resposta: Record<string, unknown> | null) => string;
+  /**
+   * PR E do detalhe: o Editar empilhado por cima do detalhe (sem página). Voltar volta UM nível (`onVoltar`), e
+   * salvar chama `onSalvo` em vez de ir para a lista. `informar`: o "Salvar e informar pagamento" do Mais ▾ (motivo =
+   * por que não dá; null = dá). Sem ele, a página de sempre.
+   */
+  noPainel?: {
+    onVoltar: () => void;
+    onSalvo: () => void;
+    informar?: { rotulo: string; motivo: string | null; onSalvo: () => void };
+  };
+}
+
+export interface FormLancamentoProps {
+  tipo: TipoLancamento;
+  /** A conta bancária padrão da empresa: já vem como conta de recebimento (ou de pagamento) */
+  contaPadraoId?: string | null;
+  /** A categoria que já vem escolhida (a receita de produto abre com a categoria de venda de produtos) */
+  categoriaInicial?: string;
+  encaixes?: EncaixesLancamento;
+  /** Os campos dos encaixes, no corpo do POST (ou uma função do estado da tela) */
+  extras?: Record<string, unknown> | ((e: EstadoDoLancamento) => Record<string, unknown>);
+  /** Editar: a conta que a tela abre (sem ela, é a Nova) */
+  edicao?: EdicaoLancamento;
+  /** Clonar lançamento: a Nova abre preenchida com os campos de outra conta (sem anexos, baixas nem situação) */
+  copia?: CamposDaConta;
+  /** Os erros dos campos dos encaixes (campo → mensagem), conferidos junto com os da tela antes de gravar */
+  validarEncaixes?: (e: EstadoDoLancamento) => Record<string, string>;
+}
+
+/**
+ * NOVA RECEITA e NOVA DESPESA: um formulário só, a tela do Conta Azul (docs/contas-receber/proposta.md, Parte 1),
+ * com os componentes do Frivo: Informações do lançamento, Condição de pagamento e as abas Observações e Anexo; rodapé
+ * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
+ * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
+ */
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, validarEncaixes }: FormLancamentoProps) {
+  const cfg = CONFIG_LANCAMENTO[tipo];
+  const router = useRouter();
+  const erros = useErrosDoFormulario();
+  const [salvando, setSalvando] = useState(false);
+  // Na página (Nova receita/despesa, Editar), o Esc é o Voltar, como no Conta Azul: com alteração, o aviso de sair da
+  // página (ProtegerSaida) pergunta "Descartar edições?"; sem, sai. Com uma janela, menu ou lista aberta, o Esc é dela.
+  // Empilhado no detalhe (noPainel), o Esc é da camada do painel
+  const naPagina = !edicao?.noPainel;
+  useEffect(() => {
+    if (!naPagina || salvando) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !escPodeSair(document)) return;
+      router.back();
+    };
+    // Na captura: antes que o menu ou a lista fechem e saiam da tela (a conferência os veria fechados)
+    window.addEventListener("keydown", tecla, true);
+    return () => window.removeEventListener("keydown", tecla, true);
+  }, [naPagina, salvando, router]);
+  // A tela recomeça (nova em branco) trocando a chave: os seletores voltam ao estado inicial
+  const [versao, setVersao] = useState(0);
+  const [f, setF] = useState<Form>(() => (edicao ? daConta(edicao.conta)
+    : copia ? { ...daConta(copia), vencimento: copia.vencimento, contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
+    : vazio(contaPadraoId, categoriaInicial)));
+  // Editar: o que a conta já não tinha (as antigas, sem competência, categoria ou vencimento) não trava a gravação
+  const legado = {
+    competencia: !!edicao && !edicao.conta.competencia,
+    categoria: !!edicao && !edicao.conta.categoriaId && !temRateio(edicao.conta.rateio ?? []),
+    vencimento: !!edicao && !edicao.conta.vencimento,
+  };
+  const [qtdAnexosConta, setQtdAnexosConta] = useState(0);
+
+  // Despesa: os colaboradores (salário, pró-labore) num grupo próprio no fim do seletor de Fornecedor (proposta 1.4)
+  const [colaboradores, setColaboradores] = useState<{ id: string; nome: string; ativo?: boolean }[]>(
+    () => (edicao?.colaborador ? [{ ...edicao.colaborador, ativo: false }] : []),
+  );
+  useEffect(() => {
+    if (tipo !== "despesa" || edicao?.contraparteTravada) return;
+    let vivo = true;
+    fetch("/api/tecnicos").then((r) => r.json()).then((d: unknown) => {
+      if (!vivo || !Array.isArray(d)) return;
+      const ativos = d.map((t: { id: string; nome: string }) => ({ id: t.id, nome: t.nome, ativo: true }));
+      // O colaborador da conta, se não vier entre os ativos, fica como inativo
+      setColaboradores((xs) => [...ativos, ...xs.filter((x) => !ativos.some((a) => a.id === x.id)).map((x) => ({ ...x, ativo: false }))]);
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [tipo, edicao?.contraparteTravada]);
+  const upd = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela)
+  const [anexos, setAnexos] = useState<File[]>([]);
+  const escolherAnexos = (lista: File[]) => {
+    const { aceitos, erro } = conferirArquivos(lista);
+    erros.definirCampo("anexos", erro);
+    if (aceitos.length) setAnexos((xs) => [...xs, ...aceitos]);
+  };
+
+  // Repetir lançamento e parcelamento não se combinam: com a repetição ligada, o parcelamento some (à vista)
+  const repetir = cfg.temRepeticao && !edicao && f.repetir;
+  const parcelado = !repetir && geraParcelas(f.parcelamento);
+  const qtd = f.parcelamento === "AVISTA" ? 1 : f.parcelamento;
+  const vencimento = f.vencimento ?? vencimentoPadrao(f.competencia, f.parcelamento);
+  const intervalo: IntervaloParcelas = f.intervalo === "DIAS" ? { tipo: "DIAS", dias: Number(f.dias) } : { tipo: "MENSAL" };
+  const motivoIntervalo = parcelado ? motivoIntervaloInvalido(intervalo) : null;
+
+  // As parcelas saem do valor, da quantidade, do 1º vencimento e do intervalo; cada linha ainda pode ser ajustada.
+  // Mudou qualquer um desses, o ajuste à mão recomeça (como no Parcelar).
+  const chavePlano = JSON.stringify([f.valor, qtd, vencimento, f.intervalo, f.dias]);
+  const [ajuste, setAjuste] = useState<{ chave: string; plano: ParcelaPlano[] } | null>(null);
+  const planoBase = parcelado && (f.valor ?? 0) > 0 && vencimento && !motivoIntervalo ? dividirEmParcelas(f.valor!, qtd, vencimento, intervalo) : [];
+  const plano = ajuste?.chave === chavePlano ? ajuste.plano : planoBase;
+  const motivoPlano = parcelado && plano.length ? motivoPlanoInvalido(f.valor ?? 0, plano) : null;
+  const mudarLinha = (i: number, campo: keyof ParcelaPlano, v: string) => setAjuste({ chave: chavePlano, plano: mudarParcela(plano, i, campo, v) });
+  const estado: EstadoDoLancamento = { contraparteId: f.contraparteId, descricao: f.descricao, valor: f.valor, forma: f.forma, parcelado, vencimento, repetindo: repetir };
+
+  // Rateio: ligar leva a categoria e o centro escolhidos para a 1ª linha; desligar (pela chave ou ao sobrar uma linha)
+  // traz de volta os da maior linha
+  const aceitaRateio = cfg.temRateio && !edicao?.semRateio;
+  const comRateio = aceitaRateio && f.rateio;
+  const linhasRateio = rateioNoTotal(f.rateioBase, f.valor ?? 0);
+  const semRateio = { rateio: false, rateioBase: { linhas: [], total: 0 } };
+  const ligarRateio = (ligar: boolean) => setF((x) => {
+    if (ligar) return { ...x, rateio: true, rateioBase: { linhas: rateioInicial(x.valor ?? 0, x.categoriaId || null, x.centroCustoId || null), total: x.valor ?? 0 } };
+    const p = principalDoRateio(rateioNoTotal(x.rateioBase, x.valor ?? 0).filter((l) => l.categoriaId));
+    return { ...x, ...semRateio, categoriaId: p.categoriaId ?? x.categoriaId, centroCustoId: p.centroCustoId ?? x.centroCustoId };
+  });
+  const desligarCom = (l: LinhaRateio) => setF((x) => {
+    const p = principalDoRateio([l]);
+    return { ...x, ...semRateio, categoriaId: p.categoriaId ?? "", centroCustoId: p.centroCustoId ?? "" };
+  });
+
+  // As configurações usadas por último ficam neste navegador, uma lista por tipo (como o Conta Azul faz)
+  const [ultimas, setUltimas] = useState<ConfigRepeticao[]>([]);
+  useEffect(() => {
+    if (!cfg.temRepeticao) return;
+    try { setUltimas(lerUltimas(window.localStorage.getItem(chaveUltimasRepeticoes(tipo)))); } catch { /* navegador sem armazenamento */ }
+  }, [cfg.temRepeticao, tipo]);
+  const ligarRepeticao = (ligar: boolean) => setF((x) => ({ ...x, repetir: ligar, ...(ligar && { parcelamento: "AVISTA" as const }) }));
+  // A regra como o servidor monta (regraDaEntrada): o dia de cobrança é o do 1º vencimento; a competência anda junto
+  const comDia = repetir && temDiaDeCobranca(f.repeticao.unidade);
+  const diaCobranca = comDia && vencimento ? Number(f.diaCobranca) || Number(vencimento.slice(8, 10)) : null;
+  const regra: RegraComFim | null = repetir && vencimento ? {
+    ...f.repeticao, diaVencimento: diaCobranca ?? Number(vencimento.slice(8, 10)), primeiroVencimento: vencimento, competenciaInicial: f.competencia || vencimento,
+  } : null;
+  /** O dia leva o 1º vencimento junto; a data nova traz o dia dela */
+  const escolherDia = (d: string) => setF((x) => ({ ...x, diaCobranca: d, ...(vencimento && { vencimento: vencimentoNoDia(vencimento, Number(d)) }) }));
+
+  function validar() {
+    const c: Record<string, string> = {};
+    if (cfg.contraparteObrigatoria && !f.contraparteId) c[cfg.campoContraparte] = cfg.erroContraparte;
+    if (!f.competencia && !legado.competencia) c.dataCompetencia = "Informe a data de competência.";
+    if (!f.descricao.trim()) c.descricao = "Informe a descrição.";
+    if (!f.valor || f.valor <= 0) c.valor = "Informe um valor maior que zero.";
+    if (comRateio) {
+      const motivo = motivoRateioInvalido(f.valor ?? 0, linhasRateio);
+      if (motivo) c.rateio = motivo;
+    } else if (!f.categoriaId && !legado.categoria) c.categoriaId = "Escolha a categoria.";
+    if (!vencimento && !legado.vencimento) c.dataVencimento = parcelado ? "Informe o 1º vencimento." : "Informe o vencimento.";
+    if (motivoIntervalo) c.intervalo = motivoIntervalo;
+    if (motivoPlano) c.parcelas = motivoPlano;
+    if (cfg.temNsu && f.informarNsu && !f.nsu.trim()) c.nsu = "Informe o NSU ou desmarque a opção.";
+    // A regra só se confere com o resto em ordem (a descrição, o valor e as datas já têm o erro no campo deles)
+    if (regra && f.competencia && !c.descricao && !c.valor) {
+      const motivo = motivoRegraComFim({ ...regra, descricao: f.descricao, valor: f.valor }, "Informe a descrição.");
+      if (motivo) c.repeticao = motivo;
+    }
+    return erros.validar({ ...c, ...validarEncaixes?.(estado) });
+  }
+
+  /** Editar: um PUT na conta. O rateio desligado numa conta que tinha vai como null (tira) */
+  async function salvarEdicao(e: EdicaoLancamento, depois: Depois) {
+    const dados: DadosLancamento = {
+      contraparteId: f.contraparteId, competencia: f.competencia, descricao: f.descricao, valor: f.valor ?? 0,
+      categoriaId: f.categoriaId, centroCustoId: f.centroCustoId, codigoReferencia: f.codigoReferencia,
+      vencimento: vencimento ?? "", formaPagamento: f.forma, contaBancariaId: f.contaBancariaId,
+      nsu: cfg.temNsu && f.informarNsu ? f.nsu : null, observacao: f.observacao,
+      ...(comRateio && { rateio: normalizarRateio(linhasRateio, f.valor ?? 0) }),
+    };
+    const corpo = {
+      ...corpoDoLancamento(tipo, dados, typeof extras === "function" ? extras(estado) : extras),
+      dataCompetencia: f.competencia || null,
+      dataVencimento: vencimento || null,
+      ...(!comRateio && temRateio(e.conta.rateio ?? []) && { rateio: null }),
+    };
+    const res = await fetch(`${cfg.rota}/${e.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar a conta."); return; }
+    toast(e.aviso(await res.json().catch(() => null)));
+    marcarFormularioSalvo();
+    // Empilhado no detalhe: volta para ele (ou abre o Informar), sem sair da lista
+    if (e.noPainel) { (depois === "informar" && e.noPainel.informar ? e.noPainel.informar.onSalvo : e.noPainel.onSalvo)(); return; }
+    router.push(cfg.lista);
+    router.refresh();
+  }
+
+  async function salvar(depois: Depois) {
+    if (salvando || !validar()) return;
+    setSalvando(true);
+    if (edicao) {
+      try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
+      return;
+    }
+    try {
+      const dados: DadosLancamento = {
+        contraparteId: f.contraparteId, competencia: f.competencia, descricao: f.descricao, valor: f.valor ?? 0,
+        categoriaId: f.categoriaId, centroCustoId: f.centroCustoId, codigoReferencia: f.codigoReferencia,
+        vencimento: vencimento ?? "", formaPagamento: f.forma, contaBancariaId: f.contaBancariaId,
+        nsu: cfg.temNsu && f.informarNsu ? f.nsu : null, observacao: f.observacao,
+        ...(parcelado && { parcelas: plano }),
+        ...(comRateio && { rateio: normalizarRateio(linhasRateio, f.valor ?? 0) }),
+      };
+      const corpo = corpoDoLancamento(tipo, {
+        ...dados,
+        ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
+      }, typeof extras === "function" ? extras(estado) : extras);
+      const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
+      // Os anexos vão para a conta que o POST devolveu (no parcelado, o lançamento; na repetição, a 1ª ocorrência).
+      // Arquivo que falhar não desfaz a conta: o aviso diz qual não foi
+      const criada = await res.json().catch(() => null);
+      const contaDosAnexos: string | undefined = repetir ? criada?.contas?.[0]?.id : criada?.id;
+      const falhas = !cfg.temAnexo || !anexos.length ? []
+        : contaDosAnexos ? (await enviarAnexos(contaDosAnexos, anexos, cfg.rota)).falhas
+          : anexos.map((a) => ({ nome: a.name, erro: "Não foi possível anexar" }));
+      if (repetir) {
+        const aviso = avisoRepeticao(f.repeticao.ocorrencias, cfg.plural);
+        if (falhas.length) toast(avisoAnexosNaoEnviados(aviso, falhas), "erro");
+        else toast(aviso);
+        const lista = guardarUltima(ultimas, f.repeticao);
+        setUltimas(lista);
+        try { window.localStorage.setItem(chaveUltimasRepeticoes(tipo), JSON.stringify(lista)); } catch { /* navegador sem armazenamento */ }
+      } else if (falhas.length) toast(avisoAnexosNaoEnviados(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma, falhas), "erro");
+      else toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
+      marcarFormularioSalvo();
+      if (depois === "voltar") {
+        router.push(cfg.lista);
+        router.refresh();
+        return;
+      }
+      // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
+      setAnexos([]);
+      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setVersao((v) => v + 1); }
+      erros.limparTudo();
+      window.scrollTo?.({ top: 0, behavior: "smooth" });
+    } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
+  }
+
+  return (
+    <ErrosDoFormulario valor={erros}>
+      <div ref={erros.ref} className="space-y-5 pb-4" data-form-lancamento={tipo} key={versao}>
+        <ResumoDeErros />
+
+        {mostrar(encaixes.antesDasInformacoes, estado) && <div data-encaixe="antes">{mostrar(encaixes.antesDasInformacoes, estado)}</div>}
+
+        <section className={CARD} aria-labelledby="titulo-info-lancamento" data-bloco="informacoes">
+          <h2 id="titulo-info-lancamento" className={TITULO}>Informações do lançamento</h2>
+          {/* Como no CA (a11): contraparte, competência, descrição e valor numa linha só. No celular: a contraparte em
+              cima, competência e valor lado a lado e a descrição embaixo (grid denso) */}
+          <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[minmax(0,1.2fr)_210px_minmax(0,1.8fr)_170px] gap-4" data-linha-contraparte>
+            <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
+              hint={edicao?.contraparteTravada ?? undefined} className="col-span-2 lg:col-span-1">
+              {tipo === "receita"
+                ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} />
+                : <SeletorCadastro entidade="fornecedores" valor={f.contraparteId} vazio="Opcional" editavel={!edicao?.contraparteTravada}
+                    disabled={!!edicao?.contraparteTravada} adicionais={opcoesColaboradores(colaboradores, f.contraparteId)}
+                    onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte} />}
+            </FormField>
+            <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}>
+              <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
+            </FormField>
+            <FormField label="Descrição" name="descricao" required className="col-span-2 lg:col-span-1">
+              <Input value={f.descricao} onChange={(e) => upd("descricao", e.target.value)} maxLength={500} />
+            </FormField>
+            <FormField label={repetir ? "Valor de cada ocorrência" : "Valor"} name="valor" valor={f.valor} required>
+              <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} />
+            </FormField>
+          </div>
+          {mostrar(encaixes.aoLadoDaContraparte, estado) && (
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)] gap-4">
+              <div data-encaixe="contraparte">{mostrar(encaixes.aoLadoDaContraparte, estado)}</div>
+            </div>
+          )}
+          {/* Como no CA: a chave "Habilitar rateio" abre a linha, antes de Categoria, Centro de custo e Código */}
+          <div className={cn("grid grid-cols-2 gap-4", aceitaRateio ? "lg:grid-cols-[auto_1fr_1fr_200px]" : "lg:grid-cols-[1fr_1fr_200px]")}>
+            {aceitaRateio && (
+              <label className="col-span-2 lg:col-span-1 flex flex-col gap-1.5 cursor-pointer select-none" data-habilitar-rateio>
+                <span className="text-sm font-medium text-ink">Habilitar rateio</span>
+                <span className="relative inline-flex h-[38px] items-center">
+                  <input type="checkbox" role="switch" checked={f.rateio} onChange={(e) => ligarRateio(e.target.checked)} className="peer sr-only" />
+                  <span aria-hidden className="relative inline-flex h-[26px] w-[46px] shrink-0 rounded-full bg-surface-border transition-colors peer-checked:bg-acento peer-focus-visible:ring-2 peer-focus-visible:ring-acento peer-focus-visible:ring-offset-2 after:absolute after:top-[3px] after:left-[3px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
+                </span>
+              </label>
+            )}
+            {!comRateio && <>
+              <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} className="col-span-2 lg:col-span-1">
+                <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />
+              </FormField>
+              <FormField label="Centro de custo">
+                <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />
+              </FormField>
+            </>}
+            <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo}
+              className={cn(comRateio && (aceitaRateio ? "col-span-2 lg:col-span-1 lg:col-start-4" : "col-span-2 lg:col-span-1 lg:col-start-3"))}>
+              <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} placeholder="Opcional" />
+            </FormField>
+          </div>
+          {comRateio && (
+            <BlocoRateio tipoCategoria={cfg.tipoCategoria} total={f.valor ?? 0} linhas={linhasRateio}
+              onChange={(ls) => upd("rateioBase", { linhas: ls, total: f.valor ?? 0 })} onDesligar={desligarCom} />
+          )}
+          {mostrar(encaixes.fimDasInformacoes, estado) && <div data-encaixe="informacoes">{mostrar(encaixes.fimDasInformacoes, estado)}</div>}
+        </section>
+
+        <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
+          {/* Repetir lançamento?: no alto do cartão, logo acima do título Condição de pagamento (a posição do CA, a11) */}
+          {cfg.temRepeticao && !edicao && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
+          <h2 id="titulo-condicao" className={TITULO}>Condição de pagamento</h2>
+          <div className={cn("grid grid-cols-2 gap-4", parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : edicao ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
+            {edicao ? null : repetir ? (
+              <FormField label="Configurações de repetição" name="repeticao" valor={f.repeticao} required className="col-span-2 lg:col-span-1">
+                <ConfiguracaoRepeticao valor={f.repeticao} ultimas={ultimas} onChange={(c) => upd("repeticao", c)} />
+              </FormField>
+            ) : (
+              <FormField label="Parcelamento" required>
+                <Select value={String(f.parcelamento)} data-parcelamento
+                  onChange={(e) => upd("parcelamento", e.target.value === "AVISTA" ? "AVISTA" : Number(e.target.value))}>
+                  {OPCOES_PARCELAMENTO.map((p) => <option key={p} value={p}>{rotuloParcelamento(p)}</option>)}
+                </Select>
+              </FormField>
+            )}
+            {comDia && (
+              <FormField label="Cobrar sempre no" required>
+                <Select value={String(diaCobranca ?? "")} onChange={(e) => escolherDia(e.target.value)} data-dia-cobranca aria-label="Cobrar sempre no">
+                  {DIAS_DO_MES.map((d) => <option key={d} value={d}>{d}º dia do mês</option>)}
+                </Select>
+              </FormField>
+            )}
+            <FormField label={parcelado || repetir ? "1º vencimento" : "Vencimento"} name="dataVencimento" valor={vencimento} required={!legado.vencimento}>
+              <InputData value={vencimento} onChange={(v) => setF((x) => ({ ...x, vencimento: v, diaCobranca: "" }))} aria-label={parcelado || repetir ? "Primeiro vencimento" : "Vencimento"} />
+            </FormField>
+            {parcelado && (
+              <FormField label="Intervalo entre parcelas" name="intervalo" dica={AJUDA_INTERVALO} className="col-span-2 lg:col-span-1">
+                <div className="space-y-2" data-intervalo>
+                  <Select value={f.intervalo} onChange={(e) => upd("intervalo", e.target.value as Form["intervalo"])} aria-label="Intervalo entre parcelas">
+                    <option value="MENSAL">Mensal, mesmo dia</option>
+                    <option value="DIAS">A cada N dias</option>
+                  </Select>
+                  {f.intervalo === "DIAS" && (
+                    <div className="flex items-center gap-2 text-sm text-ink-muted">
+                      A cada
+                      <Input type="number" inputMode="numeric" min={MIN_DIAS_INTERVALO} max={MAX_DIAS_INTERVALO} value={f.dias}
+                        onChange={(e) => upd("dias", e.target.value)} aria-label="Dias entre as parcelas" className="w-20 text-right tabular-nums" data-intervalo-dias />
+                      dias
+                    </div>
+                  )}
+                </div>
+              </FormField>
+            )}
+            <FormField label="Forma de pagamento" className={cn(parcelado && "col-span-2 lg:col-span-1")}>
+              <Select value={f.forma} onChange={(e) => upd("forma", e.target.value)}>
+                <option value="">Selecione…</option>
+                {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </Select>
+            </FormField>
+            <FormField label={cfg.rotuloConta} className="col-span-2 lg:col-span-1"
+              hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
+              <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
+            </FormField>
+          </div>
+          {repetir && mostrar(encaixes.naRepeticao, estado) && <div data-encaixe="repeticao">{mostrar(encaixes.naRepeticao, estado)}</div>}
+          {mostrar(encaixes.abaixoDaForma, estado) && <div data-encaixe="forma">{mostrar(encaixes.abaixoDaForma, estado)}</div>}
+          {cfg.temNsu && <div className="space-y-3">
+            <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-informar-nsu>
+              <input type="checkbox" checked={f.informarNsu} onChange={(e) => upd("informarNsu", e.target.checked)} />
+              Informar NSU?
+            </label>
+            {f.informarNsu && (
+              <div className="max-w-xs">
+                <FormField label="NSU" name="nsu" required>
+                  <Input value={f.nsu} onChange={(e) => upd("nsu", e.target.value)} maxLength={MAX_NSU} autoFocus />
+                </FormField>
+              </div>
+            )}
+          </div>}
+          {regra && <PreviaRepeticao regra={regra} descricao={f.descricao} valor={f.valor ?? 0} />}
+          {parcelado && (
+            <details className="group rounded-lg border border-surface-border" data-campo-nome="parcelas" data-parcelas-recolhidas>
+              <summary className="flex items-center justify-between cursor-pointer select-none px-4 py-2.5 text-sm font-semibold text-ink">
+                Parcelas ({qtd})
+                <ChevronDown className="w-4 h-4 text-ink-muted transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="px-3 pb-3 space-y-2">
+                {plano.length
+                  ? <TabelaParcelas plano={plano} total={f.valor ?? 0} onMudar={mudarLinha} descricao={f.descricao.trim()} />
+                  : <p className="text-sm text-ink-muted px-1" data-parcelar-sem-valor>Informe o valor e o 1º vencimento para ver as parcelas.</p>}
+                {motivoPlano && <p role="alert" className="text-xs text-atrasado-texto font-medium" data-motivo-plano>{motivoPlano}</p>}
+              </div>
+            </details>
+          )}
+        </section>
+
+        {cfg.temAnexo ? (
+          // Observações e Anexo: duas abas, como no Conta Azul
+          <section className={CARD} aria-label="Observações e anexo" data-bloco="observacoes">
+            <AbasObservacoesAnexo qtdAnexos={edicao ? qtdAnexosConta : anexos.length} errosAnexo={erros.erroDe("anexos") ? 1 : 0}
+              observacoes={
+                <FormField label="Observações" rotuloOculto>
+                  <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} placeholder="Opcional" />
+                </FormField>
+              }
+              anexo={edicao
+                ? <div data-aba-anexo><AnexosDaConta contaId={edicao.id} rota={cfg.rota} onQuantidade={setQtdAnexosConta} /></div>
+                : (
+                <div className="space-y-3" data-aba-anexo>
+                  <FormField label="Anexo" name="anexos" rotuloOculto>
+                    <EscolherAnexos onEscolher={escolherAnexos} ocupado={salvando} />
+                  </FormField>
+                  <ListaAnexos itens={anexos.map((a, i) => ({ chave: String(i), nome: a.name, tamanho: a.size, tipo: a.type }))}
+                    onRemover={salvando ? undefined : (chave) => setAnexos((xs) => xs.filter((_, i) => String(i) !== chave))} />
+                </div>
+              )} />
+          </section>
+        ) : (
+          <section className={CARD} aria-labelledby="titulo-observacoes" data-bloco="observacoes">
+            <h2 id="titulo-observacoes" className={TITULO}>Observações</h2>
+            <FormField label="Observações" rotuloOculto>
+              <Textarea value={f.observacao} onChange={(e) => upd("observacao", e.target.value)} rows={3} maxLength={2000} placeholder="Opcional" />
+            </FormField>
+          </section>
+        )}
+
+        {/* Rodapé fixo: Voltar e Salvar ▾ (salvar e clonar, salvar e nova em branco) */}
+        {/* PR E: empilhado no detalhe, o rodapé fica no pé do painel (bottom-0) e o Voltar volta um nível */}
+        <div className={cn("sticky z-20", edicao?.noPainel ? "bottom-0" : "bottom-20 lg:bottom-4")} data-rodape-lancamento>
+          <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
+            <Button type="button" variant="secondary" onClick={() => (edicao?.noPainel ? edicao.noPainel.onVoltar() : router.back())} disabled={salvando && !!edicao?.noPainel} data-voltar>Voltar</Button>
+            {edicao?.noPainel?.informar ? (
+              <div className="flex items-center justify-end gap-2 min-w-0">
+                <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
+                  gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}
+                  classeGatilho="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap">
+                  {(fechar) => (
+                    <ItemMenu id="salvar-informar" icone={CheckCircle2} desabilitado={!!edicao.noPainel!.informar!.motivo || salvando} motivo={edicao.noPainel!.informar!.motivo}
+                      onClick={() => { fechar(); void salvar("informar"); }}>
+                      {edicao.noPainel!.informar!.rotulo}
+                    </ItemMenu>
+                  )}
+                </MenuAcoes>
+                <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
+              </div>
+            ) : edicao ? (
+              <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
+            ) : (
+            <div className="inline-flex" data-salvar-dividido>
+              <Button type="button" loading={salvando} onClick={() => salvar("voltar")} className="rounded-r-none" data-salvar>Salvar</Button>
+              <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-56" ocupado={false}
+                gatilho={<ChevronDown className="w-4 h-4" />} dadosGatilho={{ "data-salvar-mais": "" }}
+                classeGatilho="inline-flex items-center px-2.5 rounded-r-lg rounded-l-none border-l border-white/30 bg-acento text-white hover:bg-acento-hover disabled:opacity-60">
+                {(fechar) => (
+                  <>
+                    <ItemMenu id="salvar-clonar" icone={Copy} onClick={() => { fechar(); void salvar("clonar"); }}>Salvar e clonar</ItemMenu>
+                    <ItemMenu id="salvar-nova" icone={FilePlus2} onClick={() => { fechar(); void salvar("nova"); }}>Salvar e nova em branco</ItemMenu>
+                  </>
+                )}
+              </MenuAcoes>
+            </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </ErrosDoFormulario>
+  );
+}
+
+const CARD = "bg-white rounded-card shadow-card border border-surface-border p-5 sm:p-6 space-y-5";
+const TITULO = "text-base font-semibold text-ink";

@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { useRapida } from "@/components/tecnico/use-rapida";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
 import { srcMiniatura } from "@/components/tecnico/fotos-equipamento";
@@ -53,7 +54,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
   onMaisFotos: () => void;
 }) {
   const atividadeId = x.atividade.id;
-  const { config } = useTecnico();
+  const { config, usuario } = useTecnico();
   const { guarda, sessao, carregada } = useRapida(atividadeId);
   const [gravando, setGravando] = useState<string | null>(null);
   const [escolher, setEscolher] = useState<GrupoRapido | null>(null);
@@ -68,7 +69,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
 
   const grupos = useMemo(() => agrupar(sessao.fotos).map((g) => ({ g, identidade: identificar(g, resolverQr) })), [sessao.fotos, resolverQr]);
   const pendentes = grupos.filter((p): p is { g: GrupoRapido; identidade: Extract<Identidade, { estado: "a-identificar" }> } => p.identidade.estado === "a-identificar");
-  const podeCadastrar = !x.bloqueada && config.cadastrarEquipamento && !!r.cadastro?.unidadeId;
+  const podeCadastrar = !x.bloqueada && cadastroNoAparelho(config, usuario) && !!r.cadastro?.unidadeId;
 
   /** Grava grupos: junta as gravações num envio só para a fila e, depois, tira as fotos da guarda. */
   const gravar = useCallback(async (itens: { g: GrupoRapido; destino: Destino; jaNaOs?: boolean }[]) => {

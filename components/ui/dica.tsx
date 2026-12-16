@@ -2,13 +2,15 @@
 
 import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Largura máxima do balão; no celular encolhe para caber na tela */
 const LARGURA = 264;
+/** Com conteúdo no lugar do ⓘ: o hover do mouse espera um instante (correr o mouse pela lista não pisca dicas) */
+export const ESPERA_HOVER_MS = 250;
 /** Distância mínima da borda da tela */
 const MARGEM = 8;
 /** Abaixo disso de espaço livre sob o ícone, o balão abre para cima */
@@ -27,20 +29,30 @@ const ESPACO_MINIMO = 140;
  *
  * O balão vai para o `body` (portal, posição fixa): não é cortado por gaveta, modal ou tabela
  * com rolagem, e nunca sai da tela.
+ *
+ * Com `children` (Detalhe do lançamento, PR A): a dica é do PRÓPRIO conteúdo, sem o ⓘ — o "Resumo do lançamento" da
+ * lista mostra o documento, a categoria e o cliente ao passar o mouse (como no Conta Azul). Abre no hover do mouse
+ * (depois de um instante, para a dica não piscar ao correr o mouse pela lista) e no foco do teclado dentro do
+ * conteúdo; fecha ao sair, no blur e no Esc. O elemento filho ganha o `aria-describedby` do balão.
  */
-export function Dica({ texto, rotulo, className, lado = "centro" }: {
+export function Dica({ texto, rotulo, className, lado = "centro", children }: {
   texto: ReactNode;
   /** Do que a dica fala (ex.: "CNAE"): vira o nome acessível do botão */
   rotulo?: string;
   className?: string;
   /** Alinhamento preferido do balão em relação ao ícone (é ajustado para caber na tela) */
   lado?: "centro" | "direita" | "esquerda";
+  /** O conteúdo que mostra a dica ao passar o mouse (no lugar do ⓘ). Um elemento só: ele recebe o aria-describedby */
+  children?: ReactElement;
 }) {
   const id = useId();
   const [aberta, setAberta] = useState(false);
   const [montada, setMontada] = useState(false);
   const [pos, setPos] = useState<CSSProperties>({});
   const botao = useRef<HTMLButtonElement>(null);
+  const envolvido = useRef<HTMLSpanElement>(null);
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ancora = () => (children ? envolvido.current : botao.current);
   const balao = useRef<HTMLSpanElement>(null);
   // Tipo do último ponteiro que apertou o botão: separa toque, mouse e teclado no clique
   const ponteiro = useRef<string | null>(null);
@@ -57,11 +69,13 @@ export function Dica({ texto, rotulo, className, lado = "centro" }: {
     return () => b.removeEventListener("click", cancelar);
   }, []);
 
-  const fechar = () => setAberta(false);
+  const fechar = () => { if (espera.current) { clearTimeout(espera.current); espera.current = null; } setAberta(false); };
+  useEffect(() => () => { if (espera.current) clearTimeout(espera.current); }, []);
 
   useLayoutEffect(() => {
-    if (!aberta || !botao.current) return;
-    const r = botao.current.getBoundingClientRect();
+    const a = ancora();
+    if (!aberta || !a) return;
+    const r = a.getBoundingClientRect();
     const largura = Math.min(LARGURA, window.innerWidth - 2 * MARGEM);
     const preferida = lado === "direita" ? r.left : lado === "esquerda" ? r.right - largura : r.left + r.width / 2 - largura / 2;
     const left = Math.max(MARGEM, Math.min(preferida, window.innerWidth - largura - MARGEM));
@@ -78,7 +92,7 @@ export function Dica({ texto, rotulo, className, lado = "centro" }: {
     if (!aberta) return;
     const fora = (e: Event) => {
       const alvo = e.target as Node;
-      if (!botao.current?.contains(alvo) && !balao.current?.contains(alvo)) fechar();
+      if (!ancora()?.contains(alvo) && !balao.current?.contains(alvo)) fechar();
     };
     // Esc fecha SÓ o balão: na captura e sem deixar subir, para a gaveta ou o modal em volta não fecharem
     // junto (e levarem o formulário que estava sendo preenchido). O Esc seguinte fecha o painel.
@@ -94,6 +108,41 @@ export function Dica({ texto, rotulo, className, lado = "centro" }: {
       window.removeEventListener("resize", fechar);
     };
   }, [aberta]);
+
+  const balaoNoPortal = montada && createPortal(
+    <span
+      ref={balao}
+      id={id}
+      role="tooltip"
+      hidden={!aberta}
+      style={pos}
+      data-dica-texto
+      onPointerLeave={(e) => { if (e.pointerType === "mouse" && !ancora()?.contains(e.relatedTarget as Node | null)) fechar(); }}
+      className={`fixed ${CAMADA.flutuante} rounded-lg bg-ink px-3 py-2 text-xs font-normal leading-relaxed text-white shadow-elevated normal-case tracking-normal text-left whitespace-normal`}
+    >
+      {texto}
+    </span>,
+    document.body,
+  );
+
+  if (children && isValidElement(children)) {
+    return (
+      <span ref={envolvido} className={cn("block min-w-0", className)} data-dica-gatilho
+        onPointerEnter={(e) => {
+          if (e.pointerType !== "mouse") return;
+          if (espera.current) clearTimeout(espera.current);
+          espera.current = setTimeout(() => { espera.current = null; setAberta(true); }, ESPERA_HOVER_MS);
+        }}
+        onPointerLeave={(e) => { if (e.pointerType === "mouse" && !balao.current?.contains(e.relatedTarget as Node | null)) fechar(); }}
+        onPointerDown={(e) => { ponteiro.current = e.pointerType; }}
+        // Só o foco do TECLADO abre (o clique do mouse foca o botão e abre o painel: a dica não entra no caminho)
+        onFocus={() => { if (!ponteiro.current) setAberta(true); ponteiro.current = null; }}
+        onBlur={(e) => { if (!envolvido.current?.contains(e.relatedTarget as Node | null)) fechar(); }}>
+        {cloneElement(children as ReactElement<Record<string, unknown>>, { "aria-describedby": montada ? id : undefined })}
+        {balaoNoPortal}
+      </span>
+    );
+  }
 
   return (
     <span className={cn("inline-flex align-middle", className)}>
@@ -124,21 +173,7 @@ export function Dica({ texto, rotulo, className, lado = "centro" }: {
       >
         <Info className="w-3.5 h-3.5" aria-hidden />
       </button>
-      {montada && createPortal(
-        <span
-          ref={balao}
-          id={id}
-          role="tooltip"
-          hidden={!aberta}
-          style={pos}
-          data-dica-texto
-          onPointerLeave={(e) => { if (e.pointerType === "mouse" && !botao.current?.contains(e.relatedTarget as Node | null)) fechar(); }}
-          className={`fixed ${CAMADA.flutuante} rounded-lg bg-ink px-3 py-2 text-xs font-normal leading-relaxed text-white shadow-elevated normal-case tracking-normal text-left whitespace-normal`}
-        >
-          {texto}
-        </span>,
-        document.body,
-      )}
+      {balaoNoPortal}
     </span>
   );
 }

@@ -19,16 +19,18 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ler = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
 const INDICE = "app/(dashboard)/financeiro/page.tsx";
-const FLUXO = "app/(dashboard)/financeiro/fluxo-caixa/page.tsx";
-const FICHA = "app/(dashboard)/financeiro/contas-pagar/[id]/page.tsx";
+// PR C: a ficha virou o painel "Detalhes da despesa" (a página [id] só redireciona para a lista com ?conta=)
+const FICHA = "components/financeiro/detalhe/detalhe-conta-pagar.tsx";
 const EDITAR = "app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx";
 const NOVA = "app/(dashboard)/financeiro/contas-pagar/nova/page.tsx";
 const COBRANCA = "app/(dashboard)/financeiro/contas-receber/nova/page.tsx";
-const TELAS = [INDICE, FLUXO, FICHA, EDITAR, NOVA, COBRANCA];
+// O fluxo de caixa virou o diário do Conta Azul no F4 (sem o ⓘ da tela antiga; o ⓘ fica na coluna Saldo final)
+const TELAS = [INDICE, EDITAR, NOVA, COBRANCA];
 
 const ACOES = "components/financeiro/conta-pagar-acoes.tsx";
-const FORM = "components/financeiro/conta-pagar-form.tsx";
-const COBRANCA_FORM = "components/financeiro/cobranca-form.tsx";
+// O Editar da despesa é o formulário comum (P9): os encaixes do Editar ficam em editar-despesa.tsx
+const FORM = "components/financeiro/lancamento/editar-despesa.tsx";
+const COBRANCA_FORM = "components/financeiro/lancamento/form-lancamento.tsx";
 
 const ROTA_CONTAS = "app/api/contas-pagar/route.ts";
 const ROTA_CONTA = "app/api/contas-pagar/[id]/route.ts";
@@ -36,7 +38,7 @@ const ROTA_PAGAMENTOS = "app/api/contas-pagar/[id]/pagamentos/route.ts";
 const ROTA_RECEBER = "app/api/contas-receber/route.ts";
 
 describe("o ⓘ e o vocabulário", () => {
-  it("as seis telas explicam no ⓘ, não em parágrafo de instrução", () => {
+  it("as telas explicam no ⓘ, não em parágrafo de instrução", () => {
     for (const arq of TELAS) {
       const src = ler(arq);
       expect(src, arq).toMatch(/^const AJUDA =/m);
@@ -44,7 +46,8 @@ describe("o ⓘ e o vocabulário", () => {
     }
   });
 
-  it("o ⓘ da ficha conta a regra do dinheiro: parcial é aceito e conta não se apaga", () => {
+  it("o ⓘ do valor no painel conta a regra do dinheiro: parcial é aceito e conta não se apaga", () => {
+    expect(ler(FICHA)).toContain("dica={AJUDA}");
     const ajuda = ler(FICHA).match(/^const AJUDA = "(.*)";$/m)![1];
     expect(ajuda).toMatch(/parcial/i);
     expect(ajuda).toMatch(/não se apaga/i);
@@ -66,21 +69,23 @@ describe("prioridade 1: o que mexe em dinheiro só aparece para quem pode", () =
     const src = ler(ACOES);
     expect(src).toContain('import { usePermissoes } from "@/components/providers/permissoes-provider";');
     expect(src).toContain('const podeMexer = usePermissoes().pode("financeiro", "fluxoCaixa");');
-    // FIN-34: a ficha e a lista usam o MESMO ⋮; na ficha, pagar é o botão com texto ao lado dele.
-    // Atrás da permissão: pagar no ⋮ da lista (com `menu &&` na frente), editar, adicionar boleto,
-    // repetir lançamento, cancelar e o botão de pagar da ficha.
+    // PR C: o ⋮ da lista e o Outras ações ▾ do painel saem dos MESMOS itens (useAcoesContaPagar().itens); no painel,
+    // pagar é o botão do rodapé. Atrás da permissão: pagar no ⋮ da lista (com `o.comPagar &&` na frente), editar,
+    // (P7) marcar/desmarcar como agendado, adicionar boleto, repetir lançamento e cancelar.
     expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(5);
-    expect(src).toContain("{menu && podeMexer && !finalizada && <ItemMenu icone={DollarSign}");
+    expect(src).toContain("{o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign}");
+    // o rodapé do painel só mostra Informar pagamento com a mesma permissão (acoes.podeMexer)
+    expect(ler(FICHA)).toMatch(/acoes\.podeMexer/);
     // histórico e "ver detalhes" são leitura: continuam para quem só visualiza
     expect(src).toMatch(/<ItemMenu icone=\{Eye\}/);
-    expect(src).toMatch(/<ItemMenu icone=\{History\} onClick=\{\(\) => \{ f\(\); setModal\("historico"\); \}\} id="historico">/);
+    expect(src).toMatch(/<ItemMenu icone=\{History\} onClick=\{\(\) => \{ f\(\); abrir\("historico"\); \}\} id="historico">/);
   });
 
   it("o botão de criar conta na lista também depende da permissão (e não leva a um beco sem saída)", () => {
     const src = ler("components/financeiro/contas-pagar-view.tsx");
     expect(src).toMatch(/\{podeLote && \(\s*<Link href="\/financeiro\/contas-pagar\/nova"/);
     expect(src).toContain("data-nova-conta");
-    expect(src).toContain("Nova conta"); // caixa de frase, como o resto
+    expect(src).toContain("Nova despesa"); // o nome do Conta Azul (P1), em caixa de frase
   });
 
   it("criar conta, editar conta e criar cobrança barram na própria rota da tela", () => {
@@ -105,7 +110,7 @@ describe("quando o servidor recusa, a tela não muda", () => {
   it("cancelar lê a resposta antes de atualizar a tela (403 não vira refresh)", () => {
     const src = ler(ACOES);
     // D12 (05/12): o cancelamento virou um modal com o motivo (CancelarConta); o erro do servidor fica nele
-    const cancelar = src.slice(src.indexOf("function CancelarConta"), src.indexOf("function PagamentoParcial"));
+    const cancelar = src.slice(src.indexOf("function CancelarConta"), src.indexOf("function InformarPagamento"));
     expect(cancelar).toMatch(/if \(!res\.ok\)/);
     // a atualização (onPronto → refresh) vem DEPOIS do if, nunca antes
     expect(cancelar.indexOf("if (!res.ok)")).toBeLessThan(cancelar.indexOf("onPronto()"));
@@ -113,8 +118,9 @@ describe("quando o servidor recusa, a tela não muda", () => {
   });
 
   it("o pagamento mostra o erro na tela e não confirma nada", () => {
-    const src = ler(ACOES);
-    expect(src).toMatch(/if \(!res\.ok\) \{ const e = await res\.json\(\)[^;]*; setErro\(/);
+    // PR C: o InformarPagamento devolve o erro ao PainelInformar, que o mostra e não fecha
+    expect(ler(ACOES)).toMatch(/if \(!res\.ok\) \{ const e = await res\.json\(\)[^;]*; return e\.erro \?\? "Não foi possível registrar o pagamento\."; \}/);
+    expect(ler("components/financeiro/detalhe/painel-informar.tsx")).toContain("if (e) setErro(e);");
   });
 });
 
@@ -122,17 +128,21 @@ describe("toda gravação confirma por toast", () => {
   it("pagamento: toast com o valor e o saldo que fica", () => {
     const src = ler(ACOES);
     expect(src).toContain('import { toast } from "@/components/ui/avisos";');
-    expect(src).toMatch(/Pagamento de \$\{formatarMoeda\(valorNum\)\} registrado\./);
+    expect(src).toMatch(/Pagamento de \$\{formatarMoeda\(corpo\.valor\)\} registrado\. Saldo de/);
     expect(src).toMatch(/Conta quitada\./);
   });
 
-  it("cancelar, conta nova/editada e cobrança nova também confirmam por toast", () => {
+  it("cancelar, conta nova/editada e receita nova também confirmam por toast", () => {
     expect(ler(ACOES)).toMatch(/toast\(`Conta \$\{conta\.numero\} cancelada\.`\)/);
     // o caminho de sempre continua igual; o ramo novo é o da conta de despesa recorrente editada
     // com alcance "esta e as próximas", que diz quantas ocorrências foram junto
-    expect(ler(FORM)).toMatch(/: salva\?\.numero \? `Conta \$\{salva\.numero\} \$\{fim\}\.`/);
-    expect(ler(FORM)).toMatch(/A regra e \$\{outras\} \$\{plural\} em aberto acompanharam\./);
-    expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? "Conta a receber criada em parcelas\." : "Conta a receber criada\."\)/);
+    expect(ler(FORM)).toMatch(/return `Conta \$\{n\} atualizada\.`;/);
+    expect(ler(FORM)).toMatch(/const ocorrencias = outras === 1 \? "ocorrência" : "ocorrências";/);
+    expect(ler(FORM)).toMatch(/A regra e \$\{outras\} \$\{ocorrencias\} em aberto acompanharam\./);
+    // Nova receita e Nova despesa (Conta Azul), no formulário comum: "Receita criada." / "Despesa criada." ou "N parcelas criadas."
+    expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? avisoParcelas\(plano\.length\) : cfg\.avisoUma\)/);
+    expect(ler("lib/financeiro/lancamento.ts")).toMatch(/avisoUma: "Receita criada\."/);
+    expect(ler("lib/financeiro/lancamento.ts")).toMatch(/avisoUma: "Despesa criada\."/);
   });
 });
 
@@ -156,26 +166,40 @@ describe("conta é razão: não há porta de saída", () => {
     expect(ler(ACOES)).toMatch(/A conta fica no histórico como cancelada/);
   });
 
-  it("a ficha mostra os pagamentos já feitos (é o histórico que não se perde)", () => {
+  it("o painel mostra os pagamentos já feitos, também os estornados (é o histórico que não se perde)", () => {
     const src = ler(FICHA);
-    expect(src).toContain("data-pagamento={p.id}");
-    expect(src).toMatch(/Pagamentos · \{formatarMoeda\(Number\(conta\.valorPago\)\)\} pagos/);
+    expect(src).toContain('dados: { "data-pagamento": p.id, ...(estornado ? { "data-estornado": "" } : {}) }');
+    expect(src).toContain("movimentosDoPagar(");
   });
 });
 
 describe("cadastro inline e editar no contexto", () => {
-  it("fornecedor, categoria e centro de custo abrem o cadastro rápido e o lápis", () => {
-    const src = ler(FORM);
-    const seletores = [...src.matchAll(/<SeletorCadastro entidade="(fornecedores|categorias-financeiras|centros-custo)"[^>]*>/g)];
-    expect(seletores).toHaveLength(3);
-    for (const [tag, entidade] of seletores) expect(tag, entidade).toContain(" editavel ");
+  // Desde o plano de categorias (PR 2 de contas a receber), a categoria usa o SeletorCategoria: só o lado certo
+  // (despesa ou receita), em seções por grupo, com "Nova categoria…" (cadastro rápido, já no lado certo). Editar a
+  // categoria é na tela do plano, por isso ela não tem o lápis.
+  it("fornecedor e centro de custo abrem o cadastro rápido e o lápis; a categoria é a de despesa, com cadastro rápido", () => {
+    // Nova e Editar despesa são o formulário comum (P1 e P9): o fornecedor tem o lápis fora da conta travada
+    const src = ler(COBRANCA_FORM);
+    const fornecedor = src.match(/<SeletorCadastro entidade="fornecedores"[\s\S]*?\/>/)?.[0] ?? "";
+    expect(fornecedor).toContain("editavel={!edicao?.contraparteTravada}");
+    expect(src.match(/<SeletorCadastro entidade="centros-custo"[^>]*>/)?.[0]).toContain(" editavel ");
+    expect(src).not.toMatch(/<SeletorCadastro entidade="categorias-financeiras"/);
+    expect(ler("lib/financeiro/lancamento.ts")).toMatch(/despesa: \{[\s\S]*?tipoCategoria: "DESPESA"/);
   });
 
-  it("a cobrança nova também edita no contexto (categoria, conta bancária, centro de custo)", () => {
+  it("a cobrança nova também edita no contexto (conta bancária, centro de custo); a categoria é a de receita", () => {
     const src = ler(COBRANCA_FORM);
-    const seletores = [...src.matchAll(/<SeletorCadastro entidade="(categorias-financeiras|contas-bancarias|centros-custo)"[^>]*>/g)];
-    expect(seletores).toHaveLength(3);
+    const seletores = [...src.matchAll(/<SeletorCadastro entidade="(contas-bancarias|centros-custo)"[^>]*>/g)];
+    expect(seletores).toHaveLength(2);
     for (const [tag, entidade] of seletores) expect(tag, entidade).toContain(" editavel ");
+    expect(src).not.toMatch(/<SeletorCadastro entidade="categorias-financeiras"/);
+    const categoria = src.match(/<SeletorCategoria [^>]*>/)?.[0] ?? "";
+    // o formulário é o comum de receita e despesa: o lado da categoria vem do tipo do lançamento
+    expect(categoria).toContain("tipo={cfg.tipoCategoria}");
+    expect(categoria).not.toContain("semCriar");
+    const cfg = ler("lib/financeiro/lancamento.ts");
+    expect(cfg).toMatch(/receita: \{[\s\S]*?tipoCategoria: "RECEITA"/);
+    expect(cfg).toMatch(/despesa: \{[\s\S]*?tipoCategoria: "DESPESA"/);
   });
 });
 
@@ -193,7 +217,9 @@ describe("o ⓘ do card não fica por cima do ícone do card", () => {
 
 describe("os números na cara da casa", () => {
   it("valor da conta e do pagamento usam os tokens PLANILHA", () => {
-    expect(ler(FORM)).toContain("className={PLANILHA.numero}");
-    expect(ler(FICHA)).toContain("PLANILHA.numero");
+    // o valor da conta é o campo de dinheiro da casa, no formulário comum (Nova e Editar)
+    expect(ler(COBRANCA_FORM)).toContain("<InputDinheiro valor={f.valor}");
+    // PR C: no painel do detalhe, os valores são os blocos comuns (tabular-nums no valor grande e nas linhas)
+    expect(ler("components/financeiro/detalhe/painel-detalhe.tsx")).toContain('const num = "md:text-right tabular-nums";');
   });
 });

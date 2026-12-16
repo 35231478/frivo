@@ -8,7 +8,7 @@
  *    produto novo (nome editável e visível); preço inválido trava;
  *  - sem Financeiro: o financeiro fica só leitura e não vai no corpo;
  *  - importar pelo atalho do Financeiro abre a nota com o "voltar" para Contas a pagar;
- *  - conta a pagar manual: centro de custo e boleto (conferido antes de enviar).
+ *  - conta a pagar manual (a Nova despesa): centro de custo e boleto (conferido antes de enviar).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -34,7 +34,8 @@ const CENTROS = [{ id: "ccObra", nome: "Obra Shopping Norte", ativo: true }, { i
 // Carrega (compila) os componentes uma vez, fora do tempo de cada teste
 beforeAll(async () => {
   await Promise.all([
-    import("@/components/compras/conciliacao-nota"), import("@/components/compras/importar-nota"), import("@/components/financeiro/conta-pagar-form"),
+    import("@/components/compras/conciliacao-nota"), import("@/components/compras/importar-nota"), import("@/components/financeiro/lancamento/nova-despesa"),
+    import("@/components/providers/permissoes-provider"),
   ]);
 }, 120_000);
 
@@ -296,35 +297,53 @@ describe("atalho e conta a pagar manual", () => {
     expect(nav.push).toHaveBeenCalledWith("/estoque/notas/n9?de=contas-pagar");
   });
 
-  it("conta a pagar manual: centro de custo e boleto (conferido na hora e antes de enviar)", async () => {
-    const { ContaPagarForm } = await import("@/components/financeiro/conta-pagar-form");
-    await montar(createElement(ContaPagarForm, {}));
+  // A conta a pagar manual é a Nova despesa (o formulário comum, docs/contas-pagar/p1-nova-despesa.md)
+  const esperarMais = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
+  async function novaDespesa() {
+    respostas["/api/cadastros/contas-bancarias"] = { status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true }] };
+    respostas["/api/tecnicos"] = { status: 200, corpo: [] };
+    respostas["/api/pedidos-compra"] = { status: 200, corpo: [] };
+    const [{ NovaDespesa }, { PermissoesProvider }, { permissoesTotais }] = await Promise.all([
+      import("@/components/financeiro/lancamento/nova-despesa"), import("@/components/providers/permissoes-provider"), import("@/lib/permissoes"),
+    ]);
+    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(NovaDespesa, { contaPadraoId: "cb1" }) }));
+    await esperarMais();
     await escolher($('[data-seletor-cadastro="fornecedores"]'), "fA");
-    await digitar($('input[placeholder="Ex: Compra de peças"]'), "Peças");
-    await digitar($('input[type="number"]'), "214.03");
+    await digitar($('[data-campo-nome="descricao"] input'), "Peças");
+    await digitar($("[data-input-dinheiro]"), "214,03");
+    await escolher($('[data-seletor-cadastro="categorias-financeiras"]'), "catMat");
+    await esperarMais();
+  }
+  const formaBoleto = () => escolher($$("select").find((s) => [...(s as HTMLSelectElement).options].some((o) => o.value === "BOLETO")), "BOLETO");
+  const posts = () => chamadas.filter((c) => c.metodo === "POST" && c.url === "/api/contas-pagar");
+
+  it("conta a pagar manual: centro de custo e boleto (conferido na hora e antes de enviar)", async () => {
+    await novaDespesa();
     await escolher($('[data-seletor-cadastro="centros-custo"]'), "ccObra");
+    await formaBoleto();
+    await esperarMais();
     await digitar($('input[name="boleto"]'), BOLETO.slice(0, 46) + "9");
     expect(txt("[data-boleto-erro]")).toMatch(/^Dígito verificador não confere/);
-    await clicar(botao("Criar conta a pagar"));
-    expect(txt('.bg-atrasado-claro')).toMatch(/Boleto: Dígito verificador não confere/);
-    expect(ultima("/api/contas-pagar")).toBeUndefined();
+    await clicar($("[data-salvar]"));
+    await esperarMais();
+    expect(caixa.textContent).toMatch(/Boleto: Dígito verificador não confere/);
+    expect(posts()).toHaveLength(0);
     await digitar($('input[name="boleto"]'), BOLETO);
     expect(txt("[data-boleto-ok]")).toMatch(/^Caixa \(104\)· R\$ 214,03/);
-    expect($("[data-boleto-aviso]")).toBeNull(); // valor bate
+    // o valor bate (só pode haver o aviso da data: a Nova despesa já abre com um vencimento)
+    expect($$("[data-boleto-aviso]").map((a) => a.textContent ?? "").filter((a) => !a.startsWith("O boleto vence em"))).toEqual([]);
     respostas["/api/contas-pagar"] = { status: 201, corpo: {} };
-    await clicar(botao("Criar conta a pagar"));
-    expect(ultima("/api/contas-pagar")!.corpo).toMatchObject({ fornecedorId: "fA", centroCustoId: "ccObra", boleto: BOLETO });
+    await clicar($("[data-salvar]"));
+    await esperarMais();
+    expect(posts().at(-1)!.corpo).toMatchObject({ fornecedorId: "fA", centroCustoId: "ccObra", boleto: BOLETO, valorTotal: 214.03 });
   });
 
   it("conta a pagar manual sem centro de custo nem boleto: vão null (o contrato da API), não texto vazio", async () => {
-    const { ContaPagarForm } = await import("@/components/financeiro/conta-pagar-form");
-    await montar(createElement(ContaPagarForm, {}));
-    await escolher($('[data-seletor-cadastro="fornecedores"]'), "fA");
-    await digitar($('input[placeholder="Ex: Compra de peças"]'), "Peças");
-    await digitar($('input[type="number"]'), "214.03");
+    await novaDespesa();
     respostas["/api/contas-pagar"] = { status: 201, corpo: {} };
-    await clicar(botao("Criar conta a pagar"));
-    const corpo = ultima("/api/contas-pagar")!.corpo;
+    await clicar($("[data-salvar]"));
+    await esperarMais();
+    const corpo = posts().at(-1)!.corpo;
     expect(corpo.centroCustoId).toBeNull();
     expect(corpo.boleto).toBeNull();
   });

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { respostaAnexo } from "@/lib/anexos-server";
+import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { exigirPermissao } from "@/lib/permissoes-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
@@ -17,8 +17,9 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
 
   // Binário com o tipo decidido pelos BYTES (nosniff + sandbox) — resolve também o anexo grande
-  // que estourava o limite de resposta quando ia como JSON base64
-  return respostaAnexo(anexo, req.nextUrl.searchParams.get("inline") === "1");
+  // que estourava o limite de resposta quando ia como JSON base64.
+  // FOTOS FORA DO BANCO (b): o arquivo de um id nunca muda (só se exclui), então o navegador guarda (antes: no-store)
+  return respostaDoArquivo(empresaId, anexo, req.nextUrl.searchParams.get("inline") === "1", { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }
 
 export async function DELETE(_: NextRequest, { params }: Params) {

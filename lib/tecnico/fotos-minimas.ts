@@ -126,6 +126,19 @@ export function salasSemFotos<E extends EquipamentoParaFotos>(equipamentos: read
     });
 }
 
+/**
+ * P-18 (varredura g2-02): as salas que o "N de M" já conta (atendidas e completas no checklist) e ainda sem as fotos
+ * mínimas, na ordem da lista — a pendência que aparece embaixo do contador. Lê o `fotosFaltam` do aparelho (recalcular),
+ * que já sabe a regra do tipo de OS e não reavalia a atividade concluída.
+ */
+export function salasContadasSemFotos<E extends EquipamentoParaFotos & { completo: boolean; fotosFaltam?: FaltaFotos | null }>(equipamentos: readonly E[]): SalaSemFoto<E>[] {
+  return ordemNoApp(equipamentos)
+    .filter((e) => e.feito && e.completo && !!e.fotosFaltam && !naoAtendido(e))
+    .map((e) => ({ equipamentoId: e.equipamento.id, sala: linhaDoEquipamento(e.equipamento).sala, falta: e.fotosFaltam!, e }));
+}
+/** P-18: "Sem as fotos mínimas: Sala 101 e Sala 102" (as mesmas palavras do Concluir); vazio = nenhuma */
+export const textoSemFotos = (salas: readonly { sala: string }[]) => (salas.length ? `Sem as fotos mínimas: ${listaSalas(salas)}` : "");
+
 /** O mínimo do tipo, como o técnico e o escritório leem ("1 de antes e 1 de depois") */
 export function textoRegra(r: FotosMinimas): string {
   const p = [r.antes && `${r.antes} de antes`, r.depois && `${r.depois} de depois`].filter(Boolean);

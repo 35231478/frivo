@@ -180,7 +180,21 @@ describe("fechamento do mês com comissões", () => {
       { usuarioId: "u2", nome: "Bia", tecnicoId: null, valor: 10 }, { usuarioId: "u1", nome: "Ana", tecnicoId: "t1", valor: 30 },
       { usuarioId: "u1", nome: "Ana", tecnicoId: "t1", valor: -5 }, { usuarioId: "u3", nome: "Caio", tecnicoId: null, valor: -8 },
       { usuarioId: null, nome: "?", tecnicoId: null, valor: 99 },
-    ])).toEqual([{ usuarioId: "u1", nome: "Ana", tecnicoId: "t1", valor: 25 }, { usuarioId: "u2", nome: "Bia", tecnicoId: null, valor: 10 }]);
+    ])).toEqual([{ chave: "u1", usuarioId: "u1", nome: "Ana", tecnicoId: "t1", valor: 25 }, { chave: "u2", usuarioId: "u2", nome: "Bia", tecnicoId: null, valor: 10 }]);
+  });
+
+  it("QA-59: o colaborador sem login soma pela ficha (no nome dele); com login e sem login do mesmo colaborador são duas chaves", () => {
+    expect(comissoesPorPessoa([
+      { usuarioId: null, nome: "Diego", tecnicoId: "tD", valor: 10 }, { usuarioId: null, nome: "Diego", tecnicoId: "tD", valor: 5 },
+      { usuarioId: "uR", nome: "Rafael", tecnicoId: "tR", valor: 15 },
+    ])).toEqual([{ chave: "t:tD", usuarioId: null, nome: "Diego", tecnicoId: "tD", valor: 15 }, { chave: "uR", usuarioId: "uR", nome: "Rafael", tecnicoId: "tR", valor: 15 }]);
+  });
+
+  it("QA-59: na folha, o sem login cai na linha dele; se ganhou login no meio do mês, antes e depois vão para a MESMA linha", () => {
+    const folha = { linhas: [{ tecnicoId: "tD", nome: "Diego", perfil: "Preventiva", posicao: 1, escore: 80, faixa: null, valor: 100 }], total: 100 };
+    const f = folhaComComissoes(folha, [{ usuarioId: null, nome: "Diego", tecnicoId: "tD", valor: 15 }, { usuarioId: "uD", nome: "Diego", tecnicoId: "tD", valor: 5 }, { usuarioId: null, nome: "Lia", tecnicoId: "tL", valor: 7 }]);
+    expect(f.linhas.map((l) => [l.nome, l.valor, l.comissao, l.usuarioId, l.tecnicoId])).toEqual([["Diego", 100, 20, "uD", "tD"], ["Lia", 0, 7, null, "tL"]]);
+    expect(f.totalComissao).toBe(27);
   });
 
   it("folha com comissão: junta na linha do mesmo colaborador (uma conta por pessoa); quem só tem comissão ganha linha própria", () => {

@@ -33,7 +33,7 @@ const comoTecnico = () => { sessao.atual = { user: { id: "uLia", name: "Lia Souz
 const ROTAS = {
   projetos: "projetos", projeto: "projetos/[id]", situacao: "projetos/[id]/situacao", etapas: "projetos/[id]/etapas", etapa: "projetos/[id]/etapas/[etapaId]",
   os: "projetos/[id]/os", vinculo: "projetos/[id]/os/[vinculoId]", gerar: "projetos/[id]/os/gerar", reagendar: "projetos/[id]/os/reagendar",
-  cancelar: "projetos/[id]/os/cancelar", quantidade: "projetos/os/[osId]/quantidade", sync: "tecnico/sync",
+  cancelar: "projetos/[id]/os/cancelar", quantidade: "projetos/os/[osId]/quantidade", sync: "tecnico/sync", candidatas: "projetos/[id]/os/candidatas",
 } as const;
 async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; etapaId?: string; vinculoId?: string; osId?: string; corpo?: unknown } = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/api/${ROTAS[rota]}/route`);
@@ -177,15 +177,24 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR B — as OS da obra (PostgreSQL real)
   describe("ligar, quantidade e avanço", () => {
     it("liga OS avulsa do mesmo cliente (uma obra só), desliga só a ligada; a gerada não", async () => {
       await prisma.ordemServico.createMany({ data: [
-        { id: "osAv", empresaId: "e1", numero: "OS-500", clienteId: "c1", criadoPorId: "uA", descricao: "Avulsa", status: "ABERTA" },
+        { id: "osAv", empresaId: "e1", numero: "OS-500", clienteId: "c1", criadoPorId: "uA", descricao: "Avulsa", status: "ABERTA", criadoEm: AGORA },
         { id: "osOutro", empresaId: "e1", numero: "OS-501", clienteId: "c2", criadoPorId: "uA", descricao: "Outro cliente" },
+        { id: "osCanc", empresaId: "e1", numero: "OS-502", clienteId: "c1", unidadeId: "u1", criadoPorId: "uA", descricao: "Cancelada", status: "CANCELADA" },
       ] });
+      // PRJ-08: a escolha é entre as OS do cliente fora de obra e não canceladas (nada de digitar o número)
+      const candidatas = async () => (await chamar("candidatas", "GET", { id: obra })).json.os as any[];
+      expect(await candidatas()).toEqual([{ id: "osAv", numero: "OS-500", status: "ABERTA", aberta: "2026-12-01", local: null }]);
+      so({ projetos: ["visualizar", "editar"], ordens: ["visualizar"] });
+      expect((await chamar("candidatas", "GET", { id: obra })).status).toBe(403);
+      como();
       const e = await etapaDe({ dataFim: "2026-12-01" });
       expect((await chamar("os", "POST", { id: obra, corpo: { numero: "os-501" } })).json.campos).toEqual({ numero: "A OS é de outro cliente." });
       expect((await chamar("os", "POST", { id: obra, corpo: { numero: "OS-999" } })).json.campos).toEqual({ numero: "OS não encontrada." });
       expect((await chamar("os", "POST", { id: obra, corpo: { numero: "500", etapaId: e } })).status).toBe(201);
       expect((await chamar("os", "POST", { id: obra, corpo: { numero: "OS-500" } })).json.campos.numero).toBe("A OS já está na obra OBR-1.");
+      expect(await candidatas()).toEqual([]); // já na obra, sai da escolha
       await gerar([{ id: e }], { confirmar: true });
+      expect((await candidatas()).map((o) => o.numero)).toEqual([]); // as geradas também já estão na obra
       const lista = await osDaObra();
       const ligada = lista.find((o) => o.numero === "OS-500"), gerada = lista.find((o) => o.origem === "GERADA");
       expect(ligada).toMatchObject({ origem: "VINCULADA", etapa: "Instalação dos aparelhos" });

@@ -16,6 +16,7 @@
  */
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+import { performance } from "node:perf_hooks";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -59,7 +60,9 @@ const ROTA = "https://www.google.com/maps/dir/?api=1&travelmode=driving&destinat
 const CARTOES: Record<string, Record<string, unknown>> = {
   aC: { hora: "09:00", cliente: "Padaria Pão Quente", descricao: "Limpeza do forno" },
   aA: { hora: "13:00", cliente: "Hospital Santa Luzia", descricao: `${PEDIDO}\n\n${RODAPE}`, chamado: true, orientacao: ORIENTACAO },
-  aB: { hora: "15:00", cliente: "Escola Viva", descricao: "Preventiva mensal" },
+  // P-17: a aB (em andamento) está PAUSADA — com uma OS em andamento sem pausa, a aA deixaria de ser a próxima e perderia
+  // o "Cheguei" da linha, que é o que este arquivo testa (a regra nova: tests/unit/app-p02-p17-meu-dia*.test.ts)
+  aB: { hora: "15:00", cliente: "Escola Viva", descricao: "Preventiva mensal", pausa: { clientId: "pz", motivo: "Aguardando peça", inicio: "2026-11-12T14:00:00.000Z", impedimento: false } },
   aD: { hora: "10:00", cliente: "Mercado Bom Preço", descricao: "Instalação", dia: AMANHA },
 };
 function cartao(id: string): CartaoTela {
@@ -99,7 +102,7 @@ const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (url === "/api/tecnico/sync") {
     const corpo = JSON.parse(String(init!.body));
     lotes.push(corpo);
-    enviadas.push(...corpo.operacoes);
+    enviadas.push(...corpo.operacoes.filter((o: any) => o.tipo !== "visualizada")); // a 1ª abertura (parte 14): teste próprio
     return json({
       resultados: corpo.operacoes.map((o: any) => {
         if (o.tipo === "iniciar") servidor.status[o.atividadeId] = "EM_ANDAMENTO";
@@ -152,9 +155,18 @@ afterEach(() => {
 
 const USUARIO = { id: "uT", nome: "João Silva", email: "joao@clima.com", empresaNome: "Clima Total", podeGravar: true };
 const esperar = async (n = 8) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
+/**
+ * Espera a TELA chegar ao estado pedido (a condição), deixando o React, o banco do aparelho e o motor andarem entre
+ * uma olhada e outra. O limite é de relógio de verdade (o Date do teste está parado no meio-dia), não um número de
+ * voltas (eram 150, ~1 s num shard carregado do CI); curto o bastante para um teste quebrado falhar logo, sem segurar o shard.
+ */
+const PRAZO_ESPERA_MS = 5_000;
 async function esperarAte(cond: () => boolean, msg = "condição") {
-  for (let i = 0; i < 150; i++) { if (cond()) return; await esperar(1); }
-  throw new Error(`não aconteceu: ${msg}`);
+  const inicio = performance.now();
+  while (performance.now() - inicio < PRAZO_ESPERA_MS) { if (cond()) return; await esperar(1); }
+  if (cond()) return;
+  const { situacao, pendentes } = motor.atual;
+  throw new Error(`não aconteceu: ${msg} (esperou ${Math.round(performance.now() - inicio)} ms; motor: ${situacao}, ${pendentes} na fila)`);
 }
 const $ = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector(sel) as T | null;
 const $$ = (sel: string) => [...document.body.querySelectorAll(sel)] as HTMLElement[];
@@ -179,6 +191,8 @@ const botaoRodape = (evento: EventoAviso) => $<HTMLButtonElement>(`[data-rodape-
 /** Os botões do rodapé da OS, na ordem (sem o ⋯ "Mais ações") */
 const acoesRodape = () => [...document.querySelectorAll("[data-rodape-os] button:not([data-mais-acoes])")].map((b) => texto(b));
 const avisosEnviados = () => enviadas.filter((o) => o.tipo === "avisoCliente");
+// sem a "visualizada" da 1ª abertura da OS (parte 14: teste próprio em app-tecnico-ui)
+const filaSemVista = async () => (await banco.fila()).filter((o) => o.tipo !== "visualizada");
 const naFila = async () => (await banco.fila()).filter((o) => o.tipo === "avisoCliente" && o.estado !== "enviada");
 const toasts = () => [...ditos];
 /** Os botões principais da execução (depois do "Cheguei"): o serviço, nunca mais "A caminho"/"Cheguei" */
@@ -613,7 +627,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     await esperarAte(() => vista() === "os", "entrou na OS");
     await abrirDetalhes();
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "chegada confirmada");
-    expect(await banco.fila()).toEqual([]); // subiu e o retrato novo já chegou: nada na fila
+    expect(await filaSemVista()).toEqual([]); // subiu e o retrato novo já chegou: nada na fila
     online = false;
     await reabrir();
     await esperarAte(() => $$("[data-cartao]").length === 3, "Meu dia do aparelho");
@@ -740,7 +754,7 @@ describe("N4: OS de DIA FUTURO não tem 'Cheguei' nem 'A caminho'; a de hoje vai
     expect(botaoRodape("A_CAMINHO")).toBeNull();
     expect(texto($("[data-rodape-os] [data-acao-principal='agendada']"))).toBe("Agendada para sex, 13 nov");
     expect($("[data-trava-chegada]")).toBeNull();
-    expect(await banco.fila()).toEqual([]);
+    expect(await filaSemVista()).toEqual([]);
   });
 
   it("OS de dia PASSADO (atrasada) segue como era: 'Cheguei' pergunta; cancelar não grava nada; confirmar registra e entra", async () => {
@@ -752,11 +766,11 @@ describe("N4: OS de DIA FUTURO não tem 'Cheguei' nem 'A caminho'; a de hoje vai
     expect(texto($("[data-confirmacao]"))).toContain("OS agendada para 11/11");
     expect(texto($("[data-confirmacao]"))).toContain("Registrar a chegada agora?");
     await clicar($("[data-confirmar-nao]"));
-    expect(await banco.fila()).toEqual([]);
+    expect(await filaSemVista()).toEqual([]);
     await clicar(botaoRodape("A_CAMINHO"));
     expect(texto($("[data-confirmacao]"))).toContain("Avisar o cliente agora?");
     await clicar($("[data-confirmar-nao]"));
-    expect(await banco.fila()).toEqual([]);
+    expect(await filaSemVista()).toEqual([]);
 
     await clicar(botaoRodape("CHEGOU"));
     await clicar($("[data-confirmar-sim]"));

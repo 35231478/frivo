@@ -32,7 +32,12 @@ describe("N1: a trilha do topo só faz link do que tem página", () => {
     const reais = (readdirSync(base, { recursive: true }) as string[])
       .map((f) => f.split(path.sep).join("/"))
       .filter((f) => /(^|\/)page\.tsx$/.test(f))
-      .map((f) => "/" + f.replace(/(^|\/)page\.tsx$/, "").split("/").filter((s) => s && !/^\(.*\)$/.test(s)).map((s) => (/^\[.+\]$/.test(s) ? "[id]" : s)).join("/"))
+      // Como o Next lê o endereço: grupo "(x)" e camada paralela "@x" não entram; a rota interceptada "(.)[id]" é o
+      // mesmo endereço "[id]" (a OS por cima da lista, Field parte 1b)
+      // "(..)x" sobe um segmento (as Atividades abrem /ordens/[id] por cima delas: atividades/@camada/(..)ordens/[id])
+      .map((f) => "/" + f.replace(/(^|\/)page\.tsx$/, "").split("/").filter((s) => s && !/^\(.*\)$/.test(s) && !s.startsWith("@"))
+        .reduce<string[]>((acc, s) => (s.startsWith("(..)") && !s.startsWith("(...)") ? [...acc.slice(0, -1), s.slice(4)] : [...acc, s]), [])
+        .map((s) => s.replace(/^\(\.{1,3}\)/, "")).map((s) => (/^\[.+\]$/.test(s) ? "[id]" : s)).join("/"))
       .map((r) => (r === "/" ? "/" : r.replace(/\/$/, "")));
     expect([...new Set(reais)].sort()).toEqual([...new Set(PAGINAS_DO_PAINEL)].sort());
   });
@@ -61,10 +66,11 @@ describe("N1: a trilha do topo só faz link do que tem página", () => {
 
 /* ───────────────────────── N2: Ver QR ───────────────────────── */
 
-describe("N2: o cadastro por foto leva à aba do QR do equipamento salvo", () => {
-  it("o link é o da edição com aba=qrcode, que a página de edição abre", () => {
-    expect(fonte("components/equipamentos/cadastro-por-foto.tsx")).toContain("/equipamentos/${salvo.id}/editar?aba=qrcode");
-    expect(PAGINAS_DO_PAINEL).toContain("/equipamentos/[id]/editar");
+describe("N2: o cadastro por foto leva ao QR do equipamento salvo", () => {
+  it("EQP-01 (09/12): o link é a ficha com o 'QR Code' já aberto; a aba QR da edição saiu", () => {
+    expect(fonte("components/equipamentos/cadastro-por-foto.tsx")).toContain("href={urlQrDoEquipamento(salvo.id)}");
+    expect(fonte("components/equipamentos/cadastro-por-foto.tsx")).not.toContain("aba=qrcode");
+    expect(PAGINAS_DO_PAINEL).toContain("/equipamentos/[id]");
   });
 });
 

@@ -97,7 +97,7 @@ describe("a pendência no sino e no painel", () => {
     despesasCampo: 0, estoqueNegativoCampo: 0, materiaisConferir: n, materialConferirOsId: osId,
   });
   it("uma OS: abre ela na aba Comercial; várias: a lista de OS filtrada", () => {
-    expect(itemPendencia("materiaisConferir", dados(1, "osX")).href).toBe("/ordens/osX?aba=comercial");
+    expect(itemPendencia("materiaisConferir", dados(1, "osX")).href).toBe("/ordens/osX?aba=produtos");
     expect(itemPendencia("materiaisConferir", dados(3)).href).toBe(`/ordens?material=${FILTRO_MATERIAL_CONFERIR}&periodo=todos`);
     expect(PENDENCIAS.materiaisConferir.rotulo).toBe("Material de campo a conferir");
   });

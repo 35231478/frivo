@@ -22,7 +22,7 @@ import {
 } from "@/lib/exportacao/arquivos";
 import { csvEmPedacos, emLotes, situacaoContratoImportacao } from "@/lib/exportacao/servidor";
 import { zipEmStream, type ArquivoStream } from "@/lib/zip-stream";
-import { ENTIDADES_IMPORTACAO } from "@/lib/importacao/entidades";
+import { ENTIDADES_DA_IMPLANTACAO } from "@/lib/importacao/entidades";
 import { itemConfig, podeVerItemConfig, secoesVisiveis } from "@/lib/navegacao/configuracoes";
 import { permissoesTotais } from "@/lib/permissoes";
 
@@ -129,7 +129,9 @@ describe("o catálogo do pacote", () => {
 
   it("TODA planilha da Implantação está no pacote, com a entidade da importação", () => {
     const comImportacao = ARQUIVOS.filter((a) => a.importacao).map((a) => a.importacao);
-    expect([...comImportacao].sort()).toEqual([...ENTIDADES_IMPORTACAO].sort());
+    // As receitas (Contas a receber, PR 9) usam o motor, mas não são planilha da Implantação: o pacote leva as contas
+    // a receber no arquivo do financeiro
+    expect([...comImportacao].sort()).toEqual([...ENTIDADES_DA_IMPLANTACAO].sort());
     for (const a of ARQUIVOS.filter((x) => x.importacao)) expect(a.parte).toBe("cadastros");
   });
 

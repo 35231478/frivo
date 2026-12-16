@@ -37,7 +37,7 @@ async function publico(modulo: string, params: Record<string, string>, query: st
   const mod = await import(/* @vite-ignore */ `@/app/(publico)/obra/${modulo}/route`);
   const res: Response = await mod.GET(new NextRequest(`http://localhost/obra/x${query ? `?${query}` : ""}`), { params: Promise.resolve(params) });
   const tipo = res.headers.get("content-type") ?? "";
-  return { status: res.status, tipo, bytes: tipo.includes("json") ? null : new Uint8Array(await res.arrayBuffer()) };
+  return { status: res.status, tipo, cache: res.headers.get("cache-control"), bytes: tipo.includes("json") ? null : new Uint8Array(await res.arrayBuffer()) };
 }
 const br = (dia: string, hora: string) => new Date(`${dia}T${hora}:00-03:00`);
 const ENVIAR = "projetos/[id]/relatorio/enviar", PDF = "projetos/[id]/relatorio/pdf";
@@ -228,7 +228,15 @@ describe.skipIf(!URL_PG)("Projetos O-5, o diário no envio — o diário de obra
       const pedir = (id: string, q: string) => publico(FOTO_PUBLICA, { fotoId: id }, q);
       const ok = await pedir(foto, `r=${token}&o=${encodeURIComponent(o)}`);
       expect([ok.status, ok.tipo]).toEqual([200, "image/png"]);
-      expect((await pedir(anexo, `r=${token}&o=${encodeURIComponent(o)}`)).status).toBe(200);
+      // Fotos fora do banco (b): o navegador guarda (antes: só 1 hora); a miniatura da tela abre pelo mesmo link
+      expect(ok.cache).toBe("private, max-age=86400");
+      const ax = await pedir(anexo, `r=${token}&o=${encodeURIComponent(o)}`);
+      expect([ax.status, ax.cache]).toEqual([200, "private, max-age=2592000, immutable"]);
+      const mini = await pedir(foto, `r=${token}&o=${encodeURIComponent(o)}&tam=mini`);
+      expect(mini.status).toBe(200);
+      expect(mini.tipo).toMatch(/^image\//);
+      expect((await pedir(anexo, `r=${token}&o=${encodeURIComponent(o)}&tam=mini`)).status).toBe(200);
+      expect((await pedir(fotoDepois, `r=${token}&o=${encodeURIComponent(o)}&tam=mini`)).status).toBe(404);
       expect((await pedir(foto, `r=${token}`)).status).toBe(404);
       // Adulterado: troca o último caractere por OUTRO (se a assinatura já termina em "A", trocar por "A" não adultera nada)
       expect((await pedir(foto, `r=${token}&o=${encodeURIComponent(`${o.slice(0, -1)}${o.endsWith("A") ? "B" : "A"}`)}`)).status).toBe(404);

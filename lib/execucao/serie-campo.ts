@@ -18,6 +18,7 @@ import { mesmaChave } from "@/lib/texto/comparar";
 import { registrarSerieDeCampo } from "@/lib/equipamento/alteracoes-campo-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { DO_APP } from "@/lib/colaborador/app";
 
 export const ACAO_SERIE_CAMPO = "Nº de série gravado em campo";
 export const MSG_SERIE_JA_PREENCHIDA = "O cadastro já tem nº de série: nada foi trocado.";
@@ -53,7 +54,7 @@ export async function gravarSerieEmCampo(ctx: ContextoExecucao, equipamentoId: s
 
   const titulo = (eq.nome ?? "").trim() || [eq.marca, eq.modelo].filter((v) => v.trim()).join(" ") || "Equipamento";
   await prisma.osHistorico.create({
-    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_SERIE_CAMPO, detalhes: `${titulo}: nº de série ${serie}, lido da etiqueta (app do técnico).` },
+    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_SERIE_CAMPO, detalhes: `${titulo}: nº de série ${serie}, lido da etiqueta ${DO_APP}.` },
   });
   return { ok: true, status: 200, dados: { equipamentoId: eq.id, numeroSerie: serie, gravada: true } };
 }

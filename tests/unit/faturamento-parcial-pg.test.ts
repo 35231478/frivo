@@ -121,7 +121,8 @@ describe.skipIf(!URL_PG)("Faturamento parcial (PostgreSQL real)", () => {
       { id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" },
       { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" },
     ] });
-    await prisma.configuracao.create({ data: { empresaId: "e1", issAliquota: 5 } });
+    // Parte 5a: este teste é do faturamento, não da conferência — a empresa fatura sem esperar a conferência
+    await prisma.configuracao.create({ data: { empresaId: "e1", issAliquota: 5, faturarEsperaConferencia: false } });
     await prisma.usuario.createMany({ data: [
       { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x" },
       { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },

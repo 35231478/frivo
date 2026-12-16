@@ -17,6 +17,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { comContaDaBaixa } from "../util/conta-da-baixa";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_parcelas_${process.pid}`;
@@ -46,6 +47,7 @@ const logar = (empresaId = "e1") => {
 };
 
 async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown, url = "http://localhost/api/x") {
+  corpo = await comContaDaBaixa(rota, metodo, corpo, sessao.atual?.user?.empresaId, params); // pergunta 7: baixa sempre com conta
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
   const req = new NextRequest(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
@@ -110,8 +112,8 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
       { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },
     ] });
     await prisma.cliente.createMany({ data: [
-      { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181", diaFaturamento: 10 },
-      { id: "c2", empresaId: "e2", nome: "Hospital", cpfCnpj: "11222333000181" },
+      { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181", diaFaturamento: 10, cep: "74000000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" },
+      { id: "c2", empresaId: "e2", nome: "Hospital", cpfCnpj: "11222333000181", cep: "74000000", endereco: "Rua 1", cidade: "Goiânia", estado: "GO" },
     ] });
     await prisma.servico.create({ data: { id: "sSN", empresaId: "e1", nome: "Instalação", codigo: "INST01", codigoLc116: "14.01" } });
     await prisma.contaBancaria.create({ data: { id: "cb1", empresaId: "e1", nome: "Inter PJ" } });
@@ -223,6 +225,27 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     expect((await prisma.contaReceberRecebimento.findMany({ where: { contaReceberId: c.id } })).map((r: any) => [Number(r.valor), r.origem, r.observacao])).toEqual([[1234.56, "MANUAL", "ok"]]);
     expect((await eventos(c.id)).at(-1)).toEqual(["RECEBIDA", expect.stringMatching(/^R\$\s?1\.234,56 em 14\/11\/2026 · Transferência · Inter PJ · ok$/)]);
     expect(await chamar("contas-receber/[id]", "PUT", { id: c.id }, { status: "RECEBIDO", dataRecebimento: "2026-11-14" })).toMatchObject({ status: 409, json: { erro: "Esta conta já foi recebida." } });
+  });
+
+  it("PR B do detalhe: juros, multa, desconto e tarifa — gravados à parte; a conta quita pelo valor; o caixa recebe valor + juros + multa − desconto − tarifa", async () => {
+    const { recebidoNoPeriodo } = await import("@/lib/financeiro/parcelas-server");
+    const faixa = { gte: dia("2026-11-09"), lt: dia("2026-11-10") };
+    const antes = (await recebidoNoPeriodo("e1", faixa)).valor;
+    const c = await novaConta(1000, "2026-11-30");
+    // Negativo e desconto + tarifa acima do que entra: recusados, nada gravado
+    expect(await receber(c.id, { data: "2026-11-09", juros: -1 })).toMatchObject({ status: 400, json: { erro: "Juros, multa, desconto e tarifa não podem ser negativos" } });
+    expect(await receber(c.id, { valor: 100, data: "2026-11-09", desconto: 90, tarifa: 10.01 })).toMatchObject({ status: 400, json: { erro: "Desconto e tarifa passam do valor recebido com juros e multa." } });
+    expect(await prisma.contaReceberRecebimento.count({ where: { contaReceberId: c.id } })).toBe(0);
+
+    const r = await receber(c.id, { data: "2026-11-09", juros: 12.5, multa: 20, desconto: 15, tarifa: 3.49 });
+    expect(r).toMatchObject({ status: 201, json: { quitou: true, saldo: 0, valor: 1000 } });
+    const [rec] = await prisma.contaReceberRecebimento.findMany({ where: { contaReceberId: c.id } });
+    expect([Number(rec.valor), Number(rec.jurosMulta), Number(rec.multa), Number(rec.desconto), Number(rec.tarifa)]).toEqual([1000, 32.5, 20, 15, 3.49]);
+    const x = await conta(c.id);
+    expect([x.status, Number(x.valorRecebido)]).toEqual(["RECEBIDO", 1000]); // juros e multa não abatem a conta; desconto e tarifa não deixam saldo
+    expect((await eventos(c.id)).at(-1)).toEqual(["RECEBIDA", expect.stringMatching(/^R\$\s?1\.000,00 em 09\/11\/2026 · mais R\$\s?32,50 de juros e multa · com R\$\s?15,00 de desconto · menos R\$\s?3,49 de tarifa · Inter PJ$/)]);
+    // O dinheiro do dia: 1000 + 32,50 − 15 − 3,49
+    expect(Math.round(((await recebidoNoPeriodo("e1", faixa)).valor - antes) * 100) / 100).toBe(1014.01);
   });
 
   it("Boleto: sai pelo SALDO; com boleto emitido só a baixa total por fora; webhook recebe o saldo (origem BOLETO); cada parcela emite o seu; lançamento não", async () => {
@@ -338,8 +361,9 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     await receber(c.id, { valor: 50, data: "2026-11-15" });
     const r = await chamar("contas-receber/exportar", "GET", {}, undefined, "http://localhost/api/contas-receber/exportar?periodo=todos&q=Exporta");
     const linhas = r.texto!.replace(/^﻿/, "").split("\n");
-    expect(linhas[0]).toBe('"Número";"Cliente";"CNPJ";"Descrição";"Categoria";"Vencimento";"Valor";"Status";"Parcela";"Recebido";"Em aberto"');
-    expect(linhas[1].split(";").slice(-4)).toEqual(['"A vencer"', '""', '"50"', '"150"']);
+    // As colunas de antes no mesmo lugar; as do PR 8 vêm depois (tests/unit/relatorios-receber-pg)
+    expect(linhas[0].startsWith('"Número";"Cliente";"CNPJ";"Descrição";"Categoria";"Vencimento";"Valor";"Status";"Parcela";"Recebido";"Em aberto";')).toBe(true);
+    expect(linhas[1].split(";").slice(7, 11)).toEqual(['"A vencer"', '""', '"50"', '"150"']);
   });
 
   it("MESMO NÚMERO: os dados de antes dão os mesmos números; parcelar e receber em parte não criam nem somem dinheiro", async () => {
@@ -354,17 +378,6 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     ] });
     const antes = await fin.resumoFinanceiro("e2");
     const dAntes = await dash.dadosFinanceiro("e2", AGORA);
-    // Fluxo de caixa (novembro): os 4 cards de contas, pelo texto da tela
-    const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
-    const cardsFluxo = async () => {
-      const h = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: "11", ano: "2026" }) }));
-      return ["Previsto no mês", "A receber", "Recebido", "Atrasado"].map((r) => {
-        const m = h.match(new RegExp(`data-card-fluxo="${r}"[\\s\\S]*?tabular-nums[^>]*>([^<]+)<`));
-        return m![1].replace(/\s/g, " ");
-      });
-    };
-    const fAntes = await cardsFluxo();
-    expect(fAntes).toEqual([expect.stringMatching(/1\.800,00/), expect.stringMatching(/1\.000,00/), expect.stringMatching(/300,00/), expect.stringMatching(/500,00/)]);
     // A conta feita do jeito antigo (soma das contas): 1500 a receber no mês, 300 recebido, 500 vencido
     expect([antes.aReceberMes.contas, antes.recebidoMes.valor, antes.vencidoReceber.valor]).toEqual([1500, 300, 500]);
     expect([dAntes.recebidoMes, dAntes.aReceber.valor, dAntes.vencidos.valor, dAntes.faturadoMes]).toEqual([300, 1500, 500, 1800]);
@@ -378,8 +391,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — parcelas + baixa parcial (Postgre
     expect(depois.aReceberMes.contas + depois.recebidoMes.valor).toBe(antes.aReceberMes.contas + antes.recebidoMes.valor);
     expect([dDepois.recebidoMes, dDepois.aReceber.valor, dDepois.vencidos.valor, dDepois.faturadoMes]).toEqual([500, 1300, 300, 1800]);
     expect(depois.meses.at(-1)!.entradas).toBe(500);
-    // Fluxo: o previsto do mês não muda; os 200 saem do atrasado e entram no recebido
-    expect(await cardsFluxo()).toEqual([expect.stringMatching(/1\.800,00/), expect.stringMatching(/1\.000,00/), expect.stringMatching(/500,00/), expect.stringMatching(/300,00/)]);
+    // (os cards do fluxo de caixa antigo saíram no F4: o fluxo diário soma o extrato, testado em fluxo-extrato-f4)
     logar();
   });
 });

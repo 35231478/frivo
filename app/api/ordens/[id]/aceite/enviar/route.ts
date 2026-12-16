@@ -14,5 +14,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (foraDoEscopo) return foraDoEscopo;
   const { ator, resposta } = await guardaDoAceite(id, "colher");
   if (!ator) return resposta;
-  return responderAceite(() => pedirAceite(ator, id, new URL(req.url).origin));
+  // ?canal=email|whatsapp: a janela Compartilhar manda por um só (parte 6); sem ele, os dois
+  const url = new URL(req.url);
+  const canal = url.searchParams.get("canal");
+  const so = canal === "email" || canal === "whatsapp" ? canal : undefined;
+  return responderAceite(() => pedirAceite(ator, id, url.origin, new Date(), so));
 }

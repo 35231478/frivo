@@ -5,6 +5,7 @@ import { enviarEmail } from "@/lib/email";
 import { temModulo } from "@/lib/modulos/servidor";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { limparTentativas } from "@/lib/acesso/limite";
+import { VALIDADE_CONVITE_HORAS } from "@/lib/acesso/convite-estado";
 
 /**
  * "Esqueci minha senha" do PORTAL DO CLIENTE (UX-5/Y13) — mesmo desenho do fluxo interno
@@ -27,16 +28,24 @@ function segredo(): string {
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 const assinar = (corpo: string) => createHmac("sha256", segredo()).update(corpo).digest("base64url");
 
-export function gerarTokenSenhaPortal(c: { id: string; senha: string }, agora = Date.now()): string {
-  const dados = { u: c.id, e: agora + VALIDADE_RECUPERACAO_PORTAL_MIN * 60_000, f: impressaoDaSenha(c.senha), p: "pc" };
+/**
+ * CLI-07: o CONVITE do portal (a equipe libera o acesso e o sistema manda o link por e-mail) é o mesmo token, com a
+ * validade do convite de usuário interno (lib/acesso/convite-estado) e a marca `c: 1`, para o aviso de expirado certo.
+ */
+export const VALIDADE_CONVITE_PORTAL_HORAS = VALIDADE_CONVITE_HORAS;
+
+export function gerarTokenSenhaPortal(c: { id: string; senha: string }, agora = Date.now(), convite = false): string {
+  const validade = convite ? VALIDADE_CONVITE_PORTAL_HORAS * 3600_000 : VALIDADE_RECUPERACAO_PORTAL_MIN * 60_000;
+  const dados = { u: c.id, e: agora + validade, f: impressaoDaSenha(c.senha), p: "pc", ...(convite ? { c: 1 } : {}) };
   const corpo = b64(JSON.stringify(dados));
   return `${corpo}.${assinar(corpo)}`;
 }
 
-export type ErroTokenPortal = "invalido" | "expirado" | "usado";
+export type ErroTokenPortal = "invalido" | "expirado" | "convite_expirado" | "usado";
 export const MENSAGEM_ERRO_TOKEN_PORTAL: Record<ErroTokenPortal, string> = {
   invalido: "Link inválido. Peça um novo em “Esqueci minha senha”, na tela de entrada do portal.",
   expirado: `Este link expirou (vale ${VALIDADE_RECUPERACAO_PORTAL_MIN} minutos). Peça um novo em “Esqueci minha senha”.`,
+  convite_expirado: `Este convite expirou (vale ${VALIDADE_CONVITE_PORTAL_HORAS} horas). Peça um link novo em “Esqueci minha senha”, na tela de entrada do portal.`,
   usado: "Este link já foi usado. Se precisar, peça um novo em “Esqueci minha senha”.",
 };
 
@@ -46,7 +55,7 @@ export async function verificarTokenPortal(token: string, agora = Date.now()): P
   | { ok: false; erro: ErroTokenPortal }
 > {
   const [corpo, assinatura] = String(token ?? "").split(".");
-  let dados: { u?: string; e?: number; f?: string; p?: string } = {};
+  let dados: { u?: string; e?: number; f?: string; p?: string; c?: number } = {};
   try { dados = JSON.parse(Buffer.from(corpo ?? "", "base64url").toString("utf8")); } catch { /* inválido abaixo */ }
   const erro = (e: ErroTokenPortal) => ({ ok: false as const, erro: e });
   if (!corpo || !assinatura) return erro("invalido");
@@ -55,7 +64,7 @@ export async function verificarTokenPortal(token: string, agora = Date.now()): P
   if (esperado.length !== recebido.length || !timingSafeEqual(esperado, recebido)) return erro("invalido");
   // Token de usuário interno (ou sem a marca do portal) NÃO entra aqui
   if (!dados?.u || !dados.e || !dados.f || dados.p !== "pc") return erro("invalido");
-  if (agora > dados.e) return erro("expirado");
+  if (agora > dados.e) return erro(dados.c === 1 ? "convite_expirado" : "expirado");
   const c = await prisma.contatoCliente.findFirst({
     where: { id: dados.u, ativo: true, senha: { not: null }, cliente: { ativo: true, portalAtivo: true } },
     select: { id: true, nome: true, email: true, senha: true },
@@ -106,4 +115,30 @@ export async function enviarRecuperacaoPortal(email: string, baseUrl: string): P
     else console.warn(`[portal] link de nova senha não enviado (contato ${c.id}): ${r.erro}`);
   }
   return enviados;
+}
+
+/**
+ * CLI-07: convite do portal. A equipe libera o acesso do contato e o sistema manda, para o e-mail de login, o link de
+ * criar a senha (vale VALIDADE_CONVITE_PORTAL_HORAS). Quem chama já conferiu permissão, módulo e o contato.
+ */
+export async function enviarConvitePortal(
+  c: { id: string; nome: string; email: string; senha: string; empresaId: string },
+  baseUrl: string,
+): Promise<{ ok: boolean; erro?: string }> {
+  // O convite nunca derruba quem chama (liberar o acesso continua valendo): sem o segredo do link, só não envia
+  let token: string;
+  try { token = gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now(), true); } catch (e) {
+    console.warn(`[portal] convite não enviado (contato ${c.id}): ${e instanceof Error ? e.message : e}`);
+    return { ok: false, erro: "Link do convite indisponível no servidor." };
+  }
+  const link = `${baseUrl.replace(/\/$/, "")}/portal/definir-senha?token=${encodeURIComponent(token)}`;
+  const r = await enviarEmail(c.empresaId, {
+    tipo: "PORTAL_CONVITE", para: c.email,
+    variaveis: { usuario_nome: c.nome, link_definir_senha: link, validade_convite: `${VALIDADE_CONVITE_PORTAL_HORAS} horas` },
+    referenciaId: c.id, referenciaTipo: "CONTATO_CLIENTE",
+  }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Erro no envio." }));
+  if (r.ok) return { ok: true };
+  const erro = r.erro || "Erro no envio.";
+  console.warn(`[portal] convite não enviado (contato ${c.id}): ${erro}`);
+  return { ok: false, erro };
 }

@@ -44,7 +44,12 @@ type ItemDaCaixa = { tipo: "os"; quando: string; s: Solicitacao } | { tipo: "wha
  * - Atendimento WhatsApp (PR 2): com o módulo ligado, quem atende vê na MESMA caixa as conversas abertas do WhatsApp
  *   (canal "WhatsApp"), na ordem de chegada junto dos chamados; "Abrir conversa" leva à tela de Atendimento.
  */
-export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, children }: { totalInicial: number; canalWhatsapp?: boolean; children: React.ReactNode }) {
+export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, tiposOs, children }: {
+  totalInicial: number; canalWhatsapp?: boolean;
+  /** CAL-03: os tipos de OS ativos que a página já leu (o Aceitar não busca de novo) */
+  tiposOs: { id: string; nome: string }[];
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const { pode } = usePermissoes();
   const podeAceitar = pode("ordens", "editar");
@@ -247,7 +252,7 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, childr
             </header>
 
             {aceitando ? (
-              <AceitarNaGaveta id={aceitando} onVoltar={() => setAceitando(null)} onAceito={(id) => { setAceitando(null); removida(id); }} />
+              <AceitarNaGaveta id={aceitando} tiposOs={tiposOs} onVoltar={() => setAceitando(null)} onAceito={(id) => { setAceitando(null); removida(id); }} />
             ) : (<>
             <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-surface-alt/40">
               {erro && (
@@ -321,7 +326,7 @@ function CartaoWhatsapp({ c }: { c: ConversaCaixa }) {
         </div>
         <div className="flex items-start gap-1.5" data-dono>
           <UserRound className="w-3.5 h-3.5 shrink-0 mt-px" />
-          <span>{c.atendenteNome ? (c.minha ? "Em atendimento: é sua" : `Em atendimento por ${c.atendenteNome}`) : "Sem dono: ninguém respondeu ainda"}</span>
+          <span>{c.atendenteNome ? (c.minha ? "Comigo" : `Com ${c.atendenteNome}`) : "Sem atendente"}</span>
         </div>
       </dl>
       <div className="mt-3">

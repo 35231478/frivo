@@ -311,6 +311,29 @@ describe("O cartão do calendário — a hora à vista, ou 'sem horário'", () =
     await clicar($('[data-dia-mobile="2026-11-17"]'));
     expect($$("[data-hora-lista]").map(txt)).toEqual(["09:00", "sem horário"]);
   });
+
+  // Agenda (anotação do Edione, 07/12): as OS antigas sem hora ficam no grupo "A definir horário", sem regravar nada
+  it("o grupo 'A definir horário' aparece uma vez, depois das com hora, no dia e na lista do dia; sem elas, não aparece", async () => {
+    const { CalendarioGrid } = await import("@/components/calendario/calendario-grid");
+    await montar(createElement(CalendarioGrid, {
+      celulas: CELULAS, opcoes: OPCOES,
+      eventosPorDia: {
+        "2026-11-17": [card("a2", "2026-11-17"), card("a1", "2026-11-17", { hora: "09:00" }), card("a3", "2026-11-17")],
+        "2026-11-18": [card("b1", "2026-11-18", { hora: "10:00" })],
+      },
+    } as any));
+    const dia = $('[data-dia="2026-11-17"]')!;
+    const grupos = dia.querySelectorAll("[data-grupo-a-definir]");
+    expect(grupos.length).toBe(1);
+    expect(txt(grupos[0] as HTMLElement)).toBe("A definir horário");
+    // O título vem depois do cartão das 09:00 e antes dos dois sem hora
+    const ordem = Array.from(dia.querySelectorAll("[data-hora-card], [data-grupo-a-definir]")).map((e) => txt(e as HTMLElement));
+    expect(ordem).toEqual(["09:00", "A definir horário", "sem horário", "sem horário"]);
+    expect($('[data-dia="2026-11-18"] [data-grupo-a-definir]')).toBeNull();
+    await clicar($('[data-dia-mobile="2026-11-17"]'));
+    expect($$("[role=dialog] [data-grupo-a-definir]")).toHaveLength(1);
+    expect($$("[role=dialog] [data-hora-lista], [role=dialog] [data-grupo-a-definir]").map(txt)).toEqual(["09:00", "A definir horário", "sem horário", "sem horário"]);
+  });
 });
 
 describe("O painel de Atividades da OS — 'sem horário' também", () => {

@@ -51,14 +51,14 @@ const linha = (id: string, status: string, dataFim: string | null) => ({
   vencido: contratoVencido({ status, dataFim }, AGORA), vencendo: false, proximaOs: null,
 });
 
-async function abrirLista(contratos: ReturnType<typeof linha>[], resumo = { ativos: 2, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 2 }) {
+async function abrirLista(contratos: (ReturnType<typeof linha> & Record<string, unknown>)[], resumo = { ativos: 2, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 2, diasAviso: 60 }, hoje?: string) {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } })));
   const { ContratosListaClient } = await import("@/components/contratos/contratos-lista-client");
   const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
   await montar(createElement(SelecaoMassaProvider, {
     entidade: "contratos", idsPagina: contratos.map((c) => c.id), total: contratos.length,
     children: createElement(ContratosListaClient, {
-      contratos, total: contratos.length, pagina: 1, porPagina: 25, somaMensalFiltrada: 2000, resumo, opcoesClientes: [],
+      contratos, total: contratos.length, pagina: 1, porPagina: 25, somaMensalFiltrada: 2000, resumo, opcoesClientes: [], hoje,
     }),
   }));
 }
@@ -83,13 +83,14 @@ describe("D14 na lista /contratos", () => {
     expect(txt($("[data-cartao='ct-s']"))).not.toContain("Vencido");
   });
 
-  it("card \"Vencidos\" com o número e em destaque; \"Contratos ativos\" com a contagem recebida", async () => {
-    await abrirLista([linha("ct-a", "ATIVO", "2026-12-04T00:00:00.000Z")], { ativos: 7, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 3 });
-    const vencidos = $("[data-card-resumo='Vencidos']")!;
-    expect(txt(vencidos)).toContain("3");
-    expect(vencidos.querySelector("p")!.className).toContain("text-atrasado-texto");
-    expect(txt($("[data-card-resumo='Contratos ativos']"))).toContain("7");
-    // o filtro de status oferece "Vencido"
+  it("cartão \"Vencidos\" com o número e em destaque; \"Ativos\" com a contagem recebida", async () => {
+    await abrirLista([linha("ct-a", "ATIVO", "2026-12-04T00:00:00.000Z")], { ativos: 7, valorMensalTotal: 2000, valorAnualTotal: 24000, vencendo: 0, vencidos: 3, diasAviso: 60 });
+    const vencidos = $("[data-card='vencidos']")!;
+    expect(txt(vencidos)).toContain("3 contratos");
+    expect(vencidos.querySelector("[data-card-valor]")!.getAttribute("class")).toContain("text-atrasado");
+    expect(txt($("[data-card='ativos']"))).toContain("7 contratos");
+    // o filtro de status (no painel Filtros) oferece "Vencido"
+    await act(async () => { ($("[data-abrir-filtros]") as HTMLElement).click(); });
     expect([...document.querySelectorAll("option")].some((o) => o.value === "VENCIDO" && txt(o) === "Vencido")).toBe(true);
   });
 
@@ -128,5 +129,34 @@ describe("D14 no painel inicial (bloco Comercial)", () => {
 
     await montar(createElement(BlocoComercial, { d: dados({ contratosAtivos: null, contratosVencendo: null, contratosVencidos: null }) as any }));
     expect(txt(document.body)).not.toContain("Contratos vencidos");
+  });
+});
+
+describe("Contratos item 4 na lista: Término, Restam, Progresso e Próximo vencimento", () => {
+  it("término com 'Restam X meses' (amarelo perto do fim), barra de progresso e a próxima cobrança (vencida em vermelho)", async () => {
+    await abrirLista([
+      // 01/12/2025 a 01/06/2027, hoje 05/12/2026: restam 5 meses; 370 de 548 dias = 68%
+      { ...linha("ct-longe", "ATIVO", "2027-06-01T00:00:00.000Z"), proximoVencimento: { id: "cr1", data: "2026-12-10T00:00:00.000Z", valor: 1000, status: "PREVISTO" } },
+      { ...linha("ct-perto", "ATIVO", "2026-12-20T00:00:00.000Z"), vencendo: true, proximoVencimento: { id: "cr2", data: "2026-12-01T00:00:00.000Z", valor: 1000, status: "ATRASADO" } },
+      linha("ct-sem-fim", "ATIVO", null),
+      linha("ct-encerrado", "ENCERRADO", "2026-11-30T00:00:00.000Z"),
+    ], undefined, "2026-12-05");
+    const cel = (id: string, sel: string) => $(`[data-contrato='${id}'] ${sel}`);
+
+    expect(txt(cel("ct-longe", "[data-restam]"))).toBe("Restam 5 meses");
+    expect(cel("ct-longe", "[data-restam]")!.getAttribute("class")).not.toContain("atencao");
+    expect(cel("ct-longe", "[data-progresso]")!.getAttribute("data-progresso")).toBe("68");
+    expect(txt(cel("ct-longe", "[data-proximo-vencimento]"))).toBe("10/12/2026");
+    expect(cel("ct-longe", "[data-proximo-vencimento]")!.getAttribute("class")).not.toContain("atrasado");
+
+    expect(txt(cel("ct-perto", "[data-restam]"))).toBe("Restam 15 dias");
+    expect(cel("ct-perto", "[data-restam]")!.getAttribute("class")).toContain("atencao");
+    expect(cel("ct-perto", "[data-proximo-vencimento]")!.getAttribute("class")).toContain("atrasado");
+
+    expect(txt(cel("ct-sem-fim", "[data-termino]"))).toBe("Indeterminado");
+    expect(cel("ct-sem-fim", "[data-progresso]")).toBeNull();
+    // encerrado: só a data, sem prazo correndo
+    expect(cel("ct-encerrado", "[data-restam]")).toBeNull();
+    expect(cel("ct-encerrado", "[data-progresso]")).toBeNull();
   });
 });

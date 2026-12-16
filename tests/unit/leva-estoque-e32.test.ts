@@ -49,7 +49,7 @@ const logar = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") =>
 };
 const so = (p: Record<string, Record<string, boolean>>): Permissoes => ({ ...permissoesVazias(), ...p });
 const T = (m: string) => (db.t as any)[m] as any[];
-const mov = (id: string, produtoId: string, custo: number, data: string) => ({ id, empresaId: "e1", produtoId, tipo: "ENTRADA", origem: "COMPRA", quantidade: 10, custoUnitario: custo, data: new Date(data), criadoEm: new Date(data) });
+const mov = (id: string, produtoId: string, custo: number, data: string, saldoApos = 10) => ({ id, empresaId: "e1", produtoId, tipo: "ENTRADA", origem: "COMPRA", quantidade: 10, custoUnitario: custo, saldoApos, data: new Date(data), criadoEm: new Date(data) });
 
 beforeEach(() => {
   db.escritas = []; db.seq = 0;
@@ -73,8 +73,8 @@ beforeEach(() => {
     kitMaterial: [{ id: "kOff", empresaId: "e1", nome: "Kit antigo", ativo: false }, { id: "kB", empresaId: "e2", nome: "Kit da outra", ativo: true }],
     kitMaterialItem: [{ id: "kiB", kitId: "kB", produtoId: "pB", quantidade: 1, ordem: 0 }],
     servicoMaterial: [],
-    // Custos de compra: p1 = 50/kg (a última entrada manda), p2 = 30; p3 nunca teve compra com custo
-    movimentacaoEstoque: [mov("m1", "p1", 40, "2026-01-10"), mov("m2", "p1", 50, "2026-02-10"), mov("m3", "p2", 30, "2026-02-01"), { ...mov("m4", "p3", 99, "2026-02-01"), custoUnitario: null }],
+    // Custo médio: p1 = 45/kg (10 kg a 40 + 10 kg a 50; o último custo seria 50), p2 = 30; p3 nunca teve compra com custo
+    movimentacaoEstoque: [mov("m1", "p1", 40, "2026-01-10"), mov("m2", "p1", 50, "2026-02-10", 20), mov("m3", "p2", 30, "2026-02-01"), { ...mov("m4", "p3", 99, "2026-02-01"), custoUnitario: null }],
   };
   logar();
 });
@@ -174,8 +174,8 @@ describe("cadastro de kits de material (rotas reais, banco em memória)", () => 
     const lista = await kits("GET", undefined, undefined, "?pagina=1&por=20");
     expect(lista.status).toBe(200);
     const k = lista.json.itens.find((x: any) => x.id === r.json.id);
-    // p1: 0,5 kg × 50 = 25; p3 sem custo de compra (a soma avisa)
-    expect(k.custoReferencia).toEqual({ total: 25, semCusto: ["p3"] });
+    // p1: 0,5 kg × 45 (custo médio) = 22,5; p3 sem custo de compra (a soma avisa)
+    expect(k.custoReferencia).toEqual({ total: 22.5, semCusto: ["p3"] });
     expect(k._count.servicoMateriais).toBe(0);
     // A lista simples (seletores) traz os itens com o produto (a seção do serviço mostra o kit "aberto")
     const simples = await kits("GET", undefined, undefined, "?ativo=todos");
@@ -378,7 +378,7 @@ describe("composição do serviço (materiais padrão)", () => {
     expect((await impacto("produtos", "p2")).json.usos.map((u: any) => u.rotulo)).not.toEqual(expect.arrayContaining([expect.stringMatching(/kit|materiais padrão/)]));
     const c = await custos("p1,p2,p3,pB,nao-existe");
     expect(c.status).toBe(200);
-    expect(c.json).toEqual({ custos: { p1: 50, p2: 30 } });
+    expect(c.json).toEqual({ custos: { p1: 45, p2: 30 } }); // custo médio
     expect((await custos("")).json).toEqual({ custos: {} });
     sessao.atual = null;
     expect((await custos("p1")).status).toBe(401);

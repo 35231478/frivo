@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { respostaAnexo } from "@/lib/anexos-server";
+import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
@@ -20,8 +20,9 @@ export async function GET(req: NextRequest, { params }: Params) {
   });
   if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
 
-  // Binário com o tipo decidido pelos BYTES (nosniff + sandbox) — nunca um data URL para a tela abrir
-  return respostaAnexo(anexo, req.nextUrl.searchParams.get("inline") === "1");
+  // Binário com o tipo decidido pelos BYTES (nosniff + sandbox) — nunca um data URL para a tela abrir.
+  // FOTOS FORA DO BANCO (b): o arquivo de um id nunca muda (só se exclui), então o navegador guarda (antes: no-store)
+  return respostaDoArquivo(empresaId, anexo, req.nextUrl.searchParams.get("inline") === "1", { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }
 
 export async function DELETE(_: NextRequest, { params }: Params) {

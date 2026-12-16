@@ -74,6 +74,10 @@ describe("D14: filtro \"Vencido\" da lista usa a regra única", () => {
     expect(w).toEqual({ empresaId: "e1", status: { in: ["ATIVO", "EM_RENOVACAO"] }, dataFim: { lt: dia("2026-12-05") } });
   });
 
+  it("status=ATIVOS (o contador principal da lista): Ativo e Em renovação, a mesma regra do número", () => {
+    expect(whereContratos("e1", { status: "ATIVOS" }, NOITE_DIA_5_BR)).toEqual({ empresaId: "e1", ...condContratoAtivo() });
+  });
+
   it("o filtro junta com busca e cliente sem perder nada", () => {
     const w = whereContratos("e1", { status: "VENCIDO", busca: "CT-9", clienteId: "c1" }, NOITE_DIA_5_BR);
     expect(w.empresaId).toBe("e1");
@@ -88,10 +92,11 @@ describe("D14: a regra é uma só (lista, cards e painel inicial)", () => {
     const pagina = ler("app/(dashboard)/contratos/page.tsx");
     expect(pagina).toContain("@/lib/contratos/vigencia");
     expect(pagina).toMatch(/const vencido = contratoVencido\(c, agora\)/);
-    expect(pagina).toMatch(/count\(\{ where: \{ empresaId, \.\.\.condContratoAtivo\(\) \} \}\)/);
-    expect(pagina).toMatch(/count\(\{ where: \{ empresaId, \.\.\.condContratoVencido\(agora\) \} \}\)/);
-    // o valor dos cards soma o mesmo conjunto da contagem de ativos
-    expect(pagina).toMatch(/groupBy\(\{ by: \["periodicidade"\], where: \{ empresaId, \.\.\.condContratoAtivo\(\) \}/);
+    // item 4: a contagem e o valor de cada cartão saem da MESMA consulta (somaDe), sobre a regra de lib/contratos/vigencia
+    expect(pagina).toMatch(/groupBy\(\{ by: \["periodicidade"\], where: \{ empresaId, \.\.\.cond \}, _sum: \{ valorMensal: true \}, _count: \{ _all: true \} \}\)/);
+    expect(pagina).toMatch(/somaDe\(condContratoAtivo\(\)\)/);
+    expect(pagina).toMatch(/somaDe\(condContratoVencido\(agora\)\)/);
+    expect(pagina).toMatch(/somaDe\(condContratoVencendo\(diasAviso, agora\)\)/);
     expect(pagina).not.toMatch(/status !== "ENCERRADO"/);
     expect(pagina).not.toMatch(/status: \{ not: "ENCERRADO" \}/);
 
@@ -117,12 +122,13 @@ describe("D14: o fim da vigência nunca encerra o contrato sozinho", () => {
   }
   const codigo = [...arquivos("app"), ...arquivos("lib")].map((f) => ({ f: f.split(path.sep).join("/"), t: ler(f) }));
 
-  it("o único lugar que grava o status do contrato é a troca manual (status e ação em massa, com histórico)", () => {
+  it("o único lugar que grava o status do contrato é a troca manual (status, ação em massa e Renovar, com histórico)", () => {
     // contrato.update / updateMany cujo `data` tem `status`
     const gravaStatus = codigo
       .filter(({ t }) => /contrato\.(?:update|updateMany|upsert)\(\{[^;]*?data:\s*\{[^}]*\bstatus\b/.test(t))
       .map(({ f }) => f);
-    expect(gravaStatus).toEqual(["lib/acoes-massa/regras.ts"]);
+    // Proposta 5.4: o botão Renovar (a pessoa, com histórico) volta "Em renovação" para "Ativo"
+    expect(gravaStatus.sort()).toEqual(["lib/acoes-massa/regras.ts", "lib/contratos/renovacao-server.ts"]);
     const quemChama = codigo.filter(({ t }) => /\bmudarStatusContrato\(/.test(t)).map(({ f }) => f).sort();
     expect(quemChama).toEqual(["app/api/contratos/[id]/status/route.ts", "lib/acoes-massa/regras.ts"]);
   });

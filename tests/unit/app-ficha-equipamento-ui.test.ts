@@ -93,11 +93,13 @@ let config: ConfigApp = CONFIG_APP_PADRAO;
 const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (!online) throw new TypeError("Failed to fetch");
   const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "content-type": "application/json" } });
-  pedidos.push({ url, metodo: String(init?.method ?? "GET") });
+  // a 1ª abertura da OS vai como "visualizada" (parte 14; teste próprio em app-tecnico-ui): não é a ficha pedindo nada
+  const soVisualizada = url === "/api/tecnico/sync" && JSON.parse(String(init?.body)).operacoes.every((o: any) => o.tipo === "visualizada");
+  if (!soVisualizada) pedidos.push({ url, metodo: String(init?.method ?? "GET") });
   if (url.startsWith("/api/tecnico/atividades/")) return json(retrato(decodeURIComponent(url.split("/").pop()!)));
   if (url === "/api/tecnico/sync") {
     const { operacoes } = JSON.parse(String(init!.body));
-    enviadas.push(...operacoes);
+    enviadas.push(...operacoes.filter((o: any) => o.tipo !== "visualizada")); // a 1ª abertura (parte 14): teste próprio
     return json({ resultados: operacoes.map((o: any) => ({ id: o.id, ok: true, status: 200, dados: {} })) });
   }
   return json({}, 404);

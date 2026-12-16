@@ -17,7 +17,7 @@ import { carregarContexto, type Ator } from "@/lib/execucao/contexto";
 import { conclusaoExigeResumo } from "@/lib/tecnico/config-app-server";
 import {
   adicionalSchema, adicionarFoto, adicionarFotoOs, classificarFotosOs, classificarFotosOsSchema, concluirAtividade, fotoOsSchema, removerFotoOs, concluirSchema, equipamentoSchema, formularioSchema, fotoAdicional, fotoAdicionalSchema, fotoSchema,
-  gravarAudio, iniciarAtividade, marcarEquipamento, removerAdicional, removerFoto, removerFotoAdicional, respostaSchema, responderItem,
+  gravarAudio, iniciarAtividade, registrarVisualizacao, marcarEquipamento, removerAdicional, removerFoto, removerFotoAdicional, respostaSchema, responderItem,
   responderFormulario, salvarAdicional, tudoOk, vincularEquipamentos, vincularPorQr, type ResultadoAcao,
 } from "@/lib/execucao/acoes";
 
@@ -28,6 +28,7 @@ import { desfazerCadastroSchema } from "@/lib/tecnico/desfazer-cadastro";
 import { gravarSerieEmCampo } from "@/lib/execucao/serie-campo";
 import { correcaoEquipamentoSchema } from "@/lib/equipamento/alteracoes-campo";
 import { corrigirEquipamentoEmCampo } from "@/lib/equipamento/alteracoes-campo-server";
+import { MSG_CADASTRO_SEM_PERMISSAO } from "@/lib/tecnico/permissao-equipamento";
 import { gravarFotoCadastroEmCampo } from "@/lib/execucao/foto-cadastro-campo";
 import { fotoExternaSchema, ligarExternaSchema } from "@/lib/tecnico/unidade-externa";
 import { gravarFotoExternaEmCampo, ligarExternaEmCampo, recusaDaCorrecaoNaExterna } from "@/lib/execucao/unidade-externa-campo";
@@ -93,6 +94,8 @@ const base = { id: z.string().uuid("Operação sem identificador válido."), ati
 
 export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("iniciar") }).strict(),
+  // OS igual ao Field (parte 14): o "Visualizado em" — a 1ª vez que o colaborador abriu a atividade no app (a hora do toque)
+  z.object({ ...base, tipo: z.literal("visualizada") }).strict(),
   // "A caminho" / "Cheguei": registra o horário do toque (`em`) e avisa o cliente se ainda estiver em tempo
   z.object({ ...base, tipo: z.literal("avisoCliente"), dados: avisoClienteSchema }).strict(),
   z.object({ ...base, tipo: z.literal("resposta"), equipamentoId: id, itemId: id, dados: respostaSchema }).strict(),
@@ -209,11 +212,22 @@ export interface OpcoesLote {
   podeColherAceite?: boolean;
   /** N13: tem "OS › Concluir" — concluir sem equipamento, justificando (ausente = sim) */
   podeConcluirOs?: boolean;
-  /** Item 12 (A30+A31): tem "Equipamentos › Editar" — ligar/desligar a unidade externa e pôr foto dela pelo app (ausente = sim) */
+  /**
+   * Item 12 (A30+A31): tem "Equipamentos › Editar" — ligar/desligar a unidade externa e pôr foto dela pelo app; P-05:
+   * sem ela, a correção do cadastro vira sugestão (ausente = sim)
+   */
   podeEditarEquipamento?: boolean;
+  /** P-05: tem "Equipamentos › Criar" — o cadastro em campo (OPS_CADASTRO_EM_CAMPO; ausente = sim) */
+  podeCriarEquipamento?: boolean;
   /** Item 16 (2ª rodada): tem "OS › Concluir sem as fotos mínimas" (ausente = sim: chamadas internas e testes antigos) */
   podeConcluirSemFotos?: boolean;
 }
+
+/**
+ * P-05: as operações do cadastro em campo (o mesmo interruptor da empresa, "Permitir cadastrar equipamento em campo"),
+ * que pedem "Equipamentos › Criar". A unidade externa (ligarExterna, fotoExterna) segue "Editar", como antes.
+ */
+export const OPS_CADASTRO_EM_CAMPO: ReadonlySet<string> = new Set(["cadastrarEquipamento", "gravarSerie", "fotoCadastroEquipamento", "etiquetaLida"]);
 
 export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente.";
 export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem equipamento: fale com o escritório.";
@@ -246,7 +260,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
  * depois do cadastro também (o técnico pode ter concluído sem sinal antes de a leitura sair; só a cancelada recusa)
  */
 // Item 15: o recado também (a rota dele aceita a atividade concluída; a cancelada, gravarRecado recusa)
-const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida", "recado"]);
+const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["visualizada", "concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida", "recado"]);
 
 export interface ResultadoOperacao {
   id: string;
@@ -297,7 +311,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
   const permitirBloqueada = PASSAM_BLOQUEADA.has(op.tipo);
   const ctx = await carregarContexto(ator, op.atividadeId, {
     equipamentoId, permitirBloqueada,
-    permitirOsCancelada: op.tipo === "comentario" || op.tipo === "despesa",
+    permitirOsCancelada: op.tipo === "comentario" || op.tipo === "despesa" || op.tipo === "visualizada",
     // N9: a gravação atrasada numa atividade já concluída — a foto e a resposta entram; o resto diz quem concluiu
     ...(!permitirBloqueada && { depoisDeConcluida: { entra: ENTRAM_DEPOIS_DE_CONCLUIDA.has(op.tipo), oque: OQUE_ATRASADA[op.tipo] ?? "esta gravação" } }),
   });
@@ -308,8 +322,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     const recusa = await conferirSimultanea(ctx);
     if (recusa) return { ok: false, status: 409, erro: recusa };
   }
+  // P-05: o cadastro em campo é de quem tem "Equipamentos › Criar" (a configuração da empresa a ação confere). A
+  // recusa não trava o resto da atividade além do que a do cadastro desligado já travava (lib/tecnico/offline/trava)
+  if (OPS_CADASTRO_EM_CAMPO.has(op.tipo) && lote.podeCriarEquipamento === false) return { ok: false, status: 403, erro: MSG_CADASTRO_SEM_PERMISSAO };
   switch (op.tipo) {
     case "iniciar": return iniciarAtividade(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });
+    case "visualizada": return registrarVisualizacao(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "pausar": return pausarAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "retomar": return retomarAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "naoConcluida": return naoConcluirAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
@@ -334,7 +352,9 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "ligarExterna": return ligarExternaEmCampo(ctx, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
     case "fotoExterna": return gravarFotoExternaEmCampo(ctx, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
     // Item 12: os dados da unidade externa não entram no equipamento que já É a externa (antes da regra da correção)
-    case "corrigirEquipamento": return (await recusaDaCorrecaoNaExterna(ctx, op.equipamentoId, op.dados)) ?? corrigirEquipamentoEmCampo(ctx, op.equipamentoId, op.dados);
+    // P-05: sem "Equipamentos › Editar", a correção com conferência vira sugestão (vai para o escritório conferir)
+    case "corrigirEquipamento": return (await recusaDaCorrecaoNaExterna(ctx, op.equipamentoId, op.dados))
+      ?? corrigirEquipamentoEmCampo(ctx, op.equipamentoId, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
     case "etiquetaLida": return preencherPelaEtiqueta(ctx, op.equipamentoId, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);

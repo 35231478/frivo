@@ -17,6 +17,11 @@ export interface FiltroDef {
   render: () => ReactNode;
   /** Ocupa a linha toda (chips de status, por exemplo) */
   largo?: boolean;
+  /**
+   * O texto da etiqueta do filtro aplicado (FiltrosAplicados, components/listagem/filtros-lista), ex.: "Cliente: Hospital
+   * Central". Sem ele, a etiqueta leva só o nome do filtro.
+   */
+  etiqueta?: () => string | null;
 }
 
 /**
@@ -45,11 +50,15 @@ const reaisCurto = (v: number) => v.toLocaleString("pt-BR", { style: "currency",
  * Um filtro com valor na URL aparece sozinho (já marcado). "Limpar filtros" zera todos e a busca; o
  * período fica (é navegação, não filtro). No celular tudo empilha.
  */
-export function BarraFiltros({ periodo, busca, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [] }: {
+export function BarraFiltros({ periodo, busca, campos, filtros = [], paramBusca = "q", navegar, extras, className, compacto = false, rapidos = [], paramsGaveta = [] }: {
+  /** Os parâmetros dos filtros que moram na gaveta Filtros (GavetaFiltros): contam e saem no "Limpar filtros" daqui */
+  paramsGaveta?: string[];
   /** O seletor de período (BarraPeriodo) — opcional nas listas sem período */
   periodo?: ReactNode;
   /** O campo de busca (BuscaUrl / CampoBusca) */
   busca: ReactNode;
+  /** Campos fixos entre a busca e "Mais filtros", cada um com o rótulo em cima (ex.: a Conta do extrato) */
+  campos?: ReactNode;
   /** Os filtros do menu "Mais filtros" */
   filtros?: FiltroDef[];
   /** O parâmetro da busca ("q", "busca", "fornecedor"…), limpo junto */
@@ -78,7 +87,7 @@ export function BarraFiltros({ periodo, busca, filtros = [], paramBusca = "q", n
 
   const ativo = (f: FiltroDef) => f.params.some((k) => (sp.get(k) ?? "") !== "");
   const rapidoLigado = (f: FiltroRapido) => sp.get(f.param) === f.valor;
-  const ativos = filtros.filter(ativo).length + rapidos.filter(rapidoLigado).length;
+  const ativos = filtros.filter(ativo).length + rapidos.filter(rapidoLigado).length + paramsGaveta.filter((k) => (sp.get(k) ?? "") !== "").length;
   const temBusca = (sp.get(paramBusca) ?? "") !== "";
   // Visíveis: os com valor na URL + os escolhidos no menu (na ordem do menu)
   const visiveis = filtros.filter((f) => ativo(f) || escolhidos.includes(f.id));
@@ -92,12 +101,14 @@ export function BarraFiltros({ periodo, busca, filtros = [], paramBusca = "q", n
   };
   const limpar = () => {
     setEscolhidos([]);
-    navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...rapidos.map((f) => f.param), paramBusca].map((k) => [k, null])));
+    navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...rapidos.map((f) => f.param), ...paramsGaveta, paramBusca].map((k) => [k, null])));
   };
 
   const botaoLimpar = (
     <button
       type="button" onClick={limpar} disabled={!ativos && !temBusca && !escolhidos.length} data-limpar-filtros
+      // desabilitado, diz por quê (varredura da OS: nenhum botão apagado sem o motivo)
+      title={!ativos && !temBusca && !escolhidos.length ? "Nenhum filtro aplicado" : undefined}
       className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 hover:underline disabled:opacity-40 disabled:no-underline"
     >
       <Trash2 className="w-4 h-4" aria-hidden /> Limpar filtros
@@ -116,6 +127,7 @@ export function BarraFiltros({ periodo, busca, filtros = [], paramBusca = "q", n
             {busca}
           </label>
         ) : <div className="flex-1 min-w-0" />}
+        {campos}
         <div className="flex items-center gap-2 flex-wrap">
           {rapidos.filter((f) => f.quantidade > 0 || rapidoLigado(f)).map((f) => {
             const ligado = rapidoLigado(f);

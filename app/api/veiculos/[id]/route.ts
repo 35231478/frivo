@@ -9,6 +9,8 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
 import { impactoVeiculo, lerMotivo } from "@/lib/inativacao-server";
 import { inativarVeiculo, reativarVeiculo, statusHttp } from "@/lib/acoes-massa/regras";
+import { extrasDocumentoSchema, extrasDoDocumento } from "@/lib/veiculos/despesas";
+import { contasDosDocumentos, sincronizarDespesasDoVeiculo } from "@/lib/veiculos/despesas-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -66,6 +68,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: 400 });
     docsValidados.push({ ...d, arquivoUrl: r.conteudo });
   }
+  // Despesa do documento (PR 6): o valor e a conta a pagar já gerada (só uma conta que já era deste veículo)
+  const extras = extrasDocumentoSchema.parse(body?.documentos);
+  const contasDoVeiculo = await contasDosDocumentos(id);
   // Frente primeiro (capa), depois traseira, laterais e outros
   const { fotos, fotosRotulos } = organizarFotosVeiculo(fotosValidadas.fotos, rotulosBrutos);
   // Status "Inativo" no formulário = inativar pela MESMA função do botão e da ação em massa: exige
@@ -88,28 +93,32 @@ export async function PUT(req: NextRequest, { params }: Params) {
       fotosRotulos,
       placa,
       responsavelId: responsavelId || null,
-      equipeId: equipeId || null,
+      // Anotação do Edione (varredura operacional, PR 6): a tela do veículo não escolhe mais a equipe (o vínculo é no
+      // cadastro da equipe); sem o campo no pedido, a equipe gravada fica como está
+      ...(equipeId !== undefined && { equipeId: equipeId || null }),
       proximaRevisaoData: proximaRevisaoData ? new Date(proximaRevisaoData) : null,
       seguroVencimento: seguroVencimento ? new Date(seguroVencimento) : null,
       documentos: {
         deleteMany: {},
-        create: docsValidados.map((d) => ({
+        create: docsValidados.map((d, i) => ({
           tipo: d.tipo,
           nome: d.nome,
           arquivoUrl: d.arquivoUrl,
           dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null,
+          ...extrasDoDocumento(d.tipo, extras[i], contasDoVeiculo),
         })),
       },
     },
   });
+  const despesas = await sincronizarDespesasDoVeiculo(id, empresaId).catch((e) => { console.error("[veiculos] despesas", e); return null; });
 
   if (virandoInativo) {
     const u = session.user!;
     const r = await inativarVeiculo(id, { empresaId, usuarioId: u.id, usuarioNome: u.name ?? "usuário", motivo: lerMotivo({ motivo: body?.motivoInativacao }) });
     if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
-    return NextResponse.json(await prisma.veiculo.findUnique({ where: { id } }));
+    return NextResponse.json({ ...(await prisma.veiculo.findUnique({ where: { id } })), despesas });
   }
-  return NextResponse.json(veiculo);
+  return NextResponse.json({ ...veiculo, despesas });
 }
 
 /**

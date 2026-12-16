@@ -96,8 +96,8 @@ beforeAll(async () => {
   await import("@/components/ui/avisos");
   for (const m of [
     () => import("@/components/providers/permissoes-provider"), () => import("@/components/config/telas/formularios"), () => import("@/components/config/checklist-templates-client"),
-    () => import("@/components/config/padronizacao-client"), () => import("@/components/config/email-config-client"), () => import("@/components/config/email-templates-client"),
-    () => import("@/components/config/qr-config-client"), () => import("@/components/config/inter-config-client"), () => import("@/components/forms/configuracoes-client"),
+    () => import("@/components/config/email-config-client"), () => import("@/components/config/email-templates-client"),
+    () => import("@/components/config/qr-config-client"), () => import("@/components/config/bancos/gaveta-inter"), () => import("@/components/forms/configuracoes-client"),
   ]) await m();
 }, 120_000);
 beforeEach(async () => {
@@ -339,63 +339,8 @@ describe("Checklists de veículo", () => {
   });
 });
 
-/* ═════════ Padronização de digitação ═════════ */
-describe("Padronização de digitação", () => {
-  const PLANO = {
-    totalCampos: 3, totalRegistros: 2, amostraLimitada: false,
-    porEntidade: [{ entidade: "cliente", rotulo: "Clientes", registros: 2, campos: 3 }],
-    amostra: [{ rotulo: "Cliente", campo: "Nome", de: "HOSPITAL SANTA CLARA", para: "Hospital Santa Clara" }, { rotulo: "Cliente", campo: "E-mail", de: "ADM@X.COM", para: "adm@x.com" }],
-  };
-  async function abrir(podeAplicar: boolean) {
-    const { PadronizacaoClient } = await import("@/components/config/padronizacao-client");
-    await montar(createElement(PadronizacaoClient, { podeAplicar }), podeAplicar ? GERENCIA : SO_VE);
-  }
-
-  it("sem a permissão: nem a prévia é oferecida (a rota recusa as duas) — só o aviso de somente leitura", async () => {
-    await abrir(false);
-    expect($("[data-prever]")).toBeNull();
-    expect($("[data-aplicar]")).toBeNull();
-    expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);
-    expect(chamadas).toEqual([]);
-  });
-
-  it("prévia no padrão de lista; aplicar pede a confirmação própria, manda o POST e avisa", async () => {
-    await abrir(true);
-    expect($("[data-aplicar]")).toBeNull(); // só depois da prévia com mudanças
-    respostas["GET /api/configuracoes/padronizacao"] = { status: 200, corpo: PLANO };
-    await clicar($("[data-prever]"));
-    expect(txt($("[data-resumo-previa]"))).toContain("3 campos em 2 registros mudariam. Nada foi gravado ainda.");
-    expect($("[data-tabela-pro='config-padronizacao']")).not.toBeNull();
-    expect($$("[data-tabela-pro='config-padronizacao'] tbody tr")).toHaveLength(2);
-    expect($$("[data-cartoes] li")).toHaveLength(2);
-    expect(gravacoes()).toEqual([]);
-    await clicar($("[data-aplicar]"));
-    expect(txt($("h3", confirmacao()!))).toBe("Aplicar a padronização?");
-    expect(txt($("p", confirmacao()!))).toBe("Grava 3 campos em 2 registros. Não dá para desfazer em lote.");
-    await clicar($("[data-confirmar-nao]"));
-    expect(gravacoes()).toEqual([]);
-    respostas["POST /api/configuracoes/padronizacao"] = { status: 200, corpo: { totalCampos: 3, totalRegistros: 2, porEntidade: PLANO.porEntidade } };
-    await clicar($("[data-aplicar]"));
-    await clicar($("[data-confirmar-sim]"));
-    expect(gravacoes()).toEqual([{ url: "/api/configuracoes/padronizacao", metodo: "POST", corpo: null }]);
-    expect(await toasts()).toEqual([["Padronização aplicada: 3 campos em 2 registros.", "sucesso"]]);
-    expect(txt($("[data-resultado-padronizacao]"))).toContain("Padronização aplicada: 3 campos em 2 registros.");
-    expect($("[data-aplicar]")).toBeNull();
-  });
-
-  it("servidor recusa o aplicar: o motivo aparece e a prévia continua (nada foi gravado)", async () => {
-    await abrir(true);
-    respostas["GET /api/configuracoes/padronizacao"] = { status: 200, corpo: PLANO };
-    await clicar($("[data-prever]"));
-    respostas["POST /api/configuracoes/padronizacao"] = { status: 403, corpo: { erro: "Sem permissão" } };
-    await clicar($("[data-aplicar]"));
-    await clicar($("[data-confirmar-sim]"));
-    expect(txt($("[data-erro-padronizacao]"))).toBe("Sem permissão");
-    expect(await toasts()).toEqual([["Sem permissão", "erro"]]);
-    expect($("[data-resultado-padronizacao]")).toBeNull();
-    expect($("[data-resumo-previa]")).not.toBeNull();
-  });
-});
+/* Padronização de digitação: a ferramenta de limpeza dos dados antigos saiu das Configurações (anotação do Edione,
+   08/12). A correção é na hora, ao sair do campo: tests/unit/corrigir-digitacao.test.ts */
 
 /* ═════════ E-mail transacional ═════════ */
 describe("E-mail transacional", () => {
@@ -528,42 +473,44 @@ describe("QR Code", () => {
 });
 
 /* ═════════ Banco Inter ═════════ */
-describe("Banco Inter", () => {
-  const GET = { ativo: true, ambiente: "SANDBOX", clientId: "cid", contaCorrente: "123", temClientSecret: true, temCertificado: true, temChavePrivada: true, temWebhookSecret: true };
+describe("Banco Inter (gaveta de Integrações bancárias)", () => {
+  const GET = { ativo: true, ambiente: "SANDBOX", clientId: "cid", contaCorrente: "123", temClientSecret: true, temCertificado: true, temChavePrivada: true, temWebhookSecret: true, contas: [] };
   async function abrir(permissoes: Permissoes) {
-    const { InterConfigClient } = await import("@/components/config/inter-config-client");
+    const { GavetaInter } = await import("@/components/config/bancos/gaveta-inter");
     respostas["GET /api/integracoes/inter"] = { status: 200, corpo: GET };
-    await montar(createElement(InterConfigClient), permissoes);
+    await montar(createElement(GavetaInter, { aberto: true, onFechar: () => {}, onMudou: () => {} }), permissoes);
   }
 
-  it("quem só visualiza: sem Salvar, Testar nem Gerar webhook; campos travados; o aviso de sandbox continua VISÍVEL", async () => {
+  it("quem só visualiza: sem Salvar, Testar nem Gerar; campos travados; o sandbox continua VISÍVEL", async () => {
     await abrir(SO_VE);
     expect($("[data-salvar-inter]")).toBeNull();
     expect($("[data-testar-inter]")).toBeNull();
     expect($("[data-gerar-webhook]")).toBeNull();
-    expect($<HTMLFieldSetElement>("[data-inter-config] fieldset")!.disabled).toBe(true);
+    expect($<HTMLFieldSetElement>("[data-gaveta-inter] fieldset")!.disabled).toBe(true);
     expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);
-    // aviso de segurança não vai para o tooltip
-    expect(txt($("[data-aviso-sandbox]"))).toBe("Modo sandbox: boletos de teste, sem valor real");
+    expect(txt($("[data-aviso-sandbox]"))).toBe("Sandbox");
     expect(gravacoes()).toEqual([]);
   });
 
-  it("quem gerencia: os três botões; salvar avisa e não manda segredo que não foi digitado; o passo a passo fica no ⓘ", async () => {
+  it("quem gerencia: Testar, Gerar novo e Salvar; salvar avisa e não manda segredo que não foi digitado; o passo a passo fica no ⓘ", async () => {
     await abrir(GERENCIA);
     expect($("[data-testar-inter]")).not.toBeNull();
-    expect(txt($("[data-gerar-webhook]"))).toBe("Gerar nova URL (revoga a atual)");
-    expect(dica("Client ID")).toContain("Em developers.inter.co, crie uma aplicação na conta PJ");
-    expect(txt($("[data-inter-config]"))).not.toContain("Como obter as credenciais");
-    expect($$("[data-inter-config] ol")).toEqual([]);
+    expect(txt($("[data-gerar-webhook]"))).toBe("Gerar novo");
+    expect(dica("Client ID")).toContain("crie uma aplicação com os escopos de Cobrança");
+    expect($$("[data-gaveta-inter] ol")).toEqual([]);
+    // nada mudou: Salvar travado
+    expect($<HTMLButtonElement>("[data-salvar-inter]")!.disabled).toBe(true);
+    const amb = $<HTMLSelectElement>("[data-ambiente]")!;
+    await act(async () => { amb.value = "PRODUCAO"; amb.dispatchEvent(new Event("change", { bubbles: true })); });
     await clicar($("[data-salvar-inter]"));
-    expect(gravacoes()).toEqual([{ url: "/api/integracoes/inter", metodo: "PUT", corpo: { ativo: true, ambiente: "SANDBOX", clientId: "cid", contaCorrente: "123" } }]);
-    expect(await toasts()).toEqual([["Configuração do Banco Inter salva.", "sucesso"]]);
+    expect(gravacoes()).toEqual([{ url: "/api/integracoes/inter", metodo: "PUT", corpo: { ambiente: "PRODUCAO", clientId: "cid", contaCorrente: "123" } }]);
+    expect(await toasts()).toEqual([["Integração do Banco Inter salva.", "sucesso"]]);
   });
 
-  it("gerar nova URL do webhook pede confirmação (revoga a atual); recusado, nada é enviado", async () => {
+  it("gerar novo endereço de aviso pede confirmação (revoga o atual); recusado, nada é enviado", async () => {
     await abrir(GERENCIA);
     await clicar($("[data-gerar-webhook]"));
-    expect(txt($("h3", confirmacao()!))).toBe("Gerar nova URL de webhook?");
+    expect(txt($("h3", confirmacao()!))).toBe("Gerar novo endereço de aviso?");
     await clicar($("[data-confirmar-nao]"));
     expect(gravacoes()).toEqual([]);
   });
@@ -636,8 +583,8 @@ describe("Dados da empresa", () => {
 describe("as telas da leva, no código", () => {
   const TELAS_CLIENTE = [
     "components/config/telas/formularios.tsx", "components/config/checklist-templates-client.tsx", "components/config/numeracao-client.tsx",
-    "components/config/padronizacao-client.tsx", "components/config/email-config-client.tsx", "components/config/email-templates-client.tsx",
-    "components/config/qr-config-client.tsx", "components/config/inter-config-client.tsx", "components/config/orcamento-padroes-client.tsx",
+    "components/config/email-config-client.tsx", "components/config/email-templates-client.tsx",
+    "components/config/qr-config-client.tsx", "components/config/bancos/gaveta-inter.tsx", "components/config/orcamento-padroes-client.tsx",
     "components/config/impressao-os-client.tsx", "components/forms/configuracoes-client.tsx",
   ];
   it.each(TELAS_CLIENTE)("%s: avisa com toast ao gravar e usa o aviso único de somente leitura", (f) => {
@@ -648,8 +595,8 @@ describe("as telas da leva, no código", () => {
     expect(src).not.toMatch(/\b(window\.)?(alert|confirm)\(/);
   });
 
-  it("as três telas de lista usam a tabela padrão (nada de <table> própria)", () => {
-    for (const f of ["components/config/telas/formularios.tsx", "components/config/numeracao-client.tsx", "components/config/padronizacao-client.tsx", "components/config/checklist-templates-client.tsx"]) {
+  it("as telas de lista usam a tabela padrão (nada de <table> própria)", () => {
+    for (const f of ["components/config/telas/formularios.tsx", "components/config/numeracao-client.tsx", "components/config/checklist-templates-client.tsx"]) {
       const src = fonte(f);
       expect(src, f).toContain("<TabelaPro");
       expect(src, f).not.toMatch(/<table\b/);

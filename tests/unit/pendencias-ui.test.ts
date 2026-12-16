@@ -120,16 +120,17 @@ describe("lista de OS: filtro 'Atribuição › Sem técnico'", () => {
 
   it("escolher 'Sem técnico' vai para a URL; chegando pelo painel, o filtro já está ligado e 'Limpar filtros' o tira", async () => {
     await lista();
-    await clicar($("[data-mais-filtros]"));
-    await clicar($("[data-filtro-opcao=tecnico]"));
-    const sel = $<HTMLSelectElement>("select[aria-label='Atribuição']")!;
+    // a gaveta Filtros (como no Field): cada filtro é um cartão aberto
+    await clicar($("[data-abrir-filtros]"));
+    const sel = $<HTMLSelectElement>("[data-corpo-filtro=tecnico] select[aria-label='Atribuição']")!;
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todas"], ["sem", "Sem técnico"]]);
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "sem"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
     await esperar();
     expect(ultimaUrl()).toBe("/ordens?tecnico=sem");
     await lista("tecnico=sem");
     expect(txt($("[data-filtros-ativos]"))).toBe("1");
-    expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["tecnico"]);
+    await clicar($("[data-abrir-filtros]"));
+    expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["tecnico"]);
     expect($<HTMLSelectElement>("select[aria-label='Atribuição']")!.value).toBe("sem");
     await clicar($("[data-limpar-filtros]"));
     expect(new URLSearchParams(ultimaUrl().split("?")[1] ?? "").get("tecnico")).toBeNull();
@@ -143,27 +144,25 @@ describe("lista de OS: filtro 'Atribuição › Sem técnico'", () => {
 });
 
 /* ───────── a lista de orçamentos ───────── */
-describe("lista de orçamentos: a pílula do filtro 'vencendo'", () => {
-  const resumo = { EM_ABERTO: { q: 0, v: 0 }, APROVADO: { q: 0, v: 0 }, RECUSADO: { q: 0, v: 0 }, VENCIDO: { q: 0, v: 0 }, TOTAL: { q: 0, v: 0 } };
-  const TODOS = { tipo: "todos", mes: null, de: null, ate: null, rotulo: "Todo o período" } as const;
-  async function cartoes(props: Record<string, unknown>) {
-    nav.caminho = "/orcamentos";
+describe("lista de orçamentos: a etiqueta do filtro 'vencendo'", () => {
+  async function topo(qs: string, props: Record<string, unknown> = {}) {
+    nav.caminho = "/orcamentos"; nav.qs = qs;
     const { ListaUrl } = await import("@/components/listagem/lista-url");
-    const { PeriodoCardsOrcamentos } = await import("@/components/orcamento/orcamentos-periodo");
-    await montar(createElement(ListaUrl, { chave: "orcamentos", paramBusca: "busca", qAtual: "", children:
-      createElement(PeriodoCardsOrcamentos, { periodo: TODOS, resumo, card: "", ...props } as any) } as any));
+    const { TopoListaOrcamentos } = await import("@/components/orcamento/topo-lista-orcamentos");
+    await montar(createElement(ListaUrl, { chave: "orcamentos", paramBusca: "busca", qAtual: "", lembrarFiltros: false, children:
+      createElement(TopoListaOrcamentos, { total: 0, podeCriar: false, chips: [], tipos: [], ...props } as any) } as any));
   }
 
-  it("com o filtro: 'Vencem em até N dias' (o prazo da empresa) e o × volta à lista sem ele; sem o filtro, nada", async () => {
-    await cartoes({ diasVencendo: 5 });
-    const p = $("[data-filtro-vencendo]");
-    expect(txt(p)).toBe("Vencem em até 5 dias Limpar filtro");
-    expect(p?.getAttribute("href")).toBe("/orcamentos?periodo=todos");
-    await cartoes({});
-    expect($("[data-filtro-vencendo]")).toBeNull();
-    // a pílula das respostas do sino continua a mesma
-    await cartoes({ resposta: "nova" });
-    expect(txt($("[data-filtro-resposta]"))).toBe("Respostas novas do cliente Limpar filtro");
+  it("com o filtro: 'Vencem em até N dias' (o prazo da empresa) e o X tira só ele; sem o filtro, nada", async () => {
+    await topo("periodo=todos&validade=vencendo", { diasVencendo: 5 });
+    expect(txt($('[data-etiqueta-filtro="vencendo"]'))).toBe("Vencem em até 5 dias");
+    await clicar($('[data-tirar-etiqueta="vencendo"]'));
+    expect(ultimaUrl()).toBe("/orcamentos?periodo=todos");
+    await topo("periodo=todos");
+    expect($('[data-etiqueta-filtro="vencendo"]')).toBeNull();
+    // a etiqueta das respostas do sino também
+    await topo("resposta=nova");
+    expect(txt($('[data-etiqueta-filtro="resposta"]'))).toBe("Respostas novas do cliente");
   });
 });
 

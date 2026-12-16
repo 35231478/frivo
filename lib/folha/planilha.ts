@@ -195,15 +195,21 @@ export function lerPlanilha(buf: Buffer, nome = "", maxBytes = MAX_BYTES_PLANILH
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const letra = (i: number) => { let s = ""; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 
-function aba(linhas: string[][], negritoPrimeira: boolean, larguras?: number[]) {
+/** A célula: o número vai como número (a planilha soma); o texto, como texto */
+const celula = (v: string | number, ref: string, estilo: string) =>
+  typeof v === "number"
+    ? `<c r="${ref}"${estilo}><v>${Number.isFinite(v) ? v : 0}</v></c>`
+    : `<c r="${ref}" t="inlineStr"${estilo}><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+
+function aba(linhas: (string | number)[][], negritoPrimeira: boolean, larguras?: number[]) {
   const cols = larguras ? `<cols>${larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
   const rows = linhas.map((l, r) => `<row r="${r + 1}">${l.map((v, c) =>
-    `<c r="${letra(c)}${r + 1}" t="inlineStr"${negritoPrimeira && r === 0 ? ' s="1"' : ""}><is><t xml:space="preserve">${esc(v)}</t></is></c>`).join("")}</row>`).join("");
+    celula(v, `${letra(c)}${r + 1}`, negritoPrimeira && r === 0 ? ' s="1"' : "")).join("")}</row>`).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${negritoPrimeira ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : ""}${cols}<sheetData>${rows}</sheetData></worksheet>`;
 }
 
 /** Gera um .xlsx com as abas informadas (texto puro; a 1ª linha da 1ª aba em negrito e congelada). */
-export function gerarXlsx(abas: { nome: string; linhas: string[][]; larguras?: number[] }[]): Buffer {
+export function gerarXlsx(abas: { nome: string; linhas: (string | number)[][]; larguras?: number[] }[]): Buffer {
   const ns = "http://schemas.openxmlformats.org/";
   return gerarZip([
     ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${abas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],

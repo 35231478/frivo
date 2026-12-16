@@ -2,7 +2,7 @@
  * R4 (teste de campo 05/12): o TEXTO DO TÉCNICO no relatório. O relatório (página, PDF e relatório geral) lê o texto da
  * atividade SÓ por esta função.
  *
- * Vale o texto CORRIGIDO pelo escritório no "Conferir e enviar" (atividades_os.relatorio_texto), quando houver; senão, o
+ * Vale o texto CORRIGIDO pelo escritório no "Revisar e enviar" (atividades_os.relatorio_texto), quando houver; senão, o
  * relato que o técnico escreveu (atividades_os.observacao), que nunca é alterado: é o original guardado. O `resumo` NÃO
  * entra: é o texto montado pela máquina com as respostas do formulário, que já saem na seção do formulário.
  */

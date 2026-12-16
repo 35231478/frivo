@@ -525,13 +525,19 @@ describe("botão “Importar planilha” nas listas", () => {
     expect(html).not.toContain('data-acao="importar-planilha"'); // …mas cargo não tem importação
   });
 
-  it("clientes: botão no cabeçalho da lista só para quem pode criar", async () => {
+  it("clientes: Importar planilha no Mais ações do cabeçalho, só para quem pode criar", async () => {
     const { default: Pagina } = await import("@/app/(dashboard)/clientes/page");
     db.t.cliente = []; // só o cabeçalho interessa
     const render = async () => renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({}) }));
+    // O cabeçalho recebe o "pode criar" da página (o Novo cliente aparece e some junto com o Importar)
     logar({ ...permissoesVazias(), clientes: { visualizar: true, criar: true } });
-    expect(await render()).toContain('data-acao="importar-planilha"');
+    expect(await render()).toContain("data-novo-cliente");
     logar({ ...permissoesVazias(), clientes: { visualizar: true, editar: true } });
-    expect(await render()).not.toContain('data-acao="importar-planilha"');
+    expect(await render()).not.toContain("data-novo-cliente");
+    // O Importar planilha mora no menu Mais ações (fechado no servidor) e entra só com o "pode criar"
+    const { readFileSync } = await import("node:fs");
+    const topo = readFileSync("components/clientes/topo-lista-clientes.tsx", "utf8");
+    expect(topo).toMatch(/\.\.\.\(podeCriar \? \[\{ id: "importar", rotulo: "Importar planilha"/);
+    expect(topo).toMatch(/\{podeCriar && <GavetaImportacao entidade="clientes"/);
   });
 });

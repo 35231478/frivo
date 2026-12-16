@@ -10,6 +10,11 @@ export const ORDEM_CLIENTES: MapaOrdem = {
   segmento: (d) => ({ segmento: { sort: d, nulls: "last" } }),
   unidades: (d) => ({ unidades: { _count: d } }),
   os: (d) => ({ ordensServico: { _count: d } }),
+  // As colunas de visita (como no Field) são calculadas: a página ordena depois de contar (lib/clientes/visitas);
+  // aqui ficam só para o endereço aceitar a coluna, com o nome no desempate
+  primeiraVisita: () => ({ nome: "asc" }),
+  ultimaVisita: () => ({ nome: "asc" }),
+  visitas: () => ({ nome: "asc" }),
 };
 export const ORDEM_PADRAO_CLIENTES = [{ nome: "asc" }];
 

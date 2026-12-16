@@ -25,7 +25,9 @@ describe("prioridade nº 1 — o que grava só aparece para quem pode", () => {
   it("/orcamentos: 'Novo orçamento' passa por Orçamentos › criar, como o POST da rota", () => {
     const src = ler(LISTA);
     expect(src).toMatch(/const podeCriar = pode\(session!\.user!\.permissoes, "orcamentos", "criar", session!\.user!\.role\)/);
-    expect(src).toMatch(/\{podeCriar && \(\s*<Link\s+href="\/orcamentos\/novo"/);
+    // o botão mora no topo da lista (parte 18a), que recebe a mesma regra
+    expect(src).toMatch(/<TopoListaOrcamentos\s+total=\{total\} podeCriar=\{podeCriar\}/);
+    expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toContain('novo={podeCriar ? <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo"');
     expect(ler("app/api/orcamentos/route.ts")).toContain('exigirPermissao("orcamentos", "criar")');
   });
 
@@ -131,9 +133,11 @@ describe("vocabulário", () => {
   });
 
   it("leads: plural escrito, sem '(s)'", () => {
+    // o total virou o número do cabeçalho padrão; o "novo(s) em 24h" é o contador da faixa (o número vem à parte)
     const src = ler(LEADS);
-    expect(src).toMatch(/total === 1 \? "1 lead" : `\$\{total\} leads`/);
-    expect(src).toMatch(/novos24h === 1 \? "1 novo em 24h" : `\$\{novos24h\} novos em 24h`/);
-    expect(src).not.toMatch(/lead\(s\)|novo\(s\)/);
+    const topo = ler("components/orcamento/topo-lista-leads.tsx");
+    expect(src).toMatch(/<TopoListaLeads\s+total=\{total\}/);
+    expect(topo).toMatch(/novos === 1 \? "novo em 24h" : "novos em 24h"/);
+    for (const f of [src, topo]) expect(f).not.toMatch(/lead\(s\)|novo\(s\)/);
   });
 });

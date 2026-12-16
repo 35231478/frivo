@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { CICLO_PEDIDO, LABEL_STATUS_PEDIDO as L, podeVerPedido } from "@/lib/compras/pedido";
@@ -13,7 +12,7 @@ export const metadata: Metadata = { title: "Pedido de compra" };
 
 // O ciclo vem da própria lista de status (o cancelado é a saída do ciclo, não um passo)
 const CICLO = new Intl.ListFormat("pt-BR").format(CICLO_PEDIDO.filter((s) => s !== "CANCELADO").map((s) => L[s]));
-const AJUDA = `O ciclo do pedido: ${CICLO}, ou ${L.CANCELADO}. Baixar ou enviar o pedido ao fornecedor leva a "${L.COTANDO}"; ligar a NF-e de compra leva a "${L.PARCIAL}" ou "${L.CONCLUIDO}", conforme os itens recebidos. Até concluir ou cancelar, dá para ajustar itens, fornecedor, prazo e comprador, e cada passo guarda quem fez e quando. Quando a NF-e chegar, importe em Estoque › Notas de compra e ligue a nota a este pedido: é o que vira entrada no estoque e conta a pagar.`;
+const AJUDA = `O ciclo do pedido: ${CICLO}, ou ${L.CANCELADO}. Quando a NF de compra chegar, importe em Estoque › Notas de compra e ligue a nota a este pedido.`;
 
 export default async function PedidoCompraDetalhe({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

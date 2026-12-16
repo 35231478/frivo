@@ -102,6 +102,8 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
     await prisma.categoriaFinanceira.createMany({ data: [
       { id: "cfV", empresaId: "e1", nome: "Veículos" }, { id: "cfEst", empresaId: "e1", nome: "ESTACIONAMENTO" }, { id: "cfX", empresaId: "e2", nome: "Da outra" },
     ] });
+    // A conta única da empresa: a paga pela empresa vira conta já paga nela (decisão de 12/12)
+    await prisma.contaBancaria.create({ data: { id: "cbUnica", empresaId: "e1", nome: "Caixa (fictício)", tipo: "CAIXINHA" } });
   }, 180_000);
   afterAll(async () => {
     await prisma?.$disconnect();
@@ -172,7 +174,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       const r = await minhas();
       expect(r.despesas.map((d: any) => d.clientId).sort()).toEqual(["d1", "d12", "d2", "d3", "d4"]);
       const d3 = r.despesas.find((d: any) => d.clientId === "d3");
-      expect(d3).toEqual({ id: expect.any(String), clientId: "d3", categoria: "ESTACIONAMENTO", valor: 18, data: HOJE, pagamento: "EMPRESA", descricao: null, osNumero: "OS-1", situacao: "PENDENTE", motivoRecusa: null, previsao: null }); // REEMBOLSO: pendente ainda não tem previsão
+      expect(d3).toEqual({ id: expect.any(String), clientId: "d3", categoria: "ESTACIONAMENTO", valor: 18, data: HOJE, pagamento: "EMPRESA", meio: null, descricao: null, osNumero: "OS-1", situacao: "PENDENTE", motivoRecusa: null, previsao: null }); // REEMBOLSO: pendente ainda não tem previsão
       expect(JSON.stringify(r)).not.toMatch(/data:image|contaPagar|custo/);
     });
     it("a foto: a própria sim; a da Maria não (não encontrada)", async () => {
@@ -226,14 +228,17 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       expect((await aprovar(await idDe("d3"))).status).toBe(404);
       expect((await chamar("despesas-campo/[id]/foto", "GET", { id: await idDe("d3") })).status).toBe(404);
     });
-    it("paga pela empresa: aprovar só registra (nenhuma conta a pagar)", async () => {
+    it("paga pela empresa: aprovar cria UMA conta a pagar JÁ PAGA na conta da empresa, ligada à despesa (decisão de 12/12)", async () => {
       comoEscritorio();
       const contas = await prisma.contaPagar.count();
       const r = await aprovar(await idDe("d3"));
-      expect(r).toMatchObject({ status: 200, json: { contaPagarId: null } });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      expect(r.json.reembolso).toBeNull();
       const d = await prisma.despesaCampo.findFirst({ where: { clientId: "d3" } });
-      expect([d.status, d.decididoPorId, !!d.decididoEm, d.contaPagarId]).toEqual(["APROVADA", "uA", true, null]);
-      expect(await prisma.contaPagar.count()).toBe(contas);
+      expect([d.status, d.decididoPorId, !!d.decididoEm, d.contaPagarId, d.contaBancariaId]).toEqual(["APROVADA", "uA", true, r.json.contaPagarId, "cbUnica"]);
+      expect(await prisma.contaPagar.count()).toBe(contas + 1);
+      const conta = await prisma.contaPagar.findUnique({ where: { id: r.json.contaPagarId } });
+      expect([conta.status, conta.tecnicoId, conta.contaBancariaId, Number(conta.saldoRestante)]).toEqual(["PAGO_TOTAL", null, "cbUnica", 0]);
     });
     it("do bolso: gera UMA conta a pagar de reembolso ao colaborador, no dia da regra da empresa (dois cliques não geram duas)", async () => {
       comoEscritorio();
@@ -247,7 +252,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       const c = contas[0];
       expect([c.fornecedor, c.tecnicoId, Number(c.valorTotal), Number(c.saldoRestante), Number(c.valorPago), c.status, c.dataVencimento.toISOString().slice(0, 10)])
         .toEqual(["João Silva", "t1", 187.4, 187.4, 0, "PENDENTE", venc]);
-      expect(c.descricao).toBe(`Reembolso de despesa de campo: Combustível · ${HOJE.split("-").reverse().join("/")} · Abastecimento da van`);
+      expect(c.descricao).toBe(`Reembolso – despesa de campo · Combustível · ${HOJE.split("-").reverse().join("/")} · Abastecimento da van`);
       expect(c.numero).toMatch(/\S/);
       // Nenhuma categoria ligada nem de mesmo nome: criou "Combustível"
       expect((await prisma.categoriaFinanceira.findUnique({ where: { id: c.categoriaId } })).nome).toBe("Combustível");
@@ -342,6 +347,50 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       comoEscritorio();
       const lista = (await chamar("despesas-campo", "GET")).json.despesas;
       expect(lista.find((x: any) => x.id === d.id).correcoes).toEqual([{ em: expect.any(String), detalhes: "Valor: R$ 187,40 → R$ 178,90 · Descrição: “Posto” → “Posto Shell”" }]);
+    });
+
+    it("fotos fora do banco (b): com armazenamento, a foto NOVA do cupom vai para ele; a correção com a mesma foto não troca; com outra, troca", async () => {
+      const { definirArmazenamento } = await import("@/lib/arquivos/armazenamento");
+      const { armazenamentoEmMemoria } = await import("@/lib/arquivos/memoria");
+      const mem = armazenamentoEmMemoria();
+      definirArmazenamento(mem);
+      const bytes = (u: string) => Buffer.from(u.split(",")[1], "base64");
+      try {
+        comoTecnico();
+        expect((await sync([despesa("sem-os", "e7s")]))[0]).toMatchObject({ ok: true });
+        const f = (await prisma.despesaCampo.findFirst({ where: { clientId: "e7s" }, include: { foto: true } })).foto;
+        expect([f.conteudo, f.arquivoPendente]).toEqual(["", false]);
+        expect(f.chaveArquivo).toMatch(/^e1\/despesa-cupom\//);
+        expect(Buffer.from(mem.arquivos.get(f.chaveArquivo)!.bytes).equals(bytes(FOTO))).toBe(true);
+        // o técnico e o escritório veem a mesma imagem
+        const id = await idDe("e7s");
+        expect((await chamar("tecnico/despesas/[id]/foto", "GET", { id })).tipo).toBe("image/png");
+        comoEscritorio();
+        expect((await chamar("despesas-campo/[id]/foto", "GET", { id })).tipo).toBe("image/png");
+        // corrigir mandando a MESMA foto (o app reenvia a que tem): nada muda, nada novo no armazenamento
+        comoTecnico();
+        const antes = mem.arquivos.size;
+        expect((await sync([editar("e7s", { foto: FOTO })]))[0]).toMatchObject({ ok: true, dados: { mudou: false } });
+        expect(mem.arquivos.size).toBe(antes);
+        // outra foto: troca (chave nova), e a trilha diz
+        const NOVA = FOTO.replace("ggg==", "ggA==");
+        expect((await sync([editar("e7s", { foto: NOVA })]))[0]).toMatchObject({ ok: true, dados: { mudou: true } });
+        const g = (await prisma.despesaCampo.findFirst({ where: { clientId: "e7s" }, include: { foto: true } })).foto;
+        expect(g.chaveArquivo).not.toBe(f.chaveArquivo);
+        expect(Buffer.from(mem.arquivos.get(g.chaveArquivo)!.bytes).equals(bytes(NOVA))).toBe(true);
+        expect((await trilha("e7s"))[0][1]).toBe("Foto do cupom trocada");
+        // linha adulterada com chave de outra empresa: nunca é servida
+        await prisma.despesaCampoFoto.update({ where: { despesaId: id }, data: { chaveArquivo: g.chaveArquivo.replace(/^e1\//, "e2/") }, select: { despesaId: true } });
+        comoEscritorio();
+        expect((await chamar("despesas-campo/[id]/foto", "GET", { id })).status).toBe(404);
+      } finally {
+        definirArmazenamento(undefined);
+      }
+      // sem armazenamento: fica no banco, marcada para migrar
+      comoTecnico();
+      await sync([despesa("sem-os", "e7t")]);
+      const b = (await prisma.despesaCampo.findFirst({ where: { clientId: "e7t" }, include: { foto: true } })).foto;
+      expect([b.conteudo, b.chaveArquivo, b.arquivoPendente]).toEqual([FOTO, null, true]);
     });
 
     it("as regras: só a sua; a decidida não muda (aprovada ou recusada); o dia novo também precisa valer; Outros pede a descrição", async () => {

@@ -1,0 +1,112 @@
+// @vitest-environment happy-dom
+/**
+ * O alto da lista de Atividades no cabeçalho padrão das listas (components/atividades/atividades-lista-client):
+ *  - uma linha: título, total, busca (o número da OS), Filtros, Mais ações (Exportar para o Excel e Otimizador de
+ *    rotas) e Nova OS; sem Atualizar (a lista se atualiza sozinha);
+ *  - Ver hoje e Colunas na faixa da própria tabela;
+ *  - os filtros aplicados viram etiquetas com X; Ver hoje ligado também.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 30_000 });
+
+const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), qs: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: nav.replace, back: () => {} }),
+  usePathname: () => "/atividades", useSearchParams: () => new URLSearchParams(nav.qs),
+}));
+
+let root: Root | null = null;
+let caixa: HTMLDivElement | null = null;
+const chamadas: string[] = [];
+beforeEach(() => {
+  nav.replace.mockClear(); nav.qs = ""; chamadas.length = 0; localStorage.clear();
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    chamadas.push(String(url));
+    const corpo = String(url).startsWith("/api/atividades/otimizador") ? { rotas: [] } : { valor: null };
+    return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
+  }));
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); root = null; caixa = null; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+
+const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
+const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as T | null;
+const $$ = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
+const txt = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (el: Element | null | undefined) => { expect(el, "elemento a clicar").toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+const ultimaUrl = () => String(nav.replace.mock.calls.at(-1)?.[0] ?? "");
+
+const ATV = {
+  id: "a1", osId: "os1", identificador: "OS-0012", agendada: "2026-12-11T13:00:00.000Z", semHorario: false, cliente: "Hospital (fictício)",
+  localizacao: "Bloco B", endereco: "Rua A, 10 — Goiânia/GO", titulo: "Preventiva", tipo: null, situacao: "AGENDADA", colaborador: "João", colaboradorAvatar: null, arquivada: false,
+};
+const OPCOES = { clientes: [{ value: "c1", label: "Hospital (fictício)" }], colaboradores: [{ value: "t1", label: "João" }] };
+
+async function montar(qs = "", { atividades = [ATV] as unknown[], podeCriar = true } = {}) {
+  nav.qs = qs;
+  if (root) { act(() => root!.unmount()); caixa!.remove(); }
+  const [{ AtividadesListaClient }, { PermissoesProvider }] = await Promise.all([
+    import("@/components/atividades/atividades-lista-client"), import("@/components/providers/permissoes-provider"),
+  ]);
+  const permissoes = podeCriar ? permissoesTotais() : montarPermissoes({ ordens: ["visualizar"] });
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+  await act(async () => {
+    root!.render(createElement(PermissoesProvider, { role: podeCriar ? "ADMIN" : "TECNICO", permissoes, children:
+      createElement(AtividadesListaClient as any, { atividades, total: atividades.length, pagina: 1, porPagina: 50, opcoes: OPCOES }),
+    }));
+  });
+  await esperar();
+}
+
+describe("o alto da lista de Atividades", () => {
+  it("uma linha: título, total, busca, Filtros, Mais ações e Nova OS; Ver hoje e Colunas na faixa da tabela; sem Atualizar", async () => {
+    await montar("clienteId=c1");
+    const topo = $("[data-cabecalho-lista]")!;
+    expect(txt(topo.querySelector("h1"))).toBe("Atividades");
+    expect(txt(topo.querySelector("[data-total-lista]"))).toBe("1");
+    expect(topo.querySelector('[data-busca-lista] input[aria-label="Pesquisar pelo número da OS"]')).not.toBeNull();
+    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtros");
+    expect(topo.querySelector("[data-nova-os-atividades]")!.getAttribute("href")).toBe("/ordens/nova");
+    expect(topo.querySelector("[data-ver-hoje]")).toBeNull();
+    expect(topo.querySelector("[data-colunas-menu]")).toBeNull();
+    expect($("[data-tabela-pro] [data-ver-hoje]")).not.toBeNull();
+    expect($("[data-tabela-pro] [data-colunas-menu]")).not.toBeNull();
+    expect($("[data-atualizar-atividades]")).toBeNull();
+    expect(txt($('[data-etiqueta-filtro="clienteId"]'))).toBe("Cliente: Hospital (fictício)");
+  });
+
+  it("Mais ações: Exportar para o Excel (com os filtros) e o Otimizador de rotas (abre a gaveta)", async () => {
+    await montar("situacao=AGENDADA");
+    await clicar($("[data-cabecalho-lista] [data-mais-acoes]"));
+    expect($("[data-menu-acoes] [data-exportar-atividades]")!.getAttribute("href")).toBe("/api/atividades/export?situacao=AGENDADA");
+    await clicar($("[data-menu-acoes] [data-otimizador]"));
+    expect($("[data-otimizador-gaveta]")).not.toBeNull();
+    expect(chamadas.some((u) => u.startsWith("/api/atividades/otimizador?"))).toBe(true);
+  });
+
+  it("Ver hoje liga o atalho, que vira etiqueta; X e Limpar filtros tiram (a busca fica)", async () => {
+    await montar("de=2026-12-01");
+    await clicar($("[data-tabela-pro] [data-ver-hoje]"));
+    expect(ultimaUrl()).toBe("/atividades?hoje=1");
+    await montar("hoje=1&situacao=EM_ANDAMENTO&numero=12&arquivadas=1");
+    expect($("[data-tabela-pro] [data-ver-hoje]")!.getAttribute("aria-pressed")).toBe("true");
+    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Situação: Em andamento", "Com as arquivadas", "Agendadas hoje"]);
+    expect($<HTMLInputElement>("[data-busca-lista] input")!.value).toBe("12");
+    await clicar($('[data-tirar-etiqueta="hoje"]'));
+    expect(ultimaUrl()).toBe("/atividades?situacao=EM_ANDAMENTO&numero=12&arquivadas=1");
+    await clicar($("[data-limpar-filtros]"));
+    expect(ultimaUrl()).toBe("/atividades?numero=12");
+  });
+
+  it("o período vira etiqueta legível; sem permissão de criar OS, sem Nova OS; lista vazia mantém Ver hoje", async () => {
+    await montar("de=2026-12-01&ate=2026-12-31", { atividades: [], podeCriar: false });
+    expect(txt($('[data-etiqueta-filtro="agendamento"]'))).toBe("Agendada de 01/12/2026 a 31/12/2026");
+    expect($("[data-nova-os-atividades]")).toBeNull();
+    expect($("[data-lista-vazia]")).not.toBeNull();
+    expect($("[data-barra-lista] [data-ver-hoje]")).not.toBeNull();
+  });
+});

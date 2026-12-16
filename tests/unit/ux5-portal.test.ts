@@ -170,6 +170,27 @@ describe.skipIf(!URL_PG)("UX-5 — portal que cobra sozinho (PostgreSQL real)", 
     expect(await bcrypt.compare("senha-valida-1", (await contato()).senha)).toBe(true);
   });
 
+  it("PC-21: a tela de nova senha confere o link ao abrir (vencido e adulterado avisam na hora; válido mostra o formulário)", async () => {
+    const { default: Pagina } = await import("@/app/(portal)/portal/definir-senha/page");
+    const { MENSAGEM_ERRO_TOKEN_PORTAL } = rec;
+    // A página devolve <PortalEntrada><Suspense><PortalDefinirSenhaForm erroDoLink /></Suspense></PortalEntrada>
+    const erroDaTela = async (token?: string) => {
+      const el: any = await Pagina({ searchParams: Promise.resolve(token === undefined ? {} : { token }) });
+      return el.props.children.props.children.props.erroDoLink as string | undefined;
+    };
+    const c = await contato();
+    const valido = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha });
+    const velho = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now() - 2 * 3600_000);
+
+    expect(await erroDaTela(valido)).toBeUndefined();
+    expect(await erroDaTela(velho)).toBe(MENSAGEM_ERRO_TOKEN_PORTAL.expirado);
+    expect(await erroDaTela(valido.slice(0, -2) + "zz")).toBe(MENSAGEM_ERRO_TOKEN_PORTAL.invalido);
+    // Sem token: o próprio formulário avisa (não há o que conferir)
+    expect(await erroDaTela()).toBeUndefined();
+    // Abrir a tela não gasta o link: continua válido depois de conferido
+    expect((await rec.verificarTokenPortal(valido)).ok).toBe(true);
+  });
+
   it("Y12: o erro de login devolve o e-mail digitado (a tela preserva; a senha não volta)", async () => {
     vi.doMock("@/lib/auth-portal", async () => {
       const { AuthError } = await import("next-auth");

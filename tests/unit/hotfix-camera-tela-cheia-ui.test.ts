@@ -131,22 +131,22 @@ describe("câmera em tela cheia, fora do rodapé com desfoque", () => {
     area.remove();
   });
 
-  it("o escolhido tem a cor do que significa (tokens do tema, letra branca): Normal verde, Atenção âmbar, Parado vermelho; OK, Atenção e N/A do checklist", async () => {
+  it("o escolhido sólido, letra branca (tokens do tema): Normal e OK em cinza escuro (P-15), Atenção âmbar, Parado vermelho, N/A cinza", async () => {
     const { ESCOLHIDO, NAO_ESCOLHIDO, SIGNIFICADO_SITUACAO, SIGNIFICADO_ITEM } = await import("@/components/tecnico/escolha");
     expect(Object.fromEntries(Object.entries(SIGNIFICADO_SITUACAO).map(([s, g]) => [s, ESCOLHIDO[g]]))).toEqual({
-      FUNCIONANDO: "bg-ok border-ok text-white", COM_RESTRICAO: "bg-atencao border-atencao text-white", PARADO: "bg-atrasado border-atrasado text-white",
+      FUNCIONANDO: "bg-ink border-ink text-white", COM_RESTRICAO: "bg-atencao border-atencao text-white", PARADO: "bg-atrasado border-atrasado text-white",
     });
     expect(Object.fromEntries(Object.entries(SIGNIFICADO_ITEM).map(([s, g]) => [s, ESCOLHIDO[g]]))).toEqual({
-      OK: "bg-ok border-ok text-white", ATENCAO: "bg-atencao border-atencao text-white", NAO_SE_APLICA: "bg-previsto border-previsto text-white",
+      OK: "bg-ink border-ink text-white", ATENCAO: "bg-atencao border-atencao text-white", NAO_SE_APLICA: "bg-previsto border-previsto text-white",
     });
     expect(NAO_ESCOLHIDO).toBe("bg-white text-ink-muted");
     // contraste AA (4,5:1) da letra branca sobre cada cor, com os valores do tema
-    const { status } = await import("@/lib/ui/tokens");
+    const { status, neutro } = await import("@/lib/ui/tokens");
     const lum = (hex: string) => {
       const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
       return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     };
-    for (const cor of [status.ok.DEFAULT, status.atencao.DEFAULT, status.atrasado.DEFAULT, status.previsto.DEFAULT]) {
+    for (const cor of [neutro.texto, status.atencao.DEFAULT, status.atrasado.DEFAULT, status.previsto.DEFAULT]) {
       expect(1.05 / (lum(cor) + 0.05)).toBeGreaterThanOrEqual(4.5);
     }
   });

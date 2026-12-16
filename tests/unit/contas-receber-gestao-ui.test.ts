@@ -63,7 +63,8 @@ beforeEach(() => {
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
   }));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); // o painel do detalhe põe ?conta= no endereço
+  document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 async function montar(el: React.ReactElement, permissoes: Permissoes = permissoesTotais()) {
@@ -125,8 +126,10 @@ describe("menu ⋮ por situação", () => {
   it("conta manual em aberto: tudo à mão; recibo apagado com o motivo; excluir liberado", async () => {
     await menu();
     expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual([
-      // "perda" saiu do menu ⋮ (virou ação dentro de "Editar")
-      "detalhes", "editar", "receber", "parcelar", "renegociar", "boleto", "cobrar-whatsapp", "cobrar-email", "recibo", "cancelar", "excluir",
+      // PR 6: a ordem do Conta Azul (com "Marcar como perda" de volta ao ⋮; também continua no Editar);
+      // depois, separados, os extras do Frivo
+      "boleto", "cobrar-whatsapp", "cobrar-email", "cancelar", "receber", "editar", "perda", "detalhes", "excluir", "renegociar",
+      "parcelar", "recibo",
     ]);
     expect(desabilitado("parcelar")).toBe(false);
     expect(desabilitado("excluir")).toBe(false);
@@ -147,17 +150,35 @@ describe("menu ⋮ por situação", () => {
 
   it("boleto emitido: ver/baixar boleto; cancelar e excluir apagados com o motivo", async () => {
     await menu({ boletoStatus: "EMITIDO", boletoLinhaDigitavel: "0779" });
-    expect(txt(itemMenu("boleto"))).toBe("Boleto (linha digitável)");
+    expect(txt(itemMenu("boleto"))).toBe("Acessar cobrança"); // PR 6: o nome do Conta Azul
     expect(itemMenu("boleto-pdf")).not.toBeNull();
     expect(motivo("cancelar")).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
     expect(motivo("excluir")).toBe("Cancele o boleto antes de excluir.");
+  });
+
+  it("boleto emitido: 'Conferir boleto no banco' direto no menu; pago no banco dá baixa, avisa e atualiza a lista", async () => {
+    respostas["POST /api/contas-receber/cr1/boleto/situacao"] = { status: 200, corpo: { conferencia: "PAGO", situacaoBanco: "RECEBIDO", mudou: true } };
+    await menu({ boletoStatus: "EMITIDO", boletoLinhaDigitavel: "0779" });
+    expect(txt(itemMenu("boleto-conferir"))).toBe("Conferir boleto no banco");
+    await clicar(itemMenu("boleto-conferir"));
+    expect(chamadas.filter((c) => c.metodo === "POST").map((c) => c.url)).toEqual(["/api/contas-receber/cr1/boleto/situacao"]);
+    expect(avisos.toast).toHaveBeenCalledWith("Pago no banco: a conta foi baixada.", "sucesso");
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("sem boleto emitido, o menu não tem 'Conferir boleto no banco'", async () => {
+    await menu();
+    expect(itemMenu("boleto-conferir")).toBeNull();
+    act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
+    await menu({ boletoStatus: "CANCELADO" });
+    expect(itemMenu("boleto-conferir")).toBeNull();
   });
 
   it("recebida: sem receber/cobrar/cancelar; recibo liberado (abre em nova aba)", async () => {
     await menu({ status: "RECEBIDO" });
     const ids = $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"));
     // A baixa antiga (sem histórico de recebimentos) pode ser estornada
-    expect(ids).toEqual(["detalhes", "editar", "estornar", "recibo", "excluir"]);
+    expect(ids).toEqual(["editar", "detalhes", "excluir", "estornar", "recibo"]); // PR 6: a ordem do Conta Azul, depois os extras
     const r = itemMenu("recibo") as HTMLAnchorElement;
     expect(r.getAttribute("href")).toBe("/financeiro/contas-receber/cr1/recibo");
     expect(r.getAttribute("target")).toBe("_blank");
@@ -205,7 +226,7 @@ describe("edição completa", () => {
     expect($<HTMLAnchorElement>("[data-origem-leitura] a")!.getAttribute("href")).toBe("/orcamentos/o1");
     expect($<HTMLInputElement>('input[aria-label="Valor"]')!.disabled).toBe(true);
     expect(txt($("[data-trava-valor]"))).toBe("Boleto emitido: cancele o boleto para mudar.");
-    expect(txt($("[data-trava-vencimento]"))).toBe("Boleto emitido: cancele o boleto para mudar.");
+    expect(txt($("[data-trava-vencimento]"))).toBe("Boleto emitido: mude o vencimento na janela do boleto.");
     await clicar($("[data-salvar-conta]"));
     const [put] = enviados("PUT");
     expect(put.corpo).not.toHaveProperty("valor");
@@ -228,40 +249,81 @@ describe("edição completa", () => {
 });
 
 describe("receber, cancelar, excluir", () => {
-  it("informar recebimento: o valor vem com o que falta (baixa total), data, forma, conta bancária e comentário", async () => {
+  it("informar recebimento (PR B, painel empilhado): o valor vem com o que falta (baixa total), data, forma, conta bancária e observação; encargos zerados", async () => {
     await menu();
     await clicar(itemMenu("receber"));
-    const m = $("[data-informar-recebimento]")!;
-    expect(txt(m.querySelector("[data-valor-baixa]"))).toMatch(/R\$\s?1\.234,56/); // falta receber
-    expect(m.querySelector<HTMLInputElement>("[data-valor-recebido]")!.value).toBe("1234.56");
+    const m = $("[data-painel-informar=receita]")!;
+    expect(m).not.toBeNull();
+    expect(m.querySelector<HTMLInputElement>("[data-valor-parcela]")!.value).toBe("1.234,56");
+    expect(m.querySelector<HTMLInputElement>("[data-valor-parcela]")!.disabled).toBe(true);
+    expect(m.querySelector<HTMLInputElement>("[data-valor-informar]")!.value).toBe("1.234,56");
     expect(m.querySelector("[data-aviso-parcial]")).toBeNull();
-    await escolher(m.querySelector('select[aria-label="Forma de pagamento"]'), "PIX");
+    await escolher(m.querySelector('select[aria-label="Forma de recebimento"]'), "PIX");
     await escolher(m.querySelector('[data-seletor-cadastro="contas-bancarias"]'), "cb1");
-    await digitar(m.querySelector("textarea"), "Comprovante no e-mail");
-    expect(txt($("[data-confirmar-recebimento]"))).toBe("Confirmar recebimento");
-    await clicar($("[data-confirmar-recebimento]"));
+    await clicar(m.querySelector("[data-inserir-observacao-informar]"));
+    await digitar(m.querySelector("[data-observacao-informar]"), "Comprovante no e-mail");
+    expect($("[data-confirmar-informar]")!.getAttribute("aria-label")).toBe("Confirmar recebimento"); // no celular, "Confirmar"
+    await clicar($("[data-confirmar-informar]"));
     const [post] = enviados("POST");
     expect(post.url).toBe("/api/contas-receber/cr1/recebimentos");
-    expect(post.corpo).toMatchObject({ valor: 1234.56, formaPagamento: "PIX", contaBancariaId: "cb1", comentario: "Comprovante no e-mail" });
+    expect(post.corpo).toMatchObject({ valor: 1234.56, formaPagamento: "PIX", contaBancariaId: "cb1", comentario: "Comprovante no e-mail", juros: 0, multa: 0, desconto: 0, tarifa: 0 });
     expect(post.corpo.data).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(avisos.toast).toHaveBeenCalledWith("CR-2026-0042 recebida.", "sucesso");
+    expect($("[data-painel-informar]")).toBeNull(); // gravou: o painel fecha
   });
 
-  it("QA-63: Confirmar e Cancelar ficam num rodapé fixo no fim do diálogo que rola (no celular o botão principal não some abaixo da dobra)", async () => {
+  it("QA-63: Cancelar e Confirmar ficam no rodapé fixo do painel (fora da área que rola); Cancelar fecha sem gravar", async () => {
     await menu();
     await clicar(itemMenu("receber"));
-    const m = $("[data-informar-recebimento]")!;
-    const rodape = m.querySelector("[data-rodape-recebimento]")!;
+    const m = $("[data-painel-informar]")!;
+    const rodape = m.querySelector("[data-rodape-detalhe]")!;
     expect(rodape).not.toBeNull();
-    expect(rodape.className).toMatch(/\bsticky\b/);
-    expect(rodape.className).toMatch(/\bbottom-0\b/);
-    expect(rodape.className).toMatch(/\bbg-white\b/); // o formulário rola por baixo sem vazar
-    expect(rodape.querySelector("[data-confirmar-recebimento]")).not.toBeNull();
-    expect([...rodape.querySelectorAll("button")].map((b) => txt(b))).toContain("Cancelar");
-    // é o último elemento do formulário: nada fica escondido atrás dele no fim da rolagem
-    expect(m.lastElementChild).toBe(rodape);
-    // e o painel do Modal é quem rola (o sticky prende nele)
-    expect(m.closest("[data-painel-modal]")!.className).toMatch(/overflow-y-auto/);
+    expect(rodape.querySelector("[data-confirmar-informar]")).not.toBeNull();
+    expect(rodape.querySelector("[data-cancelar-informar]")).not.toBeNull();
+    // o rodapé não está dentro da parte que rola: o botão principal não some abaixo da dobra
+    expect(rodape.closest(".overflow-y-auto")).toBeNull();
+    await clicar(rodape.querySelector("[data-cancelar-informar]"));
+    expect($("[data-painel-informar]")).toBeNull();
+    expect(enviados("POST")).toEqual([]);
+  });
+
+  it("juros, multa, desconto e tarifa: o total muda; vão no POST; desconto + tarifa acima do recebido trava", async () => {
+    await menu({ contaBancariaId: "cb1" });
+    await clicar(itemMenu("receber"));
+    const m = $("[data-painel-informar]")!;
+    await digitar(m.querySelector('[data-encargo="juros"]'), "10");
+    await digitar(m.querySelector('[data-encargo="multa"]'), "5,44");
+    await digitar(m.querySelector('[data-encargo="desconto"]'), "20");
+    await digitar(m.querySelector('[data-encargo="tarifa"]'), "3,50");
+    expect(txt(m.querySelector("[data-total-informar]"))).toMatch(/^Total Recebido\s?R\$\s?1\.226,50$/); // 1234,56 + 10 + 5,44 − 20 − 3,50
+    await digitar(m.querySelector('[data-encargo="desconto"]'), "2000");
+    expect(txt(m.querySelector("[data-motivo-informar]"))).toBe("Desconto e tarifa passam do valor recebido com juros e multa.");
+    expect($<HTMLButtonElement>("[data-confirmar-informar]")!.disabled).toBe(true);
+    await digitar(m.querySelector('[data-encargo="desconto"]'), "20");
+    await clicar($("[data-confirmar-informar]"));
+    expect(enviados("POST")[0].corpo).toMatchObject({ valor: 1234.56, juros: 10, multa: 5.44, desconto: 20, tarifa: 3.5 });
+  });
+
+  it("Outras ações ▾ > Confirmar e emitir recibo: na baixa total grava e abre o recibo; na parcial fica apagado com o motivo", async () => {
+    respostas["POST /api/contas-receber/cr1/recebimentos"] = { status: 200, corpo: { ok: true, quitou: true } };
+    const aba = { location: { href: "" }, close: vi.fn() };
+    const abrir = vi.spyOn(window, "open").mockImplementation(() => aba as unknown as Window);
+    await menu({ contaBancariaId: "cb1" });
+    await clicar(itemMenu("receber"));
+    await digitar($("[data-valor-informar]"), "100");
+    await clicar($("[data-outras-acoes-informar]"));
+    expect(motivo("confirmar-recibo")).toBe("O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.");
+    await clicar(itemMenu("confirmar-recibo"));
+    expect(enviados("POST")).toEqual([]);
+    await clicar($("[data-outras-acoes-informar]")); // fecha o menu (o item apagado não fecha)
+    await digitar($("[data-valor-informar]"), "1234,56");
+    await clicar($("[data-outras-acoes-informar]"));
+    expect(desabilitado("confirmar-recibo")).toBe(false);
+    await clicar(itemMenu("confirmar-recibo"));
+    expect(enviados("POST").map((c) => c.url)).toEqual(["/api/contas-receber/cr1/recebimentos"]);
+    expect(abrir).toHaveBeenCalled();
+    expect(aba.location.href).toBe("/financeiro/contas-receber/cr1/recibo");
+    abrir.mockRestore();
   });
 
   it("cancelar exige motivo (sem chamar o servidor); com motivo, PUT CANCELADO", async () => {
@@ -299,10 +361,10 @@ const DETALHE = {
   itens: [{ descricao: "Troca de compressor", quantidade: 1, valorUnitario: 1234.56, valorTotal: 1234.56 }],
   boleto: { status: "EMITIDO", emitidoEm: "2026-11-02T12:00:00.000Z", vencimento: "2026-11-20T00:00:00.000Z", linhaDigitavel: "0779", temPdf: true },
   notas: [{ id: "n1", numero: "123", status: "CONCLUIDO" }],
-  eventos: [{ id: "e1", tipo: "EDITADA", detalhe: "Observações alterada", criadoEm: "2026-11-03T12:00:00.000Z", usuario: "Ana" }],
+  eventos: [{ id: "e1", tipo: "EDITADA", detalhe: "Observações alteradas", criadoEm: "2026-11-03T12:00:00.000Z", usuario: "Ana" }],
 };
 
-describe("gaveta de detalhes e a lista", () => {
+describe("painel do detalhe (PR A; era a gaveta) e a lista", () => {
   const props = {
     contas: [{ ...base, medicaoId: "m1", medicaoNumero: "MED-2026-0003" }], clientes: CLIENTES, categorias: [], interAtivo: true,
     resumo: { VENCIDO: { v: 0, q: 0 }, VENCE_HOJE: { v: 0, q: 0 }, A_VENCER: { v: 0, q: 0 }, RECEBIDO: { v: 0, q: 0 }, PERDA: { v: 0, q: 0 }, TOTAL: { v: 0, q: 0 } },
@@ -311,7 +373,7 @@ describe("gaveta de detalhes e a lista", () => {
     filtros: { q: "", card: "", clienteId: "", categoria: "", forma: "", banco: "", valorMin: "", valorMax: "", vencDe: "", vencAte: "", status: "", conta: "" },
   };
 
-  it("?conta= abre a gaveta: origem com links (medição, OS), itens, documentos e histórico (com a criação)", async () => {
+  it("?conta= abre o painel: origem com links (medição, OS) ao lado do título, itens, documentos e histórico (com a criação)", async () => {
     respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: DETALHE };
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
     await montar(createElement(ContasReceberView, { ...props, filtros: { ...props.filtros, conta: "cr1" } } as any));
@@ -326,7 +388,30 @@ describe("gaveta de detalhes e a lista", () => {
     // auditoria 05/12, F11: a central abre em todo o período e com as canceladas (a nota pode ser de outro mês)
     expect($("[data-detalhe-nota=CONCLUIDO]")!.getAttribute("href")).toBe("/financeiro/notas-fiscais?q=123&periodo=todos&cancelados=1");
     expect($$("[data-detalhe-historico] [data-evento]").map((e) => e.getAttribute("data-evento"))).toEqual(["EDITADA", "CRIADA"]);
-    expect(txt($("[data-detalhe-historico]"))).toContain("Editada — Observações alterada");
+    expect(txt($("[data-detalhe-historico]"))).toContain("Editada — Observações alteradas");
+  });
+
+  it("gaveta: 'Conferir boleto no banco' com boleto emitido; a baixa relê a gaveta e atualiza a lista", async () => {
+    respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: DETALHE };
+    respostas["POST /api/contas-receber/cr1/boleto/situacao"] = { status: 200, corpo: { conferencia: "PAGO", situacaoBanco: "RECEBIDO", mudou: true } };
+    const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
+    await montar(createElement(ContasReceberView, { ...props, filtros: { ...props.filtros, conta: "cr1" } } as any));
+    const botao = $("[data-detalhe-conferir-boleto]");
+    expect(txt(botao)).toBe("Conferir boleto no banco");
+    const leiturasAntes = chamadas.filter((c) => c.metodo === "GET" && c.url === "/api/contas-receber/cr1").length;
+    await clicar(botao);
+    expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/contas-receber/cr1/boleto/situacao")).toBe(true);
+    expect(avisos.toast).toHaveBeenCalledWith("Pago no banco: a conta foi baixada.", "sucesso");
+    expect(chamadas.filter((c) => c.metodo === "GET" && c.url === "/api/contas-receber/cr1").length).toBe(leiturasAntes + 1);
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("gaveta: boleto pago ou cancelado não mostra 'Conferir boleto no banco'", async () => {
+    respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: { ...DETALHE, boleto: { ...DETALHE.boleto, status: "PAGO" } } };
+    const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
+    await montar(createElement(ContasReceberView, { ...props, filtros: { ...props.filtros, conta: "cr1" } } as any));
+    expect($("[data-detalhe-boleto=PAGO]")).not.toBeNull();
+    expect($("[data-detalhe-conferir-boleto]")).toBeNull();
   });
 
   it("descrição abre a gaveta; a origem aparece com link na linha; celular tem cartão com ⋮", async () => {
@@ -398,11 +483,13 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($("[data-card=PERDA]")).toBeNull();
     expect($("[data-link-perdas]")).toBeNull();
     const vencidos = $("[data-card=VENCIDO]")!;
-    expect(txt(vencidos)).toMatch(/^Vencidos.*R\$\s?400,00.*1 conta$/);
-    expect(txt($("[data-card=TOTAL]"))).toMatch(/Total do período.*R\$\s?2\.500,00.*5 contas$/);
-    // ⓘ fora do botão do card (botão dentro de botão quebra a hidratação — React #418)
-    expect($("[data-card=A_VENCER] [data-dica]")).toBeNull();
-    expect($("[data-card-caixa=A_VENCER] [data-dica]")).not.toBeNull();
+    // PR 6: uma faixa só, o "(R$)" no rótulo e o valor sem a moeda
+    expect(txt(vencidos)).toBe("Vencidos (R$)400,001 conta");
+    expect(txt($("[data-card=TOTAL]"))).toBe("Total do período (R$)2.500,005 contas");
+    // ⓘ fora do botão do card (botão dentro de botão quebra a hidratação — React #418); PR 6: só no Total
+    expect($("[data-card=TOTAL] [data-dica]")).toBeNull();
+    expect($("[data-card-caixa=TOTAL] [data-dica]")).not.toBeNull();
+    expect($$("[data-card-caixa] [data-dica]")).toHaveLength(1);
     await clicar(vencidos);
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?card=VENCIDO");
     await montarTela({ filtros: { ...props().filtros, card: "VENCIDO" } });
@@ -453,14 +540,19 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect(tabela.className).toContain("text-[13px]");
     expect(tabela.className).toContain("table-fixed"); // colunas cabem na tela: Valor nunca some para a direita
     // FIN-30: Categoria nasce oculta (a pessoa liga em "Colunas"); o resto cabe sem cortar Valor
-    expect($$("[data-tabela-receber] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Nº", "Cliente", "Descrição", "Situação", "Valor (R$)", "Em aberto (R$)", "Ações"]);
-    expect($("[data-linha-conta=cr2] [data-categoria]")).toBeNull();
+    // PR 6: as colunas do Conta Azul; Nº, Categoria, Centro, Competência e Previsão ficam no "Colunas"
+    expect($$("[data-tabela-receber] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Recebimento", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de recebimento", "Ações"]);
+    // a categoria vem embaixo do resumo do lançamento (como no Conta Azul); a coluna própria fica desligada
+    expect($("[data-linha-conta=cr2] [data-resumo-lancamento] [data-categoria]")).not.toBeNull();
+    expect($$("[data-linha-conta=cr2] [data-categoria]")).toHaveLength(1);
     // ligada pela pessoa no menu Colunas, a Categoria volta
     await clicar(document.querySelector("[data-tabela-receber] [data-colunas-menu]"));
     await clicar(document.querySelector('[data-coluna-opcao="categoria"]'));
     expect($$("[data-tabela-receber] th").map(txt)).toContain("Categoria");
+    expect($$("[data-linha-conta=cr2] [data-categoria]")).toHaveLength(2);
     const linha = $("[data-linha-conta=cr2]")!;
     expect(linha.className).toContain("border-surface-linha");
+    await clicar(document.querySelector('[data-coluna-opcao="numero"]'));
     expect(linha.querySelector("[data-numero-conta]")!.className).toContain("font-mono");
     const cat = linha.querySelector<HTMLElement>("[data-categoria]")!; // uma linha só, com o nome inteiro no title
     expect(cat.className).toContain("truncate");
@@ -479,7 +571,7 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
 
   it("nada no período: mensagem do mês + \"Ver todo o período\"; em todo o período, só a mensagem", async () => {
     await montarTela({ contas: [], total: 0, totalFiltrado: 0 });
-    expect(txt($("[data-tabela-receber] [data-lista-vazia]"))).toContain("Nenhuma cobrança em novembro de 2026");
+    expect(txt($("[data-tabela-receber] [data-lista-vazia]"))).toContain("Nenhuma conta em novembro de 2026");
     await clicar($("[data-tabela-receber] [data-ver-todo-periodo]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?periodo=todos");
     await montarTela({ contas: [], total: 0, totalFiltrado: 0, periodo: { tipo: "todos", mes: null, de: null, ate: null, rotulo: "Todo o período" } });
@@ -505,17 +597,17 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($$("[data-painel-linha]").length).toBe(0);
     await clicar($("[data-painel-alternar]"));
     expect($$("[data-painel-linha]").map((l) => l.getAttribute("data-painel-linha"))).toEqual(["VENCIDO", "VENCE_HOJE", "A_VENCER", "RECEBIDO", "PERDA"]);
-    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 1.300,00", "2 cobranças"]);
+    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 1.300,00", "2 contas"]);
 
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr2]"));
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr3]"));
     await clicar($("[data-cartoes-receber] [data-selecao-linha=cr6]"));
     expect($("[data-painel-totais]")!.getAttribute("data-modo")).toBe("selecao");
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 3 cobranças selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total das 3 contas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 99.565,40"); // 98.765,40 + 500 + 300 (o valor das receitas)
-    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 98.765,40", "1 cobrança"]);
-    expect([valor("VENCE_HOJE"), qtd("VENCE_HOJE")]).toEqual(["R$ 500,00", "1 cobrança"]);
-    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 200,00", "1 cobrança"]); // em aberto é pelo saldo
+    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 98.765,40", "1 conta"]);
+    expect([valor("VENCE_HOJE"), qtd("VENCE_HOJE")]).toEqual(["R$ 500,00", "1 conta"]);
+    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 200,00", "1 conta"]); // em aberto é pelo saldo
     expect([valor("RECEBIDO"), valor("PERDA")]).toEqual(["R$ 0,00", "R$ 0,00"]);
     expect($$("[data-tabela-receber] tr[data-selecionada]").map((tr) => tr.getAttribute("data-linha-conta"))).toEqual(["cr2", "cr3", "cr6"]);
     expect($$("[data-cartoes-receber] li[data-selecionada]").map((li) => li.getAttribute("data-cartao-conta"))).toEqual(["cr2", "cr3", "cr6"]);
@@ -523,9 +615,9 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($("[data-tabela-receber] [data-linha-conta=cr2]")!.className).not.toMatch(/(^| )bg-atrasado-claro( |$)/);
 
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr2]"));
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 cobranças selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total das 2 contas selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 800,00");
-    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 0,00", "0 cobranças"]);
+    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 0,00", "0 contas"]);
     // A recebida e a perda marcadas entram na quebra delas
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr4]"));
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr5]"));

@@ -173,7 +173,8 @@ describe.skipIf(!URL_PG)("Contas a Pagar — período e cards (PostgreSQL real)"
     const csv = async (qs: string) => (await (await GET(new NextRequest(`http://localhost/api/contas-pagar/exportar${qs}`))).text()).replace(/^﻿/, "").trim().split("\n");
     const linhas = async (qs: string) => (await csv(qs)).length - 1;
     const todas = await csv("");
-    expect(todas[0]).toBe('"Número";"Fornecedor";"CNPJ/CPF";"Descrição";"Categoria";"Centro de custo";"Vencimento";"Valor";"Situação";"Pago";"Em aberto"');
+    // P8: as 11 colunas de antes no mesmo lugar; as novas entram no fim
+    expect(todas[0].startsWith('"Número";"Fornecedor";"CNPJ/CPF";"Descrição";"Categoria";"Centro de custo";"Vencimento";"Valor";"Situação";"Pago";"Em aberto";')).toBe(true);
     expect(todas.length - 1).toBe(6); // o mês, sem a cancelada (igual à lista)
     expect(await linhas("?cancelados=1")).toBe(7);
     expect(await linhas("?card=VENCIDO")).toBe(2);
@@ -182,7 +183,7 @@ describe.skipIf(!URL_PG)("Contas a Pagar — período e cards (PostgreSQL real)"
     const parcial = todas.find((l) => l.includes('"Conta 1000"'))!;
     expect(parcial).toContain('"Elétrica Central";"33444555000166"');
     expect(parcial).toContain('"12/11/2026";"1000"');
-    expect(parcial.endsWith('"600";"400"')).toBe(true); // pago e o que falta
+    expect(parcial.split(";").slice(9, 11)).toEqual(['"600"', '"400"']); // pago e o que falta
     expect(todas.join("\n")).not.toContain("Alheio");
   });
 

@@ -69,26 +69,25 @@ const avisos = async () => vi.mocked((await import("@/components/ui/avisos")));
 /* ───────── C4 ───────── */
 
 describe("C4 — erro de leitura separado do vazio", () => {
-  it("Banco Inter: GET 500 mostra o erro e nenhum formulário/Salvar; Tentar de novo lê e mostra a configuração", async () => {
-    respostas["GET /api/integracoes/inter"] = { status: 500, corpo: { erro: "Falha ao ler a integração." } };
-    const { InterConfigClient } = await import("@/components/config/inter-config-client");
-    await montar(createElement(InterConfigClient));
+  it("Integrações bancárias: GET 500 mostra o erro e nenhum cartão; Tentar de novo lê e mostra os bancos", async () => {
+    respostas["GET /api/integracoes/bancos"] = { status: 500, corpo: { erro: "Falha ao ler a integração." } };
+    const { IntegracoesBancarias } = await import("@/components/config/integracoes-bancarias");
+    await montar(createElement(IntegracoesBancarias));
     expect(texto($("[data-erro-lista]"))).toContain("Falha ao ler a integração.");
-    expect($("[data-inter-config]")).toBeNull();
-    expect($("[data-salvar-inter]")).toBeNull();
-    respostas["GET /api/integracoes/inter"] = { status: 200, corpo: { ativo: true, ambiente: "PRODUCAO", clientId: "cid-ficticio", contaCorrente: "123", temClientSecret: true, temCertificado: true, temChavePrivada: true, temWebhookSecret: false } };
+    expect($("[data-integracoes-bancarias]")).toBeNull();
+    respostas["GET /api/integracoes/bancos"] = { status: 200, corpo: { bancos: [{ id: "INTER", nome: "Banco Inter", compe: "077", disponivel: true, situacao: { codigo: "CONECTADO", texto: "Conectado", tom: "ok", motivo: null, alerta: null }, ambiente: "PRODUCAO", conta: null, ultimoAviso: null, webhookRegistradoEm: null }] } };
     await clicar($("[data-tentar-de-novo]"));
     expect($("[data-erro-lista]")).toBeNull();
-    expect($("[data-salvar-inter]")).toBeTruthy();
-    expect(chamadas.filter((c) => c.metodo === "GET" && c.url === "/api/integracoes/inter")).toHaveLength(2);
+    expect($("[data-configurar=INTER]")).toBeTruthy();
+    expect(chamadas.filter((c) => c.metodo === "GET" && c.url === "/api/integracoes/bancos")).toHaveLength(2);
   });
 
-  it("Banco Inter: sem conexão também é erro (não 'não configurado')", async () => {
-    respostas["GET /api/integracoes/inter"] = "rede";
-    const { InterConfigClient } = await import("@/components/config/inter-config-client");
-    await montar(createElement(InterConfigClient));
-    expect(texto($("[data-erro-lista]"))).toContain("Erro de conexão");
-    expect($("[data-salvar-inter]")).toBeNull();
+  it("Integrações bancárias: sem conexão também é erro (não 'não configurado')", async () => {
+    respostas["GET /api/integracoes/bancos"] = "rede";
+    const { IntegracoesBancarias } = await import("@/components/config/integracoes-bancarias");
+    await montar(createElement(IntegracoesBancarias));
+    expect(texto($("[data-erro-lista]"))).toContain("Sem conexão");
+    expect($("[data-integracoes-bancarias]")).toBeNull();
   });
 
   it("Modelos de e-mail: GET 403 mostra o erro, não 'Nenhum modelo próprio'; lista vazia de verdade mostra o vazio", async () => {

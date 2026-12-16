@@ -1,11 +1,11 @@
 /**
- * R6 (teste de campo 05/12): Fluxo de caixa, aba Previsto com o a pagar, em PostgreSQL real (schema descartável),
- * página de verdade:
- *  - contas a pagar em aberto pelo vencimento, no dia de Brasília (dia gravado e instante na virada do mês, NF-e ao
- *    meio-dia UTC); cancelada e paga fora; a paga em parte pelo saldo (o recálculo de sempre, recalcularContaPagar);
- *  - só a empresa da sessão; o nome do fornecedor é o do cadastro ligado;
- *  - cards A pagar e Saldo previsto; o que foi pago (Realizado) mais o que falta (Previsto) fecha o total da conta;
- *  - sem a permissão de ver contas a pagar, o Previsto de antes.
+ * R6 (teste de campo 05/12), no fluxo diário do F4 (docs/fluxo-extrato/proposta.md, Parte 4.1), em PostgreSQL real
+ * (schema descartável), página de verdade. A aba Previsto saiu; o a pagar continua no previsto:
+ *  - conta a pagar em aberto entra no dia do vencimento (dia de Brasília: dia gravado e instante na virada do mês,
+ *    NF-e ao meio-dia UTC), pelo que falta pagar; de hoje em diante (a vencida em aberto fica fora do saldo, como no
+ *    extrato); cancelada e paga fora;
+ *  - a paga em parte: o pago no dia do pagamento, o que falta no vencimento (se ainda não venceu);
+ *  - só a empresa da sessão. A permissão é a do Fluxo de caixa, como no extrato (pergunta 6).
  *
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/r6-fluxo-previsto-pg
  */
@@ -97,81 +97,53 @@ describe.skipIf(!URL_PG)("R6: Previsto com o a pagar (PostgreSQL real)", () => {
     const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
     return sp(renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve(q) })));
   };
-  const card = (h: string, rotulo: string) => h.match(new RegExp(`data-card-fluxo="${rotulo}"[\\s\\S]*?tabular-nums[^>]*>([^<]+)<`))?.[1]?.trim();
-  const linhasPagar = (h: string) => [...h.matchAll(/data-previsto-pagar="([^"]+)" data-valor="([\d.]+)"/g)].map((m) => [m[1], Number(m[2])] as const);
+  const fluxo = async (empresaId: string, mes: string) => {
+    const { fluxoDiarioDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    return fluxoDiarioDaEmpresa(empresaId, { mes }, AGORA);
+  };
+  const pagamentosPorDia = (f: Awaited<ReturnType<typeof fluxo>>) => f.dias.filter((d) => d.pagamentos).map((d) => [d.dia, d.pagamentos]);
 
   it("a paga em parte ficou com o saldo do recálculo de sempre", async () => {
     const a2 = await prisma.contaPagar.findUnique({ where: { id: "a2" } });
     expect([a2.status, Number(a2.valorPago), Number(a2.saldoRestante)]).toEqual(["PAGO_PARCIAL", 200, 400]);
   });
 
-  it("a regra do servidor: dezembro pelo vencimento no dia de Brasília, só da empresa, pelo saldo", async () => {
-    const { aPagarPrevistoNoPeriodo } = await import("@/lib/financeiro/fluxo-caixa-server");
-    const { lerPeriodo } = await import("@/lib/periodo");
-    const dez = await aPagarPrevistoNoPeriodo("e1", lerPeriodo({ mes: "2026-12" }, AGORA));
-    expect(dez.contas.map((c) => [c.numero, c.dia, c.valor, c.parcial, c.nome])).toEqual([
-      ["CP-a1", "2026-12-01", 300, false, "Refrigeração Polar"],
-      ["CP-a2", "2026-12-05", 400, true, "Refrigeração Polar"],
-      ["CP-a9", "2026-12-15", 45.5, false, "Polar Distribuidora"],
-      ["CP-a6", "2026-12-31", 80, false, "Refrigeração Polar"],
-    ]);
-    expect(dez.total).toBe(825.5);
-    // a virada do mês: o instante das 23h de 30/11 e a vencida de novembro ficam em novembro; o dia 01/01 em janeiro
-    const nov = await aPagarPrevistoNoPeriodo("e1", lerPeriodo({ mes: "2026-11" }, AGORA));
-    expect(nov.contas.map((c) => [c.numero, c.dia])).toEqual([["CP-a5", "2026-11-20"], ["CP-a8", "2026-11-30"]]);
-    const jan = await aPagarPrevistoNoPeriodo("e1", lerPeriodo({ mes: "2027-01" }, AGORA));
-    expect(jan.contas.map((c) => c.numero)).toEqual(["CP-a7"]);
-    // a outra empresa só vê a dela
-    const e2 = await aPagarPrevistoNoPeriodo("e2", lerPeriodo({ mes: "2026-12" }, AGORA));
-    expect([e2.contas.map((c) => c.numero), e2.total]).toEqual([["CP-b1"], 3333]);
+  it("dezembro: o pago no dia do pagamento; o que falta no vencimento, de hoje em diante; vencida, cancelada e paga fora", async () => {
+    const dez = await fluxo("e1", "2026-12");
+    // 04/12: o pagamento de 200 da a2; 15/12: a NF-e (meio-dia UTC); 31/12: o instante das 23h de 31/12 em Brasília.
+    // A a1 (01/12) e o resto da a2 (05/12) já venceram e estão em aberto: fora do saldo, como no extrato
+    expect(pagamentosPorDia(dez)).toEqual([["2026-12-04", 200], ["2026-12-15", 45.5], ["2026-12-31", 80]]);
+    expect(dez.totais.pagamentos).toBe(325.5);
+    // o a receber em aberto (20/12) entra; o atrasado (03/12) não
+    expect(dez.dias.filter((d) => d.recebimentos).map((d) => [d.dia, d.recebimentos])).toEqual([["2026-12-20", 1000]]);
+    // a virada do mês: a do dia 01/01 é de janeiro
+    const jan = await fluxo("e1", "2027-01");
+    expect(pagamentosPorDia(jan)).toEqual([["2027-01-01", 70]]);
   });
 
-  it("a página: cards A pagar e Saldo previsto = soma da lista; nada da outra empresa, da cancelada ou da paga", async () => {
+  it("a página mostra os números da regra; nada da outra empresa", async () => {
     entrar();
-    const h = await pagina({ mes: "12", ano: "2026" });
-    expect(card(h, "A receber")).toBe("R$ 1.000,00");
-    expect(card(h, "Atrasado")).toBe("R$ 300,00");
-    expect(card(h, "A pagar")).toBe("R$ 825,50");
-    expect(card(h, "Saldo previsto")).toBe("R$ 474,50");
-    const lista = linhasPagar(h);
-    expect(lista.map((l) => l[0])).toEqual(["a1", "a2", "a9", "a6"]);
-    expect(Math.round(lista.reduce((s, l) => s + l[1] * 100, 0)) / 100).toBe(825.5);
-    expect(h).toContain('href="/financeiro/contas-pagar/a2"');
-    for (const fora of ["a3", "a4", "a5", "a7", "a8", "b1"]) expect(h).not.toContain(`data-previsto-pagar="${fora}"`);
-    expect(h).not.toContain("3.333");
+    const h = await pagina({ mes: "2026-12" });
+    expect(h).toMatch(/data-dia-fluxo="2026-12-15"[\s\S]*?data-coluna="pagamentos">-45,50</);
+    expect(h).toMatch(/data-total="pagamentos">-R\$ 325,50</);
+    expect(h).not.toContain("3.333,00");
   });
 
-  it("o Previsto fecha com o Realizado: o pago (Realizado) mais o que falta (Previsto) é o total da conta", async () => {
-    const { realizadoNoPeriodo } = await import("@/lib/financeiro/fluxo-caixa-server");
-    const { lerPeriodo } = await import("@/lib/periodo");
-    const r = await realizadoNoPeriodo("e1", lerPeriodo({ mes: "2026-12" }, AGORA));
-    const pago = r.movimentos.filter((m) => m.contaId === "a2").reduce((s, m) => s + m.valor, 0);
-    const h = await pagina({ mes: "12", ano: "2026" });
-    const falta = linhasPagar(h).find((l) => l[0] === "a2")![1];
-    expect([pago, falta, pago + falta]).toEqual([200, 400, 600]);
-  });
-
-  it("multiempresa: a outra empresa vê só o a pagar dela", async () => {
+  it("multiempresa: a outra empresa vê só o a pagar dela (o de hoje entra)", async () => {
     entrar(permissoesTotais(), "e2");
-    const h = await pagina({ mes: "12", ano: "2026" });
-    expect(card(h, "A pagar")).toBe("R$ 3.333,00");
-    expect(card(h, "Saldo previsto")).toBe("-R$ 3.333,00");
-    expect(h).toMatch(/data-card-fluxo="Saldo previsto"[\s\S]*?text-atrasado-texto/);
-    expect(linhasPagar(h).map((l) => l[0])).toEqual(["b1"]);
-    expect(h).not.toContain("CP-a1");
+    const e2 = await fluxo("e2", "2026-12");
+    expect(pagamentosPorDia(e2)).toEqual([["2026-12-10", 3333]]);
+    const h = await pagina({ mes: "2026-12" });
     expect(h).not.toContain("Polar Distribuidora");
+    expect(h).toMatch(/data-total="pagamentos">-R\$ 3\.333,00</);
     entrar();
   });
 
-  it("sem a permissão de ver contas a pagar: o Previsto de antes, sem a pagar e sem saldo", async () => {
+  it("a permissão é a do Fluxo de caixa", async () => {
+    entrar(montarPermissoes({ financeiro: ["visualizar"] }));
+    await expect(pagina({ mes: "2026-12" })).rejects.toThrow("redirect /sem-permissao");
     entrar(montarPermissoes({ financeiro: ["fluxoCaixa"] }));
-    const h = await pagina({ mes: "12", ano: "2026" });
-    expect(card(h, "A receber")).toBe("R$ 1.000,00");
-    expect(h).not.toContain('data-card-fluxo="A pagar"');
-    expect(h).not.toContain('data-card-fluxo="Saldo previsto"');
-    expect(h).not.toContain("data-previsto-pagar");
-    entrar(montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] }));
-    expect(card(await pagina({ mes: "12", ano: "2026" }), "A pagar")).toBe("R$ 825,50");
+    expect(await pagina({ mes: "2026-12" })).toMatch(/data-total="pagamentos">-R\$ 325,50</);
     entrar();
   });
 });

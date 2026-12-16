@@ -9,6 +9,12 @@
  */
 import { diaCivilPassou, hojeDiaCivil } from "@/lib/fuso";
 
+/**
+ * Proposta 5.4 (CT-07): os status que o contrato NOVO pode ter. "Aguardando assinatura" é a porta de entrada do
+ * contrato que ainda não foi assinado: não gera cobrança nem comissão até ser ativado (o fechamento).
+ */
+export const STATUS_CONTRATO_NOVO = ["ATIVO", "AGUARDANDO_ASSINATURA", "SUSPENSO", "EM_RENOVACAO", "ENCERRADO", "CANCELADO"] as const;
+
 /** Os status que contam como contrato ativo (contagem, valor dos cards e "Vencidos"). */
 export const STATUS_CONTRATO_ATIVO = ["ATIVO", "EM_RENOVACAO"] as const;
 
@@ -25,4 +31,12 @@ export const condContratoAtivo = () => ({ status: { in: [...STATUS_CONTRATO_ATIV
 
 export function condContratoVencido(agora: Date = new Date()) {
   return { ...condContratoAtivo(), dataFim: { lt: hojeDiaCivil(agora) } };
+}
+
+/**
+ * Proposta 5.4 (CT-03): "vencendo" = contrato Ativo com o fim da vigência de hoje até `dias` à frente, os dias de aviso
+ * da empresa (Configurações › contratoAvisoDias). A mesma regra na lista, no filtro, no painel inicial e em Pendências.
+ */
+export function condContratoVencendo(dias: number, agora: Date = new Date()) {
+  return { status: "ATIVO" as const, dataFim: { gte: hojeDiaCivil(agora), lte: hojeDiaCivil(agora, dias) } };
 }

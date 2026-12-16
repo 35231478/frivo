@@ -7,10 +7,11 @@ import { aprovacaoSchema } from "@/lib/tecnico/despesas";
 type Params = { params: Promise<{ id: string }> };
 
 /**
- * POST { categoriaId?, antecipar?: { dia, motivo } } — aprova. Do próprio bolso: liga a despesa à conta a pagar do
- * REEMBOLSO (a do grupo do colaborador no dia da regra da empresa, ou uma própria). Antecipar exige a permissão
- * "Antecipar reembolso" (o administrador sempre pode). Pela empresa: só registra. Quem lança contas a pagar
- * (Financeiro › Fluxo de caixa).
+ * POST { categoriaId?, antecipar?: { dia, motivo }, contaBancariaId?, centroCustoId? } — aprova. Do próprio bolso: liga
+ * a despesa à conta a pagar do REEMBOLSO (a do grupo do colaborador no dia da regra da empresa, ou uma própria).
+ * Antecipar exige a permissão "Antecipar reembolso" (o administrador sempre pode). Pela empresa (decisão de 12/12):
+ * nasce a conta a pagar JÁ PAGA na conta ou no cartão que pagou (`contaBancariaId`, ou a sugerida), com o comprovante.
+ * Quem lança contas a pagar (Financeiro › Fluxo de caixa).
  */
 export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");

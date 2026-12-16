@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { respostaAnexo } from "@/lib/anexos-server";
-import { MSG_SO_RASCUNHO, orcamentoParaAnexos } from "@/lib/orcamentos/anexos-server";
+import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
+import { linhaDoAnexo, MSG_SO_RASCUNHO, orcamentoParaAnexos, SELECT_ARQUIVO_ANEXO_ORCAMENTO } from "@/lib/orcamentos/anexos-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
@@ -14,12 +14,15 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { id, anexoId } = await params;
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
+  const empresaId = guard.session.user!.empresaId;
   const anexo = await prisma.orcamentoAnexo.findFirst({
-    where: { id: anexoId, orcamentoId: id, empresaId: guard.session.user!.empresaId },
-    select: { nome: true, conteudo: true },
+    where: { id: anexoId, orcamentoId: id, empresaId },
+    select: SELECT_ARQUIVO_ANEXO_ORCAMENTO,
   });
   if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
-  return respostaAnexo(anexo, req.nextUrl.searchParams.get("inline") === "1");
+  // Fotos fora do banco (b): do banco ou do armazenamento (só chave da empresa); o arquivo de um anexo não muda, então
+  // o navegador guarda o já visto (antes, cada abertura da proposta relia todas as fotos do banco)
+  return respostaDoArquivo(empresaId, linhaDoAnexo(anexo), req.nextUrl.searchParams.get("inline") === "1", { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }
 
 /** Tira o anexo da proposta (só em rascunho). */

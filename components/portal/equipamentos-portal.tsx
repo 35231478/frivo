@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { partesNovas, partesSemRepetir } from "@/lib/publico/local";
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, CircleDashed, Snowflake } from "lucide-react";
@@ -11,10 +11,11 @@ import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { FotoEquipamento } from "@/components/portal/foto-equipamento";
 import { PortalVazio, diaBR } from "@/components/portal/portal-ui";
 import { hojeISO } from "@/lib/pmoc";
+import { useFiltroPortal } from "@/components/portal/use-filtro-portal";
 import { resumoDoPmoc, textoDaConformidade } from "@/lib/portal/conformidade";
 import {
   LABEL_SITUACAO_EQUIP, TOM_SITUACAO_EQUIP, abreviarRotulo, agruparPorLocal, contarSituacoes, filtrarEquipamentosPortal,
-  marcaEscondidaPorPadrao, opcoesFiltrosPortal, temProgramacao,
+  marcaEscondidaPorPadrao, opcoesFiltrosPortal, temProgramacao, textoDoContador,
   type EquipamentoPortal, type SituacaoEquipPortal,
 } from "@/lib/portal/equipamentos";
 
@@ -177,12 +178,24 @@ function Tabela({ itens, barra, colunas, hoje }: { itens: EquipamentoPortal[]; b
 }
 
 /** `hoje` ("AAAA-MM-DD", o dia em Brasília) vem do servidor: o ano da competência só aparece quando não é o de hoje */
-export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO() }: { equipamentos: EquipamentoPortal[]; empresaNome: string; hoje?: string }) {
-  const [busca, setBusca] = useState("");
-  const [local, setLocal] = useState("");
-  const [tipo, setTipo] = useState("");
-  const [situacao, setSituacao] = useState<SituacaoEquipPortal | "">("");
-  const [porLocal, setPorLocal] = useState(false);
+const FILTRO_PADRAO = { q: "", local: "", tipo: "", situacao: "", agrupar: "" };
+export type FiltroEquipamentos = Partial<typeof FILTRO_PADRAO>;
+
+export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO(), inicial = {} }: {
+  equipamentos: EquipamentoPortal[]; empresaNome: string; hoje?: string;
+  /** O filtro da URL (?q=&local=&tipo=&situacao=&agrupar=1) */
+  inicial?: FiltroEquipamentos;
+}) {
+  // PC-26: o filtro fica na URL e volta ao sair do detalhe do equipamento
+  const filtro = useFiltroPortal("equipamentos", inicial, FILTRO_PADRAO);
+  const { q: busca, local, tipo } = filtro.valores;
+  const situacao = filtro.valores.situacao as SituacaoEquipPortal | "";
+  const porLocal = filtro.valores.agrupar === "1";
+  const setBusca = (v: string) => filtro.definir("q", v);
+  const setLocal = (v: string) => filtro.definir("local", v);
+  const setTipo = (v: string) => filtro.definir("tipo", v);
+  const setSituacao = (v: SituacaoEquipPortal | "") => filtro.definir("situacao", v);
+  const setPorLocal = (v: boolean) => filtro.definir("agrupar", v ? "1" : "");
 
   const opcoes = useMemo(() => opcoesFiltrosPortal(equipamentos), [equipamentos]);
   const contagem = useMemo(() => contarSituacoes(equipamentos), [equipamentos]);
@@ -194,7 +207,7 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
   const filtrados = useMemo(() => filtrarEquipamentosPortal(equipamentos, { busca, local, tipo, situacao }), [equipamentos, busca, local, tipo, situacao]);
   const grupos = useMemo(() => (porLocal ? agruparPorLocal(filtrados) : null), [porLocal, filtrados]);
   const filtrando = !!(busca || local || tipo || situacao);
-  const limpar = () => { setBusca(""); setLocal(""); setTipo(""); setSituacao(""); };
+  const limpar = () => filtro.limpar();
 
   if (!equipamentos.length) {
     return (
@@ -204,20 +217,24 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
     );
   }
 
-  const contador = <span data-contador-equipamentos>{filtrados.length === equipamentos.length ? `${equipamentos.length} equipamento(s)` : `${filtrados.length} de ${equipamentos.length} equipamento(s)`}</span>;
+  const contador = <span data-contador-equipamentos>{textoDoContador(filtrados.length, equipamentos.length)}</span>;
+  // PC-13: com uma situação só, o atalho é igual ao total e não filtra nada (não aparece)
+  const situacoesNoResumo = programacao ? (["A_AGENDAR", "REAGENDADA", "OCORRENCIA", "EM_DIA"] as const).filter((s) => contagem[s] > 0) : [];
 
   return (
     <div className="space-y-4" data-equipamentos-portal>
       <ResumoPmoc equipamentos={equipamentos} />
       {/* Resumo por situação (clicar filtra; clicar de novo solta) */}
       {/* quebra em mais de uma linha no celular (rolando para o lado, o terceiro chip ficava cortado) */}
-      <div className="flex flex-wrap gap-2" data-resumo-situacao>
-        {/* "Sem programação" não entra no resumo (não ajuda o cliente); sem programação nenhuma, não há resumo */}
-        {programacao && (["A_AGENDAR", "REAGENDADA", "OCORRENCIA", "EM_DIA"] as const).filter((s) => contagem[s] > 0).map((s) => (
-          <ChipResumo key={s} id={s} ativo={situacao === s} onClick={() => setSituacao(situacao === s ? "" : s)}
-            icone={ICONE_SITUACAO[s].icone} cor={ICONE_SITUACAO[s].cor} rotulo={LABEL_SITUACAO_EQUIP[s]} valor={contagem[s]} />
-        ))}
-      </div>
+      {situacoesNoResumo.length > 1 && (
+        <div className="flex flex-wrap gap-2" data-resumo-situacao>
+          {/* "Sem programação" não entra no resumo (não ajuda o cliente); sem programação nenhuma, não há resumo */}
+          {situacoesNoResumo.map((s) => (
+            <ChipResumo key={s} id={s} ativo={situacao === s} onClick={() => setSituacao(situacao === s ? "" : s)}
+              icone={ICONE_SITUACAO[s].icone} cor={ICONE_SITUACAO[s].cor} rotulo={LABEL_SITUACAO_EQUIP[s]} valor={contagem[s]} />
+          ))}
+        </div>
+      )}
 
       <div className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center gap-2 p-3 border-b border-surface-border">
@@ -254,7 +271,8 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
         )}
         {filtrando && filtrados.length > 0 && (
           <div className="px-4 py-2 border-t border-surface-border text-xs text-ink-muted flex items-center justify-between">
-            {contador}
+            {/* PC-12: na tabela o contador já está na faixa de cima; aqui só no celular e no agrupado (sem a faixa) */}
+            <span className={grupos ? undefined : "md:invisible"}>{contador}</span>
             <button type="button" onClick={limpar} className="text-acento hover:underline" data-limpar-filtros>Limpar filtros</button>
           </div>
         )}

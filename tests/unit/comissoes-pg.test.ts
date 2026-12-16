@@ -16,6 +16,8 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { comContaDaBaixa } from "../util/conta-da-baixa";
+import { APROVACAO_MANUAL } from "@/lib/orcamentos/aprovado";
 
 // Relógio fixo no meio do mês (dia 15, 15h UTC = 12h no Brasil) — o mês de HOJE NO BRASIL, que é o do banco (os carimbos
 // `now()` do Postgres seguem o relógio real). Os cenários montam "o mês corrente" em UTC e datam as OS com "agora − 1 dia":
@@ -48,6 +50,7 @@ const logar = (id: string, permissoes: Permissoes = permissoesTotais(), role = "
 };
 
 async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown, query = "") {
+  corpo = await comContaDaBaixa(rota, metodo, corpo, sessao.atual?.user?.empresaId, params); // pergunta 7: baixa sempre com conta
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
   const req = new NextRequest(`http://localhost/api/x${query}`, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
   const res: Response = metodo === "GET" && mod.GET.length === 0 ? await mod.GET() : await mod[metodo](req, { params: Promise.resolve(params) });
@@ -106,7 +109,8 @@ describe.skipIf(!URL_PG)("COM-1 — comissões (PostgreSQL real)", () => {
       "medicoes/[id]/acao", "comissoes", "comissoes/regras", "comissoes/regras/[id]", "perfil/comissoes", "orcamentos/[id]/gerar-os"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
 
     await prisma.empresa.createMany({ data: [{ id: "e1", nome: "Clima Fictícia", cnpj: "12345678000190", email: "e1@ficticio.test" }, { id: "e2", nome: "Outra Fictícia", cnpj: "98765432000110", email: "e2@ficticio.test" }] });
-    await prisma.configuracao.createMany({ data: [{ empresaId: "e1" }, { empresaId: "e2" }] });
+    // Faturamento manual (Opção A): a OS e a fatura saem pelos botões; a geração na aprovação (18d) fica desligada
+    await prisma.configuracao.createMany({ data: [{ empresaId: "e1", ...APROVACAO_MANUAL }, { empresaId: "e2", ...APROVACAO_MANUAL }] });
     await prisma.usuario.createMany({ data: Object.entries(USUARIOS).map(([id, u]) => ({ id, empresaId: u.empresaId, nome: u.nome, email: `${id}@ficticio.test`, senha: "x" })) });
     await prisma.cargo.createMany({ data: [{ id: "cgV", empresaId: "e1", nome: "Vendedores" }, { id: "cgB", empresaId: "e2", nome: "Vendas da outra" }] });
     // O vendedor tem cadastro de colaborador (mesmo e-mail): dá o cargo e junta com o bônus na folha
@@ -396,10 +400,13 @@ describe.skipIf(!URL_PG)("COM-1 — comissões (PostgreSQL real)", () => {
     expect(await prisma.contaPagar.count()).toBe(contasAntes);
     expect(Math.round((await prisma.comissaoLancamento.aggregate({ where: { usuarioId: "uV", fechamentoId: null }, _sum: { valor: true } }))._sum.valor * 100) / 100).toBe(aberto);
 
+    // P2 do contas a pagar: a conta nasce com a categoria padrão "Fechamento de comissão" da empresa
+    await prisma.categoriaFinanceira.create({ data: { id: "catComissao", empresaId: "e1", nome: "Comissões", tipo: "DESPESA" } });
+    await prisma.categoriaPadrao.create({ data: { empresaId: "e1", operacao: "COMISSAO", categoriaId: "catComissao" } });
     const f = await fech.fecharMes(autor, { competencia: competencia(), ciente: true });
     expect(f.totalComissao).toBe(aberto);
     const gravada = await prisma.desempenhoFechamentoLinha.findFirst({ where: { fechamentoId: f.id, usuarioId: "uV" }, include: { contaPagar: true } });
-    expect(gravada.contaPagar).toMatchObject({ fornecedor: "Vitor Vendas", tecnicoId: "tV", status: "PENDENTE" });
+    expect(gravada.contaPagar).toMatchObject({ fornecedor: "Vitor Vendas", tecnicoId: "tV", status: "PENDENTE", categoriaId: "catComissao" });
     expect(Number(gravada.contaPagar.valorTotal)).toBe(aberto);
     expect(gravada.contaPagar.descricao).toMatch(/^Comissões — /);
     // COM-1.1: sem configurar, a conta vence no 5º dia útil do mês seguinte

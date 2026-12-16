@@ -34,6 +34,11 @@ export interface CadastroDoLote {
    * marca o registro como "alterado depois desta importação" e ele fica.
    */
   ignorar?: string[];
+  /**
+   * Conta lançada não se apaga (Contas a receber): o desfazer EXCLUI como o Excluir da linha (some da lista e dos
+   * totais; o registro e o histórico ficam), em vez de apagar o registro.
+   */
+  exclusaoLogica?: boolean;
 }
 
 export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
@@ -49,8 +54,21 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   clientes: { delegate: "cliente", model: "Cliente", singular: "cliente", plural: "clientes", ordem: 3, permissao: [["clientes", "excluir"]] },
   cargos: { delegate: "cargo", model: "Cargo", singular: "cargo", plural: "cargos", ordem: 3, permissao: [["configuracoes", "gerenciar"]], falta: "gerenciar as configurações" },
   // Leva 6. Contrato: pela tela, "excluir" encerra (Contratos › Editar); aqui só sai o que o lote criou e ninguém usou
-  contratos: { delegate: "contrato", model: "Contrato", singular: "contrato", plural: "contratos", ordem: 1, permissao: [["contratos", "editar"]], modulo: "contratos", falta: "editar contratos", ignorar: ["unidades", "historicoStatus"] },
+  contratos: { delegate: "contrato", model: "Contrato", singular: "contrato", plural: "contratos", ordem: 1, permissao: [["contratos", "editar"]], modulo: "contratos", falta: "editar contratos", ignorar: ["unidades", "historicoStatus", "itens"] },
   pmocs: { delegate: "pmoc", model: "Pmoc", singular: "plano PMOC", plural: "planos PMOC", ordem: 1, permissao: [["pmoc", "excluir"]], modulo: "pmoc", falta: "excluir planos PMOC", ignorar: ["equipamentos", "historico"] },
+  // Contas a receber, PR 9: a receita importada sai como no Excluir da linha (a mesma permissão de lançar e excluir
+  // conta a receber). A linha do tempo é da própria importação; os recebimentos são conferidos à parte (o da
+  // importação não conta como movimento; qualquer outro, sim — lib/importacao/receitas)
+  receitas: {
+    delegate: "contaReceber", model: "ContaReceber", singular: "receita", plural: "receitas", ordem: 1, permissao: [["financeiro", "contasReceber"]],
+    modulo: "financeiro", falta: "lançar contas a receber", ignorar: ["eventos", "recebimentos"], exclusaoLogica: true,
+  },
+  // Contas a pagar (Importar ▾ › Por planilha): a despesa importada sai como no Excluir da linha (cancelada, com o
+  // motivo). Os pagamentos são conferidos à parte (o da importação não conta como movimento — lib/importacao/despesas)
+  despesas: {
+    delegate: "contaPagar", model: "ContaPagar", singular: "despesa", plural: "despesas", ordem: 1, permissao: [["financeiro", "fluxoCaixa"]],
+    modulo: "financeiro", falta: "lançar contas a pagar", ignorar: ["eventos", "pagamentos"], exclusaoLogica: true,
+  },
 };
 
 /** Tolerância entre o fim da gravação e o registro do lote (o lote é criado logo depois de gravar tudo) */
@@ -58,13 +76,17 @@ export const TOLERANCIA_ALTERADO_MS = 2000;
 
 /** Nome de cada vínculo, no motivo do "fica". O que não está aqui vira o nome do campo em palavras. */
 export const NOMES_VINCULO: Record<string, string> = {
+  // Conciliação bancária (F11): regra de "Configurar conciliação › Automações" que sugere o cliente ou fornecedor
+  conciliacaoAutomacoes: "automações da conciliação bancária",
   // COM-1: regra de comissão por serviço ou por cargo
   comissaoRegras: "regras de comissão",
   comissaoTetos: "tetos de comissão",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
-  orcamentos: "orçamentos", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
+  orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
   equipamentos: "equipamentos", ordensAbertas: "OS abertas pelo contato", orcamentosAc: "orçamentos", aceitesConfirmados: "aceites de OS",
+  // Parte 16: as respostas do contato pelo portal (Comentários › Comunicação externa da OS)
+  comentariosExternos: "respostas pelo portal",
   qrcode: "QR Code", atividades: "atividades de OS", respostasFormulario: "formulários respondidos", checklistRespostas: "checklists",
   fotosAtendimento: "fotos de atendimento", fotosChat: "fotos do chat", fotosChatSugeridas: "fotos do chat (sugestão)", servicosAdicionais: "serviços adicionais", anexosOs: "anexos de OS",
   pmocCronogramas: "cronograma de PMOC", pmocExecucoes: "execuções de PMOC", pmocOcorrencias: "ocorrências de PMOC",
@@ -74,9 +96,9 @@ export const NOMES_VINCULO: Record<string, string> = {
   laudosQualidadeAr: "laudos da qualidade do ar",
   // Atendimento WhatsApp: a conversa ligada ao cliente (ou ao contato) segura o desfazer
   whatsappConversas: "conversas do WhatsApp",
-  desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes",
+  desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes", recorrenciasReceber: "receitas recorrentes",
   notasCompra: "notas de compra", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
-  orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos",
+  orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",
   movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de material",
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",
@@ -94,15 +116,20 @@ export const NOMES_VINCULO: Record<string, string> = {
   // PMOC B-1: o técnico padrão de um plano e o técnico de um item do cronograma
   pmocsTecnicoPadrao: "PMOC (técnico padrão)", pmocItensTecnico: "cronograma do PMOC (técnico do item)",
   // Projetos (O-1): a obra do cliente e do local; a etapa de obra com o técnico
-  projetos: "projetos (obras)", projetoEtapas: "etapas de obra", projetoItens: "itens de planilha de obra", projetoComposicaoItens: "modelos de composição de obra",
+  projetos: "obras",projetoEtapas: "etapas de obra", projetoItens: "itens de planilha de obra", projetoComposicaoItens: "modelos de composição de obra",
   desempenhoFechamentoLinhas: "fechamentos de desempenho", admissoes: "admissão digital", documentosEmitidos: "documentos emitidos",
   documentacaoItens: "envios de documentação", dependentes: "dependentes", formTypeMappings: "formulários do tipo",
   checklistItens: "itens de checklist do tipo", checklistModelos: "modelos de checklist do tipo", atividadesModelo: "checklists das OS que já começaram", materiaisCampo: "materiais usados em campo", despesasCampo: "despesas de campo",
   relatorios: "relatórios", reajustes: "reajustes", historicoStatus: "histórico de situação", recorrenciasLocais: "recorrências por local",
   prazosAtendimento: "prazos de atendimento", execucoesFaturamento: "faturamentos do contrato", cronograma: "cronograma do PMOC",
   execucoes: "execuções do PMOC", historico: "histórico", ocorrencias: "ocorrências do PMOC", avisos: "avisos enviados",
+  ambientes: "ambientes climatizados do PMOC",
+  // C3 (cadastros iguais ao Field): o histórico do cadastro do cliente (de e para)
+  alteracoesCadastro: "alterações do cadastro",
   // COM-1.2: o contrato com comissão (do vendedor) não é apagado pelo desfazer
   comissoes: "comissões",
+  // Retorno programado: a próxima manutenção combinada com o cliente, o local e os equipamentos
+  retornosProgramados: "retornos programados",
   // ARTs (anotações 01/12): o cliente com ART, o RT da ART, o contrato e o local de um item de ART Múltipla
   arts: "ARTs", artsRt: "ARTs (responsável técnico)", artItens: "itens de ART Múltipla",
   // REEMBOLSO: o colaborador com trilha dos dados de pagamento (PIX/conta) não é apagado pelo desfazer
@@ -117,10 +144,17 @@ export const NOMES_VINCULO: Record<string, string> = {
   internas: "unidades internas ligadas",
   // A24/A30: o equipamento com dado alterado em campo (lista Conferir cadastro) não é apagado pelo desfazer
   alteracoesCampo: "dados alterados em campo",
+  // Locais do cliente: o contato responsável por um local não é apagado pelo desfazer
+  locaisResponsavel: "locais em que é o responsável",
   // A17: o produto carregado no veículo ("Carregado" do "O que levar") não é apagado pelo desfazer
   transferencias: "carregados no veículo",
   // Fotos do veículo pelo app: o veículo (e o colaborador) com pedido de fotos não é apagado pelo desfazer
   pedidosFotos: "pedidos de fotos do veículo", pedidosFotosVeiculo: "pedidos de fotos do veículo",
+  // Contas a receber, PR 9: a receita importada que foi parcelada, renegociada, rateada ou recebeu outro recebimento
+  parcelas: "parcelas", renegociadas: "contas renegociadas nesta", rateios: "rateio", recebimentos: "recebimentos", eventos: "linha do tempo",
+  // Contas a pagar (importação de despesas): o pagamento de fora, o reembolso e o fechamento de desempenho
+  pagamentos: "pagamentos", despesaCampo: "despesa de campo", despesasReembolso: "despesas de campo reembolsadas",
+  fechamentoLinhas: "fechamentos de desempenho",
 };
 
 export const nomeVinculo = (campo: string) =>

@@ -16,14 +16,16 @@ import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
-import { agendarPush, notificarOsCancelada, notificarReagendamento } from "@/lib/push/eventos";
+import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
 import { estagioAutomatico, statusCorresponde } from "@/lib/os/status";
 import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
 import { lerPrevistoDigitado, PREVISTO_MAXIMO } from "@/lib/os/previsto-executado";
 import { travaIniciarOs } from "@/lib/pedido-cliente/server";
 import { diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
-import { ultimaVisita } from "@/lib/os/visitas";
+import { aposReagendarVisita } from "@/lib/os/reagendar-server";
+import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
+import { LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -139,6 +141,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return instanteBR(y, mo, d, p.hora, p.minuto);
   };
 
+  const detalhes = `Movida para ${ds}/${ms}/${ys}${horaTexto ? ` às ${horaTexto}` : ""}`;
   if (atividadeId) {
     const ativ = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id } });
     if (!ativ) return NextResponse.json({ erro: "Atividade não encontrada." }, { status: 404 });
@@ -146,21 +149,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       where: { id: atividadeId },
       data: { dataAgendada: desloca(ativ.dataAgendada), ...(horaNova ? { semHorario: false } : {}) },
     });
-    // A data prevista acompanha as visitas (a última não cancelada); OS sem visita com data fica como está
-    const visitas = await prisma.atividadeOs.findMany({ where: { ordemServicoId: id }, select: { status: true, dataAgendada: true } });
-    const prevista = ultimaVisita(visitas);
-    if (prevista && prevista.getTime() !== os.previsaoConclusao?.getTime())
-      await prisma.ordemServico.update({ where: { id }, data: { previsaoConclusao: prevista } });
-    // Arrastou no calendário: os técnicos da atividade recebem o push "OS reagendada"
-    agendarPush(() => notificarReagendamento(empresaId, atividadeId, ativ.dataAgendada));
+    // A data prevista acompanha as visitas, o push "OS reagendada", o histórico e o status: o mesmo da Linha do tempo
+    await aposReagendarVisita({ empresaId, usuarioId, osId: id, atividadeId, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes });
   } else {
     await prisma.ordemServico.update({ where: { id }, data: { previsaoConclusao: desloca(os.previsaoConclusao, true) } });
+    await prisma.osHistorico.create({ data: { ordemServicoId: id, usuarioId, acao: "OS reagendada", detalhes } });
+    await sincronizarStatusOs(id, empresaId, usuarioId);
   }
-
-  await prisma.osHistorico.create({
-    data: { ordemServicoId: id, usuarioId, acao: "OS reagendada", detalhes: `Movida para ${ds}/${ms}/${ys}${horaTexto ? ` às ${horaTexto}` : ""}` },
-  });
-  await sincronizarStatusOs(id, empresaId, usuarioId);
 
   return NextResponse.json({ ok: true });
 }
@@ -193,16 +188,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Registro fechado (OS assinada pelo cliente, já faturada ou com nota emitida): os CAMPOS da OS
   // não mudam mais — a mesma trava das linhas, agora também para a gaveta "Editar OS". O status
   // continua livre (reabrir, concluir e o ajuste manual têm regra própria logo abaixo).
-  const CAMPOS_TRAVAVEIS = ["prioridade", "descricao", "observacoes", "unidadeId", "contratoId", "responsavelId", "previsaoConclusao", "prazoExecucao", "quantidadePrevista"] as const;
+  const CAMPOS_TRAVAVEIS = ["prioridade", "descricao", "observacoes", "unidadeId", "contratoId", "responsavelId", "previsaoConclusao", "prazoExecucao", "quantidadePrevista", "tipoOsId"] as const;
   if (CAMPOS_TRAVAVEIS.some((c) => body[c] !== undefined)) {
     const trava = await travaDasLinhasDaOs(id);
     if (trava) return NextResponse.json({ erro: trava }, { status: 409 });
   }
 
+  // OS igual ao Field (parte 7): o Tipo de OS da própria OS ("" ou null tira). Só um tipo da empresa
+  const tipoOsId: string | null | undefined = body.tipoOsId === undefined ? undefined : (body.tipoOsId || null);
+  if (tipoOsId && (typeof tipoOsId !== "string" || !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true } }))))
+    return erroNoCampo("tipoOsId", "Tipo de OS inválido.");
+
   // Central da OS: "Voltar ao automático" desliga o ajuste manual e recalcula pelos fatos
   if (body.voltarAutomatico === true) {
     if (existente.status === "CANCELADA")
-      return NextResponse.json({ erro: "OS inativada: use “Reabrir” para voltar a trabalhar nela." }, { status: 409 });
+      return NextResponse.json({ erro: "OS cancelada: use “Reabrir” para voltar a trabalhar nela." }, { status: 409 });
     if (existente.statusManual) {
       await prisma.ordemServico.update({ where: { id }, data: { statusManual: false } });
       await prisma.osHistorico.create({ data: { ordemServicoId: id, usuarioId, acao: "Status voltou ao automático", detalhes: `Ajuste manual (${existente.status}) desligado` } });
@@ -257,6 +257,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if ("erro" in contrato) return erroNoCampo("contratoId", contrato.erro);
   if (contrato.contratoId !== undefined) data.contratoId = contrato.contratoId;
   if (responsavelId !== undefined) data.responsavelId = responsavelId || null;
+  if (tipoOsId !== undefined) data.tipoOsId = tipoOsId;
   if (previsaoConclusao !== undefined) data.previsaoConclusao = previsaoConclusao ? new Date(previsaoConclusao) : null;
   if (prazoDigitado !== undefined) data.prazoExecucao = prazoDigitado;
   const previstoMudou = previstoDigitado !== undefined && previstoDigitado !== existente.quantidadePrevista;
@@ -279,6 +280,28 @@ export async function PUT(req: NextRequest, { params }: Params) {
     atualizado = await prisma.ordemServico.findUniqueOrThrow({ where: { id } });
   }
 
+  // Como no Field: a edição da OS fica no histórico com o antes e o depois de cada campo (os_historico.alteracoes)
+  const mudancas = mudancasEntre(
+    { prioridade: existente.prioridade, descricao: existente.descricao, observacoes: existente.observacoes, previsaoConclusao: existente.previsaoConclusao, prazoExecucao: existente.prazoExecucao } as Record<string, unknown>,
+    { prioridade: atualizado.prioridade, descricao: atualizado.descricao, observacoes: atualizado.observacoes, previsaoConclusao: atualizado.previsaoConclusao, prazoExecucao: atualizado.prazoExecucao },
+    { prioridade: "Prioridade", descricao: "Descrição", observacoes: "Observações", previsaoConclusao: "Previsão de conclusão", prazoExecucao: "Prazo" },
+    (campo, v) => campo === "prioridade" ? (v ? LABELS_PRIORIDADE[String(v)] ?? String(v) : "vazio")
+      : campo === "previsaoConclusao" || campo === "prazoExecucao" ? diaNoHistorico(v as Date | null)
+      : v ? String(v) : "vazio",
+  );
+  // Parte 7: o Tipo de OS, pelo nome
+  if (tipoOsId !== undefined && tipoOsId !== existente.tipoOsId) {
+    const ids = [existente.tipoOsId, tipoOsId].filter((x): x is string => !!x);
+    const tipos = ids.length ? await prisma.tipoOs.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true } }) : [];
+    const nome = (tid: string | null) => tipos.find((t) => t.id === tid)?.nome ?? "vazio";
+    mudancas.push({ campo: "Tipo de OS", antes: nome(existente.tipoOsId), depois: nome(tipoOsId) });
+  }
+  if (mudancas.length) {
+    await prisma.osHistorico.create({
+      data: { ordemServicoId: id, usuarioId, acao: "OS editada", detalhes: mudancas.map((m) => m.campo).join(", "), alteracoes: { mudancas } },
+    });
+  }
+
   // PMOC: a edição (status à mão, cancelamento, descrição, equipamento) chega à ocorrência automática da OS
   await semDerrubar("OS editada", () => sincronizarOcorrenciasDaOs(id, empresaId, usuarioId));
   // Cancelada pela edição: os técnicos das atividades em aberto recebem o push (depois da resposta)
@@ -289,6 +312,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         ordemServicoId: id, usuarioId,
         acao: reabrindo ? "OS reaberta" : ajusteManual ? "Status ajustado manualmente" : "Status alterado",
         detalhes: `${existente.status} → ${status}`,
+        alteracoes: { mudancas: [{ campo: "Status", antes: LABELS_STATUS_OS[existente.status] ?? existente.status, depois: LABELS_STATUS_OS[status] ?? status }] },
       },
     });
   }
@@ -296,7 +320,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (previstoMudou) {
     const texto = (n: number | null) => (n === null ? "não informado" : String(n));
     await prisma.osHistorico.create({
-      data: { ordemServicoId: id, usuarioId, acao: "Equipamentos previstos alterados", detalhes: `${texto(existente.quantidadePrevista)} → ${texto(previstoDigitado ?? null)}` },
+      data: { ordemServicoId: id, usuarioId, acao: "Equipamentos previstos alterados", detalhes: `${texto(existente.quantidadePrevista)} → ${texto(previstoDigitado ?? null)}`,
+        alteracoes: { mudancas: [{ campo: "Equipamentos previstos", antes: texto(existente.quantidadePrevista), depois: texto(previstoDigitado ?? null) }] } },
     });
   }
   if (reabrindo) {

@@ -1,0 +1,135 @@
+"use client";
+
+/**
+ * RESUMO DA OS COM IA (OS igual ao Field, parte 7). O cartão azul claro do Field: o título no centro com o ícone da
+ * IA, "Refazer" e o lápis à direita, o texto cortado e "Mostrar mais" no centro.
+ *  - Ao abrir a OS, pede o resumo: se não há ou a OS mudou desde o último, a IA faz um novo ("Gerando o resumo");
+ *  - "Refazer" gera de novo; se alguém escreveu à mão, pergunta antes;
+ *  - o lápis edita, e o escrito à mão não é trocado sozinho;
+ *  - sem a IA (ou até ela responder), mostra a descrição e as conclusões, como antes.
+ */
+import { useEffect, useState } from "react";
+import { ChevronDown, ChevronUp, Loader2, Pencil, RotateCw, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { resumoProvisorio } from "@/lib/os/ficha/geral-field";
+import { RESUMO_MAX } from "@/lib/os/ficha/dados-novos-field";
+import { textoContador } from "@/lib/os/ficha/editar-atividade";
+import { cn } from "@/lib/utils";
+
+interface Resposta { resumo?: string | null; editado?: boolean; motivo?: string | null; erro?: string }
+
+export function ResumoDaOs({ os }: { os: any }) {
+  const { pode } = usePermissoes();
+  const podeEditar = pode("ordens", "editar");
+  const [resumo, setResumo] = useState<string | null>(os.resumo ?? null);
+  const [editado, setEditado] = useState<boolean>(!!os.resumoEditado);
+  const [gerando, setGerando] = useState(false);
+  const [aberto, setAberto] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [rascunho, setRascunho] = useState("");
+  const [perguntaRefazer, setPerguntaRefazer] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
+
+  const aplicar = (d: Resposta) => {
+    if (d.resumo !== undefined) setResumo(d.resumo ?? null);
+    if (d.editado !== undefined) setEditado(!!d.editado);
+  };
+
+  // Ao abrir: o resumo gravado ou um novo, se a OS mudou (o servidor decide)
+  useEffect(() => {
+    let vivo = true;
+    setGerando(true);
+    fetch(`/api/ordens/${os.id}/resumo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: Resposta | null) => { if (vivo && d) aplicar(d); })
+      .catch(() => null)
+      .finally(() => { if (vivo) setGerando(false); });
+    return () => { vivo = false; };
+  }, [os.id]);
+
+  async function refazer() {
+    setPerguntaRefazer(false); setErro(""); setGerando(true);
+    try {
+      const r = await fetch(`/api/ordens/${os.id}/resumo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "refazer" }) });
+      const d: Resposta = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível refazer o resumo."); return; }
+      aplicar(d);
+    } catch { setErro("Erro de conexão."); } finally { setGerando(false); }
+  }
+
+  async function salvar() {
+    setSalvando(true); setErro("");
+    try {
+      const r = await fetch(`/api/ordens/${os.id}/resumo`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: rascunho }) });
+      const d: Resposta = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o resumo."); return; }
+      aplicar(d); setEditando(false);
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+
+  const texto = resumo?.trim() ? resumo : resumoProvisorio(os);
+  if (!texto && !gerando && !editando) return null;
+  const longo = !!texto && (texto.length > 320 || texto.split("\n").length > 4);
+
+  return (
+    <section className="rounded-card bg-acento-claro p-5" data-resumo-os data-resumo-ia={resumo ? (editado ? "editado" : "ia") : "provisorio"}>
+      <div className="relative mb-3 flex items-center justify-center">
+        <h2 className="flex items-center gap-2 font-display text-[15px] font-semibold text-ink">
+          <Sparkles className="w-4 h-4 text-acento" aria-hidden /> Resumo da OS
+        </h2>
+        {podeEditar && !editando && (
+          <div className="absolute right-0 flex items-center gap-1">
+            <button type="button" onClick={() => (editado ? setPerguntaRefazer(true) : void refazer())} disabled={gerando}
+              title="Refazer o resumo" aria-label="Refazer o resumo" data-resumo-refazer
+              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-acento hover:bg-white disabled:opacity-50">
+              <RotateCw className={cn("w-4 h-4", gerando && "animate-spin")} aria-hidden />
+            </button>
+            <button type="button" onClick={() => { setRascunho(resumo ?? texto ?? ""); setEditando(true); setErro(""); }}
+              title="Editar o resumo" aria-label="Editar o resumo" data-resumo-editar
+              className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-acento hover:bg-white">
+              <Pencil className="w-4 h-4" aria-hidden />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {perguntaRefazer && (
+        <div className="mb-3 rounded-lg bg-white px-3 py-2 text-sm text-ink flex flex-wrap items-center gap-2" role="alert" data-resumo-pergunta>
+          <span className="flex-1 min-w-[12rem]">Este resumo foi escrito à mão. Trocar pelo da IA?</span>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setPerguntaRefazer(false)}>Manter</Button>
+          <Button type="button" size="sm" onClick={() => void refazer()} data-resumo-trocar>Trocar</Button>
+        </div>
+      )}
+
+      {editando ? (
+        <div data-resumo-edicao>
+          <Textarea value={rascunho} onChange={(e) => setRascunho(e.target.value.slice(0, RESUMO_MAX))} rows={5} aria-label="Resumo da OS" className="bg-white" />
+          <p className="mt-1 text-right text-xs text-ink-subtle tabular-nums">{textoContador(rascunho, RESUMO_MAX)}</p>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setEditando(false)}>Cancelar</Button>
+            <Button type="button" size="sm" loading={salvando} onClick={() => void salvar()} data-resumo-salvar>Salvar</Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {gerando && !resumo && (
+            <p className="mb-2 flex items-center justify-center gap-1.5 text-xs font-medium text-acento" data-resumo-gerando>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> Gerando o resumo
+            </p>
+          )}
+          {texto && <p className={cn("text-sm text-ink-muted whitespace-pre-wrap break-words", !aberto && "line-clamp-4")} data-resumo-texto>{texto}</p>}
+          {longo && (
+            <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-resumo-mostrar
+              className="mt-3 mx-auto flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
+              {aberto ? <>Mostrar menos <ChevronUp className="w-3.5 h-3.5" aria-hidden /></> : <>Mostrar mais <ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}
+            </button>
+          )}
+        </>
+      )}
+      {erro && <p className="mt-2 text-xs text-atrasado-texto" role="alert" data-resumo-erro>{erro}</p>}
+    </section>
+  );
+}

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { validarRegraIss } from "@/lib/fiscal/iss-municipio";
-import { listarRegrasIss } from "@/lib/fiscal/iss-municipio-server";
+import { listarRegrasIss, regraComMunicipio } from "@/lib/fiscal/iss-municipio-server";
 
 /**
  * ISS por município (anotações 01/12, B) — a tabela da empresa da sessão. Financeiro › Fiscal (NFS-e), como os Dados
@@ -18,7 +18,10 @@ export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fiscal");
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
-  const v = validarRegraIss(await req.json().catch(() => ({})));
+  const validada = validarRegraIss(await req.json().catch(() => ({})));
+  if (!validada.ok) return NextResponse.json({ erro: validada.erro }, { status: 400 });
+  // A cidade sai da lista nacional (IBGE): nome oficial e código
+  const v = await regraComMunicipio(validada.dados);
   if (!v.ok) return NextResponse.json({ erro: v.erro }, { status: 400 });
   const ja = await prisma.issMunicipio.findUnique({ where: { empresaId_chave: { empresaId, chave: v.dados.chave } }, select: { id: true } });
   if (ja) return NextResponse.json({ erro: `${v.dados.cidade}/${v.dados.uf} já está na tabela: edite a linha dela.` }, { status: 409 });

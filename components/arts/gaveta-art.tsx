@@ -30,8 +30,10 @@ const ITEM_VAZIO: RascunhoItem = { contratoId: "", unidadeId: "", contratante: "
  */
 const MSG_ENCERRAR = "Ela deixa de valer e sai dos avisos de vencimento. Contratos, PMOCs e orçamentos continuam mostrando o número.";
 
-export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEditar, podeExcluir }: {
+export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEditar, podeExcluir, clienteFixo }: {
   artId: string | null; onFechar: () => void; onAlterada: () => void; clientes: OpcaoSimples[]; rts: RtOpcao[]; podeEditar: boolean; podeExcluir: boolean;
+  /** Aberta de dentro do contrato, do PMOC ou do orçamento: o cliente não se troca (a edição não mostra o campo) */
+  clienteFixo?: boolean;
 }) {
   const [art, setArt] = useState<ArtDetalhe | null>(null);
   const [erro, setErro] = useState("");
@@ -95,6 +97,14 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     await recarregar();
   }
 
+  async function reabrir() {
+    const f = new FormData(); f.set("acao", "reabrir");
+    const r = await fetch(`/api/arts/${artId}`, { method: "PUT", body: f }).catch(() => null);
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível reabrir.", "erro"); return; }
+    toast("ART reaberta.");
+    await recarregar();
+  }
+
   async function excluir() {
     if (!(await confirmar({ titulo: `Excluir a ART ${art!.numero}?`, mensagem: "Só a ART que ninguém usa pode ser excluída.", confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/arts/${artId}`, { method: "DELETE" }).catch(() => null);
@@ -112,7 +122,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
         {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
         {!art && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p>}
         {art && editando && (
-          <FormArt clientes={clientes} rts={rts}
+          <FormArt clientes={clientes} rts={rts} clienteFixo={clienteFixo}
             inicial={{ id: art.id, clienteId: art.clienteId, numero: art.numero, tipo: art.tipo as TipoArt, responsavelTecnicoId: art.responsavelTecnicoId ?? "", registroRt: art.registroRt ?? "",
               inicio: art.inicio ?? "", termino: art.termino ?? "", valor: art.valor != null ? String(art.valor).replace(".", ",") : "", observacao: art.observacao ?? "", arquivoNome: art.arquivoNome }}
             onSalvo={async () => { setEditando(false); toast("ART salva."); await recarregar(); }} onCancelar={() => setEditando(false)} />
@@ -227,10 +237,11 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
               </ul>
             </section>
 
-            {(podeEditar || podeExcluir) && !art.encerrada && (
+            {(podeEditar || podeExcluir) && !art.substituidaPor && (
               <div className="flex justify-end gap-2 border-t border-surface-border pt-3">
                 {podeExcluir && <Button size="sm" variant="ghost" onClick={excluir} data-excluir-art>Excluir</Button>}
-                {podeEditar && <Button size="sm" variant="secondary" onClick={encerrar} data-encerrar-art>Encerrar ART</Button>}
+                {podeEditar && !art.encerrada && <Button size="sm" variant="secondary" onClick={encerrar} data-encerrar-art>Encerrar ART</Button>}
+                {podeEditar && art.encerrada && <Button size="sm" variant="secondary" onClick={reabrir} data-reabrir-art>Reabrir ART</Button>}
               </div>
             )}
           </>

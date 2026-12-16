@@ -174,8 +174,8 @@ describe.skipIf(!URL_PG)("legenda editável das fotos da OS (PostgreSQL real)", 
     expect(r.json.resultados[0]).toMatchObject({ ok: true });
     expect((await prisma.osAnexo.findUnique({ where: { id: "anApp" } })).legenda).toBe("Dreno limpo, testado com água");
     expect((await historico()).slice(-2)).toEqual([
-      ["osA", "uT", "“Dreno desobstruído” → “Dreno limpo e testado” (app do técnico)"],
-      ["osA", "uT", "“Dreno limpo e testado” → “Dreno limpo, testado com água” (app do técnico)"],
+      ["osA", "uT", "“Dreno desobstruído” → “Dreno limpo e testado” (app do colaborador)"],
+      ["osA", "uT", "“Dreno limpo e testado” → “Dreno limpo, testado com água” (app do colaborador)"],
     ]);
   });
 
@@ -249,7 +249,7 @@ describe.skipIf(!URL_PG)("legenda editável das fotos da OS (PostgreSQL real)", 
     expect((await prisma.fotoAtendimento.findMany({ where: { id: { in: ["fAntes", "fDepois"] } }, orderBy: { id: "asc" } })).map((f: any) => f.legenda))
       .toEqual(["Serpentina antes da limpeza", "Serpentina limpa"]);
     const trilha = (await prisma.osHistorico.findMany({ orderBy: { criadoEm: "asc" }, skip: n })).map((h: any) => h.detalhes);
-    expect(trilha).toEqual(["“Antes do serviço” → “Serpentina antes da limpeza” (app do técnico)", "“Depois do serviço” → “Serpentina limpa” (app do técnico)"]);
+    expect(trilha).toEqual(["“Antes do serviço” → “Serpentina antes da limpeza” (app do colaborador)", "“Depois do serviço” → “Serpentina limpa” (app do colaborador)"]);
     // a mesma operação reenviada não grava de novo
     const op = opD4({ id: "fAntes", legenda: "Antes: serpentina com limo" });
     await sync([op]); await sync([op]);

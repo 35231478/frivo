@@ -6,14 +6,17 @@ import { diasAteDiaCivil } from "@/lib/fuso";
  */
 export type SituacaoGarantia = "vigente" | "vencendo" | "vencida";
 
-/** Dias de antecedência para considerar a garantia "vencendo". */
+/**
+ * Dias de antecedência para considerar a garantia "vencendo": o padrão de fábrica. GER-05: cada empresa tem o seu
+ * (Configurações › garantiaEquipamentoAvisoDias, lib/prazos-aviso); quem tem o número da empresa passa em `avisoDias`.
+ */
 export const DIAS_AVISO_GARANTIA = 30;
 
-export function situacaoGarantia(fim: Date | string | null | undefined, hoje = new Date()): SituacaoGarantia | null {
+export function situacaoGarantia(fim: Date | string | null | undefined, hoje = new Date(), avisoDias = DIAS_AVISO_GARANTIA): SituacaoGarantia | null {
   if (!fim) return null;
   const dias = diasAteDiaCivil(fim, hoje)!;
   if (dias < 0) return "vencida";
-  if (dias <= DIAS_AVISO_GARANTIA) return "vencendo";
+  if (dias <= avisoDias) return "vencendo";
   return "vigente";
 }
 

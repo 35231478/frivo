@@ -94,7 +94,7 @@ describe("o que falta no equipamento", () => {
   });
 });
 
-describe("o contador: só conta como concluído com o mínimo (no aparelho, com a fila)", () => {
+describe("o contador: P-18, o atendido abaixo do mínimo conta e a falta fica à parte (no aparelho, com a fila)", () => {
   it("recalcular marca quem está abaixo; o contador, o chip e o completo do checklist", () => {
     const x = recalcular(tela([
       equip("e1", "Sala 101", { fotos: [foto("ANTES"), foto("DEPOIS")] }),
@@ -104,8 +104,9 @@ describe("o contador: só conta como concluído com o mínimo (no aparelho, com 
     expect(x.equipamentos.map((e) => !!e.fotosFaltam)).toEqual([false, true, true]);
     // A trava do checklist não muda (o completo é o mesmo): só o contador
     expect(x.equipamentos.every((e) => e.completo)).toBe(true);
-    // g2-02: os atendidos abaixo do mínimo contam à parte (a regra do "completo" não muda)
-    expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 3, completos: 1, comPendencia: 2 });
+    // P-18: os atendidos abaixo do mínimo CONTAM no "N de M"; quantos são vai para a linha embaixo (a regra do
+    // "completo" não muda)
+    expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 3, completos: 3, comPendencia: 0, semFotos: 2 });
     expect(x.equipamentos.map(estadoDoEquipamento)).toEqual(["feito", "andamento", "andamento"]);
     // g2-01: o que falta, já calculado, para o chip da lista
     expect(x.equipamentos.map(faltaNoAtendido)).toEqual([[], ["Sem foto de antes"], ["Sem foto de antes e de depois"]]);
@@ -114,7 +115,7 @@ describe("o contador: só conta como concluído com o mínimo (no aparelho, com 
     const eqs = [equip("e1", "Sala 101"), equip("e2", "Sala 102")];
     for (const tipoOs of [{ ...HIG, fotosMinimas: { antes: 0, depois: 0 } }, { ...HIG, etapasEquipamento: "FOTOS" as const }, null, { id: "t", nome: "Antigo", cor: "#000" }]) {
       const x = recalcular(tela(eqs, tipoOs));
-      expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 2, completos: 2, comPendencia: 0 });
+      expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 2, completos: 2, comPendencia: 0, semFotos: 0 });
       expect(x.equipamentos.every((e) => !e.fotosFaltam)).toBe(true);
     }
   });
@@ -126,10 +127,11 @@ describe("o contador: só conta como concluído com o mínimo (no aparelho, com 
     const r = { execucao: tela([equip("e1", "Sala 101", { fotos: [foto("ANTES")] })]), equipamentosUnidade: [], checklistsPorTipo: {} } as unknown as RetratoAtividade;
     const semFoto = estadoDaAtividade(r, []);
     expect(textoFaltaFotos(semFoto.equipamentos[0].fotosFaltam!)).toBe("Sem foto de depois");
+    expect(contarAndamento(semFoto.equipamentos)).toMatchObject({ completos: 1, semFotos: 1 });
     const fila = [{ id: "o1", tipo: "foto", atividadeId: "a1", equipamentoId: "e1", dados: { dataUrl: "data:image/jpeg;base64,xx", clientId: "c1", momento: "DEPOIS" }, criadoEm: new Date().toISOString(), estado: "pendente", tentativas: 0, seq: 1 }];
     const comFoto = estadoDaAtividade(r, fila as never);
     expect(comFoto.equipamentos[0].fotosFaltam ?? null).toBeNull();
-    expect(contarAndamento(comFoto.equipamentos).completos).toBe(1);
+    expect(contarAndamento(comFoto.equipamentos)).toEqual({ comecados: 1, completos: 1, comPendencia: 0, semFotos: 0 });
   });
   it("o não atendido fica de fora", () => {
     const [e] = comFaltaDeFotos([equip("e1", "Sala 101", { feito: false, observacao: "Sala trancada" })], HIG, "EM_ANDAMENTO");

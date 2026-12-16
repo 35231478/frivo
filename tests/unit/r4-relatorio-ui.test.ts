@@ -264,7 +264,7 @@ describe("OS › Relatórios: o editor do conteúdo", () => {
   });
 });
 
-describe("Conferir e enviar: o texto do técnico corrigível, com o original guardado", () => {
+describe("Revisar e enviar: o texto do técnico corrigível, com o original guardado", () => {
   const digitar = async (e: HTMLTextAreaElement, v: string) => {
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(e, v); e.dispatchEvent(new Event("input", { bubbles: true })); });
   };
@@ -327,8 +327,8 @@ describe("Configurações › Impressão da OS: relatório da atividade por tipo
     // R4 (revisão do Edione): o "Resumo de defeitos" da vistoria saiu; o resumo organizado vale para todo tipo de OS
     expect($$("[data-grupo-secoes]").map((g) => g.dataset.grupoSecoes)).toEqual(["todos", "HIGIENIZACAO"]);
     expect($$("[data-secao-atividade]").map((s) => s.dataset.secaoAtividade)).toEqual(["situacaoEquipamento", "fotoQuemAtendeu", "acompanhante", "conclusao", "higienizacaoProduto", "higienizacaoMetodo"]);
-    // o contador das seções da OS não muda com as seções novas
-    expect($("[data-conta='cliente']")!.textContent).toBe("10");
+    // o contador das seções da OS não muda com as seções da atividade (parte 15: + "Valores", a linha de totais da OS)
+    expect($("[data-conta='cliente']")!.textContent).toBe("11");
     const sel = $("[data-tipo-os='t1'] select") as HTMLSelectElement;
     expect([...sel.options].map((o) => o.textContent)).toEqual(["Padrão", "Vistoria", "Higienização"]);
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "VISTORIA"); sel.dispatchEvent(new Event("change", { bubbles: true })); });

@@ -1,27 +1,40 @@
 "use client";
 
 import { confirmar, toast } from "@/components/ui/avisos";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { whatsappLink, formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { Select } from "@/components/ui/select";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
+import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import {
-  motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoRecibo, motivoNaoTrocarCliente, origemComLink, travasDaConta,
+  ALCANCES, ROTULO_ALCANCE, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoRecibo, motivoNaoTrocarCliente, origemComLink,
+  travasDaConta, type Alcance,
 } from "@/lib/financeiro/conta-receber-gestao";
 import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
-  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw,
+  TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock, Copy, ChevronDown,
 } from "lucide-react";
-import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
+import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
+import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
+import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
+import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
+import { Bloco, PainelDetalhe, ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
+import type { PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
+
+/** O nível empilhado por cima do detalhe (PR B): qual está aberto e como abrir e fechar (use-detalhe-na-url) */
+export interface ControlePainel { atual: PainelEmpilhado | null; abrir: (p: PainelEmpilhado) => void; fechar: () => void }
 
 /** O que a conferência no banco achou, em uma frase */
 const TEXTO_CONFERENCIA = {
@@ -37,7 +50,7 @@ import {
   ORIGEM_RECEBIMENTO, motivoNaoEstornar, motivoNaoMarcarPerda, motivoTextoInvalido, temBaixaAntiga,
 } from "@/lib/financeiro/perda-estorno";
 import {
-  motivoNaoParcelar, motivoParcialComBoleto, motivoValorRecebimento, quitaConta, saldoDaConta, type ParcelaPlano,
+  descricaoParaCobranca, motivoNaoParcelar, motivoParcialComBoleto, motivoValorRecebimento, quitaConta, saldoDaConta, type ParcelaPlano,
 } from "@/lib/financeiro/parcelas";
 import { EditorParcelas } from "@/components/financeiro/editor-parcelas";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
@@ -45,6 +58,13 @@ import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { Dica } from "@/components/ui/dica";
 import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
+import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
+import { AbasObservacoesAnexo, AnexosDaConta } from "@/components/financeiro/lancamento/bloco-anexos";
+import {
+  motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioInicial, rateioNoTotal, temRateio, type BaseRateio, type LinhaRateio,
+  type LinhaRateioView,
+} from "@/lib/financeiro/rateio";
 
 export interface ContaAcoes {
   id: string; numero: string; descricao: string; categoriaId?: string | null; categoria?: string | null; valor: number;
@@ -53,6 +73,10 @@ export interface ContaAcoes {
   notificacaoEnviadaEm?: string | null;
   formaPagamento?: string | null; observacao?: string | null;
   centroCustoId?: string | null; contaBancariaId?: string | null;
+  /** Nova receita: competência, código de referência e NSU */
+  dataCompetencia?: string | null; codigoReferencia?: string | null; nsu?: string | null;
+  /** PR 6: a data em que o cliente disse que paga (não mexe no vencimento nem no status) */
+  previsaoRecebimento?: string | null;
   medicaoId?: string | null; orcamentoId?: string | null; contratoId?: string | null;
   medicaoNumero?: string | null; orcamentoCodigo?: string | null; contratoNumero?: string | null; medicaoAvulsa?: boolean | null;
   /** O-4: a conta do plano de recebimento da obra */
@@ -64,42 +88,90 @@ export interface ContaAcoes {
   interAtivo: boolean;
   /** Quem cobra e como pagar sem boleto: vão na mensagem de cobrança */
   remetente?: { empresa: string; pix: string | null };
+  /** A conta bancária padrão da empresa: vem marcada ao informar o recebimento de uma conta sem conta (pergunta 7) */
+  contaPadraoId?: string | null;
   boletoStatus: string | null;
   boletoEmitidoEm: string | null;
   boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null;
   boletoCodigoBarras: string | null;
+  boletoPixCopiaECola?: string | null;
   /** Baixa parcial (quanto já entrou) e parcela (de qual lançamento, n/N) */
   valorRecebido?: number;
   lancamentoId?: string | null; lancamentoNumero?: string | null; parcelaNumero?: number | null; parcelaTotal?: number | null;
+  /** Repetir lançamento (PR 4): a regra, o número no conjunto ("5/12") e quantas seguintes ainda estão em aberto */
+  recorrenciaId?: string | null; recorrenciaNumero?: number | null; recorrenciaTotal?: number | null; recorrenciaProximas?: number;
   /** Perda: quanto foi dado como perdido (o saldo na hora da marcação) */
   valorPerda?: number | null;
   /** Faz parte de uma renegociação (a conta nova ou parcela dela) / renegociada em qual */
   renegociacao?: boolean;
   renegociadaEmNumero?: string | null;
+  /** Rateio (PR 3): as categorias da conta (duas ou mais), com valor, % e centros */
+  rateio?: LinhaRateioView[] | null;
 }
-type Categoria = { id: string; nome: string; cor: string; ativo: boolean };
+export type Categoria = { id: string; nome: string; cor: string; ativo: boolean };
 type Modais = null | "whatsapp" | "email" | "receber" | "parcelar" | "editar" | "cancelar" | "excluir" | "boletoEmitir" | "boletoConfig" | "boletoEmitido"
   | "perda" | "reverterPerda" | "estornar" | "renegociar" | "desfazerReneg";
 
 /** Quem não tem a permissão vê a ação apagada com o porquê (o servidor recusa do mesmo jeito) */
 export const SEM_PERMISSAO_PERDAS = "Sem permissão: Financeiro › Perdas (peça a um gerente).";
 
+/** As regras de cada ação para esta conta (o que aparece, o que fica apagado e o porquê): o menu ⋮ e o painel usam */
+export interface RegrasContaReceber {
+  ehParcela: boolean; emPerda: boolean; renegociada: boolean;
+  /** Recebida, cancelada, em perda ou renegociada: nada de cobrar nem receber direto */
+  quitada: boolean;
+  boletoEmitido: boolean;
+  naoReceber: string | null; naoCancelar: string | null; naoExcluir: string | null; naoRecibo: string | null;
+  naoParcelar: string | null; naoPerda: string | null; naoEstornar: string | null; naoRenegociar: string | null;
+  /** Já entrou dinheiro (ou é baixa antiga): há o que estornar */
+  temEstorno: boolean;
+  /** Faz parte de uma renegociação ainda valendo */
+  podeDesfazer: boolean;
+  podePerdas: boolean;
+}
+export type AcaoContaReceber = Exclude<Modais, null>;
+
 /**
- * Ações da conta a receber num menu ⋮ só (o que o status permite; o que não pode aparece apagado com ⓘ
- * dizendo por quê). As regras são as mesmas do servidor: lib/financeiro/conta-receber-gestao.
+ * As ações da conta a receber (modais e regras), num lugar só: o menu ⋮ da linha (ContaReceberAcoes) e o painel
+ * "Detalhe do lançamento" (Ações da linha, rodapé, Outras ações) chamam os MESMOS modais. `abrir` abre o modal da
+ * ação; `modais` vai na árvore de quem usa. As regras são as do servidor (lib/financeiro/conta-receber-gestao).
  */
-export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
-  conta: ContaAcoes; categorias?: Categoria[]; onDetalhes: () => void;
+export function useAcoesContaReceber({ conta, categorias = [], onAlterada, painel, onPainel }: {
+  conta: ContaAcoes; categorias?: Categoria[];
+  /** Uma ação mudou a conta (o painel relê) */
+  onAlterada?: () => void;
+  /**
+   * PR B: o nível empilhado por cima do detalhe ("Informar recebimento"), quando quem usa guarda no endereço
+   * (`?painel=receber`). Sem ele, o hook guarda sozinho (sem endereço) e mostra o mesmo painel.
+   */
+  painel?: ControlePainel;
+  /**
+   * A linha da lista: "Informar recebimento" e "Editar" abrem o painel da conta no detalhe (`?conta=ID&painel=…`; quem
+   * mostra é o detalhe), não aqui
+   */
+  onPainel?: (p: PainelEmpilhado) => void;
 }) {
   const router = useRouter();
   const { pode } = usePermissoes();
   const podePerdas = pode("financeiro", "perdas");
   const [modal, setModal] = useState<Modais>(null);
-  const [boleto, setBoleto] = useState({ linhaDigitavel: conta.boletoLinhaDigitavel, codigoBarras: conta.boletoCodigoBarras });
+  const [boleto, setBoleto] = useState<CodigosBoleto>({ linhaDigitavel: conta.boletoLinhaDigitavel, codigoBarras: conta.boletoCodigoBarras, pix: conta.boletoPixCopiaECola ?? null });
+  // O painel abre a conta depois de montado (o detalhe chega por fetch): os códigos do boleto acompanham
+  useEffect(() => {
+    setBoleto({ linhaDigitavel: conta.boletoLinhaDigitavel, codigoBarras: conta.boletoCodigoBarras, pix: conta.boletoPixCopiaECola ?? null });
+  }, [conta.id, conta.boletoLinhaDigitavel, conta.boletoCodigoBarras, conta.boletoPixCopiaECola]);
   const [baixando, setBaixando] = useState(false);
+  // Marcar e reverter perda de dentro do Editar: o modal abre por cima do painel do Editar; Voltar fecha só o modal
+  // Estornar a partir da linha de um recebimento (painel): ele já vem escolhido
+  const [estornoInicial, setEstornoInicial] = useState<string | null>(null);
   const fechar = () => setModal(null);
-  const pronto = () => { fechar(); router.refresh(); };
+  // O painel de cima: o do endereço (detalhe) ou um local (quem não guarda no endereço)
+  const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
+  const ctlPainel: ControlePainel = painel ?? { atual: painelLocal, abrir: setPainelLocal, fechar: () => setPainelLocal(null) };
+  // Uma ação gravou. A perda marcada (ou revertida) de dentro do Editar fecha o Editar junto: volta ao detalhe
+  const pronto = () => { fechar(); if (ctlPainel.atual === "editar") ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); };
+  const ehParcela = !!conta.lancamentoId;
 
   const regra = { ...conta, notas: conta.notas ?? [] };
   const emPerda = conta.status === "PERDA";
@@ -107,29 +179,32 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
   // Em perda: nada de cobrar/receber direto — o caminho é "Reverter perda". Renegociada: o dinheiro está na renegociação
   const quitada = conta.status === "RECEBIDO" || conta.status === "CANCELADO" || emPerda || renegociada;
   const boletoEmitido = conta.boletoStatus === "EMITIDO";
-  const naoReceber = motivoNaoReceber(regra);
-  const naoCancelar = motivoNaoCancelar(regra);
-  const naoExcluir = motivoNaoExcluir(regra);
-  const naoRecibo = motivoNaoRecibo(regra);
-  const naoParcelar = motivoNaoParcelar(regra);
   const naoPerda = podePerdas ? motivoNaoMarcarPerda(conta) : SEM_PERMISSAO_PERDAS;
-  const temEstorno = (conta.valorRecebido ?? 0) > 0 || temBaixaAntiga(conta);
-  const naoEstornar = emPerda || renegociada ? motivoNaoEstornar(conta) : null;
-  const naoRenegociar = podePerdas ? motivoNaoRenegociar(conta) : SEM_PERMISSAO_PERDAS;
-  const podeDesfazer = !!conta.renegociacao && conta.status !== "CANCELADO";
+  const regras: RegrasContaReceber = {
+    ehParcela, emPerda, renegociada, quitada, boletoEmitido,
+    naoReceber: motivoNaoReceber(regra), naoCancelar: motivoNaoCancelar(regra), naoExcluir: motivoNaoExcluir(regra),
+    naoRecibo: motivoNaoRecibo(regra), naoParcelar: motivoNaoParcelar(regra), naoPerda,
+    temEstorno: (conta.valorRecebido ?? 0) > 0 || temBaixaAntiga(conta),
+    naoEstornar: emPerda || renegociada ? motivoNaoEstornar(conta) : null,
+    naoRenegociar: podePerdas ? motivoNaoRenegociar(conta) : SEM_PERMISSAO_PERDAS,
+    podeDesfazer: !!conta.renegociacao && conta.status !== "CANCELADO",
+    podePerdas,
+  };
   const saldo = saldoDaConta(conta);
   const venc = conta.dataVencimento ? formatarData(conta.dataVencimento) : "—";
   // A cobrança é do que falta (a parte já paga não se cobra de novo)
   const msg = mensagemCobranca({
-    cliente: conta.clienteNome, descricao: conta.descricao, valor: formatarMoeda(saldo || conta.valor), vencimento: venc,
+    // A ocorrência da repetição leva o número no fim ("— 5/12"); a parcela já tem na descrição
+    cliente: conta.clienteNome, descricao: descricaoParaCobranca(conta), valor: formatarMoeda(saldo || conta.valor), vencimento: venc,
     linhaDigitavel: boletoEmitido ? boleto.linhaDigitavel : null, pix: conta.remetente?.pix, empresa: conta.remetente?.empresa,
-    vencida: conta.status === "ATRASADO",
+    pixBoleto: boletoEmitido ? boleto.pix : null, vencida: conta.status === "ATRASADO",
   });
 
   async function registrarCobranca(canal: "whatsapp" | "email") {
     try { await fetch(`/api/contas-receber/${conta.id}/notificar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) }); } catch {}
     router.refresh();
   }
+  /** "Acessar cobrança" / "Gerar cobrança": o boleto emitido, a emissão (Inter ligado) ou o convite a configurar */
   function abrirBoleto() {
     if (boletoEmitido) setModal("boletoEmitido");
     else if (conta.interAtivo) setModal("boletoEmitir");
@@ -139,43 +214,41 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
     setBaixando(true);
     try { await abrirPdfBoleto(conta.id); } finally { setBaixando(false); }
   }
+  /** Direto do menu: o pagamento que o aviso automático não trouxe dá baixa aqui */
+  async function conferirNoBanco() {
+    setBaixando(true);
+    try { if (await conferirBoletoNoBanco(conta.id)) { router.refresh(); onAlterada?.(); } } finally { setBaixando(false); }
+  }
+  /** Abre o modal da ação (`recebimentoId`: o recebimento já escolhido no Estornar) */
+  function abrir(acao: AcaoContaReceber, opcoes: { recebimentoId?: string } = {}) {
+    if (acao === "estornar") setEstornoInicial(opcoes.recebimentoId ?? null);
+    // Informar recebimento e Editar são painéis empilhados (como no Conta Azul), não modais
+    if (acao === "receber" || acao === "editar") { if (onPainel) onPainel(acao); else ctlPainel.abrir(acao); return; }
+    setModal(acao);
+  }
 
-  return (
+  /** "Confirmar recebimento" / "Confirmar e emitir recibo" do painel: grava e volta um nível */
+  async function confirmarRecebimento(d: DadosInformar, { emitirRecibo }: { emitirRecibo: boolean }): Promise<string | null> {
+    // A aba do recibo abre já no clique (o navegador bloqueia a que abre depois da resposta)
+    const janela = emitirRecibo ? window.open("", "_blank") : null;
+    const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos`, "POST", {
+      valor: d.valor, data: d.data, formaPagamento: d.formaPagamento, comentario: d.comentario,
+      juros: d.juros, multa: d.multa, desconto: d.desconto, tarifa: d.tarifa,
+      // Só se mudou (a conta bancária da conta vale por padrão; inativa não é escolha nova)
+      ...(d.contaBancariaId !== (conta.contaBancariaId ?? "") && { contaBancariaId: d.contaBancariaId || null }),
+    });
+    if (e) { janela?.close(); return e; }
+    const parcial = !quitaConta(conta, d.valor);
+    const falta = formatarMoeda(Math.round((saldoDaConta(conta) - d.valor) * 100) / 100);
+    toast(parcial ? `Recebimento parcial de ${formatarMoeda(d.valor)} em ${conta.numero}. Falta ${falta}.` : `${conta.numero} recebida.`, "sucesso");
+    if (janela) janela.location.href = hrefRecibo(conta.id);
+    ctlPainel.fechar();
+    depoisDoVoltar(() => router.refresh()); onAlterada?.();
+    return null;
+  }
+
+  const modais = (
     <>
-      <div className="flex items-center justify-end gap-1">
-        <MenuAcoes ocupado={baixando}>
-          {(f) => (
-            <>
-              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">Ver detalhes</ItemMenu>
-              <ItemMenu icone={Pencil} onClick={() => { f(); setModal("editar"); }} id="editar">Editar</ItemMenu>
-              {!quitada && <ItemMenu icone={CheckCircle2} onClick={() => { f(); setModal("receber"); }} desabilitado={!!naoReceber} motivo={naoReceber} id="receber">Informar recebimento</ItemMenu>}
-              {!quitada && <ItemMenu icone={Split} onClick={() => { f(); setModal("parcelar"); }} desabilitado={!!naoParcelar} motivo={naoParcelar} id="parcelar">Parcelar</ItemMenu>}
-              {/* Marcar / reverter perda saiu do menu: agora é ação dentro de "Editar" a conta. */}
-              {!quitada && conta.status !== "PARCELADO" && (
-                <ItemMenu icone={Handshake} onClick={() => { f(); setModal("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar">Renegociar</ItemMenu>
-              )}
-              {podeDesfazer && (
-                <ItemMenu icone={Unlink} onClick={() => { f(); setModal("desfazerReneg"); }} desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao">Desfazer renegociação</ItemMenu>
-              )}
-              {temEstorno && <ItemMenu icone={Undo2} onClick={() => { f(); setModal("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>}
-              <SeparadorMenu />
-              {(!quitada || boletoEmitido) && (
-                <ItemMenu icone={FileText} onClick={() => { f(); abrirBoleto(); }} id="boleto">{boletoEmitido ? "Boleto (linha digitável)" : "Emitir boleto"}</ItemMenu>
-              )}
-              {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Baixar boleto (PDF)</ItemMenu>}
-              {!quitada && conta.whatsapp && <ItemMenu icone={MessageSquare} onClick={() => { f(); setModal("whatsapp"); }} id="cobrar-whatsapp">Enviar cobrança por WhatsApp</ItemMenu>}
-              {!quitada && conta.email && <ItemMenu icone={Mail} onClick={() => { f(); setModal("email"); }} id="cobrar-email">Enviar cobrança por e-mail</ItemMenu>}
-              <ItemMenu icone={Receipt} href={`/financeiro/contas-receber/${conta.id}/recibo`} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo">Emitir recibo (PDF)</ItemMenu>
-              <SeparadorMenu />
-              {conta.status !== "CANCELADO" && conta.status !== "RECEBIDO" && (
-                <ItemMenu icone={Ban} onClick={() => { f(); setModal("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar</ItemMenu>
-              )}
-              <ItemMenu icone={Trash2} onClick={() => { f(); setModal("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">Excluir</ItemMenu>
-            </>
-          )}
-        </MenuAcoes>
-      </div>
-
       {/* Cobrança: WhatsApp */}
       <Modal aberto={modal === "whatsapp"} onFechar={fechar} titulo="Enviar cobrança por WhatsApp" tamanho="sm">
         <p className="text-sm text-ink-muted mb-2">Prévia da mensagem para <strong>{conta.clienteNome}</strong>:</p>
@@ -205,39 +278,48 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
         </div>
       </Modal>
 
-      <Modal aberto={modal === "boletoEmitir"} onFechar={fechar} titulo="Emitir boleto — Banco Inter">
-        <EmitirBoleto conta={conta} onEmitido={(b) => { setBoleto(b); setModal("boletoEmitido"); router.refresh(); }} />
+      <Modal aberto={modal === "boletoEmitir"} onFechar={fechar} titulo={conta.boletoStatus === "VENCIDO" || conta.boletoStatus === "CANCELADO" ? "Emitir segunda via" : "Emitir boleto"}>
+        <EmitirBoleto conta={conta} onEmitido={(b) => { setBoleto(b); setModal("boletoEmitido"); router.refresh(); onAlterada?.(); }} />
       </Modal>
       <Modal aberto={modal === "boletoEmitido"} onFechar={fechar} titulo="Boleto">
         <BoletoEmitido conta={conta} boleto={boleto} onAlterado={pronto} />
       </Modal>
 
-      <Modal aberto={modal === "receber"} onFechar={fechar} titulo={`Informar recebimento — ${conta.numero}`}>
-        <InformarRecebimento conta={conta} onPronto={pronto} onCancelar={fechar} />
-      </Modal>
+      {/* PR B: o "Informar recebimento" do Conta Azul, empilhado por cima do detalhe (Cancelar volta um nível) */}
+      {!onPainel && conta.id && (
+        <PainelInformar aberto={ctlPainel.atual === "receber"} tipo="receita" numero={conta.numero} valorParcela={conta.valor} saldo={saldoDaConta(conta)}
+          inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId || conta.contaPadraoId || "" }}
+          motivoValor={(v) => motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v)}
+          motivoRecibo={(quita) => (quita ? null : "O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.")}
+          anexos={<AnexosDaConta contaId={conta.id} />}
+          onCancelar={ctlPainel.fechar} onConfirmar={confirmarRecebimento} />
+      )}
       <Modal aberto={modal === "parcelar"} onFechar={fechar} titulo={`Parcelar ${conta.numero}`} tamanho="lg">
         <ParcelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
-      <Modal aberto={modal === "editar"} onFechar={fechar} titulo={`Editar ${conta.numero}`} tamanho="lg">
-        <EditarCobranca conta={conta} categorias={categorias} onPronto={pronto} onCancelar={fechar}
-          emPerda={emPerda} naoPerda={naoPerda} podePerdas={podePerdas}
+      {/* PR B2: o "Editar lançamento" do Conta Azul, empilhado por cima do detalhe (Voltar volta um nível). Monta só
+          aberto: cada vez que abre, começa da conta como está */}
+      {!onPainel && conta.id && ctlPainel.atual === "editar" && (
+        <EditarCobranca conta={conta} categorias={categorias} onPronto={pronto} onCancelar={ctlPainel.fechar}
+          emPerda={emPerda} naoPerda={naoPerda} podePerdas={podePerdas} naoReceber={quitada ? "fechada" : regras.naoReceber}
+          onSalvoInformar={() => { ctlPainel.abrir("receber"); router.refresh(); onAlterada?.(); }}
           onMarcarPerda={() => setModal("perda")} onReverterPerda={() => setModal("reverterPerda")} />
-      </Modal>
+      )}
       <Modal aberto={modal === "cancelar"} onFechar={fechar} titulo={`Cancelar ${conta.numero}`} tamanho="sm">
         <CancelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
       <Modal aberto={modal === "excluir"} onFechar={fechar} titulo={`Excluir ${conta.numero}`} tamanho="sm">
         <ExcluirConta conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
-      {/* Marcar/reverter perda: abertos a partir de "Editar"; Voltar retorna ao Editar */}
+      {/* Marcar perda: do menu (Voltar fecha) ou de dentro do "Editar" (Voltar retorna ao Editar); reverter, do Editar */}
       <Modal aberto={modal === "perda"} onFechar={fechar} titulo={`Marcar ${conta.numero} como perda`} tamanho="sm">
-        <MarcarPerda conta={conta} onPronto={pronto} onCancelar={() => setModal("editar")} />
+        <MarcarPerda conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
       <Modal aberto={modal === "reverterPerda"} onFechar={fechar} titulo={`Reverter perda — ${conta.numero}`}>
-        <ReverterPerda conta={conta} onPronto={pronto} onCancelar={() => setModal("editar")} />
+        <ReverterPerda conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
       <Modal aberto={modal === "estornar"} onFechar={fechar} titulo={`Estornar recebimento — ${conta.numero}`}>
-        <EstornarRecebimento conta={conta} onPronto={pronto} onCancelar={fechar} />
+        <EstornarRecebimento conta={conta} inicial={estornoInicial} onPronto={pronto} onCancelar={fechar} />
       </Modal>
       <Modal aberto={modal === "renegociar"} onFechar={fechar} titulo={`Renegociar — ${conta.clienteNome}`} tamanho="lg">
         {modal === "renegociar" && <RenegociarCobrancas clienteId={conta.clienteId} clienteNome={conta.clienteNome} iniciais={[conta.id]} onPronto={pronto} onCancelar={fechar} />}
@@ -247,6 +329,93 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes }: {
       </Modal>
     </>
   );
+
+  return { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais, modal, painel: ctlPainel.atual };
+}
+
+/**
+ * Ações da conta a receber num menu ⋮ só (o que o status permite; o que não pode aparece apagado com ⓘ
+ * dizendo por quê). As regras são as mesmas do servidor: lib/financeiro/conta-receber-gestao.
+ *
+ * PR 6: o menu segue o do Conta Azul, na ordem e com os nomes dele (Acessar cobrança, Download do boleto, Enviar
+ * cobrança, Cancelar cobrança, Informar recebimento, Editar parcela, Marcar como perda, Ver detalhes da parcela, Ver
+ * detalhes do lançamento, Excluir parcela, Renegociar), cada um levando à ação que o Frivo já tinha. Depois deles, os
+ * que só o Frivo tem. Os modais são os do useAcoesContaReceber (os mesmos do painel "Detalhe do lançamento").
+ */
+export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirConta, onAlterada, onPainel }: {
+  conta: ContaAcoes; categorias?: Categoria[]; onDetalhes: () => void;
+  /** Abre outra conta nos detalhes ("Ver detalhes do lançamento", na parcela) */
+  onAbrirConta?: (id: string) => void;
+  /** Uma ação mudou a conta */
+  onAlterada?: () => void;
+  /** "Informar recebimento" e "Editar" abrem o painel da conta (?conta=ID&painel=receber|editar); sem ele, abrem aqui */
+  onPainel?: (p: PainelEmpilhado) => void;
+}) {
+  const { abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco, baixando, regras, modais } = useAcoesContaReceber({ conta, categorias, onAlterada, onPainel });
+  const { ehParcela, quitada, boletoEmitido, naoReceber, naoCancelar, naoExcluir, naoRecibo, naoParcelar, naoPerda, temEstorno, naoEstornar, naoRenegociar, podeDesfazer, podePerdas } = regras;
+
+  return (
+    <>
+      <div className="flex items-center justify-end gap-1">
+        <MenuAcoes ocupado={baixando} largura="min-w-72">
+          {(f) => (
+            <>
+              {/* Os do Conta Azul, na ordem dele */}
+              {(!quitada || boletoEmitido) && (
+                <ItemMenu icone={FileText} onClick={() => { f(); abrirBoleto(); }} id="boleto">Acessar cobrança</ItemMenu>
+              )}
+              {boletoEmitido && <ItemMenu icone={Download} onClick={() => { f(); baixarPdfBoleto(); }} id="boleto-pdf">Download do boleto</ItemMenu>}
+              {!quitada && conta.whatsapp && <ItemMenu icone={MessageSquare} onClick={() => { f(); abrir("whatsapp"); }} id="cobrar-whatsapp">Enviar cobrança por WhatsApp</ItemMenu>}
+              {!quitada && conta.email && <ItemMenu icone={Mail} onClick={() => { f(); abrir("email"); }} id="cobrar-email">Enviar cobrança por e-mail</ItemMenu>}
+              {conta.status !== "CANCELADO" && conta.status !== "RECEBIDO" && (
+                <ItemMenu icone={Ban} onClick={() => { f(); abrir("cancelar"); }} desabilitado={!!naoCancelar} motivo={naoCancelar} perigo id="cancelar">Cancelar cobrança</ItemMenu>
+              )}
+              {!quitada && <ItemMenu icone={CheckCircle2} onClick={() => { f(); abrir("receber"); }} desabilitado={!!naoReceber} motivo={naoReceber} id="receber">Informar recebimento</ItemMenu>}
+              <ItemMenu icone={Pencil} onClick={() => { f(); abrir("editar"); }} id="editar">{ehParcela ? "Editar parcela" : "Editar"}</ItemMenu>
+              {!quitada && conta.status !== "PARCELADO" && (
+                <ItemMenu icone={TrendingDown} onClick={() => { f(); abrir("perda"); }} desabilitado={!!naoPerda} motivo={naoPerda} id="perda">Marcar como perda</ItemMenu>
+              )}
+              <ItemMenu icone={Eye} onClick={() => { f(); onDetalhes(); }} id="detalhes">{ehParcela ? "Ver detalhes da parcela" : "Ver detalhes"}</ItemMenu>
+              {ehParcela && onAbrirConta && (
+                <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
+              )}
+              <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">{ehParcela ? "Excluir parcela" : "Excluir"}</ItemMenu>
+              {!quitada && conta.status !== "PARCELADO" && (
+                <ItemMenu icone={Handshake} onClick={() => { f(); abrir("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar">Renegociar</ItemMenu>
+              )}
+              {/* Os que só o Frivo tem, depois */}
+              <SeparadorMenu />
+              {!quitada && <ItemMenu icone={Split} onClick={() => { f(); abrir("parcelar"); }} desabilitado={!!naoParcelar} motivo={naoParcelar} id="parcelar">Parcelar</ItemMenu>}
+              {temEstorno && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} desabilitado={!!naoEstornar} motivo={naoEstornar} id="estornar">Estornar recebimento</ItemMenu>}
+              {podeDesfazer && (
+                <ItemMenu icone={Unlink} onClick={() => { f(); abrir("desfazerReneg"); }} desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} id="desfazer-renegociacao">Desfazer renegociação</ItemMenu>
+              )}
+              {boletoEmitido && <ItemMenu icone={RefreshCw} onClick={() => { f(); conferirNoBanco(); }} id="boleto-conferir">Conferir boleto no banco</ItemMenu>}
+              <ItemMenu icone={Receipt} href={hrefRecibo(conta.id)} novaAba desabilitado={!!naoRecibo} motivo={naoRecibo} id="recibo">Emitir recibo (PDF)</ItemMenu>
+            </>
+          )}
+        </MenuAcoes>
+      </div>
+      {modais}
+    </>
+  );
+}
+
+/** O recibo (página de impressão, aba nova) */
+export const hrefRecibo = (id: string) => `/financeiro/contas-receber/${id}/recibo`;
+
+/**
+ * Confere o boleto no banco (situação, baixa do pagamento e códigos que faltavam) e diz o resultado num aviso.
+ * Uma só para o menu da conta, a janela do boleto e a gaveta de detalhes. Devolve se a conta mudou.
+ */
+export async function conferirBoletoNoBanco(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/contas-receber/${id}/boleto/situacao`, { method: "POST" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco.", "erro"); return false; }
+    toast(TEXTO_CONFERENCIA[d.conferencia as keyof typeof TEXTO_CONFERENCIA] ?? `Situação no banco: ${d.situacaoBanco ?? "sem informação"}.`, d.conferencia === "PAGO" ? "sucesso" : "info");
+    return !!d.mudou;
+  } catch { toast("Sem conexão. Tente novamente.", "erro"); return false; }
 }
 
 /** Abre o PDF do boleto (vem do Banco Inter pelo nosso servidor). */
@@ -254,8 +423,13 @@ export async function abrirPdfBoleto(id: string) {
   try {
     const res = await fetch(`/api/contas-receber/${id}/boleto/pdf`);
     const d = await res.json().catch(() => ({}));
-    if (res.ok && d.pdf) window.open(d.pdf, "_blank");
-    else toast(d.erro ?? "Erro ao baixar o boleto.", "erro");
+    if (res.ok && d.pdf) {
+      // Navegador bloqueia abrir data: em aba nova; vira um arquivo local (blob) antes de abrir
+      const blob = await (await fetch(d.pdf)).blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } else toast(d.erro ?? "Erro ao baixar o boleto.", "erro");
   } catch { toast("Sem conexão. Tente novamente.", "erro"); }
 }
 
@@ -263,18 +437,65 @@ const Erro = ({ texto }: { texto: string }) =>
   texto ? <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-conta>{texto}</div> : null;
 
 async function enviar(url: string, method: string, corpo: unknown): Promise<string | null> {
-  try {
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-    if (res.ok) return null;
-    const e = await res.json().catch(() => ({}));
-    return e.erro ?? "Não foi possível salvar.";
-  } catch { return "Sem conexão. Tente novamente."; }
+  return (await enviarComResposta(url, method, corpo)).erro;
 }
 
-function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoPerda, podePerdas, onMarcarPerda, onReverterPerda }: {
-  conta: ContaAcoes; categorias: Categoria[]; onPronto: () => void; onCancelar: () => void;
+/** O mesmo envio, com o que o servidor respondeu (a edição da repetição conta quantas próximas mudaram) */
+async function enviarComResposta(url: string, method: string, corpo: unknown): Promise<{ erro: string | null; dados: Record<string, unknown> }> {
+  try {
+    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    const dados = await res.json().catch(() => ({}));
+    return res.ok ? { erro: null, dados } : { erro: dados.erro ?? "Não foi possível salvar.", dados };
+  } catch { return { erro: "Sem conexão. Tente novamente.", dados: {} }; }
+}
+
+/** A ocorrência da repetição com próximas em aberto: a edição e o cancelamento perguntam o alcance */
+const perguntaAlcance = (c: ContaAcoes) => !!c.recorrenciaId && (c.recorrenciaProximas ?? 0) > 0;
+
+/** "Também nas 3 próximas em aberto." no aviso de salvar */
+const comProximas = (texto: string, dados: Record<string, unknown>) => {
+  const n = Number(dados.proximas ?? 0);
+  return n > 0 ? `${texto} Também ${n === 1 ? "na próxima" : `nas ${n} próximas`} em aberto.` : texto;
+};
+
+/** "Só esta" ou "Esta e as próximas em aberto" (as recebidas nunca mudam; as datas não vão junto) */
+function EscolhaAlcance({ conta, acao, valor, onChange }: { conta: ContaAcoes; acao: "editar" | "cancelar"; valor: Alcance; onChange: (a: Alcance) => void }) {
+  const n = conta.recorrenciaProximas ?? 0;
+  return (
+    <fieldset className="rounded-lg border border-surface-border bg-surface-alt/40 px-3 py-2.5 space-y-2" data-alcance-repeticao>
+      <legend className="px-1 text-sm font-medium text-ink">
+        {acao === "editar" ? "Aplicar a alteração em" : "Cancelar"}
+      </legend>
+      {ALCANCES.map((a) => (
+        <label key={a} className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+          <input type="radio" name={`alcance-${conta.id}`} value={a} checked={valor === a} onChange={() => onChange(a)} data-alcance={a} />
+          {ROTULO_ALCANCE[a]}{a === "proximas" && <span className="text-ink-muted">({n} em aberto depois desta)</span>}
+        </label>
+      ))}
+      <p className="text-xs text-ink-muted">
+        {acao === "editar" ? "As datas ficam como estão em cada conta. As já recebidas não mudam." : "As já recebidas não mudam."}
+      </p>
+    </fieldset>
+  );
+}
+
+/**
+ * "Editar lançamento" (PR B2), o painel do Conta Azul (r11, r12) empilhado por cima do detalhe: Informações do lançamento
+ * (Cliente, Competência, Descrição, Valor e o "Saldo em aberto" grande; Habilitar rateio, Categoria, Centro de custo,
+ * Código de referência), Condição de pagamento (Vencimento, Forma, Conta de recebimento, NSU), Previsão de recebimento,
+ * as abas Observações/Anexo e, do Frivo, a perda e o alcance da repetição. Rodapé: Voltar | Mais ▾ (Salvar e informar
+ * recebimento) | Salvar. As travas (boleto, nota, origem) são as do servidor (travasDaConta, motivoNaoTrocarCliente).
+ */
+function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoPerda, podePerdas, naoReceber, onSalvoInformar, onMarcarPerda, onReverterPerda }: {
+  conta: ContaAcoes; categorias: Categoria[]; onPronto: () => void;
+  /** Voltar, X e Esc: um nível só (para o detalhe ou para a lista) */
+  onCancelar: () => void;
   /** Perda (ação dentro da edição): o estado atual, o motivo de não poder marcar (ou null) e os gatilhos */
   emPerda: boolean; naoPerda: string | null; podePerdas: boolean; onMarcarPerda: () => void; onReverterPerda: () => void;
+  /** Por que não dá para informar recebimento depois de salvar (null = dá) */
+  naoReceber: string | null;
+  /** "Salvar e informar recebimento": gravou; troca este painel pelo Informar recebimento */
+  onSalvoInformar: () => void;
 }) {
   const regra = { ...conta, notas: conta.notas ?? [] };
   const travas = travasDaConta(regra);
@@ -289,196 +510,242 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   const [forma, setForma] = useState(conta.formaPagamento ?? "");
   const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId ?? "");
   const bancoAntigo = !conta.contaBancariaId && conta.banco ? conta.banco : null;
-  const [valor, setValor] = useState(String(conta.valor));
+  const [valor, setValor] = useState<number | null>(conta.valor);
   const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : "");
   const [observacao, setObservacao] = useState(conta.observacao ?? "");
+  const [qtdAnexos, setQtdAnexos] = useState(0);
+  const [competencia, setCompetencia] = useState(conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "");
+  const [codigoReferencia, setCodigoReferencia] = useState(conta.codigoReferencia ?? "");
+  const [nsu, setNsu] = useState(conta.nsu ?? "");
+  const previsaoAtual = conta.previsaoRecebimento ? chaveDiaCivil(conta.previsaoRecebimento) : "";
+  const [previsao, setPrevisao] = useState(previsaoAtual);
+  // Rateio: o da conta é a base (mudar o valor leva o rateio junto, na proporção); mexeu nas linhas, elas viram a base
+  const rateioOriginal: LinhaRateio[] = (conta.rateio ?? []).map((l) => ({ categoriaId: l.categoriaId, valor: l.valor, percentual: l.percentual, centros: l.centros.map((c) => ({ centroCustoId: c.centroCustoId, valor: c.valor, percentual: c.percentual })) }));
+  const tinhaRateio = temRateio(rateioOriginal);
+  const [comRateio, setComRateio] = useState(tinhaRateio);
+  const [rateioBase, setRateioBase] = useState<BaseRateio>({ linhas: rateioOriginal, total: conta.valor });
+  const [mexeuNoRateio, setMexeuNoRateio] = useState(false);
+  const linhasRateio = rateioNoTotal(rateioBase, Number(valor) || 0);
+  const ligarRateio = (ligar: boolean) => {
+    setMexeuNoRateio(true);
+    if (ligar) { setRateioBase({ linhas: rateioInicial(Number(valor) || 0, categoriaId || null, centroCustoId || null), total: Number(valor) || 0 }); setComRateio(true); return; }
+    const p = principalDoRateio(linhasRateio.filter((l) => l.categoriaId));
+    if (p.categoriaId) setCategoriaId(p.categoriaId);
+    if (p.centroCustoId) setCentroCustoId(p.centroCustoId);
+    setComRateio(false);
+  };
+  const desligarCom = (l: LinhaRateio) => {
+    const p = principalDoRateio([l]);
+    setMexeuNoRateio(true); setCategoriaId(p.categoriaId ?? ""); setCentroCustoId(p.centroCustoId ?? ""); setComRateio(false);
+  };
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [alcance, setAlcance] = useState<Alcance>("esta");
+  // Com alteração não salva, Esc, X e Voltar perguntam "Descartar edições?" (Conta Azul); sem, fecham direto
+  const alterado = clienteId !== conta.clienteId || descricao !== conta.descricao || valor !== conta.valor
+    || categoriaId !== (conta.categoriaId ?? "") || centroCustoId !== (conta.centroCustoId ?? "") || forma !== (conta.formaPagamento ?? "")
+    || contaBancariaId !== (conta.contaBancariaId ?? "") || vencimento !== (conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : "")
+    || observacao !== (conta.observacao ?? "") || competencia !== (conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "")
+    || codigoReferencia !== (conta.codigoReferencia ?? "") || nsu !== (conta.nsu ?? "") || previsao !== previsaoAtual
+    || comRateio !== tinhaRateio || mexeuNoRateio;
+  const formRef = useRef<HTMLDivElement>(null);
+  const sair = useDescartarEdicoes(formRef, onCancelar, alterado && !salvando);
 
-  async function salvar() {
+  /** Grava (`informar`: o "Salvar e informar recebimento", que abre o Informar no lugar deste painel) */
+  async function salvar(informar = false) {
     if (!descricao.trim()) { setErro("Informe a descrição."); return; }
     if (!travas.valor && !(Number(valor) > 0)) { setErro("Informe um valor maior que zero."); return; }
+    // Rateio: só vai no corpo quando mudou (sem ele, o servidor leva o rateio da conta para o valor novo, na proporção)
+    const enviaRateio = comRateio && (mexeuNoRateio || !tinhaRateio);
+    if (enviaRateio) {
+      const motivo = motivoRateioInvalido(Number(travas.valor ? conta.valor : valor) || 0, linhasRateio);
+      if (motivo) { setErro(motivo); return; }
+    }
     setErro(""); setSalvando(true);
-    const e = await enviar(`/api/contas-receber/${conta.id}`, "PUT", {
+    const { erro: e, dados } = await enviarComResposta(`/api/contas-receber/${conta.id}`, "PUT", {
+      ...(perguntaAlcance(conta) && { alcance }),
       descricao: descricao.trim(),
       ...(!travas.valor && { valor: Number(valor) }),
       ...(!travas.vencimento && { dataVencimento: vencimento || null }),
       formaPagamento: forma || null,
       observacao: observacao.trim() || null,
+      // Competência, código e NSU: só se mudaram (como os vínculos abaixo)
+      ...(competencia !== (conta.dataCompetencia ? chaveDiaCivil(conta.dataCompetencia) : "") && { dataCompetencia: competencia || null }),
+      ...(codigoReferencia.trim() !== (conta.codigoReferencia ?? "") && { codigoReferencia: codigoReferencia.trim() || null }),
+      ...(nsu.trim() !== (conta.nsu ?? "") && { nsu: nsu.trim() || null }),
+      // Previsão de recebimento (PR 6): só se mudou
+      ...(previsao !== previsaoAtual && { previsaoRecebimento: previsao || null }),
       ...(clienteId && clienteId !== conta.clienteId && { clienteId }),
-      // Vínculos por ID, só se mudaram (editar outra coisa não apaga o texto antigo de quem não tem vínculo)
-      ...(categoriaId !== (conta.categoriaId ?? "") && { categoriaId: categoriaId || null }),
-      ...(centroCustoId !== (conta.centroCustoId ?? "") && { centroCustoId: centroCustoId || null }),
+      // Vínculos por ID, só se mudaram (editar outra coisa não apaga o texto antigo de quem não tem vínculo). Com
+      // rateio, a categoria e o centro vêm das linhas; desligar o rateio manda os escolhidos
+      ...(enviaRateio && { rateio: normalizarRateio(linhasRateio, Number(travas.valor ? conta.valor : valor) || 0) }),
+      ...(!comRateio && tinhaRateio && { rateio: null, categoriaId: categoriaId || null, centroCustoId: centroCustoId || null }),
+      ...(!comRateio && !tinhaRateio && categoriaId !== (conta.categoriaId ?? "") && { categoriaId: categoriaId || null }),
+      ...(!comRateio && !tinhaRateio && centroCustoId !== (conta.centroCustoId ?? "") && { centroCustoId: centroCustoId || null }),
       ...(contaBancariaId !== (conta.contaBancariaId ?? "") && { contaBancariaId: contaBancariaId || null }),
     });
     setSalvando(false);
     if (e) { setErro(e); return; }
-    toast(`${conta.numero} atualizada.`, "sucesso");
-    onPronto();
+    toast(comProximas(`${conta.numero} atualizada.`, dados), "sucesso");
+    if (informar) onSalvoInformar(); else onPronto();
   }
 
-  return (
-    <div className="space-y-4" data-editar-conta>
-      <Erro texto={erro} />
-      <FormGrid>
-        <FormField label="Cliente" dica={naoTrocarCliente ?? undefined}>
-          {naoTrocarCliente
-            ? <p className="text-sm text-ink py-2" data-cliente-leitura>{conta.clienteNome}</p>
-            : (
-              // FIN-23: pesquisa no cadastro (a lista não carrega mais todos os clientes para cada linha)
-              <div data-cliente-select><ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} initialLabel={conta.clienteNome} /></div>
-            )}
-        </FormField>
-        <FormField label="Origem">
-          <p className="text-sm py-2" data-origem-leitura>
-            {origem ? <Link href={origem.href} className="text-acento hover:underline inline-flex items-center gap-1">{origem.rotulo} <ExternalLink className="w-3 h-3" aria-hidden /></Link> : <span className="text-ink-muted">Lançamento manual</span>}
-          </p>
-        </FormField>
-      </FormGrid>
-      <FormField label="Descrição" required><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={500} /></FormField>
-      <FormGrid>
-        <FormField label="Valor" required>
-          <Input type="number" step="0.01" min="0.01" value={valor} onChange={(e) => setValor(e.target.value)} disabled={!!travas.valor} aria-label="Valor" />
-          {travas.valor && <p className="text-xs text-ink-muted mt-1" data-trava-valor>{travas.valor}</p>}
-        </FormField>
-        <FormField label="Vencimento">
-          <InputData value={vencimento} onChange={setVencimento} disabled={!!travas.vencimento} aria-label="Vencimento" />
-          {travas.vencimento && <p className="text-xs text-ink-muted mt-1" data-trava-vencimento>{travas.vencimento}</p>}
-        </FormField>
-      </FormGrid>
-      <FormGrid>
-        <FormField label="Categoria">
-          {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
-          <SeletorCadastro entidade="categorias-financeiras" itens={categorias} valor={categoriaId} vazio={textoAntigo ? "Escolha a categoria…" : "Sem categoria"} onChange={setCategoriaId} />
-          {textoAntigo && !categoriaId && (
-            <p className="text-xs text-atencao-texto mt-1" data-categoria-antiga>Categoria antiga: “{textoAntigo}” (sem cadastro). Escolha uma categoria para ligar esta conta.</p>
-          )}
-        </FormField>
-        <FormField label="Centro de custo">
-          <SeletorCadastro entidade="centros-custo" valor={centroCustoId} vazio="Sem centro de custo" onChange={setCentroCustoId} nome="centroCustoId" />
-        </FormField>
-      </FormGrid>
-      <FormGrid>
-        <FormField label="Forma de pagamento">
-          <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
-            <option value="">Não definida</option>
-            {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-        </FormField>
-        <FormField label="Conta bancária" dica="Onde o dinheiro entra. Cadastre em Financeiro › Contas bancárias.">
-          <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio={bancoAntigo ? "Escolha a conta…" : "Não definida"} onChange={setContaBancariaId} nome="contaBancariaId" />
-          {bancoAntigo && !contaBancariaId && <p className="text-xs text-ink-muted mt-1" data-banco-antigo>Banco informado antes: “{bancoAntigo}”.</p>}
-        </FormField>
-      </FormGrid>
-      <FormField label="Observações"><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={2000} /></FormField>
-
-      {/* Perda (inadimplência): marcar/desmarcar é ação da própria edição. Marcar tira do a receber; o
-          já recebido continua recebido. Reversível — se o cliente pagar depois, desmarca e volta. */}
-      {(emPerda || !naoPerda) && (
-        <div className="rounded-lg border border-surface-border bg-surface-alt/40 px-3 py-2.5" data-perda-edicao>
-          {emPerda ? (
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="text-sm min-w-0">
-                <p className="font-medium text-ink">Conta em perda{conta.valorPerda ? ` · ${formatarMoeda(conta.valorPerda)}` : ""}</p>
-                <p className="text-xs text-ink-muted">Saiu do a receber. Se o cliente pagar, desmarque para voltar ao em aberto.</p>
-              </div>
-              <Button type="button" variant="secondary" onClick={onReverterPerda} disabled={!podePerdas} title={podePerdas ? undefined : SEM_PERMISSAO_PERDAS} data-reverter-perda-edicao>
-                <RotateCcw className="w-4 h-4" /> Desmarcar perda
-              </Button>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="text-sm min-w-0">
-                <p className="font-medium text-ink">Marcar como perda</p>
-                <p className="text-xs text-ink-muted">Quando o cliente não vai pagar: o saldo sai do a receber e vira perda (motivo opcional).</p>
-              </div>
-              <Button type="button" variant="secondary" onClick={onMarcarPerda} className="text-atrasado-texto" data-marcar-perda-edicao>
-                <TrendingDown className="w-4 h-4" /> Marcar como perda
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-        <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Cancelar</Button>
-        <Button loading={salvando} onClick={salvar} data-salvar-conta>Salvar</Button>
-      </div>
-    </div>
-  );
-}
-
-function InformarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
   const saldo = saldoDaConta(conta);
-  const recebido = conta.valorRecebido ?? 0;
-  // Padrão: o que falta (baixa total). Menos que isso = baixa PARCIAL: o resto continua em aberto
-  const [valor, setValor] = useState(String(saldo));
-  const [data, setData] = useState(chaveHojeBR());
-  const [forma, setForma] = useState(conta.formaPagamento ?? "");
-  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId ?? "");
-  const [comentario, setComentario] = useState("");
-  const [salvando, setSalvando] = useState(false);
-  const [erro, setErro] = useState("");
-
-  const v = Number(valor);
-  const parcial = v > 0 && !quitaConta(conta, v);
-  const invalido = motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v);
-
-  async function confirmarBaixa() {
-    if (!data) { setErro("Informe a data do recebimento."); return; }
-    if (invalido) { setErro(invalido); return; }
-    setErro(""); setSalvando(true);
-    const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos`, "POST", {
-      valor: v, data, formaPagamento: forma || null, comentario: comentario.trim() || null,
-      // Só se mudou (a conta bancária da conta vale por padrão; inativa não é escolha nova)
-      ...(contaBancariaId !== (conta.contaBancariaId ?? "") && { contaBancariaId: contaBancariaId || null }),
-    });
-    setSalvando(false);
-    if (e) { setErro(e); return; }
-    const falta = formatarMoeda(Math.round((saldo - v) * 100) / 100);
-    toast(parcial ? `Recebimento parcial de ${formatarMoeda(v)} em ${conta.numero}. Falta ${falta}.` : `${conta.numero} recebida.`, "sucesso");
-    onPronto();
-  }
-
+  const valorDaConta = Number(travas.valor ? conta.valor : valor) || 0;
+  const titulo = conta.lancamentoId && conta.parcelaNumero ? `Editar parcela ${conta.parcelaNumero}/${conta.parcelaTotal ?? "?"}` : "Editar lançamento";
   return (
-    <div className="space-y-4" data-informar-recebimento>
-      <Erro texto={erro} />
-      <dl className="bg-surface-alt rounded-lg p-3 text-sm grid grid-cols-3 gap-2" data-resumo-baixa>
-        <div><dt className="text-xs text-ink-muted">Valor da conta</dt><dd className="font-semibold text-ink tabular-nums">{formatarMoeda(conta.valor)}</dd></div>
-        <div><dt className="text-xs text-ink-muted">Já recebido</dt><dd className="font-semibold text-success-700 tabular-nums">{formatarMoeda(recebido)}</dd></div>
-        <div><dt className="text-xs text-ink-muted">Falta receber</dt><dd className="font-semibold text-atencao-texto tabular-nums" data-valor-baixa>{formatarMoeda(saldo)}</dd></div>
-      </dl>
-      <FormGrid>
-        <FormField label="Valor recebido" required dica="Menos que o que falta = recebimento parcial: o restante continua em aberto, no mesmo vencimento.">
-          <Input type="number" step="0.01" min="0.01" max={saldo} value={valor} onChange={(e) => setValor(e.target.value)} aria-label="Valor recebido" data-valor-recebido />
-        </FormField>
-        <FormField label="Data do recebimento" required><InputData value={data} onChange={setData} aria-label="Data do recebimento" /></FormField>
-      </FormGrid>
-      {parcial && !invalido && (
-        <p className="text-sm text-atencao-texto" data-aviso-parcial>Recebimento parcial: continuam em aberto <strong>{formatarMoeda(Math.round((saldo - v) * 100) / 100)}</strong>.</p>
-      )}
-      {invalido && valor !== "" && <p role="alert" className="text-sm text-atrasado-texto" data-invalido-baixa>{invalido}</p>}
-      <FormGrid>
-        <FormField label="Forma de pagamento">
-          <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
-            <option value="">Não informada</option>
-            {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-        </FormField>
-      </FormGrid>
-      <FormField label="Conta bancária">
-        <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio="Não informada" onChange={setContaBancariaId} nome="contaBancariaId" />
-      </FormField>
-      <FormField label="Comentário" dica="Fica na linha do tempo da conta."><Textarea value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} maxLength={500} /></FormField>
-      {/* QA-63: rodapé fixo no fim do diálogo que rola. No celular o formulário passa da altura da tela, e o botão
-          principal ficava abaixo da dobra sem pista. -mx-5/-mb-5 encostam o rodapé nas bordas do miolo (p-5) do Modal */}
-      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 px-5 py-3 bg-white border-t border-surface-border flex flex-col-reverse sm:flex-row sm:justify-end gap-2" data-rodape-recebimento>
-        <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Cancelar</Button>
-        <Button loading={salvando} onClick={confirmarBaixa} disabled={!!invalido} data-confirmar-recebimento><CheckCircle2 className="w-4 h-4" /> {parcial ? "Confirmar recebimento parcial" : "Confirmar recebimento"}</Button>
+    <PainelDetalhe aberto onFechar={sair} titulo={titulo} dados={{ "data-painel-editar": "receita" }}
+      documento={<span className="font-mono tabular-nums text-ink-muted">{conta.numero}</span>}
+      rodape={(
+        <>
+          <Button variant="secondary" onClick={sair} disabled={salvando} data-voltar-editar>Voltar</Button>
+          <div className="flex items-center justify-end gap-2 min-w-0">
+            <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" classeGatilho={GATILHO_RODAPE_EDITAR} dadosGatilho={{ "data-mais-salvar": "" }}
+              gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}>
+              {(f) => (
+                <ItemMenu icone={CheckCircle2} onClick={() => { f(); void salvar(true); }} desabilitado={!!naoReceber || salvando} motivo={naoReceber === "fechada" ? "Esta conta não tem o que receber." : naoReceber} id="salvar-informar">
+                  Salvar e informar recebimento
+                </ItemMenu>
+              )}
+            </MenuAcoes>
+            <Button loading={salvando} onClick={() => void salvar()} data-salvar-conta>Salvar</Button>
+          </div>
+        </>
+      )}>
+      <div className="space-y-4" data-editar-conta ref={formRef}>
+        <Erro texto={erro} />
+        <Bloco titulo="Informações do lançamento" dados={{ "data-bloco": "editar-lancamento" }}>
+          <div className="flex flex-col-reverse md:flex-row md:items-start gap-4">
+            <div className="flex-1 min-w-0 space-y-3">
+              <FormGrid>
+                <FormField label="Cliente" dica={naoTrocarCliente ?? undefined}>
+                  {naoTrocarCliente
+                    ? <p className="text-sm text-ink py-2" data-cliente-leitura>{conta.clienteNome}</p>
+                    : (
+                      // FIN-23: pesquisa no cadastro (a lista não carrega mais todos os clientes para cada linha)
+                      <div data-cliente-select data-sem-aviso><ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} initialLabel={conta.clienteNome} /></div>
+                    )}
+                </FormField>
+                <FormField label="Data de competência">
+                  <InputData value={competencia} onChange={setCompetencia} aria-label="Data de competência" />
+                </FormField>
+              </FormGrid>
+              <FormGrid>
+                <FormField label="Descrição" required><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={500} aria-label="Descrição" /></FormField>
+                <FormField label="Valor" required>
+                  <InputDinheiro valor={valor} onChange={setValor} disabled={!!travas.valor} aria-label="Valor" data-valor-editar />
+                  {travas.valor && <p className="text-xs text-ink-muted mt-1" data-trava-valor>{travas.valor}</p>}
+                </FormField>
+              </FormGrid>
+              <FormField label="Origem">
+                <p className="text-sm py-2" data-origem-leitura>
+                  {origem ? <Link href={origem.href} className="text-acento hover:underline inline-flex items-center gap-1">{origem.rotulo} <ExternalLink className="w-3 h-3" aria-hidden /></Link> : <span className="text-ink-muted">Lançamento manual</span>}
+                </p>
+              </FormField>
+            </div>
+            <div data-saldo-editar><ValorGrande rotulo="Saldo em aberto" valor={saldo} dica="O que falta receber desta conta. Muda quando um recebimento é informado ou estornado." /></div>
+          </div>
+          <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-habilitar-rateio>
+            <input type="checkbox" checked={comRateio} onChange={(e) => ligarRateio(e.target.checked)} />
+            Habilitar rateio
+          </label>
+          <FormGrid cols={3}>
+            {!comRateio && (
+              <FormField label="Categoria">
+                {/* Só ativas para nova escolha; a categoria atual segue visível mesmo inativa */}
+                <SeletorCategoria tipo="RECEITA" itens={categorias} valor={categoriaId} vazio={textoAntigo ? "Escolha a categoria…" : "Sem categoria"} onChange={setCategoriaId} />
+                {textoAntigo && !categoriaId && (
+                  <p className="text-xs text-atencao-texto mt-1" data-categoria-antiga>Categoria antiga: “{textoAntigo}” (sem cadastro). Escolha uma categoria para ligar esta conta.</p>
+                )}
+              </FormField>
+            )}
+            {!comRateio && (
+              <FormField label="Centro de custo">
+                <SeletorCadastro entidade="centros-custo" valor={centroCustoId} vazio="Sem centro de custo" onChange={setCentroCustoId} nome="centroCustoId" />
+              </FormField>
+            )}
+            <FormField label="Código de referência">
+              <Input value={codigoReferencia} onChange={(e) => setCodigoReferencia(e.target.value)} maxLength={60} data-editar-codigo />
+            </FormField>
+          </FormGrid>
+        </Bloco>
+        {comRateio && (
+          <Bloco titulo="Informações de categoria e centro de custo" dados={{ "data-bloco": "editar-rateio" }}>
+            <BlocoRateio compacto tipoCategoria="RECEITA" total={valorDaConta} linhas={linhasRateio} categorias={categorias}
+              onChange={(ls) => { setMexeuNoRateio(true); setRateioBase({ linhas: ls, total: valorDaConta }); }} onDesligar={desligarCom} />
+          </Bloco>
+        )}
+        <Bloco titulo="Condição de pagamento" dados={{ "data-bloco": "editar-condicao" }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
+            <FormField label="Vencimento">
+              <InputData value={vencimento} onChange={setVencimento} disabled={!!travas.vencimento} aria-label="Vencimento" />
+              {travas.vencimento && <p className="text-xs text-ink-muted mt-1" data-trava-vencimento>{travas.vencimento}</p>}
+            </FormField>
+            <FormField label="Forma de pagamento">
+              <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
+                <option value="">Não definida</option>
+                {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </Select>
+            </FormField>
+            <FormField label="Conta de recebimento" dica="Onde o dinheiro entra. Cadastre em Financeiro › Contas bancárias.">
+              <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio={bancoAntigo ? "Escolha a conta…" : "Não definida"} onChange={setContaBancariaId} nome="contaBancariaId" />
+              {bancoAntigo && !contaBancariaId && <p className="text-xs text-ink-muted mt-1" data-banco-antigo>Banco informado antes: “{bancoAntigo}”.</p>}
+            </FormField>
+            <FormField label="NSU">
+              <Input value={nsu} onChange={(e) => setNsu(e.target.value)} maxLength={40} data-editar-nsu />
+            </FormField>
+          </div>
+        </Bloco>
+        <Bloco titulo="Previsão de recebimento" dados={{ "data-bloco": "editar-previsao" }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
+            <FormField label="Previsão de recebimento" dica="A data em que o cliente disse que paga. Não muda o vencimento, a situação da conta nem os juros do boleto.">
+              <div data-editar-previsao><InputData value={previsao} onChange={setPrevisao} aria-label="Previsão de recebimento" /></div>
+            </FormField>
+          </div>
+        </Bloco>
+        {/* Observações e Anexo (PR 5): as mesmas abas da Nova receita. Os anexos são gravados na hora (adicionar e [x]),
+            como os da OS; Salvar e Voltar valem para os campos */}
+        <section className="bg-white border border-surface-border rounded-card px-4 sm:px-5 py-4">
+          <AbasObservacoesAnexo qtdAnexos={qtdAnexos}
+            observacoes={<FormField label="Observações" rotuloOculto><Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={2000} /></FormField>}
+            anexo={<AnexosDaConta contaId={conta.id} onQuantidade={setQtdAnexos} />} />
+        </section>
+
+        {/* Perda (inadimplência): marcar/desmarcar é ação da própria edição. Marcar tira do a receber; o
+            já recebido continua recebido. Reversível — se o cliente pagar depois, desmarca e volta. */}
+        {(emPerda || !naoPerda) && (
+          <div className="rounded-card border border-surface-border bg-white px-4 sm:px-5 py-3" data-perda-edicao>
+            {emPerda ? (
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="text-sm min-w-0">
+                  <p className="font-medium text-ink">Conta em perda{conta.valorPerda ? ` · ${formatarMoeda(conta.valorPerda)}` : ""}</p>
+                  <p className="text-xs text-ink-muted">Saiu do a receber. Se o cliente pagar, desmarque para voltar ao em aberto.</p>
+                </div>
+                <Button type="button" variant="secondary" onClick={onReverterPerda} disabled={!podePerdas} title={podePerdas ? undefined : SEM_PERMISSAO_PERDAS} data-reverter-perda-edicao>
+                  <RotateCcw className="w-4 h-4" /> Desmarcar perda
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="text-sm min-w-0">
+                  <p className="font-medium text-ink">Marcar como perda</p>
+                  <p className="text-xs text-ink-muted">Quando o cliente não vai pagar: o saldo sai do a receber e vira perda (motivo opcional).</p>
+                </div>
+                <Button type="button" variant="secondary" onClick={onMarcarPerda} className="text-atrasado-texto" data-marcar-perda-edicao>
+                  <TrendingDown className="w-4 h-4" /> Marcar como perda
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {perguntaAlcance(conta) && <EscolhaAlcance conta={conta} acao="editar" valor={alcance} onChange={setAlcance} />}
       </div>
-    </div>
+    </PainelDetalhe>
   );
 }
+
+const GATILHO_RODAPE_EDITAR = "inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap";
 
 function ParcelarConta({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
   const [plano, setPlano] = useState<ParcelaPlano[]>([]);
@@ -514,13 +781,16 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [alcance, setAlcance] = useState<Alcance>("esta");
   async function cancelar() {
     if (motivo.trim().length < 3) { setErro("Informe o motivo do cancelamento."); return; }
     setErro(""); setSalvando(true);
-    const e = await enviar(`/api/contas-receber/${conta.id}`, "PUT", { status: "CANCELADO", motivoCancelamento: motivo.trim() });
+    const { erro: e, dados } = await enviarComResposta(`/api/contas-receber/${conta.id}`, "PUT", {
+      status: "CANCELADO", motivoCancelamento: motivo.trim(), ...(perguntaAlcance(conta) && { alcance }),
+    });
     setSalvando(false);
     if (e) { setErro(e); return; }
-    toast(`${conta.numero} cancelada.`, "sucesso");
+    toast(comProximas(`${conta.numero} cancelada.`, dados), "sucesso");
     onPronto();
   }
   return (
@@ -528,6 +798,7 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
       <Erro texto={erro} />
       <p className="text-sm text-ink-muted">A conta sai dos valores a receber. O registro e o histórico ficam.</p>
       <FormField label="Motivo" required><Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} placeholder="Ex.: serviço não realizado, cobrança em duplicidade" aria-label="Motivo" /></FormField>
+      {perguntaAlcance(conta) && <EscolhaAlcance conta={conta} acao="cancelar" valor={alcance} onChange={setAlcance} />}
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
         <Button variant="danger" loading={salvando} onClick={cancelar} data-confirmar-cancelar><Ban className="w-4 h-4" /> Cancelar conta</Button>
@@ -608,10 +879,10 @@ function MarcarPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPro
 function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
   const perdido = Number(conta.valorPerda ?? 0) || Math.max(0, Math.round((conta.valor - (conta.valorRecebido ?? 0)) * 100) / 100);
   const [modo, setModo] = useState<"REABRIR" | "RECUPERAR">("RECUPERAR");
-  const [valor, setValor] = useState(String(perdido));
+  const [valor, setValor] = useState<number | null>(perdido);
   const [data, setData] = useState(chaveHojeBR());
   const [forma, setForma] = useState(conta.formaPagamento ?? "");
-  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId ?? "");
+  const [contaBancariaId, setContaBancariaId] = useState(conta.contaBancariaId || conta.contaPadraoId || "");
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
@@ -622,6 +893,8 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
   async function reverter() {
     if (modo === "RECUPERAR" && !data) { setErro("Informe a data do recebimento."); return; }
     if (invalido) { setErro(invalido); return; }
+    const semConta = modo === "RECUPERAR" ? motivoSemConta("receber", contaBancariaId) : null;
+    if (semConta) { setErro(semConta); return; }
     setErro(""); setSalvando(true);
     const e = await enviar(`/api/contas-receber/${conta.id}/perda/reverter`, "POST", {
       modo, motivo: motivo.trim() || null,
@@ -653,12 +926,12 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
         <>
           <FormGrid>
             <FormField label="Valor recebido" required dica="Menos que o perdido = o restante volta a ficar em aberto.">
-              <Input type="number" step="0.01" min="0.01" max={perdido} value={valor} onChange={(e) => setValor(e.target.value)} aria-label="Valor recebido" data-valor-recuperado />
+              <InputDinheiro valor={valor} onChange={setValor} aria-label="Valor recebido" data-valor-recuperado />
             </FormField>
             <FormField label="Data do recebimento" required><InputData value={data} onChange={setData} aria-label="Data do recebimento" /></FormField>
           </FormGrid>
           {parcial && !invalido && <p className="text-sm text-atencao-texto" data-aviso-parcial>Continuam em aberto <strong>{formatarMoeda(Math.round((perdido - v) * 100) / 100)}</strong>.</p>}
-          {invalido && valor !== "" && <p role="alert" className="text-sm text-atrasado-texto" data-invalido-recuperacao>{invalido}</p>}
+          {invalido && valor != null && <p role="alert" className="text-sm text-atrasado-texto" data-invalido-recuperacao>{invalido}</p>}
           <FormGrid>
             <FormField label="Forma de pagamento">
               <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label="Forma de pagamento">
@@ -666,9 +939,7 @@ function ReverterPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onP
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </Select>
             </FormField>
-            <FormField label="Conta bancária">
-              <SeletorCadastro entidade="contas-bancarias" valor={contaBancariaId} vazio="Não informada" onChange={setContaBancariaId} nome="contaBancariaId" />
-            </FormField>
+            <CampoContaBancaria lado="receber" valor={contaBancariaId} onChange={setContaBancariaId} />
           </FormGrid>
         </>
       )}
@@ -691,7 +962,11 @@ interface RecebimentoLista {
  * Estornar recebimento (baixa informada errada): escolhe qual — ou a baixa antiga, de antes do histórico —
  * e o motivo. O valor volta a faltar; o estorno fica riscado no histórico. O pago pelo boleto não se estorna aqui.
  */
-function EstornarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
+function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
+  conta: ContaAcoes; onPronto: () => void; onCancelar: () => void;
+  /** O recebimento escolhido na linha do painel (Ações › Estornar recebimento) */
+  inicial?: string | null;
+}) {
   const [lista, setLista] = useState<RecebimentoLista[] | null>(null);
   const [escolhido, setEscolhido] = useState<string>("");
   const [motivo, setMotivo] = useState("");
@@ -705,9 +980,10 @@ function EstornarRecebimento({ conta, onPronto, onCancelar }: { conta: ContaAcoe
         if (!vivo) return;
         const ativos = d.filter((r) => !r.estornadoEm);
         setLista(ativos);
-        // Um só que dá para estornar: já vem escolhido
+        // O da linha do painel, se dá para estornar; senão, um só que dá para estornar já vem escolhido
         const podem = ativos.filter((r) => !motivoNaoEstornar(conta, r));
-        if (podem.length === 1 && !antiga) setEscolhido(podem[0].id);
+        if (inicial && podem.some((r) => r.id === inicial)) setEscolhido(inicial);
+        else if (podem.length === 1 && !antiga) setEscolhido(podem[0].id);
         else if (antiga && ativos.length === 0) setEscolhido("ANTIGA");
       });
     return () => { vivo = false; };
@@ -799,46 +1075,73 @@ function DesfazerRenegociacao({ conta, onPronto, onCancelar }: { conta: ContaAco
   );
 }
 
-function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: { linhaDigitavel: string | null; codigoBarras: string | null }) => void }) {
-  const [vencimento, setVencimento] = useState(conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(7));
+/** Os códigos do boleto emitido: linha digitável, código de barras e o Pix do boleto */
+type CodigosBoleto = { linhaDigitavel: string | null; codigoBarras: string | null; pix: string | null };
+
+function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: CodigosBoleto) => void }) {
+  // Segunda via (o boleto anterior venceu ou foi cancelado no banco): vencimento já passado vira daqui a 3 dias
+  const segundaVia = conta.boletoStatus === "VENCIDO" || conta.boletoStatus === "CANCELADO";
+  const [vencimento, setVencimento] = useState(() => {
+    const original = conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(7);
+    return original < chaveHojeBR() ? chaveHojeBR(3) : original;
+  });
   const [mensagem, setMensagem] = useState("");
-  const [desconto, setDesconto] = useState("");
-  const [multa, setMulta] = useState("2");
-  const [juros, setJuros] = useState("1");
+  const [desconto, setDesconto] = useState<number | null>(null);
+  // Multa e juros: o padrão da empresa; quem tem a permissão muda nesta emissão
+  const podeMudarEncargos = usePermissoes().pode("financeiro", "encargosBoleto");
+  const [padrao, setPadrao] = useState<Encargos | null>(null);
+  const [multa, setMulta] = useState("");
+  const [juros, setJuros] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
+  useEffect(() => {
+    fetch("/api/configuracoes/boleto").then((r) => (r.ok ? r.json() : null)).then((d: Encargos | null) => {
+      const e = d ?? ENCARGOS_FABRICA;
+      setPadrao(e); setMulta(String(e.multaPercentual)); setJuros(String(e.jurosPercentualMes));
+    }).catch(() => setPadrao(ENCARGOS_FABRICA));
+  }, []);
+
   async function emitir() {
     setErro(""); setSalvando(true);
+    const encargos = podeMudarEncargos ? { multaPercentual: multa ? Number(multa) : undefined, jurosPercentualMes: juros ? Number(juros) : undefined } : {};
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto ? Number(desconto) : undefined, multaPercentual: multa ? Number(multa) : undefined, jurosPercentualMes: juros ? Number(juros) : undefined }),
+        body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto || undefined, ...encargos }),
       });
       if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao emitir boleto."); return; }
       const d = await res.json();
-      onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null });
+      onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null, pix: d.boletoPixCopiaECola ?? null });
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
   return (
     <div className="space-y-4">
       <Erro texto={erro} />
+      {erro.startsWith(PREFIXO_FALTAS_PAGADOR) && (
+        <Link href={`/clientes/${conta.clienteId}/editar`} className="inline-flex text-sm font-medium text-acento hover:text-acento-hover" data-completar-cadastro>Completar cadastro do cliente</Link>
+      )}
       <div className="bg-surface-alt rounded-lg p-3 text-sm">
+        {segundaVia && <p className="text-xs text-ink-muted" data-segunda-via>Boleto anterior: {conta.boletoStatus === "VENCIDO" ? "vencido no banco" : "cancelado"}</p>}
         <p className="font-semibold text-ink">{conta.clienteNome}</p>
         <p className="text-ink-muted">Valor: <strong className="text-success-700">{formatarMoeda(saldoDaConta(conta))}</strong>{(conta.valorRecebido ?? 0) > 0 && <span> (o que falta receber)</span>}</p>
       </div>
       <FormGrid>
         <FormField label="Vencimento"><InputData value={vencimento} onChange={(v) => setVencimento(v)} /></FormField>
-        <FormField label="Desconto (R$)" hint="Opcional"><Input type="number" step="0.01" value={desconto} onChange={(e) => setDesconto(e.target.value)} placeholder="0,00" /></FormField>
+        <FormField label="Desconto (R$)" hint="Opcional"><InputDinheiro valor={desconto} onChange={setDesconto} placeholder="0,00" aria-label="Desconto" data-desconto-emissao /></FormField>
       </FormGrid>
-      <FormGrid>
-        <FormField label="Multa por atraso (%)"><Input type="number" step="0.01" value={multa} onChange={(e) => setMulta(e.target.value)} /></FormField>
-        <FormField label="Juros ao mês (%)"><Input type="number" step="0.01" value={juros} onChange={(e) => setJuros(e.target.value)} /></FormField>
-      </FormGrid>
+      {podeMudarEncargos ? (
+        <FormGrid>
+          <FormField label="Multa por atraso (%)"><Input type="number" step="0.01" value={multa} onChange={(e) => setMulta(e.target.value)} data-multa-emissao /></FormField>
+          <FormField label="Juros ao mês (%)"><Input type="number" step="0.01" value={juros} onChange={(e) => setJuros(e.target.value)} data-juros-emissao /></FormField>
+        </FormGrid>
+      ) : padrao && (
+        <p className="text-sm text-ink-muted" data-encargos-padrao>{textoEncargos(padrao)}, o padrão da empresa.</p>
+      )}
       <FormField label="Mensagem / instrução"><Textarea value={mensagem} onChange={(e) => setMensagem(e.target.value)} rows={2} placeholder="Instrução que aparece no boleto" /></FormField>
       <div className="flex justify-end gap-2">
-        <Button loading={salvando} onClick={emitir}><FileText className="w-4 h-4" /> Emitir Boleto</Button>
+        <Button loading={salvando} onClick={emitir} data-emitir-boleto><FileText className="w-4 h-4" /> {segundaVia ? "Emitir segunda via" : "Emitir boleto"}</Button>
       </div>
     </div>
   );
@@ -849,29 +1152,41 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
  * receber (saldoDaConta, o mesmo valorNominal da emissão em lib/financeiro/boleto-server), não o
  * valor cheio. Com boleto emitido a baixa parcial é recusada, então o saldo não muda depois da emissão.
  */
-export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string) {
+export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string, pix?: string | null, link?: string | null) {
   // Conta já quitada por fora com o boleto ainda emitido: sem saldo, vale o valor da conta (nunca "R$ 0,00")
   const saldo = saldoDaConta(conta);
   // Corpo da mensagem que vai ao cliente (não é texto da tela), no mesmo formato da cobrança acima
   const corpo = `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
-  return corpo;
+  const comPix = pix ? `${corpo}\nOu pague por Pix (copia e cola): ${pix}` : corpo;
+  // A página do boleto (Pix com QR, linha digitável e o PDF), que abre no celular
+  return link ? `${comPix}\nBoleto e Pix: ${link}` : comPix;
 }
 
-function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: { linhaDigitavel: string | null; codigoBarras: string | null }; onAlterado: () => void }) {
+function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: CodigosBoleto; onAlterado: () => void }) {
   const [baixando, setBaixando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [conferindo, setConferindo] = useState(false);
-  const linha = boleto.linhaDigitavel ?? boleto.codigoBarras ?? "Ainda em emissão no banco. Use Conferir no banco.";
+  const [enviando, setEnviando] = useState(false);
+  const [novoVenc, setNovoVenc] = useState<string | null>(null);
+  const [alterando, setAlterando] = useState(false);
+  const [erroVenc, setErroVenc] = useState("");
+
+  async function alterarVencimento() {
+    if (!novoVenc) return;
+    setErroVenc(""); setAlterando(true);
+    try {
+      const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vencimento: novoVenc }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErroVenc(d.erro ?? "O banco recusou a alteração."); return; }
+      toast(`Vencimento alterado para ${formatarData(novoVenc)}.`);
+      onAlterado();
+    } catch { setErroVenc("Sem conexão. Tente novamente."); } finally { setAlterando(false); }
+  }
+  const linha = boleto.linhaDigitavel ?? boleto.codigoBarras ?? "Ainda em emissão no banco. Use Conferir boleto no banco.";
 
   async function conferir() {
     setConferindo(true);
-    try {
-      const res = await fetch(`/api/contas-receber/${conta.id}/boleto/situacao`, { method: "POST" });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco.", "erro"); return; }
-      toast(TEXTO_CONFERENCIA[d.conferencia as keyof typeof TEXTO_CONFERENCIA] ?? `Situação no banco: ${d.situacaoBanco ?? "sem informação"}.`, d.conferencia === "PAGO" ? "sucesso" : "info");
-      if (d.mudou) onAlterado();
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setConferindo(false); }
+    try { if (await conferirBoletoNoBanco(conta.id)) onAlterado(); } finally { setConferindo(false); }
   }
 
   async function baixarPdf() {
@@ -889,7 +1204,38 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
     } catch { toast("Erro de conexão.", "erro"); } finally { setCancelando(false); }
   }
 
-  const msgBoleto = mensagemDoBoleto(conta, linha);
+  // O Pix do boleto só enquanto ele vale no banco
+  const pix = conta.boletoStatus === "EMITIDO" ? boleto.pix : null;
+  // O link da página do boleto (vai no WhatsApp) e o QR do Pix vêm do servidor (o link é assinado lá)
+  const [publico, setPublico] = useState<{ link: string | null; qrPix: string | null }>({ link: null, qrPix: null });
+  useEffect(() => {
+    if (conta.boletoStatus !== "EMITIDO") return;
+    let vivo = true;
+    fetch(`/api/contas-receber/${conta.id}/boleto/link`).then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (vivo && d) setPublico({ link: d.link ?? null, qrPix: d.qrPix ?? null }); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [conta.id, conta.boletoStatus, pix]);
+  const msgBoleto = mensagemDoBoleto(conta, linha, pix, publico.link);
+  async function copiarPix() {
+    if (!pix) return;
+    try { await navigator.clipboard.writeText(pix); toast("Pix copia e cola copiado.", "sucesso"); } catch { toast("Não foi possível copiar. Selecione o código e copie.", "erro"); }
+  }
+
+  /** Segunda via por e-mail: o servidor manda com o PDF do banco; sem e-mail configurado na empresa, abre o e-mail do usuário */
+  async function enviarEmail() {
+    if (conta.boletoStatus !== "EMITIDO") { abrirMailto(); return; }
+    setEnviando(true);
+    try {
+      const res = await fetch(`/api/contas-receber/${conta.id}/boleto/enviar`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (res.ok) toast(`Boleto enviado para ${conta.email}.`, "sucesso");
+      else if (d.semConfiguracao) abrirMailto();
+      else toast(d.erro ?? "Não foi possível enviar o boleto.", "erro");
+    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setEnviando(false); }
+  }
+  function abrirMailto() {
+    window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Boleto — ${conta.numero}`)}&body=${encodeURIComponent(msgBoleto)}`;
+  }
 
   return (
     <div className="space-y-4">
@@ -901,13 +1247,54 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
         <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-1">Linha digitável</p>
         <div className="bg-surface-alt rounded-lg p-3 font-mono text-sm text-ink break-all">{linha}</div>
       </div>
+      {pix && (
+        <div data-pix-boleto>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider">Pix copia e cola</p>
+            <button type="button" onClick={copiarPix} className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover"><Copy className="w-3.5 h-3.5" /> Copiar</button>
+          </div>
+          <div className="flex items-start gap-3">
+            {publico.qrPix && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={publico.qrPix} alt="QR code do Pix" width={112} height={112} className="w-28 h-28 shrink-0 rounded border border-surface-border" data-qr-pix />
+            )}
+            <div className="bg-surface-alt rounded-lg p-3 font-mono text-xs text-ink break-all flex-1">{pix}</div>
+          </div>
+        </div>
+      )}
+      {publico.link && (
+        <div className="flex items-center justify-between gap-2 text-sm" data-link-publico>
+          <span className="text-ink-muted truncate">Página do boleto para o cliente</span>
+          <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover shrink-0"
+            onClick={() => navigator.clipboard.writeText(publico.link!).then(() => toast("Link copiado.", "sucesso"), () => toast("Não foi possível copiar.", "erro"))} data-copiar-link>
+            <Copy className="w-3.5 h-3.5" /> Copiar link
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" loading={baixando} onClick={baixarPdf}><Download className="w-4 h-4" /> Baixar PDF</Button>
-        <Button variant="secondary" loading={conferindo} onClick={conferir} data-conferir-boleto><RefreshCw className="w-4 h-4" /> Conferir no banco</Button>
+        <Button variant="secondary" loading={conferindo} onClick={conferir} data-conferir-boleto><RefreshCw className="w-4 h-4" /> Conferir boleto no banco</Button>
         {conta.whatsapp && <Button variant="secondary" onClick={() => window.open(whatsappLink(conta.whatsapp, msgBoleto), "_blank")}><MessageCircle className="w-4 h-4" /> WhatsApp</Button>}
-        {conta.email && <Button variant="secondary" onClick={() => { window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Boleto — ${conta.numero}`)}&body=${encodeURIComponent(msgBoleto)}`; }}><Mail className="w-4 h-4" /> E-mail</Button>}
+        {conta.email && <Button variant="secondary" loading={enviando} onClick={enviarEmail} data-enviar-boleto><Mail className="w-4 h-4" /> E-mail</Button>}
+        {conta.boletoStatus === "EMITIDO" && novoVenc === null && (
+          <Button variant="secondary" onClick={() => setNovoVenc(conta.boletoVencimento ? chaveDiaCivil(conta.boletoVencimento) : chaveHojeBR(7))} data-alterar-vencimento>
+            <CalendarClock className="w-4 h-4" /> Editar vencimento
+          </Button>
+        )}
         {conta.boletoStatus === "EMITIDO" && <Button variant="secondary" loading={cancelando} onClick={cancelar} className="text-atrasado"><Ban className="w-4 h-4" /> Cancelar boleto</Button>}
       </div>
+      {novoVenc !== null && (
+        <div className="border-t border-surface-linha pt-4 space-y-3" data-form-vencimento>
+          <Erro texto={erroVenc} />
+          <FormField label="Novo vencimento" hint="O banco muda o mesmo boleto. A linha digitável pode mudar.">
+            <InputData value={novoVenc} onChange={(v) => setNovoVenc(v)} />
+          </FormField>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => { setNovoVenc(null); setErroVenc(""); }} disabled={alterando}>Voltar</Button>
+            <Button loading={alterando} onClick={alterarVencimento} data-salvar-vencimento>Salvar no banco</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -225,7 +225,7 @@ describe.skipIf(!URL_PG)("CHAT-1.1: a foto do chat e o equipamento (PostgreSQL r
     expect(res.map((r) => r.ok)).toEqual([true, true]);
     expect((await vinculo(clientId)).foto).toMatchObject({ equipamentoId: "eA", equipamentoOrigem: "CORRIGIDO" });
     expect((await historico("os3")).at(-1)).toMatchObject({ acao: "Foto do chat vinculada ao equipamento", usuarioId: "uT" });
-    expect((await historico("os3")).at(-1).detalhes).toMatch(/\(app do técnico\)$/);
+    expect((await historico("os3")).at(-1).detalhes).toMatch(/\(app do colaborador\)$/);
     // a Maria, pela atividade dela na OS-0004, tenta corrigir a foto da OS-0003
     const [r] = await sync([op("a4", "fotoChatEquipamento", { comentario: { clientId }, equipamentoId: "eB" })], () => comoTecnico("uM", "t2"));
     expect(r).toMatchObject({ ok: false, status: 404 });

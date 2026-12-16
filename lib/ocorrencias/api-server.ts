@@ -9,8 +9,8 @@ import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
 import { ErroOcorrencias, type Ator } from "@/lib/ocorrencias/servidor";
 
-export const MSG_DESLIGADAS = "Ocorrências estão desligadas nesta empresa (Configurações › Ocorrências).";
-export const MSG_SEM_TIPO = "Sem permissão para tratar ocorrências.";
+export const MSG_DESLIGADAS = "As pendências técnicas estão desligadas nesta empresa (Configurações › Pendências técnicas).";
+export const MSG_SEM_TIPO = "Sem permissão para tratar pendências técnicas.";
 
 export async function exigirOcorrencias(): Promise<{ erro: true; resposta: NextResponse } | { erro: false; ator: Ator }> {
   const session = await auth();

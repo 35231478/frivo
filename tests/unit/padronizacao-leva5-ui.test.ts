@@ -338,6 +338,8 @@ const OPCOES = {
   clientes: [{ value: "c1", label: "Hospital Santa Clara" }],
   tiposOs: [{ value: "tp1", label: "Preventiva" }],
   tecnicos: [{ value: "t1", label: "João Silva" }],
+  // CAL-03: o cadastro dos tipos vem da página (a Nova OS não busca /api/tipos-os)
+  tiposCadastro: [{ id: "tp1", nome: "Preventiva", ativo: true }],
 };
 const CARD = {
   chave: "osA:2026-11-17", id: "osA", numero: "OS-1001", origem: "MANUAL", atividadeId: "a1", clienteId: "c1",
@@ -379,7 +381,7 @@ describe("Leva 5 — calendário: permissão nos botões que gravam", () => {
   });
 
   it("o diálogo \"Nova OS\" usa os seletores do padrão (cadastrar na hora) e o toast da casa", async () => {
-    respostas["GET /api/tipos-os"] = { status: 200, corpo: [{ id: "tp1", nome: "Preventiva", ativo: true }] };
+    respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara", nomeFantasia: null }] };
     respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }], veiculoId: null }] };
     respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eq1", nome: "Equipe Azul", cor: "#1d4ed8", liderId: "t1", membroIds: ["t1"] }] };
     respostas["POST /api/ordens"] = { status: 201, corpo: { id: "osNova", numero: "OS-900" } };
@@ -393,12 +395,13 @@ describe("Leva 5 — calendário: permissão nos botões que gravam", () => {
     await clicar($("[data-seletor-equipe] button"));
     await clicar($('[data-opcao-equipe="eq1"]') ?? botao("Equipe Azul"));
     await digitar($("textarea"), "Limpeza dos filtros");
-    await clicar(botao("Criar OS"));
+    await clicar(botao("Salvar"));
     expect(await toasts()).toEqual([["OS-900 criada em 17/11/2026.", "sucesso"]]);
+    expect(chamadas.some((c) => c.url.startsWith("/api/tipos-os")), "os tipos vêm da página").toBe(false);
   });
 
   it("a sugestão também aparece no diálogo do calendário, e com histórico fino não aparece", async () => {
-    respostas["GET /api/tipos-os"] = { status: 200, corpo: [{ id: "tp1", nome: "Preventiva", ativo: true }] };
+    respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara", nomeFantasia: null }] };
     respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }], veiculoId: null }] };
     respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eq1", nome: "Equipe Azul", cor: "#1d4ed8", liderId: "t1", membroIds: ["t1"] }] };
     respostas["GET /api/ordens/sugestoes?clienteId=c1"] = { status: 200, corpo: SUG_COMPLETA };

@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Ban, CalendarPlus, CheckCircle2, FilePlus2, History, Plus, RotateCcw, Search, X } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Ban, CalendarPlus, CheckCircle2, FilePlus2, History, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
 import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -20,6 +20,10 @@ import { toast } from "@/components/ui/avisos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { cn } from "@/lib/utils";
+import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
 import {
   ABAS_OCORRENCIAS, ETAPAS, ROTULO_ETAPA, ROTULO_EVENTO, ROTULO_TIPO, agruparPorLocal, etapaAberta, podeAgendarCorretiva, podeGerarOrcamento,
   rotuloOrigem, type EtapaOcorrencia, type EventoOcorrencia, type TipoOcorrencia,
@@ -54,14 +58,19 @@ export interface PropsPainel {
  * em aberto e a etapa, as ações em lote (gerar orçamento juntando o mesmo local, agendar corretiva, dispensar) e a
  * gaveta com o histórico, as fotos do problema e as ações de cada uma.
  */
+const AJUDA = "Equipamentos parados e em atenção, reclamações e impedimentos até a solução. Abre sozinha quando o técnico conclui a visita com o equipamento em Atenção ou Parado, ou não consegue concluir. Quem trata cada tipo fica em Configurações › Pendências técnicas.";
+
 export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrcar, podeCriarOs }: PropsPainel) {
   const router = useRouter();
+  const sp = useSearchParams();
+  const caminho = usePathname();
   const abas = ABAS_OCORRENCIAS.filter((a) => a.tipos.some((t) => tipos.includes(t)));
   const [aba, setAba] = useState(abas.some((a) => a.id === abaInicial) ? abaInicial : abas[0]?.id ?? "equipamentos");
-  const [situacao, setSituacao] = useState<"abertas" | "encerradas">("abertas");
-  const [etapa, setEtapa] = useState("");
+  // Situação, etapa e "só as minhas" ficam na URL (?situacao=encerradas, ?etapa=, ?minhas=1): viram etiquetas no alto da lista
+  const situacao: "abertas" | "encerradas" = sp.get("situacao") === "encerradas" ? "encerradas" : "abertas";
+  const etapa = sp.get("etapa") ?? "";
+  const minhas = sp.get("minhas") === "1";
   const [busca, setBusca] = useState("");
-  const [minhas, setMinhas] = useState(false);
   const [linhas, setLinhas] = useState<LinhaPainel[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
@@ -74,7 +83,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
     try {
       const r = await fetch(`/api/ocorrencias?${qs}`);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível carregar as ocorrências."); setLinhas([]); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível carregar as pendências."); setLinhas([]); return; }
       setLinhas(j.linhas);
     } catch { setErro("Sem conexão. Tente de novo."); setLinhas([]); }
   }, [aba, situacao, etapa, busca, minhas]);
@@ -109,37 +118,46 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
 
   const etapasDaSituacao = ETAPAS.filter((e) => (situacao === "abertas" ? etapaAberta(e) : !etapaAberta(e)));
 
+  const navegar = (m: Record<string, string | null>) => {
+    const q = new URLSearchParams(sp.toString());
+    for (const [k, v] of Object.entries(m)) { if (v) q.set(k, v); else q.delete(k); }
+    router.replace(q.size ? `${caminho}?${q}` : caminho, { scroll: false });
+  };
+  const filtros: FiltroDef[] = [
+    {
+      id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => "Situação: Encerradas",
+      render: () => (
+        <Select aria-label="Situação" value={situacao} onChange={(e) => navegar({ situacao: e.target.value === "encerradas" ? "encerradas" : null, etapa: null })} data-filtro-situacao>
+          <option value="abertas">Abertas</option>
+          <option value="encerradas">Encerradas</option>
+        </Select>
+      ),
+    },
+    {
+      id: "etapa", label: "Etapa", params: ["etapa"], etiqueta: () => `Etapa: ${ROTULO_ETAPA[etapa as keyof typeof ROTULO_ETAPA] ?? etapa}`,
+      render: () => (
+        <Select aria-label="Etapa" value={etapa} onChange={(e) => navegar({ etapa: e.target.value || null })} data-filtro-etapa>
+          <option value="">Todas as etapas</option>
+          {etapasDaSituacao.map((e) => <option key={e} value={e}>{ROTULO_ETAPA[e]}</option>)}
+        </Select>
+      ),
+    },
+    { id: "minhas", label: "Só as minhas", params: ["minhas"], etiqueta: () => "Só as minhas", render: () => <FiltroCanceladosUrl navegar={navegar} param="minhas" rotulo="Só as minhas" /> },
+  ];
+
   return (
-    <div className="space-y-4" data-painel-ocorrencias>
+    <div className="space-y-3" data-painel-ocorrencias>
+      <CabecalhoLista
+        titulo="Pendências técnicas" total={linhas ? lista.length : undefined} ajuda={<Dica texto={AJUDA} rotulo="Pendências técnicas" lado="direita" />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar pendências" rotulo="Cliente, equipamento ou descrição" atalho={false} />}
+        filtros={<BotaoFiltros tela="ocorrencias" filtros={filtros} navegar={navegar} />}
+        novo={<BotaoNovo rotulo="Registrar pendência" onClick={() => setModal("registrar")} dados={{ "data-registrar-ocorrencia": "" }} />}
+      />
+      <FiltrosAplicados filtros={filtros} navegar={navegar} />
       {aviso && <p role="alert" className="text-sm font-medium text-atrasado" data-aviso-ocorrencias>{aviso}</p>}
       <Tabs tabs={abas.map((a) => ({ id: a.id, label: a.rotulo }))} active={aba} onChange={setAba}>
         {() => (
           <div className="space-y-4 pt-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="flex rounded-lg border border-surface-border overflow-hidden" role="group" aria-label="Situação">
-                {(["abertas", "encerradas"] as const).map((s) => (
-                  <button key={s} type="button" onClick={() => { setSituacao(s); setEtapa(""); }} data-situacao={s} aria-pressed={situacao === s}
-                    className={cn("px-3 py-2 text-sm font-medium", situacao === s ? "bg-acento text-white" : "bg-surface text-ink-muted hover:text-ink")}>
-                    {s === "abertas" ? "Abertas" : "Encerradas"}
-                  </button>
-                ))}
-              </div>
-              <div className="w-48">
-                <Select aria-label="Etapa" value={etapa} onChange={(e) => setEtapa(e.target.value)} data-filtro-etapa>
-                  <option value="">Todas as etapas</option>
-                  {etapasDaSituacao.map((e) => <option key={e} value={e}>{ROTULO_ETAPA[e]}</option>)}
-                </Select>
-              </div>
-              <div className="relative flex-1 min-w-[12rem]">
-                <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
-                <Input aria-label="Pesquisar ocorrências"placeholder="Cliente, equipamento ou descrição" value={busca} onChange={(e) => setBusca(e.target.value)} className="pl-9" />
-              </div>
-              <label className="flex items-center gap-2 text-sm text-ink cursor-pointer select-none py-2">
-                <input type="checkbox" checked={minhas} onChange={(e) => setMinhas(e.target.checked)} data-so-minhas /> Só as minhas
-              </label>
-              <Button type="button" variant="secondary" onClick={() => setModal("registrar")} data-registrar-ocorrencia><Plus className="w-4 h-4" /> Registrar</Button>
-            </div>
-
             {escolhidas.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-acento/40 bg-acento-claro/40 px-3 py-2" data-barra-lote>
                 <span className="text-sm font-semibold text-ink mr-auto">{escolhidas.length} {escolhidas.length === 1 ? "escolhida" : "escolhidas"}</span>
@@ -155,7 +173,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
               <p className="text-sm text-ink-muted py-8 text-center">Carregando…</p>
             ) : !lista.length ? (
               <p className="text-sm text-ink-muted py-8 text-center" data-ocorrencias-vazio>
-                {situacao === "abertas" ? "Nenhuma ocorrência aberta aqui." : "Nenhuma ocorrência encerrada aqui."}
+                {situacao === "abertas" ? "Nenhuma pendência aberta aqui." : "Nenhuma pendência encerrada aqui."}
               </p>
             ) : (
               <>
@@ -165,7 +183,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
                     <thead>
                       <tr className="text-left text-xs text-ink-muted border-b border-surface-border">
                         <th className="px-3 py-2 w-8"><input type="checkbox" aria-label="Escolher todas" checked={todas} onChange={() => setMarcadas(todas ? new Set() : new Set(lista.map((l) => l.id)))} /></th>
-                        <th className="px-3 py-2">Ocorrência</th>
+                        <th className="px-3 py-2">Pendência</th>
                         <th className="px-3 py-2">Cliente</th>
                         <th className="px-3 py-2">Etapa</th>
                         <th className="px-3 py-2 text-right">Em aberto</th>
@@ -221,7 +239,8 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
       </Tabs>
 
       {linhaAberta && <GavetaOcorrencia linha={linhaAberta} aoFechar={() => setAberta(null)} aoMudar={aoMudar} podeOrcar={podeOrcar} podeCriarOs={podeCriarOs}
-        aoCorretiva={() => { setMarcadas(new Set([linhaAberta.id])); setModal("corretiva"); }} />}
+        aoCorretiva={() => { setMarcadas(new Set([linhaAberta.id])); setModal("corretiva"); }}
+        aoDispensar={() => { setMarcadas(new Set([linhaAberta.id])); setModal("dispensar"); }} />}
       {modal === "dispensar" && <ModalDispensar ids={escolhidas.map((l) => l.id)} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "corretiva" && <ModalCorretiva linhas={paraCorretiva.length ? paraCorretiva : escolhidas} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "orcamento" && <ModalOrcamentoPorLocal linhas={paraOrcar} aoFechar={() => setModal(null)} />}
@@ -238,8 +257,8 @@ interface Detalhe {
   fotos: { id: string; legenda: string | null; criadoEm: string }[];
 }
 
-function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, podeOrcar, podeCriarOs }: {
-  linha: LinhaPainel; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void>; aoCorretiva: () => void; podeOrcar: boolean; podeCriarOs: boolean;
+function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensar, podeOrcar, podeCriarOs }: {
+  linha: LinhaPainel; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void>; aoCorretiva: () => void; aoDispensar: () => void; podeOrcar: boolean; podeCriarOs: boolean;
 }) {
   const [d, setD] = useState<Detalhe | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -288,8 +307,8 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, podeOrcar,
           <div className="rounded-lg border border-atencao/40 bg-atencao/10 p-3 space-y-2" data-confirmar-resolucao>
             <p className="text-sm font-medium text-ink">Uma visita achou o equipamento em Normal. Resolvida?</p>
             <div className="flex gap-2">
-              <Button type="button" size="sm" loading={salvando} onClick={() => agir({ acao: "confirmar", resolvida: true }, "Ocorrência resolvida.")} data-confirmar-sim><CheckCircle2 className="w-4 h-4" /> Sim, resolvida</Button>
-              <Button type="button" size="sm" variant="secondary" disabled={salvando} onClick={() => agir({ acao: "confirmar", resolvida: false }, "Ocorrência segue aberta.")} data-confirmar-nao>Ainda não</Button>
+              <Button type="button" size="sm" loading={salvando} onClick={() => agir({ acao: "confirmar", resolvida: true }, "Pendência resolvida.")} data-confirmar-sim><CheckCircle2 className="w-4 h-4" /> Sim, resolvida</Button>
+              <Button type="button" size="sm" variant="secondary" disabled={salvando} onClick={() => agir({ acao: "confirmar", resolvida: false }, "Pendência segue aberta.")} data-confirmar-nao>Ainda não</Button>
             </div>
           </div>
         )}
@@ -299,9 +318,10 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, podeOrcar,
             {podeOrcar && podeGerarOrcamento(l.etapa, l.orcamento) && <Link href={`/orcamentos/novo?ocorrencias=${l.id}`} className={LINK_BOTAO} data-gerar-orcamento><FilePlus2 className="w-4 h-4" /> Gerar orçamento</Link>}
             {podeCriarOs && podeAgendarCorretiva(l.etapa) && <Button type="button" size="sm" variant="secondary" onClick={aoCorretiva} data-agendar-corretiva><CalendarPlus className="w-4 h-4" /> Agendar corretiva</Button>}
             {!resolvendo && <Button type="button" size="sm" variant="secondary" onClick={() => setResolvendo(true)} data-resolver><CheckCircle2 className="w-4 h-4" /> Resolver</Button>}
+            {!resolvendo && <Button type="button" size="sm" variant="secondary" onClick={aoDispensar} data-dispensar><Ban className="w-4 h-4" /> Dispensar</Button>}
           </div>
         ) : (
-          <Button type="button" size="sm" variant="secondary" loading={salvando} onClick={() => agir({ acao: "reabrir" }, "Ocorrência reaberta.")} data-reabrir><RotateCcw className="w-4 h-4" /> Reabrir</Button>
+          <Button type="button" size="sm" variant="secondary" loading={salvando} onClick={() => agir({ acao: "reabrir" }, "Pendência reaberta.")} data-reabrir><RotateCcw className="w-4 h-4" /> Reabrir</Button>
         )}
         {resolvendo && (
           <div className="space-y-2" data-resolver-form>
@@ -310,7 +330,7 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, podeOrcar,
             </FormField>
             <div className="flex justify-end gap-2">
               <Button type="button" size="sm" variant="secondary" onClick={() => setResolvendo(false)} disabled={salvando}>Cancelar</Button>
-              <Button type="button" size="sm" loading={salvando} onClick={() => agir({ acao: "resolver", texto }, "Ocorrência resolvida.")}>Resolver</Button>
+              <Button type="button" size="sm" loading={salvando} onClick={() => agir({ acao: "resolver", texto }, "Pendência resolvida.")}>Resolver</Button>
             </div>
           </div>
         )}
@@ -332,7 +352,7 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, podeOrcar,
 
         <section className="space-y-2">
           <h3 className="section-title flex items-center gap-1.5"><History className="w-4 h-4" aria-hidden /> Histórico</h3>
-          {d?.reincidenteDe && <p className="text-xs text-ink-muted">Volta da ocorrência resolvida em {d.reincidenteDe.resolvidaEm ? new Date(d.reincidenteDe.resolvidaEm).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "data sem registro"}.</p>}
+          {d?.reincidenteDe && <p className="text-xs text-ink-muted">Volta da pendência resolvida em {d.reincidenteDe.resolvidaEm ? new Date(d.reincidenteDe.resolvidaEm).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "data sem registro"}.</p>}
           {!d ? <p className="text-sm text-ink-muted">Carregando…</p> : (
             <ol className="space-y-2 border-l-2 border-surface-border pl-3" data-historico-ocorrencia>
               {d.eventos.map((e) => (
@@ -361,11 +381,11 @@ function ModalDispensar({ ids, aoFechar, aoMudar }: { ids: string[]; aoFechar: (
       const r = await fetch("/api/ocorrencias/lote", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ acao: "dispensar", ids, motivo }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.campos?.motivo ?? j.erro ?? "Não foi possível dispensar."); return; }
-      await aoMudar(`${j.dispensadas} ${j.dispensadas === 1 ? "ocorrência dispensada" : "ocorrências dispensadas"}.`);
+      await aoMudar(`${j.dispensadas} ${j.dispensadas === 1 ? "pendência dispensada" : "pendências dispensadas"}.`);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
   return (
-    <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo={`Dispensar ${ids.length} ${ids.length === 1 ? "ocorrência" : "ocorrências"}`}>
+    <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo={`Dispensar ${ids.length} ${ids.length === 1 ? "pendência" : "pendências"}`}>
       <div className="space-y-4" data-modal-dispensar>
         <FormField label="Motivo" required dica="Fica no histórico de cada uma.">
           <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={1000} aria-label="Motivo" />
@@ -383,6 +403,7 @@ function ModalDispensar({ ids, aoFechar, aoMudar }: { ids: string[]; aoFechar: (
 function ModalCorretiva({ linhas, aoFechar, aoMudar }: { linhas: LinhaPainel[]; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void> }) {
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [agendarPara, setAgendarPara] = useState("");
+  const horaPadrao = useHoraPadraoAgenda();
   const [horaRuim, setHoraRuim] = useState<string | null>(null);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
   const [erro, setErro] = useState("");
@@ -408,15 +429,15 @@ function ModalCorretiva({ linhas, aoFechar, aoMudar }: { linhas: LinhaPainel[]; 
     <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Agendar corretiva">
       <div className="space-y-4" data-modal-corretiva>
         <p className="text-sm text-ink-muted flex items-center gap-1">
-          {locais.length === 1 ? "Uma OS corretiva" : `${locais.length} OS corretivas (uma por local)`} com {linhas.length} {linhas.length === 1 ? "ocorrência" : "ocorrências"}.
-          <Dica texto="A OS vai com o cliente, o local, os equipamentos e a descrição de cada ocorrência. Concluída com o equipamento em Normal, a ocorrência resolve sozinha." />
+          {locais.length === 1 ? "Uma OS corretiva" : `${locais.length} OS corretivas (uma por local)`} com {linhas.length} {linhas.length === 1 ? "pendência" : "pendências"}.
+          <Dica texto="A OS vai com o cliente, o local, os equipamentos e a descrição de cada pendência. Concluída com o equipamento em Normal, a pendência resolve sozinha." />
         </p>
         <FormField label="Quem executa" required>
           <SeletorExecucao opcoes={opcoes} tipoOsId="" valor={execucao}
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro(""); } }} erro={faltaExecutor} />
         </FormField>
         <FormField label="Agendar para" dica="Opcional. Data e hora da primeira atividade.">
-          <InputDataHora aria-label="Agendar para" value={agendarPara} onChange={setAgendarPara}
+          <InputDataHora aria-label="Agendar para" value={agendarPara} onChange={setAgendarPara} horaPadrao={horaPadrao}
             onProblema={(p) => { setHoraRuim(p); if (!p) setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
         </FormField>
         {erro && <p role="alert" className="text-sm font-medium text-atrasado">{erro}</p>}
@@ -474,12 +495,12 @@ function ModalRegistrar({ tipos, aoFechar, aoMudar }: { tipos: TipoOcorrencia[];
       const r = await fetch("/api/ocorrencias", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ tipo, clienteId, equipamentoId: equipamentoId || null, descricao }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível registrar."); return; }
-      await aoMudar("Ocorrência registrada.");
+      await aoMudar("Pendência registrada.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
   const rotuloEq = (e: EquipamentoOpcao) => [e.nome || [e.marca, e.modelo].filter(Boolean).join(" ") || "Equipamento", e.patrimonio, e.unidade?.nome].filter(Boolean).join(" · ");
   return (
-    <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Registrar ocorrência">
+    <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Registrar pendência">
       <div className="space-y-4" data-modal-registrar>
         <FormField label="Tipo" required>
           <Select aria-label="Tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoOcorrencia)}>

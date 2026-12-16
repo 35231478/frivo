@@ -22,9 +22,12 @@ export interface AvisoAtivo {
 
 const paraData = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
-/** Planos ativos e publicados que estão vencendo ou expirados, MENOS os que já tiveram ciência */
-export async function avisosAtivos(empresaId: string, agora: Date = new Date()): Promise<AvisoAtivo[]> {
-  const { diasAviso } = await configPmoc(empresaId);
+/**
+ * Planos ativos e publicados que estão vencendo ou expirados, MENOS os que já tiveram ciência. `dias`: os dias de aviso
+ * quando quem chama já leu a configuração (V-04: o Painel não lê duas vezes).
+ */
+export async function avisosAtivos(empresaId: string, agora: Date = new Date(), dias?: number): Promise<AvisoAtivo[]> {
+  const diasAviso = dias ?? (await configPmoc(empresaId)).diasAviso;
   const limite = paraData(hojeISO(agora));
   limite.setUTCDate(limite.getUTCDate() + diasAviso);
   const planos = await prisma.pmoc.findMany({

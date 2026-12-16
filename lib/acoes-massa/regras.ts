@@ -1,4 +1,6 @@
 import type { StatusContrato } from "@prisma/client";
+import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
+import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadastro-server";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { prisma } from "@/lib/prisma";
@@ -12,6 +14,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { REGRAS, type Registro } from "@/lib/cadastros/especificos";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { ENCERRADAS, ROTULO_SITUACAO, type SituacaoAdmissao } from "@/lib/admissao/admissao";
 
 /**
  * Regras de inativar/reativar POR REGISTRO — a mesma função atende a ação individual (rotas
@@ -82,6 +85,8 @@ export async function definirAtivoEquipamento(id: string, ativo: boolean, ctx: C
   if (!e) return NAO_ENCONTRADO;
   if (e.ativo === ativo) return ok(ativo ? "Já estava ativo" : "Já estava inativo");
   await prisma.equipamento.update({ where: { id }, data: { ativo } });
+  // Histórico do cadastro do equipamento (Inativar e Reativar, também em massa): Situação de → para
+  await registrarAlteracaoEquipamento(id, ativo ? "REATIVADO" : "INATIVADO", ctx, { ativo: e.ativo }, { ativo });
   if (ativo) return ok();
   // PMOC B-1: o inativado sai sozinho das OS futuras (não iniciadas) dos planos; o plano registra o aviso
   const retirada = await retirarEquipamentoDasFuturas(id, {
@@ -136,6 +141,8 @@ export async function definirAtivoCliente(id: string, ativo: boolean, ctx: Conte
   if (!c) return NAO_ENCONTRADO;
   if (c.ativo === ativo) return ok(ativo ? "Já estava ativo" : "Já estava inativo");
   await prisma.cliente.update({ where: { id }, data: { ativo } });
+  // Histórico do cadastro (como no Field): arquivar e desarquivar entram com quem fez
+  await registrarAlteracaoClienteFora(id, ativo ? "DESARQUIVADO" : "ARQUIVADO", ctx, { ativo: c.ativo }, { ativo });
   return ok();
 }
 
@@ -191,6 +198,11 @@ export async function mudarStatusContrato(id: string, novo: StatusContrato, ctx:
   // parou/voltou recalcula (as mensalidades dali em diante param de gerar). Nunca derruba a troca de status.
   const { comissoesDoContratoNoStatus } = await import("@/lib/comissoes/contrato-server");
   await comissoesDoContratoNoStatus(ctx.empresaId, id, c.status, novo);
+  // Retorno programado: o cliente passou a ter contrato ativo, os retornos em aberto dele encerram (nunca derruba)
+  if (novo === "ATIVO") {
+    const { encerrarRetornosPorContrato } = await import("@/lib/retornos/servidor");
+    await encerrarRetornosPorContrato(ctx.empresaId, id);
+  }
   return ok(undefined, { historico });
 }
 
@@ -250,11 +262,22 @@ export async function inativarColaborador(id: string, ctx: ContextoItem): Promis
   return ok();
 }
 
+/** EQ-02: o texto do bloqueio de reativar quem tem admissão digital aberta (a situação entre parênteses) */
+export const msgAdmissaoAberta = (situacao: string) =>
+  `Tem admissão digital aberta (${ROTULO_SITUACAO[situacao as SituacaoAdmissao] ?? situacao}): conclua ou cancele pela Admissão.`;
+
 export async function reativarColaborador(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
   const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { ativo: true } });
   if (!t) return NAO_ENCONTRADO;
   if (t.ativo) return ok("Já estava ativo");
-  await prisma.tecnico.update({ where: { id }, data: { ativo: true, statusColaborador: "ATIVO" } });
+  // EQ-02: a admissão digital cria o colaborador inativo e só "Admitir" o ativa; reativar por fora deixaria
+  // a admissão aberta. Vale para o botão, o status do formulário e a ação em massa (todos passam por aqui).
+  const aberta = await prisma.admissao.findFirst({
+    where: { empresaId: ctx.empresaId, colaboradorId: id, situacao: { notIn: [...ENCERRADAS] } }, select: { situacao: true },
+  });
+  if (aberta) return falha("bloqueado", msgAdmissaoAberta(aberta.situacao));
+  // Reativar um demitido é readmitir: a demissão sai (data e motivo), como no Field
+  await prisma.tecnico.update({ where: { id }, data: { ativo: true, statusColaborador: "ATIVO", dataDemissao: null, motivoDemissao: null } });
   return ok();
 }
 

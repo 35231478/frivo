@@ -147,7 +147,7 @@ describe.skipIf(!URL_PG)("Cadastro de equipamento em campo (PostgreSQL real)", (
     expect(eq.qrcode.codigo).toBe("QR-10000");
     const vinculo = await prisma.atividadeEquipamento.findFirst({ where: { atividadeId: "a1", equipamentoId: id } });
     expect(vinculo).toMatchObject({ id: r.dados.vinculoId, feito: false }); // vinculado; "atendido" só quando ele responder algo
-    expect((await historico()).at(-1)).toBe("Split Hi-Wall — 12.000 BTU/h · QR-10000 (app do técnico)");
+    expect((await historico()).at(-1)).toBe("Split Hi-Wall — 12.000 BTU/h · QR-10000 (app do colaborador)");
   });
 
   it("no mesmo envio, o checklist e a foto do equipamento novo já caem nele (a ordem da fila vale)", async () => {

@@ -115,7 +115,7 @@ describe.skipIf(!URL_PG)("A23 — etiqueta lida depois do cadastro (PostgreSQL r
     expect(r).toMatchObject({ ok: true, status: 200 });
     expect(r.dados).toEqual({ equipamentoId: "eqVazio", destino: "equipamento", preenchidos: ["numeroSerie", "marca", "modelo", "capacidade"], aviso: "Etiqueta lida: nº de série, marca, modelo e capacidade de Sala 201." });
     expect(await eq("eqVazio")).toMatchObject({ numeroSerie: "FIC-0001", marca: "Marca Fictícia", modelo: "MF-12", capacidade: "12000 BTU/h", tipo: "AR_CONDICIONADO_SPLIT" });
-    expect(await historico()).toEqual(["Sala 201: nº de série, marca, modelo e capacidade (FIC-0001, Marca Fictícia, MF-12, 12000 BTU/h), lidos da etiqueta depois do cadastro (app do técnico)."]);
+    expect(await historico()).toEqual(["Sala 201: nº de série, marca, modelo e capacidade (FIC-0001, Marca Fictícia, MF-12, 12000 BTU/h), lidos da etiqueta depois do cadastro (app do colaborador)."]);
   });
 
   it("A24: o que a etiqueta preencheu entra em Alterados em campo (a conferir); com a correção desligada, já mantido", async () => {
@@ -168,7 +168,7 @@ describe.skipIf(!URL_PG)("A23 — etiqueta lida depois do cadastro (PostgreSQL r
     const [r] = await sync([op("a1", "eqVazio", LIDA, "EXTERNA", "externa")]);
     expect(r.dados).toMatchObject({ destino: "externa", preenchidos: ["modelo"], aviso: "Etiqueta lida: modelo da unidade externa de Sala 201." });
     expect(await eq("eqVazio")).toMatchObject({ externaMarca: "Externa Digitada", externaModelo: "MF-12", externaNumeroSerie: null, marca: "", modelo: "" });
-    expect(await historico()).toEqual(["Sala 201: modelo da unidade externa (MF-12), lidos da etiqueta depois do cadastro (app do técnico)."]);
+    expect(await historico()).toEqual(["Sala 201: modelo da unidade externa (MF-12), lidos da etiqueta depois do cadastro (app do colaborador)."]);
   });
 
   it("o equipamento que JÁ É a condensadora: a etiqueta da externa vai para os campos dele; ligado a uma condensadora, nada vai para a externa", async () => {

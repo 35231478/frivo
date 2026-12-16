@@ -3,9 +3,10 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { pode } from "@/lib/permissoes";
 import {
   FUNCOES_TECNICAS, LABELS_FUNCAO, WHERE_SEM_EQUIPE, datasAvisoColaborador, lerFiltrosColaboradores,
-  montarOrderByColaboradores, montarWhereColaboradores, whereAvisoColaborador,
+  montarOrderByColaboradores, montarWhereColaboradores, whereAvisoColaborador, WHERE_STATUS_COLABORADOR,
 } from "@/lib/colaborador-listagem";
 import { ColaboradoresListaClient, type ColaboradorLinha } from "./colaboradores-lista-client";
 import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
@@ -14,8 +15,8 @@ import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 export const metadata: Metadata = { title: "Colaboradores" };
 
 const selectLinha = {
-  id: true, nome: true, tipo: true, telefone: true, email: true, crea: true, ativo: true, statusColaborador: true,
-  especialidades: true, dataAdmissao: true, atualizadoEm: true,
+  id: true, nome: true, tipo: true, telefone: true, email: true, crea: true, ativo: true, statusColaborador: true, dataDemissao: true,
+  especialidades: true, dataAdmissao: true, atualizadoEm: true, cpf: true,
   cargo: { select: { nome: true } },
   equipesMembro: { where: { status: "ATIVA" as const }, select: { id: true, nome: true, cor: true }, orderBy: { nome: "asc" as const } },
   equipesLideradas: { where: { status: "ATIVA" as const }, select: { id: true, nome: true, cor: true } },
@@ -25,6 +26,7 @@ const selectLinha = {
 export default async function ColaboradoresPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const session = await auth();
   const empresaId = session!.user!.empresaId;
+  const verCpf = pode(session!.user!.permissoes, "equipes", "gerenciar", session!.user!.role);
   const f = lerFiltrosColaboradores(await searchParams);
   const { inicioHoje, limite } = datasAvisoColaborador();
 
@@ -35,12 +37,13 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
 
   // 1ª rodada: tudo o que não depende de outra consulta, de uma vez
   // (aviso obrigatório sem notificação, opções dos filtros e os chips)
-  const [semNotif, cargos, equipes, ativos, inativos, tecnicos, semEquipe, ausentes, docVencido, docVencendo] = await Promise.all([
+  const [semNotif, cargos, equipes, ativos, inativos, demitidos, tecnicos, semEquipe, ausentes, docVencido, docVencendo] = await Promise.all([
     colaboradoresSemNotificacao(empresaId),
     prisma.cargo.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.tecnico.count({ where: ativosW }),
-    prisma.tecnico.count({ where: { AND: [escopo, { ativo: false }] } }),
+    prisma.tecnico.count({ where: { AND: [escopo, WHERE_STATUS_COLABORADOR.inativo] } }),
+    prisma.tecnico.count({ where: { AND: [escopo, WHERE_STATUS_COLABORADOR.demitido] } }),
     contar({ tipo: { in: FUNCOES_TECNICAS as any } }),
     contar(WHERE_SEM_EQUIPE),
     contar(whereAvisoColaborador("ausente")),
@@ -81,7 +84,12 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       telefone: c.telefone,
       email: c.email,
       ativo: c.ativo,
-      status: c.ativo ? c.statusColaborador : "INATIVO",
+      status: c.ativo ? c.statusColaborador : c.dataDemissao ? "DEMITIDO" : "INATIVO",
+      demitidoEm: c.dataDemissao ? c.dataDemissao.toISOString() : null,
+      // Colunas opcionais do Field (Colunas › CPF, Admissão, Demissão). O CPF só sai para quem gerencia a equipe,
+      // a mesma regra da ficha (a linha dos outros vem sem ele)
+      cpf: verCpf ? c.cpf || null : null,
+      admitidoEm: c.dataAdmissao ? c.dataAdmissao.toISOString() : null,
       especialidades: c.especialidades,
       // Foto servida sob demanda: a da ficha ou a de perfil do login (lib/colaborador/foto-server)
       foto: fotos.get(c.id) ?? null,
@@ -106,7 +114,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
         cargos: cargos.map((c) => ({ value: c.id, label: c.nome })),
         equipes: equipes.map((e) => ({ value: e.id, label: e.nome })),
       }}
-      resumo={{ ativos, inativos, tecnicos, semEquipe, ausentes, docVencido, docVencendo, semNotificacoes }}
+      resumo={{ ativos, inativos, demitidos, tecnicos, semEquipe, ausentes, docVencido, docVencendo, semNotificacoes }}
     />
     <BarraAcoesMassa />
     </SelecaoMassaProvider>

@@ -98,8 +98,8 @@ describe("lançar movimento", () => {
     expect(txt($("[data-lancamento-feito]"))).toContain("Lançar outro");
   });
 
-  it("ajuste e inventário dizem o que foram no toast", async () => {
-    for (const [botao, esperado] of [["Ajuste", "Ajuste lançado"], ["Inventário", "Inventário lançado"]] as const) {
+  it("ajuste diz o que foi no toast (ES-5: o Inventário virou o Ajuste)", async () => {
+    for (const [botao, esperado] of [["Ajuste", "Ajuste lançado"]] as const) {
       await abrir();
       await clicar($$("button[role='tab']").find((b) => b.textContent === botao));
       await digitar($("input[name='valor']"), "7");

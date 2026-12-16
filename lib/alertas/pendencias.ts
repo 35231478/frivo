@@ -19,7 +19,12 @@ import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { ROTULO_MATERIAIS_A_CONFERIR, URL_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
+import { urlConferirOs } from "@/lib/os/painel-conferir";
+import { ROTULO_OS_A_FATURAR, URL_OS_A_FATURAR, urlDaOsAFaturar } from "@/lib/os/a-faturar";
 import { ROTULO_PENDENCIA_AVISO_CHEGADA } from "@/lib/os/aviso-chegada";
+import { DIAS_AVISO_CERTIFICADO } from "@/lib/nfse/regras";
+import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
+import { ROTULO_PENDENCIA_RETORNO, urlConfirmarRetorno } from "@/lib/retornos/regras";
 
 /** R5: a lista das OS com orçamento a fazer (o filtro da lista de OS) */
 export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FAZER}&periodo=todos`;
@@ -27,7 +32,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -39,6 +44,8 @@ export interface DadosPendencias {
   visitasNaoConcluidas?: number; naoConcluidaOsId?: string | null;
   comentariosCampo: number; comentarioCampoOsId: string | null;
   pmocsVencendo: number;
+  /** Varredura operacional, PR 6: veículos com documento ou despesa vencida ou vencendo (e o veículo, quando é um só) */
+  documentosVencendo?: number; documentoVencendoVeiculoId?: string | null;
   /** PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido, e o mais urgente de cada (o local e o cliente) */
   laudosVencendo?: number; laudosVencidos?: number;
   laudoVencendo?: AvisoDoLaudo | null; laudoVencido?: AvisoDoLaudo | null;
@@ -57,8 +64,15 @@ export interface DadosPendencias {
   /** Atendimento WhatsApp (PR 5): conversas sem resposta e sem OS além do tempo da empresa (e a mais recente de cada) */
   whatsappSemResposta?: number; whatsappSemRespostaId?: string | null;
   whatsappSemOs?: number; whatsappSemOsId?: string | null;
+  /** Licitações, PR C: data crítica que passou sem concluir e a que chega em até 3 dias (o cartão e o nome da mais urgente) */
+  licitacaoDatasAtrasadas?: number; licitacaoDataAtrasadaId?: string | null; licitacaoDataAtrasada?: AvisoDaDataLicitacao | null;
+  licitacaoDatasProximas?: number; licitacaoDataProximaId?: string | null; licitacaoDataProxima?: AvisoDaDataLicitacao | null;
   /** PC-2: pedidos de compra do portal esperando a conferência */
   pedidosConferir?: number; pedidoConferirOsId?: string | null; pedidoConferirOrcamentoId?: string | null;
+  /** OS a conferir (a fila da conferência; parte 5c: também no sino, fora do número) e a OS, quando é uma só */
+  materiaisAConferir?: number; materialAConferirOsId?: string | null;
+  /** Ficha da OS, parte 5b: a fila A faturar — quantas OS, o valor somado e a OS, quando é uma só (lib/os/a-faturar) */
+  osAFaturar?: number; osAFaturarTotal?: number; osAFaturarOsId?: string | null;
   foraDoNumero?: {
     contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
     /** Colaboradores com aviso obrigatório e sem notificações no celular (um só: a ficha dele) */
@@ -87,17 +101,29 @@ export interface DadosPendencias {
      * (só com o módulo "Documentos da empresa" ligado) */
     documentosVencendo?: number; documentosVencidos?: number;
     documentoVencendo?: AvisoDoDocumento | null; documentoVencido?: AvisoDoDocumento | null;
+    /** Licitações, PR C: cartões abertos com documento que vence antes da sessão (só com os dois módulos ligados) */
+    licitacoesDocumentoAntes?: number; licitacaoDocumentoAntes?: AvisoDaDataLicitacao | null;
     /** OS esperando a conferência dos materiais (a fila; uma só: ela) */
-    materiaisAConferir?: number; materialAConferirOsId?: string | null;
     /** Pedido da sessão App: OS com "Cheguei" que não avisou o cliente e sem "Ciente" (a mais recente) */
     avisosChegada?: number; avisoChegadaOsId?: string | null;
+    /** Boletos A5: dias até o certificado da integração bancária vencer (negativo = venceu; null = sem certificado) */
+    certificadoBancoDias?: number | null;
+    /** Proposta 5.4: contrato ativo com o fim da vigência nos dias de aviso da empresa (um só: ele) */
+    contratosVencendo?: number; contratoVencendoId?: string | null;
+    /** Anotação do Edione: equipamentos com dado alterado em campo, a conferir (um só: ele) */
+    cadastrosAConferir?: number; cadastroAConferirEquipamentoId?: string | null;
+    /** Retorno programado: a manutenção combinada chegando, a confirmar com o cliente (um só: ele) */
+    retornosAConfirmar?: number; retornoAConfirmarId?: string | null;
   };
 }
 
 /** O laudo mais urgente (o mesmo de lib/pmoc-laudos-server › AvisoLaudo, sem depender do servidor) */
-export interface AvisoDoLaudo { clienteId: string; clienteNome: string; unidadeId: string; unidadeNome: string; dias: number }
-/** O toque leva à ficha do cliente, aba Endereços, com os laudos daquele local abertos */
-export const hrefDoLaudo = (a: AvisoDoLaudo | null | undefined) => (a ? `/clientes/${a.clienteId}?aba=enderecos&laudos=${encodeURIComponent(a.unidadeId)}` : "/pmoc");
+export interface AvisoDoLaudo { clienteId: string; clienteNome: string; unidadeId: string; unidadeNome: string; pmocId?: string | null; dias: number }
+/**
+ * O toque leva ao PMOC em vigor do local, onde ficam os laudos dele. "Laudos do ar" saiu da ficha do cliente por
+ * enquanto (anotação de 16/12). Sem o plano, vai à lista do PMOC.
+ */
+export const hrefDoLaudo = (a: AvisoDoLaudo | null | undefined) => (a?.pmocId ? `/pmoc/${encodeURIComponent(a.pmocId)}` : "/pmoc");
 const localDoLaudo = (n: number, a: AvisoDoLaudo | null | undefined) => (n === 1 && a ? `${a.clienteNome} · ${a.unidadeNome}` : null);
 
 /** A ART mais urgente (o mesmo de lib/arts/art-server › AvisoArt, sem depender do servidor) */
@@ -110,6 +136,13 @@ const detalheDaArt = (n: number, a: AvisoDaArt | null | undefined) => (n === 1 &
 export interface AvisoDoDocumento { id: string; nome: string; dias: number }
 export const URL_DOCUMENTOS_EMPRESA = "/documentos-empresa";
 const detalheDoDocumento = (n: number, a: AvisoDoDocumento | null | undefined) => (n === 1 && a ? a.nome : null);
+
+/** A data de licitação mais urgente (o mesmo de lib/licitacoes/datas-servidor › AvisoDaData, sem depender do servidor) */
+export interface AvisoDaDataLicitacao { licitacaoId: string; numero: string; nome: string }
+/** Licitações: um cartão só abre as datas dele; vários, a aba Datas */
+export const URL_DATAS_LICITACOES = "/licitacoes?aba=datas";
+const hrefDaDataLicitacao = (n: number, a: AvisoDaDataLicitacao | null | undefined) => (n === 1 && a ? `/licitacoes?datas=${encodeURIComponent(a.licitacaoId)}` : URL_DATAS_LICITACOES);
+const detalheDaDataLicitacao = (n: number, a: AvisoDaDataLicitacao | null | undefined) => (n === 1 && a ? `${a.numero} · ${a.nome}` : null);
 
 export interface ItemPendencia {
   id: IdPendencia;
@@ -133,6 +166,11 @@ const hrefConversa = (valor: number, id: string | null | undefined) => umOuLista
 /** Um registro só e o id dele: abre o registro; senão, a lista filtrada */
 const umOuLista = (valor: number, id: string | null, registro: (id: string) => string, lista: string) =>
   valor === 1 && id ? registro(id) : lista;
+
+/** Boletos A5: a integração bancária (Configurações) e os dias do certificado ao lado do item */
+const URL_INTEGRACAO_BANCO = "/configuracoes/integracoes/inter";
+const textoDiasCertificado = (n: number | null | undefined) =>
+  n == null ? null : n < 0 ? `há ${-n} ${n === -1 ? "dia" : "dias"}` : n === 0 ? "hoje" : `em ${n} ${n === 1 ? "dia" : "dias"}`;
 
 /** A URL das contas que vencem hoje (o cartão "Vence hoje" com o período "Hoje"; o mesmo de SP_CONTAS_HOJE) */
 export const CONTAS_HOJE = "card=VENCE_HOJE&periodo=hoje";
@@ -188,18 +226,34 @@ export const PENDENCIAS = {
     valor: (d) => d.comentariosCampo, href: (d) => urlConversaEscritorio(d.comentariosCampo === 1 ? d.comentarioCampoOsId : null),
   },
   conferenciaMateriais: {
-    // A conferência dos materiais (a fila, lib/materiais/conferencia-server): uma OS só abre a aba Materiais dela;
-    // várias, a lista de OS no filtro "Materiais a conferir"
+    // A conferência (a fila, lib/materiais/conferencia-server): uma OS só abre o painel Conferir dela (parte 5c);
+    // várias, a lista de OS no filtro "OS a conferir"
     area: "operacao", rotulo: ROTULO_MATERIAIS_A_CONFERIR, tom: "atencao", icone: "estoque", escopo: "conferenciaMateriais",
-    valor: (d) => d.foraDoNumero?.materiaisAConferir ?? 0,
-    href: (d) => umOuLista(d.foraDoNumero?.materiaisAConferir ?? 0, d.foraDoNumero?.materialAConferirOsId ?? null, (id) => `/ordens/${id}?aba=materiais`, URL_MATERIAIS_A_CONFERIR),
+    valor: (d) => d.materiaisAConferir ?? 0,
+    // parte 5c: uma OS só abre com o painel Conferir aberto
+    href: (d) => umOuLista(d.materiaisAConferir ?? 0, d.materialAConferirOsId ?? null, urlConferirOs, URL_MATERIAIS_A_CONFERIR),
+  },
+  cadastrosAConferir: {
+    // Anotação do Edione: o dado do equipamento alterado em campo pelo técnico espera o escritório em Conferir cadastro
+    // (um equipamento só: a conferência só dele; vários: a lista inteira)
+    area: "operacao", rotulo: "Equipamentos com dados alterados em campo", tom: "acento", icone: "equipamento", escopo: "cadastrosAConferir",
+    valor: (d) => d.foraDoNumero?.cadastrosAConferir ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.cadastrosAConferir ?? 0, d.foraDoNumero?.cadastroAConferirEquipamentoId ?? null, (id) => `/equipamentos/conferir?equipamentoId=${id}`, "/equipamentos/conferir"),
+  },
+  retornosAConfirmar: {
+    // Retorno programado: a próxima manutenção combinada entra N dias antes (Configurações › Retorno programado). Abre a
+    // tela de confirmar (um só: já com ele aberto)
+    area: "operacao", rotulo: ROTULO_PENDENCIA_RETORNO, tom: "acento", icone: "retorno", escopo: "retornos",
+    valor: (d) => d.foraDoNumero?.retornosAConfirmar ?? 0,
+    href: (d) => urlConfirmarRetorno(d.foraDoNumero?.retornosAConfirmar === 1 ? d.foraDoNumero?.retornoAConfirmarId : null),
   },
   relatorioSemContato: {
     // Leva 05/12 (R2): OS concluída esperando o envio do relatório e o cliente sem contato marcado para receber. O toque
-    // abre a aba Comunicação do cliente (um só: ele; vários: o primeiro, e o número cai a cada um resolvido)
+    // abre a aba Comunicação do cliente (um só: ele; vários: o primeiro, e o número cai a cada um resolvido). Na EDIÇÃO:
+    // a ficha em consulta não tem a aba Comunicação, e é lá que se marca o contato (varredura 16/12, IN-05)
     area: "operacao", rotulo: "Cliente sem contato para receber relatório", tom: "atencao", icone: "relatorio", escopo: "relatorioSemContato",
     valor: (d) => d.foraDoNumero?.relatoriosSemContato ?? 0,
-    href: (d) => (d.foraDoNumero?.relatorioSemContatoClienteId ? `/clientes/${d.foraDoNumero.relatorioSemContatoClienteId}?aba=comunicacao` : "/clientes"),
+    href: (d) => (d.foraDoNumero?.relatorioSemContatoClienteId ? `/clientes/${d.foraDoNumero.relatorioSemContatoClienteId}/editar?aba=comunicacao` : "/clientes"),
     detalhe: (d) => d.foraDoNumero?.relatorioSemContatoCliente ?? null,
   },
   avisosChegada: {
@@ -213,6 +267,12 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "Colaboradores sem notificações no celular", tom: "atencao", icone: "semNotificacao", escopo: "semNotificacoes",
     valor: (d) => d.foraDoNumero?.semNotificacoes ?? 0,
     href: (d) => umOuLista(d.foraDoNumero?.semNotificacoes ?? 0, d.foraDoNumero?.semNotificacaoTecnicoId ?? null, (id) => `/colaboradores/${id}/editar`, "/colaboradores?aviso=sem_notificacoes"),
+  },
+  documentosVencendo: {
+    // Varredura operacional, PR 6: documento ou despesa do veículo (seguro, IPVA, licenciamento) vencido ou vencendo nos
+    // dias de aviso da empresa (o mesmo número do sino). Um veículo: a ficha dele, aba Documentos; mais: a frota no aviso
+    area: "operacao", rotulo: "Documentos de veículo vencendo", tom: "atencao", icone: "veiculo", escopo: "veiculos",
+    valor: (d) => d.documentosVencendo ?? 0, href: (d) => hrefDocumentosVencendo(d.documentosVencendo, d.documentoVencendoVeiculoId),
   },
   pmocsVencendo: {
     area: "operacao", rotulo: "PMOC perto de expirar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
@@ -232,7 +292,7 @@ export const PENDENCIAS = {
   },
   ocorrenciasComigo: {
     // A34: uma só abre a gaveta dela; mais de uma, o painel Ocorrências
-    area: "operacao", rotulo: "Ocorrências a tratar", tom: "atencao", icone: "impedimento", escopo: "ocorrencias",
+    area: "operacao", rotulo: "Pendências técnicas a tratar", tom: "atencao", icone: "impedimento", escopo: "ocorrencias",
     valor: (d) => d.ocorrenciasComigo ?? 0,
     href: (d) => umOuLista(d.ocorrenciasComigo ?? 0, d.ocorrenciaComigoId ?? null, (id) => `/ocorrencias?id=${id}`, "/ocorrencias"),
   },
@@ -280,6 +340,13 @@ export const PENDENCIAS = {
     valor: (d) => d.orcamentosAFazer ?? 0,
     href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
   },
+  contratosVencendo: {
+    // Proposta 5.4: o fim da vigência chegando (os dias de aviso da empresa). Quem decide o contrato (Contratos › Editar)
+    // renova pelo botão Renovar da ficha. Um só: a ficha; mais: a lista no filtro Vencendo (o mesmo número)
+    area: "comercial", rotulo: "Contratos vencendo", tom: "atencao", icone: "contrato", escopo: "reajustes",
+    valor: (d) => d.foraDoNumero?.contratosVencendo ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.contratosVencendo ?? 0, d.foraDoNumero?.contratoVencendoId ?? null, (id) => `/contratos/${id}`, "/contratos?status=VENCENDO"),
+  },
   documentosEmpresaVencidos: {
     area: "comercial", rotulo: "Documento da empresa vencido", tom: "atrasado", icone: "documento", escopo: "documentosEmpresa",
     valor: (d) => d.foraDoNumero?.documentosVencidos ?? 0, href: () => URL_DOCUMENTOS_EMPRESA,
@@ -289,6 +356,22 @@ export const PENDENCIAS = {
     area: "comercial", rotulo: "Documento da empresa vencendo", tom: "atencao", icone: "documento", escopo: "documentosEmpresa",
     valor: (d) => d.foraDoNumero?.documentosVencendo ?? 0, href: () => URL_DOCUMENTOS_EMPRESA,
     detalhe: (d) => detalheDoDocumento(d.foraDoNumero?.documentosVencendo ?? 0, d.foraDoNumero?.documentoVencendo),
+  },
+  licitacaoDatasAtrasadas: {
+    area: "comercial", rotulo: "Prazo de licitação vencido", tom: "atrasado", icone: "licitacao", escopo: "licitacoes",
+    valor: (d) => d.licitacaoDatasAtrasadas ?? 0, href: (d) => hrefDaDataLicitacao(d.licitacaoDatasAtrasadas ?? 0, d.licitacaoDataAtrasada),
+    detalhe: (d) => detalheDaDataLicitacao(d.licitacaoDatasAtrasadas ?? 0, d.licitacaoDataAtrasada),
+  },
+  licitacaoDatasProximas: {
+    area: "comercial", rotulo: "Prazo de licitação chegando", tom: "atencao", icone: "licitacao", escopo: "licitacoes",
+    valor: (d) => d.licitacaoDatasProximas ?? 0, href: (d) => hrefDaDataLicitacao(d.licitacaoDatasProximas ?? 0, d.licitacaoDataProxima),
+    detalhe: (d) => detalheDaDataLicitacao(d.licitacaoDatasProximas ?? 0, d.licitacaoDataProxima),
+  },
+  licitacoesDocumentoAntes: {
+    area: "comercial", rotulo: "Documento vence antes da sessão", tom: "atencao", icone: "documento", escopo: "licitacoesDocumentos",
+    valor: (d) => d.foraDoNumero?.licitacoesDocumentoAntes ?? 0,
+    href: (d) => hrefDaDataLicitacao(d.foraDoNumero?.licitacoesDocumentoAntes ?? 0, d.foraDoNumero?.licitacaoDocumentoAntes),
+    detalhe: (d) => detalheDaDataLicitacao(d.foraDoNumero?.licitacoesDocumentoAntes ?? 0, d.foraDoNumero?.licitacaoDocumentoAntes),
   },
   pedidosCliente: {
     area: "financeiro", rotulo: "Aguardando pedido do cliente", tom: "atencao", icone: "pedidoCliente", escopo: "pedidosCliente",
@@ -305,11 +388,18 @@ export const PENDENCIAS = {
       : d.pedidoConferirOrcamentoId ? `/orcamentos/${d.pedidoConferirOrcamentoId}`
       : `/ordens?pedido=${FILTRO_CONFERIR_PEDIDO}&periodo=todos`),
   },
+  osAFaturar: {
+    // Ficha da OS, parte 5b: a fila de quem fatura, com o valor (uma OS só: a seção Valores dela; várias: a lista filtrada)
+    area: "financeiro", rotulo: ROTULO_OS_A_FATURAR, tom: "acento", icone: "receber", escopo: "osAFaturar",
+    valor: (d) => d.osAFaturar ?? 0,
+    detalhe: (d) => (d.osAFaturarTotal ? reais(d.osAFaturarTotal) : null),
+    href: (d) => umOuLista(d.osAFaturar ?? 0, d.osAFaturarOsId ?? null, urlDaOsAFaturar, URL_OS_A_FATURAR),
+  },
   materiaisConferir: {
     // PJ4.2 (item 17): o material que o técnico lançou só entra na cobrança depois de conferido (uma OS: ela; mais: a lista filtrada)
     area: "financeiro", rotulo: "Material de campo a conferir", tom: "acento", icone: "estoque", escopo: "materiaisConferir",
     valor: (d) => d.materiaisConferir ?? 0,
-    href: (d) => umOuLista(d.materiaisConferir ?? 0, d.materialConferirOsId ?? null, (id) => `/ordens/${id}?aba=comercial`, `/ordens?material=${FILTRO_MATERIAL_CONFERIR}&periodo=todos`),
+    href: (d) => umOuLista(d.materiaisConferir ?? 0, d.materialConferirOsId ?? null, (id) => `/ordens/${id}?aba=produtos`, `/ordens?material=${FILTRO_MATERIAL_CONFERIR}&periodo=todos`),
   },
   despesasCampo: {
     area: "financeiro", rotulo: "Despesas de campo a aprovar", tom: "atencao", icone: "despesa", escopo: "despesasCampo",
@@ -350,6 +440,17 @@ export const PENDENCIAS = {
   contasPagarHoje: {
     area: "financeiro", rotulo: "Contas a pagar vencendo hoje", tom: "acento", icone: "pagar", escopo: "contasPagarHoje",
     valor: (d) => d.foraDoNumero?.contasPagarHoje ?? 0, href: () => `/financeiro/contas-pagar?${CONTAS_HOJE}`,
+  },
+  certificadoBancoVencido: {
+    // Boletos A5: o certificado da integração bancária venceu (os boletos não saem); o toque abre a integração
+    area: "financeiro", rotulo: "Certificado do banco vencido", tom: "atrasado", icone: "receber", escopo: "certificadoBanco",
+    valor: (d) => ((d.foraDoNumero?.certificadoBancoDias ?? 0) < 0 ? 1 : 0), href: () => URL_INTEGRACAO_BANCO,
+    detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoBancoDias),
+  },
+  certificadoBancoVencendo: {
+    area: "financeiro", rotulo: "Certificado do banco vencendo", tom: "atencao", icone: "receber", escopo: "certificadoBanco",
+    valor: (d) => { const n = d.foraDoNumero?.certificadoBancoDias; return n != null && n >= 0 && n <= DIAS_AVISO_CERTIFICADO ? 1 : 0; },
+    href: () => URL_INTEGRACAO_BANCO, detalhe: (d) => textoDiasCertificado(d.foraDoNumero?.certificadoBancoDias),
   },
   contasReceberHoje: {
     area: "financeiro", rotulo: "Contas a receber vencendo hoje", tom: "acento", icone: "receber", escopo: "contasReceberHoje",

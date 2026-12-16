@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { carregarConfigInter } from "@/lib/inter-api";
+import { adaptadores } from "@/lib/bancos";
 import { conferirBoletosEmAberto } from "@/lib/financeiro/boleto-conferir-server";
 
 /**
@@ -13,7 +13,8 @@ export async function POST() {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
 
-  const { ativo } = await carregarConfigInter(empresaId);
+  let ativo = false;
+  for (const a of adaptadores()) if (await a.ativo(empresaId)) { ativo = true; break; }
   if (!ativo) return NextResponse.json({ erro: "Integração não configurada/ativa." }, { status: 400 });
 
   const r = await conferirBoletosEmAberto(empresaId);

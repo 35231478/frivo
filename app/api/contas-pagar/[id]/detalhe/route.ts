@@ -1,0 +1,21 @@
+import { NextRequest, NextResponse } from "next/server";
+import { exigirPermissao } from "@/lib/permissoes-server";
+import { detalheContaPagar } from "@/lib/financeiro/conta-pagar-detalhe-server";
+import type { Permissoes } from "@/lib/permissoes";
+
+type Params = { params: Promise<{ id: string }> };
+
+/**
+ * "Detalhes da despesa" (PR C): tudo o que o painel do Contas a pagar mostra, numa leitura só. Leitura: a mesma
+ * permissão da lista (Financeiro › visualizar). Os dados de pagamento do reembolso vêm mascarados para quem não pode
+ * vê-los (a mesma regra da página antiga).
+ */
+export async function GET(_: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("financeiro", "visualizar");
+  if (guard.erro) return guard.resposta;
+  const { id } = await params;
+  const u = guard.session.user;
+  const d = await detalheContaPagar(u.empresaId, id, { permissoes: u.permissoes as Permissoes, role: u.role });
+  if (!d) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  return NextResponse.json(d);
+}

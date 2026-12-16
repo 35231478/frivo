@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback } from "react";
 
 import { enderecoDoCep } from "@/lib/cep";
 import { CampoCep } from "@/components/ui/campo-cep";
+import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 
 import { useAutoGeocode } from "@/hooks/use-auto-geocode";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,10 @@ import { MapaEndereco } from "@/components/ui/mapa-endereco";
 import { EnderecoAutocomplete, type EnderecoSelecionado } from "@/components/ui/endereco-autocomplete";
 import { haversine, formatarDistancia } from "@/lib/geo";
 import type { Unidade } from "@prisma/client";
-import { Plus, Pencil, X, Check, Navigation, MapPin, Wind } from "lucide-react";
+import { Plus, Pencil, X, Check, Navigation, MapPin, Wind, Copy, Share2, Map as IconeMapa, Search, UserRound } from "lucide-react";
+import { aplicarConsultaNoLocal, linkMapaDoLocal, textoDoLocal } from "@/lib/clientes/local";
+import { cnpjValido, formatarDocumento } from "@/lib/documento";
+import { toast } from "@/components/ui/avisos";
 import { Modal } from "@/components/ui/modal";
 import { LaudosQualidadeAr } from "@/components/pmoc/laudos-qualidade-ar";
 import { enderecoEmUmaLinha } from "@/lib/clientes/ficha";
@@ -49,13 +53,22 @@ interface UnidadeFormData {
   observacoes: string;
   /** Pedido do cliente nesta unidade; "" = como o cliente */
   exigePedido: string;
+  /** Locais (07/12): CNPJ do local (filial), razão social e fantasia da consulta e o contato responsável */
+  cnpj: string;
+  razaoSocial: string;
+  nomeFantasia: string;
+  contatoResponsavelId: string;
 }
 
 const emptyForm: UnidadeFormData = {
   nome: "", principal: false, logradouro: "", numero: "", complemento: "",
   bairro: "", cidade: "", estado: "", cep: "",
   latitude: null, longitude: null, telefone: "", observacoes: "", exigePedido: "",
+  cnpj: "", razaoSocial: "", nomeFantasia: "", contatoResponsavelId: "",
 };
+
+type UnidadeComLocal = Unidade & { cnpj?: string | null; razaoSocial?: string | null; nomeFantasia?: string | null; contatoResponsavelId?: string | null };
+type ContatoDoLocal = { id: string; nome: string };
 
 interface EnderecoCliente {
   endereco?: string | null;
@@ -87,13 +100,18 @@ interface UnidadesManagerProps {
   /** PJ4.2 (decisão 12): com o "sim", o endereço principal do cliente acompanhou o local Principal */
   onEnderecoClienteAtualizado?: (e: Record<"endereco" | "numero" | "complemento" | "bairro" | "cidade" | "estado" | "cep", string | null>) => void;
   /**
-   * PMOC PR C (C3): os laudos da qualidade do ar de cada local (com PMOC › Visualizar e o módulo ligado). `abrir`: o
+   * PMOC PR C (C3): os laudos da qualidade do ar de cada local (com PMOC › Visualizar e o módulo ligado). Desde 16/12 a
+   * ficha do cliente não passa (anotação do Edione: "Laudos do ar" sai por enquanto; os laudos ficam no PMOC). `abrir`: o
    * local cujos laudos abrem já ao entrar (o toque no aviso do sino).
    */
   laudos?: { podeRegistrar: boolean; podeExcluir: boolean; podeEditar?: boolean; abrir?: string | null } | null;
+  /** Locais (07/12): os contatos ativos do cliente (o responsável pelo local sai daqui) */
+  contatos?: ContatoDoLocal[];
+  /** Locais (07/12): o primeiro local de um cliente com CNPJ recebe a razão social como nome; sem ela, "Principal" */
+  razaoSocialCliente?: string | null;
 }
 
-export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais = [], enderecoCliente, somenteLeitura = false, onLocais, onEnderecoClienteAtualizado, laudos }: UnidadesManagerProps) {
+export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais = [], enderecoCliente, somenteLeitura = false, onLocais, onEnderecoClienteAtualizado, laudos, contatos = [], razaoSocialCliente }: UnidadesManagerProps) {
   // PMOC PR C (C3): o local cujos laudos da qualidade do ar estão abertos
   const [laudosDe, setLaudosDe] = useState<string | null>(laudos?.abrir && unidadesIniciais.some((u) => u.id === laudos.abrir) ? laudos.abrir : null);
   const [unidades, setUnidades] = useState<Unidade[]>(unidadesIniciais);
@@ -135,7 +153,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
     const temPrincipal = unidades.some((u) => u.principal);
     const f: UnidadeFormData = { ...emptyForm, principal: !temPrincipal };
     if (unidades.length === 0 && enderecoCliente) {
-      f.nome = "Principal";
+      f.nome = razaoSocialCliente?.trim() || "Principal";
       f.logradouro = enderecoCliente.endereco ?? "";
       f.numero = enderecoCliente.numero ?? "";
       f.complemento = enderecoCliente.complemento ?? "";
@@ -150,8 +168,9 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
     setErro("");
   }
 
-  function abrirEditar(u: Unidade) {
+  function abrirEditar(u: UnidadeComLocal) {
     setForm({
+      cnpj: u.cnpj ?? "", razaoSocial: u.razaoSocial ?? "", nomeFantasia: u.nomeFantasia ?? "", contatoResponsavelId: u.contatoResponsavelId ?? "",
       nome: u.nome, principal: u.principal,
       logradouro: u.logradouro ?? "", numero: u.numero ?? "",
       complemento: u.complemento ?? "", bairro: u.bairro ?? "",
@@ -164,6 +183,34 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   }
 
   function cancelar() { setEditando(null); setErro(""); }
+
+  // Locais (07/12): a consulta do CNPJ preenche razão social, fantasia e o endereço vazio; o nome dado fica
+  const [consultandoCnpj, setConsultandoCnpj] = useState(false);
+  async function consultarCnpj() {
+    const digitos = form.cnpj.replace(/\D/g, "");
+    if (!cnpjValido(digitos)) { setErro("CNPJ inválido."); return; }
+    setConsultandoCnpj(true); setErro("");
+    try {
+      const res = await fetch(`/api/cnpj/${digitos}`);
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErro(d.erro ?? "Erro ao consultar o CNPJ."); return; }
+      setForm((f) => ({ ...aplicarConsultaNoLocal(f, d), cnpj: formatarDocumento(digitos) }));
+    } catch { setErro("Falha na consulta do CNPJ. Tente novamente."); } finally { setConsultandoCnpj(false); }
+  }
+
+  // Locais (07/12): copiar e compartilhar levam o nome, o endereço numa linha e o link do mapa
+  async function copiarEndereco(u: Unidade) {
+    try { await navigator.clipboard.writeText(textoDoLocal(u)); toast("Endereço copiado."); }
+    catch { toast("Não foi possível copiar o endereço.", "erro"); }
+  }
+  async function compartilharEndereco(u: Unidade) {
+    const texto = textoDoLocal(u);
+    if (typeof navigator.share === "function") {
+      try { await navigator.share({ title: u.nome, text: texto }); } catch { /* compartilhamento cancelado */ }
+      return;
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
+  }
 
   function updateField(field: keyof UnidadeFormData, value: any) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -184,7 +231,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   }
 
   async function salvar() {
-    if (!form.nome.trim()) { setErro("Nome do endereço é obrigatório."); return; }
+    if (!form.nome.trim()) { setErro("Nome do local é obrigatório."); return; }
     setSalvando(true); setErro("");
     const payload = { ...form, clienteId };
     try {
@@ -193,7 +240,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao criar endereço."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao criar o local."); return; }
         const nova = await res.json();
         setUnidades((prev) => [...prev, nova]);
       } else {
@@ -221,7 +268,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ _marcarPrincipal: true }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este endereço o principal."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este local o principal."); return; }
       setUnidades((prev) => prev.map((u) => ({ ...u, principal: u.id === id })));
     } catch { setErro("Erro de conexão."); }
   }
@@ -248,17 +295,43 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-4">
         <div className="flex items-center justify-between">
           <h4 className="text-sm font-semibold text-frivo-800">
-            {editando === "novo" ? "Novo endereço" : "Editar endereço"}
+            {editando === "novo" ? "Novo local" : "Editar local"}
           </h4>
           <button type="button" onClick={cancelar} className="text-ink-muted hover:text-ink"><X className="w-4 h-4" /></button>
         </div>
 
         <FormGrid>
-          <FormField label="Nome do endereço" required>
+          <FormField label="Nome do local" required>
             <Input value={form.nome} onChange={(e) => updateField("nome", e.target.value)} placeholder="Ex: Matriz, Filial, Depósito" />
           </FormField>
           <FormField label="Telefone">
             <Input value={form.telefone} onChange={(e) => updateField("telefone", e.target.value)} placeholder="(00) 0000-0000" />
+          </FormField>
+        </FormGrid>
+
+        <FormGrid>
+          <FormField label="CNPJ do local" dica="Filial com CNPJ próprio. A consulta preenche razão social, fantasia e o endereço vazio.">
+            <div className="flex gap-2">
+              <Input value={form.cnpj} onChange={(e) => updateField("cnpj", e.target.value)} placeholder="00.000.000/0000-00"
+                inputMode="numeric" className="min-w-0 flex-1" data-local-cnpj />
+              <Button type="button" variant="secondary" onClick={consultarCnpj} loading={consultandoCnpj} aria-label="Consultar CNPJ"
+                disabled={form.cnpj.replace(/\D/g, "").length !== 14} className="shrink-0 px-3" data-local-consultar-cnpj>
+                <Search className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Consultar</span>
+              </Button>
+            </div>
+          </FormField>
+          <FormField label="Contato responsável" dica="Um dos contatos do cliente (aba Contatos).">
+            <Select value={form.contatoResponsavelId} onChange={(e) => updateField("contatoResponsavelId", e.target.value)}
+              aria-label="Contato responsável pelo local" data-local-contato>
+              <option value="">Nenhum</option>
+              {contatos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Razão social">
+            <Input value={form.razaoSocial} onChange={(e) => updateField("razaoSocial", e.target.value)} data-local-razao />
+          </FormField>
+          <FormField label="Nome fantasia">
+            <Input value={form.nomeFantasia} onChange={(e) => updateField("nomeFantasia", e.target.value)} data-local-fantasia />
           </FormField>
         </FormGrid>
 
@@ -286,8 +359,9 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
           </FormField>
         </FormGrid>
         <FormGrid cols={3}>
+          {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
           <FormField label="Cidade" className="sm:col-span-2">
-            <Input value={form.cidade} onChange={(e) => updateField("cidade", e.target.value)} />
+            <CampoMunicipio cidade={form.cidade} uf={form.estado} onChange={({ cidade, uf }) => setForm((f) => ({ ...f, cidade, estado: uf }))} />
           </FormField>
           <FormField label="UF">
             <Select value={form.estado} onChange={(e) => updateField("estado", e.target.value)} placeholder="UF">
@@ -298,8 +372,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         <FormField label="Observações">
           <Textarea value={form.observacoes} onChange={(e) => updateField("observacoes", e.target.value)} rows={2} />
         </FormField>
-        <FormField label="Exige pedido do cliente" dica="Uma unidade pode ter a regra dela (ex.: uma filial que paga com o pedido de compra dela). Sem escolher, vale a do cliente.">
-          <Select value={form.exigePedido} onChange={(e) => updateField("exigePedido", e.target.value)} aria-label="Exige pedido do cliente nesta unidade" data-unidade-pedido className="max-w-[300px]">
+        <FormField label="Exige pedido do cliente" dica="Um local pode ter a regra dele (ex.: uma filial que paga com o pedido de compra dela). Sem escolher, vale a do cliente.">
+          <Select value={form.exigePedido} onChange={(e) => updateField("exigePedido", e.target.value)} aria-label="Exige pedido do cliente neste local" data-unidade-pedido className="max-w-[300px]">
             <option value="">{ROTULO_HERDA}</option>
             {MODOS_PEDIDO.map((m) => <option key={m} value={m}>{ROTULO_MODO_PEDIDO[m]}</option>)}
           </Select>
@@ -324,7 +398,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-enderecos>{erro}</div>}
 
       {ordenadas.length === 0 && !editando && (
-        <p className="text-sm text-ink-muted py-2" data-enderecos-vazio>Nenhum local de atendimento cadastrado.</p>
+        <p className="text-sm text-ink-muted py-2" data-enderecos-vazio>Nenhum local cadastrado.</p>
       )}
 
       {/* Leva H: lista enxuta — nome, selo Principal e o endereço numa linha; as ações ao lado (sem sanfona) */}
@@ -334,6 +408,9 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
             if (editando === u.id) return <li key={u.id} className="p-2">{renderFormInline()}</li>;
             const linha = enderecoEmUmaLinha(u);
             const dist = calcDistancia(u);
+            const local = u as UnidadeComLocal;
+            const responsavel = local.contatoResponsavelId ? contatos.find((c) => c.id === local.contatoResponsavelId) : undefined;
+            const mapa = linkMapaDoLocal(u);
             return (
               <li key={u.id} className="flex flex-col sm:flex-row sm:items-center gap-2 px-4 py-3" data-endereco={u.id}>
                 <div className="min-w-0 flex-1">
@@ -344,6 +421,28 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                     {dist && <span className="inline-flex items-center gap-0.5 text-[11px] font-normal text-ink-muted"><Navigation className="w-3 h-3" aria-hidden /> {dist}</span>}
                   </p>
                   <p className={cn("text-sm mt-0.5 sm:pl-6 break-words", linha ? "text-ink-muted" : "text-ink-muted italic")}>{linha || "Sem endereço preenchido"}</p>
+                  {(local.cnpj || responsavel) && (
+                    <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted mt-0.5 sm:pl-6" data-local-detalhe>
+                      {local.cnpj && <span data-local-cnpj-linha>CNPJ {local.cnpj}{local.razaoSocial ? ` · ${local.razaoSocial}` : ""}</span>}
+                      {responsavel && <span className="inline-flex items-center gap-1" data-local-responsavel><UserRound className="w-3 h-3" aria-hidden /> {responsavel.nome}</span>}
+                    </p>
+                  )}
+                  {linha && (
+                    <div className="flex flex-wrap gap-1 mt-1 sm:pl-5" data-local-acoes>
+                      <Button type="button" variant="ghost" onClick={() => copiarEndereco(u)} className="min-h-[36px] text-xs px-2" aria-label="Copiar endereço" data-local-copiar={u.id}>
+                        <Copy className="w-3.5 h-3.5" aria-hidden /> <span>Copiar<span className="hidden sm:inline"> endereço</span></span>
+                      </Button>
+                      <Button type="button" variant="ghost" onClick={() => compartilharEndereco(u)} className="min-h-[36px] text-xs px-2" data-local-compartilhar={u.id}>
+                        <Share2 className="w-3.5 h-3.5" aria-hidden /> Compartilhar
+                      </Button>
+                      {mapa && (
+                        <a href={mapa} target="_blank" rel="noopener noreferrer" aria-label="Abrir no mapa" data-local-mapa={u.id}
+                          className="inline-flex items-center gap-1.5 min-h-[36px] px-2 rounded-lg text-xs font-medium text-ink hover:bg-surface-alt">
+                          <IconeMapa className="w-3.5 h-3.5" aria-hidden /> <span className="hidden sm:inline">Abrir no mapa</span><span className="sm:hidden">Mapa</span>
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
                 {laudos && (
                   <Button type="button" variant="ghost" onClick={() => setLaudosDe(u.id)} className="min-h-[44px] text-sm shrink-0 self-start sm:self-auto" data-laudos-endereco={u.id}>
@@ -361,7 +460,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                           Tornar principal
                         </Button>
                         <InativarRegistro url={`/api/unidades/${u.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
-                          ativo nome={u.nome} entidade="endereço" variante="botao" comMotivo={false}
+                          ativo nome={u.nome} entidade="local" variante="botao" comMotivo={false}
                           className="min-h-[44px] text-sm border-transparent bg-transparent"
                           aoConcluir={() => inativada(u)} />
                       </>
@@ -379,12 +478,12 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       <SecaoInativos itens={inativas} detalhe={(u) => [u.logradouro, u.numero].filter(Boolean).join(", ") || u.cidade}
         acao={(u) => somenteLeitura ? null : (
           <InativarRegistro url={`/api/unidades/${u.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
-            ativo={false} nome={u.nome} entidade="endereço" aoConcluir={(_, dados) => reativada(u, dados)} />
+            ativo={false} nome={u.nome} entidade="local" aoConcluir={(_, dados) => reativada(u, dados)} />
         )} />
 
       {!editando && !somenteLeitura && (
         <Button type="button" variant="secondary" onClick={abrirNova} className="min-h-[44px]" data-novo-endereco>
-          <Plus className="w-4 h-4" /> Novo endereço
+          <Plus className="w-4 h-4" /> Novo local
         </Button>
       )}
 

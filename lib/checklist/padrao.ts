@@ -133,13 +133,16 @@ const C = {
   ventilador: { texto: "Motor do ventilador e hélice (estado, folga e fixação)" },
   gabinete: { texto: "Gabinete e dreno da unidade externa (estado, corrosão e escoamento)" },
   eletrica: { texto: "Conexões elétricas, contatora e capacitor: aperto e estado" },
+  // O texto que rodou em produção (vocabulário do sistema: fluido refrigerante). O B.gas dos outros tipos fica como
+  // está, porque já foi gravado nas empresas pelos SQLs das etapas 1 e 2.
+  fluido: { texto: "Carga de fluido refrigerante e verificação de vazamentos" },
 } satisfies Record<string, ItemChecklistPadrao>;
 
-/** A Condensadora: limpeza, ventilador e hélice, gabinete e dreno, fixação e vibração, elétrica e capacitor, gás,
- * pressões e correntes (medição: número + unidade; sem medição, "Não se aplica"), isolamento e teste. */
+/** A Condensadora: limpeza, ventilador e hélice, gabinete e dreno, fixação e vibração, elétrica e capacitor, fluido
+ * refrigerante, pressões e correntes (medição: número + unidade; sem medição, "Não se aplica"), isolamento e teste. */
 export const TIPO_PADRAO_CONDENSADORA: TipoPadrao = {
   chave: "CONDENSADORA", nome: "Condensadora",
-  itens: comMedicoes([B.condensadora, C.ventilador, C.gabinete, B.fixacao, B.ruido, C.eletrica, B.gas, B.pressao, B.corrente, B.isolamento, B.teste]),
+  itens: comMedicoes([B.condensadora, C.ventilador, C.gabinete, B.fixacao, B.ruido, C.eletrica, C.fluido, B.pressao, B.corrente, B.isolamento, B.teste]),
 };
 
 /**

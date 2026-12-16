@@ -131,6 +131,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "iniciar":
       return x.atividade.status === "AGENDADA" ? { ...x, atividade: { ...x.atividade, status: "EM_ANDAMENTO" } } : x;
 
+    // A 1ª abertura no app (o "Visualizado em" da OS): não muda nada na tela do técnico
+    case "visualizada":
+      return x;
+
     case "concluir": {
       // Item 4 (2ª rodada): o "Acompanhado por" que foi junto vale já (a assinatura do cliente abre com o mesmo nome)
       const acompanhante = acompanhanteNaTela(x.acompanhante, op.dados.acompanhante);

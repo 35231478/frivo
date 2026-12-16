@@ -61,7 +61,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-15T15:00:00.000Z"));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); // o painel do detalhe põe ?conta= no endereço
+  vi.useRealTimers(); document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 const semPerdas = (): Permissoes => { const p = permissoesTotais(); p.financeiro.perdas = false; return p; };
@@ -91,7 +92,7 @@ const base = {
   id: "cr1", numero: "CR-2026-0042", descricao: "Instalação", valor: 1000, dataVencimento: "2026-11-10T00:00:00.000Z",
   status: "ATRASADO", banco: null, clienteId: "c1", clienteNome: "Hospital Santa Luzia", whatsapp: null, email: null,
   interAtivo: true, boletoStatus: null, boletoEmitidoEm: null, boletoVencimento: null, boletoLinhaDigitavel: null, boletoCodigoBarras: null,
-  categoriaId: null, categoria: null, formaPagamento: "PIX", observacao: null, centroCustoId: null, contaBancariaId: null, notas: [], valorRecebido: 0,
+  categoriaId: null, categoria: null, formaPagamento: "PIX", observacao: null, centroCustoId: null, contaBancariaId: null, contaPadraoId: "cbPadrao", notas: [], valorRecebido: 0,
 };
 async function menu(conta: Record<string, unknown> = {}, permissoes?: Permissoes) {
   const { ContaReceberAcoes } = await import("@/components/financeiro/conta-receber-acoes");
@@ -106,10 +107,15 @@ const ids = () => $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute(
 const abrirEditar = async (conta: Record<string, unknown> = {}, permissoes?: Permissoes) => { await menu(conta, permissoes); await clicar(itemMenu("editar")); };
 
 describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
-  it("Marcar como perda vive dentro de Editar (saiu do ⋮): aparece na conta em aberto; some sem permissão, com boleto ou já quitada", async () => {
+  // PR 6: "Marcar como perda" volta ao ⋮, no lugar do Conta Azul (depois de Editar); dentro de Editar continua
+  it("Marcar como perda no ⋮ (depois de Editar) e dentro de Editar: aparece na conta em aberto; some sem permissão, com boleto ou já quitada", async () => {
     await menu({ valorRecebido: 400 });
-    expect(itemMenu("perda")).toBeNull(); // não está mais no menu ⋮
-    expect(ids()).not.toContain("perda");
+    expect(ids().slice(ids().indexOf("editar"), ids().indexOf("editar") + 2)).toEqual(["editar", "perda"]);
+    expect(desabilitado("perda")).toBe(false);
+    await clicar(itemMenu("perda"));
+    expect(txt($('[role="dialog"] h3'))).toMatch(/como perda$/);
+    expect($("[data-voltar-perda]") ?? true).toBeTruthy();
+    await menu({ valorRecebido: 400 });
     await clicar(itemMenu("editar"));
     expect($("[data-marcar-perda-edicao]")).not.toBeNull();
     // Sem a permissão Financeiro › Perdas: a seção de perda não aparece na edição
@@ -123,7 +129,7 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
 
   it("em perda: Editar mostra 'Desmarcar perda' (apagado sem permissão); o ⋮ não tem mais perda nem reverter", async () => {
     await menu({ status: "PERDA", valorRecebido: 400, valorPerda: 600, whatsapp: "11999990000", email: "a@b.com" });
-    expect(ids()).toEqual(["detalhes", "editar", "estornar", "recibo", "cancelar", "excluir"]);
+    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "estornar", "recibo"]); // PR 6: a ordem do Conta Azul, depois os extras
     await clicar(itemMenu("editar"));
     expect(txt($("[data-perda-edicao]"))).toMatch(/Conta em perda · R\$\s?600,00/);
     expect($<HTMLButtonElement>("[data-reverter-perda-edicao]")!.disabled).toBe(false);
@@ -154,14 +160,14 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
     await abrirEditar({ status: "PERDA", valorRecebido: 400, valorPerda: 600 });
     await clicar($("[data-reverter-perda-edicao]"));
     expect($<HTMLInputElement>('[data-modo-reverter="RECUPERAR"]')!.checked).toBe(true);
-    expect($<HTMLInputElement>("[data-valor-recuperado]")!.value).toBe("600");
-    await digitar($("[data-valor-recuperado]"), "600.01");
+    expect($<HTMLInputElement>("[data-valor-recuperado]")!.value).toBe("600,00"); // com a máscara de moeda
+    await digitar($("[data-valor-recuperado]"), "600,01");
     expect(txt($("[data-invalido-recuperacao]"))).toMatch(/^O valor passa do que estava perdido \(R\$\s?600,00\)\.$/);
     expect($<HTMLButtonElement>("[data-confirmar-reverter]")!.disabled).toBe(true);
     await digitar($("[data-valor-recuperado]"), "250");
     expect(txt($("[data-aviso-parcial]"))).toMatch(/^Continuam em aberto R\$\s?350,00\.$/);
     await clicar($("[data-confirmar-reverter]"));
-    expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda/reverter", metodo: "POST", corpo: { modo: "RECUPERAR", motivo: null, valor: 250, data: "2026-11-15", formaPagamento: "PIX" } }]);
+    expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda/reverter", metodo: "POST", corpo: { modo: "RECUPERAR", motivo: null, valor: 250, data: "2026-11-15", formaPagamento: "PIX", contaBancariaId: "cbPadrao" } }]); // pergunta 7: a padrão da empresa vem marcada
 
     chamadas.length = 0;
     await abrirEditar({ status: "PERDA", valorPerda: 1000 });
@@ -253,10 +259,12 @@ describe("lista, gaveta, relatório e alerta", () => {
     expect(txt($("[data-detalhe-perda]"))).toMatch(/^Perda de R\$\s?600,00 em 15\/11\/2026 por Ana — Cliente faliu\s?Já recebido antes: R\$\s?400,00 \(continua recebido\)\.$/);
     expect($("[data-recebimento=rc1]")!.hasAttribute("data-estornado")).toBe(false);
     expect($("[data-recebimento=rc2]")!.hasAttribute("data-estornado")).toBe(true);
-    expect($("[data-recebimento=rc2] p")!.className).toContain("line-through");
-    expect($("[data-recebimento=rc2] > span")!.className).toContain("line-through");
-    expect($("[data-recebimento=rc1] p")!.className).not.toContain("line-through");
-    expect(txt($("[data-recebimento=rc2] [data-estorno-detalhe]"))).toBe("Estornado em 07/11/2026 por Beto — Duplicado");
+    // PR A: a linha do recebimento estornado fica riscada na tabela do painel, com o chip "Estornado" e o porquê
+    expect($("[data-recebimento=rc2]")!.querySelectorAll(".line-through").length).toBeGreaterThan(0);
+    expect($("[data-recebimento=rc1]")!.querySelector(".line-through")).toBeNull();
+    expect(txt($("[data-recebimento=rc2] [data-situacao-movimento]"))).toBe("Estornado");
+    expect(txt($("[data-recebimento=rc2] [data-detalhe-situacao]"))).toBe("em 07/11/2026 por Beto — Duplicado");
+    expect($("[data-recebimento=rc2] [data-acoes-linha]")).toBeNull();
     expect(txt($("[data-evento=PERDA]"))).toMatch(/^Marcada como perda — Perda de R\$ 600,00/);
   });
 

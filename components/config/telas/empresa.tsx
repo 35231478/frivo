@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ConfiguracoesClient } from "@/components/forms/configuracoes-client";
+import { responsaveisTecnicos } from "@/lib/rt/responsaveis-server";
 
 /** Configurações › Conta › Dados da empresa / Preferências (a mesma tela, um bloco em cada cartão). */
 export async function TelaEmpresa({ parte }: { parte: "empresa" | "preferencias" }) {
@@ -13,13 +14,7 @@ export async function TelaEmpresa({ parte }: { parte: "empresa" | "preferencias"
     config = await prisma.configuracao.create({ data: { empresaId } });
   }
 
-  const tecnicosRt = parte === "empresa"
-    ? await prisma.tecnico.findMany({
-        where: { empresaId, tipo: "RESPONSAVEL_TECNICO" },
-        select: { id: true, nome: true, crea: true, ativo: true },
-        orderBy: { nome: "asc" },
-      })
-    : [];
+  const tecnicosRt = parte === "empresa" ? await responsaveisTecnicos(empresaId) : [];
 
   // Decimal não atravessa para o cliente: vai como número
   return <ConfiguracoesClient empresa={empresa!} config={{ ...config, issAliquota: Number(config.issAliquota) }} parte={parte} tecnicosRt={tecnicosRt} />;

@@ -449,6 +449,16 @@ export class MotorSync {
   baixarRetrato(atividadeId: string): Promise<RetratoAtividade | null> {
     return this.umaSoVez(`retrato ${atividadeId}`, () => this.baixarRetratoAgora(atividadeId));
   }
+  /**
+   * Depois de um envio: a leitura que já estava em curso (a OS aberta logo depois do "Cheguei") saiu ANTES de o servidor
+   * gravar e traz o retrato velho. Juntar-se a ela deixava a tela sem o que acabou de subir até a próxima ida (o aviso
+   * ficava "no aparelho" em vez de "avisado às…"). Espera ela terminar e pede o retrato de novo.
+   */
+  private async baixarRetratoDepoisDoEnvio(atividadeId: string): Promise<RetratoAtividade | null> {
+    const emCurso = this.leiturasEmCurso.get(`retrato ${atividadeId}`);
+    if (emCurso) await emCurso.catch(() => null);
+    return this.baixarRetrato(atividadeId);
+  }
   private async baixarRetratoAgora(atividadeId: string): Promise<RetratoAtividade | null> {
     if (!this.online()) { this.publicar(); return null; }
     const pedidoEm = this.agora();
@@ -675,7 +685,7 @@ export class MotorSync {
     // conversa trazê-la — baixar a conversa aqui a marcaria como lida); a despesa fora de OS baixa "Minhas despesas" e
     // sai da fila o que já subiu antes de a lista ser pedida
     for (const atividadeId of enviadas) {
-      if (atividadeId !== SEM_OS) { await this.baixarRetrato(atividadeId); continue; }
+      if (atividadeId !== SEM_OS) { await this.baixarRetratoDepoisDoEnvio(atividadeId); continue; }
       const pedidoEm = this.agora();
       if (semOs.has("comentario")) await this.banco.limparEnviadas(SEM_OS, pedidoEm, "comentario");
       // A13: o registro do primeiro acesso confirmado sai da fila (o aparelho guarda o "feito" à parte)

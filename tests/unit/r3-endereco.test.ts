@@ -6,7 +6,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizarTexto, padronizarEndereco, padronizarNome, SIGLAS_ENDERECO } from "@/lib/texto/normalizar";
 import { caixaEndereco } from "@/lib/texto/zod";
-import { normalizarPorTipo } from "@/lib/texto/limpeza";
 import { clienteSchema, tecnicoSchema, unidadeSchema } from "@/lib/validations";
 
 describe("padronizarEndereco", () => {
@@ -63,7 +62,6 @@ describe("onde a regra vale", () => {
     expect(normalizarTexto("SENADOR CANEDO", "cidade")).toBe("Senador Canedo");
     expect(padronizarNome("C.E. DOM PEDRO")).toBe("C.E. Dom Pedro");
     expect(padronizarNome("c.e. jardim")).toBe("C.E. Jardim");
-    expect(normalizarPorTipo("Rua JM 24", "endereco")).toBe("Rua JM 24");
     expect(caixaEndereco(null)).toBeNull();
   });
 

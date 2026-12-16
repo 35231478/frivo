@@ -278,4 +278,17 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect(r.json.erro).toMatch(/não controla estoque/);
     expect(await prisma.contagemEstoqueItem.count({ where: { contagemId: id, produtoId: "p-fora" } })).toBe(0);
   });
+
+  it("CT-3: a diferença vale pelo custo médio (o da lista do estoque), não pelo último custo de compra", async () => {
+    // Capacitor: 6 un a R$ 20,00 e depois 4 un a R$ 30,00 → médio (6×20 + 4×30) ÷ 10 = R$ 24,00; último = R$ 30,00
+    const { movimentar } = await import("@/lib/estoque/servidor");
+    await movimentar({ empresaId: "e1", produtoId: "p-cap", operacao: "ENTRADA", valor: 4, custoUnitario: 30 });
+    const id = await abrir();
+    await contar(id, [{ produtoId: "p-cap", quantidade: 8 }]);
+    expect((await chamar("estoque/contagens/[id]/concluir", "POST", { id })).status).toBe(200);
+    gestor();
+    const c = (await chamar("estoque/contagens/[id]", "GET", { id }, undefined, "?para=conferir")).json;
+    expect(c.diferencas.map((d: any) => [d.nome, d.diferenca, d.valor])).toEqual([["Capacitor 35uF", -2, -48]]);
+    expect(Number((await prisma.contagemEstoqueItem.findFirst({ where: { contagemId: id, produtoId: "p-cap" } })).custoUnitario)).toBe(24);
+  });
 });

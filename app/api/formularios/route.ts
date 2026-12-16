@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
       ...resto,
       empresaId,
       tipoOsId: tipoOsId || null,
-      campos: campos ? { create: campos.map(({ id: _id, ...c }) => c) } : undefined,
+      campos: campos ? { create: campos.map(({ id: _id, pontos, ...c }) => ({ ...c, ...(pontos ? { pontos } : {}) })) } : undefined,
     },
     include: { campos: { orderBy: { ordem: "asc" } } },
   });

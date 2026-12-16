@@ -189,6 +189,39 @@ describe("Calendário — o cartão da OS é neutro e o status é uma barra à e
     expect($("[data-sigla-tecnico]", c("2026-11-19"))!.getAttribute("title")).toBe("Sem técnico definido");
   });
 
+  it("o arrastar e soltar tem id fixo: a descrição de acessibilidade não muda entre o servidor e o navegador (sem 'hydration mismatch')", async () => {
+    const { CalendarioGrid } = await import("@/components/calendario/calendario-grid");
+    await montar(createElement(CalendarioGrid, { celulas: CELULAS, opcoes: OPCOES, eventosPorDia: { "2026-11-16": [card("n", "2026-11-16")] } } as any));
+    // com o id, o dnd-kit usa ele mesmo; sem id, "DndDescribedBy-N" de um contador que muda entre servidor e navegador
+    const descritos = $$("[aria-roledescription='draggable']").map((e) => e.getAttribute("aria-describedby"));
+    expect(descritos.length).toBeGreaterThan(0);
+    expect(new Set(descritos)).toEqual(new Set(["agenda-dnd"]));
+  });
+
+  it("o responsável com foto aparece com a foto pequena no cartão (sem foto, a sigla cinza); o +N da equipe continua", async () => {
+    const { CalendarioGrid } = await import("@/components/calendario/calendario-grid");
+    await montar(createElement(CalendarioGrid, { celulas: CELULAS, opcoes: OPCOES, eventosPorDia: {
+      "2026-11-16": [card("f", "2026-11-16", { tecnicoAvatar: "/api/tecnicos/t1/avatar?v=1", membros: [{ nome: "Ana Dias", avatar: null }] })],
+      "2026-11-17": [card("s", "2026-11-17")],
+    } } as any));
+    const c = (dia: string) => $$(`[data-dia="${dia}"] [data-cartao-os]`)[0];
+    const comFoto = $("[data-sigla-tecnico]", c("2026-11-16"))!;
+    const img = $("img[data-avatar-foto]", comFoto)!;
+    expect(img.getAttribute("src")).toBe("/api/tecnicos/t1/avatar?v=1");
+    expect(img.getAttribute("style")).toContain("width: 16px");
+    expect(txt(comFoto)).toBe("+1");
+    expect(comFoto.getAttribute("title")).toBe("João Silva, Ana Dias");
+    const semFoto = $("[data-sigla-tecnico]", c("2026-11-17"))!;
+    expect($("img", semFoto)).toBeNull();
+    expect(txt(semFoto)).toBe("JS");
+  });
+
+  it("o filtro Status não oferece Cancelada (a OS cancelada não entra na Agenda)", () => {
+    const painel = fonte("components/calendario/calendario-painel.tsx");
+    expect(painel).toMatch(/LABELS_STATUS_OS\)\.filter\(\(\[value\]\) => value !== "CANCELADA"\)/);
+    expect(fonte("app/(dashboard)/calendario/page.tsx")).toContain('status: { not: "CANCELADA" }');
+  });
+
   it("'Em deslocamento': barra índigo e hora normal; vence o status da OS, perde para a atrasada; no celular o ponto vem logo depois do atrasado; o cartão grande ganha a pílula", async () => {
     const { CalendarioGrid } = await import("@/components/calendario/calendario-grid");
     await montar(createElement(CalendarioGrid, { celulas: CELULAS, opcoes: OPCOES, eventosPorDia: {
@@ -275,7 +308,7 @@ describe("Calendário — botão de atualizar", () => {
     const { AtualizarCalendario } = await import("@/components/calendario/atualizar-calendario");
     await montar(createElement(AtualizarCalendario));
     const b = $<HTMLButtonElement>("[data-atualizar-calendario]")!;
-    expect(b.getAttribute("aria-label")).toBe("Atualizar o calendário");
+    expect(b.getAttribute("aria-label")).toBe("Atualizar a agenda");
     expect(b.disabled).toBe(false);
     await clicar(b);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
@@ -398,7 +431,8 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
 
   it("a página: uma barra só com título, mês e visão; o botão de atualizar; e nada de \"Gerar OS recorrentes\"", () => {
     const f = fonte("app/(dashboard)/calendario/page.tsx");
-    expect(f).toMatch(/<h1 className="page-title[^"]*"[^>]*>Calendário <Dica texto=\{AJUDA\}/);
+    // Vocabulário (docs/vocabulario.md): a tela é a Agenda, como no menu
+    expect(f).toMatch(/<h1 className="page-title[^"]*"[^>]*>Agenda <Dica texto=\{AJUDA\}/);
     expect(f).toMatch(/<AtualizarCalendario \/>/);
     expect(f).not.toMatch(/GerarOsRecorrentes|Gerar OS recorrentes/);
     expect(f).not.toMatch(/space-y-6/); // o título não é mais uma linha separada acima do cartão
@@ -406,7 +440,7 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
     const barra = f.slice(f.indexOf("data-barra-calendario"), f.indexOf("{/* Painel de filtros + grade */}"));
     // As setas agora andam no período da VISÃO (semana a semana na Semana), então o rótulo delas
     // e o do cabeçalho são calculados, não fixos no mês.
-    for (const peca of ["Calendário <Dica", "data-periodo-anterior", "data-periodo-seguinte", "{rotuloVoltar}", "{rotuloAvancar}", "{rotuloPeriodo}", "Hoje", "<AtualizarCalendario />", ">Mês</Link>", ">Semana</Link>"]) expect(barra, peca).toContain(peca);
+    for (const peca of ["Agenda <Dica", "data-periodo-anterior", "data-periodo-seguinte", "{rotuloVoltar}", "{rotuloAvancar}", "{rotuloPeriodo}", "Hoje", "<AtualizarCalendario />", ">Mês</Link>", ">Semana</Link>"]) expect(barra, peca).toContain(peca);
     expect(f).toContain('passoDoPeriodo(view, { ano, mes, dia: diaRef }, -1)');
     expect(f).toContain('passoDoPeriodo(view, { ano, mes, dia: diaRef }, 1)');
     // a semana vazia do fim do mês não ocupa uma linha

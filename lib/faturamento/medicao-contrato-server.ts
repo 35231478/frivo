@@ -11,7 +11,8 @@ import { Prisma, type Cliente, type Contrato } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
-import { descricaoDaCobranca, descricaoItemContrato, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
+import { descricaoDaLinha, itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
+import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/materiais-campo-server";
@@ -19,6 +20,7 @@ import { linhaDoMaterial, materialTemCaminhoProprio } from "@/lib/contratos/mate
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 import { rotuloDaOs } from "@/lib/os/aceite";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
@@ -144,18 +146,30 @@ export async function gerarMedicaoDeContratos(o: {
   // ISS por município: de que contrato é cada linha (a fatura única junta vários; o local de cada um vale para a sua)
   const contratoDaLinha = new Map<number, string>();
 
+  // Contratos (itens, 15/12): cada item do contrato é uma linha (com o serviço dele: NFS-e sem pendência e retenções
+  // do serviço); o desconto do contrato vai para o desconto da medição (a NFS-e rateia pelos itens). Contrato sem item
+  // (de antes do SQL) sai com o item único de sempre ("Contrato N — mensalidade", o valor e o serviço da nota).
+  const itensGravados = await prisma.contratoItem.findMany({
+    where: { contratoId: { in: o.contratos.map((c) => c.id) } }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
+  });
+  let descontoContratos = 0;
   for (const ct of o.contratos) {
-    const valor = valorMensalDe(ct);
-    if (valor <= 0) continue;
-    contratoDaLinha.set(ordem, ct.id);
-    itens.push({
-      tipo: "SERVICO",
-      descricao: descricaoItemContrato(ct, ano, mes),
-      quantidade: 1, valorUnitario: valor, valorTotal: valor,
-      // PR2: o serviço padrão do contrato vai no item (NFS-e sem pendência; retenções do serviço)
-      servicoId: ct.servicoId ?? null,
-      ordem: ordem++,
-    });
+    if (valorMensalDe(ct) <= 0) continue;
+    const linhas = itensDaCobranca({ ...ct, itens: itensGravados.filter((i) => i.contratoId === ct.id) });
+    const totais = totaisDoContrato(linhas, { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null });
+    descontoContratos += totais.desconto;
+    for (const it of linhas) {
+      const subtotal = subtotalDoItem(it);
+      if (subtotal <= 0) continue;
+      contratoDaLinha.set(ordem, ct.id);
+      itens.push({
+        tipo: "SERVICO",
+        descricao: descricaoDaLinha(ct, it.descricao, ano, mes),
+        quantidade: it.quantidade, valorUnitario: it.valorUnitario, valorTotal: subtotal,
+        servicoId: it.servicoId,
+        ordem: ordem++,
+      });
+    }
   }
 
   // D3/D4: contrato CONSOLIDADO traz os serviços avulsos das OS do contrato concluídas no período
@@ -215,12 +229,15 @@ export async function gerarMedicaoDeContratos(o: {
 
   if (itens.length === 0) return { status: "sem-itens" };
 
-  const valorTotal = itens.reduce((acc, it) => acc + it.valorTotal, 0);
+  const valorTotal = Math.round(itens.reduce((acc, it) => acc + it.valorTotal, 0) * 100) / 100;
+  // O valor líquido: os itens − o desconto dos contratos (= a soma das previsões que a medição cobra)
+  const descontoValor = Math.round(Math.min(descontoContratos, valorTotal) * 100) / 100;
+  const valorLiquido = Math.round((valorTotal - descontoValor) * 100) / 100;
   const unico = !faturaUnica && o.contratos.length === 1 ? o.contratos[0] : null;
   const vencimento = vencimentoDosContratos(unico ? [unico] : o.contratos.filter((c) => valorMensalDe(c) > 0), ano, mes, cliente.diaFaturamento);
   // Retenções herdadas dos serviços dos itens — a mesma regra do "Faturar" (sem serviço = sem retenção)
   const linhasRet = itens.map((it) => ({ ...it, contratoId: contratoDaLinha.get(it.ordem) ?? null }));
-  const ret = await retencoesHerdadas(empresaId, { valorTotal, valorLiquido: valorTotal, linhas: linhasRet }, { clienteId: cliente.id, contratoId: o.contratos.length === 1 ? o.contratos[0].id : null });
+  const ret = await retencoesHerdadas(empresaId, { valorTotal, valorLiquido, linhas: linhasRet }, { clienteId: cliente.id, contratoId: o.contratos.length === 1 ? o.contratos[0].id : null });
   const passoUnico = unico ? passoCobranca(unico.periodicidade) : 1;
   const descricao = faturaUnica
     ? `Fatura única ${String(mes).padStart(2, "0")}/${ano}`
@@ -248,7 +265,7 @@ export async function gerarMedicaoDeContratos(o: {
       data: {
         empresaId, clienteId: cliente.id, contratoId: unico?.id ?? null, numero,
         tipo: faturaUnica ? "FATURA_UNICA" : "MENSAL_FIXO", mes, ano, descricao, status: "RASCUNHO",
-        valorTotal, valorLiquido: valorTotal, ...ret.campos, valorRetencoes: ret.total, dataVencimento: vencimento,
+        valorTotal, descontoValor, valorLiquido, ...ret.campos, valorRetencoes: ret.total, dataVencimento: vencimento,
         tokenPublico: crypto.randomUUID(),
         itens: {
           create: itens.map((it) => ({
@@ -276,6 +293,8 @@ export async function gerarMedicaoDeContratos(o: {
             numero: `${ct.numero}/${ano}${String(mes).padStart(2, "0")}`,
             descricao: descricaoDaCobranca({ ...ct, descricaoNFSe: null }, ano, mes),
             valor: valorCt, status: "PREVISTO", dataVencimento: vencimento, categoria: "Contrato", clienteCnpj: cliente.cpfCnpj ?? null,
+            // PR2: a classificação e o pagamento do contrato (sem categoria no contrato, a padrão)
+            ...camposDaCobranca(ct, ct.categoriaId ? null : await categoriaPadraoId(tx, empresaId, "CONTRATO")),
           },
         });
       }

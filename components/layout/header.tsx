@@ -44,7 +44,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   clientes: "Clientes",
   equipamentos: "Equipamentos",
   pmoc: "PMOC",
-  ocorrencias: "Ocorrências",
+  ocorrencias: "Pendências técnicas",
   ordens: "Ordens de serviço",
   contratos: "Contratos",
   "faturamento-contratos": "Faturamento de contratos",
@@ -65,6 +65,8 @@ const ROTULOS_ROTA: Record<string, string> = {
   cargos: "Cargos",
   "checklists-veiculo": "Checklists de veículo",
   "contas-bancarias": "Contas bancárias",
+  "contas-financeiras": "Contas financeiras",
+  historico: "Histórico",
   faturas: "Faturas",
   perfil: "Meu Perfil",
   configuracoes: "Configurações",
@@ -99,13 +101,15 @@ const ROTULOS_ROTA: Record<string, string> = {
   "despesas-campo": "Despesas de campo",
   "contas-receber": "Contas a receber",
   "fluxo-caixa": "Fluxo de caixa",
+  extrato: "Extrato",
   fornecedores: "Fornecedores",
   "centros-custo": "Centros de custo",
-  categorias: "Categorias",
+  categorias: "Categorias financeiras",
   compras: "Compras",
   pedidos: "Pedidos",
   orcamentos: "Orçamentos",
   calendario: "Agenda",
+  "linha-do-tempo": "Linha do tempo",
   atividades: "Atividades",
   prazos: "Prazos",
   etapas: "Etapas com prazo",
@@ -117,12 +121,21 @@ const ROTULOS_ROTA: Record<string, string> = {
   "perfis-acesso": "Perfis de acesso",
   usuarios: "Usuários",
   integracoes: "Integrações",
-  inter: "Banco Inter",
+  inter: "Integração bancária",
   "leads-site": "Leads do site",
   "documentos-empresa": "Documentos da empresa",
+  licitacoes: "Licitações",
   qrcodes: "QR Codes",
+  arts: "ARTs",
+  conferir: "Conferir cadastro",
+  cumprimento: "Cumprimento de prazos",
   "qr-code": "QR Code",
   relatorio: "Relatório",
+  relatorios: "Relatórios",
+  dre: "DRE",
+  "visao-de-caixa": "Visão de caixa",
+  inadimplentes: "Análise de inadimplentes",
+  "relacao-contas": "Relação de contas a receber/pagar",
   imprimir: "Imprimir",
   executar: "Executar",
   foto: "Foto",
@@ -154,6 +167,9 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
       (ehIdDeRegistro(seg) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
     itens.push({ label, href: acc, temPagina: temPaginaNoPainel(acc, ehIdDeRegistro) });
   }
+  // Os modelos de checklist da frota moram em /configuracoes, mas são da Frota (o portão pede Veículos, não
+  // Configurações): a trilha começa em Veículos, como o Voltar da página, e não leva a Configurações
+  if (segs[0] === "configuracoes" && segs[1] === "checklists-veiculo") itens[0] = { label: ROTULOS_ROTA.veiculos, href: "/veiculos", temPagina: true };
   return itens;
 }
 
@@ -184,7 +200,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
     if (!alertas || !escopo[escopoDoItem(id)]) return null;
     const i = itemPendencia(id, alertas);
     if (!sempre && i.valor <= 0) return null;
-    return <AlertaItem href={i.href} icone={ICONE_PENDENCIA[i.icone]} cor={COR_TOM[i.tom]} label={i.rotulo} valor={i.valor} {...toque(avisoDoItem(id))} />;
+    return <AlertaItem href={i.href} icone={ICONE_PENDENCIA[i.icone]} cor={COR_TOM[i.tom]} label={i.rotulo} valor={i.valor} detalhe={i.detalhe} {...toque(avisoDoItem(id))} />;
   };
   // O TOQUE num aviso: fecha o sino, marca o aviso como lido (o número cai na hora) e vai para o destino.
   // A marca é gravada no servidor (/api/alertas/lidos, com keepalive: a navegação não a corta).
@@ -238,6 +254,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
   const total = alertas?.total ?? 0;
   // A lista aparece enquanto houver aviso de pé, mesmo já lido (o lido fica apagado)
   const totalGeral = alertas?.totalGeral ?? total;
+  // Parte 5b e 5c: as filas A conferir e A faturar ficam na lista sem entrar no número; com elas, a lista não está vazia
+  const temFila = !!alertas && ((escopo.osAFaturar && (alertas.osAFaturar ?? 0) > 0) || (escopo.conferenciaMateriais && (alertas.materiaisAConferir ?? 0) > 0));
 
   return (
     <header className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 print:hidden">
@@ -310,7 +328,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                 className="flex items-center justify-between px-4 py-2.5 text-sm font-medium text-acento hover:bg-surface-alt border-b border-surface-border transition-colors">
                 Ver pendências de hoje <ChevronRight className="w-4 h-4" aria-hidden />
               </Link>
-              {totalGeral === 0 ? (
+              {totalGeral === 0 && !temFila ? (
                 <p className="text-sm text-ink-muted text-center py-6">Nenhum alerta no momento.</p>
               ) : (
                 <div className="divide-y divide-surface-linha">
@@ -319,6 +337,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {doPainel("orcamentosVencendo")}
                   {doPainel("orcamentosAFazerVencidos")}
                   {doPainel("orcamentosAFazer")}
+                  {doPainel("licitacaoDatasAtrasadas")}
+                  {doPainel("licitacaoDatasProximas")}
                   {/* Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém abriu a OS ainda; a ressalva primeiro */}
                   {podeVer("ordens") && (alertas?.avaliacoesBaixas ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.avaliacaoBaixaOsId)} icone={StarOff} cor="text-atrasado" label="Avaliações baixas do cliente" valor={alertas?.avaliacoesBaixas ?? 0} {...toque("avaliacoesBaixas")} />}
                   {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteRessalvaOsId)} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}
@@ -328,6 +348,9 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e não aceitas" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
                   {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e aguardando a prefeitura" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
                   {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAutorizadaMedicaoId, "emitidas")} icone={FileCheck2} cor="text-ok" label="NFS-e autorizadas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
+                  {/* Partes 5c e 5b: a fila de quem confere e a de quem fatura, com o valor (fora do número vermelho) */}
+                  {doPainel("conferenciaMateriais")}
+                  {doPainel("osAFaturar")}
                   {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
                   {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
                   {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}
@@ -353,7 +376,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {doPainel("estoqueNegativoCampo")}
                   {(alertas?.nfPedidos ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.nfPedidos, alertas?.nfPedidoId, (id) => `/compras/pedidos/${id}`, "/compras/pedidos?periodo=todos")} icone={PackageCheck} cor="text-ok" label="NF chegou nos seus pedidos" valor={alertas?.nfPedidos ?? 0} {...toque("nfPedidos")} />}
                   {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=ATRASADO" icone={AlertTriangle} cor="text-atrasado" label="Etapas com prazo vencidas" valor={alertas?.prazosVencidos ?? 0} {...toque("prazosVencidos")} />}
-                  {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=ATIVO" icone={Clock} cor="text-atencao" label="Etapas vencendo hoje" valor={alertas?.etapasVencendoHoje ?? 0} {...toque("etapasVencendoHoje")} />}
+                  {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=VENCE_HOJE" icone={Clock} cor="text-atencao" label="Etapas vencendo hoje" valor={alertas?.etapasVencendoHoje ?? 0} {...toque("etapasVencendoHoje")} />}
                   {podeVer("compras") && <AlertaItem href="/compras/pedidos?abertos=1" icone={ShoppingCart} cor="text-atencao" label="Compras pendentes" valor={alertas?.pedidosPendentes ?? 0} {...toque("pedidosPendentes")} />}
                   {doPainel("whatsappSemResposta")}
                   {doPainel("whatsappSemOs")}
@@ -363,7 +386,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {/* Prazo de ATENDIMENTO do contrato (comparecer / resolver) — não é o prazo de execução da OS. Só aparece quando há o que ver */}
                   {podeVer("ordens") && (alertas?.atendimentoEstourado ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=estourado&periodo=todos" icone={Headset} cor="text-atrasado" label="Prazo de atendimento estourado" valor={alertas?.atendimentoEstourado ?? 0} {...toque("atendimentoEstourado")} />}
                   {podeVer("ordens") && (alertas?.atendimentoVencendo ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=vencendo&periodo=todos" icone={Headset} cor="text-atencao" label="Prazo de atendimento vencendo" valor={alertas?.atendimentoVencendo ?? 0} {...toque("atendimentoVencendo")} />}
-                  {podeVer("veiculos") && <AlertaItem href="/veiculos/checklist" icone={ClipboardCheck} cor="text-acento" label="Checklists pendentes" valor={alertas?.checklistPendente ?? 0} {...toque("checklistPendente")} />}
+                  {podeVer("veiculos") && <AlertaItem href="/veiculos?aviso=sem_checklist" icone={ClipboardCheck} cor="text-acento" label="Checklists pendentes" valor={alertas?.checklistPendente ?? 0} {...toque("checklistPendente")} />}
                   {podeVer("veiculos") && <AlertaItem href={hrefChecklistsComAlertas(alertas?.checklistsComAlertas, alertas?.checklistAlertaVeiculoId)} icone={AlertTriangle} cor="text-atencao" label="Checklists com alertas" valor={alertas?.checklistsComAlertas ?? 0} {...toque("checklistsComAlertas")} />}
                   {podeVer("veiculos") && (alertas?.checklistNaoVaiUsar ?? 0) > 0 && <AlertaItem href="/veiculos/checklist?aba=diario" icone={ClipboardCheck} cor="text-atencao" label="Não vão usar o veículo hoje" valor={alertas?.checklistNaoVaiUsar ?? 0} {...toque("checklistNaoVaiUsar")} />}
                   {podeVer("veiculos") && <AlertaItem href={hrefDocumentosVencendo(alertas?.documentosVencendo, alertas?.documentoVencendoVeiculoId)} icone={FileWarning} cor="text-atencao" label="Documentos de veículo vencendo" valor={alertas?.documentosVencendo ?? 0} {...toque("documentosVencendo")} />}
@@ -406,7 +429,7 @@ const hrefOs = (id: string | null | undefined) => (id ? `/ordens/${id}` : "/orde
 
 
 function AlertaItem({
-  href, icone: Icone, cor, label, valor, onClick, lido = false,
+  href, icone: Icone, cor, label, valor, onClick, lido = false, detalhe = null,
 }: {
   href: string;
   icone: React.ComponentType<{ className?: string }>;
@@ -416,6 +439,8 @@ function AlertaItem({
   onClick: () => void;
   /** Já tocado hoje: fica na lista, apagado, e fora do número do sino (lib/alertas/lidos) */
   lido?: boolean;
+  /** Uma linha a mais sob o rótulo (parte 5b: o valor da fila A faturar) */
+  detalhe?: string | null;
 }) {
   const forte = valor > 0 && !lido;
   return (
@@ -423,8 +448,8 @@ function AlertaItem({
       title={lido ? "Lido hoje. Volta a contar se chegar um novo ou no dia seguinte, se ainda estiver pendente." : undefined}
       className={`flex items-center justify-between px-4 py-2.5 hover:bg-surface-alt transition-colors ${lido ? "opacity-60" : ""}`}>
       <span className={`flex items-center gap-2.5 text-sm ${lido ? "text-ink-muted" : "text-ink"}`}>
-        <Icone className={`w-4 h-4 ${cor}`} />
-        {label}
+        <Icone className={`w-4 h-4 shrink-0 ${cor}`} />
+        {detalhe ? <span className="min-w-0">{label}<span data-sino-detalhe className="block text-xs text-ink-muted tabular-nums">{detalhe}</span></span> : label}
       </span>
       <span className={forte ? "text-sm font-bold text-ink" : "text-sm text-ink-subtle"}>{valor}</span>
     </Link>

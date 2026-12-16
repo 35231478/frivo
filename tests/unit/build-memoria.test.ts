@@ -23,10 +23,31 @@ describe("heap do next build (scripts/build.mjs)", () => {
     expect(HEAP_COM_TIPOS_MB).toBe(8192);
   });
 
-  it("um --max-old-space-size já no NODE_OPTIONS (painel da Vercel, máquina local) vale; as outras opções ficam", () => {
-    expect(nodeOptionsDoBuild({ VERCEL: "1", NODE_OPTIONS: "--max-old-space-size=3000" })).toBe("--max-old-space-size=3000");
-    expect(nodeOptionsDoBuild({ NODE_OPTIONS: "--max-old-space-size 5000 --trace-warnings" })).toBe("--max-old-space-size 5000 --trace-warnings");
+  it("na Vercel o teto é sempre o do script: o herdado sai, com hífen OU underline (o painel tinha --max_old_space_size=8192)", () => {
+    // 16/12: o painel da Vercel tinha --max_old_space_size=8192; o regex antigo só via o hífen e o NODE_OPTIONS ia com dois tetos
+    expect(nodeOptionsDoBuild({ VERCEL: "1", NODE_OPTIONS: "--max_old_space_size=8192" })).toBe(`--max-old-space-size=${HEAP_VERCEL_MB}`);
+    expect(nodeOptionsDoBuild({ VERCEL: "1", NODE_OPTIONS: "--max-old-space-size=3000" })).toBe(`--max-old-space-size=${HEAP_VERCEL_MB}`);
+    expect(nodeOptionsDoBuild({ VERCEL: "1", NODE_OPTIONS: "--max_old_space_size 8192 --trace-warnings --max-old-space-size=6144" }))
+      .toBe(`--trace-warnings --max-old-space-size=${HEAP_VERCEL_MB}`);
     expect(nodeOptionsDoBuild({ VERCEL: "1", NODE_OPTIONS: " --trace-warnings " })).toBe(`--trace-warnings --max-old-space-size=${HEAP_VERCEL_MB}`);
+    // um valor só: o build worker herda o NODE_OPTIONS e fica com o mesmo teto
+    expect(nodeOptionsDoBuild({ VERCEL: "1", NODE_OPTIONS: "--max_old_space_size=8192" }).match(/max[-_]old[-_]space[-_]size/g)).toHaveLength(1);
+  });
+
+  it("fora da Vercel (CI e máquina local) um teto já no NODE_OPTIONS vale, com hífen ou underline; as outras opções ficam", () => {
+    expect(nodeOptionsDoBuild({ NODE_OPTIONS: "--max-old-space-size 5000 --trace-warnings" })).toBe("--max-old-space-size 5000 --trace-warnings");
+    expect(nodeOptionsDoBuild({ NODE_OPTIONS: "--max_old_space_size=5000" })).toBe("--max_old_space_size=5000");
+    expect(nodeOptionsDoBuild({ NODE_OPTIONS: "--trace-warnings" })).toBe(`--trace-warnings --max-old-space-size=${HEAP_COM_TIPOS_MB}`);
+  });
+
+  it("cache do webpack desligado só no build de produção da Vercel (lá o build é sempre do zero na conta da memória)", async () => {
+    const { semCacheDoWebpack } = await import("../../next.config");
+    expect(semCacheDoWebpack({ VERCEL: "1" }, false)).toBe(true);
+    expect(semCacheDoWebpack({ VERCEL: "1" }, true)).toBe(false); // next dev
+    expect(semCacheDoWebpack({}, false)).toBe(false); // CI e local
+    expect(semCacheDoWebpack({ VERCEL: "" }, false)).toBe(false);
+    expect(ler("next.config.ts")).toMatch(/if \(semCacheDoWebpack\(process\.env, dev\)\) config\.cache = false;/);
+    vi.resetModules(); // o next.config é lido de novo nos testes abaixo, com o VERCEL de cada um
   });
 
   it("o npm run build passa pelo script (a Vercel roda o npm run build) e o CI não fixa outro heap por fora", () => {
@@ -68,5 +89,11 @@ describe("next.config: tipos e lint no next build", () => {
     const tc = JSON.parse(ler("package.json")).scripts.typecheck as string;
     expect(tc).toMatch(/(^|\/)tsc --noEmit$/);
     expect(tc).toMatch(/--max-old-space-size=10240/);
+  });
+
+  it("o Postgres dos testes vem do espelho público da AWS, não do Docker Hub (429 por limite anônimo derrubava os shards)", () => {
+    const imagens = [...ler(".github/workflows/ci.yml").matchAll(/^\s*image:\s*(\S+)/gm)].map((m) => m[1]);
+    expect(imagens).toContain("public.ecr.aws/docker/library/postgres:16");
+    for (const img of imagens) expect(img).toMatch(/^public\.ecr\.aws\//);
   });
 });

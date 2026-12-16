@@ -12,15 +12,15 @@ import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
  * Ações da linha de cliente na lista, no padrão das outras listas: ícones discretos na própria linha
  * (cinza; primário ou vermelho ao passar), sem menu de três pontos.
  *
- * Não há tela de detalhes separada: a ficha do cliente é a tela de edição, que abre somente leitura
- * para quem não pode editar. Por isso o ícone é o lápis (com permissão) ou o olho (sem).
+ * A ficha do cliente tem a consulta (/clientes/[id]) e a edição (/clientes/[id]/editar). Quem pode editar vai
+ * direto à edição pelo lápis; quem não pode abre a ficha em consulta pelo olho.
  *
  * O primeiro ícone abre a visualização rápida (gaveta com contatos, locais, OS em aberto e contratos), sem sair da lista.
  *
- * Inativar/Reativar é o botão padrão dos cadastros (InativarRegistro): a mesma confirmação da ficha,
- * com o que continua andando (contratos, OS, cobranças) antes de confirmar.
- * - excluir → "Inativar" (reversível; DELETE /api/clientes/[id] só marca como inativo);
- * - editar  → "Reativar" no cliente inativo (PATCH { ativo: true }), a mesma regra da ficha.
+ * Arquivar/Desarquivar (como no Field e na ficha) é o botão padrão dos cadastros (InativarRegistro): a mesma
+ * confirmação da ficha, com o que continua andando (contratos, OS, cobranças) antes de confirmar.
+ * - excluir → "Arquivar" (reversível; DELETE /api/clientes/[id] só marca como inativo; volta pelo filtro Arquivados);
+ * - editar  → "Desarquivar" no cliente arquivado (PATCH { ativo: true }), a mesma regra da ficha.
  * Recusado pelo servidor, a lista fica como está e o motivo aparece no modal.
  */
 export function ClienteAcoes({ id, nome, ativo = true }: { id: string; nome?: string; ativo?: boolean }) {
@@ -38,7 +38,11 @@ export function ClienteAcoes({ id, nome, ativo = true }: { id: string; nome?: st
       <Link href={fichaHref} aria-label={`${podeEditar ? "Editar" : "Ver"} ${alvo}`} title={podeEditar ? "Editar" : "Ver"} className={btn} data-abrir-cliente>
         {podeEditar ? <Pencil className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}
       </Link>
-      <InativarRegistro url={`/api/clientes/${id}`} modulo="clientes" acaoReativar="editar" ativo={ativo} nome={nome ?? ""} entidade="cliente" comMotivo={false} />
+      <InativarRegistro url={`/api/clientes/${id}`} modulo="clientes" acaoReativar="editar" ativo={ativo} nome={nome ?? ""} entidade="cliente" comMotivo={false}
+        rotuloInativar="Arquivar" rotuloReativar="Desarquivar"
+        textoInativar="O cliente sai da lista e volta pelo filtro Arquivados. Nada é apagado: as OS, os contratos e o histórico continuam."
+        textoReativar="O cliente volta para a lista de clientes."
+        avisoConcluido={ativo ? "Cliente arquivado." : "Cliente desarquivado."} />
     </span>
   );
 }

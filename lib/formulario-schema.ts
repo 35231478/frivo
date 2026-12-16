@@ -11,6 +11,8 @@ export const campoFormularioSchema = z.object({
   obrigatorio: z.boolean().default(false),
   ordem: z.number().default(0),
   opcoes: z.any().optional(),
+  /** OS igual ao Field (parte 3): os pontos de cada opção da escolha ({ "Opção": n }); null = sem pontos */
+  pontos: z.record(z.number().int().min(-1000).max(1000)).nullable().optional(),
 });
 
 const tipoOsId = z.preprocess((v) => (v === "" ? null : v), z.string().nullable().optional());

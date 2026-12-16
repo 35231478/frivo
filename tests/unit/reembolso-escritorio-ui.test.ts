@@ -47,6 +47,8 @@ let root: Root | undefined; let caixa: HTMLDivElement | undefined;
 let pedidos: { url: string; metodo: string; corpo: any }[];
 let respostas: Record<string, { status: number; corpo: unknown }>;
 let lista: any[];
+/** As excluídas (filtro "Excluídas"), como a rota devolve */
+let excluidas: any[];
 /** Os números dos cards (FIN-90), como a rota devolve */
 function situacoesDe(l: any[]) {
   const s = (f: (d: any) => boolean) => ({ q: l.filter(f).length, v: l.filter(f).reduce((a, d) => a + d.valor, 0) });
@@ -57,14 +59,14 @@ function situacoesDe(l: any[]) {
 }
 
 beforeEach(() => {
-  pedidos = []; respostas = {}; lista = [];
+  pedidos = []; respostas = {}; lista = []; excluidas = [];
   nav.estado.sp = new URLSearchParams();
   avisos.toast.mockClear?.();
   vi.stubGlobal("fetch", vi.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
     const u = String(entrada); const metodo = init?.method ?? "GET";
     pedidos.push({ url: u, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : undefined });
     const r = respostas[`${metodo} ${u}`]
-      ?? (metodo === "GET" && u.startsWith("/api/despesas-campo?") ? { status: 200, corpo: { despesas: lista, total: lista.length, qtdExcluidas: 0, situacoes: situacoesDe(lista) } } : undefined)
+      ?? (metodo === "GET" && u.startsWith("/api/despesas-campo?") ? { status: 200, corpo: { despesas: lista, total: lista.length, qtdExcluidas: excluidas.length, excluidas, situacoes: situacoesDe(lista) } } : undefined)
       ?? (u === "/api/despesas-campo/categorias" ? { status: 200, corpo: CATS } : undefined)
       ?? (u === "/api/tecnicos" ? { status: 200, corpo: [{ id: "t1", nome: "Ana Lima" }, { id: "t2", nome: "Bruno Reis" }] } : undefined)
       ?? { status: 200, corpo: {} };
@@ -350,6 +352,190 @@ describe("Despesas de campo: a prévia na aprovação e antecipar", () => {
     await clicar("[data-despesa-campo=d5] [data-ver-detalhes]");
     expect($("[data-gaveta-antecipar]")).toBeNull();
     expect(texto($('[data-linha="antecipacao"]'))).toContain(": Urgente");
+  });
+});
+
+/* ───────── Paga pela empresa → conta a pagar JÁ PAGA (decisão do dono do produto, 12/12) ───────── */
+
+describe("Despesas de campo: aprovar a paga pela empresa escolhe a conta ou o cartão que pagou", () => {
+  const CONTAS = [
+    { id: "cbCaixa", nome: "Caixa da loja", tipo: "CAIXINHA" }, { id: "cbBanco", nome: "Inter PJ", tipo: "CORRENTE" },
+    { id: "cbCartao", nome: "Visa final 1234", tipo: "CARTAO_CREDITO" },
+  ];
+  const PREVIA_EMPRESA = { empresa: { dia: "2026-11-28", meio: "CARTAO", contas: CONTAS, sugerida: "cbCartao", centros: [{ id: "cc1", nome: "Campo" }, { id: "cc2", nome: "Obras" }], centroPadrao: "cc1" } };
+  const EMPRESA = (x: Record<string, unknown> = {}) => D({ pagamento: "EMPRESA", meio: "CARTAO", contaQuePagou: null, ...x });
+
+  it("o cartão sugerido já vem marcado; a prévia diz que entra na fatura; manda a conta, a categoria e o centro", async () => {
+    lista = [EMPRESA()];
+    responder("GET /api/despesas-campo/d1/previa", PREVIA_EMPRESA);
+    responder("POST /api/despesas-campo/d1/aprovar", { contaPagarId: "cp30" });
+    await abrirDespesas();
+    await clicar("[data-aprovar]");
+    expect($("[data-previa-reembolso]")).toBeNull();
+    expect(texto($("[data-meio-do-app]"))).toBe("O técnico marcou: pagou com cartão da empresa.");
+    const conta = $<HTMLSelectElement>("[data-conta-que-pagou]")!;
+    expect(conta.value).toBe("cbCartao");
+    expect([...conta.querySelectorAll("optgroup")].map((g) => g.label)).toEqual(["Caixa", "Contas bancárias", "Cartões de crédito"]);
+    expect($<HTMLSelectElement>("[data-centro-custo]")!.value).toBe("cc1");
+    expect(texto($("[data-previa-empresa]"))).toBe("Nasce a conta a pagar já paga no cartão Visa final 1234, em 28/11/2026: entra na fatura do cartão, com o comprovante. O custo da OS-R1 e a conta são o mesmo registro.");
+    await clicar("[data-confirmar-aprovar]");
+    expect(posts("/aprovar")).toEqual([{ url: "/api/despesas-campo/d1/aprovar", metodo: "POST", corpo: { contaBancariaId: "cbCartao", categoriaId: "cfC", centroCustoId: "cc1" } }]);
+    expect(avisos.toast).toHaveBeenCalledWith("Aprovada. A conta a pagar já paga nasceu em Visa final 1234.");
+  });
+
+  it("sem conta sugerida: Aprovar fica desligado até escolher; trocar para o caixa muda a prévia; sem centro vai null", async () => {
+    lista = [EMPRESA({ meio: "DINHEIRO" })];
+    responder("GET /api/despesas-campo/d1/previa", { empresa: { ...PREVIA_EMPRESA.empresa, meio: "DINHEIRO", sugerida: null, centroPadrao: null } });
+    await abrirDespesas();
+    await clicar("[data-aprovar]");
+    const botao = () => $<HTMLButtonElement>("[data-confirmar-aprovar]")!;
+    expect(botao().disabled).toBe(true);
+    expect(texto($("[data-previa-empresa]"))).toMatch(/^Escolha a conta ou o cartão que pagou\./);
+    await escolher("[data-conta-que-pagou]", "cbCaixa");
+    expect(botao().disabled).toBe(false);
+    expect(texto($("[data-previa-empresa]"))).toMatch(/^Nasce a conta a pagar já paga em Caixa da loja, em 28\/11\/2026, com o comprovante\./);
+    await clicar(botao());
+    expect(posts("/aprovar")[0].corpo).toEqual({ contaBancariaId: "cbCaixa", categoriaId: "cfC", centroCustoId: null });
+  });
+
+  it("sem nenhuma conta financeira: diz onde cadastrar e não aprova", async () => {
+    lista = [EMPRESA()];
+    responder("GET /api/despesas-campo/d1/previa", { empresa: { ...PREVIA_EMPRESA.empresa, contas: [], sugerida: null } });
+    await abrirDespesas();
+    await clicar("[data-aprovar]");
+    expect(texto($("[data-sem-contas]"))).toBe("Nenhuma conta financeira ativa. Cadastre o caixa, a conta ou o cartão em Contas financeiras.");
+    expect($("[data-sem-contas] a")!.getAttribute("href")).toBe("/financeiro/contas-financeiras");
+    expect($<HTMLButtonElement>("[data-confirmar-aprovar]")!.disabled).toBe(true);
+  });
+
+  it("a gaveta da aprovada mostra quem pagou (meio e conta) e a conta a pagar já paga, com o link", async () => {
+    lista = [EMPRESA({ id: "d8", status: "APROVADA", decididoPor: "Ana Escritório", decididoEm: "2026-11-28T15:00:00.000Z", contaQuePagou: "Visa final 1234", contaPagar: { id: "cp30", numero: "CP-30", status: "PAGO_TOTAL" } })];
+    await abrirDespesas();
+    // Na linha: a conta já paga, não "Reembolso"
+    expect(texto($("[data-despesa-campo=d8] [data-conta-reembolso]"))).toBe("Conta a pagar: CP-30 · paga em Visa final 1234");
+    await clicar("[data-despesa-campo=d8] [data-ver-detalhes]");
+    expect(texto($('[data-linha="quem-pagou"] dd'))).toBe("Pago pela empresa · cartão da empresa · Visa final 1234");
+    expect(texto($('[data-linha="conta-empresa"] dd'))).toBe("CP-30 · paga em Visa final 1234");
+    expect($('[data-linha="conta-empresa"] a')!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp30");
+  });
+});
+
+describe("Despesas de campo: desaprovar a aprovada estorna a conta gerada (decisão de 12/12, regra 3)", () => {
+  const PAGA = () => D({ pagamento: "EMPRESA", meio: "CARTAO", id: "d8", status: "APROVADA", decididoPor: "Ana Escritório", decididoEm: "2026-11-28T15:00:00.000Z", contaQuePagou: "Visa final 1234", contaPagar: { id: "cp30", numero: "CP-30", status: "PAGO_TOTAL" } });
+  const AVISO = "A conta a pagar nº CP-30 já está paga (R$ 100,00 no cartão Visa final 1234). O pagamento será estornado e sai da fatura do cartão.";
+
+  it("conta já paga: mostra o que acontece e o aviso; só desaprova com o motivo e a confirmação do estorno", async () => {
+    lista = [PAGA()];
+    responder("GET /api/despesas-campo/d8/desaprovar", { impacto: {}, aviso: AVISO, efeito: "A conta a pagar nº CP-30 é cancelada e a despesa volta para \"A aprovar\"." });
+    await abrirDespesas();
+    const botao = $("[data-despesa-campo=d8] [data-desaprovar]");
+    expect(alvo44(botao)).toBe(true);
+    await clicar(botao);
+    expect(texto($("[data-desaprovar-efeito]"))).toBe("A conta a pagar nº CP-30 é cancelada e a despesa volta para \"A aprovar\".");
+    expect(texto($("[data-desaprovar-aviso]"))).toContain(AVISO);
+    const confirmar = () => $<HTMLButtonElement>("[data-confirmar-desaprovar]")!;
+    expect(confirmar().disabled).toBe(true);
+    await digitar("[data-motivo-desaprovar]", "Cupom de outra viagem");
+    expect(confirmar().disabled).toBe(true); // falta confirmar o estorno
+    await clicar("[data-confirmar-estorno]");
+    expect(confirmar().disabled).toBe(false);
+    const antes = pedidos.filter((p) => p.url.startsWith("/api/despesas-campo?")).length;
+    await clicar(confirmar());
+    expect(posts("/desaprovar")).toEqual([{ url: "/api/despesas-campo/d8/desaprovar", metodo: "POST", corpo: { motivo: "Cupom de outra viagem", confirmarEstorno: true } }]);
+    expect(avisos.toast).toHaveBeenCalledWith("Desaprovada. O pagamento foi estornado e a despesa voltou para \"A aprovar\".");
+    expect($("[data-modal-desaprovar]")).toBeNull();
+    expect(pedidos.filter((p) => p.url.startsWith("/api/despesas-campo?")).length).toBeGreaterThan(antes);
+  });
+
+  it("reembolso em aberto: sem aviso, basta o motivo; a gaveta também oferece; o erro do servidor aparece", async () => {
+    lista = [APROVADA()];
+    responder("GET /api/despesas-campo/d3/desaprovar", { impacto: {}, aviso: null, efeito: "A despesa sai da conta a pagar nº CP-9 do reembolso, que fica com a outra despesa (R$ 60,00), e volta para \"A aprovar\"." });
+    responder("POST /api/despesas-campo/d3/desaprovar", { erro: "A despesa mudou enquanto a tela estava aberta. Abra de novo." }, 409);
+    await abrirDespesas();
+    await clicar("[data-despesa-campo=d3] [data-ver-detalhes]");
+    await clicar("[data-gaveta-desaprovar]");
+    expect($("[data-desaprovar-aviso]")).toBeNull();
+    expect(texto($("[data-desaprovar-efeito]"))).toContain("fica com a outra despesa (R$ 60,00)");
+    await digitar("[data-motivo-desaprovar]", "Lançada em dobro");
+    await clicar("[data-confirmar-desaprovar]");
+    expect(posts("/desaprovar").at(-1)!.corpo).toEqual({ motivo: "Lançada em dobro", confirmarEstorno: false });
+    expect(avisos.toast).toHaveBeenCalledWith("A despesa mudou enquanto a tela estava aberta. Abra de novo.", "erro");
+    expect($("[data-modal-desaprovar]")).not.toBeNull();
+  });
+
+  it("sem a conta (falha ao ler): diz o porquê e não deixa desaprovar; quem só vê, nem o botão; a pendente, também não", async () => {
+    lista = [PAGA()];
+    responder("GET /api/despesas-campo/d8/desaprovar", { erro: "Só uma despesa aprovada pode ser desaprovada." }, 409);
+    await abrirDespesas();
+    await clicar("[data-despesa-campo=d8] [data-desaprovar]");
+    expect(texto($("[data-desaprovar-falhou]"))).toBe("Só uma despesa aprovada pode ser desaprovada.");
+    await digitar("[data-motivo-desaprovar]", "Qualquer motivo");
+    expect($<HTMLButtonElement>("[data-confirmar-desaprovar]")!.disabled).toBe(true);
+    act(() => root!.unmount()); root = undefined; caixa?.remove(); document.body.innerHTML = "";
+
+    lista = [PAGA(), D({ id: "d1" })];
+    await abrirDespesas({ podeDecidir: false });
+    expect($$("[data-desaprovar]")).toHaveLength(0);
+    act(() => root!.unmount()); root = undefined; caixa?.remove(); document.body.innerHTML = "";
+
+    await abrirDespesas();
+    expect($("[data-despesa-campo=d1] [data-desaprovar]")).toBeNull();
+    expect($("[data-despesa-campo=d8] [data-desaprovar]")).not.toBeNull();
+  });
+});
+
+describe("Despesas de campo: o escritório exclui a despesa (aprovada: a conta gerada é desfeita)", () => {
+  it("a gaveta oferece Excluir (qualquer situação); a aprovada já paga mostra o aviso e pede a confirmação do estorno", async () => {
+    lista = [APROVADA({ id: "d3", reembolso: REEMB({ status: "PAGO_TOTAL" }) })];
+    responder("GET /api/despesas-campo/d3/excluir", { impacto: {}, aviso: "A conta a pagar nº CP-9 já está paga (R$ 100,00 em Inter PJ). O pagamento será estornado.", efeito: "A conta a pagar nº CP-9 do reembolso é cancelada e a despesa é excluída (sai do custo da OS)." });
+    await abrirDespesas();
+    await clicar("[data-despesa-campo=d3] [data-ver-detalhes]");
+    await clicar("[data-gaveta-excluir]");
+    expect($("[data-modal-excluir]")).not.toBeNull();
+    expect(texto($("[data-excluir-efeito]"))).toBe("A conta a pagar nº CP-9 do reembolso é cancelada e a despesa é excluída (sai do custo da OS).");
+    expect(texto($("[data-excluir-aviso]"))).toContain("já está paga");
+    await digitar("[data-motivo-excluir]", "Lançada na OS errada");
+    const confirmar = () => $<HTMLButtonElement>("[data-confirmar-excluir]")!;
+    expect(confirmar().disabled).toBe(true);
+    await clicar("[data-confirmar-estorno]");
+    expect(texto(confirmar())).toBe("Excluir");
+    await clicar(confirmar());
+    expect(posts("/excluir")).toEqual([{ url: "/api/despesas-campo/d3/excluir", metodo: "POST", corpo: { motivo: "Lançada na OS errada", confirmarEstorno: true } }]);
+    expect(avisos.toast).toHaveBeenCalledWith("Excluída. O pagamento foi estornado e a despesa saiu do custo da OS.");
+    expect($("[data-modal-excluir]")).toBeNull();
+    expect($("[data-gaveta-despesa]")).toBeNull();
+  });
+
+  it("a pendente: Excluir ao lado de Recusar e Aprovar, sem aviso; quem só vê não tem Excluir", async () => {
+    lista = [D({ id: "d1" })];
+    responder("GET /api/despesas-campo/d1/excluir", { impacto: {}, aviso: null, efeito: "A despesa é excluída (sai do custo da OS). Ela não tem conta a pagar ligada." });
+    await abrirDespesas();
+    await clicar("[data-despesa-campo=d1] [data-ver-detalhes]");
+    expect($("[data-gaveta-recusar]")).not.toBeNull();
+    await clicar("[data-gaveta-excluir]");
+    expect($("[data-excluir-aviso]")).toBeNull();
+    await digitar("[data-motivo-excluir]", "Teste");
+    await clicar("[data-confirmar-excluir]");
+    expect(posts("/excluir").at(-1)!.corpo).toEqual({ motivo: "Teste", confirmarEstorno: false });
+    expect(avisos.toast).toHaveBeenCalledWith("Excluída. A despesa saiu do custo da OS.");
+    act(() => root!.unmount()); root = undefined; caixa?.remove(); document.body.innerHTML = "";
+
+    await abrirDespesas({ podeDecidir: false });
+    await clicar("[data-despesa-campo=d1] [data-ver-detalhes]");
+    expect($("[data-gaveta-excluir]")).toBeNull();
+  });
+
+  it("a lista Excluídas diz quem excluiu: o colaborador pelo app, ou o escritório (com o nome)", async () => {
+    excluidas = [
+      { id: "x1", colaborador: "Ana Lima", em: "2026-12-11T15:00:00.000Z", detalhes: "Lançada na OS errada. Era: Pedágio · R$ 9,90", porEscritorio: true, quem: "Marina Duarte" },
+      { id: "x2", colaborador: "Bruno Reis", em: "2026-12-10T15:00:00.000Z", detalhes: "Combustível · R$ 50,00", porEscritorio: false, quem: null },
+    ];
+    nav.estado.sp = new URLSearchParams("situacao=EXCLUIDAS");
+    await abrirDespesas();
+    expect(texto($('[data-filtro-rapido="situacao"]'))).toBe("Excluídas2");
+    expect(texto($("[data-despesa-excluida=x1] [data-excluida-por]"))).toMatch(/^Excluída pelo escritório \(Marina Duarte\) em /);
+    expect(texto($("[data-despesa-excluida=x1]"))).toContain("Lançada na OS errada. Era: Pedágio · R$ 9,90");
+    expect(texto($("[data-despesa-excluida=x2] [data-excluida-por]"))).toMatch(/^Excluída pelo colaborador no app em /);
   });
 });
 

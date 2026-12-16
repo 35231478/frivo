@@ -24,6 +24,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais } from "@/lib/permissoes";
+import { APROVACAO_MANUAL } from "@/lib/orcamentos/aprovado";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_opcao_a_${process.pid}`;
@@ -101,6 +102,8 @@ describe.skipIf(!URL_PG)("Faturamento — Opção A ligada: P2 + P3 (PostgreSQL 
       { id: "e2", nome: "Antes (fluxo antigo)", cnpj: "98765432000110", email: "o@x.com" },
       { id: "e3", nome: "Depois (fluxo novo)", cnpj: "11222333000181", email: "d@x.com" },
     ] });
+    // A Opção A é o faturamento à mão: a geração na aprovação (18d) fica desligada nestas empresas
+    await prisma.configuracao.createMany({ data: ["e1", "e2", "e3"].map((empresaId) => ({ empresaId, ...APROVACAO_MANUAL })) });
     await prisma.usuario.createMany({ data: [
       { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x" },
       { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },
@@ -270,7 +273,7 @@ describe.skipIf(!URL_PG)("Faturamento — Opção A ligada: P2 + P3 (PostgreSQL 
     expect(depois.saldoPrevisto).toBe(antes.saldoPrevisto);
   });
 
-  it("P3: painel e fluxo de caixa mostram o 'a faturar' (linha no card com ⓘ; card, série e lista no fluxo)", async () => {
+  it("P3: o painel mostra o 'a faturar' (linha no card com ⓘ); o fluxo diário (F4) não", async () => {
     logar("e3");
     try {
       const { default: Painel } = await import("@/app/(dashboard)/financeiro/page");
@@ -283,15 +286,12 @@ describe.skipIf(!URL_PG)("Faturamento — Opção A ligada: P2 + P3 (PostgreSQL 
       expect(h).not.toContain("Receber (com a faturar) − Pagar (em aberto)");
       expect(h).not.toContain("Saldo previsto do mês");
 
+      // F4: o fluxo de caixa virou o diário do Conta Azul, só com o que é conta ou dinheiro; o a faturar fica no painel
+      // (pergunta 3 do docs/fluxo-extrato/perguntas.md)
       const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
       const f = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: "11", ano: "2026" }) }));
-      // o valor DO CARD (não o da legenda/lista mais abaixo)
-      const valorCard = f.match(/data-card-fluxo="A faturar \(orçamentos aprovados\)"[\s\S]*?tabular-nums[^>]*>([^<]+)</)![1];
-      expect(valorCard).toMatch(/R\$\s?2\.800,00/);
-      expect(f).toContain('data-serie-a-faturar="2800"');
-      expect(f).toMatch(/data-item-a-faturar="[^"]+"/);
-      // FIN-17: sem OS, a linha não traz o jargão "sem previsão de OS: mês corrente"
-      expect(f.replace(/<[^>]+>/g, " ")).not.toContain("sem previsão de OS");
+      expect(f).not.toContain("A faturar");
+      expect(f).not.toContain("data-item-a-faturar");
     } finally { logar(); }
   });
 });

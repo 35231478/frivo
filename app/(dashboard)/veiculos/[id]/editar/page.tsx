@@ -6,9 +6,12 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/page-header";
+import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { VeiculoForm } from "@/components/forms/veiculo-form";
 import { PedirFotosVeiculo } from "@/components/veiculos/pedir-fotos-veiculo";
+import { temModulo } from "@/lib/modulos/servidor";
+import { contasDaFicha, diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
 
 export const metadata: Metadata = { title: "Editar veículo" };
 
@@ -51,6 +54,13 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
+  // Despesas do veículo (PR 6): os dias de aviso da empresa; o Valor só com o Financeiro; o link da conta, de quem o vê
+  const u = session!.user!;
+  const [diasAviso, geraConta] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro")]);
+  const contasDespesa = geraConta && pode(u.permissoes, "financeiro", "visualizar", u.role)
+    ? await contasDaFicha(empresaId, veiculo.documentos.map((d) => d.contaPagarId))
+    : {};
+
   const initialData = {
     ...veiculo,
     proximaRevisaoData: veiculo.proximaRevisaoData ? veiculo.proximaRevisaoData.toISOString() : null,
@@ -64,6 +74,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
     documentos: veiculo.documentos.map((d) => ({
       tipo: d.tipo, nome: d.nome, arquivoUrl: d.arquivoUrl,
       dataVencimento: d.dataVencimento ? d.dataVencimento.toISOString() : null,
+      valor: d.valor != null ? Number(d.valor) : null, contaPagarId: d.contaPagarId,
     })),
     checklists: veiculo.checklists.map((c) => ({
       id: c.id, status: c.status, criadoEm: c.criadoEm.toISOString(),
@@ -73,6 +84,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
 
   return (
     <div className="max-w-4xl mx-auto">
+      <NomeNaTrilha id={veiculo.id} nome={veiculo.placa} />
       <PageHeader
         title={`Veículo ${veiculo.placa}`} description={[veiculo.marca, veiculo.modelo].filter(Boolean).join(" ")} backHref="/veiculos"
         actions={<InativarRegistro url={`/api/veiculos/${veiculo.id}`} modulo="veiculos" acaoReativar="gerenciar" variante="botao" ativo={veiculo.status !== "INATIVO"} nome={veiculo.placa} entidade="veículo" />}
@@ -83,7 +95,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
         </div>
       )}
       <PedirFotosVeiculo veiculoId={veiculo.id} />
-      <ProtegerSaida><VeiculoForm abaInicial={aba}
+      <ProtegerSaida><VeiculoForm abaInicial={aba} diasAviso={diasAviso} geraConta={geraConta} contasDespesa={contasDespesa}
         key={veiculo.status} initialData={initialData} ocorrencias={ocorrencias}
         somenteLeitura={!pode(session!.user!.permissoes, "veiculos", "gerenciar", session!.user!.role)}
       /></ProtegerSaida>

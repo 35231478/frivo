@@ -1,12 +1,13 @@
 "use client";
 
+import { avisoDaHeranca, comRtEArtDoContrato, type RtEArt } from "@/lib/pmoc-rt-art-do-contrato";
 import { CampoArt } from "@/components/arts/campo-art";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
-  ChevronLeft, Save, Loader2, AlertTriangle, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX,
+  ChevronLeft, Save, Loader2, AlertTriangle, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen,
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
@@ -33,12 +34,14 @@ import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { copiarPmoc } from "@/components/pmoc/pmoc-copiar-botao";
 import { PmocRenovar } from "@/components/pmoc/pmoc-renovar";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
+import { rtPadrao } from "@/lib/rt/registro";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
 import { PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
-import { DESCRICAO_PADRAO_PMOC, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
+import { PmocAmbientes } from "@/components/pmoc/pmoc-ambientes";
+import { DESCRICAO_PADRAO_PMOC, cobertoPeloPlano, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 
@@ -65,13 +68,13 @@ export interface PmocDados {
   contrato?: { id: string; numero: string } | null;
 }
 
-type Aba = "identificacao" | "equipamentos" | "cronograma" | "ocorrencias" | "historico";
+type Aba = "identificacao" | "equipamentos" | "ambientes" | "cronograma" | "ocorrencias" | "historico";
 const ABAS = [
-  ["identificacao", "Identificação", ClipboardList], ["equipamentos", "Equipamentos AVAC", Thermometer], ["cronograma", "Cronograma", CalendarRange],
-  ["ocorrencias", "Ocorrências", AlertOctagon], ["historico", "Histórico", History],
+  ["identificacao", "Identificação", ClipboardList], ["equipamentos", "Equipamentos AVAC", Thermometer], ["ambientes", "Ambientes", DoorOpen],
+  ["cronograma", "Cronograma", CalendarRange], ["ocorrencias", "Ocorrências", AlertOctagon], ["historico", "Histórico", History],
 ] as const;
 // As abas que só existem com o plano salvo
-const SO_SALVO: Aba[] = ["equipamentos", "cronograma", "ocorrencias", "historico"];
+const SO_SALVO: Aba[] = ["equipamentos", "ambientes", "cronograma", "ocorrencias", "historico"];
 /** Os campos do formulário da aba Identificação (o erro deles abre a aba) */
 const CAMPOS_IDENTIFICACAO = new Set(["nome", "clienteId", "unidadeId", "dataInicio", "dataExpiracao", "responsavelTecnicoId", "rtNome", "rtCrea", "artNumero", "artArquivo", "descricao", "executorPadrao", "contratoId"]);
 const RT_MANUAL = "Digitar manualmente";
@@ -193,8 +196,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     // foi inativado depois — continua na lista, marcado, em vez de o campo parecer vazio.
     fetch("/api/tecnicos?tipo=RESPONSAVEL_TECNICO").then((r) => (r.ok ? r.json() : [])).then((l: OpcaoRt[]) => {
       if (!Array.isArray(l)) return;
-      const ativos = l.map((t) => ({ id: t.id, nome: t.nome, crea: t.crea ?? null, ativo: true }));
+      const ativos = l.map((t) => ({ id: t.id, nome: t.nome, crea: t.crea ?? null, formacao: t.formacao ?? null, principal: !!t.principal, ativo: true }));
       setRts((antes) => [...ativos, ...antes.filter((a) => !ativos.some((t) => t.id === a.id)).map((a) => ({ ...a, ativo: false }))]);
+      // Plano novo já vem com o responsável técnico principal da empresa (dá para trocar ou apagar)
+      const principal = novo ? ativos.find((t) => t.id === rtPadrao(ativos)) : undefined;
+      if (principal) setForm((f) => (f.responsavelTecnicoId || f.rtNome ? f : { ...f, responsavelTecnicoId: principal.id, rtNome: principal.nome, rtCrea: principal.crea ?? "" }));
     }).catch(() => {});
   }, []);
   // PMOC B-1: os contratos do cliente (o vínculo é opcional) e quem pode executar as OS
@@ -205,6 +211,33 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       if (Array.isArray(l)) setContratos(l.map((c: { id: string; numero: string; status: string }) => ({ id: c.id, numero: c.numero, status: c.status })));
     }).catch(() => {});
   }, [form.clienteId, temContratos]);
+  // Item 2 (PMOC 12/2026): o plano ligado a um contrato herda o RT e a ART dele (editáveis) — no plano novo que vem do
+  // contrato e ao trocar o contrato. O que o contrato não tem fica como estava.
+  const [heranca, setHeranca] = useState("");
+  const formRef = useRef(form);
+  formRef.current = form;
+  async function herdarDoContrato(contratoId: string) {
+    setHeranca("");
+    if (!contratoId) return;
+    const r = await fetch(`/api/pmocs/rt-art-do-contrato?contratoId=${encodeURIComponent(contratoId)}`).catch(() => null);
+    const c: (RtEArt & { clienteId?: string }) | null = r?.ok ? await r.json().catch(() => null) : null;
+    if (!c) return;
+    // A resposta que chega depois de a pessoa trocar de novo o contrato (ou o cliente) não vale mais
+    if (formRef.current.contratoId !== contratoId) return;
+    const { herdou } = comRtEArtDoContrato(formRef.current, c);
+    setForm((f) => (f.contratoId === contratoId ? comRtEArtDoContrato(f, c).campos : f));
+    if (c.responsavelTecnicoId && c.rtNome) {
+      const rt = { id: c.responsavelTecnicoId, nome: c.rtNome, crea: c.rtCrea, ativo: true };
+      setRts((l) => (l.some((x) => x.id === rt.id) ? l : [...l, rt]));
+    }
+    const numero = contratos.find((x) => x.id === contratoId)?.numero ?? null;
+    setHeranca(avisoDaHeranca(herdou, numero));
+  }
+  // O "Novo plano de manutenção" do contrato: o plano novo já vem com o RT e a ART dele
+  useEffect(() => {
+    if (novo && daObra?.contratoId) void herdarDoContrato(daObra.contratoId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const opcoesExecutor = useOpcoesExecutor(null, !somenteLeitura);
   const executorAtual = inicial?.tecnicoPadrao ? { valor: `t:${inicial.tecnicoPadrao.id}`, nome: inicial.tecnicoPadrao.nome }
     : inicial?.equipePadrao ? { valor: `e:${inicial.equipePadrao.id}`, nome: rotuloEquipe(inicial.equipePadrao.nome) } : null;
@@ -233,6 +266,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const [historicoVersao, setHistoricoVersao] = useState(0);
   // Ocorrências: o número da aba acompanha o que a aba faz, e cada mudança dela entra no histórico
   const [pendentes, setPendentes] = useState(ocorrenciasPendentes ?? 0);
+  // A relação dos ambientes conta só os equipamentos que o plano cobre (ativos e do mesmo cliente), como no documento
+  const equipamentosDosAmbientes = useMemo(
+    () => (pmoc?.equipamentos ?? []).map(({ equipamento: e }) => e).filter((e) => cobertoPeloPlano({ ativo: e.ativo, unidade: e.unidade ?? null }, pmoc!.clienteId)),
+    [pmoc?.equipamentos, pmoc?.clienteId],
+  );
   const equipamentosDoPlano = useMemo(
     () => (pmoc?.equipamentos ?? []).map(({ equipamento: e }) => ({ id: e.id, rotulo: [e.patrimonio, rotuloEquip(e)].filter(Boolean).join(" · ") })),
     [pmoc?.equipamentos],
@@ -344,7 +382,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="botao" ativo={false} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
                 aoConcluir={(ativo) => { setPmoc((p) => (p ? { ...p, ativo } : p)); router.refresh(); }} />
             )}
-            <MenuAcoes rotulo="Mais ações do plano" largura="w-64" dadosGatilho={{ "data-menu-mais": "" }}
+            <MenuAcoes rotulo="Mais ações do plano" largura="min-w-64" dadosGatilho={{ "data-menu-mais": "" }}
               classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
               gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}>
               {(fechar) => (
@@ -475,8 +513,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
           <FormSection title="Responsável técnico e ART">
             {!somenteLeitura && (
-              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} hint="Opcional: copia nome e CREA do cadastro de colaboradores"
-                dica="Escolher aqui preenche o nome e o CREA abaixo, que continuam editáveis só neste plano. Cadastrar ou editar o responsável mexe no cadastro do colaborador, valendo em todo o sistema.">
+              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} hint="Opcional: copia nome e registro da lista de responsáveis técnicos"
+                dica="Plano novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Escolher aqui preenche o nome e o registro abaixo, que continuam editáveis só neste plano: trocar o principal ou editar o cadastro depois não muda o plano já gravado.">
                 <SelectCadastroRapido
                   value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
                   // Sem RT nenhum, o seletor mostra o estado vazio com "Cadastrar agora"; com algum, digitar à mão é uma escolha
@@ -511,7 +549,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
             </FormGrid>
             <FormGrid>
               <FormField label="ART" name="artNumero" hint="Do cadastro de ARTs do cliente">
-                <CampoArt clienteId={form.clienteId || null} artId={form.artId || null} numeroLegado={inicial?.artId ? null : inicial?.artNumero ?? null}
+                <CampoArt clienteId={form.clienteId || null} artId={form.artId || null} numeroLegado={form.artId ? null : form.artNumero || null}
                   podeCadastrar={!somenteLeitura} onChange={(id, numero) => setForm((f) => ({ ...f, artId: id ?? "", artNumero: numero ?? "" }))} />
               </FormField>
               {form.artId ? (
@@ -554,8 +592,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               {/* Loja de Módulos: com Contratos desligado o campo some (o vínculo que o plano já tem fica guardado) */}
               {temContratos && (
                 <FormField label="Contrato do cliente" name="contratoId" valor={form.contratoId}
-                  hint={form.clienteId ? "Opcional. A ficha do contrato mostra este plano." : "Selecione um cliente primeiro."}>
-                  <Select aria-label="Contrato do cliente" value={form.contratoId} onChange={(e) => set("contratoId", e.target.value)} disabled={somenteLeitura || !form.clienteId}>
+                  hint={(form.contratoId && heranca) || (form.clienteId ? "Opcional. A ficha do contrato mostra este plano. O RT e a ART vêm dele." : "Selecione um cliente primeiro.")}>
+                  <Select aria-label="Contrato do cliente" value={form.contratoId} disabled={somenteLeitura || !form.clienteId}
+                    onChange={(e) => { const v = e.target.value; set("contratoId", v); void herdarDoContrato(v); }}>
                     <option value="">Sem contrato</option>
                     {contratos.map((c) => <option key={c.id} value={c.id}>{c.numero}{c.status && c.status !== "ATIVO" ? ` (${c.status.toLowerCase()})` : ""}</option>)}
                   </Select>
@@ -591,6 +630,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
         <EquipamentosPmoc pmoc={pmoc} somenteLeitura={somenteLeitura} onAtualizar={(d) => setPmoc(serializar(d))} onErro={setErro} />
       )}
 
+      {/* ── Ambientes: a relação dos ambientes climatizados (entra no documento) ── */}
+      {aba === "ambientes" && pmoc && (
+        <PmocAmbientes pmocId={pmoc.id} equipamentos={equipamentosDosAmbientes} somenteLeitura={somenteLeitura} />
+      )}
+
       {/* ── Cronograma (Etapa 2): relê ao mudar o status, a validade ou os equipamentos do plano ── */}
       {aba === "cronograma" && pmoc && (
         <PmocCronograma key={`${pmoc.status}-${pmoc.dataExpiracao}-${pmoc.equipamentos.length}`} pmocId={pmoc.id} dataExpiracao={pmoc.dataExpiracao} somenteLeitura={somenteLeitura} />
@@ -618,6 +662,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   pmoc: PmocDados; somenteLeitura: boolean; onAtualizar: (d: any) => void; onErro: (t: string) => void;
 }) {
+  // Cadastrar equipamento pede Equipamentos › Criar (sem ela a página nova volta para a lista)
+  const podeCriarEquipamento = usePermissoes().pode("equipamentos", "criar");
   // O cadastro de equipamento aberto daqui volta para este plano (?de=)
   const caminho = usePathname();
   const [disponiveis, setDisponiveis] = useState<EquipamentoPmoc[] | null>(null);
@@ -755,7 +801,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
           ) : candidatos.length === 0 ? (
             <p className="text-sm text-ink-muted text-center py-6 px-4 flex items-center justify-center gap-2">
               <Info className="w-4 h-4" /> {daUnidade.length === 0 && (disponiveis.length === 0 || !outrasUnidades)
-                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados. <Link href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>
+                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados.{podeCriarEquipamento && <> <Link href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>}</>
                 : "Nenhum outro equipamento disponível."}
             </p>
           ) : (

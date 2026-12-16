@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { FileSignature, Plus } from "lucide-react";
+import { AbrirArt } from "@/components/arts/abrir-art";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { ART_VAZIA, FormArt, type RtOpcao } from "@/components/arts/form-art";
@@ -21,11 +23,13 @@ function rotulo(o: Opcao) {
  * Anotações 01/12 (D): o campo "ART" do contrato, do PMOC e do orçamento — escolhe uma ART do CADASTRO do cliente
  * (um jeito só). O número digitado antes do cadastro aparece como "digitado, sem cadastro" até alguém escolher a ART.
  * "Cadastrar ART" abre o mesmo formulário da tela de ARTs, já com o cliente.
+ * Anotação do Edione (varredura operacional, PR 4): "Abrir a ART" mostra a escolhida na gaveta, sem sair da tela.
  */
 export function CampoArt({ clienteId, artId, numeroLegado, onChange, podeCadastrar = true, id, invalido }: {
   clienteId: string | null | undefined; artId: string | null | undefined; numeroLegado?: string | null;
   onChange: (artId: string | null, numero: string | null) => void; podeCadastrar?: boolean; id?: string; invalido?: boolean;
 }) {
+  const { pode } = usePermissoes();
   const [opcoes, setOpcoes] = useState<Opcao[]>([]);
   const [cadastrando, setCadastrando] = useState(false);
   const [rts, setRts] = useState<RtOpcao[] | null>(null);
@@ -64,7 +68,12 @@ export function CampoArt({ clienteId, artId, numeroLegado, onChange, podeCadastr
               <Plus className="h-3 w-3" /> Cadastrar ART
             </button>
           )}
-          <Link href={`/arts?cliente=${encodeURIComponent(clienteId)}${artId ? `&art=${encodeURIComponent(artId)}` : ""}`} target="_blank" className="text-ink-muted hover:underline">
+          {artId && pode("clientes") && (
+            <AbrirArt artId={artId} onAlterada={() => void carregar()} className="inline-flex items-center gap-1 font-medium text-acento hover:underline" data-abrir-art>
+              <FileSignature className="h-3 w-3" /> Abrir a ART
+            </AbrirArt>
+          )}
+          <Link href={`/arts?cliente=${encodeURIComponent(clienteId)}`} target="_blank" className="text-ink-muted hover:underline">
             Ver as ARTs do cliente
           </Link>
         </div>

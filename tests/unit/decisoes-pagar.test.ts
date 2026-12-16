@@ -6,7 +6,33 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { jurosMultaDoPagamento, motivoNaoEstornarPagamento, textoDoEstorno, ROTULO_JUROS_MULTA } from "@/lib/financeiro/pagamento-pagar";
+import { ajusteDoTotal, conferirEncargosPagamento, jurosMultaDoPagamento, motivoNaoEstornarPagamento, textoDoEstorno, ROTULO_JUROS_MULTA } from "@/lib/financeiro/pagamento-pagar";
+
+describe("PR D: o servidor confere juros, multa e desconto contra o saldo de agora", () => {
+  const ok = (jurosMulta: number, multa: number, desconto: number) => ({ partes: { jurosMulta, multa, desconto } });
+  it("sem desconto: a regra do D11 de sempre (a multa vai junto, como parte de juros e multa)", () => {
+    expect(conferirEncargosPagamento(400, 1000, {})).toEqual(ok(0, 0, 0));
+    expect(conferirEncargosPagamento(1050, 1000, { jurosMulta: 50, multa: 20 })).toEqual(ok(50, 20, 0));
+    expect(conferirEncargosPagamento(1050, 1000, { jurosMulta: 40 })).toMatchObject({ status: 409, erro: expect.stringContaining("O valor passa do saldo") });
+    expect(conferirEncargosPagamento(1000, 1000, { jurosMulta: 20 })).toEqual({ status: 409, erro: "O saldo da conta mudou. Confira o valor e tente de novo." });
+  });
+  it("com desconto: só na quitação (valor − juros e multa + desconto fecha o saldo)", () => {
+    expect(conferirEncargosPagamento(950, 1000, { desconto: 50 })).toEqual(ok(0, 0, 50));
+    expect(conferirEncargosPagamento(962.5, 1000, { jurosMulta: 12.5, multa: 2.5, desconto: 50 })).toEqual(ok(12.5, 2.5, 50));
+    expect(conferirEncargosPagamento(0.5, 0.3, { jurosMulta: 0.3, multa: 0.2, desconto: 0.1 })).toEqual(ok(0.3, 0.2, 0.1));
+    // parcial com desconto, ou o saldo mudou desde que a tela abriu
+    expect(conferirEncargosPagamento(500, 1000, { desconto: 50 })).toMatchObject({ status: 409, erro: expect.stringContaining("Desconto só na quitação") });
+  });
+  it("a multa é parte de juros e multa; nada negativo", () => {
+    expect(conferirEncargosPagamento(1050, 1000, { jurosMulta: 50, multa: 60 })).toMatchObject({ status: 400 });
+    expect(conferirEncargosPagamento(1000, 1000, { desconto: -1 })).toMatchObject({ status: 400 });
+  });
+  it("o total da conta: + juros e multa − desconto; o estorno desfaz o mesmo tanto", () => {
+    expect(ajusteDoTotal({ jurosMulta: 12.5, desconto: 50 })).toBe(-37.5);
+    expect(ajusteDoTotal({ jurosMulta: null, desconto: 0 })).toBe(0);
+    expect(ajusteDoTotal({ jurosMulta: "15.30" })).toBe(15.3);
+  });
+});
 
 describe("D11: juros ou multa do pagamento", () => {
   it("até o saldo: zero (parcial e quitação seguem como antes)", () => {

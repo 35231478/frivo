@@ -68,7 +68,7 @@ export function ResumoCustoMateriais({ materiais, custos, carregando }: { materi
       <span className="flex items-center gap-1">
         <span className="text-ink-muted">Custo dos materiais inclusos:</span>{" "}
         <strong className="tabular-nums" data-custo-inclusos>{carregando && !custos.size ? "…" : formatarMoeda(r.inclusos)}</strong>
-        <Dica rotulo="Custo dos materiais inclusos" texto={`Soma do último custo de compra × quantidade dos materiais “${LABEL_COMPORTAMENTO.INCLUSO_NO_SERVICO}”: o que sai do bolso em cada serviço sem ser cobrado à parte. Serve para ter noção da margem; não altera o preço do serviço.`} />
+        <Dica rotulo="Custo dos materiais inclusos" texto={`Soma do custo médio × quantidade dos materiais “${LABEL_COMPORTAMENTO.INCLUSO_NO_SERVICO}”: o que sai do bolso em cada serviço sem ser cobrado à parte. Serve para ter noção da margem; não altera o preço do serviço.`} />
       </span>
       {aParte > 0 && (
         <span className="text-ink-muted">

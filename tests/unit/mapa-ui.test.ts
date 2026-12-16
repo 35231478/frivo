@@ -91,7 +91,11 @@ describe("Mapa: última posição conhecida de cada técnico", () => {
     const sem = $("[data-sem-localizacao]")!;
     expect(texto(sem.querySelector("[data-total-sem-localizacao]"))).toBe("· 2");
     expect($$("[data-tecnico-sem-posicao]").map((l) => l.getAttribute("data-tecnico-sem-posicao"))).toEqual(["tAna", "tZe"]); // por nome
-    expect(texto(sem)).toContain("Ainda não enviaram posição");
+    // MAP-02: o porquê fica no (i) do título, sem nota fixa no rodapé
+    const dica = sem.querySelector("h2 [data-dica]")!;
+    expect(dica.getAttribute("aria-label")).toBe("Ajuda: Sem localização");
+    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("Ainda não enviaram posição: app fechado, localização bloqueada ou sem acesso ao app.");
+    expect(texto(sem)).not.toContain("Ainda não enviaram posição");
     // quem está sem posição, mas numa OS, mostra a OS
     expect(texto($('[data-tecnico-sem-posicao="tZe"] [data-os-do-tecnico]'))).toBe("No local: OS-0102 · Hospital Santa Luzia");
     expect($('[data-tecnico-sem-posicao="tAna"] [data-os-do-tecnico]')).toBeNull();
@@ -166,9 +170,13 @@ describe("Mapa: última posição conhecida de cada técnico", () => {
     expect($<HTMLAnchorElement>("[data-ir-app-colaborador]")!.getAttribute("href")).toBe("/equipes/app-colaborador");
     expect($("[data-sem-localizacao]")).toBeNull(); // não lista ninguém como "sem localização": não há o que esperar
     expect($("[data-sem-posicoes]")).toBeNull();
+    expect(texto($("[data-aviso-lgpd-mapa]"))).toBe("Localização é dado pessoal: ligue só com o consentimento dos técnicos.");
     act(() => root.unmount()); caixa.remove();
     await abrirMapa(resposta([], false), false);
     expect($("[data-ir-app-colaborador]")).toBeNull();
+    // MAP-02: quem não configura vê que está desligado, sem o aviso de quem liga
+    expect(texto($("[data-rastreio-desligado]"))).toContain("Nenhuma posição é capturada.");
+    expect($("[data-aviso-lgpd-mapa]")).toBeNull();
   });
 });
 

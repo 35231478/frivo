@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fotoDaMensagem } from "@/lib/execucao/comentarios";
-import { respostaDoArquivo } from "@/lib/arquivos/servidor";
+import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { MSG_SEM_CONVERSA } from "@/lib/chat/regras";
 import { guardaEscritorio } from "@/lib/chat/rotas-server";
 import { escritorioVeMensagem } from "@/lib/chat/pessoas-servidor";
@@ -14,6 +14,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { fotoId } = await params;
   const f = await fotoDaMensagem(g.quem.empresaId, fotoId);
   if (!f || !(await escritorioVeMensagem(g.quem, f.comentarioId))) return NextResponse.json({ erro: MSG_SEM_CONVERSA }, { status: 404 });
-  // Com chave, do armazenamento (a permissão já foi conferida acima); sem chave, do banco, como sempre
-  return respostaDoArquivo(g.quem.empresaId, { nome: "foto.jpg", conteudo: f.conteudo, chaveArquivo: f.chaveArquivo, tipo: f.tipo, tamanho: f.tamanho }, true);
+  // Com chave, do armazenamento (a permissão já foi conferida acima); sem chave, do banco, como sempre. A foto de uma
+  // mensagem nunca muda: o navegador guarda (cache privado), e ampliar de novo não relê o banco
+  return respostaDoArquivo(g.quem.empresaId, { nome: "foto.jpg", conteudo: f.conteudo, chaveArquivo: f.chaveArquivo, tipo: f.tipo, tamanho: f.tamanho }, true,
+    { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }

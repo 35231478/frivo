@@ -31,6 +31,7 @@ import {
 import { lidasPelaResposta, MSG_CITADA_NAO_ENCONTRADA, MSG_OS_CANCELADA, ROTULO_CITACAO_INDISPONIVEL, somenteLeitura, trechoDaCitacao } from "@/lib/chat/regras";
 import type { RefCitacao } from "@/lib/tecnico/comentarios";
 import { daConversaOs, encarregadoDe, setorDe, SO_PRINCIPAL, type Canal } from "@/lib/chat/canais";
+import { DO_APP } from "@/lib/colaborador/app";
 
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
 
@@ -51,14 +52,23 @@ export const SELECT_MENSAGEM = {
   ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } } } },
   respostaA: { select: { id: true, clientId: true, autorNome: true, texto: true, usuarioId: true, foto: { select: { id: true, miniatura: true } } } },
 } as const;
+/**
+ * O escritório (miniatura por endereço, `endereco`) não lê a miniatura base64 do banco: só o id da foto — a imagem vem
+ * da rota da miniatura, com cache longo. Antes, cada abertura da conversa trazia todas as miniaturas e as jogava fora.
+ */
+export const SELECT_MENSAGEM_ENDERECO = {
+  ...SELECT_MENSAGEM,
+  foto: { select: { ...SELECT_MENSAGEM.foto.select, miniatura: false } },
+  respostaA: { select: { ...SELECT_MENSAGEM.respostaA.select, foto: { select: { id: true } } } },
+} as const;
 type Linha = {
   id: string; clientId: string | null; texto: string; autorNome: string; origem: string; criadoEm: Date; usuarioId: string;
   lidaEm?: Date | null; lidaPorId?: string | null; atividade?: { titulo: string } | null;
-  foto?: { id: string; miniatura: string; equipamentoOrigem?: string | null; noRelatorio?: boolean; equipamento?: NomeEquip | null; equipamentoSugerido?: NomeEquip | null } | null;
+  foto?: { id: string; miniatura?: string; equipamentoOrigem?: string | null; noRelatorio?: boolean; equipamento?: NomeEquip | null; equipamentoSugerido?: NomeEquip | null } | null;
   paraUsuarioId?: string | null;
   canal?: string;
   ordemServico?: { id: string; numero: string; cliente: { nome: string; nomeFantasia: string | null } | null; unidade?: { nome: string } | null } | null;
-  respostaA?: { id: string; clientId: string | null; autorNome: string; texto: string; usuarioId: string; foto: { id?: string; miniatura: string } | null } | null;
+  respostaA?: { id: string; clientId: string | null; autorNome: string; texto: string; usuarioId: string; foto: { id?: string; miniatura?: string } | null } | null;
 };
 
 /**
@@ -67,7 +77,7 @@ type Linha = {
  */
 export type ModoMiniatura = "embutida" | "endereco";
 export const enderecoMiniatura = (fotoId: string) => `/api/conversas/fotos/${encodeURIComponent(fotoId)}/miniatura`;
-const miniaturaDe = (f: { id?: string; miniatura: string }, modo: ModoMiniatura) => (modo === "endereco" && f.id ? enderecoMiniatura(f.id) : f.miniatura);
+const miniaturaDe = (f: { id?: string; miniatura?: string }, modo: ModoMiniatura) => (modo === "endereco" && f.id ? enderecoMiniatura(f.id) : f.miniatura ?? "");
 
 /** Como a mensagem sai para a tela. `nomes` traduz quem leu e o destinatário (id → nome). */
 export const apresentar = (c: Linha, usuarioId: string, nomes: Map<string, string> = new Map(), miniatura: ModoMiniatura = "embutida"): ComentarioTela => ({
@@ -407,10 +417,11 @@ export async function corrigirEquipamentoDaFoto(a: {
   const trilha = trilhaDaCorrecao(de ? { id: de.id, nome: nomeEquipamento(de) } : null, para ? { id: para.id, nome: nomeEquipamento(para) } : null);
   if (trilha) {
     await prisma.$transaction([
-      prisma.osComentarioFoto.update({ where: { id: m.foto.id }, data: { equipamentoId: para?.id ?? null, equipamentoOrigem: "CORRIGIDO" } }),
+      // Só o id de volta: sem select, o Prisma devolve a linha inteira, com a foto (fotos fora do banco, parte b)
+      prisma.osComentarioFoto.update({ where: { id: m.foto.id }, data: { equipamentoId: para?.id ?? null, equipamentoOrigem: "CORRIGIDO" }, select: { id: true } }),
       prisma.osHistorico.create({ data: {
         ordemServicoId: m.ordemServicoId, usuarioId: a.usuarioId, acao: trilha.acao,
-        detalhes: `${trilha.detalhes} (${deQuem(m)})${a.doApp ? " (app do técnico)" : ""}`.slice(0, 1000),
+        detalhes: `${trilha.detalhes} (${deQuem(m)})${a.doApp ? ` ${DO_APP}` : ""}`.slice(0, 1000),
       } }),
     ]);
   }
@@ -428,7 +439,7 @@ export async function fotoNoRelatorio(a: { empresaId: string; usuarioId: string;
   const { m } = r;
   if (m.foto.noRelatorio !== a.noRelatorio) {
     await prisma.$transaction([
-      prisma.osComentarioFoto.update({ where: { id: m.foto.id }, data: { noRelatorio: a.noRelatorio } }),
+      prisma.osComentarioFoto.update({ where: { id: m.foto.id }, data: { noRelatorio: a.noRelatorio }, select: { id: true } }),
       prisma.osHistorico.create({ data: {
         ordemServicoId: m.ordemServicoId, usuarioId: a.usuarioId,
         acao: a.noRelatorio ? "Foto do chat incluída no relatório" : "Foto do chat retirada do relatório", detalhes: deQuem(m),
@@ -479,7 +490,11 @@ export async function mensagensDaConversa(empresaId: string, onde: Prisma.OsCome
     if (citada) take = Math.min(LIMITE_ATE_CITADA, Math.max(take, await prisma.osComentario.count({ where: { AND: [where, { criadoEm: { gte: citada.criadoEm } }] } })));
   }
   // O id desempata mensagens do mesmo instante (sem isso a ordem delas mudava conforme o banco regravava as linhas)
-  const linhas = await prisma.osComentario.findMany({ where, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take, select: SELECT_MENSAGEM });
+  // Por endereço (escritório), sem a miniatura base64: a tela não a usa
+  const ordem: Prisma.OsComentarioOrderByWithRelationInput[] = [{ criadoEm: "desc" }, { id: "desc" }];
+  const linhas: Linha[] = op.miniatura === "endereco"
+    ? await prisma.osComentario.findMany({ where, orderBy: ordem, take, select: SELECT_MENSAGEM_ENDERECO })
+    : await prisma.osComentario.findMany({ where, orderBy: ordem, take, select: SELECT_MENSAGEM });
   linhas.reverse();
   const nomes = await nomesDeQuemLeu(empresaId, linhas);
   return protegerCitacoes(empresaId, linhas.map((c) => apresentar(c, usuarioId, nomes, op.miniatura)), op.visivel);

@@ -105,15 +105,14 @@ describe.skipIf(!URL_PG)("PR 6a: Painel financeiro e Fluxo de caixa (PostgreSQL 
     return sp(renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve(q) })));
   };
   const valorPainel = (h: string, titulo: string) => h.match(new RegExp(`data-card-financeiro="${titulo}"[\\s\\S]*?data-valor-card="true">([^<]+)<`))?.[1]?.trim();
-  const valorFluxo = (h: string, rotulo: string) => h.match(new RegExp(`data-card-fluxo="${rotulo}"[\\s\\S]*?tabular-nums[^>]*>([^<]+)<`))?.[1]?.trim();
 
-  it("FIN-10: o Saldo previsto é o mesmo no painel e no fluxo de caixa (com o a faturar)", async () => {
+  it("FIN-10: o Saldo previsto (com o a faturar) fica no painel; o fluxo de caixa (F4, o diário) não repete", async () => {
     const p = await painel();
     const f = await fluxo();
     // a receber em aberto do mês: 500 + 250 + 700 + 90 + 1.200 + 3.000 = 5.740; a faturar 2.800; a pagar 400 + 1.100
     expect(valorPainel(p, "Saldo previsto")).toBe("R$ 7.040,00");
-    expect(valorFluxo(f, "Saldo previsto")).toBe("R$ 7.040,00");
-    expect(valorFluxo(f, "A faturar \\(orçamentos aprovados\\)")).toBe("R$ 2.800,00");
+    expect(f).not.toContain("Saldo previsto");
+    expect(f).not.toContain("A faturar");
   });
 
   it("FIN-11 e FIN-13: o saldo não se repete nos alertas; Vencido a receber e Vencido a pagar", async () => {
@@ -162,12 +161,12 @@ describe.skipIf(!URL_PG)("PR 6a: Painel financeiro e Fluxo de caixa (PostgreSQL 
     } finally { entrar(); }
   });
 
-  it("FIN-16 e FIN-17: a conta a receber da semana abre a conta; o a faturar sem OS sem o jargão", async () => {
+  it("FIN-16: no fluxo diário (F4), o dia abre o extrato daquele dia, e o extrato abre a conta", async () => {
     const f = await fluxo();
-    expect(f).toContain('data-previsto-receber="m1"');
-    expect(f).toMatch(/<a [^>]*data-previsto-receber="m1" href="\/financeiro\/contas-receber\?conta=m1"/);
-    const item = f.match(/data-item-a-faturar="[^"]+"[\s\S]*?<\/a>/)![0].replace(/<[^>]+>/g, " ");
-    expect(item).toContain("ORC-2026-0001 · Troca de compressor");
-    expect(item).not.toContain("sem previsão de OS");
+    expect(f).toMatch(/data-dia-fluxo="\d{4}-\d{2}-\d{2}"/);
+    expect(f).toMatch(/data-abrir="\/financeiro\/extrato\?periodo=hoje&amp;ref=\d{4}-\d{2}-01"/);
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const e = await extratoDaEmpresa("e1", { de: "2000-01-01", ate: "2100-12-31" }, AGORA);
+    expect(e.linhas.find((l) => l.contaId === "m1")?.href).toBe("/financeiro/contas-receber?conta=m1");
   });
 });

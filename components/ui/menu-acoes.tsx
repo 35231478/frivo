@@ -17,8 +17,12 @@ const ALTURA_MENU = 300;
  * Menu de ações ⋮ de uma linha: fixo na tela, em portal (nem a tabela com rolagem nem a coluna fixa o
  * cobrem); perto do rodapé abre para cima; fecha ao rolar, redimensionar, clicar fora ou Esc.
  * Os itens recebem `fechar` para fechar o menu antes de agir.
+ *
+ * Largura: o menu cresce até caber o item mais longo numa linha (o `ItemMenu` não quebra), sem passar da tela
+ * (1rem de folga); `largura` é o mínimo (`min-w-*`). Um `w-*` fixo ainda vale, para o menu cujos itens têm uma
+ * segunda linha que deve quebrar (ex.: os da ficha da OS).
  */
-export function MenuAcoes({ children, ocupado, largura = "w-60", rotulo = "Mais ações", gatilho, classeGatilho, dadosGatilho }: {
+export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "Mais ações", gatilho, classeGatilho, dadosGatilho }: {
   children: (fechar: () => void) => React.ReactNode;
   /** Botão com texto no lugar do ⋮ (ex.: "Novo ▾"); sem isso, o ⋮ de sempre */
   gatilho?: React.ReactNode;
@@ -26,6 +30,7 @@ export function MenuAcoes({ children, ocupado, largura = "w-60", rotulo = "Mais 
   dadosGatilho?: Record<`data-${string}`, string>;
   /** Mostra o giro no lugar do ⋮ (ação em andamento) */
   ocupado?: boolean;
+  /** A largura mínima (`min-w-*`, padrão `min-w-60`); um `w-*` fixa a largura */
   largura?: string;
   rotulo?: string;
 }) {
@@ -52,6 +57,21 @@ export function MenuAcoes({ children, ocupado, largura = "w-60", rotulo = "Mais 
     return () => { window.removeEventListener("scroll", fechar, true); window.removeEventListener("resize", fechar); };
   }, [aberto]);
   const fechar = () => setAberto(false);
+  // Esc fecha o menu com o foco em qualquer lugar (o clique no ⋮ deixa o foco no botão, fora do menu). Escuta na
+  // captura da janela, antes de todos: fecha SÓ o menu (a gaveta, a janela e o painel da OS de trás ficam abertos,
+  // e o foco volta ao ⋮). Com uma dica (ⓘ) aberta por cima, o 1º Esc é dela (components/ui/dica)
+  useEffect(() => {
+    if (!aberto) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("[data-dica-texto]:not([hidden])")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setAberto(false);
+      botao.current?.focus();
+    };
+    window.addEventListener("keydown", aoTeclar, true);
+    return () => window.removeEventListener("keydown", aoTeclar, true);
+  }, [aberto]);
   // D15: o voltar do aparelho fecha só o menu
   useEffect(() => (aberto ? registrarVoltar({ fechar: () => setAberto(false) }) : undefined), [aberto]);
   return (
@@ -63,8 +83,7 @@ export function MenuAcoes({ children, ocupado, largura = "w-60", rotulo = "Mais 
       {aberto && pos && createPortal(
         <>
           <div className={cn("fixed inset-0", CAMADA.flutuante)} onClick={fechar} />
-          <div ref={menu} role="menu" style={pos} className={cn("fixed overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left", CAMADA.flutuante, largura)} data-menu-acoes
-            onKeyDown={(e) => { if (e.key === "Escape") fechar(); }}>
+          <div ref={menu} role="menu" style={pos} className={cn("fixed w-max max-w-[calc(100vw-1rem)] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left", CAMADA.flutuante, largura)} data-menu-acoes>
             {children(fechar)}
           </div>
         </>,
@@ -78,12 +97,17 @@ export function SeparadorMenu() {
   return <div role="separator" className="my-1 border-t border-surface-border" />;
 }
 
-export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, desabilitado, motivo, perigo, id, className }: {
+export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, download, dados, desabilitado, motivo, perigo, id, className }: {
   icone: React.ComponentType<{ className?: string }>; children: React.ReactNode; onClick?: () => void; href?: string; novaAba?: boolean;
+  /** O link baixa um arquivo (Exportar para o Excel) */
+  download?: boolean;
+  /** Atributos data-* extras (os que os testes de cada tela já usam) */
+  dados?: Record<`data-${string}`, string | boolean>;
   desabilitado?: boolean; motivo?: string | null; perigo?: boolean; id: string; className?: string;
 }) {
-  // Desabilitado vence tudo: vira texto (sem link nem clique) com o motivo na dica
-  const cls = cn("flex items-center gap-2 w-full px-3 py-2 max-md:min-h-11 text-sm", className, desabilitado ? "text-ink-subtle cursor-not-allowed" : perigo ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt");
+  // Desabilitado vence tudo: vira texto (sem link nem clique) com o motivo na dica.
+  // Cada item numa linha, alinhado à esquerda (docs/contas-receber/proposta.md, Parte 5): o menu é que cresce
+  const cls = cn("flex items-center gap-2 w-full px-3 py-2 max-md:min-h-11 text-sm whitespace-nowrap text-left", className, desabilitado ? "text-ink-subtle cursor-not-allowed" : perigo ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt");
   if (desabilitado) {
     return (
       <span role="menuitem" aria-disabled="true" title={motivo ?? undefined} className={cls} data-item={id} data-desabilitado="">
@@ -92,9 +116,9 @@ export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, desab
     );
   }
   if (href) {
-    return novaAba || href.startsWith("/api/")
-      ? <a role="menuitem" href={href} target={novaAba ? "_blank" : undefined} rel="noreferrer" className={cls} data-item={id}><Icone className="w-3.5 h-3.5" />{children}</a>
-      : <Link role="menuitem" href={href} className={cls} data-item={id}><Icone className="w-3.5 h-3.5" />{children}</Link>;
+    return novaAba || download || href.startsWith("/api/")
+      ? <a role="menuitem" href={href} target={novaAba ? "_blank" : undefined} rel="noreferrer" download={download || undefined} onClick={onClick} className={cls} data-item={id} {...dados}><Icone className="w-3.5 h-3.5" />{children}</a>
+      : <Link role="menuitem" href={href} onClick={onClick} className={cls} data-item={id} {...dados}><Icone className="w-3.5 h-3.5" />{children}</Link>;
   }
-  return <button type="button" role="menuitem" onClick={onClick} className={cls} data-item={id}><Icone className="w-3.5 h-3.5" />{children}</button>;
+  return <button type="button" role="menuitem" onClick={onClick} className={cls} data-item={id} {...dados}><Icone className="w-3.5 h-3.5" />{children}</button>;
 }

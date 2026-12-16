@@ -14,7 +14,10 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { CheckboxLinha, CheckboxPagina, SelecaoMassaProvider, useSelecaoMassa } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa, type PedidoAcaoMassa } from "@/components/acoes-massa/barra";
-import { QrCode, Printer, Link2, Unlink, Plus, Ban, RotateCcw } from "lucide-react";
+import { Printer, Link2, Unlink, Ban, RotateCcw } from "lucide-react";
+import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData } from "@/lib/utils";
@@ -52,6 +55,8 @@ async function erroDa(res: Response, reserva: string): Promise<string> {
   return (j && typeof j.erro === "string" && j.erro) || reserva;
 }
 
+const ROTULO_VINCULO: Record<string, string> = { vinculado: "Vinculados", nao: "Não vinculados" };
+
 const hrefImprimir = (ids: string[]) => `/qrcodes/imprimir?ids=${ids.join(",")}`;
 
 /** "Etiqueta riscada · Ana em 02/12/2026" (inativa ou cancelada); null quando não há o que contar */
@@ -88,15 +93,15 @@ export function QrcodesClient({ lista, equipamentosLivres, proximoCodigo }: Prop
     <SelecaoMassaProvider entidade="qrcodes" idsPagina={ids} total={filtrada.length}>
       <ConteudoQrcodes
         lista={lista} filtrada={filtrada} equipamentosLivres={equipamentosLivres} proximoCodigo={proximoCodigo}
-        busca={busca} setBusca={setBusca}
+        busca={busca} setBusca={setBusca} navegar={navegar}
         filtroVinculo={filtroVinculo} setFiltroVinculo={setFiltroVinculo} filtroStatus={filtroStatus} setFiltroStatus={setFiltroStatus}
       />
     </SelecaoMassaProvider>
   );
 }
 
-function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, busca, setBusca, filtroVinculo, setFiltroVinculo, filtroStatus, setFiltroStatus }: Props & {
-  filtrada: QrItem[]; busca: string; setBusca: (v: string) => void;
+function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, busca, setBusca, navegar, filtroVinculo, setFiltroVinculo, filtroStatus, setFiltroStatus }: Props & {
+  filtrada: QrItem[]; busca: string; setBusca: (v: string) => void; navegar: (m: Record<string, string | null>) => void;
   filtroVinculo: string; setFiltroVinculo: (v: string) => void; filtroStatus: string; setFiltroStatus: (v: string) => void;
 }) {
   const router = useRouter();
@@ -148,7 +153,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
   const selo = (x: QrItem) => (
     <span className={cn("inline-flex px-2 py-0.5 rounded-full text-xs font-medium",
       x.status === "ativo" ? "bg-ok-claro text-ok-texto" : x.status === "cancelado" ? "bg-atrasado-claro text-atrasado-texto" : "bg-surface-linha text-ink-muted")} data-status-qr>
-      {x.status === "ativo" ? "Ativo" : x.status === "cancelado" ? "Cancelada" : "Inativo"}
+      {x.status === "ativo" ? "Ativa" : x.status === "cancelado" ? "Cancelada" : "Inativa"}
     </span>
   );
   const equipamento = (x: QrItem) => x.equipamento
@@ -183,37 +188,39 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
   );
   const caixa = (x: QrItem) => <CheckboxLinha id={x.id} rotulo={x.codigo} />;
 
+  // Vínculo e Status no painel Filtros, com etiquetas (os mesmos parâmetros da URL de antes)
+  const filtros: FiltroDef[] = [
+    {
+      id: "vinculo", label: "Vínculo", params: ["vinculo"], etiqueta: () => `Vínculo: ${ROTULO_VINCULO[filtroVinculo] ?? filtroVinculo}`,
+      render: () => (
+        <Select value={filtroVinculo} onChange={(e) => setFiltroVinculo(e.target.value)} aria-label="Vínculo" className="w-full" data-filtro-vinculo>
+          <option value="">Todos</option>
+          <option value="vinculado">{ROTULO_VINCULO.vinculado}</option>
+          <option value="nao">{ROTULO_VINCULO.nao}</option>
+        </Select>
+      ),
+    },
+    {
+      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${FILTROS_STATUS_QR.find((f) => f.valor === filtroStatus)?.rotulo ?? filtroStatus}`,
+      render: () => (
+        <Select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} aria-label="Status" className="w-full" data-filtro-status>
+          {FILTROS_STATUS_QR.map((f) => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}
+        </Select>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4" data-qrcodes>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2 bg-surface-alt rounded-lg shrink-0"><QrCode className="w-5 h-5 text-ink-muted" aria-hidden /></div>
-          <h1 className="page-title flex items-center gap-1.5">QR Codes <Dica texto={AJUDA} rotulo="QR Codes" lado="direita" /></h1>
-          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full" data-total-qr>{emUso}</span>
-        </div>
-        {podeGerenciar && (
-          <Button onClick={() => setModalGerar(true)} className="w-full sm:w-auto" data-gerar-qr>
-            <Plus className="w-4 h-4" aria-hidden /> Gerar QR Codes
-          </Button>
-        )}
-      </div>
+      <CabecalhoLista
+        titulo="QR Codes" total={emUso} ajuda={<Dica texto={AJUDA} rotulo="QR Codes" lado="direita" />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar etiquetas" rotulo="Pesquisar por código ou equipamento" atalho={false} />}
+        filtros={<BotaoFiltros tela="qrcodes" filtros={filtros} navegar={navegar} />}
+        novo={podeGerenciar ? <BotaoNovo rotulo="Gerar QR Codes" onClick={() => setModalGerar(true)} dados={{ "data-gerar-qr": "" }} /> : null}
+      />
+      <FiltrosAplicados filtros={filtros} navegar={navegar} />
 
       <div className="card overflow-hidden">
-        <div className="p-3 sm:p-4 border-b border-surface-border flex flex-wrap items-center gap-2 bg-surface-alt/40">
-          {/* Celular: a pesquisa ocupa a linha e os dois filtros dividem a de baixo */}
-          <div className="basis-full sm:basis-0 sm:flex-1 sm:min-w-[12rem]">
-            <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar por código ou equipamento" rotulo="Pesquisar QR Codes" atalho={false} />
-          </div>
-          <Select value={filtroVinculo} onChange={(e) => setFiltroVinculo(e.target.value)} aria-label="Filtrar por vínculo" className="flex-1 sm:flex-none sm:w-44" data-filtro-vinculo>
-            <option value="">Vínculo: todos</option>
-            <option value="vinculado">Vinculados</option>
-            <option value="nao">Não vinculados</option>
-          </Select>
-          <Select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} aria-label="Filtrar por status" className="flex-1 sm:flex-none sm:w-52" data-filtro-status>
-            {FILTROS_STATUS_QR.map((f) => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}
-          </Select>
-        </div>
-
         {filtrada.length === 0 ? (
           <ListaVazia
             mensagem={lista.length === 0 ? "Nenhum QR Code gerado" : filtroStatus === "cancelado" && universo === 0 ? "Nenhuma etiqueta cancelada" : "Nenhum QR Code encontrado"}

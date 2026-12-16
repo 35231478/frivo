@@ -1,24 +1,33 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { PageHeader } from "@/components/ui/page-header";
-import { ContaPagarForm } from "@/components/financeiro/conta-pagar-form";
+import { NovaDespesa } from "@/components/financeiro/lancamento/nova-despesa";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
+import { camposParaClonar } from "@/lib/financeiro/clonar-lancamento-server";
 
-export const metadata: Metadata = { title: "Nova conta a pagar" };
+export const metadata: Metadata = { title: "Nova despesa" };
 
-const AJUDA = "A conta nasce aqui quando a despesa não vem de nota de compra (serviço, aluguel, taxa). Vinda de NF-e, ela é criada sozinha ao lançar a nota em Estoque › Notas de compra. O boleto colado aqui aparece na ficha na hora de pagar.";
+const AJUDA = "Despesa avulsa: o que não vem de nota de compra (serviço, aluguel, taxa). Em parcelas, cada uma vira uma conta a pagar com o seu vencimento. Vinda de NF-e, a conta é criada ao lançar a nota em Estoque › Notas de compra.";
 
-/** Criar conta a pagar é mexer em dinheiro: Financeiro › fluxo de caixa (a mesma permissão da rota). */
-export default async function NovaContaPagarPage() {
+/**
+ * Nova despesa: o formulário comum da Nova receita no tipo despesa (docs/contas-pagar/proposta.md, P1).
+ * Criar conta a pagar é mexer em dinheiro: Financeiro › fluxo de caixa (a mesma permissão da rota).
+ */
+export default async function NovaContaPagarPage({ searchParams }: { searchParams: Promise<{ clonar?: string }> }) {
   const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
+  // Clonar lançamento (Extrato › Ações): abre preenchida com a despesa da empresa; de outra empresa, abre em branco
+  const { clonar } = await searchParams;
+  const copia = clonar ? await camposParaClonar(u.empresaId, "pagar", clonar) : null;
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <PageHeader title="Nova conta a pagar" dica={AJUDA} backHref="/financeiro/contas-pagar" />
-      <ProtegerSaida><ContaPagarForm /></ProtegerSaida>
+    <div className="max-w-6xl mx-auto">
+      <PageHeader title="Nova despesa" dica={AJUDA} backHref="/financeiro/contas-pagar" />
+      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined} /></ProtegerSaida>
     </div>
   );
 }

@@ -1,0 +1,36 @@
+import { NextRequest, NextResponse } from "next/server";
+import { exigirPermissao } from "@/lib/permissoes-server";
+import { prisma } from "@/lib/prisma";
+import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
+import { SELECT_ARQUIVO_ANEXO_PAGAR, contaPagarParaAnexos } from "@/lib/financeiro/anexos-pagar-server";
+
+type Params = { params: Promise<{ id: string; anexoId: string }> };
+
+const NAO_ENCONTRADO = () => NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
+
+/**
+ * Baixa o anexo da despesa (?inline=1 abre no navegador — só imagem comum e PDF; o resto é sempre download). A conta e
+ * o anexo são da empresa da sessão; de outra empresa (ou de outra conta): 404.
+ */
+export async function GET(req: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("financeiro", "visualizar");
+  if (guard.erro) return guard.resposta;
+  const empresaId = guard.session.user!.empresaId;
+  const { id, anexoId } = await params;
+  if (!(await contaPagarParaAnexos(empresaId, id))) return NAO_ENCONTRADO();
+  const anexo = await prisma.contaPagarAnexo.findFirst({ where: { id: anexoId, contaPagarId: id, empresaId }, select: SELECT_ARQUIVO_ANEXO_PAGAR });
+  if (!anexo) return NAO_ENCONTRADO();
+  return respostaDoArquivo(empresaId, anexo, req.nextUrl.searchParams.get("inline") === "1", { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
+}
+
+/** Tira o anexo da despesa (a linha sai; o arquivo no armazenamento fica, como nos anexos da OS e da receita). */
+export async function DELETE(_: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("financeiro", "fluxoCaixa");
+  if (guard.erro) return guard.resposta;
+  const empresaId = guard.session.user!.empresaId;
+  const { id, anexoId } = await params;
+  if (!(await contaPagarParaAnexos(empresaId, id))) return NAO_ENCONTRADO();
+  const r = await prisma.contaPagarAnexo.deleteMany({ where: { id: anexoId, contaPagarId: id, empresaId } });
+  if (!r.count) return NAO_ENCONTRADO();
+  return NextResponse.json({ ok: true });
+}

@@ -8,8 +8,9 @@ import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { Globe } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
+import { BarraDaLista } from "@/components/listagem/filtros-lista";
+import { ContadorLeadsNovos, TopoListaLeads } from "@/components/orcamento/topo-lista-leads";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { PLANILHA } from "@/lib/planilha";
 import {
@@ -29,16 +30,15 @@ export const dynamic = "force-dynamic";
 const NOME_PREFIXO = "Lead do site";
 
 const AJUDA =
-  "Cada pedido da calculadora de BTU do site vira um orçamento em rascunho e entra aqui, do mais novo para o mais antigo. " +
-  "O nome abre o orçamento e o atalho ao lado abre a ficha do cliente. Descartar não apaga nada: o lead vai para " +
-  "“Descartados”, com quem descartou e quando, e pode ser reaberto a qualquer momento.";
+  "Cada pedido da calculadora de BTU do site vira um orçamento em rascunho e entra aqui. " +
+  "Descartar não apaga nada: o lead vai para “Descartados” e pode ser reaberto.";
 
 const FILTROS: { key: string; label: string; status: string[] | null }[] = [
   // "Todos" esconde os descartados (o padrão da casa); eles têm filtro próprio
   { key: "todos", label: "Todos", status: ["RASCUNHO", "ENVIADO", "APROVADO", "REPROVADO", "CONVERTIDA"] },
   // Os das últimas 24h, em qualquer situação: o mesmo que o sino conta ("Novos leads do site")
   { key: "novos", label: "Novos em 24h", status: null },
-  { key: "aguardando", label: "Aguardando", status: ["RASCUNHO"] },
+  { key: "aguardando", label: "Rascunho", status: ["RASCUNHO"] },
   { key: "andamento", label: "Em andamento", status: ["ENVIADO", "APROVADO"] },
   { key: "convertido", label: "Convertido", status: ["CONVERTIDA"] },
   { key: "descartados", label: "Descartados", status: ["CANCELADO"] },
@@ -155,55 +155,26 @@ export default async function LeadsSitePage({
         url={`/api/orcamentos/${l.id}`} modulo="orcamentos" acaoReativar="editar"
         ativo={l.ativo} nome={l.codigo} entidade="lead"
         rotuloInativar="Descartar" rotuloReativar="Reabrir" comMotivo={false}
-        textoInativar="Tem certeza? O lead sai da lista e passa a aparecer em “Descartados”, com quem descartou e quando. Nada é apagado: o orçamento, o cliente e o link público ficam preservados, e ele pode ser reaberto."
-        textoReativar="O lead volta para Aguardando e reaparece na lista."
+        avisoConcluido={l.ativo ? "Lead descartado." : "Lead reaberto."}
+        textoInativar="O lead vai para “Descartados”, com quem descartou e quando. Nada é apagado e ele pode ser reaberto."
+        textoReativar="O lead volta para Rascunho e reaparece na lista."
       />
     </div>
   );
 
+  const contador = novos24h > 0 || filtro.key === "novos" ? <ContadorLeadsNovos novos={novos24h} /> : null;
+
   return (
     <ListaUrl chave="leads-site" paramBusca="q" qAtual="">
-    <div className="space-y-6">
-      <header className="flex items-center gap-3">
-        <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary-500/10 text-primary-600">
-          <Globe className="h-5 w-5" />
-        </span>
-        <div>
-          <h1 className="page-title flex items-center gap-1.5">
-            Leads do site
-            <Dica texto={AJUDA} rotulo="Leads do site" lado="direita" />
-            {novos24h > 0 && (
-              <span className="inline-flex items-center rounded-full bg-success-500 px-2 py-0.5 text-xs font-semibold text-white">
-                {novos24h === 1 ? "1 novo em 24h" : `${novos24h} novos em 24h`}
-              </span>
-            )}
-          </h1>
-          <p className="text-sm text-ink-muted">
-            {total === 1 ? "1 lead" : `${total} leads`} da calculadora de BTU do site.
-          </p>
-        </div>
-      </header>
-
-      {/* Filtros */}
-      <div className="flex flex-wrap gap-2">
-        {FILTROS.map((f) => (
-          <Link
-            key={f.key}
-            href={f.key === "todos" ? "/leads-site" : `/leads-site?status=${f.key}`}
-            data-filtro-lead={f.key}
-            className={cn(
-              "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
-              filtro.key === f.key
-                ? "border-primary-500 bg-primary-500 text-white"
-                : "border-surface-border bg-white text-ink-muted hover:border-ink-subtle",
-            )}
-          >
-            {f.label}
-          </Link>
-        ))}
-      </div>
+    <div className="space-y-3">
+      <TopoListaLeads
+        total={total} ajuda={<Dica texto={AJUDA} rotulo="Leads do site" lado="direita" />}
+        status={FILTROS.filter((f) => f.key !== "todos").map((f) => ({ value: f.key, label: f.label }))}
+      />
 
       <div className="card overflow-hidden">
+        {/* "N novos em 24h" na faixa da tabela; no celular (e com a lista vazia), numa faixa própria */}
+        {contador && <BarraDaLista esquerda={contador} className={linhas.length ? "md:hidden" : undefined} />}
         <ConteudoUrl>
         {linhas.length === 0 ? (
           <ListaVazia mensagem={filtro.key === "descartados" ? "Nenhum lead descartado." : "Nenhum lead encontrado para este filtro."} />
@@ -232,7 +203,7 @@ export default async function LeadsSitePage({
           {/* Desktop: a tabela da casa (colunas escolhíveis, largura por usuário) */}
           <div data-tabela-leads>
             <TabelaProUrl
-              tela="leads-site"
+              tela="leads-site" barra={contador}
               colunas={[
                 { id: "data", titulo: "Data", largura: 140 },
                 { id: "cliente", titulo: "Cliente", minimo: 180, obrigatoria: true, classe: "truncate" },

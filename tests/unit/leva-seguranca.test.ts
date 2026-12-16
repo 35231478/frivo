@@ -195,6 +195,8 @@ describe.skipIf(!URL_PG)("Leva 1 de segurança: fotos pelos bytes, anexos binár
     expect(r.tipo).toContain("application/pdf");
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
     expect(r.headers.get("content-disposition")).toContain("inline");
+    // Fotos fora do banco (b): o arquivo de um id não muda; o navegador guarda (antes: no-store)
+    expect(r.headers.get("cache-control")).toBe("private, max-age=2592000, immutable");
 
     // Registro antigo malicioso: prefixo diz "image/png", bytes são HTML com script
     const mau = await prisma.anexoCliente.create({ data: {
@@ -222,6 +224,9 @@ describe.skipIf(!URL_PG)("Leva 1 de segurança: fotos pelos bytes, anexos binár
     expect(r.tipo).toContain("application/pdf");
     expect(r.json).toBeNull(); // binário, não JSON
     expect(r.headers.get("content-disposition")).toContain("attachment"); // sem ?inline=1 baixa
+    expect(r.headers.get("cache-control")).toBe("private, max-age=2592000, immutable");
+    // De outro contrato (ou de outra empresa): 404, como antes
+    expect((await chamar("contratos/[id]/anexos/[anexoId]", "GET", { id: "outro", anexoId: anexo.id })).status).toBe(404);
   });
 
   // ───────────────────────── Inter: segredo e confirmação ─────────────────────────

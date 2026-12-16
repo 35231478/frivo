@@ -25,7 +25,7 @@ INSERT INTO "_itens_condensadora" VALUES
     (4, 'Fixação e estrutura (suportes, base e parafusos)', 'OK_ATENCAO_NA', NULL, false, false),
     (5, 'Ruídos e vibrações anormais', 'OK_ATENCAO_NA', NULL, false, false),
     (6, 'Conexões elétricas, contatora e capacitor: aperto e estado', 'OK_ATENCAO_NA', NULL, false, false),
-    (7, 'Carga de gás refrigerante e verificação de vazamentos', 'OK_ATENCAO_NA', NULL, false, false),
+    (7, 'Carga de fluido refrigerante e verificação de vazamentos', 'OK_ATENCAO_NA', NULL, false, false),
     (8, 'Pressão de sucção', 'MEDICAO', 'psi', false, false),
     (9, 'Pressão de descarga', 'MEDICAO', 'psi', false, false),
     (10, 'Corrente do compressor', 'MEDICAO', 'A', false, false),

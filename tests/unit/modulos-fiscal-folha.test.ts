@@ -53,7 +53,7 @@ describe("as telas e o servidor perguntam ao módulo (um jeito só: useModulos /
   it.each([
     ["components/os/os-detalhe.tsx", 'modulos.tem("fiscal")'],
     ["components/forms/contrato-form.tsx", 'useModulos().tem("fiscal")'],
-    ["components/financeiro/conta-receber-detalhes.tsx", 'useModulos().tem("fiscal")'],
+    ["components/financeiro/detalhe/detalhe-conta-receber.tsx", 'useModulos().tem("fiscal")'],
     ["components/projetos/projeto-tela.tsx", 'useModulos().tem("folha")'],
     ["components/acoes-massa/barra.tsx", "podeAcao(permissoes, role, sel.entidade, a, desligados)"],
     ["lib/alertas/sino-server.ts", "e.fiscal && temFiscal ? avisosNfse(empresaId)"],

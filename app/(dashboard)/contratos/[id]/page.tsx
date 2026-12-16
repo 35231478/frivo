@@ -9,12 +9,22 @@ import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server
 import { textoEndereco } from "@/lib/contratos/local-padrao";
 import { veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { cobrancasDoContrato } from "@/lib/financeiro/conta-receber-server";
+import { osDoContrato } from "@/lib/contratos/acompanhamento-server";
+import { filtroOrdens } from "@/lib/escopo/proprios";
 import { configArt } from "@/lib/arts/art-server";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, situacaoDoTermino, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { descricaoEquipamento } from "@/lib/equipamento-descricao";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { formatarData } from "@/lib/utils";
+import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
+import { fimSugerido, podeRenovar, situacaoDaVigencia } from "@/lib/contratos/renovacao";
+import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
+import {
+  percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorReajustado,
+} from "@/lib/contratos/reajuste";
+import { hojeReajuste } from "@/lib/contratos/reajuste-server";
+import type { DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
 import { PlanosManutencaoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
 import { ContratoVisualizacao, type ArtDoContrato, type LocalDoContrato } from "@/components/contratos/contrato-visualizacao";
@@ -48,7 +58,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       ...INCLUIR_CONTRATO,
       cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
       servico: { select: { id: true, nome: true, codigo: true } },
-      origemOrcamento: { select: { id: true, codigo: true } },
+      origemOrcamento: { select: { id: true, codigo: true, tipo: true } },
       artItens: { where: { encerradoEm: null }, select: { artId: true, termino: true, art: { select: { id: true, numero: true, tipo: true, termino: true, encerradaEm: true } } }, take: 1 },
     },
   });
@@ -57,7 +67,9 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const veEquipamentos = p("equipamentos", "visualizar");
   const veFinanceiro = veFinanceiroDoCliente((m, a) => p(m, a));
   const unidadeIds = contrato.unidades.map((x) => x.unidadeId);
-  const [jornada, planos, cobrancas, cfgArt, contagens, equipamentos] = await Promise.all([
+  // Item 5: as OS do contrato (Acompanhamento e OS do contrato) só para quem vê OS, com o "Ver só os próprios" dele
+  const veOs = p("ordens", "visualizar");
+  const [jornada, planos, cobrancas, cfgArt, contagens, equipamentos, os] = await Promise.all([
     jornadaDaEmpresa(prisma, empresaId),
     planosDoContrato(u, contrato),
     veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null),
@@ -72,6 +84,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
           orderBy: [{ setor: "asc" }, { localizacao: "asc" }, { nome: "asc" }],
         })
       : Promise.resolve([]),
+    veOs ? osDoContrato(empresaId, contrato.id, filtroOrdens(u)) : Promise.resolve(null),
   ]);
 
   const total = new Map(contagens.map((g) => [g.unidadeId, g._count._all]));
@@ -104,12 +117,18 @@ export default async function ContratoPage({ params, searchParams }: { params: P
     <VendedorTravado url={`/api/contratos/${contrato.id}/vendedor`} vendedor={contrato.vendedor} podeTrocar={podeTrocarVendedor} opcoes={pessoas} dica="Fica no histórico do contrato." />
   ) : null;
 
+  // Proposta 5.4: os dias de aviso da empresa (pílula e faixa) e, para quem pode editar, o Renovar já com o reajuste
+  const diasAviso = await diasAvisoContratoDaEmpresa(empresaId);
+  const renovacao = podeEditar ? dadosDaRenovacao(contrato, diasAviso) : null;
+
   const num = (v: unknown) => (v == null ? null : Number(v));
   return (
     <ContratoVisualizacao
       contrato={{
         ...contrato,
         valorMensal: num(contrato.valorMensal), valorTotal: num(contrato.valorTotal), reajustePercentual: num(contrato.reajustePercentual),
+        desconto: num(contrato.desconto),
+        itens: contrato.itens.map((i) => ({ id: i.id, descricao: i.descricao, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), servico: i.servico })),
         reajusteAtivo: !!contrato.reajusteAtivo,
         materiaisCampo: contrato.materiaisCampo ?? null,
         reajustes: contrato.reajustes.map((r) => ({ ...r, percentual: Number(r.percentual), valorAnterior: Number(r.valorAnterior), valorNovo: Number(r.valorNovo) })),
@@ -119,6 +138,43 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       cobrancas={cobrancas} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null}
+      diasAviso={diasAviso} renovacao={renovacao}
+      os={os}
+      cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
+      duplicarHref={p("contratos", "criar") ? `/contratos/novo?duplicar=${contrato.id}` : null}
     />
   );
+}
+
+/**
+ * O que o Renovar mostra: o fim atual e o sugerido, a faixa (vencido ou vencendo nos dias da empresa) e o reajuste. O
+ * reajuste é calculado como se o contrato já estivesse Ativo (a renovação o deixa Ativo antes de aplicar): o aniversário
+ * que já chegou pode ir junto; o próximo aparece só como informação.
+ */
+function dadosDaRenovacao(
+  c: Parameters<typeof sugestaoReajuste>[0] & { id: string; numero: string; dataFim: Date | null; reajustes: { anoReferencia: number | null }[] },
+  diasAviso: number,
+): DadosRenovacao | null {
+  if (!podeRenovar(c) || !c.dataFim) return null;
+  const fimAtual = chaveDiaCivil(c.dataFim);
+  const hoje = hojeReajuste();
+  const base = { ...c, status: "ATIVO" };
+  const decididos = c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number");
+  const s = sugestaoReajuste(base, decididos, hoje);
+  const pct = reajusteSugerivel(base) ? percentualDe(base) : null;
+  const valor = Number(c.valorMensal);
+  let reajuste: DadosRenovacao["reajuste"] = null;
+  if (s) {
+    reajuste = {
+      aplicavel: s.situacao !== "EM_BREVE", ano: s.aniversario.ano, competencia: textoCompetencia(s.aniversario),
+      percentual: textoPercentual(s.percentual), valorAtual: s.valorAtual, valorNovo: s.valorNovo,
+    };
+  } else if (pct != null) {
+    const prox = proximoAniversario(base, hoje);
+    reajuste = { aplicavel: false, ano: prox.ano, competencia: textoCompetencia(prox), percentual: textoPercentual(pct), valorAtual: valor, valorNovo: valorReajustado(valor, pct) };
+  }
+  return {
+    contratoId: c.id, numero: c.numero, fimAtual, fimSugerido: fimSugerido(fimAtual),
+    situacao: situacaoDaVigencia(fimAtual, diasAviso, chaveDiaCivil(hojeDiaCivil())), dias: diasAteDiaCivil(c.dataFim) ?? 0, reajuste,
+  };
 }

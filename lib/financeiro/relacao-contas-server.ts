@@ -1,0 +1,210 @@
+/**
+ * A Relação de contas a receber/pagar no servidor (regras em relacao-contas.ts): busca as parcelas do mês, só da
+ * empresa, pelo "Filtrar período por" do CA:
+ *  - Vencimento (caixa): as contas com vencimento no mês;
+ *  - Competência: as contas com competência no mês (sem competência, vale o vencimento, como a Visão de competência);
+ *  - Baixa (pago/recebido): o que foi pago ou recebido no mês, uma linha por conta e dia da baixa (as mesmas baixas do
+ *    fluxo de caixa: estorno e conta cancelada ficam fora). O em aberto e a perda da conta vão na linha da última baixa
+ *    dela no mês, para não contar duas vezes.
+ * Ficam fora: a conta cancelada, a excluída e o lançamento parcelado do receber (as cobranças são as parcelas).
+ * Cada parcela leva a origem (as regras do filtro das listas e do Extrato), as categorias e os centros de custo (o
+ * principal e os do rateio): os chips filtram por eles, e a lista de cada chip são os valores do mês.
+ */
+import { prisma } from "@/lib/prisma";
+import { chaveDiaCivil, chaveHojeBR, periodoDiaCivil } from "@/lib/fuso";
+import { lerPeriodo } from "@/lib/periodo";
+import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
+import { valorAPagar } from "@/lib/financeiro/lista-pagar";
+import { FORNECEDOR_DA_CONTA, fontesDoRealizado } from "@/lib/financeiro/movimentos-server";
+import { hrefContaPagar, movimentosRealizados } from "@/lib/financeiro/movimentos";
+import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
+import {
+  diasDoMes, filtrarNiveis, filtrarParcelas, ladosDaUrl, montarRelacao, opcoesDosChips, opcoesDosNiveis,
+  type Lado, type OpcaoChip, type OpcoesChips, type ParamsRelacao, type ParcelaRelacao, type Relacao,
+} from "@/lib/financeiro/relacao-contas";
+import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import {
+  contasDeVeiculo, origemDaContaPagar, origemDaContaReceber, SELECT_ORIGEM_PAGAR, SELECT_ORIGEM_RECEBER,
+} from "@/lib/financeiro/extrato-lancamento-server";
+import { pode, type Permissoes } from "@/lib/permissoes";
+
+const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+
+/** A categoria e o centro de custo da conta, e os do rateio (os chips Categoria e Centro de custo) */
+const CLASSIFICACAO = {
+  categoriaId: true, centroCustoId: true, rateios: { select: { categoriaId: true, centros: { select: { centroCustoId: true } } } },
+} as const;
+const SELECT_RECEBER = {
+  id: true, descricao: true, status: true, valor: true, valorRecebido: true, valorPerda: true,
+  dataVencimento: true, dataCompetencia: true, categoria: true, ...CLASSIFICACAO, ...SELECT_ORIGEM_RECEBER,
+  cliente: { select: { nome: true, nomeFantasia: true } },
+  recebimentos: { where: { estornadoEm: null }, select: { valor: true, jurosMulta: true, desconto: true, tarifa: true } },
+} as const;
+const SELECT_PAGAR = {
+  id: true, descricao: true, status: true, valorPago: true, saldoRestante: true,
+  dataVencimento: true, dataCompetencia: true, ...FORNECEDOR_DA_CONTA, ...CLASSIFICACAO, ...SELECT_ORIGEM_PAGAR,
+  pagamentos: { where: PAGAMENTO_VALENDO, select: { valor: true } },
+} as const;
+
+type Classificacao = {
+  categoriaId: string | null; centroCustoId: string | null;
+  rateios: { categoriaId: string; centros: { centroCustoId: string }[] }[];
+};
+type ContaReceberRel = {
+  id: string; descricao: string; status: string; valor: unknown; valorRecebido: unknown; valorPerda: unknown;
+  dataVencimento: Date | null; dataCompetencia: Date | null; cliente: { nome: string; nomeFantasia: string | null };
+  recebimentos: { valor: unknown; jurosMulta: unknown; desconto: unknown; tarifa: unknown }[]; categoria: string | null;
+} & Classificacao & Parameters<typeof origemDaContaReceber>[0];
+type ContaPagarRel = {
+  id: string; descricao: string; status: string; valorPago: unknown; saldoRestante: unknown;
+  dataVencimento: Date | null; dataCompetencia: Date | null; pagamentos: { valor: unknown }[];
+} & Parameters<typeof fornecedorDaConta>[0] & Classificacao & Parameters<typeof origemDaContaPagar>[0];
+
+/** O cadastro da empresa que a parcela consulta: as categorias (a conta antiga só com o nome) e as contas de veículo */
+interface Contexto { categorias: CategoriaFinanceiraOpcao[]; deVeiculo: Set<string> }
+
+/** As categorias e os centros da conta: o principal e os do rateio, sem repetir */
+function classificacao(c: Classificacao & { categoria?: string | null }, cx: Contexto): Pick<ParcelaRelacao, "categorias" | "centros"> {
+  const principal = categoriaDaConta(c, cx.categorias)?.id;
+  return {
+    categorias: [...new Set([...(principal ? [principal] : []), ...c.rateios.map((r) => r.categoriaId)])],
+    centros: [...new Set([...(c.centroCustoId ? [c.centroCustoId] : []), ...c.rateios.flatMap((r) => r.centros.map((x) => x.centroCustoId))])],
+  };
+}
+
+/** A conta a receber como parcela do relatório (sem a data: quem chama põe) */
+function daReceber(c: ContaReceberRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
+  // O que entrou: as baixas (com juros e multa, menos desconto e tarifa); a recebida antiga, sem baixa gravada, pelo valor
+  const baixado = c.recebimentos.length ? c.recebimentos.reduce((s, r) => s + cent(dinheiroDoRecebimento(r)), 0) : cent(recebidoDaConta(c));
+  return {
+    id: c.id, lado: "receber", descricao: c.descricao, nome: nomeCliente(c.cliente),
+    vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
+    aberto: cent(saldoDaConta(c)), baixado, perda: c.status === "PERDA" ? cent(c.valorPerda) : 0, href: hrefContaReceber(c.id),
+    origem: origemDaContaReceber(c), ...classificacao(c, cx),
+  };
+}
+function daPagar(c: ContaPagarRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
+  // A conta antiga, paga sem pagamento gravado, pelo valor pago
+  const baixado = c.pagamentos.length ? c.pagamentos.reduce((s, p) => s + cent(p.valor), 0) : cent(c.valorPago);
+  return {
+    id: c.id, lado: "pagar", descricao: c.descricao, nome: fornecedorDaConta(c).nome,
+    vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
+    aberto: cent(valorAPagar(c) ?? 0), baixado, perda: 0, href: hrefContaPagar(c.id),
+    origem: origemDaContaPagar(c, cx.deVeiculo.has(c.id)), ...classificacao(c, cx),
+  };
+}
+
+/** O contexto das contas buscadas (só da empresa) */
+async function contexto(empresaId: string, pagar: { id: string }[]): Promise<Contexto> {
+  const [categorias, deVeiculo] = await Promise.all([
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
+    contasDeVeiculo(empresaId, pagar.map((c) => c.id)),
+  ]);
+  return { categorias, deVeiculo };
+}
+
+/** As parcelas do mês, já com a data do relatório */
+export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, agora = new Date()): Promise<ParcelaRelacao[]> {
+  const { de, ate } = diasDoMes(p.mes);
+  const lados = new Set<Lado>(p.lados);
+  const BASE_RECEBER = { empresaId, excluidaEm: null, status: { notIn: ["CANCELADO", "PARCELADO"] as ("CANCELADO" | "PARCELADO")[] } };
+  const BASE_PAGAR = { empresaId, status: { not: "CANCELADO" as const } };
+
+  if (p.filtro !== "baixa") {
+    const faixa = periodoDiaCivil(de, ate)!;
+    // Competência: a data dela; sem ela, o vencimento (lib/listas/filtros, "Data do lançamento")
+    const condicao = p.filtro === "competencia"
+      ? { OR: [{ dataCompetencia: faixa }, { dataCompetencia: null, dataVencimento: faixa }] }
+      : { dataVencimento: faixa };
+    const [receber, pagar] = await Promise.all([
+      lados.has("receber") ? prisma.contaReceber.findMany({ where: { ...BASE_RECEBER, ...condicao }, select: SELECT_RECEBER }) : [],
+      lados.has("pagar") ? prisma.contaPagar.findMany({ where: { ...BASE_PAGAR, ...condicao }, select: SELECT_PAGAR }) : [],
+    ]);
+    const dataDe = (c: { dataVencimento: Date | null; dataCompetencia: Date | null }) =>
+      chaveDiaCivil((p.filtro === "competencia" ? c.dataCompetencia ?? c.dataVencimento : c.dataVencimento)!);
+    const cx = await contexto(empresaId, pagar);
+    return [
+      ...(receber as ContaReceberRel[]).map((c) => ({ ...daReceber(c, cx), data: dataDe(c) })),
+      ...(pagar as ContaPagarRel[]).map((c) => ({ ...daPagar(c, cx), data: dataDe(c) })),
+    ];
+  }
+
+  // Baixa: as baixas do mês, as mesmas do fluxo de caixa
+  const periodo = lerPeriodo({ de, ate }, agora);
+  const movimentos = movimentosRealizados(await fontesDoRealizado(empresaId, periodo), periodo.dias)
+    .filter((m) => (m.origem === "PAGAMENTO" ? lados.has("pagar") : m.origem === "RECEBIMENTO" || m.origem === "RECEBIDA_ANTIGA" ? lados.has("receber") : false));
+  // Conta e dia → o que entrou ou saiu
+  const porContaDia = new Map<string, { contaId: string; lado: Lado; dia: string; valor: number }>();
+  for (const m of movimentos) {
+    const lado: Lado = m.origem === "PAGAMENTO" ? "pagar" : "receber";
+    const k = `${lado}|${m.contaId}|${m.dia}`;
+    const atual = porContaDia.get(k);
+    if (atual) atual.valor += cent(m.valor);
+    else porContaDia.set(k, { contaId: m.contaId, lado, dia: m.dia, valor: cent(m.valor) });
+  }
+  const ids = (lado: Lado) => [...new Set([...porContaDia.values()].filter((b) => b.lado === lado).map((b) => b.contaId))];
+  const [receber, pagar] = await Promise.all([
+    ids("receber").length ? prisma.contaReceber.findMany({ where: { empresaId, id: { in: ids("receber") } }, select: SELECT_RECEBER }) : [],
+    ids("pagar").length ? prisma.contaPagar.findMany({ where: { empresaId, id: { in: ids("pagar") } }, select: SELECT_PAGAR }) : [],
+  ]);
+  const cx = await contexto(empresaId, pagar);
+  const contas = new Map<string, Omit<ParcelaRelacao, "data">>([
+    ...(receber as ContaReceberRel[]).map((c) => [`receber|${c.id}`, daReceber(c, cx)] as const),
+    ...(pagar as ContaPagarRel[]).map((c) => [`pagar|${c.id}`, daPagar(c, cx)] as const),
+  ]);
+  // A última baixa de cada conta no mês leva o em aberto e a perda dela
+  const ultima = new Map<string, string>();
+  for (const b of porContaDia.values()) {
+    const k = `${b.lado}|${b.contaId}`;
+    if (!ultima.has(k) || b.dia > ultima.get(k)!) ultima.set(k, b.dia);
+  }
+  const out: ParcelaRelacao[] = [];
+  for (const b of porContaDia.values()) {
+    const conta = contas.get(`${b.lado}|${b.contaId}`);
+    if (!conta) continue;
+    const ehUltima = ultima.get(`${b.lado}|${b.contaId}`) === b.dia;
+    out.push({
+      ...conta, id: `${conta.id}|${b.dia}`, data: b.dia, baixado: b.valor,
+      aberto: ehUltima ? conta.aberto : 0, perda: ehUltima ? conta.perda : 0,
+    });
+  }
+  return out;
+}
+
+/** Os lados que a pessoa vê: o receber com a permissão do Contas a receber, o pagar com a do Contas a pagar */
+export function ladosPermitidos(u: { permissoes: Permissoes | null | undefined; role?: string }): Lado[] {
+  return [
+    ...(pode(u.permissoes, "financeiro", "visualizar", u.role) ? (["pagar"] as const) : []),
+    ...(pode(u.permissoes, "financeiro", "contasReceber", u.role) ? (["receber"] as const) : []),
+  ];
+}
+
+/** Os lados pedidos na URL que a pessoa pode ver; nenhum deles, todos os que ela vê */
+export function ladosDoPedido(pedido: string | undefined, permitidos: Lado[]): Lado[] {
+  const lados = ladosDaUrl(pedido).filter((l) => permitidos.includes(l));
+  return lados.length ? lados : permitidos;
+}
+
+/**
+ * A relação do mês com os chips e a engrenagem de cada nível aplicados (os valores tirados e a ordem). Em `opcoes`, a
+ * lista de cada chip: os valores das parcelas do mês (antes dos chips), com os nomes do cadastro da empresa; em
+ * `niveis`, a lista da engrenagem de cada nível: os valores depois dos chips, antes da engrenagem.
+ */
+export async function relacaoContasDaEmpresa(
+  empresaId: string, p: ParamsRelacao, agora = new Date(),
+): Promise<Relacao & { opcoes: OpcoesChips; niveis: OpcaoChip[][] }> {
+  const [parcelas, categorias, centros] = await Promise.all([
+    parcelasDaRelacao(empresaId, p, agora),
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
+    prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
+  ]);
+  const opcoes = opcoesDosChips(parcelas, {
+    categorias: new Map(categorias.map((c) => [c.id, c.nome])), centros: new Map(centros.map((c) => [c.id, c.nome])),
+  });
+  const nosChips = filtrarParcelas(parcelas, p);
+  return { ...montarRelacao(filtrarNiveis(nosChips, p.ocultos), chaveHojeBR(0, agora), p.ordem), opcoes, niveis: opcoesDosNiveis(nosChips) };
+}

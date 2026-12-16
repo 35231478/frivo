@@ -1,8 +1,9 @@
 /**
  * Decisões 05/12 (PR B, com dinheiro), regras puras:
- *  - D6 (F12) Fluxo de caixa em duas abas. Previsto: por vencimento (o de sempre, ajuda corrigida). Realizado: entradas e
- *    saídas pela DATA DO DINHEIRO (cada recebimento e pagamento, parcial também), no dia de Brasília; estorno e conta
- *    cancelada fora; os totais somam exatamente a lista. Aba na URL (`?aba=`).
+ *  - D6 (F12) O dinheiro realizado: entradas e saídas pela DATA DO DINHEIRO (cada recebimento e pagamento, parcial
+ *    também), no dia de Brasília; estorno e conta cancelada fora; os totais somam exatamente a lista. As abas Previsto
+ *    e Realizado saíram no F4 (o fluxo diário, docs/fluxo-extrato/proposta.md, Parte 4); a regra mora em
+ *    lib/financeiro/movimentos e os links antigos abrem o mesmo mês.
  *  - D13 (F18) Custo de pessoal: fechar qualquer mês passado ou o atual; mês futuro recusado (a mesma regra na rota e
  *    na tela).
  */
@@ -10,12 +11,19 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  abaFluxoCaixa, hrefFluxoCaixa, mesDoFluxo, montarRealizado, previstoDaConta, totaisDoRealizado,
-  type PagamentoCaixa, type RecebidaAntigaCaixa, type RecebimentoCaixa,
-} from "@/lib/financeiro/fluxo-caixa";
+  ehTransferencia, movimentosRealizados, totaisDosMovimentos,
+  type DiasPeriodo, type FontesRealizado, type PagamentoCaixa, type RecebidaAntigaCaixa, type RecebimentoCaixa,
+} from "@/lib/financeiro/movimentos";
+import { hrefFluxoDiario, mesDoFluxo } from "@/lib/financeiro/fluxo-diario";
 import { motivoNaoFecharMes, MSG_COMPETENCIA_INVALIDA, MSG_MES_FUTURO } from "@/lib/folha/fechamento";
 
 const ler = (f: string) => readFileSync(path.resolve(__dirname, "../..", f), "utf8");
+/** Receitas e despesas realizadas do período (sem transferência), com os totais */
+const montarRealizado = (e: FontesRealizado, dias: DiasPeriodo) => {
+  const movimentos = movimentosRealizados(e, dias).filter((m) => !ehTransferencia(m));
+  return { movimentos, ...totaisDosMovimentos(movimentos) };
+};
+const totaisDoRealizado = totaisDosMovimentos;
 const DEZEMBRO = { de: "2026-12-01", ate: "2026-12-31" };
 
 const contaR = (id: string, valor: number, extra: Partial<RecebimentoCaixa["conta"]> = {}) =>
@@ -29,41 +37,20 @@ const pag = (id: string, valor: number, data: string, conta = contaP("1", 500), 
 const antiga = (id: string, valor: number, dataRecebimento: string | null, extra: Partial<RecebidaAntigaCaixa> = {}): RecebidaAntigaCaixa =>
   ({ id, numero: `CR-A${id}`, descricao: "Instalação", valor, status: "RECEBIDO", valorRecebido: 0, dataRecebimento: dataRecebimento ? new Date(dataRecebimento) : null, excluidaEm: null, nome: "Mercado Bom Preço", ...extra });
 
-describe("D6: a aba fica na URL", () => {
-  it("só ?aba=realizado muda; o resto é o Previsto de sempre", () => {
-    expect(abaFluxoCaixa("realizado")).toBe("realizado");
-    for (const v of [undefined, "", "previsto", "REALIZADO", "qualquer", ["realizado"]]) expect(abaFluxoCaixa(v)).toBe("previsto");
-  });
-  it("o link de cada aba guarda o mês escolhido (mes=AAAA-MM, FIN-15); o Previsto fica sem aba", () => {
-    expect(hrefFluxoCaixa("realizado", 12, 2026)).toBe("/financeiro/fluxo-caixa?aba=realizado&mes=2026-12");
-    expect(hrefFluxoCaixa("previsto", 3, 2027)).toBe("/financeiro/fluxo-caixa?mes=2027-03");
-  });
+describe("D6: os links antigos do fluxo abrem o mesmo mês", () => {
   it("FIN-15: o mês da tela vem do seletor (mes=AAAA-MM) ou dos links antigos (mes=N&ano=AAAA); fora da faixa, o atual", () => {
-    const atual = { mes: 12, ano: 2026 };
-    expect(mesDoFluxo({ mes: "2027-03" }, atual)).toEqual({ mes: 3, ano: 2027 });
-    expect(mesDoFluxo({ mes: "3", ano: "2027" }, atual)).toEqual({ mes: 3, ano: 2027 });
-    expect(mesDoFluxo({}, atual)).toEqual(atual);
-    expect(mesDoFluxo({ mes: "13", ano: "2027" }, atual)).toEqual(atual);
-    expect(mesDoFluxo({ mes: "2027-13" }, atual)).toEqual(atual);
-    expect(mesDoFluxo({ mes: "5", ano: "1800" }, atual)).toEqual(atual);
+    expect(mesDoFluxo({ mes: "2027-03" }, "2026-12")).toBe("2027-03");
+    expect(mesDoFluxo({ mes: "3", ano: "2027" }, "2026-12")).toBe("2027-03");
+    expect(mesDoFluxo({}, "2026-12")).toBe("2026-12");
+    expect(mesDoFluxo({ mes: "13", ano: "2027" }, "2026-12")).toBe("2026-12");
+    expect(mesDoFluxo({ mes: "2027-13" }, "2026-12")).toBe("2026-12");
+    expect(mesDoFluxo({ mes: "5", ano: "1800" }, "2026-12")).toBe("2026-12");
+    expect(hrefFluxoDiario("2027-03")).toBe("/financeiro/fluxo-caixa?mes=2027-03");
   });
-});
-
-describe("D6: Previsto (regra do card \"Previsto no mês\", agora em lib/financeiro/fluxo-caixa)", () => {
-  it("perda e saldo renegociado saem do previsto", () => {
-    expect(previstoDaConta({ valor: 1000, status: "A_RECEBER" })).toBe(1000);
-    expect(previstoDaConta({ valor: 1000, valorPerda: 600, status: "PERDA" })).toBe(400);
-    expect(previstoDaConta({ valor: 1000, valorRecebido: 250, status: "RENEGOCIADO" })).toBe(250);
-  });
-  it("a página usa a regra da lib (sem cópia local) e a ajuda não fala mais em \"data em que o dinheiro se mexeu\"", () => {
+  it("a página não tem mais abas: ?aba=realizado cai no diário do mesmo mês", () => {
     const src = ler("app/(dashboard)/financeiro/fluxo-caixa/page.tsx");
-    expect(src).toMatch(/import \{[^}]*previstoDaConta[^}]*\} from "@\/lib\/financeiro\/fluxo-caixa"/);
-    expect(src).not.toMatch(/const previstoDaConta =/);
-    expect(src).not.toContain("dinheiro se mexeu");
-    expect(src).toMatch(/const AJUDA = "Contas a receber do mês escolhido, pela data de vencimento\./);
-    expect(src).toMatch(/const AJUDA_REALIZADO = "O dinheiro que entrou e saiu no mês escolhido, pela data de cada recebimento e de cada pagamento/);
-    // a mesma permissão da tela nas duas abas (o teste vem antes de ler a aba)
-    expect(src.indexOf('"financeiro", "fluxoCaixa"')).toBeLessThan(src.indexOf("abaFluxoCaixa(sp.aba)"));
+    expect(src).not.toMatch(/sp\.aba|abaFluxoCaixa|ABAS_FLUXO/);
+    expect(src).toMatch(/fluxoDiarioDaEmpresa\(empresaId, sp, agora\)/);
   });
 });
 

@@ -179,7 +179,7 @@ describe("ficha do colaborador: a função (no lugar de Tipo + Tipo de equipe)",
     await ficha();
     await clicar($("[data-aba='profissionais']"));
     const funcao = $("[data-funcao-colaborador]")!;
-    expect(txt(funcao)).toContain("Usa o app de campo");
+    expect(txt(funcao)).toContain("Usa o app do colaborador");
     expect(txt(funcao)).toContain("Responsável técnico (ART/PMOC)");
     expect($$("label").map(txt)).not.toContain("Tipo de equipe");
     expect($("select[name='tipo']")).toBeNull();
@@ -220,7 +220,7 @@ describe("ficha do colaborador: CEP e competências", () => {
     respostas["GET https://viacep.com.br/ws/99999999/json/"] = { status: 200, corpo: { erro: true } };
     await ficha();
     await digitar($("[data-campo-cep]"), "99999999");
-    expect(document.body.textContent).toContain("CEP não encontrado: preencha o endereço à mão."); // a dica do CampoCep (Leva I: um campo de CEP só)
+    expect(document.body.textContent).toContain("CEP não encontrado. Preencha o endereço manualmente."); // a dica do CampoCep (Leva I: um campo de CEP só)
     expect($("input[name='endereco']")).toHaveProperty("value", "");
   });
 

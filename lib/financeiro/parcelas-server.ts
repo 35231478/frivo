@@ -13,10 +13,13 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { motivoNaoReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import {
   MAX_PARCELAS, descricaoParcela, motivoNaoParcelar, motivoParcialComBoleto, motivoPlanoInvalido, motivoValorRecebimento, numeroParcela,
   quitaConta, reajustarValores, saldoDaConta, type ParcelaPlano,
 } from "@/lib/financeiro/parcelas";
+import { distribuirRateio, motivoRateioInvalido, principalDoRateio, temRateio } from "@/lib/financeiro/rateio";
+import { gravarRateio, lerRateio, redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -56,6 +59,14 @@ export interface NovoRecebimento {
   usuarioId?: string | null;
   /** Pago pelo boleto: o boleto passa a PAGO */
   boletoPago?: boolean;
+  /** Boleto pago com atraso: juros e multa recebidos além do valor (não abatem a conta) */
+  jurosMulta?: number;
+  /** Boleto pago com desconto: o que o banco recebeu a menos (a conta quita assim mesmo) */
+  desconto?: number;
+  /** PR B do detalhe: a parte de `jurosMulta` que é multa (os juros são o resto) */
+  multa?: number;
+  /** PR B do detalhe: a tarifa que o banco descontou (entra a menos no caixa; a conta quita assim mesmo) */
+  tarifa?: number;
 }
 
 /**
@@ -86,7 +97,8 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
 
   const recebimento = await tx.contaReceberRecebimento.create({
     data: {
-      empresaId: p.empresaId, contaReceberId: conta.id, valor, data: p.data,
+      empresaId: p.empresaId, contaReceberId: conta.id, valor, data: p.data, jurosMulta: p.jurosMulta ?? 0, desconto: p.desconto ?? 0,
+      multa: Math.min(p.multa ?? 0, p.jurosMulta ?? 0), tarifa: p.tarifa ?? 0,
       formaPagamento: p.formaPagamento ?? null, contaBancariaId: p.contaBancariaId ?? conta.contaBancariaId ?? null,
       origem: p.origem, observacao: p.observacao ?? null, usuarioId: p.usuarioId ?? null,
     },
@@ -109,6 +121,9 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
       tipo: quitou ? "RECEBIDA" : "RECEBIMENTO_PARCIAL",
       detalhe: [
         `${formatarMoeda(valor)} em ${formatarData(p.data)}`,
+        (p.jurosMulta ?? 0) > 0 ? `mais ${formatarMoeda(p.jurosMulta!)} de juros e multa` : null,
+        (p.desconto ?? 0) > 0 ? `com ${formatarMoeda(p.desconto!)} de desconto` : null,
+        (p.tarifa ?? 0) > 0 ? `menos ${formatarMoeda(p.tarifa!)} de tarifa` : null,
         quitou ? (Number(conta.valorRecebido) > 0 ? "quitou a conta" : null) : `em aberto ${formatarMoeda(saldoDepois)}`,
         p.formaPagamento ? LABELS_FORMA_PAGAMENTO[p.formaPagamento] : null,
         recebimento.contaBancaria?.nome ?? conta.contaBancaria?.nome ?? conta.banco,
@@ -208,11 +223,12 @@ type Faixa = { gte: Date; lte?: Date; lt?: Date };
 export async function recebidoNoPeriodo(empresaId: string, faixa: Faixa, db: Db = prisma) {
   const [rec, antigas] = await Promise.all([
     // Estornado não entrou (baixa errada desfeita)
-    db.contaReceberRecebimento.aggregate({ where: { empresaId, data: faixa, estornadoEm: null }, _sum: { valor: true }, _count: true }),
+    // O dinheiro que entrou: o valor que abateu a conta, mais juros e multa, menos desconto e tarifa
+    db.contaReceberRecebimento.aggregate({ where: { empresaId, data: faixa, estornadoEm: null }, _sum: { valor: true, jurosMulta: true, desconto: true, tarifa: true }, _count: true }),
     db.contaReceber.aggregate({ where: { empresaId, status: "RECEBIDO", valorRecebido: 0, dataRecebimento: faixa }, _sum: { valor: true }, _count: true }),
   ]);
   return {
-    valor: Math.round((Number(rec._sum.valor ?? 0) + Number(antigas._sum.valor ?? 0)) * 100) / 100,
+    valor: Math.round((dinheiroDoRecebimento(rec._sum) + Number(antigas._sum.valor ?? 0)) * 100) / 100,
     qtd: rec._count + antigas._count,
   };
 }
@@ -226,7 +242,8 @@ export interface PedidoParcelar { empresaId: string; contaId: string; parcelas: 
 /**
  * Divide a conta em parcelas (com a conta TRANCADA). A conta vira o lançamento (PARCELADO); cada
  * parcela herda cliente, categoria, centro de custo, forma e conta bancária, e ganha vencimento/valor
- * próprios. Devolve as parcelas criadas.
+ * próprios. Conta com rateio (PR 3): cada parcela recebe o rateio na proporção do valor dela (centavos na
+ * primeira linha), e a categoria e o centro da parcela são os da maior linha dela. Devolve as parcelas criadas.
  */
 export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParcelar) {
   await travarConta(tx, p.contaId);
@@ -238,6 +255,16 @@ export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParce
   const invalido = motivoPlanoInvalido(total, p.parcelas);
   if (invalido) throw new ErroConta(400, invalido);
   const n = p.parcelas.length;
+  // Rateio: o de cada parcela, conferido ANTES de mexer em qualquer coisa (parcela pequena demais não divide)
+  const rateio = await lerRateio(tx, conta.id);
+  const rateios = temRateio(rateio) ? p.parcelas.map((x) => distribuirRateio(rateio, x.valor)) : null;
+  if (rateios) for (const [k, r] of rateios.entries()) {
+    const motivo = motivoRateioInvalido(p.parcelas[k].valor, r);
+    if (motivo) throw new ErroConta(400, `A parcela ${k + 1} é pequena demais para o rateio: ${motivo}`);
+  }
+  const nomes = new Map(rateios
+    ? (await tx.categoriaFinanceira.findMany({ where: { id: { in: rateio.map((l) => l.categoriaId) } }, select: { id: true, nome: true } })).map((c) => [c.id, c.nome] as const)
+    : []);
 
   const virou = await tx.contaReceber.updateMany({
     where: { id: conta.id, status: conta.status, valorRecebido: 0, lancamentoId: null, OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }] },
@@ -250,16 +277,22 @@ export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParce
   const criadas = [];
   for (const [k, parc] of p.parcelas.entries()) {
     const i = k + 1;
+    const principal = rateios ? principalDoRateio(rateios[k]) : null;
     const nova = await tx.contaReceber.create({
       data: {
         empresaId: conta.empresaId, clienteId: conta.clienteId, clienteCnpj: conta.clienteCnpj,
         numero: numeroParcela(conta.numero, i), descricao: descricaoParcela(conta.descricao, i, n),
         valor: parc.valor, status, dataVencimento: new Date(`${parc.vencimento}T00:00:00.000Z`),
         formaPagamento: conta.formaPagamento, banco: conta.banco, contaBancariaId: conta.contaBancariaId,
-        categoriaId: conta.categoriaId, categoria: conta.categoria, centroCustoId: conta.centroCustoId,
+        ...(principal
+          ? { categoriaId: principal.categoriaId, categoria: nomes.get(principal.categoriaId ?? "") ?? null, centroCustoId: principal.centroCustoId }
+          : { categoriaId: conta.categoriaId, categoria: conta.categoria, centroCustoId: conta.centroCustoId }),
+        // A parcela é da mesma receita: mesma competência, mesmo código do cliente, mesmo NSU
+        dataCompetencia: conta.dataCompetencia, codigoReferencia: conta.codigoReferencia, nsu: conta.nsu,
         lancamentoId: conta.id, parcelaNumero: i, parcelaTotal: n,
       },
     });
+    if (rateios) await gravarRateio(tx, { empresaId: conta.empresaId, contaId: nova.id, linhas: rateios[k] });
     await tx.contaReceberEvento.create({
       data: { empresaId: conta.empresaId, contaReceberId: nova.id, tipo: "CRIADA", usuarioId: p.usuarioId ?? null, detalhe: `Parcela ${i}/${n} de ${conta.numero}` },
     });
@@ -291,8 +324,15 @@ export async function reajustarParcelas(tx: Prisma.TransactionClient, p: { empre
   if (Number(lanc.valor) === p.novoTotal) return null;
   const novos = reajustarValores(parcelas.map((x) => Number(x.valor)), p.novoTotal);
   if (novos.some((v) => !(v > 0))) return "O valor novo não dá para dividir nas parcelas.";
+  // Rateio (PR 3): cada parcela (e o lançamento) leva o rateio dela para o valor novo; confere tudo antes de gravar
+  const contasComValor = [...parcelas.map((x, k) => ({ id: x.id, valor: novos[k] })), { id: lanc.id, valor: p.novoTotal }];
+  for (const c of contasComValor) {
+    const motivo = await redistribuirRateioDaConta(tx, { empresaId: p.empresaId, contaId: c.id, novoTotal: c.valor, gravar: false });
+    if (motivo) return motivo;
+  }
   for (const [k, x] of parcelas.entries()) await tx.contaReceber.update({ where: { id: x.id }, data: { valor: novos[k] } });
   await tx.contaReceber.update({ where: { id: lanc.id }, data: { valor: p.novoTotal } });
+  for (const c of contasComValor) await redistribuirRateioDaConta(tx, { empresaId: p.empresaId, contaId: c.id, novoTotal: c.valor });
   await tx.contaReceberEvento.create({
     data: {
       empresaId: p.empresaId, contaReceberId: lanc.id, tipo: "REAJUSTADA", usuarioId: p.usuarioId ?? null,

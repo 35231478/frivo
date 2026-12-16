@@ -271,7 +271,7 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
     expect(g.fotos.filter((f: any) => f.origem === "ANEXO" && f.atividade?.id === "a1").map((f: any) => [f.equipamentoId, f.legenda, f.enviadoPor])).toEqual([
       ["eqA", "Dreno desobstruído", "João Silva"], [null, "Quadro elétrico", "João Silva"],
     ]);
-    expect((await historico("Foto adicionada")).slice(-2)).toEqual([["uT", "Dreno desobstruído — Split Recepção (app do técnico)"], ["uT", "Quadro elétrico — Geral da OS (app do técnico)"]]);
+    expect((await historico("Foto adicionada")).slice(-2)).toEqual([["uT", "Dreno desobstruído — Split Recepção (app do colaborador)"], ["uT", "Quadro elétrico — Geral da OS (app do colaborador)"]]);
   });
 
   it("app do técnico: legenda curta demais ou equipamento fora da OS é recusado (a fila segura as seguintes); T2 (20): sem legenda vale", async () => {
@@ -296,7 +296,7 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
     expect((await sync([rem])).json.resultados[0]).toMatchObject({ ok: true, dados: { removidas: 1 } });
     expect((await sync([{ ...rem, id: randomUUID() }])).json.resultados[0]).toMatchObject({ ok: true, dados: { removidas: 0 } });
     expect(await prisma.osAnexo.count({ where: { clientId: "aparelho-foto-0002" } })).toBe(0);
-    expect((await historico("Foto excluída")).slice(-1)).toEqual([["uT", "Quadro elétrico (app do técnico)"]]);
+    expect((await historico("Foto excluída")).slice(-1)).toEqual([["uT", "Quadro elétrico (app do colaborador)"]]);
   });
 
   it("equipamento desvinculado da OS: as fotos dele continuam na galeria, na seção dele", async () => {

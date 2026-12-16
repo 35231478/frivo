@@ -22,7 +22,7 @@ export interface ProdutoConciliacao {
   /** Código do produto (a busca também acha por ele) */
   codigo?: number | null;
   id: string; nome: string; unidade: string; saldo?: number;
-  /** preço de venda atual, margem alvo e último custo de compra (por unidade do produto) */
+  /** preço de venda atual, margem alvo e custo médio (por unidade do produto) */
   preco: number | null; margemVenda: number | null; custo: number | null;
   fiscal: FiscalProduto;
 }
@@ -69,7 +69,7 @@ function fatorEfetivo(i: ItemConciliacao, e: Escolha, txt: string): number | nul
  *    o que o fornecedor já mandou antes chega vinculado ("aprendido"), com o fator de conversão;
  *    unidade diferente = "1 [unidade da nota] = ___ [unidade do produto]";
  *  - preço de venda NA LINHA (custo · preço · margem · markup, ao vivo): definido aqui, vai para o produto
- *    só ao lançar; custo diferente da compra anterior: só AVISA;
+ *    só ao lançar; custo diferente do custo médio: só AVISA;
  *  - financeiro: categoria e centro de custo (padrão do fornecedor), forma de pagamento (do XML) e as
  *    parcelas editáveis, com o boleto de cada uma.
  * "Salvar rascunho" grava tudo sem lançar; "Confirmar e lançar" faz tudo numa transação.
@@ -152,7 +152,7 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
       setMsg(null);
       toast(acao === "salvar"
         ? (j.faltam ? `Rascunho salvo. ${j.faltam === 1 ? "Falta 1 item" : `Faltam ${j.faltam} itens`} sem produto.` : "Rascunho salvo: tudo pronto para lançar.")
-        : "Nota lançada: entrada no estoque e conta a pagar criadas.");
+        : temFinanceiro ? "Nota lançada: entrada no estoque e conta a pagar criadas." : "Nota lançada: entrada no estoque registrada.");
       router.refresh();
     } catch {
       setMsg({ tipo: "erro", texto: "Sem conexão. Tente de novo." });
@@ -213,7 +213,6 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
                   options={pedidos.map((p) => ({ value: p.id, label: p.numero }))}
                 />
               </div>
-              <span className="text-xs text-ink-muted">Itens da nota casados com os do pedido: o custo real vai para o pedido, que fica Parcial ou Concluído.</span>
             </div>
           )}
         </div>
@@ -222,7 +221,6 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
       {msg && <p role={msg.tipo === "erro" ? "alert" : "status"} className={cn("text-sm font-medium", msg.tipo === "ok" ? "text-success-700" : "text-atrasado")}>{msg.texto}</p>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2">
         {!podeLancar && motivoSemLancar && <p className="text-xs text-ink-muted sm:mr-auto" data-sem-lancar>{motivoSemLancar}</p>}
-        {podeLancar && <p className="text-xs text-ink-muted sm:mr-auto">{temFinanceiro ? "Nada vai para o estoque nem para o financeiro antes de confirmar: até lá, é rascunho." : "Nada vai para o estoque antes de confirmar: até lá, é rascunho."}</p>}
         <Button type="button" variant="secondary" onClick={() => enviar("salvar")} loading={enviando === "salvar"} disabled={!!enviando} data-salvar-rascunho>
           <Save className="w-4 h-4" /> Salvar rascunho
         </Button>
@@ -283,7 +281,7 @@ function Vinculo({ item, escolha, onChange }: { item: ItemConciliacao; escolha: 
 
 /**
  * O resto da linha do item vinculado: conversão "1 UN = ___ kg" (aprendida ou a informar), o que entra e
- * a que custo, aviso de custo diferente da última compra, o PREÇO DE VENDA (custo · preço · margem ·
+ * a que custo, aviso de custo diferente do custo médio, o PREÇO DE VENDA (custo · preço · margem ·
  * markup ao vivo, definido aqui e aplicado ao lançar) e os dados fiscais.
  */
 function Linha({ item, escolha, fatorTxt, onFator, podePrecificar, preco, onPreco }: {

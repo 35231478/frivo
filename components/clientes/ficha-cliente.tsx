@@ -24,8 +24,10 @@ export interface ObraEntregueDaFicha { id: string; numero: string; titulo: strin
 
 const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
-export function FichaCliente({ cliente }: {
+export function FichaCliente({ cliente, layoutField = false }: {
   cliente: ClienteDaFicha & { contatosCliente?: ContatoDaFicha[]; obrasEntregues?: ObraEntregueDaFicha[] };
+  /** Na Geral igual ao Field, os contatos (coluna da direita) e as observações (Dados do cliente) já estão à vista */
+  layoutField?: boolean;
 }) {
   const secoes = secoesDaFicha(cliente);
   const contatos = emOrdem(cliente.contatosCliente ?? []);
@@ -38,7 +40,7 @@ export function FichaCliente({ cliente }: {
     <>
       {topo.map((x) => <Secao key={x.id} id={x.id} titulo={x.titulo} linhas={x.linhas} />)}
 
-      <FormSection title="Contatos" icon={<Users className="w-3.5 h-3.5" />}>
+      {!layoutField && <FormSection title="Contatos" icon={<Users className="w-3.5 h-3.5" />}>
         {contatos.length === 0 ? (
           <p className="text-sm text-ink-muted" data-ficha-vazio="contatos">Nenhum contato cadastrado.</p>
         ) : (
@@ -55,7 +57,7 @@ export function FichaCliente({ cliente }: {
             ))}
           </ul>
         )}
-      </FormSection>
+      </FormSection>}
 
       {resto.map((s) => <Secao key={s.id} id={s.id} titulo={s.titulo} linhas={s.linhas} />)}
 
@@ -79,7 +81,7 @@ export function FichaCliente({ cliente }: {
         </FormSection>
       )}
 
-      {observacoes && (
+      {observacoes && !layoutField && (
         <FormSection title="Observações" icon={<FileText className="w-3.5 h-3.5" />}>
           <p className="text-sm text-ink whitespace-pre-wrap break-words" data-observacoes-ficha>{observacoes}</p>
         </FormSection>

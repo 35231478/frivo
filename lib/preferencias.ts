@@ -9,6 +9,20 @@ import { z } from "zod";
 export const CHAVE_PREFERENCIA = /^tabela:[a-z0-9-]{1,60}$/;
 export const chaveTabela = (tela: string) => `tabela:${tela}`;
 
+/**
+ * Os FILTROS FAVORITOS de uma lista (a estrela da gaveta Filtros, como no Field). Chave "filtros:<tela>";
+ * valor { favoritos: [id do filtro] }, na ordem em que foram marcados.
+ */
+export const CHAVE_FILTROS = /^filtros:[a-z0-9-]{1,60}$/;
+export const chaveFiltros = (tela: string) => `filtros:${tela}`;
+export const filtrosFavoritosSchema = z.object({ favoritos: z.array(z.string().min(1).max(60)).max(60) }).strict();
+export type FiltrosFavoritos = z.infer<typeof filtrosFavoritosSchema>;
+/** O que vem do banco ou do navegador, sem confiar: ids de texto, sem repetir */
+export function lerFiltrosFavoritos(v: unknown): FiltrosFavoritos {
+  const r = filtrosFavoritosSchema.safeParse(v);
+  return { favoritos: r.success ? [...new Set(r.data.favoritos)] : [] };
+}
+
 /** Largura mínima e máxima de uma coluna, em px (a mínima é a do componente; a máxima evita JSON absurdo) */
 export const LARGURA_MIN = 48;
 export const LARGURA_MAX = 1600;

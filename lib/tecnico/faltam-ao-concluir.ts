@@ -5,7 +5,7 @@
  *  - Falta para concluir: o atendido com pendência (a trava de sempre, lib/execucao/pendencias) ou nenhum atendido (a
  *    trava sem equipamento, com a justificativa de quem pode concluir OS); o atalho abre o equipamento;
  *  - Ficam como não atendidos: os equipamentos a fazer ainda não atendidos (só aviso, como antes); o atalho abre o
- *    equipamento;
+ *    equipamento; P-21: "Marcar como não atendidos" marca todos de uma vez, com o motivo (opsMarcarNaoAtendidos);
  *  - Faltam fotos: os atendidos abaixo das fotos mínimas do tipo de OS (item 16); o atalho abre o equipamento já na
  *    etapa das fotos;
  *  - Materiais: o passo Materiais ainda a confirmar (A17); o atalho abre o passo, no próprio Concluir.
@@ -19,7 +19,7 @@
  * Regra pura, no aparelho (sem sinal também: retrato + fila, lib/tecnico/offline/estado).
  */
 import { equipamentosAFazer } from "@/lib/tecnico/offline/estado";
-import type { EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
+import type { EquipamentoTela, ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 /**
  * Os equipamentos a fazer que ficariam como NÃO ATENDIDOS: a regra do "Próximo equipamento" (estado › aFazer), sem o
@@ -73,6 +73,25 @@ export const ROTULO_FICAM_NAO_ATENDIDOS = "Ficam como não atendidos";
 export const ROTULO_SEGUIR_PARA_CONCLUIR = "Continuar";
 /** g2-39: o (i) curto; tocar num deles abre o equipamento (o cartão já é um botão) */
 export const DICA_FALTAM_AO_CONCLUIR = "Entram no relatório como não atendidos. Toque num deles para abrir.";
+/** P-21 (g2-39): o botão do bloco "Ficam como não atendidos" (marca todos de uma vez) */
+export const ROTULO_MARCAR_NAO_ATENDIDOS = "Marcar como não atendidos";
+/**
+ * P-21: o motivo que o botão grava em cada um — o mesmo campo do "Não atendido" de um equipamento (a observação do
+ * vínculo), que sai no relatório como "Motivo: …". O técnico troca o motivo no próprio equipamento.
+ */
+export const MOTIVO_MARCADO_AO_CONCLUIR = "Marcado ao concluir a atividade.";
+
+/**
+ * P-21: as operações do "Marcar como não atendidos" — a MESMA do "Não atendido" de um equipamento (A15/A16: `feito:
+ * false` e o motivo juntos, uma gravação por equipamento), pela fila do aparelho (sem sinal também). Só os a fazer
+ * ainda sem motivo (os de `pendentesAoConcluir`): nada que o técnico já escreveu é trocado.
+ */
+export function opsMarcarNaoAtendidos(atividadeId: string, aFazer: readonly Pick<EquipamentoTela, "equipamento" | "feito" | "observacao">[]): NovaOperacao[] {
+  return aFazer.filter((e) => !e.feito && !(e.observacao ?? "").trim()).map((e) => ({
+    tipo: "equipamento" as const, atividadeId, equipamentoId: e.equipamento.id, dados: { feito: false, observacao: MOTIVO_MARCADO_AO_CONCLUIR },
+  }));
+}
+
 export const TITULO_MATERIAIS_ANTES = "Materiais";
 /** O atalho do material a confirmar: abre o passo Materiais do Concluir */
 export const ROTULO_ATALHO_MATERIAIS = "Confirmar os materiais";

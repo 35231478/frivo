@@ -1,4 +1,5 @@
 import { temModulo } from "@/lib/modulos/servidor";
+import { equipamentosForaDoPlano } from "@/lib/pmoc-fora-do-plano-server";
 import type { Metadata } from "next";
 import { obraDaOs } from "@/lib/projetos/os-server";
 import { noEscopo } from "@/lib/escopo/proprios-server";
@@ -27,12 +28,16 @@ import { conversasDaOs } from "@/lib/whatsapp/os-server";
 import { avisosChegadaDaOs } from "@/lib/os/aviso-chegada-server";
 import { semDecimal } from "@/lib/decimal";
 import { inicioAoVivo } from "@/lib/os/andamento-ao-vivo";
+import { configConferencia, conferenciaDaOs, conferentesDaEmpresa } from "@/lib/materiais/conferencia-server";
+import { faturarEsperaConferencia, situacaoConferir } from "@/lib/os/conferencia";
+import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
+import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
-export default async function OsDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
+export default async function OsDetalhePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; conferir?: string }> }) {
   const { id } = await params;
-  const { aba } = await searchParams;
+  const { aba, conferir } = await searchParams;
   const session = await auth();
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
   if (session?.user && !(await noEscopo(session.user, "ordem", id))) notFound();
@@ -44,8 +49,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const os = await prisma.ordemServico.findFirst({
     where: { id, empresaId },
     include: {
-      cliente: { select: { id: true, nome: true, nomeFantasia: true } },
-      unidade: { select: { id: true, nome: true, cidade: true, estado: true } },
+      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, email: true, logo: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
+      unidade: { select: { id: true, nome: true, cidade: true, estado: true, logradouro: true, numero: true, complemento: true, bairro: true, cep: true, latitude: true, longitude: true } },
       contrato: { select: { id: true, numero: true, materiaisCampo: true } },
       // Orçamento aprovado que gerou a OS ("Gerar OS"): vira um atalho no cabeçalho
       // Previsto x executado (Resumo): o que o orçamento previa (quantidade dos serviços e equipamentos cobertos)
@@ -59,11 +64,16 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       // Atraso justificado: quem marcou (o motivo e a data são colunas da própria OS)
       atrasoJustificadoPor: { select: { id: true, nome: true } },
       // Aceite do cliente: "concluída, aguardando confirmação" no cabeçalho e no que falta
-      aceite: { select: { situacao: true, metodo: true, nome: true, confirmadoEm: true, ressalva: true } },
+      aceite: { select: { situacao: true, metodo: true, nome: true, confirmadoEm: true, ressalva: true, assinatura: true } },
+      // OS igual ao Field (parte 7): o Tipo de OS da própria OS e os Marcadores (Dados da OS)
+      tipoOs: { select: { id: true, nome: true, cor: true } },
+      marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
       atividades: {
         include: {
           tipoOs: { select: { id: true, nome: true, cor: true } },
-          tecnico: { select: { id: true, nome: true, especialidades: true } },
+          // Parte 7: a Classificação (Editar atividade)
+          classificacao: { select: { id: true, nome: true } },
+          tecnico: { select: { id: true, nome: true, especialidades: true, avatar: true } },
           equipe: { select: { id: true, nome: true, cor: true } },
           tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
           // A9: todas as equipes escolhidas e quem estava (informado pelo app)
@@ -100,6 +110,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
         orderBy: { criadoEm: "asc" },
         select: {
           id: true, descricao: true, statusCobranca: true, valor: true, criadoEm: true, atividade: { select: { titulo: true } },
+          // Ficha da OS (parte 2): o adicional aparece no equipamento da visita
+          atividadeId: true, equipamentoId: true,
           equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } }, criadoPor: { select: { nome: true } },
           fotos: { orderBy: { criadoEm: "asc" }, select: { id: true } },
         },
@@ -139,6 +151,11 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   // Contas a receber da OS (pela medição ou pelo orçamento ligado): só para quem vê o financeiro
   const u = session!.user!;
   const contasReceber = pode(u.permissoes, "financeiro", "visualizar", u.role) ? await contasVinculadas(empresaId, { ordemServicoId: os.id }) : [];
+  // OS no jeito do Field (parte 1): o número da aba Despesas. Só conta para quem vê a aba (a mesma permissão da rota das despesas)
+  const despesasQtd = pode(u.permissoes, "financeiro", "visualizar", u.role)
+    ? await prisma.despesaCampo.count({ where: { empresaId, ordemServicoId: os.id } }).catch(() => null) : null;
+  // OS igual ao Field (parte 3): o número da aba Formulários, com o escopo de quem olha (o técnico vê os das atividades dele)
+  const formulariosQtd = await contarFormulariosDaOs(empresaId, os.id, filtroEscopo(escopoDaSessao(session!))).catch(() => 0);
 
   // Faturar: a OS já está numa fatura/medição viva (direto, relatório ou o orçamento de origem)? Nunca oferece de novo
   const fatura = await osJaFaturada(os.id);
@@ -162,11 +179,30 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const comissaoExecutor = (await temModulo(empresaId, "desempenho"))
     && (await prisma.comissaoRegra.count({ where: { empresaId, ativo: true, papel: "EXECUTOR" } })) > 0;
 
+  // Parte 5a: a etapa "A conferir" (lib/os/conferencia). A situação desta OS na fila, se Faturar espera e, para quem não
+  // confere, com quem ela está (o selo "Com … para conferir"). Tolerante: sem as colunas no banco, a OS abre sem a etapa
+  const conferencia = await (async () => {
+    const etapa = await configConferencia(empresaId);
+    if (!etapa.ligada) return null;
+    const naFila = await conferenciaDaOs(empresaId, u, os.id);
+    const situacao = situacaoConferir(naFila?.situacao ?? null);
+    return {
+      // "Faturar espera" vale para esta OS só se ela foi concluída a partir de quando a etapa passou a valer
+      ligada: true, espera: faturarEsperaConferencia(etapa, situacao, naFila?.item.concluidaEm, etapa.desde), situacao,
+      conferentes: situacao === "A_CONFERIR" ? await conferentesDaEmpresa(empresaId) : [],
+    };
+  })().catch(() => null);
+
   // PMOC (Etapa 2): a OS foi gerada pelo cronograma de um plano? Leitura à parte e tolerante: se as
   // tabelas do cronograma ainda não existirem no banco, a OS abre normalmente, só sem o atalho.
   const pmoc = await prisma.pmocExecucao.findFirst({ where: { ordemServicoId: os.id }, select: { pmoc: { select: { id: true, nome: true } } } }).then((x) => x?.pmoc ?? null).catch(() => null);
+  // Item 4 (PMOC 12/2026): o equipamento do cliente fora do plano vigente do local ("incluir?"); só para quem vê PMOC, tolerante
+  const foraDoPlano = pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(empresaId, "pmoc"))
+    ? await equipamentosForaDoPlano(empresaId, os.id).catch(() => []) : [];
   // Projetos (O-1, PR B): a OS é de uma obra? (a obra, a etapa e a quantidade executada; tolerante, como o PMOC)
   const obra = await obraDaOs(empresaId, os.id);
+  // OS igual ao Field (parte 4): as OS ligadas à mão (o selo da aba Vínculos; tolerante, sem a tabela fica 0)
+  const vinculosQtd = await prisma.osVinculo.count({ where: { empresaId, OR: [{ ordemServicoId: os.id }, { vinculadaId: os.id }] } }).catch(() => 0);
 
   // Atraso justificado × desempenho: mês fechado não muda. Quem justifica é avisado quando o atraso
   // é de um mês que já fechou (tolerante: sem o Desempenho no banco, só não há aviso).
@@ -185,7 +221,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const avisosChegada = await avisosChegadaDaOs(empresaId, os.id).catch(() => []);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, nadaACobrar, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento, nadaACobrar, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,
@@ -194,5 +230,5 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
     modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais: pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro")), materiaisAFaturar,
     // Previsto x executado: a quantidade dos serviços do orçamento vai como número (Decimal não atravessa para a tela)
-    orcamentoOrigem: os.orcamentoOrigem ? { ...os.orcamentoOrigem, servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} />;
+    orcamentoOrigem: os.orcamentoOrigem ? { ...os.orcamentoOrigem, servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} conferirInicial={conferir === "1"} />;
 }

@@ -46,10 +46,10 @@ describe("o ⓘ e o vocabulário", () => {
   });
 
   it("o botão do topo não promete importar NF para quem não lança", () => {
-    const src = ler(ESTOQUE);
-    expect(src).toMatch(/podeLancar \? "Importar NF de compra" : "Notas de compra"/);
-    // e nem se veste de ação principal nesse caso
-    expect(src).toMatch(/podeLancar\s*\n?\s*\?\s*"bg-primary-500/);
+    const src = ler("components/estoque/estoque-barra.tsx");
+    // quem lança: o primário "Importar NF de compra"; quem não lança: "Notas de compra" no Mais ações, sem primário
+    expect(src).toMatch(/novo=\{podeLancar \? \(\s*<Link href="\/estoque\/notas\?importar=1" data-ir-notas title="Importar NF de compra" className="btn-primary/);
+    expect(src).toMatch(/\.\.\.\(!podeLancar \? \[\{ id: "notas", rotulo: "Notas de compra"/);
   });
 });
 
@@ -68,6 +68,16 @@ describe("as filas na tabela da casa", () => {
       expect(src).not.toMatch(/<thead/);
     });
   }
+
+  it("o alto é o cabeçalho padrão das listas: título, ⓘ e total; Voltar continua para quem vê o estoque", () => {
+    for (const [arq, titulo] of [[SEPARACAO, "A separar"], [DEVOLUCAO, "A devolver"]] as const) {
+      const src = ler(arq);
+      expect(src, arq).toContain('import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";');
+      expect(src, arq).toContain(`<CabecalhoLista titulo="${titulo}" total={fila.length} ajuda={<Dica rotulo="${titulo}" lado="direita"`);
+      expect(src, arq).not.toContain("data-total-fila");
+      expect(src, arq).toContain('{verEstoque && <Link href="/estoque"');
+    }
+  });
 
   it("as duas filas continuam sendo de quem separa (a página redireciona sem a permissão)", () => {
     for (const arq of [SEPARACAO, DEVOLUCAO]) {
@@ -97,7 +107,8 @@ describe("toda gravação confirma por toast", () => {
     expect(src).toMatch(/toast\(`\$\{FEITO\[op\]\}\. Saldo agora: \$\{formatarQtd\(j\.saldo\)\} \$\{un\}\.`\)/);
     // o toast diz qual operação foi
     const feito = src.match(/const FEITO: Record<Op, string> = \{[\s\S]*?\};/)![0];
-    for (const t of ["Entrada lançada", "Saída lançada", "Ajuste lançado", "Inventário lançado"]) expect(feito).toContain(t);
+    for (const t of ["Entrada lançada", "Saída lançada", "Ajuste lançado"]) expect(feito).toContain(t);
+    expect(feito).not.toContain("Inventário"); // ES-5: o Inventário virou o Ajuste
   });
 
   it("preço de venda: toast no sucesso, tela só com erro", () => {
@@ -127,10 +138,11 @@ describe("o razão não tem porta de saída", () => {
     }
   });
 
-  it("o extrato continua mostrando AJUSTE e INVENTÁRIO como movimento (é assim que se corrige)", () => {
+  it("o extrato continua mostrando AJUSTE e a contagem como movimento (é assim que se corrige)", () => {
     expect(ler("lib/estoque/regras.ts")).toMatch(/AJUSTE/);
+    expect(ler("lib/estoque/regras.ts")).toMatch(/INVENTARIO: "Contagem"/);
     expect(ler(LANCAR)).toMatch(/\{ id: "AJUSTE", label: "Ajuste"/);
-    expect(ler(LANCAR)).toMatch(/\{ id: "INVENTARIO", label: "Inventário"/);
+    expect(ler(LANCAR)).not.toMatch(/id: "INVENTARIO"/); // ES-5: um jeito só de corrigir o saldo à mão
   });
 });
 

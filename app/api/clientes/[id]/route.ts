@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { enderecoPrincipalMudou, enderecosIguais, localDoEndereco } from "@/lib/clientes/endereco-principal";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
@@ -9,6 +11,7 @@ import { clienteContextoSchema, clienteSchema, dadosParciais } from "@/lib/valid
 import { contatoSeguro } from "@/lib/contato-cliente";
 import { definirAtivoCliente } from "@/lib/acoes-massa/regras";
 import { clienteComMesmoDocumento, erroDocumentoCliente, mesmoDocumento } from "@/lib/clientes/documento-server";
+import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -31,7 +34,6 @@ export async function GET(_: NextRequest, { params }: Params) {
       unidades: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }] },
       anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
       contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }] },
-      interacoes: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: { criadoEm: "desc" }, take: 50 },
       _count: { select: { contratos: true } },
     },
   });
@@ -53,7 +55,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const bruto = await req.json();
   // PJ4.2 (decisão 12): "Atualizar também o local Principal?" — só com o "sim" (a tela pergunta)
   const { atualizarLocalPrincipal, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
-  const parsed = clienteSchema.safeParse(body);
+  const parsed = await comCorrecaoDaEmpresa(empresaId, () => clienteSchema.safeParse(body));
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
@@ -81,11 +83,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
+  // O código IBGE da cidade vai junto com o endereço (lista nacional de municípios)
+  const dadosCliente = await comCodigoIbge(resto, existente);
   const atualizado = await prisma.$transaction(async (tx) => {
     const c = await tx.cliente.update({
       where: { id },
       data: {
-        ...resto,
+        ...dadosCliente,
         responsavelTecnicoId: responsavelTecnicoId || null,
         segmento: segmento || null,
         origem: origem || null,
@@ -98,10 +102,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // antes (nunca sincroniza sozinho; as OS já criadas guardam o endereço delas e não mudam)
     if (atualizarLocalPrincipal === true && enderecoPrincipalMudou(existente, c)) {
       const principal = await tx.unidade.findFirst({ where: { clienteId: id, empresaId, principal: true, ativo: true } });
-      if (principal && enderecosIguais(principal, existente)) await tx.unidade.update({ where: { id: principal.id }, data: localDoEndereco(c) });
+      if (principal && enderecosIguais(principal, existente)) await tx.unidade.update({ where: { id: principal.id }, data: { ...localDoEndereco(c), codigoIbge: c.codigoIbge } });
     }
     return c;
   });
+  // Histórico do cadastro (como no Field): quem mudou o quê, de e para (só se algum campo do histórico mudou)
+  const quem = { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name };
+  await registrarAlteracaoClienteFora(id, existente.ativo && !atualizado.ativo ? "ARQUIVADO" : !existente.ativo && atualizado.ativo ? "DESARQUIVADO" : "ATUALIZADO", quem, existente, atualizado);
   return NextResponse.json(atualizado);
 }
 
@@ -124,13 +131,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   // Edição no contexto (de dentro da OS e do orçamento): só telefone, celular e e-mail, e só o que mudou.
   // Mesma permissão da edição completa (conferida acima); o resto do cadastro não é tocado.
   if (body && typeof body === "object" && !Array.isArray(body) && !("ativo" in body)) {
-    const parsed = clienteContextoSchema.safeParse(body);
+    const parsed = await comCorrecaoDaEmpresa(empresaId, () => clienteContextoSchema.safeParse(body));
     if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
     const dados = dadosParciais(parsed.data);
     if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
     const atualizado = await prisma.cliente.update({
       where: { id }, data: dados, select: { id: true, nome: true, nomeFantasia: true, telefone: true, celular: true, email: true },
     });
+    await registrarAlteracaoClienteFora(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, existente, dados);
     return NextResponse.json(atualizado);
   }
   if (typeof body.ativo !== "boolean") {

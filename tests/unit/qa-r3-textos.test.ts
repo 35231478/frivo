@@ -19,8 +19,8 @@ describe("QA-17: o número da OS sem o prefixo dobrado", () => {
     expect(texto).toBe("Manutenção — R$ 900,00 | Ref.: Medição MED-12 · OS-1271, OS-1272");
     expect(texto).not.toContain("OS OS-");
   });
-  it("fatura da OS, linhas da OS na medição do contrato, pedido de compra e fluxo de caixa usam rotuloDaOs", () => {
-    for (const arq of ["lib/faturamento/faturar-server.ts", "lib/faturamento/medicao-contrato-server.ts", "components/compras/pedido-compra-documento.tsx", "app/(dashboard)/financeiro/fluxo-caixa/page.tsx"]) {
+  it("fatura da OS, linhas da OS na medição do contrato e pedido de compra usam rotuloDaOs (a lista do a faturar saiu do fluxo de caixa no F4)", () => {
+    for (const arq of ["lib/faturamento/faturar-server.ts", "lib/faturamento/medicao-contrato-server.ts", "components/compras/pedido-compra-documento.tsx"]) {
       const src = ler(arq);
       expect(src, arq).toContain("rotuloDaOs(");
       expect(src, arq).not.toMatch(/`OS \$\{(os|origem\.os)\.numero\}/);

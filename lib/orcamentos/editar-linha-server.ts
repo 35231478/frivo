@@ -28,7 +28,7 @@ const n = (v: unknown) => Number(v ?? 0) || 0;
 export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: string, linhaId: string, m: MudancaDaLinha, quem?: QuemEdita): Promise<ResultadoLinha> {
   const o = await prisma.orcamento.findFirst({
     where: { id: orcamentoId, empresaId },
-    include: { servicos: { orderBy: { ordem: "asc" }, include: { materiais: { orderBy: { ordem: "asc" } } } }, produtos: { orderBy: { ordem: "asc" } } },
+    include: { servicos: { orderBy: { ordem: "asc" }, include: { materiais: { orderBy: { ordem: "asc" } } } }, produtos: { orderBy: { ordem: "asc" } }, despesas: true },
   });
   if (!o) return { ok: false, status: 404, erro: "Orçamento não encontrado" };
   const servico = o.servicos.find((s) => s.id === linhaId);
@@ -75,7 +75,7 @@ export async function editarLinhaDoOrcamento(empresaId: string, orcamentoId: str
   const valores = montarValoresOrcamento({
     servicos, produtos, desconto: 0, tipoDesconto: "VALOR",
     descontoServicos: n(o.descontoServicos), tipoDescontoServicos: o.tipoDescontoServicos, descontoProdutos: n(o.descontoProdutos), tipoDescontoProdutos: o.tipoDescontoProdutos,
-  } as unknown as OrcamentoInput, n(o.issAliquota), o.cobrancaMateriais);
+  } as unknown as OrcamentoInput, n(o.issAliquota), o.cobrancaMateriais, o.despesas);
 
   const tipo = servico ? "SERVICO" as const : "PRODUTO" as const;
   const novo = servico ? valores.servicos[o.servicos.indexOf(servico)] : valores.produtos[doUsuario.indexOf(produto!)];

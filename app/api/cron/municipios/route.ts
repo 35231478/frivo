@@ -1,0 +1,21 @@
+import { NextRequest, NextResponse } from "next/server";
+import { garantirTabelaMunicipios } from "@/lib/municipios/municipios-server";
+
+/**
+ * Rotina diária da lista nacional de municípios (vercel.json): deixa a tabela "municipios" igual à lista do código
+ * (lib/municipios/lista-ibge.json). Idempotente: com a tabela completa, só conta e não escreve nada. SÓ autoriza por
+ * `Authorization: Bearer <CRON_SECRET>`. Liberada no middleware (rota de cron).
+ */
+export const maxDuration = 120;
+
+function autorizado(req: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  return req.headers.get("authorization") === `Bearer ${secret}`;
+}
+
+export async function GET(req: NextRequest) {
+  if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const r = await garantirTabelaMunicipios();
+  return NextResponse.json({ ok: true, ...r });
+}

@@ -54,16 +54,16 @@ const CLIENTE: any = {
 
 // Leva H (mudança intencional): "Dados gerais" virou "Dados"; os locais ganharam a aba própria (Locais, pelo
 // vocabulário de 07/12); "Relacionamento" (interações manuais + satisfação) virou o Histórico automático.
-const LABELS_ABAS = ["Dados", "Locais", "Histórico", "Atendimento", "Comunicação", "Portal", "Anexos"];
+// Anotação do Edione (varredura operacional): Histórico e Comunicação entre as últimas.
+const LABELS_ABAS = ["Dados", "Locais", "Atendimento", "Portal", "Anexos", "Histórico", "Comunicação"];
 
 describe("Abas do cliente", () => {
-  it("as abas são exatamente as previstas, com Atendimento e Anexos por último", async () => {
+  it("as abas são exatamente as previstas, com Histórico e Comunicação por último", async () => {
     await montar(CLIENTE);
     const nav = caixa.querySelector("[data-abas-cliente]")!;
     const botoes = [...nav.querySelectorAll("button")].map((b) => txt(b));
     expect(botoes).toEqual(LABELS_ABAS);
-    // Anexos é a última aba
-    expect(botoes[botoes.length - 1]).toBe("Anexos");
+    expect(botoes.slice(-2)).toEqual(["Histórico", "Comunicação"]);
     // as abas removidas não existem mais como aba
     for (const removida of ["Faturamento", "Contratos", "Relacionamento"]) {
       expect(botoes.some((b) => b === removida)).toBe(false);

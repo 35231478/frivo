@@ -3,6 +3,7 @@
  * onde/quando a conta nasce fica em lib/financeiro-server.ts (gerarContaReceberDoOrcamento /
  * gerarContaReceberDaMedicao).
  */
+import { cobrancasPorAno, parcelaDoContrato, textoParcela, type ResumoAno } from "@/lib/contratos/parcela";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { origemDaConta } from "@/lib/financeiro/conta-receber-gestao";
@@ -12,6 +13,10 @@ import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/fatur
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { detalheDaRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
+import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
+import { formatarMoeda, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
+import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 type Cliente = Prisma.TransactionClient | typeof prisma;
 
@@ -22,6 +27,32 @@ export async function registrarEventoCR(
   await db.contaReceberEvento.create({
     data: { empresaId: e.empresaId, contaReceberId: e.contaReceberId, tipo: e.tipo, detalhe: e.detalhe ?? null, usuarioId: e.usuarioId ?? null },
   });
+}
+
+/**
+ * Excluir (lógico) uma conta a receber: ela sai das listas e dos totais (CANCELADA, com `excluidaEm`); o registro e o
+ * histórico ficam (evento "Excluída"). Só exclui se ainda não foi excluída: dois cliques não gravam dois eventos. Quem
+ * chama confere antes a regra (motivoNaoExcluir). Usam o Excluir da linha e o desfazer do lote de receitas importadas.
+ * Devolve se excluiu.
+ */
+export async function excluirContaReceber(
+  db: Cliente,
+  p: {
+    empresaId: string; usuarioId?: string | null; justificativa?: string | null;
+    conta: { id: string; numero: string; valor: unknown; status: string; canceladaEm: Date | null; motivoCancelamento: string | null };
+  },
+): Promise<boolean> {
+  const c = p.conta;
+  const r = await db.contaReceber.updateMany({
+    where: { id: c.id, empresaId: p.empresaId, excluidaEm: null },
+    data: { excluidaEm: new Date(), status: "CANCELADO", canceladaEm: c.canceladaEm ?? new Date(), motivoCancelamento: c.motivoCancelamento ?? "Excluída" },
+  });
+  if (!r.count) return false;
+  await registrarEventoCR({
+    empresaId: p.empresaId, contaReceberId: c.id, tipo: "EXCLUIDA", usuarioId: p.usuarioId ?? null,
+    detalhe: [`${c.numero} — ${formatarMoeda(Number(c.valor))} (situação anterior: ${LABELS_STATUS_CONTA_RECEBER[c.status] ?? c.status})`, p.justificativa].filter(Boolean).join(" · "),
+  }, db);
+  return true;
 }
 
 /** A conta com o que as regras precisam (status, origem, boleto, notas). Excluída também volta (para recusar com motivo). */
@@ -63,7 +94,13 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     where: { id, empresaId, excluidaEm: null },
     include: {
       ...INCLUDE_ORIGEM,
-      cliente: { select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } },
+      // O painel "Detalhe do lançamento" monta as ações sozinho (fora da lista também: a aba Cobrança da OS): o
+      // contato da cobrança (WhatsApp, e-mail) vem junto
+      cliente: {
+        select: {
+          id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, celular: true, whatsappFaturamento: true, emailsFaturamento: true,
+        },
+      },
       categoriaFinanceira: { select: { id: true, nome: true, cor: true, ativo: true } },
       centroCusto: { select: { id: true, nome: true, ativo: true } },
       contaBancaria: { select: { id: true, nome: true, ativo: true } },
@@ -71,11 +108,21 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       recebimentos: {
         orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
         select: {
-          id: true, valor: true, data: true, formaPagamento: true, origem: true, observacao: true, contaBancaria: { select: { nome: true } }, usuario: { select: { nome: true } },
+          id: true, valor: true, jurosMulta: true, desconto: true, multa: true, tarifa: true, data: true, formaPagamento: true, origem: true, observacao: true, contaBancaria: { select: { nome: true } }, usuario: { select: { nome: true } },
           estornadoEm: true, motivoEstorno: true, estornadoPor: { select: { nome: true } },
         },
       },
       perdaPor: { select: { nome: true } },
+      // Repetir lançamento (PR 4): o total do "5/12"
+      recorrencia: { select: { ocorrencias: true } },
+      // Rateio (PR 3): a gaveta mostra o rateio inteiro
+      rateios: {
+        orderBy: [{ ordem: "asc" }, { id: "asc" }],
+        select: {
+          categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true, cor: true } },
+          centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } },
+        },
+      },
     },
   });
   if (!conta) return null;
@@ -108,6 +155,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
   const num = (v: unknown) => Number(v ?? 0);
   // Renegociação: para onde foi (original) e de onde veio (a conta nova ou parcela dela)
   const reneg = await detalheDaRenegociacao(prisma, conta);
+  // Anexos (PR 5): os da conta e, na parcela, os do lançamento
+  const anexos = await anexosDaGaveta(empresaId, conta.id, lanc?.id ?? null);
   // P5 — "Faturas desta venda": quando a origem foi faturada em partes, as faturas irmãs (valor, parte,
   // status, nota) para a gaveta destacar a desta conta. Leitura pura; só quando há mais de uma fatura viva.
   // A origem vem da conta (orcamentoId) ou dos itens da medição avulsa (orçamento ou OS faturados).
@@ -124,12 +173,28 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       ? [...c.orcamento.servicos, ...c.orcamento.produtos].map((i) => ({ descricao: i.descricao, quantidade: num(i.quantidade), valorUnitario: num(i.valorUnitario), valorTotal: num(i.valorTotal) }))
       : [];
 
+  // Repetição: quantas seguintes ainda estão em aberto (Editar e Cancelar perguntam o alcance)
+  const proximas = conta.recorrenciaId ? (await contarProximasEmAberto(prisma, empresaId, [conta])).get(conta.id) ?? 0 : 0;
+
   return {
     id: c.id, numero: c.numero, descricao: c.descricao, valor: num(c.valor), status: c.status,
+    // Painel "Detalhe do lançamento" (PR A): o que as ações da conta precisam quando ela não está na página da lista
+    clienteId: c.cliente.id,
+    whatsapp: c.cliente.whatsappFaturamento ?? c.cliente.celular ?? c.cliente.telefone ?? null,
+    email: c.cliente.emailsFaturamento?.[0] ?? c.cliente.email ?? null,
+    centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
+    boletoEmitidoEm: c.boletoEmitidoEm, boletoVencimento: c.boletoVencimento, boletoLinhaDigitavel: c.boletoLinhaDigitavel,
+    boletoCodigoBarras: c.boletoCodigoBarras, boletoPixCopiaECola: c.boletoPixCopiaECola,
+    valorPerda: c.valorPerda == null ? null : num(c.valorPerda),
+    recorrenciaId: conta.recorrenciaId, recorrenciaProximas: proximas,
+    /** "Recorrente" (Sim/Não) do Conta Azul: a conta (ou o lançamento da parcela) nasceu de uma repetição */
+    recorrente: !!(conta.recorrenciaId || lanc?.recorrenciaId),
+    projetoId: lanc ? lanc.projetoId : c.projetoId, projetoMedicaoId: lanc ? lanc.projetoMedicaoId : c.projetoMedicaoId,
+    projetoMedicaoNumero: (lanc ?? c).projetoMedicao?.numero ?? null, projetoRetencao: lanc ? lanc.projetoRetencao : c.projetoRetencao,
     // Baixa parcial: quanto entrou e quanto falta; cada recebimento
     valorRecebido: recebidoDaConta(c), saldo: saldoDaConta(c),
     recebimentos: conta.recebimentos.map((r) => ({
-      id: r.id, valor: num(r.valor), data: r.data, formaPagamento: r.formaPagamento, origem: r.origem, observacao: r.observacao,
+      id: r.id, valor: num(r.valor), jurosMulta: num(r.jurosMulta), desconto: num(r.desconto), multa: num(r.multa), tarifa: num(r.tarifa), data: r.data, formaPagamento: r.formaPagamento, origem: r.origem, observacao: r.observacao,
       contaBancaria: r.contaBancaria?.nome ?? null, usuario: r.usuario?.nome ?? null,
       estornadoEm: r.estornadoEm, motivoEstorno: r.motivoEstorno, estornadoPor: r.estornadoPor?.nome ?? null,
     })),
@@ -143,6 +208,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     renegociacao: reneg.renegociacao,
     // Parcelas: a própria (n/N), o lançamento e as irmãs
     parcelaNumero: conta.parcelaNumero, parcelaTotal: conta.parcelaTotal, lancamentoId: conta.lancamentoId,
+    // Repetição: a ocorrência "5/12"
+    recorrenciaNumero: conta.recorrenciaNumero, recorrenciaTotal: conta.recorrencia?.ocorrencias ?? null,
     lancamento: lanc ? { id: lanc.id, numero: lanc.numero, valor: num(lanc.valor) } : null,
     parcelas: parcelas.map((x) => ({
       id: x.id, numero: x.numero, valor: num(x.valor), status: x.status, dataVencimento: x.dataVencimento,
@@ -151,12 +218,20 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     })),
     dataVencimento: c.dataVencimento, dataRecebimento: c.dataRecebimento, criadoEm: c.criadoEm,
     formaPagamento: c.formaPagamento, banco: c.banco, observacao: c.observacao,
+    dataCompetencia: c.dataCompetencia, codigoReferencia: c.codigoReferencia, nsu: c.nsu,
+    // PR 6: a data em que o cliente disse que paga
+    previsaoRecebimento: c.previsaoRecebimento,
     canceladaEm: c.canceladaEm, motivoCancelamento: c.motivoCancelamento,
     categoriaId: c.categoriaId, categoria: c.categoria, categoriaFinanceira: c.categoriaFinanceira,
     centroCusto: c.centroCusto, contaBancaria: c.contaBancaria,
+    rateio: conta.rateios.map((r) => ({
+      categoriaId: r.categoriaId, valor: num(r.valor), percentual: num(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
+      centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: num(x.valor), percentual: num(x.percentual), nome: x.centroCusto.nome })),
+    })),
+    anexos,
     cliente: { id: c.cliente.id, nome: c.cliente.nomeFantasia ?? c.cliente.nome, cpfCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj },
     origem: origemDaConta(c),
-    medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, rotulo: rotuloMedicao(c.medicao), relatorios: c.medicao.relatorios.map((r) => ({ id: r.id, numero: r.numero })) } : null,
+    medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, avulsa: c.medicao.avulsa, rotulo: rotuloMedicao(c.medicao), relatorios: c.medicao.relatorios.map((r) => ({ id: r.id, numero: r.numero })) } : null,
     // Faturas da venda (origem faturada em partes); null quando é fatura única (sem consolidação a mostrar)
     faturamento,
     // Bruto, cada retenção e o líquido — só quando a medição tem retenção marcada
@@ -178,13 +253,33 @@ export async function detalhesDaConta(empresaId: string, id: string) {
   };
 }
 
+/**
+ * O que vale para a empresa toda e as ações da conta usam (o painel aberto fora da lista: link direto, aba Cobrança da
+ * OS): a integração do Banco Inter ligada (boleto), quem cobra e a chave PIX (mensagem de cobrança) e a conta bancária
+ * padrão (vem marcada no Informar recebimento). A lista manda os mesmos pela página.
+ */
+export async function contextoDasAcoes(empresaId: string) {
+  const [integracao, empresa, contaPadraoId] = await Promise.all([
+    prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
+    contaPadraoDaEmpresa(empresaId),
+  ]);
+  return {
+    interAtivo: !!integracao?.ativo,
+    remetente: empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : null,
+    contaPadraoId,
+  };
+}
+
 export interface ContaResumo {
   id: string; numero: string; valor: number; status: string; dataVencimento: Date | null;
   valorRecebido: number; parcelaNumero: number | null; parcelaTotal: number | null;
+  /** Contratos PR3: a competência (do contrato) e o rótulo "Parcela X de N" (derivado, só nas cobranças do contrato) */
+  refAno?: number | null; refMes?: number | null; rotulo?: string | null;
 }
 
-const RESUMO = { id: true, numero: true, valor: true, status: true, dataVencimento: true, valorRecebido: true, parcelaNumero: true, parcelaTotal: true } as const;
-type LinhaResumo = { id: string; numero: string; valor: unknown; status: string; dataVencimento: Date | null; valorRecebido: unknown; parcelaNumero: number | null; parcelaTotal: number | null };
+const RESUMO = { id: true, numero: true, valor: true, status: true, dataVencimento: true, valorRecebido: true, parcelaNumero: true, parcelaTotal: true, refAno: true, refMes: true } as const;
+type LinhaResumo = { id: string; numero: string; valor: unknown; status: string; dataVencimento: Date | null; valorRecebido: unknown; parcelaNumero: number | null; parcelaTotal: number | null; refAno: number | null; refMes: number | null };
 
 /** A conta parcelada (o lançamento) aparece pelas parcelas dela — são elas as cobranças */
 async function resumir(xs: LinhaResumo[]): Promise<ContaResumo[]> {
@@ -196,6 +291,7 @@ async function resumir(xs: LinhaResumo[]): Promise<ContaResumo[]> {
   return linhas.map((x) => ({
     id: x.id, numero: x.numero, valor: Number(x.valor), status: x.status, dataVencimento: x.dataVencimento,
     valorRecebido: Number(x.valorRecebido), parcelaNumero: x.parcelaNumero, parcelaTotal: x.parcelaTotal,
+    refAno: x.refAno, refMes: x.refMes,
   }));
 }
 
@@ -206,15 +302,23 @@ const ABERTAS = new Set(["PREVISTO", "A_RECEBER", "ATRASADO"]);
  * primeiro) e as últimas (recebidas, perdidas, renegociadas — da mais recente). A parcelada aparece pelas parcelas.
  * Sem as canceladas. Quem chama só pede para quem vê o financeiro.
  */
-export async function cobrancasDoContrato(empresaId: string, contratoId: string, limite = { proximas: 3, ultimas: 6 }): Promise<{ proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number }> {
-  const xs = await resumir(await prisma.contaReceber.findMany({
-    where: { empresaId, contratoId, excluidaEm: null, status: { not: "CANCELADO" } }, select: RESUMO, orderBy: { dataVencimento: "asc" },
-  }));
+export async function cobrancasDoContrato(empresaId: string, contratoId: string, limite = { proximas: 3, ultimas: 6 }): Promise<CobrancasDoContrato> {
+  const [linhas, contrato] = await Promise.all([
+    prisma.contaReceber.findMany({ where: { empresaId, contratoId, excluidaEm: null, status: { not: "CANCELADO" } }, select: RESUMO, orderBy: { dataVencimento: "asc" } }),
+    prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { dataInicio: true, dataFim: true, periodicidade: true } }),
+  ]);
+  // Contratos PR3: "Parcela X de N" na cobrança da competência (a parcela de uma conta parcelada mantém o "Parcela x/y" dela)
+  const xs = (await resumir(linhas)).map((c) => {
+    if (!contrato || c.parcelaNumero != null || c.refAno == null || c.refMes == null) return c;
+    const p = parcelaDoContrato(contrato, c.refAno, c.refMes);
+    return p ? { ...c, rotulo: textoParcela(p) } : c;
+  });
   const vence = (c: ContaResumo) => c.dataVencimento?.getTime() ?? 0;
   const abertas = xs.filter((c) => ABERTAS.has(c.status)).sort((a, b) => vence(a) - vence(b));
   const outras = xs.filter((c) => !ABERTAS.has(c.status) && c.status !== "CANCELADO").sort((a, b) => vence(b) - vence(a));
-  return { proximas: abertas.slice(0, limite.proximas), ultimas: outras.slice(0, limite.ultimas), total: xs.length };
+  return { proximas: abertas.slice(0, limite.proximas), ultimas: outras.slice(0, limite.ultimas), total: xs.length, porAno: cobrancasPorAno(xs) };
 }
+export type CobrancasDoContrato = { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number; porAno: ResumoAno[] };
 
 /** Contas a receber de um orçamento, de uma medição ou de uma OS (pela medição ou pelo orçamento ligado). */
 export async function contasVinculadas(empresaId: string, de: { orcamentoId?: string; medicaoId?: string; ordemServicoId?: string }): Promise<ContaResumo[]> {

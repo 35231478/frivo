@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import Link from "next/link";
-import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, ScrollText, Tags, X } from "lucide-react";
+import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
+import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
@@ -30,6 +31,7 @@ import {
 } from "@/lib/tecnico/despesas";
 import { semSinalDeAtencao } from "@/lib/reembolso/sinais";
 import { ROTULO_QUANDO, type QuandoTipo } from "@/lib/reembolso/config";
+import { gruposDoSeletor, previaDespesaEmpresa, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 import type { DespesaEscritorio, DespesaExcluida, SituacoesDespesas } from "@/lib/execucao/despesas";
 
 type Filtro = StatusDespesa | "TODAS" | "EXCLUIDAS";
@@ -57,9 +59,10 @@ const podeAntecipar = (d: DespesaEscritorio) => d.status === "APROVADA" && d.pag
  * Financeiro › Despesas de campo: o que o técnico lançou pelo app, com a foto do cupom e o CONTEXTO para decidir sem
  * abrir outras telas (OS, cliente, a atividade naquele dia, onde o colaborador estava, os sinais de atenção). Aprovar a
  * do bolso põe o reembolso na conta a pagar do colaborador (a do grupo, no dia da regra da empresa); a paga pela empresa
- * fica como custo da OS. Recusar pede o motivo. Aprovar/recusar em massa só as sem sinal.
+ * vira conta a pagar JÁ PAGA na conta ou no cartão que pagou (decisão de 12/12), ligada à despesa. Recusar pede o
+ * motivo. Aprovar/recusar em massa só as sem sinal (a paga pela empresa, só com a conta sugerida).
  */
-export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false }: { podeDecidir: boolean; podeAnteciparReembolso?: boolean }) {
+export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false, abas = [] }: { podeDecidir: boolean; podeAnteciparReembolso?: boolean; abas?: AbaDaTela[] }) {
   // A situação e os filtros vão para a URL e são lembrados ao voltar (o mesmo das outras listas); padrão: a aprovar
   const { navegar } = useListagemUrl({ chave: "despesas-campo", qAtual: "" });
   const sp = useSearchParams();
@@ -84,6 +87,8 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
   const [aprovando, setAprovando] = useState<DespesaEscritorio | null>(null);
   const [recusando, setRecusando] = useState<DespesaEscritorio | null>(null);
   const [antecipando, setAntecipando] = useState<DespesaEscritorio | null>(null);
+  const [desaprovando, setDesaprovando] = useState<DespesaEscritorio | null>(null);
+  const [excluindo, setExcluindo] = useState<DespesaEscritorio | null>(null);
   const [mapaAberto, setMapaAberto] = useState(false);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [recusaEmMassa, setRecusaEmMassa] = useState(false);
@@ -169,11 +174,11 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
     if (s !== undefined && !Object.keys(resto).length) setFiltro((s ?? "PENDENTE") as Filtro);
     else navegar(m);
   };
-  const rapidoExcluidas = { param: "situacao", valor: "EXCLUIDAS", rotulo: "Excluídas pelo colaborador", quantidade: qtdExcluidas, dica: "As que o colaborador excluiu pelo app antes da decisão, nos últimos 90 dias." };
+  const rapidoExcluidas = { param: "situacao", valor: "EXCLUIDAS", rotulo: "Excluídas", quantidade: qtdExcluidas, dica: "As que o colaborador excluiu pelo app antes da decisão e as que o escritório excluiu, nos últimos 90 dias." };
   return (
     <div data-tela="despesas-campo" className="space-y-3">
       <PageHeader title="Despesas de campo" backHref="/financeiro"
-        dica="Despesas que os técnicos lançaram pelo app, com a foto do cupom. Aprovar a paga do bolso do colaborador põe o reembolso na conta a pagar dele (no dia de reembolso da empresa); a paga pela empresa fica registrada como custo da OS. Os alertas pedem um segundo olhar e tiram a despesa da aprovação em massa. Até a decisão, o colaborador pode corrigir ou excluir pelo app."
+        dica="Despesas que os técnicos lançaram pelo app, com a foto do cupom. Aprovar a paga do bolso do colaborador põe o reembolso na conta a pagar dele (no dia de reembolso da empresa); a paga pela empresa vira conta a pagar já paga na conta ou no cartão que pagou, com o comprovante (o custo da OS e a conta são o mesmo registro). Os alertas pedem um segundo olhar e tiram a despesa da aprovação em massa. Até a decisão, o colaborador pode corrigir ou excluir pelo app."
         // FIN-91 e FIN-93: os dois atalhos num ⋮ (no celular alargavam a página), cada um com o seu ícone
         actions={podeDecidir && (
           <MenuAcoes rotulo="Configurar despesas de campo" dadosGatilho={{ "data-menu-despesas": "" }}>
@@ -185,6 +190,8 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
             )}
           </MenuAcoes>
         )} />
+      {/* Junção de 16/12: Despesas de campo é aba de Contas a pagar */}
+      <AbasDaTela abas={abas} />
 
       {filtro === "EXCLUIDAS" ? (
         <BarraFiltros compacto busca={null} navegar={navegarBarra} rapidos={[rapidoExcluidas]} />
@@ -233,7 +240,9 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
             <li key={`${x.id}-${i}`} className="rounded-card bg-white border border-surface-border p-4 space-y-1" data-despesa-excluida={x.id}>
               <p className="font-semibold text-ink">{x.colaborador}</p>
               <p className="text-sm text-ink-muted">{x.detalhes}</p>
-              <p className="text-xs text-ink-subtle">Excluída pelo colaborador no app em {formatarDataHora(x.em)}</p>
+              <p className="text-xs text-ink-subtle" data-excluida-por>{x.porEscritorio
+                ? `Excluída pelo escritório${x.quem ? ` (${x.quem})` : ""} em ${formatarDataHora(x.em)}`
+                : `Excluída pelo colaborador no app em ${formatarDataHora(x.em)}`}</p>
             </li>
           ))}
         </ul>
@@ -299,7 +308,9 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
                   )}
                   {!d.reembolso && d.contaPagar && (
                     <Link href={`/financeiro/contas-pagar/${d.contaPagar.id}`} className="inline-block text-sm text-acento hover:underline" data-conta-reembolso>
-                      Reembolso: {d.contaPagar.numero}
+                      {d.pagamento === "EMPRESA"
+                        ? <>Conta a pagar: {d.contaPagar.numero} · {d.contaPagar.status === "PAGO_TOTAL" ? "paga" : d.contaPagar.status === "CANCELADO" ? "cancelada" : "em aberto"}{d.contaQuePagou ? ` em ${d.contaQuePagou}` : ""}</>
+                        : <>Reembolso: {d.contaPagar.numero}</>}
                     </Link>
                   )}
                 </div>
@@ -320,6 +331,9 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
                   {podeAnteciparReembolso && podeAntecipar(d) && d.reembolso?.tipo !== "ANTECIPADO" && (
                     <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => setAntecipando(d)} data-antecipar><FastForward className="w-4 h-4" /> Antecipar</Button>
                   )}
+                  {podeDecidir && d.status === "APROVADA" && (
+                    <Button variant="secondary" size="sm" className="min-h-[44px]" onClick={() => setDesaprovando(d)} data-desaprovar><Undo2 className="w-4 h-4" /> Desaprovar</Button>
+                  )}
                 </div>
               </li>
             );
@@ -332,7 +346,8 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
       {aberta && (
         <DetalhesDespesa d={aberta} onFechar={() => setAberta(null)} onCupom={() => setCupom(aberta)} podeDecidir={podeDecidir}
           podeAntecipar={podeAnteciparReembolso && podeAntecipar(aberta) && aberta.reembolso?.tipo !== "ANTECIPADO"}
-          onAprovar={() => setAprovando(aberta)} onRecusar={() => setRecusando(aberta)} onAntecipar={() => setAntecipando(aberta)} />
+          onAprovar={() => setAprovando(aberta)} onRecusar={() => setRecusando(aberta)} onAntecipar={() => setAntecipando(aberta)}
+          onDesaprovar={() => setDesaprovando(aberta)} onExcluir={() => setExcluindo(aberta)} />
       )}
       {cupom && (
         <Lightbox indice={0} onIndice={() => {}} onFechar={() => setCupom(null)}
@@ -344,6 +359,8 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
       {aprovando && <ModalAprovar d={aprovando} cats={cats} podeAntecipar={podeAnteciparReembolso} onFechar={() => setAprovando(null)} onFeito={() => { setAprovando(null); decidiu(); }} />}
       {recusando && <ModalRecusar d={recusando} onFechar={() => setRecusando(null)} onFeito={() => { setRecusando(null); decidiu(); }} />}
       {antecipando && <ModalAntecipar d={antecipando} onFechar={() => setAntecipando(null)} onFeito={() => { setAntecipando(null); decidiu(); }} />}
+      {desaprovando && <ModalDesfazer acao="desaprovar" d={desaprovando} onFechar={() => setDesaprovando(null)} onFeito={() => { setDesaprovando(null); setAberta(null); decidiu(); }} />}
+      {excluindo && <ModalDesfazer acao="excluir" d={excluindo} onFechar={() => setExcluindo(null)} onFeito={() => { setExcluindo(null); setAberta(null); decidiu(); }} />}
       {recusaEmMassa && <ModalRecusarMassa total={marcadas.size} salvando={emMassa} onFechar={() => setRecusaEmMassa(false)} onRecusar={(m) => void decidirEmMassa("recusar", m)} />}
       {mapaAberto && cats && <ModalCategorias cats={cats} onFechar={() => setMapaAberto(false)} onSalvo={() => { setMapaAberto(false); void carregarCats(); }} />}
     </div>
@@ -352,23 +369,30 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
 
 /** A gaveta da despesa: tudo para decidir sem abrir outras telas — a foto grande, a OS, a atividade naquele dia, onde
  *  o colaborador estava, os sinais, as correções (D7), a antecipação e para onde vai o reembolso. */
-function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onAprovar, onRecusar, onAntecipar }: {
+function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onAprovar, onRecusar, onAntecipar, onDesaprovar, onExcluir }: {
   d: DespesaEscritorio; onFechar: () => void; onCupom: () => void; podeDecidir: boolean; podeAntecipar: boolean;
-  onAprovar: () => void; onRecusar: () => void; onAntecipar: () => void;
+  onAprovar: () => void; onRecusar: () => void; onAntecipar: () => void; onDesaprovar: () => void; onExcluir: () => void;
 }) {
+  const podeDesaprovar = podeDecidir && d.status === "APROVADA";
   const c = d.contexto;
   const linha = (rotulo: string, valor: React.ReactNode, attr?: string) => (
     <div className="flex gap-3 py-1.5" data-linha={attr}><dt className="w-36 shrink-0 text-sm text-ink-muted">{rotulo}</dt><dd className="text-sm text-ink min-w-0">{valor}</dd></div>
   );
   return (
     <Drawer aberto onFechar={onFechar} titulo={`${d.colaborador} · ${d.categoriaNome} · ${formatarMoeda(d.valor)}`}
-      rodape={podeDecidir && d.status === "PENDENTE" ? (
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onRecusar} data-gaveta-recusar><X className="w-4 h-4" /> Recusar</Button>
-          <Button onClick={onAprovar} data-gaveta-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
+      rodape={podeDecidir || podeAntecipar ? (
+        <div className="flex w-full flex-wrap justify-end gap-2">
+          {/* O escritório exclui (qualquer situação, com motivo); aprovada, a conta gerada é desfeita */}
+          {podeDecidir && <Button variant="secondary" className="mr-auto" onClick={onExcluir} data-gaveta-excluir><Trash2 className="w-4 h-4" /> Excluir</Button>}
+          {podeDecidir && d.status === "PENDENTE" && (
+            <>
+              <Button variant="secondary" onClick={onRecusar} data-gaveta-recusar><X className="w-4 h-4" /> Recusar</Button>
+              <Button onClick={onAprovar} data-gaveta-aprovar><Check className="w-4 h-4" /> Aprovar</Button>
+            </>
+          )}
+          {podeDesaprovar && <Button variant="secondary" onClick={onDesaprovar} data-gaveta-desaprovar><Undo2 className="w-4 h-4" /> Desaprovar</Button>}
+          {podeAntecipar && <Button variant="secondary" onClick={onAntecipar} data-gaveta-antecipar><FastForward className="w-4 h-4" /> Antecipar este reembolso</Button>}
         </div>
-      ) : podeAntecipar ? (
-        <div className="flex justify-end"><Button variant="secondary" onClick={onAntecipar} data-gaveta-antecipar><FastForward className="w-4 h-4" /> Antecipar este reembolso</Button></div>
       ) : undefined}>
       <div className="space-y-4" data-gaveta-despesa={d.id}>
         {c?.temFoto !== false ? (
@@ -390,7 +414,7 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
         <dl className="divide-y divide-surface-border">
           {linha("Colaborador", <>{d.colaborador}{c ? ` · ${c.colaborador.equipe}` : ""}</>)}
           {linha("Despesa", <>{d.categoriaNome} · {formatarMoeda(d.valor)} · {dataBR(d.data)}</>)}
-          {linha("Quem pagou", PAGAMENTO_ESCRITORIO[d.pagamento])}
+          {linha("Quem pagou", <>{PAGAMENTO_ESCRITORIO[d.pagamento]}{d.pagamento === "EMPRESA" && d.meio && MEIO_DO_APP[d.meio] ? ` · ${MEIO_DO_APP[d.meio]}` : ""}{d.pagamento === "EMPRESA" && d.contaQuePagou ? ` · ${d.contaQuePagou}` : ""}</>, "quem-pagou")}
           {d.descricao && linha("Descrição", d.descricao)}
           {linha("OS", c?.os ? <><Link href={`/ordens/${c.os.id}`} className="text-acento hover:underline">{c.os.numero}</Link> · {c.os.cliente}{c.os.unidade ? ` · ${c.os.unidade}` : ""}{c.os.cidade ? ` (${c.os.cidade})` : ""}{c.os.contrato ? ` · contrato ${c.os.contrato}` : ""}</> : "Sem OS", "os")}
           {c?.atividade && linha("Atividade", <>{c.atividade.titulo} · {c.atividade.status === "CONCLUIDA" ? "concluída" : c.atividade.status === "EM_ANDAMENTO" ? "em andamento" : c.atividade.status.toLowerCase()}
@@ -400,6 +424,7 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
             {c.distancia && <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" aria-hidden /> {c.distancia} (posição do app na hora)</span>}</>, "onde")}
           {d.pagamento === "PROPRIO" && c && linha("Reembolso para", <span className={c.semDadosPagamento ? "text-atrasado-texto" : undefined}>{c.destino}</span>, "destino")}
           {d.reembolso && linha("Conta a pagar", <Link href={`/financeiro/contas-pagar/${d.reembolso.id}`} className="text-acento hover:underline">{d.reembolso.numero}{d.reembolso.dia ? ` · vence ${dataBR(d.reembolso.dia)}` : ""}{d.reembolso.tipo ? ` · ${TIPO_REEMBOLSO[d.reembolso.tipo] ?? ""}` : ""}</Link>)}
+          {!d.reembolso && d.pagamento === "EMPRESA" && d.contaPagar && linha("Conta a pagar", <Link href={`/financeiro/contas-pagar/${d.contaPagar.id}`} className="text-acento hover:underline">{d.contaPagar.numero} · {d.contaPagar.status === "PAGO_TOTAL" ? "paga" : d.contaPagar.status === "CANCELADO" ? "cancelada" : "em aberto"}{d.contaQuePagou ? ` em ${d.contaQuePagou}` : ""}</Link>, "conta-empresa")}
           {d.antecipacao && linha("Antecipado", <>{formatarDataHora(d.antecipacao.em)}{d.antecipacao.motivo ? `: ${d.antecipacao.motivo}` : ""}</>, "antecipacao")}
           {d.status !== "PENDENTE" && d.decididoEm && linha(d.status === "APROVADA" ? "Aprovada" : "Recusada", <>{d.decididoPor ? `${d.decididoPor} · ` : ""}{formatarDataHora(d.decididoEm)}{d.motivoRecusa ? ` · ${d.motivoRecusa}` : ""}</>)}
         </dl>
@@ -427,11 +452,17 @@ export async function enviar(url: string, corpo: unknown, method = "POST"): Prom
 }
 
 interface Previa { quando: QuandoTipo; dia: string; agrupa: boolean; destino: string; semDadosPagamento: boolean; grupo: { id: string; numero: string; valor: number; despesas: number } | null }
+/** Pela empresa: as contas e os cartões para escolher quem pagou, e os centros de custo da conta já paga */
+interface PreviaEmpresa { dia: string; meio: string | null; contas: ContaDaEmpresa[]; sugerida: string | null; centros: { id: string; nome: string }[]; centroPadrao: string | null }
+const MEIO_DO_APP: Record<string, string> = { CARTAO: "cartão da empresa", DINHEIRO: "dinheiro da empresa" };
 
 function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: DespesaEscritorio; cats: Categorias | null; podeAntecipar: boolean; onFechar: () => void; onFeito: () => void }) {
   const doBolso = d.pagamento === "PROPRIO";
   const [categoriaId, setCategoriaId] = useState(cats?.efetivas[d.categoria] ?? "");
   const [previa, setPrevia] = useState<Previa | null>(null);
+  const [empresa, setEmpresa] = useState<PreviaEmpresa | null>(null);
+  const [contaId, setContaId] = useState("");
+  const [centroId, setCentroId] = useState("");
   const [antecipar, setAntecipar] = useState(false);
   const [dia, setDia] = useState(chaveHojeBR());
   const [motivo, setMotivo] = useState("");
@@ -439,21 +470,29 @@ function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: Despes
   // Prévia que falha não fica em "Calculando…" para sempre: avisa e a aprovação segue a regra da empresa
   const [previaFalhou, setPreviaFalhou] = useState(false);
   useEffect(() => {
-    if (!doBolso) return;
     setPreviaFalhou(false);
     fetch(`/api/despesas-campo/${d.id}/previa`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (j?.dia) setPrevia(j); else setPreviaFalhou(true); })
+      .then((j) => {
+        if (j?.empresa) { setEmpresa(j.empresa); setContaId(j.empresa.sugerida ?? ""); setCentroId(j.empresa.centroPadrao ?? ""); }
+        else if (j?.dia) setPrevia(j);
+        else setPreviaFalhou(true);
+      })
       .catch(() => setPreviaFalhou(true));
-  }, [d.id, doBolso]);
+  }, [d.id]);
   const contaPropria = antecipar || (previa ? !previa.agrupa : false);
+  const contaEscolhida = empresa?.contas.find((c) => c.id === contaId) ?? null;
   async function aprovar() {
     if (antecipar && motivo.trim().length < 3) { toast("Diga o motivo da antecipação.", "erro"); return; }
+    if (!doBolso && !contaId) { toast("Escolha a conta ou o cartão que pagou.", "erro"); return; }
     setSalvando(true);
-    const erro = await enviar(`/api/despesas-campo/${d.id}/aprovar`, doBolso ? { ...(contaPropria && categoriaId && { categoriaId }), ...(antecipar && { antecipar: { dia, motivo: motivo.trim() } }) } : {});
+    const corpo = doBolso
+      ? { ...(contaPropria && categoriaId && { categoriaId }), ...(antecipar && { antecipar: { dia, motivo: motivo.trim() } }) }
+      : { contaBancariaId: contaId, ...(categoriaId && { categoriaId }), centroCustoId: centroId || null };
+    const erro = await enviar(`/api/despesas-campo/${d.id}/aprovar`, corpo);
     setSalvando(false);
     if (erro) { toast(erro, "erro"); return; }
-    toast(!doBolso ? "Aprovada." : antecipar ? `Aprovada. Reembolso antecipado para ${dataBR(dia)}.` : previa ? `Aprovada. Reembolso em ${dataBR(previa.dia)}${previa.agrupa ? " (com as outras do colaborador)" : ""}.` : "Aprovada.");
+    toast(!doBolso ? `Aprovada. A conta a pagar já paga nasceu em ${contaEscolhida?.nome ?? "a conta escolhida"}.` : antecipar ? `Aprovada. Reembolso antecipado para ${dataBR(dia)}.` : previa ? `Aprovada. Reembolso em ${dataBR(previa.dia)}${previa.agrupa ? " (com as outras do colaborador)" : ""}.` : "Aprovada.");
     onFeito();
   }
   return (
@@ -510,11 +549,49 @@ function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: Despes
             )}
           </>
         ) : (
-          <p className="text-sm text-ink-muted" data-sem-reembolso>Paga pela empresa: fica registrada como custo{d.os ? ` da ${d.os.numero}` : ""}, sem conta a pagar.</p>
+          <div className="space-y-3" data-aprovar-empresa>
+            {empresa ? (
+              <>
+                {empresa.meio && MEIO_DO_APP[empresa.meio] && <p className="text-sm text-ink-muted" data-meio-do-app>O técnico marcou: pagou com {MEIO_DO_APP[empresa.meio]}.</p>}
+                {empresa.contas.length ? (
+                  <label className="block space-y-1">
+                    <span className="text-sm font-semibold text-ink">Conta ou cartão que pagou<span className="text-atrasado ml-0.5" aria-hidden>*</span></span>
+                    <Select value={contaId} onChange={(e) => setContaId(e.target.value)} aria-label="Conta ou cartão que pagou" data-conta-que-pagou>
+                      <option value="">Escolha…</option>
+                      {gruposDoSeletor(empresa.contas).map((g) => (
+                        <optgroup key={g.rotulo} label={g.rotulo}>{g.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</optgroup>
+                      ))}
+                    </Select>
+                  </label>
+                ) : (
+                  <p className="text-sm text-atrasado-texto" data-sem-contas>Nenhuma conta financeira ativa. Cadastre o caixa, a conta ou o cartão em <Link href="/financeiro/contas-financeiras" className="text-acento hover:underline">Contas financeiras</Link>.</p>
+                )}
+                <label className="block space-y-1">
+                  <span className="text-sm font-semibold text-ink">Categoria financeira</span>
+                  <Select value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)} aria-label="Categoria financeira" data-categoria-financeira>
+                    <option value="">{d.categoriaNome} (nova)</option>
+                    {cats?.ativas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                  </Select>
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-semibold text-ink">Centro de custo</span>
+                  <Select value={centroId} onChange={(e) => setCentroId(e.target.value)} aria-label="Centro de custo" data-centro-custo>
+                    <option value="">Sem centro de custo</option>
+                    {empresa.centros.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                  </Select>
+                </label>
+                <p className="text-sm rounded-lg border border-surface-border px-3 py-2 text-ink" data-previa-empresa>
+                  {previaDespesaEmpresa(contaEscolhida, empresa.dia)} {d.os ? `O custo da ${d.os.numero} e a conta são o mesmo registro.` : ""}
+                </p>
+              </>
+            ) : previaFalhou
+              ? <p className="text-sm text-atencao-texto" data-previa-falhou>Não foi possível carregar as contas agora. Feche e abra de novo.</p>
+              : <p className="text-sm text-ink-muted">Carregando as contas…</p>}
+          </div>
         )}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
-          <Button onClick={aprovar} loading={salvando} disabled={antecipar && motivo.trim().length < 3} data-confirmar-aprovar>Aprovar</Button>
+          <Button onClick={aprovar} loading={salvando} disabled={(antecipar && motivo.trim().length < 3) || (!doBolso && !contaId)} data-confirmar-aprovar>Aprovar</Button>
         </div>
       </div>
     </Modal>
@@ -568,6 +645,70 @@ function ModalRecusarMassa({ total, salvando, onFechar, onRecusar }: { total: nu
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
           <Button variant="danger" onClick={() => onRecusar(motivo.trim())} loading={salvando} disabled={motivo.trim().length < 3} data-confirmar-recusar-massa>Recusar</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Desaprovar uma aprovada, ou excluir pelo escritório (decisão de 12/12, regra 3): a despesa volta para "A aprovar",
+ * ou sai de vez, e a conta gerada é desfeita. Antes, a tela mostra o que acontece com a conta e, se ela já está paga, o
+ * aviso do estorno (a confirmação é pedida).
+ */
+function ModalDesfazer({ acao, d, onFechar, onFeito }: { acao: "desaprovar" | "excluir"; d: DespesaEscritorio; onFechar: () => void; onFeito: () => void }) {
+  const [info, setInfo] = useState<{ aviso: string | null; efeito: string } | null>(null);
+  const [falhou, setFalhou] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
+  const [entendi, setEntendi] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const excluir = acao === "excluir";
+  // Os mesmos alvos de teste nas duas ações: data-desaprovar-… ou data-excluir-…
+  const alvo = (s: string) => ({ [`data-${s.replace("@", acao)}`]: "" });
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/despesas-campo/${d.id}/${acao}`)
+      .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok && j) setInfo({ aviso: j.aviso, efeito: j.efeito }); else setFalhou(j?.erro ?? "Não foi possível ver a conta desta despesa."); })
+      .catch(() => { if (vivo) setFalhou("Sem conexão. Tente de novo."); });
+    return () => { vivo = false; };
+  }, [d.id, acao]);
+  const ok = !!info && motivo.trim().length >= 3 && (!info.aviso || entendi);
+  async function confirmar() {
+    setSalvando(true);
+    const erro = await enviar(`/api/despesas-campo/${d.id}/${acao}`, { motivo: motivo.trim(), confirmarEstorno: !!info?.aviso && entendi });
+    setSalvando(false);
+    if (erro) { toast(erro, "erro"); return; }
+    toast(excluir
+      ? (info?.aviso ? "Excluída. O pagamento foi estornado e a despesa saiu do custo da OS." : "Excluída. A despesa saiu do custo da OS.")
+      : (info?.aviso ? "Desaprovada. O pagamento foi estornado e a despesa voltou para \"A aprovar\"." : "Desaprovada. A despesa voltou para \"A aprovar\"."));
+    onFeito();
+  }
+  return (
+    <Modal aberto titulo={excluir ? "Excluir despesa" : "Desaprovar despesa"} onFechar={onFechar} tamanho="sm">
+      <div className="space-y-4" {...alvo("modal-@")}>
+        <p className="text-sm text-ink">{d.colaborador} · {d.categoriaNome} · <span className="font-semibold">{formatarMoeda(d.valor)}</span></p>
+        {falhou ? <p className="text-sm text-atrasado-texto" {...alvo("@-falhou")}>{falhou}</p>
+          : !info ? <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Vendo a conta desta despesa…</p>
+          : (
+            <>
+              <p className="text-sm text-ink" {...alvo("@-efeito")}>{info.efeito}</p>
+              {info.aviso && (
+                <div className="rounded-lg bg-atencao-claro px-3 py-2 space-y-2" {...alvo("@-aviso")}>
+                  <p className="text-sm text-atencao-texto flex gap-1.5"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /><span>{info.aviso}</span></p>
+                  <label className="flex items-center gap-2 text-sm text-ink">
+                    <input type="checkbox" checked={entendi} onChange={(e) => setEntendi(e.target.checked)} data-confirmar-estorno /> Estornar o pagamento
+                  </label>
+                </div>
+              )}
+            </>
+          )}
+        <label className="block space-y-1">
+          <span className="text-sm font-semibold text-ink">Motivo</span>
+          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} rows={2} aria-label={`Motivo de ${acao}`} {...alvo("motivo-@")} />
+        </label>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
+          <Button variant="danger" onClick={confirmar} loading={salvando} disabled={!ok} {...alvo("confirmar-@")}>{excluir ? "Excluir" : "Desaprovar"}</Button>
         </div>
       </div>
     </Modal>

@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { enderecoDoCep } from "@/lib/cep";
 import { cnpjValido } from "@/lib/documento";
 import { CampoCep } from "@/components/ui/campo-cep";
+import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDaConsulta, temEndereco, CAMPOS_ENDERECO, PERGUNTA_LOCAL_PRINCIPAL, perguntarAtualizarLocal } from "@/lib/clientes/endereco-principal";
 import { itensDoNovo, sinaisDoCliente, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { CabecalhoCliente, subtituloDoCliente } from "@/components/clientes/cabecalho-cliente";
@@ -27,6 +28,10 @@ import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { formatoDoDocumento, MSG_FORMATO } from "@/lib/forms/erros";
 import { UnidadesManager } from "@/components/forms/unidades-manager";
+import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
+import { AtendimentoField } from "@/components/clientes/atendimento-field";
+import { HistoricoCadastroCliente } from "@/components/clientes/historico-cadastro";
+import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { UnidadesLocal, type UnidadeLocal } from "@/components/forms/unidades-local";
 import { mesclarContato, type ContatoConsulta } from "@/lib/cadastros/autofill-cnpj";
 import { AnexosManager } from "@/components/forms/anexos-manager";
@@ -40,6 +45,7 @@ import { PortalContatos } from "@/components/forms/portal-contatos";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { ProximaManutencao } from "@/components/clientes/proxima-manutencao";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import type { Acao } from "@/lib/permissoes";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
@@ -62,7 +68,6 @@ import type { ResumoSatisfacao } from "@/lib/clientes/satisfacao";
 
 type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea">;
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string | Date };
-type InteracaoItem = { id: string; tipo: string; descricao: string; criadoEm: string | Date; usuario: { id: string; nome: string } };
 
 interface ClienteFormProps {
   initialData?: Cliente & {
@@ -72,7 +77,6 @@ interface ClienteFormProps {
     contatosCliente?: ContatoSeguro<ContatoCliente>[];
     unidadesInativas?: Unidade[];
     contatosInativos?: ContatoSeguro<ContatoCliente>[];
-    interacoes?: InteracaoItem[];
     _count?: { contratos: number };
     /** Projetos O-5 (PR C): as obras entregues e a garantia de cada uma (a ficha em consulta) */
     obrasEntregues?: ObraEntregueFicha[];
@@ -89,15 +93,13 @@ interface ClienteFormProps {
   consulta?: boolean;
   /** Aba aberta ao chegar (?aba=), para "Editar" manter a aba em que a pessoa estava */
   abaInicial?: string;
-  /** PMOC PR C (C3): o local cujos laudos da qualidade do ar abrem já ao entrar (?laudos=, o toque no aviso do sino) */
-  laudosIniciais?: string | null;
   /** A satisfação de verdade: a média das notas do aceite das OS do cliente (lib/clientes/satisfacao) */
   satisfacaoAceite?: ResumoSatisfacao | null;
   /** Atendimento WhatsApp (PR 4): as conversas do cliente (só para quem vê o atendimento; vazio sem o módulo) */
   conversasWhatsapp?: ConversaDoCliente[];
 }
 
-const IDS_ABAS = ["geral", "enderecos", "historico", "atendimento", "comunicacao", "portal", "documentos"];
+const IDS_ABAS = ["geral", "enderecos", "atendimento", "portal", "documentos", "historico", "comunicacao"];
 /** Links antigos (?aba=relacionamento): a aba virou o Histórico automático */
 const ABA_ANTIGA: Record<string, string> = { relacionamento: "historico" };
 
@@ -105,11 +107,6 @@ const ESTADOS_BR = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG",
   "PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO",
 ];
-/** QA-28: a frase da chave "Portal ativo" conforme a chave está */
-export const textoPortalAtivo = (ligado: boolean) => ligado
-  ? "Ligado: os contatos com acesso liberado abaixo entram no portal."
-  : "Desligado: nenhum contato deste cliente acessa o portal, nem os que têm acesso liberado.";
-
 const DICA_ENDERECO_PRINCIPAL ="O endereço de cobrança, que vai na nota fiscal. A consulta do CNPJ preenche os campos vazios; o CEP completa a rua, o bairro e a cidade.";
 const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos, OS, contratos e PMOC. O Principal é o padrão das telas.";
 
@@ -131,8 +128,9 @@ function Painel({ ativo, id, children }: { ativo: boolean; id: string; children:
   return <div className={cn("space-y-8", !ativo && "hidden")} data-aba-painel={id}>{children}</div>;
 }
 
-export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, laudosIniciais, conversasWhatsapp = [] }: ClienteFormProps) {
+export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, conversasWhatsapp = [] }: ClienteFormProps) {
   const router = useRouter();
+  const painel = usePainelSobreLista();
   const isEditing = !!initialData;
   // Consulta só existe para um cliente que já existe (o "novo" é sempre formulário)
   const consulta = !!consultaPedida && isEditing;
@@ -153,8 +151,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const [config, setConfig] = useState<Partial<Configuracao>>({});
 
   // Abas
-  const abaPedida = abaInicial ? ABA_ANTIGA[abaInicial] ?? abaInicial : "";
-  const [aba, setAba] = useState(IDS_ABAS.includes(abaPedida) && (isEditing || !["historico", "atendimento", "comunicacao"].includes(abaPedida)) ? abaPedida : "geral");
+  // Na consulta (igual ao Field), os locais estão na Geral: o link antigo ?aba=enderecos abre a Geral
+  const abaPedida0 = abaInicial ? ABA_ANTIGA[abaInicial] ?? abaInicial : "";
+  const abaPedida = consulta && abaPedida0 === "enderecos" ? "geral" : abaPedida0;
+  const [aba, setAba] = useState(IDS_ABAS.includes(abaPedida) && (isEditing || !["historico", "atendimento", "comunicacao", "portal"].includes(abaPedida)) ? abaPedida : "geral");
   const [cnpjInfo, setCnpjInfo] = useState<{ nome: string; cidade?: string; estado?: string } | null>(null);
 
   // UX-2/E5: salvar um cliente novo aterrissa NESTA ficha (?criado=1) — confirma e já oferece as ações (o "Novo ▾")
@@ -186,6 +186,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const [tabelaPrecoId, setTabelaPrecoId] = useState<string>(initialData?.tabelaPrecoId ?? "");
   const tabelasPreco = useCadastro("tabelas-preco");
   const tabelaInativa = tabelasPreco.itens.find((t) => t.id === tabelaPrecoId && t.ativo === false) ?? null;
+  // CLI-07: a chave "Portal ativo" saiu (o acesso é pelo convite de cada contato). O valor só serve ao aviso de
+  // cadastro antigo com o portal desligado; liberar um acesso ou enviar um convite liga o portal do cliente.
   const [portalAtivo, setPortalAtivo] = useState<boolean>(initialData?.portalAtivo ?? false);
   const [prefsEmail] = useState({
     emailReceberBoletos: initialData?.emailReceberBoletos ?? true,
@@ -323,7 +325,6 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     const payload: any = {
       ...data,
       tabelaPrecoId: tabelaPrecoId || null,
-      portalAtivo,
       // A Origem não é editável no formulário; preserva o valor já cadastrado (a edição zeraria o campo se ele
       // não viesse no payload). O Segmento voltou ao formulário (decisão de 07/12) e vem em `data`.
       origem: initialData?.origem ?? null,
@@ -369,26 +370,39 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         router.refresh();
       } else {
         // Salvou a edição: volta para a ficha do cliente, em consulta, na aba em que estava
-        router.push(aba === "geral" ? fichaHref : `${fichaHref}?aba=${aba}`); router.refresh();
+        // Cadastros iguais ao Field: no painel (aberta pela lista), a ficha volta no mesmo painel. Aberta por um link (fora
+        // do painel), /clientes/<id> é interceptado pela camada da lista: a ficha carrega de novo, já no painel dela
+        const destino = aba === "geral" ? fichaHref : `${fichaHref}?aba=${aba}`;
+        if (painel) { router.push(destino); router.refresh(); } else window.location.assign(destino);
       }
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
   }
 
   const qtdAnexos = isEditing ? (initialData!.anexos?.length ?? 0) : anexosNovos.length;
 
-  // Leva H: Dados · Locais · Histórico · Atendimento · Comunicação · Portal · Anexos. O que só existe depois
-  // de salvar (histórico, atendimento, comunicação) não aparece no cliente novo. O id "enderecos" fica (?aba= dos
-  // links antigos); o rótulo segue o vocabulário (docs/vocabulario.md).
-  const ABAS = [
+  // Anotação do Edione: Dados · Locais · Atendimento · Portal · Anexos · Histórico · Comunicação (Histórico e
+  // Comunicação entre as últimas). O que só existe depois de salvar (atendimento, histórico, comunicação) não aparece
+  // no cliente novo. O id "enderecos" fica (?aba= dos links antigos); o rótulo segue o vocabulário (docs/vocabulario.md).
+  // Na consulta, a ordem do Field: Geral (com os locais e os contatos), Atendimento, Anexos e Histórico; depois os do
+  // Frivo (Portal e Comunicação). Modelos e Campos customizados do Field não têm par (docs/os-field/cliques-cadastros.md)
+  const ABAS = consulta ? [
+    { id: "geral", label: "Geral", icone: FileText },
+    { id: "atendimento", label: "Atendimento", icone: ClipboardList },
+    { id: "documentos", label: "Anexos", icone: Paperclip, badge: qtdAnexos, zero: true },
+    { id: "historico", label: "Histórico", icone: History },
+    { id: "portal", label: "Portal", icone: Headset },
+    { id: "comunicacao", label: "Comunicação", icone: Send },
+  ] : [
     { id: "geral", label: "Dados", icone: FileText },
     { id: "enderecos", label: "Locais", icone: MapPin },
+    ...(isEditing ? [{ id: "atendimento", label: "Atendimento", icone: ClipboardList }] : []),
+    // Portal: o acesso é por contato salvo; no cliente novo a aba ficaria vazia (IN-07)
+    ...(isEditing ? [{ id: "portal", label: "Portal", icone: Headset }] : []),
+    { id: "documentos", label: "Anexos", icone: Paperclip, badge: qtdAnexos },
     ...(isEditing ? [
       { id: "historico", label: "Histórico", icone: History },
-      { id: "atendimento", label: "Atendimento", icone: ClipboardList },
       { id: "comunicacao", label: "Comunicação", icone: Send },
     ] : []),
-    { id: "portal", label: "Portal", icone: Headset },
-    { id: "documentos", label: "Anexos", icone: Paperclip, badge: qtdAnexos },
   ];
 
   const salvar = handleSubmit((d) => onSubmit(d, false), onError);
@@ -401,7 +415,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const sinais = isEditing ? sinaisDoCliente({
     clienteId: initialData!.id, ativo: ativoVal, valorEmAtraso: veFinanceiro ? valorEmAtraso ?? 0 : 0, totalProximos30Dias: veFinanceiro ? totalProximos30Dias ?? 0 : 0,
     emAtraso: emAtraso ?? (valorEmAtraso ?? 0) > 0,
-    contratosAtivos: initialData!._count?.contratos ?? 0, satisfacao: satisfacaoAceite, podeVerReceber: pode("financeiro", "contasReceber"),
+    contratosAtivos: initialData!._count?.contratos ?? 0, satisfacao: satisfacaoAceite, podeVerReceber: pode("financeiro", "contasReceber") && temModulo("financeiro"),
     podeVerContratos: pode("contratos", "visualizar") && temModulo("contratos"),
   }) : [];
   // Loja de Módulos: o "Novo ▾" não oferece criar em módulo desligado (a permissão diz de qual módulo é)
@@ -431,6 +445,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     <InativarRegistro
       url={`/api/clientes/${initialData!.id}`} modulo="clientes" acaoReativar="editar" variante="botao"
       ativo={ativoVal} nome={initialData?.nomeFantasia || initialData?.nome || ""} entidade="cliente" comMotivo={false}
+      // Como no Field: Arquivar (o inativo de sempre: sai da lista e volta pelo filtro Arquivados; nada é apagado)
+      rotuloInativar="Arquivar" rotuloReativar="Desarquivar"
+      textoInativar="O cliente sai da lista e volta pelo filtro Arquivados. Nada é apagado: as OS, os contratos e o histórico continuam."
+      textoReativar="O cliente volta para a lista de clientes."
+      avisoConcluido={ativoVal ? "Cliente arquivado." : "Cliente desarquivado."}
       className="min-h-[44px]"
       aoConcluir={(novo) => { setValue("ativo", novo); router.refresh(); }}
     />
@@ -449,6 +468,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           voltarHref={voltar.href} voltarRotulo={voltar.rotulo}
           sinais={consulta ? sinais : sinais.filter((x) => x.id === "inativo")}
           itensNovo={itensNovo} editarHref={editarHref} inativar={inativar} acoes={acoesEdicao}
+          atualizadoEm={consulta ? initialData!.atualizadoEm : null} exportar={consulta}
         />
 
         {!podeSalvar && !consulta && (
@@ -478,8 +498,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 >
                   <t.icone className="w-4 h-4" aria-hidden />
                   {t.label}
-                  {t.badge != null && t.badge > 0 && (
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-surface-alt text-ink-muted">{t.badge}</span>
+                  {t.badge != null && (t.badge > 0 || ("zero" in t && t.zero)) && (
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary-500 text-white min-w-[1.25rem] text-center" data-selo-aba={t.id}>{t.badge}</span>
                   )}
                   <IndicadorErroAba n={nErros} />
                 </button>
@@ -490,7 +510,34 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <div className="p-4 sm:p-6 lg:p-8">
           {consulta && (
             <div className={cn("space-y-8", aba !== "geral" && "hidden")} data-ficha-cliente>
-              <FichaCliente cliente={initialData!} />
+              {/* Como no Field: Dados do cliente e Dados da localização à esquerda; Contatos numa coluna à direita */}
+              <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]" data-geral-field>
+                <div className="space-y-6 min-w-0">
+                  <DadosDoClienteField cliente={initialData!} podeEditar={pode("clientes", "editar")} editarHref={editarHref} />
+                  <section className="rounded-card border border-surface-border bg-white p-4 sm:p-5" data-dados-localizacao>
+                    <h2 className="text-sm font-semibold text-ink mb-3">Dados da localização</h2>
+                    <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
+                      somenteLeitura={!pode("clientes", "editar")}
+                      contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
+                      razaoSocialCliente={initialData!.tipoPessoa === "FISICA" ? null : initialData!.nome}
+                      enderecoCliente={{ endereco: initialData!.endereco, numero: initialData!.numero, complemento: initialData!.complemento, bairro: initialData!.bairro, cidade: initialData!.cidade, estado: initialData!.estado, cep: initialData!.cep, telefone: initialData!.telefone }}
+                      onLocais={setEnderecosLocais}
+                      onEnderecoClienteAtualizado={() => router.refresh()} />
+                  </section>
+                </div>
+                <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0 self-start" data-contatos-cliente>
+                  <h2 className="text-sm font-semibold text-ink mb-3" data-titulo-contatos>Contatos ({initialData!.contatosCliente?.length ?? 0})</h2>
+                  <fieldset disabled={!pode("clientes", "editar")} className="min-w-0">
+                    <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []} />
+                  </fieldset>
+                </aside>
+              </div>
+              {/* Só o Frivo, no lugar natural, depois dos blocos do Field: a próxima manutenção combinada (retorno programado,
+                  com o módulo ligado e a permissão de ver) e os outros dados do cadastro (fiscal, comercial, cobrança, obras) */}
+              {temModulo("retornos") && pode("retornos", "visualizar") && (
+                <ProximaManutencao clienteId={initialData!.id} podeGerenciar={pode("retornos", "gerenciar")} />
+              )}
+              <FichaCliente cliente={initialData!} layoutField />
             </div>
           )}
           <fieldset disabled={!podeSalvar && !consulta} className="min-w-0">
@@ -564,7 +611,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
             </FormGrid>
             <FormGrid cols={3}>
-              <FormField label="Cidade" className="sm:col-span-2" name="cidade"><Input {...register("cidade")} caixa="cidade" /></FormField>
+              {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
+              <FormField label="Cidade" className="sm:col-span-2" name="cidade">
+                <CampoMunicipio cidade={watch("cidade") ?? ""} uf={watch("estado") ?? ""}
+                  onChange={({ cidade, uf }) => { setValue("cidade", cidade, { shouldDirty: true }); setValue("estado", uf, { shouldDirty: true }); }} />
+              </FormField>
               <FormField label="UF">
                 <Select {...register("estado")} placeholder="UF">
                   {ESTADOS_BR.map((uf) => (<option key={uf} value={uf}>{uf}</option>))}
@@ -693,7 +744,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {modoPedido !== "NAO" && (
             <div data-contato-compras><FormGrid>
               <FormField label="Contato de compras" dica="Quem emite o pedido do cliente: aparece na gaveta do pedido para cobrar quem precisa.">
-                <Input {...register("comprasNome")} placeholder="Nome" aria-label="Nome do contato de compras" />
+                <Input caixa="nome" {...register("comprasNome")} placeholder="Nome" aria-label="Nome do contato de compras" />
               </FormField>
               <FormField label="E-mail de compras" name="comprasEmail" formato="email">
                 <Input {...register("comprasEmail")} type="email" placeholder="compras@cliente.com.br" />
@@ -727,12 +778,13 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
       {/* LOCAIS — os locais do cliente (unidades no banco): ligados às OS, aos equipamentos, aos contratos e ao PMOC.
           Na consulta também: a lista é a mesma, e quem pode editar o cliente adiciona, edita e inativa daqui. */}
-      <Painel ativo={aba === "enderecos"} id="enderecos">
+      {!consulta && <Painel ativo={aba === "enderecos"} id="enderecos">
         <FormSection title="Locais" icon={<MapPin className="w-3.5 h-3.5" />} dica={DICA_LOCAIS}>
           {isEditing ? (
             <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
               somenteLeitura={!pode("clientes", "editar")}
-              laudos={temModulo("pmoc") && pode("pmoc", "visualizar") ? { podeRegistrar: pode("pmoc", "criar"), podeExcluir: pode("pmoc", "excluir"), podeEditar: pode("pmoc", "editar"), abrir: laudosIniciais } : null}
+              contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
+              razaoSocialCliente={tipoPessoa === "FISICA" ? null : watch("nome")}
               enderecoCliente={{ endereco: watch("endereco"), numero: watch("numero"), complemento: watch("complemento"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado"), cep: watch("cep"), telefone: initialData!.telefone }}
               onLocais={setEnderecosLocais}
               onEnderecoClienteAtualizado={(e) => {
@@ -749,13 +801,15 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             </div>
           )}
         </FormSection>
-      </Painel>
+      </Painel>}
 
       {/* HISTÓRICO — automático (OS, orçamentos, faturas e pagamentos, pedidos, portal, e-mails, contratos e notas) */}
       {isEditing && (
         <Painel ativo={aba === "historico"} id="historico">
           <FormSection title="Histórico do cliente" icon={<History className="w-3.5 h-3.5" />}>
-            <HistoricoCliente clienteId={initialData!.id} ativo={aba === "historico"} />
+            {consulta
+              ? <HistoricoCadastroCliente clienteId={initialData!.id} ativo={aba === "historico"} />
+              : <HistoricoCliente clienteId={initialData!.id} ativo={aba === "historico"} />}
           </FormSection>
         </Painel>
       )}
@@ -763,7 +817,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {isEditing && (
         <Painel ativo={aba === "atendimento"} id="atendimento">
           <FormSection title="Atendimento" icon={<ClipboardList className="w-3.5 h-3.5" />}>
-            <AtendimentoCliente clienteId={initialData!.id} ativo={aba === "atendimento"} />
+            {consulta
+              ? <AtendimentoField clienteId={initialData!.id} ativo={aba === "atendimento"} />
+              : <AtendimentoCliente clienteId={initialData!.id} ativo={aba === "atendimento"} />}
           </FormSection>
           {conversasWhatsapp.length > 0 && (
             <FormSection title="Conversas do WhatsApp" icon={<MessageCircle className="w-3.5 h-3.5" />}>
@@ -775,7 +831,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
       {isEditing && (
         <Painel ativo={aba === "comunicacao"} id="comunicacao">
-          <FormSection title="Preferências de comunicação" icon={<Send className="w-3.5 h-3.5" />} dica="Quais contatos recebem cada tipo de comunicação e por qual canal. Os contatos ficam na aba Dados.">
+          <FormSection title="Preferências de comunicação" icon={<Send className="w-3.5 h-3.5" />} dica={`Quais contatos recebem cada tipo de comunicação e por qual canal. Os contatos ficam na aba ${consulta ? "Geral" : "Dados"}.`}>
             <fieldset disabled={consulta} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={aba === "comunicacao"} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
           </FormSection>
         </Painel>
@@ -790,22 +846,20 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       </Painel>
 
       <Painel ativo={aba === "portal"} id="portal">
-        <FormSection title="Portal do cliente" icon={<Globe className="w-3.5 h-3.5" />} dica="Acesso individual por contato: senha provisória, redefinição e revogação.">
+        <FormSection title="Portal do cliente" icon={<Globe className="w-3.5 h-3.5" />} dica="Acesso individual por contato: convite por e-mail, senha provisória e revogação. Sem contato com acesso, ninguém deste cliente entra no portal.">
           {!temModulo("portal") ? (
             // Loja de Módulos: o módulo desligado guarda tudo (chave e acessos de cada contato) e volta igual ao religar
             <p className="text-sm text-ink-muted border border-dashed border-surface-border rounded-card p-4" data-portal-desligado-ficha>
-              Portal do cliente desligado em Configurações › Conta › Módulos. Os acessos ficam guardados.
+              Portal do cliente desligado em Configurações › Empresa › Módulos. Os acessos ficam guardados.
             </p>
           ) : (
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
-          <ToggleSwitch
-            label="Portal ativo"
-            // QA-28: a frase acompanha a chave (era fixa e, ligada ao liberar um contato, continuava dizendo "Desligado")
-            description={textoPortalAtivo(portalAtivo)}
-            checked={portalAtivo}
-            onChange={setPortalAtivo}
-          />
-          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={irParaContatos} linkContatos={linkContatos}onAcessoLiberado={() => setPortalAtivo(true)} />}
+          {isEditing && !portalAtivo && initialData?.contatosCliente?.some((c) => c.temAcesso) && (
+            <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/30 rounded-card px-3 py-2" data-portal-legado-desligado>
+              Portal desligado (cadastro antigo). Salvar o acesso de um contato ou enviar o convite religa.
+            </p>
+          )}
+          {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
           </fieldset>
           )}
         </FormSection>

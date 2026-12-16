@@ -3,8 +3,8 @@
  * Notificações do colaborador definidas pela gestão — as TELAS (componentes de verdade):
  *  - Equipes › App do colaborador: "Notificações no celular", os 7 avisos do app com Obrigatório / Opcional / Desligado
  *    (o padrão ao nascer; alvos de 44 px, 3 por linha, cabe em 360 px); salvar manda a regra junto das outras opções;
- *  - Meu dia: com aviso obrigatório, o cartão FIXO "Ative as notificações: exigido pela empresa" (não some com o tempo
- *    nem com "Agora não"; some quando está feito); sem obrigatório, o cartão dos primeiros dias de sempre.
+ *  - Perfil › Avisos: com aviso obrigatório, "Exigido pela empresa" e o passo que falta (P-02: o cartão fixo do Meu dia
+ *    saiu; instalar e ativar ficam no primeiro acesso e aqui).
  * E as regras puras (os 3 estados, a preferência antiga, a inscrição que vale, os dias).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -76,18 +76,11 @@ describe("Equipes › App do colaborador: Notificações no celular", () => {
 });
 const l0 = (l: HTMLElement[]) => l[0];
 
-describe("Meu dia: 'Ative as notificações: exigido pela empresa'", () => {
-  it("com obrigatório: o cartão fixo, sem 'Agora não', mesmo depois dos primeiros dias e já dispensado antes", async () => {
+// P-02 (varredura g1-30): o cartão fixo do Meu dia saiu. "Exigido pela empresa" e o passo que falta ficam em Perfil ›
+// Avisos (o Ativar é o de components/push/notificacoes-aparelho); a gestão segue vendo quem está sem notificação
+describe("Perfil › Avisos: 'exigido pela empresa' (P-02: o cartão do Meu dia saiu)", () => {
+  it("com obrigatório: Avisos diz 'Exigido pela empresa' e o passo que falta, mesmo depois dos primeiros dias e já dispensado antes", async () => {
     ctx.dados.set("primeirosDias", { desde: Date.now() - 30 * 86_400_000, dispensado: true });
-    const { CartaoPrimeirosDias } = await import("@/components/tecnico/primeiros-dias");
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-exigido]")).not.toBeNull();
-    // uma linha só: o rótulo curto e o "Ativar"; o porquê ("exigido pela empresa") vai para Perfil › Avisos
-    expect($("[data-passo-primeiros-dias]")!.textContent).toBe("Notificações desligadas");
-    expect($("[data-ativar-notificacoes]")!.textContent).toBe("Ativar");
-    expect($("[data-dispensar-primeiros-dias]")).toBeNull();
-    expect($("[data-primeiros-dias]")!.getAttribute("aria-label")).toBe("Notificações exigidas pela empresa");
-    await desmontar();
     const { PorqueDosAvisos } = await import("@/components/tecnico/primeiros-dias");
     await montar(createElement(PorqueDosAvisos));
     expect($("[data-avisos-exigido]")!.textContent).toBe("Exigido pela empresa");
@@ -97,33 +90,23 @@ describe("Meu dia: 'Ative as notificações: exigido pela empresa'", () => {
     expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe("Você fica sabendo na hora de OS nova, reagendada ou de recado do escritório.");
   });
 
-  it("feito (ativas neste aparelho): some; sem obrigatório: o cartão de sempre (dispensável, 7 dias)", async () => {
+  it("feito (ativas neste aparelho) e com obrigatório: só o rótulo; sem obrigatório: Avisos não diz 'exigido'", async () => {
     push.estado = { situacao: "ativo", chave: "k", endpoint: "e" };
-    const { CartaoPrimeirosDias } = await import("@/components/tecnico/primeiros-dias");
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-primeiros-dias]")).toBeNull();
+    const { PorqueDosAvisos } = await import("@/components/tecnico/primeiros-dias");
+    await montar(createElement(PorqueDosAvisos));
+    expect($("[data-avisos-porque]")!.getAttribute("data-avisos-porque")).toBe("exigido");
+    expect($("[data-avisos-passo]")).toBeNull();
     await desmontar();
     push.estado = { situacao: "inativo", chave: "k" };
     ctx.valor.config = { ...CONFIG_APP_PADRAO, pushRegras: Object.fromEntries(TIPOS_DO_APP.map((t) => [t, "OPCIONAL"])) };
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-exigido]")).toBeNull();
-    expect($("[data-passo-primeiros-dias]")!.textContent).toBe("Notificações desligadas");
-    expect($("[data-dispensar-primeiros-dias]")).not.toBeNull();
-    // sem obrigatório, Avisos não diz "exigido"
-    await desmontar();
-    const { PorqueDosAvisos } = await import("@/components/tecnico/primeiros-dias");
     await montar(createElement(PorqueDosAvisos));
     expect($("[data-avisos-exigido]")).toBeNull();
+    expect($("[data-avisos-passo]")!.textContent!.trim()).toBe("Ative as notificações.");
   });
 
   it("iPhone sem instalar e com obrigatório: o passo do Safari", async () => {
     push.instalado = false; push.estado = { situacao: "instalar-iphone" };
     Object.defineProperty(window.navigator, "userAgent", { configurable: true, get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)" });
-    const { CartaoPrimeirosDias } = await import("@/components/tecnico/primeiros-dias");
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-primeiros-dias]")!.getAttribute("data-primeiros-dias")).toBe("instalar-iphone");
-    expect($("[data-passo-primeiros-dias]")!.textContent).toBe("App não instalado");
-    await desmontar();
     const { PorqueDosAvisos } = await import("@/components/tecnico/primeiros-dias");
     await montar(createElement(PorqueDosAvisos));
     expect($("[data-avisos-exigido]")!.textContent).toBe("Exigido pela empresa");

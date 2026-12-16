@@ -45,7 +45,7 @@ describe("C5 — padrão do campo na criação (padraoAoCriar)", () => {
 
 describe("estrutura das telas", () => {
   it("C4: Banco Inter, Modelos de e-mail e Formulários têm o estado de erro separado do vazio", () => {
-    for (const f of ["components/config/inter-config-client.tsx", "components/config/email-templates-client.tsx", "components/config/telas/formularios.tsx"]) {
+    for (const f of ["components/config/bancos/gaveta-inter.tsx", "components/config/integracoes-bancarias.tsx", "components/config/email-templates-client.tsx", "components/config/telas/formularios.tsx"]) {
       const src = ler(f);
       expect(src, f).toContain("<ErroAoCarregar");
       expect(src, f).not.toContain(".catch(() => {}).finally(() => setCarregando(false))");

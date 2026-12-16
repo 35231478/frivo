@@ -28,8 +28,19 @@ interface MedicaoAcoesProps {
   avulsa?: boolean;
   /** D9: por que este rascunho não pode ser excluído (conta ou nota gerada); null = pode */
   motivoNaoExcluir?: string | null;
+  /** O banco (Inter) está ligado: a fatura emite o boleto de verdade */
+  bancoAtivo?: boolean;
   /** QA-65: a forma que o "Informar recebimento" já traz (a da conta, senão a do orçamento aprovado); null = Boleto */
   formaSugerida?: string | null;
+}
+
+/** O resultado da emissão na fatura em uma frase */
+export function textoBoletosDaFatura(r: { emitidas: string[]; jaTinham: string[]; emailNaoSaiu: string[] }): string {
+  const partes: string[] = [];
+  if (r.emitidas.length) partes.push(r.emitidas.length === 1 ? `Boleto emitido: ${r.emitidas[0]}.` : `Boletos emitidos: ${r.emitidas.join(", ")}.`);
+  if (r.jaTinham.length) partes.push(`Já tinham boleto: ${r.jaTinham.join(", ")}.`);
+  if (r.emailNaoSaiu.length) partes.push(`O e-mail não saiu (${r.emailNaoSaiu.join("; ")}): mande pela conta a receber.`);
+  return partes.join(" ");
 }
 
 type Painel = "PC" | "NF" | "BOLETO" | "PAGAMENTO" | null;
@@ -45,12 +56,15 @@ const FEITO = (acao: string, doc: string): string => ({
   CANCELAR: `${doc} cancelada.`,
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, motivoNaoExcluir, formaSugerida }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, motivoNaoExcluir, bancoAtivo, formaSugerida }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
   // é leitura e continua para quem só consulta.
   const podeMexer = usePermissoes().pode("financeiro", "medicoes");
+  // Emitir no banco: a permissão do "Emitir boleto" da conta a receber
+  const podeEmitirBoleto = usePermissoes().pode("financeiro", "contasReceber");
+  const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;
   const doc = avulsa ? "Fatura" : "Medição";
   const [carregando, setCarregando] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null);
@@ -67,6 +81,25 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
   // O caminho no link (igual no servidor e no navegador, sem erro de hidratação); o endereço completo só ao copiar
   const caminhoPublico = `/medicao/${tokenPublico}`;
   const publicUrl = () => `${window.location.origin}${caminhoPublico}`;
+
+  /** Emite no banco o boleto de cada cobrança em aberto da fatura (e o e-mail ao cliente, como na conta a receber) */
+  async function emitirBoleto() {
+    if (!(await confirmar({ mensagem: "Emitir no Banco Inter o boleto das cobranças em aberto desta fatura? O cliente recebe por e-mail.", confirmarTexto: "Emitir boleto", cancelarTexto: "Voltar" }))) return;
+    setCarregando("EMITIR_BOLETO");
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/medicoes/${medicaoId}/boleto`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setFeedback({ tipo: "erro", msg: d.erro ?? "Não foi possível emitir o boleto." }); return; }
+      toast(textoBoletosDaFatura(d), d.emailNaoSaiu?.length ? "info" : "sucesso");
+      setPainel(null);
+      router.refresh();
+    } catch {
+      setFeedback({ tipo: "erro", msg: "Sem conexão. Tente novamente." });
+    } finally {
+      setCarregando(null);
+    }
+  }
 
   async function executar(acao: string, extra: Record<string, unknown> = {}, viaAposta?: "mailto" | "whatsapp" | "copiar") {
     setCarregando(viaAposta ?? acao);
@@ -216,9 +249,14 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
           </Button>
         )}
 
-        {/* NF_EMITIDA → registrar boleto */}
+        {/* NF_EMITIDA → emitir o boleto no banco (com o banco ligado) ou registrar o gerado fora */}
+        {emiteNoBanco && status === "NF_EMITIDA" && (
+          <Button variant="primary" data-emitir-boleto-fatura loading={carregando === "EMITIR_BOLETO"} onClick={emitirBoleto}>
+            <Receipt className="w-4 h-4" /> Emitir boleto
+          </Button>
+        )}
         {podeMexer && status === "NF_EMITIDA" && (
-          <Button variant="primary" data-registrar-boleto onClick={() => setPainel(painel === "BOLETO" ? null : "BOLETO")}>
+          <Button variant={emiteNoBanco ? "secondary" : "primary"} data-registrar-boleto onClick={() => setPainel(painel === "BOLETO" ? null : "BOLETO")}>
             <Receipt className="w-4 h-4" /> Registrar boleto gerado
           </Button>
         )}

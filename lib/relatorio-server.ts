@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { semFormulariosPrivados } from "@/lib/relatorio-os/privados";
+import { chavesPrivadas } from "@/lib/relatorio-os/privados-server";
 import { conformeEspecialidades } from "@/lib/atividade-equipe";
 
 /** Campos do equipamento no relatório da OS (ambiente/setor separados do tipo + capacidade). */
@@ -173,6 +175,8 @@ export async function carregarRelatorioPorToken(token: string, op: { fotos?: Car
   // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
   const mostrar = await mostrarEspecialidades(relatorio.empresaId);
   relatorio.ordemServico.atividades = relatorio.ordemServico.atividades.map((a) => conformeEspecialidades(a, mostrar));
+  // Parte 6: o formulário marcado Privado na OS não sai no link do cliente
+  relatorio.ordemServico.atividades = semFormulariosPrivados(relatorio.ordemServico, await chavesPrivadas(relatorio.ordemServicoId, relatorio.empresaId)).atividades;
 
   // SÓ os equipamentos atendidos (na atividade do relatório, ou na OS toda), nunca todos os da unidade
   const os = { ...relatorio.ordemServico, pmoc: pmocDaOs(relatorio.ordemServico) };
@@ -236,6 +240,8 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   if (carga === "conteudo") await resolverFotosServico([atividade]);
   // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
   Object.assign(atividade, conformeEspecialidades(atividade, await mostrarEspecialidades(atividade.empresaId)));
+  // Parte 6: o formulário marcado Privado na OS não sai no relatório da atividade (é do cliente)
+  Object.assign(atividade, semFormulariosPrivados({ atividades: [atividade] }, await chavesPrivadas(atividade.ordemServicoId, atividade.empresaId)).atividades[0]);
 
   const os = { ...atividade.ordemServico, pmoc: pmocDaOs(atividade.ordemServico) };
   // SÓ os equipamentos atendidos nesta atividade, cada um com o checklist, as fotos e a observação dele

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { categoriaParaGravar, centroCustoParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { atualizarRecorrencia, encerrarRecorrencia, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recorrenciaUpdateSchema } from "@/lib/validations";
@@ -48,7 +48,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
 
-  // a regra completa (a atual, com o que veio) precisa continuar válida
+  // a regra completa (a atual, com o que veio) precisa continuar válida. Mexeu no término: sempre com fim (P4), também
+  // na regra antiga sem fim que está sendo editada
+  const mexeuNoTermino = d.ocorrencias !== undefined || d.fimAno !== undefined || d.fimMes !== undefined;
   const erro = validarRegra({
     descricao: d.descricao ?? atual.descricao,
     diaVencimento: d.diaVencimento ?? atual.diaVencimento,
@@ -59,13 +61,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
     fimAno: d.fimAno === undefined ? atual.fimAno : d.fimAno,
     fimMes: d.fimMes === undefined ? atual.fimMes : d.fimMes,
     ocorrencias: d.ocorrencias === undefined ? atual.ocorrencias : d.ocorrencias,
-  });
+  }, { comFim: mexeuNoTermino });
   if (erro) return NextResponse.json({ erro }, { status: 400 });
 
   let favorecidoNome: string | undefined;
   try {
-    if (d.categoriaId !== undefined) d.categoriaId = (await categoriaParaGravar(d.categoriaId, empresaId, atual.categoriaId)).categoriaId ?? null;
+    if (d.categoriaId !== undefined) d.categoriaId = (await categoriaParaGravar(d.categoriaId, empresaId, atual.categoriaId, "DESPESA")).categoriaId ?? null;
     if (d.centroCustoId !== undefined) d.centroCustoId = (await centroCustoParaGravar(d.centroCustoId, empresaId, atual.centroCustoId)).centroCustoId ?? null;
+    if (d.contaBancariaId !== undefined) d.contaBancariaId = (await contaBancariaParaGravar(d.contaBancariaId, empresaId, atual.contaBancariaId)).contaBancariaId ?? null;
     if (d.fornecedorId) {
       const f = await fornecedorParaGravar(d.fornecedorId, empresaId, atual.fornecedorId);
       d.fornecedorId = f.fornecedorId ?? null;

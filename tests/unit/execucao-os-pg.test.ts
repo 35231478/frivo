@@ -220,6 +220,29 @@ describe.skipIf(!URL_PG)("execução da OS por equipamento (PostgreSQL real)", (
     logar();
   });
 
+  it("fotos fora do banco: com o armazenamento ligado, a foto NOVA vai para ele (e a miniatura); o banco guarda só a chave", async () => {
+    const { definirArmazenamento } = await import("@/lib/arquivos/armazenamento");
+    const { armazenamentoEmMemoria } = await import("@/lib/arquivos/memoria");
+    const mem = armazenamentoEmMemoria();
+    definirArmazenamento(mem);
+    try {
+      const f = await chamar(FOTOS, "POST", { ...p2(), equipamentoId: "eqA" }, { dataUrl: FOTO_PNG, itemId: "i1" });
+      expect(f.status).toBe(201);
+      const l = await prisma.fotoAtendimento.findUnique({ where: { id: f.json.id } });
+      expect(l.url).toBe("");
+      expect(l.chaveArquivo).toMatch(/^e1\/atendimento-foto\//);
+      expect(l.arquivoPendente).toBe(false);
+      expect(mem.arquivos.get(l.chaveArquivo)?.bytes).toEqual(PNG);
+      // A tela continua mostrando a mesma imagem, agora vinda do armazenamento
+      const img = await chamar("fotos-atendimento/[id]", "GET", { id: f.json.id });
+      expect([img.status, img.tipo]).toEqual([200, "image/png"]);
+      await prisma.fotoAtendimento.delete({ where: { id: f.json.id } });
+    } finally {
+      definirArmazenamento(undefined);
+    }
+    // Sem armazenamento: segue no banco como antes (o teste acima)
+  });
+
   it("a trava diz exatamente o que falta: qual equipamento e quais itens", async () => {
     const r = await chamar(A, "PUT", p2(), { status: "CONCLUIDA" });
     expect(r.status).toBe(422);

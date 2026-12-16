@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contas a pagar (rascunho)</title>
+<!--
+  Rascunho da fase 1 (docs/contas-pagar/proposta.md). HTML estático, dados fictícios.
+  Lista:          index.html#lista | #mais-filtros | #lote | #importar
+  Nova despesa:   index.html#a-vista | #parcelado | #repetir
+  O formulário é o mesmo da Nova receita (docs/contas-receber/rascunho), no modo despesa.
+  Cores: os tokens de lib/ui/tokens.ts (docs/design-system.md). Nada aqui é código do produto.
+-->
+<style>
+  :root {
+    --page: #F7F8FA; --borda: #E4E7EC; --campo: #CFD5DE; --linha: #EEF1F5;
+    --ink: #1A2230; --muted: #5B6472; --subtle: #8A94A6;
+    --acento: #0E7490; --acento-claro: #E6F2F5;
+    --ok: #137A3A; --ok-claro: #E7F5EC; --atencao: #A14A07; --atencao-claro: #FBF0E0;
+    --atrasado: #B42318; --atrasado-claro: #FBEAE8; --previsto: #475569; --previsto-claro: #EEF1F5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
+  .pagina { max-width: 1240px; margin: 0 auto; padding: 24px 24px 96px; }
+  h1 { font: 700 24px/1.2 Archivo, Inter, system-ui, sans-serif; margin: 0; }
+  .topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  .botoes { display: flex; gap: 8px; position: relative; }
+  .btn { height: 38px; border-radius: 10px; padding: 0 14px; font: 600 13px Inter, system-ui, sans-serif; border: 1px solid var(--borda); background: #fff; color: var(--ink); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .btn.prim { background: var(--acento); color: #fff; border-color: var(--acento); }
+  .btn.leve { border-color: transparent; background: none; color: var(--acento); font-weight: 500; padding: 0 6px; }
+  .seta { color: var(--muted); font-size: 11px; }
+  .btn.prim .seta { color: #fff; }
+  .menu { position: absolute; top: 44px; background: #fff; border: 1px solid var(--borda); border-radius: 10px; box-shadow: 0 8px 24px rgba(16,24,40,.12); padding: 6px; min-width: 230px; z-index: 5; display: none; }
+  .menu.aberto { display: block; }
+  .menu div { padding: 9px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .menu div:hover { background: var(--page); }
+  .menu hr { border: 0; border-top: 1px solid var(--linha); margin: 4px 0; }
+  .menu .perigo { color: var(--atrasado); }
+  #menu-lote { left: 0; }
+  .menu .titulo { font-size: 11px; color: var(--muted); cursor: default; padding: 6px 12px 2px; }
+  .card { background: #fff; border: 1px solid var(--borda); border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,.04); padding: 20px; margin-bottom: 16px; }
+  .esconde { display: none !important; }
+
+  /* ── Lista ── */
+  .barra { display: grid; grid-template-columns: 300px 1fr 220px auto; gap: 16px; align-items: end; }
+  .barra > div { min-width: 0; position: relative; }
+  label.rot { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: var(--ink); margin-bottom: 6px; white-space: nowrap; }
+  .periodo { display: flex; height: 40px; border: 1px solid var(--campo); border-radius: 10px; overflow: hidden; }
+  .periodo span { display: flex; align-items: center; justify-content: center; padding: 0 12px; color: var(--muted); }
+  .periodo b { flex: 1; display: flex; align-items: center; justify-content: center; font-weight: 600; color: var(--acento); border-left: 1px solid var(--campo); border-right: 1px solid var(--campo); }
+  .limpar { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .faixa { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--borda); border-radius: 14px; background: #fff; overflow: hidden; margin: 16px 0; }
+  .faixa div { padding: 12px 16px; text-align: center; border-left: 1px solid var(--borda); cursor: pointer; }
+  .faixa div:first-child { border-left: 0; }
+  .faixa small { display: block; font-size: 12px; color: var(--muted); }
+  .faixa b { font: 700 20px Archivo, Inter, sans-serif; font-variant-numeric: tabular-nums; }
+  .faixa .sel { box-shadow: inset 0 3px 0 var(--acento); }
+  .v-atrasado { color: var(--atrasado); } .v-atencao { color: var(--atencao); } .v-acento { color: var(--acento); } .v-ok { color: var(--ok); }
+  .selecao { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--borda); font-size: 13px; color: var(--muted); position: relative; }
+  .selecao .dir { margin-left: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 10px 12px; background: var(--page); border-bottom: 1px solid var(--borda); white-space: nowrap; }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+  th.v, td.v { text-align: right; font-variant-numeric: tabular-nums; }
+  td.d { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  td.d.prev { color: var(--subtle); }
+  tr.vencida td:first-child { box-shadow: inset 3px 0 0 var(--atrasado); }
+  tr.marcada td { background: var(--acento-claro); }
+  .cx { width: 16px; height: 16px; border: 1px solid var(--campo); border-radius: 4px; background: #fff; display: inline-block; vertical-align: middle; }
+  .cx.on { background: var(--acento); border-color: var(--acento); position: relative; }
+  .cx.on::after { content: ""; position: absolute; left: 5px; top: 1px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .resumo b { font-weight: 500; }
+  .resumo .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .rep { color: var(--muted); font-size: 12px; margin-right: 4px; }
+  .baixo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .etq { background: var(--previsto-claro); color: var(--previsto); border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 500; }
+  .etq.centro { background: #fff; border: 1px solid var(--borda); }
+  .origem { color: var(--acento); }
+  .pill { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .p-ok { background: var(--ok-claro); color: var(--ok); } .p-atrasado { background: var(--atrasado-claro); color: var(--atrasado); }
+  .p-previsto { background: var(--previsto-claro); color: var(--previsto); } .p-acento { background: var(--acento-claro); color: var(--acento); }
+  .tres { color: var(--subtle); text-align: center; }
+  .rodape-lista { display: flex; justify-content: space-between; padding: 12px 16px; font-size: 13px; color: var(--muted); }
+  .cartoes { display: none; }
+
+  /* ── Formulário (o mesmo da Nova receita) ── */
+  .card h2 { font: 600 15px/1.3 Archivo, Inter, system-ui, sans-serif; margin: 0; }
+  .card-topo { padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--linha); }
+  .grade { display: grid; gap: 16px; }
+  .grade > div { min-width: 0; }
+  .g-info1 { grid-template-columns: 1.4fr 170px 2fr 190px; }
+  .g-info2 { grid-template-columns: 130px 1fr 1fr 190px; }
+  .g-info3 { grid-template-columns: 1fr 1fr; }
+  .g-pag { grid-template-columns: 150px 190px 1fr 1.3fr; }
+  .g-pag-parc { grid-template-columns: 150px 190px 190px 1fr 1.3fr; }
+  .g-rep { grid-template-columns: 1fr 1fr 1fr 1.3fr; }
+  .linha + .linha { margin-top: 16px; }
+  .req { color: var(--atrasado); }
+  .i { display: inline-flex; width: 14px; height: 14px; border: 1.3px solid var(--subtle); border-radius: 50%; color: var(--subtle); font: 600 9px/1 Inter, sans-serif; align-items: center; justify-content: center; }
+  .campo { height: 40px; border: 1px solid var(--campo); border-radius: 10px; background: #fff; display: flex; align-items: center; padding: 0 12px; gap: 8px; color: var(--ink); overflow: hidden; white-space: nowrap; }
+  .campo.vazio { color: var(--subtle); }
+  .campo .seta { margin-left: auto; }
+  .campo .x { margin-left: auto; color: var(--subtle); font-size: 13px; }
+  .campo .x + .seta { margin-left: 8px; }
+  .campo .prefixo { color: var(--muted); border-right: 1px solid var(--campo); padding-right: 10px; font-size: 13px; }
+  .campo.num { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+  .campo.num .prefixo { margin-right: auto; }
+  .campo .cal { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .campo.mono { font: 13px ui-monospace, Menlo, monospace; }
+  .padrao { font-size: 11px; font-weight: 600; color: var(--acento); background: var(--acento-claro); border-radius: 999px; padding: 2px 8px; }
+  .legenda { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .chave { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 500; cursor: pointer; user-select: none; }
+  .sw { width: 36px; height: 20px; border-radius: 999px; background: var(--campo); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .sw.on { background: var(--acento); }
+  .sw.on::after { left: 18px; }
+  .chave-campo { height: 40px; display: flex; align-items: center; }
+  .repetir-topo { padding-bottom: 14px; }
+  .chk { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 14px; }
+  .recolhivel { margin-top: 16px; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; }
+  .recolhivel > summary { list-style: none; cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; background: var(--page); }
+  .recolhivel > summary::-webkit-details-marker { display: none; }
+  .recolhivel > summary .seta { margin-left: auto; }
+  .recolhivel th { background: #fff; border-top: 1px solid var(--borda); }
+  .recolhivel td { vertical-align: middle; }
+  .recolhivel td input { width: 100%; height: 32px; border: 1px solid var(--campo); border-radius: 8px; padding: 0 8px; font: inherit; }
+  .recolhivel td.v input { text-align: right; }
+  tfoot td { background: var(--page); font-weight: 600; }
+  .abas { display: flex; border-bottom: 1px solid var(--borda); margin-bottom: 14px; }
+  .aba { padding: 10px 18px; font-size: 13px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; }
+  .aba.ativa { color: var(--acento); border-color: var(--acento); }
+  .texto { min-height: 64px; border: 1px solid var(--campo); border-radius: 10px; padding: 10px 12px; color: var(--subtle); }
+  .rodape { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--borda); }
+  .rodape .dentro { max-width: 1240px; margin: 0 auto; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
+  .dividido { display: inline-flex; }
+  .dividido .btn:first-child { border-radius: 10px 0 0 10px; }
+  .dividido .btn:last-child { border-radius: 0 10px 10px 0; border-left: 1px solid rgba(255,255,255,.35); padding: 0 12px; }
+  a.btn { text-decoration: none; }
+  .fechar { color: var(--muted); font-size: 18px; text-decoration: none; }
+
+  /* ── Celular ── */
+  @media (max-width: 640px) {
+    .pagina { padding: 16px 16px 96px; }
+    h1 { font-size: 20px; }
+    .card { padding: 16px; }
+    .so-desk { display: none !important; }
+    .barra { grid-template-columns: 1fr; gap: 10px; }
+    .barra .mf { display: flex; gap: 8px; }
+    .faixa { display: flex; overflow-x: auto; }
+    .faixa div { flex: 0 0 44%; }
+    .faixa b { font-size: 17px; }
+    table.lista { display: none; }
+    .cartoes { display: block; list-style: none; margin: 0; padding: 0; }
+    .cartoes li { display: flex; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--linha); }
+    .cartoes li.vencida { box-shadow: inset 3px 0 0 var(--atrasado); }
+    .cartoes .meio { flex: 1; min-width: 0; }
+    .cartoes .l1 { display: flex; justify-content: space-between; gap: 8px; }
+    .cartoes .l1 b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cartoes .valor { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cartoes .l3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+    .menu, #menu-lote { left: auto; right: 0; }
+    .grade, .g-info1, .g-info2, .g-info3, .g-pag, .g-pag-parc, .g-rep { grid-template-columns: 1fr 1fr; }
+    .span2-m { grid-column: span 2; }
+    .rodape .dentro { padding: 10px 16px; }
+    .col-desc { display: none; }
+    .recolhivel th, .recolhivel td { padding: 8px 10px; }
+  }
+  @media (min-width: 641px) { .so-cel { display: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- ═════════════ LISTA ═════════════ -->
+<div class="pagina" id="tela-lista">
+  <div class="topo">
+    <h1>Contas a pagar</h1>
+    <div class="botoes">
+      <button class="btn prim" id="abrir-nova">Nova despesa</button>
+      <button class="btn so-desk">Relatórios <span class="seta">&#9013;</span></button>
+      <button class="btn so-desk" id="abrir-importar">Importar <span class="seta">&#9013;</span></button>
+      <button class="btn so-desk">Exportar</button>
+      <button class="btn so-desk">Imprimir</button>
+      <button class="btn so-cel" id="abrir-mais" aria-label="Mais ações">&#8943;</button>
+      <div class="menu" id="menu-importar" style="right:110px">
+        <div>Nota de compra (XML)</div>
+        <div style="color:var(--muted)">Planilha de despesas</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="barra">
+      <div>
+        <label class="rot">Vencimento</label>
+        <div class="periodo"><span>&#8249;</span><b>Dezembro de 2026 <span class="seta">&#9013;</span></b><span>&#8250;</span></div>
+      </div>
+      <div>
+        <label class="rot">Pesquisar no período selecionado</label>
+        <div class="campo vazio">Pesquisar</div>
+      </div>
+      <div>
+        <label class="rot">Conta</label>
+        <div class="campo">Selecionar todas<span class="seta">&#9013;</span></div>
+      </div>
+      <div class="mf">
+        <button class="btn" id="abrir-filtros">Mais filtros <span class="seta">&#9013;</span></button>
+        <div class="menu" id="menu-filtros" style="right:0">
+          <div>Fornecedor</div><div>Categoria</div><div>Centro de custo</div><div>Data do lançamento</div>
+          <div>Forma de pagamento</div><div>Origem do lançamento</div><div>Previsão de pagamento</div>
+          <hr><div>Situação</div><div>Mostrar cancelados</div>
+        </div>
+      </div>
+    </div>
+    <div class="limpar">Limpar filtros</div>
+  </div>
+
+  <div class="faixa">
+    <div><small>Vencidos (R$)</small><b class="v-atrasado">1.120,00</b></div>
+    <div><small>Vencem hoje (R$)</small><b class="v-atencao">0,00</b></div>
+    <div><small>A vencer (R$)</small><b class="v-acento">6.584,80</b></div>
+    <div><small>Pagos (R$)</small><b class="v-ok">4.200,00</b></div>
+    <div class="sel"><small>Total do período (R$) <span class="i">i</span></small><b>11.904,80</b></div>
+  </div>
+
+  <div class="card" style="padding:0;overflow:visible">
+    <div class="selecao">
+      <span id="contagem">0 registro(s) selecionado(s)</span>
+      <span style="position:relative">
+        <button class="btn" id="abrir-lote">Ações em lote <span class="seta">&#9013;</span></button>
+        <div class="menu" id="menu-lote">
+          <div>Definir como pago</div><div>Definir como em aberto</div>
+          <div>Marcar como agendado</div><div>Desmarcar como agendado</div>
+          <div>Alterar vencimento e/ou previsão</div><div>Alterar valor</div><div>Alterar conta</div>
+          <hr><div class="perigo">Cancelar</div>
+        </div>
+      </span>
+      <button class="btn dir so-desk">Colunas</button>
+    </div>
+
+    <table class="lista">
+      <thead><tr>
+        <th style="width:36px"><span class="cx"></span></th>
+        <th style="width:110px">Vencimento &#8597;</th>
+        <th style="width:120px">Pagamento <span class="i">i</span> &#8597;</th>
+        <th>Resumo do lançamento &#8597;</th>
+        <th class="v" style="width:120px">Total (R$) &#8597;</th>
+        <th class="v" style="width:130px">A pagar (R$) &#8597;</th>
+        <th style="width:110px">Situação</th>
+        <th style="width:36px"></th>
+      </tr></thead>
+      <tbody id="linhas"></tbody>
+    </table>
+    <ul class="cartoes" id="cartoes"></ul>
+    <div class="rodape-lista"><span>Mostrando 1–8 de 8</span><span>50 por página</span></div>
+  </div>
+</div>
+
+<!-- ═════════════ NOVA DESPESA ═════════════ -->
+<div class="pagina esconde" id="tela-form">
+  <div class="topo">
+    <h1>Nova despesa</h1>
+    <a class="fechar" href="#lista" aria-label="Fechar">&#10005;</a>
+  </div>
+
+  <div class="card">
+    <div class="card-topo"><h2>Informações do lançamento</h2></div>
+    <div class="grade g-info1 linha">
+      <div class="span2-m">
+        <label class="rot">Fornecedor</label>
+        <div class="campo"><span data-v="fornecedor">Distribuidora de Gases Exemplo</span><span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+      </div>
+      <div>
+        <label class="rot">Data de competência <span class="req">*</span> <span class="i">i</span></label>
+        <div class="campo">09/12/2026<span class="cal">&#9638;</span></div>
+      </div>
+      <div class="span2-m">
+        <label class="rot">Descrição <span class="req">*</span></label>
+        <div class="campo" data-v="descricao"></div>
+      </div>
+      <div>
+        <label class="rot" data-v="rotulo-valor">Valor <span class="req">*</span></label>
+        <div class="campo num"><span class="prefixo">R$</span><span data-v="valor"></span></div>
+      </div>
+    </div>
+    <div class="grade g-info2 linha">
+      <div class="span2-m">
+        <label class="rot">Habilitar rateio</label>
+        <div class="chave-campo"><span class="sw"></span></div>
+      </div>
+      <div class="span2-m">
+        <label class="rot">Categoria <span class="req">*</span></label>
+        <div class="campo"><span data-v="categoria"></span><span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+      </div>
+      <div>
+        <label class="rot">Centro de custo</label>
+        <div class="campo"><span data-v="centro"></span><span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+      </div>
+      <div>
+        <label class="rot">Código de referência <span class="i">i</span></label>
+        <div class="campo" data-v="codigo"></div>
+      </div>
+    </div>
+    <div class="grade g-info3 linha" id="extras">
+      <div id="campo-pedido">
+        <label class="rot">Pedido de compra</label>
+        <div class="campo">PC-0187<span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+      </div>
+      <div>
+        <label class="rot">Obra</label>
+        <div class="campo vazio">Sem obra<span class="seta">&#9013;</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="repetir-topo">
+      <span class="chave" id="chave-repetir"><span class="sw" id="sw"></span>Repetir lançamento? <span class="i">i</span></span>
+    </div>
+    <div class="card-topo"><h2>Condição de pagamento</h2></div>
+
+    <div id="bloco-parcelas">
+      <div class="grade g-pag" id="grade-pag">
+        <div>
+          <label class="rot">Parcelamento <span class="req">*</span></label>
+          <div class="campo" id="parcelamento">À vista<span class="seta">&#9013;</span></div>
+        </div>
+        <div>
+          <label class="rot" id="rot-venc">Vencimento <span class="req">*</span></label>
+          <div class="campo" id="venc">11/12/2026<span class="cal">&#9638;</span></div>
+        </div>
+        <div id="intervalo" class="esconde">
+          <label class="rot">Intervalo entre parcelas <span class="i">i</span></label>
+          <div class="campo">Mensal, mesmo dia<span class="seta">&#9013;</span></div>
+        </div>
+        <div>
+          <label class="rot">Forma de pagamento</label>
+          <div class="campo" id="forma">Boleto<span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+        </div>
+        <div class="span2-m">
+          <label class="rot">Conta de pagamento</label>
+          <div class="campo">Conta principal <span class="padrao">Padrão</span><span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+        </div>
+      </div>
+      <div id="bloco-boleto" style="margin-top:16px">
+        <label class="rot">Linha digitável do boleto</label>
+        <div class="campo mono">23790.00009 12345.678904 12000.000005 1 13140000384000</div>
+        <div class="legenda">Banco 237 · R$ 3.840,00 · vence 11/12/2026</div>
+      </div>
+      <details class="recolhivel esconde" id="tabela-parcelas" open>
+        <summary>Parcelas (3) <span class="seta">&#9013;</span></summary>
+        <table>
+          <thead><tr><th style="width:90px">Parcela</th><th>Vencimento</th><th class="col-desc">Descrição</th><th class="v" style="width:150px">Valor (R$)</th></tr></thead>
+          <tbody>
+            <tr><td class="d">1/3</td><td><input value="08/01/2027"></td><td class="col-desc">Compra de ferramentas: bomba de vácuo e manifold</td><td class="v"><input value="533,34"></td></tr>
+            <tr><td class="d">2/3</td><td><input value="08/02/2027"></td><td class="col-desc">Compra de ferramentas: bomba de vácuo e manifold</td><td class="v"><input value="533,33"></td></tr>
+            <tr><td class="d">3/3</td><td><input value="08/03/2027"></td><td class="col-desc">Compra de ferramentas: bomba de vácuo e manifold</td><td class="v"><input value="533,33"></td></tr>
+          </tbody>
+          <tfoot><tr><td colspan="2">Soma das parcelas</td><td class="col-desc"></td><td class="v">1.600,00</td></tr></tfoot>
+        </table>
+      </details>
+    </div>
+
+    <div id="bloco-repetir" class="esconde">
+      <div class="grade g-rep">
+        <div style="grid-column: 1 / -1">
+          <label class="rot">Configurações de repetição <span class="req">*</span></label>
+          <div class="campo" style="max-width:420px">Mensal: 12 vezes<span class="seta">&#9013;</span></div>
+        </div>
+        <div>
+          <label class="rot">Cobrar sempre no</label>
+          <div class="campo">5º dia do mês<span class="seta">&#9013;</span></div>
+        </div>
+        <div>
+          <label class="rot">1º vencimento <span class="req">*</span></label>
+          <div class="campo">05/01/2027<span class="cal">&#9638;</span></div>
+        </div>
+        <div>
+          <label class="rot">Forma de pagamento</label>
+          <div class="campo">Boleto<span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+        </div>
+        <div class="span2-m">
+          <label class="rot">Conta de pagamento</label>
+          <div class="campo">Conta principal <span class="padrao">Padrão</span><span class="x">&#10005;</span><span class="seta">&#9013;</span></div>
+        </div>
+      </div>
+      <label class="chk"><span class="cx"></span>Valor a confirmar <span class="i">i</span></label>
+      <details class="recolhivel" open>
+        <summary>Recorrências previstas (12) <span class="i">i</span><span class="seta">&#9013;</span></summary>
+        <table>
+          <thead><tr><th style="width:90px">Nº</th><th>Vencimento</th><th class="col-desc">Descrição</th><th class="v" style="width:150px">Valor (R$)</th></tr></thead>
+          <tbody id="linhas-previa"></tbody>
+        </table>
+      </details>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="abas"><div class="aba ativa">Observações</div><div class="aba">Anexo</div></div>
+    <div class="texto">Opcional</div>
+  </div>
+
+  <div class="rodape"><div class="dentro">
+    <a class="btn" href="#lista">Voltar</a>
+    <div class="dividido"><button class="btn prim">Salvar</button><button class="btn prim" aria-label="Mais opções de salvar">&#9013;</button></div>
+  </div></div>
+</div>
+
+<script>
+  // ── Lista (dados fictícios; hoje = 09/12/2026) ──
+  const contas = [
+    { v: "05/12/2026", p: "05/12/2026", n: "12/12", rep: 1, d: "Aluguel do galpão", cat: "Aluguel", f: "Imobiliária Exemplo", t: "4.200,00", a: "0,00", s: ["Pago", "p-ok"] },
+    { v: "08/12/2026", p: "08/12/2026", prev: 1, n: "2/3", d: "Compra NF 4471/1", cat: "Peças e materiais", cc: "Obras", f: "Distribuidora de Gases Exemplo", o: "NF 4471", t: "1.120,00", a: "1.120,00", s: ["Vencido", "p-atrasado"], venc: 1 },
+    { v: "10/12/2026", p: "10/12/2026", prev: 1, n: "3/12", rep: 1, d: "Internet do escritório", cat: "Telefonia e internet", f: "Provedor Exemplo", t: "189,90", a: "189,90", s: ["Agendado", "p-acento"] },
+    { v: "11/12/2026", p: "15/12/2026", prev: 1, d: "Recarga de fluido refrigerante R-410A", cat: "Peças e materiais", cc: "Manutenção", f: "Distribuidora de Gases Exemplo", t: "3.840,00", a: "3.840,00", s: ["A vencer", "p-previsto"] },
+    { v: "12/12/2026", p: "12/12/2026", prev: 1, n: "1/2", d: "Compra de ferramentas", cat: "Ferramentas", f: "Casa das Ferramentas Exemplo", t: "800,00", a: "800,00", s: ["A vencer", "p-previsto"] },
+    { v: "15/12/2026", p: "15/12/2026", prev: 1, d: "Tarifa do pacote de serviços", cat: "Tarifas bancárias", t: "42,50", a: "42,50", s: ["A vencer", "p-previsto"] },
+    { v: "20/12/2026", p: "20/12/2026", prev: 1, d: "Abastecimento da frota", cat: "Combustível", cc: "Frota", f: "Posto Exemplo", o: "Veículo", t: "1.400,00", a: "1.400,00", s: ["A vencer", "p-previsto"] },
+    { v: "22/12/2026", p: "22/12/2026", prev: 1, d: "Reembolso de despesas de campo", cat: "Despesas de campo", f: "Rafael Souza (colaborador)", o: "Despesa de campo", t: "312,40", a: "312,40", s: ["A vencer", "p-previsto"] },
+  ];
+  const resumo = (c) => `${c.rep ? '<span class="rep" title="Lançamento repetido">&#10227;</span>' : ""}${c.n ? `<span class="num">${c.n} - </span>` : ""}<b>${c.d}</b>`;
+  const baixo = (c) => `<span class="etq">${c.cat}</span>${c.cc ? `<span class="etq centro">${c.cc}</span>` : ""}${c.f ? `<span>${c.f}</span>` : ""}${c.o ? `<span class="origem">· ${c.o}</span>` : ""}`;
+  const tb = document.getElementById("linhas"), ul = document.getElementById("cartoes");
+  contas.forEach((c, i) => {
+    tb.insertAdjacentHTML("beforeend", `<tr data-i="${i}" class="${c.venc ? "vencida" : ""}">
+      <td><span class="cx"></span></td><td class="d">${c.v}</td><td class="d ${c.prev ? "prev" : ""}">${c.p}</td>
+      <td class="resumo">${resumo(c)}<div class="baixo">${baixo(c)}</div></td>
+      <td class="v">${c.t}</td><td class="v">${c.a}</td><td><span class="pill ${c.s[1]}">${c.s[0]}</span></td><td class="tres">&#8942;</td></tr>`);
+    ul.insertAdjacentHTML("beforeend", `<li data-i="${i}" class="${c.venc ? "vencida" : ""}"><span class="cx" style="margin-top:2px"></span><div class="meio">
+      <div class="l1"><span class="resumo" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${resumo(c)}</span><span class="valor">${c.t}</span></div>
+      <div class="baixo">${baixo(c)}</div>
+      <div class="l3"><span class="pill ${c.s[1]}">${c.s[0]}</span><span>Vence ${c.v}</span></div></div></li>`);
+  });
+
+  // ── Recorrências previstas: 12 meses, "1/12" ──
+  const meses = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+  const corpo = document.getElementById("linhas-previa");
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(Date.UTC(2027, i, 5)); const dow = d.getUTCDay();
+    if (dow === 6) d.setUTCDate(7); else if (dow === 0) d.setUTCDate(6); // fim de semana: segunda
+    corpo.insertAdjacentHTML("beforeend", `<tr><td class="d">${i + 1}/12</td><td>${String(d.getUTCDate()).padStart(2, "0")}/${String(i + 1).padStart(2, "0")}/2027</td><td class="col-desc">Aluguel do galpão, ${meses[i]}/2027</td><td class="v">4.200,00</td></tr>`);
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const set = (k, v) => document.querySelectorAll(`[data-v="${k}"]`).forEach((e) => { e.firstChild ? e.firstChild.textContent = v : e.textContent = v; });
+  const DADOS = {
+    "a-vista": { fornecedor: "Distribuidora de Gases Exemplo", descricao: "Recarga de fluido refrigerante R-410A", valor: "3.840,00", categoria: "Peças e materiais", centro: "Manutenção", codigo: "Pedido 2291" },
+    parcelado: { fornecedor: "Casa das Ferramentas Exemplo", descricao: "Compra de ferramentas: bomba de vácuo e manifold", valor: "1.600,00", categoria: "Ferramentas", centro: "Manutenção", codigo: "" },
+    repetir: { fornecedor: "Imobiliária Exemplo", descricao: "Aluguel do galpão", valor: "4.200,00", categoria: "Aluguel", centro: "Administrativo", codigo: "Contrato 118" },
+  };
+  function estado(e) {
+    const lista = ["lista", "mais-filtros", "lote", "importar"].includes(e);
+    $("tela-lista").classList.toggle("esconde", !lista);
+    $("tela-form").classList.toggle("esconde", lista);
+    $("menu-filtros").classList.toggle("aberto", e === "mais-filtros");
+    $("menu-lote").classList.toggle("aberto", e === "lote");
+    $("menu-importar").classList.toggle("aberto", e === "importar");
+    const marcadas = e === "lote" ? [2, 3] : [];
+    document.querySelectorAll("[data-i]").forEach((el) => {
+      const on = marcadas.includes(Number(el.dataset.i));
+      el.classList.toggle("marcada", on); el.querySelector(".cx").classList.toggle("on", on);
+    });
+    $("contagem").textContent = `${marcadas.length} registro(s) selecionado(s)`;
+    if (lista) return;
+    const rep = e === "repetir", parc = e === "parcelado", d = DADOS[e] ?? DADOS["a-vista"];
+    Object.entries(d).forEach(([k, v]) => set(k, v));
+    const cod = document.querySelector('[data-v="codigo"]'); cod.classList.toggle("vazio", !d.codigo); if (!d.codigo) cod.textContent = "Opcional";
+    set("rotulo-valor", rep ? "Valor de cada ocorrência " : "Valor ");
+    $("campo-pedido").classList.toggle("esconde", e !== "a-vista");
+    $("sw").classList.toggle("on", rep);
+    $("bloco-parcelas").classList.toggle("esconde", rep);
+    $("bloco-repetir").classList.toggle("esconde", !rep);
+    $("intervalo").classList.toggle("esconde", !parc);
+    $("tabela-parcelas").classList.toggle("esconde", !parc);
+    $("bloco-boleto").classList.toggle("esconde", parc);
+    $("grade-pag").className = "grade " + (parc ? "g-pag-parc" : "g-pag");
+    $("parcelamento").firstChild.textContent = parc ? "3x" : "À vista";
+    $("rot-venc").firstChild.textContent = parc ? "1º vencimento " : "Vencimento ";
+    $("venc").firstChild.textContent = parc ? "08/01/2027" : "11/12/2026";
+    $("forma").firstChild.textContent = parc ? "Pix" : "Boleto";
+  }
+  const atual = () => location.hash.slice(1) || "lista";
+  addEventListener("hashchange", () => { estado(atual()); scrollTo(0, 0); });
+  const alternar = (h) => () => { location.hash = atual() === h ? "lista" : h; };
+  $("abrir-filtros").onclick = alternar("mais-filtros");
+  $("abrir-lote").onclick = alternar("lote");
+  $("abrir-importar").onclick = alternar("importar");
+  $("abrir-nova").onclick = () => { location.hash = "a-vista"; };
+  $("chave-repetir").onclick = () => { location.hash = atual() === "repetir" ? "a-vista" : "repetir"; };
+  $("parcelamento").onclick = () => { location.hash = atual() === "parcelado" ? "a-vista" : "parcelado"; };
+  estado(atual());
+</script>
+</body>
+</html>

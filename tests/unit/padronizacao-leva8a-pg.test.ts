@@ -85,6 +85,8 @@ describe.skipIf(!URL_PG)("Leva 8A — Financeiro (PostgreSQL real)", () => {
       { id: "f1", empresaId: "e1", nome: "Clima Peças", documento: "11222333000144" },
       { id: "fE2", empresaId: "e2", nome: "Fornecedor da outra", documento: "99888777000166" },
     ] });
+    // Pergunta 7: pagamento só com conta bancária; as contas a pagar daqui saem desta
+    await prisma.contaBancaria.create({ data: { id: "cbE1", empresaId: "e1", nome: "Inter PJ" } });
   }, 240_000);
 
   afterAll(async () => {
@@ -101,7 +103,7 @@ describe.skipIf(!URL_PG)("Leva 8A — Financeiro (PostgreSQL real)", () => {
       data: {
         id: "cp1", empresaId: "e1", numero: "CP-1", fornecedorId: "f1", fornecedor: "Clima Peças",
         descricao: "Filtros G4", valorTotal: 1000, valorPago: 0, saldoRestante: 1000,
-        status: "PENDENTE", dataVencimento: new Date("2026-12-10T12:00:00Z"),
+        status: "PENDENTE", dataVencimento: new Date("2026-12-10T12:00:00Z"), contaBancariaId: "cbE1",
       },
     });
     como();

@@ -10,6 +10,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (guard.erro) return guard.resposta;
   const { id } = await params;
   const t = await carregarTermo({ empresaId: guard.session.user!.empresaId, projetoId: id });
-  if (!t) return NextResponse.json({ erro: "Projeto não encontrado." }, { status: 404 });
+  if (!t) return NextResponse.json({ erro: "Obra não encontrada." }, { status: 404 });
   return respostaPdfArquivo(await gerarPdfTermo(t), !new URL(req.url).searchParams.get("baixar"));
 }

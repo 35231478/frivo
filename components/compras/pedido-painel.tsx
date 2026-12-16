@@ -10,6 +10,8 @@ import { FormField } from "@/components/ui/form-field";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { EditorPedido } from "@/components/compras/editor-pedido";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import {
   CLASSE_STATUS_PEDIDO, LABEL_STATUS_PEDIDO, MOTIVO_SEM_NF_MAX, MOTIVO_SEM_NF_MIN, ROTULO_EVENTO_PEDIDO, faltaParaEnviar,
@@ -66,6 +68,10 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
   const [editando, setEditando] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const encerrado = pedidoEncerrado(pedido.status);
+  // A NF vira link só para quem abre a nota (Estoque › Visualizar, com o Estoque ligado); os outros veem o número
+  // em texto (varredura 16/12, ES-06)
+  const { pode } = usePermissoes();
+  const veNota = useModulos().tem("estoque") && pode("estoque", "visualizar");
 
   async function recarregar() {
     const r = await fetch(`/api/pedidos-compra/${pedido.id}`, { cache: "no-store" });
@@ -265,13 +271,15 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
 
       {pedido.notas.length > 0 && (
         <section data-notas-pedido>
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><FileText className="w-3.5 h-3.5" /> Notas fiscais</h4>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><FileText className="w-3.5 h-3.5" /> Notas de compra</h4>
           <ul className="space-y-2">
             {pedido.notas.map((n) => (
               <li key={n.notaId} className="border border-surface-border rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-start justify-between gap-2" data-nota-pedido={n.notaId}>
                 <div className="min-w-0 text-sm">
                   <p className="text-ink">
-                    <Link href={`/estoque/notas/${n.notaId}`} className="font-semibold text-primary-700 hover:underline">NF {n.numero}</Link>
+                    {veNota
+                      ? <Link href={`/estoque/notas/${n.notaId}`} className="font-semibold text-primary-700 hover:underline" data-link-nota>NF {n.numero}</Link>
+                      : <span className="font-semibold">NF {n.numero}</span>}
                     <span className="text-ink-muted"> · {n.emitente} · {formatarData(n.dataEmissao)}</span>
                     {n.automatico && <span className="ml-1.5 badge-base bg-primary-50 text-primary-700" data-nota-automatica>vinculada sozinha</span>}
                   </p>

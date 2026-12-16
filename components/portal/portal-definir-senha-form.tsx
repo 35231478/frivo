@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 
 /** Define a nova senha do portal pelo link do e-mail (assinado, 1 hora, uso único). */
-export function PortalDefinirSenhaForm() {
+export function PortalDefinirSenhaForm({ erroDoLink }: { erroDoLink?: string } = {}) {
   const router = useRouter();
   const token = useSearchParams().get("token") ?? "";
   const [senha, setSenha] = useState("");
@@ -34,10 +34,11 @@ export function PortalDefinirSenhaForm() {
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
   }
 
-  if (!token) return (
-    <div className="space-y-4">
+  // Sem token, ou o link conferido ao abrir não vale (PC-21): o motivo e o caminho para um link novo, sem o formulário
+  if ((!token || erroDoLink) && !ok) return (
+    <div className="space-y-4" data-link-recusado>
       <p role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2.5">
-        Link inválido. Peça um novo em “Esqueci minha senha”, na tela de entrada do portal.
+        {erroDoLink ?? "Link inválido. Peça um novo em “Esqueci minha senha”, na tela de entrada do portal."}
       </p>
       <Link href="/portal/esqueci-senha" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acento hover:underline"><ArrowLeft className="w-4 h-4" /> Pedir um novo link</Link>
     </div>

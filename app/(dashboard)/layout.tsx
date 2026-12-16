@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { COOKIE_MENU_LATERAL, fixacaoDoCookie } from "@/lib/layout/menu-lateral";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
+import { LarguraConteudo } from "@/components/layout/largura-conteudo";
 import { MobileShell } from "@/components/layout/mobile-shell";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { InstallBanner } from "@/components/pwa/install-banner";
@@ -29,6 +30,8 @@ import { contarAlteracoesPendentes } from "@/lib/equipamento/alteracoes-campo-se
 import { ROTA_CONFERIR_CADASTRO } from "@/lib/equipamento/alteracoes-campo";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { contarAbertas } from "@/lib/ocorrencias/servidor";
+import { correcaoDigitacaoLigada } from "@/lib/texto/correcao-server";
+import { CorrecaoDigitacao } from "@/components/providers/correcao-digitacao";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -37,12 +40,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   // Técnico puro: sem o menu do sistema (o middleware só deixa ele aqui no checklist do veículo)
   if (emModoTecnico(session.user)) {
+    const corrigir = await correcaoDigitacaoLigada(session.user.empresaId);
     return (
       <AuthSessionProvider session={session}>
         <PermissoesProvider role={session.user.role} permissoes={session.user.permissoes} usuarioId={session.user.id} empresaId={session.user.empresaId}>
           <Avisos />
           <SincronizarAcesso mudou={session.user.acessoMudou === true} />
           <SincronizarPush />
+          <CorrecaoDigitacao ligada={corrigir} />
           <CascaTecnico>{children}</CascaTecnico>
         </PermissoesProvider>
       </AuthSessionProvider>
@@ -56,13 +61,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const tiposOcorrencia = tiposQuePodeTratar(session.user.permissoes as Permissoes, session.user.role);
   // A24/A30: o número de Equipamentos › Conferir cadastro (as alterações feitas em campo a conferir), só para quem decide
   const confereCadastro = pode(session.user.permissoes, "equipamentos", "editar", session.user.role);
-  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir] = await Promise.all([
+  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, corrigirDigitacao] = await Promise.all([
     fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id).catch(() => null),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
     rotasDesligadasPorConfiguracao(session.user.empresaId),
     contarAbertas(session.user.empresaId, tiposOcorrencia).catch(() => 0),
     confereCadastro ? contarAlteracoesPendentes(session.user.empresaId).catch(() => 0) : Promise.resolve(0),
+    correcaoDigitacaoLigada(session.user.empresaId),
   ]);
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
   if (alteracoesAConferir > 0) contadores[ROTA_CONFERIR_CADASTRO] = alteracoesAConferir;
@@ -82,6 +88,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               do middleware lê) igual a eles — conceder ou retirar acesso vale sem sair e entrar */}
           <SincronizarAcesso mudou={session.user.acessoMudou === true} />
           <SincronizarPush />
+          <CorrecaoDigitacao ligada={corrigirDigitacao} />
           <SplashScreen />
           <RecarregarAoVoltar />
           <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />
@@ -93,7 +100,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 (--folga-anotacoes; sem ela, os 1.5rem de sempre): o rodapé do formulário rola até acima dele */}
             <main id="conteudo-scroll" className="relative flex-1 overflow-y-auto scroller-mobile p-4 sm:p-6 pb-24 lg:pb-[max(1.5rem,var(--folga-anotacoes,0px))] print:block print:h-auto print:overflow-visible print:p-0">
               <PullToRefresh scrollTargetId="conteudo-scroll" />
-              {children}
+              {/* A largura máxima do módulo (Financeiro 1606px como o CA; no Operacional, formulários, detalhes, Painel
+                  e configurações 1440px, e as listas na largura toda, como o Field) */}
+              <LarguraConteudo>{children}</LarguraConteudo>
             </main>
           </div>
           <MobileBottomNav />

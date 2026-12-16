@@ -25,7 +25,11 @@ interface Props {
   unidadeId?: string | null;
 }
 
-interface ExecucaoResumo { bloqueada: boolean; equipamentos: EquipamentoTela[]; conclusao: ResultadoConclusao }
+interface ExecucaoResumo {
+  bloqueada: boolean; equipamentos: EquipamentoTela[]; conclusao: ResultadoConclusao;
+  /** GER-05: os dias de aviso da garantia da empresa */
+  avisoGarantiaDias?: number;
+}
 
 /**
  * Detalhe da OS → atividade: os equipamentos ATENDIDOS nela, cada um com a situação do checklist do
@@ -215,7 +219,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
                 <div className="flex items-center gap-2 flex-wrap text-[11px] text-ink-muted mt-1" data-obra-equipamento={e.equipamento.obra.numero}>
                   <Link href={`/projetos/${e.equipamento.obra.id}`} className="text-acento hover:underline">Obra {e.equipamento.obra.numero}</Link>
                   {e.equipamento.garantiaAte && <span>garantia até {formatarData(e.equipamento.garantiaAte)}</span>}
-                  <GarantiaSelo fim={e.equipamento.garantiaAte} />
+                  <GarantiaSelo fim={e.equipamento.garantiaAte} avisoDias={execucao?.avisoGarantiaDias} />
                 </div>
               )}
               {e.feito && !e.completo && <p className="text-[11px] text-atencao-texto mt-1" data-faltas>Falta: {textoFaltas(e.faltas)}</p>}

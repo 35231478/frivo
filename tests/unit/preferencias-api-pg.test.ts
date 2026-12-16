@@ -69,6 +69,20 @@ describe.skipIf(!URL_PG)("/api/preferencias/[chave] (PostgreSQL real)", () => {
     expect((await chamar("GET", "tabela:orcamentos")).json.valor).toEqual({ larguras: { nome: 320, valor: 110 }, ocultas: ["tipo"] });
   });
 
+  it("filtros favoritos (filtros:<tela>): grava e lê só os ids; formato de tabela ou campo estranho = 400", async () => {
+    logar("u2");
+    expect((await chamar("GET", "filtros:ordens")).json).toEqual({ chave: "filtros:ordens", valor: null });
+    expect(await chamar("PUT", "filtros:ordens", { favoritos: ["cep", "uf"] })).toEqual({ status: 200, json: { chave: "filtros:ordens", valor: { favoritos: ["cep", "uf"] } } });
+    expect((await chamar("GET", "filtros:ordens")).json.valor).toEqual({ favoritos: ["cep", "uf"] });
+    expect((await chamar("PUT", "filtros:ordens", { larguras: {} })).status).toBe(400);
+    expect((await chamar("PUT", "filtros:ordens", { favoritos: ["cep"], outro: 1 })).status).toBe(400);
+    expect((await chamar("GET", "filtros:ordens")).json.valor).toEqual({ favoritos: ["cep", "uf"] });
+    // o u1 não vê os favoritos do u2
+    logar("u1");
+    expect((await chamar("GET", "filtros:ordens")).json.valor).toBeNull();
+    await prisma.preferenciaUsuario.deleteMany({ where: { chave: "filtros:ordens" } });
+  });
+
   it("PUT de novo atualiza a MESMA linha (uma por usuário e chave); outra chave é outra linha", async () => {
     logar("u1");
     await chamar("PUT", "tabela:orcamentos", { larguras: { nome: 400 } });

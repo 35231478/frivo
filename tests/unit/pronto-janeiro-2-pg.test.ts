@@ -1,7 +1,7 @@
 /**
  * "Pronto pra janeiro 2" — rotas e regras reais com o Prisma real num PostgreSQL real (schema
  * descartável via `prisma db push`). Dados fictícios.
- *  B/A/C — "Nova empresa" do super admin: empresa + configuração + 5 perfis + 6 tipos de OS + 1º
+ *  B/A/C — "Nova empresa" do super admin: empresa + configuração + 6 perfis + 6 tipos de OS + 1º
  *          administrador, numa transação; só o dono do Frivo entra; CNPJ e e-mail de login únicos;
  *          "Usar modelos sugeridos" cria só os tipos que faltam.
  *  D — "Cliente aprovou" registrado pela equipe: quem, por onde, sem assinatura; travas de status,
@@ -94,11 +94,11 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
       expect(await prisma.empresa.count({ where: { cnpj: "11.222.333/0001-81" } })).toBe(0);
     });
 
-    it("cria tudo de uma vez: empresa, configuração, 5 perfis dos presets, 6 tipos de OS e o 1º administrador", async () => {
+    it("cria tudo de uma vez: empresa, configuração, 6 perfis dos presets, 6 tipos de OS e o 1º administrador", async () => {
       como("SUPER_ADMIN", permissoesTotais(), "uDono");
       const r = await chamar("admin/empresas", "POST", {}, NOVA);
       expect(r.status).toBe(201);
-      expect(r.json).toMatchObject({ ok: true, adminEmail: "beatriz@horizonte.ficticio", perfis: 5, tiposOs: 6 });
+      expect(r.json).toMatchObject({ ok: true, adminEmail: "beatriz@horizonte.ficticio", perfis: 6, tiposOs: 6 });
       const id = r.json.empresaId;
 
       const empresa = await prisma.empresa.findUnique({ where: { id } });
@@ -107,7 +107,7 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
 
       const perfis = await prisma.perfilAcesso.findMany({ where: { empresaId: id }, orderBy: { nome: "asc" } });
       expect(perfis.map((p: any) => [p.nome, p.tipo])).toEqual([
-        ["Administrador", "ADMINISTRADOR"], ["Financeiro", "FINANCEIRO"], ["Gestor", "SUPERVISOR"], ["Técnico", "TECNICO"], ["Vendas", "PERSONALIZADO"],
+        ["Administrador", "ADMINISTRADOR"], ["Administrativo", "ADMINISTRATIVO"], ["Financeiro", "FINANCEIRO"], ["Gestor", "SUPERVISOR"], ["Técnico", "TECNICO"], ["Vendas", "PERSONALIZADO"],
       ]);
       expect(perfis.every((p: any) => p.padraoSistema && p.ativo)).toBe(true);
       const por = (n: string) => perfis.find((p: any) => p.nome === n);
@@ -168,7 +168,7 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
       await prisma.perfilAcesso.create({ data: { empresaId: "eAntiga", nome: "administrador", tipo: "PERSONALIZADO", permissoes: { dashboard: { visualizar: true } } } });
       await prisma.tipoOs.create({ data: { empresaId: "eAntiga", nome: "manutencao preventiva", exigeEquipamento: false } });
       const r1 = await completarPadroesDaEmpresa(prisma, "eAntiga");
-      expect(r1).toEqual({ perfis: 4, tiposOs: 5 });
+      expect(r1).toEqual({ perfis: 5, tiposOs: 5 }); // parte 5b: o Administrativo também falta
       const r2 = await completarPadroesDaEmpresa(prisma, "eAntiga");
       expect(r2).toEqual({ perfis: 0, tiposOs: 0 });
       // O que já existia ficou como estava

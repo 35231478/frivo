@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { carregarAtividade } from "@/lib/relatorio-server";
-import { entradaDoPdf, pdfDaAtividade, pdfJaGuardado, prepararPdf } from "@/lib/relatorio-atividade-pdf-server";
+import { assinaturaDasCapas, entradaDoPdf, pdfDaAtividade, pdfJaGuardado, prepararPdf, versaoDoPdf, type PedidoPdf } from "@/lib/relatorio-atividade-pdf-server";
+import { nomeArquivoRelatorio } from "@/lib/relatorio-atividade-pdf";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { quemAtendeu } from "@/lib/relatorio-os/quem-atendeu";
@@ -28,7 +29,9 @@ const CABECALHOS = { "Cache-Control": "private, no-store", "Referrer-Policy": "n
 export async function GET(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const q = req.nextUrl.searchParams;
-  const dados = await carregarAtividade(id, q.get("t"));
+  // FOTOS FORA DO BANCO (b): primeiro SEM as fotos (por referência), só para a versão; as fotos só são lidas quando o
+  // PDF desta versão precisa ser gerado (o guardado sai sem ler nenhuma foto)
+  const dados = await carregarAtividade(id, q.get("t"), { fotos: "referencia" });
   if (!dados) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
   // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou): entra também na versão do PDF guardado.
   // Anotação 07/12: os mesmos executores dão o "Quem atendeu" (com a foto de perfil, que também entra na versão)
@@ -42,17 +45,29 @@ export async function GET(req: NextRequest, { params }: Params) {
     equipe: equipe?.nome ? rotuloEquipe(equipe.nome) : null,
   };
   // R4: o QR e o endereço de verificação levam ao original (o mesmo link do relatório, com a base pública)
-  const entrada = { ...entradaDoPdf(dados, new Date(), urlBasePublica(req.nextUrl.origin)), executadoPor, quemAtendeu: quem };
+  const agora = new Date();
+  const base = urlBasePublica(req.nextUrl.origin);
+  const montar = (d: NonNullable<typeof dados>) => ({ ...entradaDoPdf(d, agora, base), executadoPor, quemAtendeu: quem });
+  const semFotos = montar(dados);
   const { empresaId, id: atividadeId } = dados.atividade;
+  const pedido: PedidoPdf = {
+    versao: versaoDoPdf(semFotos, await assinaturaDasCapas(empresaId, dados.equipamentos)),
+    entrada: async () => {
+      const completa = await carregarAtividade(id, q.get("t"));
+      if (!completa) throw new Error("O relatório deixou de existir durante o pedido.");
+      return montar(completa);
+    },
+  };
+  const nomeArquivo = nomeArquivoRelatorio(semFotos.numero, semFotos.os.numero);
 
   const etapa = q.get("etapa");
-  if (etapa === "estado") return NextResponse.json({ guardado: await pdfJaGuardado(empresaId, atividadeId, entrada) }, { headers: CABECALHOS });
+  if (etapa === "estado") return NextResponse.json({ guardado: await pdfJaGuardado(empresaId, atividadeId, pedido.versao) }, { headers: CABECALHOS });
   if (etapa === "preparar") {
-    await prepararPdf(empresaId, atividadeId, entrada);
+    await prepararPdf(empresaId, atividadeId, pedido, nomeArquivo);
     return NextResponse.json({ pronto: true }, { headers: CABECALHOS });
   }
 
-  const entrega = await pdfDaAtividade(empresaId, atividadeId, entrada);
+  const entrega = await pdfDaAtividade(empresaId, atividadeId, pedido, nomeArquivo);
   if (entrega.tipo === "endereco") return new NextResponse(null, { status: 302, headers: { Location: entrega.url, ...CABECALHOS } });
   const modo = q.get("imprimir") === "1" ? "inline" : "attachment";
   const corpo = entrega.tipo === "fluxo" ? entrega.fluxo : Buffer.from(entrega.bytes);

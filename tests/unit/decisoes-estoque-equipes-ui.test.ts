@@ -113,7 +113,8 @@ describe("D19 — equipes só na gaveta de Colaboradores", () => {
 
   it("abrir pelo botão: inativas fechadas; abrir mostra a lista. Quem só visualiza vê o nome, sem a ficha", async () => {
     await abrirColaboradores(SO_VE);
-    await clicar($("[data-abrir-equipes]"));
+    await clicar($("[data-mais-acoes]"));
+    await clicar($("[data-menu-acoes] [data-abrir-equipes]"));
     expect(nomesEquipes()).toEqual(["Alfa", "Beta"]);
     expect($("[data-ver-inativas]")!.getAttribute("aria-expanded")).toBe("false");
     expect($("[data-equipe-inativa]")).toBeNull();

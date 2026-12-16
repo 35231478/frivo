@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { prisma } from "@/lib/prisma";
+import { responsaveisParaArt } from "@/lib/rt/responsaveis-server";
 import { artSchema, errosDoZod } from "@/lib/arts/art";
 import { artsParaEscolher, criarArt, listarArts } from "@/lib/arts/art-server";
 import { arquivoDoForm, responderArt, textosDoForm } from "@/lib/arts/rotas";
@@ -18,9 +18,7 @@ export async function GET(req: NextRequest) {
   const clienteId = q.get("clienteId");
   // Os responsáveis técnicos para o "Cadastrar ART" dentro do contrato/PMOC/orçamento
   if (q.get("rts") === "1") {
-    return NextResponse.json(await prisma.tecnico.findMany({
-      where: { empresaId, ativo: true, OR: [{ tipo: "RESPONSAVEL_TECNICO" }, { crea: { not: null } }] }, select: { id: true, nome: true, crea: true }, orderBy: { nome: "asc" },
-    }));
+    return NextResponse.json(await responsaveisParaArt(empresaId));
   }
   if (q.get("escolher") === "1") {
     if (!clienteId) return NextResponse.json([]);

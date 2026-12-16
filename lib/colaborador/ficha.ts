@@ -11,7 +11,7 @@ export const SELECT_FICHA_COLABORADOR = {
   id: true, nome: true, cpf: true, rg: true, dataNascimento: true, email: true, telefone: true, celular: true, whatsapp: true,
   endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, avatar: true,
   tipo: true, tipoEquipe: true, crea: true, especialidades: true, cargoId: true, perfilAcessoId: true, veiculoId: true,
-  dataAdmissao: true, statusColaborador: true, observacoes: true, ativo: true,
+  dataAdmissao: true, statusColaborador: true, observacoes: true, ativo: true, dataDemissao: true, motivoDemissao: true,
   jornadaFaixas: true, jornadaEntrada: true, jornadaSaida: true, jornadaDias: true, jornadaEscala: true,
   competencias: { select: { id: true } },
 } as const;

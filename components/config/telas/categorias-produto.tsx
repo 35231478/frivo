@@ -4,7 +4,7 @@ import { CategoriasProdutoTela } from "@/components/cadastros/telas/categorias-p
 /** Cadastro padronizado (lib/cadastros): permissões em registro.ts (ler: qualquer usuário; gravar: Configurações › gerenciar). */
 export function TelaCategoriasProduto() {
   return (
-    <TelaCadastroApoio titulo="Categorias de produto" descricao="Como cada tipo de produto entra na cobrança">
+    <TelaCadastroApoio titulo="Categorias de produto" descricao="Grupos de produtos para listas, filtros e contagens">
       <CategoriasProdutoTela />
     </TelaCadastroApoio>
   );

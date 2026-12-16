@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * App pronto pra janeiro 2 · PR B — os avisos novos do Meu dia nas telas (componentes de verdade) e no motor:
- *  - D8: o cartão "Instale o app e ative as notificações" (o passo do iPhone; Ativar; Agora não guarda no aparelho);
+ *  - D8: o cartão "Instale o app e ative as notificações" saiu do Meu dia (P-02); o passo do iPhone em Perfil › Avisos;
  *  - D9: as faixas "Saiu do seu dia" (juntam às guardadas; "Entendi" tira só aquela, também sem sinal);
  *  - D11: o aviso do outro aparelho (até "Entendi"; uma notícia mais nova volta a avisar);
  *  - o motor manda, no Meu dia e no envio, o id do aparelho e quantas gravações tem na fila (e os ids de hoje).
@@ -42,75 +42,22 @@ const ua = (v: string) => Object.defineProperty(window.navigator, "userAgent", {
 beforeEach(() => { banco.dados.clear(); avisos.toast.mockClear(); push.estado = { situacao: "inativo", chave: "k" }; push.instalado = false; push.ativar.mockClear(); ua("Mozilla/5.0 (Linux; Android 14)"); });
 afterEach(async () => { await desmontar(); document.body.innerHTML = ""; });
 
+// P-02 (varredura g1-30): o cartão "Instale o app e ative as notificações" saiu do Meu dia. Instalar e ativar ficam no
+// primeiro acesso (tests/unit/app-p02-p17-meu-dia-ui.test.ts) e o passo a passo, em Perfil › Avisos (abaixo)
 describe("D8: Instale o app e ative as notificações", () => {
-  it("1º dia no Android: o passo de instalar; 'Agora não' some e fica guardado no aparelho", async () => {
-    const { CartaoPrimeirosDias } = await import("@/components/tecnico/primeiros-dias");
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-primeiros-dias]")!.getAttribute("data-primeiros-dias")).toBe("instalar");
-    // uma linha só: o rótulo curto e o botão (sem o pedido de instalação do navegador, "Ver como" leva a Perfil › Avisos)
-    expect($("[data-passo-primeiros-dias]")!.textContent).toBe("App não instalado");
-    expect($("[data-primeiros-dias] h2, [data-primeiros-dias] p")).toBeNull(); // sem frase na faixa
-    const { irPara } = await import("@/components/tecnico/contexto");
-    await clicar($("[data-ver-avisos]"));
-    expect(irPara).toHaveBeenCalledWith({ ver: "perfil", sec: "avisos" });
-    expect((banco.dados.get("primeirosDias") as any).desde).toBeGreaterThan(0); // o 1º Meu dia marca o começo
-    expect($("[data-dispensar-primeiros-dias]")!.className).toContain("min-h-[44px]");
-    expect($("[data-dispensar-primeiros-dias]")!.getAttribute("aria-label")).toBe("Agora não");
-    await clicar($("[data-dispensar-primeiros-dias]"));
-    expect($("[data-primeiros-dias]")).toBeNull();
-    expect(banco.dados.get("primeirosDias")).toMatchObject({ dispensado: true });
-    await desmontar();
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-primeiros-dias]")).toBeNull();
+  it("P-02: o cartão do Meu dia não existe mais; o módulo só tem o porquê de Perfil › Avisos", async () => {
+    const m = await import("@/components/tecnico/primeiros-dias");
+    expect(Object.keys(m)).toEqual(["PorqueDosAvisos"]);
   });
 
-  it("iPhone fora da tela de início: o passo do Safari (Compartilhar › Adicionar à Tela de Início)", async () => {
+  it("iPhone fora da tela de início: o passo do Safari (Compartilhar › Adicionar à Tela de Início) em Perfil › Avisos", async () => {
     ua("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)");
     push.estado = { situacao: "instalar-iphone" };
-    const { CartaoPrimeirosDias } = await import("@/components/tecnico/primeiros-dias");
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-primeiros-dias]")!.getAttribute("data-primeiros-dias")).toBe("instalar-iphone");
-    expect($("[data-passo-primeiros-dias]")!.textContent).toBe("App não instalado");
-    expect($("[data-ver-avisos]")!.textContent).toBe("Ver como");
-    expect($("[data-ativar-notificacoes]")).toBeNull();
-    // o passo a passo do Safari fica na tela Perfil › Avisos
-    await desmontar();
     const { PorqueDosAvisos } = await import("@/components/tecnico/primeiros-dias");
     await montar(createElement(PorqueDosAvisos));
     expect($("[data-avisos-porque]")!.getAttribute("data-avisos-porque")).toBe("instalar-iphone");
     expect($("[data-avisos-passo]")!.textContent).toContain("Compartilhar");
     expect($("[data-avisos-passo]")!.textContent).toContain("Adicionar à Tela de Início");
-  });
-
-  it("instalado: 'Ativar notificações' ativa e o cartão some (feito)", async () => {
-    push.instalado = true;
-    const { CartaoPrimeirosDias } = await import("@/components/tecnico/primeiros-dias");
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-primeiros-dias]")!.getAttribute("data-primeiros-dias")).toBe("ativar");
-    expect($("[data-passo-primeiros-dias]")!.textContent).toBe("Notificações desligadas");
-    expect($("[data-ativar-notificacoes]")!.textContent).toBe("Ativar");
-    expect($("[data-ativar-notificacoes]")!.className).toContain("bg-acento");
-    push.estado = { situacao: "ativo", chave: "k", endpoint: "e" };
-    await clicar($("[data-ativar-notificacoes]"));
-    expect(push.ativar).toHaveBeenCalledWith("k");
-    expect(avisos.toast).toHaveBeenCalledWith("Notificações ativadas neste aparelho.");
-    expect($("[data-primeiros-dias]")).toBeNull();
-  });
-
-  it("já feito, servidor sem notificações ou depois dos primeiros dias: nada", async () => {
-    const { CartaoPrimeirosDias } = await import("@/components/tecnico/primeiros-dias");
-    push.instalado = true; push.estado = { situacao: "ativo", chave: "k", endpoint: "e" };
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-primeiros-dias]")).toBeNull();
-    await desmontar();
-    push.instalado = false; push.estado = { situacao: "desligado" };
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-primeiros-dias]")).toBeNull();
-    await desmontar();
-    push.estado = { situacao: "inativo", chave: "k" };
-    banco.dados.set("primeirosDias", { desde: Date.now() - 8 * 86_400_000 });
-    await montar(createElement(CartaoPrimeirosDias));
-    expect($("[data-primeiros-dias]")).toBeNull();
   });
 });
 

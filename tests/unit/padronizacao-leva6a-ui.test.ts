@@ -22,9 +22,11 @@ import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permi
 vi.setConfig({ testTimeout: 30_000 });
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
+/** Os parâmetros da URL que a lista lê (os filtros aplicados) */
+const PARAMS = vi.hoisted(() => ({ valor: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: nav.replace, back: () => {} }),
-  usePathname: () => "/contratos", useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/contratos", useSearchParams: () => new URLSearchParams(PARAMS.valor),
 }));
 vi.mock("@/components/ui/avisos", async (original) => {
   const real = await original<typeof import("@/components/ui/avisos")>();
@@ -105,7 +107,7 @@ async function abrirLista(permissoes: Permissoes, contratos = [contrato()]) {
     entidade: "contratos", idsPagina: contratos.map((c) => c.id), total: contratos.length,
     children: createElement(ContratosListaClient, {
       contratos: contratos as any, total: contratos.length, pagina: 1, porPagina: 25, somaMensalFiltrada: 1200,
-      resumo: { ativos: 1, valorMensalTotal: 1200, valorAnualTotal: 14400, vencendo: 0, vencidos: 0 }, opcoesClientes: [],
+      resumo: { ativos: 1, valorMensalTotal: 1200, valorAnualTotal: 14400, vencendo: 0, vencidos: 0, diasAviso: 60 }, opcoesClientes: [],
     }),
   }), permissoes);
 }
@@ -118,9 +120,67 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
 
     await abrirLista(montarPermissoes({ contratos: ["visualizar"] }));
     expect($("[data-novo-contrato]")).toBeNull();
-    // e o resto da tela continua: a lista e o relatório seguem acessíveis
+    // e o resto da tela continua: a lista e o relatório (no Mais ações) seguem acessíveis
     expect($("[data-tabela-contratos]")).toBeTruthy();
-    expect($$("a").some((a) => a.getAttribute("href") === "/contratos/relatorio")).toBe(true);
+    await clicar($("[data-mais-acoes]"));
+    expect($("[data-ir-relatorio]")!.getAttribute("href")).toBe("/contratos/relatorio");
+    // os Reajustes a aplicar são de quem edita contrato (a página recusa o resto): sem editar, o atalho não aparece
+    expect($("[data-ir-reajustes]")).toBeNull();
+  });
+
+  it("o alto é o cabeçalho padrão: título, total, busca, Filtros, Mais ações (Relatório e Reajustes) e Novo contrato", async () => {
+    await abrirLista(permissoesTotais());
+    const topo = $("[data-cabecalho-lista]")!;
+    expect(txt(topo.querySelector("h1"))).toContain("Contratos");
+    expect(txt(topo.querySelector("[data-total-lista]"))).toBe("1");
+    expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
+    expect(topo.querySelector("[data-abrir-filtros]")).toBeTruthy();
+    expect(topo.querySelector("[data-novo-contrato]")!.getAttribute("href")).toBe("/contratos/novo");
+    // os cartões de resumo e a faixa "Mais filtros" saíram do alto
+    expect($("[data-card-resumo]")).toBeNull();
+    expect(caixa.textContent).not.toContain("Mais filtros");
+    await clicar(topo.querySelector("[data-mais-acoes]"));
+    expect($("[data-ir-relatorio]")!.getAttribute("href")).toBe("/contratos/relatorio");
+    expect($("[data-ir-reajustes]")!.getAttribute("href")).toBe("/contratos/reajustes");
+  });
+
+  it("os filtros moram no painel Filtros, com os mesmos parâmetros, e o aplicado vira etiqueta", async () => {
+    PARAMS.valor = "status=VENCIDO&frequencia=TRIMESTRAL&valorMin=500&vigenciaInicio=2026-01-01&cancelados=1";
+    try {
+      await abrirLista(permissoesTotais());
+      const etiquetas = $$("[data-etiqueta-filtro]").map((e) => txt(e));
+      expect(etiquetas).toEqual(expect.arrayContaining([
+        expect.stringContaining("Status: Vencido"), expect.stringContaining("Frequência: Trimestral"),
+        expect.stringContaining("Início da vigência: a partir de 01/01/2026"), expect.stringContaining("Valor: a partir de R$"),
+        expect.stringContaining("Com os cancelados"),
+      ]));
+      await clicar($("[data-abrir-filtros]"));
+      for (const id of ["status", "frequencia", "cliente", "vigencia", "valor", "cancelados"]) expect($(`[data-cartao-filtro='${id}']`), id).toBeTruthy();
+      expect([...document.querySelectorAll("[data-cartao-filtro='status'] option")].map((o) => (o as HTMLOptionElement).value))
+        .toEqual(["", "ATIVOS", "ATIVO", "AGUARDANDO_ASSINATURA", "SUSPENSO", "EM_RENOVACAO", "ENCERRADO", "CANCELADO", "VENCENDO", "VENCIDO"]);
+      // CO-20: a frequência oferece só o que o formulário do contrato aceita (sem Semanal e Quinzenal)
+      expect([...document.querySelectorAll("[data-cartao-filtro='frequencia'] option")].map((o) => (o as HTMLOptionElement).value))
+        .toEqual(["", "MENSAL", "BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"]);
+      // tirar a etiqueta tira o filtro da URL (e só ele)
+      nav.replace.mockClear();
+      await clicar($("[data-tirar-etiqueta='status']"));
+      expect(String(nav.replace.mock.calls[0][0])).not.toContain("status=");
+      expect(String(nav.replace.mock.calls[0][0])).toContain("frequencia=TRIMESTRAL");
+    } finally { PARAMS.valor = ""; }
+  });
+
+  it("item 4: os cartões do alto (Encerrados, Vencidos, Vencendo, Ativos, Todos) com quantidade e R$; o clique liga o status", async () => {
+    await abrirLista(permissoesTotais());
+    expect($$("[data-card]").map((c) => c.getAttribute("data-card"))).toEqual(["encerrados", "vencidos", "vencendo", "ativos", "todos"]);
+    const ativos = $("[data-card='ativos']")!;
+    expect(txt(ativos)).toContain("Ativos (R$/mês)");
+    expect(txt(ativos)).toContain("1.200,00");
+    expect(txt(ativos)).toContain("1 contrato");
+    // sem status na URL, o marcado é Todos
+    expect($("[data-card='todos']")!.getAttribute("aria-pressed")).toBe("true");
+    nav.replace.mockClear();
+    await clicar(ativos);
+    expect(String(nav.replace.mock.calls[0][0])).toContain("status=ATIVOS");
   });
 
   it("a tabela é a TabelaPro (colunas escolhíveis) e os totais ficam na faixa de cima", async () => {
@@ -130,7 +190,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect($("[data-contrato='ct1']")).toBeTruthy();
 
     const faixa = txt($("[data-colunas-menu]")!.closest("div")!.parentElement);
-    expect(faixa).toContain("1 contrato filtrado");
+    expect(faixa).toContain("1 filtrado");
     expect(faixa).toContain("/mês");
     expect(faixa).toContain("/ano");
 
@@ -144,8 +204,8 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
   it("a instrução da tela fica no ⓘ do título, não num parágrafo acima da lista", async () => {
     await abrirLista(permissoesTotais());
     const ajuda = dica("Contratos");
-    expect(ajuda).toContain("o valor é o de CADA cobrança");
-    expect(ajuda).toContain("Reajustes a aplicar");
+    expect(ajuda).toContain("O valor é o de cada cobrança");
+    // CO-12: a ajuda ficou curta; os Reajustes a aplicar estão no Mais ações
     expect($("h1")!.textContent).toContain("Contratos");
   });
 
@@ -163,13 +223,14 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect($("[data-cartoes]")!.className).toContain("md:hidden");
   });
 
-  it("o contador fala português: 1 contrato, 2 contratos", async () => {
+  it("a soma do que a lista mostra fala português: 1 filtrado, 2 filtrados", async () => {
     await abrirLista(permissoesTotais(), [contrato(), contrato({ id: "ct2", numero: "CT-19" })]);
-    expect(txt($("[data-contador]"))).toContain("2 contratos");
+    expect(txt($("[data-somas-filtradas]"))).toContain("2 filtrados");
+    expect(txt($("[data-total-lista]"))).toBe("2");
     act(() => root.unmount()); caixa.remove();
     await abrirLista(permissoesTotais());
-    expect(txt($("[data-contador]"))).toContain("1 contrato");
-    expect(txt($("[data-contador]"))).not.toContain("1 contratos");
+    expect(txt($("[data-somas-filtradas]"))).toContain("1 filtrado");
+    expect(txt($("[data-somas-filtradas]"))).not.toContain("1 filtrados");
   });
 });
 
@@ -226,7 +287,7 @@ describe("Leva 6A — /contratos/reajustes: a decisão é de quem edita contrato
     expect($("[data-aplicar='ct1']")).toBeNull();
     expect($("[data-adiar='ct1']")).toBeNull();
     expect($("[data-dispensar='ct1']")).toBeNull();
-    expect(txt($("[data-sem-permissao='ct1']"))).toBe("Quem cuida de contratos decide");
+    expect(txt($("[data-sem-permissao='ct1']"))).toBe("Só quem edita contratos decide");
     // continua sendo informação útil: o de-para do valor segue na linha
     expect(txt($("[data-valor-novo]"))).toContain("1.260");
   });
@@ -286,7 +347,9 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
     expect($("[data-status-contrato='ATIVO']")).toBeTruthy();
     expect($("[data-somente-leitura]")).toBeNull();
     expect($("fieldset[disabled]")).toBeNull();
-    expect($<HTMLInputElement>("[data-valor-cobranca]")!.value).toBe("1200");
+    // Contratos (itens, 15/12): o valor da cobrança é derivado dos itens (só leitura); o contrato de antes abre com o item único
+    expect($("[data-valor-cobranca]")!.textContent!.replace(/\u00a0/g, " ")).toBe("R$ 1.200,00");
+    expect($$("[data-itens-contrato] [data-item-linha]")).toHaveLength(1);
     // Cancelar volta para a visualização do contrato
     expect($("[data-cancelar-contrato]")?.getAttribute("href")).toBe("/contratos/ct1");
   });

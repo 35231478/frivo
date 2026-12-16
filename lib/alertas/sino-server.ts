@@ -8,7 +8,9 @@
  */
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
+import { contarCadastrosAConferir, SEM_CADASTROS_A_CONFERIR } from "@/lib/equipamento/alteracoes-campo-server";
 import { contarOcorrenciasDoSino, SEM_OCORRENCIAS_SINO } from "@/lib/ocorrencias/servidor";
+import { contarRetornosAConfirmar, SEM_RETORNOS_A_CONFIRMAR } from "@/lib/retornos/pendencia-server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
@@ -31,7 +33,9 @@ import { contarAvisosPmoc } from "@/lib/pmoc-avisos-server";
 import { contarOsPmocAtrasadas } from "@/lib/pmoc-cumprimento-server";
 import { contarAvisosLaudo, contarLocaisSemLaudo, SEM_LAUDOS, SEM_LOCAIS_SEM_LAUDO } from "@/lib/pmoc-laudos-server";
 import { contarAvisosArt, SEM_ARTS } from "@/lib/arts/art-server";
+import { situacaoCertificadoInter } from "@/lib/inter-api";
 import { contarAvisosDocumentos } from "@/lib/documentos-empresa/servidor";
+import { contarAvisosDatas, contarDocumentosAntesDaSessao, SEM_DATAS } from "@/lib/licitacoes/datas-servidor";
 import { contarOcorrenciasNovas, SEM_OCORRENCIAS_NOVAS } from "@/lib/pmoc-ocorrencias-auto-server";
 import { SEM_AVISOS_DE_ACEITE, avisosDeAceite } from "@/lib/os/aceite-server";
 import { contarAdmissoesAssinadas } from "@/lib/admissao/admissao-server";
@@ -47,11 +51,14 @@ import { whereListaPagar, whereListaReceber, whereOrcamentos } from "@/lib/lista
 import { lerPeriodo } from "@/lib/periodo";
 import { contarPedidosAtrasados, resumoAguardandoEmpresa, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { contarPedidosConferir } from "@/lib/pedido-cliente/portal-server";
+import { contarAFaturar } from "@/lib/os/a-faturar-server";
+import { SEM_OS_A_FATURAR } from "@/lib/os/a-faturar";
 import { contarAlarmesWhatsapp, SEM_ALARMES_WHATSAPP } from "@/lib/whatsapp/alarmes-server";
 import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
 import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/relatorio-envio/server";
 import { contarAvisosChegada, SEM_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada-server";
+import { contarContratosVencendo, SEM_CONTRATOS_VENCENDO } from "@/lib/contratos/renovacao-server";
 
 export interface EntradaSino {
   empresaId: string;
@@ -76,7 +83,9 @@ const SEM_NFSE = { nfseAutorizadas: 0, nfseAutorizadaMedicaoId: null, nfseRejeit
 const SEM_VEICULOS = {
   checklistPendente: 0, checklistsComAlertas: 0, checklistAlertaId: null, checklistAlertaVeiculoId: null, checklistNaoVaiUsar: 0,
   documentosVencendo: 0, documentoVencendoVeiculoId: null, veiculosManutencao: 0, revisaoChegando: 0,
-} satisfies Awaited<ReturnType<typeof contarAlertasVeiculos>>;
+} satisfies Omit<Awaited<ReturnType<typeof contarAlertasVeiculos>>, "diasAvisoVeiculo">;
+/** O sino leva as contagens; os dias de aviso são do bloco Frota do painel (lib/dashboard/dados › dadosFrota) */
+const semDiasAviso = ({ diasAvisoVeiculo: _dias, ...contagens }: Awaited<ReturnType<typeof contarAlertasVeiculos>>) => contagens;
 
 export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnico, quem, agora = new Date(), painel = false }: EntradaSino) {
   const eo = filtroOrdens(quem), ec = filtroOrcamentos(quem);
@@ -93,6 +102,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const temFiscal = empresaTemModulo(desligados, "fiscal");
   // PMOC desligado: nenhum aviso do plano (vencimento, laudo, ocorrência nova, OS atrasada) — voltam ao religar
   const temPmoc = empresaTemModulo(desligados, "pmoc");
+  // Licitações (fase 1, PR C): as datas críticas; o documento que vence antes da sessão precisa dos DOIS módulos
+  const temLicitacoes = empresaTemModulo(desligados, "licitacoes");
 
   const inicioHoje = hojeDiaCivil(agora); // recebimento é dia civil: hoje em Brasília
   const desde24h = new Date(agora.getTime() - 24 * 60 * 60 * 1000);
@@ -121,6 +132,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const ocorrenciasComigo = e.ocorrencias
     ? contarOcorrenciasDoSino(empresaId, usuarioId).catch((err) => { console.error("[sino] ocorrências", err); return SEM_OCORRENCIAS_SINO; })
     : Promise.resolve(SEM_OCORRENCIAS_SINO);
+  // Ficha da OS, parte 5b: a fila A faturar (lib/os/a-faturar-server), no painel e na lista do sino de quem fatura,
+  // fora do número vermelho (lib/alertas/lidos); nunca derruba o sino
+  const filaFaturar = e.osAFaturar && temFinanceiro
+    ? contarAFaturar(empresaId, quem ?? {}).catch((err) => { console.error("[sino] OS a faturar", err); return SEM_OS_A_FATURAR; })
+    : Promise.resolve(SEM_OS_A_FATURAR);
 
   // Atendimento WhatsApp (PR 5): os alarmes das conversas que esta pessoa vê na tela de Atendimento (módulo ligado)
   const contarWhatsapp = async () => (e.whatsapp && empresaTemModulo(desligados, "whatsapp")
@@ -141,10 +157,27 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     painel && e.custoObra && empresaTemModulo(desligados, "projetos") ? contarAvisosDeCusto(empresaId, agora) : {},
     // Leva 05/12 (R2): cliente sem contato marcado para receber relatório, com OS concluída esperando o envio
     painel && e.relatorioSemContato ? contarRelatoriosSemContato(empresaId, agora, eo) : SEM_RELATORIOS_SEM_CONTATO,
-    // Materiais a conferir: as OS da fila de conferência ainda não conferidas, no escopo de quem vê
-    painel && e.conferenciaMateriais && quem ? osPendentesConferencia(empresaId, quem).then((l) => l ?? []) : [],
+    // OS a conferir: as OS da fila de conferência ainda não conferidas, no escopo de quem vê. Parte 5c: também no
+    // sino (na lista, fora do número, como a fila A faturar)
+    e.conferenciaMateriais && quem ? osPendentesConferencia(empresaId, quem).then((l) => l ?? []) : [],
+    // Boletos A5: o certificado da integração bancária ligada (dias até vencer); nunca derruba o painel
+    painel && e.certificadoBanco && temFinanceiro
+      ? situacaoCertificadoInter(empresaId, agora).then((s) => s?.dias ?? null).catch((err) => { console.error("[sino] certificado do banco", err); return null; })
+      : null,
     // Licitações, fase 1: o documento da empresa vencendo nos dias de aviso dela, e vencido (só com o módulo ligado)
     painel && e.documentosEmpresa && empresaTemModulo(desligados, "documentosEmpresa") ? contarAvisosDocumentos(empresaId, agora) : {},
+    // Proposta 5.4: o contrato com o fim da vigência nos dias de aviso da empresa, para quem renova (Contratos › Editar)
+    painel && e.reajustes && temContratos ? contarContratosVencendo(empresaId, agora) : SEM_CONTRATOS_VENCENDO,
+    // Anotação do Edione: os equipamentos com dado alterado em campo, a conferir (Conferir cadastro); nunca derruba o painel
+    painel && e.cadastrosAConferir && empresaTemModulo(desligados, "equipamentos")
+      ? contarCadastrosAConferir(empresaId).catch((err) => { console.error("[sino] cadastro a conferir", err); return SEM_CADASTROS_A_CONFERIR; })
+      : SEM_CADASTROS_A_CONFERIR,
+    // Retorno programado: a manutenção combinada chegando (Confirmar manutenção); nunca derruba o painel
+    painel && e.retornos && empresaTemModulo(desligados, "retornos")
+      ? contarRetornosAConfirmar(empresaId, agora).catch((err) => { console.error("[sino] retorno a confirmar", err); return SEM_RETORNOS_A_CONFIRMAR; })
+      : SEM_RETORNOS_A_CONFIRMAR,
+    // Licitações, PR C: cartão aberto com documento da empresa que vence antes da sessão (os dois módulos ligados)
+    painel && e.licitacoesDocumentos && temLicitacoes && empresaTemModulo(desligados, "documentosEmpresa") ? contarDocumentosAntesDaSessao(empresaId, agora) : {},
   ] as const);
 
   const [contagensDoSino, whatsapp, soNoPainel] = await Promise.all([Promise.all([
@@ -181,9 +214,9 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // PR4 (D8): contrato fez aniversário e o reajuste espera alguém aplicar/adiar/dispensar (Contratos › Editar)
     e.reajustes && temContratos ? contarReajustesPendentes(empresaId) : Promise.resolve(0),
     // E4.1: OS viva com material ainda não separado (fila "A separar") — só para quem tem Estoque › Separar material
-    e.separacao && temEstoque ? contarFilaSeparacao(empresaId) : Promise.resolve(0),
+    e.separacao && temEstoque ? contarFilaSeparacao(empresaId, eo) : Promise.resolve(0),
     // E4.3: OS com sobra separada a devolver (ou cancelada com material reservado) — mesma permissão
-    e.separacao && temEstoque ? contarFilaDevolucao(empresaId) : Promise.resolve(0),
+    e.separacao && temEstoque ? contarFilaDevolucao(empresaId, eo) : Promise.resolve(0),
     // PMOC perto de expirar (antecedência da empresa) e expirado, menos os que já tiveram ciência (PMOC › Visualizar)
     e.pmoc && temPmoc ? contarAvisosPmoc(empresaId) : Promise.resolve({ pmocsVencendo: 0, pmocsExpirados: 0 }),
     // Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém do escritório abriu a OS
@@ -226,9 +259,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.pmoc && temPmoc ? contarLocaisSemLaudo(empresaId, agora) : Promise.resolve(SEM_LOCAIS_SEM_LAUDO),
     // PMOC: ocorrência automática nova (o escritório ainda não mexeu) de gravidade Alta ou Crítica
     e.pmoc && temPmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
+    // Licitações (fase 1, PR C): data crítica que passou sem concluir e a que chega em até 3 dias (a sessão também)
+    e.licitacoes && temLicitacoes ? contarAvisosDatas(empresaId, agora) : Promise.resolve(SEM_DATAS),
   ]), contarWhatsapp(), contarSoNoPainel()]);
-  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = contagensDoSino;
-  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, documentosEmpresa] = soNoPainel;
+  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas, datasLicitacao] = contagensDoSino;
+  const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias, documentosEmpresa, contratosVencendo, cadastrosAConferir, retornosAConfirmar, documentosAntesDaSessao] = soNoPainel;
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
   const verOrdens = e.prazos, verCompras = e.comprasPendentes;
@@ -241,7 +276,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     atendimentoEstourado: verOrdens ? prazosBrutos?.atendimentoEstourado ?? 0 : 0,
     pedidosPendentes: verCompras ? prazosBrutos?.pedidosPendentes ?? 0 : 0,
   };
-  const veiculos = veiculosBrutos ?? SEM_VEICULOS;
+  const veiculos = veiculosBrutos ? semDiasAviso(veiculosBrutos) : SEM_VEICULOS;
   const [osSemTecnico, osSemTecnicoMaisAntiga] = semTecnico;
   const [orcamentosVencendo, orcamentoVencendoPrimeiro] = vencendo;
   const [orcamentosRespondidos, orcamentoRespondidoMaisRecente] = respondidos;
@@ -287,8 +322,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     pedidoConferirOrcamentoId: pedidosConferir.pedidoConferirOrcamentoId,
     ...materiaisCampo,
     ...whatsapp,
+    ...datasLicitacao,
     ...(await aFazer),
     ...(await ocorrenciasComigo),
+    ...(await filaFaturar),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)
@@ -298,7 +335,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
   return {
-    ...contagem, total: totalDoSino(contagem),
+    ...contagem, ...conferenciaMateriais, total: totalDoSino(contagem),
     // Só o painel: as contas do dia e as OS que esperam o pedido do cliente (todas, com o R$ parado)
     foraDoNumero: {
       contasPagarHoje, contasReceberHoje, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
@@ -310,9 +347,13 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...semLaudo,
       ...arts,
       ...relatorioSemContato,
-      ...conferenciaMateriais,
       ...avisosChegada,
+      certificadoBancoDias,
       ...documentosEmpresa,
+      ...contratosVencendo,
+      ...cadastrosAConferir,
+      ...retornosAConfirmar,
+      ...documentosAntesDaSessao,
     },
   };
 }

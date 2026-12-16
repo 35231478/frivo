@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useCampo } from "@/components/ui/campo-contexto";
 import { Search, X, ChevronDown, Plus } from "lucide-react";
@@ -14,7 +14,17 @@ export interface OpcaoBusca {
   titulo?: string;
   /** `data-*` extras da opção (os testes de cada tela usam) */
   atributos?: Record<string, string | undefined>;
+  /** Título da seção da opção (ex.: o grupo "3.01 Receitas de Vendas…" no seletor de categoria): aparece uma vez,
+   *  acima da primeira opção visível da seção. As opções já vêm na ordem das seções. */
+  secao?: string;
+  /** Um ícone antes do rótulo, na lista e no campo (o selo do banco no seletor de banco) */
+  icone?: ReactNode;
 }
+
+/** O rótulo da opção, com o ícone antes quando a opção tem um */
+const ComIcone = ({ o }: { o: OpcaoBusca }) => (o.icone
+  ? <span className="flex items-center gap-2 min-w-0">{o.icone}<span className="truncate">{o.label}</span></span>
+  : <>{o.label}</>);
 
 interface BuscaSelectProps {
   value: string;
@@ -132,7 +142,7 @@ export function BuscaSelect({
         )}
       >
         <span className={cn("truncate", selecionada ? "text-ink" : "text-ink-subtle")} data-valor-escolhido={selecionada?.value}>
-          {selecionada?.label ?? placeholder}
+          {selecionada ? <ComIcone o={selecionada} /> : placeholder}
         </span>
         <span className="flex items-center gap-1 shrink-0">
           {value && !disabled && (
@@ -164,8 +174,14 @@ export function BuscaSelect({
               </p>
             )}
             {visiveis.map((o, i) => (
+              <div key={o.value} className="contents" role="presentation">
+              {o.secao && o.secao !== visiveis[i - 1]?.secao && (
+                <p role="presentation" className="px-3 pt-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-subtle bg-surface-alt/60 border-b border-surface-border" data-secao-busca>
+                  {o.secao}
+                </p>
+              )}
               <button
-                key={o.value} type="button" role="option" aria-selected={o.value === value}
+                type="button" role="option" aria-selected={o.value === value}
                 data-opcao={o.value} data-opcao-ativa={i === ativo} data-inativo={o.inativo || undefined}
                 title={o.titulo ?? o.label}
                 onMouseEnter={() => setAtivo(i)}
@@ -178,8 +194,9 @@ export function BuscaSelect({
                   o.inativo && "text-ink-muted",
                 )}
               >
-                {o.label}
+                <ComIcone o={o} />
               </button>
+              </div>
             ))}
             {escondidas > 0 && (
               <p className="px-3 py-2 text-xs text-ink-subtle" data-busca-teto>

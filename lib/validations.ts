@@ -6,7 +6,7 @@ import {
   TipoEquipamento, TipoContrato, StatusContrato,
   Periodicidade, TipoPessoa, TipoTecnico,
   Segmento, OrigemCliente, StatusFinanceiro,
-  TipoContato, TipoInteracao,
+  TipoContato,
   TipoDesconto, TipoOrcamento,
   PerfilFaturamento, TipoMedicao, TipoItemMedicao,
   StatusMedicaoFin, StatusContaReceber, FormaPagamento,
@@ -21,6 +21,7 @@ import {
 import { anoBR, mesBR } from "@/lib/fuso";
 import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
+import { cnpjValido, formatarDocumento } from "@/lib/documento";
 
 const valorOpcional = z.preprocess(
   (v) =>
@@ -108,11 +109,6 @@ export const comunicacaoPreferenciasSchema = z.object({
   preferencias: z.array(comunicacaoPreferenciaItemSchema),
 });
 
-export const interacaoClienteSchema = z.object({
-  tipo: z.nativeEnum(TipoInteracao),
-  descricao: z.string().min(3, "Descrição é obrigatória"),
-});
-
 export const clienteSchema = z.object({
   tipoPessoa: z.nativeEnum(TipoPessoa),
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").transform(caixaNome),
@@ -182,7 +178,8 @@ export const clienteSchema = z.object({
     (v) => (v === "" || v == null ? null : v),
     z.string().nullable()
   ).default(null),
-  portalAtivo: z.boolean().default(false),
+  // CLI-07: "Portal ativo" saiu do cadastro do cliente (o acesso é pelo convite de cada contato). A edição do
+  // cadastro não grava mais a coluna; quem a liga é liberar o acesso ou enviar o convite (acesso-portal).
 });
 
 export const unidadeSchema = z.object({
@@ -203,6 +200,13 @@ export const unidadeSchema = z.object({
   observacoes: z.string().optional().transform(caixaLivre),
   // Pedido do cliente nesta unidade (lib/pedido-cliente/regra): vazio = como o cliente
   exigePedido: z.preprocess((v) => (v === "" ? null : v), z.enum(["NAO", "FATURAR", "EXECUTAR"]).nullish()),
+  // Locais (07/12): CNPJ do local (filial), opcional; gravado com a máscara. Razão social e fantasia vêm da consulta.
+  cnpj: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().nullish()
+    .refine((v) => !v || cnpjValido(v), "CNPJ inválido").transform((v) => (v ? formatarDocumento(v) : v))),
+  razaoSocial: z.preprocess((v) => (v === "" ? null : v), z.string().trim().nullish()),
+  nomeFantasia: z.preprocess((v) => (v === "" ? null : v), z.string().trim().nullish()),
+  // O contato do cliente responsável pelo local (a rota confere que é do mesmo cliente); vazio = nenhum
+  contatoResponsavelId: z.preprocess((v) => (v === "" ? null : v), z.string().nullish()),
 });
 
 /** Tipo de equipamento (cadastro de configuração / cadastro rápido). */
@@ -257,6 +261,8 @@ export const MAX_DESCRICAO_SERVICOS = 1000;
  */
 export const contratoSchema = z.object({
   clienteId: z.string({ required_error: "Cliente é obrigatório" }).min(1, "Cliente é obrigatório"),
+  /** OR-07: só ao criar, o orçamento aprovado de onde o contrato nasce (a edição ignora; lib/contratos/do-orcamento-server) */
+  origemOrcamentoId: z.string().trim().optional().nullable().transform((v) => v || null),
   numero: z.string().min(1, "Número é obrigatório"),
   tipo: z.nativeEnum(TipoContrato),
   status: z.nativeEnum(StatusContrato).default(StatusContrato.ATIVO),
@@ -309,6 +315,16 @@ export const contratoSchema = z.object({
   diaFaturamento: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(28).nullable()).default(null),
   // Serviço padrão da mensalidade (NFS-e e retenções). Ausente = não mexe; vazio = sem serviço
   servicoId: z.preprocess((v) => (v === "" ? null : v), z.string().min(1).nullable().optional()),
+  // Contratos (itens, 15/12): os itens de serviço e o desconto. O valor da cobrança (valorMensal) e o serviço da nota
+  // (servicoId) passam a ser DERIVADOS deles no servidor (lib/contratos/itens.ts). Ausente = não mexe nos itens.
+  itens: z.array(z.object({
+    servicoId: z.preprocess((v) => (v === "" ? null : v), z.string().min(1).nullable().optional()).transform((v) => v ?? null),
+    descricao: z.string().trim().min(1, "Informe a descrição do item.").max(500, "Descrição do item muito longa."),
+    quantidade: z.preprocess((v) => (v === "" || v == null ? 1 : Number(v)), z.number().positive("A quantidade tem de ser maior que zero.")),
+    valorUnitario: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().nonnegative("O valor não pode ser negativo.")),
+  })).max(100, "No máximo 100 itens.").optional(),
+  descontoTipo: z.preprocess((v) => (v === "" ? null : v), z.enum(["VALOR", "PERCENTUAL"]).nullable().optional()),
+  desconto: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().nonnegative("O desconto não pode ser negativo.").nullable().optional()),
   tipoVencimento: z.preprocess((v) => (v === "" || v == null ? null : v), z.nativeEnum(TipoVencimento).nullable()).default(null),
   diasAposVencimento: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).max(365).nullable()).default(null),
   diaFixoMes: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(31).nullable()).default(null),
@@ -324,7 +340,19 @@ export const contratoSchema = z.object({
   reembolsaDespesas: z.boolean().optional(),
   emitirNfseAuto: z.boolean().optional(),
   emitirBoletoAuto: z.boolean().optional(),
+  // Contratos PR2b (envio automático como no CA): a NFS-e só quando a cobrança é paga; o dia do e-mail com os detalhes
+  nfseSoQuandoPago: z.boolean().optional(),
+  emailDetalhesDia: z.preprocess((v) => (v === "" ? null : v), z.coerce.number().int("Dia inválido.").min(1, "Escolha um dia de 1 a 31.").max(31, "Escolha um dia de 1 a 31.").nullable()).optional(),
   nfseReferencia: z.enum(["CORRENTE", "ANTERIOR"]).optional(),
+  // Contratos PR2 (faturamento como no CA): classificação e pagamento das cobranças. Ausente = não mexe; "" = limpa
+  categoriaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  centroCustoId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  contaBancariaId: z.preprocess((v) => (v === "" ? null : v), z.string().nullable()).optional(),
+  formaPagamento: z.preprocess((v) => (v === "" ? null : v), z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).nullable()).optional(),
+  /** A data da 1ª cobrança ("AAAA-MM-DD"); vazio = pela regra de vencimento */
+  primeiroVencimento: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data inválida.").nullable()).optional(),
+  observacoesPagamento: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().max(1000, "Observações de pagamento: no máximo 1000 caracteres.").nullable()).optional(),
+  observacaoNota: z.preprocess((v) => (typeof v === "string" && !v.trim() ? null : v), z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable()).optional(),
 
   // Escopo: só a descrição (itens inclusos e visitas saíram do formulário; o já gravado fica como está)
   descricaoServicos: z.string().max(MAX_DESCRICAO_SERVICOS, `Descrição dos serviços: no máximo ${MAX_DESCRICAO_SERVICOS} caracteres.`).optional().nullable(),
@@ -406,6 +434,8 @@ export const tecnicoSchema = z.object({
   tipoEquipe: z.enum(["CAMPO", "ADMINISTRATIVO"]).optional(),
   tipo: z.nativeEnum(TipoTecnico).default(TipoTecnico.TECNICO_CAMPO),
   crea: z.string().optional(),
+  /** Responsável técnico: o título ou a formação que sai com o nome (lib/rt/registro) */
+  formacao: z.string().trim().max(80, "A formação pode ter até 80 caracteres").optional(),
   dataAdmissao: z.string().optional().nullable(),
   // Salário/base NÃO entra aqui: só pela seção "Dados financeiros / Folha" (permissão financeiro.folha)
   jornadaEntrada: z.string().optional(),
@@ -660,6 +690,8 @@ export const orcamentoSchema = z.object({
   osOrigemId: z.string().max(40).optional().nullable(),
   /** A34: as ocorrências do painel que ficam ligadas ao orçamento (só no POST; mesmo cliente; tipos que a pessoa trata) */
   ocorrenciaIds: z.array(z.string().max(40)).max(50).optional(),
+  /** Retorno programado: o "Cliente confirmou" de Pendências (só no POST; mesmo cliente). O retorno fica Confirmado */
+  retornoId: z.string().max(40).optional().nullable(),
 
   // Proposta de contrato
   valorMensal: decimalOpcional,
@@ -804,6 +836,12 @@ export const contaReceberUpdateSchema = z.object({
   clienteId: z.string().min(1).optional(),
   /** Comentário da baixa: vai para a linha do tempo (não sobrescreve as observações da conta) */
   comentario: z.string().trim().max(500).optional().nullable(),
+  /** Nova receita: data de competência, código de referência (até 60) e NSU (até 40) */
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").optional().nullable(),
+  codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
+  nsu: z.string().trim().max(40, "O NSU vai até 40 caracteres").optional().nullable(),
+  /** Previsão de recebimento (PR 6): a data em que o cliente disse que paga; não mexe no vencimento nem no status */
+  previsaoRecebimento: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de previsão inválida").optional().nullable(),
 });
 
 // ─────────────────────────────────────────────
@@ -818,11 +856,15 @@ const valorObrigatorio = z.preprocess(
 export const contaPagarSchema = z.object({
   /** Fornecedor pelo ID (Leva 5.2). O texto livre não é mais aceito: nome/CNPJ vêm do cadastro. */
   fornecedorId: z.string().optional().nullable(),
+  /** Ou o colaborador (salário, pró-labore), do grupo Colaboradores no seletor de fornecedor. Nunca os dois */
+  tecnicoId: z.string().optional().nullable(),
   descricao: z.string().min(1, "Descrição é obrigatória"),
   valorTotal: valorObrigatorio,
   dataVencimento: z.string().optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   banco: z.string().optional().nullable(),
+  /** Conta de pagamento (cadastro de Contas bancárias), pelo ID. Ausente na criação = a conta padrão; "" = nenhuma */
+  contaBancariaId: z.string().optional().nullable(),
   pedidoCompraId: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
   /** Categoria financeira pelo ID (Leva 5.1: conta a pagar passa a ter categoria) */
@@ -833,11 +875,21 @@ export const contaPagarSchema = z.object({
   projetoId: z.string().optional().nullable(),
   /** Boleto colado: linha digitável (47/48) ou código de barras (44); DVs conferidos na rota. "" = sem boleto */
   boleto: z.string().max(80).optional().nullable(),
+  /** Nova despesa (P1): data de competência e código de referência (até 60) */
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").optional().nullable(),
+  codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
+  /** Parcelado (P1): o plano da tela; cada parcela vira uma conta a pagar. A soma é conferida na rota */
+  parcelas: z.array(z.object({
+    vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido"),
+    valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number()),
+  })).max(48).optional(),
 });
 
-export const contaPagarUpdateSchema = contaPagarSchema.partial().extend({
+export const contaPagarUpdateSchema = contaPagarSchema.omit({ parcelas: true }).partial().extend({
   /** DESPESA RECORRENTE: alcance da edição de uma conta gerada. Ausente = só esta ocorrência. */
   escopo: z.enum(["ESTA", "ESTA_E_PROXIMAS"]).optional(),
+  /** Previsão de pagamento (P6): a data em que a empresa pretende pagar; não mexe no vencimento nem no status */
+  previsaoPagamento: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de previsão inválida").optional().nullable(),
 });
 
 /**
@@ -853,7 +905,11 @@ export const recorrenciaSchema = z.object({
   categoriaId: z.string().optional().nullable(),
   centroCustoId: z.string().optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
+  /** Conta de pagamento das ocorrências. Ausente na criação = a conta padrão */
+  contaBancariaId: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
+  /** Código de referência que cada ocorrência repete (P4) */
+  codigoReferencia: z.string().max(60, "Código: até 60 caracteres").optional().nullable(),
   passoMeses: z.number().int().min(1).max(60),
   diaVencimento: z.number().int().min(1).max(31),
   ajusteDiaNaoUtil: z.enum(["ADIANTAR", "POSTERGAR", "MANTER"]).optional().nullable(),
@@ -873,10 +929,15 @@ export const pagamentoContaPagarSchema = z.object({
   dataPagamento: z.string().min(1, "Data é obrigatória"),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   banco: z.string().optional().nullable(),
+  /** De qual conta bancária saiu (o nome vai para `banco`). Ausente = a conta de pagamento da conta */
+  contaBancariaId: z.string().optional().nullable(),
   comprovante: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
   /** D11: a diferença acima do saldo, confirmada na tela como juros ou multa (o servidor confere) */
   jurosMulta: z.number().min(0).optional().nullable(),
+  /** PR D: a parte de `jurosMulta` que é multa, e o desconto do fornecedor na quitação (o servidor confere) */
+  multa: z.number().min(0).optional().nullable(),
+  desconto: z.number().min(0).optional().nullable(),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -1044,6 +1105,14 @@ export const equipamentoContextoSchema = equipamentoSchema
 export const linhaOsContextoSchema = itemOsSchema.pick({ descricao: true, quantidade: true, valorUnitario: true, motivoPrecoTabela: true }).partial().strict();
 /** A linha do orçamento como USO (a observação já existe na linha do orçamento). */
 export const linhaOrcamentoContextoSchema = linhaOsContextoSchema.extend({ observacao: z.string().trim().max(2000).nullable().optional() }).strict();
+
+/** Parte 18c: a despesa do orçamento (deslocamento, estadia...). Valor em R$, quantidade maior que zero. */
+export const despesaOrcamentoSchema = z.object({
+  descricao: z.string().trim().min(1, "Informe a descrição da despesa.").max(500, "Descrição longa demais (até 500 letras)."),
+  quantidade: z.number({ invalid_type_error: "Informe a quantidade." }).positive("A quantidade precisa ser maior que zero.").max(99_999_999),
+  valorUnitario: z.number({ invalid_type_error: "Informe o valor." }).min(0, "O valor não pode ser negativo.").max(9_999_999_999),
+  observacao: z.string().trim().max(2000).nullable().optional(),
+}).strict();
 
 /** O corpo parcial pronto para gravar: tira o que não veio e grava vazio como nulo. */
 export function dadosParciais<T extends Record<string, unknown>>(dados: T): Partial<T> {

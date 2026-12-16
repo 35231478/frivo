@@ -23,6 +23,7 @@ import { TelaUsuarios } from "./usuarios";
 import { TelaPerfis } from "./perfis";
 import { TelaCargos } from "./cargos";
 import { TelaMotivosPausa } from "./motivos-pausa";
+import { TelaClassificacoes, TelaMarcadores } from "./marcadores";
 import { TelaAdmissao } from "./admissao";
 import { TelaModelosDocumento } from "./modelos-documento";
 import { TelaEmail } from "./email";
@@ -30,7 +31,6 @@ import { TelaEmailTemplates } from "./email-templates";
 import { TelaPortal } from "./portal";
 import { TelaQrCode } from "./qr-code";
 import { TelaNumeracao } from "./numeracao";
-import { TelaPadronizacao } from "./padronizacao";
 import { TelaModulos } from "./modulos";
 import { TelaImplantacao } from "./implantacao";
 import { TelaExportarDados } from "./exportar-dados";
@@ -38,6 +38,7 @@ import { TelaTelaInicial } from "./tela-inicial";
 import { TelaWhatsapp } from "./whatsapp";
 import { TelaEnvioRelatorio } from "./envio-relatorio";
 import { TelaOcorrencias } from "./ocorrencias";
+import { TelaRetornos } from "./retornos";
 
 /**
  * A tela COMPLETA de cada item de Configurações (as mesmas de antes, sem nada capado), pelo id
@@ -50,6 +51,7 @@ const TELAS: Record<string, () => ReactNode> = {
   "impressao-os": () => <TelaImpressaoOs />,
   "envio-relatorio": () => <TelaEnvioRelatorio />,
   ocorrencias: () => <TelaOcorrencias />,
+  retornos: () => <TelaRetornos />,
   "horario-comercial": () => <TelaHorarioComercial />,
   comissoes: () => <TelaComissoes />,
   orcamento: () => <TelaOrcamento />,
@@ -73,6 +75,8 @@ const TELAS: Record<string, () => ReactNode> = {
   cargos: () => <TelaCargos />,
   "app-colaborador": () => <TelaAppColaborador />,
   "motivos-pausa": () => <TelaMotivosPausa />,
+  marcadores: () => <TelaMarcadores />,
+  classificacoes: () => <TelaClassificacoes />,
   admissao: () => <TelaAdmissao />,
   "modelos-documento": () => <TelaModelosDocumento />,
   email: () => <TelaEmail />,
@@ -80,7 +84,6 @@ const TELAS: Record<string, () => ReactNode> = {
   portal: () => <TelaPortal />,
   "qr-code": () => <TelaQrCode />,
   numeracao: () => <TelaNumeracao />,
-  padronizacao: () => <TelaPadronizacao />,
   modulos: () => <TelaModulos />,
   implantacao: () => <TelaImplantacao />,
   "exportar-dados": () => <TelaExportarDados />,

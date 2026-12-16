@@ -69,7 +69,8 @@ describe("o ⓘ e o vocabulário", () => {
       // O do pedido lê o ciclo da própria lista de status (CICLO_PEDIDO); o texto montado é conferido em pontas-soltas-pr3-estoque
       if (arq === PEDIDO) expect(ler(arq)).toMatch(/const CICLO = .*CICLO_PEDIDO/);
       expect(ajuda, arq).toMatch(arq === PEDIDO ? /\$\{CICLO\}/ : /Solicitado/);
-      expect(ajuda, arq).toMatch(arq === PEDIDO ? /\$\{L\.CONCLUIDO\}/ : /Concluído/);
+      // ES-14 (varredura 16/12): o do pedido ficou curto; o Concluído dele vem do ${CICLO}
+      if (arq === PEDIDOS) expect(ajuda, arq).toMatch(/Concluído/);
       expect(ajuda, arq).toMatch(/Notas de compra/);
     }
   });
@@ -126,7 +127,10 @@ describe("prioridade 1: botão sensível só com permissão", () => {
   it("importar NF só aparece para quem lança estoque", () => {
     const src = ler(NOTAS);
     expect(src).toContain('const podeImportar = pode(u.permissoes, "estoque", "gerenciar", u.role);');
-    expect(src).toContain("{podeImportar && <ImportarNota");
+    expect(src).toContain("<TopoListaNotas total={total} podeImportar={podeImportar}");
+    const topo = ler("components/compras/topo-lista-notas.tsx");
+    expect(topo).toContain('novo={podeImportar ? <BotaoNovo rotulo="Importar NF de compra"');
+    expect(topo).toContain("{podeImportar && (");
   });
 
   it("a tela da nota passa cada poder adiante (lançar, precificar, vincular pedido)", () => {
@@ -145,7 +149,8 @@ describe("prioridade 1: botão sensível só com permissão", () => {
   });
 
   it("novo pedido avulso: botão só com Compras › gerenciar, e a página também barra", () => {
-    expect(ler(PEDIDOS)).toContain("{podeCriar && (");
+    expect(ler(PEDIDOS)).toContain("<TopoListaPedidos total={total} podeCriar={podeCriar}");
+    expect(ler("components/compras/topo-lista-pedidos.tsx")).toContain('novo={podeCriar ? <BotaoNovo rotulo="Novo pedido avulso" href="/compras/pedidos/novo"');
     expect(ler(NOVO)).toContain('if (!pode(u.permissoes, "compras", "gerenciar", u.role)) redirect("/sem-permissao");');
   });
 

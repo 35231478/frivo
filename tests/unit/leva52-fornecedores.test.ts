@@ -166,11 +166,13 @@ describe("conta a pagar ligada ao fornecedor", () => {
     expect(depois.every((c) => c.empresaId === "e1")).toBe(true);
   });
 
-  it("conta nova: exige fornecedor do cadastro; grava o id e copia nome/CNPJ; outra empresa ou inativo = 400", async () => {
+  it("conta nova: fornecedor só do cadastro (opcional desde a Nova despesa, P1); grava o id e copia nome/CNPJ; outra empresa ou inativo = 400", async () => {
     const base = { descricao: "Compressor", valorTotal: 900 };
+    // O texto livre não vale: sem fornecedorId, a conta nasce sem fornecedor (tarifa, imposto)
     const sem = await chamar(pagar, "POST", {}, { ...base, fornecedor: "Texto livre" });
-    expect(sem.status).toBe(400);
-    expect(sem.json.erro).toMatch(/Escolha o fornecedor/);
+    expect(sem.status).toBe(201);
+    expect(linha("contaPagar", sem.json.id).fornecedorId ?? null).toBeNull();
+    expect(linha("contaPagar", sem.json.id).fornecedor).toBe("");
     const ok = await chamar(pagar, "POST", {}, { ...base, fornecedorId: "f-frigelar" });
     expect(ok.status).toBe(201);
     expect(linha("contaPagar", ok.json.id)).toMatchObject({ fornecedorId: "f-frigelar", fornecedor: "Frigelar Distribuidora", fornecedorCnpj: "12345678000199", empresaId: "e1" });

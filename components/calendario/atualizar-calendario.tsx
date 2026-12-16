@@ -18,7 +18,7 @@ export function AtualizarCalendario() {
       onClick={() => iniciar(() => router.refresh())}
       disabled={buscando}
       aria-busy={buscando}
-      aria-label={buscando ? "Atualizando o calendário" : "Atualizar o calendário"}
+      aria-label={buscando ? "Atualizando a agenda" : "Atualizar a agenda"}
       title={buscando ? "Atualizando…" : "Atualizar"}
       data-atualizar-calendario
       className={cn(

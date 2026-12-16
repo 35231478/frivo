@@ -1,0 +1,302 @@
+/**
+ * Conciliação bancária (docs/fluxo-extrato/proposta.md, Parte 7): as regras puras, sem banco. O servidor
+ * (conciliacao-server), as telas e os testes usam as mesmas funções e as mesmas mensagens.
+ *
+ * Lançamento encontrado (o jeito 1 do Conta Azul): para cada linha do banco ainda pendente, o Frivo procura sozinho
+ * um movimento com o mesmo valor, na mesma conta e ainda sem conciliação: um recebimento, um pagamento, um lado de
+ * uma transferência, ou uma conta ainda em aberto (aí Conciliar dá a baixa na data e na conta do banco). A data
+ * vale pela preferência da empresa: igual (correspondência exata) ou até 5 dias antes ou depois (aproximada). Na
+ * conta em aberto, a data é o vencimento. Com mais de um, vem o de data mais perto; um movimento serve a uma linha só.
+ */
+import { chaveDiaCivil } from "@/lib/fuso";
+
+const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+const reais = (c: number) => c / 100;
+
+export const SITUACOES_ITEM = ["PENDENTE", "CONCILIADO", "ARQUIVADO"] as const;
+export type SituacaoItem = (typeof SITUACOES_ITEM)[number];
+
+/** Até quantos dias antes ou depois a correspondência aproximada aceita */
+export const DIAS_APROXIMADA = 5;
+
+export interface PreferenciasConciliacao {
+  /** Mesmo valor e mesma data */
+  exata: boolean;
+  /** Mesmo valor e até 5 dias antes ou depois */
+  aproximada: boolean;
+}
+/** Sem preferência gravada, as duas valem ligadas */
+export const PREFERENCIAS_PADRAO: PreferenciasConciliacao = { exata: true, aproximada: true };
+
+/** Uma linha do extrato do banco, para a tela */
+export interface LinhaBanco {
+  id: string;
+  /** "AAAA-MM-DD" */
+  dia: string;
+  /** Com sinal: entrada positiva */
+  valor: number;
+  descricao: string;
+  documento: string | null;
+}
+
+export type OrigemCandidato = "RECEBIMENTO" | "PAGAMENTO" | "TRANSFERENCIA" | "RECEBER_ABERTA" | "PAGAR_ABERTA";
+
+/**
+ * Um lançamento do Frivo que pode ser o par de uma linha do banco. A chave diz o que ligar:
+ * "r:<recebimento>", "p:<pagamento>", "t:<transferência>", "cr:<conta a receber em aberto>", "cp:<conta a pagar em aberto>".
+ */
+export interface CandidatoFrivo {
+  chave: string;
+  origem: OrigemCandidato;
+  tipo: "ENTRADA" | "SAIDA";
+  /** O dia do movimento ou, na conta em aberto, o vencimento ("AAAA-MM-DD") */
+  dia: string;
+  /** Sempre positivo */
+  valor: number;
+  descricao: string;
+  /** Cliente, fornecedor ou, na transferência, a outra conta */
+  nome: string;
+  numero: string;
+  href: string;
+  /** A conta bancária gravada (null = "(Em branco)", só na conta em aberto) */
+  contaBancariaId: string | null;
+}
+
+export const ehAberto = (c: Pick<CandidatoFrivo, "origem">) => c.origem === "RECEBER_ABERTA" || c.origem === "PAGAR_ABERTA";
+export const tipoDaLinha = (l: Pick<LinhaBanco, "valor">): "ENTRADA" | "SAIDA" => (cent(l.valor) > 0 ? "ENTRADA" : "SAIDA");
+
+/** Distância em dias entre dois dias "AAAA-MM-DD" */
+export function distanciaDias(a: string, b: string): number {
+  const d = (s: string) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
+  return Math.round(Math.abs(d(a) - d(b)) / 86_400_000);
+}
+
+/** Soma dias a um dia "AAAA-MM-DD" */
+export function somarDias(dia: string, n: number): string {
+  const d = new Date(Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)) - 1, Number(dia.slice(8, 10)) + n));
+  return d.toISOString().slice(0, 10);
+}
+
+/** O candidato serve para a linha? Mesmo sentido, mesmo valor e a data pela preferência */
+export function combina(linha: Pick<LinhaBanco, "dia" | "valor">, c: Pick<CandidatoFrivo, "tipo" | "valor" | "dia">, prefs: PreferenciasConciliacao): boolean {
+  if (c.tipo !== tipoDaLinha(linha) || cent(c.valor) !== Math.abs(cent(linha.valor))) return false;
+  const dist = distanciaDias(linha.dia, c.dia);
+  return (prefs.exata && dist === 0) || (prefs.aproximada && dist <= DIAS_APROXIMADA);
+}
+
+/**
+ * O par sugerido de cada linha: o candidato que combina, com a data mais perto (no empate, o que já se mexeu antes
+ * da conta em aberto). Linhas na ordem do dia; um candidato serve a uma linha só.
+ */
+export function paresSugeridos(linhas: LinhaBanco[], candidatos: CandidatoFrivo[], prefs: PreferenciasConciliacao): Map<string, CandidatoFrivo> {
+  const pares = new Map<string, CandidatoFrivo>();
+  if (!prefs.exata && !prefs.aproximada) return pares;
+  const usados = new Set<string>();
+  const ordem = [...linhas].sort((a, b) => a.dia.localeCompare(b.dia) || a.id.localeCompare(b.id));
+  for (const l of ordem) {
+    let melhor: CandidatoFrivo | null = null;
+    let dMelhor = Infinity;
+    for (const c of candidatos) {
+      if (usados.has(c.chave) || !combina(l, c, prefs)) continue;
+      const d = distanciaDias(l.dia, c.dia);
+      const ganha = d < dMelhor || (d === dMelhor && melhor && ehAberto(melhor) && !ehAberto(c));
+      if (ganha) { melhor = c; dMelhor = d; }
+    }
+    if (melhor) { pares.set(l.id, melhor); usados.add(melhor.chave); }
+  }
+  return pares;
+}
+
+/** Os contadores do Conta Azul (Todos, Recebimentos, Pagamentos) e o Valor pendente de conciliação (soma com sinal) */
+export function resumoDasPendentes(linhas: Pick<LinhaBanco, "valor">[]) {
+  let recebimentos = 0, pagamentos = 0, soma = 0;
+  for (const l of linhas) {
+    soma += cent(l.valor);
+    if (cent(l.valor) > 0) recebimentos++; else pagamentos++;
+  }
+  return { todos: linhas.length, recebimentos, pagamentos, valorPendente: reais(soma) };
+}
+
+export type FiltroTipoPendente = "TODOS" | "RECEBIMENTOS" | "PAGAMENTOS";
+
+/** A busca da tela: na descrição, no documento ou no valor ("1.250,00", "1250", "-6,50") */
+export function linhaNaBusca(l: Pick<LinhaBanco, "descricao" | "documento" | "valor">, q: string): boolean {
+  const t = q.trim().toLowerCase();
+  if (!t) return true;
+  const sem = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (sem(l.descricao).includes(sem(t)) || (l.documento ?? "").toLowerCase().includes(t)) return true;
+  const digitos = t.replace(/[^\d,.-]/g, "");
+  if (!/\d/.test(digitos)) return false;
+  const numero = Number(digitos.replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(numero) && cent(Math.abs(numero)) === Math.abs(cent(l.valor));
+}
+
+export function filtrarPendentes<T extends Pick<LinhaBanco, "descricao" | "documento" | "valor">>(linhas: T[], tipo: FiltroTipoPendente, q: string): T[] {
+  return linhas.filter((l) => (tipo === "TODOS" || (tipo === "RECEBIMENTOS") === cent(l.valor) > 0) && linhaNaBusca(l, q));
+}
+
+export type OrdemPendentes = "DATA_ASC" | "DATA_DESC" | "VALOR_ASC" | "VALOR_DESC";
+export const ROTULO_ORDEM: Record<OrdemPendentes, string> = {
+  DATA_ASC: "Data (mais antiga primeiro)", DATA_DESC: "Data (mais recente primeiro)", VALOR_ASC: "Valor (menor primeiro)", VALOR_DESC: "Valor (maior primeiro)",
+};
+export function ordenarPendentes<T extends Pick<LinhaBanco, "dia" | "valor" | "id">>(linhas: T[], ordem: OrdemPendentes): T[] {
+  const v = (l: T) => Math.abs(cent(l.valor));
+  return [...linhas].sort((a, b) => {
+    const r = ordem === "DATA_ASC" ? a.dia.localeCompare(b.dia) : ordem === "DATA_DESC" ? b.dia.localeCompare(a.dia)
+      : ordem === "VALOR_ASC" ? v(a) - v(b) : v(b) - v(a);
+    return r || a.dia.localeCompare(b.dia) || a.id.localeCompare(b.id);
+  });
+}
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** "2026-11" → "novembro de 2026" */
+export const nomeDoMes = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+
+/**
+ * O aviso do Conta Azul quando sobrou linha pendente em mês anterior: o mês mais antigo com pendência antes do mês
+ * da tela, e quantas linhas ele tem. null = nada para avisar.
+ */
+export function avisoMesesAnteriores(pendentesPorMes: { mes: string; quantidade: number }[], mesDaTela: string): { mes: string; quantidade: number; texto: string } | null {
+  const antes = pendentesPorMes.filter((p) => p.mes < mesDaTela && p.quantidade > 0).sort((a, b) => a.mes.localeCompare(b.mes));
+  if (!antes.length) return null;
+  const { mes, quantidade } = antes[0];
+  const texto = quantidade === 1
+    ? `Existe 1 lançamento do banco não conciliado em ${nomeDoMes(mes)}.`
+    : `Existem ${quantidade} lançamentos do banco não conciliados em ${nomeDoMes(mes)}.`;
+  return { mes, quantidade, texto };
+}
+
+/** "Ao conciliar: recebido em 07/12/2026" (só na conta em aberto: a baixa sai na data do banco) */
+export function avisoAoConciliar(linha: Pick<LinhaBanco, "dia" | "valor">, c: Pick<CandidatoFrivo, "origem">): string | null {
+  if (!ehAberto(c)) return null;
+  const [a, m, d] = linha.dia.split("-");
+  return `Ao conciliar: ${cent(linha.valor) > 0 ? "recebido" : "pago"} em ${d}/${m}/${a}`;
+}
+
+/** O que a etiqueta do par diz (a situação do lançamento do Frivo) */
+export function situacaoDoCandidato(c: Pick<CandidatoFrivo, "origem" | "dia">, hoje: string): { texto: string; tom: "ok" | "atrasado" | "aberto" | "neutro" } {
+  if (c.origem === "TRANSFERENCIA") return { texto: "Transferido", tom: "neutro" };
+  if (c.origem === "RECEBIMENTO") return { texto: "Recebido", tom: "ok" };
+  if (c.origem === "PAGAMENTO") return { texto: "Pago", tom: "ok" };
+  if (c.dia < hoje) return { texto: "Vencido", tom: "atrasado" };
+  return { texto: c.origem === "RECEBER_ABERTA" ? "A receber" : "A pagar", tom: "aberto" };
+}
+
+/** A chave do candidato separada: o que ligar */
+export function lerChave(chave: string): { origem: OrigemCandidato; id: string } | null {
+  const m = /^(r|p|t|cr|cp):(.+)$/.exec(chave);
+  if (!m) return null;
+  const origem = ({ r: "RECEBIMENTO", p: "PAGAMENTO", t: "TRANSFERENCIA", cr: "RECEBER_ABERTA", cp: "PAGAR_ABERTA" } as const)[m[1] as "r"];
+  return { origem, id: m[2] };
+}
+
+export const MSG_CONCILIACAO = {
+  itemNaoEncontrado: "Lançamento do banco não encontrado.",
+  jaConciliado: "Este lançamento do banco já foi conciliado.",
+  arquivado: "Este lançamento do banco está arquivado. Restaure antes de conciliar.",
+  parNaoEncontrado: "Lançamento do Frivo não encontrado.",
+  parJaConciliado: "Este lançamento do Frivo já está conciliado com outro lançamento do banco.",
+  valorDiferente: "O valor do lançamento do Frivo é diferente do valor do banco.",
+  sentidoDiferente: "O lançamento do banco é um recebimento e o do Frivo um pagamento (ou o contrário).",
+  outraConta: "O lançamento do Frivo é de outra conta.",
+  contaInativa: "Conta inativa: reative a conta para conciliar.",
+  outraContaTransferencia: "Escolha a outra conta da transferência.",
+  mesmaConta: "A transferência precisa de duas contas diferentes.",
+  descricao: "Informe a descrição.",
+  categoria: "Escolha a categoria.",
+  cliente: "Escolha o cliente.",
+} as const;
+
+/** Uma linha gravada (data como dia civil, valor Decimal) → a linha da tela */
+export function linhaDaTela(i: { id: string; data: Date | string; valor: unknown; descricao: string; documento: string | null }): LinhaBanco {
+  return { id: i.id, dia: chaveDiaCivil(i.data), valor: reais(cent(i.valor)), descricao: i.descricao, documento: i.documento };
+}
+
+// ── F11: Buscar lançamento, sugestão e automações ───────────────────────────────────────────────
+
+/** Buscar lançamento: o período vem com 3 dias antes e depois da data do banco (o Conta Azul) */
+export const DIAS_BUSCA = 3;
+
+/** Valor do lançamento bancário, Valor selecionado e Diferença (em reais; a diferença zerada libera o Conciliar) */
+export function contaDaBusca(linha: Pick<LinhaBanco, "valor">, escolhidos: Pick<CandidatoFrivo, "valor">[]) {
+  const banco = Math.abs(cent(linha.valor));
+  const selecionado = escolhidos.reduce((s, c) => s + cent(c.valor), 0);
+  return { banco: reais(banco), selecionado: reais(selecionado), diferenca: reais(banco - selecionado), fecha: escolhidos.length > 0 && banco === selecionado };
+}
+
+/** A descrição do banco para comparar: sem acento, em maiúsculas, sem números (data, id do Pix) e sem espaço sobrando */
+export function chaveDaDescricao(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[0-9]+/g, " ").replace(/[^A-Z ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export const TIPOS_AUTOMACAO = ["RECEITA", "DESPESA"] as const;
+export type TipoAutomacao = (typeof TIPOS_AUTOMACAO)[number];
+export const ROTULO_TIPO_AUTOMACAO: Record<TipoAutomacao, string> = { RECEITA: "Receita", DESPESA: "Despesa" };
+
+/** Uma regra de Configurar conciliação › Automações */
+export interface Automacao {
+  id: string;
+  tipo: TipoAutomacao;
+  /** "Quando a descrição do banco contiver" */
+  texto: string;
+  descricao: string | null;
+  categoriaId: string | null;
+  /** Cliente (receita) ou fornecedor (despesa) */
+  contraparteId: string | null;
+  centroCustoId: string | null;
+  ativo: boolean;
+}
+
+/** A regra vale para a linha? Mesmo lado (receita/entrada, despesa/saída) e a descrição do banco contém o texto */
+export function automacaoCasa(a: Pick<Automacao, "tipo" | "texto" | "ativo">, linha: Pick<LinhaBanco, "valor" | "descricao">): boolean {
+  if (!a.ativo || !chaveDaDescricao(a.texto)) return false;
+  if ((a.tipo === "RECEITA") !== (cent(linha.valor) > 0)) return false;
+  return chaveDaDescricao(linha.descricao).includes(chaveDaDescricao(a.texto));
+}
+
+/** O que o Novo lançamento já traz preenchido, e de onde veio */
+export interface SugestaoLancamento {
+  origem: "AUTOMACAO" | "HISTORICO";
+  descricao: string | null;
+  categoriaId: string | null;
+  contraparteId: string | null;
+  centroCustoId: string | null;
+}
+
+/**
+ * A sugestão da linha: a automação que casa (a de texto mais comprido, a mais específica) e, sem automação, a
+ * categoria da última conciliação da mesma descrição do banco (`historico`: chaveDaDescricao → categoria, a mais
+ * recente). null = nada a sugerir.
+ */
+export function sugestaoDaLinha(linha: Pick<LinhaBanco, "valor" | "descricao">, automacoes: Automacao[], historico: Map<string, { categoriaId: string; entrada: boolean }>): SugestaoLancamento | null {
+  const casa = automacoes.filter((a) => automacaoCasa(a, linha)).sort((a, b) => chaveDaDescricao(b.texto).length - chaveDaDescricao(a.texto).length)[0];
+  if (casa) return { origem: "AUTOMACAO", descricao: casa.descricao, categoriaId: casa.categoriaId, contraparteId: casa.contraparteId, centroCustoId: casa.centroCustoId };
+  const h = historico.get(chaveDaDescricao(linha.descricao));
+  if (h && h.entrada === cent(linha.valor) > 0) return { origem: "HISTORICO", descricao: null, categoriaId: h.categoriaId, contraparteId: null, centroCustoId: null };
+  return null;
+}
+
+/** As mensagens novas do F11 */
+export const MSG_CONCILIACAO_F11 = {
+  diferenca: "A soma dos lançamentos escolhidos precisa ser igual ao valor do banco.",
+  nenhum: "Escolha ao menos um lançamento do Frivo.",
+  repetido: "O mesmo lançamento do Frivo foi escolhido duas vezes.",
+  naoConciliado: "Este lançamento não está conciliado.",
+  texto: "Informe o texto que a descrição do banco deve conter.",
+  automacaoNaoEncontrada: "Automação não encontrada.",
+} as const;
+
+/**
+ * O movimento do extrato ("r-", "p-", "ts-", "te-" e o id) que pode ser conciliado; a linha em aberto, o saldo
+ * inicial e a baixa antiga sem registro não
+ */
+export function movimentoDoExtrato(id: string): { recebimentoId?: string; pagamentoId?: string; transferenciaId?: string; lado?: "SAIDA" | "ENTRADA" } | null {
+  const m = /^(r|p|ts|te)-(.+)$/.exec(id);
+  if (!m) return null;
+  if (m[1] === "r") return { recebimentoId: m[2] };
+  if (m[1] === "p") return { pagamentoId: m[2] };
+  return { transferenciaId: m[2], lado: m[1] === "ts" ? "SAIDA" : "ENTRADA" };
+}
+
+/** O filtro "Situação da conciliação" do extrato */
+export const SITUACOES_CONCILIACAO = [{ v: "CONCILIADO", l: "Conciliados" }, { v: "NAO_CONCILIADO", l: "Não conciliados" }] as const;

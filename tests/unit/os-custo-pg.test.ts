@@ -6,7 +6,7 @@
  *  - com Estoque › visualizar ou Orçamentos › ver custo (ou admin): o custo vem;
  *  - técnico: o painel da OS é bloqueado (403) e o catálogo vem sem custo; o app não lê custo;
  *  - o salvar decide o custo no servidor: custo forjado é ignorado; produto que já estava mantém o custo gravado
- *    (mesmo com compra nova); produto novo pega o último custo; o supervisor salva sem apagar o custo;
+ *    (mesmo com compra nova); produto novo pega o custo médio; o supervisor salva sem apagar o custo;
  *  - "última compra" pela OS: 403 sem a regra;
  *  - relatório/PDF, link público, aceite e app do técnico nunca leem o custo (trava no código).
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/os-custo-pg
@@ -110,7 +110,7 @@ describe.skipIf(!URL_PG)("Custo na OS só com permissão (PostgreSQL real)", () 
     expect(tec.texto).not.toMatch(/custoUnit/);
   });
 
-  it("POST do item: o custo forjado é ignorado (grava o último custo); a resposta do supervisor não traz custo", async () => {
+  it("POST do item: o custo forjado é ignorado (grava o custo médio); a resposta do supervisor não traz custo", async () => {
     SUPERVISOR();
     const r = await chamar("ordens/[id]/orcamento", "POST", corpo([
       mat("tubo", "Tubo", "INCLUSO_NO_SERVICO", { custoUnit: 999 }), mat("filtro", "Filtro", "INCLUSO_NO_SERVICO"),
@@ -127,7 +127,7 @@ describe.skipIf(!URL_PG)("Custo na OS só com permissão (PostgreSQL real)", () 
     await chamar("ordens/[id]/orcamento/[itemId]", "DELETE", undefined, { id: "os1", itemId: a.json.id });
   });
 
-  it("PUT do item: produto que já estava mantém o custo (mesmo com compra nova); produto novo pega o último; supervisor não apaga custo", async () => {
+  it("PUT do item: produto que já estava mantém o custo (mesmo com compra nova); produto novo pega o custo médio; supervisor não apaga custo", async () => {
     await prisma.movimentacaoEstoque.create({ data: { empresaId: "e1", produtoId: "tubo", tipo: "ENTRADA", origem: "COMPRA", quantidade: 5, saldoApos: 15, custoUnitario: 30, data: new Date("2026-03-01") } });
     SUPERVISOR();
     // como a tela do supervisor manda: sem custoUnit (o servidor nem mandou)
@@ -148,7 +148,7 @@ describe.skipIf(!URL_PG)("Custo na OS só com permissão (PostgreSQL real)", () 
     expect(await custos(ids.item)).toEqual([["tubo", 12], ["filtro", 20], ["cap", 45], ["fita", 3]]);
   });
 
-  it("PUT: o custo 'gravado' é só o DESTE item — produto que está em outro item com outro custo pega o último custo de compra", async () => {
+  it("PUT: o custo 'gravado' é só o DESTE item — produto que está em outro item com outro custo pega o custo médio", async () => {
     SUPERVISOR();
     const d = await chamar("ordens/[id]/orcamento", "POST", corpo([mat("tubo", "Tubo", "INCLUSO_NO_SERVICO")]), { id: "os1" });
     expect(d.status).toBe(201);
@@ -156,7 +156,8 @@ describe.skipIf(!URL_PG)("Custo na OS só com permissão (PostgreSQL real)", () 
     await prisma.osMaterial.updateMany({ where: { osItemId: ids.item, produtoId: "filtro" }, data: { custoUnit: 1 } });
     const r = await chamar("ordens/[id]/orcamento/[itemId]", "PUT", corpo([mat("tubo", "Tubo", "INCLUSO_NO_SERVICO"), mat("filtro", "Filtro", "INCLUSO_NO_SERVICO")]), { id: "os1", itemId: d.json.id });
     expect(r.status).toBe(200);
-    expect(await custos(d.json.id)).toEqual([["tubo", 30], ["filtro", 20]]);
+    // tubo: 10 a 12 + 5 a 30 = custo médio 18 (o último custo seria 30)
+    expect(await custos(d.json.id)).toEqual([["tubo", 18], ["filtro", 20]]);
     await prisma.osMaterial.updateMany({ where: { osItemId: ids.item, produtoId: "filtro" }, data: { custoUnit: 20 } });
     await chamar("ordens/[id]/orcamento/[itemId]", "DELETE", undefined, { id: "os1", itemId: d.json.id });
   });

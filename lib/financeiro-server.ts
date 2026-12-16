@@ -11,13 +11,15 @@ import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { saldoPrevisto, STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cancelarParcelas, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
+import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
 import { travaFaturarOs } from "@/lib/pedido-cliente/server";
 import {
-  type CobrancaContrato, competenciasDoContrato, detalheCancelamento, detalheReaberta, eventoDoContrato, mudancasDaCobranca,
+  type CobrancaContrato, camposDaCobranca, competenciasDoContrato, detalheCancelamento, mudouClassificacao, detalheReaberta, eventoDoContrato, mudancasDaCobranca,
   descricaoDaCobranca, passoCobranca, planoSincronizacao, valorMensalDe, vencimentoDaCompetencia,
 } from "@/lib/financeiro/contrato-previsao";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -132,7 +134,10 @@ async function repartirPorContrato(
   });
   const contratos = await tx.contrato.findMany({
     where: { empresaId: m.empresaId, clienteId: m.clienteId },
-    select: { id: true, numero: true, periodicidade: true, nfseReferencia: true, descricaoNFSe: true },
+    select: {
+      id: true, numero: true, periodicidade: true, nfseReferencia: true, descricaoNFSe: true,
+      categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, observacoesPagamento: true,
+    },
   });
   const ligadas = await tx.contaReceber.findMany({ where: { medicaoId: m.id, excluidaEm: null }, orderBy: { criadoEm: "asc" } });
   const porNumero = new Map(contratos.map((c) => [c.numero, c]));
@@ -172,6 +177,8 @@ async function repartirPorContrato(
         data: {
           empresaId: m.empresaId, clienteId: m.clienteId, medicaoId: m.id, descricao, valor: parte, status: alvo.status,
           dataVencimento: m.dataVencimento, categoria: "Contrato", clienteCnpj: m.cliente?.cpfCnpj ?? null,
+          // PR2: a classificação e o pagamento do contrato (sem categoria no contrato, a padrão)
+          ...camposDaCobranca(ct, ct.categoriaId ? null : await categoriaPadraoId(tx, m.empresaId, "CONTRATO")),
           ...(ocupada
             ? { numero: await proximoNumeroContaReceber(m.empresaId, tx) }
             : { contratoId: id, refAno: ano, refMes: mes, numero: `${ct.numero}/${ano}${mm}` }),
@@ -251,7 +258,8 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
           dataVencimento: medicao.dataVencimento ?? c.dataVencimento,
           ...(vinculadas.length === 1 ? { valor } : {}),
         },
-      });
+      });      // Rateio (PR 3): o valor novo da conta leva o rateio dela junto, na proporção (sem rateio, nada muda)
+      if (vinculadas.length === 1 && Number(c.valor) !== valor) await redistribuirRateioDaConta(tx, { empresaId: medicao.empresaId, contaId: c.id, novoTotal: valor });
     }
     // Uma conta só leva o valor da medição inteira (inclui os orçamentos da fatura única)
     if (vinculadas.length === 1) await absorverPrevisoes(tx, medicao, vinculadas[0], previsoes);
@@ -330,6 +338,7 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
       status,
       dataVencimento: medicao.dataVencimento,
       clienteCnpj: medicao.cliente?.cpfCnpj ?? null,
+      categoriaId: await categoriaPadraoId(tx, medicao.empresaId, "MEDICAO"),
     },
   });
   if (canceladaAntes) {
@@ -382,6 +391,7 @@ export async function gerarContaReceberDoOrcamento(orcamentoId: string) {
           valor: orcamento.totalGeral,
           status: "PREVISTO",
           dataVencimento: orcamento.validadeEm,
+          categoriaId: await categoriaPadraoId(tx, orcamento.empresaId, "ORCAMENTO"),
         },
       });
     }, { timeout: 20_000 });
@@ -578,6 +588,9 @@ export { competenciasDoContrato } from "@/lib/financeiro/contrato-previsao";
  * competência (uma por contrato × mês — unique no banco). Só contrato ATIVO gera (CO2).
  * Cria apenas competências de hoje em diante. Retorna a quantidade criada (ou revivida).
  */
+/** Os campos da cobrança sem a observação (a observação tem regra própria: a digitada no financeiro não é apagada) */
+const semObservacao = <T extends { observacao: unknown }>({ observacao: _o, ...resto }: T) => resto;
+
 export async function gerarPrevisaoContratoContasReceber(contratoId: string, usuarioId?: string | null): Promise<number> {
   const contrato = await prisma.contrato.findUnique({
     where: { id: contratoId },
@@ -596,11 +609,10 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
 
   const hojeBR = partesBR(); // competência corrente pelo mês de Brasília
 
-  // Categoria "Contrato": ligada por ID quando a empresa tem uma categoria ATIVA com esse nome
-  // (mesma regra da migração: nome exato); senão fica só o texto, como sempre foi.
-  const catContrato = await prisma.categoriaFinanceira.findFirst({
-    where: { empresaId: contrato.empresaId, nome: "Contrato", ativo: true }, orderBy: { criadoEm: "asc" }, select: { id: true },
-  });
+  // Categoria da mensalidade: a categoria padrão "Mensalidade de contrato" (Categorias financeiras › Configurar
+  // categorias padrão). O SQL do plano de categorias ligou esse padrão à categoria "Contrato" de cada empresa que
+  // tinha uma — a regra de antes, agora configurável. Sem padrão, fica só o texto, como sempre foi.
+  const catContrato = await categoriaPadraoId(prisma, contrato.empresaId, "CONTRATO");
 
   let criadas = 0;
   for (const { ano, mes } of competenciasDoContrato(contrato.dataInicio, contrato.dataFim, undefined, passo)) {
@@ -632,8 +644,10 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
           where: { id: existente.id, status: "CANCELADO", medicaoId: null },
           data: {
             status: "PREVISTO", valor, dataVencimento: venc, canceladaEm: null, motivoCancelamento: null, descricao: descricaoDaCobranca(contrato, ano, mes),
-            // o encerramento antigo escrevia o motivo na observação
-            ...(existente.observacao && !existente.canceladaEm ? { observacao: null } : {}),
+            // PR2: volta com a classificação e o pagamento de hoje do contrato. A observação digitada no financeiro fica;
+            // a que o encerramento antigo escrevia (motivo) sai, e no lugar vazio entra a observação de pagamento do contrato
+            ...semObservacao(camposDaCobranca(contrato, catContrato)),
+            ...(!existente.observacao || !existente.canceladaEm ? { observacao: camposDaCobranca(contrato, null).observacao } : {}),
           },
         });
         if (r.count) {
@@ -661,7 +675,8 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
         status: "PREVISTO",
         dataVencimento: venc,
         categoria: "Contrato",
-        categoriaId: catContrato?.id ?? null,
+        // PR2: a categoria do contrato (ou a padrão), centro de custo, conta, forma e observação de pagamento
+        ...camposDaCobranca(contrato, catContrato),
         clienteCnpj: contrato.cliente?.cpfCnpj ?? null,
       },
       select: { id: true },
@@ -780,6 +795,24 @@ export async function sincronizarPrevisoesDoContrato(contratoId: string, antes: 
       return true;
     });
     if (feito) atualizadas++;
+  }
+  // PR2: mudou a classificação ou o pagamento → as previsões que ficam (abertas, sem medição) levam os novos
+  if (mudouClassificacao(antes, contrato)) {
+    const catPadrao = contrato.categoriaId ? null : await categoriaPadraoId(prisma, contrato.empresaId, "CONTRATO");
+    const saem = new Set(plano.cancelar.map((c) => c.id));
+    const ids = abertas.map((p) => p.id).filter((id) => !saem.has(id));
+    if (ids.length) {
+      const campos = camposDaCobranca(contrato, catPadrao);
+      await prisma.contaReceber.updateMany({ where: { id: { in: ids }, status: "PREVISTO", medicaoId: null }, data: semObservacao(campos) });
+      // A observação só troca onde ainda está a do contrato (ou vazia): a que alguém digitou no financeiro fica
+      const anterior = antes.observacoesPagamento?.trim() || null;
+      if (anterior !== campos.observacao) {
+        await prisma.contaReceber.updateMany({
+          where: { id: { in: ids }, status: "PREVISTO", medicaoId: null, OR: [{ observacao: null }, ...(anterior ? [{ observacao: anterior }] : [])] },
+          data: { observacao: campos.observacao },
+        });
+      }
+    }
   }
   // D1/D5: mudou a periodicidade ou a referência da nota → o "Ref." das previsões que ficam acompanha
   const mudouPeriodo = passoCobranca(antes.periodicidade) !== passoCobranca(contrato.periodicidade)
@@ -1004,7 +1037,7 @@ export async function resumoFinanceiro(empresaId: string) {
     vencidoReceber: { valor: saldoDoAgregado(vencidoReceber), qtd: vencidoReceber._count },
     aPagarMes: { valor: totalAPagarMes, qtd: aPagarMesAgg._count },
     pagasVencidas: { valor: num(pagasVencidas._sum?.saldoRestante), qtd: pagasVencidas._count },
-    // FIN-10: a mesma regra do Saldo previsto do Fluxo de caixa (lib/financeiro/fluxo-caixa)
+    // FIN-10: a regra do Saldo previsto (lib/financeiro/fluxo-caixa)
     saldoPrevisto: saldoPrevisto({ aReceber: contasAReceberMes, atrasado: 0, aFaturar: faturar.valor, aPagar: totalAPagarMes }),
     meses,
     alertas: {

@@ -73,6 +73,11 @@ export function RelatorioDeComissoes({ mes }: { mes: string }) {
                               <span className="min-w-0">
                                 <span className="text-ink">{v.codigo} · {v.nome}</span>
                                 <span className="block text-ink-muted">{v.cliente} · {formatarData(v.data)}</span>
+                                {v.equipe && (
+                                  <span className="block text-ink-muted" data-relatorio-equipe>
+                                    Equipe: {v.equipe.map((e) => `${e.nome} ${formatarMoeda(e.valor)}`).join(" · ")}
+                                  </span>
+                                )}
                               </span>
                               <span className="tabular-nums text-ink shrink-0">{formatarMoeda(v.valor)}</span>
                             </li>

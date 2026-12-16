@@ -27,6 +27,11 @@ interface Props {
   onChange?: (info: AcessoChange) => void;
 }
 
+/** CLI-07: o aviso depois do convite (a validade vem do servidor, a mesma do convite de usuário interno). */
+export function textoConviteEnviado(email: string, validadeHoras?: number | null): string {
+  return `Convite enviado para ${email}. O link de criar a senha vale ${validadeHoras ?? "algumas"} horas.`;
+}
+
 export function PortalAcessoContato({
   clienteId, contatoId, contatoNome, emailInicial, whatsappInicial,
   temAcesso: temAcessoInicial, acessoConcedidoEmInicial, permissoesIniciais, onChange,
@@ -48,7 +53,7 @@ export function PortalAcessoContato({
     permissoesIniciais ?? (temAcessoInicial ? {} : PERMISSOES_PADRAO_CONCESSAO),
   );
   const [salvando, setSalvando] = useState(false);
-  const [acao, setAcao] = useState<"salvar" | "gerar" | "revogar" | null>(null);
+  const [acao, setAcao] = useState<"salvar" | "gerar" | "convite" | "revogar" | null>(null);
   const [fb, setFb] = useState<{ t: "ok" | "erro"; m: string } | null>(null);
 
   const linkPortal = typeof window !== "undefined" ? `${window.location.origin}/portal/login` : "/portal/login";
@@ -70,7 +75,10 @@ export function PortalAcessoContato({
       const data = await res.json().catch(() => ({}));
       setTemAcesso(true);
       if (data.senhaProvisoria) { setSenhaProvisoria(data.senhaProvisoria); setCopiou(false); }
-      setFb({ t: "ok", m: data.senhaProvisoria ? "Acesso liberado. Repasse a senha provisória abaixo." : "Acesso atualizado." });
+      // CLI-07: acesso novo sai com o convite por e-mail; se o e-mail não saiu, a senha provisória e o WhatsApp ficam
+      setFb(!data.senhaProvisoria ? { t: "ok", m: "Acesso atualizado." }
+        : data.conviteEnviado ? { t: "ok", m: textoConviteEnviado(email, data.validadeConviteHoras) }
+        : { t: "erro", m: `Acesso liberado, mas o convite por e-mail não saiu (${data.conviteErro ?? "erro no envio"}). Repasse a senha provisória abaixo ou pelo WhatsApp.` });
       onChange?.({ temAcesso: true, senhaProvisoria: data.senhaProvisoria ?? null, acessoConcedidoEm: data.acessoConcedidoEm ?? null });
     } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
   }
@@ -85,6 +93,16 @@ export function PortalAcessoContato({
       setTemAcesso(true); setSenhaProvisoria(data.senhaProvisoria ?? null); setCopiou(false);
       setFb({ t: "ok", m: "Nova senha provisória gerada. Repasse ao contato." });
       onChange?.({ temAcesso: true, senhaProvisoria: data.senhaProvisoria ?? null, acessoConcedidoEm: data.acessoConcedidoEm ?? null });
+    } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
+  }
+
+  async function enviarConvite() {
+    setFb(null); setSalvando(true); setAcao("convite");
+    try {
+      const res = await fetch(`/api/clientes/${clienteId}/contatos/${contatoId}/acesso-portal/convite`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setFb({ t: "erro", m: data.erro ?? "Convite não enviado." }); return; }
+      setFb({ t: "ok", m: textoConviteEnviado(data.email ?? email, data.validadeHoras) });
     } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
   }
 
@@ -110,7 +128,6 @@ export function PortalAcessoContato({
   }
 
   const msgConvite = mensagemDoAcesso({ contatoNome, link: linkPortal, email, senha: senhaProvisoria });
-  const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Acesso ao Portal do Cliente")}&body=${encodeURIComponent(msgConvite)}`;
   const wpp = whatsappInicial ? whatsappLink(whatsappInicial, msgConvite) : `https://wa.me/?text=${encodeURIComponent(msgConvite)}`;
 
   if (!aberto) {
@@ -125,8 +142,8 @@ export function PortalAcessoContato({
     <div className="mt-2 border border-primary-200 bg-primary-50/30 rounded-lg p-3 space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-xs font-bold text-primary-700 flex items-center gap-1.5">
+          {/* PC-23: a situação (Acesso ativo / Aguardando 1º acesso) fica só no selo do contato, por fora: aqui ela contradizia */}
           <KeyRound className="w-3.5 h-3.5" /> Acesso ao portal
-          {temAcesso && <span className="text-[10px] bg-success-50 text-success-700 px-1.5 py-0.5 rounded">Acesso ativo</span>}
         </p>
         <button type="button" onClick={() => setAberto(false)} className="text-xs text-ink-muted hover:text-ink min-h-[44px] min-w-[44px] -my-3 px-2" data-fechar-acesso>Fechar</button>
       </div>
@@ -183,7 +200,7 @@ export function PortalAcessoContato({
         {temAcesso && (
           <>
             <Button type="button" variant="secondary" loading={salvando && acao === "gerar"} onClick={gerarNova} className="text-xs h-8" data-gerar-senha><RefreshCw className="w-3.5 h-3.5" /> Gerar nova senha provisória</Button>
-            <a href={mailto} className="inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700" data-convite-email><Mail className="w-3.5 h-3.5" /> Convite e-mail</a>
+            <Button type="button" variant="secondary" loading={salvando && acao === "convite"} onClick={enviarConvite} className="text-xs h-8" data-convite-email><Mail className="w-3.5 h-3.5" /> Enviar convite por e-mail</Button>
             <a href={wpp} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs font-medium text-success-700 hover:text-success-800" data-convite-whatsapp><MessageCircle className="w-3.5 h-3.5" /> Convite WhatsApp</a>
             <button type="button" onClick={revogar} className="inline-flex items-center gap-1 text-xs font-medium text-atrasado hover:text-atrasado-texto ml-auto"><ShieldOff className="w-3.5 h-3.5" /> Revogar acesso</button>
           </>

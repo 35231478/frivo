@@ -1,7 +1,10 @@
 /**
- * D8 (App pronto pra janeiro 2) — o cartão ÚNICO do Meu dia nos primeiros dias: "Instale o app e ative as
- * notificações". Com aviso OBRIGATÓRIO pela empresa (notificações definidas pela gestão), o mesmo cartão fica FIXO:
- * "Ative as notificações: exigido pela empresa" — até estar feito (não dá para dispensar; nunca trava o trabalho).
+ * D8 (App pronto pra janeiro 2) — o passo que falta neste aparelho para instalar o app e receber as notificações.
+ *
+ * P-02 (varredura g1-30): o cartão "Primeiros dias" saiu do Meu dia (repetia os passos do primeiro acesso). Instalar
+ * e ativar as notificações ficam no primeiro acesso (lib/tecnico/primeiro-acesso) e esta regra serve hoje a Perfil ›
+ * Avisos (components/tecnico/primeiros-dias › PorqueDosAvisos), que a chama sem a janela dos primeiros dias
+ * (`exigido: true`, `guardado: null`). A janela e o "Agora não" abaixo ficam como estavam, sem uso na tela.
  * Regra pura (o aparelho decide; nada vai ao servidor):
  *  - só nos primeiros DIAS_PRIMEIROS dias de uso NESTE aparelho (contados do primeiro Meu dia aberto nele);
  *  - some quando está feito (instalado na tela de início E com as notificações ativas) ou quando o técnico dispensa;

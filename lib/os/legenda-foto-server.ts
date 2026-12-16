@@ -16,6 +16,7 @@ import { podeMexerNoApp } from "@/lib/execucao/autoria";
 import { MSG_SO_QUEM_LANCOU } from "@/lib/tecnico/autoria";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
+import { DO_APP } from "@/lib/colaborador/app";
 import {
   LEGENDA_ANEXO_SEM, MSG_LEGENDA, MSG_SEM_LEGENDA_SISTEMA, legendaDoSistema, limparLegenda, motivoSemEditarLegenda, type OrigemFoto,
 } from "@/lib/os/galeria";
@@ -60,7 +61,8 @@ async function acharFoto(empresaId: string, osId: string, p: PedidoLegenda): Pro
     const sistema = legendaDoSistema({ origem: "EXECUCAO", momento: f.momento ?? null, item: f.item?.texto ?? null });
     return {
       atividadeId: f.atividadeId, legendaAtual: f.legenda ?? sistema ?? "Foto do atendimento", legendaSistema: sistema, gravada: f.legenda,
-      atualizar: (legenda) => prisma.fotoAtendimento.update({ where: { id: f.id }, data: { legenda } }),
+      // Só o id de volta: sem select, o Prisma devolve a linha inteira, com a foto (fotos fora do banco, parte b)
+      atualizar: (legenda) => prisma.fotoAtendimento.update({ where: { id: f.id }, data: { legenda }, select: { id: true } }),
     };
   }
   if (p.origem === "ADICIONAL") {
@@ -72,7 +74,7 @@ async function acharFoto(empresaId: string, osId: string, p: PedidoLegenda): Pro
     const sistema = legendaDoSistema({ origem: "ADICIONAL", servico: f.servico.descricao });
     return {
       atividadeId: f.servico.atividadeId, legendaAtual: f.legenda ?? sistema ?? "", legendaSistema: sistema, gravada: f.legenda,
-      atualizar: (legenda) => prisma.servicoAdicionalFoto.update({ where: { id: f.id }, data: { legenda } }),
+      atualizar: (legenda) => prisma.servicoAdicionalFoto.update({ where: { id: f.id }, data: { legenda }, select: { id: true } }),
     };
   }
   const a = await prisma.osAnexo.findFirst({
@@ -81,7 +83,7 @@ async function acharFoto(empresaId: string, osId: string, p: PedidoLegenda): Pro
   });
   return a && {
     atividadeId: a.atividadeId, legendaAtual: a.legenda ?? LEGENDA_ANEXO_SEM, legendaSistema: null, gravada: a.legenda, criadoPorId: a.criadoPorId,
-    atualizar: (legenda) => prisma.osAnexo.update({ where: { id: a.id }, data: { legenda } }),
+    atualizar: (legenda) => prisma.osAnexo.update({ where: { id: a.id }, data: { legenda }, select: { id: true } }),
   };
 }
 
@@ -107,7 +109,7 @@ async function conferir(ator: Ator & { podeEditarOs: boolean }, osId: string, p:
 
 const registrar = (ator: Ator, osId: string, acao: string, detalhes: string) =>
   prisma.osHistorico.create({
-    data: { ordemServicoId: osId, usuarioId: ator.usuarioId, acao, detalhes: `${detalhes}${ator.escopo.restrito ? " (app do técnico)" : ""}` },
+    data: { ordemServicoId: osId, usuarioId: ator.usuarioId, acao, detalhes: `${detalhes}${ator.escopo.restrito ? ` ${DO_APP}` : ""}` },
   });
 
 export async function editarLegendaFoto(ator: Ator & { podeEditarOs: boolean }, osId: string, p: PedidoLegenda): Promise<Resultado> {

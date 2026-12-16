@@ -1,0 +1,115 @@
+"use client";
+
+import { useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { Check, FileSpreadsheet, Search } from "lucide-react";
+import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
+import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
+import { CARDS_ORCAMENTOS } from "@/components/orcamento/orcamentos-periodo";
+import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
+import { escreverLista, lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
+import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
+import { cn } from "@/lib/utils";
+
+type Opcao = { value: string; label: string };
+
+/** Um filtro de várias escolhas (os chips do Field, op04): Situações, Moeda, Cliente, Marcadores, Contratante, Criado por */
+export interface ChipDef { param: ParamChip; rotulo: string; opcoes: Opcao[]; busca?: boolean; /** O que dizer quando ainda não há opção */ vazio?: string }
+
+/** Os parâmetros que não são do painel: o cartão de funil, o atalho Aguardando pedido e os links do sino e das pendências */
+const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade"];
+
+const semAcento = (t: string) => t.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
+
+/** As opções de um filtro de várias escolhas, no painel Filtros: marcar e desmarcar valem na hora */
+function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: string[]; aoMudar: (v: string[]) => void }) {
+  const [filtro, setFiltro] = useState("");
+  const opcoes = useMemo(() => {
+    const t = semAcento(filtro.trim());
+    return t ? def.opcoes.filter((o) => semAcento(o.label).includes(t)) : def.opcoes;
+  }, [def.opcoes, filtro]);
+  const alternar = (v: string) => aoMudar(escolhidos.includes(v) ? escolhidos.filter((x) => x !== v) : [...escolhidos, v]);
+  return (
+    <div className="space-y-1" data-lista-chip={def.param}>
+      {def.busca && def.opcoes.length > 6 && (
+        <label className="flex items-center gap-2 h-8 px-2 rounded-md border border-surface-border bg-white">
+          <Search className="w-4 h-4 text-ink-muted" aria-hidden />
+          <input type="search" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Pesquisar…"
+            aria-label={`Pesquisar ${def.rotulo.toLowerCase()}`} className="w-full text-sm outline-none bg-transparent" />
+        </label>
+      )}
+      <div role="listbox" aria-multiselectable="true" aria-label={def.rotulo} className="max-h-48 overflow-y-auto">
+        {opcoes.map((o) => {
+          const marcado = escolhidos.includes(o.value);
+          return (
+            <button key={o.value} type="button" role="option" aria-selected={marcado} onClick={() => alternar(o.value)} data-opcao-chip={o.value}
+              className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left text-ink hover:bg-surface-alt">
+              <span className={cn("w-4 h-4 rounded border flex items-center justify-center shrink-0", marcado ? "bg-primary-500 border-primary-500 text-white" : "border-surface-border")}>
+                {marcado && <Check className="w-3 h-3" aria-hidden />}
+              </span>
+              <span className="truncate">{o.label}</span>
+            </button>
+          );
+        })}
+        {!opcoes.length && <p className="px-2 py-2 text-sm text-ink-muted" data-chip-vazio>{filtro.trim() ? `Nada com “${filtro}”.` : def.vazio ?? "Nada para escolher."}</p>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, busca, Filtros (os seis filtros do
+ * Field, Tipo e Cancelados), Mais ações (Exportar para o Excel) e Novo orçamento. Logo abaixo, as etiquetas dos
+ * filtros aplicados, os atalhos inclusive (cartão do funil, Aguardando pedido, links do sino e das pendências).
+ * O período e os contadores do funil ficam na faixa da tabela (FaixaOrcamentos).
+ */
+export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, diasVencendo = null }: {
+  total: number; podeCriar: boolean; chips: ChipDef[]; tipos: Opcao[];
+  /** O ⓘ ao lado do título (Dica) */
+  ajuda?: ReactNode;
+  /** ?validade=vencendo (painel de pendências): o prazo do aviso da empresa; null = sem o filtro */
+  diasVencendo?: number | null;
+}) {
+  const sp = useSearchParams();
+  const { navegar, pendente } = useListaUrl();
+  const exportar = `/api/orcamentos/exportar${sp.toString() ? `?${sp.toString()}` : ""}`;
+
+  const filtros: FiltroDef[] = [
+    ...chips.map((c): FiltroDef => ({
+      id: c.param, label: c.rotulo, params: [c.param], largo: true,
+      etiqueta: () => {
+        const nomes = lerLista(sp.get(c.param)).map((v) => c.opcoes.find((o) => o.value === v)?.label ?? v);
+        return `${c.rotulo}: ${nomes.length === 1 ? nomes[0] : `${nomes.length} escolhidos`}`;
+      },
+      render: () => <ListaMarcar def={c} escolhidos={lerLista(sp.get(c.param))} aoMudar={(v) => navegar({ [c.param]: escreverLista(v) })} />,
+    })),
+    { id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => `Tipo: ${tipos.find((t) => t.value === sp.get("tipo"))?.label ?? sp.get("tipo")}`,
+      render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> },
+    { id: "inativos", label: "Cancelados", params: ["inativos"], etiqueta: () => "Com os cancelados", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
+  ];
+
+  const card = sp.get("card") ?? "";
+  const extras: EtiquetaFiltro[] = [
+    ...(card ? [{ id: "card", texto: CARDS_ORCAMENTOS.find((c) => c.key === card)?.rotulo ?? card, remover: () => navegar({ card: null }) }] : []),
+    ...(sp.get("pedido") === FILTRO_AGUARDANDO_PEDIDO ? [{ id: "pedido", texto: "Aguardando pedido", remover: () => navegar({ pedido: null }) }] : []),
+    ...(sp.get("resposta") === "nova" ? [{ id: "resposta", texto: "Respostas novas do cliente", remover: () => navegar({ resposta: null }) }] : []),
+    ...(sp.get("validade") === FILTRO_VENCENDO ? [{ id: "vencendo", texto: diasVencendo != null ? `Vencem em até ${diasVencendo} dias` : "Vencendo", remover: () => navegar({ validade: null }) }] : []),
+  ];
+  // "Limpar filtros" tira os filtros e os atalhos; a busca e o período ficam
+  const limpar = () => navegar(Object.fromEntries([...filtros.flatMap((f) => f.params), ...PARAMS_ATALHOS].map((k) => [k, null])));
+
+  return (
+    <div className="space-y-2" data-topo-orcamentos>
+      <CabecalhoLista
+        titulo="Orçamentos" ajuda={ajuda} total={total} carregando={pendente}
+        busca={<BuscaUrl lista="orcamentos" placeholder="Pesquisar orçamentos" rotulo="Pesquisar orçamentos" />}
+        filtros={<BotaoFiltros tela="orcamentos" filtros={filtros} navegar={navegar} paramsExtras={PARAMS_ATALHOS} />}
+        maisAcoes={<MaisAcoes acoes={[{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: exportar, download: true, dados: { "data-exportar-orcamentos": "" } }]} />}
+        novo={podeCriar ? <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo" dados={{ "data-novo-orcamento": "" }} /> : null}
+      />
+      <FiltrosAplicados filtros={filtros} navegar={navegar} extras={extras} onLimpar={limpar} />
+    </div>
+  );
+}

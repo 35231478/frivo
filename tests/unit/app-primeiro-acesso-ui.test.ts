@@ -4,7 +4,7 @@
  *  - o guia abre no Meu dia só com o que falta (obrigatórios primeiro), sem a barra de baixo, com as saídas das travas;
  *  - NÃO INTERROMPE: com atividade em andamento ele não abre; fora do Meu dia também não;
  *  - "Está tudo certo", "Avisar o escritório" (a mensagem vai no chat, pela fila sem OS) e a ciência da LGPD viram
- *    gravações da fila; "Agora não" tira o recomendado (e vale para o cartão dos primeiros dias);
+ *    gravações da fila; "Agora não" tira o recomendado (P-02: o cartão dos primeiros dias saiu do Meu dia);
  *  - o Perfil mostra a linha com o que falta e a tela com a situação de cada item; tocar abre o passo;
  *  - empresa com o guia desligado: nem guia nem linha no Perfil; Pix só para quem tem comissão ou reembolso.
  * Dados fictícios.
@@ -143,12 +143,12 @@ describe("A13 — o guia no Meu dia", () => {
     await clicar($("[data-agora-nao]"));
     await ate(() => !$("[data-guia-primeiro-acesso]") && !!$("[data-nav='dia']"), "o Meu dia de volta");
 
-    // o aparelho guardou; o "Agora não" da instalação vale também para o cartão dos primeiros dias
+    // o aparelho guardou; P-02: o cartão dos primeiros dias saiu do Meu dia e o "Agora não" não grava mais nada para ele
     const banco = await BancoTecnico.abrir("uT");
     const g = await banco.ler<any>(CHAVE_PRIMEIRO_ACESSO);
     expect(g.dispensados.sort()).toEqual(["foto", "instalar"]);
     expect(g.lgpdVersao).toBe(versaoLgpd(textoLgpd(entrada)));
-    expect((await banco.ler<any>(CHAVE_PRIMEIROS_DIAS))?.dispensado).toBe(true);
+    expect(await banco.ler<any>(CHAVE_PRIMEIROS_DIAS)).toBeNull();
     banco.fechar();
   });
 

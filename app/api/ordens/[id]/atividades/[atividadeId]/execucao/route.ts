@@ -4,6 +4,7 @@ import { carregarExecucao } from "@/lib/execucao/dados";
 import { prisma } from "@/lib/prisma";
 import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -20,5 +21,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 403 });
   const execucao = await carregarExecucao(guard.session.user!.empresaId, id, atividadeId);
   if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
-  return NextResponse.json(execucao);
+  // GER-05: o selo "Garantia vencendo" da OS nos dias de aviso da empresa
+  const { garantiaEquipamento } = await prazosAvisoDaEmpresa(guard.session.user!.empresaId);
+  return NextResponse.json({ ...execucao, avisoGarantiaDias: garantiaEquipamento });
 }

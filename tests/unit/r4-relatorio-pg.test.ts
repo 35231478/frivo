@@ -237,7 +237,7 @@ describe.skipIf(!URL_PG)("R4: conteúdo do relatório da atividade (PostgreSQL r
     expect((await prisma.atividadeOs.findUnique({ where: { id: "b1" } })).acompanhanteNome).toBeNull();
   });
 
-  it("texto do técnico corrigido no Conferir e enviar: o original fica guardado, o relatório usa a correção", async () => {
+  it("texto do técnico corrigido no Revisar e enviar: o original fica guardado, o relatório usa a correção", async () => {
     logar("e1", com("ordens", "visualizar"));
     expect((await conteudo("PUT", "os1", "a1", { relatorioTexto: "Outro texto." })).status).toBe(403);
 

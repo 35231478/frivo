@@ -3,7 +3,7 @@
  * tela; a página não volta; só o guardado HOJE (Brasília) volta; o guardado torto nunca quebra a lista.
  */
 import { describe, expect, it } from "vitest";
-import { abriuLimpa, chaveFiltrosLembrados, filtroDeHoje, lembrado, paraLembrar } from "@/lib/listagem/filtros-lembrados";
+import { abriuLimpa, chaveFiltrosLembrados, comNavegacao, filtroDeHoje, lembrado, paraLembrar } from "@/lib/listagem/filtros-lembrados";
 
 const HOJE = "2026-11-27";
 
@@ -29,5 +29,10 @@ describe("filtros lembrados", () => {
     expect(abriuLimpa("")).toBe(true);
     expect(abriuLimpa("periodo=todos")).toBe(false);
     expect(abriuLimpa("pagina=1")).toBe(false);
+  });
+  it("`voltar` (de onde a pessoa veio) é navegação em toda tela: não se guarda, não impede o lembrado e continua na URL", () => {
+    expect(paraLembrar("periodo=todos&voltar=relatorios")).toBe("periodo=todos");
+    expect(abriuLimpa("voltar=relatorios")).toBe(true);
+    expect(comNavegacao("periodo=mes&clienteId=c1", "voltar=relatorios", [])).toBe("periodo=mes&clienteId=c1&voltar=relatorios");
   });
 });

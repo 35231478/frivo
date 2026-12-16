@@ -14,7 +14,7 @@ Código 🟢 — sem mudança de schema.
   Clima Ltda`.
   - Decisão: **não** existe "todo token curto em CAPS é sigla". Isso transformaria nomes curtos
     (Ana, Ivo) em sigla; quem precisa de uma sigla nova a acrescenta em `SIGLAS`. Assim `ANA SOUZA`
-    e `ANA souza` viram `Ana Souza`, e `VRF`/`ME`/`S/A` seguem preservados.
+    vira `Ana Souza`, e `VRF`/`ME`/`S/A` seguem preservados (texto misto: ver 08/12 abaixo).
 - **E-mail** → minúsculo + trim.
 - **Cidade / endereço** (logradouro, bairro, complemento) → "Nome Próprio".
 - **Texto livre** (observações, descrições) → só apara espaços; **não muda o casing** e **preserva
@@ -36,17 +36,27 @@ Código 🟢 — sem mudança de schema.
   não passa pelo schema do registro) e o **lead do site** (`lib/leads/criar-lead-site.ts`). Pega
   tudo, venha de onde vier.
 
-## Limpeza dos dados antigos (uma vez) — `lib/texto/limpeza.ts`
+## 08/12 (anotação do Edione): corrige na hora, conserta e não reescreve
 
-Percorre os registros que já existem (clientes + endereços/unidades, colaboradores, fornecedores,
-contatos, equipes e o nome dos usuários) e aplica a MESMA função. Dois modos:
-
-- **Prévia** (`GET /api/configuracoes/padronizacao`): só LISTA o que mudaria (de → para), sem gravar.
-- **Aplicar** (`POST`): grava só os campos que mudam, um update por registro; loga o resumo.
-
-Multiempresa (sempre filtra por `empresaId`, nunca cruza), idempotente e com confirmação na tela.
-Fica em **Configurações › Conta › Manutenção de dados › Padronização de digitação** (quem gerencia
-as Configurações). O e-mail do usuário (identidade de login) não é mexido na limpeza.
+- **Saiu** a limpeza dos dados antigos (o cartão "Padronização de digitação", a rota
+  `/api/configuracoes/padronizacao` e `lib/texto/limpeza.ts`). Dado já gravado não muda.
+- **A regra do nome passou a ser a do endereço** (QA-29: "Júlia Compras QA" virava "Júlia Compras Qa"):
+  só o texto TODO em maiúsculas ou TODO em minúsculas é consertado. No texto misto, sigla curta em
+  maiúsculas ("QA", "ABC") e caixa mista de verdade ("McDonald", "iPhone") ficam como foram digitadas;
+  palavra comum em CAPS ("GERENTE de COMPRAS"), conector em CAPS ("Ana DE Souza") e caixa embaralhada
+  ("jOãO dOs SaNtOs") são consertados. Por isso `ANA souza` agora fica `ANA Souza` (antes, `Ana Souza`).
+- Siglas novas: TR, QR, QA, HVAC, CFTV, ABNT; palavra sem vogal é sigla ("LG", "JM"), número romano
+  fica em maiúsculas ("João Paulo II"), tratamento abreviado tem forma fixa ("Dr.", "Sra."), gás
+  refrigerante vai em maiúsculas ("r-410a" → "R-410A") e qualquer outra palavra com número fica como veio.
+  Acento faltando não é corrigido (erraria nome próprio).
+- **A empresa desliga** em Configurações › Preferências › Regras de cadastro ("Corrigir maiúsculas e
+  minúsculas ao digitar", coluna `configuracoes.corrigir_digitacao`, ligada de fábrica). Desligada,
+  nome, cidade e endereço só aparam espaços — no navegador (o layout do painel registra o leitor,
+  `components/providers/correcao-digitacao.tsx`) e no servidor (as rotas que gravam validam dentro de
+  `comCorrecaoDaEmpresa`, `lib/texto/correcao-server.ts`, que guarda a regra da empresa na requisição).
+- Campos que passaram a corrigir ao sair: nome de produto e de serviço, marca e ambiente/setor do
+  equipamento (o modelo fica como está na etiqueta), razão social, nome fantasia, complemento, bairro,
+  cidade e titular da conta nos dados da empresa, complemento do colaborador e contato de compras.
 
 ## Fora (de propósito)
 

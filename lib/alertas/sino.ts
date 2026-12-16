@@ -63,6 +63,9 @@ export interface EscopoDoSino {
   /** A conferência dos materiais (a fila, lib/materiais/conferencia-server): quem confere (OS › Conferir materiais),
    * nunca o técnico; só no painel */
   conferenciaMateriais: boolean;
+  /** Ficha da OS, parte 5b: a fila A faturar (lib/os/a-faturar) — quem fatura (Financeiro › Medições e faturamento);
+   * no painel e na lista do sino, fora do número vermelho */
+  osAFaturar: boolean;
   /** A34: as ocorrências abertas que estão com a pessoa (quem trata algum tipo), se a regra do tipo avisa no sino */
   ocorrencias: boolean;
   /** NF chegou num pedido que a própria pessoa fez: sempre (é dela) */
@@ -80,6 +83,12 @@ export interface EscopoDoSino {
   /** Licitações, fase 1: documento da empresa (certidão, alvará…) vencendo e vencido — quem vê Documentos da empresa;
    * só no painel, e só com o módulo ligado */
   documentosEmpresa: boolean;
+  /** Licitações, fase 1 (PR C): data crítica que passou sem concluir e a que chega em até 3 dias (e a sessão) — quem
+   * vê Licitações; entra no número, e só com o módulo ligado. O documento que vence antes da sessão também pede ver
+   * Documentos da empresa (os dois módulos ligados); só no painel */
+  licitacoes: boolean;
+  /** Licitações, PR C: o documento da empresa que vence antes da sessão — quem vê Licitações E Documentos da empresa */
+  licitacoesDocumentos: boolean;
   /** Atendimento WhatsApp (PR 5): conversa sem resposta e sem OS além do tempo da empresa — quem atende ou vê todas
    * (cada um conta só as conversas que vê na tela de Atendimento); entra no número */
   whatsapp: boolean;
@@ -92,6 +101,15 @@ export interface EscopoDoSino {
   /** Pedido da sessão App: o "Cheguei" que não avisou o cliente por algo que o escritório resolve (lib/os/aviso-chegada) —
    * quem vê OS, nunca o técnico; só no painel */
   avisosChegada: boolean;
+  /** Boletos A5: certificado da integração bancária vencendo ou vencido — quem configura o banco (Configurações ›
+   * gerenciar) e quem emite boleto (Financeiro › Contas a receber); só no painel */
+  certificadoBanco: boolean;
+  /** Anotação do Edione: equipamento com dado alterado em campo pelo técnico, a conferir — quem confere o cadastro
+   * (Equipamentos › Editar, a mesma de Conferir cadastro), nunca o técnico; só no painel */
+  cadastrosAConferir: boolean;
+  /** Retorno programado: a manutenção combinada chegando (dias de aviso da empresa) — quem cuida dos retornos
+   * (Retorno › gerenciar), nunca o técnico; só no painel */
+  retornos: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -124,6 +142,7 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     pedidosCliente: daEmpresa && verOrdens,
     materiaisConferir: daEmpresa && p("ordens", "editar"),
     conferenciaMateriais: daEmpresa && p("ordens", "conferirMateriais"),
+    osAFaturar: daEmpresa && p("financeiro", "medicoes"),
     ocorrencias: daEmpresa && (["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] as const).some((a) => p("ocorrencias", a)),
     nfDosMeusPedidos: true,
     semNotificacoes: daEmpresa && p("equipes", "visualizar"),
@@ -132,9 +151,14 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     custoObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto"),
     arts: daEmpresa && p("clientes", "visualizar"),
     documentosEmpresa: daEmpresa && p("documentosEmpresa", "visualizar"),
+    licitacoes: daEmpresa && p("licitacao", "visualizar"),
+    licitacoesDocumentos: daEmpresa && p("licitacao", "visualizar") && p("documentosEmpresa", "visualizar"),
     whatsapp: daEmpresa && (p("atendimento", "atender") || p("atendimento", "verTodas")),
     orcamentosAFazer: daEmpresa && p("orcamentos", "criar"),
     relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),
     avisosChegada: daEmpresa && verOrdens,
+    certificadoBanco: daEmpresa && (p("configuracoes", "gerenciar") || p("financeiro", "contasReceber")),
+    cadastrosAConferir: daEmpresa && role !== "TECNICO" && p("equipamentos", "editar"),
+    retornos: daEmpresa && role !== "TECNICO" && p("retornos", "gerenciar"),
   };
 }

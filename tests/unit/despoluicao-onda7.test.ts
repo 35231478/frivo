@@ -38,8 +38,8 @@ describe("glossário nos rótulos", () => {
   it("botão principal de criar é 'Novo/Nova <entidade>'; o diálogo de edição salva com 'Salvar'", () => {
     for (const f of ["components/forms/contatos-manager.tsx", "components/forms/unidades-manager.tsx", "components/forms/contatos-local.tsx", "components/forms/unidades-local.tsx"]) {
       const src = ler(f);
-      expect(src, f).toMatch(/Nov[oa] (contato|endereço)/);
-      expect(src, f).not.toMatch(/Adicionar (contato|endereço)/);
+      expect(src, f).toMatch(/Nov[oa] (contato|local)/);
+      expect(src, f).not.toMatch(/Adicionar (contato|local|endereço)/);
       expect(src, f).not.toMatch(/"Adicionar" : "Salvar"/);
     }
     for (const f of ["components/cadastros/cadastro-padrao.tsx", "components/os/os-orcamento.tsx"]) expect(ler(f), f).not.toMatch(/\? "Salvar" : "Adicionar"|"Adicionar" : "Salvar"/);
@@ -57,7 +57,8 @@ describe("glossário nos rótulos", () => {
     expect(ler("lib/os/central.ts")).toContain('A_RECEBER: "Em aberto"');
   });
   it("Alterar → Editar nos rótulos de ação; senha e status com verbo próprio", () => {
-    expect(ler("lib/financeiro/acoes-lote.ts")).toContain('rotulo: "Editar vencimento"');
+    // O lote do financeiro segue os nomes do Conta Azul (receber PR 7, pagar P7: regra do Edione para pergunta nova)
+    expect(ler("lib/financeiro/acoes-lote.ts")).toContain('rotulo: "Alterar vencimento e/ou previsão"');
     expect(ler("app/(dashboard)/ordens/nova/page.tsx")).toContain('"Editar equipamentos"');
     const sobras = UI.flatMap((f) => [...semComentarios(ler(f)).matchAll(/"Alterar [^"]*"|>Alterar [^<]*</g)].map((m) => `${f}: ${m[0]}`));
     expect(sobras).toEqual([]);
@@ -68,8 +69,13 @@ describe("shell", () => {
   it("chip de ícone do cabeçalho neutro em todo o app", () => {
     const coloridos = UI.flatMap((f) => [...ler(f).matchAll(/className="p-2(?:\.5)? (?:bg-primary-50|bg-acento-claro) rounded-(?:lg|card)[^"]*"><\w+ className="[^"]*"/g)].map(() => f));
     expect(coloridos).toEqual([]);
+    // Cabeçalho sem cor: ou o chip neutro antigo ou o cabeçalho padrão das listas (CabecalhoLista, estilo Field,
+    // 12-13/12), que não tem chip. Cada lista padronizada sai de um grupo e entra no outro, então a soma não cai;
+    // o piso confirma que os dois padrões ainda são achados.
     const neutros = UI.filter((f) => /className="p-2(?:\.5)? bg-surface-alt rounded-(?:lg|card)[^"]*"><\w+ className="[^"]*text-ink-muted[^"]*"/.test(ler(f)));
-    expect(neutros.length).toBeGreaterThanOrEqual(25);
+    const padrao = UI.filter((f) => /<CabecalhoLista\b/.test(semComentarios(ler(f))));
+    expect(padrao.length).toBeGreaterThanOrEqual(20);
+    expect(new Set([...neutros, ...padrao]).size).toBeGreaterThanOrEqual(45);
   });
   it("painel sem saudação (anotação do Edione, 07/12); rótulos do shell em caixa de frase", () => {
     const dash = ler("app/(dashboard)/dashboard/page.tsx");

@@ -3,6 +3,8 @@ import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-serve
 import { atorDaSessao, carregarContexto } from "@/lib/execucao/contexto";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { MSG_CADASTRO_DESLIGADO } from "@/lib/tecnico/cadastro-equipamento";
+import { MSG_CADASTRO_SEM_PERMISSAO, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
+import type { Permissoes } from "@/lib/permissoes";
 import { carregarRegrasTipo } from "@/lib/execucao/tipo-sugestao-server";
 import { MSG_FOTO_TIPO_DESLIGADA } from "@/lib/tecnico/tipo-sugestao";
 import { ErroOcr } from "@/lib/ocr-ia";
@@ -28,6 +30,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   const ctx = await carregarContexto(atorDaSessao(guard.session), atividadeId);
   if (!ctx.ok) return ctx.resposta;
   if (!(await carregarConfigApp(ctx.empresaId)).cadastrarEquipamento) return NextResponse.json({ erro: MSG_CADASTRO_DESLIGADO, fallback: true }, { status: 403 });
+  // P-05: o cadastro em campo é de quem tem "Equipamentos › Criar"
+  if (!permissaoEquipamento(guard.session.user.permissoes as Permissoes, guard.session.user.role).criar) return NextResponse.json({ erro: MSG_CADASTRO_SEM_PERMISSAO, fallback: true }, { status: 403 });
   const regras = await carregarRegrasTipo(ctx.empresaId);
   if (!regras.ligado || !regras.fotoDoAparelho) return NextResponse.json({ erro: MSG_FOTO_TIPO_DESLIGADA, fallback: true }, { status: 403 });
 

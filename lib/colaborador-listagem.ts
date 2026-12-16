@@ -31,7 +31,8 @@ const AVISOS: AvisoColaborador[] = ["sem_equipe", "ausente", "doc_vencido", "doc
 
 export interface FiltrosColaboradores {
   q: string;
-  status: "ativo" | "inativo" | "todos";
+  /** "inativo" = inativados sem demissão; "demitido" = com data de demissão (Demitir, como no Field) */
+  status: "ativo" | "inativo" | "demitido" | "todos";
   funcoes: string[];
   cargo: string;
   equipe: string;
@@ -49,7 +50,7 @@ export function lerFiltrosColaboradores(sp: ParamsUrl): FiltrosColaboradores {
   return {
     q: um(sp.q).trim().slice(0, 80) || um(sp.busca).trim().slice(0, 80), // "?busca=" era o parâmetro da lista anterior
     // Padrão: só ativos. Link antigo "?inativos=1" continua mostrando todos
-    status: status === "inativo" || status === "todos" ? status : um(sp.inativos) === "1" ? "todos" : "ativo",
+    status: status === "inativo" || status === "demitido" || status === "todos" ? status : um(sp.inativos) === "1" ? "todos" : "ativo",
     funcoes: um(sp.funcoes).split(",").filter((t) => t in LABELS_FUNCAO),
     cargo: um(sp.cargo),
     equipe: um(sp.equipe),
@@ -105,11 +106,18 @@ function whereBusca(q: string): Prisma.TecnicoWhereInput | null {
   };
 }
 
+/** O filtro de situação: o demitido não aparece entre os inativos (tem filtro próprio, como no Field) */
+export const WHERE_STATUS_COLABORADOR: Record<Exclude<FiltrosColaboradores["status"], "todos">, Prisma.TecnicoWhereInput> = {
+  ativo: { ativo: true },
+  inativo: { ativo: false, dataDemissao: null },
+  demitido: { dataDemissao: { not: null } },
+};
+
 export function montarWhereColaboradores(
   empresaId: string, f: FiltrosColaboradores, ignorar: Partial<Record<"status" | "aviso", boolean>> = {}, semNotificacao: readonly string[] = [],
 ): Prisma.TecnicoWhereInput {
   const and: Prisma.TecnicoWhereInput[] = [{ empresaId }];
-  if (!ignorar.status && f.status !== "todos") and.push({ ativo: f.status === "ativo" });
+  if (!ignorar.status && f.status !== "todos") and.push(WHERE_STATUS_COLABORADOR[f.status]);
   if (f.funcoes.length) and.push({ tipo: { in: f.funcoes as any } });
   if (f.cargo) and.push({ cargoId: f.cargo });
   if (f.equipe) and.push({ OR: [{ equipesMembro: { some: { id: f.equipe } } }, { equipesLideradas: { some: { id: f.equipe } } }] });

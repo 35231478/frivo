@@ -92,7 +92,8 @@ const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (url.startsWith("/api/tecnico/atividades/")) return json(ajustarRetrato(retrato(decodeURIComponent(url.split("/").pop()!))));
   if (url === "/api/tecnico/sync") {
     const { operacoes } = JSON.parse(String(init!.body));
-    enviadas.push(...operacoes);
+    // a 1ª abertura da atividade vai como "visualizada" (parte 14; teste próprio abaixo): fora das contas destes testes
+    enviadas.push(...operacoes.filter((o: any) => o.tipo !== "visualizada"));
     return json({ resultados: operacoes.map((o: any) => ({ id: o.id, ok: true, status: 200, dados: {} })) });
   }
   return json({}, 404);
@@ -163,7 +164,8 @@ async function foto(input: Element | null) {
   });
   await esperar();
 }
-const fila = () => banco.fila();
+// sem a "visualizada" da 1ª abertura (parte 14: o teste dela lê banco.fila() direto)
+const fila = async () => (await banco.fila()).filter((o) => o.tipo !== "visualizada");
 const situacao = () => $("[data-sync]")?.getAttribute("data-sync");
 
 async function abrirOs(atividadeId = "aA", equipamentoId?: string, config?: any) {
@@ -539,6 +541,28 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     expect(aplicarPrivacidade(c, { exibirDadosCliente: false, exibirContatosCliente: true }))
       .toEqual({ ...c, cliente: "", unidade: null, endereco: "", rota: null });
     expect(aplicarPrivacidade(c, { exibirDadosCliente: true, exibirContatosCliente: false })).toEqual({ ...c, telefone: null });
+  });
+});
+
+describe("Visualizado em (parte 14): a 1ª abertura da atividade vai na fila", () => {
+  it("abrir a OS sem sinal grava UMA 'visualizada' (com a hora do toque); reabrir não grava outra; não inicia a atividade; o sinal volta e sobe", async () => {
+    await motor.baixarRetrato("aA");
+    online = false;
+    await abrirOs("aA");
+    for (let i = 0; i < 40 && !(await banco.fila()).length; i++) await esperar(1);
+    const fila1 = await banco.fila();
+    expect(fila1.map((o) => [o.tipo, o.atividadeId, o.estado])).toEqual([["visualizada", "aA", "pendente"]]);
+    expect(typeof (fila1[0] as any).em).toBe("string"); // a hora do toque, para o servidor
+    act(() => root.unmount()); caixa.remove();
+    await abrirOs("aA");
+    expect((await banco.fila()).filter((o) => o.tipo === "visualizada")).toHaveLength(1);
+    expect($("[data-vista]")).not.toBeNull();
+    // o sinal volta: a "visualizada" sobe ao servidor
+    online = true;
+    await motor.sincronizar(true);
+    const enviouVisualizada = () => fetchFalso.mock.calls.some(([u, init]: any[]) => u === "/api/tecnico/sync" && String(init?.body).includes('"visualizada"'));
+    for (let i = 0; i < 40 && !enviouVisualizada(); i++) await esperar(1);
+    expect(enviouVisualizada()).toBe(true);
   });
 });
 

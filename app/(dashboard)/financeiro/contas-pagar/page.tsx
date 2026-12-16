@@ -3,12 +3,17 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
-import { CAMPO_CARD_PAGAR, CARDS_PERIODO_PAGAR, condCardPeriodoPagar, condPeriodoVencimento, whereListaPagar } from "@/lib/listas/filtros";
-import { lerPeriodo, periodoTela } from "@/lib/periodo";
+import { CAMPO_CARD_PAGAR, CARDS_PERIODO_PAGAR, condCardPeriodoPagar, condPeriodoVencimento } from "@/lib/listas/filtros";
+import { periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { ContasPagarView, type ResumoPagar } from "@/components/financeiro/contas-pagar-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
+import { contasDoFiltro } from "@/lib/listas/filtros";
+import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta } from "@/lib/financeiro/lista-pagar-server";
+import { abasContasPagar } from "@/lib/financeiro/abas-contas-pagar";
 
 export const metadata: Metadata = { title: "Contas a pagar" };
 
@@ -30,8 +35,10 @@ export default async function ContasPagarPage({
 
   // Período (padrão da casa) pelo VENCIMENTO: mês com ‹ ›, intervalo ou todo o período — na URL.
   // O filtro roda no BANCO e a lista é paginada (UX-4).
-  const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
-  const where = whereListaPagar(empresaId, sp, periodo, agora) as any;
+  // P8: o filtro e a ordem num lugar só (a mesma do Exportar e da Relação). A origem "Despesa de veículo" busca antes os
+  // ids das contas (o documento do veículo não tem FK na conta)
+  const filtro = await filtroListaPagar(empresaId, sp, agora);
+  const { periodo, where, ordem } = filtro;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
 
   // Cards do período: só o período (busca e filtros do painel mexem só na lista). Abertos pelo
@@ -52,30 +59,47 @@ export default async function ContasPagarPage({
   });
   const statusGravado = sp.status === "VENCIDO" || sp.status === "PENDENTE";
   if (statusGravado) await marcarVencidas();
-  const [, total, agFiltrado, agAberto, aggCards, categorias, fornecedores, centros] = await Promise.all([
+  const [, total, agFiltrado, agAberto, aggCards, categorias, fornecedores, centros, contaPadraoId, contasBancarias] = await Promise.all([
     statusGravado ? null : marcarVencidas(),
     prisma.contaPagar.count({ where }),
     prisma.contaPagar.aggregate({ where, _sum: { valorTotal: true } }),
     prisma.contaPagar.aggregate({ where: { AND: [where, { status: { in: ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] } }] }, _sum: { saldoRestante: true } }),
     Promise.all(CARDS_PERIODO_PAGAR.map(soma)),
     // Todas (ativas e inativas): cor/nome das contas que já usam uma categoria inativa não somem
-    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true }, orderBy: { nome: "asc" } }),
+    prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true }, orderBy: { nome: "asc" } }),
     prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
     prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
+    contaPadraoDaEmpresa(empresaId),
+    // A Conta da barra (P6): o cadastro de contas bancárias, as ativas primeiro (as inativas continuam filtráveis)
+    prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
   ]);
   const pagina = paginaValida(paginaPedida, porPagina, total);
-  const contas = total
+  // Ordem (P6: as colunas ordenáveis): a página na ordem da tela (lib/financeiro/lista-pagar-server)
+  const consulta = total ? await consultaNaOrdemPagar(filtro, janela(pagina, porPagina), agora) : null;
+  const doBanco = consulta
     ? await prisma.contaPagar.findMany({
-        where,
+        where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
         include: {
+          contaBancaria: { select: { nome: true } },
+          projeto: { select: { numero: true } },
           pedidoCompra: { select: { numero: true } }, notaCompra: { select: { id: true, numero: true } },
           centroCusto: { select: { id: true, nome: true, ativo: true } },
           fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
+          // Rateio (P3): as categorias da conta, com nome e cor, e os centros de cada linha
+          rateios: {
+            orderBy: [{ ordem: "asc" }, { id: "asc" }],
+            select: {
+              categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true, cor: true } },
+              centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } },
+            },
+          },
         },
-        orderBy: [{ dataVencimento: "asc" }, { criadoEm: "desc" }, { id: "asc" }],
-        ...janela(pagina, porPagina),
       })
     : [];
+  const contas = naOrdemDaConsulta(doBanco, consulta?.ids ?? null);
+
+  // O "5/12" da repetição (P4), como o das parcelas
+  const repeticao = await numerosDaRepeticao(empresaId, contas);
 
   const resumo = Object.fromEntries(CARDS_PERIODO_PAGAR.map((k, i) => {
     const a = aggCards[i] as { _sum?: Record<string, unknown>; _count: number };
@@ -95,17 +119,44 @@ export default async function ContasPagarPage({
         notaCompra: c.notaCompra ?? null, pedidoCompra: c.pedidoCompra ?? null,
         recorrenciaId: c.recorrenciaId ?? null, refAno: c.refAno ?? null, refMes: c.refMes ?? null,
         valorEstimado: c.valorEstimado,
+        contaBancariaId: c.contaBancariaId ?? null,
+        // P6: as colunas novas (Pagamento, Forma, Competência, Conta, Obra, Previsão)
+        dataPagamento: c.dataPagamento ? c.dataPagamento.toISOString() : null,
+        previsaoPagamento: c.previsaoPagamento ? c.previsaoPagamento.toISOString() : null,
+        formaPagamento: c.formaPagamento ?? null,
+        dataCompetencia: c.dataCompetencia ? c.dataCompetencia.toISOString() : null,
+        contaBancariaNome: c.contaBancaria?.nome ?? null,
+        projetoId: c.projetoId ?? null, projetoNumero: c.projeto?.numero ?? null,
+        // P7: o agendado (o selo "Agendado" na situação e as ações do lote)
+        agendadoEm: c.agendadoEm ? c.agendadoEm.toISOString() : null,
+        // Parcela, duplicata ou ocorrência da repetição: o mesmo "N/M" no resumo
+        parcelaNumero: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null,
+        parcelaTotal: c.parcelaNumero ? c.parcelaTotal ?? null : repeticao.get(c.id)?.total ?? null,
+        rateio: c.rateios.length ? c.rateios.map((r) => ({
+          categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
+          centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
+        })) : null,
       }))}
       resumo={resumo}
       periodo={periodoTela(periodo)}
       filtros={{
         fornecedor: sp.fornecedor ?? "", card: sp.card ?? "", status: sp.status ?? "", fornecedorId: sp.fornecedorId ?? "",
-        categoria: sp.categoria ?? "", centro: sp.centro ?? "", origem: sp.origem ?? "", cancelados: sp.cancelados ?? "",
+        categoria: sp.categoria ?? "", centro: sp.centro ?? "", origem: sp.origem === "RECORRENTE" ? "REPETICAO" : sp.origem ?? "", cancelados: sp.cancelados ?? "",
+        // P6: a Conta da barra, os Mais filtros do Conta Azul e a ordem das colunas
+        contas: sp.contas ?? "", forma: sp.forma ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "",
+        pagDe: sp.pagDe ?? "", pagAte: sp.pagAte ?? "", recorrencia: sp.recorrencia ?? "", boleto: sp.boleto ?? "", agendado: sp.agendado ?? "", valorMin: sp.valorMin ?? "", valorMax: sp.valorMax ?? "",
+        cadDe: sp.cadDe ?? "", cadAte: sp.cadAte ?? "",
+        ordem: ordem.chave, dir: ordem.dir,
+        // PR C: a conta aberta no painel (?conta=; um link direto ou a página antiga da conta abrem por aqui)
+        conta: sp.conta ?? "",
       }}
+      contasBancarias={contasBancarias} contasEscolhidas={contasDoFiltro(sp.contas)}
       categorias={categorias} centros={centros} fornecedores={fornecedores}
       total={total} pagina={pagina} porPagina={porPagina}
       totalFiltrado={Number(agFiltrado._sum.valorTotal ?? 0)} totalAberto={Number(agAberto._sum.saldoRestante ?? 0)}
       podeImportarNf={podeImportarNf}
+      contaPadraoId={contaPadraoId}
+      abas={abasContasPagar(u.permissoes, u.role)}
     />
   );
 }

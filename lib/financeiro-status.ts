@@ -11,7 +11,7 @@ export const AVISO_PENDENTE = "pendente";
 export const DIAS_SEM_AVISO = 3;
 
 export interface StatusVisual {
-  chave: "PREVISTO" | "A_VENCER" | "VENCE_HOJE" | "VENCIDO" | "PAGO" | "CANCELADO" | "PARCIAL" | "PARCELADO" | "PERDA" | "RENEGOCIADO";
+  chave: "PREVISTO" | "A_VENCER" | "VENCE_HOJE" | "VENCIDO" | "PAGO" | "CANCELADO" | "PARCIAL" | "PARCELADO" | "PERDA" | "RENEGOCIADO" | "AGENDADO";
   label: string;
   classe: string;
   diasAtraso: number;
@@ -30,6 +30,7 @@ const CLASSES: Record<string, string> = {
   PARCELADO: "bg-acento-claro text-acento",
   PERDA: "bg-ink/10 text-ink",
   RENEGOCIADO: "bg-acento-claro text-acento",
+  AGENDADO: "bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-200",
 };
 
 /**
@@ -73,6 +74,15 @@ export function statusVisualPagar(status: string, dataVencimento: Date | string 
   if (dias === 0) return badge("VENCE_HOJE", "Vence hoje");
   if (dias === null) return badge("PREVISTO", "Em aberto");
   return badge("A_VENCER", "A vencer");
+}
+
+/**
+ * A situação da conta a pagar NA TELA (lista, detalhe, exportação): a de sempre, e "Agendado" (P7, pergunta 5) na conta
+ * em aberto marcada como agendada, até ser paga. Só o selo: os cards e os totais seguem `statusVisualPagar`.
+ */
+export function situacaoPagar(status: string, dataVencimento: Date | string | null, agendadoEm?: Date | string | null, agora: Date = new Date()): StatusVisual {
+  if (agendadoEm && status !== "PAGO_TOTAL" && status !== "CANCELADO") return badge("AGENDADO", "Agendado");
+  return statusVisualPagar(status, dataVencimento, agora);
 }
 
 export const LABELS_STATUS_CONTA_PAGAR: Record<string, string> = {

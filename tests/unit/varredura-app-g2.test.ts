@@ -78,10 +78,10 @@ describe("g2-01: o chip diz o que falta no atendido", () => {
   });
 });
 
-describe("g2-02: o contador continua só com o completo; o atendido com pendência conta à parte", () => {
-  it("0 de 3 completos com a Sala 101 atendida: 1 com pendência", () => {
-    expect(contarAndamento([sala101, sala102])).toEqual({ comecados: 1, completos: 0, comPendencia: 1 });
-    expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 2, completos: 1, comPendencia: 1 });
+describe("g2-02: o contador conta o completo no checklist; o atendido com item faltando conta à parte", () => {
+  it("0 de 3 completos com a Sala 101 atendida e com item faltando: 1 com pendência (P-18 não muda isso)", () => {
+    expect(contarAndamento([sala101, sala102])).toEqual({ comecados: 1, completos: 0, comPendencia: 1, semFotos: 0 });
+    expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 2, completos: 1, comPendencia: 1, semFotos: 0 });
   });
 });
 

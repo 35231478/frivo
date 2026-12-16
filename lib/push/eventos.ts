@@ -20,7 +20,7 @@ import { enviarPush, quemSao, usuariosComAparelho, usuariosDosTecnicos } from "@
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgSolicitacaoPortal, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgRespostaPortal, msgSolicitacaoPortal, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { chaveDiaBR, ehDiaCivil } from "@/lib/fuso";
@@ -449,6 +449,14 @@ export async function notificarSolicitacaoPortal(empresaId: string, osId: string
   if (!os) return null;
   return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `portal:${os.id}`,
     mensagem: msgSolicitacaoPortal({ osId: os.id, osNumero: os.chamadoNumero ?? os.numero, cliente: nomeCliente(os.cliente), descricao: os.descricao }) });
+}
+
+/** Parte 16: o cliente respondeu no portal (um aviso por resposta), para quem recebe o chamado novo do portal */
+export async function notificarRespostaPortal(empresaId: string, osId: string, comentarioId: string, texto: string) {
+  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  if (!os) return null;
+  return enviarPush({ empresaId, tipo: "SOLICITACAO_PORTAL", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `portal-resposta:${comentarioId}`,
+    mensagem: msgRespostaPortal({ osId: os.id, osNumero: os.chamadoNumero ?? os.numero, cliente: nomeCliente(os.cliente), texto }) });
 }
 
 export async function notificarRespostaOrcamento(empresaId: string, orcamentoId: string) {

@@ -156,11 +156,11 @@ const cadastrosNaFila = () => gravadas("cadastrarEquipamento");
 const modal = () => $("[data-modal-cadastro-equipamento]");
 const secao = (rotulo: string) => [...(modal()?.querySelectorAll("div.space-y-2") ?? [])].find((d) => d.firstElementChild?.textContent?.startsWith(rotulo)) ?? null;
 
-async function abrirOs(config?: any, equipamentoId?: string) {
+async function abrirOs(config?: any, equipamentoId?: string, usuario: typeof USUARIO & { podeCadastrarEquipamento?: boolean } = USUARIO) {
   const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
   const { VistaOs } = await import("@/components/tecnico/execucao");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root.render(createElement(ProvedorTecnico, { usuario: USUARIO, config, motorPronto: motor, children: createElement(VistaOs, { atividadeId: "aA", equipamentoId }) })); });
+  await act(async () => { root.render(createElement(ProvedorTecnico, { usuario, config, motorPronto: motor, children: createElement(VistaOs, { atividadeId: "aA", equipamentoId }) })); });
   await esperarAte(() => !!$("[data-vista]"), "OS carregada");
   await esperar();
 }
@@ -193,6 +193,20 @@ describe("'Cadastrar novo equipamento' no passo de vincular", () => {
     await clicar([...document.querySelectorAll("button")].find((b) => texto(b).includes("Da lista")));
     expect($("[data-lista-unidade]")).toBeTruthy();
     expect($("[data-cadastrar-da-lista]")).toBeNull();
+  });
+
+  it("P-05: o perfil sem 'Equipamentos › Criar' não vê o cadastro, nem com o retrato guardado de antes (que ainda o traz)", async () => {
+    await abrirOs(undefined, undefined, { ...USUARIO, podeCadastrarEquipamento: false });
+    expect($("[data-cadastrar-equipamento]")).toBeNull();
+    await abrirDaLista();
+    expect($("[data-lista-unidade]")).toBeTruthy();
+    expect($("[data-cadastrar-equipamento]")).toBeNull();
+    expect($("[data-cadastrar-da-lista]")).toBeNull();
+    // com a permissão (ou a página de antes, que não manda o campo): aparece
+    act(() => root.unmount()); document.body.innerHTML = "";
+    await abrirOs(undefined, undefined, { ...USUARIO, podeCadastrarEquipamento: true });
+    await abrirDaLista();
+    expect($("[data-lista-unidade] [data-cadastrar-equipamento]")).toBeTruthy();
   });
 
   it("o servidor diz que a empresa não permite (cadastro nulo no retrato) ou o retrato é antigo: não aparece", async () => {

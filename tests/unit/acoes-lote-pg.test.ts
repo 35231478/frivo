@@ -126,10 +126,23 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       const r = await lote("receber", { acao: "baixar", ids: [a.id], data: "2026-11-05", contaBancariaId: "cbX" });
       expect(r.status).toBe(400);
       expect((await prisma.contaReceber.findUnique({ where: { id: a.id } })).status).toBe("A_RECEBER");
-      const r2 = await lote("receber", { acao: "baixar", ids: [a.id, outra.id], data: "2026-11-05" });
+      const r2 = await lote("receber", { acao: "baixar", ids: [a.id, outra.id], data: "2026-11-05", contaBancariaId: "cb1" });
       expect(r2.json.ignoradas).toEqual([{ id: outra.id, numero: outra.id, motivo: "Não encontrada (ou de outra empresa)." }]);
       expect(r2.json.feitas).toHaveLength(1);
       expect((await prisma.contaReceber.findUnique({ where: { id: outra.id } })).status).toBe("A_RECEBER");
+    });
+
+    it("pergunta 7, 'A de cada conta': cada recebimento entra na conta bancária da sua conta; a sem conta fica de fora, com o motivo", async () => {
+      const comConta = await cr({ contaBancariaId: "cb1" }); const semConta = await cr();
+      const r = await lote("receber", { acao: "baixar", ids: [comConta.id, semConta.id], data: "2026-11-05" });
+      expect(r.status).toBe(200);
+      expect(r.json.ignoradas).toEqual([{ id: semConta.id, numero: semConta.numero, motivo: "Sem conta de recebimento: escolha a conta no lote." }]);
+      expect((await prisma.contaReceber.findUnique({ where: { id: comConta.id }, include: { recebimentos: true } })).recebimentos.at(-1)).toMatchObject({ contaBancariaId: "cb1" });
+      const g = await prisma.contaReceber.findUnique({ where: { id: semConta.id }, include: { recebimentos: true } });
+      expect([g.status, g.recebimentos.length]).toEqual(["A_RECEBER", 0]);
+      // Com a conta escolhida no lote, a sem conta entra nela
+      const r2 = await lote("receber", { acao: "baixar", ids: [semConta.id], data: "2026-11-05", contaBancariaId: "cb1" });
+      expect(r2.json.resumo).toEqual({ pedidas: 1, feitas: 1, ignoradas: 0 });
     });
 
     it("alterar vencimento: data única para todas; empurrar 30 dias a partir de cada uma; recebida, cancelada e boleto emitido ficam; evento 'Editada' com antes → depois", async () => {
@@ -139,7 +152,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       const r = await lote("receber", { acao: "vencimento", ids, vencimento: { modo: "dias", dias: 30 } });
       expect(r.status).toBe(200);
       expect(r.json.feitas.map((f: any) => [f.numero, f.detalhe])).toEqual([[a.numero, "Vencimento: 20/11/2026 → 20/12/2026"], [b.numero, "Vencimento: 15/12/2026 → 14/01/2027"]]);
-      expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual(["Conta recebida.", "Conta cancelada.", "Boleto emitido: cancele o boleto para mudar.", "Sem vencimento: escolha uma data única."]);
+      expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual(["Conta recebida.", "Conta cancelada.", "Boleto emitido: mude o vencimento na janela do boleto.", "Sem vencimento: escolha uma data única."]);
       expect(await venc("contaReceber", a.id)).toBe("2026-12-20");
       expect(await venc("contaReceber", b.id)).toBe("2027-01-14");
       expect(await venc("contaReceber", boleto.id)).toBe("2026-11-20");
@@ -177,7 +190,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       const a = await cr(); const b = await cr(); const c = await cr();
       bomba.ids.add(b.id);
       try {
-        const r = await lote("receber", { acao: "baixar", ids: [a.id, b.id, c.id], data: "2026-11-05" });
+        const r = await lote("receber", { acao: "baixar", ids: [a.id, b.id, c.id], data: "2026-11-05", contaBancariaId: "cb1" });
         expect(r.status).toBe(500);
         expect(r.json.erro).toBe("Não foi possível concluir: nada foi alterado. Tente de novo.");
       } finally { bomba.ids.clear(); }
@@ -188,7 +201,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
         expect(await eventos(x.id)).toHaveLength(0);
       }
       // Sem a bomba o mesmo lote passa inteiro
-      expect((await lote("receber", { acao: "baixar", ids: [a.id, b.id, c.id], data: "2026-11-05" })).json.resumo).toEqual({ pedidas: 3, feitas: 3, ignoradas: 0 });
+      expect((await lote("receber", { acao: "baixar", ids: [a.id, b.id, c.id], data: "2026-11-05", contaBancariaId: "cb1" })).json.resumo).toEqual({ pedidas: 3, feitas: 3, ignoradas: 0 });
     });
 
     it("RBAC: sem Financeiro › Contas a receber = 403 (nada muda); pedido inválido = 400; mais de 200 ids = 400", async () => {
@@ -211,7 +224,14 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       const paga = await cp({ status: "PAGO_TOTAL", valorPago: 1000, saldoRestante: 0 }); const parcial = await cp({ status: "PAGO_PARCIAL", valorPago: 400, saldoRestante: 600 });
       const cancelada = await cp({ status: "CANCELADO" });
       await prisma.pagamentoContaPagar.create({ data: { contaPagarId: parcial.id, valor: 400, dataPagamento: dia("2026-10-10") } });
-      const r = await lote("pagar", { acao: "baixar", ids: [a.id, b.id, paga.id, parcial.id, cancelada.id], data: "2026-11-05", formaPagamento: "PIX", banco: "Itaú" });
+      const ids = [a.id, b.id, paga.id, parcial.id, cancelada.id];
+      // Pergunta 7: sem conta escolhida e sem conta de pagamento nas contas, ninguém é baixado (fica de fora, com o motivo)
+      const semConta = await lote("pagar", { acao: "baixar", ids, data: "2026-11-05", formaPagamento: "PIX" });
+      expect(semConta.json.resumo).toEqual({ pedidas: 5, feitas: 0, ignoradas: 5 });
+      expect(semConta.json.ignoradas.filter((i: any) => i.motivo === "Sem conta de pagamento: escolha a conta no lote.").map((i: any) => i.numero)).toEqual([a.numero, b.numero, parcial.numero]);
+      expect(await prisma.pagamentoContaPagar.count({ where: { contaPagarId: { in: [a.id, b.id] } } })).toBe(0);
+
+      const r = await lote("pagar", { acao: "baixar", ids, data: "2026-11-05", formaPagamento: "PIX", contaBancariaId: "cb1" });
       expect(r.status).toBe(200);
       expect(r.json.resumo).toEqual({ pedidas: 5, feitas: 3, ignoradas: 2 });
       expect(r.json.ignoradas.map((i: any) => [i.numero, i.motivo])).toEqual([[paga.numero, "Esta conta já foi paga."], [cancelada.numero, "Conta cancelada não recebe baixa."]]);
@@ -222,7 +242,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
         expect(Number(g.saldoRestante)).toBe(0);
         expect(Number(g.valorPago)).toBe(Number(c.valorTotal));
         expect(g.dataPagamento.toISOString().slice(0, 10)).toBe("2026-11-05");
-        expect(g.pagamentos.at(-1)).toMatchObject({ formaPagamento: "PIX", banco: "Itaú", observacao: "Baixa em lote" });
+        expect(g.pagamentos.at(-1)).toMatchObject({ formaPagamento: "PIX", contaBancariaId: "cb1", banco: "Inter PJ", observacao: "Baixa em lote" });
         expect(Number(g.pagamentos.at(-1).valor)).toBe(valor);
       }
       expect((await prisma.contaPagar.findUnique({ where: { id: cancelada.id } })).status).toBe("CANCELADO");

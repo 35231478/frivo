@@ -3,9 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, ClipboardCheck, Layers, Loader2, PencilLine, ScanLine, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, Layers, Loader2, PencilLine, ScanLine, Smartphone, Undo2, X } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarDataHora } from "@/lib/utils";
+import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
+import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { Dica } from "@/components/ui/dica";
 import {
   ROTULO_ACAO, ROTULO_SITUACAO, type AcaoAlteracao, type GrupoMesmoModelo, type ModoCorrecao, type SituacaoAlteracao,
 } from "@/lib/equipamento/alteracoes-campo";
@@ -32,6 +36,8 @@ const TEXTO_MODO: Record<ModoCorrecao, string> = {
   SUGERE: "O técnico só sugere a correção pelo app. Aplique ou descarte aqui.",
   NAO: "O técnico não corrige dados do equipamento pelo app. Aqui fica o que já foi alterado em campo.",
 };
+
+const AJUDA_MODELOS = "Marca e modelo iguais com mais de um tipo, só equipamentos ativos. O tipo muda o checklist e o relatório.";
 
 const ICONE_ACAO: Record<AcaoAlteracao, typeof Check> = { manter: Check, voltar: Undo2, aplicar: Check, descartar: X };
 
@@ -95,6 +101,22 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
     }
   }
 
+  // Os filtros do painel (só na aba Alterados em campo): as já conferidas (?ver=todas) e um equipamento (?equipamentoId=, o aviso da ficha)
+  const navegar = (m: Record<string, string | null>) => router.replace(url({
+    ...("ver" in m && { ver: m.ver }), ...("equipamentoId" in m && { equipamentoId: m.equipamentoId }),
+  }), { scroll: false });
+  const filtros: FiltroDef[] = aba === "alterados" ? [{
+    id: "ver", label: "Já conferidas", params: ["ver"], etiqueta: () => "Com as já conferidas",
+    render: () => (
+      <label className="inline-flex items-center gap-2 px-3 py-1.5 text-sm text-ink-muted bg-white border border-surface-border rounded-lg cursor-pointer select-none">
+        <input type="checkbox" checked={todas} onChange={(e) => navegar({ ver: e.target.checked ? "todas" : null })} className="accent-primary-600" data-ver-todas />
+        Mostrar as já conferidas
+      </label>
+    ),
+  }] : [];
+  const extras: EtiquetaFiltro[] = aba === "alterados" && equipamentoId
+    ? [{ id: "equipamentoId", texto: `Equipamento: ${alteracoes[0]?.equipamento.titulo ?? "um só"}`, remover: () => navegar({ equipamentoId: null }) }] : [];
+
   const abas = [
     { id: "alterados" as const, label: "Alterados em campo", icone: PencilLine, badge: todas ? pendentes : alteracoes.length },
     { id: "modelos" as const, label: "Mesmo modelo com tipos diferentes", icone: Layers, badge: grupos.length },
@@ -102,10 +124,12 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
 
   return (
     <div className="max-w-5xl mx-auto space-y-4" data-conferir-cadastro>
-      <div className="flex items-center gap-2 sm:gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg hidden sm:block"><ClipboardCheck className="w-5 h-5 text-ink-muted" /></div>
-        <h1 className="page-title">Conferir cadastro</h1>
-      </div>
+      <CabecalhoLista
+        titulo="Conferir cadastro" total={aba === "alterados" ? alteracoes.length : grupos.length}
+        ajuda={<span className="inline-flex" data-modo-correcao={modo}><Dica rotulo="Conferir cadastro" lado="direita" texto={aba === "alterados" ? TEXTO_MODO[modo] : AJUDA_MODELOS} /></span>}
+        filtros={aba === "alterados" ? <BotaoFiltros tela="equipamentos-conferir" filtros={filtros} navegar={navegar} paramsExtras={["equipamentoId"]} /> : null}
+        maisAcoes={podeConfigurar ? <MaisAcoes acoes={[{ id: "app", rotulo: "App do colaborador", icone: Smartphone, href: "/equipes/app-colaborador", dados: { "data-ir-app-colaborador": "" } }]} /> : null}
+      />
 
       <div className="flex gap-1 border-b border-surface-border overflow-x-auto">
         {abas.map((a) => (
@@ -121,25 +145,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
 
       {aba === "alterados" && (
         <div className="space-y-3">
-          <div className="bg-white rounded-card border border-surface-border p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between" data-modo-correcao={modo}>
-            <p className="text-sm text-ink-muted">
-              {TEXTO_MODO[modo]}{" "}
-              {podeConfigurar && <Link href="/equipes/app-colaborador" className="text-primary-600 hover:text-primary-700 font-medium whitespace-nowrap">Equipes › App do colaborador</Link>}
-            </p>
-            <div className="flex items-center gap-1 shrink-0 rounded-lg border border-surface-border p-0.5 text-sm">
-              <Link href={url({ ver: null })} className={cn("px-3 py-1.5 rounded-md", !todas ? "bg-primary-50 text-primary-700 font-semibold" : "text-ink-muted hover:text-ink")}>A conferir</Link>
-              <Link href={url({ ver: "todas" })} className={cn("px-3 py-1.5 rounded-md", todas ? "bg-primary-50 text-primary-700 font-semibold" : "text-ink-muted hover:text-ink")} data-ver-todas>Todas</Link>
-            </div>
-          </div>
-
-          {equipamentoId && (
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-ink-muted">Só um equipamento:</span>
-              <Link href={url({ equipamentoId: null })} className="inline-flex items-center gap-1 rounded-full bg-surface-alt border border-surface-border px-2.5 py-1 font-medium text-ink hover:text-atrasado">
-                {alteracoes[0]?.equipamento.titulo ?? "Equipamento"} <X className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          )}
+          <FiltrosAplicados filtros={filtros} navegar={navegar} extras={extras} />
 
           {alteracoes.length === 0 ? (
             <div className="bg-white rounded-card border border-surface-border p-8 text-center text-sm text-ink-muted" data-sem-alteracoes>
@@ -201,9 +207,6 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
 
       {aba === "modelos" && (
         <div className="space-y-3">
-          <p className="text-sm text-ink-muted bg-white rounded-card border border-surface-border p-3 sm:p-4">
-            Marca e modelo iguais com mais de um tipo, só equipamentos ativos. O tipo muda o checklist e o relatório.
-          </p>
           {grupos.length === 0 ? (
             <div className="bg-white rounded-card border border-surface-border p-8 text-center text-sm text-ink-muted" data-sem-grupos>
               Nenhum modelo cadastrado com tipos diferentes.

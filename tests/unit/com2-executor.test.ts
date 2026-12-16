@@ -82,6 +82,59 @@ describe("o valor de cada técnico", () => {
   });
 });
 
+describe("QA-59 — quem participou divide, pela regra configurada (com ou sem login)", () => {
+  // Limpeza: R$ 100 por equipamento; 10% = R$ 10 na unidade
+  const [u] = unidadesDaOs([LIMPEZA], 3, [{ atividadeId: "a1", equipamentoId: "q1", feitoPorTecnicoId: "tR" }]);
+  const RAFAEL = P("uR", "cgTec", "tR");
+  const ANA = P("uA", "cgTec", "tA");
+  const DIEGO: Participante = { usuarioId: "sem-login:tD", tecnicoId: "tD", cargoId: "cgAju", nome: "Diego" };
+  const soma = (r: { valor: number }[]) => Math.round(r.reduce((s, x) => s + x.valor, 0) * 100) / 100;
+  const quem = (r: { participante: Participante; parte: number; valor: number }[]) => r.map((x) => [x.participante.tecnicoId, x.parte, x.valor]);
+
+  it("sozinho: 100% dele", () => {
+    const r = comissoesDaUnidade(u, [RAFAEL], [regra({})], false);
+    expect(quem(r)).toEqual([["tR", 1, 10]]);
+  });
+  it("dupla com login: metade de cada, soma = o total", () => {
+    const r = comissoesDaUnidade(u, [RAFAEL, ANA], [regra({})], false);
+    expect(quem(r)).toEqual([["tR", 0.5, 5], ["tA", 0.5, 5]]);
+    expect(soma(r)).toBe(10);
+  });
+  it("dupla com um sem login: o sem login também recebe a parte dele", () => {
+    const r = comissoesDaUnidade(u, [RAFAEL, DIEGO], [regra({})], false);
+    expect(quem(r)).toEqual([["tR", 0.5, 5], ["tD", 0.5, 5]]);
+    expect(soma(r)).toBe(10);
+    // % por cargo (60 técnico / 40 ajudante) vale igual para quem não tem login
+    const porCargo = comissoesDaUnidade(u, [RAFAEL, DIEGO], [regra({ divisao: "POR_CARGO", divisaoCargos: { cgTec: 60, cgAju: 40 } })], false);
+    expect(quem(porCargo)).toEqual([["tR", 0.6, 6], ["tD", 0.4, 4]]);
+  });
+  it("participante com regra zero: não recebe e a parte dele vai para os outros (sem valor órfão)", () => {
+    // regra do cargo Ajudante com 0%: o Diego não leva nada; o Rafael fica com os R$ 10
+    const zeroDoCargo = [regra({ id: "rTodos" }), regra({ id: "rAju", quemTipo: "CARGO", cargoId: "cgAju", valor: 0 })];
+    expect(quem(comissoesDaUnidade(u, [RAFAEL, DIEGO], zeroDoCargo, false))).toEqual([["tR", 1, 10]]);
+    // regra da pessoa com 0%: a Ana não leva nada; Rafael e Diego dividem os R$ 10
+    const zeroDaPessoa = [regra({ id: "rTodos" }), regra({ id: "rAna", quemTipo: "PESSOA", usuarioId: "uA", valor: 0 })];
+    const tres = comissoesDaUnidade(u, [RAFAEL, ANA, DIEGO], zeroDaPessoa, false);
+    expect(quem(tres)).toEqual([["tR", 0.5, 5], ["tD", 0.5, 5]]);
+    expect(soma(tres)).toBe(10);
+    // sem regra nenhuma para o cargo dele: também sai da divisão
+    const soTecnico = [regra({ id: "rTec", quemTipo: "CARGO", cargoId: "cgTec" })];
+    expect(quem(comissoesDaUnidade(u, [RAFAEL, DIEGO], soTecnico, false))).toEqual([["tR", 1, 10]]);
+    // % por cargo com o cargo dele em 0%: a parte vai para quem tem %
+    const cargoZero = [regra({ divisao: "POR_CARGO", divisaoCargos: { cgTec: 60, cgAju: 0 } })];
+    expect(quem(comissoesDaUnidade(u, [RAFAEL, DIEGO], cargoZero, false))).toEqual([["tR", 1, 10]]);
+  });
+  it("3 na equipe em R$ 10: a soma fecha nos centavos", () => {
+    const r = comissoesDaUnidade(u, [RAFAEL, ANA, DIEGO], [regra({})], false);
+    expect(r.map((x) => x.valor)).toEqual([3.34, 3.33, 3.33]);
+    expect(soma(r)).toBe(10);
+  });
+  it("a conta de antes (serviço anterior à data de corte): quem não tem regra fica com a parte e ninguém recebe", () => {
+    const soTecnico = [regra({ id: "rTec", quemTipo: "CARGO", cargoId: "cgTec" })];
+    expect(quem(comissoesDaUnidade(u, [RAFAEL, DIEGO], soTecnico, false, { legado: true }))).toEqual([["tR", 0.5, 5]]);
+  });
+});
+
 describe("quando fica devida", () => {
   const c = { valor: 40, quando: "CONCLUSAO_OS" as const };
   it("cada gatilho: conclusão da OS, aceite do cliente, recebimento (proporcional)", () => {
@@ -145,11 +198,17 @@ describe("o teto", () => {
     expect(tetoDaPessoa(tetos, { usuarioId: "u3", cargoId: "outro" })).toBeNull();
   });
   it("quem passou recebe o teto e o excedente vai para o mês seguinte; quem não passou, nada muda", () => {
-    const pessoas = [{ usuarioId: "u1", nome: "Carlos", tecnicoId: "t1", valor: 2000 }, { usuarioId: "u2", nome: "Ana", tecnicoId: "t2", valor: 700 }, { usuarioId: "u3", nome: "Bia", tecnicoId: null, valor: 900 }];
+    const pessoas = [{ chave: "u1", usuarioId: "u1", nome: "Carlos", tecnicoId: "t1", valor: 2000 }, { chave: "u2", usuarioId: "u2", nome: "Ana", tecnicoId: "t2", valor: 700 }, { chave: "u3", usuarioId: "u3", nome: "Bia", tecnicoId: null, valor: 900 }];
     const r = aplicarTetos(pessoas, tetos, new Map([["u1", "cgTec"], ["u2", "cgTec"], ["u3", "cgTec"]]));
     expect(r.pessoas.map((p) => [p.usuarioId, p.valor])).toEqual([["u1", 1500], ["u2", 700], ["u3", 800]]);
-    expect(r.excedentes).toEqual([{ usuarioId: "u1", nome: "Carlos", excedente: 500, teto: 1500 }, { usuarioId: "u3", nome: "Bia", excedente: 100, teto: 800 }]);
+    expect(r.excedentes).toEqual([{ chave: "u1", usuarioId: "u1", nome: "Carlos", excedente: 500, teto: 1500 }, { chave: "u3", usuarioId: "u3", nome: "Bia", excedente: 100, teto: 800 }]);
     expect(aplicarTetos(pessoas, [], new Map()).excedentes).toEqual([]);
+  });
+  it("QA-59: o colaborador sem login pega o teto do cargo (o da pessoa é de login)", () => {
+    const semLogin = [{ chave: "t:t7", usuarioId: null, nome: "Diego", tecnicoId: "t7", valor: 1000 }];
+    const r = aplicarTetos(semLogin, tetos, new Map([["t:t7", "cgTec"]]));
+    expect(r.pessoas[0].valor).toBe(800);
+    expect(r.excedentes).toEqual([{ chave: "t:t7", usuarioId: null, nome: "Diego", excedente: 200, teto: 800 }]);
   });
   it("o excedente cai no 1º dia do mês seguinte (dezembro → janeiro)", () => {
     expect(inicioDoMesSeguinte("2027-01").toISOString()).toBe("2027-02-01T00:00:00.000Z");

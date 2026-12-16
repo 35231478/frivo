@@ -47,6 +47,10 @@ vi.mock("@/lib/prisma", async () => {
         centroCusto: por(T, "centroCusto", c.centroCustoId), notaCompra: por(T, "notaCompra", c.notaCompraId),
         pedidoCompra: por(T, "pedidoCompraInterno", c.pedidoCompraId), fornecedorCadastro: por(T, "fornecedor", c.fornecedorId),
         categoriaFinanceira: por(T, "categoriaFinanceira", c.categoriaId), pagamentos: [],
+        // P3: as linhas do rateio (estas contas não têm)
+        rateios: [],
+        // PR C: o que o detalhe (detalheContaPagar) lê; estas contas não têm eventos, reembolso nem comissão
+        eventos: [], criadoEm: c.criadoEm ?? new Date("2026-11-05T12:00:00Z"), _count: { despesasReembolso: 0, fechamentoLinhas: 0 },
       }),
       centroCusto: (c, T) => ({ _count: { contasPagar: T("contaPagar").filter((x) => x.centroCustoId === c.id).length } }),
       movimentacaoEstoque: (m, T) => ({ produto: por(T, "produto", m.produtoId), data: quando(m), criadoEm: quando(m) }),
@@ -61,6 +65,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => {}, push: () => {}, refresh: () => {} }),
   usePathname: () => "/estoque/notas", useSearchParams: () => new URLSearchParams(),
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
+  redirect: (url: string) => { throw new Error(`NEXT_REDIRECT ${url}`); },
 }));
 
 const logar = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
@@ -115,7 +120,7 @@ beforeAll(async () => {
   await Promise.all([
     import("@/app/api/compras/notas/route"), import("@/app/api/compras/notas/[id]/conciliacao/route"), import("@/app/api/compras/notas/[id]/lancar/route"),
     import("@/app/api/cadastros/[entidade]/route"), import("@/app/api/contas-pagar/route"), import("@/app/(dashboard)/estoque/notas/[id]/page"),
-    import("@/app/(dashboard)/financeiro/contas-pagar/page"), import("@/app/(dashboard)/financeiro/contas-pagar/[id]/page"), import("@/app/(dashboard)/estoque/notas/page"),
+    import("@/app/(dashboard)/financeiro/contas-pagar/page"), import("@/lib/financeiro/conta-pagar-detalhe-server"), import("@/app/(dashboard)/estoque/notas/page"),
   ]);
 }, 120_000);
 
@@ -144,7 +149,11 @@ const render = async (carregar: () => Promise<any>, props: unknown) => { const {
 const detalheNota = (id: string, de?: string) => render(() => import("@/app/(dashboard)/estoque/notas/[id]/page"), { params: Promise.resolve({ id }), searchParams: Promise.resolve(de ? { de } : {}) });
 const listaNotas = (de?: string) => render(() => import("@/app/(dashboard)/estoque/notas/page"), { searchParams: Promise.resolve(de ? { de } : {}) });
 const listaContas = (sp: Record<string, string> = {}) => render(() => import("@/app/(dashboard)/financeiro/contas-pagar/page"), { searchParams: Promise.resolve(sp) });
-const detalheConta = (id: string) => render(() => import("@/app/(dashboard)/financeiro/contas-pagar/[id]/page"), { params: Promise.resolve({ id }) });
+// PR C: o detalhe é o painel da lista (?conta=); o que ele mostra vem de detalheContaPagar (a rota /detalhe)
+const detalheConta = async (id: string) => {
+  const { detalheContaPagar } = await import("@/lib/financeiro/conta-pagar-detalhe-server");
+  return detalheContaPagar(sessao.atual.user.empresaId, id, { permissoes: sessao.atual.user.permissoes, role: "OPERADOR" });
+};
 /** Texto da tela: tags viram espaço (e o espaço antes de pontuação some: "<strong>X</strong>: y" = "X: y") */
 const texto = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&nbsp;| /g, " ").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/\s+/g, " ").replace(/ ([:.,)])/g, "$1");
 const sp = (s: string) => s.replace(/ /g, " ");
@@ -256,7 +265,7 @@ describe("rascunho editável (nada é lançado antes de confirmar)", () => {
     expect((await rascunhoApi(id, { itens: escolhas(id) })).status).toBe(200);
     // a tela: financeiro só leitura, com o motivo
     const h = await detalheNota(id);
-    expect(h).toContain("só Financeiro › fluxo de caixa altera");
+    expect(h).toContain("Somente leitura: requer a permissão Financeiro › fluxo de caixa.");
     expect(h).toMatch(/<select[^>]*name="formaPagamento"[^>]*disabled=""|<select[^>]*disabled=""[^>]*name="formaPagamento"/);
   });
 });
@@ -274,9 +283,10 @@ describe("confirmar e lançar: as contas saem do rascunho", () => {
     expect(r.status).toBe(201);
     expect(r.json.contas.map((c: any) => [c.valor, c.boleto])).toEqual([[874.65, true], [874.65, false]]);
     const cs = contasDa(id);
+    expect(cs.map((c) => [c.parcelaNumero, c.parcelaTotal])).toEqual([[1, 2], [2, 2]]);
     expect(cs.map((c) => [c.numero, c.valorTotal, c.dataVencimento.toISOString(), c.descricao, c.categoriaId, c.centroCustoId, c.formaPagamento, c.linhaDigitavel, c.codigoBarrasBoleto])).toEqual([
-      ["CP-8", 874.65, "2026-11-20T12:00:00.000Z", "NF 4521/1 — parcela 1/2", "catMat", "ccObra", "BOLETO", BOLETO_CAIXA.linha, BOLETO_CAIXA.barras],
-      ["CP-9", 874.65, "2026-12-20T12:00:00.000Z", "NF 4521/1 — parcela 2/2", "catMat", "ccObra", "BOLETO", null, null],
+      ["CP-8", 874.65, "2026-11-20T12:00:00.000Z", "Compra NF 4521/1", "catMat", "ccObra", "BOLETO", BOLETO_CAIXA.linha, BOLETO_CAIXA.barras],
+      ["CP-9", 874.65, "2026-12-20T12:00:00.000Z", "Compra NF 4521/1", "catMat", "ccObra", "BOLETO", null, null],
     ]);
     expect(cs[0].observacao).toBe(`Parcela 1/2 da NF-e ${CHAVE1} (parcelas ajustadas no lançamento)`);
     expect(cs.every((c) => c.status === "PENDENTE" && c.saldoRestante === c.valorTotal && c.fornecedorId === forn().id)).toBe(true);
@@ -289,7 +299,7 @@ describe("confirmar e lançar: as contas saem do rascunho", () => {
     const r = await lancarApi(id, { itens: escolhas(id), financeiro: { categoriaId: "catGas", centroCustoId: "ccFrota", formaPagamento: "PIX", parcelas: [{ duplicata: "001", vencimento: "2026-11-14", valor: 1749.3, boleto: BOLETO_ITAU.barras }] } });
     expect(r.status).toBe(201);
     expect(contasDa(id).map((c) => [c.valorTotal, c.categoriaId, c.centroCustoId, c.formaPagamento, c.linhaDigitavel, c.codigoBarrasBoleto, c.descricao, c.observacao])).toEqual([
-      [1749.3, "catGas", "ccFrota", "PIX", BOLETO_ITAU.linha, BOLETO_ITAU.barras, "NF 4521/1", `Duplicata 001 da NF-e ${CHAVE1}`],
+      [1749.3, "catGas", "ccFrota", "PIX", BOLETO_ITAU.linha, BOLETO_ITAU.barras, "Compra NF 4521/1", `Duplicata 001 da NF-e ${CHAVE1}`],
     ]);
     expect(nota(id)).toMatchObject({ categoriaId: "catGas", centroCustoId: "ccFrota", formaPagamento: "PIX" });
   });
@@ -395,8 +405,8 @@ describe("preço de venda na linha (rascunho; vai para o produto ao lançar)", (
 
   it("preço definido na linha: sem aviso de custo para aquele produto (resposta e resultado); os outros seguem avisando", async () => {
     T("movimentacaoEstoque").push(
-      { id: "m-ant-gas", empresaId: "e1", produtoId: "pGas", tipo: "ENTRADA", custoUnitario: 600, origem: "MANUAL", refId: null, data: new Date("2026-01-01T12:00:00Z") },
-      { id: "m-ant-cap", empresaId: "e1", produtoId: "pCap", tipo: "ENTRADA", custoUnitario: 15, origem: "MANUAL", refId: null, data: new Date("2026-01-01T12:00:00Z") },
+      { id: "m-ant-gas", empresaId: "e1", produtoId: "pGas", tipo: "ENTRADA", quantidade: 1, saldoApos: 1, custoUnitario: 600, origem: "MANUAL", refId: null, data: new Date("2026-01-01T12:00:00Z") },
+      { id: "m-ant-cap", empresaId: "e1", produtoId: "pCap", tipo: "ENTRADA", quantidade: 1, saldoApos: 1, custoUnitario: 15, origem: "MANUAL", refId: null, data: new Date("2026-01-01T12:00:00Z") },
     );
     const id = await nota1();
     const r = await lancarApi(id, { itens: escolhas(id, { 1: { preco: { modo: "preco", preco: 1100 } } }) });
@@ -564,26 +574,24 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     expect(T("contaPagar").find((x) => x.id === c.id).centroCustoId).toBeNull();
   });
 
-  it("detalhe da conta: linha digitável formatada + código de barras para copiar, banco/valor/vencimento, centro e a NF de origem", async () => {
+  it("detalhe da conta: linha digitável e código de barras, centro, forma e a NF de origem; de outra empresa, nada", async () => {
+    // PR C: o painel desenha (a linha formatada, Copiar linha/código, "Caixa (104) · R$ 214,03 · vence…" ficam em
+    // detalhe-pagar-ui); aqui vale o que o servidor manda para ele, lido do banco
     const { json: c } = await contaApi("POST", { ...base, centroCustoId: "ccObra", formaPagamento: "BOLETO", boleto: BOLETO_CAIXA.linha });
-    const h = await detalheConta(c.id);
-    const t = sp(texto(h));
-    expect(h).toContain(">10492.00650 61000.100042 00997.263900 9 89810000021403<");
-    expect(h).toContain(`>${BOLETO_CAIXA.barras}<`);
-    expect(h).toContain('data-copiar="Copiar linha"');
-    expect(h).toContain('data-copiar="Copiar código"');
-    expect(t).toContain("Caixa (104) · R$ 214,03 · vence 10/05/2022");
-    expect(h).toContain('data-centro-custo="ccObra"');
-    expect(t).toContain("Forma de pagamento Boleto");
-    // FIN-35: sem boleto, sem o card ("Adicionar boleto" fica no ⋮ das ações); conta da NF: link para a nota
+    const d = (await detalheConta(c.id))!;
+    expect(d).toMatchObject({ linhaDigitavel: BOLETO_CAIXA.linha.replace(/\D/g, ""), codigoBarrasBoleto: BOLETO_CAIXA.barras, centroCustoId: "ccObra", formaPagamento: "BOLETO", notaCompra: null });
+    expect(d.centroCusto?.nome).toBe("Obra Shopping Norte");
+    // FIN-35: sem boleto, sem o bloco (o "Adicionar boleto" fica no ⋮ das ações); conta da NF: o vínculo com a nota
     const id = await nota1();
     await lancarApi(id, { itens: escolhas(id) });
-    const daNf = await detalheConta(contasDa(id)[0].id);
-    expect(daNf).not.toContain("data-boleto-conta");
-    expect(daNf).not.toContain("data-sem-boleto");
-    expect(daNf).toMatch(new RegExp(`<a (?=[^>]*data-nota-origem)(?=[^>]*href="/estoque/notas/${id}")`));
+    const daNf = (await detalheConta(contasDa(id)[0].id))!;
+    expect(daNf.linhaDigitavel).toBeNull();
+    expect(daNf.notaCompra?.id).toBe(id);
     logar(permissoesTotais(), "e2");
-    await expect(detalheConta(c.id)).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(await detalheConta(c.id)).toBeNull();
+    // a página antiga da conta leva à lista com o painel aberto
+    const { default: Pagina } = await import("@/app/(dashboard)/financeiro/contas-pagar/[id]/page");
+    await expect(Pagina({ params: Promise.resolve({ id: c.id }) })).rejects.toThrow(`NEXT_REDIRECT /financeiro/contas-pagar?conta=${c.id}`);
   });
 
   it("lista: link para o detalhe, centro de custo na linha, filtro por centro e por origem NF, marca de boleto", async () => {
@@ -595,14 +603,16 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     // FIN-30: a coluna Centro de custo nasce oculta (volta pelo menu Colunas); o filtro por centro continua abaixo
     expect(h).not.toContain('data-centro-custo="ccObra"');
     expect(h.match(/data-tem-boleto/g)).toHaveLength(1);
-    expect(h).toMatch(/<a [^>]*data-detalhe-conta="[^"]+"[^>]*>|<a [^>]*href="\/financeiro\/contas-pagar\/[^"]+"[^>]*data-detalhe-conta/);
-    expect(h).toMatch(/<a (?=[^>]*data-detalhe-conta)(?=[^>]*href="\/financeiro\/contas-pagar\/[^"]+")/);
+    // P6: o link para o detalhe é o Resumo do lançamento (a coluna Nº, com o número, nasce desligada no "Colunas")
+    // PR C: o Resumo abre o painel do detalhe (um botão; a linha guarda o endereço ?conta=)
+    expect(h).toMatch(/<button (?=[^>]*data-abrir-detalhes)/);
     const soFrota = await listaContas({ centro: "ccFrota", periodo: "todos" });
     // O painel "Mais filtros" fica fechado mesmo com filtro ativo (as opções do select, inativos
     // inclusive, e o contador estão cobertos em contas-pagar-ui); aqui vale o que a lista mostra:
     // as 3 parcelas da NF (uma linha na planilha do desktop; o celular repete em cartões)
     expect(soFrota.match(/<tr [^>]*data-linha-conta=/g)).toHaveLength(3);
-    expect(texto(soFrota)).toContain("NF 4521/1 — parcela");
+    // P1 do contas a pagar: o "1/3" na frente da descrição, como no Conta Azul
+    expect(texto(soFrota)).toContain("1/3 - Compra NF 4521/1");
     expect(soFrota).not.toContain('data-centro-custo="ccObra"');
     expect(texto(await listaContas({ origem: "NF", periodo: "todos" }))).not.toContain("Peças");
     expect(texto(await listaContas({ origem: "MANUAL", periodo: "todos" }))).not.toContain("NF 4521/1");
@@ -613,13 +623,14 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
 describe("atalho 'Lançar a partir de NF' e telas", () => {
   it("Contas a pagar tem o botão para a MESMA importação (só para quem pode importar); o voltar leva a Contas a pagar", async () => {
     const h = await listaContas();
-    expect(h).toMatch(/<a (?=[^>]*data-lancar-nf)(?=[^>]*href="\/estoque\/notas\?de=contas-pagar")/);
-    expect(texto(h)).toContain("Lançar a partir de NF");
+    // P8: o atalho virou Importar ▾ › Nota de compra (XML) (o item só aparece com o menu aberto: o teste de tela abre)
+    expect(h).toContain("data-importar");
+    expect(texto(h)).toContain("Importar");
     logar(so({ financeiro: { visualizar: true, fluxoCaixa: true }, estoque: { visualizar: true } }));
-    expect(await listaContas()).not.toContain("data-lancar-nf");
+    expect(await listaContas()).not.toContain("data-importar");
     logar();
     const imp = await listaNotas("contas-pagar");
-    expect(imp).toContain("data-upload-xml");
+    expect(imp).toContain("data-importar-xml");
     expect(imp).toMatch(/<a (?=[^>]*data-voltar="contas-pagar")(?=[^>]*href="\/financeiro\/contas-pagar")/);
     expect(await listaNotas()).not.toContain('data-voltar="contas-pagar"'); // pelo Estoque: volta ao Estoque
     const id = await nota1();

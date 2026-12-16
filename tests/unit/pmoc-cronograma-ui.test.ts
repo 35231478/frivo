@@ -494,9 +494,9 @@ describe("editor do PMOC e OS", () => {
   it("'Cronograma' é uma aba de verdade (só com o plano salvo); as abas 'em breve' ficam escondidas até existirem (PMOC B-1)", async () => {
     await abrirEditor({});
     const abas = () => $$("[role=tab]").map((b) => [texto(b).replace(/\s*\d+$/, ""), (b as HTMLButtonElement).disabled]);
-    expect(abas()).toEqual([["Identificação", false], ["Equipamentos AVAC", true], ["Cronograma", true], ["Ocorrências", true], ["Histórico", true]]); // plano novo: salvar primeiro
+    expect(abas()).toEqual([["Identificação", false], ["Equipamentos AVAC", true], ["Ambientes", true], ["Cronograma", true], ["Ocorrências", true], ["Histórico", true]]); // plano novo: salvar primeiro
     await abrirEditor({ inicial: plano() });
-    expect(abas()).toEqual([["Identificação", false], ["Equipamentos AVAC", false], ["Cronograma", false], ["Ocorrências", false], ["Histórico", false]]); // "Histórico" chegou na Etapa 3; "Ocorrências", depois
+    expect(abas()).toEqual([["Identificação", false], ["Equipamentos AVAC", false], ["Ambientes", false], ["Cronograma", false], ["Ocorrências", false], ["Histórico", false]]); // "Histórico" chegou na Etapa 3; "Ocorrências", depois
     expect($$("[data-aba-futura]")).toEqual([]);
     await clicar($("[role=tab][data-aba='cronograma']"));
     expect($("[data-cronograma]")).toBeTruthy();
@@ -521,13 +521,13 @@ describe("editor do PMOC e OS", () => {
     expect(toast).toHaveBeenLastCalledWith("Alterações salvas.");
   });
 
-  it("a OS gerada pelo cronograma mostra o plano no resumo: link para quem vê o PMOC, só o nome para quem não vê", async () => {
-    const { ResumoOs } = await import("@/components/os/central/resumo-os");
+  it("a OS gerada pelo cronograma mostra o plano na ficha: link para quem vê o PMOC, só o nome para quem não vê", async () => {
+    const { FichaOs } = await import("@/components/os/ficha/ficha-os");
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     const os = { cliente: { nome: "Hospital Santa Clara Ltda", nomeFantasia: "Hospital Santa Clara" }, historico: [], atividades: [], prazos: [], descricao: "Manutenção", criadoEm: AGORA.toISOString(), previsaoConclusao: AGORA.toISOString() };
     const ver = async (permissoes: Permissoes, pmoc: unknown) => {
       if (root) { act(() => root.unmount()); caixa.remove(); }
-      await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(ResumoOs, { os: { ...os, pmoc }, central: { falta: [], prazoOs: { situacao: "SEM_PRAZO", diasAtraso: 0, diasRestantes: 0 }, prazosAtividades: [] } as any, onAba: () => {} }) }));
+      await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(FichaOs, { os: { ...os, pmoc }, central: { prazoOs: { situacao: "SEM_PRAZO", diasAtraso: 0, diasRestantes: 0 } } as any }) }));
       const el = $("[data-pmoc-da-os]");
       return el ? [el.tagName, texto(el), el.getAttribute("href")] : null;
     };

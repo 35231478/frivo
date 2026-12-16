@@ -23,7 +23,8 @@ export async function moverFotoDeGrupo(ctx: ContextoExecucao, d: FotoMomento): P
   if (f.itemId) return { ok: false, status: 400, erro: MSG_FOTO_DE_ITEM };
   if (!podeApagarFotoEquipamentoNoApp(ctx, f.criadoPorId)) return { ok: false, status: 403, erro: MSG_SO_QUEM_TIROU_MOVE };
   if (f.momento === d.momento) return { ok: true, status: 200, dados: { id: f.id, momento: d.momento, movida: false } };
-  await prisma.fotoAtendimento.update({ where: { id: f.id }, data: { momento: d.momento } });
+  // Só o id de volta: sem select, o Prisma devolve a linha inteira, com a foto (fotos fora do banco, parte b)
+  await prisma.fotoAtendimento.update({ where: { id: f.id }, data: { momento: d.momento }, select: { id: true } });
   return { ok: true, status: 200, dados: { id: f.id, momento: d.momento, movida: true } };
 }
 

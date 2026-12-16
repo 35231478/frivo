@@ -4,6 +4,7 @@ import { defPara } from "@/lib/importacao/entidades";
 import { analisar, ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
 import { carregarContexto, conferirEmailsUnicos, gravarImportacao } from "@/lib/importacao/servidor";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
+import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 
 /**
  * Importação em massa por planilha (clientes, unidades, contatos, equipamentos, fornecedores, serviços, produtos, estoque, colaboradores, veículos) — motor único.
@@ -31,7 +32,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     const ligacoes = lerLigacoes(form.get("ligacoes"), def.colunas);
     const tabela = lerPlanilha(Buffer.from(await arquivo.arrayBuffer()), (arquivo as File).name ?? "", MAX_BYTES_IMPORTACAO);
-    analise = analisar(tabela, def, await carregarContexto(g.entidade, g.empresaId, g.podeAtualizar, g.permitido), ligacoes);
+    const contexto = await carregarContexto(g.entidade, g.empresaId, g.podeAtualizar, g.permitido);
+    // A prévia mostra o texto como vai ser gravado: com a correção de maiúsculas e minúsculas da empresa (ou sem, se desligada)
+    analise = await comCorrecaoDaEmpresa(g.empresaId, () => analisar(tabela, def, contexto, ligacoes));
     // E-mail que é login (colaborador com acesso ao app, contato com portal): a mesma checagem da ficha, já na prévia
     analise = await conferirEmailsUnicos(g.entidade, analise, g.empresaId);
   } catch (e) {
@@ -51,6 +54,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     return NextResponse.json({ erro: "Nenhuma linha válida para gravar: corrija a planilha e envie de novo." }, { status: 400 });
 
   // Toda importação confirmada vira um lote (Implantação › Importações), com o nome do arquivo
-  const r = await gravarImportacao(g.entidade, analise, g.empresaId, { usuarioId: g.usuarioId, arquivo: (arquivo as File).name ?? "planilha" });
+  const analiseOk = analise;
+  const r = await comCorrecaoDaEmpresa(g.empresaId, () =>
+    gravarImportacao(g.entidade, analiseOk, g.empresaId, { usuarioId: g.usuarioId, arquivo: (arquivo as File).name ?? "planilha" }));
   return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: r.erros.length, erros: r.erros, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
 }

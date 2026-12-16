@@ -10,6 +10,7 @@ import { OrcamentoForm } from "@/components/forms/orcamento-form";
 import { padroesOrcamento } from "@/lib/orcamentos/padroes-server";
 import { podeVerCusto } from "@/lib/orcamentos/estoque-margem-server";
 import { semCustoNosServicos } from "@/lib/orcamentos/estoque-margem";
+import { responsaveisTecnicos } from "@/lib/rt/responsaveis-server";
 
 export const metadata: Metadata = { title: "Editar orçamento" };
 
@@ -61,11 +62,8 @@ export default async function EditarOrcamentoPage({
       select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, unidadeUso: true, fatorUso: true, valorPadrao: true, uso: true, codigoOrigem: true, tabelaExclusivaId: true },
       orderBy: { nome: "asc" },
     }),
-    prisma.tecnico.findMany({
-      where: { empresaId, ativo: true, tipo: "RESPONSAVEL_TECNICO" },
-      select: { id: true, nome: true, crea: true },
-      orderBy: { nome: "asc" },
-    }),
+    // A lista da empresa (o principal na frente), com o RT já escolhido neste orçamento mesmo que tenha saído dela
+    responsaveisTecnicos(empresaId, orcamento.responsavelTecnicoId),
     prisma.termoReferenciaTemplate.findMany({
       where: { empresaId, ativo: true },
       select: { id: true, nome: true, conteudo: true },

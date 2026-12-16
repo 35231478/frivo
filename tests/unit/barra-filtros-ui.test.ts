@@ -114,9 +114,11 @@ describe("seletor de período", () => {
     expect(ultimo()).toEqual({ ...LIMPO, de: "2026-11-11", ate: "2026-11-20" });
   });
 
-  it("só mês (competência): setas e rótulo, sem menu", async () => {
+  it("só mês (competência): setas e rótulo, sem menu; o rótulo é texto, e não um botão que não faz nada", async () => {
     await barraPeriodo({}, { somenteMes: true });
     expect(txt($("[data-mes-rotulo]"))).toBe("Novembro de 2026");
+    expect($("[data-periodo-menu]")!.tagName).toBe("SPAN");
+    expect($("[data-periodo-menu]")!.closest("button")).toBeNull();
     await clicar($("[data-periodo-menu]"));
     expect($("[data-periodo-opcoes]")).toBeNull();
     await clicar($("[data-mes-seguinte]"));

@@ -153,7 +153,7 @@ const attrs = (h: string, a: string) => [...h.matchAll(new RegExp(`${a}="([^"]+)
 describe("configuração de impressão", () => {
   it("padrão: tudo ligado; cliente vê tudo menos 'não atendidos' e 'horários'", () => {
     // R1: "Executado por"; A25: "Previstos e vinculados" (conferência do escritório: só na versão interna por padrão)
-    expect(SECOES_RELATORIO.map((s) => s.id)).toEqual(["resultado", "previstoVinculado", "clienteLocal", "equipe", "equipamentos", "fotos", "adicionais", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "assinaturas", "executadoPor"]);
+    expect(SECOES_RELATORIO.map((s) => s.id)).toEqual(["resultado", "previstoVinculado", "clienteLocal", "equipe", "equipamentos", "fotos", "adicionais", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "totais", "assinaturas", "executadoPor"]);
     expect(SECOES_RELATORIO.every((s) => CONFIG_RELATORIO_PADRAO[s.id].ativo)).toBe(true);
     expect(SECOES_RELATORIO.filter((s) => !CONFIG_RELATORIO_PADRAO[s.id].cliente).map((s) => s.id)).toEqual(["previstoVinculado", "naoAtendidos", "tempos"]);
     expect(mesclarConfigRelatorio(null)).toEqual(CONFIG_RELATORIO_PADRAO);
@@ -223,6 +223,7 @@ describe("montagem do relatório por equipamento", () => {
     const d = montarRelatorioOs(await osCarregada(), { numero: "REL-1", observacao: "Sem pendências.", assinaturaUrl: null, assinadoPor: null, assinadoEm: null });
     expect(d.resultado).toEqual({
       texto: "2 de 3 equipamentos atendidos · 1 de 1 atividade concluída. Limpeza de filtros e verificação elétrica.",
+      relato: "Limpeza de filtros e verificação elétrica.", // parte 15: o relatório em EN/ES remonta os números e põe o relato depois
       atendidos: 2, totalEquipamentos: 3, atividades: 1, concluidas: 1,
     });
     expect([d.numeroOs, d.numeroRelatorio, d.tipos, d.situacao, d.solicitacao]).toEqual(["OS-2026-0042", "REL-1", ["Preventiva"], "Concluída", "Manutenção preventiva mensal"]);
@@ -382,8 +383,10 @@ const interna = async (id: string, versao?: string) => {
   const { default: P } = await import("@/app/(impressao)/ordens/[id]/relatorio/page");
   return renderToStaticMarkup(await P({ params: Promise.resolve({ id }), searchParams: Promise.resolve(versao ? { versao } : {}) }));
 };
-const TODAS = ["cabecalho", "resultado", "clienteLocal", "equipe", "equipamentos", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "assinaturas", "executadoPor"]; // R1: o técnico que executou assina no fim
-const DO_CLIENTE = TODAS.filter((s) => s !== "naoAtendidos" && s !== "tempos");
+// Parte 6 (igual ao Field): Informações complementares, Descrição do serviço e Informações de atendimento (uma por
+// atividade, com os horários e o colaborador) no lugar de Equipe e Horários e duração. R1: o técnico que executou assina no fim
+const TODAS = ["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atendimento", "equipamentos", "checklistGeral", "naoAtendidos", "observacoes", "assinaturas", "executadoPor"];
+const DO_CLIENTE = TODAS.filter((s) => s !== "naoAtendidos");
 
 describe("versões do relatório", () => {
   it("link público = versão do cliente: sem as seções 'só interno' e sem a marca interna", async () => {
@@ -394,6 +397,11 @@ describe("versões do relatório", () => {
     expect(h).not.toContain("data-marca-interna");
     expect(h).not.toContain("Cassete do auditório");
     expect(h).not.toContain("1h 35min");
+    // Informações de atendimento (Field): "Atividade 1" com a situação e o colaborador; os horários, só se ligados para o cliente
+    expect(h).toContain("Informações de atendimento");
+    expect(h).toMatch(/data-atendimento-relatorio="1"/);
+    expect(h).toContain("Colaborador");
+    expect(h).not.toContain("Duração");
     // blocos por equipamento com TAG, checklist e fotos de cada um
     expect(attrs(h, "data-equipamento")).toEqual(["eqB", "eqA"]);
     // só o eqA tem TAG (R4: na linha de identificação do cabeçalho do bloco)
@@ -422,7 +430,8 @@ describe("versões do relatório", () => {
   it("a configuração da empresa manda: só interno some do cliente; desligada some das duas", async () => {
     salvarConfig(comConfig({ fotos: { ativo: true, cliente: false }, equipe: { ativo: false, cliente: true }, tempos: { ativo: true, cliente: true } }));
     const cli = await publica("tok-1");
-    expect(secoes(cli)).toEqual(["cabecalho", "resultado", "clienteLocal", "equipamentos", "checklistGeral", "tempos", "observacoes", "assinaturas", "executadoPor"]);
+    expect(secoes(cli)).toEqual(["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atendimento", "equipamentos", "checklistGeral", "observacoes", "assinaturas", "executadoPor"]);
+    expect(cli).toContain("1h 35min"); // os horários ligados para o cliente aparecem nos quadros da atividade
     expect(cli).not.toContain(IMG("FOTO_A"));
     expect(cli).not.toContain(IMG("FOTO_GERAL"));
     expect(cli).toContain("Filtro limpo"); // checklist continua
@@ -452,7 +461,7 @@ describe("versões do relatório", () => {
     T("atividadeTecnico").length = 0;
     T("atividadeEquipamento").length = 0;
     const h = await interna("os1");
-    expect(secoes(h)).toEqual(["cabecalho", "resultado", "clienteLocal", "checklistGeral", "tempos", "assinaturas"]);
+    expect(secoes(h)).toEqual(["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atendimento", "checklistGeral", "assinaturas"]);
   });
 
   it("isolamento e permissão: token inexistente/OS de outra empresa = 404; sem login = login; sem Ordens = sem permissão", async () => {
@@ -490,8 +499,8 @@ describe("tela Configurações › Impressão da OS", () => {
     const h = await tela();
     expect(attrs(h, "data-secao")).toEqual(SECOES_RELATORIO.map((s) => s.id));
     expect(h).toMatch(/aria-checked="false" aria-label="Incluir Fotos da execução"/);
-    expect(h).toContain('data-conta="cliente">10<'); // R1: + "Executado por"
-    expect(h).toContain('data-conta="interna">12<'); // A25: + "Previstos e vinculados" (só interna)
+    expect(h).toContain('data-conta="cliente">11<'); // R1: + "Executado por"; parte 15: + "Valores" (linha de totais)
+    expect(h).toContain('data-conta="interna">13<'); // A25: + "Previstos e vinculados" (só interna)
     expect(h).not.toContain("data-somente-leitura");
     logar(so({ configuracoes: { visualizar: true } }));
     const r = await tela();

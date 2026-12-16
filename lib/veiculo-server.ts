@@ -1,20 +1,23 @@
 import { prisma } from "@/lib/prisma";
 import { contarNaoVaiUsar } from "@/lib/checklist-diario/servidor";
 import { hojeDiaCivil, inicioHojeBR } from "@/lib/fuso";
+import { diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
 
 /**
  * Conta os alertas relacionados à frota de veículos para o sino e o dashboard:
  * - checklistPendente: veículos ativos sem checklist preenchido hoje (se houver template ativo)
  * - checklistsComAlertas: checklists preenchidos hoje com itens em alerta (notifica o gestor)
- * - documentosVencendo: veículos com documento/seguro vencendo em até 30 dias (ou vencido)
+ * - documentosVencendo: veículos com documento/seguro vencendo nos dias de aviso da empresa (ou vencido)
  * - veiculosManutencao: veículos com status MANUTENCAO
- * - revisaoChegando: veículos com próxima revisão em até 30 dias
+ * - revisaoChegando: veículos com próxima revisão nos dias de aviso da empresa
  */
 export async function contarAlertasVeiculos(empresaId: string) {
   const agora = new Date();
   const inicioHoje = inicioHojeBR(agora); // checklist de hoje (instante) — dia de Brasília
   const hojeCivil = hojeDiaCivil(agora); // vencimentos/revisão são dias civis
-  const em30 = hojeDiaCivil(agora, 30);
+  // Os dias de aviso da empresa (Configurações › veiculoAvisoDias; padrão de fábrica 30, o prazo fixo de antes)
+  const diasAviso = await diasAvisoVeiculoDaEmpresa(empresaId);
+  const em30 = hojeDiaCivil(agora, diasAviso);
 
   const [templatesAtivos, veiculosAtivos, checklistsHoje, [checklistsComAlertas, checklistAlerta], veiculosManutencao, docsVencendo, seguroVencendo, revisaoChegando] =
     await Promise.all([
@@ -52,5 +55,7 @@ export async function contarAlertasVeiculos(empresaId: string) {
     documentoVencendoVeiculoId,
     veiculosManutencao,
     revisaoChegando,
+    /** Os dias de aviso da empresa (o painel mostra "próximos N dias") */
+    diasAvisoVeiculo: diasAviso,
   };
 }

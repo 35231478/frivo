@@ -201,8 +201,8 @@ describe("D12: cancelar conta a pagar avulsa pede o motivo", () => {
   const abrir = async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     await montar(createElement(ContaPagarAcoes, { conta }));
-    // FIN-34: "Cancelar conta" fica no ⋮ da ficha
-    await clicar("[data-mais-acoes-conta]");
+    // PR C: "Cancelar lançamento" fica no ⋮ (o mesmo menu do Outras ações ▾ do detalhe)
+    await clicar("[data-acao=menu]");
     await clicar('[data-menu-acoes] [data-item="cancelar"]');
   };
 

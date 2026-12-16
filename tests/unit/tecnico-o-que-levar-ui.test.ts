@@ -362,6 +362,9 @@ describe("O que levar — Agenda e dentro da OS", () => {
 
 describe("Como chegar — o botão de rota", () => {
   it("o botão se chama 'Como chegar', é um link de verdade para o mapa e pergunta o app na primeira vez", async () => {
+    // P-17: a aB (em andamento) pausada, para a aA seguir a próxima com o "Cheguei" ao lado do "Como chegar" (sem a
+    // pausa, a aA perde o "Cheguei" enquanto a aB está em andamento: tests/unit/app-p02-p17-meu-dia*.test.ts)
+    ajustarCartao = (c) => (c.atividadeId === "aB" ? { ...c, pausa: { clientId: "pz", motivo: "Aguardando peça", inicio: "2026-11-12T14:00:00.000Z", impedimento: false } } : c);
     await abrirMeuDia();
     expect(acoes("aA")).toEqual(["Como chegar", "Cheguei", "A caminho"]);
     expect(acoes("aS")).toEqual(["Como chegar"]); // na linha de cada OS, mesmo fora da próxima

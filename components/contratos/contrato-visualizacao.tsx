@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
-  BellRing, Building2, CalendarClock, CalendarDays, ChevronLeft, ClipboardList, DollarSign, FileSignature, FileText, HardHat,
-  History, MapPin, Paperclip, Pencil, Receipt, Repeat, StickyNote, Thermometer, Timer, TrendingUp,
+  Activity, BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ClipboardList, Copy, DollarSign, FileSignature,
+  FileText, HardHat, History, MapPin, Paperclip, Pencil, Receipt, StickyNote, Thermometer, Timer, TrendingUp, Wrench,
 } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
+import { AbrirArt } from "@/components/arts/abrir-art";
 import { StatusPill } from "@/components/ui/status-pill";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
@@ -12,37 +13,53 @@ import { ContratoDocumentos } from "@/components/forms/contrato-documentos";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { AbasVisualizacao, type AbaVisualizacao } from "@/components/contratos/abas-visualizacao";
 import { MudarStatusContrato, type HistoricoStatusItem } from "@/components/contratos/status-contrato";
+import { PainelAcompanhamento, PainelCronograma, PainelOsDoContrato, type PlanoDoCronograma } from "@/components/contratos/acompanhamento-contrato";
+import { progressoDaVigencia } from "@/lib/contratos/termino";
+import { LIMITE_OS_CONTRATO, type OsDoContrato } from "@/lib/contratos/acompanhamento-server";
 import { HistoricoReajustes, HistoricoStatusContrato, ProximoReajuste, type ReajusteItem } from "@/components/contratos/historico-contrato";
 import {
   LABELS_AJUSTE_FIM_SEMANA, LABELS_INDICE_REAJUSTE, LABELS_MES, LABELS_PERIODICIDADE, LABELS_PRIORIDADE, LABELS_TIPO_CONTRATO,
-  LABELS_TIPO_VENCIMENTO, formatarCpfCnpj, formatarData, formatarMoeda,
+  LABELS_FORMA_PAGAMENTO, LABELS_TIPO_VENCIMENTO, cn, formatarCpfCnpj, formatarData, formatarMoeda,
 } from "@/lib/utils";
-import { chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
+import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import { ultimoReajuste, type ResumoAno } from "@/lib/contratos/parcela";
+import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { ROTULO_MODO, ROTULO_SEM_MODO, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
+import { mesesDaVigencia } from "@/lib/contratos/renovacao";
+import { contratoContaComoAtivo } from "@/lib/contratos/vigencia";
+import { RenovarContrato, type DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
 import type { TomStatus } from "@/components/ui/status-pill";
+import { nomeComFormacao, registroRt } from "@/lib/rt/registro";
+import { itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
 
 type Data = Date | string;
 
 export interface ContratoParaVer {
   id: string; numero: string; status: string; tipo: string; periodicidade: string;
   valorMensal: number | null; valorTotal: number | null;
+  /** Contratos (itens, 15/12): os itens de serviço e o desconto (o valor da cobrança é derivado deles) */
+  itens?: { id: string; descricao: string; quantidade: number; valorUnitario: number; servico: { nome: string; codigo: string | null } | null }[];
+  descontoTipo?: "VALOR" | "PERCENTUAL" | null; desconto?: number | null;
   dataInicio: Data; dataFim: Data | null; criadoEm: Data;
   cliente: { id: string; nome: string; nomeFantasia: string | null; cpfCnpj: string | null };
-  origemOrcamento: { id: string; codigo: string } | null;
+  /** O orçamento de origem: o comum (Gerar contrato) ou a proposta de contrato (Converter em contrato) */
+  origemOrcamento: { id: string; codigo: string; tipo: string } | null;
   descricaoServicos: string | null; observacoes: string | null;
   diaFaturamento: number | null; tipoVencimento: string | null; diasAposVencimento: number | null; diaFixoMes: number | null;
   ajusteFinsDeSemana: string | null; nfseReferencia: string; servico: { id: string; nome: string; codigo: string | null } | null;
   faturamentoAdicionais: string; materiaisCampo: string | null;
+  // Contratos PR2 (faturamento como no CA): classificação e pagamento das cobranças (opcionais: dados antigos não têm)
+  categoriaFinanceira?: { nome: string } | null; centroCusto?: { nome: string } | null; contaBancaria?: { nome: string } | null;
+  formaPagamento?: string | null; primeiroVencimento?: Data | null; observacoesPagamento?: string | null; observacaoNota?: string | null;
   faturamentoAutomatico: boolean; aprovacaoAutomatica: boolean; emitirNfseAuto: boolean; emitirBoletoAuto: boolean; reembolsaDespesas: boolean;
+  nfseSoQuandoPago?: boolean; emailDetalhesDia?: number | null;
   reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null;
   reajusteAdiadoAte: Data | null; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
-  alertaDias: number | null; alertaEmailCliente: boolean;
-  renovacaoAutomatica: boolean; renovacaoMeses: number | null; notificarClienteRenovacao: boolean; notificarClienteDias: number | null;
-  responsavelTecnico: { id: string; nome: string; crea: string | null } | null; exibirRTPDF: boolean;
+  responsavelTecnico: { id: string; nome: string; crea: string | null; formacao?: string | null } | null; exibirRTPDF: boolean;
   artNumero: string | null; artVencimento: Data | null;
   prazosAtendimento: RegraAtendimento[];
   anexos: { id: string; nome: string; tipo: string; tamanho: number; categoria?: string | null; criadoEm: Data }[];
@@ -72,7 +89,7 @@ export interface ContratoVisualizacaoProps {
   /** Os equipamentos dos locais passam de `limiteEquipamentos`: o "Ver todos" leva à lista filtrada */
   limiteEquipamentos: number;
   /** As cobranças (contas a receber) do contrato: null = a pessoa não vê o financeiro (os valores nem saem do servidor) */
-  cobrancas: { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number } | null;
+  cobrancas: { proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number; porAno?: ResumoAno[] } | null;
   /** Financeiro › Contas a receber: o "Abrir" de cada cobrança */
   podeAbrirConta: boolean;
   /** Financeiro › Medições: o atalho para o Faturamento de contratos */
@@ -83,6 +100,16 @@ export interface ContratoVisualizacaoProps {
   vendedor: ReactNode | null;
   horarioComercial: string;
   abaInicial?: string | null;
+  /** Proposta 5.4: os dias de aviso do fim da vigência da empresa (a pílula fica em atenção dentro deles) */
+  diasAviso: number;
+  /** O Renovar (botão e faixa): null = a pessoa não edita contratos ou o contrato não se renova */
+  renovacao: DadosRenovacao | null;
+  /** Item 5: as OS do contrato (Acompanhamento e OS do contrato). null = a pessoa não vê OS */
+  os: OsDoContrato | null;
+  /** Item 5: os planos ligados, para o cronograma só leitura. null = sem PMOC para a pessoa ou a empresa */
+  cronogramas: PlanoDoCronograma[] | null;
+  /** Item 5: o Duplicar (o Novo contrato preenchido com este). null = a pessoa não cria contratos */
+  duplicarHref: string | null;
 }
 
 /**
@@ -96,10 +123,18 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
   const c = p.contrato;
   const nomeCliente = c.cliente.nomeFantasia || c.cliente.nome;
   const passo = passoCobranca(c.periodicidade);
-  const vig = vigencia(c.dataFim);
+  const vig = vigencia(c, p.diasAviso);
 
+  const progresso = progressoDaVigencia(chaveDiaCivil(c.dataInicio), c.dataFim ? chaveDiaCivil(c.dataFim) : null, chaveDiaCivil(hojeDiaCivil()));
+  const os = p.os;
   const abas: AbaVisualizacao[] = [
     { id: "contrato", label: "Contrato", icone: <FileText className="w-4 h-4" aria-hidden />, conteudo: <PainelContrato {...p} /> },
+    ...(os ? [
+      { id: "acompanhamento", label: "Acompanhamento", icone: <Activity className="w-4 h-4" aria-hidden />,
+        conteudo: <PainelAcompanhamento progresso={progresso} numeros={os} temPlano={!!p.cronogramas?.length} /> },
+      { id: "os", label: "OS do contrato", icone: <Wrench className="w-4 h-4" aria-hidden />, badge: os.previstas.total + os.ocorrencias.total,
+        conteudo: <PainelOsDoContrato previstas={os.listas.previstas} ocorrencias={os.listas.ocorrencias} limite={LIMITE_OS_CONTRATO} /> },
+    ] : []),
     { id: "escopo", label: "Escopo e locais", icone: <ClipboardList className="w-4 h-4" aria-hidden />, badge: p.locais.length, conteudo: <PainelEscopo {...p} /> },
     { id: "faturamento", label: "Faturamento", icone: <DollarSign className="w-4 h-4" aria-hidden />, conteudo: <PainelFaturamento {...p} /> },
     ...(p.planos ? [{ id: "planos", label: "Planos de manutenção", icone: <CalendarClock className="w-4 h-4" aria-hidden />, conteudo: (
@@ -107,6 +142,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
         {p.planos}
       </FormSection>
     ) }] : []),
+    ...(p.cronogramas ? [{ id: "cronograma", label: "Cronograma", icone: <CalendarRange className="w-4 h-4" aria-hidden />, conteudo: <PainelCronograma planos={p.cronogramas} /> }] : []),
     { id: "rt", label: "RT, ART e documentos", icone: <HardHat className="w-4 h-4" aria-hidden />, badge: c.anexos.length, conteudo: <PainelRt {...p} /> },
     { id: "historico", label: "Histórico", icone: <History className="w-4 h-4" aria-hidden />, conteudo: <PainelHistorico {...p} /> },
   ];
@@ -129,7 +165,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
                   {c.valorMensal != null && <> · <span className="tabular-nums" data-valor-contrato>{formatarMoeda(c.valorMensal)}</span>{passo > 1 ? ` ${textoFrequencia(passo)}` : "/mês"}</>}
                 </p>
                 <div className="flex items-center gap-1.5 flex-wrap mt-2" data-sinais-contrato>
-                  <MudarStatusContrato contratoId={c.id} status={c.status} podeMudar={p.podeEditar} podeCancelar={p.podeCancelar} />
+                  <MudarStatusContrato contratoId={c.id} status={c.status} podeMudar={p.podeEditar} podeCancelar={p.podeCancelar} atalhoPausar />
                   <StatusPill tom={vig.tom} data-vigencia-contrato="">{vig.texto}</StatusPill>
                   {p.vendedor}
                 </div>
@@ -138,6 +174,12 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:justify-end" data-acoes-contrato>
               {/* O contrato vai junto do envio só quando está ativo: é dos ativos que a tela de envio tira "quem atende" */}
               <AtalhoDocumentacao clienteId={c.cliente.id} contratoId={c.status === "ATIVO" ? c.id : null} />
+              {p.renovacao && <RenovarContrato dados={p.renovacao} variante="botao" />}
+              {p.duplicarHref && (
+                <Link href={p.duplicarHref} data-duplicar-contrato className="btn-secondary min-h-[44px]" title="Novo contrato com os dados e os itens deste">
+                  <Copy className="w-4 h-4" aria-hidden /> Duplicar
+                </Link>
+              )}
               {p.podeEditar && (
                 <Link href={`/contratos/${c.id}/editar`} data-editar-contrato className="btn-secondary min-h-[44px]">
                   <Pencil className="w-4 h-4" aria-hidden /> Editar
@@ -147,6 +189,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
           </div>
         </header>
 
+        {p.renovacao && <RenovarContrato dados={p.renovacao} variante="faixa" />}
         <AbasVisualizacao abas={abas} inicial={p.abaInicial} />
       </div>
     </div>
@@ -155,8 +198,8 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
 
 /* ───────── Painéis ───────── */
 
-function PainelContrato({ contrato: c, veClientes }: ContratoVisualizacaoProps) {
-  const meses = mesesDeVigencia(c.dataInicio, c.dataFim);
+function PainelContrato({ contrato: c, veClientes, diasAviso, podeEditar }: ContratoVisualizacaoProps) {
+  const meses = mesesDaVigencia(chaveDiaCivil(c.dataInicio), c.dataFim ? chaveDiaCivil(c.dataFim) : null);
   return (
     <>
       <Secao id="dados" titulo="Dados do contrato" icone={<FileSignature className="w-3.5 h-3.5" />} linhas={[
@@ -164,9 +207,10 @@ function PainelContrato({ contrato: c, veClientes }: ContratoVisualizacaoProps) 
         ["CPF/CNPJ do cliente", c.cliente.cpfCnpj ? formatarCpfCnpj(c.cliente.cpfCnpj) : null],
         ["Número", c.numero],
         ["Tipo", LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo],
-        ["Origem", c.origemOrcamento ? <Link href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>Proposta {c.origemOrcamento.codigo}</Link> : null],
+        ["Origem", c.origemOrcamento ? <Link href={`/orcamentos/${c.origemOrcamento.id}`} className="text-acento hover:underline" data-origem-orcamento>{c.origemOrcamento.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} {c.origemOrcamento.codigo}</Link> : null],
         ["Cadastrado em", formatarData(c.criadoEm)],
       ]} />
+      <ItensDaVisualizacao c={c} />
       <Secao id="valores" titulo="Valores" icone={<DollarSign className="w-3.5 h-3.5" />} linhas={[
         ["Cobrança", LABELS_PERIODICIDADE[c.periodicidade] ?? c.periodicidade],
         [passoCobranca(c.periodicidade) > 1 ? "Valor da cobrança" : "Valor mensal", c.valorMensal != null ? formatarMoeda(c.valorMensal) : null],
@@ -176,21 +220,8 @@ function PainelContrato({ contrato: c, veClientes }: ContratoVisualizacaoProps) 
         ["Início", formatarData(c.dataInicio)],
         ["Fim", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],
         ["Duração", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
-        ["Situação", vigencia(c.dataFim).texto],
+        ["Situação", vigencia(c, diasAviso).texto],
       ]} />
-      {/* D15: renovação e alertas ainda sem rotina; fora da ficha até existirem (lib/contratos/opcoes-sem-rotina) */}
-      {(CONTRATO_OPCOES_ATIVAS.renovacao || CONTRATO_OPCOES_ATIVAS.alertas) && (
-        <Secao id="renovacao" titulo="Renovação e alertas" icone={<Repeat className="w-3.5 h-3.5" />} linhas={[
-          ...(CONTRATO_OPCOES_ATIVAS.renovacao ? [
-            ["Renovação automática", c.renovacaoAutomatica ? `Sim${c.renovacaoMeses ? `, por ${c.renovacaoMeses} ${c.renovacaoMeses === 1 ? "mês" : "meses"}` : ""}` : "Não"],
-            ["Avisar o cliente da renovação", c.renovacaoAutomatica && c.notificarClienteRenovacao ? `Sim${c.notificarClienteDias != null ? `, ${c.notificarClienteDias} dias antes` : ""}` : null],
-          ] satisfies Linha[] : []),
-          ...(CONTRATO_OPCOES_ATIVAS.alertas ? [
-            ["Alerta de vencimento", c.alertaDias != null ? `${c.alertaDias} dias antes` : null],
-            ["Alerta de vencimento por e-mail ao cliente", c.alertaEmailCliente ? "Sim" : "Não"],
-          ] satisfies Linha[] : []),
-        ]} />
-      )}
       <FormSection title="Reajuste anual" icon={<TrendingUp className="w-3.5 h-3.5" />}>
         {!c.reajusteAtivo ? (
           <p className="text-sm text-ink-muted" data-reajuste-desligado>Sem reajuste anual.</p>
@@ -201,9 +232,10 @@ function PainelContrato({ contrato: c, veClientes }: ContratoVisualizacaoProps) 
               ["Percentual ao ano", c.reajusteIndice === "PERCENTUAL_FIXO" && c.reajustePercentual != null ? `${c.reajustePercentual.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}%` : null],
               ["Mês de aniversário", c.reajusteMesAniversario ? LABELS_MES[c.reajusteMesAniversario] : "O mês do início"],
               ["Avisar antes do aniversário", c.reajusteNotificar ? `Sim${c.reajusteNotificarDias != null ? `, ${c.reajusteNotificarDias} dias antes` : ""}` : "Não"],
+              ["Último reajuste", textoUltimoReajuste(c.reajustes) ?? "Nenhum aplicado ainda"],
             ]} />
             <ProximoReajuste
-              c={c} comSugestao
+              c={c} comSugestao podeDecidir={podeEditar}
               decididos={c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
             />
           </div>
@@ -274,6 +306,15 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
   );
 }
 
+/** Contratos PR3: "dd/mm/aaaa: +x% (R$ a para R$ b)" do último reajuste aplicado; null = nenhum */
+function textoUltimoReajuste(reajustes: ReajusteItem[]): string | null {
+  const r = ultimoReajuste(reajustes);
+  if (!r) return null;
+  const pct = Number(r.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+  const dePara = `${formatarMoeda(Number(r.valorAnterior))} para ${formatarMoeda(Number(r.valorNovo))}`;
+  return `${formatarData(r.data)}: ${pct}% (${dePara})`;
+}
+
 function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamento }: ContratoVisualizacaoProps) {
   const passo = passoCobranca(c.periodicidade);
   const vencimento = c.tipoVencimento === "DIA_FIXO_MES"
@@ -281,7 +322,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
     : c.tipoVencimento === "DIAS_APOS_FATURAMENTO"
       ? `${LABELS_TIPO_VENCIMENTO.DIAS_APOS_FATURAMENTO}${c.diasAposVencimento != null ? `: ${c.diasAposVencimento} dias` : ""}`
       : null;
-  const etapas = [c.faturamentoAutomatico && "medição", c.aprovacaoAutomatica && "aprovação", c.emitirNfseAuto && "NFS-e", c.emitirBoletoAuto && "boleto"].filter(Boolean) as string[];
+  const etapas = [c.faturamentoAutomatico && "medição", c.aprovacaoAutomatica && "aprovação", c.emitirNfseAuto && (c.nfseSoQuandoPago ? "NFS-e quando paga" : "NFS-e"), c.emitirBoletoAuto && "boleto"].filter(Boolean) as string[];
   return (
     <>
       <Secao id="regra-faturamento" titulo="Regra de faturamento" icone={<Receipt className="w-3.5 h-3.5" />} linhas={[
@@ -289,11 +330,19 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
         ["Dia de faturamento", c.diaFaturamento ? `Dia ${c.diaFaturamento}` : "O dia de faturamento do cliente"],
         ["Vencimento", vencimento],
         ["Vencimento em dia não útil", c.ajusteFinsDeSemana ? LABELS_AJUSTE_FIM_SEMANA[c.ajusteFinsDeSemana] ?? c.ajusteFinsDeSemana : null],
-        ["Serviço da nota", c.servico ? `${c.servico.codigo ? `${c.servico.codigo} · ` : ""}${c.servico.nome}` : "Sem serviço padrão"],
+        ["1º vencimento", c.primeiroVencimento ? formatarData(c.primeiroVencimento) : null],
+        ["Categoria financeira", c.categoriaFinanceira?.nome ?? "A categoria padrão de mensalidade de contrato"],
+        ["Centro de custo", c.centroCusto?.nome ?? null],
+        ["Forma de pagamento", c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : null],
+        ["Conta de recebimento", c.contaBancaria?.nome ?? null],
+        ["Observações de pagamento", c.observacoesPagamento ?? null],
+        ["Observação da nota", c.observacaoNota ?? null],
+        ["Serviço da nota", c.servico ? `${c.servico.codigo ? `${c.servico.codigo} · ` : ""}${c.servico.nome}${(c.itens?.length ?? 0) > 1 ? " (e os dos outros itens)" : ""}` : "Sem serviço do catálogo nos itens"],
         ["Período na nota", c.nfseReferencia === "ANTERIOR" ? "Período anterior" : "Período corrente"],
         ["Serviços avulsos das OS", c.faturamentoAdicionais === "CONSOLIDADO" ? "Consolidados na fatura do mês" : "Faturas separadas"],
         ["Materiais usados nas OS", c.materiaisCampo ? ROTULO_MODO[c.materiaisCampo as ModoMateriaisCampo] ?? c.materiaisCampo : ROTULO_SEM_MODO],
         ["Faturamento automático", c.faturamentoAutomatico ? `Ligado (${etapas.join(", ")})` : "Desligado"],
+        ["E-mail com os detalhes da cobrança", c.emailDetalhesDia ? `Todo dia ${c.emailDetalhesDia}` : null],
         ["Cliente reembolsa despesas de campo", c.reembolsaDespesas ? "Sim" : "Não"],
       ]} />
       {veFaturamento && (
@@ -317,6 +366,34 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
                 <ContasReceberVinculadas contas={cobrancas.ultimas} podeAbrir={podeAbrirConta} />
               </div>
             )}
+            {/* Contratos PR3: o histórico das cobranças por ano (o ano da competência), do mais recente */}
+            {(cobrancas.porAno?.length ?? 0) > 0 && (
+              <div className="overflow-x-auto" data-cobrancas-por-ano>
+                <p className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Histórico por ano</p>
+                <table className={PLANILHA.tabela}>
+                  <thead>
+                    <tr className={PLANILHA.cabecalho}>
+                      <th className={cn(PLANILHA.th, "text-left")}>Ano</th>
+                      <th className={cn(PLANILHA.th, "text-right")}>Cobranças</th>
+                      <th className={cn(PLANILHA.th, "text-right")}>Total (R$)</th>
+                      <th className={cn(PLANILHA.th, "text-right")}>Recebido (R$)</th>
+                      <th className={cn(PLANILHA.th, "text-right")}>A receber (R$)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cobrancas.porAno!.map((a) => (
+                      <tr key={a.ano} className={PLANILHA.linha} data-ano-cobrancas={a.ano}>
+                        <td className={PLANILHA.td}>{a.ano}</td>
+                        <td className={cn(PLANILHA.td, PLANILHA.numero)}>{a.cobrancas}</td>
+                        <td className={cn(PLANILHA.td, PLANILHA.numero)}>{valorSemMoeda(a.valor)}</td>
+                        <td className={cn(PLANILHA.td, PLANILHA.numero)}>{valorSemMoeda(a.recebido)}</td>
+                        <td className={cn(PLANILHA.td, PLANILHA.numero, a.aReceber > 0 ? "font-medium text-ink" : "text-ink-muted")}>{valorSemMoeda(a.aReceber)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             {podeAbrirConta && cobrancas.total > 0 && (
               <Link href={`/financeiro/contas-receber?clienteId=${encodeURIComponent(c.cliente.id)}&periodo=todos`} className="inline-block text-sm font-medium text-acento hover:underline" data-ver-contas-cliente>
                 Ver todas as contas do cliente
@@ -329,29 +406,43 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
   );
 }
 
-function PainelRt({ contrato: c, art, veClientes }: ContratoVisualizacaoProps) {
+function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualizacaoProps) {
+  // Anotação do Edione (varredura operacional, PR 4): a ART se escolhe ou se cadastra na edição do contrato (aba RT)
+  const escolher = podeEditar && (
+    <Link href={`/contratos/${c.id}/editar?aba=rt`} className="text-sm font-medium text-acento hover:underline" data-escolher-art>
+      {art ? "Trocar a ART" : "Escolher ou cadastrar a ART"}
+    </Link>
+  );
   return (
     <>
       <Secao id="rt" titulo="Responsável técnico" icone={<HardHat className="w-3.5 h-3.5" />} linhas={[
-        ["Responsável técnico", c.responsavelTecnico ? `${c.responsavelTecnico.nome}${c.responsavelTecnico.crea ? ` · CREA ${c.responsavelTecnico.crea}` : ""}` : "Não definido"],
+        ["Responsável técnico", c.responsavelTecnico ? [nomeComFormacao(c.responsavelTecnico), registroRt(c.responsavelTecnico.crea)].filter(Boolean).join(" · ") : "Não definido"],
         // D15: sem efeito no PDF ainda (lib/contratos/opcoes-sem-rotina)
         ["RT e ART no PDF da OS", CONTRATO_OPCOES_ATIVAS.rtArtNoPdf ? (c.exibirRTPDF ? "Sim" : "Não") : null],
       ]} />
       <FormSection title="ART" icon={<FileSignature className="w-3.5 h-3.5" />}>
         {art ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-art-contrato={art.id}>
+            {/* A ART abre na gaveta, sem sair do contrato (a mesma da tela de ARTs) */}
             {veClientes
-              ? <Link href={`/arts?art=${encodeURIComponent(art.id)}`} className="font-semibold text-acento hover:underline tabular-nums" data-link-art>ART {art.numero}</Link>
+              ? <AbrirArt artId={art.id} className="font-semibold text-acento hover:underline tabular-nums" data-link-art>ART {art.numero}</AbrirArt>
               : <span className="font-semibold text-ink tabular-nums">ART {art.numero}</span>}
             <StatusPill tom={art.tom} tamanho="sm">{art.situacao}</StatusPill>
             <span className="text-ink-muted">{art.detalhe}</span>
+            {escolher}
           </div>
         ) : c.artNumero ? (
-          <p className="text-sm text-ink" data-art-legado>
-            ART {c.artNumero} <span className="text-ink-muted">(digitado, sem cadastro{c.artVencimento ? ` · vence ${formatarData(c.artVencimento)}` : ""})</span>
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-sm text-ink" data-art-legado>
+              ART {c.artNumero} <span className="text-ink-muted">(digitado, sem cadastro{c.artVencimento ? ` · vence ${formatarData(c.artVencimento)}` : ""})</span>
+            </p>
+            {escolher}
+          </div>
         ) : (
-          <p className="text-sm text-ink-muted" data-sem-art>Nenhuma ART ligada a este contrato.</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-sm text-ink-muted" data-sem-art>Nenhuma ART ligada a este contrato.</p>
+            {escolher}
+          </div>
         )}
       </FormSection>
       <FormSection title="Contrato assinado e anexos" icon={<Paperclip className="w-3.5 h-3.5" />}>
@@ -400,6 +491,57 @@ function Linhas({ linhas }: { linhas: Linha[] }) {
   );
 }
 
+/** Os itens de serviço do contrato (como na venda recorrente): serviço, detalhe, quantidade, valor unitário e subtotal */
+function ItensDaVisualizacao({ c }: { c: ContratoParaVer }) {
+  const gravados = c.itens ?? [];
+  const linhas = itensDaCobranca({ ...c, servicoId: null, itens: gravados.map((i) => ({ ...i, servicoId: null })) });
+  const totais = totaisDoContrato(linhas, { tipo: c.descontoTipo ?? null, valor: c.desconto ?? null });
+  return (
+    <FormSection title="Itens" icon={<ClipboardList className="w-3.5 h-3.5" />}>
+      {linhas.length === 0 ? (
+        <p className="text-sm text-ink-muted" data-sem-itens>Sem itens: o contrato não gera cobrança.</p>
+      ) : (
+        <div className="space-y-3" data-itens-visualizacao>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-ink-muted border-b border-surface-border">
+                  <th className="py-2 pr-3 font-medium">Serviço</th>
+                  <th className="py-2 pr-3 font-medium">Detalhes</th>
+                  <th className="py-2 pr-3 font-medium text-right">Quantidade</th>
+                  <th className="py-2 pr-3 font-medium text-right">Valor unitário (R$)</th>
+                  <th className="py-2 font-medium text-right">Subtotal (R$)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhas.map((it, i) => {
+                  const sv = gravados[i]?.servico;
+                  return (
+                    <tr key={gravados[i]?.id ?? i} className="border-b border-surface-linha last:border-0" data-item-contrato>
+                      <td className="py-2 pr-3 text-ink">{sv ? `${sv.codigo ? `${sv.codigo} · ` : ""}${sv.nome}` : <span className="text-ink-muted">Sem serviço do catálogo</span>}</td>
+                      <td className="py-2 pr-3 text-ink break-words">{it.descricao}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{it.quantidade.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}</td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{formatarMoeda(it.valorUnitario)}</td>
+                      <td className="py-2 text-right tabular-nums">{formatarMoeda(subtotalDoItem(it))}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-end justify-end gap-3 text-right tabular-nums" data-total-itens-visualizacao>
+            <div><p className="text-[11px] text-ink-muted">Itens (R$)</p><p className="text-sm font-semibold">{formatarMoeda(totais.itens)}</p></div>
+            <span className="pb-0.5 text-ink-muted">−</span>
+            <div><p className="text-[11px] text-ink-muted">Desconto{c.descontoTipo === "PERCENTUAL" && c.desconto ? ` (${c.desconto.toLocaleString("pt-BR")}%)` : ""} (R$)</p><p className="text-sm font-semibold text-atrasado-texto">{formatarMoeda(totais.desconto)}</p></div>
+            <span className="pb-0.5 text-ink-muted">=</span>
+            <div><p className="text-[11px] text-ink-muted">Total líquido (R$)</p><p className="text-base font-bold">{formatarMoeda(totais.liquido)}</p></div>
+          </div>
+        </div>
+      )}
+    </FormSection>
+  );
+}
+
 function Secao({ id, titulo, icone, linhas }: { id: string; titulo: string; icone: ReactNode; linhas: Linha[] }) {
   return (
     <FormSection title={titulo} icon={icone}>
@@ -424,19 +566,20 @@ function PrazosDoContrato({ regras, horarioComercial }: { regras: RegraAtendimen
   );
 }
 
-/** Meses cobrados na vigência (CO4, a mesma conta do formulário): fim no aniversário do início conta até o mês anterior */
-function mesesDeVigencia(inicio: Data, fim: Data | null): number | null {
-  if (!fim) return null;
-  const [a, b] = [chaveDiaCivil(inicio), chaveDiaCivil(fim)].map((k) => k.split("-").map(Number));
-  if (b[0] * 10000 + b[1] * 100 + b[2] < a[0] * 10000 + a[1] * 100 + a[2]) return null;
-  const diff = (b[0] - a[0]) * 12 + (b[1] - a[1]);
-  return b[2] < a[2] ? diff : b[2] === a[2] ? Math.max(diff, 1) : diff + 1;
-}
+const textoDias = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
 
-/** "Vence em 12 dias" / "Vencido há 3 dias" / "Vigência indeterminada" (pelo dia de Brasília) */
-function vigencia(fim: Data | null): { texto: string; tom: TomStatus } {
-  const dias = fim ? diasAteDiaCivil(fim) : null;
+/**
+ * A pílula da vigência (pelo dia de Brasília). Contrato ativo: "Vence em 12 dias" (em atenção dentro dos dias de aviso
+ * da empresa), "Vence hoje", "Vencido há 3 dias". CT-01: o que não está ativo (encerrado, cancelado, suspenso,
+ * aguardando assinatura) não "vence": mostra só até quando vai a vigência.
+ */
+function vigencia(c: { status: string; dataFim: Data | null }, diasAviso: number): { texto: string; tom: TomStatus } {
+  const dias = c.dataFim ? diasAteDiaCivil(c.dataFim) : null;
   if (dias == null) return { texto: "Vigência indeterminada", tom: "previsto" };
-  if (dias < 0) return { texto: `Vencido há ${Math.abs(dias)} dias`, tom: "atrasado" };
-  return { texto: `Vence em ${dias} dias`, tom: dias <= 30 ? "atencao" : "ok" };
+  if (!contratoContaComoAtivo(c.status)) {
+    return { texto: `${dias < 0 ? "Vigência terminou em" : "Vigência até"} ${formatarData(c.dataFim!)}`, tom: "previsto" };
+  }
+  if (dias < 0) return { texto: `Vencido há ${textoDias(-dias)}`, tom: "atrasado" };
+  if (dias === 0) return { texto: "Vence hoje", tom: "atencao" };
+  return { texto: `Vence em ${textoDias(dias)}`, tom: dias <= diasAviso ? "atencao" : "ok" };
 }

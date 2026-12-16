@@ -114,7 +114,8 @@ describe("Configurações › Dados da empresa e Preferências", () => {
     expect(txt(caixa.querySelector("h2"))).toBe("Dados da empresa");
     expect(dica("Inscrição estadual")).toBe("Impressa no cabeçalho do orçamento. Em branco, não é exibida. Informe “Isento” quando for o caso.");
     expect(dica("Dados bancários")).toBe("Exibidos no orçamento enviado ao cliente (link e impressão). Campos em branco não são exibidos.");
-    expect(dica("Responsável técnico")).toContain("ART emitida após aprovação");
+    // A seção do RT virou a lista de responsáveis técnicos (tests/unit/responsaveis-tecnicos-ui.test.ts)
+    expect(dica("Responsáveis técnicos")).toContain("O principal já vem escolhido em todo orçamento, contrato, PMOC e ART novos");
     expect(dica("Endereço")).toBe("Usado no cálculo da distância até os clientes e na busca do município da NFS-e.");
     for (const longo of ["Saem no orçamento", "Usado para calcular distância", "O orçamento novo já vem", "Sai no cabeçalho"]) expect(txt(caixa)).not.toContain(longo);
   });

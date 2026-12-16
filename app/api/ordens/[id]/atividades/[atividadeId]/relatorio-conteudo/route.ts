@@ -25,7 +25,7 @@ const corpoSchema = z.object({
   higienizacaoFabricante: texto(MAX_TEXTO_HIGIENIZACAO),
   higienizacaoRegistro: texto(MAX_TEXTO_HIGIENIZACAO),
   higienizacaoMetodo: texto(MAX_METODO_HIGIENIZACAO),
-  /** O texto do técnico corrigido ("Conferir e enviar"). Vazio ou igual ao original: volta a valer o original */
+  /** O texto do técnico corrigido ("Revisar e enviar"). Vazio ou igual ao original: volta a valer o original */
   relatorioTexto: texto(MAX_TEXTO_RELATORIO),
   equipamentos: z.array(z.object({
     equipamentoId: z.string().min(1),
@@ -88,7 +88,7 @@ async function resposta(empresaId: string, a: NonNullable<Awaited<ReturnType<typ
 /**
  * R4 (teste de campo 05/12): o que o ESCRITÓRIO escreve ou corrige no relatório da atividade (aba Relatórios da OS):
  * quem acompanhou no local, a situação e o que precisa de cada equipamento atendido, a higienização (produto,
- * fabricante, registro, método), a conclusão e o próximo passo. E, no "Conferir e enviar", o texto do técnico
+ * fabricante, registro, método), a conclusão e o próximo passo. E, no "Revisar e enviar", o texto do técnico
  * corrigido (o original fica guardado). Ler pede "ver OS"; gravar pede "editar OS".
  */
 export async function GET(_: NextRequest, { params }: Params) {

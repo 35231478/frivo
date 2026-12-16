@@ -6,6 +6,7 @@ import { osJaFaturada } from "@/lib/faturamento-os";
 import { partesBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
 import { respostaPortaoPrestacao } from "@/lib/estoque/devolucao-server";
+import { respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -57,6 +58,9 @@ export async function POST(_: NextRequest, { params }: Params) {
   // E4.3 — Portões 2/3
   const portao = await respostaPortaoPrestacao(empresaId, id, "gerar a medição");
   if (portao) return portao;
+  // Ficha da OS, parte 5: com "Faturar espera a conferência", a OS a conferir não fatura (lib/os/conferencia)
+  const aConferir = await respostaPortaoConferencia(empresaId, session.user!, id);
+  if (aConferir) return aConferir;
 
   const ref = partesBR(os.dataConclusao ?? new Date()); // mês/ano de Brasília
   // Sem contrato, o valor é o dos itens EXECUTADOS (não o orçado inteiro)

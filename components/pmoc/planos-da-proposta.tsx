@@ -1,0 +1,76 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, FileBadge, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/avisos";
+import { Dica } from "@/components/ui/dica";
+import { locaisSemPlano, resumoDosRascunhos, type LocalDoContrato, type ResultadoRascunhos } from "@/lib/pmoc-do-contrato";
+
+/**
+ * A proposta de contrato convertida oferece os planos de manutenção: um rascunho por local do contrato, já preenchido
+ * (cliente, local, contrato, vigência e frequência da proposta, RT e ART, equipamentos ativos do local). A pessoa abre
+ * cada um, confere e publica. O local que já tem plano ligado ao contrato aparece com o link (nada é duplicado).
+ *
+ * `podeCriar`: PMOC › Criar com o módulo ligado (sem ela, só a lista dos planos).
+ */
+export function PlanosDaProposta({ contratoId, locais, podeCriar }: { contratoId: string; locais: LocalDoContrato[]; podeCriar: boolean }) {
+  const router = useRouter();
+  const [criando, setCriando] = useState(false);
+  const [erro, setErro] = useState("");
+  const [criados, setCriados] = useState<ResultadoRascunhos["criados"]>([]);
+  const faltam = locaisSemPlano(locais);
+  const comPlano = locais.filter((l) => l.plano);
+  if (!podeCriar && !comPlano.length) return null;
+
+  async function criar() {
+    setCriando(true); setErro("");
+    try {
+      const res = await fetch("/api/pmocs/do-contrato", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoId }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível criar os planos."); return; }
+      setCriados(d.criados ?? []);
+      toast(resumoDosRascunhos(d));
+      router.refresh();
+    } catch { setErro("Erro de conexão."); } finally { setCriando(false); }
+  }
+
+  const novos = new Set(criados.map((c) => c.id));
+  return (
+    <section className="card-padded space-y-3" data-planos-da-proposta>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div className="min-w-0">
+          <h3 className="card-title flex items-center gap-2">
+            <FileBadge className="w-4 h-4 text-primary-500" aria-hidden /> Planos de manutenção
+            <Dica rotulo="Planos de manutenção" texto="A OS periódica do contrato vem do plano de manutenção. O plano nasce em rascunho, com o cliente, o local, o contrato, a vigência e a frequência da proposta, o RT e a ART do contrato e os equipamentos ativos do local. Rascunho não gera OS: confira e publique." />
+          </h3>
+          {podeCriar && faltam.length > 0 && (
+            <p className="text-sm text-ink-muted mt-0.5" data-locais-sem-plano={faltam.length}>
+              {faltam.length === 1 ? `O local ${faltam[0].nome} ainda não tem plano.` : `${faltam.length} locais ainda não têm plano.`} Crie em rascunho, já preenchido, e só confira e publique.
+            </p>
+          )}
+        </div>
+        {podeCriar && faltam.length > 0 && (
+          <Button type="button" variant="primary" loading={criando} onClick={criar} data-criar-planos>
+            <Plus className="w-4 h-4" aria-hidden /> {faltam.length === 1 ? "Criar o plano em rascunho" : `Criar ${faltam.length} planos em rascunho`}
+          </Button>
+        )}
+      </div>
+      {erro && <p className="text-sm text-atrasado" role="alert" data-erro-planos>{erro}</p>}
+      {comPlano.length > 0 && (
+        <ul className="divide-y divide-surface-border border border-surface-border rounded-lg">
+          {comPlano.map((l) => (
+            <li key={l.unidadeId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0 truncate"><span className="text-ink-muted">{l.nome}:</span> <span className="font-medium text-ink">{l.plano!.nome}</span></span>
+              <Link href={`/pmoc/${l.plano!.id}`} className="inline-flex items-center gap-1 font-medium text-primary-600 hover:underline shrink-0" data-plano-do-local={l.plano!.id}>
+                {novos.has(l.plano!.id) ? "Conferir e publicar" : "Abrir o plano"} <ArrowRight className="w-3.5 h-3.5" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

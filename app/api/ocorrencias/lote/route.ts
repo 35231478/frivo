@@ -8,7 +8,7 @@ import { exigirOcorrencias, respostaDoErro } from "@/lib/ocorrencias/api-server"
 import { dispensar } from "@/lib/ocorrencias/servidor";
 import { agendarCorretivas, MAX_OCORRENCIAS_LOTE } from "@/lib/ocorrencias/lote-server";
 
-const ids = z.array(z.string().trim().min(1)).min(1, "Escolha pelo menos uma ocorrência.").max(MAX_OCORRENCIAS_LOTE, `No máximo ${MAX_OCORRENCIAS_LOTE} de uma vez.`);
+const ids = z.array(z.string().trim().min(1)).min(1, "Escolha pelo menos uma pendência.").max(MAX_OCORRENCIAS_LOTE, `No máximo ${MAX_OCORRENCIAS_LOTE} de uma vez.`);
 const loteSchema = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("dispensar"), ids, motivo: dispensaSchema }),
   /** Quem executa, como toda OS nova (lib/os/abertura) */

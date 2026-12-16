@@ -1,9 +1,9 @@
-import { AlertTriangle, PauseCircle, Receipt, Smartphone } from "lucide-react";
+import { AlertTriangle, Bookmark, PauseCircle, Receipt, Shapes, Smartphone } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import {
   Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  Hash, CaseSensitive, UserPlus, Blocks, Rocket, DatabaseBackup, Percent, House, MessageCircle, Send,
+  Hash, UserPlus, Blocks, Rocket, DatabaseBackup, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -31,6 +31,8 @@ export interface ItemConfig {
   soAdmin?: boolean;
   /** Outras palavras que acham o cartão na busca (as opções de dentro da tela: "ISS", "marca d'água", "raio") */
   termos?: string[];
+  /** O cartão abre a PÁGINA do item (`href`), não a gaveta: telas que vieram do menu lateral em 16/12 */
+  pagina?: boolean;
 }
 
 /** Um bloco de cartões dentro do grupo. `titulo` vazio = sem título; `avancado` = fechado até "Mostrar avançado" */
@@ -62,6 +64,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // Mesma permissão dos Módulos: quem configura a empresa
           { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Rocket, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
           { id: "empresa", href: "/configuracoes", icone: Building2, label: "Dados da empresa", dica: "Razão social, CNPJ, endereço e logo", termos: ["CNPJ", "logo", "logomarca", "endereço", "dados bancários", "responsável técnico", "ART", "CNAE", "inscrição"] },
+          // 16/12: saiu do menu Comercial (certidões e documentos com validade); só com o módulo ligado
+          { id: "documentos-empresa", href: "/documentos-empresa", pagina: true, icone: FileBadge, label: "Documentos da empresa", dica: "Certidões e documentos da empresa com validade", termos: ["certidão", "CND", "alvará", "licitação", "vencimento"] },
           // Loja de Módulos: a EMPRESA liga e desliga o que usa (acima do RBAC do usuário).
           // Mexer exige "Configurações › Gerenciar" — a mesma de quem cuida dos perfis de acesso.
           { id: "modulos", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Blocks, label: "Módulos", dica: "O que esta empresa usa do Frivo: ligar e desligar módulos", termos: ["ligar", "desligar", "estoque", "frota", "PMOC", "QR"] },
@@ -75,7 +79,6 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         titulo: "Avançado", avancado: true,
         itens: [
           { id: "numeracao", href: "/configuracoes/numeracao", icone: Hash, label: "Numeração de documentos", dica: "Próximo número de orçamento, OS, contrato, fatura, pedido e contas", termos: ["número", "sequência", "prefixo"] },
-          { id: "padronizacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: CaseSensitive, label: "Padronização de digitação", dica: "Padroniza nomes, e-mails e endereços dos cadastros em maiúsculas e minúsculas", termos: ["maiúsculas", "minúsculas"] },
           // Backup portátil: só o administrador (a rota confere o papel no banco antes de gerar)
           { id: "exportar-dados", href: "/configuracoes", soAdmin: true, icone: DatabaseBackup, label: "Exportar dados", dica: "Cópia dos dados da empresa em planilhas (.zip), para guardar ou levar", termos: ["backup", "cópia", "zip"] },
         ],
@@ -109,22 +112,32 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
       {
         titulo: "Ordens de serviço",
         itens: [
-          { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Tipos de serviço executados pela empresa", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
-          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais e ISS", termos: ["ISS", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório"] },
+          { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Cada tipo de OS com seu prazo, o que exige e o que o app mostra", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
+          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais, ISS e orçamento aprovado", termos: ["ISS", "orçamento aprovado", "gerar OS", "cobrança", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório", "maiúsculas", "minúsculas", "digitação"] },
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades", termos: ["checklist", "questionário", "PMOC"] },
+          // OS igual ao Field (parte 12): as etiquetas da OS e as classificações da atividade, que nasciam só na OS
+          { id: "marcadores", href: "/configuracoes/marcadores", icone: Bookmark, label: "Marcadores", dica: "As etiquetas que marcam a OS e filtram a lista", termos: ["etiqueta", "tag", "marcador"] },
+          { id: "classificacoes", href: "/configuracoes/classificacoes", icone: Shapes, label: "Classificações da atividade", dica: "O que a atividade é para a empresa (Dados da atividade › Classificação)", termos: ["classificação", "atividade"] },
           { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)", termos: ["impedimento", "intervalo", "pausa"] },
           { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },
           // A34: quem trata cada tipo de ocorrência, escalonamento, avisos, lembretes e reincidência
-          { id: "ocorrencias", href: "/configuracoes", modulo: "configuracoes", icone: AlertTriangle, label: "Ocorrências", dica: "Quem trata equipamento parado, em atenção, reclamação e impedimento, e os lembretes", termos: ["parado", "atenção", "reclamação", "impedimento", "escalonamento", "reincidência", "lembrete"] },
+          { id: "ocorrencias", href: "/configuracoes", modulo: "configuracoes", icone: AlertTriangle, label: "Pendências técnicas", dica: "Quem trata equipamento parado, em atenção, reclamação e impedimento, e os lembretes", termos: ["ocorrência", "parado", "atenção", "reclamação", "impedimento", "escalonamento", "reincidência", "lembrete", "comissão por indicação", "portal do cliente"] },
           { id: "impressao-os", href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê", termos: ["relatório", "PDF", "higienização", "fotos"] },
           // Leva 05/12 (R2): quando o relatório vai ao cliente (conferir antes ou automático) e o modelo da mensagem
           { id: "envio-relatorio", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem"] },
+          // Retorno programado (09/12): dias de aviso antes da próxima manutenção e o texto da mensagem ao cliente.
+          // A rota antiga é do módulo Retorno programado: desligado, o cartão some
+          { id: "retornos", href: "/configuracoes/retornos", modulo: "configuracoes", icone: CalendarClock, label: "Retorno programado", dica: "Quando a próxima manutenção avisa em Pendências e a mensagem ao cliente", termos: ["próxima manutenção", "retorno", "aviso", "preventiva", "mensagem"] },
+          // 16/12: saiu do menu Frota; a permissão continua a da Frota (moduloDaRota) e some com a Frota desligada
+          { id: "checklists-veiculo", href: "/configuracoes/checklists-veiculo", pagina: true, icone: ClipboardCheck, label: "Checklists de veículo", dica: "Modelos de checklist que os colaboradores preenchem no veículo", termos: ["frota", "veículo", "checklist veículo", "inspeção"] },
         ],
       },
       {
         titulo: "Catálogo",
         itens: [
           { id: "tipos-equipamento", href: "/configuracoes/tipos-equipamento", icone: Thermometer, label: "Tipos de equipamento", dica: "Categorias de equipamento e formulários de cada tipo", termos: ["categoria", "formulário por tipo"] },
+          // 16/12: saiu do menu Equipamentos (A24/A30); a mesma permissão de antes (Equipamentos › Editar)
+          { id: "conferir-cadastro", href: "/equipamentos/conferir", pagina: true, modulo: "equipamentos", acao: "editar", icone: ClipboardCheck, label: "Conferir cadastro", dica: "O que o técnico alterou no cadastro em campo e modelos com tipos diferentes", termos: ["equipamento", "alterado em campo", "sugestão", "marca", "modelo"] },
           { id: "servicos", href: "/configuracoes/servicos", icone: Wrench, label: "Serviços", dica: "Serviços prestados, usados em OS e orçamentos", termos: ["serviço", "preço", "ISS por serviço"] },
           { id: "produtos", href: "/configuracoes/produtos", icone: Package, label: "Produtos", dica: "Peças e materiais usados nos serviços", termos: ["peça", "material"] },
           { id: "categorias-produto", href: "/configuracoes/categorias-produto", icone: Tags, label: "Categorias de produto", dica: "Grupos de produtos para listas, filtros e contagens", termos: ["grupo de produto"] },
@@ -143,18 +156,18 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         itens: [
           { id: "orcamento", href: "/configuracoes/orcamento", icone: FileSignature, label: "Orçamentos e propostas", dica: "Validade, garantias, materiais, não incluso e normas do orçamento novo", termos: ["validade", "garantia", "não incluso", "normas", "prazo para orçar", "lembretes"] },
           // COM-1: valores de pagamento — "Desempenho › Gerenciar", como o bônus e o fechamento do mês
-          { id: "comissoes", href: "/configuracoes", modulo: "desempenho", acao: "gerenciar", icone: Percent, label: "Comissões", dica: "Regras de comissão do vendedor, quando fica devida e a base de cálculo", termos: ["comissão", "vendedor", "indicação"] },
+          { id: "comissoes", href: "/configuracoes", modulo: "desempenho", acao: "gerenciar", icone: Percent, label: "Comissões", dica: "Regras de comissão do vendedor, quando fica devida e a base de cálculo", termos: ["comissão", "vendedor"] },
           // Termos de referência saiu do menu (Edione, 07/12): só as propostas antigas que já têm termo mostram o bloco
         ],
       },
       {
         titulo: "Financeiro",
         itens: [
-          { id: "categorias-financeiras", href: "/configuracoes/financeiro/categorias", icone: Tags, label: "Categorias financeiras", dica: "Classificam cobranças e despesas (ex.: Contrato Mensal)", termos: ["plano de contas", "classificação"] },
+          { id: "categorias-financeiras", href: "/configuracoes/financeiro/categorias", icone: Tags, label: "Categorias financeiras", dica: "Planos de receita e de despesa, com grupos numerados", termos: ["plano de contas", "classificação", "categorias padrão"] },
           { id: "centros-custo", href: "/configuracoes/financeiro/centros-custo", icone: Target, label: "Centros de custo", dica: "Alocação das despesas (ex.: obra, frota)", termos: ["custo"] },
           { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", acao: "fluxoCaixa", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado", termos: ["reembolso", "despesa", "limite"] },
           { id: "dados-fiscais", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", dica: "Emitente de NFS-e: regime, município e certificado A1", termos: ["NFS-e", "nota fiscal", "certificado", "regime", "ISS por município"] },
-          { id: "banco-inter", href: "/configuracoes/integracoes/inter", icone: Landmark, label: "Banco Inter", dica: "Boletos e baixa automática dos pagamentos", termos: ["boleto", "Pix", "banco"] },
+          { id: "banco-inter", href: "/configuracoes/integracoes/inter", icone: Landmark, label: "Integrações bancárias", dica: "Os bancos que emitem boleto com Pix e dão baixa sozinhos.", termos: ["boleto", "Pix", "banco", "Inter", "certificado"] },
         ],
       },
     ],
@@ -185,12 +198,19 @@ export const ITENS_SEM_CARTAO: (ItemConfig & { aba: SecaoConfigId; origem: strin
   { id: "email-templates", aba: "clientes", href: "/configuracoes/email/templates", icone: Mail, label: "Modelos de e-mail", dica: "Assunto e corpo dos e-mails automáticos", origem: "email" },
 ];
 
-export const secaoConfig = (id: SecaoConfigId) => SECOES_CONFIGURACOES.find((s) => s.id === id)!;
-
 /** Todos os itens que abrem na gaveta, com a aba de cada um */
 export const ITENS_CONFIGURACOES: (ItemConfig & { aba: SecaoConfigId })[] = [
   ...SECOES_CONFIGURACOES.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.map((i) => ({ ...i, aba: s.id })))),
   ...ITENS_SEM_CARTAO,
+];
+
+/**
+ * As telas que têm cartão em Configurações mas abrem a própria página (o menu lateral acende Configurações nelas).
+ * /perfis-acesso é a página inteira dos Perfis de acesso, que também abrem na gaveta (cartão "perfis").
+ */
+export const ROTAS_PAGINA_CONFIG: string[] = [
+  ...SECOES_CONFIGURACOES.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.filter((i) => i.pagina).map((i) => i.href))),
+  "/perfis-acesso",
 ];
 
 export const itemConfig = (id: string | null | undefined) => ITENS_CONFIGURACOES.find((i) => i.id === id) ?? null;

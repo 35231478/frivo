@@ -138,7 +138,7 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
     const h = await historico(c.os);
     expect(h).toHaveLength(1);
     expect(h[0].usuarioId).toBe("uT");
-    expect(h[0].detalhes).toBe(`"Loja ${c.un.slice(2)}" não tinha posição no cadastro: ficou a do aparelho na chegada do técnico (precisão do GPS 12 m). Posição -23.561684, -46.655981. (app do técnico)`);
+    expect(h[0].detalhes).toBe(`"Loja ${c.un.slice(2)}" não tinha posição no cadastro: ficou a do aparelho na chegada do técnico (precisão do GPS 12 m). Posição -23.561684, -46.655981. (app do colaborador)`);
     // a chegada em si é a de sempre
     expect(await prisma.atividadeAviso.count({ where: { atividadeId: c.at, evento: "CHEGOU" } })).toBe(1);
     // e o Meu dia já traz a unidade com posição (a rota com as coordenadas)

@@ -32,7 +32,7 @@ export interface PrecoVendaProps {
   /** produto do cadastro (vazio = produto novo da nota, que ainda vai ser criado) */
   produtoId?: string | null;
   unidade: string;
-  /** custo por unidade do produto: o último de compra, ou o desta nota (na conciliação) */
+  /** custo por unidade do produto: o custo médio (lib/estoque/custo › custosMedios), ou o desta nota (na conciliação) */
   custo: number | null;
   rotuloCusto?: string;
   preco: number | null;
@@ -56,7 +56,7 @@ export interface PrecoVendaProps {
  * marcada como "ainda não salvo". Só grava quando a pessoa clica em salvar (ou, no rascunho da nota,
  * ao lançar): o custo mudar nunca muda o preço sozinho.
  */
-export function PrecoVenda({ produtoId, unidade, custo, rotuloCusto = "Último custo de compra", preco, margemVenda, podeEditar, className, compacto, rascunho }: PrecoVendaProps) {
+export function PrecoVenda({ produtoId, unidade, custo, rotuloCusto = "Custo médio", preco, margemVenda, podeEditar, className, compacto, rascunho }: PrecoVendaProps) {
   const router = useRouter();
   const semCusto = custo == null || !(custo > 0);
   const inicial = rascunho?.valor ?? null;
@@ -175,9 +175,7 @@ export function PrecoVenda({ produtoId, unidade, custo, rotuloCusto = "Último c
             <Button type="button" onClick={salvar} loading={enviando} disabled={enviando || !mudou || !!erroMargem} data-salvar-preco><Tag className="w-4 h-4" /> Salvar preço</Button>
           )}
         </div>
-      ) : (
-        <p className="text-xs text-ink-muted">Para mudar o preço, precisa de Configurações › gerenciar (o mesmo do cadastro de produtos).</p>
-      )}
+      ) : null}
       {(erroMargem || erroPreco) && <p className="text-xs text-atrasado" role="alert">{erroMargem ?? erroPreco}</p>}
       {podeEditar && precoDaMargemAlvo != null && salvo.preco != null && Math.abs(precoDaMargemAlvo - salvo.preco) >= 0.01 && (
         <p className="text-xs text-ink-muted" data-sugestao-margem-alvo>

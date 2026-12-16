@@ -14,7 +14,7 @@ const ler = (arq: string) => readFileSync(path.resolve(__dirname, "../..", arq),
 
 describe("o que o Financeiro reivindica", () => {
   it("as ações do dinheiro (antecipar reembolso inclusive); NFS-e e folha são os módulos deles", () => {
-    for (const a of ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "perdas", "anteciparReembolso"]) expect(moduloDaPermissao("financeiro", a), a).toBe("financeiro");
+    for (const a of ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "perdas", "anteciparReembolso", "encargosBoleto"]) expect(moduloDaPermissao("financeiro", a), a).toBe("financeiro");
     expect(moduloDaPermissao("financeiro", "fiscal")).toBe("fiscal");
     expect(moduloDaPermissao("financeiro", "folha")).toBe("folha");
     expect(moduloCatalogo("financeiro")!.gateAtivo).toBe(true);

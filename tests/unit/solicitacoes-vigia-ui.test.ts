@@ -60,7 +60,7 @@ async function montar(permissoes: Permissoes = permissoesTotais()) {
   document.body.appendChild(caixa);
   root = createRoot(caixa);
   await act(async () => {
-    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(SolicitacoesGaveta, { totalInicial: 1, children: createElement("div", { "data-calendario": "" }, "calendário") }) }));
+    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(SolicitacoesGaveta, { totalInicial: 1, tiposOs: [], children: createElement("div", { "data-calendario": "" }, "calendário") }) }));
   });
   await rodar(0);
 }

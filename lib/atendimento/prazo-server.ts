@@ -86,6 +86,16 @@ export async function marcarComparecimento(db: Db, osId: string, em: Date): Prom
   return count > 0;
 }
 
+/**
+ * O que uma tela de fora precisa ler da OS para dizer a situação do prazo de atendimento (com atendimentoDaOs e
+ * temPrazoDeAtendimento). Os nomes das colunas ficam aqui: quem lê usa este select e passa a OS inteira para o motor
+ * (ex.: o Acompanhamento do contrato, lib/contratos/acompanhamento-server).
+ */
+export const CAMPOS_PRAZO_ATENDIMENTO_OS = {
+  status: true, origem: true, contratoId: true, chamadoAbertoEm: true, dataConclusao: true,
+  atendimentoComparecerAte: true, atendimentoResolverAte: true, atendimentoComparecidoEm: true,
+} satisfies Prisma.OrdemServicoSelect;
+
 /* ───────── o que pede atenção agora ───────── */
 
 const SELECT_ALERTA = {

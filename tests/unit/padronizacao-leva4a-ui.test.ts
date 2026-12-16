@@ -85,7 +85,7 @@ beforeAll(async () => {
   await import("@/components/ui/avisos");
   for (const m of [
     () => import("@/components/providers/permissoes-provider"), () => import("@/app/(dashboard)/qrcodes/qrcodes-client"), () => import("@/app/(dashboard)/qrcodes/imprimir/imprimir-client"),
-    () => import("@/components/clientes/cliente-acoes"), () => import("@/components/equipamentos/equipamento-ativo-botao"), () => import("@/components/equipamentos/gerar-qr-botao"),
+    () => import("@/components/clientes/cliente-acoes"), () => import("@/components/equipamentos/equipamento-ativo-botao"), () => import("@/components/equipamentos/qr-botao"),
     () => import("@/components/forms/equipamento-qr-section"), () => import("@/app/(dashboard)/equipamentos/equipamentos-lista-client"), () => import("@/components/ui/select-cadastro-rapido"),
     () => import("@/components/cadastro-rapido/definicoes"),
   ]) await m();
@@ -148,11 +148,11 @@ describe("QR Codes (lista)", () => {
     await abrir(GERENCIA);
     expect($('[data-tabela-pro="qrcodes"]')).toBeTruthy();
     expect($$("[data-cartoes] [data-cartao]").map((c) => c.getAttribute("data-cartao"))).toEqual(["q1", "q2", "q3"]);
-    expect(txt($("[data-total-qr]"))).toBe("3");
+    expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("3");
     expect(txt($("[data-contagem-qr]"))).toBe("3 de 3");
     expect(dica("QR Codes")).toContain("pode ser reativada");
     expect($$("[data-qrcodes] p").filter((p) => txt(p).length > 60)).toEqual([]);
-    expect(txt($('tr[data-qr="q3"] [data-status-qr]'))).toBe("Inativo");
+    expect(txt($('tr[data-qr="q3"] [data-status-qr]'))).toBe("Inativa");
     expect(txt($('tr[data-qr="q2"]'))).toContain("Não vinculado");
   });
 
@@ -163,6 +163,7 @@ describe("QR Codes (lista)", () => {
     expect(txt($("[data-contagem-qr]"))).toBe("1 de 3");
     await digitar($("[data-busca]"), "qr-10");
     expect(linhas()).toEqual(["q1", "q2", "q3"]);
+    await clicar($("[data-abrir-filtros]"));
     await escolher($("[data-filtro-vinculo]"), "nao");
     expect(linhas()).toEqual(["q2", "q3"]);
     await escolher($("[data-filtro-status]"), "inativo");
@@ -332,7 +333,7 @@ describe("QR Codes (impressão)", () => {
     expect(txt($("style"))).toMatch(/@media screen \{ \.etiquetas-grid \{ min-width: max-content; \} \}/);
     expect($("[data-opcoes-etiqueta]")!.className).toContain("grid-cols-1");
     expect($<HTMLElement>("[data-imprimir]")!.className).toContain("w-full sm:w-auto");
-    expect(dica("Imprimir QR Codes")).toContain("tamanho real");
+    expect(dica("Imprimir etiquetas")).toContain("tamanho real");
   });
 
   // QA-58: 30 etiquetas saíam 9 (1 folha) e o menu de baixo do celular saía impresso por cima. O painel do
@@ -367,6 +368,7 @@ describe("QR Codes (impressão)", () => {
 // (leva 4 de cadastros) Inativar/Reativar do cliente passou a ser o InativarRegistro, o botão padrão dos
 // cadastros: o mesmo texto de confirmação de todo lugar, o "Antes de confirmar, saiba que" (GET …/impacto)
 // e a reativação também confirmada. Antes eram dois botões próprios com um confirmar() e um texto só dele.
+// (cadastros iguais ao Field) Na linha, como na ficha: Arquivar e Desarquivar, com o texto do filtro Arquivados.
 describe("Clientes: ações da linha", () => {
   async function abrir(permissoes: Permissoes, ativo = true) {
     const { ClienteAcoes } = await import("@/components/clientes/cliente-acoes");
@@ -396,7 +398,7 @@ describe("Clientes: ações da linha", () => {
     act(() => root.unmount());
     await abrir(P(["visualizar", "excluir"]));
     expect($("[data-abrir-cliente]")!.getAttribute("aria-label")).toBe("Ver Padaria Pão Quente");
-    expect(inativarBtn()!.getAttribute("aria-label")).toBe("Inativar cliente");
+    expect(inativarBtn()!.getAttribute("aria-label")).toBe("Arquivar cliente"); // como no Field e na ficha
   });
 
   it("cliente inativo: Reativar com editar (sem Inativar); sem editar, nada", async () => {
@@ -413,15 +415,15 @@ describe("Clientes: ações da linha", () => {
     respostas["GET /api/clientes/c1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Tem 1 contrato ativo (CT-1): continua gerando OS e cobrança até o encerramento."] } };
     await abrir(P(["visualizar", "editar", "excluir"]));
     await clicar(inativarBtn());
-    expect(txt(dialogo())).toContain("Inativar cliente Padaria Pão Quente?");
-    expect(txt(dialogo())).toContain("Tem certeza? O cliente sai das listas e seletores; nada é apagado e pode ser reativado depois.");
+    expect(txt(dialogo())).toContain("Arquivar cliente Padaria Pão Quente?");
+    expect(txt(dialogo())).toContain("O cliente sai da lista e volta pelo filtro Arquivados. Nada é apagado");
     expect(txt($("[data-avisos]"))).toContain("Tem 1 contrato ativo (CT-1)");
     // sem campo de motivo: o cliente não tem onde guardar (e o servidor não lê)
     expect($("textarea", dialogo()!)).toBeNull();
     expect(gravacoes()).toEqual([]);
-    await clicar(botao("Sim, inativar"));
+    await clicar(botao("Sim, arquivar"));
     expect(gravacoes()).toEqual([{ url: "/api/clientes/c1", metodo: "DELETE", corpo: { motivo: "" } }]);
-    expect(await toasts()).toEqual([["Cliente inativado.", "sucesso"]]);
+    expect(await toasts()).toEqual([["Cliente arquivado.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -438,7 +440,7 @@ describe("Clientes: ações da linha", () => {
     respostas["DELETE /api/clientes/c1"] = { status: 403, corpo: { erro: "Sem permissão" } };
     await abrir(P(["visualizar", "editar", "excluir"]));
     await clicar(inativarBtn());
-    await clicar(botao("Sim, inativar"));
+    await clicar(botao("Sim, arquivar"));
     expect(txt(dialogo())).toContain("Sem permissão");
     expect(await toasts()).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
@@ -448,18 +450,18 @@ describe("Clientes: ações da linha", () => {
   it("reativar: confirma, grava { ativo: true }, avisa e atualiza; recusado, não atualiza", async () => {
     await abrir(P(["visualizar", "editar"]), false);
     await clicar(reativarBtn());
-    expect(txt(dialogo())).toContain("Reativar cliente Padaria Pão Quente?");
+    expect(txt(dialogo())).toContain("Desarquivar cliente Padaria Pão Quente?");
     expect(gravacoes()).toEqual([]);
-    await clicar(botao("Reativar", dialogo()!));
+    await clicar(botao("Desarquivar", dialogo()!));
     expect(gravacoes()).toEqual([{ url: "/api/clientes/c1", metodo: "PATCH", corpo: { ativo: true } }]);
-    expect(await toasts()).toEqual([["Cliente reativado.", "sucesso"]]);
+    expect(await toasts()).toEqual([["Cliente desarquivado.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
     act(() => root.unmount());
     nav.refresh.mockClear();
     respostas["PATCH /api/clientes/c1"] = { status: 403, corpo: { erro: "Sem permissão" } };
     await abrir(P(["visualizar", "editar"]), false);
     await clicar(reativarBtn());
-    await clicar(botao("Reativar", dialogo()!));
+    await clicar(botao("Desarquivar", dialogo()!));
     expect(txt(dialogo())).toContain("Sem permissão");
     expect(nav.refresh).not.toHaveBeenCalled();
   });
@@ -471,7 +473,7 @@ describe("Equipamentos", () => {
   const item = (id: string, extra: Record<string, unknown> = {}) => ({
     id, nome: "Split da recepção", temNome: true, marca: "LG", modelo: "S4-W12", numeroSerie: "SN-1", patrimonio: "AC-01", tipo: "AR_CONDICIONADO_SPLIT", tipoLabel: "Split",
     capacidade: "12000 BTU/h", setor: "Térreo", ambiente: "Recepção", garantiaAte: null, ativo: true, qrcodeId: null, foto: null, clienteId: "c1", cliente: "Hospital Santa Clara",
-    unidadeId: "un1", unidade: "Matriz", ultimoAtendimento: null, ...extra,
+    unidadeId: "un1", unidade: "Matriz", ultimoAtendimento: null, situacao: null, ...extra,
   });
   const FILTROS = { q: "", cliente: "", unidade: "", setor: "", tipos: [], status: "ativo", garantia: "", qr: "", fluido: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
   async function abrirLista(permissoes: Permissoes, itens = [item("eq1"), item("eq2", { ativo: false, qrcodeId: "q1" })]) {
@@ -479,7 +481,7 @@ describe("Equipamentos", () => {
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
     // a página do servidor monta a lista dentro da seleção em massa (quem pode editar ganha as caixas)
     await montar(createElement(SelecaoMassaProvider, { entidade: "equipamentos", idsPagina: itens.map((i) => i.id), total: itens.length, children: createElement(EquipamentosListaClient, {
-      itens, total: itens.length, filtros: FILTROS as any, opcoes: { clientes: [], unidades: [], setores: [], fluidos: [], tipos: [] }, resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 1 },
+      itens, total: itens.length, filtros: FILTROS as any, opcoes: { clientes: [], unidades: [], setores: [], fluidos: [], tipos: [] }, resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 1, parados: 0, emAtencao: 0 }, usaSituacao: true,
     }) }), permissoes);
   }
   const acoes = (id: string) => $(`tr[data-equipamento="${id}"] [data-acoes-equipamento]`)!;
@@ -495,7 +497,12 @@ describe("Equipamentos", () => {
   it("lista de quem tem tudo: Novo e Por foto; na linha, ficha, QR, editar e Inativar (ativo) ou Reativar (inativo)", async () => {
     await abrirLista(E(["visualizar", "criar", "editar", "excluir"]));
     expect($("[data-novo-equipamento]")).toBeTruthy();
-    expect($("[data-novo-por-foto]")!.getAttribute("aria-label")).toBe("Cadastrar pela foto da etiqueta");
+    // Por foto é uma opção do botão Novo (a seta do botão dividido)
+    expect($("[data-novo-por-foto]")).toBeNull();
+    await clicar($("[data-novo-opcoes]"));
+    expect(txt($("[data-novo-por-foto]"))).toContain("Por foto da etiqueta");
+    expect($("[data-novo-por-foto]")!.getAttribute("href")).toBe("/equipamentos/novo/foto");
+    await clicar($("[data-novo-opcoes]"));
     expect($$("a, button", acoes("eq1")).map((b) => b.getAttribute("title"))).toEqual(["Ver ficha", "Gerar ou vincular QR Code", "Editar", "Inativar"]);
     expect($$("a, button", acoes("eq2")).map((b) => b.getAttribute("title"))).toEqual(["Ver ficha", "QR Code vinculado", "Editar", "Reativar"]);
   });
@@ -519,7 +526,9 @@ describe("Equipamentos", () => {
     expect(txt(celulaDoNome("eq1"))).not.toContain("Inativo");
     expect(txt($('tr[data-equipamento="eq1"]'))).toContain("Split da recepção · LG S4-W12 · S/N SN-1 · TAG AC-01");
     // a soma das larguras cabe em 1110px (1440px de tela com o menu aberto): as ações não saem da vista
-    const larguras = [...fonte("app/(dashboard)/equipamentos/equipamentos-lista-client.tsx").matchAll(/(?:largura|minimo): (\d+)/g)].map((m) => Number(m[1]));
+    // Só as colunas à vista por padrão: as opcionais (oculta: true) entram pelo menu Colunas, quem as marca aceita rolar
+    const larguras = fonte("app/(dashboard)/equipamentos/equipamentos-lista-client.tsx").split("\n").filter((l) => !l.includes("oculta: true"))
+      .flatMap((l) => [...l.matchAll(/(?:largura|minimo): (\d+)/g)].map((m) => Number(m[1])));
     expect(larguras.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(1110);
   });
 
@@ -559,29 +568,55 @@ describe("Equipamentos", () => {
     expect($$("[data-alternar-equipamento]")).toEqual([]);
   });
 
-  it("'Gerar QR' na ficha: avisa com o código gerado e atualiza; recusado, mostra o motivo e não atualiza", async () => {
-    const { GerarQrBotao } = await import("@/components/equipamentos/gerar-qr-botao");
+  it("EQP-01: 'QR Code' na ficha (quem só cria): gerar avisa e atualiza, sem desvincular; recusado, mostra o motivo e não atualiza", async () => {
+    const { QrBotao } = await import("@/components/equipamentos/qr-botao");
+    const props = { equipamentoId: "eq1", qr: null, podeVincular: true, podeDesvincular: false, podeImprimir: false };
     respostas["POST /api/equipamentos/eq1/qrcode"] = { status: 201, corpo: { id: "q9", codigo: "QR-109" } };
-    await montar(createElement(GerarQrBotao, { equipamentoId: "eq1", variante: "botao" }), E(["visualizar", "criar"]));
+    await montar(createElement(QrBotao, props), E(["visualizar", "criar"]));
+    expect(txt($("[data-qr-botao]"))).toBe("QR Code");
+    await clicar($("[data-qr-botao]"));
     await clicar($("[data-gerar-qr]"));
     expect(await toasts()).toEqual([["QR Code QR-109 gerado.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
+    expect($("[data-desvincular-qr]")).toBeNull();
     act(() => root.unmount());
     nav.refresh.mockClear();
     respostas["POST /api/equipamentos/eq1/qrcode"] = { status: 400, corpo: { erro: "Equipamento já possui um QR Code vinculado." } };
-    await montar(createElement(GerarQrBotao, { equipamentoId: "eq1" }), E(["visualizar", "criar"]));
+    await montar(createElement(QrBotao, props), E(["visualizar", "criar"]));
+    await clicar($("[data-qr-botao]"));
     await clicar($("[data-gerar-qr]"));
-    expect((await toasts()).at(-1)).toEqual(["Equipamento já possui um QR Code vinculado.", "erro"]);
+    expect(txt($("[data-erro-qr]"))).toBe("Equipamento já possui um QR Code vinculado.");
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 
-  describe("aba QR Code da edição", () => {
+  it("EQP-01: com a etiqueta, o mesmo botão imprime (QR Codes › visualizar) e baixa; sem as permissões, nada de gravar", async () => {
+    const { QrBotao } = await import("@/components/equipamentos/qr-botao");
+    respostas["GET /api/qrcodes/q1"] = { status: 200, corpo: { imagem: "data:image/png;base64,AAAA", urlPublica: "https://x/qr/t" } };
+    await montar(createElement(QrBotao, { equipamentoId: "eq1", qr: { id: "q1", codigo: "QR-101" }, podeVincular: false, podeDesvincular: false, podeImprimir: true }), E(["visualizar"]));
+    await clicar($("[data-qr-botao]"));
+    // Mesma aba, e a seta da impressão volta para a ficha (antes abria outra aba que voltava para QR Codes)
+    expect($("[data-imprimir-qr]")!.getAttribute("href")).toBe("/qrcodes/imprimir?ids=q1&de=%2Fequipamentos%2Feq1");
+    expect($("[data-imprimir-qr]")!.getAttribute("target")).toBeNull();
+    expect($("[data-baixar-qr]")).toBeTruthy();
+    expect($("[data-desvincular-qr]")).toBeNull();
+    expect(gravacoes()).toEqual([]);
+  });
+
+  describe("seção QR (o que o botão 'QR Code' da ficha abre)", () => {
     async function abrir(qr: { id: string; codigo: string } | null) {
       const { EquipamentoQrSection } = await import("@/components/forms/equipamento-qr-section");
       respostas["GET /api/qrcodes"] = { status: 200, corpo: [{ id: "q5", codigo: "QR-105" }] };
       respostas["GET /api/qrcodes/q1"] = { status: 200, corpo: { imagem: "data:image/png;base64,AAAA", urlPublica: "https://x/qr/t" } };
       await montar(createElement(EquipamentoQrSection, { equipamentoId: "eq1", qrInicial: qr }), E(["visualizar", "editar"]));
     }
+
+    it("a lista de etiquetas livres recusada (403) deixa o seletor vazio, sem quebrar a seção", async () => {
+      const { EquipamentoQrSection } = await import("@/components/forms/equipamento-qr-section");
+      respostas["GET /api/qrcodes"] = { status: 403, corpo: { erro: "Sem permissão." } };
+      await montar(createElement(EquipamentoQrSection, { equipamentoId: "eq1", qrInicial: null }), E(["visualizar", "criar"]));
+      expect($("[data-gerar-qr]")).toBeTruthy();
+      expect($$("select option").filter((o) => (o as HTMLOptionElement).value)).toHaveLength(0);
+    });
 
     it("desvincular pede confirmação; cancelar não grava; confirmar grava, avisa e a aba volta ao 'sem QR'", async () => {
       await abrir({ id: "q1", codigo: "QR-101" });
@@ -843,8 +878,9 @@ describe("as telas da leva seguem o padrão (varredura)", () => {
     expect(pagina).toContain("data-cartoes");
     expect(pagina).toContain("Novo cliente");
     expect(pagina).not.toContain("Novo Cliente");
-    // o botão de criar continua atrás da permissão
-    expect(pagina).toMatch(/\{podeCriar && \(/);
+    // o botão de criar continua atrás da permissão (cadastros iguais ao Field: o alto da lista está em TopoListaClientes)
+    expect(pagina).toMatch(/<TopoListaClientes podeCriar=\{podeCriar\} etiquetas=\{etiquetas\} total=\{total\} \/>/);
+    expect(fonte("components/clientes/topo-lista-clientes.tsx")).toMatch(/novo=\{podeCriar \? <BotaoNovo rotulo="Novo cliente" href="\/clientes\/novo"/);
   });
 
   it("QR Codes: toda ação que grava está atrás de QR Codes › gerenciar, e a tela não oferece excluir de vez", () => {
@@ -855,7 +891,7 @@ describe("as telas da leva seguem o padrão (varredura)", () => {
   });
 
   it("gravações das telas de equipamento avisam (toast) e os seletores editam no contexto", () => {
-    for (const f of ["components/forms/equipamento-form.tsx", "components/equipamentos/cadastro-por-foto.tsx", "components/equipamentos/gerar-qr-botao.tsx", "components/forms/equipamento-qr-section.tsx", "components/equipamentos/equipamento-ativo-botao.tsx", "components/clientes/cliente-acoes.tsx"]) {
+    for (const f of ["components/forms/equipamento-form.tsx", "components/equipamentos/cadastro-por-foto.tsx", "components/forms/equipamento-qr-section.tsx", "components/equipamentos/equipamento-ativo-botao.tsx", "components/clientes/cliente-acoes.tsx"]) {
       // (leva 4 de cadastros) as ações do cliente usam o InativarRegistro, que avisa por dentro
       expect([f, /\btoast\(|<InativarRegistro\b/.test(fonte(f))]).toEqual([f, true]);
     }

@@ -90,14 +90,21 @@ describe("N8: indicadores do painel inicial com o filtro que a lista aceita", ()
     expect(html).toContain(`nos próximos ${DIAS_AVISO_GARANTIA} dias`);
     const { readFileSync } = await import("node:fs");
     const dados = readFileSync(new URL("../../lib/dashboard/dados.ts", import.meta.url), "utf8");
-    expect(dados).toContain("hojeDiaCivil(agora, DIAS_AVISO_GARANTIA)");
+    // GER-05: a janela é a da empresa (prazosAvisoDaEmpresa), a mesma da lista; o padrão de fábrica segue 30
+    expect(dados).toContain("hojeDiaCivil(agora, prazos.garantiaEquipamento)");
     expect(dados).not.toMatch(/garantiaAte: \{ gte: hoje, lte: em60 \}/);
+    const lista = readFileSync(new URL("../../app/(dashboard)/equipamentos/page.tsx", import.meta.url), "utf8");
+    expect(lista).toContain(`prazoAviso("garantiaEquipamento", config?.garantiaEquipamentoAvisoDias)`);
   });
 
   it("Frota: Em manutenção, Documentos vencendo (regra do sino) e Revisões chegando", () => {
     const frota = (documentosVencendo: number, documentoVencendoVeiculoId: string | null) => hrefs(renderToStaticMarkup(createElement(BlocoFrota, {
-      d: { checklistPendente: 0, checklistsComAlertas: 0, checklistAlertaId: null, checklistAlertaVeiculoId: null, checklistNaoVaiUsar: 0, documentosVencendo, documentoVencendoVeiculoId, veiculosManutencao: 1, revisaoChegando: 2 },
+      d: { checklistPendente: 0, checklistsComAlertas: 0, checklistAlertaId: null, checklistAlertaVeiculoId: null, checklistNaoVaiUsar: 0, documentosVencendo, documentoVencendoVeiculoId, veiculosManutencao: 1, revisaoChegando: 2, diasAvisoVeiculo: 45 },
     })));
+    // Os dias de aviso da empresa (PR 6, VE-18): o detalhe dos dois números
+    expect(renderToStaticMarkup(createElement(BlocoFrota, {
+      d: { checklistPendente: 0, checklistsComAlertas: 0, checklistAlertaId: null, checklistAlertaVeiculoId: null, checklistNaoVaiUsar: 0, documentosVencendo: 1, documentoVencendoVeiculoId: null, veiculosManutencao: 0, revisaoChegando: 0, diasAvisoVeiculo: 45 },
+    }))).toContain("próximos 45 dias");
     const varios = frota(3, null);
     expect(varios).toEqual(expect.arrayContaining(["/veiculos?status=manutencao", "/veiculos?aviso=documentos&status=todos", "/veiculos?aviso=revisao_proxima&status=todos"]));
     expect(frota(1, "v9")).toContain("/veiculos/v9/editar?aba=documentos");

@@ -8,7 +8,7 @@ import { materiaisPadraoDoServico, metrosPadraoDoServico, precosDeVendaParaClien
 import { camposMetrosDoMaterial } from "@/lib/orcamentos/metros-linha";
 import { prepararItemOs, type EntradaItemOs, type ItemOsPreparado } from "@/lib/os/materiais";
 import { custoDoMaterialOs } from "@/lib/os/custo";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 import { comportamentoDoProduto } from "@/lib/estoque/categoria";
 import { regraDoContrato } from "@/lib/contratos/materiais-campo";
 
@@ -156,6 +156,6 @@ export async function fixarCustosDosMateriaisOs(
     for (const l of linhas) if (l.produtoId && !gravados.has(l.produtoId)) gravados.set(l.produtoId, l.custoUnit == null ? null : Number(l.custoUnit));
   }
   const novos = materiais.filter((m) => m.produtoId && !gravados.has(m.produtoId)).map((m) => m.produtoId!);
-  const ultimos = novos.length ? await ultimosCustos(empresaId, novos, {}, db) : new Map<string, number>();
-  for (const m of materiais) m.custoUnit = custoDoMaterialOs(m, gravados, ultimos);
+  const medios = novos.length ? await custosMedios(empresaId, novos, db) : new Map<string, number>();
+  for (const m of materiais) m.custoUnit = custoDoMaterialOs(m, gravados, medios);
 }

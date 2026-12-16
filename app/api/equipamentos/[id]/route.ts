@@ -11,6 +11,7 @@ import { dadosParciais, equipamentoContextoSchema, equipamentoSchema } from "@/l
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { colunasDaExterna } from "@/lib/equipamento-externa";
 import { ligacaoDoFormulario } from "@/lib/equipamento-externa-server";
+import { nomesDoEquipamento, registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadastro-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -83,6 +84,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
       garantiaAte: garantiaAte ? new Date(garantiaAte) : null,
     },
   }));
+  // Histórico do cadastro (como no Field): o que mudou, de e para, com o nome do local e do tipo (não o id)
+  const [nomesAntes, nomesDepois] = await Promise.all([
+    nomesDoEquipamento(empresaId, existente.unidadeId, existente.tipoEquipamentoId, existente.tipo),
+    nomesDoEquipamento(empresaId, atualizado.unidadeId, atualizado.tipoEquipamentoId, atualizado.tipo),
+  ]);
+  await registrarAlteracaoEquipamento(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name },
+    { ...existente, ...nomesAntes }, { ...atualizado, ...nomesDepois });
   // PMOC B-1: levado para a unidade de OUTRO cliente: sai sozinho das OS futuras dos planos do cliente antigo
   let pmoc: string | null = null;
   const clienteAntes = (await prisma.unidade.findUnique({ where: { id: existente.unidadeId }, select: { clienteId: true } }))?.clienteId;
@@ -118,6 +126,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       where: { id }, data: dados,
       select: { id: true, nome: true, marca: true, modelo: true, numeroSerie: true, patrimonio: true, localizacao: true, unidadeId: true },
     });
+    // Histórico do cadastro: a edição de dentro da OS também conta
+    await registrarAlteracaoEquipamento(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, existente, dados);
     return NextResponse.json(atualizado);
   }
   if (typeof body.ativo !== "boolean") {

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import {
   TIPOS_VEICULO, datasAviso, lerFiltrosVeiculos, montarOrderByVeiculos, montarWhereVeiculos, whereAviso,
 } from "@/lib/veiculo-listagem";
+import { diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
 import { VeiculosListaClient, type VeiculoLinha } from "./veiculos-lista-client";
 
 export const metadata: Metadata = { title: "Veículos" };
@@ -24,8 +25,11 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   const session = await exigirModuloNaPagina("veiculos");
   const empresaId = session!.user!.empresaId;
   const f = lerFiltrosVeiculos(await searchParams);
-  const where = montarWhereVeiculos(empresaId, f);
-  const { inicioHoje, limite, inicioHojeInstante } = datasAviso();
+  // Os dias de aviso da empresa (Configurações; padrão de fábrica 30): os chips, o filtro e o destaque da linha
+  const dias = await diasAvisoVeiculoDaEmpresa(empresaId);
+  const where = montarWhereVeiculos(empresaId, f, {}, dias);
+  const { inicioHoje, limite, inicioHojeInstante } = datasAviso(new Date(), dias);
+  const avisoComDias = (a: Parameters<typeof whereAviso>[0]) => whereAviso(a, new Date(), dias);
 
   // ── Página atual (paginação no servidor; fotos NÃO vêm aqui — só se existem) ──
   const [linhas, total] = await Promise.all([
@@ -64,18 +68,18 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   for (const c of checklistsHoje) if (!checklistHoje.has(c.veiculoId)) checklistHoje.set(c.veiculoId, c.status);
 
   // ── Indicadores (chips clicáveis): no escopo do filtro de tipo, sem o próprio status/aviso ──
-  const escopo = montarWhereVeiculos(empresaId, { ...f, q: "" }, { status: true, aviso: true });
+  const escopo = montarWhereVeiculos(empresaId, { ...f, q: "" }, { status: true, aviso: true }, dias);
   const emUso = { AND: [escopo, { status: { not: "INATIVO" as const } }] };
   const contar = (extra: object | null) => prisma.veiculo.count({ where: { AND: [emUso, extra ?? {}] } });
   const [ativos, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist] = await Promise.all([
     prisma.veiculo.count({ where: emUso }),
     contar({ status: "MANUTENCAO" }),
     prisma.veiculo.count({ where: { AND: [escopo, { status: "INATIVO" }] } }),
-    contar(whereAviso("doc_vencido")),
-    contar(whereAviso("doc_vencendo")),
-    contar(whereAviso("revisao_vencida")),
-    contar(whereAviso("revisao_proxima")),
-    templatesAtivos > 0 ? contar(whereAviso("sem_checklist")) : Promise.resolve(null),
+    contar(avisoComDias("doc_vencido")),
+    contar(avisoComDias("doc_vencendo")),
+    contar(avisoComDias("revisao_vencida")),
+    contar(avisoComDias("revisao_proxima")),
+    templatesAtivos > 0 ? contar(avisoComDias("sem_checklist")) : Promise.resolve(null),
   ]);
 
   const itens: VeiculoLinha[] = linhas.map((v) => {
@@ -122,7 +126,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       total={total}
       filtros={f}
       tipos={Object.entries(TIPOS_VEICULO).map(([value, label]) => ({ value, label }))}
-      resumo={{ ativos, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist }}
+      resumo={{ ativos, manutencao, inativos, docVencido, docVencendo, revisaoVencida, revisaoProxima, semChecklist, diasAviso: dias }}
     />
     <BarraAcoesMassa />
     </SelecaoMassaProvider>

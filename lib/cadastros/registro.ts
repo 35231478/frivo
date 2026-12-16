@@ -3,10 +3,10 @@ import { corDado } from "@/lib/ui/tokens";
 import { COMPORTAMENTOS, LABEL_USO, OPCOES_USO, USO_PADRAO, USOS } from "@/lib/estoque/categoria";
 import { erroDasLinhas, erroDosItensDoKit } from "@/lib/estoque/composicao";
 import { AJUDA_MATERIAL_EQUIPAMENTO, MAX_LINHAS_MATERIAL_EQUIPAMENTO, MSG_FAIXA_INVALIDA, faixaValida } from "@/lib/tecnico/material-padrao";
-import type { Acao } from "@/lib/permissoes";
+import { TIPOS_PERFIL_LABEL, type Acao } from "@/lib/permissoes";
 import { REGIMES, REGIME_LABEL } from "@/lib/folha/calculo";
 import { itensEncargoSchema } from "@/lib/folha/validacao";
-import type { Direcao, MapaOrdem } from "@/lib/listagem";
+import { variantesDocumento, type Direcao, type MapaOrdem } from "@/lib/listagem";
 import { descricaoLc116, LISTA_LC116 } from "@/lib/nfse/lc116";
 import type { OpcaoCodigo } from "@/lib/nfse/busca-codigo";
 import { erroAliquota, formatarCnae, normalizarCnae, normalizarLc116, TRIBUTACOES_ISS } from "@/lib/nfse/servico";
@@ -20,6 +20,9 @@ import { MODO_ACOMPANHANTE_PADRAO, MODOS_ACOMPANHANTE, ROTULO_MODO_ACOMPANHANTE 
 import { FOTOS_MINIMAS_PADRAO, fotosMinimoSchema } from "@/lib/tecnico/fotos-minimas";
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 import { iconeValido } from "@/lib/equipamento/icones";
+import { BANCOS, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
+import { BANDEIRAS, MODALIDADES, TIPOS_CONTA } from "@/lib/financeiro/contas-financeiras";
+import { TITULO_APP } from "@/lib/colaborador/app";
 
 const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
 const ROTULO_URGENCIA: Record<string, string> = Object.fromEntries(URGENCIAS.map((u) => [u, URGENCIA_INFO[u].rotulo]));
@@ -60,11 +63,13 @@ export const ENTIDADES_CADASTRO = [
   // Modelos de documento: o texto com os campos entre chaves que vira ficha de EPI, termo,
   // advertência ou aditivo na ficha do colaborador
   "modelos-documento",
+  // OS igual ao Field (parte 12): os marcadores da OS e as classificações da atividade, que nasciam só na OS
+  "os-marcadores", "classificacoes-atividade",
 ] as const;
 export type EntidadeCadastro = (typeof ENTIDADES_CADASTRO)[number];
 export type ModeloCadastro = "produto" | "servico" | "cargo" | "categoriaFinanceira" | "perfilAcesso" | "modeloEncargos" | "usuario"
   | "tipoEquipamentoCustom" | "tabelaPreco" | "termoReferenciaTemplate" | "prazoTemplate" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "kitMaterial"
-  | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia";
+  | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia" | "osMarcador" | "classificacaoAtividade";
 export type AcaoCadastro = "listar" | "criar" | "editar" | "inativar" | "reativar";
 
 /** Basta UMA das permissões. `null` = qualquer usuário logado (catálogo lido nos seletores de outras telas). */
@@ -130,7 +135,10 @@ export interface FiltroCadastro {
   param: string;
   campo: string;
   rotulo: string;
-  opcoesDe: EntidadeCadastro;
+  /** As opções vêm de outro cadastro (o filtro por vínculo) ... */
+  opcoesDe?: EntidadeCadastro;
+  /** ... ou são fixas (um campo de opções, ex.: o tipo do perfil). Só um valor desta lista entra no filtro. */
+  opcoes?: readonly { valor: string; rotulo: string }[];
   /** Rótulo da opção "sem vínculo" (?param=sem → campo nulo) */
   semValor?: string;
 }
@@ -150,6 +158,8 @@ export interface DefCadastro {
   busca: string[];
   /** Campos numéricos que a busca acha quando se digita só o número (ex.: código do produto) */
   buscaNumero?: string[];
+  /** CNPJ/CPF gravado só com dígitos: a busca acha também pelo número digitado com pontuação */
+  buscaDocumento?: string[];
   /** Campo mostrado ao lado do nome nas sugestões da busca (ex.: CNPJ do fornecedor) */
   detalheSugestao?: string;
   /** O que os outros registros gravam ao escolher este cadastro (categoria: o NOME) */
@@ -183,6 +193,12 @@ export interface DefCadastro {
   massa?: boolean;
   /** Filtros da lista por vínculo (ex.: produtos por categoria), na URL e no "selecionar todos do filtro" */
   filtros?: FiltroCadastro[];
+  /**
+   * Dá para EXCLUIR de vez quando nada usa (nenhum registro ligado): a lixeira da linha. Em uso, a rota recusa e
+   * diz onde está em uso (o caminho é inativar). Ligado só em cadastros simples, sem histórico próprio (marcadores e
+   * classificações da OS).
+   */
+  excluivel?: boolean;
 }
 
 /* ───────── Peças de validação ───────── */
@@ -250,14 +266,36 @@ const aliquotaIss = numero().refine((v) => !erroAliquota(v), "Alíquota de ISS d
 const aliquota = (rotulo: string) => numero().refine((v) => !erroAliquota(v), `Alíquota de ${rotulo} deve estar entre 0 e 100%.`);
 /** "true"/"false" do formulário (ou booleano); vazio/ausente = false */
 const booleano = z.preprocess((v) => (v === "true" ? true : v === "false" || vazio(v) ? false : v), z.boolean());
+/** Banco da conta bancária: código COMPE da lista do Banco Central (lib/financeiro/bancos.ts); vazio = null */
+const codigoBanco = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim() : v),
+  z.string().refine((c) => !!bancoDoCodigo(c), "Escolha o banco na lista.").nullable());
+/** Valor em reais que pode ser negativo (saldo inicial de conta no vermelho); vazio = null, aceita "1.234,56" */
+const valorComSinal = z.preprocess((v) => {
+  if (vazio(v)) return null;
+  if (typeof v === "string") {
+    const s = v.trim();
+    const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s);
+    return Number.isFinite(n) ? n : v;
+  }
+  return v;
+}, z.number({ invalid_type_error: "Informe um valor." }).min(-1e10, "Valor inválido.").max(1e10, "Valor inválido.").nullable());
+/** Data AAAA-MM-DD; vazio = null */
+const dataOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim().slice(0, 10) : v),
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.").refine((d) => !Number.isNaN(new Date(`${d}T12:00:00Z`).getTime()), "Data inválida.").nullable());
+/** Uma opção de uma lista fechada (texto); vazio = null */
+const opcaoDe = (lista: readonly string[], msg: string) =>
+  z.preprocess((v) => (vazio(v) ? null : v), z.string().refine((x) => lista.includes(x), msg).nullable());
+/** Dia do mês (1 a 31); vazio = null */
+const diaDoMes = (msg: string) => z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? Number(v.trim()) : v),
+  z.number({ invalid_type_error: msg }).int(msg).min(1, msg).max(31, msg).nullable());
 /** Idem, mas vazio/ausente = true (ex.: "controla estoque": quem não diz nada controla) */
 const booleanoPadraoVerdadeiro = z.preprocess((v) => (v === "false" ? false : v === "true" || vazio(v) ? true : v), z.boolean());
 const nfseTributacao = z.preprocess((v) => (vazio(v) ? null : v),
   z.enum(TRIBUTACOES_ISS.map((t) => t.id) as [string, ...string[]], { errorMap: () => ({ message: "Tributação do ISS inválida." }) }).nullable());
 
 export const GRUPO_NFSE = "Dados fiscais (NFS-e)";
-/** Leva de campo 05/12 (T2): o grupo do tipo de OS com o que o app do técnico mostra */
-export const GRUPO_APP_TIPO_OS = "App do técnico";
+/** Leva de campo 05/12 (T2): o grupo do tipo de OS com o que o app do colaborador mostra */
+export const GRUPO_APP_TIPO_OS = TITULO_APP;
 const FISCAL: [string, Acao] = ["financeiro", "fiscal"];
 /** Campos da NFS-e no cadastro do serviço: alterar exige Financeiro › Fiscal (tela e servidor) */
 export const CAMPOS_NFSE_SERVICO: CampoCadastro[] = [
@@ -414,7 +452,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
     campos: [
-      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Gás R410A" },
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Gás R410A", caixa: "nome" },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
       { key: "unidade", label: "Unidade", tipo: "select", opcoes: UNIDADES_PRODUTO },
       // ESTOQUE-CONTAGEM (parte 2): opcional — estoca numa unidade, usa em outra (lib/estoque/unidade-uso)
@@ -432,7 +470,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "estoqueMinimo", label: "Estoque mínimo", tipo: "inteiro", placeholder: "0" },
       // ANOTAÇÕES 02/12 (Estoque): texto livre, colunas da lista do Estoque (e da planilha de produtos)
       { key: "localEstoque", label: "Local no estoque", placeholder: "Ex.: Almoxarifado · prateleira B3", ajuda: "Onde o produto fica guardado. Só informativo: o saldo continua um só por produto." },
-      { key: "codigoOrigem", label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior (ex.: Field Control), para achar pela busca. O código do Frivo continua sendo o número gerado." },
+      { key: "codigoOrigem", label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca. O código do Frivo continua sendo o número gerado." },
       // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
       { key: "fabricante", label: "Fabricante", placeholder: "Ex.: Fabricante do produto" },
       {
@@ -489,7 +527,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/servicos",
     busca: ["codigo", "nome", "descricao", "codigoLc116", "codigoMunicipal"], detalheSugestao: "codigo",
     campos: [
-      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Manutenção Preventiva" },
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Manutenção Preventiva", caixa: "nome" },
       { key: "codigo", label: "Código", placeholder: "Vazio = gerado pelo nome (ex.: MANU01)" },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
       { key: "unidade", label: "Unidade", tipo: "select", opcoes: UNIDADES_SERVICO },
@@ -579,10 +617,16 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "tipo", label: "Tipo" },
       { key: "cor", label: "Cor", tipo: "cor" },
     ],
-    colunas: [{ key: "nome", label: "Perfil", formato: "cor-nome", ordenar: "nome" }, { key: "tipo", label: "Tipo", ordenar: "tipo" }, { key: "uso", label: "Em uso", ordenar: (dir) => ({ usuarios: { _count: dir } }) }],
+    // Grupos de permissão do Field (q04): Nome, Descrição, Tipo e Situação; "Em uso" é só do Frivo
+    colunas: [
+      { key: "nome", label: "Nome", formato: "cor-nome", ordenar: "nome" }, { key: "descricao", label: "Descrição", larga: true, ordenar: "descricao" },
+      { key: "tipo", label: "Tipo", ordenar: "tipo" }, { key: "situacao", label: "Situação", ordenar: "ativo" },
+      { key: "uso", label: "Em uso", ordenar: (dir) => ({ usuarios: { _count: dir } }) },
+    ],
+    filtros: [{ param: "tipo", campo: "tipo", rotulo: "Tipo", opcoes: Object.entries(TIPOS_PERFIL_LABEL).map(([valor, rotulo]) => ({ valor, rotulo })) }],
     ...schemas({
       nome: nome.max(80), descricao: textoOpcional(500),
-      tipo: z.enum(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "PERSONALIZADO"]),
+      tipo: z.enum(["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "ADMINISTRATIVO", "PERSONALIZADO"]),
       cor,
       permissoes: z.record(z.string(), z.record(z.string(), z.boolean())),
     }, { descricao: null, tipo: "PERSONALIZADO", cor: corDado.roxo, permissoes: {} }),
@@ -714,7 +758,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       reativar: [["financeiro", "fluxoCaixa"], ["configuracoes", "gerenciar"]],
     },
     chave: "id", rota: "/financeiro/fornecedores",
-    busca: ["nome", "documento", "email", "telefone"], detalheSugestao: "documento",
+    busca: ["nome", "documento", "email", "telefone"], buscaDocumento: ["documento"], detalheSugestao: "documento",
     incluir: { _count: { select: { contasPagar: true } } },
     campos: [
       { key: "nome", label: "Nome / razão social", obrigatorio: true, placeholder: "Ex: Frigelar Distribuidora", caixa: "nome" },
@@ -782,7 +826,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   "contas-bancarias": {
     // FIN-39b: "Nova conta bancária", abas "Ativas/Inativas"
-    entidade: "contas-bancarias", modelo: "contaBancaria", singular: "conta bancária", plural: "contas bancárias", feminino: true,
+    // Contas financeiras (docs/fluxo-extrato, Parte 6): o nome do Conta Azul; a entidade segue "contas-bancarias"
+    entidade: "contas-bancarias", modelo: "contaBancaria", singular: "conta financeira", plural: "contas financeiras", feminino: true,
     // Ler: quem usa o financeiro (a conta a receber escolhe onde o dinheiro entra); gravar: quem lança o
     // fluxo de caixa ou gerencia as configurações (igual ao fornecedor)
     modulo: "financeiro",
@@ -793,19 +838,41 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       inativar: [["financeiro", "fluxoCaixa"], ["configuracoes", "gerenciar"]],
       reativar: [["financeiro", "fluxoCaixa"], ["configuracoes", "gerenciar"]],
     },
-    chave: "id", rota: "/financeiro/contas-bancarias",
-    busca: ["nome", "banco", "agencia", "conta"], detalheSugestao: "banco",
-    incluir: { _count: { select: { contasReceber: true } } },
+    // Telas de banco (Edione, #606): gaveta própria (banco da lista, saldo inicial, conta padrão, emite boleto) e
+    // saldo / situação do boleto calculados no servidor (especificos.ts › enriquecer)
+    chave: "id", rota: "/financeiro/contas-financeiras", editorProprio: true,
+    busca: ["nome", "banco", "codigoBanco", "agencia", "conta"], detalheSugestao: "banco",
+    incluir: { _count: { select: { contasReceber: true, recebimentos: true } } },
+    // A padrão primeiro, depois pelo nome
+    ordem: [{ padrao: "desc" }, { nome: "asc" }],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Inter PJ, Itaú movimento" },
-      { key: "banco", label: "Banco", placeholder: "Ex: Banco Inter (077)" },
+      { key: "codigoBanco", label: "Banco", tipo: "select", opcoes: BANCOS.map((b) => ({ value: b.codigo, label: rotuloBanco(b) })) },
       { key: "agencia", label: "Agência", placeholder: "0001" },
-      { key: "conta", label: "Conta", placeholder: "12345-6" },
+      { key: "conta", label: "Conta com dígito", placeholder: "12345-6" },
+      { key: "saldoInicial", label: "Saldo inicial", tipo: "moeda" },
+      { key: "saldoInicialEm", label: "Saldo inicial em" },
+      { key: "padrao", label: "Conta padrão", tipo: "booleano" },
     ],
-    colunas: [{ key: "nome", label: "Conta bancária", ordenar: "nome" }, { key: "banco", label: "Banco", ordenar: "banco" }, { key: "agconta", label: "Agência / conta" }, { key: "uso", label: "Contas a receber", ordenar: (dir) => ({ contasReceber: { _count: dir } }) }],
-    // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts
-    ...schemas({ nome: nome.max(120), banco: textoOpcional(120), agencia: textoOpcional(20), conta: textoOpcional(30) },
-      { banco: null, agencia: null, conta: null }),
+    colunas: [
+      { key: "nome", label: "Conta", ordenar: "nome" }, { key: "banco", label: "Banco", ordenar: "codigoBanco" },
+      { key: "agconta", label: "Agência / conta" }, { key: "boleto", label: "Boleto", larga: true }, { key: "saldo", label: "Saldo", formato: "moeda" },
+    ],
+    // Nome único na empresa (sem diferença de maiúsculas), uma padrão por empresa e o nome do banco pelo código: em
+    // especificos.ts. "banco" (texto livre) segue aceito para quem grava pela API; com o código, vira o nome da lista.
+    ...schemas({
+      nome: nome.max(120), banco: textoOpcional(120), codigoBanco: codigoBanco, agencia: textoOpcional(20), conta: textoOpcional(30),
+      saldoInicial: valorComSinal, saldoInicialEm: dataOpcional, padrao: booleano,
+      // O cadastro em passos (lib/financeiro/contas-financeiras.ts): tipo, modalidade e os campos do cartão. Os campos
+      // obrigatórios de cada tipo são conferidos em especificos.ts, com as mensagens da tela
+      tipo: opcaoDe(TIPOS_CONTA, "Escolha o tipo de conta."), modalidade: opcaoDe(MODALIDADES, "Escolha a modalidade da conta."),
+      cartaoFinal: z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? v.trim() : v), z.string().regex(/^\d{4}$/, "Informe os 4 últimos números do cartão.").nullable()),
+      cartaoBandeira: opcaoDe(BANDEIRAS, "Escolha a bandeira do cartão."), contaPagamentoId: textoOpcional(40),
+      diaFechamento: diaDoMes("Informe o dia do fechamento (1 a 31)."), diaVencimento: diaDoMes("Informe o dia do vencimento (1 a 31)."),
+    }, {
+      banco: null, codigoBanco: null, agencia: null, conta: null, saldoInicial: null, saldoInicialEm: null, padrao: false,
+      tipo: null, modalidade: null, cartaoFinal: null, cartaoBandeira: null, contaPagamentoId: null, diaFechamento: null, diaVencimento: null,
+    }),
   },
   "tipos-os": {
     entidade: "tipos-os", modelo: "tipoOs", singular: "tipo de OS", plural: "tipos de OS",
@@ -840,7 +907,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       },
       {
         key: "abaMateriais", label: "Aba Materiais no app", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,
-        ajuda: "Não: a OS deste tipo não mostra a aba Materiais no app do técnico (ex.: vistoria).",
+        ajuda: "Não: a OS deste tipo não mostra a aba Materiais no app do colaborador (ex.: vistoria).",
       },
       {
         key: "checklistGeral", label: "Usar o checklist geral", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,
@@ -995,6 +1062,31 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }, { urgenciaSugerida: null, tipoOsId: null, ordem: 0 }),
   },
 
+  "os-marcadores": {
+    entidade: "os-marcadores", modelo: "osMarcador", singular: "marcador", plural: "marcadores",
+    // As etiquetas da OS (Dados da OS › Marcadores; o filtro "Marcador" da lista). Também nascem na própria OS
+    // ("+ Adicionar"). Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Sem uso, dá para excluir.
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/marcadores",
+    busca: ["nome"], ordem: [{ nome: "asc" }], excluivel: true,
+    campos: [
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Garantia, Cliente VIP" },
+      { key: "cor", label: "Cor", tipo: "cor" },
+    ],
+    colunas: [{ key: "nome", label: "Marcador", formato: "cor-nome", ordenar: "nome" }],
+    ...schemas({ nome: nome.max(40), cor }, { cor: corDado.azul }),
+  },
+
+  "classificacoes-atividade": {
+    entidade: "classificacoes-atividade", modelo: "classificacaoAtividade", singular: "classificação", plural: "classificações", feminino: true,
+    // A classificação da atividade (Dados da atividade › Classificação). Também nasce na própria OS ("+ Nova
+    // classificação"). Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Sem uso, dá para excluir.
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/classificacoes",
+    busca: ["nome"], ordem: [{ nome: "asc" }], excluivel: true,
+    campos: [{ key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Preventiva mensal, Chamado do cliente" }],
+    colunas: [{ key: "nome", label: "Classificação", ordenar: "nome" }],
+    ...schemas({ nome: nome.max(60) }, {}),
+  },
+
   "motivos-urgencia": {
     entidade: "motivos-urgencia", modelo: "motivoUrgencia", singular: "motivo de urgência", plural: "motivos de urgência",
     // Portal rodada 2 (C): o cliente marca um (um toque) ao escolher Urgente ou Crítico no chamado; não trava o envio.
@@ -1044,6 +1136,8 @@ export function whereCadastro(def: DefCadastro, empresaId: string, f: { ativo: F
   // Filtros por vínculo (?categoria=id | sem): só os declarados no registro, nunca um campo qualquer da URL
   const vinculos = Object.fromEntries((def.filtros ?? []).flatMap((fl) => {
     const v = f.filtros?.[fl.param]?.trim();
+    // Opções fixas: valor fora da lista não filtra (nunca vai cru para o banco)
+    if (v && fl.opcoes && !fl.opcoes.some((o) => o.valor === v)) return [];
     return !v ? [] : [[fl.campo, v === "sem" ? null : v]];
   }));
   return {
@@ -1053,6 +1147,8 @@ export function whereCadastro(def: DefCadastro, empresaId: string, f: { ativo: F
       ...def.busca.map((k) => ({ [k]: { contains: q, mode: "insensitive" as const } })),
       // Só o número digitado: acha também pelo código numérico (produto 15)
       ...(/^\d{1,9}$/.test(q) ? (def.buscaNumero ?? []).map((k) => ({ [k]: Number(q) })) : []),
+      // "11.222.333/0001-81" acha o CNPJ gravado como 11222333000181 (varredura 16/12, 2.9)
+      ...(def.buscaDocumento ?? []).flatMap((k) => variantesDocumento(q).map((v) => ({ [k]: { contains: v } }))),
     ] } : {}),
   };
 }

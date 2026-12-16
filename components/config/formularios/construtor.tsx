@@ -165,6 +165,13 @@ function OpcoesEscolha({ c, n, somenteLeitura, onChange }: { c: PerguntaTela; n:
   useEffect(() => { if (focarUltima) { ultima.current?.focus(); setFocarUltima(false); } }, [focarUltima]);
   const gravar = (l: string[]) => onChange((x) => ({ ...x, opcoes: l }));
   const adicionar = () => { gravar([...ops, ""]); setFocarUltima(true); };
+  // OS igual ao Field (parte 3): os pontos de cada opção, pelo texto dela
+  const pontos = (c.pontos && typeof c.pontos === "object" && !Array.isArray(c.pontos) ? c.pontos : {}) as Record<string, number | string>;
+  const gravarPontos = (opcao: string, v: string) => onChange((x) => {
+    const atual = { ...((x.pontos && typeof x.pontos === "object" && !Array.isArray(x.pontos) ? x.pontos : {}) as Record<string, number | string>) };
+    if (v.trim() === "") delete atual[opcao]; else atual[opcao] = Number(v);
+    return { ...x, pontos: atual };
+  });
   return (
     <div className="pl-7 space-y-1.5" data-opcoes-escolha>
       {ops.map((o, i) => (
@@ -174,6 +181,10 @@ function OpcoesEscolha({ c, n, somenteLeitura, onChange }: { c: PerguntaTela; n:
             onChange={(e) => gravar(ops.map((x, j) => (j === i ? e.target.value : x)))}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); adicionar(); } }}
             className="h-7 text-sm max-w-xs" />
+          <Input type="number" inputMode="numeric" step={1} value={pontos[o] ?? ""} placeholder="0" disabled={somenteLeitura || !o.trim()}
+            aria-label={`Pergunta ${n}, pontos da opção ${i + 1}`} title="Pontos desta opção (aparecem na aba Formulários da OS)" data-pontos-opcao
+            onChange={(e) => gravarPontos(o, e.target.value)} className="h-7 text-sm w-16" />
+          <span className="text-xs text-ink-subtle" aria-hidden>pts.</span>
           {!somenteLeitura && ops.length > 2 && (
             <button type="button" onClick={() => gravar(ops.filter((_, j) => j !== i))} aria-label={`Tirar a opção ${i + 1}`} className="p-1 text-ink-subtle hover:text-atrasado"><X className="w-3.5 h-3.5" aria-hidden /></button>
           )}

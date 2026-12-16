@@ -21,7 +21,7 @@ import { textoDoPdf } from "./pmoc-pdf-util";
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_quem_atendeu_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
-vi.setConfig({ testTimeout: 120_000 });
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));

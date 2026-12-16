@@ -7,6 +7,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
 import { telefoneDaLista } from "@/lib/clientes/lista";
+import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 
@@ -81,7 +82,7 @@ function Conteudo({ r, ficha }: { r: ResumoCliente; ficha: string }) {
       <section className="space-y-1">
         {r.nomeFantasia && <p className="text-ink-muted">{r.nome}</p>}
         <CopiarDocumento documento={r.cpfCnpj} />
-        {!r.ativo && <p><span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span></p>}
+        {!r.ativo && <p><span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Arquivado</span></p>}
       </section>
 
       {r.financeiro.emAtraso && (
@@ -94,7 +95,7 @@ function Conteudo({ r, ficha }: { r: ResumoCliente; ficha: string }) {
       {(r.osEmAberto != null || r.contratosAtivos != null) && (
         <section className="grid grid-cols-2 gap-2">
           {r.osEmAberto != null && (
-            <Link href={`/ordens?clienteId=${r.id}`} className="rounded-lg border border-surface-border px-3 py-2 hover:border-primary-300" data-rapida-os>
+            <Link href={hrefOsDoCliente(r.id, { abertas: true })} className="rounded-lg border border-surface-border px-3 py-2 hover:border-primary-300" data-rapida-os>
               <span className="flex items-center gap-1.5 text-ink-muted text-xs"><ClipboardList className="w-3.5 h-3.5" aria-hidden /> OS em aberto</span>
               <span className="text-lg font-bold text-ink tabular-nums">{r.osEmAberto}</span>
             </Link>

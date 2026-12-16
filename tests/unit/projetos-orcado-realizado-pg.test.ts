@@ -144,6 +144,9 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR C — orçado × realizado e os aviso
     await nota("LANCADA", new Date(), [frete()], { pedidoCompraId: pcOs.id });
     await nota("IMPORTADA", null, [frete()]);
     expect((await notasSemObra("e1")).map((n) => n.id)).toEqual([n1.id]);
+    // PRJ-02: o detalhe da obra só conta, com o mesmo filtro da lista
+    const { contarNotasSemObra } = await import("@/lib/projetos/orcado-realizado-server");
+    expect(await contarNotasSemObra("e1")).toBe(1);
     // A lista de notas com o filtro do aviso traz só ela
     const { listarNotas } = await import("@/lib/compras/notas");
     expect((await listarNotas("e1", {}, { semObra: "1" })).notas.map((n: any) => n.id)).toEqual([n1.id]);
@@ -154,6 +157,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR C — orçado × realizado e os aviso
     // Sem obra andando com planilha de custo, a nota sem obra não é aviso
     await prisma.projeto.update({ where: { id: obra }, data: { situacao: "ENCERRADO" } });
     expect(await contarAvisosDeCusto("e1")).toEqual({ osObraSemMaterial: 0, osObraSemMaterialObraId: null, notasSemObra: 0, notaSemObraId: null, obrasCustoAcima: 0, obraCustoAcimaId: null });
+    expect(await contarNotasSemObra("e1")).toBe(0);
   });
 
   it("as Pendências mostram os avisos só para quem vê o custo da obra (o técnico nunca)", async () => {

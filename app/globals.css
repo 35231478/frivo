@@ -62,21 +62,26 @@
 }
 
 @layer components {
-  /* --- Central da OS: o layout decide pela LARGURA DISPONÍVEL (container query), não pela tela ---
-     A tela conta o menu lateral (aberto ou recolhido) e o padding: em 1280–1366 px, o painel lado a lado
-     espremia as abas em ~550 px enquanto os cartões ainda se punham em pares (o "md:" via a tela).
-     - .os-central: o espaço da central; o painel de Atividades só vai para o lado com 68rem (1088 px)
-       disponíveis — sobram ≥ 704 px para as abas. Abaixo disso, empilha (abas e, embaixo, o painel);
-     - .os-abas: a coluna das abas; os pares de cartões do Resumo só ficam lado a lado com 40rem (640 px). */
+  /* --- Ficha da OS: o layout decide pela LARGURA DISPONÍVEL (container query), não pela tela ---
+     A tela conta o menu lateral (aberto ou recolhido) e o padding.
+     OS aberta no jeito do Field (docs/os-field/proposta.md, parte 1): a aba Geral tem a ficha à esquerda e o
+     atendimento à direita, como no Field.
+     - .os-central: o espaço da Geral. Com 56rem (896 px) disponíveis, duas colunas iguais: à esquerda a ficha, os
+       valores e "Prazos e etapas"; à direita, o atendimento. No Field a coluna das atividades é a estreita (cards
+       curtos); a proporção dele chega com os cards, na parte 3, porque até lá a direita leva o atendimento inteiro.
+     - Abaixo disso, uma coluna na ordem do Field: a ficha e depois o atendimento. */
   .os-central { container: os-central / inline-size; }
-  .os-colunas { display: flex; flex-direction: column; gap: 1.25rem; }
-  @container os-central (min-width: 68rem) {
-    .os-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; }
-  }
-  .os-abas { container: os-abas / inline-size; }
-  .os-pares { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
-  @container os-abas (min-width: 40rem) {
-    .os-pares { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .os-colunas, .os-editar-atividade { display: flex; flex-direction: column; gap: 1.25rem; }
+  /* como no Field: a ficha larga à esquerda, as atividades numa coluna estreita (24rem) à direita */
+  @container os-central (min-width: 56rem) {
+    .os-colunas {
+      display: grid; grid-template-columns: minmax(0, 1fr) 24rem;
+      grid-template-areas: "ficha atendimento"; align-items: start;
+    }
+    .os-col-atendimento { grid-area: atendimento; }
+    /* Editar atividade (parte 2): Informações gerais à esquerda, Atribuição de equipe à direita */
+    .os-editar-atividade { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1.25rem; align-items: start; }
+    .os-col-ficha { grid-area: ficha; }
   }
 
   /* --- Cards e superfícies: branco, borda discreta, raio 14px, sombra levíssima --- */
@@ -474,3 +479,20 @@ html:has(.app-tecnico-rolagem) body {
 /* Brilho frio de ambiente atrás da unidade */
 .calc-glow { background: radial-gradient(58% 48% at 60% 36%, rgba(56, 189, 248, 0.20), transparent 72%); }
 @media (prefers-reduced-motion: reduce) { .calc-glow { opacity: 0.6; } }
+
+/* Largura máxima do conteúdo (lib/layout/largura-conteudo.ts; components/layout/largura-conteudo.tsx):
+   Financeiro como no CA (1606px), Operacional como no Field (listas na largura toda; formulários, detalhes, Painel e
+   configurações com 1440px). O menu, o cabeçalho e a barra do topo ficam fora e continuam de ponta a ponta. */
+[data-largura-conteudo] { width: 100%; margin-inline: auto; }
+[data-largura-conteudo="financeiro"] { max-width: 1606px; }
+[data-largura-conteudo="limitada"] { max-width: 1440px; }
+/* Registro aberto por link sobre a lista: a página é um painel fixo (largura própria) e a lista por baixo, como lista */
+[data-largura-conteudo]:has([data-lista-sob-os], [data-lista-sob-orcamento], [data-lista-sob-cliente],
+  [data-lista-sob-equipamento], [data-lista-sob-colaborador]) { max-width: none; }
+/* Página que entra no lugar da lista pela rota interceptada (Novo colaborador): é formulário */
+[data-largura-conteudo="total"]:has([data-pagina-fixa-lista]) { max-width: 1440px; }
+/* A ficha da OS é a página do detalhe aberta num painel fixo da tela toda (components/os/ficha/painel-os.tsx): no
+   desktop, o mesmo limite dos detalhes do Operacional, centralizada. Os painéis laterais (orçamento, cadastro sobre a
+   lista) e as gavetas (detalhe do lançamento) têm largura própria e não mudam. */
+@media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1440px; margin-inline: auto; } }
+@media print { [data-largura-conteudo] { max-width: none; } }

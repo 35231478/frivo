@@ -75,9 +75,9 @@ async function montar(el: any, permissoes: Permissoes = permissoesTotais(), role
 
 /* ───────────── A / C: padrões ───────────── */
 describe("Perfis e tipos de OS padrão (regra pura)", () => {
-  it("5 perfis a partir dos presets, sem Auxiliar; Gestor = Supervisor (+ Conversas, D4); cópias (não a referência do preset)", () => {
+  it("6 perfis a partir dos presets, sem Auxiliar (o Administrativo da parte 5b por último); Gestor = Supervisor (+ Conversas, D4); cópias (não a referência do preset)", () => {
     const p = perfisPadrao();
-    expect(p.map((x) => `${x.nome}:${x.tipo}`)).toEqual(["Administrador:ADMINISTRADOR", "Gestor:SUPERVISOR", "Financeiro:FINANCEIRO", "Técnico:TECNICO", "Vendas:PERSONALIZADO"]);
+    expect(p.map((x) => `${x.nome}:${x.tipo}`)).toEqual(["Administrador:ADMINISTRADOR", "Gestor:SUPERVISOR", "Financeiro:FINANCEIRO", "Técnico:TECNICO", "Vendas:PERSONALIZADO", "Administrativo:ADMINISTRATIVO"]);
     // D4 (varredura do chat, mudança intencional): Gestor e Financeiro nascem com Conversas (Visualizar e Enviar)
     const mais = { conversas: { visualizar: true, enviar: true } };
     expect(p[1].permissoes).toEqual({ ...PRESETS.SUPERVISOR, ...mais });
@@ -88,7 +88,7 @@ describe("Perfis e tipos de OS padrão (regra pura)", () => {
     expect(PRESETS.FINANCEIRO.conversas?.visualizar ?? false).toBe(false);
     // Técnico e Vendas: como antes
     expect(p[3].permissoes).toEqual(PRESETS.TECNICO);
-    expect(p.map((x) => x.cor)).toEqual([CORES_PERFIL.ADMINISTRADOR, CORES_PERFIL.SUPERVISOR, CORES_PERFIL.FINANCEIRO, CORES_PERFIL.TECNICO, CORES_PERFIL.PERSONALIZADO]);
+    expect(p.map((x) => x.cor)).toEqual([CORES_PERFIL.ADMINISTRADOR, CORES_PERFIL.SUPERVISOR, CORES_PERFIL.FINANCEIRO, CORES_PERFIL.TECNICO, CORES_PERFIL.PERSONALIZADO, CORES_PERFIL.ADMINISTRATIVO]);
     // Mexer na cópia não muda o preset do código
     (p[0].permissoes as any).dashboard = {};
     expect(perfisPadrao()[0].permissoes).toEqual(PRESETS.ADMINISTRADOR);

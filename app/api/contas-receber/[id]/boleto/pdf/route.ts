@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { baixarPdfBoletoInter } from "@/lib/inter-api";
+import { adaptadorDoBoleto } from "@/lib/bancos";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -16,7 +16,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (!conta?.boletoId) return NextResponse.json({ erro: "Nenhum boleto emitido." }, { status: 404 });
 
   try {
-    const pdf = await baixarPdfBoletoInter(empresaId, conta.boletoId);
+    const pdf = await adaptadorDoBoleto(conta.boletoBanco).pdf(empresaId, conta.boletoId);
     return NextResponse.json({ pdf });
   } catch (e: any) {
     return NextResponse.json({ erro: e?.message ?? "Erro ao baixar PDF." }, { status: 502 });

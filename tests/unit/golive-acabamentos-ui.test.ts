@@ -76,14 +76,15 @@ describe("b) satisfação do aceite", () => {
     satisfacao: 5, unidades: [], anexos: [], contatosCliente: [], interacoes: [], _count: { contratos: 0 },
   };
   // Leva H (mudança intencional): a seção "Satisfação" da aba Relacionamento virou um sinal no cabeçalho da ficha
-  // ("★ 3,7 (3)", com a origem no title) — e só aparece quando há avaliação ("só o que importa")
+  // ("3,7 (3)" com o ícone Star na frente, como a lista; a origem no title) — e só aparece quando há avaliação
   for (const consulta of [true, false]) {
     it(`ficha (${consulta ? "consulta" : "edição"}): a média do aceite, sem as estrelas digitadas à mão`, async () => {
       const { ClienteForm } = await import("@/components/forms/cliente-form");
       await montar(await comPermissoes(permissoesTotais(), createElement(ClienteForm, { initialData: CLIENTE, consulta, satisfacaoAceite: { media: 3.7, avaliacoes: 3 } } as any)));
       const s = $('[data-sinal="satisfacao"]');
       if (consulta) {
-        expect(txt(s)).toBe("★ 3,7 (3)");
+        expect(txt(s)).toBe("3,7 (3)");
+        expect(s!.querySelector("svg[data-icone-estrela]")).not.toBeNull(); // IN-15: o ícone, não o caractere
         expect(s!.parentElement!.getAttribute("title")).toBe("Média 3,7 de 5 em 3 avaliações no aceite das OS");
       } else {
         expect(s).toBeNull(); // na edição, o cabeçalho é só cancelar/salvar
@@ -177,12 +178,15 @@ describe("d) PMOC: Renovar só para quem cria PMOC", () => {
 
 /* ───────── e) ───────── */
 
-describe("e) cadastro de perfis sem Licitações", () => {
-  it("o editor não oferece o módulo — nem ao abrir um perfil antigo que tinha a chave", async () => {
+describe("e) cadastro de perfis: Licitações é o módulo novo (chave \"licitacao\"); a chave antiga não conta", () => {
+  it("o editor oferece Licitações; o perfil antigo com a chave \"licitacoes\" abre sem nenhuma permissão nela", async () => {
     const { EditorPerfil } = await import("@/components/cadastros/editores/editor-perfil");
     const antigo = { id: "p1", nome: "Financeiro", tipo: "FINANCEIRO", cor: "#A16207", descricao: "", permissoes: { ...montarPermissoes({ financeiro: ["visualizar"] }), licitacoes: { visualizar: true, gerenciar: true } } };
     await montar(createElement(EditorPerfil, { item: antigo, aberto: true, onFechar: () => {}, onSalvo: () => {} } as any));
-    expect(document.body.textContent).not.toContain("Licitações");
+    expect(document.body.textContent).toContain("Licitações");
     expect(document.body.textContent).toContain("Financeiro");
+    // A chave antiga (visualizar + gerenciar) não entra na contagem nem nos módulos visíveis
+    expect(document.body.textContent).toContain("1 permissão em 1 módulo.");
+    expect(document.body.textContent).toContain("Módulos visíveis com este perfil: Financeiro.");
   });
 });

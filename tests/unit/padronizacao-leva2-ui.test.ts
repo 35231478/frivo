@@ -87,7 +87,7 @@ beforeAll(async () => {
   await import("@/components/ui/avisos");
   for (const m of [
     () => import("@/components/ui/select-cadastro-rapido"), () => import("@/components/cadastro-rapido/definicoes"), () => import("@/components/os/os-orcamento"),
-    () => import("@/components/orcamento/editar-linha-orcamento"), () => import("@/components/orcamento/orcamento-documento"), () => import("@/components/os/central/resumo-os"),
+    () => import("@/components/orcamento/editar-linha-orcamento"), () => import("@/components/orcamento/orcamento-documento"), () => import("@/components/os/ficha/ficha-os"),
     () => import("@/components/providers/permissoes-provider"),
   ]) await m();
 }, 120_000);
@@ -717,7 +717,7 @@ describe("uso: 'Editando este item do orçamento' (detalhe do orçamento)", () =
 });
 
 /* ═════════ Onde está ligado ═════════ */
-describe("central da OS: cliente e local (referência)", () => {
+describe("ficha da OS: cliente e local (referência)", () => {
   const OS = {
     id: "os1", cliente: { id: "c1", nome: "Hospital Santa Luzia" }, unidade: { id: "un1", nome: "Matriz", cidade: "São Paulo", estado: "SP" }, descricao: "Preventiva",
     criadoEm: new Date("2026-11-01T10:00:00Z"), previsaoConclusao: null, historico: [], atividades: [], prazos: [], status: "CONCLUIDA",
@@ -725,8 +725,8 @@ describe("central da OS: cliente e local (referência)", () => {
   const central: any = { falta: [], prazoOs: { situacao: "SEM_PRAZO" }, prazosAtividades: [] };
 
   it("lápis no cliente e no endereço — mesmo com a OS concluída (a trava é das linhas, não do cadastro)", async () => {
-    const { ResumoOs } = await import("@/components/os/central/resumo-os");
-    await montar(createElement(ResumoOs, { os: OS, central, onAba: () => {} }));
+    const { FichaOs } = await import("@/components/os/ficha/ficha-os");
+    await montar(createElement(FichaOs, { os: OS, central }));
     const cartao = $("[data-cartao='informacoes']")!;
     const lapis = $$("[data-editar-no-contexto]", cartao) as HTMLButtonElement[];
     expect(lapis.map((b) => [b.getAttribute("aria-label"), b.disabled])).toEqual([["Editar o cadastro do cliente", false], ["Editar o cadastro do local", false]]);
@@ -736,18 +736,18 @@ describe("central da OS: cliente e local (referência)", () => {
   });
 
   it("corrigir a unidade daqui atualiza o que a OS mostra; quem só vê clientes não tem lápis", async () => {
-    const { ResumoOs } = await import("@/components/os/central/resumo-os");
+    const { FichaOs } = await import("@/components/os/ficha/ficha-os");
     const aoAtualizar = vi.fn();
     respostas["GET /api/unidades/un1"] = { status: 200, corpo: { id: "un1", nome: "Matriz", cidade: "São Paulo", estado: "SP" } };
     respostas["PATCH /api/unidades/un1"] = { status: 200, corpo: { id: "un1", nome: "Matriz — Bloco B", cidade: "São Paulo", estado: "SP" } };
-    await montar(createElement(ResumoOs, { os: OS, central, onAba: () => {}, onAtualizado: aoAtualizar }));
+    await montar(createElement(FichaOs, { os: OS, central, onAtualizado: aoAtualizar }));
     await clicar($$("[data-editar-no-contexto]", $("[data-cartao='informacoes']")!)[1]);
     expect(tituloDoPainel()).toBe("Editando o cadastro do local");
     await digitar(campo("Nome do local"), "Matriz — Bloco B");
     await salvar();
     expect(aoAtualizar).toHaveBeenCalledWith({ unidade: { id: "un1", nome: "Matriz — Bloco B", cidade: "São Paulo", estado: "SP" } });
     desmontar();
-    await montar(createElement(ResumoOs, { os: OS, central, onAba: () => {} }), SO_OPERA);
+    await montar(createElement(FichaOs, { os: OS, central }), SO_OPERA);
     expect(txt($("[data-cartao='informacoes']"))).toContain("Hospital Santa Luzia");
     expect($$("[data-editar-no-contexto]")).toHaveLength(0);
   });
@@ -755,11 +755,11 @@ describe("central da OS: cliente e local (referência)", () => {
 
 describe("onde a edição no contexto está ligada (telas de OS e de orçamento)", () => {
   const vezes = (src: string, trecho: string) => src.split(trecho).length - 1;
-  it("OS — abertura: cliente, endereço, equipamento da solicitação e a lista de equipamentos atendidos", () => {
+  // (o modo "aceitar solicitação" saiu da Nova OS na varredura de 16/12: o aceite é na gaveta da Agenda)
+  it("OS — abertura: cliente, endereço e a lista de equipamentos atendidos", () => {
     const src = fonte("app/(dashboard)/ordens/nova/page.tsx");
     expect(vezes(src, "edicao={CLIENTE.edicao()}")).toBe(1);
     expect(vezes(src, "edicao={UNIDADE.edicao<UnidadeItem>(clienteId,")).toBe(1);
-    expect(vezes(src, "EQUIPAMENTO.edicao<EquipItem>(")).toBe(1);
     expect(vezes(src, "<EditarNoContexto id={e.id}")).toBe(1);
     expect(vezes(src, "EQUIPAMENTO.edicao<EquipamentoResumo>(")).toBe(1);
   });
@@ -767,7 +767,7 @@ describe("onde a edição no contexto está ligada (telas de OS e de orçamento)
   it("OS — central e atividades: itens com a situação da OS; equipamento vinculado com o lápis", () => {
     const detalhe = fonte("components/os/os-detalhe.tsx");
     expect(detalhe).toContain("situacao={situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })}");
-    expect(detalhe).toContain("onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />}");
+    expect(detalhe).toContain("<FichaOs os={os} central={central} mais onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />");
     expect(fonte("app/(dashboard)/ordens/[id]/page.tsx")).toContain("const notaEmitida = await osTemNotaEmitida(os.id, fatura?.id);");
     const equip = fonte("components/os/atividade-equipamentos.tsx");
     expect(vezes(equip, "<EditarNoContexto id={e.equipamento.id}")).toBe(1);
@@ -782,7 +782,9 @@ describe("onde a edição no contexto está ligada (telas de OS e de orçamento)
     expect(vezes(src, "dica={DICA_LINHAS}")).toBe(2);
     expect(src).toContain('const DICA_LINHAS = "Descrição, quantidade e preço valem só neste orçamento. O catálogo não muda.";');
     expect(src).toContain("}, [clienteId, versaoDestinos]);");
-    expect(fonte("app/(dashboard)/orcamentos/[id]/page.tsx")).toContain("edicaoLinhas={{ orcamentoId: orcamento.id, faturado: temFaturas, naTabela: [...precosTabela.keys()] }}");
+    // 18c: as linhas da aba Itens (Produtos, Serviços e Despesas) levam o mesmo lápis, com a tabela de preço do cliente
+    expect(fonte("app/(dashboard)/orcamentos/[id]/page.tsx")).toContain("faturado={temFaturas} naTabela={[...precosTabela.keys()]}");
+    expect(fonte("components/orcamento/itens-orcamento.tsx")).toContain("const edicao = travado ? undefined : { orcamentoId: o.id, faturado, status: o.status, naTabela };");
   });
 
   it("o caso perigoso: a edição da linha nunca oferece editar o serviço nem o produto do catálogo", () => {

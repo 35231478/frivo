@@ -55,25 +55,16 @@ describe.skipIf(!URL_PG)("OS aberta pelo escritório sem hora nasce sem horário
   const atividadeDa = async (id: string) =>
     (await prisma.ordemServico.findUnique({ where: { id }, include: { atividades: true } })).atividades[0];
 
-  it("só o dia: meio-dia de Brasília com a marca sem horário (nunca 08:00)", async () => {
+  // Agenda (anotação do Edione, 07/12): mudança intencional. Agendar exige horário; o dia "sem horário" é recusado
+  it("só o dia (sem horário): recusado com a mensagem, e nenhuma OS é criada", async () => {
+    const antes = await prisma.ordemServico.count();
     const r = await criarOs({
       clienteId: "c1", descricao: "Visita técnica", prioridade: "NORMAL",
       execucao: { dataAgendada: "2026-12-10T15:00:00.000Z", semHorario: true, tecnicoIds: ["t1"], responsavelId: "t1" },
     });
-    expect(r.status).toBe(201);
-    const at = await atividadeDa(r.json.id);
-    expect(at.semHorario).toBe(true);
-    expect(at.dataAgendada.toISOString()).toBe("2026-12-10T15:00:00.000Z");
-  });
-
-  it("a marca acerta o instante para o meio-dia do mesmo dia de Brasília", async () => {
-    const r = await criarOs({
-      clienteId: "c1", descricao: "Visita técnica", prioridade: "NORMAL",
-      execucao: { dataAgendada: "2026-12-10T11:00:00.000Z", semHorario: true, tecnicoIds: ["t1"], responsavelId: "t1" },
-    });
-    const at = await atividadeDa(r.json.id);
-    expect(at.dataAgendada.toISOString()).toBe("2026-12-10T15:00:00.000Z");
-    expect(at.semHorario).toBe(true);
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.json)).toContain("Informe o horário do agendamento.");
+    expect(await prisma.ordemServico.count()).toBe(antes);
   });
 
   it("com hora: a hora escolhida, sem a marca", async () => {

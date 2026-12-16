@@ -152,12 +152,16 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
   it("travas: boleto emitido trava valor e vencimento; nota fiscal trava o valor; recebida trava os dois", async () => {
     const comBoleto = await conta({ boletoStatus: "EMITIDO", boletoId: "b1" });
     expect((await item("PUT", comBoleto.id, { valor: 999 })).status).toBe(409);
-    expect((await item("PUT", comBoleto.id, { dataVencimento: "2026-12-30" })).json.erro).toBe("Boleto emitido: cancele o boleto para mudar.");
+    expect((await item("PUT", comBoleto.id, { dataVencimento: "2026-12-30" })).json.erro).toBe("Boleto emitido: mude o vencimento na janela do boleto.");
     expect((await item("PUT", comBoleto.id, { valor: 1234.56, dataVencimento: "2026-11-20", observacao: "ok" })).status).toBe(200); // os mesmos valores passam
     const comNota = await conta();
     await prisma.notaFiscal.create({ data: { empresaId: "e1", clienteId: "c1", contaReceberId: comNota.id, origem: "MEDICAO", ambiente: "HOMOLOGACAO", status: "CONCLUIDO", grupo: "g", valorServicos: 1234.56, discriminacao: "x", tomadorCpfCnpj: "11222333000181", tomadorNome: "H" } });
     expect((await item("PUT", comNota.id, { valor: 10 })).json.erro).toBe("Valor da nota fiscal emitida.");
     expect((await item("PUT", comNota.id, { dataVencimento: "2026-12-30" })).status).toBe(200);
+    // Vencimento original (decisão 1, 12/12): a primeira troca do Editar grava o de antes; a segunda não mexe nele
+    expect((await item("PUT", comNota.id, { dataVencimento: "2027-01-05" })).status).toBe(200);
+    const original = (await prisma.contaReceber.findUnique({ where: { id: comNota.id } }))!;
+    expect([original.dataVencimento?.toISOString().slice(0, 10), original.vencimentoOriginal?.toISOString().slice(0, 10)]).toEqual(["2027-01-05", "2026-11-20"]);
     const recebida = await conta({ status: "RECEBIDO", dataRecebimento: new Date() });
     expect((await item("PUT", recebida.id, { dataVencimento: "2026-12-30" })).json.erro).toBe("Conta recebida.");
     expect((await item("PUT", recebida.id, { categoriaId: "cat1" })).status).toBe(200); // classificação continua editável
@@ -215,7 +219,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     const ev = await eventos(c.id);
     expect(ev).toHaveLength(1);
     expect(ev[0][0]).toBe("EXCLUIDA");
-    expect(ev[0][1]).toMatch(/^CR-2026-\d{4} — R\$\s?1\.234,56 \(status anterior: A_RECEBER\) · Duplicada$/);
+    expect(ev[0][1]).toMatch(/^CR-2026-\d{4} — R\$\s?1\.234,56 \(situação anterior: Em aberto\) · Duplicada$/);
     const deNovo = await item("DELETE", c.id);
     expect(deNovo.status).toBe(409);
     expect(deNovo.json.erro).toBe("Esta conta já foi excluída.");
@@ -346,7 +350,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     expect(await prisma.contaBancaria.findFirst({ where: { nome: "Bradesco movimento" } })).toMatchObject({ empresaId: "e1", ativo: true, banco: "Bradesco (237)" });
     const dup = await criar({ nome: "inter pj" });
     expect(dup.status).toBe(409);
-    expect(dup.json.erro).toBe("Já existe a conta bancária “Inter PJ”.");
+    expect(dup.json.erro).toBe("Já existe a conta “Inter PJ”.");
   });
 
   it("RBAC: sem Financeiro › Contas a receber, nenhuma ação passa (403)", async () => {

@@ -9,14 +9,20 @@ import { variantesDocumento } from "@/lib/listagem";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO } from "@/lib/financeiro-status";
+import { BOLETO_PROBLEMA, condBoletoComProblema } from "@/lib/financeiro/boleto-problema";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
+import { condicoesChips, lerLista } from "@/lib/orcamentos/filtros-chips";
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
 import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { FILTRO_SEM_NOTA, whereMedicaoSemNota } from "@/lib/nfse/nota";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER, WHERE_OS_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
-import { condContratoVencido } from "@/lib/contratos/vigencia";
+import { condContratoAtivo, condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
+import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
+import { condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
+import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
+import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
@@ -77,6 +83,17 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.projetoId) where.projetoVinculo = { projetoId: sp.projetoId };
   if (sp.tipoOsId) where.atividades = { some: { tipoOsId: sp.tipoOsId } };
   if (sp.numero) where.numero = { contains: sp.numero, mode: "insensitive" };
+  // Os filtros da gaveta que vieram do Field: descrição, marcador (etiqueta), data de abertura, estado, localização e CEP
+  if (sp.descricao) where.descricao = { contains: sp.descricao, mode: "insensitive" };
+  if (sp.marcadorId) where.marcadores = { some: { marcadorId: { in: sp.marcadorId.split(",").filter(Boolean) } } };
+  const abertura = periodoInstanteBR(sp.criadoDe, sp.criadoAte);
+  if (abertura) where.criadoEm = abertura;
+  const unidade: any = {};
+  if (sp.uf) unidade.estado = { in: sp.uf.split(",").filter(Boolean) };
+  if (sp.localizacao) unidade.nome = { contains: sp.localizacao, mode: "insensitive" };
+  const cep = (sp.cep ?? "").replace(/\D/g, "");
+  if (cep) unidade.OR = [{ cep: { contains: cep } }, { cep: { contains: cep.length > 5 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep } }];
+  if (Object.keys(unidade).length) where.unidade = unidade;
   const e: any[] = [];
   const semAgenda = sp.agenda === FILTRO_SEM_AGENDAMENTO;
   // "Sem agendamento" (filtro rápido): as OS sem data nenhuma — não cabem em período, então ele não se aplica
@@ -146,6 +163,8 @@ export function whereClientes(empresaId: string, sp: SP) {
     ];
   }
   if (sp.segmento) where.segmento = sp.segmento;
+  // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
+  if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
   return { where };
 }
 
@@ -160,7 +179,10 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   const porEtapa = etapa ? whereEtapa(etapa, hojeDiaCivil(agora)) : null;
   // Cancelado = orçamento inativado: fica fora da lista padrão (filtre o status ou marque "Mostrar cancelados")
   if (porEtapa) e.push(porEtapa);
-  else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADO" };
+  // Com o chip Situações ligado, ele decide (escolher "Cancelado" traz os cancelados)
+  else if (!mostrarCancelados(sp) && !lerLista(sp.situacoes).length) where.status = { not: "CANCELADO" };
+  // Os chips da lista (Field, op04): Situações, Moeda, Cliente e Criado por (lib/orcamentos/filtros-chips.ts)
+  e.push(...condicoesChips(sp, hojeDiaCivil(agora)));
   // Sino: respostas do cliente (aprovou/recusou) que ninguém abriu ainda
   if (sp.resposta === "nova") e.push({ status: { in: ["APROVADO", "REPROVADO"] }, respostaVistaEm: null });
   // Painel de pendências: enviados que vencem até o prazo do aviso da empresa (lib/orcamentos/ciclo.ts)
@@ -168,7 +190,6 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOrcamentoAguardando());
   if (e.length) where.AND = e;
   if (sp.tipo) where.tipo = sp.tipo;
-  if (sp.clienteId) where.clienteId = sp.clienteId;
   if (sp.dataInicio || sp.dataFim) {
     where.criadoEm = periodoInstanteBR(sp.dataInicio, sp.dataFim) ?? {};
   }
@@ -184,10 +205,8 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   return where;
 }
 
-export function whereContratos(empresaId: string, sp: SP, agora = new Date()) {
-  // Vigência é dia civil: vencido só depois do último dia (em Brasília)
-  const hoje = hojeDiaCivil(agora);
-  const em30 = hojeDiaCivil(agora, 30);
+/** `diasVencendo`: os dias de aviso do fim da vigência da empresa (Configurações › contratoAvisoDias, proposta 5.4) */
+export function whereContratos(empresaId: string, sp: SP, agora = new Date(), diasVencendo = CONTRATO_AVISO_DIAS_PADRAO) {
   const where: any = { empresaId };
   if (sp.busca) {
     where.OR = [
@@ -207,9 +226,11 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date()) {
   const STATUS_ENUM = ["ATIVO", "SUSPENSO", "ENCERRADO", "CANCELADO", "EM_RENOVACAO", "AGUARDANDO_ASSINATURA"];
   if (sp.status && STATUS_ENUM.includes(sp.status)) where.status = sp.status;
   else if (sp.status === "INATIVO") where.status = { in: ["SUSPENSO", "ENCERRADO", "CANCELADO"] };
+  // "Ativos" (o contador principal da lista): Ativo e Em renovação, a mesma regra do número (lib/contratos/vigencia)
+  else if (sp.status === "ATIVOS") Object.assign(where, condContratoAtivo());
   // D14: "Vencido" é a regra única de lib/contratos/vigencia (Ativo ou Em renovação com o fim antes de hoje)
   else if (sp.status === "VENCIDO") Object.assign(where, condContratoVencido(agora));
-  else if (sp.status === "VENCENDO") { where.status = "ATIVO"; where.dataFim = { gte: hoje, lte: em30 }; }
+  else if (sp.status === "VENCENDO") Object.assign(where, condContratoVencendo(diasVencendo, agora));
   // Cancelado fora da lista padrão (como em OS e orçamentos): o status "Cancelado" ou "Mostrar cancelados" traz
   else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADO" };
   return where;
@@ -264,14 +285,42 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
       OR: [
         { numero: { contains: q, mode: "insensitive" } },
         { descricao: { contains: q, mode: "insensitive" } },
+        // Nova receita: o código que o cliente usa (pedido de compra) também acha a conta
+        { codigoReferencia: { contains: q, mode: "insensitive" } },
+        // PR 6: o texto antigo do banco (as contas velhas que só têm ele; o filtro "Banco" saiu)
+        { banco: { contains: q, mode: "insensitive" } },
         { cliente: { OR: [{ nome: { contains: q, mode: "insensitive" } }, { nomeFantasia: { contains: q, mode: "insensitive" } }] } },
       ],
     });
   }
   if (sp.clienteId) where.clienteId = sp.clienteId;
-  if (sp.categoria) where.categoriaId = sp.categoria; // por id: renomear não tira do filtro
+  // Por id: renomear não tira do filtro. Rateio (PR 3): a conta aparece por QUALQUER linha do rateio, não só pela
+  // categoria (e pelo centro) da maior linha, que é o que a conta guarda nos campos de sempre
+  if (sp.categoria) and.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
+  if (sp.centro) and.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
   if (sp.forma) where.formaPagamento = sp.forma;
-  if (sp.banco) where.banco = { contains: sp.banco, mode: "insensitive" };
+  // PR 6: a Conta (de recebimento), pelo cadastro: "contas=id1,id2,branco" ("branco" = sem conta; sem o parâmetro =
+  // todas). O texto livre "Banco" saiu: o texto antigo é achado pela busca
+  const contas = contasDoFiltro(sp.contas);
+  if (contas) {
+    const ids = contas.filter((c) => c !== CONTA_EM_BRANCO);
+    and.push({ OR: [...(ids.length ? [{ contaBancariaId: { in: ids } }] : []), ...(contas.includes(CONTA_EM_BRANCO) ? [{ contaBancariaId: null }] : []), ...(contas.length ? [] : [{ id: { in: [] } }])] });
+  }
+  // PR 6 (Mais filtros do Conta Azul): origem, data do lançamento (quando foi criada) e previsão de recebimento
+  const origem = condOrigemReceber(sp.origem ?? "");
+  if (origem) and.push(origem);
+  // Os 12 do Conta Azul (prints de 11/12): "Data do lançamento" é a data da receita (a competência; sem ela, o
+  // vencimento, como na Visão de competência) e "Data de cadastro" é quando foi criada no sistema
+  const lancamento = periodoDiaCivil(sp.lancDe, sp.lancAte);
+  if (lancamento) and.push({ OR: [{ dataCompetencia: lancamento }, { dataCompetencia: null, dataVencimento: lancamento }] });
+  const cadastro = periodoInstanteBR(sp.cadDe, sp.cadAte);
+  if (cadastro) and.push({ criadoEm: cadastro });
+  const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
+  if (previsao) and.push({ previsaoRecebimento: previsao });
+  const recebimento = periodoDiaCivil(sp.recDe, sp.recAte);
+  if (recebimento) and.push({ dataRecebimento: recebimento });
+  if (sp.recorrencia === "SIM") and.push({ recorrenciaId: { not: null } });
+  else if (sp.recorrencia === "NAO") and.push({ recorrenciaId: null });
   if (sp.valorMin) where.valor = { ...(where.valor ?? {}), gte: Number(sp.valorMin) };
   if (sp.valorMax) where.valor = { ...(where.valor ?? {}), lte: Number(sp.valorMax) };
   const venc = periodoDiaCivil(sp.vencDe, sp.vencAte);
@@ -285,11 +334,16 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   const card = condCardReceber(sp.card ?? "", agora);
   if (card) and.push(card);
   if (sp.aviso === AVISO_PENDENTE) and.push(condVencidaSemAviso(agora));
+  // Boletos com problema (lib/financeiro/boleto-problema): o que o escritório precisa resolver
+  if (sp.boleto === BOLETO_PROBLEMA) and.push(condBoletoComProblema(agora));
   if (and.length) where.AND = and;
   return where;
 }
 
 export { AVISO_PENDENTE, DIAS_SEM_AVISO };
+
+/** As contas do filtro "Conta": a regra mora em lib/financeiro/lista-receber (a tela e o texto do filtro também a usam) */
+export { contasDoFiltro };
 /**
  * A conta vencida há mais de DIAS_SEM_AVISO dias sem aviso ao cliente: o alerta do painel conta, e o filtro da lista
  * mostra, as mesmas contas. A A_RECEBER de vencimento passado também entra (a lista a trata como vencida).
@@ -445,18 +499,23 @@ export function condCardPeriodoPagar(card: string, agora = new Date()) {
  * where da LISTA de Contas a Pagar: os filtros da URL (whereContasPagar, sem as datas antigas do
  * painel — o período faz esse papel) + o período pelo vencimento + o card do período clicado.
  */
-export function whereListaPagar(empresaId: string, sp: SP, periodo: Periodo, agora = new Date()) {
-  const base = whereContasPagar(empresaId, { ...sp, dataInicio: undefined, dataFim: undefined });
+export function whereListaPagar(empresaId: string, sp: SP, periodo: Periodo, agora = new Date(), extras: ExtrasPagar = {}) {
+  const base = whereContasPagar(empresaId, { ...sp, dataInicio: undefined, dataFim: undefined }, extras);
   const and: object[] = [];
   const per = condPeriodoVencimento(periodo);
   if (per) and.push(per);
   const card = condCardPeriodoPagar(sp.card ?? "", agora);
   if (card) and.push(card);
-  return { ...base, ...(and.length ? { AND: and } : {}) };
+  // Soma ao AND da base (categoria, centro, Conta, origem e os Mais filtros), sem trocar: com o período escolhido esses
+  // filtros sumiam da consulta
+  return { ...base, ...(and.length ? { AND: [...(base.AND ?? []), ...and] } : {}) };
 }
 
-/** where de Contas a Pagar a partir da URL (os mesmos filtros que a tela já tinha). */
-export function whereContasPagar(empresaId: string, sp: SP) {
+/** O que o filtro precisa buscar antes: as contas de veículo (o documento do veículo guarda o id da conta, sem FK) */
+export interface ExtrasPagar { idsVeiculo?: string[] }
+
+/** where de Contas a Pagar a partir da URL (os filtros da tela e, no P6, os do "Mais filtros" do Conta Azul). */
+export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar = {}) {
   const where: any = { empresaId };
   if (sp.status) where.status = sp.status;
   // Cancelados fora da lista padrão (continuam existindo; já saem dos cards/totais). Filtrar o status
@@ -468,15 +527,53 @@ export function whereContasPagar(empresaId: string, sp: SP) {
     { fornecedor: { contains: sp.fornecedor, mode: "insensitive" } },
     { descricao: { contains: sp.fornecedor, mode: "insensitive" } },
     { numero: { contains: sp.fornecedor, mode: "insensitive" } },
+    // Nova despesa (P1): o código de referência (nota, pedido) também acha a conta
+    { codigoReferencia: { contains: sp.fornecedor, mode: "insensitive" } },
+    // P6: o texto antigo do banco do fornecedor
+    { banco: { contains: sp.fornecedor, mode: "insensitive" } },
   ];
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
-  if (sp.categoria) where.categoriaId = sp.categoria;
-  if (sp.centro) where.centroCustoId = sp.centro;
-  if (sp.origem === "PEDIDO") where.pedidoCompraId = { not: null };
-  else if (sp.origem === "NF") where.notaCompraId = { not: null };
-  // Despesa recorrente: a conta nasceu de uma regra (prisma/sql/..._contas_pagar_recorrentes.sql)
-  else if (sp.origem === "RECORRENTE") where.recorrenciaId = { not: null };
-  else if (sp.origem === "MANUAL") { where.pedidoCompraId = null; where.notaCompraId = null; where.recorrenciaId = null; }
+  // Rateio (P3): a conta aparece por QUALQUER linha do rateio, não só pela categoria (e pelo centro) da maior linha,
+  // que é o que a conta guarda nos campos de sempre
+  const porRateio: any[] = [];
+  if (sp.categoria) porRateio.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
+  if (sp.centro) porRateio.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
+  // P6: a Conta da barra ("contas=id1,id2,branco"; sem o parâmetro = todas): pela conta da despesa e, nas pagas, pela
+  // conta do pagamento. "branco" = sem conta
+  const contas = contasDoFiltro(sp.contas);
+  if (contas) {
+    const ids = contas.filter((c) => c !== CONTA_EM_BRANCO);
+    porRateio.push({ OR: [
+      ...(ids.length ? [{ contaBancariaId: { in: ids } }, { pagamentos: { some: { contaBancariaId: { in: ids } } } }] : []),
+      ...(contas.includes(CONTA_EM_BRANCO) ? [{ contaBancariaId: null }] : []),
+      ...(contas.length ? [] : [{ id: { in: [] } }]),
+    ] });
+  }
+  // Origem (P6): manual, repetição, nota, pedido, despesa de campo, veículo, comissão ("RECORRENTE" de antes = repetição)
+  const origem = condOrigemPagar(sp.origem, extras.idsVeiculo);
+  if (origem) porRateio.push(origem);
+  // P6, Mais filtros do Conta Azul: forma, data do lançamento, previsão, pagamento, recorrência, boleto, valor
+  if (sp.forma) where.formaPagamento = sp.forma;
+  // Como no receber (#759): "Data do lançamento" é a data da despesa (a competência; sem ela, o vencimento, como na
+  // Visão de competência) e "Data de cadastro" é quando foi criada no sistema
+  const lancamento = periodoDiaCivil(sp.lancDe, sp.lancAte);
+  if (lancamento) porRateio.push({ OR: [{ dataCompetencia: lancamento }, { dataCompetencia: null, dataVencimento: lancamento }] });
+  const cadastro = periodoInstanteBR(sp.cadDe, sp.cadAte);
+  if (cadastro) porRateio.push({ criadoEm: cadastro });
+  const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
+  if (previsao) porRateio.push({ previsaoPagamento: previsao });
+  const pagamento = periodoDiaCivil(sp.pagDe, sp.pagAte);
+  if (pagamento) porRateio.push({ dataPagamento: pagamento });
+  if (sp.recorrencia === "SIM") porRateio.push({ recorrenciaId: { not: null } });
+  else if (sp.recorrencia === "NAO") porRateio.push({ recorrenciaId: null });
+  if (sp.boleto === "SIM") porRateio.push({ linhaDigitavel: { not: null } });
+  else if (sp.boleto === "NAO") porRateio.push({ linhaDigitavel: null });
+  // P7: situação do agendamento (agendada = marcada e ainda não paga nem cancelada, como o selo da lista)
+  if (sp.agendado === "SIM") porRateio.push({ agendadoEm: { not: null }, status: { notIn: ["PAGO_TOTAL", "CANCELADO"] } });
+  else if (sp.agendado === "NAO") porRateio.push({ OR: [{ agendadoEm: null }, { status: { in: ["PAGO_TOTAL", "CANCELADO"] } }] });
+  if (sp.valorMin && !Number.isNaN(Number(sp.valorMin))) porRateio.push({ valorTotal: { gte: Number(sp.valorMin) } });
+  if (sp.valorMax && !Number.isNaN(Number(sp.valorMax))) porRateio.push({ valorTotal: { lte: Number(sp.valorMax) } });
+  if (porRateio.length) where.AND = [...(where.AND ?? []), ...porRateio];
   if (sp.dataInicio || sp.dataFim) {
     where.dataVencimento = {};
     Object.assign(where.dataVencimento, periodoDiaCivil(sp.dataInicio, sp.dataFim) ?? {});

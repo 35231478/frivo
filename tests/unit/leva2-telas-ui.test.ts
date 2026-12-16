@@ -45,27 +45,27 @@ afterEach(async () => { await act(async () => root?.unmount()); caixa?.remove();
 /* ───────────────────────── 1. central da OS ───────────────────────── */
 
 describe("1. central da OS: o layout pela largura disponível", () => {
-  it("o painel de Atividades só vai para o lado com 68rem disponíveis; os pares do Resumo, com 40rem na coluna", () => {
+  it("a Geral (OS no jeito do Field) só vira duas colunas com 56rem disponíveis: a ficha à esquerda, o atendimento à direita; abaixo, uma coluna", () => {
     const css = fonte("app/globals.css");
     expect(css).toContain(".os-central { container: os-central / inline-size; }");
-    expect(css).toMatch(/@container os-central \(min-width: 68rem\) \{\s*\.os-colunas \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 24rem;/);
-    expect(css).toContain(".os-abas { container: os-abas / inline-size; }");
-    expect(css).toMatch(/@container os-abas \(min-width: 40rem\) \{\s*\.os-pares \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+    expect(css).toMatch(/@container os-central \(min-width: 56rem\) \{\s*\.os-colunas \{\s*display: grid; grid-template-columns: minmax\(0, 1fr\) 24rem;/);
+    expect(css).toContain('grid-template-areas: "ficha atendimento";');
+    // os pares de cartões do Resumo saíram com o Resumo
+    expect(css).not.toContain(".os-pares");
   });
 
-  it("a central usa as classes de container — e não decide mais pela tela (xl:/md:)", () => {
+  it("a ficha usa as classes de container — e não decide pela tela (xl:/md:)", () => {
     const detalhe = fonte("components/os/os-detalhe.tsx");
-    expect(detalhe).toContain('<div className="os-central">');
+    expect(detalhe).toContain('<div className="os-central" role="tabpanel" data-painel-aba="geral">');
     expect(detalhe).toContain('<div className="os-colunas" data-colunas-os>');
-    expect(detalhe).toContain('className="os-abas bg-white');
+    expect(detalhe).toContain('className="os-col-atendimento ');
+    expect(detalhe).toContain('className="os-col-ficha ');
     expect(detalhe).not.toMatch(/xl:grid-cols-\[minmax\(0,1fr\)_24rem\]/);
-    const resumo = fonte("components/os/central/resumo-os.tsx");
-    expect(resumo.match(/className="os-pares"/g)?.length).toBe(2);
-    expect(resumo).not.toContain("md:grid-cols-2");
+    expect(detalhe).not.toContain("md:grid-cols-2");
   });
 
   it("o título do painel e o resumo em duas linhas (não quebram no meio); o nome da empresa na trilha não quebra", () => {
-    const painel = fonte("components/os/central/painel-atividades.tsx");
+    const painel = fonte("components/os/ficha/atendimento.tsx");
     expect(painel).toContain('<p className="text-xs font-medium text-ink-muted mt-0.5 truncate" data-resumo-painel>{resumo.texto}</p>');
     expect(fonte("components/layout/header.tsx")).toContain("whitespace-nowrap truncate max-w-[14rem] shrink-0\" data-trilha-empresa");
   });
@@ -84,10 +84,10 @@ describe("2. estoque: sem estoque não é OK", () => {
     expect(renderToStaticMarkup(createElement(SaldoQtd, { saldo: 12, unidade: "un", situacao: "ok" }))).toContain("text-ink");
   });
 
-  it("a lista filtra por Sem estoque, e o aviso do topo vem da regra (uma frase por situação)", async () => {
+  it("a lista filtra por Sem estoque, e os contadores da faixa vêm da contagem de alertas (um por situação)", async () => {
     const { FILTROS_SITUACAO } = await import("@/lib/estoque/servidor");
     expect(FILTROS_SITUACAO).toEqual({ zerado: "Sem estoque", abaixo: "Abaixo do mínimo", negativo: "Saldo negativo" });
-    expect(fonte("app/(dashboard)/estoque/page.tsx")).toContain("const avisos = avisosEstoque(alertas);");
+    expect(fonte("app/(dashboard)/estoque/page.tsx")).toContain("<ContadoresEstoque negativo={alertas.negativo} semEstoque={alertas.semEstoque} abaixo={alertas.abaixo} />");
   });
 });
 
@@ -97,8 +97,9 @@ describe("3. clientes: Segmento e Satisfação fora do padrão", () => {
   it("as duas colunas nascem escondidas (oculta) e continuam no menu Colunas", () => {
     const pagina = fonte("app/(dashboard)/clientes/page.tsx");
     expect(pagina).toContain('{ id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true }');
-    // (leva 3) a Satisfação passou a ser a média do aceite das OS: calculada, sem ordenar pela coluna
-    expect(pagina).toContain('{ id: "satisfacao", titulo: "Satisfação", largura: 110, oculta: true }');
+    // (leva 3) a Satisfação passou a ser a média do aceite das OS: calculada, sem ordenar pela coluna. Cadastros iguais
+    // ao Field: é a coluna "Média de avaliação" do Field e voltou ao padrão
+    expect(pagina).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150 }');
     // sem preferência salva, a regra da tabela esconde exatamente as duas
     const ocultas = ocultasEfetivas(PREFERENCIA_VAZIA, [{ id: "nome" }, { id: "segmento", oculta: true }, { id: "satisfacao", oculta: true }, { id: "os" }] as any);
     expect([...ocultas].sort()).toEqual(["satisfacao", "segmento"]);
@@ -129,14 +130,16 @@ describe("4. ficha do cliente: consulta, com Editar como ação", () => {
     await montarCliente({ consulta: true });
     const ficha = $("[data-ficha-cliente]")!;
     expect(ficha).not.toBeNull();
-    expect(ficha.querySelectorAll("input, textarea, select").length).toBe(0);
+    // (cadastros iguais ao Field) só a escolha da imagem do cliente, que grava na hora, como no Field; contatos e locais
+    // são os gerenciadores de sempre, que abrem o formulário só no "Novo"/lápis
+    expect([...ficha.querySelectorAll("input, textarea, select")].filter((e) => (e as HTMLInputElement).type !== "file").length).toBe(0);
     // e o formulário de Dados gerais não está na página (nem escondido): nada de campo de nome ou documento
     expect(caixa.querySelector('input[name="nome"], input[name="cpfCnpj"], select[name="tipoPessoa"]')).toBeNull();
     expect(txt(ficha)).toContain("11.222.333/0001-81");
-    // Leva H (mudança intencional): em Dados fica o ENDEREÇO PRINCIPAL (o do cadastro, numa linha); os locais de
-    // atendimento (unidades) foram para a aba Endereços, em lista enxuta
+    // Leva H: o ENDEREÇO PRINCIPAL (o do cadastro, numa linha) fica nos dados. Cadastros iguais ao Field (mudança
+    // intencional): os locais de atendimento voltaram para a Geral, no bloco "Dados da localização"
     expect(txt(ficha)).toContain("Av. Brasil, 900 · Jardim América · São Paulo/SP · CEP 01430-000");
-    expect(txt(ficha)).not.toContain("Rua das Flores");
+    expect(txt($("[data-dados-localizacao]"))).toContain("Rua das Flores, 120 · Centro · São Paulo/SP");
     expect(txt($('[data-endereco="u1"]'))).toContain("Rua das Flores, 120 · Centro · São Paulo/SP");
     expect(txt(ficha)).toContain("Marta");
     expect(txt(ficha)).toContain("financeiro@vidaplena.com.br");
@@ -150,7 +153,8 @@ describe("4. ficha do cliente: consulta, com Editar como ação", () => {
     // Leva H: a antiga aba Relacionamento virou o Histórico automático
     await act(async () => { [...caixa.querySelectorAll("[data-abas-cliente] button")].find((b) => txt(b) === "Histórico")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=historico");
-    expect(txt($("[data-observacoes-ficha]"))).toBe("Portaria fecha às 18h.");
+    // (cadastros iguais ao Field) as observações ficam em Dados do cliente, na Geral
+    expect(txt($('[data-campo-cliente="observacoes"]'))).toBe("Portaria fecha às 18h.");
   });
 
   it("sem permissão de editar, a ficha não oferece Editar; o status é só um selo", async () => {
@@ -199,9 +203,10 @@ const HISTORICO = [
 ].reverse();
 
 describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", () => {
-  it("por padrão, o resumo: linhas agrupadas, sem código de status", async () => {
-    const { HistoricoOs } = await import("@/components/os/central/resumo-os");
+  it("o resumo (do Frivo): linhas agrupadas, sem código de status", async () => {
+    const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: HISTORICO }));
+    await act(async () => { $('[data-modo-historico="resumo"]')!.click(); });
     const linhas = $$("[data-historico-item]");
     expect(linhas.length).toBe(6);
     const texto = txt(caixa);
@@ -213,8 +218,9 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
   });
 
   it("uma linha agrupada abre os registros dela — com a hora e o texto gravado", async () => {
-    const { HistoricoOs } = await import("@/components/os/central/resumo-os");
+    const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: HISTORICO }));
+    await act(async () => { $('[data-modo-historico="resumo"]')!.click(); });
     const fotos = $$("[data-historico-item]").find((l) => txt(l).includes("5 fotos adicionadas"))!;
     const abrir = fotos.querySelector("[data-historico-abrir]") as HTMLButtonElement;
     expect(txt(abrir)).toBe("Ver os 5 registros");
@@ -223,8 +229,8 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
     expect(txt(fotos)).toContain("Antes — sala 110 (app do técnico)");
   });
 
-  it("\"Registro completo\" mostra cada evento como foi gravado (a auditoria inteira)", async () => {
-    const { HistoricoOs } = await import("@/components/os/central/resumo-os");
+  it("por padrão, \"Por dia\" (como no Field): cada evento como foi gravado (a auditoria inteira)", async () => {
+    const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: HISTORICO }));
     await act(async () => { $('[data-modo-historico="registro"]')!.click(); });
     expect($("[data-historico]")!.getAttribute("data-historico")).toBe("registro");
@@ -235,7 +241,7 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
   });
 
   it("sem registro: \"Nenhum registro.\"", async () => {
-    const { HistoricoOs } = await import("@/components/os/central/resumo-os");
+    const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: [] }));
     expect(txt(caixa)).toBe("Nenhum registro.");
   });

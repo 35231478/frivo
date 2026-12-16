@@ -13,7 +13,7 @@
  *                  com categoria, centro de custo, forma de pagamento e boleto, aprende a categoria e o
  *                  centro de custo do fornecedor, aplica o preço de venda definido na linha (se houver),
  *                  leva o custo real ao pedido de compra (se informado) e marca a nota como LANCADA. Ou
- *                  tudo, ou nada; lançar 2x é recusado. Custo diferente da compra anterior: só AVISA (o
+ *                  tudo, ou nada; lançar 2x é recusado. Custo diferente do custo médio: só AVISA (o
  *                  preço só muda se a pessoa definir na linha).
  *
  * Central de lançamento (E2.1): até "Confirmar e lançar" a nota é um RASCUNHO editável — vínculos,
@@ -31,7 +31,7 @@ import { formatarCpfCnpj, formatarData } from "@/lib/utils";
 import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 import { arred2, avisoCusto, converterItem, mesmaUnidade, precoPorMargem, type AvisoCusto } from "@/lib/estoque/preco";
 import { LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { chaveDePara, ErroNfe, formaDaNota, lerNfe, mesmaRaizCnpj, type DuplicataNfe } from "@/lib/compras/nfe";
@@ -44,6 +44,8 @@ import { reservarNumeros } from "@/lib/numeracao-server";
 import { whereNotasCompra } from "@/lib/listas/filtros";
 import { lerDanfe, valoresDaNota, type ValoresNota } from "@/lib/compras/danfe";
 import { motivoNaoDescartarNota, motivoNaoRestaurarNota, msgNotaJaImportadaDeNovo } from "@/lib/cadastros/regras-arquivar";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 
 /** Recusa com status HTTP e dados extras (ex.: a nota que já existe). */
 export { LABEL_STATUS_NOTA };
@@ -111,8 +113,9 @@ export async function importarNota({ empresaId, usuarioId, xml }: { empresaId: s
         dataEmissao: nfe.dataEmissao, valorTotal: nfe.totais.nota, xml, emitenteNome: nfe.emitente.nome, emitenteCnpj: nfe.emitente.cnpj,
         duplicatas: nfe.duplicatas as unknown as Prisma.InputJsonValue, usuarioId,
         status: itens.every((i) => i.produtoId) ? "CONCILIADA" : "IMPORTADA",
-        // Rascunho financeiro: o que este fornecedor usou da última vez (se ainda ativo) e a forma do XML
-        categoriaId: fornecedor.categoriaPadrao?.ativo ? fornecedor.categoriaPadrao.id : null,
+        // Rascunho financeiro: o que este fornecedor usou da última vez (se ainda ativo) e a forma do XML.
+        // Sem nada aprendido, a categoria padrão "Nota de compra" (P2 do contas a pagar)
+        categoriaId: fornecedor.categoriaPadrao?.ativo ? fornecedor.categoriaPadrao.id : await categoriaPadraoId(prisma, empresaId, "NOTA_COMPRA"),
         centroCustoId: fornecedor.centroCustoPadrao?.ativo ? fornecedor.centroCustoPadrao.id : null,
         formaPagamento: formaDaNota(nfe.pagamentos),
         itens: { create: itens },
@@ -543,8 +546,8 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     const pedidoDaConta = !temFinanceiroAqui ? null : pedidoCompraId
       ?? (automatico && !(await tx.contaPagar.count({ where: { pedidoCompraId: automatico.pedidoId, notaCompraId: null } })) ? automatico.pedidoId : null);
 
-    // Custo da compra anterior de cada produto (antes desta nota), para o aviso de custo
-    const custoAnterior = await ultimosCustos(empresaId, nota.itens.map((i) => i.produtoId!), { excetoNotaId: nota.id }, tx);
+    // Custo médio de cada produto antes desta nota (o custo de referência), para o aviso de custo
+    const custoAnterior = await custosMedios(empresaId, nota.itens.map((i) => i.produtoId!), tx, { excetoNotaId: nota.id });
 
     // 1) Entrada no estoque — a função da E1, dentro desta transação — já na unidade do produto.
     //
@@ -630,6 +633,8 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     const ajustadas = nota.parcelas != null;
     // Uma sequência de números pelo contador da empresa, sob trava (nunca duplica)
     const numeros = parcelas.length ? await reservarNumeros(tx, empresaId, "conta_pagar", parcelas.length) : [];
+    // Conta de pagamento: a conta padrão da empresa (a mesma do recebimento)
+    const contaBancariaId = parcelas.length ? await contaPadraoDaEmpresa(empresaId, tx) : null;
     const contas = [];
     for (const [i, p] of parcelas.entries()) {
       const valor = arred(p.valor);
@@ -639,10 +644,12 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
         data: {
           empresaId, numero: numeros[i],
           fornecedorId: nota.fornecedorId, fornecedor: nota.fornecedor.nome, fornecedorCnpj: nota.fornecedor.documento ?? nota.emitenteCnpj,
-          descricao: `NF ${nota.numero}/${nota.serie}${parcelas.length > 1 ? ` — parcela ${i + 1}/${parcelas.length}` : ""}`,
+          // P1 do contas a pagar: "Compra NF 123/1"; o "2/3" vem do número e do total, na frente, como no Conta Azul
+          descricao: `Compra NF ${nota.numero}/${nota.serie}`,
+          ...(parcelas.length > 1 && { parcelaNumero: i + 1, parcelaTotal: parcelas.length }),
           valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: new Date(`${p.vencimento}T12:00:00.000Z`),
           notaCompraId: nota.id, pedidoCompraId: pedidoDaConta,
-          categoriaId: nota.categoriaId, centroCustoId: nota.centroCustoId, formaPagamento: nota.formaPagamento,
+          categoriaId: nota.categoriaId, centroCustoId: nota.centroCustoId, formaPagamento: nota.formaPagamento, contaBancariaId,
           linhaDigitavel: boleto?.ok ? boleto.boleto.linhaDigitavel : null, codigoBarrasBoleto: boleto?.ok ? boleto.boleto.codigoBarras : null,
           observacao: p.duplicata ? `Duplicata ${p.duplicata} da NF-e ${nota.chaveAcesso}`
             : `${deQual} da NF-e ${nota.chaveAcesso}${ajustadas ? " (parcelas ajustadas no lançamento)" : " (à vista)"}`,

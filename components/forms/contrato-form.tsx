@@ -7,6 +7,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { SelectCadastroRapido, CadastroRapidoModal, usePodeCriar, type CampoRapido, type PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
+import { rtPadrao } from "@/lib/rt/registro";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import { contratoSchema, MAX_DESCRICAO_SERVICOS, type ContratoInput } from "@/lib/validations";
@@ -16,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import type { ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -24,32 +26,38 @@ import { PilulaStatusContrato, type HistoricoStatusItem } from "@/components/con
 import { HistoricoReajustes, HistoricoStatusContrato, ProximoReajuste, type ReajusteItem } from "@/components/contratos/historico-contrato";
 import { ContratoDocumentos } from "@/components/forms/contrato-documentos";
 import {
-  LABELS_PERIODICIDADE, LABELS_TIPO_CONTRATO, LABELS_STATUS_CONTRATO, STATUS_CONTRATO_FORM,
-  LABELS_AJUSTE_FIM_SEMANA, LABELS_TIPO_VENCIMENTO, LABELS_INDICE_REAJUSTE, LABELS_MES,
+  LABELS_PERIODICIDADE, LABELS_TIPO_CONTRATO, LABELS_STATUS_CONTRATO,
+  LABELS_AJUSTE_FIM_SEMANA, LABELS_TIPO_VENCIMENTO, LABELS_FORMA_PAGAMENTO, LABELS_INDICE_REAJUSTE, LABELS_MES,
   formatarMoeda, cn,
 } from "@/lib/utils";
 import type { Contrato, Tecnico, Unidade } from "@prisma/client";
 import type { SemDecimal } from "@/lib/decimal";
 import {
-  FileText, ClipboardList, HardHat, MapPin, TrendingUp, BellRing, Settings2,
-  Paperclip, Repeat, StickyNote, Building2, FileCheck, Wand2, DollarSign,
+  FileText, ClipboardList, HardHat, MapPin, TrendingUp, Settings2,
+  Paperclip, StickyNote, Building2, FileCheck, Wand2, DollarSign,
   Plus, CalendarDays, ChevronDown, History, Trash2, SlidersHorizontal, Timer,
   CalendarClock,
 } from "lucide-react";
 import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { CampoArt } from "@/components/arts/campo-art";
 import { InputData } from "@/components/ui/input-data";
+import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
-import { filtroDoCliente } from "@/lib/precos/catalogo-cliente";
 import { PreviaCobrancaContrato } from "@/components/contratos/previa-cobranca";
+import { ItensDoContrato, itemDaTabela, linhaDoItem } from "@/components/contratos/itens-contrato";
+import type { CadastroCatalogo, CatalogoItem, ItemTabela } from "@/components/orcamento/itens-tabela";
+import { SERVICO } from "@/components/cadastro-rapido/definicoes";
+import { itensDaCobranca, problemaDosItens, servicoPrincipal, totaisDoContrato, type DescontoContrato } from "@/lib/contratos/itens";
+import { mesesDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
 import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
-import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
+import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
+import { STATUS_CONTRATO_NOVO } from "@/lib/contratos/vigencia";
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
 const CAMPOS_UNIDADE_CONTRATO: CampoRapido[] = [
@@ -68,11 +76,11 @@ function toDateInput(date: Date | null | undefined) {
 }
 
 type ClienteItem = { id: string; nome: string; nomeFantasia?: string | null };
-type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea">;
+type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea"> & { formacao?: string | null; principal?: boolean };
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; categoria?: string | null; criadoEm: string | Date };
 
 /** O contrato como a página entrega (lib/decimal: os Decimal chegam como número) */
-interface ContratoComRelacoes extends SemDecimal<Contrato> {
+export interface ContratoComRelacoes extends SemDecimal<Contrato> {
   unidades?: Array<{ unidade: Unidade }>;
   responsavelTecnico?: ResponsavelItem | null;
   anexos?: AnexoItem[];
@@ -80,10 +88,14 @@ interface ContratoComRelacoes extends SemDecimal<Contrato> {
   historicoStatus?: HistoricoStatusItem[];
   prazosAtendimento?: RegraAtendimento[];
   artItens?: { artId: string }[];
+  /** Contratos (itens, 15/12): os itens de serviço gravados */
+  itens?: { id: string; servicoId: string | null; descricao: string; quantidade: number | string; valorUnitario: number | string }[];
 }
 
 interface ContratoFormProps {
   initialData?: ContratoComRelacoes;
+  /** Contratos (itens, 15/12): o catálogo de serviços ativos da empresa (lib/contratos/itens-server) */
+  catalogoServicos?: CatalogoItem[];
   /** COM-1.2: o vendedor do contrato (travado, com o "Trocar" para quem pode), mostrado no cabeçalho */
   vendedor?: React.ReactNode;
   /**
@@ -96,6 +108,13 @@ interface ContratoFormProps {
   horarioComercial?: string;
   /** PJ4.2 (item 17): a regra de cobrança de materiais da empresa (o padrão do contrato novo) */
   regraMateriaisEmpresa?: "INCLUSO" | "A_PARTE";
+  /** OR-07: o contrato novo preenchido com o orçamento aprovado (Gerar contrato no orçamento) */
+  doOrcamento?: ContratoDoOrcamento | null;
+  /**
+   * Item 5 (Duplicar, como no Field): o contrato novo preenchido com outro (cliente, locais, itens, faturamento, prazos e
+   * reajuste). Não vêm o número, as datas, a ART, os anexos nem o histórico: é outro contrato (lib/contratos/duplicar-server).
+   */
+  modelo?: ContratoComRelacoes | null;
 }
 
 function Painel({ ativo, id, children }: { ativo: boolean; id: string; children: React.ReactNode }) {
@@ -120,40 +139,49 @@ type AbaContrato = (typeof ABAS_CONTRATO)[number]["id"];
 // Campo → aba: o ponto vermelho da aba e o "abre a aba sozinha" (ERRO NO CAMPO)
 const CAMPO_ABA: Record<string, AbaContrato> = {
   clienteId: "contrato", numero: "contrato", tipo: "contrato", status: "contrato", periodicidade: "contrato",
-  valorMensal: "contrato", valorTotal: "contrato", dataInicio: "contrato", dataFim: "contrato",
-  diaFaturamento: "contrato", servicoId: "contrato", diasAposVencimento: "contrato", diaFixoMes: "contrato", ajusteFinsDeSemana: "contrato",
+  valorMensal: "contrato", valorTotal: "contrato", itens: "contrato", desconto: "contrato", dataInicio: "contrato", dataFim: "contrato",
+  diaFaturamento: "contrato", servicoId: "contrato", categoriaId: "contrato", centroCustoId: "contrato", contaBancariaId: "contrato",
+  formaPagamento: "contrato", primeiroVencimento: "contrato", emailDetalhesDia: "contrato", observacoesPagamento: "contrato", observacaoNota: "contrato", diasAposVencimento: "contrato", diaFixoMes: "contrato", ajusteFinsDeSemana: "contrato",
   descricaoServicos: "escopo", unidadeIds: "escopo", prazosAtendimento: "escopo",
   artNumero: "rt", artVencimento: "rt", artId: "rt", responsavelTecnicoId: "rt",
   reajusteIndice: "gestao", reajustePercentual: "gestao", reajusteMesAniversario: "gestao", reajusteNotificarDias: "gestao",
-  alertaDias: "gestao", renovacaoMeses: "gestao", notificarClienteDias: "gestao", observacoes: "gestao",
+  observacoes: "gestao",
 };
 /** Campos que ficam em "Mais opções" (a seção abre sozinha se um deles tiver erro) */
-const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia"];
+const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia", "faturamentoAdicionais", "materiaisCampo"];
 
 /**
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO" }: ContratoFormProps) {
+export function ContratoForm({ initialData, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
-  const clienteIdParam = searchParams.get("clienteId") ?? "";
+  const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
+  // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
+  const modelo = isEditing || doOrcamento ? null : modeloProp ?? null;
+  const base = initialData ?? modelo ?? undefined;
+  // OR-07: o orçamento aprovado traz o cliente e o local (como a sugestão da obra, pelo mesmo caminho)
+  const clienteIdParam = doOrcamento?.clienteId ?? searchParams.get("clienteId") ?? "";
   // O-5 (PR D): a sugestão da obra entregue abre o contrato novo com os locais dos equipamentos e a obra de origem
-  const unidadeIdsParam = isEditing || !clienteIdParam ? [] : idsDaUrl(searchParams.get("unidadeIds"));
+  const unidadeIdsParam = isEditing || !clienteIdParam ? [] : doOrcamento ? doOrcamento.unidadeIds : idsDaUrl(searchParams.get("unidadeIds"));
   const origemObra = isEditing ? null : origemObraDaUrl(searchParams.get("origemObra"));
-  // ?aba=planos (o atalho do relatório de manutenções) abre direto na aba dos planos, quando ela existe
-  const [aba, setAba] = useState<AbaContrato>(() => (searchParams.get("aba") === "planos" && planosManutencao ? "planos" : "contrato"));
+  // ?aba=planos (o atalho do relatório de manutenções) abre direto na aba dos planos, quando ela existe; ?aba=rt (o
+  // "Escolher a ART" da visualização) abre na aba do responsável técnico, onde fica o campo da ART
+  const [aba, setAba] = useState<AbaContrato>(() => {
+    const pedida = searchParams.get("aba");
+    return pedida === "planos" && planosManutencao ? "planos" : pedida === "rt" ? "rt" : "contrato";
+  });
   const [maisOpcoes, setMaisOpcoes] = useState(false);
 
   const [clientes, setClientes] = useState<ClienteItem[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [responsaveis, setResponsaveis] = useState<ResponsavelItem[]>([]);
-  const [clienteIdSelecionado, setClienteIdSelecionado] = useState(initialData?.clienteId ?? clienteIdParam);
-  // Anotações 03/12: o "Serviço da nota" oferece só o que o cliente pode ver (sem tabela, o catálogo geral; com tabela,
-  // os dela primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente
+  const [clienteIdSelecionado, setClienteIdSelecionado] = useState(base?.clienteId ?? clienteIdParam);
+  // Anotações 03/12: os itens oferecem só o que o cliente pode ver (sem tabela, o catálogo geral; com tabela, os dela
+  // primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente
   const { tabela: tabelaDoCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteIdSelecionado || null);
-  const servicosDoCliente = useMemo(() => filtroDoCliente(tabelaDoClienteId, tabelaDoCliente?.itens), [tabelaDoClienteId, tabelaDoCliente]);
   // Anotações 01/12 (D): a ART vem do cadastro único (o número digitado antes fica como "sem cadastro" até escolher)
   const [artSel, setArtSel] = useState<{ id: string | null; numero: string | null }>({ id: initialData?.artItens?.[0]?.artId ?? null, numero: initialData?.artNumero ?? null });
   // Trocou o cliente: a ART escolhida era do outro cliente
@@ -163,11 +191,39 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
   }, [clienteIdSelecionado]);
   const [gerandoNumero, setGerandoNumero] = useState(false);
 
+  // Contratos (itens, 15/12): os itens de serviço e o desconto; o valor de cada cobrança é DERIVADO deles (só exibido).
+  // Contrato de antes do SQL dos itens abre com o item único de sempre; o do orçamento, com o valor dele num item.
+  const [itens, setItens] = useState<ItemTabela[]>(() => {
+    if (initialData) {
+      return itensDaCobranca({ ...initialData, itens: initialData.itens ?? [] })
+        .map((it, i) => linhaDoItem({ ...it, id: initialData.itens?.[i]?.id }, i));
+    }
+    // Duplicar: os mesmos itens, como linhas novas (sem o id do outro contrato)
+    if (modelo) return itensDaCobranca({ ...modelo, itens: modelo.itens ?? [] }).map((it, i) => linhaDoItem(it, i));
+    if (doOrcamento?.valorMensal) return [linhaDoItem({ servicoId: null, descricao: `Orçamento ${doOrcamento.codigo}`, quantidade: 1, valorUnitario: doOrcamento.valorMensal }, 0)];
+    return [];
+  });
+  const [desconto, setDesconto] = useState<DescontoContrato>(() => ({
+    tipo: base?.descontoTipo ?? null, valor: base?.desconto != null ? Number(base.desconto) : null,
+  }));
+  const [catalogo, setCatalogo] = useState<CatalogoItem[]>(catalogoServicos);
+  const cadastroServico: CadastroCatalogo = {
+    entidade: SERVICO.entidade, campos: SERVICO.campos, permissao: SERVICO.permissao, link: SERVICO.link,
+    criar: async (v) => {
+      const sv = await SERVICO.criar(v);
+      const item = { ...sv, valorPadrao: sv.valorPadrao != null ? Number(sv.valorPadrao) : null };
+      setCatalogo((l) => [...l, item]);
+      return item;
+    },
+  };
+  const itensContrato = useMemo(() => itens.map(itemDaTabela), [itens]);
+  const totaisItens = totaisDoContrato(itensContrato, desconto);
+
   const historicoStatus: HistoricoStatusItem[] = initialData?.historicoStatus ?? [];
 
   // 1º local coberto = endereço do cadastro do cliente (sugerido ao abrir; removível; nunca duplica)
   // Prazo de atendimento prometido ao cliente (por prioridade do chamado)
-  const [prazosAtendimento, setPrazosAtendimento] = useState<PrazosDoFormulario>(() => prazosParaOFormulario(initialData?.prazosAtendimento));
+  const [prazosAtendimento, setPrazosAtendimento] = useState<PrazosDoFormulario>(() => prazosParaOFormulario(base?.prazosAtendimento));
   const [erroPrazos, setErroPrazos] = useState("");
   const [enderecoCliente, setEnderecoCliente] = useState<{ clienteId: string; end: EnderecoCliente } | null>(null);
   const [localPendente, setLocalPendente] = useState<NovoLocal | null>(null);
@@ -179,78 +235,88 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
   // Criar endereço aqui já era permitido a quem cuida do contrato; mantém isso e soma quem edita clientes
   const podeCriarUnidade = usePodeCriar(PERMISSAO_UNIDADE_CONTRATO);
 
-  const unidadeIdsIniciais = initialData?.unidades?.map((u) => u.unidade.id) ?? [];
+  const unidadeIdsIniciais = base?.unidades?.map((u) => u.unidade.id) ?? [];
 
   const {
-    register, handleSubmit, control, watch, setValue,
+    register, handleSubmit, control, watch, setValue, getValues,
     formState: { errors, isSubmitting },
   } = useForm<ContratoInput>({
     resolver: zodResolver(contratoSchema),
     // O foco no 1º erro é do padrão do formulário (abre a aba certa antes de focar)
     shouldFocusError: false,
-    defaultValues: initialData
+    defaultValues: base
       ? {
-          clienteId: initialData.clienteId,
-          numero: initialData.numero,
-          tipo: initialData.tipo,
-          status: initialData.status,
+          clienteId: base.clienteId,
+          numero: base.numero,
+          tipo: base.tipo,
+          status: base.status,
           // D1: o seletor de cobrança só tem mensal…anual; semanal/quinzenal (de antes) cobram como mensal
-          periodicidade: (PERIODICIDADES_COBRANCA as readonly string[]).includes(initialData.periodicidade) ? initialData.periodicidade : "MENSAL",
-          valorMensal: initialData.valorMensal ? Number(initialData.valorMensal) : undefined,
-          valorTotal: initialData.valorTotal ? Number(initialData.valorTotal) : undefined,
-          dataInicio: toDateInput(initialData.dataInicio),
-          dataFim: toDateInput(initialData.dataFim),
-          diaVencimento: initialData.diaVencimento ?? undefined,
-          artNumero: initialData.artNumero ?? "",
-          responsavelTecnicoId: initialData.responsavelTecnicoId ?? "",
-          observacoes: initialData.observacoes ?? "",
+          periodicidade: (PERIODICIDADES_COBRANCA as readonly string[]).includes(base.periodicidade) ? base.periodicidade : "MENSAL",
+          valorMensal: base.valorMensal ? Number(base.valorMensal) : undefined,
+          valorTotal: base.valorTotal ? Number(base.valorTotal) : undefined,
+          dataInicio: toDateInput(base.dataInicio),
+          dataFim: toDateInput(base.dataFim),
+          diaVencimento: base.diaVencimento ?? undefined,
+          artNumero: base.artNumero ?? "",
+          responsavelTecnicoId: base.responsavelTecnicoId ?? "",
+          observacoes: base.observacoes ?? "",
           unidadeIds: unidadeIdsIniciais,
-          recorrencia: initialData.recorrencia ?? false,
-          frequenciaRecorrencia: initialData.frequenciaRecorrencia ?? null,
-          diaRecorrencia: initialData.diaRecorrencia ?? null,
-          fimSemanaRecorrencia: initialData.fimSemanaRecorrencia ?? null,
-          tipoOsRecorrenciaId: initialData.tipoOsRecorrenciaId ?? "",
-          tecnicoRecorrenciaId: initialData.tecnicoRecorrenciaId ?? "",
+          recorrencia: base.recorrencia ?? false,
+          frequenciaRecorrencia: base.frequenciaRecorrencia ?? null,
+          diaRecorrencia: base.diaRecorrencia ?? null,
+          fimSemanaRecorrencia: base.fimSemanaRecorrencia ?? null,
+          tipoOsRecorrenciaId: base.tipoOsRecorrenciaId ?? "",
+          tecnicoRecorrenciaId: base.tecnicoRecorrenciaId ?? "",
           // Faturamento
-          faturamentoAdicionais: (initialData as any).faturamentoAdicionais ?? "SEPARADO",
+          faturamentoAdicionais: (base as any).faturamentoAdicionais ?? "SEPARADO",
           // PJ4.2 (item 17): o contrato que nunca escolheu fica "como antes" (nulo)
-          materiaisCampo: (initialData as any).materiaisCampo ?? null,
-          faturamentoAutomatico: initialData.faturamentoAutomatico ?? false,
-          aprovacaoAutomatica: initialData.aprovacaoAutomatica ?? false,
-          reembolsaDespesas: initialData.reembolsaDespesas ?? false,
-          emitirNfseAuto: initialData.emitirNfseAuto ?? false,
-          emitirBoletoAuto: initialData.emitirBoletoAuto ?? false,
-          nfseReferencia: initialData.nfseReferencia ?? "CORRENTE",
-          diaFaturamento: initialData.diaFaturamento ?? undefined,
-          servicoId: (initialData as { servicoId?: string | null }).servicoId ?? "",
-          tipoVencimento: initialData.tipoVencimento ?? undefined,
-          diasAposVencimento: initialData.diasAposVencimento ?? undefined,
-          diaFixoMes: initialData.diaFixoMes ?? undefined,
-          ajusteFinsDeSemana: initialData.ajusteFinsDeSemana ?? undefined,
+          materiaisCampo: (base as any).materiaisCampo ?? null,
+          faturamentoAutomatico: base.faturamentoAutomatico ?? false,
+          aprovacaoAutomatica: base.aprovacaoAutomatica ?? false,
+          reembolsaDespesas: base.reembolsaDespesas ?? false,
+          emitirNfseAuto: base.emitirNfseAuto ?? false,
+          emitirBoletoAuto: base.emitirBoletoAuto ?? false,
+          nfseSoQuandoPago: base.nfseSoQuandoPago ?? false,
+          emailDetalhesDia: base.emailDetalhesDia ?? undefined,
+          nfseReferencia: base.nfseReferencia ?? "CORRENTE",
+          diaFaturamento: base.diaFaturamento ?? undefined,
+          servicoId: (base as { servicoId?: string | null }).servicoId ?? "",
+          tipoVencimento: base.tipoVencimento ?? undefined,
+          // PR2 (faturamento como no CA): classificação e pagamento das cobranças
+          categoriaId: (base as any).categoriaId ?? "",
+          centroCustoId: (base as any).centroCustoId ?? "",
+          contaBancariaId: (base as any).contaBancariaId ?? "",
+          formaPagamento: (base as any).formaPagamento ?? "",
+          primeiroVencimento: toDateInput((base as any).primeiroVencimento),
+          observacoesPagamento: (base as any).observacoesPagamento ?? "",
+          observacaoNota: (base as any).observacaoNota ?? "",
+          diasAposVencimento: base.diasAposVencimento ?? undefined,
+          diaFixoMes: base.diaFixoMes ?? undefined,
+          ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? undefined,
           // Escopo
-          descricaoServicos: initialData.descricaoServicos ?? "",
+          descricaoServicos: base.descricaoServicos ?? "",
           // RT
-          artVencimento: toDateInput(initialData.artVencimento),
-          exibirRTPDF: initialData.exibirRTPDF ?? false,
+          artVencimento: toDateInput(base.artVencimento),
+          exibirRTPDF: base.exibirRTPDF ?? false,
           // Reajuste
-          reajusteAtivo: initialData.reajusteAtivo ?? false,
-          reajusteIndice: initialData.reajusteIndice ?? undefined,
-          reajustePercentual: initialData.reajustePercentual ? Number(initialData.reajustePercentual) : undefined,
-          reajusteMesAniversario: initialData.reajusteMesAniversario ?? undefined,
-          reajusteNotificar: initialData.reajusteNotificar ?? false,
-          reajusteNotificarDias: initialData.reajusteNotificarDias ?? undefined,
-          // Alertas
-          // D15: com o campo fora da tela, o valor gravado volta como está (vazio continua vazio)
-          alertaDias: initialData.alertaDias ?? (CONTRATO_OPCOES_ATIVAS.alertas ? 30 : null),
-          renovacaoAutomatica: initialData.renovacaoAutomatica ?? false,
-          renovacaoMeses: initialData.renovacaoMeses ?? undefined,
-          notificarClienteRenovacao: initialData.notificarClienteRenovacao ?? false,
-          notificarClienteDias: initialData.notificarClienteDias ?? undefined,
-          alertaEmailCliente: initialData.alertaEmailCliente ?? false,
+          reajusteAtivo: base.reajusteAtivo ?? false,
+          reajusteIndice: base.reajusteIndice ?? undefined,
+          reajustePercentual: base.reajustePercentual ? Number(base.reajustePercentual) : undefined,
+          reajusteMesAniversario: base.reajusteMesAniversario ?? undefined,
+          reajusteNotificar: base.reajusteNotificar ?? false,
+          reajusteNotificarDias: base.reajusteNotificarDias ?? undefined,
+          // CT-08: renovação automática e alertas por contrato saíram do formulário; a gravação não mexe nessas colunas
+          // Duplicar: o que é só do contrato de origem não vem (número novo, datas, ART e status do novo); a recorrência
+          // antiga de OS também não (o contrato não gera OS: decisão de 30/11)
+          ...(initialData ? {} : {
+            numero: "CT-", status: "ATIVO", dataInicio: undefined, dataFim: undefined, primeiroVencimento: undefined, artNumero: "", artVencimento: undefined,
+            recorrencia: false, frequenciaRecorrencia: null, diaRecorrencia: null, fimSemanaRecorrencia: null, tipoOsRecorrenciaId: "", tecnicoRecorrenciaId: "",
+          }),
         }
       : {
           clienteId: clienteIdParam || undefined,
           ...(origemObra ? { descricaoServicos: descricaoContratoDaObra(origemObra) } : {}),
+          ...(doOrcamento ? { descricaoServicos: doOrcamento.descricaoServicos || undefined, valorMensal: doOrcamento.valorMensal ?? undefined } : {}),
           status: "ATIVO",
           // Tipo continua obrigatório no banco: o padrão evita que a seção recolhida trave o cadastro
           tipo: "MANUTENCAO_PREVENTIVA",
@@ -266,6 +332,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           reembolsaDespesas: false,
           emitirNfseAuto: false,
           emitirBoletoAuto: false,
+          nfseSoQuandoPago: false,
           nfseReferencia: "CORRENTE",
           diaFaturamento: undefined,
           tipoVencimento: "DIAS_APOS_FATURAMENTO",
@@ -273,10 +340,6 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           exibirRTPDF: false,
           reajusteAtivo: false,
           reajusteNotificar: false,
-          alertaDias: 30,
-          renovacaoAutomatica: false,
-          notificarClienteRenovacao: false,
-          alertaEmailCliente: false,
         },
   });
   // ERRO NO CAMPO: os erros do zod + os da tela/servidor no mesmo lugar; o 1º erro abre a aba (e o "Mais opções") e recebe o foco
@@ -287,8 +350,6 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
 
   const reajusteAtivo = watch("reajusteAtivo");
   const reajusteIndiceVal = watch("reajusteIndice");
-  const renovacaoAtiva = watch("renovacaoAutomatica");
-  const notificarRenov = watch("notificarClienteRenovacao");
   const reajusteNotificarVal = watch("reajusteNotificar");
   const reajustePercentualVal = watch("reajustePercentual");
   const reajusteMesVal = watch("reajusteMesAniversario");
@@ -302,13 +363,23 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
   const statusVal = watch("status");
   const dataInicioVal = watch("dataInicio");
   const dataFimVal = watch("dataFim");
-  const valorMensalVal = watch("valorMensal");
-  const servicoIdVal = watch("servicoId");
+  // Derivados dos itens: o valor de cada cobrança e o serviço da nota (o do 1º item com serviço)
+  const valorMensalVal = totaisItens.liquido > 0 ? totaisItens.liquido : null;
+  const servicoIdVal = servicoPrincipal(itensContrato);
   const descricaoVal = watch("descricaoServicos") ?? "";
 
   useEffect(() => {
     fetch("/api/clientes").then((r) => r.json()).then((d) => setClientes(Array.isArray(d) ? d : [])).catch(() => {});
-    fetch("/api/tecnicos?tipo=RESPONSAVEL_TECNICO").then((r) => r.json()).then((d) => setResponsaveis(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch("/api/tecnicos?tipo=RESPONSAVEL_TECNICO").then((r) => r.json()).then((d) => {
+      const lista: ResponsavelItem[] = Array.isArray(d) ? d : [];
+      // O RT deste contrato continua na lista mesmo que tenha saído dela (o gravado não some do seletor)
+      const atual = base?.responsavelTecnico;
+      setResponsaveis(atual && !lista.some((t) => t.id === atual.id) ? [...lista, atual] : lista);
+      // Contrato novo já vem com o responsável técnico principal da empresa
+      const principal = rtPadrao(lista);
+      if (!isEditing && principal && !getValues("responsavelTecnicoId")) setValue("responsavelTecnicoId", principal);
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [unidadesDe, setUnidadesDe] = useState<string | null>(null);
@@ -322,7 +393,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
         if (!c?.id) return;
         setEnderecoCliente({ clienteId: c.id, end: c });
         // PJ4.2 (item 17): no contrato novo, a opção do material segue o jeito de faturar do cliente (até alguém mexer)
-        if (!initialData && !tocouMateriais.current) setValue("materiaisCampo", modoPadraoDoContrato(regraMateriaisEmpresa, c.tipoFaturamento));
+        if (!base && !tocouMateriais.current) setValue("materiaisCampo", modoPadraoDoContrato(regraMateriaisEmpresa, c.tipoFaturamento));
       }).catch(() => {});
   }, [clienteIdSelecionado]);
 
@@ -362,21 +433,13 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
     } catch {} finally { setGerandoNumero(false); }
   }
 
-  // Meses COBRADOS na vigência (CO4): fim no aniversário do início conta até o mês anterior
-  // (01/01 → 01/01 do ano seguinte = 12 meses); qualquer dia depois disso inclui o mês do fim.
-  const mesesVigencia = (() => {
-    if (!dataInicioVal || !dataFimVal) return null;
-    const a = new Date(`${dataInicioVal}T00:00:00`);
-    const b = new Date(`${dataFimVal}T00:00:00`);
-    if (b < a) return null;
-    const diff = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
-    return b.getDate() < a.getDate() ? diff : b.getDate() === a.getDate() ? Math.max(diff, 1) : diff + 1;
-  })();
-  const valorMensalNum = typeof valorMensalVal === "number" && !isNaN(valorMensalVal) ? valorMensalVal : null;
-  // D1: o valor é o de CADA cobrança; o total = valor × cobranças na vigência (1 a cada N meses)
+  // Meses COBRADOS na vigência (CO4) e o total = valor de cada cobrança × cobranças (D1): a mesma conta do servidor
+  // e da renovação (lib/contratos/renovacao)
+  const mesesVigencia = dataInicioVal ? mesesDaVigencia(dataInicioVal, dataFimVal || null) : null;
+  const valorMensalNum = valorMensalVal;
   const passo = passoCobranca(watch("periodicidade"));
   const cobrancasNaVigencia = mesesVigencia != null ? Math.ceil(mesesVigencia / passo) : null;
-  const valorTotalCalc = valorMensalNum != null && cobrancasNaVigencia != null ? valorMensalNum * cobrancasNaVigencia : null;
+  const valorTotalCalc = dataInicioVal ? valorTotalDaVigencia(valorMensalNum, dataInicioVal, dataFimVal || null, watch("periodicidade") ?? "MENSAL") : null;
   const { pode: podePerm } = usePermissoes();
   const podeAutomatizar = podePerm("financeiro", "medicoes");
   const faturamentoAutomaticoVal = !!watch("faturamentoAutomatico");
@@ -389,6 +452,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
   const podeBoletoAuto = podeAutomatizar && podePerm("financeiro", "contasReceber");
   const emitirNfseAutoVal = !!watch("emitirNfseAuto");
   const emitirBoletoAutoVal = !!watch("emitirBoletoAuto");
+  const nfseSoQuandoPagoVal = !!watch("nfseSoQuandoPago");
   const duracaoTexto = mesesVigencia != null ? `${mesesVigencia} ${mesesVigencia === 1 ? "mês" : "meses"}` : "Indeterminado";
 
 
@@ -409,6 +473,9 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
       erros.validar({ prazosAtendimento: msg });
       return;
     }
+    // Itens: confere antes de enviar (a mesma regra que o servidor aplica)
+    const problemaItens = problemaDosItens(itensContrato, desconto);
+    if (problemaItens) { erros.validar({ [problemaItens.campo]: problemaItens.erro }); return; }
     // 1º local vindo do cadastro do cliente: cria o local agora (só se ainda não existir um igual)
     let unidadeIds = [...(data.unidadeIds ?? [])];
     if (localPendente && data.clienteId === clienteIdSelecionado) {
@@ -421,10 +488,15 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
       } catch (e) { erros.validar({ unidadeIds: e instanceof Error ? e.message : "Não foi possível cadastrar o local do cliente." }); return; }
     }
     const payload: any = {
-      ...data,
+      // CT-08: os padrões do schema (renovação automática e alertas) não vão; a rota também os ignora
+      ...semCamposSemRotina(data),
       unidadeIds,
-      // Valor total calculado automaticamente (valor mensal × meses de vigência)
-      valorTotal: valorTotalCalc ?? undefined,
+      // Contratos (itens, 15/12): os itens e o desconto; o valor da cobrança, o serviço da nota e o total da vigência
+      // são calculados no servidor a partir deles (não vão digitados)
+      itens: itensContrato,
+      descontoTipo: desconto.valor ? desconto.tipo ?? "VALOR" : null,
+      desconto: desconto.valor ?? null,
+      valorMensal: undefined, valorTotal: undefined, servicoId: undefined,
       // Prazo de atendimento prometido, por prioridade do chamado
       prazosAtendimento: prazos.data,
       // Fallback: vencimento da ART = fim da vigência, se não informado
@@ -432,6 +504,8 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
       // A ART do cadastro: o servidor liga o contrato a ela e copia o número/vencimento (espelho)
       artId: artSel.id,
       artNumero: artSel.id ? artSel.numero ?? undefined : data.artNumero,
+      // OR-07: o contrato guarda o orçamento de origem (o servidor confere de novo)
+      origemOrcamentoId: doOrcamento?.orcamentoId ?? null,
     };
     try {
       const url = isEditing ? `/api/contratos/${initialData!.id}` : "/api/contratos";
@@ -507,7 +581,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
     <ProximoReajuste
       c={{ status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
       decididos={(initialData?.reajustes ?? []).map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
-      comSugestao={isEditing}
+      comSugestao={isEditing} podeDecidir={podePerm("contratos", "editar")}
     />
   );
 
@@ -528,6 +602,19 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             <BotoesAcao compact />
           </div>
         </div>
+
+        {/* OR-07: de onde vem o preenchimento */}
+        {doOrcamento && (
+          <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-do-orcamento={doOrcamento.orcamentoId}>
+            Preenchido com o orçamento <strong className="font-mono">{doOrcamento.codigo}</strong>. Confira valor e periodicidade antes de salvar.
+          </p>
+        )}
+
+        {modelo && (
+          <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-duplicado={modelo.id}>
+            Cópia do contrato <strong className="font-mono">{modelo.numero}</strong>. Confira o cliente, as datas e o número antes de salvar.
+          </p>
+        )}
 
         {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
         <ResumoDeErros />
@@ -595,14 +682,15 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             </FormField>
           </FormGrid>
           <FormGrid cols={3}>
-            <FormField label="Status" required name="status" hint={isEditing ? "Mude o status na visualização do contrato" : undefined}>
+            <FormField label="Status" required name="status"
+              hint={isEditing ? "Mude o status na visualização do contrato" : statusVal === "AGUARDANDO_ASSINATURA" ? "As cobranças começam quando o contrato for ativado" : undefined}>
               {isEditing ? (
                 <div className="flex h-10 items-center">
                   <PilulaStatusContrato status={statusVal} />
                 </div>
               ) : (
                 <Select {...register("status")}>
-                  {STATUS_CONTRATO_FORM.map((v) => (<option key={v} value={v}>{LABELS_STATUS_CONTRATO[v]}</option>))}
+                  {STATUS_CONTRATO_NOVO.map((v) => (<option key={v} value={v}>{LABELS_STATUS_CONTRATO[v]}</option>))}
                 </Select>
               )}
             </FormField>
@@ -618,10 +706,20 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           </p>
         </FormSection>
 
+        <FormSection title="Itens" icon={<ClipboardList className="w-3.5 h-3.5" />}>
+          <ItensDoContrato
+            itens={itens} onChange={(l) => { setItens(l); erros.limpar("itens"); }}
+            desconto={desconto} onDesconto={(d) => { setDesconto(d); erros.limpar("desconto"); }}
+            catalogo={catalogo} cadastro={cadastroServico}
+            tabela={tabelaDoCliente} tabelaDoClienteId={tabelaDoClienteId}
+            erroDesconto={erros.erroDe("desconto")}
+          />
+        </FormSection>
+
         <FormSection title="Valores e faturamento" icon={<DollarSign className="w-3.5 h-3.5" />}>
           <FormGrid>
             <FormField
-              label="Cobrança"
+              label="Repetir a cada"
               required
               dica="De quanto em quanto tempo o contrato cobra. Sai uma previsão no Contas a Receber e uma medição por período, sempre pelo valor ao lado (o valor de cada cobrança, sem multiplicar)."
               name="periodicidade"
@@ -630,15 +728,17 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
                 {PERIODICIDADES_COBRANCA.map((v) => (<option key={v} value={v}>{LABELS_PERIODICIDADE[v] ?? v}</option>))}
               </Select>
             </FormField>
-            <FormField label="Dia de faturamento" hint="1 a 28" dica="Dia do mês em que a cobrança sai. Em branco, vale o dia de faturamento do cliente." name="diaFaturamento">
+            <FormField label="Dia da geração das cobranças" hint="1 a 28" dica="Dia do mês em que a cobrança é gerada (a medição). Em branco, vale o dia de faturamento do cliente." name="diaFaturamento">
               <Input {...register("diaFaturamento")} type="number" min={1} max={28} placeholder="1" />
             </FormField>
             <FormField
               label={passo > 1 ? "Valor da cobrança (R$)" : "Valor mensal (R$)"}
-              hint={passo > 1 ? (valorMensalNum ? `${formatarMoeda(valorMensalNum)} · ${textoFrequencia(passo)}` : `Cobrado ${textoFrequencia(passo)}`) : "Gera previsão de contas a receber"}
-              name="valorMensal"
+              hint={passo > 1 ? (valorMensalNum ? `${formatarMoeda(valorMensalNum)} · ${textoFrequencia(passo)}` : `Cobrado ${textoFrequencia(passo)}`) : "Calculado: total líquido dos itens"}
+              dica="A soma dos itens menos o desconto. Gera a previsão no Contas a Receber e a medição de cada período."
             >
-              <Input {...register("valorMensal", { valueAsNumber: true })} type="number" step="0.01" min="0" placeholder="0,00" data-valor-cobranca />
+              <div className="flex h-10 items-center rounded-lg border border-surface-border bg-surface-alt/60 px-3 text-sm font-medium text-ink" data-valor-cobranca>
+                {valorMensalNum != null ? formatarMoeda(valorMensalNum) : "—"}
+              </div>
             </FormField>
             <FormField label="Valor total (R$)" hint={passo > 1 ? "Calculado: valor da cobrança × cobranças na vigência" : "Calculado: valor mensal × meses de vigência"}>
               <div className="flex h-10 items-center rounded-lg border border-surface-border bg-surface-alt/60 px-3 text-sm font-medium text-ink" data-valor-total>
@@ -649,28 +749,83 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           </FormGrid>
 
           <div className="space-y-2" data-servico-padrao>
-            <FormField
-              label="Serviço da nota"
-              hint="Recomendado"
-              dica="O serviço do catálogo que vai na NFS-e da mensalidade. Dele vêm o código fiscal e as retenções (ISS retido, IR, PIS, COFINS, CSLL, INSS)."
-              name="servicoId" valor={servicoIdVal ?? ""}
-            >
-              <Controller
-                control={control}
-                name="servicoId"
-                render={({ field }) => (
-                  <SeletorCadastro entidade="servicos" id="servicoId" nome="servicoId" valor={field.value ?? ""} vazio="Sem serviço padrão" filtrar={servicosDoCliente} onChange={(v) => field.onChange(v || "")} />
-                )}
-              />
-            </FormField>
+            {/* O serviço da nota é o do 1º item com serviço (derivado); a prévia mostra cobrança − retenções */}
             <PreviaCobrancaContrato
-              servicoId={servicoIdVal || null} valor={typeof valorMensalVal === "number" ? valorMensalVal : null}
+              servicoId={servicoIdVal || null} valor={valorMensalVal}
               clienteId={clienteIdSelecionado || null} unidadeIds={(watch("unidadeIds") ?? []) as string[]}
             />
           </div>
 
+          {/* PR2 (como no CA): classificação das cobranças; o vendedor fica no cabeçalho (Trocar vendedor) */}
+          <div className="space-y-2" data-classificacao>
+            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Classificação</p>
+            <FormGrid>
+              <FormField label="Categoria financeira" name="categoriaId" dica="A categoria das contas a receber deste contrato. Em branco, vale a categoria padrão de mensalidade de contrato (Categorias financeiras › Categorias padrão).">
+                <Controller name="categoriaId" control={control} render={({ field }) => (
+                  <SeletorCategoria tipo="RECEITA" valor={(field.value as string) ?? ""} onChange={(v) => field.onChange(v)} vazio="A categoria padrão" nome="categoriaId" />
+                )} />
+              </FormField>
+              <FormField label="Centro de custo" name="centroCustoId">
+                <Controller name="centroCustoId" control={control} render={({ field }) => (
+                  <SeletorCadastro entidade="centros-custo" valor={(field.value as string) ?? ""} vazio="Opcional" onChange={(v) => field.onChange(v)} nome="centroCustoId" />
+                )} />
+              </FormField>
+            </FormGrid>
+            {vendedor && <p className="text-xs text-ink-muted" data-vendedor-classificacao>O vendedor do contrato fica no alto da tela, ao lado do status (com o Trocar vendedor).</p>}
+          </div>
+
+          {/* PR2 (como no CA): informações de pagamento que cada cobrança leva para o Contas a Receber */}
+          <div className="space-y-3" data-informacoes-pagamento>
+            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Informações de pagamento</p>
+            <FormGrid>
+              <FormField label="Forma de pagamento" name="formaPagamento">
+                <Select {...register("formaPagamento")} data-forma-pagamento>
+                  <option value="">Não definida</option>
+                  {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
+                </Select>
+              </FormField>
+              <FormField label="Conta de recebimento" name="contaBancariaId">
+                <Controller name="contaBancariaId" control={control} render={({ field }) => (
+                  <SeletorCadastro entidade="contas-bancarias" valor={(field.value as string) ?? ""} vazio="Não definida" onChange={(v) => field.onChange(v)} nome="contaBancariaId" />
+                )} />
+              </FormField>
+              <FormField label="1º vencimento" name="primeiroVencimento" hint="Opcional" dica="A data da primeira cobrança (a do mês de início). As seguintes seguem a regra de vencimento abaixo.">
+                <Controller name="primeiroVencimento" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="1º vencimento" />} />
+              </FormField>
+            </FormGrid>
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-ink-muted">Vencimento</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className={cn("flex flex-col gap-2 p-3 border rounded-lg cursor-pointer transition-colors", tipoVencimentoVal === "DIAS_APOS_FATURAMENTO" ? "border-acento bg-acento-claro/40" : "border-surface-border hover:border-acento/40")}>
+                <span className="flex items-center gap-2 text-sm font-medium text-ink">
+                  <input type="radio" checked={tipoVencimentoVal === "DIAS_APOS_FATURAMENTO"} onChange={() => setValue("tipoVencimento", "DIAS_APOS_FATURAMENTO")} className="accent-primary-600" />
+                  {LABELS_TIPO_VENCIMENTO.DIAS_APOS_FATURAMENTO}
+                </span>
+                <Input {...register("diasAposVencimento")} type="number" min={0} placeholder="30" disabled={tipoVencimentoVal !== "DIAS_APOS_FATURAMENTO"} />
+              </label>
+              <label className={cn("flex flex-col gap-2 p-3 border rounded-lg cursor-pointer transition-colors", tipoVencimentoVal === "DIA_FIXO_MES" ? "border-acento bg-acento-claro/40" : "border-surface-border hover:border-acento/40")}>
+                <span className="flex items-center gap-2 text-sm font-medium text-ink">
+                  <input type="radio" checked={tipoVencimentoVal === "DIA_FIXO_MES"} onChange={() => setValue("tipoVencimento", "DIA_FIXO_MES")} className="accent-primary-600" />
+                  {LABELS_TIPO_VENCIMENTO.DIA_FIXO_MES}
+                </span>
+                <Input {...register("diaFixoMes")} type="number" min={1} max={31} placeholder="10" disabled={tipoVencimentoVal !== "DIA_FIXO_MES"} />
+              </label>
+            </div>
+          </div>
+
+            <FormGrid>
+              <FormField label="Observações de pagamento" name="observacoesPagamento" dica="Vão na observação de cada conta a receber do contrato.">
+                <Textarea {...register("observacoesPagamento")} rows={2} maxLength={1000} placeholder="Ex.: depósito identificado com o número do contrato" />
+              </FormField>
+              <FormField label="Observação da nota" name="observacaoNota" dica="Vai no fim da descrição da NFS-e de cada cobrança do contrato.">
+                <Textarea {...register("observacaoNota")} rows={2} maxLength={500} placeholder="Ex.: contrato de manutenção preventiva" />
+              </FormField>
+            </FormGrid>
+          </div>
+
           {/* PR3-A/B: rotina diária (medição → aprovação → NFS-e → boleto). Ligar/desligar pede Financeiro › Medições;
               NFS-e pede também Fiscal e boleto Contas a receber (tela e servidor) */}
+          <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Envio automático</p>
           <div className="rounded-lg border border-surface-border px-3 divide-y divide-surface-linha" data-automacao>
             <ToggleSwitch
               label="Faturamento automático"
@@ -697,12 +852,32 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             />
             <ToggleSwitch
               label="Emitir a NFS-e sozinha"
-              description={emitirNfseAutoVal && !servicoIdVal ? "Escolha o serviço da nota acima: sem ele, a NFS-e fica pendente." : undefined}
+              description={emitirNfseAutoVal && !servicoIdVal ? "Escolha o serviço do catálogo nos itens: sem ele, a NFS-e fica pendente." : undefined}
               dica="Após a aprovação, a NFS-e da medição é emitida pela empresa (Dados fiscais), no ambiente configurado. Faltando dado (serviço, cliente, emitente), não emite e avisa no sino o que falta. Pede também a permissão Financeiro › Fiscal."
               checked={emitirNfseAutoVal}
               onChange={(v) => setValue("emitirNfseAuto", v, { shouldDirty: true })}
               disabled={!podeNfseAuto || !faturamentoAutomaticoVal}
             />
+            {/* Contratos PR2b (como no CA): a NFS-e assim que a medição é aprovada ou só quando a cobrança é paga */}
+            {emitirNfseAutoVal && (
+              <div className="py-2 space-y-1" data-nfse-quando role="radiogroup" aria-label="Quando emitir a NFS-e">
+                <p className="text-xs font-medium text-ink-muted">Emitir a NFS-e</p>
+                <div className="flex flex-wrap gap-x-6 gap-y-1">
+                  {([[false, "Assim que a cobrança for gerada"], [true, "Só quando a cobrança for paga"]] as const).map(([v, rotulo]) => (
+                    <label key={String(v)} className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+                      <input type="radio" name="nfseSoQuandoPago" checked={nfseSoQuandoPagoVal === v} disabled={!podeNfseAuto || !faturamentoAutomaticoVal}
+                        onChange={() => setValue("nfseSoQuandoPago", v, { shouldDirty: true })} className="accent-primary-600" />
+                      {rotulo}
+                    </label>
+                  ))}
+                </div>
+                {nfseSoQuandoPagoVal && (
+                  <p className="text-xs text-ink-muted" data-nfse-quando-pago-aviso>
+                    A cobrança fica liberada para receber logo na aprovação; a nota sai na rodada do dia seguinte ao pagamento.
+                  </p>
+                )}
+              </div>
+            )}
             <ToggleSwitch
               label="Emitir e enviar o boleto sozinho"
               dica="Com a NF autorizada (automática ou manual), o boleto do Banco Inter de cada cobrança da medição é emitido e enviado por e-mail ao cliente. Cobrança com boleto não ganha outro. Pede também a permissão Financeiro › Contas a receber."
@@ -710,6 +885,13 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
               onChange={(v) => setValue("emitirBoletoAuto", v, { shouldDirty: true })}
               disabled={!podeBoletoAuto || !faturamentoAutomaticoVal}
             />
+            {/* Contratos PR2b (como no CA): os detalhes da cobrança em aberto por e-mail, no dia escolhido */}
+            <div className="py-2" data-email-detalhes>
+              <FormField label="Enviar os detalhes da cobrança por e-mail no dia" hint="1 a 31" name="emailDetalhesDia"
+                dica="No dia escolhido, todo mês, o cliente recebe por e-mail a cobrança em aberto do contrato que vence primeiro: com boleto, o e-mail do boleto; sem boleto, o lembrete com valor e vencimento. Em branco, não envia. Dia 29 a 31 em mês mais curto: no último dia do mês.">
+                <Input {...register("emailDetalhesDia")} type="number" min={1} max={31} placeholder="Não enviar" disabled={!podeAutomatizar} className="max-w-[8rem]" />
+              </FormField>
+            </div>
             {podeAutomatizar && !temNfse && (
               <p className="py-2 text-xs text-ink-muted" data-nfse-desligada>
                 O módulo NFS-e está desligado: a cobrança espera a NF registrada à mão na medição.
@@ -725,36 +907,21 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             )}
           </div>
 
-          {/* REEMBOLSO: só um aviso na aprovação da despesa de campo; nada é faturado sozinho */}
-          <div className="rounded-lg border border-surface-border px-3" data-reembolsa-despesas-contrato>
-            <ToggleSwitch
-              label="O cliente reembolsa as despesas de campo"
-              dica="Ligado: a despesa de campo (combustível, estacionamento…) lançada numa OS deste contrato chega à aprovação com o aviso “Cliente reembolsa despesas”, para repassar ao cliente. Nada é faturado sozinho."
-              checked={reembolsaDespesasVal}
-              onChange={(v) => setValue("reembolsaDespesas", v, { shouldDirty: true })}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Tipo de vencimento</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className={cn("flex flex-col gap-2 p-3 border rounded-lg cursor-pointer transition-colors", tipoVencimentoVal === "DIAS_APOS_FATURAMENTO" ? "border-acento bg-acento-claro/40" : "border-surface-border hover:border-acento/40")}>
-                <span className="flex items-center gap-2 text-sm font-medium text-ink">
-                  <input type="radio" checked={tipoVencimentoVal === "DIAS_APOS_FATURAMENTO"} onChange={() => setValue("tipoVencimento", "DIAS_APOS_FATURAMENTO")} className="accent-primary-600" />
-                  {LABELS_TIPO_VENCIMENTO.DIAS_APOS_FATURAMENTO}
-                </span>
-                <Input {...register("diasAposVencimento")} type="number" min={0} placeholder="30" disabled={tipoVencimentoVal !== "DIAS_APOS_FATURAMENTO"} />
-              </label>
-              <label className={cn("flex flex-col gap-2 p-3 border rounded-lg cursor-pointer transition-colors", tipoVencimentoVal === "DIA_FIXO_MES" ? "border-acento bg-acento-claro/40" : "border-surface-border hover:border-acento/40")}>
-                <span className="flex items-center gap-2 text-sm font-medium text-ink">
-                  <input type="radio" checked={tipoVencimentoVal === "DIA_FIXO_MES"} onChange={() => setValue("tipoVencimento", "DIA_FIXO_MES")} className="accent-primary-600" />
-                  {LABELS_TIPO_VENCIMENTO.DIA_FIXO_MES}
-                </span>
-                <Input {...register("diaFixoMes")} type="number" min={1} max={31} placeholder="10" disabled={tipoVencimentoVal !== "DIA_FIXO_MES"} />
-              </label>
-            </div>
-          </div>
-
+          {/* PR2: Opções avançadas (fechadas): o que é só do Frivo (avulsos e materiais na fatura, despesas de campo) e o que já
+              ficava recolhido (dia não útil, tipo e período na nota). Tudo continua valendo; só fica recolhido */}
+          <div className="border border-surface-border rounded-lg">
+            <button
+              type="button" onClick={() => setMaisOpcoes((v) => !v)} aria-expanded={maisOpcoes} data-mais-opcoes
+              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-ink hover:bg-surface-alt/60 rounded-lg"
+            >
+              <span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4 text-ink-muted" /> Opções avançadas</span>
+              <span className="flex items-center gap-2 text-xs text-ink-muted">
+                {!maisOpcoes && <span className="hidden sm:inline">{LABELS_TIPO_CONTRATO[watch("tipo")] ?? "—"}{watch("nfseReferencia") === "ANTERIOR" ? " · Nota do período anterior" : ""}</span>}
+                <ChevronDown className={cn("w-4 h-4 transition-transform", maisOpcoes && "rotate-180")} />
+              </span>
+            </button>
+            {maisOpcoes && (
+              <div className="px-3 pb-3 pt-1 space-y-4 border-t border-surface-border" data-mais-opcoes-conteudo>
           <div className="space-y-2" data-faturamento-adicionais>
             <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Serviços avulsos do contrato (itens executados e adicionais das OS)</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -796,20 +963,16 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             <p className="text-xs text-ink-muted">O material só entra na cobrança depois de conferido pelo escritório na OS.</p>
           </div>
 
-          {/* Mais opções: ajuste de dia não útil, tipo e período na nota (continuam valendo; só ficam recolhidos) */}
-          <div className="border border-surface-border rounded-lg">
-            <button
-              type="button" onClick={() => setMaisOpcoes((v) => !v)} aria-expanded={maisOpcoes} data-mais-opcoes
-              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-ink hover:bg-surface-alt/60 rounded-lg"
-            >
-              <span className="flex items-center gap-2"><SlidersHorizontal className="w-4 h-4 text-ink-muted" /> Mais opções</span>
-              <span className="flex items-center gap-2 text-xs text-ink-muted">
-                {!maisOpcoes && <span className="hidden sm:inline">{LABELS_TIPO_CONTRATO[watch("tipo")] ?? "—"}{watch("nfseReferencia") === "ANTERIOR" ? " · Nota do período anterior" : ""}</span>}
-                <ChevronDown className={cn("w-4 h-4 transition-transform", maisOpcoes && "rotate-180")} />
-              </span>
-            </button>
-            {maisOpcoes && (
-              <div className="px-3 pb-3 pt-1 space-y-4 border-t border-surface-border" data-mais-opcoes-conteudo>
+          {/* REEMBOLSO: só um aviso na aprovação da despesa de campo; nada é faturado sozinho */}
+          <div className="rounded-lg border border-surface-border px-3" data-reembolsa-despesas-contrato>
+            <ToggleSwitch
+              label="O cliente reembolsa as despesas de campo"
+              dica="Ligado: a despesa de campo (combustível, estacionamento…) lançada numa OS deste contrato chega à aprovação com o aviso “Cliente reembolsa despesas”, para repassar ao cliente. Nada é faturado sozinho."
+              checked={reembolsaDespesasVal}
+              onChange={(v) => setValue("reembolsaDespesas", v, { shouldDirty: true })}
+            />
+          </div>
+
                 <FormField label="Sábados, domingos e feriados nacionais" hint="Ajuste do vencimento que cai em dia não útil" name="ajusteFinsDeSemana">
                   <Select {...register("ajusteFinsDeSemana")}>
                     {Object.entries(LABELS_AJUSTE_FIM_SEMANA).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
@@ -955,7 +1118,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
         <FormSection title="Responsável técnico" icon={<HardHat className="w-3.5 h-3.5" />}>
           <FormGrid>
             <FormField label="Responsável técnico" hint="Colaborador responsável por este contrato" name="responsavelTecnicoId" valor={watch("responsavelTecnicoId") ?? ""}
-              dica="Cadastrar ou editar aqui mexe no cadastro do colaborador, valendo em todo o sistema.">
+              dica="Contrato novo já vem com o responsável técnico principal da empresa (Configurações › Dados da empresa). Cadastrar ou editar aqui mexe no cadastro do colaborador, valendo em todo o sistema.">
               <Controller
                 name="responsavelTecnicoId"
                 control={control}
@@ -977,7 +1140,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
                       return { value: t.id, label: RESPONSAVEL_TECNICO.rotulo({ ...t, ativo: true }) };
                     }}
                     edicao={RESPONSAVEL_TECNICO.edicao((t) => {
-                      setResponsaveis((l) => l.map((x) => (x.id === t.id ? { ...x, nome: t.nome, crea: t.crea } : x)));
+                      setResponsaveis((l) => l.map((x) => (x.id === t.id ? { ...x, nome: t.nome, crea: t.crea, formacao: t.formacao ?? x.formacao } : x)));
                     })}
                   />
                 )}
@@ -1048,49 +1211,8 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           {isEditing && !!initialData?.reajustes?.length && <div className="mt-3"><HistoricoReajustes reajustes={initialData.reajustes} /></div>}
         </FormSection>
 
-        {/* D15: alertas e renovação ainda sem rotina; fora da tela até existirem (lib/contratos/opcoes-sem-rotina) */}
-        {CONTRATO_OPCOES_ATIVAS.alertas && (
-        <FormSection title="Alertas de vencimento" icon={<BellRing className="w-3.5 h-3.5" />}>
-          <FormGrid>
-            <FormField label="Alertar antes do vencimento" hint="Gera notificação no sistema">
-              <div className="flex items-center gap-2">
-                <Input {...register("alertaDias")} type="number" min={0} placeholder="30" className="w-28" />
-                <span className="text-sm text-ink-muted">dias antes</span>
-              </div>
-            </FormField>
-          </FormGrid>
-          <div className="border-t border-surface-linha pt-1 divide-y divide-surface-linha">
-            <ToggleSwitch label="Enviar alerta de vencimento por e-mail ao cliente" description="" checked={!!watch("alertaEmailCliente")} onChange={(v) => setValue("alertaEmailCliente", v)} />
-          </div>
-        </FormSection>
-        )}
-
-        {CONTRATO_OPCOES_ATIVAS.renovacao && (
-        <FormSection title="Renovação automática" icon={<Repeat className="w-3.5 h-3.5" />}>
-          <ToggleSwitch
-            label="Renovação automática"
-            description="Renova o contrato automaticamente ao fim da vigência."
-            checked={!!renovacaoAtiva}
-            onChange={(v) => setValue("renovacaoAutomatica", v)}
-          />
-          {renovacaoAtiva && (
-            <div className="space-y-4 border-l-2 border-surface-border pl-4 mt-2">
-              <FormField label="Renovar por (meses)">
-                <Input {...register("renovacaoMeses")} type="number" min={1} placeholder="12" className="w-40" />
-              </FormField>
-              <div className="border-t border-surface-linha pt-1 divide-y divide-surface-linha">
-                <ToggleSwitch label="Notificar cliente sobre renovação" description="" checked={!!notificarRenov} onChange={(v) => setValue("notificarClienteRenovacao", v)} />
-              </div>
-              {notificarRenov && (
-                <FormField label="Dias de antecedência">
-                  <Input {...register("notificarClienteDias")} type="number" min={0} placeholder="30" className="w-40" />
-                </FormField>
-              )}
-            </div>
-          )}
-        </FormSection>
-        )}
-
+        {/* CT-08: renovação automática e alertas por contrato não existem. O aviso do fim da vigência é o da empresa
+            (Configurações) e a renovação é o botão Renovar da visualização (lib/contratos/renovacao) */}
         <FormSection title="Observações" icon={<StickyNote className="w-3.5 h-3.5" />}>
           <FormField label="Cláusulas especiais, restrições, acordos adicionais">
             <Textarea {...register("observacoes")} placeholder="Informações adicionais…" rows={5} />

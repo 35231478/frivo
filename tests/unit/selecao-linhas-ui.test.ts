@@ -6,8 +6,10 @@
  *  - TabelaPro pinta a linha marcada (PLANILHA.linhaSelecionada: permanente, vence a zebra e a
  *    linha vermelha de vencida) e marca data-selecionada/aria-selected — em qualquer tela, inclusive
  *    com a seleção em massa (SelecaoMassaProvider);
- *  - PainelTotais: sem seleção mostra o período; com seleção "Total dos N selecionados" e a quebra
- *    só do marcado; avisa quando parte da seleção está fora da página; abre/fecha pela setinha.
+ *  - PainelTotais: sem seleção mostra o período; com seleção "Total das 3 contas selecionadas" (o artigo concorda
+ *    com a unidade, no singular sem o "1") e a quebra só do marcado; avisa quando parte da seleção está fora da
+ *    página; abre/fecha pela setinha.
+ *  - ItemMenu (MenuAcoes): cada item numa linha, alinhado à esquerda, sem o chamador pedir; o menu cresce até a tela.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactNode } from "react";
@@ -242,20 +244,38 @@ describe("PainelTotais", () => {
     expect($("[data-painel-linha=A_VENCER] [data-dica]")!.parentElement!.closest("button, a")).toBeNull();
   });
 
-  it("com seleção: 'Total dos N selecionados' (singular/plural) e a quebra só do marcado; avisa quando parte está fora da página", async () => {
+  it("com seleção: 'Total das N contas selecionadas' e a quebra só do marcado; avisa quando parte está fora da página", async () => {
     await painel({ selecao: selecao(2) });
     expect($("[data-painel-totais]")!.getAttribute("data-modo")).toBe("selecao");
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 contas selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total das 2 contas selecionadas");
     expect(txt($("[data-painel-subtitulo]"))).toBe("Só do que está marcado");
     expect(txt($("[data-painel-total]"))).toMatch(/^R\$\s?1\.500,00$/);
     expect(quebra().map(([k, , q]) => [k, q])).toEqual([["VENCIDO", "1 conta"], ["A_VENCER", "1 conta"], ["PAGO", "0 contas"]]);
     expect(txt($("[data-painel-linha=VENCIDO] [data-painel-valor]"))).toMatch(/^R\$\s?1\.200,00$/);
-    await painel({ selecao: selecao(1), unidade: ["cobrança", "cobranças"] });
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 1 cobrança selecionada");
     await painel({ selecao: selecao(5, 2) });
     expect(txt($("[data-painel-subtitulo]"))).toBe("2 nesta página: a soma é só delas");
     await painel({ selecao: null });
     expect($("[data-painel-totais]")!.getAttribute("data-modo")).toBe("periodo");
+  });
+
+  it("o artigo concorda com a unidade: feminino e masculino, singular (sem o '1') e plural; `feminino` vence a palavra", async () => {
+    const titulo = async (n: number, unidade: [string, string], feminino?: boolean) => {
+      await painel({ selecao: selecao(n), unidade, feminino });
+      return txt($("[data-painel-titulo]"));
+    };
+    expect(await titulo(1, ["conta", "contas"])).toBe("Total da conta selecionada");
+    expect(await titulo(3, ["conta", "contas"])).toBe("Total das 3 contas selecionadas");
+    expect(await titulo(1, ["nota", "notas"])).toBe("Total da nota selecionada");
+    expect(await titulo(2, ["nota", "notas"])).toBe("Total das 2 notas selecionadas");
+    expect(await titulo(1, ["orçamento", "orçamentos"])).toBe("Total do orçamento selecionado");
+    expect(await titulo(2, ["orçamento", "orçamentos"])).toBe("Total dos 2 orçamentos selecionados");
+    expect(await titulo(1, ["registro", "registros"])).toBe("Total do registro selecionado");
+    // A palavra engana: "OS" é feminina, "ordem de serviço" termina em "o"
+    expect(await titulo(1, ["OS", "OS"], true)).toBe("Total da OS selecionada");
+    expect(await titulo(4, ["ordem de serviço", "ordens de serviço"], true)).toBe("Total das 4 ordens de serviço selecionadas");
+    // O aviso de parte fora da página também concorda
+    await painel({ selecao: selecao(5, 2), unidade: ["orçamento", "orçamentos"] });
+    expect(txt($("[data-painel-subtitulo]"))).toBe("2 nesta página: a soma é só deles");
   });
 
   it("a setinha recolhe e abre a quebra (aria-expanded), o total em destaque fica sempre", async () => {
@@ -271,5 +291,33 @@ describe("PainelTotais", () => {
     expect($("[data-painel-quebra]")).not.toBeNull();
     await painel({ abertoInicial: false });
     expect($("[data-painel-quebra]")).toBeNull();
+  });
+});
+
+describe("ItemMenu", () => {
+  it("numa linha e alinhado à esquerda por padrão (link, botão e desabilitado); o menu cresce até a tela, com a largura mínima", async () => {
+    const { MenuAcoes, ItemMenu } = await import("@/components/ui/menu-acoes");
+    const Icone = () => null;
+    await montar(createElement(MenuAcoes, { rotulo: "Mais", children: () => [
+      createElement(ItemMenu, { key: "a", id: "botao", icone: Icone, onClick: () => {}, children: "Enviar cobrança por WhatsApp" }),
+      createElement(ItemMenu, { key: "b", id: "link", icone: Icone, href: "/api/x", children: "Relação de contas a receber" }),
+      createElement(ItemMenu, { key: "c", id: "fora", icone: Icone, desabilitado: true, motivo: "Sem boleto.", children: "Download do boleto" }),
+    ] } as any));
+    await clicar($("[data-acao=menu]"));
+    const itens = $$("[data-menu-acoes] [data-item]");
+    expect(itens).toHaveLength(3);
+    for (const i of itens) expect(i.className.split(/\s+/)).toEqual(expect.arrayContaining(["whitespace-nowrap", "text-left"]));
+    const painel = $("[data-menu-acoes]")!.className.split(/\s+/);
+    expect(painel).toEqual(expect.arrayContaining(["w-max", "max-w-[calc(100vw-1rem)]", "min-w-60"]));
+    expect(painel).not.toContain("w-60");
+  });
+
+  it("quem pede largura fixa (w-*) ainda a tem: os itens com 2ª linha da ficha da OS", async () => {
+    const { MenuAcoes, ItemMenu } = await import("@/components/ui/menu-acoes");
+    await montar(createElement(MenuAcoes, { rotulo: "Mais", largura: "w-72", children: () => createElement(ItemMenu, { id: "x", icone: () => null, children: "Item" }) } as any));
+    await clicar($("[data-acao=menu]"));
+    const painel = $("[data-menu-acoes]")!.className.split(/\s+/);
+    expect(painel).toContain("w-72");
+    expect(painel).not.toContain("w-max");
   });
 });

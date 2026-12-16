@@ -111,7 +111,7 @@ describe.skipIf(!URL_PG)("N6: desfazer o cadastro em campo (PostgreSQL real)", (
     expect(await prisma.equipamento.findUnique({ where: { id } })).toBeNull();
     expect((await prisma.qrcode.findUnique({ where: { id: qr.id } })).equipamentoId).toBeNull();
     const hist = await prisma.osHistorico.findMany({ where: { ordemServicoId: "osA", acao: ACAO_CADASTRO_DESFEITO } });
-    expect(hist.map((h: any) => [h.usuarioId, h.detalhes])).toEqual([["uT", "LG Dual Inverter (app do técnico): o equipamento saiu do cadastro do cliente."]]);
+    expect(hist.map((h: any) => [h.usuarioId, h.detalhes])).toEqual([["uT", "LG Dual Inverter (app do colaborador): o equipamento saiu do cadastro do cliente."]]);
     // A mesma operação de novo: devolve o guardado, nada muda
     const [de2] = await sync([d]);
     expect(de2).toMatchObject({ ok: true, repetida: true });

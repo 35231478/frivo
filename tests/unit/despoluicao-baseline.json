@@ -13,7 +13,7 @@
   "hex": 0,
   "informal": 1,
   "exclamacao": 0,
-  "titleCase": 8,
+  "titleCase": 10,
   "textoLongo": 9
  },
  "arquivos": {
@@ -30,18 +30,22 @@
   "informal": {
    "components/portal/aguardando-voce.tsx": {
     "n": 1,
-    "motivo": "Título do bloco \"Aguardando você\" do Início do portal: texto pedido pelo Edione (rodada 3 do portal, 04/12/2026)."
+    "motivo": "Título do bloco \"Precisa de você\" do Início do portal: direção A do painel, aprovada pelo Edione (#607, 08/12/2026)."
    }
   },
   "exclamacao": {},
   "titleCase": {
-   "components/ui/endereco-autocomplete.tsx": {
-    "n": 6,
-    "motivo": "Nomes de estados (Minas Gerais, Rio de Janeiro…): nomes próprios, caixa alta é a grafia correta."
+   "components/financeiro/conciliacao/aba-pendentes.tsx": {
+    "n": 2,
+    "motivo": "\"Lançamentos do Frivo\" e \"Lançamento do Frivo\": Frivo é nome próprio (o par de \"Lançamentos do banco\", como no Conta Azul)."
    },
    "components/forms/colaborador-form.tsx": {
     "n": 2,
     "motivo": "Especialidades sugeridas são gravadas como valor (tag/texto) no cadastro; mudar a caixa mudaria o dado salvo nas próximas escolhas. Os tipos de documento saíram daqui: viraram CATEGORIAS em lib/colaborador/documentos.ts, com id e rótulo separados."
+   },
+   "components/ui/endereco-autocomplete.tsx": {
+    "n": 6,
+    "motivo": "Nomes de estados (Minas Gerais, Rio de Janeiro…): nomes próprios, caixa alta é a grafia correta."
    }
   },
   "textoLongo": {

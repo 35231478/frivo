@@ -88,6 +88,64 @@ describe("lista vazia", () => {
   });
 });
 
+describe("o alto da lista (cabeçalho padrão das listas)", () => {
+  async function abrirLista(busca: string, filtros: Record<string, unknown> = {}, permissoes = GERENCIA) {
+    nav.busca = busca; nav.replace.mockClear();
+    const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
+    const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
+    const FILTROS = { q: "", status: "ativo", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50, ...filtros };
+    const RESUMO = { ativos: 7, inativos: 0, demitidos: 2, tecnicos: 4, semEquipe: 0, ausentes: 0, docVencido: 1, docVencendo: 0, semNotificacoes: 0 };
+    await montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: [], total: 0, children: createElement(ColaboradoresListaClient, {
+      itens: [], total: 7, filtros: FILTROS as any, resumo: RESUMO,
+      opcoes: { funcoes: [{ value: "TECNICO_CAMPO", label: "Técnico de campo" }], cargos: [{ value: "c1", label: "Eletricista" }], equipes: [{ value: "e1", label: "Alfa" }] },
+    }) }), permissoes);
+  }
+  afterEach(() => { nav.busca = ""; });
+
+  it("uma linha: título, total, busca, Filtros, Mais ações e Novo colaborador; sem Atualizar", async () => {
+    await abrirLista("");
+    const topo = $("[data-cabecalho-lista]")!;
+    expect(txt($("h1", topo))).toBe("Colaboradores");
+    expect(txt($("[data-total-lista]", topo))).toBe("7");
+    expect($('[data-busca-lista] input[aria-label="Pesquisar colaborador"]', topo)).toBeTruthy();
+    expect($("[data-abrir-filtros]", topo)).toBeTruthy();
+    expect($("[data-novo-colaborador]", topo)).toBeTruthy();
+    expect($("[data-atualizar-lista]")).toBeNull();
+    expect($("[data-filtros-aplicados]")).toBeNull();
+    await clicar($("[data-mais-acoes]", topo));
+    expect([...document.querySelectorAll("[data-menu-acoes] [data-item]")].map((b) => b.getAttribute("data-item"))).toEqual(["importar", "exportar", "equipes"]);
+    expect($<HTMLAnchorElement>("[data-menu-acoes] [data-exportar-colaboradores]")!.getAttribute("href")).toBe("/api/importacao/colaboradores/exportar");
+    await clicar($('[data-menu-acoes] [data-item="importar"]'));
+    expect($("[data-gaveta-importacao]")).toBeTruthy();
+  });
+
+  it("quem só visualiza: o menu tem só Equipes, sem planilha e sem Novo", async () => {
+    await abrirLista("", {}, montarPermissoes({ equipes: ["visualizar"] }));
+    expect($("[data-novo-colaborador]")).toBeNull();
+    await clicar($("[data-mais-acoes]"));
+    expect([...document.querySelectorAll("[data-menu-acoes] [data-item]")].map((b) => b.getAttribute("data-item"))).toEqual(["equipes"]);
+  });
+
+  it("contadores só com contagem (Ativos sempre) e o clique filtra", async () => {
+    await abrirLista("");
+    expect([...document.querySelectorAll("[data-contador]")].map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "demitidos", "tecnicos", "doc_vencido"]);
+    await clicar($('[data-contador="demitidos"]'));
+    expect(nav.replace).toHaveBeenLastCalledWith("/colaboradores?status=demitido", expect.anything());
+  });
+
+  it("filtros aplicados viram etiquetas com X (o endereço antigo ?inativos=1 também)", async () => {
+    await abrirLista("status=demitido&cargo=c1&aviso=doc_vencido", { status: "demitido", cargo: "c1", aviso: "doc_vencido" });
+    expect([...document.querySelectorAll("[data-etiqueta-filtro]")].map((e) => txt(e))).toEqual(["Status: Demitidos", "Cargo: Eletricista", "Situação: Documento vencido"]);
+    await clicar($('[data-tirar-etiqueta="cargo"]'));
+    expect(nav.replace).toHaveBeenLastCalledWith("/colaboradores?status=demitido&aviso=doc_vencido", expect.anything());
+    act(() => root?.unmount()); caixa?.remove();
+    await abrirLista("inativos=1", { status: "todos" });
+    expect(txt($('[data-etiqueta-filtro="status"]'))).toBe("Status: Todos");
+    await clicar($('[data-tirar-etiqueta="status"]'));
+    expect(nav.replace).toHaveBeenLastCalledWith("/colaboradores", expect.anything());
+  });
+});
+
 describe("ficha do colaborador", () => {
   const COLAB = {
     id: "t1", nome: "João Exemplo", cpf: "11144477735", telefone: "19999990000", tipo: "TECNICO_CAMPO", tipoEquipe: "CAMPO",
@@ -107,6 +165,15 @@ describe("ficha do colaborador", () => {
     await esperar();
     expect($("[data-competencias-carregando]")).toBeNull();
     expect($("[data-competencia='to1']")).toBeTruthy();
+  });
+
+  it("EQ-05: a aba Admissão salva sozinha: sem o Cancelar / Salvar alterações do cadastro", async () => {
+    const { ColaboradorForm } = await import("@/components/forms/colaborador-form");
+    await montar(createElement(ColaboradorForm, { initialData: COLAB, podeAdmissao: true }), GERENCIA);
+    const rodape = () => [...document.querySelectorAll("button")].map((b) => txt(b)).filter((t) => t === "Salvar alterações" || t === "Cancelar");
+    expect(rodape()).toEqual(["Cancelar", "Salvar alterações"]);
+    await clicar($("[data-aba='admissao']"));
+    expect(rodape()).toEqual([]);
   });
 
   it("os textos fixos foram para o (i)", async () => {
@@ -152,7 +219,8 @@ describe("o que a ficha lê e manda ao navegador", () => {
   });
 
   it("inativo: selo no cabeçalho, sem a faixa de explicação (colaborador e equipe)", () => {
-    const colab = fonte("app/(dashboard)/colaboradores/[id]/editar/page.tsx");
+    // (cadastros iguais ao Field) o topo do colaborador saiu para CabecalhoColaborador, com o mesmo selo
+    const colab = fonte("app/(dashboard)/colaboradores/[id]/editar/page.tsx") + fonte("components/colaborador/cabecalho-colaborador.tsx");
     expect(colab).toContain('<StatusPill tom="previsto">Inativo</StatusPill>');
     expect(colab).not.toContain("não aparece nas listas nem nos seletores de técnico");
     const equipe = fonte("app/(dashboard)/equipes/[id]/editar/page.tsx");
@@ -170,7 +238,7 @@ describe("o que a ficha lê e manda ao navegador", () => {
   });
 
   it("anotação 07/12: sem o símbolo de coroa; o líder tem o selo de texto 'Líder'", () => {
-    for (const arq of ["app/(dashboard)/colaboradores/colaboradores-lista-client.tsx", "components/equipes/equipes-view.tsx", "components/equipes/montador-equipes.tsx"]) {
+    for (const arq of ["app/(dashboard)/colaboradores/colaboradores-lista-client.tsx", "components/equipes/montador-equipes.tsx"]) {
       expect(fonte(arq), arq).not.toContain("Crown");
     }
   });
@@ -181,7 +249,7 @@ describe("o que a ficha lê e manda ao navegador", () => {
     expect(src).not.toMatch(/text-sm text-ink truncate">\{c\.nome\}/);
     expect(src).toContain("break-words");
     expect(src).toContain("Soltar em {e.nome}");
-    expect(src).toContain("Soltar aqui tira da equipe");
+    expect(src).toContain("Soltar aqui exclui da equipe");
     expect(src).toContain("<MenuAcoes");
   });
 

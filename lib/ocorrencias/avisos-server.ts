@@ -48,7 +48,7 @@ async function pushDa(id: string, motivo: string, chave: string, usuarios?: stri
 
 /** O push da abertura (depois da resposta; nunca lança) */
 export function avisarAbertura(id: string): void {
-  agendarPush(() => pushDa(id, "Nova ocorrência", `ocorrencia-aberta:${id}`));
+  agendarPush(() => pushDa(id, "Nova pendência", `ocorrencia-aberta:${id}`));
 }
 
 /* ───────── a rotina diária ───────── */
@@ -127,9 +127,9 @@ async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeo
       return `<li style="margin:0 0 6px;">${esc(linha)}${cliente ? ` <span style="color:#6b7280;">(${esc(cliente)})</span>` : ""}</li>`;
     }).join("");
     const n = delas.length;
-    const corpo = `<p>${n} ${n === 1 ? "ocorrência aberta" : "ocorrências abertas"} para tratar:</p><ul style="padding-left:18px;">${itens}</ul>`;
-    const html = montarEmailHtml({ empresa: { ...empresa, nome: empresa.nomeFantasia ?? empresa.nome }, corpoHtml: corpo, botaoLabel: "Abrir Ocorrências", botaoUrl: `${baseUrl()}/ocorrencias` });
-    const res = await enviarEmailInterno(empresaId, u.email.trim(), `Ocorrências abertas: ${n}`, html).catch(() => ({ ok: false }));
+    const corpo = `<p>${n} ${n === 1 ? "pendência aberta" : "pendências abertas"} para tratar:</p><ul style="padding-left:18px;">${itens}</ul>`;
+    const html = montarEmailHtml({ empresa: { ...empresa, nome: empresa.nomeFantasia ?? empresa.nome }, corpoHtml: corpo, botaoLabel: "Abrir Pendências técnicas", botaoUrl: `${baseUrl()}/ocorrencias` });
+    const res = await enviarEmailInterno(empresaId, u.email.trim(), `Pendências técnicas abertas: ${n}`, html).catch(() => ({ ok: false }));
     if (res.ok) enviados++;
   }
   return enviados;

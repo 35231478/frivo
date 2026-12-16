@@ -8,7 +8,7 @@ import { corDado } from "@/lib/ui/tokens";
 export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
-  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso"
+  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto"
   | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos"
   | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
@@ -18,7 +18,7 @@ export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 export type IconeModulo =
   | "ClipboardList" | "Users" | "Thermometer" | "CalendarDays" | "QrCode" | "Package" | "ShoppingCart" | "Calculator"
   | "FileText" | "Wallet" | "UsersRound" | "Truck" | "Settings" | "BarChart3" | "LayoutDashboard" | "FileBadge" | "Trophy"
-  | "UserPlus" | "FileSignature" | "MessageCircle" | "Building2" | "AlertTriangle";
+  | "UserPlus" | "FileSignature" | "MessageCircle" | "Building2" | "AlertTriangle" | "Gavel";
 export interface ModuloDef { id: string; label: string; icone: IconeModulo; acoes: Acao[] }
 export interface SecaoDef { id: string; label: string; modulos: ModuloDef[] }
 
@@ -48,6 +48,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   trocarVendedor: "Trocar vendedor",
   verSoProprios: "Ver só os próprios",
   anteciparReembolso: "Antecipar reembolso",
+  encargosBoleto: "Mudar multa e juros do boleto",
   contar: "Contar estoque",
   aprovarContagem: "Aprovar contagem",
   atender: "Atender (sem dono e as suas)",
@@ -76,7 +77,7 @@ export const SECOES: SecaoDef[] = [
       // permissão a pessoa libera a fatura, a NFS-e (e, no modo "para executar", o início) sem o pedido, com o motivo
       // na trilha. Perfil gravado antes não a tem (nenhum UPDATE em perfis); o administrador tem sempre.
       // verSoProprios (COM-1, restritiva): vê e busca só as OS ligadas aos orçamentos em que é o vendedor (ou criadas por ele)
-      // enviarRelatorio (leva 05/12, R2): "Conferir e enviar" o relatório ao cliente, reenviar e cancelar/renovar o link
+      // enviarRelatorio (leva 05/12, R2): "Revisar e enviar" o relatório ao cliente, reenviar e cancelar/renovar o link
       // curto (lib/relatorio-envio). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga em
       // Configurações › Perfis de acesso; o administrador tem sempre. A MESMA permissão vale no app do técnico (leva
       // campo, item 21): sem ela, o "Enviar relatório pelo WhatsApp" some e fica só "Baixar PDF do relatório".
@@ -99,7 +100,11 @@ export const SECOES: SecaoDef[] = [
       // "visualizar": entra quem trata algum tipo e vê só os tipos que trata (podeEntrarNoModulo). Perfil gravado antes
       // não as tem (nenhum UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem
       // sempre; o perfil Supervisor novo nasce com as quatro. Sem ninguém com a permissão, o tipo cai no administrador.
-      { id: "ocorrencias", label: "Ocorrências", icone: "AlertTriangle", acoes: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] },
+      { id: "ocorrencias", label: "Pendências técnicas", icone: "AlertTriangle", acoes: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] },
+      // RETORNO PROGRAMADO (09/12): ver as próximas manutenções (ficha do cliente, Pendências, Retornos previstos) e
+      // gerenciar (combinar, editar, excluir, confirmar, adiar, desistir). Perfil gravado antes não a tem (nenhum UPDATE
+      // em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre; o Gestor novo nasce com as duas.
+      { id: "retornos", label: "Retorno programado", icone: "CalendarDays", acoes: ["visualizar", "gerenciar"] },
       // PROJETOS / OBRAS (O-1): a obra, as etapas, as OS geradas e os documentos. Perfil gravado antes não a tem (nenhum
       // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre.
       // verCusto (O-2, PR B): a planilha de custo, os modelos de composição, a mão de obra prevista e o resultado
@@ -145,6 +150,12 @@ export const SECOES: SecaoDef[] = [
       // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre; os perfis
       // Supervisor e Financeiro novos nascem com as quatro (tabela D3 da proposta de Licitações).
       { id: "documentosEmpresa", label: "Documentos da empresa", icone: "FileBadge", acoes: ["visualizar", "criar", "editar", "excluir"] },
+      // LICITAÇÕES (fase 1): o quadro e o cartão de cada licitação. O módulo da empresa "licitacoes" nasce DESLIGADO.
+      // A chave é "licitacao" (no singular) DE PROPÓSITO: a antiga, no plural, ainda mora em perfis gravados antes (o
+      // módulo-fantasma de docs/golive-acabamentos.md › e) e não pode voltar a conceder nada sozinha. Perfil gravado
+      // antes não tem esta (nenhum UPDATE em perfis): o dono liga; o administrador tem sempre; o Supervisor novo nasce
+      // com as quatro e o Financeiro só com "Visualizar" (tabela D3 da proposta).
+      { id: "licitacao", label: "Licitações", icone: "Gavel", acoes: ["visualizar", "criar", "editar", "excluir"] },
     ],
   },
   {
@@ -153,7 +164,8 @@ export const SECOES: SecaoDef[] = [
       // "fiscal" = dados fiscais da empresa como emitente de NFS-e (certificado, regime, PlugNotas)
       // "perdas" = marcar uma cobrança como perda (inadimplência) e reverter — gerente/administrador
       // "anteciparReembolso" = tirar um reembolso de despesa de campo do grupo e pagar antes (motivo obrigatório)
-      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "folha", "fiscal", "perdas", "anteciparReembolso"] },
+      // "encargosBoleto" = na emissão do boleto, mudar a multa e os juros do padrão da empresa (Configurações › Banco Inter)
+      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto"] },
     ],
   },
   {
@@ -316,12 +328,14 @@ const ROTA_MODULO: Record<string, string> = {
   equipamentos: "equipamentos",
   pmoc: "pmoc",
   ocorrencias: "ocorrencias", // A34: sem "visualizar" — entra quem trata algum tipo
+  retornos: "retornos",
   projetos: "projetos",
   ordens: "ordens",
   prazos: "ordens",
   mapa: "equipes", // Operações › Mapa (posição dos técnicos): a página exige Equipes › Gerenciar
   tecnico: "ordens", // app do técnico (Meu dia)
   calendario: "calendario",
+  "linha-do-tempo": "calendario", // Operações › Linha do tempo: a OS no tempo, como a Agenda
   qrcodes: "qrcodes",
   orcamentos: "orcamentos",
   contratos: "contratos",
@@ -338,6 +352,7 @@ const ROTA_MODULO: Record<string, string> = {
   "leads-site": "orcamentos",   // leads do site são orçamentos (nome/WhatsApp/valores)
   atendimento: "atendimento",   // Atendimento WhatsApp: sem "visualizar" — entra quem tem alguma ação
   "documentos-empresa": "documentosEmpresa",
+  licitacoes: "licitacao", // o endereço é no plural; a permissão, no singular (ver SECOES)
 };
 
 /**
@@ -364,6 +379,9 @@ export function moduloDaRota(pathname: string): string | null {
   // Exceção: os modelos de checklist da frota moram em /configuracoes, mas o link fica no
   // grupo Frota — quem tem "veiculos" entra sem precisar de "configuracoes" (I3)
   if (seg === "configuracoes" && segs[1] === "checklists-veiculo") return "veiculos";
+  // Exceção: preencher o checklist de veículo é de quem tem "Veículos › Checklist", mesmo sem "Veículos › Visualizar"
+  // (quem só preenche, como o motorista). A página confere sozinha: Checklist ou Visualizar.
+  if (seg === "veiculos" && segs[1] === "checklist" && segs.length === 2) return null;
   // Exceção: o DETALHE de um pedido de compra decide sozinho quem entra (podeVerPedido: Compras,
   // comprador designado, quem pediu ou quem vê a OS/orçamento) — é para lá que o sino do
   // solicitante leva quando chega a NF do pedido dele (Compras 2/2)
@@ -444,6 +462,7 @@ export const PRESETS: Record<string, Permissoes> = {
     equipamentos: ["visualizar", "criar", "editar"],
     pmoc: ["visualizar", "criar", "editar"],
     ocorrencias: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"],
+    retornos: ["visualizar", "gerenciar"],
     calendario: ["visualizar"],
     qrcodes: ["visualizar", "gerenciar"],
     equipes: ["visualizar", "gerenciar"],
@@ -451,6 +470,7 @@ export const PRESETS: Record<string, Permissoes> = {
     desempenho: ["visualizar"], // revisar penalidades concede-se explicitamente
     estoque: ["visualizar", "gerenciar", "separar"],
     documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],
+    licitacao: ["visualizar", "criar", "editar", "excluir"],
     relatorios: ["visualizar", "exportar"],
   }),
   FINANCEIRO: montarPermissoes({
@@ -463,6 +483,7 @@ export const PRESETS: Record<string, Permissoes> = {
     compras: ["visualizar", "gerenciar"],
     estoque: ["visualizar"],
     documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],
+    licitacao: ["visualizar"],
     relatorios: ["visualizar", "exportar"],
   }),
   TECNICO: montarPermissoes({
@@ -480,6 +501,21 @@ export const PRESETS: Record<string, Permissoes> = {
     calendario: ["visualizar"],
     veiculos: ["visualizar", "checklist"],
   }),
+  /**
+   * Ficha da OS, parte 5b (proposta, seção 3.9): quem CONFERE e FATURA a OS concluída (o auxiliar administrativo da
+   * Termofrio). Vê as OS, confere o material e os valores ("Conferir materiais") e corrige o que o técnico lançou
+   * (corrigir uma linha e marcar os itens executados pedem "Editar" a OS), fatura ou gera a medição e acompanha as
+   * contas a receber. Sem agenda, sem concluir, criar ou excluir OS, sem fluxo de caixa, folha e fiscal.
+   */
+  ADMINISTRATIVO: montarPermissoes({
+    dashboard: ["visualizar"],
+    ordens: ["visualizar", "editar", "conferirMateriais"],
+    clientes: ["visualizar"],
+    orcamentos: ["visualizar"],
+    contratos: ["visualizar"],
+    financeiro: ["visualizar", "medicoes", "contasReceber"],
+    estoque: ["visualizar"],
+  }),
   PERSONALIZADO: permissoesVazias(),
 };
 
@@ -490,6 +526,7 @@ export const CORES_PERFIL: Record<string, string> = {
   FINANCEIRO: corDado.amarelo,
   TECNICO: corDado.azul,
   AUXILIAR: corDado.cinza,
+  ADMINISTRATIVO: corDado.ciano,
   PERSONALIZADO: corDado.roxo,
 };
 
@@ -499,5 +536,6 @@ export const TIPOS_PERFIL_LABEL: Record<string, string> = {
   FINANCEIRO: "Financeiro",
   TECNICO: "Técnico",
   AUXILIAR: "Auxiliar",
+  ADMINISTRATIVO: "Administrativo",
   PERSONALIZADO: "Personalizado",
 };

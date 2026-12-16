@@ -1,0 +1,41 @@
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { pode } from "@/lib/permissoes";
+import { exigirModuloNaApi } from "@/lib/permissoes-server";
+import { prisma } from "@/lib/prisma";
+import { urlBasePublica } from "@/lib/acesso/recuperacao";
+import { enviarConvitePortal, VALIDADE_CONVITE_PORTAL_HORAS } from "@/lib/portal/recuperacao";
+
+type Params = { params: Promise<{ id: string; contatoId: string }> };
+
+/**
+ * CLI-07: "Enviar convite por e-mail" (e o reenvio). O contato já tem acesso liberado; o e-mail leva o link de criar
+ * a senha, com a validade do convite. O portal do cliente fica ligado (o acesso é pelo convite, não por uma chave).
+ */
+export async function POST(req: NextRequest, { params }: Params) {
+  const session = await auth();
+  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
+    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  const { id, contatoId } = await params;
+  const empresaId = session.user!.empresaId;
+  const semPortal = await exigirModuloNaApi(empresaId, "portal");
+  if (semPortal) return semPortal;
+
+  const contato = await prisma.contatoCliente.findFirst({
+    where: { id: contatoId, clienteId: id, empresaId },
+    select: { id: true, nome: true, email: true, senha: true, ativo: true },
+  });
+  if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
+  if (!contato.email) return NextResponse.json({ erro: "Contato sem e-mail de acesso" }, { status: 400 });
+  if (!contato.senha) return NextResponse.json({ erro: "Libere o acesso ao portal antes de enviar o convite" }, { status: 400 });
+  if (!contato.ativo) return NextResponse.json({ erro: "Contato inativo" }, { status: 400 });
+
+  await prisma.cliente.update({ where: { id }, data: { portalAtivo: true } });
+  const r = await enviarConvitePortal(
+    { id: contato.id, nome: contato.nome, email: contato.email, senha: contato.senha, empresaId },
+    urlBasePublica(req.nextUrl.origin),
+  );
+  if (!r.ok) return NextResponse.json({ erro: `Convite não enviado: ${r.erro}` }, { status: 502 });
+  return NextResponse.json({ ok: true, email: contato.email, validadeHoras: VALIDADE_CONVITE_PORTAL_HORAS });
+}

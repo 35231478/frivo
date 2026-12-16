@@ -92,7 +92,7 @@ describe("b) satisfação = média do aceite das OS", () => {
   it("a coluna mostra a média do aceite de cada cliente e não ordena pelo campo manual antigo", () => {
     expect(fonte("lib/listas/ordenacao.ts")).not.toContain("satisfacao");
     const lista = fonte("app/(dashboard)/clientes/page.tsx");
-    expect(lista).toContain('{ id: "satisfacao", titulo: "Satisfação", largura: 110, oculta: true }');
+    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150 }');
     // PJ4.2 (decisão 14): com o usuário (o "Ver só os próprios" em OS conta só as OS dele)
     expect(lista).toContain("const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session!.user);");
     expect(lista).toContain("satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,");
@@ -168,13 +168,24 @@ describe("d) PMOC: Renovar exige pmoc.criar — tela e rota", () => {
 
 /* ───────────────────────── e) licitações ───────────────────────── */
 
-describe("e) o módulo fantasma \"licitacoes\" saiu", () => {
-  it("não está no cadastro de perfis, no portão, nem no preset Financeiro", () => {
+describe("e) licitações: a chave fantasma \"licitacoes\" continua fora; o módulo novo usa \"licitacao\"", () => {
+  it("a chave antiga não volta ao cadastro de perfis; a rota /licitacoes agora é do módulo novo (desligado de fábrica)", () => {
     expect(MODULOS.map((m) => m.id)).not.toContain("licitacoes");
-    expect(SECOES.flatMap((s) => s.modulos.map((m) => m.label))).not.toContain("Licitações");
-    expect(moduloDaRota("/licitacoes")).toBeNull();
-    expect(portaoBarra("/licitacoes", montarPermissoes({}), "OPERADOR")).toBe(false); // rota inexistente: 404 da casa
+    expect(MODULOS.map((m) => m.id)).toContain("licitacao");
+    expect(SECOES.flatMap((s) => s.modulos.map((m) => m.label))).toContain("Licitações");
+    expect(moduloDaRota("/licitacoes")).toBe("licitacao");
+    expect(portaoBarra("/licitacoes", montarPermissoes({}), "OPERADOR")).toBe(true); // sem permissão: barrado
+    expect(portaoBarra("/licitacoes", montarPermissoes({ licitacao: ["visualizar"] }), "OPERADOR")).toBe(false);
     expect(Object.keys(PRESETS.FINANCEIRO)).not.toContain("licitacoes");
+    expect(Object.entries(PRESETS.FINANCEIRO.licitacao ?? {}).filter(([, v]) => v).map(([a]) => a)).toEqual(["visualizar"]);
+  });
+
+  it("um perfil gravado com a chave antiga NÃO ganha o módulo novo", () => {
+    const antigo = { ...montarPermissoes({ financeiro: ["visualizar"] }), licitacoes: { visualizar: true, gerenciar: true } } as any;
+    const p = permissoesDoUsuario({ role: "OPERADOR", perfilAcesso: { ativo: true, permissoes: antigo } });
+    expect(p.licitacoes).toBeUndefined();
+    expect(p.licitacao?.visualizar).toBeFalsy();
+    expect(portaoBarra("/licitacoes", p, "OPERADOR")).toBe(true);
   });
 
   it("a chave antiga nos perfis gravados não trava quem edita um perfil (permissão invisível não conta)", () => {
@@ -199,7 +210,7 @@ describe("e) o módulo fantasma \"licitacoes\" saiu", () => {
   it("MODULOS_REMOVIDOS saiu: o filtro é pelo que EXISTE, não por uma lista de nomes", () => {
     const fonte = readFileSync(path.resolve(__dirname, "../../lib/permissoes.ts"), "utf8");
     expect(fonte).not.toContain("MODULOS_REMOVIDOS");
-    expect(fonte).not.toContain("licitacoes");
+    expect(fonte).not.toMatch(/id: "licitacoes"/);
   });
 });
 

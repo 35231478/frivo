@@ -59,10 +59,14 @@ describe("Previsto x executado", () => {
     expect(document.querySelector("[data-cartao='previsto-executado']")).toBeNull();
   });
 
-  it("está no Resumo, depois da Descrição; a página carrega o orçamento de origem e o equipamento principal", () => {
+  it("está na aba Serviços, recolhido depois dos itens (OS igual ao Field, parte 4); a página carrega o orçamento de origem e o equipamento principal", () => {
     const raiz = path.resolve(__dirname, "../..");
-    const resumo = fs.readFileSync(path.join(raiz, "components/os/central/resumo-os.tsx"), "utf8");
-    expect(resumo.indexOf("<PrevistoExecutado os={os} />")).toBeGreaterThan(resumo.indexOf('dado="descricao"'));
+    const detalhe = fs.readFileSync(path.join(raiz, "components/os/os-detalhe.tsx"), "utf8");
+    const secao = detalhe.slice(detalhe.indexOf("servicos: () => ("), detalhe.indexOf("orcamentos: () => ("));
+    expect(secao.indexOf("<PrevistoExecutado os={os} />")).toBeGreaterThan(-1);
+    expect(secao.indexOf('{itensDaOs("SERVICO")}')).toBeGreaterThan(-1);
+    expect(secao.indexOf('{itensDaOs("SERVICO")}')).toBeLessThan(secao.indexOf("<PrevistoExecutado os={os} />"));
+    expect(secao).toContain('dados="previsto-executado"');
     const pagina = fs.readFileSync(path.join(raiz, "app/(dashboard)/ordens/[id]/page.tsx"), "utf8");
     expect(pagina).toContain("orcamentoOrigem: { select: { id: true, codigo: true, servicos: { select: { quantidade: true } }, equipamentosCobertos: true } }");
     expect(pagina).toContain("equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },");

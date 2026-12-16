@@ -20,6 +20,7 @@ import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar
 import { apagarNuncaReferenciado } from "@/lib/arquivos/servidor";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { DO_APP } from "@/lib/colaborador/app";
 
 export const ACAO_FOTO_CADASTRO_CAMPO = "Foto do cadastro gravada em campo";
 export const MSG_CADASTRO_JA_TEM_FOTO = "O cadastro já tem foto: nada foi trocado.";
@@ -59,7 +60,7 @@ export async function gravarFotoCadastroEmCampo(ctx: ContextoExecucao, equipamen
 
   const titulo = (eq.nome ?? "").trim() || [eq.marca, eq.modelo].filter((v) => (v ?? "").trim()).join(" ") || "Equipamento";
   await prisma.osHistorico.create({
-    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_FOTO_CADASTRO_CAMPO, detalhes: `${titulo}: foto do cadastro tirada em campo (app do técnico).` },
+    data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId, acao: ACAO_FOTO_CADASTRO_CAMPO, detalhes: `${titulo}: foto do cadastro tirada em campo ${DO_APP}.` },
   });
   return { ok: true, status: 200, dados: { equipamentoId: eq.id, gravada: true } };
 }

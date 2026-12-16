@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CheckCheck, PackageCheck, Pencil, Search } from "lucide-react";
+import { CheckCheck, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
+import { CampoBusca, ListaVazia } from "@/components/listagem/listagem-ui";
 import { toast } from "@/components/ui/avisos";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
@@ -51,6 +52,11 @@ export function ConferirMateriaisClient({ ligada, toleranciaPct, podeCorrigir, p
   }, [ligada, situacao, pagina, buscaAplicada]);
 
   useEffect(() => { void carregar(); }, [carregar]);
+  // A busca do cabeçalho vale enquanto se digita (um respiro para não pedir a cada tecla)
+  useEffect(() => {
+    const t = setTimeout(() => { if (busca.trim() !== buscaAplicada) { setPagina(1); setBuscaAplicada(busca.trim()); } }, 300);
+    return () => clearTimeout(t);
+  }, [busca, buscaAplicada]);
 
   async function aprovar(ids: string[]) {
     if (!ids.length) return;
@@ -82,7 +88,8 @@ export function ConferirMateriaisClient({ ligada, toleranciaPct, podeCorrigir, p
 
   return (
     <div className="space-y-4" data-conferir-materiais>
-      <Cabecalho total={situacao === "pendentes" ? dados?.total ?? null : null} toleranciaPct={dados?.toleranciaPct ?? toleranciaPct} />
+      <Cabecalho total={dados?.total ?? null} toleranciaPct={dados?.toleranciaPct ?? toleranciaPct} carregando={carregando}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar OS ou cliente" rotulo="Pesquisar OS ou cliente" atalho={false} />} />
 
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" className="inline-flex rounded-lg border border-surface-border p-0.5 bg-surface-alt">
@@ -94,10 +101,6 @@ export function ConferirMateriaisClient({ ligada, toleranciaPct, podeCorrigir, p
             </button>
           ))}
         </div>
-        <form className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md" onSubmit={(e) => { e.preventDefault(); setPagina(1); setBuscaAplicada(busca.trim()); }}>
-          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="OS ou cliente" aria-label="Pesquisar OS ou cliente" data-busca-conferencia />
-          <Button type="submit" variant="outline" size="sm"><Search className="w-4 h-4" /> Pesquisar</Button>
-        </form>
       </div>
 
       {situacao === "pendentes" && itens.length > 0 && (
@@ -138,14 +141,12 @@ export function ConferirMateriaisClient({ ligada, toleranciaPct, podeCorrigir, p
   );
 }
 
-function Cabecalho({ total, toleranciaPct }: { total: number | null; toleranciaPct?: number }) {
+function Cabecalho({ total, toleranciaPct, busca, carregando }: { total: number | null; toleranciaPct?: number; busca?: ReactNode; carregando?: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div className="p-2 bg-surface-alt rounded-lg"><PackageCheck className="w-5 h-5 text-ink-muted" /></div>
-      <h1 className="page-title">Conferir materiais</h1>
-      {total != null && <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full" data-total-fila>{total}</span>}
-      <Dica rotulo="Conferir materiais" texto={`As OS concluídas com material lançado em campo, ou sem material quando o tipo de OS é Obrigatório ou o serviço tem material previsto. Destaques: estoque negativo, lançado fora do previsto (mais de ${toleranciaPct ?? 50}% acima ou abaixo) e concluída sem material. Aprovar marca quem conferiu e quando; corrigir uma quantidade acerta o estoque pela diferença e fica no histórico da OS.`} />
-    </div>
+    <CabecalhoLista
+      titulo="Conferir materiais" total={total ?? undefined} carregando={carregando} busca={busca}
+      ajuda={<Dica rotulo="Conferir materiais" lado="direita" texto={`As OS concluídas com material lançado em campo, ou sem material quando o tipo de OS é Obrigatório ou o serviço tem material previsto. Destaques: estoque negativo, lançado fora do previsto (mais de ${toleranciaPct ?? 50}% acima ou abaixo) e concluída sem material. Aprovar marca quem conferiu e quando; corrigir uma quantidade acerta o estoque pela diferença e fica no histórico da OS.`} />}
+    />
   );
 }
 

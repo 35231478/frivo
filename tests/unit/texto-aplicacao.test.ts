@@ -44,7 +44,8 @@ describe("Schemas de cadastro padronizam a caixa ao validar", () => {
   });
 
   it("contato do cliente: nome e cargo Nome Próprio, e-mail minúsculo", () => {
-    const r = contatoClienteSchema.parse({ nome: "ANA souza", cargo: "gerente de compras", email: "ANA@X.COM" });
+    // 08/12 (QA-29): texto misto preserva a sigla curta digitada ("ANA souza" fica "ANA Souza"); todo em CAPS é consertado
+    const r = contatoClienteSchema.parse({ nome: "ANA SOUZA", cargo: "gerente de compras", email: "ANA@X.COM" });
     expect(r.nome).toBe("Ana Souza");
     expect(r.cargo).toBe("Gerente de Compras");
     expect(r.email).toBe("ana@x.com");

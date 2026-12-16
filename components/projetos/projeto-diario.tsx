@@ -13,7 +13,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { toast } from "@/components/ui/avisos";
 import { textoNumero } from "@/lib/projetos/planilha";
-import { CLIMAS, LABEL_CLIMA, type DiaDiario, type ItemDiario, type NotaDia } from "@/lib/projetos/diario";
+import { CLIMAS, LABEL_CLIMA, miniaturaFotoDiario, type DiaDiario, type ItemDiario, type NotaDia } from "@/lib/projetos/diario";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
 
 const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -124,7 +124,7 @@ function ItemDia({ i }: { i: ItemDiario }) {
           {i.fotos.slice(0, MAX_FOTOS).map((f) => (
             <a key={f.id} href={f.src} target="_blank" rel="noopener noreferrer" className="block w-16 h-16 rounded-md overflow-hidden bg-surface-alt border border-surface-border">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={f.src} alt="Foto do atendimento" loading="lazy" className="w-full h-full object-cover" />
+              <img src={miniaturaFotoDiario(f.src)} alt="Foto do atendimento" loading="lazy" className="w-full h-full object-cover" />
             </a>
           ))}
           {i.fotos.length > MAX_FOTOS && (

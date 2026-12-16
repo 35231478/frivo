@@ -77,7 +77,7 @@ describe("os avisos do número", () => {
   it("só campos conhecidos; as contas do dia e a revisão chegando ficam fora", () => {
     expect(ehAvisoDoNumero("osSemTecnico")).toBe(true);
     for (const c of ["contasPagarHoje", "contasReceberHoje", "revisaoChegando", "total", "toString", "__proto__"]) expect(ehAvisoDoNumero(c)).toBe(false);
-    expect(Object.keys(AVISOS_DO_NUMERO)).toHaveLength(48); // A34: ocorrenciasComigo; R5: orcamentosAFazer e orcamentosAFazerVencidos; WhatsApp PR 5: whatsappSemResposta e whatsappSemOs; PC-2: pedidosConferir; D1: impedimentosAbertos e visitasNaoConcluidas; PJ4.2: materiaisConferir; PMOC PR C: laudosVencendo e laudosVencidos; PMOC: ocorrenciasNovas
+    expect(Object.keys(AVISOS_DO_NUMERO)).toHaveLength(50); // Licitações PR C: licitacaoDatasAtrasadas e licitacaoDatasProximas; A34: ocorrenciasComigo; R5: orcamentosAFazer e orcamentosAFazerVencidos; WhatsApp PR 5: whatsappSemResposta e whatsappSemOs; PC-2: pedidosConferir; D1: impedimentosAbertos e visitasNaoConcluidas; PJ4.2: materiaisConferir; PMOC PR C: laudosVencendo e laudosVencidos; PMOC: ocorrenciasNovas
   });
   it("cada item do painel que está no número tem o seu aviso (OS atrasadas = atendimentosAtraso); as contas do dia não", () => {
     const m = Object.fromEntries((Object.keys(PENDENCIAS) as IdPendencia[]).map((id) => [id, avisoDoItem(id)]));
@@ -86,10 +86,11 @@ describe("os avisos do número", () => {
       whatsappSemResposta: "whatsappSemResposta", whatsappSemOs: "whatsappSemOs",
       osSemTecnico: "osSemTecnico", osAtrasadas: "atendimentosAtraso", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentosAbertos", visitasNaoConcluidas: "visitasNaoConcluidas", comentariosCampo: "comentariosCampo",
       ocorrenciasComigo: "ocorrenciasComigo", // A34
+      documentosVencendo: "documentosVencendo", // PR 6: o mesmo aviso do número do sino
       pmocsVencendo: "pmocsVencendo", ocorrenciasNovas: "ocorrenciasNovas", obrasAtrasadas: null, medicoesAEmitir: null, medicoesAguardando: null,
       // Projetos O-3 (PR C): os avisos de custo ficam fora do número
       osObraSemMaterial: null, notasSemObra: null, obrasCustoAcima: null,
-      laudosVencidos: "laudosVencidos", laudosAusentes: null, laudosVencendo: "laudosVencendo", orcamentosVencendo: "orcamentosVencendo",
+      laudosVencidos: "laudosVencidos", laudosAusentes: null, laudosVencendo: "laudosVencendo", orcamentosVencendo: "orcamentosVencendo", osAFaturar: null,
       // R5: o orçamento a fazer entra no número (o vencido com o seu próprio aviso)
       orcamentosAFazer: "orcamentosAFazer", orcamentosAFazerVencidos: "orcamentosAFazerVencidos",
       despesasCampo: "despesasCampo",
@@ -104,14 +105,24 @@ describe("os avisos do número", () => {
       semNotificacoes: null, pmocOsAtrasadas: null,
       // Anotações 01/12 (D): as ARTs ficam no painel, fora do número
       artsVencidas: null, artsVencendo: null,
+      // Proposta 5.4: os contratos vencendo ficam no painel, fora do número
+      contratosVencendo: null,
       // Licitações, fase 1: os documentos da empresa ficam no painel, fora do número
       documentosEmpresaVencidos: null, documentosEmpresaVencendo: null,
+      // Licitações, PR C: as datas críticas entram no número; o documento antes da sessão fica no painel
+      licitacaoDatasAtrasadas: "licitacaoDatasAtrasadas", licitacaoDatasProximas: "licitacaoDatasProximas", licitacoesDocumentoAntes: null,
       // R2: cliente sem contato para receber relatório fica no painel, fora do número
       relatorioSemContato: null,
-      // Materiais a conferir fica no painel, fora do número
+      // OS a conferir (era "Materiais a conferir") fica no painel e, desde a parte 5c, no sino, fora do número
       conferenciaMateriais: null,
       // Pedido da sessão App: o "Cheguei" que não avisou o cliente fica no painel, fora do número
       avisosChegada: null,
+      // Boletos A5: o certificado do banco fica no painel, fora do número
+      certificadoBancoVencido: null, certificadoBancoVencendo: null,
+      // Anotação do Edione: o cadastro de equipamento a conferir fica no painel, fora do número
+      cadastrosAConferir: null,
+      // Retorno programado: a manutenção a confirmar fica no painel, fora do número
+      retornosAConfirmar: null,
     });
   });
 });

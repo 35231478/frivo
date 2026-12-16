@@ -10,7 +10,8 @@
  *  - `TelaPrimeiroAcesso`: Perfil › Primeiro acesso, a situação de cada item; tocar abre o passo dele.
  *
  * UM JEITO SÓ: cada passo usa o que já existe — a assinatura é a "Minha assinatura" do Perfil; a foto, a mesma rota
- * e o mesmo recorte de "Meus dados"; as notificações e a instalação, as mesmas funções do cartão dos primeiros dias;
+ * e o mesmo recorte de "Meus dados"; as notificações e a instalação, as mesmas funções de Perfil › Avisos (P-02: são o
+ * único pedido de instalar e ativar; o cartão dos primeiros dias saiu do Meu dia);
  * os dados de pagamento, a mesma tela só leitura; "Avisar o escritório" é uma mensagem no chat (a fila de sempre,
  * sem OS). A senha provisória já é trocada antes de o app abrir (lib/acesso/troca-obrigatoria).
  */
@@ -30,7 +31,7 @@ import { redimensionar } from "@/components/perfil/perfil-client";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { permissaoLocalizacao, posicaoAtual } from "@/lib/tecnico/geo";
 import { appInstalado, ativarNesteAparelho, estadoDoAparelho, type EstadoPush } from "@/lib/push";
-import { CHAVE_PRIMEIROS_DIAS, TEXTO_PASSO, type GuardadoPrimeirosDias } from "@/lib/tecnico/primeiros-dias";
+import { TEXTO_PASSO } from "@/lib/tecnico/primeiros-dias";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
@@ -182,14 +183,10 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
     await motor?.banco.gravar(CHAVE_PRIMEIRO_ACESSO, novo).catch(() => {});
   }, [motor]);
 
+  // P-02: o cartão dos primeiros dias saiu do Meu dia; o "Agora não" só tira o item do guia (antes ia também para ele)
   const dispensar = useCallback(async (item: ItemPrimeiroAcesso) => {
     await marcar({ dispensados: [...new Set([...(ultimo.current?.dispensados ?? []), item])] });
-    // Um jeito só: o "Agora não" das notificações e da instalação vale também para o cartão dos primeiros dias
-    if ((item === "notificacoes" || item === "instalar") && motor) {
-      const d = await motor.banco.ler<GuardadoPrimeirosDias>(CHAVE_PRIMEIROS_DIAS).catch(() => null);
-      await motor.banco.gravar(CHAVE_PRIMEIROS_DIAS, { ...(d ?? { desde: Date.now() }), dispensado: true }).catch(() => {});
-    }
-  }, [marcar, motor]);
+  }, [marcar]);
 
   const adiar = useCallback((item: ItemPrimeiroAcesso) => setAdiados((a) => [...new Set([...a, item])]), []);
 
@@ -567,7 +564,7 @@ function PassoLgpd({ situacao }: { situacao: SituacaoItem }) {
   );
 }
 
-/** Notificações: as mesmas funções do cartão dos primeiros dias (ativar neste aparelho) */
+/** Notificações: as mesmas funções de Perfil › Avisos (ativar neste aparelho) */
 function PassoNotificacoes({ aoFalhar }: { aoFalhar?: () => void }) {
   const pa = usePrimeiroAcesso();
   const [ocupado, setOcupado] = useState(false);

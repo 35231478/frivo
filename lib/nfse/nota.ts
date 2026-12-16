@@ -225,6 +225,8 @@ export interface ContextoDiscriminacao {
   medicaoNumero: string; osNumeros?: string[];
   /** Referência pronta ("Fatura nº 2026-0012" no avulso); sem ela, "Medição MED-…" */
   referencia?: string;
+  /** Contratos PR2: a observação da nota do contrato, no fim da discriminação */
+  observacao?: string | null;
 }
 
 /** Valor em reais com espaço comum (o Intl usa espaço sem quebra, que algumas prefeituras recusam) */
@@ -245,7 +247,8 @@ export function discriminacaoPadrao(g: Pick<GrupoNota, "itens">, ctx: ContextoDi
       : `${item.descricao.trim()} — ${reais(item.valorTotal)}`;
   });
   const ref = [ctx.referencia ?? `Medição ${ctx.medicaoNumero}`, ...(ctx.osNumeros?.length ? [listaDeOs(ctx.osNumeros)] : [])].join(" · ");
-  return [...bases, ...linhas, `Ref.: ${ref}`].join(" | ");
+  const obs = ctx.observacao?.replace(/\s+/g, " ").trim();
+  return [...bases, ...linhas, `Ref.: ${ref}`, ...(obs ? [obs] : [])].join(" | ");
 }
 
 /** Tamanho máximo da discriminação (o padrão ABRASF aceita 2000 caracteres) */

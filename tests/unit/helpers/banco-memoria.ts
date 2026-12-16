@@ -1,6 +1,6 @@
 /**
  * Banco em memória para testes de rota (substitui `@/lib/prisma`). Cobre o que as rotas usam:
- * findFirst/findUnique/findMany/count/aggregate(_sum/_max)/groupBy(_sum)/create/createMany/update/updateMany/upsert/delete/deleteMany e
+ * findFirst/findUnique/findMany/count/aggregate(_sum/_max)/groupBy(_sum/_count)/create/createMany/update/updateMany/upsert/delete/deleteMany e
  * $transaction. findMany respeita orderBy (ver `comparador`), skip e take. Filtros: igualdade, in/notIn/not/has/contains, lt/lte/gt/gte, AND/OR, chave composta
  * (`cpf_empresaId`) e filtro por relação (`formularioTemplate: { ativo: true }`), resolvido
  * pelas relações declaradas em `relacoes`. `select`/`include` não recortam colunas (devolve a
@@ -104,7 +104,8 @@ function comparador(ordens: Linha[]) {
 export function criarPrisma(db: Banco, relacoes: Relacoes = {}, aninhadas: Aninhadas = {}) {
   const T = (m: string) => (db.t[m] ??= []);
   const hidratar = (m: string, r: Linha) => (relacoes[m] ? { ...r, ...relacoes[m](r, T) } : { ...r });
-  const linhas = (m: string, where?: Linha) => T(m).filter((x) => casa(hidratar(m, x), where));
+  // Ler não cria a tabela: o "nada foi gravado" dos testes compara o banco inteiro (a leitura de uma tabela vazia não conta)
+  const linhas = (m: string, where?: Linha) => (db.t[m] ?? []).filter((x) => casa(hidratar(m, x), where));
   const escrever = (m: string, op: string, r?: Linha) => db.escritas.push(`${m}.${op}:${r?.id ?? ""}`);
   const naoAchou = () => Object.assign(new Error("not found"), { code: "P2025" });
   /** Grava os filhos de uma relação aninhada declarada (deleteMany antes de create, como o Prisma). */
@@ -135,7 +136,7 @@ export function criarPrisma(db: Banco, relacoes: Relacoes = {}, aninhadas: Aninh
         return [k, vs.length ? Math.max(...vs.map(Number)) : null];
       })),
     }),
-    groupBy: async ({ by, where, _sum }: any = {}) => {
+    groupBy: async ({ by, where, _sum, _count }: any = {}) => {
       const grupos = new Map<string, Linha[]>();
       for (const r of linhas(m, where)) {
         const k = JSON.stringify([by].flat().map((c: string) => r[c] ?? null));
@@ -144,6 +145,8 @@ export function criarPrisma(db: Banco, relacoes: Relacoes = {}, aninhadas: Aninh
       return [...grupos.values()].map((rs) => ({
         ...Object.fromEntries([by].flat().map((c: string) => [c, rs[0][c] ?? null])),
         _sum: Object.fromEntries(Object.keys(_sum ?? {}).map((k) => [k, rs.reduce((t, r) => t + Number(r[k] ?? 0), 0)])),
+        // _count: { _all: true } (as linhas do grupo), como no Prisma
+        ...(_count ? { _count: Object.fromEntries(Object.keys(_count).map((k) => [k, k === "_all" ? rs.length : rs.filter((r) => r[k] != null).length])) } : {}),
       }));
     },
     create: async ({ data }: any) => {

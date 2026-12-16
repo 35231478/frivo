@@ -1,10 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { categoriaParaGravar, centroCustoParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { criarRecorrencia, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recorrenciaSchema } from "@/lib/validations";
+import { erroNoCampo } from "@/lib/forms/erros-server";
+import { temRateio } from "@/lib/financeiro/rateio";
+import { ErroRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
+import { conferirRateioDespesa } from "@/lib/financeiro/rateio-pagar-server";
+
+/** A regra com o rateio que cada ocorrência repete (P4) */
+const schema = recorrenciaSchema.extend({ rateio: rateioSchema.optional().nullable() });
 
 /**
  * DESPESAS RECORRENTES (contas a pagar) — a lista das regras e a criação.
@@ -37,22 +45,33 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
 
-  const parsed = recorrenciaSchema.safeParse(await req.json().catch(() => null));
+  const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
 
-  const erro = validarRegra(d);
+  // Sempre com fim (P4): a regra nova termina após N ocorrências. O fornecedor é opcional, como na Nova despesa
+  const erro = validarRegra(d, { comFim: true });
   if (erro) return NextResponse.json({ erro }, { status: 400 });
-  if (!d.fornecedorId && !d.tecnicoId) {
-    return NextResponse.json({ erro: "Escolha o favorecido: um fornecedor ou um colaborador." }, { status: 400 });
+
+  // Com rateio, a categoria e o centro da regra são os da maior linha; cada ocorrência repete as linhas
+  let rateio: RateioConferido | null = null;
+  try {
+    if (temRateio(d.rateio)) rateio = await conferirRateioDespesa(empresaId, d.valor, d.rateio!);
+  } catch (e) {
+    if (e instanceof ErroRateio) return erroNoCampo("rateio", e.message);
+    throw e;
   }
 
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>> | null = null;
+  let contaPagamento: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
   try {
-    [categoria, centro] = await Promise.all([
-      categoriaParaGravar(d.categoriaId, empresaId), centroCustoParaGravar(d.centroCustoId, empresaId),
+    [categoria, centro, contaPagamento] = await Promise.all([
+      categoriaParaGravar(rateio ? rateio.categoriaId : d.categoriaId, empresaId, null, "DESPESA"),
+      centroCustoParaGravar(rateio ? rateio.centroCustoId : d.centroCustoId, empresaId),
+      // Conta de pagamento das ocorrências: sem o campo, a conta padrão; "" ou null = nenhuma
+      contaBancariaParaGravar(d.contaBancariaId === undefined ? await contaPadraoDaEmpresa(empresaId) : d.contaBancariaId, empresaId),
     ]);
     if (d.fornecedorId) fornecedor = await fornecedorParaGravar(d.fornecedorId, empresaId);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
@@ -71,6 +90,8 @@ export async function POST(req: NextRequest) {
       fornecedorId: fornecedor?.fornecedorId ?? null,
       categoriaId: categoria.categoriaId ?? null,
       centroCustoId: centro.centroCustoId ?? null,
+      contaBancariaId: contaPagamento.contaBancariaId ?? null,
+      rateio: rateio?.linhas ?? null,
     }, guard.session.user.id);
     return NextResponse.json({ ...regra, contasGeradas: contas }, { status: 201 });
   } catch (e) {

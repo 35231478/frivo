@@ -33,6 +33,8 @@ export async function POST(req: NextRequest) {
     // Item 12 (A30+A31): ligar/desligar a unidade externa e as fotos dela é editar o equipamento — a mesma permissão da
     // ligação no escritório (PUT /api/equipamentos/[id]/ligacao). Os DADOS da externa seguem a correção (A24/A30)
     podeEditarEquipamento: pode(permissoes as Permissoes, "equipamentos", "editar", role),
+    // P-05: o cadastro em campo é de quem tem "Equipamentos › Criar" (a configuração da empresa decide se o app oferece)
+    podeCriarEquipamento: pode(permissoes as Permissoes, "equipamentos", "criar", role),
     // Item 16 (2ª rodada): concluir com sala abaixo das fotos mínimas do tipo de OS (o aparelho também esconde o botão)
     podeConcluirSemFotos: pode(permissoes as Permissoes, "ordens", "concluirSemFotos", role),
   });

@@ -191,6 +191,35 @@ describe.skipIf(!URL_PG)("R1: fotos do atendimento fora do banco (PostgreSQL rea
       expect(daOs.map((f) => [f.ref, f.url])).toEqual([[`fa:${ids.banco}`, URL_FOTO], [`fa:${ids.fora}`, URL_FOTO]]);
     });
 
+    it("fotos fora do banco (b): a foto do serviço adicional no armazenamento sai no relatório (PDF e link) e na cópia para a proposta", async () => {
+      const { guardarFotoAtendimento } = await import("@/lib/arquivos/foto-atendimento");
+      const s = await prisma.servicoAdicional.create({ data: { empresaId: "e1", ordemServicoId: "os1", atividadeId: "a1", descricao: "Troca do controle" }, select: { id: true } });
+      const g = (await guardarFotoAtendimento("e1", FOTO))!;
+      const daOutra = (await guardarFotoAtendimento("e2", FOTO))!;
+      const fora = await prisma.servicoAdicionalFoto.create({ data: { empresaId: "e1", servicoId: s.id, ...g.campos }, select: { id: true } });
+      const trocada = await prisma.servicoAdicionalFoto.create({ data: { empresaId: "e1", servicoId: s.id, ...daOutra.campos }, select: { id: true } });
+      try {
+        const { carregarAtividade } = await import("@/lib/relatorio-server");
+        const token = (await prisma.atividadeOs.findUnique({ where: { id: "a1" }, select: { tokenRelatorio: true } })).tokenRelatorio;
+        const d = (await carregarAtividade("a1", token))!;
+        const fotos = d.adicionais.flatMap((a: any) => a.fotos);
+        // a adulterada (chave da e2) fica de fora; a da e1 volta como a mesma imagem
+        expect(fotos.map((f: any) => [f.ref, f.url])).toEqual([[`sa:${fora.id}`, URL_FOTO]]);
+        // o link do relatório: a miniatura já pronta no armazenamento, sem ler a foto inteira
+        const { fonteDaFoto } = await import("@/lib/relatorio-os/foto-servir");
+        const escopo = { empresaId: "e1", ordemServicoId: "os1", atividadeId: "a1" };
+        const mini = await fonteDaFoto(`sa:${fora.id}`, escopo, "mini");
+        expect(mini).toMatchObject({ ok: true, miniaturaPronta: true });
+        expect(await fonteDaFoto(`sa:${trocada.id}`, escopo, "mini")).toMatchObject({ ok: false });
+        // a cópia para a proposta lê do armazenamento
+        const { fotoDaOsParaCopiar } = await import("@/lib/orcamentos/anexos-server");
+        expect((await fotoDaOsParaCopiar("e1", ["os1"], "ADICIONAL", fora.id))?.conteudo).toBe(URL_FOTO);
+        expect(await fotoDaOsParaCopiar("e1", ["os1"], "ADICIONAL", trocada.id)).toBeNull();
+      } finally {
+        await prisma.servicoAdicional.delete({ where: { id: s.id } });
+      }
+    });
+
     it("o diário da obra (PDF), a cópia para a proposta e a IA: o mesmo conteúdo; outra empresa não lê", async () => {
       const { imagemFotoDiario } = await import("@/lib/projetos/diario-server");
       expect(await imagemFotoDiario("e1", ids.banco)).toBe(URL_FOTO);

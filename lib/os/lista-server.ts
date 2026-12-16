@@ -30,11 +30,13 @@ import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { comparaNatural } from "@/lib/utils";
 import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, situacaoPrazoExecucao, temPrazoProprio } from "@/lib/os/prazo-execucao";
 import { textoPrazo } from "@/lib/os/prazos";
+import { enderecoEmLinha } from "@/lib/tecnico/cartao";
 import { resumoStatus } from "@/lib/os/status";
 import { pedidoDasOs, resumoOsAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { configConferencia } from "@/lib/materiais/conferencia-server";
+import { FILTRO_A_FATURAR } from "@/lib/os/a-faturar";
 import { pode } from "@/lib/permissoes";
 
 export type SPOrdens = Record<string, string | undefined>;
@@ -61,7 +63,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const daPagina = (p: number) => prisma.ordemServico.findMany({ where, orderBy, ...janela(p, porPagina) });
 
   // 1ª onda: a contagem e a página pedida juntas (não esperam uma pela outra), e as opções dos filtros
-  const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir] = await Promise.all([
+  const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir, osAFaturar] = await Promise.all([
     prisma.ordemServico.count({ where }),
     daPagina(pedida),
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
@@ -77,11 +79,18 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     whereOrdensDaLista(empresaId, { ...sp, material: FILTRO_MATERIAL_CONFERIR }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
     // R5: quantas OS (no escopo de quem vê) têm orçamento a fazer — o filtro rápido
     whereOrdensDaLista(empresaId, { ...sp, orcamento: FILTRO_ORCAMENTO_A_FAZER }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
-    // Materiais a conferir (o filtro rápido): só para quem confere (OS › Conferir materiais) e com a conferência
+    // OS a conferir (o filtro rápido): só para quem confere (OS › Conferir materiais) e com a conferência
     // ligada na empresa (Configurações › Preferências); null = o filtro não aparece
     quem && pode(quem.permissoes, "ordens", "conferirMateriais", quem.role ?? undefined)
       ? configConferencia(empresaId).then((c) => c.ligada
         ? whereOrdensDaLista(empresaId, { ...sp, conferencia: FILTRO_MATERIAIS_A_CONFERIR }, agora, quem).then((w) => prisma.ordemServico.count({ where: w }))
+        : null)
+      : Promise.resolve(null),
+    // Ficha da OS, parte 5b: "OS a faturar" (o filtro rápido) — só para quem fatura (Financeiro › Medições e
+    // faturamento) e com o Financeiro ligado; null = o filtro não aparece
+    quem && pode(quem.permissoes, "financeiro", "medicoes", quem.role ?? undefined)
+      ? temModulo(empresaId, "financeiro").then((tem) => tem
+        ? whereOrdensDaLista(empresaId, { ...sp, faturar: FILTRO_A_FATURAR }, agora, quem).then((w) => prisma.ordemServico.count({ where: w }))
         : null)
       : Promise.resolve(null),
   ]);
@@ -97,7 +106,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   };
   const [clientesOs, unidades, responsaveis, atividades, equipes, tecnicos, itensMedicao, medicoes, pedidos, pausas, cfgAoVivo, tiposDasOs, equipesCadastradas, equipesDaAtividade] = ids.length ? await Promise.all([
     doIds(ordens.map((o) => o.clienteId), (i) => prisma.cliente.findMany({ where: { id: { in: i } }, select: { id: true, nome: true, nomeFantasia: true, logo: true } })),
-    doIds(ordens.map((o) => o.unidadeId), (i) => prisma.unidade.findMany({ where: { id: { in: i } }, select: { id: true, nome: true } })),
+    doIds(ordens.map((o) => o.unidadeId), (i) => prisma.unidade.findMany({ where: { id: { in: i } }, select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } })),
     doIds(ordens.map((o) => o.responsavelId), (i) => prisma.usuario.findMany({ where: { id: { in: i } }, select: { id: true, nome: true } })),
     prisma.atividadeOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { id: true, ordemServicoId: true, status: true, dataAgendada: true, iniciadaEm: true, tecnicoId: true, tipoOsId: true, equipeId: true } }),
     prisma.atividadeTecnico.findMany({ where: { atividade: { ordemServicoId: { in: ids } } }, select: { atividadeId: true, tecnicoId: true } }),
@@ -159,6 +168,12 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   }
 
   // Projetos (O-1, PR B): a obra de cada OS da página (o selo "OBR-N" ao lado do número)
+  // Os marcadores (etiquetas) de cada OS da página: a coluna "Marcadores"
+  const marcadoresDa = new Map<string, { nome: string; cor: string }[]>();
+  if (ids.length) {
+    const vinc = await prisma.osMarcadorVinculo.findMany({ where: { ordemServicoId: { in: ids }, empresaId }, select: { ordemServicoId: true, marcador: { select: { nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } });
+    for (const v of vinc) marcadoresDa.set(v.ordemServicoId, [...(marcadoresDa.get(v.ordemServicoId) ?? []), v.marcador]);
+  }
   const obras = ids.length ? await prisma.projetoOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { ordemServicoId: true, projeto: { select: { id: true, numero: true, titulo: true } } } }) : [];
   const obraDa = new Map(obras.map((x) => [x.ordemServicoId!, x.projeto]));
   const linhas = ordens.map((o) => {
@@ -177,6 +192,10 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       cliente: cli ? cli.nomeFantasia ?? cli.nome : "",
       clienteLogo: cli?.logo ?? null,
       unidade: (o.unidadeId && unidade.get(o.unidadeId)?.nome) || null,
+      // Colunas que vieram do Field: o endereço do local (a unidade), a descrição e os marcadores
+      endereco: (o.unidadeId && enderecoEmLinha(unidade.get(o.unidadeId))) || null,
+      descricao: o.descricao || null,
+      marcadores: marcadoresDa.get(o.id) ?? [],
       responsavel: (o.responsavelId && responsavel.get(o.responsavelId)?.nome) || null,
       vendedor: (vendedorDa(o) && vendedores.get(vendedorDa(o)!)?.nome) || null,
       atividades: ats.length,
@@ -214,11 +233,17 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     materialConferir,
     orcamentoAFazer,
     materiaisAConferir,
+    osAFaturar,
     opcoes: {
       clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
       usuarios: usuarios.map((u) => ({ value: u.id, label: u.nome })),
       tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
       contratos: contratos.map((c) => ({ value: c.id, label: c.numero })),
+      // O filtro "Estado": só os estados onde a empresa tem local de atendimento
+      ufs: (await prisma.unidade.findMany({ where: { empresaId, estado: { not: null } }, select: { estado: true }, distinct: ["estado"], orderBy: { estado: "asc" } }))
+        .map((u) => (u.estado ?? "").trim().toUpperCase()).filter((v, i, a) => v && a.indexOf(v) === i),
+      // O filtro "Marcador" (as etiquetas ativas da empresa)
+      marcadores: (await prisma.osMarcador.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, cor: true }, orderBy: { nome: "asc" } })).map((m) => ({ value: m.id, label: m.nome, cor: m.cor })),
       // Projetos (O-1, PR B): o filtro "Obra" (só as obras ativas; vazio com o módulo desligado)
       projetos: (await temModulo(empresaId, "projetos"))
         ? (await prisma.projeto.findMany({ where: { empresaId, ativo: true }, select: { id: true, numero: true, titulo: true }, orderBy: { criadoEm: "desc" } })).map((p) => ({ value: p.id, label: `${p.numero} ${p.titulo}` }))

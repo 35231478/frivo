@@ -6,7 +6,7 @@
  * "o que há menos o reservado". Produto que não controla estoque não tem disponível (null). Só aparece com o
  * módulo Estoque ligado (quem decide é o servidor: com ele desligado, o campo nem vem).
  *
- * CUSTO — o que o Estoque usa: o ÚLTIMO CUSTO DE COMPRA (lib/estoque/custo → ultimosCustos), por unidade do
+ * CUSTO — o que o Estoque usa: o CUSTO MÉDIO (lib/estoque/custo → custosMedios), por unidade do
  * produto. Materiais do serviço usam o custo copiado na hora de orçar (snapshot, como sempre).
  *
  * MARGEM — sobre a VENDA, como no Estoque (lib/estoque/preco → margemSobreVenda): (venda − custo) ÷ venda.
@@ -14,7 +14,7 @@
  *
  * SEGURANÇA — custo, lucro e margem são só para quem tem "Orçamentos › Ver custo e margem". Sem ela, o
  * servidor TIRA o custo do que manda ao navegador (`semCustoNosMateriais`) e, ao salvar, nunca confia no
- * custo vindo do navegador (`custoConfiavel`): mantém o gravado ou busca o último custo de compra.
+ * custo vindo do navegador (`custoConfiavel`): mantém o gravado ou busca o custo médio.
  */
 import { margemSobreVenda } from "@/lib/estoque/preco";
 
@@ -28,7 +28,7 @@ export interface SituacaoProduto {
   /** Saldo disponível (já descontadas as reservas); null = produto que não controla estoque. Ausente = Estoque desligado. */
   disponivel?: number | null;
   unidade?: string;
-  /** Último custo de compra; null = nunca comprado com custo. Ausente = sem a permissão. */
+  /** Custo médio; null = nunca comprado com custo. Ausente = sem a permissão. */
   custo?: number | null;
 }
 
@@ -55,7 +55,7 @@ export function margemDoItem(venda: unknown, custoUnit: number | null | undefine
 export interface ResumoMargem {
   /** Venda considerada: o total do orçamento SEM o ISS (o imposto não é receita da empresa) */
   venda: number;
-  /** Soma dos custos conhecidos: produtos, peças e materiais inclusos (último custo de compra) */
+  /** Soma dos custos conhecidos: produtos, peças e materiais inclusos (custo médio) */
   custo: number;
   lucro: number;
   margem: number | null;
@@ -81,7 +81,7 @@ export function resumoMargem(totalSemIss: unknown, custos: readonly (number | nu
 
 /**
  * Os custos que entram no resumo, um por item: cada MATERIAL dos serviços (incluso ou peça: custo copiado × quantidade)
- * e cada PRODUTO digitado pelo usuário (último custo de compra × quantidade). As peças derivadas NÃO entram de novo
+ * e cada PRODUTO digitado pelo usuário (custo médio × quantidade). As peças derivadas NÃO entram de novo
  * como produto: já vieram pelos materiais. Produto sem vínculo com o catálogo, ou sem custo: null (fica fora).
  */
 export function custosDoOrcamento(
@@ -133,7 +133,7 @@ export function semCustoNosServicos<S extends { materiais?: readonly { custoUnit
 /**
  * O custo que o SERVIDOR grava para um material do orçamento — nunca o que veio do navegador:
  *  - material que já estava gravado neste orçamento (mesmo id e mesmo produto): mantém o custo copiado na hora de orçar;
- *  - material novo de produto do catálogo: o último custo de compra de agora;
+ *  - material novo de produto do catálogo: o custo médio de agora;
  *  - material digitado à mão (sem produto): sem custo.
  */
 export function custoConfiavel(

@@ -106,6 +106,8 @@ export const motivoNaoRecibo = (c: ContaGestao): string | null =>
  *  - boleto emitido: o banco já tem valor e vencimento (cancele o boleto para mudar);
  *  - nota fiscal emitida: o valor é o da nota.
  */
+export const MSG_VENCIMENTO_BOLETO = "Boleto emitido: mude o vencimento na janela do boleto.";
+
 export function travasDaConta(c: ContaGestao): { valor: string | null; vencimento: string | null } {
   if (c.status === "PARCELADO") return { valor: MSG_PARCELADA, vencimento: MSG_PARCELADA };
   if (c.status === "PERDA") return { valor: MSG_PERDA, vencimento: MSG_PERDA };
@@ -115,14 +117,33 @@ export function travasDaConta(c: ContaGestao): { valor: string | null; venciment
     return { valor: m, vencimento: m };
   }
   if (boletoAtivo(c.boletoStatus)) {
-    const m = "Boleto emitido: cancele o boleto para mudar.";
-    return { valor: m, vencimento: m };
+    // O vencimento muda no banco, pela janela do boleto; o valor só cancelando o boleto
+    return { valor: "Boleto emitido: cancele o boleto para mudar.", vencimento: MSG_VENCIMENTO_BOLETO };
   }
   if (temRecebimento(c)) return { valor: "Já tem recebimento: o valor não muda.", vencimento: null };
   if (c.lancamentoId) return { valor: "Parcela: o valor vem do parcelamento.", vencimento: null };
   if (c.renegociacao) return { valor: "Renegociação: o valor vem das contas renegociadas.", vencimento: null };
   return { valor: temDocumentoFiscal(c.notas) ? "Valor da nota fiscal emitida." : null, vencimento: null };
 }
+
+/* ───────── Repetir lançamento (PR 4): editar e cancelar com alcance ───────── */
+
+/**
+ * Editar ou cancelar uma ocorrência da repetição pergunta o alcance (docs/contas-receber/proposta.md, 1.4): só esta, ou
+ * esta e as próximas em aberto. As datas nunca vão junto: cada ocorrência tem o vencimento e a competência dela.
+ */
+export const ALCANCES = ["esta", "proximas"] as const;
+export type Alcance = (typeof ALCANCES)[number];
+export const ROTULO_ALCANCE: Record<Alcance, string> = {
+  esta: "Só esta",
+  proximas: "Esta e as próximas em aberto",
+};
+
+/**
+ * A ocorrência que "esta e as próximas" alcança: em aberto, sem recebimento, sem boleto emitido e sem nota fiscal (as
+ * travas de sempre). Conta recebida nunca muda; cancelada, em perda ou renegociada também não.
+ */
+export const ocorrenciaEmAberto = (c: ContaGestao): boolean => !travasDaConta(c).valor && !motivoNaoCancelar(c);
 
 /** Cliente só muda na conta manual sem boleto nem nota (nas outras, ele vem da origem). */
 export function motivoNaoTrocarCliente(c: ContaGestao): string | null {
@@ -140,37 +161,44 @@ export function motivoNaoTrocarCliente(c: ContaGestao): string | null {
 export interface AlteracaoConta {
   cliente?: string | null; descricao?: string; valor?: number; dataVencimento?: string | null; formaPagamento?: string | null;
   categoria?: string | null; centroCusto?: string | null; contaBancaria?: string | null; observacao?: string | null;
+  dataCompetencia?: string | null; codigoReferencia?: string | null; nsu?: string | null;
+  /** PR 6: a data em que o cliente disse que paga */
+  previsaoRecebimento?: string | null;
 }
 
 const ROTULO_CAMPO: Record<keyof AlteracaoConta, string> = {
   cliente: "Cliente", descricao: "Descrição", valor: "Valor", dataVencimento: "Vencimento", formaPagamento: "Forma de pagamento",
   categoria: "Categoria", centroCusto: "Centro de custo", contaBancaria: "Conta bancária", observacao: "Observações",
+  dataCompetencia: "Competência", codigoReferencia: "Código de referência", nsu: "NSU", previsaoRecebimento: "Previsão de recebimento",
 };
+const DATAS: (keyof AlteracaoConta)[] = ["dataVencimento", "dataCompetencia", "previsaoRecebimento"];
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dia = (v: string) => v.slice(0, 10).split("-").reverse().join("/");
 const mostrar = (k: keyof AlteracaoConta, v: unknown) =>
-  v === null || v === undefined || v === "" ? "—" : k === "valor" ? brl(Number(v)) : k === "dataVencimento" ? dia(String(v)) : String(v);
+  v === null || v === undefined || v === "" ? "—" : k === "valor" ? brl(Number(v)) : DATAS.includes(k) ? dia(String(v)) : String(v);
 
-/** Texto do evento "Editada": só o que mudou, no formato "Campo: antes → depois" (observação: só "alterada"). */
+/** Texto do evento "Editada": só o que mudou, no formato "Campo: antes → depois" (descrição e observações: só "alterada(s)"). */
 export function descreverAlteracoes(antes: AlteracaoConta, depois: AlteracaoConta): string {
   const partes: string[] = [];
   for (const k of Object.keys(ROTULO_CAMPO) as (keyof AlteracaoConta)[]) {
     if (!(k in depois)) continue;
     const a = antes[k] ?? null, d = depois[k] ?? null;
-    const igual = k === "valor" ? Number(a) === Number(d) : k === "dataVencimento" ? String(a ?? "").slice(0, 10) === String(d ?? "").slice(0, 10) : (a ?? "") === (d ?? "");
+    const igual = k === "valor" ? Number(a) === Number(d) : DATAS.includes(k) ? String(a ?? "").slice(0, 10) === String(d ?? "").slice(0, 10) : (a ?? "") === (d ?? "");
     if (igual) continue;
-    partes.push(k === "observacao" || k === "descricao" ? `${ROTULO_CAMPO[k]} alterada` : `${ROTULO_CAMPO[k]}: ${mostrar(k, a)} → ${mostrar(k, d)}`);
+    partes.push(k === "observacao" ? `${ROTULO_CAMPO[k]} alteradas` : k === "descricao" ? `${ROTULO_CAMPO[k]} alterada` : `${ROTULO_CAMPO[k]}: ${mostrar(k, a)} → ${mostrar(k, d)}`);
   }
   return partes.join("; ");
 }
 
 export const ROTULO_EVENTO_CR: Record<string, string> = {
   CRIADA: "Criada", EDITADA: "Editada", RECEBIDA: "Recebimento informado", CANCELADA: "Cancelada", EXCLUIDA: "Excluída",
-  BOLETO_EMITIDO: "Boleto emitido", BOLETO_CANCELADO: "Boleto cancelado", COBRANCA_ENVIADA: "Cobrança enviada",
+  BOLETO_EMITIDO: "Boleto emitido", BOLETO_CANCELADO: "Boleto cancelado", BOLETO_VENCIMENTO: "Vencimento do boleto alterado", COBRANCA_ENVIADA: "Cobrança enviada",
   FATURADA: "Faturada", REABERTA: "Voltou a ser previsão", RETENCOES: "Retenções",
   PARCELADA: "Parcelada", RECEBIMENTO_PARCIAL: "Recebimento parcial", REAJUSTADA: "Parcelas reajustadas",
   PERDA: "Marcada como perda", PERDA_REVERTIDA: "Perda revertida", ESTORNADA: "Recebimento estornado",
   RENEGOCIADA: "Renegociada", RENEGOCIACAO: "Renegociação", RENEGOCIACAO_DESFEITA: "Renegociação desfeita",
+  // PR 5: os anexos da conta (o detalhe é o nome do arquivo)
+  ANEXO_ADICIONADO: "Anexo adicionado", ANEXO_REMOVIDO: "Anexo removido",
 };
 
 /**

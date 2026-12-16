@@ -26,6 +26,7 @@ import { JPEG, dataUrl } from "./arquivos-exemplo";
 const URL_PG = process.env.PG_TESTE_URL;
 // O mesmo valor de lib/arquivos/servidor (importá-lo aqui criaria o cliente do banco antes do esquema do teste)
 const CACHE_MINIATURA_SEGUNDOS = 365 * 24 * 3600;
+const CACHE_ARQUIVO_FIXO_SEGUNDOS = 30 * 24 * 3600;
 const SCHEMA = `teste_arqchat_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 vi.setConfig({ testTimeout: 60_000 });
@@ -63,15 +64,19 @@ const MINI_URL = dataUrl("image/jpeg", MINI);
 describe.skipIf(!URL_PG)("ARQUIVOS FORA DO BANCO — fotos do chat (PostgreSQL real)", () => {
   let prisma: PrismaClient;
   let mem: ArmazenamentoMemoria;
+  const consultas: string[] = [];
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
     process.env.DATABASE_URL = url;
-    prisma = new PrismaClient({ datasources: { db: { url } } });
+    // As consultas ficam visíveis (o teste do escritório confere que a lista não lê a miniatura do banco)
+    prisma = new PrismaClient({ datasources: { db: { url } }, log: [{ emit: "event", level: "query" }] });
+    prisma.$on("query" as never, (e: { query: string }) => { consultas.push(e.query); });
     (globalThis as any).prisma = prisma;
     expect((await import("@/lib/prisma")).prisma === prisma).toBe(true);
     expect((await import("@/lib/arquivos/servidor")).CACHE_MINIATURA_SEGUNDOS).toBe(CACHE_MINIATURA_SEGUNDOS);
+    expect((await import("@/lib/arquivos/servidor")).CACHE_ARQUIVO_FIXO_SEGUNDOS).toBe(CACHE_ARQUIVO_FIXO_SEGUNDOS);
 
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Clima Total (fictícia)", cnpj: "12.345.678/0001-90", email: "contato@clima.test" },
@@ -199,6 +204,10 @@ describe.skipIf(!URL_PG)("ARQUIVOS FORA DO BANCO — fotos do chat (PostgreSQL r
         expect(r.headers.get("Content-Type")).toBe("image/jpeg");
         expect(r.headers.get("X-Content-Type-Options")).toBe("nosniff");
       }
+      // Escritório: a foto de uma mensagem nunca muda, o navegador guarda (ampliar de novo não relê o banco)
+      comoAdmin();
+      const r = await chamar("conversas/fotos/[fotoId]", { fotoId: id });
+      expect(r.headers.get("Cache-Control"), cid).toBe(`private, max-age=${CACHE_ARQUIVO_FIXO_SEGUNDOS}, immutable`);
     }
   });
 
@@ -260,7 +269,11 @@ describe.skipIf(!URL_PG)("ARQUIVOS FORA DO BANCO — fotos do chat (PostgreSQL r
     const escritorio: [string, Record<string, string>][] = [["conversas/[osId]", { osId: "os1" }], ["conversas/pessoas/[usuarioId]", { usuarioId: "uT" }], ["ordens/[id]/comentarios", { id: "os1" }]];
     for (const [rota, params] of escritorio) {
       comoAdmin();
+      consultas.length = 0;
       const r = await chamar(rota, params);
+      // A lista do escritório não lê a miniatura base64 do banco (só o id; a imagem vem da rota, com cache)
+      expect(consultas.length, rota).toBeGreaterThan(0);
+      expect(consultas.filter((q) => q.includes('"miniatura"')), rota).toEqual([]);
       expect(r.status, rota).toBe(200);
       const corpo = texto(r.bytes);
       expect(corpo, rota).not.toContain("data:image");

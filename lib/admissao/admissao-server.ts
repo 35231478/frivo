@@ -429,7 +429,7 @@ export async function invalidarConvite(
   const a = await daEmpresa(ator.empresaId, admissaoId);
   const situacao = a.situacao as SituacaoAdmissao;
   if (!podeIr(situacao, "EXPIRADA")) {
-    throw new ErroAdmissao(`Esta admissão está em "${ROTULO_SITUACAO[situacao]}": não há link para invalidar.`, 409);
+    throw new ErroAdmissao(`Esta admissão está em "${ROTULO_SITUACAO[situacao]}": não há link para desativar.`, 409);
   }
   const atualizada = await prisma.admissao.update({
     where: { id: a.id }, data: { situacao: "EXPIRADA", expiraEm: agora }, select: SELECT_RH,
@@ -1086,9 +1086,4 @@ export async function avisarRh(admissaoId: string, origem: string): Promise<{ ok
   const html = `<p>A admissão de <strong>${a.colaborador.nome}</strong> foi concluída e o contrato foi assinado${quando ? ` em ${quando}` : ""}.</p>`
     + `<p>A ficha e os documentos estão prontos em <a href="${origem}/admissoes">Admissões</a>.</p>`;
   return enviarEmailInterno(a.empresaId, para, `Admissão assinada: ${a.colaborador.nome}`, html);
-}
-
-/** As orientações finais da empresa (a última tela do colaborador). */
-export async function orientacoesDaEmpresa(empresaId: string): Promise<string> {
-  return (await configDaEmpresa(empresaId)).orientacoes;
 }

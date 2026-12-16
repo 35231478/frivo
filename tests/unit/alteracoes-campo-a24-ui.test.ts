@@ -18,10 +18,10 @@ import { escolherNaBusca } from "../util/busca-select";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), qs: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: nav.replace, back: () => {} }),
-  usePathname: () => "/equipamentos/conferir", useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/equipamentos/conferir", useSearchParams: () => new URLSearchParams(nav.qs),
 }));
 const avisos = vi.hoisted(() => ({ toast: vi.fn(), confirmar: vi.fn(async () => true) }));
 vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<object>()), toast: avisos.toast, confirmar: avisos.confirmar }));
@@ -40,7 +40,7 @@ beforeAll(async () => {
   ]) await m();
 }, 120_000);
 beforeEach(() => {
-  chamadas.length = 0; nav.refresh.mockClear(); nav.replace.mockClear(); avisos.toast.mockClear(); avisos.confirmar.mockClear(); avisos.confirmar.mockImplementation(async () => true);
+  chamadas.length = 0; nav.qs = ""; nav.refresh.mockClear(); nav.replace.mockClear(); avisos.toast.mockClear(); avisos.confirmar.mockClear(); avisos.confirmar.mockImplementation(async () => true);
   respostas = {};
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const metodo = String(init.method ?? "GET");
@@ -56,6 +56,13 @@ afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGloba
 const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
 const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as T | null;
 const $$ = (sel: string) => [...document.querySelectorAll(sel)] as HTMLElement[];
+/** O texto do ⓘ do título (abre no foco, como no teclado) */
+async function textoDaDica() {
+  const b = document.querySelector("[data-cabecalho-lista] [data-modo-correcao] button") as HTMLElement;
+  await act(async () => { b.focus(); });
+  await esperar();
+  return (document.body.textContent ?? "").replace(/\s+/g, " ");
+}
 const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 async function montar(el: ReturnType<typeof createElement>) {
@@ -98,6 +105,9 @@ describe("Equipamentos › Conferir cadastro › Alterados em campo", () => {
     expect(txt(linha)).toContain("Corrigido em campo");
     expect(txt(linha)).not.toContain("No cadastro agora");
     expect($("[data-modo-correcao]")!.getAttribute("data-modo-correcao")).toBe("CONFERENCIA");
+    // o modo da empresa fica no ⓘ do título; o atalho para a configuração, no Mais ações
+    expect(await textoDaDica()).toContain("a correção vale na hora");
+    await clicar($("[data-mais-acoes]"));
     expect($("a[href='/equipes/app-colaborador']")).not.toBeNull();
     expect($$("[data-acao-alteracao]").map((b) => txt(b))).toEqual(["Manter", "Voltar ao anterior"]);
   });
@@ -143,7 +153,7 @@ describe("Equipamentos › Conferir cadastro › Alterados em campo", () => {
     expect(txt($("[data-alteracao=s2]"))).toContain("Lido da etiqueta");
     expect(txt($("[data-alteracao=s2] [data-antes]"))).toBe("vazio");
     expect(txt($("[data-alteracao=s3]"))).toContain("No cadastro agora: S9");
-    expect(txt($("[data-modo-correcao]"))).toContain("só sugere");
+    expect(await textoDaDica()).toContain("só sugere");
   });
 
   it("já conferida (Todas): mostra quem decidiu e não tem botões; sem Editar, nenhuma alteração tem botão", async () => {
@@ -153,7 +163,27 @@ describe("Equipamentos › Conferir cadastro › Alterados em campo", () => {
     act(() => root.unmount()); caixa.remove();
     await conferir({ podeEditar: false, podeConfigurar: false });
     expect($("[data-acao-alteracao]")).toBeNull();
+    expect($("[data-mais-acoes]")).toBeNull();
     expect($("a[href='/equipes/app-colaborador']")).toBeNull();
+  });
+
+  it("o alto é o cabeçalho padrão: título, total e Filtros; as já conferidas e o equipamento viram etiquetas", async () => {
+    await conferir({ alteracoes: [alt("a1"), alt("a2")] });
+    expect(txt($("[data-cabecalho-lista] h1"))).toBe("Conferir cadastro");
+    expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("2");
+    expect($("[data-etiqueta-filtro]")).toBeNull();
+    await clicar($("[data-abrir-filtros]"));
+    await clicar($("[data-ver-todas]"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/equipamentos/conferir?ver=todas", { scroll: false });
+    act(() => root.unmount()); caixa.remove();
+
+    nav.qs = "ver=todas&equipamentoId=eq1";
+    await conferir({ todas: true, equipamentoId: "eq1" });
+    expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Com as já conferidas", "Equipamento: Split Recepção"]);
+    await clicar($("[data-tirar-etiqueta='equipamentoId']"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/equipamentos/conferir?ver=todas", { scroll: false });
+    await clicar($("[data-tirar-etiqueta='ver']"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/equipamentos/conferir?equipamentoId=eq1", { scroll: false });
   });
 
   it("vazio: 'Nada a conferir'", async () => {
@@ -189,9 +219,11 @@ describe("Equipamentos › Conferir cadastro › Mesmo modelo com tipos diferent
 
 describe("Ficha do equipamento: unidade externa", () => {
   const EXTERNA_VAZIA = { marca: null, modelo: null, numeroSerie: null, local: null };
-  async function ficha(p: Record<string, unknown>) {
+  async function ficha(p: Record<string, unknown>, role = "ADMIN") {
     const { UnidadeExternaLigacao } = await import("@/components/equipamentos/unidade-externa-ligacao");
-    await montar(createElement(UnidadeExternaLigacao, { equipamentoId: "evap", externo: false, interno: true, ligadaA: null, internas: [], externa: EXTERNA_VAZIA, unidadeId: "un1", podeEditar: true, ...p } as any));
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const permissoes = { equipamentos: { visualizar: true, editar: true } };
+    await montar(createElement(PermissoesProvider, { role, permissoes, children: createElement(UnidadeExternaLigacao, { equipamentoId: "evap", externo: false, interno: true, ligadaA: null, internas: [], externa: EXTERNA_VAZIA, unidadeId: "un1", podeEditar: true, ...p } as any) } as any));
   }
 
   it("unidade interna sem nada: 'Sem condensadora ligada' e Ligar unidade externa, que escolhe e grava", async () => {
@@ -221,7 +253,15 @@ describe("Ficha do equipamento: unidade externa", () => {
     await clicar($("[data-trocar-externa]"));
     expect(txt($("[data-escolher-ligacao]"))).toContain("Trocar a unidade externa");
     expect(txt($("[data-sem-opcoes]"))).toContain("Nenhuma condensadora cadastrada neste cliente.");
-    expect($("[data-sem-opcoes] a[href='/equipamentos/novo?unidadeId=un1']")).not.toBeNull();
+    expect($("[data-cadastrar-condensadora]")?.getAttribute("href")).toBe("/equipamentos/novo?unidadeId=un1&de=%2Fequipamentos%2Fevap");
+  });
+
+  it("sem Equipamentos › Criar, a lista vazia não oferece Cadastrar condensadora", async () => {
+    respostas["GET /api/equipamentos/evap/ligacao"] = { status: 200, corpo: { externo: false, opcoes: [] } };
+    await ficha({ ligadaA: { id: "cond1", rotulo: "Condensadora LG" } }, "TECNICO");
+    await clicar($("[data-trocar-externa]"));
+    expect(txt($("[data-sem-opcoes]"))).toContain("Nenhuma condensadora cadastrada neste cliente.");
+    expect($("[data-cadastrar-condensadora]")).toBeNull();
   });
 
   it("condensadora: Evaporadoras ligadas, Ligar evaporadora e Desligar em cada uma", async () => {

@@ -10,7 +10,7 @@ import { BotaoCamera } from "@/components/tecnico/camera-sequencia";
 import { FotosDoEquipamento } from "@/components/tecnico/fotos-equipamento";
 import { ROTULO_SITUACAO, SITUACOES_EQUIPAMENTO, situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import {
-  MAX_NECESSIDADE, MSG_NORMAL_COM_ATENCAO, avisoNormalComAtencao, dadosDaSituacao, decidirSituacao, ehFotoProblema, pedeDescricao, proximaSituacao,
+  MAX_NECESSIDADE, MSG_NORMAL_COM_ATENCAO, avisoNormalComAtencao, caixasDeTexto, dadosDaSituacao, decidirSituacao, ehFotoProblema, pedeDescricao, proximaSituacao,
   situacaoNaTela, valorSituacao, type DadosSituacao, type RegrasSituacao, type ValorSituacao,
 } from "@/lib/tecnico/situacao-equipamento";
 import type { EquipamentoTela, FotoTela } from "@/lib/tecnico/offline/tipos";
@@ -53,9 +53,12 @@ export interface CaixaProblema {
  * Item 9 (A22+A33): a empresa decide se é obrigatória (padrão: conta no "Faltam N"), opcional ou desligada. Em Atenção
  * ou Parado abre "O que está acontecendo" (texto, ditado ou áudio; obrigatório) com a "Foto do problema"; em Normal a
  * caixa some. Normal com item em Atenção no checklist: uma linha discreta embaixo da barra.
+ * P-10: é a ÚNICA caixa de texto em Atenção/Parado (lib/tecnico/situacao-equipamento › caixasDeTexto); com a observação
+ * já escrita e o "O que está acontecendo" vazio, ela mostra a observação e grava nela (`aoObservar`).
  */
-export function SituacaoDoEquipamento({ e, so, aoMudar, onde, regras, problema }: {
+export function SituacaoDoEquipamento({ e, so, aoMudar, aoObservar, onde, regras, problema }: {
   e: EquipamentoTela; so: boolean; aoMudar: (m: Mudanca) => Promise<unknown>;
+  /** P-10: grava a observação do equipamento (a caixa única quando ela mostra a observação já escrita) */ aoObservar: (texto: string) => unknown;
   /** Em qual aba está (a vistoria mostra nas duas) */ onde: "checklist" | "fotos";
   /** Como a empresa usa a Situação (o retrato traz; ausente = retrato antigo: opcional e nada obrigatório, como antes) */ regras?: RegrasSituacao;
   /** A caixa do problema (ausente = sem áudio e sem foto: só o texto) */ problema?: CaixaProblema;
@@ -63,9 +66,12 @@ export function SituacaoDoEquipamento({ e, so, aoMudar, onde, regras, problema }
   const t = situacaoNaTela(e);
   if (regras?.situacao === "DESLIGADA") return null;
   const obrigatoria = regras?.situacao === "OBRIGATORIA";
-  const descricao = e.necessidade ?? "";
-  // A caixa abre em Atenção/Parado. O que já estava gravado sem situação (ou só leitura) continua à vista, como antes
-  const caixa = pedeDescricao(t.escolhida) || (!t.escolhida && !!descricao.trim()) || (so && !!descricao.trim());
+  // A caixa abre em Atenção/Parado. O que já estava gravado sem situação (ou só leitura) continua à vista, como antes.
+  // P-10: a coluna que ela mostra e grava (a observação já escrita, ou o "O que está acontecendo")
+  const campo = caixasDeTexto(e, so, regras).oQueAcontece;
+  const caixa = campo !== null;
+  const naObservacao = campo === "observacao";
+  const descricao = (naObservacao ? e.observacao : e.necessidade) ?? "";
   const fotos = e.fotos.filter(ehFotoProblema);
   return (
     <section className="space-y-2" data-secao="situacao" data-situacao-equip={onde}>
@@ -90,10 +96,11 @@ export function SituacaoDoEquipamento({ e, so, aoMudar, onde, regras, problema }
       {/* Normal com Atenção no checklist: só uma linha, sem faixa (não trava nada) */}
       {avisoNormalComAtencao(e) && <p className="text-xs font-semibold text-atencao-texto" role="status" data-aviso-normal-atencao>{MSG_NORMAL_COM_ATENCAO}</p>}
       {caixa && (
-        <div className="space-y-2" data-o-que-acontece>
-          <ObservacaoVoz rotulo="O que está acontecendo" obrigatoria={!!regras && pedeDescricao(situacaoValida(e.situacao))} crescer linhas={2} maxLength={MAX_NECESSIDADE}
+        <div className="space-y-2" data-o-que-acontece={campo}>
+          <ObservacaoVoz key={campo} rotulo="O que está acontecendo" obrigatoria={!!regras && pedeDescricao(situacaoValida(e.situacao))} crescer linhas={2}
+            maxLength={naObservacao ? undefined : MAX_NECESSIDADE}
             valor={descricao} desabilitado={so} placeholder="Ex.: compressor não parte"
-            onSalvar={(texto) => void aoMudar({ necessidade: texto.slice(0, MAX_NECESSIDADE) })}
+            onSalvar={(texto) => (naObservacao ? void aoObservar(texto) : void aoMudar({ necessidade: texto.slice(0, MAX_NECESSIDADE) }))}
             audio={problema?.audio ?? null} onAudio={problema && !so ? problema.onAudio : undefined} />
           {problema && (fotos.length > 0 || !so) && (
             <div className="flex flex-wrap items-center gap-2" data-fotos-problema>

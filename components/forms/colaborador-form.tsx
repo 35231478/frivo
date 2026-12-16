@@ -35,6 +35,7 @@ import type { AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { toast } from "@/components/ui/avisos";
+import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import {
   X, Plus, Upload, Trash2, CalendarClock, User, Briefcase, ListChecks, FileText, Wallet, KeyRound, UserPlus,
 } from "lucide-react";
@@ -43,6 +44,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { JornadaDoColaborador } from "@/components/colaborador/jornada-faixas";
 import { faixasDoColaborador, jornadaValida, problemasDaJornada, type FaixaJornada } from "@/lib/colaborador/jornada";
 import { DICA_CAMPO, DICA_RT, MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, funcaoDaFicha, gravarFuncao } from "@/lib/colaborador/funcao";
+import { ehWhatsappInicial, numerosAntigos, telefonesParaGravar } from "@/lib/colaborador/telefone";
 
 const ESPECIALIDADES_SUGERIDAS = [
   "Split", "VRF", "Chiller", "Câmara Fria",
@@ -77,6 +79,7 @@ type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
  */
 export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha = false, podeAcesso = false, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [] }: ColaboradorFormProps & { somenteLeitura?: boolean; podeFolha?: boolean; podeAcesso?: boolean; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
   const router = useRouter();
+  const painel = usePainelSobreLista();
   const isEditing = !!initialData;
   // "Inativo" no status = inativar (exige "Equipes › Excluir", como o botão; o servidor confere de novo)
   const podeInativarColab = usePermissoes().pode("equipes", "excluir");
@@ -112,6 +115,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   // Leva J: "Usa o app de campo" + "Responsável técnico (ART/PMOC)" no lugar de "Tipo" + "Tipo de equipe" (lib/colaborador/funcao)
   const [campo, setCampo] = useState<boolean>(() => funcaoDaFicha(initialData ?? {}).campo);
   const [rt, setRt] = useState<boolean>(() => funcaoDaFicha(initialData ?? {}).rt);
+  // COL-13: um telefone só e a chave "É WhatsApp" (lib/colaborador/telefone)
+  const [telefoneWhatsapp, setTelefoneWhatsapp] = useState<boolean>(() => ehWhatsappInicial(initialData));
   // Veículo "padrão" (opcional): puxado automaticamente na OS quando ele executa sozinho
   const [veiculoId, setVeiculoId] = useState<string>(initialData?.veiculoId ?? "");
   const [veiculos, setVeiculos] = useState<VeiculoResumo[]>([]);
@@ -155,7 +160,6 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
           nome: initialData.nome, cpf: initialData.cpf, rg: initialData.rg ?? "",
           dataNascimento: dataIso(initialData.dataNascimento),
           email: initialData.email ?? "", telefone: initialData.telefone,
-          celular: initialData.celular ?? "", whatsapp: initialData.whatsapp ?? "",
           endereco: initialData.endereco ?? "", numero: initialData.numero ?? "",
           complemento: initialData.complemento ?? "", bairro: initialData.bairro ?? "",
           cidade: initialData.cidade ?? "", estado: initialData.estado ?? "", cep: initialData.cep ?? "",
@@ -172,6 +176,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   const inativandoPeloStatus = isEditing && watch("statusColaborador") === "INATIVO" && initialData?.ativo !== false && initialData?.statusColaborador !== "INATIVO";
 
   const jornadaOk = escala !== null || jornadaValida(faixas);
+  // COL-13: celular ou WhatsApp antigos, diferentes do telefone, ficam guardados e aparecem abaixo da chave
+  const antigos = numerosAntigos(watch("telefone"), initialData, telefoneWhatsapp);
   // ERRO NO CAMPO: os erros do zod + os da tela/servidor no mesmo lugar; o 1º erro abre a aba e recebe o foco
   const erros = useErrosDoFormulario({ rhf: errors, abaDoCampo: CAMPO_ABA, abrirAba: (a) => setAba(a as Aba) });
   // A jornada voltou a fechar: o erro dela some (as faixas já mostram o problema de cada uma)
@@ -179,6 +185,10 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   // Desmarcou "Responsável técnico": o CREA deixa de ser exigido
   useEffect(() => { if (!rt) erros.limpar("crea"); }, [rt, erros]);
   const tiposOsVisiveis = tiposOs.filter((t) => t.ativo !== false || competenciaIds.includes(t.id));
+  // "Filtrar habilidades" (como no Field): pelo nome, sem acento e sem caixa
+  const [filtroHab, setFiltroHab] = useState("");
+  const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const tiposFiltrados = filtroHab.trim() ? tiposOsVisiveis.filter((t) => semAcento(t.nome).includes(semAcento(filtroHab.trim()))) : tiposOsVisiveis;
   function toggleCompetencia(id: string) {
     setCompetenciaIds((p) => (p.includes(id) ? p.filter((c) => c !== id) : [...p, id]));
   }
@@ -215,13 +225,16 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
     // RT sem CREA: a rota recusa (MSG_RT_SEM_CREA); a ficha avisa antes, no próprio campo
     if (rt && !(data.crea ?? "").trim()) daTela.crea = MSG_RT_SEM_CREA;
     if (!erros.validar(daTela)) return;
+    // COL-13: o celular nunca vai (a rota mantém o do banco); o WhatsApp sai da chave
+    const { celular: _celular, whatsapp: _whatsapp, ...dados } = data;
     try {
       const url = isEditing ? `/api/tecnicos/${initialData.id}` : "/api/tecnicos";
       const res = await fetch(url, {
         method: isEditing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...data,
+          ...dados,
+          ...telefonesParaGravar(data.telefone, telefoneWhatsapp, initialData),
           avatar: avatar ?? "",
           perfilAcessoId: perfilAcessoId || null,
           veiculoId: veiculoId || null,
@@ -239,7 +252,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
       // QA-48: voltava para a lista calado
       toast(isEditing ? "Colaborador salvo." : "Colaborador cadastrado.");
       for (const aviso of Array.isArray(salvo?.avisos) ? salvo.avisos : []) toast(String(aviso), "info");
-      router.push("/colaboradores");
+      // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
+      if (painel) painel.fechar(); else router.push("/colaboradores");
       router.refresh();
     } catch {
       erros.definirGeral("Erro de conexão. Tente novamente.");
@@ -257,7 +271,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   const ABAS: { id: Aba; label: string; curto: string; icone: any; badge?: number }[] = [
     { id: "pessoais", label: "Dados pessoais", curto: "Pessoais", icone: User },
     { id: "profissionais", label: "Dados profissionais", curto: "Profissionais", icone: Briefcase },
-    { id: "competencias", label: "Competências", curto: "Competências", icone: ListChecks, badge: competenciaIds.length },
+    // Como no Field: Habilidades (os tipos de OS que ele atende)
+    { id: "competencias", label: "Habilidades", curto: "Habilidades", icone: ListChecks, badge: competenciaIds.length },
     { id: "documentos", label: "Documentos", curto: "Documentos", icone: FileText, badge: documentos.length + docsPendentes },
     ...(podeAdmissao ? [{ id: "admissao" as const, label: "Admissão", curto: "Admissão", icone: UserPlus }] : []),
     ...(podeAcesso ? [{ id: "acesso" as const, label: "Acesso ao app", curto: "Acesso", icone: KeyRound }] : []),
@@ -358,14 +373,16 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
               </FormGrid>
               <FormGrid cols={3}>
                 <FormField label="Telefone" required name="telefone" formato="telefone">
-                  <Input {...register("telefone")} placeholder="(00) 0000-0000" inputMode="tel" />
+                  <Input {...register("telefone")} placeholder="(00) 00000-0000" inputMode="tel" />
                 </FormField>
-                <FormField label="Celular" name="celular" formato="celular">
-                  <Input {...register("celular")} placeholder="(00) 00000-0000" inputMode="tel" />
-                </FormField>
-                <FormField label="WhatsApp" name="whatsapp" formato="telefone">
-                  <Input {...register("whatsapp")} placeholder="(00) 00000-0000" />
-                </FormField>
+                <div className="sm:col-span-2 flex flex-col justify-end gap-1 pb-1" data-telefone-whatsapp>
+                  <div className="sm:max-w-[14rem]"><ToggleSwitch checked={telefoneWhatsapp} onChange={setTelefoneWhatsapp} label="É WhatsApp" disabled={somenteLeitura} /></div>
+                  {antigos.length > 0 && (
+                    <p className="text-xs text-ink-muted" data-numeros-antigos>
+                      Também guardado no cadastro: {antigos.map((n) => `${n.rotulo} ${n.valor}`).join(" · ")}
+                    </p>
+                  )}
+                </div>
               </FormGrid>
             </FormSection>
 
@@ -381,7 +398,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
               </FormGrid>
               <FormGrid cols={3}>
                 <FormField label="Número" name="numero"><Input {...register("numero")} /></FormField>
-                <FormField label="Complemento"><Input {...register("complemento")} /></FormField>
+                <FormField label="Complemento"><Input caixa="endereco" {...register("complemento")} /></FormField>
                 <FormField label="Bairro"><Input {...register("bairro")} caixa="endereco" /></FormField>
               </FormGrid>
               <FormGrid>
@@ -458,14 +475,29 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
 
           {/* ABA 3 — Competências */}
           <div className={cn("space-y-8", aba !== "competencias" && "hidden")} data-aba-painel="competencias">
-            <FormSection title="Competências para execução" dica="Tipos de OS que este colaborador executa. Só eles são sugeridos ao criar a OS.">
+            <FormSection title="Habilidades" dica="Tipos de OS que este colaborador executa. Só eles são sugeridos ao criar a OS.">
               {!tiposCarregados ? (
                 <p className="text-sm text-ink-subtle" data-competencias-carregando>Carregando…</p>
               ) : tiposOsVisiveis.length === 0 ? (
                 <p className="text-sm text-ink-subtle" data-competencias-vazio>Nenhum tipo de OS. Cadastre em Configurações › Tipos de OS.</p>
               ) : (
+                <>
+                {/* Como no Field: filtrar as habilidades e tirar todas de uma vez */}
+                <div className="flex flex-wrap items-center gap-2 mb-3" data-habilidades-topo>
+                  <Input value={filtroHab} onChange={(e) => setFiltroHab(e.target.value)} placeholder="Filtrar habilidades"
+                    onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+                    aria-label="Filtrar habilidades" className="flex-1 min-w-[12rem]" data-filtro-habilidades />
+                  <span className="text-xs text-ink-muted" data-habilidades-contagem>
+                    {competenciaIds.length === 1 ? "1 marcada" : `${competenciaIds.length} marcadas`}
+                  </span>
+                  <Button type="button" variant="secondary" onClick={() => setCompetenciaIds([])} disabled={competenciaIds.length === 0}
+                    className="shrink-0" data-tirar-habilidades title="Desmarcar todos os tipos de OS (vale ao salvar)">
+                    <X className="w-4 h-4" aria-hidden /> Desmarcar todas
+                  </Button>
+                </div>
+                {tiposFiltrados.length === 0 && <p className="text-sm text-ink-subtle" data-habilidades-sem-resultado>Nenhum tipo de OS com &quot;{filtroHab.trim()}&quot;.</p>}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-competencias>
-                  {tiposOsVisiveis.map((t) => {
+                  {tiposFiltrados.map((t) => {
                     const sel = competenciaIds.includes(t.id);
                     return (
                       <label key={t.id} data-competencia={t.id} className={cn(
@@ -481,6 +513,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
                     );
                   })}
                 </div>
+                </>
               )}
             </FormSection>
 
@@ -581,11 +614,12 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
         )}
       </div>
 
-      {aba === "folha" || aba === "acesso" || aba === "documentos" ? null : somenteLeitura ? (
+      {/* As abas que salvam sozinhas (API própria) não têm o Cancelar / Salvar do cadastro */}
+      {aba === "folha" || aba === "acesso" || aba === "documentos" || aba === "admissao" ? null : somenteLeitura ? (
         <p data-somente-leitura className="text-right text-xs text-ink-muted pt-1">Somente leitura: requer a permissão Equipes › gerenciar.</p>
       ) : (
         <div className="flex items-center justify-end gap-3 pt-1">
-          <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
+          <Button type="button" variant="secondary" onClick={() => (painel ? painel.fechar() : router.back())}>Cancelar</Button>
           <Button type="submit" loading={isSubmitting}>
             {isEditing ? "Salvar alterações" : "Cadastrar colaborador"}
           </Button>

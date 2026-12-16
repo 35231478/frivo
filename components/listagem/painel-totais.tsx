@@ -21,6 +21,15 @@ function usarEstadoAberto(abertoInicial: boolean, lembrarComo?: string) {
   return [aberto, alternar] as const;
 }
 
+/**
+ * O título da seleção, com o artigo na concordância da unidade: "Total da conta selecionada" (uma, sem o "1"),
+ * "Total das 3 contas selecionadas", "Total do orçamento selecionado", "Total dos 2 orçamentos selecionados".
+ */
+export function tituloSelecao(n: number, unidade: [string, string], feminino: boolean): string {
+  const o = feminino ? "a" : "o";
+  return n === 1 ? `Total d${o} ${unidade[0]} selecionad${o}` : `Total d${o}s ${n} ${unidade[1]} selecionad${o}s`;
+}
+
 export interface LinhaTotal {
   chave: string;
   rotulo: string;
@@ -34,16 +43,20 @@ export interface LinhaTotal {
 /**
  * Painel de totais no rodapé da lista (padrão do Conta Azul): abre/fecha pela setinha e mostra
  *  - sem seleção: os totais do PERÍODO (a mesma quebra dos cards de cima), com o total em destaque;
- *  - com linhas marcadas: "Total dos N selecionados" e a mesma quebra, só do que está marcado —
- *    recalculado a cada marca/desmarca (o cálculo é da tela: lib/listagem/totais-selecao).
+ *  - com linhas marcadas: "Total das 3 contas selecionadas" / "Total do orçamento selecionado" e a mesma quebra,
+ *    só do que está marcado — recalculado a cada marca/desmarca (o cálculo é da tela: lib/listagem/totais-selecao).
+ *    O artigo concorda com a unidade (`tituloSelecao`).
  * Responsivo: título e destaque empilham no celular; as linhas da quebra ficam em 2 colunas.
  */
-export function PainelTotais({ periodo, selecao, unidade, abertoInicial = true, lembrarComo, className, extra }: {
+export function PainelTotais({ periodo, selecao, unidade, feminino, abertoInicial = true, lembrarComo, className, extra }: {
   periodo: { rotulo: string; subtitulo?: string; total: LinhaTotal; linhas: LinhaTotal[] };
   /** Null/0 = sem seleção (mostra o período). `naPagina` < `n` quando parte da seleção não está nesta página */
   selecao?: { n: number; naPagina?: number; total: LinhaTotal; linhas: LinhaTotal[] } | null;
-  /** ["cobrança", "cobranças"] para as quantidades */
+  /** ["conta", "contas"] para as quantidades e o título da seleção */
   unidade: [string, string];
+  /** O gênero da unidade, para o artigo do título ("das"/"dos"). Sem isso, vale o fim da palavra: "conta" e "nota"
+   *  são femininas, "orçamento" é masculino. Informe quando a palavra engana ("OS", "ordem de serviço") */
+  feminino?: boolean;
   abertoInicial?: boolean;
   /** Se informado, lembra o estado recolhido/aberto por tela (localStorage) */
   lembrarComo?: string;
@@ -57,16 +70,17 @@ export function PainelTotais({ periodo, selecao, unidade, abertoInicial = true, 
   const linhas = comSelecao ? selecao!.linhas : periodo.linhas;
   const n = selecao?.n ?? 0;
   const naPagina = selecao?.naPagina ?? n;
-  const tituloSelecao = `Total dos ${n} ${n === 1 ? unidade[0].replace(/^\w/, (c) => c.toLowerCase()) : unidade[1]} selecionad${unidade[0].endsWith("a") ? (n === 1 ? "a" : "as") : (n === 1 ? "o" : "os")}`;
+  const fem = feminino ?? unidade[0].endsWith("a");
+  const titulo = tituloSelecao(n, unidade, fem);
   const qtd = (q?: number) => (q == null ? null : `${q} ${q === 1 ? unidade[0] : unidade[1]}`);
   return (
     <section className={cn("border-t border-surface-border bg-surface-alt/40", className)} data-painel-totais data-modo={comSelecao ? "selecao" : "periodo"} aria-label="Totais">
       <div className="flex items-start justify-between gap-3 px-3 py-2">
         <div className="min-w-0">
-          <h3 className="text-[13px] font-semibold text-ink" data-painel-titulo>{comSelecao ? tituloSelecao : "Totais do período"}</h3>
+          <h3 className="text-[13px] font-semibold text-ink" data-painel-titulo>{comSelecao ? titulo : "Totais do período"}</h3>
           <p className="text-[11px] text-ink-muted" data-painel-subtitulo>
             {comSelecao
-              ? (naPagina < n ? `${naPagina} nesta página: a soma é só delas` : "Só do que está marcado")
+              ? (naPagina < n ? `${naPagina} nesta página: a soma é só ${fem ? "delas" : "deles"}` : "Só do que está marcado")
               : (periodo.subtitulo ?? periodo.rotulo)}
           </p>
           {extra}

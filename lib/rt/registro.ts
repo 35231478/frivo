@@ -1,0 +1,73 @@
+/**
+ * Responsáveis técnicos da empresa: o registro profissional (conselho + número) e o rótulo. Puro: a lista em
+ * Configurações › Dados da empresa, os seletores (orçamento, contrato, PMOC, ART) e os documentos.
+ *
+ * O registro mora na coluna `crea` do colaborador, com o conselho na frente ("CREA SP-506", "CFT 123"). O antigo, só
+ * com o número ("5012345-D/SP"), continua valendo como CREA: nada gravado precisa mudar.
+ */
+
+/** Remover da lista o principal: o servidor recusa (a empresa não fica sem o responsável dos documentos novos) */
+export const MSG_RT_PRINCIPAL_SAIR = "Este é o responsável técnico principal. Marque outro como principal antes de removê-lo da lista.";
+
+/** Os conselhos que a lista oferece (o primeiro é o de quem não escolheu) */
+export const CONSELHOS = ["CREA", "CFT", "CRT", "CAU"] as const;
+export type Conselho = (typeof CONSELHOS)[number];
+export const CONSELHO_PADRAO: Conselho = "CREA";
+
+const RE_CONSELHO = new RegExp(`^(${CONSELHOS.join("|")})(?=$|[\\s\\-:/])`, "i");
+const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
+
+/** "CREA SP-506" → { CREA, "SP-506" }; "CREA-GO 123" → { CREA, "-GO 123" }; "5012345-D/SP" → { null, "5012345-D/SP" } */
+export function separarRegistro(crea: string | null | undefined): { conselho: Conselho | null; numero: string } {
+  const c = limpo(crea);
+  if (!c) return { conselho: null, numero: "" };
+  const m = c.match(RE_CONSELHO);
+  if (!m) return { conselho: null, numero: c };
+  return { conselho: m[1].toUpperCase() as Conselho, numero: c.slice(m[1].length).replace(/^[\s:]+/, "") };
+}
+
+/** O que grava na coluna `crea`: o conselho e o número ("CREA SP-506"; o número que começa com hífen cola: "CREA-GO 123") */
+export function comporRegistro(conselho: string | null | undefined, numero: string | null | undefined): string | null {
+  const n = (numero ?? "").trim();
+  if (!n) return null;
+  // Quem digitou o conselho também no número não fica com ele repetido
+  if (RE_CONSELHO.test(n)) return n;
+  const c = (conselho ?? "").trim().toUpperCase() || CONSELHO_PADRAO;
+  return n.startsWith("-") ? `${c}${n}` : `${c} ${n}`;
+}
+
+/** O registro como sai no documento: "SP-506" → "CREA SP-506"; "CREA-GO 123", "CFT 123", "CAU A123" ficam como estão */
+export function registroRt(crea: string | null | undefined): string | null {
+  const c = limpo(crea);
+  if (!c) return null;
+  return RE_CONSELHO.test(c) ? c : `${CONSELHO_PADRAO} ${c}`;
+}
+
+/** Um responsável técnico da lista da empresa (Configurações › Dados da empresa e os seletores dos documentos) */
+export interface ResponsavelTecnicoItem {
+  id: string; nome: string; crea: string | null; formacao: string | null; ativo: boolean; principal: boolean;
+}
+
+export interface RtRotulo { nome: string; crea?: string | null; formacao?: string | null; ativo?: boolean }
+
+/** Nome e formação: "Paula Rezende, Engenheira mecânica" (sem formação, só o nome) */
+export function nomeComFormacao(t: { nome: string; formacao?: string | null }): string {
+  const f = limpo(t.formacao);
+  return f ? `${t.nome}, ${f}` : t.nome;
+}
+
+/** O rótulo do responsável técnico num seletor: "Paula Rezende, Engenheira mecânica — CREA SP-506 (inativo)" */
+export function rotuloRt(t: RtRotulo): string {
+  const r = registroRt(t.crea);
+  return `${nomeComFormacao(t)}${r ? ` — ${r}` : ""}${t.ativo === false ? " (inativo)" : ""}`;
+}
+
+/** A ordem da lista: o principal primeiro, depois por nome */
+export function ordenarRts<T extends { nome: string; principal?: boolean }>(l: readonly T[]): T[] {
+  return [...l].sort((a, b) => Number(!!b.principal) - Number(!!a.principal) || a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+/** O id que um documento NOVO já traz: o principal da empresa, se ainda está na lista; senão nenhum */
+export function rtPadrao(l: readonly { id: string; principal?: boolean; ativo?: boolean }[]): string | null {
+  return l.find((t) => t.principal && t.ativo !== false)?.id ?? null;
+}

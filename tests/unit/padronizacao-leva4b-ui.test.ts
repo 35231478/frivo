@@ -95,7 +95,7 @@ beforeAll(async () => {
   for (const m of [
     () => import("@/components/providers/permissoes-provider"), () => import("@/components/veiculos/checklists-preenchidos"), () => import("@/components/veiculos/checklist-tela"),
     () => import("@/components/forms/configuracoes-client"), () => import("@/components/config/telas/formularios"), () => import("@/components/config/checklist-templates-client"),
-    () => import("@/app/(dashboard)/veiculos/veiculos-lista-client"), () => import("@/app/(dashboard)/colaboradores/colaboradores-lista-client"), () => import("@/components/equipes/equipes-view"),
+    () => import("@/app/(dashboard)/veiculos/veiculos-lista-client"), () => import("@/app/(dashboard)/colaboradores/colaboradores-lista-client"),
     () => import("@/components/forms/equipe-form"), () => import("@/components/forms/veiculo-form"), () => import("@/components/equipes/montador-equipes"),
     () => import("@/components/ui/inativar-registro"), () => import("@/components/acoes-massa/selecao"), () => import("@/components/cadastro-rapido/definicoes"),
   ]) await m();
@@ -471,12 +471,15 @@ describe("tela do checklist de veículo (Preencher | Preenchidos)", () => {
     expect($('[data-item-checklist="i1"] [data-opcao="OK"]')!.getAttribute("aria-pressed")).toBe("true");
     expect(await toasts()).toEqual([]);
 
-    // aceito: quem só preenche NÃO ganha "Ver preenchidos" (não pode ver a lista) — sai por "Voltar para veículos"
+    // aceito: quem só preenche NÃO ganha "Ver preenchidos" (não pode ver a lista) nem "Voltar para veículos" (a lista
+    // de veículos pede Veículos › Visualizar) — sai por "Voltar ao início"
     respostas["POST /api/checklists"] = { status: 201, corpo: { id: "novo", temAlerta: false } };
     await clicar($("[data-enviar-checklist]"));
     expect($("[data-checklist-enviado]")).toBeTruthy();
     expect($("[data-ver-preenchidos]")).toBeNull();
-    expect(botao("Voltar para veículos")).toBeTruthy();
+    expect(botao("Voltar para veículos")).toBeFalsy();
+    await clicar(botao("Voltar ao início"));
+    expect(nav.push).toHaveBeenCalledWith("/");
   });
 
   it("vocabulário: 'modelo de checklist' (nunca 'template') e a instrução da página no ⓘ", () => {
@@ -488,124 +491,8 @@ describe("tela do checklist de veículo (Preencher | Preenchidos)", () => {
   });
 });
 
-/* ═════════ Conserto 2: responsável técnico cadastrado na hora ═════════ */
-describe("Dados da empresa: responsável técnico com cadastro rápido e edição no contexto", () => {
-  const EMPRESA: any = {
-    id: "e1", nome: "Clima Total Ltda", nomeFantasia: "Clima Total", cnpj: "12345678000190", email: "a@b.com", logo: null,
-    telefone: null, celular: null, site: null, endereco: "Av. Paulista", numero: "1000", complemento: null, bairro: null, cidade: "São Paulo",
-    estado: "SP", cep: null, latitude: null, longitude: null, bancoNome: null, bancoAgencia: null, bancoConta: null, bancoTipoConta: null,
-    bancoTitular: null, pixChave: null, inscricaoEstadual: null, inscricaoMunicipal: null, cnaePrincipal: "4322302", responsavelTecnicoId: null,
-  };
-  const RTS = [{ id: "t2", nome: "Eng. Rosa Lima", crea: "5012345-D/SP", ativo: true }, { id: "t5", nome: "Eng. Antigo", crea: "1-D/SP", ativo: false }];
-  const TUDO = montarPermissoes({ configuracoes: ["visualizar", "gerenciar"], equipes: ["visualizar", "gerenciar"] });
-  const SO_CONFIG = montarPermissoes({ configuracoes: ["visualizar", "gerenciar"] });
-  async function abrir(permissoes: Permissoes, tecnicosRt: unknown[] = RTS, responsavelTecnicoId: string | null = null) {
-    const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
-    await montar(createElement(ConfiguracoesClient, { empresa: { ...EMPRESA, responsavelTecnicoId }, config: { issAliquota: 2 } as any, parte: "empresa", tecnicosRt: tecnicosRt as any }), permissoes);
-  }
-  const rt = () => $("[data-rt-padrao]")!;
-  const abrirSeletor = () => clicar($("button", rt()));
-  const opcoes = () => $$(".max-h-60 button", rt()).map(txt);
-
-  it("o seletor lista só os RT ativos (com o CREA), 'Nenhum' é uma escolha, e oferece cadastrar um novo", async () => {
-    await abrir(TUDO);
-    expect(rt().getAttribute("data-rt-padrao")).toBe("");
-    await abrirSeletor();
-    expect(opcoes()).toEqual(["Nenhum (o documento não mostra RT)", "Eng. Rosa Lima — CREA 5012345-D/SP"]);
-    expect(botao("Novo responsável técnico", rt())).toBeTruthy();
-    await clicar($$(".max-h-60 button", rt())[1]);
-    expect(rt().getAttribute("data-rt-padrao")).toBe("t2");
-    // o parágrafo que mandava ir a Equipes › Colaboradores saiu: agora cadastra aqui
-    expect(txt(caixa)).not.toContain("Cadastre em Equipes");
-  });
-
-  it("RT inativo só aparece se já é o escolhido (dá para manter, não para escolher de novo)", async () => {
-    await abrir(TUDO, RTS, "t5");
-    await abrirSeletor();
-    expect(opcoes()).toEqual(["Nenhum (o documento não mostra RT)", "Eng. Rosa Lima — CREA 5012345-D/SP", "Eng. Antigo — CREA 1-D/SP (inativo)"]);
-  });
-
-  it("sem RT nenhum: estado vazio com 'Cadastrar agora'; o cadastro pede nome, CPF, CREA e telefone", async () => {
-    await abrir(TUDO, []);
-    expect(txt(rt())).toContain("Nenhum responsável técnico cadastrado");
-    await clicar(botao("Cadastrar agora", rt()));
-    expect($$("label", dialogo()).map((l) => txt($("span", l)))).toEqual(["Nome completo *", "CPF *", "CREA *", "Telefone *"]);
-  });
-
-  it("cadastrar: cria o colaborador como responsável técnico com o CREA, escolhe-o no seletor e avisa", async () => {
-    respostas["POST /api/tecnicos"] = { status: 201, corpo: { id: "t7", nome: "Eng. Carla Souza", crea: "7001-D/SP", tipo: "RESPONSAVEL_TECNICO" } };
-    await abrir(TUDO);
-    await abrirSeletor();
-    await clicar(botao("Novo responsável técnico", rt()));
-    await digitar(campo("Nome completo"), "Eng. Carla Souza");
-    await digitar(campo("CPF"), "168.995.350-09");
-    await digitar(campo("CREA"), " 7001-D/SP ");
-    await digitar(campo("Telefone"), "(11) 95555-5555");
-    await clicar(botao("SalvarSalvar e selecionar", dialogo()));
-    expect(gravacoes()).toEqual([{ url: "/api/tecnicos", metodo: "POST", corpo: { nome: "Eng. Carla Souza", cpf: "168.995.350-09", telefone: "(11) 95555-5555", tipo: "RESPONSAVEL_TECNICO", crea: "7001-D/SP" } }]);
-    expect(await toasts()).toEqual([["Responsável técnico cadastrado.", "sucesso"]]);
-    expect(rt().getAttribute("data-rt-padrao")).toBe("t7");
-    expect(txt($("button", rt()))).toContain("Eng. Carla Souza — CREA 7001-D/SP");
-  });
-
-  it("cadastro recusado (403) ou CPF incompleto: nada é escolhido e o motivo aparece no próprio cadastro", async () => {
-    respostas["POST /api/tecnicos"] = RECUSA;
-    await abrir(TUDO);
-    await abrirSeletor();
-    await clicar(botao("Novo responsável técnico", rt()));
-    await digitar(campo("Nome completo"), "Eng. Carla Souza");
-    await digitar(campo("CPF"), "168.995");
-    await digitar(campo("CREA"), "7001-D/SP");
-    await digitar(campo("Telefone"), "(11) 95555-5555");
-    await clicar(botao("SalvarSalvar e selecionar", dialogo()));
-    expect(txt(dialogo())).toContain("CPF deve ter 11 dígitos.");
-    expect(gravacoes()).toEqual([]);
-    await digitar(campo("CPF"), "168.995.350-09");
-    await clicar(botao("SalvarSalvar e selecionar", dialogo()));
-    expect(gravacoes()).toHaveLength(1);
-    expect(txt(dialogo())).toContain("Sem permissão para esta ação");
-    expect(rt().getAttribute("data-rt-padrao")).toBe("");
-    expect(await toasts()).toEqual([]);
-  });
-
-  it("sem Equipes › gerenciar: escolhe o RT, mas não cadastra nem edita colaborador por aqui", async () => {
-    await abrir(SO_CONFIG, RTS, "t2");
-    await abrirSeletor();
-    expect(opcoes()).toHaveLength(2);
-    expect(botao("Novo responsável técnico", rt())).toBeNull();
-    expect($('button[aria-label="Editar o responsável técnico selecionado"]')).toBeNull();
-    act(() => root.unmount()); caixa.remove();
-    await abrir(SO_CONFIG, []);
-    expect(txt(rt())).toContain("Nenhum responsável técnico cadastrado");
-    expect(botao("Cadastrar agora", rt())).toBeNull();
-  });
-
-  it("editar no contexto o RT escolhido: manda só o que mudou e o rótulo do seletor acompanha", async () => {
-    respostas["GET /api/tecnicos/t2"] = { status: 200, corpo: { id: "t2", nome: "Eng. Rosa Lima", telefone: "(11) 92222-2222", crea: "5012345-D/SP", cpf: "390.533.447-05" } };
-    respostas["PATCH /api/tecnicos/t2"] = { status: 200, corpo: { id: "t2", nome: "Eng. Rosa Lima", telefone: "(11) 92222-2222", crea: "5012345-D/RJ", ativo: true } };
-    await abrir(TUDO, RTS, "t2");
-    expect($('button[aria-label="Editar o responsável técnico selecionado"]')).toBeTruthy();
-    await clicar($('button[aria-label="Editar o responsável técnico selecionado"]'));
-    expect($$("label", dialogo()).map((l) => txt($("span", l)))).toEqual(["Nome completo *", "Telefone *", "CREA *"]);
-    expect(campo("CREA").value).toBe("5012345-D/SP");
-    await digitar(campo("CREA"), "5012345-D/RJ");
-    await clicar(botao("SalvarSalvar", dialogo()));
-    expect(gravacoes()).toEqual([{ url: "/api/tecnicos/t2", metodo: "PATCH", corpo: { crea: "5012345-D/RJ" } }]);
-    expect(await toasts()).toEqual([["Responsável técnico atualizado.", "sucesso"]]);
-    expect(txt($("button", rt()))).toContain("Eng. Rosa Lima — CREA 5012345-D/RJ");
-  });
-
-  it("sem escolha (Nenhum) não há lápis; sem Configurações › gerenciar o seletor fica travado mostrando o escolhido", async () => {
-    await abrir(TUDO);
-    expect($('button[aria-label="Editar o responsável técnico selecionado"]')).toBeNull();
-    act(() => root.unmount()); caixa.remove();
-    await abrir(montarPermissoes({ configuracoes: ["visualizar"], equipes: ["visualizar", "gerenciar"] }), RTS, "t2");
-    const b = $<HTMLButtonElement>("button", rt())!;
-    expect(b.disabled).toBe(true);
-    expect(txt(b)).toBe("Eng. Rosa Lima — CREA 5012345-D/SP");
-    expect($('button[aria-label="Editar o responsável técnico selecionado"]')).toBeNull();
-  });
-});
+/* Conserto 2 (o RT padrão com cadastro rápido em Dados da empresa) virou a LISTA de responsáveis técnicos:
+   tests/unit/responsaveis-tecnicos-ui.test.ts */
 
 /* ═════════ Conserto 3: aba Inativos + Reativar ═════════ */
 describe("Formulários de OS: aba Inativos e Reativar", () => {
@@ -769,6 +656,30 @@ describe("lista de veículos", () => {
     expect(txt($('tr[data-veiculo-id="1"] [data-marca-modelo]'))).toBe("Fiat Fiorino · Branco");
     const src = fonte("app/(dashboard)/veiculos/veiculos-lista-client.tsx");
     expect(src).not.toMatch(/<table|<thead|ThOrd/);
+  });
+
+  it("o alto da lista (cabeçalho padrão): título, total, busca, Filtros, Mais ações › Importar e Novo veículo; indicadores só com contagem", async () => {
+    await abrir(V(["visualizar", "gerenciar"]));
+    const topo = $("[data-cabecalho-lista]")!;
+    expect(txt($("h1", topo))).toBe("Veículos");
+    expect(txt($("[data-total-lista]", topo))).toBe("2");
+    expect($('[data-busca-lista] input[aria-label="Pesquisar veículo"]', topo)).toBeTruthy();
+    expect($("[data-abrir-filtros]", topo)).toBeTruthy();
+    expect($<HTMLAnchorElement>("[data-novo-veiculo]", topo)!.getAttribute("href")).toBe("/veiculos/novo");
+    expect($("[data-atualizar-lista]")).toBeNull();
+    expect($("[data-indicadores]")).toBeNull();
+    // Em uso sempre; os outros só com contagem (Inativos 1, Sem checklist hoje 1)
+    // (a mesma faixa no celular e na barra da tabela: a última é a da tabela)
+    expect($$("[data-contador]", $$("[data-contadores-lista]").at(-1)!).map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "inativos", "sem_checklist"]);
+    await clicar($("[data-mais-acoes]", topo));
+    expect($$("[data-menu-acoes] [data-item]").map((b) => b.getAttribute("data-item"))).toEqual(["importar"]);
+    await clicar($('[data-menu-acoes] [data-item="importar"]'));
+    expect($("[data-gaveta-importacao]")).toBeTruthy();
+    // quem só visualiza: sem Mais ações (vazio) e sem Novo
+    act(() => root.unmount()); caixa.remove();
+    await abrir(V(["visualizar"]));
+    expect($("[data-mais-acoes]")).toBeNull();
+    expect($("[data-novo-veiculo]")).toBeNull();
   });
 
   it("quem só visualiza: abre a ficha para ver (olho); sem Novo, checklist, Inativar nem Reativar", async () => {
@@ -947,47 +858,6 @@ describe("lista de colaboradores", () => {
   });
 });
 
-describe("equipes (cartões)", () => {
-  const GRUPOS = [
-    { id: "eqA", nome: "Alfa", cor: "#0EA5E9", status: "ATIVA", lider: { id: "t1", nome: "João", avatar: null }, membros: [{ id: "t1", nome: "João", avatar: null }], veiculos: [] },
-    { id: "eqB", nome: "Antiga", cor: "#0EA5E9", status: "INATIVA", lider: null, membros: [], veiculos: [] },
-  ];
-  const COLABS = [{ id: "t1", nome: "João", avatar: null, tipoEquipe: "CAMPO", cargo: null, perfilAcesso: null }];
-  async function abrir(permissoes: Permissoes, aba: "grupos" | "campo" = "grupos") {
-    const { EquipesView } = await import("@/components/equipes/equipes-view");
-    await montar(createElement(EquipesView, { aba, q: "", grupos: aba === "grupos" ? GRUPOS as any : [], colaboradores: aba === "campo" ? COLABS as any : [], perfis: [], contagens: { grupos: 2, campo: 1, administrativa: 0 }, total: aba === "grupos" ? 2 : 1, pagina: 1, porPagina: 50 }), permissoes);
-  }
-
-  it("quem só visualiza: os cartões não são link (a ficha recusaria); sem 'Nova equipe', Inativar nem Reativar", async () => {
-    await abrir(E(["visualizar"]));
-    expect($$("[data-card-id]")).toHaveLength(2);
-    expect($$('a[href^="/equipes/eq"]')).toEqual([]);
-    expect($$('a[href^="/equipes/novo"]')).toEqual([]);
-    expect($$("[data-inativar-registro]")).toEqual([]);
-    expect(txt($('[data-card-id="eqA"]'))).toContain("1 membro");
-    expect(txt($('[data-card-id="eqB"]'))).toContain("0 membros");
-    act(() => root.unmount()); caixa.remove();
-    await abrir(E(["visualizar"]), "campo");
-    expect($$("[data-colaborador-equipe]")).toHaveLength(1);
-    expect($$('a[href^="/colaboradores/"]')).toEqual([]);
-  });
-
-  it("quem gerencia: cartões abrem a ficha, 'Nova equipe' (caixa de frase) e Reativar; Inativar pede 'excluir'", async () => {
-    await abrir(E(["visualizar", "gerenciar"]));
-    // Os links levam a origem (?de=), para salvar voltar à lista (pontas soltas PR 3, E12)
-    expect($$('a[href^="/equipes/eq"]').map((a) => a.getAttribute("href")?.split("?")[0])).toEqual(["/equipes/eqA/editar", "/equipes/eqB/editar"]);
-    expect(txt($('a[href^="/equipes/novo"]'))).toBe("Nova equipe");
-    expect($$("[data-inativar-registro]").map((b) => b.getAttribute("data-inativar-registro"))).toEqual(["reativar"]);
-    expect(dica("Equipes")).toContain("Grupos de equipe");
-    act(() => root.unmount()); caixa.remove();
-    await abrir(E(["visualizar", "gerenciar", "excluir"]));
-    expect($$("[data-inativar-registro]").map((b) => b.getAttribute("data-inativar-registro"))).toEqual(["inativar", "reativar"]);
-    act(() => root.unmount()); caixa.remove();
-    await abrir(E(["visualizar", "gerenciar"]), "campo");
-    expect($$('a[href="/colaboradores/t1/editar"]')).toHaveLength(1);
-  });
-});
-
 /* ═════════ Formulários: toast, recusa e cadastro no contexto ═════════ */
 describe("formulário da equipe", () => {
   const GERENCIA = E(["visualizar", "gerenciar"]);
@@ -1075,7 +945,7 @@ describe("ficha do veículo: manutenções, seletores e aba Checklists", () => {
   async function abrir(permissoes: Permissoes, somenteLeitura = false) {
     const { VeiculoForm } = await import("@/components/forms/veiculo-form");
     respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João" }] };
-    respostas["GET /api/equipes"] = { status: 200, corpo: [{ id: "eqA", nome: "Alfa", status: "ATIVA" }] };
+    respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eqA", nome: "Alfa", liderId: null, membroIds: ["t1"] }, { id: "eqB", nome: "Beta", liderId: "t9", membroIds: [] }] };
     respostas["GET /api/checklists"] = { status: 200, corpo: [] };
     await montar(createElement(VeiculoForm, { initialData: INICIAL, somenteLeitura }), permissoes);
   }
@@ -1149,32 +1019,43 @@ describe("ficha do veículo: manutenções, seletores e aba Checklists", () => {
     expect(nav.push).toHaveBeenCalledWith("/veiculos");
   });
 
-  it("responsável e equipe: escolher e cadastrar na hora (só com Equipes › gerenciar); o escolhido abre o cadastro em outra aba (Leva I: sem editar no contexto)", async () => {
-    respostas["POST /api/equipes"] = { status: 201, corpo: { id: "eqN", nome: "Equipe Sul" } };
+  it("responsável: escolher na hora; o escolhido abre o cadastro em outra aba (Leva I: sem editar no contexto)", async () => {
     await abrir(TUDO);
     await aba("Responsável");
-    const resp = $("[data-responsavel-veiculo]")!, equipe = $("[data-equipe-veiculo]")!;
+    const resp = $("[data-responsavel-veiculo]")!;
     expect(resp.getAttribute("data-responsavel-veiculo")).toBe("t1");
     // Leva I: o nome do escolhido é um link para o cadastro, em outra aba — sem o "editar no contexto"
     expect($('button[aria-label="Editar o colaborador selecionado"]', resp)).toBeNull();
     const link = $('[data-link-cadastro="colaborador"]', resp) as HTMLAnchorElement;
     expect([link.getAttribute("href"), link.getAttribute("target")]).toEqual(["/colaboradores/t1/editar", "_blank"]);
-    expect($('[data-link-cadastro="equipe"]', equipe)).toBeNull(); // nada escolhido
-    await clicar($("button", equipe));
-    expect($$(".max-h-60 button", equipe).map(txt)).toEqual(["Sem equipe", "Alfa"]);
-    await clicar(botao("Nova equipe", equipe));
-    await digitar(campo("Nome da equipe"), "Equipe Sul");
-    await clicar(botao("SalvarSalvar e selecionar", dialogo()));
-    expect(gravacoes()).toEqual([{ url: "/api/equipes", metodo: "POST", corpo: { nome: "Equipe Sul" } }]);
-    expect(await toasts()).toEqual([["Equipe cadastrada.", "sucesso"]]);
-    expect(equipe.getAttribute("data-equipe-veiculo")).toBe("eqN");
-    expect(($('[data-link-cadastro="equipe"]', equipe) as HTMLAnchorElement).getAttribute("href")).toBe("/equipes/eqN/editar");
+  });
+
+  it("anotação do Edione (PR 6): a Equipe é a do motorista, só leitura; some quando ele não tem equipe; salvar não grava a equipe", async () => {
+    await abrir(TUDO);
+    await aba("Responsável");
+    const equipe = $("[data-equipe-veiculo]")!;
+    expect(equipe.getAttribute("data-equipe-veiculo")).toBe("eqA");
+    expect($$("[data-equipe-motorista] > span", equipe).map(txt)).toEqual(["Alfa"]);
+    expect(($('[data-equipe-motorista="eqA"] [data-link-cadastro="equipe"]', equipe) as HTMLAnchorElement).getAttribute("href")).toBe("/equipes/eqA/editar");
+    expect($$("button, select, input", equipe)).toEqual([]); // nada para escolher (só leitura)
+    respostas["PUT /api/veiculos/v1"] = { status: 200, corpo: { id: "v1" } };
+    await clicar($("[data-salvar-veiculo]"));
+    expect(gravacoes()[0].corpo).not.toHaveProperty("equipeId");
     act(() => root.unmount()); caixa.remove();
 
+    // sem Equipes › gerenciar: o nome, sem link
     await abrir(V(["visualizar", "gerenciar"]));
     await aba("Responsável");
-    await clicar($("button", $("[data-equipe-veiculo]")!));
-    expect(botao("Nova equipe", $("[data-equipe-veiculo]")!)).toBeNull();
+    expect(txt($('[data-equipe-motorista="eqA"]'))).toBe("Alfa");
+    expect($('[data-link-cadastro="equipe"]')).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+
+    // motorista sem equipe: o campo some
+    respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eqB", nome: "Beta", liderId: "t9", membroIds: [] }] };
+    const { VeiculoForm } = await import("@/components/forms/veiculo-form");
+    await montar(createElement(VeiculoForm, { initialData: INICIAL }), TUDO);
+    await aba("Responsável");
+    expect($("[data-equipe-veiculo]")).toBeNull();
   });
 });
 
@@ -1234,7 +1115,7 @@ describe("montador de equipes e app do colaborador", () => {
 /* ═════════ O padrão no código ═════════ */
 describe("padrão da casa nas telas da leva", () => {
   const TELAS = [
-    "app/(dashboard)/veiculos/veiculos-lista-client.tsx", "app/(dashboard)/colaboradores/colaboradores-lista-client.tsx", "components/equipes/equipes-view.tsx",
+    "app/(dashboard)/veiculos/veiculos-lista-client.tsx", "app/(dashboard)/colaboradores/colaboradores-lista-client.tsx",
     "components/forms/veiculo-form.tsx", "components/forms/equipe-form.tsx", "components/equipes/montador-equipes.tsx", "components/equipes/app-colaborador-client.tsx",
     "components/veiculos/checklists-preenchidos.tsx", "components/veiculos/checklist-preenchimento.tsx", "components/veiculos/itens-checklist.tsx", "components/veiculos/checklist-tela.tsx",
   ];

@@ -17,11 +17,35 @@ import { chaveDiaCivil, chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { agendarPush } from "@/lib/push/eventos";
 import { enviarPush, usuariosComAparelho } from "@/lib/push/servidor";
-import { categoriaFinanceiraDe, descricaoReembolso, lerMapa, NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
+import { categoriaFinanceiraDe, descricaoReembolso, descricaoReembolsoGrupo, lerMapa, NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import { agrupaReembolsos, diaDoReembolso, lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
 import {
   destinoDoColaborador, mudancasDosDados, paraGravar, resumoDestino, type DadosDoColaborador, type DadosPagamento, type DestinoPagamento,
 } from "@/lib/reembolso/pagamento";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
+import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import type { ComprovantePronto } from "@/lib/financeiro/despesa-campo-conta-server";
+
+/**
+ * O comprovante da despesa na conta do REEMBOLSO (decisão do dono do produto, regra 2): um anexo por despesa, com o
+ * MESMO arquivo do cupom (nada é copiado: o armazenamento nunca apaga o que é referenciado). O nome leva o id da
+ * despesa, para o anexo acompanhar a despesa quando ela sai do grupo (antecipar).
+ */
+const prefixoComprovante = (despesaId: string) => `comprovante-despesa-${despesaId}.`;
+async function anexarComprovante(tx: Prisma.TransactionClient, p: { empresaId: string; contaId: string; despesaId: string; usuarioId?: string | null; comprovante: ComprovantePronto }) {
+  const ext = p.comprovante.nome.split(".").pop() || "jpg";
+  // Reaprovar (ou a fila reenviar) nunca anexa duas vezes
+  const ja = await tx.contaPagarAnexo.count({ where: { contaPagarId: p.contaId, nome: { startsWith: prefixoComprovante(p.despesaId) } } });
+  if (ja) return;
+  await tx.contaPagarAnexo.create({
+    data: { empresaId: p.empresaId, contaPagarId: p.contaId, ...p.comprovante, nome: `${prefixoComprovante(p.despesaId)}${ext}`, criadoPorId: p.usuarioId ?? null },
+    select: { id: true },
+  });
+}
+/** A despesa saiu de uma conta para outra (antecipar): o comprovante dela vai junto */
+const moverComprovante = (tx: Prisma.TransactionClient, despesaId: string, de: string, para: string) =>
+  tx.contaPagarAnexo.updateMany({ where: { contaPagarId: de, nome: { startsWith: prefixoComprovante(despesaId) } }, data: { contaPagarId: para } });
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
@@ -111,47 +135,52 @@ const camposDoDestino = (destino: DestinoPagamento | null) => ({
 /* ───────── a conta a pagar do reembolso ───────── */
 
 /** Uma transação por colaborador de cada vez (o grupo nunca nasce duas vezes) */
-async function travarColaborador(tx: Prisma.TransactionClient, empresaId: string, tecnicoId: string) {
+export async function travarColaborador(tx: Prisma.TransactionClient, empresaId: string, tecnicoId: string) {
   await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${`reembolso:${empresaId}:${tecnicoId}`}))`;
 }
 
 const moeda = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const diaBR = (dia: string) => dia.split("-").reverse().join("/");
 
-/** A categoria financeira de UMA despesa (a escolhida na aprovação vale só para a conta própria) */
-async function categoriaDaDespesa(tx: Prisma.TransactionClient, empresaId: string, categoria: CategoriaDespesa, escolhida?: string | null): Promise<string> {
+/** A categoria financeira de UMA despesa (a escolhida na aprovação vale só para a conta própria; também a da conta
+ *  já paga da despesa paga pela empresa, lib/financeiro/despesa-campo-conta-server) */
+export async function categoriaDaDespesa(tx: Prisma.TransactionClient, empresaId: string, categoria: CategoriaDespesa, escolhida?: string | null): Promise<string> {
   const [ativas, cfg] = await Promise.all([
-    tx.categoriaFinanceira.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true } }),
+    // Plano de categorias: só categorias de despesa (ou ainda sem tipo), nunca grupo
+    tx.categoriaFinanceira.findMany({ where: { empresaId, ativo: true, grupo: false, OR: [{ tipo: "DESPESA" }, { tipo: null }] }, select: { id: true, nome: true } }),
     tx.configuracao.findUnique({ where: { empresaId }, select: { despesasCampoCategorias: true } }),
   ]);
-  const id = categoriaFinanceiraDe(categoria, { escolhida, mapa: lerMapa(cfg?.despesasCampoCategorias), ativas });
+  const id = categoriaFinanceiraDe(categoria, { escolhida, mapa: lerMapa(cfg?.despesasCampoCategorias), ativas, padrao: await categoriaPadraoId(tx, empresaId, "DESPESA_CAMPO") });
   if (id) return id;
-  return (await tx.categoriaFinanceira.create({ data: { empresaId, nome: NOME_CATEGORIA[categoria] }, select: { id: true } })).id;
+  return (await tx.categoriaFinanceira.create({ data: { empresaId, nome: NOME_CATEGORIA[categoria], tipo: "DESPESA" }, select: { id: true } })).id;
 }
 async function categoriaDoGrupo(tx: Prisma.TransactionClient, empresaId: string): Promise<string> {
-  const ja = await tx.categoriaFinanceira.findFirst({ where: { empresaId, nome: CATEGORIA_GRUPO }, select: { id: true } });
-  return ja?.id ?? (await tx.categoriaFinanceira.create({ data: { empresaId, nome: CATEGORIA_GRUPO }, select: { id: true } })).id;
+  // P2 do contas a pagar: categorias diferentes no mesmo dia vão para a categoria padrão "Despesa de campo", se houver
+  const padrao = await categoriaPadraoId(tx, empresaId, "DESPESA_CAMPO");
+  if (padrao) return padrao;
+  const ja = await tx.categoriaFinanceira.findFirst({ where: { empresaId, nome: CATEGORIA_GRUPO, grupo: false }, select: { id: true } });
+  return ja?.id ?? (await tx.categoriaFinanceira.create({ data: { empresaId, nome: CATEGORIA_GRUPO, tipo: "DESPESA" }, select: { id: true } })).id;
 }
 
 /**
  * Refaz a conta a partir das despesas ligadas a ela: valor, saldo, descrição, a lista das despesas (observação) e a
  * categoria (a de todas, quando é uma só; senão a do grupo). Sem despesas (todas antecipadas): a conta é cancelada.
  */
-async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, contaId: string, nome: string) {
+async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, contaId: string, nome: string, semDespesas = "Sem despesas: todas foram antecipadas para contas próprias.") {
   const conta = await tx.contaPagar.findUniqueOrThrow({ where: { id: contaId }, select: { reembolsoTipo: true, categoriaId: true } });
   const ds = await tx.despesaCampo.findMany({
     where: { reembolsoContaId: contaId, empresaId, status: "APROVADA" }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
     select: { categoria: true, valor: true, data: true, descricao: true, ordemServico: { select: { numero: true, chamadoNumero: true } } },
   });
   if (!ds.length) {
-    await tx.contaPagar.update({ where: { id: contaId }, data: { valorTotal: 0, saldoRestante: 0, status: "CANCELADO", observacao: "Sem despesas: todas foram antecipadas para contas próprias." } });
+    await tx.contaPagar.update({ where: { id: contaId }, data: { valorTotal: 0, saldoRestante: 0, status: "CANCELADO", observacao: semDespesas } });
     return;
   }
   const total = Math.round(ds.reduce((s, d) => s + Number(d.valor) * 100, 0)) / 100;
   const os = (d: (typeof ds)[number]) => (d.ordemServico ? d.ordemServico.chamadoNumero ?? d.ordemServico.numero : null);
   const linhas = ds.map((d) => [diaBR(chaveDiaCivil(d.data)).slice(0, 5), NOME_CATEGORIA[d.categoria as CategoriaDespesa] ?? d.categoria, moeda(Number(d.valor)), os(d), (d.descricao ?? "").trim() || null].filter(Boolean).join(" · "));
   const descricao = conta.reembolsoTipo === "AGRUPADO"
-    ? `Reembolso de despesas de campo — ${nome} (${ds.length} ${ds.length === 1 ? "despesa" : "despesas"})`.slice(0, 300)
+    ? descricaoReembolsoGrupo(nome, ds.map(os), ds.length)
     : descricaoReembolso({ categoria: ds[0].categoria as CategoriaDespesa, data: chaveDiaCivil(ds[0].data), osNumero: os(ds[0]), descricao: ds[0].descricao });
   let categoriaId = conta.categoriaId;
   if (conta.reembolsoTipo === "AGRUPADO") {
@@ -162,6 +191,8 @@ async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, con
     where: { id: contaId },
     data: { valorTotal: total, saldoRestante: total, descricao, categoriaId, observacao: `Despesas reembolsadas:\n${linhas.join("\n")}`.slice(0, 4000) },
   });
+  // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção (e a categoria segue a maior linha)
+  await acompanharValorNoRateioPagar(tx, { empresaId, contaId, novoTotal: total });
 }
 
 /** A conta aberta do grupo do colaborador naquele dia (não paga, nem em parte) */
@@ -175,9 +206,10 @@ async function novaConta(tx: Prisma.TransactionClient, empresaId: string, t: Dad
   return tx.contaPagar.create({
     data: {
       empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: t.nome, tecnicoId: t.id,
-      descricao: "Reembolso de despesas de campo", valorTotal: 0, valorPago: 0, saldoRestante: 0, status: "PENDENTE",
+      descricao: "Reembolso – despesas de campo", valorTotal: 0, valorPago: 0, saldoRestante: 0, status: "PENDENTE",
       dataVencimento: diaCivilDeChave(op.dia)!, categoriaId: op.categoriaId, centroCustoId: centro, reembolsoTipo: op.tipo,
       ...camposDoDestino(destino), formaPagamento: destino?.forma ?? op.cfg.formaPagamento,
+      contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx),
     },
     select: { id: true, numero: true },
   });
@@ -194,6 +226,8 @@ export interface ReembolsoDaAprovacao { contaPagarId: string; numero: string; di
 export async function ligarAoReembolso(tx: Prisma.TransactionClient, p: {
   empresaId: string; despesaId: string; tecnicoId: string; categoria: CategoriaDespesa; categoriaEscolhida?: string | null;
   antecipar?: { dia: string; motivo: string; usuarioId: string } | null; hoje?: string;
+  /** O comprovante da despesa (lido fora da transação), anexado à conta do reembolso */
+  comprovante?: ComprovantePronto | null; usuarioId?: string | null;
 }): Promise<ReembolsoDaAprovacao> {
   await travarColaborador(tx, p.empresaId, p.tecnicoId);
   const cfg = await configDaEmpresa(p.empresaId, tx);
@@ -217,6 +251,7 @@ export async function ligarAoReembolso(tx: Prisma.TransactionClient, p: {
     data: { reembolsoContaId: conta.id, ...(p.antecipar && { antecipadaEm: new Date(), antecipadaPorId: p.antecipar.usuarioId, antecipacaoMotivo: p.antecipar.motivo }) },
   });
   if (p.antecipar) await trilhaAntecipacao(tx, p.empresaId, p.despesaId, p.antecipar);
+  if (p.comprovante) await anexarComprovante(tx, { empresaId: p.empresaId, contaId: conta.id, despesaId: p.despesaId, usuarioId: p.usuarioId ?? p.antecipar?.usuarioId, comprovante: p.comprovante });
   await refazerConta(tx, p.empresaId, conta.id, t.nome);
   const destino = destinoDoColaborador(t, cfg.formaPagamento);
   return { contaPagarId: conta.id, numero: conta.numero, dia, tipo, semDadosPagamento: !destino, destino: resumoDestino(destino) };
@@ -260,6 +295,7 @@ export async function anteciparReembolso(empresaId: string, despesaId: string, u
     }
     const nova = await novaConta(tx, empresaId, t, { tipo: "ANTECIPADO", dia: a.dia, categoriaId: await categoriaDaDespesa(tx, empresaId, d.categoria as CategoriaDespesa), cfg });
     await tx.despesaCampo.update({ where: { id: despesaId }, data: { reembolsoContaId: nova.id, ...marca } });
+    await moverComprovante(tx, despesaId, conta.id, nova.id);
     await trilhaAntecipacao(tx, empresaId, despesaId, { ...a, usuarioId });
     await refazerConta(tx, empresaId, nova.id, t.nome);
     await refazerConta(tx, empresaId, conta.id, t.nome);
@@ -283,4 +319,23 @@ export async function previaDoReembolso(empresaId: string, tecnicoId: string, ho
     quando: cfg.quando, dia, agrupa, destino: resumoDestino(destino), semDadosPagamento: !destino,
     grupo: grupo ? { id: grupo.id, numero: grupo.numero, valor: Number(grupo.valorTotal), despesas: grupo._count.despesasReembolso } : null,
   };
+}
+
+/**
+ * Desaprovar ou excluir (regra 3 da decisão de 12/12): a despesa — já desligada da conta, ou excluída, dentro da
+ * transação — sai do reembolso.
+ * O comprovante dela sai da conta, e a conta é refeita com as outras despesas, ou cancelada (com o motivo e o evento),
+ * se era a única. Quem chama já travou o colaborador e estornou o pagamento, se a conta estava paga.
+ */
+export async function tirarDoReembolso(tx: Prisma.TransactionClient, p: { empresaId: string; despesaId: string; contaId: string; tecnicoId: string; motivo: string; usuarioId: string }): Promise<{ cancelada: boolean }> {
+  await tx.contaPagarAnexo.deleteMany({ where: { contaPagarId: p.contaId, empresaId: p.empresaId, nome: { startsWith: `comprovante-despesa-${p.despesaId}.` } } });
+  const t = await tx.tecnico.findFirst({ where: { id: p.tecnicoId, empresaId: p.empresaId }, select: { nome: true } });
+  // O motivo vem pronto ("Despesa de campo desaprovada: …" ou "… excluída: …")
+  const motivo = p.motivo.slice(0, 500);
+  await refazerConta(tx, p.empresaId, p.contaId, t?.nome ?? "Colaborador", `Sem despesas: ${motivo}`);
+  const c = await tx.contaPagar.findUniqueOrThrow({ where: { id: p.contaId }, select: { status: true } });
+  if (c.status !== "CANCELADO") return { cancelada: false };
+  await tx.contaPagar.update({ where: { id: p.contaId }, data: { motivoCancelamento: motivo } });
+  await tx.contaPagarEvento.create({ data: { empresaId: p.empresaId, contaPagarId: p.contaId, tipo: "CANCELADA", detalhe: motivo, usuarioId: p.usuarioId } });
+  return { cancelada: true };
 }

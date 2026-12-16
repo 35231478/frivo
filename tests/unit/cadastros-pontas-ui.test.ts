@@ -96,16 +96,17 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
       expect($('button[title="Mudar status do cliente"]')).toBeNull();
       await clicar($('[data-inativar-registro="inativar"]'));
       const d = $('[role="dialog"]')!;
-      expect(txt(d)).toContain("Inativar cliente Mercado do Zé?");
-      expect(txt(d)).toContain("Tem certeza? O cliente sai das listas e seletores; nada é apagado e pode ser reativado depois.");
+      // Como no Field, o botão se chama Arquivar (o inativo de sempre: sai da lista e volta pelo filtro Arquivados)
+      expect(txt(d)).toContain("Arquivar cliente Mercado do Zé?");
+      expect(txt(d)).toContain("O cliente sai da lista e volta pelo filtro Arquivados. Nada é apagado: as OS, os contratos e o histórico continuam.");
       expect(txt($("[data-avisos]"))).toContain("Tem 1 contrato ativo (CT-L4-001)");
       // o modal vai para o <body> (portal): dentro do cabeçalho com desfoque da ficha, ele ficava preso
       // ao cabeçalho e cortado pela barra do topo (visto no navegador real)
       expect(caixa.contains(d)).toBe(false);
       expect(d.parentElement).toBe(document.body);
-      await clicar(botao("Sim, inativar"));
+      await clicar(botao("Sim, arquivar"));
       expect(gravacoes()).toEqual([{ url: "/api/clientes/cl1", metodo: "DELETE", corpo: { motivo: "" } }]);
-      expect(await toasts()).toEqual([["Cliente inativado.", "sucesso"]]);
+      expect(await toasts()).toEqual([["Cliente arquivado.", "sucesso"]]);
       expect(status()).toBe("Inativo");
       expect(nav.refresh).toHaveBeenCalled();
       // e o mesmo botão agora reativa
@@ -123,8 +124,8 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
     await ficha(true, montarPermissoes({ clientes: ["visualizar", "editar"] }), { ...CLIENTE, ativo: false });
     expect(status()).toBe("Inativo");
     await clicar($('[data-inativar-registro="reativar"]'));
-    expect(txt($('[role="dialog"]'))).toContain("Reativar cliente Mercado do Zé?");
-    await clicar(botao("Reativar", $('[role="dialog"]')!));
+    expect(txt($('[role="dialog"]'))).toContain("Desarquivar cliente Mercado do Zé?");
+    await clicar(botao("Desarquivar", $('[role="dialog"]')!));
     expect(gravacoes()).toEqual([{ url: "/api/clientes/cl1", metodo: "PATCH", corpo: { ativo: true } }]);
     expect(status()).toBe("Ativo");
     await act(async () => root?.unmount()); caixa.remove();
@@ -137,7 +138,7 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
     respostas["DELETE /api/clientes/cl1"] = { status: 403, corpo: { erro: "Sem permissão" } };
     await ficha(true, permissoesTotais());
     await clicar($('[data-inativar-registro="inativar"]'));
-    await clicar(botao("Sim, inativar"));
+    await clicar(botao("Sim, arquivar"));
     expect(txt($('[role="dialog"]'))).toContain("Sem permissão");
     expect(status()).toBe("Ativo");
   });
@@ -156,8 +157,8 @@ describe("endereço e contato: Inativar, com o texto padrão", () => {
     expect(txt($('[data-inativar-registro="inativar"]'))).toBe("Inativar");
     await clicar($('[data-inativar-registro="inativar"]'));
     const d = $('[role="dialog"]')!;
-    expect(txt(d)).toContain("Inativar endereço Depósito?");
-    expect(txt(d)).toContain("Tem certeza? O endereço sai das listas e seletores; nada é apagado e pode ser reativado depois.");
+    expect(txt(d)).toContain("Inativar local Depósito?");
+    expect(txt(d)).toContain("Tem certeza? O local sai das listas e seletores; nada é apagado e pode ser reativado depois.");
     expect(txt(d)).toContain("Voltar");
     await clicar(botao("Sim, inativar", d));
     expect(gravacoes()).toEqual([{ url: "/api/unidades/u2", metodo: "DELETE", corpo: { motivo: "" } }]);
@@ -184,21 +185,17 @@ describe("endereço e contato: Inativar, com o texto padrão", () => {
 
 describe("conta a pagar paga: sem Cancelar", () => {
   const conta = { id: "cp1", numero: "CP-1", fornecedor: "Refrigeração Sul", valorTotal: 1000, valorPago: 1000, saldoRestante: 0, status: "PAGO_TOTAL", descricao: "Gás" };
-  it("no ⋮ da ficha e no ⋮ da lista; a conta em aberto continua com Cancelar", async () => {
+  it("no ⋮ da lista (o mesmo menu do Outras ações ▾ do detalhe); a conta em aberto continua com Cancelar", async () => {
     const { ContaPagarAcoes } = await import("@/components/financeiro/conta-pagar-acoes");
     const itensDoMenu = () => $$("[data-menu-acoes] [data-item]").map((e) => e.getAttribute("data-item"));
-    // FIN-34: na ficha, o que não é "Registrar pagamento" mora no ⋮ ao lado do botão
+    // PR C: a ficha virou o painel do detalhe; o ⋮ da lista e o Outras ações ▾ do painel saem de useAcoesContaPagar().itens
     await montar(createElement(ContaPagarAcoes, { conta }), permissoesTotais());
-    await clicar($("[data-mais-acoes-conta]"));
+    await clicar($("[data-acao=menu]"));
     expect(itensDoMenu()).not.toContain("cancelar");
     expect(itensDoMenu()).toContain("historico");
     await act(async () => root?.unmount()); caixa.remove();
-    await montar(createElement(ContaPagarAcoes, { conta, menu: true }), permissoesTotais());
-    await clicar($("[data-acao=menu]"));
-    expect($$("[data-menu-acoes] [data-item]").map((e) => e.getAttribute("data-item"))).not.toContain("cancelar");
-    await act(async () => root?.unmount()); caixa.remove();
     await montar(createElement(ContaPagarAcoes, { conta: { ...conta, status: "PENDENTE", valorPago: 0, saldoRestante: 1000 } }), permissoesTotais());
-    await clicar($("[data-mais-acoes-conta]"));
+    await clicar($("[data-acao=menu]"));
     expect(itensDoMenu()).toContain("cancelar");
   });
 });

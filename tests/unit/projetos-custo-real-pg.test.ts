@@ -214,7 +214,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
     // Obra de outra empresa
     const obraB = await prisma.projeto.create({ data: { empresaId: "e2", numero: "OBR-1", titulo: "B (fictícia)", clienteId: "c2" } });
     const r = await chamar("contas", "POST", { corpo: { fornecedorId: "f1", descricao: "X", valorTotal: 10, projetoId: obraB.id } });
-    expect([r.status, r.json.campos]).toEqual([404, { projetoId: "Projeto não encontrado." }]);
+    expect([r.status, r.json.campos]).toEqual([404, { projetoId: "Obra não encontrada." }]);
     // A conta da nota de compra não leva obra (a nota já conta)
     const daNota = await prisma.contaPagar.findFirst({ where: { numero: "CP-NF-1" } });
     await prisma.contaPagar.update({ where: { id: daNota.id }, data: { projetoId: null } });
@@ -223,7 +223,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
     // Obra inativa: escolha nova recusada
     await prisma.projeto.update({ where: { id: obra }, data: { ativo: false } });
     const i = await chamar("contas", "POST", { corpo: { fornecedorId: "f1", descricao: "Y", valorTotal: 10, projetoId: obra } });
-    expect([i.status, i.json.campos?.projetoId]).toEqual([409, "O projeto está inativo. Reative para alterar."]);
+    expect([i.status, i.json.campos?.projetoId]).toEqual([409, "A obra está inativa. Reative para alterar."]);
   });
 
   it("o material usado fora da planilha aparece como Não previsto na aba Materiais (o digitado em campo também)", async () => {

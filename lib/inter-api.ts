@@ -1,6 +1,13 @@
 import https from "https";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
+import { situacaoDoCertificadoPem, type SituacaoCertificadoBanco } from "@/lib/financeiro/certificado-banco";
+import { codigosDaConsulta, faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
+import {
+  corpoCobrancaInter, problemasDaCobrancaInter, textoProblemasDaCobranca, textoErroInter, textoErroDeRede,
+  textoErroAutenticacao, problemaDaContaCorrente, chaveDoTokenInter, codigosAposEmissao,
+} from "@/lib/financeiro/inter-cobranca";
+import { chaveHojeBR } from "@/lib/fuso";
 
 /**
  * Cliente da API do Banco Inter (Cobrança v3). A API exige mTLS: além do
@@ -46,7 +53,17 @@ export async function carregarConfigInter(empresaId: string): Promise<{ ativo: b
   };
 }
 
+/** A situação do certificado da integração do Inter LIGADA (validade lida do próprio arquivo); desligada, sem certificado ou ilegível: null */
+export async function situacaoCertificadoInter(empresaId: string, agora: Date = new Date()): Promise<SituacaoCertificadoBanco | null> {
+  const reg = await prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true, certificado: true } });
+  if (!reg?.ativo || !reg.certificado) return null;
+  try { return situacaoDoCertificadoPem(descriptografar(reg.certificado), agora); } catch { return null; }
+}
+
 interface Resposta { status: number; json: any }
+
+/** Quanto esperar o banco responder (por chamada) */
+export const LIMITE_RESPOSTA_MS = 20_000;
 
 /** Requisição HTTPS com mTLS (certificado do cliente) para a API do Inter. */
 function requisicao(cfg: ConfigInter, path: string, opts: { method?: string; token?: string; body?: any; form?: Record<string, string> }): Promise<Resposta> {
@@ -79,7 +96,14 @@ function requisicao(cfg: ConfigInter, path: string, opts: { method?: string; tok
         });
       },
     );
-    req.on("error", reject);
+    // Recusa do certificado, conexão recusada: a causa em português (o texto técnico só serve para o log)
+    req.on("error", (err) => {
+      const claro = textoErroDeRede(err?.message);
+      if (claro) console.error("[inter] conexão", err?.message);
+      reject(claro ? new Error(claro) : err);
+    });
+    // Banco sem resposta: desiste e diz por quê (sem isso, o Testar conexão e a emissão ficavam presos)
+    req.setTimeout(LIMITE_RESPOSTA_MS, () => req.destroy(new Error(`O banco não respondeu em ${LIMITE_RESPOSTA_MS / 1000} s.`)));
     if (payload) req.write(payload);
     req.end();
   });
@@ -89,7 +113,9 @@ function requisicao(cfg: ConfigInter, path: string, opts: { method?: string; tok
 const tokenCache = new Map<string, { token: string; expira: number }>();
 
 async function obterToken(empresaId: string, cfg: ConfigInter): Promise<string> {
-  const cached = tokenCache.get(empresaId);
+  // Empresa + ambiente + credencial: trocar Sandbox por Produção não reaproveita o token do outro ambiente
+  const chave = chaveDoTokenInter(empresaId, cfg);
+  const cached = tokenCache.get(chave);
   if (cached && cached.expira > Date.now() + 30_000) return cached.token;
 
   const r = await requisicao(cfg, "/oauth/v2/token", {
@@ -101,12 +127,10 @@ async function obterToken(empresaId: string, cfg: ConfigInter): Promise<string> 
       scope: "boleto-cobranca.read boleto-cobranca.write webhook.read webhook.write",
     },
   });
-  if (r.status !== 200 || !r.json?.access_token) {
-    throw new Error(`Falha na autenticação com o Inter (${r.status}): ${r.json?.title ?? r.json?.message ?? "verifique credenciais e certificado"}`);
-  }
+  if (r.status !== 200 || !r.json?.access_token) throw new Error(textoErroAutenticacao(r.status, r.json));
   const token = r.json.access_token as string;
   const expira = Date.now() + (Number(r.json.expires_in ?? 3600) * 1000);
-  tokenCache.set(empresaId, { token, expira });
+  tokenCache.set(chave, { token, expira });
   return token;
 }
 
@@ -114,6 +138,8 @@ async function obterToken(empresaId: string, cfg: ConfigInter): Promise<string> 
 export async function testarConexaoInter(empresaId: string): Promise<{ ok: boolean; erro?: string }> {
   const { config } = await carregarConfigInter(empresaId);
   if (!config) return { ok: false, erro: "Integração incompleta. Preencha credenciais, conta e certificado." };
+  const conta = problemaDaContaCorrente(config.contaCorrente);
+  if (conta) return { ok: false, erro: conta };
   try {
     await obterToken(empresaId, config);
     return { ok: true };
@@ -143,59 +169,40 @@ export interface BoletoEmitido {
   nossoNumero: string | null;
   linhaDigitavel: string | null;
   codigoBarras: string | null;
+  /** O Pix do boleto ("copia e cola"); null quando a consulta não trouxe */
+  pixCopiaECola: string | null;
 }
 
 /** Emite um boleto (cobrança v3) e retorna os identificadores. */
 export async function emitirBoletoInter(empresaId: string, d: DadosBoleto): Promise<BoletoEmitido> {
+  // Nada inventado: sem os dados do pagador, o boleto não sai (a emissão já recusou antes, com o que falta)
+  const faltas = faltasDoPagador({ ...d.pagador });
+  if (faltas.length) throw new Error(textoFaltasDoPagador(faltas));
+  // O que o banco recusaria (valor mínimo, vencimento, tamanhos, CEP): diz o campo antes de chamar o banco
+  const problemas = problemasDaCobrancaInter(d, chaveHojeBR());
+  if (problemas.length) throw new Error(textoProblemasDaCobranca(problemas));
   const { ativo, config } = await carregarConfigInter(empresaId);
   if (!ativo || !config) throw new Error("Integração com o Banco Inter não está configurada ou ativa.");
+  const conta = problemaDaContaCorrente(config.contaCorrente);
+  if (conta) throw new Error(conta);
   const token = await obterToken(empresaId, config);
 
-  const apenasNumeros = (s: string) => s.replace(/\D/g, "");
-  const body: any = {
-    seuNumero: d.seuNumero.slice(0, 15),
-    valorNominal: Number(d.valorNominal.toFixed(2)),
-    dataVencimento: d.dataVencimento,
-    numDiasAgenda: 0,
-    pagador: {
-      cpfCnpj: apenasNumeros(d.pagador.cpfCnpj),
-      tipoPessoa: d.pagador.tipoPessoa,
-      nome: d.pagador.nome,
-      cep: apenasNumeros(d.pagador.cep ?? "") || "00000000",
-      endereco: d.pagador.endereco ?? "Não informado",
-      numero: d.pagador.numero ?? "S/N",
-      bairro: d.pagador.bairro ?? "Centro",
-      cidade: d.pagador.cidade ?? "Não informado",
-      uf: d.pagador.uf ?? "SP",
-    },
-  };
-  if (d.mensagem) body.mensagem = { linha1: d.mensagem.slice(0, 78) };
-  if (d.descontoValor && d.descontoValor > 0) {
-    body.desconto = { codigoDesconto: "VALORFIXODATAINFORMADA", taxa: 0, valor: Number(d.descontoValor.toFixed(2)), quantidadeDias: 0 };
-  }
-  if (d.multaPercentual && d.multaPercentual > 0) {
-    body.multa = { codigoMulta: "PERCENTUAL", taxa: d.multaPercentual, valor: 0 };
-  }
-  if (d.jurosPercentualMes && d.jurosPercentualMes > 0) {
-    body.mora = { codigoMora: "TAXAMENSAL", taxa: d.jurosPercentualMes, valor: 0 };
-  }
+  // Formato da Cobrança v3 (multa/mora/desconto com "codigo"): lib/financeiro/inter-cobranca.ts
+  const body = corpoCobrancaInter(d);
 
   const r = await requisicao(config, "/cobranca/v3/cobrancas", { method: "POST", token, body });
   if (r.status !== 200 && r.status !== 201 || !r.json?.codigoSolicitacao) {
-    throw new Error(`Falha ao emitir boleto (${r.status}): ${detalheErro(r.json)}`);
+    // O corpo do erro vai para o log inteiro (o banco devolve as violações campo a campo)
+    console.error("[inter] emitir boleto", r.status, JSON.stringify(r.json)?.slice(0, 2000));
+    throw new Error(`O banco recusou o boleto (${r.status}): ${textoErroInter(r.json)}`);
   }
   const codigoSolicitacao = r.json.codigoSolicitacao as string;
 
-  // Busca os dados do boleto recém-emitido
-  let nossoNumero: string | null = null, linhaDigitavel: string | null = null, codigoBarras: string | null = null;
-  try {
-    const det = await consultarBoletoInter(empresaId, codigoSolicitacao);
-    nossoNumero = det?.boleto?.nossoNumero ?? det?.cobranca?.nossoNumero ?? null;
-    linhaDigitavel = det?.boleto?.linhaDigitavel ?? null;
-    codigoBarras = det?.boleto?.codigoBarras ?? null;
-  } catch { /* segue com o código de solicitação */ }
+  // Busca os dados do boleto recém-emitido (códigos e o Pix). A emissão é assíncrona: consulta de novo,
+  // com pequenas esperas, até vir o Pix e a linha digitável (antes, uma consulta só deixava o Pix vazio)
+  const codigos = await codigosAposEmissao(async () => codigosDaConsulta(await consultarBoletoInter(empresaId, codigoSolicitacao)));
 
-  return { codigoSolicitacao, nossoNumero, linhaDigitavel, codigoBarras };
+  return { codigoSolicitacao, ...codigos };
 }
 
 /** Consulta a situação/dados de uma cobrança pelo código de solicitação. */
@@ -220,6 +227,19 @@ export async function cancelarBoletoInter(empresaId: string, codigoSolicitacao: 
   if (r.status !== 200 && r.status !== 204) throw new Error(`Falha ao cancelar boleto (${r.status}): ${detalheErro(r.json)}`);
 }
 
+/**
+ * Muda o vencimento de uma cobrança ainda não paga, sem cancelar e emitir outra: Cobrança v3,
+ * PATCH .../cobrancas/{codigoSolicitacao} (changelog do Inter de 18/05/2026). O vencimento entra no
+ * código de barras (fator de vencimento): quem chama lê de novo os códigos na consulta.
+ */
+export async function alterarVencimentoBoletoInter(empresaId: string, codigoSolicitacao: string, dataVencimento: string): Promise<void> {
+  const { config } = await carregarConfigInter(empresaId);
+  if (!config) throw new Error("Integração não configurada.");
+  const token = await obterToken(empresaId, config);
+  const r = await requisicao(config, `/cobranca/v3/cobrancas/${codigoSolicitacao}`, { method: "PATCH", token, body: { dataVencimento } });
+  if (r.status !== 200 && r.status !== 204) throw new Error(`Falha ao alterar o vencimento (${r.status}): ${detalheErro(r.json)}`);
+}
+
 /** Baixa o PDF do boleto em base64 (data URL). */
 export async function baixarPdfBoletoInter(empresaId: string, codigoSolicitacao: string): Promise<string> {
   const { config } = await carregarConfigInter(empresaId);
@@ -239,8 +259,5 @@ export async function configurarWebhookInter(empresaId: string, webhookUrl: stri
   if (r.status !== 200 && r.status !== 204) throw new Error(`Falha ao configurar webhook (${r.status}): ${detalheErro(r.json)}`);
 }
 
-function detalheErro(json: any): string {
-  if (!json) return "sem detalhes";
-  if (typeof json === "string") return json;
-  return json.detail ?? json.title ?? json.message ?? json.error_description ?? JSON.stringify(json).slice(0, 200);
-}
+/** A recusa do banco em português, com as violações campo a campo quando o banco manda */
+const detalheErro = textoErroInter;

@@ -22,6 +22,8 @@ import { fotoDaChave } from "@/lib/arquivos/foto-equipamento-ref";
 export const VALIDADE_ENDERECO_MS = 5 * 60_000;
 /** Miniaturas não mudam nunca (a chave é nova a cada arquivo): cache longo */
 export const CACHE_MINIATURA_SEGUNDOS = 365 * 24 * 3600;
+/** Foto/anexo cujo conteúdo não muda depois de gravado (o id muda se trocar): 30 dias no navegador */
+export const CACHE_ARQUIVO_FIXO_SEGUNDOS = 30 * 24 * 3600;
 /** Acima disto a rota não repassa o arquivo (limite de resposta da hospedagem): manda ao endereço assinado */
 export const LIMITE_REPASSAR_BYTES = 4 * 1024 * 1024;
 
@@ -48,7 +50,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
 
 /** Alguma linha aponta para esta chave? */
 async function chaveReferenciada(chave: string): Promise<boolean> {
-  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, assinaturasHistorico, assinaturasAtuais, documentosEmpresa] = await Promise.all([
+  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, assinaturasHistorico, assinaturasAtuais, documentosEmpresa, editais] = await Promise.all([
     prisma.osAnexo.count({ where: { chaveArquivo: chave } }),
     prisma.osComentarioFoto.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
     // PMOC PR C: o arquivo do laudo da qualidade do ar
@@ -73,8 +75,10 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     prisma.tecnico.count({ where: { assinaturaChave: chave } }),
     // Licitações, fase 1: o arquivo do documento da empresa (o anterior, já renovado, continua guardado na própria linha)
     prisma.documentoEmpresa.count({ where: { chaveArquivo: chave } }),
+    // Licitações, fase 1: o PDF do edital no cartão
+    prisma.licitacao.count({ where: { chaveArquivo: chave } }),
   ]);
-  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + assinaturasHistorico + assinaturasAtuais + documentosEmpresa > 0;
+  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + assinaturasHistorico + assinaturasAtuais + documentosEmpresa + editais > 0;
 }
 
 /** Apaga o arquivo SÓ se nenhuma linha do banco aponta para ele (o que já foi referenciado nunca se apaga aqui) */
@@ -168,7 +172,13 @@ export const MSG_INDISPONIVEL = "Arquivo indisponível no momento. Tente de novo
  * resposta, manda ao endereço assinado de poucos minutos. Chave de outra empresa: 404.
  */
 export async function respostaDoArquivo(empresaId: string, l: LinhaArquivo & { nome: string; tamanho?: number | null }, inline: boolean, op?: { cacheSegundos?: number }): Promise<Response> {
-  if (!l.chaveArquivo) return respostaAnexo({ nome: l.nome, conteudo: l.conteudo }, inline);
+  if (!l.chaveArquivo) {
+    // Arquivo ainda no banco: o conteúdo de um id não muda, então o navegador também guarda (antes, cada visita relia
+    // a foto inteira do banco)
+    const r = respostaAnexo({ nome: l.nome, conteudo: l.conteudo }, inline);
+    if (op?.cacheSegundos) r.headers.set("Cache-Control", `private, max-age=${op.cacheSegundos}, immutable`);
+    return r;
+  }
   if (!chaveDaEmpresa(l.chaveArquivo, empresaId)) return Response.json({ erro: "Arquivo não encontrado." }, { status: 404 });
   if ((l.tamanho ?? 0) > LIMITE_REPASSAR_BYTES) {
     const url = await enderecoAssinado(empresaId, l.chaveArquivo);

@@ -115,16 +115,34 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
       // Pela atividade, com o MESMO filtro do relatório (SELECT_FOTOS_CHAT: só a conversa principal e só a foto posta
       // no relatório): o relatório nunca lê o chat por conta própria (tests/unit/app-campo-leva2-pg)
       const daFoto = { ...SELECT_FOTOS_CHAT.where, foto: { is: { ...SELECT_FOTOS_CHAT.where.foto.is, id: r.id, empresaId: e.empresaId } } };
-      const a = await prisma.atividadeOs.findFirst({
+      // FOTOS FORA DO BANCO (b): a miniatura do link sai da miniatura do chat (≤ 15 KB, já reduzida no aparelho; a cópia
+      // de fora quando há), sem ler a foto inteira; sem miniatura utilizável, a foto inteira, como antes
+      const daAtividade = <S extends object>(select: S) => prisma.atividadeOs.findFirst({
         where: { ...atividade, comentarios: { some: daFoto } },
-        select: { comentarios: { where: daFoto, take: 1, select: { foto: { select: { conteudo: true, chaveArquivo: true, tipo: true } } } } },
+        select: { comentarios: { where: daFoto, take: 1, select: { foto: { select } } } },
       });
-      const l = a?.comentarios[0]?.foto;
+      if (tam === "mini") {
+        const a = await daAtividade({ miniatura: true, chaveMiniatura: true });
+        const m = a?.comentarios[0]?.foto as { miniatura: string; chaveMiniatura: string | null } | null | undefined;
+        if (!m) return SEM_FOTO;
+        const daMini = await doArquivo(e, { conteudo: m.miniatura, chaveArquivo: m.chaveMiniatura, tipo: "image/jpeg" });
+        if (daMini.ok) return daMini;
+        if (m.chaveMiniatura && m.miniatura) {
+          const doBanco = doDataUrl(m.miniatura);
+          if (doBanco.ok) return doBanco;
+        }
+      }
+      const a = await daAtividade({ conteudo: true, chaveArquivo: true, tipo: true });
+      const l = a?.comentarios[0]?.foto as { conteudo: string; chaveArquivo: string | null; tipo: string } | null | undefined;
       return l ? doArquivo(e, l) : SEM_FOTO;
     }
     case "sa": {
-      const l = await prisma.servicoAdicionalFoto.findFirst({ where: { id: r.id, empresaId: e.empresaId, servico: { atividade }, ...NAO_TIRADA }, select: { url: true } });
-      return doDataUrl(l?.url);
+      // Fotos fora do banco (b): no banco ou no armazenamento, como a foto do atendimento (miniatura pronta quando há)
+      const l = await prisma.servicoAdicionalFoto.findFirst({ where: { id: r.id, empresaId: e.empresaId, servico: { atividade }, ...NAO_TIRADA }, select: SELECT_LEITURA_FOTO_ATENDIMENTO });
+      if (!l) return SEM_FOTO;
+      const pronta = tam === "mini" && !!l.chaveMiniatura;
+      const lida = await lerFotoAtendimento(e.empresaId, pronta ? l : { ...l, chaveMiniatura: null }, { miniatura: pronta });
+      return lida.ok ? { ok: true, bytes: lida.bytes, miniaturaPronta: pronta && lida.tipo === "image/jpeg" } : lida;
     }
     case "eq": {
       // R4: a foto do cadastro (a capa) só de equipamento ATENDIDO numa atividade do escopo

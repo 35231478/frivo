@@ -35,6 +35,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
       },
       servicos: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true } },
       produtos: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true } },
+      // Parte 18c: as despesas (deslocamento, estadia...), já dentro do totalGeral
+      totalDespesas: true,
+      despesas: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, observacao: true } },
     },
   });
 

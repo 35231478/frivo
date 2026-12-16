@@ -90,18 +90,19 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   clientes: {
     modulo: "clientes", singular: "cliente", plural: "clientes",
     acoes: {
-      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["clientes", "excluir"]], perigo: true, impacto: "Os clientes saem da lista padrão e dos seletores. Nada é apagado (OS, contratos e financeiro ficam) e dá para reativar depois." },
-      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["clientes", "editar"]], impacto: "Os clientes voltam à lista e aos seletores." },
+      // Como no Field e na ficha: Arquivar e Desarquivar (o inativo de sempre; volta pelo filtro Arquivados)
+      inativar: { rotulo: "Arquivar", feito: "arquivados", permissao: [["clientes", "excluir"]], perigo: true, impacto: "Os clientes saem da lista padrão e dos seletores e voltam pelo filtro Arquivados. Nada é apagado (OS, contratos e financeiro ficam) e dá para desarquivar depois." },
+      reativar: { rotulo: "Desarquivar", feito: "desarquivados", permissao: [["clientes", "editar"]], impacto: "Os clientes voltam à lista e aos seletores." },
     },
   },
   orcamentos: {
     modulo: "orcamentos", singular: "orçamento", plural: "orçamentos",
     acoes: {
       inativar: {
-        rotulo: "Cancelar (inativar)", feito: "cancelados", permissao: [["orcamentos", "excluir"]], perigo: true,
-        impacto: "Os orçamentos viram CANCELADOS (o link público mostra \"cancelado\" e os lembretes param). Orçamentos convertidos em contrato, no financeiro ou aprovados em execução não são cancelados e aparecem no resultado com o motivo.",
+        rotulo: "Cancelar", feito: "cancelados", permissao: [["orcamentos", "excluir"]], perigo: true,
+        impacto: "Os orçamentos passam para Cancelado (o link público mostra \"cancelado\" e os lembretes param). Orçamentos convertidos em contrato, no financeiro ou aprovados em execução não são cancelados e aparecem no resultado com o motivo.",
       },
-      reativar: { rotulo: "Reabrir", feito: "reabertos", permissao: [["orcamentos", "editar"]], impacto: "Orçamentos cancelados voltam para RASCUNHO (editáveis). Os que não estão cancelados ficam como estão." },
+      reativar: { rotulo: "Reabrir", feito: "reabertos", permissao: [["orcamentos", "editar"]], impacto: "Orçamentos cancelados voltam para Rascunho e podem ser editados. Os que não estão cancelados ficam como estão." },
     },
   },
   contratos: {
@@ -109,9 +110,9 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
     acoes: {
       inativar: {
         rotulo: "Suspender", feito: "suspensos", permissao: [["contratos", "editar"]], perigo: true, comMotivo: true,
-        impacto: "Os contratos ficam SUSPENSOS (a mudança entra no histórico de status de cada um). Encerrados e cancelados não mudam. Dá para reativar depois.",
+        impacto: "Os contratos passam para Suspenso (a mudança entra no histórico de status de cada um). Encerrados e cancelados não mudam. Dá para reativar depois.",
       },
-      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["contratos", "editar"]], impacto: "Contratos SUSPENSOS voltam para ATIVO (com registro no histórico). Encerrados ou cancelados só pela tela do contrato." },
+      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["contratos", "editar"]], impacto: "Contratos suspensos voltam para Ativo (com registro no histórico). Encerrados ou cancelados só pela tela do contrato." },
     },
   },
   veiculos: {
@@ -174,7 +175,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
       inativar: {
         rotulo: "Inativar", feito: "inativadas", permissao: [["qrcodes", "gerenciar"]], perigo: true, comMotivo: true, motivoObrigatorio: true,
         resultado: ["inativada", "inativadas"],
-        impacto: "A leitura das etiquetas deixa de abrir a página do equipamento (e o app do técnico não as reconhece). O vínculo fica e dá para reativar depois.",
+        impacto: "A leitura das etiquetas deixa de abrir a página do equipamento (e o app do colaborador não as reconhece). O vínculo fica e dá para reativar depois.",
       },
       reativar: {
         rotulo: "Reativar", feito: "reativadas", permissao: [["qrcodes", "gerenciar"]], resultado: ["reativada", "reativadas"],

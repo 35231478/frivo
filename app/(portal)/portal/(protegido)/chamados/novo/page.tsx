@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { partesNovas } from "@/lib/publico/local";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requirePortalSession } from "@/lib/portal-server";
+import { requirePortalSession, escopoDasOs } from "@/lib/portal-server";
 import { ChamadoForm } from "@/components/portal/chamado-form";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { PortalTitulo } from "@/components/portal/portal-ui";
@@ -15,10 +15,11 @@ import { temModulo } from "@/lib/modulos/servidor";
 export const metadata: Metadata = { title: "Portal — Novo Chamado" };
 export const dynamic = "force-dynamic";
 
-export default async function NovoChamadoPage({ searchParams }: { searchParams: Promise<{ equipamento?: string }> }) {
+export default async function NovoChamadoPage({ searchParams }: { searchParams: Promise<{ equipamento?: string; local?: string }> }) {
   const { user } = await requirePortalSession();
   // "Abrir chamado" do equipamento: chega com ele escolhido (só vale se for um equipamento ativo do cliente)
-  const { equipamento: equipamentoPedido } = await searchParams;
+  // "Abrir chamado" do Início com o filtro de local: chega com o local escolhido (só um local ativo do cliente)
+  const { equipamento: equipamentoPedido, local: localPedido } = await searchParams;
   if (!user.permissoes?.abrirChamados) redirect("/portal/chamados");
 
   const [unidades, equipamentos, tipos, pendencias, obrigatorio, motivos] = await Promise.all([
@@ -27,7 +28,8 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
     !(await temModulo(user.empresaId, "equipamentos")) ? Promise.resolve([]) : prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId } }, select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } }, orderBy: [{ nome: "asc" }, { marca: "asc" }] }),
     // Rodada 2 (B+C): os tipos na ordem da empresa (a lista padrão nasce na 1ª leitura de quem não tem nenhum) e os motivos
     tiposProblemaDaEmpresa(user.empresaId),
-    pendenciasDoCliente(user.empresaId, user.clienteId),
+    // PC-03: só as confirmações que o contato pode ver e fazer (quem só abre chamados, as do que abriu)
+    pendenciasDoCliente(user.empresaId, user.clienteId, escopoDasOs(user)),
     aceiteObrigatorioNoPortal(user.empresaId),
     motivosUrgenciaDaEmpresa(user.empresaId),
   ]);
@@ -35,6 +37,7 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
   const prazos = await prazosDoChamadoPortal(user.empresaId, user.clienteId, unidades.map((u) => u.id));
   // Padrão: só mostra (não bloqueia). Com a opção da empresa: pede a confirmação — a emergência passa sempre
   const escolhido = equipamentoPedido ? equipamentos.find((e) => e.id === equipamentoPedido && unidades.some((u) => u.id === e.unidadeId)) ?? null : null;
+  const localInicial = !escolhido && typeof localPedido === "string" && unidades.some((u) => u.id === localPedido) ? localPedido : null;
   const bloqueado = gateDoChamado({ obrigatorio, pendentes: pendencias.length }) === "BLOQUEADO";
 
   return (
@@ -48,7 +51,7 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
         confirmacoesPendentes={bloqueado ? pendencias.length : 0}
         unidades={unidades}
         equipamentos={equipamentos.map((e) => { const onde = partesNovas([nomeDoEquipamento(e)], [e.setor, e.localizacao]).join(" · "); return { id: e.id, unidadeId: e.unidadeId, nome: `${nomeDoEquipamento(e)}${onde ? ` (${onde})` : ""}` }; })}
-        inicial={escolhido ? { unidadeId: escolhido.unidadeId, equipamentoId: escolhido.id } : undefined}
+        inicial={escolhido ? { unidadeId: escolhido.unidadeId, equipamentoId: escolhido.id } : localInicial ? { unidadeId: localInicial } : undefined}
         tiposProblema={tipos}
         motivos={motivos}
         prazos={prazos}

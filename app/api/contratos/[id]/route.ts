@@ -1,3 +1,4 @@
+import { faturamentoParaGravar } from "@/lib/contratos/faturamento-server";
 import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -8,7 +9,11 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
 import { contratoSchema } from "@/lib/validations";
 import { materiaisCampoDesde } from "@/lib/contratos/materiais-campo";
+import { semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
+import { ErroItensContrato, gravarItensDoContrato, itensDoContrato, itensParaGravar } from "@/lib/contratos/itens-server";
+import { itensDaCobranca } from "@/lib/contratos/itens";
+import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -59,7 +64,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, existente, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, status: _statusIgnorado, ...resto } = parsed.data;
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal: _valorDigitado, valorTotal: _valorTotalDigitado, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, status: _statusIgnorado, origemOrcamentoId: _origemIgnorada, categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota, itens: itensDaTela, descontoTipo, desconto, servicoId: _servicoDigitado, ...resto } = parsed.data;
+  // Contratos (itens, 15/12): o valor da cobrança, o serviço da nota e o total são DERIVADOS dos itens (o total digitado
+  // nunca vale; o valor e o serviço só valem da tela antiga, no contrato de item único — abaixo)
+  void _valorTotalDigitado;
+  void _origemIgnorada; // OR-07: a origem do contrato não muda na edição
   // O status NÃO muda por aqui: o formulário só o mostra, e a troca passa por PATCH …/status (com as
   // regras e o histórico dela). Antes, o padrão "ATIVO" do schema reativava um contrato suspenso ou
   // encerrado a cada edição que não mandasse o campo.
@@ -67,17 +76,38 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
   // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
   void _recorrenciaAntiga;
-  // Cliente, locais, tipos de OS e técnicos precisam ser da mesma empresa
+  // Os itens: os da tela. Sem eles (tela aberta antes dos itens, que manda só o valor): no contrato de item único e sem
+  // desconto, o valor e o serviço mandados trocam o item único (a tela antiga continua funcionando); com vários itens
+  // ou desconto, os gravados ficam como estão (o valor digitado não desmancha os itens)
+  const gravados = await itensDoContrato(prisma, id);
+  const linhasGravadas = itensDaCobranca({ ...existente, itens: gravados });
+  const itemUnico = linhasGravadas.length <= 1 && existente.desconto == null;
+  const entradaItens = itensDaTela
+    ? { itens: itensDaTela, descontoTipo, desconto }
+    : itemUnico
+      ? {
+          itens: itensDaCobranca({ numero: resto.numero, periodicidade: resto.periodicidade, valorMensal: _valorDigitado, servicoId: _servicoDigitado === undefined ? existente.servicoId : _servicoDigitado })
+            .map((it) => ({ ...it, descricao: linhasGravadas[0]?.descricao ?? it.descricao })),
+        }
+      : { itens: linhasGravadas, descontoTipo: existente.descontoTipo, desconto: Number(existente.desconto) };
+  let itensGravar: Awaited<ReturnType<typeof itensParaGravar>>;
+  let faturamentoGravar: Awaited<ReturnType<typeof faturamentoParaGravar>>;
+  // Cliente, locais, tipos de OS, técnicos e serviços dos itens precisam ser da mesma empresa (o serviço que o
+  // contrato já tinha, mesmo inativo, vale)
   try {
-    await Promise.all([
+    [itensGravar, faturamentoGravar] = await Promise.all([
+      itensParaGravar(empresaId, entradaItens, [existente.servicoId, ...gravados.map((g) => g.servicoId)]),
+      // PR2: categoria, centro de custo e conta de recebimento da empresa (os que o contrato já tinha valem)
+      faturamentoParaGravar(empresaId, { categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota }, existente),
       validarRefEmpresa("cliente", resto.clienteId, empresaId, "Cliente"),
       validarRefsEmpresa("unidade", unidadeIds, empresaId, "Local"),
       validarRefsEmpresa("tipoOs", [tipoOsRecorrenciaId], empresaId, "Tipo de OS"),
       validarRefsEmpresa("tecnico", [responsavelTecnicoId, tecnicoRecorrenciaId], empresaId, "Técnico"),
-      // Serviço padrão: da empresa; escolha nova precisa estar ativo (manter o atual, mesmo inativo, vale)
-      validarRefEmpresa("servico", resto.servicoId, empresaId, "Serviço padrão", { novoAtivo: true, manter: [existente.servicoId] }),
     ]);
-  } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  } catch (e) {
+    if (e instanceof ErroItensContrato) return erroNoCampo(e.campo, e.message, 400);
+    const r = respostaRefEmpresa(e); if (r) return r; throw e;
+  }
   // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
   try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
   catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
@@ -90,11 +120,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const c = await tx.contrato.update({
       where: { id },
       data: {
-        ...resto,
+        // CT-08: renovação automática e alertas por contrato não existem; o gravado nessas colunas fica como está
+        ...semCamposSemRotina(resto),
         dataInicio: new Date(dataInicio),
         dataFim: dataFim ? new Date(dataFim) : null,
-        valorMensal: valorMensal ?? null,
-        valorTotal: valorTotal ?? null,
+        // Derivados dos itens: valor da cobrança, desconto, serviço da nota e o total da vigência
+        ...itensGravar.contrato,
+        // PR2: classificação e informações de pagamento das cobranças
+        ...faturamentoGravar,
+        valorTotal: valorTotalDaVigencia(itensGravar.contrato.valorMensal, dataInicio.slice(0, 10), dataFim ? dataFim.slice(0, 10) : null, resto.periodicidade),
         responsavelTecnicoId: responsavelTecnicoId || null,
         tipoOsRecorrenciaId: tipoOsRecorrenciaId || null,
         tecnicoRecorrenciaId: tecnicoRecorrenciaId || null,
@@ -108,6 +142,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
       include: { unidades: true },
     });
+    await gravarItensDoContrato(tx, id, itensGravar.itens);
     // A ART do contrato pelo item da ART (undefined: a tela não mandou, nada muda)
     if (artId !== undefined) await definirArtDoContrato(tx, empresaId, id, c.clienteId, artId);
     return c;

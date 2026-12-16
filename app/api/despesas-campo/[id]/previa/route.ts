@@ -1,12 +1,19 @@
 import { NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { chaveDiaCivil } from "@/lib/fuso";
 import { soEscritorio } from "@/lib/execucao/despesas";
-import { previaDoReembolso } from "@/lib/reembolso/servidor";
+import { configDaEmpresa, previaDoReembolso } from "@/lib/reembolso/servidor";
+import { contaSugeridaDaDespesa } from "@/lib/financeiro/despesa-campo-conta-server";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** GET — antes de aprovar: o dia do reembolso pela regra da empresa, a conta do grupo que já existe e para onde vai. */
+/**
+ * GET — antes de aprovar.
+ *  - Do bolso: o dia do reembolso pela regra da empresa, a conta do grupo que já existe e para onde vai.
+ *  - Pela empresa (decisão de 12/12): `{ empresa: { dia, contas, sugerida, centros, centroPadrao } }` — as contas e os
+ *    cartões ativos para escolher quem pagou (a sugerida já marcada) e os centros de custo da conta já paga.
+ */
 export async function GET(_req: Request, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
@@ -14,7 +21,17 @@ export async function GET(_req: Request, { params }: Params) {
   if (fora) return fora;
   const { id } = await params;
   const empresaId = guard.session.user.empresaId;
-  const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: { tecnicoId: true } });
+  const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: { tecnicoId: true, pagamento: true, pagamentoMeio: true, contaBancariaId: true, data: true } });
   if (!d) return NextResponse.json({ erro: "Despesa não encontrada." }, { status: 404 });
-  return NextResponse.json(await previaDoReembolso(empresaId, d.tecnicoId), { headers: { "Cache-Control": "private, no-store" } });
+  const cabecalhos = { headers: { "Cache-Control": "private, no-store" } };
+  if (d.pagamento === "EMPRESA") {
+    const [{ contas, sugerida }, centros, cfg] = await Promise.all([
+      contaSugeridaDaDespesa(empresaId, d),
+      prisma.centroCusto.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+      configDaEmpresa(empresaId),
+    ]);
+    const centroPadrao = cfg.centroCustoId && centros.some((c) => c.id === cfg.centroCustoId) ? cfg.centroCustoId : null;
+    return NextResponse.json({ empresa: { dia: chaveDiaCivil(d.data), meio: d.pagamentoMeio, contas, sugerida, centros, centroPadrao } }, cabecalhos);
+  }
+  return NextResponse.json(await previaDoReembolso(empresaId, d.tecnicoId), cabecalhos);
 }

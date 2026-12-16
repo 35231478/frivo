@@ -5,6 +5,8 @@ import { permissoesDoUsuario, permissoesExcedentes, soModulosConhecidos, type Pe
 import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
 import { garantirModelosPadrao } from "@/lib/folha/server";
 import { ErroRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
+import { hojeBR } from "@/lib/periodo";
+import { errosDaConta, ehTipoConta, limparParaTipo, type DadosConta } from "@/lib/financeiro/contas-financeiras";
 import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
 import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { criarConvite, estadoDoConvite } from "@/lib/acesso/convite-acesso";
@@ -19,7 +21,9 @@ import { custoDoKit } from "@/lib/estoque/composicao";
 import { kitMaterialComNome, montarItensKit, montarMateriaisServico } from "@/lib/estoque/composicao-server";
 import { montarMaterialEquipamento } from "@/lib/execucao/material-padrao";
 import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
+import { bancoDoCodigo } from "@/lib/financeiro/bancos";
+import { dadosDasContas } from "@/lib/financeiro/contas-bancarias-server";
 
 /**
  * Regras ESPECÍFICAS de alguns cadastros padronizados (perfis de acesso, modelos de encargos,
@@ -552,7 +556,7 @@ const msgKit = (k: { nome: string; ativo: boolean }) =>
 
 /**
  * Kit: nome único na empresa; itens = produtos da empresa (novo precisa estar ativo; o que o kit já tinha fica).
- * A lista traz o custo de referência (último custo de compra × quantidade) — informativo, nunca vira preço.
+ * A lista traz o custo de referência (custo médio × quantidade) — informativo, nunca vira preço.
  */
 type ItemKitEntrada = { produtoId: string; quantidade: unknown; escalaComprimento?: boolean | null; arredondaCima?: boolean | null };
 /** O erro dos metros do kit no campo certo (comprimento, valor do metro ou os itens) */
@@ -587,7 +591,7 @@ const kitsMaterial: RegrasCadastro = {
   }),
   async enriquecer(itens, empresaId) {
     const produtoIds = itens.flatMap((k) => ((k.itens ?? []) as { produtoId: string }[]).map((i) => i.produtoId));
-    const custos = await ultimosCustos(empresaId, produtoIds);
+    const custos = await custosMedios(empresaId, produtoIds);
     return itens.map((k) => ({ ...k, custoReferencia: custoDoKit({ itens: (k.itens ?? []) as ItemKitEntrada[], comprimentoPadrao: k.comprimentoPadrao }, custos) }));
   },
   async impacto(k, empresaId) {
@@ -607,13 +611,64 @@ async function contaBancariaComNome(empresaId: string, nome: string, exceto?: st
   });
 }
 const msgContaBancaria = (c: { nome: string; ativo: boolean }) =>
-  `Já existe a conta bancária “${c.nome}”${c.ativo ? "" : " (inativa — reative-a em vez de cadastrar de novo)"}.`;
+  `Já existe a conta “${c.nome}”${c.ativo ? "" : " (inativa — reative-a em vez de cadastrar de novo)"}.`;
+
+/**
+ * O que vai para o banco: o nome do banco sai da lista pelo código (sem código, fica o texto que veio); a data do
+ * saldo inicial vira data. Só o que veio nos dados (edição parcial).
+ */
+function dadosContaBancaria(dados: Record<string, unknown>): Record<string, unknown> {
+  const d = { ...dados };
+  if (d.codigoBanco !== undefined) {
+    const b = bancoDoCodigo(d.codigoBanco as string | null);
+    d.banco = b ? b.nome : d.banco === undefined ? null : d.banco;
+  }
+  if (typeof d.saldoInicialEm === "string") d.saldoInicialEm = new Date(`${d.saldoInicialEm}T00:00:00.000Z`);
+  return d;
+}
+
+/** Uma conta padrão por empresa: marcar esta desmarca as outras (na mesma transação) */
+async function gravarContaBancaria(empresaId: string, id: string | null, data: Record<string, unknown>) {
+  return prisma.$transaction(async (tx) => {
+    const item = id
+      ? await tx.contaBancaria.update({ where: { id }, data })
+      : await tx.contaBancaria.create({ data: { ...(data as { nome: string }), empresaId, ativo: true } });
+    if (data.padrao === true) await tx.contaBancaria.updateMany({ where: { empresaId, padrao: true, id: { not: item.id } }, data: { padrao: false } });
+    return item;
+  });
+}
+
+/**
+ * Contas financeiras (docs/fluxo-extrato, Parte 6): gravando com o tipo (o cadastro em passos), confere os três passos
+ * com as mensagens da tela e grava vazio o que não vale para o tipo. Sem o tipo (conta antiga, gravação parcial pela
+ * API), passa como antes. No cartão, a conta que paga a fatura é outra conta da empresa, não um cartão; escolha nova
+ * precisa estar ativa.
+ */
+async function conferirContaFinanceira(dados: Record<string, unknown>, empresaId: string, existente?: { id: string; contaPagamentoId?: unknown }):
+  Promise<{ dados: Record<string, unknown> } | Gravacao> {
+  if (!ehTipoConta(dados.tipo)) return { dados };
+  const d = limparParaTipo(dados.tipo, dados);
+  const erros = errosDaConta(d as DadosConta, hojeBR());
+  if (Object.keys(erros).length) return { ok: false, status: 400, erro: Object.values(erros)[0], campos: erros };
+  if (d.tipo === "CARTAO_CREDITO") {
+    const id = String(d.contaPagamentoId);
+    const msg = (erro: string): Gravacao => falha(400, erro, "contaPagamentoId");
+    if (existente && id === existente.id) return msg("A fatura é paga por outra conta, não pelo próprio cartão.");
+    const c = await prisma.contaBancaria.findFirst({ where: { id, empresaId }, select: { tipo: true, ativo: true } });
+    if (!c) return msg("Conta não encontrada.");
+    if (c.tipo === "CARTAO_CREDITO") return msg("A fatura é paga por uma conta, não por outro cartão.");
+    if (!c.ativo && id !== existente?.contaPagamentoId) return msg("Conta inativa: escolha uma conta ativa.");
+  }
+  return { dados: d };
+}
 
 const contasBancarias: RegrasCadastro = {
   async criar(dados, ator) {
     const dup = await contaBancariaComNome(ator.empresaId, String(dados.nome));
     if (dup) return falha(409, msgContaBancaria(dup), "nome");
-    const item = await prisma.contaBancaria.create({ data: { ...(dados as { nome: string }), empresaId: ator.empresaId, ativo: true } });
+    const conf = await conferirContaFinanceira(dados, ator.empresaId);
+    if (!("dados" in conf)) return conf;
+    const item = await gravarContaBancaria(ator.empresaId, null, dadosContaBancaria(conf.dados));
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -621,14 +676,38 @@ const contasBancarias: RegrasCadastro = {
       const dup = await contaBancariaComNome(ator.empresaId, dados.nome, existente.id);
       if (dup) return falha(409, msgContaBancaria(dup), "nome");
     }
-    const item = await prisma.contaBancaria.update({ where: { id: existente.id }, data: dados as { nome?: string } });
+    if (dados.padrao === true && existente.ativo === false) return falha(400, "Conta inativa não pode ser a padrão: reative antes.", "padrao");
+    const conf = await conferirContaFinanceira(dados, ator.empresaId, existente as { id: string; contaPagamentoId?: unknown });
+    if (!("dados" in conf)) return conf;
+    const item = await gravarContaBancaria(ator.empresaId, existente.id, dadosContaBancaria(conf.dados));
     return { ok: true, item };
   },
+  // Saldo, movimento e situação do boleto de cada linha (lib/financeiro/contas-bancarias-server.ts)
+  async enriquecer(itens, empresaId) {
+    const dados = await dadosDasContas(empresaId, itens as unknown as { id: string; saldoInicial: unknown; saldoInicialEm: Date | null }[]);
+    return itens.map((i) => ({ ...i, ...dados.get(i.id as string) }));
+  },
+  // O boleto ligado cai nesta conta: inativar só depois de desligar "Emite boleto"
+  async bloqueioAtivo(c, ativo, ator) {
+    if (ativo) return null;
+    const integ = await prisma.integracaoInter.count({ where: { empresaId: ator.empresaId, contaBancariaId: c.id } });
+    return integ ? "O boleto cai nesta conta: desligue “Emite boleto” antes de inativar." : null;
+  },
   async impacto(c, empresaId) {
-    const abertas = await prisma.contaReceber.count({ where: { empresaId, contaBancariaId: c.id, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] } } });
+    const [abertas, despesas] = await Promise.all([
+      prisma.contaReceber.count({ where: { empresaId, contaBancariaId: c.id, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] } } }),
+      prisma.contaPagar.count({ where: { empresaId, contaBancariaId: c.id, status: { in: ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] } } }),
+    ]);
+    const avisos: string[] = [];
+    if (abertas) avisos.push(`Está em ${pl(abertas, "conta a receber em aberto", "contas a receber em aberto")}: seguem com esta conta (como “inativa”); só sai das próximas.`);
+    if (despesas) avisos.push(`É a conta de pagamento de ${pl(despesas, "despesa em aberto", "despesas em aberto")}: seguem com ela.`);
+    if (c.padrao) avisos.push("É a conta padrão: as cobranças e as despesas novas passam a vir sem conta marcada até outra virar padrão.");
     return {
-      usos: [{ rotulo: pl(abertas, "conta a receber em aberto", "contas a receber em aberto"), total: abertas }],
-      avisos: abertas ? [`Está em ${pl(abertas, "conta a receber em aberto", "contas a receber em aberto")}: seguem com esta conta (como “inativa”); só sai das próximas.`] : [],
+      usos: [
+        { rotulo: pl(abertas, "conta a receber em aberto", "contas a receber em aberto"), total: abertas },
+        ...(despesas ? [{ rotulo: pl(despesas, "conta a pagar em aberto", "contas a pagar em aberto"), total: despesas }] : []),
+      ],
+      avisos,
     };
   },
 };
@@ -758,7 +837,38 @@ const motivosUrgencia: RegrasCadastro = {
   antesDeListar: async (empresaId) => { const { motivosUrgenciaDaEmpresa } = await import("@/lib/portal/chamado-urgencia-server"); await motivosUrgenciaDaEmpresa(empresaId); },
 };
 
+/**
+ * OS igual ao Field (parte 12): marcador e classificação têm o NOME ÚNICO na empresa (sem caixa). Repetido: 409 no
+ * campo nome. Um inativo com o mesmo nome volta (reativado, com a cor nova), como no "+ Adicionar" da OS.
+ */
+function nomeUnico(modelo: "osMarcador" | "classificacaoAtividade", rotulo: string): RegrasCadastro {
+  const t = () => (modelo === "osMarcador" ? prisma.osMarcador : prisma.classificacaoAtividade) as any;
+  const igual = (empresaId: string, nome: string, fora?: string) =>
+    t().findFirst({ where: { empresaId, nome: { equals: nome, mode: "insensitive" }, ...(fora ? { id: { not: fora } } : {}) } });
+  return {
+    criar: async (dados, ator) => {
+      const nome = String(dados.nome ?? "").trim();
+      const existe = await igual(ator.empresaId, nome);
+      if (existe?.ativo) return falha(409, `Já existe ${rotulo} com esse nome.`, "nome");
+      const item = existe
+        ? await t().update({ where: { id: existe.id }, data: { ...dados, nome, ativo: true } })
+        : await t().create({ data: { ...dados, nome, empresaId: ator.empresaId, ativo: true } });
+      return { ok: true, item };
+    },
+    editar: async (existente, dados, ator) => {
+      if (typeof dados.nome === "string") {
+        const nome = dados.nome.trim();
+        if (await igual(ator.empresaId, nome, String(existente.id))) return falha(409, `Já existe ${rotulo} com esse nome.`, "nome");
+        dados = { ...dados, nome };
+      }
+      return { ok: true, item: await t().update({ where: { id: existente.id }, data: dados }) };
+    },
+  };
+}
+
 export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
+  "os-marcadores": nomeUnico("osMarcador", "um marcador"),
+  "classificacoes-atividade": nomeUnico("classificacaoAtividade", "uma classificação"),
   "motivos-pausa": motivosPausa,
   "tipos-problema": tiposProblema,
   "tipos-os": tiposOs,

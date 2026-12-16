@@ -1,13 +1,13 @@
 "use client";
 
-import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
+import { PlanoCategorias } from "@/components/financeiro/plano-categorias";
 import { TelaCadastroApoio } from "@/components/config/tela-cadastro-apoio";
 
-/** Cadastro padronizado: campos, colunas, validação e permissões em lib/cadastros/registro.ts. */
+/** O mesmo plano de categorias de Financeiro › Cadastros (PR 2), aberto também por Configurações. */
 export function TelaCategoriasFinanceiras() {
   return (
-    <TelaCadastroApoio titulo="Categorias financeiras" descricao="Classificação de cobranças e despesas">
-      <CadastroPadrao entidade="categorias-financeiras" />
+    <TelaCadastroApoio titulo="Categorias financeiras" descricao="Planos de receita e de despesa, com grupos numerados">
+      <PlanoCategorias />
     </TelaCadastroApoio>
   );
 }

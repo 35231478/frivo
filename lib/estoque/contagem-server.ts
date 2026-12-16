@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { pode, permissoesDoUsuario, type Permissoes } from "@/lib/permissoes";
 import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 import { controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
 import {
   diferencaDoItem, horaDaContagem, numeroContagem, resumoConferencia, rotuloLocal, valorDaDiferenca,
@@ -180,7 +180,8 @@ export async function registrarContagem(ator: AtorContagem, id: string, itens: L
     const c = await contagemDaEmpresa(tx, ator.empresaId, id);
     conferirAcesso(ator, c, "contar");
     if (c.situacao !== "ABERTA") throw new ErroContagem(c.situacao === "CANCELADA" ? "A contagem foi cancelada." : "A contagem já foi concluída.", 409);
-    const custos = await ultimosCustos(ator.empresaId, itens.map((i) => i.produtoId), {}, tx);
+    // CT-3 (decidido 07/12): a diferença vale pelo CUSTO MÉDIO, o mesmo da lista do estoque (lib/estoque/custo)
+    const custos = await custosMedios(ator.empresaId, itens.map((i) => i.produtoId), tx);
     // A17: contagem de VEÍCULO com "Controlar estoque do veículo" ligado compara com o saldo DO VEÍCULO (desligado: o
     // de sempre, o saldo do razão)
     const doVeiculo = c.localTipo === "VEICULO" && !!c.veiculoId && await controlaEstoqueVeiculo(ator.empresaId, tx);

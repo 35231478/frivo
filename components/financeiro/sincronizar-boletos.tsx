@@ -5,6 +5,19 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 
+/**
+ * Confere no banco os boletos em aberto e diz o resultado em uma frase. Uma só para o botão do topo e o menu do celular
+ * (PR 6). `ok` = o banco respondeu (a lista se atualiza).
+ */
+export async function sincronizarBoletos(): Promise<{ ok: boolean; msg: string }> {
+  try {
+    const res = await fetch("/api/inter/sincronizar", { method: "POST" });
+    const d = await res.json();
+    if (!res.ok) return { ok: false, msg: d.erro ?? "Erro ao sincronizar." };
+    return { ok: true, msg: `${d.total} ${d.total === 1 ? "boleto conferido" : "boletos conferidos"}: ${d.pagos} ${d.pagos === 1 ? "pago" : "pagos"}, ${d.cancelados} ${d.cancelados === 1 ? "cancelado" : "cancelados"}.` };
+  } catch { return { ok: false, msg: "Erro de conexão." }; }
+}
+
 export function SincronizarBoletos() {
   const router = useRouter();
   const [carregando, setCarregando] = useState(false);
@@ -13,13 +26,10 @@ export function SincronizarBoletos() {
   async function sincronizar() {
     setCarregando(true); setMsg("");
     try {
-      const res = await fetch("/api/inter/sincronizar", { method: "POST" });
-      const d = await res.json();
-      if (res.ok) {
-        setMsg(`${d.total} ${d.total === 1 ? "boleto conferido" : "boletos conferidos"}: ${d.pagos} ${d.pagos === 1 ? "pago" : "pagos"}, ${d.cancelados} ${d.cancelados === 1 ? "cancelado" : "cancelados"}.`);
-        router.refresh();
-      } else setMsg(d.erro ?? "Erro ao sincronizar.");
-    } catch { setMsg("Erro de conexão."); } finally { setCarregando(false); }
+      const r = await sincronizarBoletos();
+      setMsg(r.msg);
+      if (r.ok) router.refresh();
+    } finally { setCarregando(false); }
   }
 
   return (

@@ -51,7 +51,7 @@ describe.skipIf(!URL_PG)("cliente: salvar a aba Dados (PostgreSQL real)", () => 
       boletoUnicoMensal: true, reembolsaDespesas: true, agrupaAdicionais: true,
     } });
     sessao.atual = { user: { id: "u1", name: "Ana", email: "a@x.test", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } };
-  });
+  }, 240_000); // o db push passa de 10 s com o CI cheio (o prazo dos outros testes PG)
 
   afterAll(async () => {
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);

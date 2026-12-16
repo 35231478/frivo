@@ -1,0 +1,137 @@
+/**
+ * Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, no desenho do Conta Azul. Só entra o que o
+ * Frivo tem e abre de verdade; cada relatório só aparece para quem pode abrir a tela dele, com o módulo ligado.
+ */
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { catalogoRelatorios, hrefManutencoes, relatoriosFavoritos, relatoriosVisiveis, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import type { Permissoes } from "@/lib/permissoes";
+
+const RAIZ = path.resolve(__dirname, "../..");
+const ler = (f: string) => readFileSync(path.join(RAIZ, f), "utf8");
+const ligado = () => true;
+const ids = (gs: { relatorios: { id: string }[] }[]) => gs.flatMap((g) => g.relatorios.map((r) => r.id));
+
+describe("O catálogo", () => {
+  const cat = catalogoRelatorios(2026);
+
+  it("os grupos na ordem do Conta Azul, só os que o Frivo tem (a DRE pela competência, no ano de hoje), e o Serviços do operacional no fim", () => {
+    expect(cat.map((g) => g.nome)).toEqual(["DRE", "Fluxo de caixa", "Visão de caixa", "Análise financeira", "Vendas", "Pessoal", "Estoque", "Serviços"]);
+    expect(cat[0].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([["dre", "/financeiro/relatorios/dre?ano=2026", "pagina"]]);
+    expect(cat[2].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([["visao-de-caixa", "/financeiro/relatorios/visao-de-caixa?ano=2026", "pagina"]]);
+  });
+
+  it("Manutenções de contratos abre o relatório do Contratos, vindo da página (a seta volta para ela), com a permissão do Contratos", () => {
+    const r = cat.find((g) => g.id === "servicos")!.relatorios[0];
+    expect(r).toMatchObject({ id: "manutencoes", nome: "Manutenções de contratos", href: "/contratos/relatorio?voltar=relatorios", modo: "pagina" });
+    expect(r.exige).toEqual({ modulo: "contratos", permissao: ["contratos", "visualizar"] });
+    expect(hrefManutencoes({ mes: 3, ano: 2026, deRelatorios: true })).toBe("/contratos/relatorio?mes=3&ano=2026&voltar=relatorios");
+    expect(hrefManutencoes({ mes: 3, ano: 2026 })).toBe("/contratos/relatorio?mes=3&ano=2026");
+    expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"contratos"/);
+  });
+
+  it("Cumprimento de prazos abre a tela das OS vindo da página (a seta volta para ela), com Relatórios › Visualizar e a porta das OS", () => {
+    const r = cat.find((g) => g.id === "servicos")!.relatorios.find((x) => x.id === "cumprimento-prazos")!;
+    expect(r).toMatchObject({ nome: "Cumprimento de prazos", href: "/ordens/cumprimento?voltar=relatorios", modo: "pagina" });
+    expect(r.exige).toEqual({ modulo: "relatorios", permissao: ["relatorios", "visualizar"], entrar: "ordens" });
+    const pagina = ler("app/(dashboard)/ordens/cumprimento/page.tsx");
+    expect(pagina).toMatch(/href=\{sp\.voltar === "relatorios" \? URL_RELATORIOS : "\/ordens"\}/);
+    expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"relatorios"/);
+  });
+
+  it("a Análise de inadimplentes abre a página dela, primeira da Análise financeira, com a permissão do receber", () => {
+    const g = cat.find((x) => x.id === "analise-financeira")!;
+    expect(g.relatorios[0]).toMatchObject({ id: "inadimplentes", nome: "Análise de inadimplentes", href: "/financeiro/relatorios/inadimplentes", modo: "pagina" });
+    expect(g.relatorios[0].exige).toEqual({ modulo: "financeiro", permissao: ["financeiro", "contasReceber"] });
+  });
+
+  it("cada relatório tem nome, uma linha de descrição e um destino que existe no Frivo", () => {
+    for (const r of cat.flatMap((g) => g.relatorios)) {
+      expect(r.nome.length).toBeGreaterThanOrEqual(3);
+      expect(r.descricao).toMatch(/\.$/);
+      expect(r.descricao).not.toMatch(/\n/);
+      const rota = r.href.split("?")[0];
+      const arquivo = rota.startsWith("/api/") ? `app${rota}/route.ts` : `app/(dashboard)${rota}/page.tsx`;
+      expect(existsSync(path.join(RAIZ, arquivo)), `${r.id}: ${arquivo}`).toBe(true);
+    }
+  });
+
+  it("o Fluxo mensal abre no ano de hoje; a Relação de contas é uma tela só; a relação de lançamentos abre a impressão numa aba", () => {
+    const todos = Object.fromEntries(cat.flatMap((g) => g.relatorios).map((r) => [r.id, r]));
+    expect(todos["fluxo-mensal"].href).toBe("/financeiro/fluxo-caixa?visao=mensal&ano=2026");
+    // Como o CA: um relatório só para o receber e o pagar (não mais os dois PDFs)
+    expect(todos["relacao-contas"]).toMatchObject({ nome: "Relação de contas a receber/pagar", href: "/financeiro/relatorios/relacao-contas", modo: "pagina" });
+    expect(todos["relacao-receber"]).toBeUndefined();
+    expect(todos["relacao-pagar"]).toBeUndefined();
+    expect(todos["relacao-lancamentos"]).toMatchObject({ href: "/financeiro/extrato/imprimir", modo: "aba" });
+    expect(todos["fluxo-diario"].modo).toBe("pagina");
+  });
+});
+
+describe("Quem vê o quê", () => {
+  it("o administrador vê todos", () => {
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(13);
+  });
+
+  it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
+    const so = (p: Permissoes) => ids(relatoriosVisiveis(2026, { permissoes: p, role: "USUARIO" }, ligado));
+    // A Relação de contas abre com o receber OU o pagar (a tela mostra só o lado que a pessoa pode ver)
+    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "relacao-contas"]);
+    expect(so({ financeiro: { visualizar: true } })).toEqual(["relacao-contas"]);
+    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "relacao-lancamentos"]);
+    expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
+    // 16/12: o Custo de pessoal saiu do menu e abre daqui, com a mesma porta (Financeiro › Folha)
+    expect(so({ financeiro: { folha: true } })).toEqual(["custo-pessoal"]);
+    expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque"]);
+    expect(so({ contratos: { visualizar: true } })).toEqual(["manutencoes"]);
+    // O Cumprimento de prazos fica em /ordens: precisa também entrar nas OS (a porta do middleware)
+    expect(so({ relatorios: { visualizar: true }, ordens: { visualizar: true } })).toEqual(["cumprimento-prazos"]);
+    expect(so({ relatorios: { visualizar: true } })).toEqual([]);
+    expect(so({ ordens: { visualizar: true } })).toEqual([]);
+    expect(relatoriosVisiveis(2026, { permissoes: { financeiro: { contasReceber: true } }, role: "USUARIO" }, ligado).map((g) => g.id)).toEqual(["analise-financeira"]);
+  });
+
+  it("módulo desligado na empresa tira o relatório dele", () => {
+    const semEstoque = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "estoque");
+    expect(semEstoque.map((g) => g.id)).not.toContain("estoque");
+    const semRelatorios = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "relatorios");
+    expect(ids(semRelatorios)).not.toContain("cumprimento-prazos");
+    const semContratos = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "contratos");
+    expect(ids(semContratos)).not.toContain("manutencoes");
+    // Sem os dois módulos, o grupo Serviços some
+    const semServicos = relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (m) => m !== "contratos" && m !== "relatorios");
+    expect(semServicos.map((g) => g.id)).not.toContain("servicos");
+  });
+
+  it("os favoritos na ordem marcada, sem o que a pessoa não vê mais", () => {
+    const gs = relatoriosVisiveis(2026, { permissoes: { financeiro: { fluxoCaixa: true } }, role: "USUARIO" }, ligado);
+    expect(relatoriosFavoritos(gs, ["analise-categorias", "relacao-pagar", "fluxo-diario", "sumiu"]).map((r) => r.id))
+      .toEqual(["analise-categorias", "fluxo-diario"]);
+  });
+});
+
+describe("Onde a página aparece", () => {
+  it("a página confere o módulo, filtra pelo usuário e manda para sem permissão quem não vê nenhum", () => {
+    const src = ler("app/(dashboard)/financeiro/relatorios/page.tsx");
+    expect(src).toMatch(/exigirModuloNaPagina\("financeiro"\)/);
+    expect(src).toMatch(/relatoriosVisiveis\(anoBR\(\), u,/);
+    expect(src).toMatch(/if \(grupos\.length === 0\) redirect\("\/sem-permissao"\)/);
+  });
+
+  it("menu lateral, lista de páginas e o item Relatórios financeiros nos Relatórios ▾", () => {
+    expect(URL_RELATORIOS).toBe("/financeiro/relatorios");
+    expect(ler("components/layout/sidebar.tsx")).toMatch(/href: "\/financeiro\/relatorios", icone: BarChart3, label: "Relatórios"/);
+    expect(ler("lib/navegacao/paginas-painel.ts")).toContain('"/financeiro/relatorios"');
+    for (const f of ["extrato-view", "competencia-view", "contas-receber-view", "contas-pagar-view"]) {
+      expect(ler(`components/financeiro/${f}.tsx`), f).toMatch(/<ItemMenu id="relatorios-financeiros" icone=\{\w+\} href=\{URL_RELATORIOS\}>Relatórios financeiros<\/ItemMenu>/);
+    }
+  });
+
+  it("a estrela guarda o favorito (a mesma rota das preferências) e o grupo abre e fecha", () => {
+    const src = ler("components/financeiro/relatorios-view.tsx");
+    expect(src).toMatch(/useFiltrosFavoritos\(TELA_FAVORITOS\)/);
+    expect(src).toMatch(/aria-expanded=\{aberto\}/);
+    expect(src).toMatch(/data-favoritar-relatorio=\{r\.id\}/);
+  });
+});

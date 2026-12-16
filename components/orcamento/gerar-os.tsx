@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { FormField } from "@/components/ui/form-field";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { Dica } from "@/components/ui/dica";
+import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { toast } from "@/components/ui/avisos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
@@ -41,8 +42,8 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, podeCriar, 
   const [aberto, setAberto] = useState(false);
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [agendarPara, setAgendarPara] = useState("");
-  // Teste de campo 05/12: o dia sem hora = a OS nasce "sem horário" (nada de 08:00 posto sozinho)
-  const [semHorario, setSemHorario] = useState(false);
+  // Agenda (anotação do Edione, 07/12): agendar exige horário; o dia escolhido já traz a hora padrão da empresa
+  const horaPadrao = useHoraPadraoAgenda(aberto);
   const [horaRuim, setHoraRuim] = useState<string | null>(null);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
   const [erro, setErro] = useState("");
@@ -84,7 +85,7 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, podeCriar, 
     try {
       const r = await fetch(`/api/orcamentos/${orcamentoId}/gerar-os`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, semHorario: !!agendarPara && semHorario, ...corpoExecucao(execucao) } }),
+        body: JSON.stringify({ execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.os) { setErro(d.erro ?? "Não foi possível gerar a OS."); return; }
@@ -136,9 +137,8 @@ export function GerarOs({ orcamentoId, codigo, clienteId, itens, os, podeCriar, 
             <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao}
               onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro(""); } }} erro={faltaExecutor} />
           </FormField>
-          <FormField label="Agendar para" dica="Opcional. Data da primeira atividade, exibida no calendário. A hora também é opcional: sem ela, a OS fica sem horário.">
-            <InputDataHora aria-label="Agendar para" value={agendarPara} permiteSemHorario semHorario={semHorario}
-              onChange={(iso, sem) => { setAgendarPara(iso); setSemHorario(!!sem); }}
+          <FormField label="Agendar para" dica="Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa.">
+            <InputDataHora aria-label="Agendar para" value={agendarPara} horaPadrao={horaPadrao} onChange={setAgendarPara}
               onProblema={(p) => { setHoraRuim(p); if (!p) setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
           </FormField>
           {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-gerar-os>{erro}</p>}

@@ -192,14 +192,17 @@ describe("técnico: lançar despesa", () => {
     await clicar($(`[data-lancar-despesa="${SEM_OS}"]`));
     await clicar($('[data-categoria="PEDAGIO"]'));
     await digitar($("[data-valor-despesa-campo]"), "12,50");
-    await clicar($('[data-modal-despesa] [data-pagamento="EMPRESA"]'));
+    // As três escolhas do app (decisão do dono do produto): dinheiro da empresa, cartão da empresa, meu dinheiro
+    expect($$('[data-modal-despesa] [data-forma-pagamento]').map((b) => b.getAttribute("data-forma-pagamento"))).toEqual(["EMPRESA_DINHEIRO", "EMPRESA_CARTAO", "PROPRIO"]);
+    expect(texto($('[data-forma-pagamento="EMPRESA_CARTAO"]'))).toBe("Paguei com cartão da empresaEntra na fatura do cartão.");
+    await clicar($('[data-modal-despesa] [data-forma-pagamento="EMPRESA_CARTAO"]'));
     await clicar($("[data-foto-falsa]"));
     await clicar(salvar());
     expect($("[data-modal-despesa]")).toBeNull();
     const fila = (await banco.fila()).filter((o) => o.tipo === "despesa");
     expect(fila).toHaveLength(1);
     expect(fila[0].atividadeId).toBe(SEM_OS);
-    expect((fila[0] as any).dados).toEqual({ clientId: expect.any(String), categoria: "PEDAGIO", valor: 12.5, data: HOJE, pagamento: "EMPRESA", foto: FOTO });
+    expect((fila[0] as any).dados).toEqual({ clientId: expect.any(String), categoria: "PEDAGIO", valor: 12.5, data: HOJE, pagamento: "EMPRESA", meio: "CARTAO", foto: FOTO });
     fechar();
     await abrirApp("/tecnico?ver=despesas");
     await esperarAte(() => !!$("[data-despesa][data-pendente]"), "no aparelho");
@@ -299,6 +302,8 @@ async function montarEscritorio(podeDecidir = true) {
     if (u.startsWith("/api/despesas-campo?")) return json({ despesas: lista, total: lista.length, situacoes: situacoesDe(lista), qtdExcluidas });
     if (u.endsWith("/aprovar")) return json({ contaPagarId: "cp1" });
     // REEMBOLSO: o modal de aprovação pede a prévia (o dia sai da regra "Quando reembolsar"; aqui, "Na aprovação")
+    // Decisão de 12/12: a paga pela empresa pede a conta ou o cartão que pagou (a prévia traz as contas e a sugerida)
+    if (u.endsWith("/d2/previa")) return json({ empresa: { dia: "2026-11-12", meio: null, contas: [{ id: "cbX", nome: "Caixa", tipo: "CAIXINHA" }], sugerida: "cbX", centros: [], centroPadrao: null } });
     if (u.endsWith("/previa")) return json({ quando: "NA_APROVACAO", dia: "2026-11-12", agrupa: false, destino: "PIX · CPF ***.***.**9-09 · João Silva", semDadosPagamento: false, grupo: null });
     return json({ ok: true });
   }));
@@ -311,7 +316,7 @@ async function montarEscritorio(podeDecidir = true) {
 
 describe("escritório: Financeiro › Despesas de campo", () => {
   // REEMBOLSO: o vencimento saiu do modal (vem da regra da empresa e aparece na prévia); a categoria segue indo
-  it("lista as pendentes com o resumo; a do bolso mostra a prévia do reembolso e manda a categoria; a da empresa não manda nada", async () => {
+  it("lista as pendentes com o resumo; a do bolso mostra a prévia do reembolso e manda a categoria; a da empresa manda a conta que pagou", async () => {
     lista = [D({}), D({ id: "d2", categoria: "ESTACIONAMENTO", categoriaNome: "Estacionamento", valor: 18, pagamento: "EMPRESA", descricao: null, os: { id: "osA", numero: "OS-1" } })];
     await montarEscritorio();
     expect(pedidos[0].url).toBe("/api/despesas-campo?status=PENDENTE");
@@ -331,10 +336,11 @@ describe("escritório: Financeiro › Despesas de campo", () => {
     await clicar($("[data-confirmar-aprovar]"));
     expect(pedidos.find((p) => p.metodo === "POST")).toEqual({ url: "/api/despesas-campo/d1/aprovar", metodo: "POST", corpo: { categoriaId: "cfV" } });
     await clicar($("[data-despesa-campo=d2] [data-aprovar]"));
-    expect($("[data-sem-reembolso]")).not.toBeNull();
-    expect($("[data-categoria-financeira]")).toBeNull();
+    await esperarAte(() => !!$("[data-conta-que-pagou]"), "contas");
+    expect($("[data-previa-reembolso]")).toBeNull();
+    expect(($("[data-conta-que-pagou]") as HTMLSelectElement).value).toBe("cbX");
     await clicar($("[data-confirmar-aprovar]"));
-    expect(pedidos.filter((p) => p.metodo === "POST")[1]).toEqual({ url: "/api/despesas-campo/d2/aprovar", metodo: "POST", corpo: {} });
+    expect(pedidos.filter((p) => p.metodo === "POST")[1]).toEqual({ url: "/api/despesas-campo/d2/aprovar", metodo: "POST", corpo: { contaBancariaId: "cbX", centroCustoId: null } });
   });
 
   it("recusar só com motivo (3+ letras), enviado sem espaços nas pontas", async () => {
@@ -388,13 +394,19 @@ describe("escritório: as despesas na OS", () => {
     await act(async () => { root.render(createElement(DespesasCampoOs, { osId: "osA" })); });
     await esperar();
   }
-  it("o custo da OS soma só as aprovadas; sem despesas, o card não aparece", async () => {
+  it("o custo da OS soma só as aprovadas; sem despesas, o vazio do Field (o botão desabilitado com o motivo)", async () => {
     await montarOs([D({ status: "APROVADA", valor: 18 }), D({ id: "d2", status: "PENDENTE", valor: 100 }), D({ id: "d3", status: "RECUSADA", valor: 50 }), D({ id: "d4", status: "APROVADA", valor: 0.4 })]);
     expect(texto($("[data-custo-despesas]"))).toBe("R$ 18,40");
     expect($$("[data-despesa-os]")).toHaveLength(4);
     fechar();
     await montarOs([]);
     expect($("[data-secao-despesas-campo]")).toBeNull();
+    expect(texto($("[data-despesas-vazio]"))).toContain("Nenhuma despesa adicionada.");
+    const botao = $<HTMLButtonElement>("[data-adicionar-despesa]")!;
+    expect(botao.disabled).toBe(true);
+    // Sem a permissão de editar a OS (a montagem acima não passa): desabilitado, com o motivo. O lançamento pelo
+    // escritório está em os-despesa-escritorio-ui.test.ts
+    expect(botao.getAttribute("aria-label")).toMatch(/permissão de editar ordens de serviço/);
   });
 });
 
@@ -524,8 +536,8 @@ describe("D7: o escritório vê a trilha", () => {
     vi.stubGlobal("fetch", vi.fn(async (u: string) => (u.includes("status=EXCLUIDAS")
       ? json({ despesas: [], excluidas: [{ id: "dx", colaborador: "João Silva", em: "2026-11-12T13:00:00.000Z", detalhes: "Pedágio · R$ 12,50 · 10/11/2026 · Cartão ou dinheiro da empresa" }] })
       : json(u.includes("categorias") ? CATS : { despesas: lista }))));
-    // FIN-90: "Excluídas pelo colaborador" é o filtro rápido ao lado de "Mais filtros", com a quantidade
-    expect(texto($('[data-filtro-rapido="situacao"]'))).toBe("Excluídas pelo colaborador1");
+    // FIN-90: "Excluídas" é o filtro rápido ao lado de "Mais filtros", com a quantidade (as do app e as do escritório)
+    expect(texto($('[data-filtro-rapido="situacao"]'))).toBe("Excluídas1");
     await clicar($('[data-filtro-rapido="situacao"]'));
     await esperarAte(() => !!$("[data-despesa-excluida]"), "excluídas");
     expect(texto($("[data-despesa-excluida=dx]"))).toContain("Pedágio · R$ 12,50 · 10/11/2026");
@@ -620,5 +632,22 @@ describe("auditoria 05/12 — despesas sem beco", () => {
     await clicar($("[data-excluir-despesa=a]"));
     expect(avisos.toast).toHaveBeenCalledWith(MSG_SEM_ESPACO, "erro");
     expect(avisos.toast).not.toHaveBeenCalledWith("Despesa excluída.");
+  });
+});
+
+describe("aba Despesas da OS: o que a despesa virou no financeiro", () => {
+  it("pendente, recusada, reembolso com a conta e paga pela empresa", async () => {
+    const { noFinanceiro } = await import("@/components/os/despesas-campo-os");
+    const base = { reembolso: null, contaPagar: null } as const;
+    expect(noFinanceiro({ ...base, status: "PENDENTE", pagamento: "PROPRIO" })).toMatch(/vira conta a pagar/);
+    expect(noFinanceiro({ ...base, status: "PENDENTE", pagamento: "EMPRESA" })).toBe("Ao aprovar, vira conta a pagar já paga na conta ou no cartão da empresa.");
+    expect(noFinanceiro({ ...base, status: "RECUSADA", pagamento: "PROPRIO" })).toMatch(/não entra/);
+    const reembolso = { id: "c1", numero: "CP-12", status: "PENDENTE", tipo: "AGRUPADO", dia: null, dadosPendentes: false };
+    expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "PROPRIO", reembolso })).toBe("Reembolso na conta a pagar CP-12 · a pagar.");
+    expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "PROPRIO", reembolso: { ...reembolso, status: "PAGO_TOTAL" } })).toMatch(/· paga\.$/);
+    // Decisão de 12/12: a paga pela empresa vira conta a pagar JÁ PAGA na conta ou no cartão; a aprovada antes, sem conta
+    expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "EMPRESA", contaPagar: { id: "c9", numero: "CP-30", status: "PAGO_TOTAL" }, contaQuePagou: "Cartão Visa" }))
+      .toBe("Conta a pagar CP-30 · paga em Cartão Visa.");
+    expect(noFinanceiro({ ...base, status: "APROVADA", pagamento: "EMPRESA" })).toMatch(/aprovada antes da conta automática/);
   });
 });

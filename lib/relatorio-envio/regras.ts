@@ -23,7 +23,7 @@ export const ROTULO_MODO: Record<ModoEnvio, string> = {
   AUTOMATICO: "Automático ao concluir a OS",
 };
 export const DICA_MODO: Record<ModoEnvio, string> = {
-  CONFERIR: "O escritório abre a OS, confere o relatório e envia em \"Conferir e enviar\".",
+  CONFERIR: "O escritório abre a OS, revisa o relatório e envia em \"Revisar e enviar\".",
   AUTOMATICO: "Quando a OS conclui, o relatório sai por e-mail aos contatos marcados. O WhatsApp continua pelo escritório.",
 };
 export const modoDe = (v: unknown): ModoEnvio => (v === "AUTOMATICO" ? "AUTOMATICO" : "CONFERIR");

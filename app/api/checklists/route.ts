@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { checklistPreenchidoSchema } from "@/lib/validations";
+import { itemGeraAlerta, PAGINA_CHECKLISTS, primeiroObrigatorioFaltando, statusPelosAlertas } from "@/lib/veiculos/checklist";
+
+const MSG_VEICULO_INATIVO = "Veículo inativo não recebe checklist. Reative o veículo antes.";
 
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("veiculos", "visualizar");
@@ -14,9 +17,28 @@ export async function GET(req: NextRequest) {
   const veiculoId = searchParams.get("veiculoId");
   // Por padrão só os ativos; ?inativos=1 devolve os inativados (para a aba "Inativos" e o Reativar)
   const inativos = searchParams.get("inativos") === "1";
+  // A busca e "Só com alertas" valem para TODOS os checklists, não só para os já carregados; a lista vem em páginas
+  // (?limite=, de 200 em 200) e o total vai no cabeçalho X-Total-Count para a tela oferecer "Mostrar mais".
+  const termos = (searchParams.get("busca") ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 5);
+  const soAlertas = searchParams.get("alertas") === "1";
+  const limite = Math.min(Math.max(Number.parseInt(searchParams.get("limite") ?? "", 10) || PAGINA_CHECKLISTS, 1), 2000);
 
-  const checklists = await prisma.checklistPreenchido.findMany({
-    where: { empresaId, inativadoEm: inativos ? { not: null } : null, ...(veiculoId && { veiculoId }) },
+  const where = {
+    empresaId, inativadoEm: inativos ? { not: null } : null, ...(veiculoId && { veiculoId }),
+    ...(soAlertas && { status: "COM_ALERTAS" as const }),
+    ...(termos.length > 0 && {
+      AND: termos.map((t) => ({
+        OR: [
+          { veiculo: { placa: { contains: t, mode: "insensitive" as const } } },
+          { veiculo: { modelo: { contains: t, mode: "insensitive" as const } } },
+          { colaborador: { nome: { contains: t, mode: "insensitive" as const } } },
+          { template: { nome: { contains: t, mode: "insensitive" as const } } },
+        ],
+      })),
+    }),
+  };
+  const [checklists, total] = await Promise.all([prisma.checklistPreenchido.findMany({
+    where,
     select: {
       id: true, status: true, criadoEm: true, editadoEm: true, inativadoEm: true, observacaoGeral: true, veiculoId: true,
       veiculo: { select: { placa: true, modelo: true } },
@@ -27,10 +49,13 @@ export async function GET(req: NextRequest) {
       itens: { select: { alerta: true } },
     },
     orderBy: { criadoEm: "desc" },
-    take: 200,
-  });
+    take: limite,
+  }), prisma.checklistPreenchido.count({ where })]);
 
-  return NextResponse.json(checklists.map(({ itens, ...c }) => ({ ...c, totalItens: itens.length, alertas: itens.filter((i) => i.alerta).length })));
+  return NextResponse.json(
+    checklists.map(({ itens, ...c }) => ({ ...c, totalItens: itens.length, alertas: itens.filter((i) => i.alerta).length })),
+    { headers: { "X-Total-Count": String(total) } },
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -48,6 +73,7 @@ export async function POST(req: NextRequest) {
 
   const veiculo = await prisma.veiculo.findFirst({ where: { id: veiculoId, empresaId } });
   if (!veiculo) return NextResponse.json({ erro: "Veículo não encontrado" }, { status: 404 });
+  if (veiculo.status === "INATIVO") return NextResponse.json({ erro: MSG_VEICULO_INATIVO }, { status: 400 });
   // Modelo de checklist e colaborador precisam ser da mesma empresa; os itens, do próprio modelo
   try {
     await Promise.all([
@@ -57,11 +83,20 @@ export async function POST(req: NextRequest) {
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   const itemIds = [...new Set(itens.map((i) => i.itemTemplateId))];
   // Itens do próprio modelo e ATIVOS (item removido na edição não entra em checklist novo)
-  if (itemIds.length && (await prisma.checklistItemTemplate.count({ where: { id: { in: itemIds }, templateId, ativo: true } })) !== itemIds.length)
-    return NextResponse.json({ erro: "Item de checklist inválido." }, { status: 400 });
+  const doModelo = await prisma.checklistItemTemplate.findMany({
+    where: { templateId, ativo: true },
+    select: { id: true, categoria: true, descricao: true, tipo: true, opcoes: true, obrigatorio: true, ordem: true },
+  });
+  const porId = new Map(doModelo.map((i) => [i.id, i]));
+  if (itemIds.some((id) => !porId.has(id))) return NextResponse.json({ erro: "Item de checklist inválido." }, { status: 400 });
 
-  const temAlerta = itens.some((i) => i.alerta);
-  const status = temAlerta ? "COM_ALERTAS" : "CONCLUIDO";
+  // Como na edição (PUT) e no app do técnico: obrigatórios e alertas conferidos aqui, não confiados à tela
+  const respostas = Object.fromEntries(itens.map((i) => [i.itemTemplateId, { valor: i.valor ?? null, foto: i.foto ?? null }]));
+  const faltando = primeiroObrigatorioFaltando(doModelo, respostas);
+  if (faltando) return NextResponse.json({ erro: faltando }, { status: 400 });
+  const alertas = itens.map((i) => itemGeraAlerta(porId.get(i.itemTemplateId)!, i.valor));
+  const temAlerta = alertas.some(Boolean);
+  const status = statusPelosAlertas(alertas);
 
   const checklist = await prisma.checklistPreenchido.create({
     data: {
@@ -72,11 +107,11 @@ export async function POST(req: NextRequest) {
       status,
       observacaoGeral: observacaoGeral || null,
       itens: {
-        create: itens.map((i) => ({
+        create: itens.map((i, n) => ({
           itemTemplateId: i.itemTemplateId,
           valor: i.valor || null,
           foto: i.foto || null,
-          alerta: i.alerta,
+          alerta: alertas[n],
         })),
       },
     },

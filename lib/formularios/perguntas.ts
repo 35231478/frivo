@@ -13,7 +13,7 @@ import { avaliarFaixa, avisoFaixa, textoFaixa, type Faixa } from "@/lib/checklis
 export type TipoCampo = "TEXTO_CURTO" | "TEXTO_LONGO" | "NUMERO" | "SIM_NAO" | "MULTIPLA_ESCOLHA" | "DATA" | "FOTO" | "ASSINATURA";
 
 /** O campo como o construtor e o app o veem (o mesmo do GET /api/formularios). */
-export interface CampoPergunta { id?: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown }
+export interface CampoPergunta { id?: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown; /** Os pontos de cada opção da escolha ({ "Opção": n }) */ pontos?: unknown }
 
 /** A resposta "Atenção" (gravada assim, por extenso, como "Sim" e "Não") */
 export const ATENCAO = "Atenção";

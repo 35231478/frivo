@@ -916,7 +916,7 @@ Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decis
 
 | Proposta | Decisão |
 |---|---|
-| 5.1 Vocabulário | Local, Obra, Agenda, Painel, Fluido refrigerante; Excluir só para apagar, Inativar para tirar das listas, Remover para desvincular, Cancelar para OS e orçamento. Registrado em `docs/vocabulario.md`. "App do colaborador" e "Etiqueta" continuam esperando. |
+| 5.1 Vocabulário | Local, Obra, Agenda, Painel, Fluido refrigerante; Excluir só para apagar, Inativar para tirar das listas, Remover para desvincular, Cancelar para OS e orçamento. Registrado em `docs/vocabulario.md`. "App do colaborador" e "Etiqueta" aprovados em 09/12. |
 | 5.4 CT-03, CT-07, CT-08 | Renovação nunca automática: o sistema avisa antes do fim da vigência e o usuário clica em Renovar, já com o reajuste. "Aguardando assinatura" passa a funcionar. Os prazos de aviso viram configuração da empresa, com o padrão de hoje. |
 | 5.4 OR-07 e PRJ-09 | Orçamento aprovado vira contrato ou obra, já preenchido. |
 | 5.6 ES-5, CT-3, CT-4 | Ajuste e Inventário viram um só; custo sempre pelo custo médio; vários depósitos fica para depois do lançamento. |

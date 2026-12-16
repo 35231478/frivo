@@ -1,0 +1,90 @@
+/**
+ * COMPARTILHAR A OS (parte 6): o "Link da OS" por e-mail ou WhatsApp, com o registro no histórico (para quem foi).
+ * A regra de qual link é está em lib/os/ficha/compartilhar; o "Link de Assinatura" é o aceite (lib/os/aceite-server).
+ */
+import { prisma } from "@/lib/prisma";
+import { whatsappLink } from "@/lib/utils";
+import { emailConfigAtiva, enviarEmail } from "@/lib/email";
+import { destinatariosDaOs, whatsappParaAviso } from "@/lib/execucao/aviso-cliente";
+import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
+import { temModulo } from "@/lib/modulos/servidor";
+import { linkDoPortal } from "@/lib/portal/senha-provisoria";
+import { ACAO_COMPARTILHADA, linkDaOs, mensagemLinkDaOs, type CanalCompartilhar, type LinkDaOs } from "@/lib/os/ficha/compartilhar";
+
+export const TEMPLATE_LINK_OS = "OS_LINK";
+
+const SELECT_OS = {
+  id: true, numero: true, chamadoNumero: true, clienteId: true,
+  cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
+  contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true } },
+  empresa: { select: { nome: true, nomeFantasia: true } },
+} as const;
+
+const limpo = (s: string | null | undefined) => (s ?? "").trim();
+
+/** O link da OS para o cliente (caminho; o portal vai pelo login dele) */
+export async function linkDaOsNoServidor(empresaId: string, osId: string): Promise<LinkDaOs> {
+  const [geral, portal] = await Promise.all([
+    prisma.relatorioOs.findFirst({ where: { ordemServicoId: osId, empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: { tokenPublico: true } }),
+    temModulo(empresaId, "portal").catch(() => false),
+  ]);
+  return linkDaOs({ tokenRelatorio: geral?.tokenPublico ?? null, portal, osId });
+}
+
+/** O endereço completo: o relatório abre direto; o chamado do Portal passa pelo login do cliente */
+export const urlDoLink = (origem: string, l: Exclude<LinkDaOs, { tipo: "nenhum" }>) =>
+  l.tipo === "portal" ? linkDoPortal(origem, l.caminho) : `${origem}${l.caminho}`;
+
+export interface ResultadoCompartilhar {
+  url: string; mensagem: string; whatsappUrl: string | null;
+  emailEnviado: boolean; emailPara: string | null; erroEmail: string | null;
+}
+
+export class ErroCompartilhar extends Error { constructor(msg: string, readonly status: number) { super(msg); } }
+
+export async function compartilharOs(
+  ator: { empresaId: string; usuarioId: string; restrito: boolean }, osId: string, origem: string, canal: CanalCompartilhar,
+): Promise<ResultadoCompartilhar> {
+  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId: ator.empresaId }, select: SELECT_OS });
+  if (!os) throw new ErroCompartilhar("OS não encontrada", 404);
+  const link = await linkDaOsNoServidor(ator.empresaId, os.id);
+  if (link.tipo === "nenhum") throw new ErroCompartilhar(link.motivo, 409);
+
+  const url = urlDoLink(origem, link);
+  const empresa = limpo(os.empresa.nomeFantasia) || os.empresa.nome;
+  const numeroOs = os.chamadoNumero ?? os.numero;
+  const mensagem = mensagemLinkDaOs({ contato: os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null, numeroOs, empresa, url, tipo: link.tipo });
+  const r: ResultadoCompartilhar = { url, mensagem, whatsappUrl: null, emailEnviado: false, emailPara: null, erroEmail: null };
+
+  if (canal === "whatsapp") {
+    const numero = await whatsappParaAviso(os);
+    const liberado = !ator.restrito || (await carregarConfigApp(ator.empresaId)).exibirContatosCliente;
+    r.whatsappUrl = numero && liberado ? whatsappLink(numero, mensagem) : null;
+    if (r.whatsappUrl) await registrar(os.id, ator.usuarioId, "WhatsApp", [`WhatsApp ${numero}`]);
+    return r;
+  }
+
+  const dest = await destinatariosDaOs(os);
+  if ("motivo" in dest) r.erroEmail = dest.motivo;
+  else if (!(await emailConfigAtiva(ator.empresaId))) r.erroEmail = "e-mail da empresa não configurado";
+  else {
+    let envio: { ok: boolean; erro?: string };
+    try {
+      envio = await enviarEmail(ator.empresaId, {
+        tipo: TEMPLATE_LINK_OS, para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
+        variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: numeroOs, link_documento: url },
+      });
+    } catch (e) {
+      console.error("[compartilhar a OS] falha ao enviar o e-mail", e);
+      envio = { ok: false, erro: "erro inesperado" };
+    }
+    if (envio.ok) { r.emailEnviado = true; r.emailPara = dest.para; await registrar(os.id, ator.usuarioId, "e-mail", [dest.para, ...dest.cc]); }
+    else r.erroEmail = `falha no envio: ${envio.erro ?? "sem detalhe"}`;
+  }
+  return r;
+}
+
+const registrar = (osId: string, usuarioId: string, canal: string, destinatarios: string[]) =>
+  prisma.osHistorico.create({
+    data: { ordemServicoId: osId, usuarioId, acao: ACAO_COMPARTILHADA, detalhes: `Link da OS por ${canal}`, alteracoes: { destinatarios } },
+  });

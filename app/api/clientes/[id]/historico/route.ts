@@ -4,6 +4,7 @@ import { pode, type Acao } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { paginaHistoricoCliente } from "@/lib/clientes/historico-server";
 import { filtroOrcamentos, filtroOrdens } from "@/lib/escopo/proprios";
+import { periodoInstanteBR } from "@/lib/fuso";
 
 /**
  * Leva H — o HISTÓRICO AUTOMÁTICO do cliente (a linha do tempo da ficha). Quem vê o cliente vê o histórico; as
@@ -25,8 +26,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const ateTexto = req.nextUrl.searchParams.get("ate");
   const ate = ateTexto ? new Date(ateTexto) : null;
   if (ate && Number.isNaN(ate.getTime())) return NextResponse.json({ erro: "Data inválida" }, { status: 400 });
+  // Anotação do Edione: o período da aba (dias "AAAA-MM-DD"); as OS entram pela data de agendamento
+  const periodo = periodoInstanteBR(req.nextUrl.searchParams.get("periodoDe"), req.nextUrl.searchParams.get("periodoAte"));
   const { eventos, maisAntigos, proximo } = await paginaHistoricoCliente(u.empresaId, id, {
-    ate,
+    ate, periodo,
     comFinanceiro, comOrdens: ve("ordens"), comOrcamentos: ve("orcamentos"), comContratos: ve("contratos"),
     // a documentação da equipe não tem "visualizar": a tela dela exige "Documentos › Enviar ao cliente"
     comDocumentacao: ve("documentos", "enviar"),

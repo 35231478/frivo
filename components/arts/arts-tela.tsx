@@ -2,11 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Plus, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
+import { Dica } from "@/components/ui/dica";
+import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
@@ -16,6 +21,7 @@ import { GavetaArt, TOM_SITUACAO_ART, dataBr } from "@/components/arts/gaveta-ar
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type TipoArt } from "@/lib/arts/art";
 import type { ArtTela } from "@/lib/arts/art-server";
 
+const AJUDA = "O cadastro das ARTs de todos os clientes: o vencimento, os itens da ART múltipla e a renovação pelo responsável técnico. As mais urgentes vêm primeiro.";
 const DICA_RENOVACAO = "Ligado: o responsável técnico recebe por e-mail os dados para emitir a ART nova e um link seguro (sem login) para mandá-la; o escritório vai em cópia. Desligado: só o aviso nas Pendências e o botão do WhatsApp.";
 
 /**
@@ -29,9 +35,10 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
   const caminho = usePathname();
   const busca = useSearchParams();
   const [lista, setLista] = useState<ArtTela[] | null>(null);
-  const [clienteId, setClienteId] = useState(busca.get("cliente") ?? "");
+  // Cliente e encerradas ficam na URL (?cliente=, ?encerradas=1): viram etiquetas e o link da ficha do cliente continua valendo
+  const clienteId = busca.get("cliente") ?? "";
+  const encerradas = busca.get("encerradas") === "1";
   const [texto, setTexto] = useState("");
-  const [encerradas, setEncerradas] = useState(false);
   const [aberta, setAberta] = useState<string | null>(busca.get("art"));
   const [nova, setNova] = useState(busca.get("novo") === "1");
   const [config, setConfig] = useState<{ renovacaoAuto: boolean; avisoDias: string; lembreteDias: string; emailEscritorio: string } | null>(null);
@@ -72,24 +79,38 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
     setConfig(null); toast("Renovação da ART salva."); await carregar();
   }
 
+  const navegar = (m: Record<string, string | null>) => {
+    const q = new URLSearchParams(busca.toString());
+    for (const [k, v] of Object.entries(m)) { if (v) q.set(k, v); else q.delete(k); }
+    roteador.replace(q.size ? `${caminho}?${q}` : caminho, { scroll: false });
+  };
+  const filtros: FiltroDef[] = [
+    {
+      id: "cliente", label: "Cliente", params: ["cliente"], etiqueta: () => `Cliente: ${clientes.find((c) => c.id === clienteId)?.nome ?? "um só"}`,
+      render: () => (
+        <Select value={clienteId} onChange={(e) => navegar({ cliente: e.target.value || null })} placeholder="Todos os clientes" className="w-full" aria-label="Cliente" data-filtro-cliente-art>
+          {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+        </Select>
+      ),
+    },
+    { id: "encerradas", label: "Encerradas", params: ["encerradas"], etiqueta: () => "Com as encerradas", render: () => <FiltroCanceladosUrl navegar={navegar} param="encerradas" rotulo="Mostrar encerradas" /> },
+  ];
+
   const filtradas = useMemo(() => {
     const t = texto.trim().toLowerCase();
     return (lista ?? []).filter((a) => !t || a.numero.toLowerCase().includes(t) || a.clienteNome.toLowerCase().includes(t) || (a.rtNome ?? "").toLowerCase().includes(t));
   }, [lista, texto]);
 
   return (
-    <div className="space-y-4" data-arts-tela>
-      <div className="flex flex-wrap items-end gap-2">
-        <Input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Pesquisar número, cliente ou RT" className="max-w-xs" aria-label="Pesquisar ARTs" />
-        <Select value={clienteId} onChange={(e) => setClienteId(e.target.value)} placeholder="Todos os clientes" className="max-w-xs" aria-label="Cliente" data-filtro-cliente-art>
-          {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-        </Select>
-        <label className="flex items-center gap-1.5 text-sm text-ink"><input type="checkbox" checked={encerradas} onChange={(e) => setEncerradas(e.target.checked)} /> Mostrar encerradas</label>
-        <div className="ml-auto flex gap-2">
-          {podeEditar && <Button variant="secondary" size="sm" onClick={abrirConfig} data-config-art><Settings2 className="h-4 w-4" /> Renovação</Button>}
-          {podeCriar && <Button size="sm" onClick={() => setNova(true)} data-nova-art><Plus className="h-4 w-4" /> Nova ART</Button>}
-        </div>
-      </div>
+    <div className="space-y-3" data-arts-tela>
+      <CabecalhoLista
+        titulo="ARTs" total={lista ? filtradas.length : undefined} ajuda={<Dica texto={AJUDA} rotulo="ARTs" lado="direita" />}
+        busca={<CampoBusca valor={texto} onChange={setTexto} placeholder="Pesquisar ARTs" rotulo="Pesquisar número, cliente ou RT" atalho={false} />}
+        filtros={<BotaoFiltros tela="arts" filtros={filtros} navegar={navegar} />}
+        maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "renovacao", rotulo: "Renovação da ART", icone: Settings2, onClick: () => void abrirConfig(), dados: { "data-config-art": "" } }]} /> : null}
+        novo={podeCriar ? <BotaoNovo rotulo="Nova ART" onClick={() => setNova(true)} dados={{ "data-nova-art": "" }} /> : null}
+      />
+      <FiltrosAplicados filtros={filtros} navegar={navegar} />
 
       {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}
       {lista && !filtradas.length && <p className="text-sm text-ink-muted" data-sem-arts>Nenhuma ART por aqui. Cadastre a ART do cliente para usá-la no contrato, no PMOC e no orçamento.</p>}

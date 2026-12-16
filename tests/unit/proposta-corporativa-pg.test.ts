@@ -298,6 +298,46 @@ describe.skipIf(!URL_PG)("Proposta corporativa: numeração, padrões, destinat�
     await prisma.orcamento.update({ where: { id: orcId }, data: { status: "RASCUNHO" } });
   });
 
+  it("fotos fora do banco (b): com armazenamento, o anexo NOVO (enviado ou copiado da OS) vai para ele; o banco guarda só a chave; o navegador guarda o já visto", async () => {
+    const { definirArmazenamento } = await import("@/lib/arquivos/armazenamento");
+    const { armazenamentoEmMemoria } = await import("@/lib/arquivos/memoria");
+    const mem = armazenamentoEmMemoria();
+    definirArmazenamento(mem);
+    const criados: string[] = [];
+    try {
+      const r = await enviarArquivo(orcId, "foto-fora.png", PNG, "image/png");
+      expect(r.status).toBe(201);
+      expect(r.json).not.toHaveProperty("conteudo");
+      criados.push(r.json.id);
+      const c = await chamar("orcamentos/[id]/anexos/fotos-os", "POST", { fotos: [{ origem: "EXECUCAO", id: "fa1" }] }, { id: orcId });
+      expect(c.status).toBe(201);
+      criados.push(c.json[0].id);
+      for (const id of criados) {
+        const l = await prisma.orcamentoAnexo.findUnique({ where: { id } });
+        expect([l.conteudo, l.arquivoPendente]).toEqual(["", false]);
+        expect(l.chaveArquivo).toMatch(/^e1\/orcamento-anexo\//);
+        expect(Buffer.from(mem.arquivos.get(l.chaveArquivo)!.bytes).equals(Buffer.from(PNG))).toBe(true);
+        // a tela interna e o link público servem a mesma imagem, com cache
+        const interna = await chamar("orcamentos/[id]/anexos/[anexoId]", "GET", undefined, { id: orcId, anexoId: id });
+        expect([interna.status, interna.json, interna.res.headers.get("cache-control")]).toEqual([200, null, "private, max-age=2592000, immutable"]);
+        const pub = await baixarPublico(token, id);
+        expect([pub.status, pub.headers.get("content-type")]).toEqual([200, "image/png"]);
+        expect(Buffer.from(await pub.arrayBuffer()).equals(Buffer.from(PNG))).toBe(true);
+      }
+      // linha adulterada com chave de outra empresa: nunca é servida
+      await prisma.orcamentoAnexo.update({ where: { id: criados[0] }, data: { chaveArquivo: "e2/orcamento-anexo/2027/05/x.png" }, select: { id: true } });
+      expect((await baixarPublico(token, criados[0])).status).toBe(404);
+    } finally {
+      definirArmazenamento(undefined);
+      await prisma.orcamentoAnexo.deleteMany({ where: { id: { in: criados } } });
+    }
+    // Sem armazenamento: fica no banco, marcado para migrar (o teste de cima)
+    const r = await enviarArquivo(orcId, "foto-banco.png", PNG, "image/png");
+    const l = await prisma.orcamentoAnexo.findUnique({ where: { id: r.json.id } });
+    expect([l.conteudo, l.chaveArquivo, l.arquivoPendente]).toEqual([PNG_URL, null, true]);
+    await prisma.orcamentoAnexo.delete({ where: { id: l.id } });
+  });
+
   const imprimir = async (tk: string) => {
     const { default: P } = await import("@/app/(publico)/orcamento/[token]/imprimir/page");
     return renderToStaticMarkup(await P({ params: Promise.resolve({ token: tk }) }));

@@ -316,7 +316,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
         </div>
         <div className="hidden md:flex items-center gap-2">
           {editavel && <Button variant="secondary" onClick={() => setDialogo("importar")} data-importar-planilha><FileUp className="w-4 h-4" aria-hidden /> Importar planilha</Button>}
-          <MenuAcoes rotulo="Mais ações da planilha" largura="w-72" dadosGatilho={{ "data-menu-planilha": "" }}
+          <MenuAcoes rotulo="Mais ações da planilha" largura="min-w-72" dadosGatilho={{ "data-menu-planilha": "" }}
             classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
             gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
             {(fechar) => (
@@ -392,7 +392,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                     {editavel && (
                       <td className="px-1 whitespace-nowrap text-right">
                         {custo && !mo && (
-                          <MenuAcoes rotulo={`Mais ações do capítulo ${ci + 1}`} largura="w-64" dadosGatilho={{ "data-menu-capitulo": String(ci) }}
+                          <MenuAcoes rotulo={`Mais ações do capítulo ${ci + 1}`} largura="min-w-64" dadosGatilho={{ "data-menu-capitulo": String(ci) }}
                             classeGatilho="p-1 rounded text-ink-muted hover:bg-surface-alt" gatilho={<MoreHorizontal className="w-4 h-4" aria-hidden />}>
                             {(fechar) => (
                               <>

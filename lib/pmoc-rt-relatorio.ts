@@ -9,6 +9,8 @@
  * "Relatório de manutenção" (antes, TODO relatório geral saía como PMOC, até na empresa sem PMOC).
  */
 
+import { registroRt } from "@/lib/rt/registro";
+
 /** O plano de que a OS veio (pela execução do cronograma) */
 export type PmocDaOs = { nome: string; rtNome: string | null; rtCrea: string | null; artNumero: string | null };
 type ContratoRt = { artNumero?: string | null; responsavelTecnico?: { nome: string; crea?: string | null } | null };
@@ -36,12 +38,8 @@ export function pmocDaOs(os: { pmocExecucoes?: { pmoc: PmocDaOs }[] | null }): P
 
 const limpo = (v: string | null | undefined) => (v ?? "").trim() || null;
 
-/** "SP-506" → "CREA SP-506"; "CREA-GO 123", "CFT 123" e "CRT-04 123" ficam como estão */
-export function registroRt(crea: string | null | undefined): string | null {
-  const c = limpo(crea);
-  if (!c) return null;
-  return /^(CREA|CFT|CRT)\b/i.test(c) ? c : `CREA ${c}`;
-}
+/** "SP-506" → "CREA SP-506"; "CREA-GO 123", "CFT 123" e "CRT-04 123" ficam como estão (a regra mora em lib/rt/registro) */
+export { registroRt };
 
 /** O RT e a ART que o relatório da OS mostra; null quando não há nenhum dos dois */
 export function rtDoRelatorio(os: { contrato?: ContratoRt | null; pmoc?: PmocDaOs | null }): RtRelatorio | null {

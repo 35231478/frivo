@@ -1,0 +1,75 @@
+/**
+ * Os dados do "Editar lançamento" da despesa (ContaDoEditar), num lugar só: a página
+ * /financeiro/contas-pagar/[id]/editar e o painel empilhado do detalhe (PR E, GET /api/contas-pagar/[id]/editar)
+ * abrem o MESMO formulário (EditarDespesa) com os mesmos dados e as mesmas travas.
+ */
+import { prisma } from "@/lib/prisma";
+import { pode, type Permissoes } from "@/lib/permissoes";
+import { chaveDiaCivil } from "@/lib/fuso";
+import type { ContaDoEditar } from "@/components/financeiro/lancamento/editar-despesa";
+import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
+import { regraSemFim } from "@/lib/financeiro/conta-pagar-recorrencia";
+import { aceitaObraNoEditar, contraparteDaConta, motivoContraparteTravada } from "@/lib/financeiro/lancamento";
+import { temModulo } from "@/lib/modulos/servidor";
+
+/** A data civil (AAAA-MM-DD) ou null */
+const dia = (d: Date | null) => (d ? chaveDiaCivil(d) : null);
+
+export type ResultadoEditarPagar =
+  | { conta: ContaDoEditar; titulo: string; subtitulo: string | null }
+  /** Não é da empresa ou não existe */
+  | { erro: "nao-encontrada" }
+  /** Paga ou cancelada: encerrada (a rota PUT também recusa) */
+  | { erro: "fechada"; motivo: string };
+
+/** A despesa pronta para o Editar, ou por que não abre */
+export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { permissoes?: Permissoes | null; role?: string }): Promise<ResultadoEditarPagar> {
+  const conta = await prisma.contaPagar.findFirst({
+    where: { id, empresaId },
+    include: {
+      tecnico: { select: { id: true, nome: true } },
+      despesaCampo: { select: { id: true } },
+      _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
+    },
+  });
+  if (!conta) return { erro: "nao-encontrada" };
+  const fechada = motivoNaoEditarContaPagar(conta);
+  if (fechada) return { erro: "fechada", motivo: fechada };
+
+  // A regra antiga sem fim pede o término no "esta e as próximas" (P4, sempre com fim)
+  const [regra, rateio, comProjetos] = await Promise.all([
+    conta.recorrenciaId
+      ? prisma.contaPagarRecorrencia.findFirst({ where: { id: conta.recorrenciaId, empresaId }, select: { fimAno: true, fimMes: true, ocorrencias: true } })
+      : null,
+    lerRateioPagar(prisma, conta.id),
+    temModulo(empresaId, "projetos"),
+  ]);
+  const travada = motivoContraparteTravada({
+    notaCompraId: conta.notaCompraId, reembolsoTipo: conta.reembolsoTipo,
+    deDespesaCampo: !!conta.despesaCampo || conta._count.despesasReembolso > 0, deComissao: conta._count.fechamentoLinhas > 0,
+  });
+
+  return {
+    titulo: conta.lancamentoId && conta.parcelaNumero ? `Editar parcela ${conta.parcelaNumero}/${conta.parcelaTotal ?? "?"}` : "Editar lançamento",
+    subtitulo: conta.tecnico?.nome ?? conta.fornecedor ?? null,
+    conta: {
+      id: conta.id, numero: conta.numero,
+      contraparteId: contraparteDaConta(conta),
+      fornecedorTexto: !conta.fornecedorId && !conta.tecnicoId && conta.fornecedor ? conta.fornecedor : null,
+      fornecedorCnpj: conta.fornecedorCnpj,
+      colaborador: conta.tecnico ? { id: conta.tecnico.id, nome: conta.tecnico.nome } : null,
+      descricao: conta.descricao,
+      valorTotal: Number(conta.valorTotal), valorPago: Number(conta.valorPago),
+      dataVencimento: dia(conta.dataVencimento), dataCompetencia: dia(conta.dataCompetencia), previsaoPagamento: dia(conta.previsaoPagamento),
+      formaPagamento: conta.formaPagamento, contaBancariaId: conta.contaBancariaId,
+      categoriaId: conta.categoriaId, centroCustoId: conta.centroCustoId, codigoReferencia: conta.codigoReferencia,
+      observacao: conta.observacao, linhaDigitavel: conta.linhaDigitavel, projetoId: conta.projetoId,
+      rateio,
+      recorrenciaId: conta.recorrenciaId,
+      recorrenciaSemFim: !!regra && regraSemFim(regra),
+      contraparteTravada: travada,
+      aceitaObra: aceitaObraNoEditar(conta, comProjetos, pode(quem.permissoes ?? null, "projetos", "visualizar", quem.role)),
+    },
+  };
+}

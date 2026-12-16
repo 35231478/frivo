@@ -35,6 +35,7 @@ import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 import { continuidadeParaRetrato } from "@/lib/os/continuidade-server";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
 import { correcaoParaRetrato } from "@/lib/equipamento/alteracoes-campo-server";
+import { cadastroEmCampo, modoCorrecaoEfetivo, permissaoEquipamento } from "@/lib/tecnico/permissao-equipamento";
 import { presentesDaAtividade } from "@/lib/equipes/presentes-server";
 import { fotosExternaParaRetrato, sugestoesExternaParaRetrato } from "@/lib/execucao/unidade-externa-campo";
 
@@ -73,8 +74,10 @@ export async function GET(_: NextRequest, { params }: Params) {
   });
   // Permissões do app (Equipes › App do colaborador): dado do cliente oculto nem sai do servidor
   const config = await carregarConfigApp(empresaId);
-  // Cadastro em campo (se a empresa permite): unidade, tipos que já existem e sugestões de local
-  const cadastro = await cadastroParaRetrato(empresaId, config.cadastrarEquipamento, { clienteId, unidadeId }, daUnidade);
+  // P-05: a permissão do perfil decide quem pode (Equipamentos › Criar e Editar); a empresa decide se o app oferece
+  const permEquip = permissaoEquipamento(guard.session.user.permissoes as Permissoes, guard.session.user.role);
+  // Cadastro em campo (se a empresa permite e o perfil cria equipamento): unidade, tipos que já existem e sugestões de local
+  const cadastro = await cadastroParaRetrato(empresaId, cadastroEmCampo(config, permEquip.criar), { clienteId, unidadeId }, daUnidade);
   // Aviso ao cliente ("A caminho" / "Cheguei"), se a empresa permite: o nome da empresa para a mensagem,
   // o WhatsApp do cliente (só com "Exibir contatos do cliente") e o que já foi registrado hoje
   const [avisoCliente, avisos] = await Promise.all([osCancelada ? null : avisoParaRetrato(empresaId, config, cartao.osId), avisosDeHoje(atividadeId)]);
@@ -183,8 +186,9 @@ export async function GET(_: NextRequest, { params }: Params) {
     equipamentosUnidade: daUnidade.map(({ qrcode, ...e }) => ({ ...comFotosExterna(semUnidade(apresentarEquipamento(e))), tipoEquipamentoId: e.tipoEquipamentoId, qr: qrcode })),
     checklistsPorTipo,
     cadastro,
-    // A24: o "Corrigir" da ficha (o modo da empresa; null = desligado). Os tipos só vão aqui sem o cadastro em campo
-    correcao: await correcaoParaRetrato(empresaId, config.corrigirEquipamento, cadastro).catch(() => null),
+    // A24: o "Corrigir" da ficha (o modo da empresa; null = desligado). Os tipos só vão aqui sem o cadastro em campo.
+    // P-05: sem "Equipamentos › Editar", "com conferência" vira "só sugere"
+    correcao: await correcaoParaRetrato(empresaId, modoCorrecaoEfetivo(config.corrigirEquipamento, permEquip.editar), cadastro).catch(() => null),
     // T5: desligado na empresa = null (o app não oferece o desvincular)
     desvincular: desvincular && { lider: desvincular.lider },
     avisoCliente,

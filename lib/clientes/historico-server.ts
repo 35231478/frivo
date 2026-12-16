@@ -14,7 +14,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { comEscopo } from "@/lib/escopo/proprios";
-import { formatarMoeda, LABELS_STATUS_CONTRATO } from "@/lib/utils";
+import { formatarDataHora, formatarMoeda, LABELS_STATUS_CONTRATO } from "@/lib/utils";
 import { ROTULO_SITUACAO_PORTAL } from "@/lib/pedido-cliente/lembretes";
 import { LIMITE_HISTORICO, paginaDoHistorico, ROTULO_NOTA, type EventoCliente } from "./historico";
 import { rotuloDaOs } from "@/lib/os/rotulo";
@@ -27,7 +27,28 @@ export interface OpcoesHistorico {
   comOrdens?: boolean; comOrcamentos?: boolean; comContratos?: boolean; comDocumentacao?: boolean;
   /** "Ver só os próprios" (lib/escopo/proprios: filtroOrdens / filtroOrcamentos); vazio = sem limite */
   escopo?: { ordens?: Prisma.OrdemServicoWhereInput; orcamentos?: Prisma.OrcamentoWhereInput };
+  /**
+   * Anotação do Edione (varredura operacional, PR 3): o filtro de período da aba Histórico (lib/fuso › periodoInstanteBR).
+   * As OS entram pela DATA DE AGENDAMENTO (a da OS ou a de uma atividade não cancelada); o resto, pela data do próprio
+   * evento. Sem período, tudo como antes.
+   */
+  periodo?: { gte?: Date; lt?: Date } | null;
 }
+
+/** A interseção de duas faixas de data (a da página e a do período): o maior início e o menor fim */
+export function juntarFaixas(a: { gte?: Date; lt?: Date; equals?: Date } | null, b: { gte?: Date; lt?: Date } | null): Prisma.DateTimeFilter | null {
+  if (!a) return b;
+  if (!b) return a;
+  const gte = a.gte && b.gte ? (a.gte > b.gte ? a.gte : b.gte) : a.gte ?? b.gte;
+  const lt = a.lt && b.lt ? (a.lt < b.lt ? a.lt : b.lt) : a.lt ?? b.lt;
+  return { ...a, ...(gte && { gte }), ...(lt && { lt }) };
+}
+
+/** "Agendada para 10/12/2026 às 08:00": a data da OS ou a primeira atividade não cancelada; sem data, nada */
+const agendadaPara = (x: { dataInicio: Date | null; atividades: { dataAgendada: Date | null }[] }) => {
+  const d = x.atividades[0]?.dataAgendada ?? x.dataInicio;
+  return d ? `Agendada para ${formatarDataHora(d)}` : null;
+};
 
 const ROTULO_ORCAMENTO: Record<string, string> = {
   ENVIADO: "enviado ao cliente", ENVIADO_EMAIL: "enviado por e-mail", ENVIADO_WHATSAPP: "enviado por WhatsApp",
@@ -56,8 +77,13 @@ export async function paginaHistoricoCliente(empresaId: string, clienteId: strin
 const EMPATE_MAX = 1000;
 
 /** Busca as fontes do histórico no recorte de datas pedido (`faixa`, no campo que ordena cada fonte) */
-async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHistorico, faixa: Prisma.DateTimeFilter | null, take: number): Promise<{ eventos: EventoCliente[]; cortes: Date[] }> {
+async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHistorico, faixaPagina: Prisma.DateTimeFilter | null, take: number): Promise<{ eventos: EventoCliente[]; cortes: Date[] }> {
+  // Com o período, cada fonte fica dentro dele (as OS, pela data de agendamento: `noPeriodoOs`)
+  const faixa = juntarFaixas(faixaPagina as { gte?: Date; lt?: Date; equals?: Date } | null, o.periodo ?? null);
   const ateEm = (campo: string) => (faixa ? { [campo]: faixa } : {});
+  const noPeriodoOs: Prisma.OrdemServicoWhereInput = o.periodo
+    ? { OR: [{ dataInicio: o.periodo }, { atividades: { some: { status: { not: "CANCELADA" }, dataAgendada: o.periodo } } }] }
+    : {};
   const doCliente = { empresaId, clienteId };
   const desc = { criadoEm: "desc" as const };
   const comOs = o.comOrdens !== false, comOrc = o.comOrcamentos !== false, comCt = o.comContratos !== false, comDoc = o.comDocumentacao !== false;
@@ -77,7 +103,15 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     : {};
 
   const [oss, aceites, orcs, eventosOrc, pedidos, lembretes, contratos, statusContrato, envios, notas, medicoes, recebimentos, cobrancas] = await Promise.all([
-    !comOs ? [] : prisma.ordemServico.findMany({ where: comEscopo<Prisma.OrdemServicoWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, eo), orderBy: desc, take, select: { id: true, numero: true, criadoEm: true, dataConclusao: true, origem: true, canalAbertura: true, solicitanteNome: true, contatoOrigem: { select: { nome: true } }, descricao: true, criadoPor: { select: { nome: true } } } }),
+    !comOs ? [] : prisma.ordemServico.findMany({
+      where: comEscopo<Prisma.OrdemServicoWhereInput>({ ...doCliente, ...(faixaPagina && { criadoEm: faixaPagina }), ...noPeriodoOs }, eo), orderBy: desc, take,
+      select: {
+        id: true, numero: true, criadoEm: true, dataConclusao: true, origem: true,
+        canalAbertura: true, solicitanteNome: true, contatoOrigem: { select: { nome: true } },
+        descricao: true, dataInicio: true, criadoPor: { select: { nome: true } },
+        atividades: { where: { status: { not: "CANCELADA" }, dataAgendada: { not: null } }, orderBy: { dataAgendada: "asc" }, take: 1, select: { dataAgendada: true } },
+      },
+    }),
     !comOs ? [] : prisma.osAceite.findMany({ where: { empresaId, ordemServico: comEscopo<Prisma.OrdemServicoWhereInput>({ clienteId }, eo), confirmadoEm: { not: null, ...faixa } }, orderBy: { confirmadoEm: "desc" }, take, select: { id: true, confirmadoEm: true, avaliacao: true, ordemServico: { select: { id: true, numero: true } } } }),
     !comOrc ? [] : prisma.orcamento.findMany({ where: comEscopo<Prisma.OrcamentoWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, eorc), orderBy: desc, take, select: { id: true, codigo: true, nome: true, criadoEm: true, criadoPor: { select: { nome: true } } } }),
     !comOrc ? [] : prisma.orcamentoEvento.findMany({
@@ -108,14 +142,16 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
   for (const x of oss) {
     const href = `/ordens/${x.id}`;
     const os = rotuloDaOs(x.numero); // QA-17: "OS-1288", nunca "OS OS-1288"
+    // A data de agendamento junto da descrição (é por ela que o filtro de período acha a OS)
+    const detalhe = [agendadaPara(x), x.descricao].filter(Boolean).join(" · ") || null;
     // QA-24/QA-31: pelo QR ou pelo portal (o título já diz o canal) e o nome de quem pediu, quando se sabe;
     // nunca o gestor gravado como criadoPor (lib/os/quem-abriu)
     const doCliente = tituloAberturaCliente(os, x);
     ev.push(doCliente
-      ? { id: `os-criada-${x.id}`, tipo: "portal", titulo: doCliente, detalhe: x.descricao, quando: x.criadoEm, href, autor: nomeDoSolicitante(x) ?? undefined }
+      ? { id: `os-criada-${x.id}`, tipo: "portal", titulo: doCliente, detalhe, quando: x.criadoEm, href, autor: nomeDoSolicitante(x) ?? undefined }
       : x.origem === "WHATSAPP"
-      ? { id: `os-criada-${x.id}`, tipo: "os", titulo: `${os} aberta pelo WhatsApp`, detalhe: x.descricao, quando: x.criadoEm, href, autor: x.criadoPor?.nome }
-      : { id: `os-criada-${x.id}`, tipo: "os", titulo: `${os} criada`, detalhe: x.descricao, quando: x.criadoEm, href, autor: x.criadoPor?.nome });
+      ? { id: `os-criada-${x.id}`, tipo: "os", titulo: `${os} aberta pelo WhatsApp`, detalhe, quando: x.criadoEm, href, autor: x.criadoPor?.nome }
+      : { id: `os-criada-${x.id}`, tipo: "os", titulo: `${os} criada`, detalhe, quando: x.criadoEm, href, autor: x.criadoPor?.nome });
     if (x.dataConclusao) ev.push({ id: `os-concluida-${x.id}`, tipo: "os", titulo: `${os} concluída`, quando: x.dataConclusao, href });
   }
   for (const a of aceites) {

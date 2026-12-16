@@ -5,6 +5,8 @@ import { pagamentoContaPagarSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
+import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -22,7 +24,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     include: { estornadoPor: { select: { nome: true } } },
   });
   return NextResponse.json(pagamentos.map((p) => ({
-    ...p, valor: Number(p.valor), jurosMulta: p.jurosMulta == null ? null : Number(p.jurosMulta), estornadoPor: p.estornadoPor?.nome ?? null,
+    ...p, valor: Number(p.valor), jurosMulta: p.jurosMulta == null ? null : Number(p.jurosMulta), multa: Number(p.multa ?? 0), desconto: Number(p.desconto ?? 0), estornadoPor: p.estornadoPor?.nome ?? null,
   })));
 }
 
@@ -36,7 +38,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = guard.session.user.empresaId;
 
-  const conta = await prisma.contaPagar.findFirst({ where: { id, empresaId }, select: { status: true } });
+  const conta = await prisma.contaPagar.findFirst({ where: { id, empresaId }, select: { status: true, contaBancariaId: true } });
   if (!conta) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
   if (conta.status === "CANCELADO") return NextResponse.json({ erro: "Conta cancelada" }, { status: 400 });
 
@@ -44,9 +46,18 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
 
+  // De qual conta bancária saiu: sem o campo, a conta de pagamento da conta. Obrigatória (pergunta 7): sem nenhuma, 400.
+  // Escolha nova precisa ser ativa e da empresa; o nome vai para `banco` (histórico)
+  let saida: Awaited<ReturnType<typeof contaBancariaParaGravar>>;
+  try { saida = await contaBancariaParaGravar(d.contaBancariaId === undefined ? conta.contaBancariaId : d.contaBancariaId, empresaId, conta.contaBancariaId); }
+  catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  const semConta = motivoSemConta("pagar", saida.contaBancariaId);
+  if (semConta) return NextResponse.json({ erro: semConta }, { status: 400 });
+
   try {
     const r = await prisma.$transaction((tx) => registrarPagamentoPagar(tx, {
-      empresaId, contaId: id, pagamento: { ...d, dataPagamento: new Date(d.dataPagamento) },
+      empresaId, contaId: id,
+      pagamento: { ...d, dataPagamento: new Date(d.dataPagamento), contaBancariaId: saida.contaBancariaId ?? null, banco: saida.banco ?? d.banco ?? null, usuarioId: guard.session.user.id ?? null },
     }), { timeout: 20_000 });
     return NextResponse.json(r.conta, { status: 201 });
   } catch (e) {

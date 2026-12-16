@@ -10,7 +10,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DiarioCliente } from "@/components/projetos/diario-cliente";
 import {
-  caminhoFotoClienteDiario, diarioParaCliente, normalizarOpcoesDiario, textoEnvioDiario, type DiaDiario, type ItemDiario,
+  caminhoFotoClienteDiario, diarioParaCliente, miniaturaFotoDiario, normalizarOpcoesDiario, textoEnvioDiario, type DiaDiario, type ItemDiario,
 } from "@/lib/projetos/diario";
 import { assinarOpcoesDiario, lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { caminhoPublicoRelatorio, envioRelatorioSchema } from "@/lib/projetos/relatorio";
@@ -87,6 +87,16 @@ describe("diarioParaCliente", () => {
     expect(caminhoPublicoRelatorio("tok", { de: "2027-01-01", ate: null }, "a.b")).toBe("/obra/relatorio/tok?de=2027-01-01&o=a.b");
     expect(caminhoPublicoMedicao("tok", "a.b")).toBe("/obra/medicao/tok?o=a.b");
     expect(caminhoPublicoMedicao("tok")).toBe("/obra/medicao/tok");
+  });
+
+  it("fotos fora do banco (b): a tela pede a miniatura da foto do diário; a imagem anexada à OS segue no endereço dela", () => {
+    expect(miniaturaFotoDiario("/api/projetos/p1/diario/foto/f1")).toBe("/api/projetos/p1/diario/foto/f1?tam=mini");
+    expect(miniaturaFotoDiario("/obra/diario/foto/f1?r=tok&o=a.b")).toBe("/obra/diario/foto/f1?r=tok&o=a.b&tam=mini");
+    expect(miniaturaFotoDiario("/api/ordens/os1/anexos/ax1?inline=1")).toBe("/api/ordens/os1/anexos/ax1?inline=1");
+    // A tela do cliente: a miniatura na imagem, a foto inteira no link
+    const html = renderToStaticMarkup(createElement(DiarioCliente, { dias: diarioParaCliente([DIA()], { anotacoes: false }, publica) }));
+    expect(html).toContain(`src="/obra/diario/foto/f1?r=tok&amp;tam=mini"`);
+    expect(html).toContain(`href="/obra/diario/foto/f1?r=tok"`);
   });
 });
 

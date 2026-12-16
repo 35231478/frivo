@@ -34,9 +34,14 @@ interface Props {
   onChange: (clienteId: string, cliente?: ClienteOpcao) => void;
   initialLabel?: string;
   error?: boolean;
+  /** Um cliente que não entra na lista (ex.: o próprio cliente, ao escolher o contratante do orçamento) */
+  excluirId?: string;
 }
 
-export function ClienteCombobox({ value, onChange, initialLabel, error }: Props) {
+/** Busca sem acento e sem caixa: "clinica" acha "Clínica", "hotel ipe" acha "Hotel Ipê" (anotação do Edione, 16/12) */
+export const semAcento = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+export function ClienteCombobox({ value, onChange, initialLabel, error, excluirId }: Props) {
   const [clientes, setClientes] = useState<ClienteOpcao[]>([]);
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useState(false);
@@ -65,14 +70,17 @@ export function ClienteCombobox({ value, onChange, initialLabel, error }: Props)
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  const termo = busca.trim().toLowerCase();
+  const termo = semAcento(busca.trim());
+  // Só compara o documento quando a busca tem número (sem número, "contém vazio" acharia todo cliente com CNPJ)
+  const digitos = termo.replace(/\D/g, "");
+  const visiveis = excluirId ? clientes.filter((c) => c.id !== excluirId) : clientes;
   const filtrados = termo.length >= 2
-    ? clientes.filter((c) =>
-        (c.nomeFantasia ?? c.nome).toLowerCase().includes(termo) ||
-        c.nome.toLowerCase().includes(termo) ||
-        (c.cpfCnpj ?? "").replace(/\D/g, "").includes(termo.replace(/\D/g, "")),
+    ? visiveis.filter((c) =>
+        semAcento(c.nomeFantasia ?? c.nome).includes(termo) ||
+        semAcento(c.nome).includes(termo) ||
+        (!!digitos && (c.cpfCnpj ?? "").replace(/\D/g, "").includes(digitos)),
       ).slice(0, 30)
-    : clientes.slice(0, 8);
+    : visiveis.slice(0, 8);
 
   function selecionar(c: ClienteOpcao) {
     setSelecionadoLabel(c.nomeFantasia ?? c.nome);
@@ -118,7 +126,7 @@ export function ClienteCombobox({ value, onChange, initialLabel, error }: Props)
             onFocus={() => setAberto(true)}
             onKeyDown={(e) => { if (e.key === "Escape") setAberto(false); }}
             role="combobox" aria-label="Pesquisar cliente" aria-autocomplete="list" aria-expanded={aberto} aria-controls={aberto ? idLista : undefined}
-            placeholder="Digite 2+ letras para buscar o cliente…"
+            placeholder="Nome ou CNPJ do cliente"
             className="w-full text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
           />
         </div>

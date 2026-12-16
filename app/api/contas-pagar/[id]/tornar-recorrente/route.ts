@@ -4,6 +4,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { validarRegra } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { ErroRecorrencia, tornarContaRecorrente } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recorrenciaUpdateSchema } from "@/lib/validations";
+import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 
 /**
  * TORNAR RECORRENTE uma conta a pagar que já existe: a conta NÃO é recriada — continua com o
@@ -33,8 +34,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     diaVencimento: d.diaVencimento ?? base.getDate(),
     passoMeses: d.passoMeses ?? 1,
   };
-  const erro = validarRegra(completa);
+  // A regra nova é sempre com fim (P4): termina após N ocorrências
+  const erro = validarRegra(completa, { comFim: true });
   if (erro) return NextResponse.json({ erro }, { status: 400 });
+  // Conta de pagamento: sem o campo, a regra repete a da conta; escolhida, precisa ser da empresa
+  if (d.contaBancariaId !== undefined) {
+    try { completa.contaBancariaId = (await contaBancariaParaGravar(d.contaBancariaId, empresaId, conta.contaBancariaId)).contaBancariaId ?? null; }
+    catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  }
 
   try {
     const { regra } = await tornarContaRecorrente(empresaId, id, completa, guard.session.user.id);

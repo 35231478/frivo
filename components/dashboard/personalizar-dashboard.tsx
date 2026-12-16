@@ -5,10 +5,13 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Eye, EyeOff, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { COOKIE_DASHBOARD, PREF_PADRAO, serializarPreferencia, type BlocoId } from "@/lib/dashboard/blocos";
 
 interface Item { id: BlocoId; titulo: string; descricao: string }
+
+const AJUDA = "Escolha os blocos e a ordem. Vale para este navegador. Só aparecem os blocos que o seu perfil pode ver.";
 
 /**
  * Liga/desliga e reordena os blocos. A preferência fica num cookie deste navegador
@@ -57,9 +60,10 @@ export function PersonalizarDashboard({ blocos, ocultosIniciais }: { blocos: Ite
       <Button type="button" variant="secondary" onClick={abrir} data-acao="personalizar-dashboard">
         <SlidersHorizontal className="w-4 h-4" /> Personalizar
       </Button>
-      <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Personalizar dashboard">
-        <p className="text-sm text-ink-muted mb-3">
-          Escolha os blocos e a ordem. Vale para este navegador. Só aparecem os blocos que o seu perfil pode ver.
+      <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Personalizar painel">
+        {/* DSH-07: a explicação sai do corpo e vai para o (i) */}
+        <p className="label-uppercase mb-2 flex items-center gap-1" data-personalizar-blocos>
+          Blocos <Dica texto={AJUDA} rotulo="Personalizar painel" />
         </p>
         <ul className="divide-y divide-surface-border border border-surface-border rounded-lg" data-lista="blocos-dashboard">
           {lista.map((b, i) => {

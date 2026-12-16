@@ -16,7 +16,7 @@ import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { chaveDiaBR, instanteBR } from "@/lib/fuso";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
-import { dataBR, dataISO, hojeISO, paraData, SITUACOES_EM_ANDAMENTO, type Frequencia } from "@/lib/projetos/regras";
+import { dataBR, dataISO, hojeISO, LIMITE_OS_DA_OBRA, paraData, SITUACOES_EM_ANDAMENTO, type Frequencia } from "@/lib/projetos/regras";
 import {
   descricaoDaOs, futurasNaoIniciadas, MAX_OS_POR_GERACAO, MSG_OS_EM_OUTRA_OBRA, MSG_OS_NAO_ENCONTRADA, MSG_OS_OUTRO_CLIENTE, MSG_SO_VINCULADA,
   planoDeGeracao, planoReagendar, type DiasDaObra, type EtapaParaGerar, type OsExistente, type OsPlanejada,
@@ -26,6 +26,8 @@ import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
+/** "1 OS movida", "3 OS movidas" (PRJ-11: sem "(s)") */
+const contarOs = (n: number, um: string, varios: string) => `${n} OS ${n === 1 ? um : varios}`;
 
 export interface AtorObra extends QuemFez { empresaId: string; podeCancelarOs: boolean }
 
@@ -175,7 +177,7 @@ export async function reagendar(projetoId: string, ator: AtorObra, d: { confirma
     }
     const canceladas = await cancelar(tx, o, plano.cancelar, ator, d.motivo ?? "", "reagendamento");
     const criadas = await criarOs(tx, o, plano.criar, ator);
-    const partes = [plano.mover.length && `${plano.mover.length} movida(s)`, criadas.length && `${criadas.length} criada(s)`, canceladas.canceladas.length && `${canceladas.canceladas.length} cancelada(s)`].filter(Boolean);
+    const partes = [plano.mover.length && contarOs(plano.mover.length, "movida", "movidas"), criadas.length && contarOs(criadas.length, "criada", "criadas"), canceladas.canceladas.length && contarOs(canceladas.canceladas.length, "cancelada", "canceladas")].filter(Boolean);
     if (partes.length) await registrar(tx, ator.empresaId, projetoId, ator, "OS_REAGENDADAS", `${partes.join(", ")}${canceladas.canceladas.length ? ` — Motivo: ${d.motivo}` : ""}${canceladas.travadas.length ? `. Ficaram: ${canceladas.travadas.map((t) => t.numero).join(", ")}` : ""}`);
     return { ...resumo, feito: { movidas: plano.mover.length, criadas: criadas.length, canceladas: canceladas.canceladas, travadas: canceladas.travadas } };
   }, { timeout: 120_000, maxWait: 20_000 });
@@ -212,7 +214,7 @@ export async function cancelarFuturas(projetoId: string, ator: AtorObra, d: { mo
     const impacto = lista.map((x) => ({ numero: x.numero, dia: x.dia, etapa: o.etapasGerar.find((e) => e.id === x.etapaId)?.nome ?? null }));
     if (!d.confirmar) return { impacto, feito: null };
     const r = await cancelar(tx, o, lista, ator, d.motivo, "cancelamento em lote");
-    if (r.canceladas.length) await registrar(tx, ator.empresaId, projetoId, ator, "OS_CANCELADAS", `${r.canceladas.length} OS futura(s): ${r.canceladas.join(", ")} — Motivo: ${d.motivo}${r.travadas.length ? `. Ficaram: ${r.travadas.map((t) => `${t.numero} (${t.motivo})`).join(", ")}` : ""}`);
+    if (r.canceladas.length) await registrar(tx, ator.empresaId, projetoId, ator, "OS_CANCELADAS", `${contarOs(r.canceladas.length, "futura", "futuras")}: ${r.canceladas.join(", ")} — Motivo: ${d.motivo}${r.travadas.length ? `. Ficaram: ${r.travadas.map((t) => `${t.numero} (${t.motivo})`).join(", ")}` : ""}`);
     return { impacto, feito: r };
   }, { timeout: 120_000, maxWait: 20_000 });
 }
@@ -244,6 +246,25 @@ export async function vincularOs(projetoId: string, ator: AtorObra, d: { numero:
   });
   return { numero: os.numero };
 }
+
+/** PRJ-08: quantas OS o seletor de "Adicionar OS existente" traz (as mais recentes; a busca do seletor aperta) */
+export const LIMITE_OS_CANDIDATAS = 200;
+
+/**
+ * PRJ-08: as OS que podem entrar na obra, para escolher em vez de digitar o número: do mesmo cliente, fora de qualquer
+ * obra e não canceladas, das mais recentes para as mais antigas.
+ */
+export async function osCandidatasDaObra(empresaId: string, projetoId: string) {
+  const o = await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { clienteId: true } });
+  if (!o) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  const l = await prisma.ordemServico.findMany({
+    where: { empresaId, clienteId: o.clienteId, projetoVinculo: null, status: { not: "CANCELADA" } },
+    orderBy: { criadoEm: "desc" }, take: LIMITE_OS_CANDIDATAS,
+    select: { id: true, numero: true, status: true, criadoEm: true, unidade: { select: { nome: true } } },
+  });
+  return l.map((x) => ({ id: x.id, numero: x.numero, status: x.status, aberta: chaveDiaBR(x.criadoEm), local: x.unidade?.nome ?? null }));
+}
+export type OsCandidata = Awaited<ReturnType<typeof osCandidatasDaObra>>[number];
 
 export async function desvincularOs(projetoId: string, vinculoId: string, ator: AtorObra) {
   const o = await obraOuErro(prisma, ator.empresaId, projetoId);
@@ -298,11 +319,13 @@ export async function quantidadeDoCampo(empresaId: string, osId: string, quantid
 
 /* ───────── leituras ───────── */
 
-/** As OS da obra para a aba (da mais próxima para a mais distante; as sem data no fim) */
+/** As OS da obra para a aba (da mais próxima para a mais distante; as sem data no fim), até LIMITE_OS_DA_OBRA */
 export async function osDaObra(empresaId: string, projetoId: string, agora = new Date()) {
   const hoje = hojeISO(agora);
   const linhas = await prisma.projetoOs.findMany({
     where: { projetoId, empresaId, ordemServicoId: { not: null } },
+    // PRJ-03: as mais recentes, com teto
+    orderBy: { ordemServico: { criadoEm: "desc" } }, take: LIMITE_OS_DA_OBRA,
     select: {
       id: true, origem: true, quantidadeExecutada: true, etapaId: true, etapa: { select: { nome: true, quantidadePrevista: true, unidadeQuantidade: true } },
       ordemServico: {

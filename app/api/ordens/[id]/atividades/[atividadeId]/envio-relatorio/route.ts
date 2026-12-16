@@ -11,7 +11,7 @@ const pedidoSchema = z.union([
   z.object({ reenviar: z.string().min(1).max(100) }).strict(),
 ]);
 
-/** "Conferir e enviar": a prévia, os destinatários marcados e a mensagem (OS › Enviar relatório ao cliente). */
+/** "Revisar e enviar": a prévia, os destinatários marcados e a mensagem (OS › Enviar relatório ao cliente). */
 export async function GET(req: NextRequest, { params }: Params) {
   const { id, atividadeId } = await params;
   const { ator, resposta } = await guardaDoEnvio(id, "enviarRelatorio");

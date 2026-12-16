@@ -44,6 +44,12 @@ export function montarEtapas(etapas: EtapaTemplateLike[], base: Date): EtapaCalc
   });
 }
 
+/**
+ * DSH-02: a opção "Vence hoje" do filtro de situação da lista de etapas. Não é um status gravado: é o prazo ativo com a
+ * etapa atual vencendo até o fim do dia (lib/prazo-server › whereEtapaVenceHoje), o número do Painel.
+ */
+export const STATUS_VENCE_HOJE = "VENCE_HOJE";
+
 /** Converte um valor + unidade (horas/dias) em horas. */
 export function paraHoras(valor: number, unidade: "horas" | "dias"): number {
   return unidade === "dias" ? valor * 24 : valor;

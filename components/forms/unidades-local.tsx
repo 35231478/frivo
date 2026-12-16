@@ -13,6 +13,7 @@ import { Plus, Pencil, Trash2, X, Check, MapPin } from "lucide-react";
 import { enderecoEmUmaLinha } from "@/lib/clientes/ficha";
 import { enderecoDoCep } from "@/lib/cep";
 import { CampoCep } from "@/components/ui/campo-cep";
+import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 
 import { cn, comparaNatural } from "@/lib/utils";
 
@@ -140,13 +141,13 @@ export function UnidadesLocal({ unidades, onChange, principalNoCadastro = false 
       <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-4">
         <div className="flex items-center justify-between">
           <h4 className="text-sm font-semibold text-frivo-800">
-            {editando === "novo" ? "Novo endereço" : "Editar endereço"}
+            {editando === "novo" ? "Novo local" : "Editar local"}
           </h4>
           <button type="button" onClick={cancelar} className="text-ink-muted hover:text-ink"><X className="w-4 h-4" /></button>
         </div>
 
         <FormGrid>
-          <FormField label="Nome do endereço" required>
+          <FormField label="Nome do local" required>
             <Input value={form.nome} onChange={(e) => updateField("nome", e.target.value)} caixa="endereco" placeholder="Ex: Matriz, Filial, Depósito" />
           </FormField>
           <FormField label="Telefone">
@@ -178,8 +179,9 @@ export function UnidadesLocal({ unidades, onChange, principalNoCadastro = false 
           </FormField>
         </FormGrid>
         <FormGrid cols={3}>
+          {/* A cidade sai da lista nacional de municípios (IBGE); escolher sem UF preenche a UF também */}
           <FormField label="Cidade" className="sm:col-span-2">
-            <Input value={form.cidade} onChange={(e) => updateField("cidade", e.target.value)} caixa="cidade" />
+            <CampoMunicipio cidade={form.cidade} uf={form.estado} onChange={({ cidade, uf }) => setForm((f) => ({ ...f, cidade, estado: uf }))} />
           </FormField>
           <FormField label="UF">
             <Select value={form.estado} onChange={(e) => updateField("estado", e.target.value)} placeholder="UF">
@@ -208,7 +210,7 @@ export function UnidadesLocal({ unidades, onChange, principalNoCadastro = false 
   return (
     <div className="space-y-2">
       {ordenadas.length === 0 && !editando && (
-        <p className="text-sm text-ink-muted py-2" data-enderecos-vazio>Nenhum outro local de atendimento.</p>
+        <p className="text-sm text-ink-muted py-2" data-enderecos-vazio>Nenhum outro local.</p>
       )}
 
       {ordenadas.length > 0 && (
@@ -246,7 +248,7 @@ export function UnidadesLocal({ unidades, onChange, principalNoCadastro = false 
 
       {!editando && (
         <Button type="button" variant="secondary" onClick={abrirNova} className="min-h-[44px]" data-novo-endereco>
-          <Plus className="w-4 h-4" /> Novo endereço
+          <Plus className="w-4 h-4" /> Novo local
         </Button>
       )}
     </div>

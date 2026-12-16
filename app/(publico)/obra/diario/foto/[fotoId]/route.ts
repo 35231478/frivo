@@ -12,12 +12,12 @@ const naoEncontrada = () => NextResponse.json({ erro: "Foto não encontrada." },
  * GET ?r=<token do relatório> | ?m=<token da medição>, &o=<opções assinadas> — a foto do diário de obra pelo link do
  * cliente (O-5, o diário no envio). Só abre quando o token é de uma obra ativa (o relatório; ou a medição que já foi ao cliente), as
  * opções assinadas daquele link ligam o diário e a foto é de uma atividade das OS daquela obra, no período do diário do
- * link (o assinado no relatório; o da medição no boletim). Qualquer outra coisa: 404.
+ * link (o assinado no relatório; o da medição no boletim). Qualquer outra coisa: 404. `&tam=mini`: a miniatura da tela.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ fotoId: string }> }) {
   const { fotoId } = await params;
   const q = new URL(req.url).searchParams;
-  const r = q.get("r"), m = q.get("m"), o = q.get("o");
+  const r = q.get("r"), m = q.get("m"), o = q.get("o"), tam = { miniatura: q.get("tam") === "mini" };
   if (!fotoId || fotoId.length > 64 || !o) return naoEncontrada();
   if (r) {
     if (!TOKEN_RELATORIO_OBRA.test(r)) return naoEncontrada();
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ foto
     if (!op.diario) return naoEncontrada();
     const p = await prisma.projeto.findFirst({ where: { relatorioToken: r, ativo: true }, select: { id: true, empresaId: true } });
     if (!p) return naoEncontrada();
-    return respostaFotoClienteDiario(p.empresaId, p.id, fotoId, { de: op.de, ate: op.ate });
+    return respostaFotoClienteDiario(p.empresaId, p.id, fotoId, { de: op.de, ate: op.ate }, tam);
   }
   if (m) {
     if (!TOKEN.test(m)) return naoEncontrada();
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ foto
       select: { empresaId: true, projetoId: true, periodoInicio: true, periodoFim: true },
     });
     if (!med) return naoEncontrada();
-    return respostaFotoClienteDiario(med.empresaId, med.projetoId, fotoId, { de: dataISO(med.periodoInicio), ate: dataISO(med.periodoFim) });
+    return respostaFotoClienteDiario(med.empresaId, med.projetoId, fotoId, { de: dataISO(med.periodoInicio), ate: dataISO(med.periodoFim) }, tam);
   }
   return naoEncontrada();
 }

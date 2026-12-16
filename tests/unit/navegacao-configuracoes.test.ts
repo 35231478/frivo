@@ -56,19 +56,20 @@ describe("estrutura: 5 grupos com cartões; cada item tem id, tela e a rota anti
     expect(SECOES_CONFIGURACOES.map((s) => s.label)).toEqual(["Empresa", "Pessoas e acesso", "Operação", "Comercial e financeiro", "Clientes e comunicação"]);
     const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.map((i) => i.label)]);
     expect(sub("empresa")).toEqual([
-      ["", false, ["Implantação", "Dados da empresa", "Módulos", "Horário comercial", "Tela inicial"]],
+      ["", false, ["Implantação", "Dados da empresa", "Documentos da empresa", "Módulos", "Horário comercial", "Tela inicial"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
-      ["Avançado", true, ["Numeração de documentos", "Padronização de digitação", "Exportar dados"]],
+      // A Padronização de digitação saiu (08/12): a correção é na hora, ligada em Preferências
+      ["Avançado", true, ["Numeração de documentos", "Exportar dados"]],
     ]);
     // O App do colaborador saiu de Equipes e entrou aqui
     expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Cargos", "App do colaborador", "Admissão digital", "Modelos de documento"]]]);
     expect(sub("operacao")).toEqual([
-      ["Ordens de serviço", false, ["Tipos de OS", "Preferências", "Formulários", "Motivos de pausa", "Etapas com prazo", "Ocorrências", "Impressão da OS", "Envio do relatório"]],
-      ["Catálogo", false, ["Tipos de equipamento", "Serviços", "Produtos", "Categorias de produto", "Kits de material", "Tabelas de preços"]],
+      ["Ordens de serviço", false, ["Tipos de OS", "Preferências", "Formulários", "Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Pendências técnicas", "Impressão da OS", "Envio do relatório", "Retorno programado", "Checklists de veículo"]],
+      ["Catálogo", false, ["Tipos de equipamento", "Conferir cadastro", "Serviços", "Produtos", "Categorias de produto", "Kits de material", "Tabelas de preços"]],
     ]);
     expect(sub("comercial")).toEqual([
       ["Comercial", false, ["Orçamentos e propostas", "Comissões"]], // Termos de referência saiu do menu (07/12)
-      ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Despesas de campo e reembolso", "Dados fiscais (NFS-e)", "Banco Inter"]],
+      ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Despesas de campo e reembolso", "Dados fiscais (NFS-e)", "Integrações bancárias"]],
     ]);
     expect(sub("clientes")).toEqual([["", false, ["Portal do cliente", "QR Code", "E-mail transacional", "WhatsApp"]]]);
   });
@@ -83,12 +84,25 @@ describe("estrutura: 5 grupos com cartões; cada item tem id, tela e a rota anti
     expect(achar("xyzzy")).toEqual([]);
   });
 
+  it("busca (CF-05): cada opção acha o cartão onde ela se configura", () => {
+    const achar = (q: string) => ITENS_CONFIGURACOES.filter((i) => itemCasaComBusca(i, q)).map((i) => i.id);
+    // A comissão por indicação do técnico é uma chave de Pendências técnicas, não de Comissões
+    expect(achar("indicação")).toEqual(["ocorrencias"]);
+    expect(achar("indicacao")).toEqual(["ocorrencias"]);
+    // As opções do portal (atenção e reclamação) ficam em Pendências técnicas: "portal" acha os dois cartões
+    expect(achar("portal")).toEqual(expect.arrayContaining(["portal", "ocorrencias"]));
+    expect(achar("atenção")).toContain("ocorrencias");
+    expect(achar("reclamacao")).toContain("ocorrencias");
+    expect(achar("comissão")).toEqual(expect.arrayContaining(["comissoes", "ocorrencias"]));
+  });
+
   it("nenhum item de antes sumiu; ids únicos; cada um tem a tela completa para a gaveta", async () => {
     const { temTelaConfig } = await import("@/components/config/telas");
     for (const h of ANTES) expect(cartoes.some((i) => i.href === h), h).toBe(true);
     const ids = ITENS_CONFIGURACOES.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ids) expect(temTelaConfig(id), id).toBe(true);
+    // As telas que vieram do menu lateral (16/12) abrem a própria página, não a gaveta
+    for (const i of ITENS_CONFIGURACOES) expect(temTelaConfig(i.id), i.id).toBe(!i.pagina);
     expect(itemConfig("email-templates")).toMatchObject({ aba: "clientes", label: "Modelos de e-mail" }); // sem cartão: abre pelo link do E-mail
   }, 60_000);
 
@@ -105,7 +119,7 @@ describe("estrutura: 5 grupos com cartões; cada item tem id, tela e a rota anti
 
 describe("links antigos continuam levando ao lugar certo", () => {
   it("cada rota antiga de item abre a mesma tela na gaveta", async () => {
-    const rotas = ITENS_CONFIGURACOES.filter((i) => i.href !== "/configuracoes");
+    const rotas = ITENS_CONFIGURACOES.filter((i) => i.href !== "/configuracoes" && !i.pagina);
     for (const i of rotas) {
       expect(existsSync(arquivoDaRota(i.href)), i.href).toBe(true);
       expect(await destinoDoRedirect(i.href), i.href).toBe(hrefSecaoConfig(i.id));
@@ -122,7 +136,7 @@ describe("links antigos continuam levando ao lugar certo", () => {
   });
 
   it("nenhuma rota antiga ficou com tela própria (só redireciona — a tela mora em components/config/telas)", () => {
-    for (const i of ITENS_CONFIGURACOES.filter((x) => x.href !== "/configuracoes")) {
+    for (const i of ITENS_CONFIGURACOES.filter((x) => x.href !== "/configuracoes" && !x.pagina)) {
       const src = readFileSync(arquivoDaRota(i.href), "utf8");
       expect(src, i.href).toContain(`redirect(hrefSecaoConfig("${i.id}"))`);
     }
@@ -141,7 +155,8 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
     expect(el.props.children).toBeNull();
     // O operador com TODAS as permissões vê tudo, menos o que é só do administrador (Exportar dados)
     // O WhatsApp fica de fora: o módulo dele nasce desligado (e é o estado padrão também sem banco)
-    const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp");
+    // Documentos da empresa tem módulo próprio, que também nasce desligado
+    const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp" && i.id !== "documentos-empresa");
     expect(el.props.visiveis).toEqual(semModuloDesligado.filter((i) => !i.soAdmin).map((i) => i.id));
     logar(permissoesTotais(), "ADMIN");
     expect((await pagina({})).props.visiveis).toEqual(semModuloDesligado.map((i) => i.id));
@@ -183,7 +198,10 @@ describe("permissão (quem não pode não vê o item nem a aba)", () => {
     expect(secoesVisiveis(permissoesTotais(), "ADMIN").map((s) => s.id)).toEqual(["empresa", "pessoas", "operacao", "comercial", "clientes"]);
   });
   it("sem 'Configurações › visualizar' (ex.: técnico) não vê nenhuma", () => {
-    expect(secoesVisiveis(PRESETS.TECNICO, "TECNICO")).toEqual([]);
+    // 16/12: as telas que vieram do menu lateral seguem a permissão própria (a mesma do menu de antes)
+    const doMenu = (p: Parameters<typeof secoesVisiveis>[0], r?: string) =>
+      secoesVisiveis(p, r).flatMap((s) => s.subgrupos.flatMap((g) => g.itens)).filter((i) => !i.pagina);
+    expect(doMenu(PRESETS.TECNICO, "TECNICO")).toEqual([]);
     expect(secoesVisiveis(montarPermissoes({ financeiro: ["visualizar"] }))).toEqual([]);
   });
   it("com 'Configurações › visualizar' vê os 5 (mesma regra das rotas de antes)", () => {

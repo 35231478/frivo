@@ -1,3 +1,5 @@
+import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
+import { itensDaCobranca } from "@/lib/contratos/itens";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
@@ -80,6 +82,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
       },
     });
 
+    // Contratos (itens, 15/12): o valor da proposta vira o item único do contrato (o valor da cobrança é a soma dos itens)
+    await gravarItensDoContrato(tx, novo.id, itensDaCobranca(novo));
+
     // Anotações 01/12 (D): a ART do cadastro escolhida na proposta passa a cobrir o contrato (o item; o número vira espelho)
     if (orcamento.artId && (await tx.art.findFirst({ where: { id: orcamento.artId, empresaId, clienteId: orcamento.clienteId }, select: { id: true } }))) {
       await definirArtDoContrato(tx, empresaId, novo.id, orcamento.clienteId, orcamento.artId);
@@ -108,6 +113,9 @@ export async function POST(_req: NextRequest, { params }: Params) {
   // COM-1.2: a proposta virou contrato ATIVO — o contrato está fechado: gera a comissão do vendedor
   const { comissoesDoContratoNoStatus } = await import("@/lib/comissoes/contrato-server");
   await comissoesDoContratoNoStatus(empresaId, contrato.id, null, contrato.status);
+  // Retorno programado: o cliente ganhou contrato ativo, os retornos em aberto dele encerram (nunca derruba)
+  const { encerrarRetornosPorContrato } = await import("@/lib/retornos/servidor");
+  await encerrarRetornosPorContrato(empresaId, contrato.id);
 
   return NextResponse.json({ contratoId: contrato.id, numero: contrato.numero, jaExistia: false }, { status: 201 });
 }

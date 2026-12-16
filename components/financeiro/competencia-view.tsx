@@ -1,0 +1,329 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { BarChart3, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Repeat, Sigma, Trash2, TrendingDown, TrendingUp, X } from "lucide-react";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
+import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import {
+  contaDaLinhaCompetencia, ROTULO_ORIGEM_COMPETENCIA, ORIGENS_COMPETENCIA, somaCompetencia,
+  type LinhaCompetencia, type OrdemCompetencia, type TotaisCompetencia,
+} from "@/lib/financeiro/competencia";
+import { type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
+import { hrefImportarReceitas } from "@/lib/importacao/receitas";
+import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
+import { useListagemUrl } from "@/components/listagem/use-listagem-url";
+import { BarraPeriodo, CardResumo, GradeCards, type PeriodoTela } from "@/components/listagem/periodo-cards";
+import { BarraFiltros, FiltroBusca, inputFiltro } from "@/components/listagem/barra-filtros";
+import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
+import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
+import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
+import { Modal } from "@/components/ui/modal";
+import { ResumoLancamento } from "@/components/financeiro/resumo-lancamento";
+import { MenuNovoLancamento } from "@/components/financeiro/menu-novo-lancamento";
+import { TransferenciaGaveta, type ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
+import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
+import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
+import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
+import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
+import { PARAM_DESPESA, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
+import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
+
+/** Uma linha da competência já pronta para a tela */
+export type LinhaCompetenciaTela = Omit<LinhaCompetencia, "contaId">;
+
+export interface FiltrosCompetenciaTela { q: string; categoria: string; centro: string; pessoa: string; origem: string }
+
+interface Opcao { id: string; nome: string; ativo: boolean }
+
+export interface CompetenciaViewProps {
+  linhas: LinhaCompetenciaTela[];
+  totais: TotaisCompetencia;
+  periodo: PeriodoTela;
+  filtros: FiltrosCompetenciaTela;
+  categorias: CategoriaFinanceiraOpcao[];
+  centros: Opcao[];
+  pessoas: string[];
+  total: number; pagina: number; porPagina: number;
+  ordem: OrdemCompetencia; dir: "asc" | "desc";
+  podeReceber: boolean;
+  podeVerPagar: boolean;
+  contasTransferencia: ContaTransferencia[];
+  hoje: string;
+}
+
+const podeAbrir = (l: Pick<LinhaCompetenciaTela, "tipo">, p: Pick<CompetenciaViewProps, "podeReceber" | "podeVerPagar">) =>
+  l.tipo === "ENTRADA" ? p.podeReceber : p.podeVerPagar;
+
+/** A seleção é da página, como nas listas */
+export function CompetenciaView(p: CompetenciaViewProps) {
+  const ids = useMemo(() => p.linhas.map((l) => l.id), [p.linhas]);
+  return <SelecaoLinhasProvider idsPagina={ids}><CompetenciaTela {...p} /></SelecaoLinhasProvider>;
+}
+
+function CompetenciaTela(p: CompetenciaViewProps) {
+  const { linhas, totais, periodo, filtros, categorias, centros, total, pagina, porPagina } = p;
+  const router = useRouter();
+  const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: "competencia", qAtual: filtros.q });
+  const [transferencia, setTransferencia] = useState<string | null>(null);
+  const novaTransferencia = useCallback(() => setTransferencia("nova"), []);
+  const { selecionados, limpar } = useSelecaoLinhas();
+  const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
+  const [exclusao, setExclusao] = useState<ItemExclusao[] | null>(null);
+  const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
+
+  const query = () => (typeof window === "undefined" ? "" : window.location.search);
+  const exportar = () => { window.location.href = `/api/financeiro/competencia/exportar${query()}`; };
+  const imprimir = () => { window.open(`/financeiro/competencia/imprimir${query()}`, "_blank", "noopener"); };
+  const ordenar = (k: string) => navegar({ ordenar: k === "competencia" ? null : k, dir: k === p.ordem && p.dir === "asc" ? "desc" : null });
+
+  const itemExclusao = (l: LinhaCompetenciaTela): ItemExclusao | null => {
+    const c = contaDaLinhaCompetencia(l.id);
+    return c && podeAbrir(l, p) ? { ...c, numero: l.numero } : null;
+  };
+  // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima da lista, no endereço
+  // (?conta=ID); a despesa, o painel comum "Detalhes da despesa" (?despesa=ID)
+  const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, fecharPainel } = useDetalheNaUrl({ param: PARAM_DETALHE });
+  const despesa = useDetalheNaUrl({ param: PARAM_DESPESA });
+  const contaNoPainel = (l: LinhaCompetenciaTela) => (podeAbrir(l, p) ? contaDaLinhaCompetencia(l.id) : null);
+  const abrirLinha = (l: LinhaCompetenciaTela) => {
+    const c = contaNoPainel(l);
+    if (!c) router.push(l.href);
+    else if (c.lista === "receber") abrirDetalhe(c.id);
+    else despesa.abrir(c.id);
+  };
+  /** Editar lançamento: o detalhe e, por cima, o Editar (Voltar cai no detalhe, que diz por que a conta não se edita) */
+  const editarLinha = (l: LinhaCompetenciaTela) => {
+    const c = contaNoPainel(l);
+    if (!c) router.push(l.href);
+    else if (c.lista === "receber") { abrirDetalhe(c.id); abrirPainel("editar"); }
+    else { despesa.abrir(c.id); despesa.abrirPainel("editar"); }
+  };
+  const valorCls = (l: LinhaCompetenciaTela) => (l.tipo === "SAIDA" ? "text-atrasado" : "text-ink");
+  const valorTexto = (l: LinhaCompetenciaTela) => (l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor);
+
+  const Acoes = ({ l }: { l: LinhaCompetenciaTela }) => {
+    const item = itemExclusao(l);
+    if (!item) return null;
+    return (
+      <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
+        {(fechar) => (
+          <>
+            <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); editarLinha(l); }}>Editar lançamento</ItemMenu>
+            <ItemMenu id="excluir-lancamento" icone={Trash2} perigo onClick={() => { fechar(); setExclusao([item]); }}>Excluir lançamento</ItemMenu>
+          </>
+        )}
+      </MenuAcoes>
+    );
+  };
+  const Resumo = ({ l }: { l: LinhaCompetenciaTela }) => (
+    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome}
+      extra={l.origemFrivo && <Link href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
+  );
+  const Condicao = ({ l }: { l: LinhaCompetenciaTela }) => (
+    <span className="inline-flex items-center gap-1 tabular-nums text-ink-muted" data-condicao>
+      {l.condicao}
+      {l.repeticao && <Repeat className="w-3.5 h-3.5" aria-label="Repetição" data-repeticao />}
+    </span>
+  );
+
+  const comFiltro = !!(filtros.q || filtros.categoria || filtros.centro || filtros.pessoa || filtros.origem);
+  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
+  const CARDS = [
+    { id: "RECEITAS", rotulo: "Receitas", icone: TrendingUp, cor: "text-success-600", t: totais.receitas },
+    { id: "DESPESAS", rotulo: "Despesas", icone: TrendingDown, cor: "text-atrasado", t: totais.despesas },
+    { id: "TOTAL", rotulo: "Total do período", icone: Sigma, cor: "text-ink", t: totais.total },
+  ];
+
+  return (
+    <div className="space-y-3" data-lista-competencia>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-surface-alt rounded-lg"><CalendarRange className="w-5 h-5 text-ink-muted" /></div>
+          <h1 className="page-title">Competência</h1>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
+          <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
+            gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
+            {/* Os dois da Visão de competência do Conta Azul (print de 11/12): a relação (a tela dela, pela competência, no
+                mês da tela, com os dois lados) e a página dos relatórios */}
+            {(f) => (
+              <>
+                <ItemMenu id="relacao" icone={FileText} href={hrefRelacaoDaTela({ filtro: "competencia", periodo })} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
+                <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+              </>
+            )}
+          </MenuAcoes>
+          {/* Importar ▾ entre Relatórios e Exportar, como na Visão de competência do Conta Azul: o mesmo do Extrato */}
+          {p.podeReceber && (
+            <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
+              gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
+              {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("competencia")}>Por planilha manualmente</ItemMenu>}
+            </MenuAcoes>
+          )}
+          <button type="button" onClick={exportar} className={botao} data-exportar-competencia><Download className="w-4 h-4" /> Exportar</button>
+          <button type="button" onClick={imprimir} className={botao} data-imprimir-competencia><Printer className="w-4 h-4" /> Imprimir</button>
+        </div>
+      </div>
+
+      <BarraFiltros
+        periodo={<BarraPeriodo periodo={periodo} navegar={navegar} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
+        navegar={navegar}
+        filtros={[
+          { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
+            <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
+              opcoes={categorias.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativa)` }))} />
+          ) },
+          { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
+            <FiltroBusca param="centro" rotulo="Centro de custo" valor={filtros.centro} onChange={(v) => navegar({ centro: v || null })}
+              opcoes={centros.map((x) => ({ value: x.id, label: x.ativo ? x.nome : `${x.nome} (inativo)` }))} />
+          ) },
+          { id: "pessoa", label: "Cliente/Fornecedor", params: ["pessoa"], render: () => (
+            <FiltroBusca param="pessoa" rotulo="Cliente/Fornecedor" valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })}
+              opcoes={p.pessoas.map((x) => ({ value: x, label: x }))} />
+          ) },
+          { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
+            <select value={filtros.origem} onChange={(e) => navegar({ origem: e.target.value || null })} className={inputFiltro(filtros.origem)} data-filtro="origem" aria-label="Origem do lançamento">
+              <option value="">Todas</option>
+              {ORIGENS_COMPETENCIA.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_COMPETENCIA[o]}</option>)}
+            </select>
+          ) },
+        ]}
+      />
+
+      <GradeCards colunas={3}>
+        {CARDS.map((c) => (
+          <CardResumo key={c.id} id={c.id} rotulo={c.rotulo} icone={c.icone} cor={c.cor} v={c.t.v} q={c.t.q} unidade={["lançamento", "lançamentos"]} />
+        ))}
+      </GradeCards>
+
+      <div className="card overflow-hidden">
+        {linhas.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
+            <p className="text-sm font-medium text-ink">{comFiltro ? "Nenhum lançamento com estes filtros" : "Nenhum lançamento no período"}</p>
+          </div>
+        ) : (
+          <TabelaPro
+            tela="competencia"
+            atributos={{ "data-tabela-competencia": true }}
+            ordenacao={{ ativa: p.ordem, dir: p.dir, onOrdenar: ordenar }}
+            colunas={[
+              { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" },
+              { id: "competencia", titulo: "Competência", largura: 104, obrigatoria: true, ordenar: "competencia" },
+              { id: "origem", titulo: "Origem do lançamento", largura: 160, ordenar: "origem" },
+              { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true },
+              { id: "condicao", titulo: "Cond. pagto", largura: 96, dica: "1x na conta avulsa; no lançamento parcelado, o número de parcelas. O ícone marca a repetição." },
+              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" },
+              { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 48, alinhar: "centro" },
+            ]}
+            cartoes={(
+              <ul className="divide-y divide-surface-border" data-cartoes-competencia>
+                {linhas.map((l) => {
+                  const corpo = (
+                    <>
+                      <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
+                        <span className="tabular-nums">{formatarData(l.dia)}</span>
+                        <span data-origem={l.origem}>{ROTULO_ORIGEM_COMPETENCIA[l.origem]}</span>
+                      </div>
+                      <Resumo l={l} />
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <Condicao l={l} />
+                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor>{valorTexto(l)}</span>
+                      </div>
+                    </>
+                  );
+                  // O cartão abre o lançamento por um link que cobre o cartão inteiro (por baixo do conteúdo), e não por
+                  // um <a> em volta: o link da origem (contrato, OS…) fica dentro do conteúdo, e <a> dentro de <a> não
+                  // vale no HTML (o navegador desmonta e o React acusa erro de hidratação). O conteúdo deixa o toque
+                  // passar para o link de baixo; só o link da origem pega o toque.
+                  const abre = podeAbrir(l, p);
+                  return (
+                    <li key={l.id} data-cartao-linha={l.id} className={cn("relative flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
+                      {abre && <Link href={l.href} aria-label={`Abrir ${l.descricao}`} data-abrir-cartao
+                        className="absolute inset-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
+                        onClick={contaNoPainel(l) ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirLinha(l); } : undefined} />}
+                      <div className="relative pl-4 pt-3.5 w-8 shrink-0"><CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /></div>
+                      <div className={cn("relative flex-1 min-w-0 pl-2 py-3 space-y-1", abre ? "pr-1 pointer-events-none" : "pr-4")}>{corpo}</div>
+                      {abre && <div className="relative px-1 py-2"><Acoes l={l} /></div>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            linhas={linhas.map((l) => ({
+              id: l.id,
+              href: podeAbrir(l, p) ? l.href : undefined,
+              aoAbrir: contaNoPainel(l) ? () => abrirLinha(l) : undefined,
+              atributos: { "data-linha-competencia": l.id },
+              classe: selecionados.has(l.id) ? "bg-primary-50" : undefined,
+              celulas: {
+                sel: <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} />,
+                competencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.dia)}</span>,
+                origem: <span className={PLANILHA.apagado} data-origem={l.origem}>{ROTULO_ORIGEM_COMPETENCIA[l.origem]}</span>,
+                resumo: <Resumo l={l} />,
+                condicao: <Condicao l={l} />,
+                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor>{valorTexto(l)}</span>,
+                acoes: <Acoes l={l} />,
+              },
+            }))}
+          />
+        )}
+        <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40 space-y-3">
+          <div className="flex items-end justify-between gap-3 flex-wrap" data-totais-periodo>
+            <div>
+              <p className="text-sm font-semibold text-ink">Totais do período</p>
+              <p className="text-xs text-ink-muted">{faixa}</p>
+            </div>
+            <div className="flex items-end gap-6 text-right">
+              <p>
+                <span className="block text-xs text-ink-muted">Lançamentos selecionados (R$)</span>
+                <strong className="text-ink tabular-nums" data-total-selecionados>{formatarMoeda(somaCompetencia(marcadas))}</strong>
+              </p>
+              <p>
+                <span className="block text-xs text-ink-muted">Valor total do período (R$)</span>
+                <strong className="text-ink tabular-nums" data-total-periodo>{formatarMoeda(totais.total.v)}</strong>
+              </p>
+            </div>
+          </div>
+          <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="lançamentos" />
+        </div>
+      </div>
+
+      {marcadas.length > 0 && <div className="h-24 md:h-20" aria-hidden data-espaco-barra />}
+      {marcadas.length > 0 && (
+        <div className="fixed inset-x-0 bottom-16 md:bottom-4 z-30 flex justify-center px-4 pointer-events-none" data-barra-selecao>
+          <div className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-surface-border bg-white shadow-card-hover px-4 py-3 max-w-full">
+            <span className="text-sm text-ink" data-barra-contagem>
+              <strong>{marcadas.length}</strong> {marcadas.length === 1 ? "registro selecionado" : "registros selecionados"}
+            </span>
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <button type="button" onClick={limpar} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink px-2 py-1.5" data-limpar-escolha><X className="w-3.5 h-3.5" /> Limpar</button>
+              <button type="button" onClick={() => setExclusao(marcadas.map(itemExclusao).filter((i): i is ItemExclusao => !!i))}
+                disabled={!marcadas.some((l) => itemExclusao(l))}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-atrasado border border-atrasado/30 hover:bg-atrasado-claro disabled:opacity-50" data-excluir-selecionados>
+                <Trash2 className="w-4 h-4" /> Excluir lançamento(s)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <DetalheContaReceber id={detalheId} onFechar={fecharDetalhe} onAbrirConta={abrirDetalhe} categorias={categorias}
+        painel={painel} onAbrirPainel={abrirPainel} onFecharPainel={fecharPainel} fundo="[data-lista-competencia]" onAlterada={() => depoisDoVoltar(() => router.refresh())} />
+      <DetalheContaPagar id={despesa.id} onFechar={despesa.fechar} onAbrirConta={despesa.abrir}
+        painel={despesa.painel} onAbrirPainel={despesa.abrirPainel} onFecharPainel={despesa.fecharPainel} fundo="[data-lista-competencia]" onAlterada={() => depoisDoVoltar(() => router.refresh())} />
+
+      <Modal aberto={!!exclusao?.length} onFechar={() => setExclusao(null)} titulo={exclusao && exclusao.length > 1 ? "Excluir lançamentos" : "Excluir lançamento"}>
+        {exclusao && <ExcluirLancamento itens={exclusao} onFechar={(feito) => { setExclusao(null); if (feito) { limpar(); router.refresh(); } }} />}
+      </Modal>
+
+      <TransferenciaGaveta aberto={!!transferencia} onFechar={() => setTransferencia(null)} editarId={transferencia === "nova" ? null : transferencia}
+        contas={p.contasTransferencia} hoje={p.hoje} />
+    </div>
+  );
+}

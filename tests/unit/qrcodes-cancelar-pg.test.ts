@@ -225,6 +225,16 @@ describe.skipIf(!URL_PG)("QR Codes — inativar com motivo e cancelar etiqueta (
     expect(await qr("q2")).not.toBeNull();
   });
 
+  it("pela ficha do equipamento (POST /api/equipamentos/[id]/qrcode) a cancelada também não volta a ser vinculada", async () => {
+    await massa("cancelar", ["q2"], { motivo: "Danificada" });
+    logar(montarPermissoes({ equipamentos: ["visualizar", "editar"] }));
+    const r = await chamar("equipamentos/[id]/qrcode", "POST", { qrcodeId: "q2" }, { id: "eq3" });
+    expect(r.status).toBe(400);
+    expect(r.json.erro).toContain("A etiqueta QR-2 foi cancelada");
+    expect(await qr("q2")).toMatchObject({ equipamentoId: null });
+    expect(await prisma.qrcode.count({ where: { equipamentoId: "eq3" } })).toBe(0);
+  });
+
   /* ───────── cancelada nunca mais vale ───────── */
   it("lista de livres para vincular (GET /api/qrcodes?vinculado=false) e a lista geral não trazem a cancelada", async () => {
     await massa("cancelar", ["q2"], { motivo: "Perdida" });

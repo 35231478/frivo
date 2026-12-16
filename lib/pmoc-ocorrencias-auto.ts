@@ -4,7 +4,8 @@
  *
  *  1. A resposta "Atenção" (ou a medição fora da faixa) do checklist vira ocorrência (origem "APP");
  *  2. A OS corretiva ou o chamado (toda OS que não é a preventiva do próprio cronograma) vira ocorrência por
- *     equipamento coberto (origem "OS"), e a situação segue a OS.
+ *     equipamento coberto (origem "OS"), e a situação segue a OS. A OS SEM equipamento, num local com plano vigente,
+ *     vira UMA ocorrência do local ("Geral da unidade") — item 4 de 12/2026: nada fica fora do livro do PMOC.
  *
  * O servidor está em lib/pmoc-ocorrencias-auto-server.ts.
  */
@@ -115,6 +116,8 @@ export const ACAO_AUTO_OS = "Ocorrência registrada pela OS";
 export const ACAO_AUTO_DESFEITA = "Ocorrência desfeita (a resposta voltou a conforme)";
 export const ACAO_AUTO_RETIRADA = "Ocorrência retirada (OS cancelada)";
 export const ACAO_AUTO_FORA_DA_OS = "Ocorrência retirada (o equipamento saiu da OS)";
+/** Item 4 (12/2026): a ocorrência do local (OS sem equipamento) sai quando a OS ganha equipamento */
+export const ACAO_AUTO_LOCAL_COM_EQUIPAMENTO = "Ocorrência do local retirada (a OS ganhou equipamento)";
 export const ACAO_AUTO_VOLTOU = "Ocorrência de volta (OS reaberta)";
 export const ACAO_AUTO_SITUACAO = "Situação da ocorrência pela OS";
 export const ACAO_TRAZIDAS = "Ocorrências trazidas do período";

@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { expandirComposicao } from "@/lib/estoque/composicao";
-import { ultimosCustos } from "@/lib/estoque/custo";
+import { custosMedios } from "@/lib/estoque/custo";
 import { PRODUTO_DA_COMPOSICAO } from "@/lib/cadastros/registro";
 import { ErroRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { erroDosMateriais, materializarComposicao, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
@@ -39,7 +39,7 @@ export async function materiaisPadraoDoServico(empresaId: string, servicoId: str
   const efetivos = expandirComposicao(servico.materiais);
   if (!efetivos.length) return [];
   const ids = efetivos.map((m) => m.produtoId);
-  const [precos, custos] = await Promise.all([precosDeVendaParaCliente(empresaId, clienteId, ids), ultimosCustos(empresaId, ids)]);
+  const [precos, custos] = await Promise.all([precosDeVendaParaCliente(empresaId, clienteId, ids), custosMedios(empresaId, ids)]);
   return materializarComposicao(efetivos, (id) => precos.get(id), custos);
 }
 
@@ -59,7 +59,7 @@ export async function metrosPadraoDoServico(empresaId: string, servicoId: string
 export async function produtoComoMaterial(empresaId: string, produtoId: string, clienteId?: string | null) {
   const p = await prisma.produto.findFirst({ where: { id: produtoId, empresaId }, select: { ...PRODUTO_DA_COMPOSICAO, valorPadrao: true } });
   if (!p) return null;
-  const [precos, custos] = await Promise.all([precosDeVendaParaCliente(empresaId, clienteId, [p.id]), ultimosCustos(empresaId, [p.id])]);
+  const [precos, custos] = await Promise.all([precosDeVendaParaCliente(empresaId, clienteId, [p.id]), custosMedios(empresaId, [p.id])]);
   return { produto: p, valorVendaUnit: precos.get(p.id) ?? 0, custoUnit: custos.get(p.id) ?? null };
 }
 

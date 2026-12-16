@@ -85,6 +85,11 @@ async function salvarEdicao() {
 const linkVoltar = () => $<HTMLAnchorElement>('a[title="Voltar"]')!.getAttribute("href");
 
 describe("O11: salvar o equipamento volta para a origem", () => {
+  // (cadastros iguais ao Field) Fora do painel sobre a lista, a edição sai por window.location.assign (a navegação
+  // suave ficaria presa na rota interceptada de /editar); o destino é o mesmo, então conta como navegação aqui.
+  let assign: { mockRestore: () => void } | undefined;
+  beforeEach(() => { assign = vi.spyOn(window.location, "assign").mockImplementation((u: string | URL) => { nav.push.push(String(u)); }); });
+  afterEach(() => assign?.mockRestore());
   it("veio do PMOC: volta ao plano (e a seta de voltar também)", { timeout: 40000 }, async () => {
     await montarEdicao("/pmoc/p1");
     expect(linkVoltar()).toBe("/pmoc/p1");

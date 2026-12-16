@@ -1,3 +1,4 @@
+import { faturamentoParaGravar } from "@/lib/contratos/faturamento-server";
 import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -6,8 +7,13 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
+import { semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { contratoSchema } from "@/lib/validations";
+import { ErroOrcamentoDoContrato, orcamentoParaContrato, type ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
 import { contratoGeraFinanceiro, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
+import { ErroItensContrato, gravarItensDoContrato, itensParaGravar } from "@/lib/contratos/itens-server";
+import { itensDaCobranca } from "@/lib/contratos/itens";
+import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 
 export async function GET(req: NextRequest) {
   // PMOC B-1: o plano escolhe o contrato do cliente (a lista é só número, tipo e status)
@@ -49,39 +55,66 @@ export async function POST(req: NextRequest) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, {}, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, ...resto } = parsed.data;
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal: _valorTotalDigitado, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, origemOrcamentoId, categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota, itens: itensDaTela, descontoTipo, desconto, servicoId: servicoDaTela, ...resto } = parsed.data;
+  void _valorTotalDigitado; // derivado: valor da cobrança × cobranças na vigência (abaixo)
+  // OR-07: o contrato do orçamento aprovado (da empresa, no escopo, comum, aprovado, do mesmo cliente e ainda sem contrato)
+  let doOrcamento: ContratoDoOrcamento | null = null;
+  if (origemOrcamentoId) {
+    try { doOrcamento = await orcamentoParaContrato(empresaId, origemOrcamentoId, session.user!, resto.clienteId); }
+    catch (e) {
+      if (!(e instanceof ErroOrcamentoDoContrato)) throw e;
+      return e.campo ? erroNoCampo(e.campo, e.message, e.status) : NextResponse.json({ erro: e.message }, { status: e.status });
+    }
+  }
   // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
   // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
   void _recorrenciaAntiga;
-  // Cliente, locais, tipos de OS e técnicos precisam ser da mesma empresa
+  // Contratos (itens, 15/12): os itens e o desconto; o valor da cobrança e o serviço da nota são DERIVADOS deles.
+  // Tela antiga (sem itens): o valor e o serviço que ela mandou viram um item único.
+  const entradaItens = itensDaTela
+    ? { itens: itensDaTela, descontoTipo, desconto }
+    : { itens: itensDaCobranca({ numero: resto.numero, valorMensal, servicoId: servicoDaTela, periodicidade: resto.periodicidade }) };
+  let itensGravar: Awaited<ReturnType<typeof itensParaGravar>>;
+  let faturamentoGravar: Awaited<ReturnType<typeof faturamentoParaGravar>>;
+  // Cliente, locais, tipos de OS, técnicos e serviços dos itens precisam ser da mesma empresa
   try {
-    await Promise.all([
+    [itensGravar, faturamentoGravar] = await Promise.all([
+      itensParaGravar(empresaId, entradaItens),
+      // PR2: categoria, centro de custo e conta de recebimento da empresa (e ativos)
+      faturamentoParaGravar(empresaId, { categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota }),
       validarRefEmpresa("cliente", resto.clienteId, empresaId, "Cliente"),
       validarRefsEmpresa("unidade", unidadeIds, empresaId, "Local"),
       validarRefsEmpresa("tipoOs", [tipoOsRecorrenciaId], empresaId, "Tipo de OS"),
       validarRefsEmpresa("tecnico", [responsavelTecnicoId, tecnicoRecorrenciaId], empresaId, "Técnico"),
-      // Serviço padrão: da empresa; escolha nova precisa estar ativo (manter o atual, mesmo inativo, vale)
-      validarRefEmpresa("servico", resto.servicoId, empresaId, "Serviço padrão", { novoAtivo: true }),
     ]);
-  } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  } catch (e) {
+    if (e instanceof ErroItensContrato) return erroNoCampo(e.campo, e.message, 400);
+    const r = respostaRefEmpresa(e); if (r) return r; throw e;
+  }
   // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
   try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
   catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
 
   const contrato = await prisma.contrato.create({
     data: {
-      ...resto,
+      // CT-08: renovação automática e alertas por contrato não existem (as colunas ficam com o padrão do banco)
+      ...semCamposSemRotina(resto),
       empresaId,
       dataInicio: new Date(dataInicio),
       dataFim: dataFim ? new Date(dataFim) : null,
-      valorMensal: valorMensal ?? null,
-      valorTotal: valorTotal ?? null,
+      // Derivados dos itens: valor da cobrança, desconto, serviço da nota e o total da vigência
+      ...itensGravar.contrato,
+      // PR2: classificação e informações de pagamento das cobranças
+      ...faturamentoGravar,
+      valorTotal: valorTotalDaVigencia(itensGravar.contrato.valorMensal, dataInicio.slice(0, 10), dataFim ? dataFim.slice(0, 10) : null, resto.periodicidade),
       responsavelTecnicoId: responsavelTecnicoId || null,
       tipoOsRecorrenciaId: tipoOsRecorrenciaId || null,
       tecnicoRecorrenciaId: tecnicoRecorrenciaId || null,
       artVencimento: artVencimento ? new Date(artVencimento) : null,
-      // COM-1.2: o vendedor do contrato criado à mão é quem o criou (travado; "Trocar vendedor" muda)
-      vendedorId: session.user!.id,
+      // COM-1.2: o vendedor do contrato criado à mão é quem o criou (travado; "Trocar vendedor" muda). OR-07: o do
+      // orçamento de origem, quando tem (sem vendedor no orçamento, quem cria)
+      vendedorId: doOrcamento?.vendedorId ?? session.user!.id,
+      origemOrcamentoId: doOrcamento?.orcamentoId ?? null,
       // PJ4.2 (item 17): a opção do material de campo vale a partir de agora
       materiaisCampoDesde: resto.materiaisCampo ? new Date() : null,
       unidades: {
@@ -91,6 +124,7 @@ export async function POST(req: NextRequest) {
     include: { unidades: true },
   });
 
+  await gravarItensDoContrato(prisma, contrato.id, itensGravar.itens);
   // Prazo de atendimento prometido, por prioridade do chamado
   if (prazosAtendimento?.length) await salvarRegrasDoContrato(prisma, empresaId, contrato.id, prazosAtendimento);
   // A ART do contrato: o item da ART que aponta para ele (e o espelho do número/vencimento)
@@ -105,6 +139,9 @@ export async function POST(req: NextRequest) {
   // COM-1.2: contrato que já nasce ATIVO está fechado — gera a comissão do vendedor (nunca derruba a criação)
   const { comissoesDoContratoNoStatus } = await import("@/lib/comissoes/contrato-server");
   await comissoesDoContratoNoStatus(empresaId, contrato.id, null, contrato.status);
+  // Retorno programado: contrato que nasce ATIVO encerra os retornos em aberto do cliente (nunca derruba a criação)
+  const { encerrarRetornosPorContrato } = await import("@/lib/retornos/servidor");
+  await encerrarRetornosPorContrato(empresaId, contrato.id);
 
   return NextResponse.json(contrato, { status: 201 });
 }

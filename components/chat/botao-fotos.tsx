@@ -75,7 +75,7 @@ export function BotaoFotosChat({ origem, vagas, preparando, desabilitado, onArqu
       {!origem ? (
         <button type="button" onClick={abrirGaleria} disabled={bloqueado} aria-label="Enviar fotos" title="Fotos" className={BOTAO} data-anexar-foto>{icone}</button>
       ) : origem.galeria && !bloqueado && !(origem.galeriaNaCamera && origem.camera) ? (
-        <MenuAcoes rotulo="Enviar fotos" largura="w-48" gatilho={icone} classeGatilho={BOTAO} dadosGatilho={{ "data-anexar-foto": "" }}>
+        <MenuAcoes rotulo="Enviar fotos" largura="min-w-48" gatilho={icone} classeGatilho={BOTAO} dadosGatilho={{ "data-anexar-foto": "" }}>
           {(fechar) => (
             <>
               <ItemMenu id="camera" icone={Camera} onClick={() => { fechar(); abrirCamera(); }} className="py-3 text-base">Câmera</ItemMenu>

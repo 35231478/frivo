@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Headset } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
-import { CampoBusca, ListaVazia } from "@/components/listagem/listagem-ui";
+import { CampoBusca, ListaVazia, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { PortalVazio, diaBR } from "@/components/portal/portal-ui";
 import { ConteudoLinhaOs, textoDaVisita } from "@/components/portal/linha-os-portal";
@@ -17,10 +17,10 @@ import { STATUS_ENCERRADOS, type OsDoPortal } from "@/lib/portal/inicio";
  * número fica secundário. Estado em ponto e rótulo, sem pílula.
  */
 const ABAS = [
-  { id: "abertos", rotulo: "Chamados em aberto", filtro: (c: OsDoPortal) => c.natureza === "chamado" && !STATUS_ENCERRADOS.has(c.status) },
-  { id: "visitas", rotulo: "Visitas programadas", filtro: (c: OsDoPortal) => c.natureza === "visita" && !STATUS_ENCERRADOS.has(c.status) },
-  { id: "concluidos", rotulo: "Concluídos", filtro: (c: OsDoPortal) => c.status === "CONCLUIDA" },
-  { id: "todos", rotulo: "Todos", filtro: () => true },
+  { id: "abertos", rotulo: "Chamados em aberto", curto: "Em aberto", filtro: (c: OsDoPortal) => c.natureza === "chamado" && !STATUS_ENCERRADOS.has(c.status) },
+  { id: "visitas", rotulo: "Visitas programadas", curto: "Visitas", filtro: (c: OsDoPortal) => c.natureza === "visita" && !STATUS_ENCERRADOS.has(c.status) },
+  { id: "concluidos", rotulo: "Concluídos", curto: "Concluídos", filtro: (c: OsDoPortal) => c.status === "CONCLUIDA" },
+  { id: "todos", rotulo: "Todos", curto: "Todos", filtro: () => true },
 ] as const;
 type Aba = (typeof ABAS)[number]["id"];
 
@@ -33,16 +33,72 @@ const COLUNAS: ColunaPro[] = [
 ];
 
 const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const ehAba = (v: string | undefined): v is Aba => ABAS.some((a) => a.id === v);
+/** O último filtro da lista na sessão do navegador: o "Chamados" do detalhe e do menu volta para ele */
+const CHAVE_FILTRO = "frivo:portal-chamados:filtro";
 
-export function ChamadosPortal({ chamados, podeAbrir }: { chamados: OsDoPortal[]; podeAbrir: boolean }) {
-  const [aba, setAba] = useState<Aba>(() => ABAS.find((a) => a.id !== "todos" && chamados.some(a.filtro))?.id ?? "todos");
-  const [busca, setBusca] = useState("");
-  const contagem = useMemo(() => Object.fromEntries(ABAS.map((a) => [a.id, chamados.filter(a.filtro).length])), [chamados]);
+export interface FiltroChamados { aba?: string; q?: string; local?: string }
+
+/**
+ * PC-05/PC-07: aba, busca e local ficam na URL (voltar do detalhe devolve a mesma lista) e o local filtra a lista do
+ * cliente com mais de um local. A lista chega inteira do servidor; o filtro roda aqui, sem recarregar a página.
+ */
+export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {}, limite }: {
+  chamados: OsDoPortal[]; podeAbrir: boolean;
+  /** Os locais do cliente (o filtro só aparece com mais de um que tenha chamado) */
+  locais?: { id: string; nome: string }[];
+  inicial?: FiltroChamados;
+  /** A lista foi cortada nas N mais recentes (aviso no rodapé) */
+  limite?: number;
+}) {
+  const abaPadrao = (): Aba => ABAS.find((a) => a.id !== "todos" && chamados.some(a.filtro))?.id ?? "todos";
+  const [aba, setAba] = useState<Aba>(() => (ehAba(inicial.aba) ? inicial.aba : abaPadrao()));
+  const [busca, setBusca] = useState(inicial.q ?? "");
+  const opcoesLocal = useMemo(() => {
+    const comChamado = new Set(chamados.map((c) => c.localId));
+    return locais.filter((l) => comChamado.has(l.id)).map((l) => ({ value: l.id, label: l.nome }));
+  }, [locais, chamados]);
+  const [local, setLocal] = useState(() => (opcoesLocal.some((o) => o.value === inicial.local) ? inicial.local! : ""));
+
+  // Abriu a lista "limpa" (menu, Voltar do detalhe): volta o último filtro desta sessão do navegador
+  const restaurado = useRef(false);
+  useEffect(() => {
+    if (restaurado.current) return;
+    restaurado.current = true;
+    if (inicial.aba || inicial.q || inicial.local) return;
+    try {
+      const salvo = JSON.parse(window.sessionStorage.getItem(CHAVE_FILTRO) ?? "null") as FiltroChamados | null;
+      if (!salvo) return;
+      if (ehAba(salvo.aba)) setAba(salvo.aba);
+      if (salvo.q) setBusca(salvo.q);
+      if (salvo.local && opcoesLocal.some((o) => o.value === salvo.local)) setLocal(salvo.local);
+    } catch { /* modo privado */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // O filtro vai para a URL (sem recarregar) e para a sessão do navegador
+  useEffect(() => {
+    if (!restaurado.current) return;
+    const p = new URLSearchParams(window.location.search);
+    const definir = (k: string, v: string) => (v ? p.set(k, v) : p.delete(k));
+    definir("aba", aba === abaPadrao() ? "" : aba);
+    definir("q", busca.trim());
+    definir("local", local);
+    const qs = p.toString();
+    window.history.replaceState(window.history.state, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+    try { window.sessionStorage.setItem(CHAVE_FILTRO, JSON.stringify({ aba, q: busca.trim(), local })); } catch { /* modo privado */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba, busca, local]);
+
+  const doLocal = useMemo(() => (local ? chamados.filter((c) => c.localId === local) : chamados), [chamados, local]);
+  const contagem = useMemo(() => Object.fromEntries(ABAS.map((a) => [a.id, doLocal.filter(a.filtro).length])), [doLocal]);
   const lista = useMemo(() => {
     const termo = normalizar(busca.trim());
     const f = ABAS.find((a) => a.id === aba)!.filtro;
-    return chamados.filter((c) => f(c) && (!termo || normalizar([c.numero, c.servico, c.descricao, ...c.onde].filter(Boolean).join(" ")).includes(termo)));
-  }, [chamados, aba, busca]);
+    return doLocal.filter((c) => f(c) && (!termo || normalizar([c.numero, c.servico, c.descricao, ...c.onde].filter(Boolean).join(" ")).includes(termo)));
+  }, [doLocal, aba, busca]);
+  const filtrando = !!(busca.trim() || local);
+  function limpar() { setBusca(""); setLocal(""); }
 
   if (!chamados.length) {
     return (
@@ -55,18 +111,29 @@ export function ChamadosPortal({ chamados, podeAbrir }: { chamados: OsDoPortal[]
 
   return (
     <div className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" data-chamados-portal>
-      <div className="flex flex-col md:flex-row md:items-center gap-3 p-3 border-b border-surface-border">
-        <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Situação">
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3 p-3 border-b border-surface-border">
+        {/* PC-06: no celular as quatro abas cabem (rótulo curto e quebra de linha), nenhuma fica escondida */}
+        <div className="flex flex-wrap gap-1" role="tablist" aria-label="Situação">
           {ABAS.map((a) => (
             <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)} data-aba-chamados={a.id}
-              className={cn("shrink-0 h-8 px-3 rounded-lg text-sm transition-colors", aba === a.id ? "bg-acento-claro text-acento font-semibold" : "text-ink-muted hover:text-ink hover:bg-surface-page")}>
-              {a.rotulo} <span className="tabular-nums text-xs opacity-80">{contagem[a.id]}</span>
+              className={cn("shrink-0 h-8 px-2.5 sm:px-3 rounded-lg text-sm transition-colors", aba === a.id ? "bg-acento-claro text-acento font-semibold" : "text-ink-muted hover:text-ink hover:bg-surface-page")}>
+              <span className="sm:hidden">{a.curto}</span><span className="hidden sm:inline">{a.rotulo}</span>{" "}
+              <span className="tabular-nums text-xs opacity-80">{contagem[a.id]}</span>
             </button>
           ))}
         </div>
-        <div className="md:ml-auto md:w-72"><CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar chamado" rotulo="Pesquisar chamado" /></div>
+        <div className="flex flex-col sm:flex-row gap-2 lg:ml-auto">
+          {opcoesLocal.length > 1 && (
+            <SelectFiltro valor={local} onChange={setLocal} vazio="Todos os locais" rotulo="Local" opcoes={opcoesLocal} className="min-h-[36px] sm:max-w-[220px]" />
+          )}
+          <div className="sm:w-72"><CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar chamado" rotulo="Pesquisar chamado" /></div>
+        </div>
       </div>
-      {!lista.length ? <ListaVazia mensagem="Nenhum chamado encontrado" busca={busca || undefined} onLimpar={() => setBusca("")} /> : (
+      {!lista.length ? (
+        filtrando
+          ? <ListaVazia mensagem="Nenhum chamado encontrado" busca={busca.trim() || undefined} onLimpar={limpar} />
+          : <ListaVazia mensagem="Nenhum chamado nesta aba" />
+      ) : (
         <TabelaPro
           tela="portal-chamados" preferencia="navegador" colunas={COLUNAS} atributos={{ "data-tabela-chamados-portal": true }}
           linhas={lista.map((c) => ({
@@ -97,6 +164,11 @@ export function ChamadosPortal({ chamados, podeAbrir }: { chamados: OsDoPortal[]
             </ul>
           }
         />
+      )}
+      {limite && chamados.length >= limite && (
+        <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted" data-chamados-limite>
+          Mostrando os {limite} chamados mais recentes.
+        </p>
       )}
     </div>
   );

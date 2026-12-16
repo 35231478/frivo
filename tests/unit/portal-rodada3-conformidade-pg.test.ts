@@ -154,7 +154,7 @@ describe.skipIf(!URL_PG)("rodada 3 (PR 3): conformidade do PMOC e relatório men
     comHoje();
     logar();
     const Lista = (await import("@/app/(portal)/portal/(protegido)/equipamentos/page")).default;
-    const html = renderToStaticMarkup(await Lista());
+    const html = renderToStaticMarkup(await Lista({}));
     expect(html).toMatch(/data-pmoc-em-dia[^>]*>1 de 4</);
     expect(html).toMatch(/data-proxima-preventiva[^>]*>12\/12\/2026</);
     expect(html).toContain("Preventiva de novembro, reagendada para 12/12");
@@ -163,8 +163,10 @@ describe.skipIf(!URL_PG)("rodada 3 (PR 3): conformidade do PMOC e relatório men
     expect(html).not.toContain("text-atrasado");
 
     const Inicio = (await import("@/app/(portal)/portal/(protegido)/dashboard/page")).default;
-    const inicio = renderToStaticMarkup(await Inicio());
-    expect(inicio).toMatch(/data-inicio-equipamentos[\s\S]*data-pmoc-em-dia[^>]*>1 de 4</);
+    const inicio = renderToStaticMarkup(await Inicio({}));
+    // Painel (#607): o PMOC numa linha, com as mesmas palavras ("em dia", 1 de 4), e o resumo não se repete no bloco Equipamentos
+    expect(inicio).toMatch(/data-inicio-pmoc[\s\S]*1 de 4 equipamentos em dia[\s\S]*Próxima preventiva 12\/12/);
+    expect(inicio).not.toContain("data-resumo-pmoc");
     expect(inicio).toContain("Preventiva de novembro, reagendada para 12/12");
     expect(inicio).not.toMatch(/Atrasad/);
   });
@@ -261,7 +263,7 @@ describe.skipIf(!URL_PG)("rodada 3 (PR 3): conformidade do PMOC e relatório men
     comHoje();
     logar();
     const Documentos = (await import("@/app/(portal)/portal/(protegido)/documentos/page")).default;
-    const html = renderToStaticMarkup(await Documentos());
+    const html = renderToStaticMarkup(await Documentos({}));
     expect(html).toContain('action="/api/portal/contratos/ct1/relatorio-mensal"');
     expect(html).not.toContain("/api/portal/contratos/ct2/");
     expect(html).toMatch(/<option value="2026-12"[^>]*>Dezembro de 2026<\/option><option value="2026-11"[^>]*>Novembro de 2026</);

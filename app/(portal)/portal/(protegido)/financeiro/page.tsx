@@ -38,7 +38,7 @@ export default async function PortalFinanceiro() {
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
       select: {
         id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true,
-        boletoStatus: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true,
+        boletoId: true, boletoStatus: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
         medicao: { select: { boletoUrl: true, boletoCodigoBarras: true } },
       },
       orderBy: { dataVencimento: "asc" },
@@ -84,7 +84,7 @@ export default async function PortalFinanceiro() {
                   {verValores && <p className="text-base font-semibold text-ink tabular-nums">{formatarMoeda(Number(m.valorLiquido))}</p>}
                 </div>
                 {podeAprovar ? (
-                  <AprovacaoMedicao token={m.tokenPublico} />
+                  <AprovacaoMedicao token={m.tokenPublico} documento="fatura" />
                 ) : (
                   <p className="text-xs text-ink-subtle">Sem permissão para aprovar faturas.</p>
                 )}
@@ -112,7 +112,7 @@ export default async function PortalFinanceiro() {
                         {vencido && <StatusPill tom="atrasado" tamanho="sm">Vencido</StatusPill>}
                       </p>
                       {/* O boleto da própria conta (o mesmo do e-mail "Boleto emitido"); o da medição só quando faltar */}
-                      <BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo}
+                      <BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo} pix={b.boleto.pix}
                         semBoleto={{ pix: empresa?.pixChave ?? null, telefone: empresa?.telefone ?? null, email: empresa?.email ?? null }} />
                     </div>
                     {verValores && <p className={cn("text-sm font-semibold tabular-nums shrink-0", vencido ? "text-atrasado-texto" : "text-ink")}>{formatarMoeda(Number(b.valor))}</p>}

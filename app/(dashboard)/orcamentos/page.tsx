@@ -10,16 +10,19 @@ import { prisma } from "@/lib/prisma";
 import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condPeriodoCriacao, whereListaOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { PeriodoCardsOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
+import { FaixaOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
 import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orcamentos";
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
-import { FILTRO_VENCENDO, LABELS_ETAPA, bloqueioEnvio, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
+import { FILTRO_VENCENDO, bloqueioEnvio, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { AcoesLinhaOrcamento } from "@/components/orcamento/acoes-linha-orcamento";
 import { pode } from "@/lib/permissoes";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
-import { Calculator, Plus, X } from "lucide-react";
+import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
+import { BarraDaLista } from "@/components/listagem/filtros-lista";
+import { Dica } from "@/components/ui/dica";
+import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import type { Prisma } from "@prisma/client";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
@@ -28,11 +31,10 @@ import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } fro
 import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { AcaoMassaPedido } from "@/components/pedido-cliente/acao-massa-pedido";
-import { Dica } from "@/components/ui/dica";
 
 export const metadata: Metadata = { title: "Orçamentos" };
 
-const AJUDA = "Proposta com itens e valores, do rascunho ao envio e à aprovação. Os cartões de cima são do período escolhido e filtram a lista ao clicar. Cancelar não apaga nada: o orçamento sai da lista padrão e pode ser reaberto. Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Converter em contrato.";
+const AJUDA = "Itens e valores, do rascunho à aprovação. Os contadores do período filtram a lista. Cancelar não apaga nada e o orçamento pode ser reaberto. Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Gerar contrato.";
 
 export default async function OrcamentosPage({
   searchParams,
@@ -40,7 +42,7 @@ export default async function OrcamentosPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const { busca = "", resposta = "", card = "" } = sp;
+  const { busca = "" } = sp;
   const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   const empresaId = session!.user!.empresaId;
   const massa = temAcaoMassa(session!.user!.permissoes, session!.user!.role, "orcamentos");
@@ -69,7 +71,9 @@ export default async function OrcamentosPage({
 
   // R5: vistorias concluídas x orçamentos enviados x aprovados, no mesmo período (só para quem vê OS; COM-1: no escopo das OS)
   const verVistorias = pode(session!.user!.permissoes, "ordens", "visualizar", session!.user!.role);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias] = await Promise.all([
+  // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
+  const usaPedidoP = usaPedidoCliente(empresaId);
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes] = await Promise.all([
     prisma.orcamento.count({ where }),
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
@@ -77,14 +81,19 @@ export default async function OrcamentosPage({
       orderBy: { nome: "asc" },
     }),
     Promise.all(CARDS_PERIODO_ORCAMENTOS.map(soma)),
-    // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido"
-    usaPedidoCliente(empresaId),
-    usaPedidoCliente(empresaId).then((u) => (u ? resumoOrcamentosAguardando(where) : null)),
+    usaPedidoP,
+    usaPedidoP.then((u) => (u ? resumoOrcamentosAguardando(where) : null)),
     verVistorias ? indicadorVistorias(empresaId, { gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined }, filtroOrdens(session!.user)) : Promise.resolve(null),
+    // Chip "Criado por": quem já criou orçamento na empresa (ativo ou não)
+    prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    // Parte 18e: chip "Marcadores" (a lista da empresa, a mesma da OS; o desativado ainda em uso continua) e
+    // chip "Contratante" (só quem já é contratante de algum orçamento)
+    prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }] }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => {
     const a = aggCards[i] as { _sum?: { totalGeral?: unknown }; _count: number };
-    return [k, { v: Number(a._sum?.totalGeral ?? 0), q: a._count }];
+    return [k, { v: Number(a._sum?.totalGeral ?? 0), q: Number(a._count) || 0 }];
   })) as ResumoOrcamentos;
   const pagina = paginaValida(paginaPedida, porPagina, total);
   const orcamentos = total ? await prisma.orcamento.findMany({
@@ -98,54 +107,41 @@ export default async function OrcamentosPage({
     ...janela(pagina, porPagina),
   }) : [];
   const pedidos = await pedidoDosOrcamentos(empresaId, orcamentos.map((o) => o.id));
+  // A faixa da tabela: o período (pela criação) e os contadores do funil do período
+  const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumo={resumo} resumoPedido={resumoPedido} />;
 
   return (
     <SelecaoMassaProvider entidade="orcamentos" idsPagina={orcamentos.map((o) => o.id)} total={total}>
     <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca}>
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-primary-50 rounded-lg">
-            <Calculator className="w-5 h-5 text-primary-600" />
-          </div>
-          <h1 className="page-title flex items-center gap-1.5">Orçamentos <Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" /></h1>
-          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full">{total}</span>
-        </div>
-        {podeCriar && (
-          <Link
-            href="/orcamentos/novo"
-            data-novo-orcamento
-            className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"
-          >
-            <Plus className="w-4 h-4" /> Novo orçamento
-          </Link>
-        )}
-      </div>
-
-      {/* Período (pela criação) + cards de funil do período, clicáveis como filtro — padrão da casa */}
-      <PeriodoCardsOrcamentos
-        periodo={periodoTela(periodo)} resumo={resumo} card={card} resposta={resposta} diasVencendo={diasVencendo}
-        resumoPedido={resumoPedido}
-        opcoes={{
-          tipos: Object.entries(LABELS_TIPO_ORCAMENTO).map(([value, label]) => ({ value, label })),
-          status: Object.entries(LABELS_ETAPA).map(([value, label]) => ({ value, label })),
-          clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
-        }}
+    <div className="space-y-3">
+      <TopoListaOrcamentos
+        total={total} podeCriar={podeCriar} ajuda={<Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" />} diasVencendo={diasVencendo}
+        tipos={Object.entries(LABELS_TIPO_ORCAMENTO).map(([value, label]) => ({ value, label }))}
+        chips={[
+          { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
+          { param: "moeda", rotulo: "Moeda", opcoes: [...MOEDAS] },
+          { param: "clienteId", rotulo: "Cliente", opcoes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })), busca: true },
+          { param: "marcadorId", rotulo: "Marcadores", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
+          { param: "contratanteId", rotulo: "Contratante", opcoes: contratantes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })), busca: true, vazio: "Nenhum orçamento com contratante ainda." },
+          { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
+        ]}
       />
-
-      {vistorias && <IndicadorVistoriasOrcamento dados={vistorias} rotuloPeriodo={periodo.rotulo} />}
 
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {orcamentos.length === 0 ? (
+          <>
+          <BarraDaLista esquerda={faixa} />
           <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
             <p className="text-sm font-medium text-ink">{periodo.tipo === "todos" ? "Nenhum orçamento encontrado" : `Nenhum orçamento em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`}</p>
             {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
             <LimparBuscaUrl />
             {periodo.tipo !== "todos" && <VerTodoPeriodo />}
           </div>
+          </>
         ) : (
         <>
+        <BarraDaLista esquerda={faixa} className="md:hidden" />
         {/* Celular: um cartão por orçamento */}
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {orcamentos.map((o) => (
@@ -170,7 +166,7 @@ export default async function OrcamentosPage({
         {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
         <div data-tabela-orcamentos>
           <TabelaProUrl
-            tela="orcamentos" padrao="criado"
+            tela="orcamentos" padrao="criado" barra={faixa}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
               { id: "codigo", titulo: "Código", largura: 120, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
@@ -179,7 +175,7 @@ export default async function OrcamentosPage({
               { id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" },
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
-              { id: "status", titulo: "Status", largura: 196, ordenar: "status" },
+              { id: "status", titulo: "Situação", largura: 196, ordenar: "status" },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, ordenar: "valor", obrigatoria: true },
               { id: "validade", titulo: "Validade", largura: 92 },
               { id: "os", titulo: "OS", alinhar: "centro", largura: 48, oculta: true },
@@ -212,8 +208,9 @@ export default async function OrcamentosPage({
                         url={`/api/orcamentos/${o.id}`} modulo="orcamentos" acaoReativar="editar"
                         ativo={o.status !== "CANCELADO"} nome={o.codigo} entidade="orçamento"
                         rotuloInativar="Cancelar" rotuloReativar="Reabrir" comMotivo={false}
-                        textoInativar="Tem certeza? O orçamento passa para Cancelado e sai da lista padrão. Nada é apagado: itens, vínculos e o link público ficam preservados, e ele pode ser reaberto (volta para Rascunho)."
-                        textoReativar="O orçamento volta para Rascunho (editável) e reaparece na lista."
+                        avisoConcluido={o.status !== "CANCELADO" ? "Orçamento cancelado." : "Orçamento reaberto."}
+                        textoInativar="O orçamento passa para Cancelado e sai da lista padrão. Nada é apagado e ele pode ser reaberto."
+                        textoReativar="O orçamento volta para Rascunho e reaparece na lista."
                       />
                     </div>
                   ),
@@ -233,6 +230,8 @@ export default async function OrcamentosPage({
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" />
         </div>
       </div>
+
+      {vistorias && <IndicadorVistoriasOrcamento dados={vistorias} rotuloPeriodo={periodo.rotulo} />}
     </div>
     </ListaUrl>
     <BarraAcoesMassa extra={usaPedido ? <AcaoMassaPedido /> : null} />

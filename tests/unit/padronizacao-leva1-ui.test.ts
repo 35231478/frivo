@@ -532,7 +532,7 @@ describe("Tipos de OS no padrão", () => {
     await abrir();
     const tela = $("[data-tela-cadastro-apoio]")!;
     expect(txt(tela.querySelector("h1"))).toBe("Tipos de OS");
-    expect(txt(tela)).toContain("Tipos de serviço executados pela empresa");
+    expect(txt(tela)).toContain("Cada tipo de OS com seu prazo, o que exige e o que o app mostra");
     expect(tela.querySelector("[data-voltar]")!.getAttribute("href")).toBe("/configuracoes");
     expect(tela.querySelector("[data-cadastro='tipos-os']")).not.toBeNull();
     expect($$("[role='tab']").map(txt)).toEqual(["Ativos (2)", "Inativos (1)", "Todos (3)"]);
@@ -734,7 +734,6 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     ["tipos-os", "TelaTiposOs", "Tipos de OS", "tipos-os", "/configuracoes"],
     ["tipos-equipamento", "TelaTiposEquipamento", "Tipos de equipamento", "tipos-equipamento", "/configuracoes"],
     ["categorias-produto", "TelaCategoriasProduto", "Categorias de produto", "categorias-produto", "/configuracoes"],
-    ["categorias-financeiras", "TelaCategoriasFinanceiras", "Categorias financeiras", "categorias-financeiras", "/configuracoes"],
     ["centros-custo", "TelaCentrosCusto", "Centros de custo", "centros-custo", "/configuracoes/financeiras"],
     ["cargos", "TelaCargos", "Cargos", "cargos", "/configuracoes"],
     ["kits-material", "TelaKitsMaterial", "Kits de material", "kits-material", "/configuracoes"],
@@ -765,6 +764,39 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     await montar(createElement(mod[exportado]), SEM_CONFIG);
     expect($("[data-tela-cadastro-apoio]")).not.toBeNull();
     expect($("[data-acao='novo-cadastro']")).toBeNull();
+  });
+
+  // Categorias financeiras saiu da lista acima no plano de categorias (PR 2 de contas a receber): o esqueleto é o
+  // mesmo, mas dentro do cartão está o plano (abas Receita / Despesa / A classificar, grupos numerados), não a
+  // lista simples de ativos / inativos / todos.
+  it("categorias-financeiras: cabeçalho → cartão → plano de categorias; Cadastrar só com permissão", async () => {
+    respostas["GET /api/categorias-financeiras/plano"] = { status: 200, corpo: { itens: [
+      { id: "g1", nome: "Receitas de serviços", tipo: "RECEITA", grupo: true, codigo: "3.01", ativo: true },
+      { id: "c1", nome: "Manutenção", tipo: "RECEITA", grupo: false, grupoId: "g1", ativo: true },
+      { id: "c2", nome: "Antiga", tipo: null, grupo: false, ativo: true },
+      { id: "c3", nome: "Instalação", tipo: "RECEITA", grupo: false, grupoId: "g1", ativo: true },
+    ], uso: {}, usadas: ["c1"] } };
+    const { TelaCategoriasFinanceiras } = await import("@/components/config/telas/categorias-financeiras");
+    await montar(createElement(TelaCategoriasFinanceiras));
+    // CF-15: a categoria já usada é inativada pelo servidor, então o botão diz "Inativar"; a sem uso, "Excluir"
+    expect($("[data-excluir='c1']")!.getAttribute("aria-label")).toBe("Inativar Manutenção");
+    expect($("[data-excluir='c3']")!.getAttribute("aria-label")).toBe("Excluir Instalação");
+    const tela = $("[data-tela-cadastro-apoio]")!;
+    const [cabecalho, cartao] = [...tela.children];
+    expect(tela.children).toHaveLength(2);
+    expect(txt(cabecalho.querySelector("h1"))).toBe("Categorias financeiras");
+    expect(cabecalho.querySelector("[data-voltar]")!.getAttribute("href")).toBe("/configuracoes");
+    expect(cartao.className).toContain("rounded-card");
+    expect(cartao.querySelector("[data-plano-categorias]")).not.toBeNull();
+    expect($$("[role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["RECEITA", "DESPESA", "CLASSIFICAR"]);
+    expect(txt(cartao)).toContain("3.01 Receitas de serviços");
+    expect($("[data-cadastrar]")).not.toBeNull();
+    for (const n of tela.querySelectorAll("p")) if (!n.closest("[role='tooltip']")) expect(txt(n).length, txt(n)).toBeLessThan(110);
+    for (let n: Element | null = tela; n && n !== caixa; n = n.parentElement) expect(n.className, "tela mais estreita que as outras").not.toMatch(/max-w-/);
+    act(() => root.unmount()); caixa.remove();
+    await montar(createElement(TelaCategoriasFinanceiras), SEM_CONFIG);
+    expect($("[data-plano-categorias]")).not.toBeNull();
+    expect($("[data-cadastrar]")).toBeNull();
   });
 
   it("a lista antiga (CrudCadastro) não existe mais e ninguém a importa", () => {

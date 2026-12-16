@@ -126,6 +126,8 @@ export interface TabelaProProps {
   cartoes?: ReactNode;
   /** O que vai à esquerda na faixa de cima da tabela (contador, totais…); o botão "Colunas" fica à direita */
   barra?: ReactNode;
+  /** O que vai à direita da faixa, antes do "Colunas" (ex.: a troca lista/cartões) */
+  barraDireita?: ReactNode;
   /** Quebra entre cartões e tabela: "md" (listas) ou "sm" (cadastros) */
   quebra?: "sm" | "md";
   className?: string;
@@ -136,7 +138,19 @@ export interface TabelaProProps {
    * "navegador" (só o localStorage — fora do painel, como o portal do cliente, que não tem o usuário interno).
    */
   preferencia?: "usuario" | "navegador";
+  /**
+   * A tela mudou de nome porque as colunas mudaram (ids novos): sem preferência na tela nova, a da tela antiga é lida
+   * uma vez, passa pelo `migrar` (null = nada a trazer) e fica gravada na nova. A antiga fica como estava.
+   */
+  preferenciaAntiga?: PreferenciaAntiga;
+  /**
+   * O id do elemento, no alto da tela, onde o botão "Colunas" fica (como no Field: Colunas ao lado de Filtrar e
+   * Nova OS). Sem ele, o botão fica na faixa de cima da tabela.
+   */
+  slotColunas?: string;
 }
+
+export interface PreferenciaAntiga { tela: string; migrar: (p: PreferenciaTabela) => PreferenciaTabela | null }
 
 const ALINHAR = { esquerda: "text-left", direita: "text-right", centro: "text-center" } as const;
 /**
@@ -151,13 +165,15 @@ export const chaveLocalTabela = (chave: string, usuarioId?: string | null) => (u
  * quando ele não tem nada e o navegador tem, a do navegador sobe (quem já ajustou não perde).
  * Cada mudança grava nos dois: no navegador na hora e no servidor depois de uma pausa curta.
  */
-export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServidor = true) {
+export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServidor = true, antiga?: PreferenciaAntiga) {
   const chave = chaveTabela(tela);
   const { usuarioId } = usePermissoes();
   const local = chaveLocalTabela(chave, usuarioId);
   const [pref, setPref] = useState<PreferenciaTabela>(PREFERENCIA_VAZIA);
   const colunasRef = useRef(colunas);
   colunasRef.current = colunas;
+  const antigaRef = useRef(antiga);
+  antigaRef.current = antiga;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const gravarLocal = useCallback((p: PreferenciaTabela) => {
@@ -174,8 +190,27 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServi
       const raw = localStorage.getItem(local);
       if (raw) { doNavegador = ajustarPreferencia(lerPreferenciaTabela(JSON.parse(raw)), colunasRef.current); setPref(doNavegador); }
     } catch { /* JSON torto ou sem storage: ignora */ }
-    if (!noServidor) return;
     let vivo = true;
+    // Sem preferência na tela nova: a da tela antiga (navegador e, por cima, o servidor), migrada, vira a da nova
+    const trazerDaAntiga = async () => {
+      const antiga = antigaRef.current;
+      if (!antiga) return;
+      let valor: unknown = null;
+      try { const raw = localStorage.getItem(chaveLocalTabela(chaveTabela(antiga.tela), usuarioId)); if (raw) valor = JSON.parse(raw); } catch { /* ignora */ }
+      if (noServidor) {
+        const j = await fetch(`/api/preferencias/${chaveTabela(antiga.tela)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { valor?: unknown } | null;
+        if (j?.valor) valor = j.valor;
+      }
+      if (!vivo || !valor) return;
+      const migrada = antiga.migrar(lerPreferenciaTabela(valor));
+      if (!migrada) return;
+      const p = ajustarPreferencia(migrada, colunasRef.current);
+      setPref(p); gravarLocal(p); enviar(p);
+    };
+    if (!noServidor) {
+      if (!doNavegador) void trazerDaAntiga();
+      return () => { vivo = false; };
+    }
     fetch(`/api/preferencias/${chave}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { valor?: unknown } | null) => {
@@ -185,11 +220,13 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServi
           setPref(p); gravarLocal(p);
         } else if (doNavegador && !preferenciaVaziaLocal(doNavegador)) {
           enviar(doNavegador);
+        } else if (!doNavegador) {
+          void trazerDaAntiga();
         }
       })
       .catch(() => {});
     return () => { vivo = false; };
-  }, [chave, local, gravarLocal, enviar, noServidor]);
+  }, [chave, local, gravarLocal, enviar, noServidor, usuarioId]);
 
   const gravar = useCallback((p: PreferenciaTabela) => {
     setPref(p); gravarLocal(p);
@@ -216,8 +253,13 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
   if (roteador) roteador.push(href); else window.location.assign(href);
 }
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, quebra = "md", className, atributos, preferencia = "usuario" }: TabelaProProps) {
-  const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario");
+const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas }: TabelaProProps) {
+  const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
+  // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setSlot(slotColunas ? document.getElementById(slotColunas) : null); }, [slotColunas]);
   const roteador = useRoteadorSeguro();
   // Linhas marcadas (seleção em massa ou seleção simples da lista em volta): ganham o realce permanente
   const selecionados = useLinhasSelecionadas();
@@ -300,6 +342,16 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
   const restaurar = () => { gravar(PREFERENCIA_VAZIA); setMenu(false); setAviso("Colunas restauradas ao padrão."); };
   const personalizada = !preferenciaVazia(pref);
   const noMenu = ordenadas.filter((c) => !c.fixa);
+  // "Pesquisar coluna" (sem acento e sem caixa) e "Todas as colunas" (as obrigatórias ficam sempre)
+  const [filtroColunas, setFiltroColunas] = useState("");
+  useEffect(() => { if (!menu) setFiltroColunas(""); }, [menu]);
+  const noMenuFiltrado = filtroColunas ? noMenu.filter((c) => semAcento(c.titulo).includes(semAcento(filtroColunas.trim()))) : noMenu;
+  const escondiveis = noMenu.filter((c) => !c.obrigatoria);
+  const todasVisiveis = escondiveis.every((c) => !ocultas.has(c.id));
+  const alternarTodas = () => {
+    gravar({ ...pref, ocultas: todasVisiveis ? escondiveis.map((c) => c.id) : [] });
+    setAviso(todasVisiveis ? "Só as colunas obrigatórias ficaram." : "Todas as colunas à vista.");
+  };
 
   // ── Reordenar no menu: teclado (setas na alça) e arrastar (mouse ou dedo) ──
   const [aviso, setAviso] = useState("");
@@ -371,29 +423,49 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
   const classePresa = (c: ColunaPro, base: string) => (presas?.has(c.id) ? cn(base, c.id === ultimaPresa && PRESA_SOMBRA) : undefined);
   const estiloPresa = (c: ColunaPro) => (presas?.has(c.id) ? { left: presas.get(c.id) } : undefined);
 
-  const esconder = quebra === "sm" ? "sm:hidden" : "md:hidden";
-  const mostrar = quebra === "sm" ? "hidden sm:block" : "hidden md:block";
+  // No papel vai sempre a tabela (a folha A4 é mais estreita que o "md" da tela e mostraria os cartões)
+  const esconder = quebra === "sm" ? "sm:hidden print:hidden" : "md:hidden print:hidden";
+  const mostrar = quebra === "sm" ? "hidden sm:block print:block" : "hidden md:block print:block";
+  // Coluna de serviço (caixa de marcar, ações): não vai ao papel
+  const naoImprime = (c: ColunaPro) => (c.fixa ? "print:hidden" : undefined);
 
-  return (
-    <div className={className} data-tabela-pro={tela}>
-      {cartoes !== undefined && <div className={esconder}>{cartoes}</div>}
-      <div className={mostrar}>
-        {/* Faixa de cima: o que a tela quiser à esquerda; "Colunas" à direita */}
-        <div className="flex items-center justify-between gap-3 px-3 py-1.5 border-b border-surface-border">
-          <div className="min-w-0 text-xs text-ink-muted">{barra}</div>
+  const controleColunas = (
           <div ref={menuRef} className="relative shrink-0">
             <button
               ref={botaoMenuRef} type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-colunas-menu
-              className={cn("inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-xs font-semibold border transition-colors",
-                menu || personalizada ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-ink-muted hover:text-primary-700 hover:bg-primary-50")}
+              className={cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
+                slot ? "h-9 px-3 text-sm rounded-lg" : "h-7 px-2 text-xs",
+                menu || personalizada ? "bg-primary-50 border-primary-200 text-primary-700" : slot ? "bg-white border-primary-200 text-primary-700 hover:bg-primary-50" : "bg-white border-surface-border text-ink-muted hover:text-primary-700 hover:bg-primary-50")}
               title="Escolher as colunas e restaurar o padrão"
             >
-              <Settings2 className="w-3.5 h-3.5" aria-hidden /> Colunas
+              <Settings2 className={slot ? "w-4 h-4" : "w-3.5 h-3.5"} aria-hidden /> Colunas
             </button>
             {menu && posMenu && createPortal(
               <div ref={listaMenuRef} role="menu" aria-label="Colunas" style={posMenu}
-                className={cn("fixed w-60 overflow-y-auto overscroll-contain bg-white border border-surface-border rounded-lg shadow-elevated py-1", CAMADA.flutuante)} data-menu-colunas>
-                {noMenu.map((c) => {
+                className={cn("fixed w-64 overflow-y-auto overscroll-contain bg-white border border-surface-border rounded-lg shadow-elevated py-1", CAMADA.flutuante)} data-menu-colunas>
+                {/* Pesquisar e "Todas as colunas" (como no Field): achar a coluna numa lista longa e ligar ou desligar todas */}
+                <div className="px-2 pt-1 pb-1.5">
+                  <input
+                    type="search" value={filtroColunas} onChange={(e) => setFiltroColunas(e.target.value)} placeholder="Pesquisar coluna…"
+                    aria-label="Pesquisar coluna" data-pesquisar-coluna
+                    className="w-full h-8 px-2.5 text-sm rounded-md border border-surface-border focus:outline-none focus:ring-2 focus:ring-primary-200"
+                  />
+                </div>
+                {!filtroColunas && escondiveis.length > 1 && (
+                  <button
+                    type="button" role="menuitemcheckbox" aria-checked={todasVisiveis} onClick={alternarTodas} data-todas-colunas
+                    className="w-full flex items-center justify-between gap-2 pl-3 pr-3 py-2 text-sm text-left text-ink font-medium hover:bg-surface-alt border-b border-surface-border mb-1"
+                    title={todasVisiveis ? "Esconder as colunas que podem sair" : "Mostrar todas as colunas"}
+                  >
+                    Todas as colunas
+                    <span className={cn("w-4 h-4 rounded border flex items-center justify-center shrink-0",
+                      todasVisiveis ? "bg-primary-500 border-primary-500 text-white" : "border-surface-border bg-white")} aria-hidden>
+                      {todasVisiveis && <Check className="w-3 h-3" />}
+                    </span>
+                  </button>
+                )}
+                {filtroColunas && !noMenuFiltrado.length && <p className="px-3 py-2 text-sm text-ink-muted" data-sem-coluna>Nenhuma coluna com “{filtroColunas}”.</p>}
+                {noMenuFiltrado.map((c) => {
                   const visivel = !ocultas.has(c.id);
                   const travada = !!c.obrigatoria;
                   return (
@@ -426,6 +498,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                 })}
                 <div className="border-t border-surface-border mt-1 pt-1">
                   <button type="button" role="menuitem" onClick={restaurar} disabled={!personalizada} data-restaurar-colunas
+                    title={personalizada ? undefined : "As colunas já estão no padrão"}
                     className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left text-primary-700 font-medium hover:bg-surface-alt disabled:opacity-40 disabled:hover:bg-transparent">
                     <RotateCcw className="w-3.5 h-3.5" aria-hidden /> Restaurar padrão
                   </button>
@@ -436,12 +509,32 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
             {/* O que mudou na ordem, para o leitor de tela */}
             <span className="sr-only" aria-live="polite" data-aviso-colunas>{aviso}</span>
           </div>
-        </div>
+  );
+
+  return (
+    <div className={className} data-tabela-pro={tela}>
+      {cartoes !== undefined && <div className={esconder}>{cartoes}</div>}
+      <div className={mostrar}>
+        {/* Faixa de cima: o que a tela quiser à esquerda; "Colunas" à direita. Com o "Colunas" no alto da tela
+            (slotColunas) e sem nada à esquerda, a faixa some */}
+        {(!slot || barra || barraDireita) && (
+          <div className="flex items-center justify-between gap-3 px-3 py-1.5 border-b border-surface-border print:hidden">
+            <div className="min-w-0 text-xs text-ink-muted">{barra}</div>
+            {/* Sem nada à direita, o "Colunas" fica direto na faixa (o mesmo DOM de antes nas outras telas) */}
+            {barraDireita ? (
+              <div className="flex items-center gap-2 shrink-0">
+                {barraDireita}
+                {!slot && controleColunas}
+              </div>
+            ) : !slot && controleColunas}
+          </div>
+        )}
+        {slot && createPortal(controleColunas, slot)}
         {/* A barra nativa some (a flutuante, logo abaixo, faz o papel dela e fica sempre à vista) */}
-        <div ref={rolagemRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-rolagem-tabela>
-          <table className={cn(PLANILHA.tabela, "table-fixed", arrastando && "select-none")} data-tabela-planilha style={{ minWidth }} {...atributos}>
+        <div ref={rolagemRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden print:overflow-visible" data-rolagem-tabela>
+          <table className={cn(PLANILHA.tabela, "table-fixed print:!min-w-0", arrastando && "select-none")} data-tabela-planilha style={{ minWidth }} {...atributos}>
             <colgroup>
-              {visiveis.map((c) => <col key={c.id} data-col={c.id} style={largura(c) ? { width: largura(c) } : undefined} />)}
+              {visiveis.map((c) => <col key={c.id} data-col={c.id} className={naoImprime(c)} style={largura(c) ? { width: largura(c) } : undefined} />)}
             </colgroup>
             <thead>
               <tr className={PLANILHA.cabecalho}>
@@ -452,7 +545,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                   return (
                     <th
                       key={c.id} scope="col" data-coluna={c.id}
-                      className={cn(PLANILHA.th, al, "relative whitespace-nowrap overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH))}
+                      className={cn(PLANILHA.th, al, "relative whitespace-nowrap overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined} title={c.dica}
                       aria-sort={ativa ? (ordenacao!.dir === "asc" ? "ascending" : "descending") : undefined}
                     >
@@ -464,7 +557,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                         <button type="button" onClick={() => ordenacao!.onOrdenar(c.ordenar!)} data-ordenar={c.ordenar}
                           className={cn("inline-flex items-center gap-1 max-w-full uppercase hover:text-ink transition-colors", ativa && "text-ink", c.alinhar === "direita" && "flex-row-reverse")}>
                           <span className="truncate">{c.titulo}</span>
-                          {ativa ? (ordenacao!.dir === "asc" ? <ArrowUp className="w-3 h-3 shrink-0" /> : <ArrowDown className="w-3 h-3 shrink-0" />) : <ArrowUpDown className="w-3 h-3 opacity-40 shrink-0" />}
+                          {ativa ? (ordenacao!.dir === "asc" ? <ArrowUp className="w-3 h-3 shrink-0" /> : <ArrowDown className="w-3 h-3 shrink-0" />) : <ArrowUpDown className="w-3 h-3 opacity-40 shrink-0 print:hidden" />}
                         </button>
                       ) : (
                         <span className="block truncate">{c.titulo}</span>
@@ -510,7 +603,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                   } : undefined}
                   {...l.atributos}>
                   {visiveis.map((c) => (
-                    <td key={c.id} className={cn(PLANILHA.td, "align-middle", ALINHAR[c.alinhar ?? "esquerda"], c.alinhar === "direita" && "tabular-nums whitespace-nowrap", c.classe, c.grudada && GRUDADA_TD, classePresa(c, PRESA_TD))}
+                    <td key={c.id} className={cn(PLANILHA.td, "align-middle", ALINHAR[c.alinhar ?? "esquerda"], c.alinhar === "direita" && "tabular-nums whitespace-nowrap", c.classe, c.grudada && GRUDADA_TD, classePresa(c, PRESA_TD), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
                       title={l.titulos?.[c.id]} data-celula={c.id} data-fixa={c.fixa ? "" : undefined} data-grudada={c.grudada ? "" : undefined}>
                       {l.celulas[c.id]}
@@ -525,7 +618,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
         {/* A barra flutuante: só quando a tabela é mais larga que a área; sobe até o pé do que se vê */}
         <div
           ref={barraRef} aria-hidden data-barra-rolagem={transborda ? "" : undefined}
-          className={cn("relative z-[3] overflow-x-auto overflow-y-hidden bg-white/90 border-t border-surface-border", BARRA_DESENHADA, !transborda && "hidden")}
+          className={cn("relative z-[3] overflow-x-auto overflow-y-hidden bg-white/90 border-t border-surface-border print:hidden", BARRA_DESENHADA, !transborda && "hidden")}
           style={{ height: ALTURA_BARRA }}
         >
           <div ref={conteudoBarraRef} style={{ height: 1 }} />

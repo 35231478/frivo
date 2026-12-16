@@ -186,10 +186,13 @@ describe("QR Codes desligado na ficha: somem os botões, fica o código já grav
     indicadores: { ultimoAtendimento: null, proxima: null, totalAtendimentos: 0 },
   };
 
-  it("COM o módulo: 'Etiqueta QR' e o atalho da aba QR Code estão na ficha", async () => {
+  it("COM o módulo: o botão único 'QR Code' (EQP-01) na ficha; o cartão QR da Ficha técnica saiu (09/12)", async () => {
     const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
     await montar(createElement(EquipamentoPerfil as any, props), []);
-    expect(tela()).toContain("Etiqueta QR");
+    expect(document.querySelectorAll("[data-qr-botao]")).toHaveLength(1);
+    expect(tela()).not.toContain("Nenhum QR Code vinculado.");
+    expect(document.querySelector('[role="dialog"]')).toBeNull(); // sem ?qr=1, fechado
+    expect(tela()).not.toContain("Etiqueta QR"); // os pontos antigos viraram o botão
     expect(tela()).toContain("QR-10001");
   });
 
@@ -198,12 +201,23 @@ describe("QR Codes desligado na ficha: somem os botões, fica o código já grav
     const el = createElement(EquipamentoPerfil as any, props);
     await montar(el, []);
     await remontar(el, ["qrcodes"]);
-    expect(tela()).not.toContain("Etiqueta QR");
+    expect(document.querySelector("[data-qr-botao]")).toBeNull();
     expect(tela()).not.toContain("Gerar QR");
-    expect(tela()).not.toContain("Gerenciar");
     // desligar não apaga: o QR gerado continua no banco e na ficha
     expect(tela()).toContain("QR-10001");
     expect(tela()).toContain("Split da UTI"); // o resto da ficha fica
+  });
+
+  it("EQP-01: com ?qr=1 (lista, cadastro por foto, link antigo da aba QR) a ficha abre com o 'QR Code' aberto", async () => {
+    const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
+    await montar(createElement(EquipamentoPerfil as any, { ...props, qrAberto: true }), []);
+    expect(txt($('[role="dialog"]'))).toContain("QR Code QR-10001");
+  });
+
+  it("EQP-01: com ?qr=1 e o módulo desligado, nada abre", async () => {
+    const { EquipamentoPerfil } = await import("@/components/equipamentos/equipamento-perfil");
+    await montar(createElement(EquipamentoPerfil as any, { ...props, qrAberto: true }), ["qrcodes"]);
+    expect($('[role="dialog"]')).toBeNull();
   });
 });
 
@@ -221,7 +235,8 @@ describe("QR Codes desligado na lista: somem o atalho 'Sem QR', o filtro e o bot
     itens: [linha], total: 1,
     filtros: { q: "", cliente: "", unidade: "", setor: "", tipos: [], status: "ativo", garantia: "", qr: "", fluido: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 },
     opcoes: { clientes: [], unidades: [], setores: [], fluidos: [], tipos: [] },
-    resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 0 },
+    // Os contadores só aparecem com contagem (o principal, Ativos, sempre)
+    resumo: { ativos: 1, vencendo: 0, vencidas: 0, semQr: 1 },
   };
 
   /** A lista mora dentro do provedor de seleção em massa (é ele que dá os checkboxes da página). */

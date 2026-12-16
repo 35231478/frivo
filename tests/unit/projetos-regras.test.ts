@@ -166,9 +166,9 @@ describe("a lista", () => {
     expect(whereProjetos("e1", lerFiltrosProjetos({ situacao: "ANDAMENTO" }), "2026-12-15")).toEqual({ empresaId: "e1", ativo: true, AND: [{ situacao: { in: ["APROVADO", "EM_EXECUCAO", "PAUSADO"] } }] });
   });
   it("o estado vazio diz o que fazer", () => {
-    expect(mensagemListaVazia(lerFiltrosProjetos({}), true)).toBe("Cadastre o primeiro projeto em Novo projeto.");
-    expect(mensagemListaVazia(lerFiltrosProjetos({}), false)).toBe("Nenhum projeto cadastrado.");
-    expect(mensagemListaVazia(lerFiltrosProjetos({ busca: "x" }), true)).toBe("Nenhum projeto com estes filtros.");
+    expect(mensagemListaVazia(lerFiltrosProjetos({}), true)).toBe("Cadastre a primeira obra em Nova obra.");
+    expect(mensagemListaVazia(lerFiltrosProjetos({}), false)).toBe("Nenhuma obra cadastrada.");
+    expect(mensagemListaVazia(lerFiltrosProjetos({ busca: "x" }), true)).toBe("Nenhuma obra com estes filtros.");
   });
 });
 

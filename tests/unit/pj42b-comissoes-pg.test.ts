@@ -10,6 +10,8 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { comContaDaBaixa } from "../util/conta-da-baixa";
+import { APROVACAO_MANUAL } from "@/lib/orcamentos/aprovado";
 
 // Relógio fixo no meio do mês (dia 15, 15h UTC = 12h no Brasil) — o mês de HOJE NO BRASIL, que é o do banco (os carimbos
 // `now()` do Postgres seguem o relógio real). Os cenários montam "o mês corrente" em UTC e datam as OS com "agora − 1 dia":
@@ -44,6 +46,7 @@ const logar = (id: string, permissoes: Permissoes = permissoesTotais(), role = "
   sessao.atual = { user: { id, name: u.nome, email: `${id}@ficticio.test`, empresaId: u.empresaId, role, permissoes, tecnicoId: null } };
 };
 async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown, query = "") {
+  corpo = await comContaDaBaixa(rota, metodo, corpo, sessao.atual?.user?.empresaId, params); // pergunta 7: baixa sempre com conta
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
   const req = new NextRequest(`http://localhost/api/x${query}`, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
   const res: Response = metodo === "GET" && mod.GET.length === 0 ? await mod.GET() : await mod[metodo](req, { params: Promise.resolve(params) });
@@ -114,7 +117,9 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
       "medicoes/[id]/acao", "comissoes", "comissoes/regras", "comissoes/regras/[id]", "comissoes/relatorio", "perfil/comissoes", "contratos"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
 
     await prisma.empresa.createMany({ data: EMPRESAS.map((e, i) => ({ id: e, nome: `Clima Fictícia ${e}`, cnpj: `1122233300${String(i).padStart(2, "0")}81`, email: `${e}@ficticio.test` })) });
-    await prisma.configuracao.createMany({ data: EMPRESAS.map((empresaId) => ({ empresaId })) });
+    // Parte 5a: este teste é da comissão sobre o faturado, não da conferência — as empresas faturam sem esperar a conferência
+    // e faturam à mão (Opção A): a geração na aprovação (18d) fica desligada
+    await prisma.configuracao.createMany({ data: EMPRESAS.map((empresaId) => ({ empresaId, faturarEsperaConferencia: false, ...APROVACAO_MANUAL })) });
     await prisma.usuario.createMany({ data: Object.entries(USUARIOS).map(([id, u]) => ({ id, empresaId: u.empresaId, nome: u.nome, email: `${id}@ficticio.test`, senha: "x" })) });
     await prisma.cliente.createMany({ data: EMPRESAS.map((e, i) => ({ id: `c${e}`, empresaId: e, nome: `Hospital Fictício ${e}`, cpfCnpj: `4572317400${String(i).padStart(2, "0")}10` })) });
     await prisma.tecnico.createMany({ data: [

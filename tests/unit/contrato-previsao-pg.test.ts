@@ -328,17 +328,17 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR1 — previsões acompanham o co
 
   it("MESMO NÚMERO: editar o que não é cobrança não muda nada; valor/vigência mudam exatamente o esperado; voltar devolve idêntico", async () => {
     logar("e2");
-    const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
     const { default: PaginaCR } = await import("@/app/(dashboard)/financeiro/contas-receber/page");
     const body = { ...corpo({ clienteId: "c2", numero: "CT-MN" }), dataInicio: "2026-11-01", dataFim: "2027-04-30" };
     const r = await chamar("contratos", "POST", {}, body);
     expect(r.status).toBe(201);
     const ct = { id: r.json.id as string, body };
 
-    const previstoDoMes = async (mes: number, ano: number) => {
-      const h = renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve({ mes: String(mes), ano: String(ano) }) }));
-      return sp(h.match(/data-card-fluxo="Previsto no mês"[\s\S]*?tabular-nums[^>]*>([^<]+)</)![1]).trim();
-    };
+    // O previsto do mês: as receitas em aberto do extrato no mês (F4: o card "Previsto no mês" saiu com as abas do fluxo)
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const { formatarMoeda } = await import("@/lib/utils");
+    const previstoDoMes = async (mes: number, ano: number) =>
+      sp(formatarMoeda((await extratoDaEmpresa("e2", { mes: `${ano}-${String(mes).padStart(2, "0")}` }, AGORA)).totais.receitasEmAberto.v)).trim();
     const foto = async () => {
       const meses: string[] = [];
       for (const [m, a] of [[11, 2026], [12, 2026], [1, 2027], [2, 2027], [3, 2027], [4, 2027], [5, 2027]]) meses.push(await previstoDoMes(m, a));

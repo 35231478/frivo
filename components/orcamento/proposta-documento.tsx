@@ -4,6 +4,7 @@ import {
   aplicarVariaveis, LABELS_PERIODICIDADE, LABELS_PERFIL_FATURAMENTO,
 } from "@/lib/utils";
 import { TextoItemDocumento, type ItemDoc } from "@/components/orcamento/orcamento-documento";
+import { rotuloRt } from "@/lib/rt/registro";
 
 
 export interface PropostaDocumentoProps {
@@ -63,7 +64,7 @@ export interface PropostaDocumentoProps {
     estado?: string | null;
     cep?: string | null;
   };
-  responsavelTecnico?: { nome: string; crea?: string | null } | null;
+  responsavelTecnico?: { nome: string; crea?: string | null; formacao?: string | null } | null;
   equipamentos?: { id: string; rotulo: string }[];
 }
 
@@ -170,7 +171,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
             <Linha rotulo="Dia de faturamento" valor={o.diaFaturamento ? `Dia ${o.diaFaturamento}` : "—"} />
             <Linha rotulo="Perfil de faturamento" valor={o.perfilFaturamento ? LABELS_PERFIL_FATURAMENTO[o.perfilFaturamento] ?? o.perfilFaturamento : "—"} />
             <Linha rotulo="Exige PC antes da NF" valor={o.exigePcAntesNf ? "Sim" : "Não"} />
-            {responsavelTecnico && <Linha rotulo="Responsável técnico" valor={`${responsavelTecnico.nome}${responsavelTecnico.crea ? ` — CREA ${responsavelTecnico.crea}` : ""}`} />}
+            {responsavelTecnico && <Linha rotulo="Responsável técnico" valor={rotuloRt(responsavelTecnico)} />}
             {o.artNumero && <Linha rotulo="ART nº" valor={o.artNumero} />}
           </div>
         </div>

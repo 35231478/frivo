@@ -30,6 +30,8 @@ const rotasPublicas = [
   "/api/cron/push",  // agendador externo das notificações push (valida CRON_SECRET internamente)
   "/api/cron/arts",  // cron da renovação da ART (valida CRON_SECRET internamente)
   "/api/cron/orcamentos-a-fazer", // R5: cron do aviso de orçamento a fazer vencido (valida CRON_SECRET internamente)
+  "/api/cron/conferir-boletos", // conferência diária dos boletos no banco (valida CRON_SECRET internamente)
+  "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
@@ -41,6 +43,7 @@ const rotasPublicas = [
   "/relatorio/",
   "/r/",             // link curto do relatório ao cliente (código aleatório; cancelado = 404)
   "/api/publico/",
+  "/boleto/",        // a página do boleto que o cliente abre (link assinado; a barra final não libera outra rota)
   "/art/",           // link da renovação da ART que o RT abre (a barra final não libera "/arts", do escritório)
   "/admissao/",      // link da admissão digital (a barra final não libera "/admissoes", do RH)
   "/documentacao/",  // link da documentação da equipe, que o cliente abre (não libera "/documentacao-equipe", da empresa)

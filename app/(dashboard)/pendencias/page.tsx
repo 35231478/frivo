@@ -10,10 +10,14 @@ import { Card, CardTitulo } from "@/components/ui/card";
 import { Dica } from "@/components/ui/dica";
 import { COR_TOM, ICONE_PENDENCIA } from "@/components/alertas/icones-pendencia";
 import { cn } from "@/lib/utils";
+import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
+import type { Permissoes } from "@/lib/permissoes";
+import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
+import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
 
 export const metadata: Metadata = { title: "Pendências" };
 
-const AJUDA = "O que precisa de ação hoje, por área. Os números são os mesmos do sino e cada pessoa vê só o que a permissão dela libera. Um toque abre o registro, quando é um só, ou a lista já filtrada. As contas do dia aparecem só aqui, fora do número do sino.";
+const AJUDA = "Os números do sino, por área, só com o que o perfil pode ver. As contas do dia aparecem só aqui.";
 
 /** Painel de pendências do escritório: o que precisa de ação hoje (lib/alertas/pendencias). */
 export default async function PendenciasPage() {
@@ -24,9 +28,13 @@ export default async function PendenciasPage() {
   const contagem = await contarSino({ empresaId: u.empresaId, usuarioId: u.id!, escopo, filtroTecnico: filtroEscopo(escopoTecnico), quem: u, painel: true });
   const areas = painelDePendencias(contagem, escopo);
   const total = totalDoPainel(areas);
+  // Junção de 16/12: a aba Pendências técnicas só para quem entra em /ocorrencias (trata algum tipo, painel ligado)
+  const veTecnicas = tiposQuePodeTratar(u.permissoes as Permissoes, u.role).length > 0 && (await ocorrenciasLigadas(u.empresaId));
+  const abas: AbaDaTela[] = [{ href: "/pendencias", label: "Pendências" }, ...(veTecnicas ? [{ href: "/ocorrencias", label: "Pendências técnicas" }] : [])];
 
   return (
     <div className="space-y-5" data-pendencias>
+      <AbasDaTela abas={abas} />
       <div>
         <h1 className="page-title flex items-center gap-1.5">Pendências de hoje <Dica texto={AJUDA} rotulo="Pendências de hoje" lado="direita" /></h1>
         <p className="page-subtitle">{total === 0 ? "Nada esperando ação." : total === 1 ? "1 item esperando ação." : `${total} itens esperando ação.`}</p>

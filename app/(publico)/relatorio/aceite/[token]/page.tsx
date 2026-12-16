@@ -28,7 +28,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   if (!aceite) notFound();
   const os = aceite.ordemServico;
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para /relatorio/aceite/<token>/foto/<ref> (miniatura; a cheia no toque)
-  const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia" });
+  const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", cliente: true });
   if (!r) notFound();
   const dados = linkarDocumento(r.dados, { base: `/relatorio/aceite/${encodeURIComponent(token)}/foto` });
   const [config, executadoPor] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId)]);

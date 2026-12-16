@@ -46,6 +46,12 @@ vi.mock("next/link", async () => {
   return { default: ({ href, children, ...rest }: any) => React.createElement("a", { href: String(href), ...rest }, children) };
 });
 
+// Parte 16: o "Responder" do chamado (client) usa o router; fora do App Router do Next, um router de mentira
+vi.mock("next/navigation", async (orig) => ({
+  ...(await orig<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh() {}, push() {}, replace() {}, back() {}, forward() {}, prefetch() {} }),
+}));
+
 const comoAdmin = () => { sessao.atual = { user: { id: "uA", name: "Ana", email: "ana@x.com", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } }; };
 const comoContato = (p: Record<string, boolean> = {}, extra: Record<string, unknown> = {}) => {
   sessaoPortal.atual = { user: { id: "ct1", name: "Carlos Contato", email: "contato@cliente.com", clienteId: "c1", clienteNome: "Hospital", empresaId: "e1", permissoes: p, ...extra } };
@@ -248,16 +254,16 @@ describe.skipIf(!URL_PG)("Leva 2 — portal e público (PostgreSQL real)", () =>
     const { default: PortalChamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
 
     comoContato({}); // nenhuma permissão
-    expect(((await PortalAgenda()) as any).type).toBe(SemAcesso);
-    expect(((await PortalChamados()) as any).type).toBe(SemAcesso);
+    expect(((await PortalAgenda({})) as any).type).toBe(SemAcesso);
+    expect(((await PortalChamados({})) as any).type).toBe(SemAcesso);
 
     comoContato({ abrirChamados: true }); // abre chamados mas não vê a agenda
-    expect(((await PortalAgenda()) as any).type).toBe(SemAcesso);
-    expect(((await PortalChamados()) as any).type).not.toBe(SemAcesso);
+    expect(((await PortalAgenda({})) as any).type).toBe(SemAcesso);
+    expect(((await PortalChamados({})) as any).type).not.toBe(SemAcesso);
 
     comoContato({ verOS: true });
-    expect(((await PortalAgenda()) as any).type).not.toBe(SemAcesso);
-    expect(((await PortalChamados()) as any).type).not.toBe(SemAcesso);
+    expect(((await PortalAgenda({})) as any).type).not.toBe(SemAcesso);
+    expect(((await PortalChamados({})) as any).type).not.toBe(SemAcesso);
   });
 
   // ═══════════════ I13 — detalhe do chamado sem material interno ═══════════════
@@ -285,6 +291,29 @@ describe.skipIf(!URL_PG)("Leva 2 — portal e público (PostgreSQL real)", () =>
     expect(html).not.toContain("renegociar contrato");
     const fotos = (html.match(/<img/g) ?? []).length;
     expect(fotos).toBe(1); // só a foto enviada com o chamado; a da equipe (1h depois) não
+
+    // FOTOS FORA DO BANCO (b): a página não leva a foto em base64; a <img> pede à rota, que guarda no navegador
+    const [doCliente, interno] = await prisma.osAnexo.findMany({ where: { ordemServicoId: os.id }, orderBy: { criadoEm: "asc" }, select: { id: true } });
+    expect(html).not.toContain("data:image");
+    expect(html).toContain(`src="/api/portal/chamados/${os.id}/fotos/${doCliente.id}"`);
+    const ok = await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("Content-Type")).toBe("image/png");
+    expect(ok.headers.get("Cache-Control")).toBe(`private, max-age=${30 * 24 * 3600}, immutable`);
+    // O anexo interno (subido depois pela equipe): 404, mesmo pedindo pelo id
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: interno.id })).status).toBe(404);
+    // Outro cliente: 404; sem permissão de chamados: 403; sem sessão: 401
+    sessaoPortal.atual = { user: { id: "ct2", clienteId: "c2", empresaId: "e1", permissoes: { verOS: true } } };
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id })).status).toBe(404);
+    comoContato({});
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id })).status).toBe(403);
+    sessaoPortal.atual = null;
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id })).status).toBe(401);
+    // Só "Abrir chamados": vê só o que o próprio contato abriu (PC-03)
+    comoContato({ abrirChamados: true });
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id })).status).toBe(404);
+    await prisma.ordemServico.update({ where: { id: os.id }, data: { contatoOrigemId: "ct1" } });
+    expect((await chamar("portal/chamados/[id]/fotos/[anexoId]", "GET", { id: os.id, anexoId: doCliente.id })).status).toBe(200);
   });
 
   // ═══════════════ I12 — QR: ativo + "só logado" funcionando ═══════════════
@@ -353,6 +382,48 @@ describe.skipIf(!URL_PG)("Leva 2 — portal e público (PostgreSQL real)", () =>
     for (let i = 0; i < 15; i++) await registrarTentativa("CHAMADO_PUBLICO", { usuarioId: "ct1" });
     const r = await chamar("portal/chamados", "POST", {}, { descricao: "Chamado legítimo de verdade" });
     expect(r.status).toBe(429);
+    await limparTentativas();
+  });
+
+  it("PC-01/PC-02: o local do chamado é o do equipamento; local trocado ou equipamento inativo é 400 no campo", async () => {
+    await limparTentativas();
+    comoContato({ abrirChamados: true });
+    // Segundo local do mesmo cliente, com um equipamento ativo e outro inativo
+    await prisma.unidade.create({ data: { id: "un1b", empresaId: "e1", clienteId: "c1", nome: "Filial" } });
+    await prisma.equipamento.createMany({ data: [
+      { id: "eqB", empresaId: "e1", unidadeId: "un1b", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "Dual" },
+      { id: "eqInativo", empresaId: "e1", unidadeId: "un1b", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "Velho", ativo: false },
+    ] });
+
+    // Só o equipamento: o local vem dele
+    const so = await chamar("portal/chamados", "POST", {}, { equipamentoId: "eqB", descricao: "Split da filial pingando" });
+    expect(so.status).toBe(201);
+    expect((await prisma.ordemServico.findUnique({ where: { id: so.json.id }, select: { unidadeId: true } }))!.unidadeId).toBe("un1b");
+
+    // Local de um, equipamento de outro: recusado no campo do equipamento, nada é gravado
+    const antes = await prisma.ordemServico.count({ where: { empresaId: "e1" } });
+    const trocado = await chamar("portal/chamados", "POST", {}, { unidadeId: "un1", equipamentoId: "eqB", descricao: "Local e equipamento diferentes" });
+    expect(trocado.status).toBe(400);
+    expect(trocado.json.campos?.equipamentoId).toMatch(/outro local/);
+    const inativo = await chamar("portal/chamados", "POST", {}, { equipamentoId: "eqInativo", descricao: "Equipamento desativado" });
+    expect(inativo.status).toBe(400);
+    expect(await prisma.ordemServico.count({ where: { empresaId: "e1" } })).toBe(antes);
+    await limparTentativas();
+  });
+
+  it("PC-04: o limite do chamado do portal é por contato (o IP do escritório do cliente não trava os outros) e o erro não conta", async () => {
+    await limparTentativas();
+    const { registrarTentativa } = await import("@/lib/acesso/limite");
+    // O mesmo IP já estourou (outros contatos, ou o QR público da recepção): o contato logado abre do mesmo jeito
+    for (let i = 0; i < 10; i++) await registrarTentativa("CHAMADO_PUBLICO", { ip: "200.1.1.1" });
+    comoContato({ abrirChamados: true });
+    const r = await chamar("portal/chamados", "POST", {}, { descricao: "Do mesmo escritório" }, { "x-forwarded-for": "200.1.1.1" });
+    expect(r.status).toBe(201);
+    // Envio recusado na validação não gasta a vez
+    const total = () => prisma.tentativaAcesso.count({ where: { tipo: "CHAMADO_PUBLICO" } });
+    const n = await total();
+    expect((await chamar("portal/chamados", "POST", {}, { descricao: "x" })).status).toBe(400);
+    expect(await total()).toBe(n);
     await limparTentativas();
   });
 

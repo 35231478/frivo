@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       empresaId: guard.session.user.empresaId, contaId: id, pagamentoId: corpo.data.pagamentoId,
       motivo: corpo.data.motivo, usuarioId: guard.session.user.id,
     }), { timeout: 20_000 });
-    return NextResponse.json({ ok: true, valor: r.valor, jurosMulta: r.jurosMulta, conta: r.conta });
+    return NextResponse.json({ ok: true, valor: r.valor, jurosMulta: r.jurosMulta, desconto: r.desconto, conta: r.conta });
   } catch (e) {
     if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;

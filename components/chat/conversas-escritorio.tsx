@@ -16,6 +16,7 @@ import { useNovidades } from "@/components/chat/use-novidades";
 import { LinhaSituacao, PontoPresenca, useAgora } from "@/components/chat/situacao-tecnico";
 import { aguardandoTecnico, LEGENDA_SITUACAO, type EstadoTecnico } from "@/lib/chat/presenca";
 import { URL_NOVIDADES_ESCRITORIO } from "@/lib/chat/novidades-cliente";
+import { DivisoriaLista, useLarguraLista } from "@/components/chat/largura-lista";
 import {
   filtrarConversas, horaDaLista, iniciais, textoDaUltima, urlConversaEscritorio, urlConversaPessoa, urlConversaSetor, type ConversaResumo, type PessoaResumo,
 } from "@/lib/chat/regras";
@@ -70,6 +71,8 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
   // CHAT-1.2: a situação e a presença que o tempo real traz (mais nova que a da lista)
   const [estados, setEstados] = useState<Map<string, EstadoTecnico>>(() => new Map());
   const agora = useAgora();
+  // PR 7 da varredura: a largura da lista no computador, que quem usa arrasta e o navegador lembra
+  const larguraLista = useLarguraLista();
   // A conversa aberta está sendo lida: o contador dela fica zerado mesmo quando a lista chega depois dela
   const abertaRef = useRef(aberta);
   abertaRef.current = aberta;
@@ -194,9 +197,11 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
           </div>
         )}
       </div>
-      <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[22rem_minmax(0,1fr)] h-[calc(100dvh-11rem)] min-h-[28rem]">
+      <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[var(--largura-lista)_minmax(0,1fr)] h-[calc(100dvh-11rem)] min-h-[28rem]"
+        style={{ "--largura-lista": `${larguraLista.largura}px` } as React.CSSProperties} data-largura-lista={larguraLista.largura}>
         {/* Lista */}
-        <aside className={cn("flex flex-col min-h-0 border-r border-surface-border", aberta && "hidden lg:flex")} data-lista-conversas>
+        <aside className={cn("relative flex flex-col min-h-0 border-r border-surface-border", aberta && "hidden lg:flex")} data-lista-conversas>
+          <DivisoriaLista {...larguraLista} />
           <div className="p-3 space-y-2 border-b border-surface-border">
             {visao === "pessoas" && setores.length > 0 && (
               <div className="flex items-center gap-1.5 overflow-x-auto -mx-1 px-1 pb-0.5" role="tablist" aria-label="Conversa" data-setores-lista>
@@ -257,12 +262,12 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
                             </span>
                             <span className="flex-1 min-w-0">
                               <span className="flex items-baseline justify-between gap-2">
-                                <span className="font-semibold text-ink truncate">{p.nome}</span>
+                                <span className="text-sm font-semibold text-ink truncate" title={p.nome} data-nome-conversa>{p.nome}</span>
                                 {p.ultima && <span className={cn("shrink-0 text-[11px]", p.naoLidas ? "text-primary-700 font-semibold" : "text-ink-subtle")}>{horaDaLista(p.ultima.criadoEm)}</span>}
                               </span>
                               <LinhaSituacao estado={estadoDe(p.usuarioId, p.estado)} agora={agora} aguardando={aguardandoTecnico(p.ultima)} />
                               <span className="flex items-center justify-between gap-2">
-                                <span className="text-sm text-ink-muted truncate inline-flex items-center gap-1" data-ultima>
+                                <span className="text-xs text-ink-muted truncate inline-flex items-center gap-1" data-ultima>
                                   {p.ultima?.minha && <CheckCheck className="w-3.5 h-3.5 shrink-0 text-ink-subtle" aria-label="Mensagem minha" />}
                                   {p.ultima?.foto && <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden />}
                                   {p.ultima?.osNumero && <span className="shrink-0 text-[11px] font-semibold text-ink-subtle">{p.ultima.osNumero}</span>}
@@ -293,12 +298,12 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
                           <span className="shrink-0 w-10 h-10 rounded-full bg-primary-100 text-primary-700 inline-flex items-center justify-center" aria-hidden><MessageCircle className="w-5 h-5" /></span>
                           <span className="flex-1 min-w-0">
                             <span className="flex items-baseline justify-between gap-2">
-                              <span className="font-semibold text-ink truncate">{c.osNumero} · {c.cliente}</span>
+                              <span className="text-sm font-semibold text-ink truncate" title={`${c.osNumero} · ${c.cliente}`} data-nome-conversa>{c.osNumero} · {c.cliente}</span>
                               {c.ultima && <span className={cn("shrink-0 text-[11px]", c.naoLidas ? "text-primary-700 font-semibold" : "text-ink-subtle")}>{horaDaLista(c.ultima.criadoEm)}</span>}
                             </span>
-                            {c.tecnicos.length > 0 && <span className="block text-[11px] text-ink-subtle truncate">{c.tecnicos.join(", ")}</span>}
+                            {c.tecnicos.length > 0 && <span className="block text-[11px] text-ink-subtle truncate" title={c.tecnicos.join(", ")}>{c.tecnicos.join(", ")}</span>}
                             <span className="flex items-center justify-between gap-2">
-                              <span className="text-sm text-ink-muted truncate inline-flex items-center gap-1" data-ultima>
+                              <span className="text-xs text-ink-muted truncate inline-flex items-center gap-1" data-ultima>
                                 {c.ultima?.minha && <CheckCheck className="w-3.5 h-3.5 shrink-0 text-ink-subtle" aria-label="Mensagem minha" />}
                                 {c.ultima?.foto && <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden />}
                                 {c.ultima && !c.ultima.minha && <span className="font-medium text-ink">{c.ultima.autor.split(" ")[0]}:</span>}
@@ -321,7 +326,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
                     <li key={o.osId}>
                       <button type="button" onClick={() => abrir({ tipo: "os", osId: o.osId })} data-comecar-conversa={o.osId}
                         className="w-full text-left px-3 py-2 text-sm hover:bg-surface-alt border-b border-surface-linha">
-                        <span className="font-semibold text-ink">{o.osNumero}</span> · <span className="text-ink-muted">{o.cliente}</span>
+                        <span className="block truncate" title={`${o.osNumero} · ${o.cliente}`}><span className="font-semibold text-ink">{o.osNumero}</span> · <span className="text-ink-muted">{o.cliente}</span></span>
                       </button>
                     </li>
                   ))}
@@ -348,7 +353,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-ink truncate" data-titulo-conversa>
+                  <p className="font-semibold text-ink truncate" title={cabecalho.titulo} data-titulo-conversa>
                     {cabecalho.linkOs ? <Link href={`/ordens/${cabecalho.linkOs}`} className="hover:underline" data-link-os>{cabecalho.titulo}</Link> : cabecalho.titulo}
                   </p>
                   {cabecalho.estado ? (

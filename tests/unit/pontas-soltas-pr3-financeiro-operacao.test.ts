@@ -9,7 +9,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 
@@ -28,20 +28,12 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     contaPagar: { findFirst: vi.fn(async () => banco.conta) },
     categoriaFinanceira: { findMany: vi.fn(async () => []) },
+    contaPagarAnexo: { findMany: vi.fn(async () => []) },
+    // P0 do pagar: a ficha busca a conta padrão (a conta de pagamento que vem marcada no pagamento)
+    contaBancaria: { findFirst: vi.fn(async () => null) },
   },
 }));
 
-/** Acha, na árvore de elementos devolvida pela página (sem renderizar os componentes), o 1º com o atributo. */
-function acharPorAtributo(no: ReactNode, attr: string): ReactElement<any> | null {
-  if (Array.isArray(no)) {
-    for (const n of no) { const r = acharPorAtributo(n, attr); if (r) return r; }
-    return null;
-  }
-  if (!isValidElement(no)) return null;
-  const props = no.props as Record<string, unknown>;
-  if (attr in props) return no as ReactElement<any>;
-  return acharPorAtributo(props.children as ReactNode, attr);
-}
 /** Os hrefs de todos os elementos dentro de um nó */
 function hrefs(no: ReactNode): string[] {
   if (Array.isArray(no)) return no.flatMap(hrefs);
@@ -90,22 +82,33 @@ describe("F20: um nome por coisa em contas a receber", () => {
     const { statusVisualReceber, statusVisualPagar } = await import("@/lib/financeiro-status");
     expect(statusVisualReceber("RECEBIDO", "2026-11-10T00:00:00Z")).toMatchObject({ chave: "PAGO", label: "Recebido" });
     expect(statusVisualPagar("PAGO_TOTAL", "2026-11-10T00:00:00Z")).toMatchObject({ chave: "PAGO", label: "Pago" });
+    // Os chips de situação: desde o PR 8 os rótulos moram em lib/financeiro/lista-receber (a tela, o PDF e a impressão)
+    const { ROTULO_SITUACAO_FILTRO } = await import("@/lib/financeiro/lista-receber");
+    expect(ROTULO_SITUACAO_FILTRO.PAGO).toBe("Recebido");
     const view = ler("components/financeiro/contas-receber-view.tsx");
-    expect(view).toContain('PAGO: "Recebido"');
+    expect(view).toContain("ROTULO_SITUACAO_FILTRO[s]");
     expect(view).not.toContain('PAGO: "Pago"');
   });
 
-  it("a coisa é \"conta a receber\" (FIN-01): botão, página nova, gaveta e a lista dizem o mesmo", () => {
+  it("a coisa é \"conta a receber\" (FIN-01): gaveta e lista; o botão e a página nova dizem \"Nova receita\", como no Conta Azul", () => {
     const view = ler("components/financeiro/contas-receber-view.tsx");
-    expect(view).toContain("<Plus className=\"w-4 h-4\" /> Nova conta</Link>");
+    // Contas a receber segue o Conta Azul (Edione, 09/12): o botão abre direto a receita diversa (pergunta 9)
+    // Nova receita ▾ igual ao do Conta Azul (pergunta 9 corrigida, 09/12 23:25): o menu é o BotaoNovaReceita
+    expect(view).toContain("{podeCobrar && <BotaoNovaReceita />}");
     // FIN-04: o botão de criar é o primário, como em Contas a pagar (verde é só para pago)
     expect(view).not.toContain("bg-success-500 hover:bg-success-600 text-white");
-    // nenhum texto diz "receita" (o atributo data-nova-receita é seletor de teste, não aparece na tela)
-    expect(view.replace("data-nova-receita", "")).not.toMatch(/receitas?\b/i);
+    // fora o botão (BotaoNovaReceita, com o menu), nenhum texto da lista diz "receita" (o "RECEITA" entre aspas é o
+    // tipo da categoria no filtro, do plano de categorias: código, não texto da tela)
+    expect(view.replace(/BotaoNovaReceita|botao-nova-receita/g, "").replace(/"RECEITA"/g, "")).not.toMatch(/receitas?/i);
     expect(view).toContain('unidade={["conta", "contas"]}');
     const nova = ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx");
-    expect(nova).toContain('title="Nova conta a receber"');
-    expect(ler("components/financeiro/conta-receber-detalhes.tsx")).toContain("`Conta a receber ${d.numero}`");
+    expect(nova).toContain('title="Nova receita"');
+    // PR 6: a gaveta é a "Detalhes da receita" do Conta Azul; o número da conta vai logo no topo dela. PR A: o painel
+    // do detalhe (o título vem de lib/financeiro/detalhe-lancamento, o número vai ao lado do título)
+    const painel = ler("components/financeiro/detalhe/detalhe-conta-receber.tsx");
+    expect(ler("lib/financeiro/detalhe-lancamento.ts")).toContain('titulo: "Detalhes da receita"');
+    expect(painel).toContain('tituloDoDetalhe("receita", d)');
+    expect(painel).toContain("data-detalhe-numero");
   });
 });
 
@@ -115,48 +118,51 @@ describe("F21: \"cole na edição da conta\" só em conta a pagar aberta", () =>
     valorTotal: 800, valorPago: 0, saldoRestante: 800, status: "PENDENTE", dataVencimento: new Date("2026-12-20T00:00:00Z"),
     linhaDigitavel: null, codigoBarrasBoleto: null, pagamentos: [], pedidoCompra: null, notaCompra: null, centroCusto: null,
     projeto: null, fornecedorCadastro: null, recorrencia: null, tecnico: null, categoria: null, observacao: null, criadoEm: new Date("2026-12-01T00:00:00Z"),
+    // P3: a ficha lê as linhas do rateio junto (sem rateio, lista vazia)
+    rateios: [],
   };
-  // FIN-35: sem boleto não há mais card; o convite virou "Adicionar boleto" no ⋮ das ações (semBoleto)
+  // FIN-35: sem boleto não há mais card; o convite virou "Adicionar boleto" no ⋮ das ações (semBoleto).
+  // PR C: a ficha virou o painel do detalhe; o servidor manda naoEditar (motivoNaoEditarContaPagar) e o painel
+  // monta as ações com acoesDoDetalhePagar
   async function ficha(status: string, valorPago = 0) {
-    banco.conta = { ...CONTA, status, valorPago, saldoRestante: 800 - valorPago };
-    const Pagina = (await import("@/app/(dashboard)/financeiro/contas-pagar/[id]/page")).default;
-    const arvore = await Pagina({ params: Promise.resolve({ id: "cp1" }) });
-    const acoes = acharPorAtributo(arvore, "conta");
-    expect(acoes).not.toBeNull();
-    return { semBoleto: acoes!.props.conta.semBoleto, card: acharPorAtributo(arvore, "data-boleto-conta"), aviso: acharPorAtributo(arvore, "data-sem-boleto") };
+    const { motivoNaoEditarContaPagar } = await import("@/lib/cadastros/regras-arquivar");
+    const { acoesDoDetalhePagar } = await import("@/components/financeiro/detalhe/detalhe-conta-pagar");
+    const conta = { ...CONTA, status, valorPago, saldoRestante: 800 - valorPago };
+    const d = { ...conta, saldo: conta.saldoRestante, fornecedor: { nome: conta.fornecedor }, naoEditar: motivoNaoEditarContaPagar(conta as never) };
+    return { semBoleto: acoesDoDetalhePagar(d as never).semBoleto };
   }
 
-  it("em aberto (ou paga em parte): sem card, e as ações oferecem Adicionar boleto", async () => {
+  it("em aberto (ou paga em parte): as ações oferecem Adicionar boleto", async () => {
     for (const [status, pago] of [["PENDENTE", 0], ["PAGO_PARCIAL", 300], ["VENCIDO", 0]] as const) {
-      const r = await ficha(status, pago);
-      expect(r.card, status).toBeNull();
-      expect(r.aviso, status).toBeNull();
-      expect(r.semBoleto, status).toBe(true);
+      expect((await ficha(status, pago)).semBoleto, status).toBe(true);
     }
   });
 
-  it("paga ou cancelada (a edição volta para a ficha): sem card e sem Adicionar boleto", async () => {
+  it("paga ou cancelada (a edição volta para o detalhe): sem Adicionar boleto", async () => {
     for (const [status, pago] of [["PAGO_TOTAL", 800], ["CANCELADO", 0]] as const) {
-      const r = await ficha(status, pago);
-      expect(r.card, status).toBeNull();
-      expect(r.semBoleto, status).toBe(false);
+      expect((await ficha(status, pago)).semBoleto, status).toBe(false);
     }
   });
 
-  it("a ficha usa a MESMA regra da edição (motivoNaoEditarContaPagar)", () => {
-    expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/page.tsx")).toContain("semBoleto: !conta.linhaDigitavel && !motivoNaoEditarContaPagar(conta)");
-    expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx")).toContain("if (motivoNaoEditarContaPagar(conta)) redirect(");
+  it("o detalhe usa a MESMA regra da edição (motivoNaoEditarContaPagar)", () => {
+    expect(ler("lib/financeiro/conta-pagar-detalhe-server.ts")).toContain("naoEditar: motivoNaoEditarContaPagar(c)");
+    expect(ler("components/financeiro/detalhe/detalhe-conta-pagar.tsx")).toContain("semBoleto: !d.linhaDigitavel && !d.naoEditar");
+    // PR E: a página e o Editar empilhado leem a MESMA função, que recusa a conta paga ou cancelada pela mesma regra
+    expect(ler("lib/financeiro/conta-pagar-editar-server.ts")).toContain("const fechada = motivoNaoEditarContaPagar(conta);");
+    expect(ler("app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx")).toContain("dadosDoEditarPagar(u.empresaId, id, u)");
   });
 });
 
 describe("O13: a ajuda da lista de orçamentos", () => {
-  it("aponta a conversão onde ela está: na página do orçamento (Gerar OS, Converter em contrato)", () => {
+  it("aponta a conversão onde ela está: na página do orçamento (Gerar OS, Gerar contrato)", () => {
     const ajuda = ler("app/(dashboard)/orcamentos/page.tsx").match(/^const AJUDA = "(.*)";$/m)![1];
     expect(ajuda).not.toContain("pelas ações da linha");
-    expect(ajuda).toContain("Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Converter em contrato.");
+    // CO-10: o orçamento comum vira contrato em "Gerar contrato"; "Converter em contrato" é só da proposta de contrato
+    expect(ajuda).toContain("Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Gerar contrato.");
+    expect(ajuda).not.toContain("Converter em contrato");
     // os botões existem com esses nomes na página do orçamento, e não nas ações da linha
     expect(ler("components/orcamento/gerar-os.tsx")).toContain("Gerar OS");
-    expect(ler("components/orcamento/converter-contrato.tsx")).toContain("Converter em Contrato");
+    expect(ler("components/orcamento/gerar-contrato.tsx")).toContain("Gerar contrato");
     const linha = ler("components/orcamento/acoes-linha-orcamento.tsx");
     expect(linha).not.toMatch(/Gerar OS|Converter em/);
   });

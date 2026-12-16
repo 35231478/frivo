@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import sharp from "sharp";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -27,7 +28,7 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
   const req = new NextRequest(`http://localhost/api/x${query ? `?${query}` : ""}`, { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
   const tipo = res.headers.get("content-type") ?? "";
-  return { status: res.status, tipo, json: tipo.includes("json") ? await res.json().catch(() => null) : null, bytes: tipo.includes("json") ? null : new Uint8Array(await res.arrayBuffer()) };
+  return { status: res.status, tipo, cache: res.headers.get("cache-control"), json: tipo.includes("json") ? await res.json().catch(() => null) : null, bytes: tipo.includes("json") ? null : new Uint8Array(await res.arrayBuffer()) };
 }
 const br = (dia: string, hora: string) => new Date(`${dia}T${hora}:00-03:00`);
 const DIARIO = "projetos/[id]/diario", FOTO = "projetos/[id]/diario/foto/[fotoId]", RELATORIO = "projetos/[id]/relatorio", ENVIAR = "projetos/[id]/relatorio/enviar", PDF = "projetos/[id]/relatorio/pdf";
@@ -121,6 +122,38 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR A — o diário e o relatório geral 
       como(permissoesTotais(), "e2");
       expect((await chamar(FOTO, "GET", { id: obra, fotoId: foto })).status).toBe(404);
       expect((await chamar(DIARIO, "GET", { id: obra })).status).toBe(404);
+    });
+
+    it("fotos fora do banco (b): a tela pede a miniatura (a pronta, sem mandar a inteira) e o navegador guarda a foto", async () => {
+      const { a1, foto } = await cenario();
+      // A foto antiga, no banco: sai e o navegador guarda (antes: só 1 hora)
+      const doBanco = await chamar(FOTO, "GET", { id: obra, fotoId: foto });
+      expect([doBanco.status, doBanco.cache]).toEqual([200, "private, max-age=86400"]);
+      // A foto nova, no armazenamento: a miniatura pronta, sem ler a inteira
+      const { armazenamentoEmMemoria } = await import("@/lib/arquivos/memoria");
+      const { definirArmazenamento } = await import("@/lib/arquivos/armazenamento");
+      const { guardarFotoAtendimento } = await import("@/lib/arquivos/foto-atendimento");
+      const memoria = armazenamentoEmMemoria();
+      definirArmazenamento(memoria);
+      try {
+        const jpeg = new Uint8Array(await sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: 30, g: 120, b: 200 } } }).jpeg().toBuffer());
+        const g = await guardarFotoAtendimento("e1", jpeg);
+        expect(g?.campos.chaveMiniatura).toBeTruthy();
+        const nova = await prisma.fotoAtendimento.create({ data: { empresaId: "e1", atividadeId: a1, equipamentoId: "eq1", ...g!.campos, criadoEm: br("2027-01-05", "10:45") } });
+        const pronta = memoria.arquivos.get(g!.campos.chaveMiniatura!)!.bytes;
+        const inteira = memoria.arquivos.get(g!.campos.chaveArquivo!)!.bytes;
+        const mini = await chamar(FOTO, "GET", { id: obra, fotoId: nova.id }, undefined, "tam=mini");
+        expect([mini.status, mini.tipo, mini.cache]).toEqual([200, "image/jpeg", "private, max-age=2592000, immutable"]);
+        expect(Buffer.from(mini.bytes!).equals(Buffer.from(pronta))).toBe(true);
+        expect(mini.bytes!.length).toBeLessThan(inteira.length);
+        const cheia = await chamar(FOTO, "GET", { id: obra, fotoId: nova.id });
+        expect(Buffer.from(cheia.bytes!).equals(Buffer.from(inteira))).toBe(true);
+        // A miniatura também não abre por outra obra
+        const outra = (await chamar("projetos", "POST", {}, { titulo: "Outra obra (fictícia)", clienteId: "c1" })).json.id;
+        expect((await chamar(FOTO, "GET", { id: outra, fotoId: nova.id }, undefined, "tam=mini")).status).toBe(404);
+      } finally {
+        definirArmazenamento(undefined);
+      }
     });
 
     it("o período: o padrão são os últimos 30 dias; o inválido é recusado no campo", async () => {
