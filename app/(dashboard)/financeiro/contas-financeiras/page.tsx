@@ -33,7 +33,7 @@ export default async function ContasFinanceirasPage() {
       <Link href={hrefSecaoConfig("banco-inter")} data-link-inter
         className="flex items-center gap-2 bg-white rounded-card border border-surface-border px-4 py-3 text-sm text-ink hover:bg-surface-alt transition-colors">
         <Building2 className="w-4 h-4 text-primary-600 shrink-0" aria-hidden="true" />
-        <span className="flex-1">Integração bancária (emissão e baixa automática de boletos)</span>
+        <span className="flex-1">Integrações bancárias</span>
         <ArrowRight className="w-4 h-4 text-ink-muted" aria-hidden="true" />
       </Link>
     </div>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dica } from "@/components/ui/dica";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ENCARGO_MAXIMO } from "@/lib/financeiro/boleto-encargos";
@@ -41,10 +42,9 @@ export function BoletoEncargosConfig() {
 
   return (
     <div className="space-y-4" data-encargos-boleto>
-      <div>
-        <h3 className="text-sm font-semibold text-ink">Multa e juros do boleto</h3>
-        <p className="text-sm text-ink-muted">O que todo boleto da empresa cobra depois do vencimento.</p>
-      </div>
+      <h3 className="text-sm font-semibold text-ink flex items-center gap-1">
+        Multa e juros do boleto <Dica rotulo="Multa e juros do boleto" texto="O que todo boleto da empresa cobra depois do vencimento, a rotina dos contratos inclusive. Na emissão, só quem tem Financeiro › Mudar multa e juros do boleto usa outros valores." />
+      </h3>
       <fieldset disabled={!podeEditar} className="min-w-0">
         <FormGrid>
           <FormField label="Multa por atraso (%)" hint={`De 0 a ${ENCARGO_MAXIMO}`}>
