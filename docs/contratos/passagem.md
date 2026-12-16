@@ -11,20 +11,14 @@ Um PR por vez, sempre saindo da master; SQL só aditivo e idempotente em `prisma
 | 4. Lista com cartões em R$, Próximo vencimento, Término ("Restam X meses"), Progresso | #855 | `item4-lista.md` |
 | 2. Faturamento como no CA (classificação, pagamento, observações, Opções avançadas) | #856 | `pr2-faturamento.md` |
 | 2b. Envio automático (NFS-e só quando pago, e-mail com os detalhes no dia X) | #858 | `pr2b-envio-automatico.md` |
-| 3. Parcela X de N, histórico das cobranças por ano, último reajuste (sem SQL) | PR3 | `pr3-cobrancas.md` |
+| 3. Parcela X de N, histórico das cobranças por ano, último reajuste (sem SQL) | #859 | `pr3-cobrancas.md` |
+| 5. Visualização como no Field (Acompanhamento, OS do contrato, Cronograma, Pausar, Duplicar; sem SQL) | PR5 | `item5-visualizacao.md` |
 
-## Falta: item 5 — Visualização como no Field
+## Falta
 
-1. **Aba Acompanhamento** (nova, na visualização do contrato):
-   - progresso da vigência (reusar `progressoDaVigencia` de `lib/contratos/termino.ts`, o mesmo da lista);
-   - visitas previstas: total e concluídas (as OS do plano de manutenção ligado ao contrato, na vigência);
-   - ocorrências (OS do contrato fora do plano): total e concluídas;
-   - prazos de atendimento: dentro, em risco, violados (reusar `lib/atendimento/prazo`, as regras do contrato).
-2. **Aba OS do contrato** dividida em **Previstas** (do plano) e **Ocorrências** (fora do plano).
-3. **Cronograma do plano ligado**, só leitura, com link para editar no plano.
-4. **Ações Pausar e Duplicar** no cabeçalho da visualização:
-   - Pausar = status SUSPENSO pelo menu de status que já existe (`MudarStatusContrato`), com motivo;
-   - Duplicar = abrir o "Novo contrato" preenchido com os dados e os itens (sem número, sem datas, sem cobranças).
+Os cinco itens estão feitos. Ideias que ficaram de fora (só se o Edione pedir):
+- filtro por contrato na lista de OS (hoje a aba OS do contrato lista as 300 mais recentes);
+- no Duplicar, escolher outro cliente já com os locais dele (hoje vem o mesmo cliente e os mesmos locais, editáveis).
 
 ## Regras que valem para tudo
 

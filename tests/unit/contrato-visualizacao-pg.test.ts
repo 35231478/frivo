@@ -102,6 +102,25 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
       { id: "cr2", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0002", descricao: "Mensalidade", valor: 1500, status: "PREVISTO", dataVencimento: new Date("2027-01-15T12:00:00Z"), refAno: 2026, refMes: 12 },
       { id: "cr3", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0003", descricao: "Cancelada", valor: 999, status: "CANCELADO", dataVencimento: new Date("2026-09-15T12:00:00Z") },
     ] });
+    // Item 5: o plano ligado ao contrato gerou duas visitas (a OS do plano sem o contratoId, como acontece) e um chamado do
+    // contrato fora do plano estourou o prazo de comparecer; a OS da outra empresa e a do outro contrato não entram
+    await prisma.usuario.create({ data: { id: "uC", empresaId: "e1", nome: "Caio", email: "caio@x.com", senha: "x" } });
+    await prisma.tipoOs.create({ data: { id: "to1", empresaId: "e1", nome: "Preventiva mensal" } });
+    await prisma.pmoc.create({ data: { id: "pm1", empresaId: "e1", clienteId: "c1", unidadeId: "un1", contratoId: "ct1", nome: "PMOC Hotel", dataInicio: new Date("2026-01-10"), dataExpiracao: new Date("2027-01-10") } });
+    await prisma.pmocCronograma.create({ data: { id: "pc1", pmocId: "pm1", tipoOsId: "to1", dataInicio: new Date("2026-01-10"), diaExecucao: 10 } });
+    const os = (id: string, o: Record<string, unknown>) => ({ id, empresaId: "e1", clienteId: "c1", numero: id.toUpperCase(), descricao: `Serviço ${id}`, criadoPorId: "uA", ...o });
+    await prisma.ordemServico.createMany({ data: [
+      os("os1", { status: "CONCLUIDA", tipoOsId: "to1", unidadeId: "un1", origem: "RECORRENTE", previsaoConclusao: new Date("2026-11-10T12:00:00Z") }),
+      os("os2", { status: "AGENDADA", tipoOsId: "to1", unidadeId: "un1", origem: "RECORRENTE", previsaoConclusao: new Date("2026-12-10T12:00:00Z") }),
+      os("os3", { status: "ABERTA", contratoId: "ct1", origem: "PORTAL_CLIENTE", criadoPorId: "uC", chamadoAbertoEm: new Date("2026-12-01T12:00:00Z"),
+        atendimentoComparecerAte: new Date("2026-12-02T12:00:00Z"), atendimentoResolverAte: new Date("2026-12-04T12:00:00Z") }),
+      os("os5", { status: "CANCELADA", contratoId: "ct1" }),
+      { id: "os4", empresaId: "e2", clienteId: "c2", numero: "OS4", descricao: "Da outra empresa", criadoPorId: "uB", contratoId: "ct2" },
+    ] });
+    await prisma.pmocExecucao.createMany({ data: [
+      { id: "ex1", pmocId: "pm1", cronogramaId: "pc1", equipamentoId: "eq1", periodo: "2026-11", dataPrevista: new Date("2026-11-10T12:00:00Z"), ordemServicoId: "os1" },
+      { id: "ex2", pmocId: "pm1", cronogramaId: "pc1", equipamentoId: "eq1", periodo: "2026-12", dataPrevista: new Date("2026-12-10T12:00:00Z"), ordemServicoId: "os2" },
+    ] });
   }, 240_000);
 
   afterAll(async () => {
@@ -212,6 +231,67 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     const h = await abrir();
     expect(h).toContain("data-mudar-status-contrato");
     expect(h).toContain('href="/contratos/ct1/editar"');
+  });
+
+  it("Item 5 (como no Field): Acompanhamento, OS do contrato (Previstas e Ocorrências), cronograma só leitura, Pausar e Duplicar", async () => {
+    logar(permissoesTotais());
+    const h = await abrir();
+    for (const aba of ["acompanhamento", "os", "cronograma"]) expect(h, aba).toContain(`data-aba-visualizacao="${aba}"`);
+    // as canceladas não contam; a OS do plano conta como prevista mesmo sem o contratoId
+    expect(h).toContain('data-acompanhamento-previstas="1/2"');
+    expect(h).toContain('data-acompanhamento-ocorrencias="0/1"');
+    expect(h).toContain('data-acompanhamento-prazos="0/0/1"');
+    expect(h).toMatch(/data-acompanhamento-progresso="\d+"/);
+    const previstas = h.slice(h.indexOf("data-os-previstas"), h.indexOf("data-os-ocorrencias"));
+    const ocorrencias = h.slice(h.indexOf("data-os-ocorrencias"));
+    expect(previstas).toContain('data-os-contrato="os1"');
+    expect(previstas).toContain('data-os-contrato="os2"');
+    expect(previstas).not.toContain('data-os-contrato="os3"');
+    expect(ocorrencias).toContain('data-os-contrato="os3"');
+    expect(ocorrencias).toContain("Violado");
+    expect(h).toContain('href="/ordens/os3"');
+    expect(h).not.toContain('data-os-contrato="os4"');
+    // o cronograma é o do plano, só leitura, com o link para editar no plano
+    expect(h).toContain('data-cronograma-plano="pm1"');
+    expect(h).toContain('href="/pmoc/pm1?aba=cronograma"');
+    expect(h).not.toContain("data-novo-item");
+    // ações do cabeçalho
+    expect(h).toContain("data-pausar-contrato");
+    expect(h).toContain('href="/contratos/novo?duplicar=ct1"');
+  });
+
+  it("Item 5: sem ver OS, sem Acompanhamento e sem OS do contrato; \"Ver só os próprios\" vale nas OS do contrato; só ver: sem Pausar e sem Duplicar", async () => {
+    logar(SO_VER());
+    let h = await abrir();
+    expect(h).not.toContain('data-aba-visualizacao="acompanhamento"');
+    expect(h).not.toContain('data-aba-visualizacao="os"');
+    expect(h).not.toContain("data-pausar-contrato");
+    expect(h).not.toContain("data-duplicar-contrato");
+    logar(montarPermissoes({ contratos: ["visualizar"], ordens: ["visualizar", "verSoProprios"] }));
+    h = await abrir();
+    expect(h).toContain('data-os-contrato="os1"');
+    expect(h).not.toContain('data-os-contrato="os3"');
+    expect(h).toContain('data-acompanhamento-ocorrencias="0/0"');
+  });
+
+  it("Item 5: o Duplicar abre o Novo contrato preenchido com este (sem número nem datas); de outra empresa, vazio", async () => {
+    const { default: Novo } = await import("@/app/(dashboard)/contratos/novo/page");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const render = async (duplicar: string) => {
+      const el = await Novo({ searchParams: Promise.resolve({ duplicar }) });
+      const u = sessao.atual.user;
+      return renderToStaticMarkup(createElement(PermissoesProvider, { role: u.role, permissoes: u.permissoes, children: el }));
+    };
+    logar(permissoesTotais());
+    const h = await render("ct1");
+    expect(h).toContain('data-contrato-duplicado="ct1"');
+    // o que sai já no servidor: o item (o valor do contrato de origem) e o prazo de resolver (72 h) vieram do modelo
+    expect(h).toContain('value="1500,00"');
+    expect(h).toContain('value="72"');
+    expect(h).not.toMatch(/value="CT-77"/);
+    expect(h).not.toMatch(/value="2026-01-10"/);
+    logar(permissoesTotais(), "e2");
+    expect(await render("ct1")).not.toContain("data-contrato-duplicado");
   });
 
   it("?aba=planos abre na aba dos planos", async () => {

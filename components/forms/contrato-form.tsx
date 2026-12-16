@@ -80,7 +80,7 @@ type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea"> & { formacao?: stri
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; categoria?: string | null; criadoEm: string | Date };
 
 /** O contrato como a página entrega (lib/decimal: os Decimal chegam como número) */
-interface ContratoComRelacoes extends SemDecimal<Contrato> {
+export interface ContratoComRelacoes extends SemDecimal<Contrato> {
   unidades?: Array<{ unidade: Unidade }>;
   responsavelTecnico?: ResponsavelItem | null;
   anexos?: AnexoItem[];
@@ -110,6 +110,11 @@ interface ContratoFormProps {
   regraMateriaisEmpresa?: "INCLUSO" | "A_PARTE";
   /** OR-07: o contrato novo preenchido com o orçamento aprovado (Gerar contrato no orçamento) */
   doOrcamento?: ContratoDoOrcamento | null;
+  /**
+   * Item 5 (Duplicar, como no Field): o contrato novo preenchido com outro (cliente, locais, itens, faturamento, prazos e
+   * reajuste). Não vêm o número, as datas, a ART, os anexos nem o histórico: é outro contrato (lib/contratos/duplicar-server).
+   */
+  modelo?: ContratoComRelacoes | null;
 }
 
 function Painel({ ativo, id, children }: { ativo: boolean; id: string; children: React.ReactNode }) {
@@ -149,11 +154,14 @@ const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia", "fat
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
   const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
+  // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
+  const modelo = isEditing || doOrcamento ? null : modeloProp ?? null;
+  const base = initialData ?? modelo ?? undefined;
   // OR-07: o orçamento aprovado traz o cliente e o local (como a sugestão da obra, pelo mesmo caminho)
   const clienteIdParam = doOrcamento?.clienteId ?? searchParams.get("clienteId") ?? "";
   // O-5 (PR D): a sugestão da obra entregue abre o contrato novo com os locais dos equipamentos e a obra de origem
@@ -170,7 +178,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
   const [clientes, setClientes] = useState<ClienteItem[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [responsaveis, setResponsaveis] = useState<ResponsavelItem[]>([]);
-  const [clienteIdSelecionado, setClienteIdSelecionado] = useState(initialData?.clienteId ?? clienteIdParam);
+  const [clienteIdSelecionado, setClienteIdSelecionado] = useState(base?.clienteId ?? clienteIdParam);
   // Anotações 03/12: os itens oferecem só o que o cliente pode ver (sem tabela, o catálogo geral; com tabela, os dela
   // primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente
   const { tabela: tabelaDoCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteIdSelecionado || null);
@@ -190,11 +198,13 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
       return itensDaCobranca({ ...initialData, itens: initialData.itens ?? [] })
         .map((it, i) => linhaDoItem({ ...it, id: initialData.itens?.[i]?.id }, i));
     }
+    // Duplicar: os mesmos itens, como linhas novas (sem o id do outro contrato)
+    if (modelo) return itensDaCobranca({ ...modelo, itens: modelo.itens ?? [] }).map((it, i) => linhaDoItem(it, i));
     if (doOrcamento?.valorMensal) return [linhaDoItem({ servicoId: null, descricao: `Orçamento ${doOrcamento.codigo}`, quantidade: 1, valorUnitario: doOrcamento.valorMensal }, 0)];
     return [];
   });
   const [desconto, setDesconto] = useState<DescontoContrato>(() => ({
-    tipo: initialData?.descontoTipo ?? null, valor: initialData?.desconto != null ? Number(initialData.desconto) : null,
+    tipo: base?.descontoTipo ?? null, valor: base?.desconto != null ? Number(base.desconto) : null,
   }));
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>(catalogoServicos);
   const cadastroServico: CadastroCatalogo = {
@@ -213,7 +223,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
 
   // 1º local coberto = endereço do cadastro do cliente (sugerido ao abrir; removível; nunca duplica)
   // Prazo de atendimento prometido ao cliente (por prioridade do chamado)
-  const [prazosAtendimento, setPrazosAtendimento] = useState<PrazosDoFormulario>(() => prazosParaOFormulario(initialData?.prazosAtendimento));
+  const [prazosAtendimento, setPrazosAtendimento] = useState<PrazosDoFormulario>(() => prazosParaOFormulario(base?.prazosAtendimento));
   const [erroPrazos, setErroPrazos] = useState("");
   const [enderecoCliente, setEnderecoCliente] = useState<{ clienteId: string; end: EnderecoCliente } | null>(null);
   const [localPendente, setLocalPendente] = useState<NovoLocal | null>(null);
@@ -225,7 +235,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
   // Criar endereço aqui já era permitido a quem cuida do contrato; mantém isso e soma quem edita clientes
   const podeCriarUnidade = usePodeCriar(PERMISSAO_UNIDADE_CONTRATO);
 
-  const unidadeIdsIniciais = initialData?.unidades?.map((u) => u.unidade.id) ?? [];
+  const unidadeIdsIniciais = base?.unidades?.map((u) => u.unidade.id) ?? [];
 
   const {
     register, handleSubmit, control, watch, setValue, getValues,
@@ -234,68 +244,74 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
     resolver: zodResolver(contratoSchema),
     // O foco no 1º erro é do padrão do formulário (abre a aba certa antes de focar)
     shouldFocusError: false,
-    defaultValues: initialData
+    defaultValues: base
       ? {
-          clienteId: initialData.clienteId,
-          numero: initialData.numero,
-          tipo: initialData.tipo,
-          status: initialData.status,
+          clienteId: base.clienteId,
+          numero: base.numero,
+          tipo: base.tipo,
+          status: base.status,
           // D1: o seletor de cobrança só tem mensal…anual; semanal/quinzenal (de antes) cobram como mensal
-          periodicidade: (PERIODICIDADES_COBRANCA as readonly string[]).includes(initialData.periodicidade) ? initialData.periodicidade : "MENSAL",
-          valorMensal: initialData.valorMensal ? Number(initialData.valorMensal) : undefined,
-          valorTotal: initialData.valorTotal ? Number(initialData.valorTotal) : undefined,
-          dataInicio: toDateInput(initialData.dataInicio),
-          dataFim: toDateInput(initialData.dataFim),
-          diaVencimento: initialData.diaVencimento ?? undefined,
-          artNumero: initialData.artNumero ?? "",
-          responsavelTecnicoId: initialData.responsavelTecnicoId ?? "",
-          observacoes: initialData.observacoes ?? "",
+          periodicidade: (PERIODICIDADES_COBRANCA as readonly string[]).includes(base.periodicidade) ? base.periodicidade : "MENSAL",
+          valorMensal: base.valorMensal ? Number(base.valorMensal) : undefined,
+          valorTotal: base.valorTotal ? Number(base.valorTotal) : undefined,
+          dataInicio: toDateInput(base.dataInicio),
+          dataFim: toDateInput(base.dataFim),
+          diaVencimento: base.diaVencimento ?? undefined,
+          artNumero: base.artNumero ?? "",
+          responsavelTecnicoId: base.responsavelTecnicoId ?? "",
+          observacoes: base.observacoes ?? "",
           unidadeIds: unidadeIdsIniciais,
-          recorrencia: initialData.recorrencia ?? false,
-          frequenciaRecorrencia: initialData.frequenciaRecorrencia ?? null,
-          diaRecorrencia: initialData.diaRecorrencia ?? null,
-          fimSemanaRecorrencia: initialData.fimSemanaRecorrencia ?? null,
-          tipoOsRecorrenciaId: initialData.tipoOsRecorrenciaId ?? "",
-          tecnicoRecorrenciaId: initialData.tecnicoRecorrenciaId ?? "",
+          recorrencia: base.recorrencia ?? false,
+          frequenciaRecorrencia: base.frequenciaRecorrencia ?? null,
+          diaRecorrencia: base.diaRecorrencia ?? null,
+          fimSemanaRecorrencia: base.fimSemanaRecorrencia ?? null,
+          tipoOsRecorrenciaId: base.tipoOsRecorrenciaId ?? "",
+          tecnicoRecorrenciaId: base.tecnicoRecorrenciaId ?? "",
           // Faturamento
-          faturamentoAdicionais: (initialData as any).faturamentoAdicionais ?? "SEPARADO",
+          faturamentoAdicionais: (base as any).faturamentoAdicionais ?? "SEPARADO",
           // PJ4.2 (item 17): o contrato que nunca escolheu fica "como antes" (nulo)
-          materiaisCampo: (initialData as any).materiaisCampo ?? null,
-          faturamentoAutomatico: initialData.faturamentoAutomatico ?? false,
-          aprovacaoAutomatica: initialData.aprovacaoAutomatica ?? false,
-          reembolsaDespesas: initialData.reembolsaDespesas ?? false,
-          emitirNfseAuto: initialData.emitirNfseAuto ?? false,
-          emitirBoletoAuto: initialData.emitirBoletoAuto ?? false,
-          nfseSoQuandoPago: initialData.nfseSoQuandoPago ?? false,
-          emailDetalhesDia: initialData.emailDetalhesDia ?? undefined,
-          nfseReferencia: initialData.nfseReferencia ?? "CORRENTE",
-          diaFaturamento: initialData.diaFaturamento ?? undefined,
-          servicoId: (initialData as { servicoId?: string | null }).servicoId ?? "",
-          tipoVencimento: initialData.tipoVencimento ?? undefined,
+          materiaisCampo: (base as any).materiaisCampo ?? null,
+          faturamentoAutomatico: base.faturamentoAutomatico ?? false,
+          aprovacaoAutomatica: base.aprovacaoAutomatica ?? false,
+          reembolsaDespesas: base.reembolsaDespesas ?? false,
+          emitirNfseAuto: base.emitirNfseAuto ?? false,
+          emitirBoletoAuto: base.emitirBoletoAuto ?? false,
+          nfseSoQuandoPago: base.nfseSoQuandoPago ?? false,
+          emailDetalhesDia: base.emailDetalhesDia ?? undefined,
+          nfseReferencia: base.nfseReferencia ?? "CORRENTE",
+          diaFaturamento: base.diaFaturamento ?? undefined,
+          servicoId: (base as { servicoId?: string | null }).servicoId ?? "",
+          tipoVencimento: base.tipoVencimento ?? undefined,
           // PR2 (faturamento como no CA): classificação e pagamento das cobranças
-          categoriaId: (initialData as any).categoriaId ?? "",
-          centroCustoId: (initialData as any).centroCustoId ?? "",
-          contaBancariaId: (initialData as any).contaBancariaId ?? "",
-          formaPagamento: (initialData as any).formaPagamento ?? "",
-          primeiroVencimento: toDateInput((initialData as any).primeiroVencimento),
-          observacoesPagamento: (initialData as any).observacoesPagamento ?? "",
-          observacaoNota: (initialData as any).observacaoNota ?? "",
-          diasAposVencimento: initialData.diasAposVencimento ?? undefined,
-          diaFixoMes: initialData.diaFixoMes ?? undefined,
-          ajusteFinsDeSemana: initialData.ajusteFinsDeSemana ?? undefined,
+          categoriaId: (base as any).categoriaId ?? "",
+          centroCustoId: (base as any).centroCustoId ?? "",
+          contaBancariaId: (base as any).contaBancariaId ?? "",
+          formaPagamento: (base as any).formaPagamento ?? "",
+          primeiroVencimento: toDateInput((base as any).primeiroVencimento),
+          observacoesPagamento: (base as any).observacoesPagamento ?? "",
+          observacaoNota: (base as any).observacaoNota ?? "",
+          diasAposVencimento: base.diasAposVencimento ?? undefined,
+          diaFixoMes: base.diaFixoMes ?? undefined,
+          ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? undefined,
           // Escopo
-          descricaoServicos: initialData.descricaoServicos ?? "",
+          descricaoServicos: base.descricaoServicos ?? "",
           // RT
-          artVencimento: toDateInput(initialData.artVencimento),
-          exibirRTPDF: initialData.exibirRTPDF ?? false,
+          artVencimento: toDateInput(base.artVencimento),
+          exibirRTPDF: base.exibirRTPDF ?? false,
           // Reajuste
-          reajusteAtivo: initialData.reajusteAtivo ?? false,
-          reajusteIndice: initialData.reajusteIndice ?? undefined,
-          reajustePercentual: initialData.reajustePercentual ? Number(initialData.reajustePercentual) : undefined,
-          reajusteMesAniversario: initialData.reajusteMesAniversario ?? undefined,
-          reajusteNotificar: initialData.reajusteNotificar ?? false,
-          reajusteNotificarDias: initialData.reajusteNotificarDias ?? undefined,
+          reajusteAtivo: base.reajusteAtivo ?? false,
+          reajusteIndice: base.reajusteIndice ?? undefined,
+          reajustePercentual: base.reajustePercentual ? Number(base.reajustePercentual) : undefined,
+          reajusteMesAniversario: base.reajusteMesAniversario ?? undefined,
+          reajusteNotificar: base.reajusteNotificar ?? false,
+          reajusteNotificarDias: base.reajusteNotificarDias ?? undefined,
           // CT-08: renovação automática e alertas por contrato saíram do formulário; a gravação não mexe nessas colunas
+          // Duplicar: o que é só do contrato de origem não vem (número novo, datas, ART e status do novo); a recorrência
+          // antiga de OS também não (o contrato não gera OS: decisão de 30/11)
+          ...(initialData ? {} : {
+            numero: "CT-", status: "ATIVO", dataInicio: undefined, dataFim: undefined, primeiroVencimento: undefined, artNumero: "", artVencimento: undefined,
+            recorrencia: false, frequenciaRecorrencia: null, diaRecorrencia: null, fimSemanaRecorrencia: null, tipoOsRecorrenciaId: "", tecnicoRecorrenciaId: "",
+          }),
         }
       : {
           clienteId: clienteIdParam || undefined,
@@ -357,7 +373,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
     fetch("/api/tecnicos?tipo=RESPONSAVEL_TECNICO").then((r) => r.json()).then((d) => {
       const lista: ResponsavelItem[] = Array.isArray(d) ? d : [];
       // O RT deste contrato continua na lista mesmo que tenha saído dela (o gravado não some do seletor)
-      const atual = initialData?.responsavelTecnico;
+      const atual = base?.responsavelTecnico;
       setResponsaveis(atual && !lista.some((t) => t.id === atual.id) ? [...lista, atual] : lista);
       // Contrato novo já vem com o responsável técnico principal da empresa
       const principal = rtPadrao(lista);
@@ -377,7 +393,7 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
         if (!c?.id) return;
         setEnderecoCliente({ clienteId: c.id, end: c });
         // PJ4.2 (item 17): no contrato novo, a opção do material segue o jeito de faturar do cliente (até alguém mexer)
-        if (!initialData && !tocouMateriais.current) setValue("materiaisCampo", modoPadraoDoContrato(regraMateriaisEmpresa, c.tipoFaturamento));
+        if (!base && !tocouMateriais.current) setValue("materiaisCampo", modoPadraoDoContrato(regraMateriaisEmpresa, c.tipoFaturamento));
       }).catch(() => {});
   }, [clienteIdSelecionado]);
 
@@ -591,6 +607,12 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
         {doOrcamento && (
           <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-do-orcamento={doOrcamento.orcamentoId}>
             Preenchido com o orçamento <strong className="font-mono">{doOrcamento.codigo}</strong>. Confira valor e periodicidade antes de salvar.
+          </p>
+        )}
+
+        {modelo && (
+          <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-duplicado={modelo.id}>
+            Cópia do contrato <strong className="font-mono">{modelo.numero}</strong>. Confira o cliente, as datas e o número antes de salvar.
           </p>
         )}
 
