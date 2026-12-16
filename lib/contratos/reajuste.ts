@@ -40,7 +40,6 @@ export type SugestaoReajuste = {
 };
 
 const indice = (c: Competencia) => c.ano * 12 + (c.mes - 1);
-const deIndice = (i: number): Competencia => ({ ano: Math.floor(i / 12), mes: (i % 12) + 1 });
 
 function inicioDe(c: Pick<ContratoReajuste, "dataInicio">): Competencia {
   const k = chaveDiaCivil(c.dataInicio);
@@ -130,7 +129,3 @@ export const textoCompetencia = (c: Competencia) => `${MESES_CURTOS[c.mes - 1]}/
 export function textoSugestao(numero: string, s: Pick<SugestaoReajuste, "aniversario" | "percentual" | "valorAtual" | "valorNovo">): string {
   return `Contrato ${numero} faz aniversário em ${textoCompetencia(s.aniversario)} — aplicar reajuste de ${textoPercentual(s.percentual)} (${formatarMoeda(s.valorAtual)} → ${formatarMoeda(s.valorNovo)})?`;
 }
-
-/** O índice que a competência tem em meses (para comparar) */
-export const compararCompetencias = (a: Competencia, b: Competencia) => indice(a) - indice(b);
-export const competenciaMaisMeses = (c: Competencia, n: number) => deIndice(indice(c) + n);

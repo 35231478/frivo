@@ -596,6 +596,7 @@ model Empresa {
 
   configuracao    Configuracao?
   integracaoInter IntegracaoInter?
+  integracoesBancarias IntegracaoBancaria[]
   emailConfig     EmailConfig?
 
   notasFiscais NotaFiscal[]
@@ -1101,6 +1102,42 @@ model IntegracaoInter {
   contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
 
   @@map("integracoes_inter")
+}
+
+/// Integrações bancárias de cobrança dos bancos além do Inter (docs/boletos): uma por empresa e banco (ITAU, …).
+/// O Inter continua em integracoes_inter. Segredos, certificado e chave cifrados (lib/crypto); nunca voltam à tela.
+model IntegracaoBancaria {
+  id                  String    @id @default(cuid())
+  empresaId           String    @map("empresa_id")
+  /// lib/bancos/registro: ITAU, …
+  banco               String    @db.VarChar(20)
+  ativo               Boolean   @default(false)
+  /// SANDBOX ou PRODUCAO
+  ambiente            String    @default("SANDBOX") @db.VarChar(10)
+  clientId            String?   @map("client_id")
+  clientSecret        String?   @map("client_secret") @db.Text // criptografado
+  certificado         String?   @db.Text // PEM criptografado
+  chavePrivada        String?   @map("chave_privada") @db.Text // PEM criptografado
+  /// O beneficiário no banco: agência, conta com dígito e carteira de cobrança
+  agencia             String?   @db.VarChar(10)
+  conta               String?   @db.VarChar(20)
+  carteira            String?   @db.VarChar(10)
+  /// A conta do Frivo em que o dinheiro do boleto entra
+  contaBancariaId     String?   @unique @map("conta_bancaria_id")
+  webhookSecret       String?   @map("webhook_secret")
+  webhookRegistradoEm DateTime? @map("webhook_registrado_em")
+  ultimoAvisoEm       DateTime? @map("ultimo_aviso_em")
+  ultimoAvisoTexto    String?   @map("ultimo_aviso_texto")
+  ultimoErro          String?   @map("ultimo_erro") @db.Text
+  ultimoErroEm        DateTime? @map("ultimo_erro_em")
+  criadoEm            DateTime  @default(now()) @map("criado_em")
+  atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
+
+  empresa       Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, banco])
+  @@map("integracoes_bancarias")
 }
 
 enum StatusEmailLog {
@@ -5232,6 +5269,7 @@ model ContaBancaria {
   recorrenciasReceber ContaReceberRecorrencia[]
   /// A conta em que o boleto do Inter cai (emite boleto)
   integracaoInter IntegracaoInter?
+  integracaoBancaria IntegracaoBancaria?
   /// Transferências que saíram desta conta e que entraram nela
   transferenciasSaida   TransferenciaConta[] @relation("TransferenciaOrigem")
   transferenciasEntrada TransferenciaConta[] @relation("TransferenciaDestino")

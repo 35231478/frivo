@@ -167,7 +167,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
         <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
           <span className="text-xs text-ink-muted w-full sm:w-auto" data-atualizado-as>{falhou ? "Sem conexão · " : ""}Atualizado às {horaBR(dados.geradoEm)}</span>
           <Button variant="outline" size="sm" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} data-abrir-filtros>
-            <Filter className="w-4 h-4" /> Filtrar{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
+            <Filter className="w-4 h-4" /> Filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
           </Button>
           {(noMapa.length > 0 || pinos.length > 0) && <Button variant="outline" size="sm" onClick={() => { setSelecionado(null); setEnquadrar((n) => n + 1); }} data-enquadrar><Maximize2 className="w-4 h-4" /> Enquadrar todos</Button>}
           <Button variant="outline" size="sm" onClick={atualizar} disabled={atualizando} data-atualizar-mapa><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Atualizar</Button>
@@ -189,7 +189,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
             {podeConfigurar && (
               <>
                 <p className="text-ink-muted mt-0.5" data-aviso-lgpd-mapa>Localização é dado pessoal: ligue só com o consentimento dos técnicos.</p>
-                <Link href="/equipes/app-colaborador" className="inline-block mt-2 font-semibold text-acento-hover hover:underline" data-ir-app-colaborador>Abrir Equipes › App do colaborador</Link>
+                <Link href="/equipes/app-colaborador" className="inline-block mt-2 font-semibold text-acento-hover hover:underline" data-ir-app-colaborador>Abrir Configurações › Pessoas e acesso › App do colaborador</Link>
               </>
             )}
           </div>

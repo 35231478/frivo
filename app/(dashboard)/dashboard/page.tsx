@@ -112,7 +112,8 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <FrivoIA />
+      {/* IN-08: sem a chave da IA, o botão não aparece (vai só o booleano; a chave fica no servidor) */}
+      <FrivoIA configurada={!!process.env.ANTHROPIC_API_KEY} />
     </div>
   );
 }

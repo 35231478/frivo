@@ -7,18 +7,9 @@ import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 /**
  * "Gerar OS" a partir do orçamento aprovado. Permissão: criar OS. Empresa da sessão.
- * GET: a OS do orçamento (gerada ou vinculada), se houver.
  * POST { execucao }: cria a OS com cliente, endereço e itens do orçamento — ou devolve a que já
- * existe (jaExistia), nunca uma segunda.
+ * existe (jaExistia), nunca uma segunda. A OS que o orçamento já tem a página lê direto do banco.
  */
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const guard = await exigirPermissao("ordens", "visualizar");
-  if (guard.erro) return guard.resposta;
-  const { id } = await params;
-  const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
-  if (foraDoEscopo) return foraDoEscopo;
-  return NextResponse.json({ os: await osDoOrcamento(guard.session.user!.empresaId, id) });
-}
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("ordens", "criar");

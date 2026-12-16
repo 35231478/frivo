@@ -10,7 +10,7 @@ import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import type { RotaColaborador } from "@/lib/atividades/otimizador";
 
-const COMO_FUNCIONA = "As visitas do dia ainda por fazer (agendadas ou em andamento). A primeira do dia fica onde está, porque é onde o colaborador começa; as outras vão na ordem que anda menos, em linha reta. A rota no Google Maps segue as ruas. Reagendar é no Calendário ou na OS.";
+const COMO_FUNCIONA = "As visitas do dia ainda por fazer (agendadas ou em andamento). A primeira do dia fica onde está, porque é onde o colaborador começa; as outras vão na ordem que anda menos, em linha reta. A rota no Google Maps segue as ruas. Reagendar é na Agenda ou na OS.";
 
 const km = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} km`;
 

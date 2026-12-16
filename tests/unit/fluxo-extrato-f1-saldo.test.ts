@@ -147,11 +147,14 @@ describe("F1: onde a regra é usada", () => {
     expect(srv).toMatch(/contaBancariaId: p\.contaBancariaId,/);
   });
 
-  it("a tela não avisa mais que os pagamentos não saem; mostra o \"(Em branco)\" enquanto houver e o saldo de todas as contas", () => {
+  it("a tela não avisa mais que os pagamentos não saem; mostra os lançamentos sem conta enquanto houver e o saldo de todas as contas", () => {
     const tela = ler("components/financeiro/contas-financeiras-view.tsx");
     expect(tela).not.toMatch(/ainda não saem do saldo/);
     expect(tela).toMatch(/\{emBranco !== 0 && \(/);
-    expect(tela).toMatch(/<dt className="text-ink-muted">\(Em branco\)<\/dt>/);
+    // O "(Em branco)" do Conta Azul, com nome que se entende e a ⓘ do que ele junta
+    expect(tela).toMatch(/export const ROTULO_SEM_CONTA = "Lançamentos sem conta";/);
+    expect(tela).toMatch(/<dt className="inline-flex items-center gap-1 text-ink-muted">\{ROTULO_SEM_CONTA\}<Dica texto=\{DICA_SEM_CONTA\}/);
+    expect(tela).toMatch(/formatarMoeda\(emBranco\)/);
     expect(tela).toMatch(/Saldo de todas as contas<\/dt>\s*<dd className=\{cn\("tabular-nums font-semibold", saldoCls\(total\)\)\}>\{formatarMoeda\(total\)\}/);
     expect(ler("components/cadastros/editores/editor-conta-financeira.tsx")).not.toMatch(/mais o que entrou/);
   });

@@ -10,6 +10,7 @@ import { BOLETO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { GavetaInter } from "@/components/config/bancos/gaveta-inter";
+import { GavetaItau } from "@/components/config/bancos/gaveta-itau";
 import { quandoFoi } from "@/components/config/bancos/quando-foi";
 import type { CartaoBanco } from "@/lib/bancos/situacao-server";
 import type { IdBancoCobranca } from "@/lib/bancos/registro";
@@ -90,7 +91,7 @@ export function IntegracoesBancarias() {
                   </div>
                 )}
                 <footer className="mt-auto flex items-center justify-end gap-2 px-5 py-3 border-t border-surface-border">
-                  {podeEditar && b.situacao?.codigo !== "PENDENTE" && (
+                  {podeEditar && b.emite && b.situacao?.codigo !== "PENDENTE" && (
                     <Button type="button" variant="ghost" loading={testando === b.id} onClick={() => void testar(b.id)} data-testar={b.id}>
                       <Plug className="w-4 h-4" aria-hidden /> Testar conexão
                     </Button>
@@ -105,6 +106,7 @@ export function IntegracoesBancarias() {
         ))}
       </div>
       <GavetaInter aberto={aberto === "INTER"} onFechar={() => setAberto(null)} onMudou={() => void carregar()} />
+      <GavetaItau aberto={aberto === "ITAU"} onFechar={() => setAberto(null)} onMudou={() => void carregar()} />
     </>
   );
 }
