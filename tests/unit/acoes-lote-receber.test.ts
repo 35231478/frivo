@@ -15,10 +15,10 @@ import { motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
 const cr = (o: Record<string, unknown> = {}) => ({ id: "x", numero: "CR-1", status: "A_RECEBER", valor: 1000, dataVencimento: "2026-11-20T00:00:00.000Z", contaBancariaId: "cb1", ...o });
 
 describe("o menu", () => {
-  it("receber: as 7 do Conta Azul, na ordem e com os nomes dele (o pagar do P7 está em acoes-lote-pagar.test.ts)", () => {
+  it("receber: as 7 do Conta Azul, na ordem e com os nomes dele, e o Emitir boletos depois do Download (o pagar do P7 está em acoes-lote-pagar.test.ts)", () => {
     // O "Renegociar" do Conta Azul (o 2º do menu) não é ação do lote no servidor: a tela o põe depois do Download
     expect(ACOES_DA_LISTA.receber.map((a) => ROTULOS.receber[a]!.rotulo)).toEqual([
-      "Download de cobrança", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Cancelar",
+      "Download de cobrança", "Emitir boletos", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Cancelar",
     ]);
     expect(ACOES_DA_LISTA.receber.map((a) => rotuloLote("receber", a).rotulo)).not.toContain("Marcar como agendado");
   });
