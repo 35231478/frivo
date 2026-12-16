@@ -262,8 +262,8 @@ describe("C14: Copiar a URL do webhook do Inter", () => {
   async function gerarUrl() {
     vi.stubGlobal("fetch", vi.fn(async (_u: unknown, init?: RequestInit) =>
       respostaJson(init?.method === "PUT" ? { ok: true, webhookUrl: "https://app.exemplo/api/webhooks/inter?token=ficticio", registradoNoInter: true } : GET)));
-    const { InterConfigClient } = await import("@/components/config/inter-config-client");
-    await montar(await comPermissoes(createElement(InterConfigClient)));
+    const { GavetaInter } = await import("@/components/config/bancos/gaveta-inter");
+    await montar(await comPermissoes(createElement(GavetaInter, { aberto: true, onFechar: () => {}, onMudou: () => {} })));
     await clicar($("[data-gerar-webhook]"));
   }
 
@@ -273,13 +273,13 @@ describe("C14: Copiar a URL do webhook do Inter", () => {
     await gerarUrl();
     await clicar($("[data-copiar-webhook]"));
     expect(writeText).toHaveBeenCalledWith("https://app.exemplo/api/webhooks/inter?token=ficticio");
-    expect(avisos.toast).toHaveBeenCalledWith("URL copiada.");
+    expect(avisos.toast).toHaveBeenCalledWith("Endereço copiado.");
   });
 
   it("sem acesso à área de transferência: avisa o erro (a URL não aparece de novo)", async () => {
     vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
     await gerarUrl();
     await clicar($("[data-copiar-webhook]"));
-    expect(avisos.toast).toHaveBeenCalledWith("Não foi possível copiar. Selecione a URL e copie.", "erro");
+    expect(avisos.toast).toHaveBeenCalledWith("Não foi possível copiar. Selecione e copie.", "erro");
   });
 });

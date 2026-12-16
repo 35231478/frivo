@@ -10,6 +10,8 @@ import { bancoDaConta } from "@/lib/financeiro/bancos";
 import { situacaoBoletoDaIntegracao } from "@/lib/financeiro/contas-bancarias-server";
 import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
 import { deveRegistrarAvisoNoBanco, faltasParaRegistrarAviso } from "@/lib/financeiro/inter-cobranca";
+import { situacaoDoInter } from "@/lib/bancos/situacao-server";
+import { CODIGO_INTER as COMPE_INTER } from "@/lib/financeiro/bancos";
 
 const schema = z.object({
   ativo: z.boolean().optional(),
@@ -17,6 +19,8 @@ const schema = z.object({
   clientId: z.string().optional().nullable(),
   contaCorrente: z.string().optional().nullable(),
   pixChave: z.string().optional().nullable(),
+  // A conta do Frivo em que o dinheiro do boleto cai (só conta ativa do Inter); null solta a conta
+  contaBancariaId: z.string().nullable().optional(),
   // Segredos: só atualizam quando enviados (não vazios)
   clientSecret: z.string().optional().nullable(),
   certificado: z.string().optional().nullable(),
@@ -57,6 +61,9 @@ export async function GET() {
     // Tela de integração bancária: a conta em que o boleto cai, a situação, o último aviso e o último erro
     contaBancariaId: reg?.contaBancariaId ?? null,
     situacao: situacaoBoletoDaIntegracao(reg ?? null),
+    // Integrações bancárias (cartão e gaveta): Conectado / Pendente / Erro, com o motivo
+    situacaoBanco: situacaoDoInter(reg ?? null),
+    webhookRegistradoEm: reg?.webhookRegistradoEm?.toISOString() ?? null,
     ultimoAviso: reg?.ultimoAvisoEm ? { em: reg.ultimoAvisoEm.toISOString(), texto: reg.ultimoAvisoTexto } : null,
     ultimoErro: reg?.ultimoErro ? { em: reg.ultimoErroEm?.toISOString() ?? null, texto: reg.ultimoErro } : null,
     contas: contas.map((c) => ({ id: c.id, nome: c.nome, banco: bancoDaConta(c), codigoBanco: c.codigoBanco })),
@@ -79,6 +86,14 @@ export async function PUT(req: NextRequest) {
 
   const atual = await prisma.integracaoInter.findUnique({ where: { empresaId } });
 
+  // A conta do Frivo: da empresa, ativa e do Inter (o dinheiro do boleto entra nela)
+  if (d.contaBancariaId) {
+    const conta = await prisma.contaBancaria.findFirst({ where: { id: d.contaBancariaId, empresaId }, select: { ativo: true, codigoBanco: true } });
+    if (!conta) return NextResponse.json({ erro: "Conta bancária não encontrada." }, { status: 404 });
+    if (!conta.ativo) return NextResponse.json({ erro: "Conta inativa não recebe boleto: reative antes." }, { status: 400 });
+    if (conta.codigoBanco !== COMPE_INTER) return NextResponse.json({ erro: "Escolha uma conta do Banco Inter (077)." }, { status: 400 });
+  }
+
   // Certificado ilegível, vencido ou com a chave de outro par: recusa já no envio (antes, só falhava no banco)
   if (d.certificado || d.chavePrivada) {
     let certSalvo: string | null = null;
@@ -99,6 +114,9 @@ export async function PUT(req: NextRequest) {
     contaCorrente: d.contaCorrente ?? atual?.contaCorrente ?? null,
     pixChave: d.pixChave ?? atual?.pixChave ?? null,
     webhookSecret: regerou ? crypto.randomBytes(32).toString("hex") : atual!.webhookSecret,
+    // Segredo novo: o banco ainda não conhece a URL nova (volta a valer quando o registro der certo)
+    ...(regerou ? { webhookRegistradoEm: null } : {}),
+    ...(d.contaBancariaId !== undefined ? { contaBancariaId: d.contaBancariaId } : {}),
   };
   // Segredos: criptografa apenas quando um novo valor é enviado
   if (d.clientSecret) data.clientSecret = criptografar(d.clientSecret);
@@ -137,6 +155,7 @@ export async function PUT(req: NextRequest) {
     } catch (e: any) {
       registroPendente = e?.message ?? "erro desconhecido ao chamar a API do Inter";
     }
+    await prisma.integracaoInter.update({ where: { empresaId }, data: { webhookRegistradoEm: registradoNoInter ? new Date() : null } });
     // A falha fica no cartão ("Com erro" com a causa) até a próxima conversa com o banco dar certo
     await registrarConversaComBanco(empresaId, registradoNoInter ? null : `Aviso de pagamento não registrado no banco: ${registroPendente}`);
   }

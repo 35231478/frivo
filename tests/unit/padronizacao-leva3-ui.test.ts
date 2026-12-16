@@ -97,7 +97,7 @@ beforeAll(async () => {
   for (const m of [
     () => import("@/components/providers/permissoes-provider"), () => import("@/components/config/telas/formularios"), () => import("@/components/config/checklist-templates-client"),
     () => import("@/components/config/email-config-client"), () => import("@/components/config/email-templates-client"),
-    () => import("@/components/config/qr-config-client"), () => import("@/components/config/inter-config-client"), () => import("@/components/forms/configuracoes-client"),
+    () => import("@/components/config/qr-config-client"), () => import("@/components/config/bancos/gaveta-inter"), () => import("@/components/forms/configuracoes-client"),
   ]) await m();
 }, 120_000);
 beforeEach(async () => {
@@ -473,42 +473,44 @@ describe("QR Code", () => {
 });
 
 /* ═════════ Banco Inter ═════════ */
-describe("Banco Inter", () => {
-  const GET = { ativo: true, ambiente: "SANDBOX", clientId: "cid", contaCorrente: "123", temClientSecret: true, temCertificado: true, temChavePrivada: true, temWebhookSecret: true };
+describe("Banco Inter (gaveta de Integrações bancárias)", () => {
+  const GET = { ativo: true, ambiente: "SANDBOX", clientId: "cid", contaCorrente: "123", temClientSecret: true, temCertificado: true, temChavePrivada: true, temWebhookSecret: true, contas: [] };
   async function abrir(permissoes: Permissoes) {
-    const { InterConfigClient } = await import("@/components/config/inter-config-client");
+    const { GavetaInter } = await import("@/components/config/bancos/gaveta-inter");
     respostas["GET /api/integracoes/inter"] = { status: 200, corpo: GET };
-    await montar(createElement(InterConfigClient), permissoes);
+    await montar(createElement(GavetaInter, { aberto: true, onFechar: () => {}, onMudou: () => {} }), permissoes);
   }
 
-  it("quem só visualiza: sem Salvar, Testar nem Gerar webhook; campos travados; o aviso de sandbox continua VISÍVEL", async () => {
+  it("quem só visualiza: sem Salvar, Testar nem Gerar; campos travados; o sandbox continua VISÍVEL", async () => {
     await abrir(SO_VE);
     expect($("[data-salvar-inter]")).toBeNull();
     expect($("[data-testar-inter]")).toBeNull();
     expect($("[data-gerar-webhook]")).toBeNull();
-    expect($<HTMLFieldSetElement>("[data-inter-config] fieldset")!.disabled).toBe(true);
+    expect($<HTMLFieldSetElement>("[data-gaveta-inter] fieldset")!.disabled).toBe(true);
     expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);
-    // aviso de segurança não vai para o tooltip
-    expect(txt($("[data-aviso-sandbox]"))).toBe("Modo sandbox: boletos de teste, sem valor real");
+    expect(txt($("[data-aviso-sandbox]"))).toBe("Sandbox");
     expect(gravacoes()).toEqual([]);
   });
 
-  it("quem gerencia: os três botões; salvar avisa e não manda segredo que não foi digitado; o passo a passo fica no ⓘ", async () => {
+  it("quem gerencia: Testar, Gerar novo e Salvar; salvar avisa e não manda segredo que não foi digitado; o passo a passo fica no ⓘ", async () => {
     await abrir(GERENCIA);
     expect($("[data-testar-inter]")).not.toBeNull();
     expect(txt($("[data-gerar-webhook]"))).toBe("Gerar novo");
-    expect(dica("Client ID")).toContain("Em developers.inter.co, crie uma aplicação na conta PJ");
-    expect(txt($("[data-inter-config]"))).not.toContain("Como obter as credenciais");
-    expect($$("[data-inter-config] ol")).toEqual([]);
+    expect(dica("Client ID")).toContain("crie uma aplicação com os escopos de Cobrança");
+    expect($$("[data-gaveta-inter] ol")).toEqual([]);
+    // nada mudou: Salvar travado
+    expect($<HTMLButtonElement>("[data-salvar-inter]")!.disabled).toBe(true);
+    const amb = $<HTMLSelectElement>("[data-ambiente]")!;
+    await act(async () => { amb.value = "PRODUCAO"; amb.dispatchEvent(new Event("change", { bubbles: true })); });
     await clicar($("[data-salvar-inter]"));
-    expect(gravacoes()).toEqual([{ url: "/api/integracoes/inter", metodo: "PUT", corpo: { ativo: true, ambiente: "SANDBOX", clientId: "cid", contaCorrente: "123" } }]);
-    expect(await toasts()).toEqual([["Configuração do Banco Inter salva.", "sucesso"]]);
+    expect(gravacoes()).toEqual([{ url: "/api/integracoes/inter", metodo: "PUT", corpo: { ambiente: "PRODUCAO", clientId: "cid", contaCorrente: "123" } }]);
+    expect(await toasts()).toEqual([["Integração do Banco Inter salva.", "sucesso"]]);
   });
 
-  it("gerar nova URL do webhook pede confirmação (revoga a atual); recusado, nada é enviado", async () => {
+  it("gerar novo endereço de aviso pede confirmação (revoga o atual); recusado, nada é enviado", async () => {
     await abrir(GERENCIA);
     await clicar($("[data-gerar-webhook]"));
-    expect(txt($("h3", confirmacao()!))).toBe("Gerar novo aviso de pagamento?");
+    expect(txt($("h3", confirmacao()!))).toBe("Gerar novo endereço de aviso?");
     await clicar($("[data-confirmar-nao]"));
     expect(gravacoes()).toEqual([]);
   });
@@ -582,7 +584,7 @@ describe("as telas da leva, no código", () => {
   const TELAS_CLIENTE = [
     "components/config/telas/formularios.tsx", "components/config/checklist-templates-client.tsx", "components/config/numeracao-client.tsx",
     "components/config/email-config-client.tsx", "components/config/email-templates-client.tsx",
-    "components/config/qr-config-client.tsx", "components/config/inter-config-client.tsx", "components/config/orcamento-padroes-client.tsx",
+    "components/config/qr-config-client.tsx", "components/config/bancos/gaveta-inter.tsx", "components/config/orcamento-padroes-client.tsx",
     "components/config/impressao-os-client.tsx", "components/forms/configuracoes-client.tsx",
   ];
   it.each(TELAS_CLIENTE)("%s: avisa com toast ao gravar e usa o aviso único de somente leitura", (f) => {
