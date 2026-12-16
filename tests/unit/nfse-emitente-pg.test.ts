@@ -347,7 +347,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
   it("servidor sem PLUGNOTAS_API_TOKEN: não chama nada, ERRO com a explicação", async () => {
     delete process.env.PLUGNOTAS_API_TOKEN;
     const r = await salvar({});
-    expect(r.json.erro).toBe("A integração com o PlugNotas não está configurada neste servidor (falta PLUGNOTAS_API_TOKEN).");
+    expect(r.json.erro).toBe("A emissão de NFS-e ainda não está ligada. Fale com o suporte do Frivo.");
     expect(plug.estado.chamadas).toEqual([]);
     expect((await fiscal()).status).toBe("ERRO");
     expect((await chamar("fiscal/emitente", "GET")).json.ambientesDisponiveis).toEqual({ HOMOLOGACAO: false, PRODUCAO: false });

@@ -112,7 +112,7 @@ describe("evento 'Editada': só o que mudou", () => {
       "Forma de pagamento: — → PIX",
       "Centro de custo: — → Obra",
       "Conta bancária: Itaú → —",
-      "Observações alterada",
+      "Observações alteradas",
     ]);
   });
   it("nada mudou (mesmo dia com hora diferente, mesmo valor em texto) = vazio", () => {
