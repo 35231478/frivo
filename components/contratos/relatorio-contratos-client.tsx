@@ -150,7 +150,9 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
 
       {/* Lista de contratos do mês */}
       {filtrados.length === 0 ? (
-        <div className="card-padded"><ListaVazia mensagem="Nenhum contrato a atender neste mês com os filtros aplicados." /></div>
+        <div className="card-padded">{fStatus || fTecnico || fCliente
+          ? <ListaVazia mensagem="Nenhum contrato a atender neste mês com os filtros aplicados." />
+          : <ListaVazia mensagem="Nenhum contrato a atender neste mês." />}</div>
       ) : (
         <div className="space-y-3">
           {filtrados.map((i) => {

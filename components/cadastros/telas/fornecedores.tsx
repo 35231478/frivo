@@ -2,6 +2,7 @@
 
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { formatarCpfCnpj } from "@/lib/utils";
+import { plural } from "@/lib/texto/plural";
 
 /** Fornecedores no padrão: criar/editar/inativar/reativar, CNPJ/CPF único na empresa, impacto antes de inativar. */
 export function FornecedoresTela() {
@@ -15,7 +16,7 @@ export function FornecedoresTela() {
           const partes = [f.telefone, f.email].filter(Boolean);
           return partes.length ? <span className="text-ink-muted">{partes.join(" · ")}</span> : "—";
         }
-        if (col === "uso") return f._count?.contasPagar ? `${f._count.contasPagar} conta(s)` : "—";
+        if (col === "uso") return f._count?.contasPagar ? plural(f._count.contasPagar, "conta", "contas") : "—";
         return undefined;
       }}
     />

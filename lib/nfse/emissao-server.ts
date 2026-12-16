@@ -352,7 +352,8 @@ async function efeitosAutorizacao(notaId: string, usuarioId: string | null) {
     include: {
       itens: { where: { tipo: "SERVICO", valorTotal: { gt: 0 } }, select: { id: true } },
       nfs: { select: { numero: true } },
-      notasFiscais: { where: { status: "CONCLUIDO" }, select: { numero: true, id: true, itens: { select: { medicaoItemId: true } } } },
+      // em ordem de emissão: sem o orderBy o banco devolve em qualquer ordem e o nº da NF na medição saía "2, 1"
+      notasFiscais: { where: { status: "CONCLUIDO" }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { numero: true, id: true, itens: { select: { medicaoItemId: true } } } },
     },
   });
   if (!medicao) return;

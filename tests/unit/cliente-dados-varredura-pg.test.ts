@@ -3,7 +3,8 @@
  *  - não apaga o contato de compras (CLI-01);
  *  - não mexe em "Boleto único mensal" nem em "Reembolsa as despesas de campo", que saíram da tela em 07/12 (as
  *    colunas ficam, sem UPDATE);
- *  - grava o Segmento escolhido e limpa com "Sem segmento" (CLI-04).
+ *  - grava o Segmento escolhido e limpa com "Sem segmento" (CLI-04);
+ *  - não tira a tabela de preços ligada ao cliente (anotação 07/12, C4: a tela não manda mais tabelaPrecoId).
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/cliente-dados-varredura-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -45,8 +46,9 @@ describe.skipIf(!URL_PG)("cliente: salvar a aba Dados (PostgreSQL real)", () => 
     await Promise.all([import("@/app/api/clientes/route"), import("@/app/api/clientes/[id]/route")]);
     await prisma.empresa.create({ data: { id: "e1", nome: "Empresa Fictícia", cnpj: "12345678000190", email: "e1@x.test" } });
     await prisma.usuario.create({ data: { id: "u1", empresaId: "e1", nome: "Ana", email: "a@x.test", senha: "x" } });
+    await prisma.tabelaPreco.create({ data: { id: "tab1", empresaId: "e1", nome: "Mercados" } });
     await prisma.cliente.create({ data: {
-      id: "c1", empresaId: "e1", nome: "Mercado Fictício Ltda", cpfCnpj: "11222333000181", tipoPessoa: "JURIDICA", segmento: "COMERCIO",
+      id: "c1", empresaId: "e1", tabelaPrecoId: "tab1", nome: "Mercado Fictício Ltda", cpfCnpj: "11222333000181", tipoPessoa: "JURIDICA", segmento: "COMERCIO",
       exigePcAntesNf: true, comprasNome: "Rita Compras", comprasEmail: "compras@mercado.exemplo", comprasTelefone: "1133334444",
       boletoUnicoMensal: true, reembolsaDespesas: true, agrupaAdicionais: true,
     } });
@@ -63,7 +65,12 @@ describe.skipIf(!URL_PG)("cliente: salvar a aba Dados (PostgreSQL real)", () => 
     tipoPessoa: "JURIDICA", nome: "Mercado Fictício Ltda", cpfCnpj: "11222333000181", statusFinanceiro: "ADIMPLENTE", ativo: true,
     segmento: "COMERCIO", comprasNome: "Rita Compras", comprasEmail: "compras@mercado.exemplo", comprasTelefone: "1133334444",
     exigePcAntesNf: true, exigePedidoExecutar: false, pedidoLembretesAtivo: true, agrupaAdicionais: true,
-    emailsFaturamento: [], tabelaPrecoId: null, portalAtivo: false, ...extra,
+    emailsFaturamento: [], portalAtivo: false, ...extra,
+  });
+
+  it("salvar não tira a tabela de preços ligada ao cliente (a tabela é escolhida só em Tabelas de preços)", async () => {
+    expect((await editarCliente("c1", doFormulario())).status).toBe(200);
+    expect((await prisma.cliente.findUnique({ where: { id: "c1" } })).tabelaPrecoId).toBe("tab1");
   });
 
   it("salvar mantém o contato de compras, o Boleto único mensal e o Reembolsa gravados", async () => {

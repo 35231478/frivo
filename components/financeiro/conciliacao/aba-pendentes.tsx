@@ -15,6 +15,7 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { BuscarLancamento } from "@/components/financeiro/conciliacao/buscar-lancamento";
+import { plural } from "@/lib/texto/plural";
 import {
   avisoAoConciliar, filtrarPendentes, ordenarPendentes, ROTULO_ORDEM, situacaoDoCandidato, tipoDaLinha,
   type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes, type SugestaoLancamento,
@@ -189,7 +190,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             <label className="inline-flex items-center gap-2 px-2 text-sm text-ink">
               <input type="checkbox" checked={todosMarcados} disabled={!visiveis.length}
                 onChange={() => setSel(todosMarcados ? new Set() : new Set(visiveis.map((p) => p.linha.id)))} data-selecionar-todos />
-              {marcados.length ? `${marcados.length} selecionado(s)` : "Selecionar lançamentos"}
+              {marcados.length ? plural(marcados.length, "selecionado", "selecionados") : "Selecionar lançamentos"}
             </label>
             <Button size="sm" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!comPar.length || !!lote || !conta.ativo} data-lote-conciliar>Conciliar</Button>
             <Button size="sm" variant="outline" onClick={desvincularLote} disabled={!comPar.length || !!lote} data-lote-desvincular><Unlink className="w-4 h-4" />Desvincular</Button>
