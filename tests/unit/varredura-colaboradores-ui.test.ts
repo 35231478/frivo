@@ -167,6 +167,15 @@ describe("ficha do colaborador", () => {
     expect($("[data-competencia='to1']")).toBeTruthy();
   });
 
+  it("EQ-05: a aba Admissão salva sozinha: sem o Cancelar / Salvar alterações do cadastro", async () => {
+    const { ColaboradorForm } = await import("@/components/forms/colaborador-form");
+    await montar(createElement(ColaboradorForm, { initialData: COLAB, podeAdmissao: true }), GERENCIA);
+    const rodape = () => [...document.querySelectorAll("button")].map((b) => txt(b)).filter((t) => t === "Salvar alterações" || t === "Cancelar");
+    expect(rodape()).toEqual(["Cancelar", "Salvar alterações"]);
+    await clicar($("[data-aba='admissao']"));
+    expect(rodape()).toEqual([]);
+  });
+
   it("os textos fixos foram para o (i)", async () => {
     await ficha();
     await clicar($("[data-aba='competencias']"));

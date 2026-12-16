@@ -97,6 +97,14 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     await recarregar();
   }
 
+  async function reabrir() {
+    const f = new FormData(); f.set("acao", "reabrir");
+    const r = await fetch(`/api/arts/${artId}`, { method: "PUT", body: f }).catch(() => null);
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível reabrir.", "erro"); return; }
+    toast("ART reaberta.");
+    await recarregar();
+  }
+
   async function excluir() {
     if (!(await confirmar({ titulo: `Excluir a ART ${art!.numero}?`, mensagem: "Só a ART que ninguém usa pode ser excluída.", confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/arts/${artId}`, { method: "DELETE" }).catch(() => null);
@@ -229,10 +237,11 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
               </ul>
             </section>
 
-            {(podeEditar || podeExcluir) && !art.encerrada && (
+            {(podeEditar || podeExcluir) && !art.substituidaPor && (
               <div className="flex justify-end gap-2 border-t border-surface-border pt-3">
                 {podeExcluir && <Button size="sm" variant="ghost" onClick={excluir} data-excluir-art>Excluir</Button>}
-                {podeEditar && <Button size="sm" variant="secondary" onClick={encerrar} data-encerrar-art>Encerrar ART</Button>}
+                {podeEditar && !art.encerrada && <Button size="sm" variant="secondary" onClick={encerrar} data-encerrar-art>Encerrar ART</Button>}
+                {podeEditar && art.encerrada && <Button size="sm" variant="secondary" onClick={reabrir} data-reabrir-art>Reabrir ART</Button>}
               </div>
             )}
           </>

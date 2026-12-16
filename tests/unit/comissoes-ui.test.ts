@@ -3,7 +3,7 @@
  * COM-1 — as telas, num DOM de verdade:
  *  - o vendedor do orçamento: travado; "Trocar" só com a permissão; o diálogo exige pessoa e motivo e manda o PATCH;
  *  - Configurações › Comissões: as regras em linhas (com a descrição), o exemplo da precedência, a nova regra (campos
- *    conforme o tipo; Executor/Responsável ainda desligados), o erro do servidor, desativar e a configuração;
+ *    conforme o tipo; Executor/Responsável ainda desligados), o erro do servidor, inativar e a configuração;
  *  - Meu perfil: a aba Comissões só aparece quando a empresa usa comissão; o extrato tem só valores de comissão;
  *  - a folha do mês: com comissão na empresa, as colunas Comissão e Total; sem, como sempre foi.
  */
@@ -115,14 +115,14 @@ describe("Configurações › Comissões", () => {
     await montar(createElement(ComissoesClient, { inicial: dados }));
   };
 
-  it("as regras em linguagem natural; a precedência fica na dica do título; a regra desativada marcada", async () => {
+  it("as regras em linguagem natural; a precedência fica na dica do título; a regra inativa marcada", async () => {
     await abrir();
     expect($$("[data-regra] [data-frase]").map((l) => texto(l))).toEqual([
       "2% sobre serviços recebidos, para o vendedor",
       "5% sobre serviços da categoria Instalação recebidos, para o cargo Vendedores, como vendedor",
       "R$ 10,00 por item de peças recebidas, para o vendedor",
     ]);
-    expect(texto($("[data-regra='r3']"))).toContain("Desativada");
+    expect(texto($("[data-regra='r3']"))).toContain("Inativa");
     // A ordem de precedência e o exemplo saíram da tela: estão na dica (ⓘ) do título "Regras"
     expect($("[data-ordem-precedencia]")).toBeNull();
     const dica = $$("[role='tooltip']").map((t) => texto(t)).join(" | ");
@@ -135,12 +135,12 @@ describe("Configurações › Comissões", () => {
     expect(texto($("[data-sem-regras]"))).toMatch(/Sem regra, ninguém ganha comissão/);
   });
 
-  it("nova regra: campos conforme o tipo; Executor ligado (COM-2), Responsável ainda desligado; manda o POST; erro do servidor no diálogo", async () => {
+  it("nova regra: campos conforme o tipo; Executor ligado (COM-2), Responsável fora da lista até existir; manda o POST; erro do servidor no diálogo", async () => {
     await abrir();
     await clicar($("[data-nova-regra]"));
     expect($("[data-campo-cargo]")).toBeNull();
     const papeis = $$<HTMLOptionElement>("[data-campo-papel] option").map((o) => [o.textContent, o.disabled]);
-    expect(papeis).toEqual([["Vendedor", false], ["Técnico que executou", false], ["Responsável (em breve)", true]]);
+    expect(papeis).toEqual([["Vendedor", false], ["Técnico que executou", false]]);
     await escolher($("[data-campo-quem]"), "CARGO");
     await escolher($("[data-campo-cargo]"), "cg");
     await escolher($("[data-campo-sobre]"), "SERVICO");
@@ -154,9 +154,10 @@ describe("Configurações › Comissões", () => {
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ quemTipo: "CARGO", usuarioId: null, cargoId: "cg", papel: "VENDEDOR", sobreTipo: "SERVICO", categoria: null, servicoId: "s1", base: "PERC_LUCRO", valor: 7.5 });
   });
 
-  it("desativar uma regra manda o PATCH com ativo=false e recarrega; a configuração só salva com mudança", async () => {
+  it("inativar uma regra manda o PATCH com ativo=false e recarrega; a configuração só salva com mudança", async () => {
     respostas["GET /api/comissoes"] = { status: 200, corpo: DADOS };
     await abrir();
+    expect($("[data-regra='r1'] [data-alternar-regra]")!.getAttribute("aria-label")).toBe("Inativar regra");
     await clicar($("[data-regra='r1'] [data-alternar-regra]"));
     expect(chamadas.find((c) => c.metodo === "PATCH")).toMatchObject({ url: "/api/comissoes/regras/r1", corpo: { ativo: false, quemTipo: "TODOS", valor: 2 } });
     expect(chamadas.some((c) => c.metodo === "GET" && c.url === "/api/comissoes")).toBe(true);

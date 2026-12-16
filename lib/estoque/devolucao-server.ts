@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { movimentar } from "@/lib/estoque/servidor";
 import { formatarQtd } from "@/lib/estoque/regras";
@@ -31,9 +32,10 @@ export interface OsADevolver {
  * OS com sobra separada pendente de devolução (consumo informado) em qualquer status, e OS CANCELADA com material
  * ainda só reservado. Sai da fila quando tudo foi devolvido. Ordem: a mais antiga primeiro.
  */
-export async function filaDevolucao(empresaId: string): Promise<OsADevolver[]> {
+export async function filaDevolucao(empresaId: string, escopo: Prisma.OrdemServicoWhereInput = {}): Promise<OsADevolver[]> {
   const materiais = await prisma.osMaterial.findMany({
-    where: { ordemServico: { empresaId }, produtoId: { not: null }, quantidade: { gt: 0 }, estadoSeparacao: { in: ["CONSUMIDO", "SEPARADO"] }, quantidadeSeparada: { gt: 0 } },
+    // ES-02: `escopo` = filtroOrdens da pessoa ("Ver só os próprios"), o mesmo que a rota da OS aplica
+    where: { ordemServico: { empresaId, AND: [escopo] }, produtoId: { not: null }, quantidade: { gt: 0 }, estadoSeparacao: { in: ["CONSUMIDO", "SEPARADO"] }, quantidadeSeparada: { gt: 0 } },
     select: {
       ...SELECT, ordem: true,
       ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true, descricao: true, criadoEm: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } } } },
@@ -58,8 +60,8 @@ export async function filaDevolucao(empresaId: string): Promise<OsADevolver[]> {
 }
 
 /** Quantas OS estão na fila "A devolver" (o sino de quem tem "Estoque › Separar material"). */
-export async function contarFilaDevolucao(empresaId: string): Promise<number> {
-  return (await filaDevolucao(empresaId)).length;
+export async function contarFilaDevolucao(empresaId: string, escopo: Prisma.OrdemServicoWhereInput = {}): Promise<number> {
+  return (await filaDevolucao(empresaId, escopo)).length;
 }
 
 /* ───────── Devolver / desfazer ───────── */

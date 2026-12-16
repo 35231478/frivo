@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta } from "@/components/config/permissao-config";
 import { OpcoesTelaInicial } from "@/components/inicio/opcoes-tela-inicial";
-import { OPCOES_TELA_INICIAL, PADRAO_EMPRESA, TELA_DE_SEMPRE, rotuloTelaInicial, type ContextoInicio } from "@/lib/inicio/tela-inicial";
+import { OPCOES_TELA_INICIAL, PADRAO_EMPRESA, type ContextoInicio } from "@/lib/inicio/tela-inicial";
 
 type Escolha = Record<ContextoInicio, string>;
 
@@ -45,10 +45,6 @@ export function TelaInicialClient({ inicial, podeEditar }: { inicial: Escolha; p
         {grupo("escritorio", "No escritório (sistema completo)")}
         {grupo("campo", "No app de campo (técnicos)")}
       </div>
-      <p className="text-sm text-ink-muted">
-        Quem não tem acesso à tela escolhida abre {rotuloTelaInicial("escritorio", TELA_DE_SEMPRE.escritorio)} (no escritório) ou{" "}
-        {rotuloTelaInicial("campo", TELA_DE_SEMPRE.campo)} (no app). Cada pessoa pode trocar a sua em Meu perfil › Preferências.
-      </p>
       {podeEditar ? (
         <div className="flex justify-end gap-2">
           {(escolha.escritorio !== PADRAO_EMPRESA.escritorio || escolha.campo !== PADRAO_EMPRESA.campo) && (

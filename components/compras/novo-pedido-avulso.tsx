@@ -12,7 +12,6 @@ export function NovoPedidoAvulso() {
       onCancelar={() => router.push("/compras/pedidos")}
       onSalvo={(p) => {
         toast(`Pedido ${p.numero} criado.`);
-        if (p.whatsappUrl) window.open(p.whatsappUrl, "_blank", "noopener");
         router.push(`/compras/pedidos/${p.id}`);
       }}
     />

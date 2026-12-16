@@ -16,7 +16,7 @@ import type { Session } from "next-auth";
 import { Stamp, AlertTriangle,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
-  Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
+  Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, PackageCheck, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessageCircle, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck,
@@ -168,50 +168,50 @@ const OPERACIONAL: Secao[] = [
 ];
 
 /**
- * Módulo FINANCEIRO (docs/fluxo-extrato/proposta.md, Parte 8; pergunta 5): uma lista só, na ordem do Conta Azul,
- * com o Painel financeiro em cima. O que só o Frivo tem fica logo depois do item vizinho (Medições e Faturamento de
- * contratos depois de Contas a receber; Pedidos de compra depois de Contas a pagar, que tem Despesas de campo como aba); Cadastros
- * recolhido, como lá, com Fornecedores; Notas fiscais, Dados fiscais e Custo de pessoal no fim.
+ * Módulo FINANCEIRO, na ordem do Conta Azul (menu aprovado pelo Edione em 16/12/2026, docs/menu-lateral-16-12.md):
+ * a lista do dia a dia, depois Faturamento e Cadastros recolhidos. Custo de pessoal abre pela página Relatórios
+ * (lib/financeiro/relatorios.ts) e Pedidos de compra fica só no Estoque.
  */
 const FINANCEIRO: Secao[] = [
   {
     titulo: "fin-lista",
     entries: [
-      { href: "/financeiro", icone: Wallet, label: "Painel financeiro", modulo: "financeiro" },
-      { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
-      // As telas do fluxo (Partes 2, 4 e 5) pedem o Fluxo de caixa: o item segue a mesma ação da página
-      { href: "/financeiro/competencia", icone: CalendarRange, label: "Visão de competência", modulo: "financeiro", acao: "fluxoCaixa" },
-      // Despesas de campo é aba de Contas a pagar (junção de 16/12): a mesma regra que o item dela tinha
-      { href: "/financeiro/contas-pagar", icone: Upload, label: "Contas a pagar", modulo: "financeiro", abas: [
-        { href: "/financeiro/despesas-campo", modulo: "financeiro" },
-      ] },
-      { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
+      { href: "/financeiro", icone: Wallet, label: "Painel", modulo: "financeiro" },
       // auditoria 05/12, N3: a mesma ação que a página exige (contas-receber/page.tsx)
       { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro", acao: "contasReceber" },
       // "Perdas" saiu do menu: ver perdas = filtro de status "Perda" em Contas a receber; marcar/desmarcar
       // perda virou ação dentro de "Editar" a conta.
-      { href: "/financeiro/medicoes", icone: FileBarChart, label: "Medições", modulo: "financeiro", acao: "medicoes" },
-      { href: "/financeiro/faturamento-contratos", icone: CalendarClock, label: "Faturamento de contratos", modulo: "financeiro", acao: "medicoes" },
+      // Despesas de campo é aba de Contas a pagar (junção de 16/12): a mesma regra que o item dela tinha
+      { href: "/financeiro/contas-pagar", icone: Upload, label: "Contas a pagar", modulo: "financeiro", abas: [
+        { href: "/financeiro/despesas-campo", modulo: "financeiro" },
+      ] },
       { href: "/financeiro/extrato", icone: ScrollText, label: "Extrato de movimentações", modulo: "financeiro", acao: "fluxoCaixa" },
       // auditoria 05/12, N3: a mesma ação que a página exige (fluxo-caixa/page.tsx)
       { href: "/financeiro/fluxo-caixa", icone: TrendingUp, label: "Fluxo de caixa", modulo: "financeiro", acao: "fluxoCaixa" },
-      // Histórico (docs/financeiro/paridade-demais-telas.md, Parte 5): depois do Fluxo de caixa, como no Conta Azul
-      { href: "/financeiro/historico", icone: History, label: "Histórico", modulo: "financeiro", acao: "fluxoCaixa" },
+      // As telas do fluxo (Partes 2, 4 e 5) pedem o Fluxo de caixa: o item segue a mesma ação da página
+      { href: "/financeiro/competencia", icone: CalendarRange, label: "Visão de competência", modulo: "financeiro", acao: "fluxoCaixa" },
+      { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
+      { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
       // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
-      // financeiro; a página mostra só os relatórios que a pessoa pode abrir
+      // financeiro; a página mostra só os relatórios que a pessoa pode abrir (o Custo de pessoal também, desde 16/12)
       { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },
+      // Histórico (docs/financeiro/paridade-demais-telas.md, Parte 5)
+      { href: "/financeiro/historico", icone: History, label: "Histórico", modulo: "financeiro", acao: "fluxoCaixa" },
       {
-        // Plano de categorias (Contas a receber, PR 2) e Fornecedores: Financeiro › Cadastros, como lá
-        tipo: "grupo", label: "Cadastros", icone: Tags, itens: [
-          { href: "/financeiro/categorias", icone: Tags, label: "Categorias financeiras", modulo: "financeiro" },
-          // Centros de custo ao lado das categorias, como no Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 4)
-          { href: "/financeiro/centros-custo", icone: Target, label: "Centros de custo", modulo: "financeiro" },
-          { href: "/financeiro/fornecedores", icone: Truck, label: "Fornecedores", modulo: "financeiro" },
+        tipo: "grupo", label: "Faturamento", icone: CalendarClock, itens: [
+          { href: "/financeiro/faturamento-contratos", icone: CalendarClock, label: "Faturamento de contratos", modulo: "financeiro", acao: "medicoes" },
+          { href: "/financeiro/medicoes", icone: FileBarChart, label: "Medições", modulo: "financeiro", acao: "medicoes" },
         ],
       },
-      { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
-      { href: "/financeiro/fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", modulo: "financeiro", acao: "fiscal" },
-      { href: "/financeiro/custo-pessoal", icone: BadgeDollarSign, label: "Custo de pessoal", modulo: "financeiro", acao: "folha" },
+      {
+        // Plano de categorias (Contas a receber, PR 2), Centros de custo e Fornecedores: Financeiro › Cadastros, como lá
+        tipo: "grupo", label: "Cadastros", icone: Tags, itens: [
+          { href: "/financeiro/categorias", icone: Tags, label: "Categorias", modulo: "financeiro" },
+          { href: "/financeiro/centros-custo", icone: Target, label: "Centros de custo", modulo: "financeiro" },
+          { href: "/financeiro/fornecedores", icone: Truck, label: "Fornecedores", modulo: "financeiro" },
+          { href: "/financeiro/fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", modulo: "financeiro", acao: "fiscal" },
+        ],
+      },
     ],
   },
 ];

@@ -219,9 +219,11 @@ describe("Equipamentos › Conferir cadastro › Mesmo modelo com tipos diferent
 
 describe("Ficha do equipamento: unidade externa", () => {
   const EXTERNA_VAZIA = { marca: null, modelo: null, numeroSerie: null, local: null };
-  async function ficha(p: Record<string, unknown>) {
+  async function ficha(p: Record<string, unknown>, role = "ADMIN") {
     const { UnidadeExternaLigacao } = await import("@/components/equipamentos/unidade-externa-ligacao");
-    await montar(createElement(UnidadeExternaLigacao, { equipamentoId: "evap", externo: false, interno: true, ligadaA: null, internas: [], externa: EXTERNA_VAZIA, unidadeId: "un1", podeEditar: true, ...p } as any));
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const permissoes = { equipamentos: { visualizar: true, editar: true } };
+    await montar(createElement(PermissoesProvider, { role, permissoes, children: createElement(UnidadeExternaLigacao, { equipamentoId: "evap", externo: false, interno: true, ligadaA: null, internas: [], externa: EXTERNA_VAZIA, unidadeId: "un1", podeEditar: true, ...p } as any) } as any));
   }
 
   it("unidade interna sem nada: 'Sem condensadora ligada' e Ligar unidade externa, que escolhe e grava", async () => {
@@ -251,7 +253,15 @@ describe("Ficha do equipamento: unidade externa", () => {
     await clicar($("[data-trocar-externa]"));
     expect(txt($("[data-escolher-ligacao]"))).toContain("Trocar a unidade externa");
     expect(txt($("[data-sem-opcoes]"))).toContain("Nenhuma condensadora cadastrada neste cliente.");
-    expect($("[data-sem-opcoes] a[href='/equipamentos/novo?unidadeId=un1']")).not.toBeNull();
+    expect($("[data-cadastrar-condensadora]")?.getAttribute("href")).toBe("/equipamentos/novo?unidadeId=un1&de=%2Fequipamentos%2Fevap");
+  });
+
+  it("sem Equipamentos › Criar, a lista vazia não oferece Cadastrar condensadora", async () => {
+    respostas["GET /api/equipamentos/evap/ligacao"] = { status: 200, corpo: { externo: false, opcoes: [] } };
+    await ficha({ ligadaA: { id: "cond1", rotulo: "Condensadora LG" } }, "TECNICO");
+    await clicar($("[data-trocar-externa]"));
+    expect(txt($("[data-sem-opcoes]"))).toContain("Nenhuma condensadora cadastrada neste cliente.");
+    expect($("[data-cadastrar-condensadora]")).toBeNull();
   });
 
   it("condensadora: Evaporadoras ligadas, Ligar evaporadora e Desligar em cada uma", async () => {

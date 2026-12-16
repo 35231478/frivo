@@ -112,7 +112,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
       {
         titulo: "Ordens de serviço",
         itens: [
-          { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Tipos de serviço executados pela empresa", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
+          { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Cada tipo de OS com seu prazo, o que exige e o que o app mostra", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
           { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais, ISS e orçamento aprovado", termos: ["ISS", "orçamento aprovado", "gerar OS", "cobrança", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório", "maiúsculas", "minúsculas", "digitação"] },
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades", termos: ["checklist", "questionário", "PMOC"] },
           // OS igual ao Field (parte 12): as etiquetas da OS e as classificações da atividade, que nasciam só na OS
@@ -121,7 +121,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)", termos: ["impedimento", "intervalo", "pausa"] },
           { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },
           // A34: quem trata cada tipo de ocorrência, escalonamento, avisos, lembretes e reincidência
-          { id: "ocorrencias", href: "/configuracoes", modulo: "configuracoes", icone: AlertTriangle, label: "Pendências técnicas", dica: "Quem trata equipamento parado, em atenção, reclamação e impedimento, e os lembretes", termos: ["ocorrência", "parado", "atenção", "reclamação", "impedimento", "escalonamento", "reincidência", "lembrete"] },
+          { id: "ocorrencias", href: "/configuracoes", modulo: "configuracoes", icone: AlertTriangle, label: "Pendências técnicas", dica: "Quem trata equipamento parado, em atenção, reclamação e impedimento, e os lembretes", termos: ["ocorrência", "parado", "atenção", "reclamação", "impedimento", "escalonamento", "reincidência", "lembrete", "comissão por indicação", "portal do cliente"] },
           { id: "impressao-os", href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê", termos: ["relatório", "PDF", "higienização", "fotos"] },
           // Leva 05/12 (R2): quando o relatório vai ao cliente (conferir antes ou automático) e o modelo da mensagem
           { id: "envio-relatorio", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem"] },
@@ -156,7 +156,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         itens: [
           { id: "orcamento", href: "/configuracoes/orcamento", icone: FileSignature, label: "Orçamentos e propostas", dica: "Validade, garantias, materiais, não incluso e normas do orçamento novo", termos: ["validade", "garantia", "não incluso", "normas", "prazo para orçar", "lembretes"] },
           // COM-1: valores de pagamento — "Desempenho › Gerenciar", como o bônus e o fechamento do mês
-          { id: "comissoes", href: "/configuracoes", modulo: "desempenho", acao: "gerenciar", icone: Percent, label: "Comissões", dica: "Regras de comissão do vendedor, quando fica devida e a base de cálculo", termos: ["comissão", "vendedor", "indicação"] },
+          { id: "comissoes", href: "/configuracoes", modulo: "desempenho", acao: "gerenciar", icone: Percent, label: "Comissões", dica: "Regras de comissão do vendedor, quando fica devida e a base de cálculo", termos: ["comissão", "vendedor"] },
           // Termos de referência saiu do menu (Edione, 07/12): só as propostas antigas que já têm termo mostram o bloco
         ],
       },

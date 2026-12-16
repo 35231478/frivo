@@ -14,6 +14,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { REGRAS, type Registro } from "@/lib/cadastros/especificos";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { ENCERRADAS, ROTULO_SITUACAO, type SituacaoAdmissao } from "@/lib/admissao/admissao";
 
 /**
  * Regras de inativar/reativar POR REGISTRO — a mesma função atende a ação individual (rotas
@@ -261,10 +262,20 @@ export async function inativarColaborador(id: string, ctx: ContextoItem): Promis
   return ok();
 }
 
+/** EQ-02: o texto do bloqueio de reativar quem tem admissão digital aberta (a situação entre parênteses) */
+export const msgAdmissaoAberta = (situacao: string) =>
+  `Tem admissão digital aberta (${ROTULO_SITUACAO[situacao as SituacaoAdmissao] ?? situacao}): conclua ou cancele pela Admissão.`;
+
 export async function reativarColaborador(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
   const t = await prisma.tecnico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { ativo: true } });
   if (!t) return NAO_ENCONTRADO;
   if (t.ativo) return ok("Já estava ativo");
+  // EQ-02: a admissão digital cria o colaborador inativo e só "Admitir" o ativa; reativar por fora deixaria
+  // a admissão aberta. Vale para o botão, o status do formulário e a ação em massa (todos passam por aqui).
+  const aberta = await prisma.admissao.findFirst({
+    where: { empresaId: ctx.empresaId, colaboradorId: id, situacao: { notIn: [...ENCERRADAS] } }, select: { situacao: true },
+  });
+  if (aberta) return falha("bloqueado", msgAdmissaoAberta(aberta.situacao));
   // Reativar um demitido é readmitir: a demissão sai (data e motivo), como no Field
   await prisma.tecnico.update({ where: { id }, data: { ativo: true, statusColaborador: "ATIVO", dataDemissao: null, motivoDemissao: null } });
   return ok();
