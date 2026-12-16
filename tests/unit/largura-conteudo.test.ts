@@ -68,5 +68,7 @@ describe("largura do conteúdo por módulo", () => {
     const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
     expect(css).toContain('[data-largura-conteudo="financeiro"] { max-width: 1606px; }');
     expect(css).toContain('[data-largura-conteudo="limitada"] { max-width: 1440px; }');
+    // A ficha da OS (painel fixo da tela toda) é detalhe: 1440px no desktop
+    expect(css).toContain("@media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1440px; margin-inline: auto; } }");
   });
 });

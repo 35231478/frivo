@@ -491,4 +491,8 @@ html:has(.app-tecnico-rolagem) body {
   [data-lista-sob-equipamento], [data-lista-sob-colaborador]) { max-width: none; }
 /* Página que entra no lugar da lista pela rota interceptada (Novo colaborador): é formulário */
 [data-largura-conteudo="total"]:has([data-pagina-fixa-lista]) { max-width: 1440px; }
+/* A ficha da OS é a página do detalhe aberta num painel fixo da tela toda (components/os/ficha/painel-os.tsx): no
+   desktop, o mesmo limite dos detalhes do Operacional, centralizada. Os painéis laterais (orçamento, cadastro sobre a
+   lista) e as gavetas (detalhe do lançamento) têm largura própria e não mudam. */
+@media (min-width: 1024px) { [data-painel-os-conteudo] { max-width: 1440px; margin-inline: auto; } }
 @media print { [data-largura-conteudo] { max-width: none; } }
