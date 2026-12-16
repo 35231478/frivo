@@ -8,11 +8,11 @@ import { cepCompleto, consultarCep, formatarCep, type EnderecoCep } from "@/lib/
 
 /** O que o campo diz embaixo, conforme a consulta */
 export const DICA_CEP = {
-  inicial: "Digite o CEP: o endereço é preenchido sozinho.",
+  inicial: "Informe o CEP para preencher o endereço.",
   buscando: "Buscando o endereço…",
-  achou: "Endereço preenchido pelo CEP. Confira e complete o número.",
-  naoEncontrado: "CEP não encontrado: preencha o endereço à mão.",
-  indisponivel: "A consulta de CEP não respondeu: preencha o endereço à mão.",
+  achou: "Endereço preenchido pelo CEP. Confira e informe o número.",
+  naoEncontrado: "CEP não encontrado. Preencha o endereço manualmente.",
+  indisponivel: "Consulta de CEP indisponível. Preencha o endereço manualmente.",
 } as const;
 
 /**

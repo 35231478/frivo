@@ -158,7 +158,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   // Na consulta (igual ao Field), os locais estão na Geral: o link antigo ?aba=enderecos abre a Geral
   const abaPedida0 = abaInicial ? ABA_ANTIGA[abaInicial] ?? abaInicial : "";
   const abaPedida = consulta && abaPedida0 === "enderecos" ? "geral" : abaPedida0;
-  const [aba, setAba] = useState(IDS_ABAS.includes(abaPedida) && (isEditing || !["historico", "atendimento", "comunicacao"].includes(abaPedida)) ? abaPedida : "geral");
+  const [aba, setAba] = useState(IDS_ABAS.includes(abaPedida) && (isEditing || !["historico", "atendimento", "comunicacao", "portal"].includes(abaPedida)) ? abaPedida : "geral");
   const [cnpjInfo, setCnpjInfo] = useState<{ nome: string; cidade?: string; estado?: string } | null>(null);
 
   // UX-2/E5: salvar um cliente novo aterrissa NESTA ficha (?criado=1) — confirma e já oferece as ações (o "Novo ▾")
@@ -400,7 +400,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     { id: "geral", label: "Dados", icone: FileText },
     { id: "enderecos", label: "Locais", icone: MapPin },
     ...(isEditing ? [{ id: "atendimento", label: "Atendimento", icone: ClipboardList }] : []),
-    { id: "portal", label: "Portal", icone: Headset },
+    // Portal: o acesso é por contato salvo; no cliente novo a aba ficaria vazia (IN-07)
+    ...(isEditing ? [{ id: "portal", label: "Portal", icone: Headset }] : []),
     { id: "documentos", label: "Anexos", icone: Paperclip, badge: qtdAnexos },
     ...(isEditing ? [
       { id: "historico", label: "Histórico", icone: History },

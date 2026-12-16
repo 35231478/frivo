@@ -1,0 +1,43 @@
+// @vitest-environment happy-dom
+/**
+ * IN-08 (varredura 16/12): o botão "Frivo IA" do painel só aparece com a IA configurada. Sem a chave,
+ * antes ele abria só para dizer "indisponível". O painel (servidor) manda só o booleano, nunca a chave.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { FrivoIA } from "@/components/ia/frivo-ia";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+let caixa: HTMLDivElement; let root: Root;
+beforeEach(() => {
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+  (globalThis as any).fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ disponivel: true, ferramentas: [] }) }));
+});
+afterEach(() => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; });
+
+const montar = async (configurada: boolean) => {
+  await act(async () => { root.render(createElement(FrivoIA, { configurada })); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+};
+
+describe("IN-08: o botão Frivo IA", () => {
+  it("sem a IA configurada: o botão não aparece (e nada é consultado)", async () => {
+    await montar(false);
+    expect(document.querySelector('[data-acao="abrir-frivo-ia"]')).toBeNull();
+    expect((globalThis as any).fetch).not.toHaveBeenCalled();
+  });
+
+  it("com a IA configurada: o botão aparece", async () => {
+    await montar(true);
+    expect(document.querySelector('[data-acao="abrir-frivo-ia"]')?.textContent).toContain("Frivo IA");
+  });
+
+  it("o painel manda só o booleano da chave, nunca a chave", () => {
+    const pagina = readFileSync(path.resolve(__dirname, "../../app/(dashboard)/dashboard/page.tsx"), "utf8");
+    expect(pagina).toContain("<FrivoIA configurada={!!process.env.ANTHROPIC_API_KEY} />");
+  });
+});

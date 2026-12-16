@@ -17,7 +17,7 @@ describe("O catálogo", () => {
   const cat = catalogoRelatorios(2026);
 
   it("os grupos na ordem do Conta Azul, só os que o Frivo tem (a DRE pela competência, no ano de hoje), e o Serviços do operacional no fim", () => {
-    expect(cat.map((g) => g.nome)).toEqual(["DRE", "Fluxo de caixa", "Visão de caixa", "Análise financeira", "Vendas", "Estoque", "Serviços"]);
+    expect(cat.map((g) => g.nome)).toEqual(["DRE", "Fluxo de caixa", "Visão de caixa", "Análise financeira", "Vendas", "Pessoal", "Estoque", "Serviços"]);
     expect(cat[0].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([["dre", "/financeiro/relatorios/dre?ano=2026", "pagina"]]);
     expect(cat[2].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([["visao-de-caixa", "/financeiro/relatorios/visao-de-caixa?ano=2026", "pagina"]]);
   });
@@ -71,7 +71,7 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(12);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(13);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
@@ -81,6 +81,8 @@ describe("Quem vê o quê", () => {
     expect(so({ financeiro: { visualizar: true } })).toEqual(["relacao-contas"]);
     expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
+    // 16/12: o Custo de pessoal saiu do menu e abre daqui, com a mesma porta (Financeiro › Folha)
+    expect(so({ financeiro: { folha: true } })).toEqual(["custo-pessoal"]);
     expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque"]);
     expect(so({ contratos: { visualizar: true } })).toEqual(["manutencoes"]);
     // O Cumprimento de prazos fica em /ordens: precisa também entrar nas OS (a porta do middleware)
