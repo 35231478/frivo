@@ -1,12 +1,12 @@
 import { PDFDocument } from "pdf-lib";
 import { prisma } from "@/lib/prisma";
-import { baixarPdfBoletoInter } from "@/lib/inter-api";
+import { adaptadorDoBoleto } from "@/lib/bancos";
 import { SEM_BOLETO, motivoSemCobranca, resumoLote, type ItemLote } from "@/lib/financeiro/acoes-lote";
 import type { ItemFeito } from "@/lib/financeiro/lote-server";
 
 /**
  * "Download de cobrança" das ações em lote (Contas a Receber, PR 7): os boletos das marcadas num PDF só. Cada boleto vem
- * do banco pelo MESMO caminho do "Download do boleto" da linha (baixarPdfBoletoInter) e as páginas são juntadas aqui, com
+ * do banco pelo MESMO caminho do "Download do boleto" da linha (o adaptador do banco do boleto) e as páginas são juntadas aqui, com
  * o pdf-lib que o Frivo já usa. A conta sem boleto emitido fica de fora, com o motivo (lib/financeiro/acoes-lote); a que o
  * banco não devolveu também, com o motivo dele. Nada é gravado: baixar o boleto não muda a conta.
  */
@@ -25,7 +25,7 @@ export async function cobrancasDoLote(p: { empresaId: string; ids: string[] }): 
   const ids = [...new Set(p.ids)];
   const linhas = await prisma.contaReceber.findMany({
     where: { id: { in: ids }, empresaId: p.empresaId, excluidaEm: null },
-    select: { id: true, numero: true, status: true, boletoStatus: true, boletoId: true, excluidaEm: true, valor: true },
+    select: { id: true, numero: true, status: true, boletoStatus: true, boletoId: true, boletoBanco: true, excluidaEm: true, valor: true },
   });
   const porId = new Map(linhas.map((l) => [l.id, l]));
   const itens: ItemLote[] = ids.map((id) => {
@@ -42,7 +42,8 @@ export async function cobrancasDoLote(p: { empresaId: string; ids: string[] }): 
   for (let i = 0; i < resumo.elegiveis.length; i += EM_PARALELO) {
     await Promise.all(resumo.elegiveis.slice(i, i + EM_PARALELO).map(async (item, k) => {
       try {
-        const dataUrl = await baixarPdfBoletoInter(p.empresaId, porId.get(item.id)!.boletoId!);
+        const conta = porId.get(item.id)!;
+        const dataUrl = await adaptadorDoBoleto(conta.boletoBanco).pdf(p.empresaId, conta.boletoId!);
         pdfs[i + k] = Buffer.from(dataUrl.replace(/^data:application\/pdf;base64,/, ""), "base64");
       } catch (e) {
         recusas.set(item.id, `O banco não devolveu o boleto: ${(e as Error)?.message ?? "tente de novo"}`);

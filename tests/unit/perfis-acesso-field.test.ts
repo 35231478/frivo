@@ -30,11 +30,11 @@ describe("Perfis de acesso: a lista do Field", () => {
     expect(def.permissoes.listar).toEqual([["configuracoes", "visualizar"], ["equipes", "gerenciar"]]);
   });
 
-  it("página própria no menu Equipes, para quem pode listar; a gaveta de Configurações continua", () => {
+  it("página própria (saiu do menu Equipes em 16/12: acende Configurações); a gaveta de Configurações continua", () => {
     expect(PAGINAS_DO_PAINEL).toContain("/perfis-acesso");
     const menu = ler("components/layout/sidebar.tsx");
-    expect(menu).toMatch(/href: "\/perfis-acesso".*qualquer: \[\["configuracoes", "visualizar"\], \["equipes", "gerenciar"\]\]/);
-    expect(menu.indexOf('href: "/perfis-acesso"')).toBeGreaterThan(menu.indexOf('href: "/colaboradores"'));
+    expect(menu).not.toContain('href: "/perfis-acesso"');
+    expect(ler("lib/navegacao/configuracoes.ts")).toMatch(/ROTAS_PAGINA_CONFIG[\s\S]*"\/perfis-acesso"/);
     const pagina = ler("app/(dashboard)/perfis-acesso/page.tsx");
     expect(pagina).toContain('CADASTROS["perfis-acesso"].permissoes.listar');
     expect(pagina).toContain('redirect("/sem-permissao")');
