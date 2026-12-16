@@ -6,7 +6,6 @@
  *
  *  - POST /api/contratos exige Contratos › criar (403 sem ela, 401 sem sessão) e nenhum contrato nasce;
  *  - PUT /api/contratos/[id] e PATCH .../status exigem Contratos › editar — nada muda no banco;
- *  - POST .../gerar-os pede Ordens › criar OU Contratos › editar e responde 410 (a OS periódica vem do plano);
  *  - POST .../reajuste exige Contratos › editar — o valor do contrato fica como estava;
  *  - nada atravessa de outra empresa (404, não 403: a outra empresa não existe para quem pergunta).
  *
@@ -48,11 +47,6 @@ async function mudarStatus(id: string, corpo: unknown) {
   const res: Response = await mod.PATCH(corpoJson(corpo, "PATCH"), { params: Promise.resolve({ id }) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
-async function gerarOs(id: string, corpo: unknown) {
-  const mod = await import("@/app/api/contratos/[id]/gerar-os/route");
-  const res: Response = await mod.POST(corpoJson(corpo, "POST"), { params: Promise.resolve({ id }) });
-  return { status: res.status, json: await res.json().catch(() => null) };
-}
 async function reajustar(id: string, corpo: unknown) {
   const mod = await import("@/app/api/contratos/[id]/reajuste/route");
   const res: Response = await mod.POST(corpoJson(corpo, "POST"), { params: Promise.resolve({ id }) });
@@ -78,7 +72,6 @@ describe.skipIf(!URL_PG)("Leva 6A — Contratos (PostgreSQL real)", () => {
       () => import("@/app/api/contratos/route"),
       () => import("@/app/api/contratos/[id]/route"),
       () => import("@/app/api/contratos/[id]/status/route"),
-      () => import("@/app/api/contratos/[id]/gerar-os/route"),
       () => import("@/app/api/contratos/[id]/reajuste/route"),
     ]) await m();
 
@@ -183,24 +176,6 @@ describe.skipIf(!URL_PG)("Leva 6A — Contratos (PostgreSQL real)", () => {
     const r = await mudarStatus("ctE2", { status: "CANCELADO" });
     expect(r.status).toBe(404);
     expect((await prisma.contrato.findUnique({ where: { id: "ctE2" } })).status).toBe("ATIVO");
-  });
-
-  /* ───── gerar OS do mês (relatório) ───── */
-  it("POST .../gerar-os: sem Ordens › criar nem Contratos › editar é 403 e nenhuma OS nasce", async () => {
-    como(montarPermissoes({ contratos: ["visualizar"] }));
-    const r = await gerarOs("ct1", { mes: 3, ano: 2026 });
-    expect(r.status).toBe(403);
-    expect(await prisma.ordemServico.count({})).toBe(0);
-  });
-
-  it("POST .../gerar-os: com a permissão, 410 — a OS do mês vem do plano de manutenção (anotação do dono, 30/11); nada nasce", async () => {
-    for (const p of [montarPermissoes({ ordens: ["criar"] }), montarPermissoes({ contratos: ["editar"] })]) {
-      como(p);
-      const r = await gerarOs("ct1", { mes: 3, ano: 2026 });
-      expect(r.status, JSON.stringify(r.json)).toBe(410);
-      expect(r.json.erro).toMatch(/plano de manutenção/);
-    }
-    expect(await prisma.ordemServico.count({})).toBe(0);
   });
 
   /* ───── reajuste ───── */

@@ -177,7 +177,7 @@ const dia = (v: string) => v.slice(0, 10).split("-").reverse().join("/");
 const mostrar = (k: keyof AlteracaoConta, v: unknown) =>
   v === null || v === undefined || v === "" ? "—" : k === "valor" ? brl(Number(v)) : DATAS.includes(k) ? dia(String(v)) : String(v);
 
-/** Texto do evento "Editada": só o que mudou, no formato "Campo: antes → depois" (observação: só "alterada"). */
+/** Texto do evento "Editada": só o que mudou, no formato "Campo: antes → depois" (descrição e observações: só "alterada(s)"). */
 export function descreverAlteracoes(antes: AlteracaoConta, depois: AlteracaoConta): string {
   const partes: string[] = [];
   for (const k of Object.keys(ROTULO_CAMPO) as (keyof AlteracaoConta)[]) {
@@ -185,7 +185,7 @@ export function descreverAlteracoes(antes: AlteracaoConta, depois: AlteracaoCont
     const a = antes[k] ?? null, d = depois[k] ?? null;
     const igual = k === "valor" ? Number(a) === Number(d) : DATAS.includes(k) ? String(a ?? "").slice(0, 10) === String(d ?? "").slice(0, 10) : (a ?? "") === (d ?? "");
     if (igual) continue;
-    partes.push(k === "observacao" || k === "descricao" ? `${ROTULO_CAMPO[k]} alterada` : `${ROTULO_CAMPO[k]}: ${mostrar(k, a)} → ${mostrar(k, d)}`);
+    partes.push(k === "observacao" ? `${ROTULO_CAMPO[k]} alteradas` : k === "descricao" ? `${ROTULO_CAMPO[k]} alterada` : `${ROTULO_CAMPO[k]}: ${mostrar(k, a)} → ${mostrar(k, d)}`);
   }
   return partes.join("; ");
 }

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { VARIAVEIS_DISPONIVEIS, TEMPLATES_PADRAO, substituirVariaveis, montarEmailHtml, blocoPixDoBoleto } from "@/lib/email-templates";
+import { VARIAVEIS_DISPONIVEIS, TEMPLATES_PADRAO, TEMPLATES_PARA_CARREGAR, substituirVariaveis, montarEmailHtml, blocoPixDoBoleto } from "@/lib/email-templates";
 import { Pencil, ArrowLeft, Check, Eye, Plus } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
@@ -146,7 +146,7 @@ export function EmailTemplatesClient() {
         <>
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <p className="text-sm text-ink-muted flex items-center gap-1" data-total-modelos-email>{templates.length} {templates.length === 1 ? "modelo" : "modelos"} <Dica texto={AJUDA} rotulo="Modelos de e-mail" /></p>
-            {podeEditar && templates.length < TEMPLATES_PADRAO.length && (
+            {podeEditar && TEMPLATES_PARA_CARREGAR.some((p) => !templates.some((t) => t.tipo === p.tipo)) && (
               <Button variant="secondary" onClick={carregarPadroes} data-carregar-padroes><Plus className="w-4 h-4" aria-hidden /> Carregar modelos que faltam</Button>
             )}
           </div>

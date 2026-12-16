@@ -62,11 +62,11 @@ describe("ambiente e token", () => {
     expect(ambienteDisponivel("HOMOLOGACAO")).toBe(true);
     expect(ambienteDisponivel("PRODUCAO")).toBe(false);
     const p = await erroDe(consultarEmpresa("PRODUCAO", "1"));
-    expect([p?.status, p?.message]).toEqual([503, "Produção ainda não está liberada neste servidor (falta PLUGNOTAS_API_TOKEN_PRODUCAO). Use homologação."]);
+    expect([p?.status, p?.message]).toEqual([503, "A emissão em Produção ainda não está liberada: nesta fase as notas saem só em Homologação (testes)."]);
     process.env.PLUGNOTAS_API_TOKEN = "   ";
     expect(ambienteDisponivel("HOMOLOGACAO")).toBe(false);
     const h = await erroDe(consultarEmpresa("HOMOLOGACAO", "1"));
-    expect(h?.message).toBe("A integração com o PlugNotas não está configurada neste servidor (falta PLUGNOTAS_API_TOKEN).");
+    expect(h?.message).toBe("A emissão de NFS-e ainda não está ligada. Fale com o suporte do Frivo.");
     expect(plug.estado.chamadas).toEqual([]);
     process.env.PLUGNOTAS_API_TOKEN = "token-sandbox";
     // PLUGNOTAS_API_URL troca o host (barra final ignorada); aqui aponta para outro host conhecido do falso

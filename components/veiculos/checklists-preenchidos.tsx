@@ -18,7 +18,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItensChecklist } from "@/components/veiculos/itens-checklist";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarDataHora } from "@/lib/utils";
-import { PERMISSAO_CHECKLIST, ROTULO_STATUS_CHECKLIST, primeiroObrigatorioFaltando, type ItemDoModelo, type RespostaDoItem } from "@/lib/veiculos/checklist";
+import { PAGINA_CHECKLISTS, PERMISSAO_CHECKLIST, ROTULO_STATUS_CHECKLIST, primeiroObrigatorioFaltando, type ItemDoModelo, type RespostaDoItem } from "@/lib/veiculos/checklist";
 
 interface Linha {
   id: string; status: string; criadoEm: string; editadoEm: string | null; inativadoEm: string | null; veiculoId: string;
@@ -94,6 +94,15 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
   const setBusca = naUrl ? url.setBusca : setBuscaLocal;
   const [lista, setLista] = useState<Linha[] | null>(null);
   const [erroLista, setErroLista] = useState("");
+  // A busca e "Só com alertas" também vão ao servidor (valem para todos, não só para os carregados);
+  // a lista vem de PAGINA_CHECKLISTS em PAGINA_CHECKLISTS e "Mostrar mais" pede a próxima leva
+  const soAlertas = alertas === "1";
+  const [buscaServidor, setBuscaServidor] = useState(busca.trim());
+  useEffect(() => { const t = setTimeout(() => setBuscaServidor(busca.trim()), 300); return () => clearTimeout(t); }, [busca]);
+  const [limite, setLimite] = useState(PAGINA_CHECKLISTS);
+  const [total, setTotal] = useState<number | null>(null);
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  useEffect(() => { setLimite(PAGINA_CHECKLISTS); }, [aba, buscaServidor, soAlertas]);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [aberto, setAberto] = useState<{ id: string; modo: "ver" | "editar" } | null>(null);
 
@@ -103,16 +112,28 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
       const p = new URLSearchParams();
       if (veiculoId) p.set("veiculoId", veiculoId);
       if (qual === "inativos") p.set("inativos", "1");
+      if (buscaServidor) p.set("busca", buscaServidor);
+      if (soAlertas) p.set("alertas", "1");
+      if (limite !== PAGINA_CHECKLISTS) p.set("limite", String(limite));
       const res = await fetch(`/api/checklists?${p}`, { cache: "no-store" });
-      if (!res.ok) { setErroLista(await erroDa(res, "Não foi possível carregar os checklists.")); setLista([]); return; }
+      if (!res.ok) { setErroLista(await erroDa(res, "Não foi possível carregar os checklists.")); setLista([]); setTotal(null); return; }
       const d = await res.json();
-      setLista(Array.isArray(d) ? d : []);
-    } catch { setErroLista("Sem conexão. Tente de novo."); setLista([]); }
-  }, [veiculoId]);
-  useEffect(() => { setLista(null); void carregar(aba); }, [aba, carregar]);
+      const linhas = Array.isArray(d) ? d : [];
+      setLista(linhas);
+      const t = Number.parseInt(res.headers.get("X-Total-Count") ?? "", 10);
+      setTotal(Number.isFinite(t) ? Math.max(t, linhas.length) : null);
+    } catch { setErroLista("Sem conexão. Tente de novo."); setLista([]); setTotal(null); }
+  }, [veiculoId, buscaServidor, soAlertas, limite]);
+  // "Mostrar mais" mantém a lista na tela enquanto busca a próxima leva; trocar aba, busca ou filtro recomeça
+  const mostrandoMais = useRef(false);
+  useEffect(() => {
+    if (!mostrandoMais.current) setLista(null);
+    void carregar(aba).finally(() => { mostrandoMais.current = false; setCarregandoMais(false); });
+  }, [aba, carregar]);
+  const temMais = lista !== null && total !== null && lista.length < total;
+  const mostrarMais = () => { mostrandoMais.current = true; setCarregandoMais(true); setLimite((l) => l + PAGINA_CHECKLISTS); };
 
   const q = busca.trim().toLowerCase();
-  const soAlertas = alertas === "1";
   const filtrada = useMemo(() => filtrarChecklists(lista ?? [], busca, soAlertas), [lista, busca, soAlertas]);
 
   const nome = (c: Linha) => `o checklist de ${c.veiculo.placa} de ${formatarDataHora(c.criadoEm)}`;
@@ -207,7 +228,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
             </ul>
             <TabelaPro
               tela={veiculoId ? "checklists-do-veiculo" : "checklists-veiculo"} quebra="sm" atributos={{ "data-tabela-checklists": true }}
-              barra={<span data-contagem-checklists>{filtrada.length === 1 ? "1 checklist" : `${filtrada.length} checklists`}</span>}
+              barra={<span data-contagem-checklists>{temMais ? `${filtrada.length} de ${total} checklists` : filtrada.length === 1 ? "1 checklist" : `${filtrada.length} checklists`}</span>}
               colunas={colunas}
               linhas={filtrada.map((c) => ({
                 id: c.id, atributos: { "data-checklist": c.id }, titulos: { veiculo: `${c.veiculo.placa} · ${c.veiculo.modelo}`, modelo: c.template.nome, colaborador: c.colaborador?.nome },
@@ -223,6 +244,11 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
                 },
               }))}
             />
+            {temMais && (
+              <div className="border-t border-surface-border px-4 py-3 text-center">
+                <Button type="button" variant="secondary" size="sm" onClick={mostrarMais} loading={carregandoMais} data-mostrar-mais-checklists>Mostrar mais</Button>
+              </div>
+            )}
           </>
         )}
       </div>

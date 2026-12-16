@@ -124,6 +124,14 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       ],
     },
     {
+      // 16/12: saiu do menu do Financeiro e abre por aqui (a mesma porta de antes: módulo Custo de pessoal e Financeiro › Folha)
+      id: "pessoal", nome: "Pessoal", relatorios: [
+        { id: "custo-pessoal", nome: "Custo de pessoal", href: "/financeiro/custo-pessoal", modo: "pagina",
+          exige: { modulo: "folha", permissao: ["financeiro", "folha"] },
+          descricao: "Salários, encargos e benefícios de cada colaborador no mês, com o custo por hora." },
+      ],
+    },
+    {
       id: "estoque", nome: "Estoque", relatorios: [
         { id: "posicao-estoque", nome: "Posição de estoque", href: "/estoque", modo: "pagina",
           exige: { modulo: "estoque", permissao: ["estoque", "visualizar"] },

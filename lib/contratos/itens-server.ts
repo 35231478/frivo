@@ -41,12 +41,6 @@ export async function itensParaGravar(empresaId: string, e: EntradaItens, servic
   };
 }
 
-/** Os serviços que os itens do contrato já têm (o "manter" da validação) */
-export async function servicosDosItens(db: Db, contratoId: string) {
-  const l = await db.contratoItem.findMany({ where: { contratoId }, select: { servicoId: true } });
-  return l.map((i) => i.servicoId);
-}
-
 /** Troca os itens do contrato pelos da tela (os itens não são referenciados por nada: trocar é seguro) */
 export async function gravarItensDoContrato(db: Db, contratoId: string, itens: readonly ItemContrato[]) {
   await db.contratoItem.deleteMany({ where: { contratoId } });
