@@ -177,15 +177,30 @@ describe.skipIf(!URL_PG)("Leva 3: Configurações — o servidor recusa quem nã
 
   it("modelos de e-mail: 'carregar padrões' só cria os que faltam — o modelo já editado NÃO é sobrescrito", async () => {
     logar(SO_CONFIG);
-    const { TEMPLATES_PADRAO } = await import("@/lib/email-templates");
+    const { TEMPLATES_PARA_CARREGAR } = await import("@/lib/email-templates");
     const r = await chamar("email/templates", "POST", { restaurarPadroes: true });
     expect(r.status).toBe(200);
-    expect((r.json as unknown[]).length).toBe(TEMPLATES_PADRAO.length);
+    expect((r.json as unknown[]).length).toBe(TEMPLATES_PARA_CARREGAR.length);
     expect(await prisma.emailTemplate.findUnique({ where: { id: "et1" }, select: { assunto: true, corpo: true } })).toEqual({ assunto: "Assunto EDITADO pela empresa", corpo: "<p>Corpo próprio</p>" });
     // de novo: não duplica nem mexe
     const antes = await retrato();
     await chamar("email/templates", "POST", { restaurarPadroes: true });
     expect((await retrato()).email_templates).toBe(antes.email_templates);
+  });
+
+  it("CF-03: 'carregar padrões' não cria os modelos que nada envia; o que a empresa já tinha gravado fica", async () => {
+    logar(SO_CONFIG);
+    await prisma.emailTemplate.deleteMany({ where: { empresaId: "e1", tipo: { in: ["COBRANCA_ATRASO", "CONTRATO_ASSINATURA"] } } });
+    expect((await chamar("email/templates", "POST", { restaurarPadroes: true })).status).toBe(200);
+    const tipos = async () => (await prisma.emailTemplate.findMany({ where: { empresaId: "e1" }, select: { tipo: true } })).map((t: { tipo: string }) => t.tipo);
+    expect(await tipos()).not.toContain("COBRANCA_ATRASO");
+    expect(await tipos()).not.toContain("CONTRATO_ASSINATURA");
+    expect(await tipos()).toContain("BOLETO_EMITIDO");
+    // gravado antes (de quando o padrão ainda trazia): carregar de novo não apaga
+    await prisma.emailTemplate.create({ data: { id: "etAtraso", empresaId: "e1", tipo: "COBRANCA_ATRASO", nome: "Cobrança em Atraso", assunto: "Em atraso", corpo: "<p>x</p>" } });
+    await chamar("email/templates", "POST", { restaurarPadroes: true });
+    expect(await prisma.emailTemplate.findUnique({ where: { id: "etAtraso" }, select: { tipo: true } })).toEqual({ tipo: "COBRANCA_ATRASO" });
+    expect(await tipos()).not.toContain("CONTRATO_ASSINATURA");
   });
 
   it("logo da empresa: quem gerencia exclui; quem só vê, não (a logo continua lá)", async () => {
