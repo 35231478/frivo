@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ChevronDown, FileCheck, Loader2, PauseCircle, PenLine, RefreshCw, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, FileCheck, Loader2, PauseCircle, PenLine, PlayCircle, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
@@ -40,13 +40,15 @@ export function PilulaStatusContrato({ status }: { status: string }) {
  * Quem não pode editar vê só a pílula. O PATCH /api/contratos/[id]/status confere as mesmas permissões. Mudou: a
  * página recarrega do servidor (o histórico de status e o que a troca cancelou).
  */
-export function MudarStatusContrato({ contratoId, status: statusInicial, podeMudar, podeCancelar }: {
+export function MudarStatusContrato({ contratoId, status: statusInicial, podeMudar, podeCancelar, atalhoPausar = false }: {
   contratoId: string;
   status: string;
   /** Contratos › editar */
   podeMudar: boolean;
   /** Contratos › excluir (Cancelado tem permissão própria) */
   podeCancelar: boolean;
+  /** Item 5 (como no Field): o atalho Pausar no ativo e Retomar no suspenso (a mesma confirmação, com o motivo) */
+  atalhoPausar?: boolean;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState(statusInicial);
@@ -128,6 +130,18 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
         <button type="button" onClick={() => abrirConfirmacao("ATIVO")} data-assinado-ativar
           className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border border-success-600/30 text-success-600 hover:bg-success-50">
           <CheckCircle2 className="w-3 h-3" aria-hidden /> Assinado: ativar
+        </button>
+      )}
+      {atalhoPausar && status === "ATIVO" && (
+        <button type="button" onClick={() => abrirConfirmacao("SUSPENSO")} data-pausar-contrato title="Suspender o contrato temporariamente"
+          className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border border-atencao/30 text-atencao-texto hover:bg-atencao-claro">
+          <PauseCircle className="w-3 h-3" aria-hidden /> Pausar
+        </button>
+      )}
+      {atalhoPausar && status === "SUSPENSO" && (
+        <button type="button" onClick={() => abrirConfirmacao("ATIVO")} data-retomar-contrato title="Voltar o contrato para Ativo"
+          className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border border-success-600/30 text-success-600 hover:bg-success-50">
+          <PlayCircle className="w-3 h-3" aria-hidden /> Retomar
         </button>
       )}
 

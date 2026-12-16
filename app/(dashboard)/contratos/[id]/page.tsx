@@ -9,6 +9,8 @@ import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server
 import { textoEndereco } from "@/lib/contratos/local-padrao";
 import { veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { cobrancasDoContrato } from "@/lib/financeiro/conta-receber-server";
+import { osDoContrato } from "@/lib/contratos/acompanhamento-server";
+import { filtroOrdens } from "@/lib/escopo/proprios";
 import { configArt } from "@/lib/arts/art-server";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, situacaoDoTermino, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
@@ -65,7 +67,9 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const veEquipamentos = p("equipamentos", "visualizar");
   const veFinanceiro = veFinanceiroDoCliente((m, a) => p(m, a));
   const unidadeIds = contrato.unidades.map((x) => x.unidadeId);
-  const [jornada, planos, cobrancas, cfgArt, contagens, equipamentos] = await Promise.all([
+  // Item 5: as OS do contrato (Acompanhamento e OS do contrato) só para quem vê OS, com o "Ver só os próprios" dele
+  const veOs = p("ordens", "visualizar");
+  const [jornada, planos, cobrancas, cfgArt, contagens, equipamentos, os] = await Promise.all([
     jornadaDaEmpresa(prisma, empresaId),
     planosDoContrato(u, contrato),
     veFinanceiro ? cobrancasDoContrato(empresaId, contrato.id) : Promise.resolve(null),
@@ -80,6 +84,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
           orderBy: [{ setor: "asc" }, { localizacao: "asc" }, { nome: "asc" }],
         })
       : Promise.resolve([]),
+    veOs ? osDoContrato(empresaId, contrato.id, filtroOrdens(u)) : Promise.resolve(null),
   ]);
 
   const total = new Map(contagens.map((g) => [g.unidadeId, g._count._all]));
@@ -134,6 +139,9 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null}
       diasAviso={diasAviso} renovacao={renovacao}
+      os={os}
+      cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
+      duplicarHref={p("contratos", "criar") ? `/contratos/novo?duplicar=${contrato.id}` : null}
     />
   );
 }

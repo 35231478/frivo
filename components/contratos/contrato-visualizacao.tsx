@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
-  BellRing, Building2, CalendarClock, CalendarDays, ChevronLeft, ClipboardList, DollarSign, FileSignature, FileText, HardHat,
-  History, MapPin, Paperclip, Pencil, Receipt, StickyNote, Thermometer, Timer, TrendingUp,
+  Activity, BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ClipboardList, Copy, DollarSign, FileSignature,
+  FileText, HardHat, History, MapPin, Paperclip, Pencil, Receipt, StickyNote, Thermometer, Timer, TrendingUp, Wrench,
 } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
 import { AbrirArt } from "@/components/arts/abrir-art";
@@ -13,6 +13,9 @@ import { ContratoDocumentos } from "@/components/forms/contrato-documentos";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { AbasVisualizacao, type AbaVisualizacao } from "@/components/contratos/abas-visualizacao";
 import { MudarStatusContrato, type HistoricoStatusItem } from "@/components/contratos/status-contrato";
+import { PainelAcompanhamento, PainelCronograma, PainelOsDoContrato, type PlanoDoCronograma } from "@/components/contratos/acompanhamento-contrato";
+import { progressoDaVigencia } from "@/lib/contratos/termino";
+import { LIMITE_OS_CONTRATO, type OsDoContrato } from "@/lib/contratos/acompanhamento-server";
 import { HistoricoReajustes, HistoricoStatusContrato, ProximoReajuste, type ReajusteItem } from "@/components/contratos/historico-contrato";
 import {
   LABELS_AJUSTE_FIM_SEMANA, LABELS_INDICE_REAJUSTE, LABELS_MES, LABELS_PERIODICIDADE, LABELS_PRIORIDADE, LABELS_TIPO_CONTRATO,
@@ -20,7 +23,7 @@ import {
 } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { ultimoReajuste, type ResumoAno } from "@/lib/contratos/parcela";
-import { chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { ROTULO_MODO, ROTULO_SEM_MODO, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
@@ -100,6 +103,12 @@ export interface ContratoVisualizacaoProps {
   diasAviso: number;
   /** O Renovar (botão e faixa): null = a pessoa não edita contratos ou o contrato não se renova */
   renovacao: DadosRenovacao | null;
+  /** Item 5: as OS do contrato (Acompanhamento e OS do contrato). null = a pessoa não vê OS */
+  os: OsDoContrato | null;
+  /** Item 5: os planos ligados, para o cronograma só leitura. null = sem PMOC para a pessoa ou a empresa */
+  cronogramas: PlanoDoCronograma[] | null;
+  /** Item 5: o Duplicar (o Novo contrato preenchido com este). null = a pessoa não cria contratos */
+  duplicarHref: string | null;
 }
 
 /**
@@ -115,8 +124,16 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
   const passo = passoCobranca(c.periodicidade);
   const vig = vigencia(c, p.diasAviso);
 
+  const progresso = progressoDaVigencia(chaveDiaCivil(c.dataInicio), c.dataFim ? chaveDiaCivil(c.dataFim) : null, chaveDiaCivil(hojeDiaCivil()));
+  const os = p.os;
   const abas: AbaVisualizacao[] = [
     { id: "contrato", label: "Contrato", icone: <FileText className="w-4 h-4" aria-hidden />, conteudo: <PainelContrato {...p} /> },
+    ...(os ? [
+      { id: "acompanhamento", label: "Acompanhamento", icone: <Activity className="w-4 h-4" aria-hidden />,
+        conteudo: <PainelAcompanhamento progresso={progresso} numeros={os} temPlano={!!p.cronogramas?.length} /> },
+      { id: "os", label: "OS do contrato", icone: <Wrench className="w-4 h-4" aria-hidden />, badge: os.previstas.total + os.ocorrencias.total,
+        conteudo: <PainelOsDoContrato previstas={os.listas.previstas} ocorrencias={os.listas.ocorrencias} limite={LIMITE_OS_CONTRATO} /> },
+    ] : []),
     { id: "escopo", label: "Escopo e locais", icone: <ClipboardList className="w-4 h-4" aria-hidden />, badge: p.locais.length, conteudo: <PainelEscopo {...p} /> },
     { id: "faturamento", label: "Faturamento", icone: <DollarSign className="w-4 h-4" aria-hidden />, conteudo: <PainelFaturamento {...p} /> },
     ...(p.planos ? [{ id: "planos", label: "Planos de manutenção", icone: <CalendarClock className="w-4 h-4" aria-hidden />, conteudo: (
@@ -124,6 +141,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
         {p.planos}
       </FormSection>
     ) }] : []),
+    ...(p.cronogramas ? [{ id: "cronograma", label: "Cronograma", icone: <CalendarRange className="w-4 h-4" aria-hidden />, conteudo: <PainelCronograma planos={p.cronogramas} /> }] : []),
     { id: "rt", label: "RT, ART e documentos", icone: <HardHat className="w-4 h-4" aria-hidden />, badge: c.anexos.length, conteudo: <PainelRt {...p} /> },
     { id: "historico", label: "Histórico", icone: <History className="w-4 h-4" aria-hidden />, conteudo: <PainelHistorico {...p} /> },
   ];
@@ -146,7 +164,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
                   {c.valorMensal != null && <> · <span className="tabular-nums" data-valor-contrato>{formatarMoeda(c.valorMensal)}</span>{passo > 1 ? ` ${textoFrequencia(passo)}` : "/mês"}</>}
                 </p>
                 <div className="flex items-center gap-1.5 flex-wrap mt-2" data-sinais-contrato>
-                  <MudarStatusContrato contratoId={c.id} status={c.status} podeMudar={p.podeEditar} podeCancelar={p.podeCancelar} />
+                  <MudarStatusContrato contratoId={c.id} status={c.status} podeMudar={p.podeEditar} podeCancelar={p.podeCancelar} atalhoPausar />
                   <StatusPill tom={vig.tom} data-vigencia-contrato="">{vig.texto}</StatusPill>
                   {p.vendedor}
                 </div>
@@ -156,6 +174,11 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
               {/* O contrato vai junto do envio só quando está ativo: é dos ativos que a tela de envio tira "quem atende" */}
               <AtalhoDocumentacao clienteId={c.cliente.id} contratoId={c.status === "ATIVO" ? c.id : null} />
               {p.renovacao && <RenovarContrato dados={p.renovacao} variante="botao" />}
+              {p.duplicarHref && (
+                <Link href={p.duplicarHref} data-duplicar-contrato className="btn-secondary min-h-[44px]" title="Novo contrato com os dados e os itens deste">
+                  <Copy className="w-4 h-4" aria-hidden /> Duplicar
+                </Link>
+              )}
               {p.podeEditar && (
                 <Link href={`/contratos/${c.id}/editar`} data-editar-contrato className="btn-secondary min-h-[44px]">
                   <Pencil className="w-4 h-4" aria-hidden /> Editar
