@@ -69,6 +69,7 @@ const ROTAS = {
   conferir: "api/publico/admissao/[token]/codigo/conferir",
   docs: "api/publico/admissao/[token]/documentos", doc: "api/publico/admissao/[token]/documentos/[documentoId]",
   concluir: "api/publico/admissao/[token]/concluir", assinar: "api/publico/admissao/[token]/assinar",
+  colaborador: "api/tecnicos/[id]", massa: "api/acoes-massa",
 } as const;
 
 async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; token?: string; documentoId?: string; corpo?: unknown; query?: string; ip?: string } = {}) {
@@ -317,6 +318,19 @@ describe.skipIf(!URL_PG)("Admissão digital (PostgreSQL real)", () => {
     expect(adm.json).toMatchObject({ situacao: "ADMITIDO" });
     expect(await colaborador(a.colaborador.id)).toMatchObject({ ativo: true, statusColaborador: "ATIVO" });
     expect((await colaborador(a.colaborador.id)).dataAdmissao?.toISOString()).toBe(AGORA.toISOString());
+  });
+
+  it("EQ-02: Reativar (botão e em massa) não ativa quem tem admissão aberta; manda concluir pela Admissão", async () => {
+    const a = await convidar();
+    const msg = "Tem admissão digital aberta (Convidado): conclua ou cancele pela Admissão.";
+    expect(await erro(chamar("colaborador", "PATCH", { id: a.colaborador.id, corpo: { ativo: true } }))).toBe(`409 ${msg}`);
+    const m = await chamar("massa", "POST", { corpo: { entidade: "colaboradores", acao: "reativar", ids: [a.colaborador.id] } });
+    expect(m.json.resultados).toMatchObject([{ id: a.colaborador.id, ok: false, codigo: "bloqueado", motivo: msg }]);
+    expect(await colaborador(a.colaborador.id)).toMatchObject({ ativo: false, statusColaborador: "INATIVO" });
+    // cancelada a admissão, reativar volta a valer
+    await chamar("cancelar", "POST", { id: a.id, corpo: { motivo: "Contratado por fora do link" } });
+    expect((await chamar("colaborador", "PATCH", { id: a.colaborador.id, corpo: { ativo: true } })).status).toBe(200);
+    expect(await colaborador(a.colaborador.id)).toMatchObject({ ativo: true, statusColaborador: "ATIVO" });
   });
 
   it("a lista e o progresso mostram onde parou e o que falta", async () => {

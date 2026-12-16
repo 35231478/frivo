@@ -114,6 +114,18 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
+  // "Tornar principal" (como nos locais): o servidor tira o principal anterior na mesma transação
+  async function marcarPrincipal(id: string) {
+    setErro("");
+    try {
+      const res = await fetch(`/api/clientes/${clienteId}/contatos/${id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ _marcarPrincipal: true }),
+      });
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este contato o principal."); return; }
+      setContatos((prev) => prev.map((c) => ({ ...c, principal: c.id === id })));
+    } catch { setErro("Erro de conexão."); }
+  }
+
   // Inativar e reativar pelo botão padrão dos cadastros (InativarRegistro): o mesmo texto e o impacto
   // (GET …/contatos/[id]/impacto: acesso ao portal e contato principal).
   function inativado(c: Contato) {
@@ -197,6 +209,11 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
                 </div>
                 <div className="flex items-center gap-2 pt-1 flex-wrap">
                   <Button type="button" variant="secondary" onClick={() => abrirEditar(c)} className="text-xs h-7 px-2.5"><Pencil className="w-3 h-3" /> Editar</Button>
+                  {!c.principal && (
+                    <Button type="button" variant="secondary" onClick={() => marcarPrincipal(c.id)} className="text-xs h-7 px-2.5" data-tornar-principal={c.id}>
+                      <Star className="w-3 h-3" /> Tornar principal
+                    </Button>
+                  )}
                   <InativarRegistro url={`/api/clientes/${clienteId}/contatos/${c.id}`} modulo="clientes" acaoInativar="editar" acaoReativar="editar"
                     ativo nome={c.nome} entidade="contato" variante="botao" comMotivo={false}
                     className="text-xs h-7 px-2.5 py-0 gap-1 border-transparent bg-transparent [&_svg]:w-3 [&_svg]:h-3"

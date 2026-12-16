@@ -46,11 +46,11 @@ describe("contato: só avisos", () => {
   it("acesso ao portal e contato principal", () => {
     expect(avisosInativarContato({ principal: true, temAcessoPortal: true })).toEqual([
       "Tem acesso ao Portal do Cliente: o acesso fica bloqueado enquanto estiver inativo.",
-      "É o contato principal: escolha outro contato principal depois.",
+      "É o contato principal: use \"Tornar principal\" em outro contato.",
     ]);
     expect(avisosInativarContato({ principal: false, temAcessoPortal: false })).toEqual([]);
     expect(avisosInativarContato({ principal: false, temAcessoPortal: true })).toHaveLength(1);
-    expect(avisosInativarContato({ principal: true, temAcessoPortal: false })).toEqual(["É o contato principal: escolha outro contato principal depois."]);
+    expect(avisosInativarContato({ principal: true, temAcessoPortal: false })).toEqual(["É o contato principal: use \"Tornar principal\" em outro contato."]);
   });
 
   it("endereço e contato agora reativam pela tela: o texto padrão promete a reativação", () => {

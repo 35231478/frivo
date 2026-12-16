@@ -94,6 +94,16 @@ describe("o cartão na OS", () => {
     expect(document.body.textContent).not.toContain("—");
   });
 
+  it("na coluna estreita da OS os botões vêm numa linha própria, abaixo do texto (lado a lado, o texto era espremido)", async () => {
+    await cartao({ pendencia: { ...PENDENCIA, estado: "VENCIDA" }, orcamentos: [] });
+    const acoes = $("[data-acoes-pendencia]")!;
+    const texto = $("[data-pendencia-titulo]")!.parentElement!;
+    // as ações são irmãs da linha do texto (filhas do cartão), nunca dentro da mesma linha flex do texto
+    expect(acoes.parentElement).toBe($("[data-pendencia-orcamento]"));
+    expect(texto.parentElement!.contains(acoes)).toBe(false);
+    expect(texto.parentElement!.className).not.toContain("flex-wrap");
+  });
+
   it("vencida: o título e o prazo em vermelho; sem a permissão, nenhuma ação", async () => {
     await cartao({ pendencia: { ...PENDENCIA, estado: "VENCIDA" }, orcamentos: [] }, false);
     expect($("[data-pendencia-orcamento]")?.dataset.pendenciaOrcamento).toBe("VENCIDA");
