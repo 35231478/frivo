@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { auth } from "@/lib/auth";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -18,7 +17,7 @@ import { semDecimal } from "@/lib/decimal";
 
 export const metadata: Metadata = { title: "Pedidos de compra" };
 
-const AJUDA = "Todo pedido de compra da empresa: os que nascem na OS, no orçamento e os avulsos (reposição de estoque). O ciclo vai de Solicitado a Concluído e cada mudança guarda quem fez e quando. Quando a NF-e do fornecedor chegar, importe em Estoque › Notas de compra e ligue a nota a este pedido: os itens viram entrada no estoque e a nota vira conta a pagar.";
+const AJUDA = "Os pedidos de compra da OS, do orçamento e os avulsos, de Solicitado a Concluído. Quando a NF de compra chegar, importe em Estoque › Notas de compra e ligue a nota ao pedido.";
 
 /** Status legado aparece como o equivalente do ciclo novo (o SQL migra; isto é só garantia) */
 const statusTela = (s: string): StatusPedido => (s === "COMPRADO" ? "COTANDO" : s === "ENTREGUE" ? "CONCLUIDO" : s) as StatusPedido;
@@ -108,7 +107,7 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
                   { id: "fornecedor", titulo: "Fornecedor", largura: 180, classe: "truncate" },
                   { id: "comprador", titulo: "Comprador", largura: 150, oculta: true, classe: "truncate" },
                   { id: "prazo", titulo: "Prazo", largura: 100 },
-                  { id: "status", titulo: "Status", largura: 170 },
+                  { id: "status", titulo: "Situação", largura: 170 },
                 ]}
                 linhas={linhas.map((p) => ({
                   id: p.id,

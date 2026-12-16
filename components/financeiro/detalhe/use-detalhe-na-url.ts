@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MARCA_DETALHE, PARAM_DETALHE, PARAM_PAINEL, detalheDoEndereco, ehPainel, enderecoComDetalhe, type PainelEmpilhado,
 } from "@/lib/financeiro/detalhe-lancamento";
+import { marcarVoltando } from "@/components/financeiro/detalhe/depois-do-voltar";
 
 /** Marca no history.state da entrada que o painel de cima (Informar, Editar) empilhou */
 const MARCA_PAINEL = "frivoPainel";
@@ -83,7 +84,7 @@ export function useDetalheNaUrl({ inicial, aceitar, param = PARAM_DETALHE }: {
     const nossa = empilhou.current || !!(h.state as Record<string, unknown> | null)?.[MARCA_DETALHE];
     empilhou.current = false; empilhouPainel.current = false;
     try {
-      if (nossa) h.back();
+      if (nossa) { marcarVoltando(); h.back(); }
       else h.replaceState({}, "", enderecoComDetalhe(enderecoComDetalhe(window.location.href, null, param), null, PARAM_PAINEL));
     } catch { /* sem histórico */ }
   }, [param]);
@@ -125,7 +126,7 @@ export function useDetalheNaUrl({ inicial, aceitar, param = PARAM_DETALHE }: {
     const nossa = empilhouPainel.current || !!(h.state as Record<string, unknown> | null)?.[MARCA_PAINEL];
     empilhouPainel.current = false;
     try {
-      if (nossa) h.back();
+      if (nossa) { marcarVoltando(); h.back(); }
       else h.replaceState({ [MARCA_DETALHE]: marcaDetalhe() }, "", enderecoComDetalhe(window.location.href, null, PARAM_PAINEL));
     } catch { /* sem histórico */ }
   }, []);

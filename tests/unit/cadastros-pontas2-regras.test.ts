@@ -21,9 +21,9 @@ const sp = (xs: string[]) => xs.map((x) => x.replace(/\u00a0/g, " "));
 
 describe("endereço: o que bloqueia e o que só avisa", () => {
   it("principal bloqueia antes de tudo; equipamentos ativos bloqueiam; sem nada, libera", () => {
-    expect(bloqueioInativarEndereco({ principal: true, equipamentosAtivos: 3 })).toBe("Endereço principal não pode ser inativado: marque outro endereço como principal antes.");
-    expect(bloqueioInativarEndereco({ principal: false, equipamentosAtivos: 1 })).toBe("Tem 1 equipamento ativo neste endereço: mova ou inative os equipamentos antes.");
-    expect(bloqueioInativarEndereco({ principal: false, equipamentosAtivos: 2 })).toBe("Tem 2 equipamentos ativos neste endereço: mova ou inative os equipamentos antes.");
+    expect(bloqueioInativarEndereco({ principal: true, equipamentosAtivos: 3 })).toBe("O local principal não pode ser inativado: marque outro local como principal antes.");
+    expect(bloqueioInativarEndereco({ principal: false, equipamentosAtivos: 1 })).toBe("Tem 1 equipamento ativo neste local: mova ou inative os equipamentos antes.");
+    expect(bloqueioInativarEndereco({ principal: false, equipamentosAtivos: 2 })).toBe("Tem 2 equipamentos ativos neste local: mova ou inative os equipamentos antes.");
     expect(bloqueioInativarEndereco({ principal: false, equipamentosAtivos: 0 })).toBeNull();
   });
 
@@ -46,11 +46,11 @@ describe("contato: só avisos", () => {
   it("acesso ao portal e contato principal", () => {
     expect(avisosInativarContato({ principal: true, temAcessoPortal: true })).toEqual([
       "Tem acesso ao Portal do Cliente: o acesso fica bloqueado enquanto estiver inativo.",
-      "É o contato principal: escolha outro contato principal depois.",
+      "É o contato principal: use \"Tornar principal\" em outro contato.",
     ]);
     expect(avisosInativarContato({ principal: false, temAcessoPortal: false })).toEqual([]);
     expect(avisosInativarContato({ principal: false, temAcessoPortal: true })).toHaveLength(1);
-    expect(avisosInativarContato({ principal: true, temAcessoPortal: false })).toEqual(["É o contato principal: escolha outro contato principal depois."]);
+    expect(avisosInativarContato({ principal: true, temAcessoPortal: false })).toEqual(["É o contato principal: use \"Tornar principal\" em outro contato."]);
   });
 
   it("endereço e contato agora reativam pela tela: o texto padrão promete a reativação", () => {

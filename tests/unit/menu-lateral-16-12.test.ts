@@ -26,13 +26,12 @@ describe("menu lateral de 16/12: Operacional", () => {
     expect(grupos("operacional")).toEqual([
       [null, ["Painel"]],
       [null, ["Pendências"]],
-      [null, ["Pendências técnicas"]],
       [null, ["Atendimento"]],
       [null, ["Conversas"]],
       [null, ["Clientes"]],
       ["Operações", ["Ordens de serviço", "Atividades", "Agenda", "Linha do tempo", "Mapa", "Obras"]],
       ["Equipamentos", ["Equipamentos", "PMOC", "ARTs", "QR Codes"]],
-      ["Estoque", ["Saldos e extrato", "Notas de compra", "A separar", "A devolver", "Contagens", "Pedidos de compra"]],
+      ["Estoque", ["Saldos e extrato", "Notas de compra", "Separar e devolver", "Contagens", "Pedidos de compra"]],
       ["Comercial", ["Orçamentos", "Contratos", "Reajustes", "Leads do site", "Licitações"]],
       ["Equipes", ["Colaboradores", "Admissões", "Documentação da equipe", "Desempenho"]],
       ["Frota", ["Veículos"]],
@@ -67,7 +66,7 @@ describe("menu lateral de 16/12: Operacional", () => {
       "/compras/pedidos", "/orcamentos", "/contratos", "/contratos/reajustes", "/leads-site", "/documentos-empresa", "/licitacoes",
       "/colaboradores", "/perfis-acesso", "/admissoes", "/documentacao-equipe", "/desempenho", "/veiculos", "/configuracoes/checklists-veiculo",
     ];
-    const noMenu = new Set(VISTAS.operacional.flatMap((s) => s.entries.flatMap((e) => itensDe(e).map((i) => i.href))));
+    const noMenu = new Set(VISTAS.operacional.flatMap((s) => s.entries.flatMap((e) => itensDe(e).flatMap((i) => [i.href, ...(i.abas ?? []).map((a) => a.href)]))));
     for (const h of ANTES) expect(noMenu.has(h) || ROTAS_PAGINA_CONFIG.includes(h), h).toBe(true);
   });
 });

@@ -94,8 +94,8 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
   it("endereço: impacto bloqueia principal e equipamento ativo; avisa contrato, PMOC e OS daquele local; outra empresa, 404", async () => {
     como();
     const imp = (id: string) => rota("api/unidades/[id]/impacto", "GET", undefined, { id });
-    expect((await imp("uPrinc")).json.bloqueio).toBe("Endereço principal não pode ser inativado: marque outro endereço como principal antes.");
-    expect((await imp("uComEquip")).json.bloqueio).toBe("Tem 1 equipamento ativo neste endereço: mova ou inative os equipamentos antes.");
+    expect((await imp("uPrinc")).json.bloqueio).toBe("O local principal não pode ser inativado: marque outro local como principal antes.");
+    expect((await imp("uComEquip")).json.bloqueio).toBe("Tem 1 equipamento ativo neste local: mova ou inative os equipamentos antes.");
     // contrato CANCELADO, OS concluída e equipamento inativo não contam
     expect(await imp("uLoja")).toEqual({ status: 200, json: { bloqueio: null, avisos: [
       "Está em 1 contrato ativo (CT-L5-001): continua atendendo este local até ser alterado.",
@@ -112,7 +112,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
   it("endereço: o DELETE usa o mesmo bloqueio; inativa com aviso; reativa pelo PATCH { ativo: true }", async () => {
     como();
     const del = (id: string) => rota("api/unidades/[id]", "DELETE", { motivo: "" }, { id });
-    expect(await del("uPrinc")).toEqual({ status: 409, json: { erro: "Endereço principal não pode ser inativado: marque outro endereço como principal antes." } });
+    expect(await del("uPrinc")).toEqual({ status: 409, json: { erro: "O local principal não pode ser inativado: marque outro local como principal antes." } });
     expect((await del("uComEquip")).status).toBe(409);
     expect(await del("uLoja")).toEqual({ status: 200, json: { ok: true } });
     expect((await prisma.unidade.findUnique({ where: { id: "uLoja" } })).ativo).toBe(false);
@@ -133,7 +133,7 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
     como();
     expect(await rota("api/clientes/[id]/contatos/[contatoId]/impacto", "GET", undefined, { id: "c1", contatoId: "ctoPortal" })).toEqual({ status: 200, json: { bloqueio: null, avisos: [
       "Tem acesso ao Portal do Cliente: o acesso fica bloqueado enquanto estiver inativo.",
-      "É o contato principal: escolha outro contato principal depois.",
+      "É o contato principal: use \"Tornar principal\" em outro contato.",
     ] } });
     expect((await rota("api/clientes/[id]/contatos/[contatoId]/impacto", "GET", undefined, { id: "cE2", contatoId: "ctoE2" })).status).toBe(404);
     // o contato de outro cliente pela URL de c1 também não aparece
@@ -145,6 +145,31 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro, leva 5 (PostgreSQL real)", 
     const re = await rota("api/clientes/[id]/contatos/[contatoId]", "PATCH", { ativo: true }, { id: "c1", contatoId: "ctoInativo" });
     expect([re.status, re.json.ativo, re.json.nome, "senha" in re.json]).toEqual([200, true, "Paulo", false]);
     expect((await rota("api/clientes/[id]/contatos/[contatoId]", "PATCH", { ativo: true }, { id: "cE2", contatoId: "ctoE2" })).status).toBe(404);
+  });
+
+  it("contato: Tornar principal tira o principal anterior do mesmo cliente (só dele); inativo e outra empresa, não", async () => {
+    como();
+    await prisma.contatoCliente.createMany({ data: [
+      { id: "ctoNovoPrinc", empresaId: "e1", clienteId: "c1", nome: "Rita" },
+      { id: "ctoInativo2", empresaId: "e1", clienteId: "c1", nome: "Joel", ativo: false },
+      { id: "ctoE2Princ", empresaId: "e2", clienteId: "cE2", nome: "Principal da outra", principal: true },
+    ] });
+    const marcar = (id: string, contatoId: string) => rota("api/clientes/[id]/contatos/[contatoId]", "PUT", { _marcarPrincipal: true }, { id, contatoId });
+    const r = await marcar("c1", "ctoNovoPrinc");
+    expect([r.status, r.json.principal, "senha" in r.json]).toEqual([200, true, false]);
+    const principais = async (clienteId: string) =>
+      (await prisma.contatoCliente.findMany({ where: { clienteId, principal: true }, select: { id: true } })).map((c: { id: string }) => c.id);
+    expect(await principais("c1")).toEqual(["ctoNovoPrinc"]);
+    // o principal de outro cliente (mesma empresa ou outra) continua
+    expect(await principais("c2")).toEqual(["ctoHotel"]);
+    expect(await principais("cE2")).toEqual(["ctoE2Princ"]);
+    // inativo: recusa e nada muda
+    expect((await marcar("c1", "ctoInativo2")).status).toBe(409);
+    expect(await principais("c1")).toEqual(["ctoNovoPrinc"]);
+    // outra empresa: 404 pela URL dela e pela de c1
+    expect((await marcar("cE2", "ctoE2")).status).toBe(404);
+    expect((await marcar("c1", "ctoE2")).status).toBe(404);
+    expect(await principais("cE2")).toEqual(["ctoE2Princ"]);
   });
 
   /* ───────── Contrato ───────── */

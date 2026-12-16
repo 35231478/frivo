@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Calculator, ChevronDown, ChevronLeft, ClipboardPlus, FileSignature, Pencil, Plus, Send, Upload, X } from "lucide-react";
+import { Calculator, ChevronDown, ChevronLeft, ClipboardPlus, FileSignature, Pencil, Plus, Printer, Send, Star, X } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -11,6 +11,9 @@ import type { ItemNovo, SinalCliente } from "@/lib/clientes/cabecalho";
 const ICONE_NOVO: Record<ItemNovo["id"], React.ComponentType<{ className?: string }>> = {
   os: ClipboardPlus, orcamento: Calculator, contrato: FileSignature, documentacao: Send,
 };
+
+// O selo da satisfação: o mesmo ícone Star da lista de clientes (components/clientes/satisfacao-cliente.tsx)
+const IconeEstrela = () => <Star className="w-3.5 h-3.5 text-atencao-texto fill-atencao" aria-hidden data-icone-estrela />;
 
 /**
  * Leva H — o cabeçalho da ficha do cliente: voltar, nome, a linha de identificação e só os sinais que importam
@@ -30,7 +33,7 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
   acoes?: React.ReactNode;
   /** Como no Field: "Atualizado dd/mm/aaaa hh:mm" ao lado do nome (a última gravação do cadastro) */
   atualizadoEm?: Date | string | null;
-  /** Como no Field: "Exportar" (a ficha do cliente para salvar em PDF ou imprimir) */
+  /** "Imprimir" (a ficha do cliente para imprimir ou salvar em PDF; "Exportar" na lista baixa xlsx) */
   exportar?: boolean;
 }) {
   const sub = (subtitulo ?? []).filter(Boolean);
@@ -56,10 +59,10 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
               <div className="flex items-center gap-1.5 flex-wrap mt-2" data-sinais-cliente>
                 {sinais.map((s) => s.href ? (
                   <Link key={s.id} href={s.href} data-sinal={s.id} title={s.titulo} className="hover:brightness-95">
-                    <StatusPill tom={s.tom} className="font-semibold">{s.rotulo}</StatusPill>
+                    <StatusPill tom={s.tom} className="font-semibold">{s.icone === "estrela" && <IconeEstrela />}{s.rotulo}</StatusPill>
                   </Link>
                 ) : (
-                  <span key={s.id} title={s.titulo}><StatusPill tom={s.tom} data-sinal={s.id}>{s.rotulo}</StatusPill></span>
+                  <span key={s.id} title={s.titulo}><StatusPill tom={s.tom} data-sinal={s.id}>{s.icone === "estrela" && <IconeEstrela />}{s.rotulo}</StatusPill></span>
                 ))}
               </div>
             )}
@@ -82,8 +85,8 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
             </Link>
           )}
           {exportar && (
-            <button type="button" onClick={() => window.print()} className="btn-secondary min-h-[44px] print:hidden" data-exportar-cliente title="Exportar a ficha do cliente (salvar em PDF ou imprimir)">
-              <Upload className="w-4 h-4" aria-hidden /> Exportar
+            <button type="button" onClick={() => window.print()} className="btn-secondary min-h-[44px] print:hidden" data-exportar-cliente title="Imprimir a ficha do cliente (ou salvar em PDF)">
+              <Printer className="w-4 h-4" aria-hidden /> Imprimir
             </button>
           )}
           {inativar}

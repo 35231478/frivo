@@ -20,6 +20,7 @@ const est = vi.hoisted(() => ({
   pedido: null as any,
   nota: null as any,
   equipe: null as any,
+  vinculos: [] as any[],
   chamadas: [] as { tabela: string; args: any }[],
 }));
 
@@ -52,7 +53,7 @@ vi.mock("@/lib/compras/pedido-server", () => ({
   pedidoParaTela: (p: any) => p,
   registrarEventoPedido: async () => {},
 }));
-vi.mock("@/lib/compras/conciliacao-server", () => ({ marcarNfVista: async () => {}, sugestoesDaNota: async () => null, vinculosDaNota: async () => [] }));
+vi.mock("@/lib/compras/conciliacao-server", () => ({ marcarNfVista: async () => {}, sugestoesDaNota: async () => null, vinculosDaNota: async () => est.vinculos }));
 vi.mock("@/lib/compras/notas", () => ({ carregarNota: async () => est.nota, ErroNota: class extends Error {}, parcelasDoRascunho: () => null }));
 vi.mock("@/lib/estoque/custo", () => ({ custosMedios: async () => new Map() }));
 vi.mock("@/lib/projetos/materiais-server", () => ({ obraDosItensDaNota: async () => [], obrasParaLigar: async () => [] }));
@@ -159,6 +160,18 @@ describe("E11: nota lançada com o Financeiro desligado", () => {
     expect(html).toMatch(/Contas a pagar · R\$\s0,00/);
     expect(html).toContain("data-contas-da-nota");
     expect(html.match(/data-pedido-da-conta/g)).toHaveLength(1);
+  });
+  it("ES-13: o pedido já vinculado item a item (cartão Pedido de compra) não se repete no cartão de contas", async () => {
+    est.modulos = { financeiro: true };
+    est.vinculos = [{ pedidoId: "pc1", numero: "PCI-2026-0001", status: "CONCLUIDO", automatico: false, itens: [] }];
+    try {
+      const html = await abrir();
+      expect(html).toContain("data-contas-da-nota");
+      expect(html).not.toContain("data-pedido-da-conta");
+      // vinculado a OUTRO pedido: o da nota (o escolhido que não casou) continua com a linha
+      est.vinculos = [{ pedidoId: "pc9", numero: "PCI-2026-0009", status: "PARCIAL", automatico: true, itens: [] }];
+      expect((await abrir()).match(/data-pedido-da-conta/g)).toHaveLength(1);
+    } finally { est.vinculos = []; }
   });
 });
 

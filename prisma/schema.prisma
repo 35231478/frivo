@@ -596,6 +596,7 @@ model Empresa {
 
   configuracao    Configuracao?
   integracaoInter IntegracaoInter?
+  integracoesBancarias IntegracaoBancaria[]
   emailConfig     EmailConfig?
 
   notasFiscais NotaFiscal[]
@@ -1101,6 +1102,42 @@ model IntegracaoInter {
   contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
 
   @@map("integracoes_inter")
+}
+
+/// Integrações bancárias de cobrança dos bancos além do Inter (docs/boletos): uma por empresa e banco (ITAU, …).
+/// O Inter continua em integracoes_inter. Segredos, certificado e chave cifrados (lib/crypto); nunca voltam à tela.
+model IntegracaoBancaria {
+  id                  String    @id @default(cuid())
+  empresaId           String    @map("empresa_id")
+  /// lib/bancos/registro: ITAU, …
+  banco               String    @db.VarChar(20)
+  ativo               Boolean   @default(false)
+  /// SANDBOX ou PRODUCAO
+  ambiente            String    @default("SANDBOX") @db.VarChar(10)
+  clientId            String?   @map("client_id")
+  clientSecret        String?   @map("client_secret") @db.Text // criptografado
+  certificado         String?   @db.Text // PEM criptografado
+  chavePrivada        String?   @map("chave_privada") @db.Text // PEM criptografado
+  /// O beneficiário no banco: agência, conta com dígito e carteira de cobrança
+  agencia             String?   @db.VarChar(10)
+  conta               String?   @db.VarChar(20)
+  carteira            String?   @db.VarChar(10)
+  /// A conta do Frivo em que o dinheiro do boleto entra
+  contaBancariaId     String?   @unique @map("conta_bancaria_id")
+  webhookSecret       String?   @map("webhook_secret")
+  webhookRegistradoEm DateTime? @map("webhook_registrado_em")
+  ultimoAvisoEm       DateTime? @map("ultimo_aviso_em")
+  ultimoAvisoTexto    String?   @map("ultimo_aviso_texto")
+  ultimoErro          String?   @map("ultimo_erro") @db.Text
+  ultimoErroEm        DateTime? @map("ultimo_erro_em")
+  criadoEm            DateTime  @default(now()) @map("criado_em")
+  atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
+
+  empresa       Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaBancaria ContaBancaria? @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, banco])
+  @@map("integracoes_bancarias")
 }
 
 enum StatusEmailLog {
@@ -5232,6 +5269,7 @@ model ContaBancaria {
   recorrenciasReceber ContaReceberRecorrencia[]
   /// A conta em que o boleto do Inter cai (emite boleto)
   integracaoInter IntegracaoInter?
+  integracaoBancaria IntegracaoBancaria?
   /// Transferências que saíram desta conta e que entraram nela
   transferenciasSaida   TransferenciaConta[] @relation("TransferenciaOrigem")
   transferenciasEntrada TransferenciaConta[] @relation("TransferenciaDestino")
@@ -7671,6 +7709,7 @@ model Pmoc {
   historico          PmocHistorico[]
   avisos             PmocAviso[]
   ocorrencias        PmocOcorrencia[]
+  ambientes          PmocAmbiente[]
 
   /// Anotações 01/12 (D): a ART do cadastro único (artNumero e o arquivo acima viram espelho/legado)
   artId String? @map("art_id")
@@ -8137,6 +8176,33 @@ model PmocEquipamento {
   @@unique([pmocId, equipamentoId])
   @@index([equipamentoId])
   @@map("pmoc_equipamentos")
+}
+
+/// PMOC — a relação dos ambientes climatizados do plano (Portaria GM/MS 3.523/1998, anexo I, item 4). O ambiente
+/// encontra os equipamentos do plano pelo par setor + localização do cadastro (lib/pmoc-ambientes); a capacidade
+/// instalada é a soma deles, calculada na hora (não é gravada). Setor vazio é "" (a chave única não aceita NULL igual).
+model PmocAmbiente {
+  id                  String   @id @default(cuid())
+  empresaId           String   @map("empresa_id")
+  pmocId              String   @map("pmoc_id")
+  nome                String
+  setor               String   @default("")
+  areaM2              Decimal? @map("area_m2") @db.Decimal(10, 2)
+  /// A área foi estimada (sai com asterisco no documento)
+  areaEstimada        Boolean  @default(false) @map("area_estimada")
+  ocupantesFixos      Int?     @map("ocupantes_fixos")
+  ocupantesFlutuantes Int?     @map("ocupantes_flutuantes")
+  /// O tipo de atividade exercida no ambiente
+  atividade           String?
+  cargaTermicaBtuh    Int?     @map("carga_termica_btuh")
+  criadoEm            DateTime @default(now()) @map("criado_em")
+  atualizadoEm        DateTime @updatedAt @map("atualizado_em")
+
+  pmoc Pmoc @relation(fields: [pmocId], references: [id], onDelete: Cascade)
+
+  @@unique([pmocId, setor, nome])
+  @@index([empresaId])
+  @@map("pmoc_ambientes")
 }
 
 // ─────────────────────────────────────────────

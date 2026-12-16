@@ -48,7 +48,9 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
-        image: postgres:16
+        # Mesma imagem oficial, pelo espelho público da AWS: o Docker Hub devolve 429 (limite anônimo de pulls)
+        # quando vários shards sobem juntos, e o shard cai sem rodar teste nenhum.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci

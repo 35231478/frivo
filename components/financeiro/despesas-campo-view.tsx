@@ -7,6 +7,7 @@ import Link from "next/link";
 import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
+import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
@@ -61,7 +62,7 @@ const podeAntecipar = (d: DespesaEscritorio) => d.status === "APROVADA" && d.pag
  * vira conta a pagar JÁ PAGA na conta ou no cartão que pagou (decisão de 12/12), ligada à despesa. Recusar pede o
  * motivo. Aprovar/recusar em massa só as sem sinal (a paga pela empresa, só com a conta sugerida).
  */
-export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false }: { podeDecidir: boolean; podeAnteciparReembolso?: boolean }) {
+export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false, abas = [] }: { podeDecidir: boolean; podeAnteciparReembolso?: boolean; abas?: AbaDaTela[] }) {
   // A situação e os filtros vão para a URL e são lembrados ao voltar (o mesmo das outras listas); padrão: a aprovar
   const { navegar } = useListagemUrl({ chave: "despesas-campo", qAtual: "" });
   const sp = useSearchParams();
@@ -189,6 +190,8 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
             )}
           </MenuAcoes>
         )} />
+      {/* Junção de 16/12: Despesas de campo é aba de Contas a pagar */}
+      <AbasDaTela abas={abas} />
 
       {filtro === "EXCLUIDAS" ? (
         <BarraFiltros compacto busca={null} navegar={navegarBarra} rapidos={[rapidoExcluidas]} />

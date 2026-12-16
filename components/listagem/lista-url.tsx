@@ -32,10 +32,12 @@ function useLista() {
 /** O estado da lista (navegar, busca…) para ilhas próprias da tela (ex.: período + cards de Orçamentos) */
 export function useListaUrl() { return useLista(); }
 
-export function ListaUrl({ chave, paramBusca = "q", qAtual, lembrarFiltros = true, children }: {
-  chave: string; paramBusca?: string; qAtual: string; lembrarFiltros?: boolean; children: ReactNode;
+export function ListaUrl({ chave, paramBusca = "q", qAtual, lembrarFiltros = true, navegacao, children }: {
+  chave: string; paramBusca?: string; qAtual: string; lembrarFiltros?: boolean;
+  /** Parâmetros da tela que não são filtro (ex.: `importar`, que abre uma gaveta): useListagemUrl */
+  navegacao?: readonly string[]; children: ReactNode;
 }) {
-  const l = useListagemUrl({ chave, qAtual, paramBusca, lembrarFiltros });
+  const l = useListagemUrl({ chave, qAtual, paramBusca, lembrarFiltros, navegacao });
   return <ListaCtx.Provider value={{ ...l, paramBusca }}>{children}</ListaCtx.Provider>;
 }
 

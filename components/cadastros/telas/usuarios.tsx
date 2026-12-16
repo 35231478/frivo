@@ -42,7 +42,7 @@ export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [] }: { usuarioA
             // sem isso a pessoa entra no sistema comum "vazio" e ninguém entende o porquê.
             const avisoTecnico = u.role === "TECNICO" && u.ativo && !emailsTecnicos.includes((u.email ?? "").trim().toLowerCase()) && (
               <span data-aviso-tecnico className="inline-flex items-center gap-1 text-[10px] font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full"
-                title="Sem técnico ativo com este e-mail em Equipes › Técnicos: a pessoa entra no sistema comum, não no app. Cadastre o técnico com o mesmo e-mail.">
+                title="Sem técnico ativo com este e-mail em Equipes › Colaboradores: a pessoa entra no sistema comum, não no app. Cadastre o técnico com o mesmo e-mail.">
                 <AlertTriangle className="w-3 h-3" /> sem técnico vinculado — não cai no app
               </span>
             );

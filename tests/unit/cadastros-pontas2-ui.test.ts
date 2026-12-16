@@ -105,23 +105,23 @@ describe("endereços: inativar com o impacto do local e reativar pela seção In
     await clicar(linha("Loja Centro").querySelector('[data-inativar-registro="inativar"]'));
     expect(chamadas.map((c) => `${c.metodo} ${c.url}`)).toContain("GET /api/unidades/uL/impacto");
     const d = dialogo()!;
-    expect(txt(d)).toContain("Inativar endereço Loja Centro?");
-    expect(txt(d)).toContain("Tem certeza? O endereço sai das listas e seletores; nada é apagado e pode ser reativado depois.");
+    expect(txt(d)).toContain("Inativar local Loja Centro?");
+    expect(txt(d)).toContain("Tem certeza? O local sai das listas e seletores; nada é apagado e pode ser reativado depois.");
     expect($$("[data-avisos] li", d).map(txt)).toEqual(["Está em 1 contrato ativo (CT-1): continua atendendo este local até ser alterado.", "Tem 1 OS em aberto (OS-9): segue normalmente."]);
     expect($("textarea", d)).toBeNull(); // endereço não pede motivo
     await clicar(botao("Sim, inativar", d));
     expect(gravacoes()).toEqual([{ url: "/api/unidades/uL", metodo: "DELETE", corpo: { motivo: "" } }]);
-    expect(await toasts()).toEqual([["Endereço inativado.", "sucesso"]]);
+    expect(await toasts()).toEqual([["Local inativado.", "sucesso"]]);
     expect(ativos()).toEqual(["MatrizPrincipal"]);
     expect(txt($("[data-secao-inativos] > button"))).toBe("Inativos (2)");
   });
 
   it("o bloqueio aparece antes e trava o botão; o principal nem tem Inativar", async () => {
-    respostas["GET /api/unidades/uL/impacto"] = { status: 200, corpo: { bloqueio: "Tem 1 equipamento ativo neste endereço: mova ou inative os equipamentos antes.", avisos: [] } };
+    respostas["GET /api/unidades/uL/impacto"] = { status: 200, corpo: { bloqueio: "Tem 1 equipamento ativo neste local: mova ou inative os equipamentos antes.", avisos: [] } };
     await abrir();
     expect(linha("Matriz").querySelector('[data-inativar-registro="inativar"]')).toBeNull();
     await clicar(linha("Loja Centro").querySelector('[data-inativar-registro="inativar"]'));
-    expect(txt($("[data-bloqueio]"))).toBe("Tem 1 equipamento ativo neste endereço: mova ou inative os equipamentos antes.");
+    expect(txt($("[data-bloqueio]"))).toBe("Tem 1 equipamento ativo neste local: mova ou inative os equipamentos antes.");
     expect((botao("Sim, inativar", dialogo()!) as HTMLButtonElement).disabled).toBe(true);
     expect(gravacoes()).toEqual([]);
   });
@@ -135,10 +135,10 @@ describe("endereços: inativar com o impacto do local e reativar pela seção In
     expect(txt($('[data-inativo="uD"]'))).toContain("Depósito Antigo");
     expect(txt($('[data-inativo="uD"]'))).toContain("Av. Brasil, 900");
     await clicar($('[data-inativo="uD"] [data-inativar-registro="reativar"]'));
-    expect(txt(dialogo())).toContain("Reativar endereço Depósito Antigo?");
+    expect(txt(dialogo())).toContain("Reativar local Depósito Antigo?");
     await clicar(botao("Reativar", dialogo()!));
     expect(gravacoes()).toEqual([{ url: "/api/unidades/uD", metodo: "PATCH", corpo: { ativo: true } }]);
-    expect(await toasts()).toEqual([["Endereço reativado.", "sucesso"]]);
+    expect(await toasts()).toEqual([["Local reativado.", "sucesso"]]);
     expect(ativos()).toEqual(["MatrizPrincipal", "Depósito Antigo", "Loja Centro"]);
     expect($("[data-secao-inativos]")).toBeNull();
   });
@@ -193,6 +193,27 @@ describe("contatos: inativar com o aviso do portal e reativar", () => {
     expect(txt(caixa)).toContain("Paulo Rezende");
     expect(txt(caixa)).toContain("Comprador");
     expect(await toasts()).toEqual([["Contato inativado.", "sucesso"], ["Contato reativado.", "sucesso"]]);
+  });
+
+  it("Tornar principal (como nos locais): só no que não é; troca o selo; erro do servidor aparece", async () => {
+    const { ContatosManager } = await import("@/components/forms/contatos-manager");
+    await montar(createElement(ContatosManager, {
+      clienteId: "cl1", contatosIniciais: [ct("c1", "Marina Alves", { principal: true }), ct("c3", "Rita Souza")] as any,
+    }), EDITA_CLIENTES);
+    const abrirContato = (nome: string) => clicar($$("button").find((b) => txt(b).startsWith(nome)));
+    await abrirContato("Marina Alves");
+    await abrirContato("Rita Souza");
+    expect($('[data-tornar-principal="c1"]')).toBeNull();
+    respostas["PUT /api/clientes/cl1/contatos/c3"] = { status: 409, corpo: { erro: "Reative o contato antes de torná-lo principal." } };
+    await clicar($('[data-tornar-principal="c3"]'));
+    expect(txt(caixa)).toContain("Reative o contato antes de torná-lo principal.");
+    respostas["PUT /api/clientes/cl1/contatos/c3"] = { status: 200, corpo: ct("c3", "Rita Souza", { principal: true }) };
+    await clicar($('[data-tornar-principal="c3"]'));
+    expect(gravacoes().at(-1)).toEqual({ url: "/api/clientes/cl1/contatos/c3", metodo: "PUT", corpo: { _marcarPrincipal: true } });
+    expect($('[data-tornar-principal="c3"]')).toBeNull();
+    expect($('[data-tornar-principal="c1"]')).toBeTruthy();
+    // o principal vem primeiro na lista
+    expect(txt($$("button").find((b) => txt(b).includes("Principal")))).toBe("Rita Souza Principal");
   });
 });
 

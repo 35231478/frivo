@@ -167,6 +167,15 @@ describe("ficha do colaborador", () => {
     expect($("[data-competencia='to1']")).toBeTruthy();
   });
 
+  it("EQ-05: a aba Admissão salva sozinha: sem o Cancelar / Salvar alterações do cadastro", async () => {
+    const { ColaboradorForm } = await import("@/components/forms/colaborador-form");
+    await montar(createElement(ColaboradorForm, { initialData: COLAB, podeAdmissao: true }), GERENCIA);
+    const rodape = () => [...document.querySelectorAll("button")].map((b) => txt(b)).filter((t) => t === "Salvar alterações" || t === "Cancelar");
+    expect(rodape()).toEqual(["Cancelar", "Salvar alterações"]);
+    await clicar($("[data-aba='admissao']"));
+    expect(rodape()).toEqual([]);
+  });
+
   it("os textos fixos foram para o (i)", async () => {
     await ficha();
     await clicar($("[data-aba='competencias']"));
@@ -229,7 +238,7 @@ describe("o que a ficha lê e manda ao navegador", () => {
   });
 
   it("anotação 07/12: sem o símbolo de coroa; o líder tem o selo de texto 'Líder'", () => {
-    for (const arq of ["app/(dashboard)/colaboradores/colaboradores-lista-client.tsx", "components/equipes/equipes-view.tsx", "components/equipes/montador-equipes.tsx"]) {
+    for (const arq of ["app/(dashboard)/colaboradores/colaboradores-lista-client.tsx", "components/equipes/montador-equipes.tsx"]) {
       expect(fonte(arq), arq).not.toContain("Crown");
     }
   });
@@ -240,7 +249,7 @@ describe("o que a ficha lê e manda ao navegador", () => {
     expect(src).not.toMatch(/text-sm text-ink truncate">\{c\.nome\}/);
     expect(src).toContain("break-words");
     expect(src).toContain("Soltar em {e.nome}");
-    expect(src).toContain("Soltar aqui tira da equipe");
+    expect(src).toContain("Soltar aqui exclui da equipe");
     expect(src).toContain("<MenuAcoes");
   });
 

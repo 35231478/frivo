@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Check, Copy, Loader2, Send, Sparkles, X } from "lucide-react";
+import { AlertCircle, Check, Copy, Loader2, MessageSquareText, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -54,7 +54,11 @@ function BotaoCopiar({ texto }: { texto: string }) {
   );
 }
 
-export function FrivoIA() {
+/**
+ * `configurada`: a chave da IA existe no servidor (o painel manda só o booleano, nunca a chave). Sem ela o
+ * botão nem aparece (IN-08): antes abria só para dizer que estava indisponível.
+ */
+export function FrivoIA({ configurada }: { configurada: boolean }) {
   const [aberto, setAberto] = useState(false);
   const [montado, setMontado] = useState(false);
   const [estado, setEstado] = useState<{ disponivel: boolean; ferramentas: string[] } | null>(null);
@@ -100,7 +104,7 @@ export function FrivoIA() {
 
   const sugestoes = SUGESTOES.filter((s) => estado?.ferramentas.includes(s.ferramenta));
 
-  if (!montado) return null;
+  if (!montado || !configurada) return null;
   return createPortal(
     <>
       <button type="button" onClick={() => setAberto(true)} data-acao="abrir-frivo-ia"
@@ -108,7 +112,7 @@ export function FrivoIA() {
           "fixed z-40 right-4 bottom-20 lg:bottom-6 inline-flex items-center gap-2 rounded-full bg-acento text-white pl-3.5 pr-4 py-2.5 shadow-lg",
           "hover:bg-acento-hover transition-colors", aberto && "hidden",
         )}>
-        <Sparkles className="w-4 h-4" aria-hidden /> <span className="text-sm font-semibold">Frivo IA</span>
+        <MessageSquareText className="w-4 h-4" aria-hidden /> <span className="text-sm font-semibold">Frivo IA</span>
       </button>
 
       {aberto && (
@@ -117,7 +121,7 @@ export function FrivoIA() {
           <section className="relative flex flex-col bg-white w-full sm:w-[440px] h-full sm:shadow-2xl" data-painel="frivo-ia">
             <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-surface-border">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="p-1.5 rounded-lg bg-acento-claro"><Sparkles className="w-4 h-4 text-acento" aria-hidden /></span>
+                <span className="p-1.5 rounded-lg bg-acento-claro"><MessageSquareText className="w-4 h-4 text-acento" aria-hidden /></span>
                 <div className="min-w-0">
                   <h2 className="text-sm font-semibold text-ink">Frivo IA</h2>
                   <p className="text-[11px] text-ink-subtle truncate">Consulta os dados do sistema · não altera nada</p>
@@ -135,7 +139,7 @@ export function FrivoIA() {
               {estado && !estado.disponivel && (
                 <div className="flex gap-2 rounded-lg border border-atencao/20 bg-atencao-claro p-3 text-sm text-atencao-texto">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-                  O Frivo IA está indisponível no momento (chave da Anthropic não configurada). O resto do sistema funciona normalmente.
+                  O Frivo IA está indisponível no momento. O resto do sistema funciona normalmente.
                 </div>
               )}
               {mensagens.length === 0 && estado?.disponivel && (

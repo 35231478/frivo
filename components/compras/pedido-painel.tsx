@@ -271,7 +271,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
 
       {pedido.notas.length > 0 && (
         <section data-notas-pedido>
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><FileText className="w-3.5 h-3.5" /> Notas fiscais</h4>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><FileText className="w-3.5 h-3.5" /> Notas de compra</h4>
           <ul className="space-y-2">
             {pedido.notas.map((n) => (
               <li key={n.notaId} className="border border-surface-border rounded-lg px-3 py-2 flex flex-col sm:flex-row sm:items-start justify-between gap-2" data-nota-pedido={n.notaId}>

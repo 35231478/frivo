@@ -18,7 +18,7 @@ const STATUS_OPCOES: { valor: string; label: string; descricao: string; icone: R
   { valor: "ATIVO", label: "Ativo", descricao: "Contrato vigente e em execução", icone: CheckCircle2, cor: "text-success-600" },
   // CT-07: o contrato ainda não assinado; ao ativar, nascem as cobranças e a comissão do fechamento
   { valor: "AGUARDANDO_ASSINATURA", label: "Aguardando assinatura", descricao: "Sem cobranças até ser assinado e ativado", icone: PenLine, cor: "text-acento" },
-  { valor: "SUSPENSO", label: "Suspenso", descricao: "Pausado temporariamente", icone: PauseCircle, cor: "text-atencao-texto" },
+  { valor: "SUSPENSO", label: "Suspenso", descricao: "Suspenso temporariamente", icone: PauseCircle, cor: "text-atencao-texto" },
   { valor: "EM_RENOVACAO", label: "Em renovação", descricao: "Em processo de renovação", icone: RefreshCw, cor: "text-acento" },
   { valor: "ENCERRADO", label: "Encerrado", descricao: "Encerrado naturalmente ao fim da vigência", icone: FileCheck, cor: "text-ink-muted" },
   { valor: "CANCELADO", label: "Cancelado", descricao: "Cancelado antes do prazo", icone: XCircle, cor: "text-atrasado" },
@@ -135,7 +135,7 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
       {atalhoPausar && status === "ATIVO" && (
         <button type="button" onClick={() => abrirConfirmacao("SUSPENSO")} data-pausar-contrato title="Suspender o contrato temporariamente"
           className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border border-atencao/30 text-atencao-texto hover:bg-atencao-claro">
-          <PauseCircle className="w-3 h-3" aria-hidden /> Pausar
+          <PauseCircle className="w-3 h-3" aria-hidden /> Suspender
         </button>
       )}
       {atalhoPausar && status === "SUSPENSO" && (
