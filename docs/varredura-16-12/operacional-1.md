@@ -36,7 +36,7 @@ Severidade: **alta** = quebrado para o usuário; **média** = confuso, redundant
 | OP M13 | "Comentários" na OS, "Conversas" no menu | Pendente (vocabulário) |
 | OP M14 | Obra: Cancelar e Inativar; selo no masculino | Selo: #879. Cancelar e Inativar ficam: não são a mesma coisa (explicado no #879) |
 | OP B8 | "Filtrar" no Mapa | Corrigido: #885 |
-| OP B1 a B7, B9 | Código morto, rotas sem tela, dicas | Pendente |
+| OP B1 a B7, B9 | Código morto, rotas sem tela, dicas | B1, B3, B4 e B9: #898. B2, B5, B6, B7: pendente |
 | EQ A1 | Cadastro por foto promete QR com o módulo desligado | Corrigido: #874 |
 | EQ M1 | "Vincular QR existente" vazio para quem só cria | Corrigido: #890 |
 | EQ M2 | Duas portas para vincular etiqueta, regras diferentes | Corrigido o que divergia (cancelada e corrida): #874 |
@@ -597,9 +597,17 @@ Pela ordem sugerida (um PR por tema, saindo da master):
 
 1. Vocabulário, seguindo `docs/vocabulario.md` (OS cancelada, Agenda e Filtros já no #885): Local
    (OP M11, EQ M10), Colaborador (OP M9), Conversa da OS (OP M13), etiqueta do fabricante e etiqueta QR (EQ M9),
-   termos da Frota (FR 11).
-2. Textos repetidos (OP M8, FR 12) e dicas que só repetem o óbvio (OP B7).
-3. Código morto e rotas sem tela (OP B1 a B5, B9; Equipamentos, código morto; FR 8, FR 16).
-4. Precisam de decisão antes de mexer, porque tiram algo que o usuário vê: OP M2, OP M3, OP M4, OP M12, editar
-   pendência (OP M5), EQ M6, EQ M7, FR 4, FR 6, FR 15.
-
+   termos da Frota (FR 11, entre eles "Excluir" × "Inativar" no checklist preenchido).
+2. Textos repetidos (OP M8, FR 12), dicas que só repetem o óbvio (OP B7) e o link "Início" das Pendências técnicas (OP B6).
+3. Código morto que falta:
+   - `components/os/central/cabecalho-os.tsx` (OP B2): trocado por `components/os/ficha/cabecalho-ficha.tsx`, mas
+     `padronizacao-leva5-ui`, `padronizacao-leva5`, `sla-responsabilidade` e `vocabulario-ordens` ainda o testam.
+     Mover para a ficha o que esses testes garantem e então apagar o arquivo.
+   - Exports usados só em testes (OP B3): `OsAceite`, `avisarNovidades`.
+   - Equipamentos (código morto da auditoria) e FR 16.
+4. Precisam de decisão antes de mexer:
+   - Rotas de API sem tela (OP B5): `ocorrencias/reclamacao-tecnico` (o comentário diz "para o app chamar"),
+     `ordens/[id]/atividades/[atividadeId]/respostas` (legado), `ordens/[id]/comentarios`, `projetos/[id]/recebimento`.
+     Tirar quebra versões antigas do app que ainda chamem.
+   - FR 8: dias de aviso do veículo sem tela (`/api/configuracoes/veiculos`) e a dica fixa em 30 dias.
+   - Tiram algo que o usuário vê: OP M2, OP M3, OP M4, OP M12, editar pendência (OP M5), EQ M6, EQ M7, FR 4, FR 6, FR 15.
