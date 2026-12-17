@@ -767,8 +767,8 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
   });
 
   // Categorias financeiras saiu da lista acima no plano de categorias (PR 2 de contas a receber): o esqueleto é o
-  // mesmo, mas dentro do cartão está o plano (abas Receita / Despesa / A classificar, grupos numerados), não a
-  // lista simples de ativos / inativos / todos.
+  // mesmo, e a barra também (situação, busca e botões); dentro do cartão está o plano (abas Receita / Despesa /
+  // A classificar, grupos numerados) no lugar da lista simples.
   it("categorias-financeiras: cabeçalho → cartão → plano de categorias; Cadastrar só com permissão", async () => {
     respostas["GET /api/categorias-financeiras/plano"] = { status: 200, corpo: { itens: [
       { id: "g1", nome: "Receitas de serviços", tipo: "RECEITA", grupo: true, codigo: "3.01", ativo: true },
@@ -788,7 +788,10 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     expect(cabecalho.querySelector("[data-voltar]")!.getAttribute("href")).toBe("/configuracoes");
     expect(cartao.className).toContain("rounded-card");
     expect(cartao.querySelector("[data-plano-categorias]")).not.toBeNull();
-    expect($$("[role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["RECEITA", "DESPESA", "CLASSIFICAR"]);
+    // A barra das outras listas: situação (Ativas / Inativas / Todas), busca e os botões à direita; embaixo, as abas de tipo
+    expect($$("[role='tab']").map((t) => t.getAttribute("data-aba"))).toEqual(["ativas", "inativas", "todas"]);
+    expect($$("nav [data-aba]").map((t) => t.getAttribute("data-aba"))).toEqual(["RECEITA", "DESPESA", "CLASSIFICAR"]);
+    expect(cartao.querySelector("input[placeholder^='Pesquisar ']")).not.toBeNull();
     expect(txt(cartao)).toContain("3.01 Receitas de serviços");
     expect($("[data-cadastrar]")).not.toBeNull();
     for (const n of tela.querySelectorAll("p")) if (!n.closest("[role='tooltip']")) expect(txt(n).length, txt(n)).toBeLessThan(110);
@@ -797,6 +800,47 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     await montar(createElement(TelaCategoriasFinanceiras), SEM_CONFIG);
     expect($("[data-plano-categorias]")).not.toBeNull();
     expect($("[data-cadastrar]")).toBeNull();
+  });
+
+  it("categorias-financeiras: Ativas / Inativas / Todas com o número, busca, abas de tipo e Cadastrar à direita", async () => {
+    respostas["GET /api/categorias-financeiras/plano"] = { status: 200, corpo: { itens: [
+      { id: "g1", nome: "Receitas de serviços", tipo: "RECEITA", grupo: true, codigo: "3.01", ativo: true },
+      { id: "c1", nome: "Manutenção", tipo: "RECEITA", grupo: false, grupoId: "g1", ativo: true },
+      { id: "c3", nome: "Instalação", tipo: "RECEITA", grupo: false, grupoId: "g1", ativo: true },
+      { id: "c4", nome: "Venda antiga", tipo: "RECEITA", grupo: false, grupoId: "g1", ativo: false },
+      { id: "g2", nome: "Custos", tipo: "DESPESA", grupo: true, codigo: "4.01", ativo: true },
+      { id: "d1", nome: "Combustível", tipo: "DESPESA", grupo: false, grupoId: "g2", ativo: true },
+    ], uso: {}, usadas: ["c1"] } };
+    const { TelaCategoriasFinanceiras } = await import("@/components/config/telas/categorias-financeiras");
+    await montar(createElement(TelaCategoriasFinanceiras));
+    const categorias = () => $$("[data-categoria]").map((c) => c.getAttribute("data-categoria"));
+    // A barra: situação → busca → botões; o principal (Cadastrar ▾) por último, à direita
+    const barra = $("[data-barra-categorias]")!;
+    const ordem = [...barra.querySelectorAll("[role='tablist'], [data-campo-busca], [data-configurar-padrao], [data-cadastrar]")]
+      .map((n) => n.matches("[role='tablist']") ? "situacao" : n.matches("[data-campo-busca]") ? "busca" : n.matches("[data-configurar-padrao]") ? "padrao" : "cadastrar");
+    expect(ordem).toEqual(["situacao", "busca", "padrao", "cadastrar"]);
+    expect($("[data-mostrar-inativas]"), "a caixa \"Mostrar inativas\" saiu").toBeNull();
+    // O número de cada situação (só categorias, grupo não conta), do tipo da aba
+    expect($$("[role='tab']").map(txt)).toEqual(["Ativas (2)", "Inativas (1)", "Todas (3)"]);
+    expect(categorias()).toEqual(["c3", "c1"]);
+    await clicar($("[role='tab'][data-aba='inativas']"));
+    expect(categorias()).toEqual(["c4"]);
+    expect($("[data-reativar='c4']")).not.toBeNull();
+    expect(txt($("[data-grupo='g1']"))).toContain("3.01 Receitas de serviços");
+    await clicar($("[role='tab'][data-aba='todas']"));
+    expect(categorias()).toEqual(["c3", "c1", "c4"]);
+    // A busca filtra (sem acento) e "/" é o atalho dela, como nas outras listas
+    await digitar($("[data-busca-categorias] input"), "manutencao");
+    expect(categorias()).toEqual(["c1"]);
+    await digitar($("[data-busca-categorias] input"), "");
+    // Despesa: o número acompanha o tipo; a situação escolhida fica
+    await clicar($("nav [data-aba='DESPESA']"));
+    expect($("nav [data-aba='DESPESA']")!.getAttribute("aria-current")).toBe("page");
+    expect($$("[role='tab']").map(txt)).toEqual(["Ativas (1)", "Inativas (0)", "Todas (1)"]);
+    expect(categorias()).toEqual(["d1"]);
+    await clicar($("[role='tab'][data-aba='inativas']"));
+    expect(txt($("[data-plano-vazio]"))).toBe("Nenhuma categoria de despesa inativa.");
+    expect($("[data-criar-plano]")).toBeNull();
   });
 
   it("a lista antiga (CrudCadastro) não existe mais e ninguém a importa", () => {

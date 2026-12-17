@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, ChevronDown, ChevronRight, FolderPlus, Pencil, Plus, RotateCcw, Search, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
+import { Ban, ChevronDown, ChevronRight, FolderPlus, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
 import { Drawer } from "@/components/ui/drawer";
+import { Tabs } from "@/components/ui/tabs";
+import { AbasSituacao } from "@/components/listagem/abas-situacao";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -17,8 +20,8 @@ import { CADASTROS } from "@/lib/cadastros/registro";
 import { corDado } from "@/lib/ui/tokens";
 import { cn } from "@/lib/utils";
 import {
-  aClassificar, arvoreDoTipo, deTipo, grupoPadraoDoNome, ROTULO_SUGESTAO, ROTULO_TIPO, rotuloGrupo, sugestaoDeUso,
-  type CategoriaPlano, type TipoCategoria, type UsoCategoria,
+  aClassificar, arvoreDoTipo, contagemSituacao, deTipo, grupoPadraoDoNome, ROTULO_SUGESTAO, ROTULO_TIPO, rotuloGrupo, sugestaoDeUso,
+  type CategoriaPlano, type SituacaoCategoria, type TipoCategoria, type UsoCategoria,
 } from "@/lib/financeiro/plano-categorias";
 
 type Item = CategoriaPlano & { cor: string; ativo: boolean };
@@ -36,6 +39,11 @@ interface Formulario {
 
 const DEF = CADASTROS["categorias-financeiras"];
 
+/** As mesmas abas de situação das outras listas de Configurações */
+const SITUACOES: readonly { id: SituacaoCategoria; label: string }[] = [
+  { id: "ativas", label: "Ativas" }, { id: "inativas", label: "Inativas" }, { id: "todas", label: "Todas" },
+];
+
 const pl = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 function textoUso(u?: UsoCategoria) {
   if (!u) return "Sem uso";
@@ -52,9 +60,11 @@ function textoUso(u?: UsoCategoria) {
 
 /**
  * Categorias financeiras (Contas a receber, PR 2; proposta 1.5): o plano de receita e o de despesa, com grupos
- * numerados e categorias dentro, na ordem e com as ações da tela de lá (Cadastrar ▾, Configurar categorias padrão,
- * Pesquisar, abas, [+] e editar no grupo, editar e excluir na categoria). A aba "A classificar" é do Frivo: as
- * categorias de antes do plano esperam ali, com a sugestão pelo uso, até alguém aplicar.
+ * numerados e categorias dentro, com as ações da tela de lá (Cadastrar ▾, Configurar categorias padrão, [+] e
+ * editar no grupo, editar e excluir na categoria). A barra segue a das outras listas de Configurações: abas
+ * Ativas / Inativas / Todas com o número, a busca (atalho "/") e os botões à direita, com o principal por último;
+ * embaixo, as abas de receita e de despesa. A aba "A classificar" é do Frivo: as categorias de antes do plano
+ * esperam ali, com a sugestão pelo uso, até alguém aplicar.
  */
 export function PlanoCategorias() {
   const [itens, setItens] = useState<Item[]>([]);
@@ -65,7 +75,7 @@ export function PlanoCategorias() {
   const [erro, setErro] = useState("");
   const [aba, setAba] = useState<Aba>("RECEITA");
   const [busca, setBusca] = useState("");
-  const [inativas, setInativas] = useState(false);
+  const [situacao, setSituacao] = useState<SituacaoCategoria>("ativas");
   const [fechados, setFechados] = useState<Set<string>>(new Set());
   const [form, setForm] = useState<Formulario | null>(null);
   const [padraoAberto, setPadraoAberto] = useState(false);
@@ -139,76 +149,67 @@ export function PlanoCategorias() {
 
   const alternar = (id: string) => setFechados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
-  const abas: { id: Aba; label: string }[] = [
+  const abas: { id: Aba; label: string; badge?: number }[] = [
     { id: "RECEITA", label: "Categorias de receita" },
     { id: "DESPESA", label: "Categorias de despesa" },
-    ...(pendentes.length ? [{ id: "CLASSIFICAR" as const, label: `A classificar (${pendentes.length})` }] : []),
+    ...(pendentes.length ? [{ id: "CLASSIFICAR" as const, label: "A classificar", badge: pendentes.length }] : []),
   ];
+  const contagem = useMemo(() => (aba === "CLASSIFICAR" || carregando ? null : contagemSituacao(itens, aba)), [itens, aba, carregando]);
 
   return (
     <div className="space-y-4" data-plano-categorias>
-      <div className="flex flex-wrap items-center gap-2">
-        {podeCriar && (
-          <MenuAcoes rotulo="Cadastrar" largura="min-w-64" dadosGatilho={{ "data-cadastrar": "" }}
-            classeGatilho="inline-flex items-center gap-1.5 rounded-lg bg-acento text-white px-4 py-2.5 text-sm font-medium hover:bg-acento-hover"
-            gatilho={<>Cadastrar <ChevronDown className="w-4 h-4" /></>}>
-            {(fechar) => (
-              <>
-                <ItemMenu id="categoria-receita" icone={Tag} onClick={() => { fechar(); abrirNovo("RECEITA", false); }}>Categoria de receita</ItemMenu>
-                <ItemMenu id="categoria-despesa" icone={Tag} onClick={() => { fechar(); abrirNovo("DESPESA", false); }}>Categoria de despesa</ItemMenu>
-                <SeparadorMenu />
-                <ItemMenu id="grupo-receita" icone={FolderPlus} onClick={() => { fechar(); abrirNovo("RECEITA", true); }}>Grupo de receita</ItemMenu>
-                <ItemMenu id="grupo-despesa" icone={FolderPlus} onClick={() => { fechar(); abrirNovo("DESPESA", true); }}>Grupo de despesa</ItemMenu>
-                <SeparadorMenu />
-                <ItemMenu id="plano-padrao" icone={Sparkles} onClick={() => { fechar(); void criarPlano(); }}>Completar com o plano padrão</ItemMenu>
-              </>
-            )}
-          </MenuAcoes>
-        )}
-        <Button variant="secondary" onClick={() => setPadraoAberto(true)} data-configurar-padrao>
-          <Settings2 className="w-4 h-4" /> Configurar categorias padrão
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="block w-full sm:w-80">
-          <span className="block text-xs font-medium text-ink-muted mb-1">Pesquisar</span>
-          <span className="relative block">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
-            <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome ou número do grupo" className="pl-9" data-busca-categorias />
-          </span>
-        </label>
+      {/* A barra das listas de Configurações: situação (com o número), busca e os botões à direita, o principal por último */}
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3" data-barra-categorias>
         {aba !== "CLASSIFICAR" && (
-          <label className="inline-flex items-center gap-2 text-sm text-ink-muted pb-2.5">
-            <input type="checkbox" checked={inativas} onChange={(e) => setInativas(e.target.checked)} className="w-4 h-4 accent-acento" data-mostrar-inativas />
-            Mostrar inativas
-          </label>
+          <div className="flex items-center gap-1.5 w-full sm:w-auto">
+            <AbasSituacao abas={SITUACOES} valor={situacao} contagem={contagem} onChange={setSituacao} rotulo="Situação das categorias" />
+            <Dica rotulo="Sobre categorias financeiras" lado="direita"
+              texto="Os grupos numerados (3.01, 4.01…) organizam as categorias e não são escolhidos nas contas. A categoria já usada é inativada em vez de excluída: sai dos seletores e os lançamentos continuam com ela." />
+          </div>
         )}
+        <div className="flex-1 sm:min-w-[240px] sm:max-w-sm" data-busca-categorias>
+          <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar categorias…" rotulo="Pesquisar categorias pelo nome ou pelo número do grupo" />
+        </div>
+        <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:ml-auto shrink-0">
+          <Button variant="secondary" onClick={() => setPadraoAberto(true)} className="flex-1 sm:flex-none" data-configurar-padrao>
+            <Settings2 className="w-4 h-4" /> Configurar categorias padrão
+          </Button>
+          {podeCriar && (
+            <MenuAcoes rotulo="Cadastrar" largura="min-w-64" dadosGatilho={{ "data-cadastrar": "" }}
+              classeGatilho="inline-flex items-center justify-center gap-1.5 rounded-lg bg-acento text-white px-4 py-2.5 text-sm font-medium hover:bg-acento-hover w-full sm:w-auto"
+              gatilho={<>Cadastrar <ChevronDown className="w-4 h-4" /></>}>
+              {(fechar) => (
+                <>
+                  <ItemMenu id="categoria-receita" icone={Tag} onClick={() => { fechar(); abrirNovo("RECEITA", false); }}>Categoria de receita</ItemMenu>
+                  <ItemMenu id="categoria-despesa" icone={Tag} onClick={() => { fechar(); abrirNovo("DESPESA", false); }}>Categoria de despesa</ItemMenu>
+                  <SeparadorMenu />
+                  <ItemMenu id="grupo-receita" icone={FolderPlus} onClick={() => { fechar(); abrirNovo("RECEITA", true); }}>Grupo de receita</ItemMenu>
+                  <ItemMenu id="grupo-despesa" icone={FolderPlus} onClick={() => { fechar(); abrirNovo("DESPESA", true); }}>Grupo de despesa</ItemMenu>
+                  <SeparadorMenu />
+                  <ItemMenu id="plano-padrao" icone={Sparkles} onClick={() => { fechar(); void criarPlano(); }}>Completar com o plano padrão</ItemMenu>
+                </>
+              )}
+            </MenuAcoes>
+          )}
+        </div>
       </div>
 
-      <div className="grid border border-surface-border rounded-lg overflow-hidden" style={{ gridTemplateColumns: `repeat(${abas.length}, minmax(0, 1fr))` }} role="tablist">
-        {abas.map((a) => (
-          <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} data-aba={a.id} onClick={() => setAba(a.id)}
-            className={cn("px-2 py-3 text-sm border-r border-surface-border last:border-r-0 transition-colors",
-              aba === a.id ? "bg-white text-ink font-semibold border-t-2 border-t-acento" : "bg-surface-alt text-ink-muted hover:text-ink")}>
-            {a.label}
-          </button>
-        ))}
-      </div>
-
-      {carregando ? (
-        <p className="text-sm text-ink-muted py-6 text-center">Carregando…</p>
-      ) : erro ? (
-        <p className="text-sm text-atrasado py-6 text-center">{erro}</p>
-      ) : aba === "CLASSIFICAR" ? (
-        <AbaClassificar itens={itens} pendentes={pendentes} uso={uso} busca={busca} podeEditar={podeEditar} aoAplicar={carregar} />
-      ) : (
-        <Arvore
-          tipo={aba} itens={itens} busca={busca} inativas={inativas} fechados={fechados} alternar={alternar}
-          podeCriar={podeCriar} podeEditar={podeEditar} semGrupos={!temGrupo} criandoPlano={criandoPlano} criarPlano={criarPlano}
-          novo={(grupoId) => abrirNovo(aba, false, grupoId)} editar={abrirEditar} excluir={excluir} reativar={reativar} usadas={usadas}
-        />
-      )}
+      {/* Receita / Despesa / A classificar: as abas da casa (sublinhadas), como nas outras telas com seções */}
+      <Tabs tabs={abas} active={aba} onChange={(id) => setAba(id as Aba)}>
+        {() => carregando ? (
+          <p className="text-sm text-ink-muted py-6 text-center">Carregando…</p>
+        ) : erro ? (
+          <p className="text-sm text-atrasado py-6 text-center">{erro}</p>
+        ) : aba === "CLASSIFICAR" ? (
+          <AbaClassificar itens={itens} pendentes={pendentes} uso={uso} busca={busca} podeEditar={podeEditar} aoAplicar={carregar} />
+        ) : (
+          <Arvore
+            tipo={aba} itens={itens} busca={busca} situacao={situacao} fechados={fechados} alternar={alternar}
+            podeCriar={podeCriar} podeEditar={podeEditar} semGrupos={!temGrupo} criandoPlano={criandoPlano} criarPlano={criarPlano}
+            novo={(grupoId) => abrirNovo(aba, false, grupoId)} editar={abrirEditar} excluir={excluir} reativar={reativar} usadas={usadas}
+          />
+        )}
+      </Tabs>
 
       {form && (
         <FormCategoria form={form} itens={itens} onFechar={() => setForm(null)} aoSalvar={async () => { setForm(null); await carregar(); }} />
@@ -229,14 +230,14 @@ function BotaoIcone({ rotulo, onClick, children, perigo, dados }: { rotulo: stri
   );
 }
 
-function Arvore({ tipo, itens, busca, inativas, fechados, alternar, podeCriar, podeEditar, semGrupos, criandoPlano, criarPlano, novo, editar, excluir, reativar, usadas }: {
-  tipo: TipoCategoria; itens: Item[]; busca: string; inativas: boolean; fechados: Set<string>; alternar: (id: string) => void;
+function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, podeEditar, semGrupos, criandoPlano, criarPlano, novo, editar, excluir, reativar, usadas }: {
+  tipo: TipoCategoria; itens: Item[]; busca: string; situacao: SituacaoCategoria; fechados: Set<string>; alternar: (id: string) => void;
   podeCriar: boolean; podeEditar: boolean; semGrupos: boolean; criandoPlano: boolean; criarPlano: () => void;
   novo: (grupoId: string) => void; editar: (c: Item) => void; excluir: (c: Item) => void; reativar: (c: Item) => void;
   /** Categorias já usadas: o botão é "Inativar" (o DELETE inativa), não "Excluir" */
   usadas: Set<string>;
 }) {
-  const arvore = useMemo(() => arvoreDoTipo(itens, tipo, { busca, inativas }), [itens, tipo, busca, inativas]);
+  const arvore = useMemo(() => arvoreDoTipo(itens, tipo, { busca, situacao }), [itens, tipo, busca, situacao]);
   const vazio = !arvore.grupos.length && !arvore.semGrupo.length;
 
   const linhaCategoria = (c: Item, recuo: boolean) => (
@@ -265,9 +266,10 @@ function Arvore({ tipo, itens, busca, inativas, fechados, alternar, podeCriar, p
     return (
       <div className="border border-dashed border-surface-border rounded-lg p-6 text-center space-y-3" data-plano-vazio>
         <p className="text-sm text-ink-muted">
-          {busca ? `Nenhuma categoria ${deTipo(tipo)} com “${busca}”.` : `Nenhuma categoria ${deTipo(tipo)} ainda.`}
+          {busca ? `Nenhuma categoria ${deTipo(tipo)}${situacao === "inativas" ? " inativa" : ""} com “${busca}”.`
+            : situacao === "inativas" ? `Nenhuma categoria ${deTipo(tipo)} inativa.` : `Nenhuma categoria ${deTipo(tipo)} ainda.`}
         </p>
-        {!busca && semGrupos && podeCriar && (
+        {!busca && situacao !== "inativas" && semGrupos && podeCriar && (
           <Button onClick={criarPlano} loading={criandoPlano} data-criar-plano>
             <Sparkles className="w-4 h-4" /> Criar o plano padrão
           </Button>

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  aClassificar, arvoreDoTipo, categoriaSugerida, chaveCategoria, CODIGO_GRUPO_VALIDO, compararCodigo, grupoPadraoDoNome, MSG_CATEGORIA_EH_GRUPO,
+  aClassificar, arvoreDoTipo, categoriaSugerida, contagemSituacao, chaveCategoria, CODIGO_GRUPO_VALIDO, compararCodigo, grupoPadraoDoNome, MSG_CATEGORIA_EH_GRUPO,
   motivoCategoriaDaConta, msgCategoriaOutroTipo, OPERACOES_PADRAO, opcoesDeCategoria, operacaoPadrao, PLANO_PADRAO, rotuloGrupo, sugestaoDeUso,
   type CategoriaPlano, type UsoCategoria,
 } from "@/lib/financeiro/plano-categorias";
@@ -94,6 +94,28 @@ describe("árvore da tela", () => {
     expect(b.grupos.map((x) => [x.grupo.codigo, x.categorias.map((y) => y.id)])).toEqual([["3.02", ["rend"]]]);
     expect(arvoreDoTipo(ITENS, "RECEITA", { busca: "3.02" }).grupos.map((x) => x.grupo.id)).toEqual(["g302"]);
     expect(arvoreDoTipo(ITENS, "RECEITA", { busca: "nada disso" })).toEqual({ grupos: [], semGrupo: [] });
+  });
+
+  it("situação: ativas (padrão), inativas (o grupo aparece só com as inativas) e todas; o número não conta grupo", () => {
+    const ids = (a: ReturnType<typeof arvoreDoTipo>) => [...a.grupos.flatMap((x) => x.categorias.map((y) => y.id)), ...a.semGrupo.map((y) => y.id)];
+    expect(ids(arvoreDoTipo(ITENS, "RECEITA", { situacao: "ativas" }))).toEqual(ids(arvoreDoTipo(ITENS, "RECEITA")));
+    const inativas = arvoreDoTipo(ITENS, "RECEITA", { situacao: "inativas" });
+    expect(inativas.grupos.map((x) => [x.grupo.codigo, x.categorias.map((y) => y.id)])).toEqual([["3.01", ["velha"]]]);
+    expect(inativas.semGrupo).toEqual([]);
+    expect(ids(arvoreDoTipo(ITENS, "RECEITA", { situacao: "todas" }))).toEqual(ids(arvoreDoTipo(ITENS, "RECEITA", { inativas: true })));
+    expect(ids(arvoreDoTipo(ITENS, "RECEITA", { situacao: "todas" }))).toContain("velha");
+    expect(arvoreDoTipo(ITENS, "RECEITA", { situacao: "inativas", busca: "produtos" })).toEqual({ grupos: [], semGrupo: [] });
+    const n = contagemSituacao(ITENS, "RECEITA");
+    expect(n.todas).toBe(n.ativas + n.inativas);
+    expect(n.inativas).toBe(1);
+    expect(n.ativas).toBe(ITENS.filter((x) => x.tipo === "RECEITA" && !x.grupo && x.ativo !== false).length);
+  });
+
+  it("situação inativas: o grupo inativo aparece mesmo vazio; a categoria ativa dele não", () => {
+    const itens = [g("gi", "DESPESA", "4.09", "Antigo", { ativo: false }), c("x", "Ativa no grupo inativo", "DESPESA", "gi")];
+    expect(arvoreDoTipo(itens, "DESPESA", { situacao: "inativas" }).grupos.map((x) => [x.grupo.id, x.categorias.length])).toEqual([["gi", 0]]);
+    // Em ativas, como antes: o grupo inativo some e a categoria ativa vai para "Sem grupo"
+    expect(arvoreDoTipo(itens, "DESPESA").semGrupo.map((x) => x.id)).toEqual(["x"]);
   });
 
   it("A classificar: só categorias sem tipo (nunca grupo), por nome", () => {
