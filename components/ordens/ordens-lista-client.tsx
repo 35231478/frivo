@@ -313,10 +313,10 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   <button key={u} type="button" onClick={() => toggleLista("uf", u)} aria-pressed={naLista("uf", u)} className={chip(naLista("uf", u))} data-filtro-uf={u}>{u}</button>
                 ))}
               </div>
-            ) : <p className="text-xs text-ink-muted">Nenhum local de atendimento com o estado preenchido.</p>
+            ) : <p className="text-xs text-ink-muted">Nenhum local com o estado preenchido.</p>
           ) },
           { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
-          { id: "localizacao", label: "Localização", params: ["localizacao"], etiqueta: () => `Localização: ${get("localizacao")}`, render: () => <FiltroTextoUrl param="localizacao" navegar={(m) => setParams(m)} placeholder="O nome do local (unidade)" rotulo="Localização" /> },
+          { id: "localizacao", label: "Localização", params: ["localizacao"], etiqueta: () => `Localização: ${get("localizacao")}`, render: () => <FiltroTextoUrl param="localizacao" navegar={(m) => setParams(m)} placeholder="O nome do local" rotulo="Localização" /> },
           { id: "cep", label: "CEP", params: ["cep"], etiqueta: () => `CEP: ${get("cep")}`, render: () => <FiltroTextoUrl param="cep" navegar={(m) => setParams(m)} placeholder="O CEP ou o começo dele" rotulo="CEP" /> },
           { id: "status", label: "Status", params: ["status"], largo: true, etiqueta: () => `Status: ${rotulosDe("status", LABELS_STATUS_OS)}`, render: () => (
             <div className="flex flex-wrap items-center gap-1.5">

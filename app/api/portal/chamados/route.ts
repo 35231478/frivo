@@ -19,6 +19,7 @@ import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { ACAO_CHAMADO_PORTAL } from "@/lib/os/quem-abriu";
 import { escopoDasOs } from "@/lib/portal-server";
+import { locaisDoContato } from "@/lib/portal/escopo-local";
 
 
 export async function POST(req: NextRequest) {
@@ -60,13 +61,18 @@ export async function POST(req: NextRequest) {
   if (gate === "BLOQUEADO") return NextResponse.json({ erro: MSG_GATE, pendentes: pendentes.length }, { status: 409 });
 
   // Validações de tenant: local/equipamento precisam ser do próprio cliente
-  let unidadeId = d.unidadeId || null;
+  // Acessos por local (#607): o Usuário de local só abre chamado nos locais dele; sem local escolhido, vai o padrão dele
+  const meusLocais = locaisDoContato(sessao.user);
+  let unidadeId = d.unidadeId || (meusLocais && !d.equipamentoId ? sessao.user.localPadrao ?? null : null);
+  if (meusLocais && !unidadeId && !d.equipamentoId) return erroNoCampo("unidadeId", "Escolha o local.");
   if (unidadeId) {
     const u = await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId }, select: { id: true } });
-    if (!u) return erroNoCampo("unidadeId", "Local inválido.");
+    if (!u || (meusLocais && !meusLocais.includes(u.id))) return erroNoCampo("unidadeId", "Local inválido.");
   }
   if (d.equipamentoId) {
-    const e = await prisma.equipamento.findFirst({ where: { id: d.equipamentoId, empresaId, ativo: true, unidade: { clienteId } }, select: { id: true, unidadeId: true } });
+    const e = await prisma.equipamento.findFirst({
+      where: { id: d.equipamentoId, empresaId, ativo: true, unidade: { clienteId, ...(meusLocais ? { id: { in: meusLocais } } : {}) } }, select: { id: true, unidadeId: true },
+    });
     if (!e) return erroNoCampo("equipamentoId", "Equipamento inválido.");
     // PC-01/PC-02: o local do chamado é o do equipamento. Escolheu só o equipamento, o local vem dele; local e
     // equipamento de lugares diferentes é recusado no campo (a OS não pode apontar dois locais).

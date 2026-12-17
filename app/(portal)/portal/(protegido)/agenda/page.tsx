@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
-import { requirePortalSession, exigePermissao } from "@/lib/portal-server";
+import { requirePortalSession, exigePermissao, locaisDoPortal } from "@/lib/portal-server";
+import { escopoDoLocal } from "@/lib/portal/escopo-local";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, formatarDataHora } from "@/lib/utils";
 import { hojeDiaCivil } from "@/lib/fuso";
@@ -32,7 +33,8 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
   if (!exigePermissao(sessao, "verOS")) return <SemAcesso />;
   const { user } = sessao;
   // PC-19: o filtro de local (só um local do próprio cliente vale; outro valor na URL é ignorado)
-  const locais = await prisma.unidade.findMany({ where: { empresaId: user.empresaId, clienteId: user.clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } });
+  // Acessos por local (#607): o Usuário de local só tem os locais dele (no filtro e nas visitas)
+  const locais = await locaisDoPortal(user, { soAtivos: true });
   const pedido = (await props?.searchParams)?.local;
   const local = typeof pedido === "string" && locais.some((l) => l.id === pedido) ? pedido : undefined;
   // A previsão é um dia civil: a visita de hoje é de hoje até o fim do dia (comparar com o instante atual a jogava
@@ -41,18 +43,18 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
 
   const [proximas, atrasadas, historico] = await Promise.all([
     prisma.ordemServico.findMany({
-      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, status: { in: ["AGENDADA", "AGUARDANDO_ATENDIMENTO"] }, previsaoConclusao: { gte: hoje } },
+      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: { in: ["AGENDADA", "AGUARDANDO_ATENDIMENTO"] }, previsaoConclusao: { gte: hoje } },
       select: { id: true, numero: true, chamadoNumero: true, tipoProblema: { select: { nome: true } }, descricao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
       orderBy: { previsaoConclusao: "asc" }, take: LIMITE_PROXIMAS,
     }),
     // UX-8 (Y16): visita agendada que ficou no passado não some do radar — vira "a reagendar"
     prisma.ordemServico.findMany({
-      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, status: { in: ["AGENDADA", "AGUARDANDO_ATENDIMENTO"] }, previsaoConclusao: { lt: hoje } },
+      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: { in: ["AGENDADA", "AGUARDANDO_ATENDIMENTO"] }, previsaoConclusao: { lt: hoje } },
       select: { id: true, numero: true, chamadoNumero: true, tipoProblema: { select: { nome: true } }, descricao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
       orderBy: { previsaoConclusao: "asc" }, take: LIMITE_PROXIMAS,
     }),
     prisma.ordemServico.findMany({
-      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, status: "CONCLUIDA" },
+      where: { empresaId: user.empresaId, clienteId: user.clienteId, unidadeId: local, ...escopoDoLocal(user), status: "CONCLUIDA" },
       select: { id: true, numero: true, chamadoNumero: true, tipoProblema: { select: { nome: true } }, descricao: true, dataConclusao: true, previsaoConclusao: true, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } }, atividades: ATIVIDADES_TECNICOS },
       orderBy: { dataConclusao: "desc" }, take: LIMITE_HISTORICO,
     }),

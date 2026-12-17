@@ -236,10 +236,10 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
     },
     // A unidade depende do cliente: o filtro só aparece depois de escolher um
     ...(f.cliente || f.unidade ? [{
-      id: "unidade", label: "Unidade", params: ["unidade"],
+      id: "unidade", label: "Local", params: ["unidade"],
       etiqueta: () => `Unidade: ${rotuloDe(opcoes.unidades, f.unidade)}`,
       render: () => (
-        <FiltroBusca valor={f.unidade} onChange={(v) => navegar({ unidade: v || null, setor: null })} opcoes={opcoes.unidades} rotulo="Unidade" vazio="Todas as unidades" param="unidade" />
+        <FiltroBusca valor={f.unidade} onChange={(v) => navegar({ unidade: v || null, setor: null })} opcoes={opcoes.unidades} rotulo="Local" vazio="Todos os locais" param="unidade" />
       ),
     } satisfies FiltroDef] : []),
     {
@@ -316,7 +316,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "equipamento", titulo: "Equipamento", ordenar: "tipo", obrigatoria: true, minimo: 200 },
   { id: "identificacao", titulo: "Identificação", largura: 170, classe: "truncate" },
   { id: "ambiente", titulo: "Ambiente", largura: 140, classe: "truncate" },
-  { id: "local", titulo: "Cliente e unidade", largura: 198, ordenar: "cliente" },
+  { id: "local", titulo: "Cliente e local", largura: 198, ordenar: "cliente" },
   { id: "garantia", titulo: "Garantia", largura: 96, ordenar: "garantia" },
   { id: "ultimo", titulo: "Últ. atend.", largura: 96, ordenar: "ultimo" },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão

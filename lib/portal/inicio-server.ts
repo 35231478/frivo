@@ -3,6 +3,7 @@
  * lib/portal/inicio.ts; aqui, o que vem do banco.
  */
 import type { Prisma } from "@prisma/client";
+import type { EscopoDasOs } from "@/lib/portal-server";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, horaBR } from "@/lib/fuso";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
@@ -85,10 +86,10 @@ export interface UltimaVisitaPortal {
 
 /**
  * A última OS concluída do cliente (no local escolhido, quando há filtro), com o técnico e o relatório: responde
- * "o que foi feito da última vez?". `escopo` é o de `escopoDasOs` (quem só abre chamados vê só os seus).
+ * "o que foi feito da última vez?". `escopo` é o de `escopoDasOs` (quem só abre chamados vê só os seus; o Usuário de local, só os dos locais dele).
  */
 export async function ultimaVisitaDoCliente(f: {
-  empresaId: string; clienteId: string; unidadeId?: string; escopo: { contatoOrigemId?: string };
+  empresaId: string; clienteId: string; unidadeId?: string; escopo: EscopoDasOs;
 }): Promise<UltimaVisitaPortal | null> {
   const [o, mostrar] = await Promise.all([
     prisma.ordemServico.findFirst({

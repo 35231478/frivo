@@ -94,3 +94,10 @@ Sete pontos, sem SQL:
 5. O "Gerar medições do mês" saiu do Faturamento de contratos: o caminho é o "Faturar o mês" do topo. A rota `/api/medicoes/gerar-mes` ficou, porque o e2e do QA-32 a usa.
 6. Na aba Faturas de Contas a receber, a conta sem categoria não mostra mais o "—" antes do cliente. Contas a pagar ganhou o mesmo ajuste.
 7. Os contratos sem faturamento automático mostram a fatura e a conta no mesmo padrão: o documento e a situação ("Fatura 15 · Liberada", "CR-940 · Recebido").
+
+### Decisão do Edione (17/12): "Aprovada" e "Liberada"
+
+- Cliente "Com aprovação" que aprova pelo link (com ou sem pedido de compra): situação **Aprovada**, com a data da aprovação na linha do tempo, e a fatura segue para a nota. Antes aparecia "Pedido recebido".
+- **Liberada** fica só para o cliente que não exige aprovação (`faturaSemAprovacao`).
+- Enquanto a fatura aprovada ainda espera o pedido do cliente, continua "Aguardando pedido": a nota só sai depois dele.
+- Regra em `rotuloStatusMedicao` (lib/faturamento/fatura.ts); vale para o detalhe, a lista de faturas, o painel de contratos e o boletim.

@@ -37,7 +37,16 @@ async function chamar(rota: string, metodo: string, corpo?: unknown, params: Rec
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
-const fila = () => chamar("estoque/separacao", "GET");
+/** ES-20 (varredura 16/12): a rota GET da fila saiu (sem chamador); a fila é a da tela, com o escopo da sessão */
+async function filaDaSessao(qual: "separacao" | "devolucao") {
+  const [{ filtroOrdens }, { filaSeparacao }, { filaDevolucao }] = await Promise.all([
+    import("@/lib/escopo/proprios"), import("@/lib/estoque/separacao-server"), import("@/lib/estoque/devolucao-server"),
+  ]);
+  const u = sessao.atual.user;
+  const lista = await (qual === "separacao" ? filaSeparacao : filaDevolucao)(u.empresaId, filtroOrdens(u));
+  return { status: 200, json: JSON.parse(JSON.stringify(lista)) };
+}
+const fila = () => filaDaSessao("separacao");
 const sino = () => chamar("alertas", "GET");
 const verOs = (id: string) => chamar("ordens/[id]/separacao", "GET", undefined, { id });
 const separar = (id: string, materiais: { id: string; quantidade: number }[]) => chamar("ordens/[id]/separacao", "POST", { materiais }, { id });
@@ -67,7 +76,7 @@ describe.skipIf(!URL_PG)("Separação + reserva de material (PostgreSQL real)", 
     process.env.DATABASE_URL = url;
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
-    await Promise.all(["estoque/separacao", "ordens/[id]/separacao", "ordens/[id]/orcamento/[itemId]", "alertas"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
+    await Promise.all(["ordens/[id]/separacao", "ordens/[id]/orcamento/[itemId]", "alertas"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
     await prisma.empresa.createMany({ data: [{ id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" }, { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" }] });
     await prisma.usuario.createMany({ data: [{ id: "u1", empresaId: "e1", nome: "Ana", email: "a@x.com", senha: "x" }, { id: "u3", empresaId: "e1", nome: "Zé do Almoxarifado", email: "z@x.com", senha: "x" }, { id: "u2", empresaId: "e2", nome: "Bia", email: "b@x.com", senha: "x" }] });
     await prisma.configuracao.create({ data: { empresaId: "e1" } }).catch(() => {});
@@ -114,7 +123,6 @@ describe.skipIf(!URL_PG)("Separação + reserva de material (PostgreSQL real)", 
     // Sino: a OS na fila só para quem tem "Estoque › Separar material"
     expect((await sino()).json).toMatchObject({ separacoesPendentes: 1 });
     logar(SO_VE_ESTOQUE);
-    expect((await fila()).status).toBe(403);
     expect((await verOs(ids.os)).status).toBe(403);
     expect((await separar(ids.os, [{ id: ids.mTubo, quantidade: 1 }])).status).toBe(403);
     expect((await sino()).json).toMatchObject({ separacoesPendentes: 0 });
