@@ -15,6 +15,7 @@ import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { Bloco, Opcionais } from "@/components/ui/bloco-cadastro";
 import { FotosVeiculo } from "@/components/veiculos/fotos-veiculo";
 import { CrlvPorFoto, type DadosCrlv } from "@/components/veiculos/crlv-por-foto";
+import { PedirFotosVeiculo } from "@/components/veiculos/pedir-fotos-veiculo";
 import { ChecklistsPreenchidos } from "@/components/veiculos/checklists-preenchidos";
 import { aliviarFotos } from "@/lib/imagem-cliente";
 import { COMBUSTIVEIS } from "@/lib/veiculo-campos";
@@ -482,6 +483,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           <div className={cn("space-y-8", aba !== "identificacao" && "hidden")}>
             {!somenteLeitura && <CrlvPorFoto compacto onAplicar={aplicarCrlv} onConferindo={setConferindo} />}
             <div className={cn("space-y-8", conferindo && "hidden")}>
+            {/* Anotação do Edione (17/12): pedir as fotos ao responsável pelo app fica junto do CRLV */}
+            {veiculoId && <PedirFotosVeiculo veiculoId={veiculoId} className="" />}
             <FormSection title="Fotos do veículo">
               <FotosVeiculo fotos={fotos} rotulos={fotosRotulos} onChange={mudarFotos} somenteLeitura={somenteLeitura} />
             </FormSection>

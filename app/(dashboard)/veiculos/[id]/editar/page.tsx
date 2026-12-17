@@ -9,7 +9,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { VeiculoForm } from "@/components/forms/veiculo-form";
-import { PedirFotosVeiculo } from "@/components/veiculos/pedir-fotos-veiculo";
 import { temModulo } from "@/lib/modulos/servidor";
 import { contasDaFicha, diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
 
@@ -94,7 +93,6 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
           Este veículo está <strong>inativo</strong>: não aparece na lista padrão nem no checklist. Use “Reativar” para voltar a usá-lo.
         </div>
       )}
-      <PedirFotosVeiculo veiculoId={veiculo.id} />
       <ProtegerSaida><VeiculoForm abaInicial={aba} diasAviso={diasAviso} geraConta={geraConta} contasDespesa={contasDespesa}
         key={veiculo.status} initialData={initialData} ocorrencias={ocorrencias}
         somenteLeitura={!pode(session!.user!.permissoes, "veiculos", "gerenciar", session!.user!.role)}

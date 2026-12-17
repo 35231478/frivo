@@ -5,6 +5,9 @@
  * para o app do responsável do veículo (último passo do checklist do veículo ou cartão no Meu dia); as fotos voltam
  * para o cadastro (só os ângulos enviados).
  *
+ * Anotação do Edione (17/12): fica junto do CRLV, na aba Identificação do veículo (components/forms/veiculo-form.tsx),
+ * logo abaixo de "Atualizar pelo documento (CRLV)"; antes ficava numa faixa solta acima das abas.
+ *
  * Componente ISOLADO (lê e grava pela rota própria, /api/veiculos/:id/pedido-fotos): a tela do veículo só o importa.
  * - Sem responsável (ou veículo inativo): o botão apagado, com o motivo no ⓘ.
  * - Com pedido aberto: "Fotos pedidas a <nome> em <data>" e "Cancelar pedido".
@@ -13,13 +16,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { TEXTO_BOTAO_PEDIR, textoAngulos, textoPedidoAberto, textoPedidoAtendido, angulosDoPedido } from "@/lib/veiculos/pedido-fotos";
 import type { SituacaoPedidoVeiculo } from "@/lib/veiculos/pedido-fotos-server";
 
-export function PedirFotosVeiculo({ veiculoId }: { veiculoId: string }) {
+export function PedirFotosVeiculo({ veiculoId, className = "mb-4" }: { veiculoId: string; className?: string }) {
   const { pode } = usePermissoes();
   const podeGerenciar = pode("veiculos", "gerenciar");
   const [s, setS] = useState<SituacaoPedidoVeiculo | null>(null);
@@ -56,7 +60,7 @@ export function PedirFotosVeiculo({ veiculoId }: { veiculoId: string }) {
   const aberto = s.aberto;
   if (!aberto && !podeGerenciar) return null;
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-surface-border bg-white px-4 py-3 text-sm" data-pedir-fotos-veiculo>
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-surface-border bg-white px-4 py-3 text-sm", className)} data-pedir-fotos-veiculo>
       {aberto ? (
         <>
           <span className="inline-flex items-center gap-2 text-ink" data-pedido-fotos-aberto>
@@ -74,7 +78,9 @@ export function PedirFotosVeiculo({ veiculoId }: { veiculoId: string }) {
             </Button>
             {s.motivoSemPedir && <Dica rotulo={TEXTO_BOTAO_PEDIR} texto={s.motivoSemPedir} />}
           </span>
-          {s.ultimoAtendido && <span className="text-ink-muted" data-pedido-fotos-atendido>{textoPedidoAtendido(s.ultimoAtendido.tecnicoNome, s.ultimoAtendido.atendidoEm)}</span>}
+          {s.ultimoAtendido
+            ? <span className="text-ink-muted" data-pedido-fotos-atendido>{textoPedidoAtendido(s.ultimoAtendido.tecnicoNome, s.ultimoAtendido.atendidoEm)}</span>
+            : !s.motivoSemPedir && <span className="text-ink-muted" data-pedido-fotos-explica>O pedido vai para o app do responsável, e as fotos voltam para este cadastro.</span>}
         </>
       )}
     </div>
