@@ -10,6 +10,7 @@ import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
 import { aguardandoResposta, MAX_DISCRIMINACAO, type Pendencia } from "@/lib/nfse/nota";
 import { EVENTO_EMITIR_NOTA } from "@/lib/faturamento/fatura-detalhe";
+import { fraseIncidencia } from "@/lib/fiscal/iss-municipio";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela): as notas emitidas, com status, nº,
@@ -35,6 +36,8 @@ interface Grupo {
   municipio?: string | null;
   /** Onde o serviço foi prestado (local da OS, dos equipamentos, do orçamento, do contrato ou do cliente) */
   locais?: string[];
+  /** 17/12, item 2: onde o ISS é devido (vai explícito na nota) */
+  incidencia?: { tipo: "PRESTADOR" | "LOCAL"; cidade: string; uf: string; motivo?: "servico" | "cidade" | null } | null;
   itens: { id: string; descricao: string; quantidade: number; valorTotal: number; desconto: number }[];
 }
 interface Previa {
@@ -351,6 +354,11 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                     </p>
                   </div>
                   <p className="text-xs text-ink-muted">ISS {String(g.aliquota).replace(".", ",")}%{g.retido ? " · retido pelo tomador" : ""}</p>
+                  {g.incidencia && (
+                    <p className="text-xs text-ink-muted" data-incidencia={g.incidencia.tipo}>
+                      {fraseIncidencia({ ...g.incidencia, motivo: g.incidencia.motivo ?? undefined })}{g.municipio ? "" : " · ISS do cadastro do serviço"}
+                    </p>
+                  )}
                   {!!g.retencoes?.length && (
                     <p className="text-xs text-ink-muted" data-retencoes-nota>
                       Retenções na nota: {g.retencoes.map((r) => `${r.rotulo} ${String(r.aliquota).replace(".", ",")}% ${formatarMoeda(r.valor)}`).join(" · ")}
@@ -359,7 +367,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                   )}
                   {!!g.locais?.length && (
                     <p className="text-xs text-ink-muted" data-local-prestacao>
-                      Local da prestação: {g.locais.join(", ")}{g.municipio ? "" : " · ISS do cadastro do serviço"}
+                      Local da prestação: {g.locais.join(", ")}
+                      {g.incidencia ? " (vai na nota como informação)" : g.municipio ? "" : " · ISS do cadastro do serviço"}
                     </p>
                   )}
                   <ul className="text-sm space-y-0.5">
