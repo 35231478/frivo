@@ -16,7 +16,11 @@ export type Linha = { marcada: boolean; aliquota: string };
 export type LinhasRetencao = Record<ChaveRetencao, Linha>;
 
 /** O que os serviços da nota dizem (retencoesDosServicos): o que vale, o que só parte retém e as alíquotas */
-export interface SugestaoRetencoes { retencoes: Retencoes; parciais: ChaveRetencao[]; aliquotas: Retencoes }
+export interface SugestaoRetencoes {
+  retencoes: Retencoes; parciais: ChaveRetencao[]; aliquotas: Retencoes;
+  /** 17/12, item 3: o que a regra automática da empresa decidiu (vazio/ausente = desligada) */
+  motivos?: string[];
+}
 export const SEM_SUGESTAO: SugestaoRetencoes = { retencoes: {}, parciais: [], aliquotas: {} };
 
 interface PropsRetencoes {
@@ -97,6 +101,13 @@ export function MedicaoRetencoes({ medicaoId, base, liquido, gravadas, sugestao,
 
       {sugestao.parciais.length > 0 && (
         <p className="text-xs text-atencao-texto mt-2" data-parciais>Só parte dos serviços retém {rotulos(sugestao.parciais)}. Confira.</p>
+      )}
+      {!!sugestao.motivos?.length && (
+        <div className="text-xs text-ink-muted mt-2" data-regra-automatica>
+          <p className="font-medium text-ink">Regra automática da empresa (Dados fiscais):</p>
+          <ul className="list-disc pl-4">{sugestao.motivos.map((m) => <li key={m}>{m}</li>)}</ul>
+          <p>O &ldquo;reter&rdquo; marcado no serviço vale por cima da regra.</p>
+        </div>
       )}
       {bloqueio && <p className="text-xs text-ink-muted mt-2" data-bloqueio-retencoes>{bloqueio}</p>}
       {erro && <p className="text-sm text-atrasado-texto mt-2" role="alert" data-erro-retencoes>{erro}</p>}
