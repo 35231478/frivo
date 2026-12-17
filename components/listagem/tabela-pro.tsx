@@ -11,6 +11,7 @@ import { cliqueAbreLinha, destinoDoClique, teclaAbreLinha } from "@/lib/listagem
 import { PLANILHA } from "@/lib/planilha";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
+import { colunasQueSaem } from "@/lib/listagem/caber";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
   ajustarPreferencia, chaveTabela, LARGURA_MIN, lerPreferenciaTabela, moverColuna, ocultasEfetivas, ordenarColunas, PREFERENCIA_VAZIA,
@@ -79,6 +80,11 @@ export interface ColunaPro {
   obrigatoria?: boolean;
   /** Escondida por padrão (o usuário liga no menu) */
   oculta?: boolean;
+  /**
+   * Sai quando a tabela não cabe na tela (1 sai primeiro; lib/listagem/caber), para não rolar na horizontal. Só para
+   * quem não escolheu as colunas: a coluna continua no menu "Colunas", desmarcada, e quem a liga passa a vê-la sempre.
+   */
+  saiSemEspaco?: number;
   /** Coluna de serviço (checkbox, ações): não redimensiona, não entra no menu e é sempre visível */
   fixa?: boolean;
   /**
@@ -301,12 +307,25 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   // A ordem do usuário (as fixas não se movem); durante o arraste no menu, a ordem prevista
   const [arrasteColuna, setArrasteColuna] = useState<{ id: string; ordem: string[] } | null>(null);
   const ordenadas = useMemo(() => ordenarColunas(colunas, arrasteColuna?.ordem ?? pref.ordem), [colunas, pref.ordem, arrasteColuna]);
-  const ocultas = useMemo(() => ocultasEfetivas(pref, colunas), [pref, colunas]);
-  const visiveis = useMemo(() => ordenadas.filter((c) => c.fixa || !ocultas.has(c.id)), [ordenadas, ocultas]);
   const largura = (c: ColunaPro): number | undefined => {
     if (arrastando?.id === c.id) return arrastando.px;
     return pref.larguras[c.id] ?? c.largura;
   };
+  // A largura da área da tabela (medida na rolagem, abaixo): para tirar as colunas que não cabem (lib/listagem/caber)
+  const [larguraCaixa, setLarguraCaixa] = useState(0);
+  const ocultas = useMemo(() => {
+    const base = ocultasEfetivas(pref, colunas);
+    // Quem escolheu as colunas no menu vê exatamente o que escolheu
+    if (pref.ocultas) return base;
+    const candidatas = ordenadas.filter((c) => c.fixa || !base.has(c.id));
+    // A largura gravada (não a do arraste em curso): a coluna que se arrasta não faz outra sumir no meio do gesto
+    const saem = colunasQueSaem(
+      candidatas.map((c) => ({ id: c.id, largura: pref.larguras[c.id] ?? c.largura, sai: c.fixa || c.obrigatoria ? undefined : c.saiSemEspaco })),
+      larguraCaixa,
+    );
+    return saem.size ? new Set([...base, ...saem]) : base;
+  }, [pref, colunas, ordenadas, larguraCaixa]);
+  const visiveis = useMemo(() => ordenadas.filter((c) => c.fixa || !ocultas.has(c.id)), [ordenadas, ocultas]);
   const minimo = (c: ColunaPro) => c.minimo ?? LARGURA_MIN;
   // Soma das larguras fixas (+ um respiro para a elástica): abaixo disso a tabela rola na horizontal
   const minWidth = visiveis.reduce((s, c) => s + (largura(c) ?? 160), 0);
@@ -414,6 +433,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
 
   // ── Rolagem horizontal (lib/listagem/rolagem-horizontal): a barra no pé da área visível e a 1ª coluna presa ──
   const { rolagemRef, barraRef, conteudoBarraRef, larguraVisivel, transborda } = useRolagemHorizontal(minWidth);
+  // A largura medida volta para o cálculo das colunas que cabem (antes de pintar, sem piscar a rolagem)
+  useLayoutEffect(() => { if (larguraVisivel && larguraVisivel !== larguraCaixa) setLarguraCaixa(larguraVisivel); }, [larguraVisivel, larguraCaixa]);
   const presas = useMemo(
     () => (transborda ? colunasPresas(visiveis, (c) => largura(c as ColunaPro), larguraVisivel) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,7 +1,7 @@
-import { formatarCpfCnpj, comparaNatural } from "@/lib/utils";
+import { comparaNatural } from "@/lib/utils";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import type { PmocDaOs, RtRelatorio } from "@/lib/pmoc-rt-relatorio";
-import { rotuloDocumento } from "@/lib/documento";
+import { documentoParaMostrar } from "@/lib/documento";
 import { linhasContrato } from "@/lib/relatorio-os/responsavel-tecnico";
 
 export interface EmpresaInfo {
@@ -68,6 +68,8 @@ export function DadosClienteContrato({ cliente, contrato, pmoc, localizacao }: {
   cliente: ClienteInfo; contrato?: ContratoInfo | null; pmoc?: PmocDaOs | null;
   localizacao?: { nome: string | null; endereco: string | null } | null;
 }) {
+  // O documento do cliente só quando é um CPF ou CNPJ de verdade (lib/documento)
+  const docCliente = documentoParaMostrar(cliente.cpfCnpj);
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 py-4 border-y border-surface-border">
       <div className="md:col-span-2 flex items-start gap-3">
@@ -78,7 +80,7 @@ export function DadosClienteContrato({ cliente, contrato, pmoc, localizacao }: {
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-wider text-ink-muted">Cliente</p>
           <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
-          <p className="text-sm text-ink-muted" data-documento-cliente>{rotuloDocumento(cliente.cpfCnpj, cliente.tipoPessoa)} {formatarCpfCnpj(cliente.cpfCnpj)}</p>
+          {docCliente && <p className="text-sm text-ink-muted" data-documento-cliente>{docCliente.rotulo} {docCliente.valor}</p>}
           {localizacao ? (
             (localizacao.nome || localizacao.endereco) && (
               <div className="mt-2" data-localizacao>

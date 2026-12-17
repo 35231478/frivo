@@ -26,8 +26,7 @@
  * técnica" com o serviço, a equipe e quem acompanhou; e o limite de fotos por equipamento do tipo de OS (desligado
  * por padrão: todas).
  */
-import { formatarCpfCnpj } from "@/lib/utils";
-import { rotuloDocumento } from "@/lib/documento";
+import { documentoParaMostrar, rotuloDocumento } from "@/lib/documento";
 import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
 import { CONFIG_RELATORIO_PADRAO, mostraSecao, type ConfigRelatorioOs } from "@/lib/relatorio-os/config";
 import { higienizacaoDoRelatorio, modeloDoTipo, tituloDoRelatorio, type DadosHigienizacao, type MaterialComRegistro, type ModeloRelatorioId } from "@/lib/relatorio-os/modelos";
@@ -176,7 +175,8 @@ export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoCo
   return {
     titulo: tituloDoRelatorio(x.tipoOs?.nome, modelo),
     modelo: modelo ? { id: modelo.id, nome: modelo.nome, antesDepois: modelo.antesDepois } : null,
-    documento: { rotulo: rotuloDocumento(x.cliente.cpfCnpj, x.cliente.tipoPessoa), valor: formatarCpfCnpj(x.cliente.cpfCnpj) },
+    // Só um CPF ou CNPJ de verdade; sem ele, o campo some da capa (lib/documento)
+    documento: documentoParaMostrar(x.cliente.cpfCnpj, x.cliente.tipoPessoa) ?? { rotulo: rotuloDocumento(x.cliente.cpfCnpj, x.cliente.tipoPessoa), valor: "" },
     // A localização atendida com o endereço DELA; sem endereço cadastrado na localização, o do cliente
     localizacao: { nome: u?.nome ?? null, endereco: enderecoLocal || enderecoStr(x.cliente) || null },
     horas: horasReais(a),

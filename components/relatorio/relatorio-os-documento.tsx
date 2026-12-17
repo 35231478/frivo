@@ -1,6 +1,6 @@
 import { AlertTriangle, BadgeCheck, CalendarClock, Camera, ClipboardCheck, Lock, MapPin, Mic, Sparkles, Truck } from "lucide-react";
 import { duracaoCurta } from "@/lib/pausas/regras";
-import { cn, formatarCpfCnpj, formatarData, formatarDataHora } from "@/lib/utils";
+import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { textoFaixa } from "@/lib/checklist/faixas";
 import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
 import { mostraSecao, type ConfigRelatorioOs, type SecaoRelatorioId, type VersaoRelatorio } from "@/lib/relatorio-os/config";
@@ -13,7 +13,7 @@ import { FotosRelatorio, PRESO_AO_SEGUINTE, SEM_QUEBRA } from "@/components/rela
 import { TITULO_FOTOS_GERAIS } from "@/lib/relatorio-os/fotos";
 import { ExecutadoPor } from "@/components/relatorio/executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
-import { rotuloDocumento } from "@/lib/documento";
+import { documentoParaMostrar } from "@/lib/documento";
 import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-os/conteudo-atividade";
 import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
@@ -39,6 +39,8 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
   /** Na tela do cliente: cada formulário mostra o começo e o resto no "Ver mais" (no papel sai inteiro) */
   recolher?: boolean;
 }) {
+  // O documento do cliente só quando é um CPF ou CNPJ de verdade (lib/documento)
+  const docCliente = documentoParaMostrar(d.cliente.cpfCnpj);
   const t = textosRelatorio(idioma);
   const w = (s: string) => palavraNoIdioma(s, idioma);
   const ve = (s: SecaoRelatorioId) => mostraSecao(config, s, versao);
@@ -98,7 +100,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
             <Titulo>{t.dadosCliente}</Titulo>
             <p className="font-semibold text-ink">{d.cliente.nomeFantasia ?? d.cliente.nome}</p>
             {d.cliente.nomeFantasia && <p className="text-xs text-ink-muted">{d.cliente.nome}</p>}
-            <p className="text-xs text-ink-muted">{rotuloDocumento(d.cliente.cpfCnpj, d.cliente.tipoPessoa)} {formatarCpfCnpj(d.cliente.cpfCnpj)}</p>
+            {docCliente && <p className="text-xs text-ink-muted" data-documento-cliente>{docCliente.rotulo} {docCliente.valor}</p>}
             {enderecoStr(d.cliente) && <p className="text-xs text-ink-muted">{enderecoStr(d.cliente)}</p>}
           </div>
           <div>

@@ -210,4 +210,27 @@ describe.skipIf(!URL_PG)("Quem atendeu: foto, nome e função de quem esteve na 
     expect(await pdf("a1")).toContain("Diego Santos");
     expect(await impressao({})).toBe(200);
   });
+
+  it("17/12: sem CPF ou CNPJ de verdade, o documento do cliente some (nada de \"CNPJ 0\"), na página e no PDF", async () => {
+    const contar = (t: string) => (t.match(/CNPJ/g) ?? []).length;
+    // Com o CNPJ: a capa do PDF leva o da empresa e o do cliente; a página, a linha do documento
+    const comDoc = await pdf("a1");
+    expect(comDoc).toContain("33.333.333/0001-33");
+    expect(contar(comDoc)).toBe(2);
+    expect(await html("a1")).toContain("data-documento-cliente");
+    for (const lixo of ["0", "", "123"]) {
+      await prisma.cliente.update({ where: { id: "c1" }, data: { cpfCnpj: lixo } });
+      try {
+        const t = await pdf("a1");
+        expect(t).not.toContain("CPF/CNPJ");
+        // só o CNPJ da empresa, no cabeçalho
+        expect(contar(t)).toBe(1);
+        expect(t).toContain("11.111.111/0001-11");
+        expect(await html("a1")).not.toContain("data-documento-cliente");
+      } finally {
+        await prisma.cliente.update({ where: { id: "c1" }, data: { cpfCnpj: "33.333.333/0001-33" } });
+      }
+    }
+  });
+
 });
