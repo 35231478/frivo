@@ -79,6 +79,8 @@ export interface CategoriaDre {
   grupo?: boolean | null;
   grupoId?: string | null;
   codigo?: string | null;
+  /** O rótulo do grupo na DRE, no lugar de "código nome" (o grupo das retenções, que não é do plano da empresa) */
+  rotulo?: string;
 }
 
 /** 12 meses e o total do ano, em reais (com o sinal: despesa negativa) */
@@ -146,7 +148,7 @@ export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[];
           centavos,
           grupo: {
             id: `${secao}:${g.grupo?.id ?? "sem-grupo"}`,
-            rotulo: g.grupo ? rotuloGrupo({ codigo: g.grupo.codigo ?? null, nome: g.grupo.nome }) : SEM_GRUPO_DRE,
+            rotulo: g.grupo ? g.grupo.rotulo ?? rotuloGrupo({ codigo: g.grupo.codigo ?? null, nome: g.grupo.nome }) : SEM_GRUPO_DRE,
             valores: reais(centavos),
             categorias: cats.map((c) => ({ id: `${secao}:${g.grupo?.id ?? "sem-grupo"}:${c.cat?.id ?? "sem-categoria"}`, rotulo: c.cat?.nome ?? SEM_CATEGORIA_DRE, valores: reais(c.v) })),
           } satisfies GrupoDre,
