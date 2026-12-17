@@ -862,7 +862,8 @@ describe("QR Codes: o nome do equipamento diz QUAL é (marca e modelo se repetem
 
 /* ═════════ Varredura do código das telas ═════════ */
 describe("as telas da leva seguem o padrão (varredura)", () => {
-  const LISTAS = ["app/(dashboard)/clientes/page.tsx", "app/(dashboard)/equipamentos/equipamentos-lista-client.tsx", "app/(dashboard)/qrcodes/qrcodes-client.tsx", "components/forms/equipamento-form.tsx"];
+  // A edição do equipamento saiu da lista: a tabela de OS dela foi embora com a aba Atendimentos (17/12, EQ M6)
+  const LISTAS = ["app/(dashboard)/clientes/page.tsx", "app/(dashboard)/equipamentos/equipamentos-lista-client.tsx", "app/(dashboard)/qrcodes/qrcodes-client.tsx"];
 
   it("nenhuma tabela própria: as listas usam a tabela da casa", () => {
     for (const f of LISTAS) {
