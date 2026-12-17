@@ -7,7 +7,7 @@ import { Bell, ShieldX, ChevronRight, LogOut, AlertTriangle, Clock, ShoppingCart
 import Link from "next/link";
 import { hrefChecklistsComAlertas, hrefDocumentosVencendo, hrefLeadsSite, umOuLista } from "@/lib/alertas/destinos-sino";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Children, isValidElement, useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "next-auth";
 import { pode } from "@/lib/permissoes";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
@@ -194,12 +194,12 @@ export function Header({ session, avatarUrl }: HeaderProps) {
   const sinoRef = useRef<HTMLDivElement>(null);
   // Os itens que também estão no painel de pendências: rótulo, ícone e destino do catálogo (lib/alertas/pendencias).
   // O servidor já zera o que a pessoa não pode ver; a tela confere de novo pela mesma regra (escopoDoSino).
-  // `sempre` mostra mesmo com 0.
+  // Item com 0 não aparece (o AlertaItem também não desenha o zero).
   const escopo = useMemo(() => escopoDoSino({ permissoes: usuario.permissoes, role: usuario.role, restrito: false }), [usuario.permissoes, usuario.role]);
-  const doPainel = (id: IdPendencia, sempre = false) => {
+  const doPainel = (id: IdPendencia) => {
     if (!alertas || !escopo[escopoDoItem(id)]) return null;
     const i = itemPendencia(id, alertas);
-    if (!sempre && i.valor <= 0) return null;
+    if (i.valor <= 0) return null;
     return <AlertaItem href={i.href} icone={ICONE_PENDENCIA[i.icone]} cor={COR_TOM[i.tom]} label={i.rotulo} valor={i.valor} detalhe={i.detalhe} {...toque(avisoDoItem(id))} />;
   };
   // O TOQUE num aviso: fecha o sino, marca o aviso como lido (o número cai na hora) e vai para o destino.
@@ -252,10 +252,74 @@ export function Header({ session, avatarUrl }: HeaderProps) {
   }, []);
 
   const total = alertas?.total ?? 0;
-  // A lista aparece enquanto houver aviso de pé, mesmo já lido (o lido fica apagado)
-  const totalGeral = alertas?.totalGeral ?? total;
-  // Parte 5b e 5c: as filas A conferir e A faturar ficam na lista sem entrar no número; com elas, a lista não está vazia
-  const temFila = !!alertas && ((escopo.osAFaturar && (alertas.osAFaturar ?? 0) > 0) || (escopo.conferenciaMateriais && (alertas.materiaisAConferir ?? 0) > 0));
+  // A lista do sino, na ordem de sempre: só os itens com algo a fazer (o lido fica, apagado, enquanto estiver de pé).
+  // Sem nenhum, "Nada pendente". Children.toArray tira os nulos (e os false) e o filtro tira os itens com 0.
+  const itensDoSino = Children.toArray((
+    <>
+      {podeVer("orcamentos") && (alertas?.leadsSite ?? 0) > 0 && <AlertaItem href={hrefLeadsSite(alertas?.leadsSite, alertas?.leadSiteId)} icone={Globe} cor="text-primary-600" label="Novos leads do site" valor={alertas?.leadsSite ?? 0} {...toque("leadsSite")} />}
+      {podeVer("orcamentos") && <AlertaItem href={umOuLista(alertas?.orcamentosRespondidos, alertas?.orcamentoRespondidoId, (id) => `/orcamentos/${id}`, "/orcamentos?resposta=nova&periodo=todos")} icone={MessageSquareReply} cor="text-acento" label="Respostas de orçamentos" valor={alertas?.orcamentosRespondidos ?? 0} {...toque("orcamentosRespondidos")} />}
+      {doPainel("orcamentosVencendo")}
+      {doPainel("orcamentosAFazerVencidos")}
+      {doPainel("orcamentosAFazer")}
+      {doPainel("licitacaoDatasAtrasadas")}
+      {doPainel("licitacaoDatasProximas")}
+      {/* Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém abriu a OS ainda; a ressalva primeiro */}
+      {podeVer("ordens") && (alertas?.avaliacoesBaixas ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.avaliacaoBaixaOsId)} icone={StarOff} cor="text-atrasado" label="Avaliações baixas do cliente" valor={alertas?.avaliacoesBaixas ?? 0} {...toque("avaliacoesBaixas")} />}
+      {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteRessalvaOsId)} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}
+      {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteConfirmadoOsId)} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
+      {podeVer("admissao", "gerenciar") && (alertas?.admissoesAssinadas ?? 0) > 0 && <AlertaItem href="/admissoes?situacao=ASSINADO" icone={UserPlus} cor="text-ok" label="Admissões assinadas" valor={alertas?.admissoesAssinadas ?? 0} {...toque("admissoesAssinadas")} />}
+      {/* NFS-e: só aparece quando há o que ver (resultado não visto ou nota parada) */}
+      {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e não aceitas" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
+      {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e aguardando a prefeitura" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
+      {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAutorizadaMedicaoId, "emitidas")} icone={FileCheck2} cor="text-ok" label="NFS-e autorizadas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
+      {/* Partes 5c e 5b: a fila de quem confere e a de quem fatura, com o valor (fora do número vermelho) */}
+      {doPainel("conferenciaMateriais")}
+      {doPainel("osAFaturar")}
+      {/* Faturar o mês PR4: o que a geração automática fez (ou a falha dela), fora do número vermelho */}
+      {doPainel("faturasAuto")}
+      {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
+      {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
+      {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}
+      {doPainel("pmocsVencendo")}
+      {doPainel("ocorrenciasNovas")}
+      {doPainel("ocorrenciasComigo")}
+      {doPainel("laudosVencidos")}
+      {doPainel("laudosVencendo")}
+      {podeVer("estoque", "separar") && (alertas?.separacoesPendentes ?? 0) > 0 && <AlertaItem href="/estoque/separacao" icone={PackageOpen} cor="text-acento" label="OS com material a separar" valor={alertas?.separacoesPendentes ?? 0} {...toque("separacoesPendentes")} />}
+      {podeVer("estoque", "separar") && (alertas?.devolucoesPendentes ?? 0) > 0 && <AlertaItem href="/estoque/devolucao" icone={PackageMinus} cor="text-atencao" label="OS com material a devolver" valor={alertas?.devolucoesPendentes ?? 0} {...toque("devolucoesPendentes")} />}
+      {doPainel("despesasCampo")}
+      {/* Pedido do cliente: OS esperando o pedido há mais que o prazo da empresa (Configurações › Orçamentos e propostas) */}
+      {podeVer("ordens") && (alertas?.pedidosAtrasados ?? 0) > 0 && <AlertaItem
+        href={umOuLista(alertas?.pedidosAtrasados, alertas?.pedidoAtrasadoOsId, (id) => `/ordens/${id}`, `/ordens?pedido=${FILTRO_AGUARDANDO_PEDIDO}&periodo=todos&sort=criadoEm&dir=asc`)}
+        icone={FileSignature} cor="text-atencao" label={`Pedido do cliente há mais de ${alertas?.diasAlertaPedido ?? 7} dias`} valor={alertas?.pedidosAtrasados ?? 0} {...toque("pedidosAtrasados")} />}
+      {/* PC-2: o comprador anexou o pedido de compra no portal; o escritório confere (confirmar libera o faturamento) */}
+      {doPainel("pedidosConferir")}
+      {doPainel("materiaisConferir")}
+      {doPainel("comentariosCampo")}
+      {doPainel("atividadesEsquecidas")}
+      {doPainel("impedimentosAbertos")}
+      {doPainel("visitasNaoConcluidas")}
+      {doPainel("estoqueNegativoCampo")}
+      {(alertas?.nfPedidos ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.nfPedidos, alertas?.nfPedidoId, (id) => `/compras/pedidos/${id}`, "/compras/pedidos?periodo=todos")} icone={PackageCheck} cor="text-ok" label="NF chegou nos seus pedidos" valor={alertas?.nfPedidos ?? 0} {...toque("nfPedidos")} />}
+      {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=ATRASADO" icone={AlertTriangle} cor="text-atrasado" label="Etapas com prazo vencidas" valor={alertas?.prazosVencidos ?? 0} {...toque("prazosVencidos")} />}
+      {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=VENCE_HOJE" icone={Clock} cor="text-atencao" label="Etapas vencendo hoje" valor={alertas?.etapasVencendoHoje ?? 0} {...toque("etapasVencendoHoje")} />}
+      {podeVer("compras") && <AlertaItem href="/compras/pedidos?abertos=1" icone={ShoppingCart} cor="text-atencao" label="Compras pendentes" valor={alertas?.pedidosPendentes ?? 0} {...toque("pedidosPendentes")} />}
+      {doPainel("whatsappSemResposta")}
+      {doPainel("whatsappSemOs")}
+      {podeVer("ordens") && <AlertaItem href={URL_SOLICITACOES} icone={Headset} cor="text-acento" label="Solicitações de clientes" valor={alertas?.chamadosPortal ?? 0} {...toque("chamadosPortal")} />}
+      {doPainel("osSemTecnico")}
+      {doPainel("osAtrasadas")}
+      {/* Prazo de ATENDIMENTO do contrato (comparecer / resolver) — não é o prazo de execução da OS. Só aparece quando há o que ver */}
+      {podeVer("ordens") && (alertas?.atendimentoEstourado ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=estourado&periodo=todos" icone={Headset} cor="text-atrasado" label="Prazo de atendimento estourado" valor={alertas?.atendimentoEstourado ?? 0} {...toque("atendimentoEstourado")} />}
+      {podeVer("ordens") && (alertas?.atendimentoVencendo ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=vencendo&periodo=todos" icone={Headset} cor="text-atencao" label="Prazo de atendimento vencendo" valor={alertas?.atendimentoVencendo ?? 0} {...toque("atendimentoVencendo")} />}
+      {podeVer("veiculos") && <AlertaItem href="/veiculos?aviso=sem_checklist" icone={ClipboardCheck} cor="text-acento" label="Checklists pendentes" valor={alertas?.checklistPendente ?? 0} {...toque("checklistPendente")} />}
+      {podeVer("veiculos") && <AlertaItem href={hrefChecklistsComAlertas(alertas?.checklistsComAlertas, alertas?.checklistAlertaVeiculoId)} icone={AlertTriangle} cor="text-atencao" label="Checklists com alertas" valor={alertas?.checklistsComAlertas ?? 0} {...toque("checklistsComAlertas")} />}
+      {podeVer("veiculos") && (alertas?.checklistNaoVaiUsar ?? 0) > 0 && <AlertaItem href="/veiculos/checklist?aba=diario" icone={ClipboardCheck} cor="text-atencao" label="Não vão usar o veículo hoje" valor={alertas?.checklistNaoVaiUsar ?? 0} {...toque("checklistNaoVaiUsar")} />}
+      {podeVer("veiculos") && <AlertaItem href={hrefDocumentosVencendo(alertas?.documentosVencendo, alertas?.documentoVencendoVeiculoId)} icone={FileWarning} cor="text-atencao" label="Documentos de veículo vencendo" valor={alertas?.documentosVencendo ?? 0} {...toque("documentosVencendo")} />}
+      {podeVer("veiculos") && <AlertaItem href="/veiculos?status=manutencao" icone={Wrench} cor="text-acento" label="Veículos em manutenção" valor={alertas?.veiculosManutencao ?? 0} {...toque("veiculosManutencao")} />}
+      {podeVer("financeiro", "contasReceber") && <AlertaItem href="/financeiro/contas-receber?card=RECEBIDO&periodo=todos" icone={Barcode} cor="text-ok" label="Boletos pagos hoje" valor={alertas?.boletosPagos ?? 0} {...toque("boletosPagos")} />}
+    </>
+  ).props.children).filter((el) => isValidElement<{ valor: number }>(el) && el.props.valor > 0);
 
   return (
     <header className="bg-white border-b border-surface-border px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 print:hidden">
@@ -328,73 +392,12 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                 className="flex items-center justify-between px-4 py-2.5 text-sm font-medium text-acento hover:bg-surface-alt border-b border-surface-border transition-colors">
                 Ver pendências de hoje <ChevronRight className="w-4 h-4" aria-hidden />
               </Link>
-              {totalGeral === 0 && !temFila ? (
-                <p className="text-sm text-ink-muted text-center py-6">Nenhum alerta no momento.</p>
+              {!alertas ? (
+                <p className="text-sm text-ink-muted text-center py-6">Carregando...</p>
+              ) : itensDoSino.length === 0 ? (
+                <p className="text-sm text-ink-muted text-center py-6" data-sino-nada>Nada pendente.</p>
               ) : (
-                <div className="divide-y divide-surface-linha">
-                  {podeVer("orcamentos") && (alertas?.leadsSite ?? 0) > 0 && <AlertaItem href={hrefLeadsSite(alertas?.leadsSite, alertas?.leadSiteId)} icone={Globe} cor="text-primary-600" label="Novos leads do site" valor={alertas?.leadsSite ?? 0} {...toque("leadsSite")} />}
-                  {podeVer("orcamentos") && <AlertaItem href={umOuLista(alertas?.orcamentosRespondidos, alertas?.orcamentoRespondidoId, (id) => `/orcamentos/${id}`, "/orcamentos?resposta=nova&periodo=todos")} icone={MessageSquareReply} cor="text-acento" label="Respostas de orçamentos" valor={alertas?.orcamentosRespondidos ?? 0} {...toque("orcamentosRespondidos")} />}
-                  {doPainel("orcamentosVencendo")}
-                  {doPainel("orcamentosAFazerVencidos")}
-                  {doPainel("orcamentosAFazer")}
-                  {doPainel("licitacaoDatasAtrasadas")}
-                  {doPainel("licitacaoDatasProximas")}
-                  {/* Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém abriu a OS ainda; a ressalva primeiro */}
-                  {podeVer("ordens") && (alertas?.avaliacoesBaixas ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.avaliacaoBaixaOsId)} icone={StarOff} cor="text-atrasado" label="Avaliações baixas do cliente" valor={alertas?.avaliacoesBaixas ?? 0} {...toque("avaliacoesBaixas")} />}
-                  {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteRessalvaOsId)} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}
-                  {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteConfirmadoOsId)} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
-                  {podeVer("admissao", "gerenciar") && (alertas?.admissoesAssinadas ?? 0) > 0 && <AlertaItem href="/admissoes?situacao=ASSINADO" icone={UserPlus} cor="text-ok" label="Admissões assinadas" valor={alertas?.admissoesAssinadas ?? 0} {...toque("admissoesAssinadas")} />}
-                  {/* NFS-e: só aparece quando há o que ver (resultado não visto ou nota parada) */}
-                  {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e não aceitas" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
-                  {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e aguardando a prefeitura" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
-                  {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAutorizadaMedicaoId, "emitidas")} icone={FileCheck2} cor="text-ok" label="NFS-e autorizadas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
-                  {/* Partes 5c e 5b: a fila de quem confere e a de quem fatura, com o valor (fora do número vermelho) */}
-                  {doPainel("conferenciaMateriais")}
-                  {doPainel("osAFaturar")}
-                  {/* Faturar o mês PR4: o que a geração automática fez (ou a falha dela), fora do número vermelho */}
-                  {doPainel("faturasAuto")}
-                  {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
-                  {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
-                  {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}
-                  {doPainel("pmocsVencendo")}
-                  {doPainel("ocorrenciasNovas")}
-                  {doPainel("ocorrenciasComigo")}
-                  {doPainel("laudosVencidos")}
-                  {doPainel("laudosVencendo")}
-                  {podeVer("estoque", "separar") && (alertas?.separacoesPendentes ?? 0) > 0 && <AlertaItem href="/estoque/separacao" icone={PackageOpen} cor="text-acento" label="OS com material a separar" valor={alertas?.separacoesPendentes ?? 0} {...toque("separacoesPendentes")} />}
-                  {podeVer("estoque", "separar") && (alertas?.devolucoesPendentes ?? 0) > 0 && <AlertaItem href="/estoque/devolucao" icone={PackageMinus} cor="text-atencao" label="OS com material a devolver" valor={alertas?.devolucoesPendentes ?? 0} {...toque("devolucoesPendentes")} />}
-                  {doPainel("despesasCampo")}
-                  {/* Pedido do cliente: OS esperando o pedido há mais que o prazo da empresa (Configurações › Orçamentos e propostas) */}
-                  {podeVer("ordens") && (alertas?.pedidosAtrasados ?? 0) > 0 && <AlertaItem
-                    href={umOuLista(alertas?.pedidosAtrasados, alertas?.pedidoAtrasadoOsId, (id) => `/ordens/${id}`, `/ordens?pedido=${FILTRO_AGUARDANDO_PEDIDO}&periodo=todos&sort=criadoEm&dir=asc`)}
-                    icone={FileSignature} cor="text-atencao" label={`Pedido do cliente há mais de ${alertas?.diasAlertaPedido ?? 7} dias`} valor={alertas?.pedidosAtrasados ?? 0} {...toque("pedidosAtrasados")} />}
-                  {/* PC-2: o comprador anexou o pedido de compra no portal; o escritório confere (confirmar libera o faturamento) */}
-                  {doPainel("pedidosConferir")}
-                  {doPainel("materiaisConferir")}
-                  {doPainel("comentariosCampo")}
-                  {doPainel("atividadesEsquecidas")}
-                  {doPainel("impedimentosAbertos")}
-                  {doPainel("visitasNaoConcluidas")}
-                  {doPainel("estoqueNegativoCampo")}
-                  {(alertas?.nfPedidos ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.nfPedidos, alertas?.nfPedidoId, (id) => `/compras/pedidos/${id}`, "/compras/pedidos?periodo=todos")} icone={PackageCheck} cor="text-ok" label="NF chegou nos seus pedidos" valor={alertas?.nfPedidos ?? 0} {...toque("nfPedidos")} />}
-                  {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=ATRASADO" icone={AlertTriangle} cor="text-atrasado" label="Etapas com prazo vencidas" valor={alertas?.prazosVencidos ?? 0} {...toque("prazosVencidos")} />}
-                  {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=VENCE_HOJE" icone={Clock} cor="text-atencao" label="Etapas vencendo hoje" valor={alertas?.etapasVencendoHoje ?? 0} {...toque("etapasVencendoHoje")} />}
-                  {podeVer("compras") && <AlertaItem href="/compras/pedidos?abertos=1" icone={ShoppingCart} cor="text-atencao" label="Compras pendentes" valor={alertas?.pedidosPendentes ?? 0} {...toque("pedidosPendentes")} />}
-                  {doPainel("whatsappSemResposta")}
-                  {doPainel("whatsappSemOs")}
-                  {podeVer("ordens") && <AlertaItem href={URL_SOLICITACOES} icone={Headset} cor="text-acento" label="Solicitações de clientes" valor={alertas?.chamadosPortal ?? 0} {...toque("chamadosPortal")} />}
-                  {doPainel("osSemTecnico")}
-                  {doPainel("osAtrasadas", true)}
-                  {/* Prazo de ATENDIMENTO do contrato (comparecer / resolver) — não é o prazo de execução da OS. Só aparece quando há o que ver */}
-                  {podeVer("ordens") && (alertas?.atendimentoEstourado ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=estourado&periodo=todos" icone={Headset} cor="text-atrasado" label="Prazo de atendimento estourado" valor={alertas?.atendimentoEstourado ?? 0} {...toque("atendimentoEstourado")} />}
-                  {podeVer("ordens") && (alertas?.atendimentoVencendo ?? 0) > 0 && <AlertaItem href="/ordens?atendimento=vencendo&periodo=todos" icone={Headset} cor="text-atencao" label="Prazo de atendimento vencendo" valor={alertas?.atendimentoVencendo ?? 0} {...toque("atendimentoVencendo")} />}
-                  {podeVer("veiculos") && <AlertaItem href="/veiculos?aviso=sem_checklist" icone={ClipboardCheck} cor="text-acento" label="Checklists pendentes" valor={alertas?.checklistPendente ?? 0} {...toque("checklistPendente")} />}
-                  {podeVer("veiculos") && <AlertaItem href={hrefChecklistsComAlertas(alertas?.checklistsComAlertas, alertas?.checklistAlertaVeiculoId)} icone={AlertTriangle} cor="text-atencao" label="Checklists com alertas" valor={alertas?.checklistsComAlertas ?? 0} {...toque("checklistsComAlertas")} />}
-                  {podeVer("veiculos") && (alertas?.checklistNaoVaiUsar ?? 0) > 0 && <AlertaItem href="/veiculos/checklist?aba=diario" icone={ClipboardCheck} cor="text-atencao" label="Não vão usar o veículo hoje" valor={alertas?.checklistNaoVaiUsar ?? 0} {...toque("checklistNaoVaiUsar")} />}
-                  {podeVer("veiculos") && <AlertaItem href={hrefDocumentosVencendo(alertas?.documentosVencendo, alertas?.documentoVencendoVeiculoId)} icone={FileWarning} cor="text-atencao" label="Documentos de veículo vencendo" valor={alertas?.documentosVencendo ?? 0} {...toque("documentosVencendo")} />}
-                  {podeVer("veiculos") && <AlertaItem href="/veiculos?status=manutencao" icone={Wrench} cor="text-acento" label="Veículos em manutenção" valor={alertas?.veiculosManutencao ?? 0} {...toque("veiculosManutencao")} />}
-                  {podeVer("financeiro", "contasReceber") && <AlertaItem href="/financeiro/contas-receber?card=RECEBIDO&periodo=todos" icone={Barcode} cor="text-ok" label="Boletos pagos hoje" valor={alertas?.boletosPagos ?? 0} {...toque("boletosPagos")} />}
-                </div>
+                <div className="divide-y divide-surface-linha">{itensDoSino}</div>
               )}
             </div>
           )}
@@ -444,16 +447,16 @@ function AlertaItem({
   /** Uma linha a mais sob o rótulo (parte 5b: o valor da fila A faturar) */
   detalhe?: string | null;
 }) {
-  const forte = valor > 0 && !lido;
+  // Só chega aqui com valor acima de 0 (a lista do sino filtra o zero)
   return (
-    <Link href={href} onClick={onClick} data-sino-item={lido ? "lido" : forte ? "novo" : "zero"}
+    <Link href={href} onClick={onClick} data-sino-item={lido ? "lido" : "novo"}
       title={lido ? "Lido hoje. Volta a contar se chegar um novo ou no dia seguinte, se ainda estiver pendente." : undefined}
-      className={`flex items-center justify-between px-4 py-2.5 hover:bg-surface-alt transition-colors ${lido ? "opacity-60" : ""}`}>
+      className={`flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-surface-alt transition-colors ${lido ? "opacity-60" : ""}`}>
       <span className={`flex items-center gap-2.5 text-sm ${lido ? "text-ink-muted" : "text-ink"}`}>
         <Icone className={`w-4 h-4 shrink-0 ${cor}`} />
         {detalhe ? <span className="min-w-0">{label}<span data-sino-detalhe className="block text-xs text-ink-muted tabular-nums">{detalhe}</span></span> : label}
       </span>
-      <span className={forte ? "text-sm font-bold text-ink" : "text-sm text-ink-subtle"}>{valor}</span>
+      <span className={lido ? "shrink-0 text-sm text-ink-subtle" : "shrink-0 text-sm font-bold text-ink"}>{valor}</span>
     </Link>
   );
 }

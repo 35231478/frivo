@@ -60,7 +60,7 @@ describe("sino: o link do painel e os itens novos", () => {
   it("'Ver pendências de hoje' no topo, mesmo sem alerta; o número do sino é o total da API", async () => {
     await sino({ total: 0 });
     expect($("[data-sino-pendencias]")?.getAttribute("href")).toBe("/pendencias");
-    expect(txt($("[data-sino-menu]"))).toContain("Nenhum alerta no momento.");
+    expect(txt($("[data-sino-menu]"))).toContain("Nada pendente.");
     await sino({ osSemTecnico: 2, osSemTecnicoId: "os1", total: 2 });
     expect($$("[data-sino-menu] a")[0].hasAttribute("data-sino-pendencias")).toBe(true);
     expect(txt($$("button").find((b) => b.querySelector("svg.lucide-bell")) ?? null)).toBe("2");
@@ -91,9 +91,9 @@ describe("sino: o link do painel e os itens novos", () => {
     await sino(tudo, montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] } as never));
     expect(["OS sem técnico", "Orçamentos vencendo", "Comentários novos do campo", "Saldo negativo por uso em campo", "PMOC perto de expirar", "OS atrasadas"].map(link)).toEqual([null, null, null, null, null, null]);
     expect(link("Despesas de campo a aprovar")).not.toBeNull();
-    // só OS: "OS atrasadas" aparece mesmo com zero, como antes
+    // só OS: "OS atrasadas" com zero não aparece mais (17/12: o sino mostra só o que tem algo a fazer)
     await sino({ total: 1, atendimentosAtraso: 0, osSemTecnico: 1, osSemTecnicoId: "os1" }, montarPermissoes({ ordens: ["visualizar"] } as never));
-    expect([txt(link("OS atrasadas")), link("OS sem técnico")?.getAttribute("href"), link("Despesas de campo a aprovar")]).toEqual(["OS atrasadas0", "/ordens/os1", null]);
+    expect([link("OS atrasadas"), link("OS sem técnico")?.getAttribute("href"), link("Despesas de campo a aprovar")]).toEqual([null, "/ordens/os1", null]);
   });
 
   it("resposta sem os campos novos (versão anterior, no meio de um deploy): nada quebra e nada aparece", async () => {

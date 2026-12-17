@@ -3,7 +3,7 @@
  * O sino lido na tela (o servidor é um substituto; a regra está em sino-lidos e o banco em pendencias-pg):
  *  - o toque fecha o sino, o número cai na hora e a marca vai para /api/alertas/lidos com a assinatura;
  *  - o aviso lido fica na lista, apagado, com o porquê no tooltip; tocar de novo não grava outra vez;
- *  - com tudo lido, a lista continua (não vira "Nenhum alerta");
+ *  - com tudo lido, a lista continua (não vira "Nada pendente"); item com 0 não aparece (17/12);
  *  - os destinos: chamados do portal nas solicitações pendentes, compras só as abertas, veículos em
  *    manutenção, a resposta de orçamento única abre o orçamento, e os links de OS com todo o período.
  */
@@ -78,7 +78,7 @@ describe("sino: o toque marca como lido", () => {
     await abrirSino(); await tocar("Etapas com prazo vencidas");
     expect(numero()).toBe("");
     await abrirSino();
-    expect(txt($("[data-sino-menu]"))).not.toContain("Nenhum alerta");
+    expect(txt($("[data-sino-menu]"))).not.toContain("Nada pendente");
     expect($$("[data-sino-item=lido]")).toHaveLength(2);
     expect(gravacoes().map((g) => [g.campo, g.assinatura])).toEqual([["osSemTecnico", "3:os1"], ["prazosVencidos", "2:"]]);
   });
@@ -88,14 +88,32 @@ describe("sino: o toque marca como lido", () => {
     expect(numero()).toBe("1");
     expect(link("Compras pendentes")?.getAttribute("data-sino-item")).toBe("lido");
     expect(link("Solicitações de clientes")?.getAttribute("data-sino-item")).toBe("novo");
-    expect(link("Checklists pendentes")?.getAttribute("data-sino-item")).toBe("zero");
-    await tocar("Checklists pendentes");
+    // aviso zerado nem aparece (17/12): nada para tocar, nada a gravar
+    expect(link("Checklists pendentes")).toBeNull();
     expect([numero(), gravacoes()]).toEqual(["1", []]);
   });
 
-  it("sem nada de pé: 'Nenhum alerta no momento.'", async () => {
+  it("sem nada de pé: 'Nada pendente.'", async () => {
     await sino({ total: 0, totalGeral: 0 });
-    expect(txt($("[data-sino-menu]"))).toContain("Nenhum alerta no momento.");
+    expect(txt($("[data-sino-menu]"))).toContain("Nada pendente.");
+    expect($("[data-sino-nada]")).not.toBeNull();
+  });
+
+  it("17/12: só os itens com algo a fazer, na ordem de sempre; os zerados somem", async () => {
+    // a resposta traz dezenas de campos com 0 (como em produção) e três com algo
+    await sino({ pedidosPendentes: 2, prazosVencidos: 1, checklistsComAlertas: 3, osAtrasadas: 0, total: 6, totalGeral: 6 });
+    const rotulos = $$("[data-sino-menu] a[data-sino-item]").map((a) => txt(a));
+    expect(rotulos).toEqual(["Etapas com prazo vencidas1", "Compras pendentes2", "Checklists com alertas3"]);
+    expect(txt($("[data-sino-menu]"))).not.toMatch(/Etapas vencendo hoje|Checklists pendentes|OS atrasadas|Boletos pagos hoje|Veículos em manutenção/);
+    expect($("[data-sino-nada]")).toBeNull();
+  });
+
+  it("17/12: tudo zerado, mesmo com o total geral do servidor acima de zero, é 'Nada pendente.'", async () => {
+    await sino({ total: 0, totalGeral: 2 });
+    expect($$("[data-sino-menu] a[data-sino-item]")).toHaveLength(0);
+    expect(txt($("[data-sino-menu]"))).toContain("Nada pendente.");
+    // o link para as pendências do dia continua no topo
+    expect($("[data-sino-pendencias]")).not.toBeNull();
   });
 });
 
