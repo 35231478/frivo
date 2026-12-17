@@ -5,6 +5,9 @@
  *  - o POST grava o total digitado do item, os descontos dos grupos, o ISS congelado e o total geral;
  *  - a edição mantém a alíquota congelada (só troca se pedirem); total adulterado é ignorado;
  *  - o formato antigo (desconto geral) é repartido com a mesma soma;
+ *  - 17/12, item 4: com cidades em Dados fiscais › ISS por município, a alíquota é a da cidade onde o ISS é devido
+ *    (padrão: o município do prestador; o local só com "ISS devido no local") — a Termofrio (Senador Canedo, 5%)
+ *    com o local em Goiânia sai com 5% de Senador Canedo;
  *  - "Gerar descrição (IA)": permissão, empresa da sessão, contexto da OS (descrição, equipamento,
  *    checklist, foto) com guarda-corpo, sem chave = 503, recusa tratada.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/orcamento-iss-pg
@@ -253,5 +256,65 @@ describe.skipIf(!URL_PG)("Orçamento: ISS, descontos por grupo e IA (PostgreSQL 
     expect(r.status).toBe(502);
     const orc = await prisma.orcamento.findUnique({ where: { id: orcId } });
     expect(orc.descricao).toBeNull();
+  });
+
+  it("17/12, item 4: Termofrio — local em Goiânia, ISS devido em Senador Canedo (5%); exceção 'devido no local' usa a cidade do local", async () => {
+    // A empresa em Senador Canedo/GO; o cliente e a unidade em Goiânia; uma unidade em Anápolis
+    await prisma.empresa.update({ where: { id: "e1" }, data: { cidade: "Senador Canedo", estado: "GO" } });
+    await prisma.cliente.update({ where: { id: "c1" }, data: { cidade: "Goiânia", estado: "GO" } });
+    await prisma.unidade.update({ where: { id: "un1" }, data: { cidade: "Goiânia", estado: "GO" } });
+    await prisma.unidade.create({ data: { id: "unAna", empresaId: "e1", clienteId: "c1", nome: "Filial Anápolis", cidade: "Anápolis", estado: "GO" } });
+    // A alíquota da empresa fica em 2%: o que sair 5% veio da regra de Senador Canedo, não de Configurações
+    await chamar("configuracoes", "PUT", { issAliquota: 2 });
+    await prisma.issMunicipio.createMany({ data: [
+      { id: "rSc", empresaId: "e1", uf: "GO", cidade: "Senador Canedo", chave: "GO|senador canedo", aliquotaISS: 5 },
+      { id: "rGyn", empresaId: "e1", uf: "GO", cidade: "Goiânia", chave: "GO|goiania", aliquotaISS: 2.5 },
+      { id: "rAna", empresaId: "e1", uf: "GO", cidade: "Anápolis", chave: "GO|anapolis", aliquotaISS: 3, issDevidoNoLocal: true },
+      // A outra empresa com Goiânia marcada no local: não vaza para a e1
+      { id: "rGynE2", empresaId: "e2", uf: "GO", cidade: "Goiânia", chave: "GO|goiania", aliquotaISS: 4, issDevidoNoLocal: true },
+    ] });
+    const base = { nome: "Preventiva Goiânia", clienteId: "c1", tipo: "COMUM", ...ITENS, contatoClienteId: null };
+    const iss = async (id: string) => {
+      const o = await prisma.orcamento.findUnique({ where: { id }, select: { issAliquota: true, valorIss: true } });
+      return [Number(o.issAliquota), Number(o.valorIss)];
+    };
+
+    // OS em Goiânia (unidade de Goiânia): ISS devido em Senador Canedo, 5% de 1000 = 50
+    let r = await chamar("orcamentos", "POST", { ...base, unidadeId: "un1" });
+    expect(r.status).toBe(201);
+    expect(await iss(r.json.id)).toEqual([5, 50]);
+    // Sem unidade: o local é a cidade do cliente (Goiânia) — continua Senador Canedo
+    r = await chamar("orcamentos", "POST", { ...base, unidadeId: null });
+    expect(await iss(r.json.id)).toEqual([5, 50]);
+    // Anápolis está marcada "ISS devido no local": vale a alíquota de Anápolis
+    r = await chamar("orcamentos", "POST", { ...base, unidadeId: "unAna" });
+    const emAnapolis = r.json.id;
+    expect(await iss(emAnapolis)).toEqual([3, 30]);
+
+    // Edição: o ISS congelado fica; trocar o local e pedir 'atualizarIss' recalcula pela regra do novo local
+    r = await chamar("orcamentos/[id]", "PUT", { ...base, unidadeId: "un1" }, { id: emAnapolis });
+    expect(r.status).toBe(200);
+    expect(await iss(emAnapolis)).toEqual([3, 30]);
+    r = await chamar("orcamentos/[id]", "PUT", { ...base, unidadeId: "un1", atualizarIss: true }, { id: emAnapolis });
+    expect(await iss(emAnapolis)).toEqual([5, 50]);
+
+    // Se a empresa marcar Goiânia como exceção, a OS de Goiânia passa a usar 2,5% de Goiânia
+    await prisma.issMunicipio.update({ where: { id: "rGyn" }, data: { issDevidoNoLocal: true } });
+    r = await chamar("orcamentos", "POST", { ...base, unidadeId: "un1" });
+    expect(await iss(r.json.id)).toEqual([2.5, 25]);
+
+    // Os dados do construtor levam a regra (a tela mostra a alíquota e onde o ISS é devido enquanto o local muda)
+    const d = (await chamar("orcamentos/form-dados", "GET")).json;
+    expect(d.regraIss).toMatchObject({ aliquotaEmpresa: 2, prestador: { cidade: "Senador Canedo", uf: "GO" } });
+    expect(d.regraIss.cidades.map((c: any) => c.cidade).sort()).toEqual(["Anápolis", "Goiânia", "Senador Canedo"]);
+
+    // Cidade sem alíquota na tabela: fica a da empresa
+    await prisma.issMunicipio.update({ where: { id: "rSc" }, data: { aliquotaISS: null } });
+    await prisma.issMunicipio.update({ where: { id: "rGyn" }, data: { issDevidoNoLocal: false } });
+    r = await chamar("orcamentos", "POST", { ...base, unidadeId: "un1" });
+    expect(await iss(r.json.id)).toEqual([2, 20]);
+
+    await prisma.issMunicipio.deleteMany({ where: { id: { in: ["rSc", "rGyn", "rAna", "rGynE2"] } } });
+    await chamar("configuracoes", "PUT", { issAliquota: 5 });
   });
 });

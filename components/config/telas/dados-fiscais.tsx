@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { DadosFiscaisClient } from "@/components/fiscal/dados-fiscais-client";
 import { carregarEmitente } from "@/lib/nfse/emitente-server";
 import { IssMunicipios } from "@/components/fiscal/iss-municipios";
+import { RegraRetencaoEmpresa } from "@/components/fiscal/regra-retencao";
 
 /**
  * Dados fiscais da empresa como emitente de NFS-e (PlugNotas). Abre na gaveta de Configurações e
@@ -24,6 +25,10 @@ export async function TelaDadosFiscais({ voltar = "/configuracoes" }: { voltar?:
       {/* Anotações 01/12 (B): a regra fiscal de cada cidade onde a empresa presta serviço */}
       <div className="mt-4 bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <IssMunicipios />
+      </div>
+      {/* 17/12, item 3: quando reter IR, PIS, COFINS e CSLL, pelo regime do cliente */}
+      <div className="mt-4 bg-white rounded-card border border-surface-border p-4 sm:p-6">
+        <RegraRetencaoEmpresa />
       </div>
     </div>
   );

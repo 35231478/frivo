@@ -11,6 +11,7 @@ import { padroesOrcamento } from "@/lib/orcamentos/padroes-server";
 import { podeVerCusto } from "@/lib/orcamentos/estoque-margem-server";
 import { semCustoNosServicos } from "@/lib/orcamentos/estoque-margem";
 import { responsaveisTecnicos } from "@/lib/rt/responsaveis-server";
+import { regraIssOrcamento } from "@/lib/orcamentos/iss-orcamento-server";
 
 export const metadata: Metadata = { title: "Editar orçamento" };
 
@@ -45,7 +46,7 @@ export default async function EditarOrcamentoPage({
     redirect(`/orcamentos/${id}`);
   }
 
-  const [clientes, servicos, produtos, tecnicos, termoTemplates, cfg] = await Promise.all([
+  const [clientes, servicos, produtos, tecnicos, termoTemplates, regraIss] = await Promise.all([
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
       select: { id: true, nome: true, nomeFantasia: true },
@@ -69,7 +70,7 @@ export default async function EditarOrcamentoPage({
       select: { id: true, nome: true, conteudo: true },
       orderBy: { nome: "asc" },
     }),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
+    regraIssOrcamento(empresaId),
   ]);
   // Só para os textos de ajuda (ex.: validade padrão); os valores do orçamento são os gravados
   const padroes = await padroesOrcamento(empresaId);
@@ -168,7 +169,8 @@ export default async function EditarOrcamentoPage({
       tecnicos={tecnicos}
       termoTemplates={termoTemplates}
       inicial={inicial}
-      issAliquota={Number(cfg?.issAliquota ?? 0)}
+      issAliquota={regraIss.aliquotaEmpresa}
+      regraIss={regraIss}
       iaDisponivel={!!process.env.ANTHROPIC_API_KEY}
       padroes={padroes}
     /></ProtegerSaida>
