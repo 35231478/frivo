@@ -74,8 +74,8 @@ Legenda: **Tem** = o Frivo já faz; **Parcial**; **Falta**; **Sem par** = o Cont
 | Nova receita avulsa | Sem retenção (`components/financeiro/lancamento/form-lancamento.tsx`). | A venda avulsa calcula. | **Falta** (o caminho do Frivo para isso é faturar; a receita avulsa é sem nota) |
 | NFS-e | Só o ISS retido (`lib/nfse/servico.ts`: `iss.retido` e `responsavelRetencao`). | Os federais retidos vão na nota; no Padrão Nacional, PIS, COFINS e CSLL aparecem juntos como CSRF no PDF e separados no XML. | **Falta** |
 | Mudar o contrato depois | A fatura nova usa a regra do momento; fatura já gerada não muda. | Igual; tem "Editar todas as próximas vendas do contrato". | **Tem** |
-| Relatório de retenções | Não há. | A Central não tem artigo dedicado. | **Falta** (pedido típico do contador) |
-| DRE | Receita pelo valor recebido (líquido); retenções não aparecem como dedução (`lib/financeiro/dre-server.ts`). | Há artigo sobre configurar ISS e INSS retidos como dedução da receita na DRE (só o título foi visto). | **Falta** |
+| Relatório de retenções | Não há. | A Central não tem artigo dedicado. | **Feito**: Relatórios > Análise financeira > Retenções na fonte, por mês, imposto e cliente, com Excel (`lib/financeiro/relatorio-retencoes.ts`). |
+| DRE | Receita pelo valor recebido (líquido); retenções não aparecem como dedução (`lib/financeiro/dre-server.ts`). | Há artigo sobre configurar ISS e INSS retidos como dedução da receita na DRE (só o título foi visto). | **Feito**: na visão por competência a receita bruta vai pelo valor da nota e as retenções entram em Deduções, uma linha por imposto; o resultado não muda. A visão de caixa continua pelo recebido. |
 
 ### 4. Retenção quando a empresa é tomadora (contas a pagar)
 
@@ -92,7 +92,7 @@ Legenda: **Tem** = o Frivo já faz; **Parcial**; **Falta**; **Sem par** = o Cont
    - Na empresa, a regra global do Conta Azul: "sempre / acima do limite / nunca" para PIS-COFINS-CSLL juntos e para o IRRF (SQL aditivo em `configuracoes`).
    - O serviço e a cidade continuam dizendo o que é retível.
 3. **Município de incidência na NFS-e.** Feito em 17/12 com a correção do Edione: na Termofrio todo ISS é 5% e devido a Senador Canedo (município do prestador), mesmo com o serviço feito na cidade do cliente. A nota informa o município de incidência pela regra de Dados fiscais (padrão: prestador; exceção marcada na cidade ou no serviço: local da prestação), e o local vai como informação.
-4. **Relatório de retenções** por mês, imposto e cliente, a partir das faturas. A DRE ganha a linha de deduções.
+4. **Relatório de retenções** por mês, imposto e cliente, a partir das faturas. A DRE ganha a linha de deduções. **Feito.**
 5. **ISS do orçamento pela regra da cidade** do local escolhido.
 6. **Alíquotas padrão sugeridas** no serviço (PIS 0,65%, COFINS 3%, CSLL 1%, IR 1,5%).
 7. **Retenção na conta a pagar** (empresa tomadora): pede conversa antes. A Central do Conta Azul não ajuda a definir.
