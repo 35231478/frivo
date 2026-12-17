@@ -46,7 +46,7 @@ export function filtrarChecklists<T extends { status: string; veiculo: { placa: 
     && (!q || `${c.veiculo.placa} ${c.veiculo.modelo} ${c.colaborador?.nome ?? ""} ${c.template.nome}`.toLowerCase().includes(q)));
 }
 
-const AJUDA = "Checklists já enviados. Excluir é reversível: o checklist inativado sai da lista e das contagens, e pode ser reativado na aba Inativos.";
+const AJUDA = "Checklists já enviados. O checklist inativado sai da lista e das contagens, e pode ser reativado na aba Inativos.";
 
 /** O erro que a rota devolveu ({ erro }) ou o texto de reserva */
 async function erroDa(res: Response, reserva: string): Promise<string> {
@@ -63,7 +63,7 @@ const selo = (status: string) => (
 
 /**
  * Checklists de veículo PREENCHIDOS, no padrão de lista (tabela no desktop, cartões no celular), com
- * Detalhe, Editar e Excluir — reversível: inativa, e a aba "Inativos" traz o Reativar.
+ * Detalhe, Editar e Inativar — a aba "Inativos" traz o Reativar.
  *
  * Ver: Veículos › visualizar. Editar e reativar: Veículos › gerenciar. Inativar: Veículos › excluir.
  * São as mesmas permissões das rotas, que recusam de qualquer jeito; se o servidor recusa, a lista
@@ -71,7 +71,7 @@ const selo = (status: string) => (
  */
 export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
   veiculoId?: string; colaboradores: { id: string; nome: string }[];
-  /** Depois de editar, excluir ou reativar (a ficha do veículo recarrega as contagens) */
+  /** Depois de editar, inativar ou reativar (a ficha do veículo recarrega as contagens) */
   onMudou?: () => void;
 }) {
   const { pode } = usePermissoes();
@@ -140,15 +140,15 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
 
   async function inativar(c: Linha) {
     if (!(await confirmar({
-      titulo: "Excluir este checklist?",
+      titulo: "Inativar este checklist?",
       mensagem: `Sai da lista e das contagens ${nome(c)}. As respostas ficam guardadas; dá para reativar na aba Inativos.`,
-      perigo: true, confirmarTexto: "Excluir",
+      perigo: true, confirmarTexto: "Inativar",
     }))) return;
     setOcupado(c.id);
     try {
       const res = await fetch(`/api/checklists/${c.id}`, { method: "DELETE" });
-      if (!res.ok) { toast(await erroDa(res, "Não foi possível excluir o checklist."), "erro"); return; }
-      toast("Checklist excluído. Está na aba Inativos.");
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível inativar o checklist."), "erro"); return; }
+      toast("Checklist inativado. Está na aba Inativos.");
       await carregar(aba); onMudou?.();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
@@ -171,7 +171,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
         <button type="button" onClick={() => setAberto({ id: c.id, modo: "editar" })} aria-label={`Editar ${nome(c)}`} title="Editar" className={btn} data-editar-checklist={c.id}><Pencil className="w-4 h-4" aria-hidden /></button>
       )}
       {aba === "ativos" && podeInativar && (
-        <button type="button" onClick={() => void inativar(c)} disabled={ocupado === c.id} aria-label={`Excluir ${nome(c)}`} title="Excluir" className={cn(btn, "hover:text-atrasado hover:bg-atrasado-claro")} data-inativar-checklist={c.id}><Ban className="w-4 h-4" aria-hidden /></button>
+        <button type="button" onClick={() => void inativar(c)} disabled={ocupado === c.id} aria-label={`Inativar ${nome(c)}`} title="Inativar" className={cn(btn, "hover:text-atrasado hover:bg-atrasado-claro")} data-inativar-checklist={c.id}><Ban className="w-4 h-4" aria-hidden /></button>
       )}
       {aba === "inativos" && podeReativar && (
         <button type="button" onClick={() => void reativar(c)} disabled={ocupado === c.id} aria-label={`Reativar ${nome(c)}`} title="Reativar" className={cn(btn, "hover:text-ok-texto hover:bg-ok-claro")} data-reativar-checklist={c.id}><RotateCcw className="w-4 h-4" aria-hidden /></button>
@@ -181,7 +181,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
   const resumo = (c: Linha) => `${c.totalItens} ${c.totalItens === 1 ? "item" : "itens"}${c.alertas ? ` · ${c.alertas} ${c.alertas === 1 ? "alerta" : "alertas"}` : ""}`;
 
   // As larguras cabem na página (1440 com o menu aberto) e na ficha do veículo, que é mais estreita:
-  // lá o modelo fica escondido por padrão e a aba Inativos troca a coluna de itens pela de quem excluiu
+  // lá o modelo fica escondido por padrão e a aba Inativos troca a coluna de itens pela de quem inativou
   const colunas: ColunaPro[] = [
     { id: "data", titulo: aba === "inativos" ? "Preenchido em" : "Data", largura: 158, obrigatoria: true, classe: "whitespace-nowrap" },
     ...(veiculoId ? [] : [{ id: "veiculo", titulo: "Veículo", largura: 180, obrigatoria: true, classe: "truncate" }]),
@@ -189,7 +189,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     veiculoId ? { id: "colaborador", titulo: "Colaborador", minimo: 140, classe: "truncate" } : { id: "colaborador", titulo: "Colaborador", largura: 150, classe: "truncate" },
     ...(aba === "inativos" ? [] : [{ id: "itens", titulo: "Itens", largura: 150 }]),
     { id: "status", titulo: "Status", largura: 116 },
-    ...(aba === "inativos" ? [{ id: "inativado", titulo: "Excluído em", largura: 190, classe: "truncate" }] : []),
+    ...(aba === "inativos" ? [{ id: "inativado", titulo: "Inativado em", largura: 190, classe: "truncate" }] : []),
     { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 104, alinhar: "direita" as const, classe: "py-0.5" },
   ];
 
@@ -220,7 +220,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
                     <p className="text-sm font-medium text-ink">{veiculoId ? formatarDataHora(c.criadoEm) : `${c.veiculo.placa} · ${c.veiculo.modelo}`}</p>
                     <p className="text-xs text-ink-muted truncate">{[veiculoId ? null : formatarDataHora(c.criadoEm), c.template.nome, c.colaborador?.nome].filter(Boolean).join(" · ")}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">{selo(c.status)}<span>{resumo(c)}</span></div>
-                    {c.inativadoEm && <p className="mt-1 text-xs text-ink-subtle">Excluído em {formatarDataHora(c.inativadoEm)}{c.inativadoPor ? ` por ${c.inativadoPor.nome}` : ""}</p>}
+                    {c.inativadoEm && <p className="mt-1 text-xs text-ink-subtle">Inativado em {formatarDataHora(c.inativadoEm)}{c.inativadoPor ? ` por ${c.inativadoPor.nome}` : ""}</p>}
                   </div>
                   <div className="shrink-0 -mr-1">{acoes(c)}</div>
                 </li>
@@ -358,7 +358,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
                   <dd><ul className="text-ink space-y-0.5">{d.correcoes.map((c, i) => <li key={`${c.feitoEm}-${i}`}>{formatarDataHora(c.feitoEm)}: {c.detalhes}</li>)}</ul></dd>
                 </div>
               )}
-              {d.inativadoEm && <div className="col-span-2" data-inativado><dt className="text-xs text-ink-muted">Excluído em</dt><dd className="text-ink">{formatarDataHora(d.inativadoEm)}{d.inativadoPor ? ` · ${d.inativadoPor.nome}` : ""}</dd></div>}
+              {d.inativadoEm && <div className="col-span-2" data-inativado><dt className="text-xs text-ink-muted">Inativado em</dt><dd className="text-ink">{formatarDataHora(d.inativadoEm)}{d.inativadoPor ? ` · ${d.inativadoPor.nome}` : ""}</dd></div>}
             </dl>
 
             {editando ? (

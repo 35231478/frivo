@@ -40,10 +40,17 @@ const logar = (o: { permissoes?: Permissoes; role?: string; empresaId?: string; 
 };
 const soEstoque = (): Permissoes => ({ ...permissoesVazias(), estoque: { visualizar: true, gerenciar: false, separar: false, contar: false, aprovarContagem: false } } as Permissoes);
 
+/**
+ * ES-20 (varredura 16/12): a rota GET /api/estoque saiu (nenhuma tela a chamava; a tela lê o lib direto). A lista é a
+ * mesma da tela: lib/estoque/servidor › listarEstoque com o custo só para quem pode ver (usuarioVeCustoDeCompra).
+ */
 async function listaApi(qs = "") {
-  const { GET } = await import("@/app/api/estoque/route");
-  const res: Response = await GET(new NextRequest(`http://localhost/api/estoque${qs ? `?${qs}` : ""}`));
-  return { status: res.status, json: await res.json().catch(() => null) as any };
+  const [{ listarEstoque }, { usuarioVeCustoDeCompra }, { paramsDe }] = await Promise.all([
+    import("@/lib/estoque/servidor"), import("@/lib/estoque/custo-acesso"), import("@/lib/listagem"),
+  ]);
+  const u = sessao.atual.user;
+  const lista = await listarEstoque(u.empresaId, paramsDe(new URLSearchParams(qs)), { comCusto: usuarioVeCustoDeCompra(u) });
+  return { status: 200, json: JSON.parse(JSON.stringify(lista)) as any };
 }
 async function tela(qs = "") {
   url.atual = qs;
@@ -143,7 +150,7 @@ describe.skipIf(!URL_PG)("Estoque — lista com uma informação por coluna (Pos
     expect(consultas).toBe(1);
   });
 
-  it("API: uma informação por campo; custo médio para quem vê custo; o papel TECNICO nem recebe a chave", async () => {
+  it("lista: uma informação por campo; custo médio para quem vê custo; o papel TECNICO nem recebe a chave", async () => {
     const r = await listaApi();
     expect(r.status).toBe(200);
     const p1 = r.json.itens.find((i: any) => i.id === "p1");
@@ -157,10 +164,6 @@ describe.skipIf(!URL_PG)("Estoque — lista com uma informação por coluna (Pos
     const t = await listaApi();
     expect(t.status).toBe(200);
     expect(t.json.itens.every((i: any) => !("custoMedio" in i))).toBe(true);
-    logar({ role: "OPERADOR", permissoes: permissoesVazias() });
-    expect((await listaApi()).status).toBe(403);
-    sessao.atual = null;
-    expect((await listaApi()).status).toBe(401);
     logar();
   });
 

@@ -104,12 +104,35 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Estoque (PostgreSQL real)", () =>
 
   /* ═════════ o gate nas rotas do Estoque ═════════ */
 
-  describe("A API do Estoque recusa o módulo desligado", () => {
-    const lista = () => chamar("estoque", "GET");
+  /*
+   * ES-20: a GET /api/estoque (lista de saldos) saiu: nenhuma tela a chamava (a tela de Saldos lê pela lib no servidor).
+   * A guarda das rotas do Estoque que ficaram é a mesma que ela usava, exigirPermissao("estoque", "visualizar"):
+   * permissão primeiro, depois o módulo da empresa. Aqui ela é exercida pela visualização rápida da nota de compra
+   * (GET, Estoque › visualizar), com uma nota de cada empresa para a resposta 200.
+   */
+  const notaDoGate = async (empresaId: string) => {
+    const id = `nf-gate-${empresaId}`;
+    const fornecedorId = `f-gate-${empresaId}`;
+    await prisma.fornecedor.upsert({ where: { id: fornecedorId }, update: {}, create: {
+      id: fornecedorId, empresaId, nome: "Fornecedor do gate", documento: empresaId === "e1" ? "11.111.111/0001-11" : "22.222.222/0001-22",
+    } });
+    await prisma.notaCompra.upsert({ where: { id }, update: {}, create: {
+      id, empresaId, fornecedorId, chaveAcesso: `3526111111111100011155001${empresaId === "e1" ? "1" : "2"}`.padEnd(44, "0"), numero: "900", serie: "1",
+      dataEmissao: new Date("2026-11-10T12:00:00Z"), valorTotal: 100, xml: "<nfeProc/>", emitenteNome: "Fornecedor do gate",
+      emitenteCnpj: empresaId === "e1" ? "11111111000111" : "22222222000122",
+    } });
+    return id;
+  };
+  const rotaDoEstoque = async (empresaId = sessao.atual.user.empresaId) =>
+    chamar("compras/notas/[id]/visualizar", "GET", undefined, { id: await notaDoGate(empresaId) });
 
-    it("ligado: a lista do estoque responde com os produtos", async () => {
+  describe("A API do Estoque recusa o módulo desligado", () => {
+    const lista = () => rotaDoEstoque();
+
+    it("ligado: a rota do estoque responde com o dado da empresa", async () => {
       const r = await lista();
       expect(r.status).toBe(200);
+      expect(r.json.nota.id).toBe("nf-gate-e1");
     });
 
     it("desligado: 403 com o módulo e a mensagem que a tela precisa", async () => {
@@ -131,6 +154,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Estoque (PostgreSQL real)", () =>
       await desligar("estoque");
       logar({ id: "uB", empresaId: "e2" });
       expect((await lista()).status).toBe(200);
+      expect((await rotaDoEstoque("e1")).status).toBe(404); // e a nota da e1 não atravessa
     });
 
     it("sem permissão continua 403 de PERMISSÃO (o RBAC é a primeira porta)", async () => {
@@ -304,7 +328,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Estoque (PostgreSQL real)", () =>
       expect(await prisma.movimentacaoEstoque.count()).toBe(antes.movs);
 
       await ligar("estoque");
-      const r = await chamar("estoque", "GET");
+      const r = await rotaDoEstoque();
       expect(r.status).toBe(200);
       expect(Number((await prisma.produto.findUnique({ where: { id: "p2" } })).saldo)).toBe(antes.saldo);
       await prisma.movimentacaoEstoque.deleteMany({});

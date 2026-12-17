@@ -572,7 +572,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                   <ClipboardCheck className="w-4 h-4" aria-hidden /> Preencher novo checklist
                 </Link>
               )}
-              {/* Só monta com a aba aberta: a lista vem da rota (com Detalhe, Editar e Excluir por permissão) */}
+              {/* Só monta com a aba aberta: a lista vem da rota (com Detalhe, Editar e Inativar por permissão) */}
               {aba === "checklists" && veiculoId && (
                 <ChecklistsPreenchidos veiculoId={veiculoId} colaboradores={colaboradores} onMudou={() => router.refresh()} />
               )}
