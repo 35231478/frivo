@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,7 @@ export function IntegracoesBancarias() {
           <section key={b.id} className="bg-white border border-surface-border rounded-card flex flex-col" data-banco={b.id}>
             <header className="flex items-start justify-between gap-3 px-5 pt-5">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-10 h-10 rounded-lg bg-surface-alt text-ink-muted text-xs font-bold flex items-center justify-center shrink-0" aria-hidden>{b.compe}</span>
+                <LogoBanco codigoBanco={b.compe} banco={b.nome} tamanho="lg" />
                 <div className="min-w-0">
                   <p className="text-base font-semibold text-ink truncate">{b.nome}</p>
                   {b.situacao?.motivo

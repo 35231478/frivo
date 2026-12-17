@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { cn } from "@/lib/utils";
@@ -64,6 +65,14 @@ export function valoresDoItem(def: DefCadastro, item: ItemCadastro): Record<stri
     const v = registro[c.nome];
     return [c.nome, v == null ? "" : campo?.formatar ? campo.formatar(String(v)) : String(v)];
   }));
+}
+
+/** A conta financeira aparece com o logo do banco no seletor (a opção e o campo escolhido), como na lista de contas */
+function iconeDoItem(entidade: EntidadeCadastro, item: ItemCadastro | null) {
+  if (entidade !== "contas-bancarias" || !item) return undefined;
+  const codigo = typeof item.codigoBanco === "string" ? item.codigoBanco : null;
+  const banco = typeof item.banco === "string" ? item.banco : null;
+  return <LogoBanco codigoBanco={codigo} banco={banco} semBanco={item.tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} />;
 }
 
 /**
@@ -181,7 +190,7 @@ export function SeletorCadastro({
         placeholder={carregando ? "Carregando…" : textoVazio}
         atributos={{ "data-seletor-cadastro": entidade }}
         options={[
-          ...opcoes.map((o) => ({ value: o.valor, label: o.rotulo, inativo: o.inativo, atributos: { "data-inativo": o.inativo ? "" : undefined } })),
+          ...opcoes.map((o) => ({ value: o.valor, label: o.rotulo, inativo: o.inativo, icone: iconeDoItem(entidade, o.item), atributos: { "data-inativo": o.inativo ? "" : undefined } })),
           ...(carregando ? [] : adicionais ?? []),
         ]}
         acao={comCriar && !carregando ? { rotulo: `${def.feminino ? "Nova" : "Novo"} ${def.singular}…`, onClick: () => setModal(true) } : undefined}
