@@ -16,14 +16,14 @@ export interface BancoCobranca {
   disponivel: boolean;
   /**
    * O adaptador do banco está liberado: emite, consulta e testa a conexão. false = dá para salvar a configuração, mas
-   * nada sai por este banco (o Itaú, até o adaptador ser escrito pela documentação oficial: docs/boletos/passagem.md)
+   * nada sai por este banco (um banco novo, enquanto o adaptador não existe)
    */
   emite: boolean;
 }
 
 export const BANCOS_COBRANCA: readonly BancoCobranca[] = [
   { id: "INTER", nome: "Banco Inter", compe: "077", disponivel: true, emite: true },
-  { id: "ITAU", nome: "Itaú", compe: "341", disponivel: true, emite: false },
+  { id: "ITAU", nome: "Itaú", compe: "341", disponivel: true, emite: true },
 ];
 
 export const bancoCobranca = (id: string | null | undefined): BancoCobranca | null => BANCOS_COBRANCA.find((b) => b.id === id) ?? null;
@@ -106,6 +106,9 @@ export function faltasDoItau(i: {
     const x = (v ?? "").trim();
     if (!x) f.push(nome);
     else if (!/^\d+$/.test(x)) f.push(`${nome} só com números`);
+    // O beneficiário no Itaú: agência de 4 números; conta de 5 e o dígito (docs/boletos/itau/README.md)
+    else if (nome === "agência" && x.length > 4) f.push("agência com até 4 números");
+    else if (nome === "conta" && (x.length < 2 || x.length > 6)) f.push("conta com até 5 números e o dígito");
   }
   return f;
 }

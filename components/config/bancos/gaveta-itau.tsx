@@ -1,42 +1,47 @@
 "use client";
 
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Drawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Dica } from "@/components/ui/dica";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { StatusPill } from "@/components/ui/status-pill";
-import { Upload, AlertTriangle } from "lucide-react";
+import { Upload, Plug, AlertTriangle, Copy } from "lucide-react";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { formatarData } from "@/lib/utils";
 import type { SituacaoBanco } from "@/lib/bancos/registro";
 
-const DICA_CREDENCIAIS = "No portal de desenvolvedores do Itaú, crie a aplicação de Cobrança (boleto com Pix) e copie o Client ID e o Client Secret. Teste em Sandbox antes de Produção.";
-const DICA_CERTIFICADO = "O certificado dinâmico da aplicação e a chave gerada junto, usados na conexão segura com o banco.";
-const DICA_BENEFICIARIO = "A agência e a conta PJ do Itaú em que a cobrança está contratada, e a carteira de cobrança (ex.: 109). Só números.";
+const DICA_AMBIENTE = "Em Teste, o Itaú confere cada boleto e não registra nada: o cliente não recebe cobrança. Em Produção, o boleto é registrado de verdade.";
+const DICA_CREDENCIAIS = "O Client ID vem no e-mail de implantação do Itaú; o Client Secret vem na resposta do certificado.";
+const DICA_CERTIFICADO = "O certificado da aplicação (.crt, vale 1 ano) e a chave gerada junto (.key), usados na conexão segura com o banco.";
+const DICA_BENEFICIARIO = "A agência (4 números) e a conta PJ com o dígito em que a cobrança está contratada, e a carteira (109). Só números.";
+const DICA_NOSSO_NUMERO = "O número de cada boleto na carteira, gerado pelo Frivo em sequência. Se a empresa já emitiu boletos no Itaú por outro sistema, comece acima do último usado.";
 const DICA_CONTA_FRIVO = "A conta de Contas financeiras em que o dinheiro do boleto entra quando o banco confirma o pagamento.";
 const DICA_SEGREDOS = "Os segredos, o certificado e a chave ficam cifrados por empresa e nunca voltam para a tela.";
-const DICA_EM_BREVE = "A configuração fica salva. Os boletos continuam saindo pelo banco ligado até a emissão pelo Itaú ser liberada.";
+const DICA_AVISO = "Ao ligar em Produção, o Frivo registra no Itaú o aviso de pagamento: o boleto pago é baixado na hora. Sem ele, a conferência diária baixa.";
+
+/** O passo a passo do certificado (guia oficial do Itaú), com os comandos prontos para copiar */
+const CMD_CSR = 'openssl req -new -subj "/CN=SEU_CLIENT_ID/OU=EMPRESA/L=CIDADE/ST=UF/C=BR" -out itau.csr -nodes -sha512 -newkey rsa:2048 -keyout itau.key';
+const CMD_ENVIO = 'curl -X POST https://sts.itau.com.br/seguranca/v1/certificado/solicitacao -H "Content-Type: text/plain" -H "Authorization: Bearer TOKEN_TEMPORARIO" --data-binary @itau.csr';
 
 interface Leitura {
   emite: boolean; ativo: boolean; ambiente: "SANDBOX" | "PRODUCAO"; clientId: string; agencia: string; conta: string; carteira: string;
   temClientSecret: boolean; temCertificado: boolean; temChavePrivada: boolean;
   certificadoValidoAte: string | null; certificadoTom: "ok" | "atencao" | "atrasado" | null;
-  contaBancariaId: string | null; situacaoBanco: SituacaoBanco;
+  contaBancariaId: string | null; situacaoBanco: SituacaoBanco; nossoNumeroProximo: number; avisoRegistradoEm: string | null;
   contas: { id: string; nome: string }[];
 }
 
 const soDigitos = (v: string) => v.replace(/\D/g, "");
 
 /**
- * Integrações bancárias › Itaú: a gaveta de configuração (ambiente, credenciais, certificado, beneficiário e a conta
- * de recebimento), no molde da do Inter. Enquanto a emissão pelo Itaú não é liberada, não há Ligar nem Testar
- * conexão: só salvar. Segredos nunca voltam: "Salvo" e Trocar.
+ * Integrações bancárias › Itaú: a gaveta de configuração (modo, credenciais, certificado com o passo a passo,
+ * beneficiário, nosso número e a conta de recebimento), no molde da do Inter: Testar conexão, Ligar/Desligar e Salvar.
+ * Segredos nunca voltam: "Salvo" e Trocar.
  */
 export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onFechar: () => void; onMudou: () => void }) {
   const podeEditar = usePodeGerenciarConfig();
@@ -47,6 +52,10 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
   const [agencia, setAgencia] = useState("");
   const [conta, setConta] = useState("");
   const [carteira, setCarteira] = useState("");
+  const [nossoNumero, setNossoNumero] = useState("");
+  const [testando, setTestando] = useState(false);
+  const [teste, setTeste] = useState<{ ok: boolean; erro?: string } | null>(null);
+  const [passos, setPassos] = useState(false);
   const [contaId, setContaId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [certificado, setCertificado] = useState("");
@@ -60,6 +69,7 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
 
   function aplicar(x: Leitura) {
     setD(x); setAmbiente(x.ambiente); setClientId(x.clientId ?? ""); setAgencia(x.agencia ?? ""); setConta(x.conta ?? ""); setCarteira(x.carteira ?? "");
+    setNossoNumero(String(x.nossoNumeroProximo ?? 1));
     setContaId(x.contaBancariaId ?? ""); setClientSecret(""); setCertificado(""); setChavePrivada(""); setTrocandoSecret(false); setTrocandoCert(false);
   }
   async function carregar() {
@@ -72,12 +82,12 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
   }
   useEffect(() => {
     if (!aberto) return;
-    setD(null); setErro("");
+    setD(null); setErro(""); setTeste(null); setPassos(false);
     void carregar();
   }, [aberto]);
 
   const alterado = !!d && (ambiente !== d.ambiente || clientId !== (d.clientId ?? "") || agencia !== (d.agencia ?? "") || conta !== (d.conta ?? "")
-    || carteira !== (d.carteira ?? "") || contaId !== (d.contaBancariaId ?? "") || !!clientSecret || !!certificado || !!chavePrivada);
+    || carteira !== (d.carteira ?? "") || nossoNumero !== String(d.nossoNumeroProximo ?? 1) || contaId !== (d.contaBancariaId ?? "") || !!clientSecret || !!certificado || !!chavePrivada);
 
   function lerArquivo(e: React.ChangeEvent<HTMLInputElement>, set: (v: string) => void) {
     const file = e.target.files?.[0];
@@ -88,28 +98,68 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
     reader.readAsText(file);
   }
 
-  async function salvar() {
-    if (!d) return;
+  async function gravar(body: Record<string, unknown>, aviso: string) {
     setSalvando(true); setErro("");
-    const body: Record<string, unknown> = { ambiente, clientId, agencia, conta, carteira };
-    if (contaId !== (d.contaBancariaId ?? "")) body.contaBancariaId = contaId || null;
-    if (clientSecret) body.clientSecret = clientSecret;
-    if (certificado) body.certificado = certificado;
-    if (chavePrivada) body.chavePrivada = chavePrivada;
     try {
       const res = await fetch("/api/integracoes/bancos/itau", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar.")); setSalvando(false); return; }
-      toast("Integração do Itaú salva.", "sucesso");
+      const r = await res.json().catch(() => ({}));
+      const pendente = r?.avisoRegistrado === false ? r.avisoPendente : null;
+      toast(pendente ? `${aviso} Aviso de pagamento não registrado no Itaú: ${pendente}` : aviso, pendente ? "erro" : "sucesso");
       await carregar();
       onMudou();
     } catch { setErro("Sem conexão. Tente de novo."); }
     setSalvando(false);
   }
 
+  async function salvar() {
+    if (!d) return;
+    const body: Record<string, unknown> = { ambiente, clientId, agencia, conta, carteira };
+    const nn = Number(nossoNumero);
+    if (nossoNumero !== String(d.nossoNumeroProximo ?? 1)) body.nossoNumeroProximo = Number.isFinite(nn) ? nn : 0;
+    if (contaId !== (d.contaBancariaId ?? "")) body.contaBancariaId = contaId || null;
+    if (clientSecret) body.clientSecret = clientSecret;
+    if (certificado) body.certificado = certificado;
+    if (chavePrivada) body.chavePrivada = chavePrivada;
+    await gravar(body, "Integração do Itaú salva.");
+  }
+
+  async function ligarDesligar(liga: boolean) {
+    if (!liga && !(await confirmar({
+      titulo: "Desligar o Itaú?",
+      mensagem: "Os boletos param de sair por este banco até ligar de novo. As credenciais e o certificado ficam salvos.",
+      perigo: true, confirmarTexto: "Desligar",
+    }))) return;
+    await gravar({ ativo: liga }, liga ? "Itaú ligado." : "Itaú desligado.");
+  }
+
+  async function testar() {
+    setTestando(true); setTeste(null);
+    try {
+      const res = await fetch("/api/integracoes/bancos/itau", { method: "POST" });
+      setTeste(await res.json().catch(() => ({ ok: false, erro: "Resposta inválida." })));
+    } catch { setTeste({ ok: false, erro: "Sem conexão. Tente de novo." }); }
+    setTestando(false);
+    await carregar();
+    onMudou();
+  }
+
+  function copiar(t: string) {
+    void navigator.clipboard?.writeText(t).then(() => toast("Comando copiado.", "sucesso"), () => toast("Não foi possível copiar.", "erro"));
+  }
+
   const s = d?.situacaoBanco;
   const rodape = d && podeEditar ? (
-    <div className="flex items-center justify-end gap-2 w-full">
-      <Button type="button" loading={salvando} disabled={!alterado} onClick={salvar} data-salvar-itau>Salvar</Button>
+    <div className="flex items-center justify-between gap-2 w-full">
+      <Button type="button" variant="secondary" loading={testando} disabled={alterado || (s?.codigo === "PENDENTE" && s.motivo !== "Desligado")} onClick={testar} data-testar-itau>
+        <Plug className="w-4 h-4" aria-hidden /> Testar conexão
+      </Button>
+      <div className="flex items-center gap-2">
+        {d.ativo
+          ? <Button type="button" variant="outline" className="text-atrasado" disabled={salvando} onClick={() => void ligarDesligar(false)} data-desligar-itau>Desligar</Button>
+          : <Button type="button" variant="secondary" disabled={salvando || alterado} onClick={() => void ligarDesligar(true)} data-ligar-itau>Ligar</Button>}
+        <Button type="button" loading={salvando} disabled={!alterado} onClick={salvar} data-salvar-itau>Salvar</Button>
+      </div>
     </div>
   ) : undefined;
 
@@ -123,27 +173,32 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
               <div className="min-w-0">
                 {s?.motivo && (
                   <p className={`text-sm flex items-center gap-1 ${s.codigo === "ERRO" ? "text-atrasado-texto" : "text-ink-muted"}`} data-motivo-situacao>
-                    {s.motivo}{s.codigo === "AGUARDANDO" && <Dica rotulo="Emissão em breve" texto={DICA_EM_BREVE} />}
+                    {s.motivo}
                   </p>
                 )}
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {ambiente === "SANDBOX" && (
                   <span className="inline-flex items-center gap-1 bg-atencao-claro text-atencao-texto text-xs font-semibold px-2.5 py-1 rounded-full" data-aviso-sandbox>
-                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden /> Sandbox
+                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden /> Modo teste
                   </span>
                 )}
                 {s && <StatusPill tom={s.tom} tamanho="sm">{s.texto}</StatusPill>}
               </div>
             </div>
 
+            {teste && (
+              <p role="status" className={`text-sm rounded-lg px-3 py-2 ${teste.ok ? "bg-success-50 text-success-700" : "bg-atrasado-claro text-atrasado-texto"}`} data-resultado-teste>
+                {teste.ok ? "Conexão com o Itaú funcionando." : `Falhou: ${teste.erro ?? "erro desconhecido"}`}
+              </p>
+            )}
             {erro && <p role="alert" className="text-sm bg-atrasado-claro text-atrasado-texto rounded-lg px-3 py-2" data-erro-itau>{erro}</p>}
 
             <fieldset disabled={!podeEditar} className="space-y-6 min-w-0">
               <FormSection title="Conexão" dica={DICA_SEGREDOS}>
-                <FormField label="Ambiente">
+                <FormField label="Modo" dica={DICA_AMBIENTE}>
                   <Select value={ambiente} onChange={(e) => setAmbiente(e.target.value as "SANDBOX" | "PRODUCAO")} data-ambiente>
-                    <option value="SANDBOX">Sandbox (testes)</option>
+                    <option value="SANDBOX">Teste (o banco confere e não registra)</option>
                     <option value="PRODUCAO">Produção</option>
                   </Select>
                 </FormField>
@@ -180,6 +235,28 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
                   )}
                 </div>
                 {(trocandoCert || !(d.temCertificado || d.temChavePrivada)) && (
+                  <div className="text-sm" data-passos-certificado>
+                    <button type="button" className="font-medium text-acento hover:text-acento-hover" aria-expanded={passos} onClick={() => setPassos((v) => !v)} data-abrir-passos>
+                      Como gerar o certificado
+                    </button>
+                    {passos && (
+                      <ol className="mt-2 space-y-2 list-decimal pl-5 text-ink-muted" data-lista-passos>
+                        <li>Pegue no e-mail do Itaú o Client ID e o token temporário (vale 7 dias).</li>
+                        <li>
+                          No computador, gere a chave e o pedido, trocando SEU_CLIENT_ID, EMPRESA, CIDADE e UF:
+                          <Comando texto={CMD_CSR} onCopiar={copiar} />
+                        </li>
+                        <li>
+                          Envie o pedido com o token temporário:
+                          <Comando texto={CMD_ENVIO} onCopiar={copiar} />
+                        </li>
+                        <li>A resposta traz o Client Secret na primeira linha e o certificado depois: salve o certificado como itau.crt.</li>
+                        <li>Envie aqui o itau.crt e o itau.key e cole o Client Secret.</li>
+                      </ol>
+                    )}
+                  </div>
+                )}
+                {(trocandoCert || !(d.temCertificado || d.temChavePrivada)) && (
                   <div className="flex flex-wrap gap-2">
                     <input ref={certRef} type="file" accept=".crt,.pem,.cer,.txt" onChange={(e) => lerArquivo(e, setCertificado)} className="hidden" data-arquivo-certificado />
                     <input ref={chaveRef} type="file" accept=".key,.pem,.txt" onChange={(e) => lerArquivo(e, setChavePrivada)} className="hidden" data-arquivo-chave />
@@ -204,6 +281,10 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
                       name="banco-carteira" autoComplete="off" data-1p-ignore data-lpignore="true" data-carteira />
                   </FormField>
                 </FormGrid>
+                <FormField label="Próximo nosso número" dica={DICA_NOSSO_NUMERO}>
+                  <Input value={nossoNumero} onChange={(e) => setNossoNumero(soDigitos(e.target.value).slice(0, 8))} inputMode="numeric" maxLength={8}
+                    name="banco-nosso-numero" autoComplete="off" data-1p-ignore data-lpignore="true" data-nosso-numero className="max-w-[12rem]" />
+                </FormField>
               </FormSection>
 
               <FormSection title="Recebimento">
@@ -220,11 +301,32 @@ export function GavetaItau({ aberto, onFechar, onMudou }: { aberto: boolean; onF
                     </div>
                   )}
                 </FormField>
+                {d.ativo && d.ambiente === "PRODUCAO" && (
+                  <FormField label="Aviso de pagamento" dica={DICA_AVISO}>
+                    <p className="text-sm h-10 flex items-center" data-aviso-itau={d.avisoRegistradoEm ? "registrado" : "pendente"}>
+                      {d.avisoRegistradoEm
+                        ? <span className="text-ink">Registrado no Itaú em {formatarData(d.avisoRegistradoEm)}</span>
+                        : <span className="text-atencao-texto">Não registrado: os pagos são baixados na conferência diária</span>}
+                    </p>
+                  </FormField>
+                )}
               </FormSection>
             </fieldset>
             {!podeEditar && <SomenteLeitura />}
           </div>
         )}
     </Drawer>
+  );
+}
+
+/** Um comando do passo a passo, com o botão de copiar */
+function Comando({ texto, onCopiar }: { texto: string; onCopiar: (t: string) => void }) {
+  return (
+    <div className="mt-1 flex items-start gap-2 rounded-lg bg-surface-alt border border-surface-border px-2.5 py-2" data-comando>
+      <code className="flex-1 min-w-0 break-all text-xs text-ink font-mono">{texto}</code>
+      <button type="button" onClick={() => onCopiar(texto)} className="shrink-0 text-ink-subtle hover:text-ink" aria-label="Copiar comando" title="Copiar">
+        <Copy className="w-4 h-4" aria-hidden />
+      </button>
+    </div>
   );
 }

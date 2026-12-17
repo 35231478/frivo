@@ -7,6 +7,10 @@ import { chaveDoCertificado, motivoCertificadoRecusado, situacaoDoCertificadoPem
 import { bancoCobranca } from "@/lib/bancos/registro";
 import { situacaoDoItau } from "@/lib/bancos/situacao-server";
 import { bancoDaConta } from "@/lib/financeiro/bancos";
+import { faltasDoItau, juntar } from "@/lib/bancos/registro";
+import { carregarConfigItau, registrarAvisoItau, testarConexaoItau } from "@/lib/bancos/itau-api";
+import { registrarConversaComBanco } from "@/lib/financeiro/integracao-avisos-server";
+import { randomBytes } from "node:crypto";
 
 type Params = { params: Promise<{ banco: string }> };
 
@@ -24,6 +28,8 @@ const schema = z.object({
   certificado: z.string().max(50_000).optional().nullable(),
   chavePrivada: z.string().max(50_000).optional().nullable(),
   ativo: z.boolean().optional(),
+  /** Carteira 109: o próximo nosso número (só sobe; nunca volta para não repetir) */
+  nossoNumeroProximo: z.number().int().min(1).max(99_999_999).optional(),
 }).strict();
 
 const NAO_EMITE = "A emissão por este banco ainda não está liberada no Frivo: a configuração fica salva.";
@@ -63,6 +69,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     certificadoTexto: cert ? textoCertificadoBanco(cert) : null,
     certificadoTom: cert ? (cert.vencido ? "atrasado" : cert.vencendo ? "atencao" : "ok") : null,
     contaBancariaId: reg?.contaBancariaId ?? null,
+    nossoNumeroProximo: Number(reg?.nossoNumeroProximo ?? 1),
+    avisoRegistradoEm: reg?.webhookRegistradoEm?.toISOString() ?? null,
     situacaoBanco: situacaoDoItau(reg ?? null, b.emite),
     contas: contas.filter((c) => c.codigoBanco === b.compe).map((c) => ({ id: c.id, nome: c.nome, banco: bancoDaConta(c), codigoBanco: c.codigoBanco })),
   });
@@ -88,6 +96,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   const atual = await prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId, banco: b.id } } });
+  // O nosso número nunca volta: um número já usado no banco não pode sair de novo
+  if (d.nossoNumeroProximo !== undefined && atual && BigInt(d.nossoNumeroProximo) < atual.nossoNumeroProximo) {
+    return NextResponse.json({ erro: `O próximo nosso número não pode voltar: o atual é ${atual.nossoNumeroProximo}.` }, { status: 400 });
+  }
+  // Ligar só com tudo preenchido (o que falta, pelo nome)
+  if (d.ativo === true) {
+    const vale = <T,>(novo: T | undefined, velho: T) => (novo === undefined ? velho : novo);
+    const faltas = faltasDoItau({
+      clientId: vale(d.clientId, atual?.clientId ?? null), temSecret: !!(d.clientSecret || atual?.clientSecret),
+      temCertificado: !!(d.certificado || atual?.certificado), temChave: !!(d.chavePrivada || atual?.chavePrivada),
+      agencia: vale(d.agencia, atual?.agencia ?? null), conta: vale(d.conta, atual?.conta ?? null), carteira: vale(d.carteira, atual?.carteira ?? null),
+    });
+    if (faltas.length) return NextResponse.json({ erro: `Para ligar, falta ${juntar(faltas)}.` }, { status: 400 });
+  }
   // Certificado ilegível, vencido ou com a chave de outro par: recusa no envio
   if (d.certificado || d.chavePrivada) {
     let certSalvo: string | null = null;
@@ -112,13 +134,49 @@ export async function PUT(req: NextRequest, { params }: Params) {
     ...(d.clientSecret ? { clientSecret: criptografar(d.clientSecret) } : {}),
     ...(d.certificado ? { certificado: criptografar(d.certificado) } : {}),
     ...(d.chavePrivada ? { chavePrivada: criptografar(d.chavePrivada) } : {}),
+    ...(d.nossoNumeroProximo !== undefined ? { nossoNumeroProximo: BigInt(d.nossoNumeroProximo) } : {}),
   };
-  await prisma.integracaoBancaria.upsert({
+  const salvo = await prisma.integracaoBancaria.upsert({
     where: { empresaId_banco: { empresaId, banco: b.id } },
     create: { empresaId, banco: b.id, ...data },
     update: data,
   });
-  return NextResponse.json({ ok: true });
+
+  // O aviso de pagamento do Itaú: registrado ao ligar em Produção, ao passar para Produção ligado, ao trocar a
+  // credencial ou o beneficiário ligado, ou enquanto não estiver registrado. Modo teste não registra (nada é emitido).
+  const mudouConexao = d.ambiente !== undefined && d.ambiente !== atual?.ambiente
+    || !!d.clientSecret || !!d.certificado || !!d.chavePrivada
+    || ["clientId", "agencia", "conta"].some((k) => (d as any)[k] !== undefined && (d as any)[k] !== (atual as any)?.[k]);
+  const deveRegistrar = b.id === "ITAU" && salvo.ativo && salvo.ambiente === "PRODUCAO"
+    && (d.ativo === true && !atual?.ativo || mudouConexao || !salvo.webhookRegistradoEm);
+  if (!deveRegistrar) return NextResponse.json({ ok: true });
+  const aviso = await registrarAvisoDoItau(empresaId, salvo.id, (process.env.NEXTAUTH_URL ?? req.nextUrl.origin).replace(/\/$/, ""));
+  return NextResponse.json({ ok: true, avisoRegistrado: aviso.ok, avisoPendente: aviso.ok ? null : aviso.erro });
+}
+
+/**
+ * Registra o aviso de pagamento no Itaú com um segredo novo (só gravado se o banco aceitar: um registro anterior
+ * continua valendo se este falhar). A falha fica no cartão até a próxima conversa com o banco dar certo; sem o aviso,
+ * a conferência diária baixa os boletos pagos.
+ */
+async function registrarAvisoDoItau(empresaId: string, integracaoId: string, base: string): Promise<{ ok: boolean; erro?: string }> {
+  let erro: string | null = null;
+  if (!base.startsWith("https://")) erro = "o endereço do Frivo não é https";
+  else {
+    const { config } = await carregarConfigItau(empresaId);
+    if (!config) erro = "integração incompleta";
+    else {
+      const segredo = randomBytes(32).toString("hex");
+      try {
+        await registrarAvisoItau(config, { urlAviso: `${base}/api/webhooks/itau`, urlOauth: `${base}/api/webhooks/itau/token`, clientIdAviso: integracaoId, segredoAviso: segredo });
+        await prisma.integracaoBancaria.update({ where: { id: integracaoId }, data: { webhookSecret: criptografar(segredo), webhookRegistradoEm: new Date() } });
+      } catch (e) {
+        erro = (e as Error)?.message || "erro desconhecido";
+      }
+    }
+  }
+  await registrarConversaComBanco(empresaId, erro ? `Aviso de pagamento não registrado no Itaú: ${erro}` : null, new Date(), "ITAU");
+  return erro ? { ok: false, erro } : { ok: true };
 }
 
 /** Testar conexão: só com o adaptador do banco liberado */
@@ -128,5 +186,9 @@ export async function POST(_: NextRequest, { params }: Params) {
   const b = await bancoDaRota(params);
   if (!b) return NextResponse.json({ erro: "Banco não encontrado." }, { status: 404 });
   if (!b.emite) return NextResponse.json({ ok: false, erro: NAO_EMITE }, { status: 409 });
-  return NextResponse.json({ ok: false, erro: "Teste de conexão indisponível." }, { status: 501 });
+  const empresaId = guard.session.user.empresaId;
+  const r = await testarConexaoItau(empresaId);
+  // A tela mostra "Erro" com a causa até o próximo teste (ou conferência) dar certo
+  await registrarConversaComBanco(empresaId, r.ok ? null : r.erro ?? "falha desconhecida", new Date(), "ITAU");
+  return NextResponse.json(r);
 }
