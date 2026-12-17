@@ -5,6 +5,8 @@ import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
+
+const AJUDA_DEVIDO_NO_LOCAL = "Quando esta cidade for o local da prestação, o ISS é devido aqui e não no município do prestador. Só para as exceções da LC 116, art. 3º.";
 import { Input } from "@/components/ui/input";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -134,13 +136,13 @@ export function IssMunicipios() {
               <Input value={form.aliquotaISS} onChange={(e) => mudar("aliquotaISS", e.target.value)} inputMode="decimal" placeholder="Do serviço" data-campo-aliquota-iss />
             </label>
           </div>
-          <label className="flex items-start gap-1.5 text-sm text-ink">
-            <input type="checkbox" className="mt-0.5" checked={form.issDevidoNoLocal} onChange={(e) => mudar("issDevidoNoLocal", e.target.checked)} data-campo-iss-devido-no-local />
-            <span>
+          <div className="flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 text-sm text-ink">
+              <input type="checkbox" checked={form.issDevidoNoLocal} onChange={(e) => mudar("issDevidoNoLocal", e.target.checked)} data-campo-iss-devido-no-local />
               ISS devido no local
-              <span className="block text-xs text-ink-muted">Quando esta cidade for o local da prestação, o ISS é devido aqui e não no município do prestador. Só para as exceções da LC 116, art. 3º.</span>
-            </span>
-          </label>
+            </label>
+            <Dica rotulo="ISS devido no local" texto={AJUDA_DEVIDO_NO_LOCAL} />
+          </div>
           <fieldset className="space-y-1.5">
             <legend className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">Retenções nesta cidade</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-ink">
