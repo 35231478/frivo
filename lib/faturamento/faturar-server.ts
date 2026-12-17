@@ -27,7 +27,7 @@ import { travaFaturarCampoDaOs } from "@/lib/os/material-campo-cobranca-server";
 import { rotuloDaOs } from "@/lib/os/aceite";
 import {
   faturaDaOs, faturaDoOrcamento, faturaParcial, motivoNaoFaturarOrcamento, motivoNaoFaturarOs, numeroFatura, percentualDoTotal,
-  rotuloParcial, validarParcial, vencimentoAvulso, type Fatura, type PedidoParcial,
+  rotuloParcial, SELECT_ORC, validarParcial, vencimentoAvulso, type Fatura, type PedidoParcial,
 } from "@/lib/faturamento/fatura";
 
 export interface FaturaResumo { id: string; numero: string }
@@ -147,16 +147,6 @@ async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
   return r;
 }
 
-const SELECT_ORC = {
-  id: true, codigo: true, nome: true, status: true, tipo: true, clienteId: true, vendedorId: true,
-  descontoServicos: true, tipoDescontoServicos: true, descontoProdutos: true, tipoDescontoProdutos: true, issAliquota: true,
-  cliente: { select: { diaFaturamento: true } },
-  pedidoCliente: { select: { numero: true } },
-  servicos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, servicoId: true } },
-  produtos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, produtoId: true } },
-  // Parte 18c: as despesas entram na fatura como linhas "Despesa — ..."
-  despesas: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true } },
-} as const;
 
 /** Faturar o orçamento aprovado (com ou sem OS): os itens como o cliente aprovou. `parcial`: só a parte pedida */
 export async function faturarOrcamento(p: { empresaId: string; usuarioId: string; orcamentoId: string; parcelamento?: ParcelamentoFaturar | null; parcial?: PedidoParcial | null }): Promise<ResultadoFaturar> {

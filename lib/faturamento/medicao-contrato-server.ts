@@ -19,8 +19,9 @@ import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/
 import { linhaDoMaterial, materialTemCaminhoProprio } from "@/lib/contratos/materiais-campo";
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 import { rotuloDaOs } from "@/lib/os/aceite";
-import { hojeDiaCivil } from "@/lib/fuso";
+import { hojeDiaCivil, partesBR } from "@/lib/fuso";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { faturaDaOs, faturaDoOrcamento, SELECT_ORC, vencimentoAvulso } from "@/lib/faturamento/fatura";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
@@ -121,6 +122,8 @@ type Item = {
   orcamentoId?: string; ordemServicoId?: string; servicoId?: string | null; ordem: number;
   /** PJ4.2 (item 17): o material de campo (item da OS) que a linha cobra */
   produtoId?: string | null; osItemId?: string;
+  /** De que origem é a linha ("contrato:id", "os:id", "orcamento:id"): o "A faturar" mostra uma linha por origem */
+  grupo?: string;
 };
 
 export type ResultadoMedicaoContrato =
@@ -132,16 +135,26 @@ export type ResultadoMedicaoContrato =
   | { status: "item-faturado" };
 
 /**
- * Monta e grava a medição da competência para os contratos (todos do MESMO cliente).
- * `porContrato` (rotina, D3): uma medição só deste contrato — sem a fatura única do cliente.
- * Liga a previsão (PREVISTO) de cada contrato à medição (C6); sem previsão, cria uma já ligada.
+ * Faturar o mês (docs/faturar-o-mes.md): o que o usuário deixou marcado no "A faturar". Com a seleção, a fatura
+ * leva só as OS e os orçamentos dela (a OS do contrato CONSOLIDADO desmarcada fica para o próximo faturamento;
+ * a OS e o orçamento avulsos entram com as linhas do "Faturar" de cada um) e pode não ter contrato nenhum.
+ * Sem a seleção, nada muda (o "Gerar medições do mês" e a rotina diária).
  */
-export async function gerarMedicaoDeContratos(o: {
-  empresaId: string; cliente: Cliente; contratos: Contrato[]; ano: number; mes: number; porContrato?: boolean;
-}): Promise<ResultadoMedicaoContrato> {
-  const { empresaId, cliente, ano, mes } = o;
+export interface SelecaoFatura { osIds: string[]; orcamentoIds: string[] }
+
+type EntradaFatura = {
+  empresaId: string; cliente: Cliente; contratos: Contrato[]; ano: number; mes: number; porContrato?: boolean; selecao?: SelecaoFatura;
+};
+
+/**
+ * As linhas da fatura, sem gravar nada: o "A faturar" mostra com elas o valor de cada origem (o mesmo cálculo
+ * do "Gerar faturas"). `descontoPorGrupo`: o desconto do contrato e do orçamento, por origem.
+ */
+export async function montarFatura(o: EntradaFatura) {
+  const { empresaId, cliente, ano, mes, selecao } = o;
   const faturaUnica = !o.porContrato && cliente.tipoFaturamento === "FATURA_UNICA";
   const itens: Item[] = [];
+  const descontoPorGrupo = new Map<string, number>();
   let ordem = 0;
   // ISS por município: de que contrato é cada linha (a fatura única junta vários; o local de cada um vale para a sua)
   const contratoDaLinha = new Map<number, string>();
@@ -158,6 +171,7 @@ export async function gerarMedicaoDeContratos(o: {
     const linhas = itensDaCobranca({ ...ct, itens: itensGravados.filter((i) => i.contratoId === ct.id) });
     const totais = totaisDoContrato(linhas, { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null });
     descontoContratos += totais.desconto;
+    if (totais.desconto) descontoPorGrupo.set(`contrato:${ct.id}`, totais.desconto);
     for (const it of linhas) {
       const subtotal = subtotalDoItem(it);
       if (subtotal <= 0) continue;
@@ -167,7 +181,7 @@ export async function gerarMedicaoDeContratos(o: {
         descricao: descricaoDaLinha(ct, it.descricao, ano, mes),
         quantidade: it.quantidade, valorUnitario: it.valorUnitario, valorTotal: subtotal,
         servicoId: it.servicoId,
-        ordem: ordem++,
+        ordem: ordem++, grupo: `contrato:${ct.id}`,
       });
     }
   }
@@ -184,18 +198,19 @@ export async function gerarMedicaoDeContratos(o: {
       orderBy: { dataConclusao: "asc" },
     });
     for (const os of ossDoMes) {
+      if (selecao && !selecao.osIds.includes(os.id)) continue; // desmarcada no "A faturar": fica para o próximo
       if (await osJaFaturada(os.id)) continue;
       const { itens: execucao, adicionais } = await itensFaturaveisDaOs(os.id, { semMaterialCampo: materialTemCaminhoProprio(ct.materiaisCampo) });
       for (const it of execucao) {
         itens.push({
           tipo: "SERVICO", descricao: `${rotuloDaOs(os.numero)} — ${it.descricao}`, quantidade: Number(it.quantidade),
-          valorUnitario: Number(it.valorUnitario), valorTotal: Number(it.valorTotal), ordemServicoId: os.id, ordem: ordem++,
+          valorUnitario: Number(it.valorUnitario), valorTotal: Number(it.valorTotal), ordemServicoId: os.id, ordem: ordem++, grupo: `os:${os.id}`,
         });
       }
       for (const a of adicionais) {
         itens.push({
           tipo: "SERVICO", descricao: `${rotuloDaOs(os.numero)} — Serviço adicional: ${a.descricao}`, quantidade: 1,
-          valorUnitario: Number(a.valor), valorTotal: Number(a.valor), ordemServicoId: os.id, ordem: ordem++,
+          valorUnitario: Number(a.valor), valorTotal: Number(a.valor), ordemServicoId: os.id, ordem: ordem++, grupo: `os:${os.id}`,
         });
       }
     }
@@ -205,13 +220,13 @@ export async function gerarMedicaoDeContratos(o: {
   // em linhas próprias (produto, quantidade, valor da tabela do cliente, total), somado à mensalidade
   for (const ct of o.contratos) {
     for (const m of await materiaisConferidosDoContrato(prisma, ct, fimMes)) {
-      itens.push({ ...linhaDoMaterial(m), ordem: ordem++ });
+      itens.push({ ...linhaDoMaterial(m), ordem: ordem++, grupo: `contrato:${ct.id}` });
     }
   }
 
   // Fatura única: agrega orçamentos aprovados do cliente ainda não faturados. A opção é lida do contrato, com
   // queda para o cliente enquanto o contrato não tiver o campo (lib/faturamento/agrupa-adicionais.ts)
-  if (faturaUnica && agrupaAdicionaisNaFatura(o.contratos, cliente)) {
+  if (!selecao && faturaUnica && agrupaAdicionaisNaFatura(o.contratos, cliente)) {
     const orcamentos = await prisma.orcamento.findMany({
       where: {
         empresaId, clienteId: cliente.id, status: "APROVADO",
@@ -223,30 +238,91 @@ export async function gerarMedicaoDeContratos(o: {
       // a OS gerada deste orçamento já foi faturada (itens copiados): não cobra de novo
       if (await orcamentoJaFaturado(orc.id)) continue;
       const valor = Number(orc.totalGeral);
-      itens.push({ tipo: "SERVICO", descricao: `Adicional — orçamento ${orc.codigo}`, quantidade: 1, valorUnitario: valor, valorTotal: valor, orcamentoId: orc.id, ordem: ordem++ });
+      itens.push({ tipo: "SERVICO", descricao: `Adicional — orçamento ${orc.codigo}`, quantidade: 1, valorUnitario: valor, valorTotal: valor, orcamentoId: orc.id, ordem: ordem++, grupo: `orcamento:${orc.id}` });
     }
   }
+
+  // Faturar o mês: as OS e os orçamentos marcados que não vieram dentro de um contrato CONSOLIDADO acima. As
+  // linhas são as do "Faturar" de cada origem (lib/faturamento/fatura.ts), com o número da OS ou do orçamento na
+  // frente; o desconto do orçamento soma ao desconto da fatura. A trava de origem (travarParaFaturar) vale igual.
+  let descontoOrigens = 0;
+  if (selecao) {
+    const jaNaFatura = new Set(itens.map((i) => i.ordemServicoId).filter(Boolean));
+    for (const osId of selecao.osIds) {
+      if (jaNaFatura.has(osId)) continue;
+      const os = await prisma.ordemServico.findFirst({
+        where: { id: osId, empresaId, clienteId: cliente.id, status: "CONCLUIDA" },
+        select: { id: true, numero: true, contrato: { select: { materiaisCampo: true } } },
+      });
+      if (!os || (await osJaFaturada(os.id))) continue;
+      const { itens: execucao, adicionais } = await itensFaturaveisDaOs(os.id, { semMaterialCampo: !!os.contrato && materialTemCaminhoProprio(os.contrato.materiaisCampo) });
+      const f = faturaDaOs(os.id, execucao.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais);
+      for (const l of f.linhas) {
+        itens.push({
+          tipo: l.tipo, descricao: `${rotuloDaOs(os.numero)} — ${l.descricao}`.slice(0, 500), quantidade: l.quantidade,
+          valorUnitario: l.valorUnitario, valorTotal: l.valorTotal, servicoId: l.servicoId ?? null, produtoId: l.produtoId ?? null,
+          ordemServicoId: os.id, ordem: ordem++, grupo: `os:${os.id}`,
+        });
+      }
+    }
+    for (const orcamentoId of selecao.orcamentoIds) {
+      const orc = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId, clienteId: cliente.id, status: "APROVADO", tipo: "COMUM" }, select: SELECT_ORC });
+      if (!orc || (await orcamentoJaFaturado(orc.id))) continue;
+      const f = faturaDoOrcamento(orc);
+      if (f.valorLiquido <= 0) continue;
+      for (const l of f.linhas) {
+        itens.push({
+          tipo: l.tipo, descricao: `Orçamento ${orc.codigo} — ${l.descricao}`.slice(0, 500), quantidade: l.quantidade,
+          valorUnitario: l.valorUnitario, valorTotal: l.valorTotal, servicoId: l.servicoId ?? null, produtoId: l.produtoId ?? null,
+          orcamentoId: orc.id, ordem: ordem++, grupo: `orcamento:${orc.id}`,
+        });
+      }
+      descontoOrigens += f.descontoValor;
+      if (f.descontoValor) descontoPorGrupo.set(`orcamento:${orc.id}`, f.descontoValor);
+    }
+  }
+
+  return { itens, contratoDaLinha, descontoContratos, descontoOrigens, descontoPorGrupo };
+}
+
+/**
+ * Monta e grava a medição da competência para os contratos (todos do MESMO cliente).
+ * `porContrato` (rotina, D3): uma medição só deste contrato — sem a fatura única do cliente.
+ * `selecao` (Faturar o mês): as OS e os orçamentos marcados (ver SelecaoFatura).
+ * Liga a previsão (PREVISTO) de cada contrato à medição (C6); sem previsão, cria uma já ligada.
+ */
+export async function gerarMedicaoDeContratos(o: EntradaFatura): Promise<ResultadoMedicaoContrato> {
+  const { empresaId, cliente, ano, mes, selecao } = o;
+  const faturaUnica = !o.porContrato && cliente.tipoFaturamento === "FATURA_UNICA";
+  const { itens, contratoDaLinha, descontoContratos, descontoOrigens } = await montarFatura(o);
 
   if (itens.length === 0) return { status: "sem-itens" };
 
   const valorTotal = Math.round(itens.reduce((acc, it) => acc + it.valorTotal, 0) * 100) / 100;
-  // O valor líquido: os itens − o desconto dos contratos (= a soma das previsões que a medição cobra)
-  const descontoValor = Math.round(Math.min(descontoContratos, valorTotal) * 100) / 100;
+  // O valor líquido: os itens − o desconto dos contratos (= a soma das previsões que a medição cobra) e dos orçamentos
+  const descontoValor = Math.round(Math.min(descontoContratos + descontoOrigens, valorTotal) * 100) / 100;
   const valorLiquido = Math.round((valorTotal - descontoValor) * 100) / 100;
   const unico = !faturaUnica && o.contratos.length === 1 ? o.contratos[0] : null;
-  const vencimento = vencimentoDosContratos(unico ? [unico] : o.contratos.filter((c) => valorMensalDe(c) > 0), ano, mes, cliente.diaFaturamento);
+  const comMensalidade = o.contratos.filter((c) => valorMensalDe(c) > 0);
+  // Fatura sem mensalidade (só OS e orçamentos do Faturar o mês): o vencimento da fatura avulsa (o próximo dia do cliente)
+  const hoje = partesBR(new Date());
+  const vencimento = selecao && !comMensalidade.length
+    ? vencimentoAvulso(cliente.diaFaturamento, { ano: hoje.ano, mes0: hoje.mes, dia: hoje.dia })
+    : vencimentoDosContratos(unico ? [unico] : comMensalidade, ano, mes, cliente.diaFaturamento);
   // Retenções herdadas dos serviços dos itens — a mesma regra do "Faturar" (sem serviço = sem retenção)
   const linhasRet = itens.map((it) => ({ ...it, contratoId: contratoDaLinha.get(it.ordem) ?? null }));
   const ret = await retencoesHerdadas(empresaId, { valorTotal, valorLiquido, linhas: linhasRet }, { clienteId: cliente.id, contratoId: o.contratos.length === 1 ? o.contratos[0].id : null });
   const passoUnico = unico ? passoCobranca(unico.periodicidade) : 1;
-  const descricao = faturaUnica
+  const descricao = selecao
+    ? `Fatura ${String(mes).padStart(2, "0")}/${ano}`
+    : faturaUnica
     ? `Fatura única ${String(mes).padStart(2, "0")}/${ano}`
     : passoUnico > 1 ? `Cobrança ${rotuloReferencia(ano, mes, passoUnico)}` : `Medição mensal ${String(mes).padStart(2, "0")}/${ano}`;
 
   return prisma.$transaction(async (tx): Promise<ResultadoMedicaoContrato> => {
     // Contratos trancados (ordem fixa) e a competência conferida de novo: quem chegou depois vê a medição do primeiro
     const ids = o.contratos.map((c) => c.id).sort();
-    await tx.$queryRaw`SELECT id FROM contratos WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+    if (ids.length) await tx.$queryRaw`SELECT id FROM contratos WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
     for (const ct of o.contratos) {
       const ja = await cobrancaDoContrato(tx, ct.id, ano, mes);
       if (ja) return { status: "ja-cobrado", medicao: ja };
@@ -264,7 +340,8 @@ export async function gerarMedicaoDeContratos(o: {
     const medicao = await tx.medicao.create({
       data: {
         empresaId, clienteId: cliente.id, contratoId: unico?.id ?? null, numero,
-        tipo: faturaUnica ? "FATURA_UNICA" : "MENSAL_FIXO", mes, ano, descricao, status: "RASCUNHO",
+        // Sem contrato (Faturar o mês, só OS e orçamentos): Adicional — não ocupa a competência de contrato nenhum
+        tipo: !o.contratos.length ? "ADICIONAL" : faturaUnica ? "FATURA_UNICA" : "MENSAL_FIXO", mes, ano, descricao, status: "RASCUNHO",
         valorTotal, descontoValor, valorLiquido, ...ret.campos, valorRetencoes: ret.total, dataVencimento: vencimento,
         tokenPublico: crypto.randomUUID(),
         itens: {
