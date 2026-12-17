@@ -7,7 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { enderecoFotoDoChamado, ondeFotosDoChamado } from "@/lib/portal/fotos-chamado";
 import { requirePortalSession, podeVerChamados, escopoDasOs } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
-import { formatarData, formatarDataHora, LABELS_PRIORIDADE } from "@/lib/utils";
+import { formatarData, formatarDataHora } from "@/lib/utils";
+import { URGENCIA_INFO, urgenciaDaPrioridade } from "@/lib/portal/chamado-urgencia";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
@@ -220,7 +221,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
                   ))
                 : <p className="text-ink">{os.responsavel?.nome ?? "A designar"}</p>}
             </dd></div>
-            <div><dt className="text-xs text-ink-muted">Prioridade</dt><dd className="text-ink mt-0.5">{LABELS_PRIORIDADE[os.prioridade] ?? os.prioridade}</dd></div>
+            <div><dt className="text-xs text-ink-muted">Urgência</dt><dd className="text-ink mt-0.5" data-urgencia-chamado>{URGENCIA_INFO[urgenciaDaPrioridade(os.prioridade)].rotulo}</dd></div>
             {os.tipoProblema && servico !== os.tipoProblema.nome && <div><dt className="text-xs text-ink-muted">Tipo do problema</dt><dd className="text-ink mt-0.5" data-tipo-problema-chamado>{os.tipoProblema.nome}</dd></div>}
             {os.equipamento && (
               <div><dt className="text-xs text-ink-muted">Equipamento</dt><dd className="mt-0.5" data-chamado-equipamento>

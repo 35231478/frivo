@@ -27,6 +27,16 @@ export const PRIORIDADE_DA_URGENCIA: Record<UrgenciaCliente, "NORMAL" | "ALTA" |
   NORMAL: "NORMAL", URGENTE: "ALTA", CRITICO: "CRITICO",
 };
 
+/**
+ * PC2-07: o caminho de volta, para o portal mostrar a prioridade da OS com as palavras que o cliente escolheu
+ * ("Urgente", não "Alta"). Baixa e Normal são Normal; Alta e Urgente são Urgente; Crítico é Crítico.
+ */
+export function urgenciaDaPrioridade(prioridade: string | null | undefined): UrgenciaCliente {
+  if (prioridade === "CRITICO") return "CRITICO";
+  if (prioridade === "ALTA" || prioridade === "URGENTE") return "URGENTE";
+  return "NORMAL";
+}
+
 /** A urgência pede motivo? (Normal não pede) */
 export const pedeMotivo = (u: UrgenciaCliente): u is NivelMotivo => u === "URGENTE" || u === "CRITICO";
 

@@ -51,7 +51,7 @@ export const MENSAGEM_ERRO_TOKEN_PORTAL: Record<ErroTokenPortal, string> = {
 
 /** Confere assinatura, validade, uso único, a marca do PORTAL e se o contato segue com acesso. */
 export async function verificarTokenPortal(token: string, agora = Date.now()): Promise<
-  | { ok: true; contato: { id: string; nome: string; email: string } }
+  | { ok: true; contato: { id: string; nome: string; email: string }; convite: boolean }
   | { ok: false; erro: ErroTokenPortal }
 > {
   const [corpo, assinatura] = String(token ?? "").split(".");
@@ -71,7 +71,7 @@ export async function verificarTokenPortal(token: string, agora = Date.now()): P
   });
   if (!c?.email) return erro("invalido");
   if (impressaoDaSenha(c.senha!) !== dados.f) return erro("usado");
-  return { ok: true, contato: { id: c.id, nome: c.nome, email: c.email } };
+  return { ok: true, contato: { id: c.id, nome: c.nome, email: c.email }, convite: dados.c === 1 };
 }
 
 /** Define a senha pelo link: o link morre (impressão muda) e o bloqueio de login do portal zera. */
