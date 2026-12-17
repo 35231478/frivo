@@ -709,7 +709,7 @@ Conferi de novo cada anotação aberta do Edione (Hoje e Operacional 1) na maste
 | /calendario | Está perdendo muito espaço | **Corrigido no #954.** Em telas altas, a grade passa a ocupar a altura que sobra e cada dia mostra mais OS antes do "+N mais". Em 1920 × 1080, o mês mostra 5 OS por dia em vez de 3. A semana estica até o pé da tela, e as 9 OS do dia de teste aparecem todas. Em 1366 e no celular, nada muda. O cartão é o mesmo, como a decisão de 11/12 pede. |
 | /calendario | Conferir os filtros | Conferido de novo no navegador em 17/12: Cliente, Tipo de OS, Número da OS, Localização, Técnico, Status e Prioridade gravam na URL, mudam o contador ("1 de 10", "2 de 10" etc.) e esmaecem as OS que não batem, sem erro na página. "Cancelada" saiu do Status no #906 e o aviso de hidratação foi corrigido no #907. |
 | /conversas | Arrastar para alargar a coluna, fonte menor | Aba Equipe: já feito no #622. Conferido no navegador em 17/12: a lista vai de 352 para 468 px e a largura fica depois de recarregar, também depois da junção em abas de 16/12. Aba Clientes (WhatsApp), que divide a tela desde 16/12 e tinha largura fixa: **corrigido no #966**, com a mesma divisória e a mesma largura guardada. |
-| /conversas | Nome cortado mostra tudo ao passar o mouse | Já feito no #622. |
+| /conversas | Nome cortado mostra tudo ao passar o mouse | Aba Equipe: já feito no #622. Aba Clientes (WhatsApp): **corrigido no #966**, com o nome e a última mensagem inteiros ao passar o mouse. |
 | /equipamentos | Filtro de parados ou com atenção | Já feito no #612. |
 | /equipamentos | Aba de edição diz "Nenhuma ordem de serviço registrada" | Já feito no #610. |
 | /equipamentos | QR Code gerado sozinho | Segue a regra do módulo QR Codes, sem mudança de código. Fica a decisão do item 2 de "Pontos para levar ao Edione". |
@@ -718,7 +718,7 @@ Conferi de novo cada anotação aberta do Edione (Hoje e Operacional 1) na maste
 | /veiculos | Link para o responsável inserir as fotos pelo app | Já feito no #475. |
 | /veiculos | Seguro em Contas a pagar, com aviso do vencimento | Só desenho, sem construir (proposta acima). Já existe uma conta e um aviso por documento (#621). |
 
-**PRs desta rodada:** #954 (espaço da Agenda), #959 (foto da equipe, com SQL) e #964 (nenhuma OS sem horário). Nenhum deles mexe em `components/layout/header.tsx` ou em `components/layout/sidebar.tsx`.
+**PRs desta rodada:** #954 (espaço da Agenda), #959 (foto da equipe, com SQL), #964 (nenhuma OS sem horário) e #966 (lista do WhatsApp como a das Conversas). Nenhum deles mexe em `components/layout/header.tsx` ou em `components/layout/sidebar.tsx`.
 
 ## O que falta
 
