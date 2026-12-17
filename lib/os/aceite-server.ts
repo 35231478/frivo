@@ -363,11 +363,15 @@ export async function avisosDeAceite(
 
 /**
  * As confirmações pendentes do cliente: OS concluídas com o aceite em aberto, da mais recente para a mais antiga.
- * `escopo` é o do contato (`escopoDasOs`, PC-03): quem só abre chamados vê, confirma e é cobrado só pelo que abriu.
+ * `escopo` é o do contato (`escopoDasOs`, PC-03 e #607): quem só abre chamados vê, confirma e é cobrado só pelo que abriu;
+ * o Usuário de local, só o que é dos locais dele.
  */
-export async function pendenciasDoCliente(empresaId: string, clienteId: string, escopo: { contatoOrigemId?: string } = {}): Promise<PendenciaAceite[]> {
+export async function pendenciasDoCliente(
+  empresaId: string, clienteId: string, escopo: { contatoOrigemId?: string; unidade?: { is: { id: { in: string[] } } } } = {},
+): Promise<PendenciaAceite[]> {
   const linhas = await prisma.osAceite.findMany({
-    where: { empresaId, situacao: "PENDENTE", ordemServico: { clienteId, empresaId, status: "CONCLUIDA", contatoOrigemId: escopo.contatoOrigemId } },
+    // Acessos por local (#607): o Usuário de local confirma só as do local dele (o escopo traz `unidade`)
+    where: { empresaId, situacao: "PENDENTE", ordemServico: { clienteId, empresaId, status: "CONCLUIDA", ...escopo } },
     orderBy: { ordemServico: { dataConclusao: "desc" } }, take: 50,
     select: { token: true, ordemServico: { select: { id: true, numero: true, descricao: true, dataConclusao: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } } } } } },
   });

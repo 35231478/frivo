@@ -42,13 +42,15 @@ export function limiteEncerradoNoPortal(agora = new Date()): string {
  * O plano que o cliente pode abrir no portal (a lista, o documento e a ART): publicado, ativo, do cliente e da empresa,
  * e não encerrado há mais de 12 meses (decisão 5).
  */
-export const ondePlanoDoPortal = (empresaId: string, clienteId: string, agora = new Date()) =>
-  ({ empresaId, clienteId, ativo: true, status: "PUBLICADO" as const, unidade: { ativo: true, clienteId },
+export const ondePlanoDoPortal = (empresaId: string, clienteId: string, agora: Date, locais: readonly string[] | null) =>
+  ({ empresaId, clienteId, ativo: true, status: "PUBLICADO" as const,
+    // Acessos por local (#607): `locais` é o de `locaisDoContato` (null = todos os locais do cliente)
+    unidade: { ativo: true, clienteId, ...(locais ? { id: { in: [...locais] } } : {}) },
     dataExpiracao: { gte: new Date(`${limiteEncerradoNoPortal(agora)}T00:00:00Z`) } });
 
-export async function planosDoPortal(empresaId: string, clienteId: string, op: { verOS: boolean }, agora = new Date()): Promise<PlanoPortal[]> {
+export async function planosDoPortal(empresaId: string, clienteId: string, op: { verOS: boolean; locais: readonly string[] | null }, agora = new Date()): Promise<PlanoPortal[]> {
   const planos = await prisma.pmoc.findMany({
-    where: ondePlanoDoPortal(empresaId, clienteId, agora),
+    where: ondePlanoDoPortal(empresaId, clienteId, agora, op.locais),
     select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, responsavelTecnico: { select: { registroUf: true, rnp: true } },
       unidade: { select: { nome: true } } },
     orderBy: [{ dataExpiracao: "desc" }, { nome: "asc" }],
@@ -117,10 +119,13 @@ export interface LocalComLaudos { unidadeId: string; unidadeNome: string; laudos
  * Os laudos da qualidade do ar dos locais do cliente que NÃO têm um plano no portal (o laudo aparece mesmo sem plano;
  * o do local com plano já está no cartão do plano). Só locais ativos do cliente, só laudos ativos.
  */
-export async function laudosSemPlanoDoPortal(empresaId: string, clienteId: string, locaisComPlano: readonly string[], agora = new Date()): Promise<LocalComLaudos[]> {
+export async function laudosSemPlanoDoPortal(
+  empresaId: string, clienteId: string, locaisComPlano: readonly string[], locais: readonly string[] | null, agora = new Date(),
+): Promise<LocalComLaudos[]> {
   const [linhas, diasAviso] = await Promise.all([
     prisma.laudoQualidadeAr.findMany({
-      where: { empresaId, ativo: true, unidade: { clienteId, ativo: true, empresaId }, unidadeId: { notIn: [...locaisComPlano] } },
+      // Acessos por local (#607): `locais` é o de `locaisDoContato` (null = todos os locais do cliente)
+      where: { empresaId, ativo: true, unidade: { clienteId, ativo: true, empresaId, ...(locais ? { id: { in: [...locais] } } : {}) }, unidadeId: { notIn: [...locaisComPlano] } },
       select: { ...SELECT_LAUDO, unidade: { select: { nome: true } } },
     }),
     diasAvisoLaudo(empresaId),

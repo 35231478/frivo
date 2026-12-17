@@ -27,8 +27,13 @@ import { marcaInformada, proximaPrevista, situacaoDoEquipamento, type Equipament
 import { mapaDeModulos, temModulo } from "@/lib/modulos/servidor";
 import { conformidadeDoEquipamento } from "@/lib/portal/conformidade";
 import { carregarPreventivas, toleranciaPreventiva, type PreventivaCarregada } from "@/lib/portal/conformidade-server";
+import { locaisDoContato, type ContatoComLocais } from "@/lib/portal/escopo-local";
 
-export interface ContatoPortal { empresaId: string; clienteId: string }
+/**
+ * O contato que lê: empresa, cliente e, para o Usuário de local, o papel e os locais (#607). A sessão do portal serve
+ * direto (`sessao.user`). Sem papel, todos os locais do cliente.
+ */
+export interface ContatoPortal extends ContatoComLocais { empresaId: string; clienteId: string }
 
 /** Situações da ocorrência que deixam o equipamento "com ocorrência aberta" */
 const OCORRENCIA_ABERTA = ["ABERTA", "EM_ANDAMENTO"];
@@ -48,8 +53,13 @@ const SELECT_EQUIP = {
 
 type Linha = Awaited<ReturnType<typeof buscar>>[number];
 function buscar(c: ContatoPortal, id?: string) {
+  // Acessos por local (#607): o Usuário de local só vê os equipamentos dos locais dele (lista, detalhe e foto)
+  const locais = locaisDoContato(c);
   return prisma.equipamento.findMany({
-    where: { empresaId: c.empresaId, ativo: true, ...(id ? { id } : {}), unidade: { empresaId: c.empresaId, clienteId: c.clienteId, ativo: true } },
+    where: {
+      empresaId: c.empresaId, ativo: true, ...(id ? { id } : {}),
+      unidade: { empresaId: c.empresaId, clienteId: c.clienteId, ativo: true, ...(locais ? { id: { in: locais } } : {}) },
+    },
     select: SELECT_EQUIP,
     orderBy: [{ nome: "asc" }, { id: "asc" }],
   });

@@ -5,6 +5,7 @@ import { qrUtilizavel } from "@/lib/qrcode-server";
 import { proximoNumeroOs } from "@/lib/os-server";
 import { mesclarQrConfig } from "@/lib/qr-config";
 import { getPortalSession } from "@/lib/auth-portal";
+import { contatoVeLocal } from "@/lib/portal/escopo-local";
 import { conferirBloqueio, ipDaRequisicao, registrarTentativa } from "@/lib/acesso/limite";
 import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { TIPOS_IMAGEM, MAX_FOTOS_CHAMADO } from "@/lib/anexos";
@@ -65,10 +66,13 @@ export async function POST(req: NextRequest, { params }: Params) {
   const d = parsed.data;
 
   // "Somente logado": vale o contato do portal DA MESMA EMPRESA e DO MESMO CLIENTE do equipamento
+  // Acessos por local (#607, item j): o Usuário de outro local lendo o QR abre como sem login (nome e contato
+  // digitados) e não acompanha o chamado pelo portal; o Usuário DAQUELE local vê o chamado pelo local
   const sessao = await getPortalSession();
   const logado = !!sessao?.user
     && sessao.user.empresaId === empresaId
-    && sessao.user.clienteId === equip.unidade!.clienteId;
+    && sessao.user.clienteId === equip.unidade!.clienteId
+    && contatoVeLocal(sessao.user, equip.unidadeId);
   let contatoId = logado ? sessao!.user.id : null;
   // Y17: anônimo que informa o e-mail de um contato DO MESMO CLIENTE fica identificado para a
   // triagem (só origem/registro — não dá acesso a nada; quem decide o atendimento é a equipe).

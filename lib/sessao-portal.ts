@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { JWT } from "next-auth/jwt";
 import { prisma } from "@/lib/prisma";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
+import { escopoDoCadastro, permissoesDoPapel } from "@/lib/portal/escopo-local";
 
 /**
  * Sessão do PORTAL (JWT de 30 dias) x cadastro atual: revogar o acesso, inativar o contato ou o
@@ -21,6 +22,9 @@ const lerContato = cache(async (contatoId: string) => {
         senha: true,
         trocarSenha: true,
         permissoes: true,
+        // Acessos por local (#607): o papel e os locais também valem na hora (trocou o local, a próxima tela já filtra)
+        papelPortal: true,
+        locaisPortal: { select: { unidadeId: true, padrao: true }, orderBy: { criadoEm: "asc" } },
         cliente: { select: { ativo: true, portalAtivo: true, empresa: { select: { ativo: true } } } },
       },
     });
@@ -41,11 +45,16 @@ export async function conferirTokenPortal(token: JWT | null, acabouDeEntrar: boo
   if (c === "removido" || !c.ativo || !c.senha || !c.cliente.ativo || !c.cliente.portalAtivo || !c.cliente.empresa.ativo) {
     return null;
   }
-  const permissoes = (c.permissoes as Record<string, boolean> | null) ?? {};
+  const escopo = escopoDoCadastro(c);
+  // O Usuário de local perde as permissões do cliente inteiro (fatura, boleto, valores): lib/portal/escopo-local
+  const permissoes = permissoesDoPapel(escopo.papel, (c.permissoes as Record<string, boolean> | null) ?? {});
   // Senha redefinida depois deste login (impressão diferente) → sessão antiga cai
   const atual = impressaoDaSenha(c.senha);
   if (typeof token.fs === "string" && token.fs !== atual) return null;
   // O campo `permissoes` do JWT é tipado para o painel; no portal ele guarda as chaves do contato
   // A troca obrigatória segue o cadastro (gerou nova senha provisória → volta a pedir; trocou → libera)
-  return { ...token, fs: atual, trocarSenha: c.trocarSenha === true, permissoes: permissoes as unknown as JWT["permissoes"] };
+  return {
+    ...token, fs: atual, trocarSenha: c.trocarSenha === true, permissoes: permissoes as unknown as JWT["permissoes"],
+    papel: escopo.papel, locais: escopo.locais, localPadrao: escopo.localPadrao,
+  };
 }
