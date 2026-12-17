@@ -8,6 +8,8 @@ import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-un
 import { PAPEL_LOGIN_DO_APP } from "@/lib/colaborador/login-vinculado";
 import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
+import { perfilDaFichaParaLogin } from "@/lib/colaborador/perfil-do-login";
+import type { Permissoes } from "@/lib/permissoes";
 import {
   SELECT_LOGIN_CONVITE, cancelarConviteLogin, convidarLogin, encerrarConvitesAbertos, estadoDoConvite, type LoginConvite,
 } from "@/lib/acesso/convite-acesso";
@@ -20,7 +22,8 @@ import {
  * fica em "Avançado" (senha definida pelo gestor) e para bloquear/desbloquear.
  *
  * Liberar o acesso cria/liga um usuário de LOGIN com papel TECNICO, da mesma empresa, ligado ao
- * colaborador pelo e-mail (a mesma convenção do resto do sistema — sem coluna nova). Esse usuário cai
+ * colaborador pelo e-mail (a mesma convenção do resto do sistema — sem coluna nova), com o Perfil de acesso
+ * escolhido na ficha (EQ-01; sem perfil na ficha, o de Técnico). Esse usuário cai
  * no app "Meu dia" e tem o painel travado (lib/tecnico/modo.ts). Desligar o acesso inativa o login
  * (bloqueia a entrada sem apagar o colaborador). Gerenciar logins exige Configurações › gerenciar.
  *
@@ -58,6 +61,15 @@ async function perfilTecnico(empresaId: string): Promise<string | null> {
     select: { id: true },
   });
   return perfil?.id ?? null;
+}
+
+/** O perfil do login novo: o da ficha (EQ-01) ou, sem perfil na ficha, o de Técnico. A resposta de erro, se não der. */
+async function perfilDoLoginNovo(empresaId: string, tecnicoId: string, ator: { id: string; role?: string; permissoes?: unknown }) {
+  const r = await perfilDaFichaParaLogin(empresaId, tecnicoId, { id: ator.id, role: ator.role, permissoes: (ator.permissoes ?? {}) as Permissoes });
+  if (!r.ok) return { resposta: erroNoCampo("perfilAcessoId", r.erro, r.status) };
+  const perfilId = r.perfilId ?? await perfilTecnico(empresaId);
+  if (!perfilId) return { resposta: NextResponse.json({ erro: MSG_SEM_PERFIL }, { status: 400 }) };
+  return { perfilId };
 }
 
 /** O que impede LIGAR o acesso (convite ou senha manual) — a resposta de erro, ou null. */
@@ -138,10 +150,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
   }
 
-  // Primeiro acesso: cria o login com senha inicial (obrigatória), papel TECNICO e o perfil de Técnico.
+  // Primeiro acesso: cria o login com senha inicial (obrigatória), papel TECNICO e o perfil da ficha (ou o de Técnico).
   if (!senha) return erroNoCampo("senha", "Defina uma senha inicial para liberar o acesso.");
-  const perfilId = await perfilTecnico(empresaId);
-  if (!perfilId) return NextResponse.json({ erro: MSG_SEM_PERFIL }, { status: 400 });
+  const novo = await perfilDoLoginNovo(empresaId, tecnico.id, guard.session.user!);
+  if (novo.resposta) return novo.resposta;
+  const perfilId = novo.perfilId;
   await prisma.usuario.create({
     // Senha inicial definida pelo gestor: o técnico troca no 1º login
     data: { empresaId, nome: tecnico.nome, email, role: "TECNICO", perfilAcessoId: perfilId, ativo: true, senha: await bcrypt.hash(senha, 12), trocarSenha: true },
@@ -180,8 +193,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (recusa) return recusa;
   if (!usuario) {
     // Login novo SEM senha conhecida (aleatória, só o hash): quem cria a senha é o técnico, pelo link
-    const perfilId = await perfilTecnico(empresaId);
-    if (!perfilId) return NextResponse.json({ erro: MSG_SEM_PERFIL }, { status: 400 });
+    const novo = await perfilDoLoginNovo(empresaId, tecnico.id, eu);
+    if (novo.resposta) return novo.resposta;
+    const perfilId = novo.perfilId;
     usuario = await prisma.usuario.create({
       data: { empresaId, nome: tecnico.nome, email, role: PAPEL_LOGIN_DO_APP, perfilAcessoId: perfilId, ativo: true, senha: await senhaInicialAleatoria(), trocarSenha: false },
       select: SELECT_USUARIO,

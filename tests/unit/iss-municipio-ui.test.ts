@@ -63,6 +63,8 @@ describe("ISS por município (tela)", () => {
     const post = chamadas.find((c) => c.metodo === "POST")!;
     expect(post.url).toBe("/api/fiscal/iss-municipios");
     expect(post.corpo).toMatchObject({ cidade: "Campinas", uf: "SP", aliquotaISS: "2,5", issRetido: true, retCsll: true, retIr: false });
+    // 17/12, item 2: a exceção começa desmarcada (o ISS é devido no município do prestador)
+    expect(post.corpo.issDevidoNoLocal).toBe(false);
 
     respostaGravar = { status: 201, corpo: { id: "m1" } };
     lista = [{ id: "m1", cidade: "Campinas", uf: "SP", aliquotaISS: 2.5, issRetido: true, retIr: false, retPis: false, retCofins: false, retCsll: true, retInss: false, observacao: null }];
@@ -108,5 +110,22 @@ describe("ISS por município (tela)", () => {
       Element.prototype.scrollIntoView = antes;
       window.history.replaceState(null, "", "/");
     }
+  });
+
+  it("17/12, item 2: a regra de incidência fica à vista; a exceção \"ISS devido no local\" vai no salvar e aparece no resumo", async () => {
+    await montar();
+    expect(txt($("[data-regra-incidencia]"))).toContain("Onde o ISS é devido: no município do prestador (regra geral da LC 116, art. 3º).");
+    await clicar($("[data-incluir-municipio]"));
+    await digitar($("[data-campo-cidade]"), "Goiânia");
+    await escolher($("[data-campo-uf]"), "GO");
+    await clicar($("[data-campo-iss-devido-no-local]"));
+    respostaGravar = { status: 201, corpo: { id: "m2" } };
+    lista = [{ id: "m2", cidade: "Goiânia", uf: "GO", aliquotaISS: null, issRetido: false, issDevidoNoLocal: true, retIr: false, retPis: false, retCofins: false, retCsll: false, retInss: false, observacao: null }];
+    await clicar($("[data-salvar-municipio]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ cidade: "Goiânia", uf: "GO", issDevidoNoLocal: true });
+    expect(txt($('[data-municipio="Goiânia/GO"] [data-resumo-regra]'))).toBe("ISS do serviço · sem retenção federal · ISS devido no local");
+    // editar abre com a caixa marcada
+    await clicar($("[data-editar-municipio]"));
+    expect($<HTMLInputElement>("[data-campo-iss-devido-no-local]")!.checked).toBe(true);
   });
 });

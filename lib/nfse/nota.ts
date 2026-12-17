@@ -218,6 +218,8 @@ export interface GrupoNota {
   rotulo: string;
   /** ISS por município: "Cidade/UF" da regra que valeu (null = a do cadastro do serviço) */
   municipio?: string | null;
+  /** 17/12, item 2: onde o ISS é devido (vai na nota); null = sem o município do prestador */
+  incidencia?: ServicoCatalogo["incidencia"];
   codigoLc116: string;
   codigoTributacao: string;
   aliquota: number;
@@ -259,7 +261,9 @@ export function discriminacaoPadrao(g: Pick<GrupoNota, "itens">, ctx: ContextoDi
   });
   const ref = [ctx.referencia ?? `Medição ${ctx.medicaoNumero}`, ...(ctx.osNumeros?.length ? [listaDeOs(ctx.osNumeros)] : [])].join(" · ");
   const obs = ctx.observacao?.replace(/\s+/g, " ").trim();
-  return [...bases, ...linhas, `Ref.: ${ref}`, ...(obs ? [obs] : [])].join(" | ");
+  // 17/12, item 2: o local da prestação vai na nota como informação (não muda onde o ISS é devido)
+  const locais = locaisDoGrupo(g);
+  return [...bases, ...linhas, ...(locais.length ? [`Local da prestação: ${locais.join(", ")}`] : []), `Ref.: ${ref}`, ...(obs ? [obs] : [])].join(" | ");
 }
 
 /** Tamanho máximo da discriminação (o padrão ABRASF aceita 2000 caracteres) */
@@ -284,11 +288,14 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
     // ISS por município: itens de cidades diferentes com regra própria saem em notas separadas (uma por local)
     const municipio = item.servico.municipioIss ?? null;
     // (sem regra de cidade a chave é a de sempre: as notas já gravadas guardam a chave do grupo)
-    const chave = JSON.stringify([base.codigoTributacao, base.codigo, base.cnae ?? null, base.iss.tipoTributacao, base.iss.exigibilidade, Number(base.iss.aliquota), base.iss.retido, ...(municipio ? [municipio] : [])]);
+    // Incidência no local (exceção): uma nota por cidade de incidência. No prestador (o padrão) é uma só: a chave não muda.
+    const incidencia = item.servico.incidencia ?? null;
+    const noLocal = incidencia?.tipo === "LOCAL" ? [`incidencia:${incidencia.chave}`] : [];
+    const chave = JSON.stringify([base.codigoTributacao, base.codigo, base.cnae ?? null, base.iss.tipoTributacao, base.iss.exigibilidade, Number(base.iss.aliquota), base.iss.retido, ...(municipio ? [municipio] : []), ...noLocal]);
     let g = grupos.get(chave);
     if (!g) {
       g = {
-        chave, rotulo: "", municipio, codigoLc116: base.codigo, codigoTributacao: base.codigoTributacao, aliquota: Number(base.iss.aliquota), retido: base.iss.retido,
+        chave, rotulo: "", municipio, incidencia, codigoLc116: base.codigo, codigoTributacao: base.codigoTributacao, aliquota: Number(base.iss.aliquota), retido: base.iss.retido,
         itens: [], retencoes: [], valorServicos: 0, valorDesconto: 0, servico: base, discriminacao: "",
       };
       grupos.set(chave, g);

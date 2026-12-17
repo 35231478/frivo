@@ -9,6 +9,7 @@ import { tecnicoSchema } from "@/lib/validations";
 import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { PAPEL_LOGIN_DO_APP, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
+import { conferirPerfilNaFicha, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
 import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo, gravarFuncao } from "@/lib/colaborador/funcao";
 import { MSG_RT_PRINCIPAL_SAIR, registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { caixaEmail, caixaNome } from "@/lib/texto/zod";
@@ -71,7 +72,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (dup) return erroNoCampo("cpf", "CPF já cadastrado", 409);
   }
 
-  const { competenciaIds, dataNascimento, dataAdmissao, cargoId, perfilAcessoId, email, veiculoId, jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, jornadaEscala, tipo: tipoCorpo, tipoEquipe: equipeCorpo, ...rest } = parsed.data;
+  const { competenciaIds, dataNascimento, dataAdmissao, cargoId, perfilAcessoId: perfilDoCorpo, email, veiculoId, jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, jornadaEscala, tipo: tipoCorpo, tipoEquipe: equipeCorpo, ...rest } = parsed.data;
+  // Perfil de acesso fora do corpo = não muda (antes virava "Sem perfil")
+  const perfilAcessoId = perfilDoCorpo === undefined ? existente.perfilAcessoId : perfilDoCorpo || null;
   // tipo × tipoEquipe sempre coerentes no banco (sem equipe no corpo, ela sai do tipo); RT não fica sem CREA
   const funcao = funcaoDoCorpo(tipoCorpo, equipeCorpo);
   if (funcao.tipo === "RESPONSAVEL_TECNICO" && !rest.crea?.trim()) return erroNoCampo("crea", MSG_RT_SEM_CREA);
@@ -105,6 +108,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (login && await emailDeLoginEmUso(emailNovo, login.id)) return erroNoCampo("email", MSG_EMAIL_LOGIN_EM_USO, 409);
   // Apagar o e-mail de quem tem login do app deixaria o login no e-mail velho, solto do colaborador: recusa
   if (!emailNovo && troca.login) return erroNoCampo("email", MSG_EMAIL_COM_LOGIN);
+  // EQ-01: o perfil da ficha vale para o login do app ligado (pelo e-mail de antes desta gravação). Só quem gerencia
+  // Configurações troca o perfil, com as travas de Configurações › Usuários (lib/colaborador/perfil-do-login)
+  const perfil = await conferirPerfilNaFicha({
+    ator: { id: session.user!.id, role: session.user!.role, permissoes: session.user!.permissoes as Permissoes },
+    empresaId, tecnicoId: id, email: existente.email, perfilAtual: existente.perfilAcessoId, perfilNovo: perfilAcessoId,
+  });
+  if (!perfil.ok) return erroNoCampo("perfilAcessoId", perfil.erro, perfil.status);
 
   // Status "Inativo" no formulário = inativar o colaborador pela MESMA função do botão e da ação em
   // massa (impacto/bloqueio, motivo e anotação nas observações; exige "excluir"). Sair de "Inativo"
@@ -131,7 +141,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       ...jornada, jornadaFaixas: jornada.jornadaFaixas ?? Prisma.DbNull,
       email: email || null,
       cargoId: cargoId || null,
-      perfilAcessoId: perfilAcessoId || null,
+      perfilAcessoId,
       ...(veiculoId !== undefined && { veiculoId: veiculoId || null }),
       dataNascimento: dataNascimento ? new Date(dataNascimento) : null,
       dataAdmissao: dataAdmissao ? new Date(dataAdmissao) : null,
@@ -145,8 +155,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   });
   // Renomeia o login junto (evita um login órfão no e-mail velho); a unicidade já foi conferida acima
   if (login) await prisma.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: emailNovo } });
+  await gravarPerfilNoLogin(empresaId, perfil.login);
   // Avisos (gravou mesmo assim): e-mail repetido entre colaboradores, login de painel que não mudou
-  const avisos = troca.avisos.length ? { avisos: troca.avisos } : {};
+  const todosAvisos = [...troca.avisos, ...perfil.avisos];
+  const avisos = todosAvisos.length ? { avisos: todosAvisos } : {};
   if (virandoInativo) {
     const r = await inativarColaborador(id, ctxStatus);
     if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });

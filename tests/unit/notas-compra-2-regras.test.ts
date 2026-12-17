@@ -67,10 +67,10 @@ describe("ordem das colunas (componente compartilhado)", () => {
     expect(preferenciaVazia({ larguras: {} })).toBe(true);
   });
 
-  it("as colunas da lista de notas: o padrão enxuto de hoje, o resto escondido; o olho fixo no fim", () => {
+  it("as colunas da lista de notas: o padrão enxuto de hoje, o resto escondido; sem a coluna do olho (ES-11)", () => {
     expect(COLUNAS_NOTAS.filter((c) => !c.oculta && !c.fixa).map((c) => c.id)).toEqual(["nf", "fornecedor", "emissao", "valor", "itens", "situacao"]);
     expect(COLUNAS_NOTAS.filter((c) => c.oculta).map((c) => c.id)).toEqual(["serie", "chave", "cnpj", "entrada", "produtos", "frete", "desconto", "icms", "icmsSt", "ipi", "pedido", "lancadoPor"]);
-    expect(COLUNAS_NOTAS.at(-1)).toMatchObject({ id: "ver", fixa: true });
+    expect(COLUNAS_NOTAS.map((c) => c.id)).not.toContain("ver");
   });
 });
 

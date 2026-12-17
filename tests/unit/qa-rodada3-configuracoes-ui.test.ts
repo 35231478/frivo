@@ -3,7 +3,8 @@
  * QA rodada 3 (docs/varredura/qa.md), a parte de Configurações, na ficha do colaborador real (happy-dom, API simulada):
  *  - QA-39: desligar "Usa o app de campo" sem perfil escolhido NÃO escolhe perfil (antes caía no primeiro
  *    Supervisor/Financeiro e o colaborador era salvo com acesso ao financeiro); ligar sugere o Técnico, e desligar de
- *    novo desfaz a sugestão; perfil escolhido pelo administrador nunca muda sozinho;
+ *    novo desfaz a sugestão; perfil escolhido pelo administrador nunca muda sozinho (a ficha é aberta por quem gerencia
+ *    Configurações: desde o EQ-01, só essa pessoa escolhe o perfil, e só para ela há sugestão);
  *  - QA-48: salvar o colaborador avisa "Colaborador salvo." (cadastrar: "Colaborador cadastrado.");
  *  - QA-37: o banco de demonstração dá aos técnicos de campo as competências dos tipos de OS que a demo usa.
  */
@@ -55,7 +56,7 @@ async function ficha(dados: any = COLAB) {
   ]);
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => {
-    root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ColaboradorForm, { initialData: dados } as any) }));
+    root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ColaboradorForm, { initialData: dados, podeAcesso: true } as any) }));
   });
   await esperar();
   await clicar($("[data-aba='profissionais']"));

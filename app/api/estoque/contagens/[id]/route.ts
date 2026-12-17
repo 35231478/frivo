@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { contagemParaContar, conferenciaDaContagem, excluirContagem } from "@/lib/estoque/contagem-server";
-import { respostaDeErro, sessaoDaContagem } from "@/lib/estoque/contagem-api";
+import { contagemParaContar, conferenciaDaContagem, excluirContagem, trocarQuemConta } from "@/lib/estoque/contagem-server";
+import { trocarQuemContaSchema } from "@/lib/estoque/contagem";
+import { respostaDeErro, respostaDeValidacao, sessaoDaContagem } from "@/lib/estoque/contagem-api";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -21,4 +22,14 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   if (s.erro) return s.resposta;
   const { id } = await params;
   try { return NextResponse.json(await excluirContagem(s.ator, id)); } catch (e) { return respostaDeErro(e); }
+}
+
+/** PATCH { responsavelId } — ES-09: trocar quem conta, só com a contagem aberta (Estoque › Aprovar contagem) */
+export async function PATCH(req: NextRequest, { params }: Params) {
+  const s = await sessaoDaContagem();
+  if (s.erro) return s.resposta;
+  const { id } = await params;
+  const p = trocarQuemContaSchema.safeParse(await req.json().catch(() => null));
+  if (!p.success) return respostaDeValidacao(p.error);
+  try { return NextResponse.json(await trocarQuemConta(s.ator, id, p.data.responsavelId)); } catch (e) { return respostaDeErro(e); }
 }

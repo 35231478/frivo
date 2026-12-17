@@ -68,6 +68,8 @@ import {
 
 export interface ContaAcoes {
   id: string; numero: string; descricao: string; categoriaId?: string | null; categoria?: string | null; valor: number;
+  /** Receita avulsa com retenção na fonte: o valor da nota (trava o valor no Editar) */
+  valorBruto?: number | null;
   dataVencimento: string | null; status: string; banco: string | null;
   clienteId: string; clienteNome: string; whatsapp: string | null; email: string | null;
   notificacaoEnviadaEm?: string | null;
