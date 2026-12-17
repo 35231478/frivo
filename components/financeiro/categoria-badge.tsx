@@ -2,6 +2,14 @@ import { cn } from "@/lib/utils";
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, temRateio } from "@/lib/financeiro/rateio";
 
+/** A conta tem o que mostrar no selo (categoria ligada, texto antigo ou rateio); sem isso o selo é só o "—" */
+export function contaTemCategoria(
+  conta: { categoriaId?: string | null; categoria?: string | null; rateio?: readonly { categoriaId: string }[] | null },
+  categorias: readonly CategoriaFinanceiraOpcao[],
+): boolean {
+  return temRateio(conta.rateio) || !!categoriaDaConta(conta, categorias);
+}
+
 /**
  * Selo da categoria de uma conta: nome e cor da categoria LIGADA por id (renomear a categoria muda
  * o selo junto); conta antiga sem vínculo mostra o texto que tinha, em cinza. Conta com rateio (duas categorias ou

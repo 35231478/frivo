@@ -12,7 +12,7 @@ import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { PARAM_DETALHE, PARAM_PAINEL } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
-import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
+import { CategoriaBadge, contaTemCategoria } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
@@ -555,7 +555,7 @@ function ResumoLancamento({ c, categorias, onAbrir }: { c: ContaPagarView; categ
         <span className="truncate">{resumo}</span>
       </button>
       <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
-        <span className="shrink-0 max-w-[40%] min-w-0"><CategoriaBadge conta={c} categorias={categorias} linhaUnica /></span>
+        {contaTemCategoria(c, categorias) && <span className="shrink-0 max-w-[40%] min-w-0"><CategoriaBadge conta={c} categorias={categorias} linhaUnica /></span>}
         {centro && <span className="shrink-0 max-w-[25%] truncate text-[11px] px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" title={centros.length > 1 ? centros.join(" · ") : centro} data-centro-resumo>{centro}</span>}
         <span className="min-w-0 truncate text-[12px] text-ink-muted" data-fornecedor={c.fornecedor.id ?? "sem-cadastro"}
           title={c.fornecedor.documento ? `${c.fornecedor.nome} · ${formatarCpfCnpj(c.fornecedor.documento)}` : c.fornecedor.nome}>
