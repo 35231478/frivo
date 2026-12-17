@@ -194,7 +194,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
           {!podeGerenciar && <p className="text-sm text-ink-muted mt-0.5" data-somente-leitura>Somente leitura: requer a permissão Equipes › gerenciar.</p>}
         </div>
         <div className="flex items-center gap-2 text-sm" data-resumo-montador>
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white px-3 py-2"><Users className="w-4 h-4 text-primary-600" /><b className="tabular-nums">{equipes.length}</b> equipes</span>
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white px-3 py-2"><Users className="w-4 h-4 text-primary-600" /><b className="tabular-nums">{equipes.length}</b> {equipes.length === 1 ? "equipe" : "equipes"}</span>
           <span className={cn("inline-flex items-center gap-1.5 rounded-lg border px-3 py-2", semEquipe.length ? "border-atencao/20 bg-atencao-claro text-atencao-texto" : "border-surface-border bg-white")} data-sem-equipe-total>
             <UserX className="w-4 h-4" /><b className="tabular-nums">{semEquipe.length}</b> sem equipe
           </span>
