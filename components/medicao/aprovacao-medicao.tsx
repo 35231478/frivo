@@ -30,6 +30,9 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
   const [cpf, setCpf] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
+  // PC2-03: no portal, a aprovação confirma na própria tela (antes o quadro sumia sem aviso). A página pública segue
+  // com o refresh, que mostra a medição aprovada pelo servidor
+  const [aprovada, setAprovada] = useState(false);
 
   async function confirmar() {
     setErro("");
@@ -50,12 +53,25 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
         setErro(err.erro ?? "Não foi possível registrar a aprovação.");
         return;
       }
-      router.refresh();
+      if (documento === "fatura") setAprovada(true);
+      else router.refresh();
     } catch {
       setErro("Erro de conexão. Tente novamente.");
     } finally {
       setEnviando(false);
     }
+  }
+
+  if (aprovada) {
+    return (
+      <div role="status" className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card p-4 flex items-start gap-2.5" data-fatura-aprovada>
+        <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
+        <div className="space-y-0.5">
+          <p className="text-sm font-semibold">Fatura aprovada</p>
+          <p className="text-sm">A aprovação foi registrada com o seu nome, CPF e assinatura.</p>
+        </div>
+      </div>
+    );
   }
 
   if (!aberto) {
@@ -76,11 +92,12 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
 
   return (
     <div className="bg-white border border-acento/40 rounded-card p-6 space-y-4 shadow-card">
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold text-ink flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 text-success-600" /> Confirmar aprovação
+      {/* PC2-04: no celular o título encostava em "Cancelar" ("aprovaçãoCancelar") */}
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="text-lg font-bold text-ink flex items-center gap-2 min-w-0">
+          <CheckCircle2 className="w-5 h-5 shrink-0 text-success-600" /> Confirmar aprovação
         </h3>
-        <button type="button" onClick={() => setAberto(false)} className="text-xs text-ink-muted hover:text-ink">Cancelar</button>
+        <button type="button" onClick={() => setAberto(false)} className="shrink-0 text-xs text-ink-muted hover:text-ink min-h-[32px] px-1 -mr-1" data-cancelar-aprovacao>Cancelar</button>
       </div>
 
       {erro && (

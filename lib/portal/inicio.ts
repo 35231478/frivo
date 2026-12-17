@@ -322,7 +322,7 @@ export function itensAguardando(d: DadosAguardando): ItemAguardando[] {
   for (const f of d.faturasAprovar) {
     itens.push({
       chave: `med:${f.id}`, tipo: "fatura-aprovar", principal: f.mes && f.ano ? `Fatura de ${MESES[f.mes - 1]}/${f.ano}` : "Fatura",
-      apoio: ["Medição para aprovar"], valor: valor(f.valor), estado: null, href: "/portal/financeiro", externo: false, acao: d.podeAprovarFaturas ? "Aprovar" : "Ver",
+      apoio: [d.podeAprovarFaturas ? "Aguardando a sua aprovação" : "Aguardando aprovação"], valor: valor(f.valor), estado: null, href: "/portal/financeiro", externo: false, acao: d.podeAprovarFaturas ? "Aprovar" : "Ver",
     });
   }
   if (d.faturasAbertas.length) {
