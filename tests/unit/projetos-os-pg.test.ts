@@ -98,7 +98,7 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR B — as OS da obra (PostgreSQL real)
   });
 
   describe("gerar", () => {
-    it("a prévia não grava; gerar cria OS de verdade (Agendada, atividade ao meio-dia, equipe apta) e lembra os dias na obra", async () => {
+    it("a prévia não grava; gerar cria OS de verdade (Agendada, atividade na hora padrão da agenda, equipe apta) e lembra os dias na obra", async () => {
       const e = await etapaDe();
       const previa = await gerar([{ id: e }]);
       expect(previa.json).toMatchObject({ total: 6, criadas: [], previa: [{ etapaId: e, novas: 6, primeira: "2026-12-01", ultima: "2026-12-08", problema: null }] });
@@ -110,7 +110,9 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR B — as OS da obra (PostgreSQL real)
       expect(os[0]).toMatchObject({ status: "AGENDADA", clienteId: "c1", unidadeId: "u1", descricao: "Instalação dos aparelhos — OBR-1 Sede (fictícia)" });
       expect(os[0].numero).toMatch(/^OS-\d+$/);
       expect(os[0].atividades[0]).toMatchObject({ tipoOsId: "toInst", titulo: "Instalação", status: "AGENDADA", tecnicoId: "tLia", equipeId: "eqNorte" });
-      expect(os[0].atividades[0].dataAgendada.toISOString()).toBe("2026-12-01T15:00:00.000Z");
+      // 17/12 ("não pode haver OS sem horário"): 08:00 de Brasília, a hora padrão de fábrica, com hora marcada
+      expect(os[0].atividades[0].dataAgendada.toISOString()).toBe("2026-12-01T11:00:00.000Z");
+      expect(os[0].atividades[0].semHorario).toBe(false);
       expect(os[0].atividades[0].tecnicosEquipe.map((t: any) => t.tecnicoId)).toEqual(["tBeto"]);
       expect(os[0].historico[0].acao).toBe("OS gerada pela obra");
       expect(os.map((o: any) => o.prazoExecucao.toISOString().slice(0, 10))).toContain("2026-12-05");

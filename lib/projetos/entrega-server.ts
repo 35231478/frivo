@@ -6,6 +6,7 @@
  * anexado pelo escritório). Tudo filtrado pela empresa e pelo cliente da obra. As regras puras estão em
  * lib/projetos/entrega.ts.
  */
+import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -265,7 +266,8 @@ export async function gerarOsStartup(empresaId: string, projetoId: string, d: { 
   const equipamentos = await prisma.equipamento.findMany({ where: { id: { in: ids }, empresaId, projetoId, ativo: true }, select: { id: true } });
   if (equipamentos.length !== ids.length) throw new ErroProjeto("equipamentoIds", MSG_EQUIPAMENTO_NAO_ENCONTRADO, 404);
   const prep = await prepararExecucao(empresaId, {
-    tipoOsId: tipo.id, dataAgendada: d.dataAgendada ? `${d.dataAgendada}T12:00:00-03:00` : null,
+    // o dia escolhido na hora padrão da agenda da empresa (antes, 12:00 fixo)
+    tipoOsId: tipo.id, dataAgendada: d.dataAgendada ? `${d.dataAgendada}T${await horaPadraoDaEmpresa(empresaId)}:00-03:00` : null,
     tecnicoIds: d.tecnicoId ? [d.tecnicoId] : [], responsavelId: d.tecnicoId,
   });
   if ("erro" in prep) throw new ErroProjeto("tecnicoId", prep.erro);

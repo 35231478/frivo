@@ -180,6 +180,29 @@ describe.skipIf(!URL_PG)("OS em campanha — visitas (PostgreSQL real)", () => {
     expect((await historico(osId)).at(-1)).toContain("(25 por dia).");
   });
 
+  it("17/12, nenhuma OS sem horário: a atividade antiga 'sem horário' dividida dá visitas na hora padrão da empresa; a dela, que fica no mesmo dia, não muda", async () => {
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", agendaHoraPadrao: "07:30" }, update: { agendaHoraPadrao: "07:30" } });
+    try {
+      const { osId, atividadeId } = await novaOs({ atividade: { dataAgendada: em("2026-11-12", 12, 0), semHorario: true } });
+      expect((await chamar("POST", osId, P25)).status).toBe(200);
+      const vs = await visitas(osId);
+      expect(forma(vs)).toEqual([["2026-11-12", 25], ["2026-11-13", 25], ["2026-11-16", 10]]);
+      // a que já existia fica no mesmo dia, como estava (nada é mudado sem necessidade)
+      expect(vs[0].id).toBe(atividadeId);
+      expect(vs[0]).toMatchObject({ dataAgendada: em("2026-11-12", 12, 0), semHorario: true });
+      // as novas nascem às 07:30, com hora marcada
+      for (const v of vs.slice(1)) expect(v.semHorario).toBe(false);
+      expect(vs.slice(1).map((v: any) => v.dataAgendada.toISOString())).toEqual([em("2026-11-13", 7, 30), em("2026-11-16", 7, 30)].map((d) => d.toISOString()));
+      // começar um dia depois: a antiga muda de dia e recebe a hora padrão
+      expect((await chamar("POST", osId, { ...P25, inicio: "2026-11-13" })).status).toBe(200);
+      const depois = await visitas(osId);
+      expect(depois.find((v: any) => v.id === atividadeId)).toMatchObject({ dataAgendada: em("2026-11-13", 7, 30), semHorario: false });
+      expect(depois.every((v: any) => v.semHorario === false)).toBe(true);
+    } finally {
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { agendaHoraPadrao: "08:00" } });
+    }
+  });
+
   it("EQUIPE no pedido: todas as visitas ficam com a equipe, o responsável (líder), os demais técnicos e o veículo da equipe — as regras das atividades comuns", async () => {
     const { osId } = await novaOs();
     const r = await chamar("POST", osId, { ...P25, executor: { tecnicoIds: ["t2", "t1"], equipeId: "eqA" } });

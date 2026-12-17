@@ -14,6 +14,8 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { chaveDiaBR, instanteBR } from "@/lib/fuso";
+import { horaAoRemarcar, naHora } from "@/lib/calendario/hora-padrao";
+import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { dataBR, dataISO, hojeISO, LIMITE_OS_DA_OBRA, paraData, SITUACOES_EM_ANDAMENTO, type Frequencia } from "@/lib/projetos/regras";
@@ -93,6 +95,8 @@ async function criarOs(tx: Tx, o: Obra, novas: OsPlanejada[], ator: AtorObra): P
     return composicoes.get(e.id)!;
   };
   const numeros = await reservarNumeros(tx, ator.empresaId, "os", novas.length);
+  // 17/12 ("não pode haver OS sem horário"): a visita nasce na hora padrão da agenda da empresa
+  const horaPadrao = await horaPadraoDaEmpresa(ator.empresaId, tx);
   const criadas: { id: string; numero: string }[] = [];
   for (const [i, n] of novas.entries()) {
     const e = etapaPorId.get(n.etapaId)!;
@@ -105,7 +109,7 @@ async function criarOs(tx: Tx, o: Obra, novas: OsPlanejada[], ator: AtorObra): P
         empresaId: ator.empresaId, numero: numeros[i], clienteId: o.clienteId, unidadeId: o.unidadeId, criadoPorId: ator.usuarioId,
         status: "AGENDADA", origem: "MANUAL", prioridade: "NORMAL", descricao: descricaoDaOs(e.nome, o),
         previsaoConclusao: quando, prazoExecucao: paraData(n.prazo),
-        atividades: { create: { empresaId: ator.empresaId, tipoOsId: e.tipoOsId, titulo: tipos.get(e.tipoOsId ?? "") ?? e.nome, status: "AGENDADA", dataAgendada: quando, semHorario: true, ...executor } },
+        atividades: { create: { empresaId: ator.empresaId, tipoOsId: e.tipoOsId, titulo: tipos.get(e.tipoOsId ?? "") ?? e.nome, status: "AGENDADA", dataAgendada: naHora(n.dia, horaPadrao), semHorario: false, ...executor } },
         historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pela obra", detalhes: `${o.numero} ${o.titulo}, etapa ${e.nome}: ${dataBR(n.dia)}${n.prazo !== n.dia ? ` (prazo ${dataBR(n.prazo)})` : ""}.${semExecutor}` } },
       },
       select: { id: true, numero: true },
@@ -168,9 +172,14 @@ export async function reagendar(projetoId: string, ator: AtorObra, d: { confirma
     };
     if (!d.confirmar) return { ...resumo, feito: null };
     if (plano.cancelar.length && !d.motivo) throw new ErroProjeto("motivo", "Informe o motivo.", 400);
+    const horaPadrao = plano.mover.length ? await horaPadraoDaEmpresa(ator.empresaId, tx) : "";
     for (const m of plano.mover) {
       const para = meioDia(m.para);
-      if (m.atividadeId) await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: para, semHorario: true } });
+      if (m.atividadeId) {
+        // o novo dia com a hora que a visita já tinha; a antiga "sem horário" recebe a hora padrão (17/12)
+        const atual = await tx.atividadeOs.findUnique({ where: { id: m.atividadeId }, select: { dataAgendada: true, semHorario: true } });
+        await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: naHora(m.para, horaAoRemarcar(atual, horaPadrao)), semHorario: false } });
+      }
       await tx.ordemServico.update({ where: { id: m.osId }, data: { previsaoConclusao: para, prazoExecucao: paraData(m.prazo) } });
       await tx.projetoOs.update({ where: { id: m.vinculoId }, data: { dataPrevista: para } });
       await tx.osHistorico.create({ data: { ordemServicoId: m.osId, usuarioId: ator.usuarioId, acao: "OS reagendada pela obra", detalhes: `${o.numero}: de ${dataBR(m.de)} para ${dataBR(m.para)}.` } });
