@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /**
- * Aba "Atendimento" do cliente (edição): mostra o histórico de ordens de serviço do cliente, com
- * link para cada OS (/ordens/{id}). Busca só quando a aba abre. Vazio → mensagem + "Nova OS".
+ * As ordens de serviço do cliente (edição): o histórico de OS do cliente, com link para cada OS (/ordens/{id}).
+ * Busca só quando a vista abre. Vazio → mensagem + "Nova OS".
+ * IN-20 (decisão do Edione, 17/12): a antiga aba "Atendimento" entrou no Histórico; as OS são a vista "Ordens de serviço".
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -52,16 +53,21 @@ const CLIENTE: any = {
   tipoPessoa: "JURIDICA", cpfCnpj: "11.111.111/0001-11", ativo: true, statusFinanceiro: "ADIMPLENTE",
   logo: null, unidades: [], anexos: [], contatosCliente: [], interacoes: [], _count: { contratos: 0 },
 };
-const abaAtendimento = () => $$("nav button").find((b) => txt(b) === "Atendimento");
+// A aba Histórico e, nela, a vista "Ordens de serviço" (a aba "Atendimento" não existe mais)
+async function abrirOrdensDoCliente() {
+  expect($$("nav button").find((b) => txt(b) === "Atendimento")).toBeUndefined();
+  await clicar($$("nav button").find((b) => txt(b) === "Histórico"));
+  await clicar(caixa.querySelector('[data-vista-historico="os"]'));
+}
 
-describe("Aba Atendimento do cliente", () => {
+describe("Histórico do cliente: as ordens de serviço", () => {
   it("lista as OS do cliente com link para cada uma", async () => {
     ordensResp = [
       { id: "os_1", numero: "OS-0001", status: "EM_ANDAMENTO", prioridade: "ALTA", descricao: "Manutenção do chiller", criadoEm: "2026-10-01T12:00:00Z", dataConclusao: null, unidade: { id: "u1", nome: "Matriz" }, responsavel: { id: "t1", nome: "Carlos" } },
       { id: "os_2", numero: "OS-0002", status: "CONCLUIDA", prioridade: "NORMAL", descricao: "Troca de filtro", criadoEm: "2026-09-10T12:00:00Z", dataConclusao: "2026-09-12T12:00:00Z", unidade: null, responsavel: null },
     ];
     await montar(CLIENTE);
-    await clicar(abaAtendimento());
+    await abrirOrdensDoCliente();
     const corpo = caixa.textContent ?? "";
     expect(corpo).toContain("OS-0001");
     expect(corpo).toContain("OS-0002");
@@ -78,7 +84,7 @@ describe("Aba Atendimento do cliente", () => {
       { id: "os_2", numero: "OS-0002", status: "CONCLUIDA", prioridade: "NORMAL", descricao: "Troca de filtro", criadoEm: "2026-09-10T12:00:00Z", dataConclusao: "2026-09-12T12:00:00Z", unidade: null, responsavel: null },
     ];
     await montar(CLIENTE);
-    await clicar(abaAtendimento());
+    await abrirOrdensDoCliente();
     const campo = $$("input").find((i) => /Número, descrição/.test(i.getAttribute("placeholder") ?? ""));
     await digitar(campo ?? null, "chiller");
     const corpo = caixa.textContent ?? "";
@@ -88,10 +94,19 @@ describe("Aba Atendimento do cliente", () => {
     expect(corpo).toContain("1 de 2");
   });
 
+  it("as OS só são buscadas ao abrir a vista", async () => {
+    await montar(CLIENTE);
+    const buscouOrdens = () => (globalThis.fetch as any).mock.calls.some((c: any[]) => String(c[0]).includes("/api/ordens"));
+    await clicar($$("nav button").find((b) => txt(b) === "Histórico"));
+    expect(buscouOrdens()).toBe(false);
+    await clicar(caixa.querySelector('[data-vista-historico="os"]'));
+    expect(buscouOrdens()).toBe(true);
+  });
+
   it("sem OS: mostra mensagem vazia e o atalho Nova OS", async () => {
     ordensResp = [];
     await montar(CLIENTE);
-    await clicar(abaAtendimento());
+    await abrirOrdensDoCliente();
     const corpo = caixa.textContent ?? "";
     expect(corpo).toContain("Nenhuma ordem de serviço para este cliente ainda");
     const nova = $$("a").find((a) => (a.getAttribute("href") ?? "") === "/ordens/nova?clienteId=cl1");
