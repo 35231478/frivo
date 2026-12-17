@@ -66,6 +66,12 @@ Como ficou no PR3: o item Medições saiu do menu. As telas foram para `/finance
 - Configurações financeiras: "Faturar o mês sozinho" (desligado por padrão), o dia e o dia de corte. Ligado, a rotina diária roda o mesmo "Gerar faturas" com tudo o que vem marcado e avisa no sino com o resumo.
 - SQL aditivo: colunas novas em `configuracoes` com padrão que mantém o comportamento de hoje.
 
+Como ficou no PR4: Configurações › Comercial e financeiro › **Faturar o mês** (permissão Financeiro › Medições).
+- **Dia de corte** (1 a 28, padrão 10): o mês que o Faturar o mês abre.
+- **Gerar as faturas sozinho** (desligado): no dia escolhido (1 a 28, padrão 5, horário de Brasília), a rotina diária (`/api/cron/faturar-contratos`) fatura o mês que acabou com tudo o que vem marcado, uma vez por competência. As faturas saem em nome de quem ligou. Se essa pessoa ficar inativa ou perder a permissão, nada é gerado e o resumo diz o motivo.
+- **Aviso:** a pendência "Faturas geradas sozinhas" (Painel de pendências, escopo de quem fatura) fica por 7 dias, com a quantidade e o valor. Se deu erro, leva ao Faturar o mês. A lista do sino fica no `header.tsx`, que esta frente não mexe; aparecer lá é uma linha (`doPainel("faturasAuto")`).
+- **SQL:** `prisma/sql/2027-06-10_configuracao_faturar_mes.sql`, aditivo e idempotente.
+
 ## Testes que não podem quebrar
 
 `boletos-regressao-inter-pg` (regressão do Inter), `faturamento-travas-pg`, `qa32-cobranca-em-dobro-pg`, `qa49-qa50-medicao-contrato-pg`, `decisoes-medicao-pg/ui`, `contrato-faturamento(-pg)`, `contrato-agrupa-adicionais(-pg)`, `contrato-recorrente-pr3a/pr3b(-pg)`, `qa-r3-faturamento-contratos-pg`, `faturar-avulso(-pg/-ui)`, `faturamento-parcial(-pg/-ui)`, `os-a-faturar(-pg)`, `pedido-cliente-pg`, `nfse-emissao-pg/ui`, `nfse-central-pg`, `boleto-na-fatura(-pg)`, `retencoes`, `medicao-retencoes-ui`, e o e2e `medicao-mes-ja-cobrado`. O PR1 ganha um teste pg do caminho inteiro: duas OS, um contrato e um orçamento do mesmo cliente viram uma fatura; repetir o pedido não cobra de novo; desmarcado fica para o mês seguinte.

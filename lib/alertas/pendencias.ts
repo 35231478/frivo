@@ -73,6 +73,8 @@ export interface DadosPendencias {
   materiaisAConferir?: number; materialAConferirOsId?: string | null;
   /** Ficha da OS, parte 5b: a fila A faturar — quantas OS, o valor somado e a OS, quando é uma só (lib/os/a-faturar) */
   osAFaturar?: number; osAFaturarTotal?: number; osAFaturarOsId?: string | null;
+  /** Faturar o mês (PR4): a geração automática dos últimos dias (lib/faturamento/faturar-mes-auto-server) */
+  faturasAuto?: { faturas: number; total: number; erro?: string } | null;
   foraDoNumero?: {
     contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
     /** Colaboradores com aviso obrigatório e sem notificações no celular (um só: a ficha dele) */
@@ -394,6 +396,13 @@ export const PENDENCIAS = {
     valor: (d) => d.osAFaturar ?? 0,
     detalhe: (d) => (d.osAFaturarTotal ? reais(d.osAFaturarTotal) : null),
     href: (d) => umOuLista(d.osAFaturar ?? 0, d.osAFaturarOsId ?? null, urlDaOsAFaturar, URL_OS_A_FATURAR),
+  },
+  faturasAuto: {
+    // Faturar o mês (PR4): as faturas que a rotina gerou sozinha (por alguns dias); deu erro, o aviso leva ao Faturar o mês
+    area: "financeiro", rotulo: "Faturas geradas sozinhas", tom: "acento", icone: "receber", escopo: "osAFaturar",
+    valor: (d) => (d.faturasAuto ? Math.max(d.faturasAuto.faturas, 1) : 0),
+    detalhe: (d) => (d.faturasAuto?.erro ? "Não gerou: abra e gere à mão" : d.faturasAuto?.total ? reais(d.faturasAuto.total) : null),
+    href: (d) => (d.faturasAuto?.erro ? "/financeiro/faturar" : "/financeiro/contas-receber?fatura=1"),
   },
   materiaisConferir: {
     // PJ4.2 (item 17): o material que o técnico lançou só entra na cobrança depois de conferido (uma OS: ela; mais: a lista filtrada)
