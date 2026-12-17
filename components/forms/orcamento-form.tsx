@@ -45,6 +45,7 @@ import {
 } from "@/components/orcamento/campos-corporativos";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { rotuloRt } from "@/lib/rt/registro";
+import { issDoOrcamento, type RegraIssOrcamento } from "@/lib/orcamentos/iss-orcamento";
 import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
 
 interface ClienteOpt {
@@ -143,8 +144,11 @@ interface OrcamentoFormProps {
   clienteIdInicial?: string;
   osInicialId?: string;
   osInicial?: OsItem;
-  /** Alíquota de ISS da empresa hoje (%): o orçamento novo nasce com ela; na edição, oferece atualizar */
+  /** Alíquota de ISS da empresa hoje (%): vale quando não há regra por cidade (regraIss) */
   issAliquota?: number;
+  /** 17/12, item 4: a regra de incidência do ISS (Dados fiscais). A alíquota sai da cidade onde o ISS é devido:
+   * o orçamento novo segue ela; na edição, oferece atualizar */
+  regraIss?: RegraIssOrcamento;
   /** Há chave da IA no servidor? Sem ela o botão "Gerar descrição" fica desabilitado com aviso */
   iaDisponivel?: boolean;
   /** Da OS de origem: tipo, unidade e equipamento principal (prévia do nome automático) */
@@ -189,6 +193,8 @@ export interface PadroesOrcamentoForm {
 interface OpcoesDestinatario {
   unidades: { id: string; nome: string; principal: boolean; cidade: string | null; estado: string | null }[];
   contatos: { id: string; nome: string; cargo: string | null; principal: boolean; email: string | null }[];
+  /** A cidade do cadastro do cliente (local do ISS sem unidade); undefined = ainda não leu */
+  cliente?: { cidade: string | null; estado: string | null } | null;
 }
 
 function toInput(v: number | null | undefined): string {
@@ -244,6 +250,7 @@ export function OrcamentoForm({
   osInicialId,
   osInicial,
   issAliquota: issAliquotaEmpresa = 0,
+  regraIss,
   iaDisponivel = false,
   contextoNome,
   embutido,
@@ -361,14 +368,29 @@ export function OrcamentoForm({
   const clienteAnterior = useRef(clienteId);
   useEffect(() => {
     if (clienteAnterior.current !== clienteId) { setUnidadeId(""); setContatoClienteId(""); clienteAnterior.current = clienteId; }
-    if (!clienteId) { setDestinos({ unidades: [], contatos: [] }); return; }
+    if (!clienteId) { setDestinos({ unidades: [], contatos: [], cliente: null }); return; }
     let ativo = true;
     fetch(`/api/orcamentos/destinatario?clienteId=${encodeURIComponent(clienteId)}`)
-      .then((r) => (r.ok ? r.json() : { unidades: [], contatos: [] }))
-      .then((d: OpcoesDestinatario) => { if (ativo) setDestinos({ unidades: d.unidades ?? [], contatos: d.contatos ?? [] }); })
-      .catch(() => { if (ativo) setDestinos({ unidades: [], contatos: [] }); });
+      .then((r) => (r.ok ? r.json() : { unidades: [], contatos: [], cliente: null }))
+      .then((d: OpcoesDestinatario) => { if (ativo) setDestinos({ unidades: d.unidades ?? [], contatos: d.contatos ?? [], cliente: d.cliente ?? null }); })
+      .catch(() => { if (ativo) setDestinos({ unidades: [], contatos: [], cliente: null }); });
     return () => { ativo = false; };
   }, [clienteId, versaoDestinos]);
+
+  // 17/12, item 4: o ISS pela regra da cidade onde ele é devido (padrão: o município do prestador; exceção: a cidade do
+  // local marcada "ISS devido no local"). O local é a unidade do "Para:"; sem ela, a cidade do cliente. O servidor
+  // refaz a mesma conta ao salvar (lib/orcamentos/iss-orcamento-server.ts)
+  const destinosLidos = destinos.cliente !== undefined;
+  const unidadeDoLocal = destinos.unidades.find((u) => u.id === unidadeId) ?? null;
+  const issHoje = useMemo(
+    () => (regraIss ? issDoOrcamento(regraIss, [unidadeDoLocal, destinos.cliente]) : { aliquota: issAliquotaEmpresa, frase: null }),
+    [regraIss, unidadeDoLocal, destinos.cliente, issAliquotaEmpresa],
+  );
+  // O orçamento novo (e o editado em que a pessoa pediu "Usar") acompanha a regra enquanto o local muda
+  const seguirRegraIss = mode !== "editar" || atualizarIss;
+  useEffect(() => {
+    if (seguirRegraIss && (destinosLidos || !clienteId)) setIssAliquota(issHoje.aliquota);
+  }, [seguirRegraIss, destinosLidos, clienteId, issHoje.aliquota]);
 
   // Carrega equipamentos do cliente para o escopo da proposta
   useEffect(() => {
@@ -986,8 +1008,10 @@ export function OrcamentoForm({
             descontoProdutos={descontoProdutos}
             onDescontoServicos={setDescontoServicos}
             onDescontoProdutos={setDescontoProdutos}
-            issAliquotaEmpresa={mode === "editar" ? issAliquotaEmpresa : undefined}
-            onUsarIssEmpresa={() => { setIssAliquota(issAliquotaEmpresa); setAtualizarIss(true); }}
+            issAliquotaEmpresa={mode === "editar" && (destinosLidos || !clienteId) ? issHoje.aliquota : undefined}
+            onUsarIssEmpresa={() => { setIssAliquota(issHoje.aliquota); setAtualizarIss(true); }}
+            // Onde o ISS é devido HOJE: só quando é a alíquota do orçamento (congelada diferente = o aviso "pela regra de hoje")
+            issFrase={issAliquota === issHoje.aliquota ? issHoje.frase : null}
             margem={verCusto && situacao ? (
               <ResumoCustoMargem resumo={resumoMargem(totais.totalGeral - totais.valorIss, custosDoOrcamento({ produtos, servicos }, (id) => situacao.produtos[id]?.custo))} />
             ) : undefined}
