@@ -26,6 +26,7 @@ export interface EmpresaDaLista {
 const COLUNAS_EMPRESAS: ColunaPro[] = [
   { id: "empresa", titulo: "Empresa", obrigatoria: true, minimo: 220, classe: "truncate" },
   { id: "cnpj", titulo: "CNPJ", largura: 170 },
+  { id: "situacao", titulo: "Situação", largura: 110 },
   { id: "usuarios", titulo: "Usuários", largura: 100, alinhar: "direita" },
   { id: "criada", titulo: "Criada em", largura: 120 },
   { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 400, alinhar: "direita", classe: "py-0.5" },
@@ -46,8 +47,22 @@ export function mascararCnpj(v: string): string {
  * Em cada empresa: Editar (dados do cadastro, com o Histórico), Nova senha do 1º administrador
  * (mostrada uma vez) e Inativar/Reativar. A página e a API são só do SUPER_ADMIN.
  */
+/** 16/12 (anotação do Edione: "Empresas (Frivo) desorganizado"): as ativas primeiro, cada grupo pelo nome que aparece */
+export function ordenarEmpresas(lista: EmpresaDaLista[]): EmpresaDaLista[] {
+  const nome = (e: EmpresaDaLista) => (e.nomeFantasia || e.nome).toLocaleLowerCase("pt-BR");
+  return [...lista].sort((a, b) => Number(b.ativo) - Number(a.ativo) || nome(a).localeCompare(nome(b), "pt-BR"));
+}
+
+/** O resumo do topo: quantas empresas ativas, inativas e os usuários das ativas */
+export function resumoEmpresas(lista: EmpresaDaLista[]) {
+  const ativas = lista.filter((e) => e.ativo);
+  return { ativas: ativas.length, inativas: lista.length - ativas.length, usuarios: ativas.reduce((s, e) => s + e.usuarios, 0) };
+}
+
 export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inicial: EmpresaDaLista[]; empresaDoDono?: string; armazenamento?: string | null }) {
-  const [empresas, setEmpresas] = useState(inicial);
+  const [lista, setEmpresas] = useState(inicial);
+  const empresas = ordenarEmpresas(lista);
+  const resumo = resumoEmpresas(lista);
   const [mudando, setMudando] = useState<string | null>(null);
   const [aberto, setAberto] = useState(false);
   const [f, setF] = useState(VAZIO);
@@ -82,8 +97,8 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
       setCriada({ nome: f.nomeFantasia || f.razaoSocial, adminEmail: d.adminEmail, perfis: d.perfis, tiposOs: d.tiposOs });
       toast("Empresa criada.");
       setAberto(false); setF(VAZIO);
-      const lista = await fetch("/api/admin/empresas").then((r) => r.json()).catch(() => null);
-      if (lista?.empresas) setEmpresas(lista.empresas);
+      const atualizada = await fetch("/api/admin/empresas").then((r) => r.json()).catch(() => null);
+      if (atualizada?.empresas) setEmpresas(atualizada.empresas);
     } catch { erros.definirGeral("Erro de conexão. Tente novamente."); erros.focar(); } finally { setSalvando(false); }
   }
 
@@ -139,12 +154,19 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
   );
 
   return (
-    <div className="max-w-5xl mx-auto" data-admin-empresas>
-      <PageHeader title="Empresas" description="Área do administrador do Frivo: empresas cadastradas e criação de uma empresa nova" backHref="/dashboard"
+    <div className="max-w-6xl mx-auto" data-admin-empresas>
+      <PageHeader title="Empresas" description="As empresas que usam o Frivo. Área só do dono do Frivo." backHref="/dashboard"
         actions={<Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>} />
 
-      {/* Diagnóstico do armazenamento de arquivos (sem token: só ligado/desligado e as contagens) */}
-      {armazenamento && <p className="mb-4 text-sm text-ink-muted" data-diagnostico-armazenamento>{armazenamento}</p>}
+      {/* Resumo: o que importa de relance, antes da lista */}
+      <dl className="mb-4 grid grid-cols-3 gap-3" data-resumo-empresas>
+        {([["Empresas ativas", resumo.ativas, "ativas"], ["Inativas", resumo.inativas, "inativas"], ["Usuários nas ativas", resumo.usuarios, "usuarios"]] as const).map(([rotulo, n, id]) => (
+          <div key={id} className="rounded-lg border border-surface-border bg-white px-4 py-3" data-resumo={id}>
+            <dt className="text-[13px] text-ink-muted">{rotulo}</dt>
+            <dd className="font-display text-2xl font-semibold text-ink tabular-nums mt-1">{n}</dd>
+          </div>
+        ))}
+      </dl>
 
       {criada && (
         <div className="mb-4 rounded-card border border-ok/30 bg-ok-claro px-4 py-3 text-sm text-ok-texto flex gap-2" role="status" data-empresa-criada>
@@ -186,12 +208,12 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
                   <span className="block min-w-0">
                     <span className="flex items-center gap-2"><Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
                       <span className="font-medium text-ink truncate">{e.nomeFantasia || e.nome}</span>
-                      {!e.ativo && <SeloInativa />}
                     </span>
                     {e.nomeFantasia && <span className="block text-xs text-ink-muted ml-6 truncate">{e.nome}</span>}
                   </span>
                 ),
                 cnpj: <span className={cn(PLANILHA.codigo, "text-ink-muted")}>{e.cnpj}</span>,
+                situacao: e.ativo ? <span className="text-sm text-ok-texto" data-empresa-ativa>Ativa</span> : <SeloInativa />,
                 usuarios: e.usuarios,
                 criada: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(e.criadoEm)}</span>,
                 acoes: <span className="flex justify-end gap-2">{acoes(e)}</span>,
@@ -201,13 +223,16 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
         )}
       </div>
 
+      {/* Diagnóstico do armazenamento de arquivos (sem token: só ligado/desligado e as contagens): rodapé técnico */}
+      {armazenamento && <p className="mt-3 text-xs text-ink-subtle" data-diagnostico-armazenamento>{armazenamento}</p>}
+
       <Modal aberto={aberto} onFechar={() => { if (!salvando) setAberto(false); }} titulo="Nova empresa" tamanho="lg">
         <ErrosDoFormulario valor={erros}>
         <form ref={erros.ref} onSubmit={salvar} noValidate className="space-y-5" data-form-nova-empresa>
           <p className="text-sm text-ink-muted">Nasce com os 5 perfis de acesso, os tipos de OS de climatização e a configuração padrão.</p>
           <ResumoDeErros />
           <fieldset className="space-y-3" disabled={salvando}>
-            <legend className="text-xs font-semibold uppercase tracking-wide text-ink-muted mb-1">Empresa</legend>
+            <legend className="text-sm font-semibold text-ink mb-1">Empresa</legend>
             <div className="grid sm:grid-cols-2 gap-3">
               <FormField label="Razão social" name="razaoSocial" required><Input value={f.razaoSocial} onChange={muda("razaoSocial")} data-campo="razaoSocial" /></FormField>
               <FormField label="Nome fantasia"><Input value={f.nomeFantasia} onChange={muda("nomeFantasia")} data-campo="nomeFantasia" /></FormField>
@@ -217,7 +242,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
             </div>
           </fieldset>
           <fieldset className="space-y-3" disabled={salvando}>
-            <legend className="text-xs font-semibold uppercase tracking-wide text-ink-muted mb-1">Primeiro administrador</legend>
+            <legend className="text-sm font-semibold text-ink mb-1">Primeiro administrador</legend>
             <div className="grid sm:grid-cols-2 gap-3">
               <FormField label="Nome" name="admin.nome" required><Input value={f.adminNome} onChange={muda("adminNome")} data-campo="adminNome" /></FormField>
               <FormField label="E-mail de login" name="admin.email" required hint="Não pode ser login de outro usuário do Frivo."><Input type="email" value={f.adminEmail} onChange={muda("adminEmail")} autoComplete="off" data-campo="adminEmail" /></FormField>
@@ -354,7 +379,7 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
         </div>
       </form>
       <section className="mt-6 border-t border-surface-linha pt-4" data-historico-empresa>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted mb-2">Histórico</h3>
+        <h3 className="text-sm font-semibold text-ink mb-2">Histórico</h3>
         {carregando ? <p className="text-sm text-ink-muted">Carregando...</p> : eventos.length === 0 ? (
           <p className="text-sm text-ink-muted" data-historico-vazio>Nenhum registro ainda.</p>
         ) : (
