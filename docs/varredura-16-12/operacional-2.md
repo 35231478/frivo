@@ -160,13 +160,16 @@ Conferido OK: hub e busca (todo id tem tela; as 37 rotas antigas redirecionam), 
 | #902 (entrou) | Ficha do cliente: Tabela de preços só quando há uma vinculada | Anotação HOJE 3 |
 | #903 (entrou) | Laudos saem da ficha do cliente; o aviso de laudo abre o PMOC | Anotação HOJE 4 |
 | #905 (entrou) | Texto do campo CEP | Anotação C7 |
-| #908 | Locais: consulta automática do CNPJ e nome do primeiro local | Anotação C6 |
+| #908 (entrou) | Locais: consulta automática do CNPJ e nome do primeiro local | Anotação C6 |
 | #909 (entrou) | Tabela de preços sai do formulário do cliente (fica em Tabelas de preços) | Anotação C4 |
-| #912 | Sem correção automática de maiúsculas e minúsculas | Anotação F4 |
+| #912 (entrou) | Sem correção automática de maiúsculas e minúsculas | Anotação F4 |
 | #919 (entrou) | Painel sem cara de IA no botão do Frivo IA | Anotação do /dashboard |
 | #925 (entrou) | Ajuda de Pendências diz como usar a tela | IN-14 |
-| #930 | Ajuda do Atendimento diz "atendente", não "dono" | IN-18 (resto) |
-| #935 | Portal do cliente: acesso pelo convite, senha provisória em "Avançado" | Anotação C8 |
+| #930 (entrou) | Ajuda do Atendimento diz "atendente", não "dono" | IN-18 (resto) |
+| #935 (entrou) | Portal do cliente: acesso pelo convite, senha provisória em "Avançado" | Anotação C8 |
+| #945 | Novo cliente e Novo orçamento: salvar abre a ficha do criado. Antes, aberto por link, pelo Painel ou por outra tela (e às vezes pela lista), o cadastro saía salvo e o formulário ficava na tela; um 2º clique duplicava | Achado na passada com dados de teste |
+| #947 | Gaveta Equipes: "1 equipe", não "1 equipes" | Achado na passada com dados de teste |
+| #949 | Orçamento: as abas trocam na tela. Pela lista, o clique na aba se perdia muitas vezes (Itens quase sempre); por link, a troca empilhava um 2º painel | Achado na passada com dados de teste |
 
 ### Junções do menu (tarefa de 16/12, 09:43)
 Feitas como abas da mesma tela, sem perder nada; os links antigos continuam abrindo.
@@ -202,14 +205,24 @@ Dois termos entraram em `docs/vocabulario.md` pelo PR #888 marcados "Varredura 1
 - **Rotas antigas de Configurações:** todas as 37 redirecionam para o cartão certo do hub (`/configuracoes?aba=...&secao=...`).
 - **Leads do site, Documentos da empresa e Licitações:** levam a /sem-permissao com o módulo desligado na empresa de teste, como esperado.
 - **Ficha do Desempenho de quem não participa:** a API responde 404 com "Este colaborador não participa do Desempenho.", e a tela mostra a mensagem. Só se chega lá pelo endereço, porque o painel lista só quem participa.
-- **Não houve dados de teste** para abrir o detalhe de orçamento, de nota de compra e de pedido de compra. Essas telas foram conferidas no código e nos testes.
+- **Com dados criados na hora (17/12):**
+  - **Equipes (gaveta em Colaboradores):** funcionam criar e renomear equipe, arrastar para a equipe, o "+", o menu do membro (líder, mover, excluir da equipe), Descartar, Salvar composição com recarga e o link para a ficha da equipe.
+  - **Orçamento:** criado pela tela (da lista, por link e pelo Painel). No painel, cliquei em cada botão: lápis, Mais ações, Compartilhar, X, as 6 abas, Marcadores, Trocar vendedor, Definir contratante, Solicitar compra de material e a ajuda. Os problemas encontrados viraram os PRs #945 e #949.
+  - **Pedido de compra:** criado pela sugestão de reposição. Funcionam Baixar PDF, Editar, Concluir sem NF e Cancelar. E-mail e WhatsApp ficam desligados sem fornecedor, com o aviso.
+  - **Nota de compra:** importada de um XML de teste. Funcionam vincular a produto, criar produto novo (para um item e para todos), categoria, centro de custo, ligar ao pedido, Salvar rascunho, Descartar e Gravar obra. "Confirmar e lançar" fica desligado enquanto houver item sem produto.
+
+### Achado na passada com dados, para outra sessão ou para depois
+- **Equipamentos (outra sessão):** o `equipamento-form` faz `router.push` e logo depois `router.refresh()` ao criar, com a mesma camada interceptada da lista. Deve ter o mesmo problema que o #945 corrigiu em Clientes e Orçamentos. A correção é usar `abrirFichaCriada` (`components/listagem/painel-sobre-lista.tsx`).
+- **Listas com painel por cima (código comum das listas):** aberto o registro por link, a lista montada por baixo guarda o `?aba=` do registro como filtro lembrado. Ao fechar, a lista fica em `/orcamentos?aba=itens`, o que é inofensivo porque a lista ignora o parâmetro. A lista de OS já evita isso com o `pausado` de `useFiltrosLembrados`; falta o mesmo em `useListagemUrl`.
+- **Editar um orçamento aberto por link:** ao salvar, o orçamento abre no painel, mas o formulário de edição continua visível por baixo. A navegação não se perde.
+- **Voltar do navegador logo depois de criar:** volta ao formulário em branco, porque o "Sair sem salvar?" empilha uma entrada no histórico enquanto o formulário está alterado.
 
 ### O que falta
 Desde 16/12 (noite), Configurações, o comportamento do menu lateral e o Painel são de outra sessão. Ficam com esta: Clientes, Colaboradores, Equipes, Estoque e Comercial.
-- **Equipes:** conferir na tela o arrastar e soltar das equipes (no código está feito: dnd-kit com mouse, toque e teclado).
-- **Telas sem dado de teste na passada:** detalhe do orçamento, da nota de compra e do pedido de compra. Abrir com dados criados na hora.
 - **Formulário do contrato** (é de outra sessão): CO-17, resto ("Excluir do contrato" que só desvincula) e "Agrupa adicionais na fatura" no contrato.
-- **Decisões do Edione:** a lista acima, os conflitos com o menu (abaixo), "Atendente" e "Desativar o link" no vocabulário e a linha 28 de `docs/vocabulario.md` ("Remover" × "Excluir").
+- **Decisões do Edione:** a lista acima, os conflitos com o menu (abaixo), "Atendente" e "Desativar o link" no vocabulário e a linha 28 de `docs/vocabulario.md` ("Remover" × "Excluir"). Mais duas, da passada com dados:
+  - **Pedido de compra:** "Baixar PDF" passa o pedido de Solicitado para Em cotação sozinho. Faz sentido quando o PDF vai para o fornecedor, mas também acontece quando alguém só quer ver o pedido.
+  - **Orçamento:** "Editar" aparece três vezes no painel: o lápis, Mais ações › Editar e o botão dentro de Compartilhar. Tirar algum é tirar algo da tela.
 
 ## Anotações abertas do Edione (lista de 16/12), parte desta sessão
 
