@@ -32,3 +32,11 @@ export async function fotosDePerfilParaPdf(empresaId: string, tecnicoIds: string
   }));
   return Object.fromEntries(pares.filter((p): p is [string, string] => !!p));
 }
+
+/** 17/12: a foto da equipe (data URL PNG redonda), ao lado do nome da equipe; sem foto ou de outra empresa: null */
+export async function fotoDaEquipeParaPdf(empresaId: string, equipeId: string): Promise<string | null> {
+  const l = await prisma.equipe.findFirst({ where: { id: equipeId, empresaId }, select: { foto: true } });
+  const bytes = l?.foto ? decodificarDataUrl(l.foto) : null;
+  const png = bytes?.length ? await fotoRedonda(bytes) : null;
+  return png ? `data:image/png;base64,${png.toString("base64")}` : null;
+}

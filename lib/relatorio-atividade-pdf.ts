@@ -84,7 +84,7 @@ export interface DadosRelatorioAtividadePdf {
    * Anotação 07/12: "Quem atendeu" (foto, nome e função de cada presente), no lugar da linha "Equipe". `fotos`: a foto
    * de perfil redonda (data URL PNG) de quem tem uma; `equipe`: o nome da equipe da atividade
    */
-  quemAtendeu?: { pessoas: PessoaQueAtendeu[]; fotos: Record<string, string>; equipe: string | null } | null;
+  quemAtendeu?: { pessoas: PessoaQueAtendeu[]; fotos: Record<string, string>; equipe: string | null; fotoEquipe?: string | null } | null;
   numero: string;
   geradoEm: Date;
 }
@@ -580,7 +580,8 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
       if (img) fotosPessoas.set(p.tecnicoId, img);
     }));
   }
-  const quem: QuemAtendeuPdf | null = pessoas.length ? { pessoas, equipe: x.quemAtendeu?.equipe ?? null, comFoto, fotos: fotosPessoas } : null;
+  const fotoEquipe = comFoto && pessoas.length ? await embutirFoto(pdf, x.quemAtendeu?.fotoEquipe ?? null) : null;
+  const quem: QuemAtendeuPdf | null = pessoas.length ? { pessoas, equipe: x.quemAtendeu?.equipe ?? null, comFoto, fotos: fotosPessoas, fotoEquipe } : null;
   const campos = c ? [
     ...(ex?.servico ? [{ rotulo: "Serviço", valor: ex.servico }] : []),
     ...(ex?.equipe && !quem ? [{ rotulo: "Equipe", valor: ex.equipe }] : []),
