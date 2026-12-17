@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
-import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { locaisDoClienteNovo } from "@/lib/clientes/endereco-principal";
 import { clienteComMesmoDocumento, erroDocumentoCliente } from "@/lib/clientes/documento-server";
@@ -105,7 +104,7 @@ export async function POST(req: NextRequest) {
 
   const empresaId = session.user!.empresaId;
   const body = await req.json();
-  const parsed = await comCorrecaoDaEmpresa(empresaId, () => clienteComUnidadesSchema.safeParse(body));
+  const parsed = clienteComUnidadesSchema.safeParse(body);
 
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
@@ -134,8 +133,8 @@ export async function POST(req: NextRequest) {
     anexosValidos.push(v.arquivo);
   }
 
-  // Leva H: o endereço principal (o da consulta do CNPJ, nos campos do cadastro) vira o local "Principal" — as
-  // OS, os equipamentos e o PMOC precisam de um local; os outros locais informados entram como secundários.
+  // Leva H: o endereço principal (o da consulta do CNPJ, nos campos do cadastro) vira o local principal, com o nome
+  // do cliente (resto.nome) — as OS, os equipamentos e o PMOC precisam de um local; os outros entram como secundários.
   const novos = locaisDoClienteNovo(resto, unidades ?? []);
   const locais: z.infer<typeof unidadeInlineSchema>[] = novos.principal
     ? [{ ...novos.principal, telefone: resto.telefone ?? undefined }, ...novos.locais]

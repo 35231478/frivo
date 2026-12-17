@@ -3,7 +3,7 @@ import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import {
   Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  Hash, UserPlus, Blocks, Rocket, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
+  Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -75,7 +75,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "tela-inicial", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: House, label: "Tela inicial", dica: "O que abre primeiro ao entrar: no escritório e no app de campo", termos: ["início", "abre primeiro"] },
           // Implantação: o passo a passo de quem está começando (sempre aqui; no painel, em destaque até 100%).
           // Mesma permissão dos Módulos: quem configura a empresa
-          { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Rocket, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
+          { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: ListTodo, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
         ],
       },
       {
@@ -130,7 +130,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         itens: [
           { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Cada tipo de OS com seu prazo, o que exige e o que o app mostra", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades", termos: ["checklist", "questionário", "PMOC"] },
-          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais, ISS e orçamento aprovado", termos: ["ISS", "orçamento aprovado", "gerar OS", "cobrança", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório", "maiúsculas", "minúsculas", "digitação"] },
+          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais, ISS e orçamento aprovado", termos: ["ISS", "orçamento aprovado", "gerar OS", "cobrança", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório"] },
           { id: "impressao-os", href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê", termos: ["relatório", "PDF", "higienização", "fotos"] },
           // Leva 05/12 (R2): quando o relatório vai ao cliente (conferir antes ou automático) e o modelo da mensagem
           { id: "envio-relatorio", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem"] },

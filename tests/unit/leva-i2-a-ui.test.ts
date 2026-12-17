@@ -184,7 +184,7 @@ describe("E-mail já usado: a mensagem clara chega à tela", () => {
       raiz!.render(createElement(PortalAcessoContato, { clienteId: "cli1", contatoId: "ct1", contatoNome: "Paula Fictícia", emailInicial: "paula@clinica.test", whatsappInicial: null, temAcesso: false } as any));
     });
     await clicar([...document.querySelectorAll("button")].find((b) => texto(b).includes("Dar acesso ao portal")));
-    await clicar([...document.querySelectorAll("button")].find((b) => texto(b).includes("Liberar acesso")));
+    await clicar([...document.querySelectorAll("button")].find((b) => texto(b).includes("Enviar convite de acesso")));
     expect(texto()).toContain(MSG);
     expect($("[data-senha-gerada]")).toBeNull();
   });

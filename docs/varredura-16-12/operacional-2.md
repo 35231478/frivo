@@ -152,8 +152,8 @@ Conferido OK: hub e busca (todo id tem tela; as 37 rotas antigas redirecionam), 
 | #868 (entrou) | Cliques que perdiam o digitado ou não respondiam | IN-01, IN-02, IN-07, IN-17, ES-01, ES-04, CO-01, CO-04, EQ-05, CF-04 |
 | #884 (entrou) | Textos e termos do Comercial | CO-10 a CO-18, CO-20 (CO-17 sem o "Excluir do contrato", que está no formulário do contrato) |
 | #886 (entrou) | Cadastros sem editar e botões sem efeito | IN-08, IN-09, EQ-02, EQ-03, CF-03 |
-| #887 | Textos e termos do Estoque e Compras | ES-07, ES-13 a ES-19 |
-| #888 | Textos, termos e emoji de Início e Equipes | IN-13, IN-15, IN-16, IN-18 (em parte), IN-19, EQ-10, EQ-12, EQ-13, EQ-14 |
+| #887 (entrou) | Textos e termos do Estoque e Compras | ES-07, ES-13 a ES-19 |
+| #888 (entrou) | Textos, termos e emoji de Início e Equipes | IN-13, IN-15, IN-16, IN-18 (em parte), IN-19, EQ-10, EQ-12, EQ-13, EQ-14 |
 | #863 (entrou, menu) | Checklists de veículo entrou no hub de Configurações | CF-12 |
 | #891 (entrou) | Configurações: busca do hub, textos e termos | CF-05, CF-14, CF-15 e a dica de notificação do Atendimento (resto do IN-18) |
 | #899 (entrou) | "Ver só os próprios" nas filas A separar e A devolver, nas telas da OS e no sino | ES-02 |
@@ -161,18 +161,28 @@ Conferido OK: hub e busca (todo id tem tela; as 37 rotas antigas redirecionam), 
 | #903 (entrou) | Laudos saem da ficha do cliente; o aviso de laudo abre o PMOC | Anotação HOJE 4 |
 | #905 (entrou) | Texto do campo CEP | Anotação C7 |
 | #908 | Locais: consulta automática do CNPJ e nome do primeiro local | Anotação C6 |
-| #909 | Tabela de preços sai do formulário do cliente (fica em Tabelas de preços) | Anotação C4 |
+| #909 (entrou) | Tabela de preços sai do formulário do cliente (fica em Tabelas de preços) | Anotação C4 |
 | #912 | Sem correção automática de maiúsculas e minúsculas | Anotação F4 |
 | #919 (entrou) | Painel sem cara de IA no botão do Frivo IA | Anotação do /dashboard |
-| Este PR | Ajuda de Pendências diz como usar a tela | IN-14 |
+| #925 (entrou) | Ajuda de Pendências diz como usar a tela | IN-14 |
+| #930 | Ajuda do Atendimento diz "atendente", não "dono" | IN-18 (resto) |
+| #935 | Portal do cliente: acesso pelo convite, senha provisória em "Avançado" | Anotação C8 |
+
+### Junções do menu (tarefa de 16/12, 09:43)
+Feitas como abas da mesma tela, sem perder nada; os links antigos continuam abrindo.
+
+| PR | Junção |
+|---|---|
+| #876 (entrou) | Despesas de campo vira aba de Contas a pagar |
+| #878 (entrou) | Pendências com Pendências técnicas |
+| #880 (entrou) | Atendimento com Conversas (com o módulo de WhatsApp desligado, o item abre direto as Conversas) |
 
 ### Fora da varredura, achado no caminho
 | PR | Tema |
 |---|---|
-| #920 | NFS-e: o nº das NFs gravado na medição saía às vezes "2, 1" (a lista vinha sem ordem). Era a causa do `nfse-emissao-pg` que falhava de vez em quando no CI |
+| #920 (entrou) | NFS-e: o nº das NFs gravado na medição saía às vezes "2, 1" (a lista vinha sem ordem). Era a causa do `nfse-emissao-pg` que falhava de vez em quando no CI |
 
 ### Seguro, mas espera outro PR entrar
-- **IN-18, resto:** a ajuda da página do Atendimento ainda fala em "dono". Espera o PR #880 (junção Atendimento e Conversas).
 - **CO-17, resto:** "Excluir do contrato" que só desvincula, no formulário do contrato.
 
 ### Precisa de decisão do Edione
@@ -195,8 +205,11 @@ Dois termos entraram em `docs/vocabulario.md` pelo PR #888 marcados "Varredura 1
 - **Não houve dados de teste** para abrir o detalhe de orçamento, de nota de compra e de pedido de compra. Essas telas foram conferidas no código e nos testes.
 
 ### O que falta
-- Os quatro itens que esperam outro PR (acima).
-- Os itens de decisão, depois da resposta do Edione.
+Desde 16/12 (noite), Configurações, o comportamento do menu lateral e o Painel são de outra sessão. Ficam com esta: Clientes, Colaboradores, Equipes, Estoque e Comercial.
+- **Equipes:** conferir na tela o arrastar e soltar das equipes (no código está feito: dnd-kit com mouse, toque e teclado).
+- **Telas sem dado de teste na passada:** detalhe do orçamento, da nota de compra e do pedido de compra. Abrir com dados criados na hora.
+- **Formulário do contrato** (é de outra sessão): CO-17, resto ("Excluir do contrato" que só desvincula) e "Agrupa adicionais na fatura" no contrato.
+- **Decisões do Edione:** a lista acima, os conflitos com o menu (abaixo), "Atendente" e "Desativar o link" no vocabulário e a linha 28 de `docs/vocabulario.md` ("Remover" × "Excluir").
 
 ## Anotações abertas do Edione (lista de 16/12), parte desta sessão
 
@@ -232,7 +245,7 @@ Conferido na master de 16/12 (depois do #891). As anotações de 07/12 a 09/12 q
 | Locais: CNPJ com consulta, contato responsável, copiar, compartilhar e mapa | Já feito, menos a consulta automática (hoje é pelo botão "Consultar") |
 | Locais: consulta automática do CNPJ e nome do primeiro local | Corrigido no #908 |
 | Texto "Digite o CEP: o endereço é preenchido sozinho" | Corrigido no #905 |
-| Portal: e-mail de login mais profissional, com "Enviar convite de acesso" | Em parte: o convite existe, mas só depois de "Liberar acesso", e a tela ainda mostra senha provisória. O caminho por convite (components/acesso/acesso-por-convite.tsx) já existe para usuários e para o app do colaborador; levar ao portal é um PR próprio |
+| Portal: e-mail de login mais profissional, com "Enviar convite de acesso" | PR #935: "Enviar convite de acesso" libera e manda o convite (o contato cria a senha pelo link); a senha provisória só aparece se o e-mail não sai, ou em "Avançado" |
 | Aba Comunicação: ir para as últimas abas; filtro de data pelas OS agendadas | Já feito |
 
 ### /colaboradores e /equipes/app-colaborador

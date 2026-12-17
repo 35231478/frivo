@@ -22,10 +22,11 @@ const pergunta = (rotulo: string, jaFechado: boolean) => jaFechado
 
 /**
  * Pergunta, grava a foto do mês no servidor e avisa por toast. Devolve o erro do servidor (fica na tela) e se fechou
- * (desistir na pergunta: nada acontece).
+ * (desistir na pergunta: nada acontece). `perguntar: false` quando a tela já é a confirmação (o modal "Fechar outro
+ * mês" mostra o mês e o aviso de refazer; perguntar de novo era confirmar duas vezes).
  */
-async function fecharNoServidor(competencia: string, rotulo: string, jaFechado: boolean): Promise<{ erro: string | null; feito: boolean }> {
-  if (!(await confirmar({ titulo: "Fechar o mês", mensagem: pergunta(rotulo, jaFechado), confirmarTexto: "Fechar o mês" }))) return { erro: null, feito: false };
+async function fecharNoServidor(competencia: string, rotulo: string, jaFechado: boolean, perguntar = true): Promise<{ erro: string | null; feito: boolean }> {
+  if (perguntar && !(await confirmar({ titulo: "Fechar o mês", mensagem: pergunta(rotulo, jaFechado), confirmarTexto: "Fechar o mês" }))) return { erro: null, feito: false };
   try {
     const r = await fetch("/api/folha/fechar-mes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ competencia }) });
     const d = await r.json().catch(() => ({}));
@@ -118,7 +119,7 @@ function FecharOutroMes({ atual, aoFechar, aoFeito }: { atual: string; aoFechar:
     if (motivo) return;
     setEnviando(true); setErro(null);
     try {
-      const r = await fecharNoServidor(competencia, rotulo, jaFechado);
+      const r = await fecharNoServidor(competencia, rotulo, jaFechado, false);
       if (r.erro) { setErro(r.erro); return; }
       if (r.feito) aoFeito();
     } finally {

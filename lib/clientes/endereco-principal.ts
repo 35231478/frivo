@@ -51,22 +51,26 @@ export function mesmoEndereco(a: { logradouro?: string | null; numero?: string |
 
 type LocalInformado = { logradouro?: string | null; numero?: string | null; cep?: string | null; principal?: boolean };
 
+/** O endereço principal com o nome do cliente (razão social; pessoa física: o nome da pessoa) */
+export type EnderecoPrincipalComNome = EnderecoPrincipal & { nome?: string | null };
+
 /**
- * Cliente NOVO com endereço principal: o servidor cria o local "Principal" com esse endereço (as OS, os
+ * Cliente NOVO com endereço principal: o servidor cria o local principal com esse endereço (as OS, os
  * equipamentos e o PMOC precisam de um local), e os outros locais informados entram como secundários.
+ * O nome do local é o nome do cliente (razão social: quem responde pelo contrato); sem nome, "Principal".
  * Sem endereço principal, ou se um dos locais informados já é esse endereço, nada é criado.
  */
-export function localDoEnderecoPrincipal(e: EnderecoPrincipal, locaisInformados: readonly LocalInformado[] = []) {
+export function localDoEnderecoPrincipal(e: EnderecoPrincipalComNome, locaisInformados: readonly LocalInformado[] = []) {
   if (!temEndereco(e) || locaisInformados.some((l) => mesmoEndereco(l, e))) return null;
   return {
-    nome: "Principal", principal: true,
+    nome: limpo(e.nome) || "Principal", principal: true,
     logradouro: limpo(e.endereco) || undefined, numero: limpo(e.numero) || undefined, complemento: limpo(e.complemento) || undefined,
     bairro: limpo(e.bairro) || undefined, cidade: limpo(e.cidade) || undefined, estado: limpo(e.estado).toUpperCase().slice(0, 2) || undefined, cep: limpo(e.cep) || undefined,
   };
 }
 
-/** Os locais a criar com o cliente novo: o "Principal" (do endereço principal) primeiro; os informados depois, secundários. */
-export function locaisDoClienteNovo<T extends LocalInformado>(e: EnderecoPrincipal, informados: readonly T[]) {
+/** Os locais a criar com o cliente novo: o principal (do endereço principal) primeiro; os informados depois, secundários. */
+export function locaisDoClienteNovo<T extends LocalInformado>(e: EnderecoPrincipalComNome, informados: readonly T[]) {
   const principal = localDoEnderecoPrincipal(e, informados);
   if (!principal) {
     // Um local informado já é o endereço principal: ele vira o Principal (o cliente não fica sem principal)

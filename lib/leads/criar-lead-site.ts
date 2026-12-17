@@ -4,7 +4,6 @@ import { enviarEmailInterno } from "@/lib/email";
 import { formatarData } from "@/lib/utils";
 import { comNumero } from "@/lib/numeracao-server";
 import { caixaNome, caixaEndereco, caixaEmail } from "@/lib/texto/zod";
-import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 
 /**
  * Criação do lead do site (calculadora de BTU), num só lugar, usada tanto pelo endpoint público do
@@ -142,11 +141,8 @@ function montarEmailLead(data: DadosLeadSite, codigo: string): string {
  * Devolve erro claro em vez de lançar nos casos esperados (validação, tenant); erros de banco sobem.
  */
 export async function criarLeadDoSite(entrada: unknown, fonte = "Calculadora de BTU do site"): Promise<ResultadoLead> {
-  // A empresa antes da validação: o nome e a cidade do lead seguem a correção de maiúsculas e minúsculas dela
   const empresaId = await resolverEmpresaId();
-  const parsed = empresaId
-    ? await comCorrecaoDaEmpresa(empresaId, () => leadSiteSchema.safeParse(entrada))
-    : leadSiteSchema.safeParse(entrada);
+  const parsed = leadSiteSchema.safeParse(entrada);
   if (!parsed.success) return { ok: false, ...primeiroErro(parsed.error) };
   const data = parsed.data;
 

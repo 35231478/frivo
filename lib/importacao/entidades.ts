@@ -28,7 +28,7 @@ import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoForn
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
 const pNome = (s: string | undefined) => (s ? padronizarNome(s) : s);
-/** Endereço e cidade: preserva siglas e o que veio na planilha (só conserta texto todo em CAPS ou todo minúsculo) */
+/** Endereço e cidade: só apara espaços, maiúsculas e minúsculas como vieram na planilha */
 const pEnd = (s: string | undefined) => (s ? padronizarEndereco(s) : s);
 const pLivre = (s: string | undefined) => (s ? apararTextoLivre(s) : s);
 
