@@ -4,8 +4,15 @@
  */
 import { partesBR } from "@/lib/fuso";
 
-/** PR1: dia de corte fixo. Até este dia, o "Faturar o mês" abre no mês anterior (no PR4 vira configuração) */
+/** Até este dia, o "Faturar o mês" abre no mês anterior. PR4: a empresa escolhe (Configurações › Faturar o mês) */
 export const DIA_CORTE_PADRAO = 10;
+/** PR4: o dia em que a rotina gera sozinha, quando ligada */
+export const DIA_GERAR_PADRAO = 5;
+/** Os dias vão de 1 a 28 (todo mês tem) */
+export const limitarDia = (n: unknown, padrao: number) => {
+  const v = Math.trunc(Number(n));
+  return Number.isFinite(v) && v >= 1 && v <= 28 ? v : padrao;
+};
 
 export interface Competencia { ano: number; mes: number }
 
@@ -27,6 +34,31 @@ export function lerCompetencia(texto: string | null | undefined): Competencia | 
 }
 
 export const chaveCompetencia = (c: Competencia) => `${c.ano}-${String(c.mes).padStart(2, "0")}`;
+
+/** PR4: a configuração do "Faturar o mês sozinho" (Configurações) */
+export interface ConfigFaturarMes { auto: boolean; dia: number; ultima: string | null }
+
+/**
+ * PR4: hoje a rotina gera sozinha? Ligado, no dia escolhido (horário de Brasília), fatura o mês que acabou; uma vez
+ * por competência (a última fica gravada). Devolve a competência a gerar, ou null.
+ */
+export function competenciaDoAutomatico(cfg: ConfigFaturarMes, agora: Date = new Date()): Competencia | null {
+  if (!cfg.auto) return null;
+  const { ano, mes, dia } = partesBR(agora);
+  if (dia !== limitarDia(cfg.dia, DIA_GERAR_PADRAO)) return null;
+  const comp = mes === 0 ? { ano: ano - 1, mes: 12 } : { ano, mes };
+  return cfg.ultima === chaveCompetencia(comp) ? null : comp;
+}
+
+/** PR4: o que a geração automática gravou (o aviso no sino e a tela de configuração) */
+export interface ResumoAutomatico { competencia: string; faturas: number; total: number; fora: number; erro?: string }
+/** Por quantos dias o sino avisa da geração automática */
+export const DIAS_AVISO_AUTOMATICO = 7;
+/** O aviso vale nos dias seguintes à geração, quando saiu fatura ou deu erro */
+export function avisoDoResumo(em: Date | null, resumo: ResumoAutomatico | null, agora: Date = new Date()): ResumoAutomatico | null {
+  if (!em || !resumo || (!resumo.faturas && !resumo.erro)) return null;
+  return agora.getTime() - em.getTime() <= DIAS_AVISO_AUTOMATICO * 86_400_000 ? resumo : null;
+}
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 /** "novembro de 2026" */

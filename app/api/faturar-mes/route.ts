@@ -3,7 +3,8 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { aFaturarDoMes, gerarFaturasDoMes } from "@/lib/faturamento/faturar-mes-server";
-import { competenciaPadrao, lerCompetencia } from "@/lib/faturamento/faturar-mes";
+import { lerCompetencia } from "@/lib/faturamento/faturar-mes";
+import { competenciaPadraoDaEmpresa } from "@/lib/faturamento/faturar-mes-auto-server";
 
 /**
  * Faturar o mês (docs/faturar-o-mes.md). Permissão: Financeiro › Medições (a mesma do "Gerar medições do mês").
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "medicoes");
   if (guard.erro) return guard.resposta;
   const texto = req.nextUrl.searchParams.get("competencia");
-  const comp = texto ? lerCompetencia(texto) : competenciaPadrao();
+  const comp = texto ? lerCompetencia(texto) : await competenciaPadraoDaEmpresa(guard.session.user!.empresaId);
   if (!comp) return NextResponse.json({ erro: "Competência inválida (use AAAA-MM)." }, { status: 400 });
   return NextResponse.json(await aFaturarDoMes(guard.session.user!.empresaId, comp));
 }

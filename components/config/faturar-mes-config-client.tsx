@@ -1,0 +1,83 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { toast } from "@/components/ui/avisos";
+import { SomenteLeitura } from "@/components/config/permissao-config";
+import { formatarData, formatarMoeda } from "@/lib/utils";
+import { lerCompetencia, rotuloCompetencia, type ResumoAutomatico } from "@/lib/faturamento/faturar-mes";
+
+interface Config { corte: number; auto: boolean; dia: number }
+
+const DIAS = Array.from({ length: 28 }, (_, i) => i + 1);
+
+/** A última geração automática numa linha: quando, a competência e o que saiu (ou o motivo de não ter saído) */
+export function textoDaUltima(u: { em: string; resumo: ResumoAutomatico }): string {
+  const comp = lerCompetencia(u.resumo.competencia);
+  const quando = `${formatarData(u.em)}, ${comp ? rotuloCompetencia(comp) : u.resumo.competencia}`;
+  if (u.resumo.erro) return `${quando}: ${u.resumo.erro}`;
+  if (!u.resumo.faturas) return `${quando}: nada a faturar.`;
+  const fat = `${u.resumo.faturas} ${u.resumo.faturas === 1 ? "fatura" : "faturas"}, ${formatarMoeda(u.resumo.total)}`;
+  const fora = u.resumo.fora ? `; ${u.resumo.fora} ${u.resumo.fora === 1 ? "item ficou" : "itens ficaram"} de fora` : "";
+  return `${quando}: ${fat}${fora}.`;
+}
+
+export function FaturarMesConfigClient({ inicial, ligadoPor, ultima, podeEditar }: {
+  inicial: Config; ligadoPor: string | null; ultima: { em: string; resumo: ResumoAutomatico } | null; podeEditar: boolean;
+}) {
+  const [cfg, setCfg] = useState<Config>(inicial);
+  const [salvando, setSalvando] = useState(false);
+  const mudar = (p: Partial<Config>) => setCfg((c) => ({ ...c, ...p }));
+  const desab = !podeEditar || salvando;
+
+  async function salvar() {
+    setSalvando(true);
+    try {
+      const r = await fetch("/api/configuracoes/faturar-mes", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(j.erro ?? "Não foi possível salvar.", "erro"); return; }
+      toast(cfg.auto ? `Salvo. As faturas saem sozinhas no dia ${cfg.dia}.` : "Salvo.");
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
+  }
+
+  return (
+    <div className="space-y-5" data-config-faturar-mes>
+      {!podeEditar && <SomenteLeitura permissao="Financeiro › Medições" />}
+
+      <section className="card p-4 space-y-3" data-secao="corte">
+        <h3 className="font-semibold text-ink">Dia de corte</h3>
+        <label className="flex flex-wrap items-center gap-3 text-sm text-ink">
+          <span>Até o dia</span>
+          <Select value={String(cfg.corte)} onChange={(e) => mudar({ corte: Number(e.target.value) })} disabled={desab} className="w-24" aria-label="Dia de corte" data-campo="corte">
+            {DIAS.map((d) => <option key={d} value={d}>{d}</option>)}
+          </Select>
+          <span>o Faturar o mês abre no mês anterior.</span>
+        </label>
+      </section>
+
+      <section className="card p-4 space-y-3" data-secao="automatico">
+        <ToggleSwitch checked={cfg.auto} onChange={(v) => mudar({ auto: v })} disabled={desab} label="Gerar as faturas sozinho"
+          description="Todo mês, no dia escolhido, fatura o mês que acabou com tudo o que vem marcado." />
+        {cfg.auto && (
+          <label className="flex flex-wrap items-center gap-3 text-sm text-ink" data-dia-gerar>
+            <span>No dia</span>
+            <Select value={String(cfg.dia)} onChange={(e) => mudar({ dia: Number(e.target.value) })} disabled={desab} className="w-24" aria-label="Dia de gerar" data-campo="dia">
+              {DIAS.map((d) => <option key={d} value={d}>{d}</option>)}
+            </Select>
+            <span>de cada mês</span>
+          </label>
+        )}
+        {cfg.auto && inicial.auto && ligadoPor && <p className="text-sm text-ink-muted" data-ligado-por>As faturas saem em nome de {ligadoPor}.</p>}
+        {ultima && <p className="text-sm text-ink-muted" data-ultima-geracao>Última geração: {textoDaUltima(ultima)}</p>}
+      </section>
+
+      {podeEditar && (
+        <div className="flex justify-end">
+          <Button onClick={salvar} loading={salvando} data-salvar-faturar-mes>Salvar</Button>
+        </div>
+      )}
+    </div>
+  );
+}

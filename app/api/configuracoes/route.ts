@@ -276,6 +276,9 @@ export async function PUT(req: NextRequest) {
     agendaHoraPadrao: _agendaHora,
     // Retorno programado — dias de aviso e texto da mensagem: rota própria (/api/configuracoes/retornos); a tela geral não sobrescreve
     retornoAvisoDias: _retornoAviso, retornoMensagem: _retornoMsg,
+    // Faturar o mês (PR4) — dia de corte e geração automática: rota própria (/api/configuracoes/faturar-mes); a tela geral não sobrescreve
+    faturarMesCorte: _fmCorte, faturarMesAuto: _fmAuto, faturarMesDia: _fmDia, faturarMesAutoPorId: _fmPor,
+    faturarMesUltima: _fmUltima, faturarMesUltimaEm: _fmUltimaEm, faturarMesUltimoResumo: _fmResumo,
     ...entrada
   } = semCampoMorto(body);
   const parsed = configuracaoSchema.safeParse(entrada);
