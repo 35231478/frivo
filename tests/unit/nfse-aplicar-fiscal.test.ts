@@ -27,7 +27,7 @@ const erro = (e: Record<string, unknown>) => {
 
 describe("camposParaAplicar (o que vai para os serviços)", () => {
   it("os campos aceitos são exatamente os da seção fiscal do cadastro", () => {
-    expect(CAMPOS_FISCAIS).toEqual(["codigoLc116", "codigoMunicipal", "cnae", "nfseTributacao", "aliquotaISS", "issRetido", "discriminacaoPadrao"]);
+    expect(CAMPOS_FISCAIS).toEqual(["codigoLc116", "codigoMunicipal", "cnae", "nfseTributacao", "aliquotaISS", "issRetido", "issDevidoNoLocal", "discriminacaoPadrao"]);
   });
 
   it("normaliza como o cadastro: LC 116 com ponto, CNAE só dígitos, alíquota com vírgula, retido booleano", () => {

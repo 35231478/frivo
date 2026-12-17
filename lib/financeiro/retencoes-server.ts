@@ -4,13 +4,14 @@
  * Uma retenção só vale quando todos os serviços com valor a marcam (retencoesDosServicos); item sem
  * serviço não retém, então ela fica de fora (ajuste no "Editar"). Base = o valor da nota
  * (baseRetencoes). Retenção que passaria da base não entra.
- * ISS por município (anotações 01/12, B): cada serviço vale como no local de prestação da linha (regrasDasLinhas →
- * servicoNoMunicipio); cidade fora da tabela = o cadastro do serviço.
+ * ISS por município (anotações 01/12, B; 17/12 item 2): o ISS de cada serviço segue a regra do município de incidência
+ * (padrão o do prestador; exceção marcada, o local), as federais a da cidade do local (municipiosDasLinhas →
+ * servicoNaIncidencia); cidade fora da tabela = o cadastro do serviço.
  */
 import { prisma } from "@/lib/prisma";
 import { pendenciasServicoNfse } from "@/lib/nfse/servico";
-import { localDePrestacao, localUnico, regraDoLocal, servicoNoMunicipio } from "@/lib/fiscal/iss-municipio";
-import { regrasDasLinhas, regrasIss, type OrigemLinha } from "@/lib/fiscal/iss-municipio-server";
+import { localDePrestacao, localUnico, servicoNaIncidencia, SEM_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
+import { municipioDoPrestador, municipiosDasLinhas, municipiosDosLocais, regrasIss, type OrigemLinha } from "@/lib/fiscal/iss-municipio-server";
 import { baseRetencoes, calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
 
 export interface LinhaComServico extends OrigemLinha { tipo: string; valorTotal: number; servicoId?: string | null }
@@ -22,12 +23,12 @@ export async function retencoesHerdadas(
   const [servicos, config, regras] = await Promise.all([
     ids.length ? prisma.servico.findMany({ where: { id: { in: ids }, empresaId }, select: SELECT_RETENCOES_SERVICO }) : [],
     prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
-    regrasDasLinhas(empresaId, m.linhas, ctx),
+    municipiosDasLinhas(empresaId, m.linhas, ctx),
   ]);
   const porId = new Map(servicos.map((s) => [s.id, s]));
   const servicoDa = (l: LinhaComServico, k: number) => {
     const s = l.servicoId ? porId.get(l.servicoId) : null;
-    return s ? servicoNoMunicipio(s, regras[k]) : null;
+    return s ? servicoNaIncidencia(s, regras[k]) : null;
   };
   const { retencoes } = retencoesDosServicos(
     m.linhas.map((l, k) => ({ tipo: l.tipo, valorTotal: l.valorTotal, servico: servicoDa(l, k) })),
@@ -57,7 +58,7 @@ export async function previaCobrancaContrato(
     regraDoContratoNovo(empresaId, local),
   ]);
   if (!doCadastro) return null;
-  const servico = servicoNoMunicipio(doCadastro, regra);
+  const servico = servicoNaIncidencia(doCadastro, regra);
   const issPadrao = config?.issAliquota != null ? Number(config.issAliquota) : null;
   const bruto = Math.max(0, Number.isFinite(valor) ? valor : 0); // calcularRetencoes trabalha no centavo
   const { retencoes } = retencoesDosServicos([{ tipo: "SERVICO", valorTotal: bruto, servico }], issPadrao);
@@ -71,17 +72,18 @@ export async function previaCobrancaContrato(
   };
 }
 
-/** A regra da cidade do contrato que está sendo montado: o local único dos locais escolhidos, senão a cidade do cliente */
+/** Os municípios do contrato que está sendo montado: o local único dos locais escolhidos, senão a cidade do cliente */
 async function regraDoContratoNovo(empresaId: string, local: { clienteId?: string | null; unidadeIds?: string[] }) {
-  if (!local.clienteId) return null;
+  if (!local.clienteId) return SEM_MUNICIPIOS;
   const regras = await regrasIss(empresaId);
-  if (!regras.size) return null;
+  if (!regras.size) return SEM_MUNICIPIOS;
   const [cliente, unidades] = await Promise.all([
     prisma.cliente.findFirst({ where: { id: local.clienteId, empresaId }, select: { id: true, cidade: true, estado: true } }),
     local.unidadeIds?.length
       ? prisma.unidade.findMany({ where: { id: { in: local.unidadeIds }, clienteId: local.clienteId, empresaId }, select: { cidade: true, estado: true } })
       : [],
   ]);
-  if (!cliente) return null;
-  return regraDoLocal(regras, localDePrestacao([localUnico(unidades), cliente]));
+  if (!cliente) return SEM_MUNICIPIOS;
+  const [m] = await municipiosDosLocais(regras, [localDePrestacao([localUnico(unidades), cliente])], await municipioDoPrestador(empresaId));
+  return m;
 }
