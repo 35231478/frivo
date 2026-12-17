@@ -330,7 +330,7 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
   });
 
   it("o cabeçalho da OS abre a edição de verdade (gaveta) e trava o registro fechado", () => {
-    const f = fonte("components/os/central/cabecalho-os.tsx");
+    const f = fonte("components/os/ficha/cabecalho-ficha.tsx");
     expect(f).toMatch(/data-editar-os-abrir/);
     expect(f).toMatch(/data-editar-os-travado/);
     expect(f).toMatch(/<EditarOs /);
