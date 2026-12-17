@@ -27,7 +27,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Printer, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Printer, Receipt, RefreshCw, X } from "lucide-react";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
@@ -173,6 +173,7 @@ function ContasReceberCorpo({
 }: PropsReceber) {
   const { pode } = usePermissoes();
   const podeCobrar = pode("financeiro", "contasReceber");
+  const podeFaturarMes = pode("financeiro", "medicoes");
   // ?conta= é o painel aberto, não filtro: não entra no filtro lembrado nem conta para a tela "abrir limpa"
   const { busca, setBusca, navegar, pendente } = useListagemUrl({
     chave: "contas-receber", qAtual: filtros.q, paramBusca: "q", navegacao: NAVEGACAO_RECEBER,
@@ -367,6 +368,12 @@ function ContasReceberCorpo({
         <h1 className="page-title min-w-0 sm:truncate">Contas a receber</h1>
         <div className="flex items-center gap-2 shrink-0 print:hidden" data-topo-botoes>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
+          {/* Faturar o mês (docs/faturar-o-mes.md): a mesma permissão do "A faturar" (Financeiro › Medições) */}
+          {podeFaturarMes && (
+            <Link href="/financeiro/faturar" className={cn(BOTAO_TOPO, "hidden md:inline-flex text-ink")} data-faturar-mes>
+              <Receipt className="w-4 h-4" /> Faturar o mês
+            </Link>
+          )}
           {podeCobrar && <BotaoNovaReceita />}
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir. O Importar segue a
               permissão do Nova receita (lançar conta a receber); dele, só "Por planilha manualmente" — o "Com ajuda da IA"

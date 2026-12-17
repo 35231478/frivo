@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { locaisDoClienteNovo } from "@/lib/clientes/endereco-principal";
@@ -116,7 +117,7 @@ export async function POST(req: NextRequest) {
   const existente = await clienteComMesmoDocumento(empresaId, parsed.data.cpfCnpj);
   if (existente) return erroNoCampo("cpfCnpj", "CPF/CNPJ já cadastrado", 409);
 
-  const { responsavelTecnicoId, unidades, anexos, contatos, ...resto } = parsed.data;
+  const { responsavelTecnicoId, unidades, anexos, contatos, faturaComAprovacao, ...resto } = parsed.data;
   // Tabela de preço e responsável técnico precisam ser da mesma empresa (tabela: só ativa)
   try {
     await Promise.all([
@@ -149,6 +150,7 @@ export async function POST(req: NextRequest) {
   const cliente = await prisma.cliente.create({
     data: {
       ...dadosCliente,
+      ...perfilDaAprovacao(faturaComAprovacao, null),
       empresaId,
       responsavelTecnicoId: responsavelTecnicoId || null,
       unidades: locaisComCodigo.length > 0

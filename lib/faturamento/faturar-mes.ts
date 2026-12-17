@@ -1,0 +1,144 @@
+/**
+ * Faturar o mês (docs/faturar-o-mes.md) — regras puras, usadas pela tela "A faturar" e pelo servidor.
+ * A competência padrão, as chaves de cada origem e os totais do que está marcado.
+ */
+import { partesBR } from "@/lib/fuso";
+
+/** PR1: dia de corte fixo. Até este dia, o "Faturar o mês" abre no mês anterior (no PR4 vira configuração) */
+export const DIA_CORTE_PADRAO = 10;
+
+export interface Competencia { ano: number; mes: number }
+
+/** Até o dia de corte, o mês anterior (o mês que acabou ainda está sendo faturado); depois, o mês atual */
+export function competenciaPadrao(agora: Date = new Date(), diaCorte = DIA_CORTE_PADRAO): Competencia {
+  const { ano, mes, dia } = partesBR(agora);
+  if (dia > diaCorte) return { ano, mes: mes + 1 };
+  return mes === 0 ? { ano: ano - 1, mes: 12 } : { ano, mes };
+}
+
+/** "2026-11" → { ano: 2026, mes: 11 }; inválida → null */
+export function lerCompetencia(texto: string | null | undefined): Competencia | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(texto ?? "");
+  if (!m) return null;
+  const ano = Number(m[1]);
+  const mes = Number(m[2]);
+  if (mes < 1 || mes > 12 || ano < 2000 || ano > 2100) return null;
+  return { ano, mes };
+}
+
+export const chaveCompetencia = (c: Competencia) => `${c.ano}-${String(c.mes).padStart(2, "0")}`;
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** "novembro de 2026" */
+export const rotuloCompetencia = (c: Competencia) => `${MESES[c.mes - 1]} de ${c.ano}`;
+
+/** O mês antes e depois (o seletor de competência) */
+export function competenciaVizinha(c: Competencia, passo: 1 | -1): Competencia {
+  const i = c.ano * 12 + (c.mes - 1) + passo;
+  return { ano: Math.floor(i / 12), mes: (i % 12) + 1 };
+}
+
+/**
+ * O "Fatura com aprovação do cliente" do cadastro grava o perfil de faturamento que já existe (COM_APROVACAO), sem
+ * coluna nova. Desligar só limpa quando era COM_APROVACAO (o outro perfil gravado, como Fatura única, fica). Sem o
+ * campo no pedido, nada muda.
+ */
+export function perfilDaAprovacao(comAprovacao: boolean | undefined, atual: string | null | undefined): { tipoFaturamento?: "COM_APROVACAO" | null } {
+  if (comAprovacao === undefined) return {};
+  if (comAprovacao) return { tipoFaturamento: "COM_APROVACAO" };
+  return atual === "COM_APROVACAO" ? { tipoFaturamento: null } : {};
+}
+
+export type TipoOrigem = "contrato" | "os" | "orcamento";
+
+/** Uma linha do "A faturar": uma origem que vira linhas da fatura */
+export interface LinhaAFaturar {
+  /** "contrato:id", "os:id", "orcamento:id" */
+  chave: string;
+  tipo: TipoOrigem;
+  id: string;
+  /** "Contrato CT-12", "OS 123", "Orçamento ORC-2026-0004" */
+  titulo: string;
+  /** O que é (descrição curta, mês de conclusão, OS gerada) */
+  detalhe: string;
+  /** Líquido da origem (itens − desconto) */
+  valor: number;
+  /** Retenção prevista da origem (a dos serviços dela) */
+  retencoes: number;
+  /** Não pode ser cobrada agora: o motivo (a linha vem desmarcada e travada) */
+  bloqueio: string | null;
+  /** Onde abrir a origem */
+  href: string;
+  /** OS do contrato CONSOLIDADO: a chave do contrato em que ela entra */
+  dentroDe?: string;
+}
+
+export interface ClienteAFaturar {
+  id: string;
+  nome: string;
+  /** Perfil "Com aprovação": a fatura vai antes como boletim de medição pelo link público */
+  comAprovacao: boolean;
+  /** Uma fatura por contrato (as OS e orçamentos avulsos numa fatura à parte) */
+  porContrato: boolean;
+  linhas: LinhaAFaturar[];
+}
+
+export interface AFaturar {
+  competencia: Competencia;
+  clientes: ClienteAFaturar[];
+}
+
+/** O que entra na fatura de cada cliente (o "Gerar faturas") */
+export interface SelecaoCliente { clienteId: string; chaves: string[] }
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/** A linha pode ir para a fatura? (sem bloqueio e, a OS de contrato, com o contrato marcado) */
+export function podeMarcar(linha: LinhaAFaturar, marcadas: ReadonlySet<string>): boolean {
+  if (linha.bloqueio) return false;
+  return !linha.dentroDe || marcadas.has(linha.dentroDe);
+}
+
+/** Tudo o que pode ser cobrado vem marcado */
+export function marcacaoInicial(dados: AFaturar): Set<string> {
+  const s = new Set<string>();
+  for (const c of dados.clientes) for (const l of c.linhas) if (!l.bloqueio) s.add(l.chave);
+  return s;
+}
+
+/** As chaves que valem (a OS do contrato desmarcado não vale sozinha) */
+export function chavesValidas(cliente: ClienteAFaturar, marcadas: ReadonlySet<string>): string[] {
+  return cliente.linhas.filter((l) => marcadas.has(l.chave) && podeMarcar(l, marcadas)).map((l) => l.chave);
+}
+
+export interface Totais { clientes: number; itens: number; bruto: number; retencoes: number; liquido: number }
+
+export function totaisDoCliente(cliente: ClienteAFaturar, marcadas: ReadonlySet<string>): Totais {
+  const validas = new Set(chavesValidas(cliente, marcadas));
+  const linhas = cliente.linhas.filter((l) => validas.has(l.chave));
+  const bruto = r2(linhas.reduce((s, l) => s + l.valor, 0));
+  const retencoes = r2(linhas.reduce((s, l) => s + l.retencoes, 0));
+  return { clientes: linhas.length ? 1 : 0, itens: linhas.length, bruto, retencoes, liquido: r2(bruto - retencoes) };
+}
+
+export function totaisGerais(dados: AFaturar, marcadas: ReadonlySet<string>): Totais {
+  const t: Totais = { clientes: 0, itens: 0, bruto: 0, retencoes: 0, liquido: 0 };
+  for (const c of dados.clientes) {
+    const x = totaisDoCliente(c, marcadas);
+    t.clientes += x.clientes; t.itens += x.itens; t.bruto += x.bruto; t.retencoes += x.retencoes;
+  }
+  return { ...t, bruto: r2(t.bruto), retencoes: r2(t.retencoes), liquido: r2(t.bruto - t.retencoes) };
+}
+
+/** O resumo do "Gerar faturas" */
+export interface FaturaGerada {
+  id: string; numero: string; cliente: string; valor: number;
+  /** "aprovacao": enviada como boletim de medição; "aprovada": nasceu aprovada (nota a seguir) */
+  caminho: "aprovacao" | "aprovada";
+  /** NFS-e: enviada à prefeitura, autorizada, ou não saiu (o motivo fica em pendencias) */
+  nota: "enviada" | "autorizada" | "nao" | null;
+  boleto: boolean;
+  pendencias: string[];
+}
+export interface ItemFora { cliente: string; item: string; motivo: string }
+export interface ResumoFaturamento { faturas: FaturaGerada[]; fora: ItemFora[]; total: number }

@@ -1,0 +1,271 @@
+"use client";
+
+/**
+ * Faturar o mês (docs/faturar-o-mes.md): a tela "A faturar" da competência. Por cliente, o que há para cobrar
+ * (mensalidade dos contratos, OS concluídas, orçamentos executados), tudo marcado; desmarcar deixa para o próximo
+ * faturamento. "Gerar faturas" faz uma fatura por cliente e mostra o resumo (faturas, notas, o que ficou de fora).
+ */
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, FileCheck2, Receipt } from "lucide-react";
+import { cn, formatarMoeda } from "@/lib/utils";
+import { Dica } from "@/components/ui/dica";
+import { Modal } from "@/components/ui/modal";
+import { StatusPill } from "@/components/ui/status-pill";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { plural } from "@/lib/texto/plural";
+import { numeroFatura } from "@/lib/faturamento/fatura";
+import {
+  chaveCompetencia, chavesValidas, competenciaVizinha, marcacaoInicial, podeMarcar, rotuloCompetencia, totaisDoCliente, totaisGerais,
+  type AFaturar, type ClienteAFaturar, type FaturaGerada, type LinhaAFaturar, type ResumoFaturamento,
+} from "@/lib/faturamento/faturar-mes";
+
+const ROTULO_TIPO: Record<LinhaAFaturar["tipo"], string> = { contrato: "Contrato", os: "OS", orcamento: "Orçamento" };
+
+const hrefCompetencia = (c: { ano: number; mes: number }) => `/financeiro/faturar?competencia=${chaveCompetencia(c)}`;
+
+function Caixa({ marcada, parcial = false, desabilitada = false, onChange, rotulo, ...dados }: {
+  marcada: boolean; parcial?: boolean; desabilitada?: boolean; onChange: () => void; rotulo: string;
+} & Record<`data-${string}`, string | undefined>) {
+  return (
+    <input
+      type="checkbox" aria-label={rotulo} checked={marcada} disabled={desabilitada} onChange={onChange} {...dados}
+      ref={(el) => { if (el) el.indeterminate = parcial; }}
+      className="w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+    />
+  );
+}
+
+function LinhaOrigem({ linha, marcada, habilitada, alternar }: { linha: LinhaAFaturar; marcada: boolean; habilitada: boolean; alternar: () => void }) {
+  const ativa = marcada && habilitada;
+  return (
+    <tr className={cn("border-t border-surface-border", !ativa && "text-ink-muted")} data-linha-a-faturar={linha.chave} data-marcada={ativa ? "1" : "0"}>
+      <td className={cn("py-2.5 pr-3 w-10", linha.dentroDe ? "pl-10" : "pl-4")}>
+        <Caixa marcada={ativa} desabilitada={!habilitada} onChange={alternar} rotulo={`${linha.titulo}: cobrar nesta fatura`} />
+      </td>
+      <td className="py-2.5 pr-3 w-28 text-xs text-ink-muted">{linha.dentroDe ? "OS do contrato" : ROTULO_TIPO[linha.tipo]}</td>
+      <td className="py-2.5 pr-3">
+        <Link href={linha.href} className="font-medium text-ink hover:text-primary-600 hover:underline" target="_blank">{linha.titulo}</Link>
+        {linha.detalhe && <span className="text-ink-muted"> · {linha.detalhe}</span>}
+        {linha.bloqueio && (
+          <span className="ml-2 inline-flex align-middle" data-bloqueio>
+            <StatusPill tom="atencao" tamanho="sm">Não pode ser cobrada agora</StatusPill>
+            <Dica rotulo="Por quê" texto={linha.bloqueio} />
+          </span>
+        )}
+      </td>
+      <td className="py-2.5 pr-3 w-36 text-right tabular-nums">{linha.retencoes > 0 ? formatarMoeda(linha.retencoes) : "—"}</td>
+      <td className="py-2.5 pr-4 w-36 text-right tabular-nums font-medium">{formatarMoeda(linha.valor)}</td>
+    </tr>
+  );
+}
+
+function BlocoCliente({ cliente, marcadas, setMarcadas }: {
+  cliente: ClienteAFaturar; marcadas: Set<string>; setMarcadas: (f: (s: Set<string>) => Set<string>) => void;
+}) {
+  const livres = cliente.linhas.filter((l) => !l.bloqueio);
+  const validas = chavesValidas(cliente, marcadas);
+  const t = totaisDoCliente(cliente, marcadas);
+  const todas = livres.length > 0 && livres.every((l) => marcadas.has(l.chave));
+  const algumas = livres.some((l) => marcadas.has(l.chave));
+  function alternarCliente() {
+    setMarcadas((s) => {
+      const n = new Set(s);
+      for (const l of livres) (todas ? n.delete(l.chave) : n.add(l.chave));
+      return n;
+    });
+  }
+  function alternar(chave: string) {
+    setMarcadas((s) => {
+      const n = new Set(s);
+      if (n.has(chave)) n.delete(chave); else n.add(chave);
+      return n;
+    });
+  }
+  return (
+    <section className="card p-0 overflow-hidden" data-cliente-a-faturar={cliente.id}>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="bg-surface-alt">
+            <th className="py-3 pl-4 pr-3 w-10 text-left">
+              <Caixa marcada={todas} parcial={!todas && algumas} desabilitada={!livres.length} onChange={alternarCliente} rotulo={`${cliente.nome}: marcar tudo`} data-marcar-cliente />
+            </th>
+            <th className="py-3 pr-3 text-left font-semibold text-ink" colSpan={2}>
+              <span className="inline-flex items-center gap-2 flex-wrap">
+                {cliente.nome}
+                {cliente.comAprovacao && (
+                  <span className="inline-flex items-center" data-com-aprovacao>
+                    <StatusPill tom="acento" tamanho="sm">Com aprovação</StatusPill>
+                    <Dica rotulo="Com aprovação" texto="A fatura vai antes para o cliente aprovar como boletim de medição, pelo link. Aprovada, a nota sai." />
+                  </span>
+                )}
+                {cliente.porContrato && <StatusPill tom="previsto" tamanho="sm" data-por-contrato>Uma fatura por contrato</StatusPill>}
+              </span>
+            </th>
+            <th className="py-3 pr-3 w-36 text-right text-xs font-medium text-ink-muted">Retenções</th>
+            <th className="py-3 pr-4 w-36 text-right text-xs font-medium text-ink-muted">Valor</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cliente.linhas.map((l) => (
+            <LinhaOrigem key={l.chave} linha={l} marcada={marcadas.has(l.chave)} habilitada={podeMarcar(l, marcadas)} alternar={() => alternar(l.chave)} />
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t border-surface-border bg-surface-alt/50">
+            <td />
+            <td colSpan={2} className="py-2.5 pr-3 text-xs text-ink-muted" data-resumo-cliente>
+              {validas.length ? `${plural(validas.length, "item", "itens")} nesta fatura` : "Nada marcado: fica para o próximo faturamento"}
+            </td>
+            <td className="py-2.5 pr-3 text-right tabular-nums text-ink-muted">{t.retencoes > 0 ? formatarMoeda(t.retencoes) : "—"}</td>
+            <td className="py-2.5 pr-4 text-right tabular-nums font-semibold text-ink" data-total-cliente>{formatarMoeda(t.bruto)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+  );
+}
+
+function textoNota(f: FaturaGerada) {
+  if (f.caminho === "aprovacao") return "Enviada para o cliente aprovar";
+  if (f.nota === "autorizada") return "Nota autorizada";
+  if (f.nota === "enviada") return "Nota enviada à prefeitura";
+  return "Nota não emitida";
+}
+
+function ResumoGerado({ resumo, onFechar }: { resumo: ResumoFaturamento; onFechar: () => void }) {
+  const { faturas, fora } = resumo;
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Faturas geradas" tamanho="xl">
+      <div className="space-y-5 text-sm" data-resumo-faturar>
+        <p className="text-ink" data-resumo-total>
+          {faturas.length
+            ? <>{plural(faturas.length, "fatura gerada", "faturas geradas")}, total de <strong>{formatarMoeda(resumo.total)}</strong>.</>
+            : "Nenhuma fatura gerada."}
+        </p>
+        {faturas.length > 0 && (
+          <table className="w-full">
+            <thead>
+              <tr className="text-xs text-ink-muted text-left">
+                <th className="pb-2 pr-3 font-medium">Fatura</th>
+                <th className="pb-2 pr-3 font-medium">Cliente</th>
+                <th className="pb-2 pr-3 font-medium">Situação</th>
+                <th className="pb-2 font-medium text-right">Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {faturas.map((f) => (
+                <tr key={f.id} className="border-t border-surface-border align-top" data-fatura-gerada={f.id}>
+                  <td className="py-2 pr-3"><Link href={`/financeiro/faturas/${f.id}`} className="font-medium text-primary-600 hover:underline">{numeroFatura(f.numero)}</Link></td>
+                  <td className="py-2 pr-3">{f.cliente}</td>
+                  <td className="py-2 pr-3">
+                    {textoNota(f)}
+                    {f.pendencias.map((p) => <span key={p} className="block text-xs text-atencao-texto mt-0.5" data-pendencia>{p}</span>)}
+                  </td>
+                  <td className="py-2 text-right tabular-nums">{formatarMoeda(f.valor)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {fora.length > 0 && (
+          <div data-ficou-de-fora>
+            <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wide mb-2">Ficou de fora</h3>
+            <ul className="space-y-1">
+              {fora.map((x, i) => <li key={i} className="text-ink-muted"><span className="text-ink">{x.cliente}</span> · {x.item}: {x.motivo}</li>)}
+            </ul>
+          </div>
+        )}
+        <p className="text-xs text-ink-muted">O boleto sai pela fatura depois da nota autorizada.</p>
+        <div className="flex justify-end gap-2">
+          <Link href="/financeiro/contas-receber" className="btn-secondary">Ver contas a receber</Link>
+          <button type="button" className="btn-primary" onClick={onFechar} data-fechar-resumo>Concluir</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function FaturarMesView({ dados }: { dados: AFaturar }) {
+  const router = useRouter();
+  const [marcadas, setMarcadas] = useState<Set<string>>(() => marcacaoInicial(dados));
+  // Depois do "Gerar faturas" (ou outra competência) a lista é outra: tudo o que pode ser cobrado volta marcado
+  useEffect(() => { setMarcadas(marcacaoInicial(dados)); }, [dados]);
+  const [gerando, setGerando] = useState(false);
+  const [resumo, setResumo] = useState<ResumoFaturamento | null>(null);
+  const t = useMemo(() => totaisGerais(dados, marcadas), [dados, marcadas]);
+  const comp = dados.competencia;
+
+  async function gerar() {
+    if (!t.clientes || gerando) return;
+    const ok = await confirmar({
+      titulo: "Gerar faturas",
+      // Quem tem "Com aprovação" recebe o boletim de medição; os outros, a nota (a etiqueta e a dica do cliente dizem)
+      mensagem: `Faturas de ${plural(t.clientes, "cliente", "clientes")}, total de ${formatarMoeda(t.bruto)}.`,
+      confirmarTexto: "Gerar faturas",
+    });
+    if (!ok) return;
+    setGerando(true);
+    try {
+      const clientes = dados.clientes.map((c) => ({ clienteId: c.id, chaves: chavesValidas(c, marcadas) })).filter((c) => c.chaves.length);
+      const r = await fetch("/api/faturar-mes", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ competencia: chaveCompetencia(comp), clientes }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível gerar as faturas.", "erro"); return; }
+      setResumo(d as ResumoFaturamento);
+    } catch { toast("Erro de conexão.", "erro"); } finally { setGerando(false); }
+  }
+
+  return (
+    <div className="space-y-4 pb-24" data-tela-a-faturar>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h1 className="page-title">Faturar o mês</h1>
+          <Dica rotulo="Faturar o mês" texto="Tudo o que há para cobrar na competência, por cliente: a mensalidade dos contratos, as OS concluídas e os orçamentos já executados. Desmarque o que fica para depois. Cada cliente recebe uma fatura." />
+        </div>
+        <Link href="/financeiro/contas-receber" className="btn-secondary" data-voltar-receber>Contas a receber</Link>
+      </div>
+
+      <div className="flex items-center gap-2" data-competencia={chaveCompetencia(comp)}>
+        <span className="text-sm text-ink-muted">Competência</span>
+        <div className="inline-flex items-center rounded-lg border border-surface-border bg-white">
+          <Link href={hrefCompetencia(competenciaVizinha(comp, -1))} className="p-2 text-ink-muted hover:text-ink" aria-label="Mês anterior" data-mes-anterior><ChevronLeft className="w-4 h-4" /></Link>
+          <span className="px-2 text-sm font-medium text-ink min-w-40 text-center first-letter:uppercase">{rotuloCompetencia(comp)}</span>
+          <Link href={hrefCompetencia(competenciaVizinha(comp, 1))} className="p-2 text-ink-muted hover:text-ink" aria-label="Próximo mês" data-mes-seguinte><ChevronRight className="w-4 h-4" /></Link>
+        </div>
+      </div>
+
+      {dados.clientes.length === 0 ? (
+        <div className="card flex flex-col items-center gap-2 py-12 text-center" data-nada-a-faturar>
+          <FileCheck2 className="w-6 h-6 text-ink-subtle" />
+          <p className="text-sm font-medium text-ink">Nada a faturar em {rotuloCompetencia(comp)}</p>
+          <p className="text-sm text-ink-muted">Os contratos do mês já foram cobrados e não há OS ou orçamento executado sem fatura.</p>
+        </div>
+      ) : (
+        dados.clientes.map((c) => <BlocoCliente key={c.id} cliente={c} marcadas={marcadas} setMarcadas={setMarcadas} />)
+      )}
+
+      {dados.clientes.length > 0 && (
+        <div className="sticky bottom-0 z-10 -mx-1 px-1" data-rodape-a-faturar>
+          <div className="card flex items-center justify-between gap-6 px-5 py-3 shadow-lg">
+            <p className="text-sm text-ink-muted" data-contagem>
+              {t.itens ? `${plural(t.clientes, "cliente", "clientes")} · ${plural(t.itens, "item marcado", "itens marcados")}` : "Nada marcado"}
+            </p>
+            <div className="flex items-center gap-8">
+              <div className="text-right"><p className="text-xs text-ink-muted">Total bruto</p><p className="text-sm font-semibold tabular-nums" data-total-bruto>{formatarMoeda(t.bruto)}</p></div>
+              <div className="text-right"><p className="text-xs text-ink-muted inline-flex items-center gap-1">Retenções previstas <Dica rotulo="Retenções previstas" texto="As retenções dos serviços de cada item (ISS retido e federais), pelo cadastro do serviço. O valor final sai na fatura." /></p><p className="text-sm font-semibold tabular-nums" data-total-retencoes>{formatarMoeda(t.retencoes)}</p></div>
+              <div className="text-right"><p className="text-xs text-ink-muted">Total líquido</p><p className="text-base font-bold tabular-nums text-ink" data-total-liquido>{formatarMoeda(t.liquido)}</p></div>
+              <button type="button" className="btn-primary inline-flex items-center gap-2" onClick={gerar} disabled={!t.clientes || gerando} data-gerar-faturas>
+                <Receipt className="w-4 h-4" /> {gerando ? "Gerando…" : "Gerar faturas"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {resumo && <ResumoGerado resumo={resumo} onFechar={() => { setResumo(null); router.refresh(); }} />}
+    </div>
+  );
+}

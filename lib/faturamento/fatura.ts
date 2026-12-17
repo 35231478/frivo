@@ -261,3 +261,15 @@ export function faturaParcial(base: Fatura, valor: number, rotulo: string): Fatu
 
 /** Rótulo da parte: "parcial 40%" (entra na descrição da fatura, das linhas e da NFS-e) */
 export const rotuloParcial = (percentual: number) => `parcial ${Number(percentual).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
+/** O orçamento como o "Faturar" e o "Faturar o mês" leem (as linhas de faturaDoOrcamento) */
+export const SELECT_ORC = {
+  id: true, codigo: true, nome: true, status: true, tipo: true, clienteId: true, vendedorId: true,
+  descontoServicos: true, tipoDescontoServicos: true, descontoProdutos: true, tipoDescontoProdutos: true, issAliquota: true,
+  cliente: { select: { diaFaturamento: true } },
+  pedidoCliente: { select: { numero: true } },
+  servicos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, servicoId: true } },
+  produtos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, produtoId: true } },
+  // Parte 18c: as despesas entram na fatura como linhas "Despesa — ..."
+  despesas: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true } },
+} as const;
