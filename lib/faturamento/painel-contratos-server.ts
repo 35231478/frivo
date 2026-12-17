@@ -6,6 +6,17 @@
 import { prisma } from "@/lib/prisma";
 import { contratoCobraNaCompetencia, passoCobranca, textoFrequencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
 import { diaDeFaturar } from "@/lib/faturamento/rotina-contratos";
+import { rotuloStatusMedicao } from "@/lib/faturamento/fatura";
+import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
+import { LABELS_STATUS_CONTA_RECEBER, LABELS_STATUS_MEDICAO } from "@/lib/utils";
+
+/** O que a tela lê da fatura para dar a situação como no detalhe ("Liberada" no cliente sem aprovação) */
+const SELECT_SITUACAO_FATURA = {
+  status: true, avulsa: true, dataEnvio: true, dataAprovacao: true, assinadoPor: true, cliente: { select: { tipoFaturamento: true } },
+} as const;
+type FaturaSituacao = Parameters<typeof faturaSemAprovacao>[0] & { cliente: { tipoFaturamento: string | null } };
+const situacaoDaFatura = (m: FaturaSituacao) =>
+  rotuloStatusMedicao({ ...m, semAprovacao: faturaSemAprovacao({ ...m, tipoFaturamento: m.cliente.tipoFaturamento }) }, LABELS_STATUS_MEDICAO);
 
 export type NfTela = null | { numero: string | null; situacao: "AUTORIZADA" | "PREFEITURA" | "NAO_ACEITA" | "MANUAL" };
 
@@ -15,7 +26,7 @@ export type LinhaFaturamentoContrato = {
   previsto: string | null;
   execucao: null | {
     id: string; etapa: string; situacao: string; erro: string | null; tentativas: number; atualizadoEm: string;
-    medicao: null | { id: string; numero: string; status: string; nfNumero: string | null };
+    medicao: null | { id: string; numero: string; status: string; nfNumero: string | null; situacao: string };
     /** A NFS-e da medição: a mais recente (nº quando autorizada; na prefeitura; não aceita) ou a NF registrada à mão */
     nf: NfTela;
     /** As cobranças da medição (conta ou parcelas) com o boleto de cada uma */
@@ -57,7 +68,7 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
         },
         medicao: {
           select: {
-            id: true, numero: true, status: true, nfNumero: true,
+            id: true, numero: true, nfNumero: true, ...SELECT_SITUACAO_FATURA,
             notasFiscais: { select: { status: true, numero: true }, orderBy: { criadoEm: "desc" } },
           },
         },
@@ -91,7 +102,7 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
       previsto: e ? null : previsto,
       execucao: e ? {
         id: e.id, etapa: e.etapa, situacao: e.situacao, erro: e.erro, tentativas: e.tentativas, atualizadoEm: e.atualizadoEm.toISOString(),
-        medicao: e.medicao ? { id: e.medicao.id, numero: e.medicao.numero, status: e.medicao.status, nfNumero: e.medicao.nfNumero } : null,
+        medicao: e.medicao ? { id: e.medicao.id, numero: e.medicao.numero, status: e.medicao.status, nfNumero: e.medicao.nfNumero, situacao: situacaoDaFatura(e.medicao) } : null,
         nf: e.medicao ? nfDaMedicao(e.medicao.notasFiscais, e.medicao.nfNumero) : null,
         cobrancas: cobrancasDe(e.medicaoId),
       } : null,
@@ -120,12 +131,13 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
 
 /**
  * QA-40: os contratos ativos SEM faturamento automático que cobram nesta competência. Eles são cobrados pelo
- * "Gerar medições do mês"; a tela mostra cada um com a medição que já o cobra, a conta já lançada, ou "Falta gerar".
+ * "Faturar o mês"; a tela mostra cada um com a fatura que já o cobra, a conta já lançada, ou "Falta gerar".
+ * Ajustes (ponto 7): a fatura e a conta no mesmo padrão, o documento e a situação ("Fatura 15 · Liberada", "CR-940 · Recebido").
  */
 export type ContratoManualDoMes = {
   contratoId: string; contratoNumero: string; cliente: string; valor: number;
-  medicao: null | { id: string; numero: string; status: string };
-  conta: null | { id: string; numero: string };
+  medicao: null | { id: string; numero: string; status: string; situacao: string };
+  conta: null | { id: string; numero: string; situacao: string };
 };
 
 export async function contratosManuaisDoMes(empresaId: string, ano: number, mes: number): Promise<ContratoManualDoMes[]> {
@@ -140,11 +152,11 @@ export async function contratosManuaisDoMes(empresaId: string, ano: number, mes:
   const [diretas, contas] = await Promise.all([
     prisma.medicao.findMany({
       where: { empresaId, contratoId: { in: ids }, ano, mes, tipo: { in: ["MENSAL_FIXO", "FATURA_UNICA"] }, ...viva },
-      select: { id: true, numero: true, status: true, contratoId: true }, orderBy: { criadoEm: "asc" },
+      select: { id: true, numero: true, contratoId: true, ...SELECT_SITUACAO_FATURA }, orderBy: { criadoEm: "asc" },
     }),
     prisma.contaReceber.findMany({
       where: { empresaId, contratoId: { in: ids }, refAno: ano, refMes: mes, excluidaEm: null, status: { not: "CANCELADO" } },
-      select: { id: true, numero: true, status: true, contratoId: true, medicao: { select: { id: true, numero: true, status: true } } },
+      select: { id: true, numero: true, status: true, contratoId: true, medicao: { select: { id: true, numero: true, ...SELECT_SITUACAO_FATURA } } },
       orderBy: { criadoEm: "asc" },
     }),
   ]);
@@ -154,9 +166,10 @@ export async function contratosManuaisDoMes(empresaId: string, ano: number, mes:
     const medicao = diretas.find((m) => m.contratoId === c.id) ?? pelaConta;
     return {
       contratoId: c.id, contratoNumero: c.numero, cliente: c.cliente.nomeFantasia ?? c.cliente.nome, valor: valorMensalDe(c),
-      medicao: medicao ? { id: medicao.id, numero: medicao.numero, status: medicao.status } : null,
+      medicao: medicao ? { id: medicao.id, numero: medicao.numero, status: medicao.status, situacao: situacaoDaFatura(medicao) } : null,
       // Conta lançada sem medição (recebida direto ou lançada à mão): já está cobrado
-      conta: !medicao && conta && conta.status !== "PREVISTO" ? { id: conta.id, numero: conta.numero } : null,
+      conta: !medicao && conta && conta.status !== "PREVISTO"
+        ? { id: conta.id, numero: conta.numero, situacao: LABELS_STATUS_CONTA_RECEBER[conta.status] ?? conta.status } : null,
     };
   });
 }

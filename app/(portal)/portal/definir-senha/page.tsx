@@ -4,7 +4,7 @@ import { PortalEntrada } from "@/components/portal/portal-entrada";
 import { PortalDefinirSenhaForm } from "@/components/portal/portal-definir-senha-form";
 import { MENSAGEM_ERRO_TOKEN_PORTAL, verificarTokenPortal } from "@/lib/portal/recuperacao";
 
-export const metadata: Metadata = { title: "Portal do cliente — Criar nova senha" };
+export const metadata: Metadata = { title: "Portal do cliente — Criar senha" };
 export const dynamic = "force-dynamic";
 
 /**
@@ -16,10 +16,12 @@ export default async function PortalDefinirSenhaPage(props: { searchParams?: Pro
   const token = (await props?.searchParams)?.token;
   const v = typeof token === "string" && token ? await verificarTokenPortal(token) : null;
   const erroDoLink = v && !v.ok ? MENSAGEM_ERRO_TOKEN_PORTAL[v.erro] : undefined;
+  // PC2-10: o link do convite é o primeiro acesso: “Criar sua senha”, com o nome; o de recuperação segue “Criar nova senha”
+  const convite = v?.ok && v.convite ? { nome: v.contato.nome } : undefined;
   return (
     <PortalEntrada>
       <Suspense fallback={<div className="text-sm text-ink-muted">Carregando…</div>}>
-        <PortalDefinirSenhaForm erroDoLink={erroDoLink} />
+        <PortalDefinirSenhaForm erroDoLink={erroDoLink} convite={convite} />
       </Suspense>
     </PortalEntrada>
   );

@@ -1,3 +1,4 @@
+import { semDecimal } from "@/lib/decimal";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ConfiguracoesClient } from "@/components/forms/configuracoes-client";
@@ -16,6 +17,6 @@ export async function TelaEmpresa({ parte }: { parte: "empresa" | "preferencias"
 
   const tecnicosRt = parte === "empresa" ? await responsaveisTecnicos(empresaId) : [];
 
-  // Decimal não atravessa para o cliente: vai como número
-  return <ConfiguracoesClient empresa={empresa!} config={{ ...config, issAliquota: Number(config.issAliquota) }} parte={parte} tecnicosRt={tecnicosRt} />;
+  // Decimal não atravessa para o cliente: todos (ISS, multa e juros do boleto, e os que vierem) vão como número
+  return <ConfiguracoesClient empresa={empresa!} config={semDecimal(config)} parte={parte} tecnicosRt={tecnicosRt} />;
 }

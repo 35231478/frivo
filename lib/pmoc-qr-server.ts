@@ -9,7 +9,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO, situacaoNoPlano } from "@/lib/pmoc";
-import { registroRt } from "@/lib/pmoc-rt-relatorio";
+import { registroCompletoRt } from "@/lib/rt/registro";
 
 export interface PmocDoQr {
   /** Vigente até (AAAA-MM-DD) */
@@ -30,7 +30,7 @@ export async function pmocDoEquipamento(
   const hoje = new Date(`${hojeISO(agora)}T00:00:00Z`);
   const ligacoes = await prisma.pmocEquipamento.findMany({
     where: { equipamentoId: equip.id, pmoc: { empresaId, ativo: true, status: "PUBLICADO", dataInicio: { lte: hoje }, dataExpiracao: { gte: hoje } } },
-    select: { pmoc: { select: { id: true, clienteId: true, dataExpiracao: true, rtNome: true, rtCrea: true } } },
+    select: { pmoc: { select: { id: true, clienteId: true, dataExpiracao: true, rtNome: true, rtCrea: true, responsavelTecnico: { select: { registroUf: true, rnp: true } } } } },
   });
   // Coberto: o equipamento ativo e do cliente do plano (o levado para outro cliente não conta)
   const planos = ligacoes.map((l) => l.pmoc)
@@ -54,7 +54,7 @@ export async function pmocDoEquipamento(
   return {
     vigenteAte: dataISO(plano.dataExpiracao)!,
     rtNome: plano.rtNome,
-    rtRegistro: registroRt(plano.rtCrea),
+    rtRegistro: registroCompletoRt({ crea: plano.rtCrea, registroUf: plano.responsavelTecnico?.registroUf, rnp: plano.responsavelTecnico?.rnp }),
     ultima: feita ? dataISO(feita.ordemServico?.dataConclusao ?? feita.dataPrevista) : null,
     proxima: prevista ? dataISO(prevista.dataPrevista) : null,
   };

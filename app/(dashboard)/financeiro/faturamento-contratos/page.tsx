@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Faturamento de contratos" };
 
 /**
  * "Faturamento de contratos": a rotina automática por competência (mês). Quem vê e quem tenta de
- * novo: Financeiro › Medições (o mesmo do "Gerar medições do mês"). Empresa sempre da sessão.
+ * novo: Financeiro › Medições (o mesmo do "Faturar o mês"). Empresa sempre da sessão.
  */
 export default async function FaturamentoContratosPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;

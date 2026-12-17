@@ -1,0 +1,81 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { pode, permissoesDoUsuario } from "@/lib/permissoes";
+import { aFaturarDoMes, gerarFaturasDoMes } from "@/lib/faturamento/faturar-mes-server";
+import {
+  avisoDoResumo, chaveCompetencia, chavesValidas, competenciaDoAutomatico, competenciaPadrao, DIA_CORTE_PADRAO, limitarDia, marcacaoInicial,
+  type Competencia, type ResumoAutomatico,
+} from "@/lib/faturamento/faturar-mes";
+
+/**
+ * Faturar o mês (PR4): a geração automática, na rotina diária (app/api/cron/faturar-contratos).
+ * Só a empresa que ligou "Faturar o mês sozinho" (Configurações; desligado por padrão), no dia escolhido, o mês que
+ * acabou, uma vez por competência. Faz o mesmo que o "Gerar faturas" com tudo o que vem marcado, em nome de quem
+ * ligou (precisa continuar ativo e com Financeiro › Medições; a NFS-e só sai se tiver Financeiro › Fiscal). Grava o
+ * resumo, que o sino mostra por alguns dias. Erro numa empresa não para as outras.
+ */
+export async function faturarMesDaEmpresa(empresaId: string, usuarioId: string | null, comp: Competencia): Promise<ResumoAutomatico> {
+  const competencia = chaveCompetencia(comp);
+  const u = usuarioId
+    ? await prisma.usuario.findFirst({
+        where: { id: usuarioId, empresaId, ativo: true },
+        select: { id: true, role: true, perfilAcesso: { select: { permissoes: true, ativo: true } } },
+      })
+    : null;
+  const permissoes = u ? permissoesDoUsuario(u) : null;
+  if (!u || !pode(permissoes, "financeiro", "medicoes", u.role)) {
+    return { competencia, faturas: 0, total: 0, fora: 0, erro: "Quem ligou a geração automática não está mais ativo ou perdeu a permissão de faturar. Ligue de novo em Configurações." };
+  }
+  const dados = await aFaturarDoMes(empresaId, comp);
+  const marcadas = marcacaoInicial(dados);
+  const selecao = dados.clientes.map((c) => ({ clienteId: c.id, chaves: chavesValidas(c, marcadas) })).filter((s) => s.chaves.length);
+  if (!selecao.length) return { competencia, faturas: 0, total: 0, fora: 0 };
+  const r = await gerarFaturasDoMes({
+    empresaId, usuarioId: u.id, competencia: comp, selecao, podeEmitirNota: pode(permissoes, "financeiro", "fiscal", u.role),
+  });
+  return { competencia, faturas: r.faturas.length, total: r.total, fora: r.fora.length };
+}
+
+export async function rodarFaturarMesAutomatico(agora: Date = new Date()) {
+  const cfgs = await prisma.configuracao.findMany({
+    where: { faturarMesAuto: true },
+    select: { empresaId: true, faturarMesDia: true, faturarMesUltima: true, faturarMesAutoPorId: true, empresa: { select: { ativo: true } } },
+  });
+  const feitas: { empresaId: string; resumo: ResumoAutomatico }[] = [];
+  for (const c of cfgs) {
+    if (!c.empresa.ativo) continue;
+    const comp = competenciaDoAutomatico({ auto: true, dia: c.faturarMesDia, ultima: c.faturarMesUltima }, agora);
+    if (!comp) continue;
+    // Marca a competência ANTES de gerar: uma segunda chamada da rotina no mesmo dia não gera de novo
+    const marcou = await prisma.configuracao.updateMany({
+      where: { empresaId: c.empresaId, faturarMesAuto: true, OR: [{ faturarMesUltima: null }, { faturarMesUltima: { not: chaveCompetencia(comp) } }] },
+      data: { faturarMesUltima: chaveCompetencia(comp), faturarMesUltimaEm: agora },
+    });
+    if (!marcou.count) continue;
+    let resumo: ResumoAutomatico;
+    try {
+      resumo = await faturarMesDaEmpresa(c.empresaId, c.faturarMesAutoPorId, comp);
+    } catch (err) {
+      console.error("[faturar-mes-auto]", c.empresaId, err);
+      resumo = { competencia: chaveCompetencia(comp), faturas: 0, total: 0, fora: 0, erro: "A geração automática falhou. Abra o Faturar o mês e gere à mão." };
+    }
+    await prisma.configuracao.update({
+      where: { empresaId: c.empresaId },
+      data: { faturarMesUltimoResumo: resumo as unknown as Prisma.InputJsonValue },
+    });
+    feitas.push({ empresaId: c.empresaId, resumo });
+  }
+  return { faturarMes: feitas.length };
+}
+
+/** PR4: a competência que o "Faturar o mês" abre, pelo dia de corte da empresa (padrão 10) */
+export async function competenciaPadraoDaEmpresa(empresaId: string, agora: Date = new Date()): Promise<Competencia> {
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { faturarMesCorte: true } });
+  return competenciaPadrao(agora, limitarDia(cfg?.faturarMesCorte, DIA_CORTE_PADRAO));
+}
+
+/** PR4: o aviso do sino — a geração automática dos últimos dias (com fatura ou com erro); null = nada a avisar */
+export async function avisoDoFaturarMes(empresaId: string, agora: Date = new Date()): Promise<ResumoAutomatico | null> {
+  const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { faturarMesUltimaEm: true, faturarMesUltimoResumo: true } });
+  return avisoDoResumo(c?.faturarMesUltimaEm ?? null, (c?.faturarMesUltimoResumo ?? null) as ResumoAutomatico | null, agora);
+}

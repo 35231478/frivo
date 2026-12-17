@@ -13,6 +13,7 @@ import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
+import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { FiltrosMedicoes } from "@/components/financeiro/medicoes-filtros";
@@ -21,6 +22,10 @@ import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { ORIGEM_OBRA, whereMedicoes } from "@/lib/listas/filtros";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+
+/** A situação na lista: "A emitir" (avulsa) e "Liberada" (cliente sem aprovação) como no detalhe */
+const situacao = (m: Parameters<typeof faturaSemAprovacao>[0] & { cliente: { tipoFaturamento: string | null } }) =>
+  rotuloStatusMedicao({ ...m, semAprovacao: faturaSemAprovacao({ ...m, tipoFaturamento: m.cliente.tipoFaturamento }) }, LABELS_STATUS_MEDICAO);
 
 export const metadata: Metadata = { title: "Faturas" };
 
@@ -58,7 +63,7 @@ export default async function MedicoesPage({
   const medicoes = total
     ? await prisma.medicao.findMany({
         where,
-        include: { cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } } },
+        include: { cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true, tipoFaturamento: true } } },
         orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
         ...janela(pagina, porPagina),
       })
@@ -81,7 +86,7 @@ export default async function MedicoesPage({
           <h1 className="page-title">Faturas</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 relative">
-          {/* Faturar o mês (PR3): o caminho do mês é a tela A faturar; "Gerar medições do mês" segue no Faturamento de contratos */}
+          {/* Faturar o mês (PR3): o caminho do mês é a tela A faturar (o "Gerar medições do mês" saiu nos ajustes) */}
           <Link href="/financeiro/faturar" className="btn-secondary" data-faturar-mes><CalendarCheck className="w-4 h-4" aria-hidden /> Faturar o mês</Link>
           <Link
             href="/financeiro/faturas/nova"
@@ -126,7 +131,7 @@ export default async function MedicoesPage({
                             <p className="text-sm text-ink font-medium truncate">{cliente}</p>
                           </div>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-ink-muted">
-                            <span className={CLASSE_STATUS_MEDICAO[m.status]}>{rotuloStatusMedicao(m, LABELS_STATUS_MEDICAO)}</span>
+                            <span className={CLASSE_STATUS_MEDICAO[m.status]}>{situacao(m)}</span>
                             {etiqueta(m)}
                             <span>{m.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>
                             {obras.get(m.id) && <span className="text-acento font-medium" data-obra-medicao={obras.get(m.id)!.numero}>Obra {obras.get(m.id)!.numero}</span>}
@@ -169,7 +174,7 @@ export default async function MedicoesPage({
                         : <span className="text-xs text-ink-muted" data-obra-medicao={o.numero}>Obra {o.numero}</span>}</span>;
                     })(),
                     referencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{m.mes ? `${nomeMes(m.mes)}/${m.ano}` : "—"}</span>,
-                    status: <span className="inline-flex flex-wrap items-center gap-1"><span className={CLASSE_STATUS_MEDICAO[m.status]}>{rotuloStatusMedicao(m, LABELS_STATUS_MEDICAO)}</span>{etiqueta(m)}</span>,
+                    status: <span className="inline-flex flex-wrap items-center gap-1"><span className={CLASSE_STATUS_MEDICAO[m.status]}>{situacao(m)}</span>{etiqueta(m)}</span>,
                     valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(m.valorLiquido))}</span>,
                   },
                 };

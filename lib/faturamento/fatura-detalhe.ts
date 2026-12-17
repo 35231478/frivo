@@ -48,6 +48,25 @@ export function proximoPasso(f: {
   }
 }
 
+/** Folga entre o envio e a aprovação que o Faturar o mês grava no mesmo instante (marcarEnviada + aprovarMedicao) */
+const APROVACAO_NA_HORA_MS = 60_000;
+
+/**
+ * Ajustes do Faturar o mês (ponto 1): a fatura de cliente que NÃO exige aprovação não passou por envio nem por
+ * aprovação; o Frivo só grava as duas datas juntas para seguir o ciclo. Sem coluna nova: vale quando o cliente não é
+ * "Com aprovação", ninguém assinou pelo link e a aprovação veio no mesmo minuto do envio (um envio e uma aprovação de
+ * verdade, à mão, ficam na linha do tempo). A avulsa (Faturar da OS/orçamento) tem rótulo próprio ("A emitir").
+ */
+export function faturaSemAprovacao(f: {
+  status: string; avulsa?: boolean | null; tipoFaturamento?: string | null;
+  dataEnvio?: Data; dataAprovacao?: Data; assinadoPor?: string | null;
+}): boolean {
+  if (f.avulsa || f.tipoFaturamento === "COM_APROVACAO" || f.assinadoPor || !f.dataAprovacao) return false;
+  if (f.status === "RASCUNHO" || f.status === "AGUARDANDO_APROVACAO") return false;
+  if (!f.dataEnvio) return true;
+  return new Date(f.dataAprovacao).getTime() - new Date(f.dataEnvio).getTime() < APROVACAO_NA_HORA_MS;
+}
+
 export interface PassoDoTempo {
   chave: "GERADA" | "ENVIADA" | "APROVADA" | "NOTA" | "BOLETO" | "PAGA" | "CANCELADA";
   rotulo: string;
@@ -64,7 +83,8 @@ const maior = (ds: Data[]) => ds.map(iso).filter(Boolean).sort().at(-1) ?? null;
 /**
  * A linha do tempo da fatura, na ordem do ciclo. A nota vale autorizada (a do PlugNotas) ou registrada à mão; o boleto,
  * emitido no banco ou registrado à mão; paga, a data do pagamento da fatura ou do último recebimento das contas.
- * Cancelada: os passos feitos ficam e a cancelada fecha a linha.
+ * Cancelada: os passos feitos ficam e a cancelada fecha a linha. Sem aprovação (faturaSemAprovacao): sem os passos
+ * de envio e de aprovação, que não aconteceram.
  */
 export function linhaDoTempo(f: {
   status: string;
@@ -72,6 +92,7 @@ export function linhaDoTempo(f: {
   nfNumero?: string | null; boletoUrl?: string | null; boletoCodigoBarras?: string | null;
   notas?: { status: string; autorizadaEm?: Data }[];
   contas?: { status: string; boletoStatus?: string | null; boletoEmitidoEm?: Data; dataRecebimento?: Data }[];
+  semAprovacao?: boolean;
 }): PassoDoTempo[] {
   const notas = (f.notas ?? []).filter((n) => n.status === "CONCLUIDO");
   const contas = (f.contas ?? []).filter((c) => c.status !== "CANCELADO");
@@ -84,8 +105,10 @@ export function linhaDoTempo(f: {
 
   const passos: PassoDoTempo[] = [
     { chave: "GERADA", rotulo: "Gerada", data: iso(f.criadoEm), feito: true },
-    { chave: "ENVIADA", rotulo: "Enviada", data: iso(f.dataEnvio), feito: !!f.dataEnvio },
-    { chave: "APROVADA", rotulo: "Aprovada", data: iso(f.dataAprovacao), feito: !!f.dataAprovacao },
+    ...(f.semAprovacao ? [] : [
+      { chave: "ENVIADA" as const, rotulo: "Enviada", data: iso(f.dataEnvio), feito: !!f.dataEnvio },
+      { chave: "APROVADA" as const, rotulo: "Aprovada", data: iso(f.dataAprovacao), feito: !!f.dataAprovacao },
+    ]),
     { chave: "NOTA", rotulo: "Nota", data: nota, feito: notas.length > 0 || !!f.nfNumero },
     { chave: "BOLETO", rotulo: "Boleto", data: boleto, feito: boletos.length > 0 || !!f.boletoUrl || !!f.boletoCodigoBarras },
     { chave: "PAGA", rotulo: "Paga", data: paga, feito: f.status === "PAGO" || pagas },
@@ -94,6 +117,27 @@ export function linhaDoTempo(f: {
     return [...passos.filter((p) => p.feito), { chave: "CANCELADA", rotulo: "Cancelada", data: iso(f.atualizadoEm), feito: true }];
   }
   return passos;
+}
+
+const contar = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
+
+/**
+ * Ajustes do Faturar o mês (ponto 3): o subtítulo do detalhe diz a competência e de onde a fatura veio
+ * ("Competência 12/2026 · 1 contrato, 2 OS") em vez da descrição gravada ("Fatura 12/2026"), que repetia o título.
+ * Sem competência nem origem (a fatura lançada à mão), fica a descrição, se ela não for só o nome da fatura.
+ */
+export function subtituloDaFatura(f: { mes?: number | null; ano?: number | null; descricao?: string | null }, dentro: ItemDentro[]): string | undefined {
+  const n = (t: ItemDentro["tipo"]) => dentro.filter((i) => i.tipo === t).length;
+  const origem = [
+    n("CONTRATO") && contar(n("CONTRATO"), "contrato", "contratos"),
+    n("OS") && `${n("OS")} OS`,
+    n("ORCAMENTO") && contar(n("ORCAMENTO"), "orçamento", "orçamentos"),
+  ].filter(Boolean).join(", ");
+  const competencia = f.mes && f.ano ? `Competência ${String(f.mes).padStart(2, "0")}/${f.ano}` : "";
+  const texto = [competencia, origem].filter(Boolean).join(" · ");
+  if (texto) return texto;
+  const d = f.descricao?.trim();
+  return d && !/^fatura\b/i.test(d) ? d : undefined;
 }
 
 export interface ItemDentro {

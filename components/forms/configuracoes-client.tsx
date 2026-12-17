@@ -1,5 +1,6 @@
 "use client";
 
+import type { SemDecimal } from "@/lib/decimal";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDoCep } from "@/lib/cep";
@@ -44,7 +45,8 @@ type BoolKey = {
   [K in keyof Configuracao]: Configuracao[K] extends boolean ? K : never;
 }[keyof Configuracao];
 
-type ConfigTela = Omit<Configuracao, "issAliquota"> & { issAliquota: number };
+/** A configuração como a página entrega: todo Decimal já virou número (lib/decimal › semDecimal) */
+type ConfigTela = SemDecimal<Configuracao>;
 
 /* A25: a explicação do previsto vai para o ⓘ (o texto longo não fica solto na tela) */
 const DICA_APROVACAO_OS = "Ligado: a OS nasce sem técnico e sem data, na fila Sem técnico. Desligado: use Gerar OS.";

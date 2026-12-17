@@ -177,12 +177,11 @@ describe("EQ-04, EQ-19 e IN-12: os caminhos de Configurações que existem", () 
     return `Configurações › ${s.label} › ${i.label}`;
   };
   it("a dica da ficha do colaborador aponta o App do colaborador em Configurações", () => {
-    // 16/12: o App do colaborador foi para Equipe de campo (usuário x colaborador). A ficha do colaborador é da
-    // outra sessão (Op2) neste dia: a dica dela troca "Pessoas e acesso" por "Equipe de campo" lá; aqui, o caminho
-    // novo e que a dica continua apontando o App do colaborador em Configurações
+    // 16/12: o App do colaborador foi para Equipe de campo (usuário x colaborador); a dica da ficha diz o mesmo caminho
     expect(caminho("app-colaborador")).toBe("Configurações › Equipe de campo › App do colaborador");
     const pagina = fonte("app/(dashboard)/colaboradores/[id]/editar/page.tsx");
-    expect(pagina).toMatch(/A regra fica em Configurações › (Pessoas e acesso|Equipe de campo) › App do colaborador\./);
+    expect(pagina).toContain(`A regra fica em ${caminho("app-colaborador")}.`);
+    expect(pagina).not.toContain("Pessoas e acesso");
     expect(pagina).not.toContain("Equipes › App do colaborador.");
   });
   it("o voltar das Métricas vai direto para o App do colaborador em Configurações", () => {

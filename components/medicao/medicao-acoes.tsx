@@ -1,7 +1,7 @@
 "use client";
 
 import { confirmar, toast } from "@/components/ui/avisos";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,9 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
   Mail, MessageCircle, Link2, Send, Ban, Pencil, Check, AlertCircle,
-  FileCheck, ScrollText, Receipt, DollarSign, Trash2,
+  FileCheck, ScrollText, Receipt, DollarSign, Trash2, MoreHorizontal,
 } from "lucide-react";
+import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { motivoNaoRegistrarPagamento, numeroFatura } from "@/lib/faturamento/fatura";
 import { EVENTO_EMITIR_NOTA, type ChavePasso } from "@/lib/faturamento/fatura-detalhe";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -34,8 +35,8 @@ interface MedicaoAcoesProps {
   /** QA-65: a forma que o "Informar recebimento" já traz (a da conta, senão a do orçamento aprovado); null = Boleto */
   formaSugerida?: string | null;
   /**
-   * Faturar o mês (PR2): o próximo passo da fatura (lib/faturamento/fatura-detalhe). Com ele, só esse botão fica em
-   * destaque e os outros viram secundários. Sem ele (undefined), os botões como sempre foram.
+   * Faturar o mês (PR2): o próximo passo da fatura (lib/faturamento/fatura-detalhe). Ajustes (ponto 4): só ele é botão;
+   * as outras ações ficam no "Mais ações". null = nada a fazer agora (tudo no menu); undefined = o passo do status.
    */
   proximo?: ChavePasso | null;
   /** Emite NFS-e aqui (módulo fiscal e permissão): o "Emitir nota" abre a emissão no quadro da NFS-e */
@@ -53,6 +54,28 @@ export function textoBoletosDaFatura(r: { emitidas: string[]; jaTinham: string[]
 }
 
 type Painel = "PC" | "NF" | "BOLETO" | "PAGAMENTO" | null;
+
+/** Uma ação da fatura: o botão do próximo passo ou um item do "Mais ações" */
+interface AcaoFatura {
+  id: string;
+  /** O passo que esta ação cumpre (o botão principal quando é o próximo passo) */
+  passo?: ChavePasso;
+  rotulo: string;
+  icone: React.ComponentType<{ className?: string }>;
+  onClick?: () => void;
+  /** Link (o editar; a página do cliente, em outra aba) */
+  href?: string;
+  novaAba?: boolean;
+  /** Indisponível: o motivo vai na dica do item */
+  motivo?: string | null;
+  perigo?: boolean;
+  /** Os atributos data-* de sempre (os testes e o e2e usam) */
+  dados: Record<`data-${string}`, string>;
+  /** A chave de `carregando` desta ação (o giro no botão ou no "Mais ações") */
+  carregando?: string;
+}
+
+const BOTAO_MAIS = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
 
 /** O que o toast diz quando a ação dá certo. */
 const FEITO = (acao: string, doc: string): string => ({
@@ -76,9 +99,6 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
   const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;
   // Faturar o mês (PR3): na gestão é sempre a fatura; "medição" fica só no boletim que o cliente aprova
   const doc = "Fatura";
-  // PR2: com o próximo passo, só ele em destaque; sem (undefined), as cores de sempre
-  const comPasso = proximo !== undefined;
-  const destaque = (chave: ChavePasso, sempre: "primary" | "success" = "primary") => (!comPasso ? sempre : proximo === chave ? sempre : "secondary");
   const [carregando, setCarregando] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null);
   const [painel, setPainel] = useState<Painel>(null);
@@ -167,6 +187,16 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
     }
   }
 
+  async function cancelarFatura() {
+    if (await confirmar({
+      // O que o servidor faz (desfazerContasDaMedicao): a conta de contrato ou de orçamento volta a ser a
+      // previsão; as demais contas geradas (a medição manual) são canceladas
+      titulo: `Cancelar ${doc.toLowerCase()} ${numeroFatura(numero)}?`,
+      mensagem: "A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas.",
+      perigo: true, confirmarTexto: "Cancelar fatura", cancelarTexto: "Voltar",
+    })) executar("CANCELAR");
+  }
+
   // D9: excluir o rascunho (sem conta e sem nota) apaga só ele e os itens; a rota confere a mesma regra
   async function excluirRascunho() {
     if (!(await confirmar({
@@ -196,6 +226,59 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
   // D7: o pagamento só entra depois da aprovação do cliente (a mesma regra da rota)
   const motivoPagamento = motivoNaoRegistrarPagamento({ status });
 
+  // As ações da fatura no status atual. Cada uma depende de Financeiro › medições, menos a página do cliente (leitura)
+  const acoes: AcaoFatura[] = [];
+  if (podeMexer && status === "RASCUNHO") {
+    // O canal vai junto: sem o contato, a rota recusa antes de mudar o status (o rascunho fica)
+    acoes.push(
+      { id: "enviar-email", passo: "ENVIAR", rotulo: "Enviar por e-mail", icone: Mail, dados: { "data-enviar-email": "" }, carregando: "mailto", onClick: () => executar("ENVIAR", { canal: "email" }, "mailto") },
+      { id: "enviar-whatsapp", rotulo: "Enviar por WhatsApp", icone: MessageCircle, dados: { "data-enviar-whatsapp": "" }, carregando: "whatsapp", onClick: () => executar("ENVIAR", { canal: "whatsapp" }, "whatsapp") },
+      { id: "copiar-link", rotulo: "Copiar link", icone: Link2, dados: { "data-copiar-link-rascunho": "" }, onClick: copiarLinkRascunho },
+      { id: "editar", rotulo: "Editar", icone: Pencil, dados: { "data-editar-medicao": "" }, href: `/financeiro/faturas/${medicaoId}/editar` },
+      { id: "excluir", rotulo: "Excluir", icone: Trash2, perigo: true, motivo: motivoNaoExcluir, dados: { "data-excluir-medicao": "" }, carregando: "EXCLUIR", onClick: excluirRascunho },
+    );
+  }
+  if (podeMexer && status === "AGUARDANDO_APROVACAO") {
+    acoes.push(
+      { id: "reenviar", passo: "AGUARDA_CLIENTE", rotulo: "Reenviar / copiar link", icone: Link2, dados: { "data-reenviar-link": "" }, carregando: "copiar", onClick: () => executar("ENVIAR", { canal: "copiar" }, "copiar") },
+      { id: "aprovar-manual", rotulo: "Registrar aprovação manual", icone: FileCheck, dados: { "data-aprovar-manual": "" }, carregando: "APROVAR_MANUAL", onClick: () => executar("APROVAR_MANUAL") },
+    );
+  }
+  if (podeMexer && status === "AGUARDANDO_PC") {
+    acoes.push({ id: "pedido", passo: "PEDIDO", rotulo: "Informar pedido do cliente", icone: ScrollText, dados: { "data-registrar-pc": "" }, onClick: () => setPainel("PC") });
+  }
+  // PR2: com a NFS-e aqui, "Emitir nota" (abre a emissão no quadro da NFS-e) é o passo; registrar a nota feita fora fica no menu
+  if (podeMexer && status === "PC_RECEBIDO") {
+    if (emiteNota) {
+      acoes.push({ id: "emitir-nota", passo: "NOTA", rotulo: "Emitir nota", icone: Send, dados: { "data-proximo-emitir-nota": "" },
+        onClick: () => { window.dispatchEvent(new Event(EVENTO_EMITIR_NOTA)); document.getElementById("nfse")?.scrollIntoView({ behavior: "smooth" }); } });
+    }
+    acoes.push({ id: "registrar-nf", passo: emiteNota ? undefined : "NOTA", rotulo: "Registrar NF emitida", icone: Receipt, dados: { "data-registrar-nf": "" }, onClick: () => setPainel(painel === "NF" ? null : "NF") });
+  }
+  // NF_EMITIDA: emitir o boleto no banco (com o banco ligado) ou registrar o gerado fora
+  if (emiteNoBanco && status === "NF_EMITIDA") {
+    acoes.push({ id: "emitir-boleto", passo: "BOLETO", rotulo: "Emitir boleto", icone: Receipt, dados: { "data-emitir-boleto-fatura": "" }, carregando: "EMITIR_BOLETO", onClick: emitirBoleto });
+  }
+  if (podeMexer && status === "NF_EMITIDA") {
+    acoes.push({ id: "registrar-boleto", passo: emiteNoBanco ? undefined : "BOLETO", rotulo: "Registrar boleto gerado", icone: Receipt, dados: { "data-registrar-boleto": "" }, onClick: () => setPainel(painel === "BOLETO" ? null : "BOLETO") });
+  }
+  // Informar recebimento: só depois da aprovação do cliente (D7). Aguardando aprovação, fica indisponível com o motivo
+  if (podeMexer && status !== "RASCUNHO" && status !== "PAGO" && status !== "CANCELADA") {
+    acoes.push({ id: "pagamento", passo: "RECEBIMENTO", rotulo: "Informar recebimento", icone: DollarSign, motivo: motivoPagamento,
+      dados: motivoPagamento ? { "data-pagamento-indisponivel": "" } : { "data-registrar-pagamento": "" }, onClick: () => setPainel(painel === "PAGAMENTO" ? null : "PAGAMENTO") });
+  }
+  // A página do cliente é leitura: fica fora da trava
+  if (status !== "RASCUNHO") acoes.push({ id: "pagina-cliente", rotulo: "Ver página do cliente", icone: Send, href: caminhoPublico, novaAba: true, dados: { "data-pagina-cliente": "" } });
+  // Cancelar. No rascunho que se exclui, só "Excluir"; o cancelar volta quando o rascunho já gerou conta ou nota
+  if (podeMexer && status !== "PAGO" && status !== "CANCELADA" && (status !== "RASCUNHO" || !!motivoNaoExcluir)) {
+    acoes.push({ id: "cancelar", rotulo: "Cancelar fatura", icone: Ban, perigo: true, dados: { "data-cancelar-medicao": "" }, carregando: "CANCELAR", onClick: cancelarFatura });
+  }
+  // O próximo passo (lib/faturamento/fatura-detalhe) é o botão; sem ele (undefined), o passo do status
+  const principal = acoes.find((a) => a.passo && !a.motivo && (proximo === undefined || a.passo === proximo)) ?? null;
+  const outras = acoes.filter((a) => a !== principal);
+  // Uma ação só e nenhum passo (quem só consulta; a fatura paga): ela fica à vista, sem o menu
+  const unica = !principal && outras.length === 1 ? outras[0] : null;
+
   return (
     <div className="space-y-3">
       {feedback && (
@@ -209,120 +292,39 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2" data-acoes-medicao>
-        {/* RASCUNHO → enviar para aprovação */}
-        {podeMexer && status === "RASCUNHO" && (
-          <>
-            {/* O canal vai junto: sem o contato, a rota recusa antes de mudar o status (o rascunho fica) */}
-            <Button variant="primary" data-enviar-email onClick={() => executar("ENVIAR", { canal: "email" }, "mailto")} loading={carregando === "mailto"}>
-              <Mail className="w-4 h-4" /> Enviar por e-mail
-            </Button>
-            <Button variant="secondary" data-enviar-whatsapp onClick={() => executar("ENVIAR", { canal: "whatsapp" }, "whatsapp")} loading={carregando === "whatsapp"}>
-              <MessageCircle className="w-4 h-4" /> Enviar por WhatsApp
-            </Button>
-            <Button variant="outline" data-copiar-link-rascunho onClick={copiarLinkRascunho}>
-              <Link2 className="w-4 h-4" /> Copiar link
-            </Button>
-            <Link href={`/financeiro/faturas/${medicaoId}/editar`} data-editar-medicao className="btn-secondary">
-              <Pencil className="w-4 h-4" /> Editar
-            </Link>
-            <Button
-              variant="ghost" size="sm" data-excluir-medicao
-              disabled={!!motivoNaoExcluir} title={motivoNaoExcluir ?? undefined}
-              onClick={excluirRascunho} loading={carregando === "EXCLUIR"}
-            >
-              <Trash2 className="w-3.5 h-3.5" /> Excluir
-            </Button>
-          </>
-        )}
-
-        {/* AGUARDANDO_APROVACAO */}
-        {podeMexer && status === "AGUARDANDO_APROVACAO" && (
-          <>
-            <Button variant="primary" onClick={() => executar("ENVIAR", { canal: "copiar" }, "copiar")} loading={carregando === "copiar"}>
-              <Link2 className="w-4 h-4" /> Reenviar / copiar link
-            </Button>
-            <Button variant={comPasso ? "secondary" : "success"} data-aprovar-manual onClick={() => executar("APROVAR_MANUAL")} loading={carregando === "APROVAR_MANUAL"}>
-              <FileCheck className="w-4 h-4" /> Registrar aprovação manual
-            </Button>
-          </>
-        )}
-
-        {/* AGUARDANDO_PC */}
-        {podeMexer && status === "AGUARDANDO_PC" && (
-          <Button variant="primary" data-registrar-pc onClick={() => setPainel("PC")}>
-            <ScrollText className="w-4 h-4" /> Informar pedido do cliente
+      {/* Ajustes do Faturar o mês (ponto 4): o próximo passo é o único botão; o resto fica no "Mais ações" */}
+      <div className="flex flex-wrap items-center gap-2" data-acoes-medicao>
+        {principal && (
+          <Button variant={principal.id === "pagamento" ? "success" : "primary"} onClick={principal.onClick} loading={!!principal.carregando && carregando === principal.carregando}
+            data-acao-principal={principal.id} {...principal.dados}>
+            <principal.icone className="w-4 h-4" /> {principal.rotulo}
           </Button>
         )}
-
-        {/* PC_RECEBIDO → registrar NF */}
-        {/* PR2: com a NFS-e aqui, "Emitir nota" (abre a emissão no quadro da NFS-e) é o passo; registrar a nota feita fora fica ao lado */}
-        {podeMexer && status === "PC_RECEBIDO" && (
-          <>
-          {emiteNota && (
-            <Button variant={destaque("NOTA")} data-proximo-emitir-nota
-              onClick={() => { window.dispatchEvent(new Event(EVENTO_EMITIR_NOTA)); document.getElementById("nfse")?.scrollIntoView({ behavior: "smooth" }); }}>
-              <Send className="w-4 h-4" /> Emitir nota
-            </Button>
-          )}
-          <Button variant={emiteNota ? "secondary" : "primary"} data-registrar-nf onClick={() => setPainel(painel === "NF" ? null : "NF")}>
-            <Receipt className="w-4 h-4" /> Registrar NF emitida
-          </Button>
-          </>
-        )}
-
-        {/* NF_EMITIDA → emitir o boleto no banco (com o banco ligado) ou registrar o gerado fora */}
-        {emiteNoBanco && status === "NF_EMITIDA" && (
-          <Button variant="primary" data-emitir-boleto-fatura loading={carregando === "EMITIR_BOLETO"} onClick={emitirBoleto}>
-            <Receipt className="w-4 h-4" /> Emitir boleto
-          </Button>
-        )}
-        {podeMexer && status === "NF_EMITIDA" && (
-          <Button variant={emiteNoBanco ? "secondary" : "primary"} data-registrar-boleto onClick={() => setPainel(painel === "BOLETO" ? null : "BOLETO")}>
-            <Receipt className="w-4 h-4" /> Registrar boleto gerado
-          </Button>
-        )}
-
-        {/* Registrar pagamento: só depois da aprovação do cliente (D7). Aguardando aprovação, fica indisponível */}
-        {podeMexer && status !== "RASCUNHO" && status !== "PAGO" && status !== "CANCELADA" && (
-          motivoPagamento ? (
-            <Button variant={comPasso ? "secondary" : "success"} disabled title={motivoPagamento} data-pagamento-indisponivel>
-              <DollarSign className="w-4 h-4" /> Informar recebimento
-            </Button>
-          ) : (
-            <Button variant={destaque("RECEBIMENTO", "success")} data-registrar-pagamento onClick={() => setPainel(painel === "PAGAMENTO" ? null : "PAGAMENTO")}>
-              <DollarSign className="w-4 h-4" /> Informar recebimento
-            </Button>
-          )
-        )}
-
-        {/* Link público sempre disponível */}
-        {status !== "RASCUNHO" && (
-          <a href={caminhoPublico} target="_blank" rel="noopener" data-pagina-cliente className="btn-secondary">
-            <Send className="w-4 h-4" /> Ver página do cliente
+        {unica && (unica.href ? (
+          <a href={unica.href} target={unica.novaAba ? "_blank" : undefined} rel="noopener" className="btn-secondary" {...unica.dados}>
+            <unica.icone className="w-4 h-4" /> {unica.rotulo}
           </a>
-        )}
-
-        {/* Cancelar. No rascunho que se exclui, só "Excluir" (os dois lado a lado confundiam); o cancelar
-            volta quando o rascunho já gerou conta ou nota e não pode ser excluído */}
-        {podeMexer && status !== "PAGO" && status !== "CANCELADA" && (status !== "RASCUNHO" || !!motivoNaoExcluir) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            data-cancelar-medicao
-            onClick={async () => {
-              if (await confirmar({
-                // O que o servidor faz (desfazerContasDaMedicao): a conta de contrato ou de orçamento volta a ser a
-                // previsão; as demais contas geradas (a medição manual) são canceladas
-                titulo: `Cancelar ${doc.toLowerCase()} ${numeroFatura(numero)}?`,
-                mensagem: "A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas.",
-                perigo: true, confirmarTexto: "Cancelar fatura", cancelarTexto: "Voltar",
-              })) executar("CANCELAR");
-            }}
-            loading={carregando === "CANCELAR"}
-          >
-            <Ban className="w-3.5 h-3.5" /> Cancelar
+        ) : (
+          <Button variant="secondary" disabled={!!unica.motivo} title={unica.motivo ?? undefined} onClick={unica.onClick} {...unica.dados}>
+            <unica.icone className="w-4 h-4" /> {unica.rotulo}
           </Button>
+        ))}
+        {!unica && outras.length > 0 && (
+          <MenuAcoes
+            rotulo="Mais ações" largura="min-w-56" ocupado={!!carregando && carregando !== principal?.carregando}
+            gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais ações</>}
+            classeGatilho={BOTAO_MAIS} dadosGatilho={{ "data-mais-acoes": "" }}
+          >
+            {(fechar) => outras.map((a, i) => (
+              <Fragment key={a.id}>
+                {a.perigo && i > 0 && !outras[i - 1].perigo && <SeparadorMenu />}
+                <ItemMenu id={a.id} icone={a.icone} href={a.href} novaAba={a.novaAba} perigo={a.perigo} desabilitado={!!a.motivo} motivo={a.motivo}
+                  dados={a.dados} onClick={a.href ? fechar : () => { fechar(); a.onClick?.(); }}>
+                  {a.rotulo}
+                </ItemMenu>
+              </Fragment>
+            ))}
+          </MenuAcoes>
         )}
       </div>
 

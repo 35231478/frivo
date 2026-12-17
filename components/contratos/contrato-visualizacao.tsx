@@ -33,7 +33,7 @@ import { RenovarContrato, type DadosRenovacao } from "@/components/contratos/ren
 import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
 import type { TomStatus } from "@/components/ui/status-pill";
-import { nomeComFormacao, registroRt } from "@/lib/rt/registro";
+import { nomeComFormacao, registroCompletoRt } from "@/lib/rt/registro";
 import { itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
 
 type Data = Date | string;
@@ -59,7 +59,7 @@ export interface ContratoParaVer {
   nfseSoQuandoPago?: boolean; emailDetalhesDia?: number | null;
   reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null;
   reajusteAdiadoAte: Data | null; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
-  responsavelTecnico: { id: string; nome: string; crea: string | null; formacao?: string | null } | null; exibirRTPDF: boolean;
+  responsavelTecnico: { id: string; nome: string; crea: string | null; formacao?: string | null; registroUf?: string | null; rnp?: string | null } | null; exibirRTPDF: boolean;
   artNumero: string | null; artVencimento: Data | null;
   prazosAtendimento: RegraAtendimento[];
   anexos: { id: string; nome: string; tipo: string; tamanho: number; categoria?: string | null; criadoEm: Data }[];
@@ -416,7 +416,7 @@ function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualiz
   return (
     <>
       <Secao id="rt" titulo="Responsável técnico" icone={<HardHat className="w-3.5 h-3.5" />} linhas={[
-        ["Responsável técnico", c.responsavelTecnico ? [nomeComFormacao(c.responsavelTecnico), registroRt(c.responsavelTecnico.crea)].filter(Boolean).join(" · ") : "Não definido"],
+        ["Responsável técnico", c.responsavelTecnico ? [nomeComFormacao(c.responsavelTecnico), registroCompletoRt(c.responsavelTecnico)].filter(Boolean).join(" · ") : "Não definido"],
         // D15: sem efeito no PDF ainda (lib/contratos/opcoes-sem-rotina)
         ["RT e ART no PDF da OS", CONTRATO_OPCOES_ATIVAS.rtArtNoPdf ? (c.exibirRTPDF ? "Sim" : "Não") : null],
       ]} />

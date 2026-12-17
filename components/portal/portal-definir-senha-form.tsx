@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 
 /** Define a nova senha do portal pelo link do e-mail (assinado, 1 hora, uso único). */
-export function PortalDefinirSenhaForm({ erroDoLink }: { erroDoLink?: string } = {}) {
+export function PortalDefinirSenhaForm({ erroDoLink, convite }: { erroDoLink?: string; convite?: { nome: string } } = {}) {
   const router = useRouter();
   const token = useSearchParams().get("token") ?? "";
   const [senha, setSenha] = useState("");
@@ -48,7 +48,7 @@ export function PortalDefinirSenhaForm({ erroDoLink }: { erroDoLink?: string } =
     <div className="space-y-4 text-center">
       <CheckCircle2 className="w-10 h-10 text-success-600 mx-auto" />
       <h2 className="text-lg font-semibold text-ink">Senha criada.</h2>
-      <p className="text-sm text-ink-muted">A nova senha já vale. Redirecionando para a entrada…</p>
+      <p className="text-sm text-ink-muted">{convite ? "A senha já vale." : "A nova senha já vale."} Redirecionando para a entrada…</p>
       <Link href="/portal/login" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acento hover:underline">Ir agora</Link>
     </div>
   );
@@ -57,11 +57,11 @@ export function PortalDefinirSenhaForm({ erroDoLink }: { erroDoLink?: string } =
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="space-y-5" noValidate>
       <div>
-        <h2 className="text-lg font-semibold text-ink">Criar nova senha</h2>
-        <p className="text-sm text-ink-muted mt-1">Escolha a senha de acesso ao portal.</p>
+        <h2 className="text-lg font-semibold text-ink" data-titulo-senha={convite ? "convite" : "recuperacao"}>{convite ? "Criar sua senha" : "Criar nova senha"}</h2>
+        <p className="text-sm text-ink-muted mt-1">{convite ? `Primeiro acesso de ${primeiroNome(convite.nome)}. Escolha a senha de entrada no portal.` : "Escolha a senha de acesso ao portal."}</p>
       </div>
       <ResumoDeErros className="py-2.5 px-3" />
-      <FormField label="Nova senha" name="senha">
+      <FormField label={convite ? "Senha" : "Nova senha"} name="senha">
         <Input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="new-password" disabled={salvando} className="min-h-[44px] disabled:opacity-50" />
       </FormField>
       <FormField label="Repita a senha" name="confirmar">
@@ -75,9 +75,13 @@ export function PortalDefinirSenhaForm({ erroDoLink }: { erroDoLink?: string } =
         ))}
       </ul>
       <button type="submit" disabled={salvando} className="btn-primary w-full min-h-[44px]">
-        {salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Salvar nova senha
+        {salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} {convite ? "Salvar senha" : "Salvar nova senha"}
       </button>
     </form>
     </ErrosDoFormulario>
   );
+}
+
+function primeiroNome(nome: string): string {
+  return nome.trim().split(/\s+/)[0] || nome;
 }

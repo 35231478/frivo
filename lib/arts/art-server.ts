@@ -47,7 +47,7 @@ const SELECT_ITEM = {
 const SELECT_ART = {
   id: true, clienteId: true, numero: true, tipo: true, responsavelTecnicoId: true, registroRt: true, inicio: true, termino: true, valor: true,
   observacao: true, arquivoNome: true, arquivoTamanho: true, encerradaEm: true, substituidaPorId: true, criadoEm: true,
-  cliente: { select: { nome: true } }, responsavelTecnico: { select: { nome: true } },
+  cliente: { select: { nome: true } }, responsavelTecnico: { select: { nome: true, registroUf: true, rnp: true } },
   substituidaPor: { select: { id: true, numero: true } },
   itens: { select: SELECT_ITEM, orderBy: { criadoEm: "asc" } },
 } satisfies Prisma.ArtSelect;
@@ -61,6 +61,8 @@ export interface ItemArtTela {
 export interface ArtTela {
   id: string; clienteId: string; clienteNome: string; numero: string; tipo: string; responsavelTecnicoId: string | null; rtNome: string | null;
   registroRt: string | null; inicio: string | null; termino: string | null; valor: number | null; observacao: string | null;
+  /** A UF do registro e o RNP do responsável técnico da ART (o cadastro dele) */
+  rtRegistroUf: string | null; rtRnp: string | null;
   arquivoNome: string | null; encerrada: boolean; substituidaPor: { id: string; numero: string } | null;
   /** A situação mais urgente entre os alvos (a ART individual, ou os itens da múltipla) */
   situacao: SituacaoArt; dias: number | null;
@@ -86,6 +88,7 @@ export function artParaTela(a: LinhaArt, diasAviso: number, agora = new Date()):
   return {
     id: a.id, clienteId: a.clienteId, clienteNome: a.cliente.nome, numero: a.numero, tipo: a.tipo, responsavelTecnicoId: a.responsavelTecnicoId,
     rtNome: a.responsavelTecnico?.nome ?? null, registroRt: a.registroRt, inicio: iso(a.inicio), termino: iso(a.termino),
+    rtRegistroUf: a.responsavelTecnico?.registroUf ?? null, rtRnp: a.responsavelTecnico?.rnp ?? null,
     valor: a.valor != null ? Number(a.valor) : null, observacao: a.observacao, arquivoNome: a.arquivoNome, encerrada,
     substituidaPor: a.substituidaPor, situacao: pior.situacao, dias: pior.dias, itens,
   };

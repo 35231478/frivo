@@ -152,7 +152,7 @@ describe.skipIf(!URL_PG)("Calendário — sem horário, data prevista e sugestõ
   });
 
   /* ───────── o gerador do PMOC ───────── */
-  it("o cronograma do PMOC: a visita nasce ao meio-dia de Brasília (15:00Z, como sempre) e SEM HORÁRIO", async () => {
+  it("o cronograma do PMOC: a visita nasce na hora padrão da agenda (08:00 de Brasília, 11:00Z), COM horário (17/12)", async () => {
     const RT = { rtNome: "Eng. Teste (fictício)", rtCrea: "CREA-XX 000000", artNumero: "ART-FICT" };
     const pmoc = await prisma.pmoc.create({ data: {
       empresaId: "e1", clienteId: "c1", unidadeId: "u1", nome: "PMOC fictício", status: "RASCUNHO", ...RT,
@@ -166,8 +166,8 @@ describe.skipIf(!URL_PG)("Calendário — sem horário, data prevista e sugestõ
     const geradas = await prisma.atividadeOs.findMany({ where: { ordemServico: { pmocExecucoes: { some: { pmocId: pmoc.id } } } }, orderBy: { dataAgendada: "asc" }, select: { dataAgendada: true, semHorario: true } });
     expect(geradas.length).toBeGreaterThan(0);
     for (const g of geradas) {
-      expect(g.dataAgendada.toISOString().endsWith("T15:00:00.000Z")).toBe(true);
-      expect(g.semHorario).toBe(true);
+      expect(g.dataAgendada.toISOString().endsWith("T11:00:00.000Z")).toBe(true);
+      expect(g.semHorario).toBe(false);
     }
   });
 

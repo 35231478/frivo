@@ -130,15 +130,23 @@ describe("CAL-02 e CAL-03: o que a página lê e manda", () => {
 
 describe("CAL-04, 05, 07, 08 e 10: modais e textos", () => {
   it("o modal do dia é o Modal comum: role=dialog, título do dia, Esc fecha, e o botão diz \"Nova OS neste dia\"", async () => {
-    await abrirAgenda({ "2026-11-17": [CARD(1), CARD(2), CARD(3), CARD(4)] }, CELULAS_MES);
-    await clicar($("[data-ver-mais-dia]"));
-    const dialogo = $('[role="dialog"]')!;
-    expect(dialogo.hasAttribute("data-modal")).toBe(true);
-    expect(txt($("h3", dialogo))).toBe("Terça-feira, 17 de Novembro de 2026");
-    expect(txt($("[data-total-dia]"))).toBe("4 ordens de serviço");
-    expect(txt($("[data-criar-no-dia]", dialogo))).toBe("Nova OS neste dia");
-    await esc();
-    expect($('[role="dialog"]')).toBeNull();
+    // Tela baixa: a grade fica na altura padrão (3 cartões por dia) e o 4º vai para o "+N mais".
+    // Numa tela alta a grade cresce e mostra mais cartões (calendario-filtros-sem-recarga).
+    const alturaAntes = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { value: 0, configurable: true, writable: true });
+    try {
+      await abrirAgenda({ "2026-11-17": [CARD(1), CARD(2), CARD(3), CARD(4)] }, CELULAS_MES);
+      await clicar($("[data-ver-mais-dia]"));
+      const dialogo = $('[role="dialog"]')!;
+      expect(dialogo.hasAttribute("data-modal")).toBe(true);
+      expect(txt($("h3", dialogo))).toBe("Terça-feira, 17 de Novembro de 2026");
+      expect(txt($("[data-total-dia]"))).toBe("4 ordens de serviço");
+      expect(txt($("[data-criar-no-dia]", dialogo))).toBe("Nova OS neste dia");
+      await esc();
+      expect($('[role="dialog"]')).toBeNull();
+    } finally {
+      Object.defineProperty(window, "innerHeight", { value: alturaAntes, configurable: true, writable: true });
+    }
   });
 
   it("um texto só para abrir: o + do dia e o botão do modal dizem \"Nova OS neste dia\"", async () => {

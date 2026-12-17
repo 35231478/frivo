@@ -15,7 +15,7 @@ import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
 import { semNomeDoCliente } from "@/lib/portal/descricao";
 
-export const metadata: Metadata = { title: "Portal — Financeiro" };
+export const metadata: Metadata = { title: "Portal — Faturas" };
 export const dynamic = "force-dynamic";
 
 export default async function PortalFinanceiro() {

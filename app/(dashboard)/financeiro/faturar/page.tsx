@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { aFaturarDoMes } from "@/lib/faturamento/faturar-mes-server";
-import { competenciaPadrao, lerCompetencia } from "@/lib/faturamento/faturar-mes";
+import { lerCompetencia } from "@/lib/faturamento/faturar-mes";
+import { competenciaPadraoDaEmpresa } from "@/lib/faturamento/faturar-mes-auto-server";
 import { FaturarMesView } from "@/components/financeiro/faturar-mes-view";
 
 export const metadata: Metadata = { title: "Faturar o mês" };
@@ -13,7 +14,7 @@ export default async function AFaturarPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("financeiro");
   if (!pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)) redirect("/sem-permissao");
-  const comp = lerCompetencia(sp.competencia) ?? competenciaPadrao();
+  const comp = lerCompetencia(sp.competencia) ?? await competenciaPadraoDaEmpresa(session!.user!.empresaId);
   const dados = await aFaturarDoMes(session!.user!.empresaId, comp);
   return <FaturarMesView dados={dados} />;
 }

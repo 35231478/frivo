@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { Search, ChevronDown, X } from "lucide-react";
 
@@ -41,9 +41,42 @@ interface Props {
 /** Busca sem acento e sem caixa: "clinica" acha "Clínica", "hotel ipe" acha "Hotel Ipê" (anotação do Edione, 16/12) */
 export const semAcento = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** Sem nada digitado, a lista mostra os primeiros; com a busca, até este tanto */
+export const CLIENTES_SEM_BUSCA = 8;
+export const CLIENTES_NA_BUSCA = 30;
+
+/**
+ * O filtro da busca de cliente (anotação do Edione em Nova receita, "o filtro de busca não funciona"; 17/12):
+ *  - filtra já da primeira letra (antes, com uma letra a lista ficava igual e parecia não filtrar);
+ *  - cada palavra em qualquer ordem, no fantasia ou na razão social: "vitta clinica" acha "Clínica Vitta";
+ *  - número procura também no CPF/CNPJ, com ou sem pontuação ("88.712" acha 88.712.044/0001-96);
+ *  - quem começa com o que foi digitado vem primeiro; `restantes` = quantos ficaram de fora da lista.
+ */
+export function filtrarClientes(clientes: readonly ClienteOpcao[], busca: string): { lista: ClienteOpcao[]; restantes: number } {
+  const palavras = semAcento(busca.trim()).split(/\s+/).filter(Boolean);
+  if (!palavras.length) return { lista: clientes.slice(0, CLIENTES_SEM_BUSCA), restantes: Math.max(0, clientes.length - CLIENTES_SEM_BUSCA) };
+  const achados = clientes.filter((c) => {
+    const texto = semAcento(`${c.nomeFantasia ?? ""} ${c.nome}`);
+    const doc = (c.cpfCnpj ?? "").replace(/\D/g, "");
+    return palavras.every((p) => {
+      if (texto.includes(p)) return true;
+      const digitos = p.replace(/\D/g, "");
+      // Só compara o documento quando a palavra tem número (sem número, "contém vazio" acharia todo cliente com CNPJ)
+      return !!digitos && digitos.length === p.replace(/[.\-/]/g, "").length && doc.includes(digitos);
+    });
+  });
+  const inicio = palavras.join(" ");
+  const comeca = (c: ClienteOpcao) => semAcento(c.nomeFantasia ?? c.nome).startsWith(inicio) || semAcento(c.nome).startsWith(inicio);
+  const ordenados = [...achados.filter(comeca), ...achados.filter((c) => !comeca(c))];
+  return { lista: ordenados.slice(0, CLIENTES_NA_BUSCA), restantes: Math.max(0, ordenados.length - CLIENTES_NA_BUSCA) };
+}
+
 export function ClienteCombobox({ value, onChange, initialLabel, error, excluirId }: Props) {
   const [clientes, setClientes] = useState<ClienteOpcao[]>([]);
+  const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState("");
+  // A opção destacada pelo teclado (setas); Enter escolhe ela
+  const [ativo, setAtivo] = useState(0);
   const [aberto, setAberto] = useState(false);
   const [selecionadoLabel, setSelecionadoLabel] = useState(initialLabel ?? "");
   const ref = useRef<HTMLDivElement>(null);
@@ -51,7 +84,10 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
   const idLista = `clientes-${useId()}`;
 
   useEffect(() => {
-    fetch("/api/clientes").then((r) => r.json()).then(setClientes).catch(() => {});
+    fetch("/api/clientes").then((r) => r.json())
+      .then((l) => { if (Array.isArray(l)) setClientes(l); })
+      .catch(() => {})
+      .finally(() => setCarregando(false));
   }, []);
 
   // Atualiza o rótulo selecionado quando a lista chega e já há um value
@@ -70,17 +106,36 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  const termo = semAcento(busca.trim());
-  // Só compara o documento quando a busca tem número (sem número, "contém vazio" acharia todo cliente com CNPJ)
-  const digitos = termo.replace(/\D/g, "");
+  const termo = busca.trim();
   const visiveis = excluirId ? clientes.filter((c) => c.id !== excluirId) : clientes;
-  const filtrados = termo.length >= 2
-    ? visiveis.filter((c) =>
-        semAcento(c.nomeFantasia ?? c.nome).includes(termo) ||
-        semAcento(c.nome).includes(termo) ||
-        (!!digitos && (c.cpfCnpj ?? "").replace(/\D/g, "").includes(digitos)),
-      ).slice(0, 30)
-    : visiveis.slice(0, 8);
+  const { lista: filtrados, restantes } = filtrarClientes(visiveis, busca);
+  const destacado = Math.min(ativo, Math.max(0, filtrados.length - 1));
+  const idOpcao = (i: number) => `${idLista}-op-${i}`;
+
+  // A opção destacada fica à vista quando as setas descem além do que a lista mostra
+  useEffect(() => {
+    if (aberto) document.getElementById(idOpcao(destacado))?.scrollIntoView?.({ block: "nearest" });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destacado, aberto]);
+
+  function teclado(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") { setAberto(false); return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setAberto(true);
+      if (!filtrados.length) return;
+      setAtivo((a) => {
+        const atual = Math.min(a, filtrados.length - 1);
+        return e.key === "ArrowDown" ? (atual + 1) % filtrados.length : (atual - 1 + filtrados.length) % filtrados.length;
+      });
+      return;
+    }
+    // Enter escolhe a destacada; nunca envia o formulário em volta
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (aberto && filtrados[destacado]) selecionar(filtrados[destacado]);
+    }
+  }
 
   function selecionar(c: ClienteOpcao) {
     setSelecionadoLabel(c.nomeFantasia ?? c.nome);
@@ -122,10 +177,11 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
           <input
             autoFocus={aberto}
             value={busca}
-            onChange={(e) => { setBusca(e.target.value); setAberto(true); }}
+            onChange={(e) => { setBusca(e.target.value); setAtivo(0); setAberto(true); }}
             onFocus={() => setAberto(true)}
-            onKeyDown={(e) => { if (e.key === "Escape") setAberto(false); }}
+            onKeyDown={teclado}
             role="combobox" aria-label="Pesquisar cliente" aria-autocomplete="list" aria-expanded={aberto} aria-controls={aberto ? idLista : undefined}
+            aria-activedescendant={aberto && filtrados.length ? idOpcao(destacado) : undefined}
             placeholder="Nome ou CNPJ do cliente"
             className="w-full text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
           />
@@ -135,18 +191,20 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
       {aberto && (
         <div className="absolute z-30 mt-1 w-full bg-white border border-surface-border rounded-lg shadow-lg max-h-72 overflow-y-auto" role="listbox" id={idLista} aria-label="Clientes">
           {filtrados.length === 0 ? (
-            <p className="px-3 py-3 text-sm text-ink-subtle">
-              {termo.length >= 2 ? "Nenhum cliente encontrado." : "Digite 2+ letras para buscar."}
+            <p className="px-3 py-3 text-sm text-ink-subtle" data-clientes-vazio>
+              {carregando ? "Carregando clientes…" : termo ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado."}
             </p>
           ) : (
-            filtrados.map((c) => {
+            filtrados.map((c, i) => {
               const label = c.nomeFantasia ?? c.nome;
               return (
                 <button
-                  key={c.id}
-                  type="button" role="option" aria-selected={c.id === value}
+                  key={c.id} id={idOpcao(i)} tabIndex={-1}
+                  type="button" role="option" aria-selected={i === destacado}
                   onClick={() => selecionar(c)}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-alt transition-colors"
+                  onMouseEnter={() => setAtivo(i)}
+                  data-cliente-opcao={c.id}
+                  className={cn("w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-alt transition-colors", i === destacado && "bg-surface-alt")}
                 >
                   <span className={cn("w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0", corDe(label))}>
                     {iniciais(label)}
@@ -158,6 +216,11 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
                 </button>
               );
             })
+          )}
+          {restantes > 0 && (
+            <p className="px-3 py-2 text-xs text-ink-subtle border-t border-surface-border" data-clientes-restantes>
+              {termo ? `Mais ${restantes}. Continue digitando para achar.` : `Mais ${restantes} clientes. Digite o nome ou o CNPJ para achar.`}
+            </p>
           )}
         </div>
       )}

@@ -5,13 +5,15 @@
  *    serviço adicional com valor, orçamento ligado e medição com conta a receber: nenhum Decimal vai ao cliente,
  *    os valores chegam como número (3, 180, 540) e o verCusto continua decidindo o custo; outra empresa = 404;
  *  - a varredura: cada página do escritório (OS, orçamento, contrato, financeiro, estoque, compras e projetos)
- *    montada com dados que têm Decimal em todas as colunas que ela lê — nenhuma entrega Decimal ao cliente.
+ *    montada com dados que têm Decimal em todas as colunas que ela lê — nenhuma entrega Decimal ao cliente;
+ *  - Configurações: todo item do menu (Dados da empresa com multa e juros do boleto incluídos) — nenhum entrega Decimal.
  *   PG_TESTE_URL="postgresql://postgres@localhost:5433/frivo" npx vitest run tests/unit/decimal-paginas-pg --maxWorkers=1
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { SECOES_CONFIGURACOES } from "@/lib/navegacao/configuracoes";
 import { conferirFronteira, datasEmTexto, decimaisEm } from "./helpers/fronteira-cliente";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -256,8 +258,11 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
     ["documentacao-equipe/page"], ["documentacao-equipe/novo/page"],
     ["desempenho/page"], ["desempenho/colaborador/[id]/page", { id: "t1" }], ["desempenho/configuracao/page"], ["desempenho/fechamento/page"], ["desempenho/premiacoes/page"], ["desempenho/revisao/page"],
     ["configuracoes/page"],
-    ...["servicos", "produtos", "tabelas-preco", "kits-material", "orcamento", "dados-fiscais", "categorias-produto", "tipos-os", "tipos-equipamento",
-      "usuarios", "perfis", "cargos", "prazos", "numeracao", "categorias-financeiras", "centros-custo", "app-colaborador"].map((secao): [string, Record<string, string>, Record<string, string>] => ["configuracoes/page", {}, { secao }]),
+    // Todo item de Configurações, tirado do próprio menu (um item novo entra sozinho na varredura): foi um item fora
+    // da lista antiga (Dados da empresa, com a multa e os juros do boleto) que levou Decimal ao cliente
+    ...SECOES_CONFIGURACOES.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.filter((i) => !i.pagina)
+      .map((i): [string, Record<string, string>, Record<string, string>] => ["configuracoes/page", {}, { aba: s.id, secao: i.id }]))),
+    ["configuracoes/checklists-veiculo/page"],
   ];
 
   async function varrer(lista: typeof PAGINAS) {

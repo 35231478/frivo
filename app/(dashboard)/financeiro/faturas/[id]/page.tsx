@@ -10,6 +10,7 @@ import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { PageHeader } from "@/components/ui/page-header";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { pode } from "@/lib/permissoes";
+import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { ResumoRetencoes } from "@/components/medicao/medicao-retencoes";
 import { baseRetencoes, retencoesDaMedicao, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
 import { servicoNoMunicipio } from "@/lib/fiscal/iss-municipio";
@@ -22,7 +23,8 @@ import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
-import { conteudoDaFatura, linhaDoTempo, proximoPasso, rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, rotuloFatura, subtituloDaFatura } from "@/lib/faturamento/fatura-detalhe";
+import { motivoNaoEmitirNota, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
 import { temModulo } from "@/lib/modulos/servidor";
 import { aguardandoResposta } from "@/lib/nfse/nota";
@@ -47,7 +49,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     prisma.medicao.findFirst({
       where: { id, empresaId },
       include: {
-        cliente: { select: { id: true, ...SELECT_CLIENTE_DOCUMENTO } },
+        cliente: { select: { id: true, tipoFaturamento: true, ...SELECT_CLIENTE_DOCUMENTO } },
         contrato: { select: { id: true, numero: true, materiaisCampo: true } },
         itens: { orderBy: { ordem: "asc" }, include: {
           servico: { select: SELECT_RETENCOES_SERVICO },
@@ -118,7 +120,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     status: medicao.status, emiteNota, emiteBoleto,
     notaEmAndamento: medicao.notasFiscais.some((n) => aguardandoResposta(n.status)),
   });
-  const passos = linhaDoTempo({ ...medicao, notas: medicao.notasFiscais, contas: medicao.contasReceber });
+  // Ajustes (ponto 1): o cliente que não exige aprovação não tem envio nem aprovação; a situação é "Liberada"
+  const semAprovacao = faturaSemAprovacao({ ...medicao, tipoFaturamento: medicao.cliente.tipoFaturamento });
+  const passos = linhaDoTempo({ ...medicao, notas: medicao.notasFiscais, contas: medicao.contasReceber, semAprovacao });
   const conteudo = conteudoDaFatura({ contrato: medicao.contrato, contas: medicao.contasReceber, itens: medicao.itens, relatorios: medicao.relatorios });
 
   const obra = obras.get(medicao.id) ?? null;
@@ -131,7 +135,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     <div className="space-y-6 max-w-5xl mx-auto">
       <PageHeader
         title={rotuloFatura(medicao.numero)}
-        description={medicao.descricao ?? undefined}
+        description={subtituloDaFatura(medicao, conteudo)}
         dica={AJUDA}
         backHref={voltar}
       />
@@ -161,7 +165,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       )}
 
       {/* PR2: situação, linha do tempo e as ações, com o próximo passo em destaque (um botão só) */}
-      <FaturaSituacao status={medicao.status} total={Number(medicao.valorLiquido)} aReceber={Number(medicao.valorLiquido) - Number(medicao.valorRetencoes)} vencimento={medicao.dataVencimento}
+      <FaturaSituacao status={medicao.status} rotuloSituacao={rotuloStatusMedicao({ ...medicao, semAprovacao }, LABELS_STATUS_MEDICAO)} total={Number(medicao.valorLiquido)} aReceber={Number(medicao.valorLiquido) - Number(medicao.valorRetencoes)} vencimento={medicao.dataVencimento}
         cliente={{ id: medicao.cliente.id, nome: medicao.cliente.nome }} passos={passos}>
         <MedicaoAcoes
           medicaoId={medicao.id}
@@ -183,7 +187,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
       {/* NFS-e: emitida pelo PlugNotas a partir desta medição (uma nota por código de serviço) */}
       <div className="card-padded" id="nfse">
-        <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao} secundario />
+        <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao} secundario motivoTravado={motivoNaoEmitirNota(medicao)} />
       </div>
 
       {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção */}
