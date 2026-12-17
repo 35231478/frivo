@@ -202,3 +202,34 @@ describe("Nova receita ▾, igual ao do Conta Azul", () => {
     expect($('[data-menu-acoes] [data-item="receita-diversa"]')!.getAttribute("href")).toBe("/financeiro/contas-receber/nova");
   });
 });
+
+describe("o padrão das telas novas: um jeito só de campo, e as buscas acham", () => {
+  it("todo campo de uma linha tem a mesma altura (py-2.5) e toda lista nativa tem a seta da casa", async () => {
+    await form("receita");
+    const campos = [
+      ...$$("input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([data-campo-busca])"),
+      ...$$("[data-busca-select]"),
+    ].filter((el) => !el.className.includes("opacity-0") && /\bborder\b/.test(el.className)); // o campo com a borda (o do cliente fica dentro da caixa dele)
+    expect(campos.length).toBeGreaterThan(4);
+    for (const el of campos) expect(el.className, el.outerHTML.slice(0, 120)).toMatch(/\bpy-2\.5\b/);
+    const selects = $$("select");
+    expect(selects.length).toBeGreaterThanOrEqual(2);
+    for (const s of selects) expect(s.className, s.outerHTML.slice(0, 120)).toMatch(/\bselect-seta\b/);
+    // "Selecione…" vazio no cinza do placeholder, como o BuscaSelect
+    const forma = selects.find((s) => (s as HTMLSelectElement).value === "")!;
+    expect(forma.className).toMatch(/text-ink-subtle/);
+  });
+
+  it("a busca do seletor ignora acento: \"servico\" acha \"Serviços de campo\" no Centro de custo", async () => {
+    respostas["GET /api/cadastros/centros-custo"] = { status: 200, corpo: [{ id: "cc1", nome: "Serviços de campo", ativo: true }, { id: "cc2", nome: "Administrativo", ativo: true }] };
+    try {
+      await form("receita");
+      const centro = $("[data-campo-nome=\"centroCustoId\"] [data-busca-select]") ?? $$("[data-busca-select]").find((b) => /Opcional/.test(txt(b)))!;
+      await clicar(centro);
+      await digitar($("[data-campo-busca]"), "servico");
+      expect($$("[data-lista-busca] [role=option]").map(txt)).toEqual(["Serviços de campo"]);
+    } finally {
+      respostas["GET /api/cadastros/centros-custo"] = { status: 200, corpo: [] };
+    }
+  });
+});
