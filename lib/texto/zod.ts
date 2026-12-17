@@ -1,19 +1,19 @@
 /**
- * Pontes de Zod para a padronização de caixa (lib/texto/normalizar.ts). Ficam separadas para o
+ * Pontes de Zod para a limpeza da digitação (lib/texto/normalizar.ts). Ficam separadas para o
  * normalizador em si continuar sem dependência de framework (testável e reusável no cliente). Use
  * estes transformadores no FINAL dos campos de texto dos schemas do servidor — a validação de
- * tamanho roda antes, a padronização grava a forma final.
+ * tamanho roda antes, a limpeza grava a forma final.
  */
 import { z } from "zod";
 import { padronizarNome, padronizarEndereco, padronizarEmail, apararTextoLivre, apararLinha } from "./normalizar";
 
 const nulo = (v: unknown): v is null | undefined => v === null || v === undefined;
 
-/** Nome próprio (cliente, colaborador, fornecedor, contato, equipe). Preserva nulo. */
+/** Nome (cliente, colaborador, fornecedor, contato, equipe): só apara espaços, sem mudar maiúsculas e minúsculas. Preserva nulo. */
 export const caixaNome = <T extends string | null | undefined>(v: T): T =>
   (nulo(v) ? v : (padronizarNome(v) as T));
 
-/** Endereço e cidade: preserva siglas e o que foi digitado (só conserta texto todo em CAPS ou todo minúsculo). Preserva nulo. */
+/** Endereço e cidade: só apara espaços, sem mudar maiúsculas e minúsculas. Preserva nulo. */
 export const caixaEndereco = <T extends string | null | undefined>(v: T): T =>
   (nulo(v) ? v : (padronizarEndereco(v) as T));
 

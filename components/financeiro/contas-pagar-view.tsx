@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { situacaoPagar, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
+import { CARDS_EM_ABERTO, situacaoPagar, LABELS_STATUS_CONTA_PAGAR } from "@/lib/financeiro-status";
 import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
 import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta-pagar";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
@@ -388,7 +388,8 @@ function ContasPagarCorpo({
         filtros={maisFiltros}
       />
       </div>
-      <FaixaResumo itens={faixa} ativo={card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
+      {/* "Em aberto" (o link do Painel financeiro): a soma de Vencidos, Vencem hoje e A vencer, os três marcados */}
+      <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
 
       {/* Sem overflow-hidden: o menu "Ações em lote" abre para baixo, por cima das linhas */}
       <div className="card">
@@ -577,7 +578,7 @@ function ResumoLancamento({ c, categorias, onAbrir }: { c: ContaPagarView; categ
 /** A lista vazia com um card ligado diz qual */
 const VAZIO_CARD: Record<string, string> = {
   VENCIDO: "Nenhuma conta vencida", VENCE_HOJE: "Nenhuma conta vence hoje", A_VENCER: "Nenhuma conta a vencer",
-  PAGO: "Nenhuma conta paga", TOTAL: "Nenhuma conta a pagar",
+  PAGO: "Nenhuma conta paga", TOTAL: "Nenhuma conta a pagar", EM_ABERTO: "Nenhuma conta em aberto",
 };
 
 /** Uma linha do painel de totais com o rótulo e a cor do card correspondente */

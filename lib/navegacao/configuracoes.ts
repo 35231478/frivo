@@ -3,13 +3,13 @@ import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import {
   Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  Hash, UserPlus, Blocks, Rocket, DatabaseBackup, Percent, House, MessageCircle, Send, ClipboardCheck,
+  Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
 /**
- * Configurações: UMA página (/configuracoes) com 5 grupos (D12: empresa, pessoas, operação, comercial e
- * financeiro, clientes e comunicação), cada um com seus cartões, e a busca no topo. Clicar num cartão abre a tela COMPLETA daquele item numa gaveta lateral,
+ * Configurações: UMA página (/configuracoes) com 6 grupos na ordem de uso (D12 e 16/12: empresa, usuários e acesso,
+ * equipe de campo, operação, comercial e financeiro, clientes e comunicação), cada um com seus cartões, e a busca no topo. Clicar num cartão abre a tela COMPLETA daquele item numa gaveta lateral,
  * sem sair da página; a URL acompanha (?aba=…&secao=…) para o refresh e os links reabrirem a gaveta.
  * As rotas antigas de cada item (`href`) redirecionam para cá, e a permissão de cada item continua
  * vindo dessa rota (moduloDaRota) — mesma regra de antes.
@@ -38,8 +38,11 @@ export interface ItemConfig {
 /** Um bloco de cartões dentro do grupo. `titulo` vazio = sem título; `avancado` = fechado até "Mostrar avançado" */
 export interface SubgrupoConfig { titulo: string; itens: ItemConfig[]; avancado?: boolean }
 
-/** D12 (Edione, 07/12): cinco grupos, na ordem em que uma empresa nova configura */
-export type SecaoConfigId = "empresa" | "pessoas" | "operacao" | "comercial" | "clientes";
+/**
+ * D12 (Edione, 07/12) e 16/12: os grupos na ordem de uso. "pessoas" = Usuários e acesso (quem administra o sistema);
+ * "equipe" = Equipe de campo (colaboradores), com configuração separada
+ */
+export type SecaoConfigId = "empresa" | "pessoas" | "equipe" | "operacao" | "comercial" | "clientes";
 
 /** Um grupo da página de Configurações */
 export interface SecaoConfig {
@@ -55,24 +58,24 @@ export interface SecaoConfig {
 export const SECOES_CONFIGURACOES: SecaoConfig[] = [
   {
     id: "empresa", label: "Empresa", curto: "Empresa", icone: Building2,
-    descricao: "Dados da empresa, o que ela usa do Frivo e o expediente.",
+    descricao: "Dados da empresa, documentos, expediente e o que ela usa do Frivo.",
     subgrupos: [
       {
         titulo: "",
         itens: [
-          // Implantação: o passo a passo de quem está começando (sempre aqui; no painel, em destaque até 100%).
-          // Mesma permissão dos Módulos: quem configura a empresa
-          { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Rocket, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
           { id: "empresa", href: "/configuracoes", icone: Building2, label: "Dados da empresa", dica: "Razão social, CNPJ, endereço e logo", termos: ["CNPJ", "logo", "logomarca", "endereço", "dados bancários", "responsável técnico", "ART", "CNAE", "inscrição"] },
           // 16/12: saiu do menu Comercial (certidões e documentos com validade); só com o módulo ligado
           { id: "documentos-empresa", href: "/documentos-empresa", pagina: true, icone: FileBadge, label: "Documentos da empresa", dica: "Certidões e documentos da empresa com validade", termos: ["certidão", "CND", "alvará", "licitação", "vencimento"] },
+          { id: "horario-comercial", href: "/configuracoes/horario-comercial", icone: CalendarClock, label: "Horário comercial", dica: "Dias e horas de expediente, usados no prazo de atendimento dos contratos", termos: ["expediente", "feriado", "horário"] },
           // Loja de Módulos: a EMPRESA liga e desliga o que usa (acima do RBAC do usuário).
           // Mexer exige "Configurações › Gerenciar" — a mesma de quem cuida dos perfis de acesso.
           { id: "modulos", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Blocks, label: "Módulos", dica: "O que esta empresa usa do Frivo: ligar e desligar módulos", termos: ["ligar", "desligar", "estoque", "frota", "PMOC", "QR"] },
-          { id: "horario-comercial", href: "/configuracoes/horario-comercial", icone: CalendarClock, label: "Horário comercial", dica: "Dias e horas de expediente, usados no prazo de atendimento dos contratos", termos: ["expediente", "feriado", "horário"] },
           // Anotações 02/12: o que abre primeiro ao entrar (escritório e app de campo), lib/inicio. Mexe na empresa toda:
           // "Configurações › Gerenciar", como os Módulos
           { id: "tela-inicial", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: House, label: "Tela inicial", dica: "O que abre primeiro ao entrar: no escritório e no app de campo", termos: ["início", "abre primeiro"] },
+          // Implantação: o passo a passo de quem está começando (sempre aqui; no painel, em destaque até 100%).
+          // Mesma permissão dos Módulos: quem configura a empresa
+          { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: ListTodo, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
         ],
       },
       {
@@ -86,8 +89,10 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
     ],
   },
   {
-    id: "pessoas", label: "Pessoas e acesso", curto: "Pessoas e acesso", icone: UserCog,
-    descricao: "Quem entra no sistema, o que cada perfil pode e o app do colaborador.",
+    // 16/12 (Edione): usuário é quem administra e usa o sistema no escritório; a equipe de campo (colaborador) fica no grupo
+    // seguinte, com configuração separada. O id "pessoas" continua (links e favoritos antigos)
+    id: "pessoas", label: "Usuários e acesso", curto: "Usuários e acesso", icone: ShieldCheck,
+    descricao: "Quem entra no sistema e o que cada perfil de acesso pode fazer.",
     subgrupos: [
       {
         titulo: "",
@@ -96,9 +101,20 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // só visualiza e a gaveta abria em "Sem permissão" (auditoria 05/12, C1)
           { id: "usuarios", href: "/configuracoes/usuarios", modulo: "configuracoes", acao: "gerenciar", icone: UserCog, label: "Usuários", dica: "Pessoas com acesso ao sistema", termos: ["login", "senha", "acesso"] },
           { id: "perfis", href: "/configuracoes/perfis", icone: ShieldCheck, label: "Perfis de acesso", dica: "Permissões de cada perfil", termos: ["permissão", "permissões", "papel"] },
-          { id: "cargos", href: "/configuracoes/cargos", icone: IdCard, label: "Cargos", dica: "Cargo do funcionário (usado no Custo de Pessoal)", termos: ["função", "custo de pessoal"] },
+        ],
+      },
+    ],
+  },
+  {
+    id: "equipe", label: "Equipe de campo", curto: "Equipe de campo", icone: HardHat,
+    descricao: "Os colaboradores que atendem em campo: o app, os cargos, a admissão e os documentos.",
+    subgrupos: [
+      {
+        titulo: "",
+        itens: [
           // D12: o App do colaborador sai de Equipes e entra aqui (a rota antiga abre a gaveta); "Configurações › Gerenciar"
           { id: "app-colaborador", href: "/equipes/app-colaborador", modulo: "configuracoes", acao: "gerenciar", icone: Smartphone, label: "App do colaborador", dica: "O que o técnico vê e faz no app de campo, a localização e as conversas", termos: ["técnico", "marca d'água", "localização", "raio", "fotos", "primeiro acesso", "conversas", "setores", "notificações do app"] },
+          { id: "cargos", href: "/configuracoes/cargos", icone: IdCard, label: "Cargos", dica: "Cargo do funcionário (usado no Custo de Pessoal)", termos: ["função", "custo de pessoal"] },
           { id: "admissao", href: "/configuracoes/admissao", icone: UserPlus, label: "Admissão digital", dica: "Modelo de contrato, documentos pedidos e orientações do link", modulo: "admissao", acao: "gerenciar", termos: ["contratação", "documentos"] },
           { id: "modelos-documento", href: "/configuracoes/modelos-documento", icone: FileSignature, label: "Modelos de documento", dica: "Ficha de EPI, termo de responsabilidade, advertência e aditivo", modulo: "documentos", acao: "gerenciar", termos: ["EPI", "advertência", "aditivo"] },
         ],
@@ -107,14 +123,17 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
   },
   {
     id: "operacao", label: "Operação", curto: "Operação", icone: Cog,
-    descricao: "Como as ordens de serviço funcionam e o catálogo de serviços e produtos.",
+    descricao: "Como as ordens de serviço funcionam, o catálogo de serviços e produtos, equipamentos e frota.",
     subgrupos: [
       {
         titulo: "Ordens de serviço",
         itens: [
           { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Cada tipo de OS com seu prazo, o que exige e o que o app mostra", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
-          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais, ISS e orçamento aprovado", termos: ["ISS", "orçamento aprovado", "gerar OS", "cobrança", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório", "maiúsculas", "minúsculas", "digitação"] },
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades", termos: ["checklist", "questionário", "PMOC"] },
+          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais, ISS e orçamento aprovado", termos: ["ISS", "orçamento aprovado", "gerar OS", "cobrança", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório"] },
+          { id: "impressao-os", href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê", termos: ["relatório", "PDF", "higienização", "fotos"] },
+          // Leva 05/12 (R2): quando o relatório vai ao cliente (conferir antes ou automático) e o modelo da mensagem
+          { id: "envio-relatorio", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem"] },
           // OS igual ao Field (parte 12): as etiquetas da OS e as classificações da atividade, que nasciam só na OS
           { id: "marcadores", href: "/configuracoes/marcadores", icone: Bookmark, label: "Marcadores", dica: "As etiquetas que marcam a OS e filtram a lista", termos: ["etiqueta", "tag", "marcador"] },
           { id: "classificacoes", href: "/configuracoes/classificacoes", icone: Shapes, label: "Classificações da atividade", dica: "O que a atividade é para a empresa (Dados da atividade › Classificação)", termos: ["classificação", "atividade"] },
@@ -122,27 +141,29 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },
           // A34: quem trata cada tipo de ocorrência, escalonamento, avisos, lembretes e reincidência
           { id: "ocorrencias", href: "/configuracoes", modulo: "configuracoes", icone: AlertTriangle, label: "Pendências técnicas", dica: "Quem trata equipamento parado, em atenção, reclamação e impedimento, e os lembretes", termos: ["ocorrência", "parado", "atenção", "reclamação", "impedimento", "escalonamento", "reincidência", "lembrete", "comissão por indicação", "portal do cliente"] },
-          { id: "impressao-os", href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê", termos: ["relatório", "PDF", "higienização", "fotos"] },
-          // Leva 05/12 (R2): quando o relatório vai ao cliente (conferir antes ou automático) e o modelo da mensagem
-          { id: "envio-relatorio", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem"] },
           // Retorno programado (09/12): dias de aviso antes da próxima manutenção e o texto da mensagem ao cliente.
           // A rota antiga é do módulo Retorno programado: desligado, o cartão some
           { id: "retornos", href: "/configuracoes/retornos", modulo: "configuracoes", icone: CalendarClock, label: "Retorno programado", dica: "Quando a próxima manutenção avisa em Pendências e a mensagem ao cliente", termos: ["próxima manutenção", "retorno", "aviso", "preventiva", "mensagem"] },
-          // 16/12: saiu do menu Frota; a permissão continua a da Frota (moduloDaRota) e some com a Frota desligada
-          { id: "checklists-veiculo", href: "/configuracoes/checklists-veiculo", pagina: true, icone: ClipboardCheck, label: "Checklists de veículo", dica: "Modelos de checklist que os colaboradores preenchem no veículo", termos: ["frota", "veículo", "checklist veículo", "inspeção"] },
         ],
       },
       {
         titulo: "Catálogo",
         itens: [
+          { id: "servicos", href: "/configuracoes/servicos", icone: Wrench, label: "Serviços", dica: "Serviços prestados, usados em OS e orçamentos", termos: ["serviço", "preço", "ISS por serviço"] },
+          { id: "produtos", href: "/configuracoes/produtos", icone: Package, label: "Produtos", dica: "Peças e materiais usados nos serviços", termos: ["peça", "material"] },
+          { id: "tabelas-preco", href: "/configuracoes/tabelas-preco", icone: Tags, label: "Tabelas de preços", dica: "Preços por serviço/produto, vinculados a clientes", termos: ["preço", "desconto"] },
+          { id: "kits-material", href: "/configuracoes/kits-material", icone: Boxes, label: "Kits de material", dica: "Conjuntos de produtos com quantidade (ex.: kit de instalação), reutilizados nos materiais padrão dos serviços", termos: ["kit", "instalação"] },
+          { id: "categorias-produto", href: "/configuracoes/categorias-produto", icone: Tags, label: "Categorias de produto", dica: "Grupos de produtos para listas, filtros e contagens", termos: ["grupo de produto"] },
+        ],
+      },
+      {
+        titulo: "Equipamentos e frota",
+        itens: [
           { id: "tipos-equipamento", href: "/configuracoes/tipos-equipamento", icone: Thermometer, label: "Tipos de equipamento", dica: "Categorias de equipamento e formulários de cada tipo", termos: ["categoria", "formulário por tipo"] },
           // 16/12: saiu do menu Equipamentos (A24/A30); a mesma permissão de antes (Equipamentos › Editar)
           { id: "conferir-cadastro", href: "/equipamentos/conferir", pagina: true, modulo: "equipamentos", acao: "editar", icone: ClipboardCheck, label: "Conferir cadastro", dica: "O que o técnico alterou no cadastro em campo e modelos com tipos diferentes", termos: ["equipamento", "alterado em campo", "sugestão", "marca", "modelo"] },
-          { id: "servicos", href: "/configuracoes/servicos", icone: Wrench, label: "Serviços", dica: "Serviços prestados, usados em OS e orçamentos", termos: ["serviço", "preço", "ISS por serviço"] },
-          { id: "produtos", href: "/configuracoes/produtos", icone: Package, label: "Produtos", dica: "Peças e materiais usados nos serviços", termos: ["peça", "material"] },
-          { id: "categorias-produto", href: "/configuracoes/categorias-produto", icone: Tags, label: "Categorias de produto", dica: "Grupos de produtos para listas, filtros e contagens", termos: ["grupo de produto"] },
-          { id: "kits-material", href: "/configuracoes/kits-material", icone: Boxes, label: "Kits de material", dica: "Conjuntos de produtos com quantidade (ex.: kit de instalação), reutilizados nos materiais padrão dos serviços", termos: ["kit", "instalação"] },
-          { id: "tabelas-preco", href: "/configuracoes/tabelas-preco", icone: Tags, label: "Tabelas de preços", dica: "Preços por serviço/produto, vinculados a clientes", termos: ["preço", "desconto"] },
+          // 16/12: saiu do menu Frota; a permissão continua a da Frota (moduloDaRota) e some com a Frota desligada
+          { id: "checklists-veiculo", href: "/configuracoes/checklists-veiculo", pagina: true, icone: ClipboardCheck, label: "Checklists de veículo", dica: "Modelos de checklist que os colaboradores preenchem no veículo", termos: ["frota", "veículo", "checklist veículo", "inspeção"] },
         ],
       },
     ],
@@ -165,9 +186,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         itens: [
           { id: "categorias-financeiras", href: "/configuracoes/financeiro/categorias", icone: Tags, label: "Categorias financeiras", dica: "Planos de receita e de despesa, com grupos numerados", termos: ["plano de contas", "classificação", "categorias padrão"] },
           { id: "centros-custo", href: "/configuracoes/financeiro/centros-custo", icone: Target, label: "Centros de custo", dica: "Alocação das despesas (ex.: obra, frota)", termos: ["custo"] },
-          { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", acao: "fluxoCaixa", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado", termos: ["reembolso", "despesa", "limite"] },
-          { id: "dados-fiscais", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", dica: "Emitente de NFS-e: regime, município e certificado A1", termos: ["NFS-e", "nota fiscal", "certificado", "regime", "ISS por município"] },
           { id: "banco-inter", href: "/configuracoes/integracoes/inter", icone: Landmark, label: "Integrações bancárias", dica: "Os bancos que emitem boleto com Pix e dão baixa sozinhos.", termos: ["boleto", "Pix", "banco", "Inter", "certificado"] },
+          { id: "dados-fiscais", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", dica: "Emitente de NFS-e: regime, município e certificado A1", termos: ["NFS-e", "nota fiscal", "certificado", "regime", "ISS por município"] },
+          { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", acao: "fluxoCaixa", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado", termos: ["reembolso", "despesa", "limite"] },
         ],
       },
     ],
@@ -180,10 +201,10 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         titulo: "",
         itens: [
           { id: "portal", href: "/configuracoes/portal", icone: Headset, label: "Portal do cliente", dica: "Tipos de problema, aparência, mensagem e tolerância da preventiva", termos: ["aceite", "chamado", "cor", "boas-vindas", "preventiva"] },
-          { id: "qr-code", href: "/configuracoes/qr-code", icone: QrCode, label: "QR Code", dica: "Página pública aberta pelo QR dos equipamentos", termos: ["etiqueta", "página pública"] },
           { id: "email", href: "/configuracoes/email", icone: Mail, label: "E-mail transacional", dica: "Envio de e-mails automáticos (remetente e modelos)", termos: ["remetente", "lembretes de orçamento", "boleto", "modelos de e-mail"] },
           // Atendimento WhatsApp (Fase 1): só aparece com o módulo ligado (Módulos) — a rota é do módulo "whatsapp"
           { id: "whatsapp", href: "/configuracoes/whatsapp", modulo: "atendimento", acao: "gerenciar", icone: MessageCircle, label: "WhatsApp", dica: "O número de WhatsApp da empresa: conexão com a Meta e o webhook", termos: ["Meta", "webhook"] },
+          { id: "qr-code", href: "/configuracoes/qr-code", icone: QrCode, label: "QR Code", dica: "Página pública aberta pelo QR dos equipamentos", termos: ["etiqueta", "página pública"] },
         ],
       },
     ],

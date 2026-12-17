@@ -67,6 +67,12 @@ describe("endereço principal: o local \"Principal\" do cliente novo", () => {
       bairro: undefined, cidade: "Goiânia", estado: undefined, cep: undefined,
     });
   });
+  it("07/12 C6: o local principal recebe o nome do cliente (razão social ou nome da pessoa); vazio, \"Principal\"", () => {
+    expect(localDoEnderecoPrincipal({ ...ENDERECO, nome: "  Refrigeração Fictícia Ltda " })?.nome).toBe("Refrigeração Fictícia Ltda");
+    expect(localDoEnderecoPrincipal({ ...ENDERECO, nome: "Maria da Silva" })?.nome).toBe("Maria da Silva");
+    expect(localDoEnderecoPrincipal({ ...ENDERECO, nome: "   " })?.nome).toBe("Principal");
+    expect(localDoEnderecoPrincipal({ ...ENDERECO, nome: null })?.nome).toBe("Principal");
+  });
   it("sem endereço principal: nada", () => {
     expect(localDoEnderecoPrincipal({ numero: "10" })).toBeNull();
     expect(locaisDoClienteNovo({}, [{ logradouro: "Rua B", numero: "5", principal: true }]))
@@ -80,6 +86,7 @@ describe("endereço principal: o local \"Principal\" do cliente novo", () => {
   it("outros locais: o Principal vem do endereço e os informados entram como secundários", () => {
     const r = locaisDoClienteNovo(ENDERECO, [{ logradouro: "Rua dos Ipês", numero: "80", principal: true }]);
     expect(r.principal?.nome).toBe("Principal");
+    expect(locaisDoClienteNovo({ ...ENDERECO, nome: "Clínica Fictícia Ltda" }, []).principal?.nome).toBe("Clínica Fictícia Ltda");
     expect(r.locais).toEqual([{ logradouro: "Rua dos Ipês", numero: "80", principal: false }]);
   });
   it("mesmo lugar: rua + número, ou CEP + número (sem acento, caixa ou pontuação); número diferente não é", () => {

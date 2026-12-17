@@ -10,7 +10,7 @@ import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { categoriaSugerida, OPERACOES_PADRAO, type CategoriaPlano, type SecaoOperacao } from "@/lib/financeiro/plano-categorias";
 
 const SECOES: { id: SecaoOperacao; titulo: string; texto: string }[] = [
-  { id: "FRIVO", titulo: "Lançamentos automáticos", texto: "A conta que o Frivo cria sozinho já nasce com esta categoria." },
+  { id: "FRIVO", titulo: "Receitas automáticas", texto: "A conta a receber que o Frivo cria sozinho já nasce com esta categoria." },
   { id: "FRIVO_DESPESA", titulo: "Despesas automáticas", texto: "A conta a pagar que o Frivo cria sozinho já nasce com esta categoria." },
   { id: "FINANCEIRA", titulo: "Operações financeiras", texto: "A categoria de cada operação, quando ela for registrada no recebimento ou no pagamento." },
 ];

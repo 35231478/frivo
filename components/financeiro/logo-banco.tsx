@@ -1,27 +1,24 @@
 import { Landmark, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bancoDoCodigo } from "@/lib/financeiro/bancos";
-import { iniciaisDoBanco, marcaDoBanco, nomeCurtoBanco } from "@/lib/financeiro/bancos-marcas";
+import { iniciaisDoBanco, logoDaMarca, marcaDoBanco, nomeCurtoBanco } from "@/lib/financeiro/bancos-marcas";
 
 const TAMANHO = {
-  sm: { caixa: "w-9 h-6 rounded-md", icone: "w-3.5 h-3.5", fonte: 1 },
-  md: { caixa: "w-11 h-8 rounded-lg", icone: "w-4 h-4", fonte: 1.25 },
-  lg: { caixa: "w-14 h-10 rounded-lg", icone: "w-5 h-5", fonte: 1.6 },
+  sm: { caixa: "w-6 h-6", icone: "w-3.5 h-3.5", fonte: "text-[10px]" },
+  md: { caixa: "w-8 h-8", icone: "w-4 h-4", fonte: "text-xs" },
+  lg: { caixa: "w-10 h-10", icone: "w-5 h-5", fonte: "text-sm" },
 } as const;
 
 /**
- * A sigla vai no CSS (content: attr(data-sigla)), fora do texto da página: o nome do banco ao lado não vira "BBBanco
- * do Brasil" para quem copia a linha, busca na lista ou lê o texto da opção; o nome acessível é o aria-label do selo.
+ * As iniciais vão no CSS (content: attr(data-sigla)), fora do texto da página: o nome do banco ao lado não vira "DBanco
+ * Daycoval" para quem copia a linha, busca na lista ou lê o texto da opção; o nome acessível é o aria-label do logo.
  */
 const SIGLA = "before:content-[attr(data-sigla)]";
 
-/** A fonte da sigla pelo tamanho dela: "BB" grande, "sicredi" pequeno, sempre dentro do selo */
-const fonteDaSigla = (sigla: string) => (sigla.length <= 2 ? 11 : sigla.length === 3 ? 10 : sigla.length <= 5 ? 9 : 7.5);
-
 /**
- * O selo do banco de uma conta (lib/financeiro/bancos-marcas): a sigla na cor da marca para os bancos mais comuns, as
- * iniciais num selo neutro para os outros e a carteira para a conta sem banco (Caixinha, dinheiro). Tem o nome do
- * banco no title e no aria-label.
+ * O logo do banco de uma conta, sempre num círculo: o SVG oficial do banco (lib/financeiro/bancos-marcas, arquivos em
+ * public/bancos), as iniciais num círculo neutro para o banco sem logo e a carteira para a conta sem banco (Caixinha,
+ * dinheiro). O nome do banco fica no title e no aria-label.
  */
 export function LogoBanco({ codigoBanco, banco, semBanco = "Sem banco", tamanho = "sm", className }: {
   /** O código COMPE da conta (ContaBancaria.codigoBanco) */
@@ -35,29 +32,29 @@ export function LogoBanco({ codigoBanco, banco, semBanco = "Sem banco", tamanho 
 }) {
   const t = TAMANHO[tamanho];
   const nome = (bancoDoCodigo(codigoBanco)?.nome ?? banco ?? "").trim();
-  const base = cn("inline-flex items-center justify-center shrink-0 select-none font-bold leading-none", t.caixa, className);
+  const base = cn("inline-flex items-center justify-center shrink-0 select-none rounded-full overflow-hidden", t.caixa, className);
+  const neutro = "bg-surface-alt text-ink-muted border border-surface-border";
 
   if (!codigoBanco && !nome) {
     return (
-      <span role="img" aria-label={semBanco} title={semBanco} className={cn(base, "bg-surface-alt text-ink-muted border border-surface-border")} data-logo-banco="sem-banco">
+      <span role="img" aria-label={semBanco} title={semBanco} className={cn(base, neutro)} data-logo-banco="sem-banco">
         <Wallet className={t.icone} aria-hidden />
       </span>
     );
   }
   const marca = marcaDoBanco(codigoBanco, nome);
   if (marca) {
-    const rotulo = nomeCurtoBanco(codigoBanco, nome) || nome;
+    const rotulo = nomeCurtoBanco(marca.codigo, nome) || nome;
     return (
-      <span role="img" aria-label={rotulo} title={rotulo} className={cn(base, "tracking-tight")} data-logo-banco={codigoBanco || "nome"}
-        style={{ backgroundColor: marca.fundo, color: marca.texto, fontSize: `${fonteDaSigla(marca.sigla) * t.fonte}px` }}>
-        <span aria-hidden data-sigla={marca.sigla} className={SIGLA} />
+      <span role="img" aria-label={rotulo} title={rotulo} className={cn(base, "bg-white border border-surface-border")} data-logo-banco={marca.codigo}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático pequeno; o next/image não otimiza SVG */}
+        <img src={logoDaMarca(marca)} alt="" aria-hidden className="w-full h-full object-cover" draggable={false} />
       </span>
     );
   }
   const iniciais = iniciaisDoBanco(nome);
   return (
-    <span role="img" aria-label={nome} title={nome} className={cn(base, "bg-surface-alt text-ink-muted border border-surface-border")} data-logo-banco="neutro"
-      style={{ fontSize: `${fonteDaSigla(iniciais) * t.fonte}px` }}>
+    <span role="img" aria-label={nome} title={nome} className={cn(base, neutro, "font-semibold leading-none", t.fonte)} data-logo-banco="neutro">
       {iniciais ? <span aria-hidden data-sigla={iniciais} className={SIGLA} /> : <Landmark className={t.icone} aria-hidden />}
     </span>
   );

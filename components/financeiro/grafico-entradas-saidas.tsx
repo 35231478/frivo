@@ -1,29 +1,39 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { serieGrafico } from "@/lib/ui/tokens";
-import { moedaCurta, montarSerie, rotuloAcessivelMes, type MesFinanceiro } from "@/lib/financeiro/grafico-meses";
+import { hrefMesDoGrafico, moedaCurta, montarSerie, rotuloAcessivelMes, type MesFinanceiro } from "@/lib/financeiro/grafico-meses";
 import { Dica } from "@/components/ui/dica";
 
-const AJUDA = "Entradas: o que foi recebido no mês (baixas das contas a receber). Saídas: o que foi pago no mês. Resultado: entradas menos saídas. Toque ou passe o mouse num mês para ver os valores.";
+const AJUDA = "Entradas: o que foi recebido no mês (baixas das contas a receber). Saídas: o que foi pago no mês. Resultado: entradas menos saídas. Passe o mouse num mês para ver os valores; clique para abrir o fluxo de caixa do mês.";
+/** Sem a permissão do fluxo de caixa o mês não abre nada: a ajuda não promete o clique */
+const AJUDA_SEM_LINK = "Entradas: o que foi recebido no mês (baixas das contas a receber). Saídas: o que foi pago no mês. Resultado: entradas menos saídas. Passe o mouse num mês para ver os valores.";
 
 /**
  * Entradas × Saídas dos últimos meses — UM eixo, começando no zero, com os valores no eixo, o resultado
- * de cada mês escrito embaixo e o do período no cabeçalho. Cada mês é um alvo (mouse, toque ou teclado)
- * que mostra o detalhe; "Ver em tabela" dá os números exatos. Regras em lib/financeiro/grafico-meses.
+ * de cada mês escrito embaixo e o do período no cabeçalho. Passar o mouse (ou o foco) num mês mostra o detalhe;
+ * "Ver em tabela" dá os números exatos. Regras em lib/financeiro/grafico-meses.
+ * Varredura 16/12 (item 2.6): o mês era um botão que não levava a lugar nenhum. Com `abrirMes` (quem pode ver o fluxo
+ * de caixa), o mês e as barras dele são um link para o fluxo de caixa diário daquele mês; sem, o mês só mostra o
+ * detalhe ao passar o mouse e não é botão nem recebe foco.
  */
-export function GraficoEntradasSaidas({ meses }: { meses: MesFinanceiro[] }) {
+export function GraficoEntradasSaidas({ meses, abrirMes = false }: { meses: MesFinanceiro[]; abrirMes?: boolean }) {
   const { barras, marcas, topo, resultadoPeriodo } = montarSerie(meses);
   const [ativo, setAtivo] = useState<string | null>(null);
   const indiceSel = barras.findIndex((b) => b.ref === ativo);
   const sel = indiceSel >= 0 ? barras[indiceSel] : null;
+  const hrefDe = (ref: string) => (abrirMes ? hrefMesDoGrafico(ref) : null);
+  const mostrar = (ref: string) => ({
+    onMouseEnter: () => setAtivo(ref), onMouseLeave: () => setAtivo((a) => (a === ref ? null : a)),
+  });
 
   return (
     <div className="card-padded" data-grafico-financeiro>
       <div className="flex items-start justify-between gap-x-4 gap-y-2 mb-4 flex-wrap">
         <div className="min-w-0">
-          <h2 className="card-title flex items-center gap-1.5">Entradas × Saídas <Dica rotulo="Entradas × Saídas" texto={AJUDA} /></h2>
+          <h2 className="card-title flex items-center gap-1.5">Entradas × Saídas <Dica rotulo="Entradas × Saídas" texto={abrirMes ? AJUDA : AJUDA_SEM_LINK} /></h2>
           <p className="text-xs text-ink-muted mt-0.5">Últimos {barras.length} meses</p>
         </div>
         <div className="text-right">
@@ -53,13 +63,21 @@ export function GraficoEntradasSaidas({ meses }: { meses: MesFinanceiro[] }) {
             <div key={m} className={cn("absolute inset-x-0 border-t", m === 0 ? "border-surface-campo" : "border-surface-linha")} style={{ top: `${100 - (m / topo) * 100}%` }} />
           ))}
           <div className="absolute inset-0 flex" aria-hidden="true">
-            {barras.map((b) => (
-              <div key={b.ref} className="relative flex-1 flex items-end justify-center gap-0.5 px-1" data-mes={b.ref}>
-                <div className="w-full max-w-[22px] rounded-t" style={{ height: `${b.altEntradas}%`, background: serieGrafico.serie1 }} data-barra="entradas" />
-                <div className="w-full max-w-[22px] rounded-t" style={{ height: `${b.altSaidas}%`, background: serieGrafico.serie2 }} data-barra="saidas" />
-                {ativo === b.ref && <div className="absolute inset-y-0 inset-x-0.5 bg-acento/5 rounded pointer-events-none" />}
-              </div>
-            ))}
+            {barras.map((b) => {
+              const href = hrefDe(b.ref);
+              const coluna = "relative flex-1 flex items-end justify-center gap-0.5 px-1";
+              const conteudo = (
+                <>
+                  <div className="w-full max-w-[22px] rounded-t" style={{ height: `${b.altEntradas}%`, background: serieGrafico.serie1 }} data-barra="entradas" />
+                  <div className="w-full max-w-[22px] rounded-t" style={{ height: `${b.altSaidas}%`, background: serieGrafico.serie2 }} data-barra="saidas" />
+                  {ativo === b.ref && <div className="absolute inset-y-0 inset-x-0.5 bg-acento/5 rounded pointer-events-none" />}
+                </>
+              );
+              // As barras abrem o mesmo que o mês embaixo; fora da ordem do Tab (o link do mês é o alvo do teclado)
+              return href
+                ? <Link key={b.ref} href={href} tabIndex={-1} className={coluna} data-mes={b.ref} {...mostrar(b.ref)}>{conteudo}</Link>
+                : <div key={b.ref} className={coluna} data-mes={b.ref} {...mostrar(b.ref)}>{conteudo}</div>;
+            })}
           </div>
           {/* O detalhe do mês fica DENTRO do gráfico, no canto oposto ao mês: nunca sai do cartão nem cobre as barras dele */}
           {sel && (
@@ -78,28 +96,35 @@ export function GraficoEntradasSaidas({ meses }: { meses: MesFinanceiro[] }) {
         </div>
       </div>
 
-      {/* Meses: cada um é um alvo (mouse, toque e teclado) com o detalhe; embaixo, o resultado do mês */}
+      {/* Meses: o nome e, embaixo, o resultado do mês. Com link, o alvo do mouse e do teclado (o foco mostra o detalhe) */}
       <div className="flex gap-2">
         <div className="w-14 sm:w-16 shrink-0" />
         <div className="relative flex-1 min-w-0 flex">
-          {barras.map((b) => (
-            <button
-              key={b.ref} type="button" data-mes-alvo={b.ref}
-              onMouseEnter={() => setAtivo(b.ref)} onMouseLeave={() => setAtivo((a) => (a === b.ref ? null : a))}
-              onFocus={() => setAtivo(b.ref)} onBlur={() => setAtivo((a) => (a === b.ref ? null : a))}
-              // O toque emula o mouse (mouseenter antes do click): o clique sempre ABRE; fechar é sair, tocar fora ou outro mês
-              onClick={() => setAtivo(b.ref)}
-              aria-label={rotuloAcessivelMes(b, formatarMoeda)}
-              className="relative flex-1 min-w-0 pt-1.5 pb-1 text-center rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-acento"
-            >
-              <span className="block text-[11px] text-ink-muted">{b.rotulo}</span>
-              <span className={cn("block text-[10px] sm:text-[11px] font-medium tabular-nums whitespace-nowrap", b.resultado < 0 ? "text-atrasado-texto" : "text-ink")} data-resultado-mes>
-                {/* No celular o mês tem ~50 px: sem o "R$" o rótulo cabe sem encostar no vizinho */}
-                <span className="sm:hidden">{b.resultado > 0 ? "+" : ""}{moedaCurta(b.resultado, { prefixo: false })}</span>
-                <span className="hidden sm:inline">{b.resultado > 0 ? "+" : ""}{moedaCurta(b.resultado)}</span>
-              </span>
-            </button>
-          ))}
+          {barras.map((b) => {
+            const href = hrefDe(b.ref);
+            const corpo = (
+              <>
+                <span className="block text-[11px] text-ink-muted">{b.rotulo}</span>
+                <span className={cn("block text-[10px] sm:text-[11px] font-medium tabular-nums whitespace-nowrap", b.resultado < 0 ? "text-atrasado-texto" : "text-ink")} data-resultado-mes>
+                  {/* No celular o mês tem ~50 px: sem o "R$" o rótulo cabe sem encostar no vizinho */}
+                  <span className="sm:hidden">{b.resultado > 0 ? "+" : ""}{moedaCurta(b.resultado, { prefixo: false })}</span>
+                  <span className="hidden sm:inline">{b.resultado > 0 ? "+" : ""}{moedaCurta(b.resultado)}</span>
+                </span>
+              </>
+            );
+            const caixa = "relative flex-1 min-w-0 pt-1.5 pb-1 text-center rounded";
+            return href ? (
+              <Link
+                key={b.ref} href={href} data-mes-alvo={b.ref} {...mostrar(b.ref)}
+                onFocus={() => setAtivo(b.ref)} onBlur={() => setAtivo((a) => (a === b.ref ? null : a))}
+                aria-label={`${rotuloAcessivelMes(b, formatarMoeda)}. Abrir o fluxo de caixa do mês`}
+                className={cn(caixa, "hover:bg-surface-alt focus:outline-none focus-visible:ring-2 focus-visible:ring-acento")}
+              >{corpo}</Link>
+            ) : (
+              // Sem link: só o texto (o leitor de tela lê os números na tabela "Ver em tabela")
+              <div key={b.ref} data-mes-alvo={b.ref} {...mostrar(b.ref)} className={caixa}>{corpo}</div>
+            );
+          })}
         </div>
       </div>
 

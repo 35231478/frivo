@@ -1,36 +1,32 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, type LucideIcon } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 
 /**
- * Peças visuais do dashboard. Números e textos ficam sempre nas cores de texto (ink);
- * a cor de status aparece só no ícone, e sempre acompanhada de texto.
+ * Peças visuais do painel, no padrão do Conta Azul e do Field (anotação do Edione, 16/12: "tirar a cara de IA"):
+ * cartões brancos, título simples sem ícone, rótulo em caixa de frase, o número em destaque e uma linha de contexto.
+ * Números ficam sempre na cor do texto; a cor de status aparece só num ponto ao lado da linha de contexto, e só quando
+ * pede atenção (atencao, critico), sempre acompanhada de texto.
  */
 
 export type Tom = "neutro" | "info" | "ok" | "atencao" | "critico";
 
-const TOM_ICONE: Record<Tom, string> = {
-  neutro: "bg-surface-linha text-ink-muted",
-  info: "bg-acento-claro text-acento",
-  ok: "bg-ok-claro text-ok",
-  atencao: "bg-atencao-claro text-atencao",
-  critico: "bg-atrasado-claro text-atrasado",
+/** Só os tons que pedem atenção ganham cor (o ponto e o texto do contexto); o resto fica neutro */
+const TOM_CONTEXTO: Partial<Record<Tom, { ponto: string; texto: string }>> = {
+  atencao: { ponto: "bg-atencao", texto: "text-atencao-texto" },
+  critico: { ponto: "bg-atrasado", texto: "text-atrasado-texto" },
 };
 
-export function Bloco({ titulo, icone: Icone, href, link = "Ver tudo", children, className, id }: {
-  titulo: string; icone: LucideIcon; href?: string; link?: string; children: React.ReactNode; className?: string; id?: string;
+export function Bloco({ titulo, href, link = "Ver tudo", children, className, id }: {
+  titulo: string; href?: string; link?: string; children: React.ReactNode; className?: string; id?: string;
 }) {
   return (
     <section data-bloco={id} aria-labelledby={id ? `bloco-${id}` : undefined}
       className={cn("bg-white rounded-card border border-surface-border shadow-card p-5 flex flex-col min-w-0", className)}>
       <header className="flex items-center justify-between gap-3 mb-4">
-        <h2 id={id ? `bloco-${id}` : undefined} className="flex items-center gap-2 font-display text-sm font-semibold text-ink">
-          <Icone className="w-4 h-4 text-ink-muted" aria-hidden /> {titulo}
-        </h2>
+        <h2 id={id ? `bloco-${id}` : undefined} className="font-display text-[15px] font-semibold text-ink">{titulo}</h2>
         {href && (
-          <Link href={href} className="inline-flex items-center gap-1 rounded text-xs font-semibold text-acento hover:text-acento-hover shrink-0">
-            {link} <ArrowRight className="w-3.5 h-3.5" aria-hidden />
-          </Link>
+          <Link href={href} className="rounded text-sm font-medium text-acento hover:text-acento-hover hover:underline shrink-0">{link}</Link>
         )}
       </header>
       {children}
@@ -39,24 +35,27 @@ export function Bloco({ titulo, icone: Icone, href, link = "Ver tudo", children,
 }
 
 /** Indicador: rótulo, número grande e uma linha de contexto. */
-export function Kpi({ rotulo, valor, moeda, detalhe, href, tom = "neutro", icone: Icone }: {
-  rotulo: string; valor: number; moeda?: boolean; detalhe?: string; href?: string; tom?: Tom; icone: LucideIcon;
+export function Kpi({ rotulo, valor, moeda, detalhe, href, tom = "neutro" }: {
+  rotulo: string; valor: number; moeda?: boolean; detalhe?: string; href?: string; tom?: Tom;
 }) {
+  const contexto = TOM_CONTEXTO[tom];
   const corpo = (
-    <div className="flex items-start justify-between gap-2 h-full">
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted leading-tight">{rotulo}</p>
-        <p className={cn("font-display font-semibold text-ink tracking-tight tabular-nums mt-1.5 whitespace-nowrap", moeda ? "text-xl lg:text-2xl" : "text-2xl sm:text-3xl")}>
-          {moeda ? formatarMoeda(valor) : valor.toLocaleString("pt-BR")}
+    <>
+      <p className="text-[13px] text-ink-muted leading-tight truncate">{rotulo}</p>
+      <p className={cn("font-display font-semibold text-ink tracking-tight tabular-nums mt-2 whitespace-nowrap", moeda ? "text-xl lg:text-[22px]" : "text-2xl")}>
+        {moeda ? formatarMoeda(valor) : valor.toLocaleString("pt-BR")}
+      </p>
+      {detalhe && (
+        <p className={cn("text-xs mt-1 leading-snug flex items-center gap-1.5", contexto ? contexto.texto : "text-ink-muted")} data-kpi-tom={contexto ? tom : undefined}>
+          {contexto && <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", contexto.ponto)} aria-hidden />}
+          <span className="min-w-0">{detalhe}</span>
         </p>
-        {detalhe && <p className="text-xs text-ink-muted mt-0.5 leading-snug">{detalhe}</p>}
-      </div>
-      <span className={cn("p-2 rounded-lg shrink-0", TOM_ICONE[tom])}><Icone className="w-4 h-4" aria-hidden /></span>
-    </div>
+      )}
+    </>
   );
-  const cls = "block rounded-lg border border-surface-border bg-white p-3 min-w-0";
+  const cls = "block rounded-lg border border-surface-border bg-white px-4 py-3.5 min-w-0";
   return href
-    ? <Link href={href} className={cn(cls, "hover:border-acento/40 hover:bg-acento-claro/40 transition-colors")}>{corpo}</Link>
+    ? <Link href={href} className={cn(cls, "hover:border-acento/50 hover:shadow-card transition-[border-color,box-shadow]")}>{corpo}</Link>
     : <div className={cls}>{corpo}</div>;
 }
 
@@ -73,9 +72,9 @@ export function Vazio({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-ink-muted text-center py-6">{children}</p>;
 }
 
-export function BlocoComErro({ titulo, icone }: { titulo: string; icone: LucideIcon }) {
+export function BlocoComErro({ titulo }: { titulo: string }) {
   return (
-    <Bloco titulo={titulo} icone={icone}>
+    <Bloco titulo={titulo}>
       <p className="text-sm text-ink-muted flex items-center gap-2 py-4">
         <AlertTriangle className="w-4 h-4 text-atencao" aria-hidden /> Não foi possível carregar este bloco agora.
       </p>

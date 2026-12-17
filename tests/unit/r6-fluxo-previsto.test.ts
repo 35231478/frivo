@@ -34,6 +34,9 @@ describe("R6: saldo previsto (Painel financeiro)", () => {
   it("o painel usa a função e o mesmo 'em aberto'", () => {
     const srv = ler("lib/financeiro-server.ts");
     expect(srv).toMatch(/saldoPrevisto: saldoPrevisto\(\{ aReceber: contasAReceberMes, atrasado: 0, aFaturar: faturar\.valor, aPagar: totalAPagarMes \}\)/);
-    expect(srv).toMatch(/const naoPago: any\[\] = \[\.\.\.STATUS_PAGAR_EM_ABERTO\]/);
+    // Varredura 16/12: o painel conta o a pagar do mês pelo filtro da lista que o link abre (card EM_ABERTO), e esse
+    // filtro usa a mesma lista "em aberto" do fluxo de caixa
+    expect(srv).toMatch(/prisma\.contaPagar\.aggregate\(\{ where: naListaPagar\(f\.aPagarMes\)/);
+    expect(ler("lib/listas/filtros.ts")).toMatch(/const PAGAR_ABERTA: string\[\] = \[\.\.\.STATUS_PAGAR_EM_ABERTO\]/);
   });
 });

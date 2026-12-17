@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 /**
  * Portal do cliente: senha provisória segura NA TELA.
- *  - Escritório (Cliente › Portal): não há campo de senha; "Liberar acesso" gera a senha, que aparece UMA vez com
- *    Copiar e vai no convite (e-mail e WhatsApp) com o aviso da troca; reabriu, ela não aparece mais e há
- *    "Gerar nova senha provisória" (pede confirmação).
+ *  - Escritório (Cliente › Portal): não há campo de senha; "Enviar convite de acesso" libera e manda o convite por
+ *    e-mail (o contato cria a senha pelo link), sem mostrar senha. Se o e-mail não sai, a senha provisória aparece
+ *    UMA vez com Copiar e vai no WhatsApp com o aviso da troca. Com acesso, "Reenviar convite"; a senha provisória
+ *    fica em "Avançado" (pede confirmação). Anotação C8 do Edione (16/12).
  *  - Portal (1º acesso): a tela de troca valida, manda a senha recebida e a nova, segue para o portal; Sair.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,13 +63,26 @@ describe("escritório: liberar o acesso ao portal", () => {
     const campos = [...caixa.querySelectorAll("input")].filter((i) => i.type !== "checkbox");
     expect(campos.map((i) => i.type)).toEqual(["email"]);
     expect(texto()).not.toMatch(/Senha temporária|Nova senha \(opcional\)/);
-    expect(botao("Liberar acesso")).toBeTruthy();
+    expect(botao("Enviar convite de acesso")).toBeTruthy();
+    expect(botao("Liberar acesso")).toBeUndefined();
   });
 
-  it("'Liberar acesso': a senha gerada aparece UMA vez, com Copiar, e vai no convite com o aviso da troca", async () => {
-    respostas[`PUT ${URL_ACESSO}`] = { status: 200, corpo: { temAcesso: true, senhaProvisoria: "Abc23456defg", acessoConcedidoEm: "2026-11-27T12:00:00Z" } };
+  it("'Enviar convite de acesso' com o e-mail enviado: nenhuma senha aparece, só o aviso do convite", async () => {
+    respostas[`PUT ${URL_ACESSO}`] = { status: 200, corpo: { temAcesso: true, senhaProvisoria: "Abc23456defg", conviteEnviado: true, validadeConviteHoras: 72, acessoConcedidoEm: "2026-11-27T12:00:00Z" } };
     await montarAcesso(false);
-    await clicar(botao("Liberar acesso"));
+    await clicar(botao("Enviar convite de acesso"));
+    expect(pedidos[0].corpo).not.toHaveProperty("senha");
+    expect($("[data-senha-gerada]")).toBeNull();
+    expect(texto()).not.toContain("Senha provisória");
+    expect(texto()).toContain("Convite enviado para paula@clinica.test. O link de criar a senha vale 72 horas.");
+    expect(decodeURIComponent(($("[data-convite-whatsapp]") as HTMLAnchorElement).href)).not.toContain("Senha");
+  });
+
+  it("o e-mail do convite não saiu: a senha provisória aparece UMA vez, com Copiar, e vai no WhatsApp com o aviso da troca", async () => {
+    respostas[`PUT ${URL_ACESSO}`] = { status: 200, corpo: { temAcesso: true, senhaProvisoria: "Abc23456defg", conviteEnviado: false, conviteErro: "SMTP fora", acessoConcedidoEm: "2026-11-27T12:00:00Z" } };
+    await montarAcesso(false);
+    await clicar(botao("Enviar convite de acesso"));
+    expect(texto()).toContain("o convite por e-mail não saiu (SMTP fora)");
     expect(pedidos[0].corpo).not.toHaveProperty("senha");
     expect(pedidos[0].corpo.email).toBe("paula@clinica.test");
     expect(texto($("[data-senha-gerada]"))).toBe("Abc23456defg");
@@ -85,11 +99,15 @@ describe("escritório: liberar o acesso ao portal", () => {
     expect(wpp).toContain("wa.me/5562900000001");
   });
 
-  it("acesso que já existe: a senha NÃO aparece (não fica guardada); 'Gerar nova senha provisória' pede confirmação e mostra a nova uma vez", async () => {
+  it("acesso que já existe: a senha NÃO aparece; 'Reenviar convite' à vista; a senha provisória em 'Avançado' pede confirmação e aparece uma vez", async () => {
     await montarAcesso(true);
     expect($("[data-senha-gerada]")).toBeNull();
-    expect(texto($("[data-senha-nao-exibida]"))).toBe("Não fica guardada. Para enviar uma senha ao contato, gere uma nova.");
+    expect(texto()).not.toContain("Senha provisória");
+    expect(botao("Reenviar convite")).toBeTruthy();
     expect(decodeURIComponent(($("[data-convite-whatsapp]") as HTMLAnchorElement).href)).not.toContain("Senha");
+    // a senha provisória fica em "Avançado"
+    expect($("[data-gerar-senha]")).toBeNull();
+    await clicar($("[data-acesso-avancado]"));
     avisos.confirma = false;
     await clicar($("[data-gerar-senha]"));
     expect(pedidos).toEqual([]); // cancelou: nada muda

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
+import Link from "next/link";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { neutro, serieGrafico } from "@/lib/ui/tokens";
 import { moedaCurta } from "@/lib/financeiro/grafico-meses";
-import { escalaComSinal } from "@/lib/financeiro/fluxo-diario";
+import { escalaComSinal, hrefFluxoDiario } from "@/lib/financeiro/fluxo-diario";
 import { rotuloMesCurto, type MesFluxo, type VerMensal } from "@/lib/financeiro/fluxo-mensal";
 
 const ENTRADA = serieGrafico.serie1;
@@ -31,8 +32,10 @@ const LINHAS: { lado: Lado; rotulo: string; tracejada: boolean }[] = [
  * O gráfico do fluxo mensal (Parte 4.2): os doze meses, com as barras de recebimentos e pagamentos (previsto vazado,
  * realizado cheio) e as linhas do saldo previsto (tracejada) e realizado, no mesmo eixo. "Previsto" ou "Realizado"
  * no seletor mostra só aquele lado. Passar o mouse num mês mostra os números; a tabela embaixo é a versão em texto.
+ * Varredura 16/12 (item 2.6): cada mês era um botão que não levava a lugar nenhum; agora abre o fluxo diário daquele
+ * mês, com o mesmo filtro de conta (e lá cada dia abre o extrato).
  */
-export function GraficoFluxoMensal({ meses, ver }: { meses: MesFluxo[]; ver: VerMensal }) {
+export function GraficoFluxoMensal({ meses, ver, contasParam }: { meses: MesFluxo[]; ver: VerMensal; contasParam?: string | null }) {
   const lados: Lado[] = ver === "ambos" ? ["previsto", "realizado"] : [ver];
   const barras = BARRAS.filter((b) => lados.includes(b.lado));
   const linhas = LINHAS.filter((l) => lados.includes(l.lado));
@@ -75,10 +78,10 @@ export function GraficoFluxoMensal({ meses, ver }: { meses: MesFluxo[]; ver: Ver
               ))}
               <div className="absolute inset-0 flex">
                 {meses.map((m, i) => (
-                  <button
-                    key={m.mes} type="button" className="relative flex-1 h-full focus:outline-none focus-visible:bg-acento/10"
-                    onMouseEnter={() => setAtivo(i)} onFocus={() => setAtivo(i)} onClick={() => setAtivo(ativo === i ? null : i)}
-                    aria-label={rotulo(m)} data-mes-grafico={m.mes}
+                  <Link
+                    key={m.mes} href={hrefFluxoDiario(m.mes, contasParam)} className="relative flex-1 h-full focus:outline-none focus-visible:bg-acento/10"
+                    onMouseEnter={() => setAtivo(i)} onFocus={() => setAtivo(i)}
+                    aria-label={`${rotulo(m)}. Abrir o fluxo diário do mês`} data-mes-grafico={m.mes}
                   >
                     {ativo === i && <span className="absolute inset-y-0 inset-x-0.5 bg-acento/5 rounded pointer-events-none" />}
                     <span className="absolute inset-x-[12%] flex items-end gap-[2px]" style={{ bottom: `${100 - zero}%`, top: 0 }}>
@@ -87,7 +90,7 @@ export function GraficoFluxoMensal({ meses, ver }: { meses: MesFluxo[]; ver: Ver
                           style={{ height: `${(Math.max(0, m[b.campo][b.lado]) / faixa) * 100 * (100 / Math.max(zero, 1))}%`, ...b.amostra }} data-barra={b.id} />
                       ))}
                     </span>
-                  </button>
+                  </Link>
                 ))}
               </div>
               <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible" viewBox={`0 0 ${meses.length} 100`} preserveAspectRatio="none" aria-hidden="true">

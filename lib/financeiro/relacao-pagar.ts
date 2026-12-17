@@ -15,6 +15,8 @@ type SP = Record<string, string | undefined>;
 /** Os cards da faixa (lib/listas/filtros: CARDS_PERIODO_PAGAR), como a tela escreve */
 const ROTULO_CARD_PAGAR: Record<string, string> = {
   VENCIDO: "Vencidos", VENCE_HOJE: "Vencem hoje", A_VENCER: "A vencer", PAGO: "Pagos", TOTAL: "Total do período",
+  // O link do "A pagar este mês" do Painel financeiro: Vencidos, Vencem hoje e A vencer juntos
+  EM_ABERTO: "Em aberto",
 };
 const SIM_NAO: Record<string, string> = { SIM: "Sim", NAO: "Não" };
 

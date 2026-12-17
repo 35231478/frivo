@@ -26,8 +26,11 @@ export interface ItemFaixa {
  */
 export function FaixaResumo({ itens, ativo, onEscolher, unidade }: {
   itens: ItemFaixa[];
-  /** O id da parte marcada (o filtro ligado); "" ou um id que não está nos itens = nenhuma */
-  ativo: string;
+  /**
+   * O id da parte marcada (o filtro ligado); "" ou um id que não está nos itens = nenhuma. Uma lista marca várias: o
+   * filtro que soma partes (o "Em aberto" que o Painel financeiro abre marca Vencidos, Vencem hoje e A vencer)
+   */
+  ativo: string | readonly string[];
   onEscolher: (id: string) => void;
   /** ["conta", "contas"] para a quantidade embaixo do valor */
   unidade: [string, string];
@@ -37,7 +40,7 @@ export function FaixaResumo({ itens, ativo, onEscolher, unidade }: {
     <div className="overflow-x-auto rounded-card border border-surface-border bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden print:overflow-visible" data-faixa-resumo>
       <div className="flex min-w-max md:min-w-0 print:min-w-0 divide-x divide-surface-border" data-cards>
         {itens.map((c) => {
-          const marcado = ativo === c.id;
+          const marcado = typeof ativo === "string" ? ativo === c.id : ativo.includes(c.id);
           return (
             <div key={c.id} className="relative flex-none w-40 md:w-auto md:flex-1 print:w-auto print:flex-1 min-w-0" data-card-caixa={c.id}>
               <button

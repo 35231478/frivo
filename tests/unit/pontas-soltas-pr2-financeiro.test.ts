@@ -46,7 +46,9 @@ describe("F3: status da conta a receber pelo vencimento", () => {
 describe("F8: 'Contas a pagar vencidas' do painel = card 'Vencidos' da lista", () => {
   it("a mesma condição (condCardPeriodoPagar) e o mesmo campo (saldo restante)", () => {
     const src = ler("lib/financeiro-server.ts");
-    expect(src).toMatch(/AND: \[condCardPeriodoPagar\("VENCIDO", agora\) \?\? \{\}\]/);
+    // Varredura 16/12: o painel conta pelo where da lista que o link abre (card Vencidos, todo o período)
+    expect(src).toMatch(/contaPagar\.aggregate\(\{ where: naListaPagar\(f\.vencidoPagar\), _sum: \{ saldoRestante: true \}/);
+    expect(ler("lib/financeiro/painel-links.ts")).toContain('vencidoPagar: { card: "VENCIDO", periodo: "todos" }');
     expect(src).not.toMatch(/contaPagar\.aggregate\(\{ where: \{ empresaId, status: "VENCIDO" \}/);
   });
 });
@@ -66,7 +68,9 @@ describe("N4: painel financeiro sem a permissão de contas a receber", () => {
   it("os três cards de contas a receber passam pela permissão da página de destino; sem href, o card não é link", () => {
     const painel = ler("app/(dashboard)/financeiro/page.tsx");
     expect(painel).toMatch(/pode\(session!\.user!\.permissoes, "financeiro", "contasReceber", session!\.user!\.role\)/);
-    expect(painel.match(/href: seReceber\("\/financeiro\/contas-receber/g)).toHaveLength(3);
+    // Varredura 16/12: os endereços vêm de lib/financeiro/painel-links (linksPainel), ainda pela permissão
+    expect(painel.match(/href: seReceber\(links\.(aReceberMes|recebidoMes|vencidoReceber)\)/g)).toHaveLength(3);
+    expect(painel).not.toMatch(/href: links\.(aReceberMes|recebidoMes|vencidoReceber)/);
     expect(painel).not.toMatch(/href: "\/financeiro\/contas-receber/);
     // a página de destino exige a mesma ação
     expect(ler("app/(dashboard)/financeiro/contas-receber/page.tsx")).toMatch(/"financeiro", "contasReceber"/);

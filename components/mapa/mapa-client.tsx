@@ -189,7 +189,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
             {podeConfigurar && (
               <>
                 <p className="text-ink-muted mt-0.5" data-aviso-lgpd-mapa>Localização é dado pessoal: ligue só com o consentimento dos técnicos.</p>
-                <Link href="/equipes/app-colaborador" className="inline-block mt-2 font-semibold text-acento-hover hover:underline" data-ir-app-colaborador>Abrir Configurações › Pessoas e acesso › App do colaborador</Link>
+                <Link href="/equipes/app-colaborador" className="inline-block mt-2 font-semibold text-acento-hover hover:underline" data-ir-app-colaborador>Abrir Configurações › Equipe de campo › App do colaborador</Link>
               </>
             )}
           </div>

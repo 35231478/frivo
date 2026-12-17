@@ -8,7 +8,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { configConversaOs } from "@/lib/chat/conversa-os-servidor";
 
 /**
- * Configurações › Pessoas e acesso › App do colaborador (D12: saiu de Equipes). As permissões e autorizações do
+ * Configurações › Equipe de campo › App do colaborador (D12: saiu de Equipes). As permissões e autorizações do
  * app do técnico, por empresa. A página de Configurações já conferiu "Configurações › Gerenciar" antes de montar.
  */
 export async function TelaAppColaborador() {

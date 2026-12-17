@@ -277,20 +277,22 @@ describe("6. gráfico do financeiro: legível no desktop e no celular", () => {
     expect(grafico).toContain("serieGrafico.serie1");
   });
 
-  it("tocar (ou passar o mouse) num mês mostra o detalhe exato; o toque não fecha o que o mouse abriu", async () => {
+  // Varredura 16/12 (item 2.6): o mês deixou de ser um botão que só abria o detalhe; com o fluxo de caixa liberado, é o
+  // link para o fluxo do mês, e o detalhe abre ao passar o mouse ou com o foco do teclado
+  it("passar o mouse (ou o foco) num mês mostra o detalhe exato", async () => {
     const { GraficoEntradasSaidas } = await import("@/components/financeiro/grafico-entradas-saidas");
-    await montar(createElement(GraficoEntradasSaidas, { meses: MESES }));
+    await montar(createElement(GraficoEntradasSaidas, { meses: MESES, abrirMes: true }));
     const ago = $('[data-mes-alvo="2026-08"]')!;
-    await act(async () => { ago.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); ago.click(); });
+    await act(async () => { ago.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
     const det = $('[data-detalhe-mes="2026-08"]')!;
     // cada linha do detalhe: rótulo e valor (o rótulo das séries leva o quadradinho da cor ao lado)
     const linhasDet = [...det.querySelectorAll("p")].map((p) => [...p.children].map(txt).filter(Boolean).join(" | ") || txt(p));
     expect(linhasDet).toEqual(["Agosto de 2026", "Entradas | R$ 18.740,00", "Saídas | R$ 29.950,30", "Resultado | -R$ 11.210,30"]);
     // o mês da direita abre o detalhe à esquerda (e vice-versa): nunca sai do cartão
     expect(det.className).toContain("left-0");
-    await act(async () => { $('[data-mes-alvo="2026-06"]')!.click(); });
+    await act(async () => { $('[data-mes-alvo="2026-06"]')!.focus(); });
     expect($('[data-detalhe-mes="2026-06"]')!.className).toContain("right-0");
-    expect(ago.getAttribute("aria-label")!.replace(/ /g, " ")).toBe("Agosto de 2026: entradas R$ 18.740,00, saídas R$ 29.950,30, resultado -R$ 11.210,30");
+    expect(ago.getAttribute("aria-label")!.replace(/ /g, " ")).toBe("Agosto de 2026: entradas R$ 18.740,00, saídas R$ 29.950,30, resultado -R$ 11.210,30. Abrir o fluxo de caixa do mês");
   });
 
   it("\"Ver em tabela\" traz os números exatos", async () => {

@@ -40,6 +40,8 @@ export async function GET(req: NextRequest) {
     const existe = await prisma.medicao.count({ where: { id: medicaoId!, empresaId } });
     if (!existe) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
   }
+  // Medição cancelada: a emissão recusa ("A medição … está cancelada."); a tela nem oferece o "Emitir NFS-e"
+  const medicaoCancelada = !!medicaoId && (await prisma.medicao.count({ where: { id: medicaoId, empresaId, status: "CANCELADA" } })) > 0;
   // Loja de Módulos: com a NFS-e desligada, a lista (histórico) continua e o "Emitir NFS-e" some — a emissão
   // automática da tela (?nfse=emitir, depois do Faturar) também não abre
   const podeEmitir = pode(user.permissoes as Permissoes, "financeiro", "fiscal", user.role) && (await temModulo(empresaId, "fiscal"));
@@ -48,7 +50,7 @@ export async function GET(req: NextRequest) {
     // Quem cuida do fiscal viu o resultado das notas: sai do sino
     if (podeEmitir) await marcarAvisosVistos(empresaId, notas.map((n) => n.id));
     const previa = sp.get("previa") === "1" && medicaoId ? await previaEmissao(empresaId, medicaoId) : null;
-    return NextResponse.json({ medicaoId, podeEmitir, notas, previa });
+    return NextResponse.json({ medicaoId, podeEmitir, medicaoCancelada, notas, previa });
   } catch (e) { return erro(e); }
 }
 

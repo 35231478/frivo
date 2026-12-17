@@ -273,7 +273,7 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     expect(erroGravado(r, 11)).toMatch(/estado: “XX” não é uma UF/);
 
     const a = await prisma.tecnico.findFirst({ where: { empresaId: "e1", cpf: fmtCpf(CPF_A) } });
-    expect(a).toMatchObject({ nome: "Rafael Teixeira", telefone: "(31) 98888-0101", email: "rafael@exemplo.com", tipo: "TECNICO_CAMPO", tipoEquipe: "CAMPO", cargoId: "cg-tec", cidade: "Belo Horizonte", estado: "MG", ativo: true });
+    expect(a).toMatchObject({ nome: "rafael teixeira", telefone: "(31) 98888-0101", email: "rafael@exemplo.com", tipo: "TECNICO_CAMPO", tipoEquipe: "CAMPO", cargoId: "cg-tec", cidade: "belo horizonte", estado: "MG", ativo: true });
     expect(a.salario).toBeNull();
     expect(await prisma.tecnico.findFirst({ where: { cpf: fmtCpf(CPF_B) } })).toMatchObject({ tipo: "ADMINISTRATIVO", tipoEquipe: "ADMINISTRATIVO" });
     // O antigo: atualizado pelos dígitos; telefone, CPF e salário intocados

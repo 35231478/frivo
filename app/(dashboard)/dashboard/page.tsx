@@ -19,17 +19,9 @@ import {
   BlocoObras, BlocoPmoc, BlocoPrazos, BlocoSolicitacoes,
 } from "@/components/dashboard/blocos";
 import { prisma } from "@/lib/prisma";
-import {
-  Building2, CalendarDays, ClipboardList, FileBadge, FileSignature, HardHat, Headset, LayoutDashboard, Thermometer, Timer, Truck, Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { LayoutDashboard } from "lucide-react";
 
 export const metadata: Metadata = { title: "Painel" };
-
-const ICONES: Record<BlocoId, LucideIcon> = {
-  operacional: ClipboardList, "os-do-dia": HardHat, solicitacoes: Headset, agenda: CalendarDays,
-  comercial: FileSignature, financeiro: Wallet, equipamentos: Thermometer, pmoc: FileBadge, frota: Truck, prazos: Timer, obras: Building2,
-};
 
 function renderizar<K extends BlocoId>(id: K, d: DadosBloco[K], temQr: boolean) {
   switch (id) {
@@ -105,7 +97,7 @@ export default async function DashboardPage() {
             const d = dados[b.id];
             return (
               <div key={b.id} className={cn("min-w-0", b.largo && "lg:col-span-2")}>
-                {!d || "erro" in d ? <BlocoComErro titulo={b.titulo} icone={ICONES[b.id]} /> : renderizar(b.id, d as never, temQr)}
+                {!d || "erro" in d ? <BlocoComErro titulo={b.titulo} /> : renderizar(b.id, d as never, temQr)}
               </div>
             );
           })}

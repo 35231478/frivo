@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, Settings, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
@@ -26,7 +26,7 @@ interface Props {
 }
 
 /**
- * Página de Configurações (D12): cinco grupos — no computador numa coluna à esquerda, no celular numa lista — e a
+ * Página de Configurações (D12; 16/12 na ordem de uso e sem ícones coloridos): seis grupos — no computador numa coluna à esquerda, no celular numa lista — e a
  * busca no topo, que acha o cartão pelo rótulo de qualquer opção de dentro dele. Clicar num cartão abre a tela
  * COMPLETA do item numa gaveta lateral. A URL acompanha (?aba=…&secao=…): refresh e links reabrem a mesma gaveta.
  */
@@ -92,13 +92,13 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
         abrir(i.id);
       }}
       className={cn(
-        "group flex items-center gap-3 rounded-card border bg-white p-3.5 sm:p-4 shadow-card hover:border-primary-300 hover:shadow-card-hover transition-all min-w-0 text-left",
+        "group flex items-center gap-3.5 rounded-lg border bg-white px-4 py-3.5 hover:border-acento/50 hover:shadow-card transition-[border-color,box-shadow] min-w-0 text-left",
         alvo === i.id ? "border-primary-400" : "border-surface-border",
       )}
     >
-      <span className="p-2 rounded-lg bg-primary-50 text-primary-600 shrink-0"><i.icone className="w-5 h-5" /></span>
+      <i.icone className="w-5 h-5 text-ink-muted shrink-0 group-hover:text-acento" aria-hidden />
       <span className="min-w-0 flex-1">
-        {grupo && <span className="block text-[11px] font-semibold uppercase tracking-wider text-ink-subtle" data-grupo-do-achado>{grupo}</span>}
+        {grupo && <span className="block text-xs text-ink-subtle" data-grupo-do-achado>{grupo}</span>}
         <span className="block text-sm font-semibold text-ink group-hover:text-primary-700">{i.label}</span>
         <span className="block text-xs text-ink-muted leading-snug">{i.dica}</span>
       </span>
@@ -108,13 +108,7 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
 
   return (
     <div className="space-y-5 max-w-6xl" data-pagina-configuracoes>
-      <div className="flex items-center gap-3">
-        <div className="p-2 bg-surface-alt rounded-lg"><Settings className="w-5 h-5 text-ink-muted" /></div>
-        <div>
-          <h1 className="page-title">Configurações</h1>
-          <p className="page-subtitle">Parâmetros do sistema, organizados por assunto</p>
-        </div>
-      </div>
+      <h1 className="page-title">Configurações</h1>
 
       {secaoNegada && (
         <div role="alert" className="rounded-card border border-atencao/30 bg-atencao-claro px-4 py-3 text-sm text-atencao-texto flex flex-wrap items-center gap-x-3 gap-y-1" data-secao-negada>
@@ -206,12 +200,9 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
                 className="lg:hidden inline-flex items-center gap-1 text-sm font-semibold text-primary-600 hover:text-primary-700">
                 <ChevronLeft className="w-4 h-4" aria-hidden /> Todos os grupos
               </button>
-              <div className="flex items-start gap-3">
-                <div className="p-2.5 rounded-card bg-acento-claro text-acento shrink-0"><abaAtual.icone className="w-5 h-5" /></div>
-                <div className="min-w-0">
-                  <h2 className="text-lg font-semibold text-ink">{abaAtual.label}</h2>
-                  <p className="text-sm text-ink-muted">{abaAtual.descricao}</p>
-                </div>
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold text-ink">{abaAtual.label}</h2>
+                <p className="text-sm text-ink-muted">{abaAtual.descricao}</p>
               </div>
 
               {abaAtual.subgrupos.map((g) => {
@@ -226,7 +217,7 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
                         {aberto ? "Esconder avançado" : `Mostrar avançado (${g.itens.length})`}
                       </button>
                     ) : g.titulo ? (
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted" data-subgrupo>{g.titulo}</h3>
+                      <h3 className="text-sm font-semibold text-ink-muted" data-subgrupo>{g.titulo}</h3>
                     ) : null}
                     {aberto && <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">{g.itens.map((i) => cartao(i))}</div>}
                   </div>
