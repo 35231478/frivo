@@ -34,8 +34,6 @@ const configuracaoSchema = z.object({
   clienteArtObrigatorio: z.boolean().optional(),
   clienteExigirUnidade: z.boolean().optional(),
   clienteExigirDocumento: z.boolean().optional(),
-  // 08/12: corrigir maiúsculas e minúsculas ao digitar (nome, cidade, endereço) — ligada de fábrica
-  corrigirDigitacao: z.boolean().optional(),
   osExigirFoto: z.boolean().optional(),
   osPermitirSemContrato: z.boolean().optional(),
   // A19: o "Em andamento" ao vivo nas telas do escritório
@@ -187,11 +185,14 @@ const configuracaoSchema = z.object({
 }).strict();
 
 /**
- * "Exigir assinatura do cliente na OS" saiu da tela (não fazia nada: o aceite do cliente cobre). A
- * coluna continua no banco, então o campo é tirado do que sai — e do que chega, porque uma tela
- * aberta antes da atualização ainda manda a configuração inteira de volta, com ele dentro.
+ * "Exigir assinatura do cliente na OS" saiu da tela (não fazia nada: o aceite do cliente cobre), e
+ * "Corrigir maiúsculas e minúsculas ao digitar" também (anotação 07/12: o texto fica como foi digitado).
+ * As colunas continuam no banco, então os campos são tirados do que sai — e do que chega, porque uma
+ * tela aberta antes da atualização ainda manda a configuração inteira de volta, com eles dentro.
  */
-const semCampoMorto = <T extends { osExigirAssinatura?: unknown }>({ osExigirAssinatura: _semUso, ...resto }: T) => resto;
+const semCampoMorto = <T extends { osExigirAssinatura?: unknown; corrigirDigitacao?: unknown }>(
+  { osExigirAssinatura: _semUso, corrigirDigitacao: _semCorrecao, ...resto }: T,
+) => resto;
 
 export async function GET() {
   const session = await auth();
