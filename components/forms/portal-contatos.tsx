@@ -2,9 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { cn, formatarData } from "@/lib/utils";
-import { PortalAcessoContato } from "@/components/forms/portal-acesso-contato";
+import { PortalAcessoContato, type AcessoChange } from "@/components/forms/portal-acesso-contato";
 import { AtalhoCadastrarContatos } from "@/components/forms/atalho-contatos";
-import { Loader2, UserCircle, Mail, Headset } from "lucide-react";
+import { Loader2, UserCircle, Mail, Headset, MapPin } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { textoDoPapel } from "@/lib/portal/limite-acessos";
+import type { PapelPortal } from "@/lib/portal/escopo-local";
+
+/** A aba Portal (#607, PR 3): o limite do cliente e os locais ativos dele */
+interface Acessos {
+  limite: number; limiteDaFicha: number | null; limitePadrao: number; usados: number; valendo: boolean;
+  locais: { id: string; nome: string }[];
+}
 
 interface Contato {
   id: string;
@@ -18,6 +28,9 @@ interface Contato {
   trocarSenha?: boolean;
   /** A última entrada no portal (PC-23: o escritório vê quem usa o acesso) */
   ultimoAcesso?: string | null;
+  /** Acessos por local (#607): vazio = todos os locais, como sempre foi */
+  papelPortal?: PapelPortal | null;
+  locaisPortal?: { unidadeId: string; padrao: boolean }[];
 }
 
 /**
@@ -32,19 +45,32 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
   onAcessoLiberado?: () => void;
 }) {
   const [contatos, setContatos] = useState<Contato[] | null>(null);
+  const [acessos, setAcessos] = useState<Acessos | null>(null);
+  // Recarregar: `contatos` quando o papel mudou (o deste contato e o do Administrador anterior); `limite` a cada acesso
+  const [recarga, setRecarga] = useState({ contatos: 0, limite: 0 });
 
   useEffect(() => {
     if (!ativo) return;
     let cancelado = false;
-    setContatos(null);
+    if (recarga.contatos === 0) setContatos(null);
     fetch(`/api/clientes/${clienteId}/contatos`)
       .then((r) => r.json())
       .then((d) => { if (!cancelado) setContatos(Array.isArray(d) ? d : []); })
       .catch(() => { if (!cancelado) setContatos([]); });
     return () => { cancelado = true; };
-  }, [clienteId, ativo]);
+  }, [clienteId, ativo, recarga.contatos]);
 
-  function onAcessoChange(id: string, info: { temAcesso: boolean; senhaProvisoria: string | null; acessoConcedidoEm: string | null }) {
+  useEffect(() => {
+    if (!ativo) return;
+    let cancelado = false;
+    fetch(`/api/clientes/${clienteId}/portal-acessos`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelado) setAcessos(d && Array.isArray(d.locais) ? d : null); })
+      .catch(() => { if (!cancelado) setAcessos(null); });
+    return () => { cancelado = true; };
+  }, [clienteId, ativo, recarga.limite]);
+
+  function onAcessoChange(id: string, info: AcessoChange) {
     setContatos((prev) => (prev ?? []).map((c) => c.id === id
       ? {
           ...c,
@@ -55,7 +81,11 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
         }
       : c));
     if (info.temAcesso) onAcessoLiberado?.();
+    // A contagem do limite vem de novo do servidor; o papel e os locais (e os do Administrador anterior), se mudaram
+    setRecarga((r) => ({ contatos: r.contatos + (info.papelMudou ? 1 : 0), limite: r.limite + 1 }));
   }
+
+  const nomeDoLocal = (id: string) => acessos?.locais.find((l) => l.id === id)?.nome ?? "Local inativo";
 
   if (contatos === null) {
     return <div className="flex items-center gap-2 text-sm text-ink-muted py-3"><Loader2 className="w-4 h-4 animate-spin" /> Carregando contatos…</div>;
@@ -77,6 +107,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
       <p className="text-xs text-ink-muted mb-1">
         Acesso de cada contato ao portal. Ao liberar, o convite segue por e-mail; a senha provisória aparece uma vez.
       </p>
+      {acessos && <LimiteDeAcessos clienteId={clienteId} acessos={acessos} onSalvo={() => setRecarga((r) => ({ ...r, limite: r.limite + 1 }))} />}
       {contatos.map((c) => {
         const temAcesso = !!c.temAcesso;
         const aguardando = temAcesso && !!c.trocarSenha;
@@ -86,6 +117,11 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink flex items-center gap-1.5"><UserCircle className="w-4 h-4 text-primary-600" /> {c.nome}</p>
                 <p className="text-xs text-ink-muted flex items-center gap-1"><Mail className="w-3 h-3" /> {c.email || "sem e-mail"}</p>
+                {(acessos?.locais.length ?? 0) > 0 && (
+                  <p className="text-xs text-ink-muted flex items-center gap-1" data-papel-portal={c.papelPortal ?? "sem"}>
+                    <MapPin className="w-3 h-3" /> {textoDoPapel(c.papelPortal, (c.locaisPortal ?? []).map((l) => ({ nome: nomeDoLocal(l.unidadeId), padrao: l.padrao })))}
+                  </p>
+                )}
                 {temAcesso && !aguardando && (
                   <p className="text-xs text-ink-muted" data-ultimo-acesso-portal>
                     {c.ultimoAcesso ? `Último acesso ${formatarData(c.ultimoAcesso)}` : "Ainda não entrou"}
@@ -109,11 +145,62 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
               temAcesso={temAcesso}
               acessoConcedidoEmInicial={c.acessoConcedidoEm}
               permissoesIniciais={c.permissoes ?? null}
+              papelInicial={c.papelPortal ?? null}
+              locaisIniciais={c.locaisPortal ?? []}
+              locaisDoCliente={acessos?.locais ?? []}
               onChange={(info) => onAcessoChange(c.id, info)}
             />
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * O limite de acessos do cliente (#607, item b): "2 de 4 acessos em uso" e o número, que a empresa troca (vazio volta ao
+ * padrão: um por local, mais o Administrador). Antes de alguém ter papel, o limite só vale se a empresa puser um número.
+ */
+function LimiteDeAcessos({ clienteId, acessos, onSalvo }: { clienteId: string; acessos: Acessos; onSalvo: () => void }) {
+  const [valor, setValor] = useState(acessos.limiteDaFicha != null ? String(acessos.limiteDaFicha) : "");
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => { setValor(acessos.limiteDaFicha != null ? String(acessos.limiteDaFicha) : ""); }, [acessos.limiteDaFicha]);
+  const mudou = valor.trim() !== (acessos.limiteDaFicha != null ? String(acessos.limiteDaFicha) : "");
+  const cheio = acessos.valendo && acessos.usados >= acessos.limite;
+
+  async function salvar() {
+    setErro(null);
+    const limite = valor.trim() === "" ? null : Number(valor);
+    if (limite !== null && (!Number.isInteger(limite) || limite < 1)) { setErro("Informe um número inteiro a partir de 1, ou deixe vazio para o padrão."); return; }
+    setSalvando(true);
+    try {
+      const r = await fetch(`/api/clientes/${clienteId}/portal-acessos`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limite }) });
+      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o limite."); return; }
+      onSalvo();
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+
+  return (
+    <div className="border border-surface-border rounded-lg p-3 flex flex-wrap items-end gap-x-4 gap-y-2" data-limite-acessos>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-ink" data-acessos-em-uso>
+          {acessos.usados} de {acessos.limite} {acessos.limite === 1 ? "acesso" : "acessos"} em uso
+        </p>
+        <p className={cn("text-xs", cheio ? "text-atencao-texto" : "text-ink-muted")}>
+          {cheio ? "Limite atingido. Revogue um acesso ou aumente o limite."
+            : acessos.valendo ? "Revogar um acesso devolve a vaga."
+            : "O limite passa a valer quando alguém recebe papel ou quando você troca o número."}
+        </p>
+      </div>
+      <div className="flex items-end gap-2">
+        <label className="text-[11px] font-semibold text-ink flex flex-col gap-1">
+          Limite
+          <Input value={valor} onChange={(e) => setValor(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder={`Padrão: ${acessos.limitePadrao}`} className="w-32" data-limite-input />
+        </label>
+        <Button type="button" variant="secondary" className="text-xs h-9" disabled={!mudou} loading={salvando} onClick={salvar} data-salvar-limite>Salvar limite</Button>
+      </div>
+      {erro && <p className="text-xs text-atrasado-texto w-full">{erro}</p>}
     </div>
   );
 }

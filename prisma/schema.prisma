@@ -1745,6 +1745,9 @@ model Cliente {
   tabelaPrecoId String? @map("tabela_preco_id")
 
   portalAtivo Boolean @default(false) @map("portal_ativo")
+  /// Acessos por local (#607, item b): quantos acessos ao portal este cliente pode ter. VAZIO = o padrão (um por Local
+  /// ativo, mais o Administrador). O limite só vale quando a empresa troca o número ou quando algum contato tem papel.
+  portalLimiteAcessos Int? @map("portal_limite_acessos")
 
   alteracoesCadastro ClienteAlteracao[]
   criadoEm     DateTime @default(now()) @map("criado_em")
