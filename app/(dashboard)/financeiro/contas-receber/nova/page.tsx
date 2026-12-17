@@ -31,10 +31,14 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
     ? categoriaDeProduto(await prisma.categoriaFinanceira.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, ativo: true, tipo: true, grupo: true } }))?.id ?? ""
     : "";
 
+  // Retenções na fonte: a grade já traz a alíquota de ISS da empresa (desmarcada)
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId: u.empresaId }, select: { issAliquota: true } });
+
   return (
     <div className="max-w-6xl mx-auto">
       <PageHeader title="Nova receita" dica={AJUDA} backHref="/financeiro/contas-receber" />
-      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined} /></ProtegerSaida>
+      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined}
+        retencao={{ aliquotaIss: cfg?.issAliquota == null ? null : Number(cfg.issAliquota) }} /></ProtegerSaida>
     </div>
   );
 }
