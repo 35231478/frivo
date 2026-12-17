@@ -73,8 +73,6 @@ const r = {
   tipoEquipForm: () => import("@/app/api/tipos-equipamento/[id]/formularios/[mappingId]/route"),
   logo: () => import("@/app/api/empresa/logo/route"),
   tecnico: () => import("@/app/api/tecnicos/[id]/route"),
-  localizacao: () => import("@/app/api/tecnicos/[id]/localizacao/route"),
-  proximos: () => import("@/app/api/tecnicos/proximos/route"),
   osPrazo: () => import("@/app/api/os-prazos/[id]/route"),
   osPrazoAvancar: () => import("@/app/api/os-prazos/[id]/avancar/route"),
 };
@@ -124,8 +122,6 @@ const RESTRITAS: Caso[] = [
   ["PUT empresa/logo", r.logo, "PUT"],
   ["DELETE empresa/logo", r.logo, "DELETE"],
   ["GET tecnico/[id] (salário, CPF, documentos)", r.tecnico, "GET"],
-  ["POST tecnico/localizacao", r.localizacao, "POST"],
-  ["GET tecnicos/proximos", r.proximos, "GET"],
   ["DELETE os-prazo (cancelar etapa)", r.osPrazo, "DELETE"],
   ["POST os-prazo/avancar", r.osPrazoAvancar, "POST"],
 ];

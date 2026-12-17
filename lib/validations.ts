@@ -543,6 +543,17 @@ export const equipeSchema = z.object({
   observacoes: z.string().optional().transform(caixaLivre),
 });
 
+/**
+ * Editar a equipe (PUT /api/equipes/[id]). EQ-07: a ficha manda só foto, veículos e observações (nome, cor, líder e
+ * membros são do montador); campo ausente = não mexe. Um corpo completo, como antes, continua valendo.
+ */
+export const equipeEdicaoSchema = equipeSchema.extend({
+  nome: z.string().min(1, "Nome é obrigatório").transform(caixaNome).optional(),
+  cor: z.string().optional(),
+  membroIds: z.array(z.string()).optional(),
+  status: z.nativeEnum(StatusEquipe).optional(),
+});
+
 // ─────────────────────────────────────────────
 // CHECKLIST DE VEÍCULO
 // ─────────────────────────────────────────────

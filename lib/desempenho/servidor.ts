@@ -27,10 +27,10 @@ export { ErroDesempenho, responder, type Ator } from "./erros";
 const ehUnico = (e: unknown) => !!e && typeof e === "object" && (e as { code?: string }).code === "P2002";
 
 export const MSG_INATIVO = "O Desempenho ainda não foi configurado nesta empresa.";
-export const MSG_PERFIL_NAO_ENCONTRADO = "Perfil não encontrado.";
-export const MSG_PERFIL_REPETIDO = "Já existe um perfil com este nome.";
-export const MSG_PERFIL_COM_GENTE = "Este perfil tem colaboradores. Mude-os de perfil ou tire-os do Desempenho antes de excluir.";
-export const MSG_TIPO_TRAVADO = "O tipo do perfil não muda depois que ele tem regra. Crie outro perfil.";
+export const MSG_PERFIL_NAO_ENCONTRADO = "Grupo do ranking não encontrado.";
+export const MSG_PERFIL_REPETIDO = "Já existe um grupo do ranking com este nome.";
+export const MSG_PERFIL_COM_GENTE = "Este grupo tem colaboradores. Mude-os de grupo ou tire-os do Desempenho antes de excluir.";
+export const MSG_TIPO_TRAVADO = "O tipo do grupo não muda depois que ele tem regra. Crie outro grupo.";
 
 /* ───────── ativação ───────── */
 

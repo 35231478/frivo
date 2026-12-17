@@ -209,9 +209,9 @@ describe("fechamento do mês com comissões", () => {
 
   it("CSV: com comissão ganha 'Comissão' e 'Total'; sem comissão fica exatamente como era", () => {
     const sem = linhasDoCsv("2026-11", { linhas: [{ tecnicoId: "t1", nome: "Ana", perfil: "P", posicao: 1, escore: 90, faixa: "Ouro", valor: 300 }], total: 300 }, []);
-    expect(sem[0]).toEqual(["Competência", "Colaborador", "Perfil", "Posição", "Escore (%)", "Faixa", "Bônus (R$)", "Premiação"]);
+    expect(sem[0]).toEqual(["Competência", "Colaborador", "Grupo do ranking", "Posição", "Escore (%)", "Faixa", "Bônus (R$)", "Premiação"]);
     const com = linhasDoCsv("2026-11", folhaComComissoes({ linhas: [{ tecnicoId: "t1", nome: "Ana", perfil: "P", posicao: 1, escore: 90, faixa: "Ouro", valor: 300 }], total: 300 }, [{ usuarioId: "u", nome: "Ana", tecnicoId: "t1", valor: 50 }]), []);
-    expect(com[0]).toEqual(["Competência", "Colaborador", "Perfil", "Posição", "Escore (%)", "Faixa", "Bônus (R$)", "Comissão (R$)", "Total (R$)", "Premiação"]);
+    expect(com[0]).toEqual(["Competência", "Colaborador", "Grupo do ranking", "Posição", "Escore (%)", "Faixa", "Bônus (R$)", "Comissão (R$)", "Total (R$)", "Premiação"]);
     expect(com[1].slice(6, 9)).toEqual(["300,00", "50,00", "350,00"]);
     expect(com.at(-1)!.slice(6, 9)).toEqual(["300,00", "50,00", "350,00"]);
   });
