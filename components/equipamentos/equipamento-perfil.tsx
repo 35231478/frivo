@@ -335,7 +335,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                   ["serie", "Nº de série", e.numeroSerie, true],
                   ["tipo", "Tipo", tipoNome, false],
                   ["modelo", "Modelo", e.modelo, false],
-                  ["qrcode", "QR code", e.qrcode?.codigo, true],
+                  ["qrcode", "QR Code", e.qrcode?.codigo, true],
                   ["tag", "TAG", e.patrimonio, true],
                   ["capacidade", "Capacidade", e.capacidade, false],
                 ] as const).map(([id, label, valor, mono]) => (
