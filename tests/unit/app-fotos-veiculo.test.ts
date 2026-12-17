@@ -333,6 +333,8 @@ describe("escritório: \"Pedir fotos ao responsável\"", () => {
     const botao = $("[data-pedir-fotos]") as HTMLButtonElement;
     expect(texto(botao)).toBe("Pedir fotos ao responsável");
     expect(botao.disabled).toBe(false);
+    // 17/12: a linha diz para onde vai o pedido
+    expect(texto($("[data-pedido-fotos-explica]"))).toBe("O pedido vai para o app do responsável, e as fotos voltam para este cadastro.");
     await clicar(botao);
     await esperarAte(() => !!$("[data-pedido-fotos-aberto]"), "a linha do pedido");
     expect(chamadas).toContain("POST /api/veiculos/v1/pedido-fotos");
@@ -351,6 +353,7 @@ describe("escritório: \"Pedir fotos ao responsável\"", () => {
     await montarEscritorio({ veiculos: ["visualizar", "gerenciar"] });
     expect(($("[data-pedir-fotos]") as HTMLButtonElement).disabled).toBe(true);
     expect(texto($("[data-dica-texto]"))).toBe("Sem responsável no veículo");
+    expect($("[data-pedido-fotos-explica]")).toBeNull();
   });
 
   it("sem a permissão de editar veículo: sem botão; com pedido aberto, só a linha (sem cancelar)", async () => {
@@ -361,5 +364,22 @@ describe("escritório: \"Pedir fotos ao responsável\"", () => {
     await montarEscritorio({ veiculos: ["visualizar"] });
     expect(texto($("[data-pedido-fotos-aberto]"))).toContain("Fotos pedidas a Carlos em 07/12");
     expect($("[data-cancelar-pedido-fotos]")).toBeNull();
+  });
+});
+
+describe("17/12: \"Pedir fotos ao responsável\" fica junto do CRLV", () => {
+  it("sai da faixa acima das abas e entra na aba Identificação, logo abaixo do cartão do CRLV", async () => {
+    const { readFileSync } = await import("node:fs");
+    const pagina = readFileSync("app/(dashboard)/veiculos/[id]/editar/page.tsx", "utf8");
+    expect(pagina).not.toContain("PedirFotosVeiculo");
+    const form = readFileSync("components/forms/veiculo-form.tsx", "utf8");
+    const crlv = form.indexOf("<CrlvPorFoto compacto");
+    const pedir = form.indexOf("<PedirFotosVeiculo veiculoId={veiculoId}");
+    const fotos = form.indexOf('<FormSection title="Fotos do veículo">');
+    expect(crlv).toBeGreaterThan(0);
+    expect(pedir).toBeGreaterThan(crlv);
+    expect(fotos).toBeGreaterThan(pedir);
+    // só na edição (o veículo novo ainda não tem id)
+    expect(form).toContain("{veiculoId && <PedirFotosVeiculo veiculoId={veiculoId}");
   });
 });
