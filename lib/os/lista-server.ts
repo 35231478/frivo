@@ -34,6 +34,7 @@ import { enderecoEmLinha } from "@/lib/tecnico/cartao";
 import { resumoStatus } from "@/lib/os/status";
 import { pedidoDasOs, resumoOsAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
+import { fotosDasEquipes } from "@/lib/equipes/foto";
 import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { configConferencia } from "@/lib/materiais/conferencia-server";
 import { FILTRO_A_FATURAR } from "@/lib/os/a-faturar";
@@ -146,13 +147,16 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const vendedorDaOrigem = new Map(vendasOrigem.map((v) => [v.id, v.vendedorId]));
   const vendedorDa = (o: (typeof ordens)[number]) => o.vendedorId ?? (o.orcamentoOrigemId ? vendedorDaOrigem.get(o.orcamentoOrigemId) ?? null : null);
   const idsVendedores = [...new Set(ordens.map(vendedorDa).filter((x): x is string => !!x))];
-  const [listaVendedores, fotos] = await Promise.all([
+  const [listaVendedores, fotos, fotosEquipes] = await Promise.all([
     idsVendedores.length ? prisma.usuario.findMany({ where: { id: { in: idsVendedores } }, select: { id: true, nome: true } }) : [],
     // A foto de cada pessoa: a da ficha ou a de perfil do login (a regra única de lib/colaborador/foto-server)
     fotosDosColaboradores(tecnicos.map((t) => t.id)),
+    // A foto de cada equipe (só o endereço; sem foto, a lista mostra a cor)
+    fotosDasEquipes(equipesCadastradas.map((e) => e.id)),
   ]);
   const vendedores = porId(listaVendedores);
-  const tipoOs = porId(tiposDasOs), equipeCadastrada = porId(equipesCadastradas);
+  const tipoOs = porId(tiposDasOs);
+  const equipeCadastrada = new Map(equipesCadastradas.map((e) => [e.id, { ...e, foto: fotosEquipes.get(e.id) ?? null }]));
   const equipesDa = new Map<string, string[]>();
   for (const e of equipesDaAtividade) equipesDa.set(e.atividadeId, [...(equipesDa.get(e.atividadeId) ?? []), e.equipeId]);
   const cliente = porId(clientesOs), unidade = porId(unidades), responsavel = porId(responsaveis), tecnico = porId(tecnicos);

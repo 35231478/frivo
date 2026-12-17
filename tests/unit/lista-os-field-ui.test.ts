@@ -73,6 +73,18 @@ async function montar(qs = "", ordens: unknown[] = [OS1], extras: Record<string,
 }
 
 describe("lista de OS igual ao Field", () => {
+  it("equipe da OS (anotação do Edione): com foto, a foto no lugar da bolinha da cor; sem foto, a cor", async () => {
+    await montar("", [
+      { ...OS1, id: "osF", numero: "OS-2001", equipes: [{ id: "eqN", nome: "Equipe Norte", cor: "#0EA5E9", foto: "/api/equipes/eqN/foto?v=7" }] },
+      { ...OS1, id: "osC", numero: "OS-2002", equipes: [{ id: "eqS", nome: "Equipe Sul", cor: "#16a34a", foto: null }] },
+    ]);
+    const [comFoto, semFoto] = [...document.querySelectorAll("[data-equipes-os]")].slice(-2);
+    expect(comFoto.querySelector("img[data-foto-equipe-os]")!.getAttribute("src")).toBe("/api/equipes/eqN/foto?v=7");
+    expect(comFoto.textContent).toContain("Equipe Norte");
+    expect(semFoto.querySelector("img")).toBeNull();
+    expect((semFoto.querySelector("span[aria-hidden]") as HTMLElement).style.backgroundColor).toBeTruthy();
+  });
+
   it("o alto da lista (cabeçalho padrão): busca, Filtros, Mais ações › Exportar e Nova OS; Colunas na barra da tabela; sem Atualizar", async () => {
     await montar("status=ABERTA");
     const topo = $("[data-cabecalho-lista]")!;

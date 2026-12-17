@@ -54,7 +54,7 @@ interface OrdemView {
   /** Os tipos das atividades da OS, sem repetir */
   tipos?: string[];
   /** As equipes cadastradas que atendem a OS (nome e cor) */
-  equipes?: { id: string; nome: string; cor: string }[];
+  equipes?: { id: string; nome: string; cor: string; foto?: string | null }[];
   status: string; prioridade: string; criadoEm: string; previsaoConclusao: string | null;
   /** O estágio da OS (o mesmo da barra de andamento): Aberta › Agendada › Em execução › Concluída › Faturada, ou Cancelada */
   estagio: EstagioOs;
@@ -101,13 +101,18 @@ const SeloObra = ({ obra }: { obra: { numero: string; titulo: string } }) => (
   <span className="ml-2 inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted whitespace-nowrap" title={`${obra.numero} ${obra.titulo}`} data-selo-obra={obra.numero}>{obra.numero}</span>
 );
 
-/** A equipe da OS (a cor e o nome da equipe cadastrada); mais de uma: a primeira e "+N", todas no título */
-function EquipesDaOs({ equipes }: { equipes: { id: string; nome: string; cor: string }[] }) {
+/**
+ * A equipe da OS: a foto da equipe (ou, sem foto, a bolinha da cor) e o nome; mais de uma: a primeira e "+N", todas
+ * no título.
+ */
+function EquipesDaOs({ equipes }: { equipes: { id: string; nome: string; cor: string; foto?: string | null }[] }) {
   if (!equipes.length) return null;
   const [primeira, ...outras] = equipes;
   return (
     <span className="inline-flex items-center gap-1 min-w-0 text-xs text-ink-muted" title={equipes.map((e) => e.nome).join(", ")} data-equipes-os={equipes.length}>
-      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: primeira.cor }} aria-hidden="true" />
+      {primeira.foto
+        ? <img src={primeira.foto} alt="" loading="lazy" className="w-5 h-5 rounded-full object-cover shrink-0 border border-surface-border" data-foto-equipe-os />
+        : <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: primeira.cor }} aria-hidden="true" />}
       <span className="truncate">{primeira.nome}</span>
       {outras.length > 0 && <span className="shrink-0 font-semibold">+{outras.length}</span>}
     </span>

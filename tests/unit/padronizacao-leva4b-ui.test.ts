@@ -886,6 +886,20 @@ describe("formulário da equipe", () => {
     expect(nav.push).toHaveBeenCalledWith("/colaboradores?equipes=1"); // anotações 01/12 (C): volta para a gaveta Equipes
   });
 
+  it("foto da equipe (anotação do Edione): salvar sem mexer não reenvia a foto; Excluir manda vazio para tirar", async () => {
+    respostas["PUT /api/equipes/eqA"] = { status: 200, corpo: { id: "eqA" } };
+    await abrir(GERENCIA, { ...INICIAL, fotoUrl: "/api/equipes/eqA/foto?v=1" });
+    expect($("[data-foto-equipe-previa]")!.getAttribute("src")).toBe("/api/equipes/eqA/foto?v=1");
+    expect($("[data-foto-equipe-arquivo]")!.getAttribute("accept")).toBe("image/png,image/jpeg,image/webp");
+    await clicar($("[data-salvar-equipe]"));
+    expect("foto" in gravacoes()[0].corpo).toBe(false);
+
+    await clicar($("[data-foto-equipe-tirar]"));
+    expect($("[data-foto-equipe-previa]")).toBeNull(); // volta a mostrar a cor
+    await clicar($("[data-salvar-equipe]"));
+    expect(gravacoes()[1].corpo).toMatchObject({ foto: "" });
+  });
+
   it("equipe nova: o aviso é 'Equipe cadastrada.'", async () => {
     respostas["POST /api/equipes"] = { status: 201, corpo: { id: "nova" } };
     await abrir(GERENCIA, null);

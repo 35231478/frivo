@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { reduzirImagem } from "@/lib/imagem-cliente";
 import { corDado, paletaSelecao } from "@/lib/ui/tokens";
 import { useRouter } from "next/navigation";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
@@ -13,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { Modal } from "@/components/ui/modal";
-import { AlertCircle, AlertTriangle, Check, Plus, Search, Truck } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, Plus, Search, Trash2, Truck, Upload } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { CadastroRapidoModal, SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { COLABORADOR } from "@/components/cadastro-rapido/definicoes";
@@ -46,6 +47,11 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
 
   const [nome, setNome] = useState(initialData?.nome ?? "");
   const [cor, setCor] = useState(initialData?.cor ?? COR_PADRAO);
+  // Foto da equipe: o endereço da que já existe, a imagem nova (data URL) ou nenhuma
+  const fotoAntes: string | null = initialData?.fotoUrl ?? null;
+  const [foto, setFoto] = useState<string | null>(fotoAntes);
+  const [erroFoto, setErroFoto] = useState("");
+  const fotoRef = useRef<HTMLInputElement>(null);
   const [liderId, setLiderId] = useState(initialData?.liderId ?? "");
   const [membroIds, setMembroIds] = useState<string[]>(initialData?.membros?.map((m: any) => m.id) ?? []);
   // Todos os veículos da equipe (antes só 1 — salvar desvinculava os demais sem avisar)
@@ -98,6 +104,19 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
   const saindo = veiculos.filter((v) => vinculadosAntes.includes(v.id) && !veiculoIds.includes(v.id));
   const vindoDeOutra = veiculos.filter((v) => veiculoIds.includes(v.id) && v.equipe && v.equipe.id !== initialData?.id);
 
+  async function escolherFoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (fotoRef.current) fotoRef.current.value = "";
+    if (!file) return;
+    setErroFoto("");
+    if (!file.type.startsWith("image/")) { setErroFoto("Envie uma imagem (PNG, JPG ou WEBP)."); return; }
+    // Reduzida no navegador (lado maior 512 px, JPEG), como a foto do colaborador: fica leve na lista
+    try { setFoto((await reduzirImagem(file, 512, 0.85)).imagem.dataUrl); }
+    catch { setErroFoto("Não foi possível abrir esta imagem."); }
+  }
+  /** O que vai no campo `foto`: nada se não mudou; "" para tirar; a imagem nova */
+  const fotoParaEnviar = foto === fotoAntes ? {} : { foto: foto ?? "" };
+
   async function salvar(confirmarDesvinculo = false) {
     setErro("");
     if (!nome.trim()) { setErro("Nome da equipe é obrigatório."); return; }
@@ -109,7 +128,7 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
       const res = await fetch(url, {
         method: isEditing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, cor, liderId: liderId || null, membroIds, veiculoIds, confirmarDesvinculo, status, observacoes, ...(inativandoPeloStatus && { motivoInativacao }) }),
+        body: JSON.stringify({ nome, cor, ...fotoParaEnviar, liderId: liderId || null, membroIds, veiculoIds, confirmarDesvinculo, status, observacoes, ...(inativandoPeloStatus && { motivoInativacao }) }),
       });
       const e = await res.json().catch(() => ({}));
       if (res.status === 409 && e.requerConfirmacao) { setConfirmar(e.desvincular ?? []); return; }
@@ -142,6 +161,28 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
             </FormField>
           </FormGrid>
           {initialData?.id && <AvisoInativacaoStatus url={`/api/equipes/${initialData.id}`} mostrar={inativandoPeloStatus} motivo={motivoInativacao} onMotivo={setMotivoInativacao} />}
+          <FormField label="Foto da equipe" dica="Aparece na lista de OS no lugar da cor. Opcional.">
+            <div className="flex items-center gap-4" data-foto-equipe>
+              {foto
+                ? <img src={foto} alt="" className="w-14 h-14 rounded-full object-cover border border-surface-border" data-foto-equipe-previa />
+                : <span className="w-14 h-14 rounded-full border border-surface-border" style={{ backgroundColor: cor }} aria-hidden="true" />}
+              <div className="flex flex-col items-start gap-1.5">
+                <input ref={fotoRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={escolherFoto} className="hidden" data-foto-equipe-arquivo />
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="secondary" onClick={() => fotoRef.current?.click()} className="text-xs py-1 px-2.5 h-auto">
+                    <Upload className="w-3.5 h-3.5" /> {foto ? "Trocar foto" : "Enviar foto"}
+                  </Button>
+                  {foto && (
+                    <Button type="button" variant="ghost" onClick={() => setFoto(null)} className="text-xs text-atrasado hover:text-atrasado-texto py-1 px-2.5 h-auto" data-foto-equipe-tirar>
+                      <Trash2 className="w-3.5 h-3.5" /> Excluir
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-ink-subtle">PNG, JPG ou WEBP</p>
+                {erroFoto && <p className="text-xs text-atrasado" role="alert">{erroFoto}</p>}
+              </div>
+            </div>
+          </FormField>
           <FormField label="Cor de identificação" dica="Usada para destacar a equipe no calendário.">
             <div className="flex items-center gap-2 flex-wrap">
               {CORES.map((c) => (

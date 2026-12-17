@@ -529,6 +529,8 @@ export const veiculoManutencaoSchema = z.object({
 export const equipeSchema = z.object({
   nome: z.string().min(1, "Nome é obrigatório").transform(caixaNome),
   cor: z.string().default("#0EA5E9"),
+  /** Foto da equipe: ausente = não mexe; "" = tira; data URL = troca (validada pelos bytes na rota) */
+  foto: z.string().optional(),
   liderId: z.string().optional().nullable(),
   membroIds: z.array(z.string()).default([]),
   /** Legado (1 veículo): só garante o vínculo, nunca desvincula os outros. */

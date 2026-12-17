@@ -6795,6 +6795,9 @@ model Equipe {
   empresaId    String       @map("empresa_id")
   nome         String
   cor          String       @default("#0EA5E9")
+  /// Foto da equipe (data URL, tipo conferido pelos bytes). Aparece na lista de OS no lugar da bolinha da cor; sem foto, a cor.
+  /// Servida por /api/equipes/:id/foto, nunca o base64 nas listas (lib/equipes/foto).
+  foto         String?      @db.Text
   liderId      String?      @map("lider_id")
   status       StatusEquipe @default(ATIVA)
   observacoes  String?

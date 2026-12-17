@@ -9,6 +9,7 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { EquipeForm } from "@/components/forms/equipe-form";
+import { fotosDasEquipes } from "@/lib/equipes/foto";
 
 export const metadata: Metadata = { title: "Editar equipe" };
 
@@ -23,9 +24,12 @@ export default async function EditarEquipePage({ params, searchParams }: { param
 
   const equipe = await prisma.equipe.findFirst({
     where: { id, empresaId },
+    omit: { foto: true },
     include: { membros: { select: { id: true, nome: true } }, veiculos: { select: { id: true, placa: true } } },
   });
   if (!equipe) notFound();
+  // A foto vai como endereço (a rota serve a imagem); o formulário só manda a foto de novo se ela mudar
+  const fotoUrl = (await fotosDasEquipes([equipe.id])).get(equipe.id) ?? null;
 
   return (
     <div className="max-w-3xl mx-auto">
@@ -41,7 +45,7 @@ export default async function EditarEquipePage({ params, searchParams }: { param
           <InativarRegistro url={`/api/equipes/${equipe.id}`} modulo="equipes" acaoReativar="gerenciar" variante="botao" ativo={equipe.status === "ATIVA"} nome={equipe.nome} entidade="equipe" feminino />
         </>}
       />
-      <ProtegerSaida><EquipeForm key={equipe.status} initialData={equipe} voltarPara={voltar} /></ProtegerSaida>
+      <ProtegerSaida><EquipeForm key={equipe.status} initialData={{ ...equipe, fotoUrl }} voltarPara={voltar} /></ProtegerSaida>
     </div>
   );
 }
