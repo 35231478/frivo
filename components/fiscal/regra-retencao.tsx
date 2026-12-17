@@ -9,7 +9,7 @@ import { toast } from "@/components/ui/avisos";
 import { MODOS, REGRA_PADRAO, type ModoRetencao, type RegraRetencao } from "@/lib/financeiro/regra-retencao";
 
 const AJUDA =
-  "Decide sozinha quando reter IR, PIS, COFINS e CSLL no faturamento, pelo regime do cliente (no cadastro dele: Simples, Regime normal ou Órgão público), como no Conta Azul. Cliente do Simples não sofre PIS, COFINS e CSLL. Órgão público retém o IRRF com a alíquota de órgão público. O \"reter\" marcado no cadastro do serviço continua valendo por cima (exceção manual). ISS e INSS seguem o serviço e a cidade. Faturas já feitas não mudam.";
+  "Decide sozinha quando reter IR, PIS, COFINS e CSLL no faturamento, pelo regime do cliente (no cadastro dele: Simples, Regime normal ou Órgão público), como no Conta Azul. Cliente do Simples não sofre PIS, COFINS e CSLL. Órgão público retém o IRRF com a alíquota de órgão público. A alíquota do serviço, quando ele tem, vale no lugar das alíquotas da regra. O \"reter\" marcado no cadastro do serviço continua valendo por cima (exceção manual). ISS e INSS seguem o serviço e a cidade. Faturas já feitas não mudam.";
 
 type Rascunho = {
   ativa: boolean;
@@ -104,7 +104,7 @@ export function RegraRetencaoEmpresa() {
       </label>
       {simples && form.ativa && (
         <p className="text-xs text-atencao-texto" data-aviso-simples>
-          A empresa está no Simples Nacional nestes Dados fiscais: em regra, quem contrata do Simples não retém PIS, COFINS, CSLL nem IR. Confira com o contador antes de ligar.
+          Empresa no Simples Nacional: em regra, o cliente não retém PIS, COFINS, CSLL nem IR. Confira com o contador.
         </p>
       )}
       <div className={form.ativa ? "space-y-3" : "space-y-3 opacity-60"}>
@@ -113,9 +113,6 @@ export function RegraRetencaoEmpresa() {
         <div className="flex flex-wrap gap-3">
           {aliquota("pis", "PIS")}{aliquota("cofins", "COFINS")}{aliquota("csll", "CSLL")}{aliquota("ir", "IRRF")}{aliquota("irOrgaoPublico", "IRRF órgão público")}
         </div>
-        <p className="text-xs text-ink-muted">
-          Cliente do Simples: sem PIS, COFINS e CSLL. Órgão público: IRRF com a alíquota de órgão público. A alíquota do serviço, quando ele tem, vale no lugar destas.
-        </p>
       </div>
       {erro && <p role="alert" className="text-xs text-atrasado-texto" data-erro-regra>{erro}</p>}
       <div className="flex justify-end">
