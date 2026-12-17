@@ -7,6 +7,7 @@ import { sugestoesDaOsDeOrigem } from "@/lib/orcamentos/sugestoes-os-server";
 import { orcamentoDasOcorrencias } from "@/lib/ocorrencias/orcamento-server";
 import type { TipoOcorrencia } from "@/lib/ocorrencias/regras";
 import { responsaveisTecnicos } from "@/lib/rt/responsaveis-server";
+import { regraIssOrcamento } from "@/lib/orcamentos/iss-orcamento-server";
 
 /**
  * Tudo o que o construtor de orçamento (components/forms/orcamento-form.tsx) precisa para abrir em
@@ -23,7 +24,7 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
    * (ErroOcorrencias) para a página voltar ao painel com o aviso */
   ocorrencias?: { ids: string[]; tipos: TipoOcorrencia[] } | null;
 } = {}) {
-  const [clientes, servicos, produtos, osInicial, tecnicos, termoTemplates, cfg, origem] = await Promise.all([
+  const [clientes, servicos, produtos, osInicial, tecnicos, termoTemplates, regraIss, origem] = await Promise.all([
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
       select: { id: true, nome: true, nomeFantasia: true },
@@ -54,7 +55,7 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
       select: { id: true, nome: true, conteudo: true },
       orderBy: { nome: "asc" },
     }),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
+    regraIssOrcamento(empresaId),
     origemOsId
       ? prisma.ordemServico.findFirst({
           where: { id: origemOsId, empresaId },
@@ -101,8 +102,10 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
     itensDaOs: daOrigem?.itens ?? daOcorrencias?.itens,
     /** A34: as ocorrências que ficam ligadas ao orçamento ao criar */
     ocorrencias: daOcorrencias ? { ids: daOcorrencias.ids, resumo: daOcorrencias.resumo } : undefined,
-    /** Alíquota de ISS da empresa hoje (%): o orçamento novo nasce com ela */
-    issAliquota: Number(cfg?.issAliquota ?? 0),
+    /** Alíquota de ISS da empresa hoje (%): sem cidade na regra, o orçamento novo nasce com ela */
+    issAliquota: regraIss.aliquotaEmpresa,
+    /** 17/12, item 4: a regra de incidência (prestador / local) que dá a alíquota pela cidade do local */
+    regraIss,
     /** Padrões de Configurações › Orçamentos: validade, garantias, não incluso, normas e RT padrão */
     padroes,
     /** "Para:" sugerido: unidade da OS de origem e contato principal do cliente */
