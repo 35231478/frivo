@@ -151,3 +151,52 @@ describe("a lista das Conversas", () => {
     expect(largura()).toBe(LARGURA_LISTA_PADRAO + PASSO_LARGURA_LISTA);
   });
 });
+
+describe("17/12: a aba Clientes (WhatsApp), na mesma tela desde 16/12, com o mesmo comportamento", () => {
+  const PREVIA_LONGA = "Bom dia, o ar-condicionado da sala de reuniões voltou a pingar depois da visita de ontem";
+  const ITEM = {
+    id: "w1", telefone: "5562999990000", telefoneFormatado: "(62) 99999-0000", nomePerfil: "Contato", clienteId: "c1", cliente: CLIENTE_LONGO,
+    situacao: "ABERTA", atendenteId: null, atendenteNome: null, ultimaMensagemEm: "2026-12-17T12:00:00.000Z", ultimaPrevia: PREVIA_LONGA,
+    aguardandoResposta: false, naoLida: true, abertaEm: "2026-12-17T11:00:00.000Z", alarmes: [],
+  };
+  async function telaWhatsapp() {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const corpo = url.startsWith("/api/atendimento/conversas?") ? { conversas: [ITEM], contagens: { abertas: 1, minhas: 0, semDono: 1, alarmes: 0 } } : {};
+      return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    const { AtendimentoTela } = await import("@/components/atendimento/atendimento-tela");
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () => { root!.render(createElement(AtendimentoTela, { conversaInicial: null })); });
+    await esperar();
+  }
+
+  it("o cliente e a última mensagem inteiros ao passar o mouse, com a fonte menor", async () => {
+    await telaWhatsapp();
+    const nome = $("[data-atendimento] [data-nome-conversa]")!;
+    expect(nome.textContent).toBe(CLIENTE_LONGO);
+    expect(nome.getAttribute("title")).toBe(CLIENTE_LONGO);
+    expect(nome.className).toContain("truncate");
+    expect(nome.className).toContain("text-sm");
+    const ultima = $("[data-atendimento] [data-ultima]")!;
+    expect(ultima.getAttribute("title")).toBe(PREVIA_LONGA);
+    expect(ultima.className).toContain("text-xs");
+  });
+
+  it("a divisória arrasta e guarda a MESMA largura da aba Equipe", async () => {
+    window.localStorage.setItem(CHAVE_LARGURA_LISTA, "420");
+    await telaWhatsapp();
+    expect(largura()).toBe(420);
+    expect($("[data-atendimento]")!.getAttribute("style")).toContain("--largura-lista: 420px");
+    expect($("[data-divisoria-lista]")!.className).toContain("hidden lg:block");
+    await tecla("ArrowRight");
+    expect(largura()).toBe(420 + PASSO_LARGURA_LISTA);
+    expect(window.localStorage.getItem(CHAVE_LARGURA_LISTA)).toBe(String(420 + PASSO_LARGURA_LISTA));
+    const div = $("[data-divisoria-lista]")!;
+    await ponteiro("pointerdown", 500, div);
+    await ponteiro("pointermove", 4000);
+    await ponteiro("pointerup", 4000);
+    await esperar();
+    expect(largura()).toBe(LARGURA_LISTA_MAX);
+    expect(window.localStorage.getItem(CHAVE_LARGURA_LISTA)).toBe(String(LARGURA_LISTA_MAX));
+  });
+});
