@@ -197,7 +197,7 @@ describe("A lista de contas financeiras", () => {
     expect($("[data-voltar]")?.getAttribute("href")).toBe("/financeiro");
     expect($("[data-nova-conta]")).not.toBeNull();
     const titulos = $$("th", tabela()).map(txt);
-    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Conciliações", "Extrato bancário", "Saldo atual", "Ações"]);
+    expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Situação", "Conciliações", "Saldo atual", "Ações"]);
     expect(titulos.join(" ")).not.toMatch(/R\$/);
     for (const id of ["itau", "principal", "caixa"]) expect(txt(celula(id, "saldo"))).toMatch(/^-?R\$\s/);
     expect(txt(celula("principal", "saldo"))).toBe("-R$ 80,00");
@@ -217,7 +217,7 @@ describe("A lista de contas financeiras", () => {
   it("ações da linha em ícones com o nome da conta (nada de botões de texto); o lápis abre a gaveta, não a página", async () => {
     await montar([ITAU, PRINCIPAL]);
     const acoes = celula("itau", "acoes")!;
-    expect($$("button[aria-label]", acoes).map((b) => b.getAttribute("aria-label")).filter((r) => !r!.startsWith("Ações"))).toEqual(["Editar QA Conta Itau", "Excluir QA Conta Itau"]);
+    expect($$("button[aria-label]", acoes).map((b) => b.getAttribute("aria-label")).filter((r) => !r!.startsWith("Ações"))).toEqual(["Editar QA Conta Itau", "Excluir QA Conta Itau", "Mais ações de QA Conta Itau"]);
     expect($$("a", acoes)).toHaveLength(0);
     expect(txt($("[data-editar-conta]", acoes))).toBe("");
     await clicar($("[data-editar-conta]", acoes));
@@ -305,6 +305,79 @@ describe("A lista de contas financeiras", () => {
     });
     await esperar();
     expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma conta encontrada");
+  });
+});
+
+describe("Contas financeiras: cartões de saldo, situação e ações com nome", () => {
+  it("os cartões de saldo: o total do servidor e cada grupo das contas ativas, com quantas contas", async () => {
+    const CARTAO: Conta = { id: "cartao", nome: "Cartão Itaú", ativo: true, padrao: false, tipo: "CARTAO_CREDITO", codigoBanco: "341", banco: "Itaú", bancoNome: "Itaú Unibanco", saldo: -300, contaPagamentoId: "itau", conciliacao: null };
+    await montar([ITAU, PRINCIPAL, { ...CAIXA, saldo: 50 }, CARTAO, ANTIGA]);
+    const cartao = (d: string) => $(`[data-cartao-saldo="${d}"]`)!;
+    expect(txt($("[data-valor]", cartao("total")))).toBe("R$ 1.004,25");
+    expect(txt(cartao("total"))).toContain("4 contas");
+    expect($("[data-dica]", cartao("total"))).not.toBeNull();
+    // Em bancos: Itaú (1.234,50) + Conta principal sem tipo (-80); a inativa fica de fora
+    expect(txt($("[data-valor]", cartao("bancos")))).toBe("R$ 1.154,50");
+    expect(txt(cartao("bancos"))).toContain("2 contas");
+    expect(txt($("[data-valor]", cartao("caixinha")))).toBe("R$ 50,00");
+    expect(txt(cartao("caixinha"))).toContain("1 conta");
+    expect(txt($("[data-valor]", cartao("cartoes")))).toBe("-R$ 300,00");
+    expect($("[data-valor]", cartao("cartoes"))!.className).toMatch(/text-atrasado/);
+  });
+
+  it("sem lançamentos sem conta, o total não tem a ⓘ; grupo vazio diz Nenhuma conta", async () => {
+    await montar([ITAU], { emBranco: 0, total: 1234.5 });
+    expect($("[data-cartao-saldo=\"total\"] [data-dica]")).toBeNull();
+    expect(txt($("[data-cartao-saldo=\"cartoes\"]"))).toContain("Nenhuma conta");
+  });
+
+  it("Situação: ativa ou inativa e, na conta do boleto, a situação da integração", async () => {
+    await montar([{ ...ITAU, boleto: { codigo: "LIGADA", tom: "ok", texto: "Ligada" } }, { ...PRINCIPAL, boleto: { codigo: "ERRO", tom: "atrasado", texto: "Com erro", causa: "Falha ao obter token (401)" } }, CAIXA, ANTIGA]);
+    expect(txt(celula("itau", "situacao"))).toBe("AtivaRecebe boleto");
+    expect(txt(celula("principal", "situacao"))).toBe("AtivaBoleto: com erro");
+    expect($("[data-boleto-conta=\"ERRO\"]", celula("principal", "situacao")!)!.parentElement!.getAttribute("title")).toBe("Falha ao obter token (401)");
+    expect(txt(celula("caixa", "situacao"))).toBe("Ativa");
+    await clicar($("[role=tab][data-aba=\"inativas\"]"));
+    expect(txt(celula("antiga", "situacao"))).toBe("Inativa");
+  });
+
+  it("o ⋮ da linha: Ver extrato, Importar extrato, Tornar padrão e Inativar, cada um com nome; Tornar padrão e Inativar gravam", async () => {
+    await montar([ITAU, PRINCIPAL, CAIXA]);
+    await clicar($("[data-mais-acoes-conta=\"itau\"]"));
+    expect($$("[role=menuitem], [data-item]").map(txt).filter(Boolean)).toEqual(["Ver extrato", "Importar extrato", "Tornar padrão", "Inativar"]);
+    expect($("[data-ver-extrato=\"itau\"]")?.getAttribute("href")).toBe("/financeiro/contas-financeiras/itau");
+    await clicar($("[data-tornar-padrao=\"itau\"]"));
+    expect(chamadas.find((c) => c.metodo === "PATCH")).toEqual({ url: "/api/cadastros/contas-bancarias/itau", metodo: "PATCH", corpo: { padrao: true } });
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+    // A padrão não oferece Tornar padrão; a caixinha também não (padrão é de conta corrente)
+    await clicar($("[data-mais-acoes-conta=\"principal\"]"));
+    expect($("[data-tornar-padrao=\"principal\"]")).toBeNull();
+    await clicar($("[data-inativar-conta=\"principal\"]"));
+    expect(chamadas.filter((c) => c.metodo === "PATCH").at(-1)).toEqual({ url: "/api/cadastros/contas-bancarias/principal", metodo: "PATCH", corpo: { ativo: false } });
+    await clicar($("[data-mais-acoes-conta=\"caixa\"]"));
+    expect($("[data-tornar-padrao=\"caixa\"]")).toBeNull();
+  });
+
+  it("sem permissão de editar: só o que é de ver (Ver extrato), sem lápis nem lixeira", async () => {
+    await montar([ITAU], { podeEditar: false });
+    expect($("[data-editar-conta]")).toBeNull();
+    expect($("[data-excluir-conta]")).toBeNull();
+    await clicar($("[data-mais-acoes-conta=\"itau\"]"));
+    expect($("[data-ver-extrato=\"itau\"]")).not.toBeNull();
+    expect($("[data-tornar-padrao=\"itau\"]")).toBeNull();
+    expect($("[data-inativar-conta=\"itau\"]")).toBeNull();
+  });
+});
+
+describe("A gaveta de editar abre com o número da conta", () => {
+  it("o número da conta vem preenchido e volta igual no Salvar (antes ia vazio e apagava a conta)", async () => {
+    const COMPLETA = { ...ITAU, agencia: "1500", conta: "12345-6", modalidade: "PJ", saldoInicial: 100, saldoInicialEm: "2026-11-01" };
+    await montar([COMPLETA]);
+    await clicar($("[data-tabela-contas] [data-editar-conta=\"itau\"]"));
+    const passo2 = $("[data-passo=\"2\"]")!;
+    if (!passo2.hasAttribute("data-passo-aberto")) await clicar($("[data-editar-passo=\"2\"]", passo2));
+    expect($<HTMLInputElement>("[data-editor-conta-financeira] [data-campo=\"conta\"]")!.value).toBe("12345-6");
+    expect(ler("components/cadastros/editores/editor-conta-financeira.tsx")).toMatch(/^\s+setConta\(texto\(item\?\.conta\)\);$/m);
   });
 });
 
