@@ -21,7 +21,7 @@ import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, situacaoLaudo, textoSituacaoLaud
 import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj } from "@/lib/utils";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
-import { registroRt } from "@/lib/pmoc-rt-relatorio";
+import { registroCompletoRt } from "@/lib/rt/registro";
 import { linhasDosAmbientes, textoArea, textoBtuh, totaisDosAmbientes, type AmbienteDados } from "@/lib/pmoc-ambientes";
 
 /* ───────── o que entra ───────── */
@@ -71,6 +71,8 @@ export interface DadosDocumento {
   pmoc: {
     nome: string; descricao: string | null; status: string; ativo: boolean; dataInicio: string; dataExpiracao: string;
     rtNome: string | null; rtCrea: string | null; artNumero: string | null; artArquivoNome: string | null;
+    /** A UF do registro e o RNP do responsável técnico ligado ao plano (o cadastro dele; sem vínculo, nenhum) */
+    rtRegistroUf?: string | null; rtRnp?: string | null;
   };
   cliente: { nome: string; nomeFantasia: string | null; cpfCnpj: string | null };
   unidade: { nome: string; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
@@ -152,7 +154,7 @@ export interface ModeloDocumento {
   vigencia: string;
   empresa: { nome: string; linhas: string[]; logo: string | null };
   identificacao: { grupo: string; campos: CampoDoc[] }[];
-  rt: { nome: string; crea: string }; art: { numero: string; arquivo: string | null };
+  rt: { nome: string; crea: string; registroUf?: string; rnp?: string }; art: { numero: string; arquivo: string | null };
   /** Parágrafos do texto técnico (cada um pode ter quebras de linha) */
   texto: string[];
   equipamentos: LinhaEquipamentoDoc[];
@@ -473,12 +475,12 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
       ] },
       { grupo: "Responsabilidade técnica", campos: [
         { rotulo: "Responsável Técnico", valor: txt(d.pmoc.rtNome) || "Não informado" },
-        // DOC-82: "Registro" com o conselho na frente ("CREA GO-…"), como nos outros documentos
-        { rotulo: "Registro", valor: registroRt(d.pmoc.rtCrea) || "Não informado" },
+        // DOC-82: "Registro" com o conselho na frente ("CREA GO-…"), como nos outros documentos; com a UF e o RNP
+        { rotulo: "Registro", valor: registroCompletoRt({ crea: d.pmoc.rtCrea, registroUf: d.pmoc.rtRegistroUf, rnp: d.pmoc.rtRnp }) || "Não informado" },
         { rotulo: "ART nº", valor: txt(d.pmoc.artNumero) || "Não informada" },
       ] },
     ],
-    rt: { nome: txt(d.pmoc.rtNome), crea: txt(d.pmoc.rtCrea) },
+    rt: { nome: txt(d.pmoc.rtNome), crea: txt(d.pmoc.rtCrea), registroUf: txt(d.pmoc.rtRegistroUf), rnp: txt(d.pmoc.rtRnp) },
     art: { numero: txt(d.pmoc.artNumero), arquivo: d.pmoc.artArquivoNome },
     texto: paragrafos(textoTecnico(d.pmoc.descricao, d.textoPadrao)),
     equipamentos: emOrdem.map((e) => ({ tag: txt(e.patrimonio) || "—", descricao: descricaoComExterna(e), tipo: tipoDoc(e), capacidade: capacidadeDoc(e.capacidade), local: localDoc(e) })),

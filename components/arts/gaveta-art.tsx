@@ -13,6 +13,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { FormArt, type OpcaoSimples, type RtOpcao } from "@/components/arts/form-art";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
 import type { ArtDetalhe, ItemArtTela } from "@/lib/arts/art-server";
+import { registroCompletoRt } from "@/lib/rt/registro";
 
 export const TOM_SITUACAO_ART: Record<SituacaoArt, TomStatus> = { VIGENTE: "ok", VENCENDO: "atencao", VENCIDA: "atrasado", ENCERRADA: "previsto", SEM_TERMINO: "previsto" };
 export const dataBr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
@@ -136,7 +137,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
                 {podeEditar && !art.encerrada && <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setEditando(true)} data-editar-art><Pencil className="h-3.5 w-3.5" /> Editar</Button>}
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                <dt className="text-ink-muted">Responsável técnico</dt><dd>{art.rtNome ?? "O do contrato ou o da empresa"}{art.registroRt ? ` · ${art.registroRt}` : ""}</dd>
+                <dt className="text-ink-muted">Responsável técnico</dt><dd data-art-rt>{[art.rtNome ?? "O do contrato ou o da empresa", registroCompletoRt({ crea: art.registroRt, registroUf: art.rtRegistroUf, rnp: art.rtRnp })].filter(Boolean).join(" · ")}</dd>
                 <dt className="text-ink-muted">Vigência</dt><dd>{dataBr(art.inicio)} a {dataBr(art.termino)}{art.situacao === "VENCENDO" || art.situacao === "VENCIDA" ? ` (${textoDias(art.dias)})` : ""}</dd>
                 {art.valor != null && (<><dt className="text-ink-muted">Valor</dt><dd>{art.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</dd></>)}
                 <dt className="text-ink-muted">Arquivo</dt>

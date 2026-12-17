@@ -20,6 +20,8 @@ export interface ProximaPortal { data: string; numero: string | null }
 export interface PlanoPortal {
   id: string; nome: string; unidadeId: string; unidadeNome: string; dataInicio: string; dataExpiracao: string; situacao: SituacaoPlanoPortal;
   rtNome: string | null; rtCrea: string | null; artNumero: string | null; temArt: boolean;
+  /** A UF do registro e o RNP do responsável técnico ligado ao plano */
+  rtRegistroUf?: string | null; rtRnp?: string | null;
   /** null: sem "Ver OS" no portal (a seção não aparece) */
   feitas: OsFeitaPortal[] | null; proximas: ProximaPortal[] | null;
   laudos: LaudoTela[];
@@ -47,7 +49,7 @@ export const ondePlanoDoPortal = (empresaId: string, clienteId: string, agora = 
 export async function planosDoPortal(empresaId: string, clienteId: string, op: { verOS: boolean }, agora = new Date()): Promise<PlanoPortal[]> {
   const planos = await prisma.pmoc.findMany({
     where: ondePlanoDoPortal(empresaId, clienteId, agora),
-    select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } },
+    select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, responsavelTecnico: { select: { registroUf: true, rnp: true } },
       unidade: { select: { nome: true } } },
     orderBy: [{ dataExpiracao: "desc" }, { nome: "asc" }],
   });
@@ -101,6 +103,7 @@ export async function planosDoPortal(empresaId: string, clienteId: string, op: {
     return {
       id: p.id, nome: p.nome, unidadeId: p.unidadeId, unidadeNome: p.unidade.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, situacao,
       rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: !!(p.art?.arquivoNome || p.artArquivoNome),
+      rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
       feitas, proximas,
       laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === p.unidadeId), agora, diasAviso),
     };
