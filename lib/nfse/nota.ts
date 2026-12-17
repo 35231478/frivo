@@ -7,7 +7,10 @@
  *
  * O que vai em cada nota (POST /nfse do PlugNotas, um array de notas; enviamos uma por requisição):
  *   { idIntegracao, prestador: { cpfCnpj }, tomador: { cpfCnpj, razaoSocial, email?, endereco },
- *     servico: [ { codigo, codigoTributacao, discriminacao, cnae?, iss, responsavelRetencao?, valor } ] }
+ *     servico: [ { codigo, codigoTributacao, discriminacao, cnae?, iss, responsavelRetencao?, retencao?, valor } ] }
+ *
+ * `retencao`: IR, PIS, COFINS, CSLL e INSS retidos, com os valores da fatura repartidos pelas notas
+ * (lib/nfse/retencoes-nota.ts).
  *
  * Uma nota por código: a prefeitura (ex.: Senador Canedo) não aceita códigos diferentes na mesma
  * nota. Os itens de serviço são agrupados pelo que vai no `servico` da nota: código municipal
@@ -20,6 +23,8 @@ import { formatarMoeda } from "@/lib/utils";
 import { pendenciasServicoNfse, servicoPlugNotas, type ServicoFiscal } from "@/lib/nfse/servico";
 import { ehCodigoIbge, LABEL_AMBIENTE, separarLogradouro, type Ambiente } from "@/lib/nfse/regras";
 import { rotuloDaOs } from "@/lib/os/aceite";
+import { retencaoPlugNotas, retencoesPorItem, somarRetencoes, type RetencaoNota } from "@/lib/nfse/retencoes-nota";
+import type { Detalhamento } from "@/lib/financeiro/retencoes";
 
 /* ───────── Status ───────── */
 export const STATUS_NOTA = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", "CANCELADO", "INTERROMPIDO"] as const;
@@ -162,7 +167,11 @@ export interface ItemEmissao {
 /** As cidades de prestação dos itens de uma nota, sem repetir (a tela mostra onde o serviço foi feito) */
 export const locaisDoGrupo = (g: { itens: readonly { item: Pick<ItemEmissao, "local"> }[] }): string[] =>
   [...new Set(g.itens.map(({ item }) => item.local).filter((x): x is string => !!x))];
-export interface OpcoesNota { aliquotaPadrao: number | null; cnaeEmpresa: string | null }
+export interface OpcoesNota {
+  aliquotaPadrao: number | null; cnaeEmpresa: string | null;
+  /** As retenções da fatura (calcularRetencoes): as federais vão para as notas, repartidas pelos itens */
+  retencoes?: Pick<Detalhamento, "linhas"> | null;
+}
 
 /** Pendências dos itens de serviço que ainda vão para nota: serviço do catálogo e os dados fiscais dele */
 export function pendenciasItens(itens: readonly ItemEmissao[], o: OpcoesNota): Pendencia[] {
@@ -214,6 +223,8 @@ export interface GrupoNota {
   aliquota: number;
   retido: boolean;
   itens: { item: ItemEmissao; desconto: number }[];
+  /** IR, PIS, COFINS, CSLL e INSS retidos nesta nota (a parte dela nos valores da fatura) */
+  retencoes: RetencaoNota[];
   valorServicos: number;
   valorDesconto: number;
   /** Base do `servico` da nota (sem valor e discriminação, que são da nota) */
@@ -261,6 +272,10 @@ export const MAX_DISCRIMINACAO = 2000;
  */
 export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o: OpcoesNota, ctx: ContextoDiscriminacao): GrupoNota[] {
   const descontos = ratearDesconto(itens.map((i) => i.valorTotal), desconto);
+  // A parte de cada item de serviço nas retenções federais da fatura (base = o valor do item com o desconto)
+  const bases = itens.map((i, k) => (i.tipo === "SERVICO" && i.valorTotal > 0 ? Math.max(Math.round((i.valorTotal - descontos[k]) * 100), 0) / 100 : 0));
+  const retencoesItem = retencoesPorItem(bases, o.retencoes ?? { linhas: [] });
+  const retencoesGrupo = new Map<string, RetencaoNota[][]>();
   const grupos = new Map<string, GrupoNota>();
   itens.forEach((item, idx) => {
     if (item.tipo !== "SERVICO" || item.emNota || !(item.valorTotal > 0) || !item.servico) return;
@@ -274,11 +289,13 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
     if (!g) {
       g = {
         chave, rotulo: "", municipio, codigoLc116: base.codigo, codigoTributacao: base.codigoTributacao, aliquota: Number(base.iss.aliquota), retido: base.iss.retido,
-        itens: [], valorServicos: 0, valorDesconto: 0, servico: base, discriminacao: "",
+        itens: [], retencoes: [], valorServicos: 0, valorDesconto: 0, servico: base, discriminacao: "",
       };
       grupos.set(chave, g);
+      retencoesGrupo.set(chave, []);
     }
     g.itens.push({ item, desconto: descontos[idx] });
+    retencoesGrupo.get(chave)!.push(retencoesItem[idx]);
     g.valorServicos = (centavos(g.valorServicos) + centavos(item.valorTotal)) / 100;
     g.valorDesconto = (centavos(g.valorDesconto) + centavos(descontos[idx])) / 100;
   });
@@ -286,6 +303,7 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
   const porCodigo = new Map<string, number>();
   for (const g of lista) porCodigo.set(g.codigoTributacao, (porCodigo.get(g.codigoTributacao) ?? 0) + 1);
   for (const g of lista) {
+    g.retencoes = somarRetencoes(retencoesGrupo.get(g.chave) ?? []);
     const lc = g.codigoTributacao !== g.codigoLc116 ? ` (LC 116 ${g.codigoLc116})` : "";
     const iss = (porCodigo.get(g.codigoTributacao) ?? 0) > 1 ? ` · ISS ${String(g.aliquota).replace(".", ",")}%${g.retido ? " retido" : ""}` : "";
     const cidade = g.municipio ? ` · ISS de ${g.municipio}` : "";
@@ -315,6 +333,8 @@ export interface DadosNota {
   discriminacao: string;
   valorServicos: number;
   valorDesconto: number;
+  /** IR, PIS, COFINS, CSLL e INSS retidos (vazio/ausente = o campo `retencao` não vai) */
+  retencoes?: readonly RetencaoNota[];
 }
 
 /** A nota no formato do POST /nfse do PlugNotas (o envio é um array com ela) */
@@ -322,6 +342,7 @@ export function corpoNotaPlugNotas(n: DadosNota) {
   const t = n.tomador;
   const { tipoLogradouro, logradouro } = separarLogradouro(t.endereco ?? "");
   const email = t.email?.trim();
+  const retencao = retencaoPlugNotas(n.retencoes);
   return {
     idIntegracao: n.id,
     prestador: { cpfCnpj: digitos(n.prestadorCnpj) },
@@ -345,6 +366,7 @@ export function corpoNotaPlugNotas(n: DadosNota) {
     servico: [{
       ...n.servico,
       discriminacao: n.discriminacao.trim(),
+      ...(retencao ? { retencao } : {}),
       valor: { servico: n.valorServicos, ...(n.valorDesconto > 0 ? { descontoIncondicionado: n.valorDesconto } : {}) },
     }],
   };
