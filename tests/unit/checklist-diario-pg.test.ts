@@ -360,6 +360,28 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
     expect((await chamar("checklist-diario/config", "GET")).json).toMatchObject({ ativo: false, templateId: null });
   });
 
+  it("17/12 (FR 13): Frota desligada barra criar/mudar modelo e a configuração, mesmo para quem gerencia Configurações; ler continua", async () => {
+    logar(montarPermissoes({ configuracoes: ["visualizar", "gerenciar"] }), { role: "OPERADOR", tecnicoId: null, id: "g1" });
+    const desligada = { ativo: false, dias: [1], templateId: null, todos: true, tecnicos: [] };
+    const doModelo = async (metodo: string, corpo?: unknown) => {
+      const mod = await import("@/app/api/checklist-templates/[id]/route");
+      const req = new NextRequest("http://localhost/api/checklist-templates/tpl", { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+      return ((mod as any)[metodo](req, { params: Promise.resolve({ id: "tpl" }) }) as Promise<Response>);
+    };
+    await desligarFrota(async () => {
+      const modelos = await prisma.checklistTemplate.count();
+      expect((await chamar("checklist-templates", "POST", { nome: "Novo", itens: [] })).status).toBe(403);
+      expect((await doModelo("PUT", { nome: "Trocado" })).status).toBe(403);
+      expect((await doModelo("DELETE")).status).toBe(403);
+      expect((await chamar("checklist-diario/config", "PUT", desligada)).status).toBe(403);
+      expect(await prisma.checklistTemplate.count()).toBe(modelos);
+      expect((await prisma.checklistTemplate.findUnique({ where: { id: "tpl" } }))?.nome).not.toBe("Trocado");
+      expect((await chamar("checklist-diario/config", "GET")).status).toBe(200);
+    });
+    // Frota ligada: a mesma pessoa salva
+    expect((await chamar("checklist-diario/config", "PUT", desligada)).status).toBe(200);
+  });
+
   /* ═════════════ D13 (App pronto pra janeiro 2): corrigir o checklist do veículo até o fim do dia ═════════════ */
   describe("D13: o colaborador corrige o checklist de hoje", () => {
     const corrigir = (extra: Record<string, unknown> = {}) => feito({ correcao: true, ...extra });

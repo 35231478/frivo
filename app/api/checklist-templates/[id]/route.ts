@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
-import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { checklistTemplateEditarSchema } from "@/lib/validations";
 import { mesmoConteudo, planejarFilhos } from "@/lib/sincronizar-filhos";
 import { motivoNaoInativarModeloChecklist } from "@/lib/cadastros/regras-arquivar";
@@ -26,6 +26,9 @@ export async function GET(_: NextRequest, { params }: Params) {
 export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirAlgumaPermissao([["configuracoes", "gerenciar"], ["veiculos", "gerenciar"]]);
   if (guard.erro) return guard.resposta;
+  // FR 13: com a Frota desligada, nem quem gerencia Configurações cria ou muda modelo/config do checklist
+  const semFrota = await exigirModuloNaApi(guard.session.user!.empresaId, "veiculos");
+  if (semFrota) return semFrota;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const { id } = await params;
@@ -75,6 +78,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
 export async function DELETE(_: NextRequest, { params }: Params) {
   const guard = await exigirAlgumaPermissao([["configuracoes", "gerenciar"], ["veiculos", "gerenciar"]]);
   if (guard.erro) return guard.resposta;
+  // FR 13: com a Frota desligada, nem quem gerencia Configurações cria ou muda modelo/config do checklist
+  const semFrota = await exigirModuloNaApi(guard.session.user!.empresaId, "veiculos");
+  if (semFrota) return semFrota;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const { id } = await params;

@@ -182,7 +182,7 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
           {valores.exercicio.trim() && (
             <label className="flex items-center gap-2 text-sm text-ink">
               <input type="checkbox" checked={registrarCrlv} onChange={(e) => setRegistrarCrlv(e.target.checked)} className="accent-primary-600" />
-              Registrar &quot;CRLV {valores.exercicio.trim()}&quot; na aba Documentos (sem anexar a foto)
+              Registrar &quot;CRLV {valores.exercicio.trim()}&quot; nos documentos do veículo (sem anexar a foto)
             </label>
           )}
           {privacidade}
