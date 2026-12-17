@@ -106,7 +106,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 }
 
 /**
- * Excluir é reversível: inativa (o checklist sai da lista e das contagens; respostas e fotos ficam).
+ * Inativar (o checklist sai da lista e das contagens; respostas e fotos ficam).
  * Inativar: Veículos › excluir. Repetir não muda a data nem o autor da primeira vez.
  */
 export async function DELETE(_req: NextRequest, { params }: Params) {

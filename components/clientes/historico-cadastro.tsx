@@ -3,30 +3,48 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Pencil, Plus } from "lucide-react";
 import { HistoricoCliente } from "@/components/clientes/historico-cliente";
+import { AtividadesDoCliente } from "@/components/clientes/atividades-cliente";
+import { AtendimentoCliente } from "@/components/forms/atendimento-cliente";
 import { cn, formatarData } from "@/lib/utils";
 import { porDia } from "@/lib/clientes/atendimentos";
 import { fraseDaAlteracao, type AcaoCliente, type AlteracaoCampo } from "@/lib/clientes/alteracoes";
 
 interface Registro { id: string; acao: AcaoCliente; quem: string | null; em: string; alteracoes: AlteracaoCampo[] }
 
+/** As vistas da aba Histórico, na ordem da tela */
+export const VISTAS_HISTORICO = [
+  ["atividades", "Atividades"], ["os", "Ordens de serviço"], ["cadastro", "Cadastro"], ["tudo", "Tudo o que aconteceu"],
+] as const;
+export type VistaHistorico = (typeof VISTAS_HISTORICO)[number][0];
+
 /**
- * A aba Histórico do cliente. Como no Field, "Cadastro": por dia, quem atualizou o cliente, com cada campo de e para,
- * e "Cliente criado por". Do Frivo, ao lado: "Tudo o que aconteceu" (OS, orçamentos, cobranças, portal, e-mails...).
- * Só leitura.
+ * A aba Histórico do cliente. IN-20 (decisão do Edione, 17/12): a antiga aba "Atendimento" (que se confundia com a tela
+ * Atendimento) entrou aqui, e a ficha tem um Histórico só:
+ *  - "Atividades": a linha do tempo das atividades, como o Atendimento do Field;
+ *  - "Ordens de serviço": as OS do cliente, com período, busca e Nova OS;
+ *  - "Cadastro": como no Field, por dia, quem atualizou o cliente, com cada campo de e para;
+ *  - "Tudo o que aconteceu": OS, orçamentos, cobranças, portal, e-mails...
+ * Cada vista só busca quando é aberta pela primeira vez, e fica guardada ao trocar. Só leitura.
  */
 export function HistoricoCadastroCliente({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
-  const [vista, setVista] = useState<"cadastro" | "tudo">("cadastro");
+  const [vista, setVista] = useState<VistaHistorico>("atividades");
+  const [abertas, setAbertas] = useState<Set<VistaHistorico>>(() => new Set(["atividades"]));
+  const abrir = (v: VistaHistorico) => { setVista(v); setAbertas((a) => (a.has(v) ? a : new Set(a).add(v))); };
+  const ve = (v: VistaHistorico) => ativo && vista === v;
   return (
     <div className="space-y-4" data-historico-field>
-      <div className="inline-flex rounded-lg border border-surface-border bg-white p-0.5" role="tablist" aria-label="O que ver no histórico">
-        {([["cadastro", "Cadastro"], ["tudo", "Tudo o que aconteceu"]] as const).map(([id, rotulo]) => (
-          <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => setVista(id)} data-vista-historico={id}
+      <div className="inline-flex flex-wrap rounded-lg border border-surface-border bg-white p-0.5" role="tablist" aria-label="O que ver no histórico">
+        {VISTAS_HISTORICO.map(([id, rotulo]) => (
+          <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => abrir(id)} data-vista-historico={id}
             className={cn("px-3 h-8 rounded-md text-sm font-medium", vista === id ? "bg-primary-500 text-white" : "text-ink-muted hover:text-ink")}>
             {rotulo}
           </button>
         ))}
       </div>
-      {vista === "cadastro" ? <Cadastro clienteId={clienteId} ativo={ativo} /> : <HistoricoCliente clienteId={clienteId} ativo={ativo} />}
+      {abertas.has("atividades") && <div hidden={vista !== "atividades"}><AtividadesDoCliente clienteId={clienteId} ativo={ve("atividades")} /></div>}
+      {abertas.has("os") && <div hidden={vista !== "os"}><AtendimentoCliente clienteId={clienteId} ativo={ve("os")} /></div>}
+      {abertas.has("cadastro") && <div hidden={vista !== "cadastro"}><Cadastro clienteId={clienteId} ativo={ve("cadastro")} /></div>}
+      {abertas.has("tudo") && <div hidden={vista !== "tudo"}><HistoricoCliente clienteId={clienteId} ativo={ve("tudo")} /></div>}
     </div>
   );
 }

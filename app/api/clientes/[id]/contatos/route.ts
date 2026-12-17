@@ -20,6 +20,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const contatos = await prisma.contatoCliente.findMany({
     where: { clienteId: id, empresaId, ativo: true },
     orderBy: [{ principal: "desc" }, { nome: "asc" }],
+    // Acessos por local (#607, PR 3): os locais do Usuário de local, para a aba Portal
+    include: { locaisPortal: { select: { unidadeId: true, padrao: true }, orderBy: { criadoEm: "asc" } } },
   });
 
   return NextResponse.json(contatos.map(contatoSeguro));

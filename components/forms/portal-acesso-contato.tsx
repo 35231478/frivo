@@ -8,12 +8,18 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { PERMISSOES_PORTAL, whatsappLink } from "@/lib/utils";
 import { mensagemDoAcesso } from "@/lib/portal/senha-provisoria";
 import { KeyRound, Mail, MessageCircle, Check, AlertCircle, ShieldOff, Copy, RefreshCw } from "lucide-react";
+import { PERMISSOES_SO_DO_ADMINISTRADOR, type PapelPortal } from "@/lib/portal/escopo-local";
 
 export interface AcessoChange {
   temAcesso: boolean;
   senhaProvisoria: string | null;
   acessoConcedidoEm: string | null;
+  /** O papel ou os locais mudaram (deste contato ou do Administrador anterior): a lista relê os contatos */
+  papelMudou?: boolean;
 }
+
+/** Os locais do contato na tela: "todos" (Administrador, ou sem papel como os de hoje) ou só alguns (Usuário de local) */
+type Alcance = "TODOS" | "ALGUNS";
 
 interface Props {
   clienteId: string;
@@ -24,6 +30,11 @@ interface Props {
   temAcesso: boolean;
   acessoConcedidoEmInicial?: string | Date | null;
   permissoesIniciais?: Record<string, boolean> | null;
+  /** Acessos por local (#607, PR 3): o papel gravado (vazio = todos os locais, como sempre foi) */
+  papelInicial?: PapelPortal | null;
+  locaisIniciais?: { unidadeId: string; padrao: boolean }[];
+  /** Os locais ativos do cliente. Sem nenhum, a escolha de locais não aparece */
+  locaisDoCliente?: { id: string; nome: string }[];
   onChange?: (info: AcessoChange) => void;
 }
 
@@ -35,6 +46,7 @@ export function textoConviteEnviado(email: string, validadeHoras?: number | null
 export function PortalAcessoContato({
   clienteId, contatoId, contatoNome, emailInicial, whatsappInicial,
   temAcesso: temAcessoInicial, acessoConcedidoEmInicial, permissoesIniciais, onChange,
+  papelInicial = null, locaisIniciais = [], locaisDoCliente = [],
 }: Props) {
   const [aberto, setAberto] = useState(false);
   const [email, setEmail] = useState(emailInicial ?? "");
@@ -55,6 +67,15 @@ export function PortalAcessoContato({
   const [perms, setPerms] = useState<Record<string, boolean>>(
     permissoesIniciais ?? (temAcessoInicial ? {} : PERMISSOES_PADRAO_CONCESSAO),
   );
+  // Locais (#607, PR 3). O papel só vai no pedido quando alguém mexe aqui: o contato de hoje continua sem papel
+  // Sem papel (os contatos de hoje): nenhuma opção marcada; o contato vê todos os locais, como sempre foi
+  const [alcance, setAlcance] = useState<Alcance | null>(papelInicial === "LOCAL" ? "ALGUNS" : papelInicial === "ADMINISTRADOR" ? "TODOS" : null);
+  const [locais, setLocais] = useState<string[]>(locaisIniciais.map((l) => l.unidadeId));
+  const [localPadrao, setLocalPadrao] = useState<string | null>(locaisIniciais.find((l) => l.padrao)?.unidadeId ?? locaisIniciais[0]?.unidadeId ?? null);
+  const [mexeuNoPapel, setMexeuNoPapel] = useState(false);
+  // Já há um Administrador: quem salva escolhe o que acontece com ele
+  const [adminAtual, setAdminAtual] = useState<{ id: string; nome: string } | null>(null);
+  const soDoAdministrador = (chave: string) => alcance === "ALGUNS" && (PERMISSOES_SO_DO_ADMINISTRADOR as readonly string[]).includes(chave);
   const [salvando, setSalvando] = useState(false);
   const [acao, setAcao] = useState<"salvar" | "gerar" | "convite" | "revogar" | null>(null);
   const [fb, setFb] = useState<{ t: "ok" | "erro"; m: string } | null>(null);
@@ -65,16 +86,24 @@ export function PortalAcessoContato({
     onChange?.({ temAcesso, senhaProvisoria, acessoConcedidoEm: null, ...info });
   }
 
-  async function salvar() {
+  async function salvar(administradorAnterior?: "LOCAL" | "REVOGAR") {
     setFb(null);
     if (!email) { setFb({ t: "erro", m: "Informe o e-mail de acesso." }); return; }
+    if (mexeuNoPapel && alcance === "ALGUNS" && !locais.length) { setFb({ t: "erro", m: "Escolha ao menos um local." }); return; }
     setSalvando(true); setAcao("salvar");
     try {
+      const papel = mexeuNoPapel && alcance ? { papel: alcance === "ALGUNS" ? "LOCAL" : "ADMINISTRADOR", locais: alcance === "ALGUNS" ? locais : [], localPadrao } : {};
       const res = await fetch(`/api/clientes/${clienteId}/contatos/${contatoId}/acesso-portal`, {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, ativo: true, permissoes: perms }),
+        body: JSON.stringify({ email, ativo: true, permissoes: perms, ...papel, ...(administradorAnterior ? { administradorAnterior } : {}) }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setFb({ t: "erro", m: e.erro ?? "Erro ao salvar." }); return; }
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        if (e.administradorAtual) { setAdminAtual(e.administradorAtual); return; }
+        setFb({ t: "erro", m: e.erro ?? "Erro ao salvar." }); return;
+      }
+      const papelMudou = mexeuNoPapel || !!administradorAnterior;
+      setAdminAtual(null); setMexeuNoPapel(false);
       const data = await res.json().catch(() => ({}));
       setTemAcesso(true);
       // Convite enviado: a senha provisória não aparece (o link do e-mail basta). Sem e-mail, ela é a alternativa.
@@ -83,7 +112,7 @@ export function PortalAcessoContato({
       setFb(!data.senhaProvisoria ? { t: "ok", m: "Acesso atualizado." }
         : data.conviteEnviado ? { t: "ok", m: textoConviteEnviado(email, data.validadeConviteHoras) }
         : { t: "erro", m: `Acesso liberado, mas o convite por e-mail não saiu (${data.conviteErro ?? "erro no envio"}). Repasse a senha provisória abaixo ou pelo WhatsApp.` });
-      onChange?.({ temAcesso: true, senhaProvisoria: data.conviteEnviado ? null : data.senhaProvisoria ?? null, acessoConcedidoEm: data.acessoConcedidoEm ?? null });
+      onChange?.({ temAcesso: true, senhaProvisoria: data.conviteEnviado ? null : data.senhaProvisoria ?? null, acessoConcedidoEm: data.acessoConcedidoEm ?? null, papelMudou });
     } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
   }
 
@@ -188,17 +217,76 @@ export function PortalAcessoContato({
         <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="email@cliente.com" />
       </div>
 
+      {locaisDoCliente.length > 0 && (
+        <fieldset data-locais-acesso>
+          <legend className="text-[11px] font-semibold text-ink mb-1">Locais</legend>
+          <div className="space-y-1">
+            <label className="flex items-start gap-2 text-sm text-ink min-h-[32px]">
+              <input type="radio" name={`alcance-${contatoId}`} checked={alcance === "TODOS"} onChange={() => { setAlcance("TODOS"); setMexeuNoPapel(true); }} className="mt-1" data-alcance="TODOS" />
+              <span>Todos os locais <span className="text-xs text-ink-muted">(Administrador: um por cliente)</span></span>
+            </label>
+            <label className="flex items-start gap-2 text-sm text-ink min-h-[32px]">
+              <input type="radio" name={`alcance-${contatoId}`} checked={alcance === "ALGUNS"} onChange={() => { setAlcance("ALGUNS"); setMexeuNoPapel(true); }} className="mt-1" data-alcance="ALGUNS" />
+              <span>Só alguns locais <span className="text-xs text-ink-muted">(Usuário de local)</span></span>
+            </label>
+          </div>
+          {alcance === null && (
+            <p className="text-[11px] text-ink-muted mt-1" data-sem-papel>Sem papel: vê todos os locais, como sempre foi. Escolha uma opção para usar os acessos por local.</p>
+          )}
+          {alcance === "ALGUNS" && (
+            <div className="mt-2 ml-6 space-y-1" data-escolha-locais>
+              {locaisDoCliente.map((l) => (
+                <label key={l.id} className="flex items-center gap-2 text-sm text-ink min-h-[32px]">
+                  <input
+                    type="checkbox" checked={locais.includes(l.id)} data-local={l.id}
+                    onChange={(e) => {
+                      setMexeuNoPapel(true);
+                      const novo = e.target.checked ? [...locais, l.id] : locais.filter((x) => x !== l.id);
+                      setLocais(novo);
+                      setLocalPadrao(localPadrao && novo.includes(localPadrao) ? localPadrao : novo[0] ?? null);
+                    }}
+                  />
+                  {l.nome}
+                </label>
+              ))}
+              {locais.length > 1 && (
+                <label className="block text-[11px] font-semibold text-ink pt-1">
+                  Local padrão do chamado
+                  <select value={localPadrao ?? ""} onChange={(e) => { setLocalPadrao(e.target.value); setMexeuNoPapel(true); }} className="mt-1 block w-full sm:w-64 h-9 rounded-lg border border-surface-border bg-white px-2 text-sm font-normal" data-local-padrao>
+                    {locais.map((id) => <option key={id} value={id}>{locaisDoCliente.find((l) => l.id === id)?.nome ?? id}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+        </fieldset>
+      )}
+
       <div>
         <p className="text-[11px] font-semibold text-ink mb-1">Permissões</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 divide-y divide-surface-linha sm:divide-y-0">
           {PERMISSOES_PORTAL.map((p) => (
-            <ToggleSwitch key={p.chave} label={p.label} checked={!!perms[p.chave]} onChange={(v) => setPerms((s) => ({ ...s, [p.chave]: v }))} />
+            <ToggleSwitch key={p.chave} label={p.label} checked={!!perms[p.chave] && !soDoAdministrador(p.chave)} disabled={soDoAdministrador(p.chave)} onChange={(v) => setPerms((s) => ({ ...s, [p.chave]: v }))} />
           ))}
         </div>
+        {alcance === "ALGUNS" && (
+          <p className="text-[11px] text-ink-muted mt-1" data-so-do-administrador>Faturas, boletos, valores, aprovação de medições e pedido de compra ficam só com o Administrador.</p>
+        )}
       </div>
 
+      {adminAtual && (
+        <div className="border border-atencao/30 bg-atencao-claro rounded-lg p-2.5 space-y-2" data-trocar-administrador>
+          <p className="text-xs text-atencao-texto">{adminAtual.nome} é o Administrador deste cliente. Para {contatoNome} ser o Administrador, o que acontece com {adminAtual.nome}?</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" className="text-xs h-8" loading={salvando && acao === "salvar"} onClick={() => salvar("LOCAL")} data-anterior="LOCAL">Passa a Usuário de local</Button>
+            <Button type="button" variant="secondary" className="text-xs h-8" loading={salvando && acao === "salvar"} onClick={() => salvar("REVOGAR")} data-anterior="REVOGAR">Revogar o acesso</Button>
+            <button type="button" className="text-xs font-medium text-ink-muted hover:text-ink min-h-[32px] px-1" onClick={() => setAdminAtual(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" loading={salvando && acao === "salvar"} onClick={salvar} className="text-xs h-8" data-salvar-acesso><Check className="w-3.5 h-3.5" /> {temAcesso ? "Salvar acesso" : "Enviar convite de acesso"}</Button>
+        <Button type="button" loading={salvando && acao === "salvar"} onClick={() => salvar()} className="text-xs h-8" data-salvar-acesso><Check className="w-3.5 h-3.5" /> {temAcesso ? "Salvar acesso" : "Enviar convite de acesso"}</Button>
         {temAcesso && (
           <>
             <Button type="button" variant="secondary" loading={salvando && acao === "convite"} onClick={enviarConvite} className="text-xs h-8" data-convite-email><Mail className="w-3.5 h-3.5" /> Reenviar convite</Button>

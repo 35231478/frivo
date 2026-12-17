@@ -234,7 +234,9 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR A — os materiais da obra (PostgreSQ
     expect([r.status, r.json.mudou]).toEqual([200, true]);
     // Gás: recebido 8 pela nota (não passa pelo estoque: cobre direto). Restante 12 − 8 → falta 4
     expect(numeros(linha(await materiais(0), "gas"))).toEqual([12, null, 0, 0, 0, 8, 0, 12, 4, 4]);
-    expect((await chamar("notaObra", "GET", { id: nota.id })).json.map((i: any) => i.projetoId)).toEqual([obra, obra]);
+    // ES-20 (varredura 16/12): a rota GET saiu (sem chamador); a obra de cada item é a que a tela da nota lê do lib
+    const { obraDosItensDaNota } = await import("@/lib/projetos/materiais-server");
+    expect((await obraDosItensDaNota("e1", nota.id)).map((i: any) => i.projetoId)).toEqual([obra, obra]);
     // Por item: o frete sai da obra
     expect((await chamar("notaObra", "PUT", { id: nota.id, corpo: { itens: [{ id: i1.id, projetoId: obra }, { id: i2.id, projetoId: null }] } })).status).toBe(200);
     expect(await trilha("NOTA_LIGADA")).toEqual(["NF 456/1 (Distribuidora Frio Sul (fictícia)): a nota inteira"]);
@@ -253,7 +255,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR A — os materiais da obra (PostgreSQ
     so({ projetos: ["visualizar"], estoque: ["visualizar"] });
     expect((await chamar("notaObra", "PUT", { id: nota.id, corpo: { itens: [{ id: i1.id, projetoId: null }] } })).status).toBe(403);
     so({ estoque: ["gerenciar"] });
-    expect((await chamar("notaObra", "GET", { id: nota.id })).status).toBe(403);
+    expect((await chamar("notaObra", "PUT", { id: nota.id, corpo: { itens: [{ id: i1.id, projetoId: null }] } })).status).toBe(403);
   });
 
   it("reservar para a obra: a separação da OS (o item 'Materiais da obra' de valor zero, a RESERVA no estoque); de novo, no mesmo material", async () => {

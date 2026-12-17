@@ -2,11 +2,12 @@
 
 /**
  * Configurações › Checklists de veículo › "Checklist obrigatório no app": nos dias escolhidos, quem tem veículo padrão
- * só usa o app do técnico depois do checklist do veículo (ou de "Hoje não vou usar o veículo"). Por empresa:
+ * só usa o app do colaborador depois do checklist do veículo (ou de "Hoje não vou usar o veículo"). Por empresa:
  * ligar/desligar, dias da semana, o modelo usado e quem é obrigado (todos com veículo padrão, ou só os escolhidos).
  * Sem Configurações/Frota › gerenciar: só leitura.
  */
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DICA_RESPONSAVEL_X_PADRAO, listaDaSugestao, type SugestaoPadrao } from "@/lib/veiculos/responsavel-padrao";
 import { cn } from "@/lib/utils";
@@ -71,9 +72,10 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
         <div>
           <h2 className="flex items-center gap-1 text-base font-semibold text-ink">
             Checklist obrigatório no app
-            <Dica rotulo="Checklist obrigatório no app" texto="Ao abrir o app do técnico, nos dias escolhidos, a única tela do colaborador com veículo padrão é o checklist do veículo. Feito (ou “Hoje não vou usar o veículo”), o app libera até o próximo dia de checklist. Item com problema não trava: o checklist fica “Com alertas” e o sino avisa o gestor. Sem sinal, o checklist fica no aparelho e libera na hora; sobe quando o sinal voltar. O histórico fica em Veículos › Checklist › Diário." />
+            <Dica rotulo="Checklist obrigatório no app" texto="Nos dias escolhidos, o app do colaborador abre no checklist do veículo padrão e libera depois dele (ou de “Hoje não vou usar o veículo”). Item com problema não trava: o checklist fica “Com alertas” e o sino avisa o gestor. Sem sinal, fica no aparelho e sobe quando o sinal voltar." />
           </h2>
           <p className="text-sm text-ink-muted">Antes de começar o dia, o colaborador confere o veículo padrão dele.</p>
+          <p className="text-sm text-ink-muted" data-link-preenchidos>Os checklists enviados e o histórico de cada dia ficam em <Link href="/veiculos/checklist?aba=preenchidos" className="font-medium text-primary-700 hover:underline">Checklist de veículo</Link>.</p>
         </div>
       </div>
 
@@ -141,7 +143,6 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
       {/* QA-57: responsável do veículo e veículo padrão são vínculos diferentes; quem só é responsável fica sem checklist */}
       {(sugestao.aplicar.length > 0 || sugestao.variosVeiculos.length > 0) && (
         <div className="space-y-2 rounded-lg border border-surface-border bg-surface-alt px-3 py-2.5 text-sm" data-responsavel-padrao>
-          <p className="text-ink-muted">{DICA_RESPONSAVEL_X_PADRAO}</p>
           {sugestao.aplicar.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <p className="min-w-0 flex-1 text-ink" data-responsavel-sem-padrao>

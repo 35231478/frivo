@@ -160,7 +160,7 @@ describe("checklist de veículo — as regras (tela e rota usam as mesmas)", () 
 });
 
 /* ═════════ Conserto 1: checklist de veículo preenchido ═════════ */
-describe("checklists preenchidos (Detalhe, Editar, Excluir reversível)", () => {
+describe("checklists preenchidos (Detalhe, Editar, Inativar)", () => {
   const linha = (id: string, extra: object = {}) => ({
     id, status: "CONCLUIDO", criadoEm: "2026-11-10T12:00:00.000Z", editadoEm: null, inativadoEm: null, veiculoId: "v1",
     veiculo: { placa: "FRV1A01", modelo: "Fiorino" }, colaborador: { nome: "João" }, template: { nome: "Checklist diário" }, inativadoPor: null, totalItens: 3, alertas: 0, ...extra,
@@ -191,7 +191,7 @@ describe("checklists preenchidos (Detalhe, Editar, Excluir reversível)", () => 
   const acoesDe = (id: string) => $$(`tr[data-checklist="${id}"] [data-acoes-checklist] button`).map((b) => b.getAttribute("title"));
   const abaInativos = () => clicar($('[data-checklists-preenchidos] [data-aba="inativos"]'));
 
-  it("quem só visualiza: a lista (tabela e cartões) com Detalhe; sem Editar, Excluir nem Reativar", async () => {
+  it("quem só visualiza: a lista (tabela e cartões) com Detalhe; sem Editar, Inativar nem Reativar", async () => {
     await abrir(V(["visualizar"]));
     expect(linhas()).toEqual(["p1", "p2"]);
     expect(acoesDe("p1")).toEqual(["Detalhe"]);
@@ -206,7 +206,7 @@ describe("checklists preenchidos (Detalhe, Editar, Excluir reversível)", () => 
     expect(txt($("tr[data-checklist='p3']"))).toContain("Ana");
   });
 
-  it("cada permissão libera só a sua ação: gerenciar edita e reativa; excluir exclui", async () => {
+  it("cada permissão libera só a sua ação: gerenciar edita e reativa; excluir inativa", async () => {
     await abrir(V(["visualizar", "gerenciar"]));
     expect(acoesDe("p1")).toEqual(["Detalhe", "Editar"]);
     await abaInativos();
@@ -214,15 +214,16 @@ describe("checklists preenchidos (Detalhe, Editar, Excluir reversível)", () => 
     act(() => root.unmount()); caixa.remove();
 
     await abrir(V(["visualizar", "excluir"]));
-    expect(acoesDe("p1")).toEqual(["Detalhe", "Excluir"]);
+    expect(acoesDe("p1")).toEqual(["Detalhe", "Inativar"]);
     await abaInativos();
     expect(acoesDe("p3")).toEqual(["Detalhe"]);
   });
 
   it("a instrução está no ⓘ; a busca filtra por placa, colaborador ou modelo; lista vazia diz o que é", async () => {
     await abrir(V(["visualizar"]));
-    expect(dica("Checklists preenchidos")).toContain("Excluir é reversível");
-    expect(txt($("[data-checklists-preenchidos]"))).not.toContain("Excluir é reversível");
+    expect(dica("Checklists preenchidos")).toContain("pode ser reativado na aba Inativos");
+    expect(dica("Checklists preenchidos")).not.toContain("Excluir");
+    expect(txt($("[data-checklists-preenchidos]"))).not.toContain("pode ser reativado na aba Inativos");
     expect(txt($("[data-contagem-checklists]"))).toBe("2 checklists");
     await digitar($('[data-checklists-preenchidos] input[aria-label="Pesquisar checklists"]'), "saveiro");
     expect(linhas()).toEqual(["p2"]);
@@ -245,10 +246,10 @@ describe("checklists preenchidos (Detalhe, Editar, Excluir reversível)", () => 
     expect(chamadas.filter((c) => c.url.startsWith("/api/checklists")).at(-1)!.url).toBe("/api/checklists?veiculoId=v1&inativos=1");
   });
 
-  it("Excluir pede confirmação dizendo que é reversível; cancelar não grava", async () => {
+  it("17/12 (FR 11): Inativar pede confirmação dizendo que é reversível; cancelar não grava", async () => {
     await abrir(V(["visualizar", "excluir"]));
     await clicar(naLinha("p1", "[data-inativar-checklist]"));
-    expect(txt(confirmacao())).toContain("Excluir este checklist?");
+    expect(txt(confirmacao())).toContain("Inativar este checklist?");
     expect(txt(confirmacao())).toContain("FRV1A01");
     expect(txt(confirmacao())).toContain("reativar na aba Inativos");
     await clicar($("[data-confirmar-nao]"));
@@ -257,7 +258,7 @@ describe("checklists preenchidos (Detalhe, Editar, Excluir reversível)", () => 
     expect(linhas()).toEqual(["p1", "p2"]);
   });
 
-  it("Excluir aceito: avisa e recarrega a lista; recusado (403): a lista NÃO é recarregada e o motivo aparece", async () => {
+  it("Inativar aceito: avisa e recarrega a lista; recusado (403): a lista NÃO é recarregada e o motivo aparece", async () => {
     respostas["DELETE /api/checklists/p1"] = { status: 200, corpo: { ok: true, ativo: false } };
     respostas["DELETE /api/checklists/p2"] = RECUSA;
     await abrir(V(["visualizar", "excluir"]));
@@ -272,7 +273,7 @@ describe("checklists preenchidos (Detalhe, Editar, Excluir reversível)", () => 
 
     await clicar(naLinha("p1", "[data-inativar-checklist]"));
     await clicar($("[data-confirmar-sim]"));
-    expect((await toasts()).at(-1)).toEqual(["Checklist excluído. Está na aba Inativos.", "sucesso"]);
+    expect((await toasts()).at(-1)).toEqual(["Checklist inativado. Está na aba Inativos.", "sucesso"]);
     expect(leituras("/api/checklists?")).toBe(2);
   });
 

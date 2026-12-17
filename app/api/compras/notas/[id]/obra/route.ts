@@ -4,8 +4,8 @@ import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { notaObraSchema } from "@/lib/projetos/materiais";
-import { ligarNotaAObra, obraDosItensDaNota } from "@/lib/projetos/materiais-server";
-import { quemDa, SEM_CACHE, tratar } from "@/lib/projetos/rotas";
+import { ligarNotaAObra } from "@/lib/projetos/materiais-server";
+import { quemDa, tratar } from "@/lib/projetos/rotas";
 
 /** Quem liga a nota à obra: quem cuida da nota (Estoque › Gerenciar ou Compras › Gerenciar) e vê as obras */
 async function guarda() {
@@ -18,14 +18,6 @@ async function guarda() {
   const semModulo = await exigirModuloNaApi(u.empresaId, "projetos");
   if (semModulo) return { erro: semModulo };
   return { session };
-}
-
-/** GET — a obra de cada item da nota */
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const g = await guarda();
-  if (g.erro) return g.erro;
-  const { id } = await params;
-  return NextResponse.json(await obraDosItensDaNota(g.session.user!.empresaId, id), { headers: SEM_CACHE });
 }
 
 /** PUT { itens: [{ id, projetoId | null }] } — liga (ou desliga) a nota inteira ou item a item a uma obra, com a trilha */

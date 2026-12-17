@@ -214,7 +214,6 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
         <div className="flex-1 min-w-0">
           <p className="flex items-center gap-2 flex-wrap">
             <span className={cn("font-semibold text-ink", compacto ? "text-base" : "text-lg")}>{compacto ? "Atualizar pelo documento (CRLV)" : "Preencher com foto do documento"}</span>
-            {!compacto && <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-primary-700 bg-primary-100 px-2 py-0.5 rounded-full"><Sparkles className="w-3 h-3" /> Recomendado</span>}
           </p>
           <p className="text-sm text-ink-muted mt-1">
             {lendo

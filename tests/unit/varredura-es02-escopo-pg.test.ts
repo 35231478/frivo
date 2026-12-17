@@ -32,6 +32,15 @@ async function chamar(rota: string, metodo: string, corpo?: unknown, params: Rec
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
+/** ES-20 (varredura 16/12): a rota GET da fila saiu (sem chamador); a fila é a da tela, com o escopo da sessão */
+async function filaDaSessao(qual: "separacao" | "devolucao") {
+  const [{ filtroOrdens }, { filaSeparacao }, { filaDevolucao }] = await Promise.all([
+    import("@/lib/escopo/proprios"), import("@/lib/estoque/separacao-server"), import("@/lib/estoque/devolucao-server"),
+  ]);
+  const u = sessao.atual.user;
+  const lista = await (qual === "separacao" ? filaSeparacao : filaDevolucao)(u.empresaId, filtroOrdens(u));
+  return { status: 200, json: JSON.parse(JSON.stringify(lista)) };
+}
 const ids = (r: { json: any }) => (r.json as any[]).map((o) => o.numero).sort();
 
 describe.skipIf(!URL_PG)("ES-02: Ver só os próprios nas filas A separar e A devolver (PostgreSQL real)", () => {
@@ -43,7 +52,7 @@ describe.skipIf(!URL_PG)("ES-02: Ver só os próprios nas filas A separar e A de
     process.env.DATABASE_URL = url;
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
-    await Promise.all(["estoque/separacao", "estoque/devolucao", "ordens/[id]/separacao", "alertas"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
+    await Promise.all(["ordens/[id]/separacao", "alertas"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
     await prisma.empresa.create({ data: { id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" } });
     await prisma.usuario.createMany({ data: [{ id: "u1", empresaId: "e1", nome: "Ana", email: "a@x.com", senha: "x" }, { id: "u2", empresaId: "e1", nome: "Bia", email: "b@x.com", senha: "x" }] });
     await prisma.configuracao.create({ data: { empresaId: "e1" } }).catch(() => {});
@@ -70,10 +79,10 @@ describe.skipIf(!URL_PG)("ES-02: Ver só os próprios nas filas A separar e A de
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("com a marca, as duas filas e o sino mostram só as OS da pessoa; a OS do outro segue 404 na rota", async () => {
+  it("com a marca, as duas filas e o sino mostram só as OS da pessoa; a OS do outro segue 404 na rota da OS", async () => {
     logar(SO_PROPRIOS);
-    expect(ids(await chamar("estoque/separacao", "GET"))).toEqual(["OS-ANA"]);
-    expect(ids(await chamar("estoque/devolucao", "GET"))).toEqual(["CANC-ANA"]);
+    expect(ids(await filaDaSessao("separacao"))).toEqual(["OS-ANA"]);
+    expect(ids(await filaDaSessao("devolucao"))).toEqual(["CANC-ANA"]);
     expect((await chamar("alertas", "GET")).json).toMatchObject({ separacoesPendentes: 1, devolucoesPendentes: 1 });
     const daBia = await prisma.ordemServico.findFirst({ where: { numero: "OS-BIA" } });
     expect((await chamar("ordens/[id]/separacao", "GET", undefined, { id: daBia.id })).status).toBe(404);
@@ -81,11 +90,11 @@ describe.skipIf(!URL_PG)("ES-02: Ver só os próprios nas filas A separar e A de
 
   it("sem a marca (e o ADMIN mesmo com ela), as filas e o sino mostram todas", async () => {
     logar(SEPARADOR);
-    expect(ids(await chamar("estoque/separacao", "GET"))).toEqual(["OS-ANA", "OS-BIA"]);
-    expect(ids(await chamar("estoque/devolucao", "GET"))).toEqual(["CANC-ANA", "CANC-BIA"]);
+    expect(ids(await filaDaSessao("separacao"))).toEqual(["OS-ANA", "OS-BIA"]);
+    expect(ids(await filaDaSessao("devolucao"))).toEqual(["CANC-ANA", "CANC-BIA"]);
     expect((await chamar("alertas", "GET")).json).toMatchObject({ separacoesPendentes: 2, devolucoesPendentes: 2 });
     logar(SO_PROPRIOS, "u1", "ADMIN");
-    expect(ids(await chamar("estoque/separacao", "GET"))).toEqual(["OS-ANA", "OS-BIA"]);
+    expect(ids(await filaDaSessao("separacao"))).toEqual(["OS-ANA", "OS-BIA"]);
     logar(permissoesTotais());
   });
 
