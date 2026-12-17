@@ -10,8 +10,6 @@ import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
  * os filtros e a paginação rodam no banco.
  */
 
-/** O padrão de fábrica; cada empresa usa os dias dela (lib/veiculos/despesas-server › diasAvisoVeiculoDaEmpresa) */
-export const DIAS_AVISO_VEICULO = VEICULO_AVISO_DIAS_PADRAO;
 export const TIPOS_VEICULO: Record<string, string> = { CARRO: "Carro", VAN: "Van", MOTO: "Moto", CAMINHAO: "Caminhão", OUTRO: "Outro" };
 
 export type OrdemVeiculos = "placa" | "modelo" | "ano" | "revisao";
@@ -57,7 +55,7 @@ export function lerFiltrosVeiculos(sp: ParamsUrl): FiltrosVeiculos {
  * Brasília. `inicioHoje`/`limite` comparam DIAS civis (vencimento, revisão); `inicioHojeInstante`
  * compara instantes (checklist preenchido hoje).
  */
-export function datasAviso(agora = new Date(), dias = DIAS_AVISO_VEICULO) {
+export function datasAviso(agora = new Date(), dias = VEICULO_AVISO_DIAS_PADRAO) {
   const inicioHoje = hojeDiaCivil(agora);
   // Os dias de aviso da empresa (Configurações › veiculoAvisoDias; padrão de fábrica 30)
   const limite = hojeDiaCivil(agora, dias + 1);
@@ -65,7 +63,7 @@ export function datasAviso(agora = new Date(), dias = DIAS_AVISO_VEICULO) {
 }
 
 /** `where` de cada aviso. Documento = qualquer documento com vencimento OU o seguro. */
-export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = DIAS_AVISO_VEICULO): Prisma.VeiculoWhereInput | null {
+export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICULO_AVISO_DIAS_PADRAO): Prisma.VeiculoWhereInput | null {
   const { inicioHoje, limite, inicioHojeInstante } = datasAviso(agora, dias);
   switch (aviso) {
     case "doc_vencido":
@@ -112,7 +110,7 @@ function whereBusca(q: string): Prisma.VeiculoWhereInput | null {
 
 /** Monta o `where`. `ignorar` reaproveita o escopo sem um filtro (contadores dos chips). */
 export function montarWhereVeiculos(
-  empresaId: string, f: FiltrosVeiculos, ignorar: Partial<Record<"status" | "aviso", boolean>> = {}, dias = DIAS_AVISO_VEICULO,
+  empresaId: string, f: FiltrosVeiculos, ignorar: Partial<Record<"status" | "aviso", boolean>> = {}, dias = VEICULO_AVISO_DIAS_PADRAO,
 ): Prisma.VeiculoWhereInput {
   const and: Prisma.VeiculoWhereInput[] = [{ empresaId }];
   const st = ignorar.status ? null : whereStatus(f.status);

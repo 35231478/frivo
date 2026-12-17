@@ -124,7 +124,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     id: "veiculos", nome: "Frota", icone: "Truck", categoria: "campo", gateAtivo: true,
     descricao: "Veículos da empresa, com checklist de saída e retorno.",
     aoDesligar: "Os veículos e os checklists ficam guardados; a OS, a equipe e o colaborador param de mostrar o veículo.",
-    rotas: ["/veiculos", "/configuracoes/checklists-veiculo", "/api/veiculos", "/api/checklists", "/api/checklist-templates", "/api/checklist-respostas"],
+    rotas: ["/veiculos", "/configuracoes/checklists-veiculo", "/api/veiculos", "/api/checklists", "/api/checklist-templates", "/api/checklist-diario"],
     permissoes: [["veiculos"]],
   },
   {
