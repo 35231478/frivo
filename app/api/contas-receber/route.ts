@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
   if (d.repeticao && (d.parcelas?.length ?? 0) > 1) return erroNoCampo("repeticao", "Repetir lançamento e parcelamento não se combinam: escolha um dos dois.");
-  if (d.repeticao && d.retencao) return erroNoCampo("retencao", "Repetir lançamento e retenção na fonte não se combinam: para cobrança recorrente com retenção, use o contrato.");
+  if (d.repeticao && d.retencao) return erroNoCampo("retencao", "Repetir lançamento e retenção na fonte não se combinam: para cobrança recorrente, use o contrato.");
   let retencao: CamposRetencaoAvulsa | null = null;
   if (d.retencao) {
     const r = conferirRetencaoAvulsa(d.retencao, d.valor);

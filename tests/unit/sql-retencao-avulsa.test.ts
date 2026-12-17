@@ -42,7 +42,8 @@ describe.skipIf(!URL)("SQL da retenção na receita avulsa", () => {
   }, 240_000);
   afterAll(() => {
     if (!URL) return;
-    sql(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE; DROP SCHEMA IF EXISTS "${PRISMA}" CASCADE`, "public");
+    sql(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`, "public");
+    sql(`DROP SCHEMA IF EXISTS "${PRISMA}" CASCADE`, "public");
   });
 
   it("acrescenta só as colunas novas, é idempotente e dá o que o Prisma espera", () => {
