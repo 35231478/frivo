@@ -12,7 +12,7 @@ import { gateDoChamado } from "@/lib/os/aceite";
 import { motivosUrgenciaDaEmpresa, prazosDoChamadoPortal, tiposProblemaDaEmpresa } from "@/lib/portal/chamado-urgencia-server";
 import { temModulo } from "@/lib/modulos/servidor";
 
-export const metadata: Metadata = { title: "Portal — Novo Chamado" };
+export const metadata: Metadata = { title: "Portal — Abrir chamado" };
 export const dynamic = "force-dynamic";
 
 export default async function NovoChamadoPage({ searchParams }: { searchParams: Promise<{ equipamento?: string; local?: string }> }) {

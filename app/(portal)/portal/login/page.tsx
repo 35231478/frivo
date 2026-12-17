@@ -18,7 +18,7 @@ export default async function PortalLoginPage({ searchParams }: { searchParams: 
   return (
     <PortalEntrada rodape="Chamados, equipamentos, documentos e faturas em um só lugar.">
       <h1 className="text-lg font-semibold text-ink">Entrar</h1>
-      <p className="text-sm text-ink-muted mt-1 mb-6">Use o e-mail e a senha fornecidos pela empresa.</p>
+      <p className="text-sm text-ink-muted mt-1 mb-6">Entre com o seu e-mail de acesso e a sua senha.</p>
       <PortalLoginForm destino={voltarPara} />
     </PortalEntrada>
   );
