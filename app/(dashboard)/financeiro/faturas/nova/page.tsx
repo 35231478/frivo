@@ -7,7 +7,7 @@ import { MedicaoForm } from "@/components/medicao/medicao-form";
 import { obrasQueMedemPorCliente } from "@/lib/projetos/medicao-antiga-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
-export const metadata: Metadata = { title: "Nova medição" };
+export const metadata: Metadata = { title: "Nova fatura" };
 
 export default async function NovaMedicaoPage({
   searchParams,

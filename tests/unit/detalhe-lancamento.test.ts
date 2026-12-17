@@ -30,7 +30,7 @@ describe("Tipo de receita (a origem da conta)", () => {
   it.each([
     [{ medicaoId: "m1", medicao: { avulsa: true }, ordens: [{}] }, "Ordem de serviço"],
     [{ medicaoId: "m1", medicao: { avulsa: true }, ordens: [] }, "Fatura"],
-    [{ medicaoId: "m1", medicao: { avulsa: false } }, "Medição"],
+    [{ medicaoId: "m1", medicao: { avulsa: false } }, "Fatura"],
     [{ orcamentoId: "o1" }, "Orçamento"],
     [{ contratoId: "k1" }, "Contrato"],
     [{ projetoId: "ob1" }, "Obra"],
@@ -41,7 +41,7 @@ describe("Tipo de receita (a origem da conta)", () => {
   });
 
   it("a origem que o servidor mandou vale (o GET do detalhe não manda os ids)", () => {
-    expect(tipoDeReceita({ origem: "MEDICAO" })).toBe("Medição");
+    expect(tipoDeReceita({ origem: "MEDICAO" })).toBe("Fatura");
     expect(tipoDeReceita({ origem: "CONTRATO" })).toBe("Contrato");
     expect(tipoDeReceita({ origem: "MANUAL" })).toBe("Lançamento manual");
   });

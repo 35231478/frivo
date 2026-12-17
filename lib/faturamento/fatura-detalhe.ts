@@ -125,3 +125,11 @@ export function conteudoDaFatura(f: {
   const ordem = { CONTRATO: 0, OS: 1, ORCAMENTO: 2 } as const;
   return [...vistos.values()].sort((a, b) => ordem[a.tipo] - ordem[b.tipo] || a.rotulo.localeCompare(b.rotulo, "pt-BR", { numeric: true }));
 }
+
+/** Destino do endereço antigo /financeiro/medicoes: sem filtro, a aba Faturas de Contas a receber; com filtro, a lista de faturas com o mesmo filtro. */
+export function destinoMedicoesAntigo(sp: Record<string, string | string[] | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) for (const x of Array.isArray(v) ? v : [v]) if (x) q.append(k, x);
+  const s = q.toString();
+  return s ? `/financeiro/faturas?${s}` : "/financeiro/contas-receber?fatura=1";
+}

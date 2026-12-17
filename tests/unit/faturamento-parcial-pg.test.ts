@@ -34,7 +34,7 @@ vi.mock("@/lib/email", () => ({ enviarConfirmacaoPagamento: vi.fn(async () => {}
 // A página da fatura (server) compõe componentes de client — só os hooks de navegação precisam de stub no SSR
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, back: () => {}, prefetch: () => {} }),
-  usePathname: () => "/financeiro/medicoes/x", useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/financeiro/faturas/x", useSearchParams: () => new URLSearchParams(),
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); }, redirect: (u: string) => { throw new Error(`NEXT_REDIRECT:${u}`); },
 }));
 
@@ -385,7 +385,7 @@ describe.skipIf(!URL_PG)("Faturamento parcial (PostgreSQL real)", () => {
 
   it("página da fatura mostra \"Faturas desta venda\" com as irmãs, destaca a atual e leva à origem; fatura cheia única não mostra a seção", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const MedicaoPage = (await import("@/app/(dashboard)/financeiro/medicoes/[id]/page")).default;
+    const MedicaoPage = (await import("@/app/(dashboard)/financeiro/faturas/[id]/page")).default;
     const render = (id: string) => MedicaoPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }).then((el: any) => renderToStaticMarkup(el));
 
     const orc = await novoOrcamento({ servicos: [{ servicoId: "sSN", v: 1000 }] });

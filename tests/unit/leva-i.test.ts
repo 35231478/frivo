@@ -167,7 +167,7 @@ describe("4. sair sem salvar", () => {
   });
   it("as telas de edição usam o aviso (páginas de novo/editar, nova OS, perfil, dados da empresa)", () => {
     for (const p of ["app/(dashboard)/clientes/novo/page.tsx", "app/(dashboard)/clientes/[id]/editar/page.tsx", "app/(dashboard)/orcamentos/novo/page.tsx",
-      "app/(dashboard)/veiculos/[id]/editar/page.tsx", "app/(dashboard)/financeiro/medicoes/nova/page.tsx", "app/(dashboard)/colaboradores/novo/page.tsx"]) {
+      "app/(dashboard)/veiculos/[id]/editar/page.tsx", "app/(dashboard)/financeiro/faturas/nova/page.tsx", "app/(dashboard)/colaboradores/novo/page.tsx"]) {
       expect(ler(p), p).toContain("<ProtegerSaida>");
     }
     expect(ler("app/(dashboard)/ordens/nova/page.tsx")).toContain("useAvisoSairSemSalvar(raizRef)");

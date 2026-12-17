@@ -17,7 +17,7 @@ import type { PreferenciaTabela } from "@/lib/preferencias";
 export const ORIGENS_RECEBER = ["MANUAL", "CONTRATO", "MEDICAO", "OS_ORCAMENTO", "RENEGOCIACAO", "REPETICAO", "OBRA"] as const;
 export type OrigemFiltro = (typeof ORIGENS_RECEBER)[number];
 export const ROTULO_ORIGEM_FILTRO: Record<OrigemFiltro, string> = {
-  MANUAL: "Lançamento manual", CONTRATO: "Contrato", MEDICAO: "Medição", OS_ORCAMENTO: "OS ou orçamento",
+  MANUAL: "Lançamento manual", CONTRATO: "Contrato", MEDICAO: "Fatura", OS_ORCAMENTO: "OS ou orçamento",
   RENEGOCIACAO: "Renegociação", REPETICAO: "Repetição", OBRA: "Obra",
 };
 

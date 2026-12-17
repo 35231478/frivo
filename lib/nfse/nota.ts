@@ -111,7 +111,7 @@ export interface MedicaoEmissao {
 }
 
 export function pendenciasMedicao(m: MedicaoEmissao, rotuloStatus: string): Pendencia[] {
-  const link = `/financeiro/medicoes/${m.id}`;
+  const link = `/financeiro/faturas/${m.id}`;
   if (m.status === "CANCELADA") return [{ area: "medicao", texto: `A medição ${m.numero} está cancelada.`, link, rotuloLink: "Abrir a medição" }];
   if (m.nfManual) return [{ area: "medicao", texto: `A medição ${m.numero} já tem NF registrada à mão (nº ${m.nfManual}): não emitimos outra.`, link, rotuloLink: "Abrir a medição" }];
   if (!(STATUS_MEDICAO_EMITE as readonly string[]).includes(m.status)) {

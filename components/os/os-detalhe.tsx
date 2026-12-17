@@ -193,7 +193,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     try {
       const res = await fetch(`/api/ordens/${os.id}/gerar-medicao`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) router.push(`/financeiro/medicoes/${data.id}`);
+      if (res.ok) router.push(`/financeiro/faturas/${data.id}`);
       else setErroAcao(data.erro ?? "Não foi possível gerar a medição.");
     } catch { setErroAcao("Erro de conexão."); } finally { setGerandoMedicao(false); }
   }

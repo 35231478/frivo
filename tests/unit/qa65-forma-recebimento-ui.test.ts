@@ -61,7 +61,7 @@ describe("QA-65: Informar recebimento da fatura", () => {
     expect(((await abrirPagamento()) as HTMLSelectElement).value).toBe("BOLETO");
   });
   it("a página da fatura passa a sugestão do servidor (a regra única de lib/faturamento/forma-recebimento-server)", () => {
-    const pagina = readFileSync(path.resolve(__dirname, "../../app/(dashboard)/financeiro/medicoes/[id]/page.tsx"), "utf8");
+    const pagina = readFileSync(path.resolve(__dirname, "../../app/(dashboard)/financeiro/faturas/[id]/page.tsx"), "utf8");
     expect(pagina).toContain("formaRecebimentoDaMedicao(medicao.id, empresaId)");
     expect(pagina).toContain("formaSugerida={formaSugerida}");
   });

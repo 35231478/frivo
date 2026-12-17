@@ -1,5 +1,222 @@
+import { MateriaisCampoMedicao } from "@/components/medicao/materiais-campo-medicao";
+import { aConferirDoContrato, materiaisDaMedicao } from "@/lib/contratos/materiais-campo-server";
 import type { Metadata } from "next";
+import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
+import { notFound, redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { MedicaoDocumento, SELECT_CLIENTE_DOCUMENTO, SELECT_EMPRESA_DOCUMENTO } from "@/components/medicao/medicao-documento";
+import { MedicaoAcoes } from "@/components/medicao/medicao-acoes";
+import { NotasFiscais } from "@/components/fiscal/nfse-notas";
+import { PageHeader } from "@/components/ui/page-header";
+import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
+import { pode } from "@/lib/permissoes";
+import { ResumoRetencoes } from "@/components/medicao/medicao-retencoes";
+import { baseRetencoes, retencoesDaMedicao, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
+import { servicoNoMunicipio } from "@/lib/fiscal/iss-municipio";
+import { regrasDasLinhas } from "@/lib/fiscal/iss-municipio-server";
+import { ArrowLeftRight, Building2, Layers, Receipt } from "lucide-react";
+import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
+import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
+import { formaRecebimentoDaMedicao } from "@/lib/faturamento/forma-recebimento-server";
+import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
+import Link from "next/link";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
+import { conteudoDaFatura, linhaDoTempo, proximoPasso, rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
+import { temModulo } from "@/lib/modulos/servidor";
+import { aguardandoResposta } from "@/lib/nfse/nota";
 
-// A fatura avulsa ("Faturar") é uma medição: mesma tela, com o breadcrumb "Faturas"
-export { default } from "../../medicoes/[id]/page";
 export const metadata: Metadata = { title: "Fatura" };
+
+const AJUDA = "O ciclo do faturamento: enviar para aprovação, registrar o PC do cliente, a nota, o boleto e o pagamento. Cada passo guarda a data. Cancelar devolve a previsto a conta a receber de contrato ou de orçamento e cancela as demais contas geradas; com recebimento ou boleto emitido o cancelamento é recusado: resolva antes no Contas a receber.";
+
+export default async function MedicaoDetalhePage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const { id } = await params;
+  // ?nfse=emitir: "Corrigir e reemitir" da central de notas abre a emissão (com o que falta corrigir)
+  const abrirEmissao = (await searchParams).nfse === "emitir";
+  const session = await exigirModuloNaPagina("financeiro");
+  const u = session!.user!;
+  // A ficha é do faturamento: mesma permissão da lista e da rota de ação (Financeiro › medições)
+  if (!pode(u.permissoes, "financeiro", "medicoes", u.role)) redirect("/sem-permissao");
+  const empresaId = u.empresaId;
+
+  const [medicao, empresa, config, integracaoInter] = await Promise.all([
+    prisma.medicao.findFirst({
+      where: { id, empresaId },
+      include: {
+        cliente: { select: { id: true, ...SELECT_CLIENTE_DOCUMENTO } },
+        contrato: { select: { id: true, numero: true, materiaisCampo: true } },
+        itens: { orderBy: { ordem: "asc" }, include: {
+          servico: { select: SELECT_RETENCOES_SERVICO },
+          // PR2: o que está dentro da fatura (OS e orçamentos, com o link)
+          ordemServico: { select: { id: true, numero: true } },
+          orcamento: { select: { id: true, codigo: true } },
+        } },
+        contasReceber: { where: { excluidaEm: null }, orderBy: { criadoEm: "asc" }, select: {
+          status: true, boletoStatus: true, boletoEmitidoEm: true, dataRecebimento: true,
+          contrato: { select: { id: true, numero: true } },
+        } },
+        // PR2: a linha do tempo (a nota autorizada) e as OS cobradas pelo relatório de medição completa
+        notasFiscais: { select: { status: true, autorizadaEm: true } },
+        relatorios: { where: { escopo: "MEDICAO_COMPLETA" }, select: { ordemServico: { select: { id: true, numero: true } } } },
+        // D9: o que impede excluir o rascunho vem na mesma leitura (antes era uma segunda consulta da medição)
+        _count: SELECT_EXCLUSAO_MEDICAO._count,
+      },
+    }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_DOCUMENTO }),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
+    // "Emitir boleto" na fatura: só com o banco ligado (sem ele, fica o registro à mão)
+    prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
+  ]);
+  // PR2: o próximo passo usa as mesmas condições dos botões (NFS-e: módulo e permissão; boleto: banco e permissão)
+  const emiteNota = pode(u.permissoes, "financeiro", "fiscal", u.role) && (await temModulo(empresaId, "fiscal"));
+
+  if (!medicao || !empresa) notFound();
+  const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
+  const bloqueioRetencoes =
+    medicao.status === "PAGO" ? "Fatura paga: as retenções não mudam mais." :
+    medicao.status === "CANCELADA" ? "Fatura cancelada." :
+    vivas.some((c) => c.status === "RECEBIDO") ? "Conta já recebida: as retenções não mudam mais." :
+    vivas.some((c) => c.boletoStatus === "EMITIDO") ? "Boleto emitido: cancele o boleto para mudar as retenções." :
+    vivas.length > 1 ? "Fatura com várias contas (contratos): retenção não disponível aqui." : null;
+
+  // Fatura avulsa: "voltar" leva à origem (a OS ou o orçamento faturado)
+  const origem = medicao.avulsa ? medicao.itens.find((i) => i.ordemServicoId || i.orcamentoId) : undefined;
+  const hrefOrigem = origem?.orcamentoId ? `/orcamentos/${origem.orcamentoId}`
+    : origem?.ordemServicoId ? `/ordens/${origem.ordemServicoId}` : null;
+  const rotuloOrigem = origem?.orcamentoId ? "Orçamento" : origem?.ordemServicoId ? "OS" : null;
+  const voltar = hrefOrigem ?? "/financeiro/faturas";
+
+  // O resto depende só da medição: tudo em paralelo (antes, cerca de 8 consultas em fila)
+  const fimDoMes = medicao.mes && medicao.ano ? new Date(medicao.ano, medicao.mes, 0, 23, 59, 59, 999) : null;
+  const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas, formaSugerida] = await Promise.all([
+    // ISS por município: o serviço de cada item como vale no local de prestação (cidade fora da tabela = o cadastro)
+    regrasDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
+    // P5 — "Faturas desta venda": quando a origem foi faturada em partes, as faturas irmãs (valor, parte,
+    // status e nota), destacando esta. Leitura pura (reusa faturamentoDaOrigem); some na fatura cheia única.
+    medicao.avulsa && origem?.orcamentoId ? faturamentoDoOrcamento(origem.orcamentoId, empresaId)
+      : medicao.avulsa && origem?.ordemServicoId ? faturamentoDaOs(origem.ordemServicoId) : null,
+    // O-6 (PR B): a medição de obra aponta para as medições da obra (só leitura: nada muda nesta medição)
+    obrasDasMedicoesAntigas(empresaId, [medicao.id]),
+    // PJ4.2 (item 17): a prévia dos materiais de campo (por OS) e o que do contrato ainda espera a conferência
+    materiaisDaMedicao(medicao.id),
+    medicao.contrato?.materiaisCampo === "JUNTO_FATURA" && fimDoMes && medicao.status === "RASCUNHO"
+      ? aConferirDoContrato(prisma, medicao.contrato.id, fimDoMes) : 0,
+    medicao.contasReceber.length > 0 ? contasVinculadas(empresaId, { medicaoId: medicao.id }) : null,
+    // QA-65: o "Informar recebimento" já vem com a forma da conta, senão a do orçamento aprovado
+    medicao.status === "PAGO" || medicao.status === "CANCELADA" ? null : formaRecebimentoDaMedicao(medicao.id, empresaId),
+  ]);
+  const faturasDaVenda = faturamento && faturamento.faturas.length > 1
+    ? { total: faturamento.total, faturado: faturamento.faturado, saldo: faturamento.saldo, faturas: faturamento.faturas }
+    : null;
+
+  const emiteBoleto = !!integracaoInter?.ativo && pode(u.permissoes, "financeiro", "contasReceber", u.role);
+  const proximo = proximoPasso({
+    status: medicao.status, emiteNota, emiteBoleto,
+    notaEmAndamento: medicao.notasFiscais.some((n) => aguardandoResposta(n.status)),
+  });
+  const passos = linhaDoTempo({ ...medicao, notas: medicao.notasFiscais, contas: medicao.contasReceber });
+  const conteudo = conteudoDaFatura({ contrato: medicao.contrato, contas: medicao.contasReceber, itens: medicao.itens, relatorios: medicao.relatorios });
+
+  const obra = obras.get(medicao.id) ?? null;
+  const verObra = !!obra && pode(session!.user!.permissoes, "projetos", "visualizar", session!.user!.role);
+
+  // D9: o rascunho com conta a receber ou nota não se exclui; a ficha já diz por quê (a mesma regra da rota)
+  const motivoNaoExcluir = medicao.status === "RASCUNHO" ? motivoNaoExcluirMedicao(exclusaoDaMedicao(medicao)) : null;
+
+  return (
+    <div className="space-y-6 max-w-5xl mx-auto">
+      <PageHeader
+        title={rotuloFatura(medicao.numero)}
+        description={medicao.descricao ?? undefined}
+        dica={AJUDA}
+        backHref={voltar}
+      />
+
+      {/* Origem: volta ao orçamento/OS que gerou a venda (ponto 2 do detalhe consolidado) */}
+      {hrefOrigem && rotuloOrigem && (
+        <Link href={hrefOrigem} className="inline-flex items-center gap-1.5 text-sm text-acento hover:underline" data-origem-venda={rotuloOrigem}>
+          <ArrowLeftRight className="w-4 h-4" aria-hidden /> Origem: {rotuloOrigem}
+        </Link>
+      )}
+
+      {verObra && obra && (
+        <Link href={obra.href} className="inline-flex items-center gap-1.5 text-sm text-acento hover:underline" data-obra-medicao={obra.numero}>
+          <Building2 className="w-4 h-4" aria-hidden /> Obra {obra.numero} — {obra.titulo}
+        </Link>
+      )}
+
+      {/* "Faturas desta venda": a origem faturada em partes (P5) — leitura; destaca a fatura atual */}
+      {faturasDaVenda && (
+        <div className="card-padded" data-secao-faturas-da-venda>
+          <h2 className="card-title mb-3 flex items-center gap-2">
+            <Layers className="w-4 h-4 text-primary-600" /> Faturas desta venda
+          </h2>
+          <FaturasDaVenda faturamento={faturasDaVenda} atualId={medicao.id}
+            podeVer={pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)} />
+        </div>
+      )}
+
+      {/* PR2: situação, linha do tempo e as ações, com o próximo passo em destaque (um botão só) */}
+      <FaturaSituacao status={medicao.status} total={Number(medicao.valorLiquido)} aReceber={Number(medicao.valorLiquido) - Number(medicao.valorRetencoes)} vencimento={medicao.dataVencimento}
+        cliente={{ id: medicao.cliente.id, nome: medicao.cliente.nome }} passos={passos}>
+        <MedicaoAcoes
+          medicaoId={medicao.id}
+          numero={medicao.numero}
+          tokenPublico={medicao.tokenPublico}
+          status={medicao.status}
+          avulsa={medicao.avulsa}
+          motivoNaoExcluir={motivoNaoExcluir}
+          bancoAtivo={!!integracaoInter?.ativo}
+          formaSugerida={formaSugerida}
+          proximo={proximo?.chave ?? null}
+          emiteNota={emiteNota}
+        />
+      </FaturaSituacao>
+
+      <FaturaConteudo itens={conteudo} />
+
+      <MateriaisCampoMedicao materiais={materiaisCampo} aConferir={aConferirCampo} />
+
+      {/* NFS-e: emitida pelo PlugNotas a partir desta medição (uma nota por código de serviço) */}
+      <div className="card-padded" id="nfse">
+        <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao} secundario />
+      </div>
+
+      {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção */}
+      <div className="card-padded py-3">
+        <ResumoRetencoes
+          medicaoId={medicao.id}
+          base={baseRetencoes(medicao)}
+          liquido={Number(medicao.valorLiquido)}
+          gravadas={retencoesDaMedicao(medicao)}
+          sugestao={retencoesDosServicos(
+            medicao.itens.map((i, k) => ({ tipo: i.tipo, valorTotal: Number(i.valorTotal), servico: i.servico ? servicoNoMunicipio(i.servico, regrasIss[k]) : null })),
+            config?.issAliquota != null ? Number(config.issAliquota) : null,
+          )}
+          podeEditar={pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)}
+          bloqueio={bloqueioRetencoes}
+        />
+      </div>
+
+      <div className="card-padded">
+        <MedicaoDocumento medicao={medicao} empresa={empresa} cliente={medicao.cliente} />
+      </div>
+
+      {contas && (
+        <div className="card-padded">
+          <h2 className="card-title mb-3 flex items-center gap-2">
+            <Receipt className="w-4 h-4 text-primary-600" /> Contas a receber
+          </h2>
+          <ContasReceberVinculadas
+            contas={contas}
+            podeAbrir={pode(session!.user!.permissoes, "financeiro", "contasReceber", session!.user!.role)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

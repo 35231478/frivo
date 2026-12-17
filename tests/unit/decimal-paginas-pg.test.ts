@@ -229,9 +229,9 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
     ["contratos/reajustes/page"], ["contratos/relatorio/page"],
     ["financeiro/page"], ["financeiro/contas-receber/page"], ["financeiro/contas-receber/nova/page"],
     ["financeiro/contas-pagar/page"], ["financeiro/contas-pagar/[id]/editar/page", { id: "cp1" }], ["financeiro/contas-pagar/nova/page"],
-    ["financeiro/medicoes/page"], ["financeiro/medicoes/[id]/page", { id: "med1" }], ["financeiro/medicoes/[id]/page", { id: "med2" }], ["financeiro/medicoes/[id]/editar/page", { id: "med2" }],
-    // (financeiro/faturas/page só redireciona para as medições; ordens/nova/page é "use client" e só o layout é servidor)
-    ["financeiro/medicoes/nova/page"], ["financeiro/faturas/[id]/page", { id: "med1" }],
+    ["financeiro/faturas/page"], ["financeiro/faturas/[id]/page", { id: "med1" }], ["financeiro/faturas/[id]/page", { id: "med2" }], ["financeiro/faturas/[id]/editar/page", { id: "med2" }],
+    // (financeiro/medicoes/page só redireciona para as faturas; ordens/nova/page é "use client" e só o layout é servidor)
+    ["financeiro/faturas/nova/page"],
     ["financeiro/notas-fiscais/page"], ["financeiro/fiscal/page"], ["financeiro/fluxo-caixa/page"], ["financeiro/faturamento-contratos/page"],
     ["financeiro/despesas-campo/page"], ["financeiro/fornecedores/page"], ["financeiro/contas-financeiras/page"],
     ["financeiro/custo-pessoal/page"], ["financeiro/custo-pessoal/colaborador/[id]/page", { id: "t1" }], ["financeiro/custo-pessoal/encargos/page"], ["financeiro/custo-pessoal/importar/page"],

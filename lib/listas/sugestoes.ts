@@ -135,7 +135,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
       },
       select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
-    })).map((m: any) => ({ id: m.id, rotulo: m.numero, detalhe: m.cliente?.nomeFantasia ?? m.cliente?.nome ?? null, href: `/financeiro/medicoes/${m.id}` })),
+    })).map((m: any) => ({ id: m.id, rotulo: m.numero, detalhe: m.cliente?.nomeFantasia ?? m.cliente?.nome ?? null, href: `/financeiro/faturas/${m.id}` })),
   },
 };
 

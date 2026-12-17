@@ -72,7 +72,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
       const res = await fetch(`/api/ordens/${osId}/gerar-medicao`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(data.erro ?? "Erro ao gerar a medição."); return; }
-      router.push(`/financeiro/medicoes/${data.id}`);
+      router.push(`/financeiro/faturas/${data.id}`);
       router.refresh();
     } catch { setErro("Erro de conexão."); } finally { setGerando(false); }
   }

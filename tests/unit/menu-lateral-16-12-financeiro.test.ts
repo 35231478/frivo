@@ -24,7 +24,7 @@ describe("menu lateral de 16/12: Financeiro", () => {
       [null, ["Painel"]], [null, ["Contas a receber"]], [null, ["Contas a pagar"]],
       [null, ["Extrato de movimentações"]], [null, ["Fluxo de caixa"]], [null, ["Visão de competência"]], [null, ["Contas financeiras"]],
       [null, ["Notas fiscais"]], [null, ["Relatórios"]], [null, ["Histórico"]],
-      ["Faturamento", ["Faturamento de contratos", "Medições"]],
+      ["Faturamento", ["Faturamento de contratos"]],
       ["Cadastros", ["Categorias", "Centros de custo", "Fornecedores", "Dados fiscais (NFS-e)"]],
     ]);
     const fin = VISTAS.financeiro.flatMap((s) => s.entries.flatMap((e) => itensDe(e).map((i) => i.href)));

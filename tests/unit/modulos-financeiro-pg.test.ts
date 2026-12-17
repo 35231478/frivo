@@ -322,7 +322,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Financeiro (PostgreSQL real)", ()
 
     it("páginas: as telas do financeiro redirecionam; Fornecedores continua (é de quem compra também)", async () => {
       await desligar(prisma, "e1", "financeiro");
-      for (const p of ["financeiro/page", "financeiro/contas-pagar/page", "financeiro/medicoes/page", "financeiro/contas-bancarias/page"]) {
+      for (const p of ["financeiro/page", "financeiro/contas-pagar/page", "financeiro/faturas/page", "financeiro/contas-bancarias/page"]) {
         const mod = await import(/* @vite-ignore */ `@/app/(dashboard)/${p}`);
         expect(await destinoDoRedirect(() => mod.default({ searchParams: Promise.resolve({}), params: Promise.resolve({}) })), p).toBe("/sem-permissao?modulo=financeiro");
       }

@@ -217,7 +217,7 @@ describe("OS de contrato — MateriaisDoContrato", () => {
     expect(avisos.toasts).toEqual([["Fatura MED-9 criada com 1 material.", undefined]]);
     expect(nav.refresh).toBe(1);
     const link = $<HTMLAnchorElement>("[data-fatura-materiais]")!;
-    expect([link.getAttribute("href"), link.textContent, link.className.includes("min-h-[44px]")]).toEqual(["/financeiro/medicoes/m9", "Abrir a fatura MED-9", true]);
+    expect([link.getAttribute("href"), link.textContent, link.className.includes("min-h-[44px]")]).toEqual(["/financeiro/faturas/m9", "Abrir a fatura MED-9", true]);
     expect(botao()).toBeNull();
   });
 

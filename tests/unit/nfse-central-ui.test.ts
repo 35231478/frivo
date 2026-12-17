@@ -92,16 +92,16 @@ describe("cards e cabeçalho", () => {
     await tela();
     expect(txt($("h1"))).toBe("Notas fiscais de serviço");
     const card = (id: string) => [txt($(`[data-card="${id}"] [data-card-valor]`)), txt($(`[data-card="${id}"] [data-card-qtd]`))];
-    expect(card("aberto")).toEqual(["R$ 1.500,00", "2 medições"]);
+    expect(card("aberto")).toEqual(["R$ 1.500,00", "2 faturas"]);
     expect(card("transmissao")).toEqual(["R$ 70,00", "1 nota"]);
     expect(card("emitidas")).toEqual(["R$ 1.630,00", "2 notas"]);
     expect(card("falha")).toEqual(["R$ 300,00", "1 nota"]);
     expect(card("canceladas")).toEqual(["R$ 40,00", "1 nota"]);
     // FIN-70: sem o card "Total emitido", que repetia "Emitidas"; FIN-72: o card de medições diz que conta medições
     expect($('[data-card="total"]')).toBeNull();
-    expect(txt($('[data-card="aberto"]'))).toContain("Medições sem nota");
+    expect(txt($('[data-card="aberto"]'))).toContain("Faturas sem nota");
     // auditoria 05/12, F10: o link leva o período que a central mostra (sem período na URL: o mês dela)
-    expect($('[data-card="aberto"]')!.getAttribute("href")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&nota=sem&mes=2026-03");
+    expect($('[data-card="aberto"]')!.getAttribute("href")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&mes=2026-03");
   });
 
   it("clicar num card filtra a situação; clicar de novo tira o filtro", async () => {
@@ -121,7 +121,7 @@ describe("cards e cabeçalho", () => {
     const botao = $('[data-card-caixa="aberto"] [data-dica]')!;
     await clicar(botao);
     const balao = document.getElementById(botao.getAttribute("aria-describedby")!)!;
-    expect([balao.hidden, txt(balao), botao.getAttribute("aria-label")]).toEqual([false, "Medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e.", "Ajuda: Medições sem nota"]);
+    expect([balao.hidden, txt(balao), botao.getAttribute("aria-label")]).toEqual([false, "Faturas aprovadas no período (pedido de compra recebido) ainda sem NFS-e.", "Ajuda: Faturas sem nota"]);
   });
 });
 
@@ -210,14 +210,14 @@ describe("lista", () => {
     expect(txt(a)).toContain("2026000122");
     expect(txt(a)).toContain("16/10/2026"); // data da autorização
     expect(txt(a)).toContain("60.701.190/0001-04");
-    expect($("[data-origem] a", a)!.getAttribute("href")).toBe("/financeiro/medicoes/m1");
+    expect($("[data-origem] a", a)!.getAttribute("href")).toBe("/financeiro/faturas/m1");
     expect(txt($("[data-valor]", a))).toBe("180,00"); // planilha: R$ no cabeçalho, número à direita e tabular
     expect($("[data-valor]", a)!.className).toContain("tabular-nums");
     expect($("[data-tabela]")!.className).toContain("text-[13px]");
     expect([...caixa.querySelectorAll("[data-tabela] th")].map((t) => txt(t))).toContain("Valor (R$)");
     const b = linhaTabela("nB");
     // emitida pela OS: a OS em destaque e a medição (por onde a nota saiu) embaixo
-    expect($$("[data-origem] a", b).map((l) => [txt(l), l.getAttribute("href")])).toEqual([["OS OS-2026-8802", "/ordens/os1"], ["Medição MED-2026-0009", "/financeiro/medicoes/m1"]]);
+    expect($$("[data-origem] a", b).map((l) => [txt(l), l.getAttribute("href")])).toEqual([["OS OS-2026-8802", "/ordens/os1"], ["Fatura 2026-0009", "/financeiro/faturas/m1"]]);
     expect(txt($("[data-ambiente]", b))).toBe("Produção");
     expect(txt(linhaTabela("nC"))).toContain("15/10/2026"); // ainda não autorizada: a data do envio
     expect($("[data-situacao]", linhaTabela("nC"))!.getAttribute("data-tom")).toBe("atencao");
@@ -254,7 +254,7 @@ describe("ações por status (menu ⋮)", () => {
     expect($('[data-item="pdf"]', m)!.getAttribute("href")).toBe("/api/fiscal/notas/nA/arquivo?tipo=pdf");
     expect($('[data-item="pdf"]', m)!.getAttribute("target")).toBe("_blank");
     expect($('[data-item="xml"]', m)!.getAttribute("href")).toBe("/api/fiscal/notas/nA/arquivo?tipo=xml");
-    expect(txt($('[data-item="origem"]', m))).toBe("Abrir medição MED-2026-0009");
+    expect(txt($('[data-item="origem"]', m))).toBe("Abrir a fatura 2026-0009");
     expect($('[data-item="cancelar"]', m)!.getAttribute("title")).toBe("Em breve: o cancelamento pelo PlugNotas ainda não está disponível.");
     expect($('[data-item="cancelar"]', m)!.tagName).toBe("SPAN"); // não é botão: não faz nada quebrado
   });
@@ -279,7 +279,7 @@ describe("ações por status (menu ⋮)", () => {
     await tela();
     const m = await abrirMenu("nD");
     expect(itens(m)).toEqual([["detalhes", false], ["origem", false], ["pdf", true], ["xml", true], ["reemitir", false]]);
-    expect($('[data-item="reemitir"]', m)!.getAttribute("href")).toBe("/financeiro/medicoes/m8?nfse=emitir#nfse");
+    expect($('[data-item="reemitir"]', m)!.getAttribute("href")).toBe("/financeiro/faturas/m8?nfse=emitir#nfse");
   });
 
   it("cancelada: só ver e abrir a origem (arquivos desabilitados)", async () => {
@@ -365,7 +365,7 @@ describe("gaveta de detalhes", () => {
     ]);
     const acoes = $("[data-gaveta-acoes]", document.body)!;
     expect($$("[data-gaveta]", acoes).map((a) => a.getAttribute("data-gaveta"))).toEqual(["reemitir", "origem"]);
-    expect($('[data-gaveta="reemitir"]', acoes)!.getAttribute("href")).toBe("/financeiro/medicoes/m8?nfse=emitir#nfse");
+    expect($('[data-gaveta="reemitir"]', acoes)!.getAttribute("href")).toBe("/financeiro/faturas/m8?nfse=emitir#nfse");
   });
 
   it("autorizada: PDF/XML e origem no rodapé; nota não encontrada vira aviso", async () => {

@@ -264,7 +264,7 @@ describe("barra e Mais filtros", () => {
     expect($$("[data-filtro-opcao]").map(txt)).not.toContain("Banco");
     await clicar($("[data-filtro-opcao=origem]"));
     const origem = $<HTMLSelectElement>('select[data-filtro="origem"]')!;
-    expect([...origem.options].map((o) => o.textContent)).toEqual(["Todas", "Lançamento manual", "Contrato", "Medição", "OS ou orçamento", "Renegociação", "Repetição", "Obra"]);
+    expect([...origem.options].map((o) => o.textContent)).toEqual(["Todas", "Lançamento manual", "Contrato", "Fatura", "OS ou orçamento", "Renegociação", "Repetição", "Obra"]);
     await escolher(origem, "CONTRATO");
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?origem=CONTRATO");
     nav.qs = "prevDe=2026-11-25"; // o filtro aberto vem da URL

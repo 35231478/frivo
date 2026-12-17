@@ -10,8 +10,13 @@ import { medicaoJaAprovada } from "@/lib/faturamento/rotina-contratos";
 /** "MED-21" → "21" (formato novo); "MED-2026-0012" → "2026-0012" (antigo) */
 export const numeroFatura = (numero: string) => numero.replace(/^MED-/, "");
 
-/** Como a medição aparece para quem lê: "Fatura 21" (avulsa) ou "Medição MED-21" */
+/** Como a medição aparece na gestão (Faturar o mês, PR3): sempre "Fatura 21" */
 export function rotuloMedicao(m: { numero: string; avulsa?: boolean | null }) {
+  return `Fatura ${numeroFatura(m.numero)}`;
+}
+
+/** O documento impresso: "Fatura 21" (avulsa) ou "Medição MED-21" (o boletim que o cliente aprova) */
+export function rotuloDocumentoMedicao(m: { numero: string; avulsa?: boolean | null }) {
   return m.avulsa ? `Fatura ${numeroFatura(m.numero)}` : `Medição ${m.numero}`;
 }
 
@@ -50,7 +55,7 @@ export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | n
  */
 export const MSG_PAGAMENTO_ANTES_DA_APROVACAO = "O pagamento entra depois da aprovação do cliente. Registre a aprovação antes.";
 export function motivoNaoRegistrarPagamento(m: { status: string }): string | null {
-  if (m.status === "CANCELADA") return "Medição cancelada";
+  if (m.status === "CANCELADA") return "Fatura cancelada";
   return medicaoJaAprovada(m.status) ? null : MSG_PAGAMENTO_ANTES_DA_APROVACAO;
 }
 

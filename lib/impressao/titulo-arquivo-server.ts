@@ -6,7 +6,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { limparNomeArquivo } from "@/lib/orcamentos/proposta";
-import { rotuloMedicao } from "@/lib/faturamento/fatura";
+import { rotuloDocumentoMedicao } from "@/lib/faturamento/fatura";
 
 const SEM_INDICE = { index: false, follow: false } as const;
 
@@ -31,7 +31,7 @@ export async function metadataImpressaoMedicao(token: string): Promise<Metadata>
     where: { tokenPublico: token },
     select: { numero: true, avulsa: true, cliente: { select: { nome: true } } },
   });
-  return tituloDeArquivo(m ? [rotuloMedicao(m), m.cliente.nome] : [], "Medição");
+  return tituloDeArquivo(m ? [rotuloDocumentoMedicao(m), m.cliente.nome] : [], "Medição");
 }
 
 /** "Recibo CR-900 - Pagador", só da empresa de quem está logado */

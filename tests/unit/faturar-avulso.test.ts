@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  faturaDaOs, faturaDoOrcamento, motivoNaoFaturarOrcamento, motivoNaoFaturarOs, numeroFatura, referenciaNota, rotuloMedicao,
+  faturaDaOs, faturaDoOrcamento, motivoNaoFaturarOrcamento, motivoNaoFaturarOs, numeroFatura, referenciaNota, rotuloMedicao, rotuloDocumentoMedicao,
   rotuloStatusMedicao, vencimentoAvulso,
 } from "@/lib/faturamento/fatura";
 import { baseRetencoes } from "@/lib/financeiro/retencoes";
@@ -14,12 +14,15 @@ import { discriminacaoPadrao } from "@/lib/nfse/nota";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 
 describe("rótulos (D1: o número interno MED não muda; na tela vira \"Fatura\")", () => {
-  it("avulsa → \"Fatura 2026-0012\" / \"Fatura nº 2026-0012\"; comum segue \"Medição MED-…\"", () => {
+  it("avulsa → \"Fatura 2026-0012\" / \"Fatura nº 2026-0012\"; comum também \"Fatura\" na tela; a nota segue \"Medição MED-…\"", () => {
     expect(numeroFatura("MED-2026-0012")).toBe("2026-0012");
     expect(numeroFatura("2026-0012")).toBe("2026-0012");
     expect(rotuloMedicao({ numero: "MED-2026-0012", avulsa: true })).toBe("Fatura 2026-0012");
-    expect(rotuloMedicao({ numero: "MED-2026-0012", avulsa: false })).toBe("Medição MED-2026-0012");
-    expect(rotuloMedicao({ numero: "MED-2026-0012" })).toBe("Medição MED-2026-0012");
+    expect(rotuloMedicao({ numero: "MED-2026-0012", avulsa: false })).toBe("Fatura 2026-0012");
+    expect(rotuloMedicao({ numero: "MED-2026-0012" })).toBe("Fatura 2026-0012");
+    // o documento impresso do boletim continua "Medição"
+    expect(rotuloDocumentoMedicao({ numero: "MED-2026-0012", avulsa: false })).toBe("Medição MED-2026-0012");
+    expect(rotuloDocumentoMedicao({ numero: "MED-2026-0012", avulsa: true })).toBe("Fatura 2026-0012");
     expect(referenciaNota({ numero: "MED-2026-0012", avulsa: true })).toBe("Fatura nº 2026-0012");
     expect(referenciaNota({ numero: "MED-2026-0012", avulsa: null })).toBe("Medição MED-2026-0012");
   });

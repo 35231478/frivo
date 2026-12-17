@@ -11,7 +11,7 @@ import { permissoesTotais } from "@/lib/permissoes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: () => {}, useSession: () => ({ data: null, update: vi.fn() }) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), back: vi.fn() }), usePathname: () => "/financeiro/medicoes/nova", useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), back: vi.fn() }), usePathname: () => "/financeiro/faturas/nova", useSearchParams: () => new URLSearchParams() }));
 
 let root: Root; let caixa: HTMLDivElement;
 let pedidos: string[];
@@ -66,7 +66,7 @@ describe("Nova medição: a mensalidade do contrato vinculado", () => {
     await montar();
     const aviso = caixa.querySelector("[data-competencia-ja-cobrada]")!;
     expect(aviso.textContent).toContain("Este mês do contrato já está na medição MED-2.");
-    expect(aviso.querySelector("a")!.getAttribute("href")).toBe("/financeiro/medicoes/med2");
+    expect(aviso.querySelector("a")!.getAttribute("href")).toBe("/financeiro/faturas/med2");
   });
   it("o mês do contrato já foi cobrado numa conta lançada sem medição: avisa com o link da conta (QA-32)", async () => {
     mensalidade = { linha: { descricao: "Contrato CT-45 — mensalidade", valor: 1500, servicoId: null }, jaCobrado: { tipo: "conta", id: "cr939", numero: "CR-939" } };

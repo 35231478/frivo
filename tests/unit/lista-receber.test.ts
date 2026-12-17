@@ -95,7 +95,7 @@ describe("preferência das colunas de antes", () => {
 
 describe("origem do filtro", () => {
   it("as sete, com os rótulos da tela; cada uma tem o where; a que não existe não filtra", () => {
-    expect(ORIGENS_RECEBER.map((o) => ROTULO_ORIGEM_FILTRO[o])).toEqual(["Lançamento manual", "Contrato", "Medição", "OS ou orçamento", "Renegociação", "Repetição", "Obra"]);
+    expect(ORIGENS_RECEBER.map((o) => ROTULO_ORIGEM_FILTRO[o])).toEqual(["Lançamento manual", "Contrato", "Fatura", "OS ou orçamento", "Renegociação", "Repetição", "Obra"]);
     for (const o of ORIGENS_RECEBER) expect(condOrigemReceber(o)).not.toBeNull();
     expect(condOrigemReceber("XYZ")).toBeNull();
     expect(condOrigemReceber("")).toBeNull();

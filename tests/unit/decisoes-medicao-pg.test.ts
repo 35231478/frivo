@@ -161,7 +161,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
     it("cancelada continua recusada", async () => {
       await criar("m1", { status: "CANCELADA" });
       const r = await pagar("m1");
-      expect([r.status, r.json.erro]).toEqual([400, "Medição cancelada"]);
+      expect([r.status, r.json.erro]).toEqual([400, "Fatura cancelada"]);
       expect((await retrato("m1")).status).toBe("CANCELADA");
     });
 

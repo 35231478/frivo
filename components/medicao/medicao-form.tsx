@@ -18,6 +18,7 @@ import { itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "
 import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/preco-tabela-tela";
 import { anoBR, mesBR } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { numeroFatura } from "@/lib/faturamento/fatura";
 
 interface ClienteOpt {
   id: string;
@@ -222,7 +223,7 @@ export function MedicaoForm({
         return;
       }
       const saved = await res.json();
-      router.push(`/financeiro/medicoes/${saved.id}`);
+      router.push(`/financeiro/faturas/${saved.id}`);
       router.refresh();
     } catch {
       setErro("Erro de conexão.");
@@ -234,9 +235,9 @@ export function MedicaoForm({
   return (
     <form onSubmit={salvar} className="space-y-6">
       <PageHeader
-        title={mode === "novo" ? "Nova medição" : `Editar ${inicial?.numero ?? "medição"}`}
+        title={mode === "novo" ? "Nova fatura" : `Editar fatura ${inicial?.numero ? numeroFatura(inicial.numero) : ""}`.trim()}
         dica={mode === "novo" ? AJUDA_NOVA : AJUDA_EDITAR}
-        backHref={mode === "novo" ? "/financeiro/medicoes" : `/financeiro/medicoes/${inicial?.id}`}
+        backHref={mode === "novo" ? "/financeiro/faturas" : `/financeiro/faturas/${inicial?.id}`}
       />
 
       {erro && (
@@ -274,7 +275,7 @@ export function MedicaoForm({
               {jaCobrada && (
                 <p className="mt-1 text-xs text-atencao-texto" data-competencia-ja-cobrada>
                   {jaCobrada.tipo === "conta" ? "Este mês do contrato já foi cobrado na conta" : "Este mês do contrato já está na medição"}{" "}
-                  <a href={jaCobrada.tipo === "conta" ? hrefContaReceber(jaCobrada.id) : `/financeiro/medicoes/${jaCobrada.id}`} className="font-semibold hover:underline">{jaCobrada.numero}</a>.
+                  <a href={jaCobrada.tipo === "conta" ? hrefContaReceber(jaCobrada.id) : `/financeiro/faturas/${jaCobrada.id}`} className="font-semibold hover:underline">{jaCobrada.numero}</a>.
                   {" "}Para cobrar um serviço a mais neste mês, use o tipo Adicional.
                 </p>
               )}
@@ -343,7 +344,7 @@ export function MedicaoForm({
       <div className="flex justify-end gap-2 pb-4">
         <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
         <Button type="submit" loading={salvando} disabled={!!jaCobrada} title={jaCobrada ? "Este mês do contrato já está cobrado" : undefined}>
-          {mode === "novo" ? "Criar medição" : "Salvar alterações"}
+          {mode === "novo" ? "Criar fatura" : "Salvar alterações"}
         </Button>
       </div>
     </form>

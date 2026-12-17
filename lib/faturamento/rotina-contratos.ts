@@ -13,7 +13,7 @@ export const INTERVALO_TENTATIVA_MS = 23 * 60 * 60 * 1000;
 export const LEASE_MS = 10 * 60 * 1000;
 
 export const ROTULO_ETAPA: Record<string, string> = {
-  MEDICAO: "Medição", APROVACAO: "Aprovação", NFSE: "NFS-e", BOLETO: "Boleto", CONCLUIDA: "Concluída",
+  MEDICAO: "Fatura", APROVACAO: "Aprovação", NFSE: "NFS-e", BOLETO: "Boleto", CONCLUIDA: "Concluída",
 };
 export const ROTULO_SITUACAO: Record<string, string> = {
   PENDENTE: "Na fila", AGUARDANDO: "Aguardando", PENDENCIA: "Pendência", FALHA: "Falhou", CONCLUIDA: "Concluída", CANCELADA: "Cancelada",
