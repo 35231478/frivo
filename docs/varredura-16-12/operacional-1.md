@@ -608,7 +608,7 @@ Aqui está a situação de cada anotação da minha parte: itens 1 e 2 de "Hoje"
 |---|---|---|
 | /ordens | Lista: coluna "Tipo de OS" | Já feito no #488. |
 | /ordens | Lista: foto do colaborador ou da equipe no lugar das iniciais | Foto do colaborador: já feito no #488, e aparece quando o colaborador tem foto. Equipe: o cadastro da equipe não tinha foto, só cor. Feito no #959 em 17/12 (ver "Rodada de 17/12"). |
-| /ordens | Relatório: foto do técnico ou da equipe | Já feito no #472: o bloco "Quem atendeu" mostra a foto de cada um. |
+| /ordens | Relatório: foto do técnico ou da equipe | Técnico: já feito no #472, e o bloco "Quem atendeu" mostra a foto de cada um. Equipe: feito no #959 em 17/12. |
 | /ordens | Relatório: foto tirada com o celular deitado na orientação certa, na tela e no PDF | Já feito. O app grava a foto já girada (#473, `lib/tecnico/orientacao-foto.ts`). O servidor aplica a orientação do EXIF na foto e na miniatura da tela (`lib/relatorio-os/foto-servir.ts`) e no PDF (#419). Para as fotos antigas, o #546 deixou o plano e o script de correção. Se alguma ainda aparecer deitada, é preciso o número da OS: seria uma foto antiga gravada por outro caminho. |
 | /ordens | Sino: a notificação clicada continua como se não tivesse sido clicada (27/11) | Já feito no #510. Clicar marca o aviso como lido e o número cai na hora. O aviso fica apagado na lista até o dia seguinte ou até chegar um novo. |
 | /ordens | Tela da OS (OS-4469): profissionalizar, simplificar, clarificar | É o projeto "OS igual ao Field", de outra sessão, com passagem própria em `docs/os-field/passagem.md`. Não mexi. |
@@ -639,7 +639,7 @@ Aqui está a situação de cada anotação da minha parte: itens 1 e 2 de "Hoje"
    - na entrega da obra, para cada equipamento cadastrado (`lib/projetos/entrega-server.ts`).
 
    É a regra escrita em `docs/modulos-da-empresa.md` e `docs/anotacoes-02-12-qrcodes.md`: com o módulo desligado, nenhum dos três gera QR. O formulário de equipamento só gera o QR quando pedido. O QR gerado fica ligado ao equipamento sem etiqueta impressa, e o cadastro não guarda se a etiqueta foi impressa. Por isso o equipamento sai da lista "Sem QR" sem ter etiqueta de verdade. Decidir se os três casos continuam ou se passam a só oferecer o QR.
-3. **Foto da equipe**, para a lista de OS: feita no #959, com uma coluna nova (SQL no PR).
+3. **Foto da equipe**, para a lista de OS e o relatório: feita no #959, com uma coluna nova (SQL no PR).
 4. **Agenda:** o #954 faz a grade ocupar a altura da tela sem mudar o cartão. O cartão maior na semana, proposto em 16/12, deixou de ser necessário, a menos que o Edione ainda o queira.
 
 ### Proposta: seguro do veículo (só desenho, não construído)
@@ -699,7 +699,7 @@ Conferi de novo cada anotação aberta do Edione (Hoje e Operacional 1) na maste
 | /ordens | Lista: coluna "Tipo de OS" | Já feito no #488. |
 | /ordens | Lista: foto do colaborador no lugar das iniciais | Já feito no #488. |
 | /ordens | Lista: foto da equipe | **Corrigido no #959.** O cadastro da equipe ganhou "Foto da equipe", opcional: enviar arquivo ou tirar foto, reduzida a 512 px. A lista de OS mostra a foto no lugar da bolinha da cor; sem foto, continua a bolinha. A foto é servida por `/api/equipes/[id]/foto`, só para a mesma empresa e só para quem vê Equipes, Ordens ou Agenda. Pede **SQL aditivo**: `prisma/sql/2027-06-10_equipe_foto.sql`, com a coluna `equipes.foto` e `IF NOT EXISTS`, que precisa rodar antes do merge. |
-| /ordens | Relatório: foto do técnico ou da equipe | Já feito no #472. |
+| /ordens | Relatório: foto do técnico ou da equipe | Técnico: já feito no #472, com a foto de cada um no bloco "Quem atendeu". Equipe: **corrigido no #959**. A foto aparece ao lado do nome da equipe, na página pelo link e no PDF, servida pela rota de fotos do link (ref `tm`), só a da equipe da atividade. |
 | /ordens | Relatório: foto do celular deitado na orientação certa | Já feito: no app pelo #473, no servidor e no PDF pelo #419. Para as fotos antigas, o #546 deixou o plano e o script de correção. |
 | /ordens | Sino: notificação clicada continua como não lida | Já feito no #510. |
 | /ordens | Tela da OS (OS-4469) | Outra sessão, no projeto "OS igual ao Field", com passagem em `docs/os-field/passagem.md`. O que falta está lá, em "O que falta, na ordem". Não mexi. |
