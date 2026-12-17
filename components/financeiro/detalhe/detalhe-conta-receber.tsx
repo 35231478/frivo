@@ -44,6 +44,8 @@ import { ROTULOS_LANCAMENTO, quadroDeValores, tipoDeReceita, tituloDoDetalhe, ty
 /** O que GET /api/contas-receber/[id] devolve (datas em texto). */
 export interface DetalheConta {
   id: string; numero: string; descricao: string; valor: number; status: string;
+  /** Receita avulsa com retenção na fonte: o valor da nota (o valor é o líquido) */
+  valorBruto?: number | null;
   dataVencimento: string | null; dataRecebimento: string | null; criadoEm: string;
   formaPagamento: string | null; banco: string | null; observacao: string | null;
   dataCompetencia?: string | null; codigoReferencia?: string | null; nsu?: string | null;
@@ -118,6 +120,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     valorPerda: d.valorPerda ?? d.perda?.valor ?? null,
     renegociacao: !!d.renegociacao, renegociadaEmNumero: d.renegociadaEm?.numero ?? null,
     rateio: temRateio(d.rateio) ? d.rateio! : null,
+    valorBruto: d.valorBruto ?? null,
   };
 }
 
@@ -199,7 +202,8 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
   const cad = useCadastro("categorias-financeiras", categorias as unknown as ItemCadastro[] | undefined);
   const listaCategorias = (categorias ?? (cad.itens as unknown as Categoria[]));
 
-  const conta: ContaAcoes | null = d ? (contaDaLista && contaDaLista.id === d.id ? contaDaLista : acoesDoDetalhe(d)) : null;
+  // A linha da lista não traz a retenção na fonte: vem do detalhe (trava o valor no Editar)
+  const conta: ContaAcoes | null = d ? (contaDaLista && contaDaLista.id === d.id ? { ...contaDaLista, valorBruto: d.valorBruto ?? null } : acoesDoDetalhe(d)) : null;
   const alterada = useCallback(() => { recarregar(); onAlterada?.(); }, [recarregar, onAlterada]);
   const controle = painel !== undefined && onAbrirPainel && onFecharPainel ? { atual: painel, abrir: onAbrirPainel, fechar: onFecharPainel } : undefined;
   const acoes = useAcoesContaReceber({ conta: conta ?? CONTA_VAZIA, categorias: listaCategorias, onAlterada: alterada, painel: controle });

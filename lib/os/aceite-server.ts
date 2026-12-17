@@ -132,7 +132,7 @@ export async function registrarAceiteLocal(
 /* ───────── remoto: o pedido ───────── */
 
 const SELECT_OS_PEDIDO = {
-  id: true, numero: true, status: true, clienteId: true,
+  id: true, numero: true, status: true, clienteId: true, unidadeId: true,
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
   contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true } },
   empresa: { select: { nome: true, nomeFantasia: true } },

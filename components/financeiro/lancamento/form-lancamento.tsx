@@ -28,6 +28,10 @@ import {
   type ConfigRepeticao, type RegraComFim,
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linhasIniciais, type LinhasRetencao } from "@/components/medicao/medicao-retencoes";
+import { motivoRetencaoInvalida } from "@/lib/financeiro/retencoes";
+import { aliquotasSugeridasAvulsa } from "@/lib/financeiro/retencao-avulsa";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta, EscolherAnexos, ListaAnexos, conferirArquivos, enviarAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
 import { avisoAnexosNaoEnviados } from "@/lib/financeiro/anexos-receber";
@@ -47,6 +51,7 @@ const DIAS_DO_MES = Array.from({ length: 31 }, (_, i) => String(i + 1));
 export const MAX_CODIGO_REFERENCIA = 60;
 export const MAX_NSU = 40;
 
+const AJUDA_RETENCAO = "Quando o cliente retém impostos ao pagar (IR, PIS, COFINS, CSLL, INSS ou ISS). O Valor é o da nota; a conta a receber sai pelo líquido, como no faturamento.";
 const AJUDA_INTERVALO = "Mensal: as parcelas vencem no mesmo dia dos meses seguintes (dia 31 em mês curto cai no último dia). A cada N dias: conta a partir do 1º vencimento.";
 
 type Form = {
@@ -194,6 +199,11 @@ export interface FormLancamentoProps {
   copia?: CamposDaConta;
   /** Os erros dos campos dos encaixes (campo → mensagem), conferidos junto com os da tela antes de gravar */
   validarEncaixes?: (e: EstadoDoLancamento) => Record<string, string>;
+  /**
+   * Retenções na fonte (só a Nova receita): a grade do faturamento, atrás da chave "Reter impostos na fonte?". O
+   * "Valor" é o da nota e a conta sai pelo líquido. `aliquotaIss`: a da empresa (a grade já a traz, desmarcada)
+   */
+  retencao?: { aliquotaIss: number | null };
 }
 
 /**
@@ -202,7 +212,7 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, validarEncaixes }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, validarEncaixes, retencao }: FormLancamentoProps) {
   const cfg = CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
@@ -266,13 +276,22 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const intervalo: IntervaloParcelas = f.intervalo === "DIAS" ? { tipo: "DIAS", dias: Number(f.dias) } : { tipo: "MENSAL" };
   const motivoIntervalo = parcelado ? motivoIntervaloInvalido(intervalo) : null;
 
+  // Retenções na fonte (Nova receita): o "Valor" é o da nota; a conta, as parcelas e o rateio vão pelo líquido
+  const sugestaoRetencao = () => linhasIniciais({}, { retencoes: {}, parciais: [], aliquotas: aliquotasSugeridasAvulsa(retencao?.aliquotaIss ?? null) });
+  const [reter, setReter] = useState(false);
+  const [linhasRet, setLinhasRet] = useState<LinhasRetencao>(sugestaoRetencao);
+  const aceitaRetencao = !!retencao && !edicao;
+  const comRetencao = aceitaRetencao && !repetir && reter;
+  const detalheRet = comRetencao && (f.valor ?? 0) > 0 ? detalheDasLinhas(f.valor!, linhasRet) : null;
+  const valorConta = detalheRet && detalheRet.linhas.length && detalheRet.liquido > 0 ? detalheRet.liquido : f.valor;
+
   // As parcelas saem do valor, da quantidade, do 1º vencimento e do intervalo; cada linha ainda pode ser ajustada.
   // Mudou qualquer um desses, o ajuste à mão recomeça (como no Parcelar).
-  const chavePlano = JSON.stringify([f.valor, qtd, vencimento, f.intervalo, f.dias]);
+  const chavePlano = JSON.stringify([valorConta, qtd, vencimento, f.intervalo, f.dias]);
   const [ajuste, setAjuste] = useState<{ chave: string; plano: ParcelaPlano[] } | null>(null);
-  const planoBase = parcelado && (f.valor ?? 0) > 0 && vencimento && !motivoIntervalo ? dividirEmParcelas(f.valor!, qtd, vencimento, intervalo) : [];
+  const planoBase = parcelado && (valorConta ?? 0) > 0 && vencimento && !motivoIntervalo ? dividirEmParcelas(valorConta!, qtd, vencimento, intervalo) : [];
   const plano = ajuste?.chave === chavePlano ? ajuste.plano : planoBase;
-  const motivoPlano = parcelado && plano.length ? motivoPlanoInvalido(f.valor ?? 0, plano) : null;
+  const motivoPlano = parcelado && plano.length ? motivoPlanoInvalido(valorConta ?? 0, plano) : null;
   const mudarLinha = (i: number, campo: keyof ParcelaPlano, v: string) => setAjuste({ chave: chavePlano, plano: mudarParcela(plano, i, campo, v) });
   const estado: EstadoDoLancamento = { contraparteId: f.contraparteId, descricao: f.descricao, valor: f.valor, forma: f.forma, parcelado, vencimento, repetindo: repetir };
 
@@ -280,11 +299,11 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   // traz de volta os da maior linha
   const aceitaRateio = cfg.temRateio && !edicao?.semRateio;
   const comRateio = aceitaRateio && f.rateio;
-  const linhasRateio = rateioNoTotal(f.rateioBase, f.valor ?? 0);
+  const linhasRateio = rateioNoTotal(f.rateioBase, valorConta ?? 0);
   const semRateio = { rateio: false, rateioBase: { linhas: [], total: 0 } };
   const ligarRateio = (ligar: boolean) => setF((x) => {
-    if (ligar) return { ...x, rateio: true, rateioBase: { linhas: rateioInicial(x.valor ?? 0, x.categoriaId || null, x.centroCustoId || null), total: x.valor ?? 0 } };
-    const p = principalDoRateio(rateioNoTotal(x.rateioBase, x.valor ?? 0).filter((l) => l.categoriaId));
+    if (ligar) return { ...x, rateio: true, rateioBase: { linhas: rateioInicial(valorConta ?? 0, x.categoriaId || null, x.centroCustoId || null), total: valorConta ?? 0 } };
+    const p = principalDoRateio(rateioNoTotal(x.rateioBase, valorConta ?? 0).filter((l) => l.categoriaId));
     return { ...x, ...semRateio, categoriaId: p.categoriaId ?? x.categoriaId, centroCustoId: p.centroCustoId ?? x.centroCustoId };
   });
   const desligarCom = (l: LinhaRateio) => setF((x) => {
@@ -315,12 +334,19 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     if (!f.descricao.trim()) c.descricao = "Informe a descrição.";
     if (!f.valor || f.valor <= 0) c.valor = "Informe um valor maior que zero.";
     if (comRateio) {
-      const motivo = motivoRateioInvalido(f.valor ?? 0, linhasRateio);
+      const motivo = motivoRateioInvalido(valorConta ?? 0, linhasRateio);
       if (motivo) c.rateio = motivo;
     } else if (!f.categoriaId && !legado.categoria) c.categoriaId = "Escolha a categoria.";
     if (!vencimento && !legado.vencimento) c.dataVencimento = parcelado ? "Informe o 1º vencimento." : "Informe o vencimento.";
     if (motivoIntervalo) c.intervalo = motivoIntervalo;
     if (motivoPlano) c.parcelas = motivoPlano;
+    if (comRetencao && !c.valor) {
+      const alvo = alvoDasLinhas(linhasRet);
+      const motivo = !linhasCompletas(linhasRet) ? "Informe a alíquota de cada retenção marcada."
+        : motivoRetencaoInvalida(f.valor ?? 0, alvo)
+          ?? (Object.values(alvo).every((a) => a == null) ? "Marque ao menos uma retenção (ou desligue “Reter impostos na fonte?”)." : null);
+      if (motivo) c.retencao = motivo;
+    }
     if (cfg.temNsu && f.informarNsu && !f.nsu.trim()) c.nsu = "Informe o NSU ou desmarque a opção.";
     // A regra só se confere com o resto em ordem (a descrição, o valor e as datas já têm o erro no campo deles)
     if (regra && f.competencia && !c.descricao && !c.valor) {
@@ -364,17 +390,20 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     }
     try {
       const dados: DadosLancamento = {
-        contraparteId: f.contraparteId, competencia: f.competencia, descricao: f.descricao, valor: f.valor ?? 0,
+        contraparteId: f.contraparteId, competencia: f.competencia, descricao: f.descricao, valor: valorConta ?? 0,
         categoriaId: f.categoriaId, centroCustoId: f.centroCustoId, codigoReferencia: f.codigoReferencia,
         vencimento: vencimento ?? "", formaPagamento: f.forma, contaBancariaId: f.contaBancariaId,
         nsu: cfg.temNsu && f.informarNsu ? f.nsu : null, observacao: f.observacao,
         ...(parcelado && { parcelas: plano }),
-        ...(comRateio && { rateio: normalizarRateio(linhasRateio, f.valor ?? 0) }),
+        ...(comRateio && { rateio: normalizarRateio(linhasRateio, valorConta ?? 0) }),
       };
-      const corpo = corpoDoLancamento(tipo, {
-        ...dados,
-        ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
-      }, typeof extras === "function" ? extras(estado) : extras);
+      const corpo = {
+        ...corpoDoLancamento(tipo, {
+          ...dados,
+          ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
+        }, typeof extras === "function" ? extras(estado) : extras),
+        ...(comRetencao && { retencao: { valorBruto: f.valor, aliquotas: alvoDasLinhas(linhasRet) } }),
+      };
       const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
       // Os anexos vão para a conta que o POST devolveu (no parcelado, o lançamento; na repetição, a 1ª ocorrência).
@@ -401,7 +430,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       }
       // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
       setAnexos([]);
-      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setVersao((v) => v + 1); }
+      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setReter(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
     } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
@@ -433,7 +462,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             <FormField label="Descrição" name="descricao" required className="col-span-2 lg:col-span-1">
               <Input value={f.descricao} onChange={(e) => upd("descricao", e.target.value)} maxLength={500} />
             </FormField>
-            <FormField label={repetir ? "Valor de cada ocorrência" : "Valor"} name="valor" valor={f.valor} required>
+            <FormField label={repetir ? "Valor de cada ocorrência" : comRetencao ? "Valor da nota" : "Valor"} name="valor" valor={f.valor} required>
               <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} />
             </FormField>
           </div>
@@ -467,11 +496,36 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
             </FormField>
           </div>
           {comRateio && (
-            <BlocoRateio tipoCategoria={cfg.tipoCategoria} total={f.valor ?? 0} linhas={linhasRateio}
-              onChange={(ls) => upd("rateioBase", { linhas: ls, total: f.valor ?? 0 })} onDesligar={desligarCom} />
+            <BlocoRateio tipoCategoria={cfg.tipoCategoria} total={valorConta ?? 0} linhas={linhasRateio}
+              onChange={(ls) => upd("rateioBase", { linhas: ls, total: valorConta ?? 0 })} onDesligar={desligarCom} />
           )}
           {mostrar(encaixes.fimDasInformacoes, estado) && <div data-encaixe="informacoes">{mostrar(encaixes.fimDasInformacoes, estado)}</div>}
         </section>
+
+        {aceitaRetencao && (
+          <section className={CARD} aria-labelledby="titulo-retencao" data-bloco="retencao">
+            <h2 id="titulo-retencao" className={TITULO}>Retenções na fonte</h2>
+            {!repetir && (
+              <div className="w-fit -mt-3" data-reter-na-fonte>
+                <ToggleSwitch checked={reter} label="Reter impostos na fonte?" dica={AJUDA_RETENCAO}
+                  onChange={(v) => { setReter(v); erros.definirCampo("retencao", null); }} />
+              </div>
+            )}
+            {repetir ? (
+              <p className="text-sm text-ink-muted" data-retencao-repeticao>Com “Repetir lançamento” ligado não há retenção. Para cobrança recorrente com retenção, use o contrato.</p>
+            ) : comRetencao ? (
+              <FormField label="Retenções" name="retencao" rotuloOculto>
+                <div className="space-y-2" data-grade-retencao-avulsa>
+                  <GradeRetencoes base={f.valor ?? 0} linhas={linhasRet} editavel
+                    onMudar={(k, p) => { erros.definirCampo("retencao", null); setLinhasRet((x) => ({ ...x, [k]: { ...x[k], ...p } })); }} />
+                  <p className="text-xs text-ink-muted">Já vêm as alíquotas usuais, desmarcadas: marque só o que este cliente retém.{parcelado ? " As parcelas dividem o líquido." : ""}</p>
+                </div>
+              </FormField>
+            ) : (
+              <p className="text-sm text-ink-muted" data-sem-retencao>Sem retenção: a conta sai pelo Valor.</p>
+            )}
+          </section>
+        )}
 
         <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
           {/* Repetir lançamento?: no alto do cartão, logo acima do título Condição de pagamento (a posição do CA, a11) */}
@@ -553,7 +607,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               </summary>
               <div className="px-3 pb-3 space-y-2">
                 {plano.length
-                  ? <TabelaParcelas plano={plano} total={f.valor ?? 0} onMudar={mudarLinha} descricao={f.descricao.trim()} />
+                  ? <TabelaParcelas plano={plano} total={valorConta ?? 0} onMudar={mudarLinha} descricao={f.descricao.trim()} />
                   : <p className="text-sm text-ink-muted px-1" data-parcelar-sem-valor>Informe o valor e o 1º vencimento para ver as parcelas.</p>}
                 {motivoPlano && <p role="alert" className="text-xs text-atrasado-texto font-medium" data-motivo-plano>{motivoPlano}</p>}
               </div>

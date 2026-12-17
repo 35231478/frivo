@@ -108,7 +108,7 @@ describe("cadastro da cidade", () => {
     expect(v).toEqual({
       ok: true,
       dados: {
-        cidade: "São Paulo", uf: "SP", chave: "SP|sao paulo", codigoIbge: "3550308", observacao: null, aliquotaISS: 2.56, issRetido: true,
+        cidade: "São Paulo", uf: "SP", chave: "SP|sao paulo", codigoIbge: "3550308", observacao: null, aliquotaISS: 2.56, issRetido: true, issDevidoNoLocal: false,
         retIr: false, retPis: false, retCofins: false, retCsll: true, retInss: false,
       },
     });
