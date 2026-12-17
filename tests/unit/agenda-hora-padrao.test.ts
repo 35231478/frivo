@@ -46,3 +46,30 @@ describe("as telas de agendar do escritório não oferecem mais o dia sem horár
     expect(src).toMatch(/useHoraPadraoAgenda\((aberto)?\)/);
   });
 });
+
+describe("17/12, nenhuma OS sem horário: a hora dos geradores (PMOC, obra e plano de visitas)", () => {
+  it("naHora: o dia (chave ou instante, em Brasília) na hora dada; hora inválida = a de fábrica", async () => {
+    const { naHora } = await import("@/lib/calendario/hora-padrao");
+    expect(naHora("2026-11-25", "07:30").toISOString()).toBe("2026-11-25T10:30:00.000Z");
+    // o meio-dia "sem horário" do gerador (15:00Z) e as 23:30 de Brasília (02:30Z do dia seguinte) são o mesmo dia
+    expect(naHora(new Date("2026-11-25T15:00:00.000Z"), "08:00").toISOString()).toBe("2026-11-25T11:00:00.000Z");
+    expect(naHora(new Date("2026-11-26T02:30:00.000Z"), "08:00").toISOString()).toBe("2026-11-25T11:00:00.000Z");
+    expect(naHora("2026-11-25", "25:99").toISOString()).toBe("2026-11-25T11:00:00.000Z");
+  });
+
+  it("horaAoRemarcar: a hora que a visita tinha; sem horário ou sem data, a padrão", async () => {
+    const { horaAoRemarcar } = await import("@/lib/calendario/hora-padrao");
+    expect(horaAoRemarcar({ dataAgendada: new Date("2026-11-25T17:00:00.000Z"), semHorario: false }, "07:30")).toBe("14:00");
+    expect(horaAoRemarcar({ dataAgendada: new Date("2026-11-25T15:00:00.000Z"), semHorario: true }, "07:30")).toBe("07:30");
+    expect(horaAoRemarcar({ dataAgendada: null, semHorario: false }, "07:30")).toBe("07:30");
+    expect(horaAoRemarcar(null, "")).toBe("08:00");
+  });
+
+  it("os geradores não gravam mais 'sem horário'", () => {
+    for (const f of ["lib/pmoc-cronograma-server.ts", "lib/projetos/os-server.ts", "lib/os/visitas-server.ts"]) {
+      // grava (não lê): "dataAgendada: <valor>, semHorario: true" ou a cópia do modelo
+      expect(ler(f), f).not.toMatch(/dataAgendada: (?!true)[^,]+, semHorario: true|semHorario: semHorarioModelo/);
+    }
+    expect(ler("lib/projetos/entrega-server.ts")).not.toContain("T12:00:00-03:00");
+  });
+});

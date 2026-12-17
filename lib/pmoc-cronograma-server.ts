@@ -14,6 +14,8 @@ import { deslocarPrazo, prazoPadrao } from "@/lib/os/prazo-execucao";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { chaveDiaBR, inicioHojeBR } from "@/lib/fuso";
+import { horaAoRemarcar, naHora } from "@/lib/calendario/hora-padrao";
+import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { STATUS_FINAIS_OS } from "@/lib/os/prazo-execucao";
 import { executorDoItem } from "@/lib/pmoc-executor";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
@@ -157,6 +159,8 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
     if (!c) return null;
     const completo = planejarCronograma(c.estado, agora);
     const plano: PlanoCronograma = modo === "criar" ? soCriar(completo) : completo;
+    // 17/12 ("não pode haver OS sem horário"): a visita gerada ou remarcada fica na hora padrão da agenda da empresa
+    const horaPadrao = await horaPadraoDaEmpresa(c.empresaId, tx);
     const r: ResultadoCronograma = { motivo: plano.motivo, criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: plano.mantidas.length, aCancelar: 0, atribuidas: 0 };
     const itemPorId = new Map(c.estado.itens.map((i) => [i.id, i]));
     const historico = (ordemServicoId: string, acao: string, detalhes: string) => tx.osHistorico.create({ data: { ordemServicoId, usuarioId: ator.usuarioId, acao, detalhes } });
@@ -189,8 +193,8 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
           descricao: descricaoDaOs(titulo, c.nome, nova.periodo), previsaoConclusao: nova.data,
           prazoExecucao: prazoPadrao(nova.data, c.tipoOsPrazo.get(tipoOsId)),
           atividades: { create: {
-            // O meio-dia de Brasília é só para ter um instante: a visita nasce "sem horário" (a tela não mostra "12:00")
-            empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: nova.data, semHorario: true, ...executor,
+            // A visita nasce no dia do cronograma, na hora padrão da agenda (antes: o meio-dia "sem horário")
+            empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: naHora(nova.data, horaPadrao), semHorario: false, ...executor,
             equipamentos: { create: nova.equipamentoIds.map((equipamentoId) => ({ equipamentoId })) },
           } },
           historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pelo cronograma do PMOC", detalhes: `Plano ${c.nome}, competência ${nova.periodo}: ${nova.equipamentoIds.length} equipamento(s).${semExecutor}` } },
@@ -215,8 +219,9 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
 
     // 3. OS cuja data o cronograma mudou
     for (const m of plano.mover) {
-      // O novo dia vem ao meio-dia do gerador: a hora que havia não acompanha, então a visita volta a ser "sem horário"
-      await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: m.para, semHorario: true } });
+      // O novo dia com a hora que a visita já tinha; a que não tinha (antiga "sem horário") recebe a hora padrão
+      const atual = await tx.atividadeOs.findUnique({ where: { id: m.atividadeId }, select: { dataAgendada: true, semHorario: true } });
+      await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: naHora(m.para, horaAoRemarcar(atual, horaPadrao)), semHorario: false } });
       // a data prevista muda; o prazo próprio (se houver) anda junto, os mesmos dias
       const antes = await tx.ordemServico.findUnique({ where: { id: m.osId }, select: { prazoExecucao: true } });
       await tx.ordemServico.update({ where: { id: m.osId }, data: { previsaoConclusao: m.para, ...(antes?.prazoExecucao ? { prazoExecucao: deslocarPrazo(antes.prazoExecucao, m.de, m.para) } : {}) } });
