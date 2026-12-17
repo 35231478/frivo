@@ -29,7 +29,7 @@ O que falta, em ordem de impacto:
      - IRRF de órgão público: 4,80%.
    - O Frivo já guarda "optante pelo Simples" no cliente, mas as retenções não usam esse dado. "Órgão público" não existe no cadastro.
 3. **O município de incidência não vai na nota.** Com ISS retido, o Conta Azul usa o município da prestação; o Frivo manda só a cidade do tomador.
-4. **Retenção na nova receita avulsa.** Financeiro › Contas a receber › Nova não tem retenção; só o faturamento tem.
+4. **Retenção na nova receita avulsa.** Financeiro › Contas a receber › Nova não tem retenção; só o faturamento tem. *Feito em 17/12.*
 5. **O orçamento calcula o ISS pela alíquota da empresa.** Ele não usa a regra da cidade do local. O valor do ISS no orçamento pode diferir do da fatura.
 6. **Relatório de retenções e DRE.**
    - Não há relatório do que foi retido por mês, imposto e cliente: é o que o contador pede para conferir as guias.
@@ -71,7 +71,7 @@ Legenda: **Tem** = o Frivo já faz; **Parcial**; **Falta**; **Sem par** = o Cont
 |---|---|---|---|
 | Valor líquido da cobrança | A fatura guarda alíquotas e total (`Medicao.ret*Aliquota`, `valorRetencoes`); a conta a receber e o boleto saem pelo líquido. A gaveta da conta mostra o detalhe. | "O valor líquido da venda já reflete as retenções"; a cobrança é pelo líquido. | **Tem** |
 | Onde as retenções entram | Faturar OS e orçamento (`lib/faturamento/faturar-server.ts`), medição do contrato, Faturar o mês, sugestão na fatura e prévia no contrato (`lib/financeiro/retencoes-server.ts`). | Venda avulsa e recorrente (contrato). | **Tem** |
-| Nova receita avulsa | Sem retenção (`components/financeiro/lancamento/form-lancamento.tsx`). | A venda avulsa calcula. | **Falta** (o caminho do Frivo para isso é faturar; a receita avulsa é sem nota) |
+| Nova receita avulsa | Chave "Reter impostos na fonte?" com a mesma grade do faturamento (`GradeRetencoes`); a conta sai pelo líquido e guarda alíquotas, valor da nota e total retido (`ContaReceber.ret*Aliquota`, `valorBruto`, `valorRetencoes`). | A venda avulsa calcula. | **Feito** (17/12) |
 | NFS-e | Só o ISS retido (`lib/nfse/servico.ts`: `iss.retido` e `responsavelRetencao`). | Os federais retidos vão na nota; no Padrão Nacional, PIS, COFINS e CSLL aparecem juntos como CSRF no PDF e separados no XML. | **Falta** |
 | Mudar o contrato depois | A fatura nova usa a regra do momento; fatura já gerada não muda. | Igual; tem "Editar todas as próximas vendas do contrato". | **Tem** |
 | Relatório de retenções | Não há. | A Central não tem artigo dedicado. | **Feito**: Relatórios > Análise financeira > Retenções na fonte, por mês, imposto e cliente, com Excel (`lib/financeiro/relatorio-retencoes.ts`). |

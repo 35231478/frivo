@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ChevronRight, PackageMinus } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { filtroOrdens } from "@/lib/escopo/proprios";
@@ -70,7 +70,6 @@ export default async function FilaDevolucaoPage() {
               { id: "cliente", titulo: "Cliente", minimo: 160, classe: "truncate" },
               { id: "situacao", titulo: "Situação", largura: 230 },
               { id: "itens", titulo: "A devolver", minimo: 180, classe: "truncate" },
-              { id: "acoes", titulo: "Ações", fixa: true, largura: 118, semTitulo: true, alinhar: "direita" },
             ]}
             linhas={fila.map((o) => ({
               id: o.id,
@@ -79,7 +78,8 @@ export default async function FilaDevolucaoPage() {
               celulas: {
                 os: (
                   <span className="min-w-0">
-                    <Link href={`/estoque/devolucao/${o.id}`} className="font-semibold text-ink hover:text-primary-600">{o.chamadoNumero ?? o.numero}</Link>
+                    {/* ES-12 (varredura 16/12): o nº da OS é o link; o "Devolver" ao lado (mesma tela) saiu */}
+                    <Link href={`/estoque/devolucao/${o.id}`} className="font-semibold text-primary-700 hover:underline" data-acao="devolver">{o.chamadoNumero ?? o.numero}</Link>
                     <span className="block text-xs text-ink-subtle truncate">{o.descricao}</span>
                   </span>
                 ),
@@ -88,11 +88,6 @@ export default async function FilaDevolucaoPage() {
                   ? <StatusPill tom="atrasado" tamanho="sm" data-os-cancelada>OS cancelada · liberar reserva</StatusPill>
                   : <StatusPill tom="atencao" tamanho="sm">Sobra do consumo</StatusPill>,
                 itens: <span className="text-xs text-ink-muted" data-itens>{itensTexto(o)}</span>,
-                acoes: (
-                  <Link href={`/estoque/devolucao/${o.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline" data-acao="devolver">
-                    <PackageMinus className="w-3.5 h-3.5" /> Devolver
-                  </Link>
-                ),
               },
             }))}
           />

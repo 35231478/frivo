@@ -24,7 +24,12 @@ export interface ContaGestao {
   lancamentoId?: string | null;
   /** Faz parte de uma RENEGOCIAÇÃO (a conta nova ou parcela dela): desfaz-se pelo "Desfazer renegociação" */
   renegociacao?: boolean;
+  /** Receita avulsa com retenção na fonte: o valor da nota (o valor da conta é o líquido) */
+  valorBruto?: unknown;
 }
+
+/** Receita avulsa com retenção na fonte: o valor é o da nota menos as retenções gravadas */
+export const MSG_VALOR_RETENCAO = "Receita com retenção na fonte: o valor é o da nota menos as retenções. Para mudar, cancele e lance de novo.";
 
 /** Medição vem antes de contrato: a mensalidade aprovada é uma medição do contrato. */
 export function origemDaConta(c: Pick<ContaGestao, "medicaoId" | "orcamentoId" | "contratoId" | "projetoId">): OrigemConta {
@@ -123,6 +128,7 @@ export function travasDaConta(c: ContaGestao): { valor: string | null; venciment
   if (temRecebimento(c)) return { valor: "Já tem recebimento: o valor não muda.", vencimento: null };
   if (c.lancamentoId) return { valor: "Parcela: o valor vem do parcelamento.", vencimento: null };
   if (c.renegociacao) return { valor: "Renegociação: o valor vem das contas renegociadas.", vencimento: null };
+  if (c.valorBruto != null) return { valor: MSG_VALOR_RETENCAO, vencimento: null };
   return { valor: temDocumentoFiscal(c.notas) ? "Valor da nota fiscal emitida." : null, vencimento: null };
 }
 
