@@ -100,7 +100,15 @@ const rotaNotas = () => import("@/app/api/compras/notas/route");
 const importar = (xml: string) => chamar(rotaNotas, "POST", {}, { xml });
 const conciliarApi = (id: string, itens: unknown) => chamar(() => import("@/app/api/compras/notas/[id]/conciliacao/route"), "PUT", { id }, { itens });
 const lancarApi = (id: string, corpo: unknown = {}) => chamar(() => import("@/app/api/compras/notas/[id]/lancar/route"), "POST", { id }, corpo);
-const notaApi = (id: string) => chamar(() => import("@/app/api/compras/notas/[id]/route"), "GET", { id });
+/**
+ * ES-20 (varredura 16/12): as rotas GET da nota e da lista de notas saíram (nenhuma tela as chamava; as telas leem o lib
+ * direto). A nota e a lista são as das telas (lib/compras/notas), com a empresa da sessão; 404 = nota de outra empresa.
+ */
+const notaApi = async (id: string) => {
+  const nota = await (await import("@/lib/compras/notas")).carregarNota(sessao.atual.user.empresaId, id);
+  return { status: nota ? 200 : 404, json: nota ? JSON.parse(JSON.stringify(nota)) : null };
+};
+const listaNotas = async () => (await import("@/lib/compras/notas")).listarNotas(sessao.atual.user.empresaId);
 const itensDa = (notaId: string) => T("notaCompraItem").filter((i) => i.notaId === notaId).sort((a, b) => a.numeroItem - b.numeroItem);
 const prod = (id: string) => T("produto").find((p) => p.id === id);
 /** Importa a nota 1 e concilia: Gás → existente, Capacitor → existente, Tubo → produto novo */
@@ -442,7 +450,7 @@ describe("lançar a nota", () => {
 
 // ═════════════════════════ Empresa e permissão ═════════════════════════
 describe("empresa e permissão", () => {
-  it("nota de outra empresa: 404 em ver, conciliar e lançar — nada muda", async () => {
+  it("nota de outra empresa: não aparece, e conciliar e lançar dão 404 — nada muda", async () => {
     const id = await nota1Conciliada();
     logar(permissoesTotais(), "e2");
     expect((await notaApi(id)).status).toBe(404);
@@ -450,25 +458,20 @@ describe("empresa e permissão", () => {
     expect((await lancarApi(id)).status).toBe(404);
     expect(T("notaCompra")[0].status).toBe("CONCILIADA");
     expect(T("movimentacaoEstoque")).toEqual([]);
-    expect((await chamar(rotaNotas, "GET", {})).json).toEqual({ total: 0, notas: [] });
+    expect(await listaNotas()).toEqual({ total: 0, notas: [] });
   });
 
-  it("ver/listar = Estoque › visualizar; importar e conciliar = › gerenciar; lançar = + Financeiro › fluxo de caixa", async () => {
+  it("importar e conciliar = Estoque › gerenciar; lançar = + Financeiro › fluxo de caixa", async () => {
     const id = await nota1Conciliada();
     sessao.atual = null;
     expect((await importar(XML2)).status).toBe(401);
-    expect((await notaApi(id)).status).toBe(401);
     logar(so({ estoque: { visualizar: true, gerenciar: false } }));
-    expect((await notaApi(id)).status).toBe(200);
-    expect((await notaApi(id)).json).not.toHaveProperty("xml");
-    expect((await chamar(rotaNotas, "GET", {})).json.total).toBe(1);
+    expect((await listaNotas()).total).toBe(1);
     expect((await importar(XML2)).status).toBe(403);
     expect((await conciliarApi(id, [])).status).toBe(403);
     expect((await lancarApi(id)).status).toBe(403);
     logar(so({ estoque: { visualizar: true, gerenciar: false }, financeiro: { fluxoCaixa: true } }));
     expect((await lancarApi(id)).status).toBe(403); // Financeiro sozinho não lança estoque
-    logar(so({ clientes: { visualizar: true } }));
-    expect((await chamar(rotaNotas, "GET", {})).status).toBe(403);
     logar(so({ estoque: { visualizar: true, gerenciar: true } }));
     const r = await lancarApi(id);
     expect([r.status, r.json.erro]).toEqual([403, "Lançar a nota gera conta a pagar: precisa também de Financeiro › fluxo de caixa."]);

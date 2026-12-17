@@ -35,7 +35,16 @@ async function chamar(rota: string, metodo: string, corpo?: unknown, params: Rec
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
-const fila = () => chamar("estoque/devolucao", "GET");
+/** ES-20 (varredura 16/12): a rota GET da fila saiu (sem chamador); a fila é a da tela, com o escopo da sessão */
+async function filaDaSessao(qual: "separacao" | "devolucao") {
+  const [{ filtroOrdens }, { filaSeparacao }, { filaDevolucao }] = await Promise.all([
+    import("@/lib/escopo/proprios"), import("@/lib/estoque/separacao-server"), import("@/lib/estoque/devolucao-server"),
+  ]);
+  const u = sessao.atual.user;
+  const lista = await (qual === "separacao" ? filaSeparacao : filaDevolucao)(u.empresaId, filtroOrdens(u));
+  return { status: 200, json: JSON.parse(JSON.stringify(lista)) };
+}
+const fila = () => filaDaSessao("devolucao");
 const sino = () => chamar("alertas", "GET");
 const verOs = (id: string) => chamar("ordens/[id]/devolucao", "GET", undefined, { id });
 const devolver = (id: string, materiais: string[]) => chamar("ordens/[id]/devolucao", "POST", { materiais }, { id });
@@ -76,7 +85,7 @@ describe.skipIf(!URL_PG)("Devolução da sobra + Portões 2/3 (PostgreSQL real)"
     ({ prisma } = await import("@/lib/prisma"));
     ({ separarMateriais } = await import("@/lib/estoque/separacao-server"));
     ({ consumirMateriais } = await import("@/lib/estoque/consumo-server"));
-    await Promise.all(["estoque/devolucao", "ordens/[id]/devolucao", "ordens/[id]/faturar", "ordens/[id]/gerar-medicao", "ordens/[id]/orcamento/[itemId]", "alertas"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
+    await Promise.all(["ordens/[id]/devolucao", "ordens/[id]/faturar", "ordens/[id]/gerar-medicao", "ordens/[id]/orcamento/[itemId]", "alertas"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
     await prisma.empresa.createMany({ data: [{ id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" }, { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" }] });
     await prisma.usuario.createMany({ data: [{ id: "u1", empresaId: "e1", nome: "Ana", email: "a@x.com", senha: "x" }, { id: "u3", empresaId: "e1", nome: "Zé do Almoxarifado", email: "z@x.com", senha: "x" }, { id: "u4", empresaId: "e1", nome: "Carlos Técnico", email: "c@x.com", senha: "x" }, { id: "u2", empresaId: "e2", nome: "Bia", email: "b@x.com", senha: "x" }] });
     await prisma.configuracao.create({ data: { empresaId: "e1" } });
@@ -138,7 +147,6 @@ describe.skipIf(!URL_PG)("Devolução da sobra + Portões 2/3 (PostgreSQL real)"
     await separarEConsumir(comSobra.id, m2.materiais, { tubo: 2 }, { tubo: 1 });
     expect((await fila()).json.map((o: any) => o.id)).toEqual([comSobra.id]);
     logar(montarPermissoes({ estoque: ["visualizar", "gerenciar"], ordens: ["visualizar", "editar", "concluir"] }));
-    expect((await fila()).status).toBe(403);
     expect((await verOs(comSobra.id)).status).toBe(403);
     expect((await devolver(comSobra.id, [m2.materiais.tubo])).status).toBe(403);
     expect((await sino()).json.devolucoesPendentes).toBe(0);

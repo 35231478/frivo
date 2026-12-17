@@ -19,6 +19,7 @@ import { NextRequest } from "next/server";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { moduloDaRota, pode, permissoesTotais, permissoesVazias, PRESETS, type Permissoes } from "@/lib/permissoes";
+import { paramsDe } from "@/lib/listagem";
 import {
   avisoSaldo, calcularMovimento, formatarDelta, formatarQtd, lancamentoManualSchema, mensagemLancamento, situacaoEstoque, valorDoLancamento,
 } from "@/lib/estoque/regras";
@@ -89,9 +90,23 @@ async function chamar(carregar: () => Promise<any>, metodo: string, params: Reco
   return r;
 }
 const lancarApi = (produtoId: string, corpo: unknown) => chamar(() => import("@/app/api/estoque/[produtoId]/movimentacoes/route"), "POST", { produtoId }, corpo);
-const extratoApi = (produtoId: string, qs = "") => chamar(() => import("@/app/api/estoque/[produtoId]/route"), "GET", { produtoId }, undefined, qs);
-const listaApi = (qs = "") => chamar(() => import("@/app/api/estoque/route"), "GET", {}, undefined, qs);
-const alertasApi = () => chamar(() => import("@/app/api/estoque/alertas/route"), "GET", {});
+/**
+ * ES-20 (varredura 16/12): as rotas GET de lista, extrato, alertas e conferência saíram (nenhuma tela, app ou código as
+ * chamava; as telas leem o lib direto). As regras continuam provadas aqui pelo mesmo lib que as telas usam, com a
+ * empresa da sessão; o resultado vem no formato de antes ({ status, json }: 404 = produto que não é da empresa).
+ */
+const empresaDaSessao = () => sessao.atual.user.empresaId as string;
+const comoJson = <T,>(v: T) => JSON.parse(JSON.stringify(v));
+const extratoApi = async (produtoId: string, qs = "") => {
+  const e = await (await lib()).extratoProduto(empresaDaSessao(), produtoId, paramsDe(new URLSearchParams(qs)));
+  return { status: e ? 200 : 404, json: e ? comoJson(e) : null };
+};
+const listaApi = async (qs = "") => {
+  const l = await lib();
+  const [lista, alertas] = await Promise.all([l.listarEstoque(empresaDaSessao(), paramsDe(new URLSearchParams(qs))), l.contarAlertas(empresaDaSessao())]);
+  return { status: 200, json: comoJson({ ...lista, alertas }) };
+};
+const alertasApi = async () => ({ status: 200, json: await (await lib()).contarAlertas(empresaDaSessao()) });
 async function mov(produtoId: string, operacao: any, valor: number, extra: Record<string, unknown> = {}) {
   const r = await (await lib()).movimentar({ empresaId: "e1", produtoId, operacao, valor, usuarioId: "u1", ...extra });
   carimbar();
@@ -371,15 +386,10 @@ describe("GET extrato / lista / alertas", () => {
     expect([a.json.total, b.json.pagina, a.json.somaRazao]).toEqual([30, 2, 465]);
   });
 
-  it("extrato: outra empresa/inexistente = 404; sem Estoque = 403; só visualizar = 200", async () => {
+  it("extrato: outra empresa/inexistente = nada (a tela dá 404)", async () => {
     expect((await extratoApi("pB")).status).toBe(404);
     expect((await extratoApi("xx")).status).toBe(404);
-    logar(permissoesVazias());
-    expect((await extratoApi("p1")).status).toBe(403);
-    logar(so({ visualizar: true }));
     expect((await extratoApi("p1")).status).toBe(200);
-    sessao.atual = null;
-    expect((await extratoApi("p1")).status).toBe(401);
   });
 
   it("lista: só da empresa e ativos (inativos sob pedido), busca, ordem por saldo, filtros de situação", async () => {
@@ -424,15 +434,6 @@ describe("GET extrato / lista / alertas", () => {
     expect((await alertasApi()).json).toEqual({ semEstoque: 1, abaixo: 0, negativo: 1 }); // p3 zerado, p2 negativo, p1 ok
     await mov("p3", "ENTRADA", 1); // 1 ≤ mínimo 2
     expect((await alertasApi()).json).toEqual({ semEstoque: 0, abaixo: 1, negativo: 1 });
-    logar(permissoesVazias());
-    expect((await alertasApi()).status).toBe(403);
-    expect((await listaApi()).status).toBe(403);
-    logar(so({ visualizar: true }));
-    expect((await alertasApi()).status).toBe(200);
-    expect((await listaApi()).status).toBe(200);
-    sessao.atual = null;
-    expect((await alertasApi()).status).toBe(401);
-    expect((await listaApi()).status).toBe(401);
   });
 
   it("listar e consultar não gravam nada", async () => {
@@ -443,7 +444,11 @@ describe("GET extrato / lista / alertas", () => {
 
 // ═════════════════════════ Complemento: saída manual, RESERVA, controla estoque, recálculo ═════════════════════════
 const recalcularApi = (produtoId: string) => chamar(() => import("@/app/api/estoque/[produtoId]/recalcular/route"), "POST", { produtoId });
-const conferenciaApi = () => chamar(() => import("@/app/api/estoque/conferencia/route"), "GET", {});
+// ES-20: a rota GET da conferência saiu (sem chamador); a regra é a de lib/estoque/servidor › conferirSaldos
+const conferenciaApi = async () => {
+  const divergentes = await (await lib()).conferirSaldos(empresaDaSessao());
+  return { status: 200, json: { divergentes, total: divergentes.length } };
+};
 
 describe("complemento da E1", () => {
   it("saída manual pela tela: subtrai, origem 'ajuste manual' (não é OS), motivo no razão, quem fez; pode ficar negativa (avisa)", async () => {
@@ -505,7 +510,7 @@ describe("complemento da E1", () => {
     expect((await recalcularApi("p1")).status).toBe(401);
   });
 
-  it("conferência da empresa: lista só os que divergem (cache ≠ soma do razão), só da empresa; vazia quando tudo bate; sem permissão 403", async () => {
+  it("conferência da empresa: lista só os que divergem (cache ≠ soma do razão), só da empresa; vazia quando tudo bate", async () => {
     await mov("p1", "ENTRADA", 8);
     await mov("p3", "ENTRADA", 2);
     expect((await conferenciaApi()).json).toEqual({ divergentes: [], total: 0 });
@@ -517,8 +522,6 @@ describe("complemento da E1", () => {
     expect(db.escritas.filter((e) => e.startsWith("produto.update"))).toHaveLength(0); // só leitura
     await recalcularApi("p3");
     expect((await conferenciaApi()).json.total).toBe(0);
-    logar(permissoesVazias());
-    expect((await conferenciaApi()).status).toBe(403);
   });
 
   it("extrato: período pela data, filtro por tipo/origem e busca na observação (na URL); a conferência é do razão inteiro", async () => {
