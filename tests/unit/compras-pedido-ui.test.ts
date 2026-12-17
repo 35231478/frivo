@@ -6,7 +6,7 @@
  *    comprador só da lista de quem tem Compras, com aviso claro quando não há ninguém; avulso pede o
  *    motivo; editar manda PUT com os ids dos itens;
  *  - painel: Baixar/E-mail/WhatsApp (WhatsApp abre a aba já no clique; sem contato = desabilitado com o
- *    motivo), Editar inline e Cancelar (confirmação da casa), histórico; sem permissão = sem botões;
+ *    motivo), Editar inline e Cancelar (com o motivo, ES-08), histórico; sem permissão = sem botões;
  *  - seção da OS: abrir o pedido ali mesmo (sem trocar de tela).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -315,7 +315,7 @@ describe("painel do pedido", () => {
     expect($("[data-acoes-pedido]")!.children).toHaveLength(0);
   });
 
-  it("Editar abre o editor inline; salvar volta com o pedido novo; Cancelar pede confirmação", async () => {
+  it("Editar abre o editor inline; salvar volta com o pedido novo; Cancelar pede o motivo", async () => {
     respostas["PUT /api/pedidos-compra/pc1"] = { status: 200, corpo: { ...PEDIDO, observacao: "Nova obs", mudancas: ["Observação alterada"] } };
     const { PedidoPainel } = await import("@/components/compras/pedido-painel");
     await renderizar(createElement(PedidoPainel, { inicial: PEDIDO }));
@@ -327,13 +327,23 @@ describe("painel do pedido", () => {
     expect(texto($("[data-dados-pedido]"))).toContain("Nova obs");
     expect(avisos.toasts).toContainEqual(["Pedido atualizado.", "sucesso"]);
 
-    avisos.confirmar = false;
+    // ES-08 (varredura 16/12): Cancelar pede o motivo (sem motivo não chama a API; Voltar fecha sem cancelar)
     await clicar($("[data-cancelar-pedido]"));
+    expect($("[data-form-cancelar-pedido]")).toBeTruthy();
+    await clicar($("[data-confirmar-cancelar-pedido]"));
     expect(chamadas.some((c) => c.url.endsWith("/cancelar"))).toBe(false);
-    avisos.confirmar = true;
+    expect(texto($("[data-form-cancelar-pedido] [role=alert]"))).toBe("Informe o motivo.");
+    await clicar([...$$("[data-form-cancelar-pedido] button")].find((b) => texto(b) === "Voltar"));
+    expect($("[data-form-cancelar-pedido]")).toBeNull();
+    expect(chamadas.some((c) => c.url.endsWith("/cancelar"))).toBe(false);
     respostas["GET /api/pedidos-compra/pc1"] = { status: 200, corpo: { ...PEDIDO, status: "CANCELADO", podeEditar: false } };
     await clicar($("[data-cancelar-pedido]"));
-    expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/pedidos-compra/pc1/cancelar")).toBe(true);
+    await digitar($("[data-motivo-cancelar-pedido]"), "  Fornecedor sem estoque  ");
+    await clicar($("[data-confirmar-cancelar-pedido]"));
+    const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/pedidos-compra/pc1/cancelar");
+    expect(post?.corpo).toEqual({ motivo: "Fornecedor sem estoque" });
+    expect($("[data-form-cancelar-pedido]")).toBeNull();
+    expect(avisos.toasts).toContainEqual(["Pedido cancelado.", "sucesso"]);
     expect(texto($("[data-status-pedido]"))).toBe("Cancelado");
     expect($("[data-cancelar-pedido]")).toBeNull();
   });

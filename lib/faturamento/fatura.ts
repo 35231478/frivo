@@ -195,10 +195,17 @@ export function linhasMedicaoCompleta(
 /**
  * Status na tela: a fatura avulsa nasce liberada para a nota (sem PC), então "PC recebido" vira "A emitir"; a do
  * cliente que não exige aprovação (faturaSemAprovacao) fica "Liberada": não houve pedido nem aprovação.
+ * Decisão do Edione (17/12): a aprovada pelo cliente (pelo link ou assinada), com ou sem pedido de compra, fica
+ * "Aprovada" quando segue para a nota; "Pedido recebido" sobra só para a fatura sem data de aprovação.
  */
-export function rotuloStatusMedicao(m: { status: string; avulsa?: boolean | null; semAprovacao?: boolean }, labels: Record<string, string>) {
-  if (m.avulsa && m.status === "PC_RECEBIDO") return "A emitir";
-  if (m.semAprovacao && m.status === "PC_RECEBIDO") return "Liberada";
+export function rotuloStatusMedicao(
+  m: { status: string; avulsa?: boolean | null; semAprovacao?: boolean; dataAprovacao?: Date | string | null },
+  labels: Record<string, string>,
+) {
+  if (m.status !== "PC_RECEBIDO") return labels[m.status] ?? m.status;
+  if (m.avulsa) return "A emitir";
+  if (m.semAprovacao) return "Liberada";
+  if (m.dataAprovacao) return "Aprovada";
   return labels[m.status] ?? m.status;
 }
 

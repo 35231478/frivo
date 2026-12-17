@@ -7,6 +7,8 @@
  *  - a prévia da NFS-e sai com a alíquota/retenção da cidade, uma nota por cidade com regra própria;
  *  - a prévia do contrato usa o local único escolhido (locais em cidades diferentes = a cidade do cliente);
  *  - sem nenhuma cidade na tabela, tudo como sempre foi.
+ * 17/12, item 2: o ISS segue o município de INCIDÊNCIA (padrão o do prestador). A regra de uma cidade de local só vale
+ * para o ISS quando ela está marcada "ISS devido no local" — Campinas é marcada aqui para provar a ordem do local.
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/iss-municipio-pg
  */
@@ -140,6 +142,10 @@ describe.skipIf(!URL_PG)("ISS por município (PostgreSQL real)", () => {
   });
 
   it("retenção herdada pela cidade do local de prestação: OS → orçamento → contrato → cliente; fora da tabela = o serviço", async () => {
+    // 17/12, item 2: sem a exceção, Campinas é só o local: o ISS não é devido lá (vale o serviço); as federais de
+    // Campinas (nenhuma) continuam valendo pelo local
+    expect((await reter({ ordemServicoId: "osCamp" }, { clienteId: "c1" })).campos).toMatchObject({ retIssAliquota: null, retIrAliquota: null });
+    await prisma.issMunicipio.updateMany({ where: { empresaId: "e1", chave: "SP|campinas" }, data: { issDevidoNoLocal: true } });
     // Campinas: ISS 2% retido, sem IR
     const campinas = { retIssAliquota: 2, retIrAliquota: null, retCsllAliquota: null };
     const padrao = { retIssAliquota: null, retIrAliquota: 1.5, retCsllAliquota: null };

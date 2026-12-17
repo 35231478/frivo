@@ -9,7 +9,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const g = await guardaPortalDocumentos();
   if (g.resposta) return g.resposta;
   const { id } = await params;
-  const l = await arquivoDoLaudo(g.empresaId, id, g.clienteId);
+  const l = await arquivoDoLaudo(g.empresaId, id, g.clienteId, g.locais);
   if (!l) return NextResponse.json({ erro: MSG_LAUDO_NAO_ENCONTRADO }, { status: 404 });
   return respostaDoArquivo(g.empresaId, l, req.nextUrl.searchParams.get("inline") === "1");
 }

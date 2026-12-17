@@ -5,7 +5,8 @@
  *  - às cegas: a tela de contar nunca recebe saldo nem custo;
  *  - fila do celular: o mesmo item reenviado não duplica; o atrasado não sobrescreve o mais novo; produto fora da lista entra;
  *  - o saldo do sistema é o do razão NA HORA em que foi contado; a diferença aprovada entra sobre o saldo de agora;
- *  - conferência: só as diferenças, com valor; aprovar item a item e tudo; recontagem; cancelar; outra empresa não vê.
+ *  - conferência: só as diferenças, com valor; aprovar item a item e tudo; recontagem; cancelar; outra empresa não vê;
+ *  - ES-09: trocar quem conta enquanto aberta.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/estoque-contagem-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,6 +28,12 @@ const PERM_GESTOR = montarPermissoes({ estoque: ["visualizar", "aprovarContagem"
 const como = (id: string, permissoes: any, empresaId = "e1", role = "OPERADOR") => { sessao.atual = { user: { id, name: id, email: `${id}@ficticio.test`, empresaId, role, permissoes, tecnicoId: null } }; };
 const gestor = () => como("u-gestor", PERM_GESTOR);
 const contador = () => como("u-conta", PERM_CONTAR);
+/** ES-20 (varredura 16/12): a rota GET da lista saiu (sem chamador); a lista é a da tela (listarContagens, com o ator da sessão) */
+async function listaDaSessao() {
+  const { listarContagens } = await import("@/lib/estoque/contagem-server");
+  const u = sessao.atual.user;
+  return listarContagens({ empresaId: u.empresaId, usuarioId: u.id, role: u.role, permissoes: u.permissoes });
+}
 
 async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown, query = "") {
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
@@ -100,7 +107,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect(semContar).toMatchObject({ status: 400, json: { campos: { responsavelId: expect.stringMatching(/Estoque › Contar/) } } });
     expect((await chamar("estoque/contagens", "POST", {}, { localTipo: "VEICULO", responsavelId: "u-conta" })).json.campos).toEqual({ veiculoId: "Escolha o veículo." });
     como("u-x", montarPermissoes({ estoque: ["visualizar"] }));
-    expect((await chamar("estoque/contagens", "GET")).status).toBe(403);
+    expect((await chamar("estoque/contagens", "POST", {}, { localTipo: "ALMOXARIFADO", responsavelId: "u-conta" })).status).toBe(403);
     expect(await prisma.contagemEstoque.count()).toBe(0);
   });
 
@@ -109,7 +116,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect((await prisma.contagemEstoqueItem.findMany({ where: { contagemId: id }, orderBy: { produtoId: "asc" } })).map((i: any) => i.produtoId)).toEqual(["p-cap", "p-gas", "p-tubo"]);
     const id2 = await abrir({ localTipo: "VEICULO", veiculoId: "v1", categoriaProdutoId: "cat-gas" });
     expect((await prisma.contagemEstoqueItem.findMany({ where: { contagemId: id2 } })).map((i: any) => i.produtoId)).toEqual(["p-gas"]);
-    const lista = (await chamar("estoque/contagens", "GET")).json.contagens;
+    const lista = await listaDaSessao();
     expect(lista.map((c: any) => [c.numero, c.local, c.categoria])).toEqual([["CNT-2", "Veículo ABC1D23", "Gás"], ["CNT-1", "Almoxarifado", null]]);
   });
 
@@ -125,7 +132,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect((await chamar("estoque/contagens/[id]", "GET", { id }, undefined, "?para=conferir")).status).toBe(404);
     como("u-outro", PERM_CONTAR);
     expect((await chamar("estoque/contagens/[id]", "GET", { id }, undefined, "?para=contar")).status).toBe(404);
-    expect((await chamar("estoque/contagens", "GET")).json.contagens).toEqual([]);
+    expect(await listaDaSessao()).toEqual([]);
     como("u-e2", permissoesTotais(), "e2", "ADMIN");
     expect((await chamar("estoque/contagens/[id]", "GET", { id }, undefined, "?para=conferir")).status).toBe(404);
     expect((await chamar("estoque/contagens/[id]/itens", "POST", { id }, { itens: [{ produtoId: "p-tubo", quantidade: 1 }] })).status).toBe(404);
@@ -265,6 +272,38 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect(await prisma.contagemEstoque.findUnique({ where: { id } })).toMatchObject({ situacao: "CANCELADA", cancelamentoMotivo: "Abri errado" });
     // Cancelada não se exclui (fica no histórico)
     expect((await chamar("estoque/contagens/[id]", "DELETE", { id })).status).toBe(409);
+  });
+
+  it("ES-09: trocar quem conta só com a contagem aberta, só quem aprova, só para quem tem Contar, só na empresa da sessão", async () => {
+    await prisma.usuario.create({ data: { id: "u-conta2", empresaId: "e1", nome: "Bia Contadora", email: "bia@ficticio.test", senha: "x", perfilAcessoId: "pConta" } });
+    const id = await abrir();
+    await contar(id, [{ produtoId: "p-tubo", quantidade: 9 }]);
+    const trocar = (responsavelId: unknown) => chamar("estoque/contagens/[id]", "PATCH", { id }, { responsavelId });
+    // Quem só conta não troca (nem a dele); outra empresa não acha
+    contador();
+    expect((await trocar("u-conta2")).status).toBe(404);
+    como("u-e2", permissoesTotais(), "e2", "ADMIN");
+    expect((await trocar("u-conta2")).status).toBe(404);
+    gestor();
+    // Sem Estoque › Contar, de outra empresa ou vazio: recusa no campo
+    expect(await trocar("u-outro")).toMatchObject({ status: 400, json: { campos: { responsavelId: expect.stringMatching(/Estoque › Contar/) } } });
+    expect((await trocar("u-e2")).status).toBe(400);
+    expect((await trocar("")).json.campos).toEqual({ responsavelId: "Escolha quem vai contar." });
+    expect((await prisma.contagemEstoque.findUnique({ where: { id } })).responsavelId).toBe("u-conta");
+
+    const r = await trocar("u-conta2");
+    expect(r).toMatchObject({ status: 200, json: { ok: true, responsavelId: "u-conta2", responsavel: "Bia Contadora" } });
+    expect((await prisma.contagemEstoque.findUnique({ where: { id } })).responsavelId).toBe("u-conta2");
+    // O que já foi contado fica; quem saiu não conta mais; quem entrou continua
+    expect(Number((await prisma.contagemEstoqueItem.findFirst({ where: { contagemId: id, produtoId: "p-tubo" } })).quantidade)).toBe(9);
+    expect((await contar(id, [{ produtoId: "p-cap", quantidade: 6 }])).status).toBe(404);
+    como("u-conta2", PERM_CONTAR);
+    expect((await chamar("estoque/contagens/[id]/itens", "POST", { id }, { itens: [{ produtoId: "p-cap", quantidade: 6 }] })).status).toBe(200);
+    expect((await chamar("estoque/contagens/[id]/concluir", "POST", { id })).status).toBe(200);
+    // Em conferência (ou encerrada) não troca mais
+    gestor();
+    expect(await trocar("u-conta")).toMatchObject({ status: 409, json: { erro: "Só a contagem aberta troca quem conta." } });
+    expect((await prisma.contagemEstoque.findUnique({ where: { id } })).responsavelId).toBe("u-conta2");
   });
 
   it("anotações 01/12: produto que não controla estoque não aparece para incluir nem entra pela fila do celular", async () => {

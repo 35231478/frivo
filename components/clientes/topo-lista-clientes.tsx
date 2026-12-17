@@ -72,7 +72,7 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total }: { podeCr
       etiqueta: () => (sp.get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[sp.get("status") ?? ""] ?? "Situação financeira"),
       render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
     },
-    { id: "inativos", label: "Arquivados", params: ["inativos"], etiqueta: () => "Arquivados", render: () => opcao("inativos", "1", "Mostrar só os arquivados") },
+    { id: "inativos", label: "Inativos", params: ["inativos"], etiqueta: () => "Inativos", render: () => opcao("inativos", "1", "Mostrar só os inativos") },
   ];
 
   const maisAcoes: AcaoLista[] = [

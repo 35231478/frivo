@@ -368,7 +368,8 @@ describe("QR Codes (impressão)", () => {
 // (leva 4 de cadastros) Inativar/Reativar do cliente passou a ser o InativarRegistro, o botão padrão dos
 // cadastros: o mesmo texto de confirmação de todo lugar, o "Antes de confirmar, saiba que" (GET …/impacto)
 // e a reativação também confirmada. Antes eram dois botões próprios com um confirmar() e um texto só dele.
-// (cadastros iguais ao Field) Na linha, como na ficha: Arquivar e Desarquivar, com o texto do filtro Arquivados.
+// IN-20 (decisão do Edione, 17/12): na linha, como na ficha, nos locais e nos contatos: Inativar e Reativar,
+// com o texto do filtro Inativos.
 describe("Clientes: ações da linha", () => {
   async function abrir(permissoes: Permissoes, ativo = true) {
     const { ClienteAcoes } = await import("@/components/clientes/cliente-acoes");
@@ -398,7 +399,7 @@ describe("Clientes: ações da linha", () => {
     act(() => root.unmount());
     await abrir(P(["visualizar", "excluir"]));
     expect($("[data-abrir-cliente]")!.getAttribute("aria-label")).toBe("Ver Padaria Pão Quente");
-    expect(inativarBtn()!.getAttribute("aria-label")).toBe("Arquivar cliente"); // como no Field e na ficha
+    expect(inativarBtn()!.getAttribute("aria-label")).toBe("Inativar cliente"); // como na ficha
   });
 
   it("cliente inativo: Reativar com editar (sem Inativar); sem editar, nada", async () => {
@@ -415,15 +416,15 @@ describe("Clientes: ações da linha", () => {
     respostas["GET /api/clientes/c1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Tem 1 contrato ativo (CT-1): continua gerando OS e cobrança até o encerramento."] } };
     await abrir(P(["visualizar", "editar", "excluir"]));
     await clicar(inativarBtn());
-    expect(txt(dialogo())).toContain("Arquivar cliente Padaria Pão Quente?");
-    expect(txt(dialogo())).toContain("O cliente sai da lista e volta pelo filtro Arquivados. Nada é apagado");
+    expect(txt(dialogo())).toContain("Inativar cliente Padaria Pão Quente?");
+    expect(txt(dialogo())).toContain("O cliente sai da lista e volta pelo filtro Inativos. Nada é apagado");
     expect(txt($("[data-avisos]"))).toContain("Tem 1 contrato ativo (CT-1)");
     // sem campo de motivo: o cliente não tem onde guardar (e o servidor não lê)
     expect($("textarea", dialogo()!)).toBeNull();
     expect(gravacoes()).toEqual([]);
-    await clicar(botao("Sim, arquivar"));
+    await clicar(botao("Sim, inativar"));
     expect(gravacoes()).toEqual([{ url: "/api/clientes/c1", metodo: "DELETE", corpo: { motivo: "" } }]);
-    expect(await toasts()).toEqual([["Cliente arquivado.", "sucesso"]]);
+    expect(await toasts()).toEqual([["Cliente inativado.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -440,7 +441,7 @@ describe("Clientes: ações da linha", () => {
     respostas["DELETE /api/clientes/c1"] = { status: 403, corpo: { erro: "Sem permissão" } };
     await abrir(P(["visualizar", "editar", "excluir"]));
     await clicar(inativarBtn());
-    await clicar(botao("Sim, arquivar"));
+    await clicar(botao("Sim, inativar"));
     expect(txt(dialogo())).toContain("Sem permissão");
     expect(await toasts()).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
@@ -450,18 +451,18 @@ describe("Clientes: ações da linha", () => {
   it("reativar: confirma, grava { ativo: true }, avisa e atualiza; recusado, não atualiza", async () => {
     await abrir(P(["visualizar", "editar"]), false);
     await clicar(reativarBtn());
-    expect(txt(dialogo())).toContain("Desarquivar cliente Padaria Pão Quente?");
+    expect(txt(dialogo())).toContain("Reativar cliente Padaria Pão Quente?");
     expect(gravacoes()).toEqual([]);
-    await clicar(botao("Desarquivar", dialogo()!));
+    await clicar(botao("Reativar", dialogo()!));
     expect(gravacoes()).toEqual([{ url: "/api/clientes/c1", metodo: "PATCH", corpo: { ativo: true } }]);
-    expect(await toasts()).toEqual([["Cliente desarquivado.", "sucesso"]]);
+    expect(await toasts()).toEqual([["Cliente reativado.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
     act(() => root.unmount());
     nav.refresh.mockClear();
     respostas["PATCH /api/clientes/c1"] = { status: 403, corpo: { erro: "Sem permissão" } };
     await abrir(P(["visualizar", "editar"]), false);
     await clicar(reativarBtn());
-    await clicar(botao("Desarquivar", dialogo()!));
+    await clicar(botao("Reativar", dialogo()!));
     expect(txt(dialogo())).toContain("Sem permissão");
     expect(nav.refresh).not.toHaveBeenCalled();
   });

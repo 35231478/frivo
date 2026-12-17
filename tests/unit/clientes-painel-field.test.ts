@@ -35,7 +35,7 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(destinoDoX("/clientes", "/ordens")).toBe("/clientes");
   });
 
-  it("topo: Atualizado, Imprimir, Arquivar (sem apagar) e o X dentro do painel", () => {
+  it("topo: Atualizado, Imprimir, Inativar (sem apagar) e o X dentro do painel", () => {
     const cab = fonte("components/clientes/cabecalho-cliente.tsx");
     expect(cab).toMatch(/Atualizado \{formatarData\(atualizadoEm, "dd\/MM\/yyyy HH:mm"\)\}/);
     expect(cab).toMatch(/onClick=\{\(\) => window\.print\(\)\}[^>]*data-exportar-cliente/);
@@ -43,15 +43,19 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(cab).toMatch(/<Printer [^>]*\/> Imprimir/);
     expect(cab).toMatch(/onClick=\{painel\.fechar\}[^>]*data-fechar-cliente/);
     const form = fonte("components/forms/cliente-form.tsx");
-    expect(form).toMatch(/rotuloInativar="Arquivar" rotuloReativar="Desarquivar"/);
-    expect(form).toMatch(/Nada é apagado/);
+    // IN-20 (decisão do Edione, 17/12): o cliente se inativa, como os locais e os contatos (rótulos padrão do botão)
+    expect(form).not.toMatch(/rotuloInativar=|rotuloReativar=|rquivad/);
+    expect(form).toMatch(/textoInativar=\{TEXTO_INATIVAR_CLIENTE\}/);
+    expect(fonte("lib/clientes/cabecalho.ts")).toMatch(/TEXTO_INATIVAR_CLIENTE = "O cliente sai da lista e volta pelo filtro Inativos\. Nada é apagado/);
   });
 
-  it("abas na consulta na ordem do Field: Geral, Atendimento, Anexos e Histórico; depois Portal e Comunicação", () => {
+  it("abas na consulta: Geral, Anexos e Histórico (com o antigo Atendimento, IN-20); depois Portal e Comunicação", () => {
     const form = fonte("components/forms/cliente-form.tsx");
     const bloco = form.slice(form.indexOf("const ABAS = consulta ? ["), form.indexOf("] : [", form.indexOf("const ABAS = consulta ? [")));
     const ids = [...bloco.matchAll(/id: "(\w+)"/g)].map((m) => m[1]);
-    expect(ids).toEqual(["geral", "atendimento", "documentos", "historico", "portal", "comunicacao"]);
+    expect(ids).toEqual(["geral", "documentos", "historico", "portal", "comunicacao"]);
+    // o link antigo ?aba=atendimento abre o Histórico
+    expect(form).toMatch(/ABA_ANTIGA: Record<string, string> = \{ relacionamento: "historico", atendimento: "historico" \}/);
     expect(bloco).toMatch(/label: "Geral"/);
     // o link antigo ?aba=enderecos abre a Geral (os locais estão nela)
     expect(form).toMatch(/consulta && abaPedida0 === "enderecos" \? "geral"/);

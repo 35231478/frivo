@@ -64,5 +64,9 @@ declare module "next-auth/jwt" {
     sa?: string | null;
     /** Troca de senha pendente (lib/acesso/troca-obrigatoria) */
     trocarSenha?: boolean;
+    /** Só no PORTAL do cliente: o papel e os locais do contato (lib/portal/escopo-local) */
+    papel?: "ADMINISTRADOR" | "LOCAL" | null;
+    locais?: string[];
+    localPadrao?: string | null;
   }
 }

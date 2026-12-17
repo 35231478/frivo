@@ -172,9 +172,16 @@ export async function trocarArquivoDoLaudo(empresaId: string, laudoId: string, a
 }
 
 /** O arquivo do laudo (para baixar), com o filtro de quem pede: a empresa e, no portal, o cliente */
-export async function arquivoDoLaudo(empresaId: string, laudoId: string, clienteId?: string): Promise<(LinhaArquivo & { nome: string; tamanho: number }) | null> {
+export async function arquivoDoLaudo(
+  empresaId: string, laudoId: string, clienteId?: string,
+  /** Portal, acessos por local (#607): só os locais do contato (null = todos os locais do cliente) */
+  locais: readonly string[] | null = null,
+): Promise<(LinhaArquivo & { nome: string; tamanho: number }) | null> {
   const l = await prisma.laudoQualidadeAr.findFirst({
-    where: { id: laudoId, empresaId, ativo: true, ...(clienteId ? { unidade: { clienteId, ativo: true } } : {}) },
+    where: {
+      id: laudoId, empresaId, ativo: true,
+      ...(clienteId ? { unidade: { clienteId, ativo: true, ...(locais ? { id: { in: [...locais] } } : {}) } } : {}),
+    },
     select: { conteudo: true, chaveArquivo: true, arquivoTipo: true, arquivoNome: true, arquivoTamanho: true },
   });
   return l ? { conteudo: l.conteudo, chaveArquivo: l.chaveArquivo, tipo: l.arquivoTipo, nome: l.arquivoNome, tamanho: l.arquivoTamanho } : null;

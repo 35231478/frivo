@@ -16,8 +16,9 @@ import { emailCobranca } from "@/lib/cliente/cobranca-destino";
 import { digitos } from "@/lib/documento";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
-import { regraDoLocal, rotuloMunicipio, servicoNoMunicipio } from "@/lib/fiscal/iss-municipio";
-import { locaisDasLinhas, regrasIss } from "@/lib/fiscal/iss-municipio-server";
+import { rotuloMunicipio, servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
+import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss } from "@/lib/fiscal/iss-municipio-server";
+import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { ambienteDisponivel, baixarNfse, consultarNfse, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
 import {
@@ -42,7 +43,7 @@ export interface Ator { id: string | null; empresaId: string }
 
 const SELECT_SERVICO = {
   id: true, nome: true, codigoLc116: true, codigoMunicipal: true, aliquotaISS: true, nfseTributacao: true,
-  issRetido: true, cnae: true, discriminacaoPadrao: true,
+  issRetido: true, issDevidoNoLocal: true, cnae: true, discriminacaoPadrao: true,
 } as const;
 
 /* ───────── Código IBGE da cidade do cliente ───────── */
@@ -85,14 +86,17 @@ async function carregar(empresaId: string, medicaoId: string) {
     prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
   ]);
   if (!medicao) throw new ErroEmissao("Medição não encontrada.", 404);
-  // ISS por município (anotações 01/12, B): a regra da cidade do local de prestação de cada item (null = o serviço).
+  // ISS por município (anotações 01/12, B): a regra da cidade de cada item (null = o serviço).
   // Teste de campo 05/12 (R3): o local de cada item também vai para a tela, com ou sem a cidade na tabela.
-  const [tabela, locais] = await Promise.all([
+  // 17/12, item 2: o ISS segue o município de INCIDÊNCIA (padrão o do prestador, dos Dados fiscais; exceção marcada na
+  // cidade ou no serviço, o local), e ele vai explícito na nota. Sempre calculado, com ou sem a tabela.
+  const [tabela, locais, prestador] = await Promise.all([
     regrasIss(empresaId),
     locaisDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
+    municipioDoPrestador(empresaId, empresa?.fiscal ?? null),
   ]);
-  const regras = locais.map((l) => regraDoLocal(tabela, l));
-  return { medicao, regras, locais, fiscal: empresa?.fiscal ?? null, cnaeEmpresa: empresa?.cnaePrincipal ?? null, aliquotaPadrao: config?.issAliquota != null ? Number(config.issAliquota) : null };
+  const municipios = await municipiosDosLocais(tabela, locais, prestador);
+  return { medicao, municipios, locais, fiscal: empresa?.fiscal ?? null, cnaeEmpresa: empresa?.cnaePrincipal ?? null, aliquotaPadrao: config?.issAliquota != null ? Number(config.issAliquota) : null };
 }
 type Carga = Awaited<ReturnType<typeof carregar>>;
 
@@ -118,7 +122,7 @@ function itensDe(c: Carga): ItemEmissao[] {
     quantidade: Number(it.quantidade),
     valorTotal: Number(it.valorTotal),
     servico: it.servico
-      ? servicoNoMunicipio({ ...it.servico, aliquotaISS: it.servico.aliquotaISS != null ? Number(it.servico.aliquotaISS) : null }, c.regras[k])
+      ? servicoNaIncidencia({ ...it.servico, aliquotaISS: it.servico.aliquotaISS != null ? Number(it.servico.aliquotaISS) : null }, c.municipios[k])
       : null,
     emNota: emNota.has(it.id),
     local: c.locais[k] ? rotuloMunicipio(c.locais[k]) : null,
@@ -152,7 +156,9 @@ async function preparar(empresaId: string, medicaoId: string) {
     tokenDisponivel: ambienteDisponivel(ambiente), producaoLiberada: producaoLiberada(),
   };
   const itens = itensDe(c);
-  const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa };
+  // As retenções da fatura (as mesmas da conta a receber): as federais vão para as notas, repartidas pelos itens
+  const retencoes = calcularRetencoes(baseRetencoes(c.medicao), retencoesDaMedicao(c.medicao));
+  const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa, retencoes };
   const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaNota(c.medicao), observacao: observacaoDaNota(c) });
   const tomador = await tomadorDe(c, await codigoCidadeTomador(c.medicao.cliente, c.fiscal));
   const pendencias = [
@@ -160,13 +166,23 @@ async function preparar(empresaId: string, medicaoId: string) {
     ...pendenciasMedicao({ id: c.medicao.id, numero: c.medicao.numero, status: c.medicao.status, nfManual: nfManual(c) }, LABELS_STATUS_MEDICAO[c.medicao.status] ?? c.medicao.status),
     ...pendenciasTomador(tomador),
     ...pendenciasItens(itens, opcoes),
+    ...pendenciasIncidencia(grupos),
   ];
   return { c, ambiente, itens, grupos, tomador, pendencias };
 }
 
+/** Nota com ISS devido fora do prestador sem o código IBGE da cidade: não dá para informar a incidência */
+function pendenciasIncidencia(grupos: readonly GrupoNota[]): Pendencia[] {
+  return grupos.flatMap((g) => g.incidencia && !g.incidencia.codigoIbge
+    ? [{ area: "nota" as const, chave: g.chave, texto: `${g.rotulo}: não achamos o código IBGE de ${g.incidencia.cidade}/${g.incidencia.uf}, o município onde o ISS é devido. Confira a cidade em Dados fiscais.` }]
+    : []);
+}
+
 const grupoParaTela = (g: GrupoNota) => ({
-  chave: g.chave, rotulo: g.rotulo, municipio: g.municipio ?? null, locais: locaisDoGrupo(g), codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao,
+  chave: g.chave, rotulo: g.rotulo, municipio: g.municipio ?? null,
+  incidencia: g.incidencia ? { tipo: g.incidencia.tipo, cidade: g.incidencia.cidade, uf: g.incidencia.uf, motivo: g.incidencia.motivo ?? null } : null, locais: locaisDoGrupo(g), codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao,
   aliquota: g.aliquota, retido: g.retido, valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
+  retencoes: g.retencoes,
   itens: g.itens.map(({ item, desconto }) => ({ id: item.id, descricao: item.descricao, quantidade: item.quantidade, valorTotal: item.valorTotal, desconto })),
 });
 
@@ -271,7 +287,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
     const g = grupos[i];
     const corpo = corpoNotaPlugNotas({
       id: nota.id, prestadorCnpj, tomador: p.tomador, servico: g.servico, discriminacao: g.discriminacao,
-      valorServicos: g.valorServicos, valorDesconto: g.valorDesconto,
+      valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes,
     });
     try {
       const r = await emitirNfse(p.ambiente, corpo);

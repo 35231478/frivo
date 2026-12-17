@@ -134,7 +134,8 @@ describe("cabeçalho: só o que importa", () => {
   it("todos juntos, na ordem: inativo, inadimplente, contratos, a receber, satisfação", () => {
     const s = sinaisDoCliente({ clienteId: "c1", ativo: false, valorEmAtraso: 10, totalProximos30Dias: 20, contratosAtivos: 2, satisfacao: { media: 5, avaliacoes: 1 } });
     expect(s.map((x) => x.id)).toEqual(["inativo", "inadimplente", "contratos", "aReceber", "satisfacao"]);
-    expect(s[0]).toEqual({ id: "inativo", rotulo: "Arquivado", tom: "previsto" });
+    // IN-20 (decisão do Edione, 17/12): o cliente se inativa, como os locais e os contatos
+    expect(s[0]).toEqual({ id: "inativo", rotulo: "Inativo", tom: "previsto" });
   });
 });
 

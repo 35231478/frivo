@@ -103,11 +103,14 @@ describe.skipIf(!URL_PG)("ISS pelo local atendido (PostgreSQL real)", () => {
   });
 
   it("regra da cidade: só com a cidade na tabela; sem tabela, tudo null (o serviço)", async () => {
-    expect(await srv.regrasDasLinhas("e1", [{ ordemServicoId: "osEquip" }], { clienteId: "c1" })).toEqual([null]);
-    await prisma.issMunicipio.create({ data: { empresaId: "e1", uf: "GO", cidade: "Senador Canedo", chave: "GO|senador canedo", aliquotaISS: 2, issRetido: true } });
-    const [r1, r2] = await srv.regrasDasLinhas("e1", [{ ordemServicoId: "osEquip" }, { ordemServicoId: "osMisto" }], { clienteId: "c1" });
-    expect(r1).toMatchObject({ cidade: "Senador Canedo", aliquotaISS: 2, issRetido: true });
-    expect(r2).toBeNull();
+    const [vazio] = await srv.municipiosDasLinhas("e1", [{ ordemServicoId: "osEquip" }], { clienteId: "c1" });
+    expect([vazio.regraLocal, vazio.regraPrestador]).toEqual([null, null]);
+    // 17/12, item 2: marcada "ISS devido no local" para valer como local (o padrão seria o município do prestador)
+    await prisma.issMunicipio.create({ data: { empresaId: "e1", uf: "GO", cidade: "Senador Canedo", chave: "GO|senador canedo", aliquotaISS: 2, issRetido: true, issDevidoNoLocal: true } });
+    const [r1, r2] = await srv.municipiosDasLinhas("e1", [{ ordemServicoId: "osEquip" }, { ordemServicoId: "osMisto" }], { clienteId: "c1" });
+    expect(r1.regraLocal).toMatchObject({ cidade: "Senador Canedo", aliquotaISS: 2, issRetido: true });
+    expect(r1.local?.cidade).toBe("Senador Canedo");
+    expect(r2.regraLocal).toBeNull();
   });
 
   it("prévia da NFS-e: cada nota mostra o local da prestação; o tomador continua o cliente", async () => {
@@ -121,8 +124,9 @@ describe.skipIf(!URL_PG)("ISS pelo local atendido (PostgreSQL real)", () => {
     const { previaEmissao } = await import("@/lib/nfse/emissao-server");
     const p = await previaEmissao("e1", "m1");
     const canedo = p.grupos.find((g: any) => g.municipio === "Senador Canedo/GO")!;
-    expect(canedo).toMatchObject({ aliquota: 2, retido: true, valorServicos: 100, locais: ["Senador Canedo/GO"] });
-    expect(p.grupos.find((g: any) => g.municipio === null)).toMatchObject({ aliquota: 5, retido: false, locais: ["Goiânia/GO"] });
+    expect(canedo).toMatchObject({ aliquota: 2, retido: true, valorServicos: 100, locais: ["Senador Canedo/GO"], incidencia: { tipo: "LOCAL", cidade: "Senador Canedo" } });
+    // empresa sem município (sem Dados fiscais nem cidade): não há incidência a informar, vale o serviço
+    expect(p.grupos.find((g: any) => g.municipio === null)).toMatchObject({ aliquota: 5, retido: false, locais: ["Goiânia/GO"], incidencia: null });
     expect(p.tomador).toEqual({ nome: "Rede Exemplo", cpfCnpj: "11.111.111/0001-11" });
     // o endereço do tomador segue o do cliente: nenhuma pendência fala do local da OS
     expect(JSON.stringify(p.pendencias)).not.toContain("Senador Canedo");

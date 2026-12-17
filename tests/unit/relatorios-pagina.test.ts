@@ -62,6 +62,7 @@ describe("O catálogo", () => {
     expect(todos["fluxo-mensal"].href).toBe("/financeiro/fluxo-caixa?visao=mensal&ano=2026");
     // Como o CA: um relatório só para o receber e o pagar (não mais os dois PDFs)
     expect(todos["relacao-contas"]).toMatchObject({ nome: "Relação de contas a receber/pagar", href: "/financeiro/relatorios/relacao-contas", modo: "pagina" });
+    expect(todos.retencoes).toMatchObject({ nome: "Retenções na fonte", href: "/financeiro/relatorios/retencoes", modo: "pagina" });
     expect(todos["relacao-receber"]).toBeUndefined();
     expect(todos["relacao-pagar"]).toBeUndefined();
     expect(todos["relacao-lancamentos"]).toMatchObject({ href: "/financeiro/extrato/imprimir", modo: "aba" });
@@ -71,13 +72,13 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(13);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(14);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
     const so = (p: Permissoes) => ids(relatoriosVisiveis(2026, { permissoes: p, role: "USUARIO" }, ligado));
     // A Relação de contas abre com o receber OU o pagar (a tela mostra só o lado que a pessoa pode ver)
-    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "relacao-contas"]);
+    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "relacao-contas", "retencoes"]);
     expect(so({ financeiro: { visualizar: true } })).toEqual(["relacao-contas"]);
     expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
