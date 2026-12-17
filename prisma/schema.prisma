@@ -1846,11 +1846,16 @@ model ContatoCliente {
   acessoConcedidoEm DateTime? @map("acesso_concedido_em")
   ultimoAcesso      DateTime? @map("ultimo_acesso")
   permissoes        Json?
+  /// Acessos por local (#607, PC2-17): "ADMINISTRADOR" (todos os locais do cliente) ou "LOCAL" (só os locais em
+  /// `locaisPortal`). Vazio = como sempre foi: o contato vê todos os locais, com as permissões marcadas.
+  papelPortal       String?   @map("papel_portal")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
   cliente                 Cliente                  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  /// Acessos por local: os locais do Usuário de local (um deles é o padrão)
+  locaisPortal            ContatoClienteLocal[]
   ordensAbertas           OrdemServico[]           @relation("OsContatoOrigem")
   orcamentosAc            Orcamento[]
   comunicacaoPreferencias ComunicacaoPreferencia[]
@@ -1976,9 +1981,31 @@ model Unidade {
   /// Retorno programado: as próximas manutenções combinadas para este local
   retornosProgramados RetornoProgramado[]
 
+  /// Acessos por local: os contatos do portal que são Usuários deste local
+  contatosPortal ContatoClienteLocal[]
+
   @@index([clienteId])
   @@index([empresaId])
   @@map("unidades")
+}
+
+/// Acessos por local (#607, PC2-17): os locais de um contato com papel "LOCAL" no portal. Um deles é o padrão (o
+/// local que já vem marcado ao abrir um chamado).
+model ContatoClienteLocal {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  contatoId String   @map("contato_id")
+  unidadeId String   @map("unidade_id")
+  padrao    Boolean  @default(false)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  contato ContatoCliente @relation(fields: [contatoId], references: [id], onDelete: Cascade)
+  unidade Unidade        @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+
+  @@unique([contatoId, unidadeId])
+  @@index([empresaId])
+  @@index([unidadeId])
+  @@map("contato_cliente_locais")
 }
 
 // ─────────────────────────────────────────────

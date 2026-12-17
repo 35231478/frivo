@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getPortalSession } from "@/lib/auth-portal";
 import { MSG_TROCA_PENDENTE_PORTAL } from "@/lib/portal/senha-provisoria";
 import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
+import { prisma } from "@/lib/prisma";
+import { locaisDoContato } from "@/lib/portal/escopo-local";
 import { temModulo } from "@/lib/modulos/servidor";
 import { conferirBloqueio, ipDaRequisicao, registrarTentativa } from "@/lib/acesso/limite";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { reclamacaoSchema } from "@/lib/ocorrencias/regras";
 import { registrarOcorrencia } from "@/lib/ocorrencias/registrar-server";
 import { respostaDoErro } from "@/lib/ocorrencias/api-server";
@@ -35,9 +37,20 @@ export async function POST(req: NextRequest) {
   const d = parsed.data;
   // Loja de Módulos: Equipamentos desligado = a reclamação entra sem o equipamento (nunca recusa)
   const equipamentoId = d.equipamentoId && (await temModulo(empresaId, "equipamentos")) ? d.equipamentoId : null;
+  // Acessos por local (#607): o Usuário de local só reclama dos locais dele; sem local escolhido, vai o padrão dele
+  const meusLocais = locaisDoContato(sessao.user);
+  let unidadeId = d.unidadeId ?? null;
+  if (meusLocais) {
+    if (unidadeId && !meusLocais.includes(unidadeId)) return erroNoCampo("unidadeId", "Local inválido.");
+    if (equipamentoId && !(await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId, unidade: { clienteId, id: { in: meusLocais } } }, select: { id: true } }))) {
+      return erroNoCampo("equipamentoId", "Equipamento inválido.");
+    }
+    if (!unidadeId && !equipamentoId) unidadeId = sessao.user.localPadrao ?? null;
+    if (!unidadeId && !equipamentoId) return erroNoCampo("unidadeId", "Escolha o local.");
+  }
   try {
     const { id } = await registrarOcorrencia({
-      empresaId, origem: "PORTAL", tipo: "RECLAMACAO", clienteId, unidadeId: d.unidadeId ?? null, equipamentoId, descricao: d.descricao,
+      empresaId, origem: "PORTAL", tipo: "RECLAMACAO", clienteId, unidadeId, equipamentoId, descricao: d.descricao,
       textoEvento: `Portal do cliente (${sessao.user.name?.trim() || "contato"}): ${d.descricao.trim()}`,
     });
     return NextResponse.json({ id }, { status: 201 });

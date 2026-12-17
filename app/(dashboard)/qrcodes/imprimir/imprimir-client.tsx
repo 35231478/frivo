@@ -97,7 +97,7 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
               <div className="sm:pl-3 divide-y divide-surface-linha border-t border-surface-linha sm:border-t-0">
                 <ToggleSwitch label="Site" checked={dados.site} onChange={() => toggle("site")} />
                 <ToggleSwitch label="Nome do equipamento" checked={dados.equipamento} onChange={() => toggle("equipamento")} />
-                <ToggleSwitch label="Localização ou unidade" checked={dados.local} onChange={() => toggle("local")} />
+                <ToggleSwitch label="Local" checked={dados.local} onChange={() => toggle("local")} />
                 <ToggleSwitch label="Código da etiqueta (texto)" checked={dados.codigo} onChange={() => toggle("codigo")} />
               </div>
             </div>

@@ -30,6 +30,8 @@ interface Nota {
 interface Grupo {
   chave: string; rotulo: string; codigoLc116: string; codigoTributacao: string; aliquota: number; retido: boolean;
   valorServicos: number; valorDesconto: number; discriminacao: string;
+  /** IR, PIS, COFINS, CSLL e INSS retidos nesta nota (a parte dela nos valores da fatura) */
+  retencoes?: { chave: string; rotulo: string; aliquota: number; valor: number }[];
   /** ISS por município: "Cidade/UF" da regra que valeu (null = a do cadastro do serviço) */
   municipio?: string | null;
   /** Onde o serviço foi prestado (local da OS, dos equipamentos, do orçamento, do contrato ou do cliente) */
@@ -355,6 +357,12 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                   {g.incidencia && (
                     <p className="text-xs text-ink-muted" data-incidencia={g.incidencia.tipo}>
                       {fraseIncidencia({ ...g.incidencia, motivo: g.incidencia.motivo ?? undefined })}{g.municipio ? "" : " · ISS do cadastro do serviço"}
+                    </p>
+                  )}
+                  {!!g.retencoes?.length && (
+                    <p className="text-xs text-ink-muted" data-retencoes-nota>
+                      Retenções na nota: {g.retencoes.map((r) => `${r.rotulo} ${String(r.aliquota).replace(".", ",")}% ${formatarMoeda(r.valor)}`).join(" · ")}
+                      {g.retencoes.some((r) => ["pis", "cofins", "csll"].includes(r.chave)) && " (no Padrão Nacional, PIS, COFINS e CSLL saem somados como CSRF)"}
                     </p>
                   )}
                   {!!g.locais?.length && (

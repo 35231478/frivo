@@ -36,7 +36,9 @@ export interface ItemPendente {
  * O contato vê "Pedido de compra" no portal? Ele é o comprador (a permissão, ou o "Contato de compras" da ficha) E
  * o cliente (ou alguma unidade dele) exige o pedido. Devolve também o cliente, para a página.
  */
-export async function acessoPedidoNoPortal(user: { empresaId: string; clienteId: string; email?: string | null; permissoes?: Record<string, boolean> | null }) {
+export async function acessoPedidoNoPortal(user: { empresaId: string; clienteId: string; email?: string | null; permissoes?: Record<string, boolean> | null; papel?: string | null }) {
+  // Acessos por local (#607): o pedido de compra é do cliente inteiro, só do Administrador (nem o e-mail de compras abre)
+  if (user.papel === "LOCAL") return { pode: false as const, exige: false, cliente: null };
   const cliente = await prisma.cliente.findFirst({
     where: { id: user.clienteId, empresaId: user.empresaId },
     select: { nome: true, nomeFantasia: true, comprasEmail: true, comprasNome: true, exigePcAntesNf: true, unidades: { where: { exigePedido: { in: ["FATURAR", "EXECUTAR"] } }, select: { id: true }, take: 1 } },

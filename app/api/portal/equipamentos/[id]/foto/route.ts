@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { MSG_TROCA_PENDENTE_PORTAL } from "@/lib/portal/senha-provisoria";
 import { escolherFoto, respostaFotoEquipamento } from "@/lib/arquivos/foto-equipamento";
 import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
+import { dentroDoLocal } from "@/lib/portal/escopo-local";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,7 +24,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { empresaId, clienteId } = sessao.user;
   const { id } = await params;
   const eq = await prisma.equipamento.findFirst({
-    where: { id, empresaId, ativo: true, unidade: { clienteId, ativo: true } }, select: { fotos: true },
+    // Acessos por local (#607): o equipamento de outro local é 404 para o Usuário de local
+    where: { id, empresaId, ativo: true, unidade: { clienteId, ativo: true, ...dentroDoLocal(sessao.user) } }, select: { fotos: true },
   });
   if (!eq) return NextResponse.json({ erro: "Sem foto" }, { status: 404 });
   const q = req.nextUrl.searchParams;

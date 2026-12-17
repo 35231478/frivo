@@ -63,7 +63,9 @@ const mesmoEmail = (a: string | null | undefined, b: string | null | undefined) 
  * O contato do portal vê e envia o pedido de compra quando tem a permissão "Enviar pedido de compra" OU é o
  * próprio "Contato de compras" da ficha do cliente (mesmo e-mail): é a pessoa para quem vão os lembretes.
  */
-export function podePedidoNoPortal(contato: { permissoes?: Record<string, boolean> | null; email?: string | null }, comprasEmail: string | null | undefined): boolean {
+export function podePedidoNoPortal(contato: { permissoes?: Record<string, boolean> | null; email?: string | null; papel?: string | null }, comprasEmail: string | null | undefined): boolean {
+  // Acessos por local (#607): o pedido de compra é do cliente inteiro; o Usuário de local não envia (nem pelo e-mail de compras)
+  if (contato.papel === "LOCAL") return false;
   return contato.permissoes?.[PERMISSAO_PEDIDO_PORTAL] === true || mesmoEmail(contato.email, comprasEmail);
 }
 

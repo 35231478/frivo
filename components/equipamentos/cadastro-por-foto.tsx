@@ -496,7 +496,7 @@ export function CadastroPorFoto() {
             <FormField label="Cliente" required dica="Digite ao menos 2 letras para pesquisar.">
               <ClienteCombobox value={clienteId} onChange={(id) => { setClienteId(id); setUnidadeId(""); }} />
             </FormField>
-            <FormField label="Endereço / Unidade" required>
+            <FormField label="Local" required>
               <SelectCadastroRapido
                 value={unidadeId} onChange={setUnidadeId} opcoes={unidades.map(UNIDADE.opcao)} entidade={UNIDADE.entidade}
                 contexto="para este cliente" placeholder="Selecione o endereço" disabled={!clienteId} textoDesabilitado="Selecione um cliente primeiro"

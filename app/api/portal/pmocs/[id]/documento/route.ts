@@ -12,7 +12,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const g = await guardaPortalDocumentos();
   if (g.resposta) return g.resposta;
   const { id } = await params;
-  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date()) }, select: { id: true } });
+  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date(), g.locais) }, select: { id: true } });
   if (!p) return NextResponse.json({ erro: "Plano não encontrado." }, { status: 404 });
   const pdf = await gerarDocumento({ id: p.id, empresaId: g.empresaId }, new Date(), req.nextUrl.origin); // os números de OS abrem o relatório delas
   if (!pdf) return NextResponse.json({ erro: "Plano não encontrado." }, { status: 404 });

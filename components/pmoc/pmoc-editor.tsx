@@ -484,7 +484,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                   edicao={CLIENTE.edicao()}
                 />
               </FormField>
-              <FormField label="Unidade / local" required name="unidadeId" valor={form.unidadeId}>
+              <FormField label="Local" required name="unidadeId" valor={form.unidadeId}>
                 <SelectCadastroRapido
                   value={form.unidadeId} onChange={(v) => set("unidadeId", v)} opcoes={unidades.map(UNIDADE.opcao)} entidade={UNIDADE.entidade}
                   contexto="para este cliente" placeholder="Selecione o endereço" disabled={!form.clienteId || somenteLeitura}
