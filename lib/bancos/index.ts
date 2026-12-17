@@ -5,8 +5,10 @@
 import type { IdBancoCobranca } from "@/lib/bancos/registro";
 import type { AdaptadorBanco } from "@/lib/bancos/tipos";
 import { adaptadorInter, TEXTO_INTER_DESLIGADO } from "@/lib/bancos/inter";
+import { adaptadorItau } from "@/lib/bancos/itau";
 
-const ADAPTADORES: Record<string, AdaptadorBanco> = { INTER: adaptadorInter };
+/** Na ordem do registro: com os dois ligados, a emissão nova sai pelo Inter (o de sempre) */
+const ADAPTADORES: Record<string, AdaptadorBanco> = { INTER: adaptadorInter, ITAU: adaptadorItau };
 
 /** Os adaptadores prontos, na ordem do registro */
 export const adaptadores = (): AdaptadorBanco[] => Object.values(ADAPTADORES);

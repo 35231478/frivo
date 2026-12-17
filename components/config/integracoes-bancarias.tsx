@@ -43,7 +43,7 @@ export function IntegracoesBancarias() {
   async function testar(id: IdBancoCobranca) {
     setTestando(id);
     try {
-      const r = await fetch("/api/integracoes/inter", { method: "POST" });
+      const r = await fetch(id === "INTER" ? "/api/integracoes/inter" : `/api/integracoes/bancos/${id.toLowerCase()}`, { method: "POST" });
       const d = await r.json().catch(() => ({ ok: false, erro: "Resposta inválida." }));
       if (d.ok) toast("Conexão com o banco funcionando.", "sucesso");
       else toast(`Falhou: ${d.erro ?? "erro desconhecido"}`, "erro");
