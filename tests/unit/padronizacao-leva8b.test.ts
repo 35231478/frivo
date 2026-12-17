@@ -80,9 +80,12 @@ describe("prioridade 1: faturar só para quem pode", () => {
     const src = ler(ACOES);
     expect(src).toContain('import { usePermissoes } from "@/components/providers/permissoes-provider";');
     expect(src).toContain('const podeMexer = usePermissoes().pode("financeiro", "medicoes");');
-    // os seis blocos de ação (rascunho, aprovação, PC, NF, boleto, pagamento) + cancelar + os dois avisos de
-    // botão indisponível (D7: pagamento antes da aprovação; D9: rascunho que não se exclui)
-    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(9);
+    // os seis blocos de ação (rascunho, aprovação, PC, NF, boleto, pagamento) + cancelar, que montam a lista do botão
+    // e do "Mais ações" (ajustes do Faturar o mês), e os dois avisos de botão indisponível (D7: pagamento antes da
+    // aprovação; D9: rascunho que não se exclui). O "Emitir boleto" vai pelo emiteNoBanco, que já inclui o podeMexer
+    expect(src.match(/if \(podeMexer &&/g) ?? []).toHaveLength(7);
+    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(2);
+    expect(src).toContain("const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;");
     // leitura: a página do cliente fica fora da trava
     const linhaPublica = src.split("\n").find((l) => l.includes("data-pagina-cliente"))!;
     expect(linhaPublica).not.toContain("podeMexer");

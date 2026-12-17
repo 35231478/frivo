@@ -82,3 +82,15 @@ Como ficou no PR4: Configurações › Comercial e financeiro › **Faturar o m�
 2. **Agrupar por contrato/local.** Contrato existe no motor (`porContrato`); local (endereço ou unidade) não existe no faturamento. Proposta: no PR1, só "uma fatura por contrato", com um campo novo no cliente (SQL aditivo, desligado por padrão). Local fica para quando houver um caso.
 3. **Dia de corte.** Não há configuração. Proposta: fixo "até o dia 10, mês anterior" no PR1; o dia vira configuração no PR4.
 4. **Orçamento sem OS.** Proposta: não entra no "A faturar" (não dá para dizer que foi executado); continua faturável pelo "Faturar" do orçamento, como hoje.
+
+## Ajustes depois dos prints do PR2 e do PR3
+
+Sete pontos, sem SQL:
+
+1. A fatura de cliente que não exige aprovação fica **Liberada**. A linha do tempo dela não tem os passos de envio e aprovação. Não há campo para isso: vale quando o cliente não é "Com aprovação", ninguém assinou pelo link e a aprovação foi gravada no mesmo minuto do envio, como o Faturar o mês faz (`faturaSemAprovacao`). Um envio e uma aprovação feitos à mão continuam na linha do tempo. A avulsa segue "A emitir".
+2. O "Emitir NFS-e" do quadro de notas fica travado, com o motivo à vista, enquanto a fatura espera a aprovação ou o pedido. É a mesma regra da emissão.
+3. O subtítulo do detalhe diz a competência e a origem ("Competência 12/2026 · 1 contrato, 2 OS"). Antes ele repetia o título.
+4. O topo do detalhe tem um botão só, o próximo passo. As outras ações ficam em "Mais ações", o mesmo menu das listas.
+5. O "Gerar medições do mês" saiu do Faturamento de contratos: o caminho é o "Faturar o mês" do topo. A rota `/api/medicoes/gerar-mes` ficou, porque o e2e do QA-32 a usa.
+6. Na aba Faturas de Contas a receber, a conta sem categoria não mostra mais o "—" antes do cliente. Contas a pagar ganhou o mesmo ajuste.
+7. Os contratos sem faturamento automático mostram a fatura e a conta no mesmo padrão: o documento e a situação ("Fatura 15 · Liberada", "CR-940 · Recebido").

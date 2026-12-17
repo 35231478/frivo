@@ -51,7 +51,7 @@ const MAX_RODADAS = 30;
 const codigoNota = (n: Pick<Nota, "codigoTributacao" | "codigoLc116">) =>
   `Código ${n.codigoTributacao ?? n.codigoLc116 ?? "—"}${n.codigoTributacao && n.codigoLc116 && n.codigoTributacao !== n.codigoLc116 ? ` (LC 116 ${n.codigoLc116})` : ""}`;
 
-export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu, secundario }: {
+export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu, secundario, motivoTravado }: {
   medicaoId?: string; osId?: string; origem: "OS" | "MEDICAO";
   /** OS avulsa (sem contrato): a nota sai da fatura ("Faturar"), não de uma medição */
   avulsa?: boolean;
@@ -59,6 +59,8 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   abrirEmissao?: boolean; onAbriu?: () => void;
   /** No detalhe da fatura o destaque é do próximo passo (lib/faturamento/fatura-detalhe): o "Emitir NFS-e" fica secundário */
   secundario?: boolean;
+  /** Fatura que ainda espera a aprovação ou o pedido (motivoNaoEmitirNota): o "Emitir NFS-e" fica travado, com o motivo */
+  motivoTravado?: string | null;
 }) {
   const [dados, setDados] = useState<{ medicaoId: string | null; podeEmitir: boolean; medicaoCancelada?: boolean; notas: Nota[] } | null>(null);
   const [erro, setErro] = useState("");
@@ -81,8 +83,8 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   const abriu = useRef(false);
   useEffect(() => {
     if (!abrirEmissao) { abriu.current = false; return; }
-    if (!abriu.current && dados?.podeEmitir && dados.medicaoId && !dados.medicaoCancelada) { abriu.current = true; setEmitindo(true); onAbriu?.(); }
-  }, [abrirEmissao, dados, onAbriu]);
+    if (!abriu.current && dados?.podeEmitir && dados.medicaoId && !dados.medicaoCancelada && !motivoTravado) { abriu.current = true; setEmitindo(true); onAbriu?.(); }
+  }, [abrirEmissao, dados, onAbriu, motivoTravado]);
 
   // O "Emitir nota" do próximo passo da fatura (MedicaoAcoes) abre a mesma emissão, quantas vezes for clicado; clicado
   // antes de as notas carregarem, o pedido espera e abre quando o quadro souber que pode emitir
@@ -95,8 +97,8 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   useEffect(() => {
     if (!pedidoAbrir || !dados) return;
     setPedidoAbrir(false);
-    if (dados.podeEmitir && dados.medicaoId && !dados.medicaoCancelada) setEmitindo(true);
-  }, [pedidoAbrir, dados]);
+    if (dados.podeEmitir && dados.medicaoId && !dados.medicaoCancelada && !motivoTravado) setEmitindo(true);
+  }, [pedidoAbrir, dados, motivoTravado]);
 
   const consultar = useCallback(async (id: string, manual = false) => {
     if (manual) setAtualizando(id);
@@ -132,9 +134,13 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="section-title flex items-center gap-2"><FileText className="w-4 h-4 text-acento" /> Notas fiscais (NFS-e)</h3>
         {dados.podeEmitir && dados.medicaoId && !dados.medicaoCancelada && (
-          <Button size="sm" variant={secundario ? "secondary" : "primary"} onClick={() => setEmitindo(true)} data-acao="emitir-nfse"><Send className="w-4 h-4" /> Emitir NFS-e</Button>
+          <Button size="sm" variant={secundario ? "secondary" : "primary"} disabled={!!motivoTravado} title={motivoTravado ?? undefined}
+            onClick={() => setEmitindo(true)} data-acao="emitir-nfse" data-nfse-travada={motivoTravado ? "" : undefined}><Send className="w-4 h-4" /> Emitir NFS-e</Button>
         )}
       </div>
+      {motivoTravado && dados.podeEmitir && dados.medicaoId && !dados.medicaoCancelada && (
+        <p className="text-xs text-ink-muted" data-motivo-nfse>{motivoTravado}</p>
+      )}
       {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro rounded-lg px-3 py-2">{erro}</p>}
 
       {!dados.medicaoId && (

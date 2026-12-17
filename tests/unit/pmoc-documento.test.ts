@@ -16,7 +16,7 @@ import {
   capacidadeDoc, codigosDosServicos, enderecoDoc, localDoc, mesesDoPlano, montarDocumento, nomeArquivoDocumento, paragrafos, rotuloMes, textoTecnico,
   type DadosDocumento, type EquipamentoDoDocumento, type ModeloDocumento,
 } from "@/lib/pmoc-documento";
-import { MESES_POR_TABELA, TAMANHO_MAX_DOCUMENTO, gerarPdfDocumento } from "@/lib/pmoc-documento-pdf";
+import { MESES_POR_TABELA, TAMANHO_MAX_DOCUMENTO, gerarPdfDocumento, linhasAssinaturaRt } from "@/lib/pmoc-documento-pdf";
 
 const AGORA = new Date("2026-11-12T15:00:00.000Z"); // 12/11/2026, 12:00 em Brasília
 
@@ -80,7 +80,7 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
     expect(campo(m, "Registro")).toBe("CREA 5012345-D/SP"); // DOC-82: o conselho na frente, como nos outros documentos
     expect(campo(m, "Situação")).toBeUndefined(); // DOC-81: a vigência uma vez só
     expect(campo(m, "ART nº")).toBe("28027230241234567");
-    expect(m.rt).toEqual({ nome: "Eng. Roberto Mendes", crea: "5012345-D/SP" });
+    expect(m.rt).toEqual({ nome: "Eng. Roberto Mendes", crea: "5012345-D/SP", registroUf: "", rnp: "" });
     expect(m.nomeArquivo).toBe("PMOC 2027 — Hospital Santa Clara.pdf");
   });
 
@@ -372,5 +372,22 @@ describe("documento do PMOC: o PDF", () => {
     expect(semEquip).toContain("Nenhum equipamento ativo no plano.");
     const foraDaVigencia = await textoDoPdf((await gerarPdfDocumento(montarDocumento(dados({ itens0: [item("iLeve", { dataInicio: "2027-11-01", intervaloMeses: 12 })] })))).bytes);
     expect(foraDaVigencia).toContain("Nenhuma execução prevista dentro da vigência do plano com este cronograma.");
+  });
+});
+
+describe("RNP e UF do responsável técnico no documento do PMOC (17/12)", () => {
+  it("o Registro e a assinatura levam a UF e o RNP do RT ligado ao plano; sem eles, como antes", async () => {
+    const m = montarDocumento(dados({ pmoc: { rtRegistroUf: "sp", rtRnp: "2612345678" } }));
+    const campo = (nome: string) => m.identificacao.flatMap((g) => g.campos).find((c) => c.rotulo === nome)?.valor;
+    expect(campo("Registro")).toBe("CREA 5012345-D/SP · UF SP · RNP 2612345678");
+    expect(m.rt).toEqual({ nome: "Eng. Roberto Mendes", crea: "5012345-D/SP", registroUf: "sp", rnp: "2612345678" });
+    // na assinatura, a UF e o RNP numa linha só deles (a coluna é estreita: junto do registro, o RNP era cortado)
+    expect(linhasAssinaturaRt(m)).toEqual(["Eng. Roberto Mendes", "Responsável Técnico · CREA 5012345-D/SP", "UF SP · RNP 2612345678", "ART nº 28027230241234567"]);
+    const texto = await textoDoPdf((await gerarPdfDocumento(m)).bytes);
+    expect(texto).toContain("CREA 5012345-D/SP · UF SP · RNP 2612345678"); // a identificação
+    expect(texto).not.toContain("RNP...");
+    // Plano sem RT ligado (nome digitado à mão): só o registro gravado, como antes
+    const sem = montarDocumento(dados());
+    expect(linhasAssinaturaRt(sem)[1]).toBe("Responsável Técnico · CREA 5012345-D/SP");
   });
 });

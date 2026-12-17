@@ -158,7 +158,7 @@ describe.skipIf(!URL_PG)("QA rodada 3: medição de contratos, vencimento e fatu
     const daC4 = manuais.filter((l) => [semMedicao.id, lancado.id, automatico.id].includes(l.contratoId));
     expect(daC4.map((l) => [l.contratoNumero, l.medicao, l.conta])).toEqual([
       [semMedicao.numero, null, null],
-      [lancado.numero, null, { id: prevLancado.id, numero: prevLancado.numero }],
+      [lancado.numero, null, { id: prevLancado.id, numero: prevLancado.numero, situacao: "Em aberto" }],
     ]);
 
     // Gerada a medição de janeiro, o contrato aparece com ela
@@ -166,7 +166,7 @@ describe.skipIf(!URL_PG)("QA rodada 3: medição de contratos, vencimento e fatu
     await gerar(1, 2027);
     const m = await medicaoDo("c4", 2027, 1);
     const depois = (await painel.contratosManuaisDoMes("e1", 2027, 1)).find((l) => l.contratoId === semMedicao.id)!;
-    expect(depois.medicao).toEqual({ id: m.id, numero: m.numero, status: "RASCUNHO" });
+    expect(depois.medicao).toEqual({ id: m.id, numero: m.numero, status: "RASCUNHO", situacao: "Rascunho" });
     em("2026-12-08T15:00:00.000Z");
   });
 

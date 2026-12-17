@@ -20,7 +20,7 @@ import { Dica } from "@/components/ui/dica";
 import { linhasDaDicaDoResumo, PARAM_DETALHE, PARAM_PAINEL } from "@/lib/financeiro/detalhe-lancamento";
 import { hrefContaReceber, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { SincronizarBoletos, sincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
-import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
+import { CategoriaBadge, contaTemCategoria } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
@@ -627,7 +627,8 @@ function ResumoLancamento({ c, categorias, origem, onAbrir }: {
         <button type="button" onClick={onAbrir} className="block max-w-full text-left text-ink hover:text-primary-600 truncate" data-abrir-detalhes={c.id}>{resumo}</button>
       </Dica>
       <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
-        <span className="shrink-0 max-w-[45%] min-w-0"><CategoriaBadge conta={c} categorias={categorias} linhaUnica /></span>
+        {/* Ajustes do Faturar o mês (ponto 6): sem categoria, nada antes do cliente (o "—" ficava solto) */}
+        {contaTemCategoria(c, categorias) && <span className="shrink-0 max-w-[45%] min-w-0"><CategoriaBadge conta={c} categorias={categorias} linhaUnica /></span>}
         <span className="min-w-0 truncate text-[12px] text-ink-muted" title={c.clienteCnpj ? `${c.clienteNome} · ${formatarCpfCnpj(c.clienteCnpj)}` : c.clienteNome} data-cliente-conta>{c.clienteNome}</span>
         {origem && <Link href={origem.href} title={origem.rotulo} className="ml-auto shrink-0 max-w-[40%] truncate text-[11px] text-acento hover:underline" data-origem-conta>{origem.rotulo}</Link>}
         {c.aguardandoPedido && c.medicaoId && <EtiquetaPedido situacao={{ aguardando: true, pedido: null }} alvo={{ medicaoId: c.medicaoId }} />}

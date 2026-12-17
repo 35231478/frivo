@@ -78,7 +78,7 @@ export interface ChamadoDoRelatorio {
 export interface ArtDoRelatorio {
   numero: string;
   rtNome: string | null;
-  /** "CREA GO-0000123/D" (lib/pmoc-rt-relatorio, registroRt) */
+  /** "CREA GO-0000123/D · UF GO · RNP 1012345678" (lib/rt/registro, registroCompletoRt) */
   rtRegistro: string | null;
   /** "AAAA-MM-DD" */
   termino: string | null;
