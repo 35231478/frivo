@@ -17,7 +17,7 @@ import { Stamp,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
-  ChevronLeft, MoreVertical, LogOut, Package, FileBadge, Tags,
+  PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, PackageCheck, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck,
   Target,
@@ -284,7 +284,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   const router = useRouter();
   const usuario = session.user;
 
-  // Desktop: o menu abre com o mouse (ou o teclado) e fecha ao sair; o botão da borda FIXA aberto, lembrado por
+  // Desktop: o menu abre com o mouse (ou o teclado) e fecha ao sair; o ícone ao lado do perfil FIXA aberto, lembrado por
   // usuário (lib/layout/menu-lateral › estadoMenuDoPainel)
   const [fixacao, setFixacao] = useState<FixacaoMenu>(fixacaoInicial);
   const [hover, setHover] = useState(false);
@@ -329,9 +329,9 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   const alternarFixacao = () => {
     const nova = fixacaoDoClique(fixacao);
     setFixacao(nova);
-    // soltou com o mouse em cima: continua aberto até o mouse sair (não some debaixo do cursor)
+    // Recolher fecha na hora (o clique é a intenção); volta a abrir quando o mouse entrar de novo no menu
     if (esperaHover.current) clearTimeout(esperaHover.current);
-    setHover(nova === "solto");
+    setHover(false);
     guardarFixacao(usuario.id, nova, true);
   };
 
@@ -457,26 +457,13 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
         variant === "mobile" ? "w-72 h-full" : cn("h-full relative", colapsada ? "w-16" : "w-[280px]", flutuando && "absolute inset-y-0 left-0 z-40 shadow-elevated"),
       )}
     >
-      {/* Fixar/soltar (desktop): botão redondo na borda do menu, na altura do perfil */}
-      {variant === "desktop" && (
-        <button
-          type="button"
-          onClick={alternarFixacao}
-          title={fixacao === "fixo" ? "Soltar o menu (abre ao passar o mouse)" : "Fixar o menu aberto"}
-          aria-label={fixacao === "fixo" ? "Soltar o menu" : "Fixar o menu aberto"}
-          data-alternar-menu
-          className="absolute -right-3 top-[30px] z-50 w-6 h-6 rounded-full bg-white border border-surface-border shadow-card flex items-center justify-center text-ink-muted hover:text-acento hover:border-acento focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento/40 transition-colors"
-        >
-          {fixacao === "fixo" ? <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2.5} /> : <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.5} />}
-        </button>
-      )}
-
       {/* Perfil do usuário */}
       <div className="px-3 pt-3 pb-3 border-b border-surface-linha relative">
+        <div className="flex items-center gap-1">
         <button
           onClick={() => setMenuAberto((v) => !v)}
           aria-haspopup="menu" aria-expanded={menuAberto}
-          className={cn("flex items-center w-full rounded-lg p-2 hover:bg-surface-page transition-colors", colapsada ? "justify-center" : "gap-3")}
+          className={cn("flex items-center flex-1 min-w-0 rounded-lg p-2 hover:bg-surface-page transition-colors", colapsada ? "justify-center" : "gap-3")}
         >
           <AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl ?? usuario.image} size={36} title="" />
           {!colapsada && (<>
@@ -487,6 +474,22 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
             <MoreVertical className="w-4 h-4 text-ink-subtle shrink-0" />
           </>)}
         </button>
+        {/* Recolher/fixar (desktop), como Conta Azul e Field: ícone discreto ao lado do perfil, só com o menu
+            aberto. Fixo: recolhe na hora (volta a abrir ao passar o mouse). Aberto pelo mouse: fixa aberto. */}
+        {variant === "desktop" && !colapsada && (
+          <button
+            type="button"
+            onClick={alternarFixacao}
+            title={fixacao === "fixo" ? "Recolher menu" : "Manter menu aberto"}
+            aria-label={fixacao === "fixo" ? "Recolher menu" : "Manter menu aberto"}
+            aria-pressed={fixacao === "fixo"}
+            data-alternar-menu
+            className="shrink-0 w-8 h-8 rounded-md flex items-center justify-center text-ink-subtle hover:text-ink hover:bg-surface-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento/40 transition-colors"
+          >
+            {fixacao === "fixo" ? <PanelLeftClose className="w-[18px] h-[18px]" strokeWidth={1.75} /> : <PanelLeftOpen className="w-[18px] h-[18px]" strokeWidth={1.75} />}
+          </button>
+        )}
+        </div>
 
         {menuAberto && (<>
           <div className="fixed inset-0 z-10" onClick={() => setMenuAberto(false)} />
