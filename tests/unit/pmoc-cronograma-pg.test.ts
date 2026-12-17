@@ -28,6 +28,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 const AGORA = new Date("2026-11-12T15:00:00.000Z");
 /** Meio-dia de Brasília do dia `iso` (a hora em que o cronograma agenda) */
 const meioDia = (iso: string) => new Date(`${iso}T15:00:00.000Z`);
+/** 17/12: a visita gerada fica na hora padrão da agenda (sem configuração, 08:00 de Brasília = 11:00Z) */
+const oitoHoras = (iso: string) => new Date(`${iso}T11:00:00.000Z`);
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
@@ -222,13 +224,38 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
       expect(o.bruto.historico.map((h: any) => h.acao)).toEqual(["OS gerada pelo cronograma do PMOC"]);
     }
     // Meio-dia de Brasília, e a previsão da OS é a mesma data (é ela que o calendário lê)
-    expect(os[0].bruto.atividades[0].dataAgendada).toEqual(meioDia("2026-11-25"));
+    // 17/12 ("não pode haver OS sem horário"): a visita nasce na hora padrão, com hora marcada; a previsão continua no dia
+    expect(os[0].bruto.atividades[0].dataAgendada).toEqual(oitoHoras("2026-11-25"));
+    expect(os[0].bruto.atividades[0].semHorario).toBe(false);
     expect(os[0].bruto.previsaoConclusao).toEqual(meioDia("2026-11-25"));
     expect(os[0].bruto.descricao).toBe("PMOC mensal — PMOC 2026 — Hospital (11/2026)");
     expect(os[0].bruto.pmocExecucoes[0]).toMatchObject({ pmocId: id, periodo: "2026-11", dataPrevista: meioDia("2026-11-25"), ordemServicoId: os[0].id });
     // Números da OS: um por OS, sem repetir, pelo contador da empresa
     expect(new Set(os.map((o: any) => o.numero)).size).toBe(12);
     expect(await execucoes(id)).toBe(24);
+  });
+
+  it("17/12, nenhuma OS sem horário: gera na hora padrão da empresa; ao remarcar, a hora marcada fica e a antiga sem horário recebe a padrão", async () => {
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", agendaHoraPadrao: "07:30" }, update: { agendaHoraPadrao: "07:30" } });
+    try {
+      const { id, itemId } = await publicado(["q1"], { intervaloMeses: 3 }); // 25/11, 25/02, 25/05, 25/08
+      const geradas = await ordens(id);
+      for (const o of geradas) {
+        expect(o.bruto.atividades[0].dataAgendada.toISOString()).toBe(`${o.dia}T10:30:00.000Z`); // 07:30 de Brasília
+        expect(o.bruto.atividades[0].semHorario).toBe(false);
+      }
+      // fevereiro: alguém marcou 14:00; maio: uma visita antiga, ainda "sem horário" (meio-dia só para ter o dia)
+      const [, fev, mai] = geradas;
+      await prisma.atividadeOs.update({ where: { id: fev.atividadeId }, data: { dataAgendada: new Date("2027-02-25T17:00:00.000Z") } });
+      await prisma.atividadeOs.update({ where: { id: mai.atividadeId }, data: { dataAgendada: meioDia("2027-05-25"), semHorario: true } });
+      await chamar("item", "PUT", { id, itemId, corpo: item({ intervaloMeses: 3, diaExecucao: 26 }) });
+      await reagendar(id);
+      const depois = new Map((await ordens(id)).map((o: any) => [o.id, o.bruto.atividades[0]]));
+      expect(depois.get(fev.id)).toMatchObject({ dataAgendada: new Date("2027-02-26T17:00:00.000Z"), semHorario: false }); // 14:00 fica
+      expect(depois.get(mai.id)).toMatchObject({ dataAgendada: new Date("2027-05-26T10:30:00.000Z"), semHorario: false }); // ganha 07:30
+    } finally {
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { agendaHoraPadrao: "08:00" } });
+    }
   });
 
   it("salvar o item com o plano JÁ publicado gera na hora (sem precisar do botão)", async () => {
@@ -423,6 +450,10 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
       ["2027-11-05", "AGENDADA"],     // a competência nova
     ]);
     expect(nov.id).toBe((await ordens(id))[0].id);
+    // a remarcada guarda a hora que tinha (a padrão, 08:00) e continua com hora marcada (17/12)
+    const ago = (await ordens(id)).find((o: any) => o.dia === "2027-08-05")!;
+    expect(ago.bruto.atividades[0].dataAgendada).toEqual(oitoHoras("2027-08-05"));
+    expect(ago.bruto.atividades[0].semHorario).toBe(false);
     // E continua sem mexer nelas da próxima vez (a ajustada à mão não vira "do cronograma")
     expect((await reagendar(id)).json.resultado).toMatchObject({ movidas: 0, mantidas: 1 });
   });
@@ -785,9 +816,9 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     expect(await datas(adiantar.id)).toEqual(["2026-11-13", "2026-12-14", "2027-01-14", "2027-02-12", "2027-03-12"]);
     expect(await datas(postergar.id)).toEqual(["2026-11-16", "2026-12-14", "2027-01-14", "2027-02-15", "2027-03-15"]);
     for (const p of [manter, adiantar, postergar]) expect((await ordens(p.id)).map((o: any) => o.periodo)).toEqual(["PMOC:2026-11", "PMOC:2026-12", "PMOC:2027-01", "PMOC:2027-02", "PMOC:2027-03"]);
-    // A OS inteira anda junto: atividade, previsão e a data prevista da execução, ao meio-dia de Brasília
+    // A OS inteira anda junto: a atividade na hora padrão; a previsão e a data prevista da execução, ao meio-dia de Brasília
     const [seg] = await ordens(postergar.id);
-    expect(seg.bruto.atividades[0].dataAgendada).toEqual(meioDia("2026-11-16"));
+    expect(seg.bruto.atividades[0].dataAgendada).toEqual(oitoHoras("2026-11-16"));
     expect(seg.bruto.previsaoConclusao).toEqual(meioDia("2026-11-16"));
     expect(seg.bruto.pmocExecucoes[0]).toMatchObject({ periodo: "2026-11", dataPrevista: meioDia("2026-11-16") });
     expect((await ler(postergar.id)).itens[0]).toMatchObject({ fimSemana: "POSTERGAR", proxima: "2026-11-16" });

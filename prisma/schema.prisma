@@ -1066,6 +1066,18 @@ model Configuracao {
   /// Obra entregue: "Garantia a vencer" quando o fim da garantia está nos próximos N dias (alertas e ficha do cliente)
   garantiaObraAvisoDias        Int @default(30) @map("garantia_obra_aviso_dias")
 
+  /// Faturar o mês (PR4, prisma/sql/2027-06-10_configuracao_faturar_mes.sql). Até o dia de corte, o "Faturar o mês" abre no mês anterior
+  faturarMesCorte        Int       @default(10) @map("faturar_mes_corte")
+  /// Ligado: a rotina diária gera as faturas do mês sozinha no dia escolhido (desligado por padrão)
+  faturarMesAuto         Boolean   @default(false) @map("faturar_mes_auto")
+  faturarMesDia          Int       @default(5) @map("faturar_mes_dia")
+  /// Quem ligou: as faturas automáticas saem em nome dessa pessoa (precisa continuar ativa e com Financeiro › Medições)
+  faturarMesAutoPorId    String?   @map("faturar_mes_auto_por_id")
+  /// A competência ("2026-11") da última geração automática, quando foi e o resumo (o aviso no sino)
+  faturarMesUltima       String?   @map("faturar_mes_ultima")
+  faturarMesUltimaEm     DateTime? @map("faturar_mes_ultima_em")
+  faturarMesUltimoResumo Json?     @map("faturar_mes_ultimo_resumo")
+
   empresa                 Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   checklistDiarioTemplate ChecklistTemplate? @relation(fields: [checklistDiarioTemplateId], references: [id], onDelete: SetNull)
 

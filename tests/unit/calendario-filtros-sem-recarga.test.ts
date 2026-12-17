@@ -38,6 +38,12 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root?.unmount()); caixa?.remove(); document.body.innerHTML = ""; });
 
+/** O tamanho da janela do navegador (a Agenda mede a altura que sobra para a grade). */
+function telaDe(largura: number, altura: number) {
+  Object.defineProperty(window, "innerWidth", { value: largura, configurable: true, writable: true });
+  Object.defineProperty(window, "innerHeight", { value: altura, configurable: true, writable: true });
+}
+
 async function montar(eventosPorDia: Record<string, unknown[]> = {}) {
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   const { CalendarioPainel } = await import("@/components/calendario/calendario-painel");
@@ -82,6 +88,11 @@ describe("Calendário compacto (Edione, 07/12)", () => {
     status: "AGENDADA", prioridade: "NORMAL", atrasada: false,
   });
 
+  // O mês de teste tem uma semana só: sem sobra de tela, a grade fica na altura padrão (a de 1366x768, com 3 OS por dia).
+  // O crescimento com a tela tem testes próprios em "Agenda ocupa a altura da tela".
+  beforeEach(() => { telaDe(1366, 0); });
+  afterEach(() => { telaDe(1024, 768); });
+
   it("o \"+N mais\" fica na linha do número do dia, sem ocupar uma linha abaixo dos cartões", async () => {
     await montar({ "2026-11-17": [1, 2, 3, 4, 5].map(card) });
     const dia = document.querySelector('[data-dia="2026-11-17"]')!;
@@ -99,6 +110,57 @@ describe("Calendário compacto (Edione, 07/12)", () => {
     expect(dia.style.minHeight).toBe("92px");
     const miolo = dia.querySelector("[data-cartao-os] > div:last-child")!;
     expect(miolo.className.split(" ")).toContain("py-0.5");
+  });
+});
+
+describe("Agenda ocupa a altura da tela (Edione: \"está perdendo muito espaço\")", () => {
+  // Um mês de 5 semanas; a grade começa no topo (no happy-dom não há cabeçalho nem filtros acima dela)
+  const MES = Array.from({ length: 35 }, (_, i) => ({ dateKey: `2026-11-${String(i + 1).padStart(2, "0")}`, dayNum: i + 1, inMonth: i < 30, isToday: false, rowIndex: Math.floor(i / 7) }));
+  const card = (n: number) => ({
+    id: `os${n}`, chave: `os${n}:2026-11-17`, numero: `OS-${n}`, clienteId: "c1", tecnicoId: "t1", tecnicoIds: ["t1"],
+    tipoOsId: "tp1", clienteCurto: "Hospital", clienteCompleto: "Hospital Santa Clara", unidadeId: "u1", unidade: "Matriz",
+    tipoOs: "Preventiva", hora: `${String(7 + n).padStart(2, "0")}:00`, dataFmt: "17/11/2026", tecnicoNome: "João Silva", tecnicoAvatar: null,
+    status: "AGENDADA", prioridade: "NORMAL", atrasada: false,
+  });
+  async function montarMes(eventosPorDia: Record<string, unknown[]>) {
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { CalendarioPainel } = await import("@/components/calendario/calendario-painel");
+    caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    root = createRoot(caixa);
+    await act(async () => {
+      root.render(createElement(PermissoesProvider, {
+        role: "OPERADOR", permissoes: permissoesTotais(),
+        children: createElement(CalendarioPainel, { celulas: MES, eventosPorDia, opcoes: OPCOES, totalMes: 0 } as any),
+      }));
+    });
+    await esperar();
+  }
+  afterEach(() => { telaDe(1024, 768); });
+
+  it("tela alta: as semanas dividem a altura que sobra e o dia mostra mais OS antes do \"+N mais\"", async () => {
+    telaDe(1920, 1080);
+    await montarMes({ "2026-11-17": [1, 2, 3, 4, 5, 6, 7, 8, 9].map(card) });
+    const dia = document.querySelector('[data-dia="2026-11-17"]') as HTMLElement;
+    // (1080 - 76 de legenda e margens - 5 px das linhas) / 5 semanas = 199 px; cabem (199 - 32) / 24 = 6 cartões
+    expect(dia.style.minHeight).toBe("199px");
+    expect(dia.querySelectorAll("[data-cartao-os]")).toHaveLength(6);
+    expect(dia.querySelector("[data-ver-mais-dia]")!.textContent).toBe("+3 mais");
+  });
+
+  it("tela baixa (a sobra não passa da altura padrão): 92 px e 3 OS por dia, como antes", async () => {
+    telaDe(1366, 500);
+    await montarMes({ "2026-11-17": [1, 2, 3, 4, 5].map(card) });
+    const dia = document.querySelector('[data-dia="2026-11-17"]') as HTMLElement;
+    expect(dia.style.minHeight).toBe("92px");
+    expect(dia.querySelectorAll("[data-cartao-os]")).toHaveLength(3);
+  });
+
+  it("no celular a grade não muda (o dia compacto continua abrindo a lista)", async () => {
+    telaDe(390, 844);
+    await montarMes({ "2026-11-17": [1, 2, 3, 4, 5].map(card) });
+    const dia = document.querySelector('[data-dia="2026-11-17"]') as HTMLElement;
+    expect(dia.style.minHeight).toBe("92px");
   });
 });
 
