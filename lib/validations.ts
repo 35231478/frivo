@@ -224,7 +224,7 @@ export const tipoEquipamentoSchema = z.object({
 });
 
 export const equipamentoSchema = z.object({
-  unidadeId: z.string().min(1, "Unidade é obrigatória"),
+  unidadeId: z.string().min(1, "Local é obrigatório"),
   tipo: z.nativeEnum(TipoEquipamento),
   /** Tipo personalizado (TipoEquipamentoCustom). Quando enviado, prevalece sobre `tipo`. */
   tipoEquipamentoId: z.string().optional(),
