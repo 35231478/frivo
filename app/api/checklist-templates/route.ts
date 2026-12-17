@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
-import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { checklistTemplateSchema } from "@/lib/validations";
 
 export async function GET() {
@@ -23,6 +23,9 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const guard = await exigirAlgumaPermissao([["configuracoes", "gerenciar"], ["veiculos", "gerenciar"]]);
   if (guard.erro) return guard.resposta;
+  // FR 13: com a Frota desligada, nem quem gerencia Configurações cria ou muda modelo/config do checklist
+  const semFrota = await exigirModuloNaApi(guard.session.user!.empresaId, "veiculos");
+  if (semFrota) return semFrota;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
 

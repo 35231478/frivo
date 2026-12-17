@@ -265,7 +265,8 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
 /** A gaveta do checklist: o detalhe (só leitura) ou a correção das respostas */
 export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar, onEditar, onSalvo }: {
   aberto: { id: string; modo: "ver" | "editar" } | null; colaboradores: { id: string; nome: string }[]; podeEditar: boolean;
-  onFechar: () => void; onEditar: () => void; onSalvo: () => void;
+  /** Só com podeEditar: o Diário abre o painel só para ver */
+  onFechar: () => void; onEditar?: () => void; onSalvo?: () => void;
 }) {
   const [d, setD] = useState<Detalhe | null>(null);
   const [erro, setErro] = useState("");
@@ -320,7 +321,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
       const res = await fetch(`/api/checklists/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!res.ok) { setErro(await erroDa(res, "Não foi possível salvar o checklist.")); return; }
       toast("Checklist atualizado.");
-      onSalvo();
+      onSalvo?.();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 

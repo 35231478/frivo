@@ -332,12 +332,12 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     </>
   );
 
-  const ABAS: { id: Aba; label: string; icone: any; badge?: number; soEdicao?: boolean }[] = [
+  const ABAS: { id: Aba; label: string; icone: any; badge?: number }[] = [
     { id: "identificacao", label: "Identificação", icone: Truck },
     { id: "responsavel", label: "Responsável", icone: UserCog },
     { id: "documentos", label: "Documentos", icone: FileText, badge: documentos.length },
-    { id: "manutencoes", label: "Manutenções", icone: Wrench, badge: manutencoes.length, soEdicao: true },
-    { id: "checklists", label: "Checklists", icone: ClipboardCheck, badge: initialData?.checklists?.length, soEdicao: true },
+    { id: "manutencoes", label: "Manutenções", icone: Wrench, badge: manutencoes.length },
+    { id: "checklists", label: "Checklists", icone: ClipboardCheck, badge: initialData?.checklists?.length },
   ];
 
   /* ───────── Cadastro novo: página única em blocos, com a leitura do CRLV em destaque ───────── */
@@ -460,13 +460,11 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         <nav className="flex gap-1.5 overflow-x-auto px-4 pt-4 pb-4 border-b border-surface-border">
           {ABAS.map((t) => {
             const ativa = aba === t.id;
-            const desativada = t.soEdicao && !isEditing;
             return (
-              <button key={t.id} type="button" disabled={desativada} onClick={() => setAba(t.id)}
+              <button key={t.id} type="button" onClick={() => setAba(t.id)}
                 className={cn(
                   "flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-card whitespace-nowrap transition-all",
                   ativa ? "bg-primary-500 text-white shadow-sm" : "text-ink-muted hover:text-ink hover:bg-surface-alt",
-                  desativada && "opacity-40 cursor-not-allowed hover:bg-transparent hover:text-ink-muted",
                 )}>
                 <t.icone className="w-4 h-4" />
                 {t.label}
@@ -542,7 +540,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           {/* ABA 3 — Documentos */}
           <div className={cn("space-y-6", aba !== "documentos" && "hidden")}>
             <FormSection title="Vencimento do seguro">
-              <FormField label="Data de vencimento do seguro" dica="Gera alerta no dashboard 30 dias antes de vencer.">
+              <FormField label="Data de vencimento do seguro" dica={`Avisa no sino ${diasAviso} dias antes de vencer.`}>
                 <InputData value={form.seguroVencimento} onChange={(v) => upd("seguroVencimento", v)} className="sm:max-w-xs" />
               </FormField>
             </FormSection>
