@@ -65,14 +65,27 @@ export const rnpSchema = z.string().trim().transform((v) => v.replace(/\D/g, "")
 export const registroUfSchema = z.string().trim().transform((v) => v.toUpperCase())
   .refine((v) => v === "" || (UFS as readonly string[]).includes(v), MSG_UF_REGISTRO).optional();
 
-/** A linha de baixo da lista: "CREA SP-506 · UF SP · RNP 2612345678 · paula@exemplo.com" (o que não tem, não aparece) */
-export function detalhesRt(t: { crea?: string | null; registroUf?: string | null; rnp?: string | null; email?: string | null }): string | null {
-  const partes = [registroRt(t.crea), limpo(t.registroUf) && `UF ${limpo(t.registroUf)}`, limpo(t.rnp) && `RNP ${limpo(t.rnp)}`, limpo(t.email)]
-    .filter((x): x is string => !!x);
+/** O que identifica o registro do responsável técnico: o conselho e o número, a UF do registro e o RNP */
+export interface RegistroDoRt { crea?: string | null; registroUf?: string | null; rnp?: string | null }
+
+/**
+ * O registro como sai nos documentos (orçamento, contrato, PMOC, ART): "CREA SP-506 · UF SP · RNP 2612345678".
+ * O que não tem, não aparece; sem nada, null. É a regra única: nenhum documento monta o registro por conta própria.
+ */
+export function registroCompletoRt(t: RegistroDoRt): string | null {
+  const uf = limpo(t.registroUf)?.toUpperCase();
+  const rnp = limpo(t.rnp);
+  const partes = [registroRt(t.crea), uf && `UF ${uf}`, rnp && `RNP ${rnp}`].filter((x): x is string => !!x);
   return partes.length ? partes.join(" · ") : null;
 }
 
-export interface RtRotulo { nome: string; crea?: string | null; formacao?: string | null; ativo?: boolean }
+/** A linha de baixo da lista: "CREA SP-506 · UF SP · RNP 2612345678 · paula@exemplo.com" (o que não tem, não aparece) */
+export function detalhesRt(t: RegistroDoRt & { email?: string | null }): string | null {
+  const partes = [registroCompletoRt(t), limpo(t.email)].filter((x): x is string => !!x);
+  return partes.length ? partes.join(" · ") : null;
+}
+
+export interface RtRotulo extends RegistroDoRt { nome: string; formacao?: string | null; ativo?: boolean }
 
 /** Nome e formação: "Paula Rezende, Engenheira mecânica" (sem formação, só o nome) */
 export function nomeComFormacao(t: { nome: string; formacao?: string | null }): string {
@@ -80,9 +93,12 @@ export function nomeComFormacao(t: { nome: string; formacao?: string | null }): 
   return f ? `${t.nome}, ${f}` : t.nome;
 }
 
-/** O rótulo do responsável técnico num seletor: "Paula Rezende, Engenheira mecânica — CREA SP-506 (inativo)" */
+/**
+ * O rótulo do responsável técnico num seletor: "Paula Rezende, Engenheira mecânica — CREA SP-506 (inativo)".
+ * Com a UF e o RNP (os documentos os passam), eles vêm junto: "… — CREA SP-506 · UF SP · RNP 2612345678".
+ */
 export function rotuloRt(t: RtRotulo): string {
-  const r = registroRt(t.crea);
+  const r = registroCompletoRt(t);
   return `${nomeComFormacao(t)}${r ? ` — ${r}` : ""}${t.ativo === false ? " (inativo)" : ""}`;
 }
 

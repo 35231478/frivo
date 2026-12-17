@@ -2,7 +2,7 @@ import { CalendarClock, CheckCircle2, Download, FileText, ScrollText } from "luc
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { LinhaLaudo } from "@/components/pmoc/laudos-qualidade-ar";
 import { dataBR } from "@/lib/pmoc";
-import { registroRt } from "@/lib/pmoc-rt-relatorio";
+import { registroCompletoRt } from "@/lib/rt/registro";
 import { LABEL_SITUACAO_PORTAL, type LocalComLaudos, type PlanoPortal, type SituacaoPlanoPortal } from "@/lib/pmoc-portal-server";
 
 const TOM: Record<SituacaoPlanoPortal, TomStatus> = { VIGENTE: "ok", A_INICIAR: "previsto", ENCERRADO: "atrasado" };
@@ -38,7 +38,7 @@ export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPor
 }
 
 function CartaoPlano({ p }: { p: PlanoPortal }) {
-  const registro = registroRt(p.rtCrea);
+  const registro = registroCompletoRt({ crea: p.rtCrea, registroUf: p.rtRegistroUf, rnp: p.rtRnp });
   return (
     <article className="px-5 py-5 space-y-4" data-plano-portal={p.id}>
       <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">

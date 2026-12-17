@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { registroRt } from "@/lib/pmoc-rt-relatorio";
+import { registroCompletoRt } from "@/lib/rt/registro";
 import { chaveDiaBR, inicioDiaBR } from "@/lib/fuso";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { formatarCpfCnpj, formatarData, LABELS_STATUS_OS } from "@/lib/utils";
@@ -30,7 +30,7 @@ async function contratoDoRelatorio(empresaId: string, contratoId: string, client
 }
 
 const SELECT_ART = {
-  numero: true, tipo: true, termino: true, registroRt: true, responsavelTecnico: { select: { nome: true, crea: true } },
+  numero: true, tipo: true, termino: true, registroRt: true, responsavelTecnico: { select: { nome: true, crea: true, registroUf: true, rnp: true } },
 } satisfies Prisma.ArtSelect;
 
 /**
@@ -52,7 +52,7 @@ async function artDoRelatorio(c: { empresaId: string; clienteId: string }, contr
   return {
     numero: a.numero.trim(),
     rtNome: a.responsavelTecnico?.nome.trim() || null,
-    rtRegistro: registroRt(a.registroRt ?? a.responsavelTecnico?.crea),
+    rtRegistro: registroCompletoRt({ crea: a.registroRt ?? a.responsavelTecnico?.crea, registroUf: a.responsavelTecnico?.registroUf, rnp: a.responsavelTecnico?.rnp }),
     termino: dataISO(termino),
   };
 }
