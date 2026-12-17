@@ -7,7 +7,7 @@ import { pontosDoMapaDeClientes } from "@/lib/clientes/mapa";
 
 /**
  * O "Mapa" da lista de clientes (como no Field): os locais com coordenada dos clientes que a lista mostra, com os
- * mesmos filtros do endereço (busca, segmento, inadimplentes, arquivados). Só leitura, só da empresa da sessão.
+ * mesmos filtros do endereço (busca, segmento, inadimplentes, inativos). Só leitura, só da empresa da sessão.
  */
 export async function GET(req: NextRequest) {
   const session = await auth();

@@ -141,7 +141,7 @@ export async function definirAtivoCliente(id: string, ativo: boolean, ctx: Conte
   if (!c) return NAO_ENCONTRADO;
   if (c.ativo === ativo) return ok(ativo ? "Já estava ativo" : "Já estava inativo");
   await prisma.cliente.update({ where: { id }, data: { ativo } });
-  // Histórico do cadastro (como no Field): arquivar e desarquivar entram com quem fez
+  // Histórico do cadastro (como no Field): inativar e reativar entram com quem fez (o código gravado segue ARQUIVADO/DESARQUIVADO)
   await registrarAlteracaoClienteFora(id, ativo ? "DESARQUIVADO" : "ARQUIVADO", ctx, { ativo: c.ativo }, { ativo });
   return ok();
 }

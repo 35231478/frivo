@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, CircleDashed, Clock, ExternalLink, XCircle } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
-import { AtendimentoCliente } from "@/components/forms/atendimento-cliente";
 import { cn, formatarData } from "@/lib/utils";
 import { porDia, ROTULO_SITUACAO, type AtividadeDoCliente, type SituacaoAtendimento } from "@/lib/clientes/atendimentos";
 
@@ -16,28 +15,11 @@ const ICONE: Record<SituacaoAtendimento, typeof CheckCircle2> = {
 };
 
 /**
- * A aba Atendimento do cliente. Como no Field, a linha do tempo das atividades (por dia, com o responsável, o tipo de
- * atendimento e a OS, que abre por cima da lista de OS). Do Frivo, ao lado: "Ordens de serviço", a lista das OS do
- * cliente com período, busca e Nova OS. Só leitura (vem dos registros).
+ * A linha do tempo das atividades do cliente, como a aba Atendimento do Field: por dia, com o responsável, o tipo de
+ * atendimento e a OS (que abre por cima da lista de OS). IN-20: no Frivo ela é a vista "Atividades" da aba Histórico
+ * (components/clientes/historico-cadastro.tsx). Só leitura (vem dos registros).
  */
-export function AtendimentoField({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
-  const [vista, setVista] = useState<"linha" | "os">("linha");
-  return (
-    <div className="space-y-4" data-atendimento-field>
-      <div className="inline-flex rounded-lg border border-surface-border bg-white p-0.5" role="tablist" aria-label="Como ver o atendimento">
-        {([["linha", "Linha do tempo"], ["os", "Ordens de serviço"]] as const).map(([id, rotulo]) => (
-          <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => setVista(id)} data-vista-atendimento={id}
-            className={cn("px-3 h-8 rounded-md text-sm font-medium", vista === id ? "bg-primary-500 text-white" : "text-ink-muted hover:text-ink")}>
-            {rotulo}
-          </button>
-        ))}
-      </div>
-      {vista === "linha" ? <LinhaDoTempo clienteId={clienteId} ativo={ativo} /> : <AtendimentoCliente clienteId={clienteId} ativo={ativo} />}
-    </div>
-  );
-}
-
-function LinhaDoTempo({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
+export function AtividadesDoCliente({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
   const [dados, setDados] = useState<{ atividades: AtividadeDoCliente[]; cortada?: boolean; semPermissao?: boolean } | null>(null);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -59,9 +41,10 @@ function LinhaDoTempo({ clienteId, ativo }: { clienteId: string; ativo: boolean 
   );
   if (!dados) return <p className="text-sm text-ink-muted">Carregando o atendimento…</p>;
   if (dados.semPermissao) return <p className="text-sm text-ink-muted">Seu perfil não vê as ordens de serviço.</p>;
-  if (!dados.atividades.length) return <p className="text-sm text-ink-muted" data-atendimento-vazio>Nenhuma atividade para este cliente.</p>;
+  const atividades = dados.atividades ?? [];
+  if (!atividades.length) return <p className="text-sm text-ink-muted" data-atendimento-vazio>Nenhuma atividade para este cliente.</p>;
 
-  const dias = porDia(dados.atividades, (iso) => formatarData(iso));
+  const dias = porDia(atividades, (iso) => formatarData(iso));
   return (
     <div className="space-y-5" data-linha-do-tempo>
       {dias.map((d) => (
