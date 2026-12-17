@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { diasValidos } from "@/lib/checklist-diario/regras";
 import { carregarConfigDiario, ErroEnvioDiario, salvarConfigDiario } from "@/lib/checklist-diario/servidor";
 
@@ -26,6 +26,9 @@ const corpo = z.object({
 export async function PUT(req: NextRequest) {
   const guard = await exigirAlgumaPermissao([["configuracoes", "gerenciar"], ["veiculos", "gerenciar"]]);
   if (guard.erro) return guard.resposta;
+  // FR 13: com a Frota desligada, nem quem gerencia Configurações cria ou muda modelo/config do checklist
+  const semFrota = await exigirModuloNaApi(guard.session.user!.empresaId, "veiculos");
+  if (semFrota) return semFrota;
   const parsed = corpo.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: "Configuração inválida." }, { status: 400 });
   const c = parsed.data;

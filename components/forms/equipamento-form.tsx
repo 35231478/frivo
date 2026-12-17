@@ -21,13 +21,11 @@ import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import Link from "next/link";
 import { LABELS_TIPO_EQUIPAMENTO, cn, comparaNatural, formatarData } from "@/lib/utils";
 import { opcoesTipoEquipamento, PREFIXO_TIPO_CUSTOM, type TipoEquipamentoCadastro } from "@/lib/cadastros/tipos-equipamento";
-import { Thermometer, ImageIcon, MapPin, Cog, History, CheckCircle2, ClipboardList, ChevronLeft, ExternalLink, Camera, Sparkles, ChevronDown, Circle } from "lucide-react";
+import { Thermometer, ImageIcon, MapPin, Cog, CheckCircle2, ChevronLeft, Camera, Sparkles, ChevronDown, Circle } from "lucide-react";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { toast } from "@/components/ui/avisos";
-import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { PLANILHA } from "@/lib/planilha";
 import { rotaInternaSegura } from "@/lib/permissoes";
 import { condensadorasParaLigar, ehUnidadeExterna } from "@/lib/equipamento-externa";
 
@@ -89,17 +87,6 @@ const FLUIDOS = ["R22", "R410A", "R32", "R407C", "R404A", "R134a", "R290", "Outr
 const TENSOES = ["110V", "127V", "220V", "380V", "440V"];
 const FASES = ["Monofásico", "Bifásico", "Trifásico"];
 
-const STATUS_OS: Record<string, { label: string; cor: string }> = {
-  ABERTA: { label: "Aberta", cor: "text-previsto-texto bg-previsto-claro" },
-  AGUARDANDO_ATENDIMENTO: { label: "Aguardando", cor: "text-previsto-texto bg-previsto-claro" },
-  AGENDADA: { label: "Agendada", cor: "text-acento-hover bg-acento-claro" },
-  EM_ANDAMENTO: { label: "Em andamento", cor: "text-atencao-texto bg-atencao-claro" },
-  PAUSADA: { label: "Pausada", cor: "text-atencao-texto bg-atencao-claro" },
-  AGUARDANDO_PECA: { label: "Aguardando peça", cor: "text-atencao-texto bg-atencao-claro" },
-  CONCLUIDA: { label: "Concluída", cor: "text-ok-texto bg-ok-claro" },
-  CANCELADA: { label: "Cancelada", cor: "text-atrasado-texto bg-atrasado-claro" },
-};
-
 function toDateInput(date: any): string {
   return date ? chaveDiaCivil(date) : "";
 }
@@ -121,7 +108,7 @@ function opcoesComValor(base: string[], valor?: string) {
 type UnidadeItem = { id: string; nome: string; cidade?: string | null; logradouro?: string | null; numero?: string | null; estado?: string | null; cep?: string | null; clienteId: string };
 
 /** EQP-01 (09/12): a aba QR Code saiu; ?aba=qrcode antigo vai para a ficha com o "QR Code" aberto (página de edição) */
-type Aba = "identificacao" | "localizacao" | "tecnicos" | "historico";
+type Aba = "identificacao" | "localizacao" | "tecnicos";
 
 interface EquipamentoFormProps {
   initialData?: any;
@@ -131,7 +118,7 @@ interface EquipamentoFormProps {
   voltar?: string | null;
 }
 
-const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos", "historico"];
+const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos"];
 
 export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar }: EquipamentoFormProps) {
   const router = useRouter();
@@ -143,7 +130,6 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
 
   const abaInicialValida =
     abaInicial && ABAS_VALIDAS.includes(abaInicial as Aba)
-    && (isEditing || abaInicial !== "historico")
       ? (abaInicial as Aba)
       : "identificacao";
   const [aba, setAba] = useState<Aba>(abaInicialValida);
@@ -301,11 +287,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
     if (erroGlobal && !isEditing) document.querySelector("[data-erro]")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [erroGlobal, isEditing]);
 
-  const ultimaManutencao = useMemo(() => {
-    const concluidas = (initialData?.ordensServico ?? []).filter((o: any) => o.status === "CONCLUIDA" && o.dataConclusao);
-    if (concluidas.length === 0) return null;
-    return concluidas.reduce((a: any, b: any) => (new Date(a.dataConclusao) > new Date(b.dataConclusao) ? a : b)).dataConclusao;
-  }, [initialData]);
+  // A conclusão mais recente entre as OS do equipamento (a página calcula; a lista de OS fica na ficha, aba Atendimento)
+  const ultimaManutencao: Date | string | null = initialData?.ultimaManutencao ?? null;
 
   const unidadeSel = unidades.find((u) => u.id === form.unidadeId);
 
@@ -398,11 +381,10 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
     { id: "identificacao", label: "Identificação", icone: ImageIcon },
     { id: "localizacao", label: "Localização", icone: MapPin },
     { id: "tecnicos", label: "Dados técnicos", icone: Cog },
-    { id: "historico", label: "Atendimentos", icone: History, oculta: !isEditing },
   ];
 
   // ── NOVO EQUIPAMENTO: página única, em blocos, com a IA em destaque ──
-  // (a edição continua em abas: Atendimentos só faz sentido depois de salvo)
+  // (a edição continua em abas; os atendimentos ficam na ficha, aba Atendimento)
   if (!isEditing) {
     const obrigatorios: [string, boolean][] = [
       ["Tipo", !!form.tipo], ["Marca", !!form.marca.trim()], ["Modelo", !!form.modelo.trim()],
@@ -803,77 +785,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
               </FormField>
             </div>
           )}
-
-          {/* ABA 4 — Histórico (EQP-01: a aba QR Code saiu; o QR fica no botão "QR Code" da ficha) */}
-          {aba === "historico" && isEditing && (
-            <div className="space-y-3">
-              <Link href={`/equipamentos/${initialData.id}?aba=atendimentos`} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700">
-                Ver linha do tempo completa na ficha <ExternalLink className="w-3.5 h-3.5" />
-              </Link>
-              {(initialData?.ordensServico ?? []).length === 0 ? (
-                <div className="text-center py-10 text-ink-muted">
-                  <ClipboardList className="w-10 h-10 mx-auto mb-2 text-ink-subtle" />
-                  <p>Nenhuma ordem de serviço registrada para este equipamento.</p>
-                </div>
-              ) : (
-                <HistoricoOs ordens={initialData.ordensServico as any[]} />
-              )}
-            </div>
-          )}
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Aba Histórico: as OS do equipamento no padrão de lista (tabela no desktop, cartões no celular). */
-function HistoricoOs({ ordens }: { ordens: any[] }) {
-  const linhas = ordens.map((o) => {
-    const st = STATUS_OS[o.status] ?? { label: o.status, cor: "text-ink-muted bg-surface-linha" };
-    return {
-      id: o.id as string, numero: o.numero as string, data: dataBR(o.dataConclusao ?? o.criadoEm),
-      tipo: (o.atividades?.[0]?.tipoOs?.nome as string | undefined) ?? "", tecnico: (o.atividades?.[0]?.tecnico?.nome as string | undefined) ?? "",
-      selo: (
-        <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap", st.cor)}>
-          {o.status === "CONCLUIDA" && <CheckCircle2 className="w-3 h-3" aria-hidden />}{st.label}
-        </span>
-      ),
-    };
-  });
-  const numero = (l: (typeof linhas)[number]) => <Link href={`/ordens/${l.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{l.numero}</Link>;
-  return (
-    <div className="rounded-lg border border-surface-border overflow-hidden" data-historico-os>
-      <ul className="sm:hidden divide-y divide-surface-border" data-cartoes>
-        {linhas.map((l) => (
-          <li key={l.id} data-cartao={l.id} className="px-3 py-2.5 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p>{numero(l)} <span className="text-xs text-ink-muted">{l.data}</span></p>
-              <p className="text-sm text-ink truncate">{[l.tipo, l.tecnico].filter(Boolean).join(" · ") || "Sem tipo informado"}</p>
-            </div>
-            {l.selo}
-          </li>
-        ))}
-      </ul>
-      <TabelaPro
-        tela="equipamento-historico" quebra="sm"
-        barra={<span>{linhas.length === 1 ? "1 ordem de serviço" : `${linhas.length} ordens de serviço`}</span>}
-        colunas={[
-          { id: "numero", titulo: "OS", largura: 120, obrigatoria: true },
-          { id: "data", titulo: "Data", largura: 100 },
-          { id: "tipo", titulo: "Tipo", classe: "truncate", minimo: 140 },
-          { id: "tecnico", titulo: "Técnico", largura: 200, classe: "truncate" },
-          { id: "status", titulo: "Status", largura: 140 },
-        ]}
-        linhas={linhas.map((l) => ({
-          id: l.id, titulos: { tipo: l.tipo || undefined, tecnico: l.tecnico || undefined },
-          celulas: {
-            numero: numero(l), data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{l.data}</span>,
-            tipo: l.tipo ? <span className="text-ink">{l.tipo}</span> : <span className="text-ink-subtle">—</span>,
-            tecnico: l.tecnico ? <span className={PLANILHA.apagado}>{l.tecnico}</span> : <span className="text-ink-subtle">—</span>,
-            status: l.selo,
-          },
-        }))}
-      />
     </div>
   );
 }

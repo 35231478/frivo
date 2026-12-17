@@ -1,4 +1,4 @@
-import { ClipboardCheck, ClipboardX, FileWarning, FileX, Wrench } from "lucide-react";
+import { ClipboardCheck, FileWarning, FileX, Wrench } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 
 /** Selo de status do veículo (mesmo visual do StatusSelo de equipamentos, + "Em manutenção"). */
@@ -41,9 +41,6 @@ export function RevisaoSelo({ rev }: { rev: { situacao: "vencida" | "proxima"; d
 
 /** Checklist de hoje: só aparece quando a empresa usa checklist (há modelo ativo). */
 export function ChecklistSelo({ status }: { status: string }) {
-  if (status === "nao") {
-    return <span data-aviso="checklist" className={cn(base, "text-ink-muted bg-surface-linha")}><ClipboardX className="w-3 h-3" /> Sem checklist hoje</span>;
-  }
   if (status === "COM_ALERTAS") {
     return <span data-aviso="checklist" className={cn(base, "text-atencao-texto bg-atencao-claro")}><ClipboardCheck className="w-3 h-3" /> Checklist com alerta</span>;
   }

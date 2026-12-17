@@ -222,7 +222,7 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
     { value: "vigente", label: "Em garantia" }, { value: "vencendo", label: `Vencendo (≤${f.avisoGarantiaDias ?? DIAS_AVISO_GARANTIA}d)` },
     { value: "vencida", label: "Vencida" }, { value: "sem", label: "Sem garantia" },
   ];
-  const cadastro = [{ value: "semExterna", label: "Sem unidade externa" }, { value: "etiqueta", label: "Dados da etiqueta a confirmar" }];
+  const cadastro = [{ value: "semExterna", label: "Sem unidade externa" }, { value: "etiqueta", label: "Falta nº de série, marca ou modelo" }];
   const valorCadastro = f.semExterna ? "semExterna" : f.etiquetaAConfirmar ? "etiqueta" : "";
   const rotuloDe = (ops: OpcaoBusca[], v: string) => ops.find((o) => o.value === v)?.label ?? v;
   const largo = "w-full max-w-none";

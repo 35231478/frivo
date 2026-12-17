@@ -147,7 +147,7 @@ export function ChecklistDiario({ colaboradores }: { colaboradores: { id: string
           />
         </div>
       )}
-      <PainelDoChecklist aberto={aberto} colaboradores={colaboradores} podeEditar={false} onFechar={() => setAberto(null)} onEditar={() => {}} onSalvo={() => {}} />
+      <PainelDoChecklist aberto={aberto} colaboradores={colaboradores} podeEditar={false} onFechar={() => setAberto(null)} />
     </div>
   );
 }
