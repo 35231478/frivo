@@ -21,6 +21,10 @@ const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-29_iss_municipios.sql");
 const SCHEMA = `teste_sql_iss_mun_${process.pid}`;
 const PRISMA = `teste_sql_iss_mun_prisma_${process.pid}`;
 const T = "iss_municipios";
+// Os arquivos de depois que mexem nesta tabela (colunas novas): o retrato final é o que o Prisma espera
+const POSTERIORES = ["prisma/sql/2027-06-11_iss_devido_no_local.sql"].map((f) => path.join(RAIZ, f));
+const alteracoesDaTabela = (arquivo: string) =>
+  fs.readFileSync(arquivo, "utf8").split("\n").filter((l) => l.startsWith(`ALTER TABLE "${T}"`));
 
 function psql(args: string[], schema = SCHEMA) {
   return execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-At", ...args], {
@@ -100,6 +104,7 @@ describe.skipIf(!URL)("SQL de produção: ISS por município (PostgreSQL real)",
 
   it("dá EXATAMENTE o que o Prisma espera (comparado com `prisma db push`)", () => {
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
+    for (const f of POSTERIORES) for (const q of alteracoesDaTabela(f)) sql(q);
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
     expect(colunas(SCHEMA, T)).toBe(colunas(PRISMA, T));
     expect(indices(SCHEMA, T)).toBe(indices(PRISMA, T));
