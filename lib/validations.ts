@@ -569,7 +569,7 @@ export const checklistTemplateEditarSchema = checklistTemplateSchema.partial();
 
 export const checklistPreenchidoSchema = z.object({
   veiculoId: z.string().min(1, "Veículo é obrigatório"),
-  templateId: z.string().min(1, "Template é obrigatório"),
+  templateId: z.string().min(1, "Modelo de checklist é obrigatório"),
   observacaoGeral: z.string().optional(),
   itens: z.array(z.object({
     itemTemplateId: z.string().min(1),

@@ -275,6 +275,14 @@ describe("checklist de veículo com histórico: editar sem apagar", () => {
     expect([inativo.status, inativo.json.erro]).toEqual([400, "Veículo inativo não recebe checklist. Reative o veículo antes."]);
   });
 
+  it("17/12 (FR 2): modelo inativo também é recusado, e nada é gravado", async () => {
+    const antes = db.t.checklistPreenchido.length;
+    db.t.checklistTemplate.find((t) => t.id === "ckA")!.ativo = false;
+    const r = await chamar(checklists, "POST", {}, { veiculoId: "v1", templateId: "ckA", itens: [{ itemTemplateId: "iA", valor: "OK" }] });
+    expect([r.status, r.json.erro]).toEqual([400, "Modelo de checklist inativo. Escolha um modelo ativo ou reative este em Frota › Checklists."]);
+    expect(db.t.checklistPreenchido.length).toBe(antes);
+  });
+
   it("preenchimento novo só vê/aceita itens ativos", async () => {
     await chamar(modelo, "PUT", { id: "ckA" }, editarSemFarois);
     const lista = await chamar(modelos, "GET", {});
