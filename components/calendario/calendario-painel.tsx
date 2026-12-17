@@ -264,7 +264,7 @@ function SelectTecnico({
 }
 
 /**
- * "Localização / unidade": SELETOR das unidades cadastradas (model Unidade), não mais texto solto.
+ * "Local": SELETOR dos locais cadastrados (model Unidade), não mais texto solto.
  *
  * Antes era um campo de digitar que casava por trecho do nome — quem não lembrasse a grafia exata
  * não achava nada, e não havia como saber o que existe. Agora:
@@ -291,7 +291,7 @@ function CampoUnidade({
   if (clienteId && lista.length === 0) {
     return (
       <p className="md:flex-1 md:min-w-[128px] text-xs text-ink-muted self-center" data-unidade-sem-cadastro>
-        {nomeDoCliente(clienteId) || "Este cliente"} não tem unidade cadastrada.
+        {nomeDoCliente(clienteId) || "Este cliente"} não tem local cadastrado.
       </p>
     );
   }
@@ -299,11 +299,11 @@ function CampoUnidade({
   return (
     <BuscaSelect
       className="md:flex-1 md:min-w-[128px]"
-      rotulo="Localização ou unidade"
+      rotulo="Local"
       value={value}
       onChange={onChange}
       options={lista}
-      placeholder="Localização / unidade"
+      placeholder="Todos os locais"
       atributos={{ "data-filtro-unidade": true }}
     />
   );
