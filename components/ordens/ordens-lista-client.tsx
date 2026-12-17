@@ -93,9 +93,6 @@ function MarcadoresDaOs({ marcadores }: { marcadores: { nome: string; cor: strin
   );
 }
 
-/** O aviso do alto da gaveta Filtros: o que a lista mostra sem filtro nenhum */
-const AVISO_FILTROS = "A lista mostra as OS do período escolhido no alto da tela (pela data agendada ou de execução e pela data prevista). As canceladas ficam fora até o filtro Status pedir.";
-
 /** O selo da obra ao lado do número da OS (o título no ⓘ do navegador) */
 const SeloObra = ({ obra }: { obra: { numero: string; titulo: string } }) => (
   <span className="ml-2 inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted whitespace-nowrap" title={`${obra.numero} ${obra.titulo}`} data-selo-obra={obra.numero}>{obra.numero}</span>
@@ -130,8 +127,9 @@ const PARAMS_FILTROS_OS = ["status", "prioridade", "prazo", "atendimento", "orig
 /** Os filtros rápidos que recortam a lista (o "Sem agendamento" troca o período e tem o seu próprio vazio) */
 const PARAMS_RAPIDOS_OS = ["pedido", "material", "conferencia", "faturar", "orcamento"];
 
-/** Princípio 7: o que a lista mostra fica no ⓘ do título, não num parágrafo acima da tabela. */
-const AJUDA = "As OS do período, pela data agendada ou de execução das atividades e pela data prevista. OS sem data ficam em Sem agendamento. Status é o estágio da OS e avisa quando vence hoje ou atrasou. Canceladas ficam fora até o filtro de status pedir.";
+/** Princípio 7: o que a lista mostra fica no ⓘ do título, não num parágrafo acima da tabela. É o único lugar
+ * com essa explicação (17/12, OP M8: a gaveta Filtros e o ⓘ do período a repetiam). */
+const AJUDA = "As OS do período, pela data agendada ou de execução das atividades e pela data prevista (não pela abertura). OS sem data ficam em Sem agendamento. Status é o estágio da OS e avisa quando vence hoje ou atrasou. Canceladas ficam fora até o filtro de status pedir.";
 
 
 /** A situação do prazo que merece destaque na lista: só o que pede ação (o resto não ganha selo) */
@@ -404,7 +402,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
     <div className="flex items-center gap-3 min-w-0 flex-wrap py-0.5">
       {!semAgenda && (
         <BarraPeriodo periodo={periodo} navegar={(m) => setParams(m)} permitirTodos className="[&>[data-periodo-rotulo-tela]]:sr-only"
-          dica="Pela data agendada ou de execução das atividades e pela data prevista da OS (não pela abertura). Atalhos: ← → mudam o período, T volta para hoje." />
+          dica="Atalhos: ← → mudam o período, T volta para hoje." />
       )}
       <ContadoresLista contadores={contadores} />
     </div>
@@ -424,7 +422,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
           />
         }
-        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} aviso={AVISO_FILTROS} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} rotulo="Filtros" />}
+        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} rotulo="Filtros" />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os": "" }} /> : null}
       />

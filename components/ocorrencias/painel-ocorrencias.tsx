@@ -510,7 +510,7 @@ function ModalRegistrar({ tipos, aoFechar, aoMudar }: { tipos: TipoOcorrencia[];
         <FormField label="Cliente" required error={erros.clienteId}>
           <ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} error={!!erros.clienteId} />
         </FormField>
-        <FormField label="Equipamento" dica="Opcional.">
+        <FormField label="Equipamento">
           <Select aria-label="Equipamento" value={equipamentoId} onChange={(e) => setEquipamentoId(e.target.value)} disabled={!clienteId}>
             <option value="">Sem equipamento</option>
             {equipamentos.map((e) => <option key={e.id} value={e.id}>{rotuloEq(e)}</option>)}

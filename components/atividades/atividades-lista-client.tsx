@@ -27,7 +27,7 @@ import {
 /** O endereço da lista (debaixo do painel da OS o endereço é o da OS: a lista navega sempre para cá) */
 const ROTA_ATIVIDADES = "/atividades";
 
-const AJUDA = "Uma linha por atividade das OS, a mais nova (pelo agendamento) em cima. Clicar na linha só marca; o lápis (Editar) abre a OS por cima da lista e o X volta para cá como estava.";
+const AJUDA = "Uma linha por atividade das OS, a mais nova (pelo agendamento) em cima. Clicar na linha (ou no lápis) abre a OS por cima da lista; o X volta para cá como estava.";
 
 const TOM_SITUACAO: Record<string, "previsto" | "atencao" | "ok" | "atrasado"> = {
   AGENDADA: "previsto", EM_ANDAMENTO: "atencao", CONCLUIDA: "ok", CANCELADA: "atrasado",
@@ -91,8 +91,6 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   const { pode } = usePermissoes();
   const get = (k: string) => sp.get(k) ?? "";
   const [pendente, startTransition] = useTransition();
-  // Clicar na linha só MARCA (como no Field): a marca fica na linha até outro clique
-  const [marcada, setMarcada] = useState<string | null>(null);
   const [otimizador, setOtimizador] = useState(false);
 
   function setParams(updates: Record<string, string | null>, manterPagina = false) {
@@ -152,8 +150,10 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
     { id: "otimizador", rotulo: "Otimizador de rotas", icone: Route, onClick: () => setOtimizador(true), dados: { "data-otimizador": "" } },
   ];
 
+  const hrefOs = (a: LinhaAtividade) => `/ordens/${a.osId}`;
   const editar = (a: LinhaAtividade, classe?: string) => (
-    <Link href={`/ordens/${a.osId}`} prefetch={false} aria-label={`Editar a OS ${a.identificador}`} title="Editar (abre a OS por cima da lista)" data-editar-atividade={a.id}
+    <Link href={hrefOs(a)} prefetch={false} aria-label={`Editar a OS ${a.identificador}`} title="Editar (abre a OS por cima da lista)" data-editar-atividade={a.id}
+      onClick={(e) => e.stopPropagation()}
       className={cn("inline-flex items-center justify-center w-8 h-8 rounded-md border border-primary-200 text-primary-700 hover:bg-primary-50", classe)}>
       <Pencil className="w-3.5 h-3.5" aria-hidden />
     </Link>
@@ -195,10 +195,10 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
               cartoes={
                 <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3" data-cartoes>
                   {atividades.map((a) => (
-                    <div key={a.id} role="button" tabIndex={0} onClick={() => setMarcada(marcada === a.id ? null : a.id)}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setMarcada(marcada === a.id ? null : a.id); } }}
-                      aria-pressed={marcada === a.id} data-cartao-atividade={a.id}
-                      className={cn("relative bg-white border rounded-card p-4 shadow-card", marcada === a.id ? "border-acento bg-primary-50" : "border-surface-border")}>
+                    <div key={a.id} role="link" tabIndex={0} onClick={() => router.push(hrefOs(a))}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); router.push(hrefOs(a)); } }}
+                      aria-label={`Abrir a OS ${a.identificador}`} data-cartao-atividade={a.id}
+                      className="relative bg-white border border-surface-border rounded-card p-4 shadow-card cursor-pointer hover:border-acento">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="font-display font-semibold tabular-nums text-acento">{a.identificador}</p>
@@ -227,9 +227,8 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
               ]}
               linhas={atividades.map((a) => ({
                 id: a.id,
-                aoAbrir: () => setMarcada(marcada === a.id ? null : a.id),
-                classe: marcada === a.id ? PLANILHA.linhaSelecionada : undefined,
-                atributos: { "data-marcada": marcada === a.id ? "" : undefined, "aria-current": marcada === a.id ? "true" : undefined },
+                // A linha abre a OS (por cima da lista, como o lápis); Ctrl ou o meio do mouse abrem em outra aba
+                href: hrefOs(a),
                 titulos: { cliente: a.cliente, localizacao: a.localizacao ?? undefined, atividade: a.titulo, tipo: a.tipo ?? undefined, endereco: a.endereco ?? undefined },
                 celulas: {
                   identificador: <span className={cn(PLANILHA.codigo, "text-acento")}>{a.identificador}</span>,

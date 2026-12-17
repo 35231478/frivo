@@ -110,3 +110,19 @@ describe("o alto da lista de Atividades", () => {
     expect($("[data-barra-lista] [data-ver-hoje]")).not.toBeNull();
   });
 });
+
+describe("17/12 (OP M4): clicar na linha ou no cartão abre a OS", () => {
+  it("a linha leva à OS da atividade (a mesma do lápis); o cartão do celular também", async () => {
+    await montar();
+    nav.push.mockClear();
+    const linha = $('[data-tabela-pro] tr[data-linha="a1"]');
+    expect(linha?.getAttribute("data-abrir")).toBe("/ordens/os1");
+    await clicar(linha?.querySelector('[data-celula="cliente"]'));
+    expect(nav.push.mock.calls.map((c) => c[0])).toEqual(["/ordens/os1"]);
+    expect($('[data-editar-atividade="a1"]')?.getAttribute("href")).toBe("/ordens/os1");
+    nav.push.mockClear();
+    await clicar($('[data-cartao-atividade="a1"]'));
+    expect(nav.push.mock.calls.map((c) => c[0])).toEqual(["/ordens/os1"]);
+    expect($("[data-marcada]")).toBeNull();
+  });
+});

@@ -21,10 +21,23 @@ const RAIZ = path.resolve(__dirname, "../..");
 vi.setConfig({ testTimeout: 60_000 });
 
 describe("a edição do equipamento usa o critério da ficha", () => {
-  it("a página de edição busca as OS com whereOsDoEquipamento e o escopo de quem vê", () => {
+  it("a página de edição busca a última manutenção com whereOsDoEquipamento e o escopo de quem vê (a lista de OS saiu da edição no 17/12, EQ M6)", () => {
     const fonte = fs.readFileSync(path.join(RAIZ, "app/(dashboard)/equipamentos/[id]/editar/page.tsx"), "utf8");
     expect(fonte).toContain("whereOsDoEquipamento(empresaId, id, filtroOrdens(session!.user))");
     expect(fonte).not.toMatch(/ordensServico:\s*\{\s*orderBy/);
+    // EQ M6: uma consulta só (a última OS concluída), não as 30 últimas OS
+    expect(fonte).toContain('orderBy: { dataConclusao: "desc" }');
+    expect(fonte).not.toContain("take: 30");
+    expect(fonte).toContain("ultimaManutencao: ultima?.dataConclusao ?? null");
+  });
+
+  it("EQ M6 (17/12): a edição não repete a aba Atendimentos da ficha; a Última manutenção continua", () => {
+    const form = fs.readFileSync(path.join(RAIZ, "components/forms/equipamento-form.tsx"), "utf8");
+    expect(form).not.toMatch(/id: "historico"/);
+    expect(form).not.toContain("HistoricoOs");
+    expect(form).not.toContain("Nenhuma ordem de serviço registrada");
+    expect(form).toContain('label="Última manutenção"');
+    expect(form).toContain("initialData?.ultimaManutencao");
   });
 });
 

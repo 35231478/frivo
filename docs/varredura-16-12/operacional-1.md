@@ -22,41 +22,41 @@ Severidade: **alta** = quebrado para o usuário; **média** = confuso, redundant
 |---|---|---|
 | OP A1 | Sino "Etapas vencendo hoje" abre a lista errada | Corrigido: #873 |
 | OP M1 | Trilha de Cumprimento de prazos | Corrigido: #873 |
-| OP M2 | "Conferir materiais" e o filtro "OS a conferir" | Pendente (decisão: qual das duas portas fica) |
-| OP M3 | "Exportar em PDF" e "Mais opções › Imprimir" abrem o mesmo relatório | Pendente |
-| OP M4 | Lápis da lista só abre a OS; clique na linha de Atividades não abre | Pendente |
-| OP M5 | Pendência técnica: Dispensar só em lote; não se edita | Dispensar na gaveta: #881. Editar: pendente (decisão) |
+| OP M2 | "Conferir materiais" e o filtro "OS a conferir" | Decisão do Edione (qual das duas portas fica) |
+| OP M3 | "Exportar em PDF" e "Mais opções › Imprimir" abrem o mesmo relatório | Decisão do Edione |
+| OP M4 | Lápis da lista só abre a OS; clique na linha de Atividades não abre | Linha e cartão de Atividades abrem a OS: #973. O lápis da lista de OS: decisão (ver "Pontos para levar ao Edione") |
+| OP M5 | Pendência técnica: Dispensar só em lote; não se edita | Dispensar na gaveta: #881. Editar: decisão do Edione |
 | OP M6 | Mapa: "Nova atividade" e texto do link de configuração | Texto: #877. "Nova atividade" fica: pedido do Edione na tarefa do Mapa (#857) |
 | OP M7 | OS "inativada" no lugar de "cancelada" | Corrigido nas mensagens: #885. O texto gravado no histórico fica (o portal o reconhece) |
-| OP M8 | A mesma explicação três vezes na lista de OS | Pendente |
-| OP M9 | Técnico ou Colaborador conforme a tela | Pendente (vocabulário) |
+| OP M8 | A mesma explicação três vezes na lista de OS | Corrigido: #973 (fica no ⓘ da tela) |
+| OP M9 | Técnico ou Colaborador conforme a tela | Sem mudança: `docs/vocabulario.md` não define o nome de quem executa (ver "Pontos para levar ao Edione") |
 | OP M10 | "Calendário" no lugar de "Agenda" | Corrigido: #885 |
-| OP M11 | "Unidade" ou "local de atendimento" no lugar de "Local" | Pendente (vocabulário) |
-| OP M12 | Duas telas de Nova OS | Pendente (decisão) |
-| OP M13 | "Comentários" na OS, "Conversas" no menu | Pendente (vocabulário) |
+| OP M11 | "Unidade" ou "local de atendimento" no lugar de "Local" | Corrigido: #978 |
+| OP M12 | Duas telas de Nova OS | Decisão do Edione |
+| OP M13 | "Comentários" na OS, "Conversas" no menu | Sem mudança: a regra não define (ver "Pontos para levar ao Edione") |
 | OP M14 | Obra: Cancelar e Inativar; selo no masculino | Selo: #879. Cancelar e Inativar ficam: não são a mesma coisa (explicado no #879) |
 | OP B8 | "Filtrar" no Mapa | Corrigido: #885 |
-| OP B1 a B7, B9 | Código morto, rotas sem tela, dicas | B1, B3, B4 e B9: #898. B2, B5, B6, B7: pendente |
+| OP B1 a B7, B9 | Código morto, rotas sem tela, dicas | B1, B3, B4 e B9: #898. B2, B6, B7 e a rota `respostas` (B5): #974. As outras três rotas do B5 ficam: testes de integração as chamam |
 | EQ A1 | Cadastro por foto promete QR com o módulo desligado | Corrigido: #874 |
 | EQ M1 | "Vincular QR existente" vazio para quem só cria | Corrigido: #890 |
 | EQ M2 | Duas portas para vincular etiqueta, regras diferentes | Corrigido o que divergia (cancelada e corrida): #874 |
 | EQ M3 | Imprimir etiqueta pela ficha: o voltar leva a QR Codes | Corrigido: #890 |
 | EQ M4 | Mensagem cita botão que não existe | Corrigido: #874 |
 | EQ M5 | "Cadastrar condensadora" sem a volta e sem conferir permissão | Corrigido: #889 |
-| EQ M6 | Aba "Atendimentos" repetida na edição | Pendente |
-| EQ M7 | Filtro da lista repete "Conferir cadastro" | Pendente |
+| EQ M6 | Aba "Atendimentos" repetida na edição | Corrigido: #975 |
+| EQ M7 | Filtro da lista repete "Conferir cadastro" | Corrigido: #975 (o filtro virou "Falta nº de série, marca ou modelo") |
 | EQ M8 | ART encerrada trava | Corrigido: #882 |
-| EQ M9 | "Etiqueta" para dois conceitos; "QR Code" e "etiqueta" | Selo e filtro da etiqueta: #879. O resto: pendente (vocabulário) |
-| EQ M10 a M12 | Nomes do local, apelido, nº de série, nome do PMOC | Pendente (vocabulário) |
+| EQ M9 | "Etiqueta" para dois conceitos; "QR Code" e "etiqueta" | Selo e filtro da etiqueta: #879. Grafia "QR Code" na ficha: #978. Placa do fabricante: a regra não define (ver "Pontos para levar ao Edione") |
+| EQ M10 a M12 | Nomes do local, apelido, nº de série, nome do PMOC | M10 (Local): #978. M11 e M12: a regra não define (ver "Pontos para levar ao Edione") |
 | EQ M13 | "Arts" na trilha | Corrigido: #873 |
 | FR 1 | Documento do veículo não abre | Corrigido: #872 |
-| FR 2 | Checklist do escritório confia no alerta da tela | Corrigido: #875 (também recusa veículo inativo) |
+| FR 2 | Checklist do escritório confia no alerta da tela | Corrigido: #875 (também recusa veículo inativo). Modelo inativo: #976. O caminho do app: ver "Rodada de 17/12 (correções)" |
 | FR 3 | Lista de checklists corta em 200 sem paginar | Corrigido: #892 |
-| FR 4 | "Frequência" do modelo sem efeito | Pendente (decisão: tirar o campo ou usar) |
-| FR 5 | Textos do checklist apontam para lugares errados | Textos "Configurações › Checklists de veículo": #877. O resto: pendente |
-| FR 6 | App do técnico só preenche pelo checklist obrigatório | Pendente (decisão) |
+| FR 4 | "Frequência" do modelo sem efeito | Decisão do Edione (tirar o campo ou usar) |
+| FR 5 | Textos do checklist apontam para lugares errados | Textos "Configurações › Checklists de veículo": #877. O resto: #976 |
+| FR 6 | App do técnico só preenche pelo checklist obrigatório | Decisão do Edione |
 | FR 7 | Permissão "Veículos › Checklist" sozinha não abre a tela | Corrigido: #893 |
-| FR 8 a 16 | Rota sem tela, trilhas, termos, textos repetidos, código morto | FR 14 (sino): #873. Trilhas FR 9 e FR 10: #894. O resto: pendente |
+| FR 8 a 16 | Rota sem tela, trilhas, termos, textos repetidos, código morto | FR 14 (sino): #873. Trilhas FR 9 e FR 10: #894. FR 11 e FR 12: #976. FR 8, FR 13, FR 16 e o CRLV do FR 11: #977. FR 15 e o resto que fica: ver "Rodada de 17/12 (correções)" |
 
 Outros textos com caminho de menu velho, achados no caminho (Usuários, ficha do colaborador, app do técnico): #877.
 
@@ -641,6 +641,22 @@ Aqui está a situação de cada anotação da minha parte: itens 1 e 2 de "Hoje"
    É a regra escrita em `docs/modulos-da-empresa.md` e `docs/anotacoes-02-12-qrcodes.md`: com o módulo desligado, nenhum dos três gera QR. O formulário de equipamento só gera o QR quando pedido. O QR gerado fica ligado ao equipamento sem etiqueta impressa, e o cadastro não guarda se a etiqueta foi impressa. Por isso o equipamento sai da lista "Sem QR" sem ter etiqueta de verdade. Decidir se os três casos continuam ou se passam a só oferecer o QR.
 3. **Foto da equipe**, para a lista de OS e o relatório: feita no #959, com uma coluna nova (SQL no PR).
 4. **Agenda:** o #954 faz a grade ocupar a altura da tela sem mudar o cartão. O cartão maior na semana, proposto em 16/12, deixou de ser necessário, a menos que o Edione ainda o queira.
+5. **Rodada de 17/12: o que precisa de decisão.** São itens que mudam o que o usuário vê ou a regra, então ficaram sem mudança:
+   - **OP M2:** "Conferir materiais" (menu) e o filtro "OS a conferir" (lista de OS) são a mesma fila. Qual porta fica?
+   - **OP M3:** na OS, "Exportar em PDF" e "Mais opções › Imprimir" abrem o mesmo relatório interno; "Abrir relatório" é a versão do cliente, sem dizer. Fica um só? Renomear o do cliente?
+   - **OP M4 (lápis):** na lista de OS, o lápis "Editar" abre a OS, igual ao clique na linha. Vira "Abrir" ou passa a abrir a gaveta Editar OS? (A linha das Atividades já abre a OS: #973.)
+   - **OP M5 (editar):** a pendência técnica não se edita depois de registrada. Entra um "Editar" (descrição e equipamento) na gaveta?
+   - **OP M9:** o nome de quem executa nos filtros da Agenda, da Linha do tempo e do Mapa ("Técnico") e na Nova OS / Atividades ("Colaborador"). A regra só diz que "Técnico" fica como função. Qual nome entra em `docs/vocabulario.md`? No mesmo item: o filtro "Técnico responsável" da lista de OS filtra o responsável do escritório (a coluna se chama "Responsável").
+   - **OP M12:** duas telas de Nova OS. O modal da Agenda não tem Local, Contrato, Prazo nem Equipamentos, e os rótulos diferem. Alinhar o modal ou fazer o "+ no dia" abrir `/ordens/nova?agendarPara=`, como a Linha do tempo e o Mapa?
+   - **OP M13:** a aba da OS se chama "Comentários" (e "Com o técnico"), o menu chama de "Conversas". Qual nome?
+   - **EQ M9 (resto):** "etiqueta" também é a placa do fabricante ("Por foto da etiqueta", "Lido da etiqueta"). A regra reserva Etiqueta para o adesivo do QR. Que nome a placa do fabricante recebe?
+   - **EQ M11:** "Apelido" no cadastro e "Nome do equipamento" na edição; "Nº de série" × "Número de série". Qual dos dois?
+   - **EQ M12:** "Novo PMOC" na lista × "Novo plano de manutenção" no contrato, que abrem a mesma tela. Qual nome?
+   - **FR 4:** o campo "Frequência" do modelo de checklist não tem efeito. Tirar ou usar?
+   - **FR 6:** com o checklist obrigatório desligado, o colaborador não tem por onde preencher pelo app. Pôr um atalho no app?
+   - **FR 11:** "Quem dirige" no responsável do veículo contradiz a dica do campo (o responsável não é quem dirige no dia; esse é o veículo padrão).
+   - **FR 15:** tirar o "Inativo" do seletor de status do veículo, deixando só o botão Inativar? É o mesmo padrão do colaborador e da equipe; se sair, sai dos três.
+   - **FR 5 (título):** "Checklist de veículo" (preencher, preenchidos, diário) × "Checklists de veículo" (modelos, em Configurações). Renomear um deles?
 
 ### Proposta: seguro do veículo (só desenho, não construído)
 
@@ -720,27 +736,40 @@ Conferi de novo cada anotação aberta do Edione (Hoje e Operacional 1) na maste
 
 **PRs desta rodada:** #954 (espaço da Agenda), #959 (foto da equipe, com SQL), #964 (nenhuma OS sem horário), #966 (lista do WhatsApp como a das Conversas) e #967 (pedir fotos do veículo junto do CRLV). Nenhum deles mexe em `components/layout/header.tsx` ou em `components/layout/sidebar.tsx`.
 
+## Rodada de 17/12 (correções)
+
+Só o que é correção e não muda regra. O que é decisão foi para "Pontos para levar ao Edione". São PRs pequenos, todos saindo da master, com prints em 1366 e 1920 (`docs/varredura-16-12/prints/`) e sem SQL.
+
+| PR | O que corrige |
+|---|---|
+| #972 | **Sino.** Só aparecem os itens com algo a fazer, na mesma ordem. Com tudo zero, mostra "Nada pendente". Só a parte do sino em `components/layout/header.tsx`. |
+| #973 | **OP M4 e OP M8.** A linha e o cartão de Atividades abrem a OS. A explicação da lista de OS fica só no ⓘ. |
+| #974 | **OP B2, B5, B6 e B7.** <ul><li>Apagados `cabecalho-os.tsx` (os testes passaram para `cabecalho-ficha`) e a rota `ordens/[id]/atividades/[atividadeId]/respostas`, que só um teste com mocks chamava.</li><li>Saem o link "← Início" das Pendências técnicas e a dica "Opcional.".</li></ul> |
+| #975 | **EQ M6 e EQ M7.** <ul><li>A edição do equipamento perde a aba Atendimentos repetida. A "Última manutenção" vem de uma consulta só.</li><li>O filtro da lista virou "Falta nº de série, marca ou modelo" e confere só esses três campos.</li></ul> |
+| #976 | **Checklist do veículo (FR 2, 5, 11 e 12).** <ul><li>O POST do escritório recusa modelo inativo.</li><li>O caminho errado "Veículos › Checklist › Diário" saiu, e a tela de modelos ganhou o link para "Checklist de veículo".</li><li>Checklist preenchido: Inativar / Inativado em; "Modelo de checklist é obrigatório".</li><li>A explicação responsável × veículo padrão fica uma vez só; sai o selo "Recomendado" do CRLV.</li></ul> |
+| #977 | **Frota (FR 8, 11, 13 e 16).** <ul><li>A dica do seguro usa os dias de aviso da empresa.</li><li>O CRLV no cadastro novo não fala mais em "aba Documentos".</li><li>Com a Frota desligada, modelo e configuração do checklist dão 403 na API.</li><li>Saiu o código morto: aba "só na edição", selo "Sem checklist hoje", contagem de checklist PENDENTE, apelido de constante, imports e callback vazio.</li></ul> |
+| #978 | **Vocabulário (OP M11, EQ M10 e parte do EQ M9).** "Local" no lugar de Unidade / local de atendimento na OS, na Agenda, em Equipamentos, no PMOC e na impressão de etiquetas. Grafia "QR Code" na ficha. |
+
+**O que ficou como está, e por quê:**
+- **Rotas que testes de integração chamam:**
+  - do B5: `ocorrencias/reclamacao-tecnico` (`a34-ocorrencias-pg`), `ordens/[id]/comentarios` (`app-campo-leva2-pg`) e `projetos/[id]/recebimento` (`projetos-pg`);
+  - da Frota: `/api/configuracoes/veiculos` (`veiculo-despesas-vencimento-pg`), `GET /api/veiculos/[id]` (`leva0-cadastros`, multiempresa), `GET /api/checklist-templates/[id]` (`leva1-historico`) e `GET /api/checklist-diario/config` (`checklist-diario-pg`).
+- **Checklist pelo app** (`lib/checklist-diario/servidor.ts`). O alerta já é recalculado no servidor. Não confere item obrigatório nem veículo ou modelo inativo, porque o app grava também o que foi feito sem sinal. Recusar ali descartaria o checklist do colaborador, que já saiu do aparelho. Se for para conferir, o caminho seria gravar e marcar "com pendência", e isso é regra nova.
+- **FR 15**, o "Inativo" no seletor de status do veículo. Faz o mesmo que o botão Inativar, com impacto e motivo. É o mesmo padrão do colaborador e da equipe (`mostrarOpcaoInativo`), com teste próprio. Tirar só do veículo deixaria as três telas diferentes. Vai como decisão.
+- **FR 16:**
+  - o campo `anexoUrl` da manutenção: tirar a coluna não seria SQL aditivo;
+  - os três jeitos de listar o tipo de veículo (importação com sinônimos, leitura do CRLV, tela): têm formatos diferentes, e juntar é refatoração.
+- **FR 11:**
+  - "Frota › gerenciar" × "Veículos › gerenciar": "Veículos › excluir" é o nome da ação no perfil, não muda;
+  - "Quem dirige" × responsável: decisão.
+- **FR 5:** o título "Checklist de veículo" (preencher, preenchidos e diário) × "Checklists de veículo" (modelos, em Configurações). Renomear é decisão.
+
+**Observado no caminho:** na OS, o card "Dados do cliente" mostra "CPF/CNPJ 0" quando o cliente não tem documento. É o mesmo sintoma do PDF corrigido no #959, agora na tela. Fica para a sessão da OS.
+
 ## O que falta
 
-Pela ordem sugerida (um PR por tema, saindo da master):
-
-1. Vocabulário, seguindo `docs/vocabulario.md` (OS cancelada, Agenda e Filtros já no #885): Local
-   (OP M11, EQ M10), Colaborador (OP M9), Conversa da OS (OP M13), etiqueta do fabricante e etiqueta QR (EQ M9),
-   termos da Frota (FR 11, entre eles "Excluir" × "Inativar" no checklist preenchido).
-2. Textos repetidos (OP M8, FR 12), dicas que só repetem o óbvio (OP B7) e o link "Início" das Pendências técnicas (OP B6).
-3. Código morto que falta:
-   - `components/os/central/cabecalho-os.tsx` (OP B2): trocado por `components/os/ficha/cabecalho-ficha.tsx`, mas
-     `padronizacao-leva5-ui`, `padronizacao-leva5`, `sla-responsabilidade` e `vocabulario-ordens` ainda o testam.
-     Mover para a ficha o que esses testes garantem e então apagar o arquivo.
-   - Exports usados só em testes (OP B3): `OsAceite`, `avisarNovidades`.
-   - Equipamentos (código morto da auditoria) e FR 16.
-4. Precisam de decisão antes de mexer:
-   - Rotas de API sem tela (OP B5): `ocorrencias/reclamacao-tecnico` (o comentário diz "para o app chamar"),
-     `ordens/[id]/atividades/[atividadeId]/respostas` (legado), `ordens/[id]/comentarios`, `projetos/[id]/recebimento`.
-     Tirar quebra versões antigas do app que ainda chamem.
-   - FR 8: dias de aviso do veículo sem tela (`/api/configuracoes/veiculos`) e a dica fixa em 30 dias.
-   - Tiram algo que o usuário vê: OP M2, OP M3, OP M4, OP M12, editar pendência (OP M5), EQ M6, EQ M7, FR 4, FR 6, FR 15.
-5. Anotações abertas: as decisões estão em "Pontos para levar ao Edione" e o seguro está em "Proposta: seguro do veículo".
-   Fora do Operacional 1, para a sessão dessas telas: `components/config/formularios/construtor.tsx` e
-   `components/equipes/montador-equipes.tsx` usam o `DndContext` sem `id`, o mesmo aviso de hidratação que o #907
-   corrigiu na Agenda.
+1. Decisões para o Edione: estão em "Pontos para levar ao Edione" (OP M2, OP M3, OP M4 lápis, OP M5 editar, OP M9, OP M12, OP M13, EQ M9, EQ M11, EQ M12, FR 4, FR 6, FR 11, FR 15 e o título do FR 5). O seguro está em "Proposta: seguro do veículo".
+2. Equipamentos, código morto da auditoria (seção "Equipamentos › BAIXA"): não entrou nesta rodada.
+3. Fora do Operacional 1, para a sessão dessas telas:
+   - `components/config/formularios/construtor.tsx` e `components/equipes/montador-equipes.tsx` usam o `DndContext` sem `id`, o mesmo aviso de hidratação que o #907 corrigiu na Agenda;
+   - "CPF/CNPJ 0" no card do cliente da OS.

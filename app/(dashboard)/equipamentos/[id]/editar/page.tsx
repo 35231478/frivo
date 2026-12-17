@@ -35,20 +35,17 @@ export default async function EditarEquipamentoPage({ params, searchParams }: { 
   });
   if (!equipamento) notFound();
 
-  // Aba Atendimentos: as OS pelo mesmo critério da ficha (ligação direta, lista da atividade e serviço adicional)
-  const ordensServico = await prisma.ordemServico.findMany({
-    where: whereOsDoEquipamento(empresaId, id, filtroOrdens(session!.user)),
-    orderBy: { criadoEm: "desc" },
-    take: 30,
-    select: {
-      id: true, numero: true, status: true, criadoEm: true, dataConclusao: true,
-      atividades: { take: 1, select: { tipoOs: { select: { nome: true } }, tecnico: { select: { nome: true } } } },
-    },
+  // "Última manutenção" (só leitura): a conclusão mais recente entre as OS do equipamento, pelo mesmo critério da ficha
+  // (ligação direta, lista da atividade e serviço adicional). A lista de OS fica na ficha, aba Atendimento (EQ M6).
+  const ultima = await prisma.ordemServico.findFirst({
+    where: { AND: [whereOsDoEquipamento(empresaId, id, filtroOrdens(session!.user)), { status: "CONCLUIDA", dataConclusao: { not: null } }] },
+    orderBy: { dataConclusao: "desc" },
+    select: { dataConclusao: true },
   });
 
   return (
     <div className="max-w-4xl mx-auto">
-      <ProtegerSaida><EquipamentoForm initialData={{ ...equipamento, ordensServico }} abaInicial={aba} voltar={de} /></ProtegerSaida>
+      <ProtegerSaida><EquipamentoForm initialData={{ ...equipamento, ultimaManutencao: ultima?.dataConclusao ?? null }} abaInicial={aba} voltar={de} /></ProtegerSaida>
     </div>
   );
 }

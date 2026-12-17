@@ -76,10 +76,6 @@ async function montar(el: ReactElement, permissoes: Permissoes = permissoesTotai
 }
 const toasts = async () => vi.mocked((await import("@/components/ui/avisos")).toast).mock.calls.map((c) => [c[0], c[1] ?? "sucesso"]);
 const gravacoes = () => chamadas.filter((c) => c.metodo !== "GET" && !c.url.startsWith("/api/preferencias"));
-const dica = (rotulo: string) => {
-  const b = $(`[data-dica][aria-label="Ajuda: ${rotulo}"]`);
-  return b ? txt(document.getElementById(b.getAttribute("aria-describedby") ?? "")) : null;
-};
 const RECUSA = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
 
 beforeAll(async () => {
@@ -88,7 +84,7 @@ beforeAll(async () => {
   for (const m of [
     () => import("@/components/providers/permissoes-provider"),
     () => import("@/components/calendario/calendario-grid"),
-    () => import("@/components/os/central/cabecalho-os"),
+    () => import("@/components/os/ficha/cabecalho-ficha"),
     () => import("@/components/os/central/editar-os"),
     () => import("@/components/os/sugestao-abertura"),
     () => import("@/app/(dashboard)/ordens/nova/page"),
@@ -122,8 +118,12 @@ const osBase = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 async function abrirOs(os: Record<string, unknown>, permissoes: Permissoes = permissoesTotais()) {
-  const { CabecalhoOs } = await import("@/components/os/central/cabecalho-os");
-  await montar(createElement(CabecalhoOs, { os, central: centralDaOs(os as any), onAba: () => {}, onAtualizado: () => {} }), permissoes);
+  // O cabeçalho da OS de hoje (o antigo components/os/central/cabecalho-os saiu no 17/12, OP B2: nada o usava)
+  const { CabecalhoFicha } = await import("@/components/os/ficha/cabecalho-ficha");
+  await montar(createElement(CabecalhoFicha, {
+    os, central: centralDaOs(os as any), onIr: () => {}, onAtualizado: () => {},
+    gerarMedicao: { pode: false, carregando: false, executar: () => {} }, nfse: { pode: false, abrir: () => {} },
+  }), permissoes);
 }
 
 describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () => {
@@ -219,7 +219,7 @@ describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () 
     expect($("[data-editar-os-abrir]")).toBeNull();
   });
 
-  it("registro FECHADO: o botão vira cadeado com o motivo no ⓘ, e a gaveta não abre", async () => {
+  it("registro FECHADO: o botão vira cadeado com o motivo no título, e a gaveta não abre", async () => {
     const casos: [Record<string, unknown>, string][] = [
       [{ aceite: { situacao: "CONFIRMADO" } }, TRAVA_ASSINADA],
       [{ fatura: { id: "f1" } }, TRAVA_FATURADO],
@@ -231,7 +231,8 @@ describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () 
       const travado = $("[data-editar-os-travado]");
       expect(travado, motivo).toBeTruthy();
       expect((travado as HTMLButtonElement).disabled).toBe(true);
-      expect(dica("Por que não dá para editar")).toBe(motivo);
+      // no cabeçalho de hoje o motivo fica no título do cadeado (antes, num ⓘ ao lado)
+      expect(travado!.getAttribute("title")).toBe(motivo);
       await clicar(travado);
       expect($("[data-editar-os]")).toBeNull();
       act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";

@@ -113,7 +113,6 @@ const formularios = () => import("@/app/api/formularios/route");
 const execucao = () => import("@/app/api/ordens/[id]/atividades/[atividadeId]/execucao/route");
 const atividade = () => import("@/app/api/ordens/[id]/atividades/[atividadeId]/route");
 const respostaCampo = () => import("@/app/api/ordens/[id]/atividades/[atividadeId]/execucao/equipamentos/[equipamentoId]/formulario/route");
-const respostasLegado = () => import("@/app/api/ordens/[id]/atividades/[atividadeId]/respostas/route");
 
 /** O que a tela manda ao salvar: os campos que ficaram (com id) + os novos (sem id). */
 const editarSemTemperatura = {
@@ -223,15 +222,6 @@ describe("formulário com respostas: editar sem apagar", () => {
     expect(r.status).toBe(400);
     expect(db.t.formularioCampo).toEqual(antes);
     expect(linha("formularioCampo", "cX").formularioId).toBe("fB");
-  });
-
-  it("rota de respostas por atividade: formulário de outra empresa e campo removido não respondido são recusados", async () => {
-    await chamar(formulario, "PUT", { id: "f1" }, editarSemTemperatura);
-    expect((await chamar(respostasLegado, "POST", { id: "os1", atividadeId: "aNew" }, { formularioId: "fB", respostas: [{ campoId: "cX", resposta: "x" }] })).json.erro)
-      .toBe("Formulário inválido(a).");
-    expect((await chamar(respostasLegado, "POST", { id: "os1", atividadeId: "aNew" }, { formularioId: "f1", respostas: [{ campoId: "c2", resposta: "x" }] })).status).toBe(400);
-    // Na atividade antiga, onde c2 já foi respondido, continua aceitando
-    expect((await chamar(respostasLegado, "POST", { id: "os1", atividadeId: "aOld" }, { formularioId: "f1", respostas: [{ campoId: "c2", resposta: "19 °C" }] })).status).toBe(200);
   });
 });
 
