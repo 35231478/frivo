@@ -112,7 +112,7 @@ const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos,
 // Mapeia cada campo à aba onde ele está: o ponto vermelho da aba e o "abre a aba sozinha" (ERRO NO CAMPO)
 const CAMPO_ABA: Record<string, string> = {
   tipoPessoa: "geral", cpfCnpj: "geral", nome: "geral", nomeFantasia: "geral", inscricaoEstadual: "geral",
-  optanteSimples: "geral", indicadorInscricaoEstadual: "geral", inscricaoMunicipal: "geral", inscricaoSuframa: "geral",
+  optanteSimples: "geral", orgaoPublico: "geral", indicadorInscricaoEstadual: "geral", inscricaoMunicipal: "geral", inscricaoSuframa: "geral",
   statusFinanceiro: "geral", ativo: "geral", segmento: "geral",
   email: "geral", telefone: "geral", celular: "geral", contato: "geral",
   emailsFaturamento: "geral", whatsappFaturamento: "geral",
@@ -224,6 +224,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           nomeFantasia: initialData.nomeFantasia ?? "", cpfCnpj: initialData.cpfCnpj,
           inscricaoEstadual: initialData.inscricaoEstadual ?? "",
           optanteSimples: initialData.optanteSimples ?? false,
+          orgaoPublico: initialData.orgaoPublico ?? false,
           indicadorInscricaoEstadual: (initialData.indicadorInscricaoEstadual ?? "") as any,
           inscricaoMunicipal: initialData.inscricaoMunicipal ?? "",
           inscricaoSuframa: initialData.inscricaoSuframa ?? "",
@@ -249,7 +250,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   // ERRO NO CAMPO: os erros do zod + os da tela/servidor no mesmo lugar; o 1º erro abre a aba e recebe o foco
   const erros = useErrosDoFormulario({
     rhf: errors, abaDoCampo: CAMPO_ABA, abrirAba: setAba,
-    abrirSecao: (s) => { if (["optanteSimples", "indicadorInscricaoEstadual", "inscricaoEstadual", "inscricaoMunicipal", "inscricaoSuframa"].includes(s)) setFiscalAberto(true); },
+    abrirSecao: (s) => { if (["optanteSimples", "orgaoPublico", "indicadorInscricaoEstadual", "inscricaoEstadual", "inscricaoMunicipal", "inscricaoSuframa"].includes(s)) setFiscalAberto(true); },
   });
   // Trocou o tipo de pessoa (ex.: PJ → PF depois de consultar o CNPJ): o nome volta a ser editável
   useEffect(() => { setRazaoSocialBloqueada(false); }, [tipoPessoa]);
@@ -257,6 +258,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const celularVal = watch("celular") ?? "";
   const ativoVal = watch("ativo") ?? true;
   const optanteSimplesVal = watch("optanteSimples") ?? false;
+  const orgaoPublicoVal = watch("orgaoPublico") ?? false;
   // Informações fiscais: seção avançada, recolhida por padrão (só abre quem vai emitir nota).
   const [fiscalAberto, setFiscalAberto] = useState(false);
 
@@ -661,6 +663,21 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                     ))}
                   </div>
                 </FormField>
+                {/* 17/12, item 3: com a regra automática ligada (Dados fiscais), órgão público retém o IRRF de órgão público */}
+                <FormField label="Órgão público?" dica="Ao marcar Sim e com a retenção automática ligada em Dados fiscais, o IRRF sai com a alíquota de órgão público (4,80% no padrão).">
+                  <div className="flex gap-2" role="radiogroup" aria-label="Órgão público" data-campo-orgao-publico>
+                    {[{ v: true, r: "Sim" }, { v: false, r: "Não" }].map((o) => (
+                      <button key={o.r} type="button" role="radio" aria-checked={orgaoPublicoVal === o.v}
+                        onClick={() => setValue("orgaoPublico", o.v, { shouldDirty: true })}
+                        className={cn("flex-1 h-11 rounded-lg border text-sm font-medium transition-colors",
+                          orgaoPublicoVal === o.v ? "border-acento bg-frivo-50 text-frivo-700" : "border-surface-campo bg-white text-ink hover:bg-surface-alt")}>
+                        {o.r}
+                      </button>
+                    ))}
+                  </div>
+                </FormField>
+              </FormGrid>
+              <FormGrid>
                 <FormField label="Indicador de Inscrição estadual">
                   <Select {...register("indicadorInscricaoEstadual")} placeholder="Selecione">
                     <option value="CONTRIBUINTE">Contribuinte</option>

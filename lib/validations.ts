@@ -118,6 +118,8 @@ export const clienteSchema = z.object({
   inscricaoEstadual: z.string().optional(),
   // Informações fiscais (todas opcionais/nulas; alimentam a NFS-e). Salvas no create e no edit.
   optanteSimples: z.boolean().optional().nullable(),
+  // 17/12, item 3: órgão público (a regra automática de retenção usa o IRRF de órgão público)
+  orgaoPublico: z.boolean().optional(),
   indicadorInscricaoEstadual: z.preprocess(
     (v) => (v === "" || v == null ? null : v),
     z.enum(["CONTRIBUINTE", "ISENTO", "NAO_CONTRIBUINTE"]).nullable(),
