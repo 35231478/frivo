@@ -1,5 +1,6 @@
 "use client";
 
+import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,7 +12,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { formatarMoeda } from "@/lib/utils";
-import { rotuloMedicao, rotuloParcial, statusFaturamento, validarParcial, type FaturamentoOrigem } from "@/lib/faturamento/fatura";
+import { numeroFatura, rotuloMedicao, rotuloParcial, statusFaturamento, validarParcial, type FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { HistoricoFaturas, ResumoFaturamento } from "@/components/faturamento/faturas-da-venda";
 
 export interface FaturaExistente { id: string; numero: string; avulsa?: boolean | null }
@@ -144,7 +145,8 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
 
   /* ───────── Caminho original (sem `faturamento`): uma fatura por origem ───────── */
   if (fatura) {
-    const rotulo = rotuloMedicao(fatura);
+    // PR2 (Faturar o mês): toda cobrança é uma fatura, venha do contrato, do Faturar o mês ou do Faturar da origem
+    const rotulo = rotuloFatura(fatura.numero);
     if (compacto) {
       return podeVer ? (
         <Link href={`/financeiro/faturas/${fatura.id}`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-abrir-fatura={fatura.id}>
@@ -155,7 +157,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-fatura-da-origem={fatura.id}>
         <Receipt className="w-4 h-4 text-acento shrink-0" aria-hidden />
-        <p className="text-sm text-ink">Faturado: <strong className="font-mono" data-rotulo-fatura>{rotulo}</strong></p>
+        <p className="text-sm text-ink">{origem === "OS" ? "Cobrada" : "Cobrado"} na fatura <strong className="font-mono" data-rotulo-fatura>{numeroFatura(fatura.numero)}</strong></p>
         {podeVer && (
           <Link href={`/financeiro/faturas/${fatura.id}`} className="btn-secondary inline-flex items-center gap-1.5 text-sm sm:ml-auto" data-abrir-fatura={fatura.id}>
             Abrir <ExternalLink className="w-3.5 h-3.5" aria-hidden />

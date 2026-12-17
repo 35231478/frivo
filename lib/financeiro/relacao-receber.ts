@@ -51,6 +51,7 @@ export function textoDoFiltroReceber(sp: SP, periodoRotulo: string, nomes: Nomes
   const lanc = faixaDatas(sp.lancDe, sp.lancAte);
   if (lanc) out.push(`Data do lançamento: ${lanc}`);
   if (sp.forma) out.push(`Forma de recebimento: ${LABELS_FORMA_PAGAMENTO[sp.forma] ?? sp.forma}`);
+  if (sp.fatura === "1") out.push("Só faturas");
   const origem = ROTULO_ORIGEM_FILTRO[sp.origem as OrigemFiltro];
   if (origem) out.push(`Origem do lançamento: ${origem}`);
   const prev = faixaDatas(sp.prevDe, sp.prevAte);

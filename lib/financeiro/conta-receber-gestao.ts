@@ -3,7 +3,7 @@
  * com ela em cada situação (receber, cancelar, excluir, recibo) e quais campos ficam travados.
  * A tela usa estas regras para habilitar o menu ⋮ e o servidor usa as MESMAS para recusar.
  */
-import { rotuloMedicao } from "@/lib/faturamento/fatura";
+import { numeroFatura, rotuloMedicao } from "@/lib/faturamento/fatura";
 
 export type OrigemConta = "MANUAL" | "MEDICAO" | "ORCAMENTO" | "CONTRATO" | "OBRA";
 
@@ -271,10 +271,8 @@ export function origemComLink(c: {
   /** Fatura avulsa ("Faturar"): aparece como "Fatura 2026-0012" */
   medicaoAvulsa?: boolean | null;
 }): { rotulo: string; href: string } | null {
-  if (c.medicaoId) {
-    const rotulo = c.medicaoNumero ? rotuloMedicao({ numero: c.medicaoNumero, avulsa: c.medicaoAvulsa }) : c.medicaoAvulsa ? "Fatura" : "Medição";
-    return { rotulo, href: c.medicaoAvulsa ? hrefFatura(c.medicaoId) : hrefMedicao(c.medicaoId) };
-  }
+  // Faturar o mês (PR2): a medição do contrato, a do Faturar o mês e a do Faturar da origem são todas faturas
+  if (c.medicaoId) return { rotulo: c.medicaoNumero ? `Fatura ${numeroFatura(c.medicaoNumero)}` : "Fatura", href: hrefFatura(c.medicaoId) };
   if (c.orcamentoId) return { rotulo: `Orçamento ${c.orcamentoCodigo ?? ""}`.trim(), href: hrefOrcamento(c.orcamentoId) };
   if (c.contratoId) return { rotulo: `Contrato ${c.contratoNumero ?? ""}`.trim(), href: hrefContrato(c.contratoId) };
   if (c.projetoId && c.projetoMedicaoId) return { rotulo: `Medição${c.projetoMedicaoNumero ? ` ${c.projetoMedicaoNumero}` : ""} · Obra ${c.projetoNumero ?? ""}`.trim(), href: hrefMedicaoObra(c.projetoId, c.projetoMedicaoId) };

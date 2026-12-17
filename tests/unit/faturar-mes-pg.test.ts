@@ -205,6 +205,41 @@ describe.skipIf(!URL_PG)("Faturar o mês: A faturar + Gerar faturas (PostgreSQL 
     expect(ms.map((m: any) => [m.contratoId, m.tipo, m.itens.some((i: any) => i.ordemServicoId === os.id)])).toEqual([[ct.id, "MENSAL_FIXO", false], [null, "ADICIONAL", true]]);
   });
 
+  it("PR2: a fatura aparece na aba Faturas de Contas a receber, a OS mostra a fatura e o detalhe lista o que está dentro", async () => {
+    const ct = await novoContrato("c3", 700);
+    const os = await novaOs("c3", 180);
+    const g = await gerar("2026-11", [{ clienteId: "c3", chaves: chaves(doCliente((await aFaturar("2026-11")).json, "c3")) }]);
+    const ids = g.json.faturas.map((f: any) => f.id);
+    expect(ids.length).toBeGreaterThan(0);
+
+    const { whereContasReceber } = await import("@/lib/listas/filtros");
+    const todas = await prisma.contaReceber.findMany({ where: whereContasReceber("e1", { periodo: "todos" }), select: { id: true, medicaoId: true } });
+    const faturas = await prisma.contaReceber.findMany({ where: whereContasReceber("e1", { periodo: "todos", fatura: "1" }), select: { id: true, medicaoId: true } });
+    // Só as contas que vêm de uma fatura; as previsões dos contratos (sem fatura) ficam na aba "Todas as contas"
+    expect(faturas.length).toBeGreaterThan(0);
+    expect(faturas.every((c: any) => c.medicaoId)).toBe(true);
+    expect(faturas.map((c: any) => c.medicaoId)).toEqual(expect.arrayContaining(ids));
+    expect(todas.some((c: any) => !c.medicaoId)).toBe(true);
+    // A outra empresa não vê as faturas desta
+    expect(await prisma.contaReceber.count({ where: whereContasReceber("e2", { periodo: "todos", fatura: "1" }) })).toBe(0);
+
+    // A ficha da OS acha a fatura que a cobrou (o "Cobrada na fatura N" com o link)
+    const { osJaFaturada } = await import("@/lib/faturamento-os");
+    const daOs = await osJaFaturada(os.id, prisma);
+    expect(ids).toContain(daOs!.id);
+
+    // O detalhe: o que está dentro (o contrato e a OS) e o próximo passo da fatura que foi direto para a nota
+    const { conteudoDaFatura, proximoPasso } = await import("@/lib/faturamento/fatura-detalhe");
+    const ms = await prisma.medicao.findMany({ where: { id: { in: ids } }, include: {
+      contrato: { select: { id: true, numero: true } },
+      itens: { include: { ordemServico: { select: { id: true, numero: true } }, orcamento: { select: { id: true, codigo: true } } } },
+      contasReceber: { select: { contrato: { select: { id: true, numero: true } } } },
+    } });
+    const dentro = ms.flatMap((m: any) => conteudoDaFatura({ contrato: m.contrato, contas: m.contasReceber, itens: m.itens }));
+    expect(dentro.map((i: any) => i.href).sort()).toEqual([`/contratos/${ct.id}`, `/ordens/${os.id}`].sort());
+    for (const m of ms) expect(proximoPasso({ status: m.status, emiteNota: false, emiteBoleto: false })?.chave).toMatch(/^(NOTA|BOLETO)$/);
+  });
+
   it("trava do pedido de compra: a OS sem pedido vem travada com o motivo e não entra mesmo se pedida", async () => {
     const os = await novaOs("c4", 380);
     const c4 = doCliente((await aFaturar("2026-11")).json, "c4");

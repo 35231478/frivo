@@ -51,6 +51,8 @@ O que não existe: um campo "exige aprovação" no cliente, um "agrupar por cont
 - Detalhe da fatura no padrão do detalhe do lançamento (Conta Azul): cabeçalho com situação e **um botão com o próximo passo** (Enviar para aprovação, Emitir nota, Gerar boleto ou Informar recebimento); o que está dentro (contratos, OS, orçamentos, cada um com link); itens, retenções e totais; linha do tempo (gerada, enviada, aprovada, nota, boleto, paga); documentos (nota, boleto, PDF do boletim de medição quando houve aprovação).
 - Ficha da OS e do orçamento: "Cobrada na fatura" com o número e o link. O estágio FATURADA da OS já é derivado da fatura viva; só muda o texto e o link.
 
+Como ficou no PR2: a aba **Faturas** (`?fatura=1`) ao lado de "Todas as contas"; o detalhe em `/financeiro/faturas/[id]` com o título "Fatura N", situação, cliente, total, a receber, vencimento, a linha do tempo e o próximo passo como o único botão em destaque ("Emitir nota" abre a emissão da NFS-e no quadro de notas); "O que está nesta fatura" com os links. O que ainda diz "Medição" fora do boletim (a lista de medições, a origem "Medição" do filtro, os avisos das ações, a central de notas, o sino) muda no PR3, junto com os redirects.
+
 ## 4. Menu e endereços (PR3)
 
 - Sai o item **Medições** do menu. `/financeiro/medicoes` e `/financeiro/medicoes/[id]` redirecionam (redirect temporário no `next.config.ts`, com a query) para Contas a receber filtrado e para o detalhe da fatura.

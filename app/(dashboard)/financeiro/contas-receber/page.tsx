@@ -198,7 +198,7 @@ export default async function ContasReceberPage({
         vencDe: sp.vencDe ?? "", vencAte: sp.vencAte ?? "", status: sp.status ?? "", conta: sp.conta ?? "", cancelados: sp.cancelados ?? "",
         aviso: sp.aviso ?? "", boleto: sp.boleto ?? "",
         // PR 6: a Conta da barra, a origem, a data do lançamento, a previsão e a ordem das colunas
-        contas: sp.contas ?? "", origem: sp.origem ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "",
+        contas: sp.contas ?? "", origem: sp.origem ?? "", fatura: sp.fatura ?? "", lancDe: sp.lancDe ?? "", lancAte: sp.lancAte ?? "", prevDe: sp.prevDe ?? "", prevAte: sp.prevAte ?? "",
         recDe: sp.recDe ?? "", recAte: sp.recAte ?? "", recorrencia: sp.recorrencia ?? "", cadDe: sp.cadDe ?? "", cadAte: sp.cadAte ?? "",
         ordem: ordem.chave, dir: ordem.dir,
       }}

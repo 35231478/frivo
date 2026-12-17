@@ -21,7 +21,7 @@ import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 import { FILTRO_ORCAMENTO_A_FAZER, WHERE_OS_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { condContratoAtivo, condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
-import { condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
+import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 
@@ -309,6 +309,8 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   // PR 6 (Mais filtros do Conta Azul): origem, data do lançamento (quando foi criada) e previsão de recebimento
   const origem = condOrigemReceber(sp.origem ?? "");
   if (origem) and.push(origem);
+  // Faturar o mês (PR2): a aba "Faturas" (as contas que vêm de uma fatura)
+  if (sp.fatura === "1") and.push(condFaturaReceber());
   // Os 12 do Conta Azul (prints de 11/12): "Data do lançamento" é a data da receita (a competência; sem ela, o
   // vencimento, como na Visão de competência) e "Data de cadastro" é quando foi criada no sistema
   const lancamento = periodoDiaCivil(sp.lancDe, sp.lancAte);

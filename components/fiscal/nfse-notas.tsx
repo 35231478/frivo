@@ -9,6 +9,7 @@ import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
 import { aguardandoResposta, MAX_DISCRIMINACAO, type Pendencia } from "@/lib/nfse/nota";
+import { EVENTO_EMITIR_NOTA } from "@/lib/faturamento/fatura-detalhe";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela): as notas emitidas, com status, nº,
@@ -50,12 +51,14 @@ const MAX_RODADAS = 30;
 const codigoNota = (n: Pick<Nota, "codigoTributacao" | "codigoLc116">) =>
   `Código ${n.codigoTributacao ?? n.codigoLc116 ?? "—"}${n.codigoTributacao && n.codigoLc116 && n.codigoTributacao !== n.codigoLc116 ? ` (LC 116 ${n.codigoLc116})` : ""}`;
 
-export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu }: {
+export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu, secundario }: {
   medicaoId?: string; osId?: string; origem: "OS" | "MEDICAO";
   /** OS avulsa (sem contrato): a nota sai da fatura ("Faturar"), não de uma medição */
   avulsa?: boolean;
   /** Abre a emissão ao carregar (botão "Emitir NFS-e" do cabeçalho da OS; "Corrigir e reemitir" da central) */
   abrirEmissao?: boolean; onAbriu?: () => void;
+  /** No detalhe da fatura o destaque é do próximo passo (lib/faturamento/fatura-detalhe): o "Emitir NFS-e" fica secundário */
+  secundario?: boolean;
 }) {
   const [dados, setDados] = useState<{ medicaoId: string | null; podeEmitir: boolean; medicaoCancelada?: boolean; notas: Nota[] } | null>(null);
   const [erro, setErro] = useState("");
@@ -80,6 +83,20 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
     if (!abrirEmissao) { abriu.current = false; return; }
     if (!abriu.current && dados?.podeEmitir && dados.medicaoId && !dados.medicaoCancelada) { abriu.current = true; setEmitindo(true); onAbriu?.(); }
   }, [abrirEmissao, dados, onAbriu]);
+
+  // O "Emitir nota" do próximo passo da fatura (MedicaoAcoes) abre a mesma emissão, quantas vezes for clicado; clicado
+  // antes de as notas carregarem, o pedido espera e abre quando o quadro souber que pode emitir
+  const [pedidoAbrir, setPedidoAbrir] = useState(false);
+  useEffect(() => {
+    const pedir = () => setPedidoAbrir(true);
+    window.addEventListener(EVENTO_EMITIR_NOTA, pedir);
+    return () => window.removeEventListener(EVENTO_EMITIR_NOTA, pedir);
+  }, []);
+  useEffect(() => {
+    if (!pedidoAbrir || !dados) return;
+    setPedidoAbrir(false);
+    if (dados.podeEmitir && dados.medicaoId && !dados.medicaoCancelada) setEmitindo(true);
+  }, [pedidoAbrir, dados]);
 
   const consultar = useCallback(async (id: string, manual = false) => {
     if (manual) setAtualizando(id);
@@ -115,7 +132,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="section-title flex items-center gap-2"><FileText className="w-4 h-4 text-acento" /> Notas fiscais (NFS-e)</h3>
         {dados.podeEmitir && dados.medicaoId && !dados.medicaoCancelada && (
-          <Button size="sm" onClick={() => setEmitindo(true)} data-acao="emitir-nfse"><Send className="w-4 h-4" /> Emitir NFS-e</Button>
+          <Button size="sm" variant={secundario ? "secondary" : "primary"} onClick={() => setEmitindo(true)} data-acao="emitir-nfse"><Send className="w-4 h-4" /> Emitir NFS-e</Button>
         )}
       </div>
       {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro rounded-lg px-3 py-2">{erro}</p>}

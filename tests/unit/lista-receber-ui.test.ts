@@ -356,3 +356,17 @@ describe("menu ⋮ e detalhes", () => {
     expect(txt($("[data-detalhes-conta=cr2]")!.closest('[role="dialog"]') ?? document.body)).toContain("Previsão de recebimento—");
   });
 });
+
+describe("Faturar o mês (PR2): a aba Faturas", () => {
+  it("'Faturas' filtra as contas que vêm de uma fatura (fatura=1); 'Todas as contas' tira o filtro", async () => {
+    await tela();
+    expect($("[data-abas-receber] [data-aba=todas]")!.getAttribute("aria-current")).toBe("page");
+    await clicar($("[data-abas-receber] [data-aba=faturas]"));
+    expect(ultimaUrl()).toBe("/financeiro/contas-receber?fatura=1");
+    nav.qs = "fatura=1";
+    await tela({ filtros: { fatura: "1" } });
+    expect($("[data-abas-receber] [data-aba=faturas]")!.getAttribute("aria-current")).toBe("page");
+    await clicar($("[data-abas-receber] [data-aba=todas]"));
+    expect(ultimaUrl()).toBe("/financeiro/contas-receber");
+  });
+});

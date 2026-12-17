@@ -1,5 +1,6 @@
 "use client";
 
+import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,7 +28,7 @@ import { cn, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMEN
 import { statusVisualReceber } from "@/lib/financeiro-status";
 import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import {
-  hrefContrato, hrefFatura, hrefMedicao, hrefObra, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
+  hrefContrato, hrefFatura, hrefObra, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
 } from "@/lib/financeiro/conta-receber-gestao";
 import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
@@ -227,7 +228,8 @@ type Acoes = ReturnType<typeof useAcoesContaReceber>;
 function Documento({ d }: { d: DetalheConta }) {
   const vinculos: { href: string; rotulo: string }[] = [];
   if (d.orcamento) vinculos.push({ href: hrefOrcamento(d.orcamento.id), rotulo: `Orçamento ${d.orcamento.codigo}` });
-  if (d.medicao) vinculos.push({ href: d.medicao.avulsa ? hrefFatura(d.medicao.id) : hrefMedicao(d.medicao.id), rotulo: d.medicao.rotulo ?? `Medição ${d.medicao.numero}` });
+  // Faturar o mês (PR2): a medição do contrato ou do Faturar o mês também é a fatura (abre o detalhe da fatura)
+  if (d.medicao) vinculos.push({ href: hrefFatura(d.medicao.id), rotulo: d.medicao.avulsa ? (d.medicao.rotulo ?? rotuloFatura(d.medicao.numero)) : rotuloFatura(d.medicao.numero) });
   if (d.contrato) vinculos.push({ href: hrefContrato(d.contrato.id), rotulo: `Contrato ${d.contrato.numero}` });
   if (d.projeto) vinculos.push({ href: hrefObra(d.projeto.id), rotulo: `Obra ${d.projeto.numero}` });
   for (const o of d.ordens) vinculos.push({ href: hrefOs(o.id), rotulo: rotuloDaOs(o.numero) });

@@ -16,15 +16,18 @@ import { servicoNoMunicipio } from "@/lib/fiscal/iss-municipio";
 import { regrasDasLinhas } from "@/lib/fiscal/iss-municipio-server";
 import { ArrowLeftRight, Building2, Layers, Receipt } from "lucide-react";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
-import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { formaRecebimentoDaMedicao } from "@/lib/faturamento/forma-recebimento-server";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
+import { conteudoDaFatura, linhaDoTempo, proximoPasso, rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
+import { temModulo } from "@/lib/modulos/servidor";
+import { aguardandoResposta } from "@/lib/nfse/nota";
 
-export const metadata: Metadata = { title: "Medição" };
+export const metadata: Metadata = { title: "Fatura" };
 
 const AJUDA = "O ciclo do faturamento: enviar para aprovação, registrar o PC do cliente, a nota, o boleto e o pagamento. Cada passo guarda a data. Cancelar devolve a previsto a conta a receber de contrato ou de orçamento e cancela as demais contas geradas; com recebimento ou boleto emitido o cancelamento é recusado: resolva antes no Contas a receber.";
 
@@ -44,10 +47,21 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     prisma.medicao.findFirst({
       where: { id, empresaId },
       include: {
-        cliente: { select: SELECT_CLIENTE_DOCUMENTO },
+        cliente: { select: { id: true, ...SELECT_CLIENTE_DOCUMENTO } },
         contrato: { select: { id: true, numero: true, materiaisCampo: true } },
-        itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_RETENCOES_SERVICO } } },
-        contasReceber: { where: { excluidaEm: null }, orderBy: { criadoEm: "asc" }, select: { status: true, boletoStatus: true } },
+        itens: { orderBy: { ordem: "asc" }, include: {
+          servico: { select: SELECT_RETENCOES_SERVICO },
+          // PR2: o que está dentro da fatura (OS e orçamentos, com o link)
+          ordemServico: { select: { id: true, numero: true } },
+          orcamento: { select: { id: true, codigo: true } },
+        } },
+        contasReceber: { where: { excluidaEm: null }, orderBy: { criadoEm: "asc" }, select: {
+          status: true, boletoStatus: true, boletoEmitidoEm: true, dataRecebimento: true,
+          contrato: { select: { id: true, numero: true } },
+        } },
+        // PR2: a linha do tempo (a nota autorizada) e as OS cobradas pelo relatório de medição completa
+        notasFiscais: { select: { status: true, autorizadaEm: true } },
+        relatorios: { where: { escopo: "MEDICAO_COMPLETA" }, select: { ordemServico: { select: { id: true, numero: true } } } },
         // D9: o que impede excluir o rascunho vem na mesma leitura (antes era uma segunda consulta da medição)
         _count: SELECT_EXCLUSAO_MEDICAO._count,
       },
@@ -57,6 +71,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     // "Emitir boleto" na fatura: só com o banco ligado (sem ele, fica o registro à mão)
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
   ]);
+  // PR2: o próximo passo usa as mesmas condições dos botões (NFS-e: módulo e permissão; boleto: banco e permissão)
+  const emiteNota = pode(u.permissoes, "financeiro", "fiscal", u.role) && (await temModulo(empresaId, "fiscal"));
 
   if (!medicao || !empresa) notFound();
   const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
@@ -97,6 +113,14 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     ? { total: faturamento.total, faturado: faturamento.faturado, saldo: faturamento.saldo, faturas: faturamento.faturas }
     : null;
 
+  const emiteBoleto = !!integracaoInter?.ativo && pode(u.permissoes, "financeiro", "contasReceber", u.role);
+  const proximo = proximoPasso({
+    status: medicao.status, emiteNota, emiteBoleto,
+    notaEmAndamento: medicao.notasFiscais.some((n) => aguardandoResposta(n.status)),
+  });
+  const passos = linhaDoTempo({ ...medicao, notas: medicao.notasFiscais, contas: medicao.contasReceber });
+  const conteudo = conteudoDaFatura({ contrato: medicao.contrato, contas: medicao.contasReceber, itens: medicao.itens, relatorios: medicao.relatorios });
+
   const obra = obras.get(medicao.id) ?? null;
   const verObra = !!obra && pode(session!.user!.permissoes, "projetos", "visualizar", session!.user!.role);
 
@@ -106,7 +130,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <PageHeader
-        title={rotuloMedicao(medicao)}
+        title={rotuloFatura(medicao.numero)}
         description={medicao.descricao ?? undefined}
         dica={AJUDA}
         backHref={voltar}
@@ -136,7 +160,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
         </div>
       )}
 
-      <div className="card-padded">
+      {/* PR2: situação, linha do tempo e as ações, com o próximo passo em destaque (um botão só) */}
+      <FaturaSituacao status={medicao.status} total={Number(medicao.valorLiquido)} aReceber={Number(medicao.valorLiquido) - Number(medicao.valorRetencoes)} vencimento={medicao.dataVencimento}
+        cliente={{ id: medicao.cliente.id, nome: medicao.cliente.nome }} passos={passos}>
         <MedicaoAcoes
           medicaoId={medicao.id}
           numero={medicao.numero}
@@ -146,14 +172,18 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           motivoNaoExcluir={motivoNaoExcluir}
           bancoAtivo={!!integracaoInter?.ativo}
           formaSugerida={formaSugerida}
+          proximo={proximo?.chave ?? null}
+          emiteNota={emiteNota}
         />
-      </div>
+      </FaturaSituacao>
+
+      <FaturaConteudo itens={conteudo} />
 
       <MateriaisCampoMedicao materiais={materiaisCampo} aConferir={aConferirCampo} />
 
       {/* NFS-e: emitida pelo PlugNotas a partir desta medição (uma nota por código de serviço) */}
       <div className="card-padded" id="nfse">
-        <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao} />
+        <NotasFiscais medicaoId={medicao.id} origem="MEDICAO" abrirEmissao={abrirEmissao} secundario />
       </div>
 
       {/* Retenções: uma linha discreta (herdadas dos serviços); "Editar" abre o editor para a exceção */}
