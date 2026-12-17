@@ -606,30 +606,30 @@ Aqui está a situação de cada anotação da minha parte: itens 1 e 2 de "Hoje"
 
 | Tela | Anotação | Situação |
 |---|---|---|
-| /ordens | Lista: coluna "Tipo de OS" | Já feito no #770. |
-| /ordens | Lista: foto do colaborador ou da equipe no lugar das iniciais | Foto do colaborador: já feito no #770, e aparece quando o colaborador tem foto. Equipe: o cadastro da equipe não tem foto, só cor, e a lista mostra a bolinha da cor com o nome. A foto da equipe pediria campo novo (SQL aditivo) e envio de imagem. Pendente de decisão. |
-| /ordens | Relatório: foto do técnico ou da equipe | Já feito no #770: o bloco "Quem atendeu" mostra a foto de cada um. |
-| /ordens | Relatório: foto tirada com o celular deitado na orientação certa, na tela e no PDF | Já feito. O app grava a foto já girada (`lib/imagem-cliente.ts`). O servidor aplica a orientação do EXIF na foto e na miniatura da tela (`lib/relatorio-os/foto-servir.ts`) e no PDF (#760). Se alguma ainda aparecer deitada, é preciso o número da OS: seria uma foto antiga gravada por outro caminho. |
-| /ordens | Sino: a notificação clicada continua como se não tivesse sido clicada (27/11) | Já feito no #770. Clicar marca o aviso como lido e o número cai na hora. O aviso fica apagado na lista até o dia seguinte ou até chegar um novo. |
+| /ordens | Lista: coluna "Tipo de OS" | Já feito no #488. |
+| /ordens | Lista: foto do colaborador ou da equipe no lugar das iniciais | Foto do colaborador: já feito no #488, e aparece quando o colaborador tem foto. Equipe: o cadastro da equipe não tinha foto, só cor. Feito no #959 em 17/12 (ver "Rodada de 17/12"). |
+| /ordens | Relatório: foto do técnico ou da equipe | Técnico: já feito no #472, e o bloco "Quem atendeu" mostra a foto de cada um. Equipe: feito no #959 em 17/12. |
+| /ordens | Relatório: foto tirada com o celular deitado na orientação certa, na tela e no PDF | Já feito. O app grava a foto já girada (#473, `lib/tecnico/orientacao-foto.ts`). O servidor aplica a orientação do EXIF na foto e na miniatura da tela (`lib/relatorio-os/foto-servir.ts`) e no PDF (#419). Para as fotos antigas, o #546 deixou o plano e o script de correção. Se alguma ainda aparecer deitada, é preciso o número da OS: seria uma foto antiga gravada por outro caminho. |
+| /ordens | Sino: a notificação clicada continua como se não tivesse sido clicada (27/11) | Já feito no #510. Clicar marca o aviso como lido e o número cai na hora. O aviso fica apagado na lista até o dia seguinte ou até chegar um novo. |
 | /ordens | Tela da OS (OS-4469): profissionalizar, simplificar, clarificar | É o projeto "OS igual ao Field", de outra sessão, com passagem própria em `docs/os-field/passagem.md`. Não mexi. |
 | /ordens | Conferir materiais dentro da OS, e não num menu à parte | Ponto para o Edione (abaixo). Hoje existem as duas portas (OP M2). |
 | /calendario | A foto do colaborador não aparece em lugar nenhum | Corrigido no #906. Antes a foto aparecia só no balão e na lista do dia; agora aparece também no cartão do mês e da semana. |
-| /calendario | Não pode haver OS sem horário | Já feito no #770: agendar pela tela exige horário. Só as visitas geradas pelo PMOC e pela obra continuam "sem horário", e ficam em "A definir horário" no dia. |
+| /calendario | Não pode haver OS sem horário | Já feito no #608: agendar pela tela exige horário. Só as visitas geradas pelo PMOC e pela obra continuam "sem horário", e ficam em "A definir horário" no dia. |
 | /calendario | Está perdendo muito espaço | Pendente de decisão. Na vista do mês, a grade já ocupa a tela toda em 1366 px. Na semana, os cartões são os mesmos do mês: pequenos e com o nome do cliente cortado, e mais da metade da altura fica vazia. Proposta: na semana, um cartão maior, com o cliente inteiro, o local e a foto. A decisão de 11/12 diz que a Agenda fica como está, então é preciso confirmar com o Edione. |
 | /calendario | Conferir se todos os filtros funcionam | Conferido no navegador: Cliente, Tipo de OS, Número da OS, Localização, Técnico, Status e Prioridade filtram e gravam na URL. A opção "Cancelada" saiu do Status no #906, porque a OS cancelada nunca aparece na Agenda. No caminho apareceu um aviso de hidratação no console a cada abertura da Agenda, corrigido no #907. |
-| /conversas | Poder arrastar para alargar a coluna, com a fonte um pouco menor | Já feito no #770. Vale no computador, e a largura fica guardada. |
-| /conversas | Nome cortado mostra tudo ao passar o mouse | Já feito no #770. |
-| /equipamentos | Filtro de parados ou com atenção | Já feito no #770: filtro Situação e os atalhos Parados e Em atenção. |
-| /equipamentos | A aba de edição diz "Nenhuma ordem de serviço registrada" com atendimentos | Já feito no #770: a aba passou a contar também as OS das atividades; antes contava só a OS ligada direto ao equipamento. Essa aba repete a ficha (EQ M6, pendente). |
+| /conversas | Poder arrastar para alargar a coluna, com a fonte um pouco menor | Já feito no #622. Vale no computador, e a largura fica guardada. |
+| /conversas | Nome cortado mostra tudo ao passar o mouse | Já feito no #622. |
+| /equipamentos | Filtro de parados ou com atenção | Já feito no #612: filtro Situação e os atalhos Parados e Em atenção. |
+| /equipamentos | A aba de edição diz "Nenhuma ordem de serviço registrada" com atendimentos | Já feito no #610: a aba passou a contar também as OS das atividades; antes contava só a OS ligada direto ao equipamento. Essa aba repete a ficha (EQ M6, pendente). |
 | /equipamentos | QR Code gerado sozinho | Ponto para o Edione (abaixo). Não mexi. |
 | /equipamentos | A ART deveria ficar no PMOC e ir automaticamente para os locais | O #849 já faz o PMOC herdar o RT e a ART. O menu aprovado em 16/12 mantém ARTs. Ponto para o Edione (abaixo). |
-| /veiculos | Campo "Equipe" só aparece se o motorista tiver equipe, e não é editável | Já feito no #770. |
-| /veiculos | Link para o app do responsável pelo veículo inserir as fotos | Já feito no #770: botão "Pedir fotos ao responsável". |
+| /veiculos | Campo "Equipe" só aparece se o motorista tiver equipe, e não é editável | Já feito no #620: o campo "Equipe do motorista" é só leitura e some quando o motorista não tem equipe. |
+| /veiculos | Link para o app do responsável pelo veículo inserir as fotos | Já feito no #475: botão "Pedir fotos ao responsável". |
 | /veiculos | Seguro em Contas a pagar, com aviso do vencimento | Só desenho, sem construir (proposta abaixo). |
 
 ### Pontos para levar ao Edione
 
-1. **Anotações de 07/12 que conflitam com o menu aprovado em 16/12.** Vale o menu de 16/12, que mantém:
+1. **Anotações de 07/12 que conflitam com o menu aprovado em 16/12.** Vale o menu de 16/12. Em 17/12 ficou confirmado que ARTs e Conferir materiais ficam como estão:
    - **ARTs**: o Edione quer a ART dentro do PMOC; o #849 já herda o RT e a ART no PMOC;
    - **Conferir cadastro**, em Configurações;
    - **Conferir materiais**, em Relatórios: o Edione acha que a conferência deveria ser feita dentro da OS. Hoje existem as duas portas: o menu e o filtro "OS a conferir" da lista de OS (OP M2).
@@ -638,13 +638,13 @@ Aqui está a situação de cada anotação da minha parte: itens 1 e 2 de "Hoje"
    - no cadastro por foto, cujo botão diz "Salvar e gerar QR Code";
    - na entrega da obra, para cada equipamento cadastrado (`lib/projetos/entrega-server.ts`).
 
-   O formulário de equipamento só gera o QR quando pedido. O QR gerado fica ligado ao equipamento sem etiqueta impressa, então o equipamento sai da lista "Sem QR" sem ter etiqueta de verdade. Decidir se os três casos continuam ou se passam a só oferecer o QR.
-3. **Foto da equipe**, para a lista de OS: o cadastro da equipe não tem campo de foto.
-4. **Agenda, vista da semana:** fazer um cartão maior, que contraria a decisão de 11/12 de deixar a Agenda como está.
+   É a regra escrita em `docs/modulos-da-empresa.md` e `docs/anotacoes-02-12-qrcodes.md`: com o módulo desligado, nenhum dos três gera QR. O formulário de equipamento só gera o QR quando pedido. O QR gerado fica ligado ao equipamento sem etiqueta impressa, e o cadastro não guarda se a etiqueta foi impressa. Por isso o equipamento sai da lista "Sem QR" sem ter etiqueta de verdade. Decidir se os três casos continuam ou se passam a só oferecer o QR.
+3. **Foto da equipe**, para a lista de OS e o relatório: feita no #959, com uma coluna nova (SQL no PR).
+4. **Agenda:** o #954 faz a grade ocupar a altura da tela sem mudar o cartão. O cartão maior na semana, proposto em 16/12, deixou de ser necessário, a menos que o Edione ainda o queira.
 
 ### Proposta: seguro do veículo (só desenho, não construído)
 
-**O que já existe (#770, varredura operacional, PR 6).**
+**O que já existe (#621).**
 - O documento do veículo do tipo Seguro (também IPVA e CRLV) aceita valor e vencimento.
 - Com os dois preenchidos, ele gera **uma** conta a pagar.
 - O aviso sai em Pendências e no sino, `veiculoAvisoDias` dias antes; o padrão é 30.
@@ -680,6 +680,45 @@ Aqui está a situação de cada anotação da minha parte: itens 1 e 2 de "Hoje"
   - também à vista, ou só parcelado;
   - seguradora como fornecedor do cadastro;
   - onde a franquia aparece, por exemplo num registro de sinistro.
+
+## Rodada de 17/12
+
+Conferi de novo cada anotação aberta do Edione (Hoje e Operacional 1) na master de 17/12 (`60e44f72`). As anotações sobre a tela também foram conferidas no navegador, com dados de teste locais, em 1366 e 1920 px. Os números de PR citados aqui e na tabela de 16/12 foram conferidos um a um. A versão de 16/12 deste doc citava o #770 em vários itens, mas o #770 é "Orçamentos igual ao Field" e não tem relação com eles.
+
+### Hoje
+
+| Anotação | Situação em 17/12 |
+|---|---|
+| (a) /ordens/[id], card "Orçamento a fazer: prazo vencido" desconfigurado | Já feito no #900. Na master de 17/12, o card tem 384 × 242 px em 1366 e em 1920, com o texto em linhas inteiras e os botões abaixo. A largura máxima do #870 não o afeta. |
+| (b) Caixa de nova anotação demora a abrir | Já feito no #904. Medido em 17/12, três vezes: a caixa abre em 36, 57 e 38 ms depois do clique. O print fica pronto em paralelo, de 5,7 a 7,6 s depois, sem segurar a caixa. |
+
+### Operacional 1
+
+| Tela | Anotação | Situação em 17/12 |
+|---|---|---|
+| /ordens | Lista: coluna "Tipo de OS" | Já feito no #488. |
+| /ordens | Lista: foto do colaborador no lugar das iniciais | Já feito no #488. |
+| /ordens | Lista: foto da equipe | **Corrigido no #959.** O cadastro da equipe ganhou "Foto da equipe", opcional: enviar arquivo ou tirar foto, reduzida a 512 px. A lista de OS mostra a foto no lugar da bolinha da cor; sem foto, continua a bolinha. A foto é servida por `/api/equipes/[id]/foto`, só para a mesma empresa e só para quem vê Equipes, Ordens ou Agenda. Pede **SQL aditivo**: `prisma/sql/2027-06-10_equipe_foto.sql`, com a coluna `equipes.foto` e `IF NOT EXISTS`, que precisa rodar antes do merge. |
+| /ordens | Relatório: foto do técnico ou da equipe | Técnico: já feito no #472, com a foto de cada um no bloco "Quem atendeu". Equipe: **corrigido no #959**. A foto aparece ao lado do nome da equipe, na página pelo link e no PDF, servida pela rota de fotos do link (ref `tm`), só a da equipe da atividade. |
+| /ordens | Relatório: foto do celular deitado na orientação certa | Já feito: no app pelo #473, no servidor e no PDF pelo #419. Para as fotos antigas, o #546 deixou o plano e o script de correção. |
+| /ordens | Sino: notificação clicada continua como não lida | Já feito no #510. |
+| /ordens | Tela da OS (OS-4469) | Outra sessão, no projeto "OS igual ao Field", com passagem em `docs/os-field/passagem.md`. O que falta está lá, em "O que falta, na ordem". Não mexi. |
+| /ordens | Conferir materiais dentro da OS | Fica como está: o menu foi aprovado e o Edione confirmou em 17/12. |
+| /calendario | Foto do colaborador | Já feito no #906. |
+| /calendario | Não pode haver OS sem horário | O #608 exige a hora quando alguém agenda. Ainda nasciam OS sem hora pelos geradores: cronograma do PMOC, obra e plano de visitas. **Corrigido no #964**: elas nascem na hora padrão da agenda da empresa; ao remarcar, guardam a hora que tinham. As OS antigas não mudam e continuam em "A definir horário" até alguém marcar a hora. |
+| /calendario | Está perdendo muito espaço | **Corrigido no #954.** Em telas altas, a grade passa a ocupar a altura que sobra e cada dia mostra mais OS antes do "+N mais". Em 1920 × 1080, o mês mostra 5 OS por dia em vez de 3. A semana estica até o pé da tela, e as 9 OS do dia de teste aparecem todas. Em 1366 e no celular, nada muda. O cartão é o mesmo, como a decisão de 11/12 pede. |
+| /calendario | Conferir os filtros | Conferido de novo no navegador em 17/12: Cliente, Tipo de OS, Número da OS, Localização, Técnico, Status e Prioridade gravam na URL, mudam o contador ("1 de 10", "2 de 10" etc.) e esmaecem as OS que não batem, sem erro na página. "Cancelada" saiu do Status no #906 e o aviso de hidratação foi corrigido no #907. |
+| /conversas | Arrastar para alargar a coluna, fonte menor | Aba Equipe: já feito no #622. Conferido no navegador em 17/12: a lista vai de 352 para 468 px e a largura fica depois de recarregar, também depois da junção em abas de 16/12. Aba Clientes (WhatsApp), que divide a tela desde 16/12 e tinha largura fixa: **corrigido no #966**, com a mesma divisória e a mesma largura guardada. |
+| /conversas | Nome cortado mostra tudo ao passar o mouse | Aba Equipe: já feito no #622. Aba Clientes (WhatsApp): **corrigido no #966**, com o nome e a última mensagem inteiros ao passar o mouse. |
+| /equipamentos | Filtro de parados ou com atenção | Já feito no #612. Conferido no navegador em 17/12, em 1366 e 1920: com um equipamento parado e outro com restrição na última atividade, os atalhos mostram "1 Parados" e "1 Em atenção". Cada um filtra a lista para o equipamento certo, com o selo "Parado" ou "Atenção" e a etiqueta "Situação" no filtro. |
+| /equipamentos | Aba de edição diz "Nenhuma ordem de serviço registrada" | Já feito no #610. Conferido no navegador em 17/12: a aba Atendimentos lista a OS-111, que chega ao equipamento só pela lista da atividade, sem ligação direta. O texto "Nenhuma ordem de serviço registrada" só aparece quando não há OS nenhuma. |
+| /equipamentos | QR Code gerado sozinho | Conferido no código da master em 17/12: segue a regra do módulo QR Codes (`docs/modulos-da-empresa.md`). Só gera QR sem um clique a mais com o módulo ligado, em três casos: o cadastro em campo sem etiqueta lida, a entrega da obra e o "Salvar e gerar QR Code" do cadastro por foto. O formulário do equipamento, as ações em massa e a ficha só geram quando a pessoa pede. Com o módulo desligado, nenhum caminho gera. Sem mudança de código. Fica a decisão do item 2 de "Pontos para levar ao Edione": o QR gerado sem etiqueta impressa tira o equipamento da lista "Sem QR". |
+| /equipamentos | ART no PMOC, indo automaticamente para os locais | Fica como está: o menu foi aprovado e o Edione confirmou em 17/12. O #849 já herda o RT e a ART no PMOC. |
+| /veiculos | Campo "Equipe" só com equipe, e não editável | Já feito no #620. Conferido no navegador em 17/12, em 1366 e 1920: com um motorista da Equipe Centro, a aba Responsável mostra "Equipe do motorista: Equipe Centro", só leitura e com o link "Abrir a equipe". Sem motorista, o campo some. |
+| /veiculos | Junto do CRLV, link para o responsável enviar as fotos pelo app | O pedido já existia no #475: vai para o app do responsável, e as fotos voltam para o cadastro. Só que o botão ficava numa faixa solta acima das abas, longe do CRLV. **Corrigido no #967**: "Pedir fotos ao responsável" fica na aba Identificação, logo abaixo de "Atualizar pelo documento (CRLV)", com uma linha que diz para onde vai o pedido. Conferido no navegador: pedir, ver "Fotos pedidas a ... em 17/12" e cancelar. |
+| /veiculos | Seguro em Contas a pagar, com aviso do vencimento | Só desenho, sem construir: ver "Proposta: seguro do veículo", acima. Conferida com o código em 17/12. Hoje já existe uma conta e um aviso por documento (#621). Falta decidir: parcelas, dados da apólice e aviso da renovação. |
+
+**PRs desta rodada:** #954 (espaço da Agenda), #959 (foto da equipe, com SQL), #964 (nenhuma OS sem horário), #966 (lista do WhatsApp como a das Conversas) e #967 (pedir fotos do veículo junto do CRLV). Nenhum deles mexe em `components/layout/header.tsx` ou em `components/layout/sidebar.tsx`.
 
 ## O que falta
 
