@@ -8,6 +8,7 @@
  *  - toda ação confirma por toast, com a palavra certa (medição ou fatura);
  *  - o erro do servidor fica na tela, sem toast e sem atualizar;
  *  - cancelar pergunta antes e diz o que acontece com as contas a receber.
+ * Ajustes do Faturar o mês (ponto 4): o resto do próximo passo fica no "Mais ações" (em portal); a montagem abre o menu.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -54,9 +55,11 @@ async function montar(permissoes: Permissoes, props: Record<string, unknown> = {
     root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: acoes }));
   });
   await act(async () => {});
+  const mais = caixa.querySelector<HTMLElement>("[data-mais-acoes]");
+  if (mais) await act(async () => { mais.click(); });
 }
 
-const $ = <T extends Element = HTMLElement>(sel: string) => caixa.querySelector(sel) as T | null;
+const $ = <T extends Element = HTMLElement>(sel: string) => (caixa.querySelector(sel) ?? document.querySelector("[data-menu-acoes] " + sel)) as T | null;
 const $$ = (sel: string) => [...caixa.querySelectorAll(sel)];
 const clicar = async (el: Element | null) => { await act(async () => { (el as HTMLElement).click(); }); };
 const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();

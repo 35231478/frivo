@@ -7,8 +7,10 @@ import type { ItemDentro, PassoDoTempo } from "@/lib/faturamento/fatura-detalhe"
  * Faturar o mês (PR2): o topo do detalhe da fatura, no padrão do detalhe do lançamento. Situação, valor e vencimento;
  * a linha do tempo (gerada, enviada, aprovada, nota, boleto, paga); e, embaixo, as ações (o próximo passo em destaque).
  */
-export function FaturaSituacao({ status, total, aReceber, vencimento, cliente, passos, children }: {
+export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, vencimento, cliente, passos, children }: {
   status: string;
+  /** O nome da situação na tela (rotuloStatusMedicao: "Liberada", "A emitir"); sem ele, o do status */
+  rotuloSituacao?: string;
   /** O valor dos serviços (a base da nota) */
   total: number;
   /** O que a conta a receber cobra: o total menos as retenções */
@@ -24,7 +26,7 @@ export function FaturaSituacao({ status, total, aReceber, vencimento, cliente, p
       <dl className="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-3">
         <div>
           <dt className="text-xs text-ink-muted">Situação</dt>
-          <dd className="mt-1"><span className={cn("inline-flex", CLASSE_STATUS_MEDICAO[status])} data-situacao-fatura>{LABELS_STATUS_MEDICAO[status] ?? status}</span></dd>
+          <dd className="mt-1"><span className={cn("inline-flex", CLASSE_STATUS_MEDICAO[status])} data-situacao-fatura>{rotuloSituacao ?? LABELS_STATUS_MEDICAO[status] ?? status}</span></dd>
         </div>
         <div>
           <dt className="text-xs text-ink-muted">Cliente</dt>
