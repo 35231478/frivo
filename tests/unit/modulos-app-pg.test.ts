@@ -61,7 +61,7 @@ const paginaTecnico = async () => {
   const Pagina = (await import("@/app/tecnico/page")).default;
   return renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({}) }));
 };
-// D12: o App do colaborador abre na gaveta de Configurações › Pessoas e acesso
+// D12 e 16/12: o App do colaborador abre na gaveta de Configurações › Equipe de campo
 const paginaAppColaborador = async () => {
   const { TelaAppColaborador } = await import("@/components/config/telas/app-colaborador");
   return renderToStaticMarkup(await TelaAppColaborador());
