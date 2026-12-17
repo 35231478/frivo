@@ -75,6 +75,12 @@ const naContaOuLancamento = (cond: object) => ({ OR: [cond, { lancamento: { is: 
 const EH_RENEGOCIACAO = { OR: [{ renegociadas: { some: {} } }, { lancamento: { is: { renegociadas: { some: {} } } } }] };
 
 /**
+ * Faturar o mês (PR2): o filtro "Faturas" (`fatura=1`) — as contas que vêm de uma fatura (medição do contrato, do
+ * Faturar o mês ou do Faturar da OS/orçamento), na conta ou, na parcela, no lançamento. Soma às outras origens.
+ */
+export const condFaturaReceber = (): Prisma.ContaReceberWhereInput => naContaOuLancamento({ medicaoId: { not: null } });
+
+/**
  * where (Prisma) de cada origem. A precedência dos documentos é a da gaveta (origemDaConta): medição, orçamento,
  * contrato, obra. A medição avulsa é a fatura do "Faturar" da OS ou do orçamento: entra em "OS ou orçamento".
  * Renegociação e repetição são o que a conta é; o "Lançamento manual" é o que não é nenhum dos outros.

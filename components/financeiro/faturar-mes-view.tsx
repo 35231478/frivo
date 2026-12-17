@@ -179,7 +179,7 @@ function ResumoGerado({ resumo, onFechar }: { resumo: ResumoFaturamento; onFecha
         )}
         <p className="text-xs text-ink-muted">O boleto sai pela fatura depois da nota autorizada.</p>
         <div className="flex justify-end gap-2">
-          <Link href="/financeiro/contas-receber" className="btn-secondary">Ver contas a receber</Link>
+          <Link href="/financeiro/contas-receber?fatura=1" className="btn-secondary" data-ver-faturas>Ver as faturas</Link>
           <button type="button" className="btn-primary" onClick={onFechar} data-fechar-resumo>Concluir</button>
         </div>
       </div>

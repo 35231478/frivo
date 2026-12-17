@@ -271,7 +271,7 @@ describe("blocos e rótulos (como o Conta Azul)", () => {
     expect(txt($("[data-titulo-detalhe]"))).toBe("Detalhes da receita");
     expect(txt($("[data-documento-detalhe] [data-detalhe-numero]"))).toBe("CR-2026-0042");
     expect($$("[data-documento-detalhe] [data-vinculo]").map((a) => [a.getAttribute("href"), txt(a)])).toEqual([
-      ["/financeiro/medicoes/m1", "Medição MED-2026-0007"], ["/ordens/os1", "OS-2026-0300"],
+      ["/financeiro/faturas/m1", "Fatura 2026-0007"], ["/ordens/os1", "OS-2026-0300"],
     ]);
     const bloco = "[data-bloco=lancamento]";
     expect(txt($(`${bloco} h3`))).toBe("Informações de lançamento");
@@ -807,7 +807,7 @@ describe("dica do Resumo do lançamento", () => {
     const balao = () => $$("[data-dica-texto]").find((b) => !b.hidden) ?? null;
     expect(balao()).not.toBeNull();
     expect($$("[data-dica-texto]:not([hidden]) [data-linha-dica]").map((l) => txt(l))).toEqual([
-      "Medição MED-2026-0007 · CR-2026-0042", "Categoria: Serviços de manutenção", "Cliente: Clínica Exemplo",
+      "Fatura 2026-0007 · CR-2026-0042", "Categoria: Serviços de manutenção", "Cliente: Clínica Exemplo",
     ]);
     await act(async () => { gatilho.dispatchEvent(new PointerEvent("pointerout", { pointerType: "mouse", bubbles: true, relatedTarget: document.body })); });
     await esperar();

@@ -14,6 +14,7 @@ import {
   FileCheck, ScrollText, Receipt, DollarSign, Trash2,
 } from "lucide-react";
 import { motivoNaoRegistrarPagamento } from "@/lib/faturamento/fatura";
+import { EVENTO_EMITIR_NOTA, type ChavePasso } from "@/lib/faturamento/fatura-detalhe";
 import { chaveHojeBR } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { GavetaPedido } from "@/components/pedido-cliente/gaveta-pedido";
@@ -32,7 +33,15 @@ interface MedicaoAcoesProps {
   bancoAtivo?: boolean;
   /** QA-65: a forma que o "Informar recebimento" já traz (a da conta, senão a do orçamento aprovado); null = Boleto */
   formaSugerida?: string | null;
+  /**
+   * Faturar o mês (PR2): o próximo passo da fatura (lib/faturamento/fatura-detalhe). Com ele, só esse botão fica em
+   * destaque e os outros viram secundários. Sem ele (undefined), os botões como sempre foram.
+   */
+  proximo?: ChavePasso | null;
+  /** Emite NFS-e aqui (módulo fiscal e permissão): o "Emitir nota" abre a emissão no quadro da NFS-e */
+  emiteNota?: boolean;
 }
+
 
 /** O resultado da emissão na fatura em uma frase */
 export function textoBoletosDaFatura(r: { emitidas: string[]; jaTinham: string[]; emailNaoSaiu: string[] }): string {
@@ -56,7 +65,7 @@ const FEITO = (acao: string, doc: string): string => ({
   CANCELAR: `${doc} cancelada.`,
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, motivoNaoExcluir, bancoAtivo, formaSugerida }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, motivoNaoExcluir, bancoAtivo, formaSugerida, proximo, emiteNota }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -66,6 +75,9 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
   const podeEmitirBoleto = usePermissoes().pode("financeiro", "contasReceber");
   const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;
   const doc = avulsa ? "Fatura" : "Medição";
+  // PR2: com o próximo passo, só ele em destaque; sem (undefined), as cores de sempre
+  const comPasso = proximo !== undefined;
+  const destaque = (chave: ChavePasso, sempre: "primary" | "success" = "primary") => (!comPasso ? sempre : proximo === chave ? sempre : "secondary");
   const [carregando, setCarregando] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null);
   const [painel, setPainel] = useState<Painel>(null);
@@ -229,7 +241,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
             <Button variant="primary" onClick={() => executar("ENVIAR", { canal: "copiar" }, "copiar")} loading={carregando === "copiar"}>
               <Link2 className="w-4 h-4" /> Reenviar / copiar link
             </Button>
-            <Button variant="success" data-aprovar-manual onClick={() => executar("APROVAR_MANUAL")} loading={carregando === "APROVAR_MANUAL"}>
+            <Button variant={comPasso ? "secondary" : "success"} data-aprovar-manual onClick={() => executar("APROVAR_MANUAL")} loading={carregando === "APROVAR_MANUAL"}>
               <FileCheck className="w-4 h-4" /> Registrar aprovação manual
             </Button>
           </>
@@ -243,10 +255,19 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
         )}
 
         {/* PC_RECEBIDO → registrar NF */}
+        {/* PR2: com a NFS-e aqui, "Emitir nota" (abre a emissão no quadro da NFS-e) é o passo; registrar a nota feita fora fica ao lado */}
         {podeMexer && status === "PC_RECEBIDO" && (
-          <Button variant="primary" data-registrar-nf onClick={() => setPainel(painel === "NF" ? null : "NF")}>
+          <>
+          {emiteNota && (
+            <Button variant={destaque("NOTA")} data-proximo-emitir-nota
+              onClick={() => { window.dispatchEvent(new Event(EVENTO_EMITIR_NOTA)); document.getElementById("nfse")?.scrollIntoView({ behavior: "smooth" }); }}>
+              <Send className="w-4 h-4" /> Emitir nota
+            </Button>
+          )}
+          <Button variant={emiteNota ? "secondary" : "primary"} data-registrar-nf onClick={() => setPainel(painel === "NF" ? null : "NF")}>
             <Receipt className="w-4 h-4" /> Registrar NF emitida
           </Button>
+          </>
         )}
 
         {/* NF_EMITIDA → emitir o boleto no banco (com o banco ligado) ou registrar o gerado fora */}
@@ -264,11 +285,11 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
         {/* Registrar pagamento: só depois da aprovação do cliente (D7). Aguardando aprovação, fica indisponível */}
         {podeMexer && status !== "RASCUNHO" && status !== "PAGO" && status !== "CANCELADA" && (
           motivoPagamento ? (
-            <Button variant="success" disabled title={motivoPagamento} data-pagamento-indisponivel>
+            <Button variant={comPasso ? "secondary" : "success"} disabled title={motivoPagamento} data-pagamento-indisponivel>
               <DollarSign className="w-4 h-4" /> Informar recebimento
             </Button>
           ) : (
-            <Button variant="success" data-registrar-pagamento onClick={() => setPainel(painel === "PAGAMENTO" ? null : "PAGAMENTO")}>
+            <Button variant={destaque("RECEBIMENTO", "success")} data-registrar-pagamento onClick={() => setPainel(painel === "PAGAMENTO" ? null : "PAGAMENTO")}>
               <DollarSign className="w-4 h-4" /> Informar recebimento
             </Button>
           )

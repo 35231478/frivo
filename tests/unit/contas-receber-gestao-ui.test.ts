@@ -380,7 +380,7 @@ describe("painel do detalhe (PR A; era a gaveta) e a lista", () => {
     const g = $("[data-detalhes-conta=cr1]")!;
     expect(g).not.toBeNull();
     expect($$("[data-detalhe-origem] [data-vinculo]").map((a) => [a.getAttribute("href"), txt(a)])).toEqual([
-      ["/financeiro/medicoes/m1", "Medição MED-2026-0003"], ["/ordens/os1", "OS-2026-0101"],
+      ["/financeiro/faturas/m1", "Fatura 2026-0003"], ["/ordens/os1", "OS-2026-0101"],
     ]);
     expect(txt($("[data-detalhe-origem]"))).toContain("Relatório REL-2026-0001");
     expect(txt($("[data-detalhe-itens]"))).toContain("Troca de compressor");
@@ -419,11 +419,11 @@ describe("painel do detalhe (PR A; era a gaveta) e a lista", () => {
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
     await montar(createElement(ContasReceberView, props as any));
     expect($("[data-detalhes-conta]")).toBeNull();
-    expect($<HTMLAnchorElement>("[data-origem-conta]")!.getAttribute("href")).toBe("/financeiro/medicoes/m1");
+    expect($<HTMLAnchorElement>("[data-origem-conta]")!.getAttribute("href")).toBe("/financeiro/faturas/m1");
     const cartao = $("[data-cartao-conta=cr1]")!;
     expect(cartao.closest("[data-cartoes-receber]")!.className).toContain("md:hidden");
     expect(cartao.querySelector("[data-acao=menu]")).not.toBeNull();
-    expect(txt(cartao)).toContain("Medição MED-2026-0003");
+    expect(txt(cartao)).toContain("Fatura 2026-0003");
     await clicar($("[data-abrir-detalhes=cr1]"));
     expect($("[data-detalhes-conta=cr1]")).not.toBeNull();
     expect(chamadas.some((c) => c.url === "/api/contas-receber/cr1")).toBe(true);

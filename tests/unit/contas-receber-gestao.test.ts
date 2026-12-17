@@ -27,7 +27,9 @@ describe("origem e documento fiscal", () => {
   });
   it("links da origem e da conta", () => {
     expect(origemComLink({})).toBeNull();
-    expect(origemComLink({ medicaoId: "m1", medicaoNumero: "MED-1" })).toEqual({ rotulo: "Medição MED-1", href: "/financeiro/medicoes/m1" });
+    // Faturar o mês (PR2): toda medição financeira aparece como a fatura e abre o detalhe da fatura
+    expect(origemComLink({ medicaoId: "m1", medicaoNumero: "MED-1" })).toEqual({ rotulo: "Fatura 1", href: "/financeiro/faturas/m1" });
+    expect(origemComLink({ medicaoId: "m2", medicaoNumero: "MED-2026-0012", medicaoAvulsa: true })).toEqual({ rotulo: "Fatura 2026-0012", href: "/financeiro/faturas/m2" });
     expect(origemComLink({ orcamentoId: "o1", orcamentoCodigo: "ORC-1" })).toEqual({ rotulo: "Orçamento ORC-1", href: "/orcamentos/o1" });
     expect(origemComLink({ contratoId: "c1", contratoNumero: "CT-1" })).toEqual({ rotulo: "Contrato CT-1", href: "/contratos/c1" });
     expect(origemComLink({ orcamentoId: "o1" })).toEqual({ rotulo: "Orçamento", href: "/orcamentos/o1" });

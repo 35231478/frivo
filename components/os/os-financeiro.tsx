@@ -11,7 +11,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { BotaoFaturar, type FaturaExistente, type FaturamentoOrigem } from "@/components/faturamento/botao-faturar";
 import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/etiqueta-pedido";
-import { rotuloMedicao } from "@/lib/faturamento/fatura";
+import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 
 const COR_MEDICAO: Record<string, string> = {
   RASCUNHO: "bg-surface-linha text-ink-muted",
@@ -120,10 +120,10 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
       ) : (
         <div className="space-y-3">
           {medicoes.map((m) => (
-            <a key={m.id} href={m.avulsa ? `/financeiro/faturas/${m.id}` : `/financeiro/medicoes/${m.id}`} className="flex items-center justify-between border border-surface-border rounded-lg p-4 hover:border-primary-300 transition-colors">
+            <a key={m.id} href={`/financeiro/faturas/${m.id}`} className="flex items-center justify-between border border-surface-border rounded-lg p-4 hover:border-primary-300 transition-colors">
               <div className="flex items-center gap-2 min-w-0">
                 <Receipt className="w-4 h-4 text-ink-muted shrink-0" />
-                <span className="font-medium text-ink truncate">{rotuloMedicao(m)}</span>
+                <span className="font-medium text-ink truncate">{rotuloFatura(m.numero)}</span>
                 <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${COR_MEDICAO[m.status] ?? "bg-surface-linha text-ink-muted"}`}>
                   {LABELS_STATUS_MEDICAO?.[m.status as never] ?? m.status}
                 </span>

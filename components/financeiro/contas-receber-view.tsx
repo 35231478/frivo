@@ -1,5 +1,6 @@
 "use client";
 
+import { Tabs } from "@/components/ui/tabs";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -112,6 +113,8 @@ export interface FiltrosReceber {
   boleto?: string;
   /** PR 6: a Conta da barra ("id1,id2,branco"; vazio = todas), a origem, a data do lançamento e a previsão (de/até) */
   contas?: string; origem?: string; lancDe?: string; lancAte?: string; prevDe?: string; prevAte?: string;
+  /** Faturar o mês (PR2): "1" = a aba Faturas (as contas que vêm de uma fatura) */
+  fatura?: string;
   /** Os do Conta Azul que faltavam: recebimento (de/até), recorrência (SIM/NAO) e data de cadastro (de/até) */
   recDe?: string; recAte?: string; recorrencia?: string; cadDe?: string; cadAte?: string;
   /** PR 6: a coluna da ordem e o sentido (vazio = vencimento, do mais antigo) */
@@ -425,6 +428,14 @@ function ContasReceberCorpo({
         </div>
       </div>
 
+      {/* Faturar o mês (PR2): as faturas ficam aqui, na aba Faturas (as contas que vêm de uma fatura) */}
+      <div className="print:hidden" data-abas-receber>
+        <Tabs tabs={[{ id: "todas", label: "Todas as contas" }, { id: "faturas", label: "Faturas" }]}
+          active={filtros.fatura === "1" ? "faturas" : "todas"} onChange={(id) => navegar({ fatura: id === "faturas" ? "1" : null })}>
+          {() => null}
+        </Tabs>
+      </div>
+
       {/* No papel: o filtro em texto no lugar da barra (que é de mexer, não de ler) */}
       <div className="hidden print:block text-xs text-ink-muted space-y-0.5" data-filtro-impressao>
         <p>{filtroEmTexto.join(" · ")}</p>
@@ -656,7 +667,7 @@ const VAZIO_CARD: Record<string, string> = {
 };
 
 /** FIN-21: algum filtro além do período (busca, card, Conta, painel "Mais filtros") */
-export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "contas", "origem", "lancDe", "lancAte", "prevDe", "prevAte", "recDe", "recAte", "recorrencia", "cadDe", "cadAte", "valorMin", "valorMax", "status", "cancelados", "aviso", "boleto"]): boolean {
+export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card", "clienteId", "categoria", "centro", "forma", "contas", "origem", "fatura", "lancDe", "lancAte", "prevDe", "prevAte", "recDe", "recAte", "recorrencia", "cadDe", "cadAte", "valorMin", "valorMax", "status", "cancelados", "aviso", "boleto"]): boolean {
   return chaves.some((k) => !!(f as Record<string, unknown>)[k]);
 }
 

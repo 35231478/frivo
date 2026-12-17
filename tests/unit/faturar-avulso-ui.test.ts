@@ -92,14 +92,16 @@ describe("Botão \"Faturar\"", () => {
     expect(nav.push).not.toHaveBeenCalled();
   });
 
-  it("já faturado: \"Faturado: Fatura 2026-0012\" com Abrir (Financeiro) — nunca o botão; medição comum aparece como medição", () => {
-    montar({ fatura: { id: "m9", numero: "MED-2026-0012", avulsa: true } });
+  it("já faturado: \"Cobrada na fatura 2026-0012\" com Abrir (Financeiro) — nunca o botão; a de contrato também é fatura", () => {
+    montar({ origem: "OS", fatura: { id: "m9", numero: "MED-2026-0012", avulsa: true } });
     expect($("[data-faturar]")).toBeNull();
-    expect(txt($("[data-fatura-da-origem] p"))).toBe("Faturado: Fatura 2026-0012");
+    expect(txt($("[data-fatura-da-origem] p"))).toBe("Cobrada na fatura 2026-0012");
     expect($<HTMLAnchorElement>("[data-abrir-fatura]")!.getAttribute("href")).toBe("/financeiro/faturas/m9");
     act(() => root.unmount()); caixa.remove();
     montar({ fatura: { id: "m2", numero: "MED-2026-0002", avulsa: false }, podeVer: false });
-    expect(txt($("[data-rotulo-fatura]"))).toBe("Medição MED-2026-0002");
+    expect(txt($("[data-fatura-da-origem] p"))).toBe("Cobrado na fatura 2026-0002");
+    // Faturar o mês (PR2): a medição do contrato ou do Faturar o mês também é "a fatura" na ficha da OS
+    expect(txt($("[data-rotulo-fatura]"))).toBe("2026-0002");
     expect($("[data-abrir-fatura]")).toBeNull();
   });
 
