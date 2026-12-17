@@ -190,7 +190,7 @@ function LimiteDeAcessos({ clienteId, acessos, onSalvo }: { clienteId: string; a
         <p className={cn("text-xs", cheio ? "text-atencao-texto" : "text-ink-muted")}>
           {cheio ? "Limite atingido. Revogue um acesso ou aumente o limite."
             : acessos.valendo ? "Revogar um acesso devolve a vaga."
-            : "O limite passa a valer quando alguém recebe papel ou quando você troca o número."}
+            : "O limite passa a valer quando alguém recebe papel ou quando o número é trocado aqui."}
         </p>
       </div>
       <div className="flex items-end gap-2">
