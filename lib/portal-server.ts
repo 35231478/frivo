@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getPortalSession, type PortalSession } from "@/lib/auth-portal";
 import { ROTA_TROCA_PORTAL } from "@/lib/portal/senha-provisoria";
 import { acento, neutro } from "@/lib/ui/tokens";
+import { escopoDoLocal, locaisDoContato } from "@/lib/portal/escopo-local";
 
 /** Garante uma sessão de portal; sem sessão, o login; com a troca de senha pendente, a tela de troca. */
 export async function requirePortalSession(): Promise<PortalSession> {
@@ -30,12 +31,26 @@ export function podeVerChamados(sessao: PortalSession): boolean {
   return exigePermissao(sessao, "verOS") || exigePermissao(sessao, "abrirChamados");
 }
 
+/** O escopo das OS de um contato: quem abriu (PC-03) e os locais (#607) */
+export type EscopoDasOs = { contatoOrigemId?: string } & ReturnType<typeof escopoDoLocal>;
+
 /**
  * PC-03: quais OS do cliente o contato acompanha. Com `verOS`, todas; só com `abrirChamados`, as que ele mesmo abriu
  * (o chamado guarda quem abriu em `contatoOrigemId`). Vale na lista, no detalhe, no Início e no equipamento.
+ * Acessos por local (#607): o Usuário de local, além disso, só as OS dos locais dele (`escopoDoLocal`). `papel` e
+ * `locais` são obrigatórios aqui de propósito: quem monta o contato à mão não esquece o local.
  */
-export function escopoDasOs(user: { id: string; permissoes?: Record<string, boolean> | null }): { contatoOrigemId?: string } {
-  return user.permissoes?.verOS ? {} : { contatoOrigemId: user.id };
+export function escopoDasOs(user: { id: string; permissoes?: Record<string, boolean> | null } & Required<Pick<PortalSession["user"], "papel" | "locais">> | PortalSession["user"]): EscopoDasOs {
+  return { ...(user.permissoes?.verOS ? {} : { contatoOrigemId: user.id }), ...escopoDoLocal(user) };
+}
+
+/** Os locais do cliente que o contato vê (para os seletores e os filtros de local das telas) */
+export async function locaisDoPortal(user: PortalSession["user"], op: { soAtivos?: boolean } = {}): Promise<{ id: string; nome: string }[]> {
+  const locais = locaisDoContato(user);
+  return prisma.unidade.findMany({
+    where: { empresaId: user.empresaId, clienteId: user.clienteId, ...(op.soAtivos ? { ativo: true } : {}), ...(locais ? { id: { in: locais } } : {}) },
+    select: { id: true, nome: true }, orderBy: { nome: "asc" },
+  });
 }
 
 /** Uma leitura por requisição: o layout e a página pedem a mesma marca (`cache`) */

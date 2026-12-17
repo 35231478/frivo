@@ -6,6 +6,7 @@
  * quando a empresa desligou as ocorrências ou a seção do portal (Configurações › Ocorrências).
  */
 import { prisma } from "@/lib/prisma";
+import { locaisDoContato, type ContatoComLocais } from "@/lib/portal/escopo-local";
 import { chaveDiaBR } from "@/lib/fuso";
 import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
 import { fotoDoEquipamentoPortal, inicioDaPrimeiraFoto } from "@/lib/portal/equipamentos-server";
@@ -13,8 +14,11 @@ import { ROTULO_ETAPA_CLIENTE, ROTULO_TIPO, TIPOS_DO_EQUIPAMENTO, diasEntre, eta
 import { configOcorrencias } from "@/lib/ocorrencias/quem-trata-server";
 import { ABERTA, corretivaDa, ondeFotosDoProblema, SELECT_LIGACOES } from "@/lib/ocorrencias/servidor";
 
-/** `unidadeId`: só um local do cliente (o filtro de local do Início do portal) */
-export interface ClienteDaOcorrencia { empresaId: string; clienteId: string; unidadeId?: string }
+/**
+ * `unidadeId`: só um local do cliente (o filtro de local do Início do portal). `papel` e `locais`: o Usuário de local
+ * só vê os locais dele (#607); a sessão do portal serve direto.
+ */
+export interface ClienteDaOcorrencia extends ContatoComLocais { empresaId: string; clienteId: string; unidadeId?: string }
 
 export interface EquipamentoAtencao {
   /** A ocorrência */
@@ -46,10 +50,15 @@ export const rotaFotoOcorrenciaPortal = (ocorrenciaId: string, fotoId: string) =
   `/api/portal/ocorrencias/${encodeURIComponent(ocorrenciaId)}/foto?f=${encodeURIComponent(fotoId)}`;
 
 /** O filtro das abertas que o cliente vê (a rota da foto usa o mesmo) */
-export const ondeAtencaoDoCliente = (c: ClienteDaOcorrencia) => ({
-  empresaId: c.empresaId, ...ABERTA, tipo: { in: [...TIPOS_DO_EQUIPAMENTO] }, clienteId: c.clienteId,
-  equipamento: { ativo: true, unidade: { empresaId: c.empresaId, clienteId: c.clienteId, ativo: true, ...(c.unidadeId ? { id: c.unidadeId } : {}) } },
-});
+export const ondeAtencaoDoCliente = (c: ClienteDaOcorrencia) => {
+  // O local escolhido na tela, dentro dos locais que o contato vê (fora deles, nenhum)
+  const locais = locaisDoContato(c);
+  const ids = c.unidadeId ? (locais && !locais.includes(c.unidadeId) ? [] : [c.unidadeId]) : locais;
+  return {
+    empresaId: c.empresaId, ...ABERTA, tipo: { in: [...TIPOS_DO_EQUIPAMENTO] }, clienteId: c.clienteId,
+    equipamento: { ativo: true, unidade: { empresaId: c.empresaId, clienteId: c.clienteId, ativo: true, ...(ids ? { id: { in: ids } } : {}) } },
+  };
+};
 
 /** A reclamação pelo portal desligada (Configurações › Ocorrências › Portal do cliente) */
 export const MSG_RECLAMACAO_DESLIGADA = "Esta empresa não recebe reclamações pelo portal.";

@@ -28,7 +28,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   const fotoId = req.nextUrl.searchParams.get("f")?.slice(0, 40);
   if (!fotoId) return naoAchou;
   const o = await prisma.pmocOcorrencia.findFirst({
-    where: { id, ...ondeAtencaoDoCliente({ empresaId, clienteId }) },
+    // Acessos por local (#607): a sessão leva o papel e os locais (a ocorrência de outro local é 404)
+    where: { id, ...ondeAtencaoDoCliente(sessao.user) },
     select: { equipamentoId: true, atividadeId: true, eventos: { select: { atividadeId: true } } },
   });
   const onde = o ? ondeFotosDoProblema(empresaId, o) : null;

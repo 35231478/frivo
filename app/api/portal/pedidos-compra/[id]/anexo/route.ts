@@ -17,6 +17,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
   const { id } = await params;
+  // Acessos por local (#607): o pedido de compra é do cliente inteiro, fora do Usuário de local (404, como o de outro cliente)
+  if (sessao.user.papel === "LOCAL") return NextResponse.json({ erro: "Arquivo não encontrado." }, { status: 404 });
   const p = await prisma.pedidoCliente.findFirst({
     where: { id, empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId, origem: "PORTAL" },
     select: { anexo: true, anexoNome: true },

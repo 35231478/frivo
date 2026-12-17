@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { partesNovas } from "@/lib/publico/local";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requirePortalSession, escopoDasOs } from "@/lib/portal-server";
+import { requirePortalSession, escopoDasOs, locaisDoPortal } from "@/lib/portal-server";
+import { locaisDoContato } from "@/lib/portal/escopo-local";
 import { ChamadoForm } from "@/components/portal/chamado-form";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { PortalTitulo } from "@/components/portal/portal-ui";
@@ -22,10 +23,12 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
   const { equipamento: equipamentoPedido, local: localPedido } = await searchParams;
   if (!user.permissoes?.abrirChamados) redirect("/portal/chamados");
 
+  // Acessos por local (#607): o Usuário de local só abre chamado nos locais dele (o servidor confere de novo)
+  const meusLocais = locaisDoContato(user);
   const [unidades, equipamentos, tipos, pendencias, obrigatorio, motivos] = await Promise.all([
-    prisma.unidade.findMany({ where: { clienteId: user.clienteId, empresaId: user.empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    locaisDoPortal(user, { soAtivos: true }),
     // Loja de Módulos: Equipamentos desligado = o chamado abre sem escolher equipamento (o servidor também ignora)
-    !(await temModulo(user.empresaId, "equipamentos")) ? Promise.resolve([]) : prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId } }, select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } }, orderBy: [{ nome: "asc" }, { marca: "asc" }] }),
+    !(await temModulo(user.empresaId, "equipamentos")) ? Promise.resolve([]) : prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId, ...(meusLocais ? { id: { in: meusLocais } } : {}) } }, select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } }, orderBy: [{ nome: "asc" }, { marca: "asc" }] }),
     // Rodada 2 (B+C): os tipos na ordem da empresa (a lista padrão nasce na 1ª leitura de quem não tem nenhum) e os motivos
     tiposProblemaDaEmpresa(user.empresaId),
     // PC-03: só as confirmações que o contato pode ver e fazer (quem só abre chamados, as do que abriu)
@@ -37,7 +40,9 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
   const prazos = await prazosDoChamadoPortal(user.empresaId, user.clienteId, unidades.map((u) => u.id));
   // Padrão: só mostra (não bloqueia). Com a opção da empresa: pede a confirmação — a emergência passa sempre
   const escolhido = equipamentoPedido ? equipamentos.find((e) => e.id === equipamentoPedido && unidades.some((u) => u.id === e.unidadeId)) ?? null : null;
-  const localInicial = !escolhido && typeof localPedido === "string" && unidades.some((u) => u.id === localPedido) ? localPedido : null;
+  // Sem local pedido, o local padrão do Usuário de local já vem marcado (decisão 2 do #607)
+  const localDaTela = typeof localPedido === "string" ? localPedido : user.localPadrao ?? null;
+  const localInicial = !escolhido && localDaTela && unidades.some((u) => u.id === localDaTela) ? localDaTela : null;
   const bloqueado = gateDoChamado({ obrigatorio, pendentes: pendencias.length }) === "BLOQUEADO";
 
   return (

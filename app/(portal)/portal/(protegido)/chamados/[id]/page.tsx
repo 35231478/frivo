@@ -35,7 +35,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
 
   const os = await prisma.ordemServico.findFirst({
     // PC-03: quem só abre chamados abre só o que abriu (campo direto: o spread aqui custava ~1 milhão de tipos ao tsc)
-    where: { id, empresaId: user.empresaId, clienteId: user.clienteId, contatoOrigemId: escopoDasOs(user).contatoOrigemId },
+    where: { id, empresaId: user.empresaId, clienteId: user.clienteId, ...escopoDasOs(user) },
     include: {
       responsavel: { select: { nome: true } },
       // Leva J: quem executou (as atividades), com as especialidades quando a empresa mostra
