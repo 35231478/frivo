@@ -129,6 +129,14 @@ describe.skipIf(!URL_PG)("Pessoas no portal: o Administrador do cliente gerencia
     expect(r.json.pessoas.map((p: any) => [p.nome, p.situacao, p.locais.map((l: any) => l.nome)])).toEqual([["Rui", "ATIVO", ["Unidade Sul"]]]);
     expect(r.json.locais.map((l: any) => l.id)).toEqual(["uN", "uS"]);
     expect(r.json.limite).toMatchObject({ limite: 3, usados: 3 });
+    // A conta fecha (revisão do #990): os outros acessos que contam aparecem à parte, o Administrador primeiro;
+    // a Vera (contato sem acesso) não conta e não aparece
+    expect(r.json.outros).toEqual([
+      { id: "ctCarlos", nome: "Carlos", administrador: true, situacao: "ATIVO" },
+      { id: "ctPaula", nome: "Paula", administrador: false, situacao: "ATIVO" },
+    ]);
+    const contam = r.json.pessoas.filter((p: any) => p.situacao !== "INATIVO").length + r.json.outros.length;
+    expect(contam).toBe(r.json.limite.usados);
     expect(JSON.stringify(r.json)).not.toContain("$2a$");
   });
 
@@ -193,6 +201,9 @@ describe.skipIf(!URL_PG)("Pessoas no portal: o Administrador do cliente gerencia
     const rui = await ler("ctRui");
     expect([rui.senha, rui.papelPortal, rui.locaisPortal]).toEqual([null, "LOCAL", [{ unidadeId: "uS", padrao: true }]]);
     expect((await lista()).json.limite.usados).toBe(4);
+    // o inativo continua na lista, mas fora da conta
+    const depois = (await lista()).json;
+    expect(depois.pessoas.filter((p: any) => p.situacao !== "INATIVO").length + depois.outros.length).toBe(depois.limite.usados);
 
     expect((await reenviar("ctRui")).json.pessoa.situacao).toBe("CONVITE");
     expect((await ler("ctRui")).trocarSenha).toBe(true);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy, MapPin, Send, UserPlus, Users } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,21 @@ export interface PessoaTela {
   locais: { id: string; nome: string; padrao: boolean }[];
 }
 interface Local { id: string; nome: string }
+/** Quem conta no limite e não é Usuário de local: o Administrador e os acessos que a empresa liberou */
+export interface OutroAcessoTela { id: string; nome: string; administrador: boolean; situacao: "ATIVO" | "CONVITE" }
 interface Convite { pessoa: PessoaTela; conviteEnviado: boolean; conviteErro: string | null; link: string | null; validadeConviteHoras: number }
+
+/**
+ * Os botões do formulário no celular: grudam logo acima da barra de baixo do portal (Início, Chamados, Mais), para
+ * nunca ficarem escondidos atrás dela; no computador, no fim do formulário, como sempre.
+ */
+const GRUDA_ACIMA_DA_BARRA = "sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 py-3 border-t border-surface-linha md:static md:mx-0 md:px-0 md:py-0 md:border-0 md:bg-transparent";
+const ACOES_DO_CONVITE = `flex justify-end gap-2 -mx-5 px-5 bg-white ${GRUDA_ACIMA_DA_BARRA}`;
+/** "Trocar locais" fica dentro da lista (que corta o que passa da borda): ali o bloco rola até ficar acima da barra */
+const ACIMA_DA_BARRA = "scroll-mb-[calc(5rem+env(safe-area-inset-bottom))] md:scroll-mb-0";
+
+/** O que conta no limite: o mesmo critério da empresa na ficha do cliente (lib/portal/limite-acessos-server) */
+const REGRA_DO_CONTADOR = "Contam os ativos e os convites enviados. Inativo não conta.";
 
 const SITUACAO: Record<Situacao, { texto: string; tom: TomStatus }> = {
   ATIVO: { texto: "Ativo", tom: "ok" },
@@ -34,8 +48,8 @@ const SITUACAO: Record<Situacao, { texto: string; tom: TomStatus }> = {
  * (nome, e-mail e os locais), reenvia o convite, inativa (a vaga volta) e troca os locais. O convite vai por e-mail;
  * o mesmo link pode seguir pelo WhatsApp.
  */
-export function PessoasPortal({ inicial, locais, limite, quemConvida, clienteNome }: {
-  inicial: PessoaTela[]; locais: Local[]; limite: { limite: number; usados: number } | null; quemConvida: string; clienteNome: string;
+export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvida, clienteNome }: {
+  inicial: PessoaTela[]; outros?: OutroAcessoTela[]; locais: Local[]; limite: { limite: number; usados: number } | null; quemConvida: string; clienteNome: string;
 }) {
   const [pessoas, setPessoas] = useState(inicial);
   const [uso, setUso] = useState(limite);
@@ -76,7 +90,8 @@ export function PessoasPortal({ inicial, locais, limite, quemConvida, clienteNom
       <div className="flex items-center justify-between gap-3 flex-wrap">
         {uso ? (
           <p className="text-sm text-ink-muted" data-pessoas-uso>
-            <span className="font-medium text-ink tabular-nums">{uso.usados} de {uso.limite}</span> acessos em uso, contando o Administrador
+            <span className="font-medium text-ink tabular-nums">{uso.usados} de {uso.limite}</span> acessos em uso
+            <span className="block text-xs" data-pessoas-regra>{REGRA_DO_CONTADOR}</span>
           </p>
         ) : <span />}
         {!convidando && (
@@ -148,6 +163,20 @@ export function PessoasPortal({ inicial, locais, limite, quemConvida, clienteNom
           </div>
         ))}
       </PortalSecao>
+
+      {outros.length > 0 && (
+        <PortalSecao titulo="Outros acessos" apoio={outros.length} corpo="lista" data-pessoas-outros>
+          {outros.map((o) => (
+            <div key={o.id} className="border-b border-surface-linha last:border-0 px-5 py-3 flex items-start justify-between gap-3" data-outro-acesso={o.id}>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink truncate">{o.nome}</p>
+                <p className="text-xs text-ink-muted">{o.administrador ? "Administrador, todos os locais" : "Liberado pela empresa, todos os locais"}</p>
+              </div>
+              <StatusPill tom={SITUACAO[o.situacao].tom} tamanho="sm" data-outro-situacao={o.situacao}>{SITUACAO[o.situacao].texto}</StatusPill>
+            </div>
+          ))}
+        </PortalSecao>
+      )}
     </div>
   );
 }
@@ -229,7 +258,7 @@ function FormConvite({ locais, onCancelar, onConvidado }: { locais: Local[]; onC
         <FormField label="Locais" name="locais" rotuloOculto>
           <EscolhaDeLocais locais={locais} marcados={marcados} padrao={padrao} onMarcados={setMarcados} onPadrao={setPadrao} />
         </FormField>
-        <div className="flex justify-end gap-2">
+        <div className={ACOES_DO_CONVITE} data-acoes-convite>
           <button type="button" className="btn-secondary" onClick={onCancelar}>Cancelar</button>
           <button type="submit" className="btn-primary" disabled={enviando} data-enviar-convite>
             <Send className="w-4 h-4" aria-hidden /> {enviando ? "Enviando…" : "Enviar convite"}
@@ -260,11 +289,15 @@ function EditarLocais({ pessoa, locais, onCancelar, onSalvo }: { pessoa: PessoaT
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
+  // Ao abrir, o bloco inteiro (com os botões) fica à vista, acima da barra de baixo no celular
+  const bloco = useRef<HTMLDivElement>(null);
+  useEffect(() => { bloco.current?.scrollIntoView({ block: "nearest" }); }, []);
+
   return (
-    <div className="rounded-lg border border-surface-border bg-surface-page p-3 space-y-3" data-editar-locais>
+    <div ref={bloco} className={`rounded-lg border border-surface-border bg-surface-page p-3 space-y-3 ${ACIMA_DA_BARRA}`} data-editar-locais>
       <EscolhaDeLocais locais={locais} marcados={marcados} padrao={padrao} onMarcados={setMarcados} onPadrao={setPadrao} />
       {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}
-      <div className="flex gap-2">
+      <div className="flex gap-2" data-acoes-locais>
         <button type="button" className="btn-primary" disabled={salvando} onClick={salvar} data-salvar-locais>{salvando ? "Salvando…" : "Salvar locais"}</button>
         <button type="button" className="btn-secondary" onClick={onCancelar}>Cancelar</button>
       </div>

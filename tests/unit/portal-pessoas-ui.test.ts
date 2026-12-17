@@ -63,13 +63,35 @@ async function montar(props: Partial<Record<string, unknown>> = {}) {
 describe("Portal › Pessoas", () => {
   it("a lista: nome, e-mail, locais e situação; o uso do limite", async () => {
     await montar();
-    expect(texto($("[data-pessoas-uso]"))).toBe("3 de 5 acessos em uso, contando o Administrador");
+    expect(texto($("[data-pessoas-uso]"))).toBe("3 de 5 acessos em usoContam os ativos e os convites enviados. Inativo não conta.");
+    // sem outros acessos informados, a seção não aparece
+    expect($("[data-pessoas-outros]")).toBeNull();
     expect(texto($("[data-pessoa-locais]", pessoa("ctRui")))).toBe("Unidade Sul");
     expect($("[data-pessoa-situacao]", pessoa("ctRui"))!.getAttribute("data-pessoa-situacao")).toBe("ATIVO");
     expect(texto($("[data-pessoa-situacao]", pessoa("ctVera")))).toBe("Convite enviado");
     // quem já criou a senha não tem "Reenviar convite"; o convite pendente tem
     expect($("[data-reenviar]", pessoa("ctRui"))).toBeNull();
     expect(texto($("[data-reenviar]", pessoa("ctVera")))).toBe("Reenviar convite");
+  });
+
+  it("a conta fecha: os outros acessos que contam (o Administrador e os liberados pela empresa) aparecem à parte", async () => {
+    await montar({ outros: [
+      { id: "ctCarlos", nome: "Carlos", administrador: true, situacao: "ATIVO" },
+      { id: "ctPaula", nome: "Paula", administrador: false, situacao: "CONVITE" },
+    ] });
+    const outros = $("[data-pessoas-outros]")!;
+    expect(texto($('[data-outro-acesso="ctCarlos"]', outros))).toBe("CarlosAdministrador, todos os locaisAtivo");
+    expect(texto($('[data-outro-acesso="ctPaula"]', outros))).toBe("PaulaLiberado pela empresa, todos os locaisConvite enviado");
+    // sem ações: quem gerencia esses acessos é a empresa
+    expect(outros.querySelector("button")).toBeNull();
+  });
+
+  it("no celular, os botões do convite grudam acima da barra de baixo; no computador, no fim do formulário", async () => {
+    await montar();
+    await clicar($("[data-convidar]"));
+    const acoes = $("[data-acoes-convite]")!.className;
+    expect(acoes).toContain("sticky bottom-[calc(4rem+env(safe-area-inset-bottom))]");
+    expect(acoes).toContain("md:static");
   });
 
   it("convidar: confere os campos, manda nome, e-mail e locais, e mostra o aviso com o WhatsApp e o link", async () => {

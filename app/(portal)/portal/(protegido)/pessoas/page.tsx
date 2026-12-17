@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function PessoasPage() {
   const sessao = await requirePortalSession();
   if (!(await podeGerirPessoas(sessao.user))) redirect("/portal/dashboard");
-  const { pessoas, locais, limite } = await pessoasDoCliente(sessao.user);
+  const { pessoas, outros, locais, limite } = await pessoasDoCliente(sessao.user);
   return (
     <div className="space-y-6 max-w-4xl">
       <PortalTitulo
@@ -24,6 +24,7 @@ export default async function PessoasPage() {
       />
       <PessoasPortal
         inicial={JSON.parse(JSON.stringify(pessoas))}
+        outros={outros}
         locais={locais}
         limite={limite ? { limite: limite.limite, usados: limite.usados } : null}
         quemConvida={sessao.user.name ?? "O Administrador"}

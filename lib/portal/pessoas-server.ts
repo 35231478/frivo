@@ -16,7 +16,7 @@ import { emailDePortalEmUso, MSG_EMAIL_PORTAL_EM_USO } from "@/lib/acesso/email-
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { enviarConvitePortal, VALIDADE_CONVITE_PORTAL_HORAS } from "@/lib/portal/recuperacao";
 import { cabeMaisUm, locaisEscolhidos, msgLimiteAtingido, type SituacaoDoLimite } from "@/lib/portal/limite-acessos";
-import { gravarLocais, limiteDoCliente, locaisDoCliente } from "@/lib/portal/limite-acessos-server";
+import { gravarLocais, limiteDoCliente, locaisDoCliente, ondeAcessoAtivo } from "@/lib/portal/limite-acessos-server";
 
 type Usuario = PortalSession["user"];
 
@@ -69,19 +69,45 @@ function paraPessoa(c: Linha): Pessoa {
   };
 }
 
-/** Os Usuários de local do cliente (o Administrador e os contatos sem papel ficam de fora: são da empresa) */
-export async function pessoasDoCliente(u: Usuario): Promise<{ pessoas: Pessoa[]; locais: { id: string; nome: string }[]; limite: SituacaoDoLimite | null }> {
+/**
+ * O acesso que conta no limite e não é Usuário de local: o Administrador e os contatos que a empresa liberou na ficha
+ * (sem papel). O Administrador do cliente não os gerencia, mas os vê: é o que fecha a conta "4 de 6 acessos em uso".
+ */
+export interface OutroAcesso {
+  id: string;
+  nome: string;
+  administrador: boolean;
+  situacao: Exclude<SituacaoDaPessoa, "INATIVO">;
+}
+
+/**
+ * Os Usuários de local do cliente (o Administrador e os contatos sem papel ficam de fora: são da empresa) e, à parte,
+ * os outros acessos que contam no limite. Contam os ativos e os convites enviados; o inativo (sem senha) não conta.
+ */
+export async function pessoasDoCliente(u: Usuario): Promise<{ pessoas: Pessoa[]; outros: OutroAcesso[]; locais: { id: string; nome: string }[]; limite: SituacaoDoLimite | null }> {
   const { empresaId, clienteId } = u;
-  const [linhas, locais, limite] = await Promise.all([
+  const [linhas, outros, locais, limite] = await Promise.all([
     prisma.contatoCliente.findMany({
       where: { empresaId, clienteId, ativo: true, papelPortal: "LOCAL" },
       select: SELECAO_PESSOA,
       orderBy: { nome: "asc" },
     }),
+    // O mesmo critério do contador (ondeAcessoAtivo), fora os Usuários de local
+    prisma.contatoCliente.findMany({
+      where: { ...ondeAcessoAtivo(empresaId, clienteId), OR: [{ papelPortal: null }, { papelPortal: { not: "LOCAL" } }] },
+      select: { id: true, nome: true, papelPortal: true, senha: true, trocarSenha: true },
+      orderBy: { nome: "asc" },
+    }),
     locaisDoCliente(empresaId, clienteId),
     limiteDoCliente(empresaId, clienteId),
   ]);
-  return { pessoas: (linhas as Linha[]).map(paraPessoa), locais, limite };
+  return {
+    pessoas: (linhas as Linha[]).map(paraPessoa),
+    outros: outros
+      .map((c) => ({ id: c.id, nome: c.nome, administrador: c.papelPortal === "ADMINISTRADOR", situacao: situacaoDaPessoa(c) as OutroAcesso["situacao"] }))
+      .sort((a, b) => Number(b.administrador) - Number(a.administrador) || a.nome.localeCompare(b.nome)),
+    locais, limite,
+  };
 }
 
 /** O Usuário de local deste cliente (outro papel, outro cliente ou outra empresa = null, e a rota responde 404) */
