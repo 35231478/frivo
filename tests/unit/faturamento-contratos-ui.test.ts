@@ -39,12 +39,12 @@ const exec = (o: Record<string, unknown>) => ({
   id: "x", etapa: "MEDICAO", situacao: "PENDENTE", erro: null, tentativas: 0, atualizadoEm: "2026-11-20T11:23:00.000Z", medicao: null, nf: null, cobrancas: [], ...o,
 });
 const LINHAS: LinhaFaturamentoContrato[] = [
-  linha({ contratoId: "a", aprovacaoAutomatica: true, execucao: exec({ id: "ea", etapa: "CONCLUIDA", situacao: "CONCLUIDA", medicao: { id: "m1", numero: "MED-2026-0007", status: "NF_EMITIDA", nfNumero: "123" }, nf: { numero: "123", situacao: "AUTORIZADA" }, cobrancas: [{ id: "cr1", numero: "CT-1/202611", boleto: "EMITIDO" }] }) as any }),
-  linha({ contratoId: "b", valor: 900, frequencia: "a cada 3 meses", execucao: exec({ id: "eb", etapa: "APROVACAO", situacao: "AGUARDANDO", medicao: { id: "m2", numero: "MED-2026-0008", status: "AGUARDANDO_APROVACAO", nfNumero: null } }) as any }),
+  linha({ contratoId: "a", aprovacaoAutomatica: true, execucao: exec({ id: "ea", etapa: "CONCLUIDA", situacao: "CONCLUIDA", medicao: { id: "m1", numero: "MED-2026-0007", status: "NF_EMITIDA", nfNumero: "123", situacao: "NF emitida" }, nf: { numero: "123", situacao: "AUTORIZADA" }, cobrancas: [{ id: "cr1", numero: "CT-1/202611", boleto: "EMITIDO" }] }) as any }),
+  linha({ contratoId: "b", valor: 900, frequencia: "a cada 3 meses", execucao: exec({ id: "eb", etapa: "APROVACAO", situacao: "AGUARDANDO", medicao: { id: "m2", numero: "MED-2026-0008", status: "AGUARDANDO_APROVACAO", nfNumero: null, situacao: "Aguardando aprovação" } }) as any }),
   linha({ contratoId: "c", execucao: exec({ id: "ec", etapa: "MEDICAO", situacao: "FALHA", tentativas: 3, erro: "banco fora do ar" }) as any }),
-  linha({ contratoId: "f", execucao: exec({ id: "ef", etapa: "NFSE", situacao: "AGUARDANDO", medicao: { id: "m3", numero: "MED-2026-0009", status: "PC_RECEBIDO", nfNumero: null }, nf: { numero: null, situacao: "PREFEITURA" } }) as any }),
-  linha({ contratoId: "g", execucao: exec({ id: "eg", etapa: "NFSE", situacao: "PENDENCIA", erro: "A prefeitura não aceitou a NFS-e: código inválido.", medicao: { id: "m4", numero: "MED-2026-0010", status: "PC_RECEBIDO", nfNumero: null }, nf: { numero: null, situacao: "NAO_ACEITA" } }) as any }),
-  linha({ contratoId: "h", execucao: exec({ id: "eh", etapa: "BOLETO", situacao: "PENDENCIA", medicao: { id: "m5", numero: "MED-2026-0011", status: "NF_EMITIDA", nfNumero: "88" }, nf: { numero: "88", situacao: "MANUAL" }, cobrancas: [{ id: "p1", numero: "CR-2026-0001/1", boleto: "EMITIDO" }, { id: "p2", numero: "CR-2026-0001/2", boleto: null }] }) as any }),
+  linha({ contratoId: "f", execucao: exec({ id: "ef", etapa: "NFSE", situacao: "AGUARDANDO", medicao: { id: "m3", numero: "MED-2026-0009", status: "PC_RECEBIDO", nfNumero: null, situacao: "Pedido recebido" }, nf: { numero: null, situacao: "PREFEITURA" } }) as any }),
+  linha({ contratoId: "g", execucao: exec({ id: "eg", etapa: "NFSE", situacao: "PENDENCIA", erro: "A prefeitura não aceitou a NFS-e: código inválido.", medicao: { id: "m4", numero: "MED-2026-0010", status: "PC_RECEBIDO", nfNumero: null, situacao: "Pedido recebido" }, nf: { numero: null, situacao: "NAO_ACEITA" } }) as any }),
+  linha({ contratoId: "h", execucao: exec({ id: "eh", etapa: "BOLETO", situacao: "PENDENCIA", medicao: { id: "m5", numero: "MED-2026-0011", status: "NF_EMITIDA", nfNumero: "88", situacao: "NF emitida" }, nf: { numero: "88", situacao: "MANUAL" }, cobrancas: [{ id: "p1", numero: "CR-2026-0001/1", boleto: "EMITIDO" }, { id: "p2", numero: "CR-2026-0001/2", boleto: null }] }) as any }),
   linha({ contratoId: "d", previsto: "Fatura no dia 20" }),
   linha({ contratoId: "e", previsto: "Sem cobrança neste mês" }),
 ];
@@ -177,12 +177,12 @@ describe("Faturamento de contratos", () => {
     await montar();
     expect($("[data-cards]")).not.toBeNull();
   });
-  it("QA-40: contratos sem faturamento automático do mês — medição, conta já lançada ou Falta gerar, e o Gerar medições no mês da tela", async () => {
+  it("QA-40: contratos sem faturamento automático do mês — fatura ou conta no mesmo padrão (documento · situação), ou Falta gerar; sem o Gerar medições", async () => {
     const ZERO: ResumoFaturamentoContratos = { contratos: { q: 0, v: 0 }, concluidas: { q: 0, v: 0 }, andamento: { q: 0, v: 0 }, atencao: { q: 0, v: 0 } };
     const manuais = [
       { contratoId: "m1", contratoNumero: "CT-45", cliente: "Colégio", valor: 1500, medicao: null, conta: null },
-      { contratoId: "m2", contratoNumero: "CT-41", cliente: "Colégio", valor: 2100, medicao: { id: "med2", numero: "MED-2", status: "RASCUNHO" }, conta: null },
-      { contratoId: "m3", contratoNumero: "CT-38", cliente: "Clínica", valor: 2450, medicao: null, conta: { id: "cr939", numero: "CR-939" } },
+      { contratoId: "m2", contratoNumero: "CT-41", cliente: "Colégio", valor: 2100, medicao: { id: "med2", numero: "MED-2", status: "RASCUNHO", situacao: "Rascunho" }, conta: null },
+      { contratoId: "m3", contratoNumero: "CT-38", cliente: "Clínica", valor: 2450, medicao: null, conta: { id: "cr939", numero: "CR-939", situacao: "Recebido" } },
     ];
     const { FaturamentoContratosView } = await import("@/components/financeiro/faturamento-contratos-view");
     await act(async () => root.render(createElement(FaturamentoContratosView, { periodo: PERIODO, linhas: [], resumo: ZERO, soAtencao: false, manuais, competencia: { ano: 2026, mes: 11 } })));
@@ -193,12 +193,13 @@ describe("Faturamento de contratos", () => {
     expect($('[data-contrato-manual="m1"] [data-falta-gerar]')!.textContent).toBe("Falta gerar");
     expect($('[data-contrato-manual="m2"] [data-manual-medicao]')!.getAttribute("href")).toBe("/financeiro/faturas/med2");
     expect($('[data-contrato-manual="m2"]')!.textContent).toContain("Fatura 2 · Rascunho");
-    expect($('[data-contrato-manual="m3"] [data-manual-conta]')!.textContent).toBe("Já cobrado: CR-939");
+    // Ajustes do Faturar o mês (ponto 7): a conta no mesmo padrão da fatura, o documento e a situação
+    expect($('[data-contrato-manual="m3"] [data-manual-conta]')!.textContent).toBe("CR-939 · Recebido");
     expect($('[data-contrato-manual="m3"] [data-manual-conta]')!.getAttribute("href")).toBe("/financeiro/contas-receber?conta=cr939&periodo=todos");
-    // O Gerar medições abre no mês da tela
-    await act(async () => { [...secao.querySelectorAll("button")].find((b) => b.textContent?.includes("Gerar medições do mês"))!.click(); });
-    expect(secao.querySelector<HTMLSelectElement>("[data-gerar-mes]")!.value).toBe("11");
-    expect(secao.querySelector<HTMLInputElement>("[data-gerar-ano]")!.value).toBe("2026");
+    // Ajustes do Faturar o mês (ponto 5): um caminho só, o "Faturar o mês" do topo (o "Gerar medições do mês" saiu)
+    expect(document.body.textContent).not.toContain("Gerar medições do mês");
+    expect([...secao.querySelectorAll("button")].map((b) => b.textContent ?? "").filter((t) => /gerar/i.test(t))).toEqual([]);
+    expect($("[data-faturar-mes]")!.getAttribute("href")).toBe("/financeiro/faturar?competencia=2026-11");
     // No filtro "Com pendência", a lista dos manuais não aparece
     act(() => root.unmount());
     root = createRoot(caixa);

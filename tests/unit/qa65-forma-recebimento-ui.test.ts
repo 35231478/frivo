@@ -40,7 +40,9 @@ async function montar(props: Record<string, unknown>) {
   await act(async () => {});
 }
 async function abrirPagamento() {
-  await clicar(caixa.querySelector("[data-registrar-pagamento]"));
+  // Ajustes do Faturar o mês (ponto 4): fora do próximo passo, o "Informar recebimento" fica no "Mais ações"
+  if (!caixa.querySelector("[data-registrar-pagamento]")) await clicar(caixa.querySelector("[data-mais-acoes]"));
+  await clicar(caixa.querySelector("[data-registrar-pagamento]") ?? document.querySelector("[data-menu-acoes] [data-registrar-pagamento]"));
   return [...caixa.querySelectorAll("select")].find((s) => txt(s.closest("label, div")).includes("Forma de pagamento")) ?? caixa.querySelectorAll("select")[0];
 }
 const confirmar = () => clicar([...caixa.querySelectorAll("button")].find((b) => txt(b).includes("Confirmar recebimento")));

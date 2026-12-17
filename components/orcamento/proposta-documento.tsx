@@ -64,7 +64,7 @@ export interface PropostaDocumentoProps {
     estado?: string | null;
     cep?: string | null;
   };
-  responsavelTecnico?: { nome: string; crea?: string | null; formacao?: string | null } | null;
+  responsavelTecnico?: { nome: string; crea?: string | null; formacao?: string | null; registroUf?: string | null; rnp?: string | null } | null;
   equipamentos?: { id: string; rotulo: string }[];
 }
 

@@ -131,7 +131,7 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
       {semNotificacao && (
         <div data-aviso-sem-notificacao role="status" className="mb-4 bg-atencao-claro border border-atencao/30 text-atencao-texto rounded-card px-4 py-3 text-sm">
           <strong>{textoSemNotificacoes(semNotificacao.dias)}.</strong> A empresa exige e o celular dele não recebe.{" "}
-          <Dica rotulo="Sem notificações" texto="Nunca ativou, negou a permissão no celular ou a inscrição caiu. O app mostra a ele como ativar. A regra fica em Configurações › Pessoas e acesso › App do colaborador." />
+          <Dica rotulo="Sem notificações" texto="Nunca ativou, negou a permissão no celular ou a inscrição caiu. O app mostra a ele como ativar. A regra fica em Configurações › Equipe de campo › App do colaborador." />
         </div>
       )}
       <ProtegerSaida><ColaboradorForm

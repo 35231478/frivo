@@ -10,6 +10,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, instanteBR, partesBR } from "@/lib/fuso";
+import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { ErroTecnicos, gravarTecnicos, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { agendarPush, notificarReagendamento } from "@/lib/push/eventos";
@@ -220,6 +221,11 @@ function horaDe(a: Atividade | null | undefined): { hora: number; minuto: number
   const p = partesBR(a.dataAgendada);
   return { hora: p.hora, minuto: p.minuto };
 }
+/** "08:30" → { hora: 8, minuto: 30 } */
+function horaHHMM(hhmm: string): { hora: number; minuto: number } {
+  const [hora, minuto] = hhmm.split(":").map(Number);
+  return { hora, minuto };
+}
 function instante(dia: string, h: { hora: number; minuto: number }): Date {
   const [a, m, d] = dia.split("-").map(Number);
   return instanteBR(a, m - 1, d, h.hora, h.minuto);
@@ -241,21 +247,29 @@ async function aplicar(tx: Prisma.TransactionClient, c: Contexto, plano: PlanoDe
   const pendentes = pendentesEmOrdem(c.visitas.map(paraRegra));
   const modelo = c.origem ?? porId.get(pendentes.at(-1)?.id ?? "") ?? c.visitas.at(-1)!;
   const fonteDaHora = c.origem ?? porId.get(pendentes[0]?.id ?? "") ?? modelo;
-  const horaModelo = horaDe(fonteDaHora);
-  // A visita nova herda a hora do modelo; modelo "sem horário" (ou sem data: as 8h são só um instante) = a nova também
-  const semHorarioModelo = !fonteDaHora?.dataAgendada || fonteDaHora.semHorario;
+  // A visita nova herda a hora do modelo. 17/12 ("não pode haver OS sem horário"): modelo sem hora (antigo "sem
+  // horário" ou sem data) = a hora padrão da agenda da empresa, e a nova nasce com hora marcada
+  const modeloSemHora = !fonteDaHora?.dataAgendada || fonteDaHora.semHorario;
+  const padrao = modeloSemHora || c.visitas.some((a) => a.semHorario) ? horaHHMM(await horaPadraoDaEmpresa(o.empresaId, tx)) : null;
+  const horaModelo = modeloSemHora ? padrao! : horaDe(fonteDaHora);
 
   if (plano.remover.length) await tx.atividadeOs.deleteMany({ where: { id: { in: plano.remover }, ordemServicoId: c.os.id, status: "AGENDADA" } });
 
   let criadas = 0;
   for (const v of plano.visitas) {
     const atual = v.id ? porId.get(v.id)! : null;
-    const dataAgendada = instante(v.dia, atual?.dataAgendada ? horaDe(atual) : horaModelo);
+    // A reaproveitada guarda a hora dela. A antiga "sem horário" fica como está no mesmo dia (nada é mudado sem
+    // necessidade) e, ao mudar de dia, recebe a hora padrão
+    const semHoraAtual = !!atual?.semHorario;
+    const dataAgendada = !atual?.dataAgendada ? instante(v.dia, horaModelo)
+      : !semHoraAtual ? instante(v.dia, horaDe(atual))
+      : chaveDiaBR(atual.dataAgendada) === v.dia ? atual.dataAgendada
+      : instante(v.dia, padrao ?? horaModelo);
     let id = v.id;
     if (!atual) {
       const nova = await tx.atividadeOs.create({
         data: {
-          empresaId: o.empresaId, ordemServicoId: c.os.id, planoVisitasId: o.planoId, status: "AGENDADA", dataAgendada, semHorario: semHorarioModelo,
+          empresaId: o.empresaId, ordemServicoId: c.os.id, planoVisitasId: o.planoId, status: "AGENDADA", dataAgendada, semHorario: false,
           titulo: modelo.titulo, tipoOsId: modelo.tipoOsId, duracaoMin: modelo.duracaoMin, observacao: modelo.observacao,
           tecnicoId: modelo.tecnicoId, equipeId: modelo.equipeId, veiculoId: modelo.veiculoId,
           tecnicosEquipe: { create: modelo.tecnicosEquipe.map((t) => ({ tecnicoId: t.tecnicoId })) },
@@ -267,7 +281,7 @@ async function aplicar(tx: Prisma.TransactionClient, c: Contexto, plano: PlanoDe
       id = nova.id; criadas++;
     } else {
       if (atual.planoVisitasId !== o.planoId || atual.dataAgendada?.getTime() !== dataAgendada.getTime())
-        await tx.atividadeOs.update({ where: { id: atual.id }, data: { planoVisitasId: o.planoId, dataAgendada } });
+        await tx.atividadeOs.update({ where: { id: atual.id }, data: { planoVisitasId: o.planoId, dataAgendada, ...(semHoraAtual && atual.dataAgendada?.getTime() !== dataAgendada.getTime() && { semHorario: false }) } });
       // Visita existente que mudou de dia: os técnicos dela recebem o push (depois da gravação; relê a data)
       if (atual.dataAgendada?.getTime() !== dataAgendada.getTime()) {
         const antes = atual.dataAgendada ?? null, atividadeId = atual.id;

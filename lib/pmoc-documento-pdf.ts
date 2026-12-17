@@ -16,7 +16,7 @@ import { nomeComPmoc } from "@/lib/pmoc-cronograma";
 // A folha, o cabeçalho corrido, a seção, o parágrafo, a tabela e o rodapé moram em lib/pdf: esta
 // maquinaria nasceu aqui e saiu quando a Ficha de Admissão passou a precisar da mesma coisa.
 import { A4, C, Desenho, MARGEM, cor } from "@/lib/pdf/desenho";
-import { registroRt } from "@/lib/pmoc-rt-relatorio";
+import { registroCompletoRt } from "@/lib/rt/registro";
 
 /** Tamanho máximo do PDF entregue: a resposta de uma função da Vercel vai até 4,5 MB */
 export const TAMANHO_MAX_DOCUMENTO = 4_000_000;
@@ -387,12 +387,17 @@ function ambientes(d: Desenho, m: ModeloDocumento, numero: number) {
   if (a.estimada) d.paragrafo("* Área estimada.", { tamanho: 8, cor: C.apoio });
 }
 
-/** As linhas da assinatura do RT no documento do PMOC (pura, testável) */
+/**
+ * As linhas da assinatura do RT no documento do PMOC (pura, testável). A UF e o RNP vão numa linha só deles: a coluna
+ * da assinatura é estreita e, junto do registro, o RNP era cortado.
+ */
 export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): string[] {
-  const registro = registroRt(m.rt.crea);
+  const registro = registroCompletoRt({ crea: m.rt.crea });
+  const ufERnp = registroCompletoRt({ registroUf: m.rt.registroUf, rnp: m.rt.rnp });
   return [
     m.rt.nome || "Responsável Técnico",
     ["Responsável Técnico", registro].filter(Boolean).join(" · "),
+    ...(ufERnp ? [ufERnp] : []),
     ...(m.art.numero ? [`ART nº ${m.art.numero}`] : []),
   ];
 }

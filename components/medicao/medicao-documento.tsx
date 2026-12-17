@@ -3,6 +3,7 @@ import {
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO, nomeMes, cn,
 } from "@/lib/utils";
 import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
+import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { rotuloDocumento } from "@/lib/documento";
 
@@ -27,6 +28,8 @@ export interface MedicaoDocumentoProps {
     observacao?: string | null;
     criadoEm: Date | string;
     dataVencimento?: Date | string | null;
+    /** Para a situação "Liberada" do cliente sem aprovação (faturaSemAprovacao) */
+    dataEnvio?: Date | string | null;
     valorTotal: unknown;
     descontoValor: unknown;
     descontoPercent: unknown;
@@ -54,6 +57,8 @@ export interface MedicaoDocumentoProps {
     logo?: string | null;
   };
   cliente: {
+    /** "Com aprovação" ou não: a situação "Liberada" (faturaSemAprovacao) */
+    tipoFaturamento?: string | null;
     nome: string;
     nomeFantasia?: string | null;
     cpfCnpj: string;
@@ -101,7 +106,7 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
         <CabecalhoDocumento empresa={empresa} semIniciais rotulo={medicao.avulsa ? "Fatura" : "Medição"} numero={medicao.avulsa ? numeroFatura(medicao.numero) : medicao.numero}
           titulo={medicao.avulsa ? "Fatura" : "Medição de serviços"} emitidoEm={medicao.criadoEm} atributosNumero={{ "data-numero-medicao": true }}>
           <span className={cn("mt-2 inline-flex", CLASSE_STATUS_MEDICAO[medicao.status])}>
-            {rotuloStatusMedicao(medicao, LABELS_STATUS_MEDICAO)}
+            {rotuloStatusMedicao({ ...medicao, semAprovacao: faturaSemAprovacao({ ...medicao, tipoFaturamento: cliente.tipoFaturamento }) }, LABELS_STATUS_MEDICAO)}
           </span>
         </CabecalhoDocumento>
       </div>

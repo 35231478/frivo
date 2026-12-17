@@ -249,7 +249,7 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
     // Anotação do dono (30/11): a rotina NÃO gera mais OS de contrato — a OS periódica vem do plano de manutenção
     expect(cron).not.toMatch(/rolarHorizonteDeOsRecorrentes|osRecorrentes/);
     // Contratos PR2b: + o e-mail com os detalhes da cobrança no dia escolhido (nenhuma OS)
-    expect(cron).toMatch(/NextResponse\.json\(\{ ok: true, horizonte, recorrentes, \.\.\.faturamento, detalhes \}\)/);
+    expect(cron).toMatch(/NextResponse\.json\(\{ ok: true, horizonte, recorrentes, \.\.\.faturamento, detalhes, \.\.\.faturarMes \}\)/);
   });
 
   it("os seletores do diálogo 'Nova OS' do calendário são os do padrão (cadastro inline + editar no contexto)", () => {

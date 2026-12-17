@@ -9,6 +9,8 @@
  *  - D9: o rascunho tem "Excluir" com confirmação (DELETE na rota); com conta ou nota o botão fica
  *    indisponível e a tela orienta a cancelar; o erro do servidor fica na tela; sem Financeiro › medições
  *    o botão não aparece.
+ * Ajustes do Faturar o mês (ponto 4): o próximo passo é o botão e o resto fica no "Mais ações" (em portal); a montagem
+ * já abre o menu, e as buscas olham a página inteira.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -53,10 +55,14 @@ async function montar(props: Record<string, unknown> = {}, permissoes: Permissoe
   const acoes = createElement(MedicaoAcoes, { medicaoId: "m1", numero: "MED-2026-0042", tokenPublico: "tok", status: "RASCUNHO", ...props } as any);
   await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: acoes })); });
   await act(async () => {});
+  // O "Mais ações" aberto: as ações fora do próximo passo ficam à vista
+  const mais = document.querySelector<HTMLElement>("[data-mais-acoes]");
+  if (mais) await act(async () => { mais.click(); });
 }
 const desmontar = () => { act(() => root.unmount()); caixa.remove(); };
 
-const $ = <T extends Element = HTMLElement>(sel: string) => caixa.querySelector(sel) as T | null;
+const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as T | null;
+const indisponivel = (el: Element | null) => !!el?.hasAttribute("data-desabilitado");
 const clicar = async (el: Element | null) => { await act(async () => { (el as HTMLElement).click(); }); };
 const txt = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 
@@ -66,8 +72,8 @@ describe("D7: pagamento só depois da aprovação", () => {
   it("aguardando aprovação: botão indisponível, com o motivo visível na tela", async () => {
     await montar({ status: "AGUARDANDO_APROVACAO" });
     expect($("[data-registrar-pagamento]")).toBeNull();
-    const b = $<HTMLButtonElement>("[data-pagamento-indisponivel]")!;
-    expect(b.disabled).toBe(true);
+    const b = $<HTMLElement>("[data-pagamento-indisponivel]")!;
+    expect(indisponivel(b)).toBe(true);
     expect(b.title).toBe(MSG_PAGAMENTO_ANTES_DA_APROVACAO);
     expect(txt($("[data-motivo-pagamento]"))).toBe(MSG_PAGAMENTO_ANTES_DA_APROVACAO);
     await clicar(b);
@@ -151,8 +157,8 @@ describe("D9: excluir o rascunho", () => {
   it("com conta ou nota: botão indisponível e a tela orienta a cancelar", async () => {
     const motivo = "Esta medição já gerou conta a receber. Cancele em vez de excluir.";
     await montar({ status: "RASCUNHO", motivoNaoExcluir: motivo });
-    const b = $<HTMLButtonElement>("[data-excluir-medicao]")!;
-    expect([b.disabled, b.title]).toEqual([true, motivo]);
+    const b = $<HTMLElement>("[data-excluir-medicao]")!;
+    expect([indisponivel(b), b.title]).toEqual([true, motivo]);
     expect(txt($("[data-motivo-nao-excluir]"))).toBe(motivo);
     expect($("[data-cancelar-medicao]")).not.toBeNull(); // o caminho que a tela indica
     await clicar(b);

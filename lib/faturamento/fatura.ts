@@ -54,6 +54,16 @@ export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | n
  * tela (botão indisponível) e na rota (recusa). null = pode registrar (a aprovação já passou).
  */
 export const MSG_PAGAMENTO_ANTES_DA_APROVACAO = "O pagamento entra depois da aprovação do cliente. Registre a aprovação antes.";
+/**
+ * Ajustes do Faturar o mês (ponto 2): por que o "Emitir NFS-e" do quadro de notas da fatura fica travado (null = pode).
+ * A mesma regra da emissão (STATUS_MEDICAO_EMITE em lib/nfse/nota): a nota sai depois da aprovação e do pedido.
+ */
+export function motivoNaoEmitirNota(m: { status: string }): string | null {
+  if (m.status === "RASCUNHO" || m.status === "AGUARDANDO_APROVACAO") return "A nota sai depois da aprovação do cliente.";
+  if (m.status === "AGUARDANDO_PC") return "A nota sai depois do pedido do cliente.";
+  return null;
+}
+
 export function motivoNaoRegistrarPagamento(m: { status: string }): string | null {
   if (m.status === "CANCELADA") return "Fatura cancelada";
   return medicaoJaAprovada(m.status) ? null : MSG_PAGAMENTO_ANTES_DA_APROVACAO;
@@ -182,9 +192,13 @@ export function linhasMedicaoCompleta(
   return [...linhas, ...pecas];
 }
 
-/** Status na tela: a fatura avulsa nasce liberada para a nota (sem PC), então "PC recebido" vira "A emitir" */
-export function rotuloStatusMedicao(m: { status: string; avulsa?: boolean | null }, labels: Record<string, string>) {
+/**
+ * Status na tela: a fatura avulsa nasce liberada para a nota (sem PC), então "PC recebido" vira "A emitir"; a do
+ * cliente que não exige aprovação (faturaSemAprovacao) fica "Liberada": não houve pedido nem aprovação.
+ */
+export function rotuloStatusMedicao(m: { status: string; avulsa?: boolean | null; semAprovacao?: boolean }, labels: Record<string, string>) {
   if (m.avulsa && m.status === "PC_RECEBIDO") return "A emitir";
+  if (m.semAprovacao && m.status === "PC_RECEBIDO") return "Liberada";
   return labels[m.status] ?? m.status;
 }
 
