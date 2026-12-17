@@ -134,7 +134,7 @@ export function BuscaSelect({
         aria-invalid={campo?.invalido || undefined} aria-describedby={campo?.descricaoId}
         data-busca-select
         className={cn(
-          "w-full flex items-center justify-between gap-2 bg-white border rounded-lg px-3 py-2 text-sm text-left transition-all",
+          "w-full flex items-center justify-between gap-2 bg-white border rounded-lg px-3 py-2.5 text-sm text-left transition-all",
           campo?.invalido
             ? "border-atrasado focus:outline-none focus:border-atrasado focus:ring-4 focus:ring-atrasado/15"
             : "border-surface-campo focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10",
