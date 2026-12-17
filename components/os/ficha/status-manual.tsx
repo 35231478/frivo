@@ -10,8 +10,8 @@ import { toast } from "@/components/ui/avisos";
 
 /**
  * O STATUS À MÃO, fora do caminho (ficha da OS, parte 1): o ajuste manual abre pelo menu "Mais" e o aviso aparece
- * só quando o ajuste DIVERGE dos fatos (pede uma decisão). Mesmo comportamento do cabeçalho de antes
- * (components/os/central/cabecalho-os.tsx): PUT {status} e PUT {voltarAutomatico}; o servidor confere a permissão.
+ * só quando o ajuste DIVERGE dos fatos (pede uma decisão). Grava com PUT {status} e PUT {voltarAutomatico}; o
+ * servidor confere a permissão.
  */
 
 /** Status que dá para ESCOLHER à mão (Cancelada é o "Cancelar a OS", com confirmação própria). */

@@ -17,7 +17,7 @@ const ARQUIVOS = [
   "components/os/ficha/secoes-os.tsx",
   "lib/os/abas.ts",
   "lib/os/ficha/secoes.ts",
-  "components/os/central/cabecalho-os.tsx",
+  "components/os/ficha/cabecalho-ficha.tsx",
   "components/os/central/editar-os.tsx",
   "components/os/os-inativar.tsx",
   "components/os/gaveta-equipamentos.tsx",
