@@ -144,6 +144,41 @@ const ALTURA_MAX = 900;
 /** Tamanho "expandido rápido": cabe tudo (com rolagem se passar de 70% da tela). */
 const AUTO = -1;
 const CHAVE_TAMANHOS = "frivo:calendario:tamanhos-dia";
+/** Um cartão de OS no dia (22 px) mais o espaço entre eles (2 px). */
+const ALTURA_CARTAO = 24;
+/** O topo do dia: o respiro (4 px em cima e embaixo), a linha do número (20 px) e o espaço até o 1º cartão. */
+const TOPO_DIA = 32;
+/** O que vem abaixo da grade dentro da tela: a legenda de status e as margens do painel e da página. */
+const RESERVA_ABAIXO = 76;
+
+/**
+ * Agenda (anotação do Edione: "está perdendo muito espaço"): no computador, as semanas dividem a altura da tela em vez de
+ * ficarem com a altura fixa de 1366x768. Em 1920x1080 sobravam ~340 px vazios abaixo do mês e o dia mostrava só 3 OS.
+ * Devolve a altura de cada linha que enche a tela, ou null (celular, ou tela baixa: fica a altura padrão).
+ */
+function useAlturaQueEnche(gradeRef: React.RefObject<HTMLDivElement | null>, linhas: number, padrao: number): number | null {
+  const [altura, setAltura] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    function medir() {
+      const grade = gradeRef.current;
+      if (!grade || window.innerWidth < 768) { setAltura(null); return; }
+      const topo = grade.getBoundingClientRect().top + window.scrollY;
+      const cabecalho = (grade.firstElementChild as HTMLElement | null)?.getBoundingClientRect().height ?? 0;
+      const livre = window.innerHeight - topo - cabecalho - RESERVA_ABAIXO - linhas; // 1 px de linha entre as semanas
+      const porLinha = Math.floor(livre / linhas);
+      setAltura(porLinha > padrao ? porLinha : null);
+    }
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, [gradeRef, linhas, padrao]);
+  return altura;
+}
+
+/** Quantos cartões cabem no dia recolhido com essa altura (nunca menos que o mínimo de sempre). */
+export function cartoesQueCabem(altura: number, minimo: number): number {
+  return Math.max(minimo, Math.floor((altura - TOPO_DIA) / ALTURA_CARTAO));
+}
 
 function lerTamanhos(): Record<string, number> {
   try { return JSON.parse(window.localStorage.getItem(CHAVE_TAMANHOS) ?? "{}") ?? {}; } catch { return {}; }
@@ -170,6 +205,10 @@ export function CalendarioGrid({
   const [arrastando, setArrastando] = useState<{ card: CardOs; fromDay: string } | null>(null);
   const arrastouRef = useRef(false);
   const semanal = celulas.length === 7;
+  const gradeRef = useRef<HTMLDivElement>(null);
+  const alturaPadrao = semanal ? ALTURA_SEMANA : ALTURA_MES;
+  const alturaBase = useAlturaQueEnche(gradeRef, Math.max(1, Math.ceil(celulas.length / 7)), alturaPadrao) ?? alturaPadrao;
+  const maxCards = cartoesQueCabem(alturaBase, semanal ? MAX_CARDS_SEMANA : MAX_CARDS_MES);
   // Tamanho escolhido por dia (expandir/arrastar), lembrado neste navegador
   const [tamanhos, setTamanhos] = useState<Record<string, number>>({});
   useEffect(() => { setTamanhos(lerTamanhos()); }, []);
@@ -255,7 +294,7 @@ export function CalendarioGrid({
           servidor e o navegador, e a tela acusava "hydration mismatch" no console a cada abertura */}
       <DndContext id="agenda-dnd" sensors={sensors} collisionDetection={pointerWithin} onDragStart={aoIniciarArrasto} onDragEnd={aoTerminarArrasto}>
         {/* Sem overflow-hidden: o dia expandido cresce POR CIMA dos vizinhos sem mexer na grade */}
-        <div className="grid grid-cols-7 gap-px bg-surface-border rounded-lg md:min-w-[680px]">
+        <div ref={gradeRef} data-grade-agenda className="grid grid-cols-7 gap-px bg-surface-border rounded-lg md:min-w-[680px]">
           {DIAS_SEMANA.map((d, i) => (
             <div key={d} className={cn("bg-surface-alt text-center py-1 text-[10px] md:text-xs font-semibold text-ink-muted uppercase tracking-wider", i === 0 && "rounded-tl-lg", i === 6 && "rounded-tr-lg")}>{d}</div>
           ))}
@@ -274,8 +313,8 @@ export function CalendarioGrid({
               onVerMais={() => setModalDia(cel.dateKey)}
               onCriar={podeCriar ? () => setCriarDia(cel.dateKey) : undefined}
               podeArrastar={podeReagendar}
-              maxCards={semanal ? MAX_CARDS_SEMANA : MAX_CARDS_MES}
-              alturaBase={semanal ? ALTURA_SEMANA : ALTURA_MES}
+              maxCards={maxCards}
+              alturaBase={alturaBase}
               tamanho={tamanhos[cel.dateKey] ?? null}
               onTamanho={(v) => definirTamanho(cel.dateKey, v)}
             />

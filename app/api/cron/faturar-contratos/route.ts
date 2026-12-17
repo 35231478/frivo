@@ -3,6 +3,7 @@ import { rodarFaturamentoContratos } from "@/lib/faturamento/rotina-contratos-se
 import { rolarHorizonteDePrevisoes } from "@/lib/financeiro-server";
 import { rolarHorizonteDeRecorrentes } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { enviarDetalhesDoDia } from "@/lib/contratos/envio-detalhes-server";
+import { rodarFaturarMesAutomatico } from "@/lib/faturamento/faturar-mes-auto-server";
 
 /**
  * Rotina diária do faturamento automático dos contratos (vercel.json, 1×/dia de manhã em Brasília).
@@ -11,7 +12,8 @@ import { enviarDetalhesDoDia } from "@/lib/contratos/envio-detalhes-server";
  *  1. horizonte rolante (PR4): contrato ativo sem data de fim ganha as previsões que faltam para ~12 meses à frente;
  *  2. horizonte das DESPESAS RECORRENTES (contas a pagar): cada regra ativa ganha os meses que faltam;
  *  3. faturamento automático: só contrato com "Faturamento automático" ligado;
- *  4. Contratos PR2b: o e-mail com os detalhes da cobrança em aberto, no dia escolhido no contrato.
+ *  4. Contratos PR2b: o e-mail com os detalhes da cobrança em aberto, no dia escolhido no contrato;
+ *  5. Faturar o mês (PR4): a empresa que ligou "Faturar o mês sozinho" gera as faturas do mês que acabou, no dia escolhido.
  * As OS recorrentes do CONTRATO não são mais geradas aqui (anotação do dono, 30/11): a OS periódica vem do plano de
  * manutenção (PMOC), num lugar só — dois lugares gerando davam OS duplicada.
  */
@@ -29,5 +31,6 @@ export async function GET(req: NextRequest) {
   const recorrentes = await rolarHorizonteDeRecorrentes();
   const faturamento = await rodarFaturamentoContratos();
   const detalhes = await enviarDetalhesDoDia();
-  return NextResponse.json({ ok: true, horizonte, recorrentes, ...faturamento, detalhes });
+  const faturarMes = await rodarFaturarMesAutomatico();
+  return NextResponse.json({ ok: true, horizonte, recorrentes, ...faturamento, detalhes, ...faturarMes });
 }

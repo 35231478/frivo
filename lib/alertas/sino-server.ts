@@ -53,6 +53,7 @@ import { contarPedidosAtrasados, resumoAguardandoEmpresa, usaPedidoCliente } fro
 import { contarPedidosConferir } from "@/lib/pedido-cliente/portal-server";
 import { contarAFaturar } from "@/lib/os/a-faturar-server";
 import { SEM_OS_A_FATURAR } from "@/lib/os/a-faturar";
+import { avisoDoFaturarMes } from "@/lib/faturamento/faturar-mes-auto-server";
 import { contarAlarmesWhatsapp, SEM_ALARMES_WHATSAPP } from "@/lib/whatsapp/alarmes-server";
 import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
@@ -137,6 +138,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const filaFaturar = e.osAFaturar && temFinanceiro
     ? contarAFaturar(empresaId, quem ?? {}).catch((err) => { console.error("[sino] OS a faturar", err); return SEM_OS_A_FATURAR; })
     : Promise.resolve(SEM_OS_A_FATURAR);
+  // Faturar o mês (PR4): a geração automática dos últimos dias, para quem fatura (nunca derruba o sino)
+  const faturasAuto = e.osAFaturar && temFinanceiro
+    ? avisoDoFaturarMes(empresaId, agora).catch((err) => { console.error("[sino] faturar o mês", err); return null; })
+    : Promise.resolve(null);
 
   // Atendimento WhatsApp (PR 5): os alarmes das conversas que esta pessoa vê na tela de Atendimento (módulo ligado)
   const contarWhatsapp = async () => (e.whatsapp && empresaTemModulo(desligados, "whatsapp")
@@ -326,6 +331,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...(await aFazer),
     ...(await ocorrenciasComigo),
     ...(await filaFaturar),
+    faturasAuto: await faturasAuto,
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)
