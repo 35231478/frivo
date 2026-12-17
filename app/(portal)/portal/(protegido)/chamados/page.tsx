@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { requirePortalSession, podeVerChamados, escopoDasOs } from "@/lib/portal-server";
+import { requirePortalSession, podeVerChamados, escopoDasOs, locaisDoPortal } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { MessageSquareWarning, Plus } from "lucide-react";
 import { reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
@@ -28,7 +28,8 @@ export default async function PortalChamados({ searchParams }: { searchParams?: 
       where: { empresaId: user.empresaId, clienteId: user.clienteId, ...escopoDasOs(user) }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: LIMITE,
     }),
     tiposDeVisitaProgramada(user.empresaId),
-    prisma.unidade.findMany({ where: { empresaId: user.empresaId, clienteId: user.clienteId }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    // Acessos por local (#607): o filtro de local só com os locais que o contato vê
+    locaisDoPortal(user),
   ]);
   const podeAbrir = !!user.permissoes?.abrirChamados;
   // A34: a reclamação pelo portal (Configurações › Ocorrências › Portal do cliente)

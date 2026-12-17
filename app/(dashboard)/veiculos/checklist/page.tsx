@@ -8,7 +8,7 @@ import { ChecklistTela } from "@/components/veiculos/checklist-tela";
 
 export const metadata: Metadata = { title: "Checklist de veículo" };
 
-const AJUDA = "Preencha o checklist do veículo. Em Preenchidos ficam os já enviados, com detalhe, edição e exclusão conforme a permissão.";
+const AJUDA = "Preencha o checklist do veículo. Em Preenchidos ficam os já enviados, e em Diário, o checklist obrigatório do app por dia.";
 
 export default async function ChecklistVeiculoPage({ searchParams }: { searchParams: Promise<{ veiculoId?: string; aba?: string }> }) {
   const { veiculoId = "", aba = "" } = await searchParams;

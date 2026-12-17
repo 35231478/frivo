@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { partesNovas } from "@/lib/publico/local";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requirePortalSession } from "@/lib/portal-server";
+import { requirePortalSession, locaisDoPortal } from "@/lib/portal-server";
+import { dentroDoLocal } from "@/lib/portal/escopo-local";
 import { temModulo } from "@/lib/modulos/servidor";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { reclamacaoNoPortal } from "@/lib/ocorrencias/portal-server";
@@ -21,10 +22,11 @@ export default async function ReclamacaoPage({ searchParams }: { searchParams: P
   if (!user.permissoes?.abrirChamados || !(await reclamacaoNoPortal(user.empresaId))) redirect("/portal/chamados");
   const { equipamento: pedido } = await searchParams;
   const [unidades, equipamentos] = await Promise.all([
-    prisma.unidade.findMany({ where: { clienteId: user.clienteId, empresaId: user.empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    // Acessos por local (#607): o Usuário de local só escolhe os locais dele
+    locaisDoPortal(user, { soAtivos: true }),
     // Loja de Módulos: Equipamentos desligado = a reclamação entra sem escolher equipamento (o servidor também ignora)
     !(await temModulo(user.empresaId, "equipamentos")) ? Promise.resolve([]) : prisma.equipamento.findMany({
-      where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId, ativo: true } },
+      where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId, ativo: true, ...dentroDoLocal(user) } },
       select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } },
       orderBy: [{ nome: "asc" }, { marca: "asc" }],
     }),

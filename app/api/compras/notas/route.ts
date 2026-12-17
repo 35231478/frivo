@@ -1,17 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
-import { lerPaginacao } from "@/lib/listagem";
-import { ErroNota, importarNota, listarNotas } from "@/lib/compras/notas";
+import { ErroNota, importarNota } from "@/lib/compras/notas";
 import { TAMANHO_MAX_XML } from "@/lib/compras/nfe";
-
-/** GET /api/compras/notas — notas de compra da empresa, com busca (`q`) e situação (`status`). Estoque › visualizar */
-export async function GET(req: NextRequest) {
-  const guard = await exigirPermissao("estoque", "visualizar");
-  if (guard.erro) return guard.resposta;
-  const sp = Object.fromEntries(req.nextUrl.searchParams.entries());
-  const { pagina, porPagina } = lerPaginacao(sp);
-  return NextResponse.json(await listarNotas(guard.session.user!.empresaId, { pagina, porPagina }, sp));
-}
 
 /**
  * POST /api/compras/notas — importa o XML da NF-e (multipart: campo "xml"; ou JSON { xml }).

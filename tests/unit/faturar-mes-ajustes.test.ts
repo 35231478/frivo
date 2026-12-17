@@ -62,6 +62,31 @@ describe("1. cliente que não exige aprovação", () => {
   });
 });
 
+describe("Decisão 17/12: a aprovada pelo cliente fica 'Aprovada'; 'Liberada' só para quem não exige aprovação", () => {
+  const envio = "2026-12-08T12:00:00.000Z";
+  const comAprovacao = { status: "PC_RECEBIDO", avulsa: false, tipoFaturamento: "COM_APROVACAO", dataEnvio: envio, assinadoPor: "Ana Souza" };
+  const rotulo = (f: Parameters<typeof faturaSemAprovacao>[0]) =>
+    rotuloStatusMedicao({ ...f, semAprovacao: faturaSemAprovacao(f) }, LABELS_STATUS_MEDICAO);
+
+  it("cliente 'Com aprovação' que aprovou pelo link, com ou sem pedido, segue para a nota como 'Aprovada'", () => {
+    expect(rotulo({ ...comAprovacao, dataAprovacao: "2026-12-09T10:00:00.000Z" })).toBe("Aprovada");
+    expect(rotulo({ ...comAprovacao, assinadoPor: null, dataAprovacao: "2026-12-08T12:00:00.300Z" })).toBe("Aprovada");
+    expect(motivoNaoEmitirNota({ status: "PC_RECEBIDO" })).toBeNull();
+  });
+
+  it("a linha do tempo dela traz a aprovação com a data", () => {
+    const f = { ...comAprovacao, criadoEm: envio, dataAprovacao: "2026-12-09T10:00:00.000Z" };
+    const passo = linhaDoTempo({ ...f, semAprovacao: faturaSemAprovacao(f) }).find((p) => p.chave === "APROVADA");
+    expect(passo).toMatchObject({ feito: true, data: "2026-12-09T10:00:00.000Z" });
+  });
+
+  it("'Liberada' fica para o cliente que não exige aprovação; esperando o pedido continua 'Aguardando pedido'", () => {
+    expect(rotulo({ ...comAprovacao, tipoFaturamento: "AUTOMATICO", assinadoPor: null, dataAprovacao: "2026-12-08T12:00:00.300Z" })).toBe("Liberada");
+    expect(rotulo({ ...comAprovacao, status: "AGUARDANDO_PC", dataAprovacao: "2026-12-09T10:00:00.000Z" })).toBe("Aguardando pedido");
+    expect(rotulo({ ...comAprovacao, status: "NF_EMITIDA", dataAprovacao: "2026-12-09T10:00:00.000Z" })).toBe("NF emitida");
+  });
+});
+
 describe("2. a nota espera a aprovação", () => {
   it("rascunho e aguardando aprovação: travado com o motivo; aguardando pedido: o motivo do pedido", () => {
     expect(motivoNaoEmitirNota({ status: "RASCUNHO" })).toBe("A nota sai depois da aprovação do cliente.");

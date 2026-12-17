@@ -7,6 +7,7 @@ import { checklistPreenchidoSchema } from "@/lib/validations";
 import { itemGeraAlerta, PAGINA_CHECKLISTS, primeiroObrigatorioFaltando, statusPelosAlertas } from "@/lib/veiculos/checklist";
 
 const MSG_VEICULO_INATIVO = "Veículo inativo não recebe checklist. Reative o veículo antes.";
+const MSG_MODELO_INATIVO = "Modelo de checklist inativo. Escolha um modelo ativo ou reative este em Frota › Checklists.";
 
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("veiculos", "visualizar");
@@ -81,6 +82,9 @@ export async function POST(req: NextRequest) {
       validarRefEmpresa("tecnico", colaboradorId, empresaId, "Colaborador"),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  // FR 2 (17/12): modelo inativo não recebe checklist novo, como o veículo inativo (a tela só oferece os ativos)
+  const modelo = await prisma.checklistTemplate.findFirst({ where: { id: templateId, empresaId }, select: { ativo: true } });
+  if (!modelo?.ativo) return NextResponse.json({ erro: MSG_MODELO_INATIVO }, { status: 400 });
   const itemIds = [...new Set(itens.map((i) => i.itemTemplateId))];
   // Itens do próprio modelo e ATIVOS (item removido na edição não entra em checklist novo)
   const doModelo = await prisma.checklistItemTemplate.findMany({

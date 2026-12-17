@@ -78,6 +78,9 @@ export const TOLERANCIA_ALTERADO_MS = 2000;
 export const NOMES_VINCULO: Record<string, string> = {
   // Conciliação bancária (F11): regra de "Configurar conciliação › Automações" que sugere o cliente ou fornecedor
   conciliacaoAutomacoes: "automações da conciliação bancária",
+  // Acessos por local (#607): o local de um Usuário de local do portal (Unidade.contatosPortal, ContatoCliente.locaisPortal)
+  contatosPortal: "acessos ao portal deste local",
+  locaisPortal: "locais do acesso ao portal",
   // COM-1: regra de comissão por serviço ou por cargo
   comissaoRegras: "regras de comissão",
   comissaoTetos: "tetos de comissão",

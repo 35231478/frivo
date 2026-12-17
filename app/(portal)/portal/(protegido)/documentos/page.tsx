@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
-import { requirePortalSession, exigePermissao } from "@/lib/portal-server";
+import { requirePortalSession, exigePermissao, locaisDoPortal } from "@/lib/portal-server";
+import { escopoDoContrato, escopoDoLocal, locaisDoContato } from "@/lib/portal/escopo-local";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { cn, formatarData, nomeMes, LABELS_TIPO_RELATORIO } from "@/lib/utils";
 
@@ -40,13 +41,15 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
   // Loja de Módulos: a seção do módulo desligado some (Contratos leva as ARTs; PMOC, o plano e os laudos)
   const modulos = await modulosDoPortal(user.empresaId);
   // PC-19: o filtro de local (só um local do próprio cliente vale; outro valor na URL é ignorado)
-  const locais = await prisma.unidade.findMany({ where: { empresaId: user.empresaId, clienteId: user.clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } });
+  // Acessos por local (#607): o Usuário de local só vê os locais dele (no filtro, nos relatórios, no PMOC e nos contratos)
+  const locais = await locaisDoPortal(user, { soAtivos: true });
+  const meusLocais = locaisDoContato(user);
   const pedido = (await props?.searchParams)?.local;
   const local = typeof pedido === "string" && locais.some((l) => l.id === pedido) ? pedido : "";
 
   const [relatorios, contratos, planosTodos] = await Promise.all([
     prisma.relatorioOs.findMany({
-      where: { empresaId: user.empresaId, ordemServico: { clienteId: user.clienteId, unidadeId: local || undefined }, escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
+      where: { empresaId: user.empresaId, ordemServico: { clienteId: user.clienteId, unidadeId: local || undefined, ...escopoDoLocal(user) }, escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
       select: {
         id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true,
         // PC-16: o serviço e o local da OS, para o cliente saber de que visita é o relatório
@@ -55,17 +58,18 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       orderBy: { criadoEm: "desc" }, take: LIMITE_RELATORIOS,
     }),
     !modulos.contratos ? Promise.resolve([]) : prisma.contrato.findMany({
-      where: { empresaId: user.empresaId, clienteId: user.clienteId },
+      // Decisão 7 do #607: o contrato que cobre outro local fica fora para o Usuário de local
+      where: { empresaId: user.empresaId, clienteId: user.clienteId, ...escopoDoContrato(user) },
       select: { id: true, numero: true, tipo: true, artNumero: true, dataInicio: true, dataFim: true, documento: true, responsavelTecnico: { select: { nome: true, crea: true, registroUf: true, rnp: true } } },
       orderBy: { criadoEm: "desc" },
     }),
     // PMOC PR C (C1): os planos publicados dos locais do cliente (as OS do plano só com "Ver OS")
-    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS") }, agora) : Promise.resolve([]),
+    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS"), locais: meusLocais }, agora) : Promise.resolve([]),
   ]);
 
   const arts = contratos.filter((c) => c.artNumero);
   // Decisão 4 do PR C: os laudos dos locais sem plano no portal
-  const locaisSemPlanoTodos = modulos.pmoc ? await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planosTodos.map((p) => p.unidadeId), agora) : [];
+  const locaisSemPlanoTodos = modulos.pmoc ? await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planosTodos.map((p) => p.unidadeId), meusLocais, agora) : [];
   // O PMOC é por local: com o filtro, só o do local escolhido
   const planos = local ? planosTodos.filter((p) => p.unidadeId === local) : planosTodos;
   const locaisSemPlano = local ? locaisSemPlanoTodos.filter((l) => l.unidadeId === local) : locaisSemPlanoTodos;
