@@ -7,6 +7,7 @@ import { AtalhoCadastrarContatos } from "@/components/forms/atalho-contatos";
 import { Loader2, UserCircle, Mail, Headset, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { textoDoPapel } from "@/lib/portal/limite-acessos";
 import type { PapelPortal } from "@/lib/portal/escopo-local";
 
@@ -14,6 +15,8 @@ import type { PapelPortal } from "@/lib/portal/escopo-local";
 interface Acessos {
   limite: number; limiteDaFicha: number | null; limitePadrao: number; usados: number; valendo: boolean;
   locais: { id: string; nome: string }[];
+  /** #607, item e: o Administrador do cliente gerencia os Usuários de local pelo portal ("Pessoas") */
+  autogestao?: boolean;
 }
 
 interface Contato {
@@ -108,6 +111,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
         Acesso de cada contato ao portal. Ao liberar, o convite segue por e-mail; a senha provisória aparece uma vez.
       </p>
       {acessos && <LimiteDeAcessos clienteId={clienteId} acessos={acessos} onSalvo={() => setRecarga((r) => ({ ...r, limite: r.limite + 1 }))} />}
+      {acessos && <Autogestao clienteId={clienteId} ligada={acessos.autogestao === true} onSalvo={(v) => setAcessos((a) => (a ? { ...a, autogestao: v } : a))} />}
       {contatos.map((c) => {
         const temAcesso = !!c.temAcesso;
         const aguardando = temAcesso && !!c.trocarSenha;
@@ -201,6 +205,35 @@ function LimiteDeAcessos({ clienteId, acessos, onSalvo }: { clienteId: string; a
         <Button type="button" variant="secondary" className="text-xs h-9" disabled={!mudou} loading={salvando} onClick={salvar} data-salvar-limite>Salvar limite</Button>
       </div>
       {erro && <p className="text-xs text-atrasado-texto w-full">{erro}</p>}
+    </div>
+  );
+}
+
+/**
+ * A autogestão (#607, item e): ligada, o Administrador do cliente vê "Pessoas" no portal e convida, reenvia o convite,
+ * inativa e troca os locais dos Usuários de local, dentro do limite. A empresa continua vendo e podendo tudo aqui.
+ */
+function Autogestao({ clienteId, ligada, onSalvo }: { clienteId: string; ligada: boolean; onSalvo: (v: boolean) => void }) {
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function trocar(v: boolean) {
+    setSalvando(true); setErro(null);
+    try {
+      const r = await fetch(`/api/clientes/${clienteId}/portal-acessos`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ autogestao: v }) });
+      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar."); return; }
+      onSalvo(v);
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+
+  return (
+    <div className="border border-surface-border rounded-lg px-3" data-autogestao={ligada ? "ligada" : "desligada"}>
+      <ToggleSwitch
+        checked={ligada} disabled={salvando} onChange={trocar}
+        label="O Administrador do cliente convida e inativa os usuários de local"
+        description={ligada ? "No portal, o Administrador vê “Pessoas”. A equipe continua podendo tudo nesta aba." : "Só a equipe gerencia os acessos, por esta aba."}
+      />
+      {erro && <p className="text-xs text-atrasado-texto pb-2">{erro}</p>}
     </div>
   );
 }

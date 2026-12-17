@@ -1748,6 +1748,9 @@ model Cliente {
   /// Acessos por local (#607, item b): quantos acessos ao portal este cliente pode ter. VAZIO = o padrão (um por Local
   /// ativo, mais o Administrador). O limite só vale quando a empresa troca o número ou quando algum contato tem papel.
   portalLimiteAcessos Int? @map("portal_limite_acessos")
+  /// Acessos por local (#607, item e): ligada, o Administrador do cliente vê "Pessoas" no portal e convida, reenvia o
+  /// convite, inativa e troca o local dos usuários de local. Desligada (o padrão), só a empresa faz isso, pela ficha.
+  portalAutogestao Boolean @default(false) @map("portal_autogestao")
 
   alteracoesCadastro ClienteAlteracao[]
   criadoEm     DateTime @default(now()) @map("criado_em")
@@ -1852,6 +1855,8 @@ model ContatoCliente {
   /// Acessos por local (#607, PC2-17): "ADMINISTRADOR" (todos os locais do cliente) ou "LOCAL" (só os locais em
   /// `locaisPortal`). Vazio = como sempre foi: o contato vê todos os locais, com as permissões marcadas.
   papelPortal       String?   @map("papel_portal")
+  /// Acessos por local (#607, item c): o Administrador do cliente que convidou este contato pelo portal (vazio = a empresa)
+  convidadoPorContatoId String? @map("convidado_por_contato_id")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")

@@ -35,13 +35,14 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/(portal)/portal/(protegido)/reclamacao/page.tsx": { usa: ["locaisDoPortal(user", "...dentroDoLocal(user)"], por: "os locais e equipamentos do formulário" },
   "app/(portal)/portal/(protegido)/financeiro/page.tsx": { usa: ['exigePermissao(sessao, "verFinanceiro")'], por: "só Administrador: o Usuário de local perde verFinanceiro (permissoesDoPapel)" },
   "app/(portal)/portal/(protegido)/pedidos-compra/page.tsx": { usa: ["acessoPedidoNoPortal(user)"], por: "só Administrador: acessoPedidoNoPortal recusa o papel LOCAL" },
-  "app/(portal)/portal/(protegido)/layout.tsx": { usa: ["acessoPedidoNoPortal(sessao.user)", "temObrasNoPortal(sessao.user)"], por: "o menu segue as mesmas regras" },
+  "app/(portal)/portal/(protegido)/layout.tsx": { usa: ["acessoPedidoNoPortal(sessao.user)", "temObrasNoPortal(sessao.user)", "podeGerirPessoas(sessao.user)"], por: "o menu segue as mesmas regras" },
   "app/(portal)/portal/(protegido)/[...naoExiste]/page.tsx": { usa: [], por: "sem dados (404)" },
   "app/(portal)/portal/definir-senha/page.tsx": { usa: [], por: "entrada, sem dados do cliente" },
   "app/(portal)/portal/esqueci-senha/page.tsx": { usa: [], por: "entrada, sem dados do cliente" },
   "app/(portal)/portal/login/page.tsx": { usa: [], por: "entrada, sem dados do cliente" },
   "app/(portal)/portal/page.tsx": { usa: [], por: "só redireciona" },
   "app/(portal)/portal/trocar-senha/page.tsx": { usa: [], por: "a senha do próprio contato" },
+  "app/(portal)/portal/(protegido)/pessoas/page.tsx": { usa: ["podeGerirPessoas(sessao.user)", "pessoasDoCliente(sessao.user)"], por: "só o Administrador do cliente, com a autogestão ligada" },
   // ── APIs e arquivos ──
   "app/api/portal/chamados/route.ts": { usa: ["locaisDoContato(sessao.user)", "escopoDasOs(sessao.user)", "sessao.user.localPadrao"], por: "abre só nos locais do contato" },
   "app/api/portal/chamados/[id]/comentarios/route.ts": { usa: ["...escopoDasOs(sessao.user)"], por: "comenta só o chamado que vê" },
@@ -62,6 +63,10 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/definir-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
   "app/api/portal/esqueci-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
   "app/api/portal/senha/route.ts": { usa: [], por: "a senha do próprio contato" },
+  // Pessoas no portal (#607, item c): só o Administrador (podeGerirPessoas), e só os Usuários de local do próprio cliente
+  "app/api/portal/pessoas/route.ts": { usa: ["portaDasPessoas()"], por: "só o Administrador do cliente, com a autogestão ligada" },
+  "app/api/portal/pessoas/[id]/route.ts": { usa: ["portaDasPessoas()"], por: "só o Administrador do cliente, com a autogestão ligada" },
+  "app/api/portal/pessoas/[id]/convite/route.ts": { usa: ["portaDasPessoas()"], por: "só o Administrador do cliente, com a autogestão ligada" },
   // ── Fora do portal, com a sessão do portal ──
   "app/api/qr/[token]/chamado/route.ts": { usa: ["contatoVeLocal(sessao.user, equip.unidadeId)"], por: "de outro local, abre como sem login (item j)" },
   "app/(publico)/qr/[token]/page.tsx": { usa: ["contatoVeLocal(sessao.user"], por: "de outro local, o histórico é o de quem não entrou" },

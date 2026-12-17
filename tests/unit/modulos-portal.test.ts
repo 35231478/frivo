@@ -71,7 +71,9 @@ describe("as portas perguntam ao módulo (um jeito só)", () => {
   it("toda rota de /api/portal tem a guarda — menos o pedido de link e o definir senha (públicos, por e-mail/token)", () => {
     const rotas = globSync("app/api/portal/**/route.ts", { cwd: RAIZ });
     expect(rotas.length).toBeGreaterThan(8);
-    const semGuarda = rotas.filter((r) => !/exigirPortalNaApi|guardaPortalDocumentos|guardaPortalObras/.test(ler(r)));
+    const semGuarda = rotas.filter((r) => !/exigirPortalNaApi|guardaPortalDocumentos|guardaPortalObras|portaDasPessoas/.test(ler(r)));
+    // Pessoas no portal (#607, item c): a porta das rotas pergunta ao módulo antes do papel
+    expect(ler("lib/portal/pessoas-api.ts")).toContain("exigirPortalNaApi(sessao.user.empresaId)");
     expect(semGuarda.sort()).toEqual(["app/api/portal/definir-senha/route.ts", "app/api/portal/esqueci-senha/route.ts"]);
     // o pedido de link não manda nada com o portal desligado (lá dentro, por contato e empresa)
     expect(ler("lib/portal/recuperacao.ts")).toContain('if (!(await temModulo(c.empresaId, "portal"))) continue;');
