@@ -18,7 +18,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { formatarDataHora, LABELS_PRIORIDADE } from "@/lib/utils";
 import { formatarDiaCivil } from "@/lib/os/prazos";
 import { LinhaOrigem, LinhaPrazoDaOs, LinhaResponsavel } from "@/components/os/ficha/dados-ficha";
-import { quemAbriu } from "@/lib/os/quem-abriu";
+import { quemAbriu, telefoneDoContato } from "@/lib/os/quem-abriu";
 import type { CentralOs } from "@/lib/os/central";
 
 export function FichaOs({ os, central, onAtualizado, mais = false }: {
@@ -72,6 +72,16 @@ export function FichaOs({ os, central, onAtualizado, mais = false }: {
             {/* QA-24: no chamado aberto pelo cliente (QR, portal), "por" é quem pediu, não o gestor dono do registro */}
             <span data-ficha-aberta>{formatarDataHora(os.criadoEm)}{abriu && <> por <span data-aberta-por>{abriu}</span></>}</span>
           </Info>
+          {/* #607, item h: o contato que quem abriu pelo QR sem login digitou, para retornar sem abrir a descrição */}
+          {os.solicitanteContato && (
+            <Info rotulo="Contato">
+              <span data-contato-solicitante>
+                {telefoneDoContato(os.solicitanteContato)
+                  ? <a href={`tel:${telefoneDoContato(os.solicitanteContato)}`} className="text-acento hover:underline">{os.solicitanteContato}</a>
+                  : os.solicitanteContato}
+              </span>
+            </Info>
+          )}
           <Info rotulo="Data prevista">{formatarDiaCivil(os.previsaoConclusao)}</Info>
           {/* o prazo de execução (o próprio ou, sem ele, o dia previsto) com a situação, o atraso justificado e o prazo do contrato */}
           <LinhaPrazoDaOs os={os} central={central} />
