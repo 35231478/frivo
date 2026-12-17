@@ -7,7 +7,7 @@
  *    dois cliques → só um vale; outra empresa não vê nem decide; sem Equipamentos › Editar não decide;
  *  - "Mesmo modelo com tipos diferentes" e "Usar este tipo em todos";
  *  - a unidade externa na ficha: Ligar, Trocar, Desligar; na condensadora, Evaporadoras ligadas;
- *  - os filtros "Sem unidade externa" e "Dados da etiqueta a confirmar";
+ *  - os filtros "Sem unidade externa" e "Falta nº de série, marca ou modelo";
  *  - a configuração em Equipes › App do colaborador (PUT /api/configuracoes).
  * Dados fictícios.
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/alteracoes-campo-a24-pg --maxWorkers=1
@@ -300,7 +300,7 @@ describe.skipIf(!URL_PG)("A24/A30: alterações em campo, conferir cadastro e un
     expect(await ligacao(evap)).toBe(cond1);
   });
 
-  it("filtros da lista: Sem unidade externa e Dados da etiqueta a confirmar", async () => {
+  it("filtros da lista: Sem unidade externa e Falta nº de série, marca ou modelo", async () => {
     const { lerFiltros, montarWhere } = await import("@/lib/equipamento-listagem");
     const semNada = await equipamento({ numeroSerie: "S1" }, false);
     const comDadosExterna = await equipamento({ numeroSerie: "S2", externaNumeroSerie: "EXT-1" }, false);
@@ -319,7 +319,8 @@ describe.skipIf(!URL_PG)("A24/A30: alterações em campo, conferir cadastro e un
     for (const x of [comDadosExterna, cond, ligada, semSerie]) expect(sem.has(x)).toBe(false);
     const etq = await ids({ etiqueta: "1" });
     expect(etq.has(semSerie)).toBe(true);
-    expect(etq.has(comPendente)).toBe(true);
+    // 17/12 (EQ M7): o dado alterado em campo a conferir fica só em Conferir cadastro, não neste filtro
+    expect(etq.has(comPendente)).toBe(false);
     for (const x of [semNada, comDadosExterna, ligada]) expect(etq.has(x)).toBe(false);
   });
 

@@ -6,7 +6,7 @@
  *  - os campos que dá para corrigir em campo e o que mudou de fato (antes e depois);
  *  - as ações do escritório em Equipamentos › Conferir cadastro: Manter ou Voltar ao anterior (já gravado), Aplicar ou
  *    Descartar (sugestão);
- *  - a lista "Mesmo modelo com tipos diferentes" e os filtros "Sem unidade externa" e "Dados da etiqueta a confirmar".
+ *  - a lista "Mesmo modelo com tipos diferentes" e os filtros "Sem unidade externa" e "Falta nº de série, marca ou modelo".
  */
 import { z } from "zod";
 import { chaveComparacao, mesmaChave } from "@/lib/texto/comparar";
@@ -62,7 +62,7 @@ export const CAMPOS_CORRIGIVEIS = {
 } as const;
 export type CampoCorrigivel = keyof typeof CAMPOS_CORRIGIVEIS;
 export const LISTA_CAMPOS_CORRIGIVEIS = Object.keys(CAMPOS_CORRIGIVEIS) as CampoCorrigivel[];
-/** Os campos que vêm da etiqueta (o filtro "Dados da etiqueta a confirmar") */
+/** Os campos que vêm da etiqueta (as alterações de campo que Conferir cadastro mostra) */
 export const CAMPOS_ETIQUETA = LISTA_CAMPOS_CORRIGIVEIS.filter((c) => CAMPOS_CORRIGIVEIS[c].etiqueta);
 /** Os que o cadastro exige preenchidos (marca e modelo): corrigir não apaga */
 const OBRIGATORIOS: ReadonlySet<CampoCorrigivel> = new Set(["marca", "modelo", "tipoEquipamentoId"]);

@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
-import { CAMPOS_ETIQUETA, TIPOS_INTERNOS } from "@/lib/equipamento/alteracoes-campo";
+import { TIPOS_INTERNOS } from "@/lib/equipamento/alteracoes-campo";
 import { lerFiltroSituacao, type FiltroSituacao } from "@/lib/equipamento/situacao-filtro";
 export { TAMANHOS_PAGINA } from "@/lib/listagem";
 
@@ -27,7 +27,7 @@ export interface FiltrosListagem {
   fluido: string;
   /** A24/A30: unidade interna (split, evaporadora, cassete, piso-teto) sem condensadora ligada e sem dados da externa */
   semExterna: boolean;
-  /** A24/A30: sem nº de série, sem marca ou modelo, ou com dado da etiqueta alterado em campo ainda a conferir */
+  /** A24/A30: sem nº de série, sem marca ou modelo (o alterado em campo a conferir fica em Conferir cadastro) */
   etiquetaAConfirmar: boolean;
   /** Anotação do Edione: situação atual Parado, Atenção ou as duas (lib/equipamento/situacao-atual) */
   situacao: FiltroSituacao | "";
@@ -84,12 +84,12 @@ export function whereMedicaoForaRecente(agora = new Date(), dias = DIAS_FORA_DA_
   return { checklistRespostas: { some: { foraDaFaixa: true, respondidoEm: { gte: new Date(agora.getTime() - dias * 86_400_000) } } } };
 }
 
-/** A24/A30 "Dados da etiqueta a confirmar": falta série, marca ou modelo, ou um dado da etiqueta alterado em campo a conferir */
+/**
+ * A24/A30 "Falta nº de série, marca ou modelo". Até 17/12 o filtro também trazia os dados da etiqueta alterados em
+ * campo a conferir: é a fila de Equipamentos › Conferir cadastro, onde se decide (EQ M7). Aqui fica só o que falta.
+ */
 export const WHERE_ETIQUETA_A_CONFIRMAR: Prisma.EquipamentoWhereInput = {
-  OR: [
-    { numeroSerie: null }, { numeroSerie: "" }, { marca: "" }, { modelo: "" },
-    { alteracoesCampo: { some: { situacao: "PENDENTE", campo: { in: [...CAMPOS_ETIQUETA] } } } },
-  ],
+  OR: [{ numeroSerie: null }, { numeroSerie: "" }, { marca: "" }, { modelo: "" }],
 };
 
 /** Filtro de garantia por data de fim (mesma regra de `situacaoGarantia`, com os dias de aviso da empresa). */
