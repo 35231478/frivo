@@ -122,7 +122,7 @@ describe("13. as tabelas novas são a TabelaPro", () => {
     expect($$("[data-empresa='e2']")).toHaveLength(2); // linha e cartão
     expect($$("[data-empresa='e2'] [data-situacao-empresa='reativar']")).toHaveLength(2);
     await clicar($("[data-colunas-menu]"));
-    expect($$("[data-item-coluna]").map((i) => i.getAttribute("data-item-coluna"))).toEqual(["empresa", "cnpj", "usuarios", "criada"]);
+    expect($$("[data-item-coluna]").map((i) => i.getAttribute("data-item-coluna"))).toEqual(["empresa", "cnpj", "situacao", "usuarios", "criada"]);
   });
 });
 
@@ -234,5 +234,16 @@ describe("14. os filtros vão para a URL", () => {
     await montar(createElement(DespesasCampoView, { podeDecidir: true }));
     expect($('[data-card="RECUSADA"]')!.getAttribute("aria-pressed")).toBe("true");
     expect(chamadas.map((c) => c.url)).toContain("/api/despesas-campo?status=RECUSADA");
+  });
+});
+
+describe("Empresas (Frivo) organizada (anotação do Edione, 16/12)", () => {
+  it("ativas primeiro, cada grupo pelo nome que aparece; o resumo conta ativas, inativas e os usuários das ativas", async () => {
+    const { ordenarEmpresas, resumoEmpresas } = await import("@/components/admin/empresas-admin");
+    const e = (id: string, nome: string, ativo: boolean, usuarios: number, nomeFantasia: string | null = null) =>
+      ({ id, nome, nomeFantasia, cnpj: "", ativo, criadoEm: "2026-12-01T12:00:00Z", usuarios });
+    const lista = [e("a", "Zeta Ltda", true, 3), e("b", "Beta Ltda", false, 9), e("c", "Gama Ltda", true, 2, "Alfa Clima"), e("d", "Delta", false, 1)];
+    expect(ordenarEmpresas(lista).map((x) => x.id)).toEqual(["c", "a", "b", "d"]);
+    expect(resumoEmpresas(lista)).toEqual({ ativas: 2, inativas: 2, usuarios: 5 });
   });
 });

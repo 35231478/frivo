@@ -83,7 +83,7 @@ function Bloco({ titulo, descricao, children, rodape, ...dados }: {
  * Preferências (as notificações deste aparelho; só existe quando o push está ligado). As regras moram em
  * lib/perfil/abas.
  */
-export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, notificacoes = false, telaInicial = false, abaNaUrl = false, abaPedida, semComissoes = false }: {
+export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, notificacoes = false, telaInicial = false, abaNaUrl = false, abaPedida, semComissoes = false, cabecalhoCompacto = false }: {
   initial: Initial;
   /** Foto nova salva (o app do técnico atualiza o topo na hora) */
   onAvatar?: (avatar: string) => void;
@@ -101,6 +101,11 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
   abaPedida?: string | null;
   /** App do técnico: as comissões têm a seção própria no Perfil do app (aqui, dentro de "Meus dados", não repete) */
   semComissoes?: boolean;
+  /**
+   * Painel (anotação do Edione, 16/12): o topo é só o título e a linha do perfil de acesso. O nome, o e-mail e a foto já
+   * estão no menu lateral, e a foto se troca no bloco Dados pessoais; o bloco grande do usuário não se repete aqui.
+   */
+  cabecalhoCompacto?: boolean;
 }) {
   const router = useRouter();
   const { update } = useSession();
@@ -250,7 +255,15 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
 
   return (
     <div ref={raizRef} className="max-w-4xl mx-auto space-y-6" data-perfil>
-      {/* Cabeçalho: quem é (o perfil de acesso aparece uma vez só) */}
+      {/* O arquivo da foto fica fora do topo: o botão do bloco Dados pessoais usa o mesmo, com o topo compacto ou não */}
+      <input ref={fotoRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onFoto} className="hidden" data-arquivo-foto />
+      {/* Cabeçalho: quem é (o perfil de acesso aparece uma vez só). No painel, compacto: título e a linha da conta */}
+      {cabecalhoCompacto ? (
+        <header data-topo-perfil="compacto">
+          <h1 className="page-title">Meu perfil</h1>
+          <p className="text-sm text-ink-muted mt-0.5" data-linha-conta>{linhaDaConta(initial.perfilNome, initial.cargo, initial.empresaNome)}</p>
+        </header>
+      ) : (
       <header className="flex items-center gap-4" data-topo-perfil>
         <button
           type="button" onClick={() => fotoRef.current?.click()} data-trocar-foto
@@ -267,13 +280,13 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
             <Camera className="w-3.5 h-3.5" aria-hidden />
           </span>
         </button>
-        <input ref={fotoRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onFoto} className="hidden" data-arquivo-foto />
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold text-ink tracking-tight truncate">{base.nome || "Meu perfil"}</h1>
           <p className="text-sm text-ink-muted truncate">{base.email}</p>
           <p className="text-xs text-ink-subtle mt-0.5 truncate" data-linha-conta>{linhaDaConta(initial.perfilNome, initial.cargo, initial.empresaNome)}</p>
         </div>
       </header>
+      )}
 
       <ErrosDoFormulario valor={erros}>
       <div ref={erros.ref}>

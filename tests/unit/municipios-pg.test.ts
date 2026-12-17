@@ -130,7 +130,7 @@ describe.skipIf(!URL_PG)("lista nacional de municípios (PostgreSQL real)", () =
       expect(r.status, JSON.stringify(r.json)).toBe(201);
       const c = await prisma.cliente.findUnique({ where: { id: r.json.id }, include: { unidades: true } });
       expect(c.codigoIbge).toBe("5208707");
-      expect(c.cidade).toBe("Goiania"); // o nome segue o cadastro de sempre (só a caixa); o código vai junto
+      expect(c.cidade).toBe("goiania"); // o nome fica como foi digitado; o código vai junto
       // O local principal (o endereço do cliente) e o local informado junto também ganham o código
       const codigos = Object.fromEntries(c.unidades.map((u: any) => [u.nome, u.codigoIbge]));
       expect(codigos.Filial).toBe("3549904");

@@ -43,6 +43,9 @@ export function PortalAcessoContato({
   // apenas o hash. Fechou o quadro ou recarregou a tela, ela some (gera-se outra, se precisar).
   const [senhaProvisoria, setSenhaProvisoria] = useState<string | null>(null);
   const [copiou, setCopiou] = useState(false);
+  // Anotação C8 (16/12): o caminho é o convite (o contato cria a própria senha pelo link do e-mail). A senha provisória
+  // fica em "Avançado" e só aparece sozinha quando o e-mail do convite não sai.
+  const [avancado, setAvancado] = useState(false);
   // UX-5 (C1): acesso NOVO já nasce vendo o essencial — inclusive as FATURAS (o portal
   // existe para o boleto se entregar sozinho). O gestor desmarca o que não quiser.
   const PERMISSOES_PADRAO_CONCESSAO: Record<string, boolean> = {
@@ -74,12 +77,13 @@ export function PortalAcessoContato({
       if (!res.ok) { const e = await res.json().catch(() => ({})); setFb({ t: "erro", m: e.erro ?? "Erro ao salvar." }); return; }
       const data = await res.json().catch(() => ({}));
       setTemAcesso(true);
-      if (data.senhaProvisoria) { setSenhaProvisoria(data.senhaProvisoria); setCopiou(false); }
+      // Convite enviado: a senha provisória não aparece (o link do e-mail basta). Sem e-mail, ela é a alternativa.
+      if (data.senhaProvisoria && !data.conviteEnviado) { setSenhaProvisoria(data.senhaProvisoria); setCopiou(false); }
       // CLI-07: acesso novo sai com o convite por e-mail; se o e-mail não saiu, a senha provisória e o WhatsApp ficam
       setFb(!data.senhaProvisoria ? { t: "ok", m: "Acesso atualizado." }
         : data.conviteEnviado ? { t: "ok", m: textoConviteEnviado(email, data.validadeConviteHoras) }
         : { t: "erro", m: `Acesso liberado, mas o convite por e-mail não saiu (${data.conviteErro ?? "erro no envio"}). Repasse a senha provisória abaixo ou pelo WhatsApp.` });
-      onChange?.({ temAcesso: true, senhaProvisoria: data.senhaProvisoria ?? null, acessoConcedidoEm: data.acessoConcedidoEm ?? null });
+      onChange?.({ temAcesso: true, senhaProvisoria: data.conviteEnviado ? null : data.senhaProvisoria ?? null, acessoConcedidoEm: data.acessoConcedidoEm ?? null });
     } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
   }
 
@@ -91,7 +95,7 @@ export function PortalAcessoContato({
       if (!res.ok) { const e = await res.json().catch(() => ({})); setFb({ t: "erro", m: e.erro ?? "Erro ao gerar a senha." }); return; }
       const data = await res.json();
       setTemAcesso(true); setSenhaProvisoria(data.senhaProvisoria ?? null); setCopiou(false);
-      setFb({ t: "ok", m: "Nova senha provisória gerada. Repasse ao contato." });
+      setFb({ t: "ok", m: "Senha provisória gerada. Repasse ao contato." });
       onChange?.({ temAcesso: true, senhaProvisoria: data.senhaProvisoria ?? null, acessoConcedidoEm: data.acessoConcedidoEm ?? null });
     } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
   }
@@ -161,9 +165,9 @@ export function PortalAcessoContato({
             <p className="text-[11px] font-semibold text-ink-muted">E-mail de login</p>
             <p className="text-sm text-ink truncate flex items-center gap-1"><Mail className="w-3 h-3 text-ink-subtle" /> {email}</p>
           </div>
+          {senhaProvisoria && (
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-ink-muted">Senha provisória</p>
-            {senhaProvisoria ? (
               <div data-senha-provisoria>
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-mono text-ink select-all" data-senha-gerada>{senhaProvisoria}</span>
@@ -173,10 +177,8 @@ export function PortalAcessoContato({
                 </div>
                 <p className="text-[11px] text-atencao-texto">Aparece só agora. O contato cria a própria senha no 1º acesso.</p>
               </div>
-            ) : (
-              <p className="text-xs text-ink-muted" data-senha-nao-exibida>Não fica guardada. Para enviar uma senha ao contato, gere uma nova.</p>
-            )}
           </div>
+          )}
         </div>
       )}
 
@@ -196,16 +198,22 @@ export function PortalAcessoContato({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" loading={salvando && acao === "salvar"} onClick={salvar} className="text-xs h-8" data-salvar-acesso><Check className="w-3.5 h-3.5" /> {temAcesso ? "Salvar acesso" : "Liberar acesso"}</Button>
+        <Button type="button" loading={salvando && acao === "salvar"} onClick={salvar} className="text-xs h-8" data-salvar-acesso><Check className="w-3.5 h-3.5" /> {temAcesso ? "Salvar acesso" : "Enviar convite de acesso"}</Button>
         {temAcesso && (
           <>
-            <Button type="button" variant="secondary" loading={salvando && acao === "gerar"} onClick={gerarNova} className="text-xs h-8" data-gerar-senha><RefreshCw className="w-3.5 h-3.5" /> Gerar nova senha provisória</Button>
-            <Button type="button" variant="secondary" loading={salvando && acao === "convite"} onClick={enviarConvite} className="text-xs h-8" data-convite-email><Mail className="w-3.5 h-3.5" /> Enviar convite por e-mail</Button>
+            <Button type="button" variant="secondary" loading={salvando && acao === "convite"} onClick={enviarConvite} className="text-xs h-8" data-convite-email><Mail className="w-3.5 h-3.5" /> Reenviar convite</Button>
             <a href={wpp} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs font-medium text-success-700 hover:text-success-800" data-convite-whatsapp><MessageCircle className="w-3.5 h-3.5" /> Convite WhatsApp</a>
+            <button type="button" onClick={() => setAvancado((v) => !v)} aria-expanded={avancado} className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink min-h-[32px] px-1" data-acesso-avancado>Avançado</button>
             <button type="button" onClick={revogar} className="inline-flex items-center gap-1 text-xs font-medium text-atrasado hover:text-atrasado-texto ml-auto"><ShieldOff className="w-3.5 h-3.5" /> Revogar acesso</button>
           </>
         )}
       </div>
+      {temAcesso && avancado && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-surface-linha pt-2" data-acesso-avancado-painel>
+          <p className="text-[11px] text-ink-muted w-full">Para quem não recebe o e-mail: uma senha provisória que o contato troca no 1º acesso.</p>
+          <Button type="button" variant="secondary" loading={salvando && acao === "gerar"} onClick={gerarNova} className="text-xs h-8" data-gerar-senha><RefreshCw className="w-3.5 h-3.5" /> Gerar senha provisória</Button>
+        </div>
+      )}
     </div>
   );
 }

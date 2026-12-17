@@ -133,13 +133,17 @@ describe("3b. menu lateral do painel (anotação do Edione, 07/12): abre com o m
     expect(fixacaoDoCookie("u1:lixo", "u1")).toBe("solto");
     expect(ler("app/(dashboard)/layout.tsx")).toContain("fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)}");
   });
-  it("a tela: espera um instante para abrir e fechar, abre pelo teclado, e o botão redondo fica na borda", () => {
+  it("a tela: espera um instante para abrir e fechar, abre pelo teclado, e o ícone de recolher fica ao lado do perfil (16/12)", () => {
     expect(ESPERA_ABRIR_MENU).toBeGreaterThan(0);
     expect(ESPERA_FECHAR_MENU).toBeGreaterThan(ESPERA_ABRIR_MENU);
     const s = ler("components/layout/sidebar.tsx");
     expect(s).toContain("onFocus={variant === \"desktop\" ? () => hoverDepois(true) : undefined}");
-    expect(s).toMatch(/data-alternar-menu[\s\S]{0,40}className="absolute -right-3/);
-    expect(s).not.toMatch(/PanelLeft(Open|Close)/);
+    // Anotação do Edione (16/12): o botão redondo pendurado na borda parecia amador; agora é um ícone discreto
+    // dentro do menu, ao lado do perfil, só com o menu aberto
+    expect(s).not.toContain("absolute -right-3");
+    expect(s).toMatch(/variant === "desktop" && !colapsada && \([\s\S]{0,400}data-alternar-menu/);
+    expect(s).toContain('fixacao === "fixo" ? "Recolher menu" : "Manter menu aberto"');
+    expect(s).toMatch(/PanelLeftClose[\s\S]{0,80}PanelLeftOpen/);
   });
 });
 

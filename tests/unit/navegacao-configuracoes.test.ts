@@ -51,27 +51,29 @@ async function destinoDoRedirect(href: string) {
   return null;
 }
 
-describe("estrutura: 5 grupos com cartões; cada item tem id, tela e a rota antiga", () => {
-  it("D12: Empresa, Pessoas e acesso, Operação, Comercial e financeiro, Clientes e comunicação", () => {
-    expect(SECOES_CONFIGURACOES.map((s) => s.label)).toEqual(["Empresa", "Pessoas e acesso", "Operação", "Comercial e financeiro", "Clientes e comunicação"]);
+describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota antiga", () => {
+  it("16/12: na ordem de uso; Usuários e acesso separado da Equipe de campo (colaboradores)", () => {
+    expect(SECOES_CONFIGURACOES.map((s) => s.label)).toEqual(["Empresa", "Usuários e acesso", "Equipe de campo", "Operação", "Comercial e financeiro", "Clientes e comunicação"]);
     const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.map((i) => i.label)]);
     expect(sub("empresa")).toEqual([
-      ["", false, ["Implantação", "Dados da empresa", "Documentos da empresa", "Módulos", "Horário comercial", "Tela inicial"]],
+      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Tela inicial", "Implantação"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
       // A Padronização de digitação saiu (08/12): a correção é na hora, ligada em Preferências
       ["Avançado", true, ["Numeração de documentos", "Exportar dados"]],
     ]);
-    // O App do colaborador saiu de Equipes e entrou aqui
-    expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Cargos", "App do colaborador", "Admissão digital", "Modelos de documento"]]]);
+    // Usuário é quem administra o sistema; a equipe de campo (colaborador) tem a configuração dela
+    expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso"]]]);
+    expect(sub("equipe")).toEqual([["", false, ["App do colaborador", "Cargos", "Admissão digital", "Modelos de documento"]]]);
     expect(sub("operacao")).toEqual([
-      ["Ordens de serviço", false, ["Tipos de OS", "Preferências", "Formulários", "Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Pendências técnicas", "Impressão da OS", "Envio do relatório", "Retorno programado", "Checklists de veículo"]],
-      ["Catálogo", false, ["Tipos de equipamento", "Conferir cadastro", "Serviços", "Produtos", "Categorias de produto", "Kits de material", "Tabelas de preços"]],
+      ["Ordens de serviço", false, ["Tipos de OS", "Formulários", "Preferências", "Impressão da OS", "Envio do relatório", "Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Pendências técnicas", "Retorno programado"]],
+      ["Catálogo", false, ["Serviços", "Produtos", "Tabelas de preços", "Kits de material", "Categorias de produto"]],
+      ["Equipamentos e frota", false, ["Tipos de equipamento", "Conferir cadastro", "Checklists de veículo"]],
     ]);
     expect(sub("comercial")).toEqual([
       ["Comercial", false, ["Orçamentos e propostas", "Comissões"]], // Termos de referência saiu do menu (07/12)
-      ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Despesas de campo e reembolso", "Dados fiscais (NFS-e)", "Integrações bancárias"]],
+      ["Financeiro", false, ["Categorias financeiras", "Centros de custo", "Integrações bancárias", "Dados fiscais (NFS-e)", "Despesas de campo e reembolso"]],
     ]);
-    expect(sub("clientes")).toEqual([["", false, ["Portal do cliente", "QR Code", "E-mail transacional", "WhatsApp"]]]);
+    expect(sub("clientes")).toEqual([["", false, ["Portal do cliente", "E-mail transacional", "WhatsApp", "QR Code"]]]);
   });
 
   it("busca: acha o cartão pelo rótulo, pela linha de ajuda e pelas opções de dentro, sem acento e sem caixa", () => {
@@ -110,7 +112,7 @@ describe("estrutura: 5 grupos com cartões; cada item tem id, tela e a rota anti
     expect(hrefAbaConfig("comercial")).toBe("/configuracoes?aba=comercial");
     expect(hrefSecaoConfig("tipos-os")).toBe("/configuracoes?aba=operacao&secao=tipos-os");
     expect(hrefSecaoConfig("usuarios")).toBe("/configuracoes?aba=pessoas&secao=usuarios");
-    expect(hrefSecaoConfig("app-colaborador")).toBe("/configuracoes?aba=pessoas&secao=app-colaborador");
+    expect(hrefSecaoConfig("app-colaborador")).toBe("/configuracoes?aba=equipe&secao=app-colaborador");
     expect([grupoDaUrl("operacionais"), grupoDaUrl("financeiras"), grupoDaUrl("conta"), grupoDaUrl("clientes"), grupoDaUrl("xyz")])
       .toEqual(["operacao", "comercial", "empresa", "clientes", null]);
     expect(hrefSecaoConfig("nao-existe")).toBe("/configuracoes");
@@ -194,8 +196,8 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
 });
 
 describe("permissão (quem não pode não vê o item nem a aba)", () => {
-  it("administrador vê os 5 grupos", () => {
-    expect(secoesVisiveis(permissoesTotais(), "ADMIN").map((s) => s.id)).toEqual(["empresa", "pessoas", "operacao", "comercial", "clientes"]);
+  it("administrador vê os 6 grupos", () => {
+    expect(secoesVisiveis(permissoesTotais(), "ADMIN").map((s) => s.id)).toEqual(["empresa", "pessoas", "equipe", "operacao", "comercial", "clientes"]);
   });
   it("sem 'Configurações › visualizar' (ex.: técnico) não vê nenhuma", () => {
     // 16/12: as telas que vieram do menu lateral seguem a permissão própria (a mesma do menu de antes)
@@ -204,8 +206,8 @@ describe("permissão (quem não pode não vê o item nem a aba)", () => {
     expect(doMenu(PRESETS.TECNICO, "TECNICO")).toEqual([]);
     expect(secoesVisiveis(montarPermissoes({ financeiro: ["visualizar"] }))).toEqual([]);
   });
-  it("com 'Configurações › visualizar' vê os 5 (mesma regra das rotas de antes)", () => {
-    expect(secoesVisiveis(montarPermissoes({ configuracoes: ["visualizar"] })).map((x) => x.id)).toEqual(["empresa", "pessoas", "operacao", "comercial", "clientes"]);
+  it("com 'Configurações › visualizar' vê os 6 (mesma regra das rotas de antes)", () => {
+    expect(secoesVisiveis(montarPermissoes({ configuracoes: ["visualizar"] })).map((x) => x.id)).toEqual(["empresa", "pessoas", "equipe", "operacao", "comercial", "clientes"]);
   });
 });
 

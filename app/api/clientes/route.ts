@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
-import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { locaisDoClienteNovo } from "@/lib/clientes/endereco-principal";
 import { clienteComMesmoDocumento, erroDocumentoCliente } from "@/lib/clientes/documento-server";
@@ -106,7 +105,7 @@ export async function POST(req: NextRequest) {
 
   const empresaId = session.user!.empresaId;
   const body = await req.json();
-  const parsed = await comCorrecaoDaEmpresa(empresaId, () => clienteComUnidadesSchema.safeParse(body));
+  const parsed = clienteComUnidadesSchema.safeParse(body);
 
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
