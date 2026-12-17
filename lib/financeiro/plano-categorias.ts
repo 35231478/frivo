@@ -197,23 +197,44 @@ export interface Arvore<T extends CategoriaPlano> {
  * nome (sem acento): o grupo aparece se ele ou alguma categoria dele bater, e aí mostra só as que batem (ou
  * todas, se foi o grupo que bateu). Inativas só com `inativas`.
  */
-export function arvoreDoTipo<T extends CategoriaPlano>(itens: readonly T[], tipo: TipoCategoria, opts: { busca?: string; inativas?: boolean } = {}): Arvore<T> {
+/** O filtro de situação da tela, como nas outras listas de Configurações (Ativas / Inativas / Todas). */
+export type SituacaoCategoria = "ativas" | "inativas" | "todas";
+
+const passaSituacao = (c: CategoriaPlano, s: SituacaoCategoria) =>
+  s === "todas" || (s === "inativas" ? c.ativo === false : c.ativo !== false);
+
+/**
+ * A árvore de um tipo. `situacao` (padrão "ativas"; `inativas: true`, o nome antigo, vale "todas"): em "inativas",
+ * o grupo aparece se ele mesmo estiver inativo ou tiver categoria inativa dentro, e só com as inativas.
+ */
+export function arvoreDoTipo<T extends CategoriaPlano>(itens: readonly T[], tipo: TipoCategoria, opts: { busca?: string; inativas?: boolean; situacao?: SituacaoCategoria } = {}): Arvore<T> {
+  const situacao = opts.situacao ?? (opts.inativas ? "todas" : "ativas");
   const q = chaveCategoria(opts.busca ?? "");
   const bate = (c: T) => !q || chaveCategoria(c.nome).includes(q) || (!!c.codigo && c.codigo.includes(q));
-  const vivos = itens.filter((c) => c.tipo === tipo && (opts.inativas || c.ativo !== false));
-  const grupos = vivos.filter((c) => c.grupo).sort((a, b) => compararCodigo(a.codigo, b.codigo) || porNome(a, b));
+  const doTipo = itens.filter((c) => c.tipo === tipo);
+  // Em "inativas" todos os grupos entram (a categoria inativa fica no grupo dela, mesmo ativo); nos outros, só os que passam
+  const grupos = doTipo.filter((c) => c.grupo && (situacao === "inativas" || passaSituacao(c, situacao)))
+    .sort((a, b) => compararCodigo(a.codigo, b.codigo) || porNome(a, b));
+  const categorias = doTipo.filter((c) => !c.grupo && passaSituacao(c, situacao));
   const ids = new Set(grupos.map((g) => g.id));
   const resultado: GrupoArvore<T>[] = [];
   for (const g of grupos) {
-    const filhas = vivos.filter((c) => !c.grupo && c.grupoId === g.id).sort(porNome);
-    if (bate(g)) resultado.push({ grupo: g, categorias: filhas });
+    const filhas = categorias.filter((c) => c.grupoId === g.id).sort(porNome);
+    if (bate(g) && (passaSituacao(g, situacao) || filhas.length)) resultado.push({ grupo: g, categorias: filhas });
     else {
       const achadas = filhas.filter(bate);
       if (achadas.length) resultado.push({ grupo: g, categorias: achadas });
     }
   }
-  const semGrupo = vivos.filter((c) => !c.grupo && (!c.grupoId || !ids.has(c.grupoId)) && bate(c)).sort(porNome);
+  const semGrupo = categorias.filter((c) => (!c.grupoId || !ids.has(c.grupoId)) && bate(c)).sort(porNome);
   return { grupos: resultado, semGrupo };
+}
+
+/** Quantas categorias (grupos não contam) do tipo há em cada situação: o número ao lado de Ativas / Inativas / Todas. */
+export function contagemSituacao(itens: readonly CategoriaPlano[], tipo: TipoCategoria): Record<SituacaoCategoria, number> {
+  const cats = itens.filter((c) => c.tipo === tipo && !c.grupo);
+  const inativas = cats.filter((c) => c.ativo === false).length;
+  return { ativas: cats.length - inativas, inativas, todas: cats.length };
 }
 
 /** Categorias sem tipo (as de antes do plano): a aba "A classificar". Grupos nunca ficam sem tipo. */
