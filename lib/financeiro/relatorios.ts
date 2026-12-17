@@ -3,6 +3,7 @@ import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
+import { URL_RETENCOES } from "@/lib/financeiro/relatorio-retencoes";
 
 /**
  * Relatórios (docs/financeiro/relatorios.md): a página única que reúne os relatórios, no desenho do Conta Azul
@@ -112,6 +113,9 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         { id: "relacao-contas", nome: ROTULO_RELACAO_MENU, href: URL_RELACAO_CONTAS, modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "contasReceber"], ou: ["financeiro", "visualizar"] },
           descricao: "As contas a receber e a pagar do mês por data, descrição e cliente ou fornecedor: em aberto, a vencer, vencido, baixado e perda." },
+        // 17/12, item 6: o que os clientes retiveram nas faturas (o contador confere as guias por aqui)
+        { id: "retencoes", nome: "Retenções na fonte", href: URL_RETENCOES, modo: "pagina", exige: RECEBER,
+          descricao: "O ISS, IR, PIS, COFINS, CSLL e INSS retidos pelos clientes nas faturas, por mês, imposto e cliente, com Excel." },
         { id: "relacao-lancamentos", nome: "Relação de lançamentos no caixa", href: "/financeiro/extrato/imprimir", modo: "aba", exige: FLUXO,
           descricao: "Os lançamentos do mês em todas as contas, com a situação, o valor e o saldo, pronto para imprimir." },
       ],
