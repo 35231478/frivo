@@ -335,13 +335,13 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
   it("os 5 filtros estão numa faixa só (sem rótulo em cima: o nome está no campo e no leitor de tela) e \"Mais filtros\" traz os outros 2", async () => {
     await abrir();
     const nomes = () => $$("#filtros-calendario [aria-label], [data-filtros-extras] [aria-label]").map((e) => e.getAttribute("aria-label"));
-    expect(nomes()).toEqual(["Cliente", "Tipo de OS", "Número da OS", "Localização ou unidade", "Técnico"]);
+    expect(nomes()).toEqual(["Cliente", "Tipo de OS", "Número da OS", "Local", "Técnico"]);
     expect($$("[data-filtros-calendario] label")).toEqual([]);
     expect(txt($("[data-resumo-calendario]"))).toBe("5 ordens de serviço");
     expect($("[data-mais-filtros]")!.getAttribute("aria-expanded")).toBe("false");
     await clicar($("[data-mais-filtros]"));
     expect($("[data-mais-filtros]")!.getAttribute("aria-expanded")).toBe("true");
-    expect(nomes()).toEqual(["Cliente", "Tipo de OS", "Número da OS", "Localização ou unidade", "Técnico", "Status", "Prioridade"]);
+    expect(nomes()).toEqual(["Cliente", "Tipo de OS", "Número da OS", "Local", "Técnico", "Status", "Prioridade"]);
   });
 
   it("no celular a faixa começa recolhida e \"Filtros\" abre; no computador os campos estão sempre à vista", async () => {
@@ -385,7 +385,7 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
     await abrir();
     const campo = $("[data-filtro-unidade] [data-busca-select]");
     expect(campo, "o campo virou seletor").toBeTruthy();
-    expect($('input[aria-label="Localização ou unidade"]'), "não há mais campo de digitar").toBeFalsy();
+    expect($('input[aria-label="Local"]'), "não há mais campo de digitar").toBeFalsy();
     await clicar(campo);
     // sem cliente escolhido, oferece todas — com o nome do cliente junto (duas empresas têm "Matriz")
     expect($$("[data-unidade-opcao]").map((e) => txt(e))).toEqual(["Matriz — Hospital Santa Clara", "Loja Centro — Padaria Sol"]);
@@ -426,7 +426,7 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
       opcoes: { ...OPCOES, clientes: [...OPCOES.clientes, { value: "c3", label: "Mercado Bom Preço" }] },
     } as any));
     expect($("[data-filtro-unidade]")).toBeFalsy();
-    expect(txt($("[data-unidade-sem-cadastro]"))).toBe("Mercado Bom Preço não tem unidade cadastrada.");
+    expect(txt($("[data-unidade-sem-cadastro]"))).toBe("Mercado Bom Preço não tem local cadastrado.");
   });
 
   it("a página: uma barra só com título, mês e visão; o botão de atualizar; e nada de \"Gerar OS recorrentes\"", () => {

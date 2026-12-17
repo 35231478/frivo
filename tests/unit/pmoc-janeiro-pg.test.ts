@@ -183,7 +183,7 @@ describe.skipIf(!URL_PG)("PMOC pronto pra janeiro — PR A (PostgreSQL real)", (
     const r = await chamar("planos", "POST", { corpo: { nome: "", clienteId: "", unidadeId: "", dataInicio: "2026-11-12", dataExpiracao: "2027-11-11" } });
     expect(r.status).toBe(400);
     expect(r.json.erro).toBe("Informe o nome do PMOC (mín. 3 caracteres).");
-    expect(r.json.campos).toMatchObject({ nome: "Informe o nome do PMOC (mín. 3 caracteres).", clienteId: "Selecione o cliente.", unidadeId: "Selecione a unidade/local." });
+    expect(r.json.campos).toMatchObject({ nome: "Informe o nome do PMOC (mín. 3 caracteres).", clienteId: "Selecione o cliente.", unidadeId: "Selecione o local." });
   });
 
   it("a unidade de outro cliente: cai no campo unidadeId; publicar sem RT: cada pendência no seu campo", async () => {

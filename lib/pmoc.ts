@@ -146,7 +146,7 @@ export const pmocSchema = z.object({
   nome: z.string().trim().min(3, "Informe o nome do PMOC (mín. 3 caracteres).").max(150),
   descricao: z.string().max(20_000).optional().nullable(),
   clienteId: z.string().min(1, "Selecione o cliente."),
-  unidadeId: z.string().min(1, "Selecione a unidade/local."),
+  unidadeId: z.string().min(1, "Selecione o local."),
   dataInicio: dataStr,
   dataExpiracao: dataStr,
   status: z.enum(["RASCUNHO", "PUBLICADO"]).default("RASCUNHO"),

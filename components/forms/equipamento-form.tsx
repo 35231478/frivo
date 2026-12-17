@@ -406,7 +406,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
   if (!isEditing) {
     const obrigatorios: [string, boolean][] = [
       ["Tipo", !!form.tipo], ["Marca", !!form.marca.trim()], ["Modelo", !!form.modelo.trim()],
-      ["Cliente", !!clienteId], ["Unidade", !!form.unidadeId],
+      ["Cliente", !!clienteId], ["Local", !!form.unidadeId],
     ];
     const feitos = obrigatorios.filter(([, ok]) => ok).length;
     const linkFoto = "/equipamentos/novo/foto";
@@ -495,7 +495,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
                   edicao={CLIENTE.edicao()}
               />
             </FormField>
-            <FormField label="Endereço / Unidade" required>
+            <FormField label="Local" required>
               <SelectCadastroRapido
                 value={form.unidadeId} onChange={(v) => set("unidadeId", v)} opcoes={opcoesUnidade} entidade={UNIDADE.entidade}
                 contexto="para este cliente" placeholder="Selecione o endereço" disabled={!clienteId} textoDesabilitado="Selecione um cliente primeiro"
@@ -709,7 +709,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
                   edicao={CLIENTE.edicao()}
                 />
               </FormField>
-              <FormField label="Endereço / Unidade" required>
+              <FormField label="Local" required>
                 <SelectCadastroRapido
                   value={form.unidadeId}
                   onChange={(v) => set("unidadeId", v)}
