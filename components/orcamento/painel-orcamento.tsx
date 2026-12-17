@@ -51,15 +51,26 @@ export interface DadosTopo {
  * O orçamento por cima da lista (Field, op05/op06): o topo (lápis, nome, "Atualizado em", Reabrir, Mais ações,
  * Compartilhar e X), as abas com o número de itens e, no vencido, o aviso preso no rodapé.
  */
-export function PainelOrcamento({ topo, abas, aba, compartilhar, children }: {
+export function PainelOrcamento({ topo, abas, aba, compartilhar, paineis }: {
   topo: DadosTopo;
   abas: { id: AbaOrcamento; total?: number }[];
+  /** A aba pedida no endereço (?aba=) */
   aba: AbaOrcamento;
   /** O conteúdo da janela Compartilhar (envio por e-mail, WhatsApp, link; resposta do cliente por fora) */
   compartilhar: ReactNode;
-  children: ReactNode;
+  /** O conteúdo de cada aba, já pronto no servidor: trocar de aba não volta ao servidor */
+  paineis: Record<AbaOrcamento, ReactNode>;
 }) {
   const modo = useContext(ModoCtx);
+  // Varredura 16/12: a aba trocava pelo router (Link ?aba=), e o clique se perdia muitas vezes no painel sobre a
+  // lista (a navegação da rota interceptada não se completava); por link, abria um 2º painel por cima. Agora a troca
+  // é na tela, como em Clientes e na OS, e o endereço acompanha (?aba=) para recarregar e compartilhar.
+  const [abaAtiva, setAbaAtiva] = useState<AbaOrcamento>(aba);
+  useEffect(() => { setAbaAtiva(aba); }, [aba]);
+  const trocarAba = (id: AbaOrcamento) => {
+    setAbaAtiva(id);
+    try { window.history.replaceState(null, "", `?aba=${id}`); } catch { /* sem history */ }
+  };
   const router = useRouter();
   const painelRef = useRef<HTMLDivElement>(null);
   const [janela, setJanela] = useState(false);
@@ -110,18 +121,24 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, children }: {
         <TopoOrcamento topo={topo} fechar={fechar} abrirCompartilhar={() => setJanela(true)} />
         <nav className="flex items-end gap-6 px-6 border-b border-surface-border bg-white overflow-x-auto" aria-label="Abas do orçamento" data-abas-orcamento>
           {abas.map((a) => (
-            <Link key={a.id} href={`?aba=${a.id}`} replace scroll={false} aria-current={a.id === aba ? "page" : undefined} data-aba={a.id}
+            <a key={a.id} href={`?aba=${a.id}`} aria-current={a.id === abaAtiva ? "page" : undefined} data-aba={a.id}
+              onClick={(e) => {
+                // Ctrl/Cmd/Shift/botão do meio: abre em outra aba do navegador, como um link
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                trocarAba(a.id);
+              }}
               className={cn("py-3 -mb-px border-b-2 text-sm font-medium inline-flex items-center gap-1.5 shrink-0",
-                a.id === aba ? "border-primary-500 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
+                a.id === abaAtiva ? "border-primary-500 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
               {ROTULO_ABA[a.id]}
               {a.total !== undefined && (
                 <span className={cn("min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold inline-flex items-center justify-center",
-                  a.id === aba ? "bg-primary-500 text-white" : "bg-surface-alt text-ink-muted")}>{a.total}</span>
+                  a.id === abaAtiva ? "bg-primary-500 text-white" : "bg-surface-alt text-ink-muted")}>{a.total}</span>
               )}
-            </Link>
+            </a>
           ))}
         </nav>
-        <div className="flex-1 overflow-y-auto overscroll-contain p-6" data-conteudo-orcamento>{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-6" data-conteudo-orcamento>{paineis[abaAtiva] ?? paineis.geral}</div>
         {vencido && (
           <div className="shrink-0 border-t border-surface-border bg-white px-6 py-3 flex items-center justify-center gap-2 text-sm text-ink-muted" data-aviso-vencido>
             <Info className="w-4 h-4" aria-hidden /> {AVISO_VENCIDO}
