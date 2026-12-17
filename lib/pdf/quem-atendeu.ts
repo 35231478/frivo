@@ -23,7 +23,12 @@ export interface QuemAtendeuPdf {
   comFoto: boolean;
   /** As fotos já embutidas, por técnico */
   fotos: Map<string, PDFImage>;
+  /** 17/12: a foto da equipe já embutida, ao lado do nome da equipe */
+  fotoEquipe?: PDFImage | null;
 }
+
+/** Diâmetro da foto da equipe em pt (cabe na linha do rótulo) */
+const FOTO_EQUIPE = 12;
 
 /** As linhas da função de cada pessoa na largura da coluna */
 function linhasFuncao(d: Desenho, q: QuemAtendeuPdf, p: PessoaQueAtendeu): string[] {
@@ -51,7 +56,13 @@ export function alturaQuemAtendeu(d: Desenho, q: QuemAtendeuPdf | null): number 
 export function desenharQuemAtendeu(d: Desenho, q: QuemAtendeuPdf | null): void {
   if (!q?.pessoas.length) return;
   const topo = d.y;
-  d.escrever(q.equipe ?? ROTULO_QUEM_ATENDEU, MARGEM, topo, { tamanho: 8, cor: C.apoio });
+  let xRotulo = MARGEM;
+  if (q.comFoto && q.equipe && q.fotoEquipe) {
+    // a foto da equipe na linha do rótulo, centrada no texto de 8 pt (pdf-lib conta de baixo para cima)
+    d.pagina.drawImage(q.fotoEquipe, { x: MARGEM, y: d.altura - topo - FOTO_EQUIPE + 2, width: FOTO_EQUIPE, height: FOTO_EQUIPE });
+    xRotulo += FOTO_EQUIPE + 4;
+  }
+  d.escrever(q.equipe ?? ROTULO_QUEM_ATENDEU, xRotulo, topo, { tamanho: 8, cor: C.apoio });
   const largura = d.util / POR_LINHA;
   let y = topo + ALTURA_ROTULO;
   for (const linha of emLinhas(q.pessoas)) {

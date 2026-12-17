@@ -215,7 +215,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
     where: { tokenRelatorio: token },
     include: {
       tecnico: { select: { nome: true, especialidades: true } },
-      equipe: { select: { nome: true } },
+      equipe: { select: { id: true, nome: true } },
       tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
       tipoOs: { select: { nome: true, cor: true, modeloRelatorio: true, relatorioFotosPorEquipamento: true } },
       respostas: { include: { campo: { select: { label: true, tipo: true } } } },

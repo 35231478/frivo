@@ -54,7 +54,7 @@ interface OrdemView {
   /** Os tipos das atividades da OS, sem repetir */
   tipos?: string[];
   /** As equipes cadastradas que atendem a OS (nome e cor) */
-  equipes?: { id: string; nome: string; cor: string }[];
+  equipes?: { id: string; nome: string; cor: string; foto?: string | null }[];
   status: string; prioridade: string; criadoEm: string; previsaoConclusao: string | null;
   /** O estágio da OS (o mesmo da barra de andamento): Aberta › Agendada › Em execução › Concluída › Faturada, ou Cancelada */
   estagio: EstagioOs;
@@ -101,13 +101,18 @@ const SeloObra = ({ obra }: { obra: { numero: string; titulo: string } }) => (
   <span className="ml-2 inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted whitespace-nowrap" title={`${obra.numero} ${obra.titulo}`} data-selo-obra={obra.numero}>{obra.numero}</span>
 );
 
-/** A equipe da OS (a cor e o nome da equipe cadastrada); mais de uma: a primeira e "+N", todas no título */
-function EquipesDaOs({ equipes }: { equipes: { id: string; nome: string; cor: string }[] }) {
+/**
+ * A equipe da OS: a foto da equipe (ou, sem foto, a bolinha da cor) e o nome; mais de uma: a primeira e "+N", todas
+ * no título.
+ */
+function EquipesDaOs({ equipes }: { equipes: { id: string; nome: string; cor: string; foto?: string | null }[] }) {
   if (!equipes.length) return null;
   const [primeira, ...outras] = equipes;
   return (
     <span className="inline-flex items-center gap-1 min-w-0 text-xs text-ink-muted" title={equipes.map((e) => e.nome).join(", ")} data-equipes-os={equipes.length}>
-      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: primeira.cor }} aria-hidden="true" />
+      {primeira.foto
+        ? <img src={primeira.foto} alt="" loading="lazy" className="w-5 h-5 rounded-full object-cover shrink-0 border border-surface-border" data-foto-equipe-os />
+        : <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: primeira.cor }} aria-hidden="true" />}
       <span className="truncate">{primeira.nome}</span>
       {outras.length > 0 && <span className="shrink-0 font-semibold">+{outras.length}</span>}
     </span>
@@ -148,7 +153,8 @@ function StatusDaOs({ os }: { os: OrdemView }) {
         ? <AndamentoAoVivo desde={os.aoVivoDesde} className="text-xs whitespace-nowrap" data-estagio={os.estagio} />
         : <StatusPill tom={TOM_ESTAGIO_OS[os.estagio] ?? "previsto"} tamanho="sm" data-estagio={os.estagio}>{ROTULO_ESTAGIO[os.estagio] ?? os.estagio}</StatusPill>}
       {selo && <span className={cn(selo, "text-[11px] px-2")}>{os.prazoTexto}</span>}
-      {os.pausa && <StatusPill tom={os.pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" data-pausa-lista={os.pausa.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={os.pausa} /></StatusPill>}
+      {/* O motivo da pausa quebra linha dentro da coluna em vez de invadir a do lado */}
+      {os.pausa && <StatusPill tom={os.pausa.impedimento ? "atrasado" : "atencao"} tamanho="sm" className="whitespace-normal text-left max-w-full" data-pausa-lista={os.pausa.impedimento ? "impedimento" : "intervalo"}><TextoPausada pausa={os.pausa} /></StatusPill>}
       {os.atrasoJustificado && <span className="pill-previsto text-[11px] px-2" data-atraso-justificado title={`Atraso justificado: ${os.atrasoJustificado}`}>Justificado</span>}
       <EtiquetaPedido situacao={os.pedidoCliente} alvo={{ osIds: [os.id] }} />
     </span>
@@ -483,27 +489,30 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-              { id: "numero", titulo: "Número", largura: 176, ordenar: "numero", obrigatoria: true },
+              { id: "numero", titulo: "Número", largura: 164, ordenar: "numero", obrigatoria: true },
               { id: "cliente", titulo: "Cliente", ordenar: "cliente", obrigatoria: true },
               // O estágio (e o aviso de prazo) logo depois do cliente: é o que se olha primeiro
               // O local de atendimento (a unidade do cliente), como no Field; o endereço dele e a descrição ligam em "Colunas"
-              { id: "localizacao", titulo: "Localização", largura: 160, classe: "truncate" },
+              // Anotação do Edione (17/12): a lista cabe em 1366 sem rolar, com o Status inteiro e o Cliente à vista.
+              // Sem espaço, saem nesta ordem (saiSemEspaco): Responsável, Localização, Prevista e Abertura; continuam
+              // no menu "Colunas" (lib/listagem/caber)
+              { id: "localizacao", titulo: "Localização", largura: 160, classe: "truncate", saiSemEspaco: 2 },
               { id: "endereco", titulo: "Endereço", largura: 240, oculta: true, classe: "truncate" },
               { id: "descricao", titulo: "Descrição", largura: 240, oculta: true, classe: "truncate" },
-              { id: "status", titulo: "Status", largura: 232, ordenar: "status" },
+              { id: "status", titulo: "Status", largura: 200, ordenar: "status" },
               // O tipo das atividades da OS (mais de um: separados por vírgula, inteiros no título)
               { id: "tipo", titulo: "Tipo de OS", largura: 150, classe: "truncate" },
               // O responsável pela OS no escritório (quem executa está na coluna Equipe); o id fica "tecnico" para não
               // perder as colunas que cada pessoa já escolheu
-              { id: "tecnico", titulo: "Responsável", largura: 140, classe: "truncate" },
+              { id: "tecnico", titulo: "Responsável", largura: 140, classe: "truncate", saiSemEspaco: 1 },
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 140, oculta: true, classe: "truncate" },
-              { id: "abertura", titulo: "Abertura", largura: 96, ordenar: "criadoEm" },
-              { id: "previsao", titulo: "Prevista", largura: 96, ordenar: "previsaoConclusao" },
+              { id: "abertura", titulo: "Abertura", largura: 96, ordenar: "criadoEm", saiSemEspaco: 4 },
+              { id: "previsao", titulo: "Prevista", largura: 96, ordenar: "previsaoConclusao", saiSemEspaco: 3 },
               // Escondida por padrão: quase sempre é a própria data prevista (quem liga em Colunas vê a diferença explicada)
               { id: "prazo", titulo: "Prazo", largura: 96, oculta: true },
               { id: "prioridade", titulo: "Prioridade", largura: 104, ordenar: "prioridade" },
-              { id: "equipe", titulo: "Equipe", largura: 200, alinhar: "direita" },
+              { id: "equipe", titulo: "Equipe", largura: 168, alinhar: "direita" },
               { id: "marcadores", titulo: "Marcadores", largura: 180, oculta: true },
               // Editar (o lápis do Field) e, só no Frivo, Cancelar
               { id: "acoes", titulo: "Editar", fixa: true, largura: 76, alinhar: "direita", classe: "py-0.5" },

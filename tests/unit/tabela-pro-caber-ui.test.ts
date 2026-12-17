@@ -1,0 +1,90 @@
+// @vitest-environment happy-dom
+/**
+ * TabelaPro cabe na tela (anotação do Edione, 17/12: a lista de OS em 1366 rolava na horizontal, com o Status cortado
+ * e o Cliente fora da vista). Pela largura medida da área da tabela:
+ *  - não cabe: as colunas com `saiSemEspaco` saem na ordem, só as necessárias, e ficam desmarcadas no menu "Colunas";
+ *  - cabe: nenhuma sai;
+ *  - quem liga a coluna no menu passa a vê-la (a escolha da pessoa manda, mesmo sem caber).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+let raiz: Root | null = null;
+let caixa: HTMLDivElement;
+let larguraArea = 0;
+const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } })));
+  try { window.localStorage.clear(); } catch { /* sem armazenamento */ }
+  // A área que rola (overflow-x-auto) mede `larguraArea`; o resto, 0 (o happy-dom não faz layout)
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get(this: HTMLElement) { return this.classList?.contains("overflow-x-auto") ? larguraArea : 0; },
+  });
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+});
+afterEach(() => {
+  act(() => raiz?.unmount()); raiz = null; caixa.parentNode?.removeChild(caixa); vi.unstubAllGlobals(); document.body.innerHTML = "";
+  if (original) Object.defineProperty(HTMLElement.prototype, "clientWidth", original);
+});
+
+const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
+async function montar(el: ReactElement) { raiz = createRoot(caixa); await act(async () => { raiz!.render(el); }); await esperar(); }
+const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T | null;
+const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+const cabecalhos = () => [...document.querySelectorAll("th[data-coluna]")].map((th) => th.getAttribute("data-coluna"));
+
+// 40 + 160 (elástica) + 200 + 200 + 100 = 700
+const COLUNAS = [
+  { id: "sel", titulo: "Sel", fixa: true, largura: 40 },
+  { id: "cliente", titulo: "Cliente", obrigatoria: true },
+  { id: "responsavel", titulo: "Responsável", largura: 200, saiSemEspaco: 1 },
+  { id: "local", titulo: "Local", largura: 200, saiSemEspaco: 2 },
+  { id: "status", titulo: "Status", largura: 100 },
+];
+
+async function tabela() {
+  const { TabelaPro } = await import("@/components/listagem/tabela-pro");
+  await montar(createElement(TabelaPro, {
+    tela: "teste-caber",
+    colunas: COLUNAS,
+    linhas: [{ id: "a", celulas: { sel: null, cliente: "Escola", responsavel: "Ana", local: "Bloco A", status: "Agendada" } }],
+  } as any));
+}
+
+describe("TabelaPro: as colunas que não cabem saem (saiSemEspaco)", () => {
+  it("falta 100 px: só a primeira da fila sai, e fica desmarcada no menu", async () => {
+    larguraArea = 600;
+    await tabela();
+    expect(cabecalhos()).toEqual(["sel", "cliente", "local", "status"]);
+    await clicar($("[data-colunas-menu]"));
+    const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((b) => /Responsável/.test(b.textContent ?? ""));
+    expect(item?.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("falta mais: saem na ordem até caber; a coluna sem prioridade fica", async () => {
+    larguraArea = 350;
+    await tabela();
+    expect(cabecalhos()).toEqual(["sel", "cliente", "status"]);
+  });
+
+  it("cabe: nenhuma sai", async () => {
+    larguraArea = 1366;
+    await tabela();
+    expect(cabecalhos()).toEqual(["sel", "cliente", "responsavel", "local", "status"]);
+  });
+
+  it("a pessoa liga a coluna no menu: ela aparece, mesmo sem caber", async () => {
+    larguraArea = 600;
+    await tabela();
+    await clicar($("[data-colunas-menu]"));
+    const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((b) => /Responsável/.test(b.textContent ?? ""));
+    await clicar(item);
+    expect(cabecalhos()).toContain("responsavel");
+  });
+});

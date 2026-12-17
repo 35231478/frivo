@@ -13,7 +13,7 @@ import { FotosRelatorio, SEM_QUEBRA } from "@/components/relatorio/fotos-relator
 import { ExecutadoPor } from "@/components/relatorio/executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
-import { rotuloDocumento } from "@/lib/documento";
+import { documentoParaMostrar } from "@/lib/documento";
 
 /** `arquivoCheio`: a foto já apontada para a rota do link (lib/relatorio-os/foto-link › linkarRespostas) */
 interface Resposta { id?: string; resposta: string | null; arquivoUrl: string | null; arquivoCheio?: string | null; campo: { label: string; tipo: string } }
@@ -74,6 +74,8 @@ function enderecoStr(e: any): string {
 }
 
 export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, blocos, adicionais = [], fotosServico = [], executadoPor = [] }: RelatorioDocumentoProps) {
+  // O documento do cliente só quando é um CPF ou CNPJ de verdade (lib/documento)
+  const docCliente = documentoParaMostrar(os.cliente.cpfCnpj);
   const rt = rtDoRelatorio(os);
   // a foto já apontada para a rota do link (arquivoCheio) ou a imagem embutida
   const ehFoto = (r: Resposta) => !!r.arquivoCheio || ehImagem(r.arquivoUrl);
@@ -104,7 +106,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
           <div>
             <p className="text-xs uppercase tracking-wider text-ink-muted">Cliente</p>
             <p className="font-semibold text-ink">{os.cliente.nomeFantasia ?? os.cliente.nome}</p>
-            <p className="text-sm text-ink-muted" data-documento-cliente>{rotuloDocumento(os.cliente.cpfCnpj)} {formatarCpfCnpj(os.cliente.cpfCnpj)}</p>
+            {docCliente && <p className="text-sm text-ink-muted" data-documento-cliente>{docCliente.rotulo} {docCliente.valor}</p>}
             {enderecoStr(os.cliente) && <p className="text-sm text-ink-muted">{enderecoStr(os.cliente)}</p>}
           </div>
         </div>

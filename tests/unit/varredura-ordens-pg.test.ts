@@ -130,7 +130,7 @@ describe.skipIf(!URL_PG)("varredura Ordens: foto, Tipo de OS, equipe e conferên
     const r = await lista.carregarListaOs("e1", { periodo: "todos", sort: "numero", dir: "asc" }, AGORA, ADMIN);
     const osM = r.linhas.find((l) => l.id === "osM")!;
     expect(osM.tipos).toEqual(["Higienização", "Instalação antiga"]);
-    expect(osM.equipes).toEqual([{ id: "eqA", nome: "Equipe Azul da Manutenção", cor: "#2563EB" }]);
+    expect(osM.equipes).toEqual([{ id: "eqA", nome: "Equipe Azul da Manutenção", cor: "#2563EB", foto: null }]);
     expect(osM.tecnicos.map((t) => [t.id, t.avatar?.split("?")[0] ?? null])).toEqual([["t1", "/api/tecnicos/t1/avatar"], ["t2", "/api/tecnicos/t2/avatar"]]);
     expect(r.linhas.find((l) => l.id === "osO")!.tecnicos).toEqual([{ id: "t3", nome: "Beto Teste", avatar: null }]);
     expect(JSON.stringify(r)).not.toContain("data:image");

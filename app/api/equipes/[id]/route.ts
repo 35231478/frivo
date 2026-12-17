@@ -9,6 +9,7 @@ import { pode } from "@/lib/permissoes";
 import { impactoEquipe, lerMotivo } from "@/lib/inativacao-server";
 import { inativarEquipe, reativarEquipe, statusHttp } from "@/lib/acoes-massa/regras";
 import { aplicarVeiculosEquipe, planejarVeiculosEquipe, validarPessoasEquipe } from "@/lib/equipe-veiculos";
+import { fotoParaGravar } from "@/lib/equipes/foto";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -21,6 +22,8 @@ export async function GET(_: NextRequest, { params }: Params) {
 
   const equipe = await prisma.equipe.findFirst({
     where: { id, empresaId },
+    // A foto vai pela rota própria (/api/equipes/:id/foto), não no JSON
+    omit: { foto: true },
     include: {
       membros: { select: { id: true, nome: true } },
       veiculos: { select: { id: true } },
@@ -45,7 +48,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = equipeSchema.safeParse(body);
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
-  const { membroIds, veiculoId, veiculoIds, confirmarDesvinculo, liderId, status, ...rest } = parsed.data;
+  const { membroIds, veiculoId, veiculoIds, confirmarDesvinculo, liderId, status, foto: fotoEnviada, ...rest } = parsed.data;
+  const foto = fotoParaGravar(fotoEnviada);
+  if (!foto.ok) return NextResponse.json({ erro: foto.erro }, { status: 400 });
   // Status "Inativa" no formulário = inativar pela MESMA função do botão (impacto/bloqueio, motivo,
   // anotação; exige "excluir"); sair de "Inativa" = reativar pela mesma função. O status só muda por elas.
   const u = session.user!;
@@ -81,9 +86,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     where: { id },
     data: {
       ...rest,
+      ...(foto.foto !== undefined && { foto: foto.foto }),
       liderId: liderId || null,
       membros: { set: membroIds.map((mid) => ({ id: mid })) },
     },
+    omit: { foto: true },
   });
 
   await aplicarVeiculosEquipe(empresaId, id, plano);

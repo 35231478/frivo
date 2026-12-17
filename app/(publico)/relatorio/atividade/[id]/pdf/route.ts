@@ -5,7 +5,7 @@ import { nomeArquivoRelatorio } from "@/lib/relatorio-atividade-pdf";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { quemAtendeu } from "@/lib/relatorio-os/quem-atendeu";
-import { fotosDePerfilParaPdf } from "@/lib/relatorio-os/quem-atendeu-server";
+import { fotoDaEquipeParaPdf, fotosDePerfilParaPdf } from "@/lib/relatorio-os/quem-atendeu-server";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +43,8 @@ export async function GET(req: NextRequest, { params }: Params) {
     pessoas: quemAtendeu(executores, tecnicoId),
     fotos: comFoto ? await fotosDePerfilParaPdf(emp, executores.filter((e) => e.foto).map((e) => e.tecnicoId)) : {},
     equipe: equipe?.nome ? rotuloEquipe(equipe.nome) : null,
+    // 17/12: a foto da equipe ao lado do nome dela (entra na versão: trocar a foto gera um PDF novo)
+    fotoEquipe: comFoto && equipe ? await fotoDaEquipeParaPdf(emp, equipe.id) : null,
   };
   // R4: o QR e o endereço de verificação levam ao original (o mesmo link do relatório, com a base pública)
   const agora = new Date();

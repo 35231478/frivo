@@ -5,6 +5,7 @@ import { AcoesRelatorioAtividade } from "@/components/relatorio/acoes-relatorio-
 import { metadataDoLinkComprido } from "@/lib/relatorio-envio/metadata-server";
 import { linkarDocumento, linkarRespostas, refFoto, urlFoto } from "@/lib/relatorio-os/foto-link";
 import { quemAtendeu } from "@/lib/relatorio-os/quem-atendeu";
+import { fotosDasEquipes } from "@/lib/equipes/foto";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 import { confirmacaoNoRelatorio } from "@/lib/relatorio-os/confirmar-recebimento-server";
 import { ConfirmarRecebimento } from "@/components/relatorio/confirmar-recebimento";
@@ -32,15 +33,19 @@ export default async function RelatorioAtividadePage({
   const atividade = { ...dados.atividade, respostas: linkarRespostas(dados.atividade.respostas, link) };
   // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou em Impressão da OS). Anotação 07/12: os
   // mesmos executores dão o "Quem atendeu", que sai mesmo com o "Executado por" desligado
-  const [executores, confirmacao] = await Promise.all([
+  const equipe = dados.atividade.equipe;
+  const [executores, confirmacao, fotosEquipe] = await Promise.all([
     executadoPorDaAtividade(dados.atividade.id, dados.atividade.empresaId),
     // R14: "Confirmar recebimento" enquanto o aceite da OS concluída está pendente (o mesmo aceite da OS)
     confirmacaoNoRelatorio(os.id, dados.atividade.empresaId),
+    // 17/12: a foto da equipe ao lado do nome dela, também pela rota do link
+    equipe ? fotosDasEquipes([equipe.id]) : null,
   ]);
   const executadoPor = await executadoPorConforme(dados.atividade.empresaId, "cliente", async () => executores);
   const quem = {
     pessoas: quemAtendeu(executores, dados.atividade.tecnicoId),
     fotos: Object.fromEntries(executores.filter((e) => e.foto).map((e) => [e.tecnicoId, urlFoto(link, refFoto("tc", e.tecnicoId), "mini")])),
+    fotoEquipe: equipe && fotosEquipe?.has(equipe.id) ? urlFoto(link, refFoto("tm", equipe.id), "mini") : null,
   };
 
   return (

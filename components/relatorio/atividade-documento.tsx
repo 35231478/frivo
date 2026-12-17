@@ -55,7 +55,7 @@ export interface AtividadeDocumentoProps {
    * Anotação 07/12: "Quem atendeu" (foto, nome e função de cada presente). `pessoas` vem de todos os executores,
    * mesmo com o "Executado por" desligado; `fotos` = a URL da foto de perfil de quem tem uma
    */
-  quemAtendeu?: { pessoas: PessoaQueAtendeu[]; fotos: Record<string, string> } | null;
+  quemAtendeu?: { pessoas: PessoaQueAtendeu[]; fotos: Record<string, string>; fotoEquipe?: string | null } | null;
 }
 
 
@@ -233,7 +233,7 @@ function ExecucaoTecnica({ atividade, conteudo: c, quem }: { atividade: Atividad
           ))}
         </dl>
       )}
-      <QuemAtendeu pessoas={pessoas} equipe={atividade.equipe?.nome ? rotuloEquipe(atividade.equipe.nome) : null} comFoto={c.fotoQuemAtendeu} fotos={quem?.fotos ?? {}} />
+      <QuemAtendeu pessoas={pessoas} equipe={atividade.equipe?.nome ? rotuloEquipe(atividade.equipe.nome) : null} comFoto={c.fotoQuemAtendeu} fotos={quem?.fotos ?? {}} fotoEquipe={quem?.fotoEquipe ?? null} />
       <SecaoAtividade atividade={atividade} semHorasERelato semCabecalho />
       <ObservacaoTecnico conteudo={c} />
     </div>

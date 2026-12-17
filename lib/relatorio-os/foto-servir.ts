@@ -158,6 +158,11 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
       });
       return doDataUrl(l?.avatar);
     }
+    case "tm": {
+      // 17/12: a foto da equipe só da equipe de uma atividade do escopo
+      const l = await prisma.equipe.findFirst({ where: { id: r.id, empresaId: e.empresaId, atividadesOs: { some: atividade } }, select: { foto: true } });
+      return doDataUrl(l?.foto);
+    }
   }
 }
 

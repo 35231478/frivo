@@ -48,6 +48,17 @@ export function rotuloDocumento(s: string | null | undefined, tipoPessoa?: strin
   return "CPF/CNPJ";
 }
 
+/**
+ * O documento do cliente para mostrar no relatório (tela e PDF): rótulo e número formatado, só quando há um CPF (11
+ * dígitos) ou um CNPJ (14). Sem documento, ou com um valor que não é documento (um "0" da importação, por exemplo), null:
+ * o campo some, em vez de sair "CNPJ 0" ou um "CPF/CNPJ" sem número (anotação do Edione, 17/12).
+ */
+export function documentoParaMostrar(s: string | null | undefined, tipoPessoa?: string | null): { rotulo: "CPF" | "CNPJ"; valor: string } | null {
+  const d = digitos(s ?? "");
+  if (d.length !== 11 && d.length !== 14) return null;
+  return { rotulo: d.length === 11 ? "CPF" : "CNPJ", valor: formatarDocumento(d) };
+}
+
 /** 000.000.000-00 / 00.000.000/0000-00 (como o cadastro de clientes guarda). */
 export function formatarDocumento(s: string): string {
   const d = digitos(s);
