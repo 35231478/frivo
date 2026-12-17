@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { MedicaoForm } from "@/components/medicao/medicao-form";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
-export const metadata: Metadata = { title: "Editar medição" };
+export const metadata: Metadata = { title: "Editar fatura" };
 
 export default async function EditarMedicaoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -38,7 +38,7 @@ export default async function EditarMedicaoPage({ params }: { params: Promise<{ 
   ]);
 
   if (!medicao) notFound();
-  if (medicao.status !== "RASCUNHO") redirect(`/financeiro/medicoes/${id}`);
+  if (medicao.status !== "RASCUNHO") redirect(`/financeiro/faturas/${id}`);
 
   const servicosItens = medicao.itens
     .filter((it) => it.tipo === "SERVICO")

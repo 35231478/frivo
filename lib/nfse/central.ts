@@ -108,7 +108,7 @@ export interface Acoes {
   reemitir: string | null;
 }
 
-export const hrefMedicao = (id: string) => `/financeiro/medicoes/${id}`;
+export const hrefMedicao = (id: string) => `/financeiro/faturas/${id}`;
 export const hrefOs = (id: string) => `/ordens/${id}`;
 /** A origem: a OS quando a nota partiu dela; senão a medição */
 export function hrefOrigem(n: Pick<NotaAcoes, "medicaoId" | "ordemServicoId"> & { origem?: string }) {

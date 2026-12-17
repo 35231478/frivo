@@ -27,6 +27,7 @@ import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-tota
 import { CHAVES_NOTAS, totaisNotas } from "@/lib/listagem/totais-selecao";
 import { formatarDocumento } from "@/lib/documento";
 import { LABEL_AMBIENTE } from "@/lib/nfse/regras";
+import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import {
   acoesDaNota, dataDaNota, GRUPOS_SITUACAO, hrefMedicao, hrefOs, motivoSemArquivo,
   TOM_STATUS_NOTA, type GrupoSituacao,
@@ -57,7 +58,7 @@ export function hrefMedicoesEmAberto(sp: Pick<URLSearchParams, "get">, mesDaCent
     if (v) { q.set(chave, v); comPeriodo = true; }
   }
   if (!comPeriodo && mesDaCentral) q.set("mes", mesDaCentral);
-  return `/financeiro/medicoes?${q.toString()}`;
+  return `/financeiro/faturas?${q.toString()}`;
 }
 
 function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
@@ -120,9 +121,9 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
       {/* "Total emitido" saiu: repetia o valor de "Emitidas" (o total continua no painel do rodapé). O primeiro
           card conta medições, não notas: diz isso no nome */}
       <GradeCards colunas={5}>
-        <CardResumo id="aberto" rotulo="Medições sem nota" icone={FileClock} cor="text-previsto-texto" q={resumo.aberto.q} v={resumo.aberto.v}
-          unidade={["medição", "medições"]}
-          dica="Medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e." href={hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} />
+        <CardResumo id="aberto" rotulo="Faturas sem nota" icone={FileClock} cor="text-previsto-texto" q={resumo.aberto.q} v={resumo.aberto.v}
+          unidade={["fatura", "faturas"]}
+          dica="Faturas aprovadas no período (pedido de compra recebido) ainda sem NFS-e." href={hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} />
         <CardResumo id="transmissao" rotulo="Em transmissão" icone={Send} cor="text-atencao-texto" q={resumo.transmissao.q} v={resumo.transmissao.v} {...cardSituacao("transmissao")} />
         <CardResumo id="emitidas" rotulo="Emitidas" icone={CheckCircle2} cor="text-ok-texto" q={resumo.emitidas.q} v={resumo.emitidas.v} {...cardSituacao("emitidas")} />
         <CardResumo id="falha" rotulo="Com falha" icone={XCircle} cor="text-atrasado-texto" q={resumo.falha.q} v={resumo.falha.v} {...cardSituacao("falha")} />
@@ -244,7 +245,7 @@ function Origem({ n }: { n: NotaLinha }) {
     <span className="inline-flex flex-col gap-0.5" data-origem>
       {os && <Link href={hrefOs(n.ordemServicoId!)} className="text-acento hover:underline whitespace-nowrap">OS {n.osNumero}</Link>}
       {n.medicaoId && n.medicaoNumero && (
-        <Link href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{n.medicaoRotulo ?? `Medição ${n.medicaoNumero}`}</Link>
+        <Link href={hrefMedicao(n.medicaoId)} className={cn("hover:underline whitespace-nowrap", os ? "text-xs text-ink-muted" : "text-acento")}>{n.medicaoRotulo ?? rotuloMedicao({ numero: n.medicaoNumero })}</Link>
       )}
       {!os && !n.medicaoId && <span className="text-ink-subtle">—</span>}
     </span>
@@ -264,7 +265,7 @@ function AcoesNota({ n, onDetalhes, onReconsultar, consultando }: { n: NotaLinha
         {(fechar) => (
           <>
             <ItemMenu icone={Eye} onClick={() => { fechar(); onDetalhes(); }} id="detalhes">Ver detalhes</ItemMenu>
-            {a.origem && <ItemMenu icone={ExternalLink} href={a.origem} id="origem">{n.origem === "OS" && n.osNumero ? `Abrir OS ${n.osNumero}` : (n.medicaoRotulo ? `Abrir ${n.medicaoRotulo.replace(/^\S/, (c) => c.toLowerCase())}` : `Abrir medição${n.medicaoNumero ? ` ${n.medicaoNumero}` : ""}`)}</ItemMenu>}
+            {a.origem && <ItemMenu icone={ExternalLink} href={a.origem} id="origem">{n.origem === "OS" && n.osNumero ? `Abrir OS ${n.osNumero}` : `Abrir a ${(n.medicaoRotulo ?? (n.medicaoNumero ? rotuloMedicao({ numero: n.medicaoNumero }) : "fatura")).replace(/^\S/, (c) => c.toLowerCase())}`}</ItemMenu>}
             <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} novaAba desabilitado={!a.pdf} motivo={motivoSemArquivo(n.status, "pdf")} id="pdf">Baixar DANFSE (PDF)</ItemMenu>
             <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} desabilitado={!a.xml} motivo={motivoSemArquivo(n.status, "xml")} id="xml">Baixar XML</ItemMenu>
             {a.reconsultar && <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onReconsultar(); }} id="reconsultar">Reconsultar status</ItemMenu>}

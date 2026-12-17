@@ -36,7 +36,7 @@ export function origemDaConta(c: Pick<ContaGestao, "medicaoId" | "orcamentoId" |
 }
 
 export const ROTULO_ORIGEM: Record<OrigemConta, string> = {
-  MANUAL: "Lançamento manual", MEDICAO: "Medição", ORCAMENTO: "Orçamento", CONTRATO: "Contrato", OBRA: "Obra",
+  MANUAL: "Lançamento manual", MEDICAO: "Fatura", ORCAMENTO: "Orçamento", CONTRATO: "Contrato", OBRA: "Obra",
 };
 
 /** Nota fiscal que conta como "documento fiscal": em emissão ou autorizada (rejeitada/cancelada não). */
@@ -249,7 +249,7 @@ export function valorPorExtenso(valor: number): string {
 
 /** Links das origens (mesmas rotas das telas de cada uma). */
 export const hrefOrcamento = (id: string) => `/orcamentos/${id}`;
-export const hrefMedicao = (id: string) => `/financeiro/medicoes/${id}`;
+export const hrefMedicao = (id: string) => `/financeiro/faturas/${id}`;
 export const hrefContrato = (id: string) => `/contratos/${id}`;
 export const hrefObra = (id: string) => `/projetos/${id}?aba=financeiro`;
 /** O-4 (PR C): a medição da obra, aberta na aba Medições */

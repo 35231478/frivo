@@ -44,7 +44,7 @@ describe("QA-47: categoria do contrato e número da medição", () => {
     expect(categoriaDaConta({ categoriaId: "cat-old", categoria: "Contrato" }, CATS)?.id).toBe("cat-old");
   });
   it("lista de medições: Número é o número da medição; a avulsa diz \"Fatura avulsa\" no Tipo", () => {
-    const src = ler("app/(dashboard)/financeiro/medicoes/page.tsx");
+    const src = ler("app/(dashboard)/financeiro/faturas/page.tsx");
     expect(src).not.toContain("`Fatura ${numeroFatura(m.numero)}`");
     expect(src).toContain('m.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[m.tipo]');
   });

@@ -15,7 +15,7 @@ import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
 import { Stamp,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
-  Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
+  Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, PackageCheck, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
@@ -203,7 +203,6 @@ const FINANCEIRO: Secao[] = [
       {
         tipo: "grupo", label: "Faturamento", icone: CalendarClock, itens: [
           { href: "/financeiro/faturamento-contratos", icone: CalendarClock, label: "Faturamento de contratos", modulo: "financeiro", acao: "medicoes" },
-          { href: "/financeiro/medicoes", icone: FileBarChart, label: "Medições", modulo: "financeiro", acao: "medicoes" },
         ],
       },
       {

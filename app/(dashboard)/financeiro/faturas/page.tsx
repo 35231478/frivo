@@ -1,8 +1,187 @@
+import type { Metadata } from "next";
+import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import {
+  cn, formatarMoeda, nomeMes,
+  LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO,
+} from "@/lib/utils";
+import Link from "next/link";
+import { CalendarCheck, FileBarChart, Plus } from "lucide-react";
+import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import { AvatarCliente } from "@/components/ui/avatar-cliente";
+import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
+
+import { lerPeriodo, periodoTela } from "@/lib/periodo";
+import { FiltrosMedicoes } from "@/components/financeiro/medicoes-filtros";
+import { medicoesAguardando, resumoMedicoesAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
+import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
+import { ORIGEM_OBRA, whereMedicoes } from "@/lib/listas/filtros";
+import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
-// As faturas avulsas aparecem na lista de medições/faturas
-export default async function FaturasPage() {
-  await exigirModuloNaPagina("financeiro");
-  redirect("/financeiro/medicoes");
+export const metadata: Metadata = { title: "Faturas" };
+
+export default async function MedicoesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const sp = await searchParams;
+  const { busca = "" } = sp;
+  const session = await exigirModuloNaPagina("financeiro");
+  if (!pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)) redirect("/sem-permissao");
+  const empresaId = session!.user!.empresaId;
+
+  // Período (pela data de criação): o seletor da lista; por padrão todo o período (como sempre foi).
+  // Links antigos com dataInicio/dataFim valem como período personalizado.
+  const periodo = lerPeriodo({ ...sp, de: sp.de ?? sp.dataInicio, ate: sp.ate ?? sp.dataFim }, new Date(), { permitirTodos: true, padrao: "todos" });
+  const where = whereMedicoes(empresaId, sp, periodo);
+
+  // UX-4 (Y4): Medições no padrão das listas — paginação de servidor (sem o corte fixo de 100)
+  const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
+  const [total, clientes, resumoPedido, temObra] = await Promise.all([
+    prisma.medicao.count({ where }),
+    prisma.cliente.findMany({
+      where: { empresaId, ativo: true },
+      select: { id: true, nome: true, nomeFantasia: true },
+      orderBy: { nome: "asc" },
+    }),
+    // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido"
+    usaPedidoCliente(empresaId).then((u) => (u ? resumoMedicoesAguardando(where) : null)),
+    // O-6: o filtro "Origem: Obra" só aparece para a empresa que tem obra
+    prisma.projeto.count({ where: { empresaId } }).then((n) => n > 0),
+  ]);
+  const pagina = paginaValida(paginaPedida, porPagina, total);
+  const medicoes = total
+    ? await prisma.medicao.findMany({
+        where,
+        include: { cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } } },
+        orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
+        ...janela(pagina, porPagina),
+      })
+    : [];
+  const esperando = await medicoesAguardando(empresaId, medicoes.map((m) => m.id));
+  // O-6 (PR B): a medição que é de obra (item com OS da obra ou com o orçamento que a originou) aponta para a obra
+  const verObras = pode(session!.user!.permissoes, "projetos", "visualizar", session!.user!.role);
+  const obras = await obrasDasMedicoesAntigas(empresaId, medicoes.map((m) => m.id));
+  // A etiqueta abre a gaveta do pedido; a fatura "Aguardando pedido" já diz isso no status, então só as outras ganham a etiqueta
+  const etiqueta = (m: { id: string; status: string }) => (esperando.has(m.id) && m.status !== "AGUARDANDO_PC"
+    ? <EtiquetaPedido situacao={{ aguardando: true, pedido: null }} alvo={{ medicaoId: m.id }} /> : null);
+
+  return (
+    <ListaUrl chave="medicoes" paramBusca="busca" qAtual={busca}>
+    <div className="space-y-6">
+      {/* FIN-05/FIN-08: o mesmo cabeçalho de lista de Contas a receber (sem contador) e quebra de linha no celular */}
+      <div className="flex items-center justify-between gap-3 flex-wrap" data-cabecalho-medicoes>
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-surface-alt rounded-lg"><FileBarChart className="w-5 h-5 text-ink-muted" /></div>
+          <h1 className="page-title">Faturas</h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 relative">
+          {/* Faturar o mês (PR3): o caminho do mês é a tela A faturar; "Gerar medições do mês" segue no Faturamento de contratos */}
+          <Link href="/financeiro/faturar" className="btn-secondary" data-faturar-mes><CalendarCheck className="w-4 h-4" aria-hidden /> Faturar o mês</Link>
+          <Link
+            href="/financeiro/faturas/nova"
+            className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow"
+          >
+            <Plus className="w-4 h-4" /> Nova fatura
+          </Link>
+        </div>
+      </div>
+
+      <FiltrosMedicoes
+        periodo={periodoTela(periodo)}
+        resumoPedido={resumoPedido}
+        opcoes={{
+          status: Object.entries(LABELS_STATUS_MEDICAO).map(([value, label]) => ({ value, label })),
+          tipos: Object.entries(LABELS_TIPO_MEDICAO).map(([value, label]) => ({ value, label })),
+          clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
+          origens: temObra ? [{ value: ORIGEM_OBRA, label: "Obra" }] : [],
+        }}
+      />
+
+      <div className="card overflow-hidden">
+        <ConteudoUrl>
+          {medicoes.length === 0 ? (
+            <p className="text-center text-ink-subtle py-12" data-lista-vazia>Nenhuma fatura encontrada</p>
+          ) : (
+            <TabelaProUrl
+              tela="medicoes"
+              cartoes={
+                <ul className="divide-y divide-surface-border" data-cartoes>
+                  {medicoes.map((m) => {
+                    const cliente = m.cliente.nomeFantasia ?? m.cliente.nome;
+                    return (
+                      <li key={m.id} data-cartao={m.id} className="px-4 py-3">
+                        <Link href={`/financeiro/faturas/${m.id}`} className="block min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className={cn(PLANILHA.codigo, "text-primary-600")}>{numeroFatura(m.numero)}</p>
+                            <p className="font-semibold text-ink tabular-nums shrink-0">{formatarMoeda(Number(m.valorLiquido))}</p>
+                          </div>
+                          <div className="flex items-center gap-2 mt-1 min-w-0">
+                            <AvatarCliente nome={cliente} logoUrl={m.cliente.logo} size={24} />
+                            <p className="text-sm text-ink font-medium truncate">{cliente}</p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-ink-muted">
+                            <span className={CLASSE_STATUS_MEDICAO[m.status]}>{rotuloStatusMedicao(m, LABELS_STATUS_MEDICAO)}</span>
+                            {etiqueta(m)}
+                            <span>{m.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>
+                            {obras.get(m.id) && <span className="text-acento font-medium" data-obra-medicao={obras.get(m.id)!.numero}>Obra {obras.get(m.id)!.numero}</span>}
+                            {m.mes && <span>· {nomeMes(m.mes)}/{m.ano}</span>}
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              }
+              colunas={[
+                { id: "numero", titulo: "Número", largura: 136, obrigatoria: true },
+                { id: "cliente", titulo: "Cliente", obrigatoria: true },
+                { id: "tipo", titulo: "Tipo", largura: 128 },
+                { id: "referencia", titulo: "Referência", largura: 120 },
+                { id: "status", titulo: "Situação", largura: 144 },
+                { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
+              ]}
+              linhas={medicoes.map((m) => {
+                const cliente = m.cliente.nomeFantasia ?? m.cliente.nome;
+                return {
+                  id: m.id,
+                  atributos: { "data-linha-medicao": m.id }, href: `/financeiro/faturas/${m.id}`,
+                  titulos: { cliente },
+                  celulas: {
+                    numero: <Link href={`/financeiro/faturas/${m.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{numeroFatura(m.numero)}</Link>,
+                    cliente: (
+                      <div className="flex items-center gap-2 min-w-0">
+                        <AvatarCliente nome={cliente} logoUrl={m.cliente.logo} size={24} />
+                        <span className={cn(PLANILHA.nome, "truncate")}>{cliente}</span>
+                      </div>
+                    ),
+                    tipo: (() => {
+                      const o = obras.get(m.id);
+                      const tipo = <span className={PLANILHA.apagado}>{m.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>;
+                      if (!o) return tipo;
+                      return <span className="inline-flex flex-col">{tipo}{verObras
+                        ? <Link href={o.href} className="text-xs text-acento hover:underline font-medium" data-obra-medicao={o.numero}>Obra {o.numero}</Link>
+                        : <span className="text-xs text-ink-muted" data-obra-medicao={o.numero}>Obra {o.numero}</span>}</span>;
+                    })(),
+                    referencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{m.mes ? `${nomeMes(m.mes)}/${m.ano}` : "—"}</span>,
+                    status: <span className="inline-flex flex-wrap items-center gap-1"><span className={CLASSE_STATUS_MEDICAO[m.status]}>{rotuloStatusMedicao(m, LABELS_STATUS_MEDICAO)}</span>{etiqueta(m)}</span>,
+                    valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(m.valorLiquido))}</span>,
+                  },
+                };
+              })}
+            />
+          )}
+        </ConteudoUrl>
+        <div className="px-4 py-3 border-t border-surface-border bg-surface-alt/40">
+          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="faturas" />
+        </div>
+      </div>
+    </div>
+    </ListaUrl>
+  );
 }

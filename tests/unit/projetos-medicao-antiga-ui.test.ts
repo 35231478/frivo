@@ -79,7 +79,7 @@ describe("a aba Financeiro da obra: o faturado pela medição antiga", () => {
     await antigas(permissoesTotais());
     expect($$("[data-medicao-antiga]").map((l) => l.getAttribute("data-medicao-antiga"))).toEqual(["MED-1", "MED-3", "MED-4"]);
     expect(texto($("[data-total-antigas]"))).toBe("R$ 17.000,00");
-    expect($("[data-medicao-antiga='MED-1'] a")?.getAttribute("href")).toBe("/financeiro/medicoes/m1");
+    expect($("[data-medicao-antiga='MED-1'] a")?.getAttribute("href")).toBe("/financeiro/faturas/m1");
     expect($("[data-medicao-antiga='MED-3'] a")?.getAttribute("href")).toBe("/financeiro/faturas/m3");
     await antigas(montarPermissoes({ projetos: ["visualizar"] }));
     expect($("[data-medicao-antiga='MED-1'] a")).toBeNull();

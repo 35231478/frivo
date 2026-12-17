@@ -24,7 +24,7 @@ export function MedicoesAntigasObra({ medicoes, className }: { medicoes: Medicao
       </div>
       <ul className="divide-y divide-surface-border/60 text-sm">
         {medicoes.map((m) => {
-          const href = m.avulsa ? `/financeiro/faturas/${m.id}` : `/financeiro/medicoes/${m.id}`;
+          const href = `/financeiro/faturas/${m.id}`;
           return (
             <li key={m.id} className="py-2 grid grid-cols-2 sm:grid-cols-[8rem_1fr_9rem_8rem] gap-x-2 gap-y-0.5 items-center" data-medicao-antiga={m.numero}>
               {abre ? <Link href={href} className="font-medium text-acento hover:underline tabular-nums">{m.numero}</Link> : <span className="font-medium tabular-nums">{m.numero}</span>}

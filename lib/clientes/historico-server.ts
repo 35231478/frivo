@@ -182,7 +182,7 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
   }
   for (const n of notas) ev.push({ id: `nota-${n.id}`, tipo: "nota", titulo: ROTULO_NOTA[n.tipo] ?? "Nota", detalhe: n.descricao, quando: n.criadoEm, autor: n.usuario?.nome });
   for (const m of medicoes) {
-    const href = `/financeiro/medicoes/${m.id}`;
+    const href = `/financeiro/faturas/${m.id}`;
     const valor = formatarMoeda(Number(m.valorLiquido));
     // Fatura cancelada não aparece como "criada": fica o cancelamento (a última mudança dela)
     ev.push(m.status === "CANCELADA"

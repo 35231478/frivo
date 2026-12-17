@@ -279,7 +279,7 @@ describe("blocos e rótulos (como o Conta Azul)", () => {
       "Cliente", "Tipo de receita", "Data de competência", "Categoria", "Centro de custo", "Código de referência", "Vencimento", "Descrição", "Previsão de recebimento", "Valor total",
     ]);
     expect($<HTMLAnchorElement>(`${bloco} [data-link-cliente]`)!.getAttribute("href")).toBe("/clientes/c1");
-    expect(txt($(`${bloco} [data-campo-tipo] dd`))).toBe("Medição");
+    expect(txt($(`${bloco} [data-campo-tipo] dd`))).toBe("Fatura");
     expect(txt($(`${bloco} [data-campo-codigo] dd`))).toBe("PED-881");
     expect($(`${bloco} [data-campo-codigo] [data-dica]`)).not.toBeNull(); // o ? do código de referência
     expect(txt($(`${bloco} [data-valor-grande] [data-detalhe-valor]`))).toMatch(/1\.500,00/);

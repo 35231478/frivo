@@ -13,7 +13,7 @@ import {
   Mail, MessageCircle, Link2, Send, Ban, Pencil, Check, AlertCircle,
   FileCheck, ScrollText, Receipt, DollarSign, Trash2,
 } from "lucide-react";
-import { motivoNaoRegistrarPagamento } from "@/lib/faturamento/fatura";
+import { motivoNaoRegistrarPagamento, numeroFatura } from "@/lib/faturamento/fatura";
 import { EVENTO_EMITIR_NOTA, type ChavePasso } from "@/lib/faturamento/fatura-detalhe";
 import { chaveHojeBR } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
@@ -54,7 +54,7 @@ export function textoBoletosDaFatura(r: { emitidas: string[]; jaTinham: string[]
 
 type Painel = "PC" | "NF" | "BOLETO" | "PAGAMENTO" | null;
 
-/** O que o toast diz quando a ação dá certo (o documento é "medição" ou "fatura"). */
+/** O que o toast diz quando a ação dá certo. */
 const FEITO = (acao: string, doc: string): string => ({
   ENVIAR: `${doc} enviada para aprovação.`,
   APROVAR_MANUAL: `Aprovação registrada: a ${doc.toLowerCase()} seguiu no ciclo.`,
@@ -65,7 +65,7 @@ const FEITO = (acao: string, doc: string): string => ({
   CANCELAR: `${doc} cancelada.`,
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, motivoNaoExcluir, bancoAtivo, formaSugerida, proximo, emiteNota }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, proximo, emiteNota }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -74,7 +74,8 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
   // Emitir no banco: a permissão do "Emitir boleto" da conta a receber
   const podeEmitirBoleto = usePermissoes().pode("financeiro", "contasReceber");
   const emiteNoBanco = !!bancoAtivo && podeMexer && podeEmitirBoleto;
-  const doc = avulsa ? "Fatura" : "Medição";
+  // Faturar o mês (PR3): na gestão é sempre a fatura; "medição" fica só no boletim que o cliente aprova
+  const doc = "Fatura";
   // PR2: com o próximo passo, só ele em destaque; sem (undefined), as cores de sempre
   const comPasso = proximo !== undefined;
   const destaque = (chave: ChavePasso, sempre: "primary" | "success" = "primary") => (!comPasso ? sempre : proximo === chave ? sempre : "secondary");
@@ -183,7 +184,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
         return;
       }
       toast("Rascunho excluído.");
-      router.push("/financeiro/medicoes");
+      router.push("/financeiro/faturas");
       router.refresh();
     } catch {
       setFeedback({ tipo: "erro", msg: "Erro de conexão." });
@@ -222,7 +223,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
             <Button variant="outline" data-copiar-link-rascunho onClick={copiarLinkRascunho}>
               <Link2 className="w-4 h-4" /> Copiar link
             </Button>
-            <Link href={`/financeiro/medicoes/${medicaoId}/editar`} data-editar-medicao className="btn-secondary">
+            <Link href={`/financeiro/faturas/${medicaoId}/editar`} data-editar-medicao className="btn-secondary">
               <Pencil className="w-4 h-4" /> Editar
             </Link>
             <Button
@@ -313,9 +314,9 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
               if (await confirmar({
                 // O que o servidor faz (desfazerContasDaMedicao): a conta de contrato ou de orçamento volta a ser a
                 // previsão; as demais contas geradas (a medição manual) são canceladas
-                titulo: `Cancelar ${doc.toLowerCase()} ${numero}?`,
+                titulo: `Cancelar ${doc.toLowerCase()} ${numeroFatura(numero)}?`,
                 mensagem: "A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas.",
-                perigo: true, confirmarTexto: avulsa ? "Cancelar fatura" : "Cancelar medição", cancelarTexto: "Voltar",
+                perigo: true, confirmarTexto: "Cancelar fatura", cancelarTexto: "Voltar",
               })) executar("CANCELAR");
             }}
             loading={carregando === "CANCELAR"}

@@ -83,7 +83,8 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
     act(() => { botao("Faturamento")!.click(); });
     let depois = ordem();
     let i = depois.indexOf("Faturamento");
-    expect(depois.slice(i, i + 3)).toEqual(["Faturamento", "Faturamento de contratos", "Medições"]);
+    // Faturar o mês (PR3): o item Medições saiu do menu
+    expect(depois.slice(i, i + 3)).toEqual(["Faturamento", "Faturamento de contratos", "Cadastros"]);
     act(() => { botao("Cadastros")!.click(); });
     depois = ordem();
     i = depois.indexOf("Cadastros");

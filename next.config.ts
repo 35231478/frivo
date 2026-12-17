@@ -108,6 +108,10 @@ const nextConfig: NextConfig = {
   // A letra de rubrica do bloco "Executado por" é lida do disco ao gerar o PDF (lib/pdf/executado-por.ts):
   // sem esta linha a função na Vercel não leva o arquivo e o PDF cai para a itálica padrão
   outputFileTracingIncludes: { "/relatorio/atividade/[id]/pdf": ["./lib/pdf/fontes/allura-latim.ttf"] },
+  // Faturar o mês (PR3): as telas de medição viraram as de fatura; os links antigos continuam abrindo (a query vai junto)
+  async redirects() {
+    return [{ source: "/financeiro/medicoes/:caminho+", destination: "/financeiro/faturas/:caminho+", permanent: false }];
+  },
   async headers() {
     return [
       {

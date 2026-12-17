@@ -136,7 +136,7 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
     expect(por("orc-ev-oe1")).toMatchObject({ detalhe: "para compras@c1.com", autor: "Ana", href: "/orcamentos/orc1" });
     expect(por("pedido-conf-pc1").detalhe).toBe("Sem assinatura");
     expect(por("nota-n1")).toMatchObject({ detalhe: "Pediu visita na sexta", autor: "Ana" });
-    expect(por("fatura-m1")).toMatchObject({ detalhe: "R$ 1.500,00", href: "/financeiro/medicoes/m1" });
+    expect(por("fatura-m1")).toMatchObject({ detalhe: "R$ 1.500,00", href: "/financeiro/faturas/m1" });
     expect(por("cobranca-ce1").detalhe).toBe("por e-mail");
     expect(por("email-em1").detalhe).toBe("manut@c1.com");
     // nada do c2 nem da outra empresa

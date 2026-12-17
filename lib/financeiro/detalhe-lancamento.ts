@@ -67,7 +67,7 @@ export function tipoDeReceita(d: {
 }): string {
   const origem: OrigemConta = d.origem ?? origemDaConta(d);
   if (origem === "MEDICAO" && d.medicao?.avulsa) return (d.ordens?.length ?? 0) > 0 ? "Ordem de serviço" : "Fatura";
-  if (origem === "MEDICAO") return "Medição";
+  if (origem === "MEDICAO") return "Fatura";
   if (origem === "ORCAMENTO") return "Orçamento";
   if (origem === "CONTRATO") return "Contrato";
   if (origem === "OBRA") return "Obra";

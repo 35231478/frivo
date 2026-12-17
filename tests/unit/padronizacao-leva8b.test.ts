@@ -18,12 +18,12 @@ import path from "node:path";
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
-const FICHA = "app/(dashboard)/financeiro/medicoes/[id]/page.tsx";
-const NOVA = "app/(dashboard)/financeiro/medicoes/nova/page.tsx";
-const EDITAR = "app/(dashboard)/financeiro/medicoes/[id]/editar/page.tsx";
-const FATURA = "app/(dashboard)/financeiro/faturas/[id]/page.tsx";
+const FICHA = "app/(dashboard)/financeiro/faturas/[id]/page.tsx";
+const NOVA = "app/(dashboard)/financeiro/faturas/nova/page.tsx";
+const EDITAR = "app/(dashboard)/financeiro/faturas/[id]/editar/page.tsx";
+const ANTIGO = "app/(dashboard)/financeiro/medicoes/page.tsx";
 const FATURAMENTO = "app/(dashboard)/financeiro/faturamento-contratos/page.tsx";
-const LISTA = "app/(dashboard)/financeiro/medicoes/page.tsx";
+const LISTA = "app/(dashboard)/financeiro/faturas/page.tsx";
 
 const ACOES = "components/medicao/medicao-acoes.tsx";
 const FORM = "components/medicao/medicao-form.tsx";
@@ -65,13 +65,14 @@ describe("prioridade 1: faturar só para quem pode", () => {
     // a lista e o faturamento de contratos já barravam (não regride)
     expect(ler(LISTA)).toContain('pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)');
     expect(ler(FATURAMENTO)).toContain('pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)');
-    // a fatura avulsa é a mesma tela da medição (reexport): herda a trava
-    expect(ler(FATURA)).toContain('export { default } from "../../medicoes/[id]/page"');
+    // Faturar o mês (PR3): o endereço antigo só redireciona; as telas de fatura têm a trava
+    expect(ler(ANTIGO)).toContain("redirect(destinoMedicoesAntigo(");
   });
 
-  it("o menu não leva a um beco: Medições só aparece para quem tem a permissão", () => {
+  it("o menu não leva a um beco: sem o item Medições; o Faturamento de contratos só para quem tem a permissão", () => {
     const src = ler("components/layout/sidebar.tsx");
-    const linha = src.split("\n").find((l) => l.includes('href: "/financeiro/medicoes"'))!;
+    expect(src).not.toContain('href: "/financeiro/medicoes"');
+    const linha = src.split("\n").find((l) => l.includes('href: "/financeiro/faturamento-contratos"'))!;
     expect(linha).toContain('acao: "medicoes"');
   });
 
@@ -100,7 +101,7 @@ describe("toda ação confirma por toast", () => {
     for (const acao of ["ENVIAR", "APROVAR_MANUAL", "REGISTRAR_PC", "REGISTRAR_NF", "REGISTRAR_BOLETO", "REGISTRAR_PAGAMENTO", "CANCELAR"]) {
       expect(src, acao).toMatch(new RegExp(`${acao}:`));
     }
-    expect(src).toContain('const doc = avulsa ? "Fatura" : "Medição";');
+    expect(src).toContain('const doc = "Fatura";');
   });
 
   it("o erro continua na tela (é onde a pessoa está olhando)", () => {

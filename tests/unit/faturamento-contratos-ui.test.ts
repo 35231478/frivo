@@ -86,11 +86,11 @@ describe("Faturamento de contratos", () => {
     expect($("[data-alternar-periodo]")).toBeNull(); // por competência: só mês a mês
 
     expect(tr("a").querySelector("[data-situacao]")!.textContent).toBe("Concluída");
-    expect(tr("a").querySelector("[data-medicao]")!.textContent).toBe("MED-2026-0007");
-    expect(tr("a").querySelector("[data-medicao]")!.getAttribute("href")).toBe("/financeiro/medicoes/m1");
+    expect(tr("a").querySelector("[data-medicao]")!.textContent).toBe("2026-0007");
+    expect(tr("a").querySelector("[data-medicao]")!.getAttribute("href")).toBe("/financeiro/faturas/m1");
     expect([tr("a").querySelector("[data-nf]")!.textContent, tr("a").querySelector("[data-boleto]")!.textContent]).toEqual(["nº 123", "Emitido"]);
     // NF → a medição (onde ficam a nota e o PDF); boleto → a conta a receber aberta na gaveta
-    expect(tr("a").querySelector("[data-nf] a")!.getAttribute("href")).toBe("/financeiro/medicoes/m1");
+    expect(tr("a").querySelector("[data-nf] a")!.getAttribute("href")).toBe("/financeiro/faturas/m1");
     expect(tr("a").querySelector("[data-nf] a")!.className).toContain("whitespace-nowrap"); // o nº da NF numa linha só
     expect(tr("a").querySelector("[data-boleto] a")!.getAttribute("href")).toBe("/financeiro/contas-receber?conta=cr1&periodo=todos");
     expect(tr("a").textContent).toContain("aprova sozinho");
@@ -98,7 +98,7 @@ describe("Faturamento de contratos", () => {
     expect(sp(tr("b").textContent!)).toContain("a cada 3 meses");
     expect(tr("b").querySelector("[data-valor]")!.textContent).toBe("900,00");
     expect([tr("b").querySelector("[data-nf]")!.textContent, tr("b").querySelector("[data-boleto]")!.textContent]).toEqual(["—", "—"]);
-    expect(tr("c").querySelector("[data-situacao]")!.textContent).toBe("Medição · Falhou");
+    expect(tr("c").querySelector("[data-situacao]")!.textContent).toBe("Fatura · Falhou");
     expect(tr("c").querySelector("[data-erro]")!.textContent).toBe("banco fora do ar");
     expect(tr("d").querySelector("[data-previsto]")!.textContent).toBe("Fatura no dia 20");
     expect(tr("e").querySelector("[data-previsto]")!.textContent).toBe("Sem cobrança neste mês");
@@ -106,7 +106,7 @@ describe("Faturamento de contratos", () => {
     expect($$("table [data-tentar]").map((b) => b.getAttribute("data-tentar"))).toEqual(["ec", "eg", "eh"]);
     // NF: na prefeitura, não aceita, manual — com o link para a medição
     expect([tr("f"), tr("g"), tr("h")].map((t) => [t.querySelector("[data-nf]")!.textContent, t.querySelector("[data-nf] a")!.getAttribute("href")])).toEqual([
-      ["Na prefeitura", "/financeiro/medicoes/m3"], ["Não aceita", "/financeiro/medicoes/m4"], ["nº 88", "/financeiro/medicoes/m5"],
+      ["Na prefeitura", "/financeiro/faturas/m3"], ["Não aceita", "/financeiro/faturas/m4"], ["nº 88", "/financeiro/faturas/m5"],
     ]);
     expect(tr("f").querySelector("[data-situacao]")!.textContent).toBe("NFS-e · Aguardando");
     expect(tr("h").querySelector("[data-situacao]")!.textContent).toBe("Boleto · Pendência");
@@ -116,7 +116,7 @@ describe("Faturamento de contratos", () => {
     ]);
     // Celular: os mesmos dados em cartões
     expect(card("c").textContent).toContain("banco fora do ar");
-    expect(card("a").textContent).toContain("MED-2026-0007");
+    expect(card("a").textContent).toContain("Fatura 2026-0007");
     expect(card("a").textContent).toContain("NF nº 123");
     expect(card("a").textContent).toContain("Boleto Emitido");
     expect(card("d").textContent).toContain("Fatura no dia 20");
@@ -191,8 +191,8 @@ describe("Faturamento de contratos", () => {
     const secao = $("[data-contratos-manuais]")!;
     expect(secao.querySelector("[data-faltam-gerar]")!.textContent).toBe("1 falta gerar");
     expect($('[data-contrato-manual="m1"] [data-falta-gerar]')!.textContent).toBe("Falta gerar");
-    expect($('[data-contrato-manual="m2"] [data-manual-medicao]')!.getAttribute("href")).toBe("/financeiro/medicoes/med2");
-    expect($('[data-contrato-manual="m2"]')!.textContent).toContain("MED-2 · Rascunho");
+    expect($('[data-contrato-manual="m2"] [data-manual-medicao]')!.getAttribute("href")).toBe("/financeiro/faturas/med2");
+    expect($('[data-contrato-manual="m2"]')!.textContent).toContain("Fatura 2 · Rascunho");
     expect($('[data-contrato-manual="m3"] [data-manual-conta]')!.textContent).toBe("Já cobrado: CR-939");
     expect($('[data-contrato-manual="m3"] [data-manual-conta]')!.getAttribute("href")).toBe("/financeiro/contas-receber?conta=cr939&periodo=todos");
     // O Gerar medições abre no mês da tela

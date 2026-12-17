@@ -106,7 +106,7 @@ describe("D8: copiar o link do rascunho só copia", () => {
     await clicar($("[data-copiar-link-rascunho]"));
     expect(chamadas).toEqual([]);
     expect(copiado).toHaveBeenCalledWith(expect.stringContaining("/medicao/tok"));
-    expect(avisos.lista).toEqual([["Link copiado. A medição segue em rascunho.", "sucesso"]]);
+    expect(avisos.lista).toEqual([["Link copiado. A fatura segue em rascunho.", "sucesso"]]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 
@@ -121,7 +121,7 @@ describe("D8: copiar o link do rascunho só copia", () => {
       if (href) Object.defineProperty(window, "location", href);
     }
     expect(chamadas).toEqual([{ url: "/api/medicoes/m1/acao", metodo: "POST", corpo: { acao: "ENVIAR", canal: "email" } }]);
-    expect(avisos.lista).toEqual([["Medição enviada para aprovação.", "sucesso"]]);
+    expect(avisos.lista).toEqual([["Fatura enviada para aprovação.", "sucesso"]]);
   });
 });
 
@@ -133,11 +133,11 @@ describe("D9: excluir o rascunho", () => {
     await clicar($("[data-excluir-medicao]"));
     const o = avisos.confirmar.mock.calls[0][0] as { titulo: string; mensagem: string; confirmarTexto: string; perigo?: boolean };
     expect(o.titulo).toBe("Excluir o rascunho MED-2026-0042?");
-    expect(o.mensagem).toBe("A medição e os itens dela são apagados. Nada mais muda.");
+    expect(o.mensagem).toBe("A fatura e os itens dela são apagados. Nada mais muda.");
     expect([o.confirmarTexto, o.perigo]).toEqual(["Excluir", true]);
     expect(chamadas).toEqual([{ url: "/api/medicoes/m1", metodo: "DELETE", corpo: null }]);
     expect(avisos.lista).toEqual([["Rascunho excluído.", "sucesso"]]);
-    expect(nav.push).toHaveBeenCalledWith("/financeiro/medicoes");
+    expect(nav.push).toHaveBeenCalledWith("/financeiro/faturas");
   });
 
   it("recusar a confirmação não chama o servidor", async () => {

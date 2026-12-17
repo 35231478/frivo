@@ -286,7 +286,7 @@ describe("o modal Emitir NFS-e", () => {
   });
 
   it("409 com o que falta (mudou entre a prévia e o envio): mostra a mensagem e a lista; o modal fica", async () => {
-    postEmitir = { status: 409, corpo: { erro: "Falta corrigir alguns dados antes de emitir.", pendencias: [{ area: "medicao", texto: "A medição MED-2026-0012 está cancelada.", link: "/financeiro/medicoes/m1", rotuloLink: "Abrir a medição" }] } };
+    postEmitir = { status: 409, corpo: { erro: "Falta corrigir alguns dados antes de emitir.", pendencias: [{ area: "medicao", texto: "A medição MED-2026-0012 está cancelada.", link: "/financeiro/faturas/m1", rotuloLink: "Abrir a medição" }] } };
     await abrirModal();
     await clicar(confirmar());
     expect(texto(modal()!.querySelector('[role="alert"]'))).toBe("Falta corrigir alguns dados antes de emitir.");

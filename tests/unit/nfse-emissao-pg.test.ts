@@ -197,7 +197,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       const p = (await previa()).json.previa;
       expect(p.pendencias.map((x: any) => [x.area, x.texto, x.link ?? null])).toEqual([
         ["emitente", "A empresa ainda não está ativa como emitente no PlugNotas.", "/configuracoes/dados-fiscais"],
-        ["medicao", "A medição MED-2026-0012 precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “Rascunho”.", "/financeiro/medicoes/m1"],
+        ["medicao", "A medição MED-2026-0012 precisa estar aprovada (e com o pedido de compra, se o cliente exige) antes da nota. Hoje está “Rascunho”.", "/financeiro/faturas/m1"],
         ["tomador", "Endereço do cliente: número, CEP.", "/clientes/c1/editar"],
         ["servico", "Serviço “Sem LC”: falta Código do serviço (LC 116).", "/configuracoes/servicos"],
         ["item", "Item “Manutenção corretiva”: escolha o serviço do catálogo (de onde vêm os dados fiscais).", null],
@@ -286,7 +286,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       expect(notas[0].itens.map((i: any) => [i.medicaoItemId, i.servicoId, Number(i.valorDesconto)])).toEqual([["i1", "sHig", 30], ["i3", "sMan", 10]]);
       expect(notas[0].eventos.map((e: any) => [e.tipo, e.status, e.mensagem, e.usuarioId])).toEqual([["ENVIO", "PROCESSANDO", "Enviada ao PlugNotas (Homologação (testes)) · protocolo prot-1.", "u1"]]);
       const hist = await prisma.osHistorico.findMany({ where: { ordemServicoId: "os1" } });
-      expect(hist.map((h: any) => [h.acao, h.detalhes])).toEqual([["NFS-e enviada", "2 notas da medição MED-2026-0012 (Homologação (testes)): Código 140101 (LC 116 14.01); Código 140601 (LC 116 14.06)"]]);
+      expect(hist.map((h: any) => [h.acao, h.detalhes])).toEqual([["NFS-e enviada", "2 notas da fatura 2026-0012 (Homologação (testes)): Código 140101 (LC 116 14.01); Código 140601 (LC 116 14.06)"]]);
       // o mesmo pedido de novo: nada a emitir (os itens estão em notas vivas)
       const de2 = await emitir();
       expect(de2.status).toBe(409);
@@ -318,7 +318,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       m = await prisma.medicao.findUnique({ where: { id: "m1" }, include: { nfs: true } });
       expect([m.status, m.nfNumero, m.nfs.length]).toEqual(["NF_EMITIDA", "1001, 1002", 2]);
       expect((await prisma.contaReceber.findUnique({ where: { id: "cr1" } })).status).toBe("A_RECEBER");
-      expect((await prisma.osHistorico.findMany({ where: { ordemServicoId: "os1", acao: "NFS-e autorizada" } })).map((h: any) => h.detalhes)).toEqual(["NFS-e nº 1001 da medição MED-2026-0012"]);
+      expect((await prisma.osHistorico.findMany({ where: { ordemServicoId: "os1", acao: "NFS-e autorizada" } })).map((h: any) => h.detalhes)).toEqual(["NFS-e nº 1001 da fatura 2026-0012"]);
       // a NF que nós gravamos na medição não conta como "registrada à mão"
       expect((await previa()).json.previa.pendencias).toEqual([]);
     });

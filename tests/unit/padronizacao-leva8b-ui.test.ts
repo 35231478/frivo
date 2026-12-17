@@ -115,7 +115,7 @@ describe("toda ação confirma por toast", () => {
     await montar(permissoesTotais());
     await clicar($("[data-aprovar-manual]"));
     expect(chamadas.at(-1)).toMatchObject({ url: "/api/medicoes/m1/acao", metodo: "POST", corpo: { acao: "APROVAR_MANUAL" } });
-    expect(avisos.lista).toEqual([["Aprovação registrada: a medição seguiu no ciclo.", "sucesso"]]);
+    expect(avisos.lista).toEqual([["Aprovação registrada: a fatura seguiu no ciclo.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalled();
   });
 
@@ -146,7 +146,7 @@ describe("cancelar pergunta antes", () => {
     await clicar($("[data-cancelar-medicao]"));
     const o = avisos.confirmar.mock.calls[0][0] as { titulo: string; mensagem: string; perigo?: boolean };
     // O número vai no título da confirmação; a mensagem fica com a regra das contas (texto curto, ratchet da despoluição)
-    expect(o.titulo).toContain("MED-2026-0042");
+    expect(o.titulo).toBe("Cancelar fatura 2026-0042?");
     // F19 (pontas soltas PR 3): o texto segue o servidor (contrato/orçamento voltam a previsto; as demais, canceladas)
     expect(o.mensagem).toContain("A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas.");
     expect(o.perigo).toBe(true);

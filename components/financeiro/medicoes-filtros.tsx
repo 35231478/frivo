@@ -25,8 +25,8 @@ export function FiltrosMedicoes({ periodo, opcoes, resumoPedido = null }: {
   const { navegar } = useListaUrl();
   return (
     <BarraFiltros
-      periodo={<BarraPeriodo rotulo="Criação" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de criação da medição." />}
-      busca={<BuscaUrl lista="medicoes" placeholder="Pesquisar" rotulo="Pesquisar medições" />}
+      periodo={<BarraPeriodo rotulo="Criação" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de criação da fatura." />}
+      busca={<BuscaUrl lista="medicoes" placeholder="Pesquisar" rotulo="Pesquisar faturas" />}
       paramBusca="busca" navegar={navegar}
       rapidos={resumoPedido ? [{ param: "pedido", valor: FILTRO_AGUARDANDO_PEDIDO, rotulo: "Aguardando pedido", quantidade: resumoPedido.quantidade, total: resumoPedido.total, dica: DICA_FILTRO_AGUARDANDO }] : []}
       filtros={[

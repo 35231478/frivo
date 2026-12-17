@@ -59,6 +59,8 @@ Como ficou no PR2: a aba **Faturas** (`?fatura=1`) ao lado de "Todas as contas";
 - "Medição" continua só como nome do documento que o cliente aprova (boletim de medição, página pública e PDF).
 - Banco, enums e rotas de API não mudam.
 
+Como ficou no PR3: o item Medições saiu do menu. As telas foram para `/financeiro/faturas` (lista, ficha, nova e editar). `/financeiro/medicoes` sem filtro abre a aba Faturas de Contas a receber; com filtro (o card "Faturas sem nota" da central de notas, favoritos) abre a lista de faturas com o mesmo filtro, que continua sem item no menu. `/financeiro/medicoes/...` redireciona no `next.config.ts`. Na gestão tudo diz "Fatura N" (origem do filtro, avisos das ações, título da emissão da NFS-e, central de notas, Faturamento de contratos). Continuam "Medição": o boletim que o cliente aprova (página pública e PDF), a referência na discriminação da NFS-e, as medições de obra e o histórico já gravado. O sino fica no `header.tsx`, que não foi mexido; os links dele passam pelo redirect.
+
 ## 5. Automático opcional (PR4)
 
 - Configurações financeiras: "Faturar o mês sozinho" (desligado por padrão), o dia e o dia de corte. Ligado, a rotina diária roda o mesmo "Gerar faturas" com tudo o que vem marcado e avisa no sino com o resumo.

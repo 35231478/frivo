@@ -15,7 +15,7 @@ import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const roteador = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), back: vi.fn(), prefetch: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => roteador, usePathname: () => "/financeiro/medicoes", useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => roteador, usePathname: () => "/financeiro/faturas", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<object>()), toast: vi.fn(), confirmar: vi.fn(async () => true) }));
 
 type Resposta = { status?: number; corpo: unknown };
@@ -107,7 +107,7 @@ describe("5. medição/fatura — preço de tabela travado na tela", () => {
     await digitar($("[data-motivo-preco-tabela] input"), "Desconto negociado em reunião");
     await salvar();
     expect(put()[0].corpo).toMatchObject({ motivoPrecoTabela: "Desconto negociado em reunião", itens: [{ valorUnitario: 110 }] });
-    expect(roteador.push).toHaveBeenCalledWith("/financeiro/medicoes/m1");
+    expect(roteador.push).toHaveBeenCalledWith("/financeiro/faturas/m1");
   });
 
   it("o servidor pediu o motivo (400 precoTabela): o campo aparece mesmo sem a conta da tela pedir", async () => {
