@@ -103,7 +103,7 @@ describe("Aguardando você", () => {
     const [orc, med, fat, conf, ped, ct] = itens;
     expect(orc).toMatchObject({ principal: "Orçamento ORC-1", apoio: ["Split novo", "Validade 06/12/2026"], acao: "Aprovar", href: "/orcamento/t1", externo: true });
     expect(orc.valor).toMatch(/^R\$\s952,40$/);
-    expect(med).toMatchObject({ principal: "Fatura de novembro/2026", apoio: ["Medição para aprovar"], acao: "Ver" });
+    expect(med).toMatchObject({ principal: "Fatura de novembro/2026", apoio: ["Aguardando aprovação"], acao: "Ver" });
     expect(fat).toMatchObject({ principal: "2 faturas em aberto", apoio: ["Vencimento 10/12/2026"], estado: { tom: "atrasada", rotulo: "1 vencida" } });
     expect(fat.valor).toMatch(/150,00$/);
     expect(conf).toMatchObject({ principal: "Manutenção preventiva", apoio: ["OS-9", "Concluída 02/12/2026"], acao: "Confirmar", href: "/aceite/x" });
