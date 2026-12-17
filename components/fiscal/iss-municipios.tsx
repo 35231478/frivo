@@ -11,14 +11,14 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { UFS } from "@/lib/admissao/admissao";
 import { RETENCOES_FEDERAIS_MUNICIPIO, resumoRegra, rotuloMunicipio, type CampoFederalMunicipio, type RegraIssMunicipio } from "@/lib/fiscal/iss-municipio";
 
-type Rascunho = { id?: string; cidade: string; uf: string; aliquotaISS: string; issRetido: boolean; observacao: string } & Record<CampoFederalMunicipio, boolean>;
-const VAZIO: Rascunho = { cidade: "", uf: "", aliquotaISS: "", issRetido: false, observacao: "", retIr: false, retPis: false, retCofins: false, retCsll: false, retInss: false };
+type Rascunho = { id?: string; cidade: string; uf: string; aliquotaISS: string; issRetido: boolean; issDevidoNoLocal: boolean; observacao: string } & Record<CampoFederalMunicipio, boolean>;
+const VAZIO: Rascunho = { cidade: "", uf: "", aliquotaISS: "", issRetido: false, issDevidoNoLocal: false, observacao: "", retIr: false, retPis: false, retCofins: false, retCsll: false, retInss: false };
 const doRegistro = (r: RegraIssMunicipio): Rascunho => ({
   id: r.id, cidade: r.cidade, uf: r.uf, aliquotaISS: r.aliquotaISS != null ? String(r.aliquotaISS).replace(".", ",") : "",
-  issRetido: r.issRetido, observacao: r.observacao ?? "", retIr: r.retIr, retPis: r.retPis, retCofins: r.retCofins, retCsll: r.retCsll, retInss: r.retInss,
+  issRetido: r.issRetido, issDevidoNoLocal: !!r.issDevidoNoLocal, observacao: r.observacao ?? "", retIr: r.retIr, retPis: r.retPis, retCofins: r.retCofins, retCsll: r.retCsll, retInss: r.retInss,
 });
 
-const AJUDA = "A regra fiscal de cada cidade onde a empresa presta serviço. A nota e as retenções do faturamento usam a cidade do LOCAL DE PRESTAÇÃO (o local da OS; senão o do orçamento; senão o local do contrato; senão a cidade do cliente). Cidade fora da tabela: vale o que está no cadastro de cada serviço (o padrão). A alíquota de IR, PIS, COFINS, CSLL e INSS continua a do serviço; aqui se marca só se retém nesta cidade.";
+const AJUDA = "A regra fiscal de cada cidade. O ISS é devido no município do prestador (o destes Dados fiscais), a regra geral da LC 116, art. 3º, que vale para manutenção e instalação de climatização: a alíquota e o ISS retido são os da linha dessa cidade, se ela estiver aqui. Exceção, só quando a lei do serviço exigir: marque \"ISS devido no local\" na cidade (ou no cadastro do serviço) e o ISS passa a ser devido no local da prestação (o local da OS; senão o do orçamento; senão o local do contrato; senão a cidade do cliente). O local da prestação vai na nota como informação. As retenções federais marcadas aqui valem pela cidade do local, e a alíquota delas continua a do serviço. Cidade fora da tabela: vale o cadastro de cada serviço.";
 
 /**
  * ISS por município (anotações 01/12, B): a tabela da empresa, dentro dos Dados fiscais. Lista compacta (uma linha por
@@ -83,6 +83,11 @@ export function IssMunicipios() {
         )}
       </div>
 
+      <p className="text-xs text-ink-muted" data-regra-incidencia>
+        Onde o ISS é devido: no <strong className="font-medium text-ink">município do prestador</strong> (regra geral da LC 116, art. 3º).
+        A regra de uma cidade vale para o ISS quando ela é o município de incidência. Marque &ldquo;ISS devido no local&rdquo; só quando a lei do serviço exigir.
+      </p>
+
       {lista && lista.length === 0 && !form && (
         <p data-sem-municipios className="text-xs text-ink-muted">Nenhuma cidade na tabela.</p>
       )}
@@ -129,6 +134,13 @@ export function IssMunicipios() {
               <Input value={form.aliquotaISS} onChange={(e) => mudar("aliquotaISS", e.target.value)} inputMode="decimal" placeholder="Do serviço" data-campo-aliquota-iss />
             </label>
           </div>
+          <label className="flex items-start gap-1.5 text-sm text-ink">
+            <input type="checkbox" className="mt-0.5" checked={form.issDevidoNoLocal} onChange={(e) => mudar("issDevidoNoLocal", e.target.checked)} data-campo-iss-devido-no-local />
+            <span>
+              ISS devido no local
+              <span className="block text-xs text-ink-muted">Quando esta cidade for o local da prestação, o ISS é devido aqui e não no município do prestador. Só para as exceções da LC 116, art. 3º.</span>
+            </span>
+          </label>
           <fieldset className="space-y-1.5">
             <legend className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">Retenções nesta cidade</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-ink">

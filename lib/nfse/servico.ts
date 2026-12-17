@@ -11,6 +11,7 @@
  *                   · 6 Suspensa por decisão judicial · 7 Suspensa por processo administrativo
  * ISS retido pelo tomador: `iss.retido = true` + `responsavelRetencao = 1` (tomador).
  */
+import type { Incidencia } from "@/lib/fiscal/iss-municipio";
 import { descricaoLc116 } from "@/lib/nfse/lc116";
 
 export const TRIBUTACOES_ISS = [
@@ -81,8 +82,10 @@ export interface ServicoFiscal {
   issRetido?: boolean | null;
   cnae?: string | null;
   discriminacaoPadrao?: string | null;
-  /** ISS por município: "Cidade/UF" quando a regra da cidade do local de prestação valeu (lib/fiscal/iss-municipio) */
+  /** ISS por município: "Cidade/UF" quando a regra da cidade de incidência valeu (lib/fiscal/iss-municipio) */
   municipioIss?: string | null;
+  /** 17/12, item 2: o município onde o ISS é devido (padrão o do prestador; exceção o local). Vai explícito na nota */
+  incidencia?: Pick<Incidencia, "tipo" | "cidade" | "uf" | "chave" | "codigoIbge" | "motivo"> | null;
 }
 
 /**
@@ -116,6 +119,8 @@ export function servicoPlugNotas(
     codigoTributacao: s.codigoMunicipal?.trim() || codigo,
     discriminacao: o.discriminacao?.trim() || s.discriminacaoPadrao?.trim() || s.nome.trim(),
     ...(cnae ? { cnae } : {}),
+    // Município de incidência explícito (antes não ia: o PlugNotas/prefeitura decidiam)
+    ...(s.incidencia?.codigoIbge ? { codigoCidadeIncidencia: s.incidencia.codigoIbge, descricaoCidadeIncidencia: s.incidencia.cidade } : {}),
     iss: {
       tipoTributacao: trib.tipoTributacao,
       exigibilidade: trib.exigibilidade,
