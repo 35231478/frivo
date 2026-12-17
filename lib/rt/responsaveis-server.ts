@@ -15,7 +15,7 @@ export async function responsaveisTecnicos(empresaId: string, incluirId?: string
   const extras = [principalId, incluirId].filter((x): x is string => !!x);
   const lista = await prisma.tecnico.findMany({
     where: { empresaId, OR: [{ tipo: "RESPONSAVEL_TECNICO", ativo: true }, ...(extras.length ? [{ id: { in: extras } }] : [])] },
-    select: { id: true, nome: true, crea: true, formacao: true, ativo: true },
+    select: { id: true, nome: true, crea: true, formacao: true, ativo: true, email: true, rnp: true, registroUf: true },
   });
   return ordenarRts(lista.map((t) => ({ ...t, principal: t.id === principalId })));
 }

@@ -4,7 +4,9 @@
  *  - entrar na lista (rt: true) pede o registro; o colaborador que já tem registro entra sem digitar de novo;
  *  - sair da lista (rt: false) tira só a função (o colaborador continua ativo, com o registro); o principal é recusado;
  *  - a formação grava no cadastro rápido e na edição; GET ?tipo=RESPONSAVEL_TECNICO marca o principal;
- *  - multiempresa: a lista e o principal são só da empresa da sessão.
+ *  - multiempresa: a lista e o principal são só da empresa da sessão;
+ *  - e-mail, RNP e UF do registro (16/12): gravam pela lista e pelo cadastro; RNP e UF inválidos são recusados; o e-mail
+ *    segue a regra da ficha (o login do app acompanha; quem tem login não fica sem e-mail).
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/responsaveis-tecnicos-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -13,7 +15,8 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
 import { MSG_RT_SEM_CREA } from "@/lib/colaborador/funcao";
-import { MSG_RT_PRINCIPAL_SAIR } from "@/lib/rt/registro";
+import { MSG_RNP, MSG_RT_PRINCIPAL_SAIR, MSG_UF_REGISTRO } from "@/lib/rt/registro";
+import { MSG_EMAIL_COM_LOGIN } from "@/lib/colaborador/funcao";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_rts_${process.pid}`;
@@ -114,5 +117,56 @@ describe.skipIf(!URL_PG)("lista de responsáveis técnicos (PostgreSQL real)", (
     const r = await rota("api/tecnicos/[id]", "PATCH", { rt: false }, { id: "alheio" });
     expect(r.status).toBe(404);
     expect((await prisma.tecnico.findUnique({ where: { id: "alheio" } })).tipo).toBe("RESPONSAVEL_TECNICO");
+  });
+
+  it("e-mail, RNP e UF do registro: gravam pela lista e voltam nela; vazio apaga; inválidos são recusados", async () => {
+    let r = await rota("api/tecnicos/[id]", "PATCH", { email: "Rosa@Clima.Exemplo", rnp: "261.234.567-8", registroUf: "sp" }, { id: "rosa" });
+    expect(r.status, r.texto).toBe(200);
+    expect(r.json).toMatchObject({ email: "rosa@clima.exemplo", rnp: "2612345678", registroUf: "SP" });
+    const { responsaveisTecnicos } = await import("@/lib/rt/responsaveis-server");
+    expect((await responsaveisTecnicos("e1")).find((t) => t.id === "rosa")).toMatchObject({ email: "rosa@clima.exemplo", rnp: "2612345678", registroUf: "SP" });
+
+    for (const [corpo, msg] of [[{ rnp: "12345" }, MSG_RNP], [{ registroUf: "XX" }, MSG_UF_REGISTRO], [{ email: "rosa@" }, "E-mail inválido"]] as const) {
+      r = await rota("api/tecnicos/[id]", "PATCH", corpo, { id: "rosa" });
+      expect(r.status, JSON.stringify(corpo)).toBe(400);
+      expect(r.json.erro).toBe(msg);
+    }
+    expect(await prisma.tecnico.findUnique({ where: { id: "rosa" } })).toMatchObject({ email: "rosa@clima.exemplo", rnp: "2612345678", registroUf: "SP" });
+
+    r = await rota("api/tecnicos/[id]", "PATCH", { email: "", rnp: "", registroUf: "" }, { id: "rosa" });
+    expect(r.status, r.texto).toBe(200);
+    expect(await prisma.tecnico.findUnique({ where: { id: "rosa" } })).toMatchObject({ email: null, rnp: null, registroUf: null, crea: "5012345-D/SP" });
+  });
+
+  it("pessoa nova pelo cadastro: o RNP e a UF gravam junto; vazios não gravam nada", async () => {
+    let r = await rota("api/tecnicos", "POST", { nome: "Lia Martins", cpf: "529.982.247-25", telefone: "(11) 94444-4444", tipo: "RESPONSAVEL_TECNICO", crea: "CREA 8001", email: "lia.rt@clima.exemplo", rnp: "2600000001", registroUf: "MG" });
+    expect(r.status, r.texto).toBe(201);
+    expect(await prisma.tecnico.findUnique({ where: { id: r.json.id } })).toMatchObject({ email: "lia.rt@clima.exemplo", rnp: "2600000001", registroUf: "MG", empresaId: "e1" });
+    r = await rota("api/tecnicos", "POST", { nome: "Rui Matos", cpf: "390.533.447-05", telefone: "(11) 93333-3333", tipo: "RESPONSAVEL_TECNICO", crea: "CREA 8002", rnp: "", registroUf: "" });
+    expect(r.status, r.texto).toBe(201);
+    expect(await prisma.tecnico.findUnique({ where: { id: r.json.id } })).toMatchObject({ rnp: null, registroUf: null });
+    r = await rota("api/tecnicos", "POST", { nome: "Ana Dias", cpf: "714.602.380-01", telefone: "(11) 92222-2222", tipo: "RESPONSAVEL_TECNICO", crea: "CREA 8003", rnp: "99" });
+    expect(r.status).toBe(400);
+  });
+
+  it("o e-mail segue a regra da ficha: o login do app muda junto, e quem tem login não fica sem e-mail", async () => {
+    await tec("teo", "e1", "Teo Campos", "777.777.777-77", { tipo: "RESPONSAVEL_TECNICO", crea: "CREA 9", email: "teo@clima.exemplo" });
+    await prisma.usuario.create({ data: { id: "uTeo", empresaId: "e1", nome: "Teo Campos", email: "teo@clima.exemplo", senha: "x", role: "TECNICO" } });
+    let r = await rota("api/tecnicos/[id]", "PATCH", { email: "" }, { id: "teo" });
+    expect(r.status).toBe(400);
+    expect(r.json.erro).toBe(MSG_EMAIL_COM_LOGIN);
+    r = await rota("api/tecnicos/[id]", "PATCH", { email: "admin@clima.exemplo" }, { id: "teo" });
+    expect(r.status).toBe(409);
+    expect((await prisma.tecnico.findUnique({ where: { id: "teo" } })).email).toBe("teo@clima.exemplo");
+    r = await rota("api/tecnicos/[id]", "PATCH", { email: "teo.rt@clima.exemplo" }, { id: "teo" });
+    expect(r.status, r.texto).toBe(200);
+    expect((await prisma.tecnico.findUnique({ where: { id: "teo" } })).email).toBe("teo.rt@clima.exemplo");
+    expect((await prisma.usuario.findUnique({ where: { id: "uTeo" } })).email).toBe("teo.rt@clima.exemplo");
+  });
+
+  it("multiempresa: RNP e UF não gravam no colaborador de outra empresa", async () => {
+    const r = await rota("api/tecnicos/[id]", "PATCH", { rnp: "2612345678", registroUf: "RJ" }, { id: "alheio" });
+    expect(r.status).toBe(404);
+    expect(await prisma.tecnico.findUnique({ where: { id: "alheio" } })).toMatchObject({ rnp: null, registroUf: null });
   });
 });

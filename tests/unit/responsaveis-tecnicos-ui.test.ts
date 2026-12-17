@@ -14,7 +14,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { montarPermissoes, type Permissoes } from "@/lib/permissoes";
-import { comporRegistro, nomeComFormacao, ordenarRts, registroRt, rotuloRt, rtPadrao, separarRegistro } from "@/lib/rt/registro";
+import {
+  MSG_RNP, comporRegistro, detalhesRt, limparRnp, nomeComFormacao, ordenarRts, registroRt, registroUfSchema, rnpSchema, rotuloRt, rtPadrao, separarRegistro,
+} from "@/lib/rt/registro";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.setConfig({ testTimeout: 30_000 });
@@ -110,6 +112,17 @@ describe("registro e rótulo do responsável técnico (lib/rt/registro)", () => 
     expect(rtPadrao([{ id: "z", principal: true, ativo: false }])).toBeNull();
     expect(rtPadrao([{ id: "a" }])).toBeNull();
   });
+  it("e-mail, RNP e UF (16/12): a linha de baixo junta o que tem; o RNP guarda só os 10 dígitos; a UF é uma das 27", () => {
+    expect(detalhesRt({ crea: "SP-506", registroUf: "SP", rnp: "2612345678", email: "paula@exemplo.test" })).toBe("CREA SP-506 · UF SP · RNP 2612345678 · paula@exemplo.test");
+    expect(detalhesRt({ crea: "CFT 9" })).toBe("CFT 9");
+    expect(detalhesRt({ crea: null, email: " " })).toBeNull();
+    expect(limparRnp("261.234.567-8 99")).toBe("2612345678");
+    expect(rnpSchema.parse("261.234.567-8")).toBe("2612345678");
+    expect(rnpSchema.parse("")).toBe("");
+    expect(rnpSchema.safeParse("12345").error?.issues[0].message).toBe(MSG_RNP);
+    expect(registroUfSchema.parse(" mg ")).toBe("MG");
+    expect(registroUfSchema.safeParse("XX").success).toBe(false);
+  });
 });
 
 /* ═════════ A lista em Dados da empresa ═════════ */
@@ -202,8 +215,56 @@ describe("Dados da empresa: a lista de responsáveis técnicos", () => {
     expect($<HTMLInputElement>("[data-rt-numero]")!.value).toBe("778");
     await escolher($("[data-rt-conselho]"), "CRT");
     await clicar($("[data-salvar-rt]"));
-    expect(gravacoes()).toEqual([{ url: "/api/tecnicos/t3", metodo: "PATCH", corpo: { nome: "Caio Prado", crea: "CRT 778", formacao: "Técnico em refrigeração" } }]);
+    expect(gravacoes()).toEqual([{ url: "/api/tecnicos/t3", metodo: "PATCH", corpo: { nome: "Caio Prado", crea: "CRT 778", formacao: "Técnico em refrigeração", email: "", rnp: "", registroUf: "" } }]);
     expect(linhas().find((l) => l[0] === "t3")?.[2]).toBe("CRT 778");
+  });
+
+  it("e-mail, UF e RNP: aparecem na linha, abrem na edição e gravam juntos; RNP incompleto e e-mail inválido não gravam", async () => {
+    const rts = [{ ...RTS[0], email: "caio@exemplo.test", rnp: "2612345678", registroUf: "SP" }, RTS[1]];
+    respostas["PATCH /api/tecnicos/t3"] = { status: 200, corpo: { id: "t3", nome: "Caio Prado", crea: "CFT 778", formacao: "Técnico em refrigeração", email: "caio.rt@exemplo.test", rnp: "2600000001", registroUf: "MG", ativo: true } };
+    await abrir(TUDO, rts);
+    expect(linhas().find((l) => l[0] === "t3")?.[2]).toBe("CFT 778 · UF SP · RNP 2612345678 · caio@exemplo.test");
+    await clicar($('[data-editar-rt="t3"]'));
+    expect([$<HTMLInputElement>("[data-rt-email]")!.value, $<HTMLInputElement>("[data-rt-rnp]")!.value, $<HTMLSelectElement>("[data-rt-uf]")!.value])
+      .toEqual(["caio@exemplo.test", "2612345678", "SP"]);
+    // a UF oferece as 27 e o "não informada"
+    expect($$("option", $("[data-rt-uf]")!).length).toBe(28);
+
+    await digitar($("[data-rt-rnp]"), "26000");
+    await digitar($("[data-rt-email]"), "caio@");
+    await clicar($("[data-salvar-rt]"));
+    expect(gravacoes()).toEqual([]);
+    expect(txt(form())).toContain(MSG_RNP);
+    expect(txt(form())).toContain("E-mail inválido.");
+
+    await digitar($("[data-rt-rnp]"), "260.000.000-1");
+    await digitar($("[data-rt-email]"), "caio.rt@exemplo.test");
+    await escolher($("[data-rt-uf]"), "MG");
+    await clicar($("[data-salvar-rt]"));
+    expect(gravacoes()).toEqual([{ url: "/api/tecnicos/t3", metodo: "PATCH", corpo: {
+      nome: "Caio Prado", crea: "CFT 778", formacao: "Técnico em refrigeração", email: "caio.rt@exemplo.test", rnp: "2600000001", registroUf: "MG",
+    } }]);
+    expect(linhas().find((l) => l[0] === "t3")?.[2]).toBe("CFT 778 · UF MG · RNP 2600000001 · caio.rt@exemplo.test");
+  });
+
+  it("adicionar uma pessoa nova com e-mail, UF e RNP: os três vão no cadastro", async () => {
+    respostas["GET /api/tecnicos"] = { status: 200, corpo: [] };
+    respostas["POST /api/tecnicos"] = { status: 201, corpo: { id: "t8", nome: "Lia Martins", crea: "CREA 8001", formacao: null, email: "lia@exemplo.test", rnp: "2600000001", registroUf: "MG", ativo: true } };
+    await abrir(TUDO);
+    await clicar($("[data-novo-rt]"));
+    await digitar($("[data-rt-nome]"), "Lia Martins");
+    await digitar($("[data-rt-cpf]"), "52998224725");
+    await digitar($("[data-rt-telefone]"), "(11) 94444-4444");
+    await digitar($("[data-rt-email]"), "lia@exemplo.test");
+    await digitar($("[data-rt-numero]"), "8001");
+    await escolher($("[data-rt-uf]"), "MG");
+    await digitar($("[data-rt-rnp]"), "2600000001");
+    await clicar($("[data-salvar-rt]"));
+    expect(gravacoes()).toEqual([{ url: "/api/tecnicos", metodo: "POST", corpo: {
+      nome: "Lia Martins", cpf: "529.982.247-25", telefone: "(11) 94444-4444", tipo: "RESPONSAVEL_TECNICO", crea: "CREA 8001", formacao: "",
+      email: "lia@exemplo.test", rnp: "2600000001", registroUf: "MG",
+    } }]);
+    expect(linhas().find((l) => l[0] === "t8")?.[2]).toBe("CREA 8001 · UF MG · RNP 2600000001 · lia@exemplo.test");
   });
 
   it("remover pede confirmação e tira só a função de RT; recusado pelo servidor, a linha fica e o motivo aparece", async () => {
@@ -270,6 +331,15 @@ describe("cada documento escolhe entre os da lista, com o principal como padrão
     const rota = fonte("app/api/tecnicos/[id]/route.ts");
     expect(rota).toContain("if (empresa?.responsavelTecnicoId === id) return NextResponse.json({ erro: MSG_RT_PRINCIPAL_SAIR }, { status: 409 })");
     expect(rota).toContain("(rt === true && crea === undefined && !atual.crea?.trim())");
+  });
+  it("o SQL do RNP e da UF (16/12) é aditivo: duas colunas opcionais, as mesmas do schema", () => {
+    const sql = fonte("prisma/sql/2027-06-09_rt_rnp_uf.sql").replace(/--.*$/gm, "");
+    expect(sql).toContain(`ALTER TABLE "tecnicos" ADD COLUMN IF NOT EXISTS "rnp" TEXT;`);
+    expect(sql).toContain(`ALTER TABLE "tecnicos" ADD COLUMN IF NOT EXISTS "registro_uf" TEXT;`);
+    expect(sql).not.toMatch(/\b(UPDATE|INSERT|DELETE|DROP|TRUNCATE)\b/i);
+    const schema = fonte("prisma/schema.prisma");
+    expect(schema).toMatch(/\n  rnp\s+String\?\n/);
+    expect(schema).toMatch(/registroUf\s+String\?\s+@map\("registro_uf"\)/);
   });
   it("o SQL é aditivo: uma coluna opcional, nada copiado nem alterado", () => {
     const sql = fonte("prisma/sql/2027-05-09_responsaveis_tecnicos.sql").replace(/--.*$/gm, "");
