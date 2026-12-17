@@ -167,9 +167,9 @@ Conferido OK: hub e busca (todo id tem tela; as 37 rotas antigas redirecionam), 
 | #925 (entrou) | Ajuda de Pendências diz como usar a tela | IN-14 |
 | #930 (entrou) | Ajuda do Atendimento diz "atendente", não "dono" | IN-18 (resto) |
 | #935 (entrou) | Portal do cliente: acesso pelo convite, senha provisória em "Avançado" | Anotação C8 |
-| #945 | Novo cliente e Novo orçamento: salvar abre a ficha do criado. Antes, aberto por link, pelo Painel ou por outra tela (e às vezes pela lista), o cadastro saía salvo e o formulário ficava na tela; um 2º clique duplicava | Achado na passada com dados de teste |
-| #947 | Gaveta Equipes: "1 equipe", não "1 equipes" | Achado na passada com dados de teste |
-| #949 | Orçamento: as abas trocam na tela. Pela lista, o clique na aba se perdia muitas vezes (Itens quase sempre); por link, a troca empilhava um 2º painel | Achado na passada com dados de teste |
+| #945 (entrou) | Novo cliente e Novo orçamento: salvar abre a ficha do criado. Antes, aberto por link, pelo Painel ou por outra tela (e às vezes pela lista), o cadastro saía salvo e o formulário ficava na tela; um 2º clique duplicava | Achado na passada com dados de teste |
+| #947 (entrou) | Gaveta Equipes: "1 equipe", não "1 equipes" | Achado na passada com dados de teste |
+| #949 (entrou) | Orçamento: as abas trocam na tela. Pela lista, o clique na aba se perdia muitas vezes (Itens quase sempre); por link, a troca empilhava um 2º painel | Achado na passada com dados de teste |
 
 ### Junções do menu (tarefa de 16/12, 09:43)
 Feitas como abas da mesma tela, sem perder nada; os links antigos continuam abrindo.
