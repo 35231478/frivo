@@ -22,7 +22,7 @@ O que não existe: um campo "exige aprovação" no cliente, um "agrupar por cont
 
 ## 1. Tela "A faturar" (PR1)
 
-- Botão **Faturar o mês** no topo de Contas a receber e de Faturamento de contratos. Abre `/financeiro/a-faturar?competencia=AAAA-MM`.
+- Botão **Faturar o mês** no topo de Contas a receber e de Faturamento de contratos. Abre `/financeiro/faturar?competencia=AAAA-MM` (no PR1 o endereço ficou `faturar`, não `a-faturar`: a trilha do topo mostra "Faturar").
 - Competência padrão: até o dia 10, o mês anterior; depois, o mês atual. O seletor de mês fica no topo.
 - Lista agrupada por cliente. Cada cliente é um bloco com caixa de marcar, nome, total e retenções previstas. Dentro do bloco, uma linha por origem:
   - **Contrato**: mensalidade da competência (mesmo cálculo de `gerarMedicaoDeContratos`, sem gravar). Contrato CONSOLIDADO mostra as OS do mês dentro dele, como hoje.

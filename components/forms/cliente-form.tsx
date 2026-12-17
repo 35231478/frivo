@@ -202,6 +202,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   // Pedido de compra do cliente (lib/pedido-cliente/regra): a caixa "Exige pedido de compra" e, marcada, o modo
   const [modoPedido, setModoPedido] = useState<ModoPedido>(modoDoCliente(initialData));
   const [agrupaAdicionais, setAgrupaAdicionais] = useState<boolean>(initialData?.agrupaAdicionais ?? false);
+  // Faturar o mês: a fatura com aprovação do cliente (boletim de medição) e uma fatura por contrato
+  const [faturaComAprovacao, setFaturaComAprovacao] = useState<boolean>(initialData?.tipoFaturamento === "COM_APROVACAO");
+  const [faturaPorContrato, setFaturaPorContrato] = useState<boolean>(initialData?.faturaPorContrato ?? false);
   const [lembretesPedido, setLembretesPedido] = useState<boolean>(initialData?.pedidoLembretesAtivo !== false);
 
   useEffect(() => {
@@ -331,6 +334,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       ...camposDoModo(modoPedido),
       pedidoLembretesAtivo: lembretesPedido,
       agrupaAdicionais,
+      faturaComAprovacao,
+      faturaPorContrato,
     };
     if (!isEditing) {
       payload.unidades = unidadesNovas.map(({ _tempId, ...u }) => u);
@@ -751,6 +756,14 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             <ToggleSwitch
               label="Agrupa adicionais na fatura" checked={agrupaAdicionais} onChange={setAgrupaAdicionais}
               dica="Serviços adicionais entram na mesma fatura do contrato, em vez de faturas separadas."
+            />
+            <ToggleSwitch
+              label="Fatura com aprovação do cliente" checked={faturaComAprovacao} onChange={setFaturaComAprovacao}
+              dica="No Faturar o mês, a fatura vai antes como boletim de medição, pelo link, para o cliente aprovar (órgão público, indústria). Aprovada, a nota sai."
+            />
+            <ToggleSwitch
+              label="Uma fatura por contrato" checked={faturaPorContrato} onChange={setFaturaPorContrato}
+              dica="No Faturar o mês, cada contrato do cliente sai numa fatura própria; as OS e os orçamentos avulsos, numa fatura à parte."
             />
           </ToggleGroup>
         </FormSection>

@@ -1708,6 +1708,8 @@ model Cliente {
   /// Lembretes do pedido do cliente por e-mail ao contato de compras (PC-2); desligável por cliente
   pedidoLembretesAtivo Boolean            @default(true) @map("pedido_lembretes_ativo")
   agrupaAdicionais     Boolean            @default(false) @map("agrupa_adicionais")
+  /// Faturar o mês: uma fatura por contrato (as OS e orçamentos avulsos numa fatura à parte). Desligado = uma fatura só
+  faturaPorContrato    Boolean            @default(false) @map("fatura_por_contrato")
   boletoUnicoMensal    Boolean            @default(false) @map("boleto_unico_mensal")
   emailsFaturamento    String[]           @map("emails_faturamento")
   whatsappFaturamento  String?            @map("whatsapp_faturamento")

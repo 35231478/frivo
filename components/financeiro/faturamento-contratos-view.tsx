@@ -15,6 +15,7 @@ import { toast } from "@/components/ui/avisos";
 import { ROTULO_ETAPA, ROTULO_SITUACAO } from "@/lib/faturamento/rotina-contratos";
 import type { ContratoManualDoMes, LinhaFaturamentoContrato, ResumoFaturamentoContratos } from "@/lib/faturamento/painel-contratos-server";
 import { GerarMedicoesMes } from "@/components/medicao/gerar-medicoes-mes";
+import { chaveCompetencia } from "@/lib/faturamento/faturar-mes";
 
 const TOM_SITUACAO: Record<string, TomStatus> = {
   PENDENTE: "previsto", AGUARDANDO: "atencao", PENDENCIA: "atrasado", FALHA: "atrasado-solido", CONCLUIDA: "ok", CANCELADA: "previsto",
@@ -165,7 +166,11 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
           <h1 className="page-title">Faturamento de contratos</h1>
           <Dica rotulo="Faturamento de contratos" texto="Os contratos com “Faturamento automático” ligado. Todo dia de manhã a rotina cria a medição no dia de faturamento e segue para a aprovação. Se algo falhar, ela tenta de novo nos 2 dias seguintes e depois avisa no sino. Os contratos sem faturamento automático aparecem no fim, para gerar pelo “Gerar medições do mês”." />
         </div>
-        <Link href="/financeiro/medicoes" className="btn-secondary" data-ver-medicoes>Ver medições</Link>
+        <div className="flex items-center gap-2">
+          <Link href="/financeiro/medicoes" className="btn-secondary" data-ver-medicoes>Ver medições</Link>
+          {/* Faturar o mês (docs/faturar-o-mes.md): na competência desta tela */}
+          <Link href={competencia ? `/financeiro/faturar?competencia=${chaveCompetencia(competencia)}` : "/financeiro/faturar"} className="btn-primary" data-faturar-mes>Faturar o mês</Link>
+        </div>
       </div>
 
       <BarraPeriodo rotulo="Competência" periodo={periodo} navegar={navegar} somenteMes dica="Pela competência: o mês de referência da cobrança." />

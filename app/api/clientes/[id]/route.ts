@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { enderecoPrincipalMudou, enderecosIguais, localDoEndereco } from "@/lib/clientes/endereco-principal";
@@ -73,7 +74,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (dup) return erroNoCampo("cpfCnpj", "CPF/CNPJ já cadastrado", 409);
   }
 
-  const { responsavelTecnicoId, segmento, origem, satisfacao, ...resto } = parsed.data;
+  const { responsavelTecnicoId, segmento, origem, satisfacao, faturaComAprovacao, ...resto } = parsed.data;
   // Tabela de preço e responsável técnico precisam ser da mesma empresa; tabela NOVA precisa estar
   // ativa (manter a que o cliente já usa, mesmo inativa, é aceito)
   try {
@@ -90,6 +91,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       where: { id },
       data: {
         ...dadosCliente,
+        ...perfilDaAprovacao(faturaComAprovacao, existente.tipoFaturamento),
         responsavelTecnicoId: responsavelTecnicoId || null,
         segmento: segmento || null,
         origem: origem || null,

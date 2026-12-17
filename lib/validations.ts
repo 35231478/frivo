@@ -162,6 +162,10 @@ export const clienteSchema = z.object({
   // PC-2: os lembretes por e-mail ao contato de compras (desligável por cliente; sem o campo, fica como está)
   pedidoLembretesAtivo: z.boolean().optional(),
   agrupaAdicionais: z.boolean().default(false),
+  // Faturar o mês (docs/faturar-o-mes.md): a fatura vai antes como boletim de medição (perfil COM_APROVACAO, sem
+  // coluna nova: lib/faturamento/faturar-mes.ts perfilDaAprovacao) e "uma fatura por contrato". Sem o campo, nada muda
+  faturaComAprovacao: z.boolean().optional(),
+  faturaPorContrato: z.boolean().optional(),
   // Perfil de faturamento (tipo/dia/condição) saiu da UI do cliente: as colunas continuam no banco e são
   // preservadas na edição porque NÃO entram mais por este schema. A config de faturamento passou a viver
   // em cada contrato; o dia de faturamento do contrato tem o do cliente só como fallback

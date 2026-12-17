@@ -1,0 +1,362 @@
+/**
+ * Faturar o mês (docs/faturar-o-mes.md) — servidor. A empresa vem sempre de quem chama (sessão).
+ *
+ * `aFaturarDoMes`: o que há para cobrar na competência, por cliente, sem gravar nada — a mensalidade dos contratos
+ * (com as OS do mês dos contratos CONSOLIDADO dentro), as OS concluídas ainda não cobradas e os orçamentos aprovados
+ * já executados (a OS gerada deles concluída). O valor de cada linha sai do mesmo montador do "Gerar faturas"
+ * (`montarFatura`), para a tela e a fatura nunca divergirem.
+ *
+ * `gerarFaturasDoMes`: uma fatura por cliente com o que ficou marcado (uma por contrato quando o cliente pede), pelo
+ * núcleo único `gerarMedicaoDeContratos` — contratos e origens trancados, competência e "já cobrada" conferidas de
+ * novo lá dentro: o duplo clique e a rotina ao mesmo tempo não cobram nada duas vezes. Depois:
+ * - cliente "Com aprovação": vai como boletim de medição (enviada, e-mail com o link público) e espera o cliente;
+ * - os outros: aprovada na hora (a conta a receber nasce pela aprovação de sempre) e a NFS-e sai pela emissão de
+ *   sempre. O boleto sai pela fatura depois da nota autorizada (a cobrança só libera com a nota).
+ * Uma falha na nota ou no e-mail não desfaz a fatura: vira pendência no resumo.
+ */
+import type { Cliente, Contrato } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { enviarMedicao } from "@/lib/email";
+import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
+import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos, montarFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
+import { faturaDaOs, faturaDoOrcamento, numeroFatura, SELECT_ORC } from "@/lib/faturamento/fatura";
+import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada } from "@/lib/faturamento-os";
+import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
+import { travaFaturarOrcamento, travaFaturarOs } from "@/lib/pedido-cliente/server";
+import { travaFaturarCampoDaOs } from "@/lib/os/material-campo-cobranca-server";
+import { rotuloDaOs } from "@/lib/os/rotulo";
+import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
+import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
+import { emitirNotas, ErroEmissao, previaEmissao } from "@/lib/nfse/emissao-server";
+import { STATUS_MEDICAO_EMITE } from "@/lib/nfse/nota";
+import { textoPendenciaNfse } from "@/lib/faturamento/rotina-contratos";
+import { temModulo } from "@/lib/modulos/servidor";
+import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { formatarData } from "@/lib/utils";
+import {
+  chavesValidas, type AFaturar, type ClienteAFaturar, type Competencia, type FaturaGerada, type ItemFora, type LinhaAFaturar,
+  type ResumoFaturamento, type SelecaoCliente,
+} from "@/lib/faturamento/faturar-mes";
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+/** A OS concluída há mais de um ano sem cobrança não volta sozinha para o "A faturar" (fatura-se pela própria OS) */
+const MESES_PARA_TRAS = 12;
+const VIVA = { status: { not: "CANCELADA" as const } };
+
+const primeiraLinha = (t: string | null | undefined) => (t ?? "").split("\n")[0].trim();
+
+/** Por cliente: o cadastro, os contratos que vão na fatura e as linhas da tela */
+interface Levantado { cliente: Cliente; contratos: Contrato[]; linhas: LinhaAFaturar[] }
+
+async function levantar(empresaId: string, comp: Competencia): Promise<Map<string, Levantado>> {
+  const { ano, mes } = comp;
+  const inicioMes = new Date(ano, mes - 1, 1);
+  const fimMes = new Date(ano, mes, 0, 23, 59, 59, 999);
+  const desde = new Date(ano, mes - 1 - MESES_PARA_TRAS, 1);
+
+  const porCliente = new Map<string, Levantado>();
+  const clientesIds = new Set<string>();
+  /** Contrato que não vai na fatura daqui (faturamento automático): aparece travado, com o motivo */
+  const bloqueadas = new Map<string, LinhaAFaturar[]>();
+  const doCliente = (id: string) => porCliente.get(id) ?? { cliente: null as unknown as Cliente, contratos: [], linhas: [] };
+
+  // ── Contratos: os mesmos do "Gerar medições do mês" (vigência, período de cobrança; o automático é da rotina) ──
+  const ativos = await prisma.contrato.findMany({ where: { empresaId, status: "ATIVO" }, include: { cliente: true }, orderBy: { numero: "asc" } });
+  const devidos = ativos.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c.periodicidade)));
+  const contratosNaFatura: (Contrato & { cliente: Cliente })[] = [];
+  const consolidadoAuto = new Set<string>();
+  const clientesComConsolidada = new Set(
+    (await prisma.medicao.findMany({
+      where: { empresaId, mes, ano, contratoId: null, tipo: { in: ["MENSAL_FIXO", "FATURA_UNICA"] }, ...VIVA },
+      select: { clienteId: true },
+    })).map((m) => m.clienteId),
+  );
+  for (const ct of devidos) {
+    if (ct.faturamentoAutomatico && ct.faturamentoAdicionais === "CONSOLIDADO") consolidadoAuto.add(ct.id);
+    if (clientesComConsolidada.has(ct.clienteId)) continue;
+    if (await cobrancaDoContrato(prisma, ct.id, ano, mes)) continue;
+    if (await contaLancadaDoContrato(prisma, ct.id, ano, mes)) continue;
+    const linha: LinhaAFaturar = {
+      chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
+      detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct.periodicidade))}`,
+      valor: valorMensalDe(ct), retencoes: 0, bloqueio: null, href: `/contratos/${ct.id}`,
+    };
+    clientesIds.add(ct.clienteId);
+    const atual = doCliente(ct.clienteId);
+    porCliente.set(ct.clienteId, { ...atual, cliente: ct.cliente });
+    if (ct.faturamentoAutomatico) {
+      const travada = { ...linha, bloqueio: "Faturamento automático ligado no contrato: a rotina diária cobra este contrato." };
+      bloqueadas.set(ct.clienteId, [...(bloqueadas.get(ct.clienteId) ?? []), travada]);
+      continue;
+    }
+    contratosNaFatura.push(ct);
+    porCliente.get(ct.clienteId)!.contratos.push(ct);
+  }
+  const consolidadoNaFatura = new Map(contratosNaFatura.filter((c) => c.faturamentoAdicionais === "CONSOLIDADO").map((c) => [c.id, c]));
+
+  // ── OS concluídas até o fim da competência, ainda não cobradas ──
+  const oss = await prisma.ordemServico.findMany({
+    where: { empresaId, status: "CONCLUIDA", dataConclusao: { gte: desde, lte: fimMes } },
+    select: {
+      id: true, numero: true, clienteId: true, contratoId: true, descricao: true, dataConclusao: true, orcamentoOrigemId: true,
+      orcamentoOrigem: { select: { tipo: true, status: true } },
+    },
+    orderBy: { dataConclusao: "asc" },
+  });
+  const ids = oss.map((o) => o.id);
+  const cobradas = new Set<string>();
+  if (ids.length) {
+    const [itens, relatorios] = await Promise.all([
+      prisma.medicaoItem.findMany({ where: { ordemServicoId: { in: ids }, medicao: VIVA }, select: { ordemServicoId: true } }),
+      prisma.relatorioOs.findMany({ where: { ordemServicoId: { in: ids }, escopo: "MEDICAO_COMPLETA", medicao: { is: VIVA } }, select: { ordemServicoId: true } }),
+    ]);
+    for (const x of [...itens, ...relatorios]) if (x.ordemServicoId) cobradas.add(x.ordemServicoId);
+  }
+  const osAvulsas: { os: (typeof oss)[number]; dentroDe?: string }[] = [];
+  for (const os of oss) {
+    if (cobradas.has(os.id)) continue;
+    // A OS gerada de um orçamento aprovado aparece como o orçamento (a linha dele, com o número da OS)
+    if (os.orcamentoOrigemId && os.orcamentoOrigem?.tipo === "COMUM" && os.orcamentoOrigem.status === "APROVADO") continue;
+    if (os.contratoId && consolidadoAuto.has(os.contratoId)) continue; // a rotina leva junto com o contrato
+    if (os.orcamentoOrigemId && (await osJaFaturada(os.id))) continue;
+    const ct = os.contratoId ? consolidadoNaFatura.get(os.contratoId) : undefined;
+    const noMes = os.dataConclusao && os.dataConclusao >= inicioMes;
+    osAvulsas.push({ os, dentroDe: ct && noMes ? `contrato:${ct.id}` : undefined });
+  }
+
+  // ── Orçamentos aprovados já executados (a OS gerada concluída), ainda não cobrados ──
+  const orcamentos = await prisma.orcamento.findMany({
+    where: { empresaId, status: "APROVADO", tipo: "COMUM", osGerada: { is: { status: "CONCLUIDA", dataConclusao: { gte: desde, lte: fimMes } } } },
+    select: { ...SELECT_ORC, osGerada: { select: { id: true, numero: true, dataConclusao: true } } },
+    orderBy: { codigo: "asc" },
+  });
+  const orcamentosAbertos: typeof orcamentos = [];
+  for (const orc of orcamentos) if (!(await orcamentoJaFaturado(orc.id))) orcamentosAbertos.push(orc);
+
+  // Os clientes das OS e orçamentos (sem contrato no mês)
+  for (const { os } of osAvulsas) clientesIds.add(os.clienteId);
+  for (const o of orcamentosAbertos) clientesIds.add(o.clienteId);
+  const faltam = [...clientesIds].filter((id) => !porCliente.has(id));
+  if (faltam.length) {
+    for (const c of await prisma.cliente.findMany({ where: { id: { in: faltam }, empresaId } })) porCliente.set(c.id, { cliente: c, contratos: [], linhas: [] });
+  }
+
+  // As linhas de OS e orçamento (com as travas de sempre: pedido do cliente, material de campo a conferir)
+  const linhasOrigem = new Map<string, LinhaAFaturar[]>();
+  const add = (clienteId: string, l: LinhaAFaturar) => linhasOrigem.set(clienteId, [...(linhasOrigem.get(clienteId) ?? []), l]);
+  for (const { os, dentroDe } of osAvulsas) {
+    const { itens, adicionais } = await itensFaturaveisDaOs(os.id);
+    const f = faturaDaOs(os.id, itens.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais);
+    if (f.valorLiquido <= 0) continue; // sem valor: nada a cobrar
+    const titulo = primeiraLinha(os.descricao);
+    const bloqueio = dentroDe ? null : (await travaFaturarOs(empresaId, os.id)) ?? (await travaFaturarCampoDaOs(os.id));
+    add(os.clienteId, {
+      chave: `os:${os.id}`, tipo: "os", id: os.id, titulo: rotuloDaOs(os.numero),
+      detalhe: [titulo, os.dataConclusao ? `concluída em ${formatarData(os.dataConclusao)}` : ""].filter(Boolean).join(" · "),
+      valor: f.valorLiquido, retencoes: 0, bloqueio, href: `/ordens/${os.id}`, ...(dentroDe ? { dentroDe } : {}),
+    });
+  }
+  for (const orc of orcamentosAbertos) {
+    const f = faturaDoOrcamento(orc);
+    if (f.valorLiquido <= 0) continue;
+    const bloqueio = (await travaFaturarOrcamento(empresaId, orc.id)) ?? (orc.osGerada ? await travaFaturarCampoDaOs(orc.osGerada.id) : null);
+    const os = orc.osGerada;
+    add(orc.clienteId, {
+      chave: `orcamento:${orc.id}`, tipo: "orcamento", id: orc.id, titulo: `Orçamento ${orc.codigo}`,
+      detalhe: [orc.nome, os ? `${rotuloDaOs(os.numero)} concluída${os.dataConclusao ? ` em ${formatarData(os.dataConclusao)}` : ""}` : ""].filter(Boolean).join(" · "),
+      valor: f.valorLiquido, retencoes: 0, bloqueio, href: `/orcamentos/${orc.id}`,
+    });
+  }
+
+  // O valor e a retenção de cada linha: o mesmo montador da fatura, com tudo o que pode ser cobrado marcado
+  for (const [clienteId, lev] of porCliente) {
+    const origens = linhasOrigem.get(clienteId) ?? [];
+    const livres = origens.filter((l) => !l.bloqueio);
+    const montada = await montarFatura({
+      empresaId, cliente: lev.cliente, contratos: lev.contratos, ano, mes,
+      selecao: { osIds: livres.filter((l) => l.tipo === "os").map((l) => l.id), orcamentoIds: livres.filter((l) => l.tipo === "orcamento").map((l) => l.id) },
+    });
+    const valorDe = async (chave: string, contratoId: string | null) => {
+      const linhas = montada.itens.filter((i) => i.grupo === chave).map((i) => ({ ...i, contratoId: montada.contratoDaLinha.get(i.ordem) ?? contratoId }));
+      if (!linhas.length) return null;
+      const bruto = r2(linhas.reduce((s, i) => s + i.valorTotal, 0));
+      const valor = r2(bruto - (montada.descontoPorGrupo.get(chave) ?? 0));
+      const ret = await retencoesHerdadas(empresaId, { valorTotal: bruto, valorLiquido: valor, linhas }, { clienteId, contratoId });
+      return { valor, retencoes: ret.total };
+    };
+    const linhas: LinhaAFaturar[] = [];
+    for (const ct of lev.contratos) {
+      const v = await valorDe(`contrato:${ct.id}`, ct.id);
+      const linha: LinhaAFaturar = {
+        chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
+        detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct.periodicidade))}`,
+        valor: v?.valor ?? 0, retencoes: v?.retencoes ?? 0, bloqueio: null, href: `/contratos/${ct.id}`,
+      };
+      // Contrato sem mensalidade (só as OS do mês): a linha dele fica, para as OS de dentro terem onde entrar
+      const temOs = origens.some((l) => l.dentroDe === linha.chave);
+      if (!v && !temOs) continue;
+      linhas.push(linha);
+      for (const l of origens.filter((x) => x.dentroDe === linha.chave)) {
+        const vo = await valorDe(l.chave, ct.id);
+        linhas.push({ ...l, valor: vo?.valor ?? l.valor, retencoes: vo?.retencoes ?? 0 });
+      }
+    }
+    linhas.push(...(bloqueadas.get(clienteId) ?? []));
+    for (const l of origens.filter((x) => !x.dentroDe)) {
+      const v = l.bloqueio ? null : await valorDe(l.chave, null);
+      linhas.push({ ...l, valor: v?.valor ?? l.valor, retencoes: v?.retencoes ?? 0 });
+    }
+    lev.linhas = linhas;
+  }
+  for (const [id, lev] of porCliente) if (!lev.linhas.length) porCliente.delete(id);
+  return porCliente;
+}
+
+const paraTela = (lev: Levantado): ClienteAFaturar => ({
+  id: lev.cliente.id,
+  nome: lev.cliente.nomeFantasia || lev.cliente.nome,
+  comAprovacao: lev.cliente.tipoFaturamento === "COM_APROVACAO",
+  porContrato: lev.cliente.faturaPorContrato,
+  linhas: lev.linhas,
+});
+
+/** O "A faturar" da competência (só leitura) */
+export async function aFaturarDoMes(empresaId: string, comp: Competencia): Promise<AFaturar> {
+  const lev = await levantar(empresaId, comp);
+  const clientes = [...lev.values()].map(paraTela).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return { competencia: comp, clientes };
+}
+
+/* ───────────────────────── Gerar faturas ───────────────────────── */
+
+const ROTULO_TIPO: Record<string, string> = { contrato: "Contrato", os: "OS", orcamento: "Orçamento" };
+
+const MOTIVO: Record<Exclude<ResultadoMedicaoContrato["status"], "criada">, string> = {
+  "sem-itens": "Sem valor a cobrar.",
+  "ja-cobrado": "Já cobrado em outra fatura.",
+  "conta-lancada": "A mensalidade já foi lançada numa conta a receber.",
+  "item-faturado": "Um item foi cobrado em outra fatura enquanto esta era gerada: abra o A faturar de novo.",
+};
+
+/** O que veio na fatura: registra o faturamento na OS e no orçamento (como o "Faturar" de cada um) */
+async function registrarNasOrigens(empresaId: string, usuarioId: string, medicao: { id: string; numero: string }) {
+  const itens = await prisma.medicaoItem.findMany({ where: { medicaoId: medicao.id }, select: { ordemServicoId: true, orcamentoId: true } });
+  const detalhe = `Fatura ${numeroFatura(medicao.numero)} (Faturar o mês)`;
+  for (const osId of new Set(itens.map((i) => i.ordemServicoId).filter((x): x is string => !!x))) {
+    await prisma.osHistorico.create({ data: { ordemServicoId: osId, usuarioId, acao: "OS faturada", detalhes: detalhe } });
+  }
+  for (const orcamentoId of new Set(itens.map((i) => i.orcamentoId).filter((x): x is string => !!x))) {
+    await registrarEvento({ empresaId, orcamentoId, tipo: "FATURADO", detalhe, usuarioId });
+  }
+}
+
+/** Depois da fatura criada: aprovação do cliente (boletim de medição) ou aprovada na hora + a NFS-e */
+async function seguirFatura(
+  p: { empresaId: string; usuarioId: string; podeEmitirNota: boolean }, lev: Levantado, medicao: { id: string; numero: string },
+): Promise<FaturaGerada> {
+  const m0 = await prisma.medicao.findUniqueOrThrow({ where: { id: medicao.id }, select: { valorLiquido: true } });
+  const fatura: FaturaGerada = {
+    id: medicao.id, numero: medicao.numero, cliente: lev.cliente.nomeFantasia || lev.cliente.nome, valor: Number(m0.valorLiquido),
+    caminho: "aprovada", nota: null, boleto: false, pendencias: [],
+  };
+  await marcarEnviada(medicao.id);
+
+  if (lev.cliente.tipoFaturamento === "COM_APROVACAO") {
+    fatura.caminho = "aprovacao";
+    const email = await enviarMedicao(medicao.id).catch((e) => ({ ok: false, erro: (e as Error)?.message ?? "erro no envio" }));
+    if (!email.ok) fatura.pendencias.push(`O e-mail com o boletim de medição não saiu (${(email.erro ?? "motivo desconhecido").replace(/[.\s]+$/, "")}). Mande o link pela fatura.`);
+    return fatura;
+  }
+
+  try {
+    await aprovarMedicao(medicao.id);
+  } catch (e) {
+    if (!(e instanceof ErroCobrancaMedicao)) throw e;
+    fatura.pendencias.push(e.message);
+    return fatura;
+  }
+  const m = await prisma.medicao.findUniqueOrThrow({ where: { id: medicao.id }, select: { status: true } });
+  if (!(STATUS_MEDICAO_EMITE as readonly string[]).includes(m.status)) {
+    fatura.nota = "nao";
+    fatura.pendencias.push(m.status === "AGUARDANDO_PC" ? "Aguardando o pedido de compra do cliente para emitir a nota." : "A nota não pode sair agora.");
+    return fatura;
+  }
+  fatura.nota = await emitirNota(p, medicao, fatura.pendencias);
+  return fatura;
+}
+
+/** A NFS-e da fatura pela emissão de sempre (as mesmas pendências da tela). null = não houve tentativa */
+async function emitirNota(p: { empresaId: string; usuarioId: string; podeEmitirNota: boolean }, medicao: { id: string; numero: string }, pendencias: string[]) {
+  if (!(await temModulo(p.empresaId, "fiscal"))) { pendencias.push("O módulo NFS-e está desligado: registre a nota à mão na fatura."); return "nao" as const; }
+  if (!p.podeEmitirNota) { pendencias.push("Sem permissão para emitir NFS-e: quem emite notas emite pela fatura."); return "nao" as const; }
+  try {
+    const previa = await previaEmissao(p.empresaId, medicao.id);
+    if (previa.pendencias.length) { pendencias.push(textoPendenciaNfse(previa.pendencias)); return "nao" as const; }
+    if (!previa.grupos.length) { pendencias.push("Nada a emitir na NFS-e: confira os serviços dos itens."); return "nao" as const; }
+    await emitirNotas({ id: p.usuarioId, empresaId: p.empresaId }, medicao.id, { origem: "MEDICAO" });
+  } catch (e) {
+    if (!(e instanceof ErroEmissao)) throw e;
+    pendencias.push(e.pendencias?.length ? textoPendenciaNfse(e.pendencias) : `A NFS-e não saiu: ${e.message}`);
+    return "nao" as const;
+  }
+  const depois = await prisma.medicao.findUnique({ where: { id: medicao.id }, select: { status: true } });
+  return depois?.status === "NF_EMITIDA" ? "autorizada" as const : "enviada" as const;
+}
+
+/**
+ * Gera as faturas da competência com o que ficou marcado. O que não está mais a faturar (cobrado no meio-tempo,
+ * travado) fica de fora com o motivo; o desmarcado também aparece no resumo, para o próximo faturamento.
+ */
+export async function gerarFaturasDoMes(p: {
+  empresaId: string; usuarioId: string; podeEmitirNota: boolean; competencia: Competencia; selecao: SelecaoCliente[];
+}): Promise<ResumoFaturamento> {
+  const { empresaId, competencia: { ano, mes } } = p;
+  const atual = await levantar(empresaId, p.competencia);
+  const faturas: FaturaGerada[] = [];
+  const fora: ItemFora[] = [];
+  const pedidas = new Map(p.selecao.map((s) => [s.clienteId, new Set(s.chaves)]));
+
+  // Pedido para cliente/linha que não está mais a faturar: já cobrado ou travado no meio-tempo
+  for (const s of p.selecao) {
+    const lev = atual.get(s.clienteId);
+    for (const chave of s.chaves) {
+      if (lev?.linhas.some((l) => l.chave === chave)) continue;
+      fora.push({ cliente: lev ? paraTela(lev).nome : "Cliente", item: ROTULO_TIPO[chave.split(":")[0]] ?? "Item", motivo: "Não está mais a faturar (cobrado em outra fatura ou fora da competência)." });
+    }
+  }
+
+  for (const [clienteId, lev] of atual) {
+    const tela = paraTela(lev);
+    const marcadas = pedidas.get(clienteId) ?? new Set<string>();
+    const validas = new Set(chavesValidas(tela, marcadas));
+    for (const l of tela.linhas) {
+      if (validas.has(l.chave)) continue;
+      fora.push({ cliente: tela.nome, item: l.titulo, motivo: l.bloqueio ?? (marcadas.has(l.chave) ? "O contrato dela ficou desmarcado." : "Desmarcado: fica para o próximo faturamento.") });
+    }
+    if (!validas.size) continue;
+
+    const linhas = tela.linhas.filter((l) => validas.has(l.chave));
+    const contratos = lev.contratos.filter((c) => validas.has(`contrato:${c.id}`));
+    const osDe = (pred: (l: LinhaAFaturar) => boolean) => linhas.filter((l) => l.tipo === "os" && pred(l)).map((l) => l.id);
+    const orcamentoIds = linhas.filter((l) => l.tipo === "orcamento").map((l) => l.id);
+    const pedidos: { contratos: Contrato[]; osIds: string[]; orcamentoIds: string[]; porContrato?: boolean; rotulo: string }[] = [];
+    if (lev.cliente.faturaPorContrato && contratos.length) {
+      for (const ct of contratos) pedidos.push({ contratos: [ct], porContrato: true, osIds: osDe((l) => l.dentroDe === `contrato:${ct.id}`), orcamentoIds: [], rotulo: `Contrato ${ct.numero}` });
+      const soltas = osDe((l) => !l.dentroDe);
+      if (soltas.length || orcamentoIds.length) pedidos.push({ contratos: [], osIds: soltas, orcamentoIds, rotulo: "OS e orçamentos" });
+    } else {
+      pedidos.push({ contratos, osIds: osDe(() => true), orcamentoIds, rotulo: "Fatura" });
+    }
+
+    for (const ped of pedidos) {
+      const r = await gerarMedicaoDeContratos({
+        empresaId, cliente: lev.cliente, contratos: ped.contratos, ano, mes, porContrato: ped.porContrato,
+        selecao: { osIds: ped.osIds, orcamentoIds: ped.orcamentoIds },
+      });
+      if (r.status !== "criada") { fora.push({ cliente: tela.nome, item: ped.rotulo, motivo: MOTIVO[r.status] }); continue; }
+      await registrarNasOrigens(empresaId, p.usuarioId, r.medicao);
+      faturas.push(await seguirFatura(p, lev, r.medicao));
+    }
+  }
+  return { faturas, fora, total: r2(faturas.reduce((s, f) => s + f.valor, 0)) };
+}
