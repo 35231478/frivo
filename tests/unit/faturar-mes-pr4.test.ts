@@ -58,6 +58,11 @@ describe("aviso no sino", () => {
     expect(itemPendencia("faturasAuto", { faturasAuto: { faturas: 0, total: 0, erro: "x" } } as any)).toMatchObject({ valor: 1, href: "/financeiro/faturar" });
     expect(itemPendencia("faturasAuto", {} as any).valor).toBe(0);
   });
+  it("aparece no sino, logo depois das OS a faturar", () => {
+    const h = ler("components/layout/header.tsx");
+    expect(h).toContain('{doPainel("faturasAuto")}');
+    expect(h.indexOf('doPainel("faturasAuto")')).toBeGreaterThan(h.indexOf('doPainel("osAFaturar")'));
+  });
 });
 
 describe("rotina, SQL e Configurações", () => {
