@@ -18,6 +18,7 @@ import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
 import { regraDoLocal, rotuloMunicipio, servicoNoMunicipio } from "@/lib/fiscal/iss-municipio";
 import { locaisDasLinhas, regrasIss } from "@/lib/fiscal/iss-municipio-server";
+import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { ambienteDisponivel, baixarNfse, consultarNfse, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
 import {
@@ -152,7 +153,9 @@ async function preparar(empresaId: string, medicaoId: string) {
     tokenDisponivel: ambienteDisponivel(ambiente), producaoLiberada: producaoLiberada(),
   };
   const itens = itensDe(c);
-  const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa };
+  // As retenções da fatura (as mesmas da conta a receber): as federais vão para as notas, repartidas pelos itens
+  const retencoes = calcularRetencoes(baseRetencoes(c.medicao), retencoesDaMedicao(c.medicao));
+  const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa, retencoes };
   const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaNota(c.medicao), observacao: observacaoDaNota(c) });
   const tomador = await tomadorDe(c, await codigoCidadeTomador(c.medicao.cliente, c.fiscal));
   const pendencias = [
@@ -167,6 +170,7 @@ async function preparar(empresaId: string, medicaoId: string) {
 const grupoParaTela = (g: GrupoNota) => ({
   chave: g.chave, rotulo: g.rotulo, municipio: g.municipio ?? null, locais: locaisDoGrupo(g), codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao,
   aliquota: g.aliquota, retido: g.retido, valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
+  retencoes: g.retencoes,
   itens: g.itens.map(({ item, desconto }) => ({ id: item.id, descricao: item.descricao, quantidade: item.quantidade, valorTotal: item.valorTotal, desconto })),
 });
 
@@ -271,7 +275,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
     const g = grupos[i];
     const corpo = corpoNotaPlugNotas({
       id: nota.id, prestadorCnpj, tomador: p.tomador, servico: g.servico, discriminacao: g.discriminacao,
-      valorServicos: g.valorServicos, valorDesconto: g.valorDesconto,
+      valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes,
     });
     try {
       const r = await emitirNfse(p.ambiente, corpo);
