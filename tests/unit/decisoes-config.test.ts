@@ -41,7 +41,7 @@ describe("D2: Usuários só para quem gerencia (cartão = exigência da lista na
   it.each(PERFIS)("%s: vê o cartão se e só se a API libera a lista (nenhum caminho para 'Sem permissão')", (_, p, role) => {
     expect(podeVerItemConfig(usuarios, p, role)).toBe(atendeLista(p, role));
   });
-  it("quem só visualiza: Empresa e Pessoas e acesso continuam (outros cartões) e Usuários não aparece", () => {
+  it("quem só visualiza: Empresa e Usuários e acesso continuam (outros cartões) e Usuários não aparece", () => {
     const visiveis = secoesVisiveis(montarPermissoes({ configuracoes: ["visualizar"] }), "OPERADOR");
     expect(visiveis.find((s) => s.id === "empresa")).toBeTruthy();
     const conta = visiveis.find((s) => s.id === "pessoas")!;

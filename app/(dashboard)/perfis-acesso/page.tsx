@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Perfis de acesso" };
 
 /**
  * Equipes › Perfis de acesso: a lista em página inteira, como os Grupos de permissões do Field (q04). É a mesma tela
- * da gaveta de Configurações › Pessoas e acesso (o cadastro e as travas são os mesmos, em lib/cadastros).
+ * da gaveta de Configurações › Usuários e acesso (o cadastro e as travas são os mesmos, em lib/cadastros).
  *
  * Entra quem pode listar o cadastro (Configurações › Visualizar ou Equipes › Gerenciar, a regra do registro); o
  * portão do middleware não conhece este endereço, então a página confere sozinha.

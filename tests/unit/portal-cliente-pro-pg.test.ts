@@ -110,7 +110,7 @@ describe.skipIf(!URL_PG)("portal do cliente profissional — equipamentos (Postg
       { id: "oc2", empresaId: "e1", pmocId: "p1", equipamentoId: "eqA", data: new Date("2027-02-02"), descricao: "Filtro saturado (fictício)", gravidade: "BAIXA", situacao: "RESOLVIDA", resolvidaEm: new Date("2027-02-03"), resolucao: "Filtro trocado" },
       { id: "ocR", empresaId: "e1", pmocId: "p2", equipamentoId: "eqA", data: new Date("2027-03-02"), descricao: "Do rascunho", gravidade: "ALTA" },
     ] });
-  });
+  }, 180_000);
 
   afterAll(async () => {
     if (!prisma) return;

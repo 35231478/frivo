@@ -85,12 +85,12 @@ describe.skipIf(!URL_PG)("Integrações bancárias — cartões e gaveta (Postgr
     await prisma?.$disconnect();
   });
 
-  it("os cartões: Inter Conectado com ambiente, conta e aviso; Itaú não configurado e sem emissão; nenhum segredo volta", async () => {
+  it("os cartões: Inter Conectado com ambiente, conta e aviso; Itaú não configurado; nenhum segredo volta", async () => {
     const r = await cartoes();
     expect(r.status).toBe(200);
     const [i, itau] = r.json.bancos;
     expect([i.id, i.situacao.codigo, i.situacao.texto, i.ambiente, i.conta]).toEqual(["INTER", "CONECTADO", "Conectado", "PRODUCAO", { id: "k1", nome: "Inter PJ" }]);
-    expect([itau.id, itau.disponivel, itau.emite, itau.situacao.codigo, itau.situacao.motivo]).toEqual(["ITAU", true, false, "PENDENTE", "Não configurado"]);
+    expect([itau.id, itau.disponivel, itau.emite, itau.situacao.codigo, itau.situacao.motivo]).toEqual(["ITAU", true, true, "PENDENTE", "Não configurado"]);
     for (const proibido of ["SEGREDO-DO-CLIENTE", "CHAVE-SECRETA", "tk-e1", "Inter da outra", (await integ("e1")).clientSecret]) expect(r.texto).not.toContain(proibido);
   });
 
@@ -146,10 +146,10 @@ describe.skipIf(!URL_PG)("Integrações bancárias — cartões e gaveta (Postgr
     expect(await prisma.integracaoInter.findMany({ orderBy: { empresaId: "asc" } })).toEqual(antes);
   });
 
-  describe("Itaú (integracoes_bancarias, sem emissão ainda)", () => {
+  describe("Itaú (integracoes_bancarias)", () => {
     const reg = (empresaId = "e1") => prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId, banco: "ITAU" } } });
 
-    it("salva cifrado por empresa; nada de segredo volta; completo fica Configurado (não Conectado)", async () => {
+    it("salva cifrado por empresa; nada de segredo volta; completo e desligado fica Pendente: Desligado", async () => {
       expect((await itau("GET")).json.situacaoBanco.motivo).toBe("Não configurado");
       const r = await itau("PUT", { ambiente: "SANDBOX", clientId: "cid-itau", clientSecret: "SEGREDO-ITAU", agencia: "1234", conta: "567890", carteira: "109", contaBancariaId: "kItau" });
       expect(r.status).toBe(200);
@@ -161,23 +161,24 @@ describe.skipIf(!URL_PG)("Integrações bancárias — cartões e gaveta (Postgr
       // O certificado de verdade é conferido no envio (o PUT recusa o ilegível); aqui entra direto, já cifrado
       await prisma.integracaoBancaria.update({ where: { id: salvo.id }, data: { certificado: criptografar("CERT"), chavePrivada: criptografar("CHAVE-ITAU") } });
       const g = await itau("GET");
-      expect([g.json.situacaoBanco.codigo, g.json.situacaoBanco.texto, g.json.temClientSecret, g.json.contaBancariaId]).toEqual(["AGUARDANDO", "Configurado", true, "kItau"]);
+      expect([g.json.situacaoBanco.codigo, g.json.situacaoBanco.texto, g.json.temClientSecret, g.json.contaBancariaId]).toEqual(["PENDENTE", "Pendente", true, "kItau"]);
+      expect(g.json.situacaoBanco.motivo).toBe("Desligado");
       expect(g.json.contas.map((c: any) => c.id)).toEqual(["kItau"]);
       for (const proibido of ["SEGREDO-ITAU", "CHAVE-ITAU", salvo.clientSecret]) expect(g.texto).not.toContain(proibido);
       const cartao = (await cartoes()).json.bancos[1];
-      expect([cartao.situacao.codigo, cartao.ambiente, cartao.conta]).toEqual(["AGUARDANDO", "SANDBOX", { id: "kItau", nome: "Itaú PJ" }]);
+      expect([cartao.situacao.codigo, cartao.ambiente, cartao.conta]).toEqual(["PENDENTE", "SANDBOX", { id: "kItau", nome: "Itaú PJ" }]);
       expect((await cartoes()).texto).not.toContain("SEGREDO-ITAU");
     });
 
-    it("não liga nem testa: nada sai pelo Itaú, a emissão continua no Inter", async () => {
-      expect((await itau("PUT", { ativo: true })).status).toBe(409);
-      expect((await reg()).ativo).toBe(false);
-      expect((await itau("POST")).json).toEqual({ ok: false, erro: "A emissão por este banco ainda não está liberada no Frivo: a configuração fica salva." });
-      // Sem adaptador do Itaú: a emissão só escolhe entre os adaptadores prontos (o Inter)
+    it("liga em modo teste sem falar com o banco (o aviso só é registrado em Produção); o adaptador do Itaú entra na interface única", async () => {
+      expect((await itau("PUT", { ativo: true })).json).toEqual({ ok: true });
+      expect((await reg()).ativo).toBe(true);
+      // O adaptador do Itaú entra na interface única; o boleto do Itaú vai ao Itaú, o sem banco ao Inter
       const { adaptador, adaptadores, adaptadorDoBoleto } = await import("@/lib/bancos");
-      expect(adaptadores().map((a) => a.id)).toEqual(["INTER"]);
-      expect(adaptador("ITAU")).toBeNull();
-      expect(adaptadorDoBoleto("ITAU").id).toBe("INTER");
+      expect(adaptadores().map((a) => a.id)).toEqual(["INTER", "ITAU"]);
+      expect(adaptador("ITAU")?.id).toBe("ITAU");
+      expect([adaptadorDoBoleto("ITAU").id, adaptadorDoBoleto(null).id]).toEqual(["ITAU", "INTER"]);
+      expect((await itau("PUT", { ativo: false })).json).toEqual({ ok: true });
     });
 
     it("a conta de recebimento: só conta ativa do Itaú da própria empresa; o beneficiário só com números; certificado ilegível recusado", async () => {

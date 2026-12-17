@@ -87,7 +87,8 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
     const t = item ? tipoSugerido({ tipo: item.tipo, codigoBanco: item.codigoBanco }) : null;
     setErro(""); setErros({});
     setTipo(t); setNome(texto(item?.nome)); setCodigoBanco(texto(item?.codigoBanco));
-    setAgencia(limparAgencia(texto(item?.agencia))); // conta antiga com "1234-5" ou letras: abre já limpa setConta(texto(item?.conta));
+    setAgencia(limparAgencia(texto(item?.agencia))); // conta antiga com "1234-5" ou letras: abre já limpa
+    setConta(texto(item?.conta));
     setModalidade(texto(item?.modalidade) || "PJ"); setPadrao(item?.padrao === true);
     setCartaoFinal(texto(item?.cartaoFinal)); setCartaoBandeira(texto(item?.cartaoBandeira)); setContaPagamentoId(texto(item?.contaPagamentoId));
     setDiaFechamento(texto(item?.diaFechamento)); setDiaVencimento(texto(item?.diaVencimento));

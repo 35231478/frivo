@@ -10,7 +10,7 @@
  *  - endereços (locais): quem não edita o cliente só vê a lista; no cliente novo, o principal vem do cadastro;
  *  - "exigir endereço" da empresa: o endereço principal atende (vira o local Principal ao salvar).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
@@ -322,6 +322,10 @@ describe("endereços (locais de atendimento)", () => {
   });
 
   it("\"exigir endereço\" da empresa: sem endereço principal nem local, não salva; com o principal, salva", async () => {
+    // Aberto fora da lista, a ficha do criado carrega de novo (abrirFichaCriada)
+    const foiPara: string[] = [];
+    const assign = vi.spyOn(window.location, "assign").mockImplementation((u: string | URL) => { foiPara.push(String(u)); });
+    onTestFinished(() => assign.mockRestore());
     rotas["GET /api/configuracoes"] = { corpo: { clienteExigirUnidade: true } };
     rotas["POST /api/clientes"] = { status: 201, corpo: { id: "novo" } };
     await montar({});
@@ -334,16 +338,20 @@ describe("endereços (locais de atendimento)", () => {
     await clicar($("[data-salvar-cliente]"));
     const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/clientes")!;
     expect(post.corpo).toMatchObject({ endereco: "Rua A", unidades: [] });
-    expect(nav.push).toEqual(["/clientes/novo?criado=1"]);
+    expect(foiPara).toEqual(["/clientes/novo?criado=1"]);
   });
 
   it("Salvar e continuar no cliente novo segue na edição dele", async () => {
+    // Aberto fora da lista, a ficha do criado carrega de novo (abrirFichaCriada)
+    const foiPara: string[] = [];
+    const assign = vi.spyOn(window.location, "assign").mockImplementation((u: string | URL) => { foiPara.push(String(u)); });
+    onTestFinished(() => assign.mockRestore());
     rotas["POST /api/clientes"] = { status: 201, corpo: { id: "novo" } };
     await montar({});
     await digitar($('input[name="cpfCnpj"]'), "11.222.333/0001-81");
     await digitar($('input[name="nome"]'), "Clínica Nova");
     await clicar($("[data-salvar-continuar]"));
-    expect(nav.push).toEqual(["/clientes/novo/editar?criado=1"]);
+    expect(foiPara).toEqual(["/clientes/novo/editar?criado=1"]);
   });
 });
 

@@ -21,14 +21,14 @@ const flush = async () => { for (let i = 0; i < 8; i++) await act(async () => { 
 const CARTOES = {
   bancos: [
     { id: "INTER", nome: "Banco Inter", compe: "077", disponivel: true, situacao: { codigo: "ERRO", texto: "Erro", tom: "atrasado", motivo: "Falha ao obter token (401)", alerta: null }, ambiente: "PRODUCAO", conta: { id: "k1", nome: "Inter PJ" }, ultimoAviso: "2026-12-08T13:42:00.000Z", webhookRegistradoEm: "2026-12-01T12:00:00.000Z", problemas: 3, emite: true },
-    { id: "ITAU", nome: "Itaú", compe: "341", disponivel: true, emite: false, situacao: { codigo: "AGUARDANDO", texto: "Configurado", tom: "previsto", motivo: "Emissão por este banco em breve", alerta: null }, ambiente: "SANDBOX", conta: { id: "k4", nome: "Itaú PJ" }, ultimoAviso: null, webhookRegistradoEm: null, problemas: 0 },
+    { id: "ITAU", nome: "Itaú", compe: "341", disponivel: true, emite: true, situacao: { codigo: "PENDENTE", texto: "Pendente", tom: "atencao", motivo: "Desligado", alerta: null }, ambiente: "SANDBOX", conta: { id: "k4", nome: "Itaú PJ" }, ultimoAviso: null, webhookRegistradoEm: null, problemas: 0 },
   ],
 };
 const ITAU = {
-  emite: false, ativo: false, ambiente: "SANDBOX", clientId: "cid-itau", agencia: "1234", conta: "567890", carteira: "109",
+  emite: true, ativo: false, ambiente: "SANDBOX", clientId: "cid-itau", agencia: "1234", conta: "567890", carteira: "109", nossoNumeroProximo: 12, avisoRegistradoEm: null,
   temClientSecret: true, temCertificado: true, temChavePrivada: true,
   certificadoValidoAte: "2027-06-01T00:00:00.000Z", certificadoTom: "ok", contaBancariaId: "k4",
-  situacaoBanco: { codigo: "AGUARDANDO", texto: "Configurado", tom: "previsto", motivo: "Emissão por este banco em breve", alerta: null },
+  situacaoBanco: { codigo: "PENDENTE", texto: "Pendente", tom: "atencao", motivo: "Desligado", alerta: null },
   contas: [{ id: "k4", nome: "Itaú PJ" }, { id: "k5", nome: "Itaú reserva" }],
 };
 const INTER = {
@@ -85,7 +85,7 @@ async function abrir(permissoes: Permissoes = permissoesTotais()) {
 const gravacoes = () => chamadas.filter((c) => c.metodo !== "GET");
 
 describe("Integrações bancárias — os cartões", () => {
-  it("um cartão por banco: situação com o motivo, ambiente, conta do Frivo e último aviso; Itaú em breve, sem ações", async () => {
+  it("um cartão por banco: situação com o motivo, ambiente, conta do Frivo e último aviso; Itaú desligado, com Testar", async () => {
     await abrir();
     expect(txt("[data-banco=INTER] [data-situacao]")).toBe("Erro");
     expect(txt("[data-banco=INTER] [data-motivo]")).toBe("Falha ao obter token (401)");
@@ -93,9 +93,10 @@ describe("Integrações bancárias — os cartões", () => {
     expect(txt("[data-banco=INTER] [data-conta]")).toBe("Inter PJ");
     expect(txt("[data-banco=INTER] [data-ultimo-aviso]")).toBe("hoje, 10:42");
     // Itaú: configurável, sem emissão ainda (sem Testar conexão)
-    expect(txt("[data-banco=ITAU] [data-situacao]")).toBe("Configurado");
-    expect(txt("[data-banco=ITAU] [data-motivo]")).toBe("Emissão por este banco em breve");
+    expect(txt("[data-banco=ITAU] [data-situacao]")).toBe("Pendente");
+    expect(txt("[data-banco=ITAU] [data-motivo]")).toBe("Desligado");
     expect(txt("[data-banco=ITAU] [data-conta]")).toBe("Itaú PJ");
+    // Desligado (Pendente): sem Testar no cartão, como o Inter; a gaveta tem
     expect($("[data-testar=ITAU]")).toBeNull();
     expect(txt("[data-configurar=ITAU]")).toBe("Configurar");
   });
@@ -177,8 +178,21 @@ describe("Integrações bancárias — a gaveta do Inter", () => {
   });
 });
 
+describe("Integrações bancárias — o Itaú ligado", () => {
+  it("o Testar conexão do cartão do Itaú vai à rota do Itaú (o do Inter, à do Inter)", async () => {
+    const itau = CARTOES.bancos[1] as any;
+    const antes = itau.situacao;
+    itau.situacao = { codigo: "CONECTADO", texto: "Conectado", tom: "ok", motivo: null, alerta: null };
+    try {
+      await abrir();
+      await clicar($("[data-testar=ITAU]"));
+      expect(gravacoes().at(-1)).toMatchObject({ url: "/api/integracoes/bancos/itau", metodo: "POST" });
+    } finally { itau.situacao = antes; }
+  });
+});
+
 describe("Integrações bancárias — a gaveta do Itaú", () => {
-  it("Configurar abre a gaveta do Itaú: segredo 'Salvo', beneficiário, conta só do Itaú; sem Ligar nem Testar", async () => {
+  it("Configurar abre a gaveta do Itaú: segredo 'Salvo', beneficiário, nosso número, conta só do Itaú; Testar e Ligar do Itaú", async () => {
     await abrir();
     await clicar($("[data-configurar=ITAU]"));
     expect($("[data-gaveta-itau]")).toBeTruthy();
@@ -188,7 +202,37 @@ describe("Integrações bancárias — a gaveta do Itaú", () => {
     expect([...$<HTMLSelectElement>("[data-gaveta-itau] [data-conta-frivo]")!.options].map((o) => o.textContent)).toEqual(["Nenhuma", "Itaú PJ", "Itaú reserva"]);
     expect(txt("[data-gaveta-itau] [data-situacao-certificado]")).toBe("Válido até 01/06/2027");
     expect($("[data-ligar-inter], [data-desligar-inter], [data-testar-inter]")).toBeNull();
-    expect(txt("[data-gaveta-itau] [data-motivo-situacao]")).toContain("Emissão por este banco em breve");
+    expect($("[data-ligar-itau]")).toBeTruthy();
+    expect($("[data-testar-itau]")).toBeTruthy();
+    expect($<HTMLInputElement>("[data-nosso-numero]")!.value).toBe("12");
+    expect(txt("[data-gaveta-itau] [data-aviso-sandbox]")).toBe("Modo teste");
+    expect([...$<HTMLSelectElement>("[data-gaveta-itau] [data-ambiente]")!.options].map((o) => o.textContent)).toEqual(["Teste (o banco confere e não registra)", "Produção"]);
+    // Desligado: o aviso de pagamento só aparece ligado em Produção
+    expect($("[data-aviso-itau]")).toBeNull();
+  });
+
+  it("o passo a passo do certificado: curto, com os comandos do guia do Itaú para copiar", async () => {
+    await abrir();
+    await clicar($("[data-configurar=ITAU]"));
+    expect($("[data-passos-certificado]")).toBeNull();
+    await clicar($("[data-gaveta-itau] [data-enviar-certificado]"));
+    expect($("[data-lista-passos]")).toBeNull();
+    await clicar($("[data-abrir-passos]"));
+    expect(document.querySelectorAll("[data-lista-passos] li")).toHaveLength(5);
+    const cmds = [...document.querySelectorAll("[data-comando] code")].map((c) => c.textContent);
+    expect(cmds[0]).toMatch(/^openssl req -new -subj "\/CN=SEU_CLIENT_ID\/OU=EMPRESA\/L=CIDADE\/ST=UF\/C=BR" .* -newkey rsa:2048 -keyout itau\.key$/);
+    expect(cmds[1]).toContain("https://sts.itau.com.br/seguranca/v1/certificado/solicitacao");
+    expect(cmds[1]).toContain("--data-binary @itau.csr");
+  });
+
+  it("Ligar e Testar conexão vão à rota do Itaú; o resultado do teste aparece na gaveta", async () => {
+    await abrir();
+    await clicar($("[data-configurar=ITAU]"));
+    await clicar($("[data-testar-itau]"));
+    expect(gravacoes().at(-1)).toMatchObject({ url: "/api/integracoes/bancos/itau", metodo: "POST" });
+    expect(txt("[data-resultado-teste]")).toBe("Conexão com o Itaú funcionando.");
+    await clicar($("[data-ligar-itau]"));
+    expect(gravacoes().at(-1)).toEqual({ url: "/api/integracoes/bancos/itau", metodo: "PUT", corpo: { ativo: true } });
   });
 
   it("Salvar só com mudança; beneficiário só com números; manda a conta escolhida e nenhum segredo não digitado", async () => {
@@ -202,6 +246,10 @@ describe("Integrações bancárias — a gaveta do Itaú", () => {
     await clicar($("[data-salvar-itau]"));
     expect(gravacoes()).toEqual([{ url: "/api/integracoes/bancos/itau", metodo: "PUT",
       corpo: { ambiente: "SANDBOX", clientId: "cid-itau", agencia: "1234", conta: "567890", carteira: "112", contaBancariaId: "k5" } }]);
+    // O nosso número só vai quando muda
+    await mudar("[data-nosso-numero]", "1500x");
+    await clicar($("[data-salvar-itau]"));
+    expect(gravacoes().at(-1)!.corpo).toMatchObject({ nossoNumeroProximo: 1500 });
   });
 
   it("quem só vê: a gaveta do Itaú abre travada, sem Salvar nem Trocar", async () => {

@@ -55,18 +55,52 @@ Estado da sessão BOLETOS (virada da Termofrio). O retrato do código e o plano 
   só "Salvar". Cartão do Itaú sem "Testar conexão".
 - O adaptador do Itaú não está em `ADAPTADORES`: nada sai pelo Itaú.
 
+### PR 4 — Adaptador do Itaú (documentação oficial em `itau/README.md`)
+
+- `lib/bancos/itau.ts` na interface única. É apoiado por:
+  - `itau-api.ts`: mTLS e o token de 5 min;
+  - `itau-regras.ts`: corpo, leitura, linha e código de barras, aviso e token;
+  - `itau-pdf.ts`: o PDF do boleto, montado aqui porque a API não devolve PDF.
+
+  O Itaú está registrado em `ADAPTADORES`, com `emite: true`.
+- O que o adaptador faz:
+  - emite com `etapa_processo_boleto`: "validacao" no modo Teste (nada é registrado), "efetivacao" em Produção;
+  - consulta em boletoscash v2;
+  - cancela com o PATCH `baixa`;
+  - muda o vencimento com o PATCH `data_vencimento`.
+
+  O `boleto_id` tem 23 números: beneficiário, carteira e nosso número.
+- O nosso número é sequencial por empresa e sobe no próprio `UPDATE`, sob trava. Está em
+  `integracoes_bancarias.nosso_numero_proximo` (SQL `prisma/sql/2027-06-09_itau_nosso_numero.sql`) e nunca volta.
+- O aviso de pagamento usa o OAuth2 do Itaú:
+  - `POST /api/webhooks/itau/token`: Basic com o id da integração e um segredo cifrado;
+  - `POST /api/webhooks/itau`: o aviso só dispara a conferência.
+
+  O aviso é registrado no Itaú ao ligar em Produção. Sem ele, a conferência diária baixa os pagos.
+- A gaveta do Itaú tem:
+  - o modo Teste ou Produção;
+  - Testar conexão e Ligar/Desligar;
+  - o próximo nosso número;
+  - a situação do aviso;
+  - "Como gerar o certificado": 5 passos, com os comandos do guia para copiar.
+- Com o Inter e o Itaú ligados, a emissão nova continua pelo Inter, o primeiro do registro.
+
 ## Falta
 
-### Adaptador do Itaú (espera a documentação oficial)
+### Itaú: conferir no primeiro uso real
 
-- O developer portal do Itaú (devportal.itau.com.br) bloqueia acesso fora do Brasil (CloudFront 403), então os
-  endpoints da Cobrança v2 / boleto com Pix não foram conferidos. O dono exporta a documentação oficial (PDF ou
-  páginas salvas) para `docs/boletos/itau/`; sem ela, não codificar o adaptador.
-- Com a documentação: `lib/bancos/itau.ts` no `AdaptadorBanco` (OAuth2 client_credentials com mTLS, emitir,
-  consultar, cancelar, PDF, vencimento, conferência), lendo de `integracoes_bancarias`; registrar em
-  `ADAPTADORES`; `emite: true` no registro; liberar "Testar conexão" e "Ligar" na gaveta (POST da rota já tem o
-  lugar); webhook do Itaú gravando `webhook_registrado_em`; `adaptadorDoBoleto` já usa `boleto_banco`.
-- Testes só com respostas simuladas; nunca a API real, nunca dinheiro de verdade. Regressão do Inter em cada PR.
+- **O formato das respostas.** A coleção não traz exemplos da resposta da emissão nem da consulta. O leitor aceita
+  os nomes da v2 e da listagem (ver `itau/README.md`). O primeiro boleto em Teste (Validação) e o primeiro em
+  Produção confirmam os nomes. Se divergirem, ajustar `codigosDaRespostaItau` e `situacaoDaRespostaItau`.
+- **Pix no boleto (bolecode).** É a "API PIX Bolecode", outro serviço do Itaú, que não veio na documentação. Sem ela,
+  o boleto do Itaú sai sem QR. A homologação do Itaú pede "1 boleto em PDF com QR code": pedir ao gerente a ativação
+  e a documentação do Bolecode. Sem o QR, a alternativa é homologar pelo Bankline (validar a linha digitável).
+- **Os códigos de `desconto` e `recebimento_divergente`.** Não estão explicados na coleção: a Validação aponta se o
+  banco discordar.
+- **A falha da conferência do Itaú** aparece no cartão pelo aviso e pelo teste de conexão. A rodada diária
+  (`conferirBoletosEmAberto`) ainda grava a falha só na linha do Inter, como sempre gravou.
+- **Escolha do banco de emissão.** Hoje vale o primeiro ligado na ordem do registro. Se a empresa quiser os dois
+  ligados e emitir pelo Itaú, falta a escolha na tela.
 
 ## Como testar aqui
 

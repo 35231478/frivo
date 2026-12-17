@@ -96,7 +96,7 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
           else { const i = brParaIso(t); if (i) aplicar(i); }
         }}
         className={cn(
-          "w-full bg-white border rounded-lg pl-3 pr-10 max-md:pr-12 py-2 max-md:py-2.5 text-sm text-ink focus:outline-none focus:ring-4 transition-all disabled:opacity-60",
+          "w-full bg-white border rounded-lg pl-3 pr-10 max-md:pr-12 py-2.5 text-sm text-ink focus:outline-none focus:ring-4 transition-all disabled:opacity-60",
           invalida ? "border-atrasado focus:border-atrasado focus:ring-atrasado/10" : "border-surface-campo focus:border-primary-500 focus:ring-primary-500/10",
         )}
       />

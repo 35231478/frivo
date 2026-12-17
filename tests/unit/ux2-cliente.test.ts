@@ -6,7 +6,7 @@
  *  - E5: a ficha do cliente tem "Nova OS" e "Novo orçamento" (RBAC ordens/orcamentos.criar,
  *    só cliente ativo), e salvar um cliente NOVO aterrissa na ficha dele (?criado=1 → toast).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
@@ -191,6 +191,9 @@ describe("E5: ficha do cliente com 'Nova OS'/'Novo orçamento' e pós-salvar na 
   });
 
   it("salvar um cliente NOVO aterrissa na ficha dele (?criado=1), onde está o “Novo ▾”", { timeout: 40000 }, async () => {
+    const foiPara: string[] = [];
+    const assign = vi.spyOn(window.location, "assign").mockImplementation((u: string | URL) => { foiPara.push(String(u)); });
+    onTestFinished(() => assign.mockRestore());
     rotas["POST /api/clientes"] = { id: "c-novo" };
     await montarCliente();
     // CNPJ fictício com o dígito verificador certo: o salvar confere o formato do que foi digitado (Erro no campo)
@@ -198,8 +201,10 @@ describe("E5: ficha do cliente com 'Nova OS'/'Novo orçamento' e pós-salvar na 
     await digitar($('input[name="nome"]'), "Clínica Vida Nova");
     await clicar($$("button").find((b) => b.textContent!.trim() === "Salvar"));
     expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/clientes")).toBe(true);
-    // Leva H: "Salvar" leva à ficha (consulta, com o "Novo ▾"); "Salvar e continuar" segue na edição
-    expect(nav.push).toEqual(["/clientes/c-novo?criado=1"]);
+    // Leva H: "Salvar" leva à ficha (consulta, com o "Novo ▾"); "Salvar e continuar" segue na edição.
+    // Aberto fora da lista, a ficha carrega de novo (o router.refresh cancelava a ida: abrirFichaCriada)
+    expect(foiPara).toEqual(["/clientes/c-novo?criado=1"]);
+    expect(nav.push).toEqual([]);
   });
 
   it("chegando com ?criado=1: toast de sucesso e a URL é limpa", { timeout: 40000 }, async () => {

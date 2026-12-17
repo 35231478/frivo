@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, FileUp, Pencil, Plus, ReceiptText, RotateCcw, Star, Trash2 } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { tipoNaLista } from "@/lib/financeiro/contas-financeiras";
@@ -12,6 +12,7 @@ import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { CampoBusca, ListaVazia } from "@/components/listagem/listagem-ui";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { AcoesLinha } from "@/components/ui/acoes-linha";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { PageHeader } from "@/components/ui/page-header";
@@ -20,6 +21,7 @@ import { toast } from "@/components/ui/avisos";
 import { excluirContaFinanceira, mudarAtivoConta } from "@/components/financeiro/excluir-conta-financeira";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
+import type { SituacaoBoletoConta } from "@/lib/financeiro/contas-bancarias-server";
 import { EditorContaFinanceira } from "@/components/cadastros/editores/editor-conta-financeira";
 
 /** Uma conta da lista (lib/financeiro/contas-financeiras-server › ContaFinanceiraTela) */
@@ -29,6 +31,8 @@ export type ContaDaLista = ItemCadastroTela & {
   contaPagamentoId: string | null;
   /** Parte 7: só quando a conta já teve extrato importado */
   conciliacao?: { pendencias: number } | null;
+  /** A integração de boleto ligada à conta (null = a conta não emite boleto) */
+  boleto?: SituacaoBoletoConta | null;
 };
 
 export interface ContasFinanceirasViewProps {
@@ -50,6 +54,21 @@ const ABAS: readonly { id: Aba; label: string }[] = [{ id: "ativas", label: "Ati
 export const ROTULO_SEM_CONTA = "Lançamentos sem conta";
 const DICA_SEM_CONTA = "Pagamentos e recebimentos registrados sem conta financeira. Entram no saldo de todas as contas.";
 
+/** Os cartões de saldo do alto: cada conta ativa no grupo do seu tipo (o total é o do servidor, com os sem conta) */
+export function saldosPorGrupo(contas: readonly Pick<ContaDaLista, "ativo" | "tipo" | "saldo">[]) {
+  const lista = contas.filter((c) => c.ativo);
+  const grupo = (f: (tipo: string) => boolean) => {
+    const g = lista.filter((c) => f(c.tipo ?? ""));
+    return { saldo: g.reduce((soma, c) => soma + c.saldo, 0), quantas: g.length };
+  };
+  return {
+    bancos: grupo((t) => t !== "CAIXINHA" && t !== "CARTAO_CREDITO"),
+    caixinha: grupo((t) => t === "CAIXINHA"),
+    cartoes: grupo((t) => t === "CARTAO_CREDITO"),
+  };
+}
+const contasTexto = (n: number) => (n === 0 ? "Nenhuma conta" : n === 1 ? "1 conta" : `${n} contas`);
+
 /** Sem diferença de acento nem de maiúscula (a busca pelo nome) */
 const simples = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -67,6 +86,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
   const [editando, setEditando] = useState<ContaDaLista | "nova" | null>(null);
 
   const ativas = contas.filter((c) => c.ativo);
+  const grupos = useMemo(() => saldosPorGrupo(contas), [contas]);
   const inativas = contas.filter((c) => !c.ativo);
   const nomeBanco = (c: ContaDaLista) => nomeCurtoBanco(c.codigoBanco, c.bancoNome);
   const linhas = useMemo(() => {
@@ -89,8 +109,43 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
     if (await mudarAtivoConta(c, ativo)) atualizar();
   }
 
+  async function tornarPadrao(c: ContaDaLista) {
+    const res = await fetch(`/api/cadastros/contas-bancarias/${encodeURIComponent(c.id)}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ padrao: true }),
+    }).catch(() => null);
+    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível mudar a conta padrão.", "erro"); return; }
+    toast(`${c.nome} é a conta padrão.`);
+    atualizar();
+  }
+
   const icone = "p-1.5 rounded text-ink-muted transition-colors";
-  const Acoes = ({ c }: { c: ContaDaLista }) => !podeEditar ? null : (
+  /** As ações com nome, no ⋮ da linha: ver o extrato, importar, tornar padrão e inativar */
+  const MaisAcoes = ({ c }: { c: ContaDaLista }) => {
+    const podePadrao = podeEditar && c.ativo && !c.padrao && (c.tipo === "CORRENTE" || !c.tipo);
+    const temAlgo = podeVerDetalhe || podePadrao || (podeEditar && c.ativo);
+    if (!temAlgo) return null;
+    return (
+      <MenuAcoes rotulo={`Mais ações de ${c.nome}`} dadosGatilho={{ "data-mais-acoes-conta": c.id }}>
+        {(fechar) => (
+          <>
+            {podeVerDetalhe && (
+              <ItemMenu id={`extrato-${c.id}`} icone={ReceiptText} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}`} dados={{ "data-ver-extrato": c.id }}>Ver extrato</ItemMenu>
+            )}
+            {podeVerDetalhe && c.ativo && (
+              <ItemMenu id={`importar-${c.id}`} icone={FileUp} href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}?aba=pendentes&importar=1`} dados={{ "data-importar-menu": c.id }}>Importar extrato</ItemMenu>
+            )}
+            {podePadrao && (
+              <ItemMenu id={`padrao-${c.id}`} icone={Star} onClick={() => { fechar(); void tornarPadrao(c); }} dados={{ "data-tornar-padrao": c.id }}>Tornar padrão</ItemMenu>
+            )}
+            {podeEditar && c.ativo && (
+              <ItemMenu id={`inativar-${c.id}`} icone={Archive} onClick={() => { fechar(); void mudarAtivo(c, false); }} dados={{ "data-inativar-conta": c.id }}>Inativar</ItemMenu>
+            )}
+          </>
+        )}
+      </MenuAcoes>
+    );
+  };
+  const Acoes = ({ c }: { c: ContaDaLista }) => !podeEditar ? <MaisAcoes c={c} /> : (
     <AcoesLinha rotulo={c.nome}>
       <button type="button" onClick={() => setEditando(c)} data-editar-conta={c.id}
         className={cn(icone, "hover:text-primary-600 hover:bg-primary-50")} title={`Editar ${c.nome}`} aria-label={`Editar ${c.nome}`}>
@@ -107,6 +162,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
           <RotateCcw className="w-4 h-4" aria-hidden />
         </button>
       )}
+      <MaisAcoes c={c} />
     </AcoesLinha>
   );
   const Nome = ({ c }: { c: ContaDaLista }) => (
@@ -126,6 +182,19 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
     const t = tipoNaLista(c.tipo);
     return <span className={t ? undefined : PLANILHA.apagado} data-tipo>{t || "—"}</span>;
   };
+  /** Situação: ativa ou inativa e, na conta que recebe boleto, a situação da integração do banco */
+  const Situacao = ({ c }: { c: ContaDaLista }) => (
+    <span className="inline-flex flex-wrap items-center gap-1" data-situacao-conta={c.ativo ? "ativa" : "inativa"}>
+      <StatusPill tom={c.ativo ? "ok" : "previsto"} tamanho="sm">{c.ativo ? "Ativa" : "Inativa"}</StatusPill>
+      {c.boleto && (
+        <span title={c.boleto.causa}>
+          <StatusPill tom={c.boleto.tom} tamanho="sm" data-boleto-conta={c.boleto.codigo}>
+            {c.boleto.codigo === "LIGADA" ? "Recebe boleto" : `Boleto: ${c.boleto.texto.toLowerCase()}`}
+          </StatusPill>
+        </span>
+      )}
+    </span>
+  );
   /** Conciliações: as pendências do extrato importado (vazio enquanto a conta nunca importou) */
   const Conciliacoes = ({ c }: { c: ContaDaLista }) => {
     if (!c.conciliacao) return <span className={PLANILHA.apagado}>—</span>;
@@ -158,6 +227,14 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
         )}
       />
 
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-cartoes-saldo>
+        <CartaoSaldo rotulo="Saldo de todas as contas" valor={total} detalhe={contasTexto(ativas.length)} destaque
+          dica={emBranco !== 0 ? `Inclui ${formatarMoeda(emBranco)} de lançamentos sem conta.` : undefined} dado="total" />
+        <CartaoSaldo rotulo="Em bancos" valor={grupos.bancos.saldo} detalhe={contasTexto(grupos.bancos.quantas)} dado="bancos" />
+        <CartaoSaldo rotulo="Em caixinha" valor={grupos.caixinha.saldo} detalhe={contasTexto(grupos.caixinha.quantas)} dado="caixinha" />
+        <CartaoSaldo rotulo="Cartões de crédito" valor={grupos.cartoes.saldo} detalhe={contasTexto(grupos.cartoes.quantas)} dado="cartoes" />
+      </div>
+
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
           <AbasSituacao abas={ABAS} valor={aba} onChange={setAba} rotulo="Situação das contas"
@@ -180,13 +257,14 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
               onOrdenar: (k) => setOrdem((o) => (o?.col === k ? (o.dir === "asc" ? { col: o.col, dir: "desc" } : null) : { col: k as "banco" | "nome", dir: "asc" })),
             }}
             colunas={[
-              { id: "banco", titulo: "Banco", largura: 220, ordenar: "banco", obrigatoria: true },
+              { id: "banco", titulo: "Banco", largura: 190, ordenar: "banco", obrigatoria: true },
               { id: "nome", titulo: "Nome da conta", ordenar: "nome", obrigatoria: true },
-              { id: "tipo", titulo: "Tipo de conta", largura: 160 },
-              { id: "conciliacoes", titulo: "Conciliações", largura: 150 },
-              { id: "extrato", titulo: "Extrato bancário", largura: 140 },
+              { id: "tipo", titulo: "Tipo de conta", largura: 130 },
+              { id: "situacao", titulo: "Situação", largura: 160 },
+              { id: "conciliacoes", titulo: "Conciliações", largura: 130 },
+              { id: "extrato", titulo: "Extrato bancário", largura: 120, oculta: true },
               { id: "saldo", titulo: "Saldo atual", alinhar: "direita", largura: 150, dica: "O saldo de hoje: o saldo inicial mais o que entrou, menos o que saiu." },
-              { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 96, alinhar: "direita", classe: "py-0.5" },
+              { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, grudada: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
             ]}
             cartoes={(
               <ul className="divide-y divide-surface-border" data-cartoes-contas>
@@ -224,6 +302,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
                 banco: <Banco c={c} />,
                 nome: <Nome c={c} />,
                 tipo: <Tipo c={c} />,
+                situacao: <Situacao c={c} />,
                 conciliacoes: <Conciliacoes c={c} />,
                 extrato: <Importar c={c} />,
                 saldo: <span className={cn(PLANILHA.numero, saldoCls(c.saldo))} data-saldo>{formatarMoeda(c.saldo)}</span>,
@@ -258,6 +337,19 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
         contas={contas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, ativo: c.ativo }))}
         hoje={hoje}
       />
+    </div>
+  );
+}
+
+/** Um cartão de saldo do alto da lista */
+function CartaoSaldo({ rotulo, valor, detalhe, dica, destaque, dado }: {
+  rotulo: string; valor: number; detalhe: string; dica?: string; destaque?: boolean; dado: string;
+}) {
+  return (
+    <div className={cn("bg-white rounded-card border p-4", destaque ? "border-primary-200" : "border-surface-border")} data-cartao-saldo={dado}>
+      <p className="flex items-center gap-1 text-xs font-medium text-ink-muted">{rotulo}{dica && <Dica texto={dica} rotulo={rotulo} />}</p>
+      <p className={cn("mt-1 text-xl font-semibold tabular-nums", valor < 0 ? "text-atrasado" : "text-ink")} data-valor>{formatarMoeda(valor)}</p>
+      <p className="mt-0.5 text-xs text-ink-subtle">{detalhe}</p>
     </div>
   );
 }

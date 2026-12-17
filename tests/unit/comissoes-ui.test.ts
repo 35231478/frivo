@@ -231,6 +231,31 @@ describe("Meu perfil — Minhas comissões", () => {
   });
 });
 
+describe("Meu perfil no painel — topo compacto (anotação do Edione, 16/12)", () => {
+  const initial = { nome: "Vitor Vendas", email: "v@ficticio.test", telefone: "", avatar: null, empresaNome: "Clima Fictícia", perfilNome: "Administrador", cargo: "Operador", ultimoAcesso: null };
+  it("o topo é o título e a linha da conta, sem repetir nome, e-mail e foto da lateral; a foto se troca em Dados pessoais", async () => {
+    respostas["GET /api/perfil/comissoes?so=ativo"] = { status: 200, corpo: { ativo: false } };
+    const { PerfilClient } = await import("@/components/perfil/perfil-client");
+    await montar(createElement(PerfilClient, { initial, cabecalhoCompacto: true }));
+    const topo = $("[data-topo-perfil='compacto']")!;
+    expect(texto(topo)).toBe("Meu perfilAdministrador · Clima Fictícia");
+    expect(topo.querySelector("img, [data-trocar-foto]")).toBeNull();
+    expect(texto(topo)).not.toContain("v@ficticio.test");
+    // O botão da foto continua funcionando: abre o mesmo seletor de arquivo
+    const arquivo = $("[data-arquivo-foto]") as HTMLInputElement;
+    const clique = vi.spyOn(arquivo, "click");
+    await clicar($("[data-alterar-foto]"));
+    expect(clique).toHaveBeenCalled();
+  });
+  it("sem a opção (app do técnico), o topo continua com a foto, o nome e o e-mail", async () => {
+    respostas["GET /api/perfil/comissoes?so=ativo"] = { status: 200, corpo: { ativo: false } };
+    const { PerfilClient } = await import("@/components/perfil/perfil-client");
+    await montar(createElement(PerfilClient, { initial }));
+    expect(texto($("[data-topo-perfil]"))).toContain("v@ficticio.test");
+    expect($("[data-trocar-foto]")).not.toBeNull();
+  });
+});
+
 describe("folha do mês com comissões", () => {
   const folha = (comissao = true) => ({
     linhas: [

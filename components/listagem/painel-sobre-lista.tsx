@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { escFechaPainelOs } from "@/lib/os/painel";
 import { CAMADA } from "@/lib/ui/camadas";
 import { confirmarFecharSemSalvar } from "@/components/ui/proteger-saida";
+import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { cn } from "@/lib/utils";
 
 /**
@@ -30,6 +31,19 @@ export function PaginaFixaNoLugarDaLista({ children }: { children: ReactNode }) 
     return () => { if (anterior) anterior.style.display = ""; };
   }, []);
   return <div data-pagina-fixa-lista>{children}</div>;
+}
+
+/**
+ * Depois de criar um cadastro (cliente, orçamento), abre a ficha dele carregando a página de novo. Pelo router
+ * (push/replace e logo depois refresh), a ida para a ficha (rota interceptada pela camada da lista) às vezes era
+ * cancelada: sempre que o "Novo" vinha de fora da lista (link direto, Painel, outra tela) e de vez em quando pela
+ * própria lista. O cadastro saía salvo, o formulário ficava na tela e um 2º clique duplicava. Carregada de novo, a
+ * ficha abre no painel por cima da lista, como aberta por um link.
+ */
+export function abrirFichaCriada(destino: string, { substituir = false }: { substituir?: boolean } = {}) {
+  marcarFormularioSalvo(); // o "Sair sem salvar?" não pergunta ao recarregar
+  if (substituir) window.location.replace(destino);
+  else window.location.assign(destino);
 }
 
 /** A rolagem e o endereço da lista no momento do clique que abriu o registro (o X volta para os dois) */

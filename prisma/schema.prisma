@@ -1124,8 +1124,11 @@ model IntegracaoBancaria {
   carteira            String?   @db.VarChar(10)
   /// A conta do Frivo em que o dinheiro do boleto entra
   contaBancariaId     String?   @unique @map("conta_bancaria_id")
+  /// Itaú: o segredo do aviso de pagamento (OAuth2 que o banco usa com a gente), cifrado
   webhookSecret       String?   @map("webhook_secret")
   webhookRegistradoEm DateTime? @map("webhook_registrado_em")
+  /// Carteira 109: o próximo nosso número da empresa (crescente, nunca repete; sobe sob trava na emissão)
+  nossoNumeroProximo  BigInt    @default(1) @map("nosso_numero_proximo")
   ultimoAvisoEm       DateTime? @map("ultimo_aviso_em")
   ultimoAvisoTexto    String?   @map("ultimo_aviso_texto")
   ultimoErro          String?   @map("ultimo_erro") @db.Text
