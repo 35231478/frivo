@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ChevronRight, PackageOpen } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { filtroOrdens } from "@/lib/escopo/proprios";
@@ -73,7 +73,6 @@ export default async function FilaSeparacaoPage() {
               { id: "previsao", titulo: "Previsão", largura: 110 },
               { id: "aseparar", titulo: "A separar", largura: 190 },
               { id: "falta", titulo: "Falta", minimo: 180, classe: "truncate" },
-              { id: "acoes", titulo: "Ações", fixa: true, largura: 110, semTitulo: true, alinhar: "direita" },
             ]}
             linhas={fila.map((o) => ({
               id: o.id,
@@ -82,7 +81,8 @@ export default async function FilaSeparacaoPage() {
               celulas: {
                 os: (
                   <span className="min-w-0">
-                    <Link href={`/estoque/separacao/${o.id}`} className="font-semibold text-ink hover:text-primary-600">{o.chamadoNumero ?? o.numero}</Link>
+                    {/* ES-12 (varredura 16/12): o nº da OS é o link; o "Separar" ao lado (mesma tela) saiu */}
+                    <Link href={`/estoque/separacao/${o.id}`} className="font-semibold text-primary-700 hover:underline" data-acao="separar">{o.chamadoNumero ?? o.numero}</Link>
                     <span className="block text-xs text-ink-subtle truncate">{o.descricao}</span>
                   </span>
                 ),
@@ -94,11 +94,6 @@ export default async function FilaSeparacaoPage() {
                 ),
                 aseparar: <StatusPill tom="atencao" tamanho="sm">{o.aSeparar} de {o.total}{o.parciais > 0 ? ` · ${o.parciais} em parte` : ""}</StatusPill>,
                 falta: <span className="text-xs text-ink-muted" data-faltam>{o.faltam.map((f) => `${f.descricao} ${formatarQtd(f.falta)} ${f.unidade}`).join(" · ")}{o.aSeparar > o.faltam.length ? " · …" : ""}</span>,
-                acoes: (
-                  <Link href={`/estoque/separacao/${o.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline" data-acao="separar">
-                    <PackageOpen className="w-3.5 h-3.5" /> Separar
-                  </Link>
-                ),
               },
             }))}
           />
