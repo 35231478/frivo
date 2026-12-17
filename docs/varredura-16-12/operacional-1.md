@@ -705,9 +705,9 @@ Conferi de novo cada anotação aberta do Edione (Hoje e Operacional 1) na maste
 | /ordens | Tela da OS (OS-4469) | Outra sessão, no projeto "OS igual ao Field", com passagem em `docs/os-field/passagem.md`. O que falta está lá, em "O que falta, na ordem". Não mexi. |
 | /ordens | Conferir materiais dentro da OS | Fica como está: o menu foi aprovado e o Edione confirmou em 17/12. |
 | /calendario | Foto do colaborador | Já feito no #906. |
-| /calendario | Não pode haver OS sem horário | Já feito no #608. |
+| /calendario | Não pode haver OS sem horário | O #608 exige a hora quando alguém agenda. Ainda nasciam OS sem hora pelos geradores: cronograma do PMOC, obra e plano de visitas. **Corrigido no #964**: elas nascem na hora padrão da agenda da empresa; ao remarcar, guardam a hora que tinham. As OS antigas não mudam e continuam em "A definir horário" até alguém marcar a hora. |
 | /calendario | Está perdendo muito espaço | **Corrigido no #954.** Em telas altas, a grade passa a ocupar a altura que sobra e cada dia mostra mais OS antes do "+N mais". Em 1920 × 1080, o mês mostra 5 OS por dia em vez de 3. A semana estica até o pé da tela, e as 9 OS do dia de teste aparecem todas. Em 1366 e no celular, nada muda. O cartão é o mesmo, como a decisão de 11/12 pede. |
-| /calendario | Conferir os filtros | Já feito: conferido no navegador em 16/12. "Cancelada" saiu do Status no #906 e o aviso de hidratação foi corrigido no #907. |
+| /calendario | Conferir os filtros | Conferido de novo no navegador em 17/12: Cliente, Tipo de OS, Número da OS, Localização, Técnico, Status e Prioridade gravam na URL, mudam o contador ("1 de 10", "2 de 10" etc.) e esmaecem as OS que não batem, sem erro na página. "Cancelada" saiu do Status no #906 e o aviso de hidratação foi corrigido no #907. |
 | /conversas | Arrastar para alargar a coluna, fonte menor | Já feito no #622. |
 | /conversas | Nome cortado mostra tudo ao passar o mouse | Já feito no #622. |
 | /equipamentos | Filtro de parados ou com atenção | Já feito no #612. |
@@ -718,7 +718,7 @@ Conferi de novo cada anotação aberta do Edione (Hoje e Operacional 1) na maste
 | /veiculos | Link para o responsável inserir as fotos pelo app | Já feito no #475. |
 | /veiculos | Seguro em Contas a pagar, com aviso do vencimento | Só desenho, sem construir (proposta acima). Já existe uma conta e um aviso por documento (#621). |
 
-**PRs desta rodada:** #954 (Agenda) e #959 (foto da equipe, com SQL). Nenhum deles mexe em `components/layout/header.tsx` ou em `components/layout/sidebar.tsx`.
+**PRs desta rodada:** #954 (espaço da Agenda), #959 (foto da equipe, com SQL) e #964 (nenhuma OS sem horário). Nenhum deles mexe em `components/layout/header.tsx` ou em `components/layout/sidebar.tsx`.
 
 ## O que falta
 
