@@ -1,0 +1,174 @@
+/**
+ * O adaptador do Itaú na interface única de banco (lib/bancos/tipos.ts), pela documentação oficial do Itaú
+ * (docs/boletos/itau/README.md):
+ *  - emitir: POST api.itau.com.br/cash_management/v2/boletos, nosso número sequencial da empresa (sob trava). Modo
+ *    teste (ambiente SANDBOX): etapa "validacao", o banco confere e não registra nada; Produção: "efetivacao";
+ *  - consultar: GET secure.api.cloud.itau.com.br/boletoscash/v2/boletos (view=specific);
+ *  - cancelar: PATCH .../boletos/{id}/baixa; vencimento: PATCH .../boletos/{id}/data_vencimento;
+ *  - PDF: montado aqui com os códigos registrados (a API não devolve PDF).
+ * O boleto fica em contas_receber.boleto_id como beneficiário + carteira + nosso número (23 números).
+ */
+import { prisma } from "@/lib/prisma";
+import { chaveHojeBR } from "@/lib/fuso";
+import { formatarData } from "@/lib/utils";
+import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
+import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
+import { descriptografar } from "@/lib/crypto";
+import type { AdaptadorBanco, BoletoEmitido } from "@/lib/bancos/tipos";
+import { carregarConfigItau, erroItau, proximoNossoNumeroItau, requisicaoItau, tokenItau } from "@/lib/bancos/itau-api";
+import {
+  HOSTS_ITAU, TEXTO_VALIDACAO_ITAU, codigosDaRespostaItau, conferenciaItau, corpoEmissaoItau, dataPagamentoItau, idBoletoItau,
+  nossoNumeroItau, partesDoIdBoletoItau, situacaoDaRespostaItau, valorRecebidoItau,
+} from "@/lib/bancos/itau-regras";
+import { gerarPdfBoletoItau } from "@/lib/bancos/itau-pdf";
+
+export const TEXTO_ITAU_DESLIGADO = "Integração com o Itaú não está configurada/ativa.";
+
+async function configLigada(empresaId: string) {
+  const { ativo, config } = await carregarConfigItau(empresaId);
+  if (!config) throw new Error("Integração com o Itaú incompleta: confira em Configurações › Integrações bancárias.");
+  return { ativo, config };
+}
+
+function partes(boletoId: string) {
+  const p = partesDoIdBoletoItau(boletoId);
+  if (!p) throw new Error("Este boleto não é do Itaú (identificador fora do formato).");
+  return p;
+}
+
+async function consultarItau(empresaId: string, boletoId: string): Promise<unknown> {
+  const { config } = await configLigada(empresaId);
+  const p = partes(boletoId);
+  const token = await tokenItau(config);
+  const q = new URLSearchParams({ id_beneficiario: p.idBeneficiario, codigo_carteira: p.carteira, nosso_numero: p.nossoNumero, view: "specific" });
+  const r = await requisicaoItau(config, HOSTS_ITAU.consulta, `/boletoscash/v2/boletos?${q}`, { token });
+  if (r.status !== 200) throw erroItau("a consulta do boleto", r);
+  return r.json;
+}
+
+async function instrucao(empresaId: string, boletoId: string, caminho: string, body: unknown, acao: string) {
+  const { config } = await configLigada(empresaId);
+  partes(boletoId);
+  const token = await tokenItau(config);
+  const r = await requisicaoItau(config, HOSTS_ITAU.emissao, `/cash_management/v2/boletos/${boletoId}/${caminho}`, { method: "PATCH", token, body });
+  if (r.status !== 200 && r.status !== 204) throw erroItau(acao, r);
+}
+
+export const adaptadorItau: AdaptadorBanco = {
+  id: "ITAU",
+  nome: "Itaú",
+  async ativo(empresaId) {
+    const { ativo, config } = await carregarConfigItau(empresaId);
+    return ativo && !!config;
+  },
+  async bloqueioDeEmissao(empresaId) {
+    const { ativo, config } = await carregarConfigItau(empresaId);
+    if (!ativo || !config) return TEXTO_ITAU_DESLIGADO;
+    const cert = situacaoDoCertificadoPem(config.certificado);
+    if (cert?.vencido) return `O certificado do Itaú venceu em ${formatarData(cert.validoAte)}: envie o novo em Configurações › Integrações bancárias.`;
+    return null;
+  },
+  async emitir(empresaId, d): Promise<BoletoEmitido> {
+    const faltas = faltasDoPagador({ ...d.pagador });
+    if (faltas.length) throw new Error(textoFaltasDoPagador(faltas));
+    const { ativo, config } = await configLigada(empresaId);
+    if (!ativo) throw new Error(TEXTO_ITAU_DESLIGADO);
+    const teste = config.ambiente !== "PRODUCAO";
+    // Produção: o número sobe sob trava antes de ir ao banco (nunca repete, mesmo se a emissão falhar). Teste: só lê
+    const nossoNumero = nossoNumeroItau(await proximoNossoNumeroItau(empresaId, !teste));
+    const token = await tokenItau(config);
+    const body = corpoEmissaoItau(d, { idBeneficiario: config.idBeneficiario, carteira: config.carteira, nossoNumero, etapa: teste ? "validacao" : "efetivacao", hoje: chaveHojeBR() });
+    const r = await requisicaoItau(config, HOSTS_ITAU.emissao, "/cash_management/v2/boletos", { method: "POST", token, body });
+    if (r.status !== 200 && r.status !== 201) {
+      // Sem dados do pagador no log: só a situação e os campos recusados
+      console.error("[itau] emitir boleto", r.status, JSON.stringify(r.json?.campos ?? r.json?.mensagem ?? null)?.slice(0, 1000));
+      throw erroItau("o boleto", r);
+    }
+    if (teste) throw new Error(TEXTO_VALIDACAO_ITAU);
+    const id = idBoletoItau(config.idBeneficiario, config.carteira, nossoNumero);
+    let codigos = codigosDaRespostaItau(r.json);
+    // A linha digitável não veio na emissão: uma consulta (o que ainda faltar, a conferência preenche depois)
+    if (!codigos.linhaDigitavel) {
+      try {
+        const c = codigosDaRespostaItau(await consultarItau(empresaId, id));
+        codigos = { ...c, ...Object.fromEntries(Object.entries(codigos).filter(([, v]) => v)) } as typeof codigos;
+      } catch { /* a conferência completa */ }
+    }
+    return { codigoSolicitacao: id, ...codigos, nossoNumero: codigos.nossoNumero ?? nossoNumero };
+  },
+  consultar: consultarItau,
+  ler(det: any) {
+    const situacaoBanco = situacaoDaRespostaItau(det);
+    return {
+      situacaoBanco,
+      conferencia: conferenciaItau(situacaoBanco),
+      codigos: codigosDaRespostaItau(det),
+      dataPagamento: (reserva) => dataPagamentoItau(det, reserva),
+      valorRecebido: valorRecebidoItau(det),
+    };
+  },
+  // Baixa imediata: o boleto deixa de valer no banco
+  cancelar: (empresaId, boletoId) => instrucao(empresaId, boletoId, "baixa", {}, "a baixa do boleto"),
+  alterarVencimento: (empresaId, boletoId, vencimento) => instrucao(empresaId, boletoId, "data_vencimento", { data_vencimento: vencimento }, "a mudança de vencimento"),
+  async pdf(empresaId, boletoId) {
+    const p = partes(boletoId);
+    const [conta, empresa, reg] = await Promise.all([
+      prisma.contaReceber.findFirst({
+        where: { empresaId, boletoId, boletoBanco: "ITAU" },
+        select: {
+          numero: true, clienteCnpj: true, boletoNossoNumero: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
+          boletoStatus: true, boletoVencimento: true, boletoEmitidoEm: true,
+          cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
+        },
+      }),
+      prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, cnpj: true, endereco: true, cidade: true, estado: true, cep: true } }),
+      prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId, banco: "ITAU" } }, select: { agencia: true, conta: true } }),
+    ]);
+    if (!conta || !empresa) throw new Error("Boleto não encontrado.");
+    const barras = conta.boletoCodigoBarras;
+    const valor = barras && /^\d{44}$/.test(barras) ? Number(barras.slice(9, 19)) / 100 : 0;
+    const cli = conta.cliente;
+    const juntar = (...v: (string | null | undefined)[]) => v.map((x) => (x ?? "").trim()).filter(Boolean).join(", ");
+    const bytes = await gerarPdfBoletoItau({
+      beneficiario: { nome: empresa.nome, documento: empresa.cnpj, endereco: juntar(empresa.endereco, empresa.cidade, empresa.estado, empresa.cep) },
+      agencia: (reg?.agencia ?? p.idBeneficiario.slice(0, 4)).padStart(4, "0"),
+      conta: reg?.conta ?? p.idBeneficiario.slice(6),
+      idBeneficiario: p.idBeneficiario,
+      carteira: p.carteira,
+      nossoNumero: conta.boletoNossoNumero ?? p.nossoNumero,
+      seuNumero: conta.numero,
+      pagador: {
+        nome: cli?.nomeFantasia ?? cli?.nome ?? "",
+        documento: conta.clienteCnpj ?? cli?.cpfCnpj ?? "",
+        endereco: juntar([cli?.endereco, cli?.numero].filter(Boolean).join(", "), cli?.bairro, cli?.cidade && cli?.estado ? `${cli.cidade}/${cli.estado}` : cli?.cidade, cli?.cep),
+      },
+      vencimento: (conta.boletoVencimento ?? new Date()).toISOString().slice(0, 10),
+      emissao: (conta.boletoEmitidoEm ? chaveHojeBR(0, conta.boletoEmitidoEm) : chaveHojeBR()),
+      valor,
+      linhaDigitavel: conta.boletoLinhaDigitavel,
+      codigoBarras: barras,
+      // O Pix só do boleto em aberto
+      pixCopiaECola: conta.boletoStatus === "EMITIDO" ? conta.boletoPixCopiaECola : null,
+      instrucoes: ["Não receber após o vencimento sem os encargos.", "Em caso de dúvida, fale com o beneficiário."],
+    });
+    return `data:application/pdf;base64,${Buffer.from(bytes).toString("base64")}`;
+  },
+  async contaDeRecebimento(empresaId) {
+    const reg = await prisma.integracaoBancaria.findUnique({ where: { empresaId_banco: { empresaId, banco: "ITAU" } }, select: { contaBancariaId: true } });
+    return reg?.contaBancariaId ?? null;
+  },
+  async empresasLigadas() {
+    const r = await prisma.integracaoBancaria.findMany({ where: { banco: "ITAU", ativo: true }, select: { empresaId: true }, orderBy: { empresaId: "asc" } });
+    return r.map((i) => i.empresaId);
+  },
+};
+
+/** O segredo do aviso de pagamento da integração (aberto); null = não registrado */
+export async function segredoDoAvisoItau(integracaoId: string): Promise<{ empresaId: string; segredo: string } | null> {
+  const reg = await prisma.integracaoBancaria.findFirst({ where: { id: integracaoId, banco: "ITAU" }, select: { empresaId: true, webhookSecret: true } });
+  if (!reg?.webhookSecret) return null;
+  try {
+    const segredo = descriptografar(reg.webhookSecret);
+    return segredo ? { empresaId: reg.empresaId, segredo } : null;
+  } catch { return null; }
+}

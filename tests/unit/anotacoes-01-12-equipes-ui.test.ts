@@ -131,6 +131,18 @@ describe("gaveta Equipes na tela de Colaboradores", () => {
     expect($<HTMLAnchorElement>('[data-ficha-equipe="eqA"]')!.getAttribute("href")).toBe("/equipes/eqA/editar");
   });
 
+  it("o resumo conta as equipes no singular e no plural (varredura 16/12: \"1 equipes\")", async () => {
+    const todas = DADOS.equipes;
+    DADOS.equipes = [todas[0]];
+    try {
+      nav.busca = "equipes=1";
+      await abrirColaboradores();
+      expect(txt($("[data-resumo-montador] span"))).toBe("1 equipe");
+      await clicar(botao("Nova equipe"));
+      expect(txt($("[data-resumo-montador] span"))).toBe("2 equipes");
+    } finally { DADOS.equipes = todas; }
+  });
+
   it("?equipes=1 abre direto; fechar tira o parâmetro do endereço", async () => {
     nav.busca = "equipes=1&q=ana";
     await abrirColaboradores();

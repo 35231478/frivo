@@ -31,7 +31,7 @@ import { UnidadesManager } from "@/components/forms/unidades-manager";
 import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
 import { AtendimentoField } from "@/components/clientes/atendimento-field";
 import { HistoricoCadastroCliente } from "@/components/clientes/historico-cadastro";
-import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { abrirFichaCriada, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { UnidadesLocal, type UnidadeLocal } from "@/components/forms/unidades-local";
 import { mesclarContato, type ContatoConsulta } from "@/lib/cadastros/autofill-cnpj";
 import { AnexosManager } from "@/components/forms/anexos-manager";
@@ -363,7 +363,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       // o fluxo do balcão continua dali ("Nova OS", contatos, endereços…)
       if (!isEditing && saved?.id) {
         // Salvar: a ficha (com o "Novo ▾"); Salvar e continuar: segue na edição
-        router.push(continuar ? `/clientes/${saved.id}/editar?criado=1` : `/clientes/${saved.id}?criado=1`); router.refresh();
+        abrirFichaCriada(continuar ? `/clientes/${saved.id}/editar?criado=1` : `/clientes/${saved.id}?criado=1`);
       } else if (continuar) {
         // Fica na mesma tela: o aviso de sair sem salvar não pergunta mais (até a próxima alteração)
         marcarFormularioSalvo();

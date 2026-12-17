@@ -45,6 +45,7 @@ import {
 } from "@/components/orcamento/campos-corporativos";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { rotuloRt } from "@/lib/rt/registro";
+import { abrirFichaCriada } from "@/components/listagem/painel-sobre-lista";
 
 interface ClienteOpt {
   id: string;
@@ -665,8 +666,8 @@ export function OrcamentoForm({
       const saved = await res.json();
       if (embutido) { embutido.onSalvo(saved); return; }
       // replace: o formulário sai do histórico, e o X/Esc do orçamento salvo não volta para ele (CO-01)
-      router.replace(`/orcamentos/${saved.id}`);
-      router.refresh();
+      if (mode === "novo") abrirFichaCriada(`/orcamentos/${saved.id}`, { substituir: true });
+      else { router.replace(`/orcamentos/${saved.id}`); router.refresh(); }
     } catch {
       erros.definirGeral("Erro de conexão.");
       erros.focar();
