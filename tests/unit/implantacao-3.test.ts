@@ -117,7 +117,7 @@ const ctxColab = (o: Partial<ContextoImportacao> = {}): ContextoImportacao => ({
 describe("colaboradores (motor)", () => {
   it("novo: CPF válido formatado, telefone, função (vazio = técnico de campo) e equipe pela função", () => {
     expect(validar("colaboradores", { nome: "rafael teixeira", cpf: CPF_A, telefone: "31988880101", cargo: "tecnico de refrigeracao", estado: "mg" }, ctxColab()))
-      .toMatchObject({ ok: true, chaves: [`cpf:${CPF_A}`], dados: { nome: "Rafael Teixeira", cpf: `${CPF_A.slice(0, 3)}.${CPF_A.slice(3, 6)}.${CPF_A.slice(6, 9)}-${CPF_A.slice(9)}`, tipo: "TECNICO_CAMPO", tipoEquipe: "CAMPO", cargoId: "cg-tec", estado: "MG" } });
+      .toMatchObject({ ok: true, chaves: [`cpf:${CPF_A}`], dados: { nome: "rafael teixeira", cpf: `${CPF_A.slice(0, 3)}.${CPF_A.slice(3, 6)}.${CPF_A.slice(6, 9)}-${CPF_A.slice(9)}`, tipo: "TECNICO_CAMPO", tipoEquipe: "CAMPO", cargoId: "cg-tec", estado: "MG" } });
     expect(validar("colaboradores", { nome: "Ju", cpf: CPF_A, telefone: "31988880101", funcao: "adm" }, ctxColab())).toMatchObject({ dados: { tipo: "ADMINISTRATIVO", tipoEquipe: "ADMINISTRATIVO" } });
     expect(validar("colaboradores", { nome: "Mo", cpf: CPF_A, telefone: "31988880101", funcao: "Motorista" }, ctxColab())).toMatchObject({ dados: { tipo: "MOTORISTA", tipoEquipe: "CAMPO" } });
     expect(validar("colaboradores", { nome: "Rt", cpf: CPF_A, telefone: "31988880101", funcao: "RT", equipe: "Campo", crea: "MG-123456/D" }, ctxColab())).toMatchObject({ dados: { tipo: "RESPONSAVEL_TECNICO", tipoEquipe: "CAMPO", crea: "MG-123456/D" } });

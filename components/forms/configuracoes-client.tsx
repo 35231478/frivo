@@ -40,8 +40,6 @@ const ESTADOS_BR = [
 /** A19: o que a chave do andamento ao vivo faz (no ⓘ) */
 const DICA_ANDAMENTO_AO_VIVO = "Ligado: a OS com atividade correndo mostra \"Em andamento\" com o ponto verde e o tempo desde o início (\"há 1h12\"), como no app, na lista de OS, na OS, no painel e no mapa. Pausada continua com o motivo. Desligado: o selo de sempre, sem o tempo.";
 
-const DICA_CORRIGIR_DIGITACAO = "Ligado: ao sair do campo, nome, cidade e endereço digitados todo em maiúsculas ou todo em minúsculas viram escrita padrão (\"JOSÉ DA SILVA\" vira \"José da Silva\"). Siglas e termos técnicos ficam como estão (VRF, BTU, TR, CNPJ, R-410A), e texto que já mistura maiúsculas e minúsculas fica como foi digitado. E-mail, código, senha, observações e descrições nunca são mexidos, nem cadastros já gravados. Desligado: o texto fica como foi digitado.";
-
 type BoolKey = {
   [K in keyof Configuracao]: Configuracao[K] extends boolean ? K : never;
 }[keyof Configuracao];
@@ -389,7 +387,6 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         <ToggleGroup title="Regras de cadastro">
           <ToggleSwitch label="Exigir pelo menos um endereço no cadastro de cliente" dica="O cadastro não é salvo sem ao menos um endereço." checked={cfg.clienteExigirUnidade} onChange={() => toggleCfg("clienteExigirUnidade")} />
           <ToggleSwitch label="Exigir CPF/CNPJ no cadastro de cliente" checked={cfg.clienteExigirDocumento} onChange={() => toggleCfg("clienteExigirDocumento")} />
-          <ToggleSwitch label="Corrigir maiúsculas e minúsculas ao digitar" dica={DICA_CORRIGIR_DIGITACAO} checked={cfg.corrigirDigitacao} onChange={() => toggleCfg("corrigirDigitacao")} />
         </ToggleGroup>
 
         <ToggleGroup title="Ordens de serviço">

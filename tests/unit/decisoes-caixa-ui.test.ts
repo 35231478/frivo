@@ -81,7 +81,7 @@ describe("D13: fechar outro mês", () => {
     expect(chamadas).toEqual([]);
   });
 
-  it("começa no mês anterior; mês passado fecha com a pergunta de sempre e avisa por toast", async () => {
+  it("começa no mês anterior; mês passado fecha direto do modal (ele já é a confirmação) e avisa por toast", async () => {
     await abrir();
     expect(chamadas[0]).toMatchObject({ url: "/api/folha/meses-fechados", metodo: "GET" });
     expect(($("[data-campo-mes]") as HTMLSelectElement).value).toBe("11");
@@ -92,7 +92,8 @@ describe("D13: fechar outro mês", () => {
     expect(botao.disabled).toBe(false);
     expect(txt(botao)).toBe("Fechar mês");
     await clicar(botao);
-    expect((avisos.confirmar.mock.calls[0][0] as { mensagem: string }).mensagem).toBe("Fechar junho de 2025? Grava a foto do custo (o histórico não muda) e trava os lançamentos do mês.");
+    // Varredura 16/12: sem a segunda pergunta por cima do modal
+    expect(avisos.confirmar).not.toHaveBeenCalled();
     expect(chamadas.at(-1)).toMatchObject({ url: "/api/folha/fechar-mes", metodo: "POST", corpo: { competencia: "2025-06" } });
     expect(avisos.lista).toEqual(["junho de 2025 fechado: 3 colaboradores na foto do mês."]);
     expect(nav.refresh).toHaveBeenCalled();
@@ -118,13 +119,13 @@ describe("D13: fechar outro mês", () => {
     expect(($("[data-confirmar-outro-mes]") as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("mês já fechado: avisa e a pergunta diz que a foto anterior é substituída", async () => {
+  it("mês já fechado: o modal avisa que a foto anterior é substituída e refaz sem segunda pergunta", async () => {
     fechados = ["2026-11", "2026-03"];
     await abrir();
     expect(txt($("[data-ja-fechado]"))).toBe("Este mês já foi fechado. Fechar de novo substitui a foto anterior.");
     expect(txt($("[data-confirmar-outro-mes]"))).toBe("Refazer fechamento");
     await clicar($("[data-confirmar-outro-mes]"));
-    expect((avisos.confirmar.mock.calls[0][0] as { mensagem: string }).mensagem).toContain("novembro de 2026 já foi fechado. Refazer a foto com os dados de agora? A anterior é substituída.");
+    expect(avisos.confirmar).not.toHaveBeenCalled();
     expect(chamadas.at(-1)).toMatchObject({ metodo: "POST", corpo: { competencia: "2026-11" } });
   });
 

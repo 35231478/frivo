@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { comCorrecaoDaEmpresa } from "@/lib/texto/correcao-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { contatoRepetido, mensagemContatoRepetido } from "@/lib/clientes/contato-repetido";
 import { auth } from "@/lib/auth";
@@ -38,7 +37,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
 
   const body = await req.json();
-  const parsed = await comCorrecaoDaEmpresa(empresaId, () => contatoClienteSchema.safeParse(body));
+  const parsed = contatoClienteSchema.safeParse(body);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }

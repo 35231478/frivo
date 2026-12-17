@@ -292,7 +292,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     expect(r.json.observacoes).toEqual(["1 contato deixou de ser o principal: a planilha marcou outro."]);
     expect(await prisma.contatoCliente.findUnique({ where: { id: "k-ok" } })).toMatchObject({ nome: "Ana S. (financeiro)", whatsapp: "(31) 99999-0000", principal: false, tipo: "FINANCEIRO" });
     const paula = await prisma.contatoCliente.findFirst({ where: { clienteId: "c-ok", email: "paula@redeboa.com.br" } });
-    expect(paula).toMatchObject({ nome: "Paula Andrade", cargo: "Gerente", tipo: "OPERACIONAL", principal: true, senha: null, acessoConcedidoEm: null, permissoes: null });
+    expect(paula).toMatchObject({ nome: "Paula Andrade", cargo: "gerente", tipo: "OPERACIONAL", principal: true, senha: null, acessoConcedidoEm: null, permissoes: null });
     expect(await prisma.contatoCliente.findFirst({ where: { clienteId: "c-velho" } })).toMatchObject({ nome: "Rogério", tipo: "DIRETORIA", principal: false });
     // a outra empresa: intacta
     expect(await prisma.contatoCliente.findUnique({ where: { id: "k-B" } })).toMatchObject({ nome: "Bruno", principal: true });
@@ -330,7 +330,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     await prisma.contatoCliente.create({ data: { id: "k-velho", empresaId: "e1", clienteId: "c-ok", nome: "Carla Dias", email: "Carla@RedeBoa.com.br" } });
     const r = await confirmar("contatos", csv([["cnpj_cpf", "nome", "email", "cargo"], [CNPJ_OK, "Carla D.", "carla@redeboa.com.br", "compras"]]));
     expect(r.json).toMatchObject({ criados: 0, atualizados: 1, comErro: 0 });
-    expect(await prisma.contatoCliente.findUnique({ where: { id: "k-velho" } })).toMatchObject({ cargo: "Compras", nome: "Carla D." });
+    expect(await prisma.contatoCliente.findUnique({ where: { id: "k-velho" } })).toMatchObject({ cargo: "compras", nome: "Carla D." });
   });
 
   it("a gravação confere o cliente de novo na empresa (se ele sumiu ou é de outra empresa, a linha vira erro)", async () => {

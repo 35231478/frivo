@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * O Input compartilhado padroniza a digitação ao sair do campo (onBlur), conforme a prop `caixa`.
+ * O Input compartilhado limpa a digitação ao sair do campo (onBlur), conforme a prop `caixa`: apara espaços e
+ * deixa o e-mail em minúsculas; maiúsculas e minúsculas do nome ficam como foram digitadas (anotação 07/12).
  * A MESMA função do servidor roda aqui; sem `caixa`, nada muda.
  */
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,10 +29,10 @@ function digitarEBlur(el: HTMLInputElement, v: string) {
 }
 
 describe("Input onBlur (prop caixa)", () => {
-  it('caixa="nome": ajeita para Nome Próprio ao sair', () => {
+  it('caixa="nome": só apara espaços ao sair, sem mudar maiúsculas e minúsculas', () => {
     const el = montar({ caixa: "nome", defaultValue: "" });
-    digitarEBlur(el, "joão DA silva LTDA");
-    expect(el.value).toBe("João da Silva Ltda");
+    digitarEBlur(el, "  joão  DA silva LTDA ");
+    expect(el.value).toBe("joão DA silva LTDA");
   });
 
   it('caixa="email": minúsculo ao sair', () => {
@@ -46,7 +47,7 @@ describe("Input onBlur (prop caixa)", () => {
     expect(el.value).toBe("joão DA silva");
   });
 
-  it("controlado (estado segue o onChange): o valor final fica padronizado", () => {
+  it("controlado (estado segue o onChange): o valor final fica aparado, como foi digitado", () => {
     // componente controlado de verdade: o estado acompanha o onChange, como nos formulários reais
     function Controlado() {
       const [v, setV] = useState("");
@@ -56,7 +57,7 @@ describe("Input onBlur (prop caixa)", () => {
     root = createRoot(caixa);
     act(() => root.render(createElement(Controlado)));
     const el = caixa.querySelector("input") as HTMLInputElement;
-    digitarEBlur(el, "maria DAS dores");
-    expect(el.value).toBe("Maria das Dores");
+    digitarEBlur(el, "maria DAS dores ");
+    expect(el.value).toBe("maria DAS dores");
   });
 });
