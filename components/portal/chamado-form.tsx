@@ -171,7 +171,9 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
         <legend className="text-sm font-medium text-ink mb-1">Urgência</legend>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Urgência">
           {URGENCIAS.map((u) => (
-            <label key={u} data-urgencia-opcao={u}
+            // PC2-02: o (i) fica no meio do cartão e não passa o clique ao rótulo; na captura, qualquer ponto do cartão
+            // escolhe a opção (o (i) segue abrindo a definição)
+            <label key={u} data-urgencia-opcao={u} onClickCapture={() => { if (urgencia !== u) escolherUrgencia(u); }}
               className={cn("flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer transition-colors min-h-[44px]",
                 urgencia === u ? (u === "NORMAL" ? "border-acento bg-acento-claro" : u === "URGENTE" ? "border-atencao bg-atencao-claro" : "border-atrasado bg-atrasado-claro") : "border-surface-border hover:bg-surface-page")}>
               <input type="radio" name="urgencia" value={u} checked={urgencia === u} onChange={() => escolherUrgencia(u)} className="mt-0.5 accent-acento" />
