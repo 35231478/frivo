@@ -1791,6 +1791,10 @@ model Cliente {
   retornosProgramados RetornoProgramado[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
 
+  /// Acessos por local (#607, item f): o Usuário de local aprova o orçamento do local dele pelo portal. Desligado =
+  /// só o Administrador (e quem não tem papel) aprova; o link público do orçamento continua valendo para quem o tem.
+  portalLocalAprovaOrcamento Boolean @default(false) @map("portal_local_aprova_orcamento")
+
   @@unique([cpfCnpj, empresaId])
   @@index([empresaId, ativo])
   @@index([empresaId, nome])
@@ -4665,6 +4669,9 @@ model Orcamento {
   /// Aceite digital: IP e navegador de quem aprovou no link público
   aprovadoIp           String?   @map("aprovado_ip")
   aprovadoUserAgent    String?   @map("aprovado_user_agent")
+  /// Acessos por local (#607, item f): o contato do portal que estava logado quando o orçamento foi aprovado
+  /// (contatos_cliente.id; sem vínculo, para o contato apagado não levar o histórico). Vazio = aprovado sem login.
+  aprovadoPorContatoId String?   @map("aprovado_por_contato_id")
   /// Recusa pelo cliente no link público (status REPROVADO = "Recusado")
   recusadoEm           DateTime? @map("recusado_em")
   recusadoPor          String?   @map("recusado_por")
