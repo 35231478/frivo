@@ -22,6 +22,7 @@ import { anoBR, mesBR } from "@/lib/fuso";
 import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
 import { cnpjValido, formatarDocumento } from "@/lib/documento";
+import { registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 
 const valorOpcional = z.preprocess(
   (v) =>
@@ -442,6 +443,9 @@ export const tecnicoSchema = z.object({
   crea: z.string().optional(),
   /** Responsável técnico: o título ou a formação que sai com o nome (lib/rt/registro) */
   formacao: z.string().trim().max(80, "A formação pode ter até 80 caracteres").optional(),
+  /** Responsável técnico: o RNP (10 dígitos) e a UF do registro; vazio grava nada */
+  rnp: rnpSchema.transform((v) => v || undefined),
+  registroUf: registroUfSchema.transform((v) => v || undefined),
   dataAdmissao: z.string().optional().nullable(),
   // Salário/base NÃO entra aqui: só pela seção "Dados financeiros / Folha" (permissão financeiro.folha)
   jornadaEntrada: z.string().optional(),

@@ -10,8 +10,8 @@ import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { PAPEL_LOGIN_DO_APP, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo, gravarFuncao } from "@/lib/colaborador/funcao";
-import { MSG_RT_PRINCIPAL_SAIR } from "@/lib/rt/registro";
-import { caixaNome } from "@/lib/texto/zod";
+import { MSG_RT_PRINCIPAL_SAIR, registroUfSchema, rnpSchema } from "@/lib/rt/registro";
+import { caixaEmail, caixaNome } from "@/lib/texto/zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { impactoColaborador, lerMotivo } from "@/lib/inativacao-server";
@@ -207,13 +207,17 @@ const edicaoRapidaSchema = z.object({
   telefone: z.string().trim().min(8, "Telefone inválido").optional(),
   crea: z.string().trim().max(60).optional(),
   formacao: z.string().trim().max(80, "A formação pode ter até 80 caracteres").optional(),
+  // Responsáveis técnicos (anotação do Edione, 16/12): e-mail, RNP e UF do registro; vazio apaga
+  email: z.string().trim().email("E-mail inválido").or(z.literal("")).transform(caixaEmail).optional(),
+  rnp: rnpSchema,
+  registroUf: registroUfSchema,
   rt: z.boolean().optional(),
 }).strict().refine((d) => Object.keys(d).length > 0, "Nada para alterar");
 
 /**
  * Exige "gerenciar". Dois usos:
  * - { ativo: true } reativa o colaborador (ativo=true + status ATIVO);
- * - { nome?, telefone?, crea?, formacao?, rt? } corrige esses campos sem passar pela ficha inteira.
+ * - { nome?, telefone?, crea?, formacao?, email?, rnp?, registroUf?, rt? } corrige esses campos sem passar pela ficha inteira.
  */
 export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("equipes", "gerenciar");
@@ -228,9 +232,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       const campo = parsed.error.issues.find((i) => i.code !== "unrecognized_keys" && i.path.length > 0);
       return NextResponse.json({ erro: campo?.message ?? "Ação inválida" }, { status: 400 });
     }
-    const atual = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true, tipo: true, tipoEquipe: true, crea: true } });
+    const atual = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true, tipo: true, tipoEquipe: true, crea: true, email: true } });
     if (!atual) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-    const { crea, formacao, rt, ...resto } = parsed.data;
+    const { crea, formacao, email, rnp, registroUf, rt, ...resto } = parsed.data;
     const seraRt = rt ?? atual.tipo === "RESPONSAVEL_TECNICO";
     // Responsável técnico não fica sem o registro (é o que sai impresso no orçamento, no PMOC e na ART)
     // (o RT antigo sem registro continua podendo corrigir o nome sem mexer nele)
@@ -242,12 +246,25 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       if (empresa?.responsavelTecnicoId === id) return NextResponse.json({ erro: MSG_RT_PRINCIPAL_SAIR }, { status: 409 });
     }
     const funcao = rt === undefined ? {} : gravarFuncao({ campo: atual.tipoEquipe === "CAMPO", rt }, atual.tipo);
+    // O e-mail segue a MESMA regra da ficha: o login do app acompanha, e-mail de outro login é recusado, e quem tem
+    // login do app não fica sem e-mail (lib/colaborador/login-vinculado). Confere antes de gravar.
+    const trocaEmail = email !== undefined && (email || "") !== (atual.email ?? "")
+      ? await trocaDeEmailDoColaborador(prisma, { empresaId, tecnicoId: id, emailAntigo: atual.email, emailNovo: email || "" })
+      : null;
+    const loginEmail = email && trocaEmail ? trocaEmail.login : null;
+    if (loginEmail && await emailDeLoginEmUso(email!, loginEmail.id)) return erroNoCampo("email", MSG_EMAIL_LOGIN_EM_USO, 409);
+    if (trocaEmail && !email && trocaEmail.login) return erroNoCampo("email", MSG_EMAIL_COM_LOGIN);
     const t = await prisma.tecnico.update({
       where: { id },
-      data: { ...resto, ...funcao, ...(crea !== undefined && { crea: crea || null }), ...(formacao !== undefined && { formacao: formacao || null }) },
-      select: { id: true, nome: true, telefone: true, crea: true, formacao: true, tipo: true, ativo: true },
+      data: {
+        ...resto, ...funcao, ...(crea !== undefined && { crea: crea || null }), ...(formacao !== undefined && { formacao: formacao || null }),
+        ...(email !== undefined && { email: email || null }), ...(rnp !== undefined && { rnp: rnp || null }),
+        ...(registroUf !== undefined && { registroUf: registroUf || null }),
+      },
+      select: { id: true, nome: true, telefone: true, crea: true, formacao: true, email: true, rnp: true, registroUf: true, tipo: true, ativo: true },
     });
-    return NextResponse.json(t);
+    if (loginEmail) await prisma.usuario.update({ where: { id: loginEmail.id, role: PAPEL_LOGIN_DO_APP }, data: { email: email! } });
+    return NextResponse.json(trocaEmail?.avisos.length ? { ...t, avisos: trocaEmail.avisos } : t);
   }
 
   const r = await reativarColaborador(id, { empresaId, usuarioId: guard.session.user!.id, usuarioNome: guard.session.user!.name ?? "usuário" });

@@ -6,6 +6,9 @@
  * com o número ("5012345-D/SP"), continua valendo como CREA: nada gravado precisa mudar.
  */
 
+import { z } from "zod";
+import { UFS } from "@/lib/admissao/admissao";
+
 /** Remover da lista o principal: o servidor recusa (a empresa não fica sem o responsável dos documentos novos) */
 export const MSG_RT_PRINCIPAL_SAIR = "Este é o responsável técnico principal. Marque outro como principal antes de removê-lo da lista.";
 
@@ -46,6 +49,27 @@ export function registroRt(crea: string | null | undefined): string | null {
 /** Um responsável técnico da lista da empresa (Configurações › Dados da empresa e os seletores dos documentos) */
 export interface ResponsavelTecnicoItem {
   id: string; nome: string; crea: string | null; formacao: string | null; ativo: boolean; principal: boolean;
+  /** Só a lista de Configurações traz estes (os seletores dos documentos não precisam) */
+  email?: string | null; rnp?: string | null; registroUf?: string | null;
+}
+
+/** RNP: o Registro Nacional Profissional do Confea tem 10 dígitos; guarda só os dígitos */
+export const RNP_DIGITOS = 10;
+export const limparRnp = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "").slice(0, RNP_DIGITOS);
+
+/** O que a rota aceita (vazio = apagar): o RNP com 10 dígitos e a UF entre as 27 */
+export const MSG_RNP = `O RNP tem ${RNP_DIGITOS} dígitos.`;
+export const MSG_UF_REGISTRO = "Escolha a UF do registro.";
+export const rnpSchema = z.string().trim().transform((v) => v.replace(/\D/g, ""))
+  .refine((v) => v === "" || v.length === RNP_DIGITOS, MSG_RNP).optional();
+export const registroUfSchema = z.string().trim().transform((v) => v.toUpperCase())
+  .refine((v) => v === "" || (UFS as readonly string[]).includes(v), MSG_UF_REGISTRO).optional();
+
+/** A linha de baixo da lista: "CREA SP-506 · UF SP · RNP 2612345678 · paula@exemplo.com" (o que não tem, não aparece) */
+export function detalhesRt(t: { crea?: string | null; registroUf?: string | null; rnp?: string | null; email?: string | null }): string | null {
+  const partes = [registroRt(t.crea), limpo(t.registroUf) && `UF ${limpo(t.registroUf)}`, limpo(t.rnp) && `RNP ${limpo(t.rnp)}`, limpo(t.email)]
+    .filter((x): x is string => !!x);
+  return partes.length ? partes.join(" · ") : null;
 }
 
 export interface RtRotulo { nome: string; crea?: string | null; formacao?: string | null; ativo?: boolean }

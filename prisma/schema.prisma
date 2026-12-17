@@ -1492,6 +1492,10 @@ model Tecnico {
   crea           String?
   /// Responsáveis técnicos: o título ou a formação que sai com o nome ("Engenheiro mecânico", "Técnico em refrigeração")
   formacao       String?
+  /// Responsáveis técnicos: o Registro Nacional Profissional (RNP do sistema Confea/Crea), só os dígitos
+  rnp            String?
+  /// Responsáveis técnicos: a UF do conselho em que o registro foi feito ("SP"); vazio = não informada
+  registroUf     String?     @map("registro_uf")
   avatar         String?     @db.Text
   especialidades String[]
 
