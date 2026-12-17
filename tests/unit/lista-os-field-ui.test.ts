@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * A lista de OS igual ao Field (fl-01 a fl-04): no alto, Colunas, Filtrar, Atualizar, Exportar e Nova OS; a gaveta
- * Filtros (Todos/Favoritos, aviso, "Pesquisar filtros…", um cartão por filtro com estrela e seta); as colunas
+ * Filtros (Todos/Favoritos, "Pesquisar filtros…", um cartão por filtro com estrela e seta); as colunas
  * Localização, Endereço, Descrição e Marcadores; o lápis Editar em cada linha. Cada botão com ação de verdade.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -158,10 +158,10 @@ describe("lista de OS igual ao Field", () => {
     expect(editar.getAttribute("aria-label")).toBe("Editar a OS-1");
   });
 
-  it("gaveta Filtros: aviso, Pesquisar filtros, os filtros do Field primeiro, cada um vale na hora e sai pelo X", async () => {
+  it("gaveta Filtros: sem aviso fixo (17/12, OP M8: a explicação fica no ⓘ do título), Pesquisar filtros, os filtros do Field primeiro, cada um vale na hora e sai pelo X", async () => {
     await montar();
     await clicar($("[data-abrir-filtros]"));
-    expect(txt($("[data-aviso-filtros]"))).toContain("As canceladas ficam fora");
+    expect($("[data-aviso-filtros]")).toBeNull();
     const ordem = $$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"));
     expect(ordem.slice(0, 9)).toEqual(["numero", "descricao", "tipoOsId", "marcadorId", "abertura", "uf", "clienteId", "localizacao", "cep"]);
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "estado");
