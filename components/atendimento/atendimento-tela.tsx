@@ -21,6 +21,7 @@ import type { Contagens, DetalheConversa, ItemLista, MensagemTela } from "@/lib/
 import { PainelDoCliente } from "./painel-cliente";
 import { PainelOsDaConversa } from "./painel-os";
 import { EnviarModeloModal } from "./enviar-modelo";
+import { DivisoriaLista, useLarguraLista } from "@/components/chat/largura-lista";
 
 const LISTA_MS = 15_000;
 const CONVERSA_MS = 5_000;
@@ -44,6 +45,8 @@ const visivel = () => typeof document === "undefined" || document.visibilityStat
  * Atualiza sozinha enquanto a aba está visível. A conversa aberta fica no endereço (?c=), para a caixa e o push.
  */
 export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: { conversaInicial: string | null; filtroInicial?: Filtro }) {
+  // 17/12 (anotação do Edione em Conversas): a lista com a largura que quem usa arrasta, a mesma da aba Equipe
+  const larguraLista = useLarguraLista();
   const router = useRouter();
   const [filtro, setFiltro] = useState<Filtro>(filtroInicial);
   const [busca, setBusca] = useState("");
@@ -118,9 +121,11 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
   }, [carregarLista, carregarConversa, abertaId]);
 
   return (
-    <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)_19rem] h-[calc(100dvh-11rem-var(--altura-abas,0px))] min-h-[30rem]" data-atendimento>
+    <div className="card p-0 overflow-hidden grid grid-cols-1 lg:grid-cols-[var(--largura-lista)_minmax(0,1fr)] xl:grid-cols-[var(--largura-lista)_minmax(0,1fr)_19rem] h-[calc(100dvh-11rem-var(--altura-abas,0px))] min-h-[30rem]" data-atendimento
+      style={{ "--largura-lista": `${larguraLista.largura}px` } as React.CSSProperties} data-largura-lista={larguraLista.largura}>
       {/* 1. As conversas */}
-      <aside className={cn("flex flex-col min-h-0 border-r border-surface-border", abertaId && "hidden lg:flex")} data-lista-conversas>
+      <aside className={cn("relative flex flex-col min-h-0 border-r border-surface-border", abertaId && "hidden lg:flex")} data-lista-conversas>
+        <DivisoriaLista {...larguraLista} />
         <div className="p-3 space-y-2 border-b border-surface-border">
           <label className="relative block">
             <span className="sr-only">Pesquisar conversa</span>
@@ -166,11 +171,11 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
                   <span className="w-10 h-10 shrink-0 rounded-full bg-ok-claro text-ok-texto inline-flex items-center justify-center text-sm font-bold" aria-hidden>{avatarDe(c)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <span className={cn("truncate text-ink", c.naoLida ? "font-bold" : "font-semibold")}>{c.cliente ?? tituloDe(c)}</span>
+                      <span className={cn("truncate text-sm text-ink", c.naoLida ? "font-bold" : "font-semibold")} title={c.cliente ?? tituloDe(c)} data-nome-conversa>{c.cliente ?? tituloDe(c)}</span>
                       <span className={cn("shrink-0 text-[11px] tabular-nums", c.naoLida ? "text-primary-700 font-semibold" : "text-ink-subtle")}>{horaCurta(c.ultimaMensagemEm)}</span>
                     </span>
                     <span className="flex items-center justify-between gap-2">
-                      <span className={cn("truncate text-sm", c.naoLida ? "text-ink" : "text-ink-muted")}>{c.ultimaPrevia ?? c.telefoneFormatado}</span>
+                      <span className={cn("truncate text-xs", c.naoLida ? "text-ink" : "text-ink-muted")} title={c.ultimaPrevia ?? c.telefoneFormatado} data-ultima>{c.ultimaPrevia ?? c.telefoneFormatado}</span>
                       {c.naoLida && <span className="shrink-0 w-2.5 h-2.5 rounded-full bg-primary-600" aria-label="Não lida" />}
                     </span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-[11px]">
