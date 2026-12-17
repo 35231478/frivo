@@ -28,6 +28,12 @@ const PERM_GESTOR = montarPermissoes({ estoque: ["visualizar", "aprovarContagem"
 const como = (id: string, permissoes: any, empresaId = "e1", role = "OPERADOR") => { sessao.atual = { user: { id, name: id, email: `${id}@ficticio.test`, empresaId, role, permissoes, tecnicoId: null } }; };
 const gestor = () => como("u-gestor", PERM_GESTOR);
 const contador = () => como("u-conta", PERM_CONTAR);
+/** ES-20 (varredura 16/12): a rota GET da lista saiu (sem chamador); a lista é a da tela (listarContagens, com o ator da sessão) */
+async function listaDaSessao() {
+  const { listarContagens } = await import("@/lib/estoque/contagem-server");
+  const u = sessao.atual.user;
+  return listarContagens({ empresaId: u.empresaId, usuarioId: u.id, role: u.role, permissoes: u.permissoes });
+}
 
 async function chamar(rota: string, metodo: string, params: Record<string, string> = {}, corpo?: unknown, query = "") {
   const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
@@ -101,7 +107,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect(semContar).toMatchObject({ status: 400, json: { campos: { responsavelId: expect.stringMatching(/Estoque › Contar/) } } });
     expect((await chamar("estoque/contagens", "POST", {}, { localTipo: "VEICULO", responsavelId: "u-conta" })).json.campos).toEqual({ veiculoId: "Escolha o veículo." });
     como("u-x", montarPermissoes({ estoque: ["visualizar"] }));
-    expect((await chamar("estoque/contagens", "GET")).status).toBe(403);
+    expect((await chamar("estoque/contagens", "POST", {}, { localTipo: "ALMOXARIFADO", responsavelId: "u-conta" })).status).toBe(403);
     expect(await prisma.contagemEstoque.count()).toBe(0);
   });
 
@@ -110,7 +116,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect((await prisma.contagemEstoqueItem.findMany({ where: { contagemId: id }, orderBy: { produtoId: "asc" } })).map((i: any) => i.produtoId)).toEqual(["p-cap", "p-gas", "p-tubo"]);
     const id2 = await abrir({ localTipo: "VEICULO", veiculoId: "v1", categoriaProdutoId: "cat-gas" });
     expect((await prisma.contagemEstoqueItem.findMany({ where: { contagemId: id2 } })).map((i: any) => i.produtoId)).toEqual(["p-gas"]);
-    const lista = (await chamar("estoque/contagens", "GET")).json.contagens;
+    const lista = await listaDaSessao();
     expect(lista.map((c: any) => [c.numero, c.local, c.categoria])).toEqual([["CNT-2", "Veículo ABC1D23", "Gás"], ["CNT-1", "Almoxarifado", null]]);
   });
 
@@ -126,7 +132,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect((await chamar("estoque/contagens/[id]", "GET", { id }, undefined, "?para=conferir")).status).toBe(404);
     como("u-outro", PERM_CONTAR);
     expect((await chamar("estoque/contagens/[id]", "GET", { id }, undefined, "?para=contar")).status).toBe(404);
-    expect((await chamar("estoque/contagens", "GET")).json.contagens).toEqual([]);
+    expect(await listaDaSessao()).toEqual([]);
     como("u-e2", permissoesTotais(), "e2", "ADMIN");
     expect((await chamar("estoque/contagens/[id]", "GET", { id }, undefined, "?para=conferir")).status).toBe(404);
     expect((await chamar("estoque/contagens/[id]/itens", "POST", { id }, { itens: [{ produtoId: "p-tubo", quantidade: 1 }] })).status).toBe(404);

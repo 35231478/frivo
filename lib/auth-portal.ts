@@ -6,6 +6,7 @@ import { portalLoginSchema } from "@/lib/validations";
 import { apagarTentativas, conferirBloqueio, HASH_FICTICIO, ipDaRequisicao, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { conferirTokenPortal } from "@/lib/sessao-portal";
+import { escopoDoCadastro, permissoesDoPapel, type PapelPortal } from "@/lib/portal/escopo-local";
 import { COOKIE_PORTAL, atributosCookiePortal } from "@/lib/portal/sessao-cookie-portal";
 
 /** Muitas senhas erradas: o formulário recebe o código (com os minutos que faltam), não o motivo. */
@@ -57,7 +58,10 @@ export const {
             senha: { not: null },
             cliente: { ativo: true, portalAtivo: true },
           },
-          include: { cliente: { select: { id: true, nome: true, nomeFantasia: true, empresaId: true } } },
+          include: {
+            cliente: { select: { id: true, nome: true, nomeFantasia: true, empresaId: true } },
+            locaisPortal: { select: { unidadeId: true, padrao: true }, orderBy: { criadoEm: "asc" } },
+          },
         });
 
         // E-mail sem acesso também passa pelo bcrypt: o tempo de resposta não revela quem existe
@@ -73,6 +77,7 @@ export const {
           data: { ultimoAcesso: new Date() },
         });
 
+        const escopo = escopoDoCadastro(contato);
         return {
           id: contato.id,
           email: contato.email ?? email,
@@ -80,7 +85,10 @@ export const {
           clienteId: contato.clienteId,
           clienteNome: contato.cliente.nomeFantasia ?? contato.cliente.nome,
           empresaId: contato.cliente.empresaId,
-          permissoes: (contato.permissoes as Record<string, boolean> | null) ?? {},
+          permissoes: permissoesDoPapel(escopo.papel, (contato.permissoes as Record<string, boolean> | null) ?? {}),
+          papel: escopo.papel,
+          locais: escopo.locais,
+          localPadrao: escopo.localPadrao,
           fs: impressaoDaSenha(contato.senha),
           // Senha vinda da equipe e ainda não trocada: o portal só abre a tela de troca
           trocarSenha: contato.trocarSenha === true,
@@ -98,6 +106,9 @@ export const {
         token.permissoes = (user as any).permissoes;
         token.fs = (user as any).fs;
         token.trocarSenha = (user as any).trocarSenha === true;
+        token.papel = (user as any).papel ?? null;
+        token.locais = (user as any).locais ?? [];
+        token.localPadrao = (user as any).localPadrao ?? null;
       }
       // Revogar acesso, inativar contato/cliente, desligar o portal ou trocar a senha
       // derrubam a sessão na leitura seguinte; permissões são relidas do banco.
@@ -110,6 +121,9 @@ export const {
       (session.user as any).empresaId = token.empresaId;
       (session.user as any).permissoes = token.permissoes;
       (session.user as any).trocarSenha = token.trocarSenha === true;
+      (session.user as any).papel = token.papel ?? null;
+      (session.user as any).locais = Array.isArray(token.locais) ? token.locais : [];
+      (session.user as any).localPadrao = token.localPadrao ?? null;
       return session;
     },
   },
@@ -126,6 +140,11 @@ export interface PortalSession {
     permissoes: Record<string, boolean>;
     /** A senha veio da equipe e ainda não foi trocada (só a tela de troca abre) */
     trocarSenha?: boolean;
+    /** Acessos por local (#607): vazio = todos os locais (como sempre foi); "LOCAL" = só `locais` (lib/portal/escopo-local) */
+    papel?: PapelPortal | null;
+    locais?: string[];
+    /** O local que já vem marcado ao abrir um chamado (Usuário de local) */
+    localPadrao?: string | null;
   };
 }
 

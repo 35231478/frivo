@@ -65,7 +65,18 @@ export const acessoPortalSchema = z.object({
     verBoletos: z.boolean().default(false),
     aprovarMedicoes: z.boolean().default(false),
     verValores: z.boolean().default(false),
+    // A chave estava na tela (PERMISSOES_PORTAL) e sumia ao salvar: o objeto do zod descarta o que não conhece
+    enviarPedidoCompra: z.boolean().default(false),
   }).default({}),
+  /**
+   * Acessos por local (#607, PR 3). Sem `papel`, o papel e os locais ficam como estão (o contato de hoje continua sem
+   * papel). "ADMINISTRADOR" = todos os locais (um por cliente); "LOCAL" = Usuário de local, com `locais` e o padrão.
+   */
+  papel: z.enum(["ADMINISTRADOR", "LOCAL"]).optional(),
+  locais: z.array(z.string().max(40)).max(200).optional(),
+  localPadrao: z.string().max(40).optional().nullable(),
+  /** Já há um Administrador: ele passa a Usuário de local (todos os locais) ou tem o acesso revogado */
+  administradorAnterior: z.enum(["LOCAL", "REVOGAR"]).optional(),
 });
 
 // Abertura de chamado pelo portal
@@ -569,7 +580,7 @@ export const checklistTemplateEditarSchema = checklistTemplateSchema.partial();
 
 export const checklistPreenchidoSchema = z.object({
   veiculoId: z.string().min(1, "Veículo é obrigatório"),
-  templateId: z.string().min(1, "Template é obrigatório"),
+  templateId: z.string().min(1, "Modelo de checklist é obrigatório"),
   observacaoGeral: z.string().optional(),
   itens: z.array(z.object({
     itemTemplateId: z.string().min(1),

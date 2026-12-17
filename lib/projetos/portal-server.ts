@@ -19,15 +19,18 @@ import { dataISO, hojeISO, labelSituacao, labelTipoDocumento, prazoDaObra, texto
 import { caminhoPublicoMedicao, LABEL_SITUACAO_MEDICAO, textoPeriodo, tituloMedicao, type SituacaoMedicao } from "@/lib/projetos/medicao";
 import { carregarRelatorio } from "@/lib/projetos/relatorio-server";
 import { exigirPortalNaApi, modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
+import { escopoDoLocal, type ContatoComLocais } from "@/lib/portal/escopo-local";
 
 /** As situações da obra que o cliente vê no portal (a em orçamento e a cancelada, não) */
 export const SITUACOES_NO_PORTAL = ["APROVADO", "EM_EXECUCAO", "PAUSADO", "ENTREGUE", "ENCERRADO"] as const;
 export const PROXIMAS_OS_NO_PORTAL = 5;
 
-export interface AcessoPortal { empresaId: string; clienteId: string; permissoes: Record<string, boolean> }
+/** O contato: a sessão do portal serve direto (com o papel e os locais do Usuário de local, #607) */
+export interface AcessoPortal extends ContatoComLocais { empresaId: string; clienteId: string; permissoes: Record<string, boolean> }
 
 const pode = (a: AcessoPortal, chave: string) => !!a.permissoes?.[chave];
-const filtroObras = (a: AcessoPortal) => ({ empresaId: a.empresaId, clienteId: a.clienteId, ativo: true, situacao: { in: [...SITUACOES_NO_PORTAL] } });
+// Acessos por local (#607): o Usuário de local só vê as obras dos locais dele (a obra sem local, não)
+const filtroObras = (a: AcessoPortal) => ({ empresaId: a.empresaId, clienteId: a.clienteId, ativo: true, situacao: { in: [...SITUACOES_NO_PORTAL] }, ...escopoDoLocal(a) });
 
 /** O contato vê obras no portal? (Ver histórico de OS, o módulo ligado e ao menos uma obra visível) */
 export async function temObrasNoPortal(a: AcessoPortal): Promise<boolean> {
@@ -112,7 +115,7 @@ export async function guardaPortalObras(): Promise<{ resposta: Response } | { re
   if (semModulo) return { resposta: semModulo };
   // As permissões efetivas: a do módulo desligado (o financeiro no PDF do relatório) vale false
   const permissoes = permissoesComModulos(sessao.user.permissoes, await modulosDoPortal(sessao.user.empresaId));
-  return { resposta: null, acesso: { empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId, permissoes } };
+  return { resposta: null, acesso: { empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId, permissoes, papel: sessao.user.papel ?? null, locais: sessao.user.locais ?? [] } };
 }
 
 /** O arquivo de um documento visível ao cliente, de uma obra visível no portal (null = não pode) */

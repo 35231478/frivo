@@ -21,7 +21,7 @@ interface Props {
 
 /**
  * A tela do checklist de veículo: preencher um novo e, para quem pode ver a frota (Veículos ›
- * visualizar), a aba dos preenchidos — com Detalhe, Editar e Excluir conforme a permissão.
+ * visualizar), a aba dos preenchidos — com Detalhe, Editar e Inativar conforme a permissão.
  * Quem só preenche (Veículos › checklist, como o técnico em campo) continua vendo só o formulário.
  */
 export function ChecklistTela({ veiculos, templates, colaboradores, veiculoInicial, abaInicial }: Props) {

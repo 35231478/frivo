@@ -1745,6 +1745,9 @@ model Cliente {
   tabelaPrecoId String? @map("tabela_preco_id")
 
   portalAtivo Boolean @default(false) @map("portal_ativo")
+  /// Acessos por local (#607, item b): quantos acessos ao portal este cliente pode ter. VAZIO = o padrão (um por Local
+  /// ativo, mais o Administrador). O limite só vale quando a empresa troca o número ou quando algum contato tem papel.
+  portalLimiteAcessos Int? @map("portal_limite_acessos")
 
   alteracoesCadastro ClienteAlteracao[]
   criadoEm     DateTime @default(now()) @map("criado_em")
@@ -1846,11 +1849,16 @@ model ContatoCliente {
   acessoConcedidoEm DateTime? @map("acesso_concedido_em")
   ultimoAcesso      DateTime? @map("ultimo_acesso")
   permissoes        Json?
+  /// Acessos por local (#607, PC2-17): "ADMINISTRADOR" (todos os locais do cliente) ou "LOCAL" (só os locais em
+  /// `locaisPortal`). Vazio = como sempre foi: o contato vê todos os locais, com as permissões marcadas.
+  papelPortal       String?   @map("papel_portal")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
   cliente                 Cliente                  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  /// Acessos por local: os locais do Usuário de local (um deles é o padrão)
+  locaisPortal            ContatoClienteLocal[]
   ordensAbertas           OrdemServico[]           @relation("OsContatoOrigem")
   orcamentosAc            Orcamento[]
   comunicacaoPreferencias ComunicacaoPreferencia[]
@@ -1976,9 +1984,31 @@ model Unidade {
   /// Retorno programado: as próximas manutenções combinadas para este local
   retornosProgramados RetornoProgramado[]
 
+  /// Acessos por local: os contatos do portal que são Usuários deste local
+  contatosPortal ContatoClienteLocal[]
+
   @@index([clienteId])
   @@index([empresaId])
   @@map("unidades")
+}
+
+/// Acessos por local (#607, PC2-17): os locais de um contato com papel "LOCAL" no portal. Um deles é o padrão (o
+/// local que já vem marcado ao abrir um chamado).
+model ContatoClienteLocal {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  contatoId String   @map("contato_id")
+  unidadeId String   @map("unidade_id")
+  padrao    Boolean  @default(false)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  contato ContatoCliente @relation(fields: [contatoId], references: [id], onDelete: Cascade)
+  unidade Unidade        @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+
+  @@unique([contatoId, unidadeId])
+  @@index([empresaId])
+  @@index([unidadeId])
+  @@map("contato_cliente_locais")
 }
 
 // ─────────────────────────────────────────────
@@ -2569,6 +2599,9 @@ model Servico {
   nfseTributacao      String?  @map("nfse_tributacao")
   /// ISS retido pelo tomador (iss.retido + responsavelRetencao = tomador)
   issRetido           Boolean  @default(false) @map("iss_retido")
+  /// Exceção da LC 116, art. 3º (ex.: 7.02 obra): o ISS deste serviço é devido no local da prestação, não no
+  /// município do prestador (o padrão)
+  issDevidoNoLocal    Boolean  @default(false) @map("iss_devido_no_local")
   /// CNAE próprio (subclasse, 7 dígitos). Vazio = usa o CNAE principal da empresa
   cnae                String?  @db.VarChar(7)
   /// Texto base da discriminação do serviço na nota (editável na hora de emitir)
@@ -10267,6 +10300,9 @@ model IssMunicipio {
   /// Alíquota de ISS da cidade; vazio = a do serviço (ou a da empresa)
   aliquotaISS  Decimal? @map("aliquota_iss") @db.Decimal(5, 2)
   issRetido    Boolean  @default(false) @map("iss_retido")
+  /// Exceção da LC 116, art. 3º: o ISS é devido NESTA cidade quando ela é o local da prestação (padrão: no município
+  /// do prestador, e a regra desta cidade só vale para o ISS quando ela é o município de incidência)
+  issDevidoNoLocal Boolean @default(false) @map("iss_devido_no_local")
   /// Retenções federais nesta cidade (a alíquota continua a do cadastro do serviço: é federal)
   retIr        Boolean  @default(false) @map("ret_ir")
   retPis       Boolean  @default(false) @map("ret_pis")

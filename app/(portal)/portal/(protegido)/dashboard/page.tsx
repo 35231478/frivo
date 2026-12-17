@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { partesSemRepetir } from "@/lib/publico/local";
 import { prisma } from "@/lib/prisma";
-import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL, escopoDasOs } from "@/lib/portal-server";
+import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL, escopoDasOs, locaisDoPortal } from "@/lib/portal-server";
+import { escopoDoContrato, escopoDoLocal, locaisDoContato } from "@/lib/portal/escopo-local";
 import { CalendarDays, Headset } from "lucide-react";
 import { acessoPedidoNoPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
 import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
@@ -48,7 +49,8 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   const { user } = await requirePortalSession();
   const { clienteId, empresaId } = user;
   // O filtro de local: só um local ativo do próprio cliente vale; outro valor na URL é ignorado (PC-19)
-  const locais = await prisma.unidade.findMany({ where: { empresaId, clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } });
+  // Acessos por local (#607): o Usuário de local só tem os locais dele no filtro (e em tudo abaixo)
+  const locais = await locaisDoPortal(user, { soAtivos: true });
   const pedidoLocal = (await props?.searchParams)?.local;
   const local = typeof pedidoLocal === "string" && locais.some((l) => l.id === pedidoLocal) ? pedidoLocal : undefined;
   // Loja de Módulos: a permissão que depende de um módulo desligado (Financeiro, Equipamentos) vale false aqui
@@ -61,7 +63,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   // OS só para quem tem verOS (ou abrirChamados, que acompanha o que abre); as visitas programadas, só com verOS
   const verChamados = !!(permissoes.verOS || permissoes.abrirChamados);
 
-  const escopo = escopoDasOs({ id: user.id, permissoes });
+  const escopo = escopoDasOs({ ...user, permissoes });
   const [abertas, tiposDeVisita, medicoesPend, boletos, contratosVencendo, orcamentos, ultima, todosOsPlanos, todosOsEquipamentos, precisamAtencao] = await Promise.all([
     verChamados ? prisma.ordemServico.findMany({
       where: { empresaId, clienteId, unidadeId: local, status: { in: [...ABERTOS] }, ...escopo }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: 500,
@@ -72,24 +74,24 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
       where: { empresaId, clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
       select: { id: true, dataVencimento: true, status: true, valor: true, valorRecebido: true }, orderBy: { dataVencimento: "asc" },
     }) : Promise.resolve([]),
-    modulos.contratos ? prisma.contrato.findMany({ where: { empresaId, clienteId, status: "ATIVO", dataFim: { gte: hoje, lte: em30dias } }, select: { numero: true, dataFim: true } }) : Promise.resolve([]),
+    modulos.contratos ? prisma.contrato.findMany({ where: { empresaId, clienteId, status: "ATIVO", dataFim: { gte: hoje, lte: em30dias }, ...escopoDoContrato(user) }, select: { numero: true, dataFim: true } }) : Promise.resolve([]),
     // O orçamento enviado ao cliente: quem vê valores, ou o contato a quem ele foi endereçado
     modulos.orcamentos ? prisma.orcamento.findMany({
-      where: { empresaId, clienteId, status: "ENVIADO", ...(permissoes.verValores ? {} : { contatoClienteId: user.id }) },
+      where: { empresaId, clienteId, status: "ENVIADO", ...(permissoes.verValores ? {} : { contatoClienteId: user.id }), ...escopoDoLocal(user) },
       select: { id: true, codigo: true, nome: true, tipo: true, status: true, totalGeral: true, validadeEm: true, tokenPublico: true },
       orderBy: { criadoEm: "asc" }, take: 20,
     }) : Promise.resolve([]),
     // Painel (#607): a última OS concluída, com o técnico e o relatório (o mesmo escopo das OS acima)
     verChamados ? ultimaVisitaDoCliente({ empresaId, clienteId, unidadeId: local, escopo }) : Promise.resolve(null),
-    permissoes.verDocumentos && modulos.pmoc ? planosDoPortal(empresaId, clienteId, { verOS: false }) : Promise.resolve([]),
-    permissoes.verEquipamentos ? equipamentosDoPortal({ empresaId, clienteId }) : Promise.resolve(null),
+    permissoes.verDocumentos && modulos.pmoc ? planosDoPortal(empresaId, clienteId, { verOS: false, locais: locaisDoContato(user) }) : Promise.resolve([]),
+    permissoes.verEquipamentos ? equipamentosDoPortal(user) : Promise.resolve(null),
     // A34: os parados e em atenção ainda abertos (Configurações › Ocorrências › Portal do cliente)
-    permissoes.verEquipamentos ? equipamentosQuePrecisamDeAtencao({ empresaId, clienteId, unidadeId: local }) : Promise.resolve([]),
+    permissoes.verEquipamentos ? equipamentosQuePrecisamDeAtencao({ ...user, unidadeId: local }) : Promise.resolve([]),
   ]);
 
   // Serviços concluídos à espera da confirmação do cliente (quem vê as OS ou abre chamados)
   // PC-03: o mesmo escopo das OS (quem só abre chamados confirma só o que abriu)
-  const pendencias = verChamados ? await pendenciasDoCliente(empresaId, clienteId, escopoDasOs({ id: user.id, permissoes })) : [];
+  const pendencias = verChamados ? await pendenciasDoCliente(empresaId, clienteId, escopo) : [];
   // PC-2: o comprador vê quantos serviços aguardam o pedido de compra (os que ele ainda não enviou)
   const pedido = await acessoPedidoNoPortal(user);
   const semPedido = pedido.pode ? (await pendentesDoCliente(empresaId, clienteId)).filter((i) => !i.emConferencia && (modulos.orcamentos || i.tipo !== "orcamento")).length : 0;

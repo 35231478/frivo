@@ -183,7 +183,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
         ["Código 140601 (LC 116 14.06)", 600, 60, ["i2"]],
       ]);
       expect(p.produtos).toEqual({ quantidade: 1, valor: 100 });
-      expect(p.grupos[0].discriminacao).toBe("Higienização de ar-condicionado | Higienização split 12k — 2 x R$ 150,00 = R$ 300,00 | Manutenção corretiva — R$ 100,00 | Ref.: Medição MED-2026-0012 · OS 2026-0045");
+      expect(p.grupos[0].discriminacao).toBe("Higienização de ar-condicionado | Higienização split 12k — 2 x R$ 150,00 = R$ 300,00 | Manutenção corretiva — R$ 100,00 | Local da prestação: Senador Canedo/GO | Ref.: Medição MED-2026-0012 · OS 2026-0045");
       expect(r.json.podeEmitir).toBe(true);
       expect(pn.viacep).toEqual([]); // cliente na cidade do emitente: o código IBGE já é conhecido
     });
@@ -269,14 +269,14 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
             endereco: { descricaoCidade: "Senador Canedo", cep: "75250000", tipoLogradouro: "Avenida", logradouro: "Goiás", tipoBairro: "Bairro", codigoCidade: "5220454", complemento: "Bloco B", estado: "GO", numero: "100", bairro: "Centro" },
           },
           servico: [{
-            codigo: "14.01", codigoTributacao: "140101", cnae: "4322302",
+            codigo: "14.01", codigoTributacao: "140101", cnae: "4322302", codigoCidadeIncidencia: "5220454", descricaoCidadeIncidencia: "Senador Canedo",
             iss: { tipoTributacao: 6, exigibilidade: 1, aliquota: 5, retido: false },
             discriminacao: notas[0].discriminacao, valor: { servico: 400, descontoIncondicionado: 40 },
           }],
         }],
         [expect.objectContaining({
           idIntegracao: notas[1].id,
-          servico: [{ codigo: "14.06", codigoTributacao: "140601", cnae: "4321500", iss: { tipoTributacao: 6, exigibilidade: 1, aliquota: 3.5, retido: false }, discriminacao: "Instalação de split | conforme proposta", valor: { servico: 600, descontoIncondicionado: 60 } }],
+          servico: [{ codigo: "14.06", codigoTributacao: "140601", cnae: "4321500", codigoCidadeIncidencia: "5220454", descricaoCidadeIncidencia: "Senador Canedo", iss: { tipoTributacao: 6, exigibilidade: 1, aliquota: 3.5, retido: false }, discriminacao: "Instalação de split | conforme proposta", valor: { servico: 600, descontoIncondicionado: 60 } }],
         })],
       ]);
       expect(notas.map((n: any) => [n.status, n.plugnotasId, n.protocolo, n.ambiente, n.origem, n.contaReceberId, Number(n.valorServicos), Number(n.valorDesconto), n.emitidaPorId])).toEqual([

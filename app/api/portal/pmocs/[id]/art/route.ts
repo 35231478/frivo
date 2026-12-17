@@ -11,7 +11,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const g = await guardaPortalDocumentos();
   if (g.resposta) return g.resposta;
   const { id } = await params;
-  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date()) }, select: { artId: true, contratoId: true, artArquivo: true, artArquivoNome: true } });
+  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date(), g.locais) }, select: { artId: true, contratoId: true, artArquivo: true, artArquivoNome: true } });
   // Anotações 01/12 (D): a ART do cadastro manda; sem arquivo nela, o anexo antigo do plano
   const doCadastro = p?.artId ? await arquivoDaArtDoPlano(g.empresaId, p.artId, p.contratoId) : null;
   if (doCadastro) return respostaDoArquivo(g.empresaId, doCadastro, req.nextUrl.searchParams.get("inline") === "1");

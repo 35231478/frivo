@@ -11,8 +11,12 @@ import { PRESETS, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 const db = vi.hoisted(() => ({
   usuario: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   perfilAcesso: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
-  contatoCliente: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
-  cliente: { update: vi.fn() },
+  contatoCliente: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), count: vi.fn(async () => 0) },
+  cliente: { update: vi.fn(), findFirst: vi.fn(async () => ({ portalLimiteAcessos: null })) },
+  // Acessos por local (#607, PR 3): o limite (cliente sem papel nem número = não vale) e os locais do contato
+  unidade: { count: vi.fn(async () => 0), findMany: vi.fn(async () => []) },
+  contatoClienteLocal: { deleteMany: vi.fn(), createMany: vi.fn() },
+  $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
 }));
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 

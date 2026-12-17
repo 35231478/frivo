@@ -110,10 +110,24 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado }: GrupoF
           <CampoCadastroForm {...props("nfseTributacao")} />
           <CampoCadastroForm {...props("aliquotaISS")} campo={aliquota} />
         </div>
+        {/* 17/12, item 2: onde o ISS é devido. Padrão: município do prestador (LC 116, art. 3º); marcado: o local */}
+        <div className="flex items-center gap-1">
+          <label className="flex items-start gap-2 text-sm text-ink cursor-pointer" data-campo="issDevidoNoLocal">
+            <input
+              type="checkbox" className="mt-0.5 w-4 h-4 accent-acento" checked={valores.issDevidoNoLocal === "true"} disabled={travado("issDevidoNoLocal")}
+              onChange={(e) => mudar("issDevidoNoLocal", e.target.checked ? "true" : "false")}
+            />
+            <span>ISS devido no local da prestação</span>
+          </label>
+          <Dica
+            texto="Desmarcado (o padrão): o ISS é devido no município do prestador, a regra geral da LC 116, art. 3º, que vale para manutenção e instalação de climatização. Marque só quando a lei deste serviço mandar recolher no local (exceções do art. 3º, como execução de obra)."
+            rotulo="ISS devido no local da prestação" lado="direita"
+          />
+        </div>
         {/* Anotações 01/12 (B): o que está aqui é o PADRÃO; a cidade do local de prestação com regra própria vale por
             cima. A legenda fica à vista, e o atalho leva aos Dados fiscais já na seção (só para quem pode abrir). */}
         <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1" data-padrao-municipio>
-          <span>Alíquota e ISS retido: a cidade cadastrada em ISS por município prevalece.</span>
+          <span>Alíquota e ISS retido: prevalece a cidade onde o ISS é devido, se estiver em ISS por município.</span>
           {podeFiscal && (
             <a href={hrefIssPorMunicipio()} target="_blank" rel="noopener" className="font-medium text-primary-700 hover:underline" data-atalho-iss-municipio>
               ISS por município

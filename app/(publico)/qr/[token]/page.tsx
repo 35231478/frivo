@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { qrUtilizavel } from "@/lib/qrcode-server";
 import { getPortalBranding } from "@/lib/portal-server";
 import { getPortalSession } from "@/lib/auth-portal";
+import { contatoVeLocal } from "@/lib/portal/escopo-local";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { contatoDoQr, getContatoDaEmpresaQr, mesclarQrConfig } from "@/lib/qr-config";
@@ -71,8 +72,9 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
   // chamado, do MESMO CLIENTE do equipamento (contato de outro cliente não abre OS aqui).
   const sessao = await getPortalSession();
   const clienteDoEquip = qrcode.equipamento?.unidade?.clienteId ?? null;
+  // Acessos por local (#607, item j): o Usuário de outro local é tratado como sem login (histórico e chamado)
   const logado = !!sessao?.user && sessao.user.empresaId === empresaId
-    && (!clienteDoEquip || sessao.user.clienteId === clienteDoEquip);
+    && (!clienteDoEquip || (sessao.user.clienteId === clienteDoEquip && contatoVeLocal(sessao.user, qrcode.equipamento?.unidadeId)));
 
   // ── Página pública desativada → acesso restrito ──
   if (!cfg.paginaPublicaAtiva) {

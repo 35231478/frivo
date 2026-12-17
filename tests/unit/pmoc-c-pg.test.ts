@@ -211,7 +211,7 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
   describe("C1 — o portal do cliente", () => {
     it("só os planos PUBLICADOS e ativos do cliente (o vencido aparece encerrado); RT, ART, OS feitas e próximas e o laudo do local", async () => {
       const { planosDoPortal } = await import("@/lib/pmoc-portal-server");
-      const planos = await planosDoPortal("e1", "c1", { verOS: true }, AGORA);
+      const planos = await planosDoPortal("e1", "c1", { verOS: true, locais: null }, AGORA);
       expect(planos.map((p) => [p.id, p.situacao]).sort()).toEqual([["pAnexo", "VIGENTE"], ["p1", "VIGENTE"], ["pVencido", "ENCERRADO"]].sort());
       const p1 = planos.find((p) => p.id === "p1")!;
       expect([p1.rtNome, p1.rtCrea, p1.artNumero, p1.temArt, p1.unidadeNome]).toEqual(["Eng. Rita Campos (fictícia)", "CREA-GO 12345", "ART-2027-001", true, "Sede"]);
@@ -221,10 +221,10 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       expect(p1.proximas!.map((o) => [o.data, o.numero])).toEqual([["2027-04-10", "OS-104"], ["2027-05-10", null], ["2027-06-10", null]]);
       expect(p1.laudos.map((l) => [l.dataColeta, l.atual])).toEqual([["2027-01-10", true]]);
       // sem "Ver OS": as OS do plano não vêm
-      const semOs = await planosDoPortal("e1", "c1", { verOS: false }, AGORA);
+      const semOs = await planosDoPortal("e1", "c1", { verOS: false, locais: null }, AGORA);
       expect(semOs.find((p) => p.id === "p1")).toMatchObject({ feitas: null, proximas: null });
       // outro cliente vê só o dele; nada de valor em lugar nenhum
-      expect((await planosDoPortal("e1", "c2", { verOS: true }, AGORA)).map((p) => p.id)).toEqual(["pDelta"]);
+      expect((await planosDoPortal("e1", "c2", { verOS: true, locais: null }, AGORA)).map((p) => p.id)).toEqual(["pDelta"]);
       expect(planos.map((p) => p.id)).not.toContain("pTroca");
       expect(JSON.stringify(planos)).not.toMatch(/valor|preco|R\$/i);
     });
@@ -313,16 +313,16 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       ]);
       // o portal nunca recebe a trilha
       const { planosDoPortal } = await import("@/lib/pmoc-portal-server");
-      expect((await planosDoPortal("e1", "c1", { verOS: true }, AGORA)).find((p) => p.id === "p1")!.laudos[0]).not.toHaveProperty("historico");
+      expect((await planosDoPortal("e1", "c1", { verOS: true, locais: null }, AGORA)).find((p) => p.id === "p1")!.laudos[0]).not.toHaveProperty("historico");
     });
 
     it("5: o plano encerrado fica no portal por 12 meses (com o selo) e depois some — da lista, do documento e da ART", async () => {
       const { planosDoPortal, limiteEncerradoNoPortal } = await import("@/lib/pmoc-portal-server");
       expect(limiteEncerradoNoPortal(AGORA)).toBe("2026-03-10");
       // pVencido expirou em 31/12/2026: em 10/03/2027 ainda aparece; em 01/01/2028 (12 meses e 1 dia depois), não
-      expect((await planosDoPortal("e1", "c1", { verOS: false }, AGORA)).map((p) => p.id)).toContain("pVencido");
-      expect((await planosDoPortal("e1", "c1", { verOS: false }, new Date("2027-12-31T15:00:00Z"))).map((p) => p.id)).toContain("pVencido");
-      expect((await planosDoPortal("e1", "c1", { verOS: false }, new Date("2028-01-01T15:00:00Z"))).map((p) => p.id)).not.toContain("pVencido");
+      expect((await planosDoPortal("e1", "c1", { verOS: false, locais: null }, AGORA)).map((p) => p.id)).toContain("pVencido");
+      expect((await planosDoPortal("e1", "c1", { verOS: false, locais: null }, new Date("2027-12-31T15:00:00Z"))).map((p) => p.id)).toContain("pVencido");
+      expect((await planosDoPortal("e1", "c1", { verOS: false, locais: null }, new Date("2028-01-01T15:00:00Z"))).map((p) => p.id)).not.toContain("pVencido");
       comoContato("c1");
       vi.setSystemTime(new Date("2028-01-01T15:00:00Z"));
       expect((await rota("portal/pmocs/[id]/documento", "GET", { id: "pVencido" })).status).toBe(404);
@@ -335,10 +335,10 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       comoAdmin();
       definirArmazenamento(armazenamentoEmMemoria());
       expect((await laudo({ ...VALIDO, unidadeId: "u4", dataColeta: "2027-02-01", validade: "2027-08-01" })).status).toBe(201);
-      const locais = await laudosSemPlanoDoPortal("e1", "c1", ["u1", "u2"], AGORA);
+      const locais = await laudosSemPlanoDoPortal("e1", "c1", ["u1", "u2"], null, AGORA);
       expect(locais.map((l) => [l.unidadeId, l.unidadeNome, l.laudos.length])).toEqual([["u4", "Depósito", 1]]);
-      expect(await laudosSemPlanoDoPortal("e1", "c1", ["u1", "u2", "u4"], AGORA)).toEqual([]);
-      expect(await laudosSemPlanoDoPortal("e1", "c2", [], AGORA)).toEqual([]);
+      expect(await laudosSemPlanoDoPortal("e1", "c1", ["u1", "u2", "u4"], null, AGORA)).toEqual([]);
+      expect(await laudosSemPlanoDoPortal("e1", "c2", [], null, AGORA)).toEqual([]);
       // e o arquivo dele baixa pelo portal
       comoContato("c1");
       expect((await rota("portal/laudos/[id]/arquivo", "GET", { id: locais[0].laudos[0].id })).status).toBe(200);
