@@ -141,7 +141,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
       perfilSugerido.current = null;
       return;
     }
-    if (perfilAcessoId) return;
+    // EQ-01: o perfil vale para o login; só quem gerencia Configurações escolhe (sem isso, nada de sugestão)
+    if (perfilAcessoId || !podeAcesso) return;
     const sugestao = perfis.find((p) => p.ativo !== false && String(p.tipo) === "TECNICO");
     if (sugestao) { setPerfilAcessoId(sugestao.id); perfilSugerido.current = sugestao.id; }
   }
@@ -419,8 +420,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
                     onChange={(v) => setValue("cargoId", v, { shouldDirty: true })}
                   />
                 </FormField>
-                <FormField label="Perfil de acesso" hint="Permissões no sistema (Configurações › Perfis)" name="perfilAcessoId" valor={perfilAcessoId}>
-                  <SeletorCadastro entidade="perfis-acesso" itens={perfis} valor={perfilAcessoId} vazio="Sem perfil" onChange={(v) => { perfilSugerido.current = null; setPerfilAcessoId(v); }} />
+                <FormField label="Perfil de acesso" hint={podeAcesso ? "Vale para o login do app" : "Só quem gerencia Configurações troca"} name="perfilAcessoId" valor={perfilAcessoId}>
+                  <SeletorCadastro entidade="perfis-acesso" itens={perfis} valor={perfilAcessoId} vazio="Sem perfil" disabled={!podeAcesso || somenteLeitura} onChange={(v) => { perfilSugerido.current = null; setPerfilAcessoId(v); }} />
                 </FormField>
               </FormGrid>
               {temFrota && (

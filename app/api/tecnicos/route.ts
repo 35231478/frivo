@@ -9,7 +9,8 @@ import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo } from "@/lib/colaborador/funcao";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
-import type { Acao } from "@/lib/permissoes";
+import type { Acao, Permissoes } from "@/lib/permissoes";
+import { conferirPerfilNaFicha, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
 import { comFotoPorEndereco } from "@/lib/colaborador/foto-server";
 import { ordenarRts } from "@/lib/rt/registro";
 
@@ -95,6 +96,13 @@ export async function POST(req: NextRequest) {
       validarRefsEmpresa("tipoOs", competenciaIds, empresaId, "Competência"),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  // EQ-01: escolher o perfil de acesso é coisa de quem gerencia Configurações; com um login do app já no e-mail,
+  // o perfil vale para ele (lib/colaborador/perfil-do-login)
+  const perfil = await conferirPerfilNaFicha({
+    ator: { id: session.user!.id, role: session.user!.role, permissoes: session.user!.permissoes as Permissoes },
+    empresaId, tecnicoId: null, email, perfilAtual: null, perfilNovo: perfilAcessoId || null,
+  });
+  if (!perfil.ok) return erroNoCampo("perfilAcessoId", perfil.erro, perfil.status);
 
   // Avatar: tipo decidido pelos BYTES; grava o data URL normalizado
   if (rest.avatar) {
@@ -119,9 +127,12 @@ export async function POST(req: NextRequest) {
     },
   });
 
+  await gravarPerfilNoLogin(empresaId, perfil.login);
+
   // Salário só pela seção de folha (financeiro.folha): não volta na resposta do cadastro geral
   const { salario: _, ...resposta } = tecnico;
   // E-mail repetido entre colaboradores: grava, mas avisa (o vínculo com o login do app fica ambíguo)
   const outros = await outrosColaboradoresComEmail(prisma, empresaId, email, tecnico.id);
-  return NextResponse.json({ ...resposta, ...(outros.length && { avisos: [avisoOutrosColaboradores(outros.map((o) => o.nome))] }) }, { status: 201 });
+  const avisos = [...(outros.length ? [avisoOutrosColaboradores(outros.map((o) => o.nome))] : []), ...perfil.avisos];
+  return NextResponse.json({ ...resposta, ...(avisos.length && { avisos }) }, { status: 201 });
 }

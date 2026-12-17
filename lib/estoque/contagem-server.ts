@@ -3,7 +3,7 @@
  *
  * Quem pode o quê (o servidor confere em cada função):
  *  - Estoque › Aprovar contagem: abrir, listar todas, ver a conferência (com saldo, diferença e valor), aprovar, pedir
- *    recontagem e cancelar;
+ *    recontagem, trocar quem conta (aberta) e cancelar;
  *  - quem foi ESCOLHIDO para contar (com Estoque › Contar): ver a lista dele, contar (às cegas — nunca recebe saldo
  *    nem custo), incluir produto que não estava na lista e concluir.
  *
@@ -338,6 +338,24 @@ export async function cancelarContagem(ator: AtorContagem, id: string, motivo: s
 }
 
 /**
+ * ES-09 (varredura 16/12): "Trocar quem conta" enquanto a contagem está ABERTA (quem aprova contagem, como abrir e
+ * cancelar). O que já foi contado fica; quem entra continua de onde parou. A pessoa nova precisa ter Estoque › Contar.
+ */
+export async function trocarQuemConta(ator: AtorContagem, id: string, responsavelId: string) {
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Contagem não encontrada.", 404);
+  await contagemDaEmpresa(prisma, ator.empresaId, id);
+  const pessoa = (await pessoasQueContam(ator.empresaId)).find((p) => p.id === responsavelId);
+  if (!pessoa) throw new ErroContagem("Escolha alguém ativo com a permissão Estoque › Contar.", 400, "responsavelId");
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
+    const c = await contagemDaEmpresa(tx, ator.empresaId, id);
+    if (c.situacao !== "ABERTA") throw new ErroContagem("Só a contagem aberta troca quem conta.", 409);
+    if (c.responsavelId !== pessoa.id) await tx.contagemEstoque.update({ where: { id }, data: { responsavelId: pessoa.id } });
+    return { ok: true, responsavelId: pessoa.id, responsavel: pessoa.nome };
+  });
+}
+
+/**
  * Anotações 01/12 (F): excluir a contagem que ninguém começou — nenhum item contado (nem aprovado). A que já tem
  * contagem não se exclui: cancela-se, com o motivo, e fica no histórico. Quem aprova contagem.
  */
@@ -383,7 +401,7 @@ export async function listarContagens(ator: AtorContagem, filtro: { situacao?: s
   return cs.map((c) => ({
     id: c.id, numero: numeroContagem(c.numero), local: rotuloLocal(c.localTipo, c.veiculoId ? placa.get(c.veiculoId) : null),
     categoria: c.categoriaProdutoId ? categoria.get(c.categoriaProdutoId) ?? null : null,
-    responsavel: c.responsavel.nome, minha: c.responsavel.id === ator.usuarioId, situacao: c.situacao as SituacaoContagem,
+    responsavelId: c.responsavel.id, responsavel: c.responsavel.nome, minha: c.responsavel.id === ator.usuarioId, situacao: c.situacao as SituacaoContagem,
     itens: c._count.itens, contados: nContados.get(c.id) ?? 0, recontar: nRecontar.get(c.id) ?? 0,
     criadoEm: c.criadoEm, concluidaEm: c.concluidaEm, aprovadaEm: c.aprovadaEm,
   }));

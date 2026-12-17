@@ -5167,6 +5167,17 @@ model ContaReceber {
   projetoMedicaoId   String?   @map("projeto_medicao_id")
   /// O-4 (PR C): a conta é a liberação da retenção contratual da obra
   projetoRetencao    Boolean   @default(false) @map("projeto_retencao")
+  /// Retenções na fonte da receita avulsa (Nova receita): alíquota % por imposto (NULL = desmarcada), o valor da nota
+  /// (antes das retenções) e o total retido. A conta (valor) é o líquido = valorBruto − valorRetencoes. As contas das
+  /// faturas guardam as retenções na medição; estas colunas ficam vazias nelas.
+  retIssAliquota     Decimal?  @map("ret_iss_aliquota") @db.Decimal(5, 2)
+  retIrAliquota      Decimal?  @map("ret_ir_aliquota") @db.Decimal(5, 2)
+  retPisAliquota     Decimal?  @map("ret_pis_aliquota") @db.Decimal(5, 2)
+  retCofinsAliquota  Decimal?  @map("ret_cofins_aliquota") @db.Decimal(5, 2)
+  retCsllAliquota    Decimal?  @map("ret_csll_aliquota") @db.Decimal(5, 2)
+  retInssAliquota    Decimal?  @map("ret_inss_aliquota") @db.Decimal(5, 2)
+  valorRetencoes     Decimal   @default(0) @map("valor_retencoes") @db.Decimal(12, 2)
+  valorBruto         Decimal?  @map("valor_bruto") @db.Decimal(12, 2)
   criadoEm           DateTime  @default(now()) @map("criado_em")
   atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
 
