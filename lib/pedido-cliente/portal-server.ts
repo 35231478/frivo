@@ -11,6 +11,7 @@ import { whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-client
 import { lerDadosPedido, valoresDasOs, type DadosPedido } from "@/lib/pedido-cliente/server";
 import { diasEsperando, inicioDaEspera, modoEfetivo, reais } from "@/lib/pedido-cliente/regra";
 import { ACAO_TRILHA_RESOLVIDO, podePedidoNoPortal, resolvidoPorOutroMeio, type TipoItemPedido } from "@/lib/pedido-cliente/lembretes";
+import { linkDoOrcamentoNoPortal, linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
 
@@ -150,7 +151,7 @@ export async function pendentesDoCliente(empresaId: string, clienteId: string, a
       return {
         tipo: "os" as const, id: o.id, numero: o.numero, concluidoEm: o.dataConclusao, valor: valores.get(o.id) ?? 0,
         diasEsperando: inicio ? diasEsperando(inicio, agora) : null, unidade: o.unidade?.nome ?? null,
-        documento: o.relatorios[0] ? `/relatorio/os/${o.relatorios[0].tokenPublico}` : null,
+        documento: o.relatorios[0] ? linkDoRelatorioNoPortal(o.relatorios[0].tokenPublico) : null,
         emConferencia: conf.os.get(o.id) ?? null, ultimoLembrete: lembretes.os.get(o.id) ?? null,
       };
     }),
@@ -159,7 +160,7 @@ export async function pendentesDoCliente(empresaId: string, clienteId: string, a
       return {
         tipo: "orcamento" as const, id: o.id, numero: o.codigo, concluidoEm: aprovado, valor: num(o.totalGeral),
         diasEsperando: diasEsperando(aprovado, agora), unidade: o.unidade?.nome ?? null,
-        documento: `/orcamento/${o.tokenPublico}`,
+        documento: linkDoOrcamentoNoPortal(o.tokenPublico),
         emConferencia: conf.orc.get(o.id) ?? null, ultimoLembrete: lembretes.orc.get(o.id) ?? null,
       };
     }),

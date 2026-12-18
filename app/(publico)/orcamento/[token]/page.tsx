@@ -14,6 +14,9 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { ehAberturaDaPagina, etapaCiclo, ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { registrarVisualizacao } from "@/lib/orcamentos/ciclo-server";
+import { getPortalBranding } from "@/lib/portal-server";
+import { abertaPeloPortal } from "@/lib/portal/paginas-publicas";
+import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +27,14 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 
 export default async function OrcamentoPublicoPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { token } = await params;
+  // PC2-19: aberto pelo portal, o topo é o da empresa (logo e nome), não o do Frivo
+  const peloPortal = abertaPeloPortal(await searchParams);
 
   const orcamento = await prisma.orcamento.findUnique({
     where: { tokenPublico: token },
@@ -57,17 +64,18 @@ export default async function OrcamentoPublicoPage({
   const aprovado = etapa === "APROVADO" || etapa === "CONVERTIDO";
   const recusado = etapa === "RECUSADO";
   const podeAprovar = etapa === "ENVIADO" || etapa === "VISUALIZADO";
+  const marca = peloPortal ? await getPortalBranding(orcamento.empresaId) : null;
 
   return (
     <div className="min-h-screen flex flex-col">
       {/* Topo */}
       <header className="bg-white border-b border-surface-border py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-          <FrivoLogo size="sm" showSubtitle={false} variant="dark" />
+          {marca ? <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} /> : <FrivoLogo size="sm" showSubtitle={false} variant="dark" />}
           <Link
             href={`/orcamento/${token}/imprimir`}
             target="_blank"
-            className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors"
           >
             <Printer className="w-4 h-4" /> Imprimir / PDF
           </Link>
