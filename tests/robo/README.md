@@ -50,7 +50,7 @@ npm run robo:rapido                 # telas principais (o do PR)
 npm run robo                        # tudo (1 a 2 h)
 ```
 
-Opções: `--perfis admin,tecnico`, `--limite-rotas 10`, `--dev` (next dev), `--porta 3399`, `--saida <pasta>`, `--relatorio <pasta>`. O Playwright não é dependência do projeto: o robô usa o da máquina, ou `npm i --no-save playwright` e `npx playwright install chromium`.
+Opções: `--perfis admin,tecnico`, `--limite-rotas 10`, `--paralelo 3` (trilhas ao mesmo tempo: perfil × largura, e a tela larga do administrador em partes), `--prazo 100` (minutos; passado o prazo, só as checagens de tela), `--dev` (next dev), `--porta 3399`, `--saida <pasta>`, `--relatorio <pasta>`. O Playwright não é dependência do projeto: o robô usa o da máquina, ou `npm i --no-save playwright` e `npx playwright install chromium`.
 
 No GitHub Actions (`.github/workflows/robo-varredura.yml`): a varredura completa roda toda madrugada (05h UTC) e pode ser disparada à mão (Actions › Robô de varredura › Run workflow). Em todo PR roda o subconjunto rápido, com limite de 8 minutos. O relatório e os prints ficam no artefato `robo-varredura-<modo>`. O resumo também aparece na página da execução.
 

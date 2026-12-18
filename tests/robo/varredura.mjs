@@ -7,6 +7,7 @@
 //
 // Opções: --perfis admin,tecnico  --porta 3399  --dev (next dev em vez do build)  --saida <pasta>  --relatorio <pasta>
 //         --limite-rotas N (para testar o próprio robô)  --sem-servidor (usa ROBO_BASE_URL já no ar; ver README)
+//         --paralelo N (trilhas ao mesmo tempo; padrão 3 no completo, 2 no rápido)
 //         --prazo M (minutos: passado o prazo, só checa as telas, sem cliques nem links; o relatório sai sempre)
 import fs from "node:fs";
 import path from "node:path";
@@ -28,7 +29,7 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.resolve(AQUI, "../..");
 
 function opcoes(argv) {
-  const o = { modo: "completo", prazo: null, porta: 3399, dev: false, semServidor: false, perfis: null, limiteRotas: Infinity, saida: path.join(RAIZ, "tests/robo/saida"), relatorio: path.join(RAIZ, "docs/varredura/robo") };
+  const o = { modo: "completo", prazo: null, paralelo: null, porta: 3399, dev: false, semServidor: false, perfis: null, limiteRotas: Infinity, saida: path.join(RAIZ, "tests/robo/saida"), relatorio: path.join(RAIZ, "docs/varredura/robo") };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const v = () => argv[++i];
@@ -39,11 +40,13 @@ function opcoes(argv) {
     else if (a === "--perfis") o.perfis = v().split(",");
     else if (a === "--limite-rotas") o.limiteRotas = Number(v());
     else if (a === "--prazo") o.prazo = Number(v());
+    else if (a === "--paralelo") o.paralelo = Number(v());
     else if (a === "--saida") o.saida = path.resolve(v());
     else if (a === "--relatorio") o.relatorio = path.resolve(v());
     else throw new Error(`Opção desconhecida: ${a}`);
   }
   if (!["completo", "rapido"].includes(o.modo)) throw new Error("--modo completo | rapido");
+  o.paralelo ??= o.modo === "completo" ? 3 : 2;
   return o;
 }
 
@@ -106,11 +109,13 @@ async function main() {
 
   const browser = await pw.chromium.launch();
   const perfis = PERFIS.filter((p) => !o.perfis || o.perfis.includes(p.id));
+  const porPerfil = new Map(); // estado compartilhado entre as trilhas de um perfil
+  const trilhas = [];
   try {
+    // 1. entra com cada perfil (um login só por perfil: a sessão serve às duas larguras e a todas as trilhas)
     for (const perfil of perfis) {
       const resumo = { id: perfil.id, nome: perfil.nome, telas: {}, cliques: 0, obs: "" };
       resumoPerfis.push(resumo);
-      console.log(`\n[robô] perfil: ${perfil.nome}`);
       let storageState;
       if (perfil.login) {
         try {
@@ -129,24 +134,54 @@ async function main() {
         fila.push(...doPerfil.filter((r) => r.dinamica && /\[(token|codigo)\]/.test(r.padrao)).map((r) => caminhoComTokenInexistente(r.padrao)));
       }
       fila = fila.slice(0, o.limiteRotas);
-      const linksChecados = new Map();
-      const molduraVista = new Set();
-
+      const estado = { perfil, resumo, storageState, doPerfil, fila, linksChecados: new Map(), linksPorPadrao: new Map(), moldura: { "1440": new Set(), "390": new Set() }, feitas: { "1440": new Set(), "390": new Set() } };
+      porPerfil.set(perfil.id, estado);
+      // a trilha da tela larga do administrador é longa: vai em partes (módulos inteiros em cada parte)
+      const partes = o.modo === "completo" && fila.length > 40 ? Math.max(1, o.paralelo) : 1;
       for (const tela of ["1440", "390"]) {
-        const controle = { escrita: "bloqueada", foraBloqueadas: foraNavegador };
-        const ctx = await novoContexto(browser, { tela, storageState, base, controle });
-        const page = await ctx.newPage();
-        const monitor = monitorar(page, base);
-        controle.aoAbortar = (acao) => { escritasBloqueadas++; monitor.marcarAborto(acao); };
-        const fazPrint = async (nome) => {
-          if (nPrints >= cfg.prints) return null;
-          const arq = `prints/${String(++nPrints).padStart(4, "0")}-${perfil.id}-${tela}-${slug(nome)}.png`;
-          await page.screenshot({ path: path.join(o.saida, arq) }).catch(() => {});
-          return arq;
-        };
-        const percorrer = [...fila];
-        const feitas = new Set();
-        let nTelas = 0;
+        const fatias = Array.from({ length: tela === "1440" ? partes : 1 }, () => []);
+        const modulos = [...new Set(fila.map((c) => c.split("/")[1]))];
+        fila.forEach((c) => fatias[modulos.indexOf(c.split("/")[1]) % fatias.length].push(c));
+        fatias.forEach((f, i) => trilhas.push({ estado, tela, fila: f, nome: `${perfil.id} ${tela}${fatias.length > 1 ? ` (${i + 1}/${fatias.length})` : ""}` }));
+      }
+      if (perfil.cadastros && cfg.cadastros) trilhas.push({ estado, tela: "1440", cadastros: true, fila: [], nome: `${perfil.id} cadastros` });
+    }
+    // as telas largas primeiro: são elas que acham os registros que as trilhas de 390 também abrem
+    trilhas.sort((a, b) => (a.tela === "1440" ? 0 : 1) - (b.tela === "1440" ? 0 : 1));
+
+    const rodarTrilha = async (t) => {
+      const { estado, tela } = t;
+      const { perfil, resumo, storageState, doPerfil, fila, linksChecados, linksPorPadrao } = estado;
+      const feitas = estado.feitas[tela];
+      const molduraVista = estado.moldura[tela];
+      const controle = { escrita: "bloqueada", foraBloqueadas: foraNavegador };
+      const ctx = await novoContexto(browser, { tela, storageState, base, controle });
+      const page = await ctx.newPage();
+      const monitor = monitorar(page, base);
+      controle.aoAbortar = (acao) => { escritasBloqueadas++; monitor.marcarAborto(acao); };
+      const fazPrint = async (nome) => {
+        if (nPrints >= cfg.prints) return null;
+        const arq = `prints/${String(++nPrints).padStart(4, "0")}-${perfil.id}-${tela}-${slug(nome)}.png`;
+        await page.screenshot({ path: path.join(o.saida, arq) }).catch(() => {});
+        return arq;
+      };
+      console.log(`[robô] trilha ${t.nome}: ${t.cadastros ? "cadastros" : `${t.fila.length} rotas`}`);
+      try {
+        if (t.cadastros) {
+          const novos = rotas.filter((r) => r.area === "interno" && /\/(novo|nova)$/.test(r.padrao)).slice(0, o.limiteRotas);
+          for (const r of novos) {
+            if (!noPrazo()) { cadastros.push({ rota: r.padrao, etapas: {}, parou: "prazo da rodada esgotado" }); continue; }
+            const c = await exercitarCadastro(page, { base, rota: r.padrao, controle, monitor });
+            console.log(`[robô] cadastro ${r.padrao}: ${c.parou ?? "completo"}`);
+            cadastros.push({ rota: c.rota, etapas: c.etapas, parou: c.parou });
+            if (c.achados.length) {
+              const arq = await fazPrint(`${r.padrao}-cadastro`);
+              for (const a of c.achados) achados.push({ perfil: perfil.id, tela, padrao: r.padrao, caminho: r.padrao, modulo: r.modulo, print: arq, ...a });
+            }
+          }
+          return;
+        }
+        const percorrer = [...t.fila];
         const clicaAqui = (o.modo === "rapido" && perfil.telasDeCliqueRapido ? perfil.telasDeCliqueRapido : perfil.telasDeClique).includes(tela);
         while (percorrer.length) {
           const caminho = percorrer.shift();
@@ -159,7 +194,8 @@ async function main() {
           monitor.colher();
           const tRota = Date.now();
           const resp = await page.goto(base + caminho, { waitUntil: "load", timeout: 60_000 }).catch((e) => ({ erro: e }));
-          telasAbertas++; nTelas++;
+          telasAbertas++;
+          resumo.telas[tela] = (resumo.telas[tela] ?? 0) + 1;
           await page.waitForTimeout(700);
           const registrar = async (lista, comPrint = true) => {
             if (!lista.length) return;
@@ -187,12 +223,18 @@ async function main() {
           for (const src of leitura.imagens ?? []) daTela.push({ tipo: "imagem-quebrada", detalhe: src.replace(base, "") });
           daTela.push(...monitor.colher());
           await registrar(daTela);
-          // links internos: guarda para resolver as rotas com registro e confere se abrem
+          // links internos: guarda para resolver as rotas com registro e confere se abrem (até 2 por rota: a lista
+          // de clientes tem um link por cliente, e todos levam à mesma tela)
           const aChecar = [];
           for (const h of leitura.links ?? []) {
             hrefsVistos.add(h);
-            if (!noPrazo() || LINK_PROIBIDO.test(h) || linksChecados.has(h) || linksChecados.size + aChecar.length >= cfg.linksPorPerfil) continue;
-            if (fila.includes(h.split("#")[0])) { linksChecados.set(h, "visitada"); continue; } // a rota vai ser aberta de qualquer jeito
+            if (!noPrazo() || LINK_PROIBIDO.test(h) || linksChecados.has(h) || linksChecados.size >= cfg.linksPorPerfil) continue;
+            const semHash = h.split("#")[0];
+            if (fila.includes(semHash)) { linksChecados.set(h, "visitada"); continue; } // a rota vai ser aberta de qualquer jeito
+            const p = padraoDe(semHash);
+            if ((linksPorPadrao.get(p) ?? 0) >= 2) continue;
+            linksPorPadrao.set(p, (linksPorPadrao.get(p) ?? 0) + 1);
+            linksChecados.set(h, "pendente");
             aChecar.push(h);
           }
           for (let i = 0; i < aChecar.length; i += 6) {
@@ -223,31 +265,21 @@ async function main() {
             const depois = monitor.colher();
             if (depois.length) await registrar(depois.map((a) => ({ ...a, detalhe: `${a.detalhe} (depois de um clique)` })));
           }
-          // rotas com registro: assim que um link leva a uma, ela entra na fila (no modo completo)
+          // rotas com registro: assim que um link leva a uma, ela entra na fila desta trilha (no modo completo)
           if (o.modo === "completo" && !percorrer.length) {
-            const novas = resolverDinamicas(doPerfil, hrefsVistos);
-            for (const [, c] of novas) if (!feitas.has(c) && fila.length < o.limiteRotas + 200) { fila.push(c); percorrer.push(c); }
+            for (const [, c] of resolverDinamicas(doPerfil, hrefsVistos)) if (!feitas.has(c) && !percorrer.includes(c)) percorrer.push(c);
           }
-          console.log(`[robô] ${perfil.id} ${tela} ${caminho} (${((Date.now() - tRota) / 1000).toFixed(1)} s; ${achados.length} achados até agora)`);
+          console.log(`[robô] ${t.nome} ${caminho} (${((Date.now() - tRota) / 1000).toFixed(1)} s; ${achados.length} achados até agora)`);
         }
-        resumo.telas[tela] = nTelas;
-        // cadastros (só administrador, 1440, modo completo)
-        if (perfil.cadastros && cfg.cadastros && tela === "1440" && noPrazo()) {
-          const novos = rotas.filter((r) => r.area === "interno" && /\/(novo|nova)$/.test(r.padrao)).slice(0, o.limiteRotas);
-          for (const r of novos) {
-            if (!noPrazo()) { cadastros.push({ rota: r.padrao, etapas: {}, parou: "prazo da rodada esgotado" }); continue; }
-            console.log(`[robô] cadastro ${r.padrao}`);
-            const c = await exercitarCadastro(page, { base, rota: r.padrao, controle, monitor });
-            cadastros.push({ rota: c.rota, etapas: c.etapas, parou: c.parou });
-            if (c.achados.length) {
-              const arq = await fazPrint(`${r.padrao}-cadastro`);
-              for (const a of c.achados) achados.push({ perfil: perfil.id, tela, padrao: r.padrao, caminho: r.padrao, modulo: r.modulo, print: arq, ...a });
-            }
-          }
-        }
-        await ctx.close();
+      } finally {
+        await ctx.close().catch(() => {});
       }
-    }
+    };
+
+    // 2. as trilhas, em paralelo (o.paralelo de cada vez)
+    const pendentes = [...trilhas];
+    const trabalhador = async () => { while (pendentes.length) await rodarTrilha(pendentes.shift()).catch((e) => console.error(`[robô] trilha falhou: ${e.stack ?? e}`)); };
+    await Promise.all(Array.from({ length: Math.max(1, o.paralelo) }, trabalhador));
   } finally {
     await browser.close().catch(() => {});
     servidor.parar();
