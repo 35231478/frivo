@@ -67,3 +67,21 @@ export function autorDoRegistro(acao: string, usuario: string | null | undefined
   if (ACOES_ABERTURA_CLIENTE.includes(acao) && canalDoCliente(d)) return quemAbriu(d);
   return usuario?.trim() || null;
 }
+
+/**
+ * Acessos por local (#607, item h): o contato que a pessoa digitou no QR sem login (telefone e e-mail, nessa ordem),
+ * para o campo próprio da OS. Logado no portal: nulo (o contato já é conhecido pela ficha). Nada digitado: nulo.
+ */
+export function contatoDigitadoNoQr(d: { telefone?: string | null; email?: string | null }, logado: boolean): string | null {
+  if (logado) return null;
+  const partes = [d.telefone?.trim(), d.email?.trim()].filter(Boolean);
+  return partes.length ? partes.join(" · ").slice(0, 200) : null;
+}
+
+/** O telefone para ligar, quando o contato digitado começa por ele (só os dígitos; nulo sem telefone) */
+export function telefoneDoContato(contato: string | null | undefined): string | null {
+  const primeiro = contato?.split(" · ")[0] ?? "";
+  if (primeiro.includes("@")) return null;
+  const digitos = primeiro.replace(/\D/g, "");
+  return digitos.length >= 8 ? digitos : null;
+}
