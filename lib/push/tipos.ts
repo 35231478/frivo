@@ -58,7 +58,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || p(q, "financeiro", "fluxoCaixa") },
   { id: "WHATSAPP_ALARME", rotulo: "Conversa do WhatsApp em alarme", dica: "Cliente sem resposta, ou conversa sem OS, além do tempo da empresa (contado só no horário comercial). Vai para o atendente da conversa; sem atendente, para quem atende o WhatsApp.", podeReceber: (q) => escritorio(q) && p(q, "atendimento", "atender") },
   { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do portal", dica: "O cliente abriu um chamado pelo Portal do Cliente.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
-  { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento aprovado ou recusado", dica: "O cliente respondeu um orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
+  { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento respondido pelo cliente", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
   { id: "PEDIDO_CLIENTE", rotulo: "Pedido do cliente recebido pelo portal", dica: "O comprador do cliente anexou o pedido de compra no portal. Confira e confirme (ou recuse) para liberar o faturamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   // A34: a ocorrência que esta pessoa trata (aberta, escalonada para ela ou parada na etapa além do lembrete)
   { id: "OCORRENCIA", rotulo: "Pendências técnicas a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
@@ -269,6 +269,15 @@ export function msgRespostaOrcamento(a: { id: string; codigo: string; cliente?: 
   return {
     titulo: `Orçamento ${a.aprovado ? "aprovado" : "recusado"}: ${a.codigo}`,
     corpo: juntar(a.cliente, a.aprovado ? "O cliente aprovou pelo link." : "O cliente recusou pelo link."),
+    url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
+  };
+}
+
+/** PC2-13: o cliente pediu ajuste pelo link (o orçamento voltou para rascunho) */
+export function msgAjusteOrcamento(a: { id: string; codigo: string; cliente?: string | null; quem?: string | null }): MensagemPush {
+  return {
+    titulo: `Ajuste pedido: ${a.codigo}`,
+    corpo: juntar(a.cliente, a.quem ? `${a.quem} pediu ajuste pelo link.` : "O cliente pediu ajuste pelo link."),
     url: `/orcamentos/${encodeURIComponent(a.id)}`, tag: `orcamento-${a.id}`, acao: "Abrir",
   };
 }

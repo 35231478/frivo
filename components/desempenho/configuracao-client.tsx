@@ -39,7 +39,7 @@ async function chamar(url: string, metodo: string, corpo?: unknown): Promise<str
  * Configuração do Desempenho: perfis (com a regra de cada um e quem participa), ajustes gerais e o
  * link do modo TV. A regra é travada no mês: a primeira vale já; mudança depois vale no mês seguinte.
  */
-const AJUDA_PERFIS = "Cada perfil tem a sua regra: pesos, meta mínima, faixas e bônus. Quem não está em nenhum perfil fica fora do ranking, e a mudança na regra vale a partir do mês seguinte.";
+const AJUDA_PERFIS = "Cada grupo do ranking tem a sua regra: pesos, meta mínima, faixas e bônus. Quem não está em nenhum grupo fica fora do ranking, e a mudança na regra vale a partir do mês seguinte.";
 const AJUDA_TV = "O ranking numa tela da empresa, sem login e sem valores em reais. Trocar o link desativa o anterior.";
 
 export function ConfiguracaoDesempenho({ pode }: { pode: PodeDesempenho }) {
@@ -83,15 +83,15 @@ function Perfis({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
   /** Excluir o perfil: pergunta antes (a da casa) e avisa por toast; o erro fica na seção. */
   async function excluir(perfil: PerfilNaConfiguracao) {
     const ok = await confirmar({
-      titulo: "Excluir perfil",
-      mensagem: `O perfil ${perfil.nome} e as regras dele são excluídos. Só dá para excluir um perfil sem colaboradores.`,
+      titulo: "Excluir grupo do ranking",
+      mensagem: `O grupo ${perfil.nome} e as regras dele são excluídos. Só dá para excluir um grupo sem colaboradores.`,
       confirmarTexto: "Excluir", perigo: true,
     });
     if (!ok) return;
     setErroPerfil("");
     const falha = await chamar(`/api/desempenho/perfis/${perfil.id}`, "DELETE");
     if (falha) { setErroPerfil(falha); return; }
-    toast("Perfil excluído.");
+    toast("Grupo do ranking excluído.");
     await aoMudar();
   }
 
@@ -99,14 +99,14 @@ function Perfis({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
     <section className="space-y-3" data-secao-perfis>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-semibold text-ink flex items-center gap-1.5">Perfis e regras <Dica texto={AJUDA_PERFIS} rotulo="Perfis e regras" /></h2>
+          <h2 className="font-semibold text-ink flex items-center gap-1.5">Grupos do ranking e regras <Dica texto={AJUDA_PERFIS} rotulo="Grupos do ranking e regras" /></h2>
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={() => setEditando("novo")} data-novo-perfil><Plus className="w-4 h-4" /> Novo perfil</Button>
+        <Button type="button" size="sm" variant="outline" onClick={() => setEditando("novo")} data-novo-perfil><Plus className="w-4 h-4" /> Novo grupo do ranking</Button>
       </div>
       <Erro texto={erroPerfil} data-erro-excluir-perfil="" />
       {cfg.perfis.length === 0 && (
         <div className="bg-white border border-surface-border rounded-xl" data-sem-perfis>
-          <ListaVazia mensagem="Nenhum perfil cadastrado." />
+          <ListaVazia mensagem="Nenhum grupo do ranking cadastrado." />
         </div>
       )}
       <div className="grid gap-3 lg:grid-cols-2">
@@ -181,14 +181,14 @@ function CartaoPerfil({ perfil, cfg, aoMudar, aoEditar, aoRegra, aoExcluir }: {
             </p>
             <ResumoRegra regra={perfil.vigente} tipo={perfil.tipo} />
           </>
-        ) : <p className="text-sm text-atencao-texto" data-perfil-sem-regra>Sem regra: ninguém é medido por este perfil ainda.</p>}
+        ) : <p className="text-sm text-atencao-texto" data-perfil-sem-regra>Sem regra: ninguém é medido por este grupo ainda.</p>}
         {perfil.agendada && (
           <div className="rounded-lg border border-atencao/30 bg-atencao-claro/50 px-3 py-2 space-y-1" data-regra-agendada={perfil.agendada.vigenteDesde}>
             <p className="text-xs font-medium text-atencao-texto flex items-center gap-1.5"><CalendarClock className="w-3.5 h-3.5" aria-hidden /> Mudança que vale a partir de {competenciaCurta(perfil.agendada.vigenteDesde)}</p>
             <ResumoRegra regra={perfil.agendada} tipo={perfil.tipo} />
             <button type="button" className="text-xs font-medium text-ink underline disabled:opacity-50" disabled={ocupado} data-descartar-agendada
               onClick={async () => {
-                const ok = await confirmar({ titulo: "Descartar a mudança", mensagem: `A regra agendada do perfil ${perfil.nome} é descartada e a regra em vigor continua valendo.`, confirmarTexto: "Descartar", perigo: true });
+                const ok = await confirmar({ titulo: "Descartar a mudança", mensagem: `A regra agendada do grupo ${perfil.nome} é descartada e a regra em vigor continua valendo.`, confirmarTexto: "Descartar", perigo: true });
                 if (ok) await fazer(`/api/desempenho/perfis/${perfil.id}/regra`, "DELETE", undefined, "Mudança agendada descartada.");
               }}>Descartar esta mudança</button>
           </div>
@@ -198,13 +198,13 @@ function CartaoPerfil({ perfil, cfg, aoMudar, aoEditar, aoRegra, aoExcluir }: {
 
       <div className="px-4 py-3 space-y-2 flex-1" data-participantes>
         <p className="text-xs font-medium text-ink-muted">Colaboradores ({perfil.participantes.length})</p>
-        {perfil.participantes.length === 0 && <p className="text-sm text-ink-muted" data-sem-participantes>Ninguém neste perfil.</p>}
+        {perfil.participantes.length === 0 && <p className="text-sm text-ink-muted" data-sem-participantes>Ninguém neste grupo.</p>}
         <ul className="space-y-1">
           {perfil.participantes.map((x) => (
             <li key={x.tecnicoId} className="flex items-center gap-2" data-participante={x.nome}>
               <span className="flex-1 min-w-0 text-sm text-ink truncate">{x.nome}</span>
-              <Select aria-label={`Perfil de ${x.nome}`} value={perfil.id} disabled={ocupado} className="w-40 text-xs py-1.5" data-mudar-perfil
-                onChange={(e) => fazer("/api/desempenho/participantes", "POST", { tecnicoId: x.tecnicoId, perfilId: e.target.value }, `${x.nome} mudou de perfil.`)}>
+              <Select aria-label={`Grupo do ranking de ${x.nome}`} value={perfil.id} disabled={ocupado} className="w-40 text-xs py-1.5" data-mudar-perfil
+                onChange={(e) => fazer("/api/desempenho/participantes", "POST", { tecnicoId: x.tecnicoId, perfilId: e.target.value }, `${x.nome} mudou de grupo.`)}>
                 {cfg.perfis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
               </Select>
               <button type="button" className={cn(botaoIcone, "hover:text-atrasado hover:bg-atrasado-claro")} disabled={ocupado} title="Excluir do ranking" aria-label={`Excluir ${x.nome} do Desempenho`}
@@ -216,12 +216,12 @@ function CartaoPerfil({ perfil, cfg, aoMudar, aoEditar, aoRegra, aoExcluir }: {
           ))}
         </ul>
         <div className="flex items-center gap-2 pt-1">
-          <Select aria-label={`Adicionar colaborador ao perfil ${perfil.nome}`} value={novo} onChange={(e) => setNovo(e.target.value)} className="flex-1 text-sm" disabled={ocupado} data-novo-participante>
-            <option value="">{cfg.disponiveis.length ? "Adicionar colaborador…" : "Todos os colaboradores ativos já têm perfil"}</option>
+          <Select aria-label={`Adicionar colaborador ao grupo ${perfil.nome}`} value={novo} onChange={(e) => setNovo(e.target.value)} className="flex-1 text-sm" disabled={ocupado} data-novo-participante>
+            <option value="">{cfg.disponiveis.length ? "Adicionar colaborador…" : "Todos os colaboradores ativos já têm grupo"}</option>
             {cfg.disponiveis.map((t) => <option key={t.id} value={t.id}>{t.cargo ? `${t.nome} (${t.cargo})` : t.nome}</option>)}
           </Select>
           <Button type="button" size="sm" variant="outline" disabled={!novo} loading={ocupado && !!novo} data-adicionar-participante
-            onClick={() => fazer("/api/desempenho/participantes", "POST", { tecnicoId: novo, perfilId: perfil.id }, "Colaborador adicionado ao perfil.")}><UserPlus className="w-3.5 h-3.5" /> Adicionar</Button>
+            onClick={() => fazer("/api/desempenho/participantes", "POST", { tecnicoId: novo, perfilId: perfil.id }, "Colaborador adicionado ao grupo.")}><UserPlus className="w-3.5 h-3.5" /> Adicionar</Button>
         </div>
         <Erro texto={erro} data-erro-perfil="" />
       </div>
@@ -239,23 +239,23 @@ function FormularioPerfil({ perfil, aoFechar, aoSalvar }: PropsDialogo & { perfi
   const tipoTravado = !!perfil && (!!perfil.vigente || !!perfil.agendada);
 
   async function salvar() {
-    if (nome.trim().length < 2) { setErro("Dê um nome ao perfil (mínimo 2 caracteres)."); return; }
+    if (nome.trim().length < 2) { setErro("Dê um nome ao grupo (mínimo 2 caracteres)."); return; }
     setSalvando(true);
     const falha = await chamar(perfil ? `/api/desempenho/perfis/${perfil.id}` : "/api/desempenho/perfis", perfil ? "PUT" : "POST", { nome, tipo });
     setSalvando(false);
     if (falha) { setErro(falha); return; }
-    toast(perfil ? "Perfil salvo." : "Perfil criado.");
+    toast(perfil ? "Grupo do ranking salvo." : "Grupo do ranking criado.");
     await aoSalvar();
   }
 
   return (
-    <Modal aberto onFechar={aoFechar} titulo={perfil ? "Editar perfil" : "Novo perfil"}>
+    <Modal aberto onFechar={aoFechar} titulo={perfil ? "Editar grupo do ranking" : "Novo grupo do ranking"}>
       <div className="space-y-4" data-modal-perfil>
         <FormField label="Nome" required>
-          <Input aria-label="Nome do perfil" value={nome} maxLength={NOME_PERFIL_MAX} onChange={(e) => { setNome(e.target.value); setErro(""); }} placeholder="Ex: Preventiva" data-campo-nome />
+          <Input aria-label="Nome do grupo" value={nome} maxLength={NOME_PERFIL_MAX} onChange={(e) => { setNome(e.target.value); setErro(""); }} placeholder="Ex: Preventiva" data-campo-nome />
         </FormField>
-        <FormField label="O que o perfil mede" hint={tipoTravado ? "O tipo não muda depois que o perfil tem regra." : undefined}>
-          <div className="grid gap-2" role="radiogroup" aria-label="O que o perfil mede">
+        <FormField label="O que o grupo mede" hint={tipoTravado ? "O tipo não muda depois que o grupo tem regra." : undefined}>
+          <div className="grid gap-2" role="radiogroup" aria-label="O que o grupo mede">
             {TIPOS_PERFIL.map((t) => (
               <button key={t} type="button" role="radio" aria-checked={tipo === t} disabled={tipoTravado} onClick={() => setTipo(t)} data-tipo-opcao={t}
                 className={cn("rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-60",
@@ -269,7 +269,7 @@ function FormularioPerfil({ perfil, aoFechar, aoSalvar }: PropsDialogo & { perfi
         <Erro texto={erro} data-erro-modal-perfil="" />
         <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
           <Button type="button" variant="secondary" onClick={aoFechar}>Cancelar</Button>
-          <Button type="button" loading={salvando} onClick={salvar} data-salvar-perfil>{perfil ? "Salvar" : "Criar perfil"}</Button>
+          <Button type="button" loading={salvando} onClick={salvar} data-salvar-perfil>{perfil ? "Salvar" : "Criar grupo"}</Button>
         </div>
       </div>
     </Modal>
@@ -325,7 +325,7 @@ function FormularioRegra({ perfil, cfg, aoFechar, aoSalvar }: PropsDialogo & { p
   );
 
   return (
-    <Modal aberto onFechar={aoFechar} titulo={`Regra do perfil ${perfil.nome}`} tamanho="lg">
+    <Modal aberto onFechar={aoFechar} titulo={`Regra do grupo ${perfil.nome}`} tamanho="lg">
       <div className="space-y-5" data-modal-regra>
         <p className={cn("text-sm rounded-lg border px-3 py-2", primeira ? "border-surface-border bg-surface-alt text-ink" : "border-atencao/30 bg-atencao-claro text-atencao-texto")} data-vigencia-da-regra={vale}>
           {primeira

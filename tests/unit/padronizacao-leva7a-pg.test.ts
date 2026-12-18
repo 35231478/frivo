@@ -9,7 +9,8 @@
  *    movimento anterior continua lá, intacto, com o saldo resultante de cada um;
  *  - POST .../separacao e .../devolucao exigem Estoque › separar — sem ela, 403, e material e saldo
  *    ficam exatamente como estavam;
- *  - nada atravessa de outra empresa.
+ *  - nada atravessa de outra empresa;
+ *  - ES-03: a entrada lançada à mão grava a origem ENTRADA_MANUAL (o extrato filtra por ela).
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/padronizacao-leva7a-pg
  */
@@ -118,6 +119,22 @@ describe.skipIf(!URL_PG)("Leva 7A — Estoque (PostgreSQL real)", () => {
     expect([mv.tipo, Number(mv.quantidade), Number(mv.saldoApos)]).toEqual(["ENTRADA", 10, 10]);
     expect(mv.usuarioId).toBe("uA");
     expect(await saldo()).toBe(10);
+    // ES-03 (varredura 16/12): a entrada lançada à mão tem origem própria (o enum do banco aceita o valor novo)
+    expect(mv.origem).toBe("ENTRADA_MANUAL");
+    expect(r.json.movimentacao.origem).toBe("ENTRADA_MANUAL");
+  });
+
+  it("ES-03: o extrato filtra a entrada manual; a entrada antiga (COMPRA) continua como estava", async () => {
+    await prisma.movimentacaoEstoque.create({ data: { empresaId: "e1", produtoId: "p1", tipo: "ENTRADA", origem: "COMPRA", quantidade: 2, saldoApos: 2, data: new Date("2026-10-01T12:00:00Z") } });
+    await prisma.produto.update({ where: { id: "p1" }, data: { saldo: 2 } });
+    await lancar("p1", { operacao: "ENTRADA", quantidade: 3, custoUnitario: 40 });
+    const { extratoProduto } = await import("@/lib/estoque/servidor");
+    const so = async (origem: string) => (await extratoProduto("e1", "p1", { origem }))!.movimentacoes.map((m) => [m.origem, m.quantidade]);
+    expect(await so("ENTRADA_MANUAL")).toEqual([["ENTRADA_MANUAL", 3]]);
+    expect(await so("COMPRA")).toEqual([["COMPRA", 2]]);
+    // A entrada manual com custo continua sendo referência de preço ("Última compra" do pedido), como antes
+    const { ultimasCompras } = await import("@/lib/compras/pedido-server");
+    expect((await ultimasCompras("e1", ["p1"])).p1).toMatchObject({ valorUnitario: 40, fornecedor: null });
   });
 
   /* ───── o cuidado do razão ───── */

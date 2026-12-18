@@ -21,9 +21,14 @@ describe("ciclo e status automático", () => {
   it("a ordem do ciclo e os rótulos", () => {
     expect(CICLO_PEDIDO.map((s) => LABEL_STATUS_PEDIDO[s])).toEqual(["Solicitado", "Em cotação", "Parcial", "Concluído", "Cancelado"]);
   });
-  it("baixar/enviar: só Solicitado vira Em cotação; os outros ficam", () => {
-    expect(statusAposEnvio("SOLICITADO")).toBe("COTANDO");
-    for (const s of ["COTANDO", "PARCIAL", "CONCLUIDO", "CANCELADO"]) expect(statusAposEnvio(s)).toBe(s);
+  it("enviar: só Solicitado vira Em cotação; os outros ficam", () => {
+    for (const canal of ["EMAIL", "WHATSAPP"] as const) {
+      expect(statusAposEnvio("SOLICITADO", canal)).toBe("COTANDO");
+      for (const s of ["COTANDO", "PARCIAL", "CONCLUIDO", "CANCELADO"]) expect(statusAposEnvio(s, canal)).toBe(s);
+    }
+  });
+  it("CO-07: baixar o PDF não muda a situação do pedido", () => {
+    for (const s of ["SOLICITADO", "COTANDO", "PARCIAL", "CONCLUIDO", "CANCELADO"]) expect(statusAposEnvio(s, "BAIXAR")).toBe(s);
   });
   it("concluída/cancelada (e o legado Entregue) travam a edição; o resto edita", () => {
     for (const s of ["CONCLUIDO", "CANCELADO", "ENTREGUE"]) { expect(pedidoEncerrado(s)).toBe(true); expect(pedidoEditavel(s)).toBe(false); }

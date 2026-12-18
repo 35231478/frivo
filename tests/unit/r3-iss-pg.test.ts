@@ -127,7 +127,9 @@ describe.skipIf(!URL_PG)("ISS pelo local atendido (PostgreSQL real)", () => {
     expect(canedo).toMatchObject({ aliquota: 2, retido: true, valorServicos: 100, locais: ["Senador Canedo/GO"], incidencia: { tipo: "LOCAL", cidade: "Senador Canedo" } });
     // empresa sem município (sem Dados fiscais nem cidade): não há incidência a informar, vale o serviço
     expect(p.grupos.find((g: any) => g.municipio === null)).toMatchObject({ aliquota: 5, retido: false, locais: ["Goiânia/GO"], incidencia: null });
-    expect(p.tomador).toEqual({ nome: "Rede Exemplo", cpfCnpj: "11.111.111/0001-11" });
+    expect(p.tomador).toMatchObject({ nome: "Rede Exemplo", cpfCnpj: "11.111.111/0001-11" });
+    // o bloco "Informações do cliente" mostra o endereço do cadastro do cliente (o mesmo que vai na nota)
+    expect(p.tomador).toMatchObject({ cidade: "Goiânia", estado: "GO" });
     // o endereço do tomador segue o do cliente: nenhuma pendência fala do local da OS
     expect(JSON.stringify(p.pendencias)).not.toContain("Senador Canedo");
   });

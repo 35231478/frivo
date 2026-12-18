@@ -3,7 +3,7 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { z } from "zod";
 import { caixaNome } from "@/lib/texto/zod";
 import { prisma } from "@/lib/prisma";
-import { equipeSchema } from "@/lib/validations";
+import { equipeEdicaoSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
 import { impactoEquipe, lerMotivo } from "@/lib/inativacao-server";
@@ -45,7 +45,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
 
   const body = await req.json();
-  const parsed = equipeSchema.safeParse(body);
+  // Campo ausente = não muda (a ficha manda só foto, veículos e observações; o montador cuida do resto)
+  const parsed = equipeEdicaoSchema.safeParse(body);
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
   const { membroIds, veiculoId, veiculoIds, confirmarDesvinculo, liderId, status, foto: fotoEnviada, ...rest } = parsed.data;
@@ -64,7 +65,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (impacto?.bloqueio) return NextResponse.json({ erro: impacto.bloqueio }, { status: 409 });
   }
 
-  if (!(await validarPessoasEquipe(empresaId, membroIds, liderId)))
+  if (!(await validarPessoasEquipe(empresaId, membroIds ?? [], liderId)))
     return NextResponse.json({ erro: "Colaborador inválido." }, { status: 400 });
 
   // Veículos: nunca desvincula sem confirmação explícita
@@ -85,10 +86,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const equipe = await prisma.equipe.update({
     where: { id },
     data: {
-      ...rest,
+      ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
       ...(foto.foto !== undefined && { foto: foto.foto }),
-      liderId: liderId || null,
-      membros: { set: membroIds.map((mid) => ({ id: mid })) },
+      ...(liderId !== undefined && { liderId: liderId || null }),
+      ...(membroIds !== undefined && { membros: { set: membroIds.map((mid) => ({ id: mid })) } }),
     },
     omit: { foto: true },
   });

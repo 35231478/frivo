@@ -20,7 +20,7 @@ const ler = (rel: string) => readFileSync(join(RAIZ, rel), "utf8");
 const CERCA: Record<string, { usa: string[]; por: string }> = {
   // ── Telas ──
   "app/(portal)/portal/(protegido)/dashboard/page.tsx": {
-    usa: ["locaisDoPortal(user", "escopoDasOs({ ...user", "...escopoDoContrato(user)", "...escopoDoLocal(user)", "locais: locaisDoContato(user)", "equipamentosDoPortal(user)", "equipamentosQuePrecisamDeAtencao({ ...user"],
+    usa: ["locaisDoPortal(user", "escopoDasOs({ ...user", "...escopoDoContrato(user)", "orcamentosQueOContatoAprova(user", "locais: locaisDoContato(user)", "equipamentosDoPortal(user)", "equipamentosQuePrecisamDeAtencao({ ...user"],
     por: "OS, confirmações, orçamentos, contratos, PMOC, equipamentos e o filtro de local; fatura e boleto pelas permissões (só Administrador)",
   },
   "app/(portal)/portal/(protegido)/chamados/page.tsx": { usa: ["...escopoDasOs(user)", "locaisDoPortal(user)"], por: "a lista e o filtro de local" },
@@ -35,7 +35,8 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/(portal)/portal/(protegido)/reclamacao/page.tsx": { usa: ["locaisDoPortal(user", "...dentroDoLocal(user)"], por: "os locais e equipamentos do formulário" },
   "app/(portal)/portal/(protegido)/financeiro/page.tsx": { usa: ['exigePermissao(sessao, "verFinanceiro")'], por: "só Administrador: o Usuário de local perde verFinanceiro (permissoesDoPapel)" },
   "app/(portal)/portal/(protegido)/pedidos-compra/page.tsx": { usa: ["acessoPedidoNoPortal(user)"], por: "só Administrador: acessoPedidoNoPortal recusa o papel LOCAL" },
-  "app/(portal)/portal/(protegido)/layout.tsx": { usa: ["acessoPedidoNoPortal(sessao.user)", "temObrasNoPortal(sessao.user)"], por: "o menu segue as mesmas regras" },
+  "app/(portal)/portal/(protegido)/layout.tsx": { usa: ["acessoPedidoNoPortal(sessao.user)", "temObrasNoPortal(sessao.user)", "orcamentosDoHistorico(sessao.user"], por: "o menu segue as mesmas regras" },
+  "app/(portal)/portal/(protegido)/orcamentos/page.tsx": { usa: ["orcamentosDoHistorico(user", "locaisDoPortal(user"], por: "PC2-14: a regra de quem aprova (o local só com a chave ligada, nos locais dele) e o filtro de local" },
   "app/(portal)/portal/(protegido)/[...naoExiste]/page.tsx": { usa: [], por: "sem dados (404)" },
   "app/(portal)/portal/definir-senha/page.tsx": { usa: [], por: "entrada, sem dados do cliente" },
   "app/(portal)/portal/esqueci-senha/page.tsx": { usa: [], por: "entrada, sem dados do cliente" },
@@ -57,6 +58,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/obras/[id]/documentos/[documentoId]/route.ts": { usa: ["documentoDoPortal(g.acesso"], por: "guardaPortalObras leva o papel e os locais" },
   "app/api/portal/reclamacoes/route.ts": { usa: ["locaisDoContato(sessao.user)", "sessao.user.localPadrao"], por: "reclama só dos locais do contato" },
   "app/api/portal/boletos/[id]/pdf/route.ts": { usa: ["permissoes?.verBoletos"], por: "só Administrador: o Usuário de local perde verBoletos" },
+  "app/api/portal/notas-fiscais/[id]/arquivo/route.ts": { usa: ["permissoes?.verFinanceiro", "arquivoNotaDoCliente(sessao.user.empresaId, sessao.user.clienteId"], por: "só Administrador: o Usuário de local perde verFinanceiro (PC2-18)" },
   "app/api/portal/pedidos-compra/route.ts": { usa: ["podePedidoNoPortal(sessao.user"], por: "só Administrador: podePedidoNoPortal recusa o papel LOCAL" },
   "app/api/portal/pedidos-compra/[id]/anexo/route.ts": { usa: ['sessao.user.papel === "LOCAL"'], por: "só Administrador" },
   "app/api/portal/definir-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
@@ -79,6 +81,7 @@ const LEITORES: Record<string, string[]> = {
   "lib/os/aceite-server.ts": ['status: "CONCLUIDA", ...escopo'],
   "lib/pedido-cliente/portal-server.ts": ['if (user.papel === "LOCAL")'],
   "lib/pedido-cliente/lembretes.ts": ['if (contato.papel === "LOCAL") return false;'],
+  "lib/portal/orcamento-local-server.ts": ["if (!(await localAprovaOrcamento(u.empresaId, u.clienteId))) return null;", "...escopoDoLocal(u)", "const w = await orcamentosQueOContatoAprova(u, verValores);"],
   "lib/sessao-portal.ts": ["permissoesDoPapel(escopo.papel", "locais: escopo.locais"],
   "lib/auth-portal.ts": ["permissoesDoPapel(escopo.papel", "locais: escopo.locais"],
 };

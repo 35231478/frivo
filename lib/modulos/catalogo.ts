@@ -259,7 +259,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     permissoes: [["documentos", "criar"], ["documentos", "gerenciar"], ["documentos", "disciplinar"]],
   },
   {
-    id: "documentacao-equipe", nome: "Documentação ao cliente", icone: "FolderOutput", categoria: "equipe", gateAtivo: true,
+    id: "documentacao-equipe", nome: "Documentação da equipe", icone: "FolderOutput", categoria: "equipe", gateAtivo: true,
     descricao: "O pacote de documentos da equipe que vai ao cliente por link, zip ou e-mail.",
     aoDesligar: "Os envios já feitos ficam guardados; o envio de documentação da equipe sai da ficha do cliente.",
     // "/documentacao/<token>" (o pacote que o cliente recebeu) continua abrindo até vencer ou ser revogado.

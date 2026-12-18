@@ -8,6 +8,8 @@ import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-serve
 import { comissoesNaAprovacao } from "@/lib/comissoes/servidor";
 import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 import { aoAprovarOrcamento } from "@/lib/orcamentos/aprovado-server";
+import { getPortalSession } from "@/lib/auth-portal";
+import { contatoQueAprovou } from "@/lib/portal/orcamento-local-server";
 
 /**
  * Aceite digital no link público: nome, CPF e assinatura de quem aprova, com data/hora, IP e
@@ -37,6 +39,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const cpfLimpo = parsed.data.cpf.replace(/\D/g, "");
   const ip = ipDaRequisicao(req.headers);
   const nome = parsed.data.nome.trim();
+  // Acessos por local (#607, item f): quem estava logado no portal (do mesmo cliente) fica anotado. Sem login, ou com
+  // a sessão de outro cliente, aprova como sempre (o link é a chave) e fica sem o acesso anotado.
+  const sessaoPortal = await getPortalSession().catch(() => null);
+  const aprovadoPorContatoId = await contatoQueAprovou(sessaoPortal?.user, orcamento);
 
   const r = await prisma.orcamento.updateMany({
     where: { id: orcamento.id, status: "ENVIADO" },
@@ -48,6 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       assinaturaUrl: parsed.data.assinaturaUrl,
       aprovadoIp: ip,
       aprovadoUserAgent: req.headers.get("user-agent")?.slice(0, 300) ?? null,
+      aprovadoPorContatoId,
     },
   });
   if (r.count !== 1) return NextResponse.json({ erro: "Este orçamento não está disponível para aprovação" }, { status: 400 });

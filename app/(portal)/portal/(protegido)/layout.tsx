@@ -2,7 +2,8 @@ import { requirePortalSession, getPortalBranding } from "@/lib/portal-server";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { acessoPedidoNoPortal } from "@/lib/pedido-cliente/portal-server";
 import { temObrasNoPortal } from "@/lib/projetos/portal-server";
-import { modulosDoPortal } from "@/lib/portal/modulos-server";
+import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
+import { orcamentosDoHistorico } from "@/lib/portal/orcamento-local-server";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,10 @@ export default async function PortalProtegidoLayout({ children }: { children: Re
     getPortalBranding(sessao.user.empresaId), acessoPedidoNoPortal(sessao.user), temObrasNoPortal(sessao.user).catch(() => false),
     modulosDoPortal(sessao.user.empresaId),
   ]);
+  // PC2-14: a aba Orçamentos segue a regra da tela (o Usuário de local, só com "Aprovar orçamento do local" ligado)
+  const orcamentos = modulos.orcamentos
+    ? (await orcamentosDoHistorico(sessao.user, !!permissoesComModulos(sessao.user.permissoes, modulos).verValores).catch(() => null)) !== null
+    : false;
 
   return (
     <PortalShell
@@ -22,6 +27,7 @@ export default async function PortalProtegidoLayout({ children }: { children: Re
       permissoes={sessao.user.permissoes ?? {}}
       pedidoCompra={pedido.pode}
       obras={obras}
+      orcamentos={orcamentos}
       modulos={modulos}
     >
       {/* Loja de Módulos: portal desligado pela empresa = a mensagem clara no lugar de qualquer tela */}

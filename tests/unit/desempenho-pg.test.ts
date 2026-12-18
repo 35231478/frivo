@@ -227,24 +227,24 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
   });
 
   it("perfil: criar, nome repetido, editar, excluir — e o perfil de outra empresa não existe para mim", async () => {
-    expect(await erro(chamar(R.perfis, "POST", {}, { nome: "A", tipo: "TECNICO" }))).toMatch(/^400 Dê um nome ao perfil/);
-    expect(await erro(chamar(R.perfis, "POST", {}, { nome: "Preventiva", tipo: "TECNICO" }))).toBe("409 Já existe um perfil com este nome.");
+    expect(await erro(chamar(R.perfis, "POST", {}, { nome: "A", tipo: "TECNICO" }))).toMatch(/^400 Dê um nome ao grupo/);
+    expect(await erro(chamar(R.perfis, "POST", {}, { nome: "Preventiva", tipo: "TECNICO" }))).toBe("409 Já existe um grupo do ranking com este nome.");
     const criado = await chamar(R.perfis, "POST", {}, { nome: "  Ajudante  ", tipo: "TECNICO" });
     expect(criado.status).toBe(201);
     expect(await prisma.desempenhoPerfil.findUnique({ where: { id: criado.json.id } })).toMatchObject({ nome: "Ajudante", tipo: "TECNICO", empresaId: "e1", ordem: 4 });
     expect((await chamar(R.perfil, "PUT", { id: criado.json.id }, { nome: "Auxiliar", tipo: "GESTAO" })).status).toBe(200); // sem regra, o tipo ainda muda
-    expect(await erro(chamar(R.perfil, "PUT", { id: criado.json.id }, { nome: "Corretiva", tipo: "GESTAO" }))).toBe("409 Já existe um perfil com este nome.");
+    expect(await erro(chamar(R.perfil, "PUT", { id: criado.json.id }, { nome: "Corretiva", tipo: "GESTAO" }))).toBe("409 Já existe um grupo do ranking com este nome.");
     expect(await prisma.desempenhoPerfil.findUnique({ where: { id: criado.json.id } })).toMatchObject({ nome: "Auxiliar", tipo: "GESTAO" });
     // Outra empresa: não vê, não edita, não exclui
     gestao({ empresaId: "e2" });
-    expect(await erro(chamar(R.perfil, "PUT", { id: criado.json.id }, { nome: "Roubado", tipo: "TECNICO" }))).toBe("404 Perfil não encontrado.");
-    expect(await erro(chamar(R.perfil, "DELETE", { id: criado.json.id }))).toBe("404 Perfil não encontrado.");
-    expect(await erro(chamar(R.regra, "PUT", { id: criado.json.id }, REGRA()))).toBe("404 Perfil não encontrado.");
+    expect(await erro(chamar(R.perfil, "PUT", { id: criado.json.id }, { nome: "Roubado", tipo: "TECNICO" }))).toBe("404 Grupo do ranking não encontrado.");
+    expect(await erro(chamar(R.perfil, "DELETE", { id: criado.json.id }))).toBe("404 Grupo do ranking não encontrado.");
+    expect(await erro(chamar(R.regra, "PUT", { id: criado.json.id }, REGRA()))).toBe("404 Grupo do ranking não encontrado.");
     await prisma.desempenhoConfig.deleteMany({ where: { empresaId: "e2" } }); await prisma.desempenhoPerfil.deleteMany({ where: { empresaId: "e2" } });
     gestao();
     expect((await chamar(R.perfil, "DELETE", { id: criado.json.id })).status).toBe(200);
     expect(await prisma.desempenhoPerfil.count({ where: { id: criado.json.id } })).toBe(0);
-    expect(await erro(chamar(R.perfil, "DELETE", { id: criado.json.id }))).toBe("404 Perfil não encontrado.");
+    expect(await erro(chamar(R.perfil, "DELETE", { id: criado.json.id }))).toBe("404 Grupo do ranking não encontrado.");
   });
 
   it("REGRA TRAVADA: a primeira vale já no mês; mudar depois grava para o mês seguinte — a do mês não é tocada", async () => {
@@ -263,7 +263,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect(cfg.vigente).toMatchObject({ vigenteDesde: "2026-11", metaMinima: 70, faixas: REGRA().faixas });
     expect(cfg.agendada).toMatchObject({ vigenteDesde: "2026-12", metaMinima: 75 });
     // Com regra, o tipo do perfil não muda mais
-    expect(await erro(chamar(R.perfil, "PUT", { id }, { nome: "Preventiva", tipo: "GESTAO" }))).toMatch(/^409 O tipo do perfil não muda/);
+    expect(await erro(chamar(R.perfil, "PUT", { id }, { nome: "Preventiva", tipo: "GESTAO" }))).toMatch(/^409 O tipo do grupo não muda/);
     expect((await chamar(R.perfil, "PUT", { id }, { nome: "Preventiva", tipo: "TECNICO" })).status).toBe(200);
   });
 
@@ -295,10 +295,10 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect((await chamar(R.participantes, "POST", {}, { tecnicoId: "t2", perfilId: corr })).status).toBe(200); // muda de perfil
     expect(await prisma.desempenhoParticipante.findMany({ where: { tecnicoId: "t2" }, select: { perfilId: true, empresaId: true } })).toEqual([{ perfilId: corr, empresaId: "e1" }]);
     expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "tE2", perfilId: prev }))).toBe("404 Colaborador não encontrado.");
-    expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "t2", perfilId: "nao-existe" }))).toBe("404 Perfil não encontrado.");
+    expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "t2", perfilId: "nao-existe" }))).toBe("404 Grupo do ranking não encontrado.");
     expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "t2" }))).toMatch(/^400 /);
     // Perfil com gente não é excluído
-    expect(await erro(chamar(R.perfil, "DELETE", { id: corr }))).toMatch(/^409 Este perfil tem colaboradores/);
+    expect(await erro(chamar(R.perfil, "DELETE", { id: corr }))).toMatch(/^409 Este grupo tem colaboradores/);
     expect((await chamar(R.participante, "DELETE", { tecnicoId: "t2" })).status).toBe(200);
     expect(await erro(chamar(R.participante, "DELETE", { tecnicoId: "t2" }))).toBe("404 Este colaborador não está no Desempenho.");
     // A outra empresa não tira participante meu
@@ -758,7 +758,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     const prev = await perfilId("Preventiva");
     expect(await erro(chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "K" }))).toMatch(/^400 Dê um título/);
     expect(await erro(chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Kit", imagem: "data:image/svg+xml;base64,QUJD" }))).toMatch(/^400 A imagem do brinde/);
-    expect(await erro(chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Kit", perfilId: "nao-existe" }))).toBe("404 Perfil não encontrado.");
+    expect(await erro(chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Kit", perfilId: "nao-existe" }))).toBe("404 Grupo do ranking não encontrado.");
     const kit = await chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Kit de ferramentas", descricao: "Para o 1º lugar", perfilId: prev, imagem: IMAGEM });
     const jantar = await chamar(R.premiacoes, "POST", {}, { competencia: MES, titulo: "Vale-jantar" });
     const dezembro = await chamar(R.premiacoes, "POST", {}, { competencia: "2026-12", titulo: "Folga extra" });
@@ -950,7 +950,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect(meu).not.toBe(dela);
     await servico({ tecnicos: ["tE2"], empresaId: "e2", equipamento: null, ressalva: "Ficou pingando" });
     expect((await chamar(R.participantes, "POST", {}, { tecnicoId: "tE2", perfilId: dela })).status).toBe(200);
-    expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "tE2", perfilId: meu }))).toBe("404 Perfil não encontrado.");
+    expect(await erro(chamar(R.participantes, "POST", {}, { tecnicoId: "tE2", perfilId: meu }))).toBe("404 Grupo do ranking não encontrado.");
     expect((await chamar(R.regra, "PUT", { id: dela }, REGRA())).json).toEqual({ vigenteDesde: "2026-11", imediata: true });
     const p = await painel();
     expect(p.grupos.flatMap((g: any) => g.linhas.map((l: any) => l.nome))).toEqual(["Técnico da outra"]);
@@ -1109,7 +1109,7 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect(arquivo).toMatchObject({ status: 200, tipo: "text/csv; charset=utf-8", arquivo: 'attachment; filename="bonus-desempenho-2026-11.csv"' });
     expect(arquivo.texto.charCodeAt(0)).toBe(0xfeff); // BOM: acentos certos ao abrir com dois cliques
     expect(arquivo.texto.slice(1).trimEnd().split("\r\n")).toEqual([
-      "Competência;Colaborador;Perfil;Posição;Escore (%);Faixa;Bônus (R$);Premiação",
+      "Competência;Colaborador;Grupo do ranking;Posição;Escore (%);Faixa;Bônus (R$);Premiação",
       "11/2026;Ana Dias;Preventiva;1;100,0;Ouro;350,00;Kit de ferramentas / Vale-jantar",
       "11/2026;Bia Reis;Preventiva;1;100,0;Ouro;350,00;",
       "11/2026;Edu Prado;Corretiva;1;94,0;Ouro;350,00;",

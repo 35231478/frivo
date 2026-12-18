@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Eye } from "lucide-react";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ConteudoUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
@@ -39,7 +38,6 @@ export const COLUNAS_NOTAS: ColunaPro[] = [
   { id: "pedido", titulo: "Pedido de compra", largura: 130, oculta: true },
   { id: "lancadoPor", titulo: "Lançada por", largura: 150, oculta: true, classe: "truncate" },
   { id: "situacao", titulo: "Situação", largura: 140 },
-  { id: "ver", titulo: "Visualizar", semTitulo: true, fixa: true, largura: 48, alinhar: "centro" },
 ];
 
 const reais = (n: number | null | undefined) => (n == null ? <span className={PLANILHA.apagado}>—</span> : <span className={PLANILHA.numero}>{formatarMoeda(n).replace("R$", "").trim()}</span>);
@@ -59,13 +57,6 @@ export function NotasLista({ notas, periodo, doFinanceiro, vazio, paginacao }: {
     <BarraPeriodo rotulo={porEntrada ? "Entrada" : "Emissão"} periodo={periodo} navegar={navegar} permitirTodos
       dica={porEntrada ? "Pela data de entrada (o lançamento no estoque). Nota ainda não lançada não tem entrada." : "Pela data de emissão da nota."} />
   );
-  const olho = (n: NotaDaLista, extra?: string) => (
-    <button type="button" onClick={() => setAberta(n.id)} data-ver-nota={n.numero} aria-label={`Visualizar a NF ${n.numero}/${n.serie}`}
-      title="Visualização rápida" className={cn("inline-flex items-center justify-center w-8 h-8 rounded-lg text-ink-muted hover:text-primary-700 hover:bg-primary-50", extra)}>
-      <Eye className="w-4 h-4" aria-hidden />
-    </button>
-  );
-
   return (
     <>
       {/* O período (pela emissão ou pela entrada: o filtro Data do período) na faixa de cima da tabela */}
@@ -90,7 +81,6 @@ export function NotasLista({ notas, periodo, doFinanceiro, vazio, paginacao }: {
                         <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", COR_STATUS_NOTA[n.status])}>{LABEL_STATUS_NOTA[n.status]}</span>
                       </div>
                     </div>
-                    {olho(n, "shrink-0 -mr-1")}
                   </li>
                 ))}
               </ul>
@@ -100,7 +90,8 @@ export function NotasLista({ notas, periodo, doFinanceiro, vazio, paginacao }: {
               id: n.id,
               atributos: { "data-nota": n.id },
               href: hrefNota(n.id),
-              // Clicar na linha abre a visualização rápida; Ctrl/⌘ + clique abre a nota em outra aba
+              // Clicar na linha abre a visualização rápida; Ctrl/⌘ + clique abre a nota em outra aba. ES-11 (varredura
+              // 16/12): o ícone de olho saiu; a linha é o caminho
               aoAbrir: () => setAberta(n.id),
               titulos: { fornecedor: n.fornecedor, chave: n.chave, lancadoPor: n.lancadoPor ?? undefined },
               celulas: {
@@ -128,7 +119,6 @@ export function NotasLista({ notas, periodo, doFinanceiro, vazio, paginacao }: {
                   : <span className={PLANILHA.apagado}>—</span>,
                 lancadoPor: <span className="text-ink-muted">{n.lancadoPor ?? "—"}</span>,
                 situacao: <span className={cn("text-[10px] font-semibold px-2.5 py-1 rounded-full", COR_STATUS_NOTA[n.status])}>{LABEL_STATUS_NOTA[n.status]}</span>,
-                ver: olho(n),
               },
             }))}
           />

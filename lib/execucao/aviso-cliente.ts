@@ -37,22 +37,25 @@ const limpo = (v: string | null | undefined) => (v ?? "").trim();
 export interface RelogioAparelho { em?: string | null; agoraAparelho?: string | null }
 
 const SELECT_OS = {
-  id: true, numero: true, status: true, clienteId: true,
+  id: true, numero: true, status: true, clienteId: true, unidadeId: true,
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
   contatoOrigem: { select: { email: true, whatsapp: true, ativo: true } },
 } as const;
 
 /**
  * Quem recebe o e-mail: o contato que abriu o chamado (se a OS tem um, ativo e com e-mail) e os
- * contatos das comunicações de Ordens do cliente — a mesma resolução dos outros e-mails de OS.
+ * contatos das comunicações de Ordens do cliente — a mesma resolução dos outros e-mails de OS. Avisos por local
+ * (#607, item g): o Usuário de local só recebe se o local da OS é um dos dele (lib/portal/avisos-local).
  */
 export async function destinatariosDaOs(os: {
+  /** O local da OS (obrigatório no tipo: sem ele, o aviso seria do cliente inteiro e o Usuário de local não receberia) */
+  unidadeId: string | null;
   cliente: { id: string; emailReceberOs: boolean; emailsCopia: string[] };
   contatoOrigem: { email: string | null; ativo: boolean } | null;
 }): Promise<{ para: string; cc: string[] } | { motivo: string }> {
   if (!os.cliente.emailReceberOs) return { motivo: MOTIVO_CLIENTE_NAO_RECEBE };
   const doChamado = os.contatoOrigem?.ativo && limpo(os.contatoOrigem.email) ? [limpo(os.contatoOrigem.email)] : [];
-  const dest = montarDestinatarios([...doChamado, ...await getEmailsComunicacao(os.cliente.id, TipoComunicacao.ORDENS)], os.cliente);
+  const dest = montarDestinatarios([...doChamado, ...await getEmailsComunicacao(os.cliente.id, TipoComunicacao.ORDENS, { unidadeId: os.unidadeId })], os.cliente);
   return dest ?? { motivo: MOTIVO_CLIENTE_SEM_EMAIL };
 }
 
@@ -61,11 +64,11 @@ export async function destinatariosDaOs(os: {
  * contato das comunicações de Ordens que aceita WhatsApp, depois o contato principal / celular do cadastro.
  */
 export async function whatsappParaAviso(os: {
-  clienteId: string; cliente: { celular: string | null };
+  clienteId: string; unidadeId: string | null; cliente: { celular: string | null };
   contatoOrigem: { whatsapp: string | null; ativo: boolean } | null;
 }): Promise<string | null> {
   if (os.contatoOrigem?.ativo && limpo(os.contatoOrigem.whatsapp)) return limpo(os.contatoOrigem.whatsapp);
-  const deOrdens = (await getContatosComunicacao(os.clienteId, TipoComunicacao.ORDENS))
+  const deOrdens = (await getContatosComunicacao(os.clienteId, TipoComunicacao.ORDENS, { unidadeId: os.unidadeId }))
     .find((c) => (c.canal === CanalComunicacao.WHATSAPP || c.canal === CanalComunicacao.AMBOS) && limpo(c.whatsapp));
   if (deOrdens) return limpo(deOrdens.whatsapp);
   return whatsappContatoPrincipal(os.clienteId, os.cliente.celular);

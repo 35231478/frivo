@@ -235,7 +235,8 @@ export interface OpcaoEquipe { id: string; nome: string }
 export const EQUIPE = {
   entidade: { singular: "equipe", plural: "equipes", feminino: true },
   permissao: { modulo: "equipes", acao: "gerenciar" } as PermissaoCriar,
-  link: "/equipes/novo",
+  // EQ-07: "Nova equipe" completa é no montador (nome, cor, líder e membros)
+  link: "/colaboradores?equipes=1",
   campos: [{ nome: "nome", label: "Nome da equipe", obrigatorio: true, placeholder: "Ex: Equipe Norte" }] as CampoRapido[],
   /** Cria a equipe só com o nome (membros e veículos entram depois, na ficha). */
   criar: (v: Record<string, string>): Promise<OpcaoEquipe> => postar("/api/equipes", { nome: v.nome }, "Erro ao cadastrar a equipe."),
