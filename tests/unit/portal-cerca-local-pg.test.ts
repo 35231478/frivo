@@ -168,6 +168,27 @@ describe.skipIf(!URL_PG)("cerca do local: o Usuário de local não vê nada de o
     expect(await pagina("obras")).toContain("Obra da SUL");
   });
 
+  it("aba Orçamentos (PC2-14): o Usuário de local só com a chave ligada, e só a Sul; o Administrador vê as duas", async () => {
+    await entrar("ctRui");
+    const desligada = await pagina("orcamentos");
+    expect(desligada).not.toMatch(/ORC-NORTE|ORC-SUL/);
+    await prisma.cliente.update({ where: { id: "c1" }, data: { portalLocalAprovaOrcamento: true } });
+    try {
+      await entrar("ctRui");
+      const ligada = await pagina("orcamentos");
+      expect(ligada).toContain("ORC-SUL");
+      expect(ligada).not.toMatch(/NORTE|Norte/);
+      // A Norte pela URL do filtro não abre nada (o valor fora dos locais dele é ignorado)
+      expect(await pagina("orcamentos", { searchParams: { local: "uN" } })).not.toMatch(/NORTE|Norte/);
+    } finally {
+      await prisma.cliente.update({ where: { id: "c1" }, data: { portalLocalAprovaOrcamento: false } });
+    }
+    await entrar("ctCarlos");
+    const carlos = await pagina("orcamentos");
+    expect(carlos).toContain("ORC-SUL");
+    expect(carlos).toContain("ORC-NORTE");
+  });
+
   it("com os ids da Norte, cada detalhe é 404", async () => {
     await entrar("ctRui");
     await expect(pagina("chamados/[id]", { params: { id: "osN" } })).rejects.toThrow("NEXT_NOT_FOUND");

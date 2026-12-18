@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { portalLogout } from "@/app/(portal)/portal/actions";
-import { LayoutDashboard, Headset, Snowflake, FileText, Wallet, CalendarDays, LogOut, FileSignature, HardHat, MoreHorizontal, X, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { LayoutDashboard, Headset, Snowflake, FileText, Wallet, CalendarDays, LogOut, FileSignature, ClipboardCheck, HardHat, MoreHorizontal, X, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { estadoMenu, lerPreferenciaMenu, preferenciaDoClique, LARGURA_MENU_AUTOMATICO, type PreferenciaMenu } from "@/lib/layout/menu-lateral";
 import { acento } from "@/lib/ui/tokens";
 import { CAMADA } from "@/lib/ui/camadas";
@@ -19,6 +19,8 @@ interface Props {
   permissoes: Record<string, boolean>;
   /** PC-2: o contato é o comprador (permissão ou "Contato de compras") e o cliente exige o pedido de compra */
   pedidoCompra?: boolean;
+  /** PC2-14: a aba Orçamentos (o histórico) é do contato (lib/portal/orcamento-local-server › orcamentosDoHistorico) */
+  orcamentos?: boolean;
   /** O-5 (PR B): o contato vê obras no portal */
   obras?: boolean;
   /** Loja de Módulos: os módulos da empresa (lib/portal/modulos-server). Sem o mapa, tudo ligado */
@@ -28,7 +30,7 @@ interface Props {
 
 type Perms = Record<string, boolean>;
 // `modulo`: o item some com o módulo da empresa desligado (Loja de Módulos)
-const ITENS: { href: string; label: string; curto?: string; icone: typeof LayoutDashboard; modulo?: string; perm: (p: Perms, extra: { pedidoCompra: boolean; obras: boolean }) => boolean }[] = [
+const ITENS: { href: string; label: string; curto?: string; icone: typeof LayoutDashboard; modulo?: string; perm: (p: Perms, extra: { pedidoCompra: boolean; obras: boolean; orcamentos: boolean }) => boolean }[] = [
   { href: "/portal/dashboard", label: "Início", icone: LayoutDashboard, perm: () => true },
   { href: "/portal/chamados", label: "Chamados", icone: Headset, perm: (p) => !!(p?.verOS || p?.abrirChamados) },
   { href: "/portal/equipamentos", label: "Equipamentos", curto: "Equip.", icone: Snowflake, modulo: "equipamentos", perm: (p) => !!p?.verEquipamentos },
@@ -36,6 +38,8 @@ const ITENS: { href: string; label: string; curto?: string; icone: typeof Layout
   { href: "/portal/documentos", label: "Documentos", curto: "Docs", icone: FileText, perm: (p) => !!p?.verDocumentos },
   // "Faturas" (rótulo leigo — C1): é aqui que o boleto e a fatura do mês se entregam sozinhos
   { href: "/portal/financeiro", label: "Faturas", icone: Wallet, modulo: "financeiro", perm: (p) => !!p?.verFinanceiro },
+  // PC2-14: o histórico dos orçamentos (enviados, aprovados e recusados)
+  { href: "/portal/orcamentos", label: "Orçamentos", curto: "Orçam.", icone: ClipboardCheck, modulo: "orcamentos", perm: (_, e) => e.orcamentos },
   // O-5 (PR B): as obras do cliente (Ver histórico de OS, o módulo Projetos e ao menos uma obra visível)
   { href: "/portal/obras", label: "Obras", icone: HardHat, perm: (_, e) => e.obras },
   // PC-2: no portal o nome é o do cliente, "Pedido de compra"
@@ -59,10 +63,10 @@ const iniciais = (nome: string) => nome.trim().split(/\s+/).filter(Boolean).slic
  * no portal vira só um filete fino no topo; sem cor, o petróleo do Frivo), o cliente e quem está logado; navegação
  * LATERAL no computador e BARRA INFERIOR no celular (até 5 itens; com mais, "Mais" abre o resto). Item ativo no acento.
  */
-export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pedidoCompra = false, obras = false, modulos = {}, children }: Props) {
+export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pedidoCompra = false, obras = false, orcamentos = false, modulos = {}, children }: Props) {
   const pathname = usePathname() ?? "";
   // Portal desligado: nenhuma seção (o layout mostra a mensagem); módulo desligado: a seção dele some
-  const itens = modulos.portal === false ? [] : ITENS.filter((i) => (!i.modulo || modulos[i.modulo] !== false) && i.perm(permissoes ?? {}, { pedidoCompra, obras }));
+  const itens = modulos.portal === false ? [] : ITENS.filter((i) => (!i.modulo || modulos[i.modulo] !== false) && i.perm(permissoes ?? {}, { pedidoCompra, obras, orcamentos }));
   const cor = branding.cor || acento.DEFAULT;
   const ativo = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const naBarra = itens.length <= NA_BARRA ? itens : itens.slice(0, NA_BARRA - 1);

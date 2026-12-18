@@ -3038,6 +3038,9 @@ model OrdemServico {
   /// QA-24: o nome de quem pediu (o contato logado ou o nome digitado na página do QR). O criadoPor continua sendo o
   /// usuário dono técnico do registro; a tela mostra "Aberta por Ana (QR Code)".
   solicitanteNome          String?            @map("solicitante_nome")
+  /// Acessos por local (#607, item h): o telefone e o e-mail que a pessoa digitou no chamado pelo QR sem login
+  /// ("(11) 97777-6666 · ana@cliente.com"), para a equipe retornar sem abrir a descrição. Vazio = logado ou da equipe.
+  solicitanteContato       String?            @map("solicitante_contato")
   periodoRecorrencia      String?            @map("periodo_recorrencia")
   chamadoNumero            String?            @map("chamado_numero")
   contatoOrigemId          String?            @map("contato_origem_id")
