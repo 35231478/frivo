@@ -15,12 +15,18 @@ const PROXIES = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_
 // Segredo só deste servidor local (assina a sessão do navegador do robô): não é senha de ninguém
 const SEGREDO_LOCAL = "robo-varredura-segredo-local-nao-e-de-producao";
 
-/** O ambiente do servidor do robô, a partir do ambiente atual (função pura: testada em tests/unit/robo-varredura.test.ts). */
-export function ambienteDoServidor(env, { base, databaseUrl, logRede }) {
+/**
+ * O ambiente do servidor do robô, a partir do ambiente atual (função pura: testada em tests/unit/robo-varredura.test.ts).
+ * @param {Record<string, string | undefined>} env
+ * @param {{ base: string, databaseUrl: string | undefined, logRede: string, relogio?: string, cronSecret?: string }} op
+ * @returns {Record<string, any>}
+ */
+export function ambienteDoServidor(env, { base, databaseUrl, logRede, relogio, cronSecret }) {
   const novo = { ...env };
   for (const k of PROXIES) delete novo[k];
   for (const k of VARIAVEIS_EXTERNAS) novo[k] = "";
-  const preload = `--require ${path.join(AQUI, "bloquear-rede.cjs")}`;
+  // relógio simulado (só a suíte de rotinas): o Date do servidor começa no instante pedido
+  const preload = [`--require ${path.join(AQUI, "bloquear-rede.cjs")}`, ...(relogio ? [`--require ${path.join(AQUI, "relogio.cjs")}`] : [])].join(" ");
   Object.assign(novo, {
     DATABASE_URL: databaseUrl,
     AUTH_SECRET: env.AUTH_SECRET || SEGREDO_LOCAL,
@@ -31,9 +37,18 @@ export function ambienteDoServidor(env, { base, databaseUrl, logRede }) {
     NEXT_PUBLIC_SITE_URL: base,
     NEXT_TELEMETRY_DISABLED: "1",
     ROBO_REDE_LOG: logRede,
-    NODE_OPTIONS: `${(env.NODE_OPTIONS ?? "").replace(/--require\s+\S*bloquear-rede\.cjs/g, "").trim()} ${preload}`.trim(),
+    NODE_OPTIONS: `${(env.NODE_OPTIONS ?? "").replace(/--require\s+\S*(bloquear-rede|relogio)\.cjs/g, "").trim()} ${preload}`.trim(),
   });
+  if (relogio) novo.ROBO_RELOGIO = relogio;
+  else delete novo.ROBO_RELOGIO;
+  // as rotas de cron só abrem com o segredo: a suíte de rotinas passa um segredo local, que não é o de produção
+  if (cronSecret) novo.CRON_SECRET = cronSecret;
   return novo;
+}
+
+/** Alguém responde nesse endereço? */
+async function respondeu(base) {
+  try { await fetch(base + "/login", { signal: AbortSignal.timeout(3000), redirect: "manual" }); return true; } catch { return false; }
 }
 
 async function esperarNoAr(base, ms) {
@@ -48,8 +63,11 @@ async function esperarNoAr(base, ms) {
   throw new Error(`O servidor do robô não respondeu em ${Math.round(ms / 1000)} s (${base}).`);
 }
 
-/** Sobe o servidor; devolve { base, parar, logServidor, logRede }. */
-export async function subirServidor({ porta = 3399, dev = false, pastaSaida }) {
+/**
+ * Sobe o servidor; devolve { base, parar, logServidor, logRede }.
+ * @param {{ porta?: number, dev?: boolean, pastaSaida: string, relogio?: string, cronSecret?: string }} op
+ */
+export async function subirServidor({ porta = 3399, dev = false, pastaSaida, relogio, cronSecret }) {
   const base = `http://localhost:${porta}`;
   exigirEnderecoDeTeste(base);
   const databaseUrl = process.env.DATABASE_URL;
@@ -57,6 +75,8 @@ export async function subirServidor({ porta = 3399, dev = false, pastaSaida }) {
   if (!dev && !fs.existsSync(path.join(RAIZ, ".next/BUILD_ID"))) {
     throw new Error("Falta o build de produção (.next/BUILD_ID). Rode `npm run build` antes, ou use --dev.");
   }
+  // a porta tem de estar livre: um servidor velho (outro relógio, outro segredo) responderia no lugar deste
+  if (await respondeu(base)) throw new Error(`A porta ${porta} já tem um servidor no ar (${base}): pare ele antes.`);
   fs.mkdirSync(pastaSaida, { recursive: true });
   const logServidor = path.join(pastaSaida, "servidor.log");
   const logRede = path.join(pastaSaida, "rede-bloqueada.jsonl");
@@ -65,20 +85,28 @@ export async function subirServidor({ porta = 3399, dev = false, pastaSaida }) {
   const next = createRequire(import.meta.url).resolve("next/dist/bin/next", { paths: [RAIZ] });
   const filho = spawn(process.execPath, [next, dev ? "dev" : "start", "-p", String(porta)], {
     cwd: RAIZ,
-    env: ambienteDoServidor(process.env, { base, databaseUrl, logRede }),
+    env: ambienteDoServidor(process.env, { base, databaseUrl, logRede, relogio, cronSecret }),
     stdio: ["ignore", saida, saida],
     detached: true,
   });
   let saiu = null;
   filho.on("exit", (c) => { saiu = c; });
-  const parar = () => { try { process.kill(-filho.pid, "SIGTERM"); } catch { /* já parou */ } };
+  // SIGTERM no grupo; o `next-server` às vezes fica de pé: espera a porta soltar e, se não soltar, SIGKILL
+  const parar = async () => {
+    try { process.kill(-filho.pid, "SIGTERM"); } catch { /* já parou */ }
+    for (let i = 0; i < 20; i++) {
+      if (!(await respondeu(base))) return;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    try { process.kill(-filho.pid, "SIGKILL"); } catch { /* já parou */ }
+  };
   try {
     await Promise.race([
       esperarNoAr(base, dev ? 300_000 : 120_000),
       new Promise((_, rej) => { const t = setInterval(() => { if (saiu !== null) { clearInterval(t); rej(new Error(`O servidor do robô saiu (código ${saiu}). Veja ${logServidor}.`)); } }, 500); t.unref(); }),
     ]);
   } catch (e) {
-    parar();
+    await parar();
     throw e;
   }
   return { base, parar, logServidor, logRede };

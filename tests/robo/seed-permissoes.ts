@@ -204,7 +204,20 @@ async function main() {
   const b = await empresaB(senha);
   const saida = path.join(process.cwd(), "tests/robo/saida");
   fs.mkdirSync(saida, { recursive: true });
-  fs.writeFileSync(path.join(saida, "empresa-b.json"), JSON.stringify({ ...b, outroLocalDoPortal: outroLocal.id, bloqueado: { clienteId: contatoLocal.clienteId, contatoId: contatoBloqueado.id }, empresaA: { empresaId, ids: idsA, outroCliente, atividadeAlheia } }, null, 2) + "\n");
+  // Um documento de cada tipo, para a suíte de PDFs (tests/robo/pdfs.mjs): o que o seed não tiver fica como pulado
+  const pmocComLink = await prisma.pmoc.findFirst({ where: { empresaId, tokenPublico: { not: null } }, select: { id: true, tokenPublico: true } });
+  const pmocQualquer = await prisma.pmoc.findFirst({ where: { empresaId }, select: { id: true, dataInicio: true }, orderBy: { dataInicio: "asc" } });
+  const documentos = {
+    atividade: await prisma.atividadeOs.findFirst({ where: { empresaId, status: "CONCLUIDA" }, select: { id: true, tokenRelatorio: true, ordemServicoId: true }, orderBy: { criadoEm: "asc" } }),
+    pmoc: pmocQualquer ? { id: pmocQualquer.id, mes: pmocQualquer.dataInicio.toISOString().slice(0, 7) } : null,
+    pmocLink: pmocComLink?.tokenPublico ?? null,
+    documentoEmitido: await primeiro(() => prisma.documentoEmitido.findFirst(w)),
+    admissao: await primeiro(() => prisma.admissao.findFirst(w)),
+    // a demonstração guarda só "<nfe/>": sem a NF-e inteira não há DANFE (a tela já avisa); pula
+    notaCompra: (await prisma.notaCompra.findMany({ where: { empresaId }, select: { id: true, xml: true }, take: 50 })).find((n) => n.xml.includes("<infNFe"))?.id ?? null,
+    contaRecebida: await primeiro(() => prisma.contaReceber.findFirst({ ...w, where: { empresaId, status: "RECEBIDO" } })),
+  };
+  fs.writeFileSync(path.join(saida, "empresa-b.json"), JSON.stringify({ ...b, outroLocalDoPortal: outroLocal.id, bloqueado: { clienteId: contatoLocal.clienteId, contatoId: contatoBloqueado.id }, empresaA: { empresaId, ids: idsA, outroCliente, atividadeAlheia, documentos } }, null, 2) + "\n");
   fs.writeFileSync(path.join(saida, "catalogo-permissoes.json"), JSON.stringify({ permissoes: PERMISSOES_TESTADAS, rotas, modulos: MODULOS_CATALOGO.filter((m) => MODULOS_COM_GATE.includes(m.id)).map((m) => ({ id: m.id, nome: m.nome, rotas: m.rotas ?? [], dependeDe: m.dependeDe ?? [], padraoDesligado: !!m.padraoDesligado })) }, null, 2) + "\n");
   console.log(`Robô de permissões: ${PERMISSOES_TESTADAS.length} permissões × 2 usuários, 1 sem nada; empresa B com ${Object.keys(b.ids).length} registros.`);
 }

@@ -193,7 +193,12 @@ async function main() {
           const tokenFalso = caminho.includes("robo-token-inexistente") || caminho.includes("robo-nao-existe");
           monitor.colher();
           const tRota = Date.now();
-          const resp = await page.goto(base + caminho, { waitUntil: "load", timeout: 60_000 }).catch((e) => ({ erro: e }));
+          let resp = await page.goto(base + caminho, { waitUntil: "load", timeout: 60_000 }).catch((e) => ({ erro: e }));
+          // o redirecionamento atrasado da tela anterior (ex.: /sem-permissao) interrompe esta navegação: tenta de novo
+          if (resp?.erro && /interrupted by another navigation/.test(String(resp.erro.message))) {
+            await page.waitForLoadState("load").catch(() => {});
+            resp = await page.goto(base + caminho, { waitUntil: "load", timeout: 60_000 }).catch((e) => ({ erro: e }));
+          }
           telasAbertas++;
           resumo.telas[tela] = (resumo.telas[tela] ?? 0) + 1;
           await page.waitForTimeout(700);

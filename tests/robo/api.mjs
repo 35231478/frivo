@@ -31,11 +31,12 @@ export async function chamar(r, metodo, url, data) {
   else if (!["GET", "DELETE", "HEAD"].includes(metodo)) op.data = {};
   try {
     const resp = await r.fetch(url, op);
-    let corpo = "";
-    try { corpo = await resp.text(); } catch {}
+    let bytes = Buffer.alloc(0);
+    try { bytes = await resp.body(); } catch {}
+    const corpo = bytes.toString("utf8");
     let json = null;
     try { json = JSON.parse(corpo); } catch {}
-    return { status: resp.status(), corpo, json, local: resp.headers().location ?? "", headers: resp.headers() };
+    return { status: resp.status(), corpo, bytes, json, local: resp.headers().location ?? "", headers: resp.headers() };
   } catch (e) {
     return { status: 0, corpo: String(e.message).slice(0, 200), json: null, local: "", headers: {} };
   }

@@ -116,7 +116,7 @@ async function main() {
     const monitor = monitorar(page, base);
     controle.aoAbortar = (d) => monitor.marcarAborto(d);
     const alvo = o.modo === "rapido" ? rotas.filter((r) => listas.has(r.padrao)).slice(0, 12) : rotas;
-    let vaziasOk = 0;
+    let vaziasOk = 0, hidratacao = 0;
     for (const r of alvo) {
       const resp = await page.goto(base + r.padrao, { waitUntil: "load", timeout: 60_000 }).catch((e) => ({ erro: e }));
       await page.waitForTimeout(600);
@@ -125,7 +125,10 @@ async function main() {
       const final = new URL(page.url()).pathname;
       if (final === "/sem-permissao" || final === "/login") continue; // o administrador não vê (módulo padrão desligado)
       const tela = await page.evaluate(lerTela).catch(() => ({}));
-      const erros = monitor.colher().filter((a) => ["erro-console", "erro-nao-tratado", "requisicao-com-erro", "erro-hidratacao"].includes(a.tipo));
+      // a hidratação (#418: servidor em UTC, navegador em Brasília) é achado da varredura, por tela; aqui só conta
+      const colhidos = monitor.colher();
+      hidratacao += colhidos.some((a) => a.tipo === "erro-hidratacao") ? 1 : 0;
+      const erros = colhidos.filter((a) => ["erro-console", "erro-nao-tratado", "requisicao-com-erro"].includes(a.tipo));
       if (status >= 500 || tela.erroNaTela) falha("telas vazias", r.padrao, `com a empresa vazia: ${status >= 500 ? `HTTP ${status}` : tela.erroNaTela}`, "Alta");
       else if (tela.branca) falha("telas vazias", r.padrao, "com a empresa vazia a tela fica em branco", "Alta");
       else if (erros.length) falha("telas vazias", r.padrao, `com a empresa vazia: ${erros.map((e) => `${e.tipo} ${e.detalhe}`).join("; ").slice(0, 300)}`);
@@ -139,6 +142,7 @@ async function main() {
       } else { vaziasOk++; ok("telas vazias", r.padrao, "abre sem erro"); }
     }
     log(`telas vazias: ${alvo.length} (${vaziasOk} ok)`);
+    if (hidratacao) ok("telas vazias", "hidratação do React", `${hidratacao} tela(s) com o #418: vai para o relatório da varredura (relatorio.md), tela por tela`);
 
     // 5) Módulo desligado: menu, rota, API, painel, busca e avisos
     // um registro de cada (para a busca ter o que achar e o painel o que mostrar)

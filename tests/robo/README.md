@@ -105,6 +105,36 @@ As senhas da empresa nova são constantes de teste (`SENHAS_EMPRESA_NOVA`); nenh
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:empresa-nova
 ```
 
+## PDFs, exportações e importações (suíte própria)
+
+`tests/robo/pdfs.mjs` gera `docs/varredura/robo/pdfs.md` e `.json`:
+
+1. **PDFs**: cada PDF que o sistema gera (relatório da atividade pelo link, documento e relatório mensal do PMOC, cumprimento de prazos, relação de contas, documento emitido, admissão e DANFE) abre como PDF, sem página vazia (sem texto e sem imagem), sem palavra para fora da página e sem acento quebrado. O texto sai do `pdftotext` e as imagens do `pdfimages` (pacote `poppler-utils`; sem ele, o robô só confere que o PDF abre). As telas de impressão (relatório da OS, recibo) viram PDF pelo Chromium e passam pela mesma conferência. O registro que o seed não tem fica como "pulado".
+2. **Exportações**: em cada lista, o robô clica no Exportar da própria tela (no botão ou no menu "Mais ações"), guarda o endereço que a tela montou, com os filtros dela, e baixa o arquivo com a sessão. Confere que o arquivo abre (CSV ou Excel), tem BOM, acentos certos, nenhum `undefined`/`NaN`, o mesmo número de colunas em todas as linhas e o mesmo número de linhas que o total da tela ("Mostrando 1–50 de N").
+3. **Importações**: o modelo de cada cadastro passa na prévia, e um arquivo ruim (texto com nome de planilha; CSV com colunas que não existem) é recusado com mensagem clara. Só a prévia: nada é gravado.
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:pdfs
+```
+
+Para depurar uma parte só: `--partes pdfs,impressao,exportacoes,importacoes`.
+
+## Rotinas automáticas com o relógio simulado (suíte própria)
+
+`tests/robo/rotinas.mjs` gera `docs/varredura/robo/rotinas.md` e `.json`. Para cada instante crítico (dia comum; 23:30 em Brasília com o UTC já no dia seguinte; 31/12 às 23:30 em Brasília com o UTC já em 2027; 1º/01 de manhã; 29/02/2028), o robô sobe um servidor próprio (porta 3398) com o relógio naquele instante (`tests/robo/relogio.cjs`, carregado antes do Next) e um segredo de cron local, e:
+
+- roda cada rotina do `vercel.json` (e a do push) duas vezes: 200 nas duas, a primeira sem falha, e a segunda sem criar nem enviar nada de novo;
+- confere que a rotina sem o segredo dá 401;
+- liga o "Faturar o mês sozinho" no dia 1 (e desliga no fim): em 31/12 às 23:30 de Brasília não fatura; no dia 1º fatura uma vez;
+- confere o "Vencido há N dias" de contas a receber pelo dia de Brasília;
+- abre as telas que dependem da data (painel, agenda, calendário, financeiro, faturar).
+
+O relógio simulado vale para o que o código calcula em JavaScript; o `now()` do banco continua o de verdade. Os instantes só andam para a frente (as rotinas mudam a base), e a suíte roda por último no CI.
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:rotinas
+```
+
 ## Achados aceitos
 
 Um achado conhecido e aceito vai para `excecoes.mjs`, com motivo e quem aceitou. Ele sai da lista principal e aparece na seção "Aceitos" do relatório.

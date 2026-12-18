@@ -1,0 +1,7 @@
+{
+  "proximo": 3,
+  "codigos": {
+    "pdfs|/clientes|/api/importacao/clientes/exportar: o arquivo tem :n linha(s) e a tela mostra :n": "ROBO-01",
+    "pdfs|/colaboradores|/api/importacao/colaboradores/exportar: o arquivo tem :n linha(s) e a tela mostra :n": "ROBO-02"
+  }
+}

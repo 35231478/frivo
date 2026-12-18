@@ -18,6 +18,9 @@ import { montarRelatorioPermissoes } from "../robo/permissoes-relatorio.mjs";
 import { brl, lerCsv, numeroBr, hojeBrasilia } from "../robo/fluxos.mjs";
 import { chaveDoAchado, codigosDosAchados } from "../robo/suites.mjs";
 import { ESTADO_VAZIO, BOTAO_CRIAR } from "../robo/empresa-nova.mjs";
+import { ACENTO_QUEBRADO, VALOR_VAZADO, palavrasForaDaPagina, lerXlsx, lerCsvBruto, conferirArquivo, totalDaFaixa } from "../robo/pdfs.mjs";
+import { gerarXlsx } from "@/lib/folha/planilha";
+import { CENARIOS, contadores, criadosDeNovo, falhasDe, diasDesde } from "../robo/rotinas.mjs";
 import fs from "node:fs";
 import os from "node:os";
 
@@ -268,5 +271,65 @@ describe("robô: empresa nova", () => {
   it("reconhece o botão de criar pelo começo do texto", () => {
     for (const t of ["Novo cliente", "+ Nova OS", "Criar contrato", "Adicionar", "Lançar despesa"]) expect(BOTAO_CRIAR.test(t)).toBe(true);
     for (const t of ["Exportar", "Ver novos", "Filtros"]) expect(BOTAO_CRIAR.test(t)).toBe(false);
+  });
+});
+
+describe("robô: PDFs e exportações", () => {
+  it("acha acento quebrado e valor vazado, sem pegar texto certo", () => {
+    expect(ACENTO_QUEBRADO.test("ManutenÃ§Ã£o")).toBe(true);
+    expect(ACENTO_QUEBRADO.test("Relat\uFFFDrio")).toBe(true);
+    expect(ACENTO_QUEBRADO.test("Manutenção preventiva — São Paulo")).toBe(false);
+    expect(VALOR_VAZADO.test("Cliente: undefined")).toBe(true);
+    expect(VALOR_VAZADO.test('"1";"NaN";"x"')).toBe(true);
+    expect(VALOR_VAZADO.test("Undefinido não; NaNi")).toBe(false);
+  });
+  it("palavra para fora da página (pdftotext -bbox)", () => {
+    const html = `<page width="595" height="842"><word xMin="10" yMin="10" xMax="50" yMax="20">dentro</word><word xMin="580" yMin="10" xMax="640" yMax="20">fora</word></page>`;
+    expect(palavrasForaDaPagina(html)).toEqual([{ pagina: 1, palavra: "fora" }]);
+  });
+  it("lê o Excel que o sistema gera e conta as linhas sem o cabeçalho", () => {
+    const buf = gerarXlsx([{ nome: "Clientes", linhas: [["Nome", "Cidade"], ["Clínica Vitta", "Goiânia"], ["Hotel & Cia", "Brasília"]] }]);
+    expect(lerXlsx(buf)[0]).toEqual([["Nome", "Cidade"], ["Clínica Vitta", "Goiânia"], ["Hotel & Cia", "Brasília"]]);
+    expect(conferirArquivo(buf, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).toEqual({ problemas: [], linhas: 2 });
+  });
+  it("CSV: aspas, quebra de linha dentro das aspas, BOM e colunas tortas", () => {
+    expect(lerCsvBruto('\uFEFF"a";"b"\n"1";"linha\ncom quebra"\n')).toEqual([["a", "b"], ["1", "linha\ncom quebra"]]);
+    expect(conferirArquivo(Buffer.from('\uFEFF"a";"b"\n"1";"2"\n'), "text/csv")).toEqual({ problemas: [], linhas: 1 });
+    const r = conferirArquivo(Buffer.from('"a";"b"\n"1";"2";"3"\n'), "text/csv");
+    expect(r.problemas.join(" ")).toMatch(/sem BOM/);
+    expect(r.problemas.join(" ")).toMatch(/1 linha\(s\) com número de colunas/);
+  });
+  it("o total da tela (Mostrando 1–50 de 1.234)", () => {
+    expect(totalDaFaixa("Mostrando 1–50 de 1.234 ordens de serviço")).toBe(1234);
+    expect(totalDaFaixa(null)).toBeNull();
+  });
+});
+
+describe("robô: rotinas com o relógio simulado", () => {
+  it("os instantes andam só para a frente e cobrem a virada em Brasília", () => {
+    const t = CENARIOS.map((c) => Date.parse(c.agora));
+    expect(t).toEqual([...t].sort((a, b) => a - b));
+    const virada = CENARIOS.find((c) => c.id === "virada-ano-br")!;
+    expect(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(virada.agora))).toBe("2026-12-31");
+    expect(virada.agora.startsWith("2027-01-01")).toBe(true);
+  });
+  it("a segunda rodada não pode criar nada; falha é falha", () => {
+    const r = { ok: true, horizonte: { contratos: 5, previsoes: 2, falhas: 0 }, enviados: 0, empresas: 3, faturarMes: 1 };
+    expect(contadores(r)).toMatchObject({ "horizonte.previsoes": 2, empresas: 3 });
+    expect(criadosDeNovo(r)).toEqual([["horizonte.previsoes", 2], ["faturarMes", 1]]);
+    expect(falhasDe({ falhas: 1, erros: 0 })).toEqual([["falhas", 1]]);
+  });
+  it("dias de atraso pelo dia civil", () => {
+    expect(diasDesde("14/12/2026", "2026-12-31")).toBe(17);
+    expect(diasDesde("28/02/2028", "2028-02-29")).toBe(1);
+  });
+});
+
+describe("robô: relógio simulado do servidor", () => {
+  it("Date começa no instante pedido; UTC, parse e instanceof continuam", () => {
+    const saida = execFileSync(process.execPath, ["-r", path.resolve("tests/robo/relogio.cjs"), "-e",
+      "const fs=require('fs');console.log(JSON.stringify([new Date().toISOString().slice(0,16), typeof Date.UTC, Date.parse('2020-01-01T00:00:00Z'), fs.statSync('.').mtime instanceof Date, new Date(0).getTime()]))"],
+      { env: { ...process.env, ROBO_RELOGIO: "2027-01-01T02:30:00Z" }, encoding: "utf8" });
+    expect(JSON.parse(saida)).toEqual(["2027-01-01T02:30", "function", 1577836800000, true, 0]);
   });
 });

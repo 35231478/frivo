@@ -79,6 +79,7 @@ export function montarRelatorio(r, { excecoes } = {}) {
   L.push("|---|---|---|---|---|");
   for (const p of r.perfis) L.push(`| ${p.nome} | ${p.telas["1440"] ?? 0} | ${p.telas["390"] ?? 0} | ${p.cliques ?? 0} | ${celula(p.obs ?? "")} |`);
   L.push("");
+  L.push("Outras suítes do robô, no mesmo relatório (cada achado com código fixo PERM-xx ou ROBO-xx): [permissões](permissoes.md), [fluxos de ponta a ponta](fluxos.md), [empresa nova do zero](empresa-nova.md) e [PDFs, exportações e importações](pdfs.md).", "");
   L.push("## Achados por módulo e tela");
   L.push("");
   L.push("Cada linha é um achado; \"Onde\" diz em quais perfis e larguras ele apareceu. Gravidade: grave (a tela não funciona), média (algo falha por trás), leve (acabamento).");

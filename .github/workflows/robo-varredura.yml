@@ -29,7 +29,7 @@ jobs:
   robo:
     name: Robô de varredura (${{ github.event_name == 'pull_request' && 'rápido' || inputs.modo || 'completo' }})
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 35 || 300 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 45 || 300 }}
     services:
       postgres:
         image: public.ecr.aws/docker/library/postgres:16
@@ -72,6 +72,8 @@ jobs:
         run: |
           npm i --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
+          # pdftotext e pdfimages: a suíte de PDFs lê o texto e as imagens de cada página
+          sudo apt-get install -y --no-install-recommends poppler-utils
       - name: Robô (${{ env.MODO }})
         timeout-minutes: ${{ env.MODO == 'rapido' && 8 || 200 }}
         run: node tests/robo/varredura.mjs --modo "$MODO"
@@ -89,6 +91,16 @@ jobs:
         if: success() || failure()
         timeout-minutes: 25
         run: node tests/robo/empresa-nova.mjs --modo "$MODO"
+      # PDFs, exportações e importações (docs/varredura/robo/pdfs.md): no PR, os principais de cada tipo
+      - name: Robô de PDFs e exportações
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 30 }}
+        run: node tests/robo/pdfs.mjs --modo "$MODO"
+      # Rotinas (cron) com o relógio simulado (docs/varredura/robo/rotinas.md): por último, porque mudam a base
+      - name: Robô das rotinas (relógio simulado)
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 20 }}
+        run: node tests/robo/rotinas.mjs --modo "$MODO"
       - name: Relatório e prints
         if: always()
         uses: actions/upload-artifact@v4

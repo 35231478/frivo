@@ -11,7 +11,10 @@ export function chaveDoAchado(suite, a) {
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ":token")
     .replace(/\b(OS|ORC|MED|CR|CP|CT|NF|PMOC)-[\w-]+/g, "$1-:n")
     .replace(/\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?/g, ":data")
-    .replace(/\d+(\.\d+)?\s*(ms|s)\b/g, ":tempo");
+    .replace(/\d+(\.\d+)?\s*(ms|s)\b/g, ":tempo")
+    .replace(/\d{2}\/\d{2}\/\d{4}/g, ":data")
+    // contagens ("15 linha(s)", "a tela mostra 13"): mudam com os dados, o achado é o mesmo. O HTTP fica.
+    .replace(/(?<!HTTP |#|\w)\d+(?:[.,]\d+)*(?![\w/])/g, ":n");
   return `${suite}|${a.etapa ?? ""}|${limpo}`;
 }
 
