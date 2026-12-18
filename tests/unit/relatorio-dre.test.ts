@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  analiseHorizontal, analiseVertical, hrefDre, montarDre, secaoDoGrupo, SEM_CATEGORIA_DRE, SEM_GRUPO_DRE,
+  analiseHorizontal, analiseVertical, hrefDre, montarDre, rotuloGrupoDre, secaoDoGrupo, SEM_CATEGORIA_DRE, SEM_GRUPO_DRE,
   type CategoriaDre, type LinhaEstruturaDre, type MovimentoDre,
 } from "@/lib/financeiro/dre";
 
@@ -92,11 +92,25 @@ describe("DRE: montar o ano", () => {
 
   it("cada seção abre os grupos (código e nome) e as categorias; sem grupo e sem categoria por último", () => {
     const secao = (s: string) => d.linhas.flatMap((l) => (l.tipo === "secao" && l.secao.secao === s ? [l.secao] : []))[0];
-    expect(secao("DESPESAS_OPERACIONAIS").grupos.map((g) => g.rotulo)).toEqual(["4.05 Despesas Administrativas", "4.07 Despesas com Imóvel"]);
+    expect(secao("DESPESAS_OPERACIONAIS").grupos.map((g) => g.rotulo)).toEqual(["04.1 Despesas Administrativas", "04.2 Despesas com Imóvel"]);
     expect(secao("DESPESAS_OPERACIONAIS").grupos[1].categorias.map((c) => [c.rotulo, c.valores[0]])).toEqual([["Aluguel", -2000]]);
     expect(secao("OUTRAS_DESPESAS").grupos.map((g) => [g.rotulo, g.categorias.map((c) => c.rotulo)])).toEqual([[SEM_GRUPO_DRE, [SEM_CATEGORIA_DRE]]]);
     expect(secao("OUTRAS_RECEITAS").grupos.map((g) => [g.rotulo, g.categorias.map((c) => c.rotulo)])).toEqual([[SEM_GRUPO_DRE, ["A classificar"]]]);
-    expect(secao("CUSTOS").grupos[0].rotulo).toBe("4.02 Despesas com Vendas e Serviços");
+    expect(secao("CUSTOS").grupos[0].rotulo).toBe("03.1 Despesas com Vendas e Serviços");
+  });
+
+  it("numeração da DRE gerencial do Conta Azul: seções 01 a 08, grupos 02.1…, totais com T", () => {
+    expect(d.linhas.map((l) => (l.tipo === "secao" ? l.secao.rotulo : l.rotulo))).toEqual([
+      "01 (+) Receita bruta", "02 (−) Deduções da receita bruta", "02T (=) Receita líquida",
+      "03 (−) Custos dos serviços e das vendas", "03T (=) Lucro bruto",
+      "04 (−) Despesas operacionais", "04T (=) Resultado operacional",
+      "05 (+) Receitas financeiras", "06 (−) Despesas financeiras", "07 (+) Outras receitas", "08 (−) Outras despesas",
+      "08T (=) Resultado líquido", "Investimentos e financiamentos (fora do resultado)",
+    ]);
+    // fora do resultado: sem número, com o código do plano; sem grupo: sem número
+    expect(rotuloGrupoDre("FORA", 0, { id: "g", nome: "Investimentos", codigo: "5.01" })).toBe("5.01 Investimentos");
+    expect(rotuloGrupoDre("DEDUCOES", 0, null)).toBe(SEM_GRUPO_DRE);
+    expect(rotuloGrupoDre("DEDUCOES", 1, { id: "r", nome: "x", rotulo: "Retenções na fonte (pelo cliente)" })).toBe("02.2 Retenções na fonte (pelo cliente)");
   });
 
   it("por centro de custo: só os valores daquele centro", () => {

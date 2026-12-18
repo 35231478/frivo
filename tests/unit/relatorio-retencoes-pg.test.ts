@@ -135,7 +135,7 @@ describe.skipIf(!URL_PG)("Relatório de retenções e DRE (PostgreSQL real)", ()
     // As retenções entram uma vez por fatura (61,50 + 150): receita bruta 5.738,50, deduções −211,50
     expect(secao("RECEITA_BRUTA").valores[2]).toBe(5738.5);
     expect(secao("DEDUCOES").valores[2]).toBe(-211.5);
-    expect(secao("DEDUCOES").grupos[0].rotulo).toBe("Retenções na fonte (pelo cliente)");
+    expect(secao("DEDUCOES").grupos[0].rotulo).toBe("02.1 Retenções na fonte (pelo cliente)");
     expect(secao("DEDUCOES").grupos[0].categorias.map((c: any) => [c.rotulo, c.valores[2]])).toEqual([
       ["COFINS", -30], ["CSLL", -10], ["IR", -15], ["ISS retido", -150], ["PIS", -6.5],
     ]);
