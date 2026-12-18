@@ -161,6 +161,8 @@ describe("QR Codes (lista)", () => {
     await digitar($("[data-busca]"), "lg s4");
     expect(linhas()).toEqual(["q1"]);
     expect(txt($("[data-contagem-qr]"))).toBe("1 de 3");
+    // VO-02: o número do título é o da lista na tela (como em OS e Equipamentos), não o total de etiquetas em uso
+    expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("1");
     await digitar($("[data-busca]"), "qr-10");
     expect(linhas()).toEqual(["q1", "q2", "q3"]);
     await clicar($("[data-abrir-filtros]"));
