@@ -218,7 +218,9 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
       },
     })) ?? "removido";
     for (const [id, empresaDoToken] of [["uA", "e1"], ["uB", "e1"], ["uC", "e2"], ["uB", "e2"], ["uA", null], ["naoExiste", "e1"]] as const) {
-      expect(await lerUsuario(id, empresaDoToken), `${id} ${empresaDoToken}`).toEqual(await antigo(id));
+      // SEG-01: o cadastro traz também se o colaborador do token segue ativo (null = o token não traz colaborador)
+      const esperado = await antigo(id);
+      expect(await lerUsuario(id, empresaDoToken), `${id} ${empresaDoToken}`).toEqual(esperado === "removido" ? esperado : { ...esperado, tecnicoAtivo: null });
     }
   });
 });

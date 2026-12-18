@@ -49,6 +49,8 @@ beforeEach(() => {
       { id: "uT", empresaId: "e1", nome: "Carlos", email: "carlos@x.com", ativo: true, role: "TECNICO", sessaoAtiva: "nonce-NOVO" },
       { id: "uA", empresaId: "e1", nome: "Zé", email: "ze@x.com", ativo: true, role: "ADMIN", sessaoAtiva: "nonce-NOVO" },
     ],
+    // O colaborador ligado ao login do app (o token traz o id; SEG-01: o servidor confere que segue ativo)
+    tecnico: [{ id: "t1", empresaId: "e1", nome: "Carlos", email: "carlos@x.com", ativo: true }],
   };
 });
 
