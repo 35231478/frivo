@@ -24,6 +24,7 @@ import { SolicitacoesGaveta } from "@/components/calendario/solicitacoes-gaveta"
 import { numerosDasVisitas } from "@/lib/os/visitas-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Repeat } from "lucide-react";
+import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 
 // Vocabulário (docs/vocabulario.md): a tela é a Agenda, como no menu
 export const metadata: Metadata = { title: "Agenda" };
@@ -281,7 +282,7 @@ export default async function CalendarioPage({
           eventosPorDia={eventosPorDia}
           totalMes={totalMes}
           opcoes={{
-            clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
+            clientes: opcoesDeClientes(clientes),
             tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
             tiposCadastro: tiposOs.map((t) => ({ ...t, ativo: true })),
             tecnicos: tecnicos.map((t) => ({ value: t.id, label: t.nome, avatar: foto(t.id) })),
