@@ -251,9 +251,9 @@ async function main() {
             const aoSemAcao = async (item, loc) => {
               let arq = null;
               if (loc && nPrints < cfg.prints) {
-                await loc.evaluate((el) => { el.style.outline = "3px solid #e11d48"; el.style.outlineOffset = "2px"; }).catch(() => {});
+                await loc.evaluate((el) => { el.style.outline = "3px solid #e11d48"; el.style.outlineOffset = "2px"; }, null, { timeout: 500 }).catch(() => {});
                 arq = await fazPrint(`${caminho}-${item.nome}`);
-                await loc.evaluate((el) => { el.style.outline = ""; el.style.outlineOffset = ""; }).catch(() => {});
+                await loc.evaluate((el) => { el.style.outline = ""; el.style.outlineOffset = ""; }, null, { timeout: 500 }).catch(() => {});
               }
               achados.push({ perfil: perfil.id, tela, padrao, caminho, modulo, print: arq, tipo: "botao-sem-acao", detalhe: `${item.nome} [${item.papel}]` });
             };

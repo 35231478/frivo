@@ -5,6 +5,8 @@
 // faz nada". Depois de cada clique, desfaz: Esc, "Cancelar"/"Fechar" no diálogo (NUNCA o "Confirmar"), volta à rota.
 // Toda escrita está bloqueada nesta fase (navegador.mjs): um "Enviar", "Emitir", "Pagar" só faz a requisição ser abortada.
 
+const DEBUG = !!process.env.ROBO_DEBUG;
+
 const CLICAVEIS = [
   "button", "[role=button]", "[role=tab]", "[role=menuitem]", "[role=menuitemradio]", "[role=menuitemcheckbox]",
   "[role=combobox]:not(input):not(textarea)", "[role=switch]", "[role=checkbox]:not(input)", "[role=radio]:not(input)", "summary",
@@ -114,7 +116,7 @@ async function desfazer(page, urlDaRota) {
     const botoes = dialogo.locator("button");
     const n = await botoes.count().catch(() => 0);
     for (let i = 0; i < n; i++) {
-      const t = ((await botoes.nth(i).innerText().catch(() => "")) || (await botoes.nth(i).getAttribute("aria-label").catch(() => "")) || "").trim();
+      const t = ((await botoes.nth(i).innerText({ timeout: 500 }).catch(() => "")) || (await botoes.nth(i).getAttribute("aria-label", { timeout: 500 }).catch(() => "")) || "").trim();
       if (FECHAR.test(t) || /^fechar/i.test(t)) { await botoes.nth(i).click({ timeout: 1500 }).catch(() => {}); break; }
     }
     await page.waitForTimeout(250);
@@ -154,12 +156,16 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
     };
     const fila = [];
     const naFila = new Set();
-    const encher = async () => {
+    // o que um clique revela (o conteúdo da aba ou da seção do formulário) entra na FRENTE da fila: é explorado antes
+    // da próxima aba, enquanto ainda está à vista
+    const encher = async (naFrente = false) => {
+      const novos = [];
       for (const c of await marcar()) {
         if (naFila.has(c.chave) || jaVistos.has(c.chave) || NUNCA_CLICAR.test(c.nome)) continue;
         naFila.add(c.chave);
-        fila.push(c);
+        novos.push(c);
       }
+      if (naFrente) fila.unshift(...novos); else fila.push(...novos);
     };
     await encher();
     while (fila.length && resultado.cliques < limite) {
@@ -173,6 +179,9 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
         alvo = achado.alvo;
       }
       const loc = page.locator(`[data-robo-alvo="${alvo}"]`).first();
+      // ficou oculto (outra aba ou seção do formulário): volta a poder entrar na fila quando reaparecer
+      if (!(await loc.isVisible().catch(() => false))) { naFila.delete(c.chave); jaVistos.delete(c.chave); continue; }
+      const tClique = Date.now();
       const antes = await page.evaluate(estadoDaTela, alvo).catch(() => null);
       if (!antes) continue;
       const req0 = monitor.estado.requisicoes;
@@ -180,18 +189,19 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       const s0 = { ...sinais };
       let clicou = true;
       await loc.scrollIntoViewIfNeeded({ timeout: 1500 }).catch(() => {});
-      await loc.evaluate((el) => el.setAttribute("data-robo-clicando", "")).catch(() => {});
-      await loc.click({ timeout: 2500 }).catch(async () => {
+      await loc.evaluate((el) => el.setAttribute("data-robo-clicando", ""), null, { timeout: 500 }).catch(() => {});
+      await loc.click({ timeout: 1500 }).catch(async () => {
         // algo por cima (um toast, uma camada esquecida): Esc e tenta de novo uma vez
         await page.keyboard.press("Escape").catch(() => {});
-        await loc.click({ timeout: 2000 }).catch(() => { clicou = false; });
+        await loc.click({ timeout: 1000 }).catch(() => { clicou = false; });
       });
+      if (DEBUG) console.log(`  [clique] ${c.papel} "${c.nome}" ${clicou ? "ok" : "não clicável"} ${Date.now() - tClique} ms`);
       if (!clicou) { resultado.naoClicaveis++; continue; }
       resultado.cliques++;
       await page.waitForTimeout(450);
       await page.waitForLoadState("load", { timeout: 8000 }).catch(() => {});
       const depois = await page.evaluate(estadoDaTela, alvo).catch(() => null);
-      await loc.evaluate((el) => el.removeAttribute("data-robo-clicando")).catch(() => {});
+      await page.evaluate(() => document.querySelectorAll("[data-robo-clicando]").forEach((e) => e.removeAttribute("data-robo-clicando"))).catch(() => {});
       const urlMudou = !depois || depois.url !== antes.url;
       const mudouDom = depois && depois.mut - antes.mut > (ruido > 0 ? ruido * 3 + 5 : 0);
       const efeito =
@@ -240,9 +250,11 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
           await desfazer(page, urlDaRota);
         }
       }
+      const tVolta = Date.now();
       const volta = await desfazer(page, urlDaRota);
+      if (DEBUG) console.log(`  [volta] ${volta} ${Date.now() - tVolta} ms (clique inteiro ${Date.now() - tClique} ms)`);
       if (volta === "recarregou") await page.evaluate(SCRIPT_ACOES).catch(() => {});
-      await encher(); // abas e filtros mostram botões novos: entram na fila
+      await encher(true); // abas e filtros mostram botões novos: entram na frente da fila
     }
   } finally {
     page.context().off("page", aoPopup);
