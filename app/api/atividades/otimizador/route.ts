@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { chaveHojeBR, inicioDiaBR } from "@/lib/fuso";
@@ -15,6 +16,8 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
   const { session } = guard;
+  const bloqueio = bloqueioPainelTecnico(session); // SEG-03: as rotas do dia de todos são do painel
+  if (bloqueio) return bloqueio;
   const empresaId = session.user!.empresaId;
   const dia = req.nextUrl.searchParams.get("dia") || chaveHojeBR();
   const m = DIA.exec(dia);

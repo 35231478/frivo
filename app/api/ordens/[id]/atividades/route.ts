@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ErroTecnicos, INCLUDE_TECNICOS_ATIVIDADE, MSG_SEM_EXECUTOR, especialidadesConformeEmpresa, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { conferirVinculos } from "@/lib/os/continuidade-server";
 import { equipamentosDoCliente } from "@/lib/execucao/vinculos";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -34,6 +35,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "editar");
   if (guard.erro) return guard.resposta;
   const { session } = guard;
+  // SEG-03: criar atividade (e escolher quem executa) é do escritório; pelo app o técnico se colocava em qualquer OS
+  const bloqueio = bloqueioPainelTecnico(session);
+  if (bloqueio) return bloqueio;
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;

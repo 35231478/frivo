@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { ehListaSugestao, sugerir, SUGESTOES } from "@/lib/listas/sugestoes";
 import type { Permissoes } from "@/lib/permissoes";
 
@@ -12,6 +13,8 @@ export async function GET(req: NextRequest) {
   const session = await auth();
   const u = session?.user;
   if (!u) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const bloqueio = bloqueioPainelTecnico(session); // SEG-03: o typeahead das listas é do painel
+  if (bloqueio) return bloqueio;
   const lista = req.nextUrl.searchParams.get("lista") ?? "";
   if (!ehListaSugestao(lista)) return NextResponse.json({ erro: "Lista inexistente" }, { status: 404 });
   // exigirPermissao: a permissão e o MÓDULO da empresa (lista de módulo desligado = 403 com o módulo)

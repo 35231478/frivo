@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { inicioDaJanela, sugestoesDoCliente, JANELA_MESES } from "@/lib/os/sugestoes";
 
 /**
@@ -13,6 +14,8 @@ import { inicioDaJanela, sugestoesDoCliente, JANELA_MESES } from "@/lib/os/suges
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "criar");
   if (guard.erro) return guard.resposta;
+  const bloqueio = bloqueioPainelTecnico(guard.session); // SEG-03: abrir OS é do painel
+  if (bloqueio) return bloqueio;
   const empresaId = guard.session.user!.empresaId;
   const clienteId = new URL(req.url).searchParams.get("clienteId");
   if (!clienteId) return NextResponse.json({ erro: "Informe o cliente." }, { status: 400 });

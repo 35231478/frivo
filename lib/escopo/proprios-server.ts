@@ -3,7 +3,9 @@
  * responde 404 (como se não existisse), em leitura e em escrita. Sem a marca (ou ADMIN), não consulta nada.
  */
 import { NextResponse } from "next/server";
+import type { Session } from "next-auth";
 import { auth } from "@/lib/auth";
+import { MSG_OS_FORA_DO_ESCOPO_TECNICO, osForaDoEscopoTecnico } from "@/lib/tecnico/escopo";
 import { prisma } from "@/lib/prisma";
 import { filtroOrcamentos, filtroOrdens, soProprios, type QuemVe } from "./proprios";
 
@@ -30,6 +32,11 @@ export async function escopoBarra(tipo: "orcamento" | "ordem", id: string): Prom
   try { session = (await auth()) as { user?: unknown } | null; } catch { session = null; }
   const u = session?.user as (QuemVe & { empresaId?: string }) | undefined;
   if (!u) return null;
+  // SEG-03: no modo técnico, a OS precisa ter atividade dele. 403 com o aviso de sempre do app (as rotas da execução
+  // e o aceite já respondiam assim ao técnico de fora da atividade)
+  if (tipo === "ordem" && (await osForaDoEscopoTecnico(session as Session, id))) {
+    return NextResponse.json({ erro: MSG_OS_FORA_DO_ESCOPO_TECNICO }, { status: 403 });
+  }
   return (await noEscopo(u, tipo, id)) ? null : NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });
 }
 
