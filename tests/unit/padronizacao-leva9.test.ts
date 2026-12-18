@@ -162,7 +162,7 @@ describe("a pergunta antes é a confirmação da casa", () => {
     for (const [arq, titulo] of [
       [C.revisao, "Excluir reclamação"],
       [C.premiacoes, "Excluir premiação"],
-      [C.configuracao, "Excluir perfil"],
+      [C.configuracao, "Excluir grupo do ranking"], // EQ-11: "Perfil" virou "Grupo do ranking" no texto
     ] as const) {
       const src = ler(arq);
       expect(src, arq).toMatch(/await confirmar\(\{/);
@@ -279,7 +279,8 @@ describe("a leva não tocou na lógica", () => {
     // sozinha pela OS corretiva) não conta como "o técnico registrou o problema" (penalidades-server.ts, de propósito)
     // Loja de Módulos (PR 3): as duas rotas do app ganharam o gate do módulo (desligado = "não participa" e a imagem
     // do prêmio 404) — nenhuma conta mudou; a pausa da TV mora fora da lógica (lib/desempenho/tv-modulo-server.ts)
-    const mudouDeProposito = ["app/api/tecnico/desempenho/route.ts", "app/api/tecnico/desempenho/premiacoes/[id]/imagem/route.ts", "lib/desempenho/regras.ts", "lib/desempenho/painel.ts", "lib/desempenho/medicao-server.ts", "lib/desempenho/fechamento-estado.ts", "lib/desempenho/servidor.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/desempenho/penalidades-server.ts"];
+    // EQ-11 (Edione, 17/12): "Perfil" virou "Grupo do ranking" nas mensagens (premiacoes-server.ts, só texto)
+    const mudouDeProposito = ["lib/desempenho/premiacoes-server.ts", "app/api/tecnico/desempenho/route.ts", "app/api/tecnico/desempenho/premiacoes/[id]/imagem/route.ts", "lib/desempenho/regras.ts", "lib/desempenho/painel.ts", "lib/desempenho/medicao-server.ts", "lib/desempenho/fechamento-estado.ts", "lib/desempenho/servidor.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/desempenho/penalidades-server.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 

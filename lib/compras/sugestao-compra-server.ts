@@ -9,7 +9,7 @@
  * Empresa sempre a da sessão (quem chama passa).
  */
 import { prisma } from "@/lib/prisma";
-import { situacaoEstoque } from "@/lib/estoque/regras";
+import { ORIGENS_ENTRADA_COM_PRECO, situacaoEstoque } from "@/lib/estoque/regras";
 import {
   inicioDaJanela, sugestoesDeCompra, type CompraDoHistorico, type ProdutoEmFalta, type SugestaoCompra,
 } from "@/lib/compras/sugestao-compra";
@@ -32,7 +32,7 @@ export async function sugestoesDoEstoque(empresaId: string, agora: Date = new Da
   const desde = inicioDaJanela(agora);
   const [movs, itensNf] = await Promise.all([
     prisma.movimentacaoEstoque.findMany({
-      where: { empresaId, produtoId: { in: ids }, tipo: "ENTRADA", origem: "COMPRA", custoUnitario: { gt: 0 }, data: { gte: desde } },
+      where: { empresaId, produtoId: { in: ids }, tipo: "ENTRADA", origem: { in: [...ORIGENS_ENTRADA_COM_PRECO] }, custoUnitario: { gt: 0 }, data: { gte: desde } },
       select: { id: true, produtoId: true, custoUnitario: true, data: true, refId: true },
     }),
     prisma.notaCompraItem.findMany({

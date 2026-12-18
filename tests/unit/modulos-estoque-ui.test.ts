@@ -75,16 +75,17 @@ describe("Frota desligada: o campo veículo some (não fica vazio e órfão)", (
     RESPOSTAS["/api/tecnicos"] = [];
     const { EquipeForm } = await import("@/components/forms/equipe-form");
 
-    await montar(createElement(EquipeForm as any, {}), []);
+    const ficha = { initialData: { id: "eq1", nome: "Alfa", status: "ATIVA", veiculos: [], membros: [], observacoes: "" } };
+    await montar(createElement(EquipeForm as any, ficha), []);
     expect($("[data-veiculos-equipe]")).toBeTruthy();
     expect(tela()).toContain("Veículos da equipe");
-    expect(tela()).toContain("Membros");
+    expect(tela()).toContain("Observações");
 
     act(() => raiz.unmount()); caixa.remove();
-    await montar(createElement(EquipeForm as any, {}), ["veiculos"]);
+    await montar(createElement(EquipeForm as any, ficha), ["veiculos"]);
     expect($("[data-veiculos-equipe]")).toBeNull();
     expect(tela()).not.toContain("Veículos da equipe");
-    expect(tela()).toContain("Membros"); // o que é do núcleo continua
+    expect(tela()).toContain("Observações"); // o que é do núcleo continua
   });
 
   it("formulário de COLABORADOR: o seletor 'Veículo padrão' some com a Frota desligada", async () => {

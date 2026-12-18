@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, RETENCOES, type Retencoes } from "@/lib/financeiro/retencoes";
+import { retencoesAutomaticas, type RegimeCliente, type RegraRetencao } from "@/lib/financeiro/regra-retencao";
 
 /**
  * Retenções na fonte da receita avulsa (Financeiro › Contas a receber › Nova receita). O "Valor" da tela é o valor da
@@ -40,4 +41,30 @@ export function conferirRetencaoAvulsa(r: RetencaoAvulsa, valorConta: number): {
   if (d.liquido <= 0) return { erro: "As retenções passam do valor da nota." };
   if (Math.round(d.liquido * 100) !== Math.round(valorConta * 100)) return { erro: "O valor da conta não confere com o líquido das retenções. Recarregue a página e tente de novo." };
   return { campos: { ...camposDaMedicao(aliquotas), valorRetencoes: d.total, valorBruto: d.bruto } };
+}
+
+/**
+ * 17/12, item 3 na receita avulsa: com a regra automática da empresa ligada (Dados fiscais) e o cliente escolhido, a
+ * grade já vem marcada pelo regime dele (Simples, Regime normal ou Órgão público) e pelos limites, como na fatura.
+ * Sem regra ou sem cliente, fica como antes (as alíquotas usuais, desmarcadas). O usuário ajusta à mão por cima.
+ */
+export function sugestaoAvulsaComRegra(
+  valor: number, regime: RegimeCliente | null, regra: RegraRetencao | null, aliquotaIss: number | null,
+): { retencoes: Retencoes; parciais: []; aliquotas: Retencoes; motivos: string[] } {
+  const usuais = aliquotasSugeridasAvulsa(aliquotaIss);
+  if (!regra?.ativa || !regime) return { retencoes: {}, parciais: [], aliquotas: usuais, motivos: [] };
+  const a = regra.aliquotas;
+  const auto = retencoesAutomaticas(valor, regime, regra);
+  return {
+    retencoes: auto.retencoes, parciais: [], motivos: auto.motivos,
+    aliquotas: { ...usuais, pis: a.pis, cofins: a.cofins, csll: a.csll, ir: regime === "ORGAO_PUBLICO" ? a.irOrgaoPublico : a.ir, ...auto.retencoes },
+  };
+}
+
+/** Com a chave "Reter" desligada: o aviso de que a regra da empresa reteria (null = nada a avisar) */
+export function avisoRegraDesligada(retencoes: Retencoes): string | null {
+  const nomes = RETENCOES.filter((d) => retencoes[d.chave] != null).map((d) => d.rotulo);
+  if (!nomes.length) return null;
+  const lista = nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
+  return `Pela regra da empresa (Dados fiscais), este cliente sofre retenção de ${lista} nesta nota. Se a receita é de serviço, ligue “Reter impostos na fonte?”.`;
 }

@@ -171,7 +171,7 @@ describe("cadastro da equipe › veículos da equipe", () => {
   async function montarForm(veiculos: any[], initialData?: any) {
     respostas["/api/tecnicos"] = []; respostas["/api/veiculos"] = veiculos;
     const { EquipeForm } = await import("@/components/forms/equipe-form");
-    await montar(createElement(EquipeForm, { initialData }));
+    await montar(createElement(EquipeForm, { initialData: initialData ?? { id: "eq1", nome: "Alfa", status: "ATIVA", veiculos: [], membros: [] } }));
   }
 
   it("veículo INATIVO não aparece para vincular; o que já era da equipe continua, marcado como inativo; em manutenção aparece", async () => {

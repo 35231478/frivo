@@ -9,7 +9,11 @@ import {
   AlertTriangle, Ban, CheckCircle2, Download, ExternalLink, Eye, FileText,
   Loader2, RefreshCw, RotateCcw, Search, Send, Sigma, XCircle, FileClock,
 } from "lucide-react";
-import { Drawer } from "@/components/ui/drawer";
+import { Modal } from "@/components/ui/modal";
+import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TEXTO_RETENCOES_NA_FATURA, TotaisDaNota } from "@/components/fiscal/nota-layout";
+import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
+import { descricaoLc116 } from "@/lib/nfse/lc116";
+import { rotuloLc116 } from "@/lib/nfse/servico";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -292,7 +296,7 @@ function AcoesNota({ n, onDetalhes, onReconsultar, consultando }: { n: NotaLinha
   );
 }
 
-/* ───────── Gaveta: detalhe da nota ───────── */
+/* ───────── Detalhe da nota (o layout do Conta Azul: blocos + "Totais da nota fiscal") ───────── */
 function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
   id: string | null; versao: number; onFechar: () => void; onReconsultar: (id: string) => void; consultando: boolean;
 }) {
@@ -310,22 +314,14 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
 
   const n = nota && nota.id === id ? nota : null;
   const a = n ? acoesDaNota(n) : null;
+  const t = n?.tomador ?? null;
+  const desc = n ? descricaoLc116(n.codigoLc116) : null;
   return (
-    <Drawer aberto={!!id} onFechar={onFechar} largura="w-full sm:w-[40rem] sm:max-w-[92vw]"
-      titulo={n ? <span className="flex items-center gap-2">NFS-e {n.numero ?? "sem número"}</span> : "Nota fiscal"}
-      rodape={n && a ? (
-        <div className="flex flex-wrap justify-end gap-2" data-gaveta-acoes>
-          {a.reconsultar && <button type="button" onClick={() => onReconsultar(n.id)} disabled={consultando} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", consultando && "animate-spin")} /> Reconsultar status</button>}
-          {a.reemitir && <Link href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
-          {a.pdf && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="pdf"><Download className="w-4 h-4" /> PDF</a>}
-          {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
-          {a.origem && <Link href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
-        </div>
-      ) : undefined}>
+    <Modal aberto={!!id} onFechar={onFechar} tamanho="2xl" titulo={n ? `Nota fiscal de serviço${n.numero ? ` · NFS-e ${n.numero}` : ""}` : "Nota fiscal de serviço"}>
       {erro ? <p role="alert" className="text-sm text-atrasado" data-gaveta-erro>{erro}</p>
         : !n ? <div className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</div>
         : (
-          <div className="space-y-5 text-sm" data-gaveta-nota={n.id}>
+          <div className="space-y-4 text-sm" data-gaveta-nota={n.id}>
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill tom={TOM_STATUS_NOTA[n.status] ?? "previsto"} data-gaveta-situacao={n.status}>{n.statusLabel}</StatusPill>
               <Ambiente a={n.ambiente} />
@@ -337,74 +333,106 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
               </div>
             )}
 
-            <Secao titulo="Dados fiscais">
-              <Campo rotulo="Número">{n.numero ?? "—"}</Campo>
-              <Campo rotulo="Código de verificação">{n.codigoVerificacao ?? "—"}</Campo>
-              <Campo rotulo="Autorizada em">{n.autorizadaEm ? formatarDataHora(n.autorizadaEm) : "—"}</Campo>
-              <Campo rotulo="Enviada em">{formatarDataHora(n.criadoEm)}{n.emitidaPor ? ` por ${n.emitidaPor}` : ""}</Campo>
-              <Campo rotulo="Serviço (LC 116)">{n.codigoLc116 ?? "—"}</Campo>
-              <Campo rotulo="Código municipal">{n.codigoTributacao ?? "—"}</Campo>
-              <Campo rotulo="Alíquota do ISS">{n.aliquotaIss != null ? `${n.aliquotaIss.toLocaleString("pt-BR")}%` : "—"}{n.issRetido ? " · retido" : ""}</Campo>
-              <Campo rotulo="Protocolo">{n.protocolo ?? "—"}</Campo>
-              <Campo rotulo="Ambiente">{LABEL_AMBIENTE[n.ambiente as keyof typeof LABEL_AMBIENTE] ?? n.ambiente}</Campo>
-            </Secao>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">
+              <div className="space-y-4 min-w-0">
+                <BlocoNota titulo="Informações da nota fiscal" data-bloco-nota="nota">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <CampoNota rotulo="Número da NFS-e" data-gaveta-numero>{n.numero}</CampoNota>
+                    <CampoNota rotulo="Data de emissão">{n.autorizadaEm ? formatarData(n.autorizadaEm) : null}</CampoNota>
+                    <CampoNota rotulo="Código de verificação">{n.codigoVerificacao}</CampoNota>
+                    <CampoNota rotulo="Protocolo">{n.protocolo}</CampoNota>
+                    <CampoNota rotulo="Ambiente">{LABEL_AMBIENTE[n.ambiente as keyof typeof LABEL_AMBIENTE] ?? n.ambiente}</CampoNota>
+                    <CampoNota rotulo="Enviada em" className="sm:col-span-2">{formatarDataHora(n.criadoEm)}{n.emitidaPor ? ` por ${n.emitidaPor}` : ""}</CampoNota>
+                    <CampoNota rotulo="Conta a receber">
+                      {n.contaReceber && <Link href={`/financeiro/contas-receber?q=${encodeURIComponent(n.contaReceber.numero)}&periodo=todos`} className="text-acento hover:underline">{n.contaReceber.numero}</Link>}
+                    </CampoNota>
+                  </div>
+                </BlocoNota>
 
-            <Secao titulo="Tomador">
-              <Campo rotulo="Nome">{n.tomadorNome}</Campo>
-              <Campo rotulo="CPF/CNPJ">{formatarDocumento(n.tomadorCpfCnpj)}</Campo>
-            </Secao>
+                <BlocoNota titulo="Informações do cliente" data-bloco-nota="cliente">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={OPCOES_PESSOA} valor={tipoDePessoa(n.tomadorCpfCnpj)} />
+                    <CampoNota rotulo={tipoDePessoa(n.tomadorCpfCnpj) === "FISICA" ? "CPF" : "CNPJ"}>{formatarDocumento(n.tomadorCpfCnpj)}</CampoNota>
+                    <CampoNota rotulo="Cliente" className="sm:col-span-2">{n.tomadorNome}</CampoNota>
+                    <CampoNota rotulo="CEP">{t?.cep}</CampoNota>
+                    <CampoNota rotulo="Endereço" className="sm:col-span-2">{t?.endereco}</CampoNota>
+                    <CampoNota rotulo="Número">{t?.numero}</CampoNota>
+                    <CampoNota rotulo="Complemento">{t?.complemento}</CampoNota>
+                    <CampoNota rotulo="Bairro">{t?.bairro}</CampoNota>
+                    <CampoNota rotulo="Cidade">{t?.cidade ? `${t.cidade}${t.estado ? ` (${t.estado})` : ""}` : null}</CampoNota>
+                    <CampoNota rotulo="E-mail">{t?.email}</CampoNota>
+                  </div>
+                </BlocoNota>
 
-            <Secao titulo="Valores">
-              <Campo rotulo="Serviços">{formatarMoeda(n.valorServicos)}</Campo>
-              <Campo rotulo="Desconto">{formatarMoeda(n.valorDesconto)}</Campo>
-              <Campo rotulo="Valor líquido"><strong>{formatarMoeda(n.valorServicos - n.valorDesconto)}</strong></Campo>
-              {n.contaReceber && <Campo rotulo="Conta a receber"><Link href={`/financeiro/contas-receber?q=${encodeURIComponent(n.contaReceber.numero)}&periodo=todos`} className="text-acento hover:underline">{n.contaReceber.numero}</Link></Campo>}
-            </Secao>
+                <BlocoNota titulo="Informações do serviço" data-bloco-nota="servico">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <CampoNota rotulo="Código do serviço prestado" data-codigo-servico>{n.codigoTributacao ?? n.codigoLc116}{desc ? ` | ${desc}` : ""}</CampoNota>
+                      {n.codigoLc116 && <p className="text-xs text-ink-muted mt-1">LC 116 {rotuloLc116(n.codigoLc116)} · código municipal {n.codigoTributacao ?? "—"}</p>}
+                    </div>
+                    <div className="sm:col-span-2">
+                      <p className="text-xs text-ink-muted mb-1">Descrição do serviço</p>
+                      <p className="whitespace-pre-wrap rounded-lg border border-surface-border bg-surface-alt/60 px-3 py-2 text-ink" data-gaveta-discriminacao>{n.discriminacao}</p>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <p className="text-xs text-ink-muted mb-1">Itens desta nota</p>
+                      <ul className="divide-y divide-surface-border rounded-lg border border-surface-border">
+                        {n.itens.map((i, k) => (
+                          <li key={k} className="flex justify-between gap-3 px-3 py-1.5">
+                            <span className="text-ink">{i.descricao}{i.quantidade !== 1 ? <span className="text-ink-muted"> · {i.quantidade.toLocaleString("pt-BR")}×</span> : null}</span>
+                            <span className="tabular-nums text-ink whitespace-nowrap">{formatarMoeda(i.valorTotal)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </BlocoNota>
 
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">Discriminação</h3>
-              <p className="whitespace-pre-wrap rounded-lg bg-surface-alt/60 p-3 text-ink" data-gaveta-discriminacao>{n.discriminacao}</p>
+                <BlocoNota titulo="ISS – Imposto sobre serviço" data-bloco-nota="iss">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <CampoNota rotulo="ISS (%)" data-gaveta-iss>{n.aliquotaIss != null ? `${n.aliquotaIss.toLocaleString("pt-BR")}%` : null}</CampoNota>
+                    <CampoNota rotulo="Desconto incondicionado">{formatarMoeda(n.valorDesconto)}</CampoNota>
+                    <OpcoesNota rotulo="Responsável pelo recolhimento do ISS" opcoes={OPCOES_RECOLHIMENTO} valor={n.issRetido ? "CLIENTE" : "EMPRESA"} data-recolhimento={n.issRetido ? "CLIENTE" : "EMPRESA"} />
+                  </div>
+                </BlocoNota>
+
+                <BlocoNota titulo="Impostos retidos" data-bloco-nota="retidos">
+                  <p className="text-ink-muted">
+                    {TEXTO_RETENCOES_NA_FATURA}{" "}
+                    {a?.origem && <Link href={a.origem} className="text-acento hover:underline">Abrir a origem</Link>}
+                  </p>
+                </BlocoNota>
+
+                <BlocoNota titulo="Histórico" data-bloco-nota="historico">
+                  <ol className="space-y-2 border-l-2 border-surface-border pl-3" data-gaveta-historico>
+                    {n.eventos.map((e, k) => (
+                      <li key={k}>
+                        <p className="text-xs text-ink-muted">{formatarDataHora(e.criadoEm)} · {e.usuario ?? "Sistema"}</p>
+                        <p className="text-ink">{e.mensagem ?? e.status ?? e.tipo}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </BlocoNota>
+              </div>
+
+              <aside className="lg:sticky lg:top-20">
+                <TotaisDaNota semRetencoes t={totaisDaNota({ valorServicos: n.valorServicos, valorDesconto: n.valorDesconto, aliquotaIss: n.aliquotaIss, issRetido: n.issRetido })} />
+              </aside>
             </div>
 
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">Itens</h3>
-              <ul className="divide-y divide-surface-border rounded-lg border border-surface-border">
-                {n.itens.map((i, k) => (
-                  <li key={k} className="flex justify-between gap-3 px-3 py-2">
-                    <span className="text-ink">{i.descricao}{i.quantidade !== 1 ? <span className="text-ink-muted"> · {i.quantidade.toLocaleString("pt-BR")}×</span> : null}</span>
-                    <span className="tabular-nums text-ink whitespace-nowrap">{formatarMoeda(i.valorTotal)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">Histórico</h3>
-              <ol className="space-y-2 border-l-2 border-surface-border pl-3" data-gaveta-historico>
-                {n.eventos.map((e, k) => (
-                  <li key={k}>
-                    <p className="text-xs text-ink-muted">{formatarDataHora(e.criadoEm)} · {e.usuario ?? "Sistema"}</p>
-                    <p className="text-ink">{e.mensagem ?? e.status ?? e.tipo}</p>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            {a && (
+              <div className="sticky bottom-0 -mx-5 -mb-5 px-5 py-3 border-t border-surface-border bg-white flex flex-wrap justify-end gap-2" data-gaveta-acoes>
+                {a.reconsultar && <button type="button" onClick={() => onReconsultar(n.id)} disabled={consultando} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", consultando && "animate-spin")} /> Reconsultar status</button>}
+                {a.reemitir && <Link href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
+                {a.pdf && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="pdf"><Download className="w-4 h-4" /> PDF</a>}
+                {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
+                {a.origem && <Link href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
+              </div>
+            )}
           </div>
         )}
-    </Drawer>
+    </Modal>
   );
-}
-
-function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5">{titulo}</h3>
-      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">{children}</dl>
-    </div>
-  );
-}
-function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
-  return <div><dt className="text-xs text-ink-muted">{rotulo}</dt><dd className="text-ink break-words">{children}</dd></div>;
 }
 
 /** Uma linha do painel de totais com o rótulo e a cor do card correspondente */

@@ -20,7 +20,7 @@
  */
 import { cnpjValido, cpfValido, digitos } from "@/lib/documento";
 import { formatarMoeda } from "@/lib/utils";
-import { pendenciasServicoNfse, servicoPlugNotas, type ServicoFiscal } from "@/lib/nfse/servico";
+import { codigosPadraoNacional, pendenciasServicoNfse, servicoPlugNotas, type ServicoFiscal } from "@/lib/nfse/servico";
 import { ehCodigoIbge, LABEL_AMBIENTE, separarLogradouro, type Ambiente } from "@/lib/nfse/regras";
 import { rotuloDaOs } from "@/lib/os/aceite";
 import { retencaoPlugNotas, retencoesPorItem, somarRetencoes, type RetencaoNota } from "@/lib/nfse/retencoes-nota";
@@ -342,6 +342,8 @@ export interface DadosNota {
   valorDesconto: number;
   /** IR, PIS, COFINS, CSLL e INSS retidos (vazio/ausente = o campo `retencao` não vai) */
   retencoes?: readonly RetencaoNota[];
+  /** O emitente emite pelo Padrão Nacional (PlugNotas: nfse.config.nfseNacional): os códigos vão no formato nacional */
+  padraoNacional?: boolean;
 }
 
 /** A nota no formato do POST /nfse do PlugNotas (o envio é um array com ela) */
@@ -350,6 +352,9 @@ export function corpoNotaPlugNotas(n: DadosNota) {
   const { tipoLogradouro, logradouro } = separarLogradouro(t.endereco ?? "");
   const email = t.email?.trim();
   const retencao = retencaoPlugNotas(n.retencoes);
+  // Padrão Nacional: código nacional de 6 dígitos e o municipal (3) só quando há (servico.ts › codigosPadraoNacional)
+  const { codigoTributacao: municipal, ...servico } = n.servico;
+  const codigos = n.padraoNacional ? codigosPadraoNacional(n.servico.codigo, municipal !== n.servico.codigo ? municipal : null) : null;
   return {
     idIntegracao: n.id,
     prestador: { cpfCnpj: digitos(n.prestadorCnpj) },
@@ -371,7 +376,7 @@ export function corpoNotaPlugNotas(n: DadosNota) {
       },
     },
     servico: [{
-      ...n.servico,
+      ...(codigos ? { ...servico, ...codigos } : n.servico),
       discriminacao: n.discriminacao.trim(),
       ...(retencao ? { retencao } : {}),
       valor: { servico: n.valorServicos, ...(n.valorDesconto > 0 ? { descontoIncondicionado: n.valorDesconto } : {}) },

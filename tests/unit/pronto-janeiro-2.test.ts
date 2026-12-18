@@ -224,9 +224,8 @@ describe("Cliente aprovou (equipe)", () => {
 
   it("modal: exige quem e por onde; registra e atualiza a página", async () => {
     respostas["POST /api/orcamentos/o1/aprovacao-equipe"] = () => [200, { ok: true, status: "APROVADO" }];
-    const { BotaoClienteAprovou } = await import("@/components/orcamento/aprovacao-equipe");
-    await montar(createElement(BotaoClienteAprovou, { orcamentoId: "o1" }));
-    await clicar($("[data-marcar-aprovado]"));
+    const { JanelaClienteAprovou } = await import("@/components/orcamento/aprovacao-equipe");
+    await montar(createElement(JanelaClienteAprovou, { orcamentoId: "o1", aberto: true, onFechar: () => {} }));
     expect($("[data-modal-aprovacao-equipe]")).toBeTruthy();
     await clicar($("[data-confirmar-aprovacao]"));
     expect($("[data-erro-aprovacao]")!.textContent).toContain("Informe quem aprovou.");
@@ -244,9 +243,8 @@ describe("Cliente aprovou (equipe)", () => {
 
   it("erro do servidor (validade vencida) aparece no modal", async () => {
     respostas["POST /api/orcamentos/o1/aprovacao-equipe"] = () => [410, { erro: "A validade deste orçamento já venceu." }];
-    const { BotaoClienteAprovou } = await import("@/components/orcamento/aprovacao-equipe");
-    await montar(createElement(BotaoClienteAprovou, { orcamentoId: "o1" }));
-    await clicar($("[data-marcar-aprovado]"));
+    const { JanelaClienteAprovou } = await import("@/components/orcamento/aprovacao-equipe");
+    await montar(createElement(JanelaClienteAprovou, { orcamentoId: "o1", aberto: true, onFechar: () => {} }));
     await digitar("[data-modal-aprovacao-equipe] [data-campo='nome']", "Ana");
     await clicar($("[data-canal='EMAIL']"));
     await clicar($("[data-confirmar-aprovacao]"));

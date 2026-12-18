@@ -5,8 +5,8 @@
  *    IP); "Recusar" abre a recusa: nome + motivo (rápido ou escrito), validação antes de enviar,
  *    POST certo, erro do servidor na tela, "voltar";
  *  - envio rastreável: botões por etapa (enviar/reenviar por e-mail, WhatsApp, copiar link), o
- *    canal vai no corpo, retorno de cada canal na tela; "Cliente recusou" e "Voltar para rascunho"
- *    só depois de confirmar; expirado avisa e não deixa reenviar;
+ *    canal vai no corpo, retorno de cada canal na tela; a janela só compartilha (CO-07: Editar, PDF,
+ *    Reabrir e a resposta do cliente ficam no topo); expirado avisa e não deixa reenviar;
  *  - andamento: trilha com a data de cada etapa (fim que aconteceu no lugar do Aprovado) e linha do
  *    tempo com quem, quando, canal e IP; pílula com "desde";
  *  - sino: "Respostas de orçamentos" leva às respostas novas, só para quem vê orçamentos.
@@ -144,15 +144,16 @@ describe("envio rastreável (tela do orçamento)", () => {
     const { permissoesTotais } = await import("@/lib/permissoes");
     await renderizar(createElement(PermissoesProvider, {
       role: "OPERADOR", permissoes: (permissoes ?? permissoesTotais()) as any,
-      children: createElement(AcoesEnvio, { orcamentoId: "o1", codigo: "ORC-2026-0147", tokenPublico: "tk1", status: "ENVIADO", podeEditar: false, ...props } as any),
+      children: createElement(AcoesEnvio, { orcamentoId: "o1", codigo: "ORC-2026-0147", tokenPublico: "tk1", status: "ENVIADO", ...props } as any),
     }));
   };
 
-  it("quem só visualiza orçamentos: sem enviar, WhatsApp, copiar link, recusa nem voltar para rascunho; o PDF fica", async () => {
+  it("quem só visualiza orçamentos: sem enviar, WhatsApp nem copiar link; diz o motivo (o PDF fica em Mais ações)", async () => {
     const { montarPermissoes } = await import("@/lib/permissoes");
     await montar({ status: "ENVIADO", etapa: "ENVIADO" }, montarPermissoes({ orcamentos: ["visualizar"] }));
     for (const sel of ["[data-enviar-email]", "[data-enviar-whatsapp]", "[data-copiar-link]", "[data-marcar-recusado]", "[data-voltar-rascunho]"]) expect($(sel), sel).toBeNull();
-    expect(document.body.textContent).toContain("Gerar PDF");
+    expect($("[data-sem-envio]")?.textContent).toBe("Sem permissão para enviar orçamentos.");
+    expect(document.body.textContent).not.toContain("Gerar PDF");
   });
   const ENVIAR = "POST /api/orcamentos/o1/enviar";
 
@@ -161,9 +162,9 @@ describe("envio rastreável (tela do orçamento)", () => {
     const copiar = vi.fn(async () => {});
     vi.stubGlobal("open", abrir);
     Object.defineProperty(navigator, "clipboard", { value: { writeText: copiar }, configurable: true });
-    await montar({ status: "RASCUNHO", etapa: "RASCUNHO", podeEditar: true });
+    await montar({ status: "RASCUNHO", etapa: "RASCUNHO" });
     expect($("[data-enviar-email]")?.textContent).toContain("Enviar por e-mail");
-    expect($("a[href='/orcamentos/o1/editar']")).toBeTruthy();
+    expect($("a[href='/orcamentos/o1/editar']")).toBeNull(); // CO-07: o Editar é o lápis do topo
     expect($("[data-voltar-rascunho]")).toBeNull();
     expect($("[data-marcar-recusado]")).toBeNull();
 
@@ -209,38 +210,25 @@ describe("envio rastreável (tela do orçamento)", () => {
     expect(nav.refresh).toHaveBeenCalledTimes(2); // o 400 não atualiza
   });
 
-  it("aguardando resposta: 'Cliente recusou' e 'Voltar para rascunho' só depois de confirmar", async () => {
-    const confirmar = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirmar);
+  it("aguardando resposta: a janela não tem Cliente recusou, Cliente aprovou nem Voltar para rascunho (ficam no topo, CO-07)", async () => {
     await montar({ etapa: "ENVIADO" });
-    await clicar($("[data-marcar-recusado]"));
-    expect(confirmar).toHaveBeenCalledTimes(1);
-    expect(chamadas).toHaveLength(0); // cancelou
-    confirmar.mockReturnValue(true);
-    await clicar($("[data-marcar-recusado]"));
-    expect(chamadas.at(-1)).toMatchObject({ url: "/api/orcamentos/o1", metodo: "PUT", corpo: { status: "REPROVADO" } });
-    respostas["PUT /api/orcamentos/o1"] = { status: 400, corpo: { erro: "Não é possível mudar o orçamento" } };
-    await clicar($("[data-voltar-rascunho]"));
-    expect(chamadas.at(-1)!.corpo).toEqual({ status: "RASCUNHO" });
-    expect($("[data-feedback-envio]")?.textContent).toContain("Não é possível mudar o orçamento");
+    expect($("[data-enviar-email]")).toBeTruthy();
+    for (const sel of ["[data-marcar-recusado]", "[data-marcar-aprovado]", "[data-voltar-rascunho]", "a[href*='imprimir']"]) expect($(sel), sel).toBeNull();
   });
 
-  it("expirado: avisa, não reenvia, oferece voltar para rascunho; recusado pode reenviar; aprovado só PDF", async () => {
+  it("expirado: avisa e não reenvia; recusado pode reenviar; aprovado não tem o que enviar", async () => {
     await montar({ etapa: "EXPIRADO" });
-    expect($("[data-aviso-expirado]")?.textContent).toContain("A validade venceu");
+    expect($("[data-sem-envio]")?.textContent).toBe("Orçamento vencido: use Reabrir para enviar de novo.");
     expect($("[data-enviar-email]")).toBeNull();
-    expect($("[data-voltar-rascunho]")).toBeTruthy();
-    expect($("[data-marcar-recusado]")).toBeNull();
+    expect($("[data-voltar-rascunho]")).toBeNull();
     act(() => root.unmount());
     await montar({ status: "REPROVADO", jaEnviadoPorEmail: true }); // sem etapa: deriva do status
     expect($("[data-enviar-email]")?.textContent).toContain("Reenviar");
-    expect($("[data-voltar-rascunho]")).toBeTruthy();
-    expect($("[data-marcar-recusado]")).toBeNull();
+    expect($("[data-sem-envio]")).toBeNull();
     act(() => root.unmount());
     await montar({ status: "APROVADO", etapa: "APROVADO" });
     expect($("[data-enviar-email]")).toBeNull();
-    expect($("[data-voltar-rascunho]")).toBeNull();
-    expect($("a[href='/orcamento/tk1/imprimir']")?.textContent).toContain("Gerar PDF");
+    expect($("[data-sem-envio]")?.textContent).toBe("Aprovado: não há mais o que enviar.");
   });
 });
 
