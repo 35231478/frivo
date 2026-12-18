@@ -1,15 +1,16 @@
 "use client";
 
 /**
- * RESUMO DA OS COM IA (OS igual ao Field, parte 7). O cartão azul claro do Field: o título no centro com o ícone da
- * IA, "Refazer" e o lápis à direita, o texto cortado e "Mostrar mais" no centro.
- *  - Ao abrir a OS, pede o resumo: se não há ou a OS mudou desde o último, a IA faz um novo ("Gerando o resumo");
+ * RESUMO DA OS COM IA (OS igual ao Field, parte 7). O cartão azul claro do Field: o título no centro (só o texto:
+ * sem o brilho da IA, decisão do Edione 18/12), "Refazer" e o lápis à direita, o texto cortado e "Mostrar mais".
+ *  - Ao abrir a OS, pede o resumo: se não há ou a OS mudou desde o último, a IA faz um novo. Enquanto isso, um
+ *    carregamento discreto: o texto que já há fica mais claro (ou duas linhas cinza, sem texto), sem aviso escrito;
  *  - "Refazer" gera de novo; se alguém escreveu à mão, pergunta antes;
  *  - o lápis edita, e o escrito à mão não é trocado sozinho;
  *  - sem a IA (ou até ela responder), mostra a descrição e as conclusões, como antes.
  */
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, Loader2, Pencil, RotateCw, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -73,12 +74,14 @@ export function ResumoDaOs({ os }: { os: any }) {
   const texto = resumo?.trim() ? resumo : resumoProvisorio(os);
   if (!texto && !gerando && !editando) return null;
   const longo = !!texto && (texto.length > 320 || texto.split("\n").length > 4);
+  // A IA ainda não respondeu e não há resumo gravado: o carregamento discreto
+  const carregando = gerando && !resumo;
 
   return (
-    <section className="rounded-card bg-acento-claro p-5" data-resumo-os data-resumo-ia={resumo ? (editado ? "editado" : "ia") : "provisorio"}>
+    <section className="rounded-card bg-acento-claro p-5" aria-busy={carregando} data-resumo-os data-resumo-ia={resumo ? (editado ? "editado" : "ia") : "provisorio"}>
       <div className="relative mb-3 flex items-center justify-center">
         <h2 className="flex items-center gap-2 font-display text-[15px] font-semibold text-ink">
-          <Sparkles className="w-4 h-4 text-acento" aria-hidden /> Resumo da OS
+          Resumo da OS
         </h2>
         {podeEditar && !editando && (
           <div className="absolute right-0 flex items-center gap-1">
@@ -115,12 +118,15 @@ export function ResumoDaOs({ os }: { os: any }) {
         </div>
       ) : (
         <>
-          {gerando && !resumo && (
-            <p className="mb-2 flex items-center justify-center gap-1.5 text-xs font-medium text-acento" data-resumo-gerando>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> Gerando o resumo
-            </p>
+          {carregando && !texto && (
+            <div className="space-y-2 py-1" data-resumo-carregando>
+              <span className="sr-only">Carregando o resumo</span>
+              <div className="h-3 w-full rounded bg-white/80" aria-hidden />
+              <div className="h-3 w-2/3 rounded bg-white/80" aria-hidden />
+            </div>
           )}
-          {texto && <p className={cn("text-sm text-ink-muted whitespace-pre-wrap break-words", !aberto && "line-clamp-4")} data-resumo-texto>{texto}</p>}
+          {texto && <p className={cn("text-sm text-ink-muted whitespace-pre-wrap break-words", !aberto && "line-clamp-4", carregando && "opacity-60")}
+            data-resumo-texto data-resumo-carregando={carregando || undefined}>{texto}</p>}
           {longo && (
             <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-resumo-mostrar
               className="mt-3 mx-auto flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
