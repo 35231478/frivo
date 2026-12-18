@@ -152,8 +152,8 @@ describe.skipIf(!URL_PG)("PC-2 — pedido do cliente no portal + lembretes (Post
   it("a lista do portal: só o próprio cliente; nº, conclusão, valor, o relatório em PDF; a OS ainda em execução aparece sem dias", async () => {
     const itens = await ps.pendentesDoCliente("e1", "cA", DIA(20));
     expect(itens.map((i) => [i.tipo, i.id, i.numero, i.valor, i.diasEsperando, i.documento])).toEqual([
-      ["orcamento", "orcA", "ORC-A", 2000, 15, "/orcamento/tk-orc-a?origem=portal"],
-      ["os", "oA1", "OS-oA1", 1800, 10, "/relatorio/os/tk-rel-a1?origem=portal"],
+      ["orcamento", "orcA", "ORC-A", 2000, 15, "/orcamento/tk-orc-a"],
+      ["os", "oA1", "OS-oA1", 1800, 10, "/relatorio/os/tk-rel-a1"],
       ["os", "oA2", "OS-oA2", 950, 8, null],
     ]);
     expect((await ps.pendentesDoCliente("e1", "cL", DIA(20))).find((i) => i.id === "oL3")?.diasEsperando).toBeNull();

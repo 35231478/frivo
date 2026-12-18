@@ -8,21 +8,17 @@
  */
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { ORIGEM_PORTAL } from "@/lib/portal/paginas-publicas";
 
 /** Quantos itens o cartão mostra; o resto está no documento ("Ver a fatura") */
 export const ITENS_NO_CARTAO = 5;
 
-/** O parâmetro que marca a página pública da fatura aberta pelo portal */
-export const ORIGEM_PORTAL = "portal";
+/** O marcador da página pública aberta pelo portal (mora em paginas-publicas: o mesmo da fatura, do orçamento e do relatório) */
+export { ORIGEM_PORTAL, abertaPeloPortal } from "@/lib/portal/paginas-publicas";
 
 /** O link de "Ver a fatura" no portal */
 export const linkDaFaturaNoPortal = (token: string) => `/medicao/${token}?origem=${ORIGEM_PORTAL}`;
 
-/** A página pública foi aberta pelo portal? (`?origem=portal`) */
-export function abertaPeloPortal(sp: Record<string, string | string[] | undefined> | undefined): boolean {
-  const v = sp?.origem;
-  return (Array.isArray(v) ? v[0] : v) === ORIGEM_PORTAL;
-}
 
 /** O número da fatura no portal, sem o prefixo do escritório: "Fatura 9001" */
 export const tituloDaFaturaNoPortal = (numero: string) => `Fatura ${numeroFatura(numero)}`;
