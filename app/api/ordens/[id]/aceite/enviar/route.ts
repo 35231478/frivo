@@ -10,7 +10,8 @@ import { escopoBarra } from "@/lib/escopo/proprios-server";
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
+  // COM-1: "Ver só os próprios" → 404. SEG-17: o app do colaborador manda o link do aceite por aqui
+  const foraDoEscopo = await escopoBarra("ordem", id, { appDoColaborador: true });
   if (foraDoEscopo) return foraDoEscopo;
   const { ator, resposta } = await guardaDoAceite(id, "colher");
   if (!ator) return resposta;

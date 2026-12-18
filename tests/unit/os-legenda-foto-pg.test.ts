@@ -15,6 +15,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
 import { MSG_LEGENDA, MSG_LEGENDA_OS_ENCERRADA, MSG_LEGENDA_SEM_PERMISSAO, MSG_SEM_LEGENDA_SISTEMA } from "@/lib/os/galeria";
+import { MSG_PAINEL_BLOQUEADO } from "@/lib/tecnico/painel";
 import { PNG, dataUrl } from "./arquivos-exemplo";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -194,12 +195,15 @@ describe.skipIf(!URL_PG)("legenda editável das fotos da OS (PostgreSQL real)", 
     expect(r.json.resultados[0]).toMatchObject({ ok: false, status: 400 });
   });
 
-  it("técnico com OS › Editar pela rota do escritório: a mesma regra do app (só a dele, OS aberta, nunca a do escritório)", async () => {
+  it("técnico com OS › Editar (modo técnico): a rota do escritório é do painel (SEG-17); a legenda da foto dele, pelo app", async () => {
     sessao.atual = { user: { id: "uT", name: "João", email: "uT@x.com", empresaId: "e1", role: "TECNICO", permissoes: permissoesTotais(), tecnicoId: "t1" } };
-    expect((await legenda("anPedro", "ANEXO", "Outra legenda")).status).toBe(403);
-    expect(await legenda("anEscr", "ANEXO", "Outra legenda")).toEqual({ status: 403, json: { erro: "Esta foto foi enviada pelo escritório." } });
-    expect(await legenda("anOsB", "ANEXO", "Outra legenda", "osB")).toEqual({ status: 403, json: { erro: MSG_LEGENDA_OS_ENCERRADA } });
-    expect((await legenda("fAntes", "EXECUCAO", "Evaporadora suja, antes")).status).toBe(200);
+    for (const [foto, origem, os] of [["anPedro", "ANEXO", "osA"], ["anEscr", "ANEXO", "osA"], ["anOsB", "ANEXO", "osB"], ["fAntes", "EXECUCAO", "osA"]]) {
+      expect(await legenda(foto, origem, "Outra legenda", os), foto).toEqual({ status: 403, json: { erro: MSG_PAINEL_BLOQUEADO } });
+    }
+    // Pelo app (a fila), a mesma troca na foto do atendimento dele passa
+    const r = await sync([{ id: randomUUID(), tipo: "fotoLegenda", atividadeId: "a1", em: new Date().toISOString(), dados: { id: "fAntes", legenda: "Evaporadora suja, antes" } }]);
+    expect(r.json.resultados[0]).toMatchObject({ ok: true });
+    expect((await prisma.fotoAtendimento.findUnique({ where: { id: "fAntes" } })).legenda).toBe("Evaporadora suja, antes");
     expect((await prisma.osAnexo.findUnique({ where: { id: "anPedro" } })).legenda).toBe("Placa da condensadora");
   });
 
