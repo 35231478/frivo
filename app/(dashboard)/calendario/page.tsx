@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { Dica } from "@/components/ui/dica";
 import { cn, formatarData } from "@/lib/utils";
 import { AtualizarCalendario } from "@/components/calendario/atualizar-calendario";
+import { BotaoNovo } from "@/components/listagem/cabecalho-lista";
 import { ESTILO_GRUPO, LARGURA_BARRA, type GrupoStatus } from "@/lib/calendario/cores";
 import { CalendarioPainel } from "@/components/calendario/calendario-painel";
 import type { CelulaDia, CardOs } from "@/components/calendario/calendario-grid";
@@ -79,6 +80,7 @@ export default async function CalendarioPage({
 
   const { permissoes, role } = session!.user!;
   const veSolicitacoes = pode(permissoes, "ordens", "editar", role) || pode(permissoes, "ordens", "excluir", role);
+  const podeCriarOs = pode(permissoes, "ordens", "criar", role);
   // Atendimento WhatsApp (PR 2): a mesma caixa traz as conversas abertas, para quem atende (com o módulo ligado)
   const papelWhatsapp = papelNoAtendimento({ id: session!.user!.id!, permissoes, role });
   const caixaWhatsapp = async () => {
@@ -268,6 +270,8 @@ export default async function CalendarioPage({
               <Link href={baseParams({ view: "mensal" })} aria-current={view === "mensal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "mensal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Mês</Link>
               <Link href={baseParams({ view: "semanal" })} aria-current={view === "semanal" ? "page" : undefined} className={cn("px-3 py-1.5", view === "semanal" ? "bg-primary-500 text-white" : "bg-white text-ink-muted hover:bg-surface-alt")}>Semana</Link>
             </div>
+            {/* OP M12 (prints do Field, 18/12): como no Calendário do Field, a Nova OS também fica no topo da Agenda */}
+            {podeCriarOs && <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-agenda-nova-os": "" }} />}
           </div>
         </div>
 
