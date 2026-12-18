@@ -3,7 +3,7 @@ import Link from "next/link";
 import { partesSemRepetir } from "@/lib/publico/local";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL, escopoDasOs, locaisDoPortal } from "@/lib/portal-server";
-import { escopoDoContrato, escopoDoLocal, locaisDoContato } from "@/lib/portal/escopo-local";
+import { escopoDoContrato, locaisDoContato } from "@/lib/portal/escopo-local";
 import { CalendarDays, Headset } from "lucide-react";
 import { acessoPedidoNoPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
 import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
@@ -11,6 +11,7 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { caminhoPublicoAceite } from "@/lib/os/aceite";
 import { podeResponder } from "@/lib/orcamentos/ciclo";
+import { orcamentosQueOContatoAprova } from "@/lib/portal/orcamento-local-server";
 import { planosDoPortal } from "@/lib/pmoc-portal-server";
 import { equipamentosDoPortal } from "@/lib/portal/equipamentos-server";
 import { emAndamento, itensAguardando, pmocNumaLinha, quandoOTecnicoVem } from "@/lib/portal/inicio";
@@ -25,6 +26,7 @@ import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-serv
 import { equipamentosQuePrecisamDeAtencao } from "@/lib/ocorrencias/portal-server";
 import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
+import { linkDoOrcamentoNoPortal, linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
 export const metadata: Metadata = { title: "Portal — Início" };
 export const dynamic = "force-dynamic";
@@ -64,6 +66,8 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   const verChamados = !!(permissoes.verOS || permissoes.abrirChamados);
 
   const escopo = escopoDasOs({ ...user, permissoes });
+  // Acessos por local (#607, item f): o Usuário de local só vê orçamento para aprovar com "Aprovar orçamento do local"
+  const filtroOrcamentos = modulos.orcamentos ? await orcamentosQueOContatoAprova(user, !!permissoes.verValores) : null;
   const [abertas, tiposDeVisita, medicoesPend, boletos, contratosVencendo, orcamentos, ultima, todosOsPlanos, todosOsEquipamentos, precisamAtencao] = await Promise.all([
     verChamados ? prisma.ordemServico.findMany({
       where: { empresaId, clienteId, unidadeId: local, status: { in: [...ABERTOS] }, ...escopo }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: 500,
@@ -75,9 +79,9 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
       select: { id: true, dataVencimento: true, status: true, valor: true, valorRecebido: true }, orderBy: { dataVencimento: "asc" },
     }) : Promise.resolve([]),
     modulos.contratos ? prisma.contrato.findMany({ where: { empresaId, clienteId, status: "ATIVO", dataFim: { gte: hoje, lte: em30dias }, ...escopoDoContrato(user) }, select: { numero: true, dataFim: true } }) : Promise.resolve([]),
-    // O orçamento enviado ao cliente: quem vê valores, ou o contato a quem ele foi endereçado
-    modulos.orcamentos ? prisma.orcamento.findMany({
-      where: { empresaId, clienteId, status: "ENVIADO", ...(permissoes.verValores ? {} : { contatoClienteId: user.id }), ...escopoDoLocal(user) },
+    // O orçamento enviado ao cliente: quem vê valores, ou o contato a quem ele foi endereçado (lib/portal/orcamento-local-server)
+    filtroOrcamentos ? prisma.orcamento.findMany({
+      where: filtroOrcamentos,
       select: { id: true, codigo: true, nome: true, tipo: true, status: true, totalGeral: true, validadeEm: true, tokenPublico: true },
       orderBy: { criadoEm: "asc" }, take: 20,
     }) : Promise.resolve([]),
@@ -99,9 +103,10 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
   // ── 1. Precisa de você ──
   const aguardando = itensAguardando({
     verValores: !!permissoes.verValores,
+    verValoresOrcamentos: !!permissoes.verValores || user.papel === "LOCAL",
     orcamentos: orcamentos.filter((o) => podeResponder(o)).map((o) => ({
       id: o.id, codigo: o.codigo, nome: o.nome, proposta: o.tipo === "PROPOSTA_CONTRATO", total: Number(o.totalGeral),
-      validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null, href: `/orcamento/${o.tokenPublico}`,
+      validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null, href: linkDoOrcamentoNoPortal(o.tokenPublico),
     })),
     faturasAprovar: medicoesPend.map((m) => ({ id: m.id, mes: m.mes, ano: m.ano, valor: Number(m.valorLiquido) })),
     podeAprovarFaturas: !!permissoes.aprovarMedicoes,
@@ -183,7 +188,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
                   {ultima.tecnicos && <span className="mt-0.5 block whitespace-normal" data-ultima-visita-tecnicos>{ultima.tecnicos}</span>}
                 </>}
                 direita={ultima.relatorio ? (
-                  <a href={`/relatorio/os/${ultima.relatorio}`} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-ultima-visita-relatorio>Relatório</a>
+                  <a href={linkDoRelatorioNoPortal(ultima.relatorio)} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-ultima-visita-relatorio>Relatório</a>
                 ) : undefined} />
             </PortalSecao>
           )}

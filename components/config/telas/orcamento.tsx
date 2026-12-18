@@ -17,6 +17,8 @@ export async function TelaOrcamento() {
       orcamentoNaoIncluso: true, orcamentoNormas: true,
       orcamentoMostrarMateriais: true, orcamentoCobrancaMateriais: true, pedidoClienteDiasAlerta: true,
       pedidoLembretesAtivo: true, pedidoLembretesDias: true, orcamentoPendenciaDias: true,
+      // CF-07: o ISS do orçamento e "Quando o orçamento é aprovado" vieram das Preferências para cá
+      issAliquota: true, aprovacaoGeraOs: true, aprovacaoGeraCobranca: true,
     },
   });
   return (
@@ -27,7 +29,7 @@ export async function TelaOrcamento() {
         dica="Valores preenchidos em cada novo orçamento. Podem ser alterados em cada orçamento; os já criados não são afetados."
         backHref="/configuracoes/operacionais"
       />
-      <OrcamentoPadroesClient inicial={cfg} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />
+      <OrcamentoPadroesClient inicial={{ ...cfg, issAliquota: Number(cfg.issAliquota ?? 0) }} podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />
     </div>
   );
 }

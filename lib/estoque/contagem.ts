@@ -40,6 +40,9 @@ export const abrirContagemSchema = z.object({
 });
 export type AbrirContagem = z.infer<typeof abrirContagemSchema>;
 
+/** ES-09 (varredura 16/12): trocar quem conta, enquanto a contagem está aberta */
+export const trocarQuemContaSchema = z.object({ responsavelId: id("Escolha quem vai contar.") }).strict();
+
 const quantidade = numeroBr("Informe a quantidade.")
   .refine((n) => n >= 0, "A quantidade não pode ser negativa.")
   .refine((n) => n < 1_000_000_000, "Quantidade grande demais.")

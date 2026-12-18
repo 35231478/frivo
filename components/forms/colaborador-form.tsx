@@ -18,8 +18,6 @@ import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { rotuloVeiculo, sufixoStatusVeiculo, type VeiculoResumo } from "@/lib/veiculo-sugestao";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { reduzirImagem } from "@/lib/imagem-cliente";
 import { FolhaColaborador } from "@/components/folha/folha-colaborador";
@@ -33,7 +31,6 @@ import { PainelAdmissao } from "@/components/admissao/painel-admissao";
 import type { OpcaoCargo } from "@/components/admissao/nova-admissao";
 import type { AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
-import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { toast } from "@/components/ui/avisos";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import {
@@ -81,8 +78,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   const router = useRouter();
   const painel = usePainelSobreLista();
   const isEditing = !!initialData;
-  // "Inativo" no status = inativar (exige "Equipes › Excluir", como o botão; o servidor confere de novo)
-  const podeInativarColab = usePermissoes().pode("equipes", "excluir");
+  // EQ-08: inativar é só o botão do cabeçalho (e o Demitir). Já inativo, o Status mostra "Inativo", travado
+  // (reativar também é no cabeçalho)
+  const jaInativo = initialData?.statusColaborador === "INATIVO" || initialData?.ativo === false;
   const [aba, setAba] = useState<Aba>("pessoais");
 
   const [avatar, setAvatar] = useState<string | null>(initialData?.avatar ?? null);
@@ -141,7 +139,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
       perfilSugerido.current = null;
       return;
     }
-    if (perfilAcessoId) return;
+    // EQ-01: o perfil vale para o login; só quem gerencia Configurações escolhe (sem isso, nada de sugestão)
+    if (perfilAcessoId || !podeAcesso) return;
     const sugestao = perfis.find((p) => p.ativo !== false && String(p.tipo) === "TECNICO");
     if (sugestao) { setPerfilAcessoId(sugestao.id); perfilSugerido.current = sugestao.id; }
   }
@@ -165,15 +164,12 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
           cidade: initialData.cidade ?? "", estado: initialData.estado ?? "", cep: initialData.cep ?? "",
           cargoId: initialData.cargoId ?? "", tipo: initialData.tipo, crea: initialData.crea ?? "",
           dataAdmissao: dataIso(initialData.dataAdmissao),
-          statusColaborador: initialData.statusColaborador ?? "ATIVO",
+          statusColaborador: jaInativo ? "INATIVO" : initialData.statusColaborador ?? "ATIVO",
           observacoes: initialData.observacoes ?? "",
         }
       : { tipo: "TECNICO_CAMPO", statusColaborador: "ATIVO" },
   });
 
-  // Status → Inativo (editando): mostra o impacto e pede motivo, como o botão Inativar
-  const [motivoInativacao, setMotivoInativacao] = useState("");
-  const inativandoPeloStatus = isEditing && watch("statusColaborador") === "INATIVO" && initialData?.ativo !== false && initialData?.statusColaborador !== "INATIVO";
 
   const jornadaOk = escala !== null || jornadaValida(faixas);
   // COL-13: celular ou WhatsApp antigos, diferentes do telefone, ficam guardados e aparecem abaixo da chave
@@ -242,7 +238,6 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
           especialidades, competenciaIds,
           // Com a escala, ela é a jornada (as faixas saem); por dias da semana, a escala sai
           jornadaFaixas: escala !== null ? [] : faixas, jornadaEscala: escala !== null ? escala : null,
-          ...(inativandoPeloStatus && { motivoInativacao }),
         }),
       });
       // O erro do servidor cai no campo certo ({ erro, campos }: CPF já cadastrado, e-mail em uso, CREA…)
@@ -419,8 +414,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
                     onChange={(v) => setValue("cargoId", v, { shouldDirty: true })}
                   />
                 </FormField>
-                <FormField label="Perfil de acesso" hint="Permissões no sistema (Configurações › Perfis)" name="perfilAcessoId" valor={perfilAcessoId}>
-                  <SeletorCadastro entidade="perfis-acesso" itens={perfis} valor={perfilAcessoId} vazio="Sem perfil" onChange={(v) => { perfilSugerido.current = null; setPerfilAcessoId(v); }} />
+                <FormField label="Perfil de acesso" hint={podeAcesso ? "Vale para o login do app" : "Só quem gerencia Configurações troca"} name="perfilAcessoId" valor={perfilAcessoId}>
+                  <SeletorCadastro entidade="perfis-acesso" itens={perfis} valor={perfilAcessoId} vazio="Sem perfil" disabled={!podeAcesso || somenteLeitura} onChange={(v) => { perfilSugerido.current = null; setPerfilAcessoId(v); }} />
                 </FormField>
               </FormGrid>
               {temFrota && (
@@ -448,15 +443,15 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
                   <Controller name="dataAdmissao" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de admissão" />} />
                 </FormField>
                 <FormField label="Status" name="statusColaborador">
-                  <Select {...register("statusColaborador")}>
+                  {/* Já inativo: o valor fica INATIVO (defaultValues) e a tela só mostra; um select travado mandaria vazio */}
+                  {jaInativo ? <Input value="Inativo" readOnly disabled aria-label="Status" data-status-inativo /> : (
+                  <Select {...register("statusColaborador")} data-status-colaborador>
                     <option value="ATIVO">Ativo</option>
-                    {mostrarOpcaoInativo(podeInativarColab, initialData?.statusColaborador) && <option value="INATIVO">Inativo</option>}
                     <option value="FERIAS">Férias</option>
                     <option value="AFASTADO">Afastado</option>
-                  </Select>
+                  </Select>)}
                 </FormField>
               </FormGrid>
-              {isEditing && <AvisoInativacaoStatus url={`/api/tecnicos/${initialData.id}`} mostrar={inativandoPeloStatus} motivo={motivoInativacao} onMotivo={setMotivoInativacao} />}
             </FormSection>
 
             <FormSection title="Jornada de trabalho" dica="Uma faixa por grupo de dias com o mesmo horário (ex.: Seg–Qui 07:30–17:30 e Sex 07:30–16:30). Saída antes da entrada (22:00–06:00) termina no dia seguinte. O intervalo é descontado das horas. Para 12x36 e outros revezamentos, use Escala. Vai para o contrato e os documentos.">

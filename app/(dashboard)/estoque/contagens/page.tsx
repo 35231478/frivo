@@ -12,7 +12,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { NovaContagem } from "@/components/estoque/contagem/nova-contagem";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { Dica } from "@/components/ui/dica";
-import { CancelarContagem, ExcluirContagem } from "@/components/estoque/contagem/acoes-contagem";
+import { CancelarContagem, ExcluirContagem, TrocarQuemConta } from "@/components/estoque/contagem/acoes-contagem";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Contagens de estoque" };
@@ -75,6 +75,7 @@ export default async function ContagensPage() {
                 {gestor && (c.situacao === "ABERTA" || c.situacao === "CONFERENCIA") && (
                   <div className="flex flex-wrap justify-end gap-2 px-4 pb-3 -mt-1" data-acoes-contagem>
                     {c.contados === 0 && <ExcluirContagem id={c.id} numero={c.numero} />}
+                    {c.situacao === "ABERTA" && <TrocarQuemConta id={c.id} numero={c.numero} responsavelId={c.responsavelId} pessoas={pessoas} compacto />}
                     <CancelarContagem id={c.id} numero={c.numero} compacto />
                   </div>
                 )}

@@ -28,6 +28,14 @@ export const DICA_MODO: Record<ModoEnvio, string> = {
 };
 export const modoDe = (v: unknown): ModoEnvio => (v === "AUTOMATICO" ? "AUTOMATICO" : "CONFERIR");
 
+/**
+ * CF-06 (decisão do Edione, 17/12): uma escolha só para o envio do relatório ao concluir a OS. A chave antiga "OS
+ * concluída" (Configurações › E-mail) mandava outro e-mail junto, e o cliente recebia dois. Ela saiu da tela; ligada,
+ * vale como "Automático" (é o que a empresa tinha escolhido) até alguém salvar o Envio do relatório, que a desliga.
+ */
+export const modoEfetivo = (modoGravado: unknown, osConcluidaLigada: boolean | null | undefined): ModoEnvio =>
+  osConcluidaLigada === true ? "AUTOMATICO" : modoDe(modoGravado);
+
 /* ───────── canais e situação do envio ───────── */
 
 export const CANAIS_ENVIO = ["EMAIL", "WHATSAPP"] as const;

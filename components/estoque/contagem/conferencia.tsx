@@ -9,7 +9,7 @@ import { formatarDelta, formatarQtd } from "@/lib/estoque/regras";
 import { ROTULO_SITUACAO_CONTAGEM, type SituacaoContagem } from "@/lib/estoque/contagem";
 import { Button } from "@/components/ui/button";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { CancelarContagem } from "@/components/estoque/contagem/acoes-contagem";
+import { CancelarContagem, TrocarQuemConta } from "@/components/estoque/contagem/acoes-contagem";
 
 interface Diferenca {
   id: string; nome: string; codigo: number | null; unidade: string; quantidade: number | null; saldoSistema: number | null;
@@ -17,7 +17,7 @@ interface Diferenca {
   aprovadoEm: string | null; aprovadoPor: string | null;
 }
 interface Dados {
-  id: string; numero: string; local: string; categoria: string | null; responsavel: string; situacao: SituacaoContagem; observacao: string | null;
+  id: string; numero: string; local: string; categoria: string | null; responsavelId: string; responsavel: string; situacao: SituacaoContagem; observacao: string | null;
   criadoEm: string; concluidaEm: string | null; aprovadaEm: string | null; canceladaEm: string | null; cancelamentoMotivo: string | null;
   abertaPor: string | null; aprovadaPor: string | null; canceladaPor: string | null;
   resumo: { contados: number; naoContados: number; iguais: number; sobras: number; faltas: number; semCusto: number; valorSobra: number; valorFalta: number; valorLiquido: number };
@@ -29,7 +29,7 @@ interface Dados {
  * A conferência do gestor: o resumo e SÓ as diferenças (sistema × contado, com valor pelo custo médio, CT-3).
  * Aprovar tudo, aprovar ou recontar os marcados, e cancelar antes de aprovar.
  */
-export function Conferencia({ dados, souQuemConta }: { dados: Dados; souQuemConta: boolean }) {
+export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dados; souQuemConta: boolean; pessoas?: { id: string; nome: string }[] }) {
   const router = useRouter();
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [enviando, setEnviando] = useState(false);
@@ -128,6 +128,7 @@ export function Conferencia({ dados, souQuemConta }: { dados: Dados; souQuemCont
 
       {(emConferencia || dados.situacao === "ABERTA") && (
         <div className="fixed bottom-0 inset-x-0 md:static bg-white md:bg-transparent border-t md:border-0 border-surface-border p-3 md:p-0 flex flex-wrap gap-2 justify-end" data-acoes>
+          {dados.situacao === "ABERTA" && <TrocarQuemConta id={dados.id} numero={dados.numero} responsavelId={dados.responsavelId} pessoas={pessoas} />}
           {dados.situacao !== "APROVADA" && <CancelarContagem id={dados.id} numero={dados.numero} />}
           {emConferencia && sel.length > 0 && <Button type="button" variant="secondary" disabled={enviando} onClick={() => decidir({ recontar: sel }, `Pedir recontagem de ${sel.length} ${sel.length === 1 ? "item" : "itens"}?`)} data-recontar><RotateCcw className="w-4 h-4" /> Recontar ({sel.length})</Button>}
           {emConferencia && sel.length > 0 && sel.every((s) => pendentes.some((p) => p.id === s)) && <Button type="button" disabled={enviando} onClick={() => decidir({ aprovar: sel }, `Aprovar ${sel.length} ${sel.length === 1 ? "diferença" : "diferenças"}? Vira ajuste no estoque.`)} data-aprovar-marcados><Check className="w-4 h-4" /> Aprovar ({sel.length})</Button>}

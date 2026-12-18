@@ -194,11 +194,11 @@ async function lista(props: Record<string, unknown> = {}) {
 }
 
 describe("lista de notas: a visualização rápida", () => {
-  it("o olho abre a gaveta com a DANFE: emitente, chave, itens, totais; Baixar PDF, Baixar XML e Abrir a nota", async () => {
+  it("a linha abre a gaveta com a DANFE: emitente, chave, itens, totais; Baixar PDF, Baixar XML e Abrir a nota", async () => {
     respostas["/api/compras/notas/n1/visualizar"] = { status: 200, corpo: visualizacao(true) };
     await lista();
     expect($("[data-gaveta-nota]")).toBeNull();
-    await clicar($('table [data-ver-nota="4521"]'));
+    await clicar($('tr[data-linha="n1"] td[data-celula="fornecedor"]'));
     await esperar();
     const g = $("[data-gaveta-nota]")!;
     expect(g.getAttribute("data-gaveta-nota")).toBe("n1");
@@ -224,7 +224,7 @@ describe("lista de notas: a visualização rápida", () => {
     const criados: string[] = [];
     vi.stubGlobal("URL", Object.assign(globalThis.URL, { createObjectURL: () => { criados.push("blob"); return "blob:x"; }, revokeObjectURL: () => {} }));
     await lista();
-    await clicar($('table [data-ver-nota="4521"]'));
+    await clicar($('tr[data-linha="n1"] td[data-celula="fornecedor"]'));
     await esperar();
     await clicar($("[data-baixar-pdf]"));
     await esperar();
@@ -243,13 +243,16 @@ describe("lista de notas: a visualização rápida", () => {
     await esperar();
     expect($("[data-gaveta-nota]")?.getAttribute("data-gaveta-nota")).toBe("n1");
     expect(nav.push).not.toHaveBeenCalled();
+    // ES-11 (varredura 16/12): a linha ficou; o ícone de olho saiu (da tabela e dos cartões)
+    expect($("[data-ver-nota]")).toBeNull();
+    expect($('td[data-celula="ver"]')).toBeNull();
     expect($('tr[data-linha="n1"] td[data-celula="nf"] a')!.getAttribute("href")).toBe("/estoque/notas/n1");
   });
 
   it("nota sem XML: o aviso, os dados que existem e só 'Abrir a nota' (sem Baixar PDF/XML)", async () => {
     respostas["/api/compras/notas/n2/visualizar"] = { status: 200, corpo: visualizacao(false, "n2") };
     await lista();
-    await clicar($('table [data-ver-nota="9999"]'));
+    await clicar($('tr[data-linha="n2"] td[data-celula="fornecedor"]'));
     await esperar();
     expect($("[data-sem-xml]")).not.toBeNull();
     expect(txt($("[data-sem-xml] [role='status']"))).toBe("Esta nota não tem o XML da NF-e: a DANFE e os downloads não estão disponíveis.");
@@ -259,7 +262,7 @@ describe("lista de notas: a visualização rápida", () => {
 
   it("erro da API aparece na gaveta; vindo de Contas a pagar, o link da nota leva o retorno", async () => {
     await lista({ doFinanceiro: true });
-    await clicar($('table [data-ver-nota="4521"]'));
+    await clicar($('tr[data-linha="n1"] td[data-celula="fornecedor"]'));
     await esperar();
     expect(txt($("[data-gaveta-nota] [role='alert']"))).toBe("Nota não encontrada");
     expect($("[data-abrir-nota]")!.getAttribute("href")).toBe("/estoque/notas/n1?de=contas-pagar");

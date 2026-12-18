@@ -99,7 +99,7 @@ describe("J5: a ficha não salva responsável técnico sem CREA", () => {
 
 describe("J3: 'Novo colaborador' da lista usa as duas chaves da ficha", () => {
   const FILTROS = { q: "", status: "todos", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
-  const RESUMO = { ativos: 0, inativos: 0, tecnicos: 0, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
+  const RESUMO = { ativos: 0, inativos: 0, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
   async function abrirNovo() {
     const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
@@ -214,7 +214,7 @@ describe("Notificações definidas pela gestão: o selo 'Sem notificações' na 
     };
     await montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: ["c1"], total: 1, children: createElement(ColaboradoresListaClient, {
       itens: [linha], total: 1, filtros: FILTROS as any, opcoes: { funcoes: [], cargos: [], equipes: [] },
-      resumo: { ativos: 1, inativos: 0, tecnicos: 1, semEquipe: 1, ausentes: 0, docVencido: 0, docVencendo: 0, semNotificacoes: 1 },
+      resumo: { ativos: 1, inativos: 0, semEquipe: 1, ausentes: 0, docVencido: 0, docVencendo: 0, semNotificacoes: 1 },
     }) }), montarPermissoes({ equipes: ["visualizar"] }));
     const tabela = $("[data-tabela-colaboradores]");
     expect(tabela, "a tabela").toBeTruthy();

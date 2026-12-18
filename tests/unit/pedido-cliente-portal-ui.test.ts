@@ -83,7 +83,7 @@ describe("portal: Pedido de compra", () => {
     expect($$("[data-item-pendente]").map((li) => li.getAttribute("data-item-pendente"))).toEqual(["os:os1", "os:os2", "orcamento:orc1", "os:os3"]);
     const linha = $('[data-item-pendente="os:os1"]')!;
     expect([...linha.querySelectorAll("p, a")].map(txt)).toEqual(["OS-1410 · Fábrica", "Concluída em 18/11/2026 · há 9 dias", "R$ 1.800,00", "Relatório (PDF)"]);
-    expect(($('[data-item-pendente="os:os1"] [data-documento-item]') as HTMLAnchorElement).getAttribute("href")).toBe("/relatorio/os/tk1");
+    expect(($('[data-item-pendente="os:os1"] [data-documento-item]') as HTMLAnchorElement).getAttribute("href")).toBe("/relatorio/os/tk1?origem=portal") // PC2-19: a tela do portal acrescenta a origem; o dado (e o e-mail) fica puro;
     expect($('[data-item-pendente="orcamento:orc1"] [data-marcar-item]')).toBeNull();
     expect(txt($('[data-item-pendente="orcamento:orc1"] [data-em-conferencia]'))).toBe("Pedido nº 4500100 enviado — em conferência");
     expect(txt($('[data-item-pendente="os:os3"]'))).toContain("Ainda não concluída");

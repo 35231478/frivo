@@ -16,6 +16,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { enderecoDaGaveta } from "@/lib/equipes/endereco";
 
 /** Quantos candidatos o banco devolve antes de ranquear (os 5 melhores saem daqui) */
 const CANDIDATOS = 50;
@@ -118,7 +119,9 @@ export const SUGESTOES: Record<string, DefSugestao> = {
     buscar: async (empresaId, q) => (await p.equipe.findMany({
       where: { empresaId, nome: { contains: q, mode: "insensitive" } }, select: { id: true, nome: true, status: true },
       orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
-    })).map((e: any) => ({ id: e.id, rotulo: e.nome, detalhe: e.status === "ATIVA" ? null : "inativa", href: `/equipes/${e.id}/editar` })),
+    })).map((e: any) => ({ id: e.id, rotulo: e.nome, detalhe: e.status === "ATIVA" ? null : "inativa",
+      // EQ-07: a ativa abre no montador (nome e membros); a inativa, na ficha (onde se reativa)
+      href: e.status === "ATIVA" ? enderecoDaGaveta({ q: e.nome }) : `/equipes/${e.id}/editar` })),
   },
   // UX-4 (Y4): busca live de Medições (o where espelha a busca da lista)
   medicoes: {

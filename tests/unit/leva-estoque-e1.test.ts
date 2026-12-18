@@ -21,7 +21,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { moduloDaRota, pode, permissoesTotais, permissoesVazias, PRESETS, type Permissoes } from "@/lib/permissoes";
 import { paramsDe } from "@/lib/listagem";
 import {
-  avisoSaldo, calcularMovimento, formatarDelta, formatarQtd, lancamentoManualSchema, mensagemLancamento, situacaoEstoque, valorDoLancamento,
+  avisoSaldo, calcularMovimento, formatarDelta, formatarQtd, LABEL_ORIGEM, lancamentoManualSchema, mensagemLancamento, origemManual, situacaoEstoque, valorDoLancamento,
 } from "@/lib/estoque/regras";
 import type { Banco } from "./helpers/banco-memoria";
 
@@ -117,6 +117,10 @@ async function mov(produtoId: string, operacao: any, valor: number, extra: Recor
 describe("regras", () => {
   it("cada operação vira um lançamento com sinal; ajuste/inventário = diferença para o valor informado", () => {
     expect(calcularMovimento("ENTRADA", 3, 2)).toEqual({ tipo: "ENTRADA", origem: "COMPRA", delta: 2 });
+    // ES-03: só o lançamento MANUAL troca a origem da entrada; a da NF (e o padrão do razão) segue COMPRA
+    expect([origemManual("ENTRADA"), origemManual("SAIDA"), origemManual("AJUSTE")]).toEqual(["ENTRADA_MANUAL", "AJUSTE", undefined]);
+    expect(LABEL_ORIGEM.ENTRADA_MANUAL).toBe("Entrada manual");
+    expect(Object.values(LABEL_ORIGEM)).toEqual(["Compra", "Entrada manual", "Ordem de serviço", "Ajuste manual", "Contagem"]);
     expect(calcularMovimento("DEVOLUCAO", 3, 2)).toEqual({ tipo: "DEVOLUCAO", origem: "OS", delta: 2 });
     expect(calcularMovimento("SAIDA", 3, 2)).toEqual({ tipo: "SAIDA", origem: "OS", delta: -2 });
     expect(calcularMovimento("AJUSTE", 3, 10)).toEqual({ tipo: "AJUSTE", origem: "AJUSTE", delta: 7 });
@@ -282,7 +286,8 @@ describe("POST /api/estoque/:produtoId/movimentacoes", () => {
     logar(permissoesTotais(), "e1", "OPERADOR", "u2");
     const e = await lancarApi("p1", { operacao: "ENTRADA", quantidade: "10,5", custoUnitario: "45,00", observacao: "NF 77" });
     expect(e.status).toBe(201);
-    expect(e.json).toMatchObject({ saldo: 10.5, aviso: null, movimentacao: { tipo: "ENTRADA", origem: "COMPRA", quantidade: 10.5, saldoApos: 10.5 } });
+    // ES-03 (varredura 16/12): a entrada lançada à mão tem origem própria (antes ia como COMPRA)
+    expect(e.json).toMatchObject({ saldo: 10.5, aviso: null, movimentacao: { tipo: "ENTRADA", origem: "ENTRADA_MANUAL", quantidade: 10.5, saldoApos: 10.5 } });
     expect(movs("p1")[0]).toMatchObject({ empresaId: "e1", usuarioId: "u2", custoUnitario: 45, observacao: "NF 77" });
     const a = await lancarApi("p1", { operacao: "AJUSTE", novoSaldo: 8, observacao: "perda no transporte" });
     expect(a.status).toBe(201);
@@ -366,7 +371,7 @@ describe("GET extrato / lista / alertas", () => {
       ["SAIDA", "OS", -7, -2, null],
       ["AJUSTE", "AJUSTE", -1, 5, "Bruno"],
       ["SAIDA", "OS", -4, 6, "Bruno"],
-      ["ENTRADA", "COMPRA", 10, 10, "Ana"],
+      ["ENTRADA", "ENTRADA_MANUAL", 10, 10, "Ana"],
     ]);
     expect(r.json.somaRazao).toBe(1);
     expect(r.json.somaRazao).toBe(r.json.produto.saldo);
@@ -540,6 +545,12 @@ describe("complemento da E1", () => {
     const h = await extrato("p1", "tipo=SAIDA");
     expect([...new Set(attrs(h, "data-mov"))]).toHaveLength(1);
     expect(h).toContain('data-tipo-mov="SAIDA"');
+    // ES-03: a entrada lançada à mão filtra pela origem própria; a antiga (COMPRA) fica onde estava; o filtro oferece as duas
+    await lancarApi("p1", { operacao: "ENTRADA", quantidade: 1 });
+    expect((await extratoApi("p1", "origem=ENTRADA_MANUAL")).json.movimentacoes.map((m: any) => [m.origem, m.quantidade])).toEqual([["ENTRADA_MANUAL", 1]]);
+    expect((await extratoApi("p1", "origem=COMPRA")).json.movimentacoes.map((m: any) => m.observacao)).toEqual(["NF 4521"]);
+    const todas = await extrato("p1");
+    expect(todas).toContain(">Entrada manual<");
   });
 
   it("lista no padrão da casa: cabeçalho de lista (busca, Filtros) + TabelaPro; linha negativa em vermelho; cartões no celular", async () => {

@@ -681,7 +681,8 @@ export const configComissaoSchema = z.object({
   liquidaImpostos: z.boolean(),
   // COM-2 (opcionais: a tela antiga manda só os dois de cima)
   executorQuando: z.enum(QUANDO_EXECUTOR).optional(),
-  retornoDias: z.coerce.number().int("Dias do retorno: número inteiro.").min(0, "Dias do retorno: de 0 a 365.").max(RETORNO_DIAS_MAX, "Dias do retorno: de 0 a 365.").optional(),
+  // CF-10: o mesmo prazo do Desempenho (de 1 a 365; para não contar retorno, nenhum tipo marcado)
+  retornoDias: z.coerce.number().int("Dias do retorno: número inteiro.").min(1, "Dias do retorno: de 1 a 365.").max(RETORNO_DIAS_MAX, "Dias do retorno: de 1 a 365.").optional(),
   /** Os tipos de OS que contam como retorno (a mesma lista do Desempenho: mudar aqui muda lá) */
   tiposRetorno: z.array(z.string().trim().min(1).max(64)).max(200).optional(),
   /** COM-1.1: o vencimento da conta a pagar do fechamento (sem os dois, fica como está) */

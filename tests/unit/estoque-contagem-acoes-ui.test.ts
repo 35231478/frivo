@@ -105,6 +105,52 @@ describe("Excluir contagem", () => {
   });
 });
 
+describe("Trocar quem conta (ES-09)", () => {
+  const PESSOAS = [{ id: "u1", nome: "Caio Contador" }, { id: "u2", nome: "Bia Contadora" }];
+  const escolher = async (sel: HTMLSelectElement | null, v: string) => {
+    expect(sel).toBeTruthy();
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, v); sel!.dispatchEvent(new Event("change", { bubbles: true })); });
+    await esperar();
+  };
+
+  it("abre com quem conta hoje; trocar manda o PATCH e recarrega; o mesmo nome só fecha", async () => {
+    resposta = { status: 200, corpo: { ok: true, responsavelId: "u2", responsavel: "Bia Contadora" } };
+    const { TrocarQuemConta } = await import("@/components/estoque/contagem/acoes-contagem");
+    await montar(createElement(TrocarQuemConta, { id: "c1", numero: "CNT-7", responsavelId: "u1", pessoas: PESSOAS }));
+    await clicar($('[data-trocar-quem-conta="c1"]'));
+    expect(texto(document.body)).toContain("Trocar quem conta a CNT-7");
+    const sel = $<HTMLSelectElement>("[data-form-trocar-quem-conta] select");
+    expect(sel!.value).toBe("u1");
+    await clicar($("[data-confirmar-troca]"));
+    expect(pedidos.filter((p) => p.metodo === "PATCH")).toEqual([]);
+    expect($("[data-form-trocar-quem-conta]")).toBeNull();
+
+    await clicar($('[data-trocar-quem-conta="c1"]'));
+    await escolher($<HTMLSelectElement>("[data-form-trocar-quem-conta] select"), "u2");
+    await clicar($("[data-confirmar-troca]"));
+    expect(pedidos.find((p) => p.metodo === "PATCH")).toMatchObject({ url: "/api/estoque/contagens/c1", corpo: { responsavelId: "u2" } });
+    expect(avisos.toasts).toContain("Agora quem conta é Bia Contadora.");
+    expect(navegacao.refresh).toHaveBeenCalled();
+  });
+
+  it("a recusa do servidor aparece no campo e não recarrega", async () => {
+    resposta = { status: 409, corpo: { erro: "Só a contagem aberta troca quem conta." } };
+    const { TrocarQuemConta } = await import("@/components/estoque/contagem/acoes-contagem");
+    await montar(createElement(TrocarQuemConta, { id: "c1", numero: "CNT-7", responsavelId: "u1", pessoas: PESSOAS }));
+    await clicar($('[data-trocar-quem-conta="c1"]'));
+    await escolher($<HTMLSelectElement>("[data-form-trocar-quem-conta] select"), "u2");
+    await clicar($("[data-confirmar-troca]"));
+    expect(texto($("[data-form-trocar-quem-conta]"))).toContain("Só a contagem aberta troca quem conta.");
+    expect(navegacao.refresh).not.toHaveBeenCalled();
+  });
+
+  it("aparece na lista e na conferência só com a contagem aberta", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("app/(dashboard)/estoque/contagens/page.tsx", "utf8")).toMatch(/c\.situacao === "ABERTA" && <TrocarQuemConta/);
+    expect(readFileSync("components/estoque/contagem/conferencia.tsx", "utf8")).toMatch(/dados\.situacao === "ABERTA" && <TrocarQuemConta/);
+  });
+});
+
 describe("Tela de contar", () => {
   it("quem só conta não vê o cancelar; quem aprova vê e, cancelada, volta para a lista", async () => {
     const { Contar } = await import("@/components/estoque/contagem/contar");

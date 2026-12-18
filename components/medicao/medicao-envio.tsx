@@ -4,6 +4,7 @@ import { Printer, Mail, MessageCircle } from "lucide-react";
 import { useOrigem } from "@/components/relatorio/use-origem";
 import { whatsappLink } from "@/lib/utils";
 import { numeroFatura, referenciaNota } from "@/lib/faturamento/fatura";
+import { ORIGEM_PORTAL } from "@/lib/portal/fatura-portal";
 
 interface Props {
   token: string;
@@ -13,12 +14,15 @@ interface Props {
   empresaNome: string;
   emailDestino?: string | null;
   whatsappDestino?: string | null;
+  /** PC2-11: aberta pelo portal, só o Imprimir / PDF (o envio por e-mail e WhatsApp é ação do escritório) */
+  soImprimir?: boolean;
 }
 
-export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino, whatsappDestino }: Props) {
+export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino, whatsappDestino, soImprimir = false }: Props) {
   const origin = useOrigem();
   const publicUrl = `${origin}/medicao/${token}`;
-  const printUrl = `/medicao/${token}/imprimir`;
+  // Pelo portal, a impressão também diz Fatura (PC2-12)
+  const printUrl = soImprimir ? `/medicao/${token}/imprimir?origem=${ORIGEM_PORTAL}` : `/medicao/${token}/imprimir`;
 
   const assunto = `${referenciaNota({ numero, avulsa })} — ${empresaNome}`;
   const corpo = avulsa
@@ -34,12 +38,14 @@ export function MedicaoEnvio({ token, numero, avulsa, empresaNome, emailDestino,
       <a href={printUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
         <Printer className="w-4 h-4" /> Imprimir / PDF
       </a>
+      {!soImprimir && <>
       <a href={mailto} className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
         <Mail className="w-4 h-4" /> Enviar por E-mail
       </a>
       <a href={wpp} target="_blank" rel="noopener" className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors">
         <MessageCircle className="w-4 h-4" /> WhatsApp
       </a>
+      </>}
     </div>
   );
 }

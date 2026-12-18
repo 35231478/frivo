@@ -4,9 +4,8 @@ import { boletoParaOCliente } from "@/lib/financeiro/boleto-situacao";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao, STATUS_CONTA_PORTAL } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
-import { AprovacaoMedicao } from "@/components/medicao/aprovacao-medicao";
 import { BoletoAcoes } from "@/components/portal/boleto-acoes";
-import { cn, formatarData, formatarMoeda, nomeMes } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { Wallet, Receipt } from "lucide-react";
 import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -14,6 +13,11 @@ import { diaCivilPassou } from "@/lib/fuso";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
 import { semNomeDoCliente } from "@/lib/portal/descricao";
+import { FaturaParaAprovar } from "@/components/portal/fatura-para-aprovar";
+import { resumoDaFatura } from "@/lib/portal/fatura-portal";
+import { notasDoCliente } from "@/lib/portal/notas-portal-server";
+import { linhasDeNotas } from "@/lib/portal/notas-portal";
+import { NotasFiscaisPortal } from "@/components/portal/notas-fiscais-portal";
 
 export const metadata: Metadata = { title: "Portal — Faturas" };
 export const dynamic = "force-dynamic";
@@ -28,10 +32,14 @@ export default async function PortalFinanceiro() {
   const verBoletos = exigePermissao(sessao, "verBoletos");
   const podeAprovar = exigePermissao(sessao, "aprovarMedicoes");
 
-  const [medicoes, boletosBrutos, pagos, empresa, cliente] = await Promise.all([
+  const [medicoes, boletosBrutos, pagos, empresa, cliente, notas, comNfse] = await Promise.all([
     prisma.medicao.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: "AGUARDANDO_APROVACAO" },
-      select: { id: true, numero: true, mes: true, ano: true, valorLiquido: true, tokenPublico: true },
+      // PC2-11: as OS e os itens do que se aprova
+      select: {
+        id: true, numero: true, mes: true, ano: true, valorLiquido: true, tokenPublico: true,
+        itens: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorTotal: true, ordemServico: { select: { numero: true } } } },
+      },
       orderBy: { criadoEm: "desc" },
     }),
     verBoletos ? prisma.contaReceber.findMany({
@@ -51,6 +59,9 @@ export default async function PortalFinanceiro() {
     // Sem boleto, o caminho para pagar: a chave PIX ou o contato da empresa
     prisma.empresa.findUnique({ where: { id: user.empresaId }, select: { pixChave: true, telefone: true, email: true } }),
     prisma.cliente.findFirst({ where: { id: user.clienteId, empresaId: user.empresaId }, select: { nome: true, nomeFantasia: true } }),
+    // PC2-18: as notas fiscais emitidas para o cliente (produção, autorizadas), com PDF e XML
+    notasDoCliente(user.empresaId, user.clienteId),
+    temModulo(user.empresaId, "fiscal"),
   ]);
   const descricao = (d: string) => semNomeDoCliente(d, [cliente?.nome, cliente?.nomeFantasia]);
 
@@ -75,20 +86,8 @@ export default async function PortalFinanceiro() {
       <PortalSecao titulo="Aguardando aprovação" apoio={medicoes.length} corpo="lista" data-faturas-aprovacao>
           <div className="divide-y divide-surface-linha">
             {medicoes.map((m) => (
-              <div key={m.id} className="px-5 py-4 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink" data-fatura-rotulo>{m.mes ? `Fatura de ${nomeMes(m.mes).toLocaleLowerCase("pt-BR")}/${m.ano}` : "Fatura"}</p>
-                    <p className="font-mono text-xs text-ink-muted">{m.numero}</p>
-                  </div>
-                  {verValores && <p className="text-base font-semibold text-ink tabular-nums">{formatarMoeda(Number(m.valorLiquido))}</p>}
-                </div>
-                {podeAprovar ? (
-                  <AprovacaoMedicao token={m.tokenPublico} documento="fatura" />
-                ) : (
-                  <p className="text-xs text-ink-subtle">Sem permissão para aprovar faturas.</p>
-                )}
-              </div>
+              <FaturaParaAprovar key={m.id} numero={m.numero} mes={m.mes} ano={m.ano} valor={verValores ? Number(m.valorLiquido) : null}
+                token={m.tokenPublico} resumo={resumoDaFatura(m.itens)} podeAprovar={podeAprovar} />
             ))}
           </div>
       </PortalSecao>
@@ -123,6 +122,9 @@ export default async function PortalFinanceiro() {
           )}
         </PortalSecao>
       )}
+
+      {/* Notas fiscais: a seção aparece quando a empresa emite NFS-e pelo sistema ou já emitiu alguma */}
+      {(comNfse || notas.length > 0) && <NotasFiscaisPortal notas={linhasDeNotas(notas, formatarData)} verValores={verValores} />}
 
       {/* Histórico de pagamentos */}
       <PortalSecao titulo="Pagamentos" apoio={pagos.length >= 20 ? "últimos 20" : undefined} corpo="lista" data-pagamentos-portal>

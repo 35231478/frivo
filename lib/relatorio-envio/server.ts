@@ -25,8 +25,8 @@ import { ehAberturaDaPagina } from "@/lib/orcamentos/ciclo";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { whatsappLink } from "@/lib/utils";
 import {
-  DIAS_PENDENCIA_SEM_CONTATO, MODO_PADRAO, caminhoCurto, codigoDeBytes, codigoNoFormato, dataDoRelatorio, descricaoPrevia,
-  mensagemParaHtml, modoDe, montarMensagem, textoQuantidade, tituloPrevia,
+  DIAS_PENDENCIA_SEM_CONTATO, caminhoCurto, codigoDeBytes, codigoNoFormato, dataDoRelatorio, descricaoPrevia,
+  mensagemParaHtml, modoEfetivo, montarMensagem, textoQuantidade, tituloPrevia,
   type CanalEnvio, type ConfigEnvio, type DadosMensagem, type SituacaoEnvio,
 } from "@/lib/relatorio-envio/regras";
 
@@ -46,13 +46,21 @@ const limpo = (v: string | null | undefined) => (v ?? "").trim();
 /* ───────── configuração da empresa ───────── */
 
 export async function configDoEnvio(empresaId: string): Promise<ConfigEnvio> {
-  const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioEnvioModo: true, relatorioEnvioMensagem: true } });
-  return { modo: c ? modoDe(c.relatorioEnvioModo) : MODO_PADRAO, mensagem: c?.relatorioEnvioMensagem ?? null };
+  const [c, email] = await Promise.all([
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioEnvioModo: true, relatorioEnvioMensagem: true } }),
+    // CF-06: a chave antiga "OS concluída" ligada vale como "Automático" (lib/relatorio-envio/regras › modoEfetivo)
+    prisma.emailConfig.findUnique({ where: { empresaId }, select: { notifOsConcluida: true } }),
+  ]);
+  return { modo: modoEfetivo(c?.relatorioEnvioModo, email?.notifOsConcluida), mensagem: c?.relatorioEnvioMensagem ?? null };
 }
 
+/** Grava a escolha única: a chave antiga "OS concluída" é desligada junto (daqui em diante vale só o que foi salvo aqui) */
 export async function salvarConfigEnvio(empresaId: string, cfg: ConfigEnvio): Promise<ConfigEnvio> {
   const dados = { relatorioEnvioModo: cfg.modo, relatorioEnvioMensagem: cfg.mensagem };
-  await prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
+  await prisma.$transaction([
+    prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados }),
+    prisma.emailConfig.updateMany({ where: { empresaId, notifOsConcluida: true }, data: { notifOsConcluida: false } }),
+  ]);
   return configDoEnvio(empresaId);
 }
 
@@ -64,7 +72,7 @@ const SELECT_ATIVIDADE = {
   equipamentos: { select: { feito: true, equipamento: { select: { id: true } } } },
   ordemServico: {
     select: {
-      id: true, numero: true, chamadoNumero: true, status: true, criadoPorId: true,
+      id: true, numero: true, chamadoNumero: true, status: true, criadoPorId: true, unidadeId: true,
       unidade: { select: { nome: true } },
       cliente: { select: { id: true, nome: true, nomeFantasia: true, emailReceberRelatorios: true } },
       empresa: { select: { nome: true, nomeFantasia: true, logo: true } },
@@ -100,9 +108,12 @@ export interface Destinatario {
   canais: CanalEnvio[];
 }
 
-/** Os contatos marcados para receber relatório (aba Comunicação › Ordens), com o canal escolhido para cada um */
-export async function destinatariosDoRelatorio(cliente: { id: string; emailReceberRelatorios: boolean }): Promise<Destinatario[]> {
-  const contatos = await getContatosComunicacao(cliente.id, TipoComunicacao.ORDENS);
+/**
+ * Os contatos marcados para receber relatório (aba Comunicação › Ordens), com o canal escolhido para cada um. Avisos
+ * por local (#607, item g): o Usuário de local só aparece se o local da OS é um dos dele.
+ */
+export async function destinatariosDoRelatorio(cliente: { id: string; emailReceberRelatorios: boolean }, unidadeId: string | null): Promise<Destinatario[]> {
+  const contatos = await getContatosComunicacao(cliente.id, TipoComunicacao.ORDENS, { unidadeId });
   return contatos.map((c) => {
     const email = limpo(c.email) || null, whatsapp = limpo(c.whatsapp) || null;
     const porEmail = c.canal === CanalComunicacao.EMAIL || c.canal === CanalComunicacao.AMBOS;
@@ -315,7 +326,7 @@ export async function enviarRelatorio(
     alvos = [{ contatoId: anterior.contatoId, nome: anterior.destinatarioNome, destino: anterior.destino }];
   } else {
     canal = pedido.canal;
-    const destinatarios = await destinatariosDoRelatorio(a.ordemServico.cliente);
+    const destinatarios = await destinatariosDoRelatorio(a.ordemServico.cliente, a.ordemServico.unidadeId);
     const escolhidos = [...new Set(pedido.contatoIds)].map((id) => destinatarios.find((d) => d.contatoId === id));
     if (!escolhidos.length || escolhidos.some((d) => !d || !d.canais.includes(canal))) {
       throw new ErroEnvio(canal === "EMAIL" ? "Escolha contatos marcados para receber o relatório por e-mail." : "Escolha um contato marcado para receber o relatório por WhatsApp.", 422);
@@ -354,7 +365,7 @@ export async function relatorioConcluido(empresaId: string, atividadeId: string,
     // "Automático ao concluir a OS": a atividade concluída numa OS ainda aberta espera a OS (quem conclui a OS chama de novo)
     if (!a || a.status !== "CONCLUIDA") return { enviados: 0, motivo: "atividade não concluída" };
     if (a.ordemServico.status !== "CONCLUIDA") return { enviados: 0, motivo: "OS ainda não concluída" };
-    const porEmail = (await destinatariosDoRelatorio(a.ordemServico.cliente)).filter((d) => d.canais.includes("EMAIL"));
+    const porEmail = (await destinatariosDoRelatorio(a.ordemServico.cliente, a.ordemServico.unidadeId)).filter((d) => d.canais.includes("EMAIL"));
     const site = baseUrl();
     const motivo = !porEmail.length ? "nenhum contato marcado para receber relatório por e-mail (aba Comunicação do cliente)"
       : !(await emailConfigAtiva(empresaId)) ? "e-mail da empresa não configurado"
@@ -431,7 +442,7 @@ export async function conferencia(empresaId: string, osId: string, atividadeId: 
   const a = await carregarAtividade(empresaId, atividadeId, osId);
   if (!a) throw new ErroEnvio(NAO_ENCONTRADO, 404);
   const cliente = a.ordemServico.cliente;
-  const [destinatarios, cfg, emailAtivo] = await Promise.all([destinatariosDoRelatorio(cliente), configDoEnvio(empresaId), emailConfigAtiva(empresaId)]);
+  const [destinatarios, cfg, emailAtivo] = await Promise.all([destinatariosDoRelatorio(cliente, a.ordemServico.unidadeId), configDoEnvio(empresaId), emailConfigAtiva(empresaId)]);
   const primeiro = destinatarios.find((d) => d.canais.length) ?? null;
   return {
     concluida: a.status === "CONCLUIDA",

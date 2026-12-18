@@ -9,11 +9,15 @@ import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { RespostaPublica } from "@/components/orcamento/resposta-publica";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { LABELS_STATUS_ORCAMENTO, CLASSE_STATUS_ORCAMENTO, formatarData, cn } from "@/lib/utils";
-import { AlertTriangle, CheckCircle2, Printer, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, MessageSquareText, Printer, XCircle } from "lucide-react";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { ehAberturaDaPagina, etapaCiclo, ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { registrarVisualizacao } from "@/lib/orcamentos/ciclo-server";
+import { getPortalBranding } from "@/lib/portal-server";
+import { abertaPeloPortal } from "@/lib/portal/paginas-publicas";
+import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
+import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +28,14 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 
 export default async function OrcamentoPublicoPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { token } = await params;
+  // PC2-19: aberto pelo portal, o topo é o da empresa (logo e nome), não o do Frivo
+  const peloPortal = abertaPeloPortal(await searchParams);
 
   const orcamento = await prisma.orcamento.findUnique({
     where: { tokenPublico: token },
@@ -57,17 +65,25 @@ export default async function OrcamentoPublicoPage({
   const aprovado = etapa === "APROVADO" || etapa === "CONVERTIDO";
   const recusado = etapa === "RECUSADO";
   const podeAprovar = etapa === "ENVIADO" || etapa === "VISUALIZADO";
+  const marca = peloPortal ? await getPortalBranding(orcamento.empresaId) : null;
+  // PC2-13: o cliente pediu ajuste e o orçamento voltou para a revisão da empresa
+  const ajuste = orcamento.status === "RASCUNHO"
+    ? ajusteEmAberto(orcamento.status, await prisma.orcamentoEvento.findMany({
+        where: { orcamentoId: orcamento.id, empresaId: orcamento.empresaId },
+        orderBy: { criadoEm: "desc" }, take: 20, select: { tipo: true, detalhe: true, criadoEm: true },
+      }))
+    : null;
 
   return (
     <div className="min-h-screen flex flex-col">
       {/* Topo */}
       <header className="bg-white border-b border-surface-border py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-          <FrivoLogo size="sm" showSubtitle={false} variant="dark" />
+          {marca ? <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} /> : <FrivoLogo size="sm" showSubtitle={false} variant="dark" />}
           <Link
             href={`/orcamento/${token}/imprimir`}
             target="_blank"
-            className="inline-flex items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors"
+            className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 bg-white border border-surface-border hover:bg-surface-page text-ink text-sm font-semibold px-3 py-2 rounded-lg transition-colors"
           >
             <Printer className="w-4 h-4" /> Imprimir / PDF
           </Link>
@@ -134,7 +150,17 @@ export default async function OrcamentoPublicoPage({
 
           {/* Aprovação */}
           {podeAprovar && <RespostaPublica token={token} />}
-          {orcamento.status === "RASCUNHO" && (
+          {ajuste && (
+            <div className="bg-white border border-surface-border rounded-card px-5 py-4 flex items-start gap-3" data-aviso-ajuste>
+              <MessageSquareText className="w-6 h-6 shrink-0 text-acento" aria-hidden />
+              <div className="min-w-0">
+                <p className="font-bold text-ink">Ajuste pedido em {formatarData(ajuste.em, "dd/MM/yyyy")}{ajuste.quem ? ` por ${ajuste.quem}` : ""}.</p>
+                <p className="text-sm text-ink-muted">A empresa vai revisar o orçamento e enviar de novo.</p>
+                <p className="text-sm text-ink mt-2 whitespace-pre-line" data-ajuste-comentario>“{ajuste.comentario}”</p>
+              </div>
+            </div>
+          )}
+          {orcamento.status === "RASCUNHO" && !ajuste && (
             <div className="bg-white border border-surface-border rounded-card px-5 py-4 text-center">
               <span className={cn("inline-flex mb-2", CLASSE_STATUS_ORCAMENTO[orcamento.status])}>
                 {LABELS_STATUS_ORCAMENTO[orcamento.status]}

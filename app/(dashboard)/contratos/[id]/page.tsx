@@ -23,7 +23,7 @@ import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import {
   percentualDe, proximoAniversario, reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, valorReajustado,
 } from "@/lib/contratos/reajuste";
-import { hojeReajuste } from "@/lib/contratos/reajuste-server";
+import { hojeReajuste, reajusteDesfazivel } from "@/lib/contratos/reajuste-server";
 import type { DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
 import { PlanosManutencaoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
@@ -120,6 +120,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   // Proposta 5.4: os dias de aviso da empresa (pílula e faixa) e, para quem pode editar, o Renovar já com o reajuste
   const diasAviso = await diasAvisoContratoDaEmpresa(empresaId);
   const renovacao = podeEditar ? dadosDaRenovacao(contrato, diasAviso) : null;
+  const desfazivel = podeEditar ? await reajusteDesfazivel(empresaId, contrato.id) : null;
 
   const num = (v: unknown) => (v == null ? null : Number(v));
   return (
@@ -138,7 +139,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       cobrancas={cobrancas} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}
       planos={planos ? <PlanosManutencaoDoContrato {...planos} /> : null}
       vendedor={vendedor} horarioComercial={rotuloDaJornada(jornada)} abaInicial={aba ?? null}
-      diasAviso={diasAviso} renovacao={renovacao}
+      diasAviso={diasAviso} renovacao={renovacao} anoReajusteDesfazivel={desfazivel?.ano ?? null}
       os={os}
       cronogramas={planos ? planos.planos.map((x) => ({ id: x.id, nome: x.nome, dataExpiracao: chaveDiaCivil(x.dataExpiracao) })) : null}
       duplicarHref={p("contratos", "criar") ? `/contratos/novo?duplicar=${contrato.id}` : null}

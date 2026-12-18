@@ -6,7 +6,7 @@
  *  - Interruptor com dica: o nome do switch é só o rótulo; clicar no ⓘ não liga/desliga;
  *  - Dados da empresa: explicações nos ⓘ (IE, dados bancários, RT); sem Fiscal, o aviso de
  *    "Somente leitura" continua na tela;
- *  - Preferências: ISS com a regra no ⓘ e o aviso curto visível.
+ *  - Orçamentos (CF-07: o ISS saiu das Preferências): ISS com a regra no ⓘ e o aviso curto visível.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactElement } from "react";
@@ -127,13 +127,19 @@ describe("Configurações › Dados da empresa e Preferências", () => {
     expect(dica("CNAE principal")).toBe("Usado na NFS-e dos serviços que não têm CNAE próprio. Formato: 0000-0/00.");
   });
 
-  it("Preferências: ISS com o aviso curto visível e a regra no ⓘ; toggles explicados nos ⓘ", async () => {
+  it("Preferências: toggles explicados nos ⓘ; o ISS saiu (CF-07)", async () => {
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
     await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: CONFIG, parte: "preferencias" }));
     expect(txt(caixa.querySelector("h2"))).toBe("Preferências");
-    expect(txt(caixa)).toContain("Vale para os orçamentos criados a partir de agora.");
-    expect(dica("Alíquota de ISS sobre serviços (%)")).toContain("No orçamento, aparece em linha própria; no documento do cliente, embutida nos preços.");
+    expect(txt(caixa)).not.toContain("Alíquota de ISS");
     expect(dica("Exigir prestação de contas de material para finalizar a OS")).toContain("a OS só conclui depois");
     expect(txt(caixa)).not.toContain("Defina quais campos devem ser preenchidos");
+  });
+
+  it("Orçamentos: ISS com o aviso curto visível e a regra no ⓘ (CF-07)", async () => {
+    const { OrcamentoPadroesClient } = await import("@/components/config/orcamento-padroes-client");
+    await montar(createElement(OrcamentoPadroesClient, { inicial: CONFIG, podeEditar: true }));
+    expect(txt(caixa)).toContain("Vale para os orçamentos criados a partir de agora.");
+    expect(dica("Alíquota de ISS sobre serviços (%)")).toContain("No orçamento, aparece em linha própria; no documento do cliente, embutida nos preços.");
   });
 });
