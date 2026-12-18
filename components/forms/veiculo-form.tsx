@@ -10,6 +10,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { plural } from "@/lib/texto/plural";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { Bloco, Opcionais } from "@/components/ui/bloco-cadastro";
@@ -435,7 +436,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
 
         <div className="sticky bottom-20 lg:bottom-4 z-20" data-barra-acoes>
           <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
-            <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `Faltam ${obrigatorios.length - feitos} campo(s) obrigatório(s).`}</span>
+            <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `${obrigatorios.length - feitos === 1 ? "Falta" : "Faltam"} ${plural(obrigatorios.length - feitos, "campo obrigatório", "campos obrigatórios")}.`}</span>
             <div className="flex items-center gap-2 ml-auto">
               <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
               <Button type="button" onClick={salvar} loading={salvando}>Cadastrar veículo</Button>

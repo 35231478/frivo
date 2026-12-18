@@ -2,11 +2,11 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Check, Copy, Loader2, MessageSquareText, Send, X } from "lucide-react";
+import { AlertCircle, Bot, Check, Copy, Loader2, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Painel de chat do Frivo IA (no dashboard). Só pergunta e mostra respostas: a IA lê dados
+ * Painel de chat do Frivo IA (aberto pelo ícone no topo). Só pergunta e mostra respostas: a IA lê dados
  * do sistema conforme o perfil do usuário e não altera nada.
  */
 
@@ -55,10 +55,11 @@ function BotaoCopiar({ texto }: { texto: string }) {
 }
 
 /**
- * `configurada`: a chave da IA existe no servidor (o painel manda só o booleano, nunca a chave). Sem ela o
- * botão nem aparece (IN-08): antes abria só para dizer que estava indisponível.
+ * O ícone no topo, ao lado de Conversas e do sino (decisão do Edione, 18/12), como o assistente no topo do CA: sem
+ * botão flutuante, sem brilho, sem gradiente, sem animação. Quem decide se aparece é o layout (lib/ia/ferramentas ›
+ * iaNoTopo: a IA configurada e algo que o perfil pode perguntar); aqui só se abre o painel.
  */
-export function FrivoIA({ configurada }: { configurada: boolean }) {
+export function FrivoIA() {
   const [aberto, setAberto] = useState(false);
   const [montado, setMontado] = useState(false);
   const [estado, setEstado] = useState<{ disponivel: boolean; ferramentas: string[] } | null>(null);
@@ -78,6 +79,12 @@ export function FrivoIA({ configurada }: { configurada: boolean }) {
   useEffect(() => setMontado(true), []);
   useEffect(() => { fimRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [mensagens, enviando]);
   useEffect(() => { if (aberto) setTimeout(() => inputRef.current?.focus(), 50); }, [aberto]);
+  useEffect(() => {
+    if (!aberto) return;
+    const fechar = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };
+    window.addEventListener("keydown", fechar);
+    return () => window.removeEventListener("keydown", fechar);
+  }, [aberto]);
 
   async function perguntar(p: string) {
     const pergunta = p.trim();
@@ -104,24 +111,21 @@ export function FrivoIA({ configurada }: { configurada: boolean }) {
 
   const sugestoes = SUGESTOES.filter((s) => estado?.ferramentas.includes(s.ferramenta));
 
-  if (!montado || !configurada) return null;
-  return createPortal(
+  return (
     <>
       <button type="button" onClick={() => setAberto(true)} data-acao="abrir-frivo-ia"
-        className={cn(
-          "fixed z-40 right-4 bottom-20 lg:bottom-6 inline-flex items-center gap-2 rounded-full bg-acento text-white pl-3.5 pr-4 py-2.5 shadow-lg",
-          "hover:bg-acento-hover transition-colors", aberto && "hidden",
-        )}>
-        <MessageSquareText className="w-4 h-4" aria-hidden /> <span className="text-sm font-semibold">Frivo IA</span>
+        title="Frivo IA" aria-label="Frivo IA" aria-haspopup="dialog" aria-expanded={aberto}
+        className={cn("p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors", aberto && "text-primary-600 bg-surface-alt")}>
+        <Bot className="w-5 h-5" aria-hidden />
       </button>
 
-      {aberto && (
+      {montado && aberto && createPortal(
         <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Frivo IA">
           <div className="absolute inset-0 bg-black/30 hidden sm:block" onClick={() => setAberto(false)} />
           <section className="relative flex flex-col bg-white w-full sm:w-[440px] h-full sm:shadow-2xl" data-painel="frivo-ia">
             <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-surface-border">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="p-1.5 rounded-lg bg-acento-claro"><MessageSquareText className="w-4 h-4 text-acento" aria-hidden /></span>
+                <span className="p-1.5 rounded-lg bg-acento-claro"><Bot className="w-4 h-4 text-acento" aria-hidden /></span>
                 <div className="min-w-0">
                   <h2 className="text-sm font-semibold text-ink">Frivo IA</h2>
                   <p className="text-[11px] text-ink-subtle truncate">Consulta os dados do sistema · não altera nada</p>
@@ -197,9 +201,9 @@ export function FrivoIA({ configurada }: { configurada: boolean }) {
               </button>
             </form>
           </section>
-        </div>
+        </div>,
+        document.body,
       )}
-    </>,
-    document.body,
+    </>
   );
 }

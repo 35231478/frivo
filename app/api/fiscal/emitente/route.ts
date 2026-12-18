@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { AMBIENTES, ehArquivoCertificado, REGIMES, REGIMES_ESPECIAIS } from "@/lib/nfse/regras";
+import { ATIVIDADES_SN } from "@/lib/nfse/ibscbs";
 import { TAMANHO_MAX_CERTIFICADO } from "@/lib/nfse/certificado";
 import { carregarEmitente, ErroFiscal, salvarEmitente } from "@/lib/nfse/emitente-server";
 
@@ -18,7 +19,13 @@ const camposSchema = z.object({
   codigoMunicipio: z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => v === "" || /^\d{7}$/.test(v), "O código IBGE do município tem 7 dígitos.").transform((v) => v || null),
   municipioNome: opcional,
   municipioUf: z.string().transform((v) => v.trim().toUpperCase()).refine((v) => v === "" || /^[A-Z]{2}$/.test(v), "UF inválida.").transform((v) => v || null),
+  // Reforma tributária (NT 009): "" = não informado; campo fora do formulário = manter o guardado
+  ibscbsRegimeRegular: z.enum(["true", "false", "", "manter"]).transform((v) => (v === "manter" ? undefined : v === "" ? null : v === "true")),
+  codigoAtividadeSn: z.union([z.enum(ATIVIDADES_SN.map((a) => a.id) as [string, ...string[]]), z.literal(""), z.literal("manter")])
+    .transform((v) => (v === "manter" ? undefined : v || null)),
 });
+
+const MANTER_SE_AUSENTE = new Set(["ibscbsRegimeRegular", "codigoAtividadeSn"]);
 
 /**
  * GET /api/fiscal/emitente — dados fiscais da empresa da sessão e o status do emitente no PlugNotas.
@@ -41,7 +48,8 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null);
   if (!form) return NextResponse.json({ erro: "Envie o formulário dos dados fiscais." }, { status: 400 });
   const texto = (k: string) => { const v = form.get(k); return typeof v === "string" ? v : ""; };
-  const parsed = camposSchema.safeParse(Object.fromEntries(Object.keys(camposSchema.shape).map((k) => [k, texto(k)])));
+  // Os campos do IBS/CBS que não vieram no formulário ficam como estão (quem chama sem eles não apaga nada)
+  const parsed = camposSchema.safeParse(Object.fromEntries(Object.keys(camposSchema.shape).map((k) => [k, !form.has(k) && MANTER_SE_AUSENTE.has(k) ? "manter" : texto(k)])));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
   const { inscricaoMunicipal, ...dados } = parsed.data;
 

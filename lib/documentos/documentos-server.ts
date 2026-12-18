@@ -297,9 +297,13 @@ export interface DadosAssinatura { nome: string; selfie: string }
 export async function assinarDocumento(
   id: string, empresaId: string, dados: DadosAssinatura,
   origem: Origem = {}, agora: Date = new Date(),
+  // SEG-09: advertência e suspensão só com "› disciplinar", como gerar, ver, baixar e cancelar (o 404 é o mesmo do
+  // documento que não existe: quem não pode nem fica sabendo que ele existe)
+  autor: { podeDisciplinar: boolean } = { podeDisciplinar: false },
 ): Promise<EmitidoResumo> {
   const e = await carregarEmitido(id, empresaId);
   if (!e) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
+  if (ehSensivel(e.tipo) && !autor.podeDisciplinar) throw new ErroDocumento(MSG_NAO_ENCONTRADO, 404);
   if (e.canceladoEm) throw new ErroDocumento(MSG_CANCELADO, 409);
   if (!(e.modelo?.exigeAssinatura ?? true)) throw new ErroDocumento(MSG_SEM_ASSINATURA, 409);
   if (e.assinaturaEm) throw new ErroDocumento(MSG_JA_ASSINADO, 409);
