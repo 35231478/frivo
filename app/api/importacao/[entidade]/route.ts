@@ -34,7 +34,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const contexto = await carregarContexto(g.entidade, g.empresaId, g.podeAtualizar, g.permitido);
     analise = analisar(tabela, def, contexto, ligacoes);
     // E-mail que é login (colaborador com acesso ao app, contato com portal): a mesma checagem da ficha, já na prévia
-    analise = await conferirEmailsUnicos(g.entidade, analise, g.empresaId);
+    // SEG-02: e trocar o e-mail de um login do app exige a permissão de dar acesso (quem importa: g.ator)
+    analise = await conferirEmailsUnicos(g.entidade, analise, g.empresaId, g.ator);
     // CF-01: os campos que a empresa exige no cadastro de clientes (só nas linhas que criam)
     analise = await conferirObrigatoriosCliente(g.entidade, analise, g.empresaId);
   } catch (e) {

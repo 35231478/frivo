@@ -21,7 +21,7 @@ export type Ctx = { params: Promise<{ entidade: string }> };
  * A empresa vem SEMPRE da sessão — nada da planilha decide empresa.
  */
 export async function exigirImportacao(ctx: Ctx): Promise<
-  | { ok: true; entidade: EntidadeImportacao; empresaId: string; usuarioId: string | null; papel?: string; podeAtualizar: boolean; permitido: (m: string, a: Acao) => boolean }
+  | { ok: true; entidade: EntidadeImportacao; empresaId: string; usuarioId: string | null; papel?: string; podeAtualizar: boolean; permitido: (m: string, a: Acao) => boolean; ator: { role?: string; permissoes: Permissoes } }
   | { ok: false; resposta: NextResponse }
 > {
   const { entidade } = await ctx.params;
@@ -38,6 +38,8 @@ export async function exigirImportacao(ctx: Ctx): Promise<
   return {
     ok: true, entidade, empresaId: u.empresaId, usuarioId: u.id ?? null, papel: u.role ?? undefined, podeAtualizar: temRequisito(req.editar, permissoes, u.role),
     permitido: (m, a) => pode(permissoes, m, a, u.role),
+    // SEG-02: quem importa, para a trava da troca do e-mail de um login do app
+    ator: { role: u.role ?? undefined, permissoes },
   };
 }
 

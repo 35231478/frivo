@@ -141,7 +141,7 @@ describe.skipIf(!URL_PG)("PJ4.2 — Implantação: colaboradores e e-mail único
     const { analisar } = await import("@/lib/importacao/motor");
     const { IMPORTACOES } = await import("@/lib/importacao/entidades");
     const tabela = [["cpf", "nome", "email"], [CPF_JOAO, "João Silva", "novo@clima.ficticio"]];
-    const a = await conferirEmailsUnicos("colaboradores", analisar(tabela, IMPORTACOES.colaboradores, await carregarContexto("colaboradores", "e1", true)), "e1");
+    const a = await conferirEmailsUnicos("colaboradores", analisar(tabela, IMPORTACOES.colaboradores, await carregarContexto("colaboradores", "e1", true)), "e1", { role: "ADMIN", permissoes: permissoesTotais() });
     expect(a.resumo.atualizar).toBe(1);
     // Alguém criou esse login em outra empresa enquanto isso
     await prisma.usuario.create({ data: { id: "u-tomou", empresaId: "e2", nome: "Tomou", email: "novo@clima.ficticio", senha: "x" } });
