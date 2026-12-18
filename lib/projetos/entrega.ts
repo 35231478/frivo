@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import { dataBR, hojeISO } from "@/lib/projetos/regras";
+import { assinaturaPngAceita } from "@/lib/assinatura-png";
 
 /* ───────── a garantia da obra ───────── */
 
@@ -250,7 +251,8 @@ export const assinaturaTermoSchema = z.object({
   nome: z.string({ required_error: MSG_NOME_TERMO }).trim().min(3, MSG_NOME_TERMO).max(120, "Até 120 caracteres."),
   documento: z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v ?? "").trim().slice(0, 30) || null),
   assinaturaUrl: z.union([z.string(), z.null(), z.undefined()])
-    .transform((v) => (v && v.startsWith("data:image/") && v.length > 20 ? v.slice(0, 400_000) : null))
+    // SEG-24: o PNG do quadro conferido pelos bytes, até 300 KB (antes: qualquer "data:image/", cortado no meio)
+    .transform((v) => (assinaturaPngAceita(v) ? v : null))
     .refine((v) => v !== null, MSG_ASSINATURA_TERMO),
 });
 
