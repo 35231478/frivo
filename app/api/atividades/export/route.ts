@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { chaveHojeBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
@@ -16,6 +17,8 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
   const { session } = guard;
+  const bloqueio = bloqueioPainelTecnico(session); // SEG-03: a planilha é do painel (tinha as OS da empresa toda)
+  if (bloqueio) return bloqueio;
   const linhas = await atividadesParaPlanilha(session.user!.empresaId, Object.fromEntries(req.nextUrl.searchParams), new Date(), session.user);
 
   const cabecalho = ["Identificador", "Data do agendamento", "Cliente", "Localização", "Endereço", "Atividade", "Tipo de OS", "Situação", "Colaborador", "Arquivada"];

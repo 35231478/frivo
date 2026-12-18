@@ -104,8 +104,12 @@ describe.skipIf(!URL_PG)("Custo na OS só com permissão (PostgreSQL real)", () 
       quem();
       expect((await catalogo("servicoId=sInst")).json.materiais.map((m: any) => m.custoUnit)).toEqual([12, 20, 45]);
     }
+    // SEG-03: no modo técnico, só a OS com atividade dele (a de outro responde 403)
     TECNICO();
+    expect((await catalogo("servicoId=sInst")).status).toBe(403);
+    await prisma.atividadeOs.create({ data: { id: "aCusto", empresaId: "e1", ordemServicoId: "os1", titulo: "Instalação", tecnicoId: "t1" } });
     const tec = await catalogo("servicoId=sInst");
+    await prisma.atividadeOs.delete({ where: { id: "aCusto" } });
     expect(tec.status).toBe(200);
     expect(tec.texto).not.toMatch(/custoUnit/);
   });

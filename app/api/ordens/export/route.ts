@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { formatarData, LABELS_STATUS_OS, LABELS_PRIORIDADE } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -27,6 +28,8 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
   const { session } = guard;
+  const bloqueio = bloqueioPainelTecnico(session); // SEG-03: a planilha é do painel
+  if (bloqueio) return bloqueio;
   const empresaId = session.user!.empresaId;
   const sp = req.nextUrl.searchParams;
 

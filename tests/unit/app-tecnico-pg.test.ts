@@ -239,7 +239,7 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
     // Rotas da OS (Etapa 1) também respeitam o escopo
     expect((await chamar("ordens/[id]/atividades/[atividadeId]/execucao", "GET", { id: "osC", atividadeId: "aC" })).status).toBe(403);
     expect((await chamar("ordens/[id]/atividades/[atividadeId]/execucao/equipamentos/[equipamentoId]/itens/[itemId]", "PUT",
-      { id: "osC", atividadeId: "aC", equipamentoId: "eqA", itemId: "i2" }, { status: "OK" })).json.erro).toBe("Esta atividade não está atribuída a você. Fale com o escritório.");
+      { id: "osC", atividadeId: "aC", equipamentoId: "eqA", itemId: "i2" }, { status: "OK" })).json.erro).toBe("Esta OS não está atribuída a você. Fale com o escritório."); // SEG-03: a OS inteira não é dele
     expect((await chamar("ordens/[id]/atividades/[atividadeId]", "PUT", { id: "osC", atividadeId: "aC" }, { status: "EM_ANDAMENTO" })).status).toBe(403);
     // Pela sincronização, idem — e nada é gravado
     const r = await sync([op("resposta", "aC", { equipamentoId: "eqA", itemId: "i2", dados: { status: "OK" } })]);

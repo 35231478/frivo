@@ -50,3 +50,23 @@ export function filtroEscopo(escopo: EscopoTecnico): Prisma.AtividadeOsWhereInpu
 }
 
 export const MSG_FORA_DO_ESCOPO = "Esta atividade não está atribuída a você. Fale com o escritório.";
+
+/** O mesmo texto do aceite (lib/os/aceite-rotas MSG_OS_FORA_DO_ESCOPO): o app mostra um aviso só */
+export const MSG_OS_FORA_DO_ESCOPO_TECNICO = "Esta OS não está atribuída a você. Fale com o escritório.";
+
+/**
+ * SEG-03 (varredura de segurança 18/12): no modo técnico, uma OS só existe para ele se tem atividade DELE
+ * (responsável ou na composição). Vale para todas as rotas /api/ordens/[id]/… (o guarda escopoBarra), que o
+ * perfil de técnico alcança pela permissão de Ordens: antes, com o id de qualquer OS da empresa, ele lia
+ * anexos e fotos, mexia no orçamento da OS, criava link público do relatório... Fora do modo técnico: sem consulta.
+ */
+export async function osForaDoEscopoTecnico(session: Session, osId: string): Promise<boolean> {
+  const escopo = escopoDaSessao(session);
+  if (!escopo.restrito) return false;
+  const os = await prisma.ordemServico.findFirst({
+    where: { id: osId, empresaId: session.user.empresaId },
+    select: { atividades: { where: filtroEscopo(escopo), select: { id: true }, take: 1 } },
+  });
+  // OS que não existe (ou de outra empresa): a rota responde o 404 dela
+  return !!os && os.atividades.length === 0;
+}
