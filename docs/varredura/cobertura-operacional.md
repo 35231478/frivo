@@ -1,0 +1,243 @@
+# Cobertura do operacional: mapa por módulo, tela e ação
+
+Frente "Caçador do operacional", pedido do Edione. Meta: nenhuma ponta solta no operacional. Isso inclui:
+- botão que não faz nada;
+- cadastro sem editar ou excluir;
+- filtro que não filtra;
+- número que não bate com a lista;
+- tela que quebra no celular;
+- texto com cara de IA.
+
+Este documento é vivo: cada rodada de testes marca mais células e cada correção ganha o número do PR.
+
+## 0. Como ler
+
+**Colunas de cada tabela:**
+- Criar, Ver, Editar.
+- Excluir/inativar.
+- Buscar.
+- Filtros: cada cartão da gaveta "Filtros", aplicado e conferido contra a lista.
+- Ordenar: cada cabeçalho clicado, com a ordem conferida.
+- Exportar.
+- Imprimir/PDF.
+- "...": os itens do menu "Mais ações" ou "Mais".
+- Permissão: o que vê o perfil sem acesso.
+- 1440 e 390: a tela no computador e no celular.
+
+**Marcas nas células:**
+- **ok**: testado e funciona.
+- **VO-xx**: achado; veja a seção 2.
+- **D-xx**: decisão pendente; veja a seção 3.
+- **—**: não se aplica a esta tela.
+- **falta**: ainda não testado nesta rodada.
+
+## 1. Como foi feito
+
+- **Base:** QA local `frivo_qa`, empresa fictícia "Polar Climatização". Tem 8 clientes, 46 equipamentos com QR, 95 OS (49 no mês), 98 atividades, 7 contratos, 1 PMOC, 6 orçamentos, 15 produtos em estoque, 7 colaboradores e 3 veículos. Nenhum dado real; nada contra a produção.
+- **Usuários:**
+  - Marina: ADMIN.
+  - Rafael: técnico.
+  - Paula: perfil "Só financeiro (QA)", criado só na base local para a coluna Permissão.
+- **Servidores:** build de produção da master (`next start`) como "antes" e servidor de desenvolvimento do branch da correção como "depois".
+- **Robôs** (fora do repositório, só na sessão):
+  - panorama de 82 rotas em 1440 e 390, com status, erro de página, rolagem lateral, textos de 110+ caracteres, "você" e frases de IA;
+  - matriz: em cada tela, o que existe de criar, buscar, filtros, ordenar, exportar, imprimir, editar, inativar e os itens do "...";
+  - filtros: aplica cada cartão e compara a lista com a base;
+  - números: clica em cada número do Painel e confere a lista de destino;
+  - ações: clica em Exportar e espera o download; clica em cada cabeçalho ordenável e confere a ordem;
+  - cliques: varre botões e links e marca "nada aconteceu". Tudo o que o robô marca é conferido com print antes de virar achado.
+- **Referência:** o Field Control (os prints do Edione ainda não chegaram) e os padrões do repositório (`docs/os-field`, `docs/varredura-16-12`).
+
+## 2. Achados
+
+| Código | Gravidade | Tela | O que | Como reproduzir | Situação |
+|---|---|---|---|---|---|
+| VO-01 | Média | Agenda | O total do mês contava cartões, não OS: a OS com duas atividades no mês contava duas vezes (51 na Agenda e 49 na lista de OS) | Abrir a Agenda em dezembro e comparar o total com a lista de OS do mês | PR #1047 |
+| VO-02 | Baixa | QR Codes | O número ao lado do título ignorava busca e filtro: buscar "lg s4" deixava 0 ou 1 linha e o título seguia em 46 | QR Codes, buscar algo que não existe | PR #1048 |
+| VO-03 | Baixa | Equipamento e Veículo (novo, editar); relatório da OS | Instrução de 2 linhas na galeria e no CRLV por foto; "Faltam 1 campo(s) obrigatório(s)"; "1 de 2 e-mail(s) não saíram" | Abrir Novo equipamento e rolar até as fotos | PR #1052 |
+| VO-04 | Média | Clientes | A coluna "Nome" mostra o fantasia, mas a ordem era pela razão social: "Edifício Atrium Office" vinha logo depois de "Academia" | Abrir Clientes (ordem padrão) | PR #1056 |
+| VO-05 | Média | Estoque e Veículos | "Importar planilha" sem "Exportar para o Excel", embora a planilha já saísse do servidor | Mais ações em Estoque ou Veículos | PR #1062 |
+| VO-06 | Baixa | Equipamentos (1440); Configurações › Categorias de produto e Cargos (390) | Erro de hidratação do React (#418) ao abrir a tela, intermitente: 3 vezes em cerca de 100 aberturas, sem repetir em 25 tentativas seguidas | Abrir a tela várias vezes e olhar o console | Em observação. Suspeita: `haQuanto` (lista de equipamentos) usa `Date.now()` no `title`. Sem correção até reproduzir |
+| VO-07 | A confirmar | Listas com cabeçalho ordenável no servidor (Orçamentos, Clientes) | No build de produção local, cerca de 1 em 3 cliques no cabeçalho não muda a ordem. O clique chega, o servidor responde em 100 ms, mas a URL não muda (duas requisições RSC por clique). No servidor de desenvolvimento, 4 em 4 cliques funcionam | Orçamentos, clicar 4 vezes em "Valor" | Falta confirmar num build novo da master antes de abrir correção |
+
+**Falsos positivos do robô**, conferidos com print e descartados:
+- Agenda: "Tipo de OS" e "Técnico" abrem a lista, que não tem `role=listbox`.
+- Nova OS: "Abrir calendário" abre o seletor nativo do navegador, que não aparece sem tela.
+- Clientes: "Copiar CNPJ" mostra o aviso quando a área de transferência responde, e sem tela ela não responde.
+- Fichas abertas em camada (OS, cliente, equipamento, orçamento, colaborador): o robô também via os botões da lista por baixo da camada.
+
+## 3. Decisões (mudam regra ou comportamento; com a minha recomendação)
+
+**D-01. Textos do cumprimento de prazos (PDF ao cliente).**
+- O problema: a legenda "causa do cliente" tem 260 caracteres. As notas têm frases como "não afirmamos um atraso que ninguém mediu" e "nada é escondido". O texto vai para o cliente e os testes `prazos-pr5*` travam a redação.
+- Recomendação: encurtar para uma linha cada. Por exemplo: "Atraso por causa do cliente: não conta contra o prazo." e "Sem registro de horário: fora da conta." Atualizar os testes junto.
+
+**D-02. Exportar: lista filtrada ou cadastro inteiro.**
+- O problema: OS, Atividades e Orçamentos exportam o que a tela mostra, com o filtro. Clientes, Equipamentos, Colaboradores, Estoque e Veículos baixam o cadastro inteiro, na planilha de reimportação. A pessoa filtra 3 clientes e recebe 8.
+- Recomendação: manter a planilha de reimportação, mas com o nome do que ela é ("Baixar o cadastro (planilha de importação)"), e acrescentar "Exportar esta lista" respeitando o filtro, como em OS.
+
+**D-03. Contratos e PMOC sem exportar.**
+- O problema: a planilha deles só cadastra (o modelo vem vazio), e a lista não tem exportar.
+- Recomendação: acrescentar "Exportar esta lista" (número, cliente, vigência, valor, situação), como em OS.
+
+**D-04. "Mostrar inativos" com dois sentidos.**
+- O problema: em Clientes mostra só os inativos (anotação do Edione). Em PMOC e Estoque, junta os inativos à lista.
+- Recomendação: o mesmo sentido em todas as listas. O de Clientes, "só os inativos", é o que o Edione pediu; levar para as outras.
+
+**D-05. Coluna "Cliente" em Orçamentos, PMOC e Contratos.**
+- O problema: as três ordenam por `cliente.nome` (razão social).
+- Situação: falta conferir o que cada uma mostra. Se mostrar o fantasia, entra como achado, com a mesma correção do VO-04.
+
+## 4. Mapa
+
+### 4.1 Painel e Agenda
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Painel (`/dashboard`) | ok ("Novo") | ok | — | — | — | — | — | — | — | — | ok (perfil financeiro vê a Visão geral dele) | ok | ok |
+| Painel: números | — | ok (3 de hoje, 2 em execução, 9 atrasadas e 0 solicitações batem com a lista de destino) | — | — | — | — | — | — | — | — | — | ok | ok |
+| Agenda (`/calendario`) | ok ("Nova OS neste dia" abre a OS no dia) | ok | — | — | — | ok (Tipo de OS, Técnico) | — | — | — | — | ok ("Sem permissão") | VO-01 | ok |
+
+### 4.2 Ordens de serviço
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Lista (`/ordens`) | ok | ok | ok (lápis) | ok (Cancelar OS) | ok | ok (16 de 17 cartões aplicados e conferidos; Abertura falta) | ok (Número, Cliente, Status, Abertura, Prevista, Prioridade) | ok (CSV com o filtro) | — | ok | ok | ok | ok |
+| Nova OS (`/ordens/nova`) | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Ficha: cabeçalho | — | ok | ok (Editar a OS) | ok (Cancelar, Arquivar) | — | — | — | — | ok (Exportar em PDF) | falta | ok | ok | ok |
+| Ficha › Geral | falta | ok | falta | falta | — | — | — | — | — | — | falta | ok | falta |
+| Ficha › Formulários | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Vínculos | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Produtos | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Serviços | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Despesas | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Movimentações | — | falta | — | — | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Anexos | falta | falta | — | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Orçamentos | falta | falta | — | — | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Comentários | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Histórico | — | falta | — | — | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Cobrança | falta | falta | — | — | — | — | — | — | — | — | falta | falta | falta |
+| Relatório da OS | — | ok | — | — | — | — | — | — | ok (Imprimir / PDF) | — | ok | ok | ok |
+| Etapas com prazo | — | ok (lista vazia na base) | — | — | — | falta (Status, Modelo) | — | — | — | — | ok | ok | ok |
+| Cumprimento de prazos | — | ok | — | — | — | ok (Contrato: 3 de 23); Cliente falta | — | — | ok (PDF do cliente) | ok | ok | D-01 | ok |
+| Conferir materiais | — | ok (vira filtro da lista de OS) | — | — | ok | ok | — | ok | — | ok | ok | ok | ok |
+
+### 4.3 Atividades e Orçamentos
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Atividades (`/atividades`) | ok (Nova OS) | ok (98, 50 por página) | ok (abre a OS) | — | ok | falta (5 cartões) | ok (Identificador, Data, Cliente) | ok (CSV) | — | ok (Exportar, Otimizador de rotas) | ok | ok | ok |
+| Orçamentos (lista) | ok | ok | ok | ok (Cancelar orçamento) | ok | ok (7 cartões; Cancelados ok) | VO-07 (Código, Cliente, Situação, Valor ok; Nome e Criado perderam cliques) | ok (CSV) | ok (PDF por linha) | ok | ok | ok | ok |
+| Orçamento: novo e editar | ok | ok | ok | ok (excluir item) | — | — | — | — | — | — | ok | ok | ok |
+| Orçamento: ficha | — | ok | ok | ok (Cancelar) | — | — | — | — | ok | falta | ok | ok | ok |
+
+### 4.4 Clientes
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Lista (`/clientes`) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Segmento; Só inadimplentes: 3; Mostrar inativos: 0, sem inativo na base) | VO-04 (Nome); ok (CPF/CNPJ, Primeira visita, Última visita, Total de visitas) | D-02 | — | ok (Importar, Exportar, Ver no mapa) | ok | ok | ok |
+| Novo e editar | ok | — | ok | — | — | — | — | — | — | — | ok | ok | ok |
+| Ficha: cabeçalho | ok (Novo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Imprimir) | falta | ok | ok | ok |
+| Ficha › Geral, Anexos, Histórico, Portal, Comunicação, Atividades, Ordens de serviço, Cadastro, Tudo o que aconteceu | falta | falta | falta | falta | — | — | — | — | — | falta | falta | falta | falta |
+| Locais do cliente | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Contatos do cliente | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Equipamentos do cliente | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+
+### 4.5 Equipamentos, PMOC e ARTs
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Equipamentos (lista) | ok | ok | ok | ok (Inativar) | ok | ok (10 cartões; QR "sem" dá 0) | ok (Equipamento, Cliente e local, Garantia, Último atendimento) | ok (Excel; D-02) | — | ok (Importar, Exportar, QR Codes) | ok | VO-06 | ok |
+| Novo e editar | ok | — | ok | — | — | — | — | — | — | — | ok | VO-03 | ok |
+| Cadastro pela foto | ok | — | — | — | — | — | — | — | — | — | ok | ok (aviso de privacidade longo, mas necessário) | ok |
+| Conferir cadastro | — | ok | falta | — | — | falta (Ver) | — | — | — | ok | ok | ok | ok |
+| Ficha do equipamento | — | ok | ok | ok (Inativar) | — | — | — | — | falta (etiqueta) | falta | ok | ok | ok |
+| PMOC (lista) | ok (Novo, Criar cópia) | ok | ok | ok (Inativar) | ok | ok (Inativos; D-04); Situação e Atrasadas falta | falta (só 1 PMOC na base) | D-03 | — | ok | ok | ok | ok |
+| PMOC: novo | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
+| PMOC: ficha | ok (ART, laudo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Baixar documento) | ok (Baixar documento, Voltar para rascunho, Renovar, Criar cópia, Inativar) | ok | ok | ok |
+| PMOC › abas: Identificação, Equipamentos AVAC, Ambientes, Cronograma, Ocorrências, Histórico | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| ARTs | ok | ok (vazia) | falta | falta | ok | falta (Cliente, Encerradas) | — | — | — | ok (Renovação da ART) | ok | ok | ok |
+
+### 4.6 Contratos (lado operacional) e Pendências técnicas
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Contratos (lista) | ok | ok | ok | ok (status) | ok | ok (Frequência anual: 0; Cancelados); Valor e Vigência falta | ok (Número, Cliente, Valor, Término, Status) | D-03 | — | ok (Relatório de manutenções, Reajustes a aplicar) | ok | ok | ok |
+| Contrato: ficha | — | ok | ok | ok (Assinado: ativar) | — | — | — | — | falta | falta | ok | ok | ok |
+| Contrato › abas: Contrato, Acompanhamento, OS do contrato, Escopo e locais, Faturamento, Planos de manutenção, Cronograma, RT/ART e documentos, Histórico | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Pendências técnicas (`/ocorrencias`) | ok (Registrar pendência) | ok (vazia) | falta | falta | ok | falta (Situação, Etapa, Minhas) | — | — | — | — | ok | ok | ok |
+| Pendências de hoje (`/pendencias`) | — | ok | — | — | — | — | — | — | — | — | ok (o perfil financeiro também abre: lista as pendências dele) | ok | ok |
+| Retornos previstos | — | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
+
+### 4.7 Estoque, Materiais e compras
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Estoque (lista) | ok (Lançar) | ok | — (movimento não se edita: corrige-se com ajuste) | ok (Inativos) | ok | ok (Situação, Inativos; Uso "Peça" dá 0, tudo é material) | ok (Código, Produto, Categoria, Unidade, Saldo, Local) | VO-05 | — | VO-05 | ok | ok | ok |
+| Produto no estoque | ok (Lançar) | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
+| Contagens | ok | ok (vazia) | falta | falta | — | — | — | — | — | — | ok | ok | ok |
+| Notas de compra | ok (Importar NF) | ok (vazia) | falta | falta | ok | falta (Status, Data) | — | — | — | — | ok | ok | ok |
+| A separar e A devolver | — | ok (vazias) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Pedidos de compra | ok (Novo pedido avulso) | ok (vazia) | falta | falta | ok | falta (Status, Origem, Abertos, Cancelados) | — | — | — | — | ok | ok | ok |
+| Novo pedido | ok | — | — | ok (excluir item) | — | — | — | — | — | — | ok | ok | ok |
+
+### 4.8 Equipes, Colaboradores e perfis
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Colaboradores (lista) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Função: técnico de campo 6, responsável técnico 1); Status, Cargo, Equipe e Aviso falta | ok (Colaborador, Cargo e função) | ok (Excel; D-02) | — | ok (Importar, Exportar, Equipes) | ok | ok | ok |
+| Novo e editar colaborador | ok | — | ok | ok | — | — | — | — | — | — | ok | ok | ok |
+| Equipes (`/equipes` leva a Colaboradores com Equipes) | falta | ok | ok (Editar equipe) | ok (Inativar) | — | — | — | — | — | — | ok | ok | ok |
+| Perfis de acesso (em Configurações) | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+
+### 4.9 Frota e checklists
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Veículos (lista) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Tipo "moto" dá 0); Status e Aviso falta | ok (Veículo; Ano igual para os 3 na base) | VO-05 | — | VO-05 | ok | ok | ok |
+| Novo e editar veículo | ok | — | ok | ok (Inativar) | — | — | — | — | — | — | ok | VO-03 | ok |
+| Checklist de veículo | ok (modelo) | falta | falta | falta | — | — | — | — | — | — | ok | ok | ok |
+| Configurações › Checklists de veículo | ok (Novo modelo) | falta | falta | falta | ok | — | — | — | — | — | ok | ok | ok |
+
+### 4.10 Conversas, Sino, Mapa e linha do tempo, QR e etiquetas
+
+| Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Conversas | falta | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
+| Sino (avisos) | — | falta | — | falta (marcar lido) | — | falta | — | — | — | — | falta | falta | falta |
+| Mapa | ok (Nova atividade) | ok | — | — | — | falta | — | — | — | — | ok | ok | ok |
+| Linha do tempo | ok (Nova OS, também por técnico) | ok | — | — | — | falta | — | — | — | — | ok | ok | ok |
+| QR Codes | — | ok | — | ok (Inativar) | ok | ok (Vínculo: vinculados e não vinculados; Status) | — | — | ok (Imprimir por linha) | — | ok | VO-02 | ok |
+| Imprimir QR | — | ok | — | — | — | — | — | — | ok | — | ok | ok | ok |
+
+### 4.11 Configurações do operacional
+
+As rotas antigas (`/configuracoes/tipos-os`, `/servicos`, `/produtos`, `/marcadores` e as demais) levam à seção certa de `/configuracoes?aba=…`.
+
+| Seção | Criar | Ver | Editar | Excluir/inativar | Buscar | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|
+| Tipos de OS, Serviços, Produtos, Tipos de equipamento, Formulários, Formulários por tipo, Motivos de pausa, Prazos, Marcadores, Kits de material, Impressão da OS, Retornos, Classificações | falta | ok | falta | falta | ok (busca das configurações) | ok | ok | ok |
+| Categorias de produto | falta | ok | falta | falta | ok | ok | ok | VO-06 |
+| Cargos | falta | ok | falta | falta | ok | ok | ok | VO-06 |
+| QR Code, Horário comercial | — | ok | falta | — | ok | ok | ok | ok |
+
+### 4.12 App do técnico (online e offline)
+
+| Tela | Online | Offline | 390 |
+|---|---|---|---|
+| Agenda do dia | falta | falta | falta |
+| OS: check-in, atividades, formulários, fotos, materiais, assinatura, check-out | falta | falta | falta |
+| Equipamento pelo QR | falta | falta | falta |
+| Checklist de veículo | falta | falta | falta |
+| Despesas de campo | falta | falta | falta |
+| Sincronização ao voltar a conexão | — | falta | falta |
+
+## 5. Próximos passos desta frente
+
+1. Abas da ficha da OS, uma por uma, com o robô de cliques dentro da camada.
+2. Abas das fichas de cliente, PMOC e contrato.
+3. App do técnico como Rafael, em 390, online e com a conexão cortada.
+4. Sino.
+5. Filtros que ainda faltam.
+6. Confirmar o VO-07 num build novo da master.
+7. Quando sair `docs/varredura/robo/relatorio.md`, cruzar os achados do operacional com este mapa.
