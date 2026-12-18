@@ -20,7 +20,7 @@ import { reduzirImagem } from "@/lib/imagem-cliente";
 import { novoId } from "@/lib/tecnico/offline/motor";
 import { itemGeraAlerta, primeiroObrigatorioFaltando, type RespostaDoItem } from "@/lib/veiculos/checklist";
 import { hojeBR, MAX_MOTIVO, NOMES_DIAS, diaDaSemana, porteiroAberto, type ResumoPorteiro, type SituacaoDiario } from "@/lib/checklist-diario/regras";
-import { fimDoPeriodo, frequenciaValida, rotuloFrequencia } from "@/lib/veiculos/frequencia-checklist";
+import { fimDoPeriodo, frequenciaValida, textoPrazoChecklist } from "@/lib/veiculos/frequencia-checklist";
 import { FilaDiario, armazemDoBanco, armazemNaMemoria, feitoParaCorrigir, situacaoLocal, type FeitoLocal, type Guardado } from "@/lib/checklist-diario/aparelho";
 import type { EnvioDiario } from "@/lib/checklist-diario/envio";
 import { BotaoDitar } from "@/components/tecnico/captura";
@@ -186,7 +186,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
         {/* FR 4: semanal, quinzenal ou mensal, o prazo do checklist (um por período; feito, o app libera até o fim dele) */}
         {frequencia !== "DIARIO" && !corrigir && (
           <p className="text-sm text-ink-muted" data-porteiro-prazo>
-            {`Checklist ${rotuloFrequencia(frequencia).toLowerCase()}: vale até ${dataPorExtenso(fimDoPeriodo(frequencia, porteiro.hoje)).toLowerCase()}.`}
+            {textoPrazoChecklist(frequencia, dataPorExtenso(fimDoPeriodo(frequencia, porteiro.hoje)))}
           </p>
         )}
         {(corrigir || trocando) && (

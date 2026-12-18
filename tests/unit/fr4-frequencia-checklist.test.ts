@@ -12,7 +12,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   EXPLICACAO_FREQUENCIA, FREQUENCIAS_CHECKLIST, checklistValeEm, fimDoPeriodo, frequenciaValida, inicioDoPeriodo, instanteInicioDoPeriodo,
-  mesmoPeriodo, rotuloFrequencia, whereChecklistNoPeriodo,
+  mesmoPeriodo, rotuloFrequencia, textoFrequenciaModelo, textoPrazoChecklist, whereChecklistNoPeriodo,
 } from "@/lib/veiculos/frequencia-checklist";
 import { feitoNoPeriodo, linhasDoHistorico, normalizarConfigDiario, porteiroAberto, type ConfigChecklistDiario, type ResumoPorteiro } from "@/lib/checklist-diario/regras";
 
@@ -109,7 +109,8 @@ describe("app do colaborador: o checklist obrigatório cobra um por período", (
   it("o app mostra até quando o checklist do período vale", () => {
     const p = ler("components/tecnico/porteiro.tsx");
     expect(p).toContain("data-porteiro-prazo");
-    expect(p).toMatch(/vale até \$\{dataPorExtenso\(fimDoPeriodo\(frequencia, porteiro\.hoje\)\)/);
+    expect(p).toContain("textoPrazoChecklist(frequencia, dataPorExtenso(fimDoPeriodo(frequencia, porteiro.hoje)))");
+    expect(textoPrazoChecklist("SEMANAL", "Domingo, 21/12")).toBe("Checklist semanal: vale até domingo, 21/12.");
     // o porteiro recebe o que está no aparelho com a situação (o feito libera o período)
     expect(p).toContain("porteiroAberto(resumo, hoje, guardado?.registros ?? [])");
   });
@@ -157,6 +158,9 @@ describe("Frota e sino: a mesma regra do período", () => {
     expect(m).toContain("hint={EXPLICACAO_FREQUENCIA[frequenciaValida(frequencia)]}");
     const c = ler("components/config/checklist-diario-config.tsx");
     expect(c).toContain("data-diario-frequencia");
+    expect(c).toContain("textoFrequenciaModelo(modeloEscolhido.frequencia)");
+    expect(textoFrequenciaModelo("DIARIO")).not.toContain("o app cobra");
+    expect(textoFrequenciaModelo("MENSAL")).toMatch(/^Frequência do modelo: Mensal\. .* Nos dias marcados, o app cobra até ele ser feito\. Para mudar, edite o modelo abaixo\.$/);
     expect(c).toContain("frequencia: _frequencia");
   });
   it("SQL: só ADD VALUE IF NOT EXISTS (aditivo, idempotente), na ordem do schema", () => {

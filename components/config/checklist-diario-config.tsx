@@ -17,7 +17,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { SIGLAS_DIAS, NOMES_DIAS, MSG_PORTEIRO_SEM_MODELO, dataDaChave, type ConfigChecklistDiario } from "@/lib/checklist-diario/regras";
-import { EXPLICACAO_FREQUENCIA, frequenciaValida, rotuloFrequencia } from "@/lib/veiculos/frequencia-checklist";
+import { textoFrequenciaModelo } from "@/lib/veiculos/frequencia-checklist";
 
 export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGerenciar, sugestaoPadrao, podeUsarResponsavel }: {
   inicial: ConfigChecklistDiario;
@@ -121,9 +121,7 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
         {/* FR 4: a frequência do modelo vale; nos dias marcados, o app cobra até o checklist do período ser feito */}
         {modeloEscolhido && (
           <span className="block text-xs text-ink-muted" data-diario-frequencia>
-            {`Frequência do modelo: ${rotuloFrequencia(modeloEscolhido.frequencia)}. ${EXPLICACAO_FREQUENCIA[frequenciaValida(modeloEscolhido.frequencia)]}`}
-            {frequenciaValida(modeloEscolhido.frequencia) !== "DIARIO" && " Nos dias marcados, o app cobra até ele ser feito."}
-            {" Para mudar, edite o modelo abaixo."}
+            {textoFrequenciaModelo(modeloEscolhido.frequencia)}
           </span>
         )}
       </label>

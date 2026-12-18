@@ -90,3 +90,14 @@ export function whereChecklistNoPeriodo(hoje: string) {
 
 /** O checklist (pela data em que foi feito e a frequência do modelo) ainda vale em `hoje`? */
 export const checklistValeEm = (freq: unknown, diaDoChecklist: string, hoje: string) => mesmoPeriodo(frequenciaValida(freq), diaDoChecklist, hoje);
+
+/** FR 4: linha do app com o prazo do checklist do período (a data vem já formatada pela tela). */
+export const textoPrazoChecklist = (freq: FrequenciaChecklist, fimFormatado: string) =>
+  `Checklist ${rotuloFrequencia(freq).toLowerCase()}: vale até ${fimFormatado.toLowerCase()}.`;
+
+/** FR 4: aviso da configuração do checklist diário sobre a frequência do modelo escolhido. */
+export function textoFrequenciaModelo(freq: unknown): string {
+  const f = frequenciaValida(freq);
+  const cobra = f !== "DIARIO" ? " Nos dias marcados, o app cobra até ele ser feito." : "";
+  return `Frequência do modelo: ${rotuloFrequencia(f)}. ${EXPLICACAO_FREQUENCIA[f]}${cobra} Para mudar, edite o modelo abaixo.`;
+}
