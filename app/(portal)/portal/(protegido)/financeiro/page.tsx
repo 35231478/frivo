@@ -14,6 +14,9 @@ import { diaCivilPassou } from "@/lib/fuso";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
 import { semNomeDoCliente } from "@/lib/portal/descricao";
+import { notasDoCliente } from "@/lib/portal/notas-portal-server";
+import { linhasDeNotas } from "@/lib/portal/notas-portal";
+import { NotasFiscaisPortal } from "@/components/portal/notas-fiscais-portal";
 
 export const metadata: Metadata = { title: "Portal — Faturas" };
 export const dynamic = "force-dynamic";
@@ -28,7 +31,7 @@ export default async function PortalFinanceiro() {
   const verBoletos = exigePermissao(sessao, "verBoletos");
   const podeAprovar = exigePermissao(sessao, "aprovarMedicoes");
 
-  const [medicoes, boletosBrutos, pagos, empresa, cliente] = await Promise.all([
+  const [medicoes, boletosBrutos, pagos, empresa, cliente, notas, comNfse] = await Promise.all([
     prisma.medicao.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: "AGUARDANDO_APROVACAO" },
       select: { id: true, numero: true, mes: true, ano: true, valorLiquido: true, tokenPublico: true },
@@ -51,6 +54,9 @@ export default async function PortalFinanceiro() {
     // Sem boleto, o caminho para pagar: a chave PIX ou o contato da empresa
     prisma.empresa.findUnique({ where: { id: user.empresaId }, select: { pixChave: true, telefone: true, email: true } }),
     prisma.cliente.findFirst({ where: { id: user.clienteId, empresaId: user.empresaId }, select: { nome: true, nomeFantasia: true } }),
+    // PC2-18: as notas fiscais emitidas para o cliente (produção, autorizadas), com PDF e XML
+    notasDoCliente(user.empresaId, user.clienteId),
+    temModulo(user.empresaId, "fiscal"),
   ]);
   const descricao = (d: string) => semNomeDoCliente(d, [cliente?.nome, cliente?.nomeFantasia]);
 
@@ -123,6 +129,9 @@ export default async function PortalFinanceiro() {
           )}
         </PortalSecao>
       )}
+
+      {/* Notas fiscais: a seção aparece quando a empresa emite NFS-e pelo sistema ou já emitiu alguma */}
+      {(comNfse || notas.length > 0) && <NotasFiscaisPortal notas={linhasDeNotas(notas, formatarData)} verValores={verValores} />}
 
       {/* Histórico de pagamentos */}
       <PortalSecao titulo="Pagamentos" apoio={pagos.length >= 20 ? "últimos 20" : undefined} corpo="lista" data-pagamentos-portal>
