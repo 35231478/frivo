@@ -14,13 +14,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 
-const AJUDA = "O que os clientes retiveram nas faturas (ISS retido, IR, PIS, COFINS, CSLL e INSS), pela competência da conta a receber, a mesma data da DRE. Use para conferir as guias com o contador. Na DRE, essas retenções aparecem em Deduções da receita.";
+const AJUDA = "O que os clientes retiveram nas faturas e nas receitas avulsas da Nova receita (ISS retido, IR, PIS, COFINS, CSLL e INSS), pela competência da conta a receber, a mesma data da DRE. Use para conferir as guias com o contador. Na DRE, essas retenções aparecem em Deduções da receita.";
 const dataBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const v = (n: number) => (n ? valorSemMoeda(n) : "–");
 
 /**
  * Retenções na fonte (lib/financeiro/relatorio-retencoes): ano e mês (valem no "Filtrar relatório"), o Excel com as
- * três abas, e três tabelas: por mês, por cliente e as faturas (cada uma abre a fatura).
+ * três abas, e três tabelas: por mês, por cliente e as faturas (cada uma abre a fatura; a receita avulsa abre a conta a receber).
  */
 export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRetencoes; anos: number[] }) {
   const router = useRouter();
@@ -39,9 +39,11 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
       <td className={cn(td, "font-semibold")} data-total-retido>{v(l.total)}</td>
     </>
   );
-  const linhaTotal = (rotulo: string, colunasAntes: number) => (
+  // `comContagem`: a tabela tem a coluna de quantos lançamentos (Por cliente): o total dela vem antes dos valores
+  const linhaTotal = (rotulo: string, colunasAntes: number, comContagem = false) => (
     <tr className="border-t-2 border-surface-border bg-surface-alt/60 font-semibold" data-linha-total>
       <td className="px-3 py-2" colSpan={colunasAntes}>{rotulo}</td>
+      {comContagem && <td className={td} data-total-lancamentos>{r.totais.faturas}</td>}
       {celulas(r.totais)}
     </tr>
   );
@@ -53,7 +55,7 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
           <div className="p-2 bg-surface-alt rounded-lg"><Percent className="w-5 h-5 text-ink-muted" /></div>
           <div>
             <h1 className="page-title flex items-center gap-2">Retenções na fonte <Dica texto={AJUDA} /></h1>
-            <p className="text-sm text-ink-muted">Por mês, imposto e cliente, pela competência das faturas.</p>
+            <p className="text-sm text-ink-muted">Por mês, imposto e cliente, pela competência da conta a receber.</p>
           </div>
         </div>
         <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
@@ -91,7 +93,7 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
           <p className="text-xl font-semibold tabular-nums" data-card-base>{formatarMoeda(r.totais.base)}</p>
         </div>
         <div className="card px-4 py-3">
-          <p className="text-xs text-ink-muted">Faturas com retenção</p>
+          <p className="text-xs text-ink-muted">Lançamentos com retenção</p>
           <p className="text-xl font-semibold tabular-nums" data-card-faturas>{r.totais.faturas}</p>
         </div>
       </div>
@@ -118,11 +120,11 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
 
       <section className="card overflow-hidden" data-secao-retencoes="cliente">
         <h2 className="px-4 py-3 text-base font-semibold text-ink border-b border-surface-border">Por cliente</h2>
-        {r.porCliente.length === 0 ? <p className="px-4 py-6 text-sm text-ink-muted" data-sem-retencoes>Nenhuma fatura com retenção em {periodo}.</p> : (
+        {r.porCliente.length === 0 ? <p className="px-4 py-6 text-sm text-ink-muted" data-sem-retencoes>Nenhum lançamento com retenção em {periodo}.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-surface-alt text-ink-muted">
-                <tr><th className="px-3 py-2 text-left font-medium">Cliente</th><th className={th}>Faturas</th><th className={th}>Valor das notas</th>{cabImpostos}<th className={th}>Total retido</th></tr>
+                <tr><th className="px-3 py-2 text-left font-medium">Cliente</th><th className={th}>Lançamentos</th><th className={th}>Valor das notas</th>{cabImpostos}<th className={th}>Total retido</th></tr>
               </thead>
               <tbody>
                 {r.porCliente.map((c) => (
@@ -132,7 +134,7 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
                     {celulas(c)}
                   </tr>
                 ))}
-                {linhaTotal("Total", 1)}
+                {linhaTotal("Total", 1, true)}
               </tbody>
             </table>
           </div>
@@ -140,8 +142,8 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
       </section>
 
       <section className="card overflow-hidden" data-secao-retencoes="faturas">
-        <h2 className="px-4 py-3 text-base font-semibold text-ink border-b border-surface-border">Faturas</h2>
-        {r.itens.length === 0 ? <p className="px-4 py-6 text-sm text-ink-muted">Nenhuma fatura com retenção em {periodo}.</p> : (
+        <h2 className="px-4 py-3 text-base font-semibold text-ink border-b border-surface-border">Faturas e receitas avulsas</h2>
+        {r.itens.length === 0 ? <p className="px-4 py-6 text-sm text-ink-muted">Nenhum lançamento com retenção em {periodo}.</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-surface-alt text-ink-muted">
@@ -152,9 +154,19 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
               </thead>
               <tbody>
                 {r.itens.map((i) => (
-                  <tr key={i.medicaoId} className="border-t border-surface-border" data-linha-fatura={i.medicaoId}>
+                  <tr key={i.contaId} className="border-t border-surface-border" data-linha-fatura={i.medicaoId ?? i.contaId}>
                     <td className="px-3 py-1.5 tabular-nums">{dataBR(i.dia)}</td>
-                    <td className="px-3 py-1.5"><Link href={`/financeiro/faturas/${i.medicaoId}`} className="text-acento hover:underline" data-abrir-fatura>{i.numero}</Link></td>
+                    <td className="px-3 py-1.5">
+                      {i.medicaoId ? (
+                        <Link href={`/financeiro/faturas/${i.medicaoId}`} className="text-acento hover:underline" data-abrir-fatura>{i.numero}</Link>
+                      ) : (
+                        // Receita avulsa (Nova receita): sem fatura, abre a conta a receber
+                        <span className="inline-flex items-center gap-1.5">
+                          <Link href={`/financeiro/contas-receber?q=${encodeURIComponent(i.numero)}&periodo=todos`} className="text-acento hover:underline" data-abrir-conta>{i.numero}</Link>
+                          <span className="text-[11px] text-ink-muted" data-origem-avulsa>Receita avulsa</span>
+                        </span>
+                      )}
+                    </td>
                     <td className="px-3 py-1.5 truncate max-w-64">{i.cliente}</td>
                     <td className={td}>{v(i.base)}</td>
                     {CHAVES_RETENCAO.map((k) => <td key={k} className={td}>{v(valorDoImposto(i, k))}</td>)}

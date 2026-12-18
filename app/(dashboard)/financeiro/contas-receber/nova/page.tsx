@@ -10,6 +10,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { PARAM_RECEITA_PRODUTO, categoriaDeProduto } from "@/lib/financeiro/lancamento";
 import { camposParaClonar } from "@/lib/financeiro/clonar-lancamento-server";
+import { lerRegra } from "@/lib/financeiro/regra-retencao";
 
 export const metadata: Metadata = { title: "Nova receita" };
 
@@ -31,14 +32,16 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
     ? categoriaDeProduto(await prisma.categoriaFinanceira.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, ativo: true, tipo: true, grupo: true } }))?.id ?? ""
     : "";
 
-  // Retenções na fonte: a grade já traz a alíquota de ISS da empresa (desmarcada)
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId: u.empresaId }, select: { issAliquota: true } });
+  // Retenções na fonte: a grade já traz a alíquota de ISS da empresa (desmarcada) e, com a regra automática ligada em
+  // Dados fiscais, vem marcada pelo regime do cliente
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId: u.empresaId }, select: { issAliquota: true, regraRetencao: true } });
+  const regra = lerRegra(cfg?.regraRetencao);
 
   return (
     <div className="max-w-6xl mx-auto">
       <PageHeader title="Nova receita" dica={AJUDA} backHref="/financeiro/contas-receber" />
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined}
-        retencao={{ aliquotaIss: cfg?.issAliquota == null ? null : Number(cfg.issAliquota) }} /></ProtegerSaida>
+        retencao={{ aliquotaIss: cfg?.issAliquota == null ? null : Number(cfg.issAliquota), regra: regra.ativa ? regra : null }} /></ProtegerSaida>
     </div>
   );
 }

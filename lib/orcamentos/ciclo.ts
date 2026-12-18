@@ -52,6 +52,8 @@ export interface OrcamentoCiclo {
   assinadoEm?: Date | string | null;
   assinadoPor?: string | null;
   aprovadoIp?: string | null;
+  /** Acessos por local (#607, item f): o nome do contato do portal com que o cliente aprovou */
+  aprovadoPeloPortal?: string | null;
   recusadoEm?: Date | string | null;
   recusadoPor?: string | null;
   recusaMotivo?: string | null;
@@ -122,7 +124,7 @@ export function marcosCiclo(o: OrcamentoCiclo, agora: Date = new Date()): MarcoC
   }
   const aprovado = d(o.assinadoEm);
   if (aprovado && (o.status === "APROVADO" || o.status === "CONVERTIDA")) {
-    m.push({ etapa: "APROVADO", rotulo: "Aprovado", em: aprovado, detalhe: [o.assinadoPor, o.aprovadoIp && `IP ${o.aprovadoIp}`].filter(Boolean).join(" · ") || null });
+    m.push({ etapa: "APROVADO", rotulo: "Aprovado", em: aprovado, detalhe: [o.assinadoPor, o.aprovadoPeloPortal && `pelo portal, acesso de ${o.aprovadoPeloPortal}`, o.aprovadoIp && `IP ${o.aprovadoIp}`].filter(Boolean).join(" · ") || null });
   }
   const recusado = d(o.recusadoEm);
   if (recusado && o.status === "REPROVADO") {

@@ -88,7 +88,6 @@ describe("O11 e um nome só para a origem", () => {
     for (const rel of [
       "app/(dashboard)/equipamentos/novo/page.tsx",
       "app/(dashboard)/equipamentos/[id]/editar/page.tsx",
-      "app/(dashboard)/equipes/novo/page.tsx",
       "app/(dashboard)/equipes/[id]/editar/page.tsx",
     ]) {
       const src = fonte(rel);

@@ -33,6 +33,12 @@ describe("Colaboradores como no Field: Demitir", () => {
     expect(fonte("lib/acoes-massa/regras.ts")).toMatch(/data: \{ ativo: true, statusColaborador: "ATIVO", dataDemissao: null, motivoDemissao: null \}/);
   });
 
+  it("EQ-09: o link antigo ?aviso=tecnicos vira o filtro Função com as funções técnicas", () => {
+    const f = lerFiltrosColaboradores({ aviso: "tecnicos" });
+    expect(f.funcoes).toEqual(expect.arrayContaining(["TECNICO_CAMPO", "RESPONSAVEL_TECNICO"]));
+    expect(f.aviso).toBeFalsy();
+  });
+
   it("o demitido sai da lista padrão e dos inativos, e volta pelo filtro Demitidos", () => {
     expect(lerFiltrosColaboradores({ status: "demitido" }).status).toBe("demitido");
     expect(lerFiltrosColaboradores({}).status).toBe("ativo");
