@@ -14,7 +14,7 @@ const MIN = 60_000;
 
 export type TipoTentativa = "LOGIN" | "ESQUECI_SENHA" | "TROCA_SENHA" | "PORTAL_LOGIN" | "PORTAL_TROCA_SENHA" | "CHAMADO_PUBLICO"
   | "ADMISSAO_PUBLICA" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
-  | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "LEAD_CALCULADORA";
+  | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "LEAD_CALCULADORA" | "PORTAL_COMENTARIO";
 type Alvo = "email" | "ip" | "usuario";
 
 export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Record<Alvo, number>> }> = {
@@ -45,6 +45,9 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   // SEG-08: o pedido de orçamento da calculadora pública (cada um cria cliente, orçamento e e-mail). Quem pede de verdade
   // manda um ou dois; em laço, para: 5 por hora por IP e 3 por hora por e-mail.
   LEAD_CALCULADORA: { janelaMs: 60 * MIN, max: { ip: 5, email: 3 } },
+  // SEG-29: a resposta do cliente no chamado pelo portal (cada uma vai para a aba Comentários, o Histórico e o aviso do
+  // escritório). A conversa normal sobra; em laço, para: 30 por hora por contato. Só a resposta gravada conta.
+  PORTAL_COMENTARIO: { janelaMs: 60 * MIN, max: { usuario: 30 } },
 };
 const RETENCAO_MS = 24 * 60 * MIN;
 
