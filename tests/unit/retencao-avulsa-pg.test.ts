@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { permissoesTotais } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_ret_avulsa_${process.pid}`;
@@ -144,5 +144,29 @@ describe.skipIf(!URL_PG)("Retenção na Nova receita avulsa (PostgreSQL real)", 
     expect(JSON.stringify(repetir.json)).toContain("não se combinam");
 
     expect(await prisma.contaReceber.count({ where: { empresaId: "e1", descricao: base.descricao, valor: 1000 } })).toBe(0);
+  });
+
+  it("regime do cliente para a regra automática: Simples, Regime normal, Órgão público; só da empresa; exige Contas a receber", async () => {
+    await prisma.cliente.createMany({ data: [
+      { id: "cS", empresaId: "e1", nome: "Do Simples", cpfCnpj: "22.222.222/0001-22", optanteSimples: true },
+      { id: "cO", empresaId: "e1", nome: "Prefeitura", cpfCnpj: "33.333.333/0001-33", orgaoPublico: true, optanteSimples: true },
+      { id: "cB", empresaId: "e2", nome: "Da outra", cpfCnpj: "44.444.444/0001-44" },
+    ] });
+    const { GET } = await import("@/app/api/financeiro/retencoes/regime-cliente/route");
+    const regime = async (q: string) => {
+      const res = await GET(new NextRequest(`http://localhost/api/financeiro/retencoes/regime-cliente${q}`));
+      return { status: res.status, json: await res.json() };
+    };
+    logar();
+    expect(await regime("?clienteId=c1")).toEqual({ status: 200, json: { regime: "NORMAL" } });
+    expect(await regime("?clienteId=cS")).toEqual({ status: 200, json: { regime: "SIMPLES" } });
+    expect(await regime("?clienteId=cO")).toEqual({ status: 200, json: { regime: "ORGAO_PUBLICO" } });
+    expect((await regime("?clienteId=cB")).status).toBe(404);
+    expect((await regime("")).status).toBe(400);
+    sessao.atual = { user: { ...sessao.atual.user, role: "OPERADOR", permissoes: montarPermissoes({ financeiro: ["visualizar"] }) } };
+    expect((await regime("?clienteId=c1")).status).toBe(403);
+    sessao.atual = null;
+    expect((await regime("?clienteId=c1")).status).toBe(401);
+    logar();
   });
 });

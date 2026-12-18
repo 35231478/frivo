@@ -8,7 +8,7 @@ import { cn, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
-  CHAVES_RETENCAO, MESES_RETENCOES, ROTULO_RETENCAO, hrefExportarRetencoes, hrefRetencoes, valorDoImposto,
+  CHAVES_RETENCAO, MESES_RETENCOES, ROTULO_RETENCAO, hrefExportarRetencoes, hrefRetencoes, rotuloLancamento, valorDoImposto,
   type LinhaResumo, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
 import { Button } from "@/components/ui/button";
@@ -158,7 +158,7 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
                     <td className="px-3 py-1.5 tabular-nums">{dataBR(i.dia)}</td>
                     <td className="px-3 py-1.5">
                       {i.medicaoId ? (
-                        <Link href={`/financeiro/faturas/${i.medicaoId}`} className="text-acento hover:underline" data-abrir-fatura>{i.numero}</Link>
+                        <Link href={`/financeiro/faturas/${i.medicaoId}`} className="text-acento hover:underline" data-abrir-fatura>{rotuloLancamento(i)}</Link>
                       ) : (
                         // Receita avulsa (Nova receita): sem fatura, abre a conta a receber
                         <span className="inline-flex items-center gap-1.5">

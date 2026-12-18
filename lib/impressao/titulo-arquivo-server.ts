@@ -26,12 +26,13 @@ export async function metadataImpressaoRelatorio(token: string): Promise<Metadat
 }
 
 /** "Medição MED-0001 - Cliente" ou "Fatura 0001 - Cliente" */
-export async function metadataImpressaoMedicao(token: string): Promise<Metadata> {
+export async function metadataImpressaoMedicao(token: string, comoFatura = false): Promise<Metadata> {
   const m = await prisma.medicao.findUnique({
     where: { tokenPublico: token },
     select: { numero: true, avulsa: true, cliente: { select: { nome: true } } },
   });
-  return tituloDeArquivo(m ? [rotuloDocumentoMedicao(m), m.cliente.nome] : [], "Medição");
+  // PC2-12: impressa pelo portal, a medição é a "Fatura 9001"
+  return tituloDeArquivo(m ? [rotuloDocumentoMedicao({ numero: m.numero, avulsa: m.avulsa || comoFatura }), m.cliente.nome] : [], comoFatura ? "Fatura" : "Medição");
 }
 
 /** "Recibo CR-900 - Pagador", só da empresa de quem está logado */
