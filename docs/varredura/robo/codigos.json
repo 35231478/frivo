@@ -1,7 +1,8 @@
 {
-  "proximo": 3,
+  "proximo": 4,
   "codigos": {
     "pdfs|/clientes|/api/importacao/clientes/exportar: o arquivo tem :n linha(s) e a tela mostra :n": "ROBO-01",
-    "pdfs|/colaboradores|/api/importacao/colaboradores/exportar: o arquivo tem :n linha(s) e a tela mostra :n": "ROBO-02"
+    "pdfs|/colaboradores|/api/importacao/colaboradores/exportar: o arquivo tem :n linha(s) e a tela mostra :n": "ROBO-02",
+    "emails|documento do PMOC por e-mail: \"PMOC PMOC 2026/2027 — Clínica Vitta — Polar Climatização\"|palavra repetida no assunto: \"PMOC PMOC\"": "ROBO-03"
   }
 }

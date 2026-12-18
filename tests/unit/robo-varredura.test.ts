@@ -20,6 +20,7 @@ import { chaveDoAchado, codigosDosAchados } from "../robo/suites.mjs";
 import { ESTADO_VAZIO, BOTAO_CRIAR } from "../robo/empresa-nova.mjs";
 import { ACENTO_QUEBRADO, VALOR_VAZADO, palavrasForaDaPagina, lerXlsx, lerCsvBruto, conferirArquivo, totalDaFaixa } from "../robo/pdfs.mjs";
 import { gerarXlsx } from "@/lib/folha/planilha";
+import { problemasDoEmail, textoDoHtml, linksDoHtml } from "../robo/emails.mjs";
 import { CENARIOS, contadores, criadosDeNovo, falhasDe, diasDesde } from "../robo/rotinas.mjs";
 import fs from "node:fs";
 import os from "node:os";
@@ -331,5 +332,19 @@ describe("robô: relógio simulado do servidor", () => {
       "const fs=require('fs');console.log(JSON.stringify([new Date().toISOString().slice(0,16), typeof Date.UTC, Date.parse('2020-01-01T00:00:00Z'), fs.statSync('.').mtime instanceof Date, new Date(0).getTime()]))"],
       { env: { ...process.env, ROBO_RELOGIO: "2027-01-01T02:30:00Z" }, encoding: "utf8" });
     expect(JSON.parse(saida)).toEqual(["2027-01-01T02:30", "function", 1577836800000, true, 0]);
+  });
+});
+
+describe("robô: e-mails", () => {
+  it("acha variável sobrando, valor vazado e palavra repetida no assunto", () => {
+    expect(problemasDoEmail({ subject: "PMOC PMOC 2026 — Polar", html: "<p>Olá {{cliente_nome}}, valor undefined</p>", to: "a@b.exemplo" })).toEqual([
+      'palavra repetida no assunto: "PMOC PMOC"', "variável sobrando no corpo: {{cliente_nome}}", 'valor vazado no corpo: "undefined"',
+    ]);
+    expect(problemasDoEmail({ subject: "Ordem de serviço OS-1 — Polar", html: "<p>Olá Ana, segue a OS.</p>", to: "a@b.exemplo" })).toEqual([]);
+  });
+  it("texto e links do HTML", () => {
+    const html = '<style>p{}</style><p>Valor&nbsp;R$ 10 &amp; mais</p><a href="http://localhost:3396/x?a=1&amp;b=2">Ver</a>';
+    expect(textoDoHtml(html)).toBe("Valor R$ 10 & mais Ver");
+    expect(linksDoHtml(html)).toEqual(["http://localhost:3396/x?a=1&b=2"]);
   });
 });

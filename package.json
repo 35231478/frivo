@@ -18,6 +18,7 @@
     "robo:empresa-nova": "node tests/robo/empresa-nova.mjs",
     "robo:pdfs": "node tests/robo/pdfs.mjs",
     "robo:rotinas": "node tests/robo/rotinas.mjs",
+    "robo:emails": "node tests/robo/emails.mjs",
     "robo:servidor": "node tests/robo/servidor.mjs",
     "despoluicao:baseline": "DESPOLUICAO_BASELINE=atualizar vitest run tests/unit/despoluicao-ratchet.test.ts",
     "prints:vendas": "node scripts/vendas/gerar-prints.mjs",

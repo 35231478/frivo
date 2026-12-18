@@ -18,10 +18,10 @@ const SEGREDO_LOCAL = "robo-varredura-segredo-local-nao-e-de-producao";
 /**
  * O ambiente do servidor do robô, a partir do ambiente atual (função pura: testada em tests/unit/robo-varredura.test.ts).
  * @param {Record<string, string | undefined>} env
- * @param {{ base: string, databaseUrl: string | undefined, logRede: string, relogio?: string, cronSecret?: string }} op
+ * @param {{ base: string, databaseUrl: string | undefined, logRede: string, relogio?: string, cronSecret?: string, resendLocal?: string }} op
  * @returns {Record<string, any>}
  */
-export function ambienteDoServidor(env, { base, databaseUrl, logRede, relogio, cronSecret }) {
+export function ambienteDoServidor(env, { base, databaseUrl, logRede, relogio, cronSecret, resendLocal }) {
   const novo = { ...env };
   for (const k of PROXIES) delete novo[k];
   for (const k of VARIAVEIS_EXTERNAS) novo[k] = "";
@@ -43,6 +43,11 @@ export function ambienteDoServidor(env, { base, databaseUrl, logRede, relogio, c
   else delete novo.ROBO_RELOGIO;
   // as rotas de cron só abrem com o segredo: a suíte de rotinas passa um segredo local, que não é o de produção
   if (cronSecret) novo.CRON_SECRET = cronSecret;
+  // o simulador de e-mail da suíte de e-mails: o SDK do Resend fala com ele (só localhost; senão, recusa)
+  if (resendLocal) {
+    exigirEnderecoDeTeste(resendLocal);
+    novo.RESEND_BASE_URL = resendLocal;
+  } else delete novo.RESEND_BASE_URL;
   return novo;
 }
 
@@ -65,9 +70,9 @@ async function esperarNoAr(base, ms) {
 
 /**
  * Sobe o servidor; devolve { base, parar, logServidor, logRede }.
- * @param {{ porta?: number, dev?: boolean, pastaSaida: string, relogio?: string, cronSecret?: string }} op
+ * @param {{ porta?: number, dev?: boolean, pastaSaida: string, relogio?: string, cronSecret?: string, resendLocal?: string }} op
  */
-export async function subirServidor({ porta = 3399, dev = false, pastaSaida, relogio, cronSecret }) {
+export async function subirServidor({ porta = 3399, dev = false, pastaSaida, relogio, cronSecret, resendLocal }) {
   const base = `http://localhost:${porta}`;
   exigirEnderecoDeTeste(base);
   const databaseUrl = process.env.DATABASE_URL;
@@ -85,7 +90,7 @@ export async function subirServidor({ porta = 3399, dev = false, pastaSaida, rel
   const next = createRequire(import.meta.url).resolve("next/dist/bin/next", { paths: [RAIZ] });
   const filho = spawn(process.execPath, [next, dev ? "dev" : "start", "-p", String(porta)], {
     cwd: RAIZ,
-    env: ambienteDoServidor(process.env, { base, databaseUrl, logRede, relogio, cronSecret }),
+    env: ambienteDoServidor(process.env, { base, databaseUrl, logRede, relogio, cronSecret, resendLocal }),
     stdio: ["ignore", saida, saida],
     detached: true,
   });

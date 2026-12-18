@@ -96,6 +96,11 @@ jobs:
         if: success() || failure()
         timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 30 }}
         run: node tests/robo/pdfs.mjs --modo "$MODO"
+      # E-mails (docs/varredura/robo/emails.md): capturados num simulador local do Resend, nunca enviados
+      - name: Robô dos e-mails
+        if: success() || failure()
+        timeout-minutes: 10
+        run: node tests/robo/emails.mjs --modo "$MODO"
       # Rotinas (cron) com o relógio simulado (docs/varredura/robo/rotinas.md): por último, porque mudam a base
       - name: Robô das rotinas (relógio simulado)
         if: success() || failure()

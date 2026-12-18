@@ -135,6 +135,23 @@ O relógio simulado vale para o que o código calcula em JavaScript; o `now()` d
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:rotinas
 ```
 
+## E-mails (suíte própria)
+
+`tests/robo/emails.mjs` gera `docs/varredura/robo/emails.md` e `.json`. Nenhum e-mail sai: o robô sobe um simulador do Resend em localhost, e o servidor do robô fala com ele por `RESEND_BASE_URL` (só localhost; o resto da rede continua bloqueado). Durante a suíte, a empresa de QA ganha uma configuração de e-mail de teste com chave falsa, desligada no fim. Se a empresa já tiver uma chave de verdade, o robô não toca nela e pula.
+
+Os e-mails saem das ações de verdade: e-mail de teste, orçamento por e-mail, recuperação de senha do sistema e do portal, link da OS, confirmação do serviço, documento do PMOC e as rotinas de lembrete. Cada e-mail é conferido:
+
+- assunto e corpo sem variável sobrando (`{{x}}`), sem valor vazado (`undefined`, `NaN`) e sem palavra repetida no assunto;
+- acentos certos;
+- os dados certos: número e valor do orçamento, número da OS, nome do PMOC e o destinatário de quem pediu;
+- cada link abre no próprio sistema, nunca 404 ou 500.
+
+Os e-mails capturados ficam no artefato, em `emails/capturados.json`.
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:emails
+```
+
 ## Achados aceitos
 
 Um achado conhecido e aceito vai para `excecoes.mjs`, com motivo e quem aceitou. Ele sai da lista principal e aparece na seção "Aceitos" do relatório.
