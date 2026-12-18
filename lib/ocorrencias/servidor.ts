@@ -389,6 +389,41 @@ export async function resolverAMao(ator: Ator, id: string, texto: string, agora 
   await resolver(prisma, { id: o.id, empresaId: ator.empresaId }, texto, { usuarioId: ator.usuarioId }, agora);
 }
 
+/**
+ * OP M5 (18/12, Edione): corrige a descrição e o equipamento de uma pendência aberta. O equipamento tem de ser do
+ * cliente da pendência (sem cliente, de qualquer local da empresa, e o cliente passa a ser o dele); o local segue o do
+ * equipamento. Sem equipamento, o local fica como estava. O que mudou vai para o histórico.
+ */
+export async function editarOcorrencia(ator: Ator, id: string, e: { descricao: string; equipamentoId: string | null }): Promise<void> {
+  const [o] = await dasQueTrata(ator, [id], ABERTA);
+  const atual = await prisma.pmocOcorrencia.findUniqueOrThrow({
+    where: { id: o.id },
+    select: { descricao: true, clienteId: true, unidadeId: true, equipamentoId: true, equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } } },
+  });
+  const data: Prisma.PmocOcorrenciaUncheckedUpdateInput = {};
+  const mudou: string[] = [];
+  if (e.descricao !== atual.descricao) { data.descricao = e.descricao; mudou.push(`descrição (era: ${atual.descricao.slice(0, 300)})`); }
+  if (e.equipamentoId !== atual.equipamentoId) {
+    if (e.equipamentoId) {
+      const eq = await prisma.equipamento.findFirst({
+        where: { id: e.equipamentoId, empresaId: ator.empresaId, ...(atual.clienteId ? { unidade: { clienteId: atual.clienteId } } : {}) },
+        select: { unidadeId: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { clienteId: true } } },
+      });
+      if (!eq) throw new ErroOcorrencias(atual.clienteId ? "Equipamento não encontrado neste cliente." : "Equipamento não encontrado.", 400);
+      data.equipamentoId = e.equipamentoId;
+      data.unidadeId = eq.unidadeId;
+      if (!atual.clienteId && eq.unidade?.clienteId) data.clienteId = eq.unidade.clienteId;
+      mudou.push(`equipamento (${atual.equipamento ? rotuloDoEquipamento(atual.equipamento) : "sem equipamento"} → ${rotuloDoEquipamento(eq)})`);
+    } else {
+      data.equipamentoId = null;
+      mudou.push(`equipamento (${atual.equipamento ? rotuloDoEquipamento(atual.equipamento) : "sem equipamento"} → sem equipamento)`);
+    }
+  }
+  if (!mudou.length) return;
+  await prisma.pmocOcorrencia.update({ where: { id: o.id }, data });
+  await registrarEvento(prisma, { empresaId: ator.empresaId, ocorrenciaId: o.id, tipo: "EDITADA", texto: `Editada: ${mudou.join("; ")}.`, usuarioId: ator.usuarioId });
+}
+
 /** Reabre a resolvida ou a dispensada */
 export async function reabrir(ator: Ator, id: string, agora = new Date()): Promise<void> {
   const [o] = await dasQueTrata(ator, [id], { OR: [{ situacao: "RESOLVIDA" }, { dispensadaEm: { not: null } }] });

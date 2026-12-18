@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Ban, CalendarPlus, CheckCircle2, FilePlus2, History, RotateCcw, X } from "lucide-react";
+import { Ban, CalendarPlus, CheckCircle2, FilePlus2, History, Pencil, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { Dica } from "@/components/ui/dica";
@@ -75,7 +75,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
   const [erro, setErro] = useState<string | null>(null);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [aberta, setAberta] = useState<string | null>(idInicial);
-  const [modal, setModal] = useState<null | "dispensar" | "corretiva" | "orcamento" | "registrar">(null);
+  const [modal, setModal] = useState<null | "dispensar" | "corretiva" | "orcamento" | "registrar" | "editar">(null);
 
   const carregar = useCallback(async () => {
     setErro(null);
@@ -240,7 +240,9 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
 
       {linhaAberta && <GavetaOcorrencia linha={linhaAberta} aoFechar={() => setAberta(null)} aoMudar={aoMudar} podeOrcar={podeOrcar} podeCriarOs={podeCriarOs}
         aoCorretiva={() => { setMarcadas(new Set([linhaAberta.id])); setModal("corretiva"); }}
-        aoDispensar={() => { setMarcadas(new Set([linhaAberta.id])); setModal("dispensar"); }} />}
+        aoDispensar={() => { setMarcadas(new Set([linhaAberta.id])); setModal("dispensar"); }}
+        aoEditar={() => setModal("editar")} />}
+      {modal === "editar" && linhaAberta && <ModalEditar linha={linhaAberta} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "dispensar" && <ModalDispensar ids={escolhidas.map((l) => l.id)} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "corretiva" && <ModalCorretiva linhas={paraCorretiva.length ? paraCorretiva : escolhidas} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "orcamento" && <ModalOrcamentoPorLocal linhas={paraOrcar} aoFechar={() => setModal(null)} />}
@@ -257,8 +259,8 @@ interface Detalhe {
   fotos: { id: string; legenda: string | null; criadoEm: string }[];
 }
 
-function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensar, podeOrcar, podeCriarOs }: {
-  linha: LinhaPainel; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void>; aoCorretiva: () => void; aoDispensar: () => void; podeOrcar: boolean; podeCriarOs: boolean;
+function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensar, aoEditar, podeOrcar, podeCriarOs }: {
+  linha: LinhaPainel; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void>; aoCorretiva: () => void; aoDispensar: () => void; aoEditar: () => void; podeOrcar: boolean; podeCriarOs: boolean;
 }) {
   const [d, setD] = useState<Detalhe | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -301,7 +303,7 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensa
           {l.corretiva && <><dt className="text-ink-muted">Corretiva</dt><dd><Link href={`/ordens/${l.corretiva.id}`} className="text-primary-600 hover:underline font-mono">{l.corretiva.numero}</Link></dd></>}
           {l.dispensaMotivo && <><dt className="text-ink-muted">Dispensada</dt><dd className="text-ink break-words">{l.dispensaMotivo}</dd></>}
         </dl>
-        <p className="text-sm text-ink whitespace-pre-wrap break-words">{l.descricao}</p>
+        <p className="text-sm text-ink whitespace-pre-wrap break-words" data-descricao-ocorrencia>{l.descricao}</p>
 
         {l.confirmar && (
           <div className="rounded-lg border border-atencao/40 bg-atencao/10 p-3 space-y-2" data-confirmar-resolucao>
@@ -318,6 +320,7 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensa
             {podeOrcar && podeGerarOrcamento(l.etapa, l.orcamento) && <Link href={`/orcamentos/novo?ocorrencias=${l.id}`} className={LINK_BOTAO} data-gerar-orcamento><FilePlus2 className="w-4 h-4" /> Gerar orçamento</Link>}
             {podeCriarOs && podeAgendarCorretiva(l.etapa) && <Button type="button" size="sm" variant="secondary" onClick={aoCorretiva} data-agendar-corretiva><CalendarPlus className="w-4 h-4" /> Agendar corretiva</Button>}
             {!resolvendo && <Button type="button" size="sm" variant="secondary" onClick={() => setResolvendo(true)} data-resolver><CheckCircle2 className="w-4 h-4" /> Resolver</Button>}
+            {!resolvendo && <Button type="button" size="sm" variant="secondary" onClick={aoEditar} data-editar-ocorrencia><Pencil className="w-4 h-4" /> Editar</Button>}
             {!resolvendo && <Button type="button" size="sm" variant="secondary" onClick={aoDispensar} data-dispensar><Ban className="w-4 h-4" /> Dispensar</Button>}
           </div>
         ) : (
@@ -370,6 +373,56 @@ function GavetaOcorrencia({ linha: l, aoFechar, aoMudar, aoCorretiva, aoDispensa
 }
 
 /* ───────── os modais ───────── */
+
+/** OP M5 (18/12, Edione): corrigir a descrição e o equipamento de uma pendência aberta (o equipamento é do cliente dela) */
+function ModalEditar({ linha: l, aoFechar, aoMudar }: { linha: LinhaPainel; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void> }) {
+  const [equipamentoId, setEquipamentoId] = useState(l.equipamento?.id ?? "");
+  const [equipamentos, setEquipamentos] = useState<EquipamentoOpcao[]>([]);
+  const [descricao, setDescricao] = useState(l.descricao);
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    if (!l.clienteId) return;
+    let vivo = true;
+    fetch(`/api/equipamentos?clienteId=${encodeURIComponent(l.clienteId)}&resumo=1`).then((r) => (r.ok ? r.json() : [])).then((x) => { if (vivo) setEquipamentos(Array.isArray(x) ? x : []); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [l.clienteId]);
+  async function salvar() {
+    setSalvando(true); setErro(null); setErros({});
+    try {
+      const r = await fetch(`/api/ocorrencias/${l.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ acao: "editar", descricao, equipamentoId: equipamentoId || null }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível salvar."); return; }
+      aoFechar();
+      await aoMudar("Pendência salva.");
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+  }
+  // o equipamento atual fica na lista mesmo que a busca do cliente ainda não tenha voltado (ou não o traga)
+  const opcoes = l.equipamento && !equipamentos.some((e) => e.id === l.equipamento!.id) ? [{ id: l.equipamento.id, rotulo: l.equipamento.nome }] : [];
+  return (
+    <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Editar pendência">
+      <div className="space-y-4" data-modal-editar-ocorrencia>
+        <p className="text-sm text-ink-muted">{[ROTULO_TIPO[l.tipo], l.cliente, l.unidade].filter(Boolean).join(" · ")}</p>
+        <FormField label="Equipamento" error={erros.equipamentoId}>
+          <Select aria-label="Equipamento" value={equipamentoId} onChange={(e) => setEquipamentoId(e.target.value)} disabled={!l.clienteId && !l.equipamento}>
+            <option value="">Sem equipamento</option>
+            {opcoes.map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+            {equipamentos.map((e) => <option key={e.id} value={e.id}>{rotuloEquipamentoOpcao(e)}</option>)}
+          </Select>
+        </FormField>
+        <FormField label="O problema" required error={erros.descricao}>
+          <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} maxLength={2000} aria-label="O problema" />
+        </FormField>
+        {erro && <p role="alert" className="text-sm font-medium text-atrasado">{erro}</p>}
+        <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
+          <Button type="button" variant="secondary" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+          <Button type="button" loading={salvando} onClick={salvar} data-confirmar-editar-ocorrencia>Salvar</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
 
 function ModalDispensar({ ids, aoFechar, aoMudar }: { ids: string[]; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void> }) {
   const [motivo, setMotivo] = useState("");
@@ -472,6 +525,7 @@ function ModalOrcamentoPorLocal({ linhas, aoFechar }: { linhas: LinhaPainel[]; a
 }
 
 interface EquipamentoOpcao { id: string; nome: string | null; marca: string | null; modelo: string | null; patrimonio: string | null; unidadeId: string; unidade: { nome: string } | null }
+const rotuloEquipamentoOpcao = (e: EquipamentoOpcao) => [e.nome || [e.marca, e.modelo].filter(Boolean).join(" ") || "Equipamento", e.patrimonio, e.unidade?.nome].filter(Boolean).join(" · ");
 
 function ModalRegistrar({ tipos, aoFechar, aoMudar }: { tipos: TipoOcorrencia[]; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void> }) {
   const [tipo, setTipo] = useState<TipoOcorrencia>(tipos.includes("RECLAMACAO") ? "RECLAMACAO" : tipos[0]);
@@ -498,7 +552,6 @@ function ModalRegistrar({ tipos, aoFechar, aoMudar }: { tipos: TipoOcorrencia[];
       await aoMudar("Pendência registrada.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
-  const rotuloEq = (e: EquipamentoOpcao) => [e.nome || [e.marca, e.modelo].filter(Boolean).join(" ") || "Equipamento", e.patrimonio, e.unidade?.nome].filter(Boolean).join(" · ");
   return (
     <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Registrar pendência">
       <div className="space-y-4" data-modal-registrar>
@@ -513,7 +566,7 @@ function ModalRegistrar({ tipos, aoFechar, aoMudar }: { tipos: TipoOcorrencia[];
         <FormField label="Equipamento">
           <Select aria-label="Equipamento" value={equipamentoId} onChange={(e) => setEquipamentoId(e.target.value)} disabled={!clienteId}>
             <option value="">Sem equipamento</option>
-            {equipamentos.map((e) => <option key={e.id} value={e.id}>{rotuloEq(e)}</option>)}
+            {equipamentos.map((e) => <option key={e.id} value={e.id}>{rotuloEquipamentoOpcao(e)}</option>)}
           </Select>
         </FormField>
         <FormField label="O problema" required error={erros.descricao}>
