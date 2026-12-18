@@ -96,6 +96,10 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - O problema: no primeiro acesso, o passo "Instale o app" só tem "Agora não". O como instalar (Compartilhar › Adicionar à Tela de Início) fica escondido no (i).
 - Recomendação: no iPhone, mostrar os dois passos à vista, com o ícone de Compartilhar, e deixar "Agora não" como secundário.
 
+**D-07. Sino: "Serviços confirmados pelo cliente" com muitos avisos.**
+- O problema: o item mostra 32, mas o clique abre só a OS da confirmação mais recente, e cada OS aberta apaga um aviso. Para zerar, a pessoa abre 32 OS sem uma lista que as reúna. Os outros itens do sino seguem a regra "um abre o registro, vários abrem a lista" (`umOuLista`).
+- Recomendação: um filtro na lista de OS, "Confirmadas pelo cliente, não vistas", e o item usando `umOuLista`: com 1, abre a OS; com mais, a lista filtrada. Mais um "Marcar todos como vistos" na lista.
+
 ## 4. Mapa
 
 ### 4.1 Painel e Agenda
@@ -116,15 +120,15 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Ficha › Geral | ok (Nova atividade, Planejar visitas) | ok | ok (resumo, cliente, local, atividade) | ok (Arquivar atividade; não clicado) | — | — | — | — | — | — | falta | ok | falta |
 | Ficha › Formulários | ok (Responder abre a execução) | ok (2 formulários) | falta | falta | — | — | — | — | — | — | falta | falta | falta |
 | Ficha › Vínculos | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Produtos | ok (Registrar uso do produto) | ok | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Produtos | ok (Registrar uso do produto; item entra e o total soma) | ok | ok (lápis: quantidade 2, total recalculado) | ok (lixeira com confirmação) | — | — | — | — | — | — | falta | falta | falta |
 | Ficha › Serviços | ok (Adicionar serviço, Linha livre) | ok (Previsto e executado) | falta | falta | — | — | — | — | — | — | falta | falta | falta |
 | Ficha › Despesas | ok (Adicionar despesa) | ok | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Movimentações | — | falta | — | — | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Anexos | falta | falta | — | falta | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Orçamentos | falta | falta | — | — | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Comentários | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Histórico | — | falta | — | — | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Cobrança | falta | falta | — | — | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Movimentações | ok (Conferir materiais; Solicitar compra abre o pedido) | ok | — | — | — | — | — | — | — | — | falta | ok | falta |
+| Ficha › Anexos | ok (Adicionar anexo: foto ou documento) | ok (vazia) | — | falta | ok | — | — | — | — | — | falta | ok | falta |
+| Ficha › Orçamentos | ok (Adicionar orçamento; Vincular existente avisa que não há) | ok (vazia) | — | — | — | — | — | — | — | — | falta | ok | falta |
+| Ficha › Comentários | ok (interna, externa, entre equipes) | ok | falta | falta | — | — | — | — | — | — | falta | ok | falta |
+| Ficha › Histórico | — | ok (Por dia, Resumo; Tudo, Atendimento, Valores, Sistema) | — | — | — | ok | — | — | — | — | falta | ok | falta |
+| Ficha › Cobrança | falta | ok | — | — | — | — | — | — | — | — | falta | ok | falta |
 | Relatório da OS | — | ok | — | — | — | — | — | — | ok (Imprimir / PDF) | — | ok | ok | ok |
 | Etapas com prazo | — | ok (lista vazia na base) | — | — | — | falta (Status, Modelo) | — | — | — | — | ok | ok | ok |
 | Cumprimento de prazos | — | ok | — | — | — | ok (Contrato: 3 de 23); Cliente falta | — | — | ok (PDF do cliente) | ok | ok | D-01 | ok |
@@ -134,7 +138,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Atividades (`/atividades`) | ok (Nova OS) | ok (98, 50 por página) | ok (abre a OS) | — | ok | falta (5 cartões) | ok (Identificador, Data, Cliente) | ok (CSV) | — | ok (Exportar, Otimizador de rotas) | ok | ok | ok |
+| Atividades (`/atividades`) | ok (Nova OS) | ok (98, 50 por página) | ok (abre a OS) | — | ok | ok (Cliente 12, Situação concluída 61, Agendamento 18/12: 4, Arquivadas 0: iguais ao banco); opções de Cliente: VO-08 | ok (Identificador, Data, Cliente) | ok (CSV) | — | ok (Exportar, Otimizador de rotas) | ok | ok | ok |
 | Orçamentos (lista) | ok | ok | ok | ok (Cancelar orçamento) | ok | ok (7 cartões; Cancelados ok) | VO-07 (Código, Situação, Valor ok; Nome e Criado perderam cliques); Cliente: D-05 | ok (CSV) | ok (PDF por linha) | ok | ok | ok | ok |
 | Orçamento: novo e editar | ok | ok | ok | ok (excluir item) | — | — | — | — | — | — | ok | ok | ok |
 | Orçamento: ficha | — | ok | ok | ok (Cancelar) | — | — | — | — | ok | falta | ok | ok | ok |
@@ -160,7 +164,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Cadastro pela foto | ok | — | — | — | — | — | — | — | — | — | ok | ok (aviso de privacidade longo, mas necessário) | ok |
 | Conferir cadastro | — | ok | falta | — | — | falta (Ver) | — | — | — | ok | ok | ok | ok |
 | Ficha do equipamento | — | ok | ok | ok (Inativar) | — | — | — | — | falta (etiqueta) | falta | ok | ok | ok |
-| PMOC (lista) | ok (Novo, Criar cópia) | ok | ok | ok (Inativar) | ok | ok (Inativos; D-04); Situação e Atrasadas falta | falta (só 1 PMOC na base) | D-03 | — | ok | ok | ok | ok |
+| PMOC (lista) | ok (Novo, Criar cópia) | ok | ok | ok (Inativar) | ok | ok (Inativos; D-04; Situação Rascunho 0; Atrasadas 0, a única PMOC está em dia) | falta (só 1 PMOC na base) | D-03 | — | ok | ok | ok | ok |
 | PMOC: novo | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
 | PMOC: ficha | ok (ART, laudo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Baixar documento) | ok (Baixar documento, Voltar para rascunho, Renovar, Criar cópia, Inativar) | ok | ok | ok |
 | PMOC › abas: Identificação, Equipamentos AVAC, Ambientes, Cronograma, Ocorrências, Histórico | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
@@ -170,7 +174,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Contratos (lista) | ok | ok | ok | ok (status) | ok | ok (Frequência anual: 0; Cancelados); Valor e Vigência falta; opções de Cliente: VO-08 | ok (Número, Valor, Término, Status); Cliente: D-05 | D-03 | — | ok (Relatório de manutenções, Reajustes a aplicar) | ok | ok | ok |
+| Contratos (lista) | ok | ok | ok | ok (status) | ok | ok (Frequência anual: 0; Cancelados; Valor 2.000 a 5.000: 3; Início da vigência 1º semestre: 2; Cliente: 1, iguais ao banco); opções de Cliente: VO-08 | ok (Número, Valor, Término, Status); Cliente: D-05 | D-03 | — | ok (Relatório de manutenções, Reajustes a aplicar) | ok | ok | ok |
 | Contrato: ficha | — | ok | ok | ok (Assinado: ativar) | — | — | — | — | falta | falta | ok | ok | ok |
 | Contrato › abas: Contrato, Acompanhamento, OS do contrato, Escopo e locais, Faturamento, Planos de manutenção, Cronograma, RT/ART e documentos, Histórico | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
 | Pendências técnicas (`/ocorrencias`) | ok (Registrar pendência) | ok (vazia) | falta | falta | ok | falta (Situação, Etapa, Minhas) | — | — | — | — | ok | ok | ok |
@@ -193,7 +197,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Colaboradores (lista) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Função: técnico de campo 6, responsável técnico 1); Status, Cargo, Equipe e Aviso falta | ok (Colaborador, Cargo e função) | ok (Excel; D-02) | — | ok (Importar, Exportar, Equipes) | ok | ok | ok |
+| Colaboradores (lista) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Função: técnico de campo 6, responsável técnico 1; Status inativo 0; Cargo 2; Equipe 2; Aviso sem equipe 1) | ok (Colaborador, Cargo e função) | ok (Excel; D-02) | — | ok (Importar, Exportar, Equipes) | ok | ok | ok |
 | Novo e editar colaborador | ok | — | ok | ok | — | — | — | — | — | — | ok | ok | ok |
 | Equipes (`/equipes` leva a Colaboradores com Equipes) | falta | ok | ok (Editar equipe) | ok (Inativar) | — | — | — | — | — | — | ok | ok | ok |
 | Perfis de acesso (em Configurações) | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
@@ -202,9 +206,9 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Veículos (lista) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Tipo "moto" dá 0); Status e Aviso falta | ok (Veículo; Ano igual para os 3 na base) | VO-05 | — | VO-05 | ok | ok | ok |
+| Veículos (lista) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Tipo "moto" dá 0; Status manutenção 0; Aviso documento vencido 0; Checklist pendente 2) | ok (Veículo; Ano igual para os 3 na base) | VO-05 | — | VO-05 | ok | ok | ok |
 | Novo e editar veículo | ok | — | ok | ok (Inativar) | — | — | — | — | — | — | ok | VO-03 | ok |
-| Checklist de veículo | ok (modelo) | falta | falta | falta | — | — | — | — | — | — | ok | ok | ok |
+| Checklist de veículo | ok (modelo; exigência, dias, modelo e veículo padrão salvos) | ok | falta | falta | — | — | — | — | — | — | ok | ok | ok |
 | Configurações › Checklists de veículo | ok (Novo modelo) | falta | falta | falta | ok | — | — | — | — | — | ok | ok | ok |
 
 ### 4.10 Conversas, Sino, Mapa e linha do tempo, QR e etiquetas
@@ -212,7 +216,8 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Conversas | falta | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
-| Sino (avisos) | — | falta | — | falta (marcar lido) | — | falta | — | — | — | — | falta | falta | falta |
+| Sino (avisos) | — | ok (50 = soma dos 8 itens; cada lista de destino mostra o mesmo número: orçamentos 2, OS sem técnico 2, atrasadas 9, checklists pendentes 2) | — | falta (marcar lido) | — | — | — | — | — | — | falta | ok | falta |
+| Sino › "Serviços confirmados pelo cliente" | — | D-07 (32 no número, o clique abre só a OS mais recente) | — | — | — | — | — | — | — | — | — | ok | — |
 | Mapa | ok (Nova atividade) | ok | — | — | — | falta | — | — | — | — | ok | ok | ok |
 | Linha do tempo | ok (Nova OS, também por técnico) | ok | — | — | — | falta | — | — | — | — | ok | ok | ok |
 | QR Codes | — | ok | — | ok (Inativar) | ok | ok (Vínculo: vinculados e não vinculados; Status) | — | — | ok (Imprimir por linha) | — | ok | VO-02 | ok |
@@ -248,7 +253,7 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
 | Chat com o escritório (sem OS e por OS) | ok | falta | VO-10 |
 | Desempenho (escore, faixas, posição, bônus, atrasos) | ok | — | ok |
 | Perfil (despesas, pagamento, dados, assinatura, avisos, rota, localização, sincronização) | ok | — | ok |
-| Checklist de veículo | em teste: modelo criado em Configurações, veículo padrão definido para os 3 responsáveis | falta | falta |
+| Checklist de veículo (exigido ao abrir o app) | ok: abre direto no checklist do PLR0A01; OK/NOK, observação e "Hoje não vou usar o veículo" | ok: enviado sem rede, libera o app na hora e chega ao servidor ao voltar (FEITO) | ok |
 
 ## 5. Próximos passos desta frente
 
