@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { registrarPedido } from "@/lib/pedido-cliente/server";
 import { pode } from "@/lib/permissoes";
 import { ids, MSG_SEM_PERMISSAO_PEDIDO, podeInformarPedido } from "@/lib/pedido-cliente/acesso";
+import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
 
 /**
  * INFORMAR O PEDIDO DO CLIENTE para uma ou várias OS e orçamentos do MESMO cliente (a gaveta da etiqueta
@@ -13,6 +14,8 @@ import { ids, MSG_SEM_PERMISSAO_PEDIDO, podeInformarPedido } from "@/lib/pedido-
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barreira = barreiraPedidos(session); // SEG-18
+  if (barreira) return barreira;
   const corpo = await req.json().catch(() => null);
   if (!corpo || typeof corpo !== "object") return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   const osIds = ids(corpo.osIds), orcamentoIds = ids(corpo.orcamentoIds);
