@@ -143,7 +143,7 @@ describe("Cadastro de serviço: bloco do IBS/CBS", () => {
     await digitar(sel("ibscbsCst"), "410");
     expect(sel("ibscbsClassTrib").disabled).toBe(false);
     expect(valoresDe(sel("ibscbsClassTrib")).every((c) => c.startsWith("410"))).toBe(true);
-    expect(texto(blocoIbs().querySelector("[data-ibscbs-cst-nome]"))).toBe("CST 410: Imunidade e não incidência.");
+    expect(texto(blocoIbs().querySelector("[data-ibscbs-cst-nome]"))).toBe("CST 410: Imunidade e não incidência. Sem tributação a declarar: a nota vai sem o indicador da operação.");
     await digitar(sel("ibscbsClassTrib"), "410001");
     await digitar(sel("ibscbsIndOp"), "050102");
     await salvar();

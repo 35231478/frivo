@@ -12,7 +12,7 @@ import { formatarCnae } from "@/lib/nfse/servico";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { hrefIbsCbsPadrao, hrefIssPorMunicipio } from "@/lib/navegacao/configuracoes";
 import { Select } from "@/components/ui/select";
-import { classTribsDoCst, cstDe, nomeCst, rotuloClassTrib, rotuloIndOp } from "@/lib/nfse/classificacao-ibscbs";
+import { classTribsDoCst, cstDe, nomeCst, rotuloClassTrib, rotuloIndOp, cstComTributacao } from "@/lib/nfse/classificacao-ibscbs";
 import { CSTS_IBSCBS, INDICADORES_OPERACAO } from "@/lib/nfse/tabelas-ibscbs";
 
 const DICA_IBSCBS_SERVICO = "CST, classificação tributária (cClassTrib) e indicador da operação (cIndOp) que a NFS-e do Padrão Nacional leva a partir de 2027 (Nota Técnica 009). Quem calcula o IBS e a CBS é a Sefin.";
@@ -111,7 +111,7 @@ function BlocoIbsCbs({ valores, mudar, travado, apoio, podeFiscal }: {
               </Select>
             </FormField>
           </div>
-          {cst && <p className="sm:col-span-2 text-xs text-ink-muted" data-ibscbs-cst-nome>CST {cst}: {nomeCst(cst)}.</p>}
+          {cst && <p className="sm:col-span-2 text-xs text-ink-muted" data-ibscbs-cst-nome>CST {cst}: {nomeCst(cst)}.{!cstComTributacao(cst) && " Sem tributação a declarar: a nota vai sem o indicador da operação."}</p>}
         </div>
       )}
     </Bloco>
