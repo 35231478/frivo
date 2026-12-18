@@ -33,6 +33,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/(portal)/portal/(protegido)/obras/page.tsx": { usa: ["obrasDoPortal(sessao.user)"], por: "filtroObras com escopoDoLocal" },
   "app/(portal)/portal/(protegido)/obras/[id]/page.tsx": { usa: ["obraDoPortal(sessao.user"], por: "filtroObras com escopoDoLocal" },
   "app/(portal)/portal/(protegido)/reclamacao/page.tsx": { usa: ["locaisDoPortal(user", "...dentroDoLocal(user)"], por: "os locais e equipamentos do formulário" },
+  "app/(portal)/portal/(protegido)/perfil/page.tsx": { usa: ["id: user.id, empresaId: user.empresaId, clienteId: user.clienteId"], por: "a conta do próprio contato (PC2-15)" },
   "app/(portal)/portal/(protegido)/financeiro/page.tsx": { usa: ['exigePermissao(sessao, "verFinanceiro")'], por: "só Administrador: o Usuário de local perde verFinanceiro (permissoesDoPapel)" },
   "app/(portal)/portal/(protegido)/pedidos-compra/page.tsx": { usa: ["acessoPedidoNoPortal(user)"], por: "só Administrador: acessoPedidoNoPortal recusa o papel LOCAL" },
   "app/(portal)/portal/(protegido)/layout.tsx": { usa: ["acessoPedidoNoPortal(sessao.user)", "temObrasNoPortal(sessao.user)"], por: "o menu segue as mesmas regras" },
@@ -62,6 +63,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/definir-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
   "app/api/portal/esqueci-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
   "app/api/portal/senha/route.ts": { usa: [], por: "a senha do próprio contato" },
+  "app/api/portal/perfil/route.ts": { usa: ["id: sessao.user.id, empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId"], por: "os dados do próprio contato (PC2-15)" },
   // ── Fora do portal, com a sessão do portal ──
   "app/api/qr/[token]/chamado/route.ts": { usa: ["contatoVeLocal(sessao.user, equip.unidadeId)"], por: "de outro local, abre como sem login (item j)" },
   "app/(publico)/qr/[token]/page.tsx": { usa: ["contatoVeLocal(sessao.user"], por: "de outro local, o histórico é o de quem não entrou" },
