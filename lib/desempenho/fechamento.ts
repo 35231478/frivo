@@ -179,7 +179,7 @@ export function linhasDoCsv(competencia: string, folha: Folha, premios: PremioFe
   if ((folha.totalComissao ?? 0) !== 0 || folha.linhas.some((l) => (l.comissao ?? 0) !== 0)) {
     const totalComissao = folha.totalComissao ?? centavos(folha.linhas.reduce((s, l) => s + (l.comissao ?? 0), 0));
     return [
-      ["Competência", "Colaborador", "Perfil", "Posição", "Escore (%)", "Faixa", "Bônus (R$)", "Comissão (R$)", "Total (R$)", "Premiação"],
+      ["Competência", "Colaborador", "Grupo do ranking", "Posição", "Escore (%)", "Faixa", "Bônus (R$)", "Comissão (R$)", "Total (R$)", "Premiação"],
       ...folha.linhas.map((l) => [
         competenciaCurta(competencia), l.nome, l.perfil, l.posicao === null ? "" : String(l.posicao), l.escore === null ? "" : br(l.escore, 1), l.faixa ?? "",
         br(l.valor, 2), br(l.comissao ?? 0, 2), br(totalDaLinha(l), 2), premiosDe(l.tecnicoId),
@@ -188,7 +188,7 @@ export function linhasDoCsv(competencia: string, folha: Folha, premios: PremioFe
     ];
   }
   return [
-    ["Competência", "Colaborador", "Perfil", "Posição", "Escore (%)", "Faixa", "Bônus (R$)", "Premiação"],
+    ["Competência", "Colaborador", "Grupo do ranking", "Posição", "Escore (%)", "Faixa", "Bônus (R$)", "Premiação"],
     ...folha.linhas.map((l) => [
       competenciaCurta(competencia), l.nome, l.perfil, l.posicao === null ? "" : String(l.posicao), l.escore === null ? "" : br(l.escore, 1), l.faixa ?? "", br(l.valor, 2), premiosDe(l.tecnicoId),
     ]),

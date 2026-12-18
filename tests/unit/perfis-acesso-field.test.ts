@@ -9,6 +9,7 @@ import path from "node:path";
 import { CADASTROS, whereCadastro } from "@/lib/cadastros/registro";
 import { TIPOS_PERFIL_LABEL } from "@/lib/permissoes";
 import { PAGINAS_DO_PAINEL } from "@/lib/navegacao/paginas-painel";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
 const ler = (f: string) => readFileSync(path.join(process.cwd(), f), "utf8");
 const def = CADASTROS["perfis-acesso"];
@@ -30,15 +31,15 @@ describe("Perfis de acesso: a lista do Field", () => {
     expect(def.permissoes.listar).toEqual([["configuracoes", "visualizar"], ["equipes", "gerenciar"]]);
   });
 
-  it("página própria (saiu do menu Equipes em 16/12: acende Configurações); a gaveta de Configurações continua", () => {
+  it("EQ-06: uma porta só, a gaveta de Configurações; /perfis-acesso leva até ela", () => {
     expect(PAGINAS_DO_PAINEL).toContain("/perfis-acesso");
     const menu = ler("components/layout/sidebar.tsx");
     expect(menu).not.toContain('href: "/perfis-acesso"');
     expect(ler("lib/navegacao/configuracoes.ts")).toMatch(/ROTAS_PAGINA_CONFIG[\s\S]*"\/perfis-acesso"/);
     const pagina = ler("app/(dashboard)/perfis-acesso/page.tsx");
-    expect(pagina).toContain('CADASTROS["perfis-acesso"].permissoes.listar');
-    expect(pagina).toContain('redirect("/sem-permissao")');
-    expect(pagina).toContain('<PerfisAcessoTela titulo="Perfis de acesso" />');
+    expect(pagina).toContain('redirect(hrefSecaoConfig("perfis"))');
+    expect(pagina).not.toContain("PerfisAcessoTela");
+    expect(hrefSecaoConfig("perfis")).toBe("/configuracoes?aba=pessoas&secao=perfis");
     expect(ler("components/config/telas/perfis.tsx")).toContain("<PerfisAcessoTela />");
   });
 
