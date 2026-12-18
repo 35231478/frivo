@@ -942,6 +942,9 @@ model Configuracao {
 
   /// ISS (%) sobre serviços nos orçamentos: somado ao total; o cliente vê embutido nos preços
   issAliquota Decimal @default(0) @map("iss_aliquota") @db.Decimal(5, 2)
+  /// 17/12, item 3: regra automática de retenção federal pelo regime do cliente (modelo do Conta Azul), configurada em
+  /// Dados fiscais. JSON (lib/financeiro/regra-retencao.ts); vazio = desligada (só a caixinha "reter" do serviço vale)
+  regraRetencao Json? @map("regra_retencao")
 
   /// COM-1 — QUANDO a comissão fica devida: RECEBIMENTO (parcela paga → proporcional; padrão) | APROVACAO (do
   /// orçamento) | CONCLUSAO_OS. Congelado em cada comissão ao nascer (mudar aqui não mexe no passado).
@@ -1684,6 +1687,8 @@ model Cliente {
   inscricaoEstadual          String?          @map("inscricao_estadual")
   // Informações fiscais (alimentam o tomador da NFS-e e, no futuro, o destinatário da NF de produto)
   optanteSimples             Boolean?         @map("optante_simples")
+  /// 17/12, item 3: órgão público (IRRF com a alíquota de órgão público na regra automática de retenção)
+  orgaoPublico               Boolean          @default(false) @map("orgao_publico")
   indicadorInscricaoEstadual String?          @map("indicador_inscricao_estadual") // CONTRIBUINTE | ISENTO | NAO_CONTRIBUINTE
   inscricaoMunicipal         String?          @map("inscricao_municipal")
   inscricaoSuframa           String?          @map("inscricao_suframa")
@@ -1745,6 +1750,9 @@ model Cliente {
   tabelaPrecoId String? @map("tabela_preco_id")
 
   portalAtivo Boolean @default(false) @map("portal_ativo")
+  /// Acessos por local (#607, item b): quantos acessos ao portal este cliente pode ter. VAZIO = o padrão (um por Local
+  /// ativo, mais o Administrador). O limite só vale quando a empresa troca o número ou quando algum contato tem papel.
+  portalLimiteAcessos Int? @map("portal_limite_acessos")
 
   alteracoesCadastro ClienteAlteracao[]
   criadoEm     DateTime @default(now()) @map("criado_em")
@@ -1787,6 +1795,10 @@ model Cliente {
   /// Retorno programado: as próximas manutenções combinadas (aviso, não OS)
   retornosProgramados RetornoProgramado[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
+
+  /// Acessos por local (#607, item f): o Usuário de local aprova o orçamento do local dele pelo portal. Desligado =
+  /// só o Administrador (e quem não tem papel) aprova; o link público do orçamento continua valendo para quem o tem.
+  portalLocalAprovaOrcamento Boolean @default(false) @map("portal_local_aprova_orcamento")
 
   @@unique([cpfCnpj, empresaId])
   @@index([empresaId, ativo])
@@ -2601,6 +2613,9 @@ model Servico {
   nfseTributacao      String?  @map("nfse_tributacao")
   /// ISS retido pelo tomador (iss.retido + responsavelRetencao = tomador)
   issRetido           Boolean  @default(false) @map("iss_retido")
+  /// Exceção da LC 116, art. 3º (ex.: 7.02 obra): o ISS deste serviço é devido no local da prestação, não no
+  /// município do prestador (o padrão)
+  issDevidoNoLocal    Boolean  @default(false) @map("iss_devido_no_local")
   /// CNAE próprio (subclasse, 7 dígitos). Vazio = usa o CNAE principal da empresa
   cnae                String?  @db.VarChar(7)
   /// Texto base da discriminação do serviço na nota (editável na hora de emitir)
@@ -2752,6 +2767,9 @@ enum OrigemMovimentacaoEstoque {
   OS
   AJUSTE
   INVENTARIO
+  /// ES-03 (varredura 16/12): a entrada lançada à mão ("Chegou material", Estoque › Lançar). Só os lançamentos novos;
+  /// os antigos seguem COMPRA (prisma/sql/2027-06-11_estoque_origem_entrada_manual.sql)
+  ENTRADA_MANUAL
 }
 
 /// CONTAGEM DE ESTOQUE (inventário pelo celular, às cegas, com conferência). Quem tem Estoque › Aprovar contagem abre
@@ -3025,6 +3043,9 @@ model OrdemServico {
   /// QA-24: o nome de quem pediu (o contato logado ou o nome digitado na página do QR). O criadoPor continua sendo o
   /// usuário dono técnico do registro; a tela mostra "Aberta por Ana (QR Code)".
   solicitanteNome          String?            @map("solicitante_nome")
+  /// Acessos por local (#607, item h): o telefone e o e-mail que a pessoa digitou no chamado pelo QR sem login
+  /// ("(11) 97777-6666 · ana@cliente.com"), para a equipe retornar sem abrir a descrição. Vazio = logado ou da equipe.
+  solicitanteContato       String?            @map("solicitante_contato")
   periodoRecorrencia      String?            @map("periodo_recorrencia")
   chamadoNumero            String?            @map("chamado_numero")
   contatoOrigemId          String?            @map("contato_origem_id")
@@ -4664,6 +4685,9 @@ model Orcamento {
   /// Aceite digital: IP e navegador de quem aprovou no link público
   aprovadoIp           String?   @map("aprovado_ip")
   aprovadoUserAgent    String?   @map("aprovado_user_agent")
+  /// Acessos por local (#607, item f): o contato do portal que estava logado quando o orçamento foi aprovado
+  /// (contatos_cliente.id; sem vínculo, para o contato apagado não levar o histórico). Vazio = aprovado sem login.
+  aprovadoPorContatoId String?   @map("aprovado_por_contato_id")
   /// Recusa pelo cliente no link público (status REPROVADO = "Recusado")
   recusadoEm           DateTime? @map("recusado_em")
   recusadoPor          String?   @map("recusado_por")
@@ -5159,6 +5183,17 @@ model ContaReceber {
   projetoMedicaoId   String?   @map("projeto_medicao_id")
   /// O-4 (PR C): a conta é a liberação da retenção contratual da obra
   projetoRetencao    Boolean   @default(false) @map("projeto_retencao")
+  /// Retenções na fonte da receita avulsa (Nova receita): alíquota % por imposto (NULL = desmarcada), o valor da nota
+  /// (antes das retenções) e o total retido. A conta (valor) é o líquido = valorBruto − valorRetencoes. As contas das
+  /// faturas guardam as retenções na medição; estas colunas ficam vazias nelas.
+  retIssAliquota     Decimal?  @map("ret_iss_aliquota") @db.Decimal(5, 2)
+  retIrAliquota      Decimal?  @map("ret_ir_aliquota") @db.Decimal(5, 2)
+  retPisAliquota     Decimal?  @map("ret_pis_aliquota") @db.Decimal(5, 2)
+  retCofinsAliquota  Decimal?  @map("ret_cofins_aliquota") @db.Decimal(5, 2)
+  retCsllAliquota    Decimal?  @map("ret_csll_aliquota") @db.Decimal(5, 2)
+  retInssAliquota    Decimal?  @map("ret_inss_aliquota") @db.Decimal(5, 2)
+  valorRetencoes     Decimal   @default(0) @map("valor_retencoes") @db.Decimal(12, 2)
+  valorBruto         Decimal?  @map("valor_bruto") @db.Decimal(12, 2)
   criadoEm           DateTime  @default(now()) @map("criado_em")
   atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
 
@@ -10299,6 +10334,9 @@ model IssMunicipio {
   /// Alíquota de ISS da cidade; vazio = a do serviço (ou a da empresa)
   aliquotaISS  Decimal? @map("aliquota_iss") @db.Decimal(5, 2)
   issRetido    Boolean  @default(false) @map("iss_retido")
+  /// Exceção da LC 116, art. 3º: o ISS é devido NESTA cidade quando ela é o local da prestação (padrão: no município
+  /// do prestador, e a regra desta cidade só vale para o ISS quando ela é o município de incidência)
+  issDevidoNoLocal Boolean @default(false) @map("iss_devido_no_local")
   /// Retenções federais nesta cidade (a alíquota continua a do cadastro do serviço: é federal)
   retIr        Boolean  @default(false) @map("ret_ir")
   retPis       Boolean  @default(false) @map("ret_pis")

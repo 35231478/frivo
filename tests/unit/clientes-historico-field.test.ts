@@ -18,8 +18,8 @@ describe("Histórico do cadastro do cliente (de e para, como no Field)", () => {
     expect(diferencasDoCliente({ email: "a@b.c" }, {})).toEqual([]);
   });
 
-  it("a situação vira Ativo e Arquivado; a foto mostra só que mudou", () => {
-    expect(diferencasDoCliente({ ativo: true }, { ativo: false })).toEqual([{ campo: "ativo", rotulo: "Situação", de: "Ativo", para: "Arquivado" }]);
+  it("a situação vira Ativo e Inativo (IN-20); a foto mostra só que mudou", () => {
+    expect(diferencasDoCliente({ ativo: true }, { ativo: false })).toEqual([{ campo: "ativo", rotulo: "Situação", de: "Ativo", para: "Inativo" }]);
     expect(diferencasDoCliente({ logo: "data:a" }, { logo: "data:b" })).toEqual([{ campo: "logo", rotulo: "Foto", de: "Imagem do cliente", para: "Imagem do cliente" }]);
     expect(diferencasDoCliente({ logo: "data:a" }, { logo: null })[0]).toMatchObject({ de: "Imagem do cliente", para: null });
     expect(textoDoValor("tipoPessoa", "JURIDICA")).toBe("Pessoa jurídica");
@@ -34,8 +34,11 @@ describe("Histórico do cadastro do cliente (de e para, como no Field)", () => {
     expect(fraseDaAlteracao("CRIADO", "Marina Duarte")).toBe("Cliente criado por Marina Duarte");
     expect(fraseDaAlteracao("CRIADO", null)).toBe("Cliente criado");
     expect(fraseDaAlteracao("ATUALIZADO", "Marina Duarte")).toBe("Marina Duarte atualizou o cliente");
-    expect(fraseDaAlteracao("ARQUIVADO", "Marina Duarte")).toBe("Marina Duarte arquivou o cliente");
-    expect(fraseDaAlteracao("DESARQUIVADO", " ")).toBe("Cliente desarquivado");
+    // IN-20: na tela, inativou e reativou (o código gravado continua ARQUIVADO/DESARQUIVADO)
+    expect(fraseDaAlteracao("ARQUIVADO", "Marina Duarte")).toBe("Marina Duarte inativou o cliente");
+    expect(fraseDaAlteracao("ARQUIVADO", null)).toBe("Cliente inativado");
+    expect(fraseDaAlteracao("DESARQUIVADO", "Marina Duarte")).toBe("Marina Duarte reativou o cliente");
+    expect(fraseDaAlteracao("DESARQUIVADO", " ")).toBe("Cliente reativado");
   });
 
   it("a rota é só leitura e mostra a criação do cliente de antes do histórico", () => {

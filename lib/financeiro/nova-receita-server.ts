@@ -8,6 +8,7 @@
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import type { CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
 
 /** O detalhe do evento "Criada" da Nova receita */
 export const DETALHE_LANCAMENTO_MANUAL = "Lançamento manual";
@@ -32,11 +33,14 @@ export interface EntradaReceita {
   observacao: string | null;
   codigoReferencia: string | null;
   nsu: string | null;
+  /** Retenções na fonte (já conferidas): alíquotas, total retido e valor da nota. `valor` é o líquido */
+  retencao?: CamposRetencaoAvulsa | null;
 }
 
 /** Os dados da conta da Nova receita: em aberto (A_RECEBER), com o número dado */
 export function dadosDaReceita(empresaId: string, numero: string, e: EntradaReceita) {
-  return { empresaId, numero, status: "A_RECEBER" as const, ...e };
+  const { retencao, ...campos } = e;
+  return { empresaId, numero, status: "A_RECEBER" as const, ...campos, ...retencao };
 }
 
 /** Cria a conta (número da empresa + conta + evento "Criada"), dentro da transação de quem chama */

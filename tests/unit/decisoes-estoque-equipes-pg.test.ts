@@ -168,6 +168,35 @@ describe.skipIf(!URL_PG)("Decisões D18 a D20 (PostgreSQL real)", () => {
     });
   });
 
+  /* ───────── EQ-07 ───────── */
+  describe("EQ-07 — a ficha da equipe salva só veículos e observações", () => {
+    beforeAll(async () => {
+      await prisma.tecnico.createMany({ data: [
+        { id: "tLider", empresaId: "e1", nome: "Lia Líder", cpf: "111.111.111-11", telefone: "11999990001" },
+        { id: "tMembro", empresaId: "e1", nome: "Davi Membro", cpf: "222.222.222-22", telefone: "11999990002" },
+      ] });
+      await prisma.equipe.create({ data: {
+        id: "eqFicha", empresaId: "e1", nome: "Beta", cor: "#123456", status: "ATIVA", liderId: "tLider",
+        membros: { connect: [{ id: "tLider" }, { id: "tMembro" }] },
+      } });
+    });
+
+    it("PUT só com observações e veículos mantém nome, cor, líder, membros e situação (montados no montador)", async () => {
+      entrar("uAdm", undefined, "e1", "ADMIN");
+      const r = await chamarRota("equipes/[id]", "PUT", { veiculoIds: [], observacoes: "Carro reserva na base" }, { id: "eqFicha" });
+      expect(r.status).toBe(200);
+      const eq = await prisma.equipe.findUnique({ where: { id: "eqFicha" }, include: { membros: { select: { id: true }, orderBy: { id: "asc" } } } });
+      expect(eq).toMatchObject({ nome: "Beta", cor: "#123456", status: "ATIVA", liderId: "tLider", observacoes: "Carro reserva na base" });
+      expect(eq.membros.map((m: any) => m.id)).toEqual(["tLider", "tMembro"]);
+    });
+
+    it("a equipe de outra empresa continua fora do alcance", async () => {
+      entrar("uOutra", undefined, "e2", "ADMIN");
+      const r = await chamarRota("equipes/[id]", "PUT", { veiculoIds: [], observacoes: "x" }, { id: "eqFicha" });
+      expect(r.status).toBe(404);
+    });
+  });
+
   /* ───────── D20 ───────── */
   describe("D20 — concluir pedido de compra sem NF", () => {
     const COMPRAS_VE = montarPermissoes({ compras: ["visualizar"] });

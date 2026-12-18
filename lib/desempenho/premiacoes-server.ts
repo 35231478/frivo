@@ -30,7 +30,7 @@ export async function listarPremiacoes(empresaId: string, competencia?: string |
 
 async function perfilValido(empresaId: string, perfilId: string | null) {
   if (!perfilId) return;
-  if (!(await prisma.desempenhoPerfil.findFirst({ where: { id: perfilId, empresaId }, select: { id: true } }))) throw new ErroDesempenho("Perfil não encontrado.", 404);
+  if (!(await prisma.desempenhoPerfil.findFirst({ where: { id: perfilId, empresaId }, select: { id: true } }))) throw new ErroDesempenho("Grupo do ranking não encontrado.", 404);
 }
 
 export async function criarPremiacao(ator: Ator, d: z.infer<typeof premiacaoSchema>) {

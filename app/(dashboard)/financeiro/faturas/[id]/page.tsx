@@ -12,9 +12,10 @@ import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-
 import { pode } from "@/lib/permissoes";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { ResumoRetencoes } from "@/components/medicao/medicao-retencoes";
+import { lerRegra, regimeDoCliente, sugestaoComRegra } from "@/lib/financeiro/regra-retencao";
 import { baseRetencoes, retencoesDaMedicao, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
-import { servicoNoMunicipio } from "@/lib/fiscal/iss-municipio";
-import { regrasDasLinhas } from "@/lib/fiscal/iss-municipio-server";
+import { servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
+import { municipiosDasLinhas } from "@/lib/fiscal/iss-municipio-server";
 import { ArrowLeftRight, Building2, Layers, Receipt } from "lucide-react";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
@@ -49,7 +50,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     prisma.medicao.findFirst({
       where: { id, empresaId },
       include: {
-        cliente: { select: { id: true, tipoFaturamento: true, ...SELECT_CLIENTE_DOCUMENTO } },
+        cliente: { select: { id: true, tipoFaturamento: true, optanteSimples: true, orgaoPublico: true, ...SELECT_CLIENTE_DOCUMENTO } },
         contrato: { select: { id: true, numero: true, materiaisCampo: true } },
         itens: { orderBy: { ordem: "asc" }, include: {
           servico: { select: SELECT_RETENCOES_SERVICO },
@@ -69,7 +70,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       },
     }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_DOCUMENTO }),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true, regraRetencao: true } }),
     // "Emitir boleto" na fatura: só com o banco ligado (sem ele, fica o registro à mão)
     prisma.integracaoInter.findUnique({ where: { empresaId }, select: { ativo: true } }),
   ]);
@@ -95,8 +96,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   // O resto depende só da medição: tudo em paralelo (antes, cerca de 8 consultas em fila)
   const fimDoMes = medicao.mes && medicao.ano ? new Date(medicao.ano, medicao.mes, 0, 23, 59, 59, 999) : null;
   const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas, formaSugerida] = await Promise.all([
-    // ISS por município: o serviço de cada item como vale no local de prestação (cidade fora da tabela = o cadastro)
-    regrasDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
+    // ISS por município: o serviço de cada item pela regra do município de incidência (cidade fora da tabela = o cadastro)
+    municipiosDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
     // P5 — "Faturas desta venda": quando a origem foi faturada em partes, as faturas irmãs (valor, parte,
     // status e nota), destacando esta. Leitura pura (reusa faturamentoDaOrigem); some na fatura cheia única.
     medicao.avulsa && origem?.orcamentoId ? faturamentoDoOrcamento(origem.orcamentoId, empresaId)
@@ -197,9 +198,13 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           base={baseRetencoes(medicao)}
           liquido={Number(medicao.valorLiquido)}
           gravadas={retencoesDaMedicao(medicao)}
-          sugestao={retencoesDosServicos(
-            medicao.itens.map((i, k) => ({ tipo: i.tipo, valorTotal: Number(i.valorTotal), servico: i.servico ? servicoNoMunicipio(i.servico, regrasIss[k]) : null })),
-            config?.issAliquota != null ? Number(config.issAliquota) : null,
+          sugestao={sugestaoComRegra(
+            retencoesDosServicos(
+              medicao.itens.map((i, k) => ({ tipo: i.tipo, valorTotal: Number(i.valorTotal), servico: i.servico ? servicoNaIncidencia(i.servico, regrasIss[k]) : null })),
+              config?.issAliquota != null ? Number(config.issAliquota) : null,
+            ),
+            // 17/12, item 3: a regra automática da empresa pelo regime do cliente (o "reter" do serviço vale por cima)
+            baseRetencoes(medicao), regimeDoCliente(medicao.cliente), lerRegra(config?.regraRetencao),
           )}
           podeEditar={pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)}
           bloqueio={bloqueioRetencoes}

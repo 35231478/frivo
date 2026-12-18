@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ScrollText } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
@@ -62,7 +61,8 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
     ...(veCusto ? [{ id: "custoMedio", titulo: "Custo médio (R$)", alinhar: "direita", largura: 130, dica: DICA_CUSTO_MEDIO } as ColunaPro] : []),
     { id: "local", titulo: "Local", largura: 170, ordenar: "local", classe: "truncate", dica: DICA_LOCAL },
     { id: "situacao", titulo: "Situação", largura: 150 },
-    { id: "acoes", titulo: "Ações", fixa: true, largura: podeLancar ? 176 : 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+    // ES-10 (varredura 16/12): a linha e o nome já abrem o extrato; a coluna de ações fica só com o "Lançar"
+    ...(podeLancar ? [{ id: "acoes", titulo: "Ações", fixa: true, largura: 104, semTitulo: true, alinhar: "direita", classe: "py-0.5" } as ColunaPro] : []),
   ];
   const vazio = <span className="text-ink-subtle">—</span>;
   const contadores = <ContadoresEstoque negativo={alertas.negativo} semEstoque={alertas.semEstoque} abaixo={alertas.abaixo} />;
@@ -149,14 +149,13 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                             {!p.ativo && <span className="shrink-0 text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full" data-inativo>Inativo</span>}
                           </span>
                         ),
-                        acoes: (
-                          <div className="flex items-center justify-end gap-2 whitespace-nowrap">
-                            <Link href={`/estoque/${p.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:underline">
-                              <ScrollText className="w-3.5 h-3.5" /> Extrato
-                            </Link>
-                            {podeLancar && <LancarEstoque compacto produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo }} />}
-                          </div>
-                        ),
+                        ...(podeLancar && {
+                          acoes: (
+                            <div className="flex items-center justify-end whitespace-nowrap">
+                              <LancarEstoque compacto produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo }} />
+                            </div>
+                          ),
+                        }),
                       },
                     }))}
                   />

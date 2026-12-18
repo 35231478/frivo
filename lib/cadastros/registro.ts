@@ -315,6 +315,9 @@ export const CAMPOS_NFSE_SERVICO: CampoCadastro[] = [
     ajuda: "Em branco, a nota usa a alíquota de ISS da empresa." },
   { key: "issRetido", label: "ISS retido pelo tomador", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
     opcoes: [{ value: "false", label: "Não" }, { value: "true", label: "Sim — o tomador retém e recolhe o ISS" }] },
+  // 17/12, item 2: exceção da LC 116, art. 3º (padrão: ISS devido no município do prestador)
+  { key: "issDevidoNoLocal", label: "ISS devido no local da prestação", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
+    opcoes: [{ value: "false", label: "Não — no município do prestador (regra geral)" }, { value: "true", label: "Sim — exceção da LC 116, art. 3º" }] },
   // Discriminação
   { key: "discriminacaoPadrao", label: "Discriminação padrão", tipo: "textarea", grupo: GRUPO_NFSE, permissao: FISCAL,
     placeholder: "Ex: Manutenção preventiva de equipamentos de ar-condicionado conforme contrato.",
@@ -571,7 +574,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       aliquotaIR: aliquota("IR"), aliquotaINSS: aliquota("INSS"),
       retIr: booleano, retPis: booleano, retCofins: booleano, retCsll: booleano, retInss: booleano,
       observacaoFiscal: textoOpcional(),
-      nfseTributacao, issRetido: booleano, cnae, discriminacaoPadrao: textoOpcional(),
+      nfseTributacao, issRetido: booleano, issDevidoNoLocal: booleano, cnae, discriminacaoPadrao: textoOpcional(),
     }, {
       codigo: null, descricao: null, unidade: "un", valorPadrao: null, categoria: null, materiais: [], materiaisEquipamento: [], tabelaExclusivaId: null, codigoMunicipal: null, codigoLc116: null,
       aliquotaISS: null, aliquotaPIS: null, aliquotaCOFINS: null, aliquotaCSLL: null, aliquotaIR: null, aliquotaINSS: null, observacaoFiscal: null,

@@ -11,6 +11,7 @@
  *                   · 6 Suspensa por decisão judicial · 7 Suspensa por processo administrativo
  * ISS retido pelo tomador: `iss.retido = true` + `responsavelRetencao = 1` (tomador).
  */
+import type { Incidencia } from "@/lib/fiscal/iss-municipio";
 import { descricaoLc116 } from "@/lib/nfse/lc116";
 
 export const TRIBUTACOES_ISS = [
@@ -81,8 +82,10 @@ export interface ServicoFiscal {
   issRetido?: boolean | null;
   cnae?: string | null;
   discriminacaoPadrao?: string | null;
-  /** ISS por município: "Cidade/UF" quando a regra da cidade do local de prestação valeu (lib/fiscal/iss-municipio) */
+  /** ISS por município: "Cidade/UF" quando a regra da cidade de incidência valeu (lib/fiscal/iss-municipio) */
   municipioIss?: string | null;
+  /** 17/12, item 2: o município onde o ISS é devido (padrão o do prestador; exceção o local). Vai explícito na nota */
+  incidencia?: Pick<Incidencia, "tipo" | "cidade" | "uf" | "chave" | "codigoIbge" | "motivo"> | null;
 }
 
 /**
@@ -116,6 +119,8 @@ export function servicoPlugNotas(
     codigoTributacao: s.codigoMunicipal?.trim() || codigo,
     discriminacao: o.discriminacao?.trim() || s.discriminacaoPadrao?.trim() || s.nome.trim(),
     ...(cnae ? { cnae } : {}),
+    // Município de incidência explícito (antes não ia: o PlugNotas/prefeitura decidiam)
+    ...(s.incidencia?.codigoIbge ? { codigoCidadeIncidencia: s.incidencia.codigoIbge, descricaoCidadeIncidencia: s.incidencia.cidade } : {}),
     iss: {
       tipoTributacao: trib.tipoTributacao,
       exigibilidade: trib.exigibilidade,
@@ -125,6 +130,24 @@ export function servicoPlugNotas(
     ...(s.issRetido ? { responsavelRetencao: 1 } : {}),
     valor: { servico: o.valor },
   };
+}
+
+/**
+ * Os códigos do serviço no formato do Padrão Nacional da NFS-e (emitente com `nfseNacional` no PlugNotas). Lá:
+ *  - `codigo` é o código de tributação nacional (cTribNac), 6 dígitos: item e subitem da LC 116 + o desdobramento
+ *    (14.01 → "140101"). O desdobramento padrão é o "01"; quando o serviço tem outro, o "código municipal" do cadastro
+ *    com 6 dígitos vale como o código nacional inteiro;
+ *  - `codigoTributacao` é o código de tributação municipal (cTribMun), 3 dígitos, opcional: vai só quando o "código
+ *    municipal" do cadastro tem 3 dígitos.
+ * Visto em homologação (17/12): com "14.01" nos dois campos o PlugNotas recusa ("codigo 6 dígitos", "codigoTributacao 3
+ * dígitos"); com "140101" e sem codigoTributacao a nota é autorizada.
+ */
+export function codigosPadraoNacional(codigoLc116: string, codigoMunicipal: string | null | undefined): { codigo: string; codigoTributacao?: string } {
+  const lc = (normalizarLc116(codigoLc116).codigo ?? codigoLc116).replace(/\D/g, "");
+  const municipal = (codigoMunicipal ?? "").replace(/\D/g, "");
+  if (municipal.length === 6) return { codigo: municipal };
+  const codigo = lc.length === 4 ? `${lc}01` : lc;
+  return municipal.length === 3 ? { codigo, codigoTributacao: municipal } : { codigo };
 }
 
 /** Rótulo do código LC 116 para mostrar ("14.01 — Lubrificação, limpeza…") */

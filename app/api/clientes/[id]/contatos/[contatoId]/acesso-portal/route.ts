@@ -9,6 +9,8 @@ import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { emailDePortalEmUso, MSG_EMAIL_PORTAL_EM_USO } from "@/lib/acesso/email-unico";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { enviarConvitePortal, VALIDADE_CONVITE_PORTAL_HORAS } from "@/lib/portal/recuperacao";
+import { cabeMaisUm, locaisEscolhidos, msgLimiteAtingido } from "@/lib/portal/limite-acessos";
+import { gravarLocais, limiteDoCliente, locaisDoCliente, outroAdministrador } from "@/lib/portal/limite-acessos-server";
 
 type Params = { params: Promise<{ id: string; contatoId: string }> };
 
@@ -45,16 +47,49 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // todas (lib/auth-portal) — lib/acesso/email-unico. O próprio contato não conflita consigo.
   if (await emailDePortalEmUso(d.email, contatoId)) return NextResponse.json({ erro: MSG_EMAIL_PORTAL_EM_USO }, { status: 409 });
 
+  // Acessos por local (#607, PR 3). O limite: só quem ainda não tem acesso ocupa vaga nova. Dar papel agora já liga o limite
+  if (!contato.senha) {
+    const s = await limiteDoCliente(empresaId, id);
+    if (s && !cabeMaisUm({ ...s, valendo: s.valendo || !!d.papel })) return NextResponse.json({ erro: msgLimiteAtingido(s.limite), limite: s.limite }, { status: 409 });
+  }
+  // O papel: sem `papel` no pedido, fica o que está gravado (o contato de hoje continua sem papel)
+  const papel = d.papel ?? (contato.papelPortal as "ADMINISTRADOR" | "LOCAL" | null);
+  const locaisDoContato = d.papel === "LOCAL"
+    ? locaisEscolhidos(d.locais ?? [], (await locaisDoCliente(empresaId, id)).map((u) => u.id), d.localPadrao)
+    : null;
+  if (d.papel === "LOCAL" && !locaisDoContato) return NextResponse.json({ erro: "Escolha ao menos um local.", campo: "locais" }, { status: 400 });
+  // Um Administrador por cliente: o atual passa a Usuário de local ou tem o acesso revogado, à escolha de quem troca
+  const anterior = papel === "ADMINISTRADOR" ? await outroAdministrador(empresaId, id, contatoId) : null;
+  if (anterior && !d.administradorAnterior) {
+    return NextResponse.json({ erro: `${anterior.nome} é o Administrador deste cliente.`, administradorAtual: anterior }, { status: 409 });
+  }
+  const todosOsLocais = anterior && d.administradorAnterior === "LOCAL" ? (await locaisDoCliente(empresaId, id)).map((u) => u.id) : [];
+  if (anterior && d.administradorAnterior === "LOCAL" && !todosOsLocais.length) {
+    return NextResponse.json({ erro: "Este cliente não tem locais ativos: revogue o acesso do Administrador anterior." }, { status: 400 });
+  }
+
   // Acesso novo (sem senha ainda): o sistema gera a provisória. Já com acesso: muda e-mail e permissões, a senha fica.
   const data: Record<string, unknown> = { email: d.email, permissoes: d.permissoes, senhaProvisoria: null };
+  if (d.papel) data.papelPortal = d.papel;
   const senhaGerada = contato.senha ? null : gerarSenhaProvisoria();
   if (senhaGerada) { data.senha = await bcrypt.hash(senhaGerada, 12); data.trocarSenha = true; }
   if (!contato.acessoConcedidoEm) data.acessoConcedidoEm = new Date();
 
-  const atualizado = await prisma.contatoCliente.update({
-    where: { id: contatoId },
-    data,
-    select: { id: true, email: true, permissoes: true, senha: true, acessoConcedidoEm: true },
+  const atualizado = await prisma.$transaction(async (tx) => {
+    if (anterior && d.administradorAnterior === "LOCAL") {
+      await tx.contatoCliente.update({ where: { id: anterior.id }, data: { papelPortal: "LOCAL" } });
+      await gravarLocais(tx, empresaId, anterior.id, todosOsLocais, todosOsLocais[0]);
+    } else if (anterior) {
+      // Revogar = o mesmo do "Revogar acesso" (a sessão dele cai); o papel sai para não haver dois Administradores
+      await tx.contatoCliente.update({ where: { id: anterior.id }, data: { senha: null, senhaProvisoria: null, trocarSenha: false, papelPortal: null } });
+      await gravarLocais(tx, empresaId, anterior.id, [], null);
+    }
+    if (d.papel) await gravarLocais(tx, empresaId, contatoId, locaisDoContato?.locais ?? [], locaisDoContato?.padrao ?? null);
+    return tx.contatoCliente.update({
+      where: { id: contatoId },
+      data,
+      select: { id: true, email: true, permissoes: true, senha: true, acessoConcedidoEm: true, papelPortal: true, locaisPortal: { select: { unidadeId: true, padrao: true } } },
+    });
   });
 
   // Conceder acesso ativa automaticamente o portal do cliente.
@@ -78,6 +113,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     id: atualizado.id,
     email: atualizado.email,
     permissoes: atualizado.permissoes,
+    papelPortal: atualizado.papelPortal,
+    locaisPortal: atualizado.locaisPortal,
+    administradorAnterior: anterior ? { ...anterior, passouA: d.administradorAnterior } : null,
     temAcesso: !!atualizado.senha,
     // Só a senha gerada nesta requisição (nunca a gravada): aparece uma vez, para repassar
     senhaProvisoria: senhaGerada,
@@ -105,6 +143,13 @@ export async function POST(_: NextRequest, { params }: Params) {
   // Sem acesso ainda, a senha nova LIBERA o acesso: o e-mail não pode ser acesso de outro contato do Frivo
   if (!contato.senha && await emailDePortalEmUso(contato.email, contatoId))
     return NextResponse.json({ erro: MSG_EMAIL_PORTAL_EM_USO }, { status: 409 });
+  // Acessos por local (#607, PR 3): liberar pela senha provisória também respeita o limite e o Administrador único
+  if (!contato.senha) {
+    const s = await limiteDoCliente(empresaId, id);
+    if (s && !cabeMaisUm(s)) return NextResponse.json({ erro: msgLimiteAtingido(s.limite), limite: s.limite }, { status: 409 });
+    const outro = contato.papelPortal === "ADMINISTRADOR" ? await outroAdministrador(empresaId, id, contatoId) : null;
+    if (outro) return NextResponse.json({ erro: `${outro.nome} é o Administrador deste cliente. Troque o papel e use Salvar acesso.` }, { status: 409 });
+  }
 
   const novaSenha = gerarSenhaProvisoria();
   const atualizado = await prisma.contatoCliente.update({

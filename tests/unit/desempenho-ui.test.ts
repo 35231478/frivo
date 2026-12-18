@@ -115,7 +115,7 @@ describe("Painel Desempenho", () => {
     expect(linhas[0].querySelector("a")?.getAttribute("href")).toBe(`/desempenho/colaborador/t1?mes=${MES}`);
     expect(texto($('[data-ranking="Preventiva"] [data-resumo-regra]'))).toBe("Meta mínima 70% · Bronze a partir de 70% · Prata a partir de 80% · Ouro a partir de 90%");
     expect(texto($('[data-ranking="Instalação"]'))).toContain("Sem regra em vigor neste mês");
-    expect(texto($('[data-ranking="Instalação"] [data-lista-vazia]'))).toContain("Nenhum colaborador neste perfil.");
+    expect(texto($('[data-ranking="Instalação"] [data-lista-vazia]'))).toContain("Nenhum colaborador neste grupo.");
   });
 
   it("o painel NUNCA mostra valor em reais; prêmio em disputa e resumo por equipe aparecem", async () => {
@@ -123,7 +123,7 @@ describe("Painel Desempenho", () => {
     expect(texto()).not.toContain("R$");
     expect(texto()).not.toContain("200");
     expect(texto($("[data-premio-em-disputa]"))).toContain("Kit de ferramentas");
-    expect(texto($("[data-premio-disputa]"))).toBe("Disputa do perfil Preventiva");
+    expect(texto($("[data-premio-disputa]"))).toBe("Disputa do grupo Preventiva");
     expect($("[data-premio-imagem]")?.getAttribute("src")).toBe("/api/desempenho/premiacoes/pr1/imagem");
     expect(texto($('[data-equipe="Equipe Alfa"]'))).toContain("Líder: Carlos");
     expect(texto($('[data-equipe="Equipe Alfa"] [data-equipe-escore]'))).toBe("87,0%");
@@ -135,7 +135,7 @@ describe("Painel Desempenho", () => {
     await abrir(TUDO);
     expect($$("[data-aba]").map((a) => a.getAttribute("data-aba"))).toEqual(["painel", "revisao", "premiacoes", "fechamento", "configuracao"]);
     expect(texto($("[data-aviso-revisar]"))).toBe("3 itens esperam a revisão. Só pesa depois de revisado.");
-    expect(texto($("[data-aviso-sem-perfil]"))).toBe("2 colaboradores ativos estão fora do ranking (sem perfil).");
+    expect(texto($("[data-aviso-sem-perfil]"))).toBe("2 colaboradores ativos estão fora do ranking (sem grupo).");
     expect(texto($("[data-selo-revisar]"))).toBe("3");
     act(() => root.unmount()); caixa.remove();
     await abrir(SO_VER);
@@ -147,7 +147,7 @@ describe("Painel Desempenho", () => {
   it("singular nos avisos; sem nada a revisar e todos com perfil, não há aviso", async () => {
     await abrir(TUDO, painel({ aRevisar: 1, semPerfil: 1 }));
     expect(texto($("[data-aviso-revisar]"))).toBe("1 item espera a revisão. Só pesa depois de revisado.");
-    expect(texto($("[data-aviso-sem-perfil]"))).toBe("1 colaborador ativo está fora do ranking (sem perfil).");
+    expect(texto($("[data-aviso-sem-perfil]"))).toBe("1 colaborador ativo está fora do ranking (sem grupo).");
     act(() => root.unmount()); caixa.remove();
     await abrir(TUDO, painel({ aRevisar: 0, semPerfil: 0 }));
     expect($("[data-avisos-desempenho]")).toBeNull();
@@ -237,7 +237,7 @@ describe("Ficha do colaborador", () => {
 
   it("perfil sem regra no mês: não há escore — e a tela diz por quê; colaborador que não participa: a mensagem do servidor", async () => {
     await abrir(ficha({ regra: null, linha: linha({ escore: null, posicao: null, composicao: [] }) }));
-    expect(texto($("[data-ficha-sem-regra]"))).toBe("O perfil Preventiva não tem regra em vigor em novembro de 2026: não há escore neste mês.");
+    expect(texto($("[data-ficha-sem-regra]"))).toBe("O grupo Preventiva não tem regra em vigor em novembro de 2026: não há escore neste mês.");
     expect($("[data-composicao]")).toBeNull();
     act(() => root.unmount()); caixa.remove();
     await abrir({ erro: "Este colaborador não participa do Desempenho." }, 404);
@@ -375,7 +375,7 @@ describe("Premiação do mês", () => {
 
   it("mostra o brinde (texto, imagem, quem disputa); quem só visualiza não tem cadastrar, editar nem excluir", async () => {
     await abrir(SO_VER);
-    expect($$("[data-premiacao]").map((p) => `${p.getAttribute("data-premiacao")}|${texto(p.querySelector("[data-premiacao-disputa]"))}`)).toEqual(["Kit de ferramentas|Disputa do perfil Preventiva", "Vale-jantar|Disputa de todos os perfis"]);
+    expect($$("[data-premiacao]").map((p) => `${p.getAttribute("data-premiacao")}|${texto(p.querySelector("[data-premiacao-disputa]"))}`)).toEqual(["Kit de ferramentas|Disputa do grupo Preventiva", "Vale-jantar|Disputa de todos os grupos"]);
     expect($("[data-premiacao-imagem]")?.getAttribute("src")).toBe("/api/desempenho/premiacoes/pr1/imagem?v=0");
     expect($$("[data-premiacao-sem-imagem]")).toHaveLength(1);
     expect($("[data-nova-premiacao]")).toBeNull();
@@ -455,7 +455,7 @@ describe("Configuração do Desempenho", () => {
 
   it("perfil sem regra avisa que ninguém é medido; a PRIMEIRA regra vale já no mês e a tela diz que fica travada", async () => {
     await abrir();
-    expect(texto($('[data-perfil="Preventiva"] [data-perfil-sem-regra]'))).toBe("Sem regra: ninguém é medido por este perfil ainda.");
+    expect(texto($('[data-perfil="Preventiva"] [data-perfil-sem-regra]'))).toBe("Sem regra: ninguém é medido por este grupo ainda.");
     expect(texto($('[data-perfil="Preventiva"] [data-definir-regra]'))).toBe("Definir regra");
     await clicar('[data-perfil="Preventiva"] [data-definir-regra]');
     const aviso = $("[data-vigencia-da-regra]")!;
@@ -548,7 +548,7 @@ describe("Configuração do Desempenho", () => {
     expect(texto($('[data-perfil="Encarregado"] [data-regra-pesos]'))).toBe("Equipe no prazo 40% · Relatórios completos da equipe 30% · Satisfação da equipe 30%");
     await clicar("[data-novo-perfil]");
     await clicar("[data-salvar-perfil]");
-    expect(texto($("[data-erro-modal-perfil]"))).toBe("Dê um nome ao perfil (mínimo 2 caracteres).");
+    expect(texto($("[data-erro-modal-perfil]"))).toBe("Dê um nome ao grupo (mínimo 2 caracteres).");
     await digitar("[data-campo-nome]", "Instalação");
     await clicar('[data-tipo-opcao="GESTAO"]');
     await clicar("[data-salvar-perfil]");
@@ -559,10 +559,10 @@ describe("Configuração do Desempenho", () => {
     await digitar("[data-campo-nome]", "Preventiva A");
     await clicar("[data-salvar-perfil]");
     expect(enviados("PUT").at(-1)).toEqual({ url: "/api/desempenho/perfis/p1", metodo: "PUT", corpo: { nome: "Preventiva A", tipo: "TECNICO" } });
-    responder("DELETE /api/desempenho/perfis/p1", { erro: "Este perfil tem colaboradores. Mude-os de perfil ou tire-os do Desempenho antes de excluir." }, 409);
+    responder("DELETE /api/desempenho/perfis/p1", { erro: "Este grupo tem colaboradores. Mude-os de perfil ou tire-os do Desempenho antes de excluir." }, 409);
     await clicar('[data-perfil="Preventiva"] [data-excluir-perfil]');
-    expect(avisos.confirmacoes.at(-1)?.titulo).toBe("Excluir perfil");
-    expect(texto($("[data-erro-excluir-perfil]"))).toContain("Este perfil tem colaboradores");
+    expect(avisos.confirmacoes.at(-1)?.titulo).toBe("Excluir grupo do ranking");
+    expect(texto($("[data-erro-excluir-perfil]"))).toContain("Este grupo tem colaboradores");
   });
 
   it("participantes: adicionar (com o cargo ao lado do nome), mudar de perfil e tirar do Desempenho", async () => {
@@ -580,8 +580,8 @@ describe("Configuração do Desempenho", () => {
     expect(avisos.confirmacoes.at(-1)?.titulo).toBe("Excluir do ranking");
     expect(enviados("DELETE").map((p) => p.url)).toEqual(["/api/desempenho/participantes/t3"]);
     expect(texto($(`${prev} [data-erro-perfil]`))).toBe("Este colaborador não está no Desempenho.");
-    expect(texto($('[data-perfil="Encarregado"] [data-sem-participantes]'))).toBe("Ninguém neste perfil.");
-    expect(avisos.toasts).toContain("Colaborador adicionado ao perfil.");
+    expect(texto($('[data-perfil="Encarregado"] [data-sem-participantes]'))).toBe("Ninguém neste grupo.");
+    expect(avisos.toasts).toContain("Colaborador adicionado ao grupo.");
   });
 
   it("ajustes: prazo do retorno e os tipos que contam como corretiva; nota baixa NÃO é ajuste (a tela explica); prazo fora de 1 a 365 é recusado", async () => {

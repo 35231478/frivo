@@ -10,6 +10,7 @@ import { ErroConta, parcelarConta, planoSchema } from "@/lib/financeiro/parcelas
 import { ErroRateio, conferirRateio, gravarRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
 import { criarRepeticao, motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 import { criarReceita, dadosDaReceita, DETALHE_LANCAMENTO_MANUAL, type EntradaReceita } from "@/lib/financeiro/nova-receita-server";
+import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
 
 const schema = z.object({
   clienteId: z.string().min(1, "Cliente é obrigatório"),
@@ -39,6 +40,11 @@ const schema = z.object({
    * ocorrência é uma conta independente, com o valor do lançamento (o de cada ocorrência) e a competência dela.
    */
   repeticao: repeticaoSchema.optional().nullable(),
+  /**
+   * Retenções na fonte (receita avulsa): as alíquotas marcadas e o valor da nota. Com elas, `valor` é o líquido (o que a
+   * conta cobra), conferido no centavo. Não se combina com a repetição.
+   */
+  retencao: retencaoAvulsaSchema.optional().nullable(),
 });
 
 export async function POST(req: NextRequest) {
@@ -50,6 +56,13 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
   if (d.repeticao && (d.parcelas?.length ?? 0) > 1) return erroNoCampo("repeticao", "Repetir lançamento e parcelamento não se combinam: escolha um dos dois.");
+  if (d.repeticao && d.retencao) return erroNoCampo("retencao", "Repetir lançamento e retenção na fonte não se combinam: para cobrança recorrente, use o contrato.");
+  let retencao: CamposRetencaoAvulsa | null = null;
+  if (d.retencao) {
+    const r = conferirRetencaoAvulsa(d.retencao, d.valor);
+    if ("erro" in r) return erroNoCampo("retencao", r.erro);
+    retencao = r.campos;
+  }
   const regra = d.repeticao ? regraDaEntrada(d.repeticao, d.dataCompetencia) : null;
   if (regra) {
     const motivo = motivoRepeticao(regra, d.descricao, d.valor);
@@ -113,6 +126,7 @@ export async function POST(req: NextRequest) {
     dataCompetencia: d.dataCompetencia ? new Date(d.dataCompetencia.slice(0, 10)) : null,
     codigoReferencia: d.codigoReferencia || null,
     nsu: d.nsu || null,
+    retencao,
   };
   if (!parcelado && !rateio) {
     // À vista, sem rateio: o caminho único da Nova receita (o mesmo da importação por planilha)

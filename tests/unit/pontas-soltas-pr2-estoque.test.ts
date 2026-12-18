@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+import { enderecoDaGaveta } from "@/lib/equipes/endereco";
 
 const banco = vi.hoisted(() => ({
   tecnico: { findMany: vi.fn() },
@@ -35,13 +36,13 @@ describe("E4 — sugestão da busca sem Equipes › gerenciar vira filtro", () =
     expect(await sugerir("equipes", "e1", "carlos", quem)).toEqual([{ id: "eq1", rotulo: "Equipe Carlos", detalhe: null, href: null }]);
   });
 
-  it("com gerenciar (ou administrador), o link da ficha continua", async () => {
+  it("com gerenciar (ou administrador), a equipe abre no montador (EQ-07) e o colaborador na ficha", async () => {
     const { sugerir } = await import("@/lib/listas/sugestoes");
     const gerente = { permissoes: montarPermissoes({ equipes: ["visualizar", "gerenciar"] }), role: "OPERADOR" };
     expect((await sugerir("colaboradores", "e1", "carlos", gerente))[0].href).toBe("/colaboradores/t1/editar");
-    expect((await sugerir("equipes", "e1", "carlos", gerente))[0].href).toBe("/equipes/eq1/editar");
+    expect((await sugerir("equipes", "e1", "carlos", gerente))[0].href).toBe(enderecoDaGaveta({ q: "Equipe Carlos" }));
     const admin = { permissoes: null, role: "ADMIN" };
-    expect((await sugerir("equipes", "e1", "carlos", admin))[0].href).toBe("/equipes/eq1/editar");
+    expect((await sugerir("equipes", "e1", "carlos", admin))[0].href).toBe(enderecoDaGaveta({ q: "Equipe Carlos" }));
   });
 
   it("as outras listas não mudam: o link só depende de ver a lista", async () => {

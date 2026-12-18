@@ -10,6 +10,7 @@ import { diasAteDiaCivil } from "@/lib/fuso";
 import { adaptadorDoBoleto } from "@/lib/bancos";
 import { pdfDoDataUrl } from "@/lib/financeiro/boleto-situacao";
 import { linkDoBoleto } from "@/lib/financeiro/boleto-link";
+import { recebeAvisoDoLocal, type AlvoDoAviso } from "@/lib/portal/avisos-local";
 
 export interface ResultadoEmail { ok: boolean; erro?: string; para?: string; cc?: string[] }
 
@@ -174,13 +175,15 @@ function ccDoCliente(cli: { emailsCopia?: string[] | null }): string[] {
  * usa o e-mail principal do cliente como fallback. Pode retornar [] se não houver
  * nenhum e-mail disponível.
  */
-export async function getContatosPorTipo(clienteId: string, tipo: TipoContato): Promise<string[]> {
+export async function getContatosPorTipo(clienteId: string, tipo: TipoContato, filtro?: { comunicacao: TipoComunicacao; alvo?: AlvoDoAviso }): Promise<string[]> {
   const contatos = await prisma.contatoCliente.findMany({
     where: { clienteId, tipo, ativo: true, NOT: { email: null } },
     orderBy: [{ principal: "desc" }, { nome: "asc" }],
-    select: { email: true },
+    select: { email: true, papelPortal: true, locaisPortal: { select: { unidadeId: true } } },
   });
-  const emails = [...new Set(contatos.map((c) => (c.email ?? "").trim()).filter((e) => e !== ""))];
+  // Avisos por local (#607, item g): o Usuário de local só recebe o que é do local dele (lib/portal/avisos-local)
+  const doAviso = filtro ? contatos.filter((c) => recebeAvisoDoLocal(paraAviso(c), filtro.comunicacao, filtro.alvo)) : contatos;
+  const emails = [...new Set(doAviso.map((c) => (c.email ?? "").trim()).filter((e) => e !== ""))];
   if (emails.length > 0) return emails;
 
   const cliente = await prisma.cliente.findUnique({ where: { id: clienteId }, select: { email: true } });
@@ -205,14 +208,24 @@ const LEGADO_POR_COMUNICACAO: Record<TipoComunicacao, TipoContato> = {
 export async function getContatosComunicacao(
   clienteId: string,
   tipo: TipoComunicacao,
+  /** De onde é o aviso (o local da OS, do orçamento...). Sem ele, é do cliente inteiro: o Usuário de local não recebe */
+  alvo?: AlvoDoAviso,
 ): Promise<{ contatoId: string; nome: string; email: string | null; whatsapp: string | null; canal: CanalComunicacao }[]> {
-  const prefs = await prisma.comunicacaoPreferencia.findMany({
+  return (await preferenciasDoAssunto(clienteId, tipo))
+    .filter((p) => recebeAvisoDoLocal(paraAviso(p.contato), tipo, alvo))
+    .map((p) => ({ contatoId: p.contatoId, nome: p.contato.nome, email: p.contato.email, whatsapp: p.contato.whatsapp, canal: p.canal }));
+}
+
+/** Os contatos marcados no assunto, com o papel e os locais do portal (para o filtro de avisos por local) */
+function preferenciasDoAssunto(clienteId: string, tipo: TipoComunicacao) {
+  return prisma.comunicacaoPreferencia.findMany({
     where: { clienteId, tipo, contato: { ativo: true } },
-    include: { contato: { select: { nome: true, email: true, whatsapp: true, principal: true } } },
+    include: { contato: { select: { nome: true, email: true, whatsapp: true, principal: true, papelPortal: true, locaisPortal: { select: { unidadeId: true } } } } },
     orderBy: { contato: { principal: "desc" } },
   });
-  return prefs.map((p) => ({ contatoId: p.contatoId, nome: p.contato.nome, email: p.contato.email, whatsapp: p.contato.whatsapp, canal: p.canal }));
 }
+
+const paraAviso = (c: { papelPortal?: string | null; locaisPortal?: { unidadeId: string }[] | null }) => ({ papelPortal: c.papelPortal ?? null, locais: (c.locaisPortal ?? []).map((l) => l.unidadeId) });
 
 /**
  * E-mails que devem receber um tipo de comunicação (canais EMAIL ou AMBOS).
@@ -220,17 +233,19 @@ export async function getContatosComunicacao(
  * contrário, cai no roteamento legado por TipoContato (com fallback para o
  * e-mail principal do cliente).
  */
-export async function getEmailsComunicacao(clienteId: string, tipo: TipoComunicacao): Promise<string[]> {
-  const contatos = await getContatosComunicacao(clienteId, tipo);
-  if (contatos.length > 0) {
+export async function getEmailsComunicacao(clienteId: string, tipo: TipoComunicacao, alvo?: AlvoDoAviso): Promise<string[]> {
+  const prefs = await preferenciasDoAssunto(clienteId, tipo);
+  // Com a aba Comunicação configurada, ela vale, mesmo que o filtro por local deixe a lista vazia (não cai no legado)
+  if (prefs.length > 0) {
     return [...new Set(
-      contatos
-        .filter((c) => c.canal === CanalComunicacao.EMAIL || c.canal === CanalComunicacao.AMBOS)
-        .map((c) => (c.email ?? "").trim())
+      prefs
+        .filter((p) => recebeAvisoDoLocal(paraAviso(p.contato), tipo, alvo))
+        .filter((p) => p.canal === CanalComunicacao.EMAIL || p.canal === CanalComunicacao.AMBOS)
+        .map((p) => (p.contato.email ?? "").trim())
         .filter((e) => e !== ""),
     )];
   }
-  return getContatosPorTipo(clienteId, LEGADO_POR_COMUNICACAO[tipo]);
+  return getContatosPorTipo(clienteId, LEGADO_POR_COMUNICACAO[tipo], { comunicacao: tipo, alvo });
 }
 
 /**
@@ -356,7 +371,7 @@ export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEma
   if (!o.cliente.emailReceberOrcamentos) return { ok: false, erro: "Cliente não recebe orçamentos." };
   // O contato A/C do orçamento recebe primeiro; os de comunicação de orçamentos vão em cópia
   const aosCuidados = o.contatoCliente?.ativo !== false && o.contatoCliente?.email ? [o.contatoCliente.email] : [];
-  const dest = montarDestinatarios([...aosCuidados, ...await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS)], o.cliente);
+  const dest = montarDestinatarios([...aosCuidados, ...await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId })], o.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const r = await enviarEmail(o.empresaId, {
     tipo: "ORCAMENTO_ENVIADO", para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
@@ -377,7 +392,7 @@ export async function enviarLembreteOrcamento(orcamentoId: string, tipo: TipoLem
   const o = await prisma.orcamento.findUnique({ where: { id: orcamentoId }, include: { cliente: true } });
   if (!o) return { ok: false, erro: "Orçamento não encontrado." };
   if (!o.cliente.emailReceberOrcamentos) return { ok: false, erro: "Cliente não recebe orçamentos." };
-  const dest = montarDestinatarios(await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS), o.cliente);
+  const dest = montarDestinatarios(await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId }), o.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const dias = diasAteDiaCivil(o.validadeEm) ?? 0;
   return enviarEmail(o.empresaId, {

@@ -1,8 +1,9 @@
 /**
  * O Histórico do cadastro do cliente, como no Field: quem mudou o quê, de e para. Cada gravação do cadastro (criar,
- * editar, trocar a imagem, arquivar, desarquivar) vira um registro em `cliente_alteracoes`, com a lista do que mudou.
+ * editar, trocar a imagem, inativar, reativar) vira um registro em `cliente_alteracoes`, com a lista do que mudou.
  * Só leitura na tela: vem do que foi gravado.
  */
+// IN-20: na tela o cliente se inativa e se reativa; os códigos gravados em cliente_alteracoes ficam como estão
 export type AcaoCliente = "CRIADO" | "ATUALIZADO" | "ARQUIVADO" | "DESARQUIVADO";
 
 export interface AlteracaoCampo {
@@ -46,10 +47,10 @@ export const CAMPOS_DO_HISTORICO: Record<string, string> = {
 
 const TIPO_PESSOA: Record<string, string> = { FISICA: "Pessoa física", JURIDICA: "Pessoa jurídica" };
 
-/** O valor como texto da tela: vazio vira null; a foto mostra só que mudou; a situação, Ativo ou Arquivado */
+/** O valor como texto da tela: vazio vira null; a foto mostra só que mudou; a situação, Ativo ou Inativo */
 export function textoDoValor(campo: string, v: unknown): string | null {
   if (v === null || v === undefined) return null;
-  if (campo === "ativo") return v ? "Ativo" : "Arquivado";
+  if (campo === "ativo") return v ? "Ativo" : "Inativo";
   if (campo === "logo") return typeof v === "string" && v.trim() ? "Imagem do cliente" : null;
   if (campo === "tipoPessoa") return TIPO_PESSOA[String(v)] ?? String(v);
   if (Array.isArray(v)) return v.length ? v.map(String).join(", ") : null;
@@ -77,8 +78,8 @@ export function fraseDaAlteracao(acao: AcaoCliente, quem: string | null): string
   const q = quem?.trim() || null;
   switch (acao) {
     case "CRIADO": return q ? `Cliente criado por ${q}` : "Cliente criado";
-    case "ARQUIVADO": return q ? `${q} arquivou o cliente` : "Cliente arquivado";
-    case "DESARQUIVADO": return q ? `${q} desarquivou o cliente` : "Cliente desarquivado";
+    case "ARQUIVADO": return q ? `${q} inativou o cliente` : "Cliente inativado";
+    case "DESARQUIVADO": return q ? `${q} reativou o cliente` : "Cliente reativado";
     default: return q ? `${q} atualizou o cliente` : "Cliente atualizado";
   }
 }

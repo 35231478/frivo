@@ -144,6 +144,12 @@ export async function consultarEmpresa(ambiente: Ambiente, cnpj: string): Promis
   return ((r.corpo as { data?: unknown })?.data ?? r.corpo) as Record<string, unknown>;
 }
 
+/** O emitente (GET /empresa) emite pelo Padrão Nacional? `nfse.config.nfseNacional` (o painel do PlugNotas decide) */
+export function emiteNoPadraoNacional(empresa: Record<string, unknown> | null): boolean {
+  const nfse = empresa?.nfse as { config?: { nfseNacional?: unknown } } | undefined;
+  return nfse?.config?.nfseNacional === true;
+}
+
 /** Cadastra (POST) ou atualiza (PATCH) o emitente; devolve qual foi */
 export async function salvarEmpresa(ambiente: Ambiente, corpo: CorpoEmpresaPlugNotas, existe: boolean): Promise<"cadastrado" | "atualizado"> {
   const r = existe

@@ -74,8 +74,10 @@ describe("alto e colunas da lista de clientes como no Field", () => {
     expect(topo).not.toContain("data-atualizar-lista");
     expect(topo).toContain("<FiltrosAplicados");
   });
-  it("os filtros vão para a gaveta, com Arquivados (os inativos voltam por ele)", () => {
-    expect(topo).toMatch(/label: "Arquivados", params: \["inativos"\]/);
+  it("os filtros vão para a gaveta, com Inativos (IN-20: os inativos voltam por ele)", () => {
+    expect(topo).toMatch(/label: "Inativos", params: \["inativos"\]/);
+    expect(topo).toContain("Mostrar só os inativos");
+    expect(topo).not.toMatch(/rquivad/);
     expect(pagina).not.toMatch(/FiltroCheckUrl|FiltroSelectUrl/);
   });
   it("colunas Primeira visita, Última visita, Total de visitas e Média de avaliação no padrão", () => {
