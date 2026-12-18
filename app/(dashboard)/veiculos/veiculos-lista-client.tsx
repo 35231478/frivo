@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2, ChevronRight, ClipboardCheck, ClipboardX, Eye, FileUp, FileWarning, FileX, Fuel, Pencil,
-  Truck, UserCog, Users, Wrench, Ban,
+  Sheet, Truck, UserCog, Users, Wrench, Ban,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -22,6 +22,7 @@ import { ChecklistSelo, DocumentoSelo, RevisaoSelo, VeiculoStatusSelo } from "@/
 import type { FiltrosVeiculos, OrdemVeiculos } from "@/lib/veiculo-listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
 
 export type VeiculoLinha = {
   id: string;
@@ -92,10 +93,12 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
   const contadoresUi = <ContadoresLista contadores={contadores} />;
   const alternar = <AlternarVisao visao={visao} onTrocar={trocarVisao} />;
 
-  // Mais ações: Importar planilha (o que antes era o botão solto no alto), para quem gerencia a frota
-  const maisAcoes: AcaoLista[] = podeGerenciar
-    ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "veiculos" } }]
-    : [];
+  // Mais ações: Importar planilha (o que antes era o botão solto no alto), para quem gerencia a frota; Exportar para o
+  // Excel (VO-05: a planilha da frota já existia no servidor, sem o item na tela), para quem vê a lista
+  const maisAcoes: AcaoLista[] = [
+    ...(podeGerenciar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "veiculos" } } satisfies AcaoLista] : []),
+    ...(PERMISSOES_EXPORTACAO.veiculos.some(([m, a]) => pode(m, a)) ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/veiculos/exportar", download: true, dados: { "data-exportar-veiculos": "" } } satisfies AcaoLista] : []),
+  ];
 
   return (
     <div className="space-y-3" data-listagem-veiculos>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
+import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
 import { hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
 import { cn } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
@@ -71,7 +72,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
     <ListaUrl chave="estoque" paramBusca="busca" qAtual={busca}>
       <div className="space-y-3">
         <TopoListaEstoque
-          total={total} podeLancar={podeLancar} ajuda={<Dica texto={AJUDA} rotulo="Estoque" lado="direita" />}
+          total={total} podeLancar={podeLancar} podeExportar={PERMISSOES_EXPORTACAO.estoque.some(([m, a]) => pode(u.permissoes, m, a, u.role))} ajuda={<Dica texto={AJUDA} rotulo="Estoque" lado="direita" />}
           situacoes={Object.entries(FILTROS_SITUACAO).map(([value, label]) => ({ value, label }))}
           usos={USOS.map((value) => ({ value, label: LABEL_USO[value] }))}
         />
