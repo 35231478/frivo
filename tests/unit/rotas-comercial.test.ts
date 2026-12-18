@@ -130,7 +130,7 @@ describe("usos legítimos fora do módulo comercial continuam funcionando", () =
     expect((await (await rotas.pedidos()).POST(req("/api/pedidos-compra", "POST", corpo))).status).toBe(404);
   });
 
-  // O status agora anda sozinho (baixar/enviar o PC → "Em cotação"); quem baixa/envia é Compras ou o comprador
+  // O status anda sozinho (enviar o PC → "Em cotação"; baixar o PDF não muda); quem baixa/envia é Compras ou o comprador
   it("comprador designado baixa/envia o PC do pedido; outro técnico não", async () => {
     overrides.set("pedidoCompraInterno.findFirst", async () => ({ id: "pc1", numero: "PC-1", status: "SOLICITADO", tokenPublico: "t", compradorId: "comprador", ordemServicoId: "os1", orcamentoId: null, ordemServico: null, fornecedor: null }));
     logar(PRESETS.TECNICO, "comprador");

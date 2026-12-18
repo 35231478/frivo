@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ban, ExternalLink, Info, Pencil, Printer, RotateCcw, Share2, X } from "lucide-react";
+import { Ban, CheckCircle2, ExternalLink, Info, Pencil, Printer, RotateCcw, Share2, X, XCircle } from "lucide-react";
 import { escFechaPainelOs } from "@/lib/os/painel";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
@@ -11,8 +11,9 @@ import { Modal } from "@/components/ui/modal";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { JanelaClienteAprovou } from "@/components/orcamento/aprovacao-equipe";
 import {
-  AVISO_VENCIDO, MOTIVO_REABRA, ROTA_LISTA_ORCAMENTOS, ROTULO_ABA, comoReabrir, fecharPainelOrcamento,
+  AVISO_VENCIDO, MOTIVO_REABRA, ROTA_LISTA_ORCAMENTOS, ROTULO_ABA, comoReabrir, fecharPainelOrcamento, motivoSemCompartilhar, respostaPorFora,
   type AbaOrcamento, type ModoPainelOrcamento,
 } from "@/lib/orcamentos/painel";
 import type { EtapaCiclo } from "@/lib/orcamentos/ciclo";
@@ -50,13 +51,14 @@ export interface DadosTopo {
 /**
  * O orçamento por cima da lista (Field, op05/op06): o topo (lápis, nome, "Atualizado em", Reabrir, Mais ações,
  * Compartilhar e X), as abas com o número de itens e, no vencido, o aviso preso no rodapé.
+ * Varredura 16/12, CO-07: um Editar só (o lápis), um PDF só (Mais ações) e o Compartilhar só compartilha.
  */
 export function PainelOrcamento({ topo, abas, aba, compartilhar, paineis }: {
   topo: DadosTopo;
   abas: { id: AbaOrcamento; total?: number }[];
   /** A aba pedida no endereço (?aba=) */
   aba: AbaOrcamento;
-  /** O conteúdo da janela Compartilhar (envio por e-mail, WhatsApp, link; resposta do cliente por fora) */
+  /** O conteúdo da janela Compartilhar (envio por e-mail, WhatsApp e link) */
   compartilhar: ReactNode;
   /** O conteúdo de cada aba, já pronto no servidor: trocar de aba não volta ao servidor */
   paineis: Record<AbaOrcamento, ReactNode>;
@@ -162,6 +164,9 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar }: { topo: DadosTopo; f
   const motivoEditar = topo.podeEditar ? null : topo.etapa === "EXPIRADO" ? MOTIVO_REABRA
     : topo.etapa === "RASCUNHO" ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
   const cancelavel = !["CANCELADO", "CONVERTIDO"].includes(topo.etapa) && pode("orcamentos", "excluir");
+  const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"));
+  const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar") });
+  const [aprovando, setAprovando] = useState(false);
 
   async function chamar(url: string, init: RequestInit, ok: string) {
     setOcupado(true);
@@ -190,6 +195,14 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar }: { topo: DadosTopo; f
     if (!sim) return;
     if (reabrir.tipo === "reativar") await chamar(`/api/orcamentos/${topo.id}`, { method: "PATCH", body: JSON.stringify({ ativo: true }) }, "Orçamento reaberto.");
     else await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "RASCUNHO" }) }, "Orçamento reaberto.");
+  }
+
+  async function aoRecusar() {
+    const sim = await confirmar({
+      titulo: "Registrar recusa?", confirmarTexto: "Registrar recusa",
+      mensagem: "Para quando o cliente recusou por fora do link. O orçamento passa para Recusado.",
+    });
+    if (sim) await chamar(`/api/orcamentos/${topo.id}`, { method: "PUT", body: JSON.stringify({ status: "REPROVADO" }) }, "Recusa registrada.");
   }
 
   async function aoCancelar() {
@@ -226,9 +239,15 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar }: { topo: DadosTopo; f
           gatilho={<><span aria-hidden>···</span> Mais ações</>}>
           {(f) => (
             <>
-              <ItemMenu id="editar" icone={Pencil} href={topo.podeEditar ? `/orcamentos/${topo.id}/editar` : undefined} desabilitado={!topo.podeEditar} motivo={motivoEditar} onClick={f}>Editar</ItemMenu>
               <ItemMenu id="pdf" icone={Printer} href={pdf} novaAba onClick={f}>Gerar PDF ou imprimir</ItemMenu>
               <ItemMenu id="link-cliente" icone={ExternalLink} href={`/orcamento/${topo.tokenPublico}`} novaAba onClick={f}>Abrir o link do cliente</ItemMenu>
+              {(resposta.aprovou || resposta.recusou) && <SeparadorMenu />}
+              {resposta.aprovou && (
+                <ItemMenu id="cliente-aprovou" icone={CheckCircle2} dados={{ "data-marcar-aprovado": "" }} onClick={() => { f(); setAprovando(true); }}>Cliente aprovou</ItemMenu>
+              )}
+              {resposta.recusou && (
+                <ItemMenu id="cliente-recusou" icone={XCircle} dados={{ "data-marcar-recusado": "" }} onClick={() => { f(); aoRecusar(); }}>Cliente recusou</ItemMenu>
+              )}
               <SeparadorMenu />
               <ItemMenu id="cancelar" icone={Ban} perigo desabilitado={!cancelavel}
                 motivo={cancelavel ? null : topo.etapa === "CANCELADO" ? "Já está cancelado." : topo.etapa === "CONVERTIDO" ? "Convertido em contrato." : "Sem permissão para cancelar."}
@@ -236,7 +255,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar }: { topo: DadosTopo; f
             </>
           )}
         </MenuAcoes>
-        <button type="button" onClick={abrirCompartilhar} className={BOTAO} data-compartilhar>
+        <button type="button" onClick={abrirCompartilhar} disabled={!!semCompartilhar} title={semCompartilhar ?? undefined} className={BOTAO} data-compartilhar>
           <Share2 className="w-4 h-4" aria-hidden /> Compartilhar
         </button>
         <button type="button" onClick={fechar} className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-surface-border bg-white hover:bg-surface-alt"
@@ -244,6 +263,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar }: { topo: DadosTopo; f
           <X className="w-4 h-4" aria-hidden />
         </button>
       </div>
+      {resposta.aprovou && <JanelaClienteAprovou orcamentoId={topo.id} aberto={aprovando} onFechar={() => setAprovando(false)} />}
     </header>
   );
 }
