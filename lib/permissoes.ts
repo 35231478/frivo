@@ -81,7 +81,8 @@ export const SECOES: SecaoDef[] = [
       // curto (lib/relatorio-envio). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga em
       // Configurações › Perfis de acesso; o administrador tem sempre. A MESMA permissão vale no app do técnico (leva
       // campo, item 21): sem ela, o "Enviar relatório pelo WhatsApp" some e fica só "Baixar PDF do relatório".
-      // conferirMateriais (A17): a fila Operacional › Conferir materiais (aprovar em lote; corrigir pede também "editar").
+      // conferirMateriais (A17): aprovar a conferência dos materiais dentro da OS (OP M2, 18/12: a fila do menu saiu;
+      // corrigir pede também "editar").
       // Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga; o administrador tem sempre; o perfil
       // Supervisor novo nasce com ela.
       // concluirSemFotos (item 16, 2ª rodada do app): no Concluir do app, "Concluir mesmo assim" com equipamento abaixo

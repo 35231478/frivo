@@ -4,7 +4,8 @@
  */
 import { prisma } from "@/lib/prisma";
 
-/** A17: a fila Operacional › Conferir materiais (Configurações › Preferências › "Conferir materiais das OS concluídas") */
+/** A17: o endereço da antiga fila Conferir materiais (hoje redireciona para a lista "OS a conferir", OP M2);
+ * desligada em Configurações › Preferências › "Conferir materiais das OS concluídas" */
 export const ROTA_CONFERIR_MATERIAIS = "/ordens/conferir-materiais";
 
 /** A34: o painel Operacional › Ocorrências (Configurações › Ocorrências › "Ligadas") */

@@ -12,7 +12,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<str
 
 /**
  * O Next intercepta TODO endereço /ordens/<algo> navegado de dentro de /ordens, inclusive as páginas fixas
- * (Nova OS, Etapas com prazo, Cumprimento, Conferir materiais). Para elas, a página certa aparece no lugar da lista
+ * (Nova OS, Etapas com prazo, Cumprimento; Conferir materiais só redireciona, OP M2). Para elas, a página certa aparece no lugar da lista
  * (que fica escondida por baixo), como se não houvesse painel; recarregar abre a mesma página.
  */
 const FIXAS: Record<PaginaFixaOrdens, { titulo: Metadata["title"]; pagina: (p: Props) => React.ReactNode }> = {

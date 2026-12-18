@@ -18,7 +18,7 @@ import { Stamp,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
-  CalendarClock, PackageOpen, PackageCheck, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
+  CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck,
   Target,
   BarChart3,
@@ -158,12 +158,12 @@ const OPERACIONAL: Secao[] = [
         ],
       },
       {
-        // Relatórios da operação (16/12): o SLA e a conferência do material do campo
+        // Relatórios da operação (16/12): o SLA
         tipo: "grupo", label: "Relatórios", icone: BarChart3, itens: [
           // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
           { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
-          // A17: a conferência do material do campo das OS concluídas; some com a configuração desligada (rotaDesligada)
-          { href: "/ordens/conferir-materiais", icone: PackageCheck, label: "Conferir materiais", modulo: "ordens", acao: "conferirMateriais" },
+          // OP M2 (18/12, Edione): Conferir materiais saiu daqui; a conferência é feita dentro da OS, e o endereço antigo
+          // abre a lista de OS filtrada "OS a conferir"
         ],
       },
     ],
