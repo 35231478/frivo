@@ -9,6 +9,7 @@ import { LayoutDashboard, Headset, Snowflake, FileText, Wallet, CalendarDays, Lo
 import { estadoMenu, lerPreferenciaMenu, preferenciaDoClique, LARGURA_MENU_AUTOMATICO, type PreferenciaMenu } from "@/lib/layout/menu-lateral";
 import { acento } from "@/lib/ui/tokens";
 import { CAMADA } from "@/lib/ui/camadas";
+import { ROTA_PERFIL_PORTAL, TITULO_PERFIL } from "@/lib/portal/perfil";
 
 interface Branding { empresaNome: string; logo: string | null; cor: string }
 interface Props {
@@ -54,6 +55,7 @@ const NA_BARRA = 5;
  */
 export const CHAVE_MENU_PORTAL = "frivo:portal-menu-lateral";
 
+const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] || nome;
 const iniciais = (nome: string) => nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?";
 
 /**
@@ -112,10 +114,14 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
             </div>
           </div>
           <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden md:flex items-center gap-2" title={contatoNome}>
-              <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-acento-claro text-acento text-xs font-semibold" aria-hidden>{iniciais(contatoNome)}</span>
-              <span className="text-sm text-ink max-w-[160px] truncate">{contatoNome}</span>
-            </div>
+            {/* PC2-15: quem está logado, também no celular (o primeiro nome), leva à Minha conta */}
+            <Link href={ROTA_PERFIL_PORTAL} title={`${contatoNome} · ${TITULO_PERFIL}`} aria-current={ativo(ROTA_PERFIL_PORTAL) ? "page" : undefined} data-portal-perfil-link
+              className={cn("flex items-center gap-2 rounded-lg px-1.5 py-1 -mx-1.5 transition-colors hover:bg-surface-page", ativo(ROTA_PERFIL_PORTAL) && "bg-acento-claro")}>
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-acento-claro text-acento text-xs font-semibold shrink-0" aria-hidden>{iniciais(contatoNome)}</span>
+              <span className="text-sm text-ink max-w-[88px] md:max-w-[160px] truncate" data-portal-contato>
+                <span className="md:hidden">{primeiroNome(contatoNome)}</span><span className="hidden md:inline">{contatoNome}</span>
+              </span>
+            </Link>
             <form action={portalLogout}>
               <button type="submit" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink border border-surface-border bg-white hover:bg-surface-page h-9 px-3 rounded-lg transition-colors" data-portal-sair>
                 <LogOut className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Sair</span>
