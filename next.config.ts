@@ -1,5 +1,81 @@
 import type { NextConfig } from "next";
+import type { RuntimeCaching } from "workbox-build";
 import withPWAInit from "@ducanh2912/next-pwa";
+
+/**
+ * O que o service worker guarda no aparelho (exportado para os testes). A primeira regra que casa vence.
+ * Os urlPattern viram texto dentro do sw.js gerado: cada função só pode usar o que está nela mesma (nada de
+ * constante de fora).
+ */
+export const cacheDoServiceWorker: RuntimeCaching[] = [
+  {
+    // QA-61: a exportação de dados nunca passa por cache — o .zip é a cópia dos dados da empresa (não fica no
+    // navegador) e a lista "Últimas exportações" precisa vir do servidor, não de uma resposta guardada
+    urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/configuracoes/exportar-dados"),
+    handler: "NetworkOnly",
+  },
+  {
+    // SEG-05 (varredura de segurança 18/12): o portal do cliente e os links públicos com token (orçamento,
+    // relatório, medição, boleto, QR...) nunca ficam guardados no aparelho. Eles abrem em celular e computador
+    // de terceiros (cliente, portaria, recepção): a cópia guardada mostraria CPF/CNPJ, valores e o próprio token
+    // a quem usar o aparelho depois, sem login nenhum. Não precisam de modo offline.
+    urlPattern: ({ url }: { url: URL }) =>
+      /^\/(portal(\/|$)|api\/(portal|portal-auth|publico|qr)(\/|$)|(orcamento|relatorio|r|medicao|obra|boleto|pedido-compra|art|admissao|documentacao|qr)\/|definir-senha(\/|$))/.test(url.pathname),
+    handler: "NetworkOnly",
+  },
+  {
+    // App do técnico: UMA página (Meu dia/Agenda/Perfil/OS são vistas dela, escolhidas pela query).
+    // ignoreSearch: sem sinal, qualquer /tecnico?… abre a cópia guardada; os dados vêm do aparelho.
+    urlPattern: ({ request, url }: { request: Request; url: URL }) => request.mode === "navigate" && url.pathname === "/tecnico",
+    handler: "NetworkFirst",
+    options: {
+      cacheName: "frivo-tecnico",
+      networkTimeoutSeconds: 4,
+      matchOptions: { ignoreSearch: true },
+      expiration: { maxEntries: 4, maxAgeSeconds: 30 * 24 * 60 * 60 },
+    },
+  },
+  {
+    // Navegações (páginas) — tenta a rede primeiro, cai no cache se offline
+    urlPattern: ({ request }: { request: Request }) => request.mode === "navigate",
+    handler: "NetworkFirst",
+    options: {
+      cacheName: "frivo-paginas",
+      networkTimeoutSeconds: 3,
+      expiration: { maxEntries: 60, maxAgeSeconds: 7 * 24 * 60 * 60 },
+    },
+  },
+  {
+    // APIs internas — rede primeiro com timeout curto. As do app do técnico ficam de fora: ele guarda
+    // os próprios dados no aparelho (IndexedDB) e precisa saber quando a resposta é de verdade da rede
+    urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/tecnico/"),
+    handler: "NetworkFirst",
+    options: {
+      cacheName: "frivo-api",
+      networkTimeoutSeconds: 3,
+      expiration: { maxEntries: 100, maxAgeSeconds: 24 * 60 * 60 },
+    },
+  },
+  {
+    // Imagens e ícones
+    urlPattern: ({ request }: { request: Request }) => request.destination === "image",
+    handler: "StaleWhileRevalidate",
+    options: {
+      cacheName: "frivo-imagens",
+      expiration: { maxEntries: 120, maxAgeSeconds: 30 * 24 * 60 * 60 },
+    },
+  },
+  {
+    // Assets estáticos (JS/CSS/fontes)
+    urlPattern: ({ request }: { request: Request }) =>
+      ["style", "script", "worker", "font"].includes(request.destination),
+    handler: "StaleWhileRevalidate",
+    options: {
+      cacheName: "frivo-assets",
+      expiration: { maxEntries: 100, maxAgeSeconds: 30 * 24 * 60 * 60 },
+    },
+  },
+];
 
 const withPWA = withPWAInit({
   dest: "public",
@@ -14,66 +90,7 @@ const withPWA = withPWAInit({
     document: "/offline",
   },
   workboxOptions: {
-    runtimeCaching: [
-      {
-        // QA-61: a exportação de dados nunca passa por cache — o .zip é a cópia dos dados da empresa (não fica no
-        // navegador) e a lista "Últimas exportações" precisa vir do servidor, não de uma resposta guardada
-        urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/configuracoes/exportar-dados"),
-        handler: "NetworkOnly",
-      },
-      {
-        // App do técnico: UMA página (Meu dia/Agenda/Perfil/OS são vistas dela, escolhidas pela query).
-        // ignoreSearch: sem sinal, qualquer /tecnico?… abre a cópia guardada; os dados vêm do aparelho.
-        urlPattern: ({ request, url }: { request: Request; url: URL }) => request.mode === "navigate" && url.pathname === "/tecnico",
-        handler: "NetworkFirst",
-        options: {
-          cacheName: "frivo-tecnico",
-          networkTimeoutSeconds: 4,
-          matchOptions: { ignoreSearch: true },
-          expiration: { maxEntries: 4, maxAgeSeconds: 30 * 24 * 60 * 60 },
-        },
-      },
-      {
-        // Navegações (páginas) — tenta a rede primeiro, cai no cache se offline
-        urlPattern: ({ request }: { request: Request }) => request.mode === "navigate",
-        handler: "NetworkFirst",
-        options: {
-          cacheName: "frivo-paginas",
-          networkTimeoutSeconds: 3,
-          expiration: { maxEntries: 60, maxAgeSeconds: 7 * 24 * 60 * 60 },
-        },
-      },
-      {
-        // APIs internas — rede primeiro com timeout curto. As do app do técnico ficam de fora: ele guarda
-        // os próprios dados no aparelho (IndexedDB) e precisa saber quando a resposta é de verdade da rede
-        urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/tecnico/"),
-        handler: "NetworkFirst",
-        options: {
-          cacheName: "frivo-api",
-          networkTimeoutSeconds: 3,
-          expiration: { maxEntries: 100, maxAgeSeconds: 24 * 60 * 60 },
-        },
-      },
-      {
-        // Imagens e ícones
-        urlPattern: ({ request }: { request: Request }) => request.destination === "image",
-        handler: "StaleWhileRevalidate",
-        options: {
-          cacheName: "frivo-imagens",
-          expiration: { maxEntries: 120, maxAgeSeconds: 30 * 24 * 60 * 60 },
-        },
-      },
-      {
-        // Assets estáticos (JS/CSS/fontes)
-        urlPattern: ({ request }: { request: Request }) =>
-          ["style", "script", "worker", "font"].includes(request.destination),
-        handler: "StaleWhileRevalidate",
-        options: {
-          cacheName: "frivo-assets",
-          expiration: { maxEntries: 100, maxAgeSeconds: 30 * 24 * 60 * 60 },
-        },
-      },
-    ],
+    runtimeCaching: cacheDoServiceWorker,
   },
 });
 
