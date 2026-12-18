@@ -4,7 +4,7 @@
  * Nenhuma tela saiu: o que deixou o menu virou cartão em Configurações. Cada item abre uma página que existe.
  */
 import { describe, expect, it, vi } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
@@ -34,7 +34,8 @@ describe("menu lateral de 16/12: Operacional", () => {
       ["Comercial", ["Orçamentos", "Contratos", "Reajustes", "Leads do site", "Licitações"]],
       ["Equipes", ["Colaboradores", "Admissões", "Documentação da equipe", "Desempenho"]],
       ["Frota", ["Veículos"]],
-      ["Relatórios", ["Cumprimento de prazos", "Conferir materiais"]],
+      // OP M2 (18/12): Conferir materiais saiu; a conferência é feita dentro da OS
+      ["Relatórios", ["Cumprimento de prazos"]],
     ]);
   });
 
@@ -66,6 +67,15 @@ describe("menu lateral de 16/12: Operacional", () => {
       "/colaboradores", "/perfis-acesso", "/admissoes", "/documentacao-equipe", "/desempenho", "/veiculos", "/configuracoes/checklists-veiculo",
     ];
     const noMenu = new Set(VISTAS.operacional.flatMap((s) => s.entries.flatMap((e) => itensDe(e).flatMap((i) => [i.href, ...(i.abas ?? []).map((a) => a.href)]))));
-    for (const h of ANTES) expect(noMenu.has(h) || ROTAS_PAGINA_CONFIG.includes(h), h).toBe(true);
+    // OP M2 (18/12): o endereço da antiga fila redireciona para a lista de OS filtrada "OS a conferir"
+    const REDIRECIONAM: Record<string, string> = { "/ordens/conferir-materiais": "URL_MATERIAIS_A_CONFERIR" };
+    for (const h of ANTES) {
+      if (REDIRECIONAM[h]) {
+        const fonte = readFileSync(join(process.cwd(), "app/(dashboard)", h, "page.tsx"), "utf8");
+        expect(fonte, h).toContain(`redirect(${REDIRECIONAM[h]})`);
+        continue;
+      }
+      expect(noMenu.has(h) || ROTAS_PAGINA_CONFIG.includes(h), h).toBe(true);
+    }
   });
 });

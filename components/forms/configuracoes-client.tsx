@@ -409,7 +409,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         {/* A17: a conferência do material do campo e o estoque do veículo */}
         <ToggleGroup title="Materiais do campo e estoque do veículo">
           <div data-cfg-conferir-materiais>
-            <ToggleSwitch label="Conferir materiais das OS concluídas" dica="Ligado: a OS concluída passa pela conferência de quem tem a permissão Conferir materiais antes de ser faturada (a etapa Conferida na trilha da OS e a fila Operacional › Conferir materiais, com os destaques, para aprovar ou corrigir). Desligado: a OS concluída vai direto para faturar e a fila some do menu."
+            <ToggleSwitch label="Conferir materiais das OS concluídas" dica="Ligado: a OS concluída passa pela conferência de quem tem a permissão Conferir materiais antes de ser faturada (a etapa Conferida na trilha da OS, com os destaques no painel Conferir de cada OS, e o filtro rápido OS a conferir na lista de OS). Desligado: a OS concluída vai direto para faturar."
               checked={cfg.conferirMateriais} onChange={() => toggleCfg("conferirMateriais")} />
           </div>
           {/* Ficha da OS, parte 5 (lib/os/conferencia): quais OS passam pela conferência e se o Faturar espera */}
