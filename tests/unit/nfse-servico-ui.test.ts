@@ -115,10 +115,11 @@ async function salvar() {
 }
 
 describe("Layout da seção fiscal", () => {
-  it("quatro blocos na ordem, cada campo no seu bloco, duas colunas onde cabe", async () => {
+  it("cinco blocos na ordem, cada campo no seu bloco, duas colunas onde cabe", async () => {
     await abrir(GESTOR_FISCAL);
     const secao = document.querySelector("[data-secao-fiscal]")!;
-    expect([...secao.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Classificação do serviço", "Tributação", "Retenções na fonte", "Discriminação"]);
+    // Reforma tributária (IBS/CBS) entra antes da Discriminação (tests/unit/ibscbs-servico-ui.test.ts)
+    expect([...secao.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Classificação do serviço", "Tributação", "Retenções na fonte", "Reforma tributária (IBS/CBS)", "Discriminação"]);
     expect(rotulosEm(bloco("Classificação do serviço"))).toEqual(["Código do serviço (LC 116)", "Código municipal", "CNAE", "Usar o CNAE principal da empresa"]);
     expect(rotulosEm(bloco("Tributação"))).toEqual(["Tributação do ISS", "Alíquota de ISS (%)", "ISS devido no local da prestação"]);
     // Retenções: ISS retido + "Reter" federal com a alíquota ao lado (Simples Nacional: desmarcados)

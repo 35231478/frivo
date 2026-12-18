@@ -2641,6 +2641,11 @@ model Servico {
   retCsll             Boolean  @default(false) @map("ret_csll")
   retInss             Boolean  @default(false) @map("ret_inss")
   observacaoFiscal    String?  @map("observacao_fiscal")
+  /// Reforma tributária (NT 009 da NFS-e Nacional): classificação tributária do IBS/CBS deste serviço
+  /// (cClassTrib da tabela oficial; o CST são os 3 primeiros dígitos). Vazio = o padrão da empresa
+  ibscbsClassTrib     String?  @map("ibscbs_class_trib") @db.VarChar(6)
+  /// Indicador da operação (cIndOp, Anexo VII da NFS-e Nacional). Vazio = o padrão da empresa
+  ibscbsIndOp         String?  @map("ibscbs_ind_op") @db.VarChar(6)
 
   ativo    Boolean  @default(true)
   criadoEm DateTime @default(now()) @map("criado_em")
@@ -7587,6 +7592,10 @@ model EmpresaFiscal {
   emitenteCnpj           String?   @map("emitente_cnpj") @db.VarChar(14)
   emitenteAmbiente       String?   @map("emitente_ambiente")
   emitenteSincronizadoEm DateTime? @map("emitente_sincronizado_em")
+  /// Reforma tributária: a classificação do IBS/CBS padrão da empresa (cClassTrib e cIndOp), usada por todo
+  /// serviço que não tiver a sua. null = ainda não definida
+  ibscbsClassTribPadrao  String?   @map("ibscbs_class_trib_padrao") @db.VarChar(6)
+  ibscbsIndOpPadrao      String?   @map("ibscbs_ind_op_padrao") @db.VarChar(6)
   /// NAO_CONFIGURADO | PENDENTE | ATIVO | ERRO
   status                 String    @default("NAO_CONFIGURADO")
   ultimoErro             String?   @map("ultimo_erro")
