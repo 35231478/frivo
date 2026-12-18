@@ -2,8 +2,8 @@
  * UX-6 "QR completo" — PostgreSQL real (schema descartável), rota pública do chamado do QR:
  *  - C2: o chamado anônimo aceita FOTOS (validadas pelo conteúdo, como no portal) e elas
  *    ficam anexadas na OS; arquivo que não é imagem é recusado SEM criar OS;
- *  - Y17: `contatoOrigemId` quando identificável — e-mail de contato ATIVO do MESMO cliente
- *    identifica a origem; e-mail desconhecido ou de OUTRO cliente não; logado continua valendo;
+ *  - Y17 (revisto no SEG-13): `contatoOrigemId` só pelo login do portal; sem login, nenhum e-mail digitado
+ *    liga o chamado a um contato; logado continua valendo;
  *  - limite de 6 fotos respeitado.
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/ux6-qr
@@ -91,10 +91,10 @@ describe.skipIf(!URL_PG)("UX-6 — chamado do QR com foto e origem identificada 
     expect(await prisma.ordemServico.count()).toBe(antes);
   });
 
-  it("Y17: e-mail de contato ATIVO do MESMO cliente identifica a origem; de outro cliente ou inativo, não", async () => {
+  it("Y17 (revisto no SEG-13): sem login, nenhum e-mail digitado liga o chamado a um contato, nem o de um contato ativo do cliente", async () => {
     const conhecido = await chamar({ ...base, email: "MARIA@hospital.com" }, "10.1.1.2");
     expect(conhecido.status).toBe(201);
-    expect((await prisma.ordemServico.findFirst({ where: { chamadoNumero: conhecido.json.chamadoNumero } })).contatoOrigemId).toBe("ct1");
+    expect((await prisma.ordemServico.findFirst({ where: { chamadoNumero: conhecido.json.chamadoNumero } })).contatoOrigemId).toBeNull();
 
     const deOutro = await chamar({ ...base, email: "outro@cliente.com" }, "10.1.1.3");
     expect((await prisma.ordemServico.findFirst({ where: { chamadoNumero: deOutro.json.chamadoNumero } })).contatoOrigemId).toBeNull();

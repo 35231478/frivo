@@ -73,16 +73,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     && sessao.user.empresaId === empresaId
     && sessao.user.clienteId === equip.unidade!.clienteId
     && contatoVeLocal(sessao.user, equip.unidadeId);
-  let contatoId = logado ? sessao!.user.id : null;
-  // Y17: anônimo que informa o e-mail de um contato DO MESMO CLIENTE fica identificado para a
-  // triagem (só origem/registro — não dá acesso a nada; quem decide o atendimento é a equipe).
-  if (!contatoId && d.email) {
-    const conhecido = await prisma.contatoCliente.findFirst({
-      where: { empresaId, clienteId: equip.unidade!.clienteId!, ativo: true, email: { equals: d.email, mode: "insensitive" } },
-      select: { id: true },
-    });
-    contatoId = conhecido?.id ?? null;
-  }
+  // SEG-13: só o login do portal liga o chamado a um contato. Sem login, o e-mail digitado não prova quem é:
+  // o chamado fica com o nome e o contato digitados (solicitanteNome/solicitanteContato), sem entrar no portal
+  // do contato nem mandar os avisos da execução para ele
+  const contatoId = logado ? sessao!.user.id : null;
 
   // Gating por tipo, conforme configurações
   if (d.tipo === "ORCAMENTO") {
