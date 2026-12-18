@@ -2,14 +2,13 @@
 /**
  * VARREDURA OPERACIONAL, grupo 5: a Agenda (rota /calendario).
  *
- *  - CAL-02: a página não manda todos os clientes ao navegador; os filtros usam os das OS do período e a Nova OS
- *    lê a lista inteira só ao abrir. As leituras da página saem numa rodada só.
+ *  - CAL-02: a página não manda todos os clientes ao navegador; os filtros usam os das OS do período. As leituras da página saem numa rodada só.
  *  - CAL-03: Nova OS e Aceitar usam os tipos de OS que a página já leu (sem /api/tipos-os).
  *  - CAL-04: o número da OS sem "OS #" na frente.
- *  - CAL-05: os modais do dia e da Nova OS são o Modal comum (role="dialog", Esc, campos com rótulo).
- *  - CAL-06: fechar a Nova OS com algo preenchido pergunta antes.
- *  - CAL-07: as prioridades da Nova OS são as da lista comum.
- *  - CAL-08: um texto só para abrir a Nova OS ("Nova OS neste dia") e "Salvar" para gravar.
+ *  - CAL-05: o modal do dia é o Modal comum (role="dialog", Esc).
+ *  - CAL-08: um texto só para abrir a Nova OS ("Nova OS neste dia").
+ *  - OP M12 (18/12, Edione): uma tela só de Nova OS. O "+ no dia" abre a Nova OS completa (/ordens/nova) com o dia
+ *    e a hora padrão da agenda em "Agendar para"; o modal curto da Agenda saiu (CAL-06 e CAL-07 iam com ele).
  *  - CAL-10: o selo "responsável" é neutro (o amarelo é de atenção).
  *  - CAL-12 e CAL-13: textos curtos na gaveta da OS e no cartão do WhatsApp.
  */
@@ -19,7 +18,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { permissoesTotais } from "@/lib/permissoes";
-import { LABELS_PRIORIDADE } from "@/lib/utils";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.setConfig({ testTimeout: 30_000 });
@@ -43,12 +41,6 @@ const $$ = (sel: string, dentro: ParentNode = document) => [...dentro.querySelec
 const clicar = async (el: Element | null | undefined) => { expect(el, "elemento a clicar").toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const botao = (t: string | RegExp, dentro: ParentNode = document) =>
   [...dentro.querySelectorAll("button")].filter((b) => (typeof t === "string" ? txt(b) === t : t.test(txt(b)))).at(-1) ?? null;
-async function digitar(el: Element | null | undefined, v: string) {
-  expect(el, "campo a preencher").toBeTruthy();
-  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-  await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
-  await esperar();
-}
 const esc = async () => { await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); }); await esperar(); };
 
 async function montar(el: ReactElement) {
@@ -117,18 +109,9 @@ describe("CAL-02 e CAL-03: o que a página lê e manda", () => {
     expect(fonte("components/calendario/calendario-grid.tsx")).not.toContain("/api/tipos-os");
     expect(fonte("components/calendario/aceitar-na-gaveta.tsx")).not.toContain("/api/tipos-os");
   });
-
-  it("a Nova OS lê a lista inteira de clientes ao abrir (inclui quem não tem OS no período)", async () => {
-    await abrirAgenda();
-    await clicar($('[data-dia="2026-11-17"]'));
-    expect(chamadas.filter((c) => c.url === "/api/clientes")).toHaveLength(1);
-    expect(chamadas.some((c) => c.url.startsWith("/api/tipos-os"))).toBe(false);
-    await clicar(botao(/Pesquisar cliente/));
-    expect(botao("Clínica Nove"), "cliente sem OS no período").toBeTruthy();
-  });
 });
 
-describe("CAL-04, 05, 07, 08 e 10: modais e textos", () => {
+describe("CAL-04, 05, 08, 10 e OP M12: modais e textos", () => {
   it("o modal do dia é o Modal comum: role=dialog, título do dia, Esc fecha, e o botão diz \"Nova OS neste dia\"", async () => {
     // Tela baixa: a grade fica na altura padrão (3 cartões por dia) e o 4º vai para o "+N mais".
     // Numa tela alta a grade cresce e mostra mais cartões (calendario-filtros-sem-recarga).
@@ -158,16 +141,32 @@ describe("CAL-04, 05, 07, 08 e 10: modais e textos", () => {
     expect(g).not.toMatch(/Criar OS neste dia|"Criar OS"|Criar e abrir/);
   });
 
-  it("Nova OS: Modal comum, campos com rótulo, prioridades da lista comum, \"Salvar\" e \"Salvar e abrir\"", async () => {
+  it("OP M12: o + do dia abre a Nova OS completa com o dia e a hora padrão em \"Agendar para\"", async () => {
     await abrirAgenda();
     await clicar($('[data-dia="2026-11-17"]'));
-    const dialogo = $('[role="dialog"]')!;
-    expect(txt($("h3", dialogo))).toBe("Nova OS");
-    expect(txt($("[data-dia-nova-os]"))).toBe("Terça-feira, 17 de Novembro de 2026");
-    expect($$("label", dialogo).map((l) => txt(l).replace(/\s*\*$/, ""))).toEqual(expect.arrayContaining(["Cliente", "Tipo de OS", "Quem executa", "Hora de agendamento", "Prioridade", "Descrição rápida"]));
-    const prioridade = $<HTMLSelectElement>("select", dialogo)!;
-    expect([...prioridade.options].map((o) => o.text)).toEqual(Object.values(LABELS_PRIORIDADE));
-    expect(["Cancelar", "Salvar e abrir", "Salvar"].every((t) => botao(t, dialogo))).toBe(true);
+    expect($('[role="dialog"]'), "sem modal curto na Agenda").toBeNull();
+    expect(nav.push).toHaveBeenCalledTimes(1);
+    const url = new URL(String(nav.push.mock.calls[0][0]), "http://x");
+    expect(url.pathname).toBe("/ordens/nova");
+    const { paraLocalBR } = await import("@/lib/fuso");
+    const { HORA_PADRAO_AGENDA_FABRICA } = await import("@/lib/calendario/hora-padrao");
+    expect(paraLocalBR(url.searchParams.get("agendarPara"))).toBe(`2026-11-17T${HORA_PADRAO_AGENDA_FABRICA}`);
+    const g = fonte("components/calendario/calendario-grid.tsx");
+    expect(g).not.toMatch(/function CriarOsModal|data-nova-os-dia/);
+  });
+
+  it("OP M12: o botão \"Nova OS neste dia\" do modal do dia também leva à Nova OS completa", async () => {
+    const alturaAntes = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { value: 0, configurable: true, writable: true });
+    try {
+      await abrirAgenda({ "2026-11-17": [CARD(1), CARD(2), CARD(3), CARD(4)] }, CELULAS_MES);
+      await clicar($("[data-ver-mais-dia]"));
+      await clicar($('[role="dialog"] [data-criar-no-dia]'));
+      expect($('[role="dialog"]')).toBeNull();
+      expect(String(nav.push.mock.calls.at(-1)?.[0])).toMatch(/^\/ordens\/nova\?agendarPara=2026-11-1[78]T/);
+    } finally {
+      Object.defineProperty(window, "innerHeight", { value: alturaAntes, configurable: true, writable: true });
+    }
   });
 
   it("o número da OS no balão, sem \"OS #\"; o selo \"responsável\" neutro", () => {
@@ -176,29 +175,6 @@ describe("CAL-04, 05, 07, 08 e 10: modais e textos", () => {
     expect(g).toMatch(/data-numero-tooltip>\{rotuloDaOs\(card\.numero\)\}/);
     expect(g).toMatch(/text-ink-muted bg-surface-alt px-1\.5 rounded" data-selo-responsavel>responsável/);
     expect(g).not.toMatch(/atencao[^"]*">responsável/);
-  });
-});
-
-describe("CAL-06: fechar a Nova OS com algo preenchido pergunta", () => {
-  it("vazia, Esc fecha direto", async () => {
-    await abrirAgenda();
-    await clicar($('[data-dia="2026-11-17"]'));
-    await esc();
-    expect($("[data-nova-os-dia]")).toBeNull();
-  });
-
-  it("com descrição: Esc e Cancelar perguntam; \"Continuar editando\" mantém; \"Sair sem salvar\" fecha", async () => {
-    await abrirAgenda();
-    await clicar($('[data-dia="2026-11-17"]'));
-    await digitar($("textarea"), "Limpeza dos filtros");
-    await esc();
-    expect(txt(document.body)).toContain("Sair sem salvar?");
-    await clicar($("[data-confirmar-nao]"));
-    expect($("[data-nova-os-dia]")).toBeTruthy();
-    expect($<HTMLTextAreaElement>("textarea")!.value).toBe("Limpeza dos filtros");
-    await clicar(botao("Cancelar", $('[role="dialog"] [data-nova-os-dia]')!));
-    await clicar($("[data-confirmar-sim]"));
-    expect($("[data-nova-os-dia]")).toBeNull();
   });
 });
 

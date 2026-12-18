@@ -3,7 +3,7 @@
  * PADRONIZAÇÃO — LEVA 5: a Operação montada de verdade (DOM real, API simulada).
  *
  * PRIORIDADE Nº 1 — o que grava só aparece para quem pode:
- *  - calendário: "Nova OS neste dia" só com Ordens › criar; arrastar para reagendar só com Ordens ›
+ *  - calendário: "Nova OS neste dia" (abre a Nova OS completa, OP M12) só com Ordens › criar; arrastar para reagendar só com Ordens ›
  *    editar (e o cadeado do cartão continua significando só "OS concluída");
  *  - "Gerar OS recorrentes do mês" SAIU do calendário: as OS dos contratos nascem sozinhas na rotina
  *    diária (tests/unit/os-recorrentes-horizonte-pg.test.ts); os testes do botão saíram com ele;
@@ -358,13 +358,16 @@ describe("Leva 5 — calendário: permissão nos botões que gravam", () => {
     await abrirCalendario(O(["visualizar", "criar"]));
     expect($$("[data-criar-no-dia]").length).toBeGreaterThan(0);
     await clicar($('[data-dia="2026-11-17"]'));
-    expect(txt($('[role="dialog"]')) || txt(document.body)).toContain("Nova OS");
+    // OP M12: o dia abre a Nova OS completa (uma tela só de Nova OS)
+    expect(String(nav.push.mock.calls.at(-1)?.[0])).toMatch(/^\/ordens\/nova\?agendarPara=/);
 
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await abrirCalendario(O(["visualizar"]));
     expect($$("[data-criar-no-dia]")).toEqual([]);
+    nav.push.mockClear();
     await clicar($('[data-dia="2026-11-17"]'));
     expect(txt(document.body)).not.toContain("Nova OS");
+    expect(nav.push).not.toHaveBeenCalled();
     expect(gravacoes()).toEqual([]);
   });
 
@@ -381,37 +384,4 @@ describe("Leva 5 — calendário: permissão nos botões que gravam", () => {
     expect(agarraveis(), "com a permissão, o cartão é agarrável").toBeGreaterThan(0);
   });
 
-  it("o diálogo \"Nova OS\" usa os seletores do padrão (cadastrar na hora) e o toast da casa", async () => {
-    respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara", nomeFantasia: null }] };
-    respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }], veiculoId: null }] };
-    respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eq1", nome: "Equipe Azul", cor: "#1d4ed8", liderId: "t1", membroIds: ["t1"] }] };
-    respostas["POST /api/ordens"] = { status: 201, corpo: { id: "osNova", numero: "OS-900" } };
-    respostas["GET /api/ordens/sugestoes?clienteId=c1"] = { status: 200, corpo: { janelaMeses: 6, tipoOs: null, executor: null } };
-    await abrirCalendario();
-    await clicar($('[data-dia="2026-11-17"]'));
-    // o seletor de cliente é o do cadastro rápido (abre a lista; com permissão, oferece cadastrar)
-    await clicar(botao(/Pesquisar cliente/));
-    expect(botao("Novo cliente"), "o cadastro inline do cliente").toBeTruthy();
-    await clicar(botao("Hospital Santa Clara"));
-    await clicar($("[data-seletor-equipe] button"));
-    await clicar($('[data-opcao-equipe="eq1"]') ?? botao("Equipe Azul"));
-    await digitar($("textarea"), "Limpeza dos filtros");
-    await clicar(botao("Salvar"));
-    expect(await toasts()).toEqual([["OS-900 criada em 17/11/2026.", "sucesso"]]);
-    expect(chamadas.some((c) => c.url.startsWith("/api/tipos-os")), "os tipos vêm da página").toBe(false);
-  });
-
-  it("a sugestão também aparece no diálogo do calendário, e com histórico fino não aparece", async () => {
-    respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara", nomeFantasia: null }] };
-    respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }], veiculoId: null }] };
-    respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eq1", nome: "Equipe Azul", cor: "#1d4ed8", liderId: "t1", membroIds: ["t1"] }] };
-    respostas["GET /api/ordens/sugestoes?clienteId=c1"] = { status: 200, corpo: SUG_COMPLETA };
-    await abrirCalendario();
-    await clicar($('[data-dia="2026-11-17"]'));
-    await clicar(botao(/Pesquisar cliente/));
-    await clicar(botao("Hospital Santa Clara"));
-    expect(txt($("[data-sugestao='tipo']"))).toContain("Preventiva");
-    await clicar($("[data-usar-sugestao='tipo']"));
-    expect($("[data-sugestao='tipo']")).toBeNull();
-  });
 });

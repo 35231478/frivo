@@ -11,19 +11,9 @@ import {
 import { cn, iniciais, MESES_PT, LABELS_STATUS_OS, LABELS_PRIORIDADE } from "@/lib/utils";
 import { ESTILO_CARTAO, ESTILO_GRUPO, LARGURA_BARRA, grupoDoCard, type GrupoStatus } from "@/lib/calendario/cores";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
-import { InputHora } from "@/components/ui/input-hora";
-import { MSG_HORA_INVALIDA, horaValida } from "@/components/ui/input-data-hora";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
-import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
-import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
-import { CLIENTE, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
-import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { type OpcaoBusca } from "@/components/ui/busca-select";
-import { Repeat, MapPin, CalendarClock, Wrench, AlertTriangle, Plus, Check, Maximize2, Minimize2, GripHorizontal, Car, ListChecks , Building2 } from "lucide-react";
+import { Repeat, MapPin, CalendarClock, Wrench, AlertTriangle, Plus, Maximize2, Minimize2, GripHorizontal, Car, ListChecks , Building2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
-import { FormField } from "@/components/ui/form-field";
-import { Button } from "@/components/ui/button";
-import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
 import { deLocalBR } from "@/lib/fuso";
 import { GRUPO_A_DEFINIR_HORARIO, separarPorHorario } from "@/lib/calendario/hora-padrao";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
@@ -199,7 +189,13 @@ export function CalendarioGrid({
   const [eventos, setEventos] = useState(eventosPorDia);
   const [hover, setHover] = useState<{ card: CardOs; rect: DOMRect } | null>(null);
   const [modalDia, setModalDia] = useState<string | null>(null);
-  const [criarDia, setCriarDia] = useState<string | null>(null);
+  // OP M12 (18/12, Edione): uma tela só de Nova OS. O "+ no dia" abre a Nova OS completa (Local, Contrato, Prazo,
+  // Equipamentos), com o dia e a hora padrão da agenda já em "Agendar para", como a Linha do tempo e o Mapa
+  const horaPadraoNova = useHoraPadraoAgenda();
+  const abrirNovaOs = (dia: string) => {
+    const quando = deLocalBR(`${dia}T${horaPadraoNova}`) ?? deLocalBR(`${dia}T08:00`);
+    router.push(`/ordens/nova${quando ? `?${new URLSearchParams({ agendarPara: quando.toISOString() })}` : ""}`);
+  };
   // O cartão aberto na gaveta "Editar OS" (clique no cartão ou na lista do dia)
   const [gavetaCard, setGavetaCard] = useState<CardOs | null>(null);
   const [arrastando, setArrastando] = useState<{ card: CardOs; fromDay: string } | null>(null);
@@ -311,7 +307,7 @@ export function CalendarioGrid({
               onHover={(card, rect) => setHover({ card, rect })}
               onSairHover={() => setHover(null)}
               onVerMais={() => setModalDia(cel.dateKey)}
-              onCriar={podeCriar ? () => setCriarDia(cel.dateKey) : undefined}
+              onCriar={podeCriar ? () => abrirNovaOs(cel.dateKey) : undefined}
               podeArrastar={podeReagendar}
               maxCards={maxCards}
               alturaBase={alturaBase}
@@ -335,7 +331,7 @@ export function CalendarioGrid({
           dateKey={modalDia} eventos={eventos[modalDia] ?? []} dimmedIds={dimmedIds}
           onClose={() => setModalDia(null)}
           onNavegar={(c) => { setModalDia(null); setGavetaCard(c); }}
-          onCriar={podeCriar ? () => { const d = modalDia; setModalDia(null); setCriarDia(d); } : undefined}
+          onCriar={podeCriar ? () => { const d = modalDia; setModalDia(null); if (d) abrirNovaOs(d); } : undefined}
         />
       )}
 
@@ -348,15 +344,6 @@ export function CalendarioGrid({
         />
       )}
 
-      {/* Modal de criação rápida */}
-      {criarDia && (
-        <CriarOsModal
-          dateKey={criarDia}
-          opcoes={opcoes}
-          onClose={() => setCriarDia(null)}
-          onCriada={(numero) => { toast(`${rotuloDaOs(numero)} criada em ${dataCurta(criarDia)}.`); router.refresh(); }}
-        />
-      )}
 
     </div>
   );
@@ -796,168 +783,6 @@ function ModalDia({
             </button>
           </div>
         )}
-    </Modal>
-  );
-}
-
-/** CAL-07: as prioridades da lista comum, na ordem dela */
-const PRIORIDADES = Object.entries(LABELS_PRIORIDADE).map(([value, label]) => ({ value, label }));
-
-function CriarOsModal({
-  dateKey, opcoes, onClose, onCriada,
-}: { dateKey: string; opcoes: Opcoes; onClose: () => void; onCriada: (numero: string) => void }) {
-  const router = useRouter();
-  const [clienteId, setClienteId] = useState("");
-  const [tipoOsId, setTipoOsId] = useState("");
-  // Cadastro inline e editar no contexto, como na abertura da OS. CAL-03: os tipos (com o cadastro) já vêm da
-  // página. CAL-02: a página só traz os clientes das OS do período (os dos filtros); a lista inteira é lida aqui,
-  // ao abrir a Nova OS, e enquanto não chega valem os do período
-  const [clientes, setClientes] = useState<OpcaoBusca[]>(opcoes.clientes);
-  useEffect(() => {
-    let vivo = true;
-    fetch("/api/clientes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((l) => {
-      if (vivo && Array.isArray(l)) setClientes(l.map((c: { id: string; nome: string; nomeFantasia?: string | null }) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })));
-    }).catch(() => {});
-    return () => { vivo = false; };
-  }, []);
-  const [tipos, setTipos] = useState<TipoOsCadastro[]>(opcoes.tiposCadastro ?? []);
-  const tiposOpcoes = tipos.length ? tipos.filter((t) => t.ativo !== false).map((t) => ({ value: t.id, label: t.nome })) : opcoes.tiposOs;
-  // Quem executa (OBRIGATÓRIO): equipe ou colaboradores + veículo puxado automaticamente
-  const opcoesExecucao = useOpcoesExecucao();
-  const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
-  const [faltaExecutor, setFaltaExecutor] = useState(false);
-  // Agenda (anotação do Edione, 07/12): agendar exige horário. O campo começa com a hora padrão da empresa (que
-  // chega da configuração); depois que a pessoa mexe, vale o que ela pôs
-  const horaPadrao = useHoraPadraoAgenda();
-  const [hora, setHora] = useState(horaPadrao);
-  const mexeuNaHora = useRef(false);
-  useEffect(() => { if (!mexeuNaHora.current) setHora(horaPadrao); }, [horaPadrao]);
-  const [faltaHora, setFaltaHora] = useState(false);
-  const [prioridade, setPrioridade] = useState("NORMAL");
-  const [descricao, setDescricao] = useState("");
-  const [erro, setErro] = useState("");
-  const [salvando, setSalvando] = useState(false);
-  // Princípio 9: o histórico do cliente SUGERE o tipo e quem executa — a pessoa é que aplica
-  const sugestoes = useSugestoesAbertura(clienteId);
-  const execSugerido = sugestoes.executor ? aplicarExecutor(sugestoes.executor, opcoesExecucao, tipoOsId) : null;
-  // CAL-06: com algo escolhido ou escrito, fechar (Esc, clique fora, X, Cancelar) pergunta antes
-  const sujo = !!clienteId || !!tipoOsId || descricao.trim() !== "" || temExecutor(execucao) || prioridade !== "NORMAL" || mexeuNaHora.current;
-  const fechar = useFecharComPergunta(sujo && !salvando, onClose);
-
-  const inputCls = "w-full bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
-
-  async function criar(abrir: boolean) {
-    setErro("");
-    if (!clienteId) { setErro("Selecione o cliente."); return; }
-    if (descricao.trim().length < 5) { setErro("Descreva o serviço (mínimo 5 caracteres)."); return; }
-    if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
-    // A hora é obrigatória: vazia, começada ou que não existe não cria
-    if (!horaValida(hora)) { setFaltaHora(true); setErro(MSG_HORA_INVALIDA); return; }
-    setSalvando(true);
-    try {
-      // A hora escolhida é de Brasília (qualquer que seja o fuso do navegador)
-      const dataAgendada = deLocalBR(`${dateKey}T${hora}`)!.toISOString();
-      // OS + atividade agendada (com quem executa e o veículo) numa única chamada — tudo ou nada
-      const titulo = tiposOpcoes.find((t) => t.value === tipoOsId)?.label ?? "Atendimento agendado";
-      const resOs = await fetch("/api/ordens", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clienteId, descricao: descricao.trim(), prioridade, previsaoConclusao: dateKey, // previsão é o dia
-          execucao: { titulo, tipoOsId: tipoOsId || null, dataAgendada, ...corpoExecucao(execucao) },
-        }),
-      });
-      if (!resOs.ok) {
-        const err = await resOs.json().catch(() => ({}));
-        throw new Error(err.erro ?? "Erro ao criar OS.");
-      }
-      const os = await resOs.json();
-
-      if (abrir) { router.push(`/ordens/${os.id}`); return; }
-      onCriada(os.numero);
-      onClose();
-    } catch (e: any) {
-      setErro(e.message ?? "Erro ao criar OS.");
-      setSalvando(false);
-    }
-  }
-
-  return (
-    <Modal aberto onFechar={fechar} titulo="Nova OS">
-        <div className="space-y-3" data-nova-os-dia>
-          <p className="-mt-2 text-xs text-ink-muted" data-dia-nova-os>{diaPorExtenso(dateKey)}</p>
-          {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
-
-          <FormField label="Cliente" required valor={clienteId}>
-            <SelectCadastroRapido
-              value={clienteId} onChange={setClienteId} opcoes={clientes}
-              entidade={CLIENTE.entidade} placeholder="Pesquisar cliente…"
-              campos={CLIENTE.campos} campoBusca="nome" permissao={CLIENTE.permissao}
-              linkCadastroCompleto={CLIENTE.link} valoresIniciais={CLIENTE.valoresIniciais}
-              criar={async (v) => {
-                const c = await CLIENTE.criar(v);
-                const o = CLIENTE.opcao(c);
-                setClientes((l) => [...l, { value: o.value, label: o.label }]);
-                return o;
-              }}
-              edicao={CLIENTE.edicao()}
-            />
-          </FormField>
-
-          <div>
-            <FormField label="Tipo de OS" valor={tipoOsId}>
-            <SelectCadastroRapido
-              value={tipoOsId} onChange={setTipoOsId} opcoes={tiposOpcoes}
-              entidade={TIPO_OS.entidade} placeholder="Selecionar tipo…"
-              campos={TIPO_OS.campos} campoBusca="nome" permissao={TIPO_OS.permissao} linkCadastroCompleto={TIPO_OS.link}
-              criar={async (v) => {
-                const t = await TIPO_OS.criar(v);
-                setTipos((l) => [...l, { id: t.id, nome: t.nome, ativo: true }]);
-                return { value: t.id, label: t.nome };
-              }}
-              edicao={TIPO_OS.edicao(tipos, (t) => setTipos((l) => l.map((x) => (x.id === t.id ? { ...x, ...t } : x))))}
-            />
-            </FormField>
-            {sugestoes.tipoOs && (
-              <Sugestao oQue="tipo" atributo="tipo" nome={sugestoes.tipoOs.nome} vezes={sugestoes.tipoOs.vezes}
-                escondida={!!tipoOsId} onUsar={() => setTipoOsId(sugestoes.tipoOs!.id)} />
-            )}
-          </div>
-
-          <div data-quem-executa>
-            <FormField label="Quem executa" required>
-            <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={tipoOsId} valor={execucao}
-              onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); } }} erro={faltaExecutor} />
-            </FormField>
-            {sugestoes.executor && execSugerido && (
-              <Sugestao oQue="executor" atributo="executor" nome={sugestoes.executor.nome} vezes={sugestoes.executor.vezes}
-                escondida={temExecutor(execucao)} onUsar={() => { setExecucao(execSugerido); setFaltaExecutor(false); setErro((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); }} />
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <FormField label="Hora de agendamento" required>
-              <InputHora value={hora} invalido={faltaHora} aria-label="Hora de agendamento" onTexto={() => { mexeuNaHora.current = true; }}
-                onChange={(h) => { setHora(h); if (horaValida(h)) { setFaltaHora(false); setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); } }} />
-            </FormField>
-            <FormField label="Prioridade">
-              <select value={prioridade} onChange={(e) => setPrioridade(e.target.value)} className={inputCls}>
-                {PRIORIDADES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </select>
-            </FormField>
-          </div>
-
-          <FormField label="Descrição rápida" required>
-            <textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} placeholder="O que precisa ser feito…" className={inputCls} />
-          </FormField>
-
-          {/* CAL-08: "Nova OS neste dia" abre; salvar é "Salvar", como nos outros cadastros */}
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-surface-border">
-            <Button type="button" variant="outline" onClick={fechar} disabled={salvando}>Cancelar</Button>
-            <Button type="button" variant="outline" onClick={() => criar(true)} disabled={salvando}>Salvar e abrir</Button>
-            <Button type="button" onClick={() => criar(false)} loading={salvando}>Salvar</Button>
-          </div>
-        </div>
     </Modal>
   );
 }
