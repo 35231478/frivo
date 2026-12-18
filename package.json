@@ -15,6 +15,7 @@
     "robo:seed": "vite-node --config vitest.config.ts tests/robo/seed-robo.ts && vite-node --config vitest.config.ts tests/robo/seed-permissoes.ts",
     "robo:permissoes": "node tests/robo/permissoes.mjs --modo completo",
     "robo:fluxos": "node tests/robo/fluxos.mjs",
+    "robo:empresa-nova": "node tests/robo/empresa-nova.mjs",
     "robo:servidor": "node tests/robo/servidor.mjs",
     "despoluicao:baseline": "DESPOLUICAO_BASELINE=atualizar vitest run tests/unit/despoluicao-ratchet.test.ts",
     "prints:vendas": "node scripts/vendas/gerar-prints.mjs",

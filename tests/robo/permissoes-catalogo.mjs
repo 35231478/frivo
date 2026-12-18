@@ -14,3 +14,12 @@ export const EMPRESA_B = { nome: "Robô Empresa B", cnpj: "11222333000181", emai
 
 /** Contato do portal que o robô bloqueia no meio da sessão (tem que cair na hora). */
 export const ROBO_PORTAL_BLOQUEADO = { nome: "Beto Bloqueado (robô)", email: "portal.bloqueado.robo@cliente-demo.exemplo" };
+
+/** O dono do Frivo (role SUPER_ADMIN, na empresa da demonstração): cria a empresa nova da suíte empresa-nova.mjs. */
+export const EMAIL_DONO = "dono.robo@frivo.exemplo";
+
+/**
+ * Senha de TESTE do 1º administrador da empresa nova (a regra pede letra e número, e a da demonstração não tem número).
+ * Só vale na base de QA, numa empresa que o robô cria e que não existe em lugar nenhum.
+ */
+export const SENHAS_EMPRESA_NOVA = { inicial: "robo-empresa-nova-1", trocada: "robo-empresa-nova-2" };

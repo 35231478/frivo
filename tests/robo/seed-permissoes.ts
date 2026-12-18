@@ -24,10 +24,11 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ACOES_LABEL, MODULOS, ehRestritiva, moduloDaRota, permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
 import { PERMISSOES_PORTAL } from "@/lib/utils";
+import { MODULOS_CATALOGO, MODULOS_COM_GATE } from "@/lib/modulos/catalogo";
 import { exigirBancoLocal } from "@/scripts/vendas/banco-local";
 import { LOGIN_GESTORA, SENHA_DEMO } from "@/scripts/vendas/demo-dados";
 import { exigirBancoDeTeste } from "./seguranca.mjs";
-import { emailPermissao, EMAIL_SEM_NADA, EMPRESA_B, ROBO_PORTAL_BLOQUEADO } from "./permissoes-catalogo.mjs";
+import { emailPermissao, EMAIL_SEM_NADA, EMAIL_DONO, EMPRESA_B, ROBO_PORTAL_BLOQUEADO } from "./permissoes-catalogo.mjs";
 
 /** O catálogo testado: cada módulo × ação de lib/permissoes.ts, menos o Painel (de todos) e as marcas que restringem. */
 const PERMISSOES_TESTADAS = MODULOS.filter((m) => m.id !== "dashboard").flatMap((m) =>
@@ -139,6 +140,12 @@ async function main() {
     await usuarioComPerfil(empresaId, senha, emailPermissao("menos", modulo, acao), `Tudo menos ${modulo}.${acao}`, menos);
   }
   await usuarioComPerfil(empresaId, senha, EMAIL_SEM_NADA, "Sem permissão nenhuma", permissoesVazias());
+  // O dono do Frivo (cria empresas em /admin/empresas): a suíte da empresa nova começa por ele
+  await prisma.usuario.upsert({
+    where: { email_empresaId: { email: EMAIL_DONO, empresaId } },
+    update: { senha, ativo: true, role: "SUPER_ADMIN" },
+    create: { empresaId, nome: "Dono do Frivo (robô)", email: EMAIL_DONO, senha, role: "SUPER_ADMIN" },
+  });
 
   // Portal: um segundo local no cliente do portal (o contato de local não pode vê-lo) e um contato bloqueado
   const contatoLocal = await prisma.contatoCliente.findFirst({ where: { empresaId, papelPortal: "LOCAL", email: { contains: ".robo@" } }, select: { id: true, clienteId: true } });
@@ -198,7 +205,7 @@ async function main() {
   const saida = path.join(process.cwd(), "tests/robo/saida");
   fs.mkdirSync(saida, { recursive: true });
   fs.writeFileSync(path.join(saida, "empresa-b.json"), JSON.stringify({ ...b, outroLocalDoPortal: outroLocal.id, bloqueado: { clienteId: contatoLocal.clienteId, contatoId: contatoBloqueado.id }, empresaA: { empresaId, ids: idsA, outroCliente, atividadeAlheia } }, null, 2) + "\n");
-  fs.writeFileSync(path.join(saida, "catalogo-permissoes.json"), JSON.stringify({ permissoes: PERMISSOES_TESTADAS, rotas }, null, 2) + "\n");
+  fs.writeFileSync(path.join(saida, "catalogo-permissoes.json"), JSON.stringify({ permissoes: PERMISSOES_TESTADAS, rotas, modulos: MODULOS_CATALOGO.filter((m) => MODULOS_COM_GATE.includes(m.id)).map((m) => ({ id: m.id, nome: m.nome, rotas: m.rotas ?? [], dependeDe: m.dependeDe ?? [], padraoDesligado: !!m.padraoDesligado })) }, null, 2) + "\n");
   console.log(`Robô de permissões: ${PERMISSOES_TESTADAS.length} permissões × 2 usuários, 1 sem nada; empresa B com ${Object.keys(b.ids).length} registros.`);
 }
 

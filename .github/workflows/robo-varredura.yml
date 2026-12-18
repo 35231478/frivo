@@ -85,6 +85,10 @@ jobs:
         if: success() || failure()
         timeout-minutes: 10
         run: node tests/robo/fluxos.mjs --modo "$MODO"
+      - name: Robô da empresa nova
+        if: success() || failure()
+        timeout-minutes: 25
+        run: node tests/robo/empresa-nova.mjs --modo "$MODO"
       - name: Relatório e prints
         if: always()
         uses: actions/upload-artifact@v4

@@ -17,6 +17,7 @@ import { emailPermissao } from "../robo/permissoes-catalogo.mjs";
 import { montarRelatorioPermissoes } from "../robo/permissoes-relatorio.mjs";
 import { brl, lerCsv, numeroBr, hojeBrasilia } from "../robo/fluxos.mjs";
 import { chaveDoAchado, codigosDosAchados } from "../robo/suites.mjs";
+import { ESTADO_VAZIO, BOTAO_CRIAR } from "../robo/empresa-nova.mjs";
 import fs from "node:fs";
 import os from "node:os";
 
@@ -259,3 +260,13 @@ describe("robô: suítes (fluxos e códigos ROBO-xx)", () => {
   });
 });
 
+describe("robô: empresa nova", () => {
+  it("reconhece o aviso de lista vazia", () => {
+    for (const t of ["Nenhum cliente cadastrado", "Você ainda não tem orçamentos", "Sem registros no período", "Cadastre o primeiro equipamento"]) expect(ESTADO_VAZIO.test(t)).toBe(true);
+    expect(ESTADO_VAZIO.test("Clientes ativos: 12")).toBe(false);
+  });
+  it("reconhece o botão de criar pelo começo do texto", () => {
+    for (const t of ["Novo cliente", "+ Nova OS", "Criar contrato", "Adicionar", "Lançar despesa"]) expect(BOTAO_CRIAR.test(t)).toBe(true);
+    for (const t of ["Exportar", "Ver novos", "Filtros"]) expect(BOTAO_CRIAR.test(t)).toBe(false);
+  });
+});

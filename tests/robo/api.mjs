@@ -2,10 +2,10 @@
 import { SENHA_DEMO } from "./perfis.mjs";
 
 /** Contexto de requisições já com a sessão de `email` (o login é o mesmo do formulário: e-mail e senha). */
-export async function entrarNaApi(request, base, email) {
+export async function entrarNaApi(request, base, email, senha = SENHA_DEMO) {
   const r = await request.newContext({ baseURL: base });
   const { csrfToken } = await (await r.get("/api/auth/csrf")).json();
-  const resp = await r.post("/api/auth/callback/credentials", { form: { csrfToken, email, senha: SENHA_DEMO, callbackUrl: `${base}/dashboard` }, maxRedirects: 0 });
+  const resp = await r.post("/api/auth/callback/credentials", { form: { csrfToken, email, senha, callbackUrl: `${base}/dashboard` }, maxRedirects: 0 });
   const destino = resp.headers().location ?? "";
   if (/error=/.test(destino)) throw new Error(`login recusado para ${email}: ${destino}`);
   return r;

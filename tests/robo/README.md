@@ -90,6 +90,21 @@ O achado de cada suíte ganha um código **ROBO-xx** que não muda entre rodadas
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:fluxos
 ```
 
+## Empresa nova do zero (suíte própria)
+
+`tests/robo/empresa-nova.mjs` gera `docs/varredura/robo/empresa-nova.md` e `.json`. O dono do Frivo (usuário de teste do seed) cadastra uma empresa nova com CNPJ de teste e:
+
+1. O primeiro administrador entra com a senha provisória, a API recusa até a troca, e a nova senha abre a API.
+2. Implantação: a tela `/inicio` abre; marcar etapa sem dados recusa com mensagem.
+3. Cada tela interna (sem `/admin`), com a empresa vazia, abre sem erro, sem tela em branco e sem erro de console; a lista que tem tela de "novo" mostra o aviso de vazia e o botão de criar.
+4. Cada módulo opcional, desligado: some do menu e do painel, a tela redireciona para `/sem-permissao` (ou troca pelo aviso, como o app do técnico), a API não cria nada, e a busca e os avisos não levam a ele. Depois o robô religa.
+
+As senhas da empresa nova são constantes de teste (`SENHAS_EMPRESA_NOVA`); nenhuma senha real entra.
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:empresa-nova
+```
+
 ## Achados aceitos
 
 Um achado conhecido e aceito vai para `excecoes.mjs`, com motivo e quem aceitou. Ele sai da lista principal e aparece na seção "Aceitos" do relatório.
