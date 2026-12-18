@@ -10,15 +10,14 @@ export async function GET(req: NextRequest) {
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const { searchParams } = new URL(req.url);
-  const tipoOsId = searchParams.get("tipoOsId");
   // Por padrão só os ativos (é o que os seletores usam); ?inativos=1 devolve os inativados (aba "Inativos")
   const inativos = searchParams.get("inativos") === "1";
 
   const formularios = await prisma.formularioTemplate.findMany({
-    where: { empresaId, ativo: !inativos, ...(tipoOsId && { tipoOsId }) },
+    where: { empresaId, ativo: !inativos },
+    // CF-02: o "Tipo de OS vinculado" (tipoOsId) não decide nada e saiu da tela: a lista não filtra nem traz por ele
     include: {
       campos: { where: { ativo: true }, orderBy: { ordem: "asc" } }, // removidos na edição ficam só no histórico
-      tipoOs: { select: { id: true, nome: true, cor: true } },
     },
     orderBy: { nome: "asc" },
   });

@@ -15,10 +15,10 @@ import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 
 // D5 (Edione, 07/12): só as notificações que o sistema envia de verdade. Relatório/medição ao gerar, lembrete de
 // vencimento, cobrança vencida, OS aberta e contrato para assinatura saíram da tela (as colunas ficam no banco).
+// CF-06 (Edione, 17/12): "OS concluída" também saiu: o envio do relatório ao concluir é uma escolha só, em Envio do relatório.
 const NOTIFS: { key: string; label: string; desc: string }[] = [
   { key: "notifBoletoEmitido", label: "Enviar boleto ao emitir", desc: "Envia o boleto por e-mail no momento da emissão." },
   { key: "notifConfirmacaoPagamento", label: "Confirmação de pagamento", desc: "Confirma ao cliente o recebimento do pagamento." },
-  { key: "notifOsConcluida", label: "OS concluída", desc: "Quando a OS conclui, envia ao cliente o link do relatório (e da confirmação do serviço, se ele ainda não confirmou no local)." },
   { key: "notifOrcamentoEnviado", label: "Orçamento enviado", desc: "Envia o orçamento por e-mail." },
 ];
 
@@ -136,6 +136,10 @@ export function EmailConfigClient() {
         <div className="divide-y divide-surface-border">
           {NOTIFS.map((n) => <ToggleSwitch key={n.key} checked={!!c[n.key]} onChange={(v) => set(n.key, v)} label={n.label} dica={n.desc} />)}
         </div>
+        <p className="text-sm text-ink-muted pt-2" data-link-envio-relatorio>
+          O relatório ao concluir a OS fica em{" "}
+          <Link href={hrefSecaoConfig("envio-relatorio")} scroll={false} className="font-semibold text-primary-600 hover:text-primary-700">Envio do relatório</Link>.
+        </p>
       </section>
 
       {/* Lembretes de orçamentos */}

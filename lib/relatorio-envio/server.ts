@@ -25,8 +25,8 @@ import { ehAberturaDaPagina } from "@/lib/orcamentos/ciclo";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { whatsappLink } from "@/lib/utils";
 import {
-  DIAS_PENDENCIA_SEM_CONTATO, MODO_PADRAO, caminhoCurto, codigoDeBytes, codigoNoFormato, dataDoRelatorio, descricaoPrevia,
-  mensagemParaHtml, modoDe, montarMensagem, textoQuantidade, tituloPrevia,
+  DIAS_PENDENCIA_SEM_CONTATO, caminhoCurto, codigoDeBytes, codigoNoFormato, dataDoRelatorio, descricaoPrevia,
+  mensagemParaHtml, modoEfetivo, montarMensagem, textoQuantidade, tituloPrevia,
   type CanalEnvio, type ConfigEnvio, type DadosMensagem, type SituacaoEnvio,
 } from "@/lib/relatorio-envio/regras";
 
@@ -46,13 +46,21 @@ const limpo = (v: string | null | undefined) => (v ?? "").trim();
 /* ───────── configuração da empresa ───────── */
 
 export async function configDoEnvio(empresaId: string): Promise<ConfigEnvio> {
-  const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioEnvioModo: true, relatorioEnvioMensagem: true } });
-  return { modo: c ? modoDe(c.relatorioEnvioModo) : MODO_PADRAO, mensagem: c?.relatorioEnvioMensagem ?? null };
+  const [c, email] = await Promise.all([
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioEnvioModo: true, relatorioEnvioMensagem: true } }),
+    // CF-06: a chave antiga "OS concluída" ligada vale como "Automático" (lib/relatorio-envio/regras › modoEfetivo)
+    prisma.emailConfig.findUnique({ where: { empresaId }, select: { notifOsConcluida: true } }),
+  ]);
+  return { modo: modoEfetivo(c?.relatorioEnvioModo, email?.notifOsConcluida), mensagem: c?.relatorioEnvioMensagem ?? null };
 }
 
+/** Grava a escolha única: a chave antiga "OS concluída" é desligada junto (daqui em diante vale só o que foi salvo aqui) */
 export async function salvarConfigEnvio(empresaId: string, cfg: ConfigEnvio): Promise<ConfigEnvio> {
   const dados = { relatorioEnvioModo: cfg.modo, relatorioEnvioMensagem: cfg.mensagem };
-  await prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
+  await prisma.$transaction([
+    prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados }),
+    prisma.emailConfig.updateMany({ where: { empresaId, notifOsConcluida: true }, data: { notifOsConcluida: false } }),
+  ]);
   return configDoEnvio(empresaId);
 }
 

@@ -6,7 +6,8 @@
  *  - o CNPJ antigo (mesmo inválido) não trava o salvar dos outros campos (a regra do servidor);
  *  - e-mail vazio/errado fica no e-mail; dois erros: a faixa diz "2 campos para corrigir";
  *  - o erro do SERVIDOR ({ erro, campos }: CNPJ de outra empresa) cai no campo do CNPJ;
- *  - Preferências: ISS inválido marcado no campo; o erro do zod do servidor (detalhes/campos) também.
+ *  - Orçamentos (CF-07: o ISS saiu das Preferências): ISS inválido marcado no campo; o erro do zod do servidor
+ *    (detalhes/campos) também.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -52,6 +53,15 @@ async function montar(parte: "empresa" | "preferencias") {
   await act(async () => {
     root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: GESTOR, children: createElement(ConfiguracoesClient, { empresa: EMPRESA, config: { issAliquota: 0 } as any, parte }) }));
   });
+  await esperar();
+}
+/** CF-07: o ISS fica no cartão Orçamentos (Configurações › Orçamentos e propostas) */
+async function montarOrcamentos() {
+  const { OrcamentoPadroesClient } = await import("@/components/config/orcamento-padroes-client");
+  caixa = document.createElement("div");
+  document.body.appendChild(caixa);
+  root = createRoot(caixa);
+  await act(async () => { root.render(createElement(OrcamentoPadroesClient, { inicial: { issAliquota: 0 } as any, podeEditar: true })); });
   await esperar();
 }
 const campo = (nome: string) => caixa.querySelector(`[data-campo-nome="${nome}"]`) as HTMLElement;
@@ -134,21 +144,26 @@ describe("Dados da empresa", () => {
   });
 });
 
-describe("Preferências", () => {
-  it("ISS que não é número: marcado no campo, sem ir ao servidor", async () => {
+describe("Orçamentos (o ISS, CF-07)", () => {
+  it("as Preferências não têm mais o ISS", async () => {
     await montar("preferencias");
+    expect(campo("issAliquota")).toBeNull();
+  });
+
+  it("ISS que não é número: marcado no campo, sem ir ao servidor", async () => {
+    await montarOrcamentos();
     digitar(controle("issAliquota"), "5,0,1");
-    await clicar("[data-salvar-preferencias]");
+    await clicar("[data-salvar-padroes-orcamento]");
     expect(enviados).toHaveLength(0);
     expect(mensagem("issAliquota")).toBe("Valor inválido: use só números (ex.: 1.250,00).");
     expect(document.activeElement).toBe(controle("issAliquota"));
   });
 
   it("o erro do zod no servidor (`campos`) cai no ISS", async () => {
-    await montar("preferencias");
+    await montarOrcamentos();
     digitar(controle("issAliquota"), "150");
     resposta = { status: 400, corpo: { erro: "A alíquota de ISS vai de 0 a 100%", campos: { issAliquota: "A alíquota de ISS vai de 0 a 100%" } } };
-    await clicar("[data-salvar-preferencias]");
+    await clicar("[data-salvar-padroes-orcamento]");
     expect(enviados).toHaveLength(1);
     expect(mensagem("issAliquota")).toBe("A alíquota de ISS vai de 0 a 100%");
     expect(caixa.querySelector("[data-resumo-erros]")!.textContent).toBe("A alíquota de ISS vai de 0 a 100%");

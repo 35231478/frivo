@@ -10,11 +10,10 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Dica } from "@/components/ui/dica";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { Drawer } from "@/components/ui/drawer";
-import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
-import { TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { TelaCadastroApoio } from "@/components/config/tela-cadastro-apoio";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { CampoBusca, ListaVazia, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { ABAS_ATIVOS_INATIVOS, AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -33,14 +32,14 @@ const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Qu
 
 const COLUNAS: ColunaPro[] = [
   { id: "nome", titulo: "Nome", obrigatoria: true, minimo: 160 },
-  { id: "tipoOs", titulo: "Tipo de OS", largura: 220 },
   { id: "campos", titulo: "Perguntas", largura: 96, alinhar: "direita" },
   { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 116, alinhar: "direita" },
 ];
 
 interface Campo { id?: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown; pontos?: unknown }
-interface Formulario { id: string; nome: string; descricao?: string; tipoOsId?: string | null; campos: Campo[]; tipoOs?: { id: string; nome: string; cor: string } | null }
-interface TipoOs { id: string; nome: string; cor: string; descricao?: string | null; ativo?: boolean }
+// CF-02 (decisão do Edione, 17/12): o "Tipo de OS vinculado" do formulário saiu (não decidia nada: vale o vínculo por tipo
+// de equipamento e de OS, em Tipos de equipamento). O valor antigo fica no banco; a tela não lê nem grava mais.
+interface Formulario { id: string; nome: string; descricao?: string; campos: Campo[] }
 
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, "pt-BR");
 
@@ -79,10 +78,9 @@ const pontosDaPergunta = (c: Campo) => (c.tipo === "MULTIPLA_ESCOLHA" && c.ponto
 export function TelaFormularios() {
   const podeGerenciar = usePodeGerenciarConfig();
   const [formularios, setFormularios] = useState<Formulario[] | null>(null);
-  const [tiposOs, setTiposOs] = useState<TipoOs[]>([]);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
   const [abaForm, setAbaForm] = useState<"campos" | "vinculos" | "historico">("campos");
-  const [form, setForm] = useState({ nome: "", descricao: "", tipoOsId: "" });
+  const [form, setForm] = useState({ nome: "", descricao: "" });
   const [campos, setCampos] = useState<PerguntaTela[]>([]);
   /** Novo formulário: primeiro escolhe por onde começar (em branco ou um modelo pronto) */
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
@@ -104,11 +102,10 @@ export function TelaFormularios() {
   }
   useEffect(() => {
     void carregarLista();
-    fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
 
   function abrirNovo() {
-    setForm({ nome: "", descricao: "", tipoOsId: "" });
+    setForm({ nome: "", descricao: "" });
     setCampos([]);
     setEditando("novo");
     setEscolhendoModelo(true);
@@ -123,7 +120,7 @@ export function TelaFormularios() {
   }
 
   function abrir(f: Formulario) {
-    setForm({ nome: f.nome, descricao: f.descricao ?? "", tipoOsId: f.tipoOsId ?? "" });
+    setForm({ nome: f.nome, descricao: f.descricao ?? "" });
     setCampos(f.campos.map(comChave)); // o campo vem inteiro (id e opcoes como estão): sem mexer, volta igual
     setEditando(f.id);
     setEscolhendoModelo(false);
@@ -133,7 +130,7 @@ export function TelaFormularios() {
 
   /** Duplicar o formulário: abre um NOVO com tudo copiado (perguntas sem id); só existe depois do Salvar */
   function duplicarFormulario(f: Formulario) {
-    setForm({ nome: `${f.nome} (cópia)`, descricao: f.descricao ?? "", tipoOsId: f.tipoOsId ?? "" });
+    setForm({ nome: `${f.nome} (cópia)`, descricao: f.descricao ?? "" });
     setCampos(f.campos.map((c) => comChave(duplicarPergunta(c))));
     setEditando("novo");
     setEscolhendoModelo(false);
@@ -151,7 +148,6 @@ export function TelaFormularios() {
     setSalvando(true); setErro("");
     const payload = {
       ...form,
-      tipoOsId: form.tipoOsId || null,
       // id dos campos existentes: o servidor atualiza no lugar (removido vira inativo, não é apagado)
       campos: camposValidos.map((c, i) => ({ id: c.id, label: c.label, tipo: c.tipo, obrigatorio: c.obrigatorio, ordem: i + 1, opcoes: opcoesParaGravar(c), pontos: pontosDaPergunta(c) })),
     };
@@ -173,9 +169,6 @@ export function TelaFormularios() {
   const daAba = aba === "inativos" ? inativos : formularios;
   const filtrados = useMemo(() => (q ? (daAba ?? []).filter((f) => f.nome.toLowerCase().includes(q)) : daAba ?? []), [daAba, q]);
 
-  const chipTipo = (f: Formulario) => f.tipoOs
-    ? <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted bg-surface-page border border-surface-border px-2 py-0.5 rounded-full max-w-full"><span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: f.tipoOs.cor }} aria-hidden /><span className="truncate">{f.tipoOs.nome}</span></span>
-    : <span className="text-ink-subtle">Genérico</span>;
 
   const acoes = (f: Formulario) => (
     <span className="inline-flex items-center justify-end gap-0.5" data-acoes-formulario>
@@ -244,7 +237,6 @@ export function TelaFormularios() {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-ink break-words">{f.nome}</p>
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-xs">
-                        <dt className="text-ink-subtle">Tipo de OS</dt><dd className="min-w-0">{chipTipo(f)}</dd>
                         <dt className="text-ink-subtle">Perguntas</dt><dd className="text-ink tabular-nums">{f.campos.length}</dd>
                       </dl>
                     </div>
@@ -257,7 +249,7 @@ export function TelaFormularios() {
             barra={<span className="text-xs text-ink-muted" data-total-formularios>{filtrados.length} {filtrados.length === 1 ? "formulário" : "formulários"}</span>}
             linhas={filtrados.map((f) => ({
               id: f.id, atributos: { "data-formulario": f.id }, titulos: { nome: f.nome },
-              celulas: { nome: <span className={PLANILHA.nome}>{f.nome}</span>, tipoOs: chipTipo(f), campos: <span className="tabular-nums">{f.campos.length}</span>, acoes: acoes(f) },
+              celulas: { nome: <span className={PLANILHA.nome}>{f.nome}</span>, campos: <span className="tabular-nums">{f.campos.length}</span>, acoes: acoes(f) },
             }))}
             />
           </>
@@ -305,20 +297,12 @@ export function TelaFormularios() {
                 <FormField label="Nome" required>
                   <Input value={form.nome} onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))} placeholder="Ex.: Checklist de manutenção preventiva" data-nome-formulario />
                 </FormField>
-                <FormField label="Tipo de OS vinculado" dica="Em branco, o formulário é genérico: vale para qualquer tipo de OS.">
-                  {/* Tipo novo nasce aqui mesmo, e o escolhido é corrigido sem sair do formulário (referência) */}
-                  <SelectCadastroRapido
-                    value={form.tipoOsId} onChange={(v) => setForm((f) => ({ ...f, tipoOsId: v }))} disabled={somenteLeitura}
-                    opcoes={tiposOs.filter((t) => t.ativo !== false || t.id === form.tipoOsId).map((t) => ({ value: t.id, label: t.nome }))}
-                    entidade={TIPO_OS.entidade} placeholder="Nenhum (genérico)"
-                    campos={TIPO_OS.campos} campoBusca="nome" permissao={TIPO_OS.permissao} linkCadastroCompleto={TIPO_OS.link}
-                    criar={async (v) => {
-                      const t = await TIPO_OS.criar(v);
-                      setTiposOs((l) => [...l, { id: t.id, nome: t.nome, cor: t.cor ?? "", ativo: true }]);
-                      return { value: t.id, label: t.nome };
-                    }}
-                    edicao={TIPO_OS.edicao(tiposOs, (t) => setTiposOs((l) => l.map((x) => (x.id === t.id ? { ...x, ...t } : x))))}
-                  />
+                {/* CF-02: no lugar do "Tipo de OS vinculado" (que não decidia nada), o caminho para os vínculos que valem */}
+                <FormField label="Onde vale" dica="O formulário vale nos vínculos de cada tipo de equipamento, por tipo de OS.">
+                  <Link href={hrefSecaoConfig("tipos-equipamento")} data-link-vinculos-formulario
+                    className="inline-flex items-center gap-1.5 min-h-[42px] text-sm font-medium text-primary-600 hover:text-primary-700">
+                    <Link2 className="w-4 h-4" aria-hidden /> Vínculos por tipo de equipamento
+                  </Link>
                 </FormField>
               </FormGrid>
               <FormField label="Descrição">

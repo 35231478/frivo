@@ -9,8 +9,11 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { EscolhaCobrancaMateriais } from "@/components/orcamento/escolha-cobranca-materiais";
 import { regraDeCobranca, type CobrancaMateriais } from "@/lib/orcamentos/materiais";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
+import { ToggleGroup } from "@/components/ui/toggle-switch";
 import { DIAS_ALERTA_PEDIDO_PADRAO } from "@/lib/pedido-cliente/regra";
 import { DIAS_PENDENCIA_MAX, DIAS_PENDENCIA_PADRAO } from "@/lib/orcamentos/pendencia";
+import { validarFormato } from "@/lib/forms/erros";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { MSG_REGUA, lerRegua, reguaEfetiva, textoRegua } from "@/lib/pedido-cliente/lembretes";
 import {
   GARANTIAS_PECAS_SUGERIDAS, GARANTIAS_SERVICO_SUGERIDAS, NaoInclusoCampo, NormasCampo,
@@ -33,7 +36,16 @@ export interface PadroesOrcamentoTela {
   pedidoLembretesDias?: number[];
   /** R5: o prazo do "Orçamento a fazer" (dias úteis) */
   orcamentoPendenciaDias?: number;
+  /** CF-07: vieram das Preferências — a alíquota de ISS do orçamento novo e o que nasce quando o orçamento é aprovado */
+  issAliquota?: number;
+  aprovacaoGeraOs?: boolean;
+  aprovacaoGeraCobranca?: boolean;
 }
+
+/* Orçamentos 18d (lib/orcamentos/aprovado-server): aprovado pelo escritório ou pelo cliente no link */
+const DICA_APROVACAO_OS = "Ligado: a OS nasce sem técnico e sem data, na fila Sem técnico. Desligado: use Gerar OS.";
+const DICA_APROVACAO_COBRANCA = "Ligado: a conta a receber nasce com o total. Desligado: fature pela OS ou em partes.";
+const DICA_ISS = "Somada ao total dos serviços, após o desconto. No orçamento, aparece em linha própria; no documento do cliente, embutida nos preços. Use 0 para não aplicar.";
 
 /**
  * Configurações › Orçamentos e propostas: o que o orçamento NOVO já traz preenchido (validade,
@@ -53,12 +65,20 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
   const [regua, setRegua] = useState(reguaEfetiva(inicial.pedidoLembretesDias).join(", "));
   const reguaLida = lerRegua(regua);
   const [diasAFazer, setDiasAFazer] = useState(String(inicial.orcamentoPendenciaDias ?? DIAS_PENDENCIA_PADRAO));
+  // Texto livre (aceita vírgula); vai como número no salvar
+  const [issTexto, setIssTexto] = useState(String(inicial.issAliquota ?? 0).replace(".", ","));
+  const [geraOs, setGeraOs] = useState(inicial.aprovacaoGeraOs !== false);
+  const [geraCobranca, setGeraCobranca] = useState(inicial.aprovacaoGeraCobranca !== false);
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // ERRO NO CAMPO: o ISS (formato e o recusado pelo servidor) é marcado no próprio campo
+  const erros = useErrosDoFormulario();
   const mudou = <T,>(f: (v: T) => void) => (v: T) => { f(v); setMsg(null); };
 
   async function salvar() {
     if (lembretes && !reguaLida) { setMsg(MSG_REGUA); return; }
+    const erroIss = validarFormato("valor", issTexto);
+    if (!erros.validar(erroIss ? { issAliquota: erroIss } : {})) return;
     setSalvando(true); setMsg(null);
     try {
       const r = await fetch("/api/configuracoes", {
@@ -76,10 +96,16 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
           pedidoLembretesAtivo: lembretes,
           ...(reguaLida ? { pedidoLembretesDias: reguaLida } : {}),
           orcamentoPendenciaDias: diasAFazer,
+          issAliquota: issTexto.trim() === "" ? 0 : issTexto,
+          aprovacaoGeraOs: geraOs,
+          aprovacaoGeraCobranca: geraCobranca,
         }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) {
+        if (j?.campos && typeof j.campos === "object") { erros.erroDaApi(j, "Não foi possível salvar."); return; }
+        setMsg(j.erro ?? "Não foi possível salvar."); return;
+      }
       toast("Padrões salvos. Valem para os próximos orçamentos.");
     } catch {
       setMsg("Sem conexão. Tente de novo.");
@@ -87,7 +113,9 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
   }
 
   return (
-    <div className="bg-white rounded-card border border-surface-border p-6 space-y-8" data-padroes-orcamento>
+    <ErrosDoFormulario valor={erros}>
+    <div ref={erros.ref} className="bg-white rounded-card border border-surface-border p-6 space-y-8" data-padroes-orcamento>
+      <ResumoDeErros />
       <fieldset disabled={!podeEditar} className="space-y-8 disabled:opacity-90">
         <FormSection title="Validade e garantias">
           <FormGrid cols={3}>
@@ -104,6 +132,25 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
           <datalist id="padrao-garantia-servico">{GARANTIAS_SERVICO_SUGERIDAS.map((v) => <option key={v} value={v} />)}</datalist>
           <datalist id="padrao-garantia-pecas">{GARANTIAS_PECAS_SUGERIDAS.map((v) => <option key={v} value={v} />)}</datalist>
         </FormSection>
+
+        <FormSection title="ISS">
+          <FormGrid cols={3}>
+            <FormField label="Alíquota de ISS sobre serviços (%)" name="issAliquota" formato="valor" hint="Vale para os orçamentos criados a partir de agora." dica={DICA_ISS}>
+              <Input id="cfg-iss" inputMode="decimal" value={issTexto} placeholder="0" data-iss-orcamento
+                onChange={(e) => mudou(setIssTexto)(e.target.value.replace(/[^\d.,]/g, ""))} />
+            </FormField>
+          </FormGrid>
+        </FormSection>
+
+        {/* Orçamentos 18d (lib/orcamentos/aprovado-server): aprovado pelo escritório ou pelo cliente no link */}
+        <ToggleGroup title="Quando o orçamento é aprovado">
+          <div data-cfg-aprovacao-gera-os>
+            <ToggleSwitch label="Gerar a OS sozinho" dica={DICA_APROVACAO_OS} checked={geraOs} disabled={!podeEditar} onChange={mudou(setGeraOs)} />
+          </div>
+          <div data-cfg-aprovacao-gera-cobranca>
+            <ToggleSwitch label="Gerar a cobrança sozinho" dica={DICA_APROVACAO_COBRANCA} checked={geraCobranca} disabled={!podeEditar} onChange={mudou(setGeraCobranca)} />
+          </div>
+        </ToggleGroup>
 
         <FormSection title="Não incluso" dica="Itens listados como “Não incluso” em cada novo orçamento. Em branco, o bloco aparece apenas quando preenchido no orçamento.">
           <NaoInclusoCampo id="padrao-nao-incluso" valor={naoIncluso} onChange={mudou(setNaoIncluso)} />
@@ -175,5 +222,6 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
         <SomenteLeitura />
       )}
     </div>
+    </ErrosDoFormulario>
   );
 }

@@ -5,19 +5,35 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { partesBR } from "@/lib/fuso";
 import { percentualDe, proximoAniversario, sugestaoReajuste, textoCompetencia, valorReajustado } from "@/lib/contratos/reajuste";
 import type { HistoricoStatusItem } from "@/components/contratos/status-contrato";
+import { DesfazerReajuste } from "@/components/contratos/desfazer-reajuste";
 
 export type ReajusteItem = {
   id: string; data: string | Date; indice: string; percentual: unknown; valorAnterior: unknown; valorNovo: unknown;
   anoReferencia?: number | null; situacao?: string; motivo?: string | null; usuario?: { nome: string } | null;
+  /** CO-06: o reajuste aplicado que foi desfeito (o aniversário fica em `anoDesfeito`) */
+  desfeitoEm?: string | Date | null; desfeitoPorNome?: string | null; anoDesfeito?: number | null;
 };
+
+/** A coluna Decisão: aplicado (com o índice), dispensado (com o motivo) ou aplicado e desfeito (quando e por quem) */
+function textoDecisao(r: ReajusteItem): string {
+  if (r.situacao === "DISPENSADO") return `Dispensado${r.motivo ? ` · ${r.motivo}` : ""}`;
+  const aplicado = `Aplicado${r.indice && r.indice !== "PERCENTUAL_FIXO" ? ` · ${LABELS_INDICE_REAJUSTE[r.indice] ?? r.indice}` : ""}`;
+  if (!r.desfeitoEm) return aplicado;
+  return `${aplicado} · desfeito em ${formatarData(r.desfeitoEm)}${r.desfeitoPorNome ? ` por ${r.desfeitoPorNome}` : ""}`;
+}
 
 /**
  * Os históricos do contrato, iguais na visualização e na aba Gestão da edição (um jeito só):
- *  - reajustes: cada aniversário decidido (aplicado ou dispensado), com o de-para do valor e quem decidiu;
+ *  - reajustes: cada aniversário decidido (aplicado ou dispensado), com o de-para do valor e quem decidiu; o último
+ *    aplicado tem o Desfazer (CO-06) enquanto nenhuma cobrança saiu com o valor novo (`desfazer`, calculado no servidor);
  *  - status: cada mudança (de → para), com o motivo e quem mudou; a troca de vendedor (COM-1.2) fica aqui com o
  *    status igual antes e depois, e aparece como "Vendedor trocado".
  */
-export function HistoricoReajustes({ reajustes }: { reajustes: ReajusteItem[] }) {
+export function HistoricoReajustes({ reajustes, desfazer = null }: {
+  reajustes: ReajusteItem[];
+  /** O reajuste que ainda se desfaz (Contratos › Editar e nenhuma cobrança com o valor novo); null = nenhum */
+  desfazer?: { contratoId: string; ano: number } | null;
+}) {
   if (!reajustes.length) return null;
   return (
     <div className="overflow-x-auto" data-historico-reajustes>
@@ -32,18 +48,26 @@ export function HistoricoReajustes({ reajustes }: { reajustes: ReajusteItem[] })
             <th className={cn(PLANILHA.th, "text-right")}>De (R$)</th>
             <th className={cn(PLANILHA.th, "text-right")}>Para (R$)</th>
             <th className={cn(PLANILHA.th, "text-left")}>Por</th>
+            {desfazer && <th className={PLANILHA.th}><span className="sr-only">Ações</span></th>}
           </tr>
         </thead>
         <tbody>
           {reajustes.map((r) => (
-            <tr key={r.id} className={PLANILHA.linha} data-reajuste-historico={r.situacao ?? "APLICADO"}>
+            <tr key={r.id} className={PLANILHA.linha} data-reajuste-historico={r.desfeitoEm ? "DESFEITO" : r.situacao ?? "APLICADO"}>
               <td className={PLANILHA.td}>{formatarData(r.data)}</td>
-              <td className={PLANILHA.td}>{r.anoReferencia ?? "—"}</td>
-              <td className={PLANILHA.td} title={r.motivo ?? undefined}>{r.situacao === "DISPENSADO" ? `Dispensado${r.motivo ? ` · ${r.motivo}` : ""}` : `Aplicado${r.indice && r.indice !== "PERCENTUAL_FIXO" ? ` · ${LABELS_INDICE_REAJUSTE[r.indice] ?? r.indice}` : ""}`}</td>
+              <td className={PLANILHA.td}>{r.anoReferencia ?? r.anoDesfeito ?? "—"}</td>
+              <td className={PLANILHA.td} title={r.motivo ?? undefined}>{textoDecisao(r)}</td>
               <td className={cn(PLANILHA.td, PLANILHA.numero)}>{Number(r.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}%</td>
               <td className={cn(PLANILHA.td, PLANILHA.numero, "text-ink-muted")}>{valorSemMoeda(Number(r.valorAnterior))}</td>
               <td className={cn(PLANILHA.td, PLANILHA.numero, "font-medium text-ink")}>{valorSemMoeda(Number(r.valorNovo))}</td>
               <td className={PLANILHA.td}>{r.usuario?.nome ?? "—"}</td>
+              {desfazer && (
+                <td className={cn(PLANILHA.td, "text-right")}>
+                  {r.situacao !== "DISPENSADO" && !r.desfeitoEm && r.anoReferencia === desfazer.ano && (
+                    <DesfazerReajuste contratoId={desfazer.contratoId} ano={desfazer.ano} valorAnterior={Number(r.valorAnterior)} />
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
