@@ -230,7 +230,7 @@ describe.skipIf(!URL_PG)("PC-2 — pedido do cliente no portal + lembretes (Post
     expect(r.status).toBe(200);
     expect((await chamar("pedidos-cliente/[id]/conferir", "POST", { id: pedido1 }, { acao: "confirmar" })).status).toBe(409);
     const [env] = await ps.pedidosEnviadosPeloPortal("e1", "cA");
-    expect([env.situacao, env.motivoRecusa, env.itens]).toEqual(["RECUSADO", "O valor do pedido não confere com a OS-oA1.", ["OS-oA1", "Orçamento ORC-A"]]);
+    expect([env.situacao, env.motivoRecusa, env.itens]).toEqual(["RECUSADO", "O valor do pedido não confere com a OS-oA1.", ["OS-oA1", "Orçamento Nº ORC-A"]]);
     expect((await prisma.ordemServico.findUnique({ where: { id: "oA1" } })).pedidoClienteId).toBeNull();
     // Leva I.2: depois da recusa, a trilha registra o e-mail ao cliente com o motivo
     expect((await hist("oA1")).slice(-2)).toEqual(["Pedido de compra do portal recusado | nº 4500123 · O valor do pedido não confere com a OS-oA1.", "Recusa do pedido de compra enviada ao cliente | Enviado a Compras@A.test"]);
@@ -291,7 +291,7 @@ describe.skipIf(!URL_PG)("PC-2 — pedido do cliente no portal + lembretes (Post
     const [l] = emailsPara("compras@l.test");
     expect(l.variaveis).toMatchObject({ contato_nome: "Lia", cliente_nome: "Logística L (fictícia)", quantidade_pendente: "3", total_pendente: "R$ 3.500,00", link_portal: "https://app.exemplo.test/portal/login?destino=%2Fportal%2Fpedidos-compra" });
     // oL1: 3 dias (etapa 3); oL2: 1 dia (vai na lista, antes da 1ª etapa); orcL: 8 dias (etapa 7); oL3 ainda em execução: fora
-    expect(l.variaveis.lista_pendencias).toMatch(/^<ul><li>Orçamento ORC-L · aprovado em 05\/11\/2026 · R\$ 2\.000,00 · há 8 dias<\/li><li>OS-oL1 · concluída em 10\/11\/2026 · R\$ 1\.000,00 · há 3 dias<\/li><li>OS-oL2 · concluída em 12\/11\/2026 · R\$ 500,00 · há 1 dia<\/li><\/ul>$/);
+    expect(l.variaveis.lista_pendencias).toMatch(/^<ul><li>Orçamento Nº ORC-L · aprovado em 05\/11\/2026 · R\$ 2\.000,00 · há 8 dias<\/li><li>OS-oL1 · concluída em 10\/11\/2026 · R\$ 1\.000,00 · há 3 dias<\/li><li>OS-oL2 · concluída em 12\/11\/2026 · R\$ 500,00 · há 1 dia<\/li><\/ul>$/);
     const linhas = await prisma.pedidoClienteLembrete.findMany({ where: { clienteId: "cL" }, orderBy: { chave: "asc" } });
     expect(linhas.map((x: any) => [x.chave.replace(/@.*/, "@envio"), x.etapa, x.para])).toEqual([
       ["orcamento:orcL:7", 7, "compras@l.test"], ["os:oL1:3", 3, "compras@l.test"], ["os:oL2:0@envio", 0, "compras@l.test"],

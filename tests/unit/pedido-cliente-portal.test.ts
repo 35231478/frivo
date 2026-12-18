@@ -83,7 +83,7 @@ describe("o e-mail", () => {
   it("a linha de cada item e as variáveis: total, quantidade, link; o número vem escapado (o HTML não é injetado)", () => {
     const conclusao = new Date(Date.UTC(2026, 10, 18, 15));
     expect(linhaItem(item("1410", 9, { numero: "OS-1410", concluidoEm: conclusao, valor: 1800 }))).toBe("OS-1410 · concluída em 18/11/2026 · R$ 1.800,00 · há 9 dias");
-    expect(linhaItem(item("o", 1, { tipo: "orcamento", numero: "ORC-7", concluidoEm: conclusao, valor: 0 }))).toBe("Orçamento ORC-7 · aprovado em 18/11/2026 · há 1 dia");
+    expect(linhaItem(item("o", 1, { tipo: "orcamento", numero: "ORC-7", concluidoEm: conclusao, valor: 0 }))).toBe("Orçamento Nº 7 · aprovado em 18/11/2026 · há 1 dia");
     expect(linhaItem(item("x", 0, { numero: "OS-9", valor: 5 }))).toBe("OS-9 · R$ 5,00");
     const v = variaveisLembrete({ contatoNome: " ", clienteNome: "Indústria", link: "https://x/portal/pedidos-compra", itens: [item("a", 3, { numero: "<b>OS&1</b>", valor: 1800 }), item("b", 1, { valor: 950 })] });
     expect(v).toMatchObject({ contato_nome: "comprador(a)", cliente_nome: "Indústria", quantidade_pendente: "2", total_pendente: "R$ 2.750,00", link_portal: "https://x/portal/pedidos-compra" });

@@ -11,6 +11,7 @@ import { whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-client
 import { lerDadosPedido, valoresDasOs, type DadosPedido } from "@/lib/pedido-cliente/server";
 import { diasEsperando, inicioDaEspera, modoEfetivo, reais } from "@/lib/pedido-cliente/regra";
 import { ACAO_TRILHA_RESOLVIDO, podePedidoNoPortal, resolvidoPorOutroMeio, type TipoItemPedido } from "@/lib/pedido-cliente/lembretes";
+import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 
 const num = (v: unknown) => Number(v ?? 0) || 0;
 
@@ -185,7 +186,7 @@ export async function pedidosEnviadosPeloPortal(empresaId: string, clienteId: st
     idsOs.length ? prisma.ordemServico.findMany({ where: { id: { in: idsOs }, empresaId, clienteId }, select: { id: true, numero: true } }) : [],
     idsOrc.length ? prisma.orcamento.findMany({ where: { id: { in: idsOrc }, empresaId, clienteId }, select: { id: true, codigo: true } }) : [],
   ]);
-  const nome = new Map<string, string>([...oss.map((o) => [o.id, o.numero] as const), ...orcs.map((o) => [o.id, `Orçamento ${o.codigo}`] as const)]);
+  const nome = new Map<string, string>([...oss.map((o) => [o.id, o.numero] as const), ...orcs.map((o) => [o.id, tituloDoOrcamentoParaOCliente({ codigo: o.codigo })] as const)]);
   return ps.map((p) => ({
     id: p.id, numero: p.numero, data: p.data, valor: p.valor == null ? null : Number(p.valor), situacao: p.situacao,
     motivoRecusa: p.situacao === "RECUSADO" ? p.motivoRecusa : null, enviadoEm: p.criadoEm, conferidoEm: p.conferidoEm, anexoNome: p.anexoNome,

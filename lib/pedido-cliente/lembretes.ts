@@ -18,6 +18,7 @@
  *  - o pedido do portal RECUSADO vai por e-mail ao cliente, com o motivo.
  */
 import { limparMotivo, MOTIVO_MAX, MOTIVO_MIN, reais } from "@/lib/pedido-cliente/regra";
+import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 
 /* ───────── a situação do pedido ───────── */
 
@@ -179,7 +180,7 @@ const dataBR = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/S
 /** A linha de cada item no e-mail: "OS-1410 · concluída em 19/11/2026 · R$ 1.800,00 · há 9 dias" */
 export function linhaItem(i: ItemLembrete): string {
   const partes = [
-    i.tipo === "os" ? i.numero : `Orçamento ${i.numero}`,
+    i.tipo === "os" ? i.numero : tituloDoOrcamentoParaOCliente({ codigo: i.numero }),
     i.concluidoEm ? `${i.tipo === "os" ? "concluída" : "aprovado"} em ${dataBR(i.concluidoEm)}` : null,
     i.valor > 0 ? reais(i.valor) : null,
     i.diasEsperando ? `há ${i.diasEsperando} dia${i.diasEsperando === 1 ? "" : "s"}` : null,
