@@ -14,7 +14,7 @@ const MIN = 60_000;
 
 export type TipoTentativa = "LOGIN" | "ESQUECI_SENHA" | "TROCA_SENHA" | "PORTAL_LOGIN" | "PORTAL_TROCA_SENHA" | "CHAMADO_PUBLICO"
   | "ADMISSAO_PUBLICA" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
-  | "DEFINIR_SENHA" | "CONVITE_ENVIO";
+  | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "CHAMADO_QR_ETIQUETA";
 type Alvo = "email" | "ip" | "usuario";
 
 export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Record<Alvo, number>> }> = {
@@ -42,6 +42,9 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   DEFINIR_SENHA: { janelaMs: 60 * MIN, max: { ip: 20 } },
   // Convite de acesso enviado (por login convidado): o reenvio normal sobra; não vira máquina de mandar e-mail.
   CONVITE_ENVIO: { janelaMs: 60 * MIN, max: { usuario: 10 } },
+  // SEG-14: chamados SEM LOGIN abertos pela mesma etiqueta do QR em 24 horas (o alvo "usuario" é a etiqueta).
+  // Conta só o chamado criado; com IPs trocados, o limite por IP sozinho não segura a fila de OS.
+  CHAMADO_QR_ETIQUETA: { janelaMs: 24 * 60 * MIN, max: { usuario: 20 } },
 };
 const RETENCAO_MS = 24 * 60 * MIN;
 
