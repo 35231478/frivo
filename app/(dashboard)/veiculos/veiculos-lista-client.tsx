@@ -95,9 +95,12 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
 
   // Mais ações: Importar planilha (o que antes era o botão solto no alto), para quem gerencia a frota; Exportar para o
   // Excel (VO-05: a planilha da frota já existia no servidor, sem o item na tela), para quem vê a lista
+  // A mesma regra da rota da planilha (lib/importacao/servidor › temRequisito): sem requisito, liberado
+  const reqExportar = PERMISSOES_EXPORTACAO.veiculos;
+  const podeExportar = !reqExportar || reqExportar.some(([m, a]) => pode(m, a));
   const maisAcoes: AcaoLista[] = [
     ...(podeGerenciar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "veiculos" } } satisfies AcaoLista] : []),
-    ...(PERMISSOES_EXPORTACAO.veiculos.some(([m, a]) => pode(m, a)) ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/veiculos/exportar", download: true, dados: { "data-exportar-veiculos": "" } } satisfies AcaoLista] : []),
+    ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/veiculos/exportar", download: true, dados: { "data-exportar-veiculos": "" } } satisfies AcaoLista] : []),
   ];
 
   return (

@@ -57,7 +57,8 @@ describe("VO-05: Exportar para o Excel em Estoque e Veículos", () => {
   it("a tela decide pela mesma tabela de permissões da rota da planilha", () => {
     expect(PERMISSOES_EXPORTACAO.estoque).toEqual([["estoque", "visualizar"]]);
     expect(PERMISSOES_EXPORTACAO.veiculos).toEqual([["veiculos", "visualizar"]]);
-    expect(fonte("app/(dashboard)/estoque/page.tsx")).toContain("podeExportar={PERMISSOES_EXPORTACAO.estoque.some(([m, a]) => pode(u.permissoes, m, a, u.role))}");
-    expect(fonte("app/(dashboard)/veiculos/veiculos-lista-client.tsx")).toContain("PERMISSOES_EXPORTACAO.veiculos.some(([m, a]) => pode(m, a))");
+    expect(fonte("app/(dashboard)/estoque/page.tsx")).toContain("podeExportar={temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role)}");
+    expect(fonte("app/(dashboard)/veiculos/veiculos-lista-client.tsx")).toContain("const reqExportar = PERMISSOES_EXPORTACAO.veiculos;");
+    expect(fonte("app/(dashboard)/veiculos/veiculos-lista-client.tsx")).toContain("const podeExportar = !reqExportar || reqExportar.some(([m, a]) => pode(m, a));");
   });
 });
