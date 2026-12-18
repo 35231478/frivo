@@ -59,7 +59,7 @@ vi.mock("@/lib/prisma", () => {
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 
-import { executarFerramenta, ferramentasDisponiveis, FERRAMENTAS, type ContextoIA } from "@/lib/ia/ferramentas";
+import { executarFerramenta, ferramentasDisponiveis, FERRAMENTAS, iaNoTopo, type ContextoIA } from "@/lib/ia/ferramentas";
 import { custoUsd, ErroIA, INSTRUCOES, responderPergunta, type ClienteIA } from "@/lib/ia/assistente";
 
 const ctx = (permissoes: Permissoes, empresaId = "e1", role = "OPERADOR"): ContextoIA => ({ empresaId, usuarioId: `u-${empresaId}`, permissoes, role });
@@ -125,6 +125,24 @@ describe("ferramentas oferecidas conforme a permissão do perfil", () => {
 
   it("ADMIN: todas", () => {
     expect(nomes(ctx({}, "e1", "ADMIN"))).toHaveLength(FERRAMENTAS.length);
+  });
+});
+
+describe("decisão do Edione (18/12): o ícone do Frivo IA no topo", () => {
+  it("só aparece com a IA configurada", () => {
+    expect(iaNoTopo(false, ctx({}, "e1", "ADMIN"))).toBe(false);
+    expect(iaNoTopo(true, ctx({}, "e1", "ADMIN"))).toBe(true);
+  });
+
+  it("some sem permissão: o perfil não pode perguntar nada", () => {
+    expect(iaNoTopo(true, ctx({ dashboard: { visualizar: true } } as Permissoes))).toBe(false);
+    expect(iaNoTopo(true, ctx(PRESETS.TECNICO))).toBe(true);
+  });
+
+  it("some com os módulos desligados: só o Financeiro no perfil e o Financeiro desligado", () => {
+    const soFinanceiro = { financeiro: { visualizar: true, contasReceber: true } } as Permissoes;
+    expect(iaNoTopo(true, ctx(soFinanceiro))).toBe(true);
+    expect(iaNoTopo(true, { ...ctx(soFinanceiro), desligados: new Set(["financeiro"]) })).toBe(false);
   });
 });
 

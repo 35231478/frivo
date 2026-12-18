@@ -1,16 +1,23 @@
 // @vitest-environment happy-dom
 /**
- * IN-08 (varredura 16/12): o botão "Frivo IA" do painel só aparece com a IA configurada. Sem a chave,
- * antes ele abria só para dizer "indisponível". O painel (servidor) manda só o booleano, nunca a chave.
+ * Frivo IA na tela.
+ *  - IN-08 (varredura 16/12): só aparece com a IA configurada; o servidor manda só o booleano, nunca a chave.
+ *  - Decisão do Edione (18/12): volta como um ícone discreto no topo, ao lado de Conversas e do sino (como o
+ *    assistente no topo do CA). Nenhum botão flutuante em tela nenhuma; sem brilho, gradiente nem animação;
+ *    tooltip "Frivo IA"; o clique abre o mesmo painel. Some com o módulo desligado ou sem permissão
+ *    (lib/ia/ferramentas › iaNoTopo, testado em frivo-ia.test.ts).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { FrivoIA } from "@/components/ia/frivo-ia";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const RAIZ = path.resolve(__dirname, "../..");
+const ler = (p: string) => readFileSync(path.join(RAIZ, p), "utf8");
 
 let caixa: HTMLDivElement; let root: Root;
 beforeEach(() => {
@@ -19,40 +26,78 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; });
 
-const montar = async (configurada: boolean) => {
-  await act(async () => { root.render(createElement(FrivoIA, { configurada })); });
+const montar = async () => {
+  await act(async () => { root.render(createElement(FrivoIA)); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+};
+const botao = () => document.querySelector<HTMLButtonElement>('[data-acao="abrir-frivo-ia"]');
+const abrir = async () => {
+  await act(async () => { botao()!.click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 };
 
-describe("IN-08: o botão Frivo IA", () => {
-  it("sem a IA configurada: o botão não aparece (e nada é consultado)", async () => {
-    await montar(false);
-    expect(document.querySelector('[data-acao="abrir-frivo-ia"]')).toBeNull();
+describe("o ícone do Frivo IA no topo", () => {
+  it("é um ícone só, com o tooltip Frivo IA, no lugar onde foi posto (não flutua) e sem consultar nada antes do clique", async () => {
+    await montar();
+    const b = botao()!;
+    expect(b).toBeTruthy();
+    expect(caixa.contains(b)).toBe(true);
+    expect(b.getAttribute("title")).toBe("Frivo IA");
+    expect(b.getAttribute("aria-label")).toBe("Frivo IA");
+    expect(b.textContent).toBe("");
+    expect(b.className).not.toMatch(/\bfixed\b|bottom-|shadow|rounded-full|gradient|animate-/);
     expect((globalThis as any).fetch).not.toHaveBeenCalled();
   });
 
-  it("com a IA configurada: o botão aparece", async () => {
-    await montar(true);
-    expect(document.querySelector('[data-acao="abrir-frivo-ia"]')?.textContent).toContain("Frivo IA");
+  it("o clique abre o mesmo painel", async () => {
+    await montar();
+    await abrir();
+    expect(document.querySelector('[data-painel="frivo-ia"]')).toBeTruthy();
+    expect(botao()!.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("18/12 (Visão geral): o botão saiu do painel (a volta é decisão do Edione); a chave nunca vai para a tela", () => {
-    const pagina = readFileSync(path.resolve(__dirname, "../../app/(dashboard)/dashboard/page.tsx"), "utf8");
+  it("o topo desenha o ícone só quando o layout manda (IA configurada e algo que o perfil pode perguntar)", () => {
+    const header = ler("components/layout/header.tsx");
+    expect(header).toContain("{frivoIA && <FrivoIA />}");
+    // ao lado de Conversas e do sino
+    expect(header.indexOf("<FrivoIA />")).toBeLessThan(header.indexOf("<IconeConversas />"));
+    expect(header.indexOf("<IconeConversas />")).toBeLessThan(header.indexOf("data-botao-sino"));
+    const layout = ler("app/(dashboard)/layout.tsx");
+    expect(layout).toMatch(/iaNoTopo\(!!process\.env\.ANTHROPIC_API_KEY,/);
+    expect(layout).toContain("frivoIA={frivoIA}");
+  });
+
+  it("nenhuma outra tela desenha o Frivo IA (sem botão flutuante na lista de OS, no app do técnico nem no portal)", () => {
+    const usos: string[] = [];
+    const varrer = (dir: string) => {
+      for (const n of readdirSync(path.join(RAIZ, dir), { withFileTypes: true })) {
+        const p = path.join(dir, n.name);
+        if (n.isDirectory()) { varrer(p); continue; }
+        if (p.endsWith(".tsx") && /<FrivoIA\b/.test(readFileSync(path.join(RAIZ, p), "utf8"))) usos.push(p);
+      }
+    };
+    varrer("app"); varrer("components");
+    expect(usos).toEqual(["components/layout/header.tsx"]);
+  });
+
+  it("18/12 (Visão geral): o painel não traz a IA; a chave nunca vai para a tela", () => {
+    const pagina = ler("app/(dashboard)/dashboard/page.tsx");
     expect(pagina).not.toMatch(/FrivoIA|ANTHROPIC_API_KEY/);
+    expect(ler("components/ia/frivo-ia.tsx")).not.toMatch(/ANTHROPIC|process\.env/);
   });
 });
 
-describe("anotação do Edione (16/12): o Painel sem cara de IA", () => {
-  it("o botão e o painel do Frivo IA não usam o ícone de brilho (Sparkles)", () => {
-    const fonte = readFileSync(path.resolve(__dirname, "../../components/ia/frivo-ia.tsx"), "utf8");
+describe("anotação do Edione (16/12 e 18/12): sem cara de IA", () => {
+  it("o ícone e o painel não usam brilho (Sparkles), gradiente nem animação no ícone", () => {
+    const fonte = ler("components/ia/frivo-ia.tsx");
     expect(fonte).not.toMatch(/\bSparkles\b/);
+    expect(fonte).not.toMatch(/bg-gradient|bg-linear|\bfrom-[a-z]/);
   });
 
   it("indisponível: a mensagem não fala de chave nem de fornecedor", async () => {
     (globalThis as any).fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ disponivel: false, ferramentas: [] }) }));
-    await montar(true);
-    await act(async () => { (document.querySelector('[data-acao="abrir-frivo-ia"]') as HTMLButtonElement).click(); });
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    await montar();
+    await abrir();
     const painel = document.querySelector('[data-painel="frivo-ia"]')?.textContent ?? "";
     expect(painel).toContain("O Frivo IA está indisponível no momento.");
     expect(painel).not.toMatch(/Anthropic|chave/i);

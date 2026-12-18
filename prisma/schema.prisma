@@ -1261,6 +1261,9 @@ model Usuario {
   /// "Apenas um dispositivo ativo" (Configuracao.appUmDispositivo): nonce do login atual.
   /// Entrar em outro aparelho regrava o nonce; a sessão anterior cai na leitura seguinte (lib/sessao-ativa).
   sessaoAtiva     String?   @map("sessao_ativa")
+  /// SEG-15: os logins (nonce `sa` do token) que já usaram o "Sair": o servidor recusa esses tokens na hora
+  /// (lib/acesso/sessoes-encerradas). Só os últimos 50; os outros aparelhos da pessoa continuam.
+  sessoesEncerradas String[] @default([]) @map("sessoes_encerradas")
   /// Troca de senha no 1º acesso: a senha foi definida por OUTRA pessoa (1º admin criado em Empresas,
   /// acesso ao app dado ou redefinido na ficha do colaborador). Até a própria pessoa trocar, o sistema
   /// só abre a tela de troca (middleware + lib/acesso/troca-obrigatoria). Ela mesma trocando: volta a false.
@@ -1869,6 +1872,9 @@ model ContatoCliente {
   /// Acessos por local (#607, item e): a empresa bloqueou o acesso. Não entra no portal até a empresa desbloquear; a vaga
   /// continua ocupada e o Administrador do cliente não desbloqueia. Vazio = não bloqueado (todos os de hoje).
   acessoBloqueadoEm DateTime? @map("acesso_bloqueado_em")
+  /// SEG-15: os logins do portal (`sid` do token) que já usaram o "Sair": o servidor recusa esses tokens na hora
+  /// (lib/acesso/sessoes-encerradas). Só os últimos 50.
+  sessoesEncerradas String[] @default([]) @map("sessoes_encerradas")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")

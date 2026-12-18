@@ -68,5 +68,8 @@ declare module "next-auth/jwt" {
     papel?: "ADMINISTRADOR" | "LOCAL" | null;
     locais?: string[];
     localPadrao?: string | null;
+    /** Só no PORTAL (SEG-15): o código deste login (o "Sair" o encerra no servidor) e quando ele começou (ms; 30 dias no máximo) */
+    sid?: string;
+    inicio?: number;
   }
 }

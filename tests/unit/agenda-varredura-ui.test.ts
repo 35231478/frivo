@@ -169,6 +169,14 @@ describe("CAL-04, 05, 08, 10 e OP M12: modais e textos", () => {
     }
   });
 
+  it("OP M12 (prints do Field): a Nova OS também fica no topo da Agenda, para quem pode criar OS", () => {
+    const p = fonte("app/(dashboard)/calendario/page.tsx");
+    expect(p).toContain('const podeCriarOs = pode(permissoes, "ordens", "criar", role);');
+    expect(p).toContain('{podeCriarOs && <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-agenda-nova-os": "" }} />}');
+    // na barra, depois de Mês/Semana (como no Field: a ação primária fica na ponta direita)
+    expect(p.indexOf("data-agenda-nova-os")).toBeGreaterThan(p.indexOf(">Semana</Link>"));
+  });
+
   it("o número da OS no balão, sem \"OS #\"; o selo \"responsável\" neutro", () => {
     const g = fonte("components/calendario/calendario-grid.tsx");
     expect(g).not.toContain("OS #{");

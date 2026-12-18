@@ -17,6 +17,8 @@ import { registrarVisualizacao } from "@/lib/orcamentos/ciclo-server";
 import { getPortalBranding } from "@/lib/portal-server";
 import { abertaPeloPortal } from "@/lib/portal/paginas-publicas";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { orcamentoCancelado } from "@/lib/publico/cancelado";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +45,8 @@ export default async function OrcamentoPublicoPage({
   });
 
   if (!orcamento) notFound();
+  // SEG-12: cancelado, o link mostra só "cancelado" (nada do cliente nem dos valores)
+  if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado />;
 
   const proposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   const equipamentos = proposta && orcamento.equipamentosCobertos.length
