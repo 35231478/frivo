@@ -1,6 +1,8 @@
 /**
- * COBERTURA DO OPERACIONAL — VO-16: textos que mandavam para a "aba Comercial" da OS, que não existe mais.
- * A ficha tem Produtos e Serviços. Cada atalho já abria a aba certa; só o texto citava a aba antiga.
+ * COBERTURA DO OPERACIONAL — VO-16: textos que mandavam para abas da OS que não existem mais ("Comercial" e
+ * "Materiais & Compras"). A ficha tem Produtos, Serviços e Movimentações. Cada atalho já abria a aba certa; só o texto
+ * citava a aba antiga.
+ *  - Material separado sem consumo ou sobra a devolver: o que falta aponta Movimentações.
  *  - Cobrança, "Nada a faturar" e "Nada a cobrar": o atalho abre Serviços, e o texto diz Serviços.
  *  - Aviso de produto fora da separação: o atalho abre Produtos, e o botão diz Produtos; a mensagem manda lançar
  *    como material de um serviço, na aba Serviços.
@@ -38,6 +40,14 @@ describe("VO-16 — nenhum texto de tela cita a aba Comercial", () => {
     expect(aviso).toContain(">Abrir a aba Produtos</button>");
     expect(aviso).toContain(">Abrir a aba Produtos da OS</Link>");
     expect(avisoProdutosFora(1)).toMatch(/material de um serviço na aba Serviços da OS\.$/);
+  });
+
+  it("o que falta de material (consumo e devolução) aponta a aba Movimentações, para onde o link antigo 'materiais' leva", () => {
+    expect(destinoDoLink("materiais").aba).toBe("movimentacoes");
+    for (const f of ["lib/estoque/separacao.ts", "components/forms/configuracoes-client.tsx"]) {
+      expect(semComentarios(ler(f)), f).not.toMatch(/Materiais (&|&amp;) Compras/);
+    }
+    expect(ler("lib/estoque/separacao.ts")).toContain("— aba Movimentações`");
   });
 
   it("histórico dos itens marcados ao concluir: desmarca-se em Serviços", () => {

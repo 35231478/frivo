@@ -224,14 +224,14 @@ export function textoPortaoPrestacao(materiais: MaterialSeparavel[]): string | n
   if (semConsumo.length) partes.push(`informar o consumo de ${semConsumo.map((m) => `${m.descricao} ${formatarQtd(m.quantidadeSeparada)} ${m.unidade}`).join(", ")}`);
   const sobras = materiais.filter((m) => m.quantidade > 0 && aDevolver(m, false) > 0);
   if (sobras.length) partes.push(`devolver ao estoque ${sobras.map((m) => `${m.descricao} ${formatarQtd(aDevolver(m, false))} ${m.unidade}`).join(", ")}`);
-  return partes.length ? `${partes.join(" e ")} — aba Materiais & Compras` : null;
+  return partes.length ? `${partes.join(" e ")} — aba Movimentações` : null;
 }
 
 /** Portão 1 (E4.2): o texto do que falta quando há material separado sem consumo informado; null = nada falta. */
 export function textoPortaoConsumo(materiais: MaterialSeparavel[]): string | null {
   const l = semConsumoInformado(materiais);
   if (!l.length) return null;
-  return `informar o consumo do material separado (${l.map((m) => `${m.descricao} ${formatarQtd(m.quantidadeSeparada)} ${m.unidade}`).join(", ")}) — aba Materiais & Compras`;
+  return `informar o consumo do material separado (${l.map((m) => `${m.descricao} ${formatarQtd(m.quantidadeSeparada)} ${m.unidade}`).join(", ")}) — aba Movimentações`;
 }
 
 /** Aviso (não trava) quando o saldo disponível não cobre o que vai ser separado agora. */
