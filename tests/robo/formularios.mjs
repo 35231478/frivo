@@ -10,7 +10,7 @@ export const CADASTROS_FORA = [
   { rota: /\/foto$/, motivo: "pede a câmera" },
 ];
 
-const SALVAR = /^(salvar|criar|cadastrar|adicionar|registrar|concluir|gravar)\b/i;
+const SALVAR = /^(salvar|criar|cadastrar|adicionar|registrar|concluir|gravar)$|^(salvar|criar|cadastrar) (o |a )?\S+$/i;
 const SUCESSO = /salv[oa]|criad[oa]|cadastrad[oa]|registrad[oa]|atualizad[oa]|exclu[íi]d[oa]|removid[oa]/i;
 
 /** CPF e CNPJ válidos (dígitos verificadores certos): os formulários validam. */
@@ -84,11 +84,16 @@ function mensagensDeErro() {
 }
 
 async function clicarSalvar(page) {
-  const escopo = (await page.locator("[role=dialog]").count()) ? page.locator("[role=dialog]").last() : page.locator("main");
-  let b = escopo.locator("button[type=submit]:visible").first();
-  if (!(await b.count())) b = escopo.getByRole("button", { name: SALVAR }).first();
+  // a tela recém-aberta ainda pode estar hidratando: espera algum botão de salvar aparecer
+  await page.getByRole("button", { name: SALVAR }).or(page.locator("button[type=submit]")).locator("visible=true").first().waitFor({ timeout: 8000 }).catch(() => {});
+  // um diálogo VISÍVEL (o formulário que abre por cima) manda; senão, a página inteira (o "Salvar" fica no cabeçalho)
+  const dialogo = page.locator("[role=dialog]:visible");
+  const escopo = (await dialogo.count()) ? dialogo.last() : page.locator("body");
+  let b = escopo.getByRole("button", { name: SALVAR }).locator("visible=true").first();
+  if (!(await b.count())) b = escopo.locator("button[type=submit]:visible").first();
   if (!(await b.count())) return false;
-  await b.click({ timeout: 4000 }).catch(() => {});
+  // o aviso do passo anterior ("Cliente salvo") pode estar por cima do botão: sem clique normal, dispara o evento
+  await b.click({ timeout: 3000 }).catch(() => b.dispatchEvent("click").catch(() => {}));
   await page.waitForTimeout(1500);
   await page.waitForLoadState("load", { timeout: 15_000 }).catch(() => {});
   return true;
@@ -96,9 +101,14 @@ async function clicarSalvar(page) {
 
 const textoDaTela = (page) => page.evaluate(() => document.body.innerText).catch(() => "");
 
+/** Salvou? Saiu da tela do formulário ou apareceu um aviso de sucesso (espera até 6 s: salvar pode demorar). */
 async function sucesso(page, urlForm) {
-  if (new URL(page.url()).pathname !== new URL(urlForm).pathname) return true;
-  return SUCESSO.test(await page.locator("[data-sonner-toast], [role=status]").allInnerTexts().then((x) => x.join(" ")).catch(() => ""));
+  for (let i = 0; i < 12; i++) {
+    if (new URL(page.url()).pathname !== new URL(urlForm).pathname) return true;
+    if (SUCESSO.test(await page.locator("[data-sonner-toast], [role=status]").allInnerTexts().then((x) => x.join(" ")).catch(() => ""))) return true;
+    await page.waitForTimeout(500);
+  }
+  return false;
 }
 
 /** Procura o registro na lista (usa a busca da lista, se houver). */
@@ -159,28 +169,37 @@ export async function exercitarCadastro(page, { base, rota, controle, monitor })
     // 4. editar: abre o registro, acha "Editar", troca o nome
     await page.getByText(marca).first().click({ timeout: 4000 }).catch(() => {});
     await page.waitForTimeout(1200);
-    const editar = page.getByRole("link", { name: /^editar/i }).or(page.getByRole("button", { name: /^editar/i })).first();
+    const editar = page.getByRole("link", { name: /^editar/i }).or(page.getByRole("button", { name: /^editar/i })).locator("visible=true").last();
     if (await editar.count()) { await editar.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(1500); }
-    const campo = page.locator(`input[value="${marca}"], textarea:has-text("${marca}")`).first();
-    if (!(await campo.count())) { r.parou = "editar: não achou o formulário de edição com o nome"; return r; }
+    // o campo com o nome do registro (pelo valor atual: o campo controlado do React nem sempre tem o atributo value)
+    const temCampo = await page.evaluate((m) => {
+      const el = [...document.querySelectorAll("input, textarea")].find((e) => e.value === m && !e.readOnly && !e.disabled && e.offsetParent);
+      if (el) el.setAttribute("data-robo-nome", "");
+      return !!el;
+    }, marca).catch(() => false);
+    if (!temCampo) { r.parou = "editar: não achou o formulário de edição com o nome"; return r; }
+    const campo = page.locator("[data-robo-nome]").first();
     const urlEdit = page.url();
     await campo.fill(`${marca} editado`).catch(() => {});
     await clicarSalvar(page);
-    r.etapas.editou = (await sucesso(page, urlEdit)) && (await naLista(page, base, rotaLista, `${marca} editado`));
+    // a prova é a lista mostrar o nome novo (há edição que salva sem sair da tela nem mostrar aviso)
+    await sucesso(page, urlEdit);
+    r.etapas.editou = await naLista(page, base, rotaLista, `${marca} editado`);
     if (!r.etapas.editou) { r.parou = "editar: não confirmou a alteração"; return r; }
     // 5. excluir: o botão na ficha, no "..." ou na linha; confirma (o registro é do robô)
     await page.getByText(`${marca} editado`).first().click({ timeout: 4000 }).catch(() => {});
     await page.waitForTimeout(1200);
-    let excluir = page.getByRole("button", { name: /^(excluir|apagar|remover)/i }).first();
+    const EXCLUIR = /^(excluir|apagar|remover|inativar|desativar)/i;
+    let excluir = page.getByRole("button", { name: EXCLUIR }).locator("visible=true").last();
     if (!(await excluir.count())) {
       const mais = page.locator("main button[aria-haspopup=menu]").first();
-      if (await mais.count()) { await mais.click({ timeout: 2000 }).catch(() => {}); excluir = page.getByRole("menuitem", { name: /^(excluir|apagar|remover)/i }).first(); }
+      if (await mais.count()) { await mais.click({ timeout: 2000 }).catch(() => {}); excluir = page.getByRole("menuitem", { name: EXCLUIR }).first(); }
     }
-    if (!(await excluir.count())) { r.parou = "excluir: sem botão de excluir"; return r; }
+    if (!(await excluir.count())) { r.parou = "excluir: sem botão de excluir ou inativar"; return r; }
     page.once("dialog", (d) => d.accept().catch(() => {}));
     await excluir.click({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(600);
-    const confirmar = page.locator("[role=alertdialog], [role=dialog]").last().getByRole("button", { name: /^(excluir|apagar|remover|confirmar|sim)/i }).first();
+    const confirmar = page.locator("[role=alertdialog], [role=dialog]").last().getByRole("button", { name: /^(excluir|apagar|remover|inativar|desativar|confirmar|sim)/i }).first();
     if (await confirmar.count()) await confirmar.click({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(1500);
     r.etapas.excluiu = !(await naLista(page, base, rotaLista, `${marca} editado`));
