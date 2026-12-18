@@ -1,0 +1,301 @@
+#!/usr/bin/env node
+// ROBÔ DE VARREDURA DO FRIVO — entra com cada perfil do seed de QA, passa por todas as telas (1440 e 390), clica em tudo
+// e escreve o relatório de pontas soltas. Ver tests/robo/README.md.
+//
+//   node tests/robo/varredura.mjs --modo completo     (toda madrugada no CI; local: ~1 a 2 h)
+//   node tests/robo/varredura.mjs --modo rapido       (o subconjunto do PR: telas principais de cada perfil)
+//
+// Opções: --perfis admin,tecnico  --porta 3399  --dev (next dev em vez do build)  --saida <pasta>  --relatorio <pasta>
+//         --limite-rotas N (para testar o próprio robô)  --sem-servidor (usa ROBO_BASE_URL já no ar; ver README)
+//         --prazo M (minutos: passado o prazo, só checa as telas, sem cliques nem links; o relatório sai sempre)
+import fs from "node:fs";
+import path from "node:path";
+import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { carregarPlaywright } from "../e2e/ambiente.mjs";
+import { exigirBancoDeTeste, exigirEnderecoDeTeste } from "./seguranca.mjs";
+import { subirServidor } from "./servidor.mjs";
+import { descobrirRotas, resolverDinamicas, caminhoComTokenInexistente, regexDoPadrao } from "./rotas.mjs";
+import { lerTela, monitorar, LINK_PROIBIDO } from "./checagens.mjs";
+import { novoContexto, entrar } from "./navegador.mjs";
+import { explorarTela } from "./explorar.mjs";
+import { exercitarCadastro } from "./formularios.mjs";
+import { PERFIS, SENHA_DEMO } from "./perfis.mjs";
+import { montarRelatorio } from "./relatorio.mjs";
+import { EXCECOES } from "./excecoes.mjs";
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ = path.resolve(AQUI, "../..");
+
+function opcoes(argv) {
+  const o = { modo: "completo", prazo: null, porta: 3399, dev: false, semServidor: false, perfis: null, limiteRotas: Infinity, saida: path.join(RAIZ, "tests/robo/saida"), relatorio: path.join(RAIZ, "docs/varredura/robo") };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const v = () => argv[++i];
+    if (a === "--modo") o.modo = v();
+    else if (a === "--porta") o.porta = Number(v());
+    else if (a === "--dev") o.dev = true;
+    else if (a === "--sem-servidor") o.semServidor = true;
+    else if (a === "--perfis") o.perfis = v().split(",");
+    else if (a === "--limite-rotas") o.limiteRotas = Number(v());
+    else if (a === "--prazo") o.prazo = Number(v());
+    else if (a === "--saida") o.saida = path.resolve(v());
+    else if (a === "--relatorio") o.relatorio = path.resolve(v());
+    else throw new Error(`Opção desconhecida: ${a}`);
+  }
+  if (!["completo", "rapido"].includes(o.modo)) throw new Error("--modo completo | rapido");
+  return o;
+}
+
+const MODO = {
+  completo: { cliquesPorTela: 30, cliquesMoldura: 40, linksPorPerfil: 800, prints: 600, cadastros: true, prazo: 190 },
+  rapido: { cliquesPorTela: 6, cliquesMoldura: 8, linksPorPerfil: 20, prints: 80, cadastros: false, prazo: 6 },
+};
+
+const slug = (s) => s.replace(/^\//, "").replace(/[^\w-]+/g, "_").slice(0, 60) || "raiz";
+const commitAtual = () => { try { return execSync("git rev-parse --short HEAD", { cwd: RAIZ }).toString().trim(); } catch { return "?"; } };
+
+async function main() {
+  const o = opcoes(process.argv.slice(2));
+  const cfg = MODO[o.modo];
+  const t0 = Date.now();
+  const prazoMs = (o.prazo ?? cfg.prazo) * 60_000;
+  let avisouPrazo = false;
+  const noPrazo = () => {
+    const ok = Date.now() - t0 < prazoMs;
+    if (!ok && !avisouPrazo) { avisouPrazo = true; console.log("[robô] prazo esgotado: daqui em diante só as checagens de tela (sem cliques e sem links)"); }
+    return ok;
+  };
+  // Travas antes de qualquer coisa: banco de teste local e endereço local
+  exigirBancoDeTeste(process.env.DATABASE_URL);
+  fs.rmSync(o.saida, { recursive: true, force: true });
+  fs.mkdirSync(path.join(o.saida, "prints"), { recursive: true });
+
+  const pw = await carregarPlaywright();
+  if (!pw) throw new Error("Playwright não encontrado: `npm i --no-save playwright` (ou defina E2E_PLAYWRIGHT_DIR).");
+
+  let servidor;
+  if (o.semServidor) {
+    const base = process.env.ROBO_BASE_URL ?? "";
+    exigirEnderecoDeTeste(base);
+    console.warn("[robô] --sem-servidor: o bloqueio de rede do SERVIDOR só vale se ele subiu com `npm run robo:servidor`.");
+    servidor = { base: base.replace(/\/$/, ""), parar: () => {}, logRede: process.env.ROBO_REDE_LOG ?? "" };
+  } else {
+    console.log(`[robô] subindo o servidor (${o.dev ? "next dev" : "next start"}) na porta ${o.porta}...`);
+    servidor = await subirServidor({ porta: o.porta, dev: o.dev, pastaSaida: o.saida });
+  }
+  const base = servidor.base;
+  console.log(`[robô] no ar: ${base}`);
+
+  const rotas = descobrirRotas(path.join(RAIZ, "app"));
+  const porPadrao = new Map(rotas.map((r) => [r.padrao, r]));
+  const padraoDe = (caminho) => {
+    const limpo = caminho.split(/[?#]/)[0].replace(/\/$/, "") || "/";
+    if (porPadrao.has(limpo)) return limpo;
+    const r = rotas.filter((x) => x.dinamica).sort((a, b) => b.padrao.split("/").length - a.padrao.split("/").length).find((x) => regexDoPadrao(x.padrao).test(limpo));
+    return r?.padrao ?? limpo;
+  };
+
+  const achados = [];
+  const cadastros = [];
+  const visitadas = new Set();
+  const hrefsVistos = new Set();
+  const foraNavegador = new Set();
+  let telasAbertas = 0, cliques = 0, nPrints = 0, escritasBloqueadas = 0;
+  const resumoPerfis = [];
+
+  const browser = await pw.chromium.launch();
+  const perfis = PERFIS.filter((p) => !o.perfis || o.perfis.includes(p.id));
+  try {
+    for (const perfil of perfis) {
+      const resumo = { id: perfil.id, nome: perfil.nome, telas: {}, cliques: 0, obs: "" };
+      resumoPerfis.push(resumo);
+      console.log(`\n[robô] perfil: ${perfil.nome}`);
+      let storageState;
+      if (perfil.login) {
+        try {
+          ({ storageState } = await entrar(browser, base, perfil, SENHA_DEMO));
+        } catch (e) {
+          resumo.obs = `não conseguiu entrar: ${String(e.message).slice(0, 160)}`;
+          achados.push({ tipo: "erro-servidor", perfil: perfil.id, tela: "1440", padrao: perfil.login, caminho: perfil.login, modulo: "entrada", detalhe: `login do perfil ${perfil.nome} falhou: ${String(e.message).slice(0, 200)}` });
+          continue;
+        }
+      }
+      const doPerfil = rotas.filter((r) => perfil.areas.includes(r.area));
+      let fila;
+      if (o.modo === "rapido") fila = perfil.principais.slice();
+      else fila = doPerfil.filter((r) => !r.dinamica).map((r) => r.padrao);
+      if (perfil.tokensInexistentes && o.modo === "completo") {
+        fila.push(...doPerfil.filter((r) => r.dinamica && /\[(token|codigo)\]/.test(r.padrao)).map((r) => caminhoComTokenInexistente(r.padrao)));
+      }
+      fila = fila.slice(0, o.limiteRotas);
+      const linksChecados = new Map();
+      const molduraVista = new Set();
+
+      for (const tela of ["1440", "390"]) {
+        const controle = { escrita: "bloqueada", foraBloqueadas: foraNavegador };
+        const ctx = await novoContexto(browser, { tela, storageState, base, controle });
+        const page = await ctx.newPage();
+        const monitor = monitorar(page, base);
+        controle.aoAbortar = (acao) => { escritasBloqueadas++; monitor.marcarAborto(acao); };
+        const fazPrint = async (nome) => {
+          if (nPrints >= cfg.prints) return null;
+          const arq = `prints/${String(++nPrints).padStart(4, "0")}-${perfil.id}-${tela}-${slug(nome)}.png`;
+          await page.screenshot({ path: path.join(o.saida, arq) }).catch(() => {});
+          return arq;
+        };
+        const percorrer = [...fila];
+        const feitas = new Set();
+        let nTelas = 0;
+        const clicaAqui = (o.modo === "rapido" && perfil.telasDeCliqueRapido ? perfil.telasDeCliqueRapido : perfil.telasDeClique).includes(tela);
+        while (percorrer.length) {
+          const caminho = percorrer.shift();
+          if (feitas.has(caminho)) continue;
+          feitas.add(caminho);
+          const padrao = padraoDe(caminho);
+          const rota = porPadrao.get(padrao);
+          const modulo = rota?.modulo ?? "outros";
+          const tokenFalso = caminho.includes("robo-token-inexistente") || caminho.includes("robo-nao-existe");
+          monitor.colher();
+          const tRota = Date.now();
+          const resp = await page.goto(base + caminho, { waitUntil: "load", timeout: 60_000 }).catch((e) => ({ erro: e }));
+          telasAbertas++; nTelas++;
+          await page.waitForTimeout(700);
+          const registrar = async (lista, comPrint = true) => {
+            if (!lista.length) return;
+            const arq = comPrint ? await fazPrint(caminho) : null;
+            for (const a of lista) achados.push({ perfil: perfil.id, tela, padrao, caminho, modulo, print: arq, ...a });
+          };
+          if (resp?.erro) { await registrar([{ tipo: "erro-servidor", detalhe: `a tela não abriu: ${String(resp.erro.message).split("\n")[0]}` }]); continue; }
+          const status = resp?.status?.() ?? 0;
+          const final = new URL(page.url());
+          visitadas.add(padrao);
+          if (/\/(portal\/)?login$/.test(final.pathname) && perfil.login && !/login$/.test(caminho)) {
+            resumo.obs = `a sessão caiu em ${caminho}`;
+            await registrar([{ tipo: "erro-servidor", detalhe: `a sessão caiu: ${caminho} levou ao login` }]);
+            break;
+          }
+          if (final.pathname === "/sem-permissao" && caminho !== "/sem-permissao") continue; // fora do perfil: previsto
+          const leitura = await page.evaluate(lerTela).catch((e) => ({ falhou: String(e.message) }));
+          const daTela = [];
+          if (status >= 500) daTela.push({ tipo: "erro-servidor", detalhe: `HTTP ${status}${tokenFalso ? " (link público com token inexistente: devia dar 404)" : ""}` });
+          else if (leitura.erroNaTela) daTela.push({ tipo: "erro-servidor", detalhe: `${leitura.erroNaTela}${tokenFalso ? " (token inexistente)" : ""}` });
+          if (!tokenFalso && (status === 404 || leitura.naoEncontrada) && final.pathname === caminho.split("?")[0]) daTela.push({ tipo: "nao-encontrada", detalhe: `HTTP ${status}: ${leitura.titulo ?? ""}` });
+          if (leitura.branca && status < 400) daTela.push({ tipo: "tela-em-branco", detalhe: `${leitura.textoLen} caracteres de texto e nenhuma imagem` });
+          if (leitura.rolagem && tela === "390") daTela.push({ tipo: "rolagem-horizontal", detalhe: leitura.rolagem });
+          if (leitura.cortado) daTela.push({ tipo: "texto-cortado-topo", detalhe: leitura.cortado });
+          for (const src of leitura.imagens ?? []) daTela.push({ tipo: "imagem-quebrada", detalhe: src.replace(base, "") });
+          daTela.push(...monitor.colher());
+          await registrar(daTela);
+          // links internos: guarda para resolver as rotas com registro e confere se abrem
+          const aChecar = [];
+          for (const h of leitura.links ?? []) {
+            hrefsVistos.add(h);
+            if (!noPrazo() || LINK_PROIBIDO.test(h) || linksChecados.has(h) || linksChecados.size + aChecar.length >= cfg.linksPorPerfil) continue;
+            if (fila.includes(h.split("#")[0])) { linksChecados.set(h, "visitada"); continue; } // a rota vai ser aberta de qualquer jeito
+            aChecar.push(h);
+          }
+          for (let i = 0; i < aChecar.length; i += 6) {
+            await Promise.all(aChecar.slice(i, i + 6).map(async (h) => {
+              const r = await page.request.get(base + h, { timeout: 30_000, maxRedirects: 5, failOnStatusCode: false }).catch(() => null);
+              const s = r?.status() ?? 0;
+              linksChecados.set(h, s);
+              if (s === 404 || s >= 500) await registrar([{ tipo: "link-quebrado", detalhe: `${h} → ${s || "sem resposta"}` }], false);
+            }));
+          }
+          // cliques
+          if (clicaAqui && noPrazo() && perfil.explorar(padrao) && status < 400 && !leitura.erroNaTela) {
+            const urlDaRota = page.url();
+            const aoSemAcao = async (item, loc) => {
+              let arq = null;
+              if (loc && nPrints < cfg.prints) {
+                await loc.evaluate((el) => { el.style.outline = "3px solid #e11d48"; el.style.outlineOffset = "2px"; }).catch(() => {});
+                arq = await fazPrint(`${caminho}-${item.nome}`);
+                await loc.evaluate((el) => { el.style.outline = ""; el.style.outlineOffset = ""; }).catch(() => {});
+              }
+              achados.push({ perfil: perfil.id, tela, padrao, caminho, modulo, print: arq, tipo: "botao-sem-acao", detalhe: `${item.nome} [${item.papel}]` });
+            };
+            const r1 = await explorarTela(page, { urlDaRota, monitor, limite: o.modo === "rapido" ? cfg.cliquesPorTela * (perfil.limiteCliques ? 2 : 1) : perfil.limiteCliques ?? cfg.cliquesPorTela, aoSemAcao });
+            const r2 = await explorarTela(page, { urlDaRota, monitor, limite: cfg.cliquesMoldura, escopo: "moldura", jaVistos: molduraVista, aoSemAcao });
+            for (const u of [...r1.navegou, ...r2.navegou]) { try { const p = new URL(u); if (p.origin === base) hrefsVistos.add(p.pathname + p.search); } catch { /* fora */ } }
+            cliques += r1.cliques + r2.cliques;
+            resumo.cliques += r1.cliques + r2.cliques;
+            const depois = monitor.colher();
+            if (depois.length) await registrar(depois.map((a) => ({ ...a, detalhe: `${a.detalhe} (depois de um clique)` })));
+          }
+          // rotas com registro: assim que um link leva a uma, ela entra na fila (no modo completo)
+          if (o.modo === "completo" && !percorrer.length) {
+            const novas = resolverDinamicas(doPerfil, hrefsVistos);
+            for (const [, c] of novas) if (!feitas.has(c) && fila.length < o.limiteRotas + 200) { fila.push(c); percorrer.push(c); }
+          }
+          console.log(`[robô] ${perfil.id} ${tela} ${caminho} (${((Date.now() - tRota) / 1000).toFixed(1)} s; ${achados.length} achados até agora)`);
+        }
+        resumo.telas[tela] = nTelas;
+        // cadastros (só administrador, 1440, modo completo)
+        if (perfil.cadastros && cfg.cadastros && tela === "1440" && noPrazo()) {
+          const novos = rotas.filter((r) => r.area === "interno" && /\/(novo|nova)$/.test(r.padrao)).slice(0, o.limiteRotas);
+          for (const r of novos) {
+            if (!noPrazo()) { cadastros.push({ rota: r.padrao, etapas: {}, parou: "prazo da rodada esgotado" }); continue; }
+            console.log(`[robô] cadastro ${r.padrao}`);
+            const c = await exercitarCadastro(page, { base, rota: r.padrao, controle, monitor });
+            cadastros.push({ rota: c.rota, etapas: c.etapas, parou: c.parou });
+            if (c.achados.length) {
+              const arq = await fazPrint(`${r.padrao}-cadastro`);
+              for (const a of c.achados) achados.push({ perfil: perfil.id, tela, padrao: r.padrao, caminho: r.padrao, modulo: r.modulo, print: arq, ...a });
+            }
+          }
+        }
+        await ctx.close();
+      }
+    }
+  } finally {
+    await browser.close().catch(() => {});
+    servidor.parar();
+  }
+
+  // Rede bloqueada do servidor
+  const contagem = new Map();
+  if (servidor.logRede && fs.existsSync(servidor.logRede)) {
+    for (const l of fs.readFileSync(servidor.logRede, "utf8").split("\n").filter(Boolean)) {
+      try { const { host } = JSON.parse(l); contagem.set(host, (contagem.get(host) ?? 0) + 1); } catch { /* linha cortada */ }
+    }
+  }
+  const alcance = new Set(perfis.flatMap((p) => p.areas));
+  const naoCobertas = rotas
+    .filter((r) => !visitadas.has(r.padrao))
+    .map((r) => ({
+      padrao: r.padrao,
+      motivo: !alcance.has(r.area) ? `área "${r.area}" fora dos perfis desta rodada`
+        : o.modo === "rapido" ? "fora do subconjunto rápido"
+          : r.padrao.includes("[...") ? "rota de captura (qualquer caminho): coberta pelo 404"
+            : r.dinamica ? "nenhuma tela levou a um registro deste tipo" : "não visitada (limite da rodada)",
+    }));
+  const resultado = {
+    modo: o.modo,
+    geradoEm: new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC",
+    commit: commitAtual(),
+    duracaoMin: Math.round((Date.now() - t0) / 60000),
+    rotas: { total: rotas.length, estaticas: rotas.filter((r) => !r.dinamica).length, dinamicas: rotas.filter((r) => r.dinamica).length, visitadas: visitadas.size, naoCobertas },
+    telasAbertas, cliques, escritasBloqueadas, prazoEsgotado: avisouPrazo,
+    perfis: resumoPerfis,
+    achados, cadastros,
+    rede: { servidor: [...contagem].map(([host, vezes]) => ({ host, vezes })).sort((a, b) => b.vezes - a.vezes), navegador: [...foraNavegador].sort() },
+  };
+  const { md, json, grupos } = montarRelatorio(resultado, { excecoes: EXCECOES });
+  fs.mkdirSync(o.relatorio, { recursive: true });
+  fs.writeFileSync(path.join(o.relatorio, "relatorio.md"), md + "\n");
+  fs.writeFileSync(path.join(o.relatorio, "relatorio.json"), JSON.stringify(json, null, 2) + "\n");
+  // cópia na pasta de saída (vai junto com os prints no artefato do CI)
+  fs.writeFileSync(path.join(o.saida, "relatorio.md"), md + "\n");
+  fs.writeFileSync(path.join(o.saida, "relatorio.json"), JSON.stringify(json, null, 2) + "\n");
+  const graves = grupos.filter((g) => g.gravidade === "grave").length;
+  console.log(`\n[robô] fim: ${telasAbertas} telas, ${cliques} cliques, ${grupos.length} achados (${graves} graves) em ${resultado.duracaoMin} min.`);
+  console.log(`[robô] relatório: ${path.relative(RAIZ, o.relatorio)}/relatorio.md; prints: ${path.relative(RAIZ, o.saida)}/prints`);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.split("## Achados por módulo")[0]);
+  if (process.env.ROBO_FALHAR_COM_GRAVE === "1" && graves > 0) process.exitCode = 1;
+}
+
+main().catch((e) => {
+  console.error(`[robô] ${e.stack ?? e}`);
+  process.exitCode = 2;
+});

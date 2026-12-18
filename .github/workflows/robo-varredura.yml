@@ -1,0 +1,85 @@
+# Robô de varredura (tests/robo/README.md): entra com cada perfil do seed de QA, passa por todas as telas em 1440 e 390,
+# clica em tudo e gera o relatório de pontas soltas. Roda contra um Postgres descartável do próprio job e um servidor
+# local com TODA a rede de fora bloqueada (e-mail, WhatsApp, PlugNotas, Inter, Itaú, mapas): nada sai do runner.
+#  - toda madrugada (05h UTC) e manual: varredura completa;
+#  - em todo PR: o subconjunto rápido (telas principais de cada perfil), com o robô limitado a 8 minutos.
+# O relatório e os prints de cada achado ficam no artefato "robo-varredura-<modo>" (os prints nunca vão para o repo).
+name: Robô de varredura
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "completo (todas as telas, cliques e cadastros) ou rapido (telas principais)"
+        type: choice
+        options: [completo, rapido]
+        default: completo
+  pull_request:
+
+concurrency:
+  group: robo-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  robo:
+    name: Robô de varredura (${{ github.event_name == 'pull_request' && 'rápido' || inputs.modo || 'completo' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 35 || 240 }}
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # banco de teste local do job (o robô recusa qualquer outro: tests/robo/seguranca.mjs)
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      NEXT_TELEMETRY_DISABLED: 1
+      MODO: ${{ github.event_name == 'pull_request' && 'rapido' || inputs.modo || 'completo' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Banco de QA (schema, empresa de demonstração e perfis do robô)
+        run: |
+          npx prisma db push --skip-generate
+          npx vite-node --config vitest.config.ts scripts/vendas/seed-demo.ts
+          npm run robo:seed
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            next-${{ runner.os }}-
+      - run: npm run build
+      - name: Playwright (Chromium)
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Robô (${{ env.MODO }})
+        timeout-minutes: ${{ env.MODO == 'rapido' && 8 || 200 }}
+        run: node tests/robo/varredura.mjs --modo "$MODO"
+      - name: Relatório e prints
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robo-varredura-${{ env.MODO }}
+          path: tests/robo/saida
+          retention-days: 14
+          if-no-files-found: ignore
