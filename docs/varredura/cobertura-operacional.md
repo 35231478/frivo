@@ -62,6 +62,8 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-08 | Média | Filtro Cliente de OS, Atividades, Agenda, Equipamentos, Orçamentos (e Contratante) e Contratos | As opções mostram o fantasia, mas vinham na ordem da razão social: Academia, Edifício, Casa, Clínica... | OS › Filtros › Cliente | PR #1066 |
 | VO-09 | Baixa | App do técnico › equipamento da OS | O texto para leitor de tela do progresso conta as fotos de antes e depois ("0 de 20"); o rodapé não ("Faltam 18") | Abrir um equipamento com fotos mínimas no tipo de OS e ler `[data-progresso]` | Aberto. Só leitor de tela; a barra visível não mostra número |
 | VO-10 | Baixa | App do técnico › Chat (390) | O placeholder "Escreva para o escritório" sai cortado ("Escreva para o escritóri"); com nome personalizado corta mais | Chat no celular de 390 | Aberto. Os testes `chat-1-*` travam o texto; encurtar pede decidir a redação |
+| VO-11 | Baixa | Inativar de cadastro (Configurações e cadastros com o aviso de impacto) | "Não está em uso em nenhum registro." aparecia na caixa âmbar de alerta, como se houvesse risco | Configurações › Marcadores, Inativar um marcador sem uso | PR #1076 |
+| VO-12 | Média | Linha do tempo | O total "N atividades em dd/mm" ignorava os filtros de Técnico e Equipe: com Rafael, 2 cartões na tela e "4 atividades" no topo | Linha do tempo de hoje, Filtros, Técnico = Rafael Moura | PR #1077 |
 
 **Falsos positivos do robô**, conferidos com print e descartados:
 - Agenda: "Tipo de OS" e "Técnico" abrem a lista, que não tem `role=listbox`.
@@ -218,8 +220,8 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Conversas | falta | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
 | Sino (avisos) | — | ok (50 = soma dos 8 itens; cada lista de destino mostra o mesmo número: orçamentos 2, OS sem técnico 2, atrasadas 9, checklists pendentes 2) | — | falta (marcar lido) | — | — | — | — | — | — | falta | ok | falta |
 | Sino › "Serviços confirmados pelo cliente" | — | D-07 (32 no número, o clique abre só a OS mais recente) | — | — | — | — | — | — | — | — | — | ok | — |
-| Mapa | ok (Nova atividade) | ok | — | — | — | falta | — | — | — | — | ok | ok | ok |
-| Linha do tempo | ok (Nova OS, também por técnico) | ok | — | — | — | falta | — | — | — | — | ok | ok | ok |
+| Mapa | ok (Nova atividade) | ok | — | — | — | ok (Técnico e Equipe tiram os pinos de fora; "Atividades do dia · 4" bate com os pinos e a lista) | — | — | — | — | ok | ok | ok |
+| Linha do tempo | ok (Nova OS, também por técnico) | ok | — | — | — | VO-12 (Técnico e Equipe); ok (Tipo de OS; Situação = Concluída deixa 2, igual à base) | — | — | — | — | ok | ok | ok |
 | QR Codes | — | ok | — | ok (Inativar) | ok | ok (Vínculo: vinculados e não vinculados; Status) | — | — | ok (Imprimir por linha) | — | ok | VO-02 | ok |
 | Imprimir QR | — | ok | — | — | — | — | — | — | ok | — | ok | ok | ok |
 
@@ -229,7 +231,8 @@ As rotas antigas (`/configuracoes/tipos-os`, `/servicos`, `/produtos`, `/marcado
 
 | Seção | Criar | Ver | Editar | Excluir/inativar | Buscar | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|
-| Tipos de OS, Serviços, Produtos, Tipos de equipamento, Formulários, Formulários por tipo, Motivos de pausa, Prazos, Marcadores, Kits de material, Impressão da OS, Retornos, Classificações | falta | ok | falta | falta | ok (busca das configurações) | ok | ok | ok |
+| Marcadores | ok | ok | ok | ok (Inativar: Ativos 3, Inativos 1; o "Excluir" pede confirmação); VO-11 | ok (busca das configurações) | ok | ok | ok |
+| Tipos de OS, Serviços, Produtos, Tipos de equipamento, Formulários, Formulários por tipo, Motivos de pausa, Prazos, Kits de material, Impressão da OS, Retornos, Classificações | falta | ok | falta | falta | ok (busca das configurações) | ok | ok | ok |
 | Categorias de produto | falta | ok | falta | falta | ok | ok | ok | VO-06 |
 | Cargos | falta | ok | falta | falta | ok | ok | ok | VO-06 |
 | QR Code, Horário comercial | — | ok | falta | — | ok | ok | ok | ok |
@@ -257,10 +260,10 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
 
 ## 5. Próximos passos desta frente
 
-1. Abas da ficha da OS: Geral, Formulários, Produtos, Serviços e Despesas varridas, sem clique morto. "Refazer o resumo" e "Reescrever texto" respondem 503 só porque a base local não tem chave de IA. Faltam Movimentações, Anexos, Orçamentos, Comentários, Histórico e Cobrança, e conferir com print que cada "Adicionar" abre o formulário.
-2. Abas das fichas de cliente, PMOC e contrato.
-3. App do técnico: checklist de veículo (ligar a exigência e responder como Rafael), despesa e chat sem conexão.
-4. Sino.
-5. Filtros que ainda faltam.
-6. Confirmar o VO-07 num build novo da master.
-7. Quando sair `docs/varredura/robo/relatorio.md`, cruzar os achados do operacional com este mapa.
+1. Abas das fichas de cliente, PMOC e contrato (varredura em andamento).
+2. Configurações do operacional além de Marcadores: criar, editar e inativar em cada seção.
+3. Filtros que ainda faltam (Etapas, Cumprimento) e o "marcar lido" do Sino.
+4. Confirmar o VO-07 num build novo da master.
+5. Quando sair `docs/varredura/robo/relatorio.md`, cruzar os achados do operacional com este mapa.
+
+Observação de padrão: o "Inativar" dos cadastros usa "Voltar / Sim, inativar" e o "Excluir" usa "Cancelar / Excluir". Funcionam os dois; fica registrado para quem for padronizar os diálogos.
