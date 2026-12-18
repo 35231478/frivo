@@ -11,17 +11,25 @@ import { LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, formatarData, cn } from "
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { referenciaNota } from "@/lib/faturamento/fatura";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
+import { abertaPeloPortal, tituloDaFaturaNoPortal } from "@/lib/portal/fatura-portal";
+
+type Busca = Promise<Record<string, string | string[] | undefined>>;
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
-  const { token } = await params;
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }): Promise<Metadata> {
+  const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
   const m = await prisma.medicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, avulsa: true } });
-  return { title: m ? referenciaNota(m) : "Medição", robots: { index: false, follow: false } };
+  // PC2-11: aberta pelo portal, "Fatura 9001" no título (o link do escritório continua "Medição MED-9001")
+  const titulo = !m ? "Medição" : abertaPeloPortal(sp) ? tituloDaFaturaNoPortal(m.numero) : referenciaNota(m);
+  return { title: titulo, robots: { index: false, follow: false } };
 }
 
-export default async function MedicaoPublicaPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+export default async function MedicaoPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
+  const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
+  // PC2-11: aberta pelo "Ver a fatura" do portal, a página diz Fatura e não oferece o envio por e-mail e WhatsApp,
+  // que é ação do escritório (fica o Imprimir / PDF)
+  const peloPortal = abertaPeloPortal(sp);
 
   const medicao = await prisma.medicao.findUnique({
     where: { tokenPublico: token },
@@ -35,7 +43,7 @@ export default async function MedicaoPublicaPage({ params }: { params: Promise<{
   if (!medicao) notFound();
 
   const cancelada = medicao.status === "CANCELADA";
-  const doc = medicao.avulsa ? "Fatura" : "Medição";
+  const doc = medicao.avulsa || peloPortal ? "Fatura" : "Medição";
   const aguardando = medicao.status === "AGUARDANDO_APROVACAO";
   const jaAprovada = !!medicao.assinaturaUrl;
 
@@ -52,7 +60,7 @@ export default async function MedicaoPublicaPage({ params }: { params: Promise<{
       <header className="bg-white border-b border-surface-border py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
           <FrivoLogo size="sm" showSubtitle={false} variant="dark" />
-          <MedicaoEnvio token={token} numero={medicao.numero} avulsa={medicao.avulsa} empresaNome={medicao.empresa.nomeFantasia ?? medicao.empresa.nome} emailDestino={emailDestino} whatsappDestino={whatsappDestino} />
+          <MedicaoEnvio token={token} numero={medicao.numero} avulsa={medicao.avulsa} soImprimir={peloPortal} empresaNome={medicao.empresa.nomeFantasia ?? medicao.empresa.nome} emailDestino={emailDestino} whatsappDestino={whatsappDestino} />
         </div>
       </header>
 
@@ -71,7 +79,7 @@ export default async function MedicaoPublicaPage({ params }: { params: Promise<{
             <div className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <div>
-                <p className="font-bold">Medição aprovada.</p>
+                <p className="font-bold" data-banner-aprovada>{doc} aprovada.</p>
                 <p className="text-sm">
                   Aprovada por {medicao.assinadoPor} em {formatarData(medicao.dataAprovacao, "dd/MM/yyyy 'às' HH:mm")}.
                 </p>
@@ -80,12 +88,12 @@ export default async function MedicaoPublicaPage({ params }: { params: Promise<{
           )}
 
           <div className="bg-white rounded-card shadow-card p-6 md:p-10">
-            <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} />
+            <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} />
           </div>
 
           <RelatoriosDaMedicaoSecoes dados={relatorios} classeCartao="bg-white rounded-card shadow-card p-6 md:p-10" />
 
-          {aguardando && !jaAprovada && <AprovacaoMedicao token={token} />}
+          {aguardando && !jaAprovada && <AprovacaoMedicao token={token} documento={peloPortal ? "fatura" : "medicao"} />}
           {medicao.status === "RASCUNHO" && (
             <div className="bg-white border border-surface-border rounded-card px-5 py-4 text-center">
               <span className={cn("inline-flex mb-2", CLASSE_STATUS_MEDICAO[medicao.status])}>

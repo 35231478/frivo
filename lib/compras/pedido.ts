@@ -3,7 +3,7 @@
  * ciclo de status automático, quando dá para editar, número, histórico das edições, origem
  * (OS/orçamento/avulso), quem pode ver/editar e o texto da última compra do produto.
  *
- *   Solicitado → Em cotação (ao baixar OU enviar o PC) → Parcial / Concluído (a NF casou parte /
+ *   Solicitado → Em cotação (ao enviar o PC por e-mail ou WhatsApp) → Parcial / Concluído (a NF casou parte /
  *   todos os itens) | Cancelado. "Comprado" e "Entregue" são legados (o SQL migra).
  */
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -40,8 +40,12 @@ export const pedidoEncerrado = (status: string) => (STATUS_ENCERRADOS as readonl
 /** Editar itens, prazo, comprador, fornecedor e observação: até concluir ou cancelar */
 export const pedidoEditavel = (status: string) => !pedidoEncerrado(status);
 
-/** Baixar ou enviar o PC ao fornecedor: o pedido solicitado passa a "Em cotação"; os outros ficam */
-export const statusAposEnvio = (status: string): string => (status === "SOLICITADO" ? "COTANDO" : status);
+/**
+ * Enviar o PC ao fornecedor (e-mail ou WhatsApp): o pedido solicitado passa a "Em cotação"; os outros ficam.
+ * Baixar o PDF não muda a situação (varredura 16/12, CO-07: quem baixa pode só querer ver o pedido).
+ */
+export const statusAposEnvio = (status: string, canal: CanalEnvioPedido): string =>
+  (canal !== "BAIXAR" && status === "SOLICITADO" ? "COTANDO" : status);
 
 
 /** PC avulso (sem OS/orçamento): o motivo padrão */

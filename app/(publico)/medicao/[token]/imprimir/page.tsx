@@ -5,15 +5,20 @@ import { RelatoriosDaMedicaoSecoes } from "@/components/medicao/relatorios-da-me
 import { relatoriosDaMedicao } from "@/lib/medicao-relatorios-server";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { metadataImpressaoMedicao } from "@/lib/impressao/titulo-arquivo-server";
+import { abertaPeloPortal } from "@/lib/portal/fatura-portal";
+
+type Busca = Promise<Record<string, string | string[] | undefined>>;
 
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
-export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
-  return metadataImpressaoMedicao((await params).token);
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
+  const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
+  return metadataImpressaoMedicao(token, abertaPeloPortal(sp));
 }
 
-export default async function ImprimirMedicaoPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+export default async function ImprimirMedicaoPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {
+  const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
+  const peloPortal = abertaPeloPortal(sp);
 
   const medicao = await prisma.medicao.findUnique({
     where: { tokenPublico: token },
@@ -33,7 +38,7 @@ export default async function ImprimirMedicaoPage({ params }: { params: Promise<
       `}</style>
       <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0 space-y-6">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} />
+          <MedicaoDocumento medicao={medicao} empresa={medicao.empresa} cliente={medicao.cliente} fatura={peloPortal} />
         </div>
         <RelatoriosDaMedicaoSecoes dados={relatorios} impressao
           classeCartao="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" />

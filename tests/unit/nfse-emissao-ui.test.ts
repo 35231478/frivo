@@ -211,13 +211,23 @@ describe("o modal Emitir NFS-e", () => {
     await abrirModal();
     expect(texto(document.querySelector('[role="dialog"] h3'))).toBe("Emitir NFS-e — medição MED-2026-0012");
     expect(texto(modal()!.querySelector("[data-ambiente]"))).toBe("Homologação (testes): a nota vai para o ambiente de testes do PlugNotas e não tem valor fiscal.");
-    expect(texto(modal())).toContain("Tomador: Condomínio Jardim · 11.222.333/0001-81");
+    // Informações do cliente (o tomador da nota), em campos como no Conta Azul
+    expect(texto(modal()!.querySelector("[data-tomador-nome]"))).toBe("Cliente *Condomínio Jardim");
+    expect(texto(modal()!.querySelector("[data-tomador]"))).toContain("CNPJ *11.222.333/0001-81");
+    expect(modal()!.querySelector('[data-tipo-pessoa] [aria-pressed="true"]')!.textContent).toBe("Jurídica");
+    expect([...modal()!.querySelectorAll("[data-bloco-nota]")].map((b) => b.getAttribute("data-bloco-nota"))).toEqual(["nota", "cliente", "servico", "iss", "retidos", "servico", "iss", "retidos"]);
     expect(texto(modal()!.querySelector("[data-varias-notas]"))).toBe("Vão sair 2 notas, uma por código de serviço: a prefeitura não aceita códigos diferentes (nem regras de ISS diferentes) na mesma nota.");
     const g = [...modal()!.querySelectorAll("[data-grupo]")];
     expect(g.map((x) => x.getAttribute("data-grupo"))).toEqual(["140101", "140601"]);
-    expect(texto(g[0].querySelector("p"))).toBe("Nota 1 de 2 — Código 140101 (LC 116 14.01)");
-    expect(texto(g[0])).toContain("R$ 360,00 (R$ 400,00 − desconto R$ 40,00)");
-    expect(texto(g[1])).toContain("ISS 2,5% · retido pelo tomador");
+    expect(texto(g[0].querySelector("[data-nota-de]"))).toBe("Nota 1 de 2");
+    expect(texto(g[0])).toContain("Código 140101 (LC 116 14.01)");
+    expect(texto(g[1].querySelector("[data-iss-aliquota]"))).toBe("ISS (%) *2,5%");
+    expect(g.map((x) => x.querySelector("[data-recolhimento]")!.getAttribute("data-recolhimento"))).toEqual(["EMPRESA", "CLIENTE"]);
+    // Totais de cada nota, ao lado: valor, desconto, ISS, o que sai da nota e o líquido
+    const totais = [...modal()!.querySelectorAll("[data-totais-nota]")];
+    expect(totais.map((x) => texto(x.querySelector("h3")))).toEqual(["Totais da nota 1 de 2", "Totais da nota 2 de 2"]);
+    const tot = (i: number, k: string) => texto(totais[i].querySelector(`[data-total-nota="${k}"] span:last-child`));
+    expect(["servico", "desconto", "iss", "subtraem", "liquido"].map((k) => tot(0, k))).toEqual(["R$ 400,00", "−R$ 40,00", "R$ 18,00", "−R$ 0,00", "R$ 360,00"]);
     expect((g[0].querySelector("textarea") as HTMLTextAreaElement).value).toBe("Higienização | Ref.: Medição MED-2026-0012");
     expect(texto(modal())).toContain("Produtos (R$ 100,00) não entram na NFS-e.");
     expect(texto(confirmar())).toBe("Emitir 2 notas (homologação)");
@@ -230,7 +240,8 @@ describe("o modal Emitir NFS-e", () => {
     previa.jaEmNota = 2;
     await abrirModal();
     expect(modal()!.querySelector("[data-varias-notas]")).toBeNull();
-    expect(texto(modal()!.querySelector("[data-grupo] p"))).toBe("Código 140101 (LC 116 14.01)");
+    expect(modal()!.querySelector("[data-nota-de]")).toBeNull();
+    expect(texto(modal()!.querySelector("[data-totais-nota] h3"))).toBe("Totais da nota fiscal");
     expect(texto(confirmar())).toBe("Emitir a nota (homologação)");
     expect(texto(modal())).toContain("2 itens já estão em nota emitida ou em processamento.");
     expect(texto(modal())).not.toContain("Produtos");
@@ -254,7 +265,7 @@ describe("o modal Emitir NFS-e", () => {
     expect(confirmar().disabled).toBe(true);
     expect(t.parentElement!.querySelector("span:last-child")!.className).toContain("text-atrasado-texto");
     await digitar(t, "x".repeat(2001));
-    expect(texto(t.parentElement!.querySelector("span:last-child"))).toBe("2001/2000");
+    expect(texto(t.parentElement!.querySelector("span:last-child"))).toBe("2001 / 2000");
     expect(confirmar().disabled).toBe(true);
     await digitar(t, "x".repeat(2000));
     expect(confirmar().disabled).toBe(false);
