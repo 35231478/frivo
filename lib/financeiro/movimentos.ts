@@ -17,6 +17,8 @@
  */
 import { chaveDiaCivil } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
+import { serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
@@ -34,17 +36,15 @@ export const hrefContaPagar = (id: string) => `/financeiro/contas-pagar/${id}`;
 export const hrefDetalhePagar = (id: string) => `/financeiro/contas-pagar?conta=${id}`;
 
 /** Categoria (o id; nas contas a receber antigas, o nome em texto) e centro de custo da conta de onde o movimento veio */
-export interface Classificacao {
+export interface Classificacao extends ContaDaSerie {
   categoriaId?: string | null;
   categoria?: string | null;
   centroCustoId?: string | null;
-  /** A parcela da conta a receber ("2 de 3") */
-  parcelaNumero?: number | null;
-  parcelaTotal?: number | null;
 }
 const classificacao = (c: Classificacao) => ({
   categoriaId: c.categoriaId ?? null, categoria: c.categoria ?? null, centroCustoId: c.centroCustoId ?? null,
-  parcela: c.parcelaNumero && c.parcelaTotal ? `${c.parcelaNumero}/${c.parcelaTotal}` : null,
+  // Número da parcela (18/12): parcelado, repetição ou contrato ("7/12"; sem fim, "7")
+  parcela: numeroNoConjunto(serieDaConta(c)),
 });
 
 /** Um recebimento de conta a receber (ContaReceberRecebimento) */

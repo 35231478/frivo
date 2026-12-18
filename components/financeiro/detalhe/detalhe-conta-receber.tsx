@@ -86,6 +86,7 @@ export interface DetalheConta {
   } | null;
   parcelaNumero?: number | null; parcelaTotal?: number | null; lancamentoId?: string | null;
   recorrenciaNumero?: number | null; recorrenciaTotal?: number | null;
+  contratoParcela?: number | null; contratoParcelaTotal?: number | null;
   lancamento?: { id: string; numero: string; valor: number } | null;
   parcelas?: { id: string; numero: string; valor: number; status: string; dataVencimento: string | null; parcelaNumero: number | null; parcelaTotal: number | null; boletoStatus: string | null; valorRecebido: number; saldo: number }[];
   /** PR A: o que as ações precisam quando a conta não está na página da lista */
@@ -117,6 +118,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     valorRecebido: d.valorRecebido ?? 0,
     lancamentoId: d.lancamentoId ?? null, lancamentoNumero: d.lancamento?.numero ?? null, parcelaNumero: d.parcelaNumero ?? null, parcelaTotal: d.parcelaTotal ?? null,
     recorrenciaId: d.recorrenciaId ?? null, recorrenciaNumero: d.recorrenciaNumero ?? null, recorrenciaTotal: d.recorrenciaTotal ?? null, recorrenciaProximas: d.recorrenciaProximas ?? 0,
+    contratoParcela: d.contratoParcela ?? null, contratoParcelaTotal: d.contratoParcelaTotal ?? null,
     valorPerda: d.valorPerda ?? d.perda?.valor ?? null,
     renegociacao: !!d.renegociacao, renegociadaEmNumero: d.renegociadaEm?.numero ?? null,
     rateio: temRateio(d.rateio) ? d.rateio! : null,
@@ -559,6 +561,8 @@ function CamposDoFrivo({ d }: { d: DetalheConta }) {
       </Campo>
       {d.nsu && <Campo rotulo="NSU">{d.nsu}</Campo>}
       {d.recorrenciaNumero ? <Campo rotulo="Repetição">{rotuloNoConjunto(d.recorrenciaNumero, d.recorrenciaTotal)}</Campo> : null}
+      {/* Número da parcela (18/12): a cobrança da competência do contrato; sem fim, só o número */}
+      {d.contratoParcela ? <Campo rotulo="Parcela do contrato" dados={{ "data-campo-parcela-contrato": "" }}>{rotuloNoConjunto(d.contratoParcela, d.contratoParcelaTotal)}</Campo> : null}
     </>
   );
 }
