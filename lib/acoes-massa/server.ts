@@ -1,13 +1,18 @@
 import { prisma } from "@/lib/prisma";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
-import { formatarData, LABELS_PRIORIDADE, LABELS_SEGMENTO, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
+import {
+  formatarData, nomeMes, LABELS_PRIORIDADE, LABELS_SEGMENTO, LABELS_STATUS_MEDICAO, LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS, LABELS_TIPO_MEDICAO,
+} from "@/lib/utils";
 import { lerFiltros } from "@/lib/equipamento-listagem";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
 import { lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
 import { LABELS_FUNCAO, lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
-import { whereClientes, whereContratos, whereOrcamentos } from "@/lib/listas/filtros";
+import { whereClientes, whereContratos, whereMedicoes, whereOrcamentos } from "@/lib/listas/filtros";
+import { lerPeriodo } from "@/lib/periodo";
+import { numeroFatura, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
+import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
@@ -54,6 +59,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
   "categorias-produto": cadastro("categorias-produto"),
   "kits-material": cadastro("kits-material"),
   qrcodes: { inativar: inativarQrcode, reativar: reativarQrcode, cancelar: cancelarQrcode },
+  faturas: {},
 };
 
 /** Cadastros padronizados: a mesma regra única de ativar/inativar da rota /api/cadastros. */
@@ -97,6 +103,9 @@ export async function rotulos(entidade: Entidade, ids: string[], empresaId: stri
       break;
     case "qrcodes":
       pares = (await prisma.qrcode.findMany({ where, select: { id: true, codigo: true } })).map((r) => [r.id, r.codigo]);
+      break;
+    case "faturas":
+      pares = (await prisma.medicao.findMany({ where, select: { id: true, numero: true } })).map((r) => [r.id, numeroFatura(r.numero)]);
       break;
   }
   return new Map(pares);
@@ -161,6 +170,12 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       const linhas = (await prisma.qrcode.findMany({ where: { empresaId }, select: SELECT_LINHA_QR, orderBy: { criadoEm: "desc" } })).map(paraLinhaQr);
       const ids = filtrarQrcodes(linhas, lerFiltroQr(sp)).map((l) => l.id);
       return { ids: ids.slice(0, MAX_SELECAO), total: ids.length };
+    }
+    case "faturas": {
+      // O mesmo período (pela criação, padrão "todos") e o mesmo where da lista de faturas
+      const periodo = lerPeriodo({ ...sp, de: sp.de ?? sp.dataInicio, ate: sp.ate ?? sp.dataFim }, new Date(), { permitirTodos: true, padrao: "todos" });
+      const where = whereMedicoes(empresaId, sp, periodo);
+      return pegar(prisma.medicao.findMany({ where, select: { id: true }, orderBy: { criadoEm: "desc" }, take }), prisma.medicao.count({ where }));
     }
   }
 }
@@ -249,6 +264,22 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
           const ev = r.cancelamento ?? r.inativacao;
           return [r.codigo, r.equipamento?.nome ?? r.cancelamento?.equipamento ?? "", r.equipamento?.local ?? "", situacao[r.status],
             ev?.motivo ?? "", ev?.por ?? "", ev?.em ? formatarData(ev.em) : "", formatarData(r.criadoEm)];
+        })];
+    }
+    case "faturas": {
+      // As colunas da lista (a mesma situação: "Liberada", "A emitir"), mais o que fica a receber depois das retenções
+      const rs = await prisma.medicao.findMany({
+        where, orderBy: { criadoEm: "desc" },
+        select: { numero: true, tipo: true, avulsa: true, status: true, mes: true, ano: true, valorLiquido: true, valorRetencoes: true, criadoEm: true,
+          dataEnvio: true, dataAprovacao: true, assinadoPor: true,
+          cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true, tipoFaturamento: true } } },
+      });
+      return [["Número", "Cliente", "CPF/CNPJ", "Tipo", "Referência", "Situação", "Valor (R$)", "Retenções (R$)", "A receber (R$)", "Criada em"],
+        ...rs.map((r) => {
+          const semAprovacao = faturaSemAprovacao({ ...r, tipoFaturamento: r.cliente.tipoFaturamento });
+          return [numeroFatura(r.numero), r.cliente.nomeFantasia ?? r.cliente.nome, r.cliente.cpfCnpj, r.avulsa ? "Fatura avulsa" : LABELS_TIPO_MEDICAO[r.tipo] ?? r.tipo,
+            r.mes ? `${nomeMes(r.mes)}/${r.ano}` : "", rotuloStatusMedicao({ ...r, semAprovacao }, LABELS_STATUS_MEDICAO),
+            n(r.valorLiquido), n(r.valorRetencoes), n(Math.round((Number(r.valorLiquido) - Number(r.valorRetencoes)) * 100) / 100), d(r.criadoEm)];
         })];
     }
   }
