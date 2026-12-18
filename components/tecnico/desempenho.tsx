@@ -102,7 +102,7 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
         </ul>
         <div className="grid grid-cols-2 gap-3 pt-1">
           <div className="rounded-lg bg-surface-alt px-3 py-2">
-            <p className="text-xs text-ink-muted">Posição no perfil {ficha.perfil.nome}</p>
+            <p className="text-xs text-ink-muted">Posição no grupo {ficha.perfil.nome}</p>
             <p className="text-xl font-bold text-ink tabular-nums" data-minha-posicao>
               {posicaoTexto(linha.posicao)}{linha.posicao !== null && <span className="text-sm font-medium text-ink-muted"> de {ficha.participantes}</span>}
             </p>

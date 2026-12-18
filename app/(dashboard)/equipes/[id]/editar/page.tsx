@@ -10,6 +10,9 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { EquipeForm } from "@/components/forms/equipe-form";
 import { fotosDasEquipes } from "@/lib/equipes/foto";
+import { enderecoDaGaveta } from "@/lib/equipes/endereco";
+import Link from "next/link";
+import { Users } from "lucide-react";
 
 export const metadata: Metadata = { title: "Editar equipe" };
 
@@ -41,6 +44,13 @@ export default async function EditarEquipePage({ params, searchParams }: { param
               <StatusPill tom="previsto">Inativa</StatusPill>
               <Dica rotulo="Inativa" texto="Fora do montador e dos seletores. Reativar volta a mostrar." />
             </span>
+          )}
+          {/* EQ-07: nome, cor, líder e membros são do montador (a gaveta abre já nesta equipe) */}
+          {equipe.status === "ATIVA" && (
+            <Link href={enderecoDaGaveta({ q: equipe.nome })} data-abrir-montador
+              className="inline-flex items-center gap-1.5 text-sm text-ink border border-surface-border rounded-lg px-3 py-2 hover:border-primary-300 hover:text-primary-600">
+              <Users className="w-4 h-4" aria-hidden /> Montar equipe
+            </Link>
           )}
           <InativarRegistro url={`/api/equipes/${equipe.id}`} modulo="equipes" acaoReativar="gerenciar" variante="botao" ativo={equipe.status === "ATIVA"} nome={equipe.nome} entidade="equipe" feminino />
         </>}
