@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { carregarAtividade } from "@/lib/relatorio-server";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { atividadeDoRelatorioCancelada } from "@/lib/publico/cancelado";
 import { AtividadeDocumento } from "@/components/relatorio/atividade-documento";
 import { AcoesRelatorioAtividade } from "@/components/relatorio/acoes-relatorio-atividade";
 import { metadataDoLinkComprido } from "@/lib/relatorio-envio/metadata-server";
@@ -27,6 +29,8 @@ export default async function RelatorioAtividadePage({
   // a foto cheia no toque (lib/relatorio-os/foto-link)
   const dados = await carregarAtividade(id, t, { fotos: "referencia" });
   if (!dados) notFound();
+  // SEG-12: a OS ou a atividade cancelada, o link (e o /r/<código> que leva até aqui) mostra só "cancelado"
+  if (atividadeDoRelatorioCancelada(dados.os.status, dados.atividade.status)) return <DocumentoCancelado />;
   const link = { base: `/relatorio/atividade/${encodeURIComponent(id)}/foto`, t: String(t) };
   const { empresa, os, numero } = dados;
   const { equipamentos, adicionais, fotosServico } = linkarDocumento({ equipamentos: dados.equipamentos, adicionais: dados.adicionais, fotosServico: dados.fotosServico }, link);
