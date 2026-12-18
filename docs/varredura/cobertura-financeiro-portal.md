@@ -48,32 +48,32 @@ PDF · "..." (menu da linha) · Permissão · 1440 · 390.
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Contas a receber | ok | ok | ok | ok | ok | ok (15 de 15), VF-01 | ok (7 colunas) | ok (10 ações) | ok (CSV) | ok | ok (10 itens) | pend. | VF-03 | ok |
-| Informar recebimento | ok (total e parcial com juros) | — | — | — | — | — | — | ok | — | ok (recibo) | — | pend. | ok | ok |
+| Contas a receber | ok | ok | ok | ok | ok | ok (15 de 15), VF-01 | ok (7 colunas) | ok (10 ações) | ok (CSV) | ok | ok (10 itens) | ok (sem Contas a receber: bloqueia) | VF-03 | ok |
+| Informar recebimento | ok (total e parcial com juros) | — | — | — | — | — | — | ok | — | ok (recibo) | — | ok | ok | ok |
 | Cards do receber | — | VF-02 | — | — | — | ok (5 cards) | — | — | — | — | — | — | ok | ok |
-| Contas a pagar | ok | ok | ok | ok (Cancelar; o Excluir do CA é o Cancelar) | ok | ok (15 de 15), VF-01 | ok (6 colunas) | ok (9 ações) | ok (CSV) | ok | ok (7 itens) | pend. | ok | ok |
-| Informar pagamento | ok (total e parcial) | — | — | — | — | — | — | ok | — | — | — | pend. | ok | ok |
+| Contas a pagar | ok | ok | ok | ok (Cancelar; o Excluir do CA é o Cancelar) | ok | ok (15 de 15), VF-01 | ok (6 colunas) | ok (9 ações) | ok (CSV) | ok | ok (7 itens) | ok (sem Fluxo de caixa: só ver), D-08 | ok | ok |
+| Informar pagamento | ok (total e parcial) | — | — | — | — | — | — | ok | — | — | — | ok (some do menu sem Fluxo de caixa) | ok | ok |
 | Encargos no pagamento parcial | — | — | VF-05 | — | — | — | — | — | — | — | — | — | — | — |
-| Ações em lote, receber | — | — | ok | ok | — | — | — | ok (Recebido, Em aberto, Vencimento, Valor, Conta, Cancelar, Renegociar), VF-06 | — | — | — | pend. | ok | ok |
-| Ações em lote, pagar | — | — | ok | ok | — | — | — | ok (Agendar gravado) | — | — | — | pend. | ok | ok |
-| Extrato | ok (Receita, Despesa, Transferência) | ok | pend. | pend. | ok | ok (16 de 16) | ok | pend. | ok (CSV) | ok (página própria) | ok (4 itens) | pend. | ok | ok |
-| Transferências | ok | ok | ok | ok, VF-08 | pend. | pend. | pend. | — | pend. | pend. | ok (2 itens) | pend. | ok | pend. |
-| Visão de competência | pend. | ok | pend. | pend. | ok | ok (4 de 4) | ok (3 colunas) | pend. | ok (CSV) | ok (página própria) | ok (2 itens) | pend. | ok | ok |
+| Ações em lote, receber | — | — | ok | ok | — | — | — | ok (Recebido, Em aberto, Vencimento, Valor, Conta, Cancelar, Renegociar), VF-06 | — | — | — | ok (API pede Contas a receber) | ok | ok |
+| Ações em lote, pagar | — | — | ok | ok | — | — | — | ok (Agendar gravado) | — | — | — | ok (API pede Fluxo de caixa) | ok | ok |
+| Extrato | ok (Receita, Despesa, Transferência) | ok | ok (Editar lançamento e transferência; Clonar: VF-17) | ok (Excluir lançamento e transferência) | ok | ok (16 de 16) | ok | ok (6 ações: quitado, em aberto, agendado, data prevista, conta) | ok (CSV) | ok (página própria) | ok (4 itens) | ok (pede Fluxo de caixa; Nova só Despesa sem Contas a receber) | ok | ok |
+| Transferências | ok | ok | ok | ok, VF-08 | ok (pelo extrato) | ok (filtro Tipo do extrato) | ok (pela data, como o extrato e o CA) | — | ok (CSV com as duas pontas) | ok (Imprimir do extrato) | ok (2 itens) | ok (pede Fluxo de caixa) | ok | ok |
+| Visão de competência | ok (Receita, Despesa, Transferência) | ok | ok | ok | ok | ok (4 de 4) | ok (3 colunas) | ok (Excluir lançamentos) | ok (CSV) | ok (página própria) | ok (2 itens) | ok (pede Fluxo de caixa) | ok | ok |
 | Juros e multa da baixa na DRE e na competência | — | VF-04 | — | — | — | — | — | — | — | — | — | — | — | — |
 
 ### Contas financeiras
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Contas financeiras | ok (caixinha com saldo inicial) | ok | ok | ok (com movimento: barrado, com "Inativar"), VF-07 | ok | ok (Ativas, Inativas) | pend. | — | — | — | ok (Ver extrato, Importar, Padrão, Inativar) | pend. | ok | ok |
+| Contas financeiras | ok (caixinha com saldo inicial) | ok | ok | ok (com movimento: barrado, com "Inativar"), VF-07 | ok | ok (Ativas, Inativas) | ok (Banco, Nome) | — | — | — | ok (Ver extrato, Importar, Padrão, Inativar) | D-08 (saldo sem Fluxo de caixa) | ok | ok |
 
 ### Faturar o mês e faturas (Polar)
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Faturar o mês | ok (Gerar faturas; o cliente desmarcado fica para depois) | ok | ok (marcar e desmarcar cliente e item) | — | — | ok (mês ±) | — | ok (todos os clientes de uma vez) | — | — | — | pend. | ok | ok |
-| Faturas | ok (Nova fatura manual) | ok | ok | ok (Excluir o rascunho; Cancelar a liberada) | ok | ok (status, tipo, nota, cliente, canceladas, período) | ok (VF-13; cliente: VF-16) | ok (VF-13) | ok (VF-13, CSV) | D-05 | ok (Mais ações no detalhe) | pend. | ok | ok |
-| Faturamento de contratos | — | ok ("falta gerar" e a fatura de cada contrato) | — | — | — | ok (mês) | — | — | — | — | — | pend. | ok | ok |
+| Faturar o mês | ok (Gerar faturas; o cliente desmarcado fica para depois) | ok | ok (marcar e desmarcar cliente e item) | — | — | ok (mês ±) | — | ok (todos os clientes de uma vez) | — | — | — | ok (pede Faturas) | ok | ok |
+| Faturas | ok (Nova fatura manual) | ok | ok | ok (Excluir o rascunho; Cancelar a liberada) | ok | ok (status, tipo, nota, cliente, canceladas, período) | ok (VF-13; cliente: VF-16) | ok (VF-13) | ok (VF-13, CSV) | D-05 | ok (Mais ações no detalhe) | ok (pede Faturas; exportar pede Relatórios › Exportar) | ok | ok |
+| Faturamento de contratos | — | ok ("falta gerar" e a fatura de cada contrato) | — | — | — | ok (mês) | — | — | — | — | — | ok (pede Faturas) | ok | ok |
 | Categoria da fatura de contrato | — | VF-12 | — | — | — | — | — | — | — | — | — | — | — | — |
 
 Conta à mão, janeiro de 2027:
@@ -88,9 +88,9 @@ Todos conferem.
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Importar extrato (.OFX) | ok (5 linhas; o lançamento já baixado é achado sozinho) | ok | — | — | — | — | — | — | — | — | — | pend. | ok | ok |
-| Conciliações pendentes | ok (Novo lançamento e Nova transferência a partir da linha do banco) | ok | — | ok (Arquivar, Restaurar, Desfazer conciliação) | ok | ok (Todos, Recebimentos, Pagamentos; mês) | ok (data e valor) | ok (Conciliar em lote) | — | — | ok (Ações da conta: 5 itens) | pend. | ok | ok |
-| Configurar conciliação | ok (automação: a categoria vem sugerida na linha) | ok | ok (preferências gravam) | pend. (excluir automação) | — | — | — | — | — | — | — | pend. | ok | pend. |
+| Importar extrato (.OFX) | ok (5 linhas; o lançamento já baixado é achado sozinho) | ok | — | — | — | — | — | — | — | — | — | ok (sem Fluxo de caixa: bloqueia) | ok | ok |
+| Conciliações pendentes | ok (Novo lançamento e Nova transferência a partir da linha do banco) | ok | — | ok (Arquivar, Restaurar, Desfazer conciliação) | ok | ok (Todos, Recebimentos, Pagamentos; mês) | ok (data e valor) | ok (Conciliar em lote) | — | — | ok (Ações da conta: 5 itens) | ok (sem Fluxo de caixa: bloqueia) | ok | ok |
+| Configurar conciliação | ok (automação: a categoria vem sugerida na linha) | ok | ok (preferências gravam) | ok (Excluir automação, com confirmação) | — | — | — | — | — | — | — | ok (pede Fluxo de caixa) | ok | ok |
 
 Conta à mão (BB, arquivo com +1.500, −860, −45,90, +250 e −12):
 - **Pendente ao importar:** 832,10, a soma das linhas.
@@ -104,8 +104,8 @@ Todos conferem.
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Categorias financeiras | ok (no grupo, com cor) | ok (árvore por grupo, receita e despesa) | ok | ok (sem uso: Excluir; usada: Inativar e Reativar) | ok | ok (Ativas, Inativas, Todas) | — (ordem do plano) | — | — | — | ok (ícones na linha) | pend. | ok | ok |
-| Centros de custo | ok | ok | ok | VF-10 | ok | ok (Ativos, Inativos, Todos) | ok (2 colunas) | ok (Exportar, Inativar, Reativar) | ok (pela seleção) | — | ok (ícones na linha) | pend. | ok | ok |
+| Categorias financeiras | ok (no grupo, com cor) | ok (árvore por grupo, receita e despesa) | ok | ok (sem uso: Excluir; usada: Inativar e Reativar) | ok | ok (Ativas, Inativas, Todas) | — (ordem do plano) | — | — | — | ok (ícones na linha) | ok (sem Configurações: só ver) | ok | ok |
+| Centros de custo | ok | ok | ok | VF-10 | ok | ok (Ativos, Inativos, Todos) | ok (2 colunas) | ok (Exportar, Inativar, Reativar) | ok (pela seleção) | — | ok (ícones na linha) | ok (sem Configurações: só ver) | ok | ok |
 | Filtro "Centro de custo" | — | — | — | — | — | ok no receber, pagar, extrato, competência, DRE e Visão de caixa | — | — | — | — | — | — | ok | ok |
 
 Conta à mão com o centro "Obra Shopping Norte" ligado a uma conta a receber (3.200,50, recebidos 1.000 + 15 de juros) e a
@@ -117,21 +117,21 @@ uma a pagar (330, em aberto):
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Fornecedores | ok | ok (a linha abre a leitura) | ok, VF-14 | ok (Inativar, com o aviso de uso), VF-10 | ok | ok (Ativos, Inativos, Todos) | pend. | pend. | pend. (Baixar planilha) | — | ok (ícones na linha) | pend. | VF-14 | ok |
-| Despesas de campo | — (nascem no app do técnico) | ok (vazio sem despesa) | pend. | pend. | ok | ok | pend. | pend. | pend. | — | pend. | pend. | ok | ok |
-| Custo de pessoal | — (vem dos colaboradores) | ok (vazio sem colaborador) | — | — | — | ok (mês) | — | — | pend. | — | — | pend. | ok | ok |
-| Modelos de encargos | pend. | ok (4 modelos) | pend. | pend. | pend. | ok (Ativos, Inativos, Todos) | pend. | pend. | pend. | — | pend. | pend. | ok | ok |
+| Fornecedores | ok | ok (a linha abre a leitura) | ok, VF-14 | ok (Inativar, com o aviso de uso), VF-10, D-09 | ok | ok (Ativos, Inativos, Todos) | ok (3 colunas) | ok (Exportar, Inativar, Reativar) | ok (pela seleção) | — | ok (ícones na linha) | ok (sem Fluxo de caixa: só ver) | VF-14 | ok |
+| Despesas de campo | ok (o app do técnico; no escritório, Adicionar despesa na OS) | ok (Polar: cards 127,40 = 42 + 85,40) | — (o colaborador corrige pelo app; o escritório aprova, recusa e desaprova) | ok (Recusar com motivo, Desaprovar) | VF-19 | ok | — (a mais nova primeiro) | ok (Marcar as sem alerta) | VF-20 | — | ok (Detalhes, Cupom, Antecipar, Desaprovar) | ok | ok | ok |
+| Custo de pessoal | — (vem dos colaboradores) | ok (vazio sem colaborador) | — | — | — | ok (mês) | — | — | — (não tem; a folha sai pelo Fechar mês) | — | — | ok (pede Custo de pessoal) | ok | ok |
+| Modelos de encargos | ok | ok (4 modelos) | ok | D-09 (só Inativar) | ok | ok (Ativos, Inativos, Todos) | ok (3 colunas) | ok (Exportar, Inativar, Reativar) | ok (pela seleção) | — | ok (Editar, Inativar) | ok (pede Custo de pessoal) | ok | ok |
 
 ### Relatórios
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Hub de relatórios | — | ok (14 relatórios, todos abrem) | — | — | — | ok (seções e Favoritos; a estrela grava e volta depois de recarregar) | — | — | — | — | — | pend. | ok | ok |
-| Relação de contas a receber/pagar | — | ok (abre a linha) | — | — | — | ok (A pagar ou a receber, Origem, Categoria, Centro, período por vencimento, competência ou baixa, mês) | pend. | — | ok (CSV, XLS) | ok (PDF) | — | pend. | ok | ok |
-| Análise de inadimplentes | — | ok (o cliente leva ao receber filtrado) | — | — | ok | — | pend. | — | ok (CSV), VF-11 | — | — | pend. | ok | ok |
-| Retenções na fonte | — | ok (vazio sem nota com retenção) | — | — | — | ok (ano, mês, situação da nota, cliente) | — | — | ok (XLSX), VF-11 | — | — | pend. | ok | ok |
-| DRE e Visão de caixa | — | ok | — | — | — | ok (ano, centro de custo) | — | — | ok (CSV), VF-11 | — | — | pend. | ok | ok |
-| Análise por categorias | — | ok | — | — | — | ok | — | — | ok (CSV), VF-11 | — | — | pend. | ok | ok |
+| Hub de relatórios | — | ok (14 relatórios, todos abrem) | — | — | — | ok (seções e Favoritos; a estrela grava e volta depois de recarregar) | — | — | — | — | — | ok (cada relatório some ou bloqueia) | ok | ok |
+| Relação de contas a receber/pagar | — | ok (abre a linha) | — | — | — | ok (A pagar ou a receber, Origem, Categoria, Centro, período por vencimento, competência ou baixa, mês) | — (agrupada por data, como o CA) | — | ok (CSV, XLS) | ok (PDF) | — | ok (só o lado permitido), D-08 | ok | ok |
+| Análise de inadimplentes | — | ok (o cliente leva ao receber filtrado) | — | — | ok | — | — (do maior valor vencido) | — | ok (CSV), VF-11 | — | — | ok (pede Contas a receber) | ok | ok |
+| Retenções na fonte | — | ok (vazio sem nota com retenção) | — | — | — | ok (ano, mês, situação da nota, cliente) | — | — | ok (XLSX), VF-11 | — | — | ok (pede Contas a receber) | ok | ok |
+| DRE e Visão de caixa | — | ok | — | — | — | ok (ano, centro de custo) | — | — | ok (CSV), VF-11 | — | — | ok (pede Fluxo de caixa) | ok | ok |
+| Análise por categorias | — | ok | — | — | — | ok | — | — | ok (CSV), VF-11 | — | — | ok (pede Fluxo de caixa) | ok | ok |
 
 Conta à mão na Relação de contas, Gelo Sul, dezembro por vencimento:
 - **Em aberto:** −1.400 + 2.200,50 + 1.000 − 330 = 1.470,50.
@@ -358,11 +358,79 @@ Exceção: VF-09.
   escolher, e a etiqueta da conta diz "Sem categoria" em vez de "(sem cadastro)". Não bloquear: o CA deixa salvar e
   pede a categoria depois.
 
+### VF-17: a despesa criada pela conciliação fica sem competência, e o Clonar dela abre com o campo vazio
+- **Gravidade:** Baixa. **Situação:** corrigido.
+- **Problema:** em "Novo lançamento" da conciliação, a receita nasce com a competência na data do banco, mas a despesa
+  nasce sem ela.
+  - Os relatórios já usam o vencimento no lugar, então o valor não mudava.
+  - Mas o Clonar dessa despesa abria a Nova despesa com a competência vazia e não salvava ("Informe a data de
+    competência").
+- **Reproduzir:** Contas financeiras › Banco do Brasil › linha do OFX › Novo lançamento (despesa) › no extrato,
+  Clonar lançamento › Salvar.
+- **Correção:**
+  - a despesa da conciliação grava a competência na data do banco, como a receita;
+  - o clone de uma conta sem competência já vem com o vencimento, o mesmo valor que os relatórios usam.
+- **Prints:** `prints/cobertura/clonar-competencia-antes.png` e `-depois.png`.
+
+### VF-18: o reembolso do colaborador aparece como fornecedor "(sem cadastro)"
+- **Gravidade:** Baixa. **Situação:** corrigido.
+- **Problema:** a conta de reembolso de despesa de campo mostrava "Rafael Moura (sem cadastro)".
+  - A dica dizia "escolha o cadastro na edição", mas o favorecido é o colaborador, que está cadastrado.
+- **Reproduzir:** Polar › Despesas de campo › Aprovar uma despesa do bolso › Contas a pagar de janeiro.
+- **Correção:** com o colaborador ligado, sai só o nome, sem o aviso. A conciliação continua mostrando o nome.
+- **Prints:** `prints/cobertura/reembolso-sem-cadastro-antes.png` e `-depois.png`.
+
+### VF-19: a busca de despesas de campo só acha o número da OS
+- **Gravidade:** Média (busca que não busca). **Situação:** corrigido.
+- **Problema:** na Polar, com duas despesas do Rafael Moura, a busca "Rafael" e "Pedágio" voltava vazia; só "1180"
+  achava.
+- **Correção:**
+  - a busca acha pelo número da OS ou do chamado, pelo colaborador, pela descrição e pela categoria ("Pedagio", sem
+    acento, acha "Pedágio");
+  - o campo diz "OS, colaborador ou descrição".
+- **Conferido:** "Rafael" acha 2, "Pedagio" acha 1 e "1180" acha 1.
+- **Print:** `prints/cobertura/despesas-campo-busca-depois.png`.
+
+### VF-20: despesas de campo sem exportar
+- **Gravidade:** Baixa. **Situação:** a corrigir (tela).
+- **Problema:** a lista não tem Exportar. As outras listas do financeiro exportam.
+
 ### D-07: ordenar pelo nome que aparece na lista (VF-16)
 - **Hoje:** as listas ordenam o cliente pela razão social e mostram o nome fantasia.
 - **Recomendação:** ordenar pelo nome que aparece (o fantasia, ou a razão social quando não há fantasia), como o CA.
   - Precisa de uma coluna calculada no banco (SQL aditivo) ou de ordenar na página.
   - Por isso fica para decidir junto, em todas as listas de uma vez.
+
+### D-08: o que cada perfil vê do financeiro (coluna "Permissão")
+- **Como foi testado:** dois usuários da Gelo Sul na base de QA.
+  - "Ana Restrita QA", com o perfil Administrativo: ver o financeiro, Faturas e Contas a receber; sem Fluxo de caixa e
+    sem Relatórios.
+  - "Paulo Pagar QA", com um perfil só do pagar: ver o financeiro, Fluxo de caixa e Relatórios; sem Faturas e sem
+    Contas a receber.
+  - As 42 rotas do financeiro foram abertas com os dois.
+- **O que está certo:**
+  - cada tela bloqueia ou abre conforme o perfil;
+  - os menus mostram só o que a pessoa pode fazer (o "..." do pagar, o Nova do extrato);
+  - a API recusa a gravação sem a permissão.
+- **O que não é uniforme hoje:**
+  1. O Exportar do receber e do pagar não pede "Relatórios › Exportar". As outras listas (clientes, orçamentos e agora
+     faturas) pedem.
+  2. O painel mostra os números do receber (A receber, Recebido, Vencido a receber) para quem não tem Contas a receber:
+     só o link sai (auditoria de 05/12, N4).
+  3. Contas financeiras mostra o saldo de cada conta para quem não tem Fluxo de caixa, mas o extrato dessa mesma conta
+     fica bloqueado.
+- **Recomendação:** quem não pode abrir a tela também não vê os números dela, como no CA, onde o perfil esconde o
+  módulo inteiro.
+  - Os cards do receber no painel e o saldo das contas pedem a mesma permissão da lista.
+  - O Exportar do financeiro passa a pedir "Relatórios › Exportar", como o resto do sistema.
+  - Isso muda o que perfis já em uso enxergam, então fica para decidir, e não entra como correção.
+
+### D-09: excluir cadastro sem uso (VF-10)
+- **Hoje:** fornecedores, centros de custo e modelos de encargos só têm Inativar, mesmo sem nenhum uso. Só dois
+  cadastros do sistema excluem.
+- **Recomendação:** como no CA, Excluir quando não há uso (a mesma contagem do aviso de Inativar) e Inativar quando há.
+  - Mexe em `lib/cadastros/registro.ts`, que os PRs #1054 e #1057 também alteram.
+  - Entra junto com o VF-10, depois que esses dois PRs entrarem.
 
 ## Fora desta frente
 

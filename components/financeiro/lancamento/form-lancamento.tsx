@@ -236,7 +236,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   // A tela recomeça (nova em branco) trocando a chave: os seletores voltam ao estado inicial
   const [versao, setVersao] = useState(0);
   const [f, setF] = useState<Form>(() => (edicao ? daConta(edicao.conta)
-    : copia ? { ...daConta(copia), vencimento: copia.vencimento, contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
+    // A conta antiga sem competência vale pelo vencimento em todos os relatórios: o clone já nasce com ela preenchida
+    : copia ? { ...daConta(copia), competencia: copia.competencia ?? copia.vencimento ?? chaveHojeBR(), vencimento: copia.vencimento, contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
     : vazio(contaPadraoId, categoriaInicial)));
   // Editar: o que a conta já não tinha (as antigas, sem competência, categoria ou vencimento) não trava a gravação
   const legado = {

@@ -179,6 +179,8 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
     expect(d.ok).toBe(true);
     const cp = await prisma.contaPagar.findUnique({ where: { id: (d as any).contaId }, include: { pagamentos: true } });
     expect([cp.status, Number(cp.valorTotal), cp.categoriaId, cp.pagamentos[0].contaBancariaId]).toEqual(["PAGO_TOTAL", 80, "catD", "c1"]);
+    // VF-17: a despesa nasce com a competência na data do banco, como a receita (o Clonar abria com ela vazia)
+    expect(cp.dataCompetencia?.toISOString()).toBe(cp.dataVencimento?.toISOString());
 
     const semCliente = await srv.novoLancamento({ empresaId: "e1", usuarioId: "u1", itemId: item.A6, dados: { descricao: "Avulso", categoriaId: "catR" } }, AGORA);
     expect(semCliente).toMatchObject({ ok: false, status: 400, campos: { clienteId: "Escolha o cliente." } });
@@ -188,6 +190,7 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
     expect(r.ok).toBe(true);
     const cr = await prisma.contaReceber.findUnique({ where: { id: (r as any).contaId } });
     expect([cr.status, Number(cr.valor), cr.contaBancariaId]).toEqual(["RECEBIDO", 45, "c1"]);
+    expect(cr.dataCompetencia?.toISOString()).toBe(cr.dataVencimento?.toISOString());
   });
 
   it("nova transferência: da linha de saída, desta conta para a outra; a mesma conta não vale", async () => {
