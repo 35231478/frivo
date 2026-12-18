@@ -48,7 +48,7 @@ PDF · "..." (menu da linha) · Permissão · 1440 · 390.
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Contas a receber | ok | ok | ok | ok | ok | ok (15 de 15), VF-01 | ok (7 colunas) | ok (10 ações) | ok (CSV) | ok | ok (10 itens) | ok (sem Contas a receber: bloqueia) | VF-03 | ok |
+| Contas a receber | ok | ok | ok | ok | ok | ok (15 de 15), VF-01 | ok (7 colunas) | ok (10 ações) | ok (CSV) | ok | ok (10 itens) | ok (sem Contas a receber: bloqueia) | ok, VF-03 | ok |
 | Informar recebimento | ok (total e parcial com juros) | — | — | — | — | — | — | ok | — | ok (recibo) | — | ok | ok | ok |
 | Cards do receber | — | VF-02 | — | — | — | ok (5 cards) | — | — | — | — | — | — | ok | ok |
 | Contas a pagar | ok | ok | ok | ok (Cancelar; o Excluir do CA é o Cancelar) | ok | ok (15 de 15), VF-01 | ok (6 colunas) | ok (9 ações) | ok (CSV) | ok | ok (7 itens) | ok (sem Fluxo de caixa: só ver), D-08 | ok | ok |
@@ -186,6 +186,20 @@ Todos conferem.
 
 Exceção: VF-09.
 
+### NFS-e, dados fiscais e configurações do financeiro (Polar)
+
+Área da Reforma Tributária (PR #1057 aberto): foi só testada, sem correção. A emissão de NFS-e não foi feita, porque o
+emitente da base de QA não tem certificado.
+
+| Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Notas fiscais de serviço (central) | — (a nota sai da fatura) | ok ("Em aberto" 15.330,00 = as 4 faturas sem nota: 980 + 2.100 + 2.450 + 9.800) | — | — | ok | ok (mês, 5 cards) | — | — | — | — | — | ok | ok | ok |
+| Dados fiscais (NFS-e) | — | ok (lista o que falta para o emissor) | ok (Salvar: 200) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Faturar o mês (configuração) | — | ok | ok (dia de corte grava e volta depois de recarregar) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Despesas de campo e reembolso | — | ok | ok (Salvar: 200) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Portal do cliente (configuração) | ok (Novo tipo de problema: 201) | ok | ok (Salvar: 200; Editar o tipo) | D-09 (tipo de problema só Inativar) | — | ok (Ativos, Inativos, Todos) | — | — | — | — | ok (Editar, Inativar) | ok | ok | ok |
+| Integrações bancárias | — | ok | — (boleto: só registrado) | — | — | — | — | — | — | — | — | ok | ok | ok |
+
 ### Portal do cliente (Polar, cliente Colégio Novo Horizonte)
 
 Dois acessos no mesmo cliente:
@@ -242,10 +256,12 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   3. O Total do período mostra 5.700,50. Os 1.000 recebidos na parcial ficam de fora dos cards.
 
 ### VF-03: selo "Parcial" invade a coluna Forma de recebimento
-- **Gravidade:** Baixa. **Situação:** correção pronta, entra depois do PR #1051 (número da parcela), que mexe no mesmo arquivo.
+- **Gravidade:** Baixa. **Situação:** corrigido no PR #1091, aberto depois que o #1051 (número da parcela) entrou.
 - **Problema:** em 1440, na conta com recebimento parcial e vencida, os selos "Vencido 3 dias" e "Parcial" não cabem nos 136 px
   da coluna e o "Parcial" fica por cima do "PIX".
 - **Correção:** o selo desce de linha.
+- **Conferido:** a borda direita do selo passou de 1224 px (a célula acaba em 1191) para 1108 px.
+- **Print:** `prints/cobertura/receber-parcial-antes-1440.png` e `...-depois-1440.png`.
 
 ### VF-04: juros, multa e desconto da baixa ficam fora da DRE e da competência
 - **Gravidade:** Média. **Situação:** Decisão D-03.
