@@ -2762,6 +2762,9 @@ enum OrigemMovimentacaoEstoque {
   OS
   AJUSTE
   INVENTARIO
+  /// ES-03 (varredura 16/12): a entrada lançada à mão ("Chegou material", Estoque › Lançar). Só os lançamentos novos;
+  /// os antigos seguem COMPRA (prisma/sql/2027-06-11_estoque_origem_entrada_manual.sql)
+  ENTRADA_MANUAL
 }
 
 /// CONTAGEM DE ESTOQUE (inventário pelo celular, às cegas, com conferência). Quem tem Estoque › Aprovar contagem abre
