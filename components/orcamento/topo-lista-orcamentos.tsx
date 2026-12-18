@@ -61,12 +61,14 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
 
 /**
  * O alto da lista de Orçamentos no cabeçalho padrão das listas: título, total, busca, Filtros (os seis filtros do
- * Field, Tipo e Cancelados), Mais ações (Exportar para o Excel) e Novo orçamento. Logo abaixo, as etiquetas dos
+ * Field, Tipo só com proposta de contrato, e Cancelados), Mais ações (Exportar para o Excel) e Novo orçamento. Logo abaixo, as etiquetas dos
  * filtros aplicados, os atalhos inclusive (cartão do funil, Aguardando pedido, links do sino e das pendências).
  * O período e os contadores do funil ficam na faixa da tabela (FaixaOrcamentos).
  */
 export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, diasVencendo = null }: {
-  total: number; podeCriar: boolean; chips: ChipDef[]; tipos: Opcao[];
+  total: number; podeCriar: boolean; chips: ChipDef[];
+  /** Os tipos do filtro Tipo; vazio (empresa sem proposta de contrato) tira o filtro */
+  tipos: Opcao[];
   /** O ⓘ ao lado do título (Dica) */
   ajuda?: ReactNode;
   /** ?validade=vencendo (painel de pendências): o prazo do aviso da empresa; null = sem o filtro */
@@ -85,8 +87,9 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
       },
       render: () => <ListaMarcar def={c} escolhidos={lerLista(sp.get(c.param))} aoMudar={(v) => navegar({ [c.param]: escreverLista(v) })} />,
     })),
-    { id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => `Tipo: ${tipos.find((t) => t.value === sp.get("tipo"))?.label ?? sp.get("tipo")}`,
-      render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> },
+    // CO-21: sem proposta de contrato na empresa, não há o que escolher (fica só se já veio no endereço, para tirar)
+    ...(tipos.length || sp.get("tipo") ? [{ id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => `Tipo: ${tipos.find((t) => t.value === sp.get("tipo"))?.label ?? sp.get("tipo")}`,
+      render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> } satisfies FiltroDef] : []),
     { id: "inativos", label: "Cancelados", params: ["inativos"], etiqueta: () => "Com os cancelados", render: () => <FiltroCheckUrl param="inativos" rotulo="Mostrar cancelados" /> },
   ];
 

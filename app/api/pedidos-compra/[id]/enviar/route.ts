@@ -11,8 +11,8 @@ import { exigirModuloNaApi } from "@/lib/permissoes-server";
 
 /**
  * Baixar o PDF ou enviar o PC ao fornecedor do cadastro (e-mail pelo Resend da empresa, ou WhatsApp).
- * Quem tem Compras ou o comprador designado. Cada um vai para o histórico, e o pedido "Solicitado"
- * passa a "Em cotação". Sem contato no cadastro: avisa e não muda nada.
+ * Quem tem Compras ou o comprador designado. Cada um vai para o histórico; o envio (não o PDF baixado)
+ * passa o pedido "Solicitado" a "Em cotação". Sem contato no cadastro: avisa e não muda nada.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     detalhe = `${f.nome} · ${f.telefone}`;
   }
 
-  const novo = statusAposEnvio(pedido.status);
+  const novo = statusAposEnvio(pedido.status, canal);
   await prisma.$transaction(async (tx) => {
     await registrarEventoPedido({ empresaId, pedidoId: id, tipo, detalhe, usuarioId: u.id }, tx);
     if (novo !== pedido.status) {

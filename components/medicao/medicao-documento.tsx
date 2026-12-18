@@ -72,6 +72,8 @@ export interface MedicaoDocumentoProps {
     estado?: string | null;
     cep?: string | null;
   };
+  /** PC2-12: aberta pelo portal, o cabeçalho diz Fatura com o número sem o prefixo do escritório */
+  fatura?: boolean;
 }
 
 /** Só o que o documento mostra da empresa e do cliente (a ficha não lê a linha inteira) */
@@ -93,7 +95,9 @@ function endereco(e: MedicaoDocumentoProps["empresa"] | MedicaoDocumentoProps["c
   return parts.join(" — ");
 }
 
-export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumentoProps) {
+export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: MedicaoDocumentoProps) {
+  // PC2-12: aberta pelo portal, a medição é a fatura do cliente ("Fatura 9001", sem o prefixo do escritório)
+  const comoFatura = !!medicao.avulsa || fatura;
   const desconto = Math.min(
     n(medicao.valorTotal),
     n(medicao.descontoValor) + n(medicao.valorTotal) * (n(medicao.descontoPercent) / 100),
@@ -103,8 +107,8 @@ export function MedicaoDocumento({ medicao, empresa, cliente }: MedicaoDocumento
     <div className="bg-white">
       {/* Cabeçalho — DOC-09: o único dos documentos. Sem logo, só o nome: nada de quadrado com as iniciais */}
       <div data-cabecalho-medicao>
-        <CabecalhoDocumento empresa={empresa} semIniciais rotulo={medicao.avulsa ? "Fatura" : "Medição"} numero={medicao.avulsa ? numeroFatura(medicao.numero) : medicao.numero}
-          titulo={medicao.avulsa ? "Fatura" : "Medição de serviços"} emitidoEm={medicao.criadoEm} atributosNumero={{ "data-numero-medicao": true }}>
+        <CabecalhoDocumento empresa={empresa} semIniciais rotulo={comoFatura ? "Fatura" : "Medição"} numero={comoFatura ? numeroFatura(medicao.numero) : medicao.numero}
+          titulo={comoFatura ? "Fatura" : "Medição de serviços"} emitidoEm={medicao.criadoEm} atributosNumero={{ "data-numero-medicao": true }}>
           <span className={cn("mt-2 inline-flex", CLASSE_STATUS_MEDICAO[medicao.status])}>
             {rotuloStatusMedicao({ ...medicao, semAprovacao: faturaSemAprovacao({ ...medicao, tipoFaturamento: cliente.tipoFaturamento }) }, LABELS_STATUS_MEDICAO)}
           </span>

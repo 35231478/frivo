@@ -2,23 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { confirmar, toast } from "@/components/ui/avisos";
+import { toast } from "@/components/ui/avisos";
 import { copiarTexto } from "@/lib/ui/copiar";
 import { buildPublicUrl } from "@/lib/orcamento-helpers";
-import { Mail, MessageCircle, Link2, Printer, Pencil, Check, AlertCircle, Undo2, XCircle } from "lucide-react";
+import { Mail, MessageCircle, Link2, Check, AlertCircle } from "lucide-react";
 import type { EtapaCiclo } from "@/lib/orcamentos/ciclo";
 import { abaPendente, pedirEnvio, resultadoEmail, SEM_WHATSAPP, type CanalEnvio } from "@/components/orcamento/envio-proposta";
-import { BotaoClienteAprovou } from "@/components/orcamento/aprovacao-equipe";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { motivoSemCompartilhar } from "@/lib/orcamentos/painel";
 
 interface AcoesEnvioProps {
   orcamentoId: string;
   codigo: string;
   tokenPublico: string;
   status: string;
-  podeEditar: boolean;
   /** Etapa do ciclo (lib/orcamentos/ciclo.ts): decide o que dá para fazer agora */
   etapa?: EtapaCiclo;
   /** QA-18: já saiu por e-mail alguma vez (evento ENVIADO_EMAIL). Sem isso o botão diz "Enviar", não "Reenviar" */
@@ -27,17 +25,17 @@ interface AcoesEnvioProps {
 
 
 /**
- * Envio rastreável: cada botão manda a proposta por um canal e o servidor registra na linha do
+ * A janela Compartilhar: cada botão manda o orçamento por um canal e o servidor registra na linha do
  * tempo (e-mail pelo Resend da empresa ao contato A/C; WhatsApp; link). "Visualizado" vem quando o
- * cliente abre o link. Também: voltar para rascunho (corrigir e reenviar) e registrar recusa.
+ * cliente abre o link. Só compartilha (varredura 16/12, CO-07): Editar, PDF, Reabrir e a resposta do
+ * cliente por fora ficam no topo do orçamento.
  */
-export function AcoesEnvio({ orcamentoId, tokenPublico, status, podeEditar, etapa, jaEnviadoPorEmail = false }: AcoesEnvioProps) {
+export function AcoesEnvio({ orcamentoId, tokenPublico, status, etapa, jaEnviadoPorEmail = false }: AcoesEnvioProps) {
   const router = useRouter();
   const [carregando, setCarregando] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; msg: string } | null>(null);
   /** O navegador recusou a cópia: o link fica à vista, já selecionado, para copiar à mão */
   const [linkManual, setLinkManual] = useState<string | null>(null);
-  const printUrl = `/orcamento/${tokenPublico}/imprimir`;
   const e = etapa ?? (status === "REPROVADO" ? "RECUSADO" : (status as EtapaCiclo));
 
   /**
@@ -95,37 +93,9 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, podeEditar, etap
     }
   }
 
-  async function alterarStatus(novo: string, pergunta: { titulo: string; mensagem: string; confirmarTexto: string }) {
-    if (!(await confirmar(pergunta))) return;
-    setCarregando(`status-${novo}`);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/orcamentos/${orcamentoId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: novo }),
-      });
-      if (res.ok) router.refresh();
-      else {
-        const err = await res.json().catch(() => ({}));
-        setFeedback({ tipo: "erro", msg: err.erro ?? "Não foi possível alterar o status." });
-      }
-    } catch {
-      setFeedback({ tipo: "erro", msg: "Erro de conexão." });
-    } finally {
-      setCarregando(null);
-    }
-  }
-
-  // Enviar, recusar e voltar para rascunho: a API exige "Orçamentos › editar" (auditoria 05/12, O3)
+  // Enviar: a API exige "Orçamentos › editar" (auditoria 05/12, O3)
   const { pode } = usePermissoes();
-  const editaOrcamentos = pode("orcamentos", "editar");
-  const podeEnviar = editaOrcamentos && (e === "RASCUNHO" || e === "ENVIADO" || e === "VISUALIZADO" || e === "RECUSADO");
-  const aguardando = e === "ENVIADO" || e === "VISUALIZADO";
-  const podeRecusarPorFora = editaOrcamentos && aguardando;
-  const podeVoltarRascunho = editaOrcamentos && (aguardando || e === "EXPIRADO" || e === "RECUSADO");
-  // "Cliente aprovou" (espelho do "Cliente recusou"): aguardando o cliente ou ainda em rascunho; quem aprova orçamentos
-  const podeAprovarPorFora = (aguardando || e === "RASCUNHO") && pode("orcamentos", "aprovar");
+  const semEnvio = motivoSemCompartilhar(e, pode("orcamentos", "editar"));
 
   return (
     <div className="space-y-3" data-acoes-envio>
@@ -146,61 +116,19 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, podeEditar, etap
 
       {linkManual && <LinkParaCopiar url={linkManual} />}
 
-      {e === "EXPIRADO" && (
-        <p className="text-sm text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2" data-aviso-expirado>
-          A validade venceu sem resposta do cliente. Volte para rascunho, ajuste a validade e envie de novo.
-        </p>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        {podeEnviar && (
-          <>
-            <Button variant="primary" onClick={() => enviar("EMAIL")} loading={carregando === "EMAIL"} data-enviar-email>
-              <Mail className="w-4 h-4" aria-hidden /> {e !== "RASCUNHO" && jaEnviadoPorEmail ? "Reenviar por e-mail" : "Enviar por e-mail"}
-            </Button>
-            <Button variant="secondary" onClick={() => enviar("WHATSAPP")} loading={carregando === "WHATSAPP"} data-enviar-whatsapp>
-              <MessageCircle className="w-4 h-4" aria-hidden /> WhatsApp
-            </Button>
-            <Button variant="outline" onClick={() => enviar("LINK")} loading={carregando === "LINK"} data-copiar-link>
-              <Link2 className="w-4 h-4" aria-hidden /> Copiar link
-            </Button>
-          </>
-        )}
-        <Link href={printUrl} target="_blank" rel="noopener" className="btn-secondary">
-          <Printer className="w-4 h-4" aria-hidden /> Gerar PDF
-        </Link>
-        {podeEditar && (
-          <Link href={`/orcamentos/${orcamentoId}/editar`} className="btn-secondary">
-            <Pencil className="w-4 h-4" aria-hidden /> Editar
-          </Link>
-        )}
-      </div>
-
-      {(podeRecusarPorFora || podeVoltarRascunho || podeAprovarPorFora) && (
+      {semEnvio ? (
+        <p className="text-sm text-ink-muted" data-sem-envio>{semEnvio}</p>
+      ) : (
         <div className="flex flex-wrap gap-2">
-          {podeAprovarPorFora && <BotaoClienteAprovou orcamentoId={orcamentoId} />}
-          {podeRecusarPorFora && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => alterarStatus("REPROVADO", { titulo: "Registrar recusa?", mensagem: "Use quando o cliente recusou por fora do link (telefone, e-mail). O orçamento passa para Recusado.", confirmarTexto: "Registrar recusa" })}
-              loading={carregando === "status-REPROVADO"}
-              data-marcar-recusado
-            >
-              <XCircle className="w-3.5 h-3.5" aria-hidden /> Cliente recusou
-            </Button>
-          )}
-          {podeVoltarRascunho && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => alterarStatus("RASCUNHO", { titulo: "Voltar para rascunho?", mensagem: "O link deixa de aceitar resposta até novo envio; itens, validade e condições ficam editáveis.", confirmarTexto: "Voltar para rascunho" })}
-              loading={carregando === "status-RASCUNHO"}
-              data-voltar-rascunho
-            >
-              <Undo2 className="w-3.5 h-3.5" aria-hidden /> Voltar para rascunho
-            </Button>
-          )}
+          <Button variant="primary" onClick={() => enviar("EMAIL")} loading={carregando === "EMAIL"} data-enviar-email>
+            <Mail className="w-4 h-4" aria-hidden /> {e !== "RASCUNHO" && jaEnviadoPorEmail ? "Reenviar por e-mail" : "Enviar por e-mail"}
+          </Button>
+          <Button variant="secondary" onClick={() => enviar("WHATSAPP")} loading={carregando === "WHATSAPP"} data-enviar-whatsapp>
+            <MessageCircle className="w-4 h-4" aria-hidden /> WhatsApp
+          </Button>
+          <Button variant="outline" onClick={() => enviar("LINK")} loading={carregando === "LINK"} data-copiar-link>
+            <Link2 className="w-4 h-4" aria-hidden /> Copiar link
+          </Button>
         </div>
       )}
     </div>
