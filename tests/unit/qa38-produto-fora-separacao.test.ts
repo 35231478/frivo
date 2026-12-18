@@ -42,7 +42,7 @@ describe("QA-38 produto do catálogo fora da separação", () => {
 
   it("o aviso diz por que e onde lançar, no singular e no plural", () => {
     expect(avisoProdutosFora(1)).toMatch(/^Este produto do catálogo está nos itens da OS fora de um serviço: não entra na separação nem sai do estoque\./);
-    expect(avisoProdutosFora(2)).toMatch(/^Estes 2 produtos do catálogo estão .* não entram na separação nem saem do estoque\. Para separar, lance como material de um serviço na aba Comercial da OS\.$/);
+    expect(avisoProdutosFora(2)).toMatch(/^Estes 2 produtos do catálogo estão .* não entram na separação nem saem do estoque\. Para separar, lance como material de um serviço na aba Serviços da OS\.$/); // VO-16
   });
 
   it("a tela de separação lista o produto e explica, além de 'nada a separar'", async () => {

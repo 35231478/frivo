@@ -282,8 +282,8 @@ export function produtosForaDaSeparacao(itens: readonly ItemProdutoDaOs[]): Prod
 /** O aviso único (tela de separação e aba Materiais da OS) */
 export function avisoProdutosFora(n: number) {
   return n === 1
-    ? "Este produto do catálogo está nos itens da OS fora de um serviço: não entra na separação nem sai do estoque. Para separar, lance como material de um serviço na aba Comercial da OS."
-    : `Estes ${n} produtos do catálogo estão nos itens da OS fora de um serviço: não entram na separação nem saem do estoque. Para separar, lance como material de um serviço na aba Comercial da OS.`;
+    ? "Este produto do catálogo está nos itens da OS fora de um serviço: não entra na separação nem sai do estoque. Para separar, lance como material de um serviço na aba Serviços da OS."
+    : `Estes ${n} produtos do catálogo estão nos itens da OS fora de um serviço: não entram na separação nem saem do estoque. Para separar, lance como material de um serviço na aba Serviços da OS.`;
 }
 
 export function mensagemSeparacao(e: z.ZodError) {
