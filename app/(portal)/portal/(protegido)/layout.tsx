@@ -6,6 +6,7 @@ import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-serv
 import { orcamentosDoHistorico } from "@/lib/portal/orcamento-local-server";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { podeGerirPessoas } from "@/lib/portal/pessoas-server";
+import { RenovarSessaoPortal } from "@/components/portal/renovar-sessao-portal";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,8 @@ export default async function PortalProtegidoLayout({ children }: { children: Re
       modulos={modulos}
       pessoas={pessoas}
     >
+      {/* SEG-15: cada visita renova os 7 dias da sessão (o máximo de 30 dias desde o login continua) */}
+      <RenovarSessaoPortal />
       {/* Loja de Módulos: portal desligado pela empresa = a mensagem clara no lugar de qualquer tela */}
       {modulos.portal ? children : <PortalDesligado />}
     </PortalShell>

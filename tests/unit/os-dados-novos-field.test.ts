@@ -232,6 +232,36 @@ describe("Resumo da OS na tela", () => {
     expect($("[data-resumo-editar]")).toBeNull();
   });
 
+  it("18/12: sem o brilho e sem \"Gerando o resumo\"; enquanto a IA não responde, só o texto, mais claro", async () => {
+    let responder: (r: Response) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((ok) => { responder = ok; })));
+    const { ResumoDaOs } = await import("@/components/os/ficha/resumo-os");
+    await montar(createElement(ResumoDaOs, { os: OS }));
+    expect($("[data-resumo-os]")!.getAttribute("aria-busy")).toBe("true");
+    expect(texto("[data-resumo-os] h2")).toBe("Resumo da OS");
+    expect($("[data-resumo-os] h2 svg")).toBeNull();
+    expect(texto("[data-resumo-os]")).not.toMatch(/Gerando/);
+    expect(texto("[data-resumo-texto]")).toBe(OS.descricao);
+    expect($("[data-resumo-texto]")!.className).toContain("opacity-60");
+    await act(async () => { responder(new Response(JSON.stringify({ resumo: "Da IA.", editado: false }), { status: 200 })); });
+    await esperar();
+    expect($("[data-resumo-os]")!.getAttribute("aria-busy")).toBe("false");
+    expect(texto("[data-resumo-texto]")).toBe("Da IA.");
+    expect($("[data-resumo-texto]")!.className).not.toContain("opacity-60");
+  });
+
+  it("18/12: sem texto nenhum enquanto carrega, duas linhas cinza e nada escrito na tela", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    const { ResumoDaOs } = await import("@/components/os/ficha/resumo-os");
+    await montar(createElement(ResumoDaOs, { os: { id: "os2", descricao: "", atividades: [] } }));
+    expect($("div[data-resumo-carregando]")).toBeTruthy();
+    expect($("[data-resumo-texto]")).toBeNull();
+    // o que se lê: só o título; o "Carregando o resumo" é só para o leitor de tela
+    expect($("[data-resumo-os] .sr-only")!.textContent).toBe("Carregando o resumo");
+    expect(texto("[data-resumo-os]").replace("Carregando o resumo", "")).toBe("Resumo da OS");
+    expect(fonte("components/os/ficha/resumo-os.tsx")).not.toMatch(/\bSparkles\b|Gerando o resumo|bg-gradient/);
+  });
+
   it("o lápis grava o texto à mão; o Refazer pergunta antes de trocar o escrito à mão", async () => {
     respostas["POST /api/ordens/os1/resumo"] = { status: 200, corpo: { resumo: "Da IA.", editado: false } };
     respostas["PUT /api/ordens/os1/resumo"] = { status: 200, corpo: { resumo: "Escrito à mão.", editado: true } };

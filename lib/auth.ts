@@ -13,6 +13,7 @@ import { apagarTentativas, conferirBloqueio, HASH_FICTICIO, ipDaRequisicao, limp
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { loginDoAppSemColaborador } from "@/lib/acesso/colaborador-da-sessao";
+import { aoSair, encerrarSessaoDoUsuario } from "@/lib/acesso/sair";
 
 /** Muitas senhas erradas: o formulário recebe o código (com os minutos que faltam), não o motivo. */
 class AcessoBloqueado extends CredentialsSignin {
@@ -33,6 +34,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       return conferirTokenAtivo(token, !!params.user);
     },
   },
+  // SEG-15: o "Sair" (escritório e app do colaborador) também encerra ESTE login no servidor: o token que tenha
+  // ficado em outro lugar deixa de valer na hora (lib/acesso/sair). Os outros aparelhos da pessoa continuam.
+  events: { signOut: aoSair(encerrarSessaoDoUsuario) },
   providers: [
     Credentials({
       async authorize(credentials, request) {
