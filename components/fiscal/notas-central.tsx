@@ -7,7 +7,7 @@ import { PARAMS_PERIODO } from "@/lib/periodo";
 import { FILTRO_SEM_NOTA } from "@/lib/nfse/nota";
 import {
   AlertTriangle, Ban, CheckCircle2, Download, ExternalLink, Eye, FileText,
-  Loader2, RefreshCw, RotateCcw, Search, Send, XCircle, FileClock,
+  Loader2, RefreshCw, RotateCcw, Search, Send, Sigma, XCircle, FileClock,
 } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
@@ -61,6 +61,17 @@ export function hrefMedicoesEmAberto(sp: Pick<URLSearchParams, "get">, mesDaCent
   return `/financeiro/faturas?${q.toString()}`;
 }
 
+const DICA_EM_ABERTO = "Faturas aprovadas no período (pedido de compra recebido) ainda sem NFS-e.";
+const DICA_TOTAL_PERIODO = "Em aberto, em transmissão, emitidas e com falha: tudo o que o período tem para virar nota. As canceladas ficam de fora.";
+const plural = (q: number, um: string, varios: string) => `${q} ${q === 1 ? um : varios}`;
+
+/** O card "Total do período": faturas em aberto + notas em transmissão, emitidas e com falha (sem as canceladas) */
+export function totalDoPeriodo(r: DadosCentral["resumo"]) {
+  const notas = r.transmissao.q + r.emitidas.q + r.falha.q;
+  const centavos = [r.aberto, r.transmissao, r.emitidas, r.falha].reduce((s, c) => s + Math.round(c.v * 100), 0);
+  return { v: centavos / 100, legenda: `${plural(r.aberto.q, "fatura", "faturas")} · ${plural(notas, "nota", "notas")}` };
+}
+
 function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
   const router = useRouter();
   const { filtros, resumo } = dados;
@@ -85,6 +96,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
     } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setConsultando(null); }
   }, [router]);
 
+  const totalPeriodo = useMemo(() => totalDoPeriodo(resumo), [resumo]);
   const cardSituacao = (g: GrupoSituacao) => ({ ativo: filtros.situacao === g, onClick: () => navegar({ situacao: filtros.situacao === g ? null : g }) });
 
   return (
@@ -117,17 +129,19 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
         ]}
       />
 
-      {/* Cards do período (e do ambiente escolhido) */}
-      {/* "Total emitido" saiu: repetia o valor de "Emitidas" (o total continua no painel do rodapé). O primeiro
-          card conta medições, não notas: diz isso no nome */}
-      <GradeCards colunas={5}>
-        <CardResumo id="aberto" rotulo="Faturas sem nota" icone={FileClock} cor="text-previsto-texto" q={resumo.aberto.q} v={resumo.aberto.v}
-          unidade={["fatura", "faturas"]}
-          dica="Faturas aprovadas no período (pedido de compra recebido) ainda sem NFS-e." href={hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} />
+      {/* Cards do período (e do ambiente escolhido), na ordem do Conta Azul: Em aberto, Em transmissão, Emitidas,
+          Com falha, Canceladas e Total do período. "Em aberto" conta faturas (ainda sem nota), não notas: a quantidade
+          diz isso. O total não repete "Emitidas": soma o que o período tem para virar nota (as canceladas ficam de fora) */}
+      <GradeCards colunas={6}>
+        <CardResumo id="aberto" rotulo="Em aberto" icone={FileClock} cor="text-previsto-texto" q={resumo.aberto.q} v={resumo.aberto.v}
+          unidade={["fatura sem nota", "faturas sem nota"]}
+          dica={DICA_EM_ABERTO} href={hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} />
         <CardResumo id="transmissao" rotulo="Em transmissão" icone={Send} cor="text-atencao-texto" q={resumo.transmissao.q} v={resumo.transmissao.v} {...cardSituacao("transmissao")} />
         <CardResumo id="emitidas" rotulo="Emitidas" icone={CheckCircle2} cor="text-ok-texto" q={resumo.emitidas.q} v={resumo.emitidas.v} {...cardSituacao("emitidas")} />
         <CardResumo id="falha" rotulo="Com falha" icone={XCircle} cor="text-atrasado-texto" q={resumo.falha.q} v={resumo.falha.v} {...cardSituacao("falha")} />
         <CardResumo id="canceladas" rotulo="Canceladas" icone={Ban} cor="text-ink-muted" q={resumo.canceladas.q} v={resumo.canceladas.v} {...cardSituacao("canceladas")} />
+        <CardResumo id="periodo" rotulo="Total do período" icone={Sigma} cor="text-acento" v={totalPeriodo.v} legenda={totalPeriodo.legenda}
+          dica={DICA_TOTAL_PERIODO} ativo={false} onClick={filtros.situacao ? () => navegar({ situacao: null }) : undefined} />
       </GradeCards>
 
       <div className="card overflow-hidden">
@@ -146,7 +160,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
                   { id: "numero", titulo: "Número", largura: 96 },
                   { id: "data", titulo: "Data", largura: 96 },
                   { id: "tomador", titulo: "Tomador", obrigatoria: true },
-                  { id: "origem", titulo: "Origem", largura: 160 },
+                  { id: "origem", titulo: "Venda", largura: 160 },
                   { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
                   { id: "ambiente", titulo: "Ambiente", largura: 120 },
                   { id: "acoes", titulo: "Ações", fixa: true, largura: 72, semTitulo: true, alinhar: "direita", classe: "py-0.5" },

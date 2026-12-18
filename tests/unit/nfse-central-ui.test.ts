@@ -88,18 +88,24 @@ async function abrirMenu(id: string) {
 const itens = (menu: Element) => $$("[data-item]", menu).map((i) => [i.getAttribute("data-item"), i.hasAttribute("data-desabilitado")]);
 
 describe("cards e cabeçalho", () => {
-  it("título, os cinco cards com valor e quantidade; 'Medições sem nota' leva às medições aprovadas", async () => {
+  it("título, os seis cards do Conta Azul com valor e quantidade; 'Em aberto' leva às faturas aprovadas sem nota", async () => {
     await tela();
     expect(txt($("h1"))).toBe("Notas fiscais de serviço");
     const card = (id: string) => [txt($(`[data-card="${id}"] [data-card-valor]`)), txt($(`[data-card="${id}"] [data-card-qtd]`))];
-    expect(card("aberto")).toEqual(["R$ 1.500,00", "2 faturas"]);
+    // a ordem do Conta Azul: Em aberto, Em transmissão, Emitidas, Com falha, Canceladas e Total do período
+    expect($$("[data-cards] [data-card]").map((c) => [c.getAttribute("data-card"), txt($("p", c))])).toEqual([
+      ["aberto", "Em aberto"], ["transmissao", "Em transmissão"], ["emitidas", "Emitidas"], ["falha", "Com falha"], ["canceladas", "Canceladas"], ["periodo", "Total do período"],
+    ]);
+    expect(card("aberto")).toEqual(["R$ 1.500,00", "2 faturas sem nota"]);
     expect(card("transmissao")).toEqual(["R$ 70,00", "1 nota"]);
     expect(card("emitidas")).toEqual(["R$ 1.630,00", "2 notas"]);
     expect(card("falha")).toEqual(["R$ 300,00", "1 nota"]);
     expect(card("canceladas")).toEqual(["R$ 40,00", "1 nota"]);
-    // FIN-70: sem o card "Total emitido", que repetia "Emitidas"; FIN-72: o card de medições diz que conta medições
+    // Total do período: em aberto + transmissão + emitidas + com falha (não repete "Emitidas"; sem as canceladas)
+    expect(card("periodo")).toEqual(["R$ 3.500,00", "2 faturas · 4 notas"]);
+    expect($('[data-card="periodo"]')!.tagName).toBe("DIV"); // sem filtro de situação, não há o que limpar
+    // FIN-70: sem o card "Total emitido", que repetia "Emitidas"
     expect($('[data-card="total"]')).toBeNull();
-    expect(txt($('[data-card="aberto"]'))).toContain("Faturas sem nota");
     // auditoria 05/12, F10: o link leva o período que a central mostra (sem período na URL: o mês dela)
     expect($('[data-card="aberto"]')!.getAttribute("href")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&mes=2026-03");
   });
@@ -116,12 +122,19 @@ describe("cards e cabeçalho", () => {
     expect(ultimaUrl()).toBe("/financeiro/notas-fiscais");
   });
 
+  it("com uma situação filtrada, 'Total do período' volta para todas", async () => {
+    await tela(DADOS({ filtros: { ...DADOS().filtros, situacao: "falha" } }));
+    nav.sp = "situacao=falha";
+    await clicar($('[data-card="periodo"]'));
+    expect(ultimaUrl()).toBe("/financeiro/notas-fiscais");
+  });
+
   it("dica ⓘ: texto curto ao tocar (sem bloco de texto na tela)", async () => {
     await tela();
     const botao = $('[data-card-caixa="aberto"] [data-dica]')!;
     await clicar(botao);
     const balao = document.getElementById(botao.getAttribute("aria-describedby")!)!;
-    expect([balao.hidden, txt(balao), botao.getAttribute("aria-label")]).toEqual([false, "Faturas aprovadas no período (pedido de compra recebido) ainda sem NFS-e.", "Ajuda: Faturas sem nota"]);
+    expect([balao.hidden, txt(balao), botao.getAttribute("aria-label")]).toEqual([false, "Faturas aprovadas no período (pedido de compra recebido) ainda sem NFS-e.", "Ajuda: Em aberto"]);
   });
 });
 
@@ -202,7 +215,7 @@ describe("período, busca e filtros (na URL)", () => {
 });
 
 describe("lista", () => {
-  it("tabela: situação, número, data, tomador, origem (OS ou medição), valor e ambiente", async () => {
+  it("tabela: situação, número, data, tomador, venda (fatura ou OS, com link), valor e ambiente", async () => {
     await tela();
     const a = linhaTabela("nA");
     expect(txt($("[data-situacao]", a))).toBe("Autorizada");
@@ -215,6 +228,7 @@ describe("lista", () => {
     expect($("[data-valor]", a)!.className).toContain("tabular-nums");
     expect($("[data-tabela]")!.className).toContain("text-[13px]");
     expect([...caixa.querySelectorAll("[data-tabela] th")].map((t) => txt(t))).toContain("Valor (R$)");
+    expect([...caixa.querySelectorAll("[data-tabela] th")].map((t) => txt(t))).toContain("Venda"); // a coluna "Venda" do Conta Azul
     const b = linhaTabela("nB");
     // emitida pela OS: a OS em destaque e a medição (por onde a nota saiu) embaixo
     expect($$("[data-origem] a", b).map((l) => [txt(l), l.getAttribute("href")])).toEqual([["OS OS-2026-8802", "/ordens/os1"], ["Fatura 2026-0009", "/financeiro/faturas/m1"]]);
