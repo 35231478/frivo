@@ -1,6 +1,7 @@
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
+import { erroDoLocalDaOs, erroDoResponsavelDaOs } from "@/lib/os/vinculos-os";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { travaDasLinhasDaOs } from "@/lib/os/trava-edicao-server";
@@ -252,6 +253,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (prioridade !== undefined) data.prioridade = prioridade;
   if (descricao !== undefined) data.descricao = descricao;
   if (observacoes !== undefined) data.observacoes = observacoes;
+  // SEG-07: o local é do cliente da OS e o responsável é usuário ativo da empresa (o que a OS já tem continua aceito)
+  const erroLocal = await erroDoLocalDaOs(empresaId, existente.clienteId, unidadeId, existente.unidadeId);
+  if (erroLocal) return erroNoCampo("unidadeId", erroLocal);
+  const erroResponsavel = await erroDoResponsavelDaOs(empresaId, responsavelId, existente.responsavelId);
+  if (erroResponsavel) return erroNoCampo("responsavelId", erroResponsavel);
   if (unidadeId !== undefined) data.unidadeId = unidadeId || null;
   const contrato = await contratoDaOs(empresaId, contratoId);
   if ("erro" in contrato) return erroNoCampo("contratoId", contrato.erro);

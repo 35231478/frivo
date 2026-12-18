@@ -2,6 +2,7 @@ import { whereOrigemOs } from "@/lib/solicitacoes";
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { erroDoLocalDaOs } from "@/lib/os/vinculos-os";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -117,6 +118,9 @@ export async function POST(req: NextRequest) {
   // Cliente/endereço/contrato da mesma empresa
   if (!(await prisma.cliente.findFirst({ where: { id: parsed.data.clienteId, empresaId }, select: { id: true } })))
     return erroNoCampo("clienteId", "Cliente inválido.");
+  // SEG-07: o local é do cliente da OS (e da empresa)
+  const erroLocal = await erroDoLocalDaOs(empresaId, parsed.data.clienteId, parsed.data.unidadeId);
+  if (erroLocal) return erroNoCampo("unidadeId", erroLocal);
   const contrato = await contratoDaOs(empresaId, parsed.data.contratoId);
   if ("erro" in contrato) return erroNoCampo("contratoId", contrato.erro);
   // Equipamentos atendidos (opcional): só do cliente da OS e ativos
