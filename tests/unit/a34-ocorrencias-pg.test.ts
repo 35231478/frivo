@@ -210,6 +210,45 @@ describe.skipIf(!URL_PG)("A34: ocorrências (PostgreSQL real)", () => {
     expect([atual.etapa, atual.dispensadaEm]).toEqual(["A_ORCAR", null]);
   });
 
+  it("OP M5 (18/12): editar corrige a descrição e o equipamento da aberta, com histórico; equipamento de outro cliente, outra empresa ou encerrada, não", async () => {
+    comoGestor();
+    const r = await chamar("ocorrencias", "POST", {}, { tipo: "RECLAMACAO", clienteId: "c1", descricao: "Barulho no aparelho" });
+    expect(r.status).toBe(201);
+    const id = r.json.id as string;
+    // a descrição e o equipamento novos; o local segue o do equipamento; o que mudou vai para o histórico
+    expect((await chamar("ocorrencias/[id]", "PATCH", { id }, { acao: "editar", descricao: "Barulho no split da sala 2", equipamentoId: "eqB" })).status).toBe(200);
+    let o = await prisma.pmocOcorrencia.findUnique({ where: { id }, include: { eventos: { orderBy: { criadoEm: "asc" } } } });
+    expect([o.descricao, o.equipamentoId, o.unidadeId]).toEqual(["Barulho no split da sala 2", "eqB", "un1"]);
+    const ev = o.eventos.at(-1);
+    expect([ev.tipo, ev.usuarioId]).toEqual(["EDITADA", "uG"]);
+    expect(ev.texto).toContain("era: Barulho no aparelho");
+    expect(ev.texto).toContain("Split sala 2");
+    // sem mudança: nada no histórico
+    const antes = o.eventos.length;
+    expect((await chamar("ocorrencias/[id]", "PATCH", { id }, { acao: "editar", descricao: "Barulho no split da sala 2", equipamentoId: "eqB" })).status).toBe(200);
+    expect(await prisma.ocorrenciaEvento.count({ where: { ocorrenciaId: id } })).toBe(antes);
+    // tirar o equipamento
+    expect((await chamar("ocorrencias/[id]", "PATCH", { id }, { acao: "editar", descricao: "Barulho no split da sala 2", equipamentoId: null })).status).toBe(200);
+    expect((await prisma.pmocOcorrencia.findUnique({ where: { id } })).equipamentoId).toBeNull();
+    // descrição curta: 400 com o campo
+    const curta = await chamar("ocorrencias/[id]", "PATCH", { id }, { acao: "editar", descricao: "ab", equipamentoId: null });
+    expect(curta.status).toBe(400);
+    // equipamento de outro cliente da mesma empresa: 400
+    await prisma.cliente.create({ data: { id: "cM5", empresaId: "e1", nome: "Outro cliente", cpfCnpj: "9" } });
+    await prisma.unidade.create({ data: { id: "unM5", empresaId: "e1", clienteId: "cM5", nome: "Filial" } });
+    await prisma.equipamento.create({ data: { id: "eqM5", empresaId: "e1", unidadeId: "unM5", tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca", modelo: "M1", nome: "Split de outro cliente" } });
+    expect((await chamar("ocorrencias/[id]", "PATCH", { id }, { acao: "editar", descricao: "Barulho no split", equipamentoId: "eqM5" })).status).toBe(400);
+    // outra empresa: 404
+    como("uB", permissoesTotais(), "ADMIN", "e2");
+    expect((await chamar("ocorrencias/[id]", "PATCH", { id }, { acao: "editar", descricao: "Tentativa de fora", equipamentoId: null })).status).toBe(404);
+    // encerrada (resolvida): não se edita; reabrir antes
+    comoGestor();
+    expect((await chamar("ocorrencias/[id]", "PATCH", { id }, { acao: "resolver", texto: "Trocado o rolamento" })).status).toBe(200);
+    expect((await chamar("ocorrencias/[id]", "PATCH", { id }, { acao: "editar", descricao: "Depois de resolvida", equipamentoId: null })).status).toBe(404);
+    o = await prisma.pmocOcorrencia.findUnique({ where: { id } });
+    expect(o.descricao).toBe("Barulho no split da sala 2");
+  });
+
   it("rotina diária: escalona para o Gestor depois de 7 dias e lembra uma vez por etapa", async () => {
     const [o] = await doEquip("eqC");
     const daqui8 = new Date(Date.now() + 8 * DIA);

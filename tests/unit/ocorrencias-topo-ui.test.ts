@@ -90,7 +90,7 @@ describe("Pendências técnicas: o alto da lista", () => {
   });
 });
 
-describe("Pendências técnicas: dispensar uma pela gaveta", () => {
+describe("Pendências técnicas: dispensar e editar uma pela gaveta", () => {
   const LINHA = {
     id: "oc1", tipo: "ATENCAO", origem: "VISITA", gravidade: null, descricao: "Dreno entupido (fictício)", etapa: "A_ORCAR", aberta: true,
     criadoEm: "2026-12-10T12:00:00.000Z", diasAberta: 6, diasNaEtapa: 6, reincidente: false, eventos: 1, dispensaMotivo: null,
@@ -139,5 +139,43 @@ describe("Pendências técnicas: dispensar uma pela gaveta", () => {
     await esperar();
     expect($("[data-gaveta-ocorrencia='oc1'] [data-reabrir]")).toBeTruthy();
     expect($("[data-gaveta-ocorrencia='oc1'] [data-dispensar]")).toBeNull();
+    // OP M5: encerrada também não se edita
+    expect($("[data-gaveta-ocorrencia='oc1'] [data-editar-ocorrencia]")).toBeNull();
+  });
+
+  it("OP M5 (18/12): Editar abre com a descrição e o equipamento atuais e manda o PATCH editar", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const u = String(url);
+      const corpo = u.startsWith("/api/ocorrencias?") ? { linhas: [LINHA] }
+        : u === "/api/ocorrencias/oc1" ? { reincidenteDe: null, eventos: [], fotos: [] }
+        : u.startsWith("/api/equipamentos?clienteId=c1") ? [
+          { id: "eq1", nome: "Split 1", marca: null, modelo: null, patrimonio: null, unidadeId: "u1", unidade: { nome: "Sede" } },
+          { id: "eq2", nome: "Split 2", marca: null, modelo: null, patrimonio: null, unidadeId: "u1", unidade: { nome: "Sede" } },
+        ] : { ok: true };
+      return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
+    }));
+    const { PainelOcorrencias } = await import("@/components/ocorrencias/painel-ocorrencias");
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => {
+      root.render(createElement(PainelOcorrencias, { tipos: ["ATENCAO"], abaInicial: "equipamentos", idInicial: "oc1", aviso: null, podeOrcar: true, podeCriarOs: true }));
+    });
+    await esperar();
+    await clicar($("[data-gaveta-ocorrencia='oc1'] [data-editar-ocorrencia]"));
+    const modal = $("[data-modal-editar-ocorrencia]")!;
+    expect(modal).toBeTruthy();
+    const sel = modal.querySelector("select") as HTMLSelectElement;
+    const campo = modal.querySelector("textarea") as HTMLTextAreaElement;
+    expect(sel.value).toBe("eq1");
+    expect(campo.value).toBe("Dreno entupido (fictício)");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "eq2");
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(campo, "Dreno entupido no split 2");
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await clicar($("[data-confirmar-editar-ocorrencia]"));
+    const envio = vi.mocked(fetch).mock.calls.find((c) => String(c[0]) === "/api/ocorrencias/oc1" && (c[1] as RequestInit | undefined)?.method === "PATCH")!;
+    expect(JSON.parse(String((envio[1] as RequestInit).body))).toEqual({ acao: "editar", descricao: "Dreno entupido no split 2", equipamentoId: "eq2" });
+    expect($("[data-modal-editar-ocorrencia]")).toBeNull();
   });
 });

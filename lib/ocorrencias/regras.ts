@@ -323,6 +323,8 @@ export type EntradaConfigOcorrencias = z.infer<typeof configOcorrenciasSchema>;
 
 export const EVENTOS_OCORRENCIA = [
   "ABERTA", "VISITA", "ORCAMENTO", "CORRETIVA", "CORRETIVA_CONCLUIDA", "CONFIRMAR", "RESOLVIDA", "NAO_RESOLVIDA", "DISPENSADA", "REABERTA", "ESCALONADA", "LEMBRETE", "ETAPA",
+  // OP M5 (18/12): a descrição ou o equipamento corrigidos pelo escritório
+  "EDITADA",
 ] as const;
 export type EventoOcorrencia = (typeof EVENTOS_OCORRENCIA)[number];
 export const ROTULO_EVENTO: Record<EventoOcorrencia, string> = {
@@ -339,6 +341,7 @@ export const ROTULO_EVENTO: Record<EventoOcorrencia, string> = {
   ESCALONADA: "Escalonada",
   LEMBRETE: "Lembrete",
   ETAPA: "Mudou de etapa",
+  EDITADA: "Editada",
 };
 
 /* ───────── textos ───────── */
