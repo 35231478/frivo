@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { editarPedido, totalLigado } from "@/lib/pedido-cliente/server";
 import { alertaValorPedido } from "@/lib/pedido-cliente/regra";
 import { MSG_SEM_PERMISSAO_PEDIDO, podeInformarPedido } from "@/lib/pedido-cliente/acesso";
+import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -12,6 +13,8 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barreira = barreiraPedidos(session); // SEG-18
+  if (barreira) return barreira;
   const { id } = await params;
   // COM-1.1: "Ver só os próprios" — o pedido compartilhado (OS de dois vendedores) aparece para cada um com as OS/
   // orçamentos DELE; o pedido que não cobre nada da pessoa não existe para ela
@@ -58,6 +61,8 @@ export async function GET(_: NextRequest, { params }: Params) {
 export async function PATCH(req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barreira = barreiraPedidos(session); // SEG-18
+  if (barreira) return barreira;
   if (!podeInformarPedido(session, { os: true, orcamentos: false }) && !podeInformarPedido(session, { os: false, orcamentos: true })) {
     return NextResponse.json({ erro: MSG_SEM_PERMISSAO_PEDIDO }, { status: 403 });
   }

@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroPlanilha, MAX_BYTES_PLANILHA, lerPlanilha } from "@/lib/folha/planilha";
 import { analisarPlanilha, chaveNome, funcaoPeloCargo, type LinhaImportada } from "@/lib/folha/importacao";
+import { conferirEmailsDoLoginNaFolha } from "@/lib/folha/email-login-server";
+import type { Permissoes } from "@/lib/permissoes";
 
 /**
  * Importação de colaboradores por planilha (CSV/XLSX) para o MESMO cadastro de colaboradores.
@@ -49,6 +51,9 @@ export async function POST(req: NextRequest) {
     if (e instanceof ErroPlanilha || e instanceof Error) return NextResponse.json({ erro: e.message }, { status: 400 });
     throw e;
   }
+  // SEG-20: trocar o e-mail de quem tem login no app segue a regra do SEG-02 (na prévia e de novo no confirmar)
+  const u = guard.session.user!;
+  analise = await conferirEmailsDoLoginNaFolha(analise, empresaId, { role: u.role, permissoes: u.permissoes as Permissoes });
 
   if (etapa === "previa") return NextResponse.json({ analise });
 

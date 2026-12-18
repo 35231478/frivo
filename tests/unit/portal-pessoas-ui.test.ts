@@ -63,7 +63,7 @@ async function montar(props: Partial<Record<string, unknown>> = {}) {
 describe("Portal › Pessoas", () => {
   it("a lista: nome, e-mail, locais e situação; o uso do limite", async () => {
     await montar();
-    expect(texto($("[data-pessoas-uso]"))).toBe("3 de 5 acessos em usoContam os ativos, os convites enviados e os bloqueados pela empresa. Inativo não conta.");
+    expect(texto($("[data-pessoas-uso]"))).toBe("3 de 5 acessos em usoContam os ativos e os convites enviados. Inativo e bloqueado não contam.");
     // sem outros acessos informados, a seção não aparece
     expect($("[data-pessoas-outros]")).toBeNull();
     expect(texto($("[data-pessoa-locais]", pessoa("ctRui")))).toBe("Unidade Sul");

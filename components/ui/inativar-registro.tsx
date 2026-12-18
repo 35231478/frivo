@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Ban, Loader2, RotateCcw, AlertTriangle, Info } from "lucide-react";
+import { Ban, Check, Loader2, RotateCcw, AlertTriangle, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { Modal } from "@/components/ui/modal";
@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { Acao } from "@/lib/permissoes";
 import { textoInativar as textoPadraoInativar, textoReativar as textoPadraoReativar } from "@/lib/cadastros/regras-arquivar";
+import { AVISO_SEM_USO, soAvisoSemUso } from "@/lib/cadastros/impacto-textos";
 
 /**
  * Botão "Inativar / Reativar" com confirmação, para cadastros com soft-delete
@@ -222,6 +223,10 @@ export function InativarRegistro({
  */
 export function AvisosImpacto({ avisos, titulo = "Antes de confirmar, saiba que:" }: { avisos?: string[] | null; titulo?: string }) {
   if (!avisos?.length) return null;
+  // VO-11: "não está em uso" sozinho é a notícia boa, numa linha neutra (não no bloco de alerta)
+  if (soAvisoSemUso(avisos)) {
+    return <p data-sem-uso className="flex items-center gap-1.5 text-sm text-ink-muted"><Check className="w-4 h-4 text-ok" aria-hidden /> {AVISO_SEM_USO}</p>;
+  }
   return (
     <div data-avisos className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">
       <p className="flex items-center gap-1.5 font-semibold"><Info className="w-4 h-4" /> {titulo}</p>

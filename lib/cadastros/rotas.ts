@@ -11,6 +11,7 @@ import { criarCadastro, editarCadastro, excluirCadastro, impactoCadastro, listar
 import { paramsDe, pediuPaginacao } from "@/lib/listagem";
 import { MSG_MODULO_DESLIGADO, moduloDaPermissao, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
+import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 
 /**
  * Handlers HTTP dos cadastros padronizados. Os mesmos atendem:
@@ -66,6 +67,25 @@ const naoExiste = () => json({ erro: "Cadastro inexistente" }, 404);
 const recusa = (r: { erro: string; campos?: Record<string, string>; status: number }) =>
   json(r.campos && Object.keys(r.campos).length ? { erro: r.erro, campos: r.campos } : { erro: r.erro }, r.status);
 
+/**
+ * SEG-10: as colunas `soComCusto` do cadastro só saem para quem vê o custo de compra (a regra única de
+ * lib/estoque/custo-acesso, a mesma do catálogo da OS). Vale para a lista, a página, o registro e a resposta da gravação.
+ */
+function conformeCusto<T>(def: DefCadastro, user: Sessao["user"], dado: T): T {
+  const campos = def.soComCusto;
+  if (!campos?.length || usuarioVeCustoDeCompra(user)) return dado;
+  const tirar = (r: unknown) => {
+    if (!r || typeof r !== "object") return r;
+    const c = { ...(r as Record<string, unknown>) };
+    for (const k of campos) delete c[k];
+    return c;
+  };
+  if (Array.isArray(dado)) return dado.map(tirar) as T;
+  const d = dado as Record<string, unknown> | null;
+  if (d && Array.isArray(d.itens) && "total" in d) return { ...d, itens: d.itens.map(tirar) } as T; // a página
+  return tirar(dado) as T;
+}
+
 /** Quem age, a partir da sessão (acessos atuais conferidos pelo Auth a cada requisição). */
 function atorDe(s: Sessao, req?: NextRequest): Ator {
   const u = s.user;
@@ -95,8 +115,9 @@ export function rotasColecao(fixa?: EntidadeCadastro, opts: { ativoPadrao?: Filt
       const empresaId = g.sessao.user.empresaId;
       if (sp.get("sugestoes") === "1") return json({ sugestoes: await sugestoesCadastro(def, empresaId, f) });
       // Paginado só quando pedido (?pagina/?por): os seletores das outras telas continuam recebendo a lista
-      if (pediuPaginacao(paramsDe(sp))) return json(await listarCadastroPaginado(def, empresaId, f, paramsDe(sp)));
-      return json(await listarCadastro(def, empresaId, f));
+      const u = g.sessao.user;
+      if (pediuPaginacao(paramsDe(sp))) return json(conformeCusto(def, u, await listarCadastroPaginado(def, empresaId, f, paramsDe(sp))));
+      return json(conformeCusto(def, u, await listarCadastro(def, empresaId, f)));
     },
     async POST(req: NextRequest, ctx: Ctx) {
       const { def } = await resolver(ctx, fixa);
@@ -107,7 +128,7 @@ export function rotasColecao(fixa?: EntidadeCadastro, opts: { ativoPadrao?: Filt
       if (!corpo) return json({ erro: "Dados inválidos." }, 400);
       const ator = atorDe(g.sessao, req);
       const r = await criarCadastro(def, ator, corpo);
-      return r.ok ? json(r.item, 201) : recusa(r);
+      return r.ok ? json(conformeCusto(def, g.sessao.user, r.item), 201) : recusa(r);
     },
   };
 }
@@ -152,7 +173,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
       const r = await definirAtivoCadastro(def.entidade, id, ativo, ctxDe(ator));
       if (!r.ok) return json({ erro: r.motivo }, statusHttp(r));
     }
-    return json(await obterCadastro(def, ator.empresaId, id));
+    return json(conformeCusto(def, sessao!.user, await obterCadastro(def, ator.empresaId, id)));
   }
 
   return {
@@ -162,7 +183,7 @@ export function rotasItem(fixa?: EntidadeCadastro) {
       const g = await exigirCadastro(def, "listar");
       if ("resposta" in g) return g.resposta;
       const item = await obterCadastro(def, g.sessao.user.empresaId, id);
-      return item ? json(item) : json({ erro: "Não encontrado" }, 404);
+      return item ? json(conformeCusto(def, g.sessao.user, item)) : json({ erro: "Não encontrado" }, 404);
     },
     PATCH: editar,
     PUT: editar,

@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { GaleriaImagens } from "@/components/ui/galeria-imagens";
 import { ROTA_FOTO, srcDaFoto } from "@/lib/arquivos/foto-equipamento-ref";
+import { plural } from "@/lib/texto/plural";
 import { aliviarFotos } from "@/lib/imagem-cliente";
 import { AvisoSerieDuplicada } from "@/components/equipamentos/aviso-serie-duplicada";
 import { Bloco, Opcionais } from "@/components/ui/bloco-cadastro";
@@ -574,7 +575,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
         <div className="sticky bottom-20 lg:bottom-4 z-20" data-barra-acoes>
           <div>
             <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
-              <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `Faltam ${obrigatorios.length - feitos} campo(s) obrigatório(s).`}</span>
+              <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `${obrigatorios.length - feitos === 1 ? "Falta" : "Faltam"} ${plural(obrigatorios.length - feitos, "campo obrigatório", "campos obrigatórios")}.`}</span>
               <div className="flex items-center gap-2 ml-auto">
                 <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
                 <Button type="button" onClick={salvar} loading={salvando}>Cadastrar equipamento</Button>

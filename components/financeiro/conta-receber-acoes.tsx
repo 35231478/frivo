@@ -103,6 +103,8 @@ export interface ContaAcoes {
   lancamentoId?: string | null; lancamentoNumero?: string | null; parcelaNumero?: number | null; parcelaTotal?: number | null;
   /** Repetir lançamento (PR 4): a regra, o número no conjunto ("5/12") e quantas seguintes ainda estão em aberto */
   recorrenciaId?: string | null; recorrenciaNumero?: number | null; recorrenciaTotal?: number | null; recorrenciaProximas?: number;
+  /** Número da parcela (18/12): a cobrança da competência do contrato (o "7/12" do e-mail e do WhatsApp de cobrança) */
+  contratoParcela?: number | null; contratoParcelaTotal?: number | null;
   /** Perda: quanto foi dado como perdido (o saldo na hora da marcação) */
   valorPerda?: number | null;
   /** Faz parte de uma renegociação (a conta nova ou parcela dela) / renegociada em qual */

@@ -10,6 +10,8 @@ import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { ehTransferencia, movimentosRealizados } from "@/lib/financeiro/movimentos";
 import { CLASSIFICACAO_RECEBER, FORNECEDOR_DA_CONTA, fontesDoRealizado, type Db, type PeriodoDias } from "@/lib/financeiro/movimentos-server";
 import { movimentosConciliados } from "@/lib/financeiro/conciliacao-server";
+import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
+import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import {
   contasEscolhidas, linhaPassa, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
@@ -95,6 +97,8 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const escolhidas = opts.contaTravada ? new Set(contas.some((c) => c.id === opts.contaTravada) ? [opts.contaTravada] : [])
     : contasEscolhidas(um(sp.contas), contas);
   const extrato = montarExtrato({ contas, realizados, abertos, dias, escolhidas });
+  // Número da parcela (18/12): o "2/3" da despesa (parcela, duplicata ou repetição), aberta ou paga, como na lista
+  await numerarDespesas(empresaId, extrato.linhas, db);
   // Parte 7: o ícone de conciliada e o filtro "Situação da conciliação"
   const conciliados = await movimentosConciliados(empresaId, extrato.linhas.filter((l) => l.realizada).map((l) => l.id), db);
   for (const l of extrato.linhas) if (conciliados.has(l.id)) l.conciliada = true;
@@ -116,4 +120,23 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   if (ordem === "desc") visiveis.reverse();
   const pessoas = [...new Set(extrato.linhas.filter((l) => !ehTransferencia(l)).map((l) => l.nome).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return { ...extrato, totais: totaisDoFiltro(extrato.linhas, filtros), periodo, contas, escolhidas, visiveis, filtros, ordem, pessoas };
+}
+
+/**
+ * O "2/3" das linhas de despesa do extrato: a parcela e a duplicata pelo número gravado; a ocorrência da repetição pelo
+ * mesmo cálculo da lista do contas a pagar (numerosDaRepeticao: o número gravado ou, nas contas de antes do P4, a
+ * posição pela competência). Uma leitura só, das contas que estão nas linhas.
+ */
+async function numerarDespesas(empresaId: string, linhas: { origem: string; contaId: string; parcela?: string | null }[], db: Db) {
+  const ids = [...new Set(linhas.filter((l) => l.origem === "PAGAR" && !l.parcela && l.contaId).map((l) => l.contaId))];
+  if (!ids.length) return;
+  const contas = await db.contaPagar.findMany({
+    where: { id: { in: ids }, empresaId }, select: { id: true, parcelaNumero: true, parcelaTotal: true, recorrenciaId: true },
+  });
+  const repeticao = await numerosDaRepeticao(empresaId, contas, db);
+  const porId = new Map(contas.map((c) => [c.id, numeroNoConjunto({
+    parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal,
+    recorrenciaNumero: repeticao.get(c.id)?.numero ?? null, recorrenciaTotal: repeticao.get(c.id)?.total ?? null,
+  })]));
+  for (const l of linhas) if (l.origem === "PAGAR" && !l.parcela && porId.get(l.contaId)) l.parcela = porId.get(l.contaId);
 }
