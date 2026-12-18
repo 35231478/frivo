@@ -117,6 +117,8 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
       medicao: { select: { id: true, numero: true, avulsa: true } },
       ordemServico: { select: { id: true, numero: true } },
       contaReceber: { select: { id: true, numero: true } },
+      // "Informações do Cliente" da visualização: o endereço do cadastro (nome e CPF/CNPJ são os da nota)
+      cliente: { select: { email: true, cep: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true } },
     },
   });
   if (!n) return null;
@@ -129,6 +131,7 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
     valorDesconto: Number(n.valorDesconto), discriminacao: n.discriminacao,
     emitidaPor: n.emitidaPor?.nome ?? null,
     contaReceber: n.contaReceber,
+    tomador: n.cliente,
     itens: n.itens.map((i) => ({ descricao: i.descricao, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), valorDesconto: Number(i.valorDesconto) })),
     eventos: n.eventos.map((e) => ({ tipo: e.tipo, status: e.status, mensagem: e.mensagem, criadoEm: e.criadoEm.toISOString(), usuario: e.usuario?.nome ?? null })),
   };
