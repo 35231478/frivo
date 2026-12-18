@@ -370,6 +370,16 @@ describe("Contas financeiras: cartões de saldo, situação e ações com nome",
     expect($("[data-tornar-padrao=\"caixa\"]")).toBeNull();
   });
 
+  it("a inativa se exclui pelo ⋮, sem reativar antes (a mesma pergunta do Excluir da ativa)", async () => {
+    await montar([ITAU, ANTIGA]);
+    await clicar($("[role=tab][data-aba=\"inativas\"]"));
+    await clicar($("[data-mais-acoes-conta=\"antiga\"]"));
+    expect($$("[role=menuitem], [data-item]").map(txt).filter(Boolean)).toEqual(["Ver extrato", "Excluir"]);
+    await clicar($("[data-excluir-conta=\"antiga\"]"));
+    expect(avisos.confirmar).toHaveBeenCalledTimes(1);
+    expect((avisos.confirmar.mock.calls[0][0] as { titulo?: string }).titulo).toBe("Excluir conta financeira?");
+  });
+
   it("sem permissão de editar: só o que é de ver (Ver extrato), sem lápis nem lixeira", async () => {
     await montar([ITAU], { podeEditar: false });
     expect($("[data-editar-conta]")).toBeNull();
