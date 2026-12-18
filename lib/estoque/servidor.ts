@@ -243,7 +243,7 @@ export interface LinhaExtrato {
 }
 
 const TIPOS: readonly TipoMov[] = ["ENTRADA", "SAIDA", "AJUSTE", "DEVOLUCAO", "RESERVA"];
-const ORIGENS: readonly OrigemMov[] = ["COMPRA", "OS", "AJUSTE", "INVENTARIO"];
+const ORIGENS: readonly OrigemMov[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "AJUSTE", "INVENTARIO"];
 
 /** O período do extrato (padrão da casa) sobre a DATA da movimentação; padrão: todo o período. */
 export function periodoExtrato(sp: ParamsUrl, agora = new Date()): Periodo {

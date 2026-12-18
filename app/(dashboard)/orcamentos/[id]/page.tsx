@@ -380,7 +380,7 @@ export default async function OrcamentoDetalhePage({
         }}
         compartilhar={
           <AcoesEnvio orcamentoId={orcamento.id} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
-            podeEditar={podeEditar} etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
+            etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
         }
         paineis={{ geral, itens, anexos, historico, os: abaOs, cobranca: abaCobranca }}
       />

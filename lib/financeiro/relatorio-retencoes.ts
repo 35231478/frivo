@@ -1,5 +1,6 @@
 import { RETENCOES, type ChaveRetencao, type LinhaRetencao } from "@/lib/financeiro/retencoes";
 import type { CategoriaDre, MovimentoDre } from "@/lib/financeiro/dre";
+import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
 
 /**
  * Relatório de retenções na fonte (17/12, item 6; docs/fiscal/iss-retencoes-conta-azul.md): o que os clientes retiveram
@@ -120,6 +121,8 @@ export function montarRelatorioRetencoes(ano: number, mes: number | null, todos:
 export const valorDoImposto = (it: ItemRetencao, k: ChaveRetencao) => it.linhas.find((l) => l.chave === k)?.valor ?? 0;
 /** "Fatura" ou "Receita avulsa" (Nova receita, sem fatura) */
 export const origemRetencao = (it: Pick<ItemRetencao, "medicaoId">) => (it.medicaoId ? "Fatura" : "Receita avulsa");
+/** O nome do lançamento para quem lê: a fatura como no resto do sistema ("Fatura 2026-0210"); a avulsa, o nº da conta */
+export const rotuloLancamento = (it: Pick<ItemRetencao, "medicaoId" | "numero">) => (it.medicaoId ? rotuloFatura(it.numero) : it.numero);
 const dataBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 
 /** As três abas da planilha: por mês, por cliente e as faturas (com os totais) */
@@ -145,9 +148,9 @@ export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas
     {
       nome: "Faturas",
       linhas: [["Competência", "Fatura", "Origem", "Cliente", "Valor da nota", ...impostos, "Total retido"],
-        ...r.itens.map((i) => [dataBR(i.dia), i.numero, origemRetencao(i), i.cliente, i.base, ...CHAVES_RETENCAO.map((k) => valorDoImposto(i, k)), i.total]),
+        ...r.itens.map((i) => [dataBR(i.dia), rotuloLancamento(i), origemRetencao(i), i.cliente, i.base, ...CHAVES_RETENCAO.map((k) => valorDoImposto(i, k)), i.total]),
         ["Total", "", "", "", ...valores(r.totais)]],
-      larguras: [14, 14, 16, 40, 16, ...largImp, 16],
+      larguras: [14, 20, 16, 40, 16, ...largImp, 16],
     },
   ];
 }
