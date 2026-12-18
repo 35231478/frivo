@@ -3,7 +3,7 @@
  * quanto tempo o colaborador responde; um checklist feito vale até o fim do PERÍODO do modelo dele:
  *
  *   DIARIO     o dia (o comportamento de antes);
- *   SEMANAL    a semana, de segunda a domingo;
+ *   SEMANAL    a semana, de domingo a sábado (como a semana do Calendário do Field e da nossa Agenda);
  *   QUINZENAL  a quinzena: dias 1 a 15 e dia 16 ao fim do mês;
  *   MENSAL     o mês.
  *
@@ -23,7 +23,7 @@ export const ROTULO_FREQUENCIA: Record<FrequenciaChecklist, string> = {
 /** O que cada frequência pede, numa frase (formulário do modelo e Configurações) */
 export const EXPLICACAO_FREQUENCIA: Record<FrequenciaChecklist, string> = {
   DIARIO: "Um checklist por dia.",
-  SEMANAL: "Um checklist por semana (segunda a domingo).",
+  SEMANAL: "Um checklist por semana (domingo a sábado).",
   QUINZENAL: "Um checklist por quinzena (dias 1 a 15 e 16 ao fim do mês).",
   MENSAL: "Um checklist por mês.",
 };
@@ -49,7 +49,7 @@ export function inicioDoPeriodo(freq: FrequenciaChecklist, chave: string): strin
   switch (freq) {
     case "SEMANAL": {
       const dow = new Date(`${chave}T12:00:00Z`).getUTCDay(); // 0 = domingo
-      return somar(chave, -((dow + 6) % 7)); // volta até a segunda
+      return somar(chave, -dow); // volta até o domingo (prints do Field, 18/12: a semana do calendário começa no domingo)
     }
     case "QUINZENAL": return `${ano}-${dois(mes)}-${dia <= 15 ? "01" : "16"}`;
     case "MENSAL": return `${ano}-${dois(mes)}-01`;
