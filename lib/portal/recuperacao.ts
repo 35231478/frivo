@@ -66,7 +66,8 @@ export async function verificarTokenPortal(token: string, agora = Date.now()): P
   if (!dados?.u || !dados.e || !dados.f || dados.p !== "pc") return erro("invalido");
   if (agora > dados.e) return erro(dados.c === 1 ? "convite_expirado" : "expirado");
   const c = await prisma.contatoCliente.findFirst({
-    where: { id: dados.u, ativo: true, senha: { not: null }, cliente: { ativo: true, portalAtivo: true } },
+    // Bloqueado pela empresa (#607, item e): o link não serve (só a empresa desbloqueia)
+    where: { id: dados.u, ativo: true, senha: { not: null }, acessoBloqueadoEm: null, cliente: { ativo: true, portalAtivo: true } },
     select: { id: true, nome: true, email: true, senha: true },
   });
   if (!c?.email) return erro("invalido");
@@ -95,7 +96,7 @@ export async function enviarRecuperacaoPortal(email: string, baseUrl: string): P
   const contatos = await prisma.contatoCliente.findMany({
     where: {
       email: { equals: email.trim(), mode: "insensitive" },
-      ativo: true, senha: { not: null },
+      ativo: true, senha: { not: null }, acessoBloqueadoEm: null,
       cliente: { ativo: true, portalAtivo: true, empresa: { ativo: true } },
     },
     select: { id: true, nome: true, email: true, senha: true, empresaId: true },

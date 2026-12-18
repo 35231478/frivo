@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { PERMISSOES_PORTAL, whatsappLink } from "@/lib/utils";
 import { mensagemDoAcesso } from "@/lib/portal/senha-provisoria";
-import { KeyRound, Mail, MessageCircle, Check, AlertCircle, ShieldOff, Copy, RefreshCw } from "lucide-react";
+import { KeyRound, Mail, MessageCircle, Check, AlertCircle, ShieldOff, Copy, RefreshCw, Ban, LockOpen } from "lucide-react";
 import { PERMISSOES_SO_DO_ADMINISTRADOR, type PapelPortal } from "@/lib/portal/escopo-local";
 
 export interface AcessoChange {
@@ -16,6 +16,8 @@ export interface AcessoChange {
   acessoConcedidoEm: string | null;
   /** O papel ou os locais mudaram (deste contato ou do Administrador anterior): a lista relê os contatos */
   papelMudou?: boolean;
+  /** #607, item e: bloqueado pela empresa (null = não bloqueado). Ausente = não mudou */
+  acessoBloqueadoEm?: string | null;
 }
 
 /** Os locais do contato na tela: "todos" (Administrador, ou sem papel como os de hoje) ou só alguns (Usuário de local) */
@@ -35,6 +37,8 @@ interface Props {
   locaisIniciais?: { unidadeId: string; padrao: boolean }[];
   /** Os locais ativos do cliente. Sem nenhum, a escolha de locais não aparece */
   locaisDoCliente?: { id: string; nome: string }[];
+  /** #607, item e: a empresa bloqueou o acesso (a senha fica, a vaga continua ocupada) */
+  bloqueadoInicial?: boolean;
   onChange?: (info: AcessoChange) => void;
 }
 
@@ -46,11 +50,12 @@ export function textoConviteEnviado(email: string, validadeHoras?: number | null
 export function PortalAcessoContato({
   clienteId, contatoId, contatoNome, emailInicial, whatsappInicial,
   temAcesso: temAcessoInicial, acessoConcedidoEmInicial, permissoesIniciais, onChange,
-  papelInicial = null, locaisIniciais = [], locaisDoCliente = [],
+  papelInicial = null, locaisIniciais = [], locaisDoCliente = [], bloqueadoInicial = false,
 }: Props) {
   const [aberto, setAberto] = useState(false);
   const [email, setEmail] = useState(emailInicial ?? "");
   const [temAcesso, setTemAcesso] = useState(temAcessoInicial);
+  const [bloqueado, setBloqueado] = useState(bloqueadoInicial);
   // A senha provisória é GERADA pelo sistema e só existe aqui logo depois de gerada: o servidor guarda
   // apenas o hash. Fechou o quadro ou recarregou a tela, ela some (gera-se outra, se precisar).
   const [senhaProvisoria, setSenhaProvisoria] = useState<string | null>(null);
@@ -77,7 +82,7 @@ export function PortalAcessoContato({
   const [adminAtual, setAdminAtual] = useState<{ id: string; nome: string } | null>(null);
   const soDoAdministrador = (chave: string) => alcance === "ALGUNS" && (PERMISSOES_SO_DO_ADMINISTRADOR as readonly string[]).includes(chave);
   const [salvando, setSalvando] = useState(false);
-  const [acao, setAcao] = useState<"salvar" | "gerar" | "convite" | "revogar" | null>(null);
+  const [acao, setAcao] = useState<"salvar" | "gerar" | "convite" | "revogar" | "bloqueio" | null>(null);
   const [fb, setFb] = useState<{ t: "ok" | "erro"; m: string } | null>(null);
 
   const linkPortal = typeof window !== "undefined" ? `${window.location.origin}/portal/login` : "/portal/login";
@@ -150,13 +155,33 @@ export function PortalAcessoContato({
     try {
       const res = await fetch(`/api/clientes/${clienteId}/contatos/${contatoId}/acesso-portal`, { method: "DELETE" });
       if (res.ok) {
-        setTemAcesso(false); setSenhaProvisoria(null);
+        setTemAcesso(false); setSenhaProvisoria(null); setBloqueado(false);
         setFb({ t: "ok", m: "Acesso revogado." });
-        onChange?.({ temAcesso: false, senhaProvisoria: null, acessoConcedidoEm: null });
+        onChange?.({ temAcesso: false, senhaProvisoria: null, acessoConcedidoEm: null, acessoBloqueadoEm: null });
       } else {
         const e = await res.json().catch(() => ({}));
         setFb({ t: "erro", m: e.erro ?? "Não foi possível revogar o acesso." });
       }
+    } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
+  }
+
+  /**
+   * Bloquear (#607, item e): o contato não entra e a sessão aberta cai; a senha, o papel e os locais ficam, e a vaga
+   * continua ocupada. O Administrador do cliente não desbloqueia. Desbloquear volta como estava, sem convite novo.
+   */
+  async function trocarBloqueio(bloquear: boolean) {
+    if (bloquear && !(await confirmar({
+      mensagem: `Bloquear o acesso de ${contatoNome}? Não entra no portal até ser desbloqueado. A vaga continua ocupada.`,
+      perigo: true, confirmarTexto: "Bloquear acesso",
+    }))) return;
+    setFb(null); setSalvando(true); setAcao("bloqueio");
+    try {
+      const res = await fetch(`/api/clientes/${clienteId}/contatos/${contatoId}/acesso-portal/bloqueio`, { method: bloquear ? "POST" : "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setFb({ t: "erro", m: data.erro ?? "Não foi possível salvar." }); return; }
+      setBloqueado(bloquear); setSenhaProvisoria(null);
+      setFb({ t: "ok", m: bloquear ? "Acesso bloqueado." : "Acesso desbloqueado." });
+      notificar({ acessoBloqueadoEm: data.acessoBloqueadoEm ?? null });
     } catch { setFb({ t: "erro", m: "Erro de conexão." }); } finally { setSalvando(false); setAcao(null); }
   }
 
@@ -262,7 +287,7 @@ export function PortalAcessoContato({
           ))}
         </div>
         {alcance === "ALGUNS" && (
-          <p className="text-[11px] text-ink-muted mt-1" data-so-do-administrador>Faturas, boletos, valores, aprovação de medições e pedido de compra ficam só com o Administrador.</p>
+          <p className="text-[11px] text-ink-muted mt-1" data-so-do-administrador>Faturas, boletos, valores, aprovação de faturas e pedido de compra ficam só com o Administrador.</p>
         )}
       </div>
 
@@ -279,16 +304,28 @@ export function PortalAcessoContato({
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" loading={salvando && acao === "salvar"} onClick={() => salvar()} className="text-xs h-8" data-salvar-acesso><Check className="w-3.5 h-3.5" /> {temAcesso ? "Salvar acesso" : "Enviar convite de acesso"}</Button>
-        {temAcesso && (
+        {temAcesso && !bloqueado && (
           <>
             <Button type="button" variant="secondary" loading={salvando && acao === "convite"} onClick={enviarConvite} className="text-xs h-8" data-convite-email><Mail className="w-3.5 h-3.5" /> Reenviar convite</Button>
             <a href={wpp} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs font-medium text-success-700 hover:text-success-800" data-convite-whatsapp><MessageCircle className="w-3.5 h-3.5" /> Convite WhatsApp</a>
             <button type="button" onClick={() => setAvancado((v) => !v)} aria-expanded={avancado} className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink min-h-[32px] px-1" data-acesso-avancado>Avançado</button>
-            <button type="button" onClick={revogar} className="inline-flex items-center gap-1 text-xs font-medium text-atrasado hover:text-atrasado-texto ml-auto"><ShieldOff className="w-3.5 h-3.5" /> Revogar acesso</button>
           </>
         )}
+        {temAcesso && (
+          <div className="flex items-center gap-3 ml-auto">
+            {bloqueado ? (
+              <Button type="button" variant="secondary" loading={salvando && acao === "bloqueio"} onClick={() => trocarBloqueio(false)} className="text-xs h-8" data-desbloquear><LockOpen className="w-3.5 h-3.5" /> Desbloquear</Button>
+            ) : (
+              <button type="button" disabled={salvando} onClick={() => trocarBloqueio(true)} className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-atrasado-texto min-h-[32px]" data-bloquear><Ban className="w-3.5 h-3.5" /> Bloquear</button>
+            )}
+            <button type="button" onClick={revogar} className="inline-flex items-center gap-1 text-xs font-medium text-atrasado hover:text-atrasado-texto min-h-[32px]" data-revogar><ShieldOff className="w-3.5 h-3.5" /> Revogar acesso</button>
+          </div>
+        )}
       </div>
-      {temAcesso && avancado && (
+      {temAcesso && bloqueado && (
+        <p className="text-[11px] text-ink-muted" data-acesso-bloqueado>Bloqueado: não entra no portal e a vaga continua ocupada.</p>
+      )}
+      {temAcesso && !bloqueado && avancado && (
         <div className="flex flex-wrap items-center gap-2 border-t border-surface-linha pt-2" data-acesso-avancado-painel>
           <p className="text-[11px] text-ink-muted w-full">Para quem não recebe o e-mail: uma senha provisória que o contato troca no 1º acesso.</p>
           <Button type="button" variant="secondary" loading={salvando && acao === "gerar"} onClick={gerarNova} className="text-xs h-8" data-gerar-senha><RefreshCw className="w-3.5 h-3.5" /> Gerar senha provisória</Button>

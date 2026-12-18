@@ -193,21 +193,21 @@ describe("pronto-janeiro-3: Cliente › Portal", () => {
     await esperar();
     return onAcessoLiberado;
   }
-  it("liberar o acesso avisa a ficha (o portal do cliente liga, como no servidor) e o contato fica \"Aguardando 1º acesso\"", async () => {
+  it("liberar o acesso avisa a ficha (o portal do cliente liga, como no servidor) e o contato fica \"Convite enviado\" (#607: os nomes do portal)", async () => {
     const aviso = await montarLista([{ id: "ct1", nome: "Paula Fictícia", email: "paula@clinica.test", temAcesso: false }]);
     expect($("[data-situacao-portal]")!.getAttribute("data-situacao-portal")).toBe("sem");
     respostas[`PUT ${URL_ACESSO}`] = { status: 200, corpo: { temAcesso: true, senhaProvisoria: "Prov-2026ab", acessoConcedidoEm: "2026-11-27T12:00:00.000Z" } };
     await clicar(botao("Dar acesso ao portal"));
     await clicar($("[data-salvar-acesso]"));
     expect(aviso).toHaveBeenCalled();
-    expect(texto($("[data-situacao-portal]"))).toBe("Aguardando 1º acesso");
+    expect(texto($("[data-situacao-portal]"))).toBe("Convite enviado");
   });
-  it("quem já entrou e criou a senha: \"Acesso ativo\"; quem ainda não: \"Aguardando 1º acesso\"", async () => {
+  it("quem já entrou e criou a senha: \"Ativo\"; quem ainda não: \"Convite enviado\"", async () => {
     await montarLista([
       { id: "ct1", nome: "Paula", email: "p@x.test", temAcesso: true, trocarSenha: false },
       { id: "ct2", nome: "Rafael", email: "r@x.test", temAcesso: true, trocarSenha: true },
     ]);
-    expect([...caixa.querySelectorAll("[data-situacao-portal]")].map((e) => texto(e))).toEqual(["Acesso ativo", "Aguardando 1º acesso"]);
+    expect([...caixa.querySelectorAll("[data-situacao-portal]")].map((e) => texto(e))).toEqual(["Ativo", "Convite enviado"]);
   });
   it("PC-23: o último acesso aparece para quem já entrou; aberto o acesso, o painel não repete outra situação", async () => {
     await montarLista([
@@ -216,7 +216,7 @@ describe("pronto-janeiro-3: Cliente › Portal", () => {
     ]);
     expect([...caixa.querySelectorAll("[data-ultimo-acesso-portal]")].map((e) => texto(e))).toEqual(["Último acesso 05/12/2026"]);
     await clicar(botao("Gerenciar acesso ao portal"));
-    expect(texto(caixa).match(/Acesso ativo/g)).toHaveLength(1);
+    expect(texto(caixa).match(/Ativo/g)).toHaveLength(1);
   });
   it("revogar que falha mostra o motivo (antes: nada acontecia)", async () => {
     await montarAcesso(true);
@@ -224,5 +224,41 @@ describe("pronto-janeiro-3: Cliente › Portal", () => {
     await clicar(botao("Revogar"));
     expect(texto(caixa)).toContain("Sem permissão para editar clientes.");
     expect($("[data-fechar-acesso]")!.className).toContain("min-h-[44px]");
+  });
+  it("#607, item e: a lista diz quem convidou (a empresa ou o Administrador, pelo portal), Inativo e Bloqueado", async () => {
+    await montarLista([
+      { id: "ct1", nome: "Carlos", email: "c@x.test", temAcesso: true, trocarSenha: false, ultimoAcesso: "2026-12-05T13:00:00.000Z" },
+      { id: "ct2", nome: "Rui", email: "r@x.test", temAcesso: true, trocarSenha: false, convidadoPorContatoId: "ct1", acessoBloqueadoEm: "2026-12-17T10:00:00.000Z" },
+      { id: "ct3", nome: "Vera", email: "v@x.test", temAcesso: false, acessoConcedidoEm: "2026-11-01T10:00:00.000Z" },
+      { id: "ct4", nome: "Lia", email: "l@x.test", temAcesso: false },
+    ]);
+    expect([...caixa.querySelectorAll("[data-situacao-portal]")].map((e) => texto(e))).toEqual(["Ativo", "Bloqueado", "Inativo", "Sem acesso"]);
+    expect([...caixa.querySelectorAll("[data-quem-convidou]")].map((e) => texto(e))).toEqual([
+      "Liberado pela empresa · Último acesso 05/12/2026",
+      "Convidado por Carlos, pelo portal · Ainda não entrou",
+    ]);
+  });
+  it("#607, item e: bloquear pede confirmação, avisa que a vaga continua ocupada e esconde o convite; desbloquear volta", async () => {
+    await montarLista([{ id: "ct1", nome: "Paula", email: "p@x.test", temAcesso: true, trocarSenha: false }]);
+    await clicar(botao("Gerenciar acesso ao portal"));
+    respostas[`POST ${URL_ACESSO}/bloqueio`] = { status: 200, corpo: { id: "ct1", acessoBloqueadoEm: "2026-12-18T10:00:00.000Z" } };
+    await clicar($("[data-bloquear]"));
+    expect(avisos.perguntas.at(-1)).toBe("Bloquear o acesso de Paula? Não entra no portal até ser desbloqueado. A vaga continua ocupada.");
+    expect(pedidos.filter((p) => p.url === `${URL_ACESSO}/bloqueio`).map((p) => p.metodo).at(-1)).toBe("POST");
+    expect(texto($("[data-situacao-portal]"))).toBe("Bloqueado");
+    expect(texto($("[data-acesso-bloqueado]"))).toContain("a vaga continua ocupada");
+    expect($("[data-convite-email]")).toBeNull();
+    expect($("[data-acesso-avancado]")).toBeNull();
+    respostas[`DELETE ${URL_ACESSO}/bloqueio`] = { status: 200, corpo: { id: "ct1", acessoBloqueadoEm: null } };
+    await clicar($("[data-desbloquear]"));
+    expect(pedidos.filter((p) => p.url === `${URL_ACESSO}/bloqueio`).map((p) => p.metodo).at(-1)).toBe("DELETE");
+    expect(texto($("[data-situacao-portal]"))).toBe("Ativo");
+    expect($("[data-convite-email]")).not.toBeNull();
+    // cancelou a confirmação: nada vai ao servidor
+    avisos.confirma = false;
+    const bloqueios = () => pedidos.filter((p) => p.url === `${URL_ACESSO}/bloqueio`).length;
+    const n = bloqueios();
+    await clicar($("[data-bloquear]"));
+    expect(bloqueios()).toBe(n);
   });
 });

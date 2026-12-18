@@ -1866,6 +1866,9 @@ model ContatoCliente {
   papelPortal       String?   @map("papel_portal")
   /// Acessos por local (#607, item c): o Administrador do cliente que convidou este contato pelo portal (vazio = a empresa)
   convidadoPorContatoId String? @map("convidado_por_contato_id")
+  /// Acessos por local (#607, item e): a empresa bloqueou o acesso. Não entra no portal até a empresa desbloquear; a vaga
+  /// continua ocupada e o Administrador do cliente não desbloqueia. Vazio = não bloqueado (todos os de hoje).
+  acessoBloqueadoEm DateTime? @map("acesso_bloqueado_em")
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")

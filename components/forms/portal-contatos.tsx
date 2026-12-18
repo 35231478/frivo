@@ -34,7 +34,29 @@ interface Contato {
   /** Acessos por local (#607): vazio = todos os locais, como sempre foi */
   papelPortal?: PapelPortal | null;
   locaisPortal?: { unidadeId: string; padrao: boolean }[];
+  /** #607, item e: a empresa bloqueou o acesso (vazio = não bloqueado) */
+  acessoBloqueadoEm?: string | null;
+  /** #607, item c: o Administrador do cliente que convidou pelo portal (vazio = a empresa) */
+  convidadoPorContatoId?: string | null;
 }
+
+type Situacao = "ATIVO" | "CONVITE" | "BLOQUEADO" | "INATIVO" | "SEM";
+/**
+ * A situação do acesso, com os nomes do portal (Pessoas): Ativo, Convite enviado, Bloqueado, Inativo. "Convite enviado"
+ * é quem ainda não criou a própria senha; "Inativo", quem já teve acesso e foi revogado; "Sem acesso", quem nunca teve.
+ */
+export function situacaoDoContato(c: Pick<Contato, "temAcesso" | "trocarSenha" | "acessoBloqueadoEm" | "acessoConcedidoEm">): Situacao {
+  if (!c.temAcesso) return c.acessoConcedidoEm ? "INATIVO" : "SEM";
+  if (c.acessoBloqueadoEm) return "BLOQUEADO";
+  return c.trocarSenha ? "CONVITE" : "ATIVO";
+}
+const SITUACAO: Record<Situacao, { texto: string; classe: string; dica?: string }> = {
+  ATIVO: { texto: "Ativo", classe: "bg-success-50 text-success-700" },
+  CONVITE: { texto: "Convite enviado", classe: "bg-atencao-claro text-atencao-texto", dica: "O contato ainda não entrou para criar a própria senha." },
+  BLOQUEADO: { texto: "Bloqueado", classe: "bg-atrasado-claro text-atrasado-texto", dica: "Não entra no portal até ser desbloqueado. A vaga continua ocupada." },
+  INATIVO: { texto: "Inativo", classe: "bg-surface-linha text-ink-muted" },
+  SEM: { texto: "Sem acesso", classe: "bg-surface-linha text-ink-muted" },
+};
 
 /**
  * Aba Portal: lista todos os contatos do cliente e, para cada um, permite conceder,
@@ -79,6 +101,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
           ...c,
           temAcesso: info.temAcesso,
           acessoConcedidoEm: info.acessoConcedidoEm ?? c.acessoConcedidoEm,
+          acessoBloqueadoEm: info.acessoBloqueadoEm !== undefined ? info.acessoBloqueadoEm : c.acessoBloqueadoEm,
           // senha provisória nova: o contato volta a dever o 1º acesso
           trocarSenha: info.senhaProvisoria ? true : info.temAcesso ? c.trocarSenha : false,
         }
@@ -89,6 +112,12 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
   }
 
   const nomeDoLocal = (id: string) => acessos?.locais.find((l) => l.id === id)?.nome ?? "Local inativo";
+  // Quem convidou (#607, item e): o Administrador do cliente, pelo portal; vazio = a empresa, por esta aba
+  const quemConvidou = (c: Contato) => {
+    if (!c.convidadoPorContatoId) return "Liberado pela empresa";
+    const nome = contatos?.find((x) => x.id === c.convidadoPorContatoId)?.nome;
+    return nome ? `Convidado por ${nome}, pelo portal` : "Convidado pelo portal";
+  };
 
   if (contatos === null) {
     return <div className="flex items-center gap-2 text-sm text-ink-muted py-3"><Loader2 className="w-4 h-4 animate-spin" /> Carregando contatos…</div>;
@@ -114,7 +143,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
       {acessos && <Autogestao clienteId={clienteId} ligada={acessos.autogestao === true} onSalvo={(v) => setAcessos((a) => (a ? { ...a, autogestao: v } : a))} />}
       {contatos.map((c) => {
         const temAcesso = !!c.temAcesso;
-        const aguardando = temAcesso && !!c.trocarSenha;
+        const situacao = situacaoDoContato(c);
         return (
           <div key={c.id} className="border border-surface-border rounded-lg p-3 space-y-2">
             <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -126,18 +155,21 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
                     <MapPin className="w-3 h-3" /> {textoDoPapel(c.papelPortal, (c.locaisPortal ?? []).map((l) => ({ nome: nomeDoLocal(l.unidadeId), padrao: l.padrao })))}
                   </p>
                 )}
-                {temAcesso && !aguardando && (
-                  <p className="text-xs text-ink-muted" data-ultimo-acesso-portal>
-                    {c.ultimoAcesso ? `Último acesso ${formatarData(c.ultimoAcesso)}` : "Ainda não entrou"}
+                {temAcesso && (
+                  <p className="text-xs text-ink-muted" data-quem-convidou>
+                    {quemConvidou(c)}
+                    {situacao !== "CONVITE" && (
+                      <>{" · "}<span data-ultimo-acesso-portal>{c.ultimoAcesso ? `Último acesso ${formatarData(c.ultimoAcesso)}` : "Ainda não entrou"}</span></>
+                    )}
                   </p>
                 )}
               </div>
               <span
-                className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", aguardando ? "bg-atencao-claro text-atencao-texto" : temAcesso ? "bg-success-50 text-success-700" : "bg-surface-linha text-ink-muted")}
-                title={aguardando ? "O contato ainda não entrou para criar a própria senha." : undefined}
-                data-situacao-portal={aguardando ? "aguardando" : temAcesso ? "ativo" : "sem"}
+                className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", SITUACAO[situacao].classe)}
+                title={SITUACAO[situacao].dica}
+                data-situacao-portal={situacao.toLowerCase()}
               >
-                {aguardando ? "Aguardando 1º acesso" : temAcesso ? "Acesso ativo" : "Sem acesso"}
+                {SITUACAO[situacao].texto}
               </span>
             </div>
             <PortalAcessoContato
@@ -152,6 +184,7 @@ export function PortalContatos({ clienteId, ativo, onGerenciar, linkContatos, on
               papelInicial={c.papelPortal ?? null}
               locaisIniciais={c.locaisPortal ?? []}
               locaisDoCliente={acessos?.locais ?? []}
+              bloqueadoInicial={!!c.acessoBloqueadoEm}
               onChange={(info) => onAcessoChange(c.id, info)}
             />
           </div>
@@ -187,13 +220,14 @@ function LimiteDeAcessos({ clienteId, acessos, onSalvo }: { clienteId: string; a
 
   return (
     <div className="border border-surface-border rounded-lg p-3 flex flex-wrap items-end gap-x-4 gap-y-2" data-limite-acessos>
-      <div className="min-w-0 flex-1">
+      {/* basis-56: no celular, o texto ocupa a linha e o campo desce (antes, o texto ficava espremido numa coluna) */}
+      <div className="min-w-0 flex-1 basis-56">
         <p className="text-sm font-semibold text-ink" data-acessos-em-uso>
           {acessos.usados} de {acessos.limite} {acessos.limite === 1 ? "acesso" : "acessos"} em uso
         </p>
         <p className={cn("text-xs", cheio ? "text-atencao-texto" : "text-ink-muted")}>
           {cheio ? "Limite atingido. Revogue um acesso ou aumente o limite."
-            : acessos.valendo ? "Contam os acessos ativos e os que aguardam o 1º acesso. Revogar devolve a vaga."
+            : acessos.valendo ? "Contam os acessos ativos, os convites enviados e os bloqueados. Revogar devolve a vaga."
             : "O limite passa a valer quando alguém recebe papel ou quando o número é trocado aqui."}
         </p>
       </div>

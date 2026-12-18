@@ -5,7 +5,7 @@ import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { escopoDoCadastro, permissoesDoPapel } from "@/lib/portal/escopo-local";
 
 /**
- * Sessão do PORTAL (JWT de 30 dias) x cadastro atual: revogar o acesso, inativar o contato ou o
+ * Sessão do PORTAL (JWT de 30 dias) x cadastro atual: revogar ou bloquear o acesso, inativar o contato ou o
  * cliente, desligar o portal ou redefinir a senha derrubam a sessão na requisição seguinte — sem
  * esperar o token expirar. As permissões também são relidas do banco a cada leitura, então tirar
  * uma permissão do contato vale na hora.
@@ -21,6 +21,7 @@ const lerContato = cache(async (contatoId: string) => {
         ativo: true,
         senha: true,
         trocarSenha: true,
+        acessoBloqueadoEm: true,
         permissoes: true,
         // Acessos por local (#607): o papel e os locais também valem na hora (trocou o local, a próxima tela já filtra)
         papelPortal: true,
@@ -42,7 +43,8 @@ export async function conferirTokenPortal(token: JWT | null, acabouDeEntrar: boo
   if (!id) return null;
   const c = await lerContato(id);
   if (c === null) return token;
-  if (c === "removido" || !c.ativo || !c.senha || !c.cliente.ativo || !c.cliente.portalAtivo || !c.cliente.empresa.ativo) {
+  // #607, item e: bloqueado pela empresa, a sessão aberta cai na hora
+  if (c === "removido" || !c.ativo || !c.senha || c.acessoBloqueadoEm || !c.cliente.ativo || !c.cliente.portalAtivo || !c.cliente.empresa.ativo) {
     return null;
   }
   const escopo = escopoDoCadastro(c);

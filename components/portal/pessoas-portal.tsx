@@ -11,7 +11,7 @@ import { PortalSecao, PortalVazio } from "@/components/portal/portal-ui";
 import { mensagemDoConvite } from "@/lib/portal/pessoas";
 import { whatsappLink } from "@/lib/utils";
 
-type Situacao = "ATIVO" | "CONVITE" | "INATIVO";
+type Situacao = "ATIVO" | "CONVITE" | "INATIVO" | "BLOQUEADO";
 export interface PessoaTela {
   id: string;
   nome: string;
@@ -22,7 +22,7 @@ export interface PessoaTela {
 }
 interface Local { id: string; nome: string }
 /** Quem conta no limite e não é Usuário de local: o Administrador e os acessos que a empresa liberou */
-export interface OutroAcessoTela { id: string; nome: string; administrador: boolean; situacao: "ATIVO" | "CONVITE" }
+export interface OutroAcessoTela { id: string; nome: string; administrador: boolean; situacao: "ATIVO" | "CONVITE" | "BLOQUEADO" }
 interface Convite { pessoa: PessoaTela; conviteEnviado: boolean; conviteErro: string | null; link: string | null; validadeConviteHoras: number }
 
 /**
@@ -35,12 +35,14 @@ const ACOES_DO_CONVITE = `flex justify-end gap-2 -mx-5 px-5 bg-white ${GRUDA_ACI
 const ACIMA_DA_BARRA = "scroll-mb-[calc(5rem+env(safe-area-inset-bottom))] md:scroll-mb-0";
 
 /** O que conta no limite: o mesmo critério da empresa na ficha do cliente (lib/portal/limite-acessos-server) */
-const REGRA_DO_CONTADOR = "Contam os ativos e os convites enviados. Inativo não conta.";
+const REGRA_DO_CONTADOR = "Contam os ativos, os convites enviados e os bloqueados pela empresa. Inativo não conta.";
 
 const SITUACAO: Record<Situacao, { texto: string; tom: TomStatus }> = {
   ATIVO: { texto: "Ativo", tom: "ok" },
   CONVITE: { texto: "Convite enviado", tom: "atencao" },
   INATIVO: { texto: "Inativo", tom: "previsto" },
+  // #607, item e: a empresa bloqueou; aqui não há ação (só a empresa desbloqueia) e a vaga continua ocupada
+  BLOQUEADO: { texto: "Bloqueado", tom: "atrasado" },
 };
 
 /**
@@ -132,6 +134,9 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
               </div>
               <StatusPill tom={SITUACAO[p.situacao].tom} tamanho="sm" data-pessoa-situacao={p.situacao}>{SITUACAO[p.situacao].texto}</StatusPill>
             </div>
+            {p.situacao === "BLOQUEADO" ? (
+              <p className="text-xs text-ink-muted" data-pessoa-bloqueada>A empresa bloqueou este acesso. Só a empresa desbloqueia.</p>
+            ) : (
             <div className="flex items-center gap-3 flex-wrap text-sm">
               {p.situacao !== "ATIVO" && (
                 <button type="button" className="text-acento font-medium hover:underline disabled:opacity-50" disabled={ocupado === p.id || (p.situacao === "INATIVO" && cheio)} onClick={() => reenviar(p)} data-reenviar>
@@ -143,6 +148,7 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
                 <button type="button" className="text-ink-muted hover:text-atrasado-texto" onClick={() => setInativando(p.id)} data-inativar>Inativar</button>
               )}
             </div>
+            )}
             {inativando === p.id && (
               <div className="rounded-lg border border-surface-border bg-surface-page p-3 text-sm space-y-2" data-confirmar-inativar>
                 <p className="text-ink">Inativar {p.nome}? A pessoa deixa de entrar no portal e a vaga volta. Dá para reativar depois.</p>

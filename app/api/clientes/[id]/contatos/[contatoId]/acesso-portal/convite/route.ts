@@ -24,12 +24,14 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const contato = await prisma.contatoCliente.findFirst({
     where: { id: contatoId, clienteId: id, empresaId },
-    select: { id: true, nome: true, email: true, senha: true, ativo: true },
+    select: { id: true, nome: true, email: true, senha: true, ativo: true, acessoBloqueadoEm: true },
   });
   if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
   if (!contato.email) return NextResponse.json({ erro: "Contato sem e-mail de acesso" }, { status: 400 });
   if (!contato.senha) return NextResponse.json({ erro: "Libere o acesso ao portal antes de enviar o convite" }, { status: 400 });
   if (!contato.ativo) return NextResponse.json({ erro: "Contato inativo" }, { status: 400 });
+  // #607, item e: o link de um acesso bloqueado não vale (lib/portal/recuperacao); primeiro "Desbloquear"
+  if (contato.acessoBloqueadoEm) return NextResponse.json({ erro: "Este acesso está bloqueado. Desbloqueie antes de enviar o convite." }, { status: 409 });
 
   await prisma.cliente.update({ where: { id }, data: { portalAtivo: true } });
   const r = await enviarConvitePortal(
