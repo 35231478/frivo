@@ -10,6 +10,7 @@
 import { ehPreventivaDoCronograma } from "@/lib/pmoc-ocorrencias-auto";
 import type { TomLinha } from "@/lib/tecnico/linha-os";
 import type { EstadoConformidade } from "@/lib/portal/conformidade";
+import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 
 /* ───────── natureza: chamado ou visita programada ───────── */
 
@@ -316,7 +317,7 @@ export function itensAguardando(d: DadosAguardando): ItemAguardando[] {
   const itens: ItemAguardando[] = [];
   for (const o of d.orcamentos) {
     itens.push({
-      chave: `orc:${o.id}`, tipo: "orcamento", principal: `${o.proposta ? "Proposta" : "Orçamento"} ${o.codigo}`,
+      chave: `orc:${o.id}`, tipo: "orcamento", principal: tituloDoOrcamentoParaOCliente(o),
       apoio: [o.nome.trim(), o.validade ? `Validade ${dia(o.validade)}` : ""].filter(Boolean),
       valor: (d.verValoresOrcamentos ?? d.verValores) ? reais(o.total) : null, estado: null, href: o.href, externo: true, acao: "Aprovar",
     });

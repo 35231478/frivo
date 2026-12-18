@@ -314,6 +314,11 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect(r.json).toMatchObject({ emailEnviado: true, para: "compras@hsc.com.br", erroEmail: null, publicUrl: `http://localhost:3000/orcamento/${o.tokenPublico}` });
       expect(resend.enviados[0]).toMatchObject({ to: "compras@hsc.com.br", cc: ["geral@hsc.com.br"] });
       expect(resend.enviados[0].html).toContain(`https://app.frivo.com.br/orcamento/${o.tokenPublico}`);
+      // PC2-20: o número como no documento ("Nº 2026-0001"), não o código interno (ORC-2026-0001)
+      const formal = `Nº ${o.codigo.replace(/^ORC-/, "")}`;
+      expect(resend.enviados[0].subject).toContain(`Orçamento ${formal}`);
+      expect(resend.enviados[0].html).toContain(formal);
+      expect(resend.enviados[0].subject).not.toContain("ORC-");
       const db = await prisma.orcamento.findUnique({ where: { id: o.id } });
       expect(db.status).toBe("ENVIADO");
       const primeiro = db.enviadoEm.getTime();

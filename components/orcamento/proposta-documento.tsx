@@ -5,6 +5,7 @@ import {
 } from "@/lib/utils";
 import { TextoItemDocumento, type ItemDoc } from "@/components/orcamento/orcamento-documento";
 import { rotuloRt } from "@/lib/rt/registro";
+import { numeroFormalOrcamento } from "@/lib/orcamentos/proposta";
 
 
 export interface PropostaDocumentoProps {
@@ -126,7 +127,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
           <div className="mt-10 grid grid-cols-3 gap-8 text-sm">
             <div>
               <p className="text-ink-muted text-xs uppercase tracking-wider">Proposta nº</p>
-              <p className="font-mono font-bold text-success-700 text-lg">{o.codigo}</p>
+              <p className="font-mono font-bold text-success-700 text-lg">{numeroFormalOrcamento(o.codigo)}</p>
             </div>
             <div>
               <p className="text-ink-muted text-xs uppercase tracking-wider">Emissão</p>
