@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle2, Eraser, PenLine } from "lucide-react";
 import { neutro } from "@/lib/ui/tokens";
 
+const TEXTO_TRES_CAMINHOS = "Para aprovar, assine abaixo. Para recusar, informe o motivo. Para mudar algo, peça ajuste.";
+
 function mascararCpf(v: string): string {
   const n = v.replace(/\D/g, "").slice(0, 11);
   if (n.length <= 3) return n;
@@ -18,9 +20,10 @@ function mascararCpf(v: string): string {
 
 /**
  * Aceite no link público: nome, CPF e assinatura. O servidor grava também data/hora e IP (o texto
- * avisa). `onRecusar` mostra, ao lado, o caminho para recusar com motivo (RecusaPublica).
+ * avisa). `onRecusar` mostra, ao lado, o caminho para recusar com motivo (RecusaPublica). `onPedirAjuste` (PC2-13),
+ * o terceiro caminho: pedir uma mudança com um comentário, sem recusar (PedidoAjustePublico).
  */
-export function AprovacaoPublica({ token, onRecusar }: { token: string; onRecusar?: () => void }) {
+export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: string; onRecusar?: () => void; onPedirAjuste?: () => void }) {
   const router = useRouter();
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
@@ -68,7 +71,7 @@ export function AprovacaoPublica({ token, onRecusar }: { token: string; onRecusa
       <div className="bg-white border border-surface-border rounded-card p-6 text-center shadow-card" data-resposta-publica>
         <h3 className="font-display text-ink text-xl font-bold mb-2">Responder esta proposta</h3>
         <p className="text-ink-muted text-sm mb-4">
-          Para aprovar, assine abaixo. Para recusar, informe o motivo.
+          {onPedirAjuste ? TEXTO_TRES_CAMINHOS : "Para aprovar, assine abaixo. Para recusar, informe o motivo."}
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
           <button
@@ -88,6 +91,16 @@ export function AprovacaoPublica({ token, onRecusar }: { token: string; onRecusa
               data-abrir-recusa
             >
               Recusar
+            </button>
+          )}
+          {onPedirAjuste && (
+            <button
+              type="button"
+              onClick={onPedirAjuste}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white border border-surface-border text-ink hover:bg-surface-alt font-semibold px-6 py-3 rounded-lg transition-colors"
+              data-abrir-ajuste
+            >
+              Pedir ajuste
             </button>
           )}
         </div>
