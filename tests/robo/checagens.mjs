@@ -106,7 +106,11 @@ export function lerTela() {
 
   // Texto cortado no topo: o título da tela começa acima da janela ou fica embaixo de outra coisa (o cabeçalho fixo)
   let cortado = null;
-  const titulo = [...document.querySelectorAll("main h1, h1, main h2")].find(visivel);
+  // Com um painel ou modal aberto por cima (as subtelas de Configurações e Equipes abrem assim), o título que
+  // vale é o do painel: o da tela de baixo fica coberto pelo fundo escuro de propósito
+  const camadas = [...document.querySelectorAll("[role=dialog], [aria-modal=true], div.fixed.inset-0")].filter((c) => visivel(c) && c.querySelector("h1, h2"));
+  const raiz = camadas.at(-1) ?? document;
+  const titulo = [...raiz.querySelectorAll(raiz === document ? "main h1, h1, main h2" : "h1, h2")].find(visivel);
   if (titulo) {
     const r = titulo.getBoundingClientRect();
     if (r.top < -1) cortado = `${seletor(titulo)} começa ${Math.round(-r.top)}px acima da tela`;

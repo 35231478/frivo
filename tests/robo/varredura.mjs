@@ -221,7 +221,10 @@ async function main() {
           if (leitura.rolagem && tela === "390") daTela.push({ tipo: "rolagem-horizontal", detalhe: leitura.rolagem });
           if (leitura.cortado) daTela.push({ tipo: "texto-cortado-topo", detalhe: leitura.cortado });
           for (const src of leitura.imagens ?? []) daTela.push({ tipo: "imagem-quebrada", detalhe: src.replace(base, "") });
-          daTela.push(...monitor.colher());
+          // link público com token inexistente: o 404 da própria tela é o previsto (e o navegador repete no console)
+          const eco404 = (a) => tokenFalso && ((a.tipo === "requisicao-com-erro" && a.detalhe.startsWith(`GET ${caminho.split("?")[0]}`) && a.detalhe.endsWith("→ 404"))
+            || (a.tipo === "erro-console" && /status of 404/.test(a.detalhe)));
+          daTela.push(...monitor.colher().filter((a) => !eco404(a)));
           await registrar(daTela);
           // links internos: guarda para resolver as rotas com registro e confere se abrem (até 2 por rota: a lista
           // de clientes tem um link por cliente, e todos levam à mesma tela)

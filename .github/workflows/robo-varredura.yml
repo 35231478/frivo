@@ -29,7 +29,7 @@ jobs:
   robo:
     name: Robô de varredura (${{ github.event_name == 'pull_request' && 'rápido' || inputs.modo || 'completo' }})
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 35 || 240 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 35 || 300 }}
     services:
       postgres:
         image: public.ecr.aws/docker/library/postgres:16
@@ -75,6 +75,16 @@ jobs:
       - name: Robô (${{ env.MODO }})
         timeout-minutes: ${{ env.MODO == 'rapido' && 8 || 200 }}
         run: node tests/robo/varredura.mjs --modo "$MODO"
+      # Suíte própria, mesmo relatório (docs/varredura/robo/permissoes.md): no PR, uma permissão por módulo
+      - name: Robô de permissões (${{ env.MODO }})
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 60 }}
+        run: node tests/robo/permissoes.mjs --modo "$MODO"
+      # Fluxos de ponta a ponta (docs/varredura/robo/fluxos.md): rápidos (segundos), rodam no PR e de madrugada
+      - name: Robô de fluxos
+        if: success() || failure()
+        timeout-minutes: 10
+        run: node tests/robo/fluxos.mjs --modo "$MODO"
       - name: Relatório e prints
         if: always()
         uses: actions/upload-artifact@v4

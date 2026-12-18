@@ -38,6 +38,9 @@ export function marcarClicaveis({ seletor, escopo, inicio }) {
   let n = inicio;
   for (const el of document.querySelectorAll(seletor)) {
     if (el.matches(":disabled, [aria-disabled=true]") || !visivel(el)) continue;
+    // ícone de ajuda: o efeito é o balão de dica no passar do mouse, não o clique
+    const dica = el.getAttribute("aria-describedby");
+    if (el.matches("[data-dica]") || (dica && document.getElementById(dica)?.getAttribute("role") === "tooltip")) continue;
     if (el.closest("[data-robo-ignorar]")) continue;
     // o que já está ativo (a aba aberta, o item do menu da tela atual) e as alças de arrastar não têm o que fazer no clique
     if (el.matches("[aria-current]:not([aria-current=false]), [aria-selected=true], [role=tab][data-state=active]")) continue;
@@ -90,6 +93,8 @@ const SCRIPT_ACOES = `(() => {
   // o foco que vai para OUTRO lugar (o "E-mail" do resumo de erros leva ao campo) é efeito do clique
   document.addEventListener("focusin", (e) => { if (!e.target.closest?.("[data-robo-clicando]")) conta(); }, true);
   try { const w = navigator.clipboard?.writeText?.bind(navigator.clipboard); if (w) navigator.clipboard.writeText = (t) => { conta(); return w(t).catch(() => {}); }; } catch {}
+  // o seletor de data nativo (showPicker) não aparece no DOM: conta como efeito
+  try { const sp = HTMLInputElement.prototype.showPicker; if (sp) HTMLInputElement.prototype.showPicker = function () { conta(); try { return sp.call(this); } catch {} }; } catch {}
   try { const ex = document.execCommand.bind(document); document.execCommand = (c, ...r) => { if (c === "copy") conta(); return ex(c, ...r); }; } catch {}
 })();`;
 

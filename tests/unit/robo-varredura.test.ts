@@ -12,6 +12,13 @@ import { excecaoDe } from "../robo/excecoes.mjs";
 import { montarRelatorio, normalizarDetalhe } from "../robo/relatorio.mjs";
 import { cpfValido, cnpjValido, CADASTROS_FORA } from "../robo/formularios.mjs";
 import { NUNCA_CLICAR } from "../robo/explorar.mjs";
+import { permissoesCitadas, rotaDoArquivo, montarUrl, handlersDaApi, API_FORA, ID_FALSO } from "../robo/permissoes-api.mjs";
+import { emailPermissao } from "../robo/permissoes-catalogo.mjs";
+import { montarRelatorioPermissoes } from "../robo/permissoes-relatorio.mjs";
+import { brl, lerCsv, numeroBr, hojeBrasilia } from "../robo/fluxos.mjs";
+import { chaveDoAchado, codigosDosAchados } from "../robo/suites.mjs";
+import fs from "node:fs";
+import os from "node:os";
 
 describe("robô: travas de segurança", () => {
   it("só aceita banco local com nome de teste", () => {
@@ -171,3 +178,84 @@ describe("robô: exceções e relatório", () => {
     expect(cnpjValido(11222333)).toBe("11222333000181");
   });
 });
+
+describe("robô de permissões: partes puras", () => {
+  it("lê as permissões citadas em cada método da API", () => {
+    const p = permissoesCitadas(`
+      const g = await exigirPermissao("clientes", "criar");
+      const v = await exigirPermissao("ordens");
+      await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
+      if (!pode(session.user.permissoes, "orcamentos", "verCusto", role)) {}`);
+    expect(p.obrigatorias).toEqual([["clientes", "criar"], ["ordens", "visualizar"]]);
+    expect(p.alternativas).toEqual([["ordens", "editar"], ["ordens", "concluir"], ["orcamentos", "verCusto"]]);
+  });
+
+  it("acha as rotas reais e separa as que não são do sistema logado", () => {
+    const raiz = path.resolve(__dirname, "../../app");
+    expect(rotaDoArquivo(path.join(raiz, "api/clientes/[id]/route.ts"), raiz)).toBe("/api/clientes/[id]");
+    const h = handlersDaApi(path.join(raiz, "api"));
+    const post = h.find((x) => x.rota === "/api/clientes" && x.metodo === "POST");
+    expect(post?.alternativas).toContainEqual(["clientes", "criar"]);
+    expect(h.length).toBeGreaterThan(500);
+    expect(API_FORA.test("/api/cron/faturar-contratos")).toBe(true);
+    expect(API_FORA.test("/api/auth/csrf")).toBe(true);
+    expect(API_FORA.test("/api/clientes")).toBe(false);
+  });
+
+  it("monta a URL com o registro do tipo certo, e id falso no resto", () => {
+    const ids = { cliente: "c1", os: "o1" };
+    expect(montarUrl("/api/clientes/[id]/contatos/[contatoId]", ids)).toEqual({ url: `/api/clientes/c1/contatos/${ID_FALSO}`, tipos: ["cliente"] });
+    expect(montarUrl("/api/ordens/[id]", ids).url).toBe("/api/ordens/o1");
+    expect(montarUrl("/api/ordens/[id]", {}).url).toBe(`/api/ordens/${ID_FALSO}`);
+    expect(montarUrl("/api/arquivos/[...caminho]", ids).url).toBe("/api/arquivos/robo");
+  });
+
+  it("e-mail do usuário de cada permissão é estável e sem caractere estranho", () => {
+    expect(emailPermissao("so", "documentosEmpresa", "verCusto")).toBe("perm.so.documentosempresa.vercusto@robo.exemplo");
+    expect(emailPermissao("menos", "ordens", "visualizar")).toBe("perm.menos.ordens.visualizar@robo.exemplo");
+  });
+
+  it("matriz: código PERM por achado, SEG conhecido apontado, ok e — nas células", () => {
+    const r = {
+      modo: "rapido", quando: "2026-12-18T10:00:00.000Z", duracaoMin: 1,
+      permissoes: [{ modulo: "clientes", acao: "criar", rotulo: "Clientes › Criar" }, { modulo: "ordens", acao: "visualizar", rotulo: "Ordens de serviço › Visualizar" }],
+      linha: { "clientes.criar": { apiSem: ["POST /api/clientes → 200"], botao: "ok", menu: "—" }, "ordens.visualizar": { apiSem: "ok (3)", menu: "ok", url: "ok" } },
+      verificacoes: [
+        { suite: "permissao", verificacao: "API sem a permissão", ok: false, permissao: "clientes.criar", detalhe: "clientes.criar: POST /api/clientes → 200", grave: true },
+        { suite: "sem-nada", verificacao: "API recusa sem permissão", ok: false, detalhe: "GET /api/pedidos-cliente → 200 para quem não tem permissão nenhuma" },
+        { suite: "portal", verificacao: "bloqueio", ok: true, detalhe: "caiu na hora" },
+      ],
+      soLogin: ["GET /api/perfil (só login)"], robustez: [],
+    };
+    const { md, json } = montarRelatorioPermissoes(r);
+    expect(json.achados.map((a) => a.codigo)).toEqual(["PERM-01", "SEG-18"]);
+    expect(json.resumo.graves).toBe(1);
+    expect(md).toMatch(/Clientes › Criar \(`clientes.criar`\) \| — \| — \| ok \| PERM-01/);
+    expect(md).toContain("ok · portal › bloqueio");
+    expect(md).toContain("GET /api/perfil (só login)");
+  });
+});
+
+describe("robô: suítes (fluxos e códigos ROBO-xx)", () => {
+  it("formata e lê valores como as telas e as exportações", () => {
+    expect(brl(1234.5)).toBe("1.234,50");
+    expect(numeroBr("1.234,56")).toBe(1234.56);
+    expect(numeroBr("-321,09")).toBe(-321.09);
+    const linhas = lerCsv('\uFEFF"Número";"Valor";"Descrição"\n"CR-1";"370,42";"Orçamento ""A"""\n"CR-2";"0,07";\n');
+    expect(linhas).toEqual([{ "Número": "CR-1", Valor: "370,42", "Descrição": 'Orçamento "A"' }, { "Número": "CR-2", Valor: "0,07", "Descrição": "" }]);
+    expect(hojeBrasilia(new Date("2026-12-19T02:30:00Z"))).toBe("2026-12-18"); // 23h30 em Brasília ainda é dia 18
+  });
+
+  it("o código ROBO-xx do achado não muda entre rodadas (ids, números e datas fora da chave)", () => {
+    const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "robo-cod-"));
+    const a1 = { etapa: "pagar", detalhe: "conta CP-123 (cmxtj2e74000e7d1knb25jlo6) ficou ABERTA em 2026-12-18" };
+    const a2 = { etapa: "pagar", detalhe: "conta CP-999 (cmxzzzzzz000e7d1knb25jlo7) ficou ABERTA em 2027-01-02" };
+    expect(chaveDoAchado("fluxos", a1)).toBe(chaveDoAchado("fluxos", a2));
+    const [r1] = codigosDosAchados(pasta, "fluxos", [a1]);
+    const [r2, r3] = codigosDosAchados(pasta, "fluxos", [a2, { etapa: "outra", detalhe: "x" }]);
+    expect(r1.codigo).toBe("ROBO-01");
+    expect(r2.codigo).toBe("ROBO-01");
+    expect(r3.codigo).toBe("ROBO-02");
+  });
+});
+

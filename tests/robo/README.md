@@ -54,6 +54,42 @@ Opções: `--perfis admin,tecnico`, `--limite-rotas 10`, `--paralelo 3` (trilhas
 
 No GitHub Actions (`.github/workflows/robo-varredura.yml`): a varredura completa roda toda madrugada (05h UTC) e pode ser disparada à mão (Actions › Robô de varredura › Run workflow). Em todo PR roda o subconjunto rápido, com limite de 8 minutos. O relatório e os prints ficam no artefato `robo-varredura-<modo>`. O resumo também aparece na página da execução.
 
+## Permissões (suíte própria, mesmo relatório)
+
+`tests/robo/permissoes.mjs` gera `docs/varredura/robo/permissoes.md` e `permissoes.json`: a matriz permissão × verificação, com `ok` ou o código do achado (PERM-01…). O achado que já é um SEG de `docs/varredura/seguranca-18-12.md` aponta o SEG (lista `SEG_CONHECIDOS` em `permissoes-relatorio.mjs`) e não ganha código próprio.
+
+- **Usuários** (`seed-permissoes.ts`, dentro do `npm run robo:seed`): para cada módulo × ação do catálogo de `lib/permissoes.ts`, um usuário com **só ela** e outro com **tudo menos ela** (`perm.so.<módulo>.<ação>@robo.exemplo`, `perm.menos.…`), e um sem permissão nenhuma. A marca restritiva "Ver só os próprios" fica de fora (ela tira acesso em vez de dar).
+- **Rotas de API**: lidas do código (`permissoes-api.mjs`): cada método de `app/api/**/route.ts` com as permissões que cita (`exigirPermissao` = obrigatória; `exigirAlgumaPermissao` e `pode` = alternativa).
+- **O que confere**: menu (o item principal aparece com a permissão e some sem ela); URL direta (abre com ela, cai em `/sem-permissao` sem ela, nunca 500); botões Novo e Editar; a API devolve 403 sem a permissão, chamada direto e não pela tela; o GET abre com ela; sem "Ver custo", nenhuma resposta GET traz custo ou margem. A administradora é o controle: o que nem ela vê (módulo desligado na empresa) não se aplica.
+- **Sem login e sem permissão nenhuma**: toda rota do sistema logado recusa. As que devolvem dados só com o login vão para uma lista de revisão (muitas são de todos: perfil, avisos).
+- **Multiempresa**: a empresa B (`Robô Empresa B`, só no banco de QA) tem um registro de cada tipo; a administradora da demonstração tenta cada um por API (GET, depois escrita, DELETE por último) e por tela. Tem que dar 403/404, ou 200 sem nenhum dado da B (essas vão para "devia ser 404").
+- **Portal**: o contato de local não vê o outro local do cliente; o administrador do cliente não vê outro cliente nem a empresa B; o contato bloqueado pela empresa cai na requisição seguinte (o robô desbloqueia no fim).
+- **App do técnico**: o Rafael não alcança a atividade de outro técnico, nem pela sincronização do app.
+
+Escrita: sem permissão, a chamada para no portão e não grava. PUT/PATCH/POST vão com corpo vazio (a validação recusa) e DELETE sempre com id inexistente. No PR roda uma permissão por módulo (cerca de 1 min); de madrugada, a matriz inteira.
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:permissoes
+```
+
+## Fluxos de ponta a ponta (suíte própria)
+
+`tests/robo/fluxos.mjs` gera `docs/varredura/robo/fluxos.md` e `.json`. Cada fluxo anda pelas rotas que as telas usam, com a sessão de quem faz cada passo, e confere que os números batem entre as telas (API, ficha, link público, exportação):
+
+1. Solicitação no portal → o escritório aceita e agenda → a OS aparece no app do técnico → a fila **offline** (operações com a hora em que aconteceram) sincroniza de uma vez, e reenviada não duplica → a OS conclui e o relatório nasce → o cliente dá o aceite pelo link → número igual no escritório, no portal e no relatório.
+2. Orçamento → enviado pelo link → o cliente aprova (a segunda aprovação é recusada) → a OS e a fatura nascem com o mesmo valor → baixa → a exportação de contas a receber bate.
+3. Contrato ativo → aparece no Faturar o mês com o mesmo valor → a fatura nasce → NFS-e e boleto → baixa.
+4. Conta a pagar → pagamento → a linha do extrato (exportação) com o mesmo valor.
+5. PMOC → equipamento novo no local → item de cronograma mensal → publicar gera uma OS por mês → a primeira é executada no app (checklist, medições e fotos mínimas) e o relatório nasce.
+
+NFS-e e boleto: o sistema não tem modo simulado, e o robô bloqueia a rede de fora. A etapa confere a recusa clara (pendência do emissor, banco não configurado), sem erro 500. A emissão de verdade espera um simulador local do PlugNotas e do banco.
+
+O achado de cada suíte ganha um código **ROBO-xx** que não muda entre rodadas: a chave (suíte, etapa e detalhe sem ids, números e datas) fica em `docs/varredura/robo/codigos.json`.
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:fluxos
+```
+
 ## Achados aceitos
 
 Um achado conhecido e aceito vai para `excecoes.mjs`, com motivo e quem aceitou. Ele sai da lista principal e aparece na seção "Aceitos" do relatório.
