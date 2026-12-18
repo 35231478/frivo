@@ -74,9 +74,9 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 /**
  * Avisa o responsável (quem criou o orçamento) por e-mail (Resend da empresa) que o cliente
  * aprovou ou recusou. O sino acende sozinho (respostaVistaEm vazio). Falha de e-mail não derruba
- * a resposta do cliente.
+ * a resposta do cliente. PC2-13: "AJUSTE" = o cliente pediu ajuste (o orçamento voltou para rascunho), com o comentário.
  */
-export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO" | "RECUSADO") {
+export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO" | "RECUSADO" | "AJUSTE", ajuste?: { quem: string; comentario: string }) {
   try {
     const o = await prisma.orcamento.findUnique({
       where: { id: orcamentoId },
@@ -91,14 +91,18 @@ export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO
     const numero = numeroFormalOrcamento(o.codigo);
     const cliente = o.cliente.nomeFantasia ?? o.cliente.nome;
     const aprovou = resposta === "APROVADO";
+    const botao = { botaoLabel: "Abrir o orçamento", botaoUrl: `${baseUrl()}/orcamentos/${o.id}` };
+    const empresa = { ...o.empresa, nome: o.empresa.nomeFantasia ?? o.empresa.nome };
+    if (resposta === "AJUSTE") {
+      const quemPediu = ajuste?.quem;
+      const corpoAjuste = `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> pediu ajuste no orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)})${quemPediu ? `, por ${esc(quemPediu)}` : ""}.</p>${ajuste?.comentario ? `<p>Comentário: “${esc(ajuste.comentario)}”</p>` : ""}<p>O orçamento voltou para rascunho: ajuste e envie de novo.</p>`;
+      return await enviarEmailInterno(o.empresaId, o.criadoPor.email, `Ajuste pedido no orçamento Nº ${numero} — ${cliente}`, montarEmailHtml({ empresa, corpoHtml: corpoAjuste, ...botao }));
+    }
     const quem = aprovou ? o.assinadoPor : o.recusadoPor;
     const corpo = aprovou
       ? `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> aprovou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)}) no valor de <strong>${formatarMoeda(Number(o.totalGeral))}</strong>${quem ? `, por ${esc(quem)}` : ""}, em ${formatarData(new Date(), "dd/MM/yyyy 'às' HH:mm")}.</p>`
       : `<p>Olá, <strong>${esc(o.criadoPor.nome)}</strong>.</p><p><strong>${esc(cliente)}</strong> recusou o orçamento <strong>Nº ${esc(numero)}</strong> (${esc(o.nome)})${quem ? `, por ${esc(quem)}` : ""}.</p>${o.recusaMotivo ? `<p>Motivo: “${esc(o.recusaMotivo)}”</p>` : ""}`;
-    const html = montarEmailHtml({
-      empresa: { ...o.empresa, nome: o.empresa.nomeFantasia ?? o.empresa.nome },
-      corpoHtml: corpo, botaoLabel: "Abrir o orçamento", botaoUrl: `${baseUrl()}/orcamentos/${o.id}`,
-    });
+    const html = montarEmailHtml({ empresa, corpoHtml: corpo, ...botao });
     return await enviarEmailInterno(o.empresaId, o.criadoPor.email, `Orçamento Nº ${numero} ${aprovou ? "aprovado" : "recusado"} — ${cliente}`, html);
   } catch {
     return { ok: false, erro: "Falha ao avisar o responsável." };
