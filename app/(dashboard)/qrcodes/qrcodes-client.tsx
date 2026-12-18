@@ -213,7 +213,7 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
   return (
     <div className="space-y-4" data-qrcodes>
       <CabecalhoLista
-        titulo="QR Codes" total={emUso} ajuda={<Dica texto={AJUDA} rotulo="QR Codes" lado="direita" />}
+        titulo="QR Codes" total={filtrada.length} ajuda={<Dica texto={AJUDA} rotulo="QR Codes" lado="direita" />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar etiquetas" rotulo="Pesquisar por código ou equipamento" atalho={false} />}
         filtros={<BotaoFiltros tela="qrcodes" filtros={filtros} navegar={navegar} />}
         novo={podeGerenciar ? <BotaoNovo rotulo="Gerar QR Codes" onClick={() => setModalGerar(true)} dados={{ "data-gerar-qr": "" }} /> : null}

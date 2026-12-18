@@ -10,6 +10,7 @@ import { TextoTecnicoConferir } from "@/components/os/texto-tecnico-conferir";
 import { copiarTexto } from "@/lib/ui/copiar";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { Destinatario, ResultadoEnvio } from "@/lib/relatorio-envio/server";
+import { plural } from "@/lib/texto/plural";
 
 interface Conferencia {
   concluida: boolean; titulo: string; clienteId: string; clienteNome: string; recebeEmail: boolean; emailAtivo: boolean;
@@ -61,7 +62,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
       if (!r.ok) { toast(r.erro ?? "Não foi possível enviar.", "erro"); return; }
       setResultados((x) => [...r.envios, ...x]);
       const falhas = r.envios.filter((e) => e.situacao === "FALHOU").length;
-      toast(falhas ? `${falhas} de ${r.envios.length} e-mail(s) não saíram.` : "Relatório enviado por e-mail.", falhas ? "erro" : "sucesso");
+      toast(falhas ? `${falhas} de ${plural(r.envios.length, "e-mail", "e-mails")} ${falhas === 1 ? "não saiu" : "não saíram"}.` : "Relatório enviado por e-mail.", falhas ? "erro" : "sucesso");
       onEnviado();
     } catch {
       toast("Sem conexão. Tente de novo.", "erro");

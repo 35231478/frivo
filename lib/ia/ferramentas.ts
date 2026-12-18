@@ -398,6 +398,15 @@ export function ferramentasDisponiveis(ctx: ContextoIA) {
   return FERRAMENTAS.filter((f) => podeUsar(f, ctx));
 }
 
+/**
+ * O ícone do Frivo IA no topo (decisão do Edione, 18/12): só com a IA configurada no servidor e com ao menos um
+ * assunto que este perfil pode perguntar. A IA não tem módulo nem permissão próprios: cada ferramenta exige a
+ * permissão e o módulo ligado da área que consulta. Sem nenhuma, o ícone some.
+ */
+export function iaNoTopo(configurada: boolean, ctx: ContextoIA) {
+  return configurada && ferramentasDisponiveis(ctx).length > 0;
+}
+
 export type ResultadoFerramenta = { ok: true; dados: unknown } | { ok: false; erro: string };
 
 /**

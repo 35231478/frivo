@@ -218,7 +218,7 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
           <p className="text-sm text-ink-muted mt-1">
             {lendo
               ? "Lendo o documento… leva alguns segundos."
-              : <>Fotografe o <strong className="text-ink">CRLV</strong> (documento do veículo). Leitura automática de placa, marca/modelo, anos, cor, combustível, chassi e RENAVAM; confira antes de salvar.</>}
+              : <>Fotografe o <strong className="text-ink">CRLV</strong> (documento do veículo) e confira os dados lidos antes de salvar.</>}
           </p>
         </div>
         <div className="flex flex-col gap-1.5 shrink-0">

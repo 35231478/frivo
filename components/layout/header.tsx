@@ -3,6 +3,7 @@
 import { useNomesDaTrilha } from "@/components/layout/nome-na-trilha";
 import { signOut } from "next-auth/react";
 import { IconeConversas } from "@/components/chat/icone-conversas";
+import { FrivoIA } from "@/components/ia/frivo-ia";
 import { Bell, ShieldX, ChevronRight, LogOut, AlertTriangle, Clock, ShoppingCart, Headset, ClipboardCheck, FileWarning, Wrench, Menu, Barcode, MessageSquareReply, PackageCheck, FileCheck2, FileX2, Hourglass, CalendarX2, TrendingUp, PackageOpen, PackageMinus, Globe, BadgeCheck, MessageSquareWarning, StarOff, UserPlus, FileSignature } from "lucide-react";
 import Link from "next/link";
 import { hrefChecklistsComAlertas, hrefDocumentosVencendo, hrefLeadsSite, umOuLista } from "@/lib/alertas/destinos-sino";
@@ -36,6 +37,8 @@ type Alertas = Omit<ContagemSino, "foraDoNumero"> & { totalGeral?: number; lidos
 interface HeaderProps {
   session: Session;
   avatarUrl?: string | null;
+  /** O ícone do Frivo IA (lib/ia/ferramentas › iaNoTopo): configurada e com algo que o perfil pode perguntar */
+  frivoIA?: boolean;
 }
 
 const ROTULOS_ROTA: Record<string, string> = {
@@ -174,7 +177,7 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
   return itens;
 }
 
-export function Header({ session, avatarUrl }: HeaderProps) {
+export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
   const usuario = session.user;
   // Atalhos do sino seguem o RBAC: cada item só aparece para quem pode abrir o destino (T1) — e com o
   // módulo dele ligado (Loja de Módulos: "Boletos pagos hoje" não aparece com o Financeiro desligado)
@@ -365,6 +368,9 @@ export function Header({ session, avatarUrl }: HeaderProps) {
       <div className="flex items-center gap-3">
         {/* Busca do topo (auditoria 05/12, D1): só para quem vê ao menos um dos grupos (permissão e módulo ligado) */}
         {gruposDaBusca(usuario, new Set(desligados)).length > 0 && <BuscaGlobal />}
+
+        {/* Frivo IA: um ícone discreto, como o assistente no topo do CA; abre o mesmo painel */}
+        {frivoIA && <FrivoIA />}
 
         {/* CHAT-1: Conversas (quem vê OS), com as conversas por ler */}
         {(pode(usuario.permissoes, "ordens", "visualizar", usuario.role) || pode(usuario.permissoes, "conversas", "visualizar", usuario.role)) && <IconeConversas />}
