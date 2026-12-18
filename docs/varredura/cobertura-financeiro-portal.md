@@ -72,7 +72,7 @@ PDF · "..." (menu da linha) · Permissão · 1440 · 390.
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Faturar o mês | ok (Gerar faturas; o cliente desmarcado fica para depois) | ok | ok (marcar e desmarcar cliente e item) | — | — | ok (mês ±) | — | ok (todos os clientes de uma vez) | — | — | — | pend. | ok | ok |
-| Faturas | ok (Nova fatura manual) | ok | ok | ok (Excluir o rascunho; Cancelar a liberada) | ok | ok (status, tipo, nota, cliente, canceladas, período) | VF-13 | VF-13 | VF-13 | VF-13 | ok (Mais ações no detalhe) | pend. | ok | ok |
+| Faturas | ok (Nova fatura manual) | ok | ok | ok (Excluir o rascunho; Cancelar a liberada) | ok | ok (status, tipo, nota, cliente, canceladas, período) | ok (VF-13; cliente: VF-16) | ok (VF-13) | ok (VF-13, CSV) | D-05 | ok (Mais ações no detalhe) | pend. | ok | ok |
 | Faturamento de contratos | — | ok ("falta gerar" e a fatura de cada contrato) | — | — | — | ok (mês) | — | — | — | — | — | pend. | ok | ok |
 | Categoria da fatura de contrato | — | VF-12 | — | — | — | — | — | — | — | — | — | — | — | — |
 
@@ -285,10 +285,29 @@ Exceção: VF-09.
 - **Reproduzir:** Polar, Faturar o mês de janeiro de 2027 › Gerar faturas › Contas a receber de janeiro.
 
 ### VF-13: lista de faturas sem ordenar, seleção, exportar e imprimir
-- **Gravidade:** Baixa. **Situação:** a corrigir (tela, sem regra nova).
-- **Problema:** as outras listas do financeiro ordenam pelo cabeçalho, selecionam linhas e têm Exportar e Imprimir. Na de
-  faturas, nada disso existe.
+- **Gravidade:** Baixa. **Situação:** ordenar, seleção e exportar corrigidos; imprimir fica com a D-05.
+- **Problema:** as outras listas do financeiro ordenam pelo cabeçalho, selecionam linhas e exportam. Na de faturas, nada
+  disso existia.
 - **Reproduzir:** Financeiro › Faturas.
+- **Correção:**
+  - todas as colunas ordenam pelo cabeçalho; a coluna "Criada" fica escondida em "Colunas";
+  - os checkboxes e "Selecionar todos os N que batem no filtro" usam o mesmo filtro da lista;
+  - Exportar gera um CSV com: número, cliente, CPF/CNPJ, tipo, referência, situação (a mesma da lista: "Liberada",
+    "A emitir"), valor, retenções, a receber e criação;
+  - quem não tem "Relatórios › Exportar" não vê os checkboxes;
+  - nenhuma ação em lote altera fatura: cancelar continua no detalhe, uma por vez.
+- **Conferido (Polar):**
+  - a soma das linhas exportadas bate com a lista: 980 + 2.100 = 3.080 nas duas selecionadas;
+  - com a busca "vitta", "Selecionar todos" marca 1.
+- **Prints:** `prints/cobertura/faturas-antes-1440.png` e `faturas-depois-1440.png` (390 também).
+
+### VF-16: "Cliente" ordena pela razão social, e a lista mostra o nome fantasia
+- **Gravidade:** Baixa. **Situação:** Decisão D-07.
+- **Problema:** a lista mostra o nome fantasia, mas ordena pela razão social.
+  - Na Polar, "Cliente" crescente mostra Edifício Atrium Office, Clínica Vitta, Colégio Novo Horizonte e Cond. Bosque
+    dos Ipês, porque a razão social do primeiro é "Atrium Office Empreendimentos S.A.".
+  - O mesmo acontece em orçamentos, OS e contratos.
+- **Reproduzir:** Financeiro › Faturas › clicar em "Cliente".
 
 ### VF-14: fornecedor com CNPJ cortado e telefone sem máscara
 - **Gravidade:** Baixa. **Situação:** a lista corrigida neste PR; a máscara do formulário entra com o VF-10.
@@ -338,6 +357,12 @@ Exceção: VF-09.
 - **Recomendação:** o Faturar o mês avisa no rodapé quando falta a categoria padrão de contrato, com o link para
   escolher, e a etiqueta da conta diz "Sem categoria" em vez de "(sem cadastro)". Não bloquear: o CA deixa salvar e
   pede a categoria depois.
+
+### D-07: ordenar pelo nome que aparece na lista (VF-16)
+- **Hoje:** as listas ordenam o cliente pela razão social e mostram o nome fantasia.
+- **Recomendação:** ordenar pelo nome que aparece (o fantasia, ou a razão social quando não há fantasia), como o CA.
+  - Precisa de uma coluna calculada no banco (SQL aditivo) ou de ordenar na página.
+  - Por isso fica para decidir junto, em todas as listas de uma vez.
 
 ## Fora desta frente
 

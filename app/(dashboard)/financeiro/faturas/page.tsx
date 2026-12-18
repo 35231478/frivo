@@ -3,12 +3,17 @@ import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import {
-  cn, formatarMoeda, nomeMes,
+  cn, formatarData, formatarMoeda, nomeMes,
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO,
 } from "@/lib/utils";
 import Link from "next/link";
 import { CalendarCheck, FileBarChart, Plus } from "lucide-react";
-import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
+import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
+import { ORDEM_FATURAS, ORDEM_PADRAO_FATURAS } from "@/lib/listas/ordenacao";
+import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
+import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
+import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
+import type { Prisma } from "@prisma/client";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
@@ -44,6 +49,10 @@ export default async function MedicoesPage({
   // Links antigos com dataInicio/dataFim valem como período personalizado.
   const periodo = lerPeriodo({ ...sp, de: sp.de ?? sp.dataInicio, ate: sp.ate ?? sp.dataFim }, new Date(), { permitirTodos: true, padrao: "todos" });
   const where = whereMedicoes(empresaId, sp, periodo);
+  // VF-13: ordenar pelas colunas (como Contas a receber); sem escolha, a mais nova primeiro
+  const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_FATURAS), ORDEM_FATURAS, ORDEM_PADRAO_FATURAS) as Prisma.MedicaoOrderByWithRelationInput[];
+  // Seleção para exportar (Relatórios › Exportar); sem a permissão, a lista não mostra os checkboxes
+  const massa = temAcaoMassa(session!.user!.permissoes, session!.user!.role, "faturas");
 
   // UX-4 (Y4): Medições no padrão das listas — paginação de servidor (sem o corte fixo de 100)
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
@@ -64,7 +73,7 @@ export default async function MedicoesPage({
     ? await prisma.medicao.findMany({
         where,
         include: { cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true, tipoFaturamento: true } } },
-        orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
+        orderBy,
         ...janela(pagina, porPagina),
       })
     : [];
@@ -77,6 +86,7 @@ export default async function MedicoesPage({
     ? <EtiquetaPedido situacao={{ aguardando: true, pedido: null }} alvo={{ medicaoId: m.id }} /> : null);
 
   return (
+    <SelecaoMassaProvider entidade="faturas" idsPagina={medicoes.map((m) => m.id)} total={total}>
     <ListaUrl chave="medicoes" paramBusca="busca" qAtual={busca}>
     <div className="space-y-6">
       {/* FIN-05/FIN-08: o mesmo cabeçalho de lista de Contas a receber (sem contador) e quebra de linha no celular */}
@@ -120,8 +130,9 @@ export default async function MedicoesPage({
                   {medicoes.map((m) => {
                     const cliente = m.cliente.nomeFantasia ?? m.cliente.nome;
                     return (
-                      <li key={m.id} data-cartao={m.id} className="px-4 py-3">
-                        <Link href={`/financeiro/faturas/${m.id}`} className="block min-w-0">
+                      <li key={m.id} data-cartao={m.id} className="flex items-start gap-3 px-4 py-3">
+                        {massa && <span className="pt-0.5"><CheckboxLinha id={m.id} rotulo={numeroFatura(m.numero)} /></span>}
+                        <Link href={`/financeiro/faturas/${m.id}`} className="block min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
                             <p className={cn(PLANILHA.codigo, "text-primary-600")}>{numeroFatura(m.numero)}</p>
                             <p className="font-semibold text-ink tabular-nums shrink-0">{formatarMoeda(Number(m.valorLiquido))}</p>
@@ -144,12 +155,14 @@ export default async function MedicoesPage({
                 </ul>
               }
               colunas={[
-                { id: "numero", titulo: "Número", largura: 136, obrigatoria: true },
-                { id: "cliente", titulo: "Cliente", obrigatoria: true },
-                { id: "tipo", titulo: "Tipo", largura: 128 },
-                { id: "referencia", titulo: "Referência", largura: 120 },
-                { id: "status", titulo: "Situação", largura: 144 },
-                { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
+                ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
+                { id: "numero", titulo: "Número", largura: 136, ordenar: "numero", obrigatoria: true },
+                { id: "cliente", titulo: "Cliente", ordenar: "cliente", obrigatoria: true },
+                { id: "tipo", titulo: "Tipo", largura: 128, ordenar: "tipo" },
+                { id: "referencia", titulo: "Referência", largura: 120, ordenar: "referencia" },
+                { id: "status", titulo: "Situação", largura: 144, ordenar: "status" },
+                { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, ordenar: "valor", obrigatoria: true },
+                { id: "criado", titulo: "Criada", largura: 92, ordenar: "criado", oculta: true },
               ]}
               linhas={medicoes.map((m) => {
                 const cliente = m.cliente.nomeFantasia ?? m.cliente.nome;
@@ -158,6 +171,7 @@ export default async function MedicoesPage({
                   atributos: { "data-linha-medicao": m.id }, href: `/financeiro/faturas/${m.id}`,
                   titulos: { cliente },
                   celulas: {
+                    sel: massa ? <CheckboxLinha id={m.id} rotulo={numeroFatura(m.numero)} /> : null,
                     numero: <Link href={`/financeiro/faturas/${m.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{numeroFatura(m.numero)}</Link>,
                     cliente: (
                       <div className="flex items-center gap-2 min-w-0">
@@ -176,6 +190,7 @@ export default async function MedicoesPage({
                     referencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{m.mes ? `${nomeMes(m.mes)}/${m.ano}` : "—"}</span>,
                     status: <span className="inline-flex flex-wrap items-center gap-1"><span className={CLASSE_STATUS_MEDICAO[m.status]}>{situacao(m)}</span>{etiqueta(m)}</span>,
                     valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(m.valorLiquido))}</span>,
+                    criado: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(m.criadoEm)}</span>,
                   },
                 };
               })}
@@ -188,5 +203,7 @@ export default async function MedicoesPage({
       </div>
     </div>
     </ListaUrl>
+    <BarraAcoesMassa />
+    </SelecaoMassaProvider>
   );
 }
