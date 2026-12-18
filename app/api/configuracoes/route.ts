@@ -257,6 +257,8 @@ export async function PUT(req: NextRequest) {
     artRenovacaoAuto: _artAuto, artAvisoDias: _artAviso, artLembreteDias: _artLembrete, artEmailEscritorio: _artEmail,
     // Proposta 5.4 (CT-03) — dias de aviso do fim da vigência do contrato: rota própria (/api/configuracoes/contratos)
     contratoAvisoDias: _contratoAvisoDias,
+    // 17/12, item 3 — a regra automática de retenção: rota própria (/api/fiscal/regra-retencao); a tela geral não sobrescreve
+    regraRetencao: _regraRetencao,
     // Anotações 02/12 — tela inicial da empresa: rota própria (/api/configuracoes/tela-inicial); a tela geral não sobrescreve
     telaInicialEscritorio: _inicioEscritorio, telaInicialCampo: _inicioCampo,
     // Leva 05/12 (R2) — envio do relatório ao cliente: rota própria (/api/configuracoes/envio-relatorio); a tela geral não sobrescreve

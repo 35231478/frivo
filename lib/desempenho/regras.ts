@@ -409,8 +409,8 @@ export function origemDoRetorno(servicos: ServicoNoEquipamento[], retorno: { ord
 
 export const NOME_PERFIL_MAX = 40;
 export const perfilSchema = z.object({
-  nome: z.string().trim().min(2, "Dê um nome ao perfil (mínimo 2 caracteres).").max(NOME_PERFIL_MAX, `Nome com no máximo ${NOME_PERFIL_MAX} caracteres.`),
-  tipo: z.enum(TIPOS_PERFIL, { errorMap: () => ({ message: "Escolha o tipo do perfil." }) }),
+  nome: z.string().trim().min(2, "Dê um nome ao grupo (mínimo 2 caracteres).").max(NOME_PERFIL_MAX, `Nome com no máximo ${NOME_PERFIL_MAX} caracteres.`),
+  tipo: z.enum(TIPOS_PERFIL, { errorMap: () => ({ message: "Escolha o tipo do grupo." }) }),
 }).strict();
 
 export const RETORNO_DIAS_MAX = 365;

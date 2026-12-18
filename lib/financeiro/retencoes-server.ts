@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { pendenciasServicoNfse } from "@/lib/nfse/servico";
 import { localDePrestacao, localUnico, servicoNaIncidencia, SEM_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { municipioDoPrestador, municipiosDasLinhas, municipiosDosLocais, regrasIss, type OrigemLinha } from "@/lib/fiscal/iss-municipio-server";
+import { lerRegra, regimeDoCliente, sugestaoComRegra } from "@/lib/financeiro/regra-retencao";
 import { baseRetencoes, calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
 
 export interface LinhaComServico extends OrigemLinha { tipo: string; valorTotal: number; servicoId?: string | null }
@@ -20,21 +21,24 @@ export async function retencoesHerdadas(
   empresaId: string, m: { valorTotal: number; valorLiquido: number; linhas: LinhaComServico[] }, ctx: { clienteId: string; contratoId?: string | null },
 ) {
   const ids = [...new Set(m.linhas.map((l) => l.servicoId).filter((x): x is string => !!x))];
-  const [servicos, config, regras] = await Promise.all([
+  const [servicos, config, regras, cliente] = await Promise.all([
     ids.length ? prisma.servico.findMany({ where: { id: { in: ids }, empresaId }, select: SELECT_RETENCOES_SERVICO }) : [],
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true, regraRetencao: true } }),
     municipiosDasLinhas(empresaId, m.linhas, ctx),
+    clienteDoRegime(empresaId, ctx.clienteId),
   ]);
   const porId = new Map(servicos.map((s) => [s.id, s]));
   const servicoDa = (l: LinhaComServico, k: number) => {
     const s = l.servicoId ? porId.get(l.servicoId) : null;
     return s ? servicoNaIncidencia(s, regras[k]) : null;
   };
-  const { retencoes } = retencoesDosServicos(
+  const doServico = retencoesDosServicos(
     m.linhas.map((l, k) => ({ tipo: l.tipo, valorTotal: l.valorTotal, servico: servicoDa(l, k) })),
     config?.issAliquota != null ? Number(config.issAliquota) : null,
   );
   const base = baseRetencoes({ valorTotal: m.valorTotal, valorLiquido: m.valorLiquido, itens: m.linhas });
+  // 17/12, item 3: a regra automática da empresa pelo regime do cliente; o "reter" do serviço vale por cima
+  const { retencoes } = sugestaoComRegra(doServico, base, regimeDoCliente(cliente), lerRegra(config?.regraRetencao));
   if (motivoRetencaoInvalida(base, retencoes)) return { campos: camposDaMedicao({}), total: 0 };
   return { campos: camposDaMedicao(retencoes), total: calcularRetencoes(base, retencoes).total };
 }
@@ -49,19 +53,22 @@ export async function retencoesHerdadas(
 export async function previaCobrancaContrato(
   empresaId: string, servicoId: string, valor: number, local: { clienteId?: string | null; unidadeIds?: string[] } = {},
 ) {
-  const [doCadastro, config, regra] = await Promise.all([
+  const [doCadastro, config, regra, cliente] = await Promise.all([
     prisma.servico.findFirst({
       where: { id: servicoId, empresaId },
       select: { ...SELECT_RETENCOES_SERVICO, nome: true, codigo: true, ativo: true, codigoLc116: true, nfseTributacao: true },
     }),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true, regraRetencao: true } }),
     regraDoContratoNovo(empresaId, local),
+    local.clienteId ? clienteDoRegime(empresaId, local.clienteId) : null,
   ]);
   if (!doCadastro) return null;
   const servico = servicoNaIncidencia(doCadastro, regra);
   const issPadrao = config?.issAliquota != null ? Number(config.issAliquota) : null;
   const bruto = Math.max(0, Number.isFinite(valor) ? valor : 0); // calcularRetencoes trabalha no centavo
-  const { retencoes } = retencoesDosServicos([{ tipo: "SERVICO", valorTotal: bruto, servico }], issPadrao);
+  const { retencoes } = sugestaoComRegra(
+    retencoesDosServicos([{ tipo: "SERVICO", valorTotal: bruto, servico }], issPadrao), bruto, regimeDoCliente(cliente), lerRegra(config?.regraRetencao),
+  );
   const det = calcularRetencoes(bruto, motivoRetencaoInvalida(bruto, retencoes) ? {} : retencoes);
   const aliquotaISS = servico.aliquotaISS != null ? Number(servico.aliquotaISS) : null;
   return {
@@ -86,4 +93,9 @@ async function regraDoContratoNovo(empresaId: string, local: { clienteId?: strin
   if (!cliente) return SEM_MUNICIPIOS;
   const [m] = await municipiosDosLocais(regras, [localDePrestacao([localUnico(unidades), cliente])], await municipioDoPrestador(empresaId));
   return m;
+}
+
+/** O regime do cliente (só da empresa de quem chama): Simples, Regime normal ou Órgão público */
+export async function clienteDoRegime(empresaId: string, clienteId: string) {
+  return prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { optanteSimples: true, orgaoPublico: true } });
 }

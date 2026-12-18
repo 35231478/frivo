@@ -21,16 +21,17 @@ import { semValores, type PainelCongelado } from "./fechamento";
 import { fechamentoVigente, type FechamentoVigente } from "./fechamento-estado";
 import type { z } from "zod";
 import type { ajustesSchema, participanteSchema, perfilSchema } from "./regras";
+import { retornoDiasInicial } from "./retorno-dias-server";
 
 export { ErroDesempenho, responder, type Ator } from "./erros";
 
 const ehUnico = (e: unknown) => !!e && typeof e === "object" && (e as { code?: string }).code === "P2002";
 
 export const MSG_INATIVO = "O Desempenho ainda não foi configurado nesta empresa.";
-export const MSG_PERFIL_NAO_ENCONTRADO = "Perfil não encontrado.";
-export const MSG_PERFIL_REPETIDO = "Já existe um perfil com este nome.";
-export const MSG_PERFIL_COM_GENTE = "Este perfil tem colaboradores. Mude-os de perfil ou tire-os do Desempenho antes de excluir.";
-export const MSG_TIPO_TRAVADO = "O tipo do perfil não muda depois que ele tem regra. Crie outro perfil.";
+export const MSG_PERFIL_NAO_ENCONTRADO = "Grupo do ranking não encontrado.";
+export const MSG_PERFIL_REPETIDO = "Já existe um grupo do ranking com este nome.";
+export const MSG_PERFIL_COM_GENTE = "Este grupo tem colaboradores. Mude-os de grupo ou tire-os do Desempenho antes de excluir.";
+export const MSG_TIPO_TRAVADO = "O tipo do grupo não muda depois que ele tem regra. Crie outro grupo.";
 
 /* ───────── ativação ───────── */
 
@@ -46,7 +47,8 @@ export async function garantirDesempenho(empresaId: string, agora: Date = new Da
   try {
     return await prisma.$transaction(async (tx) => {
       // A data de criação é o início da medição: nada anterior a este mês entra na lista "a revisar"
-      const config = await tx.desempenhoConfig.create({ data: { empresaId, criadoEm: agora } });
+      // CF-10: o prazo do retorno nasce com o que a empresa já tinha nas Comissões (um valor só daqui em diante)
+      const config = await tx.desempenhoConfig.create({ data: { empresaId, criadoEm: agora, retornoDias: await retornoDiasInicial(empresaId, tx) } });
       await tx.desempenhoPerfil.createMany({
         data: PERFIS_INICIAIS.map((p, ordem) => ({ empresaId, nome: p.nome, tipo: p.tipo, ordem })), skipDuplicates: true,
       });
@@ -141,6 +143,8 @@ export async function salvarAjustes(ator: Ator, d: z.infer<typeof ajustesSchema>
   if (validos.length !== ids.length) throw new ErroDesempenho("Tipo de OS não encontrado.", 404);
   await prisma.$transaction([
     prisma.desempenhoConfig.update({ where: { empresaId: ator.empresaId }, data: { retornoDias: d.retornoDias } }),
+    // CF-10: o mesmo prazo das Comissões (a coluna antiga acompanha)
+    prisma.configuracao.updateMany({ where: { empresaId: ator.empresaId }, data: { comissaoRetornoDias: d.retornoDias } }),
     prisma.desempenhoTipoRetorno.deleteMany({ where: { empresaId: ator.empresaId, tipoOsId: { notIn: ids } } }),
     prisma.desempenhoTipoRetorno.createMany({ data: ids.map((tipoOsId) => ({ empresaId: ator.empresaId, tipoOsId })), skipDuplicates: true }),
   ]);

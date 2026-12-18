@@ -118,7 +118,8 @@ describe("abas e cartões", () => {
   });
 
   it("busca: acha em todos os grupos (avançado incluído), mostra o grupo de cada achado e limpa", async () => {
-    await montar({ visiveis: [...TODOS, "numeracao"] });
+    // CF-07: a alíquota de ISS foi para o cartão Orçamentos (Comercial e financeiro)
+    await montar({ visiveis: [...TODOS, "numeracao", "orcamento"] });
     const campo = $<HTMLInputElement>("[data-busca-config]")!;
     const digitar = async (v: string) => {
       await act(async () => {
@@ -128,8 +129,8 @@ describe("abas e cartões", () => {
       await esperar();
     };
     await digitar("aliquota");
-    expect(cartoes()).toEqual(["preferencias"]);
-    expect($("[data-grupo-do-achado]")!.textContent).toBe("Operação");
+    expect(cartoes()).toEqual(["orcamento"]);
+    expect($("[data-grupo-do-achado]")!.textContent).toBe("Comercial e financeiro");
     expect($("[role='tablist']")).toBeNull();
     await digitar("numero");
     expect(cartoes()).toContain("numeracao");

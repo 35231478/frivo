@@ -262,7 +262,7 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     expect(tela.json).toMatchObject({ podeEditar: false, podeEnviar: true });
   });
 
-  it("baixar e enviar: histórico + 'Em cotação' (uma vez só, com a data); sem contato avisa e não muda", async () => {
+  it("baixar e enviar: histórico; só o envio passa a 'Em cotação' (uma vez só, com a data); sem contato avisa e não muda", async () => {
     const r = await chamar("pedidos-compra", "POST", { orcamentoId: "orcNaOs", prazoNecessario: "2026-11-05", itens: [item("Filtro")] });
     const id = r.json.id;
     // Sem fornecedor: e-mail/WhatsApp avisam; nada no histórico, status igual
@@ -274,24 +274,28 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     expect((await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "FAX" }, { id })).status).toBe(400);
     expect(await eventos(id)).toEqual(["CRIADO"]);
 
-    // Baixar: Solicitado → Em cotação
+    // CO-07: baixar o PDF só registra; o pedido continua Solicitado, com a mesma data
     await prisma.pedidoCompraInterno.update({ where: { id }, data: { statusEm: new Date("2026-01-01T00:00:00Z") } });
     const b = await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "BAIXAR" }, { id });
-    expect(b.json).toMatchObject({ status: "COTANDO", pdfUrl: `/pedido-compra/${r.json.tokenPublico}?imprimir=1` });
+    expect(b.json).toMatchObject({ status: "SOLICITADO", pdfUrl: `/pedido-compra/${r.json.tokenPublico}?imprimir=1` });
     let p = await prisma.pedidoCompraInterno.findUnique({ where: { id } });
-    expect(p.status).toBe("COTANDO");
-    expect(p.statusEm.getTime()).toBeGreaterThan(new Date("2026-01-02").getTime());
-    expect(await eventos(id)).toEqual(["CRIADO", "BAIXADO", "STATUS"]);
-    expect((await prisma.pedidoCompraEvento.findFirst({ where: { pedidoId: id, tipo: "STATUS" } })).detalhe).toBe("Solicitado → Em cotação");
+    expect(p.status).toBe("SOLICITADO");
+    expect(p.statusEm.toISOString()).toBe("2026-01-01T00:00:00.000Z");
+    expect(await eventos(id)).toEqual(["CRIADO", "BAIXADO"]);
 
     // Fornecedor sem contato: avisa por canal
     await prisma.pedidoCompraInterno.update({ where: { id }, data: { fornecedorId: "fSemContato" } });
     expect(await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "EMAIL" }, { id })).toMatchObject({ status: 400, json: { erro: "O fornecedor Sem Contato Ltda não tem e-mail no cadastro." } });
     expect((await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "WHATSAPP" }, { id })).json.erro).toBe("O fornecedor Sem Contato Ltda não tem telefone no cadastro.");
 
-    // Com contato: WhatsApp para o telefone do cadastro, com o link público
+    // Com contato: WhatsApp para o telefone do cadastro, com o link público; o envio passa Solicitado → Em cotação
     await prisma.pedidoCompraInterno.update({ where: { id }, data: { fornecedorId: "fFrig" } });
     const w = await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "WHATSAPP" }, { id });
+    expect(w.json.status).toBe("COTANDO");
+    p = await prisma.pedidoCompraInterno.findUnique({ where: { id } });
+    expect(p.status).toBe("COTANDO");
+    expect(p.statusEm.getTime()).toBeGreaterThan(new Date("2026-01-02").getTime());
+    expect((await prisma.pedidoCompraEvento.findFirst({ where: { pedidoId: id, tipo: "STATUS" } })).detalhe).toBe("Solicitado → Em cotação");
     expect(w.json.whatsappUrl).toMatch(/^https:\/\/wa\.me\/551133334444\?text=/);
     expect(decodeURIComponent(w.json.whatsappUrl)).toContain(`Pedido de Compra Nº ${r.json.numero} de Clima Total para cotação (necessário até 05/11/2026):\nhttp://localhost/pedido-compra/${r.json.tokenPublico}`);
     // E-mail pelo Resend da empresa, ao e-mail do fornecedor, com o link público
@@ -302,7 +306,9 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     expect(resend.enviados[0].html).toContain(`https://app.frivo.com.br/pedido-compra/${r.json.tokenPublico}`);
     expect(texto(resend.enviados[0].html)).toContain("para cotação (necessário até 05/11/2026)");
     // Já em cotação: não registra STATUS de novo
-    expect(await eventos(id)).toEqual(["CRIADO", "BAIXADO", "STATUS", "ENVIADO_WHATSAPP", "ENVIADO_EMAIL"]);
+    expect(await eventos(id)).toEqual(["CRIADO", "BAIXADO", "ENVIADO_WHATSAPP", "STATUS", "ENVIADO_EMAIL"]);
+    // Baixar de novo, já em cotação: só o registro, a situação fica
+    expect((await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "BAIXAR" }, { id })).json.status).toBe("COTANDO");
     const det = await prisma.pedidoCompraEvento.findMany({ where: { pedidoId: id, tipo: { in: ["ENVIADO_WHATSAPP", "ENVIADO_EMAIL"] } }, orderBy: { criadoEm: "asc" } });
     expect(det.map((e: any) => e.detalhe)).toEqual(["Frigelar · 1133334444", "Frigelar · vendas@frigelar.com.br"]);
 
@@ -310,7 +316,7 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     resend.falhar = true;
     const f = await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "EMAIL" }, { id });
     expect(f).toMatchObject({ status: 502, json: { erro: "Domínio não verificado" } });
-    expect((await eventos(id)).length).toBe(5);
+    expect((await eventos(id)).length).toBe(6);
 
     // Sem Resend configurado: abre o e-mail do usuário (mailto) e registra
     resend.falhar = false;

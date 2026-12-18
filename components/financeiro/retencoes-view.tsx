@@ -3,48 +3,42 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Filter, Percent, Sheet } from "lucide-react";
-import { cn, formatarMoeda } from "@/lib/utils";
+import { ArrowLeft, Filter, Percent, Receipt, Sheet, Tag, Wallet } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
-  CHAVES_RETENCAO, MESES_RETENCOES, ROTULO_RETENCAO, hrefExportarRetencoes, hrefRetencoes, valorDoImposto,
-  type LinhaResumo, type RelatorioRetencoes,
+  COLUNAS_IMPOSTO, MESES_RETENCOES, SITUACOES_RETENCAO, brutoDoItem, descontoDoItem, hrefExportarRetencoes, hrefRetencoes, liquidoDoItem,
+  rotuloLancamento, rotuloNotaDoItem, situacaoDoItem, valorDoImposto, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
+import { CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 
-const AJUDA = "O que os clientes retiveram nas faturas (ISS retido, IR, PIS, COFINS, CSLL e INSS), pela competência da conta a receber, a mesma data da DRE. Use para conferir as guias com o contador. Na DRE, essas retenções aparecem em Deduções da receita.";
+const AJUDA = "O que os clientes retiveram nas faturas e nas receitas avulsas da Nova receita (ISS retido, IRRF, PIS, COFINS, CSLL e INSS), pela competência da conta a receber, a mesma data da DRE. Use para conferir as guias com o contador. Na DRE, essas retenções aparecem em Deduções da receita.";
+const TEXTO_SEM_ICMS = "Sem ICMS e IPI: são impostos de produto (NF-e); aqui só entram as retenções das notas de serviço.";
 const dataBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const v = (n: number) => (n ? valorSemMoeda(n) : "–");
 
 /**
- * Retenções na fonte (lib/financeiro/relatorio-retencoes): ano e mês (valem no "Filtrar relatório"), o Excel com as
- * três abas, e três tabelas: por mês, por cliente e as faturas (cada uma abre a fatura).
+ * Retenções na fonte no formato do "Relatório de impostos" do Conta Azul (lib/financeiro/relatorio-retencoes): ano,
+ * mês, situação da nota fiscal e cliente (valem no "Filtrar relatório"), os cartões de totais e uma linha por nota
+ * (valor bruto, desconto, cada imposto, total de impostos e valor líquido). O Excel leva a mesma lista e as abas por
+ * mês e por cliente. A fatura abre a fatura; a receita avulsa abre a conta a receber.
  */
 export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRetencoes; anos: number[] }) {
   const router = useRouter();
-  const [rascunho, setRascunho] = useState({ ano: r.ano, mes: r.mes ?? 0 });
-  const mudouFiltro = rascunho.ano !== r.ano || rascunho.mes !== (r.mes ?? 0);
+  const inicial = { ano: r.ano, mes: r.mes ?? 0, situacao: r.filtro.situacao ?? "", cliente: r.filtro.cliente ?? "" };
+  const [rascunho, setRascunho] = useState(inicial);
+  const mudouFiltro = (Object.keys(inicial) as (keyof typeof inicial)[]).some((k) => rascunho[k] !== inicial[k]);
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const campo = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
   const periodo = r.mes ? `${MESES_RETENCOES[r.mes - 1]} de ${r.ano}` : String(r.ano);
   const th = "px-3 py-2 text-right font-medium whitespace-nowrap";
+  const thE = "px-3 py-2 text-left font-medium whitespace-nowrap";
   const td = "px-3 py-1.5 text-right tabular-nums whitespace-nowrap";
-  const cabImpostos = CHAVES_RETENCAO.map((k) => <th key={k} className={th}>{ROTULO_RETENCAO[k]}</th>);
-  const celulas = (l: LinhaResumo) => (
-    <>
-      <td className={td}>{v(l.base)}</td>
-      {CHAVES_RETENCAO.map((k) => <td key={k} className={td} data-imposto={k}>{v(l.valores[k])}</td>)}
-      <td className={cn(td, "font-semibold")} data-total-retido>{v(l.total)}</td>
-    </>
-  );
-  const linhaTotal = (rotulo: string, colunasAntes: number) => (
-    <tr className="border-t-2 border-surface-border bg-surface-alt/60 font-semibold" data-linha-total>
-      <td className="px-3 py-2" colSpan={colunasAntes}>{rotulo}</td>
-      {celulas(r.totais)}
-    </tr>
-  );
+  const filtrar = () => router.push(hrefRetencoes({ ano: rascunho.ano, mes: rascunho.mes || null, situacao: rascunho.situacao || null, cliente: rascunho.cliente || null }));
+  const notas = r.totais.faturas;
 
   return (
     <div className="space-y-3" data-relatorio-retencoes>
@@ -53,7 +47,7 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
           <div className="p-2 bg-surface-alt rounded-lg"><Percent className="w-5 h-5 text-ink-muted" /></div>
           <div>
             <h1 className="page-title flex items-center gap-2">Retenções na fonte <Dica texto={AJUDA} /></h1>
-            <p className="text-sm text-ink-muted">Por mês, imposto e cliente, pela competência das faturas.</p>
+            <p className="text-sm text-ink-muted">Uma linha por nota, com cada imposto retido, pela competência da conta a receber.</p>
           </div>
         </div>
         <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
@@ -73,99 +67,85 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
             {MESES_RETENCOES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
         </label>
-        <Button onClick={() => router.push(hrefRetencoes({ ano: rascunho.ano, mes: rascunho.mes || null }))} variant={mudouFiltro ? "primary" : "secondary"} data-filtrar-relatorio>
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
+          Situação da nota fiscal
+          <select value={rascunho.situacao} onChange={(e) => setRascunho((x) => ({ ...x, situacao: e.target.value }))} className={cn(campo, "min-w-40")} data-filtro-situacao>
+            <option value="">Todas</option>
+            {SITUACOES_RETENCAO.map((x) => <option key={x.id} value={x.id}>{x.rotulo}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
+          Cliente
+          <select value={rascunho.cliente} onChange={(e) => setRascunho((x) => ({ ...x, cliente: e.target.value }))} className={cn(campo, "min-w-48 max-w-72")} data-filtro-cliente>
+            <option value="">Todos</option>
+            {r.clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+        </label>
+        <Button onClick={filtrar} variant={mudouFiltro ? "primary" : "secondary"} data-filtrar-relatorio>
           <Filter className="w-4 h-4" /> Filtrar relatório
         </Button>
-        <a href={hrefExportarRetencoes({ ano: r.ano, mes: r.mes })} download className={cn(botao, "sm:ml-auto")} data-exportar-retencoes>
-          <Sheet className="w-4 h-4" /> Exportar Excel
+        <a href={hrefExportarRetencoes({ ano: r.ano, mes: r.mes, situacao: r.filtro.situacao, cliente: r.filtro.cliente })} download className={cn(botao, "sm:ml-auto")} data-exportar-retencoes>
+          <Sheet className="w-4 h-4" /> Exportar
         </a>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3" data-cards-retencoes>
-        <div className="card px-4 py-3">
-          <p className="text-xs text-ink-muted">Total retido em {periodo}</p>
-          <p className="text-xl font-semibold tabular-nums" data-card-total>{formatarMoeda(r.totais.total)}</p>
-        </div>
-        <div className="card px-4 py-3">
-          <p className="text-xs text-ink-muted">Valor das notas com retenção</p>
-          <p className="text-xl font-semibold tabular-nums" data-card-base>{formatarMoeda(r.totais.base)}</p>
-        </div>
-        <div className="card px-4 py-3">
-          <p className="text-xs text-ink-muted">Faturas com retenção</p>
-          <p className="text-xl font-semibold tabular-nums" data-card-faturas>{r.totais.faturas}</p>
-        </div>
-      </div>
+      {/* Cartões compactos: o que a lista abaixo soma */}
+      <GradeCards colunas={4}>
+        <CardResumo id="bruto" rotulo="Valor bruto" icone={Receipt} cor="text-ink-muted" v={r.somas.bruto} legenda={`${notas} ${notas === 1 ? "nota" : "notas"} em ${periodo}`} />
+        <CardResumo id="desconto" rotulo="Desconto" icone={Tag} cor="text-ink-muted" v={r.somas.desconto} legenda="Nos serviços" />
+        <CardResumo id="retido" rotulo="Total de impostos retidos" icone={Percent} cor="text-atrasado-texto" v={r.totais.total} legenda="Retido pelos clientes" />
+        <CardResumo id="liquido" rotulo="Valor líquido" icone={Wallet} cor="text-ok-texto" v={r.somas.liquido} legenda="O que os clientes pagam" />
+      </GradeCards>
 
-      <section className="card overflow-hidden" data-secao-retencoes="mes">
-        <h2 className="px-4 py-3 text-base font-semibold text-ink border-b border-surface-border">Por mês e imposto</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-alt text-ink-muted">
-              <tr><th className="px-3 py-2 text-left font-medium">Mês</th><th className={th}>Valor das notas</th>{cabImpostos}<th className={th}>Total retido</th></tr>
-            </thead>
-            <tbody>
-              {r.porMes.map((m) => (
-                <tr key={m.mes} className="border-t border-surface-border" data-linha-mes={m.mes}>
-                  <td className="px-3 py-1.5">{MESES_RETENCOES[m.mes - 1]}/{r.ano}</td>
-                  {celulas(m)}
-                </tr>
-              ))}
-              {linhaTotal("Total", 1)}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="card overflow-hidden" data-secao-retencoes="cliente">
-        <h2 className="px-4 py-3 text-base font-semibold text-ink border-b border-surface-border">Por cliente</h2>
-        {r.porCliente.length === 0 ? <p className="px-4 py-6 text-sm text-ink-muted" data-sem-retencoes>Nenhuma fatura com retenção em {periodo}.</p> : (
+      <section className="card overflow-hidden" data-secao-retencoes="notas">
+        {r.itens.length === 0 ? <p className="px-4 py-6 text-sm text-ink-muted" data-sem-retencoes>Nenhuma nota com retenção em {periodo}.</p> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-surface-alt text-ink-muted">
-                <tr><th className="px-3 py-2 text-left font-medium">Cliente</th><th className={th}>Faturas</th><th className={th}>Valor das notas</th>{cabImpostos}<th className={th}>Total retido</th></tr>
-              </thead>
-              <tbody>
-                {r.porCliente.map((c) => (
-                  <tr key={c.clienteId} className="border-t border-surface-border" data-linha-cliente={c.clienteId}>
-                    <td className="px-3 py-1.5"><Link href={`/clientes/${c.clienteId}`} className="text-acento hover:underline">{c.cliente}</Link></td>
-                    <td className={td}>{c.faturas}</td>
-                    {celulas(c)}
-                  </tr>
-                ))}
-                {linhaTotal("Total", 1)}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="card overflow-hidden" data-secao-retencoes="faturas">
-        <h2 className="px-4 py-3 text-base font-semibold text-ink border-b border-surface-border">Faturas</h2>
-        {r.itens.length === 0 ? <p className="px-4 py-6 text-sm text-ink-muted">Nenhuma fatura com retenção em {periodo}.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm" data-tabela-impostos>
               <thead className="bg-surface-alt text-ink-muted">
                 <tr>
-                  <th className="px-3 py-2 text-left font-medium">Competência</th><th className="px-3 py-2 text-left font-medium">Fatura</th>
-                  <th className="px-3 py-2 text-left font-medium">Cliente</th><th className={th}>Valor da nota</th>{cabImpostos}<th className={th}>Total retido</th>
+                  <th className={thE}>Data</th><th className={thE}>Nota fiscal</th><th className={thE}>Venda</th><th className={thE}>Cliente</th>
+                  <th className={th}>Valor bruto</th><th className={th}>Desconto</th>
+                  {COLUNAS_IMPOSTO.map((c) => <th key={c.chave} className={th}>{c.rotulo}</th>)}
+                  <th className={th}>Total de impostos</th><th className={th}>Valor líquido</th>
                 </tr>
               </thead>
               <tbody>
                 {r.itens.map((i) => (
-                  <tr key={i.medicaoId} className="border-t border-surface-border" data-linha-fatura={i.medicaoId}>
+                  <tr key={i.contaId} className="border-t border-surface-border" data-linha-fatura={i.medicaoId ?? i.contaId} data-situacao-nota={situacaoDoItem(i)}>
                     <td className="px-3 py-1.5 tabular-nums">{dataBR(i.dia)}</td>
-                    <td className="px-3 py-1.5"><Link href={`/financeiro/faturas/${i.medicaoId}`} className="text-acento hover:underline" data-abrir-fatura>{i.numero}</Link></td>
+                    <td className="px-3 py-1.5 whitespace-nowrap" data-nota-fiscal>{rotuloNotaDoItem(i)}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">
+                      {i.medicaoId ? (
+                        <Link href={`/financeiro/faturas/${i.medicaoId}`} className="text-acento hover:underline" data-abrir-fatura>{rotuloLancamento(i)}</Link>
+                      ) : (
+                        // Receita avulsa (Nova receita): sem fatura, abre a conta a receber
+                        <span className="inline-flex items-center gap-1.5">
+                          <Link href={`/financeiro/contas-receber?q=${encodeURIComponent(i.numero)}&periodo=todos`} className="text-acento hover:underline" data-abrir-conta>{i.numero}</Link>
+                          <span className="text-[11px] text-ink-muted" data-origem-avulsa>Receita avulsa</span>
+                        </span>
+                      )}
+                    </td>
                     <td className="px-3 py-1.5 truncate max-w-64">{i.cliente}</td>
-                    <td className={td}>{v(i.base)}</td>
-                    {CHAVES_RETENCAO.map((k) => <td key={k} className={td}>{v(valorDoImposto(i, k))}</td>)}
-                    <td className={cn(td, "font-semibold")}>{v(i.total)}</td>
+                    <td className={td} data-valor-bruto>{v(brutoDoItem(i))}</td>
+                    <td className={td} data-desconto>{v(descontoDoItem(i))}</td>
+                    {COLUNAS_IMPOSTO.map((c) => <td key={c.chave} className={td} data-imposto={c.chave}>{v(valorDoImposto(i, c.chave))}</td>)}
+                    <td className={cn(td, "font-semibold")} data-total-retido>{v(i.total)}</td>
+                    <td className={td} data-valor-liquido>{v(liquidoDoItem(i))}</td>
                   </tr>
                 ))}
-                {linhaTotal("Total", 3)}
+                <tr className="border-t-2 border-surface-border bg-surface-alt/60 font-semibold" data-linha-total>
+                  <td className="px-3 py-2" colSpan={4}>Total</td>
+                  <td className={td}>{v(r.somas.bruto)}</td>
+                  <td className={td}>{v(r.somas.desconto)}</td>
+                  {COLUNAS_IMPOSTO.map((c) => <td key={c.chave} className={td} data-imposto={c.chave}>{v(r.totais.valores[c.chave])}</td>)}
+                  <td className={td} data-total-retido>{v(r.totais.total)}</td>
+                  <td className={td} data-valor-liquido>{v(r.somas.liquido)}</td>
+                </tr>
               </tbody>
             </table>
           </div>
         )}
+        <p className="px-4 py-2 text-xs text-ink-muted border-t border-surface-border" data-sem-icms>{TEXTO_SEM_ICMS}</p>
       </section>
     </div>
   );

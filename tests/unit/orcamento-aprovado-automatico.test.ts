@@ -49,8 +49,12 @@ describe("ligação", () => {
     expect(s).toContain("const geraCobranca = cfg?.aprovacaoGeraCobranca ?? true;");
     expect(s).toContain('if (!geraCobranca) cobranca = { feito: "nao", motivo: "Desligado em Configurações. Use Faturar." };');
     expect(ler("app/api/configuracoes/route.ts")).toMatch(/aprovacaoGeraOs: z\.boolean\(\)\.optional\(\),\s+aprovacaoGeraCobranca: z\.boolean\(\)\.optional\(\),/);
-    const tela = ler("components/forms/configuracoes-client.tsx");
-    expect(tela).toContain('checked={cfg.aprovacaoGeraOs} onChange={() => toggleCfg("aprovacaoGeraOs")}');
-    expect(tela).toContain('checked={cfg.aprovacaoGeraCobranca} onChange={() => toggleCfg("aprovacaoGeraCobranca")}');
+    // CF-07: os dois passos agora ficam no cartão Orçamentos (Configurações › Orçamentos e propostas)
+    const tela = ler("components/config/orcamento-padroes-client.tsx");
+    expect(tela).toContain("checked={geraOs} disabled={!podeEditar} onChange={mudou(setGeraOs)}");
+    expect(tela).toContain("checked={geraCobranca} disabled={!podeEditar} onChange={mudou(setGeraCobranca)}");
+    expect(tela).toContain("aprovacaoGeraOs: geraOs,");
+    expect(tela).toContain("aprovacaoGeraCobranca: geraCobranca,");
+    expect(ler("components/forms/configuracoes-client.tsx")).not.toContain("aprovacaoGeraOs\")}");
   });
 });

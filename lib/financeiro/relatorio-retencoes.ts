@@ -1,10 +1,13 @@
 import { RETENCOES, type ChaveRetencao, type LinhaRetencao } from "@/lib/financeiro/retencoes";
 import type { CategoriaDre, MovimentoDre } from "@/lib/financeiro/dre";
+import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
+import { GRUPOS_SITUACAO, type GrupoSituacao } from "@/lib/nfse/central";
 
 /**
  * Relatório de retenções na fonte (17/12, item 6; docs/fiscal/iss-retencoes-conta-azul.md): o que os clientes retiveram
  * nas faturas, por mês, por imposto e por cliente: o que o contador pede para conferir as guias. A data é a competência
- * da conta a receber da fatura (a mesma da DRE). Cada fatura entra uma vez, mesmo com mais de uma conta.
+ * da conta a receber da fatura (a mesma da DRE). Cada fatura entra uma vez, mesmo com mais de uma conta. A receita
+ * avulsa com retenção (Nova receita) entra como uma linha, com o número da conta.
  * As mesmas retenções entram na DRE como dedução da receita (movimentosDeRetencao).
  */
 
@@ -16,10 +19,11 @@ export const MESES_RETENCOES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio
 
 /** Uma fatura com retenção: a data (competência), o cliente, o valor da nota e cada imposto retido */
 export interface ItemRetencao {
-  /** A conta a receber da fatura (a 1ª, quando são várias) */
+  /** A conta a receber da fatura (a 1ª, quando são várias), ou a da receita avulsa */
   contaId: string;
-  medicaoId: string;
-  /** O número da fatura */
+  /** null = receita avulsa (Nova receita), sem fatura */
+  medicaoId: string | null;
+  /** O número da fatura (ou da conta, na receita avulsa) */
   numero: string;
   /** "AAAA-MM-DD" */
   dia: string;
@@ -31,6 +35,52 @@ export interface ItemRetencao {
   base: number;
   linhas: LinhaRetencao[];
   total: number;
+  /** Valor dos serviços antes do desconto (sem ele: a base) */
+  bruto?: number;
+  /** Desconto dos serviços (bruto − base) */
+  desconto?: number;
+  /** As NFS-e da fatura (número e status); a receita avulsa não tem */
+  notas?: { numero: string | null; status: string }[];
+}
+
+/* ───────── No formato do "Relatório de impostos" do Conta Azul: uma linha por nota ───────── */
+
+/** A situação da nota fiscal do lançamento (o filtro do Conta Azul): a da central de notas, mais "Sem nota" */
+export type SituacaoRetencao = GrupoSituacao | "sem";
+export const SITUACOES_RETENCAO: { id: SituacaoRetencao; rotulo: string }[] = [
+  ...(Object.keys(GRUPOS_SITUACAO) as GrupoSituacao[]).map((g) => ({ id: g, rotulo: GRUPOS_SITUACAO[g].rotulo })),
+  { id: "sem", rotulo: "Sem nota" },
+];
+const ehSituacao = (v: string | null | undefined): v is SituacaoRetencao => SITUACOES_RETENCAO.some((x) => x.id === v);
+
+/** Com mais de uma NFS-e, vale a mais adiantada: emitida, em transmissão, com falha, cancelada; sem nenhuma, "sem" */
+export function situacaoDoItem(it: Pick<ItemRetencao, "notas">): SituacaoRetencao {
+  const status = new Set((it.notas ?? []).map((n) => n.status));
+  for (const g of ["emitidas", "transmissao", "falha", "canceladas"] as const) {
+    if (GRUPOS_SITUACAO[g].status.some((st) => status.has(st))) return g;
+  }
+  return "sem";
+}
+/** "NFS-e 28732" (as emitidas, com o número); senão a situação ("Em transmissão", "Sem nota"…) */
+export function rotuloNotaDoItem(it: Pick<ItemRetencao, "notas">): string {
+  const emitidas = (it.notas ?? []).filter((n) => (GRUPOS_SITUACAO.emitidas.status as readonly string[]).includes(n.status) && n.numero);
+  if (emitidas.length) return `NFS-e ${emitidas.map((n) => n.numero).join(", ")}`;
+  return SITUACOES_RETENCAO.find((x) => x.id === situacaoDoItem(it))!.rotulo;
+}
+export const brutoDoItem = (it: ItemRetencao) => it.bruto ?? Math.round((it.base + (it.desconto ?? 0)) * 100) / 100;
+export const descontoDoItem = (it: ItemRetencao) => it.desconto ?? 0;
+/** O que o cliente paga: o valor da nota menos as retenções */
+export const liquidoDoItem = (it: ItemRetencao) => (Math.round(it.base * 100) - Math.round(it.total * 100)) / 100;
+
+/** As colunas de imposto na ordem do Conta Azul (alfabética), com os nomes de lá */
+export const COLUNAS_IMPOSTO: { chave: ChaveRetencao; rotulo: string }[] = [
+  { chave: "cofins", rotulo: "COFINS" }, { chave: "csll", rotulo: "CSLL" }, { chave: "inss", rotulo: "INSS" },
+  { chave: "ir", rotulo: "IRRF" }, { chave: "iss", rotulo: "ISS retido" }, { chave: "pis", rotulo: "PIS" },
+];
+
+export interface FiltroRetencoes { situacao: SituacaoRetencao | null; cliente: string | null }
+export function lerFiltroRetencoes(sp: { situacao?: string | null; cliente?: string | null }): FiltroRetencoes {
+  return { situacao: ehSituacao(sp.situacao) ? sp.situacao : null, cliente: sp.cliente?.trim() || null };
 }
 
 export type ValoresPorImposto = Record<ChaveRetencao, number>;
@@ -46,6 +96,11 @@ export interface RelatorioRetencoes {
   porCliente: LinhaCliente[];
   itens: ItemRetencao[];
   totais: LinhaResumo;
+  filtro: FiltroRetencoes;
+  /** Os clientes do período (para o filtro "Cliente"), sem os filtros de situação e cliente */
+  clientes: { id: string; nome: string }[];
+  /** Os cartões de cima: valor bruto, desconto e líquido do que a lista mostra */
+  somas: { bruto: number; desconto: number; liquido: number };
 }
 
 const centavos = (v: number) => Math.round(v * 100);
@@ -72,16 +127,16 @@ export function lerMesRetencoes(v: string | undefined | null): number | null {
   const n = Number(v);
   return /^\d{1,2}$/.test(v ?? "") && n >= 1 && n <= 12 ? n : null;
 }
-export function hrefRetencoes(p: { ano: number; mes?: number | null }): string {
+type ParamsRetencoes = { ano: number; mes?: number | null; situacao?: string | null; cliente?: string | null };
+function queryRetencoes(p: ParamsRetencoes) {
   const q = new URLSearchParams({ ano: String(p.ano) });
   if (p.mes) q.set("mes", String(p.mes));
-  return `${URL_RETENCOES}?${q.toString()}`;
+  if (p.situacao) q.set("situacao", p.situacao);
+  if (p.cliente) q.set("cliente", p.cliente);
+  return q.toString();
 }
-export function hrefExportarRetencoes(p: { ano: number; mes?: number | null }): string {
-  const q = new URLSearchParams({ ano: String(p.ano) });
-  if (p.mes) q.set("mes", String(p.mes));
-  return `/api/financeiro/relatorios/retencoes?${q.toString()}`;
-}
+export const hrefRetencoes = (p: ParamsRetencoes) => `${URL_RETENCOES}?${queryRetencoes(p)}`;
+export const hrefExportarRetencoes = (p: ParamsRetencoes) => `/api/financeiro/relatorios/retencoes?${queryRetencoes(p)}`;
 /** O período do pedido em dias ("AAAA-MM-DD") */
 export function diasDoPeriodo(ano: number, mes: number | null): { de: string; ate: string } {
   const mm = (m: number) => String(m).padStart(2, "0");
@@ -91,10 +146,16 @@ export function diasDoPeriodo(ano: number, mes: number | null): { de: string; at
 }
 
 /** Por mês (os 12 do ano, ou só o pedido), por cliente (do maior total) e a lista das faturas (por data) */
-export function montarRelatorioRetencoes(ano: number, mes: number | null, todos: readonly ItemRetencao[]): RelatorioRetencoes {
+export function montarRelatorioRetencoes(
+  ano: number, mes: number | null, todos: readonly ItemRetencao[], filtro: FiltroRetencoes = { situacao: null, cliente: null },
+): RelatorioRetencoes {
   const { de, ate } = diasDoPeriodo(ano, mes);
-  const itens = todos.filter((i) => i.dia >= de && i.dia <= ate && i.total > 0)
+  const doPeriodo = todos.filter((i) => i.dia >= de && i.dia <= ate && i.total > 0)
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.numero.localeCompare(b.numero, "pt-BR", { numeric: true }));
+  const clientes = [...new Map(doPeriodo.map((i) => [i.clienteId, i.cliente])).entries()]
+    .map(([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const itens = doPeriodo.filter((i) => (!filtro.situacao || situacaoDoItem(i) === filtro.situacao) && (!filtro.cliente || i.clienteId === filtro.cliente));
+  const soma = (f: (i: ItemRetencao) => number) => itens.reduce((t, i) => t + Math.round(f(i) * 100), 0) / 100;
   const meses = mes ? [mes] : Array.from({ length: 12 }, (_, i) => i + 1);
   const porMes = new Map(meses.map((m) => [m, vazio()]));
   const porCliente = new Map<string, { cliente: string; acc: ReturnType<typeof vazio> }>();
@@ -106,7 +167,8 @@ export function montarRelatorioRetencoes(ano: number, mes: number | null, todos:
     somar(totais, it);
   }
   return {
-    ano, mes, itens,
+    ano, mes, itens, filtro, clientes,
+    somas: { bruto: soma(brutoDoItem), desconto: soma(descontoDoItem), liquido: soma(liquidoDoItem) },
     porMes: meses.map((m) => ({ mes: m, ...emReais(porMes.get(m)!) })),
     porCliente: [...porCliente.entries()].map(([clienteId, c]) => ({ clienteId, cliente: c.cliente, ...emReais(c.acc) }))
       .sort((a, b) => b.total - a.total || a.cliente.localeCompare(b.cliente, "pt-BR")),
@@ -116,34 +178,41 @@ export function montarRelatorioRetencoes(ano: number, mes: number | null, todos:
 
 /** Valor de um imposto na fatura (0 quando não reteve) */
 export const valorDoImposto = (it: ItemRetencao, k: ChaveRetencao) => it.linhas.find((l) => l.chave === k)?.valor ?? 0;
+/** "Fatura" ou "Receita avulsa" (Nova receita, sem fatura) */
+export const origemRetencao = (it: Pick<ItemRetencao, "medicaoId">) => (it.medicaoId ? "Fatura" : "Receita avulsa");
+/** O nome do lançamento para quem lê: a fatura como no resto do sistema ("Fatura 2026-0210"); a avulsa, o nº da conta */
+export const rotuloLancamento = (it: Pick<ItemRetencao, "medicaoId" | "numero">) => (it.medicaoId ? rotuloFatura(it.numero) : it.numero);
 const dataBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 
-/** As três abas da planilha: por mês, por cliente e as faturas (com os totais) */
+/** As abas da planilha: as notas (o formato do Conta Azul), por mês e por cliente (com os totais) */
 export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas: (string | number)[][]; larguras: number[] }[] {
   const impostos = CHAVES_RETENCAO.map((k) => ROTULO_RETENCAO[k]);
   const valores = (l: LinhaResumo) => [l.base, ...CHAVES_RETENCAO.map((k) => l.valores[k]), l.total];
   const largImp = CHAVES_RETENCAO.map(() => 14);
+  const totaisNotas = [r.somas.bruto, r.somas.desconto, ...COLUNAS_IMPOSTO.map((c) => r.totais.valores[c.chave]), r.totais.total, r.somas.liquido];
   return [
     {
+      // O "Relatório de impostos" do Conta Azul: uma linha por nota, as colunas de lá
+      nome: "Notas",
+      linhas: [["Data", "Nota fiscal", "Venda", "Cliente", "Valor bruto", "Desconto", ...COLUNAS_IMPOSTO.map((c) => c.rotulo), "Total de impostos retidos", "Valor líquido"],
+        ...r.itens.map((i) => [dataBR(i.dia), rotuloNotaDoItem(i), rotuloLancamento(i), i.cliente, brutoDoItem(i), descontoDoItem(i),
+          ...COLUNAS_IMPOSTO.map((c) => valorDoImposto(i, c.chave)), i.total, liquidoDoItem(i)]),
+        ["Total", "", "", "", ...totaisNotas]],
+      larguras: [12, 20, 20, 40, 16, 14, ...COLUNAS_IMPOSTO.map(() => 14), 18, 16],
+    },
+    {
       nome: "Por mês",
-      linhas: [["Mês", "Faturas", "Valor das notas", ...impostos, "Total retido"],
+      linhas: [["Mês", "Lançamentos", "Valor das notas", ...impostos, "Total retido"],
         ...r.porMes.map((m) => [`${MESES_RETENCOES[m.mes - 1]}/${r.ano}`, m.faturas, ...valores(m)]),
         ["Total", r.totais.faturas, ...valores(r.totais)]],
       larguras: [18, 10, 18, ...largImp, 16],
     },
     {
       nome: "Por cliente",
-      linhas: [["Cliente", "Faturas", "Valor das notas", ...impostos, "Total retido"],
+      linhas: [["Cliente", "Lançamentos", "Valor das notas", ...impostos, "Total retido"],
         ...r.porCliente.map((c) => [c.cliente, c.faturas, ...valores(c)]),
         ["Total", r.totais.faturas, ...valores(r.totais)]],
       larguras: [40, 10, 18, ...largImp, 16],
-    },
-    {
-      nome: "Faturas",
-      linhas: [["Competência", "Fatura", "Cliente", "Valor da nota", ...impostos, "Total retido"],
-        ...r.itens.map((i) => [dataBR(i.dia), i.numero, i.cliente, i.base, ...CHAVES_RETENCAO.map((k) => valorDoImposto(i, k)), i.total]),
-        ["Total", "", "", ...valores(r.totais)]],
-      larguras: [14, 14, 40, 16, ...largImp, 16],
     },
   ];
 }

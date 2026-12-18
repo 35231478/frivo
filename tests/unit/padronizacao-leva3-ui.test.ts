@@ -166,7 +166,7 @@ describe("Formulários", () => {
     await digitar($("[data-campo-formulario] [data-texto-pergunta]", g), "Cliente presente");
     respostas["POST /api/formularios"] = { status: 201, corpo: { id: "f3", nome: "Aceite do cliente", descricao: "", tipoOsId: null, tipoOs: null, campos: [{ id: "c9", label: "Cliente presente", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1 }] } };
     await clicar($("[data-salvar-formulario]", g));
-    expect(gravacoes()).toEqual([{ url: "/api/formularios", metodo: "POST", corpo: { nome: "Aceite do cliente", descricao: "", tipoOsId: null, campos: [{ label: "Cliente presente", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1 }] } }]);
+    expect(gravacoes()).toEqual([{ url: "/api/formularios", metodo: "POST", corpo: { nome: "Aceite do cliente", descricao: "", campos: [{ label: "Cliente presente", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1 }] } }]);
     expect(await toasts()).toEqual([["Formulário criado.", "sucesso"]]);
     // a gaveta fecha (fica só o tempo da animação de saída)
     expect(gaveta()?.className ?? "translate-x-full").toContain("translate-x-full");
@@ -235,12 +235,11 @@ describe("Formulários", () => {
     expect($("[data-novo-formulario]")).not.toBeNull();
   });
 
-  it("'Tipo de OS vinculado' é o seletor com cadastro inline e edição no contexto (referência), não um select solto", () => {
+  it("CF-02: sem o 'Tipo de OS vinculado' (o que decide são os vínculos por tipo de equipamento); a tela usa o padrão", () => {
     const src = fonte("components/config/telas/formularios.tsx");
-    expect(src).toContain("<SelectCadastroRapido");
-    expect(src).toContain("entidade={TIPO_OS.entidade}");
-    expect(src).toContain("criar={async (v) => {");
-    expect(src).toContain("edicao={TIPO_OS.edicao(tiposOs,");
+    expect(src).not.toContain("<SelectCadastroRapido");
+    expect(src).not.toContain('label="Tipo de OS vinculado"');
+    expect(src).toContain('hrefSecaoConfig("tipos-equipamento")');
     expect(src).toContain('<TelaCadastroApoio titulo="Formulários"');
     expect(src).not.toMatch(/<table\b/);
   });

@@ -203,18 +203,23 @@ describe("conta a pagar paga: sem Cancelar", () => {
 
 /* ───────── Colaborador ───────── */
 
-describe("colaborador: a opção Inativo do status", () => {
-  const opcoes = () => [...(document.querySelector('select[name="statusColaborador"]') as HTMLSelectElement).options].map((o) => o.textContent);
+describe("colaborador: o status não inativa (EQ-08: inativar é o botão do cabeçalho e o Demitir)", () => {
+  const select = () => document.querySelector('select[name="statusColaborador"]') as HTMLSelectElement | null;
+  const opcoes = () => [...select()!.options].map((o) => o.textContent);
   const COLAB: any = { id: "t1", nome: "Carlos Oliveira", cpf: "123", telefone: "1", ativo: true, statusColaborador: "ATIVO", competencias: [], documentos: [] };
-  it("quem pode inativar vê; quem só edita não vê; já inativo, a opção continua (o valor atual)", async () => {
+  it("ninguém vê Inativo no select, nem quem pode inativar; já inativo, a ficha mostra Inativo (só leitura)", async () => {
     const { ColaboradorForm } = await import("@/components/forms/colaborador-form");
     await montar(createElement(ColaboradorForm, { initialData: COLAB } as any), montarPermissoes({ equipes: ["visualizar", "editar", "gerenciar", "excluir"] }));
-    expect(opcoes()).toEqual(["Ativo", "Inativo", "Férias", "Afastado"]);
+    expect(opcoes()).toEqual(["Ativo", "Férias", "Afastado"]);
     await act(async () => root?.unmount()); caixa.remove();
     await montar(createElement(ColaboradorForm, { initialData: COLAB } as any), montarPermissoes({ equipes: ["visualizar", "editar", "gerenciar"] }));
     expect(opcoes()).toEqual(["Ativo", "Férias", "Afastado"]);
     await act(async () => root?.unmount()); caixa.remove();
-    await montar(createElement(ColaboradorForm, { initialData: { ...COLAB, ativo: false, statusColaborador: "INATIVO" } } as any), montarPermissoes({ equipes: ["visualizar", "editar", "gerenciar"] }));
-    expect(opcoes()).toEqual(["Ativo", "Inativo", "Férias", "Afastado"]);
+    for (const inativo of [{ ativo: false, statusColaborador: "INATIVO" }, { ativo: false, statusColaborador: "ATIVO" }]) {
+      await montar(createElement(ColaboradorForm, { initialData: { ...COLAB, ...inativo } } as any), montarPermissoes({ equipes: ["visualizar", "editar", "gerenciar", "excluir"] }));
+      expect(select()).toBeNull();
+      expect((document.querySelector("[data-status-inativo]") as HTMLInputElement).value).toBe("Inativo");
+      await act(async () => root?.unmount()); caixa.remove();
+    }
   });
 });

@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BellOff,
   CheckCircle2, ChevronRight, FileUp, FileWarning, FileX, HardHat, Pencil, Phone, Plane, Plus,
-  UserX, Users, UsersRound, Wrench, Ban, Sheet,
+  UserX, Users, UsersRound, Ban, Sheet,
 } from "lucide-react";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
 import { PARAMS_GAVETA, inicioDaGaveta } from "@/lib/equipes/endereco";
@@ -49,7 +49,7 @@ interface Props {
   total: number;
   filtros: FiltrosColaboradores;
   opcoes: { funcoes: Opcao[]; cargos: Opcao[]; equipes: Opcao[] };
-  resumo: { ativos: number; inativos: number; demitidos?: number; tecnicos: number; semEquipe: number; ausentes: number; docVencido: number; docVencendo: number; semNotificacoes?: number };
+  resumo: { ativos: number; inativos: number; demitidos?: number; semEquipe: number; ausentes: number; docVencido: number; docVencendo: number; semNotificacoes?: number };
 }
 
 const STATUS: Record<string, { txt: string; cls: string; dot: string }> = {
@@ -116,7 +116,6 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
     { id: "ativos", rotulo: "Ativos", valor: resumo.ativos, principal: true, icone: CheckCircle2, cor: "text-ok-texto", ativo: f.status === "ativo" && !f.aviso, onClick: () => navegar({ status: null, inativos: null, aviso: null }) },
     { id: "inativos", rotulo: "Inativos", valor: resumo.inativos, icone: Ban, cor: "text-ink-muted", ativo: f.status === "inativo", onClick: () => navegar({ status: f.status === "inativo" ? null : "inativo", inativos: null, aviso: null }) },
     { id: "demitidos", rotulo: "Demitidos", valor: resumo.demitidos ?? 0, icone: UserX, cor: "text-atrasado", ativo: f.status === "demitido", onClick: () => navegar({ status: f.status === "demitido" ? null : "demitido", inativos: null, aviso: null }) },
-    { id: "tecnicos", rotulo: "Técnicos", valor: resumo.tecnicos, icone: Wrench, cor: "text-primary-600", ativo: f.aviso === "tecnicos", onClick: () => alternarAviso("tecnicos") },
     { id: "sem_equipe", rotulo: "Sem equipe", valor: resumo.semEquipe, icone: UserX, cor: "text-atencao-texto", ativo: f.aviso === "sem_equipe", onClick: () => alternarAviso("sem_equipe") },
     { id: "ausente", rotulo: "Férias / afastados", valor: resumo.ausentes, icone: Plane, cor: "text-acento-hover", ativo: f.aviso === "ausente", onClick: () => alternarAviso("ausente") },
     { id: "doc_vencido", rotulo: "Documento vencido", valor: resumo.docVencido, icone: FileX, cor: "text-atrasado", ativo: f.aviso === "doc_vencido", onClick: () => alternarAviso("doc_vencido") },
@@ -240,7 +239,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
 /* ───────── Filtros (o painel do botão Filtros e as etiquetas) ───────── */
 const ROTULO_STATUS: Record<string, string> = { inativo: "Inativos", demitido: "Demitidos", todos: "Todos" };
 const AVISOS: { value: Exclude<FiltrosColaboradores["aviso"], "">; label: string }[] = [
-  { value: "tecnicos", label: "Técnicos" }, { value: "sem_equipe", label: "Sem equipe" }, { value: "ausente", label: "Férias / afastados" },
+  { value: "sem_equipe", label: "Sem equipe" }, { value: "ausente", label: "Férias / afastados" },
   { value: "doc_vencido", label: "Documento vencido" }, { value: "doc_vencendo", label: "Documento vencendo" },
   { value: "sem_notificacoes", label: "Sem notificações no celular" },
 ];
@@ -283,7 +282,7 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
       render: () => <SelectFiltro rotulo="Equipe" valor={f.equipe} onChange={(v) => navegar({ equipe: v || null })} vazio="Todas as equipes" className={largo} opcoes={opcoes.equipes} />,
     } satisfies FiltroDef] : []),
     {
-      // Os atalhos dos contadores (Técnicos, Sem equipe, Férias / afastados, documentos, notificações)
+      // Os atalhos dos contadores (Sem equipe, Férias / afastados, documentos, notificações)
       id: "aviso", label: "Situação", params: ["aviso"], etiqueta: () => `Situação: ${AVISOS.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
       render: () => (
         <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS} />
