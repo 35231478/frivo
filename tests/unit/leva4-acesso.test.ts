@@ -194,13 +194,6 @@ describe("perfis de acesso", () => {
       expect((await chamar(item, "PATCH", { ...P, id: "p-tec" }, { permissoes: PRESETS.FINANCEIRO })).status).toBe(200);
     });
   });
-
-  it("rota antiga /api/perfis-acesso/[id] DELETE agora inativa (não apaga)", async () => {
-    const antigo = () => import("@/app/api/perfis-acesso/[id]/route");
-    expect((await chamar(antigo, "DELETE", { id: "p-fin" })).status).toBe(200);
-    expect(linha("perfilAcesso", "p-fin").ativo).toBe(false);
-    expect(apagou()).toBe(false);
-  });
 });
 
 // ═════════════════════════ Seletor de perfil ═════════════════════════

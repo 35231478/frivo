@@ -106,6 +106,7 @@ describe("Perfis de acesso: o alto da lista em página inteira", () => {
     expect($("[data-cabecalho-lista]")).toBeNull();
     expect($("[data-atualizar-cadastro]")).toBeTruthy();
     expect($("[data-filtro-vinculo='tipo']")).toBeTruthy();
-    expect(fonte("app/(dashboard)/perfis-acesso/page.tsx")).toContain('<PerfisAcessoTela titulo="Perfis de acesso" />');
+    // EQ-06: a página inteira saiu; /perfis-acesso leva à gaveta
+    expect(fonte("app/(dashboard)/perfis-acesso/page.tsx")).toContain('redirect(hrefSecaoConfig("perfis"))');
   });
 });
