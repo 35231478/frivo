@@ -323,7 +323,7 @@ export function PortalAcessoContato({
         )}
       </div>
       {temAcesso && bloqueado && (
-        <p className="text-[11px] text-ink-muted" data-acesso-bloqueado>Bloqueado: não entra no portal e a vaga continua ocupada. O Administrador do cliente não desbloqueia. Revogar libera a vaga.</p>
+        <p className="text-[11px] text-ink-muted" data-acesso-bloqueado>Bloqueado: não entra no portal e a vaga continua ocupada.</p>
       )}
       {temAcesso && !bloqueado && avancado && (
         <div className="flex flex-wrap items-center gap-2 border-t border-surface-linha pt-2" data-acesso-avancado-painel>

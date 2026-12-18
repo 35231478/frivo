@@ -101,6 +101,6 @@ describe("contatos e acesso ao portal (C2)", () => {
     db.contatoCliente.findFirst.mockResolvedValue(contatoNoBanco);
     const { DELETE } = await import("@/app/api/clientes/[id]/contatos/[contatoId]/acesso-portal/route");
     await DELETE(json("http://localhost/x", "DELETE"), params({ id: "cli1", contatoId: "c1" }));
-    expect(db.contatoCliente.update.mock.calls[0][0].data).toEqual({ senha: null, senhaProvisoria: null, trocarSenha: false });
+    expect(db.contatoCliente.update.mock.calls[0][0].data).toEqual({ senha: null, senhaProvisoria: null, trocarSenha: false, acessoBloqueadoEm: null });
   });
 });
