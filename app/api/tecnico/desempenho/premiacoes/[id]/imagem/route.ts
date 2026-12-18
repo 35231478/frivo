@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { bytesDaImagem, imagemDaPremiacao } from "@/lib/desempenho/premiacoes-server";
+import { bytesDaImagem, CABECALHOS_IMAGEM_PREMIACAO, imagemDaPremiacao } from "@/lib/desempenho/premiacoes-server";
 import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { temModulo } from "@/lib/modulos/servidor";
 
@@ -23,5 +23,5 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const imagem = await imagemDaPremiacao(empresaId, (await params).id);
   const arquivo = imagem ? bytesDaImagem(imagem) : null;
   if (!arquivo) return negado;
-  return new NextResponse(new Uint8Array(arquivo.bytes), { headers: { "Content-Type": arquivo.tipo, "Cache-Control": "private, max-age=60" } });
+  return new NextResponse(new Uint8Array(arquivo.bytes), { headers: { "Content-Type": arquivo.tipo, "Cache-Control": "private, max-age=60", ...CABECALHOS_IMAGEM_PREMIACAO } });
 }
