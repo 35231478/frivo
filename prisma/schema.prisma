@@ -7574,6 +7574,12 @@ model EmpresaFiscal {
   codigoMunicipio        String?   @map("codigo_municipio") @db.VarChar(7)
   municipioNome          String?   @map("municipio_nome")
   municipioUf            String?   @map("municipio_uf") @db.VarChar(2)
+  /// Reforma tributária (NT 009 da NFS-e Nacional), só para o Simples Nacional: a empresa optou por apurar
+  /// IBS e CBS pelo regime regular (LC 214/2025, art. 41)? null = ainda não informado. Vira regApIBSCBSSN
+  /// (Não = 1, IBS e CBS pelo Simples; Sim = 3, IBS e CBS pelo regime regular).
+  ibscbsRegimeRegular    Boolean?  @map("ibscbs_regime_regular")
+  /// Código da atividade do Simples Nacional (cAtvSN da NT 009: 7 a 14 ou 90); null = ainda não informado
+  codigoAtividadeSn      String?   @map("codigo_atividade_sn") @db.VarChar(2)
   /// Certificado A1: id no PlugNotas + o que foi lido do .pfx (titular, CNPJ, validade)
   certificadoId          String?   @map("certificado_id")
   certificadoTitular     String?   @map("certificado_titular")
