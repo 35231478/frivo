@@ -4,7 +4,8 @@ import type { CategoriaDre, MovimentoDre } from "@/lib/financeiro/dre";
 /**
  * Relatório de retenções na fonte (17/12, item 6; docs/fiscal/iss-retencoes-conta-azul.md): o que os clientes retiveram
  * nas faturas, por mês, por imposto e por cliente: o que o contador pede para conferir as guias. A data é a competência
- * da conta a receber da fatura (a mesma da DRE). Cada fatura entra uma vez, mesmo com mais de uma conta.
+ * da conta a receber da fatura (a mesma da DRE). Cada fatura entra uma vez, mesmo com mais de uma conta. A receita
+ * avulsa com retenção (Nova receita) entra como uma linha, com o número da conta.
  * As mesmas retenções entram na DRE como dedução da receita (movimentosDeRetencao).
  */
 
@@ -16,10 +17,11 @@ export const MESES_RETENCOES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio
 
 /** Uma fatura com retenção: a data (competência), o cliente, o valor da nota e cada imposto retido */
 export interface ItemRetencao {
-  /** A conta a receber da fatura (a 1ª, quando são várias) */
+  /** A conta a receber da fatura (a 1ª, quando são várias), ou a da receita avulsa */
   contaId: string;
-  medicaoId: string;
-  /** O número da fatura */
+  /** null = receita avulsa (Nova receita), sem fatura */
+  medicaoId: string | null;
+  /** O número da fatura (ou da conta, na receita avulsa) */
   numero: string;
   /** "AAAA-MM-DD" */
   dia: string;
@@ -116,6 +118,8 @@ export function montarRelatorioRetencoes(ano: number, mes: number | null, todos:
 
 /** Valor de um imposto na fatura (0 quando não reteve) */
 export const valorDoImposto = (it: ItemRetencao, k: ChaveRetencao) => it.linhas.find((l) => l.chave === k)?.valor ?? 0;
+/** "Fatura" ou "Receita avulsa" (Nova receita, sem fatura) */
+export const origemRetencao = (it: Pick<ItemRetencao, "medicaoId">) => (it.medicaoId ? "Fatura" : "Receita avulsa");
 const dataBR = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 
 /** As três abas da planilha: por mês, por cliente e as faturas (com os totais) */
@@ -126,24 +130,24 @@ export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas
   return [
     {
       nome: "Por mês",
-      linhas: [["Mês", "Faturas", "Valor das notas", ...impostos, "Total retido"],
+      linhas: [["Mês", "Lançamentos", "Valor das notas", ...impostos, "Total retido"],
         ...r.porMes.map((m) => [`${MESES_RETENCOES[m.mes - 1]}/${r.ano}`, m.faturas, ...valores(m)]),
         ["Total", r.totais.faturas, ...valores(r.totais)]],
       larguras: [18, 10, 18, ...largImp, 16],
     },
     {
       nome: "Por cliente",
-      linhas: [["Cliente", "Faturas", "Valor das notas", ...impostos, "Total retido"],
+      linhas: [["Cliente", "Lançamentos", "Valor das notas", ...impostos, "Total retido"],
         ...r.porCliente.map((c) => [c.cliente, c.faturas, ...valores(c)]),
         ["Total", r.totais.faturas, ...valores(r.totais)]],
       larguras: [40, 10, 18, ...largImp, 16],
     },
     {
       nome: "Faturas",
-      linhas: [["Competência", "Fatura", "Cliente", "Valor da nota", ...impostos, "Total retido"],
-        ...r.itens.map((i) => [dataBR(i.dia), i.numero, i.cliente, i.base, ...CHAVES_RETENCAO.map((k) => valorDoImposto(i, k)), i.total]),
-        ["Total", "", "", ...valores(r.totais)]],
-      larguras: [14, 14, 40, 16, ...largImp, 16],
+      linhas: [["Competência", "Fatura", "Origem", "Cliente", "Valor da nota", ...impostos, "Total retido"],
+        ...r.itens.map((i) => [dataBR(i.dia), i.numero, origemRetencao(i), i.cliente, i.base, ...CHAVES_RETENCAO.map((k) => valorDoImposto(i, k)), i.total]),
+        ["Total", "", "", "", ...valores(r.totais)]],
+      larguras: [14, 14, 16, 40, 16, ...largImp, 16],
     },
   ];
 }

@@ -2,30 +2,18 @@
 
 import { useState, useEffect, useRef } from "react";
 import { reduzirImagem } from "@/lib/imagem-cliente";
-import { corDado, paletaSelecao } from "@/lib/ui/tokens";
 import { useRouter } from "next/navigation";
-import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { cn } from "@/lib/utils";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
-import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { FormField, FormSection } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/modal";
-import { AlertCircle, AlertTriangle, Check, Plus, Search, Trash2, Truck, Upload } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, Search, Trash2, Truck, Upload } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
-import { CadastroRapidoModal, SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
-import { COLABORADOR } from "@/components/cadastro-rapido/definicoes";
 
-interface Colab { id: string; nome: string; avatar?: string | null }
 interface VeiculoOpt { id: string; placa: string; modelo: string; equipe: { id: string; nome: string } | null; inativo: boolean }
-
-const CORES = paletaSelecao;
-
-// Cor que um registro novo recebe (dado salvo no cadastro; o usuário troca no seletor)
-const COR_PADRAO = corDado.azul;
 
 /** A pesquisa de veículos aparece quando a lista passa disto (frota pequena não precisa) */
 export const BUSCA_VEICULOS_A_PARTIR = 6;
@@ -38,53 +26,37 @@ export function filtrarVeiculos<T extends { placa: string; modelo: string }>(vei
   return veiculos.filter((v) => semAcento(v.modelo ?? "").includes(q) || (!!qPlaca && semAcento(v.placa).replace(/[^a-z0-9]/g, "").includes(qPlaca)));
 }
 
-/** `voltarPara`: a tela de onde a pessoa veio (a página já conferiu que é um caminho deste sistema) */
-export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1" }: { initialData?: any; voltarPara?: string }) {
+/**
+ * Ficha da equipe (/equipes/[id]/editar). EQ-07 (decisão do Edione, 17/12): nome, cor, líder e membros são do montador
+ * (gaveta Equipes de Colaboradores), e "Nova equipe" também; a ficha fica com foto, veículos e observações, e o
+ * Inativar do cabeçalho. `voltarPara`: a tela de onde a pessoa veio (a página já conferiu que é um caminho deste sistema)
+ */
+export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1" }: { initialData: any; voltarPara?: string }) {
   const router = useRouter();
-  const isEditing = !!initialData;
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
 
-  const [nome, setNome] = useState(initialData?.nome ?? "");
-  const [cor, setCor] = useState(initialData?.cor ?? COR_PADRAO);
+  const cor: string = initialData.cor;
   // Foto da equipe: o endereço da que já existe, a imagem nova (data URL) ou nenhuma
-  const fotoAntes: string | null = initialData?.fotoUrl ?? null;
+  const fotoAntes: string | null = initialData.fotoUrl ?? null;
   const [foto, setFoto] = useState<string | null>(fotoAntes);
   const [erroFoto, setErroFoto] = useState("");
   const fotoRef = useRef<HTMLInputElement>(null);
-  const [liderId, setLiderId] = useState(initialData?.liderId ?? "");
-  const [membroIds, setMembroIds] = useState<string[]>(initialData?.membros?.map((m: any) => m.id) ?? []);
   // Todos os veículos da equipe (antes só 1 — salvar desvinculava os demais sem avisar)
-  const vinculadosAntes: string[] = initialData?.veiculos?.map((v: any) => v.id) ?? [];
+  const vinculadosAntes: string[] = initialData.veiculos?.map((v: any) => v.id) ?? [];
   const [veiculoIds, setVeiculoIds] = useState<string[]>(vinculadosAntes);
   const [buscaVeiculo, setBuscaVeiculo] = useState("");
   const [confirmar, setConfirmar] = useState<string[] | null>(null);
-  const [status, setStatus] = useState(initialData?.status ?? "ATIVA");
-  // Status → Inativa (editando): mostra o impacto e pede motivo, como o botão Inativar
-  const [motivoInativacao, setMotivoInativacao] = useState("");
-  const inativandoPeloStatus = !!initialData?.id && status === "INATIVA" && initialData?.status !== "INATIVA";
-  const [observacoes, setObservacoes] = useState(initialData?.observacoes ?? "");
+  const [observacoes, setObservacoes] = useState(initialData.observacoes ?? "");
 
-  const [colaboradores, setColaboradores] = useState<Colab[]>([]);
   const [veiculos, setVeiculos] = useState<VeiculoOpt[]>([]);
   // CAMPO-PONTE (Loja de Módulos): a equipe é do núcleo, o veículo é da Frota. Com a Frota
   // desligada o campo SOME — em vez de ficar órfão, vazio, pedindo um cadastro que não existe
   // mais nesta empresa. O que já estava vinculado fica no banco e volta ao religar.
   const { tem } = useModulos();
   const temFrota = tem("veiculos");
-  // Cadastrar colaborador sem sair da equipe (Equipes › gerenciar, a mesma permissão da rota)
-  const podeCadastrarColaborador = usePodeCriar(COLABORADOR.permissao);
-  const [novoMembro, setNovoMembro] = useState(false);
-  /** Cria o colaborador e o põe na lista (o chamador decide se vira líder ou membro) */
-  async function criarColaborador(v: Record<string, string>) {
-    const c = await COLABORADOR.criar(v);
-    setColaboradores((l) => [...l, { id: c.id, nome: c.nome }].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
-    toast("Colaborador cadastrado.");
-    return { value: c.id, label: c.nome };
-  }
 
   useEffect(() => {
-    fetch("/api/tecnicos").then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
     // Só veículos ativos; os já vinculados continuam aparecendo mesmo se tiverem sido inativados
     fetch("/api/veiculos").then((r) => r.json()).then((d) => setVeiculos(Array.isArray(d)
       ? d.filter((v: any) => v.status !== "INATIVO" || vinculadosAntes.includes(v.id))
@@ -94,15 +66,11 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
 
   const veiculosVisiveis = filtrarVeiculos(veiculos, buscaVeiculo);
 
-  function toggleMembro(id: string) {
-    setMembroIds((p) => (p.includes(id) ? p.filter((m) => m !== id) : [...p, id]));
-  }
-
   function toggleVeiculo(id: string) {
     setVeiculoIds((p) => (p.includes(id) ? p.filter((v) => v !== id) : [...p, id]));
   }
   const saindo = veiculos.filter((v) => vinculadosAntes.includes(v.id) && !veiculoIds.includes(v.id));
-  const vindoDeOutra = veiculos.filter((v) => veiculoIds.includes(v.id) && v.equipe && v.equipe.id !== initialData?.id);
+  const vindoDeOutra = veiculos.filter((v) => veiculoIds.includes(v.id) && v.equipe && v.equipe.id !== initialData.id);
 
   async function escolherFoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -119,21 +87,20 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
 
   async function salvar(confirmarDesvinculo = false) {
     setErro("");
-    if (!nome.trim()) { setErro("Nome da equipe é obrigatório."); return; }
     // Desvincular veículo nunca acontece sem a pessoa confirmar
     if (saindo.length && !confirmarDesvinculo) { setConfirmar(saindo.map((v) => v.placa)); return; }
     setSalvando(true);
     try {
-      const url = isEditing ? `/api/equipes/${initialData.id}` : "/api/equipes";
-      const res = await fetch(url, {
-        method: isEditing ? "PUT" : "POST",
+      // Só o que é da ficha: nome, cor, líder, membros e situação não vão (o servidor mantém como estão)
+      const res = await fetch(`/api/equipes/${initialData.id}`, {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, cor, ...fotoParaEnviar, liderId: liderId || null, membroIds, veiculoIds, confirmarDesvinculo, status, observacoes, ...(inativandoPeloStatus && { motivoInativacao }) }),
+        body: JSON.stringify({ ...fotoParaEnviar, veiculoIds, confirmarDesvinculo, observacoes }),
       });
       const e = await res.json().catch(() => ({}));
       if (res.status === 409 && e.requerConfirmacao) { setConfirmar(e.desvincular ?? []); return; }
       if (!res.ok) { setErro(e.erro ?? "Não foi possível salvar a equipe."); return; }
-      toast(isEditing ? "Equipe salva." : "Equipe cadastrada.");
+      toast("Equipe salva.");
       router.push(voltarPara);
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -148,19 +115,7 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
       )}
 
       <div className="bg-white rounded-card shadow-card border border-surface-border p-5 sm:p-6 lg:p-8 space-y-8">
-        <FormSection title="Identificação">
-          <FormGrid>
-            <FormField label="Nome da equipe" required>
-              <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex: Equipe Norte" />
-            </FormField>
-            <FormField label="Status">
-              <Select value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="ATIVA">Ativa</option>
-                <option value="INATIVA">Inativa</option>
-              </Select>
-            </FormField>
-          </FormGrid>
-          {initialData?.id && <AvisoInativacaoStatus url={`/api/equipes/${initialData.id}`} mostrar={inativandoPeloStatus} motivo={motivoInativacao} onMotivo={setMotivoInativacao} />}
+        <FormSection title="Foto">
           <FormField label="Foto da equipe" dica="Aparece na lista de OS no lugar da cor. Opcional.">
             <div className="flex items-center gap-4" data-foto-equipe>
               {foto
@@ -183,35 +138,10 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
               </div>
             </div>
           </FormField>
-          <FormField label="Cor de identificação" dica="Usada para destacar a equipe no calendário.">
-            <div className="flex items-center gap-2 flex-wrap">
-              {CORES.map((c) => (
-                <button key={c} type="button" onClick={() => setCor(c)}
-                  className={cn("w-8 h-8 rounded-full border-2 transition-transform", cor === c ? "border-ink scale-110" : "border-white shadow-sm")}
-                  style={{ backgroundColor: c }} aria-label={c} />
-              ))}
-              <input type="color" value={cor} onChange={(e) => setCor(e.target.value)} className="w-8 h-8 rounded cursor-pointer border border-surface-border" />
-            </div>
-          </FormField>
         </FormSection>
 
-        <FormSection title="Composição">
-          <FormGrid>
-            <FormField label="Líder da equipe">
-              <div data-lider-equipe={liderId}>
-                <SelectCadastroRapido
-                  value={liderId} onChange={setLiderId} placeholder="Sem líder"
-                  // Sem colaborador nenhum, o seletor mostra o estado vazio com "Cadastrar agora"
-                  opcoes={colaboradores.length ? [{ value: "", label: "Sem líder" }, ...colaboradores.map((c) => ({ value: c.id, label: c.nome }))] : []}
-                  entidade={COLABORADOR.entidade} campos={COLABORADOR.campos} campoBusca="nome"
-                  permissao={COLABORADOR.permissao} linkCadastroCompleto={COLABORADOR.link} criar={criarColaborador}
-                  edicao={liderId ? COLABORADOR.edicao((c) => setColaboradores((l) => l.map((x) => (x.id === c.id ? { ...x, nome: c.nome } : x)))) : undefined}
-                />
-              </div>
-            </FormField>
-          </FormGrid>
-
-          {temFrota && (
+        {temFrota && (
+        <FormSection title="Veículos">
           <FormField label="Veículos da equipe" dica="Marque todos os veículos que ficam com esta equipe.">
             {veiculos.length === 0 ? (
               <p className="text-sm text-ink-subtle">Nenhum veículo cadastrado.</p>
@@ -231,7 +161,7 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-veiculos-equipe>
                 {veiculosVisiveis.map((v) => {
                   const sel = veiculoIds.includes(v.id);
-                  const outra = v.equipe && v.equipe.id !== initialData?.id ? v.equipe.nome : null;
+                  const outra = v.equipe && v.equipe.id !== initialData.id ? v.equipe.nome : null;
                   return (
                     <label key={v.id} className={cn("flex items-center gap-3 px-3 py-2 rounded-lg border cursor-pointer transition-colors",
                       sel ? "border-primary-300 bg-primary-50" : "border-surface-border hover:bg-surface-alt")}>
@@ -253,36 +183,8 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
               </div>
             )}
           </FormField>
-          )}
-
-          <FormField label="Membros" dica="Marque os colaboradores que compõem a equipe.">
-            {podeCadastrarColaborador && (
-              <div className="mb-2">
-                <Button type="button" variant="secondary" size="sm" onClick={() => setNovoMembro(true)} data-novo-membro><Plus className="w-4 h-4" aria-hidden /> Novo colaborador</Button>
-              </div>
-            )}
-            {colaboradores.length === 0 ? (
-              <p className="text-sm text-ink-subtle">Nenhum colaborador cadastrado.</p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-membros-equipe>
-                {colaboradores.map((c) => {
-                  const sel = membroIds.includes(c.id);
-                  return (
-                    <label key={c.id} className={cn(
-                      "flex items-center gap-3 px-3 py-2 rounded-lg border cursor-pointer transition-colors",
-                      sel ? "border-primary-300 bg-primary-50" : "border-surface-border hover:bg-surface-alt",
-                    )}>
-                      <input type="checkbox" checked={sel} onChange={() => toggleMembro(c.id)} aria-label={`Membro ${c.nome}`}
-                        className="w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500" />
-                      <AvatarTecnico nome={c.nome} fotoUrl={c.avatar} size={28} />
-                      <span className="text-sm text-ink truncate">{c.nome}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-          </FormField>
         </FormSection>
+        )}
 
         <FormSection title="Observações">
           <FormField label="Observações"><Textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} /></FormField>
@@ -291,16 +193,8 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
 
       <div className="flex items-center justify-end gap-3 pt-1">
         <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
-        <Button type="button" loading={salvando} onClick={() => salvar()} data-salvar-equipe><Check className="w-4 h-4" aria-hidden /> {isEditing ? "Salvar alterações" : "Cadastrar equipe"}</Button>
+        <Button type="button" loading={salvando} onClick={() => salvar()} data-salvar-equipe><Check className="w-4 h-4" aria-hidden /> Salvar alterações</Button>
       </div>
-
-      {podeCadastrarColaborador && (
-        <CadastroRapidoModal
-          aberto={novoMembro} onFechar={() => setNovoMembro(false)} titulo="Novo colaborador" contexto="entra como membro desta equipe"
-          campos={COLABORADOR.campos} criar={criarColaborador} linkCadastroCompleto={COLABORADOR.link} rotuloSalvar="Cadastrar e marcar"
-          onCriado={(o) => { setNovoMembro(false); setMembroIds((p) => (p.includes(o.value) ? p : [...p, o.value])); }}
-        />
-      )}
 
       <Modal aberto={!!confirmar} onFechar={() => setConfirmar(null)} titulo="Desvincular veículo?" tamanho="sm">
         <div className="space-y-4" data-confirmar-desvinculo>

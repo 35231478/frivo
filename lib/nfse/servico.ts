@@ -132,6 +132,24 @@ export function servicoPlugNotas(
   };
 }
 
+/**
+ * Os códigos do serviço no formato do Padrão Nacional da NFS-e (emitente com `nfseNacional` no PlugNotas). Lá:
+ *  - `codigo` é o código de tributação nacional (cTribNac), 6 dígitos: item e subitem da LC 116 + o desdobramento
+ *    (14.01 → "140101"). O desdobramento padrão é o "01"; quando o serviço tem outro, o "código municipal" do cadastro
+ *    com 6 dígitos vale como o código nacional inteiro;
+ *  - `codigoTributacao` é o código de tributação municipal (cTribMun), 3 dígitos, opcional: vai só quando o "código
+ *    municipal" do cadastro tem 3 dígitos.
+ * Visto em homologação (17/12): com "14.01" nos dois campos o PlugNotas recusa ("codigo 6 dígitos", "codigoTributacao 3
+ * dígitos"); com "140101" e sem codigoTributacao a nota é autorizada.
+ */
+export function codigosPadraoNacional(codigoLc116: string, codigoMunicipal: string | null | undefined): { codigo: string; codigoTributacao?: string } {
+  const lc = (normalizarLc116(codigoLc116).codigo ?? codigoLc116).replace(/\D/g, "");
+  const municipal = (codigoMunicipal ?? "").replace(/\D/g, "");
+  if (municipal.length === 6) return { codigo: municipal };
+  const codigo = lc.length === 4 ? `${lc}01` : lc;
+  return municipal.length === 3 ? { codigo, codigoTributacao: municipal } : { codigo };
+}
+
 /** Rótulo do código LC 116 para mostrar ("14.01 — Lubrificação, limpeza…") */
 export function rotuloLc116(codigo: string | null | undefined): string {
   const n = normalizarLc116(codigo).codigo;

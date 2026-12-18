@@ -482,7 +482,7 @@ describe("o que a tela manda", () => {
     expect(perfilSchema.safeParse({ nome: "x".repeat(41), tipo: "GESTAO" }).success).toBe(false);
     expect(perfilSchema.safeParse({ nome: "x".repeat(40), tipo: "GESTAO" }).success).toBe(true);
     const tipo = perfilSchema.safeParse({ nome: "Ok", tipo: "CHEFE" });
-    expect(tipo.success ? "" : tipo.error.issues[0].message).toBe("Escolha o tipo do perfil.");
+    expect(tipo.success ? "" : tipo.error.issues[0].message).toBe("Escolha o tipo do grupo.");
     expect(perfilSchema.safeParse({ nome: "Ok", tipo: "TECNICO", empresaId: "outra" }).success).toBe(false);
   });
 
