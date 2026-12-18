@@ -1,8 +1,10 @@
 {
-  "proximo": 4,
+  "proximo": 6,
   "codigos": {
     "pdfs|/clientes|/api/importacao/clientes/exportar: o arquivo tem :n linha(s) e a tela mostra :n": "ROBO-01",
     "pdfs|/colaboradores|/api/importacao/colaboradores/exportar: o arquivo tem :n linha(s) e a tela mostra :n": "ROBO-02",
-    "emails|documento do PMOC por e-mail: \"PMOC PMOC 2026/2027 — Clínica Vitta — Polar Climatização\"|palavra repetida no assunto: \"PMOC PMOC\"": "ROBO-03"
+    "emails|documento do PMOC por e-mail: \"PMOC PMOC 2026/2027 — Clínica Vitta — Polar Climatização\"|palavra repetida no assunto: \"PMOC PMOC\"": "ROBO-03",
+    "extremos|29/02/2027 (não existe)|a API aceita calada e grava \":data\" (a tela usa o seletor de data, que não deixa digitar)": "ROBO-04",
+    "extremos|nome com 5.000 letras|aceito sem limite (devia recusar com mensagem)": "ROBO-05"
   }
 }

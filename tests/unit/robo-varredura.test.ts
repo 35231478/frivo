@@ -21,6 +21,7 @@ import { ESTADO_VAZIO, BOTAO_CRIAR } from "../robo/empresa-nova.mjs";
 import { ACENTO_QUEBRADO, VALOR_VAZADO, palavrasForaDaPagina, lerXlsx, lerCsvBruto, conferirArquivo, totalDaFaixa } from "../robo/pdfs.mjs";
 import { gerarXlsx } from "@/lib/folha/planilha";
 import { problemasDoEmail, textoDoHtml, linksDoHtml } from "../robo/emails.mjs";
+import { csvDeClientes, NOME_EXTREMO } from "../robo/extremos.mjs";
 import { CENARIOS, contadores, criadosDeNovo, falhasDe, diasDesde } from "../robo/rotinas.mjs";
 import fs from "node:fs";
 import os from "node:os";
@@ -346,5 +347,24 @@ describe("robô: e-mails", () => {
     const html = '<style>p{}</style><p>Valor&nbsp;R$ 10 &amp; mais</p><a href="http://localhost:3396/x?a=1&amp;b=2">Ver</a>';
     expect(textoDoHtml(html)).toBe("Valor R$ 10 & mais Ver");
     expect(linksDoHtml(html)).toEqual(["http://localhost:3396/x?a=1&b=2"]);
+  });
+});
+
+describe("robô: dados extremos", () => {
+  it("o nome extremo tem 200 letras no máximo, com acento, cedilha e emoji", () => {
+    expect(NOME_EXTREMO.length).toBeLessThanOrEqual(200);
+    expect(NOME_EXTREMO.length).toBeGreaterThan(150);
+    expect(NOME_EXTREMO).toMatch(/ção/);
+    expect(NOME_EXTREMO).toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  it("o CSV de 1.000 clientes tem cabeçalho, BOM e documentos válidos e únicos", () => {
+    const linhas = csvDeClientes(1000).replace(/^\uFEFF/, "").trim().split("\n");
+    expect(csvDeClientes(1).startsWith("\uFEFF")).toBe(true);
+    expect(linhas[0]).toBe("nome;cnpj_cpf;cidade;estado");
+    expect(linhas).toHaveLength(1001);
+    const docs = linhas.slice(1).map((l) => l.split(";")[1]);
+    expect(new Set(docs).size).toBe(1000);
+    expect(linhas[1]).toMatch(/^Robô Lote 0000;/);
   });
 });

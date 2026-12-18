@@ -101,6 +101,11 @@ jobs:
         if: success() || failure()
         timeout-minutes: 10
         run: node tests/robo/emails.mjs --modo "$MODO"
+      # Dados extremos (docs/varredura/robo/extremos.md): texto, valores, 29/02 e a lista com 1.000 linhas na empresa B
+      - name: Robô dos dados extremos
+        if: success() || failure()
+        timeout-minutes: 10
+        run: node tests/robo/extremos.mjs --modo "$MODO"
       # Rotinas (cron) com o relógio simulado (docs/varredura/robo/rotinas.md): por último, porque mudam a base
       - name: Robô das rotinas (relógio simulado)
         if: success() || failure()

@@ -152,6 +152,22 @@ Os e-mails capturados ficam no artefato, em `emails/capturados.json`.
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:emails
 ```
 
+## Dados extremos (suíte própria)
+
+`tests/robo/extremos.mjs` gera `docs/varredura/robo/extremos.md` e `.json`. Cada entrada tem de ser aceita e voltar igual (na API e na tela) ou ser recusada com mensagem no campo; erro 500 nunca:
+
+- nome de 200 letras com acentos, cedilha e emoji: volta igual, aparece inteiro na ficha em 1440 e 390 sem rolagem lateral, e a busca com acento acha; nome de 5.000 letras tem de ser recusado;
+- valor zero, centavos (0,01 × 3) e 99.999.999,99 no mesmo orçamento: total exato (R$ 100.000.000,02) na API e na ficha; valor negativo recusado;
+- vencimento em 29/02/2028 volta igual; 29/02/2027 (não existe) tem de ser recusado;
+- o cliente só com o obrigatório abre a ficha sem `undefined`, `null` nem `Invalid Date`;
+- lista com 1.000 linhas, na empresa B (a demonstração não incha): o robô importa 1.000 clientes pela importação de verdade e confere o total, a última página, a busca, a exportação e o tempo de cada tela (até 3 s). Em `--modo rapido` essa parte fica de fora.
+
+O que o robô cria na empresa de demonstração é excluído no fim.
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:extremos
+```
+
 ## Achados aceitos
 
 Um achado conhecido e aceito vai para `excecoes.mjs`, com motivo e quem aceitou. Ele sai da lista principal e aparece na seção "Aceitos" do relatório.
