@@ -4,6 +4,7 @@ import { LinhaLaudo } from "@/components/pmoc/laudos-qualidade-ar";
 import { dataBR } from "@/lib/pmoc";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { LABEL_SITUACAO_PORTAL, type LocalComLaudos, type PlanoPortal, type SituacaoPlanoPortal } from "@/lib/pmoc-portal-server";
+import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
 const TOM: Record<SituacaoPlanoPortal, TomStatus> = { VIGENTE: "ok", A_INICIAR: "previsto", ENCERRADO: "atrasado" };
 const botao = "btn-secondary touch-target";
@@ -74,7 +75,7 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
                 {p.feitas.map((o) => (
                   <li key={o.id} className="text-sm text-ink flex flex-wrap items-center gap-x-2" data-os-feita={o.numero}>
                     <span>{o.numero}{o.data && <> · {dataBR(o.data)}</>}</span>
-                    {o.relatorio && <a href={`/relatorio/os/${o.relatorio}`} target="_blank" rel="noopener noreferrer" className="text-acento font-medium hover:underline inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" aria-hidden /> Relatório</a>}
+                    {o.relatorio && <a href={linkDoRelatorioNoPortal(o.relatorio)} target="_blank" rel="noopener noreferrer" className="text-acento font-medium hover:underline inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" aria-hidden /> Relatório</a>}
                   </li>
                 ))}
               </ul>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
+import { abrirFichaCriada, usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -124,7 +124,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
   const router = useRouter();
   const painel = usePainelSobreLista();
   const isEditing = !!initialData;
-  // Salvar (e a seta de voltar) leva de volta à origem; sem origem, a ficha na edição e a lista no cadastro.
+  // Salvar (e a seta de voltar) leva de volta à origem; sem origem, a ficha na edição. No cadastro, sem origem, a seta
+  // volta para a lista e salvar abre a ficha do equipamento criado.
   // Endereço de fora do sistema (//site, https:, barra invertida) não é aceito (rotaInternaSegura)
   const destino = rotaInternaSegura(voltar) ?? (isEditing ? `/equipamentos/${initialData.id}` : "/equipamentos");
 
@@ -313,6 +314,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
     }
 
     setSalvando(true);
+    let saindo = false; // a página vai carregar de novo: o botão fica em "salvando" (um 2º clique duplicaria)
     try {
       const tipoCustomId = form.tipo.startsWith(PREFIXO_CUSTOM) ? form.tipo.slice(PREFIXO_CUSTOM.length) : null;
       const payload = {
@@ -357,11 +359,19 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
       const salvo = await res.json().catch(() => ({}));
       toast(isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.");
       if (salvo?.pmoc) toast(salvo.pmoc, "info");
+      // Cadastro novo: abre a ficha do equipamento criado (ou volta à origem do ?de=: o PMOC, a ficha da evaporadora),
+      // carregando a página de novo. Pelo router (push e logo depois refresh), a ida para a ficha (rota interceptada
+      // pela camada da lista) era cancelada, como no cliente e no orçamento (abrirFichaCriada)
+      if (!isEditing) {
+        saindo = true;
+        abrirFichaCriada(rotaInternaSegura(voltar) ?? (salvo?.id ? `/equipamentos/${salvo.id}` : "/equipamentos"));
+        return;
+      }
       // Dentro do painel sobre a lista, volta à ficha no painel. Aberta por um link direto, a edição recarrega a ficha:
       // a navegação suave de /editar para a ficha ficaria presa na rota interceptada (o mesmo do cliente)
       if (isEditing && !painel) window.location.assign(destino);
       else { router.push(destino); router.refresh(); }
-    } catch { setErroGlobal("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
+    } catch { setErroGlobal("Sem conexão. Tente de novo."); } finally { if (!saindo) setSalvando(false); }
   }
 
   const tipoLabel = form.tipo ? (opcoesTipo.find((o) => o.value === form.tipo)?.label ?? LABELS_TIPO_EQUIPAMENTO[form.tipo] ?? null) : null;

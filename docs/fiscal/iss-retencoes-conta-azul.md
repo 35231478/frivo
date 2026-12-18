@@ -52,7 +52,7 @@ Legenda: **Tem** = o Frivo já faz; **Parcial**; **Falta**; **Sem par** = o Cont
 | ISS retido só para um cliente | Pela cidade (todos os clientes da cidade) ou pelo serviço. Não há retido por cliente. | Criar um serviço só para esse cliente. | **Parcial** (o mesmo contorno do Conta Azul) |
 | Município de incidência na NFS-e | Vai explícito (`codigoCidadeIncidencia`): padrão o município do prestador (LC 116, art. 3º); exceção marcada na cidade ou no serviço, o local da prestação. O local vai na discriminação como informação. | Padrão Nacional: sem retenção, município do prestador; com retenção, município da prestação (automático). | **Feito (17/12, item 2)** |
 | Código de tributação municipal e tributação por cidade | Ficam no serviço, iguais em todas as cidades (decisão de 01/12, `docs/anotacoes-01-12-fiscal-municipio.md`). | "Código de serviço municipal" no serviço; a Central não trata o caso por cidade. | **Sem par** |
-| ISS no orçamento | Alíquota da empresa congelada no orçamento (`lib/orcamentos/calculo.ts`), sem a regra da cidade. | A venda recalcula pelo local de prestação. | **Falta** |
+| ISS no orçamento | A alíquota da cidade onde o ISS é devido, pela mesma regra da nota (`lib/orcamentos/iss-orcamento.ts`): padrão o município do prestador; exceção marcada na cidade, o local (unidade do "Para:" ou cidade do cliente). Sem alíquota na regra, a da empresa. Congelada no orçamento; a edição oferece atualizar. | A venda recalcula pelo local de prestação. | **Feito (17/12, item 4)** |
 
 ### 2. Retenções federais (IR, PIS, COFINS, CSLL, INSS)
 
@@ -74,7 +74,7 @@ Legenda: **Tem** = o Frivo já faz; **Parcial**; **Falta**; **Sem par** = o Cont
 | Nova receita avulsa | Chave "Reter impostos na fonte?" com a mesma grade do faturamento (`GradeRetencoes`); a conta sai pelo líquido e guarda alíquotas, valor da nota e total retido (`ContaReceber.ret*Aliquota`, `valorBruto`, `valorRetencoes`). | A venda avulsa calcula. | **Feito** (17/12) |
 | NFS-e | Só o ISS retido (`lib/nfse/servico.ts`: `iss.retido` e `responsavelRetencao`). | Os federais retidos vão na nota; no Padrão Nacional, PIS, COFINS e CSLL aparecem juntos como CSRF no PDF e separados no XML. | **Falta** |
 | Mudar o contrato depois | A fatura nova usa a regra do momento; fatura já gerada não muda. | Igual; tem "Editar todas as próximas vendas do contrato". | **Tem** |
-| Relatório de retenções | Não há. | A Central não tem artigo dedicado. | **Feito**: Relatórios > Análise financeira > Retenções na fonte, por mês, imposto e cliente, com Excel (`lib/financeiro/relatorio-retencoes.ts`). |
+| Relatório de retenções | Não há. | A Central não tem artigo dedicado. | **Feito**: Relatórios > Análise financeira > Retenções na fonte, por mês, imposto e cliente, com Excel (`lib/financeiro/relatorio-retencoes.ts`). Inclui a receita avulsa com retenção (Nova receita), marcada como "Receita avulsa". |
 | DRE | Receita pelo valor recebido (líquido); retenções não aparecem como dedução (`lib/financeiro/dre-server.ts`). | Há artigo sobre configurar ISS e INSS retidos como dedução da receita na DRE (só o título foi visto). | **Feito**: na visão por competência a receita bruta vai pelo valor da nota e as retenções entram em Deduções, uma linha por imposto; o resultado não muda. A visão de caixa continua pelo recebido. |
 
 ### 4. Retenção quando a empresa é tomadora (contas a pagar)
@@ -93,7 +93,7 @@ Legenda: **Tem** = o Frivo já faz; **Parcial**; **Falta**; **Sem par** = o Cont
    - O serviço e a cidade continuam dizendo o que é retível.
 3. **Município de incidência na NFS-e.** Feito em 17/12 com a correção do Edione: na Termofrio todo ISS é 5% e devido a Senador Canedo (município do prestador), mesmo com o serviço feito na cidade do cliente. A nota informa o município de incidência pela regra de Dados fiscais (padrão: prestador; exceção marcada na cidade ou no serviço: local da prestação), e o local vai como informação.
 4. **Relatório de retenções** por mês, imposto e cliente, a partir das faturas. A DRE ganha a linha de deduções. **Feito.**
-5. **ISS do orçamento pela regra da cidade** do local escolhido.
+5. **ISS do orçamento pela regra da cidade** do local escolhido. **Feito**: a mesma regra de incidência da nota. Na Termofrio, uma OS em Goiânia sai com 5% de Senador Canedo.
 6. **Alíquotas padrão sugeridas** no serviço (PIS 0,65%, COFINS 3%, CSLL 1%, IR 1,5%).
 7. **Retenção na conta a pagar** (empresa tomadora): pede conversa antes. A Central do Conta Azul não ajuda a definir.
 

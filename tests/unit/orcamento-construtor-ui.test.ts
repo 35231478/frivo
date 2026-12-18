@@ -210,13 +210,64 @@ describe("descontos por grupo, ISS e totais", () => {
       inicial: { id: "o1", nome: "X", clienteId: "c1", descontoServicos: 0, tipoDescontoServicos: "VALOR", descontoProdutos: 0, tipoDescontoProdutos: "VALOR", issAliquota: 2, servicos: [{ id: "i1", descricao: "Serviço", quantidade: 1, valorUnitario: 100, valorTotal: 100 }], produtos: [], ordensServicoIds: [] },
     });
     respostas["PUT /api/orcamentos/o1"] = { status: 200, corpo: { id: "o1" } };
-    expect($("[data-iss-diferente]")?.textContent).toContain("usa ISS de 2%; a empresa hoje usa 3%");
+    expect($("[data-iss-diferente]")?.textContent).toContain("usa ISS de 2%; pela regra de hoje, 3%");
     expect(valor("iss")).toBe("+ R$ 2,00");
     await clicar(botao("Usar 3%"));
     expect(valor("iss")).toBe("+ R$ 3,00");
     await act(async () => { $("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
     await esperar();
     expect(chamadas.find((c) => c.metodo === "PUT")?.corpo.atualizarIss).toBe(true);
+  });
+
+  // 17/12, item 4: a alíquota pela regra da cidade onde o ISS é devido (a mesma conta que o servidor refaz ao salvar)
+  const cidade = (cidade: string, aliquotaISS: number | null, issDevidoNoLocal = false) => ({
+    uf: "GO", cidade, aliquotaISS, issDevidoNoLocal, issRetido: false, retIr: false, retPis: false, retCofins: false, retCsll: false, retInss: false,
+  });
+  const REGRA_TERMOFRIO = {
+    aliquotaEmpresa: 2, prestador: { cidade: "Senador Canedo", uf: "GO", chave: "GO|senador canedo" },
+    cidades: [cidade("Senador Canedo", 5), cidade("Goiânia", 2.5), cidade("Anápolis", 3, true)],
+  };
+  const DESTINOS_GO = {
+    unidades: [
+      { id: "unGyn", nome: "Matriz Goiânia", principal: true, cidade: "Goiânia", estado: "GO" },
+      { id: "unAna", nome: "Filial Anápolis", principal: false, cidade: "Anápolis", estado: "GO" },
+    ],
+    contatos: [], cliente: { cidade: "Goiânia", estado: "GO" },
+  };
+
+  it("novo: local em Goiânia sai com 5% de Senador Canedo (município do prestador); Anápolis (exceção) usa 3%", async () => {
+    respostas["GET /api/orcamentos/destinatario"] = { status: 200, corpo: DESTINOS_GO };
+    await montar({ issAliquota: 2, regraIss: REGRA_TERMOFRIO });
+    // Sem unidade: o local é a cidade do cliente (Goiânia)
+    expect($("[data-linha-iss]")?.textContent).toContain("ISS (5%)");
+    expect($("[data-iss-incidencia]")?.textContent).toBe("ISS devido em Senador Canedo/GO (município do prestador)");
+    await escolherOpcao($("[data-unidade-orcamento]"), "unGyn");
+    expect($("[data-linha-iss]")?.textContent).toContain("ISS (5%)");
+    await escolherOpcao($("[data-unidade-orcamento]"), "unAna");
+    expect($("[data-linha-iss]")?.textContent).toContain("ISS (3%)");
+    expect($("[data-iss-incidencia]")?.textContent).toBe("ISS devido em Anápolis/GO (local da prestação: exceção marcada na cidade)");
+    expect($("[data-iss-diferente]")).toBeNull(); // no orçamento novo não há o que atualizar
+  });
+
+  it("edição: compara com a regra do local de hoje; 'Usar' segue a regra e manda atualizarIss", async () => {
+    respostas["GET /api/orcamentos/destinatario"] = { status: 200, corpo: DESTINOS_GO };
+    respostas["PUT /api/orcamentos/o1"] = { status: 200, corpo: { id: "o1" } };
+    await montar({
+      mode: "editar", issAliquota: 2, regraIss: REGRA_TERMOFRIO,
+      inicial: { id: "o1", nome: "X", clienteId: "c1", unidadeId: "unGyn", descontoServicos: 0, tipoDescontoServicos: "VALOR", descontoProdutos: 0, tipoDescontoProdutos: "VALOR", issAliquota: 2, servicos: [{ id: "i1", descricao: "Serviço", quantidade: 1, valorUnitario: 100, valorTotal: 100 }], produtos: [], ordensServicoIds: [] },
+    });
+    // Congelado em 2% (a alíquota antiga da empresa); a regra de hoje para Goiânia dá 5% de Senador Canedo
+    expect($("[data-iss-diferente]")?.textContent).toContain("usa ISS de 2%; pela regra de hoje, 5%");
+    expect($("[data-iss-incidencia]")).toBeNull(); // a frase é da regra de hoje, não dos 2% congelados
+    await clicar(botao("Usar 5%"));
+    expect(valor("iss")).toBe("+ R$ 5,00");
+    expect($("[data-iss-incidencia]")?.textContent).toBe("ISS devido em Senador Canedo/GO (município do prestador)");
+    // Depois de "Usar", trocar o local acompanha a regra
+    await escolherOpcao($("[data-unidade-orcamento]"), "unAna");
+    expect(valor("iss")).toBe("+ R$ 3,00");
+    await act(async () => { $("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await esperar();
+    expect(chamadas.find((c) => c.metodo === "PUT")?.corpo).toMatchObject({ atualizarIss: true, unidadeId: "unAna" });
   });
 });
 

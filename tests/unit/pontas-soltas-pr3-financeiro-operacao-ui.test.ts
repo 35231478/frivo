@@ -2,7 +2,8 @@
 /**
  * Pontas soltas do escritório, PR 3: as telas num DOM de verdade (happy-dom, API simulada, dados fictícios).
  *  - O11: salvar o equipamento volta para a origem (?de= da página: o PMOC, a ficha, a lista); sem origem, a
- *    edição volta para a ficha e o cadastro para a lista; endereço de fora do sistema não é aceito;
+ *    edição volta para a ficha e o cadastro abre a ficha do criado (novo-abre-ficha-ui); a seta do cadastro volta
+ *    para a lista; endereço de fora do sistema não é aceito;
  *  - F19: a confirmação do cancelamento da medição diz o que acontece com as contas (contrato/orçamento x demais).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

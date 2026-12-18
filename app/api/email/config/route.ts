@@ -11,7 +11,8 @@ const schema = z.object({
   ativo: bool, apiKey: z.string().optional().nullable(),
   remetente: z.string().optional().nullable(), nomeRemetente: z.string().optional().nullable(), replyTo: z.string().optional().nullable(),
   notifBoletoEmitido: bool, notifMedicaoGerada: bool, notifLembreteVencimento: bool, notifConfirmacaoPagamento: bool,
-  notifCobrancaVencida: bool, notifOsAberta: bool, notifOsConcluida: bool, notifOrcamentoEnviado: bool, notifContratoAssinatura: bool,
+  // CF-06: "OS concluída" não se grava mais aqui (o envio do relatório ao concluir é a escolha de Envio do relatório)
+  notifCobrancaVencida: bool, notifOsAberta: bool, notifOrcamentoEnviado: bool, notifContratoAssinatura: bool,
   lembreteOrcNaoRespondido: bool, lembreteOrcVencendo: bool, lembreteOrcVencido: bool, lembreteOrcAprovadoSemOs: bool, pararSeVisualizado: bool,
   diasLembreteVencimento: int, diasLembreteOrcamento: int, diasLembreteOrcamentoVencendo: int, diasAposAprovacaoSemOs: int, maxLembretesOrcamento: int,
 });

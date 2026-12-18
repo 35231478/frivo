@@ -10,6 +10,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import {
   ACAO_TRILHA_RECUSA_EMAIL, ACAO_TRILHA_RECUSA_FALHA, ROTA_PORTAL_PEDIDO, TIPO_EMAIL_RECUSADO, destinosRecusa, variaveisRecusa,
 } from "@/lib/pedido-cliente/lembretes";
+import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 
 const baseUrl = () => (process.env.NEXTAUTH_URL || process.env.APP_URL || "").replace(/\/$/, "");
 
@@ -37,7 +38,7 @@ export async function avisarRecusaPorEmail(empresaId: string, pedidoId: string, 
       tipo: TIPO_EMAIL_RECUSADO, para,
       variaveis: variaveisRecusa({
         contatoNome: contato?.nome ?? p.cliente.comprasNome, clienteNome: p.cliente.nomeFantasia ?? p.cliente.nome, numero: p.numero,
-        motivo: p.motivoRecusa ?? "", itens: [...oss.map((o) => o.numero), ...orcs.map((o) => `Orçamento ${o.codigo}`)],
+        motivo: p.motivoRecusa ?? "", itens: [...oss.map((o) => o.numero), ...orcs.map((o) => tituloDoOrcamentoParaOCliente({ codigo: o.codigo }))],
         // Loja de Módulos: com o Portal desligado o e-mail (o motivo) vai igual, só sem o botão para o portal
         link: (await temModulo(empresaId, "portal")) ? linkDoPortal(baseUrl(), ROTA_PORTAL_PEDIDO) : "",
       }),

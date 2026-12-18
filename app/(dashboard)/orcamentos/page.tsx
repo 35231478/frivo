@@ -13,6 +13,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { FaixaOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
 import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orcamentos";
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
+import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
 import { FILTRO_VENCENDO, bloqueioEnvio, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { AcoesLinhaOrcamento } from "@/components/orcamento/acoes-linha-orcamento";
@@ -73,7 +74,7 @@ export default async function OrcamentosPage({
   const verVistorias = pode(session!.user!.permissoes, "ordens", "visualizar", session!.user!.role);
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos] = await Promise.all([
     prisma.orcamento.count({ where }),
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
@@ -90,6 +91,8 @@ export default async function OrcamentosPage({
     // chip "Contratante" (só quem já é contratante de algum orçamento)
     prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }] }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
+    // CO-21: o filtro e a coluna Tipo só com alguma proposta de contrato na empresa
+    tiposDaListaOrcamentos(empresaId),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => {
     const a = aggCards[i] as { _sum?: { totalGeral?: unknown }; _count: number };
@@ -112,11 +115,11 @@ export default async function OrcamentosPage({
 
   return (
     <SelecaoMassaProvider entidade="orcamentos" idsPagina={orcamentos.map((o) => o.id)} total={total}>
-    <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca}>
+    <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
     <div className="space-y-3">
       <TopoListaOrcamentos
         total={total} podeCriar={podeCriar} ajuda={<Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" />} diasVencendo={diasVencendo}
-        tipos={Object.entries(LABELS_TIPO_ORCAMENTO).map(([value, label]) => ({ value, label }))}
+        tipos={tipos}
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
           { param: "moeda", rotulo: "Moeda", opcoes: [...MOEDAS] },
@@ -172,7 +175,7 @@ export default async function OrcamentosPage({
               { id: "codigo", titulo: "Código", largura: 120, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
               { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, classe: "truncate" },
               { id: "cliente", titulo: "Cliente", largura: 220, ordenar: "cliente", classe: "truncate" },
-              { id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" },
+              ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
               { id: "status", titulo: "Situação", largura: 196, ordenar: "status" },

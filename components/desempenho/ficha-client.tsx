@@ -72,7 +72,7 @@ function Conteudo({ ficha }: { ficha: FichaDoColaborador }) {
   if (!regra) {
     return (
       <p className="bg-white border border-surface-border rounded-xl px-4 py-8 text-sm text-ink-muted text-center" data-ficha-sem-regra>
-        O perfil {ficha.perfil.nome} não tem regra em vigor em {rotuloCompetencia(ficha.competencia)}: não há escore neste mês.
+        O grupo {ficha.perfil.nome} não tem regra em vigor em {rotuloCompetencia(ficha.competencia)}: não há escore neste mês.
       </p>
     );
   }
@@ -86,9 +86,9 @@ function Conteudo({ ficha }: { ficha: FichaDoColaborador }) {
           <BarraEscore escore={linha.escore} meta={regra.metaMinima} className="mt-2 [&_[data-escore]]:hidden" />
           <p className="text-xs text-ink-muted mt-1">Meta mínima: {regra.metaMinima}%</p>
         </Cartao>
-        <Cartao rotulo="Posição no perfil">
+        <Cartao rotulo="Posição no grupo">
           <p className="text-3xl font-bold text-ink tabular-nums" data-ficha-posicao>{posicaoTexto(linha.posicao)}</p>
-          <p className="text-xs text-ink-muted mt-1">{ficha.participantes === 1 ? "1 colaborador no perfil" : `Entre ${ficha.participantes} colaboradores`}</p>
+          <p className="text-xs text-ink-muted mt-1">{ficha.participantes === 1 ? "1 colaborador no grupo" : `Entre ${ficha.participantes} colaboradores`}</p>
           {/* A9: as horas em atividade (as atividades em que estava presente); não entram no escore */}
           {linha.horas !== undefined && (
             <p className="text-xs text-ink-muted mt-1 inline-flex items-center gap-1" data-ficha-horas>

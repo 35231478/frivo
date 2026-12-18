@@ -7,6 +7,8 @@ import { enderecoDoCep } from "@/lib/cep";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { useState, useRef, useCallback } from "react";
+import Link from "next/link";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { useRouter } from "next/navigation";
 import { useAutoGeocode } from "@/hooks/use-auto-geocode";
 import { Button } from "@/components/ui/button";
@@ -49,8 +51,6 @@ type BoolKey = {
 type ConfigTela = SemDecimal<Configuracao>;
 
 /* A25: a explicação do previsto vai para o ⓘ (o texto longo não fica solto na tela) */
-const DICA_APROVACAO_OS = "Ligado: a OS nasce sem técnico e sem data, na fila Sem técnico. Desligado: use Gerar OS.";
-const DICA_APROVACAO_COBRANCA = "Ligado: a conta a receber nasce com o total. Desligado: fature pela OS ou em partes.";
 const DICA_PREVISTO_ORCAMENTO = "Ligado: a OS gerada do orçamento já nasce com os equipamentos previstos (os equipamentos cobertos da proposta; sem eles, a soma das quantidades inteiras dos serviços). A OS e o relatório avisam quando o previsto é diferente dos vinculados, como em \"Previstos 16, vinculados 15\". Desligado: a OS nasce sem previsto e o escritório digita na OS, se quiser.";
 
 interface Props {
@@ -105,13 +105,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     bancoTitular: initialEmpresa.bancoTitular ?? "",
     pixChave: initialEmpresa.pixChave ?? "",
     inscricaoEstadual: initialEmpresa.inscricaoEstadual ?? "",
-    inscricaoMunicipal: initialEmpresa.inscricaoMunicipal ?? "",
     cnaePrincipal: formatarCnae(initialEmpresa.cnaePrincipal),
   });
 
   const [cfg, setCfg] = useState<ConfigTela>(initialConfig);
-  // Texto livre (aceita vírgula); vai como número no salvar
-  const [issTexto, setIssTexto] = useState(String(initialConfig.issAliquota ?? 0).replace(".", ","));
 
   function updateEmp(field: string, value: any) {
     setEmp((f) => ({ ...f, [field]: value }));
@@ -198,14 +195,14 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   }
 
   async function salvarConfig() {
-    const iss = validarFormato("valor", issTexto);
-    if (!errosConfig.validar(iss ? { issAliquota: iss } : {})) return;
     setSalvandoConfig(true);
+    // CF-07: o ISS e "Quando o orçamento é aprovado" moram no cartão Orçamentos (quem grava é ele; aqui não vão)
+    const { issAliquota: _iss, aprovacaoGeraOs: _os, aprovacaoGeraCobranca: _cob, ...preferencias } = cfg;
     try {
       const res = await fetch("/api/configuracoes", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...cfg, issAliquota: issTexto.trim() === "" ? 0 : issTexto }),
+        body: JSON.stringify(preferencias),
       });
       if (!res.ok) { errosConfig.erroDaApi(await res.json().catch(() => ({})), "Não foi possível salvar."); return; }
       toast("Preferências salvas.");
@@ -274,8 +271,12 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida. Informe “Isento” quando for o caso.">
                 <Input value={emp.inscricaoEstadual} onChange={(e) => updateEmp("inscricaoEstadual", e.target.value)} maxLength={30} placeholder="Ex.: 123.456.789.110" />
               </FormField>
-              <FormField label="Inscrição municipal" name="inscricaoMunicipal" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
-                <Input value={emp.inscricaoMunicipal} onChange={(e) => updateEmp("inscricaoMunicipal", e.target.value)} maxLength={30} />
+              {/* CF-08 (Edione, 17/12): a inscrição municipal se edita só em Dados fiscais; aqui ela só aparece */}
+              <FormField label="Inscrição municipal" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
+                <p className="min-h-[42px] flex items-center gap-3 flex-wrap text-sm" data-inscricao-municipal>
+                  <span className={initialEmpresa.inscricaoMunicipal ? "text-ink" : "text-ink-subtle"}>{initialEmpresa.inscricaoMunicipal || "Não informada"}</span>
+                  {podeFiscal && <Link href={hrefSecaoConfig("dados-fiscais")} className="font-medium text-primary-600 hover:text-primary-700" data-editar-inscricao-municipal>Editar em Dados fiscais</Link>}
+                </p>
               </FormField>
             </FormGrid>
           </div>
@@ -379,7 +380,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
 
         <ToggleGroup title="Campos obrigatórios no cadastro de clientes">
           <ToggleSwitch label="E-mail obrigatório" checked={cfg.clienteEmailObrigatorio} onChange={() => toggleCfg("clienteEmailObrigatorio")} />
-          <ToggleSwitch label="WhatsApp obrigatório" checked={cfg.clienteWhatsappObrigatorio} onChange={() => toggleCfg("clienteWhatsappObrigatorio")} />
+          <ToggleSwitch label="Celular (WhatsApp) obrigatório" checked={cfg.clienteWhatsappObrigatorio} onChange={() => toggleCfg("clienteWhatsappObrigatorio")} />
           <ToggleSwitch label="Telefone obrigatório" checked={cfg.clienteTelefoneObrigatorio} onChange={() => toggleCfg("clienteTelefoneObrigatorio")} />
           <ToggleSwitch label="CEP obrigatório" checked={cfg.clienteCepObrigatorio} onChange={() => toggleCfg("clienteCepObrigatorio")} />
           <ToggleSwitch label="Responsável técnico obrigatório" checked={cfg.clienteRtObrigatorio} onChange={() => toggleCfg("clienteRtObrigatorio")} />
@@ -437,35 +438,6 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           <div data-cfg-estoque-veiculo>
             <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois da primeira contagem de cada veículo (Estoque › Contagens). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e a contagem do veículo compara com o saldo dele. Desligado: o app não mostra saldo nem aviso de estoque."
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
-          </div>
-        </ToggleGroup>
-
-        <FormSection title="Orçamentos">
-          <FormField
-            label="Alíquota de ISS sobre serviços (%)" name="issAliquota" formato="valor"
-            hint="Vale para os orçamentos criados a partir de agora."
-            dica="Somada ao total dos serviços, após o desconto. No orçamento, aparece em linha própria; no documento do cliente, embutida nos preços. Use 0 para não aplicar."
-          >
-            <Input
-              id="cfg-iss"
-              inputMode="decimal"
-              value={issTexto}
-              onChange={(e) => { setIssTexto(e.target.value.replace(/[^\d.,]/g, "")); }}
-              className="max-w-[140px]"
-              placeholder="0"
-            />
-          </FormField>
-        </FormSection>
-
-        {/* Orçamentos 18d (lib/orcamentos/aprovado-server): aprovado pelo escritório ou pelo cliente no link */}
-        <ToggleGroup title="Quando o orçamento é aprovado">
-          <div data-cfg-aprovacao-gera-os>
-            <ToggleSwitch label="Gerar a OS sozinho" dica={DICA_APROVACAO_OS}
-              checked={cfg.aprovacaoGeraOs} onChange={() => toggleCfg("aprovacaoGeraOs")} />
-          </div>
-          <div data-cfg-aprovacao-gera-cobranca>
-            <ToggleSwitch label="Gerar a cobrança sozinho" dica={DICA_APROVACAO_COBRANCA}
-              checked={cfg.aprovacaoGeraCobranca} onChange={() => toggleCfg("aprovacaoGeraCobranca")} />
           </div>
         </ToggleGroup>
 

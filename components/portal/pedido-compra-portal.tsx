@@ -9,6 +9,8 @@ import { InputData } from "@/components/ui/input-data";
 import { limparNumeroPedido, reais } from "@/lib/pedido-cliente/regra";
 import { DICA_RESOLVIDO_PORTAL, ROTULO_SITUACAO_PORTAL, ehSituacaoPedido } from "@/lib/pedido-cliente/lembretes";
 import { Dica } from "@/components/ui/dica";
+import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
+import { comOrigemDoPortal } from "@/lib/portal/paginas-publicas";
 
 export interface ItemPortal {
   tipo: "os" | "orcamento"; id: string; numero: string; concluidoEm: string | null; valor: number;
@@ -27,7 +29,8 @@ export interface PedidoEnviado {
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const dataBR = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : null);
 const diaBR = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC" });
-const rotuloItem = (i: Pick<ItemPortal, "tipo" | "numero">) => (i.tipo === "os" ? i.numero : `Orçamento ${i.numero}`);
+// PC2-20: o orçamento com o número que o cliente vê ("Orçamento Nº 9002"), não o código do escritório
+const rotuloItem = (i: Pick<ItemPortal, "tipo" | "numero">) => (i.tipo === "os" ? i.numero : tituloDoOrcamentoParaOCliente({ codigo: i.numero }));
 
 /**
  * PC-2 — "Pedido de compra" no portal: o comprador vê o que aguarda o pedido (nº, conclusão, valor, o relatório em
@@ -141,7 +144,7 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
                   <div className="text-right shrink-0">
                     <p className="text-sm font-semibold text-ink">{i.valor > 0 ? reais(i.valor) : "—"}</p>
                     {i.documento && (
-                      <a href={i.documento} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs text-acento hover:underline min-h-[44px]" data-documento-item>
+                      <a href={comOrigemDoPortal(i.documento)} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-xs text-acento hover:underline min-h-[44px]" data-documento-item>
                         <ExternalLink className="w-3.5 h-3.5" aria-hidden /> {i.tipo === "os" ? "Relatório (PDF)" : "Orçamento"}
                       </a>
                     )}

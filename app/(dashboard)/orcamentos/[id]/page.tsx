@@ -36,6 +36,8 @@ import { VendedorDoOrcamento } from "@/components/orcamento/vendedor-orcamento";
 import { ContratanteOrcamento, MarcadoresOrcamento } from "@/components/orcamento/marcadores-contratante";
 import { PainelOrcamento } from "@/components/orcamento/painel-orcamento";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
+import { AvisoAjustePedido } from "@/components/orcamento/aviso-ajuste-pedido";
+import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { MOTIVO_REABRA, lerAbaOrcamento, travadoPorVencer } from "@/lib/orcamentos/painel";
 import { LABELS_STATUS_OS, LABELS_TIPO_ORCAMENTO, formatarData } from "@/lib/utils";
 import { pedidoDosOrcamentos } from "@/lib/pedido-cliente/server";
@@ -92,6 +94,10 @@ export default async function OrcamentoDetalhePage({
     take: 50,
     select: { id: true, tipo: true, detalhe: true, ip: true, criadoEm: true, usuario: { select: { nome: true } } },
   });
+  // Acessos por local (#607, item f): o acesso do portal com que o cliente aprovou (vazio = aprovado sem login)
+  const aprovadorPortal = orcamento.aprovadoPorContatoId
+    ? await prisma.contatoCliente.findFirst({ where: { id: orcamento.aprovadoPorContatoId, empresaId }, select: { nome: true } })
+    : null;
   // QA-18: "Reenviar por e-mail" só depois de um envio por e-mail (copiar o link ou o WhatsApp não contam)
   const jaEnviadoPorEmail = (await prisma.orcamentoEvento.count({ where: { orcamentoId: id, empresaId, tipo: "ENVIADO_EMAIL" } })) > 0;
 
@@ -151,9 +157,13 @@ export default async function OrcamentoDetalhePage({
   const totalComDespesas = totalItens + orcamento.despesas.length;
   const vendedorOpcoes = podeTrocarVendedor ? await prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [];
 
+  // PC2-13: o cliente pediu ajuste pelo link e o orçamento voltou para rascunho
+  const ajuste = ajusteEmAberto(orcamento.status, eventos);
+
   const geral = (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
       <div className="space-y-6 min-w-0">
+        {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
         <section className="card-padded" data-dados-orcamento>
           <h3 className="card-title mb-4">Dados do orçamento</h3>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
@@ -305,7 +315,7 @@ export default async function OrcamentoDetalhePage({
 
   const historico = (
     <div className="card-padded" data-aba-conteudo="historico">
-      <CicloOrcamento orcamento={orcamento} eventos={eventos} />
+      <CicloOrcamento orcamento={{ ...orcamento, aprovadoPeloPortal: aprovadorPortal?.nome ?? null }} eventos={eventos} />
     </div>
   );
 
@@ -370,7 +380,7 @@ export default async function OrcamentoDetalhePage({
         }}
         compartilhar={
           <AcoesEnvio orcamentoId={orcamento.id} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
-            podeEditar={podeEditar} etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
+            etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
         }
         paineis={{ geral, itens, anexos, historico, os: abaOs, cobranca: abaCobranca }}
       />

@@ -3,6 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { configComissaoSchema } from "@/lib/comissoes/regras";
 import { telaDeComissoes } from "@/lib/comissoes/servidor";
+import { gravarRetornoDias } from "@/lib/desempenho/retorno-dias-server";
 
 /**
  * COM-1 — Configurações › Comissões: as regras, QUANDO a comissão fica devida e a base. Valores de pagamento:
@@ -42,6 +43,8 @@ export async function PUT(req: NextRequest) {
   };
   await prisma.$transaction(async (tx) => {
     await tx.configuracao.upsert({ where: { empresaId }, update: data, create: { empresaId, ...data } });
+    // CF-10: o prazo do retorno é o mesmo do Desempenho (um valor só: mudar aqui muda lá)
+    if (d.retornoDias !== undefined) await gravarRetornoDias(empresaId, d.retornoDias, tx);
     if (d.tiposRetorno) {
       await tx.desempenhoTipoRetorno.deleteMany({ where: { empresaId, tipoOsId: { notIn: d.tiposRetorno } } });
       const ja = (await tx.desempenhoTipoRetorno.findMany({ where: { empresaId }, select: { tipoOsId: true } })).map((t) => t.tipoOsId);

@@ -25,7 +25,8 @@ import { WhatsAppInput } from "@/components/ui/whatsapp-input";
 import { EmailsInput } from "@/components/ui/emails-input";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
-import { formatoDoDocumento, MSG_FORMATO } from "@/lib/forms/erros";
+import { formatoDoDocumento, MSG_FORMATO, type ErrosDeCampo } from "@/lib/forms/erros";
+import { camposExigidos, faltandoNoCliente } from "@/lib/clientes/campos-obrigatorios";
 import { UnidadesManager } from "@/components/forms/unidades-manager";
 import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
 import { HistoricoCadastroCliente } from "@/components/clientes/historico-cadastro";
@@ -39,6 +40,7 @@ import { ContatosManager } from "@/components/forms/contatos-manager";
 import { ContatosLocal, novoContatoLocal, type ContatoLocal } from "@/components/forms/contatos-local";
 import { ComunicacaoPreferencias } from "@/components/forms/comunicacao-preferencias";
 import { PortalContatos } from "@/components/forms/portal-contatos";
+import { PortalOrcamentoLocal } from "@/components/forms/portal-orcamento-local";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -109,7 +111,7 @@ const DICA_LOCAIS = "Onde o serviço acontece: cada local tem seus equipamentos,
 // Mapeia cada campo à aba onde ele está: o ponto vermelho da aba e o "abre a aba sozinha" (ERRO NO CAMPO)
 const CAMPO_ABA: Record<string, string> = {
   tipoPessoa: "geral", cpfCnpj: "geral", nome: "geral", nomeFantasia: "geral", inscricaoEstadual: "geral",
-  optanteSimples: "geral", indicadorInscricaoEstadual: "geral", inscricaoMunicipal: "geral", inscricaoSuframa: "geral",
+  optanteSimples: "geral", orgaoPublico: "geral", indicadorInscricaoEstadual: "geral", inscricaoMunicipal: "geral", inscricaoSuframa: "geral",
   statusFinanceiro: "geral", ativo: "geral", segmento: "geral",
   email: "geral", telefone: "geral", celular: "geral", contato: "geral",
   emailsFaturamento: "geral", whatsappFaturamento: "geral",
@@ -221,6 +223,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           nomeFantasia: initialData.nomeFantasia ?? "", cpfCnpj: initialData.cpfCnpj,
           inscricaoEstadual: initialData.inscricaoEstadual ?? "",
           optanteSimples: initialData.optanteSimples ?? false,
+          orgaoPublico: initialData.orgaoPublico ?? false,
           indicadorInscricaoEstadual: (initialData.indicadorInscricaoEstadual ?? "") as any,
           inscricaoMunicipal: initialData.inscricaoMunicipal ?? "",
           inscricaoSuframa: initialData.inscricaoSuframa ?? "",
@@ -246,7 +249,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   // ERRO NO CAMPO: os erros do zod + os da tela/servidor no mesmo lugar; o 1º erro abre a aba e recebe o foco
   const erros = useErrosDoFormulario({
     rhf: errors, abaDoCampo: CAMPO_ABA, abrirAba: setAba,
-    abrirSecao: (s) => { if (["optanteSimples", "indicadorInscricaoEstadual", "inscricaoEstadual", "inscricaoMunicipal", "inscricaoSuframa"].includes(s)) setFiscalAberto(true); },
+    abrirSecao: (s) => { if (["optanteSimples", "orgaoPublico", "indicadorInscricaoEstadual", "inscricaoEstadual", "inscricaoMunicipal", "inscricaoSuframa"].includes(s)) setFiscalAberto(true); },
   });
   // Trocou o tipo de pessoa (ex.: PJ → PF depois de consultar o CNPJ): o nome volta a ser editável
   useEffect(() => { setRazaoSocialBloqueada(false); }, [tipoPessoa]);
@@ -254,6 +257,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const celularVal = watch("celular") ?? "";
   const ativoVal = watch("ativo") ?? true;
   const optanteSimplesVal = watch("optanteSimples") ?? false;
+  const orgaoPublicoVal = watch("orgaoPublico") ?? false;
   // Informações fiscais: seção avançada, recolhida por padrão (só abre quem vai emitir nota).
   const [fiscalAberto, setFiscalAberto] = useState(false);
 
@@ -294,13 +298,16 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     } catch { noCnpj("Falha na consulta do CNPJ. Tente novamente."); } finally { setBuscandoCnpj(false); }
   }
 
-  // Valida regras dinâmicas da empresa; retorna { campo, msg } do primeiro erro
-  function validarConfigDinamica(): { campo: string; msg: string } | null {
+  // Valida regras dinâmicas da empresa (o servidor confere de novo): os campos exigidos (CF-01) e o "exigir endereço"
+  function validarConfigDinamica(): ErrosDeCampo {
+    const e = faltandoNoCliente(config, { email: watch("email"), celular: watch("celular"), telefone: watch("telefone"), cep: watch("cep") });
     // O endereço principal vira o local "Principal" ao salvar: ele já atende a exigência de um local
     if (config.clienteExigirUnidade && !isEditing && unidadesNovas.length === 0 && !temEndereco({ endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") }))
-      return { campo: "endereco", msg: "Preencha o endereço principal ou adicione um local (configuração da empresa)." };
-    return null;
+      e.endereco = "Preencha o endereço principal ou adicione um local (configuração da empresa).";
+    return e;
   }
+  // CF-01: os campos que a empresa exige aparecem como obrigatórios
+  const exigidos = camposExigidos(config);
 
   // Zod recusou: os erros já estão nos campos (rhf); rola e foca o primeiro, abrindo a aba dele
   function onError() {
@@ -316,8 +323,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   async function onSubmit(data: ClienteInput, continuar = false) {
     if (!podeSalvar) return;
     erros.limparTudo();
-    const erroCfg = validarConfigDinamica();
-    if (!erros.validar(erroCfg ? { [erroCfg.campo]: erroCfg.msg } : {})) return;
+    if (!erros.validar(validarConfigDinamica())) return;
 
     const payload: any = {
       ...data,
@@ -586,13 +592,13 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {/* IN-10: o telefone, o celular e o e-mail do próprio cadastro (a lista e a OS já usam) */}
           <div data-contato-do-cadastro>
             <FormGrid cols={3}>
-              <FormField label="Telefone" name="telefone" formato="telefone">
+              <FormField label="Telefone" name="telefone" formato="telefone" required={exigidos.has("telefone")}>
                 <PhoneInput {...register("telefone")} placeholder="(00) 0000-0000" />
               </FormField>
-              <FormField label="Celular" name="celular" formato="telefone">
+              <FormField label="Celular" name="celular" formato="telefone" required={exigidos.has("celular")}>
                 <PhoneInput {...register("celular")} placeholder="(00) 00000-0000" />
               </FormField>
-              <FormField label="E-mail" name="email" formato="email">
+              <FormField label="E-mail" name="email" formato="email" required={exigidos.has("email")}>
                 <Input {...register("email")} type="email" placeholder="contato@cliente.com.br" />
               </FormField>
             </FormGrid>
@@ -605,7 +611,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <div className="space-y-4" data-endereco-principal>
             <FormGrid cols={3}>
               {/* O campo de CEP de todo formulário (lib/cep pelo CampoCep): completou, preenche rua, bairro, cidade e UF */}
-              <CampoCep nome="cep" valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
+              <CampoCep nome="cep" required={exigidos.has("cep")} valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
                 onEndereco={(d) => {
                   const novo = enderecoDoCep({ endereco: watch("endereco"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado") }, d, { logradouro: "endereco", bairro: "bairro", cidade: "cidade", estado: "estado" });
                   for (const [k, v] of Object.entries(novo)) setValue(k as "endereco", (v as string) ?? "", { shouldDirty: true });
@@ -669,6 +675,21 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                     ))}
                   </div>
                 </FormField>
+                {/* 17/12, item 3: com a regra automática ligada (Dados fiscais), órgão público retém o IRRF de órgão público */}
+                <FormField label="Órgão público?" dica="Ao marcar Sim e com a retenção automática ligada em Dados fiscais, o IRRF sai com a alíquota de órgão público (4,80% no padrão).">
+                  <div className="flex gap-2" role="radiogroup" aria-label="Órgão público" data-campo-orgao-publico>
+                    {[{ v: true, r: "Sim" }, { v: false, r: "Não" }].map((o) => (
+                      <button key={o.r} type="button" role="radio" aria-checked={orgaoPublicoVal === o.v}
+                        onClick={() => setValue("orgaoPublico", o.v, { shouldDirty: true })}
+                        className={cn("flex-1 h-11 rounded-lg border text-sm font-medium transition-colors",
+                          orgaoPublicoVal === o.v ? "border-acento bg-frivo-50 text-frivo-700" : "border-surface-campo bg-white text-ink hover:bg-surface-alt")}>
+                        {o.r}
+                      </button>
+                    ))}
+                  </div>
+                </FormField>
+              </FormGrid>
+              <FormGrid>
                 <FormField label="Indicador de Inscrição estadual">
                   <Select {...register("indicadorInscricaoEstadual")} placeholder="Selecione">
                     <option value="CONTRIBUINTE">Contribuinte</option>
@@ -858,6 +879,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             </p>
           )}
           {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={irParaContatos} linkContatos={linkContatos} onAcessoLiberado={() => setPortalAtivo(true)} />}
+          {isEditing && <PortalOrcamentoLocal clienteId={initialData!.id} ativo={aba === "portal"} />}
           </fieldset>
           )}
         </FormSection>

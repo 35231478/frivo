@@ -5,6 +5,8 @@
  * sempre que o "Novo orçamento"/"Novo cliente" vinha de fora da lista (link direto, Painel, outra tela) e de vez em
  * quando pela própria lista. O cadastro saía salvo, o formulário ficava na tela e um 2º clique duplicava. Agora a
  * ficha do criado carrega de novo (abrirFichaCriada), venha de onde vier.
+ * Edione, 17/12: o Novo equipamento tinha o mesmo problema (ia para a lista; com origem na ficha de outro equipamento,
+ * a ida era cancelada): salvo, abre a ficha do equipamento criado, ou a origem do ?de=, pelo mesmo abrirFichaCriada.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -22,6 +24,7 @@ vi.mock("next/navigation", () => ({
 let root: Root;
 let caixa: HTMLDivElement;
 let foiPara: { assign: string[]; replace: string[] };
+let equipamentosCriados = 0;
 
 const BASE = {
   clientes: [{ id: "c1", nome: "Hospital Santa Clara Ltda", nomeFantasia: "Hospital Santa Clara" }],
@@ -35,12 +38,13 @@ beforeAll(async () => {
 
 beforeEach(() => {
   nav.push = []; nav.replace = []; nav.refresh = 0;
-  foiPara = { assign: [], replace: [] };
+  foiPara = { assign: [], replace: [] }; equipamentosCriados = 0;
   vi.spyOn(window.location, "assign").mockImplementation((u: string | URL) => { foiPara.assign.push(String(u)); });
   vi.spyOn(window.location, "replace").mockImplementation((u: string | URL) => { foiPara.replace.push(String(u)); });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const metodo = String(init.method ?? "GET");
     if (metodo === "POST" && url === "/api/orcamentos") return new Response(JSON.stringify({ id: "o1" }), { status: 201, headers: { "Content-Type": "application/json" } });
+    if (metodo === "POST" && url === "/api/equipamentos") { equipamentosCriados++; return new Response(JSON.stringify({ id: "eq1" }), { status: 201, headers: { "Content-Type": "application/json" } }); }
     return new Response(JSON.stringify(metodo === "GET" && !url.includes("tabela-preco") ? [] : null), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
 });
@@ -85,6 +89,68 @@ describe("Novo orçamento salvo abre o orçamento criado", () => {
     await montarOrcamento(true);
     expect(foiPara.replace).toEqual(["/orcamentos/o1"]);
     expect(nav.replace).toEqual([]);
+  });
+});
+
+async function montarEquipamento({ voltar, pelaLista = false }: { voltar?: string; pelaLista?: boolean } = {}) {
+  const [{ EquipamentoForm }, { PermissoesProvider }] = await Promise.all([import("@/components/forms/equipamento-form"), import("@/components/providers/permissoes-provider")]);
+  caixa = document.createElement("div");
+  // Aberto pela lista, o "Novo equipamento" vem no lugar dela (PaginaFixaNoLugarDaLista)
+  if (pelaLista) caixa.setAttribute("data-pagina-fixa-lista", "");
+  document.body.appendChild(caixa);
+  root = createRoot(caixa);
+  await act(async () => {
+    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(EquipamentoForm, { unidadeIdFixo: "u1", voltar }) }));
+  });
+  await esperar();
+  await act(async () => { $("[data-cadastro-novo] [role=combobox]")!.click(); });
+  await act(async () => { $$("[role=option]").find((o) => o.textContent?.includes("Split Hi-Wall"))!.click(); });
+  for (const [rotulo, valor] of [["Marca", "Marca Fictícia"], ["Modelo", "MF-12"]]) {
+    const campo = $(`input[aria-label="${rotulo}"]`)!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, valor);
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  const cadastrar = () => $$("button").find((b) => b.textContent?.includes("Cadastrar equipamento"))!;
+  await act(async () => { cadastrar().click(); });
+  await esperar();
+  return cadastrar;
+}
+/** Desmonta o formulário para montar de novo no mesmo teste */
+function desmontarEquipamento() {
+  act(() => root.unmount());
+  document.body.removeChild(caixa);
+  foiPara.assign = [];
+}
+
+describe("Novo equipamento salvo abre a ficha do equipamento criado", () => {
+  it("aberto por link ou por outra tela: a ficha carrega de novo (sem o router, que cancelava a ida)", async () => {
+    const cadastrar = await montarEquipamento();
+    expect(equipamentosCriados).toBe(1);
+    expect(foiPara.assign).toEqual(["/equipamentos/eq1"]);
+    expect([nav.push, nav.replace, nav.refresh]).toEqual([[], [], 0]);
+    // enquanto a ficha carrega, o botão continua salvando: um 2º clique não duplica
+    expect(cadastrar().hasAttribute("disabled")).toBe(true);
+  });
+
+  it("aberto pela lista: também abre a ficha do criado (não cai na lista)", async () => {
+    await montarEquipamento({ pelaLista: true });
+    expect(foiPara.assign).toEqual(["/equipamentos/eq1"]);
+    expect(nav.push).toEqual([]);
+  });
+
+  it("com origem (?de=: a ficha da evaporadora, o PMOC): volta a ela, carregando de novo", async () => {
+    await montarEquipamento({ voltar: "/equipamentos/eq9" });
+    expect(foiPara.assign).toEqual(["/equipamentos/eq9"]);
+    expect(nav.push).toEqual([]);
+    desmontarEquipamento();
+    await montarEquipamento({ voltar: "/pmoc/p1" });
+    expect(foiPara.assign).toEqual(["/pmoc/p1"]);
+    // endereço de fora do sistema não é aceito: a ficha do criado
+    desmontarEquipamento();
+    await montarEquipamento({ voltar: "//golpe.example.com" });
+    expect(foiPara.assign).toEqual(["/equipamentos/eq1"]);
   });
 });
 

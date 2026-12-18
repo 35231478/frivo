@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /**
- * 17/12, item 6 — a tela do relatório de retenções num DOM de verdade: cartões, as três tabelas com os totais, cada
- * fatura abre a fatura, o ano e o mês só valem no "Filtrar relatório" e o Excel baixa pela rota com os mesmos filtros.
+ * 17/12, item 6 — a tela do relatório de retenções num DOM de verdade, no formato do "Relatório de impostos" do Conta
+ * Azul: cartões compactos, uma linha por nota (nota fiscal, venda, valor bruto, desconto, impostos, total e líquido),
+ * os filtros (ano, mês, situação da nota fiscal, cliente) só valem no "Filtrar relatório" e o Exportar leva os mesmos.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -45,31 +46,66 @@ async function montar(relatorio = R) {
 }
 
 describe("Relatório de retenções (tela)", () => {
-  it("cartões, por mês com o total, por cliente e as faturas (cada uma abre a fatura)", async () => {
-    await montar();
-    expect(txt($("[data-card-total]"))).toContain("211,50");
-    expect(txt($("[data-card-faturas]"))).toBe("2");
-    expect($$("[data-linha-mes]")).toHaveLength(12);
-    expect(txt($('[data-linha-mes="3"] [data-imposto="iss"]'))).toBe("150,00");
-    expect(txt($('[data-secao-retencoes="mes"] [data-linha-total] [data-total-retido]'))).toBe("211,50");
-    expect($$("[data-linha-cliente]").map((l) => txt(l.querySelector("a")))).toEqual(["Cliente B", "Cliente A"]);
+  it("cartões compactos e uma linha por nota, com as colunas do Conta Azul (cada fatura abre a fatura)", async () => {
+    await montar(montarRelatorioRetencoes(2026, null, [
+      { ...item("m1", "2026-03-10", "A", 1000, { ir: 1.5, pis: 0.65, cofins: 3, csll: 1 }), bruto: 1100, desconto: 100, notas: [{ numero: "28732", status: "CONCLUIDO" }] },
+      item("m2", "2026-03-20", "B", 3000, { iss: 5 }),
+    ]));
+    const card = (id: string) => txt($(`[data-card="${id}"] [data-card-valor]`));
+    expect(["bruto", "desconto", "retido", "liquido"].map(card)).toEqual(["R$ 4.100,00", "R$ 100,00", "R$ 211,50", "R$ 3.788,50"]);
+    expect(txt($('[data-card="bruto"] [data-card-qtd]'))).toBe("2 notas em 2026");
+    expect($$("[data-tabela-impostos] thead th").map(txt)).toEqual([
+      "Data", "Nota fiscal", "Venda", "Cliente", "Valor bruto", "Desconto", "COFINS", "CSLL", "INSS", "IRRF", "ISS retido", "PIS", "Total de impostos", "Valor líquido",
+    ]);
+    const linha = (id: string) => $$(`[data-linha-fatura="${id}"] td`).map(txt);
+    expect(linha("m1")).toEqual(["10/03/2026", "NFS-e 28732", "Fatura m1", "Cliente A", "1.100,00", "100,00", "30,00", "10,00", "–", "15,00", "–", "6,50", "61,50", "938,50"]);
+    expect(linha("m2").slice(1, 2)).toEqual(["Sem nota"]);
+    expect($$("[data-linha-total] td").map(txt)).toEqual(["Total", "4.100,00", "100,00", "30,00", "10,00", "–", "15,00", "150,00", "6,50", "211,50", "3.788,50"]);
     const links = $$("[data-abrir-fatura]") as HTMLAnchorElement[];
-    expect(links.map((a) => [txt(a), a.getAttribute("href")])).toEqual([["MED-m1", "/financeiro/faturas/m1"], ["MED-m2", "/financeiro/faturas/m2"]]);
+    expect(links.map((a) => [txt(a), a.getAttribute("href")])).toEqual([["Fatura m1", "/financeiro/faturas/m1"], ["Fatura m2", "/financeiro/faturas/m2"]]);
     expect($<HTMLAnchorElement>("[data-exportar-retencoes]")!.getAttribute("href")).toBe("/api/financeiro/relatorios/retencoes?ano=2026");
+    // sem as tabelas por mês e por cliente na tela (continuam no Excel)
+    expect($('[data-secao-retencoes="mes"]')).toBeNull();
+    expect($('[data-secao-retencoes="cliente"]')).toBeNull();
+    expect(txt($("[data-sem-icms]"))).toContain("Sem ICMS e IPI");
   });
 
-  it("ano e mês só valem no Filtrar relatório", async () => {
+  it("receita avulsa (Nova receita): marcada como avulsa e abre a conta a receber, não uma fatura", async () => {
+    await montar(montarRelatorioRetencoes(2026, null, [
+      item("m1", "2026-03-10", "A", 1000, { ir: 1.5 }),
+      { ...item("x", "2026-04-02", "C", 2000, { iss: 5 }), contaId: "crAv", medicaoId: null, numero: "CR-0042" },
+    ]));
+    expect(txt($('[data-card="bruto"] [data-card-qtd]'))).toBe("2 notas em 2026");
+    expect(($$("[data-abrir-fatura]") as HTMLAnchorElement[]).map((a) => a.getAttribute("href"))).toEqual(["/financeiro/faturas/m1"]);
+    const conta = $<HTMLAnchorElement>('[data-linha-fatura="crAv"] [data-abrir-conta]')!;
+    expect([txt(conta), conta.getAttribute("href")]).toEqual(["CR-0042", "/financeiro/contas-receber?q=CR-0042&periodo=todos"]);
+    expect(txt($('[data-linha-fatura="crAv"] [data-origem-avulsa]'))).toBe("Receita avulsa");
+    expect(txt($('[data-linha-fatura="crAv"] [data-nota-fiscal]'))).toBe("Sem nota");
+  });
+
+  it("ano, mês, situação da nota e cliente só valem no Filtrar relatório; o Exportar leva os filtros aplicados", async () => {
     await montar();
+    expect($$("[data-filtro-situacao] option").map(txt)).toEqual(["Todas", "Em transmissão", "Emitidas", "Com falha", "Canceladas", "Sem nota"]);
+    expect($$("[data-filtro-cliente] option").map(txt)).toEqual(["Todos", "Cliente A", "Cliente B"]);
     await mudar($("[data-filtro-mes]"), "3");
     await mudar($("[data-filtro-ano]"), "2025");
+    await mudar($("[data-filtro-situacao]"), "sem");
+    await mudar($("[data-filtro-cliente]"), "B");
     expect(nav.push).not.toHaveBeenCalled();
     await clicar($("[data-filtrar-relatorio]"));
-    expect(nav.push).toHaveBeenCalledWith("/financeiro/relatorios/retencoes?ano=2025&mes=3");
+    expect(nav.push).toHaveBeenCalledWith("/financeiro/relatorios/retencoes?ano=2025&mes=3&situacao=sem&cliente=B");
+    act(() => root.unmount()); caixa.remove();
+    await montar(montarRelatorioRetencoes(2026, null, [
+      item("m1", "2026-03-10", "A", 1000, { ir: 1.5 }), item("m2", "2026-03-20", "B", 3000, { iss: 5 }),
+    ], { situacao: "sem", cliente: "B" }));
+    expect($$("[data-linha-fatura]").map((l) => l.getAttribute("data-linha-fatura"))).toEqual(["m2"]);
+    expect($$("[data-filtro-cliente] option").map(txt)).toEqual(["Todos", "Cliente A", "Cliente B"]); // as opções não somem com o filtro
+    expect($<HTMLAnchorElement>("[data-exportar-retencoes]")!.getAttribute("href")).toBe("/api/financeiro/relatorios/retencoes?ano=2026&situacao=sem&cliente=B");
   });
 
-  it("sem retenção no período: a mensagem no lugar das tabelas de cliente e de faturas", async () => {
+  it("sem retenção no período: a mensagem no lugar da lista", async () => {
     await montar(montarRelatorioRetencoes(2026, 4, []));
-    expect(txt($("[data-sem-retencoes]"))).toContain("Nenhuma fatura com retenção em Abril de 2026");
-    expect($$("[data-linha-mes]")).toHaveLength(1);
+    expect(txt($("[data-sem-retencoes]"))).toContain("Nenhuma nota com retenção em Abril de 2026");
+    expect($("[data-tabela-impostos]")).toBeNull();
   });
 });

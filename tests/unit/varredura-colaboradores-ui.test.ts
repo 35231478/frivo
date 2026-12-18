@@ -60,7 +60,7 @@ async function listaVazia(filtros: Record<string, unknown> = {}, permissoes = GE
   const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
   const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
   const FILTROS = { q: "", status: "ativo", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50, ...filtros };
-  const RESUMO = { ativos: 0, inativos: 0, tecnicos: 0, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
+  const RESUMO = { ativos: 0, inativos: 0, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
   await montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: [], total: 0, children: createElement(ColaboradoresListaClient, {
     itens: [], total: 0, filtros: FILTROS as any, opcoes: { funcoes: [], cargos: [], equipes: [] }, resumo: RESUMO,
   }) }), permissoes);
@@ -94,7 +94,7 @@ describe("o alto da lista (cabeçalho padrão das listas)", () => {
     const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
     const FILTROS = { q: "", status: "ativo", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50, ...filtros };
-    const RESUMO = { ativos: 7, inativos: 0, demitidos: 2, tecnicos: 4, semEquipe: 0, ausentes: 0, docVencido: 1, docVencendo: 0, semNotificacoes: 0 };
+    const RESUMO = { ativos: 7, inativos: 0, demitidos: 2, semEquipe: 0, ausentes: 0, docVencido: 1, docVencendo: 0, semNotificacoes: 0 };
     await montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: [], total: 0, children: createElement(ColaboradoresListaClient, {
       itens: [], total: 7, filtros: FILTROS as any, resumo: RESUMO,
       opcoes: { funcoes: [{ value: "TECNICO_CAMPO", label: "Técnico de campo" }], cargos: [{ value: "c1", label: "Eletricista" }], equipes: [{ value: "e1", label: "Alfa" }] },
@@ -126,9 +126,9 @@ describe("o alto da lista (cabeçalho padrão das listas)", () => {
     expect([...document.querySelectorAll("[data-menu-acoes] [data-item]")].map((b) => b.getAttribute("data-item"))).toEqual(["equipes"]);
   });
 
-  it("contadores só com contagem (Ativos sempre) e o clique filtra", async () => {
+  it("contadores só com contagem (Ativos sempre) e o clique filtra; Técnicos não é contador (EQ-09: só no filtro Função)", async () => {
     await abrirLista("");
-    expect([...document.querySelectorAll("[data-contador]")].map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "demitidos", "tecnicos", "doc_vencido"]);
+    expect([...document.querySelectorAll("[data-contador]")].map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "demitidos", "doc_vencido"]);
     await clicar($('[data-contador="demitidos"]'));
     expect(nav.replace).toHaveBeenLastCalledWith("/colaboradores?status=demitido", expect.anything());
   });

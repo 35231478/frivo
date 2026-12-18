@@ -18,24 +18,35 @@ export type SecaoDre =
   | "RECEITA_BRUTA" | "DEDUCOES" | "CUSTOS" | "DESPESAS_OPERACIONAIS"
   | "RECEITAS_FINANCEIRAS" | "DESPESAS_FINANCEIRAS" | "OUTRAS_RECEITAS" | "OUTRAS_DESPESAS" | "FORA";
 
+/**
+ * A numeração da DRE gerencial do Conta Azul: cada seção tem um número ("02 Deduções da receita bruta"), os grupos
+ * dentro dela seguem o número da seção ("02.1 Impostos sobre vendas", "02.2 Retenções na fonte…") e cada total leva
+ * o número da última seção que ele soma com um "T" ("02T Receita líquida"). Investimentos e financiamentos ficam
+ * fora do resultado e sem número, como lá.
+ */
+export const NUMERO_SECAO_DRE: Record<SecaoDre, string | null> = {
+  RECEITA_BRUTA: "01", DEDUCOES: "02", CUSTOS: "03", DESPESAS_OPERACIONAIS: "04",
+  RECEITAS_FINANCEIRAS: "05", DESPESAS_FINANCEIRAS: "06", OUTRAS_RECEITAS: "07", OUTRAS_DESPESAS: "08", FORA: null,
+};
+
 export const ROTULO_SECAO_DRE: Record<SecaoDre, string> = {
-  RECEITA_BRUTA: "(+) Receita bruta",
-  DEDUCOES: "(−) Deduções da receita",
-  CUSTOS: "(−) Custos dos serviços e das vendas",
-  DESPESAS_OPERACIONAIS: "(−) Despesas operacionais",
-  RECEITAS_FINANCEIRAS: "(+) Receitas financeiras",
-  DESPESAS_FINANCEIRAS: "(−) Despesas financeiras",
-  OUTRAS_RECEITAS: "(+) Outras receitas",
-  OUTRAS_DESPESAS: "(−) Outras despesas",
+  RECEITA_BRUTA: "01 (+) Receita bruta",
+  DEDUCOES: "02 (−) Deduções da receita bruta",
+  CUSTOS: "03 (−) Custos dos serviços e das vendas",
+  DESPESAS_OPERACIONAIS: "04 (−) Despesas operacionais",
+  RECEITAS_FINANCEIRAS: "05 (+) Receitas financeiras",
+  DESPESAS_FINANCEIRAS: "06 (−) Despesas financeiras",
+  OUTRAS_RECEITAS: "07 (+) Outras receitas",
+  OUTRAS_DESPESAS: "08 (−) Outras despesas",
   FORA: "Investimentos e financiamentos (fora do resultado)",
 };
 
 export type ResultadoDre = "RECEITA_LIQUIDA" | "LUCRO_BRUTO" | "RESULTADO_OPERACIONAL" | "RESULTADO_LIQUIDO";
 export const ROTULO_RESULTADO_DRE: Record<ResultadoDre, string> = {
-  RECEITA_LIQUIDA: "(=) Receita líquida",
-  LUCRO_BRUTO: "(=) Lucro bruto",
-  RESULTADO_OPERACIONAL: "(=) Resultado operacional",
-  RESULTADO_LIQUIDO: "(=) Resultado líquido",
+  RECEITA_LIQUIDA: "02T (=) Receita líquida",
+  LUCRO_BRUTO: "03T (=) Lucro bruto",
+  RESULTADO_OPERACIONAL: "04T (=) Resultado operacional",
+  RESULTADO_LIQUIDO: "08T (=) Resultado líquido",
 };
 
 /** A ordem da DRE: seções e, entre elas, os resultados (cada resultado soma as seções de cima, com o sinal) */
@@ -108,6 +119,17 @@ const reais = (centavos: number[]) => centavos.map((c) => Math.round(c) / 100);
 export const SEM_GRUPO_DRE = "Sem grupo";
 export const SEM_CATEGORIA_DRE = "Sem categoria";
 
+/**
+ * O rótulo do grupo na DRE: "02.1 Impostos sobre vendas" (o número da seção e a posição do grupo nela, no lugar do
+ * código do plano). Fora do resultado, ou sem grupo, fica sem número; o grupo das retenções usa o rótulo próprio.
+ */
+export function rotuloGrupoDre(secao: SecaoDre, posicao: number, grupo: CategoriaDre | null): string {
+  if (!grupo) return SEM_GRUPO_DRE;
+  const nome = grupo.rotulo ?? grupo.nome;
+  const numero = NUMERO_SECAO_DRE[secao];
+  return numero ? `${numero}.${posicao + 1} ${nome}` : rotuloGrupo({ codigo: grupo.codigo ?? null, nome: grupo.nome });
+}
+
 export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[]; categorias: readonly CategoriaDre[]; centro?: string | null }): Dre {
   const porId = new Map(p.categorias.map((c) => [c.id, c]));
   const prefixo = `${p.ano}-`;
@@ -140,7 +162,7 @@ export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[];
   const secaoMontada = (secao: SecaoDre): { montada: SecaoDreMontada; centavos: number[] } => {
     const grupos = [...(arvore.get(secao)?.values() ?? [])]
       .sort((a, b) => (!a.grupo ? 1 : !b.grupo ? -1 : compararCodigo(a.grupo.codigo, b.grupo.codigo) || a.grupo.nome.localeCompare(b.grupo.nome, "pt-BR")))
-      .map((g) => {
+      .map((g, k) => {
         const cats = [...g.cats.values()]
           .sort((a, b) => (!a.cat ? 1 : !b.cat ? -1 : a.cat.nome.localeCompare(b.cat.nome, "pt-BR")));
         const centavos = somaCentavos(cats.map((c) => c.v));
@@ -148,7 +170,7 @@ export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[];
           centavos,
           grupo: {
             id: `${secao}:${g.grupo?.id ?? "sem-grupo"}`,
-            rotulo: g.grupo ? g.grupo.rotulo ?? rotuloGrupo({ codigo: g.grupo.codigo ?? null, nome: g.grupo.nome }) : SEM_GRUPO_DRE,
+            rotulo: rotuloGrupoDre(secao, k, g.grupo),
             valores: reais(centavos),
             categorias: cats.map((c) => ({ id: `${secao}:${g.grupo?.id ?? "sem-grupo"}:${c.cat?.id ?? "sem-categoria"}`, rotulo: c.cat?.nome ?? SEM_CATEGORIA_DRE, valores: reais(c.v) })),
           } satisfies GrupoDre,

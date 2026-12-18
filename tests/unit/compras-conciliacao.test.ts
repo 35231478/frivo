@@ -206,10 +206,10 @@ describe("sugerirPedidos", () => {
 });
 
 describe("status e valor real", () => {
-  it("sem NF: Em cotação se já foi baixado/enviado; senão Solicitado", () => {
+  it("sem NF: Em cotação se já foi enviado; senão Solicitado (baixar o PDF não conta, CO-07)", () => {
     expect(statusSemNota([])).toBe("SOLICITADO");
     expect(statusSemNota(["CRIADO", "EDITADO"])).toBe("SOLICITADO");
-    expect(statusSemNota(["BAIXADO"])).toBe("COTANDO");
+    expect(statusSemNota(["BAIXADO"])).toBe("SOLICITADO");
     expect(statusSemNota(["ENVIADO_EMAIL"])).toBe("COTANDO");
     expect(statusSemNota(["ENVIADO_WHATSAPP"])).toBe("COTANDO");
   });
