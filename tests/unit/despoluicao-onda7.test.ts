@@ -80,7 +80,8 @@ describe("shell", () => {
   it("painel sem saudação (anotação do Edione, 07/12); rótulos do shell em caixa de frase", () => {
     const dash = ler("app/(dashboard)/dashboard/page.tsx");
     expect(dash).not.toMatch(/Bom dia|Boa tarde|Boa noite|Olá/);
-    expect(dash).toContain("data-painel-titulo>Painel</h1>");
+    // 18/12 (Visão geral, hierarquia do Conta Azul): o título da página é "Visão geral"
+    expect(dash).toContain("data-painel-titulo>Visão geral</h1>");
     for (const f of ["components/layout/header.tsx", "components/layout/sidebar.tsx"]) {
       expect(ler(f), f).not.toMatch(/"(?:Ordens de Serviço|Leads do Site|Checklists de Veículo|Contas Bancárias|Tipos de Equipamento|Tabelas de Preços|Custo de Pessoal)"/);
     }

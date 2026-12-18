@@ -36,9 +36,9 @@ describe("IN-08: o botão Frivo IA", () => {
     expect(document.querySelector('[data-acao="abrir-frivo-ia"]')?.textContent).toContain("Frivo IA");
   });
 
-  it("o painel manda só o booleano da chave, nunca a chave", () => {
+  it("18/12 (Visão geral): o botão saiu do painel (a volta é decisão do Edione); a chave nunca vai para a tela", () => {
     const pagina = readFileSync(path.resolve(__dirname, "../../app/(dashboard)/dashboard/page.tsx"), "utf8");
-    expect(pagina).toContain("<FrivoIA configurada={!!process.env.ANTHROPIC_API_KEY} />");
+    expect(pagina).not.toMatch(/FrivoIA|ANTHROPIC_API_KEY/);
   });
 });
 

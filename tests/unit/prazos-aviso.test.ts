@@ -15,7 +15,6 @@ import { DIAS_AVISO_GARANTIA, situacaoGarantia } from "@/lib/equipamento-garanti
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import { DIAS_GARANTIA } from "@/lib/projetos/alertas";
 import { GarantiaSelo } from "@/components/equipamentos/selos";
-import { BlocoEquipamentos } from "@/components/dashboard/blocos";
 
 const RAIZ = path.resolve(__dirname, "../..");
 const dia = (n: number) => new Date(Date.now() + n * 86_400_000);
@@ -84,13 +83,9 @@ describe("telas", () => {
     expect(empresa).toMatch(/vencendo/i);
   });
 
-  it("painel inicial: os dias da empresa no texto da garantia e do fora da faixa", () => {
-    const base = { total: 10, garantiaVencendo: 2, garantiaVigente: 5, semQr: 1, foraDaFaixa: { equipamentos: 1, ultimas: [] } };
-    const empresa = renderToStaticMarkup(createElement(BlocoEquipamentos, { d: { ...base, avisoGarantiaDias: 60, foraDaFaixaDias: 7 } as any }));
-    expect(empresa).toContain("nos próximos 60 dias");
-    expect(empresa).toContain("equipamento · 7 dias");
-    const padrao = renderToStaticMarkup(createElement(BlocoEquipamentos, { d: base as any }));
-    expect(padrao).toContain("nos próximos 30 dias");
-    expect(padrao).toContain("equipamento · 30 dias");
+  it("painel inicial (Visão geral, 18/12): a garantia entra em 'Vence nos próximos dias' na janela da empresa", () => {
+    const src = readFileSync(path.join(RAIZ, "lib/dashboard/visao-geral-server.ts"), "utf8");
+    expect(src).toContain("prazosAvisoDaEmpresa(empresaId)");
+    expect(src).toContain("garantiaAte: { gte: hoje, lte: ate(p.garantiaEquipamento) }");
   });
 });

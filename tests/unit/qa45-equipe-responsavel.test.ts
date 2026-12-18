@@ -22,7 +22,7 @@ describe("QA-45 rotuloEquipe", () => {
 
   it("nenhuma tela monta 'Equipe ${nome}' à mão", () => {
     const arquivos = [
-      "components/calendario/calendario-grid.tsx", "components/dashboard/blocos.tsx", "components/os/central/editar-os.tsx",
+      "components/calendario/calendario-grid.tsx", "lib/dashboard/visao-geral-server.ts", "components/os/central/editar-os.tsx",
       "components/pmoc/pmoc-cronograma.tsx", "components/pmoc/pmoc-editor.tsx", "components/pmoc/pmoc-executor-campo.tsx",
       "components/projetos/projeto-etapas.tsx", "lib/pmoc-cronograma-server.ts", "lib/projetos/os-server.ts",
     ];

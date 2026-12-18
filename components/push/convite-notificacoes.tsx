@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BellRing, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { ativarNesteAparelho, estadoDoAparelho } from "@/lib/push";
@@ -30,7 +29,7 @@ export function ConviteNotificacoes() {
     void estadoDoAparelho().then((e) => { if (e.situacao === "inativo") setChave(e.chave); }).catch(() => null);
   }, []);
 
-  if (feito) return <p className="text-sm text-ok-texto bg-ok-claro rounded-card px-4 py-3" role="status" data-convite-push-ok>Notificações ativadas neste computador.</p>;
+  if (feito) return <p className="text-[13px] text-ok-texto bg-ok-claro rounded-md px-4 py-2 text-center" role="status" data-convite-push-ok>Notificações ativadas neste computador.</p>;
   if (!chave) return null;
 
   async function ativar() {
@@ -44,19 +43,17 @@ export function ConviteNotificacoes() {
     setChave(null);
   }
 
+  // 18/12 (Visão geral): uma faixa fina no topo do painel, como o aviso do alto do Conta Azul, e não um cartão
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-acento-claro border border-acento/20 rounded-card px-4 py-3" data-convite-push>
-      <BellRing className="w-5 h-5 text-acento shrink-0" aria-hidden />
-      <div className="flex-1 min-w-0 text-sm">
-        {/* DSH-07: a explicação vai para o (i); fica o título e o atalho para escolher os tipos */}
-        <p className="font-semibold text-ink flex items-center gap-1">Receba os avisos neste computador <Dica texto={AJUDA} rotulo="Avisos neste computador" /></p>
-        <Link href="/perfil?aba=notificacoes" className="text-ink-muted underline" data-convite-push-tipos>Escolher os tipos de aviso</Link>
-        {erro && <p role="alert" className="text-atrasado-texto mt-1" data-convite-push-erro>{erro}</p>}
-      </div>
-      <div className="flex gap-2 shrink-0">
-        <Button variant="secondary" onClick={adiar} data-convite-push-adiar><X className="w-4 h-4" aria-hidden /> Agora não</Button>
-        <Button onClick={ativar} loading={ativando} data-convite-push-ativar>Ativar</Button>
-      </div>
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-acento-claro rounded-md px-4 py-1.5 text-[13px] text-center" data-convite-push>
+      {/* DSH-07: a explicação vai para o (i); fica o título e o atalho para escolher os tipos */}
+      <span className="font-medium text-ink inline-flex items-center gap-1">Receba os avisos neste computador <Dica texto={AJUDA} rotulo="Avisos neste computador" /></span>
+      <Link href="/perfil?aba=notificacoes" className="text-ink-muted underline" data-convite-push-tipos>Escolher os tipos de aviso</Link>
+      <span className="inline-flex gap-1.5">
+        <Button size="sm" onClick={ativar} loading={ativando} data-convite-push-ativar>Ativar</Button>
+        <Button size="sm" variant="ghost" onClick={adiar} data-convite-push-adiar>Agora não</Button>
+      </span>
+      {erro && <p role="alert" className="basis-full text-atrasado-texto" data-convite-push-erro>{erro}</p>}
     </div>
   );
 }

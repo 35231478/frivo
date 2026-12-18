@@ -1,0 +1,283 @@
+/**
+ * Consultas da Visão geral (o Painel, 18/12): uma por seção, só agregados ou listas curtas. Toda consulta filtra por
+ * `empresaId`. Cada número conta pelo MESMO filtro da lista que ele abre (lib/dashboard/visao-geral), para o número e
+ * a lista não se separarem. "Hoje" e "mês" seguem o calendário de Brasília (lib/fuso).
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { lerPeriodo, hojeBR, diaMais } from "@/lib/periodo";
+import { chaveDiaCivil, hojeDiaCivil, horaBR, inicioHojeBR } from "@/lib/fuso";
+import { CARD_SO_COBRANCAS, condCardPeriodoPagar, condCardPeriodoReceber, condPeriodoVencimento } from "@/lib/listas/filtros";
+import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
+import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
+import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
+import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { montarFluxoDiario, type DiaFluxo } from "@/lib/financeiro/fluxo-diario";
+import { bancoDaConta, bancoDoCodigo } from "@/lib/financeiro/bancos";
+import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
+import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
+import { avisosAtivos } from "@/lib/pmoc-avisos-server";
+import { configDocumentos } from "@/lib/documentos-empresa/servidor";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
+import { diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
+import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
+import { condContratoVencendo } from "@/lib/contratos/vigencia";
+import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { FILTRO_HOJE, FILTRO_PARTE, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
+import { FONTES_VENCIMENTOS, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
+import { dadosOsDoDia } from "@/lib/dashboard/dados";
+
+type EscopoOs = Prisma.OrdemServicoWhereInput;
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia || c.nome : "—");
+const PARTES: ParteFinanceira[] = ["vencidos", "hoje", "restante"];
+
+/* ───────── A receber / A pagar ───────── */
+
+export interface ParteValor { valor: number; quantidade: number }
+export type LadoFinanceiro = Record<ParteFinanceira, ParteValor>;
+
+/**
+ * Vencidos, Vencem hoje e Restante do mês: os cards da lista de contas a receber e a pagar (o mesmo where e o mesmo
+ * campo somado: o saldo do que está em aberto). `receber`: só com Financeiro › Contas a receber.
+ */
+export async function dadosReceberPagar(empresaId: string, ver: { receber: boolean }, agora = new Date()) {
+  const periodo = (parte: ParteFinanceira) => condPeriodoVencimento(lerPeriodo(FILTRO_PARTE[parte], agora, { permitirTodos: true }));
+  const receber = (parte: ParteFinanceira) => prisma.contaReceber.aggregate({
+    where: { empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, periodo(parte) ?? {}, condCardPeriodoReceber(FILTRO_PARTE[parte].card, agora) ?? {}] as object[] },
+    _sum: { valor: true, valorRecebido: true }, _count: { _all: true },
+  }).then((a) => ({ valor: saldoDoAgregado(a), quantidade: a._count._all }));
+  const pagar = (parte: ParteFinanceira) => prisma.contaPagar.aggregate({
+    where: { empresaId, AND: [periodo(parte) ?? {}, condCardPeriodoPagar(FILTRO_PARTE[parte].card, agora) ?? {}] as object[] },
+    _sum: { saldoRestante: true }, _count: { _all: true },
+  }).then((a) => ({ valor: Number(a._sum.saldoRestante ?? 0), quantidade: a._count._all }));
+  const [r, p] = await Promise.all([
+    ver.receber ? Promise.all(PARTES.map(receber)) : null,
+    Promise.all(PARTES.map(pagar)),
+  ]);
+  const lado = (xs: ParteValor[]) => Object.fromEntries(PARTES.map((k, i) => [k, xs[i]])) as LadoFinanceiro;
+  return { receber: r ? lado(r) : null, pagar: lado(p) };
+}
+
+/* ───────── Hoje (operacional) ───────── */
+
+/** OS de hoje, em execução agora e atrasadas pelo where da própria lista de OS; solicitações novas, a fila do portal/QR/WhatsApp */
+export async function dadosHoje(empresaId: string, quem: QuemVe | undefined, agora = new Date()) {
+  const contar = async (sp: Record<string, string>) => prisma.ordemServico.count({ where: await whereOrdensDaLista(empresaId, sp, agora, quem) });
+  const [osHoje, emExecucao, atrasadas, solicitacoes] = await Promise.all([
+    contar(FILTRO_HOJE.osHoje),
+    contar(FILTRO_HOJE.emExecucao),
+    contar(FILTRO_HOJE.atrasadas),
+    prisma.ordemServico.count({ where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE } as EscopoOs, filtroOrdens(quem)) }),
+  ]);
+  return { osHoje, emExecucao, atrasadas, solicitacoes };
+}
+
+/* ───────── Saldo em contas ───────── */
+
+/** O saldo de hoje de cada conta ativa (a regra única de lib/financeiro/movimentos) e o total, como em Contas financeiras */
+export async function dadosSaldo(empresaId: string, agora = new Date()) {
+  const [contas, saldos] = await Promise.all([
+    prisma.contaBancaria.findMany({
+      where: { empresaId, ativo: true }, take: 50,
+      orderBy: [{ padrao: "desc" }, { nome: "asc" }],
+      select: { id: true, nome: true, codigoBanco: true, banco: true, tipo: true },
+    }),
+    saldosDaEmpresa(empresaId, agora),
+  ]);
+  return {
+    total: saldos.total,
+    emBranco: saldos.emBranco,
+    contas: contas.map((c) => ({
+      id: c.id, nome: c.nome, codigoBanco: c.codigoBanco, banco: c.banco,
+      bancoNome: bancoDoCodigo(c.codigoBanco)?.nome ?? bancoDaConta(c),
+      saldo: saldos.porConta.get(c.id) ?? 0,
+    })),
+  };
+}
+
+/* ───────── Fluxo de caixa diário ───────── */
+
+/** Os dias do gráfico: a semana que passou e a que vem, com hoje no meio (como o Conta Azul) */
+export const DIAS_ANTES_FLUXO = 6;
+export const DIAS_DEPOIS_FLUXO = 7;
+
+/** O fluxo dos dias em volta de hoje, de todas as contas: a mesma conta do Fluxo de caixa (lib/financeiro/fluxo-diario) */
+export async function dadosFluxo(empresaId: string, agora = new Date()): Promise<{ dias: DiaFluxo[] }> {
+  const hoje = hojeBR(agora);
+  const de = diaMais(hoje, -DIAS_ANTES_FLUXO), ate = diaMais(hoje, DIAS_DEPOIS_FLUXO);
+  const e = await extratoDaEmpresa(empresaId, { de, ate }, agora);
+  return { dias: montarFluxoDiario(e, { de, ate }, hoje).dias };
+}
+
+/* ───────── Faturamento ───────── */
+
+/** O faturado de cada mês do ano corrente: o card "Total do período" da lista de contas a receber em cada mês */
+export async function dadosFaturamento(empresaId: string, agora = new Date()) {
+  const ano = hojeBR(agora).slice(0, 4);
+  const meses = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`);
+  const valores = await Promise.all(meses.map((mes) => prisma.contaReceber.aggregate({
+    where: { empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, condPeriodoVencimento(lerPeriodo({ mes }, agora)) ?? {}, condCardPeriodoReceber("TOTAL", agora) ?? {}] as object[] },
+    _sum: { valor: true },
+  }).then((a) => Number(a._sum.valor ?? 0))));
+  return { ano: Number(ano), mesAtual: hojeBR(agora).slice(0, 7), meses: meses.map((mes, i) => ({ mes, valor: valores[i] })) };
+}
+
+/* ───────── Equipe hoje ───────── */
+
+/**
+ * Os técnicos com atividade hoje (a regra do dia da Agenda, lib/dashboard/dados › dadosOsDoDia) e, de cada um, a
+ * atividade ATUAL: a que está em andamento; sem ela, a próxima ainda não concluída (null = o dia dele acabou).
+ */
+export async function dadosEquipe(empresaId: string, agora = new Date(), eo: EscopoOs = {}) {
+  const dia = await dadosOsDoDia(empresaId, agora, eo);
+  const pendentes = dia.total ? await prisma.atividadeOs.findMany({
+    where: {
+      empresaId, dataAgendada: { gte: inicioHojeBR(agora), lt: inicioHojeBR(agora, 1) }, status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
+      ordemServico: comEscopo({ status: { not: "CANCELADA" } } as EscopoOs, eo),
+    },
+    orderBy: [{ dataAgendada: "asc" }, { id: "asc" }], take: 200,
+    select: {
+      tecnicoId: true, status: true, dataAgendada: true, semHorario: true, iniciadaEm: true,
+      ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
+    },
+  }) : [];
+  const atual = new Map<string, (typeof pendentes)[number]>();
+  for (const a of pendentes) {
+    const chave = a.tecnicoId ?? "sem-tecnico";
+    const ja = atual.get(chave);
+    if (!ja || (a.status === "EM_ANDAMENTO" && ja.status !== "EM_ANDAMENTO")) atual.set(chave, a);
+  }
+  return {
+    outros: dia.outros,
+    linhas: dia.linhas.map((l) => {
+      const a = atual.get(l.chave);
+      return {
+        chave: l.chave, nome: l.nome, equipe: l.equipe ? rotuloEquipe(l.equipe) : null,
+        concluidas: l.concluidas, total: l.total, aoVivoDesde: l.aoVivoDesde,
+        atual: a ? {
+          osId: a.ordemServico.id, numero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
+          emAndamento: a.status === "EM_ANDAMENTO",
+          // a hora marcada (ou a do início, quando já começou); a visita "sem horário" fica sem hora
+          hora: a.status === "EM_ANDAMENTO" && a.iniciadaEm ? horaBR(a.iniciadaEm) : a.semHorario || !a.dataAgendada ? null : horaBR(a.dataAgendada),
+        } : null,
+      };
+    }),
+  };
+}
+
+/* ───────── Vence nos próximos dias ───────── */
+
+export interface ItemVencimento {
+  fonte: FonteVencimento;
+  /** "AAAA-MM-DD" */
+  data: string;
+  titulo: string;
+  detalhe: string | null;
+  href: string;
+}
+
+/** Quantos itens a lista mostra (o resto fica nas telas de cada módulo) */
+export const MAX_VENCIMENTOS = 8;
+
+/**
+ * O que vence de hoje até o fim do aviso de cada módulo (os dias que a empresa configurou, os mesmos das listas e do
+ * sino), em data: planos de PMOC, documentos da empresa, garantias de equipamentos, documentos, seguro e revisão da
+ * frota, e contratos. `ver`: as fontes que o perfil vê (e que a empresa tem ligadas).
+ */
+export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<FonteVencimento>, agora = new Date()) {
+  const hoje = hojeDiaCivil(agora);
+  const hojeChave = hojeBR(agora);
+  const ate = (dias: number) => hojeDiaCivil(agora, dias);
+  const fontes = await Promise.all([
+    ver.has("pmoc") ? avisosAtivos(empresaId, agora).then((xs) => xs
+      .filter((a) => a.tipo === "VENCENDO" && a.dataExpiracao >= hojeChave)
+      .map((a): ItemVencimento => ({ fonte: "pmoc", data: a.dataExpiracao, titulo: `PMOC ${a.nome}`, detalhe: a.cliente, href: `/pmoc/${a.pmocId}` }))) : [],
+    ver.has("documentosEmpresa") ? configDocumentos(empresaId).then(({ avisoDias }) => prisma.documentoEmpresa.findMany({
+      where: { empresaId, substituidoPorId: null, validoAte: { gte: hoje, lte: ate(avisoDias) } }, take: 50,
+      orderBy: { validoAte: "asc" }, select: { id: true, nome: true, validoAte: true },
+    })).then((xs) => xs.map((d): ItemVencimento => ({ fonte: "documentosEmpresa", data: chaveDiaCivil(d.validoAte!), titulo: d.nome, detalhe: "Documento da empresa", href: "/documentos-empresa" }))) : [],
+    ver.has("equipamentos") ? prazosAvisoDaEmpresa(empresaId).then((p) => prisma.equipamento.findMany({
+      where: { empresaId, ativo: true, garantiaAte: { gte: hoje, lte: ate(p.garantiaEquipamento) } }, take: 50,
+      orderBy: { garantiaAte: "asc" },
+      select: { id: true, nome: true, marca: true, modelo: true, garantiaAte: true, unidade: { select: { cliente: { select: { nome: true, nomeFantasia: true } } } } },
+    })).then((xs) => xs.map((e): ItemVencimento => ({
+      fonte: "equipamentos", data: chaveDiaCivil(e.garantiaAte!), titulo: `Garantia · ${e.nome || [e.marca, e.modelo].filter(Boolean).join(" ")}`,
+      detalhe: nomeCliente(e.unidade?.cliente), href: `/equipamentos/${e.id}`,
+    }))) : [],
+    ver.has("veiculos") ? diasAvisoVeiculoDaEmpresa(empresaId).then(async (dias) => {
+      const janela = { gte: hoje, lte: ate(dias) };
+      const [docs, veiculos] = await Promise.all([
+        prisma.veiculoDocumento.findMany({
+          where: { veiculo: { empresaId, status: { not: "INATIVO" } }, dataVencimento: janela }, take: 50, orderBy: { dataVencimento: "asc" },
+          select: { nome: true, dataVencimento: true, veiculo: { select: { id: true, placa: true } } },
+        }),
+        prisma.veiculo.findMany({
+          where: { empresaId, status: { not: "INATIVO" }, OR: [{ seguroVencimento: janela }, { proximaRevisaoData: janela }] }, take: 50,
+          select: { id: true, placa: true, modelo: true, seguroVencimento: true, proximaRevisaoData: true },
+        }),
+      ]);
+      const dentro = (d: Date | null) => !!d && d >= hoje && d <= ate(dias);
+      return [
+        ...docs.map((d): ItemVencimento => ({ fonte: "veiculos", data: chaveDiaCivil(d.dataVencimento!), titulo: `${d.nome} · ${d.veiculo.placa}`, detalhe: "Frota", href: `/veiculos/${d.veiculo.id}/editar?aba=documentos` })),
+        ...veiculos.flatMap((v) => [
+          ...(dentro(v.seguroVencimento) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.seguroVencimento!), titulo: `Seguro · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}` }] : []),
+          ...(dentro(v.proximaRevisaoData) ? [{ fonte: "veiculos" as const, data: chaveDiaCivil(v.proximaRevisaoData!), titulo: `Revisão · ${v.placa}`, detalhe: v.modelo, href: `/veiculos/${v.id}` }] : []),
+        ]),
+      ];
+    }) : [],
+    ver.has("contratos") ? diasAvisoContratoDaEmpresa(empresaId).then((dias) => prisma.contrato.findMany({
+      where: { empresaId, ...condContratoVencendo(dias, agora) }, take: 50, orderBy: { dataFim: "asc" },
+      select: { id: true, numero: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    })).then((xs) => xs.map((c): ItemVencimento => ({ fonte: "contratos", data: chaveDiaCivil(c.dataFim!), titulo: `Contrato ${c.numero}`, detalhe: nomeCliente(c.cliente), href: `/contratos/${c.id}` }))) : [],
+  ]);
+  const todos = fontes.flat().sort((a, b) => a.data.localeCompare(b.data) || a.titulo.localeCompare(b.titulo, "pt-BR"));
+  return { itens: todos.slice(0, MAX_VENCIMENTOS), total: todos.length };
+}
+
+/* ───────── Carregar as seções ───────── */
+
+export type DadosBloco = {
+  "receber-pagar": Awaited<ReturnType<typeof dadosReceberPagar>>;
+  hoje: Awaited<ReturnType<typeof dadosHoje>>;
+  saldo: Awaited<ReturnType<typeof dadosSaldo>>;
+  fluxo: Awaited<ReturnType<typeof dadosFluxo>>;
+  faturamento: Awaited<ReturnType<typeof dadosFaturamento>>;
+  equipe: Awaited<ReturnType<typeof dadosEquipe>>;
+  vencimentos: Awaited<ReturnType<typeof dadosVencimentos>>;
+};
+
+export interface ContextoUsuario {
+  empresaId: string;
+  podeVer: (modulo: string, acao?: string) => boolean;
+  /** COM-1: quem vê ("Ver só os próprios") */
+  quem?: QuemVe;
+  /** As fontes de "Vence nos próximos dias" que o perfil vê e a empresa tem ligadas (sem isso: as que o perfil vê) */
+  fontesVencimento?: ReadonlySet<FonteVencimento>;
+}
+
+/** Carrega só as seções pedidas; uma seção que falha não derruba o painel. */
+export async function carregarBlocos(ids: BlocoId[], ctx: ContextoUsuario, agora = new Date()) {
+  const { empresaId, podeVer } = ctx;
+  const eo = filtroOrdens(ctx.quem);
+  const fontes = ctx.fontesVencimento ?? new Set(FONTES_VENCIMENTOS.filter((m) => podeVer(m)));
+  const carregadores: { [K in BlocoId]: () => Promise<DadosBloco[K]> } = {
+    "receber-pagar": () => dadosReceberPagar(empresaId, { receber: podeVer("financeiro", "contasReceber") }, agora),
+    hoje: () => dadosHoje(empresaId, ctx.quem, agora),
+    saldo: () => dadosSaldo(empresaId, agora),
+    fluxo: () => dadosFluxo(empresaId, agora),
+    faturamento: () => dadosFaturamento(empresaId, agora),
+    equipe: () => dadosEquipe(empresaId, agora, eo),
+    vencimentos: () => dadosVencimentos(empresaId, fontes, agora),
+  };
+  const resultados = await Promise.allSettled(ids.map((id) => carregadores[id]()));
+  const dados: Partial<{ [K in BlocoId]: DadosBloco[K] | { erro: true } }> = {};
+  ids.forEach((id, i) => {
+    const r = resultados[i];
+    if (r.status === "fulfilled") (dados as Record<string, unknown>)[id] = r.value;
+    else {
+      console.error(`[dashboard] falha ao carregar a seção ${id}:`, r.reason);
+      (dados as Record<string, unknown>)[id] = { erro: true };
+    }
+  });
+  return dados;
+}

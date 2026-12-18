@@ -1,0 +1,171 @@
+import Link from "next/link";
+import { LogoBanco } from "@/components/financeiro/logo-banco";
+import { CartaoNumero, Painel, TituloSecao, Vazio } from "@/components/dashboard/ui";
+import { Rs } from "@/components/dashboard/valores";
+import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
+import { HREF_HOJE, hrefPagar, hrefReceber, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
+import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
+
+/**
+ * As seções da Visão geral (18/12). Os números são grandes e centrados, a cor fica só no valor (verde no que entra,
+ * vermelho no que sai) e cada número abre a lista que ele conta.
+ */
+
+type Acao = { rotulo: string; href: string } | null;
+
+/** Um lado da faixa financeira: Vencidos e Vencem hoje (com o Restante do mês embaixo), como no Conta Azul */
+function LadoReceberPagar({ id, titulo, lado, acao, tom, href }: {
+  id: "receber" | "pagar"; titulo: string; lado: LadoFinanceiro; acao: Acao; tom: "entrada" | "saida"; href: (p: ParteFinanceira) => string;
+}) {
+  return (
+    <section aria-labelledby={`secao-${id}`} className="min-w-0" data-bloco={id}>
+      <TituloSecao id={id} titulo={titulo} acao={acao} />
+      <div className="grid grid-cols-2 gap-3">
+        <CartaoNumero id={`${id}-vencidos`} valor={<Rs valor={lado.vencidos.valor} prefixoMenor />} rotulo="Vencidos" href={href("vencidos")} tom={tom} />
+        <CartaoNumero id={`${id}-hoje`} valor={<Rs valor={lado.hoje.valor} prefixoMenor />} rotulo="Vencem hoje" href={href("hoje")} tom={tom}
+          extra={<Link href={href("restante")} className="hover:underline" data-numero-painel={`${id}-restante`}>Restante do mês: <Rs valor={lado.restante.valor} /></Link>} />
+      </div>
+    </section>
+  );
+}
+
+export function SecaoReceberPagar({ d, novaReceita, novaDespesa }: { d: DadosBloco["receber-pagar"]; novaReceita: Acao; novaDespesa: Acao }) {
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-5" data-bloco="receber-pagar">
+      {d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} />}
+      <LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} />
+    </div>
+  );
+}
+
+export function SecaoHoje({ d, novaOs }: { d: DadosBloco["hoje"]; novaOs: Acao }) {
+  const numeros = [
+    { id: "osHoje", rotulo: "OS de hoje", valor: d.osHoje },
+    { id: "emExecucao", rotulo: "Em execução agora", valor: d.emExecucao },
+    { id: "atrasadas", rotulo: "Atrasadas", valor: d.atrasadas },
+    { id: "solicitacoes", rotulo: "Solicitações novas", valor: d.solicitacoes },
+  ] as const;
+  return (
+    <section aria-labelledby="secao-hoje" data-bloco="hoje">
+      <TituloSecao id="hoje" titulo="Hoje" acao={novaOs} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {numeros.map((n) => (
+          <CartaoNumero key={n.id} id={n.id} valor={n.valor.toLocaleString("pt-BR")} rotulo={n.rotulo} href={HREF_HOJE[n.id]}
+            tom={n.id === "atrasadas" && n.valor > 0 ? "saida" : "neutro"} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtrato: boolean }) {
+  return (
+    <Painel id="saldo" titulo="Saldo em contas">
+      <Link href="/financeiro/contas-financeiras" className="block text-center hover:opacity-80" data-numero-painel="saldo-total">
+        <Rs valor={d.total} className="block font-display text-[22px] font-medium text-ink" />
+        <span className="block text-xs text-ink-muted mt-1">Valor total</span>
+      </Link>
+      {d.contas.length === 0 ? <Vazio>Nenhuma conta cadastrada.</Vazio> : (
+        <ul className="mt-4 divide-y divide-surface-linha border-t border-surface-linha max-h-64 overflow-y-auto" data-contas-painel>
+          {d.contas.map((c) => {
+            const corpo = (
+              <>
+                <LogoBanco codigoBanco={c.codigoBanco} banco={c.banco} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm text-ink truncate">{c.nome}</span>
+                  <span className="block text-xs text-ink-muted truncate">{c.bancoNome}</span>
+                </span>
+                <Rs valor={c.saldo} className="text-sm text-ink" />
+              </>
+            );
+            return (
+              <li key={c.id} data-conta-painel={c.id}>
+                {verExtrato
+                  ? <Link href={`/financeiro/contas-financeiras/${encodeURIComponent(c.id)}`} className="flex items-center gap-3 py-2.5 hover:bg-surface-alt -mx-2 px-2 rounded-md">{corpo}</Link>
+                  : <div className="flex items-center gap-3 py-2.5">{corpo}</div>}
+              </li>
+            );
+          })}
+          {d.emBranco !== 0 && (
+            <li className="flex items-center gap-3 py-2.5" data-conta-painel="em-branco">
+              <span className="min-w-0 flex-1 text-sm text-ink-muted truncate">(Em branco)</span>
+              <Rs valor={d.emBranco} className="text-sm text-ink" />
+            </li>
+          )}
+        </ul>
+      )}
+    </Painel>
+  );
+}
+
+export function SecaoFluxo({ d }: { d: DadosBloco["fluxo"] }) {
+  return <Painel id="fluxo" titulo="Fluxo de caixa diário"><GraficoFluxoPainel dias={d.dias} /></Painel>;
+}
+
+export function SecaoFaturamento({ d }: { d: DadosBloco["faturamento"] }) {
+  return <Painel id="faturamento" titulo={`Faturamento ${d.ano}`}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} /></Painel>;
+}
+
+export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {
+  return (
+    <Painel id="equipe" titulo="Equipe hoje" className={className}>
+      {d.linhas.length === 0 ? <Vazio>Nenhuma atividade hoje.</Vazio> : (
+        <div className="-mx-5 -my-5 overflow-x-auto">
+          <table className="w-full text-sm" data-tabela-equipe>
+            <thead>
+              <tr className="text-left text-xs text-ink-muted border-b border-surface-linha">
+                <th className="font-medium px-5 py-2.5">Técnico</th>
+                <th className="font-medium px-3 py-2.5 max-sm:hidden">Equipe</th>
+                <th className="font-medium px-3 py-2.5 text-right whitespace-nowrap">Concluídas</th>
+                <th className="font-medium px-3 py-2.5">Atividade atual</th>
+                <th className="font-medium px-5 py-2.5 text-right max-sm:hidden">Horário</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-surface-linha">
+              {d.linhas.map((l) => {
+                const horario = l.atual ? (l.atual.emAndamento ? `em execução${l.atual.hora ? ` desde ${l.atual.hora}` : ""}` : l.atual.hora ?? "sem horário") : "—";
+                return (
+                  <tr key={l.chave} data-linha-equipe={l.chave}>
+                    <td className="px-5 py-2.5 text-ink max-sm:pr-2">{l.nome}</td>
+                    <td className="px-3 py-2.5 text-ink-muted whitespace-nowrap max-sm:hidden">{l.equipe ?? "—"}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-ink">{l.concluidas}/{l.total}</td>
+                    <td className="px-3 py-2.5 min-w-0 max-w-[9rem] sm:max-w-[16rem] max-sm:pr-5">
+                      {l.atual
+                        ? <Link href={`/ordens/${l.atual.osId}`} className="block truncate text-ink hover:underline" data-atual-os={l.atual.numero}><span className="tabular-nums text-ink-muted mr-1.5">{l.atual.numero}</span>{l.atual.cliente}</Link>
+                        : <span className="text-ink-muted">—</span>}
+                      {l.atual && <span className="sm:hidden block text-xs text-ink-muted tabular-nums">{horario}</span>}
+                    </td>
+                    <td className="px-5 py-2.5 text-right whitespace-nowrap tabular-nums text-ink max-sm:hidden">{horario}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {d.outros > 0 && <p className="px-5 py-2 text-xs text-ink-muted border-t border-surface-linha"><Link href="/calendario?view=semanal" className="hover:underline">+ {d.outros} na agenda</Link></p>}
+        </div>
+      )}
+    </Painel>
+  );
+}
+
+export function SecaoVencimentos({ d }: { d: DadosBloco["vencimentos"] }) {
+  return (
+    <Painel id="vencimentos" titulo="Vence nos próximos dias">
+      {d.itens.length === 0 ? <Vazio>Nada vence nos próximos dias.</Vazio> : (
+        <ul className="-my-2 divide-y divide-surface-linha" data-lista-vencimentos>
+          {d.itens.map((i) => (
+            <li key={`${i.fonte}-${i.href}-${i.titulo}`}>
+              <Link href={i.href} className="flex items-baseline gap-3 py-2.5 hover:bg-surface-alt -mx-2 px-2 rounded-md" data-vencimento={i.fonte}>
+                <span className="w-11 shrink-0 text-xs tabular-nums text-ink-muted">{`${i.data.slice(8, 10)}/${i.data.slice(5, 7)}`}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm text-ink truncate">{i.titulo}</span>
+                  {i.detalhe && <span className="block text-xs text-ink-muted truncate">{i.detalhe}</span>}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Painel>
+  );
+}

@@ -61,33 +61,7 @@ async function montar(elemento: React.ReactElement) {
   await esperar();
 }
 
-const RESUMO = {
-  temObra: true as const, emAndamento: 6, comAlerta: 3, atrasadas: 1,
-  obras: [
-    { id: "pA", numero: "OBR-1", titulo: "Sede (fictícia)", alertas: [{ tipo: "ATRASADA" as const, detalhe: "5 dias" }, { tipo: "MATERIAL" as const, detalhe: "2 itens" }] },
-    { id: "pM", numero: "OBR-3", titulo: "Loja (fictícia)", alertas: [{ tipo: "MEDICAO_AGUARDANDO" as const, detalhe: "9 dias" }] },
-  ],
-};
-
-describe("a tela inicial: o bloco Obras em andamento", () => {
-  it("os números levam à lista filtrada; cada alerta leva à aba da obra que resolve", async () => {
-    const { BlocoObras } = await import("@/components/dashboard/blocos");
-    await montar(createElement(BlocoObras, { d: RESUMO }));
-    expect(texto($("[data-bloco='obras'], #obras, section"))).toContain("Obras em andamento");
-    const links = $$("a").map((a) => a.getAttribute("href"));
-    expect(links).toEqual(expect.arrayContaining(["/projetos?situacao=ANDAMENTO", "/projetos?alerta=1", "/projetos?atrasadas=1"]));
-    expect($$("[data-obra-alerta]").map((o) => o.getAttribute("data-obra-alerta"))).toEqual(["OBR-1", "OBR-3"]);
-    expect($$("[data-obra-alerta='OBR-1'] [data-alerta]").map((a) => [texto(a), a.getAttribute("href")])).toEqual([
-      ["Atrasada · 5 dias", "/projetos/pA?aba=resumo"], ["Material faltando · 2 itens", "/projetos/pA?aba=materiais"],
-    ]);
-    expect($("[data-obra-alerta='OBR-3'] [data-alerta]")?.getAttribute("href")).toBe("/projetos/pM?aba=medicoes");
-  });
-  it("sem obra na empresa, o bloco não aparece", async () => {
-    const { BlocoObras } = await import("@/components/dashboard/blocos");
-    await montar(createElement("div", { "data-raiz": "" }, createElement(BlocoObras, { d: { temObra: false, emAndamento: 0, comAlerta: 0, atrasadas: 0, obras: [] } })));
-    expect(texto($("[data-raiz]"))).toBe("");
-  });
-});
+// O bloco "Obras em andamento" saiu do painel na Visão geral (18/12): as obras e os alertas seguem em /projetos
 
 describe("os alertas: a ordem e o rótulo", () => {
   it("na ordem fixa, sem repetir o tipo", async () => {

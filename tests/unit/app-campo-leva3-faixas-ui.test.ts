@@ -60,7 +60,7 @@ const fetchApp = vi.fn(async (url: string) => {
 let root: Root | null = null; let caixa: HTMLDivElement; let banco: BancoTecnico; let motor: MotorSync;
 beforeAll(async () => {
   await Promise.all([import("@/components/tecnico/contexto"), import("@/components/tecnico/execucao"), import("@/components/cadastros/editores/checklist-tipo"),
-    import("@/components/dashboard/blocos"), import("@/components/relatorio/relatorio-os-documento")]);
+    import("@/components/relatorio/relatorio-os-documento")]);
 }, 120_000);
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(MEIO_DIA);
@@ -224,21 +224,7 @@ describe("escritório: faixa no tipo de equipamento", () => {
 });
 
 describe("escritório: os destaques", () => {
-  it("painel: o card 'Fora do esperado' leva à OS e lista as últimas; sem o dado, o card não aparece", async () => {
-    const { BlocoEquipamentos } = await import("@/components/dashboard/blocos");
-    const d = { total: 12, garantiaVencendo: 0, garantiaVigente: 7, semQr: 0, foraDaFaixa: { equipamentos: 2, ultimas: [
-      { id: "r1", equipamento: "Split sala 1", item: "Pressão de sucção", valor: 95, unidade: "psi", faixa: { min: 115, max: 140 }, os: { id: "os1", numero: "OS-1" } },
-    ] } };
-    await montar(createElement(BlocoEquipamentos as any, { d, temQr: true }));
-    expect(texto(document.body)).toContain("Fora do esperado");
-    expect(texto(document.body)).toContain("equipamentos · 30 dias");
-    const link = $("[data-fora-da-faixa-painel] a") as HTMLAnchorElement;
-    expect(link.getAttribute("href")).toBe("/ordens/os1?aba=relatorios");
-    expect(texto(link)).toBe("Split sala 1 · Pressão de sucção 95 psiOS-1 · esperado 115–140 psi");
-    act(() => root!.unmount()); caixa.remove(); root = null;
-    await montar(createElement(BlocoEquipamentos as any, { d: { total: 12, garantiaVencendo: 0, garantiaVigente: 7, semQr: 0 }, temQr: true }));
-    expect(texto(document.body)).not.toContain("Fora do esperado");
-  });
+  // O card "Fora do esperado" saiu do painel com o bloco Equipamentos (Visão geral, 18/12); a lista segue em /equipamentos?medicao=fora
 
   it("relatório: a medição fora sai destacada com a faixa; a dentro mostra o esperado; o equipamento conta as fora", async () => {
     const { BlocoEquip } = await import("@/components/relatorio/relatorio-os-documento");

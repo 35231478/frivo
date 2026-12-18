@@ -171,20 +171,7 @@ describe("cabeçalho da OS", () => {
   }, 60_000);
 });
 
-describe("painel: OS do dia por técnico", () => {
-  it("o técnico com atividade correndo mostra o estado do app; o outro, a conta de sempre", async () => {
-    const { BlocoOsDoDia } = await import("@/components/dashboard/blocos");
-    await montar(createElement(BlocoOsDoDia, { d: { total: 5, outros: 0, linhas: [
-      { chave: "t1", nome: "João Silva", equipe: "Alfa", total: 3, concluidas: 1, emAndamento: 1, aoVivoDesde: ha(72) },
-      { chave: "t2", nome: "Bia Reis", equipe: null, total: 2, concluidas: 0, emAndamento: 1, aoVivoDesde: null },
-    ] } } as any));
-    const linhas = [...document.querySelectorAll("li")];
-    expect(txt(linhas[0])).toContain("Equipe Alfa · 1 concluída · Em andamento há 1h12");
-    expect(linhas[0].querySelector("[data-andamento-ao-vivo] [data-ponto-estado]")!.getAttribute("data-pulsa")).toBe("true");
-    expect(txt(linhas[1])).toContain("0 concluídas · 1 em andamento");
-    expect(linhas[1].querySelector("[data-andamento-ao-vivo]")).toBeNull();
-  });
-});
+// O bloco "OS do dia por técnico" do painel deu lugar à tabela "Equipe hoje" (Visão geral, 18/12): tests/unit/visao-geral-ui.test.ts
 
 describe("mapa", () => {
   const OS: OsNoMapa = { osId: "os1", numero: "OS-0101", atividadeId: "a1", titulo: "Preventiva", cliente: "Hospital Santa Luzia", situacao: "EM_ANDAMENTO", aoVivoDesde: ha(72) };

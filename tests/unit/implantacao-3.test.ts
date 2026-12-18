@@ -423,8 +423,8 @@ describe("tela: Implantação", () => {
     await render(createElement(DestaqueImplantacao, { progresso: progresso(montarEtapas({ ...CHEIO, equipamentos: 0, veiculos: 0 }, () => true)) }));
     const a = $("[data-implantacao-destaque]")!;
     expect(a.dataset.implantacaoDestaque).toBe("71");
-    expect(a.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=implantacao");
-    // 16/12 (Painel sem cara de IA): "Implantação · 5 de 7 etapas concluídas · Próxima: …", sem ícone
-    expect(a.textContent).toMatch(/Implantação.*5 de 7 etapas concluídas.*Próxima: Equipamentos.*71%.*Continuar implantação/);
+    // 18/12 (Visão geral): uma faixa fina no topo, com o link "Continuar implantação"; sem ícone e sem barra
+    expect(a.querySelector("a")!.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=implantacao");
+    expect(a.textContent).toMatch(/Implantação.*5 de 7 etapas concluídas.*Próxima: Equipamentos.*Continuar implantação/);
   });
 });

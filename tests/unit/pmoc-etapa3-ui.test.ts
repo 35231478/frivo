@@ -379,30 +379,13 @@ describe("PMOC › Configurações (na lista)", () => {
   });
 });
 
-describe("Dashboard › bloco PMOC", () => {
-  it("vigentes, vencendo (na antecedência da empresa) e expirados, com os planos em aviso e o link de cada um", async () => {
-    const { BlocoPmoc } = await import("@/components/dashboard/blocos");
-    await montar(createElement(BlocoPmoc, { d: { vigentes: 7, diasAviso: 45, vencendo: 2, expirados: 1, avisos: [
-      { id: "p9", nome: "PMOC do anexo", cliente: "Hospital Santa Clara", tipo: "EXPIRADO", texto: "Expirou há 3 dias (09/11/2026)" },
-      { id: "p1", nome: "PMOC 2026 — Hospital", cliente: "Hospital Santa Clara", tipo: "VENCENDO", texto: "Expira em 12 dias (24/11/2026)" },
-    ] } }));
-    expect(texto()).toContain("Vigentes7");
-    expect(texto()).toContain("Vencendo2em até 45 dias");
-    expect(texto()).toContain("Expirados1");
-    expect($$("[data-avisos-pmoc] a").map((a) => [a.getAttribute("href"), texto(a)])).toEqual([
-      ["/pmoc/p9", "PMOC do anexoHospital Santa Clara · Expirou há 3 dias (09/11/2026)"],
-      ["/pmoc/p1", "PMOC 2026 — HospitalHospital Santa Clara · Expira em 12 dias (24/11/2026)"],
-    ]);
-    expect($$("a").map((a) => a.getAttribute("href"))).toEqual(expect.arrayContaining(["/pmoc", "/pmoc?status=VIGENTE", "/pmoc?status=VENCENDO", "/pmoc?status=EXPIRADO"]));
-    await montar(createElement(BlocoPmoc, { d: { vigentes: 3, diasAviso: 30, vencendo: 0, expirados: 0, avisos: [] } }));
-    expect($("[data-avisos-pmoc]")).toBeNull();
-  });
-
-  it("o bloco só existe para quem vê o PMOC", async () => {
+// Visão geral (18/12): o bloco PMOC saiu do painel; os planos que vencem entram em "Vence nos próximos dias"
+describe("Dashboard › PMOC em Vence nos próximos dias", () => {
+  it("a seção existe para quem vê só o PMOC; sem nenhuma das fontes, some", async () => {
     const { blocosPermitidos } = await import("@/lib/dashboard/blocos");
     const ids = (p: Permissoes) => blocosPermitidos(p, "OPERADOR").map((b) => b.id);
-    expect(ids(SO_VER)).toEqual(["pmoc"]);
-    expect(ids(montarPermissoes({ ordens: ["visualizar"], equipamentos: ["visualizar"] }))).not.toContain("pmoc");
-    expect(ids(permissoesTotais())).toContain("pmoc");
+    expect(ids(SO_VER)).toEqual(["vencimentos"]);
+    expect(ids(montarPermissoes({ ordens: ["visualizar"] }))).not.toContain("vencimentos");
+    expect(ids(permissoesTotais())).toContain("vencimentos");
   });
 });
