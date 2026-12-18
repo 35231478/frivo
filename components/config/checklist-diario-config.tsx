@@ -17,10 +17,11 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { SIGLAS_DIAS, NOMES_DIAS, MSG_PORTEIRO_SEM_MODELO, dataDaChave, type ConfigChecklistDiario } from "@/lib/checklist-diario/regras";
+import { EXPLICACAO_FREQUENCIA, frequenciaValida, rotuloFrequencia } from "@/lib/veiculos/frequencia-checklist";
 
 export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGerenciar, sugestaoPadrao, podeUsarResponsavel }: {
   inicial: ConfigChecklistDiario;
-  modelos: { id: string; nome: string }[];
+  modelos: { id: string; nome: string; frequencia?: string }[];
   colaboradores: { id: string; nome: string; veiculo: string | null }[];
   podeGerenciar: boolean;
   /** QA-57: responsáveis de veículo sem veículo padrão */
@@ -50,13 +51,15 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
   const muda = (parte: Partial<ConfigChecklistDiario>) => { setErro(""); setC((a) => ({ ...a, ...parte })); };
   const bloqueado = !podeGerenciar;
   const comVeiculo = colaboradores.filter((x) => x.veiculo);
+  const modeloEscolhido = modelos.find((m) => m.id === c.templateId) ?? null;
 
   async function salvar() {
     if (c.ativo && !c.templateId) { setErro(MSG_PORTEIRO_SEM_MODELO); return; }
     setSalvando(true);
     try {
       // O "desde" (dia em que a regra foi ligada) é do sistema: não vai na gravação
-      const { desde: _desde, ...editavel } = c;
+      // A frequência é do modelo (FR 4): também não vai
+      const { desde: _desde, frequencia: _frequencia, ...editavel } = c;
       const r = await fetch("/api/checklist-diario/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(editavel) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar."); return; }
@@ -115,6 +118,14 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
           <option value="">Selecione</option>
           {modelos.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
         </Select>
+        {/* FR 4: a frequência do modelo vale; nos dias marcados, o app cobra até o checklist do período ser feito */}
+        {modeloEscolhido && (
+          <span className="block text-xs text-ink-muted" data-diario-frequencia>
+            {`Frequência do modelo: ${rotuloFrequencia(modeloEscolhido.frequencia)}. ${EXPLICACAO_FREQUENCIA[frequenciaValida(modeloEscolhido.frequencia)]}`}
+            {frequenciaValida(modeloEscolhido.frequencia) !== "DIARIO" && " Nos dias marcados, o app cobra até ele ser feito."}
+            {" Para mudar, edite o modelo abaixo."}
+          </span>
+        )}
       </label>
 
       <fieldset className="space-y-2" disabled={bloqueado}>

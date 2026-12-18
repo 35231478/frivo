@@ -8,19 +8,19 @@ import {
   type ResumoPorteiro, type RegistroHistorico,
 } from "@/lib/checklist-diario/regras";
 
-const LIGADO = { ativo: true, dias: [1, 2, 3, 4, 5], templateId: "tpl", todos: true, tecnicos: [] as string[], desde: null as string | null };
+const LIGADO = { ativo: true, dias: [1, 2, 3, 4, 5], templateId: "tpl", todos: true, tecnicos: [] as string[], desde: null as string | null, frequencia: "DIARIO" as const };
 // 2027-01-04 = segunda; 2027-01-09 = sábado; 2027-01-10 = domingo
 const SEG = "2027-01-04", SAB = "2027-01-09", DOM = "2027-01-10";
 
 describe("configuração", () => {
   it("padrão: desligado, segunda a sexta, todos, sem modelo", () => {
-    expect(CONFIG_DIARIO_PADRAO).toEqual({ ativo: false, dias: [1, 2, 3, 4, 5], templateId: null, todos: true, tecnicos: [], desde: null });
+    expect(CONFIG_DIARIO_PADRAO).toEqual({ ativo: false, dias: [1, 2, 3, 4, 5], templateId: null, todos: true, tecnicos: [], desde: null, frequencia: "DIARIO" });
     expect(normalizarConfigDiario(null)).toEqual(CONFIG_DIARIO_PADRAO);
     expect(normalizarConfigDiario(null).dias).not.toBe(CONFIG_DIARIO_PADRAO.dias); // cópia, não a mesma lista
   });
   it("lê as colunas: só `true` liga; dias válidos sem repetir; todos só desliga com false", () => {
     expect(normalizarConfigDiario({ checklistDiarioAtivo: true, checklistDiarioDias: [5, 1, 1, 9, -1], checklistDiarioTemplateId: "t", checklistDiarioTodos: false, checklistDiarioTecnicos: ["a", "a", ""] }))
-      .toEqual({ ativo: true, dias: [1, 5], templateId: "t", todos: false, tecnicos: ["a"], desde: null });
+      .toEqual({ ativo: true, dias: [1, 5], templateId: "t", todos: false, tecnicos: ["a"], desde: null, frequencia: "DIARIO" });
     expect(normalizarConfigDiario({ checklistDiarioAtivo: null, checklistDiarioTodos: null, checklistDiarioTemplateId: "" })).toMatchObject({ ativo: false, todos: true, templateId: null, dias: [1, 2, 3, 4, 5] });
     expect(diasValidos([6, 0, 3.5, "2", null])).toEqual([0, 2, 6]);
     expect(diasValidos(undefined)).toEqual([]);

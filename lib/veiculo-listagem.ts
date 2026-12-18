@@ -1,8 +1,9 @@
 import type { Prisma } from "@prisma/client";
-import { hojeDiaCivil, inicioHojeBR } from "@/lib/fuso";
+import { chaveDiaBR, hojeDiaCivil, inicioHojeBR } from "@/lib/fuso";
 import { prisma } from "@/lib/prisma";
 import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
+import { whereChecklistNoPeriodo } from "@/lib/veiculos/frequencia-checklist";
 
 /**
  * Filtros/ordenação/indicadores da listagem de veículos, lidos da URL (server-side) —
@@ -64,7 +65,7 @@ export function datasAviso(agora = new Date(), dias = VEICULO_AVISO_DIAS_PADRAO)
 
 /** `where` de cada aviso. Documento = qualquer documento com vencimento OU o seguro. */
 export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICULO_AVISO_DIAS_PADRAO): Prisma.VeiculoWhereInput | null {
-  const { inicioHoje, limite, inicioHojeInstante } = datasAviso(agora, dias);
+  const { inicioHoje, limite } = datasAviso(agora, dias);
   switch (aviso) {
     case "doc_vencido":
       return { OR: [{ documentos: { some: { dataVencimento: { lt: inicioHoje } } } }, { seguroVencimento: { lt: inicioHoje } }] };
@@ -78,9 +79,9 @@ export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICU
     case "revisao_proxima":
       return { proximaRevisaoData: { gte: inicioHoje, lt: limite } };
     case "sem_checklist":
-      // Mesma regra do alerta "checklist pendente": veículo em uso sem checklist preenchido hoje
-      // (checklist inativado não conta: é como se não tivesse sido preenchido)
-      return { status: { not: "INATIVO" }, checklists: { none: { criadoEm: { gte: inicioHojeInstante }, inativadoEm: null } } };
+      // Mesma regra do alerta "Checklists pendentes": veículo em uso sem checklist que valha no período (FR 4: a
+      // frequência do modelo; o diário vale hoje, o semanal a semana…). Checklist inativado não conta.
+      return { status: { not: "INATIVO" }, checklists: { none: whereChecklistNoPeriodo(chaveDiaBR(agora)) } };
     default:
       return null;
   }

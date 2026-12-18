@@ -4,6 +4,9 @@
  * - Nos dias da semana que a empresa escolher (dia civil de Brasília), o colaborador obrigado — com veículo padrão
  *   ativo — só usa o app depois do checklist do dia ou de "Hoje não vou usar o veículo". Feito uma vez, libera o dia.
  * - Quem é obrigado: todos com veículo padrão (o padrão) ou só os colaboradores escolhidos pela empresa.
+ * - FR 4 (18/12): a frequência do modelo vale. Diário = um por dia (como sempre); semanal, quinzenal ou mensal = nos
+ *   dias escolhidos o app cobra até o checklist do PERÍODO ser feito (lib/veiculos/frequencia-checklist). O "não vou
+ *   usar" libera só o dia.
  * - Problema na inspeção não trava: o checklist fica "Com alertas", o gestor vê no sino, o técnico segue.
  * - NUNCA prende o técnico: o que o aparelho já registrou hoje libera (mesmo sem ter subido); sem o resumo do dia
  *   (opção desligada, módulo Frota desligado, sem veículo…), não há porteiro.
@@ -13,6 +16,7 @@
 import { chaveDiaBR } from "@/lib/fuso";
 import type { ItemDoModelo } from "@/lib/veiculos/checklist";
 import type { FotosPedidasPorteiro } from "@/lib/veiculos/pedido-fotos";
+import { frequenciaValida, mesmoPeriodo, type FrequenciaChecklist } from "@/lib/veiculos/frequencia-checklist";
 
 export type SituacaoDiario = "FEITO" | "NAO_VAI_USAR";
 
@@ -29,12 +33,17 @@ export interface ConfigChecklistDiario {
    * null = sem limite (ligada antes de o sistema guardar esse dia).
    */
   desde: string | null;
+  /** FR 4: a frequência do modelo escolhido (vem do modelo; diário sem modelo) */
+  frequencia: FrequenciaChecklist;
 }
 
-/** O que a tela de Configurações grava; o `desde` é do sistema (o dia em que a regra foi ligada) */
-export type ConfigDiarioEditavel = Omit<ConfigChecklistDiario, "desde">;
+/**
+ * O que a tela de Configurações grava; o `desde` é do sistema (o dia em que a regra foi ligada) e a frequência é do
+ * modelo (Configurações › Checklists de veículo › o modelo)
+ */
+export type ConfigDiarioEditavel = Omit<ConfigChecklistDiario, "desde" | "frequencia">;
 
-export const CONFIG_DIARIO_PADRAO: ConfigChecklistDiario = { ativo: false, dias: [1, 2, 3, 4, 5], templateId: null, todos: true, tecnicos: [], desde: null };
+export const CONFIG_DIARIO_PADRAO: ConfigChecklistDiario = { ativo: false, dias: [1, 2, 3, 4, 5], templateId: null, todos: true, tecnicos: [], desde: null, frequencia: "DIARIO" };
 
 export const NOMES_DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"] as const;
 export const SIGLAS_DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
@@ -49,6 +58,7 @@ export function normalizarConfigDiario(row: {
   checklistDiarioAtivo?: boolean | null; checklistDiarioDias?: readonly number[] | null; checklistDiarioTemplateId?: string | null;
   checklistDiarioTodos?: boolean | null; checklistDiarioTecnicos?: readonly string[] | null;
   checklistDiarioDesde?: Date | string | null;
+  checklistDiarioTemplate?: { frequencia?: string | null } | null;
 } | null | undefined): ConfigChecklistDiario {
   if (!row) return { ...CONFIG_DIARIO_PADRAO, dias: [...CONFIG_DIARIO_PADRAO.dias] };
   const desde = row.checklistDiarioDesde instanceof Date ? row.checklistDiarioDesde.toISOString().slice(0, 10) : row.checklistDiarioDesde ?? null;
@@ -59,6 +69,7 @@ export function normalizarConfigDiario(row: {
     todos: row.checklistDiarioTodos !== false,
     tecnicos: [...new Set((row.checklistDiarioTecnicos ?? []).filter(Boolean))],
     desde: chaveValida(desde) ? desde : null,
+    frequencia: row.checklistDiarioTemplateId ? frequenciaValida(row.checklistDiarioTemplate?.frequencia) : "DIARIO",
   };
 }
 
@@ -121,6 +132,10 @@ export interface ResumoPorteiro {
   modelo: { id: string; nome: string; itens: ItemDoModelo[] };
   /** O registro do servidor no dia `diaServidor` (null = nenhum ainda) */
   registro: { dia: string; situacao: SituacaoDiario } | null;
+  /** FR 4: a frequência do modelo. Ausente = diário (a página guardada no aparelho antes desta mudança) */
+  frequencia?: FrequenciaChecklist;
+  /** FR 4: o dia do checklist FEITO no período de `diaServidor` (semanal, quinzenal, mensal). Ausente = nenhum */
+  feitoNoPeriodo?: string | null;
   /** D13 — o checklist feito hoje, para corrigir até o fim do dia (as respostas; a foto só "tem"). Ausente = nenhum. */
   feitoHoje?: { itens: { itemTemplateId: string; valor: string | null; temFoto: boolean }[]; observacaoGeral: string | null } | null;
   /**
@@ -133,13 +148,37 @@ export interface ResumoPorteiro {
 /**
  * Hoje o porteiro aparece? Só com resumo (o servidor decidiu que o colaborador é obrigado), num dia de checklist, e
  * sem registro de hoje — nem no servidor nem no aparelho (o que ficou guardado para subir depois também libera).
+ * FR 4: com frequência semanal, quinzenal ou mensal, o checklist FEITO no período também libera (o "não vou usar"
+ * libera só o dia dele).
  */
-export function porteiroAberto(resumo: ResumoPorteiro | null | undefined, hoje: string, diasRegistradosNoAparelho: readonly string[] = []): boolean {
+export function porteiroAberto(
+  resumo: ResumoPorteiro | null | undefined, hoje: string,
+  registradosNoAparelho: readonly (string | { dia: string; situacao: SituacaoDiario })[] = [],
+): boolean {
   if (!resumo || !chaveValida(hoje)) return false;
   if (!resumo.dias.includes(diaDaSemana(hoje))) return false;
   if (resumo.registro?.dia === hoje) return false;
-  if (diasRegistradosNoAparelho.includes(hoje)) return false;
-  return true;
+  const doAparelho = registradosNoAparelho.map((r) => (typeof r === "string" ? { dia: r, situacao: null } : r));
+  if (doAparelho.some((r) => r.dia === hoje)) return false;
+  return !feitoNoPeriodo(resumo, hoje, doAparelho);
+}
+
+/**
+ * FR 4: o checklist do período já foi feito (servidor ou aparelho)? Diário: nunca (cada dia pede o seu). O dia do
+ * feito, ou null.
+ */
+export function feitoNoPeriodo(
+  resumo: Pick<ResumoPorteiro, "frequencia" | "feitoNoPeriodo" | "registro">, hoje: string,
+  doAparelho: readonly { dia: string; situacao: SituacaoDiario | null }[] = [],
+): string | null {
+  const freq = frequenciaValida(resumo.frequencia);
+  if (freq === "DIARIO") return null;
+  const candidatos = [
+    resumo.feitoNoPeriodo ?? null,
+    resumo.registro?.situacao === "FEITO" ? resumo.registro.dia : null,
+    ...doAparelho.filter((r) => r.situacao === "FEITO").map((r) => r.dia),
+  ];
+  return candidatos.find((d): d is string => !!d && d <= hoje && mesmoPeriodo(freq, d, hoje)) ?? null;
 }
 
 /** O que o servidor faz com um envio do aparelho, diante do que já existe naquele dia para o colaborador */
@@ -233,7 +272,8 @@ export interface LinhaHistorico {
 /**
  * As linhas do histórico no período: cada registro gravado e, para cada dia de checklist (pela configuração ATUAL) e
  * cada colaborador obrigado HOJE sem registro naquele dia, uma linha "Sem registro" (dia passado) ou "Ainda não fez"
- * (hoje). Dias futuros não entram. Mais novo primeiro; no mesmo dia, por nome.
+ * (hoje). Dias futuros não entram. FR 4: semanal, quinzenal ou mensal, o dia coberto pelo checklist FEITO do mesmo
+ * período não é cobrado. Mais novo primeiro; no mesmo dia, por nome.
  */
 export function linhasDoHistorico(p: {
   config: ConfigChecklistDiario; obrigados: readonly ObrigadoHistorico[]; registros: readonly RegistroHistorico[];
@@ -244,12 +284,17 @@ export function linhasDoHistorico(p: {
     situacao: situacaoNoHistorico(r, r.dia, p.hoje),
   }));
   const feitos = new Set(p.registros.map((r) => `${r.tecnicoId}|${r.dia}`));
+  // FR 4: semanal, quinzenal ou mensal — o checklist FEITO no período cobre os outros dias dele
+  const freq = frequenciaValida(p.config.frequencia);
+  const feitosNoPeriodo = p.registros.filter((r) => r.situacao === "FEITO");
+  const cobertoNoPeriodo = (tecnicoId: string, dia: string) =>
+    freq !== "DIARIO" && feitosNoPeriodo.some((r) => r.tecnicoId === tecnicoId && mesmoPeriodo(freq, r.dia, dia));
   const fim = p.ate < p.hoje ? p.ate : p.hoje;
   // limite de segurança: no máximo ~1 ano de dias
   for (let dia = p.de, n = 0; dia <= fim && n < 400; dia = somarDias(dia, 1), n++) {
     if (!diaExigeChecklist(p.config, dia)) continue;
     for (const o of p.obrigados) {
-      if (feitos.has(`${o.tecnicoId}|${dia}`)) continue;
+      if (feitos.has(`${o.tecnicoId}|${dia}`) || cobertoNoPeriodo(o.tecnicoId, dia)) continue;
       linhas.push({ chave: `${o.tecnicoId}|${dia}`, dia, tecnicoId: o.tecnicoId, nome: o.nome, veiculo: o.veiculo, registro: null, situacao: situacaoNoHistorico(null, dia, p.hoje) });
     }
   }

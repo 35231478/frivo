@@ -18,8 +18,8 @@ import { PLANILHA } from "@/lib/planilha";
 import { Plus, Pencil, Trash2, Check, ArrowUp, ListChecks } from "lucide-react";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { opcoesDoItem } from "@/lib/veiculos/checklist";
+import { EXPLICACAO_FREQUENCIA, FREQUENCIAS_CHECKLIST, ROTULO_FREQUENCIA, frequenciaValida, rotuloFrequencia } from "@/lib/veiculos/frequencia-checklist";
 
-const FREQUENCIAS = [{ v: "DIARIO", l: "Diário" }, { v: "SEMANAL", l: "Semanal" }, { v: "MENSAL", l: "Mensal" }];
 const TIPOS_ITEM = [
   { v: "OK_NOK", l: "OK / NOK" },
   { v: "NIVEL", l: "Níveis (opções)" },
@@ -44,7 +44,6 @@ interface Modelo { id: string; nome: string; descricao?: string | null; frequenc
 /** A regra do alerta (lib/veiculos/checklist › itemGeraAlerta), dita para quem monta o modelo — no ⓘ dos itens (padrão: não repete embaixo de cada item) */
 export const DICA_OPCOES = "Nas opções, a primeira é o estado saudável; as demais geram alerta. Ex.: “Cheio, Médio, Baixo” (e não “Baixo, Médio, Cheio”). Sem opções, vale “OK, NOK”. A ordem daqui é a ordem do preenchimento.";
 const ITEM_VAZIO: ItemForm = { categoria: "", descricao: "", tipo: "OK_NOK", opcoesStr: "OK, NOK", obrigatorio: true };
-const rotuloFrequencia = (f: string) => FREQUENCIAS.find((x) => x.v === f)?.l ?? f;
 const nItens = (t: Modelo) => t._count?.itens ?? t.itens?.length ?? 0;
 const nPreenchidos = (t: Modelo) => t._count?.preenchidos ?? 0;
 
@@ -224,7 +223,12 @@ export function ChecklistTemplatesClient() {
           <fieldset disabled={somenteLeitura} className="space-y-4 min-w-0">
             <FormGrid cols={3}>
               <FormField label="Nome" required className="sm:col-span-2"><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Checklist diário" data-nome-modelo /></FormField>
-              <FormField label="Frequência"><Select value={frequencia} onChange={(e) => setFrequencia(e.target.value)}>{FREQUENCIAS.map((f) => <option key={f.v} value={f.v}>{f.l}</option>)}</Select></FormField>
+              {/* FR 4: a frequência vale. "Sem checklist", o sino e o app do colaborador cobram um checklist por período */}
+              <FormField label="Frequência" hint={EXPLICACAO_FREQUENCIA[frequenciaValida(frequencia)]}>
+                <Select value={frequencia} onChange={(e) => setFrequencia(e.target.value)} data-frequencia-modelo>
+                  {FREQUENCIAS_CHECKLIST.map((f) => <option key={f} value={f}>{ROTULO_FREQUENCIA[f]}</option>)}
+                </Select>
+              </FormField>
             </FormGrid>
             <FormField label="Descrição"><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} /></FormField>
 

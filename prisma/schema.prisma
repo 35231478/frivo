@@ -6763,9 +6763,12 @@ enum TipoDocumentoVeiculo {
   OUTRO
 }
 
+/// FR 4 (18/12): o período do modelo de checklist de veículo. Um checklist feito vale até o fim do período (semana de
+/// segunda a domingo; quinzena de 1 a 15 e de 16 ao fim do mês; mês). QUINZENAL: prisma/sql/2027-06-17_checklist_frequencia_quinzenal.sql
 enum FrequenciaChecklist {
   DIARIO
   SEMANAL
+  QUINZENAL
   MENSAL
 }
 
