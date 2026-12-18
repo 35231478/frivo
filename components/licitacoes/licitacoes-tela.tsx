@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, CalendarClock, CheckSquare, ExternalLink, FileText, MoveRight, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { CalendarClock, CheckSquare, ExternalLink, FileText, MoveRight, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -19,6 +19,7 @@ import {
   type EtapaEncerrada, type ResumoEncerradas,
 } from "@/lib/licitacoes/regras";
 import type { LicitacaoLinha } from "@/lib/licitacoes/servidor";
+import { LeituraLicitacao } from "@/components/licitacoes/leitura-licitacao";
 import { DatasDoCartao, FormDataCritica, ListaDeDatas, type Cartao } from "@/components/licitacoes/datas-licitacao";
 import { JANELA_PROXIMAS_DIAS, nomeDaData, situacaoData, type DataDoCartao } from "@/lib/licitacoes/datas";
 import type { ItemData } from "@/lib/licitacoes/datas-servidor";
@@ -62,6 +63,8 @@ interface Encerrar { l: LicitacaoLinha; resultado: string; posicao: string; valo
  * Desistida) com o resumo. Cartão com cadastrar, alterar, mover, encerrar, reabrir e excluir.
  * PR C: as datas críticas — "Próximas datas" em cima do quadro, a aba Datas, e as datas de cada cartão (menu › Datas);
  * o cartão mostra a data mais próxima (ou a sessão).
+ * CO-05: clicar no cartão (ou no número da encerrada) abre em leitura; alterar só pelo Editar. CO-09: um jeito só de
+ * mudar de etapa, o "Mover", que já vem com a etapa seguinte escolhida (o antigo "Avançar para" fazia o mesmo).
  */
 export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCriar: boolean; podeEditar: boolean; podeExcluir: boolean }) {
   const [aba, setAba] = useState<Aba>("abertas");
@@ -74,6 +77,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
   const [erroLista, setErroLista] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
   const [form, setForm] = useState<{ titulo: string; valores: ValoresLicitacao } | null>(null);
+  const [vendo, setVendo] = useState<LicitacaoLinha | null>(null);
   const [etapa, setEtapa] = useState<Etapa | null>(null);
   const [encerrar, setEncerrar] = useState<Encerrar | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -135,7 +139,6 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
     if (!r.ok) { setErros({ geral: d?.erro ?? "Não foi possível salvar.", ...(d?.campos ?? {}) }); return false; }
     fechar(); toast(msg); await carregar(); return true;
   }
-  const avancar = (l: LicitacaoLinha, para: string) => patch(l.id, { acao: "mover", etapa: para }, `Movida para ${ROTULO_ETAPA[para as keyof typeof ROTULO_ETAPA]}.`, () => {});
   const abrirEncerrar = (l: LicitacaoLinha) => { setErros({}); setEncerrar({ l, resultado: "", posicao: "", valorProposta: valorParaCampo(l.valorProposta), valorVencedor: "", vencedor: "", motivo: "", resultadoObs: "" }); };
 
   async function excluir(l: LicitacaoLinha) {
@@ -154,10 +157,9 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
           {l.linkEdital && <ItemMenu id="link" icone={ExternalLink} href={l.linkEdital} novaAba>Abrir o link</ItemMenu>}
           <ItemMenu id="datas" icone={CalendarClock} onClick={() => { fechar(); setDatasDe(l.id); }}>Datas</ItemMenu>
           {podeEditar && <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); editar(l); }}>Editar</ItemMenu>}
-          {podeEditar && !encerradas && proximaEtapa(l.etapa) && (
-            <ItemMenu id="avancar" icone={ArrowRight} onClick={() => { fechar(); void avancar(l, proximaEtapa(l.etapa)!); }}>Avançar para {ROTULO_ETAPA[proximaEtapa(l.etapa)!]}</ItemMenu>
+          {podeEditar && !encerradas && (
+            <ItemMenu id="mover" icone={MoveRight} onClick={() => { fechar(); setErros({}); setEtapa({ tipo: "mover", l, etapa: proximaEtapa(l.etapa) ?? l.etapa }); }}>Mover</ItemMenu>
           )}
-          {podeEditar && !encerradas && <ItemMenu id="mover" icone={MoveRight} onClick={() => { fechar(); setErros({}); setEtapa({ tipo: "mover", l, etapa: l.etapa }); }}>Mover</ItemMenu>}
           {podeEditar && !encerradas && <ItemMenu id="encerrar" icone={CheckSquare} onClick={() => { fechar(); abrirEncerrar(l); }}>Encerrar</ItemMenu>}
           {podeEditar && encerradas && <ItemMenu id="reabrir" icone={RotateCcw} onClick={() => { fechar(); setErros({}); setEtapa({ tipo: "reabrir", l, etapa: "RECURSO" }); }}>Reabrir</ItemMenu>}
           {podeExcluir && (
@@ -239,7 +241,7 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
                       return (
                         <article key={l.id} className="rounded-md border border-surface-border bg-surface-card p-2.5 text-sm shadow-sm" data-cartao={l.id}>
                           <div className="flex items-start gap-1">
-                            <button type="button" className="min-w-0 flex-1 text-left focus-visible:ring-2 focus-visible:ring-acento rounded" onClick={() => podeEditar && editar(l)} disabled={!podeEditar}>
+                            <button type="button" className="min-w-0 flex-1 text-left focus-visible:ring-2 focus-visible:ring-acento rounded" onClick={() => setVendo(l)} data-abrir-licitacao={l.id}>
                               <span className="block font-medium text-ink" data-numero>{l.numero}</span>
                               <span className="line-clamp-2 text-xs text-ink-muted" title={l.orgao}>{l.orgao}</span>
                             </button>
@@ -279,7 +281,10 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
                 {filtradas.map((l) => (
                   <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-sm" data-encerrada={l.id}>
                     <span className="min-w-0 flex-1 basis-full sm:basis-56">
-                      <span className="font-medium text-ink">{l.numero}</span><span className="text-ink-muted"> · {l.orgao}</span>
+                      <button type="button" className="rounded font-medium text-ink hover:underline focus-visible:ring-2 focus-visible:ring-acento" onClick={() => setVendo(l)} data-abrir-licitacao={l.id}>
+                        {l.numero}
+                      </button>
+                      <span className="text-ink-muted"> · {l.orgao}</span>
                       <span className="block text-xs text-ink-muted">
                         {[
                           dataBr(l.encerradaEm),
@@ -312,6 +317,13 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
         {novaData && todasDatas && (
           <FormDataCritica cartoes={todasDatas.cartoes} pessoas={todasDatas.pessoas}
             onSalvo={async () => { setNovaData(false); toast("Data cadastrada."); await carregar(); }} onCancelar={() => setNovaData(false)} />
+        )}
+      </Modal>
+
+      <Modal aberto={!!vendo} onFechar={() => setVendo(null)} titulo={`Licitação ${vendo?.numero ?? ""}`.trim()} tamanho="lg">
+        {vendo && (
+          <LeituraLicitacao l={vendo} podeEditar={podeEditar} onFechar={() => setVendo(null)}
+            onEditar={() => { const l = vendo; setVendo(null); editar(l); }} />
         )}
       </Modal>
 
