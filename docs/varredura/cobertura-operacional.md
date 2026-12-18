@@ -59,6 +59,9 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-05 | Média | Estoque e Veículos | "Importar planilha" sem "Exportar para o Excel", embora a planilha já saísse do servidor | Mais ações em Estoque ou Veículos | PR #1062 |
 | VO-06 | Baixa | Equipamentos (1440); Configurações › Categorias de produto e Cargos (390) | Erro de hidratação do React (#418) ao abrir a tela, intermitente: 3 vezes em cerca de 100 aberturas, sem repetir em 25 tentativas seguidas | Abrir a tela várias vezes e olhar o console | Em observação. Suspeita: `haQuanto` (lista de equipamentos) usa `Date.now()` no `title`. Sem correção até reproduzir |
 | VO-07 | A confirmar | Listas com cabeçalho ordenável no servidor (Orçamentos, Clientes) | No build de produção local, cerca de 1 em 3 cliques no cabeçalho não muda a ordem. O clique chega, o servidor responde em 100 ms, mas a URL não muda (duas requisições RSC por clique). No servidor de desenvolvimento, 4 em 4 cliques funcionam | Orçamentos, clicar 4 vezes em "Valor" | Falta confirmar num build novo da master antes de abrir correção |
+| VO-08 | Média | Filtro Cliente de OS, Atividades, Agenda, Equipamentos, Orçamentos (e Contratante) e Contratos | As opções mostram o fantasia, mas vinham na ordem da razão social: Academia, Edifício, Casa, Clínica... | OS › Filtros › Cliente | PR #1066 |
+| VO-09 | Baixa | App do técnico › equipamento da OS | O texto para leitor de tela do progresso conta as fotos de antes e depois ("0 de 20"); o rodapé não ("Faltam 18") | Abrir um equipamento com fotos mínimas no tipo de OS e ler `[data-progresso]` | Aberto. Só leitor de tela; a barra visível não mostra número |
+| VO-10 | Baixa | App do técnico › Chat (390) | O placeholder "Escreva para o escritório" sai cortado ("Escreva para o escritóri"); com nome personalizado corta mais | Chat no celular de 390 | Aberto. Os testes `chat-1-*` travam o texto; encurtar pede decidir a redação |
 
 **Falsos positivos do robô**, conferidos com print e descartados:
 - Agenda: "Tipo de OS" e "Técnico" abrem a lista, que não tem `role=listbox`.
@@ -84,9 +87,14 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - O problema: em Clientes mostra só os inativos (anotação do Edione). Em PMOC e Estoque, junta os inativos à lista.
 - Recomendação: o mesmo sentido em todas as listas. O de Clientes, "só os inativos", é o que o Edione pediu; levar para as outras.
 
-**D-05. Coluna "Cliente" em Orçamentos, PMOC e Contratos.**
-- O problema: as três ordenam por `cliente.nome` (razão social).
-- Situação: falta conferir o que cada uma mostra. Se mostrar o fantasia, entra como achado, com a mesma correção do VO-04.
+**D-05. Coluna "Cliente" em OS, Orçamentos, PMOC e Contratos.**
+- O problema: conferido no código, as quatro mostram o fantasia e ordenam por `cliente.nome` (razão social). A exportação de OS também. Na base de QA, 7 de 8 clientes têm fantasia diferente da razão social, então a ordem parece aleatória.
+- Por que é decisão: a lista de OS é paginada no banco. Ordenar em memória, como no VO-04 (Clientes), lê todas as OS da empresa a cada clique.
+- Recomendação: uma coluna `nome_exibido` em `clientes` (SQL aditivo, preenchida com o fantasia ou a razão social e mantida ao salvar), e todas as listas ordenando por ela. O VO-04 passa a usar a coluna também.
+
+**D-06. App do técnico: instruções de instalação no iPhone.**
+- O problema: no primeiro acesso, o passo "Instale o app" só tem "Agora não". O como instalar (Compartilhar › Adicionar à Tela de Início) fica escondido no (i).
+- Recomendação: no iPhone, mostrar os dois passos à vista, com o ícone de Compartilhar, e deixar "Agora não" como secundário.
 
 ## 4. Mapa
 
@@ -102,15 +110,15 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Lista (`/ordens`) | ok | ok | ok (lápis) | ok (Cancelar OS) | ok | ok (16 de 17 cartões aplicados e conferidos; Abertura falta) | ok (Número, Cliente, Status, Abertura, Prevista, Prioridade) | ok (CSV com o filtro) | — | ok | ok | ok | ok |
+| Lista (`/ordens`) | ok | ok | ok (lápis) | ok (Cancelar OS) | ok | ok (16 de 17 cartões aplicados e conferidos; Abertura falta); opções de Cliente: VO-08 | ok (Número, Status, Abertura, Prevista, Prioridade); Cliente: D-05 | ok (CSV com o filtro) | — | ok | ok | ok | ok |
 | Nova OS (`/ordens/nova`) | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
 | Ficha: cabeçalho | — | ok | ok (Editar a OS) | ok (Cancelar, Arquivar) | — | — | — | — | ok (Exportar em PDF) | falta | ok | ok | ok |
-| Ficha › Geral | falta | ok | falta | falta | — | — | — | — | — | — | falta | ok | falta |
-| Ficha › Formulários | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Geral | ok (Nova atividade, Planejar visitas) | ok | ok (resumo, cliente, local, atividade) | ok (Arquivar atividade; não clicado) | — | — | — | — | — | — | falta | ok | falta |
+| Ficha › Formulários | ok (Responder abre a execução) | ok (2 formulários) | falta | falta | — | — | — | — | — | — | falta | falta | falta |
 | Ficha › Vínculos | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Produtos | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Serviços | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Despesas | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Produtos | ok (Registrar uso do produto) | ok | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Serviços | ok (Adicionar serviço, Linha livre) | ok (Previsto e executado) | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Despesas | ok (Adicionar despesa) | ok | falta | falta | — | — | — | — | — | — | falta | falta | falta |
 | Ficha › Movimentações | — | falta | — | — | — | — | — | — | — | — | falta | falta | falta |
 | Ficha › Anexos | falta | falta | — | falta | — | — | — | — | — | — | falta | falta | falta |
 | Ficha › Orçamentos | falta | falta | — | — | — | — | — | — | — | — | falta | falta | falta |
@@ -127,7 +135,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Atividades (`/atividades`) | ok (Nova OS) | ok (98, 50 por página) | ok (abre a OS) | — | ok | falta (5 cartões) | ok (Identificador, Data, Cliente) | ok (CSV) | — | ok (Exportar, Otimizador de rotas) | ok | ok | ok |
-| Orçamentos (lista) | ok | ok | ok | ok (Cancelar orçamento) | ok | ok (7 cartões; Cancelados ok) | VO-07 (Código, Cliente, Situação, Valor ok; Nome e Criado perderam cliques) | ok (CSV) | ok (PDF por linha) | ok | ok | ok | ok |
+| Orçamentos (lista) | ok | ok | ok | ok (Cancelar orçamento) | ok | ok (7 cartões; Cancelados ok) | VO-07 (Código, Situação, Valor ok; Nome e Criado perderam cliques); Cliente: D-05 | ok (CSV) | ok (PDF por linha) | ok | ok | ok | ok |
 | Orçamento: novo e editar | ok | ok | ok | ok (excluir item) | — | — | — | — | — | — | ok | ok | ok |
 | Orçamento: ficha | — | ok | ok | ok (Cancelar) | — | — | — | — | ok | falta | ok | ok | ok |
 
@@ -162,7 +170,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Contratos (lista) | ok | ok | ok | ok (status) | ok | ok (Frequência anual: 0; Cancelados); Valor e Vigência falta | ok (Número, Cliente, Valor, Término, Status) | D-03 | — | ok (Relatório de manutenções, Reajustes a aplicar) | ok | ok | ok |
+| Contratos (lista) | ok | ok | ok | ok (status) | ok | ok (Frequência anual: 0; Cancelados); Valor e Vigência falta; opções de Cliente: VO-08 | ok (Número, Valor, Término, Status); Cliente: D-05 | D-03 | — | ok (Relatório de manutenções, Reajustes a aplicar) | ok | ok | ok |
 | Contrato: ficha | — | ok | ok | ok (Assinado: ativar) | — | — | — | — | falta | falta | ok | ok | ok |
 | Contrato › abas: Contrato, Acompanhamento, OS do contrato, Escopo e locais, Faturamento, Planos de manutenção, Cronograma, RT/ART e documentos, Histórico | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
 | Pendências técnicas (`/ocorrencias`) | ok (Registrar pendência) | ok (vazia) | falta | falta | ok | falta (Situação, Etapa, Minhas) | — | — | — | — | ok | ok | ok |
@@ -223,20 +231,30 @@ As rotas antigas (`/configuracoes/tipos-os`, `/servicos`, `/produtos`, `/marcado
 
 ### 4.12 App do técnico (online e offline)
 
+Testado como Rafael (técnico) num celular de 390, com localização liberada. Para ter OS no dia, duas OS dele (OS-1247 e OS-1253) foram trazidas para hoje na base de QA local.
+
 | Tela | Online | Offline | 390 |
 |---|---|---|---|
-| Agenda do dia | falta | falta | falta |
-| OS: check-in, atividades, formulários, fotos, materiais, assinatura, check-out | falta | falta | falta |
-| Equipamento pelo QR | falta | falta | falta |
-| Checklist de veículo | falta | falta | falta |
-| Despesas de campo | falta | falta | falta |
-| Sincronização ao voltar a conexão | — | falta | falta |
+| Primeiro acesso (dados, assinatura, localização, privacidade, pagamento, instalar, foto) | ok | — | ok; D-06 |
+| Meu dia e Agenda (14 dias) | ok | ok (abre do aparelho) | ok |
+| OS: chegada ("Cheguei", aviso de longe do endereço) | ok | ok | ok |
+| Equipamento: fotos de antes e depois, "Tudo normal", medições, fotos pedidas, "Ver o que falta" | ok | ok | VO-09 |
+| Concluir atividade: materiais, resumo automático, acompanhante | ok | ok ("concluída no celular, a enviar") | ok |
+| Confirmação do cliente: assinatura e estrelas | ok | ok (fica "a enviar") | ok |
+| Baixar PDF do relatório | ok (200, PDF com chegada, início e fim) | — | ok |
+| Sincronização ao voltar a conexão | — | ok: 12 operações na fila; ao voltar, OS concluída, 17 respostas e 4 fotos no servidor | ok |
+| Lançar despesa (tipo, valor, pagamento, foto do cupom), Corrigir e Excluir em Minhas despesas | ok | falta | ok |
+| Ler QR | abre; sem câmera, cai em "Tirar foto do QR" | falta | ok |
+| Chat com o escritório (sem OS e por OS) | ok | falta | VO-10 |
+| Desempenho (escore, faixas, posição, bônus, atrasos) | ok | — | ok |
+| Perfil (despesas, pagamento, dados, assinatura, avisos, rota, localização, sincronização) | ok | — | ok |
+| Checklist de veículo | em teste: modelo criado em Configurações, veículo padrão definido para os 3 responsáveis | falta | falta |
 
 ## 5. Próximos passos desta frente
 
-1. Abas da ficha da OS, uma por uma, com o robô de cliques dentro da camada.
+1. Abas da ficha da OS: Geral, Formulários, Produtos, Serviços e Despesas varridas, sem clique morto. "Refazer o resumo" e "Reescrever texto" respondem 503 só porque a base local não tem chave de IA. Faltam Movimentações, Anexos, Orçamentos, Comentários, Histórico e Cobrança, e conferir com print que cada "Adicionar" abre o formulário.
 2. Abas das fichas de cliente, PMOC e contrato.
-3. App do técnico como Rafael, em 390, online e com a conexão cortada.
+3. App do técnico: checklist de veículo (ligar a exigência e responder como Rafael), despesa e chat sem conexão.
 4. Sino.
 5. Filtros que ainda faltam.
 6. Confirmar o VO-07 num build novo da master.
