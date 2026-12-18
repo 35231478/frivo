@@ -71,7 +71,9 @@ async function main() {
   };
   // Travas antes de qualquer coisa: banco de teste local e endereço local
   exigirBancoDeTeste(process.env.DATABASE_URL);
-  fs.rmSync(o.saida, { recursive: true, force: true });
+  // limpa só o que é desta suíte: o seed do robô (empresa-b.json, catalogo-permissoes.json) e as outras suítes
+  // também escrevem nesta pasta
+  for (const f of ["prints", "relatorio.md", "relatorio.json", "servidor.log", "rede-bloqueada.jsonl"]) fs.rmSync(path.join(o.saida, f), { recursive: true, force: true });
   fs.mkdirSync(path.join(o.saida, "prints"), { recursive: true });
 
   const pw = await carregarPlaywright();
