@@ -379,7 +379,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
 
         <ToggleGroup title="Campos obrigatórios no cadastro de clientes">
           <ToggleSwitch label="E-mail obrigatório" checked={cfg.clienteEmailObrigatorio} onChange={() => toggleCfg("clienteEmailObrigatorio")} />
-          <ToggleSwitch label="WhatsApp obrigatório" checked={cfg.clienteWhatsappObrigatorio} onChange={() => toggleCfg("clienteWhatsappObrigatorio")} />
+          <ToggleSwitch label="Celular (WhatsApp) obrigatório" checked={cfg.clienteWhatsappObrigatorio} onChange={() => toggleCfg("clienteWhatsappObrigatorio")} />
           <ToggleSwitch label="Telefone obrigatório" checked={cfg.clienteTelefoneObrigatorio} onChange={() => toggleCfg("clienteTelefoneObrigatorio")} />
           <ToggleSwitch label="CEP obrigatório" checked={cfg.clienteCepObrigatorio} onChange={() => toggleCfg("clienteCepObrigatorio")} />
           <ToggleSwitch label="Responsável técnico obrigatório" checked={cfg.clienteRtObrigatorio} onChange={() => toggleCfg("clienteRtObrigatorio")} />

@@ -22,6 +22,7 @@ import { arred } from "@/lib/estoque/regras";
 import { PAPEL_LOGIN_DO_APP, avisoOutrosColaboradores, loginDoAppDoColaborador, outrosColaboradoresComEmail, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
 import { ErroLinha } from "@/lib/importacao/erro-linha";
+import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
 import { carregarContextoDespesas, gravarDespesa } from "@/lib/importacao/despesas-server";
@@ -357,6 +358,32 @@ export async function conferirEmailsUnicos(entidade: EntidadeImportacao, analise
   };
   return analise;
 }
+
+/**
+ * CF-01: os campos que a empresa exige no cadastro de clientes (Configurações › Preferências) valem na planilha: a linha
+ * que CRIA um cliente sem um deles vira erro, já na prévia. A linha que atualiza só grava o que veio preenchido (nunca
+ * apaga um campo), então não é cobrada.
+ */
+export async function conferirObrigatoriosCliente(entidade: EntidadeImportacao, analise: Analise, empresaId: string): Promise<Analise> {
+  if (entidade !== "clientes") return analise;
+  const prefs = await prisma.configuracao.findUnique({ where: { empresaId }, select: SELECT_PREFERENCIAS_CLIENTE });
+  if (!camposExigidos(prefs).size) return analise;
+  let mudou = false;
+  for (const l of analise.linhas) {
+    if (l.status !== "criar") continue;
+    const faltando = Object.keys(faltandoNoCliente(prefs, l.dados ?? {}));
+    if (!faltando.length) continue;
+    Object.assign(l, { status: "erro" as const, erros: faltando.map((c) => `${c}: obrigatório nas preferências da empresa.`), dados: undefined, existenteId: undefined, chave: undefined, avisos: undefined });
+    mudou = true;
+  }
+  if (mudou) analise.resumo = resumoDe(analise.linhas);
+  return analise;
+}
+
+const resumoDe = (ls: LinhaAnalisada[]): Analise["resumo"] => ({
+  total: ls.length, criar: ls.filter((l) => l.status === "criar").length, atualizar: ls.filter((l) => l.status === "atualizar").length,
+  erros: ls.filter((l) => l.status === "erro").length, avisos: ls.filter((l) => l.status !== "erro" && l.avisos?.length).length,
+});
 
 /**
  * Colaboradores: os avisos de e-mail na prévia, como na ficha — o e-mail que já é de outro colaborador do cadastro e o
