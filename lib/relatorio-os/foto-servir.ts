@@ -18,6 +18,7 @@ import { lerFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arqui
 import { lerFotoEquipamento } from "@/lib/arquivos/foto-equipamento";
 import { reduzirFoto, reduzirMiniatura } from "@/lib/arquivos/foto-reduzir";
 import { tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
+import { atividadeDoRelatorioCancelada, osCancelada } from "@/lib/publico/cancelado";
 import { lerRefFoto, tamanhoFoto, type TamanhoFoto } from "@/lib/relatorio-os/foto-link";
 import { SELECT_FOTOS_CHAT } from "@/lib/relatorio-os/dados";
 import { COM_FOTO_DE_PERFIL } from "@/lib/relatorio-os/executado-por-server";
@@ -28,8 +29,12 @@ export interface EscopoFotoLink { empresaId: string; ordemServicoId: string; ati
 /** Link do relatório da atividade (/relatorio/atividade/<id>?t=<token>): procura pelo token, confere o id */
 export async function escopoDaAtividade(atividadeId: string, token: unknown): Promise<EscopoFotoLink | null> {
   if (!tokenRelatorioNoFormato(token)) return null;
-  const a = await prisma.atividadeOs.findUnique({ where: { tokenRelatorio: token }, select: { id: true, empresaId: true, ordemServicoId: true } });
+  const a = await prisma.atividadeOs.findUnique({
+    where: { tokenRelatorio: token }, select: { id: true, empresaId: true, ordemServicoId: true, status: true, ordemServico: { select: { status: true } } },
+  });
   if (!a || a.id !== atividadeId) return null;
+  // SEG-12: cancelado, as fotos também não saem pelo link
+  if (atividadeDoRelatorioCancelada(a.ordemServico.status, a.status)) return null;
   return { empresaId: a.empresaId, ordemServicoId: a.ordemServicoId, atividadeId: a.id };
 }
 
@@ -42,7 +47,8 @@ const FORMATO_TOKEN_RELATORIO = /^[A-Za-z0-9_-]{8,80}$/;
  */
 export async function escopoDoRelatorio(token: unknown): Promise<EscopoFotoLink | null> {
   if (typeof token !== "string" || !FORMATO_TOKEN_RELATORIO.test(token)) return null;
-  const r = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, select: { empresaId: true, ordemServicoId: true } });
+  const r = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, select: { empresaId: true, ordemServicoId: true, ordemServico: { select: { status: true } } } });
+  if (r && osCancelada(r.ordemServico.status)) return null; // SEG-12
   return r ? { empresaId: r.empresaId, ordemServicoId: r.ordemServicoId, atividadeId: null } : null;
 }
 
@@ -52,7 +58,8 @@ export async function escopoDoRelatorio(token: unknown): Promise<EscopoFotoLink 
  */
 export async function escopoDoAceite(token: unknown): Promise<EscopoFotoLink | null> {
   if (typeof token !== "string" || !token || token.length > 200) return null;
-  const a = await prisma.osAceite.findUnique({ where: { token }, select: { empresaId: true, ordemServicoId: true } });
+  const a = await prisma.osAceite.findUnique({ where: { token }, select: { empresaId: true, ordemServicoId: true, ordemServico: { select: { status: true } } } });
+  if (a && osCancelada(a.ordemServico.status)) return null; // SEG-12
   return a ? { empresaId: a.empresaId, ordemServicoId: a.ordemServicoId, atividadeId: null } : null;
 }
 
