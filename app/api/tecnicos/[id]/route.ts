@@ -9,7 +9,7 @@ import { tecnicoSchema } from "@/lib/validations";
 import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { PAPEL_LOGIN_DO_APP, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
-import { conferirPerfilNaFicha, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
+import { conferirPerfilNaFicha, conferirTrocaEmailDoLogin, gravarPerfilNoLogin } from "@/lib/colaborador/perfil-do-login";
 import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo, gravarFuncao } from "@/lib/colaborador/funcao";
 import { MSG_RT_PRINCIPAL_SAIR, registroUfSchema, rnpSchema } from "@/lib/rt/registro";
 import { caixaEmail, caixaNome } from "@/lib/texto/zod";
@@ -106,6 +106,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const troca = await trocaDeEmailDoColaborador(prisma, { empresaId, tecnicoId: id, emailAntigo: existente.email, emailNovo });
   const login = emailNovo ? troca.login : null;
   if (login && await emailDeLoginEmUso(emailNovo, login.id)) return erroNoCampo("email", MSG_EMAIL_LOGIN_EM_USO, 409);
+  // SEG-02: o e-mail do login é por onde chega o "Esqueci minha senha": trocar é dar o acesso (Configurações › gerenciar,
+  // sem acessos além dos seus — lib/colaborador/perfil-do-login)
+  if (login) {
+    const recusa = await conferirTrocaEmailDoLogin(empresaId, { role: session.user!.role, permissoes: session.user!.permissoes as Permissoes }, login.id);
+    if (recusa) return erroNoCampo("email", recusa, 403);
+  }
   // Apagar o e-mail de quem tem login do app deixaria o login no e-mail velho, solto do colaborador: recusa
   if (!emailNovo && troca.login) return erroNoCampo("email", MSG_EMAIL_COM_LOGIN);
   // EQ-01: o perfil da ficha vale para o login do app ligado (pelo e-mail de antes desta gravação). Só quem gerencia
@@ -265,6 +271,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       : null;
     const loginEmail = email && trocaEmail ? trocaEmail.login : null;
     if (loginEmail && await emailDeLoginEmUso(email!, loginEmail.id)) return erroNoCampo("email", MSG_EMAIL_LOGIN_EM_USO, 409);
+    // SEG-02: a mesma trava da ficha (trocar o e-mail do login é dar o acesso)
+    if (loginEmail) {
+      const u = guard.session.user!;
+      const recusa = await conferirTrocaEmailDoLogin(empresaId, { role: u.role, permissoes: u.permissoes as Permissoes }, loginEmail.id);
+      if (recusa) return erroNoCampo("email", recusa, 403);
+    }
     if (trocaEmail && !email && trocaEmail.login) return erroNoCampo("email", MSG_EMAIL_COM_LOGIN);
     const t = await prisma.tecnico.update({
       where: { id },

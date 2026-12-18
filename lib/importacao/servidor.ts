@@ -22,6 +22,7 @@ import { arred } from "@/lib/estoque/regras";
 import { PAPEL_LOGIN_DO_APP, avisoOutrosColaboradores, loginDoAppDoColaborador, outrosColaboradoresComEmail, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
 import { ErroLinha } from "@/lib/importacao/erro-linha";
+import { conferirTrocaEmailDoLogin, MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO } from "@/lib/colaborador/perfil-do-login";
 import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
@@ -310,6 +311,9 @@ const semIndefinidos = (o: Record<string, unknown>) => Object.fromEntries(Object
 
 /* ───────── PJ4.2 (item 15): e-mail único, como na ficha ───────── */
 
+/** Quem importa (papel e permissões da sessão): a troca do e-mail de um login do app depende dele (SEG-02) */
+export type AtorDaImportacao = { role?: string; permissoes: Permissoes };
+
 /** O e-mail mudou (sem diferença de maiúsculas e espaços)? Vazio na planilha não muda nada (não apaga). */
 export const emailMudou = (atual: string | null | undefined, novo: unknown) => {
   const n = normalizarEmailLogin(typeof novo === "string" ? novo : null);
@@ -317,7 +321,7 @@ export const emailMudou = (atual: string | null | undefined, novo: unknown) => {
 };
 
 /** Por que o e-mail desta linha não pode ser gravado (null = pode). Lê o cadastro de hoje. */
-async function erroDeEmailUnico(entidade: EntidadeImportacao, l: LinhaAnalisada, empresaId: string): Promise<string | null> {
+async function erroDeEmailUnico(entidade: EntidadeImportacao, l: LinhaAnalisada, empresaId: string, ator: AtorDaImportacao | null): Promise<string | null> {
   const novo = l.dados?.email;
   if (l.status !== "atualizar" || !l.existenteId || typeof novo !== "string") return null;
   if (entidade === "colaboradores") {
@@ -325,7 +329,11 @@ async function erroDeEmailUnico(entidade: EntidadeImportacao, l: LinhaAnalisada,
     if (!t || !emailMudou(t.email, novo)) return null;
     // Só o login do APP ligado a este colaborador muda junto (lib/colaborador/login-vinculado)
     const { login } = await loginDoAppDoColaborador(prisma, empresaId, l.existenteId, t.email);
-    return login && (await emailDeLoginEmUso(novo, login.id)) ? `email: ${MSG_EMAIL_LOGIN_EM_USO}` : null;
+    if (!login) return null;
+    // SEG-02: trocar o e-mail do login é dar o acesso (a mesma trava da ficha); sem quem importa, recusa
+    const recusa = ator ? await conferirTrocaEmailDoLogin(empresaId, ator, login.id) : MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO;
+    if (recusa) return `email: ${recusa}`;
+    return (await emailDeLoginEmUso(novo, login.id)) ? `email: ${MSG_EMAIL_LOGIN_EM_USO}` : null;
   }
   if (entidade === "contatos") {
     const c = await prisma.contatoCliente.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true, senha: true } });
@@ -341,12 +349,12 @@ async function erroDeEmailUnico(entidade: EntidadeImportacao, l: LinhaAnalisada,
  * junto); trocar o de um contato com acesso ao portal exige que não seja acesso de outro contato. Linhas novas não
  * têm login nem portal (a planilha não cria acesso). A linha que não passa vira erro, e o resumo é refeito.
  */
-export async function conferirEmailsUnicos(entidade: EntidadeImportacao, analise: Analise, empresaId: string): Promise<Analise> {
+export async function conferirEmailsUnicos(entidade: EntidadeImportacao, analise: Analise, empresaId: string, ator: AtorDaImportacao | null = null): Promise<Analise> {
   if (entidade !== "colaboradores" && entidade !== "contatos") return analise;
   if (entidade === "colaboradores") await avisosDeEmailDeColaborador(analise, empresaId);
   const candidatas = analise.linhas.filter((l) => l.status === "atualizar" && typeof l.dados?.email === "string");
   if (!candidatas.length && entidade !== "colaboradores") return analise;
-  const erros = await Promise.all(candidatas.map((l) => erroDeEmailUnico(entidade, l, empresaId)));
+  const erros = await Promise.all(candidatas.map((l) => erroDeEmailUnico(entidade, l, empresaId, ator)));
   candidatas.forEach((l, i) => {
     const e = erros[i];
     if (e) Object.assign(l, { status: "erro" as const, erros: [e], dados: undefined, existenteId: undefined, chave: undefined, avisos: undefined });

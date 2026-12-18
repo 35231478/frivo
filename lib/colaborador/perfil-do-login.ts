@@ -93,6 +93,33 @@ export async function gravarPerfilNoLogin(empresaId: string, login: { id: string
 }
 
 /**
+ * SEG-02 (varredura de segurança 18/12) — trocar o e-mail do colaborador que tem login do app troca o e-mail DO LOGIN
+ * (o vínculo é por e-mail). O e-mail do login é por onde chega o "Esqueci minha senha": quem troca o e-mail para um
+ * endereço seu define a senha e entra como o colaborador, com o perfil dele. Por isso a troca segue a regra de dar
+ * acesso (Configurações › Usuários e "Acesso ao app"): só quem gerencia Configurações, e nunca num login com acessos
+ * além dos de quem troca. Vale para a ficha (PUT e PATCH de /api/tecnicos/[id]) e para a planilha de colaboradores.
+ */
+export const MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO =
+  "O e-mail deste colaborador é o login dele no app: só quem gerencia Configurações pode trocá-lo.";
+
+/** Por que este ator não pode trocar o e-mail de um login com estas permissões (null = pode). Regra pura. */
+export function recusaTrocaEmailDoLogin(ator: Pick<AtorDoPerfil, "role" | "permissoes">, permissoesDoLogin: unknown): string | null {
+  if (!podeTrocarPerfil(ator)) return MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO;
+  if (permissoesExcedentes(ator.permissoes, (permissoesDoLogin ?? {}) as Permissoes, ator.role).length > 0) return MSG_LOGIN_ALEM_DO_SEU;
+  return null;
+}
+
+/** A mesma regra, lendo o login de agora (papel e perfil) na empresa. Login que não é desta empresa: recusa. */
+export async function conferirTrocaEmailDoLogin(empresaId: string, ator: Pick<AtorDoPerfil, "role" | "permissoes">, loginId: string): Promise<string | null> {
+  const login = await prisma.usuario.findFirst({
+    where: { id: loginId, empresaId },
+    select: { role: true, perfilAcesso: { select: { ativo: true, permissoes: true } } },
+  });
+  if (!login) return MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO;
+  return recusaTrocaEmailDoLogin(ator, permissoesDoUsuario(login));
+}
+
+/**
  * O perfil do login que "Acesso ao app" cria: o da ficha (da empresa, ativo, sem acessos além dos de quem libera);
  * sem perfil na ficha, null (quem chama usa o de Técnico, como antes).
  */
