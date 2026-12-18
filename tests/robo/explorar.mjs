@@ -40,6 +40,13 @@ export function marcarClicaveis({ seletor, escopo, inicio }) {
     // o que já está ativo (a aba aberta, o item do menu da tela atual) e as alças de arrastar não têm o que fazer no clique
     if (el.matches("[aria-current]:not([aria-current=false]), [aria-selected=true], [role=tab][data-state=active]")) continue;
     if (getComputedStyle(el).cursor === "grab") continue;
+    // tabela: só a primeira linha de dados (as outras repetem os mesmos botões, cada um com o nome do registro)
+    const linha = el.closest("tbody tr, [role=row]");
+    if (linha) {
+      let ant = linha.previousElementSibling;
+      while (ant && !ant.querySelector("td, [role=cell], [role=gridcell]")) ant = ant.previousElementSibling;
+      if (ant) continue;
+    }
     const moldura = naMoldura(el);
     // item de um menu aberto (ele vive num portal, fora da moldura e do conteúdo) entra nos dois escopos
     if (!el.closest("[role=menu]") && (escopo === "moldura") !== moldura) continue;
