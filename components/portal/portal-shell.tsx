@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { portalLogout } from "@/app/(portal)/portal/actions";
-import { LayoutDashboard, Headset, Snowflake, FileText, Wallet, CalendarDays, LogOut, FileSignature, ClipboardCheck, HardHat, MoreHorizontal, X, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { LayoutDashboard, Headset, Snowflake, FileText, Wallet, CalendarDays, LogOut, FileSignature, ClipboardCheck, HardHat, MoreHorizontal, Users, X, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { estadoMenu, lerPreferenciaMenu, preferenciaDoClique, LARGURA_MENU_AUTOMATICO, type PreferenciaMenu } from "@/lib/layout/menu-lateral";
 import { acento } from "@/lib/ui/tokens";
 import { CAMADA } from "@/lib/ui/camadas";
@@ -25,12 +25,14 @@ interface Props {
   obras?: boolean;
   /** Loja de Módulos: os módulos da empresa (lib/portal/modulos-server). Sem o mapa, tudo ligado */
   modulos?: Partial<Record<string, boolean>>;
+  /** Pessoas no portal (#607, item c): o Administrador do cliente, com a autogestão ligada pela empresa */
+  pessoas?: boolean;
   children: React.ReactNode;
 }
 
 type Perms = Record<string, boolean>;
 // `modulo`: o item some com o módulo da empresa desligado (Loja de Módulos)
-const ITENS: { href: string; label: string; curto?: string; icone: typeof LayoutDashboard; modulo?: string; perm: (p: Perms, extra: { pedidoCompra: boolean; obras: boolean; orcamentos: boolean }) => boolean }[] = [
+const ITENS: { href: string; label: string; curto?: string; icone: typeof LayoutDashboard; modulo?: string; perm: (p: Perms, extra: { pedidoCompra: boolean; obras: boolean; orcamentos: boolean; pessoas: boolean }) => boolean }[] = [
   { href: "/portal/dashboard", label: "Início", icone: LayoutDashboard, perm: () => true },
   { href: "/portal/chamados", label: "Chamados", icone: Headset, perm: (p) => !!(p?.verOS || p?.abrirChamados) },
   { href: "/portal/equipamentos", label: "Equipamentos", curto: "Equip.", icone: Snowflake, modulo: "equipamentos", perm: (p) => !!p?.verEquipamentos },
@@ -44,6 +46,7 @@ const ITENS: { href: string; label: string; curto?: string; icone: typeof Layout
   { href: "/portal/obras", label: "Obras", icone: HardHat, perm: (_, e) => e.obras },
   // PC-2: no portal o nome é o do cliente, "Pedido de compra"
   { href: "/portal/pedidos-compra", label: "Pedido de compra", curto: "Pedido", icone: FileSignature, perm: (_, e) => e.pedidoCompra },
+  { href: "/portal/pessoas", label: "Pessoas", icone: Users, perm: (_, e) => e.pessoas },
 ];
 
 /** Na barra inferior do celular cabem 5: com mais itens, 4 ficam à vista e o resto vai para "Mais" */
@@ -63,10 +66,10 @@ const iniciais = (nome: string) => nome.trim().split(/\s+/).filter(Boolean).slic
  * no portal vira só um filete fino no topo; sem cor, o petróleo do Frivo), o cliente e quem está logado; navegação
  * LATERAL no computador e BARRA INFERIOR no celular (até 5 itens; com mais, "Mais" abre o resto). Item ativo no acento.
  */
-export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pedidoCompra = false, obras = false, orcamentos = false, modulos = {}, children }: Props) {
+export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pedidoCompra = false, obras = false, orcamentos = false, modulos = {}, pessoas = false, children }: Props) {
   const pathname = usePathname() ?? "";
   // Portal desligado: nenhuma seção (o layout mostra a mensagem); módulo desligado: a seção dele some
-  const itens = modulos.portal === false ? [] : ITENS.filter((i) => (!i.modulo || modulos[i.modulo] !== false) && i.perm(permissoes ?? {}, { pedidoCompra, obras, orcamentos }));
+  const itens = modulos.portal === false ? [] : ITENS.filter((i) => (!i.modulo || modulos[i.modulo] !== false) && i.perm(permissoes ?? {}, { pedidoCompra, obras, orcamentos, pessoas }));
   const cor = branding.cor || acento.DEFAULT;
   const ativo = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const naBarra = itens.length <= NA_BARRA ? itens : itens.slice(0, NA_BARRA - 1);

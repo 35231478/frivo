@@ -103,6 +103,10 @@ describe("escritório: liberar o acesso ao portal", () => {
     await montarAcesso(true);
     expect($("[data-senha-gerada]")).toBeNull();
     expect(texto()).not.toContain("Senha provisória");
+    // revisão do #984: um campo só para o e-mail (antes, "E-mail de login" e "E-mail de acesso" repetiam o mesmo)
+    expect(texto().match(/E-mail de login/g)).toHaveLength(1);
+    expect(texto()).not.toContain("E-mail de acesso");
+    expect(($("[data-email-login]") as HTMLInputElement).value).toBe("paula@clinica.test");
     expect(botao("Reenviar convite")).toBeTruthy();
     expect(decodeURIComponent(($("[data-convite-whatsapp]") as HTMLAnchorElement).href)).not.toContain("Senha");
     // a senha provisória fica em "Avançado"

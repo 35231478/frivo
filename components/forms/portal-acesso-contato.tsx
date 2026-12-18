@@ -187,34 +187,26 @@ export function PortalAcessoContato({
         </div>
       )}
 
-      {/* Credenciais (quando já tem acesso) */}
-      {temAcesso && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white border border-surface-border rounded-lg p-2.5">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold text-ink-muted">E-mail de login</p>
-            <p className="text-sm text-ink truncate flex items-center gap-1"><Mail className="w-3 h-3 text-ink-subtle" /> {email}</p>
+      {/* A senha provisória (aparece só ao liberar ou gerar nova; o e-mail de login é o campo abaixo, um só) */}
+      {temAcesso && senhaProvisoria && (
+        <div className="bg-white border border-surface-border rounded-lg p-2.5">
+          <p className="text-[11px] font-semibold text-ink-muted">Senha provisória</p>
+          <div data-senha-provisoria>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-mono text-ink select-all" data-senha-gerada>{senhaProvisoria}</span>
+              <button type="button" onClick={copiar} className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-800 min-h-[32px] px-1" data-copiar-senha>
+                {copiou ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {copiou ? "Copiada" : "Copiar"}
+              </button>
+            </div>
+            <p className="text-[11px] text-atencao-texto">Aparece só agora. O contato cria a própria senha no 1º acesso.</p>
           </div>
-          {senhaProvisoria && (
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold text-ink-muted">Senha provisória</p>
-              <div data-senha-provisoria>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-mono text-ink select-all" data-senha-gerada>{senhaProvisoria}</span>
-                  <button type="button" onClick={copiar} className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-800 min-h-[32px] px-1" data-copiar-senha>
-                    {copiou ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {copiou ? "Copiada" : "Copiar"}
-                  </button>
-                </div>
-                <p className="text-[11px] text-atencao-texto">Aparece só agora. O contato cria a própria senha no 1º acesso.</p>
-              </div>
-          </div>
-          )}
         </div>
       )}
 
-      {/* E-mail de acesso (a senha é gerada pelo sistema ao liberar) */}
+      {/* E-mail de login: um campo só (a senha é gerada pelo sistema ao liberar) */}
       <div>
-        <label className="text-[11px] font-semibold text-ink">E-mail de acesso</label>
-        <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="email@cliente.com" />
+        <label className="text-[11px] font-semibold text-ink" htmlFor={`email-login-${contatoId}`}>E-mail de login</label>
+        <Input id={`email-login-${contatoId}`} value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="email@cliente.com" data-email-login />
       </div>
 
       {locaisDoCliente.length > 0 && (

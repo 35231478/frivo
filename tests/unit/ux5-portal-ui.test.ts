@@ -73,7 +73,7 @@ describe("C1: permissão-padrão ao conceder acesso", () => {
     expect(estadoDe("Ver e baixar boletos")).toBe("true");
     expect(estadoDe("Ver valores financeiros")).toBe("true");
     expect(estadoDe("Ver histórico de OS")).toBe("true");
-    expect(estadoDe("Aprovar medições")).toBe("false"); // decisão do gestor, nunca padrão
+    expect(estadoDe("Aprovar faturas")).toBe("false"); // decisão do gestor, nunca padrão
   });
 
   it("acesso ANTIGO respeita o que está salvo (nada liga sozinho)", async () => {

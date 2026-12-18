@@ -124,7 +124,7 @@ export async function enviarRecuperacaoPortal(email: string, baseUrl: string): P
 export async function enviarConvitePortal(
   c: { id: string; nome: string; email: string; senha: string; empresaId: string },
   baseUrl: string,
-): Promise<{ ok: boolean; erro?: string }> {
+): Promise<{ ok: boolean; erro?: string; link?: string }> {
   // O convite nunca derruba quem chama (liberar o acesso continua valendo): sem o segredo do link, só não envia
   let token: string;
   try { token = gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now(), true); } catch (e) {
@@ -137,8 +137,9 @@ export async function enviarConvitePortal(
     variaveis: { usuario_nome: c.nome, link_definir_senha: link, validade_convite: `${VALIDADE_CONVITE_PORTAL_HORAS} horas` },
     referenciaId: c.id, referenciaTipo: "CONTATO_CLIENTE",
   }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Erro no envio." }));
-  if (r.ok) return { ok: true };
+  // `link`: o mesmo do e-mail, para quem convidou mandar também pelo WhatsApp (Pessoas no portal, #607 item c)
+  if (r.ok) return { ok: true, link };
   const erro = r.erro || "Erro no envio.";
   console.warn(`[portal] convite não enviado (contato ${c.id}): ${erro}`);
-  return { ok: false, erro };
+  return { ok: false, erro, link };
 }

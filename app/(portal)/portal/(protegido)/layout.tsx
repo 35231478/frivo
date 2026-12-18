@@ -5,14 +5,15 @@ import { temObrasNoPortal } from "@/lib/projetos/portal-server";
 import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
 import { orcamentosDoHistorico } from "@/lib/portal/orcamento-local-server";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
+import { podeGerirPessoas } from "@/lib/portal/pessoas-server";
 
 export const dynamic = "force-dynamic";
 
 export default async function PortalProtegidoLayout({ children }: { children: React.ReactNode }) {
   const sessao = await requirePortalSession();
-  const [branding, pedido, obras, modulos] = await Promise.all([
+  const [branding, pedido, obras, modulos, pessoas] = await Promise.all([
     getPortalBranding(sessao.user.empresaId), acessoPedidoNoPortal(sessao.user), temObrasNoPortal(sessao.user).catch(() => false),
-    modulosDoPortal(sessao.user.empresaId),
+    modulosDoPortal(sessao.user.empresaId), podeGerirPessoas(sessao.user).catch(() => false),
   ]);
   // PC2-14: a aba Orçamentos segue a regra da tela (o Usuário de local, só com "Aprovar orçamento do local" ligado)
   const orcamentos = modulos.orcamentos
@@ -29,6 +30,7 @@ export default async function PortalProtegidoLayout({ children }: { children: Re
       obras={obras}
       orcamentos={orcamentos}
       modulos={modulos}
+      pessoas={pessoas}
     >
       {/* Loja de Módulos: portal desligado pela empresa = a mensagem clara no lugar de qualquer tela */}
       {modulos.portal ? children : <PortalDesligado />}

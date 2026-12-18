@@ -79,6 +79,21 @@ export const acessoPortalSchema = z.object({
   administradorAnterior: z.enum(["LOCAL", "REVOGAR"]).optional(),
 });
 
+/** Pessoas no portal (#607, item c): o Administrador do cliente convida um Usuário de local */
+export const convitePessoaPortalSchema = z.object({
+  nome: z.string().trim().min(2, "Informe o nome").max(120),
+  email: z.string().trim().email("E-mail inválido").max(160),
+  whatsapp: z.string().trim().max(30).optional().nullable(),
+  locais: z.array(z.string().max(40)).min(1, "Escolha ao menos um local").max(200),
+  localPadrao: z.string().max(40).optional().nullable(),
+});
+
+/** Pessoas no portal: troca dos locais de um Usuário de local */
+export const locaisPessoaPortalSchema = z.object({
+  locais: z.array(z.string().max(40)).min(1, "Escolha ao menos um local").max(200),
+  localPadrao: z.string().max(40).optional().nullable(),
+});
+
 // Abertura de chamado pelo portal
 export const chamadoPortalSchema = z.object({
   unidadeId: z.string().max(40).optional().nullable(),

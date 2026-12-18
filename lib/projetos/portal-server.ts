@@ -4,7 +4,7 @@
  *  - as obras, a situação, o avanço, as etapas e as OS: "Ver histórico de OS";
  *  - os documentos marcados como visíveis ao cliente: "Ver documentos";
  *  - as medições (o boletim): "Ver financeiro"; os valores só com "Ver valores"; a aprovação pelo boletim só com
- *    "Aprovar medições" (sem ela, o PDF do boletim);
+ *    "Aprovar faturas" (sem ela, o PDF do boletim);
  *  - o relatório geral: o mesmo do link, sem as medições para quem não vê o financeiro e os valores.
  * A obra em orçamento, a cancelada e a inativa não aparecem. Nunca custos.
  */
