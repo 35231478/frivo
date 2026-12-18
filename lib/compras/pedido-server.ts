@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import { proximoNumero } from "@/lib/numeracao-server";
+import { ORIGENS_ENTRADA_COM_PRECO } from "@/lib/estoque/regras";
 import {
   impedimentoConcluirSemNf, origemDoPedido, pedidoEditavel, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras,
   type NotaDoPedidoTela, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
@@ -36,7 +37,7 @@ export function registrarEventoPedido(
 /**
  * Última compra de cada produto (a dica do valor estimado): o valor unitário NA UNIDADE DO PRODUTO,
  * o fornecedor e a data. Fontes, a mais recente vence:
- *  - entrada de estoque por COMPRA com custo (a da NF traz o fornecedor e a data de emissão);
+ *  - entrada de estoque com custo, pela NF (traz o fornecedor e a data de emissão) ou manual (ES-03: ORIGENS_ENTRADA_COM_PRECO);
  *  - item de NF já vinculado ao produto (valor ÷ fator de conversão), mesmo antes de lançar.
  * Sem histórico, o produto não aparece no mapa.
  */
@@ -45,7 +46,7 @@ export async function ultimasCompras(empresaId: string, produtoIds: string[]): P
   if (!ids.length) return {};
   const [movs, itensNf] = await Promise.all([
     prisma.movimentacaoEstoque.findMany({
-      where: { empresaId, produtoId: { in: ids }, tipo: "ENTRADA", origem: "COMPRA", custoUnitario: { gt: 0 } },
+      where: { empresaId, produtoId: { in: ids }, tipo: "ENTRADA", origem: { in: [...ORIGENS_ENTRADA_COM_PRECO] }, custoUnitario: { gt: 0 } },
       orderBy: [{ produtoId: "asc" }, { data: "desc" }, { criadoEm: "desc" }],
       distinct: ["produtoId"],
       select: { produtoId: true, custoUnitario: true, data: true, refId: true },
