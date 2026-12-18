@@ -188,13 +188,26 @@ Feitas como abas da mesma tela, sem perder nada; os links antigos continuam abri
 ### Seguro, mas espera outro PR entrar
 - **CO-17, resto:** "Excluir do contrato" que só desvincula, no formulário do contrato.
 
-### Precisa de decisão do Edione
-Estes tiram algo da tela, mudam dado gravado ou mudam regra. Cada um está nas tabelas acima, com a correção proposta:
-- **Estoque:** ES-03, ES-08, ES-09, ES-10, ES-11, ES-12, ES-20
-- **Equipes:** EQ-01, EQ-06, EQ-07, EQ-08, EQ-09, EQ-11, EQ-15, EQ-17
-- **Início:** IN-10, IN-11, IN-20
-- **Comercial:** CO-02, CO-05, CO-06, CO-07, CO-08, CO-09, CO-21
-- **Configurações:** CF-01, CF-02, CF-06 a CF-11
+### Decisões do Edione (17/12)
+O Edione aprovou os itens "Decisão" como recomendado. Um PR por grupo, saindo da master:
+
+| PR | IDs | O que ficou |
+|---|---|---|
+| #985 (entrou) | ES-20 | Apagadas as rotas GET da API do Estoque sem chamador |
+| #991 (entrou) | ES-08, ES-09, ES-10, ES-11, ES-12 | Motivo obrigatório ao cancelar pedido; "Trocar quem conta" com a contagem aberta; sem o botão Extrato; fica a linha clicável, sai o olho; fica o nº da OS como link |
+| #998 (entrou, SQL) | ES-03 | Entrada manual com origem própria "Entrada manual", só nos lançamentos novos. SQL `2027-06-11_estoque_origem_entrada_manual.sql` |
+| #995 (entrou) | EQ-01 | O perfil de acesso do colaborador vale para o login ligado, e "Acesso ao app" cria o login com o perfil escolhido. Trocar o perfil pede Configurações › Gerenciar; não dá para subir acima do próprio perfil nem trocar o próprio |
+| #994 (entrou) | EQ-06, EQ-07, EQ-08, EQ-09, EQ-11, EQ-15, EQ-17 | Perfis de acesso só na gaveta de Configurações (`/perfis-acesso` redireciona); Nova equipe abre o montador; colaborador inativo sem a opção no select; só em Função; "Grupo do ranking"; "Documentação da equipe"; apagados os shims sem chamador |
+| #989 (entrou) | IN-10, IN-11, IN-20 | Telefone, celular e e-mail em Dados, com edição; um Editar só, no cabeçalho; cliente "Inativa"/"Reativar"; a aba Atendimento juntou-se ao Histórico (Atividades, Ordens de serviço, Cadastro, Tudo o que aconteceu) e `?aba=atendimento` abre o Histórico |
+| #1001 (entrou) | CO-07, CO-21 | Compartilhar só compartilha; um Editar (o lápis) e um PDF (Mais ações); "Baixar PDF" não muda mais a situação do pedido de compra; filtro e coluna "Tipo" só com proposta de contrato |
+| #1015 (entrou, SQL) | CO-02, CO-05, CO-06, CO-08, CO-09 | Lead convertido quando gerou contrato ou OS (sem mudar o status gravado); licitação abre em leitura; "Desfazer" do último reajuste enquanto nenhuma cobrança saiu com o valor novo; um Renovar; um "Mover". SQL `2027-06-12_reajuste_desfazer.sql` |
+| #1012 | CF-01 | As preferências do cadastro de cliente passam a valer no formulário, na API e na importação: E-mail, Celular (WhatsApp), Telefone e CEP |
+| #1013 (entrou) | CF-02, CF-06, CF-07, CF-08, CF-10 | Formulários ligados pelos vínculos por tipo de equipamento; uma escolha só para o envio do relatório; ISS e aprovação no cartão Orçamentos; Inscrição municipal só em Dados fiscais; um valor de dias de retorno (1 a 365) para Comissões e Desempenho |
+| sem PR | CF-09 | Mantido o atalho de Categorias e Centros de custo em Configurações |
+| #1017 | Achado da passada | Listas com painel por cima (Orçamentos, Clientes, Equipamentos, Colaboradores): o `?aba=` do registro aberto não vira mais filtro lembrado. Opção `rota` em `useListagemUrl` |
+| #1019 | Achado da passada | Novo equipamento: salvar abre a ficha do criado (ou volta para a origem do `?de=`), como o #945 |
+
+**Sem decisão:** CF-11 (PUTs de Configurações sem tela) não estava na lista aprovada.
 
 No PR #888, "Tirar" virou "Excluir" em Equipes e no Desempenho ("Excluir da equipe", "Excluir do ranking"), seguindo o vocabulário da casa (Pesquisar, Excluir), que o teste `padronizacao-leva4b-ui` confere. A linha 28 de `docs/vocabulario.md` ainda diz "Remover" para tirar um colaborador da equipe. Falta acertar o documento.
 
@@ -212,17 +225,23 @@ Dois termos entraram em `docs/vocabulario.md` pelo PR #888 marcados "Varredura 1
   - **Nota de compra:** importada de um XML de teste. Funcionam vincular a produto, criar produto novo (para um item e para todos), categoria, centro de custo, ligar ao pedido, Salvar rascunho, Descartar e Gravar obra. "Confirmar e lançar" fica desligado enquanto houver item sem produto.
 
 ### Achado na passada com dados, para outra sessão ou para depois
-- **Equipamentos (outra sessão):** o `equipamento-form` faz `router.push` e logo depois `router.refresh()` ao criar, com a mesma camada interceptada da lista. Deve ter o mesmo problema que o #945 corrigiu em Clientes e Orçamentos. A correção é usar `abrirFichaCriada` (`components/listagem/painel-sobre-lista.tsx`).
-- **Listas com painel por cima (código comum das listas):** aberto o registro por link, a lista montada por baixo guarda o `?aba=` do registro como filtro lembrado. Ao fechar, a lista fica em `/orcamentos?aba=itens`, o que é inofensivo porque a lista ignora o parâmetro. A lista de OS já evita isso com o `pausado` de `useFiltrosLembrados`; falta o mesmo em `useListagemUrl`.
+- **Equipamentos:** criar com a mesma falha do #945. Corrigido no #1019.
+- **Listas com painel por cima:** o `?aba=` do registro virava filtro lembrado da lista. Corrigido no #1017.
 - **Editar um orçamento aberto por link:** ao salvar, o orçamento abre no painel, mas o formulário de edição continua visível por baixo. A navegação não se perde.
 - **Voltar do navegador logo depois de criar:** volta ao formulário em branco, porque o "Sair sem salvar?" empilha uma entrada no histórico enquanto o formulário está alterado.
 
 ### O que falta
 Desde 16/12 (noite), Configurações, o comportamento do menu lateral e o Painel são de outra sessão. Ficam com esta: Clientes, Colaboradores, Equipes, Estoque e Comercial.
 - **Formulário do contrato** (é de outra sessão): CO-17, resto ("Excluir do contrato" que só desvincula) e "Agrupa adicionais na fatura" no contrato.
-- **Decisões do Edione:** a lista acima, os conflitos com o menu (abaixo), "Atendente" e "Desativar o link" no vocabulário e a linha 28 de `docs/vocabulario.md` ("Remover" × "Excluir"). Mais duas, da passada com dados:
-  - **Pedido de compra:** "Baixar PDF" passa o pedido de Solicitado para Em cotação sozinho. Faz sentido quando o PDF vai para o fornecedor, mas também acontece quando alguém só quer ver o pedido.
-  - **Orçamento:** "Editar" aparece três vezes no painel: o lápis, Mais ações › Editar e o botão dentro de Compartilhar. Tirar algum é tirar algo da tela.
+- **Decisões do Edione ainda abertas:** CF-11, os conflitos com o menu (abaixo), "Atendente" e "Desativar o link" no vocabulário e a linha 28 de `docs/vocabulario.md` ("Remover" × "Excluir"). O "Baixar PDF" do pedido de compra e o "Editar" repetido no orçamento ficaram resolvidos pelo CO-07 (#1001).
+- **Depois das decisões de 17/12:**
+  - **CF-01:** ficaram de fora "Exigir RT/ART" (o cliente não tem esse campo) e "Exigir CPF/CNPJ" desligado (o campo é obrigatório no banco). O cliente criado sozinho por lead do site não passa pela regra.
+  - **CF-02:** o catálogo `/api/tipos-os` (`lib/cadastros/registro.ts:886`) ainda conta formulários pelo campo antigo. Nenhuma tela usa esse número.
+  - **CF-06:** o modelo de e-mail "OS concluída" ficou sem uso e não foi apagado. O envio automático do relatório deixou de pedir a confirmação do cliente.
+  - **IN-20:** a aba Atendimento do cliente juntou-se ao Histórico, que já existia, em vez de só trocar de nome. Falta o Edione confirmar.
+  - **EQ-06:** quem tem só Equipes › Gerenciar, sem Configurações, perdeu a lista de perfis.
+  - **Teste sensível à meia-noite:** `tests/unit/pronto-janeiro-2-pg.test.ts:355` ("Cheguei inicia a atividade") falha quando o CI roda perto de 00:00 de Brasília, porque a atividade fica agendada para "hoje" e o toque é de um minuto antes. Correção sugerida: `dataAgendada: new Date(tocouEm)`.
+  - **Novo equipamento aberto pela lista:** a ficha carrega com `?unidadeId=` no endereço. Inofensivo.
 
 ## Anotações abertas do Edione (lista de 16/12), parte desta sessão
 
