@@ -3,6 +3,7 @@ import { ordenarAnexos, SELECT_ANEXO_ORCAMENTO, type AnexoOrcamentoMeta } from "
 import type { AnexoDocumento } from "@/components/orcamento/orcamento-documento";
 import { tituloArquivoOrcamento } from "@/lib/orcamentos/proposta";
 import { prisma } from "@/lib/prisma";
+import { orcamentoCancelado, TITULO_CANCELADO } from "@/lib/publico/cancelado";
 
 /** Material do serviço no documento do cliente: sem o custo (custoUnit fica de fora de propósito). */
 export const SELECT_MATERIAL_DOCUMENTO = {
@@ -46,7 +47,9 @@ export const INCLUDE_DOCUMENTO_ORCAMENTO = {
 
 /** Título da página do documento (= nome sugerido ao salvar em PDF): "Orçamento 2026-0015 - Cliente" */
 export async function metadataDocumentoOrcamento(token: string) {
-  const o = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { codigo: true, cliente: { select: { nome: true } } } });
+  const o = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { codigo: true, status: true, cliente: { select: { nome: true } } } });
+  // SEG-12: cancelado, nem o título da aba leva o nome do cliente
+  if (o && orcamentoCancelado(o.status)) return { title: { absolute: TITULO_CANCELADO } };
   // "absolute": sem o " | Frivo" do layout — o título vira o nome do arquivo como está
   return { title: { absolute: o ? tituloArquivoOrcamento(o.codigo, o.cliente?.nome) : "Orçamento" } };
 }

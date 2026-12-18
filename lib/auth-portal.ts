@@ -7,7 +7,9 @@ import { apagarTentativas, conferirBloqueio, HASH_FICTICIO, ipDaRequisicao, limp
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { conferirTokenPortal } from "@/lib/sessao-portal";
 import { escopoDoCadastro, permissoesDoPapel, type PapelPortal } from "@/lib/portal/escopo-local";
-import { COOKIE_PORTAL, atributosCookiePortal } from "@/lib/portal/sessao-cookie-portal";
+import { COOKIE_PORTAL, SESSAO_PORTAL_SEG, atributosCookiePortal } from "@/lib/portal/sessao-cookie-portal";
+import { aoSair, encerrarSessaoDoContato } from "@/lib/acesso/sair";
+import { randomUUID } from "crypto";
 
 /** Muitas senhas erradas: o formulário recebe o código (com os minutos que faltam), não o motivo. */
 class AcessoBloqueado extends CredentialsSignin {
@@ -36,7 +38,10 @@ export const {
   signOut: portalSignOut,
   auth: portalAuth,
 } = NextAuth({
-  session: { strategy: "jwt" },
+  // SEG-15: 7 dias sem uso derrubam a sessão (cada visita renova); 30 dias desde o login, no máximo (lib/sessao-portal)
+  session: { strategy: "jwt", maxAge: SESSAO_PORTAL_SEG },
+  // SEG-15: o "Sair" encerra ESTE login no servidor; o token que tenha ficado em outro lugar não vale mais (lib/acesso/sair)
+  events: { signOut: aoSair(encerrarSessaoDoContato) },
   secret: process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET,
   basePath: "/api/portal-auth",
   pages: { signIn: "/portal/login", error: "/portal/login" },
@@ -118,6 +123,9 @@ export const {
         token.papel = (user as any).papel ?? null;
         token.locais = (user as any).locais ?? [];
         token.localPadrao = (user as any).localPadrao ?? null;
+        // SEG-15: o código deste login (o "Sair" o encerra no servidor) e quando ele começou (30 dias no máximo)
+        token.sid = randomUUID();
+        token.inicio = Date.now();
       }
       // Revogar acesso, inativar contato/cliente, desligar o portal ou trocar a senha
       // derrubam a sessão na leitura seguinte; permissões são relidas do banco.

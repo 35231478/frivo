@@ -6,6 +6,8 @@ import { relatoriosDaMedicao } from "@/lib/medicao-relatorios-server";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { metadataImpressaoMedicao } from "@/lib/impressao/titulo-arquivo-server";
 import { abertaPeloPortal } from "@/lib/portal/fatura-portal";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { medicaoCancelada } from "@/lib/publico/cancelado";
 import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 
@@ -27,6 +29,8 @@ export default async function ImprimirMedicaoPage({ params, searchParams }: { pa
     include: { empresa: true, cliente: true, itens: { orderBy: { ordem: "asc" } } },
   });
   if (!medicao) notFound();
+  // SEG-12: cancelada, a impressão também mostra só "cancelado"
+  if (medicaoCancelada(medicao.status)) return <DocumentoCancelado />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await medicaoVencidaNoLink(medicao)) return <LinkVencido />;
 

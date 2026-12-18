@@ -10,10 +10,12 @@ import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { getPortalBranding } from "@/lib/portal-server";
 import { LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, formatarData, cn } from "@/lib/utils";
-import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { referenciaNota } from "@/lib/faturamento/fatura";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { abertaPeloPortal, tituloDaFaturaNoPortal } from "@/lib/portal/fatura-portal";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { medicaoCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
 import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 
@@ -23,7 +25,8 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }): Promise<Metadata> {
   const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
-  const m = await prisma.medicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, avulsa: true } });
+  const m = await prisma.medicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, avulsa: true, status: true } });
+  if (m && medicaoCancelada(m.status)) return { title: TITULO_CANCELADO, robots: { index: false, follow: false } };
   // PC2-11: aberta pelo portal, "Fatura 9001" no título (o link do escritório continua "Medição MED-9001")
   const titulo = !m ? "Medição" : abertaPeloPortal(sp) ? tituloDaFaturaNoPortal(m.numero) : referenciaNota(m);
   return { title: titulo, robots: { index: false, follow: false } };
@@ -45,10 +48,11 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
   });
 
   if (!medicao) notFound();
+  // SEG-12: cancelada, o link mostra só "cancelado" (antes: o aviso em cima e o documento inteiro, com CNPJ e valores)
+  if (medicaoCancelada(medicao.status)) return <DocumentoCancelado />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await medicaoVencidaNoLink(medicao)) return <LinkVencido />;
 
-  const cancelada = medicao.status === "CANCELADA";
   const doc = medicao.avulsa || peloPortal ? "Fatura" : "Medição";
   const aguardando = medicao.status === "AGUARDANDO_APROVACAO";
   const jaAprovada = !!medicao.assinaturaUrl;
@@ -74,15 +78,6 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
 
       <main className="flex-1 py-8 px-4">
         <div className="max-w-4xl mx-auto space-y-6">
-          {cancelada && (
-            <div className="bg-atrasado-claro border-2 border-atrasado/40 text-atrasado-texto rounded-card px-5 py-4 flex items-center gap-3">
-              <AlertTriangle className="w-6 h-6 shrink-0" />
-              <div>
-                <p className="font-bold">{doc} cancelada</p>
-                <p className="text-sm">Esta {doc.toLowerCase()} foi cancelada pela empresa.</p>
-              </div>
-            </div>
-          )}
           {jaAprovada && (
             <div className="bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-5 py-4 flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />

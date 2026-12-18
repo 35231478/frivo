@@ -6,6 +6,8 @@ import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
 import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { orcamentoCancelado } from "@/lib/publico/cancelado";
 import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 
@@ -28,6 +30,8 @@ export default async function ImprimirOrcamentoPage({
   });
 
   if (!orcamento) notFound();
+  // SEG-12: cancelado, a impressão também mostra só "cancelado"
+  if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado />;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido />;
 

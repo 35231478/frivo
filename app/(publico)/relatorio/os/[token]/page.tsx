@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { relatorioPorToken } from "@/lib/relatorio-os/dados";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { osCancelada } from "@/lib/publico/cancelado";
 import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDoToken } from "@/lib/relatorio-os/executado-por-server";
@@ -33,6 +35,8 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
   // As fotos não vão dentro do HTML: cada uma aponta para /relatorio/os/<token>/foto/<ref> (miniatura; a cheia no toque)
   const r = await relatorioPorToken(token, { fotos: "referencia" });
   if (!r) notFound();
+  // SEG-12: OS cancelada, a versão do cliente mostra só "cancelado"
+  if (osCancelada(r.dados.status)) return <DocumentoCancelado />;
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` });
   const [config, executadoPor, marca] = await Promise.all([
     getConfigRelatorio(r.empresaId), executadoPorDoToken(token), peloPortal ? getPortalBranding(r.empresaId) : null,

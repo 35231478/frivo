@@ -4,6 +4,7 @@ import { aprovacaoRelatorioSchema } from "@/lib/validations";
 import { criarMedicaoDeRelatorio } from "@/lib/financeiro-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
+import { MSG_DOCUMENTO_CANCELADO, osCancelada } from "@/lib/publico/cancelado";
 import { relatorioVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -11,8 +12,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const parsed = aprovacaoRelatorioSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroValidacaoPublica(parsed.error, "Dados de aprovação inválidos");
 
-  const relatorio = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token } });
+  const relatorio = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, include: { ordemServico: { select: { status: true } } } });
   if (!relatorio) return NextResponse.json({ erro: "Relatório não encontrado" }, { status: 404 });
+  // SEG-12: OS cancelada, o relatório não é aprovado pelo link (nem gera medição)
+  if (osCancelada(relatorio.ordemServico.status)) return NextResponse.json({ erro: MSG_DOCUMENTO_CANCELADO }, { status: 410 });
   if (await relatorioVencidoNoLink(token)) return respostaLinkVencido();
   if (relatorio.status === "APROVADO") {
     return NextResponse.json({ erro: "Relatório já aprovado" }, { status: 400 });
