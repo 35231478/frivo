@@ -13,7 +13,7 @@ import { z } from "zod";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
-import { ACAO_CHAMADO_QR, ACAO_ORCAMENTO_QR } from "@/lib/os/quem-abriu";
+import { ACAO_CHAMADO_QR, ACAO_ORCAMENTO_QR, contatoDigitadoNoQr } from "@/lib/os/quem-abriu";
 
 type Params = { params: Promise<{ token: string }> };
 
@@ -144,6 +144,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       // QA-24/QA-31: quem pediu e por onde (o gestor acima é só o dono técnico do registro)
       canalAbertura: "QR_CODE",
       solicitanteNome: d.nome.trim(),
+      // #607, item h: o telefone e o e-mail digitados sem login, num campo próprio (a descrição continua com eles)
+      solicitanteContato: contatoDigitadoNoQr(d, logado),
       // Chamado de atendimento: é daqui que o prazo do contrato conta. Pedido de orçamento não é
       // chamado de atendimento — não tem prazo de comparecer nem de resolver.
       chamadoAbertoEm: d.tipo === "ORCAMENTO" ? null : new Date(),
