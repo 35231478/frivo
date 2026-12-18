@@ -3,7 +3,7 @@ import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { CartaoNumero, Painel, TituloSecao, Vazio } from "@/components/dashboard/ui";
 import { Rs } from "@/components/dashboard/valores";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
-import { HREF_HOJE, hrefPagar, hrefReceber, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
+import { dataVencimento, HREF_HOJE, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
 import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
 
 /**
@@ -86,10 +86,19 @@ export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtra
               </li>
             );
           })}
+          {/* O que está sem conta financeira não é uma conta: em texto apagado, abrindo o extrato desses lançamentos para
+              a pessoa definir a conta. O total continua a soma de tudo */}
           {d.emBranco !== 0 && (
-            <li className="flex items-center gap-3 py-2.5" data-conta-painel="em-branco">
-              <span className="min-w-0 flex-1 text-sm text-ink-muted truncate">(Em branco)</span>
-              <Rs valor={d.emBranco} className="text-sm text-ink" />
+            <li data-conta-painel="sem-conta">
+              {verExtrato
+                ? <Link href={d.hrefSemConta} className="flex items-center gap-3 py-2.5 -mx-2 px-2 rounded-md text-sm text-ink-muted hover:bg-surface-alt">
+                    <span className="min-w-0 flex-1 truncate underline decoration-dotted underline-offset-2">Sem conta definida</span>
+                    <Rs valor={d.emBranco} />
+                  </Link>
+                : <div className="flex items-center gap-3 py-2.5 text-sm text-ink-muted">
+                    <span className="min-w-0 flex-1 truncate">Sem conta definida</span>
+                    <Rs valor={d.emBranco} />
+                  </div>}
             </li>
           )}
         </ul>
@@ -156,7 +165,7 @@ export function SecaoVencimentos({ d }: { d: DadosBloco["vencimentos"] }) {
           {d.itens.map((i) => (
             <li key={`${i.fonte}-${i.href}-${i.titulo}`}>
               <Link href={i.href} className="flex items-baseline gap-3 py-2.5 hover:bg-surface-alt -mx-2 px-2 rounded-md" data-vencimento={i.fonte}>
-                <span className="w-11 shrink-0 text-xs tabular-nums text-ink-muted">{`${i.data.slice(8, 10)}/${i.data.slice(5, 7)}`}</span>
+                <span className="w-14 shrink-0 text-xs tabular-nums text-ink-muted" data-data-vencimento>{dataVencimento(i.data, d.hoje)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm text-ink truncate">{i.titulo}</span>
                   {i.detalhe && <span className="block text-xs text-ink-muted truncate">{i.detalhe}</span>}
@@ -165,6 +174,9 @@ export function SecaoVencimentos({ d }: { d: DadosBloco["vencimentos"] }) {
             </li>
           ))}
         </ul>
+      )}
+      {d.total > d.itens.length && (
+        <Link href={HREF_VER_VENCIMENTOS} className="mt-3 inline-block text-[13px] text-acento hover:underline" data-ver-vencimentos>Ver todos ({d.total})</Link>
       )}
     </Painel>
   );

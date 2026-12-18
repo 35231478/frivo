@@ -5,7 +5,9 @@
  *  - cada número abre a lista no MESMO filtro que ele conta (A receber / A pagar e a faixa Hoje);
  *  - a cor fica só no valor (verde no que entra, vermelho no que sai), sem ponto colorido e sem frase de contexto;
  *  - "Ocultar valores" esconde todo R$ e guarda a escolha por usuário (cookie deste navegador);
- *  - Saldo em contas soma o "(Em branco)" quando há movimento sem conta, para a lista bater com o total;
+ *  - Saldo em contas: o que está sem conta é "Sem conta definida" (apagado, abre o extrato desses lançamentos), e a
+ *    lista bate com o total;
+ *  - o eixo Y dos gráficos na altura das linhas de grade (revisão do Edione, 18/12);
  *  - Equipe hoje e Vence nos próximos dias com os links certos; a data "AAAA-MM-DD" sem virar o dia;
  *  - o "Novo" mostra só o que o perfil pode criar;
  *  - na fonte: a Frivo IA saiu do painel, sem saudação, sem animação nem gradiente nos gráficos.
@@ -16,7 +18,7 @@ import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ValoresDoPainel, BotaoOcultarValores } from "@/components/dashboard/valores";
 import { SecaoEquipe, SecaoHoje, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
-import { GraficoFaturamento } from "@/components/dashboard/graficos";
+import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import { NovoRegistro } from "@/components/dashboard/novo-registro";
 import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao";
 import {
@@ -135,17 +137,71 @@ describe("Ocultar valores", () => {
 describe("Saldo em contas", () => {
   const conta = (id: string, saldo: number) => ({ id, nome: `Conta ${id}`, codigoBanco: null, banco: null, bancoNome: "Banco Exemplo", saldo });
 
-  it("o total abre as contas; a lista mostra cada conta e o (Em branco) quando há movimento sem conta", () => {
-    render(createElement(SecaoSaldo, { d: { total: 110540, emBranco: -57600, contas: [conta("c1", 168140)] }, verExtrato: true } as any));
+  const SEM_CONTA = "/financeiro/extrato?contas=branco&ate=2026-12-18";
+
+  it("o total abre as contas; o que está sem conta é 'Sem conta definida', apagado, e abre o extrato desses lançamentos", () => {
+    render(createElement(SecaoSaldo, { d: { total: 110540, emBranco: -57600, hrefSemConta: SEM_CONTA, contas: [conta("c1", 168140)] }, verExtrato: true } as any));
     expect(href('[data-numero-painel="saldo-total"]')).toBe("/financeiro/contas-financeiras");
     expect(href('[data-conta-painel="c1"] a')).toBe("/financeiro/contas-financeiras/c1");
-    expect(txt($('[data-conta-painel="em-branco"]'))).toBe("(Em branco) -R$ 57.600,00");
+    const semConta = $('[data-conta-painel="sem-conta"] a');
+    expect(txt(semConta)).toBe("Sem conta definida -R$ 57.600,00");
+    expect(semConta.getAttribute("href")).toBe(SEM_CONTA);
+    expect(semConta.className).toContain("text-ink-muted");
+    expect(txt(caixa)).not.toContain("Em branco");
   });
 
-  it("sem movimento sem conta, sem a linha; sem o fluxo de caixa, a conta não abre o extrato", () => {
-    render(createElement(SecaoSaldo, { d: { total: 100, emBranco: 0, contas: [conta("c1", 100)] }, verExtrato: false } as any));
-    expect($('[data-conta-painel="em-branco"]')).toBeNull();
+  it("o link leva ao extrato só dos lançamentos sem conta, de sempre até hoje (a mesma soma do saldo)", async () => {
+    const { hrefLancamentosSemConta } = await import("@/lib/dashboard/visao-geral");
+    const { CONTA_EM_BRANCO, contasEscolhidas } = await import("@/lib/financeiro/extrato");
+    const { lerPeriodo } = await import("@/lib/periodo");
+    const h = hrefLancamentosSemConta("2026-12-18");
+    expect(h).toBe(SEM_CONTA);
+    expect([...contasEscolhidas(params(h).contas, [{ id: "c1", ativo: true }])]).toEqual([CONTA_EM_BRANCO]);
+    expect(lerPeriodo(params(h), new Date("2026-12-18T15:00:00Z")).dias).toEqual({ de: null, ate: "2026-12-18" });
+  });
+
+  it("sem movimento sem conta, sem a linha; sem o fluxo de caixa, nem a conta nem o sem conta abrem o extrato", () => {
+    render(createElement(SecaoSaldo, { d: { total: 100, emBranco: 0, hrefSemConta: SEM_CONTA, contas: [conta("c1", 100)] }, verExtrato: false } as any));
+    expect($('[data-conta-painel="sem-conta"]')).toBeNull();
     expect($('[data-conta-painel="c1"] a')).toBeNull();
+    act(() => raiz.render(createElement(SecaoSaldo, { d: { total: 50, emBranco: -50, hrefSemConta: SEM_CONTA, contas: [conta("c1", 100)] }, verExtrato: false } as any)));
+    expect(txt($('[data-conta-painel="sem-conta"]'))).toBe("Sem conta definida -R$ 50,00");
+    expect($('[data-conta-painel="sem-conta"] a')).toBeNull();
+  });
+});
+
+describe("eixo Y dos gráficos", () => {
+  /** O eixo tem a mesma altura da área das barras e cada rótulo fica na altura (top %) de uma linha de grade */
+  function alinhado(raizGrafico: Element) {
+    const eixo = raizGrafico.querySelector("[data-eixo-y]") as HTMLElement;
+    const area = raizGrafico.querySelector("[data-area-grafico]") as HTMLElement;
+    expect(eixo.className).toContain("h-48");
+    expect(area.className).toContain("h-48");
+    expect(eixo.className).toContain("self-start");
+    const rotulos = [...eixo.querySelectorAll("span")].map((s) => s.style.top);
+    const grades = [...area.querySelectorAll("[data-grade]")].map((g) => (g as HTMLElement).style.top);
+    expect(rotulos.length).toBeGreaterThan(2);
+    expect(rotulos).toEqual(grades);
+    return { eixo, rotulos };
+  }
+
+  it("Faturamento: o 0 na linha de base e o topo na linha de cima", () => {
+    const meses = Array.from({ length: 12 }, (_, i) => ({ mes: `2026-${String(i + 1).padStart(2, "0")}`, valor: i < 6 ? 0 : 27000 + i * 1000 }));
+    render(createElement(GraficoFaturamento, { meses, mesAtual: "2026-12" }));
+    const { eixo, rotulos } = alinhado($("[data-grafico-faturamento]"));
+    const zero = [...eixo.querySelectorAll("span")].find((s) => s.textContent === "0") as HTMLElement;
+    expect(zero.style.top).toBe("100%");
+    expect(rotulos).toContain("0%");
+  });
+
+  it("Fluxo de caixa: com recebimentos, pagamentos e saldo, os rótulos e as grades coincidem", () => {
+    const dias = Array.from({ length: 14 }, (_, i) => ({
+      dia: `2026-12-${String(12 + i).padStart(2, "0")}`, recebimentos: i % 3 === 0 ? 4000 : 0, pagamentos: i % 4 === 0 ? 2500 : 0,
+      transferenciasEntrada: 0, transferenciasSaida: 0, saldoFinal: 10000 + i * 300, movimentos: 1, ehHoje: i === 6, futuro: i > 6,
+    }));
+    render(createElement(GraficoFluxoPainel, { dias } as any));
+    alinhado($("[data-grafico-fluxo-painel]"));
+    expect(caixa.querySelectorAll('[data-barra="recebimentos"]')).toHaveLength(14);
   });
 });
 
@@ -183,15 +239,31 @@ describe("Equipe hoje", () => {
 });
 
 describe("Vence nos próximos dias", () => {
-  it("cada item com a data (sem virar o dia) e o link para o registro", () => {
-    render(createElement(SecaoVencimentos, { d: { total: 2, itens: [
+  it("cada item com a data (sem virar o dia; com o ano curto fora do mês corrente) e o link para o registro", () => {
+    render(createElement(SecaoVencimentos, { d: { total: 2, hoje: "2026-12-18", itens: [
+      { fonte: "veiculos", data: "2026-12-30", titulo: "Seguro ABC-1234", detalhe: null, href: "/veiculos/v1" },
       { fonte: "contratos", data: "2027-02-14", titulo: "Contrato CT-38", detalhe: "Clínica Vitta", href: "/contratos/ct38" },
-      { fonte: "veiculos", data: "2027-01-01", titulo: "Seguro ABC-1234", detalhe: null, href: "/veiculos/v1" },
     ] } } as any));
     const itens = [...caixa.querySelectorAll("[data-vencimento]")];
-    expect(itens.map((i) => i.getAttribute("href"))).toEqual(["/contratos/ct38", "/veiculos/v1"]);
-    expect(txt(itens[0])).toBe("14/02 Contrato CT-38 Clínica Vitta");
-    expect(txt(itens[1])).toBe("01/01 Seguro ABC-1234");
+    expect(itens.map((i) => i.getAttribute("href"))).toEqual(["/veiculos/v1", "/contratos/ct38"]);
+    expect(txt(itens[0])).toBe("30/12 Seguro ABC-1234");
+    expect(txt(itens[1])).toBe("14/02/27 Contrato CT-38 Clínica Vitta");
+    expect($("[data-ver-vencimentos]")).toBeNull();
+  });
+
+  it("mais do que cabe: 'Ver todos' abre as Pendências", () => {
+    const item = (i: number) => ({ fonte: "pmoc", data: `2026-12-2${i}`, titulo: `PMOC ${i}`, detalhe: null, href: `/pmoc/p${i}` });
+    render(createElement(SecaoVencimentos, { d: { total: 9, hoje: "2026-12-18", itens: [0, 1, 2, 3, 4, 5].map(item) } } as any));
+    expect(caixa.querySelectorAll("[data-vencimento]")).toHaveLength(6);
+    expect($("[data-ver-vencimentos]").textContent).toBe("Ver todos (9)");
+    expect(href("[data-ver-vencimentos]")).toBe("/pendencias");
+  });
+
+  it("a data: dd/mm no mês corrente, dd/mm/aa nos outros", async () => {
+    const { dataVencimento } = await import("@/lib/dashboard/visao-geral");
+    expect(dataVencimento("2026-12-31", "2026-12-18")).toBe("31/12");
+    expect(dataVencimento("2027-01-05", "2026-12-18")).toBe("05/01/27");
+    expect(dataVencimento("2026-11-30", "2026-12-18")).toBe("30/11/26");
   });
 });
 

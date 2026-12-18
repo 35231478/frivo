@@ -23,7 +23,7 @@ import { diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
-import { FILTRO_HOJE, FILTRO_PARTE, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
+import { FILTRO_HOJE, FILTRO_PARTE, hrefLancamentosSemConta, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
 import { FONTES_VENCIMENTOS, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
 import { dadosOsDoDia } from "@/lib/dashboard/dados";
 
@@ -87,6 +87,7 @@ export async function dadosSaldo(empresaId: string, agora = new Date()) {
   return {
     total: saldos.total,
     emBranco: saldos.emBranco,
+    hrefSemConta: hrefLancamentosSemConta(hojeBR(agora)),
     contas: contas.map((c) => ({
       id: c.id, nome: c.nome, codigoBanco: c.codigoBanco, banco: c.banco,
       bancoNome: bancoDoCodigo(c.codigoBanco)?.nome ?? bancoDaConta(c),
@@ -176,8 +177,8 @@ export interface ItemVencimento {
   href: string;
 }
 
-/** Quantos itens a lista mostra (o resto fica nas telas de cada módulo) */
-export const MAX_VENCIMENTOS = 8;
+/** Quantos itens a lista mostra; passando disso, "Ver todos" abre as Pendências (que juntam os mesmos avisos) */
+export const MAX_VENCIMENTOS = 6;
 
 /**
  * O que vence de hoje até o fim do aviso de cada módulo (os dias que a empresa configurou, os mesmos das listas e do
@@ -231,7 +232,7 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
     })).then((xs) => xs.map((c): ItemVencimento => ({ fonte: "contratos", data: chaveDiaCivil(c.dataFim!), titulo: `Contrato ${c.numero}`, detalhe: nomeCliente(c.cliente), href: `/contratos/${c.id}` }))) : [],
   ]);
   const todos = fontes.flat().sort((a, b) => a.data.localeCompare(b.data) || a.titulo.localeCompare(b.titulo, "pt-BR"));
-  return { itens: todos.slice(0, MAX_VENCIMENTOS), total: todos.length };
+  return { itens: todos.slice(0, MAX_VENCIMENTOS), total: todos.length, hoje: hojeChave };
 }
 
 /* ───────── Carregar as seções ───────── */

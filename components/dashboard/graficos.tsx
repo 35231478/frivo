@@ -30,12 +30,16 @@ function Legenda({ itens }: { itens: { rotulo: string; amostra: React.ReactNode 
   );
 }
 
-/** O detalhe da barra sob o mouse ou o foco */
-function Detalhe({ titulo, linhas, posicao }: { titulo: string; linhas: [string, number][]; posicao: { left: string; direita: boolean } }) {
+/**
+ * O detalhe da barra sob o mouse ou o foco: centrado na coluna (`coluna` de `n`), mas sem passar da borda do gráfico
+ * (no painel estreito, o detalhe aberto para o lado saía do cartão no meio do gráfico)
+ */
+function Detalhe({ titulo, linhas, coluna, n }: { titulo: string; linhas: [string, number][]; coluna: number; n: number }) {
   const ocultos = useValoresOcultos();
+  const centro = ((coluna + 0.5) / n) * 100;
   return (
-    <div className={cn("absolute z-10 top-0 w-48 rounded-lg border border-surface-border bg-white shadow-elevated p-2.5 text-xs pointer-events-none", posicao.direita && "-translate-x-full")}
-      style={{ left: posicao.left }} data-detalhe-grafico>
+    <div className="absolute z-10 top-0 w-48 rounded-lg border border-surface-border bg-white shadow-elevated p-2.5 text-xs pointer-events-none"
+      style={{ left: `clamp(0px, calc(${centro}% - 6rem), calc(100% - 12rem))` }} data-detalhe-grafico>
       <p className="font-medium text-ink mb-1">{titulo}</p>
       {linhas.map(([r, v]) => (
         <p key={r} className="flex justify-between gap-3 text-ink-muted"><span>{r}</span><span className="text-ink tabular-nums">{ocultos ? VALOR_OCULTO : formatarMoeda(v)}</span></p>
@@ -44,10 +48,14 @@ function Detalhe({ titulo, linhas, posicao }: { titulo: string; linhas: [string,
   );
 }
 
+/** A altura da área das barras: o eixo Y tem a MESMA altura (e não a do gráfico com a faixa dos dias/meses embaixo),
+ *  para cada rótulo ficar na altura da sua linha de grade e o "0" na linha de base */
+const ALTURA = "h-48";
+
 function EixoY({ marcas, y }: { marcas: number[]; y: (v: number) => number }) {
   const ocultos = useValoresOcultos();
   return (
-    <div className="relative w-12 shrink-0" aria-hidden="true" data-eixo-y>
+    <div className={cn("relative w-12 shrink-0 self-start", ALTURA)} aria-hidden="true" data-eixo-y>
       {marcas.map((m) => (
         <span key={m} className="absolute right-1.5 -translate-y-1/2 text-[10px] text-ink-muted tabular-nums whitespace-nowrap" style={{ top: `${y(m)}%` }}>
           {ocultos ? (m === 0 ? "0" : "•••") : moedaCurta(m, { prefixo: false })}
@@ -57,7 +65,6 @@ function EixoY({ marcas, y }: { marcas: number[]; y: (v: number) => number }) {
   );
 }
 
-/** Fluxo de caixa diário: recebimentos para cima, pagamentos para baixo e a linha do saldo no fim de cada dia */
 /** O nome do dia para o leitor de tela; com os valores ocultos, sem os R$ */
 function rotuloDoDia(d: DiaFluxo, ocultos: boolean) {
   if (ocultos) return `${diaCurto(d.dia)}: abrir o extrato do dia`;
@@ -65,6 +72,7 @@ function rotuloDoDia(d: DiaFluxo, ocultos: boolean) {
   return `${diaCurto(d.dia)}: ${valores.join(", ")}. Abrir o extrato do dia`;
 }
 
+/** Fluxo de caixa diário: recebimentos para cima, pagamentos para baixo e a linha do saldo no fim de cada dia */
 export function GraficoFluxoPainel({ dias }: { dias: DiaFluxo[] }) {
   const ocultos = useValoresOcultos();
   const [ativo, setAtivo] = useState<number | null>(null);
@@ -84,8 +92,8 @@ export function GraficoFluxoPainel({ dias }: { dias: DiaFluxo[] }) {
       <div className="flex gap-1">
         <EixoY marcas={marcas} y={y} />
         <div className="flex-1 min-w-0">
-          <div className="relative h-48" onMouseLeave={() => setAtivo(null)}>
-            {marcas.map((m) => <div key={m} className={cn("absolute inset-x-0 border-t", m === 0 ? "border-surface-campo" : "border-surface-linha")} style={{ top: `${y(m)}%` }} />)}
+          <div className={cn("relative", ALTURA)} data-area-grafico onMouseLeave={() => setAtivo(null)}>
+            {marcas.map((m) => <div key={m} data-grade className={cn("absolute inset-x-0 border-t", m === 0 ? "border-surface-campo" : "border-surface-linha")} style={{ top: `${y(m)}%` }} />)}
             <div className="absolute inset-0 flex">
               {dias.map((d, i) => (
                 <Link key={d.dia} href={hrefDiaNoExtrato(d.dia)} className="relative flex-1 h-full focus:outline-none focus-visible:bg-acento/10"
@@ -105,7 +113,7 @@ export function GraficoFluxoPainel({ dias }: { dias: DiaFluxo[] }) {
             ))}
             {sel && ativo !== null && (
               <Detalhe titulo={`${diaCurto(sel.dia)}${sel.futuro ? " (previsto)" : ""}`} linhas={[["Recebimentos", sel.recebimentos], ["Pagamentos", sel.pagamentos], ["Saldo", sel.saldoFinal]]}
-                posicao={{ left: `${((ativo + (ativo > n / 2 ? 0 : 1)) / n) * 100}%`, direita: ativo > n / 2 }} />
+                coluna={ativo} n={n} />
             )}
           </div>
           <div className="flex mt-1.5" aria-hidden="true">
@@ -139,8 +147,8 @@ export function GraficoFaturamento({ meses, mesAtual }: { meses: { mes: string; 
       <div className="flex gap-1">
         <EixoY marcas={marcas} y={y} />
         <div className="flex-1 min-w-0">
-          <div className="relative h-48" onMouseLeave={() => setAtivo(null)}>
-            {marcas.map((m) => <div key={m} className={cn("absolute inset-x-0 border-t", m === 0 ? "border-surface-campo" : "border-surface-linha")} style={{ top: `${y(m)}%` }} />)}
+          <div className={cn("relative", ALTURA)} data-area-grafico onMouseLeave={() => setAtivo(null)}>
+            {marcas.map((m) => <div key={m} data-grade className={cn("absolute inset-x-0 border-t", m === 0 ? "border-surface-campo" : "border-surface-linha")} style={{ top: `${y(m)}%` }} />)}
             <div className="absolute inset-0 flex">
               {meses.map((m, i) => {
                 const nome = MESES[Number(m.mes.slice(5, 7)) - 1];
@@ -156,7 +164,7 @@ export function GraficoFaturamento({ meses, mesAtual }: { meses: { mes: string; 
             </div>
             {sel && ativo !== null && (
               <Detalhe titulo={MESES[Number(sel.mes.slice(5, 7)) - 1]} linhas={[["Faturamento", sel.valor]]}
-                posicao={{ left: `${((ativo + (ativo > n / 2 ? 0 : 1)) / n) * 100}%`, direita: ativo > n / 2 }} />
+                coluna={ativo} n={n} />
             )}
           </div>
           <div className="flex mt-1.5" aria-hidden="true">

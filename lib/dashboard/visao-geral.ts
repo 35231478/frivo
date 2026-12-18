@@ -51,6 +51,27 @@ export const HREF_NOVO: Record<ItemNovo, string> = {
   pagar: "/financeiro/contas-pagar/nova",
 };
 
+/**
+ * O extrato só dos lançamentos sem conta financeira (o "(Em branco)" do extrato, `contas=branco`, CONTA_EM_BRANCO de
+ * lib/financeiro/extrato), de sempre até hoje: a mesma soma do "Sem conta definida" do Saldo em contas, para a pessoa
+ * abrir e definir a conta de cada um
+ */
+export const hrefLancamentosSemConta = (hoje: string) => `/financeiro/extrato?contas=branco&ate=${hoje}`;
+
+/* ───────── Vence nos próximos dias ───────── */
+
+/** "Ver todos" de Vence nos próximos dias: as Pendências juntam os mesmos avisos (PMOC, documentos, frota, contratos) */
+export const HREF_VER_VENCIMENTOS = "/pendencias";
+
+/**
+ * A data de um vencimento ("AAAA-MM-DD", sem passar por fuso): "dd/mm" no mês corrente e "dd/mm/aa" quando cai em
+ * outro mês, para 14/02 de outro ano não parecer o mês que vem.
+ */
+export function dataVencimento(data: string, hoje: string): string {
+  const dm = `${data.slice(8, 10)}/${data.slice(5, 7)}`;
+  return data.slice(0, 7) === hoje.slice(0, 7) ? dm : `${dm}/${data.slice(2, 4)}`;
+}
+
 /* ───────── Ocultar valores ───────── */
 
 /**
