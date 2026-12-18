@@ -114,7 +114,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
 
     const pc = (id: string, numero: string, itens: any[], x: Record<string, unknown> = {}) => prisma.pedidoCompraInterno.create({ data: {
       id, empresaId: "e1", numero, solicitanteId: "uSol", fornecedorId: "fFrig", status: "COTANDO", criadoEm: D("2026-10-05"), ...x,
-      itens: { create: itens }, eventos: { create: [{ empresaId: x.empresaId ?? "e1", tipo: "BAIXADO", detalhe: "PC baixado" }] },
+      itens: { create: itens }, eventos: { create: [{ empresaId: x.empresaId ?? "e1", tipo: "ENVIADO_EMAIL", detalhe: "PC enviado" }] },
     } });
     // A: idêntico à NF 1 (gás 11,35 kg em 1 cilindro + 4 filtros). B: entrega parcial (gás 10 kg, filtro 4)
     await pc("pcA", "PCI-2026-0001", [
@@ -232,7 +232,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     const d = await desvincular(n1, "pcA");
     expect([d.status, d.json.status, d.json.removidos]).toEqual([200, "COTANDO", 2]);
     expect(await valores("pcA")).toEqual([["Filtro secador", null], ["Gás R410A", 88]]);
-    expect(await tipos("pcA")).toEqual(["BAIXADO", "NF_VINCULADA", "NF_DESVINCULADA"]);
+    expect(await tipos("pcA")).toEqual(["ENVIADO_EMAIL", "NF_VINCULADA", "NF_DESVINCULADA"]);
     expect((await pedido("pcA")).eventos.at(-1).detalhe).toBe(`NF ${4600 + 1}/1 desvinculada: Filtro secador 4 un; Gás R410A 11,35 kg — status Em cotação`);
     expect((await prisma.notaCompra.findUnique({ where: { id: n1 } })).pedidoCompraId).toBeNull();
     const de2 = await desvincular(n1, "pcA");
@@ -303,9 +303,9 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect([d.status, d.json.status]).toEqual([200, "PARCIAL"]);
     expect(await valores("pcB")).toEqual([["Filtro secador", 25], ["Gás R410A", 105]]);
     const d3 = await desvincular(n3, "pcB");
-    expect(d3.json.status).toBe("COTANDO"); // nada recebido: volta ao de antes da NF (o PC tinha sido baixado)
+    expect(d3.json.status).toBe("COTANDO"); // nada recebido: volta ao de antes da NF (o PC tinha sido enviado)
     expect(await valores("pcB")).toEqual([["Filtro secador", null], ["Gás R410A", null]]);
-    expect(await tipos("pcB")).toEqual(["BAIXADO", "NF_VINCULADA", "NF_VINCULADA", "NF_DESVINCULADA", "NF_DESVINCULADA"]);
+    expect(await tipos("pcB")).toEqual(["ENVIADO_EMAIL", "NF_VINCULADA", "NF_VINCULADA", "NF_DESVINCULADA", "NF_DESVINCULADA"]);
   });
 
   it("segurança: empresa da sessão, Compras › gerenciar, NF lançada, pedido em aberto", async () => {

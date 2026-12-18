@@ -59,7 +59,7 @@ describe("Relatório de retenções (tela)", () => {
     expect(txt(totalCliente.querySelector("[data-total-lancamentos]"))).toBe("2");
     expect(txt(totalCliente.querySelector("[data-total-retido]"))).toBe("211,50");
     const links = $$("[data-abrir-fatura]") as HTMLAnchorElement[];
-    expect(links.map((a) => [txt(a), a.getAttribute("href")])).toEqual([["MED-m1", "/financeiro/faturas/m1"], ["MED-m2", "/financeiro/faturas/m2"]]);
+    expect(links.map((a) => [txt(a), a.getAttribute("href")])).toEqual([["Fatura m1", "/financeiro/faturas/m1"], ["Fatura m2", "/financeiro/faturas/m2"]]);
     expect($<HTMLAnchorElement>("[data-exportar-retencoes]")!.getAttribute("href")).toBe("/api/financeiro/relatorios/retencoes?ano=2026");
   });
 

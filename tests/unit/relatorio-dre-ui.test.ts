@@ -74,8 +74,8 @@ describe("DRE: a tela", () => {
     // Seção sem valor não tem o que abrir
     expect($('[data-abrir-secao="DEDUCOES"]')).toBeNull();
     await clicar($('[data-abrir-secao="RECEITA_BRUTA"]'));
-    expect($$("[data-grupo-dre]").map((e) => e.getAttribute("data-grupo-dre"))).toEqual(["3.01 Receitas de Vendas e de Serviços"]);
-    await clicar($('[data-abrir-grupo-dre="3.01 Receitas de Vendas e de Serviços"]'));
+    expect($$("[data-grupo-dre]").map((e) => e.getAttribute("data-grupo-dre"))).toEqual(["01.1 Receitas de Vendas e de Serviços"]);
+    await clicar($('[data-abrir-grupo-dre="01.1 Receitas de Vendas e de Serviços"]'));
     expect(txt($('[data-categoria-dre="Receitas de Serviços"] [data-mes="1"]'))).toBe("12.000,00");
     await clicar($('[data-abrir-secao="RECEITA_BRUTA"]'));
     expect($$("[data-categoria-dre]")).toHaveLength(0);
@@ -130,7 +130,7 @@ describe("DRE: a tela", () => {
     const linhas = csv.replace(/^﻿/, "").split("\r\n");
     expect(linhas[0].split(";")[0]).toBe("Linha");
     expect(linhas[0].split(";").at(-1)).toBe("Total 2026");
-    expect(linhas[1].split(";").slice(0, 3)).toEqual(["(+) Receita bruta", "10000,00", "12000,00"]);
+    expect(linhas[1].split(";").slice(0, 3)).toEqual(["01 (+) Receita bruta", "10000,00", "12000,00"]);
     expect(linhas).toContain(`    Materiais e peças;-3000,00;${Array(11).fill("0,00").join(";")};-3000,00`);
   });
 });
