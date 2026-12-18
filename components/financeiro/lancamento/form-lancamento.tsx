@@ -31,7 +31,8 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linhasIniciais, type LinhasRetencao } from "@/components/medicao/medicao-retencoes";
 import { motivoRetencaoInvalida } from "@/lib/financeiro/retencoes";
-import { aliquotasSugeridasAvulsa } from "@/lib/financeiro/retencao-avulsa";
+import { avisoRegraDesligada, sugestaoAvulsaComRegra } from "@/lib/financeiro/retencao-avulsa";
+import type { RegimeCliente, RegraRetencao } from "@/lib/financeiro/regra-retencao";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta, EscolherAnexos, ListaAnexos, conferirArquivos, enviarAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
 import { avisoAnexosNaoEnviados } from "@/lib/financeiro/anexos-receber";
@@ -51,6 +52,7 @@ const DIAS_DO_MES = Array.from({ length: 31 }, (_, i) => String(i + 1));
 export const MAX_CODIGO_REFERENCIA = 60;
 export const MAX_NSU = 40;
 
+const TEXTO_REGRA_SEM_CLIENTE = "Escolha o cliente: a regra automática da empresa (Dados fiscais) marca as retenções pelo regime dele.";
 const AJUDA_RETENCAO = "Quando o cliente retém impostos ao pagar (IR, PIS, COFINS, CSLL, INSS ou ISS). O Valor é o da nota; a conta a receber sai pelo líquido, como no faturamento.";
 const AJUDA_INTERVALO = "Mensal: as parcelas vencem no mesmo dia dos meses seguintes (dia 31 em mês curto cai no último dia). A cada N dias: conta a partir do 1º vencimento.";
 
@@ -203,7 +205,7 @@ export interface FormLancamentoProps {
    * Retenções na fonte (só a Nova receita): a grade do faturamento, atrás da chave "Reter impostos na fonte?". O
    * "Valor" é o da nota e a conta sai pelo líquido. `aliquotaIss`: a da empresa (a grade já a traz, desmarcada)
    */
-  retencao?: { aliquotaIss: number | null };
+  retencao?: { aliquotaIss: number | null; regra?: RegraRetencao | null };
 }
 
 /**
@@ -277,10 +279,34 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const motivoIntervalo = parcelado ? motivoIntervaloInvalido(intervalo) : null;
 
   // Retenções na fonte (Nova receita): o "Valor" é o da nota; a conta, as parcelas e o rateio vão pelo líquido
-  const sugestaoRetencao = () => linhasIniciais({}, { retencoes: {}, parciais: [], aliquotas: aliquotasSugeridasAvulsa(retencao?.aliquotaIss ?? null) });
+  // Com a regra automática da empresa (Dados fiscais), a grade vem marcada pelo regime do cliente e pelo valor, até o
+  // usuário mexer nela ("Aplicar a regra de novo" volta à sugestão)
+  const regraRet = retencao?.regra?.ativa ? retencao.regra : null;
+  const [regime, setRegime] = useState<{ clienteId: string; regime: RegimeCliente } | null>(null);
+  const regimeAtual = regime && regime.clienteId === f.contraparteId ? regime.regime : null;
+  useEffect(() => {
+    if (!regraRet || !f.contraparteId || edicao) return;
+    let vivo = true;
+    const clienteId = f.contraparteId;
+    fetch(`/api/financeiro/retencoes/regime-cliente?clienteId=${encodeURIComponent(clienteId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { regime?: RegimeCliente } | null) => { if (vivo && d?.regime) setRegime({ clienteId, regime: d.regime }); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [regraRet, f.contraparteId, edicao]);
+  const sugestaoRet = sugestaoAvulsaComRegra(f.valor ?? 0, regimeAtual, regraRet, retencao?.aliquotaIss ?? null);
+  const sugestaoRetencao = () => linhasIniciais({}, sugestaoRet);
   const [reter, setReter] = useState(false);
   const [linhasRet, setLinhasRet] = useState<LinhasRetencao>(sugestaoRetencao);
+  const [gradeMexida, setGradeMexida] = useState(false);
+  const chaveSugestao = JSON.stringify([sugestaoRet.retencoes, sugestaoRet.aliquotas]);
+  useEffect(() => {
+    if (gradeMexida) return;
+    const [retencoes, aliquotas] = JSON.parse(chaveSugestao);
+    setLinhasRet(linhasIniciais({}, { retencoes, parciais: [], aliquotas }));
+  }, [chaveSugestao, gradeMexida]);
   const aceitaRetencao = !!retencao && !edicao;
+  const avisoRegra = regraRet && regimeAtual && (f.valor ?? 0) > 0 ? avisoRegraDesligada(sugestaoRet.retencoes) : null;
   const comRetencao = aceitaRetencao && !repetir && reter;
   const detalheRet = comRetencao && (f.valor ?? 0) > 0 ? detalheDasLinhas(f.valor!, linhasRet) : null;
   const valorConta = detalheRet && detalheRet.linhas.length && detalheRet.liquido > 0 ? detalheRet.liquido : f.valor;
@@ -430,7 +456,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       }
       // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
       setAnexos([]);
-      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setReter(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
+      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
     } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
@@ -517,12 +543,27 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               <FormField label="Retenções" name="retencao" rotuloOculto>
                 <div className="space-y-2" data-grade-retencao-avulsa>
                   <GradeRetencoes base={f.valor ?? 0} linhas={linhasRet} editavel
-                    onMudar={(k, p) => { erros.definirCampo("retencao", null); setLinhasRet((x) => ({ ...x, [k]: { ...x[k], ...p } })); }} />
-                  <p className="text-xs text-ink-muted">Já vêm as alíquotas usuais, desmarcadas: marque só o que este cliente retém.{parcelado ? " As parcelas dividem o líquido." : ""}</p>
+                    onMudar={(k, p) => { erros.definirCampo("retencao", null); setGradeMexida(true); setLinhasRet((x) => ({ ...x, [k]: { ...x[k], ...p } })); }} />
+                  {regraRet && regimeAtual ? (
+                    <div className="text-xs text-ink-muted" data-regra-automatica>
+                      <p className="font-medium text-ink">Regra automática da empresa (Dados fiscais):</p>
+                      <ul className="list-disc pl-4">{sugestaoRet.motivos.map((m) => <li key={m}>{m}</li>)}</ul>
+                      {gradeMexida && (
+                        <button type="button" className="text-acento hover:underline mt-1" data-reaplicar-regra
+                          onClick={() => { erros.definirCampo("retencao", null); setGradeMexida(false); }}>Aplicar a regra de novo</button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-ink-muted">{regraRet && !f.contraparteId ? TEXTO_REGRA_SEM_CLIENTE : "Já vêm as alíquotas usuais, desmarcadas: marque só o que este cliente retém."}</p>
+                  )}
+                  {parcelado && <p className="text-xs text-ink-muted">As parcelas dividem o líquido.</p>}
                 </div>
               </FormField>
             ) : (
-              <p className="text-sm text-ink-muted" data-sem-retencao>Sem retenção: a conta sai pelo Valor.</p>
+              <>
+                <p className="text-sm text-ink-muted" data-sem-retencao>Sem retenção: a conta sai pelo Valor.</p>
+                {avisoRegra && <p className="text-xs text-atencao-texto mt-1" data-aviso-regra>{avisoRegra}</p>}
+              </>
             )}
           </section>
         )}

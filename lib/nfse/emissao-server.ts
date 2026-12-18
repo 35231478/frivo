@@ -19,7 +19,7 @@ import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
 import { rotuloMunicipio, servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
 import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss } from "@/lib/fiscal/iss-municipio-server";
 import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
-import { ambienteDisponivel, baixarNfse, consultarNfse, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
+import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
 import {
   agruparNotas, aguardandoResposta, corpoNotaPlugNotas, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
@@ -282,12 +282,15 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
   });
 
   const osIds = [o.ordemServicoId, ...p.c.medicao.itens.map((i) => i.ordemServicoId)];
+  // Padrão Nacional (o emitente no PlugNotas diz): os códigos do serviço vão no formato nacional (nota.ts). Sem
+  // resposta da consulta, fica o formato de antes; o envio logo abaixo diz se o emissor está fora
+  const padraoNacional = await consultarEmpresa(p.ambiente, prestadorCnpj).then(emiteNoPadraoNacional, () => false);
   const resultado = [];
   for (const [i, nota] of notas.entries()) {
     const g = grupos[i];
     const corpo = corpoNotaPlugNotas({
       id: nota.id, prestadorCnpj, tomador: p.tomador, servico: g.servico, discriminacao: g.discriminacao,
-      valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes,
+      valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional,
     });
     try {
       const r = await emitirNfse(p.ambiente, corpo);

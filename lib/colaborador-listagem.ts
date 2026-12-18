@@ -21,13 +21,13 @@ export const LABELS_FUNCAO: Record<string, string> = {
   MOTORISTA: "Motorista",
   OUTRO: "Outro",
 };
-/** Funções que contam como "técnico" no indicador. */
+/** Funções que contam como "técnico" (o link antigo ?aviso=tecnicos vira estas no filtro Função). */
 export const FUNCOES_TECNICAS = ["TECNICO_CAMPO", "RESPONSAVEL_TECNICO"];
 
 export type OrdemColaboradores = "nome" | "cargo" | "admissao";
 const ORDENS: OrdemColaboradores[] = ["nome", "cargo", "admissao"];
-export type AvisoColaborador = "" | "sem_equipe" | "ausente" | "doc_vencido" | "doc_vencendo" | "tecnicos" | "sem_notificacoes";
-const AVISOS: AvisoColaborador[] = ["sem_equipe", "ausente", "doc_vencido", "doc_vencendo", "tecnicos", "sem_notificacoes"];
+export type AvisoColaborador = "" | "sem_equipe" | "ausente" | "doc_vencido" | "doc_vencendo" | "sem_notificacoes";
+const AVISOS: AvisoColaborador[] = ["sem_equipe", "ausente", "doc_vencido", "doc_vencendo", "sem_notificacoes"];
 
 export interface FiltrosColaboradores {
   q: string;
@@ -47,11 +47,14 @@ export function lerFiltrosColaboradores(sp: ParamsUrl): FiltrosColaboradores {
   const status = um(sp.status);
   const aviso = um(sp.aviso) as AvisoColaborador;
   const ordem = um(sp.ordem) as OrdemColaboradores;
+  // EQ-09: "Técnicos" saiu da Situação e ficou só na Função; o link antigo ?aviso=tecnicos marca as funções técnicas
+  const funcoes = um(sp.funcoes).split(",").filter((t) => t in LABELS_FUNCAO);
+  if (um(sp.aviso) === "tecnicos") for (const t of FUNCOES_TECNICAS) if (!funcoes.includes(t)) funcoes.push(t);
   return {
     q: um(sp.q).trim().slice(0, 80) || um(sp.busca).trim().slice(0, 80), // "?busca=" era o parâmetro da lista anterior
     // Padrão: só ativos. Link antigo "?inativos=1" continua mostrando todos
     status: status === "inativo" || status === "demitido" || status === "todos" ? status : um(sp.inativos) === "1" ? "todos" : "ativo",
-    funcoes: um(sp.funcoes).split(",").filter((t) => t in LABELS_FUNCAO),
+    funcoes,
     cargo: um(sp.cargo),
     equipe: um(sp.equipe),
     aviso: AVISOS.includes(aviso) ? aviso : "",
@@ -84,7 +87,6 @@ export function whereAvisoColaborador(aviso: AvisoColaborador, agora = new Date(
     case "sem_notificacoes": return { id: { in: [...semNotificacao] } };
     case "sem_equipe": return WHERE_SEM_EQUIPE;
     case "ausente": return { statusColaborador: { in: ["FERIAS", "AFASTADO"] } };
-    case "tecnicos": return { tipo: { in: FUNCOES_TECNICAS as any } };
     // `excluidoEm: null`: documento excluído não conta como vencido. A exclusão guarda o rastro no
     // banco, mas quem foi apagado não pode mais marcar o colaborador na lista.
     case "doc_vencido": return { documentos: { some: { excluidoEm: null, dataVencimento: { lt: inicioHoje } } } };

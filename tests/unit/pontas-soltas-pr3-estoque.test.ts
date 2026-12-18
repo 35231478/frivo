@@ -177,7 +177,7 @@ describe("E11: nota lançada com o Financeiro desligado", () => {
   });
 });
 
-describe("E12: editar e nova equipe voltam para a origem", () => {
+describe("E12: a ficha da equipe volta para a origem", () => {
   beforeEach(() => { como(montarPermissoes({ equipes: ["visualizar", "gerenciar"] })); });
   const editar = async (de?: string) => {
     est.equipe = { id: "eq1", nome: "Equipe Norte", status: "ATIVA", membros: [], veiculos: [] };
@@ -185,31 +185,24 @@ describe("E12: editar e nova equipe voltam para a origem", () => {
     const arv = await Pagina({ params: Promise.resolve({ id: "eq1" }), searchParams: Promise.resolve(de === undefined ? {} : { de }) });
     return { header: achar(arv, "PageHeader")[0], form: achar(arv, "EquipeForm")[0] };
   };
-  const nova = async (de?: string) => {
-    const { default: Pagina } = await import("@/app/(dashboard)/equipes/novo/page");
-    const arv = await Pagina({ searchParams: Promise.resolve(de === undefined ? {} : { de }) });
-    return { header: achar(arv, "PageHeader")[0], form: achar(arv, "EquipeForm")[0] };
-  };
   it("vindo da lista /equipes: voltar e salvar levam para a lista, com os filtros", async () => {
-    for (const abrir of [editar, nova]) {
-      const { header, form } = await abrir("/equipes?inativas=1&pagina=2");
-      expect(header.backHref).toBe("/equipes?inativas=1&pagina=2");
-      expect(form.voltarPara).toBe("/equipes?inativas=1&pagina=2");
-    }
+    const { header, form } = await editar("/equipes?inativas=1&pagina=2");
+    expect(header.backHref).toBe("/equipes?inativas=1&pagina=2");
+    expect(form.voltarPara).toBe("/equipes?inativas=1&pagina=2");
   });
   it("sem origem: Colaboradores com a gaveta de equipes, como antes", async () => {
-    for (const abrir of [editar, nova]) {
-      const { header, form } = await abrir();
-      expect([header.backHref, form.voltarPara]).toEqual(["/colaboradores?equipes=1", "/colaboradores?equipes=1"]);
-    }
+    const { header, form } = await editar();
+    expect([header.backHref, form.voltarPara]).toEqual(["/colaboradores?equipes=1", "/colaboradores?equipes=1"]);
   });
   it("endereço de fora do sistema não é aceito", async () => {
     for (const de of ["https://golpe.example.com", "//golpe.example.com", "/\\golpe.example.com", "javascript:alert(1)"]) {
-      for (const abrir of [editar, nova]) {
-        const { header, form } = await abrir(de);
-        expect([header.backHref, form.voltarPara], de).toEqual(["/colaboradores?equipes=1", "/colaboradores?equipes=1"]);
-      }
+      const { header, form } = await editar(de);
+      expect([header.backHref, form.voltarPara], de).toEqual(["/colaboradores?equipes=1", "/colaboradores?equipes=1"]);
     }
+  });
+  it("EQ-07: Nova equipe é só no montador; o endereço antigo abre a gaveta", async () => {
+    const { default: Pagina } = await import("@/app/(dashboard)/equipes/novo/page");
+    expect(() => Pagina()).toThrow("REDIRECT /colaboradores?equipes=1");
   });
 });
 
