@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { enderecoPrincipalMudou, enderecosIguais, localDoEndereco } from "@/lib/clientes/endereco-principal";
-import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo, errosNosCampos } from "@/lib/forms/erros-server";
+import { faltandoNoCliente, resumoFaltando, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -17,6 +18,13 @@ type Params = { params: Promise<{ id: string }> };
 
 async function getClienteTenant(id: string, empresaId: string) {
   return prisma.cliente.findFirst({ where: { id, empresaId } });
+}
+
+/** CF-01: o que a empresa exige no cadastro e não veio (`parcial`: só o que o corpo mandou); null = nada falta */
+async function recusaCamposExigidos(empresaId: string, dados: Record<string, unknown>, parcial = false) {
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: SELECT_PREFERENCIAS_CLIENTE });
+  const faltando = faltandoNoCliente(cfg, dados, { parcial });
+  return Object.keys(faltando).length ? errosNosCampos(faltando, resumoFaltando(faltando) ?? undefined) : null;
 }
 
 export async function GET(_: NextRequest, { params }: Params) {
@@ -72,6 +80,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const dup = await clienteComMesmoDocumento(empresaId, parsed.data.cpfCnpj, id);
     if (dup) return erroNoCampo("cpfCnpj", "CPF/CNPJ já cadastrado", 409);
   }
+  // CF-01: a edição completa cobra os campos exigidos (o cliente antigo sem o campo é cobrado aqui, ao salvar)
+  const recusa = await recusaCamposExigidos(empresaId, parsed.data);
+  if (recusa) return recusa;
 
   const { responsavelTecnicoId, segmento, origem, satisfacao, faturaComAprovacao, ...resto } = parsed.data;
   // Tabela de preço e responsável técnico precisam ser da mesma empresa; tabela NOVA precisa estar
@@ -136,6 +147,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
     const dados = dadosParciais(parsed.data);
     if (!Object.keys(dados).length) return NextResponse.json({ erro: "Nada para alterar." }, { status: 400 });
+    // CF-01: apagar um campo que a empresa exige é recusado (o que não veio no corpo não é cobrado)
+    const recusa = await recusaCamposExigidos(empresaId, dados, true);
+    if (recusa) return recusa;
     const atualizado = await prisma.cliente.update({
       where: { id }, data: dados, select: { id: true, nome: true, nomeFantasia: true, telefone: true, celular: true, email: true },
     });

@@ -25,7 +25,8 @@ import { WhatsAppInput } from "@/components/ui/whatsapp-input";
 import { EmailsInput } from "@/components/ui/emails-input";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
-import { formatoDoDocumento, MSG_FORMATO } from "@/lib/forms/erros";
+import { formatoDoDocumento, MSG_FORMATO, type ErrosDeCampo } from "@/lib/forms/erros";
+import { camposExigidos, faltandoNoCliente } from "@/lib/clientes/campos-obrigatorios";
 import { UnidadesManager } from "@/components/forms/unidades-manager";
 import { DadosDoClienteField } from "@/components/clientes/dados-cliente-field";
 import { HistoricoCadastroCliente } from "@/components/clientes/historico-cadastro";
@@ -297,13 +298,16 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     } catch { noCnpj("Falha na consulta do CNPJ. Tente novamente."); } finally { setBuscandoCnpj(false); }
   }
 
-  // Valida regras dinâmicas da empresa; retorna { campo, msg } do primeiro erro
-  function validarConfigDinamica(): { campo: string; msg: string } | null {
+  // Valida regras dinâmicas da empresa (o servidor confere de novo): os campos exigidos (CF-01) e o "exigir endereço"
+  function validarConfigDinamica(): ErrosDeCampo {
+    const e = faltandoNoCliente(config, { email: watch("email"), celular: watch("celular"), telefone: watch("telefone"), cep: watch("cep") });
     // O endereço principal vira o local "Principal" ao salvar: ele já atende a exigência de um local
     if (config.clienteExigirUnidade && !isEditing && unidadesNovas.length === 0 && !temEndereco({ endereco: watch("endereco"), cidade: watch("cidade"), cep: watch("cep") }))
-      return { campo: "endereco", msg: "Preencha o endereço principal ou adicione um local (configuração da empresa)." };
-    return null;
+      e.endereco = "Preencha o endereço principal ou adicione um local (configuração da empresa).";
+    return e;
   }
+  // CF-01: os campos que a empresa exige aparecem como obrigatórios
+  const exigidos = camposExigidos(config);
 
   // Zod recusou: os erros já estão nos campos (rhf); rola e foca o primeiro, abrindo a aba dele
   function onError() {
@@ -319,8 +323,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   async function onSubmit(data: ClienteInput, continuar = false) {
     if (!podeSalvar) return;
     erros.limparTudo();
-    const erroCfg = validarConfigDinamica();
-    if (!erros.validar(erroCfg ? { [erroCfg.campo]: erroCfg.msg } : {})) return;
+    if (!erros.validar(validarConfigDinamica())) return;
 
     const payload: any = {
       ...data,
@@ -589,13 +592,13 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {/* IN-10: o telefone, o celular e o e-mail do próprio cadastro (a lista e a OS já usam) */}
           <div data-contato-do-cadastro>
             <FormGrid cols={3}>
-              <FormField label="Telefone" name="telefone" formato="telefone">
+              <FormField label="Telefone" name="telefone" formato="telefone" required={exigidos.has("telefone")}>
                 <PhoneInput {...register("telefone")} placeholder="(00) 0000-0000" />
               </FormField>
-              <FormField label="Celular" name="celular" formato="telefone">
+              <FormField label="Celular" name="celular" formato="telefone" required={exigidos.has("celular")}>
                 <PhoneInput {...register("celular")} placeholder="(00) 00000-0000" />
               </FormField>
-              <FormField label="E-mail" name="email" formato="email">
+              <FormField label="E-mail" name="email" formato="email" required={exigidos.has("email")}>
                 <Input {...register("email")} type="email" placeholder="contato@cliente.com.br" />
               </FormField>
             </FormGrid>
@@ -608,7 +611,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <div className="space-y-4" data-endereco-principal>
             <FormGrid cols={3}>
               {/* O campo de CEP de todo formulário (lib/cep pelo CampoCep): completou, preenche rua, bairro, cidade e UF */}
-              <CampoCep nome="cep" valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
+              <CampoCep nome="cep" required={exigidos.has("cep")} valor={watch("cep") ?? ""} onValor={(v) => setValue("cep", v, { shouldDirty: true })}
                 onEndereco={(d) => {
                   const novo = enderecoDoCep({ endereco: watch("endereco"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado") }, d, { logradouro: "endereco", bairro: "bairro", cidade: "cidade", estado: "estado" });
                   for (const [k, v] of Object.entries(novo)) setValue(k as "endereco", (v as string) ?? "", { shouldDirty: true });
