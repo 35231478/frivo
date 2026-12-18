@@ -26,6 +26,7 @@ import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-serv
 import { equipamentosQuePrecisamDeAtencao } from "@/lib/ocorrencias/portal-server";
 import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
+import { linkDoOrcamentoNoPortal, linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
 export const metadata: Metadata = { title: "Portal — Início" };
 export const dynamic = "force-dynamic";
@@ -105,7 +106,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
     verValoresOrcamentos: !!permissoes.verValores || user.papel === "LOCAL",
     orcamentos: orcamentos.filter((o) => podeResponder(o)).map((o) => ({
       id: o.id, codigo: o.codigo, nome: o.nome, proposta: o.tipo === "PROPOSTA_CONTRATO", total: Number(o.totalGeral),
-      validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null, href: `/orcamento/${o.tokenPublico}`,
+      validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null, href: linkDoOrcamentoNoPortal(o.tokenPublico),
     })),
     faturasAprovar: medicoesPend.map((m) => ({ id: m.id, mes: m.mes, ano: m.ano, valor: Number(m.valorLiquido) })),
     podeAprovarFaturas: !!permissoes.aprovarMedicoes,
@@ -187,7 +188,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
                   {ultima.tecnicos && <span className="mt-0.5 block whitespace-normal" data-ultima-visita-tecnicos>{ultima.tecnicos}</span>}
                 </>}
                 direita={ultima.relatorio ? (
-                  <a href={`/relatorio/os/${ultima.relatorio}`} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-ultima-visita-relatorio>Relatório</a>
+                  <a href={linkDoRelatorioNoPortal(ultima.relatorio)} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-ultima-visita-relatorio>Relatório</a>
                 ) : undefined} />
             </PortalSecao>
           )}

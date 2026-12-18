@@ -204,7 +204,7 @@ describe.skipIf(!URL_PG)("portal do cliente profissional — equipamentos (Postg
     const html = renderToStaticMarkup(await Detalhe({ params: Promise.resolve({ id: "eqA" }) }));
     expect(html).toContain('href="/portal/chamados/novo?equipamento=eqA"');
     expect(html).toContain("data-historico-equipamento");
-    expect(html).toContain('href="/relatorio/os/tok-rel-a1"');
+    expect(html).toContain('href="/relatorio/os/tok-rel-a1?origem=portal"');
     expect(html).toContain("data-ocorrencias-equipamento");
     expect(html).not.toMatch(/data:image|qrcode/i);
 

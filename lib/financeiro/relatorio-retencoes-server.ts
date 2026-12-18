@@ -14,8 +14,14 @@ import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
 import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import {
-  diasDoPeriodo, lerAnoRetencoes, lerMesRetencoes, montarRelatorioRetencoes, type ItemRetencao, type RelatorioRetencoes,
+  diasDoPeriodo, lerAnoRetencoes, lerFiltroRetencoes, lerMesRetencoes, montarRelatorioRetencoes, type ItemRetencao, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
+
+/** Os serviços antes do desconto: sem produto, o total da fatura; com produto, só os itens de serviço */
+function brutoServicos(m: { valorTotal: unknown; itens: { tipo?: string | null; valorTotal: unknown }[] }): number {
+  if (!m.itens.some((i) => i.tipo === "PRODUTO")) return Number(m.valorTotal);
+  return m.itens.reduce((s, i) => ((i.tipo ?? "SERVICO") === "SERVICO" ? s + Math.round(Number(i.valorTotal) * 100) : s), 0) / 100;
+}
 
 export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; ate: string }, agora: Date = new Date(), db: Db = prisma): Promise<ItemRetencao[]> {
   const faixa = faixaDaColuna(lerPeriodo(dias, agora));
@@ -60,19 +66,34 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
     const d = m ? calcularRetencoes(baseRetencoes(m), retencoesDaMedicao(m))
       : c.valorBruto != null ? calcularRetencoes(Number(c.valorBruto), retencoesDaMedicao(c)) : null;
     if (!d?.linhas.length) continue;
+    const bruto = m ? Math.max(brutoServicos(m), d.bruto) : d.bruto;
     itens.push({
       contaId: c.id, medicaoId: m?.id ?? null, numero: m?.numero ?? c.numero, dia, clienteId: c.cliente.id, cliente: c.cliente.nomeFantasia ?? c.cliente.nome,
       categoriaId: c.categoriaId, centroCustoId: c.centroCustoId, base: d.bruto, linhas: d.linhas, total: d.total,
+      bruto, desconto: (Math.round(bruto * 100) - Math.round(d.bruto * 100)) / 100, notas: [],
     });
+  }
+  // As NFS-e das faturas (só da empresa): a coluna "Nota fiscal" e o filtro "Situação da nota fiscal"
+  const ids = itens.flatMap((i) => (i.medicaoId ? [i.medicaoId] : []));
+  if (ids.length) {
+    const notas = await db.notaFiscal.findMany({
+      where: { empresaId, medicaoId: { in: ids } }, select: { medicaoId: true, numero: true, status: true }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
+    });
+    const porFatura = new Map<string, { numero: string | null; status: string }[]>();
+    for (const n of notas) {
+      if (!porFatura.has(n.medicaoId!)) porFatura.set(n.medicaoId!, []);
+      porFatura.get(n.medicaoId!)!.push({ numero: n.numero, status: n.status });
+    }
+    for (const i of itens) if (i.medicaoId) i.notas = porFatura.get(i.medicaoId) ?? [];
   }
   return itens;
 }
 
-/** O relatório do pedido (?ano=AAAA&mes=1..12) */
+/** O relatório do pedido (?ano=AAAA&mes=1..12&situacao=…&cliente=…) */
 export async function relatorioRetencoesDaEmpresa(
-  empresaId: string, sp: { ano?: string | null; mes?: string | null }, agora: Date = new Date(), db: Db = prisma,
+  empresaId: string, sp: { ano?: string | null; mes?: string | null; situacao?: string | null; cliente?: string | null }, agora: Date = new Date(), db: Db = prisma,
 ): Promise<RelatorioRetencoes> {
   const ano = lerAnoRetencoes(sp.ano, anoBR(agora));
   const mes = lerMesRetencoes(sp.mes);
-  return montarRelatorioRetencoes(ano, mes, await retencoesDoPeriodo(empresaId, diasDoPeriodo(ano, mes), agora, db));
+  return montarRelatorioRetencoes(ano, mes, await retencoesDoPeriodo(empresaId, diasDoPeriodo(ano, mes), agora, db), lerFiltroRetencoes(sp));
 }

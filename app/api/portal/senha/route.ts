@@ -9,15 +9,17 @@ import { conferirBloqueio, limparTentativas, registrarTentativa } from "@/lib/ac
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { regravarSessaoPortal } from "@/lib/portal/sessao-cookie-portal";
 import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
+import { textosDaSenha } from "@/lib/portal/perfil";
 
 /**
  * Portal do cliente: o PRÓPRIO contato troca a senha (o contato vem da sessão; nada de id no corpo). Exige a
  * senha recebida (com limite de erros por contato), a nova segue a regra de senha forte e precisa ser
  * diferente. Depois da troca: a troca obrigatória é limpa, as outras sessões (com a senha antiga) caem e
  * esta continua (o cookie do portal é regravado com os atributos certos, sem a marca).
+ * PC2-15: a mesma rota serve à Minha conta; ali a senha é a "atual" (no 1º acesso, a "recebida").
  */
-const schema = z.object({
-  senhaAtual: z.string().min(1, "Informe a senha recebida."),
+const schema = (informe: string) => z.object({
+  senhaAtual: z.string().min(1, informe),
   novaSenha: z.string().superRefine((s, ctx) => { const p = problemaSenha(s); if (p) ctx.addIssue({ code: "custom", message: p }); }),
   confirmar: z.string().min(1, "Confirme a nova senha."),
 }).strict();
@@ -29,8 +31,9 @@ export async function PATCH(req: NextRequest) {
   const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
   if (semModulo) return semModulo;
   const contatoId = sessao.user.id;
+  const textos = textosDaSenha(!!sessao.user.trocarSenha);
 
-  const parsed = schema.safeParse(await req.json().catch(() => null));
+  const parsed = schema(textos.informe).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const { senhaAtual, novaSenha, confirmar } = parsed.data;
   if (novaSenha !== confirmar) return erroNoCampo("confirmar", "A confirmação não confere com a nova senha.");
@@ -38,16 +41,16 @@ export async function PATCH(req: NextRequest) {
   const alvos = { usuarioId: contatoId };
   const bloqueio = await conferirBloqueio("PORTAL_TROCA_SENHA", alvos);
   if (bloqueio.bloqueado) {
-    return NextResponse.json({ erro: `Muitas tentativas com a senha recebida errada. Aguarde ${bloqueio.minutos} min e tente de novo.` }, { status: 429 });
+    return NextResponse.json({ erro: textos.bloqueio(bloqueio.minutos) }, { status: 429 });
   }
 
   const contato = await prisma.contatoCliente.findUnique({ where: { id: contatoId }, select: { senha: true, email: true } });
   if (!contato?.senha) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   if (!(await bcrypt.compare(senhaAtual, contato.senha))) {
     await registrarTentativa("PORTAL_TROCA_SENHA", alvos);
-    return erroNoCampo("senhaAtual", "Senha recebida incorreta.");
+    return erroNoCampo("senhaAtual", textos.incorreta);
   }
-  if (senhaAtual === novaSenha) return erroNoCampo("novaSenha", "A nova senha precisa ser diferente da recebida.");
+  if (senhaAtual === novaSenha) return erroNoCampo("novaSenha", textos.diferente);
   await limparTentativas("PORTAL_TROCA_SENHA", alvos);
 
   const hash = await bcrypt.hash(novaSenha, 12);

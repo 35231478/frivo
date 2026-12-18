@@ -50,9 +50,9 @@ export function cobrancasPorAno(xs: CobrancaDoAno[]): ResumoAno[] {
   return [...porAno.values()].sort((a, b) => b.ano - a.ano);
 }
 
-/** O último reajuste APLICADO (o mais recente pela data); o dispensado não conta */
-export function ultimoReajuste<T extends { data: Data; situacao?: string | null }>(reajustes: T[]): T | null {
+/** O último reajuste APLICADO (o mais recente pela data); o dispensado e o desfeito (CO-06) não contam */
+export function ultimoReajuste<T extends { data: Data; situacao?: string | null; desfeitoEm?: Data | null }>(reajustes: T[]): T | null {
   return reajustes
-    .filter((r) => (r.situacao ?? "APLICADO") === "APLICADO")
+    .filter((r) => (r.situacao ?? "APLICADO") === "APLICADO" && !r.desfeitoEm)
     .reduce<T | null>((ult, r) => (!ult || chave(r.data) > chave(ult.data) ? r : ult), null);
 }

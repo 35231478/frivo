@@ -248,7 +248,7 @@ describe("C1 — o plano no portal", () => {
     expect(c.querySelector("[data-documento-plano]")!.getAttribute("href")).toBe("/api/portal/pmocs/p1/documento?inline=1");
     expect(c.querySelector("[data-art-plano]")!.getAttribute("href")).toBe("/api/portal/pmocs/p1/art?inline=1");
     expect(txt(c.querySelector("[data-os-feitas]"))).toContain("OS-102 · 12/02/2027");
-    expect(c.querySelector("[data-os-feitas] a")!.getAttribute("href")).toBe("/relatorio/os/tok-fev");
+    expect(c.querySelector("[data-os-feitas] a")!.getAttribute("href")).toBe("/relatorio/os/tok-fev?origem=portal");
     expect($$("[data-proxima]").map(txt)).toEqual(["10/04/2027 · OS-104", "10/05/2027 · a agendar"]);
     expect(c.querySelector("[data-abrir-laudo]")!.getAttribute("href")).toBe("/api/portal/laudos/l2/arquivo?inline=1");
     expect(c.querySelector("[data-excluir-laudo]")).toBeNull();

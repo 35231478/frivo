@@ -110,6 +110,8 @@ export interface ContratoVisualizacaoProps {
   cronogramas: PlanoDoCronograma[] | null;
   /** Item 5: o Duplicar (o Novo contrato preenchido com este). null = a pessoa não cria contratos */
   duplicarHref: string | null;
+  /** CO-06: o ano do reajuste que ainda se desfaz (Contratos › Editar, sem cobrança com o valor novo); null/ausente = nenhum */
+  anoReajusteDesfazivel?: number | null;
 }
 
 /**
@@ -174,7 +176,9 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:justify-end" data-acoes-contrato>
               {/* O contrato vai junto do envio só quando está ativo: é dos ativos que a tela de envio tira "quem atende" */}
               <AtalhoDocumentacao clienteId={c.cliente.id} contratoId={c.status === "ATIVO" ? c.id : null} />
-              {p.renovacao && <RenovarContrato dados={p.renovacao} variante="botao" />}
+              {/* CO-08 (decisão do Edione): um Renovar só. Com a faixa de vigência na tela (vencendo ou vencido), o Renovar
+                  é o dela; sem a faixa, fica o botão das ações */}
+              {p.renovacao && !p.renovacao.situacao && <RenovarContrato dados={p.renovacao} variante="botao" />}
               {p.duplicarHref && (
                 <Link href={p.duplicarHref} data-duplicar-contrato className="btn-secondary min-h-[44px]" title="Novo contrato com os dados e os itens deste">
                   <Copy className="w-4 h-4" aria-hidden /> Duplicar
@@ -452,7 +456,7 @@ function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualiz
   );
 }
 
-function PainelHistorico({ contrato: c }: ContratoVisualizacaoProps) {
+function PainelHistorico({ contrato: c, podeEditar, anoReajusteDesfazivel }: ContratoVisualizacaoProps) {
   return (
     <>
       <FormSection
@@ -461,7 +465,7 @@ function PainelHistorico({ contrato: c }: ContratoVisualizacaoProps) {
       >
         <div className="space-y-3">
           {c.reajustes.length > 0
-            ? <HistoricoReajustes reajustes={c.reajustes} />
+            ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && anoReajusteDesfazivel ? { contratoId: c.id, ano: anoReajusteDesfazivel } : null} />
             : <p className="text-sm text-ink-muted" data-sem-reajustes>Nenhum reajuste decidido.</p>}
           {/* Não existe "aditivo de contrato" como registro: o termo assinado vai nos anexos; valor e situação ficam aqui */}
           <p className="text-xs text-ink-muted" data-nota-aditivos>O termo aditivo assinado fica nos anexos, em “RT, ART e documentos”.</p>

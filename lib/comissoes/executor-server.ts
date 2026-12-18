@@ -21,6 +21,7 @@ import { baseRecebida, recebimentoDaOrigem, regrasAtivas } from "./servidor";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
+import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const DIA_MS = 86_400_000;
@@ -92,10 +93,11 @@ export async function sincronizarExecutor(empresaId: string, filtro: { osIds?: s
   const vazio: ResultadoExecutor = { criadas: 0, removidas: 0, lancamentos: 0, revisoes: 0 };
   const regras = (await regrasAtivas(empresaId)).filter((r) => r.papel === "EXECUTOR");
   if (!regras.length && !(await prisma.comissao.count({ where: { empresaId, ordemServicoId: { not: null } } }))) return vazio;
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { comissaoExecutorQuando: true, comissaoLiquidaImpostos: true, comissaoRetornoDias: true, comissaoEquipeDesde: true } });
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { comissaoExecutorQuando: true, comissaoLiquidaImpostos: true, comissaoEquipeDesde: true } });
   const quandoHoje = (cfg?.comissaoExecutorQuando ?? "CONCLUSAO_OS") as QuandoExecutor;
   const liquida = cfg?.comissaoLiquidaImpostos ?? false;
-  const dias = cfg?.comissaoRetornoDias ?? 30;
+  // CF-10: o prazo do retorno é o do Desempenho (um valor só)
+  const dias = await retornoDiasDaEmpresa(empresaId);
   const equipeDesde = cfg?.comissaoEquipeDesde ?? null;
   // Os nomes da regra como eram (a descrição fica congelada na comissão)
   const [nomesU, nomesC, nomesS] = await Promise.all([

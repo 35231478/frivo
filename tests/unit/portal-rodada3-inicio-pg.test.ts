@@ -186,7 +186,7 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(bl).toContain("Orçamento Nº 2");
     expect(bl).not.toContain("Orçamento Nº 3");
     expect(bl).toMatch(/952,40/);
-    expect(bl).toContain('href="/orcamento/pub-1"');
+    expect(bl).toContain('href="/orcamento/pub-1?origem=portal"');
     // o serviço concluído para confirmar, com o link público do aceite
     expect(bl).toContain("OS-105");
     expect(bl).toContain("tok-aceite");
@@ -376,7 +376,7 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(ultima).toContain("Manutenção corretiva");
     expect(ultima).toContain('href="/portal/chamados/osConc"');
     expect(ultima).toMatch(/data-ultima-visita-relatorio[^>]*>Relatório</);
-    expect(ultima).toContain('href="/relatorio/os/rel-105"');
+    expect(ultima).toContain('href="/relatorio/os/rel-105?origem=portal"');
     // um local só: o local não se repete na linha e o filtro não aparece
     expect(html).not.toContain("data-filtro-local-portal");
     expect(html).not.toContain("data-inicio-documentos");

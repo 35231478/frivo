@@ -18,6 +18,7 @@ import { registroCompletoRt } from "@/lib/rt/registro";
 import { diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { servicoParaOCliente } from "@/lib/portal/inicio";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
+import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
 const LIMITE_RELATORIOS = 100;
 
@@ -95,7 +96,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
           const servico = os ? servicoParaOCliente({ tipos: os.atividades.map((a) => a.tipoOs?.nome), tipoProblema: os.tipoProblema?.nome, descricao: os.descricao }) : null;
           return (
             <PortalLinha
-              key={r.id} href={`/relatorio/os/${r.tokenPublico}`} externo data-relatorio-portal={r.numero}
+              key={r.id} href={linkDoRelatorioNoPortal(r.tokenPublico)} externo data-relatorio-portal={r.numero}
               // C1: rótulo leigo — "Medição" é jargão interno; para o cliente é a fatura do mês
               principal={r.tipo === "MEDICAO" ? `Fatura de ${mesMinusculo(r.mesReferencia)}/${r.anoReferencia}` : servico ?? (LABELS_TIPO_RELATORIO[r.tipo] ?? r.tipo)}
               apoio={
