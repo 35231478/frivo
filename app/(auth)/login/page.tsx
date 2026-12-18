@@ -6,6 +6,7 @@ import { anoBR } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
 import { FundoDoLogin } from "@/components/auth/fundo-do-login";
 import { FAIXA } from "@/lib/login/fundo-do-dia";
+import { LimparCachesDaSessao } from "@/components/pwa/limpar-caches-da-sessao";
 
 export const metadata: Metadata = { title: "Entrar" };
 
@@ -13,6 +14,7 @@ export default function LoginPage() {
   return (
     // O fundo do dia (public/login/): o formulário vem primeiro, a foto entra depois com fade; sem ela, o fundo limpo
     <FundoDoLogin>
+        <LimparCachesDaSessao />
         <div className={cn("flex flex-col items-center mb-8", FAIXA)} data-faixa-login>
           <FrivoLogo size="lg" variant="dark" />
           <p className="text-ink-muted text-sm text-center mt-4">

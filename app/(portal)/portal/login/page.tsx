@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PortalEntrada } from "@/components/portal/portal-entrada";
 import { PortalLoginForm } from "@/components/portal/portal-login-form";
+import { LimparCachesDaSessao } from "@/components/pwa/limpar-caches-da-sessao";
 import { getPortalSession } from "@/lib/auth-portal";
 import { destinoDoPortal, destinoSeguroDoPortal } from "@/lib/portal/senha-provisoria";
 
@@ -17,6 +18,7 @@ export default async function PortalLoginPage({ searchParams }: { searchParams: 
 
   return (
     <PortalEntrada rodape="Chamados, equipamentos, documentos e faturas em um só lugar.">
+      <LimparCachesDaSessao />
       <h1 className="text-lg font-semibold text-ink">Entrar</h1>
       <p className="text-sm text-ink-muted mt-1 mb-6">Entre com o seu e-mail de acesso e a sua senha.</p>
       <PortalLoginForm destino={voltarPara} />
