@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { acessoAtual, acessoMudou } from "@/lib/acesso/acesso-atual";
 import { emModoTecnico } from "@/lib/tecnico/modo";
+import { colaboradorDaSessaoEncerrado } from "@/lib/acesso/colaborador-da-sessao";
 
 /**
  * Sessão (JWT) x cadastro atual: o token é assinado no login e valeria até expirar, mesmo com o
@@ -15,6 +16,9 @@ import { emModoTecnico } from "@/lib/tecnico/modo";
  * só um cadastro inativo, removido ou com outra senha encerra a sessão. `cache`: layout e página
  * chamam `auth()` na mesma renderização — uma consulta só por requisição (fora do React, não memoriza).
  */
+/** O colaborador que o token traz (o do app do técnico), se trouxer */
+const tecnicoDoToken = (token: JWT | null) => (typeof token?.tecnicoId === "string" && token.tecnicoId ? token.tecnicoId : null);
+
 const EMPRESA_DA_SESSAO = { ativo: true, configuracao: { select: { appUmDispositivo: true } } } as const;
 const lerEmpresa = (id: string) => prisma.empresa.findUnique({ where: { id }, select: EMPRESA_DA_SESSAO });
 
@@ -24,14 +28,16 @@ const lerEmpresa = (id: string) => prisma.empresa.findUnique({ where: { id }, se
  * qualquer outra consulta. Agora o usuário e a empresa (a do token) saem juntos; o perfil, só se houver,
  * pelo id. Se a empresa do token não for a do cadastro, vale a do cadastro (busca de novo). Mesmo formato.
  */
-export const lerUsuario = cache(async (usuarioId: string, empresaIdDoToken: string | null) => {
+export const lerUsuario = cache(async (usuarioId: string, empresaIdDoToken: string | null, tecnicoIdDoToken: string | null = null) => {
   try {
-    const [u, empresaDoToken] = await Promise.all([
+    const [u, empresaDoToken, tecnico] = await Promise.all([
       prisma.usuario.findUnique({
         where: { id: usuarioId },
         select: { ativo: true, senha: true, sessaoAtiva: true, trocarSenha: true, role: true, empresaId: true, perfilAcessoId: true },
       }),
       empresaIdDoToken ? lerEmpresa(empresaIdDoToken) : Promise.resolve(null),
+      // SEG-01: o colaborador que o token traz (o do app do técnico) segue ativo? Na mesma ida ao banco, em paralelo
+      tecnicoIdDoToken ? prisma.tecnico.findUnique({ where: { id: tecnicoIdDoToken }, select: { ativo: true, empresaId: true } }) : Promise.resolve(null),
     ]);
     if (!u) return "removido" as const;
     const [empresa, perfilAcesso] = await Promise.all([
@@ -41,7 +47,9 @@ export const lerUsuario = cache(async (usuarioId: string, empresaIdDoToken: stri
     ]);
     if (!empresa) return "removido" as const;
     const { empresaId: _e, perfilAcessoId: _p, ...cadastro } = u;
-    return { ...cadastro, perfilAcesso, empresa };
+    // null = o token não traz colaborador; false = inativo, demitido, apagado ou de outra empresa
+    const tecnicoAtivo = tecnicoIdDoToken ? !!tecnico && tecnico.ativo && tecnico.empresaId === u.empresaId : null;
+    return { ...cadastro, perfilAcesso, empresa, tecnicoAtivo };
   } catch (e) {
     console.error("[sessao] não foi possível conferir o usuário", e);
     return null;
@@ -58,7 +66,7 @@ export async function conferirTokenAtivo(token: JWT | null, acabouDeEntrar: bool
   if (!token || acabouDeEntrar) return token; // no login o authorize já exigiu usuário/empresa ativos
   const id = typeof token.id === "string" ? token.id : null;
   if (!id) return null;
-  const u = await lerUsuario(id, typeof token.empresaId === "string" ? token.empresaId : null);
+  const u = await lerUsuario(id, typeof token.empresaId === "string" ? token.empresaId : null, tecnicoDoToken(token));
   if (u === null) return token;
   if (u === "removido" || motivoDoEncerramento(u, token)) return null;
   const atual = impressaoDaSenha(u.senha ?? "");
@@ -88,6 +96,8 @@ export type MotivoDoEncerramento = "inativo" | "outro-aparelho" | "senha";
  */
 export function motivoDoEncerramento(u: Cadastro, token: JWT): MotivoDoEncerramento | null {
   if (u === "removido" || !u.ativo || !u.empresa.ativo) return "inativo";
+  // SEG-01: o colaborador do token foi demitido, inativado ou apagado → a sessão (a do app, 30 dias) cai na hora
+  if (colaboradorDaSessaoEncerrado(u.tecnicoAtivo ?? null)) return "inativo";
   const acesso = acessoAtual(u);
   const tecnicoId = typeof token.tecnicoId === "string" && token.tecnicoId ? token.tecnicoId : null;
   const appDeCampo = !!tecnicoId && emModoTecnico({ role: acesso.role, permissoes: acesso.permissoes, tecnicoId });
@@ -100,7 +110,7 @@ export function motivoDoEncerramento(u: Cadastro, token: JWT): MotivoDoEncerrame
 export async function motivoDoToken(token: JWT | null): Promise<MotivoDoEncerramento | null> {
   const id = typeof token?.id === "string" ? token.id : null;
   if (!token || !id) return null;
-  const u = await lerUsuario(id, typeof token?.empresaId === "string" ? token.empresaId : null);
+  const u = await lerUsuario(id, typeof token?.empresaId === "string" ? token.empresaId : null, tecnicoDoToken(token));
   return u === null ? null : motivoDoEncerramento(u, token);
 }
 

@@ -92,6 +92,8 @@ describe("apenas um dispositivo ativo (Configuracao.appUmDispositivo) — só no
     db.t.empresa[0].configuracao = { appUmDispositivo: true };
     db.t.usuario[0].role = "TECNICO";
     db.t.usuario[0].sessaoAtiva = "nonce-A";
+    // O colaborador ligado (o token traz o id; SEG-01: o servidor confere que segue ativo)
+    db.t.tecnico = [{ id: "t1", empresaId: "e1", nome: "Ana", email: "ana@x.com", ativo: true }];
   });
 
   it("o aparelho com o nonce atual segue conectado", async () => {
