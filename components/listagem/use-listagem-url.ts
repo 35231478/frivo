@@ -26,13 +26,19 @@ function gravarStorage(chave: string, valor: string) {
  * - busca ao vivo com debounce (sem Enter).
  * `chave` separa o que cada tela guarda (ex.: "equipamentos", "veiculos"); `paramBusca` é o nome do
  * parâmetro da busca na URL ("q" ou, nas listas antigas, "busca").
+ * `rota`: o endereço da lista, nas listas com o registro aberto num painel por cima (Orçamentos, Clientes,
+ * Equipamentos, Colaboradores). Fora dele, a lista está por baixo do painel e o endereço é o do registro (ex.:
+ * `/orcamentos/<id>?aba=historico`): os filtros lembrados param (nem restauram no endereço do registro, nem
+ * guardam a `aba` dele como filtro da lista), como a lista de OS.
  */
-export function useListagemUrl({ chave, qAtual, paramBusca = "q", lembrarFiltros = true, navegacao = SEM_NAVEGACAO }: {
+export function useListagemUrl({ chave, qAtual, paramBusca = "q", lembrarFiltros = true, navegacao = SEM_NAVEGACAO, rota }: {
   chave: string; qAtual: string; paramBusca?: string;
   /** Restaurar o último filtro ao abrir a tela "limpa" (todas as listas; desligue só onde não faz sentido) */
   lembrarFiltros?: boolean;
   /** Parâmetros da tela que não são filtro (ex.: `aba`): useFiltrosLembrados */
   navegacao?: readonly string[];
+  /** O endereço da própria lista (ex.: "/orcamentos"), quando o registro abre num painel por cima dela */
+  rota?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -50,7 +56,9 @@ export function useListagemUrl({ chave, qAtual, paramBusca = "q", lembrarFiltros
   function trocarVisao(v: Visao) { setVisao(v); gravarStorage(chaveVisao, v); }
 
   // Filtros lembrados (por usuário e empresa, no dia) e os itens por página preferidos: o hook único
-  useFiltrosLembrados(chave, lembrarFiltros, navegacao);
+  // Com o registro aberto por cima (o endereço não é o da lista), param: useFiltrosLembrados › pausado
+  const sobPainel = !!rota && pathname !== rota;
+  useFiltrosLembrados(chave, lembrarFiltros, navegacao, sobPainel);
 
   /** Aplica mudanças na URL; por padrão volta para a página 1. */
   function navegar(mudancas: Record<string, string | null>, manterPagina = false) {

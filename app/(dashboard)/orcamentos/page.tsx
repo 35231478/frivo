@@ -112,7 +112,7 @@ export default async function OrcamentosPage({
 
   return (
     <SelecaoMassaProvider entidade="orcamentos" idsPagina={orcamentos.map((o) => o.id)} total={total}>
-    <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca}>
+    <ListaUrl chave="orcamentos" paramBusca="busca" qAtual={busca} rota="/orcamentos">
     <div className="space-y-3">
       <TopoListaOrcamentos
         total={total} podeCriar={podeCriar} ajuda={<Dica texto={AJUDA} rotulo="Orçamentos" lado="direita" />} diasVencendo={diasVencendo}

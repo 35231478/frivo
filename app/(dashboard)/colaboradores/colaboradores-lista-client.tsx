@@ -83,7 +83,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   const { pode } = usePermissoes();
   const podeGerenciar = pode("equipes", "gerenciar");
   // Mesmo hook das listagens de Equipamentos e Veículos
-  const { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente } = useListagemUrl({ chave: "colaboradores", qAtual: f.q });
+  const { visao, trocarVisao, busca, setBusca, navegar, limpar, pendente } = useListagemUrl({ chave: "colaboradores", qAtual: f.q, rota: "/colaboradores" });
   const roteador = useRouter();
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=colaboradores"), []);
   const [novoAberto, setNovoAberto] = useState(false);
