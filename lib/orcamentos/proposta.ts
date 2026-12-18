@@ -14,6 +14,16 @@ export function numeroFormalOrcamento(codigo: string): string {
   return m ? m[1] : codigo;
 }
 
+/**
+ * PC2-20: o número como o CLIENTE vê, um formato só (documento, página, portal, e-mails): "Nº 3358".
+ * O código interno (ORC-3358) continua nas telas do escritório.
+ */
+export const numeroDoOrcamentoParaOCliente = (codigo: string) => `Nº ${numeroFormalOrcamento(codigo)}`;
+
+/** "Orçamento Nº 3358" ou, na proposta de contrato, "Proposta Nº 3358" */
+export const tituloDoOrcamentoParaOCliente = (o: { codigo: string; proposta?: boolean }) =>
+  `${o.proposta ? "Proposta" : "Orçamento"} ${numeroDoOrcamentoParaOCliente(o.codigo)}`;
+
 // ───────────────────────── Normas ─────────────────────────
 
 export interface Norma { codigo: string; titulo: string; descricao: string }

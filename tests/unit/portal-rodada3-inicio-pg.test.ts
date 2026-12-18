@@ -182,15 +182,15 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     const bl = bloco(html, "data-aguardando-voce");
     expect(bl).toContain("Precisa de você");
     // quem vê valores vê os dois orçamentos válidos (o vencido não pede mais ação)
-    expect(bl).toContain("Orçamento ORC-1");
-    expect(bl).toContain("Orçamento ORC-2");
-    expect(bl).not.toContain("ORC-3");
+    expect(bl).toContain("Orçamento Nº 1");
+    expect(bl).toContain("Orçamento Nº 2");
+    expect(bl).not.toContain("Orçamento Nº 3");
     expect(bl).toMatch(/952,40/);
     expect(bl).toContain('href="/orcamento/pub-1?origem=portal"');
     // o serviço concluído para confirmar, com o link público do aceite
     expect(bl).toContain("OS-105");
     expect(bl).toContain("tok-aceite");
-    expect(bl.indexOf("ORC-1")).toBeLessThan(bl.indexOf("OS-105"));
+    expect(bl.indexOf("Orçamento Nº 1")).toBeLessThan(bl.indexOf("OS-105"));
     expect(bl).not.toMatch(/[·—–]/);
   });
 
@@ -198,8 +198,8 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     entrar({ verOS: true, abrirChamados: true });
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     const bl = bloco(renderToStaticMarkup(await Inicio({})), "data-aguardando-voce");
-    expect(bl).toContain("Orçamento ORC-1");
-    expect(bl).not.toContain("ORC-2");
+    expect(bl).toContain("Orçamento Nº 1");
+    expect(bl).not.toContain("Orçamento Nº 2");
     expect(bl).not.toMatch(/R\$/);
   });
 
@@ -424,7 +424,7 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(ultima).toContain("osB2");
     expect(ultima).not.toContain("osConc");
     // o que pede a pessoa não fica atrás do filtro
-    expect(bloco(salaB, "data-aguardando-voce")).toContain("ORC-4");
+    expect(bloco(salaB, "data-aguardando-voce")).toContain("Orçamento Nº 4");
     // Abrir chamado já com o local
     expect(salaB).toContain('href="/portal/chamados/novo?local=un2"');
 

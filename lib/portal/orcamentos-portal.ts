@@ -8,6 +8,7 @@
  */
 import { etapaCiclo, type EtapaCiclo } from "@/lib/orcamentos/ciclo";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 import { linkDoOrcamentoNoPortal } from "@/lib/portal/paginas-publicas";
 import type { TomStatus } from "@/components/ui/status-pill";
 
@@ -89,7 +90,7 @@ export function historicoDeOrcamentos(orcamentos: readonly OrcamentoDoHistorico[
         ? [quando && `Recusado em ${dia(quando)}`, o.recusadoPor && `por ${o.recusadoPor}`].filter(Boolean).join(" ")
         : [quando && `Enviado em ${dia(quando)}`, o.validadeEm && (etapa === "EXPIRADO" ? `venceu em ${dia(o.validadeEm)}` : `válido até ${dia(o.validadeEm)}`)].filter(Boolean).join(" · ");
     grupos[grupo].push({
-      id: o.id, rotulo: `${o.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} ${o.codigo}`, nome: o.nome, apoio,
+      id: o.id, rotulo: tituloDoOrcamentoParaOCliente({ codigo: o.codigo, proposta: o.tipo === "PROPOSTA_CONTRATO" }), nome: o.nome, apoio,
       motivo: grupo === "recusados" ? o.recusaMotivo?.trim() || null : null, local: o.unidade?.nome ?? null,
       valor: Number(o.totalGeral), situacao: SITUACAO[etapa]!, href: linkDoOrcamentoNoPortal(o.tokenPublico),
       em: (quando ?? o.criadoEm).getTime(),

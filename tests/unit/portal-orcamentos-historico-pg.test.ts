@@ -69,7 +69,7 @@ describe("o histórico em grupos (regra pura)", () => {
       ["b", "Vencido", "Enviado em 10/12/2026 · venceu em 12/12/2026"],
       ["a", "Para responder", "Enviado em 01/12/2026 · válido até 06/01/2027"],
     ]);
-    expect(g.aprovados.map((l) => [l.rotulo, l.apoio])).toEqual([["Proposta D", "Aprovado em 09/12/2026"], ["Orçamento C", "Aprovado em 05/12/2026 por Carlos"]]);
+    expect(g.aprovados.map((l) => [l.rotulo, l.apoio])).toEqual([["Proposta Nº D", "Aprovado em 09/12/2026"], ["Orçamento Nº C", "Aprovado em 05/12/2026 por Carlos"]]);
     expect(g.recusados).toMatchObject([{ id: "e", apoio: "Recusado em 20/11/2026 por Paula", motivo: "Preço acima do orçado", situacao: { texto: "Recusado", tom: "atrasado" }, href: "/orcamento/tk-e?origem=portal" }]);
   });
 });
@@ -117,9 +117,9 @@ describe.skipIf(!URL_PG)("PC2-14: a aba Orçamentos do portal (PostgreSQL real)"
     const html = await pagina();
     const t = texto(html);
     for (const g of ["enviados", "aprovados", "recusados"]) expect(html).toContain(`data-grupo-orcamentos="${g}"`);
-    expect(t).toMatch(/Orçamento ORC-ENV · Serviço ENV .*R\$ 1\.234,50 Para responder/);
+    expect(t).toMatch(/Orçamento Nº ORC-ENV · Serviço ENV .*R\$ 1\.234,50 Para responder/);
     expect(t).toMatch(/ORC-VENC .*Vencido/);
-    expect(t).toMatch(/Orçamento ORC-APR .*Aprovado em \d\d\/\d\d\/\d{4} por Carlos .*Aprovado/);
+    expect(t).toMatch(/Orçamento Nº ORC-APR .*Aprovado em \d\d\/\d\d\/\d{4} por Carlos .*Aprovado/);
     expect(t).toMatch(/ORC-REC .*Recusado em \d\d\/\d\d\/\d{4} por Paula · Motivo: Prazo não atende/);
     expect(html).toContain('href="/orcamento/tk-APR?origem=portal"');
     for (const fora of ["ORC-RASC", "ORC-CANC", "ORC-PAD", "ORC-OUTRA"]) expect(t, fora).not.toContain(fora);

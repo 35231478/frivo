@@ -101,7 +101,7 @@ describe("Aguardando você", () => {
     });
     expect(itens.map((i) => i.tipo)).toEqual(["orcamento", "fatura-aprovar", "faturas", "confirmar", "pedido", "contrato"]);
     const [orc, med, fat, conf, ped, ct] = itens;
-    expect(orc).toMatchObject({ principal: "Orçamento ORC-1", apoio: ["Split novo", "Validade 06/12/2026"], acao: "Aprovar", href: "/orcamento/t1", externo: true });
+    expect(orc).toMatchObject({ principal: "Orçamento Nº 1", apoio: ["Split novo", "Validade 06/12/2026"], acao: "Aprovar", href: "/orcamento/t1", externo: true });
     expect(orc.valor).toMatch(/^R\$\s952,40$/);
     expect(med).toMatchObject({ principal: "Fatura de novembro/2026", apoio: ["Aguardando aprovação"], acao: "Ver" });
     expect(fat).toMatchObject({ principal: "2 faturas em aberto", apoio: ["Vencimento 10/12/2026"], estado: { tom: "atrasada", rotulo: "1 vencida" } });
@@ -118,7 +118,7 @@ describe("Aguardando você", () => {
       faturasAprovar: [{ id: "m1", mes: null, ano: null, valor: 10 }],
     });
     expect(itens.every((i) => i.valor === null)).toBe(true);
-    expect(itens[0]).toMatchObject({ principal: "Proposta ORC-1", apoio: [] });
+    expect(itens[0]).toMatchObject({ principal: "Proposta Nº 1", apoio: [] });
     expect(itens[1]).toMatchObject({ principal: "Fatura", acao: "Aprovar" });
   });
 

@@ -115,7 +115,7 @@ describe("portal: Pedido de compra", () => {
     await montarPortal([...ITENS.slice(0, 2), { ...ITENS[2], emConferencia: null }]);
     await clicar($('[data-marcar-item="os:os1"]'));
     await clicar($('[data-marcar-item="orcamento:orc1"]'));
-    expect(txt($("[data-resumo-escolhidos]"))).toBe("Cobre OS-1410, Orçamento ORC-7 · total R$ 3.800,00");
+    expect(txt($("[data-resumo-escolhidos]"))).toBe("Cobre OS-1410, Orçamento Nº 7 · total R$ 3.800,00");
     await digitar($("[data-pc-numero]"), "  4500123 ");
     await digitar($("[data-pc-data] input[data-input-data]"), "20/11/2026");
     await digitar($("[data-pc-valor]"), "3.800,00");
