@@ -319,6 +319,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
   // PJ4.2 (decisão 12): os locais como estão agora (a aba Endereços edita sem recarregar a página)
   const [enderecosLocais, setEnderecosLocais] = useState<{ principal?: boolean; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null }[] | null>(null);
+  // Os contatos ativos como estão agora na ficha: o título "Contatos (N)" e o "Contato responsável" dos locais
+  // acompanham o que se cria ou inativa ali, sem recarregar.
+  const [contatosAtivos, setContatosAtivos] = useState<{ id: string; nome: string }[]>(() =>
+    (initialData?.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome })));
 
   async function onSubmit(data: ClienteInput, continuar = false) {
     if (!podeSalvar) return;
@@ -519,7 +523,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                     <h2 className="text-sm font-semibold text-ink mb-3">Dados da localização</h2>
                     <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
                       somenteLeitura={!pode("clientes", "editar")}
-                      contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
+                      contatos={contatosAtivos}
                       razaoSocialCliente={initialData!.tipoPessoa === "FISICA" ? null : initialData!.nome}
                       enderecoCliente={{ endereco: initialData!.endereco, numero: initialData!.numero, complemento: initialData!.complemento, bairro: initialData!.bairro, cidade: initialData!.cidade, estado: initialData!.estado, cep: initialData!.cep, telefone: initialData!.telefone }}
                       onLocais={setEnderecosLocais}
@@ -527,9 +531,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                   </section>
                 </div>
                 <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0 self-start" data-contatos-cliente>
-                  <h2 className="text-sm font-semibold text-ink mb-3" data-titulo-contatos>Contatos ({initialData!.contatosCliente?.length ?? 0})</h2>
+                  <h2 className="text-sm font-semibold text-ink mb-3" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>
                   <fieldset disabled={!pode("clientes", "editar")} className="min-w-0">
-                    <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []} />
+                    <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
+                      onContatos={(ativos) => setContatosAtivos(ativos.map((c) => ({ id: c.id, nome: c.nome })))} />
                   </fieldset>
                 </aside>
               </div>
