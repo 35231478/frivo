@@ -91,7 +91,7 @@ export function PremiacoesDesempenho({ mesAtual, pode, perfis }: { mesAtual: str
                 <div className="p-4 flex-1 flex flex-col gap-1">
                   <p className="font-semibold text-ink break-words" data-premiacao-titulo>{p.titulo}</p>
                   {p.descricao && <p className="text-sm text-ink-muted whitespace-pre-line break-words">{p.descricao}</p>}
-                  <p className="text-xs text-ink-muted mt-auto pt-2" data-premiacao-disputa>{p.perfil ? `Disputa do perfil ${p.perfil}` : "Disputa de todos os perfis"}</p>
+                  <p className="text-xs text-ink-muted mt-auto pt-2" data-premiacao-disputa>{p.perfil ? `Disputa do grupo ${p.perfil}` : "Disputa de todos os grupos"}</p>
                 </div>
                 {pode.gerenciar && (
                   <div className="px-3 py-2 border-t border-surface-border flex justify-end gap-1">
@@ -165,8 +165,8 @@ function Formulario({ premiacao, mes, perfis, versao, aoFechar, aoSalvar }: Prop
         </FormField>
         <FormField label="Quem disputa">
           <Select aria-label="Quem disputa" value={form.perfilId} onChange={(e) => set("perfilId", e.target.value)} data-campo-perfil>
-            <option value="">Todos os perfis</option>
-            {perfis.map((p) => <option key={p.id} value={p.id}>Só o perfil {p.nome}</option>)}
+            <option value="">Todos os grupos do ranking</option>
+            {perfis.map((p) => <option key={p.id} value={p.id}>Só o grupo {p.nome}</option>)}
           </Select>
         </FormField>
         <FormField label="Imagem do brinde" hint="Opcional. JPG, PNG ou WebP; é reduzida ao enviar.">

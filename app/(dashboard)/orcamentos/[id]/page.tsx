@@ -92,6 +92,10 @@ export default async function OrcamentoDetalhePage({
     take: 50,
     select: { id: true, tipo: true, detalhe: true, ip: true, criadoEm: true, usuario: { select: { nome: true } } },
   });
+  // Acessos por local (#607, item f): o acesso do portal com que o cliente aprovou (vazio = aprovado sem login)
+  const aprovadorPortal = orcamento.aprovadoPorContatoId
+    ? await prisma.contatoCliente.findFirst({ where: { id: orcamento.aprovadoPorContatoId, empresaId }, select: { nome: true } })
+    : null;
   // QA-18: "Reenviar por e-mail" só depois de um envio por e-mail (copiar o link ou o WhatsApp não contam)
   const jaEnviadoPorEmail = (await prisma.orcamentoEvento.count({ where: { orcamentoId: id, empresaId, tipo: "ENVIADO_EMAIL" } })) > 0;
 
@@ -305,7 +309,7 @@ export default async function OrcamentoDetalhePage({
 
   const historico = (
     <div className="card-padded" data-aba-conteudo="historico">
-      <CicloOrcamento orcamento={orcamento} eventos={eventos} />
+      <CicloOrcamento orcamento={{ ...orcamento, aprovadoPeloPortal: aprovadorPortal?.nome ?? null }} eventos={eventos} />
     </div>
   );
 
@@ -370,7 +374,7 @@ export default async function OrcamentoDetalhePage({
         }}
         compartilhar={
           <AcoesEnvio orcamentoId={orcamento.id} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
-            podeEditar={podeEditar} etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
+            etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
         }
         paineis={{ geral, itens, anexos, historico, os: abaOs, cobranca: abaCobranca }}
       />

@@ -61,3 +61,27 @@ export function comoReabrir(etapa: EtapaCiclo): ComoReabrir {
     case "CONVERTIDO": return { tipo: "nao", motivo: "Convertido em contrato: não reabre." };
   }
 }
+
+// ───────────────────────── Compartilhar ─────────────────────────
+
+/**
+ * O Compartilhar do topo só compartilha (varredura 16/12, CO-07): e-mail, WhatsApp e copiar o link. Editar, PDF,
+ * Reabrir e a resposta do cliente por fora ficam no topo e em Mais ações. Sem nada para enviar, o botão fica
+ * desligado com o motivo. Enviar exige Orçamentos › editar, como a rota de envio.
+ */
+export function motivoSemCompartilhar(etapa: EtapaCiclo, editaOrcamentos: boolean): string | null {
+  if (!editaOrcamentos) return "Sem permissão para enviar orçamentos.";
+  switch (etapa) {
+    case "RASCUNHO": case "ENVIADO": case "VISUALIZADO": case "RECUSADO": return null;
+    case "EXPIRADO": return "Orçamento vencido: use Reabrir para enviar de novo.";
+    case "CANCELADO": return "Orçamento cancelado: use Reabrir para enviar de novo.";
+    case "APROVADO": return "Aprovado: não há mais o que enviar.";
+    case "CONVERTIDO": return "Convertido em contrato: não há mais o que enviar.";
+  }
+}
+
+/** A resposta do cliente registrada pela equipe (Mais ações): aprovou com quem aprova; recusou com quem edita */
+export function respostaPorFora(etapa: EtapaCiclo, p: { aprova: boolean; edita: boolean }): { aprovou: boolean; recusou: boolean } {
+  const aguardando = etapa === "ENVIADO" || etapa === "VISUALIZADO";
+  return { aprovou: p.aprova && (aguardando || etapa === "RASCUNHO"), recusou: p.edita && aguardando };
+}

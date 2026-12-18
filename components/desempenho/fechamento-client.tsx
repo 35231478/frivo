@@ -161,7 +161,7 @@ function TabelaDaFolha({ folha, definitiva, comissoes = false, reembolsos }: { f
           }
           colunas={[
             { id: "nome", titulo: "Colaborador", minimo: 180, obrigatoria: true, classe: "break-words" },
-            { id: "perfil", titulo: "Perfil", largura: 150 },
+            { id: "perfil", titulo: "Grupo do ranking", largura: 150 },
             { id: "posicao", titulo: "Posição", alinhar: "direita", largura: 90 },
             { id: "escore", titulo: "Escore", alinhar: "direita", largura: 90 },
             { id: "faixa", titulo: "Faixa", largura: 120 },
@@ -211,7 +211,7 @@ function Premiados({ premios, definitivo }: { premios: PremioFechado[]; definiti
           <li key={p.premiacaoId} className="px-4 py-3 flex flex-wrap items-start gap-x-4 gap-y-1" data-premiado={p.titulo} data-criterio={p.criterio ?? ""}>
             <span className="flex-1 min-w-[12rem]">
               <span className="font-medium text-ink">{p.titulo}</span>
-              <span className="block text-xs text-ink-muted">{p.perfil ? `Disputa do perfil ${p.perfil}` : "Disputa de todos os perfis"}</span>
+              <span className="block text-xs text-ink-muted">{p.perfil ? `Disputa do grupo ${p.perfil}` : "Disputa de todos os grupos"}</span>
             </span>
             <span className="flex-1 min-w-[12rem] text-sm">
               {p.ganhadores.length === 0 ? <span className="text-ink-muted" data-sem-ganhador>Ninguém acima da meta mínima: sem ganhador.</span> : (

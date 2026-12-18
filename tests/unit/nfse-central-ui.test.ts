@@ -369,9 +369,14 @@ describe("gaveta de detalhes", () => {
     expect(chamadas).toEqual([{ url: "/api/fiscal/notas/nD", metodo: "GET" }]);
     const g = $("[data-gaveta-nota]", document.body)!;
     expect(txt($("[data-gaveta-motivo]", g))).toBe("Motivo da rejeiçãoE-SP 105: o código de serviço 140601 não é permitido.");
-    expect(txt(g)).toContain("Código municipal140601");
-    expect(txt(g)).toContain("Alíquota do ISS5%");
-    expect(txt(g)).toContain("Valor líquidoR$ 270,00");
+    // blocos do Conta Azul, com os totais ao lado
+    expect($$("[data-bloco-nota]", g).map((b) => b.getAttribute("data-bloco-nota"))).toEqual(["nota", "cliente", "servico", "iss", "retidos", "historico"]);
+    expect(txt(g)).toContain("código municipal 140601");
+    expect(txt($("[data-gaveta-iss]", g))).toBe("ISS (%)5%");
+    expect(txt($('[data-total-nota="liquido"]', g))).toBe("Valor líquido da notaR$ 270,00");
+    expect(txt($('[data-total-nota="desconto"]', g))).toBe("Desconto incondicionado−R$ 30,00");
+    expect($('[data-total-nota="inss"]', g)).toBeNull(); // a nota emitida não guarda as retenções federais
+    expect($("[data-totais-sem-retencoes]", g)).toBeTruthy();
     expect(txt($("[data-gaveta-discriminacao]", g))).toBe("Instalação de equipamento de ar-condicionado. | Instalação split 18k");
     expect($$("[data-gaveta-historico] li", g).map(txt)).toEqual([
       "15/10/2026 às 12:01 · SistemaE-SP 105: o código de serviço 140601 não é permitido.",

@@ -53,9 +53,26 @@ describe("Relatório de retenções (tela)", () => {
     expect(txt($('[data-linha-mes="3"] [data-imposto="iss"]'))).toBe("150,00");
     expect(txt($('[data-secao-retencoes="mes"] [data-linha-total] [data-total-retido]'))).toBe("211,50");
     expect($$("[data-linha-cliente]").map((l) => txt(l.querySelector("a")))).toEqual(["Cliente B", "Cliente A"]);
+    // O total por cliente tem as mesmas colunas das linhas (a contagem antes dos valores)
+    const totalCliente = $('[data-secao-retencoes="cliente"] [data-linha-total]')!;
+    expect(totalCliente.querySelectorAll("td")).toHaveLength($('[data-secao-retencoes="cliente"] thead tr')!.querySelectorAll("th").length);
+    expect(txt(totalCliente.querySelector("[data-total-lancamentos]"))).toBe("2");
+    expect(txt(totalCliente.querySelector("[data-total-retido]"))).toBe("211,50");
     const links = $$("[data-abrir-fatura]") as HTMLAnchorElement[];
     expect(links.map((a) => [txt(a), a.getAttribute("href")])).toEqual([["MED-m1", "/financeiro/faturas/m1"], ["MED-m2", "/financeiro/faturas/m2"]]);
     expect($<HTMLAnchorElement>("[data-exportar-retencoes]")!.getAttribute("href")).toBe("/api/financeiro/relatorios/retencoes?ano=2026");
+  });
+
+  it("receita avulsa (Nova receita): marcada como avulsa e abre a conta a receber, não uma fatura", async () => {
+    await montar(montarRelatorioRetencoes(2026, null, [
+      item("m1", "2026-03-10", "A", 1000, { ir: 1.5 }),
+      { ...item("x", "2026-04-02", "C", 2000, { iss: 5 }), contaId: "crAv", medicaoId: null, numero: "CR-0042" },
+    ]));
+    expect(txt($("[data-card-faturas]"))).toBe("2");
+    expect(($$("[data-abrir-fatura]") as HTMLAnchorElement[]).map((a) => a.getAttribute("href"))).toEqual(["/financeiro/faturas/m1"]);
+    const conta = $<HTMLAnchorElement>('[data-linha-fatura="crAv"] [data-abrir-conta]')!;
+    expect([txt(conta), conta.getAttribute("href")]).toEqual(["CR-0042", "/financeiro/contas-receber?q=CR-0042&periodo=todos"]);
+    expect(txt($('[data-linha-fatura="crAv"] [data-origem-avulsa]'))).toBe("Receita avulsa");
   });
 
   it("ano e mês só valem no Filtrar relatório", async () => {
@@ -69,7 +86,7 @@ describe("Relatório de retenções (tela)", () => {
 
   it("sem retenção no período: a mensagem no lugar das tabelas de cliente e de faturas", async () => {
     await montar(montarRelatorioRetencoes(2026, 4, []));
-    expect(txt($("[data-sem-retencoes]"))).toContain("Nenhuma fatura com retenção em Abril de 2026");
+    expect(txt($("[data-sem-retencoes]"))).toContain("Nenhum lançamento com retenção em Abril de 2026");
     expect($$("[data-linha-mes]")).toHaveLength(1);
   });
 });

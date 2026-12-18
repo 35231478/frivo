@@ -246,13 +246,12 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
 
   // As demais páginas de servidor do escritório (fora das áreas acima), para a mesma regra
   const OUTRAS: [string, Record<string, string>?, Record<string, string>?][] = [
-    // (as rotas antigas que só redirecionam — tecnicos/*, equipes/page, prazos, configuracoes/<item> — ficam de fora:
+    // (as rotas antigas que só redirecionam — tecnicos/*, equipes/page, equipes/novo, prazos, configuracoes/<item> — ficam de fora:
     // o item de configuração é montado pela própria página de Configurações, com ?secao=)
     ["dashboard/page"], ["pendencias/page"], ["calendario/page"], ["mapa/page"], ["atendimento/page"], ["conversas/page"],
     ["clientes/page"], ["clientes/[id]/page", { id: "c1" }], ["clientes/[id]/editar/page", { id: "c1" }], ["clientes/novo/page"],
     ["equipamentos/page"], ["equipamentos/[id]/page", { id: "eq1" }], ["equipamentos/[id]/editar/page", { id: "eq1" }], ["equipamentos/novo/page"],
     ["colaboradores/page"], ["colaboradores/[id]/editar/page", { id: "t1" }], ["colaboradores/novo/page"],
-    ["equipes/novo/page"],
     ["veiculos/page"], ["veiculos/[id]/editar/page", { id: "v1" }], ["veiculos/novo/page"], ["veiculos/checklist/page"],
     ["arts/page"], ["pmoc/page"], ["pmoc/novo/page"], ["qrcodes/page"], ["leads-site/page"], ["admissoes/page"],
     ["documentacao-equipe/page"], ["documentacao-equipe/novo/page"],

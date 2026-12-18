@@ -53,7 +53,7 @@ export function StatusPedidoBadge({ status, desde }: { status: PedidoTela["statu
 
 /**
  * O pedido inteiro num painel — na página do pedido e aberto inline na OS/orçamento: situação e origem,
- * Baixar PDF / E-mail / WhatsApp ao fornecedor (cada um no histórico; "Solicitado" vira "Em cotação"),
+ * Baixar PDF / E-mail / WhatsApp ao fornecedor (cada um no histórico; o envio passa "Solicitado" a "Em cotação"),
  * edição inline até concluir/cancelar, itens e histórico.
  */
 export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {

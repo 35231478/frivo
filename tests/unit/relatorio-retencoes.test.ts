@@ -65,12 +65,16 @@ describe("Relatório de retenções", () => {
   it("Excel: três abas com cabeçalho, linhas e total", () => {
     const abas = planilhaRetencoes(montarRelatorioRetencoes(2026, null, ITENS));
     expect(abas.map((a) => a.nome)).toEqual(["Por mês", "Por cliente", "Faturas"]);
-    expect(abas[0].linhas[0]).toEqual(["Mês", "Faturas", "Valor das notas", "ISS retido", "IR", "PIS", "COFINS", "CSLL", "INSS", "Total retido"]);
+    expect(abas[0].linhas[0]).toEqual(["Mês", "Lançamentos", "Valor das notas", "ISS retido", "IR", "PIS", "COFINS", "CSLL", "INSS", "Total retido"]);
     expect(abas[0].linhas[3]).toEqual(["Março/2026", 2, 4000, 150, 15, 6.5, 30, 10, 0, 211.5]);
     expect(abas[0].linhas.at(-1)).toEqual(["Total", 3, 4333.33, 150, 20, 6.5, 30, 10, 36.67, 253.17]);
     expect(abas[1].linhas[1]).toEqual(["Cliente B", 1, 3000, 150, 0, 0, 0, 0, 0, 150]);
-    expect(abas[2].linhas[1]).toEqual(["10/03/2026", "MED-1", "Cliente A", 1000, 0, 15, 6.5, 30, 10, 0, 61.5]);
-    expect(abas[2].linhas.at(-1)?.[0]).toBe("Total");
+    expect(abas[2].linhas[0].slice(0, 5)).toEqual(["Competência", "Fatura", "Origem", "Cliente", "Valor da nota"]);
+    expect(abas[2].linhas[1]).toEqual(["10/03/2026", "MED-1", "Fatura", "Cliente A", 1000, 0, 15, 6.5, 30, 10, 0, 61.5]);
+    expect(abas[2].linhas.at(-1)?.slice(0, 5)).toEqual(["Total", "", "", "", 4333.33]);
+    // A receita avulsa (Nova receita, sem fatura) sai com a origem
+    const avulsa = planilhaRetencoes(montarRelatorioRetencoes(2026, null, [{ ...ITENS[0], medicaoId: null, numero: "CR-0042" }]));
+    expect(avulsa[2].linhas[1].slice(1, 3)).toEqual(["CR-0042", "Receita avulsa"]);
   });
 });
 

@@ -6,11 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
-import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
 import { aguardandoResposta, MAX_DISCRIMINACAO, type Pendencia } from "@/lib/nfse/nota";
 import { EVENTO_EMITIR_NOTA } from "@/lib/faturamento/fatura-detalhe";
 import { fraseIncidencia } from "@/lib/fiscal/iss-municipio";
+import { descricaoLc116 } from "@/lib/nfse/lc116";
+import { rotuloLc116 } from "@/lib/nfse/servico";
+import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
+import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela): as notas emitidas, com status, nº,
@@ -38,17 +42,24 @@ interface Grupo {
   locais?: string[];
   /** 17/12, item 2: onde o ISS é devido (vai explícito na nota) */
   incidencia?: { tipo: "PRESTADOR" | "LOCAL"; cidade: string; uf: string; motivo?: "servico" | "cidade" | null } | null;
+  /** CNAE do serviço (o da empresa quando o serviço não tem) */
+  cnae?: string | null;
   itens: { id: string; descricao: string; quantidade: number; valorTotal: number; desconto: number }[];
 }
 interface Previa {
   medicao: { id: string; numero: string; status: string; rotulo?: string }; ambiente: string; ambienteLabel: string;
-  tomador: { nome: string; cpfCnpj: string }; pendencias: Pendencia[]; grupos: Grupo[];
+  tomador: {
+    nome: string; cpfCnpj: string; email?: string | null; cep?: string | null; endereco?: string | null; numero?: string | null;
+    complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
+  };
+  pendencias: Pendencia[]; grupos: Grupo[];
   itensSemServico: { id: string; descricao: string; valorTotal: number }[]; jaEmNota: number; produtos: { quantidade: number; valor: number };
 }
 
 const TOM: Record<string, TomStatus> = {
   ENVIANDO: "atencao", PROCESSANDO: "atencao", CONCLUIDO: "ok", REJEITADO: "atrasado", CANCELADO: "previsto", INTERROMPIDO: "atrasado",
 };
+const TEXTO_CSRF = "No Padrão Nacional, PIS, COFINS e CSLL saem somados como CSRF.";
 /** A tela consulta a cada 6 s, por até ~3 min; depois, só no botão */
 const INTERVALO_MS = 6_000;
 const MAX_RODADAS = 30;
@@ -295,8 +306,10 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   const discInvalida = previa?.grupos.some((g) => { const t = textoDe(g).trim(); return !t || t.length > MAX_DISCRIMINACAO; }) ?? false;
   const bloqueado = !previa || previa.pendencias.length > 0 || n === 0 || discInvalida;
 
+  const ref = previa ? (previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`) : "";
+  const t = previa?.tomador;
   return (
-    <Modal aberto onFechar={onFechar} titulo={previa ? `Emitir NFS-e — ${(previa.medicao.rotulo ?? `Medição ${previa.medicao.numero}`).replace(/^\w/, (l) => l.toLowerCase())}` : "Emitir NFS-e"} tamanho="lg">
+    <Modal aberto onFechar={onFechar} titulo={previa ? `Emitir NFS-e — ${ref.replace(/^\w/, (l) => l.toLowerCase())}` : "Emitir NFS-e"} tamanho="2xl">
       {!previa ? (
         erro ? <p className="text-sm text-atrasado-texto">{erro}</p> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo os dados…</p>
       ) : (
@@ -307,7 +320,6 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               ? <span><strong>{previa.ambienteLabel}</strong>: a nota vai para o ambiente de testes do PlugNotas e não tem valor fiscal.</span>
               : <span><strong>{previa.ambienteLabel}</strong>: a nota vale de verdade.</span>}
           </p>
-          <p className="text-sm text-ink">Tomador: <strong>{previa.tomador.nome}</strong> · {formatarDocumento(previa.tomador.cpfCnpj)}</p>
 
           {previa.pendencias.length > 0 && (
             <div className="rounded-lg border border-atrasado/20 bg-atrasado-claro/50 p-3 space-y-2" data-pendencias>
@@ -341,61 +353,124 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
           )}
           {n === 0 && previa.pendencias.length === 0 && <p className="text-sm text-ink-muted">Nada a emitir: os serviços desta medição já estão em notas.</p>}
 
-          <ol className="space-y-3">
-            {previa.grupos.map((g, i) => {
-              const texto = textoDe(g);
-              return (
-                <li key={g.chave} className="rounded-lg border border-surface-border p-3 space-y-2" data-grupo={g.codigoTributacao}>
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <p className="font-medium text-ink">{n > 1 ? `Nota ${i + 1} de ${n} — ` : ""}{g.rotulo}</p>
-                    <p className="text-sm tabular-nums">
-                      <strong>{formatarMoeda(g.valorServicos - g.valorDesconto)}</strong>
-                      {g.valorDesconto > 0 && <span className="text-ink-muted"> ({formatarMoeda(g.valorServicos)} − desconto {formatarMoeda(g.valorDesconto)})</span>}
-                    </p>
-                  </div>
-                  <p className="text-xs text-ink-muted">ISS {String(g.aliquota).replace(".", ",")}%{g.retido ? " · retido pelo tomador" : ""}</p>
-                  {g.incidencia && (
-                    <p className="text-xs text-ink-muted" data-incidencia={g.incidencia.tipo}>
-                      {fraseIncidencia({ ...g.incidencia, motivo: g.incidencia.motivo ?? undefined })}{g.municipio ? "" : " · ISS do cadastro do serviço"}
-                    </p>
-                  )}
-                  {!!g.retencoes?.length && (
-                    <p className="text-xs text-ink-muted" data-retencoes-nota>
-                      Retenções na nota: {g.retencoes.map((r) => `${r.rotulo} ${String(r.aliquota).replace(".", ",")}% ${formatarMoeda(r.valor)}`).join(" · ")}
-                      {g.retencoes.some((r) => ["pis", "cofins", "csll"].includes(r.chave)) && " (no Padrão Nacional, PIS, COFINS e CSLL saem somados como CSRF)"}
-                    </p>
-                  )}
-                  {!!g.locais?.length && (
-                    <p className="text-xs text-ink-muted" data-local-prestacao>
-                      Local da prestação: {g.locais.join(", ")}
-                      {g.incidencia ? " (vai na nota como informação)" : g.municipio ? "" : " · ISS do cadastro do serviço"}
-                    </p>
-                  )}
-                  <ul className="text-sm space-y-0.5">
-                    {g.itens.map((it) => <li key={it.id} className="flex justify-between gap-2"><span>{it.descricao}</span><span className="tabular-nums text-ink-muted">{formatarMoeda(it.valorTotal)}</span></li>)}
-                  </ul>
-                  <label className="block text-xs font-medium text-ink space-y-1">
-                    <span>Discriminação (vai impressa na nota; “|” quebra a linha)</span>
-                    <textarea
-                      value={texto} onChange={(e) => setDisc((d) => ({ ...d, [g.chave]: e.target.value }))} rows={3}
-                      className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm font-normal focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15"
-                      data-discriminacao={g.chave}
-                    />
-                    <span className={cn("block text-right font-normal", texto.trim().length > MAX_DISCRIMINACAO || !texto.trim() ? "text-atrasado-texto" : "text-ink-subtle")}>
-                      {texto.trim().length}/{MAX_DISCRIMINACAO}
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ol>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_19rem] items-start">
+            <div className="space-y-4 min-w-0">
+              <BlocoNota titulo="Informações da nota fiscal" data-bloco-nota="nota">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <CampoNota rotulo="Referência">{ref}</CampoNota>
+                  <CampoNota rotulo="Ambiente">{previa.ambienteLabel}</CampoNota>
+                  <CampoNota rotulo="Data de emissão">{formatarData(new Date())}</CampoNota>
+                  <CampoNota rotulo="Notas a emitir">{n}</CampoNota>
+                </div>
+              </BlocoNota>
 
-          {(previa.produtos.quantidade > 0 || previa.jaEmNota > 0) && (
-            <ul className="text-xs text-ink-muted space-y-0.5">
-              {previa.produtos.quantidade > 0 && <li>Produtos ({formatarMoeda(previa.produtos.valor)}) não entram na NFS-e.</li>}
-              {previa.jaEmNota > 0 && <li>{previa.jaEmNota} {previa.jaEmNota === 1 ? "item já está" : "itens já estão"} em nota emitida ou em processamento.</li>}
-            </ul>
-          )}
+              {t && (
+                <BlocoNota titulo="Informações do cliente" data-bloco-nota="cliente">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-tomador>
+                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={OPCOES_PESSOA} valor={tipoDePessoa(t.cpfCnpj)} data-tipo-pessoa />
+                    <CampoNota rotulo={tipoDePessoa(t.cpfCnpj) === "FISICA" ? "CPF" : "CNPJ"} obrigatorio>{formatarDocumento(t.cpfCnpj)}</CampoNota>
+                    <CampoNota rotulo="Cliente" className="sm:col-span-2" obrigatorio data-tomador-nome>{t.nome}</CampoNota>
+                    <CampoNota rotulo="CEP" obrigatorio>{t.cep}</CampoNota>
+                    <CampoNota rotulo="Endereço" className="sm:col-span-2" obrigatorio>{t.endereco}</CampoNota>
+                    <CampoNota rotulo="Número" obrigatorio>{t.numero}</CampoNota>
+                    <CampoNota rotulo="Complemento">{t.complemento}</CampoNota>
+                    <CampoNota rotulo="Bairro" obrigatorio>{t.bairro}</CampoNota>
+                    <CampoNota rotulo="Cidade" obrigatorio>{t.cidade ? `${t.cidade}${t.estado ? ` (${t.estado})` : ""}` : null}</CampoNota>
+                    <CampoNota rotulo="E-mail">{t.email}</CampoNota>
+                  </div>
+                </BlocoNota>
+              )}
+
+              {previa.grupos.map((g, i) => {
+                const texto = textoDe(g);
+                const desc = descricaoLc116(g.codigoLc116);
+                return (
+                  <div key={g.chave} className="space-y-4" data-grupo={g.codigoTributacao}>
+                    <BlocoNota titulo="Informações do serviço" data-bloco-nota="servico"
+                      extra={n > 1 ? <span className="rounded-full bg-acento-claro text-acento text-xs font-medium px-2.5 py-0.5" data-nota-de>Nota {i + 1} de {n}</span> : undefined}>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <CampoNota rotulo="Código do serviço prestado" obrigatorio data-codigo-servico>{g.codigoTributacao}{desc ? ` | ${desc}` : ""}</CampoNota>
+                          <p className="text-xs text-ink-muted mt-1">{codigoNota(g)} · LC 116 {rotuloLc116(g.codigoLc116)}</p>
+                        </div>
+                        <label className="block sm:col-span-2">
+                          <span className="block text-xs text-ink-muted mb-1">Descrição do serviço (vai impressa na nota; “|” quebra a linha)</span>
+                          <textarea
+                            value={texto} onChange={(e) => setDisc((d) => ({ ...d, [g.chave]: e.target.value }))} rows={4}
+                            className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15"
+                            data-discriminacao={g.chave}
+                          />
+                          <span className={cn("block text-right text-xs", texto.trim().length > MAX_DISCRIMINACAO || !texto.trim() ? "text-atrasado-texto" : "text-ink-subtle")}>
+                            {texto.trim().length} / {MAX_DISCRIMINACAO}
+                          </span>
+                        </label>
+                        <div className="sm:col-span-2" data-itens-nota>
+                          <p className="text-xs text-ink-muted mb-1">Itens desta nota</p>
+                          <ul className="divide-y divide-surface-border rounded-lg border border-surface-border text-sm">
+                            {g.itens.map((it) => (
+                              <li key={it.id} className="flex justify-between gap-2 px-3 py-1.5"><span>{it.descricao}</span><span className="tabular-nums text-ink-muted">{formatarMoeda(it.valorTotal)}</span></li>
+                            ))}
+                          </ul>
+                        </div>
+                        <CampoNota rotulo="CNAE" data-cnae>{g.cnae}</CampoNota>
+                        <div data-local-prestacao>
+                          <CampoNota rotulo="Município de prestação do serviço" obrigatorio>{g.locais?.length ? g.locais.join(", ") : null}</CampoNota>
+                          {!!g.locais?.length && (g.incidencia || !g.municipio) && (
+                            <p className="text-xs text-ink-muted mt-1" data-local-dica>{g.incidencia ? "Vai na nota como informação" : "ISS do cadastro do serviço"}</p>
+                          )}
+                        </div>
+                      </div>
+                    </BlocoNota>
+
+                    <BlocoNota titulo="ISS – Imposto sobre serviço" data-bloco-nota="iss">
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <CampoNota rotulo="ISS (%)" obrigatorio data-iss-aliquota>{`${String(g.aliquota).replace(".", ",")}%`}</CampoNota>
+                        <CampoNota rotulo="Desconto incondicionado">{formatarMoeda(g.valorDesconto)}</CampoNota>
+                        <OpcoesNota rotulo="Responsável pelo recolhimento do ISS" opcoes={OPCOES_RECOLHIMENTO} valor={g.retido ? "CLIENTE" : "EMPRESA"}
+                          data-recolhimento={g.retido ? "CLIENTE" : "EMPRESA"} />
+                        {g.incidencia && (
+                          <div className="sm:col-span-2 lg:col-span-4" data-incidencia={g.incidencia.tipo}>
+                            <CampoNota rotulo="Município de incidência do ISS">{`${g.incidencia.cidade} (${g.incidencia.uf})`}</CampoNota>
+                            <p className="text-xs text-ink-muted mt-1">{fraseIncidencia({ ...g.incidencia, motivo: g.incidencia.motivo ?? undefined })}{g.municipio ? "" : " · ISS do cadastro do serviço"}</p>
+                          </div>
+                        )}
+                      </div>
+                    </BlocoNota>
+
+                    <BlocoNota titulo="Impostos retidos" data-bloco-nota="retidos">
+                      {g.retencoes?.length ? (
+                        <div data-retencoes-nota>
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            {g.retencoes.map((r) => (
+                              <CampoNota key={r.chave} rotulo={r.rotulo} data-retencao-nota={r.chave}>
+                                <span className="flex justify-between gap-2"><span>{`${String(r.aliquota).replace(".", ",")}%`}</span><span className="tabular-nums">{formatarMoeda(r.valor)}</span></span>
+                              </CampoNota>
+                            ))}
+                          </div>
+                          {g.retencoes.some((r) => ["pis", "cofins", "csll"].includes(r.chave)) && <p className="text-xs text-ink-muted mt-2">{TEXTO_CSRF}</p>}
+                        </div>
+                      ) : <p className="text-sm text-ink-muted" data-sem-retencoes-nota>Nenhum imposto federal retido nesta nota.</p>}
+                    </BlocoNota>
+                  </div>
+                );
+              })}
+              {(previa.produtos.quantidade > 0 || previa.jaEmNota > 0) && (
+                <ul className="text-xs text-ink-muted space-y-0.5">
+                  {previa.produtos.quantidade > 0 && <li>Produtos ({formatarMoeda(previa.produtos.valor)}) não entram na NFS-e.</li>}
+                  {previa.jaEmNota > 0 && <li>{previa.jaEmNota} {previa.jaEmNota === 1 ? "item já está" : "itens já estão"} em nota emitida ou em processamento.</li>}
+                </ul>
+              )}
+            </div>
+
+            {n > 0 && (
+              <aside className="space-y-4 lg:sticky lg:top-20" data-totais-notas>
+                {previa.grupos.map((g, i) => (
+                  <TotaisDaNota key={g.chave} titulo={n > 1 ? `Totais da nota ${i + 1} de ${n}` : undefined}
+                    t={totaisDaNota({ valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, aliquotaIss: g.aliquota, issRetido: g.retido, retencoes: g.retencoes })} />
+                ))}
+              </aside>
+            )}
+          </div>
           {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
 
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">

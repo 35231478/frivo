@@ -4,7 +4,9 @@
  *    duas contas entra uma vez; a base é o valor da nota (sem os produtos);
  *  - o Excel sai pela rota, com a permissão do Contas a receber; sem ela, 403;
  *  - a DRE de competência mostra a receita bruta pelo valor da nota e as retenções em Deduções; o resultado não muda;
- *    a Visão de caixa não muda.
+ *    a Visão de caixa não muda;
+ *  - a receita avulsa com retenção (Nova receita, pela rota real) entra no relatório, no Excel e na DRE, uma vez mesmo
+ *    parcelada; a da outra empresa e a cancelada não.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/relatorio-retencoes-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -141,5 +143,57 @@ describe.skipIf(!URL_PG)("Relatório de retenções e DRE (PostgreSQL real)", ()
 
     const caixa = await dreDaEmpresa("e1", "caixa", { ano: "2026" }, AGORA);
     expect((caixa.linhas.find((l: any) => l.tipo === "secao" && l.secao.secao === "DEDUCOES") as any).secao.valores[12]).toBe(0);
+  });
+
+  it("receita avulsa com retenção (Nova receita): relatório, Excel e DRE; parcelada entra uma vez; outra empresa não", async () => {
+    const { POST } = await import("@/app/api/contas-receber/route");
+    const criar = async (corpo: Record<string, unknown>) => {
+      const res = await POST(new NextRequest("http://localhost/api/contas-receber", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }));
+      return { status: res.status, json: await res.json() };
+    };
+    const base = { clienteId: "c1", descricao: "Laudo técnico", dataCompetencia: "2026-04-15", dataVencimento: "2026-05-10", categoriaId: "catServ" };
+    // Abril: nota de 1.000 com IR/PIS/COFINS/CSLL (61,50) → conta de 938,50
+    const a = await criar({ ...base, valor: 938.5, retencao: { valorBruto: 1000, aliquotas: { ir: 1.5, pis: 0.65, cofins: 3, csll: 1 } } });
+    expect(a.status).toBe(201);
+    // Abril: nota de 2.000 com ISS 5% (100), parcelada em duas de 950 — só o lançamento conta
+    const b = await criar({
+      ...base, clienteId: "c2", valor: 1900, retencao: { valorBruto: 2000, aliquotas: { iss: 5 } },
+      parcelas: [{ vencimento: "2026-05-10", valor: 950 }, { vencimento: "2026-06-10", valor: 950 }],
+    });
+    expect(b.status).toBe(201);
+    // Cancelada: fica de fora
+    const c = await criar({ ...base, valor: 950, retencao: { valorBruto: 1000, aliquotas: { iss: 5 } } });
+    await prisma.contaReceber.update({ where: { id: c.json.id }, data: { status: "CANCELADO" } });
+    // Outra empresa (gravada como a rota grava): não aparece na e1
+    await prisma.contaReceber.create({ data: {
+      empresaId: "e2", clienteId: "c9", numero: "CR-E2-AV", descricao: "Avulsa da outra", valor: 950, status: "A_RECEBER",
+      dataCompetencia: new Date("2026-04-20T00:00:00.000Z"), retIssAliquota: 5, valorRetencoes: 50, valorBruto: 1000,
+    } });
+
+    const { relatorioRetencoesDaEmpresa } = await import("@/lib/financeiro/relatorio-retencoes-server");
+    const r = await relatorioRetencoesDaEmpresa("e1", { ano: "2026", mes: "4" }, AGORA);
+    expect(r.itens.map((i: any) => [i.numero, i.medicaoId, i.cliente, i.base, i.total])).toEqual([
+      [a.json.numero, null, "Indústria Exemplo", 1000, 61.5],
+      [b.json.numero, null, "Prefeitura Exemplo", 2000, 100],
+    ]);
+    expect(r.totais).toMatchObject({ faturas: 2, base: 3000, total: 161.5 });
+    expect(r.totais.valores).toMatchObject({ iss: 100, ir: 15, pis: 6.5, cofins: 30, csll: 10 });
+    // Março continua só com as faturas
+    expect((await relatorioRetencoesDaEmpresa("e1", { ano: "2026", mes: "3" }, AGORA)).totais.total).toBe(211.5);
+    expect((await relatorioRetencoesDaEmpresa("e2", { ano: "2026", mes: "4" }, AGORA)).itens.map((i: any) => i.numero)).toEqual(["CR-E2-AV"]);
+
+    // Excel: a aba das faturas diz a origem
+    const { planilhaRetencoes } = await import("@/lib/financeiro/relatorio-retencoes");
+    expect(planilhaRetencoes(r)[2].linhas[1].slice(1, 4)).toEqual([a.json.numero, "Receita avulsa", "Indústria Exemplo"]);
+
+    // DRE de abril: as contas entraram pelo líquido (938,50 + 1.900); a receita bruta vai ao valor das notas (3.000)
+    // e as retenções saem em Deduções; o resultado é o líquido
+    const { dreDaEmpresa } = await import("@/lib/financeiro/dre-server");
+    const d = await dreDaEmpresa("e1", "competencia", { ano: "2026" }, AGORA);
+    const secao = (x: string) => (d.linhas.find((l: any) => l.tipo === "secao" && l.secao.secao === x) as any).secao;
+    const resultado = (d.linhas.find((l: any) => l.tipo === "resultado" && l.resultado === "RESULTADO_LIQUIDO") as any).valores;
+    expect(secao("RECEITA_BRUTA").valores[3]).toBe(3000);
+    expect(secao("DEDUCOES").valores[3]).toBe(-161.5);
+    expect(resultado[3]).toBe(2838.5);
   });
 });
