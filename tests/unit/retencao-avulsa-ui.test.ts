@@ -149,3 +149,113 @@ describe("Retenção na Nova receita", () => {
     expect(rotuloValor()).toContain("Valor de cada ocorrência");
   });
 });
+
+/* ───────── 17/12, item 3 na receita avulsa: a regra automática da empresa (Dados fiscais) pelo regime do cliente ───────── */
+describe("Retenção na Nova receita com a regra automática da empresa", () => {
+  const REGRA = {
+    ativa: true, csrf: { modo: "ACIMA_LIMITE" as const, limite: 215.05 }, irrf: { modo: "ACIMA_LIMITE" as const, limite: 10 },
+    aliquotas: { pis: 0.65, cofins: 3, csll: 1, ir: 1.5, irOrgaoPublico: 4.8 },
+  };
+  const ROTA_REGIME = "/api/financeiro/retencoes/regime-cliente";
+  const comRegime = (regime: string) => { respostas[`GET ${ROTA_REGIME}`] = { status: 200, corpo: { regime } }; };
+  afterEach(() => { delete respostas[`GET ${ROTA_REGIME}`]; });
+
+  async function novaComRegra(regra: typeof REGRA | null = REGRA) {
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    await montar(createElement(FormLancamento, {
+      tipo: "receita", contaPadraoId: "cb1", retencao: { aliquotaIss: 5, regra },
+      copia: {
+        contraparteId: "c1", competencia: "2026-12-10", descricao: "Laudo técnico", valor: 1000, categoriaId: "cat1", centroCustoId: null,
+        codigoReferencia: null, vencimento: "2027-01-10", forma: null, contaBancariaId: "cb1", observacao: null,
+      },
+    }));
+  }
+  const marcadas = () => ["iss", "ir", "pis", "cofins", "csll", "inss"].filter((k) => $<HTMLInputElement>(`[data-grade-retencao-avulsa] [data-marcar="${k}"]`)!.checked);
+  const aliq = (k: string) => $<HTMLInputElement>(`[data-grade-retencao-avulsa] [data-aliquota="${k}"]`)!.value;
+  async function digitarValor(v: string) {
+    const el = $<HTMLInputElement>('[data-campo-nome="valor"] input');
+    expect(el).not.toBeNull();
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
+    await esperar();
+  }
+
+  it("regime normal, nota de R$ 1.000: IR, PIS, COFINS e CSLL já vêm marcados, com o porquê; grava o líquido", async () => {
+    comRegime("NORMAL");
+    await novaComRegra();
+    expect(chamadas.filter((c) => c.url.startsWith(ROTA_REGIME)).map((c) => c.url)).toEqual([`${ROTA_REGIME}?clienteId=c1`]);
+    await ligar();
+    expect(marcadas()).toEqual(["ir", "pis", "cofins", "csll"]);
+    expect(txt($("[data-regra-automatica]"))).toContain("PIS, COFINS e CSLL: nota acima de R$ 215,05.");
+    expect(txt($("[data-regra-automatica]"))).toContain("IRRF: imposto de R$ 15,00, acima de R$ 10,00.");
+    expect($("[data-reaplicar-regra]")).toBeNull();
+    expect(txt($("[data-grade-retencao-avulsa] [data-liquido]"))).toContain("938,50");
+    await clicar($("[data-salvar]"));
+    expect(post()[0].corpo).toMatchObject({ valor: 938.5, retencao: { valorBruto: 1000, aliquotas: { iss: null, ir: 1.5, pis: 0.65, cofins: 3, csll: 1, inss: null } } });
+  });
+
+  it("cliente do Simples: só o IRRF; órgão público: IRRF a 4,80%", async () => {
+    comRegime("SIMPLES");
+    await novaComRegra();
+    await ligar();
+    expect(marcadas()).toEqual(["ir"]);
+    expect(txt($("[data-regra-automatica]"))).toContain("Cliente do Simples: sem PIS, COFINS e CSLL.");
+    act(() => root.unmount()); caixa.remove();
+
+    comRegime("ORGAO_PUBLICO");
+    await novaComRegra();
+    await ligar();
+    expect(marcadas()).toEqual(["ir", "pis", "cofins", "csll"]);
+    expect(aliq("ir")).toBe("4,8");
+    expect(txt($("[data-regra-automatica]"))).toContain("IRRF (órgão público)");
+  });
+
+  it("o valor muda a sugestão: até R$ 215,05 e IR até R$ 10,00, nada marcado (com o porquê)", async () => {
+    comRegime("NORMAL");
+    await novaComRegra();
+    await ligar();
+    await digitarValor("200");
+    expect(marcadas()).toEqual([]);
+    expect(txt($("[data-regra-automatica]"))).toContain("PIS, COFINS e CSLL: nota até R$ 215,05, sem retenção.");
+    expect(txt($("[data-regra-automatica]"))).toContain("IRRF: imposto de R$ 3,00, até R$ 10,00, sem retenção.");
+    // as alíquotas da regra continuam à mão, desmarcadas
+    expect(["ir", "pis", "cofins", "csll"].map(aliq)).toEqual(["1,5", "0,65", "3", "1"]);
+  });
+
+  it("mexeu na grade: a regra não passa por cima; 'Aplicar a regra de novo' volta à sugestão", async () => {
+    comRegime("NORMAL");
+    await novaComRegra();
+    await ligar();
+    await marcar("pis");
+    expect(marcadas()).toEqual(["ir", "cofins", "csll"]);
+    await digitarValor("2000");
+    expect(marcadas()).toEqual(["ir", "cofins", "csll"]);
+    await clicar($("[data-reaplicar-regra]"));
+    expect(marcadas()).toEqual(["ir", "pis", "cofins", "csll"]);
+    expect($("[data-reaplicar-regra]")).toBeNull();
+  });
+
+  it("com a chave desligada, avisa que a regra reteria (sem ligar sozinha nem mudar o valor da conta)", async () => {
+    comRegime("NORMAL");
+    await novaComRegra();
+    expect(txt($("[data-aviso-regra]"))).toContain("retenção de IR, PIS, COFINS e CSLL");
+    await clicar($("[data-salvar]"));
+    expect(post()[0].corpo.valor).toBe(1000);
+    expect(post()[0].corpo).not.toHaveProperty("retencao");
+  });
+
+  it("sem a regra ligada (ou sem resposta do regime): como antes, sem consulta e tudo desmarcado", async () => {
+    await novaComRegra(null);
+    expect(chamadas.some((c) => c.url.startsWith(ROTA_REGIME))).toBe(false);
+    await ligar();
+    expect(marcadas()).toEqual([]);
+    expect($("[data-regra-automatica]")).toBeNull();
+    expect($("[data-aviso-regra]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+
+    respostas[`GET ${ROTA_REGIME}`] = { status: 404, corpo: { erro: "Cliente não encontrado." } };
+    await novaComRegra();
+    await ligar();
+    expect(marcadas()).toEqual([]);
+    expect($("[data-regra-automatica]")).toBeNull();
+  });
+});
