@@ -8,7 +8,8 @@
 import { z } from "zod";
 
 export type TipoMov = "ENTRADA" | "SAIDA" | "AJUSTE" | "DEVOLUCAO" | "RESERVA";
-export type OrigemMov = "COMPRA" | "OS" | "AJUSTE" | "INVENTARIO";
+/** ENTRADA_MANUAL (ES-03, varredura 16/12): a entrada lançada à mão; antes ia como COMPRA (os antigos continuam assim) */
+export type OrigemMov = "COMPRA" | "OS" | "AJUSTE" | "INVENTARIO" | "ENTRADA_MANUAL";
 /**
  * O que se quer fazer. AJUSTE e INVENTARIO informam o saldo FINAL; os outros, a quantidade. RESERVA (E4.1, separação
  * para a OS) subtrai como a saída; ESTORNO_RESERVA (separação desfeita) devolve ao disponível — também fica no razão
@@ -23,7 +24,13 @@ export const arred = (n: number) => Math.round(n * 10 ** CASAS) / 10 ** CASAS;
 
 /** Rótulo de tela do tipo (o extrato). RESERVA é o movimento da separação para a OS: na tela, "Separação" (o dado gravado segue RESERVA) */
 export const LABEL_TIPO: Record<TipoMov, string> = { ENTRADA: "Entrada", SAIDA: "Saída", AJUSTE: "Ajuste", DEVOLUCAO: "Devolução", RESERVA: "Separação" };
-export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", OS: "Ordem de serviço", AJUSTE: "Ajuste manual", INVENTARIO: "Contagem" };
+export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", ENTRADA_MANUAL: "Entrada manual", OS: "Ordem de serviço", AJUSTE: "Ajuste manual", INVENTARIO: "Contagem" };
+
+/**
+ * As entradas que servem de referência de preço ("Última compra" do pedido e o histórico da sugestão de compra): a
+ * compra pela NF e a entrada manual com custo — esta, antes do ES-03, era gravada como COMPRA e já contava.
+ */
+export const ORIGENS_ENTRADA_COM_PRECO: readonly OrigemMov[] = ["COMPRA", "ENTRADA_MANUAL"];
 
 /**
  * Lançamento que a operação gera, dado o saldo atual:
@@ -119,8 +126,12 @@ export function custoMedioMovel(entradas: readonly EntradaComCusto[]): number | 
   return medio == null ? null : Math.round(medio * 10_000) / 10_000;
 }
 
-/** Origem da operação quando é lançamento MANUAL (tela): a saída avulsa (perda/uso) não é de OS, é ajuste manual */
-export const origemManual = (op: Operacao): OrigemMov | undefined => (op === "SAIDA" ? "AJUSTE" : undefined);
+/**
+ * Origem da operação quando é lançamento MANUAL (tela): a saída avulsa (perda/uso) não é de OS, é ajuste manual; a
+ * entrada ("Chegou material") não é compra pela NF, é entrada manual (ES-03, varredura 16/12). O ajuste já é AJUSTE.
+ */
+export const origemManual = (op: Operacao): OrigemMov | undefined =>
+  op === "SAIDA" ? "AJUSTE" : op === "ENTRADA" ? "ENTRADA_MANUAL" : undefined;
 
 /* ───────── Lançamento manual (tela) ───────── */
 /** Número vindo da tela: aceita "2,5" e "1.234,5"; string vazia = ausente */

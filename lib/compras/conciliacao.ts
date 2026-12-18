@@ -201,9 +201,9 @@ export function sugerirPedidos(pedidos: PedidoConc[], nota: NotaConc): { sugesto
 
 // ───────────────────────── Status e valor real ─────────────────────────
 
-/** Sem nenhuma NF: "Em cotação" se o PC já foi baixado/enviado ao fornecedor; senão "Solicitado" */
+/** Sem nenhuma NF: "Em cotação" se o PC já foi enviado ao fornecedor; senão "Solicitado" (baixar o PDF não conta, CO-07) */
 export function statusSemNota(tiposEventos: readonly string[]): "SOLICITADO" | "COTANDO" {
-  return tiposEventos.some((t) => t === "BAIXADO" || t.startsWith("ENVIADO_")) ? "COTANDO" : "SOLICITADO";
+  return tiposEventos.some((t) => t.startsWith("ENVIADO_")) ? "COTANDO" : "SOLICITADO";
 }
 
 /** Concluída (tudo recebido), Parcial (parte) ou volta ao status sem NF (nada) */
