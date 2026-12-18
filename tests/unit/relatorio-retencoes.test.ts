@@ -11,6 +11,7 @@ import { calcularRetencoes } from "@/lib/financeiro/retencoes";
 import {
   categoriasDeRetencao, diasDoPeriodo, hrefExportarRetencoes, hrefRetencoes, lerAnoRetencoes, lerMesRetencoes, montarRelatorioRetencoes,
   movimentosDeRetencao, planilhaRetencoes, ROTULO_GRUPO_RETENCOES_DRE, rotuloLancamento, type ItemRetencao,
+  brutoDoItem, descontoDoItem, liquidoDoItem, lerFiltroRetencoes, rotuloNotaDoItem, situacaoDoItem,
 } from "@/lib/financeiro/relatorio-retencoes";
 import { montarDre } from "@/lib/financeiro/dre";
 
@@ -62,21 +63,43 @@ describe("Relatório de retenções", () => {
     expect(hrefExportarRetencoes({ ano: 2026 })).toBe("/api/financeiro/relatorios/retencoes?ano=2026");
   });
 
-  it("Excel: três abas com cabeçalho, linhas e total", () => {
+  it("Excel: a lista das notas (o formato do Conta Azul), por mês e por cliente, com cabeçalho, linhas e total", () => {
     const abas = planilhaRetencoes(montarRelatorioRetencoes(2026, null, ITENS));
-    expect(abas.map((a) => a.nome)).toEqual(["Por mês", "Por cliente", "Faturas"]);
+    expect(abas.map((a) => a.nome)).toEqual(["Notas", "Por mês", "Por cliente"]);
     // a fatura com o nome do resto do sistema ("Fatura 2026-0210", sem o MED-); a avulsa, o nº da conta
     expect([rotuloLancamento({ medicaoId: "m", numero: "MED-2026-0210" }), rotuloLancamento({ medicaoId: null, numero: "CR-0042" })]).toEqual(["Fatura 2026-0210", "CR-0042"]);
-    expect(abas[0].linhas[0]).toEqual(["Mês", "Lançamentos", "Valor das notas", "ISS retido", "IR", "PIS", "COFINS", "CSLL", "INSS", "Total retido"]);
-    expect(abas[0].linhas[3]).toEqual(["Março/2026", 2, 4000, 150, 15, 6.5, 30, 10, 0, 211.5]);
-    expect(abas[0].linhas.at(-1)).toEqual(["Total", 3, 4333.33, 150, 20, 6.5, 30, 10, 36.67, 253.17]);
-    expect(abas[1].linhas[1]).toEqual(["Cliente B", 1, 3000, 150, 0, 0, 0, 0, 0, 150]);
-    expect(abas[2].linhas[0].slice(0, 5)).toEqual(["Competência", "Fatura", "Origem", "Cliente", "Valor da nota"]);
-    expect(abas[2].linhas[1]).toEqual(["10/03/2026", "Fatura 1", "Fatura", "Cliente A", 1000, 0, 15, 6.5, 30, 10, 0, 61.5]);
-    expect(abas[2].linhas.at(-1)?.slice(0, 5)).toEqual(["Total", "", "", "", 4333.33]);
-    // A receita avulsa (Nova receita, sem fatura) sai com a origem
+    expect(abas[0].linhas[0]).toEqual(["Data", "Nota fiscal", "Venda", "Cliente", "Valor bruto", "Desconto", "COFINS", "CSLL", "INSS", "IRRF", "ISS retido", "PIS", "Total de impostos retidos", "Valor líquido"]);
+    expect(abas[0].linhas[1]).toEqual(["10/03/2026", "Sem nota", "Fatura 1", "Cliente A", 1000, 0, 30, 10, 0, 15, 0, 6.5, 61.5, 938.5]);
+    expect(abas[0].linhas.at(-1)).toEqual(["Total", "", "", "", 4333.33, 0, 30, 10, 36.67, 20, 150, 6.5, 253.17, 4080.16]);
+    expect(abas[1].linhas[0]).toEqual(["Mês", "Lançamentos", "Valor das notas", "ISS retido", "IR", "PIS", "COFINS", "CSLL", "INSS", "Total retido"]);
+    expect(abas[1].linhas[3]).toEqual(["Março/2026", 2, 4000, 150, 15, 6.5, 30, 10, 0, 211.5]);
+    expect(abas[1].linhas.at(-1)).toEqual(["Total", 3, 4333.33, 150, 20, 6.5, 30, 10, 36.67, 253.17]);
+    expect(abas[2].linhas[1]).toEqual(["Cliente B", 1, 3000, 150, 0, 0, 0, 0, 0, 150]);
+    // A receita avulsa (Nova receita, sem fatura) sai com o nº da conta
     const avulsa = planilhaRetencoes(montarRelatorioRetencoes(2026, null, [{ ...ITENS[0], medicaoId: null, numero: "CR-0042" }]));
-    expect(avulsa[2].linhas[1].slice(1, 3)).toEqual(["CR-0042", "Receita avulsa"]);
+    expect(avulsa[0].linhas[1].slice(1, 3)).toEqual(["Sem nota", "CR-0042"]);
+  });
+
+  it("nota fiscal da linha: as emitidas com o número; senão a situação mais adiantada", () => {
+    const n = (...notas: { numero: string | null; status: string }[]) => ({ notas });
+    expect(rotuloNotaDoItem(n({ numero: "28732", status: "CONCLUIDO" }), )).toBe("NFS-e 28732");
+    expect(rotuloNotaDoItem(n({ numero: "1", status: "CONCLUIDO" }, { numero: "2", status: "CONCLUIDO" }))).toBe("NFS-e 1, 2");
+    expect([situacaoDoItem(n({ numero: null, status: "REJEITADO" }, { numero: null, status: "PROCESSANDO" })), rotuloNotaDoItem(n({ numero: null, status: "REJEITADO" }))]).toEqual(["transmissao", "Com falha"]);
+    expect([situacaoDoItem(n()), situacaoDoItem({})]).toEqual(["sem", "sem"]);
+    expect(situacaoDoItem(n({ numero: "9", status: "CANCELADO" }))).toBe("canceladas");
+  });
+
+  it("filtros: situação da nota e cliente (inválidos não filtram); os clientes do período ficam no filtro", () => {
+    const comNota = ITENS.map((i, k) => (k === 0 ? { ...i, notas: [{ numero: "10", status: "CONCLUIDO" }] } : i));
+    const r = montarRelatorioRetencoes(2026, null, comNota, lerFiltroRetencoes({ situacao: "emitidas" }));
+    expect(r.itens.map((i) => i.contaId)).toEqual([comNota[0].contaId]);
+    expect(r.totais).toMatchObject({ faturas: 1, total: 61.5 });
+    expect(r.clientes.map((c) => c.nome)).toEqual(["Cliente A", "Cliente B"]);
+    expect(montarRelatorioRetencoes(2026, null, comNota, lerFiltroRetencoes({ cliente: "B" })).itens).toHaveLength(1);
+    expect(lerFiltroRetencoes({ situacao: "xyz", cliente: "  " })).toEqual({ situacao: null, cliente: null });
+    // bruto, desconto e líquido por linha
+    const it = { ...ITENS[0], bruto: 1100, desconto: 100 };
+    expect([brutoDoItem(it), descontoDoItem(it), liquidoDoItem(it), brutoDoItem(ITENS[0])]).toEqual([1100, 100, 938.5, 1000]);
   });
 });
 

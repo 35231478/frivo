@@ -111,6 +111,30 @@ describe.skipIf(!URL_PG)("Relatório de retenções e DRE (PostgreSQL real)", ()
     expect((await relatorioRetencoesDaEmpresa("e2", { ano: "2026" }, AGORA)).itens.map((i: any) => i.cliente)).toEqual(["Cliente da outra"]);
   });
 
+  it("formato do Conta Azul: a NFS-e de cada fatura (só da empresa), o filtro de situação e o de cliente", async () => {
+    const { relatorioRetencoesDaEmpresa } = await import("@/lib/financeiro/relatorio-retencoes-server");
+    const faturas = await prisma.medicao.findMany({ where: { empresaId: "e1", numero: { in: ["MED-1", "MED-2"] } }, select: { id: true, numero: true, clienteId: true } });
+    const id = (numero: string) => faturas.find((f: { numero: string }) => f.numero === numero)!;
+    const nota = (empresaId: string, f: { id: string; clienteId: string }, status: string, numero: string | null) => prisma.notaFiscal.create({ data: {
+      empresaId, medicaoId: f.id, clienteId: f.clienteId, origem: "MEDICAO", ambiente: "HOMOLOGACAO", status, grupo: "g", discriminacao: "x",
+      tomadorCpfCnpj: "11111111000111", tomadorNome: "T", valorServicos: 1000, numero,
+    } });
+    await nota("e1", id("MED-1"), "CONCLUIDO", "777");
+    await nota("e1", id("MED-2"), "REJEITADO", null);
+    const r = await relatorioRetencoesDaEmpresa("e1", { ano: "2026", mes: "3" }, AGORA);
+    const { rotuloNotaDoItem, brutoDoItem, descontoDoItem, liquidoDoItem } = await import("@/lib/financeiro/relatorio-retencoes");
+    expect(r.itens.map((i: any) => [i.numero, rotuloNotaDoItem(i), brutoDoItem(i), descontoDoItem(i), liquidoDoItem(i)])).toEqual([
+      ["MED-1", "NFS-e 777", 1000, 0, 938.5], // com peça: o bruto é só o serviço
+      ["MED-2", "Com falha", 3000, 0, 2850],
+    ]);
+    expect((await relatorioRetencoesDaEmpresa("e1", { ano: "2026", mes: "3", situacao: "emitidas" }, AGORA)).itens.map((i: any) => i.numero)).toEqual(["MED-1"]);
+    expect((await relatorioRetencoesDaEmpresa("e1", { ano: "2026", mes: "3", situacao: "falha" }, AGORA)).totais.total).toBe(150);
+    expect((await relatorioRetencoesDaEmpresa("e1", { ano: "2026", mes: "3", cliente: "c2" }, AGORA)).itens.map((i: any) => i.numero)).toEqual(["MED-2"]);
+    // cliente de outra empresa no filtro: nada
+    expect((await relatorioRetencoesDaEmpresa("e1", { ano: "2026", mes: "3", cliente: "c9" }, AGORA)).itens).toHaveLength(0);
+    await prisma.notaFiscal.deleteMany({ where: { empresaId: "e1" } });
+  });
+
   it("Excel pela rota, com a permissão do Contas a receber", async () => {
     const { GET } = await import("@/app/api/financeiro/relatorios/retencoes/route");
     const res = await GET(new NextRequest("http://localhost/api/financeiro/relatorios/retencoes?ano=2026&mes=3"));
@@ -182,9 +206,9 @@ describe.skipIf(!URL_PG)("Relatório de retenções e DRE (PostgreSQL real)", ()
     expect((await relatorioRetencoesDaEmpresa("e1", { ano: "2026", mes: "3" }, AGORA)).totais.total).toBe(211.5);
     expect((await relatorioRetencoesDaEmpresa("e2", { ano: "2026", mes: "4" }, AGORA)).itens.map((i: any) => i.numero)).toEqual(["CR-E2-AV"]);
 
-    // Excel: a aba das faturas diz a origem
+    // Excel: a aba das notas (o formato do Conta Azul) leva a receita avulsa sem nota, com o nº da conta
     const { planilhaRetencoes } = await import("@/lib/financeiro/relatorio-retencoes");
-    expect(planilhaRetencoes(r)[2].linhas[1].slice(1, 4)).toEqual([a.json.numero, "Receita avulsa", "Indústria Exemplo"]);
+    expect(planilhaRetencoes(r)[0].linhas[1].slice(1, 4)).toEqual(["Sem nota", a.json.numero, "Indústria Exemplo"]);
 
     // DRE de abril: as contas entraram pelo líquido (938,50 + 1.900); a receita bruta vai ao valor das notas (3.000)
     // e as retenções saem em Deduções; o resultado é o líquido
