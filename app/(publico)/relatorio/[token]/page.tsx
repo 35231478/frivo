@@ -13,6 +13,7 @@ import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino"
 import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { portalSemValores } from "@/lib/portal/valores-server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Relatório", robots: { index: false, follow: false } };
@@ -26,7 +27,9 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
   if (!dados) notFound();
   // SEG-12: OS cancelada, o link do relatório mostra só "cancelado"
   if (osCancelada(dados.os.status)) return <DocumentoCancelado />;
-  const { relatorio, empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
+  const { empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
+  // SEG-11: o contato do portal sem "Ver valores" vê o relatório sem o valor
+  const relatorio = (await portalSemValores(dados.relatorio.empresaId, os.clienteId)) ? { ...dados.relatorio, valorFinanceiro: null } : dados.relatorio;
 
   const aprovado = relatorio.status === "APROVADO";
   const reprovado = relatorio.status === "REPROVADO";

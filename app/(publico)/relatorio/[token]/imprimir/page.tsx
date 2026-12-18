@@ -8,6 +8,7 @@ import { AutoPrint } from "@/components/orcamento/auto-print";
 import { metadataImpressaoRelatorio } from "@/lib/impressao/titulo-arquivo-server";
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { portalSemValores } from "@/lib/portal/valores-server";
 
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
@@ -23,7 +24,9 @@ export default async function ImprimirRelatorioPage({ params }: { params: Promis
   const dados = await carregarRelatorioComFotosPeloLink(token, true);
   if (!dados) notFound();
   if (osCancelada(dados.os.status)) return <DocumentoCancelado />; // SEG-12
-  const { relatorio, empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
+  const { empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
+  // SEG-11: o contato do portal sem "Ver valores" vê o relatório sem o valor
+  const relatorio = (await portalSemValores(dados.relatorio.empresaId, os.clienteId)) ? { ...dados.relatorio, valorFinanceiro: null } : dados.relatorio;
   const executadoPor = await executadoPorDoRelatorio(relatorio);
 
   return (

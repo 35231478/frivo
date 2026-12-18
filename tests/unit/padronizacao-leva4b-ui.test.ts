@@ -673,13 +673,16 @@ describe("lista de veículos", () => {
     // (a mesma faixa no celular e na barra da tabela: a última é a da tabela)
     expect($$("[data-contador]", $$("[data-contadores-lista]").at(-1)!).map((b) => b.getAttribute("data-contador"))).toEqual(["ativos", "inativos", "sem_checklist"]);
     await clicar($("[data-mais-acoes]", topo));
-    expect($$("[data-menu-acoes] [data-item]").map((b) => b.getAttribute("data-item"))).toEqual(["importar"]);
+    // VO-05: Exportar para o Excel (a planilha da frota, que já existia no servidor) entrou no Mais ações
+    expect($$("[data-menu-acoes] [data-item]").map((b) => b.getAttribute("data-item"))).toEqual(["importar", "exportar"]);
+    expect($('[data-menu-acoes] [data-item="exportar"]')!.getAttribute("href")).toBe("/api/importacao/veiculos/exportar");
     await clicar($('[data-menu-acoes] [data-item="importar"]'));
     expect($("[data-gaveta-importacao]")).toBeTruthy();
-    // quem só visualiza: sem Mais ações (vazio) e sem Novo
+    // quem só visualiza: Mais ações só com Exportar (importar é de quem gerencia) e sem Novo
     act(() => root.unmount()); caixa.remove();
     await abrir(V(["visualizar"]));
-    expect($("[data-mais-acoes]")).toBeNull();
+    await clicar($("[data-mais-acoes]"));
+    expect($$("[data-menu-acoes] [data-item]").map((b) => b.getAttribute("data-item"))).toEqual(["exportar"]);
     expect($("[data-novo-veiculo]")).toBeNull();
   });
 

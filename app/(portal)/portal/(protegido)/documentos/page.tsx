@@ -50,7 +50,8 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
 
   const [relatorios, contratos, planosTodos] = await Promise.all([
     prisma.relatorioOs.findMany({
-      where: { empresaId: user.empresaId, ordemServico: { clienteId: user.clienteId, unidadeId: local || undefined, ...escopoDoLocal(user) }, escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
+      // SEG-11: a medição completa é o valor do serviço: só para quem tem "Ver valores"
+      where: { empresaId: user.empresaId, ordemServico: { clienteId: user.clienteId, unidadeId: local || undefined, ...escopoDoLocal(user) }, escopo: { in: exigePermissao(sessao, "verValores") ? ["GERAL", "MEDICAO_COMPLETA"] : ["GERAL"] } },
       select: {
         id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true,
         // PC-16: o serviço e o local da OS, para o cliente saber de que visita é o relatório

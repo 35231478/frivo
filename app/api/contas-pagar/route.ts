@@ -7,7 +7,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
-import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { ehParcelado, motivoNaoParcelarDespesa, parcelasDaDespesa } from "@/lib/financeiro/nova-despesa";
@@ -91,6 +91,9 @@ export async function POST(req: NextRequest) {
   /** O rateio de cada conta que nasce (uma só, ou uma por parcela) */
   let rateios: LinhaRateio[][] = [];
   try {
+    // SEG-19 (varredura de segurança 18/12): o pedido de compra da conta é da empresa (antes, o id de um pedido de
+    // outra empresa era gravado e a conta aparecia como "do pedido" dele)
+    await validarRefEmpresa("pedidoCompraInterno", d.pedidoCompraId, empresaId, "Pedido de compra");
     if (d.rateio) {
       rateio = await conferirRateioDespesa(empresaId, d.valorTotal, d.rateio);
       const r = parcelado ? rateioDasParcelas(rateio.linhas, d.parcelas!.map((p) => p.valor)) : { porParcela: [rateio.linhas] };
