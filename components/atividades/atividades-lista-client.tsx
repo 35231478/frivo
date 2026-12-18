@@ -139,10 +139,15 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
       </select>
     ) },
   ];
-  const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje;
+  // "Atrasadas": chega pelo "Precisa da sua atenção" do Painel (lib/atividades/lista › condAtividadeAtrasada)
+  const atrasadas = get("atrasadas") === "1";
+  const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje || atrasadas;
   // "Limpar filtros" tira tudo, menos a busca (o número da OS fica no campo)
-  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "numero"), "hoje"].map((k) => [k, null])));
-  const etiquetasExtras: EtiquetaFiltro[] = hoje ? [{ id: "hoje", texto: "Agendadas hoje", remover: () => setParams({ hoje: null }) }] : [];
+  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "numero"), "hoje", "atrasadas"].map((k) => [k, null])));
+  const etiquetasExtras: EtiquetaFiltro[] = [
+    ...(hoje ? [{ id: "hoje", texto: "Agendadas hoje", remover: () => setParams({ hoje: null }) }] : []),
+    ...(atrasadas ? [{ id: "atrasadas", texto: "Atrasadas", remover: () => setParams({ atrasadas: null }) }] : []),
+  ];
   const verHoje = <VerHoje ligado={hoje} onClick={() => setParams({ hoje: hoje ? null : "1", de: null, ate: null })} />;
 
   const acoes: AcaoLista[] = [
@@ -164,7 +169,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
       <CabecalhoLista
         titulo="Atividades" ajuda={<Dica texto={AJUDA} rotulo="Atividades" lado="direita" />} total={total} carregando={pendente}
         busca={<BuscaNumero navegar={(m) => setParams(m)} />}
-        filtros={<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje"]} />}
+        filtros={<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje", "atrasadas"]} />}
         maisAcoes={<MaisAcoes acoes={acoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os-atividades": "" }} /> : null}
       />
@@ -179,7 +184,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
             <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
               <p className="text-sm font-medium text-ink">Nenhuma atividade encontrada</p>
               {ligados ? (
-                <button type="button" onClick={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje"].map((k) => [k, null])))} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
+                <button type="button" onClick={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas"].map((k) => [k, null])))} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
               ) : (
                 <p className="text-xs text-ink-muted">As atividades aparecem aqui quando uma OS é agendada.</p>
               )}

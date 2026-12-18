@@ -104,11 +104,6 @@ async function montar(el: ReturnType<typeof createElement>) {
 const $ = (sel: string) => document.body.querySelector(sel) as HTMLElement | null;
 const $$ = (sel: string) => [...document.body.querySelectorAll(sel)] as HTMLElement[];
 
-const MESES = [
-  { mes: "nov", ref: "2026-11", entradas: 5000, saidas: 3000 },
-  { mes: "dez", ref: "2026-12", entradas: 8000, saidas: 2000 },
-];
-
 describe("item 2.6: os meses e dias dos gráficos levam a algum lugar (ou não são botões)", () => {
   it("hrefMesDoGrafico: o fluxo diário do mês; sem o mês AAAA-MM, nada", () => {
     expect(hrefMesDoGrafico("2026-12")).toBe("/financeiro/fluxo-caixa?mes=2026-12");
@@ -116,32 +111,7 @@ describe("item 2.6: os meses e dias dos gráficos levam a algum lugar (ou não s
     expect(hrefMesDoGrafico("2026-13")).toBeNull();
   });
 
-  it("Painel, com o fluxo de caixa liberado: o mês e as barras abrem o fluxo diário do mês; o foco mostra o detalhe", async () => {
-    const { GraficoEntradasSaidas } = await import("@/components/financeiro/grafico-entradas-saidas");
-    await montar(createElement(GraficoEntradasSaidas, { meses: MESES, abrirMes: true }));
-    // o único botão é a ⓘ do título
-    expect($$("[data-grafico-financeiro] button").map((b) => b.getAttribute("aria-label"))).toEqual(["Ajuda: Entradas × Saídas"]);
-    const alvos = $$("[data-mes-alvo]");
-    expect(alvos.map((a) => [a.tagName, a.getAttribute("href")])).toEqual([["A", "/financeiro/fluxo-caixa?mes=2026-11"], ["A", "/financeiro/fluxo-caixa?mes=2026-12"]]);
-    expect(alvos[1].getAttribute("aria-label")).toMatch(/^Dezembro de 2026: entradas .*\. Abrir o fluxo de caixa do mês$/);
-    // as barras abrem o mesmo, fora da ordem do Tab
-    const barras = $$("a[data-mes]");
-    expect(barras.map((b) => [b.getAttribute("href"), b.getAttribute("tabindex")])).toEqual([["/financeiro/fluxo-caixa?mes=2026-11", "-1"], ["/financeiro/fluxo-caixa?mes=2026-12", "-1"]]);
-    await act(async () => { alvos[1].focus(); });
-    expect($('[data-detalhe-mes="2026-12"]')).not.toBeNull();
-  });
-
-  it("Painel, sem o fluxo de caixa: o mês não é botão nem link nem recebe foco; o mouse ainda mostra o detalhe", async () => {
-    const { GraficoEntradasSaidas } = await import("@/components/financeiro/grafico-entradas-saidas");
-    await montar(createElement(GraficoEntradasSaidas, { meses: MESES }));
-    // nada clicável além da ⓘ do título e do "Ver em tabela"
-    const alvos = "button:not([aria-label^='Ajuda']), a, [tabindex], [role=button]";
-    expect($$(alvos.split(", ").map((s) => `[data-grafico-financeiro] ${s}`).join(", "))).toHaveLength(0);
-    for (const el of $$("[data-mes-alvo]")) expect(el.className).not.toContain("cursor-pointer");
-    await act(async () => { $('[data-mes-alvo="2026-11"]')!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
-    expect($('[data-detalhe-mes="2026-11"]')).not.toBeNull();
-  });
-
+  // O gráfico Entradas × Saídas do Painel saiu com o Painel financeiro novo (18/12); o mensal do Fluxo de caixa segue
   const dia = (n: number): DiaFluxo => ({
     dia: `2026-12-${String(n).padStart(2, "0")}`, recebimentos: n === 2 ? 300 : 0, pagamentos: 0, transferenciasEntrada: 0, transferenciasSaida: 0,
     saldoFinal: 1000, movimentos: n === 2 ? 1 : 0, ehHoje: n === 3, futuro: n > 3,
