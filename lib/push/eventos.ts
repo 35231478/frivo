@@ -20,7 +20,7 @@ import { enviarPush, quemSao, usuariosComAparelho, usuariosDosTecnicos } from "@
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
-  msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgRespostaPortal, msgSolicitacaoPortal, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgAjusteOrcamento, msgRespostaPortal, msgSolicitacaoPortal, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { chaveDiaBR, ehDiaCivil } from "@/lib/fuso";
@@ -464,6 +464,14 @@ export async function notificarRespostaOrcamento(empresaId: string, orcamentoId:
   if (!o || (o.status !== "APROVADO" && o.status !== "REPROVADO")) return null;
   return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `orcamento:${o.id}:${o.status}`,
     mensagem: msgRespostaOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), aprovado: o.status === "APROVADO" }) });
+}
+
+/** PC2-13: o cliente pediu ajuste pelo link. Um aviso por pedido (o mesmo orçamento pode receber mais de um) */
+export async function notificarAjusteOrcamento(empresaId: string, orcamentoId: string, quem: string | null, eventoId: string) {
+  const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, codigo: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
+  if (!o || o.status !== "RASCUNHO") return null;
+  return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `orcamento:${o.id}:AJUSTE:${eventoId}`,
+    mensagem: msgAjusteOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), quem }) });
 }
 
 /** PC-2: o comprador anexou o pedido de compra no portal — o escritório confere (um aviso por pedido) */

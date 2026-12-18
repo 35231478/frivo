@@ -100,7 +100,8 @@ describe("DRE com as retenções em Deduções", () => {
     expect(secao(com, "RECEITA_BRUTA").valores[2]).toBe(4000);
     const ded = secao(com, "DEDUCOES");
     expect(ded.valores[2]).toBe(-211.5);
-    expect(ded.grupos.map((g: any) => g.rotulo)).toEqual([ROTULO_GRUPO_RETENCOES_DRE]);
+    // dentro da numeração da DRE: "02.1 Retenções na fonte (pelo cliente)"
+    expect(ded.grupos.map((g: any) => g.rotulo)).toEqual([`02.1 ${ROTULO_GRUPO_RETENCOES_DRE}`]);
     expect(ded.grupos[0].categorias.map((c: any) => [c.rotulo, c.valores[2]])).toEqual([
       ["COFINS", -30], ["CSLL", -10], ["IR", -15], ["ISS retido", -150], ["PIS", -6.5],
     ]);

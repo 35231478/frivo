@@ -22,6 +22,19 @@ export async function orcamentosQueOContatoAprova(u: ContatoDoPortal, verValores
   return { ...base, ...escopoDoLocal(u) };
 }
 
+/** PC2-14: o que a aba Orçamentos do portal mostra (o histórico): enviados, aprovados e recusados */
+export const STATUS_DO_HISTORICO = ["ENVIADO", "APROVADO", "CONVERTIDA", "REPROVADO"] as const;
+
+/**
+ * Os orçamentos da aba Orçamentos (o histórico), como filtro do Prisma. null = a aba não é do contato. A mesma regra
+ * de quem aprova (orcamentosQueOContatoAprova), com os aprovados e os recusados além dos enviados: o Usuário de local
+ * só vê com "Aprovar orçamento do local" ligado, e só os dos locais dele.
+ */
+export async function orcamentosDoHistorico(u: ContatoDoPortal, verValores: boolean): Promise<Prisma.OrcamentoWhereInput | null> {
+  const w = await orcamentosQueOContatoAprova(u, verValores);
+  return w ? { ...w, status: { in: [...STATUS_DO_HISTORICO] } } : null;
+}
+
 /**
  * Quem aprovou pelo portal: o contato logado no portal na hora da aprovação, se ele é do mesmo cliente (e da mesma
  * empresa) do orçamento e o acesso dele ainda vale (ativo, com senha). Senão, null: a aprovação pelo link continua

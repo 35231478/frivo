@@ -35,7 +35,8 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/(portal)/portal/(protegido)/reclamacao/page.tsx": { usa: ["locaisDoPortal(user", "...dentroDoLocal(user)"], por: "os locais e equipamentos do formulário" },
   "app/(portal)/portal/(protegido)/financeiro/page.tsx": { usa: ['exigePermissao(sessao, "verFinanceiro")'], por: "só Administrador: o Usuário de local perde verFinanceiro (permissoesDoPapel)" },
   "app/(portal)/portal/(protegido)/pedidos-compra/page.tsx": { usa: ["acessoPedidoNoPortal(user)"], por: "só Administrador: acessoPedidoNoPortal recusa o papel LOCAL" },
-  "app/(portal)/portal/(protegido)/layout.tsx": { usa: ["acessoPedidoNoPortal(sessao.user)", "temObrasNoPortal(sessao.user)"], por: "o menu segue as mesmas regras" },
+  "app/(portal)/portal/(protegido)/layout.tsx": { usa: ["acessoPedidoNoPortal(sessao.user)", "temObrasNoPortal(sessao.user)", "orcamentosDoHistorico(sessao.user"], por: "o menu segue as mesmas regras" },
+  "app/(portal)/portal/(protegido)/orcamentos/page.tsx": { usa: ["orcamentosDoHistorico(user", "locaisDoPortal(user"], por: "PC2-14: a regra de quem aprova (o local só com a chave ligada, nos locais dele) e o filtro de local" },
   "app/(portal)/portal/(protegido)/[...naoExiste]/page.tsx": { usa: [], por: "sem dados (404)" },
   "app/(portal)/portal/definir-senha/page.tsx": { usa: [], por: "entrada, sem dados do cliente" },
   "app/(portal)/portal/esqueci-senha/page.tsx": { usa: [], por: "entrada, sem dados do cliente" },
@@ -80,7 +81,7 @@ const LEITORES: Record<string, string[]> = {
   "lib/os/aceite-server.ts": ['status: "CONCLUIDA", ...escopo'],
   "lib/pedido-cliente/portal-server.ts": ['if (user.papel === "LOCAL")'],
   "lib/pedido-cliente/lembretes.ts": ['if (contato.papel === "LOCAL") return false;'],
-  "lib/portal/orcamento-local-server.ts": ["if (!(await localAprovaOrcamento(u.empresaId, u.clienteId))) return null;", "...escopoDoLocal(u)"],
+  "lib/portal/orcamento-local-server.ts": ["if (!(await localAprovaOrcamento(u.empresaId, u.clienteId))) return null;", "...escopoDoLocal(u)", "const w = await orcamentosQueOContatoAprova(u, verValores);"],
   "lib/sessao-portal.ts": ["permissoesDoPapel(escopo.papel", "locais: escopo.locais"],
   "lib/auth-portal.ts": ["permissoesDoPapel(escopo.papel", "locais: escopo.locais"],
 };
