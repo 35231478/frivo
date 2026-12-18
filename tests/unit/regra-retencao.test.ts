@@ -7,6 +7,7 @@ import {
   combinarRetencoes, lerRegra, REGRA_PADRAO, regimeDoCliente, retencoesAutomaticas, sugestaoComRegra, validarRegra, type RegraRetencao,
 } from "@/lib/financeiro/regra-retencao";
 import { retencoesDosServicos } from "@/lib/financeiro/retencoes";
+import { aliquotasSugeridasAvulsa, avisoRegraDesligada, sugestaoAvulsaComRegra } from "@/lib/financeiro/retencao-avulsa";
 
 const LIGADA: RegraRetencao = { ...REGRA_PADRAO, ativa: true };
 const auto = (base: number, regime: Parameters<typeof retencoesAutomaticas>[1], regra = LIGADA, servico = {}) => retencoesAutomaticas(base, regime, regra, servico).retencoes;
@@ -84,5 +85,31 @@ describe("gravar a regra", () => {
     expect(validarRegra({ csrf: { modo: "AS_VEZES" } })).toEqual({ ok: false, erro: "Escolha quando reter PIS/COFINS/CSLL." });
     expect(validarRegra({ irrf: { limite: "-1" } })).toEqual({ ok: false, erro: "Limite de IRRF inválido." });
     expect(validarRegra({ aliquotas: { pis: "0" } })).toEqual({ ok: false, erro: "Alíquota de PIS deve ser maior que 0 e até 100%." });
+  });
+});
+
+describe("receita avulsa: a grade sugerida pela regra (17/12, item 3 + item 5)", () => {
+  const regra = { ...REGRA_PADRAO, ativa: true };
+  it("sem regra ligada ou sem o regime do cliente: as alíquotas usuais, nada marcado (como antes)", () => {
+    const antes = { retencoes: {}, parciais: [], aliquotas: aliquotasSugeridasAvulsa(5), motivos: [] };
+    expect(sugestaoAvulsaComRegra(1000, "NORMAL", null, 5)).toEqual(antes);
+    expect(sugestaoAvulsaComRegra(1000, "NORMAL", REGRA_PADRAO, 5)).toEqual(antes);
+    expect(sugestaoAvulsaComRegra(1000, null, regra, 5)).toEqual(antes);
+  });
+  it("regime normal, R$ 1.000: IR, PIS, COFINS e CSLL marcados com as alíquotas da regra; ISS e INSS só oferecidos", () => {
+    const s = sugestaoAvulsaComRegra(1000, "NORMAL", { ...regra, aliquotas: { ...regra.aliquotas, ir: 1.2 } }, 5);
+    expect(s.retencoes).toEqual({ ir: 1.2, pis: 0.65, cofins: 3, csll: 1 });
+    expect(s.aliquotas).toEqual({ iss: 5, ir: 1.2, pis: 0.65, cofins: 3, csll: 1, inss: 11 });
+    expect(s.motivos).toHaveLength(2);
+  });
+  it("órgão público: IRRF de órgão público (marcado e oferecido); Simples: só IRRF", () => {
+    expect(sugestaoAvulsaComRegra(1000, "ORGAO_PUBLICO", regra, null).retencoes.ir).toBe(4.8);
+    expect(sugestaoAvulsaComRegra(100, "ORGAO_PUBLICO", regra, null)).toMatchObject({ retencoes: {}, aliquotas: { ir: 4.8 } });
+    expect(sugestaoAvulsaComRegra(1000, "SIMPLES", regra, null).retencoes).toEqual({ ir: 1.5 });
+  });
+  it("aviso com a chave desligada: lista o que a regra reteria", () => {
+    expect(avisoRegraDesligada({ ir: 1.5, pis: 0.65, cofins: 3, csll: 1 })).toContain("retenção de IR, PIS, COFINS e CSLL nesta nota");
+    expect(avisoRegraDesligada({ ir: 1.5 })).toContain("retenção de IR nesta nota");
+    expect(avisoRegraDesligada({})).toBeNull();
   });
 });
