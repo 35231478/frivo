@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { limparNomeArquivo } from "@/lib/orcamentos/proposta";
 import { rotuloDocumentoMedicao } from "@/lib/faturamento/fatura";
+import { medicaoCancelada, osCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
 
 const SEM_INDICE = { index: false, follow: false } as const;
 
@@ -20,8 +21,10 @@ export function tituloDeArquivo(partes: (string | null | undefined)[], padrao: s
 export async function metadataImpressaoRelatorio(token: string): Promise<Metadata> {
   const r = await prisma.relatorioOs.findUnique({
     where: { tokenPublico: token },
-    select: { numero: true, ordemServico: { select: { numero: true, cliente: { select: { nome: true } } } } },
+    select: { numero: true, ordemServico: { select: { numero: true, status: true, cliente: { select: { nome: true } } } } },
   });
+  // SEG-12: OS cancelada, nem o título leva o nome do cliente
+  if (r && osCancelada(r.ordemServico.status)) return tituloDeArquivo([], TITULO_CANCELADO);
   return tituloDeArquivo(r ? [`Relatório ${r.numero}`, r.ordemServico.numero, r.ordemServico.cliente?.nome] : [], "Relatório");
 }
 
@@ -29,8 +32,9 @@ export async function metadataImpressaoRelatorio(token: string): Promise<Metadat
 export async function metadataImpressaoMedicao(token: string, comoFatura = false): Promise<Metadata> {
   const m = await prisma.medicao.findUnique({
     where: { tokenPublico: token },
-    select: { numero: true, avulsa: true, cliente: { select: { nome: true } } },
+    select: { numero: true, avulsa: true, status: true, cliente: { select: { nome: true } } },
   });
+  if (m && medicaoCancelada(m.status)) return tituloDeArquivo([], TITULO_CANCELADO);
   // PC2-12: impressa pelo portal, a medição é a "Fatura 9001"
   return tituloDeArquivo(m ? [rotuloDocumentoMedicao({ numero: m.numero, avulsa: m.avulsa || comoFatura }), m.cliente.nome] : [], comoFatura ? "Fatura" : "Medição");
 }

@@ -30,6 +30,7 @@ import { contarAlteracoesPendentes } from "@/lib/equipamento/alteracoes-campo-se
 import { ROTA_CONFERIR_CADASTRO } from "@/lib/equipamento/alteracoes-campo";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { contarAbertas } from "@/lib/ocorrencias/servidor";
+import { iaNoTopo } from "@/lib/ia/ferramentas";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -70,6 +71,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // O nome da empresa no menu e no cabeçalho vem do cadastro (lib/empresa/nome), não do token do login:
   // renomear em Configurações › Empresa aparece na próxima navegação, e empresa sem nome fantasia mostra a razão social
   const sessao = { ...session, user: { ...session.user, empresaNome: empresaNome || session.user.empresaNome } };
+  // Frivo IA no topo: a tela recebe só o booleano (a chave nunca sai do servidor)
+  const frivoIA = iaNoTopo(!!process.env.ANTHROPIC_API_KEY, {
+    empresaId: session.user.empresaId, usuarioId: session.user.id, permissoes: (session.user.permissoes ?? {}) as Permissoes,
+    role: session.user.role, desligados,
+  });
 
   return (
     <AuthSessionProvider session={sessao}>
@@ -88,7 +94,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
-            <Header session={sessao} avatarUrl={avatarUrl} />
+            <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} />
             <InstallBanner />
             {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada
                 (--folga-anotacoes; sem ela, os 1.5rem de sempre): o rodapé do formulário rola até acima dele */}
