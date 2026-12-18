@@ -64,6 +64,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-10 | Baixa | App do técnico › Chat (390) | O placeholder "Escreva para o escritório" sai cortado ("Escreva para o escritóri"); com nome personalizado corta mais | Chat no celular de 390 | Aberto. Os testes `chat-1-*` travam o texto; encurtar pede decidir a redação |
 | VO-11 | Baixa | Inativar de cadastro (Configurações e cadastros com o aviso de impacto) | "Não está em uso em nenhum registro." aparecia na caixa âmbar de alerta, como se houvesse risco | Configurações › Marcadores, Inativar um marcador sem uso | PR #1076 |
 | VO-12 | Média | Linha do tempo | O total "N atividades em dd/mm" ignorava os filtros de Técnico e Equipe: com Rafael, 2 cartões na tela e "4 atividades" no topo | Linha do tempo de hoje, Filtros, Técnico = Rafael Moura | PR #1077 |
+| VO-13 | Baixa | Configurações › Formulários (novo) | Com uma pergunta na tela e sem texto, o Salvar dizia "Adicione pelo menos uma pergunta." | Novo formulário, Em branco, "Sim / Não / Atenção", Salvar | PR #1081 |
 
 **Falsos positivos do robô**, conferidos com print e descartados:
 - Agenda: "Tipo de OS" e "Técnico" abrem a lista, que não tem `role=listbox`.
@@ -101,6 +102,11 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 **D-07. Sino: "Serviços confirmados pelo cliente" com muitos avisos.**
 - O problema: o item mostra 32, mas o clique abre só a OS da confirmação mais recente, e cada OS aberta apaga um aviso. Para zerar, a pessoa abre 32 OS sem uma lista que as reúna. Os outros itens do sino seguem a regra "um abre o registro, vários abrem a lista" (`umOuLista`).
 - Recomendação: um filtro na lista de OS, "Confirmadas pelo cliente, não vistas", e o item usando `umOuLista`: com 1, abre a OS; com mais, a lista filtrada. Mais um "Marcar todos como vistos" na lista.
+
+**D-08. Kit de material sem nenhum item.**
+- O problema: em Configurações › Kits de material, o kit salva só com o nome e fica "Nenhum item". Num serviço, ele entra na composição e não baixa nada. As Etapas com prazo, no mesmo painel, já pedem "Adicione ao menos uma etapa."
+- Por que é decisão: a regra de hoje (`itensKitSchema`) aceita a lista vazia. Pode haver quem crie o kit primeiro e monte os itens depois.
+- Recomendação: pedir ao menos um item ao salvar ("Adicione ao menos um produto ao kit."), como nas Etapas.
 
 ## 4. Mapa
 
@@ -232,9 +238,14 @@ As rotas antigas (`/configuracoes/tipos-os`, `/servicos`, `/produtos`, `/marcado
 | Seção | Criar | Ver | Editar | Excluir/inativar | Buscar | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|
 | Marcadores | ok | ok | ok | ok (Inativar: Ativos 3, Inativos 1; o "Excluir" pede confirmação); VO-11 | ok (busca das configurações) | ok | ok | ok |
-| Tipos de OS, Serviços, Produtos, Tipos de equipamento, Formulários, Formulários por tipo, Motivos de pausa, Prazos, Kits de material, Impressão da OS, Retornos, Classificações | falta | ok | falta | falta | ok (busca das configurações) | ok | ok | ok |
-| Categorias de produto | falta | ok | falta | falta | ok | ok | ok | VO-06 |
-| Cargos | falta | ok | falta | falta | ok | ok | ok | VO-06 |
+| Tipos de OS, Serviços, Produtos, Motivos de pausa, Classificações da atividade, Tabelas de preços | ok | ok | ok | ok (Ativos e Inativos mudam na hora; some da lista de ativos) | ok (busca das configurações) | ok | ok | ok |
+| Tipos de equipamento | ok (ao criar, segue para montar o checklist; nome repetido é barrado) | ok | ok | ok | ok | ok | ok | ok |
+| Etapas com prazo | ok (pede ao menos uma etapa) | ok | ok | ok | ok | ok | ok | ok |
+| Kits de material | D-08 (salva sem item) | ok | ok | ok | ok | ok | ok | ok |
+| Formulários | ok (Em branco ou modelo pronto); VO-13 | ok | ok | ok (Inativar e Reativar) | ok | ok | ok | ok |
+| Formulários por tipo, Impressão da OS, Retornos | — | ok | falta | — | ok | ok | ok | ok |
+| Categorias de produto | ok | ok | ok | ok | ok | ok | ok | VO-06 |
+| Cargos | ok | ok | ok | ok | ok | ok | ok | VO-06 |
 | QR Code, Horário comercial | — | ok | falta | — | ok | ok | ok | ok |
 
 ### 4.12 App do técnico (online e offline)
@@ -261,7 +272,7 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
 ## 5. Próximos passos desta frente
 
 1. Abas das fichas de cliente, PMOC e contrato (varredura em andamento).
-2. Configurações do operacional além de Marcadores: criar, editar e inativar em cada seção.
+2. Configurações: Formulários por tipo, Impressão da OS e Retornos (salvar).
 3. Filtros que ainda faltam (Etapas, Cumprimento) e o "marcar lido" do Sino.
 4. Confirmar o VO-07 num build novo da master.
 5. Quando sair `docs/varredura/robo/relatorio.md`, cruzar os achados do operacional com este mapa.
