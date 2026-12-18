@@ -12,6 +12,18 @@ export function podeInformarPedido(session: Session, alvo: { os: boolean; orcame
   return (!alvo.os || fatura || pode(permissoes, "ordens", "editar", role)) && (!alvo.orcamentos || fatura || pode(permissoes, "orcamentos", "editar", role));
 }
 export const podeLiberarSemPedido = (session: Session) => pode(session.user.permissoes, "ordens", "liberarSemPedido", session.user.role);
+
+/**
+ * SEG-18 (varredura de segurança 18/12): quem VÊ o pedido do cliente (a gaveta, o anexo, os alvos). A gaveta só abre
+ * na OS, no orçamento e na fatura: quem vê algum dos três. Antes bastava estar logado (um perfil só de RH ou de
+ * estoque lia os pedidos, com o PDF do cliente).
+ */
+export function podeVerPedidos(session: Session) {
+  const { permissoes, role } = session.user;
+  return pode(permissoes, "ordens", "visualizar", role) || pode(permissoes, "orcamentos", "visualizar", role)
+    || pode(permissoes, "financeiro", "visualizar", role) || pode(permissoes, "financeiro", "medicoes", role);
+}
+export const MSG_SEM_PERMISSAO_VER_PEDIDO = "Sem permissão para ver o pedido do cliente.";
 export const MSG_SEM_PERMISSAO_PEDIDO = "Sem permissão para informar o pedido do cliente.";
 export const MSG_SEM_PERMISSAO_LIBERAR = "Sem permissão para liberar sem pedido do cliente.";
 
