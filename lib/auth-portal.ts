@@ -17,6 +17,14 @@ class AcessoBloqueado extends CredentialsSignin {
   }
 }
 
+/** A empresa bloqueou o acesso (#607, item e). Só chega aqui quem acertou a senha: não revela quem existe. */
+class BloqueadoPelaEmpresa extends CredentialsSignin {
+  constructor() {
+    super();
+    this.code = "bloqueado-pela-empresa";
+  }
+}
+
 /**
  * Instância NextAuth SEPARADA para o Portal do Cliente.
  * Usa um cookie próprio (frivo.portal-session) para não conflitar com a
@@ -71,6 +79,7 @@ export const {
         }
         await limparTentativas("PORTAL_LOGIN", alvos);
         await apagarTentativas(registros);
+        if (contato.acessoBloqueadoEm) throw new BloqueadoPelaEmpresa();
 
         await prisma.contatoCliente.update({
           where: { id: contato.id },

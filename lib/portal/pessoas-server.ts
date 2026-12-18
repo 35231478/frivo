@@ -23,17 +23,21 @@ type Usuario = PortalSession["user"];
 /** O que o Usuário de local convidado pelo portal recebe: ver e abrir chamados do local (nada do financeiro) */
 export const PERMISSOES_DO_CONVIDADO = { verOS: true, abrirChamados: true, verDocumentos: true, verEquipamentos: true } as const;
 
-export type SituacaoDaPessoa = "ATIVO" | "CONVITE" | "INATIVO";
+export type SituacaoDaPessoa = "ATIVO" | "CONVITE" | "INATIVO" | "BLOQUEADO";
 export const TEXTO_SITUACAO: Record<SituacaoDaPessoa, string> = {
   ATIVO: "Ativo",
   CONVITE: "Convite enviado",
   INATIVO: "Inativo",
+  BLOQUEADO: "Bloqueado",
 };
 
-export function situacaoDaPessoa(c: { senha: string | null; trocarSenha: boolean }): SituacaoDaPessoa {
+/** Bloqueado (#607, item e) é com acesso: a senha fica e a vaga continua ocupada; só a empresa desbloqueia */
+export function situacaoDaPessoa(c: { senha: string | null; trocarSenha: boolean; acessoBloqueadoEm?: Date | null }): SituacaoDaPessoa {
   if (!c.senha) return "INATIVO";
+  if (c.acessoBloqueadoEm) return "BLOQUEADO";
   return c.trocarSenha ? "CONVITE" : "ATIVO";
 }
+export const MSG_BLOQUEADO = "A empresa bloqueou este acesso. Só a empresa desbloqueia.";
 
 export interface Pessoa {
   id: string;
@@ -56,11 +60,11 @@ export async function podeGerirPessoas(u: Pick<Usuario, "papel" | "empresaId" | 
 }
 
 const SELECAO_PESSOA = {
-  id: true, nome: true, email: true, whatsapp: true, senha: true, trocarSenha: true, ultimoAcesso: true,
+  id: true, nome: true, email: true, whatsapp: true, senha: true, trocarSenha: true, acessoBloqueadoEm: true, ultimoAcesso: true,
   locaisPortal: { select: { unidadeId: true, padrao: true, unidade: { select: { nome: true } } }, orderBy: { criadoEm: "asc" as const } },
 };
 
-type Linha = { id: string; nome: string; email: string | null; whatsapp: string | null; senha: string | null; trocarSenha: boolean; ultimoAcesso: Date | null; locaisPortal: { unidadeId: string; padrao: boolean; unidade: { nome: string } }[] };
+type Linha = { id: string; nome: string; email: string | null; whatsapp: string | null; senha: string | null; trocarSenha: boolean; acessoBloqueadoEm: Date | null; ultimoAcesso: Date | null; locaisPortal: { unidadeId: string; padrao: boolean; unidade: { nome: string } }[] };
 
 function paraPessoa(c: Linha): Pessoa {
   return {
@@ -95,7 +99,7 @@ export async function pessoasDoCliente(u: Usuario): Promise<{ pessoas: Pessoa[];
     // O mesmo critério do contador (ondeAcessoAtivo), fora os Usuários de local
     prisma.contatoCliente.findMany({
       where: { ...ondeAcessoAtivo(empresaId, clienteId), OR: [{ papelPortal: null }, { papelPortal: { not: "LOCAL" } }] },
-      select: { id: true, nome: true, papelPortal: true, senha: true, trocarSenha: true },
+      select: { id: true, nome: true, papelPortal: true, senha: true, trocarSenha: true, acessoBloqueadoEm: true },
       orderBy: { nome: "asc" },
     }),
     locaisDoCliente(empresaId, clienteId),
@@ -114,7 +118,7 @@ export async function pessoasDoCliente(u: Usuario): Promise<{ pessoas: Pessoa[];
 async function pessoaDoCliente(u: Usuario, id: string) {
   return prisma.contatoCliente.findFirst({
     where: { id, empresaId: u.empresaId, clienteId: u.clienteId, ativo: true, papelPortal: "LOCAL" },
-    select: { id: true, nome: true, email: true, senha: true },
+    select: { id: true, nome: true, email: true, senha: true, acessoBloqueadoEm: true },
   });
 }
 
@@ -202,6 +206,7 @@ export async function convidarPessoa(
 export async function reenviarConvite(u: Usuario, id: string, baseUrl: string): Promise<Convite | Falha> {
   const p = await pessoaDoCliente(u, id);
   if (!p) return { erro: "Pessoa não encontrada.", status: 404 };
+  if (p.acessoBloqueadoEm && p.senha) return { erro: MSG_BLOQUEADO, status: 409 };
   if (!p.email) return { erro: "Esta pessoa está sem e-mail. Peça à empresa para completar o cadastro.", status: 400 };
   const atual = await prisma.contatoCliente.findUniqueOrThrow({ where: { id: p.id }, select: { senha: true, trocarSenha: true } });
   const situacao = situacaoDaPessoa(atual);
@@ -222,6 +227,8 @@ export async function reenviarConvite(u: Usuario, id: string, baseUrl: string): 
 export async function inativarPessoa(u: Usuario, id: string): Promise<{ pessoa: Pessoa } | Falha> {
   const p = await pessoaDoCliente(u, id);
   if (!p) return { erro: "Pessoa não encontrada.", status: 404 };
+  // Inativar devolveria a vaga e apagaria o bloqueio: o Administrador do cliente não desfaz o que a empresa bloqueou
+  if (p.acessoBloqueadoEm && p.senha) return { erro: MSG_BLOQUEADO, status: 409 };
   const c = await prisma.contatoCliente.update({
     where: { id: p.id },
     data: { senha: null, senhaProvisoria: null, trocarSenha: false },
@@ -234,6 +241,7 @@ export async function inativarPessoa(u: Usuario, id: string): Promise<{ pessoa: 
 export async function trocarLocaisDaPessoa(u: Usuario, id: string, locais: string[], localPadrao?: string | null): Promise<{ pessoa: Pessoa } | Falha> {
   const p = await pessoaDoCliente(u, id);
   if (!p) return { erro: "Pessoa não encontrada.", status: 404 };
+  if (p.acessoBloqueadoEm && p.senha) return { erro: MSG_BLOQUEADO, status: 409 };
   const escolha = await locaisValidos(u, locais, localPadrao);
   if (!escolha) return { erro: MSG_LOCAL, status: 400, campo: "locais" };
   await prisma.$transaction((tx) => gravarLocais(tx, u.empresaId, p.id, escolha.locais, escolha.padrao));

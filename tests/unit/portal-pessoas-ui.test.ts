@@ -63,7 +63,7 @@ async function montar(props: Partial<Record<string, unknown>> = {}) {
 describe("Portal › Pessoas", () => {
   it("a lista: nome, e-mail, locais e situação; o uso do limite", async () => {
     await montar();
-    expect(texto($("[data-pessoas-uso]"))).toBe("3 de 5 acessos em usoContam os ativos e os convites enviados. Inativo não conta.");
+    expect(texto($("[data-pessoas-uso]"))).toBe("3 de 5 acessos em usoContam os ativos, os convites enviados e os bloqueados pela empresa. Inativo não conta.");
     // sem outros acessos informados, a seção não aparece
     expect($("[data-pessoas-outros]")).toBeNull();
     expect(texto($("[data-pessoa-locais]", pessoa("ctRui")))).toBe("Unidade Sul");
@@ -173,6 +173,16 @@ describe("Portal › Pessoas", () => {
     await montar({ limite: { limite: 3, usados: 3 } });
     expect(($("[data-convidar]") as HTMLButtonElement).disabled).toBe(true);
     expect(texto($("[data-pessoas-cheio]"))).toBe("Todos os acessos estão em uso. Inative alguém ou peça à empresa para aumentar o limite.");
+  });
+});
+
+describe("Portal › Pessoas: bloqueado pela empresa (#607, item e)", () => {
+  it("aparece como Bloqueado, sem Reenviar, Trocar locais nem Inativar: só a empresa desbloqueia", async () => {
+    await montar({ inicial: [{ ...RUI, situacao: "BLOQUEADO" }, VERA] });
+    expect(texto(pessoa("ctRui").querySelector("[data-pessoa-situacao]"))).toBe("Bloqueado");
+    expect(texto(pessoa("ctRui").querySelector("[data-pessoa-bloqueada]"))).toBe("A empresa bloqueou este acesso. Só a empresa desbloqueia.");
+    for (const s of ["[data-reenviar]", "[data-trocar-locais]", "[data-inativar]"]) expect(pessoa("ctRui").querySelector(s)).toBeNull();
+    expect(pessoa("ctVera").querySelector("[data-reenviar]")).not.toBeNull();
   });
 });
 

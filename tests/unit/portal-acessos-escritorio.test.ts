@@ -68,7 +68,7 @@ describe("a tela (aba Portal da ficha do cliente)", () => {
 
   it("o Usuário de local não tem as permissões do Administrador, e a tela diz isso", () => {
     expect(acesso).toContain("PERMISSOES_SO_DO_ADMINISTRADOR");
-    expect(acesso).toContain("Faturas, boletos, valores, aprovação de medições e pedido de compra ficam só com o Administrador.");
+    expect(acesso).toContain("Faturas, boletos, valores, aprovação de faturas e pedido de compra ficam só com o Administrador.");
   });
 
   it("trocar o Administrador: quem salva escolhe o que acontece com o atual", () => {

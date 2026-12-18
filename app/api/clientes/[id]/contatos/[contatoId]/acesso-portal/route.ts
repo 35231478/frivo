@@ -72,7 +72,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const data: Record<string, unknown> = { email: d.email, permissoes: d.permissoes, senhaProvisoria: null };
   if (d.papel) data.papelPortal = d.papel;
   const senhaGerada = contato.senha ? null : gerarSenhaProvisoria();
-  if (senhaGerada) { data.senha = await bcrypt.hash(senhaGerada, 12); data.trocarSenha = true; }
+  // Acesso novo: um bloqueio antigo (de antes de revogar) não volta junto
+  if (senhaGerada) { data.senha = await bcrypt.hash(senhaGerada, 12); data.trocarSenha = true; data.acessoBloqueadoEm = null; }
   if (!contato.acessoConcedidoEm) data.acessoConcedidoEm = new Date();
 
   const atualizado = await prisma.$transaction(async (tx) => {
@@ -81,7 +82,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       await gravarLocais(tx, empresaId, anterior.id, todosOsLocais, todosOsLocais[0]);
     } else if (anterior) {
       // Revogar = o mesmo do "Revogar acesso" (a sessão dele cai); o papel sai para não haver dois Administradores
-      await tx.contatoCliente.update({ where: { id: anterior.id }, data: { senha: null, senhaProvisoria: null, trocarSenha: false, papelPortal: null } });
+      await tx.contatoCliente.update({ where: { id: anterior.id }, data: { senha: null, senhaProvisoria: null, trocarSenha: false, papelPortal: null, acessoBloqueadoEm: null } });
       await gravarLocais(tx, empresaId, anterior.id, [], null);
     }
     if (d.papel) await gravarLocais(tx, empresaId, contatoId, locaisDoContato?.locais ?? [], locaisDoContato?.padrao ?? null);
@@ -140,6 +141,8 @@ export async function POST(_: NextRequest, { params }: Params) {
   const contato = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId } });
   if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
   if (!contato.email) return NextResponse.json({ erro: "Contato sem e-mail de acesso" }, { status: 400 });
+  // Bloqueado (#607, item e): uma senha nova não desbloqueia; primeiro "Desbloquear"
+  if (contato.acessoBloqueadoEm) return NextResponse.json({ erro: "Este acesso está bloqueado. Desbloqueie antes de gerar uma senha." }, { status: 409 });
   // Sem acesso ainda, a senha nova LIBERA o acesso: o e-mail não pode ser acesso de outro contato do Frivo
   if (!contato.senha && await emailDePortalEmUso(contato.email, contatoId))
     return NextResponse.json({ erro: MSG_EMAIL_PORTAL_EM_USO }, { status: 409 });
@@ -173,7 +176,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   });
 }
 
-// Revoga o acesso ao portal (apaga hash e qualquer senha em texto antiga).
+// Revoga o acesso ao portal (apaga hash e qualquer senha em texto antiga). Revogar também tira o bloqueio: a vaga volta.
 export async function DELETE(_: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
@@ -188,6 +191,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const contato = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId } });
   if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
 
-  await prisma.contatoCliente.update({ where: { id: contatoId }, data: { senha: null, senhaProvisoria: null, trocarSenha: false } });
+  await prisma.contatoCliente.update({ where: { id: contatoId }, data: { senha: null, senhaProvisoria: null, trocarSenha: false, acessoBloqueadoEm: null } });
   return NextResponse.json({ ok: true });
 }
