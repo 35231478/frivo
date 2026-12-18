@@ -28,6 +28,8 @@ vi.setConfig({ testTimeout: 60_000 });
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); }, useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
+// O Painel financeiro lê a preferência do painel e o "Ocultar valores" dos cookies deste navegador (aqui, nenhum)
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 
 const entrar = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "u1" : "u2", name: "Ana Souza", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
@@ -104,37 +106,31 @@ describe.skipIf(!URL_PG)("PR 6a: Painel financeiro e Fluxo de caixa (PostgreSQL 
     const { default: Fluxo } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/page");
     return sp(renderToStaticMarkup(await Fluxo({ searchParams: Promise.resolve(q) })));
   };
-  const valorPainel = (h: string, titulo: string) => h.match(new RegExp(`data-card-financeiro="${titulo}"[\\s\\S]*?data-valor-card="true">([^<]+)<`))?.[1]?.trim();
+  /** O texto de um cartão do painel novo (data-cartao), sem as tags */
+  const cartao = (h: string, id: string) => h.match(new RegExp(`data-cartao="${id}"[\\s\\S]*?</div></div>`))?.[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
-  it("FIN-10: o Saldo previsto (com o a faturar) fica no painel; o fluxo de caixa (F4, o diário) não repete", async () => {
+  // 18/12: o Painel financeiro virou a Visão geral do Conta Azul. Os cards antigos (Saldo previsto, Vencido a
+  // receber/pagar) e os "Alertas do dia" saíram; o que eles contavam está nos cartões Vencidos e Vencem hoje
+  it("FIN-10: o Saldo previsto saiu do painel novo; o fluxo de caixa (F4, o diário) também não o repete", async () => {
     const p = await painel();
     const f = await fluxo();
-    // a receber em aberto do mês: 500 + 250 + 700 + 90 + 1.200 + 3.000 = 5.740; a faturar 2.800; a pagar 400 + 1.100
-    expect(valorPainel(p, "Saldo previsto")).toBe("R$ 7.040,00");
+    expect(p).toContain(">Painel financeiro</h1>");
+    expect(p).not.toContain("Saldo previsto");
+    expect(p).not.toContain("data-card-financeiro");
     expect(f).not.toContain("Saldo previsto");
     expect(f).not.toContain("A faturar");
   });
 
-  it("FIN-11 e FIN-13: o saldo não se repete nos alertas; Vencido a receber e Vencido a pagar", async () => {
+  it("FIN-12 e FIN-13: Vencem hoje e Vencidos, dos dois lados, abrem a lista já filtrada", async () => {
     const p = await painel();
-    expect(p).not.toContain("Saldo previsto do mês");
-    expect(p).not.toContain("Receber (com a faturar)");
-    expect(p).toContain('data-card-financeiro="Vencido a receber"');
-    expect(p).toContain('data-card-financeiro="Vencido a pagar"');
-    expect(p).not.toContain("Vencido (a receber)");
-    expect(p).not.toContain("Contas a pagar vencidas");
-  });
-
-  it("FIN-12: os alertas abrem a lista já filtrada", async () => {
-    const p = await painel();
-    const hoje = p.match(/data-alerta="vencem-hoje"[\s\S]*?<\/p><\/div><\/div>/)![0];
-    expect(hoje).toContain("2 contas");
-    expect(hoje).toContain('href="/financeiro/contas-receber?card=VENCE_HOJE">1 a receber</a>');
-    expect(hoje).toContain('href="/financeiro/contas-pagar?card=VENCE_HOJE">1 a pagar</a>');
-    const semAviso = p.match(/<a [^>]*data-alerta="sem-aviso"[^>]*>[\s\S]*?<\/a>/)![0];
-    expect(semAviso).toContain('href="/financeiro/contas-receber?aviso=pendente&amp;periodo=todos"');
-    expect(semAviso).toContain("2 contas");
-    expect(semAviso).toContain("Contas a receber vencidas há mais de 3 dias, sem aviso ao cliente");
+    expect(cartao(p, "receber-hoje")).toContain("R$ 1.200,00");
+    expect(cartao(p, "pagar-hoje")).toContain("R$ 400,00");
+    expect(p).toContain('href="/financeiro/contas-receber?card=VENCE_HOJE"');
+    expect(p).toContain('href="/financeiro/contas-pagar?card=VENCE_HOJE"');
+    expect(p).toContain('href="/financeiro/contas-receber?card=VENCIDO&amp;periodo=todos"');
+    expect(p).toContain('href="/financeiro/contas-pagar?card=VENCIDO&amp;periodo=todos"');
+    // nada de outra empresa nem excluída: 500 + 250 + 700 + 90
+    expect(cartao(p, "receber-vencidos")).toContain("R$ 1.540,00");
   });
 
   it("FIN-12: a lista com ?aviso=pendente mostra exatamente as contas que o alerta conta", async () => {
@@ -150,14 +146,13 @@ describe.skipIf(!URL_PG)("PR 6a: Painel financeiro e Fluxo de caixa (PostgreSQL 
     expect((await resumoFinanceiro("e2")).alertas.vencidasSemNotificacao).toBe(1);
   });
 
-  it("FIN-12: sem a permissão de contas a receber, os alertas de contas a receber não têm link", async () => {
+  it("FIN-12: sem a permissão de contas a receber, o painel não mostra nem abre contas a receber", async () => {
     entrar(montarPermissoes({ financeiro: ["visualizar"] }));
     try {
       const p = await painel();
       expect(p).not.toContain('href="/financeiro/contas-receber');
-      expect(p).toContain('data-alerta-link-sem="receber"');
+      expect(p).not.toContain('data-bloco="receber"');
       expect(p).toContain('href="/financeiro/contas-pagar?card=VENCE_HOJE"');
-      expect(p).toMatch(/<div [^>]*data-alerta="sem-aviso"/);
     } finally { entrar(); }
   });
 
