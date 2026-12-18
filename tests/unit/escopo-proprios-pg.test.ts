@@ -126,14 +126,19 @@ describe.skipIf(!URL_PG)("COM-1 — Ver só os próprios: nada vaza entre vended
   });
 
   it("painel e sino: as contagens de OS e orçamento são só da pessoa", async () => {
-    const { carregarBlocos } = await import("@/lib/dashboard/dados");
+    const { carregarBlocos } = await import("@/lib/dashboard/visao-geral-server");
     const { contarSino } = await import("@/lib/alertas/sino-server");
     const ctx = (id: string) => ({ empresaId: "e1", podeVer: () => true, quem: usuario(id) });
-    const ana = await carregarBlocos(["operacional", "comercial"], ctx("uAna")) as any;
-    const gestor = await carregarBlocos(["operacional", "comercial"], ctx("uGestor")) as any;
-    expect([ana.operacional.abertas, gestor.operacional.abertas]).toEqual([3, 5]);
-    expect([ana.comercial.orcamentosAbertos, gestor.comercial.orcamentosAbertos]).toEqual([1, 1]); // só o da Ana está ENVIADO
-    expect([ana.comercial.orcamentosEnviados.quantidade, gestor.comercial.orcamentosEnviados.quantidade]).toEqual([1, 1]);
+    // A faixa "Hoje" da Visão geral (18/12) conta pela mesma regra da lista de OS: com as cinco em execução, a Ana vê 3
+    const todas = ["osDaVendaAna", "osCriadaAna", "osVendaAna", "osBeto", "osSemDono"];
+    await prisma.ordemServico.updateMany({ where: { id: { in: todas } }, data: { status: "EM_ANDAMENTO" } });
+    try {
+      const ana = await carregarBlocos(["hoje"], ctx("uAna")) as any;
+      const gestor = await carregarBlocos(["hoje"], ctx("uGestor")) as any;
+      expect([ana.hoje.emExecucao, gestor.hoje.emExecucao]).toEqual([3, 5]);
+    } finally {
+      await prisma.ordemServico.updateMany({ where: { id: { in: todas } }, data: { status: "ABERTA" } });
+    }
     const escopo = { orcamentos: true } as any;
     const sinoAna = await contarSino({ empresaId: "e1", usuarioId: "uAna", escopo, filtroTecnico: {} as any, quem: usuario("uAna") }) as any;
     const sinoGestor = await contarSino({ empresaId: "e1", usuarioId: "uGestor", escopo, filtroTecnico: {} as any, quem: usuario("uGestor") }) as any;

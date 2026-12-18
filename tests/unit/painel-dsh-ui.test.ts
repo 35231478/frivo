@@ -10,32 +10,15 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BlocoEquipamentos, BlocoOperacional, BlocoOsDoDia, BlocoPrazos } from "@/components/dashboard/blocos";
+import { SecaoEquipe, SecaoHoje } from "@/components/dashboard/secoes";
 import { lerFiltros, montarWhere, whereMedicaoForaRecente } from "@/lib/equipamento-listagem";
-import { STATUS_VENCE_HOJE } from "@/lib/prazo-helpers";
 import { BLOCOS } from "@/lib/dashboard/blocos";
 
 const RAIZ = path.resolve(__dirname, "../..");
 const fonte = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
-describe("DSH-02: o número e o destino contam a mesma coisa", () => {
-  it("Fora do esperado abre a lista de equipamentos filtrada; cada leitura abre a sua OS", () => {
-    const html = renderToStaticMarkup(BlocoEquipamentos({
-      d: {
-        total: 10, garantiaVencendo: 0, garantiaVigente: 2, semQr: 0,
-        foraDaFaixa: { equipamentos: 2, ultimas: [{ id: "r1", equipamento: "Split sala 1", item: "Sucção", valor: 40, unidade: "psi", faixa: { min: 60, max: 80 }, os: { id: "os9", numero: "OS-9" } }] },
-      } as any,
-    }));
-    expect(html).toContain('href="/equipamentos?medicao=fora"');
-    expect(html).toContain('href="/ordens/os9?aba=relatorios"');
-  });
-
-  it("Vencendo hoje abre as etapas em Vence hoje, não todas as ativas", () => {
-    const html = renderToStaticMarkup(BlocoPrazos({ d: { prazosVencidos: 1, etapasVencendoHoje: 2, pedidosPendentes: null } }));
-    expect(html).toContain(`href="/ordens/etapas?status=${STATUS_VENCE_HOJE}"`);
-    expect(html).not.toContain("status=ATIVO");
-  });
-
+// Os blocos Equipamentos e Etapas com prazo saíram do painel na Visão geral (18/12); os destinos deles seguem valendo
+describe("DSH-02: as listas que o painel abria", () => {
   it("a lista de equipamentos lê medicao=fora e filtra pela leitura fora da faixa nos últimos 30 dias", () => {
     const f = lerFiltros({ medicao: "fora" });
     expect(f.medicaoFora).toBe(true);
@@ -55,13 +38,14 @@ describe("DSH-02: o número e o destino contam a mesma coisa", () => {
 });
 
 describe("DSH-03: cada número de hoje diz o que conta", () => {
-  it("o Operacional conta OS; o bloco por técnico conta atividades", () => {
-    const op = renderToStaticMarkup(BlocoOperacional({ d: { abertas: 5, agendadasHoje: 2, atrasadas: 0, concluidasMes: 1, emAndamento: 0 } }));
-    expect(op).toContain("OS com atividade hoje");
-    expect(op).not.toContain("Agendadas hoje");
-    const dia = renderToStaticMarkup(BlocoOsDoDia({ d: { linhas: [], outros: 0, total: 0 } }));
-    expect(dia).toContain("Atividades de hoje por técnico");
-    expect(BLOCOS.find((b) => b.id === "os-do-dia")!.titulo).toBe("Atividades de hoje por técnico");
+  it("a faixa Hoje conta OS (e abre a lista de OS de hoje); a Equipe hoje conta atividades", () => {
+    const op = renderToStaticMarkup(SecaoHoje({ d: { osHoje: 2, emExecucao: 0, atrasadas: 0, solicitacoes: 0 }, novaOs: null }));
+    expect(op).toContain("OS de hoje");
+    expect(op).toContain('href="/ordens?periodo=hoje"');
+    const equipe = renderToStaticMarkup(SecaoEquipe({ d: { linhas: [{ chave: "t1", nome: "Ana", equipe: null, concluidas: 1, total: 3, aoVivoDesde: null, atual: null }], outros: 0, total: 3 } as any }));
+    expect(equipe).toContain("Equipe hoje");
+    expect(equipe).toContain("1/3");
+    expect(BLOCOS.find((b) => b.id === "equipe")!.descricao).toContain("atividades");
   });
 });
 

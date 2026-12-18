@@ -39,7 +39,6 @@ beforeAll(async () => {
   await import("@/components/providers/permissoes-provider");
   await import("@/components/acoes-massa/selecao");
   await import("@/components/contratos/contratos-lista-client");
-  await import("@/components/dashboard/blocos");
 }, 180_000);
 afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
@@ -104,33 +103,8 @@ describe("D14 na lista /contratos", () => {
   });
 });
 
-describe("D14 no painel inicial (bloco Comercial)", () => {
-  const dados = (extra: Record<string, unknown> = {}) => ({
-    contratosAtivos: 5, contratosVencendo: 1, contratosVencidos: 2, orcamentosAbertos: null, orcamentosEnviados: null, ...extra,
-  });
-
-  it("\"Contratos vencidos\" com o número e o link para a lista já no filtro Vencido", async () => {
-    const { BlocoComercial } = await import("@/components/dashboard/blocos");
-    await montar(createElement(BlocoComercial, { d: dados() as any }));
-    const link = [...document.querySelectorAll("a")].find((a) => txt(a).includes("Contratos vencidos"));
-    expect(link).toBeTruthy();
-    expect(link!.getAttribute("href")).toBe("/contratos?status=VENCIDO");
-    expect(txt(link)).toContain("2");
-    expect(txt(link)).toContain("fim da vigência já passou");
-    const ativos = [...document.querySelectorAll("a")].find((a) => txt(a).includes("Contratos ativos"));
-    expect(txt(ativos)).toContain("ativo ou em renovação");
-  });
-
-  it("sem vencidos: \"nenhum vencido\"; sem ver Contratos: o indicador some", async () => {
-    const { BlocoComercial } = await import("@/components/dashboard/blocos");
-    await montar(createElement(BlocoComercial, { d: dados({ contratosVencidos: 0 }) as any }));
-    expect(txt(document.body)).toContain("nenhum vencido");
-    act(() => root.unmount()); caixa.remove();
-
-    await montar(createElement(BlocoComercial, { d: dados({ contratosAtivos: null, contratosVencendo: null, contratosVencidos: null }) as any }));
-    expect(txt(document.body)).not.toContain("Contratos vencidos");
-  });
-});
+// O bloco Comercial saiu do painel (Visão geral, 18/12): os contratos vencidos seguem em /contratos?status=VENCIDO e os
+// que vencem logo entram em "Vence nos próximos dias" (tests/unit/visao-geral-ui.test.ts)
 
 describe("Contratos item 4 na lista: Término, Restam, Progresso e Próximo vencimento", () => {
   it("término com 'Restam X meses' (amarelo perto do fim), barra de progresso e a próxima cobrança (vencida em vermelho)", async () => {

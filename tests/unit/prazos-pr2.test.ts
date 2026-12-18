@@ -198,10 +198,10 @@ describe("Menu e vocabulário", () => {
     expect(destinoDePrazos({ status: "ATRASADO" })).toBe("/ordens/etapas?status=ATRASADO");
     expect(destinoDePrazos({ status: "ATIVO", templateId: "t1", pagina: "3", lixo: "x" })).toBe("/ordens/etapas?status=ATIVO&templateId=t1&pagina=3");
     expect(fonte("app/(dashboard)/prazos/page.tsx")).toContain("redirect(destinoDePrazos(await searchParams));");
-    // o acompanhamento das etapas continua existindo, sem menu, com o sino e o dashboard apontando para ele
+    // o acompanhamento das etapas continua existindo, sem menu, com o sino apontando para ele (o bloco do painel saiu
+    // na Visão geral, 18/12)
     expect(fonte("app/(dashboard)/ordens/etapas/page.tsx")).toContain("Etapas com prazo");
     expect(fonte("components/layout/header.tsx")).toContain('href="/ordens/etapas?status=ATRASADO"');
-    expect(fonte("components/dashboard/blocos.tsx")).toContain('href="/ordens/etapas"');
   });
 
   it("o sino e o dashboard levam \"atrasadas\" para a lista JÁ filtrada (antes abriam a lista inteira)", () => {
@@ -209,7 +209,8 @@ describe("Menu e vocabulário", () => {
     expect(fonte("components/layout/header.tsx")).toContain('doPainel("osAtrasadas")');
     expect(fonte("lib/alertas/pendencias.ts")).toContain('rotulo: "OS atrasadas", tom: "atrasado"');
     expect(fonte("lib/alertas/pendencias.ts")).toContain('href: () => "/ordens?prazo=atrasadas&periodo=todos"');
-    expect(fonte("components/dashboard/blocos.tsx")).toContain('href="/ordens?prazo=atrasadas&periodo=todos"');
+    // Visão geral (18/12): "Atrasadas" da faixa Hoje
+    expect(fonte("lib/dashboard/visao-geral.ts")).toContain('atrasadas: { prazo: "atrasadas", periodo: "todos" }');
   });
 
   it("os \"modelos de prazo\" viraram \"Etapas com prazo\" em Configurações, na OS e nas mensagens do cadastro", () => {

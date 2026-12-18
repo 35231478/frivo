@@ -1,7 +1,8 @@
 /**
- * Consultas do dashboard — uma por bloco, só agregados (count/sum/groupBy) ou listas
- * curtas com `take`. Toda consulta filtra por `empresaId`. "Hoje"/"mês" seguem o fuso
- * de Brasília (lib/fuso), não o do servidor.
+ * Agregados do painel antigo (até 17/12) — só contas (count/sum/groupBy) ou listas curtas com `take`. Toda consulta
+ * filtra por `empresaId`. "Hoje"/"mês" seguem o fuso de Brasília (lib/fuso), não o do servidor.
+ * Desde 18/12 o Painel é a Visão geral (lib/dashboard/visao-geral-server): daqui ele usa só `dadosOsDoDia` (Equipe
+ * hoje). Os outros continuam servindo à Frivo IA (`dadosFinanceiro`) e às regras que os testes de banco conferem.
  */
 import { filtroStatusPmoc } from "@/lib/pmoc";
 import { avisosAtivos } from "@/lib/pmoc-avisos-server";
@@ -14,15 +15,13 @@ import { contarPrazosDoPainel } from "@/lib/prazo-server";
 import { contarAlertasVeiculos } from "@/lib/veiculo-server";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR, inicioMesDiaCivil } from "@/lib/fuso";
-import type { BlocoId } from "@/lib/dashboard/blocos";
-import { resumoDasObras } from "@/lib/projetos/alertas-server";
 import { comparaNatural } from "@/lib/utils";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { condContratoAtivo, condContratoVencendo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
-import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
+import { comEscopo } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { inicioAoVivo, type AtividadeAoVivo } from "@/lib/os/andamento-ao-vivo";
 import { aoVivoLigado } from "@/lib/os/andamento-ao-vivo-server";
@@ -290,50 +289,3 @@ export const dadosFrota = (empresaId: string) => contarAlertasVeiculos(empresaId
 /** V-02: só os três números do bloco, só lendo (antes gravava os vencidos e contava seis coisas para usar três) */
 export const dadosPrazos = (empresaId: string, comCompras: boolean, eo: EscopoOs = {}, agora = new Date()) =>
   contarPrazosDoPainel(empresaId, eo, comCompras, agora);
-
-export type DadosBloco = {
-  operacional: Awaited<ReturnType<typeof dadosOperacional>>;
-  "os-do-dia": Awaited<ReturnType<typeof dadosOsDoDia>>;
-  solicitacoes: Awaited<ReturnType<typeof dadosSolicitacoes>>;
-  agenda: Awaited<ReturnType<typeof dadosAgenda>>;
-  comercial: Awaited<ReturnType<typeof dadosComercial>>;
-  financeiro: Awaited<ReturnType<typeof dadosFinanceiro>>;
-  equipamentos: Awaited<ReturnType<typeof dadosEquipamentos>>;
-  pmoc: Awaited<ReturnType<typeof dadosPmoc>>;
-  frota: Awaited<ReturnType<typeof dadosFrota>>;
-  prazos: Awaited<ReturnType<typeof dadosPrazos>>;
-  obras: Awaited<ReturnType<typeof resumoDasObras>>;
-};
-
-export interface ContextoUsuario { empresaId: string; podeVer: (modulo: string, acao?: string) => boolean; /** COM-1: quem vê ("Ver só os próprios") */ quem?: QuemVe }
-
-/** Carrega só os blocos pedidos; um bloco que falha não derruba o dashboard. */
-export async function carregarBlocos(ids: BlocoId[], ctx: ContextoUsuario, agora = new Date()) {
-  const { empresaId, podeVer } = ctx;
-  const eo = filtroOrdens(ctx.quem), ec = filtroOrcamentos(ctx.quem);
-  const carregadores: { [K in BlocoId]: () => Promise<DadosBloco[K]> } = {
-    operacional: () => dadosOperacional(empresaId, agora, eo),
-    "os-do-dia": () => dadosOsDoDia(empresaId, agora, eo),
-    solicitacoes: () => dadosSolicitacoes(empresaId, eo),
-    agenda: () => dadosAgenda(empresaId, agora, eo),
-    comercial: () => dadosComercial(empresaId, { contratos: podeVer("contratos"), orcamentos: podeVer("orcamentos") }, agora, ec),
-    financeiro: () => dadosFinanceiro(empresaId, agora),
-    equipamentos: () => dadosEquipamentos(empresaId, agora),
-    pmoc: () => dadosPmoc(empresaId, agora),
-    frota: () => dadosFrota(empresaId),
-    prazos: () => dadosPrazos(empresaId, podeVer("compras"), eo, agora),
-    // O-6 (PR C): o custo acima do orçado só para quem vê o custo da obra
-    obras: () => resumoDasObras(empresaId, { verCusto: podeVer("projetos", "verCusto") }, agora),
-  };
-  const resultados = await Promise.allSettled(ids.map((id) => carregadores[id]()));
-  const dados: Partial<{ [K in BlocoId]: DadosBloco[K] | { erro: true } }> = {};
-  ids.forEach((id, i) => {
-    const r = resultados[i];
-    if (r.status === "fulfilled") (dados as any)[id] = r.value;
-    else {
-      console.error(`[dashboard] falha ao carregar bloco ${id}:`, r.reason);
-      (dados as any)[id] = { erro: true };
-    }
-  });
-  return dados;
-}

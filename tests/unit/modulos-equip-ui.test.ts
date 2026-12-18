@@ -292,21 +292,8 @@ describe("Equipamentos desligado na proposta: 'Equipamentos cobertos' some", () 
 
 /* ═════════ o dashboard (núcleo) ═════════ */
 
-describe("Dashboard: o KPI 'Sem QR Code' é do módulo QR Codes", () => {
-  const d = { total: 12, garantiaVencendo: 2, garantiaVigente: 7, semQr: 3 };
-
-  it("com o módulo conta; sem ele o KPI some e o resto do bloco fica", async () => {
-    const { BlocoEquipamentos } = await import("@/components/dashboard/blocos");
-    await montar(createElement(BlocoEquipamentos as any, { d, temQr: true }), []);
-    expect(tela()).toContain("Sem QR Code");
-    expect(tela()).toContain("Cadastrados");
-
-    await remontar(createElement(BlocoEquipamentos as any, { d, temQr: false }), ["qrcodes"]);
-    expect(tela()).not.toContain("Sem QR Code");
-    expect(tela()).toContain("Cadastrados");
-    expect(tela()).toContain("Garantia vencendo");
-  });
-});
+// O bloco Equipamentos (com o KPI "Sem QR Code") saiu do painel na Visão geral (18/12): as garantias que vencem entram
+// em "Vence nos próximos dias" e o "sem QR" segue na tela de QR Codes
 
 /* ═════════ as ações em massa ═════════ */
 

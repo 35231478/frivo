@@ -21,7 +21,6 @@ import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { HREF_OS_ABERTAS, hrefOsDoCliente } from "@/lib/navegacao/links-os";
 import { OS_EM_ABERTO } from "@/lib/whatsapp/cliente";
 import { periodoOrdens, wherePedidosCompra, whereOrdens } from "@/lib/listas/filtros";
-import { BlocoOperacional, BlocoPrazos } from "@/components/dashboard/blocos";
 import { itemPendencia, type DadosPendencias } from "@/lib/alertas/pendencias";
 import { ProximoReajuste } from "@/components/contratos/historico-contrato";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
@@ -71,9 +70,8 @@ describe("IN-03 e IN-04: o link da lista de OS abre o mesmo recorte do número",
     expect(fonte("components/clientes/visualizacao-rapida.tsx")).toContain("href={hrefOsDoCliente(r.id, { abertas: true })}");
   });
 
-  it("Painel: 'OS abertas' abre os status em aberto em 'todos'", () => {
-    const op = renderToStaticMarkup(BlocoOperacional({ d: { abertas: 5, agendadasHoje: 2, atrasadas: 0, concluidasMes: 1, emAndamento: 0 } }));
-    expect(op).toContain(`href="${HREF_OS_ABERTAS.replace(/&/g, "&amp;")}"`);
+  // 18/12: o painel (Visão geral) não tem mais "OS abertas"; o link segue valendo para quem o usa
+  it("'OS abertas' abre os status em aberto em 'todos'", () => {
     const q = sp(HREF_OS_ABERTAS);
     expect(whereOrdens("e1", q).status).toEqual({ in: [...OS_EM_ABERTO] });
     expect(periodoOrdens(q).gte ?? null).toBeNull();
@@ -81,9 +79,8 @@ describe("IN-03 e IN-04: o link da lista de OS abre o mesmo recorte do número",
 });
 
 describe("ES-05: 'Compras pendentes' do Painel abre só os pedidos em aberto", () => {
+  // 18/12: o bloco saiu do painel (Visão geral); o sino segue contando e abrindo a mesma lista
   it("o link leva ?abertos=1, que filtra os mesmos status que o número conta", () => {
-    const h = renderToStaticMarkup(BlocoPrazos({ d: { prazosVencidos: 0, etapasVencendoHoje: 0, pedidosPendentes: 3 } }));
-    expect(h).toContain('href="/compras/pedidos?abertos=1"');
     expect(wherePedidosCompra("e1", { abertos: "1" }).status).toEqual({ in: ["SOLICITADO", "COTANDO", "COMPRADO", "PARCIAL"] });
     expect(fonte("lib/prazo-server.ts")).toContain('status: { in: ["SOLICITADO", "COTANDO", "COMPRADO", "PARCIAL"] }');
   });

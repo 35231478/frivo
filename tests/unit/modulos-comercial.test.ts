@@ -27,12 +27,12 @@ describe("os pares de RBAC caem no módulo certo", () => {
   });
 });
 
-describe("painel: bloco Comercial", () => {
+// 18/12 (Visão geral): o bloco Comercial saiu do painel; os contratos que vencem entram em "Vence nos próximos dias"
+describe("painel: os contratos em Vence nos próximos dias", () => {
   const ids = (desligados: string[]) => blocosPermitidos(permissoesTotais(), "ADMIN", new Set(desligados)).map((b) => b.id);
-  it("some só quando Orçamentos E Contratos estão desligados", () => {
-    expect(ids([])).toContain("comercial");
-    expect(ids(["orcamentos"])).toContain("comercial");
-    expect(ids(["contratos"])).toContain("comercial");
+  it("sem Orçamentos e Contratos, a seção fica pelas outras fontes", () => {
+    expect(ids([])).toContain("vencimentos");
+    expect(ids(["orcamentos", "contratos"])).toContain("vencimentos");
     expect(ids(["orcamentos", "contratos"])).not.toContain("comercial");
   });
 });

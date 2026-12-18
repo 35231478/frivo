@@ -20,7 +20,7 @@ describe("vocabulário nas telas do Operacional", () => {
   });
   it("Agenda, não Calendário", () => {
     expect(ler("components/atividades/otimizador-rotas.tsx")).toContain("Reagendar é na Agenda ou na OS.");
-    expect(ler("components/dashboard/blocos.tsx")).toContain('href="/calendario" link="Agenda"');
+    expect(ler("components/dashboard/secoes.tsx")).toContain("na agenda</Link>");
   });
   it("Mapa: o botão dos filtros se chama Filtros, como na Linha do tempo e nas listas", () => {
     expect(ler("components/mapa/mapa-client.tsx")).not.toMatch(/\/>\s*Filtrar\{/);

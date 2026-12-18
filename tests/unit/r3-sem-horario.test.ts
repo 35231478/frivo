@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest";
 import { meioDiaBR, horaBR, chaveDiaBR } from "@/lib/fuso";
 import { agendaDaAbertura, execucaoSchema } from "@/lib/os/abertura";
 import { posicaoNoCalendario, textoDaHora } from "@/lib/calendario/grid";
-import { dataCurta } from "@/components/dashboard/blocos";
 import { msgOsNova } from "@/lib/push/tipos";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 describe("meioDiaBR", () => {
   it("o meio-dia de Brasília do dia (chave ou instante)", () => {
@@ -41,9 +42,10 @@ describe("as telas mostram 'sem horário' e não a hora gravada", () => {
     expect(posicaoNoCalendario(meio, true, true)).toEqual({ chave: "2026-12-05", hora: null });
     expect(textoDaHora(posicaoNoCalendario(meio, true, true).hora)).toBe("sem horário");
   });
-  it("início: próximas atividades dizem 'sem horário' (e a hora quando há)", () => {
-    expect(dataCurta(meio.toISOString(), true)).toMatch(/, sem horário$/);
-    expect(dataCurta(meio.toISOString(), false)).toMatch(/, 12:00$/);
+  it("início (Equipe hoje, 18/12): a visita sem horário fica sem hora, e a tabela diz 'sem horário'", () => {
+    const fonte = (f: string) => readFileSync(path.resolve(__dirname, "../..", f), "utf8");
+    expect(fonte("lib/dashboard/visao-geral-server.ts")).toContain("a.semHorario || !a.dataAgendada ? null : horaBR(a.dataAgendada)");
+    expect(fonte("components/dashboard/secoes.tsx")).toContain('l.atual.hora ?? "sem horário"');
   });
   it("o aviso da OS nova ao técnico leva só o dia", () => {
     const m = msgOsNova({ atividadeId: "a1", osId: "o1", osNumero: "OS-1", cliente: "Cliente", titulo: "Preventiva", quando: meio, soDia: true });

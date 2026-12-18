@@ -28,8 +28,8 @@ describe("o que o Financeiro reivindica", () => {
     expect(moduloDaRotaModular("/financeiro/fornecedores-x")).toBe("financeiro");
   });
 
-  it("o bloco Financeiro do Painel é do módulo", () => {
-    expect(BLOCOS.find((b) => b.id === "financeiro")!.modulo).toBe("financeiro");
+  it("as seções de R$ do Painel são do módulo", () => {
+    for (const id of ["receber-pagar", "saldo", "fluxo", "faturamento"]) expect(BLOCOS.find((b) => b.id === id)!.modulo, id).toBe("financeiro");
   });
 });
 
