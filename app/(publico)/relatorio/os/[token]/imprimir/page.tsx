@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { relatorioPorToken } from "@/lib/relatorio-os/dados";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { osCancelada } from "@/lib/publico/cancelado";
 import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDoToken } from "@/lib/relatorio-os/executado-por-server";
@@ -21,6 +23,7 @@ export default async function ImprimirRelatorioOsPage({ params, searchParams }: 
   // As fotos vêm pela rota de foto do link, já no tamanho de impressão (não dentro do HTML)
   const r = await relatorioPorToken(token, { fotos: "referencia" });
   if (!r) notFound();
+  if (osCancelada(r.dados.status)) return <DocumentoCancelado />; // SEG-12
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` }, true);
   const [config, executadoPor] = await Promise.all([getConfigRelatorio(r.empresaId), executadoPorDoToken(token)]);
 
