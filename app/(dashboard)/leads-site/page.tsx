@@ -13,6 +13,7 @@ import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { ContadorLeadsNovos, TopoListaLeads } from "@/components/orcamento/topo-lista-leads";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { PLANILHA } from "@/lib/planilha";
+import { conversaoDoFiltroLead, statusDoLead } from "@/lib/leads/situacao-lead";
 import {
   cn,
   formatarData,
@@ -38,9 +39,10 @@ const FILTROS: { key: string; label: string; status: string[] | null }[] = [
   { key: "todos", label: "Todos", status: ["RASCUNHO", "ENVIADO", "APROVADO", "REPROVADO", "CONVERTIDA"] },
   // Os das últimas 24h, em qualquer situação: o mesmo que o sino conta ("Novos leads do site")
   { key: "novos", label: "Novos em 24h", status: null },
+  // CO-02: Rascunho, Em andamento e Convertido também olham se o lead gerou contrato ou OS (lib/leads/situacao-lead)
   { key: "aguardando", label: "Rascunho", status: ["RASCUNHO"] },
   { key: "andamento", label: "Em andamento", status: ["ENVIADO", "APROVADO"] },
-  { key: "convertido", label: "Convertido", status: ["CONVERTIDA"] },
+  { key: "convertido", label: "Convertido", status: null },
   { key: "descartados", label: "Descartados", status: ["CANCELADO"] },
 ];
 
@@ -60,12 +62,13 @@ export default async function LeadsSitePage({
   const filtro = FILTROS.find((f) => f.key === status) ?? FILTROS[0];
 
   const desde = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const where: { empresaId: string; nome: { startsWith: string }; status?: { in: string[] }; criadoEm?: { gte: Date } } = {
+  const where = {
     empresaId,
     nome: { startsWith: NOME_PREFIXO },
+    ...(filtro.status ? { status: { in: filtro.status } } : {}),
+    ...(filtro.key === "novos" ? { criadoEm: { gte: desde } } : {}),
+    ...conversaoDoFiltroLead(filtro.key),
   };
-  if (filtro.status) where.status = { in: filtro.status };
-  if (filtro.key === "novos") where.criadoEm = { gte: desde };
   // COM-1: "Ver só os próprios" — só os leads (orçamentos) em que a pessoa é o vendedor
   const escopo = filtroOrcamentos(session!.user);
 
@@ -81,7 +84,10 @@ export default async function LeadsSitePage({
   const orcamentos = total
     ? await prisma.orcamento.findMany({
         where: comEscopo(where as object, escopo),
-        include: { cliente: { select: { id: true, nome: true, celular: true, cidade: true } } },
+        include: {
+          cliente: { select: { id: true, nome: true, celular: true, cidade: true } },
+          contratoGerado: { select: { id: true } }, osGerada: { select: { id: true } }, _count: { select: { ordensServico: true } },
+        },
         orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
         ...janela(pagina, porPagina),
       })
@@ -117,7 +123,7 @@ export default async function LeadsSitePage({
       whatsapp: o.cliente.celular ?? "—",
       recomendacao: o.descricao ?? "—",
       valor: valor > 0 ? formatarMoeda(valor) : "Sob consulta",
-      status: o.status as string,
+      status: statusDoLead(o),
       ativo: o.status !== "CANCELADO",
       descarte: d ? `Descartado por ${d.quem} em ${formatarData(d.quando)}` : null,
     };

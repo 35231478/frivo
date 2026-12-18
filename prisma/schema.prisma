@@ -2523,6 +2523,11 @@ model ReajusteContrato {
   /// Quem aplicou/dispensou
   usuarioId     String?          @map("usuario_id")
   motivo        String?
+  /// CO-06 (varredura 16/12): o reajuste aplicado foi desfeito (o valor do contrato voltou ao anterior). O aniversário
+  /// sai de `anoReferencia` (volta a ficar em aberto em "Reajustes a aplicar") e fica guardado aqui.
+  desfeitoEm      DateTime?      @map("desfeito_em")
+  desfeitoPorNome String?        @map("desfeito_por_nome")
+  anoDesfeito     Int?           @map("ano_desfeito")
 
   contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
   usuario  Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)

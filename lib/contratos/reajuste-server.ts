@@ -8,6 +8,10 @@
  *  - muda o valor do contrato.
  * Depois, a sincronização do PR1 leva o valor novo às previsões que ainda são só previsão, da competência
  * corrente em diante. Não é retroativo e não mexe no que já virou cobrança (medição, boleto, recebimento).
+ *
+ * Desfazer (CO-06, decisão do Edione): o reajuste aplicado volta atrás enquanto nenhuma cobrança saiu com o valor
+ * reajustado. O valor (e os itens) do contrato voltam ao anterior, as previsões acompanham, o histórico guarda quem
+ * desfez e quando, e o aniversário volta a ficar em aberto em "Reajustes a aplicar".
  */
 import { itensDaCobranca, reajustarItens } from "@/lib/contratos/itens";
 import { gravarItensDoContrato, itensDoContrato } from "@/lib/contratos/itens-server";
@@ -162,4 +166,100 @@ export async function decidirReajuste(empresaId: string, contratoId: string, a: 
 function duplicado(e: unknown): never {
   if ((e as { code?: string })?.code === "P2002") throw new ErroReajuste("Este reajuste já foi decidido por outra pessoa. Atualize a tela.");
   throw e;
+}
+
+// ───────────────────────── Desfazer (CO-06) ─────────────────────────
+
+/** A competência (ano, mês 1-12) em que o reajuste foi aplicado: dali em diante as cobranças levaram o valor novo */
+function competenciaDoReajuste(data: Date) {
+  const p = partesBR(data);
+  return { ano: p.ano, mes: p.mes + 1 };
+}
+
+/**
+ * Saiu cobrança com o valor reajustado? Uma conta a receber do contrato, da competência do reajuste em diante, que
+ * deixou de ser só previsão (medição, parcelamento, boleto emitido, a receber, recebida...), ou uma medição do
+ * contrato nessas competências que passou do rascunho. Canceladas e excluídas não contam.
+ */
+export async function saiuCobrancaComValorNovo(db: Prisma.TransactionClient | typeof prisma, contratoId: string, aplicadoEm: Date) {
+  const desde = competenciaDoReajuste(aplicadoEm);
+  // Da competência do reajuste em diante; a conta sem competência conta se nasceu depois do reajuste
+  const daCompetencia = { OR: [{ refAno: { gt: desde.ano } }, { refAno: desde.ano, refMes: { gte: desde.mes } }, { refAno: null, criadoEm: { gte: aplicadoEm } }] };
+  const conta = await db.contaReceber.findFirst({
+    where: {
+      contratoId, excluidaEm: null, status: { not: "CANCELADO" }, AND: [daCompetencia, {
+        OR: [{ status: { not: "PREVISTO" } }, { medicaoId: { not: null } }, { lancamentoId: { not: null } }, { boletoStatus: "EMITIDO" }],
+      }],
+    },
+    select: { id: true },
+  });
+  if (conta) return true;
+  const medicao = await db.medicao.findFirst({
+    where: {
+      contratoId, status: { notIn: ["RASCUNHO", "CANCELADA"] },
+      OR: [{ ano: { gt: desde.ano } }, { ano: desde.ano, mes: { gte: desde.mes } }],
+    },
+    select: { id: true },
+  });
+  return !!medicao;
+}
+
+/**
+ * O reajuste do contrato que ainda se desfaz: o último aplicado (e não desfeito), com o contrato ainda no valor que
+ * ele deu e nenhuma cobrança com o valor novo. Devolve o aniversário (o `ano` que o POST manda) ou null.
+ */
+export async function reajusteDesfazivel(empresaId: string, contratoId: string): Promise<{ id: string; ano: number } | null> {
+  const contrato = await prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { valorMensal: true } });
+  if (!contrato) return null;
+  const r = await ultimoAplicado(prisma, contratoId);
+  if (!r || r.anoReferencia == null) return null;
+  if (Math.round(Number(contrato.valorMensal ?? 0) * 100) !== Math.round(Number(r.valorNovo) * 100)) return null;
+  if (await saiuCobrancaComValorNovo(prisma, contratoId, r.data)) return null;
+  return { id: r.id, ano: r.anoReferencia };
+}
+
+const ultimoAplicado = (db: Prisma.TransactionClient | typeof prisma, contratoId: string) => db.reajusteContrato.findFirst({
+  where: { contratoId, situacao: "APLICADO", desfeitoEm: null, anoReferencia: { not: null } },
+  orderBy: [{ data: "desc" }, { criadoEm: "desc" }],
+});
+
+export const MSG_REAJUSTE_COM_COBRANCA = "Já saiu cobrança com o valor reajustado: o reajuste não se desfaz mais.";
+
+/** Desfazer o reajuste aplicado do aniversário `ano` (Contratos › Editar, a mesma permissão de aplicar) */
+export async function desfazerReajuste(empresaId: string, contratoId: string, ano: number, usuario: { id: string; nome: string | null }, agora = new Date()) {
+  const feito = await prisma.$transaction(async (tx) => {
+    const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contratos WHERE id = ${contratoId} AND empresa_id = ${empresaId} FOR UPDATE`;
+    if (!trava) throw new ErroReajuste("Contrato não encontrado.", 404);
+    const r = await ultimoAplicado(tx, contratoId);
+    if (!r || r.anoReferencia !== ano) throw new ErroReajuste(`Não há reajuste aplicado de ${ano} para desfazer (só o último aplicado se desfaz). Atualize a tela.`);
+    const antes = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId } });
+    const valorAnterior = Number(r.valorAnterior);
+    if (Math.round(Number(antes.valorMensal ?? 0) * 100) !== Math.round(Number(r.valorNovo) * 100)) {
+      throw new ErroReajuste(`O valor do contrato mudou depois do reajuste (agora ${formatarMoeda(Number(antes.valorMensal ?? 0))}): o reajuste não se desfaz.`);
+    }
+    if (await saiuCobrancaComValorNovo(tx, contratoId, r.data)) throw new ErroReajuste(MSG_REAJUSTE_COM_COBRANCA);
+    // Os itens (e o desconto em R$) voltam na mesma proporção, até a soma bater com o valor anterior
+    const v = reajustarItens(
+      itensDaCobranca({ ...antes, itens: await itensDoContrato(tx, contratoId) }),
+      { tipo: antes.descontoTipo, valor: antes.desconto != null ? Number(antes.desconto) : null }, valorAnterior,
+    );
+    await gravarItensDoContrato(tx, contratoId, v.itens);
+    await tx.contrato.update({
+      where: { id: contratoId },
+      data: { valorMensal: v.liquido, ...(v.desconto.tipo === "VALOR" ? { desconto: v.desconto.valor } : {}) },
+    });
+    await tx.reajusteContrato.update({
+      where: { id: r.id },
+      data: { anoReferencia: null, anoDesfeito: ano, desfeitoEm: agora, desfeitoPorNome: usuario.nome?.trim() || null },
+    });
+    return { antes, valorNovo: Number(r.valorNovo), valorAnterior: v.liquido };
+  });
+  const sinc = await sincronizarPrevisoesDoContrato(contratoId, feito.antes, usuario.id).catch((e) => {
+    console.error("[reajuste] previsões não sincronizadas ao desfazer", contratoId, e);
+    return { atualizadas: 0, canceladas: 0 };
+  });
+  return {
+    situacao: "DESFEITO" as const, valorAnterior: feito.valorAnterior, previsoesAtualizadas: sinc.atualizadas,
+    texto: `Reajuste de ${ano} desfeito: o contrato volta a ${formatarMoeda(feito.valorAnterior)}.`,
+  };
 }
