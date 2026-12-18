@@ -119,10 +119,10 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
   }
 
   const icone = "p-1.5 rounded text-ink-muted transition-colors";
-  /** As ações com nome, no ⋮ da linha: ver o extrato, importar, tornar padrão e inativar */
+  /** As ações com nome, no ⋮ da linha: ver o extrato, importar, tornar padrão, inativar e (na inativa) excluir */
   const MaisAcoes = ({ c }: { c: ContaDaLista }) => {
     const podePadrao = podeEditar && c.ativo && !c.padrao && (c.tipo === "CORRENTE" || !c.tipo);
-    const temAlgo = podeVerDetalhe || podePadrao || (podeEditar && c.ativo);
+    const temAlgo = podeVerDetalhe || podePadrao || podeEditar;
     if (!temAlgo) return null;
     return (
       <MenuAcoes rotulo={`Mais ações de ${c.nome}`} dadosGatilho={{ "data-mais-acoes-conta": c.id }}>
@@ -139,6 +139,10 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
             )}
             {podeEditar && c.ativo && (
               <ItemMenu id={`inativar-${c.id}`} icone={Archive} onClick={() => { fechar(); void mudarAtivo(c, false); }} dados={{ "data-inativar-conta": c.id }}>Inativar</ItemMenu>
+            )}
+            {/* A inativa sem uso também se exclui sem reativar antes (a com lançamentos segue barrada no servidor) */}
+            {podeEditar && !c.ativo && (
+              <ItemMenu id={`excluir-${c.id}`} icone={Trash2} perigo onClick={() => { fechar(); void excluir(c); }} dados={{ "data-excluir-conta": c.id }}>Excluir</ItemMenu>
             )}
           </>
         )}
