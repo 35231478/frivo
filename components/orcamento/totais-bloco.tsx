@@ -17,9 +17,11 @@ interface TotaisBlocoProps {
   descontoProdutos: DescontoGrupoState;
   onDescontoServicos: (d: DescontoGrupoState) => void;
   onDescontoProdutos: (d: DescontoGrupoState) => void;
-  /** Alíquota da empresa hoje, quando difere da congelada neste orçamento (edição): oferece atualizar */
+  /** Alíquota de hoje pela regra da cidade (edição): quando difere da congelada neste orçamento, oferece atualizar */
   issAliquotaEmpresa?: number;
   onUsarIssEmpresa?: () => void;
+  /** Onde o ISS é devido: "ISS devido em Senador Canedo/GO (município do prestador)" */
+  issFrase?: string | null;
   /** Custo e margem (só para quem tem "Orçamentos › Ver custo e margem") */
   margem?: React.ReactNode;
 }
@@ -32,7 +34,7 @@ const pct = (v: number) => `${String(v).replace(".", ",")}%`;
  * TOTAL GERAL. O ISS aparece aqui (tela interna); no documento do cliente vem embutido nos preços.
  */
 export function TotaisBloco({
-  totais: t, descontoServicos, descontoProdutos, onDescontoServicos, onDescontoProdutos, issAliquotaEmpresa, onUsarIssEmpresa, margem,
+  totais: t, descontoServicos, descontoProdutos, onDescontoServicos, onDescontoProdutos, issAliquotaEmpresa, onUsarIssEmpresa, issFrase, margem,
 }: TotaisBlocoProps) {
   const issDiferente = issAliquotaEmpresa != null && issAliquotaEmpresa !== t.issAliquota;
   return (
@@ -42,13 +44,16 @@ export function TotaisBloco({
         <Linha label="Subtotal serviços" valor={t.subtotalServicos} dado="subtotal-servicos" />
         <DescontoGrupo rotulo="Desconto serviços" estado={descontoServicos} onChange={onDescontoServicos} aplicado={t.descontoServicos} dado="desconto-servicos" />
         {t.issAliquota > 0 ? (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2" data-linha-iss>
-            <span className="flex items-center gap-1.5 text-sm font-semibold text-primary-700">
-              <Landmark className="w-4 h-4" aria-hidden /> ISS ({pct(t.issAliquota)})
-              <Dica rotulo="ISS" lado="direita" texto="No documento do cliente, o ISS vem embutido nos preços dos serviços, sem linha própria." />
-            </span>
-            <span className="font-mono font-bold text-primary-700 tabular-nums" data-valor="iss">+ {formatarMoeda(t.valorIss)}</span>
-          </div>
+          <>
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2" data-linha-iss>
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-primary-700">
+                <Landmark className="w-4 h-4" aria-hidden /> ISS ({pct(t.issAliquota)})
+                <Dica rotulo="ISS" lado="direita" texto="No documento do cliente, o ISS vem embutido nos preços dos serviços, sem linha própria." />
+              </span>
+              <span className="font-mono font-bold text-primary-700 tabular-nums" data-valor="iss">+ {formatarMoeda(t.valorIss)}</span>
+            </div>
+            {issFrase && <p className="text-xs text-ink-subtle" data-iss-incidencia>{issFrase}</p>}
+          </>
         ) : (
           <p className="flex items-center gap-1 text-xs text-ink-subtle" data-sem-iss>
             Sem ISS <Dica rotulo="ISS" lado="direita" texto="A alíquota de ISS da empresa está em 0% (Configurações › Orçamentos). Com alíquota, o ISS entra aqui e vem embutido nos preços dos serviços no documento do cliente." />
@@ -56,7 +61,7 @@ export function TotaisBloco({
         )}
         {issDiferente && onUsarIssEmpresa && (
           <p className="text-xs text-atencao-texto" data-iss-diferente>
-            Este orçamento usa ISS de {pct(t.issAliquota)}; a empresa hoje usa {pct(issAliquotaEmpresa!)}.{" "}
+            Este orçamento usa ISS de {pct(t.issAliquota)}; pela regra de hoje, {pct(issAliquotaEmpresa!)}.{" "}
             <button type="button" onClick={onUsarIssEmpresa} className="font-semibold underline underline-offset-2 hover:text-ink">Usar {pct(issAliquotaEmpresa!)}</button>
           </p>
         )}

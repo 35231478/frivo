@@ -14,7 +14,7 @@ import { ACAO_COMPARTILHADA, linkDaOs, mensagemLinkDaOs, type CanalCompartilhar,
 export const TEMPLATE_LINK_OS = "OS_LINK";
 
 const SELECT_OS = {
-  id: true, numero: true, chamadoNumero: true, clienteId: true,
+  id: true, numero: true, chamadoNumero: true, clienteId: true, unidadeId: true,
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
   contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true } },
   empresa: { select: { nome: true, nomeFantasia: true } },

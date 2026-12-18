@@ -229,7 +229,7 @@ export const ITENS_CONFIGURACOES: (ItemConfig & { aba: SecaoConfigId })[] = [
 
 /**
  * As telas que têm cartão em Configurações mas abrem a própria página (o menu lateral acende Configurações nelas).
- * /perfis-acesso é a página inteira dos Perfis de acesso, que também abrem na gaveta (cartão "perfis").
+ * /perfis-acesso é o endereço antigo dos Perfis de acesso: leva à gaveta (cartão "perfis", EQ-06).
  */
 export const ROTAS_PAGINA_CONFIG: string[] = [
   ...SECOES_CONFIGURACOES.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.filter((i) => i.pagina).map((i) => i.href))),

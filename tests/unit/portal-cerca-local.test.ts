@@ -20,7 +20,7 @@ const ler = (rel: string) => readFileSync(join(RAIZ, rel), "utf8");
 const CERCA: Record<string, { usa: string[]; por: string }> = {
   // ── Telas ──
   "app/(portal)/portal/(protegido)/dashboard/page.tsx": {
-    usa: ["locaisDoPortal(user", "escopoDasOs({ ...user", "...escopoDoContrato(user)", "...escopoDoLocal(user)", "locais: locaisDoContato(user)", "equipamentosDoPortal(user)", "equipamentosQuePrecisamDeAtencao({ ...user"],
+    usa: ["locaisDoPortal(user", "escopoDasOs({ ...user", "...escopoDoContrato(user)", "orcamentosQueOContatoAprova(user", "locais: locaisDoContato(user)", "equipamentosDoPortal(user)", "equipamentosQuePrecisamDeAtencao({ ...user"],
     por: "OS, confirmações, orçamentos, contratos, PMOC, equipamentos e o filtro de local; fatura e boleto pelas permissões (só Administrador)",
   },
   "app/(portal)/portal/(protegido)/chamados/page.tsx": { usa: ["...escopoDasOs(user)", "locaisDoPortal(user)"], por: "a lista e o filtro de local" },
@@ -79,6 +79,7 @@ const LEITORES: Record<string, string[]> = {
   "lib/os/aceite-server.ts": ['status: "CONCLUIDA", ...escopo'],
   "lib/pedido-cliente/portal-server.ts": ['if (user.papel === "LOCAL")'],
   "lib/pedido-cliente/lembretes.ts": ['if (contato.papel === "LOCAL") return false;'],
+  "lib/portal/orcamento-local-server.ts": ["if (!(await localAprovaOrcamento(u.empresaId, u.clienteId))) return null;", "...escopoDoLocal(u)"],
   "lib/sessao-portal.ts": ["permissoesDoPapel(escopo.papel", "locais: escopo.locais"],
   "lib/auth-portal.ts": ["permissoesDoPapel(escopo.papel", "locais: escopo.locais"],
 };

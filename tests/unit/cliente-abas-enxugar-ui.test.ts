@@ -55,7 +55,8 @@ const CLIENTE: any = {
 // Leva H (mudança intencional): "Dados gerais" virou "Dados"; os locais ganharam a aba própria (Locais, pelo
 // vocabulário de 07/12); "Relacionamento" (interações manuais + satisfação) virou o Histórico automático.
 // Anotação do Edione (varredura operacional): Histórico e Comunicação entre as últimas.
-const LABELS_ABAS = ["Dados", "Locais", "Atendimento", "Portal", "Anexos", "Histórico", "Comunicação"];
+// IN-20 (decisão do Edione, 17/12): a aba "Atendimento" entrou no Histórico (não se confunde mais com a tela Atendimento).
+const LABELS_ABAS = ["Dados", "Locais", "Portal", "Anexos", "Histórico", "Comunicação"];
 
 describe("Abas do cliente", () => {
   it("as abas são exatamente as previstas, com Histórico e Comunicação por último", async () => {
@@ -65,7 +66,7 @@ describe("Abas do cliente", () => {
     expect(botoes).toEqual(LABELS_ABAS);
     expect(botoes.slice(-2)).toEqual(["Histórico", "Comunicação"]);
     // as abas removidas não existem mais como aba
-    for (const removida of ["Faturamento", "Contratos", "Relacionamento"]) {
+    for (const removida of ["Faturamento", "Contratos", "Relacionamento", "Atendimento"]) {
       expect(botoes.some((b) => b === removida)).toBe(false);
     }
     // "Anexos e mídia" virou só "Anexos"

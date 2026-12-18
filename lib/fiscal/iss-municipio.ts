@@ -4,6 +4,12 @@
  * retenções do faturamento usam a regra da cidade do LOCAL DE PRESTAÇÃO; sem a cidade na tabela, vale o cadastro do
  * serviço — o padrão, como sempre foi. Um jeito só: toda tela/rotina passa por `servicoNoMunicipio`.
  *
+ * 17/12, item 2 (correção do Edione): o ISS é devido no MUNICÍPIO DO PRESTADOR (regra geral da LC 116, art. 3º, que vale
+ * para manutenção e instalação de climatização). Exceção, quando a lei do serviço exige: a cidade marcada "ISS devido no
+ * local" na tabela, ou o serviço marcado no cadastro — aí o ISS é devido no local da prestação. A regra de ISS que vale
+ * (alíquota e ISS retido) é a da cidade de INCIDÊNCIA; o local da prestação vai na nota só como informação.
+ * Antes (até 17/12) a regra usada era sempre a da cidade do local, o que dava o ISS da cidade do cliente.
+ *
  * O que a regra da cidade troca no serviço (quando existe):
  *  - alíquota de ISS: a da cidade; vazia = a do serviço (e, sem ela, a da empresa, como já era);
  *  - ISS retido e "reter" IR/PIS/COFINS/CSLL/INSS: os da cidade (a regra da cidade é completa);
@@ -34,6 +40,8 @@ export interface RegraIssMunicipio extends Record<CampoFederalMunicipio, boolean
   codigoIbge?: string | null;
   aliquotaISS: number | null;
   issRetido: boolean;
+  /** Exceção da LC 116, art. 3º: o ISS é devido nesta cidade quando ela é o local da prestação */
+  issDevidoNoLocal?: boolean;
   observacao?: string | null;
 }
 
@@ -71,6 +79,8 @@ export function localUnico(locais: readonly Endereco[]): Endereco {
 /** O que o serviço diz sobre ISS e retenções (o formato do cadastro e dos selects) */
 export interface FiscalDoServico {
   aliquotaISS?: unknown; issRetido?: boolean | null;
+  /** Exceção da LC 116, art. 3º marcada no serviço: ISS devido no local da prestação */
+  issDevidoNoLocal?: boolean | null;
   retIr?: boolean | null; retPis?: boolean | null; retCofins?: boolean | null; retCsll?: boolean | null; retInss?: boolean | null;
 }
 
@@ -91,15 +101,77 @@ export function servicoNoMunicipio<T extends FiscalDoServico>(servico: T, regra:
   };
 }
 
+/** Os municípios de uma linha cobrada: o local da prestação, o do prestador e a regra de cada um (null = sem regra) */
+export interface MunicipiosDaLinha {
+  local: LocalPrestacao | null;
+  prestador: (LocalPrestacao & { codigoIbge?: string | null }) | null;
+  regraLocal: RegraIssMunicipio | null;
+  regraPrestador: RegraIssMunicipio | null;
+  /** Código IBGE do local (da lista nacional), para a nota quando o ISS é devido lá */
+  codigoIbgeLocal?: string | null;
+}
+export const SEM_MUNICIPIOS: MunicipiosDaLinha = { local: null, prestador: null, regraLocal: null, regraPrestador: null };
+
+export interface Incidencia {
+  /** PRESTADOR = regra geral (LC 116, art. 3º); LOCAL = exceção marcada na cidade ou no serviço */
+  tipo: "PRESTADOR" | "LOCAL";
+  cidade: string;
+  uf: string;
+  chave: string;
+  codigoIbge: string | null;
+  /** Por que é no local: "servico" (marcado no cadastro) ou "cidade" (marcada na tabela) */
+  motivo?: "servico" | "cidade";
+}
+
+/**
+ * Onde o ISS é devido: no município do prestador, a menos que o serviço ou a cidade do local estejam marcados como
+ * exceção ("ISS devido no local"). Sem o município do prestador (Dados fiscais/empresa sem cidade) não há como dizer:
+ * null, e vale o cadastro do serviço.
+ */
+export function incidenciaDoIss(servico: Pick<FiscalDoServico, "issDevidoNoLocal">, m: MunicipiosDaLinha): Incidencia | null {
+  const { local, prestador } = m;
+  const motivo = servico.issDevidoNoLocal ? "servico" as const : m.regraLocal?.issDevidoNoLocal ? "cidade" as const : null;
+  if (local && motivo && local.chave !== prestador?.chave) {
+    return { tipo: "LOCAL", cidade: local.cidade, uf: local.uf, chave: local.chave, codigoIbge: m.regraLocal?.codigoIbge || m.codigoIbgeLocal || null, motivo };
+  }
+  if (!prestador) return null;
+  return { tipo: "PRESTADOR", cidade: prestador.cidade, uf: prestador.uf, chave: prestador.chave, codigoIbge: prestador.codigoIbge || m.regraPrestador?.codigoIbge || null };
+}
+
+/**
+ * O serviço como vale nesta linha: o ISS (alíquota e retido) pela regra do município de INCIDÊNCIA; as retenções
+ * federais pela regra da cidade do local (como antes: são federais e não dependem de onde o ISS é devido). Sem regra,
+ * o próprio serviço. `incidencia` e `localPrestacao` vão para a nota.
+ */
+export function servicoNaIncidencia<T extends FiscalDoServico>(servico: T, m: MunicipiosDaLinha): T & { municipioIss?: string; incidencia: Incidencia | null; localPrestacao: string | null } {
+  const incidencia = incidenciaDoIss(servico, m);
+  const regraIss = incidencia ? (incidencia.tipo === "LOCAL" ? m.regraLocal : m.regraPrestador) : null;
+  const federais = m.regraLocal ? Object.fromEntries(RETENCOES_FEDERAIS_MUNICIPIO.map((d) => [d.campo, !!m.regraLocal![d.campo]])) : {};
+  return {
+    ...servico,
+    ...(regraIss ? { aliquotaISS: regraIss.aliquotaISS ?? servico.aliquotaISS ?? null, issRetido: !!regraIss.issRetido, municipioIss: rotuloMunicipio(regraIss) } : {}),
+    ...federais,
+    incidencia,
+    localPrestacao: m.local ? rotuloMunicipio(m.local) : null,
+  };
+}
+
+/** "ISS devido em Senador Canedo/GO (município do prestador)" — a frase da tela */
+export function fraseIncidencia(i: Pick<Incidencia, "tipo" | "cidade" | "uf" | "motivo">): string {
+  const onde = `${i.cidade}/${i.uf}`;
+  if (i.tipo === "PRESTADOR") return `ISS devido em ${onde} (município do prestador)`;
+  return `ISS devido em ${onde} (local da prestação: exceção marcada ${i.motivo === "servico" ? "no serviço" : "na cidade"})`;
+}
+
 /** A regra do local (null = a cidade não está na tabela, ou o local é desconhecido) */
 export const regraDoLocal = (regras: ReadonlyMap<string, RegraIssMunicipio>, local: LocalPrestacao | null) =>
   (local ? regras.get(local.chave) ?? null : null);
 
 /** Banco (Decimal) → regra */
-export function regraDoBanco(r: { id: string; uf: string; cidade: string; codigoIbge: string | null; aliquotaISS: unknown; issRetido: boolean; observacao: string | null } & Record<CampoFederalMunicipio, boolean>): RegraIssMunicipio {
+export function regraDoBanco(r: { id: string; uf: string; cidade: string; codigoIbge: string | null; aliquotaISS: unknown; issRetido: boolean; issDevidoNoLocal?: boolean; observacao: string | null } & Record<CampoFederalMunicipio, boolean>): RegraIssMunicipio {
   return {
     id: r.id, uf: r.uf, cidade: r.cidade, codigoIbge: r.codigoIbge, observacao: r.observacao,
-    aliquotaISS: r.aliquotaISS != null ? Number(r.aliquotaISS) : null, issRetido: r.issRetido,
+    aliquotaISS: r.aliquotaISS != null ? Number(r.aliquotaISS) : null, issRetido: r.issRetido, issDevidoNoLocal: !!r.issDevidoNoLocal,
     retIr: r.retIr, retPis: r.retPis, retCofins: r.retCofins, retCsll: r.retCsll, retInss: r.retInss,
   };
 }
@@ -125,7 +197,8 @@ export function validarRegraIss(e: Record<string, unknown>): { ok: true; dados: 
     ok: true,
     dados: {
       cidade, uf, chave: chaveMunicipio(cidade, uf)!, codigoIbge: ibge || null, observacao,
-      aliquotaISS: aliquotaISS != null ? Math.round(aliquotaISS * 100) / 100 : null, issRetido: e.issRetido === true, ...federais,
+      aliquotaISS: aliquotaISS != null ? Math.round(aliquotaISS * 100) / 100 : null, issRetido: e.issRetido === true,
+      issDevidoNoLocal: e.issDevidoNoLocal === true, ...federais,
     },
   };
 }
@@ -134,5 +207,8 @@ export function validarRegraIss(e: Record<string, unknown>): { ok: true; dados: 
 export function resumoRegra(r: RegraIssMunicipio): string {
   const iss = r.aliquotaISS != null ? `ISS ${String(r.aliquotaISS).replace(".", ",")}%` : "ISS do serviço";
   const fed = RETENCOES_FEDERAIS_MUNICIPIO.filter((d) => r[d.campo]).map((d) => d.rotulo);
-  return [`${iss}${r.issRetido ? " retido" : ""}`, fed.length ? `retém ${fed.join(", ")}` : "sem retenção federal"].join(" · ");
+  return [
+    `${iss}${r.issRetido ? " retido" : ""}`, fed.length ? `retém ${fed.join(", ")}` : "sem retenção federal",
+    ...(r.issDevidoNoLocal ? ["ISS devido no local"] : []),
+  ].join(" · ");
 }

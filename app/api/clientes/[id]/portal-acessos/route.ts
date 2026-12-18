@@ -1,0 +1,48 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { pode } from "@/lib/permissoes";
+import { exigirModuloNaApi } from "@/lib/permissoes-server";
+import { prisma } from "@/lib/prisma";
+import { limiteDoCliente, locaisDoCliente } from "@/lib/portal/limite-acessos-server";
+
+type Params = { params: Promise<{ id: string }> };
+
+/**
+ * Acessos por local (#607, PR 3; PC2-16): a aba Portal da ficha do cliente. GET = o limite (o da ficha ou o padrão),
+ * quantos acessos estão em uso e os locais ativos do cliente. PATCH = trocar o limite (vazio volta ao padrão).
+ */
+export async function GET(_: NextRequest, { params }: Params) {
+  const session = await auth();
+  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!pode(session.user!.permissoes, "clientes", "visualizar", session.user!.role))
+    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  const { id } = await params;
+  const empresaId = session.user!.empresaId;
+  const [limite, locais] = await Promise.all([limiteDoCliente(empresaId, id), locaisDoCliente(empresaId, id)]);
+  if (!limite) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  return NextResponse.json({ ...limite, locais });
+}
+
+const limiteSchema = z.object({
+  limite: z.number({ invalid_type_error: "Informe um número." }).int("Informe um número inteiro.").min(1, "O limite é de pelo menos 1 acesso.").max(500, "O limite é de até 500 acessos.").nullable(),
+});
+
+export async function PATCH(req: NextRequest, { params }: Params) {
+  const session = await auth();
+  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!pode(session.user!.permissoes, "clientes", "editar", session.user!.role))
+    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  const { id } = await params;
+  const empresaId = session.user!.empresaId;
+  const semPortal = await exigirModuloNaApi(empresaId, "portal");
+  if (semPortal) return semPortal;
+
+  const parsed = limiteSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos", campo: "limite" }, { status: 400 });
+  // Por empresa: um id de cliente de outra empresa não muda nada (404)
+  const { count } = await prisma.cliente.updateMany({ where: { id, empresaId }, data: { portalLimiteAcessos: parsed.data.limite } });
+  if (!count) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  // Baixar o limite não tira o acesso de ninguém: só não entra ninguém novo até liberar vaga
+  return NextResponse.json(await limiteDoCliente(empresaId, id));
+}

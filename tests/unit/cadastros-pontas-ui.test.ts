@@ -96,17 +96,18 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
       expect($('button[title="Mudar status do cliente"]')).toBeNull();
       await clicar($('[data-inativar-registro="inativar"]'));
       const d = $('[role="dialog"]')!;
-      // Como no Field, o botão se chama Arquivar (o inativo de sempre: sai da lista e volta pelo filtro Arquivados)
-      expect(txt(d)).toContain("Arquivar cliente Mercado do Zé?");
-      expect(txt(d)).toContain("O cliente sai da lista e volta pelo filtro Arquivados. Nada é apagado: as OS, os contratos e o histórico continuam.");
+      // IN-20 (decisão do Edione, 17/12): o cliente se inativa, como os locais e os contatos (volta pelo filtro Inativos)
+      expect(txt(d)).toContain("Inativar cliente Mercado do Zé?");
+      expect(txt(d)).toContain("O cliente sai da lista e volta pelo filtro Inativos. Nada é apagado: as OS, os contratos e o histórico continuam.");
+      expect(txt(d)).not.toMatch(/rquiv/);
       expect(txt($("[data-avisos]"))).toContain("Tem 1 contrato ativo (CT-L4-001)");
       // o modal vai para o <body> (portal): dentro do cabeçalho com desfoque da ficha, ele ficava preso
       // ao cabeçalho e cortado pela barra do topo (visto no navegador real)
       expect(caixa.contains(d)).toBe(false);
       expect(d.parentElement).toBe(document.body);
-      await clicar(botao("Sim, arquivar"));
+      await clicar(botao("Sim, inativar"));
       expect(gravacoes()).toEqual([{ url: "/api/clientes/cl1", metodo: "DELETE", corpo: { motivo: "" } }]);
-      expect(await toasts()).toEqual([["Cliente arquivado.", "sucesso"]]);
+      expect(await toasts()).toEqual([["Cliente inativado.", "sucesso"]]);
       expect(status()).toBe("Inativo");
       expect(nav.refresh).toHaveBeenCalled();
       // e o mesmo botão agora reativa
@@ -124,8 +125,8 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
     await ficha(true, montarPermissoes({ clientes: ["visualizar", "editar"] }), { ...CLIENTE, ativo: false });
     expect(status()).toBe("Inativo");
     await clicar($('[data-inativar-registro="reativar"]'));
-    expect(txt($('[role="dialog"]'))).toContain("Desarquivar cliente Mercado do Zé?");
-    await clicar(botao("Desarquivar", $('[role="dialog"]')!));
+    expect(txt($('[role="dialog"]'))).toContain("Reativar cliente Mercado do Zé?");
+    await clicar(botao("Reativar", $('[role="dialog"]')!));
     expect(gravacoes()).toEqual([{ url: "/api/clientes/cl1", metodo: "PATCH", corpo: { ativo: true } }]);
     expect(status()).toBe("Ativo");
     await act(async () => root?.unmount()); caixa.remove();
@@ -138,7 +139,7 @@ describe("ficha do cliente: inativar e reativar pelo botão padrão", () => {
     respostas["DELETE /api/clientes/cl1"] = { status: 403, corpo: { erro: "Sem permissão" } };
     await ficha(true, permissoesTotais());
     await clicar($('[data-inativar-registro="inativar"]'));
-    await clicar(botao("Sim, arquivar"));
+    await clicar(botao("Sim, inativar"));
     expect(txt($('[role="dialog"]'))).toContain("Sem permissão");
     expect(status()).toBe("Ativo");
   });
@@ -202,18 +203,23 @@ describe("conta a pagar paga: sem Cancelar", () => {
 
 /* ───────── Colaborador ───────── */
 
-describe("colaborador: a opção Inativo do status", () => {
-  const opcoes = () => [...(document.querySelector('select[name="statusColaborador"]') as HTMLSelectElement).options].map((o) => o.textContent);
+describe("colaborador: o status não inativa (EQ-08: inativar é o botão do cabeçalho e o Demitir)", () => {
+  const select = () => document.querySelector('select[name="statusColaborador"]') as HTMLSelectElement | null;
+  const opcoes = () => [...select()!.options].map((o) => o.textContent);
   const COLAB: any = { id: "t1", nome: "Carlos Oliveira", cpf: "123", telefone: "1", ativo: true, statusColaborador: "ATIVO", competencias: [], documentos: [] };
-  it("quem pode inativar vê; quem só edita não vê; já inativo, a opção continua (o valor atual)", async () => {
+  it("ninguém vê Inativo no select, nem quem pode inativar; já inativo, a ficha mostra Inativo (só leitura)", async () => {
     const { ColaboradorForm } = await import("@/components/forms/colaborador-form");
     await montar(createElement(ColaboradorForm, { initialData: COLAB } as any), montarPermissoes({ equipes: ["visualizar", "editar", "gerenciar", "excluir"] }));
-    expect(opcoes()).toEqual(["Ativo", "Inativo", "Férias", "Afastado"]);
+    expect(opcoes()).toEqual(["Ativo", "Férias", "Afastado"]);
     await act(async () => root?.unmount()); caixa.remove();
     await montar(createElement(ColaboradorForm, { initialData: COLAB } as any), montarPermissoes({ equipes: ["visualizar", "editar", "gerenciar"] }));
     expect(opcoes()).toEqual(["Ativo", "Férias", "Afastado"]);
     await act(async () => root?.unmount()); caixa.remove();
-    await montar(createElement(ColaboradorForm, { initialData: { ...COLAB, ativo: false, statusColaborador: "INATIVO" } } as any), montarPermissoes({ equipes: ["visualizar", "editar", "gerenciar"] }));
-    expect(opcoes()).toEqual(["Ativo", "Inativo", "Férias", "Afastado"]);
+    for (const inativo of [{ ativo: false, statusColaborador: "INATIVO" }, { ativo: false, statusColaborador: "ATIVO" }]) {
+      await montar(createElement(ColaboradorForm, { initialData: { ...COLAB, ...inativo } } as any), montarPermissoes({ equipes: ["visualizar", "editar", "gerenciar", "excluir"] }));
+      expect(select()).toBeNull();
+      expect((document.querySelector("[data-status-inativo]") as HTMLInputElement).value).toBe("Inativo");
+      await act(async () => root?.unmount()); caixa.remove();
+    }
   });
 });

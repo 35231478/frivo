@@ -120,7 +120,7 @@ describe("Layout da seção fiscal", () => {
     const secao = document.querySelector("[data-secao-fiscal]")!;
     expect([...secao.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Classificação do serviço", "Tributação", "Retenções na fonte", "Discriminação"]);
     expect(rotulosEm(bloco("Classificação do serviço"))).toEqual(["Código do serviço (LC 116)", "Código municipal", "CNAE", "Usar o CNAE principal da empresa"]);
-    expect(rotulosEm(bloco("Tributação"))).toEqual(["Tributação do ISS", "Alíquota de ISS (%)"]);
+    expect(rotulosEm(bloco("Tributação"))).toEqual(["Tributação do ISS", "Alíquota de ISS (%)", "ISS devido no local da prestação"]);
     // Retenções: ISS retido + "Reter" federal com a alíquota ao lado (Simples Nacional: desmarcados)
     expect(rotulosEm(bloco("Retenções na fonte"))).toEqual(["ISS retido pelo tomador", "Reter IR", "Reter PIS", "Reter COFINS", "Reter CSLL", "Reter INSS"]);
     expect([...bloco("Retenções na fonte").querySelectorAll("[data-aliquota]")].map((i) => i.getAttribute("aria-label")))
@@ -458,7 +458,7 @@ describe("ISS por município: legenda e atalho na seção fiscal", () => {
   it("com o Fiscal: a legenda à vista no bloco Tributação e o atalho para Dados fiscais já na seção (em outra aba)", async () => {
     await abrir(GESTOR_FISCAL);
     expect(bloco("Tributação").contains(legenda())).toBe(true);
-    expect(texto(legenda()!.querySelector("span"))).toBe("Alíquota e ISS retido: a cidade cadastrada em ISS por município prevalece.");
+    expect(texto(legenda()!.querySelector("span"))).toBe("Alíquota e ISS retido: prevalece a cidade onde o ISS é devido, se estiver em ISS por município.");
     expect(texto(atalho())).toBe("ISS por município");
     expect(atalho()!.getAttribute("href")).toBe("/configuracoes?aba=comercial&secao=dados-fiscais#iss-municipios");
     // em outra aba: o serviço aberto (e o que já foi digitado) não se perde
@@ -468,7 +468,25 @@ describe("ISS por município: legenda e atalho na seção fiscal", () => {
 
   it("sem o Fiscal: a legenda fica, o atalho não aparece (Dados fiscais pedem Financeiro › Fiscal)", async () => {
     await abrir(GESTOR);
-    expect(texto(legenda())).toBe("Alíquota e ISS retido: a cidade cadastrada em ISS por município prevalece.");
+    expect(texto(legenda())).toBe("Alíquota e ISS retido: prevalece a cidade onde o ISS é devido, se estiver em ISS por município.");
     expect(atalho()).toBeNull();
+  });
+});
+
+describe("ISS devido no local da prestação (17/12, item 2)", () => {
+  it("desmarcado por padrão; marcar vai no salvar; travado sem o Fiscal", async () => {
+    await abrir(GESTOR_FISCAL);
+    const caixa = () => document.querySelector<HTMLInputElement>('[data-campo="issDevidoNoLocal"] input')!;
+    expect(caixa().checked).toBe(false);
+    expect(caixa().disabled).toBe(false);
+    await clicar(caixa());
+    expect(caixa().checked).toBe(true);
+    await salvar();
+    expect(enviados).toEqual([{ metodo: "PATCH", corpo: { issDevidoNoLocal: "true" } }]);
+  });
+
+  it("sem o Fiscal: a caixa fica travada", async () => {
+    await abrir(GESTOR);
+    expect(document.querySelector<HTMLInputElement>('[data-campo="issDevidoNoLocal"] input')!.disabled).toBe(true);
   });
 });

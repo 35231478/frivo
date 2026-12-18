@@ -70,11 +70,11 @@ describe("D19 — equipes só na gaveta de Colaboradores", () => {
       expect(fonte(f), f).not.toMatch(/(href=\{?|href: |push\(|replace\()["'`]\/equipes["'`?]/);
     }
     expect(fonte("components/layout/sidebar.tsx")).not.toMatch(/href: "\/equipes",/);
-    // A volta das fichas sem origem (`?de=`, #413) é a gaveta
-    for (const f of ["app/(dashboard)/equipes/[id]/editar/page.tsx", "app/(dashboard)/equipes/novo/page.tsx"]) {
-      expect(fonte(f), f).toContain('rotaInternaSegura((await searchParams)?.de) ?? "/colaboradores?equipes=1"');
-      expect(fonte(f), f).toContain("backHref={voltar}");
-    }
+    // A volta da ficha sem origem (`?de=`, #413) é a gaveta; "Nova equipe" é só no montador (EQ-07): /equipes/novo leva à gaveta
+    const f = "app/(dashboard)/equipes/[id]/editar/page.tsx";
+    expect(fonte(f), f).toContain('rotaInternaSegura((await searchParams)?.de) ?? "/colaboradores?equipes=1"');
+    expect(fonte(f), f).toContain("backHref={voltar}");
+    expect(fonte("app/(dashboard)/equipes/novo/page.tsx")).toContain('redirect("/colaboradores?equipes=1")');
   });
 });
 

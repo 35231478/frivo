@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
 import { vincularOrcamentoCriado } from "@/lib/whatsapp/os-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { artDoCliente, ErroArt } from "@/lib/arts/art-server";
@@ -121,12 +122,18 @@ export async function POST(req: NextRequest) {
   const osDoContexto = data.ordensServicoIds.length || !data.osOrigemId ? data.ordensServicoIds : [data.osOrigemId];
 
   const tokenPublico = crypto.randomUUID();
-  // ISS: a alíquota da empresa HOJE fica congelada no orçamento
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } });
   // Campo que não veio = padrão de Configurações (validade, garantias, não incluso, normas, RT padrão)
   const padroes = await padroesOrcamento(empresaId);
+  const sugerido = data.unidadeId === undefined || data.contatoClienteId === undefined
+    ? await destinatarioSugerido(empresaId, data.clienteId, osDoContexto)
+    : null;
+  // R5: o orçamento que nasce da OS é para o local onde ela foi feita (a unidade dela, o que vier no corpo não vale)
+  const unidadeId = osOrigem ? osOrigem.unidadeId : data.unidadeId === undefined ? sugerido!.unidadeId : data.unidadeId || null;
+  // ISS (17/12, item 4): a alíquota da regra de incidência HOJE (município do prestador; o local só na exceção de
+  // Dados fiscais), para o local do orçamento, fica congelada nele
+  const iss = await issDoOrcamentoNoBanco(empresaId, { clienteId: data.clienteId, unidadeId });
   // "Orçamento E2": a regra de cobrança dos materiais é a da EMPRESA hoje, congelada no orçamento (o navegador não escolhe)
-  const valores = montarValoresOrcamento(data, Number(cfg?.issAliquota ?? 0), padroes.cobrancaMateriais);
+  const valores = montarValoresOrcamento(data, iss.aliquota, padroes.cobrancaMateriais);
   // O custo dos materiais é decidido aqui (custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriais(empresaId, null, valores.servicos);
   // Preço que veio da tabela do cliente: travado (só com a permissão e o motivo — lib/precos/trava-tabela)
@@ -141,9 +148,6 @@ export async function POST(req: NextRequest) {
   const proposta = montarCamposProposta(
     comArt.responsavelTecnicoId === undefined ? { ...comArt, responsavelTecnicoId: padroes.responsavelTecnicoId } : comArt,
   );
-  const sugerido = data.unidadeId === undefined || data.contatoClienteId === undefined
-    ? await destinatarioSugerido(empresaId, data.clienteId, osDoContexto)
-    : null;
   // Nome em branco = automático (tipo da OS, equipamento, cliente/unidade ou itens)
   const nome = await nomeDoOrcamento(empresaId, { ...data, ordensServicoIds: osDoContexto });
   // A34: as ocorrências do painel (só os tipos que a pessoa trata). Comissão por indicação ligada: o vendedor nasce =
@@ -164,8 +168,7 @@ export async function POST(req: NextRequest) {
           // "Orçamento E2": a regra com que o orçamento nasce (mudar a configuração depois não o altera)
           cobrancaMateriais: padroes.cobrancaMateriais,
           clienteId: data.clienteId,
-          // R5: o orçamento que nasce da OS é para o local onde ela foi feita (a unidade dela, o que vier no corpo não vale)
-          unidadeId: osOrigem ? osOrigem.unidadeId : data.unidadeId === undefined ? sugerido!.unidadeId : data.unidadeId || null,
+          unidadeId,
           contatoClienteId: data.contatoClienteId === undefined ? sugerido!.contatoClienteId : data.contatoClienteId || null,
           criadoPorId: usuarioId,
           // COM-1: o vendedor nasce = quem criou (travado; só "Trocar vendedor" muda, com motivo na trilha)

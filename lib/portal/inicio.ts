@@ -290,6 +290,8 @@ export interface ItemAguardando {
 
 export interface DadosAguardando {
   verValores: boolean;
+  /** O valor do orçamento: o Usuário de local que aprova o orçamento do local vê o valor dele (vazio = `verValores`) */
+  verValoresOrcamentos?: boolean;
   orcamentos: { id: string; codigo: string; nome: string; proposta: boolean; total: number; validade: string | null; href: string }[];
   /** Medições aguardando aprovação; `podeAprovar` = a permissão "aprovar medições" */
   faturasAprovar: { id: string; mes: number | null; ano: number | null; valor: number }[];
@@ -316,7 +318,7 @@ export function itensAguardando(d: DadosAguardando): ItemAguardando[] {
     itens.push({
       chave: `orc:${o.id}`, tipo: "orcamento", principal: `${o.proposta ? "Proposta" : "Orçamento"} ${o.codigo}`,
       apoio: [o.nome.trim(), o.validade ? `Validade ${dia(o.validade)}` : ""].filter(Boolean),
-      valor: valor(o.total), estado: null, href: o.href, externo: true, acao: "Aprovar",
+      valor: (d.verValoresOrcamentos ?? d.verValores) ? reais(o.total) : null, estado: null, href: o.href, externo: true, acao: "Aprovar",
     });
   }
   for (const f of d.faturasAprovar) {

@@ -178,6 +178,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
 
   return {
     id: c.id, numero: c.numero, descricao: c.descricao, valor: num(c.valor), status: c.status,
+    valorBruto: conta.valorBruto == null ? null : num(conta.valorBruto),
     // Painel "Detalhe do lançamento" (PR A): o que as ações da conta precisam quando ela não está na página da lista
     clienteId: c.cliente.id,
     whatsapp: c.cliente.whatsappFaturamento ?? c.cliente.celular ?? c.cliente.telefone ?? null,
@@ -234,8 +235,10 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, avulsa: c.medicao.avulsa, rotulo: rotuloMedicao(c.medicao), relatorios: c.medicao.relatorios.map((r) => ({ id: r.id, numero: r.numero })) } : null,
     // Faturas da venda (origem faturada em partes); null quando é fatura única (sem consolidação a mostrar)
     faturamento,
-    // Bruto, cada retenção e o líquido — só quando a medição tem retenção marcada
-    retencoes: c.medicao && num(c.medicao.valorRetencoes) > 0 ? calcularRetencoes(num(c.medicao.valorLiquido), retencoesDaMedicao(c.medicao)) : null,
+    // Bruto, cada retenção e o líquido — quando a medição tem retenção marcada ou a receita avulsa (o lançamento, na
+    // parcela) nasceu com retenção na fonte
+    retencoes: c.medicao && num(c.medicao.valorRetencoes) > 0 ? calcularRetencoes(num(c.medicao.valorLiquido), retencoesDaMedicao(c.medicao))
+      : num((lanc ?? conta).valorRetencoes) > 0 && (lanc ?? conta).valorBruto != null ? calcularRetencoes(num((lanc ?? conta).valorBruto), retencoesDaMedicao(lanc ?? conta)) : null,
     orcamento: c.orcamento ? { id: c.orcamento.id, codigo: c.orcamento.codigo, nome: c.orcamento.nome } : null,
     contrato: c.contrato,
     projeto: c.projeto,

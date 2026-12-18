@@ -38,6 +38,8 @@ interface NotaPn { id: string; idIntegracao: string; situacao: string; numeroNfs
 const pn = vi.hoisted(() => ({
   notas: new Map<string, any>(), envios: [] as any[], chamadas: [] as { metodo: string; url: string; chave: string | null }[],
   modo: "ok" as "ok" | "recusa" | "sem-resposta" | "erro500", seq: 0, viacep: [] as string[],
+  /** GET /empresa/{cnpj}: null = emitente não achado (404); "erro" = 500; senão, o nfseNacional dele */
+  nacional: null as boolean | "erro" | null,
 }));
 
 function resposta(status: number, corpo: unknown, tipo = "application/json") {
@@ -72,6 +74,11 @@ async function fetchFalso(entrada: string | URL, init?: RequestInit) {
     return resposta(200, { documents: docs, message: "Nota(as) em processamento", protocol: `prot-${pn.seq}` });
   }
   let m: RegExpMatchArray | null;
+  if ((m = caminho.match(/^\/empresa\/(\d+)$/))) {
+    if (pn.nacional === "erro") return resposta(500, { error: { message: "Erro interno" } });
+    return pn.nacional === null ? resposta(404, { error: { message: "Empresa não encontrada" } })
+      : resposta(200, { cpfCnpj: m[1], nfse: { ativo: true, config: { nfseNacional: pn.nacional } } });
+  }
   if ((m = caminho.match(/^\/nfse\/consultar\/([^/]+)\/(\d+)$/))) {
     const n = [...pn.notas.values()].find((x) => x.idIntegracao === decodeURIComponent(m![1]));
     return n ? resposta(200, consultaPn(n)) : resposta(404, { error: { message: "Nota não encontrada" } });
@@ -127,7 +134,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
     vi.stubEnv("PLUGNOTAS_API_TOKEN", TOKEN);
     vi.stubEnv("PLUGNOTAS_API_URL", "");
     vi.stubEnv("NFSE_EMISSAO_PRODUCAO", "");
-    pn.notas.clear(); pn.envios = []; pn.chamadas = []; pn.modo = "ok"; pn.viacep = []; pn.seq = 0;
+    pn.notas.clear(); pn.envios = []; pn.chamadas = []; pn.modo = "ok"; pn.viacep = []; pn.seq = 0; pn.nacional = null;
     for (const t of ["notaFiscalEvento", "notaFiscalItem", "notaFiscal", "osHistorico", "medicaoNf", "contaReceber", "medicaoItem", "medicao", "ordemServico", "servico", "cliente", "configuracao", "empresaFiscal", "usuario", "empresa"]) {
       await prisma[t].deleteMany({});
     }
@@ -183,7 +190,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
         ["Código 140601 (LC 116 14.06)", 600, 60, ["i2"]],
       ]);
       expect(p.produtos).toEqual({ quantidade: 1, valor: 100 });
-      expect(p.grupos[0].discriminacao).toBe("Higienização de ar-condicionado | Higienização split 12k — 2 x R$ 150,00 = R$ 300,00 | Manutenção corretiva — R$ 100,00 | Ref.: Medição MED-2026-0012 · OS 2026-0045");
+      expect(p.grupos[0].discriminacao).toBe("Higienização de ar-condicionado | Higienização split 12k — 2 x R$ 150,00 = R$ 300,00 | Manutenção corretiva — R$ 100,00 | Local da prestação: Senador Canedo/GO | Ref.: Medição MED-2026-0012 · OS 2026-0045");
       expect(r.json.podeEmitir).toBe(true);
       expect(pn.viacep).toEqual([]); // cliente na cidade do emitente: o código IBGE já é conhecido
     });
@@ -269,14 +276,14 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
             endereco: { descricaoCidade: "Senador Canedo", cep: "75250000", tipoLogradouro: "Avenida", logradouro: "Goiás", tipoBairro: "Bairro", codigoCidade: "5220454", complemento: "Bloco B", estado: "GO", numero: "100", bairro: "Centro" },
           },
           servico: [{
-            codigo: "14.01", codigoTributacao: "140101", cnae: "4322302",
+            codigo: "14.01", codigoTributacao: "140101", cnae: "4322302", codigoCidadeIncidencia: "5220454", descricaoCidadeIncidencia: "Senador Canedo",
             iss: { tipoTributacao: 6, exigibilidade: 1, aliquota: 5, retido: false },
             discriminacao: notas[0].discriminacao, valor: { servico: 400, descontoIncondicionado: 40 },
           }],
         }],
         [expect.objectContaining({
           idIntegracao: notas[1].id,
-          servico: [{ codigo: "14.06", codigoTributacao: "140601", cnae: "4321500", iss: { tipoTributacao: 6, exigibilidade: 1, aliquota: 3.5, retido: false }, discriminacao: "Instalação de split | conforme proposta", valor: { servico: 600, descontoIncondicionado: 60 } }],
+          servico: [{ codigo: "14.06", codigoTributacao: "140601", cnae: "4321500", codigoCidadeIncidencia: "5220454", descricaoCidadeIncidencia: "Senador Canedo", iss: { tipoTributacao: 6, exigibilidade: 1, aliquota: 3.5, retido: false }, discriminacao: "Instalação de split | conforme proposta", valor: { servico: 600, descontoIncondicionado: 60 } }],
         })],
       ]);
       expect(notas.map((n: any) => [n.status, n.plugnotasId, n.protocolo, n.ambiente, n.origem, n.contaReceberId, Number(n.valorServicos), Number(n.valorDesconto), n.emitidaPorId])).toEqual([
@@ -292,6 +299,26 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       expect(de2.status).toBe(409);
       expect(de2.json.erro).toMatch(/^Nada a emitir/);
       expect(pn.envios).toHaveLength(2);
+    });
+
+    it("emitente no Padrão Nacional (nfseNacional no PlugNotas): código nacional de 6 dígitos, sem o municipal; fora dele, como antes", async () => {
+      pn.nacional = true;
+      expect((await emitir()).status).toBe(201);
+      expect(pn.chamadas.filter((c) => c.metodo === "GET" && c.url.startsWith("/empresa/")).map((c) => [c.url, c.chave])).toEqual([["/empresa/12345678000190", TOKEN]]);
+      const servicos = pn.envios.map((e) => e[0].servico[0]);
+      expect(servicos.map((s) => [s.codigo, "codigoTributacao" in s, s.codigoCidadeIncidencia, s.cnae])).toEqual([
+        ["140101", false, "5220454", "4322302"],
+        ["140601", false, "5220454", "4321500"],
+      ]);
+    });
+
+    it("consulta do emitente falhando (500) ou sem nfseNacional: a nota sai no formato de antes", async () => {
+      for (const nacional of ["erro", false] as const) {
+        await prisma.notaFiscalItem.deleteMany({}); await prisma.notaFiscalEvento.deleteMany({}); await prisma.notaFiscal.deleteMany({});
+        pn.envios = []; pn.nacional = nacional;
+        expect((await emitir()).status, String(nacional)).toBe(201);
+        expect(pn.envios.map((e) => [e[0].servico[0].codigo, e[0].servico[0].codigoTributacao]), String(nacional)).toEqual([["14.01", "140101"], ["14.06", "140601"]]);
+      }
     });
 
     it("clique duplo (duas emissões ao mesmo tempo): só uma leva de notas", async () => {

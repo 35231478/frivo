@@ -65,7 +65,18 @@ export const acessoPortalSchema = z.object({
     verBoletos: z.boolean().default(false),
     aprovarMedicoes: z.boolean().default(false),
     verValores: z.boolean().default(false),
+    // A chave estava na tela (PERMISSOES_PORTAL) e sumia ao salvar: o objeto do zod descarta o que não conhece
+    enviarPedidoCompra: z.boolean().default(false),
   }).default({}),
+  /**
+   * Acessos por local (#607, PR 3). Sem `papel`, o papel e os locais ficam como estão (o contato de hoje continua sem
+   * papel). "ADMINISTRADOR" = todos os locais (um por cliente); "LOCAL" = Usuário de local, com `locais` e o padrão.
+   */
+  papel: z.enum(["ADMINISTRADOR", "LOCAL"]).optional(),
+  locais: z.array(z.string().max(40)).max(200).optional(),
+  localPadrao: z.string().max(40).optional().nullable(),
+  /** Já há um Administrador: ele passa a Usuário de local (todos os locais) ou tem o acesso revogado */
+  administradorAnterior: z.enum(["LOCAL", "REVOGAR"]).optional(),
 });
 
 // Abertura de chamado pelo portal
@@ -118,6 +129,8 @@ export const clienteSchema = z.object({
   inscricaoEstadual: z.string().optional(),
   // Informações fiscais (todas opcionais/nulas; alimentam a NFS-e). Salvas no create e no edit.
   optanteSimples: z.boolean().optional().nullable(),
+  // 17/12, item 3: órgão público (a regra automática de retenção usa o IRRF de órgão público)
+  orgaoPublico: z.boolean().optional(),
   indicadorInscricaoEstadual: z.preprocess(
     (v) => (v === "" || v == null ? null : v),
     z.enum(["CONTRIBUINTE", "ISENTO", "NAO_CONTRIBUINTE"]).nullable(),
@@ -541,6 +554,17 @@ export const equipeSchema = z.object({
   confirmarDesvinculo: z.boolean().optional(),
   status: z.nativeEnum(StatusEquipe).default(StatusEquipe.ATIVA),
   observacoes: z.string().optional().transform(caixaLivre),
+});
+
+/**
+ * Editar a equipe (PUT /api/equipes/[id]). EQ-07: a ficha manda só foto, veículos e observações (nome, cor, líder e
+ * membros são do montador); campo ausente = não mexe. Um corpo completo, como antes, continua valendo.
+ */
+export const equipeEdicaoSchema = equipeSchema.extend({
+  nome: z.string().min(1, "Nome é obrigatório").transform(caixaNome).optional(),
+  cor: z.string().optional(),
+  membroIds: z.array(z.string()).optional(),
+  status: z.nativeEnum(StatusEquipe).optional(),
 });
 
 // ─────────────────────────────────────────────

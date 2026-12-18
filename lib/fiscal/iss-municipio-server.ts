@@ -2,7 +2,8 @@
  * ISS por município — a parte que lê o banco. Sempre da empresa de quem chama (o id vem da sessão/rotina).
  *  - `regrasIss`: a tabela da empresa, por chave da cidade;
  *  - `locaisDasLinhas`: para cada linha cobrada, a cidade do local de prestação (ou null = desconhecida);
- *  - `regrasDasLinhas`: para cada linha cobrada, a regra da cidade do local de prestação (ou null = vale o serviço).
+ *  - `municipiosDasLinhas`: para cada linha cobrada, o local de prestação, o município do prestador e a regra de cada um
+ *    (o serviço decide a incidência em `servicoNaIncidencia`: padrão o prestador, exceção o local).
  *    Local de prestação, nesta ordem: local da OS → local dos equipamentos da OS (quando todos ficam na mesma
  *    cidade) → local do orçamento (da linha ou o que gerou a OS) → local único do contrato (da linha, da OS ou da
  *    medição) → cidade do cliente. Empresa sem nenhuma cidade na tabela não lê mais nada (o caminho de sempre).
@@ -12,11 +13,14 @@
  * O tomador da nota continua com o endereço do cliente (lib/nfse/emissao-server.ts, tomadorDe).
  */
 import { prisma } from "@/lib/prisma";
-import { chaveMunicipio, localDePrestacao, localUnico, regraDoBanco, regraDoLocal, type LocalPrestacao, type RegraIssMunicipio } from "@/lib/fiscal/iss-municipio";
+import {
+  chaveMunicipio, localDePrestacao, localUnico, regraDoBanco, regraDoLocal, SEM_MUNICIPIOS,
+  type LocalPrestacao, type MunicipiosDaLinha, type RegraIssMunicipio,
+} from "@/lib/fiscal/iss-municipio";
 import { cidadeNaLista } from "@/lib/municipios/municipios-server";
 
 const SELECT_REGRA = {
-  id: true, uf: true, cidade: true, chave: true, codigoIbge: true, aliquotaISS: true, issRetido: true,
+  id: true, uf: true, cidade: true, chave: true, codigoIbge: true, aliquotaISS: true, issRetido: true, issDevidoNoLocal: true,
   retIr: true, retPis: true, retCofins: true, retCsll: true, retInss: true, observacao: true,
 } as const;
 
@@ -92,12 +96,49 @@ export async function locaisDasLinhas(
   });
 }
 
-/** A regra da cidade de cada linha (mesma ordem); sem tabela, tudo null sem ler o resto */
-export async function regrasDasLinhas(
+type FiscalPrestador = { codigoMunicipio?: string | null; municipioNome?: string | null; municipioUf?: string | null } | null | undefined;
+
+/**
+ * O município do prestador: o dos Dados fiscais (o que vai na nota); sem ele, a cidade do cadastro da empresa.
+ * `fiscal` já lido por quem chama evita outra leitura.
+ */
+export async function municipioDoPrestador(empresaId: string, fiscal?: FiscalPrestador): Promise<MunicipiosDaLinha["prestador"]> {
+  const f = fiscal !== undefined ? fiscal : await prisma.empresaFiscal.findUnique({ where: { empresaId }, select: { codigoMunicipio: true, municipioNome: true, municipioUf: true } });
+  const doFiscal = localDePrestacao([{ cidade: f?.municipioNome, estado: f?.municipioUf }]);
+  if (doFiscal) return { ...doFiscal, codigoIbge: f?.codigoMunicipio ?? null };
+  const e = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { cidade: true, estado: true, codigoIbge: true } });
+  const doCadastro = localDePrestacao([e]);
+  return doCadastro ? { ...doCadastro, codigoIbge: e?.codigoIbge ?? null } : null;
+}
+
+/** O código IBGE do local (lista nacional, sem rede); fora da lista = null */
+async function codigoIbgeDoLocal(local: LocalPrestacao | null): Promise<string | null> {
+  if (!local) return null;
+  const r = await cidadeNaLista({ cidade: local.cidade, uf: local.uf });
+  return r.ok ? r.municipio.codigoIbge : null;
+}
+
+/** Monta os municípios de cada local (mesma ordem), com a regra de cada um e o código IBGE do local */
+export async function municipiosDosLocais(
+  regras: ReadonlyMap<string, RegraIssMunicipio>, locais: readonly (LocalPrestacao | null)[], prestador: MunicipiosDaLinha["prestador"],
+): Promise<MunicipiosDaLinha[]> {
+  const codigos = new Map<string, string | null>();
+  for (const l of locais) if (l && !codigos.has(l.chave)) codigos.set(l.chave, await codigoIbgeDoLocal(l));
+  const regraPrestador = regraDoLocal(regras, prestador);
+  return locais.map((local) => ({
+    local, prestador, regraLocal: regraDoLocal(regras, local), regraPrestador, codigoIbgeLocal: local ? codigos.get(local.chave) ?? null : null,
+  }));
+}
+
+/**
+ * Os municípios de cada linha (mesma ordem). Sem nenhuma cidade na tabela (nem a do prestador nem a do local),
+ * o ISS é o do cadastro do serviço de qualquer jeito: devolve vazio sem ler o resto (o caminho de sempre).
+ */
+export async function municipiosDasLinhas(
   empresaId: string, linhas: readonly OrigemLinha[], ctx: { clienteId: string; contratoId?: string | null },
-): Promise<(RegraIssMunicipio | null)[]> {
+): Promise<MunicipiosDaLinha[]> {
   const regras = await regrasIss(empresaId);
-  if (!regras.size) return linhas.map(() => null);
-  const locais = await locaisDasLinhas(empresaId, linhas, ctx);
-  return locais.map((local) => regraDoLocal(regras, local));
+  if (!regras.size) return linhas.map(() => SEM_MUNICIPIOS);
+  const [locais, prestador] = await Promise.all([locaisDasLinhas(empresaId, linhas, ctx), municipioDoPrestador(empresaId)]);
+  return municipiosDosLocais(regras, locais, prestador);
 }

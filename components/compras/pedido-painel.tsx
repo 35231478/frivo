@@ -6,6 +6,7 @@ import { Ban, CheckCircle2, Download, FileText, History, Mail, MessageCircle, Pe
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
@@ -139,16 +140,25 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
     } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
   }
 
-  async function cancelar() {
-    if (!(await confirmar({ titulo: `Cancelar o pedido ${pedido.numero}?`, mensagem: "O pedido fica no histórico como cancelado e não pode mais ser editado nem enviado.", confirmarTexto: "Cancelar pedido", cancelarTexto: "Voltar", perigo: true }))) return;
+  // ES-08 (varredura 16/12): cancelar pede o motivo, como a contagem e a nota; vai para o histórico do pedido
+  const [cancelando, setCancelando] = useState(false);
+  const [motivoCancelar, setMotivoCancelar] = useState("");
+  const [erroCancelar, setErroCancelar] = useState("");
+  const abrirCancelar = () => { setMotivoCancelar(""); setErroCancelar(""); setCancelando(true); };
+  async function cancelar(e: React.FormEvent) {
+    e.preventDefault();
+    if (motivoCancelar.trim().length < 3) { setErroCancelar("Informe o motivo."); return; }
     setOcupado("CANCELAR");
     try {
-      const res = await fetch(`/api/pedidos-compra/${pedido.id}/cancelar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const res = await fetch(`/api/pedidos-compra/${pedido.id}/cancelar`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivoCancelar.trim() }),
+      });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível cancelar.", "erro"); return; }
+      if (!res.ok) { setErroCancelar(d.erro ?? "Não foi possível cancelar."); return; }
+      setCancelando(false);
       toast("Pedido cancelado.");
       await recarregar();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { setErroCancelar("Sem conexão. Tente de novo."); } finally { setOcupado(null); }
   }
 
   const botaoEnvio = (canal: CanalEnvioPedido, rotulo: string, Icone: typeof Mail, attr: string) => {
@@ -186,7 +196,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
                   <CheckCircle2 className="w-4 h-4" /> Concluir sem NF
                 </Button>
               )}
-              <Button variant="ghost" size="sm" onClick={cancelar} disabled={!!ocupado} loading={ocupado === "CANCELAR"} data-cancelar-pedido><Ban className="w-4 h-4" /> Cancelar</Button>
+              <Button variant="ghost" size="sm" onClick={abrirCancelar} disabled={!!ocupado} data-cancelar-pedido><Ban className="w-4 h-4" /> Cancelar</Button>
             </>
           )}
         </div>
@@ -312,6 +322,19 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
           </ol>
         )}
       </section>
+
+      <Modal aberto={cancelando} onFechar={() => setCancelando(false)} titulo={`Cancelar o pedido ${pedido.numero}`} tamanho="sm">
+        <form onSubmit={cancelar} className="p-5 space-y-3" noValidate data-form-cancelar-pedido>
+          <p className="text-sm text-ink-muted">O pedido fica no histórico como cancelado e não pode mais ser editado nem enviado.</p>
+          <Input value={motivoCancelar} onChange={(e) => { setMotivoCancelar(e.target.value); setErroCancelar(""); }} placeholder="Motivo"
+            maxLength={500} aria-label="Motivo" error={!!erroCancelar} data-motivo-cancelar-pedido />
+          {erroCancelar && <p role="alert" className="text-sm text-atrasado">{erroCancelar}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setCancelando(false)}>Voltar</Button>
+            <Button type="submit" variant="danger" loading={ocupado === "CANCELAR"} data-confirmar-cancelar-pedido>Cancelar pedido</Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal aberto={concluindo} onFechar={fecharConcluir} titulo={`Concluir ${pedido.numero} sem NF`} tamanho="sm">
         <div className="p-5 space-y-4" data-modal-concluir-sem-nf>

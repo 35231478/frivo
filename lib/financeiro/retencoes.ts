@@ -77,7 +77,7 @@ export interface RetencoesDoServico {
 
 /** Select do Prisma com o que o cadastro do serviço diz sobre as retenções */
 export const SELECT_RETENCOES_SERVICO = {
-  id: true, issRetido: true, aliquotaISS: true, retIr: true, aliquotaIR: true, retPis: true, aliquotaPIS: true,
+  id: true, issRetido: true, issDevidoNoLocal: true, aliquotaISS: true, retIr: true, aliquotaIR: true, retPis: true, aliquotaPIS: true,
   retCofins: true, aliquotaCOFINS: true, retCsll: true, aliquotaCSLL: true, retInss: true, aliquotaINSS: true,
 } as const;
 
