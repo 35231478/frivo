@@ -53,7 +53,7 @@ afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGloba
 const esperar = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
 
 describe("Emitir NFS-e: local da prestação em cada nota", () => {
-  it("mostra a cidade do local; sem regra da cidade, avisa que o ISS é o do serviço; sem local, nada", async () => {
+  it("mostra a cidade do local; sem regra da cidade, avisa que o ISS é o do serviço; sem local, o campo vazio", async () => {
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     const { EmitirNfseModal } = await import("@/components/fiscal/nfse-notas");
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
@@ -63,8 +63,9 @@ describe("Emitir NFS-e: local da prestação em cada nota", () => {
     await esperar();
     const linhas = [...document.querySelectorAll("[data-local-prestacao]")].map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim());
     expect(linhas).toEqual([
-      "Local da prestação: Senador Canedo/GO",
-      "Local da prestação: Goiânia/GO · ISS do cadastro do serviço",
+      "Município de prestação do serviço *Senador Canedo/GO",
+      "Município de prestação do serviço *Goiânia/GOISS do cadastro do serviço",
+      "Município de prestação do serviço *—", // sem local: o campo fica vazio, como no Conta Azul
     ]);
     // o tomador continua o cliente
     expect(document.body.textContent).toContain("Rede Exemplo");
@@ -81,12 +82,12 @@ describe("Emitir NFS-e: local da prestação em cada nota", () => {
     await esperar();
     const t = (sel: string) => [...document.querySelectorAll(sel)].map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim());
     expect(t("[data-incidencia]")).toEqual([
-      "ISS devido em Senador Canedo/GO (município do prestador) · ISS do cadastro do serviço",
-      "ISS devido em Goiânia/GO (local da prestação: exceção marcada no serviço)",
+      "Município de incidência do ISSSenador Canedo (GO)ISS devido em Senador Canedo/GO (município do prestador) · ISS do cadastro do serviço",
+      "Município de incidência do ISSGoiânia (GO)ISS devido em Goiânia/GO (local da prestação: exceção marcada no serviço)",
     ]);
     expect(t("[data-local-prestacao]")).toEqual([
-      "Local da prestação: Goiânia/GO (vai na nota como informação)",
-      "Local da prestação: Goiânia/GO (vai na nota como informação)",
+      "Município de prestação do serviço *Goiânia/GOVai na nota como informação",
+      "Município de prestação do serviço *Goiânia/GOVai na nota como informação",
     ]);
   });
 });

@@ -182,7 +182,7 @@ const grupoParaTela = (g: GrupoNota) => ({
   chave: g.chave, rotulo: g.rotulo, municipio: g.municipio ?? null,
   incidencia: g.incidencia ? { tipo: g.incidencia.tipo, cidade: g.incidencia.cidade, uf: g.incidencia.uf, motivo: g.incidencia.motivo ?? null } : null, locais: locaisDoGrupo(g), codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao,
   aliquota: g.aliquota, retido: g.retido, valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
-  retencoes: g.retencoes,
+  retencoes: g.retencoes, cnae: g.servico.cnae ?? null,
   itens: g.itens.map(({ item, desconto }) => ({ id: item.id, descricao: item.descricao, quantidade: item.quantidade, valorTotal: item.valorTotal, desconto })),
 });
 
@@ -194,7 +194,12 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
     medicao: { id: p.c.medicao.id, numero: p.c.medicao.numero, status: p.c.medicao.status, rotulo: rotuloMedicao(p.c.medicao) },
     ambiente: p.ambiente,
     ambienteLabel: LABEL_AMBIENTE[p.ambiente],
-    tomador: { nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj },
+    // Para o bloco "Informações do Cliente" da emissão (o que vai como tomador na nota)
+    tomador: {
+      nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
+      numero: p.tomador.numero ?? null, complemento: p.tomador.complemento ?? null, bairro: p.tomador.bairro ?? null,
+      cidade: p.tomador.cidade ?? null, estado: p.tomador.estado ?? null,
+    },
     pendencias: p.pendencias,
     grupos: p.grupos.map(grupoParaTela),
     itensSemServico: p.itens.filter((i) => i.tipo === "SERVICO" && !i.emNota && !i.servico && i.valorTotal > 0).map((i) => ({ id: i.id, descricao: i.descricao, valorTotal: i.valorTotal })),
