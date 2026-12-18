@@ -59,6 +59,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/obras/[id]/documentos/[documentoId]/route.ts": { usa: ["documentoDoPortal(g.acesso"], por: "guardaPortalObras leva o papel e os locais" },
   "app/api/portal/reclamacoes/route.ts": { usa: ["locaisDoContato(sessao.user)", "sessao.user.localPadrao"], por: "reclama só dos locais do contato" },
   "app/api/portal/boletos/[id]/pdf/route.ts": { usa: ["permissoes?.verBoletos"], por: "só Administrador: o Usuário de local perde verBoletos" },
+  "app/api/portal/notas-fiscais/[id]/arquivo/route.ts": { usa: ["permissoes?.verFinanceiro", "arquivoNotaDoCliente(sessao.user.empresaId, sessao.user.clienteId"], por: "só Administrador: o Usuário de local perde verFinanceiro (PC2-18)" },
   "app/api/portal/pedidos-compra/route.ts": { usa: ["podePedidoNoPortal(sessao.user"], por: "só Administrador: podePedidoNoPortal recusa o papel LOCAL" },
   "app/api/portal/pedidos-compra/[id]/anexo/route.ts": { usa: ['sessao.user.papel === "LOCAL"'], por: "só Administrador" },
   "app/api/portal/definir-senha/route.ts": { usa: [], por: "entrada, sem dados do cliente" },
