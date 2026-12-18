@@ -220,7 +220,8 @@ function LimiteDeAcessos({ clienteId, acessos, onSalvo }: { clienteId: string; a
 
   return (
     <div className="border border-surface-border rounded-lg p-3 flex flex-wrap items-end gap-x-4 gap-y-2" data-limite-acessos>
-      <div className="min-w-0 flex-1">
+      {/* basis-56: no celular, o texto ocupa a linha e o campo desce (antes, o texto ficava espremido numa coluna) */}
+      <div className="min-w-0 flex-1 basis-56">
         <p className="text-sm font-semibold text-ink" data-acessos-em-uso>
           {acessos.usados} de {acessos.limite} {acessos.limite === 1 ? "acesso" : "acessos"} em uso
         </p>
