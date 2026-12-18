@@ -3,7 +3,7 @@
  * (`/colaboradores?equipes=1`). O endereço antigo da lista (`/equipes`) redireciona para lá e leva a busca:
  * na aba de grupos, ela vira a busca de equipe da gaveta; nas abas de campo e administrativa (listas de
  * pessoas), a busca de colaborador. `?inativas=1` abre a gaveta com as equipes inativas à mostra.
- * As fichas (`/equipes/novo`, `/equipes/[id]/editar`) continuam onde estão.
+ * A ficha (`/equipes/[id]/editar`: foto, veículos e observações) continua onde está; `/equipes/novo` leva à gaveta (EQ-07).
  */
 import { um } from "@/lib/listagem";
 

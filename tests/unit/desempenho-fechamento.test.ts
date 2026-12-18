@@ -176,7 +176,7 @@ describe("exportação da folha", () => {
 
   it("cabeçalho, uma linha por colaborador e o total; números no padrão brasileiro; sem medição fica em branco", () => {
     expect(linhasDoCsv("2026-11", folha, premios)).toEqual([
-      ["Competência", "Colaborador", "Perfil", "Posição", "Escore (%)", "Faixa", "Bônus (R$)", "Premiação"],
+      ["Competência", "Colaborador", "Grupo do ranking", "Posição", "Escore (%)", "Faixa", "Bônus (R$)", "Premiação"],
       ["11/2026", "Ana; Dias", "Preventiva", "1", "95,5", "Ouro", "1350,50", "Kit / Jantar"],
       ["11/2026", "Bia", "Preventiva", "", "", "", "0,00", "Jantar"],
       ["11/2026", "Saiu da empresa", "Corretiva", "2", "80,0", "Prata", "200,00", ""], // sem colaborador ligado, não herda prêmio de ninguém

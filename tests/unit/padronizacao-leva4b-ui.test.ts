@@ -783,7 +783,7 @@ describe("visão de cartões: o mesmo Inativar/Reativar da lista (leva 5 de cada
       const colab = (id: string, extra: object = {}) => ({ id, nome: `Colab ${id}`, funcao: "TECNICO_CAMPO", funcaoLabel: "Técnico de campo", cargo: "Eletricista", telefone: "11911111111", email: null, ativo: true, status: "ATIVO",
         especialidades: [], foto: null, equipes: [], lider: false, semEquipe: true, atividades: 0, documento: null, ...extra });
       const FC = { q: "", status: "todos", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
-      const RC = { ativos: 1, inativos: 1, tecnicos: 1, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
+      const RC = { ativos: 1, inativos: 1, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
       const abrirColab = (permissoes: Permissoes) => montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: ["1", "2"], total: 2, children: createElement(ColaboradoresListaClient, {
         itens: [colab("1"), colab("2", { ativo: false, status: "INATIVO" })] as any, total: 2, filtros: FC as any, opcoes: { funcoes: [], cargos: [], equipes: [] }, resumo: RC,
       }) }), permissoes);
@@ -807,7 +807,7 @@ describe("lista de colaboradores", () => {
     especialidades: [], foto: null, equipes: [{ id: "eqA", nome: "Alfa", cor: "#0EA5E9" }], lider: false, semEquipe: false, atividades: 3, documento: null, ...extra,
   });
   const FILTROS = { q: "", status: "todos", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
-  const RESUMO = { ativos: 1, inativos: 1, tecnicos: 1, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
+  const RESUMO = { ativos: 1, inativos: 1, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
   async function abrir(permissoes: Permissoes) {
     const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
@@ -901,53 +901,25 @@ describe("formulário da equipe", () => {
     expect(gravacoes()[1].corpo).toMatchObject({ foto: "" });
   });
 
-  it("equipe nova: o aviso é 'Equipe cadastrada.'", async () => {
-    respostas["POST /api/equipes"] = { status: 201, corpo: { id: "nova" } };
-    await abrir(GERENCIA, null);
-    await digitar($('[data-form-equipe] input[placeholder="Ex: Equipe Norte"]'), "Equipe Sul");
+  it("EQ-07: a ficha fica com foto, veículos e observações; nome, cor, líder, membros e situação são do montador e não vão no salvar", async () => {
+    respostas["PUT /api/equipes/eqA"] = { status: 200, corpo: { id: "eqA" } };
+    await abrir(GERENCIA);
+    expect(lider()).toBeNull();
+    expect($("[data-membros-equipe]")).toBeNull();
+    expect($("[data-novo-membro]")).toBeNull();
+    expect($('[data-form-equipe] input[placeholder="Ex: Equipe Norte"]')).toBeNull();
+    expect($("[data-form-equipe] select")).toBeNull(); // EQ-08: sem o select de situação (Inativar é o do cabeçalho)
+    await digitar($("[data-form-equipe] textarea"), "Carro reserva na base");
     await clicar($("[data-salvar-equipe]"));
-    expect(gravacoes()[0]).toMatchObject({ url: "/api/equipes", metodo: "POST", corpo: { nome: "Equipe Sul", liderId: null, membroIds: [] } });
-    expect(await toasts()).toEqual([["Equipe cadastrada.", "sucesso"]]);
-  });
-
-  it("líder: escolhe, cadastra um colaborador na hora (vira o líder) e edita o escolhido no contexto", async () => {
-    respostas["POST /api/tecnicos"] = { status: 201, corpo: { id: "t7", nome: "Carla Souza" } };
-    await abrir(GERENCIA);
-    expect(lider().getAttribute("data-lider-equipe")).toBe("t1");
-    expect($('button[aria-label="Editar o colaborador selecionado"]', lider())).toBeTruthy();
-    await clicar($("button", lider()));
-    expect($$(".max-h-60 button", lider()).map(txt)).toEqual(["Sem líder", "João", "Bia"]);
-    await clicar(botao("Novo colaborador", lider()));
-    await digitar(campo("Nome completo"), "Carla Souza");
-    await digitar(campo("CPF"), "168.995.350-09");
-    await digitar(campo("Telefone"), "(11) 95555-5555");
-    await clicar(botao("SalvarSalvar e selecionar", dialogo()));
-    expect(gravacoes()).toEqual([{ url: "/api/tecnicos", metodo: "POST", corpo: { nome: "Carla Souza", cpf: "168.995.350-09", telefone: "(11) 95555-5555", competenciaIds: [] } }]);
-    expect(await toasts()).toEqual([["Colaborador cadastrado.", "sucesso"]]);
-    expect(lider().getAttribute("data-lider-equipe")).toBe("t7");
-    // a pessoa nova também aparece para marcar como membro
-    expect($$("[data-membros-equipe] input").map((i) => i.getAttribute("aria-label"))).toEqual(["Membro Bia", "Membro Carla Souza", "Membro João"]);
-  });
-
-  it("membros: 'Novo colaborador' cadastra e já marca como membro", async () => {
-    respostas["POST /api/tecnicos"] = { status: 201, corpo: { id: "t7", nome: "Carla Souza" } };
-    await abrir(GERENCIA);
-    expect(marcados()).toEqual(["Membro João"]);
-    await clicar($("[data-novo-membro]"));
-    await digitar(campo("Nome completo"), "Carla Souza");
-    await digitar(campo("CPF"), "168.995.350-09");
-    await digitar(campo("Telefone"), "(11) 95555-5555");
-    await clicar(botao("SalvarCadastrar e marcar", dialogo()));
-    expect(marcados()).toEqual(["Membro Carla Souza", "Membro João"]);
-    expect(lider().getAttribute("data-lider-equipe")).toBe("t1");
+    expect(gravacoes()[0]).toMatchObject({ url: "/api/equipes/eqA", metodo: "PUT" });
+    expect(Object.keys(gravacoes()[0].corpo).sort()).toEqual(["confirmarDesvinculo", "observacoes", "veiculoIds"]);
+    expect(gravacoes()[0].corpo.observacoes).toBe("Carro reserva na base");
   });
 
   it("as instruções dos campos estão no ⓘ (nenhuma solta na tela)", async () => {
     await abrir(GERENCIA);
-    expect(dica("Membros")).toBe("Marque os colaboradores que compõem a equipe.");
     expect(dica("Veículos da equipe")).toBe("Marque todos os veículos que ficam com esta equipe.");
-    expect(dica("Cor de identificação")).toBe("Usada para destacar a equipe no calendário.");
-    expect(txt($("[data-form-equipe]"))).not.toMatch(/Marque os colaboradores|Usada para destacar|Selecione…/);
+    expect(txt($("[data-form-equipe]"))).not.toMatch(/Marque todos os veículos|Selecione…/);
     expect(fonte("components/forms/equipe-form.tsx")).not.toMatch(/hint=/);
   });
 });

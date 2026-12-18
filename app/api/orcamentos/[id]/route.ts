@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { artDoCliente, ErroArt } from "@/lib/arts/art-server";
 import { prisma } from "@/lib/prisma";
@@ -166,9 +167,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const destino = (novo: string | null | undefined, atual: string | null) =>
     (novo === undefined ? (mesmoCliente ? atual : null) : novo || null);
 
-  // ISS: mantém a alíquota congelada no orçamento; só troca pela atual da empresa se pedirem
+  // ISS: mantém a alíquota congelada no orçamento; só troca pela da regra de hoje (17/12, item 4: a de incidência,
+  // para o local do orçamento) se pedirem
   const issAliquota = data.atualizarIss
-    ? Number((await prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }))?.issAliquota ?? 0)
+    ? (await issDoOrcamentoNoBanco(empresaId, { clienteId: data.clienteId, unidadeId: destino(data.unidadeId, existente.unidadeId) })).aliquota
     : Number(existente.issAliquota);
   // "Orçamento E2": a regra de cobrança dos materiais é a congelada no orçamento (não a da configuração de hoje)
   // Parte 18c: o formulário não traz as despesas (ficam como estão), mas elas entram no total geral

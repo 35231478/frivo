@@ -942,6 +942,9 @@ model Configuracao {
 
   /// ISS (%) sobre serviços nos orçamentos: somado ao total; o cliente vê embutido nos preços
   issAliquota Decimal @default(0) @map("iss_aliquota") @db.Decimal(5, 2)
+  /// 17/12, item 3: regra automática de retenção federal pelo regime do cliente (modelo do Conta Azul), configurada em
+  /// Dados fiscais. JSON (lib/financeiro/regra-retencao.ts); vazio = desligada (só a caixinha "reter" do serviço vale)
+  regraRetencao Json? @map("regra_retencao")
 
   /// COM-1 — QUANDO a comissão fica devida: RECEBIMENTO (parcela paga → proporcional; padrão) | APROVACAO (do
   /// orçamento) | CONCLUSAO_OS. Congelado em cada comissão ao nascer (mudar aqui não mexe no passado).
@@ -1684,6 +1687,8 @@ model Cliente {
   inscricaoEstadual          String?          @map("inscricao_estadual")
   // Informações fiscais (alimentam o tomador da NFS-e e, no futuro, o destinatário da NF de produto)
   optanteSimples             Boolean?         @map("optante_simples")
+  /// 17/12, item 3: órgão público (IRRF com a alíquota de órgão público na regra automática de retenção)
+  orgaoPublico               Boolean          @default(false) @map("orgao_publico")
   indicadorInscricaoEstadual String?          @map("indicador_inscricao_estadual") // CONTRIBUINTE | ISENTO | NAO_CONTRIBUINTE
   inscricaoMunicipal         String?          @map("inscricao_municipal")
   inscricaoSuframa           String?          @map("inscricao_suframa")
@@ -1790,6 +1795,10 @@ model Cliente {
   /// Retorno programado: as próximas manutenções combinadas (aviso, não OS)
   retornosProgramados RetornoProgramado[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
+
+  /// Acessos por local (#607, item f): o Usuário de local aprova o orçamento do local dele pelo portal. Desligado =
+  /// só o Administrador (e quem não tem papel) aprova; o link público do orçamento continua valendo para quem o tem.
+  portalLocalAprovaOrcamento Boolean @default(false) @map("portal_local_aprova_orcamento")
 
   @@unique([cpfCnpj, empresaId])
   @@index([empresaId, ativo])
@@ -4668,6 +4677,9 @@ model Orcamento {
   /// Aceite digital: IP e navegador de quem aprovou no link público
   aprovadoIp           String?   @map("aprovado_ip")
   aprovadoUserAgent    String?   @map("aprovado_user_agent")
+  /// Acessos por local (#607, item f): o contato do portal que estava logado quando o orçamento foi aprovado
+  /// (contatos_cliente.id; sem vínculo, para o contato apagado não levar o histórico). Vazio = aprovado sem login.
+  aprovadoPorContatoId String?   @map("aprovado_por_contato_id")
   /// Recusa pelo cliente no link público (status REPROVADO = "Recusado")
   recusadoEm           DateTime? @map("recusado_em")
   recusadoPor          String?   @map("recusado_por")

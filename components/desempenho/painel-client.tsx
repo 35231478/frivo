@@ -64,7 +64,7 @@ function SemConfiguracao({ gerenciar }: { gerenciar: boolean }) {
     <div className="bg-white border border-surface-border rounded-xl text-center px-4 py-12 space-y-3" data-desempenho-inativo>
       <Trophy className="w-7 h-7 text-ink-subtle mx-auto" aria-hidden />
       <p className="text-sm text-ink font-medium">O Desempenho ainda não foi configurado.</p>
-      <p className="text-sm text-ink-muted max-w-md mx-auto">Defina os perfis, os pesos e as faixas, e escolha quem participa. A medição começa no mês da configuração.</p>
+      <p className="text-sm text-ink-muted max-w-md mx-auto">Defina grupos do ranking, pesos, faixas e participantes. A medição começa no mês da configuração.</p>
       {gerenciar
         ? <Link href="/desempenho/configuracao" className="inline-flex items-center gap-2 rounded-lg bg-acento text-white text-sm font-medium px-4 py-2.5 hover:bg-acento-hover" data-ir-configurar><Settings className="w-4 h-4" /> Configurar</Link>
         : <p className="text-xs text-ink-muted">A configuração é de quem tem a permissão Desempenho › Gerenciar.</p>}
@@ -88,7 +88,7 @@ function Avisos({ dados, pode }: { dados: PainelDoMes; pode: PodeDesempenho }) {
       {semPerfil && (
         <Link href="/desempenho/configuracao" className={cn(linha, "border-surface-border bg-white text-ink-muted hover:bg-surface-alt")} data-aviso-sem-perfil>
           <UsersRound className="w-4 h-4 shrink-0" aria-hidden />
-          {dados.semPerfil === 1 ? "1 colaborador ativo está fora do ranking" : `${dados.semPerfil} colaboradores ativos estão fora do ranking`} (sem perfil).
+          {dados.semPerfil === 1 ? "1 colaborador ativo está fora do ranking" : `${dados.semPerfil} colaboradores ativos estão fora do ranking`} (sem grupo).
         </Link>
       )}
     </div>
@@ -112,7 +112,7 @@ export function PremioEmDisputa({ premiacoes, urlDaImagem = (id) => `/api/desemp
             <div className="min-w-0">
               <p className={cn("font-semibold break-words", escuro ? "text-white" : "text-ink")} data-premio-titulo>{p.titulo}</p>
               {p.descricao && <p className={cn("text-sm whitespace-pre-line break-words", escuro ? "text-white/70" : "text-ink-muted")}>{p.descricao}</p>}
-              <p className={cn("text-xs mt-1", escuro ? "text-white/60" : "text-ink-muted")} data-premio-disputa>{p.perfil ? `Disputa do perfil ${p.perfil}` : "Disputa de todos os perfis"}</p>
+              <p className={cn("text-xs mt-1", escuro ? "text-white/60" : "text-ink-muted")} data-premio-disputa>{p.perfil ? `Disputa do grupo ${p.perfil}` : "Disputa de todos os grupos"}</p>
             </div>
           </li>
         ))}
@@ -135,12 +135,12 @@ function Ranking({ grupo, mes, gerenciar }: { grupo: GrupoRanking; mes: string; 
           ? <p className="text-xs text-ink-muted" data-resumo-regra>{resumoDaRegra(regra)}</p>
           : (
             <p className="text-xs text-atencao-texto" data-sem-regra>
-              Sem regra em vigor neste mês: ninguém é medido por este perfil.
+              Sem regra em vigor neste mês: ninguém é medido por este grupo.
               {gerenciar && <> <Link href="/desempenho/configuracao" className="underline">Definir a regra</Link></>}
             </p>
           )}
       </div>
-      {linhas.length === 0 ? <ListaVazia mensagem="Nenhum colaborador neste perfil." /> : (
+      {linhas.length === 0 ? <ListaVazia mensagem="Nenhum colaborador neste grupo." /> : (
         <ol className="divide-y divide-surface-border">
           {linhas.map((l) => (
             <li key={l.tecnicoId} data-linha-ranking={l.nome} data-posicao={l.posicao ?? ""}>

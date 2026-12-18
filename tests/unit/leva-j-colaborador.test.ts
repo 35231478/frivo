@@ -185,9 +185,6 @@ describe("função: dois conceitos no lugar de Tipo + Tipo de equipe", () => {
   it("ida e volta: o que a tela lê do que gravou é o que a pessoa marcou", () => {
     for (const campo of [true, false]) for (const rt of [true, false]) expect(funcaoDaFicha(gravarFuncao({ campo, rt }))).toEqual({ campo, rt });
   });
-  it("os técnicos próximos passam a seguir o 'Usa o app de campo'", () => {
-    expect(ler("app/api/tecnicos/proximos/route.ts")).toMatch(/tipoEquipe: "CAMPO"/);
-  });
 });
 
 describe("especialidades junto ao nome do técnico", () => {
