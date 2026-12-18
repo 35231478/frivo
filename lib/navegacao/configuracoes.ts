@@ -130,10 +130,10 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         itens: [
           { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Cada tipo de OS com seu prazo, o que exige e o que o app mostra", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades", termos: ["checklist", "questionário", "PMOC"] },
-          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, materiais, ISS e orçamento aprovado", termos: ["ISS", "orçamento aprovado", "gerar OS", "cobrança", "alíquota", "andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório"] },
+          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS e materiais", termos: ["andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório"] },
           { id: "impressao-os", href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê", termos: ["relatório", "PDF", "higienização", "fotos"] },
           // Leva 05/12 (R2): quando o relatório vai ao cliente (conferir antes ou automático) e o modelo da mensagem
-          { id: "envio-relatorio", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem"] },
+          { id: "envio-relatorio", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem", "OS concluída"] },
           // OS igual ao Field (parte 12): as etiquetas da OS e as classificações da atividade, que nasciam só na OS
           { id: "marcadores", href: "/configuracoes/marcadores", icone: Bookmark, label: "Marcadores", dica: "As etiquetas que marcam a OS e filtram a lista", termos: ["etiqueta", "tag", "marcador"] },
           { id: "classificacoes", href: "/configuracoes/classificacoes", icone: Shapes, label: "Classificações da atividade", dica: "O que a atividade é para a empresa (Dados da atividade › Classificação)", termos: ["classificação", "atividade"] },
@@ -175,7 +175,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
       {
         titulo: "Comercial",
         itens: [
-          { id: "orcamento", href: "/configuracoes/orcamento", icone: FileSignature, label: "Orçamentos e propostas", dica: "Validade, garantias, materiais, não incluso e normas do orçamento novo", termos: ["validade", "garantia", "não incluso", "normas", "prazo para orçar", "lembretes"] },
+          { id: "orcamento", href: "/configuracoes/orcamento", icone: FileSignature, label: "Orçamentos e propostas", dica: "Validade, garantias, materiais, não incluso e normas do orçamento novo", termos: ["validade", "garantia", "não incluso", "normas", "prazo para orçar", "lembretes", "ISS", "alíquota", "orçamento aprovado", "gerar OS", "cobrança"] },
           // COM-1: valores de pagamento — "Desempenho › Gerenciar", como o bônus e o fechamento do mês
           { id: "comissoes", href: "/configuracoes", modulo: "desempenho", acao: "gerenciar", icone: Percent, label: "Comissões", dica: "Regras de comissão do vendedor, quando fica devida e a base de cálculo", termos: ["comissão", "vendedor"] },
           // Termos de referência saiu do menu (Edione, 07/12): só as propostas antigas que já têm termo mostram o bloco
@@ -189,7 +189,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // Faturar o mês (PR4): o dia de corte e a geração automática (Financeiro › Medições, a permissão do "Gerar faturas")
           { id: "faturar-mes", href: "/configuracoes", modulo: "financeiro", acao: "medicoes", icone: CalendarCheck, label: "Faturar o mês", dica: "Dia de corte e a geração automática das faturas", termos: ["fatura", "corte", "automático", "medição"] },
           { id: "banco-inter", href: "/configuracoes/integracoes/inter", icone: Landmark, label: "Integrações bancárias", dica: "Os bancos que emitem boleto com Pix e dão baixa sozinhos.", termos: ["boleto", "Pix", "banco", "Inter", "certificado"] },
-          { id: "dados-fiscais", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", dica: "Emitente de NFS-e: regime, município e certificado A1", termos: ["NFS-e", "nota fiscal", "certificado", "regime", "ISS por município"] },
+          { id: "dados-fiscais", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", dica: "Emitente de NFS-e: regime, município e certificado A1", termos: ["NFS-e", "nota fiscal", "certificado", "regime", "ISS por município", "inscrição municipal"] },
           { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", acao: "fluxoCaixa", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado", termos: ["reembolso", "despesa", "limite"] },
         ],
       },

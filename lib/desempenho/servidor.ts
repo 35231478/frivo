@@ -21,6 +21,7 @@ import { semValores, type PainelCongelado } from "./fechamento";
 import { fechamentoVigente, type FechamentoVigente } from "./fechamento-estado";
 import type { z } from "zod";
 import type { ajustesSchema, participanteSchema, perfilSchema } from "./regras";
+import { retornoDiasInicial } from "./retorno-dias-server";
 
 export { ErroDesempenho, responder, type Ator } from "./erros";
 
@@ -46,7 +47,8 @@ export async function garantirDesempenho(empresaId: string, agora: Date = new Da
   try {
     return await prisma.$transaction(async (tx) => {
       // A data de criação é o início da medição: nada anterior a este mês entra na lista "a revisar"
-      const config = await tx.desempenhoConfig.create({ data: { empresaId, criadoEm: agora } });
+      // CF-10: o prazo do retorno nasce com o que a empresa já tinha nas Comissões (um valor só daqui em diante)
+      const config = await tx.desempenhoConfig.create({ data: { empresaId, criadoEm: agora, retornoDias: await retornoDiasInicial(empresaId, tx) } });
       await tx.desempenhoPerfil.createMany({
         data: PERFIS_INICIAIS.map((p, ordem) => ({ empresaId, nome: p.nome, tipo: p.tipo, ordem })), skipDuplicates: true,
       });
@@ -141,6 +143,8 @@ export async function salvarAjustes(ator: Ator, d: z.infer<typeof ajustesSchema>
   if (validos.length !== ids.length) throw new ErroDesempenho("Tipo de OS não encontrado.", 404);
   await prisma.$transaction([
     prisma.desempenhoConfig.update({ where: { empresaId: ator.empresaId }, data: { retornoDias: d.retornoDias } }),
+    // CF-10: o mesmo prazo das Comissões (a coluna antiga acompanha)
+    prisma.configuracao.updateMany({ where: { empresaId: ator.empresaId }, data: { comissaoRetornoDias: d.retornoDias } }),
     prisma.desempenhoTipoRetorno.deleteMany({ where: { empresaId: ator.empresaId, tipoOsId: { notIn: ids } } }),
     prisma.desempenhoTipoRetorno.createMany({ data: ids.map((tipoOsId) => ({ empresaId: ator.empresaId, tipoOsId })), skipDuplicates: true }),
   ]);

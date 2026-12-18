@@ -245,6 +245,8 @@ describe("Configurações › Orçamentos e propostas", () => {
       orcamentoPendenciaDias: "2",
       // PC-2: os lembretes do pedido do cliente (intocado = ligado, régua 3, 7 e 15)
       pedidoLembretesAtivo: true, pedidoLembretesDias: [3, 7, 15],
+      // CF-07: o ISS e "Quando o orçamento é aprovado" agora ficam neste cartão (intocados = 0 e os dois ligados)
+      issAliquota: "0", aprovacaoGeraOs: true, aprovacaoGeraCobranca: true,
     });
     // Leva 3 da padronização: a confirmação do salvar é o toast (não mais a caixa verde na tela)
     expect([...document.querySelectorAll("[data-toast='sucesso']")].map((t) => t.textContent?.trim())).toEqual(["Padrões salvos. Valem para os próximos orçamentos."]);

@@ -41,7 +41,7 @@ const DICA_QUANDO = "Por data de recebimento: cada parcela paga libera a parte p
 const DICA_VENCIMENTO = "A data de vencimento da conta a pagar que o fechamento do mês gera para cada pessoa (bônus e comissão juntos). Dia útil = segunda a sexta; feriados não entram. Se a data já passou quando o mês é fechado, vence no dia.";
 
 const DICA_EXECUTOR = "A comissão do técnico nasce por equipamento atendido com o relatório completo (checklist, fotos, medições e formulário que a OS pede) e fica Prevista. Ela é liberada no gatilho escolhido. Na % da venda, cada equipamento ganha a parte da linha (valor ÷ equipamentos da OS).";
-const DICA_RETORNO = "Outra OS de um tipo de retorno, no mesmo equipamento, dentro destes dias depois do serviço: a comissão do técnico fica em revisão (não libera) até o encarregado decidir, em Desempenho › Fechamento. Quem registrou o problema no serviço não entra. 0 desliga.";
+const DICA_RETORNO = "Outra OS de um tipo de retorno, no mesmo equipamento, dentro destes dias depois do serviço: a comissão do técnico fica em revisão (não libera) até o encarregado decidir, em Desempenho › Fechamento. Quem registrou o problema no serviço não entra. É o mesmo prazo do Desempenho: mudar aqui muda lá.";
 const DICA_DIVISAO = "Igual: cada técnico da atividade recebe a mesma parte. Para quem executou: vai para quem marcou o equipamento como feito. % por cargo: pelo cargo de quem estava lá (60/40 entre Técnico e Ajudante, por exemplo). Pelas horas de cada um: proporcional às horas de cada técnico presente na atividade (sem horas registradas, parte igual). Quem fez sozinho recebe tudo. Entra na divisão quem participou da atividade, com ou sem login; quem não tem regra, ou tem regra zero, não recebe e a parte vai para os outros.";
 const DICA_TETO = "O máximo de comissão por mês. O teto da pessoa vence o do cargo. O que passar fica para o mês seguinte (não se perde).";
 const DICA_CONTRATO = "Regras com \"Sobre: Contratos\". A comissão é do vendedor do contrato e nasce prevista quando o contrato vira Ativo. Cada mensalidade recebida dentro da janela libera a parte dela; o valor fixo sai com a 1ª mensalidade recebida. Contrato cancelado ou suspenso para de gerar dali em diante; mensalidade estornada estorna a comissão dela. Contratos de antes não geram nada.";
@@ -106,7 +106,9 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           quando: config.quando, liquidaImpostos: config.liquidaImpostos, vencimentoTipo: vencimento.tipo, vencimentoDia: vencimento.dia,
-          executorQuando: config.executorQuando, retornoDias: config.retornoDias, tiposRetorno: config.tiposRetorno, renovacaoGera: config.renovacaoGera,
+          executorQuando: config.executorQuando, tiposRetorno: config.tiposRetorno, renovacaoGera: config.renovacaoGera,
+          // CF-10: o prazo é o mesmo do Desempenho; só vai quando mudou (um 0 antigo não trava o resto)
+          ...(config.retornoDias !== dados.config.retornoDias ? { retornoDias: config.retornoDias } : {}),
         }),
       });
       const d = await r.json().catch(() => ({}));

@@ -21,6 +21,9 @@ import type { RegraDoMes } from "@/lib/desempenho/painel";
 import type { ConfiguracaoDoDesempenho, PerfilNaConfiguracao } from "@/lib/desempenho/servidor";
 import { CabecalhoDesempenho, Erro, JSON_HEADERS, type PodeDesempenho } from "./comum";
 
+// CF-10: um valor só para o prazo do retorno (o mesmo das Comissões)
+const HINT_PRAZO_RETORNO = "OS corretiva no mesmo equipamento dentro deste prazo, depois de um serviço do colaborador. É o mesmo prazo das Comissões.";
+
 type Cfg = ConfiguracaoDoDesempenho;
 
 async function chamar(url: string, metodo: string, corpo?: unknown): Promise<string | null> {
@@ -418,7 +421,7 @@ function Ajustes({ cfg, aoMudar }: { cfg: Cfg; aoMudar: () => Promise<void> }) {
       </div>
       <div className="px-4 py-4 space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Prazo do retorno (dias)" hint="OS corretiva no mesmo equipamento dentro deste prazo, depois de um serviço do colaborador.">
+          <FormField label="Prazo do retorno (dias)" hint={HINT_PRAZO_RETORNO}>
             <Input aria-label="Prazo do retorno em dias" inputMode="numeric" value={dias} className="tabular-nums" data-campo-retorno-dias
               onChange={(e) => { setDias(e.target.value.replace(/\D/g, "").slice(0, 3)); mexeu(); }} />
           </FormField>

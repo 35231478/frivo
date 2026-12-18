@@ -78,7 +78,9 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
 
   it("busca: acha o cartão pelo rótulo, pela linha de ajuda e pelas opções de dentro, sem acento e sem caixa", () => {
     const achar = (q: string) => ITENS_CONFIGURACOES.filter((i) => itemCasaComBusca(i, q)).map((i) => i.id);
-    expect(achar("ISS")).toEqual(expect.arrayContaining(["preferencias", "dados-fiscais"]));
+    // CF-07: o ISS do orçamento saiu das Preferências e foi para o cartão Orçamentos
+    expect(achar("ISS")).toEqual(expect.arrayContaining(["orcamento", "dados-fiscais"]));
+    expect(achar("ISS")).not.toContain("preferencias");
     expect(achar("marca d'agua")).toEqual(["app-colaborador"]);
     expect(achar("RAIO")).toEqual(["app-colaborador"]);
     expect(achar("tipos de os")).toContain("tipos-os");

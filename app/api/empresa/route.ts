@@ -41,7 +41,7 @@ const empresaUpdateSchema = z.object({
   pixChave: textoBanco(120),
   // Timbre do orçamento: inscrições e responsável técnico padrão (vazio = sem)
   inscricaoEstadual: textoBanco(30),
-  inscricaoMunicipal: textoBanco(30),
+  // CF-08 (Edione, 17/12): a inscrição municipal se edita só em Dados fiscais (/api/fiscal/emitente); aqui não grava
   // CNAE principal: aceita "4321-5/00", grava os 7 dígitos (vazio = sem). Alterar exige Financeiro › Fiscal.
   cnaePrincipal: z.union([z.string(), z.number(), z.null()]).optional().transform((v, ctx) => {
     if (v === undefined) return undefined;
