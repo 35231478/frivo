@@ -134,7 +134,9 @@ async function desfazer(page, urlDaRota) {
  * Explora a tela aberta em `page` (já na rota `urlDaRota`). Devolve { cliques, semAcao: [{nome, papel, seletor}],
  * navegou: [urls], naoClicaveis }. `jaVistos` (Set de chaves) evita repetir a moldura entre as telas.
  */
-export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = "conteudo", jaVistos = new Set(), aoSemAcao }) {
+export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = "conteudo", jaVistos = new Set(), aoSemAcao, tetoMs = 90_000 }) {
+  const inicio = Date.now();
+  const dentroDoTeto = () => Date.now() - inicio < tetoMs; // uma tela pesada não segura a trilha inteira
   const sinais = { janela: 0, dialogoNativo: 0, download: 0, arquivo: 0 };
   const aoPopup = (p) => { sinais.janela++; p.close().catch(() => {}); };
   const aoDialogo = (d) => { sinais.dialogoNativo++; d.dismiss().catch(() => {}); }; // confirm()/alert(): sempre "Cancelar"
@@ -168,7 +170,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       if (naFrente) fila.unshift(...novos); else fila.push(...novos);
     };
     await encher();
-    while (fila.length && resultado.cliques < limite) {
+    while (fila.length && resultado.cliques < limite && dentroDoTeto()) {
       const c = fila.shift();
       jaVistos.add(c.chave);
       // o elemento ainda está lá? (a tela pode ter sido recarregada: procura de novo pela chave)
@@ -219,7 +221,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       if (depois?.menuAberto && !antes.menuAberto && !c.emMenu) {
         const itens = (await marcar()).filter((x) => x.emMenu && !jaVistos.has(x.chave) && !NUNCA_CLICAR.test(x.nome)).slice(0, 12);
         for (const it of itens) {
-          if (resultado.cliques >= limite) break;
+          if (resultado.cliques >= limite || !dentroDoTeto()) break;
           jaVistos.add(it.chave);
           if (!(await page.locator("[role=menu]").count().catch(() => 0))) {
             await loc.click({ timeout: 2000 }).catch(() => {});
