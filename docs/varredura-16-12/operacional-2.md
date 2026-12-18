@@ -198,7 +198,7 @@ O Edione aprovou os itens "Decisão" como recomendado. Um PR por grupo, saindo d
 | #998 (entrou, SQL) | ES-03 | Entrada manual com origem própria "Entrada manual", só nos lançamentos novos. SQL `2027-06-11_estoque_origem_entrada_manual.sql` |
 | #995 (entrou) | EQ-01 | O perfil de acesso do colaborador vale para o login ligado, e "Acesso ao app" cria o login com o perfil escolhido. Trocar o perfil pede Configurações › Gerenciar; não dá para subir acima do próprio perfil nem trocar o próprio |
 | #994 (entrou) | EQ-06, EQ-07, EQ-08, EQ-09, EQ-11, EQ-15, EQ-17 | Perfis de acesso só na gaveta de Configurações (`/perfis-acesso` redireciona); Nova equipe abre o montador; colaborador inativo sem a opção no select; só em Função; "Grupo do ranking"; "Documentação da equipe"; apagados os shims sem chamador |
-| #989 (entrou) | IN-10, IN-11, IN-20 | Telefone, celular e e-mail em Dados, com edição; um Editar só, no cabeçalho; cliente "Inativa"/"Reativar"; a aba Atendimento juntou-se ao Histórico (Atividades, Ordens de serviço, Cadastro, Tudo o que aconteceu) e `?aba=atendimento` abre o Histórico |
+| #989 (entrou) | IN-10, IN-11, IN-20 | Telefone, celular e e-mail em Dados, com edição; um Editar só, no cabeçalho; cliente "Inativa"/"Reativar"; a aba Atendimento juntou-se ao Histórico, confirmado pelo Edione em 18/12 (Atividades, Ordens de serviço, Cadastro, Tudo o que aconteceu) e `?aba=atendimento` abre o Histórico |
 | #1001 (entrou) | CO-07, CO-21 | Compartilhar só compartilha; um Editar (o lápis) e um PDF (Mais ações); "Baixar PDF" não muda mais a situação do pedido de compra; filtro e coluna "Tipo" só com proposta de contrato |
 | #1015 (entrou, SQL) | CO-02, CO-05, CO-06, CO-08, CO-09 | Lead convertido quando gerou contrato ou OS (sem mudar o status gravado); licitação abre em leitura; "Desfazer" do último reajuste enquanto nenhuma cobrança saiu com o valor novo; um Renovar; um "Mover". SQL `2027-06-12_reajuste_desfazer.sql` |
 | #1012 | CF-01 | As preferências do cadastro de cliente passam a valer no formulário, na API e na importação: E-mail, Celular (WhatsApp), Telefone e CEP |
@@ -238,7 +238,6 @@ Desde 16/12 (noite), Configurações, o comportamento do menu lateral e o Painel
   - **CF-01:** ficaram de fora "Exigir RT/ART" (o cliente não tem esse campo) e "Exigir CPF/CNPJ" desligado (o campo é obrigatório no banco). O cliente criado sozinho por lead do site não passa pela regra.
   - **CF-02:** o catálogo `/api/tipos-os` (`lib/cadastros/registro.ts:886`) ainda conta formulários pelo campo antigo. Nenhuma tela usa esse número.
   - **CF-06:** o modelo de e-mail "OS concluída" ficou sem uso e não foi apagado. O envio automático do relatório deixou de pedir a confirmação do cliente.
-  - **IN-20:** a aba Atendimento do cliente juntou-se ao Histórico, que já existia, em vez de só trocar de nome. Falta o Edione confirmar.
   - **EQ-06:** quem tem só Equipes › Gerenciar, sem Configurações, perdeu a lista de perfis.
   - **Teste sensível à meia-noite:** `tests/unit/pronto-janeiro-2-pg.test.ts:355` ("Cheguei inicia a atividade") falha quando o CI roda perto de 00:00 de Brasília, porque a atividade fica agendada para "hoje" e o toque é de um minuto antes. Correção sugerida: `dataAgendada: new Date(tocouEm)`.
   - **Novo equipamento aberto pela lista:** a ficha carrega com `?unidadeId=` no endereço. Inofensivo.
