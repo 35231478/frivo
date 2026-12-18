@@ -104,6 +104,7 @@ describe.skipIf(!URL_PG)("Leva 1: Tipos de OS e Tipos de problema no cadastro pa
     await prisma.pmocCronograma.deleteMany(); await prisma.pmoc.deleteMany();
     await prisma.contratoRecorrenciaLocal.deleteMany(); await prisma.contrato.deleteMany();
     await prisma.atividadeOs.deleteMany(); await prisma.ordemServico.deleteMany();
+    await prisma.formTypeMapping.deleteMany(); await prisma.tipoEquipamentoCustom.deleteMany();
     await prisma.formularioTemplate.deleteMany(); await prisma.tecnico.deleteMany();
     await prisma.tipoOs.deleteMany(); await prisma.tipoProblema.deleteMany();
     await prisma.tipoOs.createMany({ data: [
@@ -138,6 +139,17 @@ describe.skipIf(!URL_PG)("Leva 1: Tipos de OS e Tipos de problema no cadastro pa
     ] });
     await prisma.formularioTemplate.createMany({ data: [
       { id: "f1", empresaId: "e1", nome: "Checklist preventiva", tipoOsId: "tPrev" }, { id: "f2", empresaId: "e1", nome: "Checklist antigo", tipoOsId: "tPrev", ativo: false },
+      { id: "fB", empresaId: "e2", nome: "Checklist da outra", tipoOsId: "tB" },
+    ] });
+    // CF-02: o formulário vale pelo VÍNCULO (tipo de equipamento × tipo de OS), e é por ele que o impacto conta.
+    // O f2 (inativo) também vinculado à preventiva não conta; o da outra empresa, idem.
+    await prisma.tipoEquipamentoCustom.createMany({ data: [
+      { id: "teSplit", empresaId: "e1", nome: "Split" }, { id: "teCassete", empresaId: "e1", nome: "Cassete" }, { id: "teB", empresaId: "e2", nome: "Split da outra" },
+    ] });
+    await prisma.formTypeMapping.createMany({ data: [
+      { empresaId: "e1", tipoEquipamentoId: "teSplit", tipoOsId: "tPrev", formularioTemplateId: "f1" },
+      { empresaId: "e1", tipoEquipamentoId: "teCassete", tipoOsId: "tPrev", formularioTemplateId: "f2" },
+      { empresaId: "e2", tipoEquipamentoId: "teB", tipoOsId: "tB", formularioTemplateId: "fB" },
     ] });
     await prisma.pmoc.create({ data: { id: "pm1", empresaId: "e1", clienteId: "c1", unidadeId: "un1", nome: "PMOC Matriz", dataInicio: new Date("2026-01-01"), dataExpiracao: new Date("2026-12-31") } });
     await prisma.pmocCronograma.create({ data: { id: "pc1", pmocId: "pm1", tipoOsId: "tPrev", dataInicio: new Date("2026-01-01"), diaExecucao: 10 } });

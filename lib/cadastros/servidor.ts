@@ -191,7 +191,8 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         prisma.atividadeOs.count({ where: { empresaId, tipoOsId: id } }),
         prisma.contrato.count({ where: { empresaId, tipoOsRecorrenciaId: id } }),
         prisma.contratoRecorrenciaLocal.count({ where: { empresaId, tipoOsId: id } }),
-        prisma.formularioTemplate.count({ where: { empresaId, tipoOsId: id, ativo: true } }),
+        // CF-02: o formulário vale pelo vínculo (tipo de equipamento × tipo de OS), não pelo antigo "Tipo de OS vinculado"
+        prisma.formularioTemplate.count({ where: { empresaId, ativo: true, formTypeMappings: { some: { empresaId, tipoOsId: id } } } }),
         prisma.pmocCronograma.count({ where: { tipoOsId: id, pmoc: { empresaId } } }),
         prisma.tecnico.count({ where: { empresaId, ativo: true, competencias: { some: { id } } } }),
       ]);

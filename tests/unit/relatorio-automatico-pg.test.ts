@@ -1,17 +1,16 @@
 /**
- * App do técnico (PR6) — RELATÓRIO AO CLIENTE AUTOMÁTICO, de ponta a ponta no servidor: rotas reais com o Prisma real
- * num PostgreSQL real (schema descartável via `prisma db push`). Só o Resend é de mentira.
+ * CF-06 (decisão do Edione, 17/12: "uma escolha só para o envio do relatório") — o RELATÓRIO AO CLIENTE NA CONCLUSÃO
+ * DA OS, de ponta a ponta no servidor: rotas reais com o Prisma real num PostgreSQL real (schema descartável via
+ * `prisma db push`). Só o Resend é de mentira.
  *
- * O que se prova:
- *  - com a opção "OS concluída" (Configurações › E-mail) DESLIGADA, que é o padrão, nada sai (como hoje);
- *  - ligada: a OS que conclui pelo app (ou pelo escritório) manda UM e-mail "OS concluída" com o link do relatório
- *    (a página pública do aceite), para os destinatários de sempre dos e-mails de OS;
- *  - a confirmação pendente conta como pedido enviado por e-mail; assinada no local (mesma subida), o texto não
- *    pede confirmação e o registro do aceite não muda;
- *  - concluir uma visita com outra em aberto não manda nada; reabrir e concluir de novo manda de novo;
- *  - o cliente que não recebe e-mail de OS, empresa sem e-mail configurado ou falha do envio: a OS conclui igual e a
- *    trilha diz o porquê;
- *  - multiempresa: a opção de uma empresa não liga o envio da outra.
+ * Antes havia duas chaves para a mesma coisa: "OS concluída" (Configurações › E-mail, que mandava um e-mail próprio
+ * com o link do aceite) e "Envio do relatório" (Conferir/Automático). Agora vale só a segunda. O que se prova:
+ *  - a chave antiga DESLIGADA e o modo Conferir (o padrão): concluir não manda nada;
+ *  - a configuração ANTIGA é respeitada: "OS concluída" ligada é lida como Automático, e concluir (app ou escritório)
+ *    manda o relatório do Envio do relatório, um e-mail por contato marcado, e não mais o e-mail "OS concluída";
+ *  - as duas ligadas não duplicam: um e-mail por contato por atividade;
+ *  - salvar o Envio do relatório desliga a chave antiga: daí em diante vale só a escolha salva;
+ *  - multiempresa: a chave antiga de uma empresa não liga o envio da outra.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/relatorio-automatico-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,7 +64,7 @@ const opAceite = (atividadeId: string, nome = "João Pereira da Silva", assinatu
 const R_ACEITE = "ordens/[id]/aceite", R_ENVIAR = "ordens/[id]/aceite/enviar", R_PUBLICO = "publico/aceites/[token]/confirmar", R_VISTO = "ordens/[id]/aceite/visto";
 const CLIENTE_IP = { "x-forwarded-for": "200.150.10.5", "user-agent": "Mozilla/5.0 (iPhone) Safari/605" };
 
-describe.skipIf(!URL_PG)("Relatório ao cliente automático na conclusão da OS (PostgreSQL real)", () => {
+describe.skipIf(!URL_PG)("CF-06: uma escolha só para o relatório na conclusão da OS (PostgreSQL real)", () => {
   let prisma: any;
   let n = 0;
   /**
@@ -108,7 +107,7 @@ describe.skipIf(!URL_PG)("Relatório ao cliente automático na conclusão da OS 
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
     const { criptografar } = await import("@/lib/crypto");
-    await Promise.all(["tecnico/sync", "tecnico/atividades/[atividadeId]", R_ACEITE, R_ENVIAR, R_PUBLICO, R_VISTO, "portal/chamados", "ordens/[id]", "configuracoes", "alertas"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
+    await Promise.all(["tecnico/sync", "tecnico/atividades/[atividadeId]", R_ACEITE, R_ENVIAR, R_PUBLICO, R_VISTO, "portal/chamados", "ordens/[id]", "configuracoes", "configuracoes/envio-relatorio", "alertas"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
 
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Clima Total Engenharia Ltda", nomeFantasia: "Clima Total", cnpj: "12.345.678/0001-90", email: "e@x.com" },
@@ -158,108 +157,105 @@ describe.skipIf(!URL_PG)("Relatório ao cliente automático na conclusão da OS 
     await prisma.ordemServico.deleteMany({});
     await prisma.tentativaAcesso.deleteMany({});
     await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo: true, notifOsConcluida: false } });
-    await opcao({ portalAceiteObrigatorio: false, appExibirContatosCliente: true, appExibirDadosCliente: true, aceitePedirAvaliacao: true });
-    await opcao({ portalAceiteObrigatorio: false, aceitePedirAvaliacao: true }, "e2");
+    await opcao({ portalAceiteObrigatorio: false, appExibirContatosCliente: true, appExibirDadosCliente: true, aceitePedirAvaliacao: true, relatorioEnvioModo: "CONFERIR" } as any);
+    await opcao({ portalAceiteObrigatorio: false, aceitePedirAvaliacao: true, relatorioEnvioModo: "CONFERIR" } as any, "e2");
     comoEscritorio();
   });
 
-  const ligar = (v = true, empresaId = "e1") => prisma.emailConfig.update({ where: { empresaId }, data: { notifOsConcluida: v } });
-  const LINK = (token: string) => `https://app.exemplo.com/relatorio/aceite/${token}`;
-  const AUTO = "Relatório enviado ao cliente (automático)", FALHOU = "Relatório automático ao cliente não enviado";
 
-  it("opção DESLIGADA (o padrão): concluir não manda nada nem escreve na trilha", async () => {
+  /** A chave antiga "OS concluída" (Configurações › E-mail), como ficou gravada nas empresas que a ligaram */
+  const chaveAntiga = (v = true, empresaId = "e1") => prisma.emailConfig.update({ where: { empresaId }, data: { notifOsConcluida: v } });
+  const modo = (m: "CONFERIR" | "AUTOMATICO", empresaId = "e1") => opcao({ relatorioEnvioModo: m } as any, empresaId);
+  const R_CONF = "configuracoes/envio-relatorio";
+  const ENVIADO = "Relatório enviado ao cliente";
+  const ANTIGO = "Relatório enviado ao cliente (automático)", ANTIGO_FALHOU = "Relatório automático ao cliente não enviado";
+  /** O e-mail antigo "OS concluída" (com o link do aceite) */
+  const ehOsConcluida = (m: any) => /concluída —/.test(m.subject) || String(m.html).includes("/relatorio/aceite/");
+
+  it("chave antiga desligada e modo Conferir (o padrão): concluir não manda nada", async () => {
     const x = await concluida();
     expect(await statusDa(x.id)).toBe("CONCLUIDA");
     expect(resend.enviados).toHaveLength(0);
-    expect(await historico(x.id, AUTO)).toEqual([]);
-    expect(await historico(x.id, FALHOU)).toEqual([]);
+    expect(await historico(x.id, ENVIADO)).toEqual([]);
+    expect(await historico(x.id, ANTIGO)).toEqual([]);
   });
 
-  it("opção LIGADA: concluir pelo app manda UM e-mail 'OS concluída' com o link do relatório; a confirmação pendente conta como pedido", async () => {
-    await ligar();
+  it("configuração antiga respeitada: 'OS concluída' ligada vale como Automático; sai o relatório do Envio do relatório, não o e-mail 'OS concluída'", async () => {
+    await chaveAntiga();
+    expect((await chamar(R_CONF, "GET", {})).json.modo).toBe("AUTOMATICO");
     const x = await concluida();
     expect(resend.enviados).toHaveLength(1);
     const [m] = resend.enviados;
-    const a = await aceite(x.id);
-    expect(m.to).toBe("manutencao@hospital.com"); // as comunicações de Ordens do cliente
-    expect(m.cc).toEqual(["copia@hospital.com"]); // a cópia do cadastro
-    expect(m.subject).toBe(`Ordem de serviço ${(await prisma.ordemServico.findUnique({ where: { id: x.id } })).numero} concluída — Clima Total`);
-    expect(m.html).toContain(LINK(a.token));
-    expect(m.html).toContain("Ver o relatório");
-    expect(m.html).not.toContain("Confirme o serviço");
-    expect(a).toMatchObject({ situacao: "PENDENTE", envios: 1, enviadoCanal: "EMAIL", enviadoPara: "manutencao@hospital.com" });
-    expect(a.enviadoEm).not.toBeNull();
-    expect(await historico(x.id, AUTO)).toEqual([`${AUTO} | Por e-mail: manutencao@hospital.com, copia@hospital.com | uT`]);
+    expect(m.to).toBe("manutencao@hospital.com"); // o contato marcado para Ordens na aba Comunicação
+    expect(ehOsConcluida(m)).toBe(false);
+    expect(await historico(x.id, ENVIADO)).toEqual([`${ENVIADO} | "Manutenção Preventiva" por e-mail (automático): Seu Jorge (manutencao@hospital.com) | uT`]);
+    expect(await historico(x.id, ANTIGO)).toEqual([]);
+    expect(await historico(x.id, ANTIGO_FALHOU)).toEqual([]);
+    // o aceite não conta pedido por e-mail: o relatório automático não é o pedido de confirmação
+    expect((await aceite(x.id))?.envios ?? 0).toBe(0);
   });
 
-  it("concluiu e o cliente ASSINOU no local na mesma subida: o e-mail não pede confirmação e o aceite fica como foi colhido", async () => {
-    await ligar();
-    const x = await os();
-    comoTecnico();
-    const rs = await sync([opConcluir(x.a), opAceite(x.a)]);
-    expect(rs.map((r: any) => r.ok)).toEqual([true, true]);
-    expect(resend.enviados).toHaveLength(1);
-    expect(resend.enviados[0].html).not.toContain("Confirme o serviço");
-    const a = await aceite(x.id);
-    expect(a).toMatchObject({ situacao: "CONFIRMADO", metodo: "LOCAL", nome: "João Pereira da Silva" });
-    expect(a.envios).toBe(1); // o envio saiu com a confirmação ainda pendente (o técnico assinou logo depois)
-  });
-
-  it("uma visita concluída com outra em aberto não manda nada; a última manda; reabrir e concluir de novo manda de novo", async () => {
-    await ligar();
-    const x = await os({}, [{}, { tecnicoId: "t1" }]);
-    comoTecnico();
-    await sync([opConcluir(x.atividades[0])]);
-    expect(await statusDa(x.id)).not.toBe("CONCLUIDA");
-    expect(resend.enviados).toHaveLength(0);
-    await sync([opConcluir(x.atividades[1])]);
-    expect(await statusDa(x.id)).toBe("CONCLUIDA");
-    expect(resend.enviados).toHaveLength(1);
-    comoEscritorio();
-    expect((await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "EM_ANDAMENTO" })).status).toBe(200);
-    expect(resend.enviados).toHaveLength(1);
-    expect((await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "CONCLUIDA" })).status).toBe(200);
-    expect(resend.enviados).toHaveLength(2);
-    expect((await historico(x.id, AUTO)).map((h) => h.split(" | ").pop())).toEqual(["uT", "uA"]);
-  });
-
-  it("concluir pelo ESCRITÓRIO (status à mão) também manda, uma vez", async () => {
-    await ligar();
+  it("concluir pelo ESCRITÓRIO com a chave antiga ligada também manda, uma vez; reabrir e concluir de novo não duplica", async () => {
+    await chaveAntiga();
     const x = await os({}, [{ status: "CONCLUIDA" }]);
     expect((await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "CONCLUIDA" })).status).toBe(200);
     expect(resend.enviados).toHaveLength(1);
-    expect(resend.enviados[0].html).toContain(LINK((await aceite(x.id)).token));
+    expect(ehOsConcluida(resend.enviados[0])).toBe(false);
+    expect((await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "EM_ANDAMENTO" })).status).toBe(200);
+    expect((await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "CONCLUIDA" })).status).toBe(200);
+    expect(resend.enviados).toHaveLength(1);
   });
 
-  it("sem como enviar, a OS conclui igual e a trilha diz o porquê: cliente sem e-mail de OS, empresa sem e-mail, falha do envio", async () => {
-    await ligar();
-    const semOs = await concluida({ clienteId: "cNao" });
-    expect(await statusDa(semOs.id)).toBe("CONCLUIDA");
-    expect(await historico(semOs.id, FALHOU)).toEqual([`${FALHOU} | o cliente não recebe e-mails de OS (cadastro do cliente) | uT`]);
-
-    await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo: false } });
-    const semEmail = await concluida();
-    expect(await historico(semEmail.id, FALHOU)).toEqual([`${FALHOU} | e-mail da empresa não configurado | uT`]);
-    await prisma.emailConfig.update({ where: { empresaId: "e1" }, data: { ativo: true } });
-
-    resend.falhar = true;
-    const falha = await concluida();
-    expect(await statusDa(falha.id)).toBe("CONCLUIDA");
-    expect(await historico(falha.id, FALHOU)).toEqual([`${FALHOU} | falha no envio: Domínio não verificado | uT`]);
-    expect((await aceite(falha.id)).envios).toBe(0); // não conta pedido que não saiu
-    expect(resend.enviados).toHaveLength(1); // só a tentativa que falhou: sem destinatário ou sem e-mail, nem tenta
-  });
-
-  it("multiempresa: a opção ligada em uma empresa não manda e-mail pela outra", async () => {
-    await ligar(true, "e1");
-    await prisma.emailConfig.upsert({ where: { empresaId: "e2" }, create: { empresaId: "e2", ativo: true, apiKey: "x", remetente: "o@outra.com", notifOsConcluida: false }, update: { notifOsConcluida: false } });
-    const { relatorioAutomaticoAoCliente } = await import("@/lib/os/aceite-server");
+  it("as duas ligadas (chave antiga e Automático): um e-mail por contato por atividade, sem duplicar", async () => {
+    await chaveAntiga();
+    await modo("AUTOMATICO");
     const x = await concluida();
+    expect(resend.enviados).toHaveLength(1);
+    expect(resend.enviados.filter(ehOsConcluida)).toHaveLength(0);
+    expect(await historico(x.id, ENVIADO)).toHaveLength(1);
+  });
+
+  it("a conclusão segue a escolha única: Automático manda; salvar Conferir desliga a chave antiga e daí em diante nada sai", async () => {
+    await modo("AUTOMATICO");
+    await concluida();
+    expect(resend.enviados).toHaveLength(1);
+
+    await chaveAntiga();
     resend.enviados.length = 0;
-    // a OS é da e1: pedir pela e2 não acha nada (nem vaza)
-    expect(await relatorioAutomaticoAoCliente(x.id, "e2", null)).toEqual({ enviado: false, motivo: "opção desligada" });
-    await ligar(true, "e2");
-    expect(await relatorioAutomaticoAoCliente(x.id, "e2", null)).toEqual({ enviado: false, motivo: "OS não concluída" });
+    const salvo = await chamar(R_CONF, "PUT", {}, { modo: "CONFERIR", mensagem: null });
+    expect(salvo.status).toBe(200);
+    expect(salvo.json.modo).toBe("CONFERIR");
+    expect((await prisma.emailConfig.findUnique({ where: { empresaId: "e1" } })).notifOsConcluida).toBe(false);
+    const x = await concluida();
+    expect(await statusDa(x.id)).toBe("CONCLUIDA");
     expect(resend.enviados).toHaveLength(0);
+  });
+
+  it("sem como enviar com a chave antiga ligada: a OS conclui igual e a trilha diz o porquê", async () => {
+    await chaveAntiga();
+    const x = await concluida({ clienteId: "c2" }); // o shopping não tem contato marcado para Ordens
+    expect(await statusDa(x.id)).toBe("CONCLUIDA");
+    expect(resend.enviados).toHaveLength(0);
+    expect(await historico(x.id, "Relatório ao cliente não enviado")).toEqual([
+      'Relatório ao cliente não enviado | "Manutenção Preventiva" automático: nenhum contato marcado para receber relatório por e-mail (aba Comunicação do cliente) | uT',
+    ]);
+  });
+
+  it("multiempresa: a chave antiga ligada em uma empresa não liga o envio da outra", async () => {
+    await chaveAntiga(true, "e1");
+    await prisma.emailConfig.upsert({ where: { empresaId: "e2" }, create: { empresaId: "e2", ativo: true, apiKey: "x", remetente: "o@outra.com", notifOsConcluida: false }, update: { notifOsConcluida: false } });
+    const { configDoEnvio } = await import("@/lib/relatorio-envio/server");
+    expect((await configDoEnvio("e1")).modo).toBe("AUTOMATICO");
+    expect((await configDoEnvio("e2")).modo).toBe("CONFERIR");
+    comoEscritorio(permissoesTotais(), "e2");
+    expect((await chamar(R_CONF, "GET", {})).json.modo).toBe("CONFERIR");
+    // salvar na e2 não mexe na chave da e1
+    expect((await chamar(R_CONF, "PUT", {}, { modo: "CONFERIR", mensagem: null })).status).toBe(200);
+    expect((await prisma.emailConfig.findUnique({ where: { empresaId: "e1" } })).notifOsConcluida).toBe(true);
+  });
+
+  it("o e-mail antigo 'OS concluída' não existe mais: nenhuma função o manda", async () => {
+    const mod: Record<string, unknown> = await import("@/lib/os/aceite-server");
+    expect(mod.relatorioAutomaticoAoCliente).toBeUndefined();
   });
 });

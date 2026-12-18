@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { equipamentoNoExtrato, type PapeisDaPessoa } from "./frase";
 import { medicoesDaOrigem } from "@/lib/faturamento-os";
 import { aplicarTetos, inicioDoMesSeguinte, type Excedente, type TetoComissao } from "./executor";
+import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
 import { ultimosCustos } from "@/lib/estoque/custo";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import {
@@ -865,7 +866,7 @@ export const MSG_REFERENCIA = "Pessoa, cargo ou serviço não encontrado nesta e
 /** A tela de Comissões: as regras (com os nomes), a configuração da empresa e as opções dos seletores */
 export async function telaDeComissoes(empresaId: string) {
   const { tetosDaEmpresa } = await import("./executor-server");
-  const [regras, cfg, pessoas, cargos, servicos, tiposOs, tiposRetorno, tetos] = await Promise.all([
+  const [regras, cfg, pessoas, cargos, servicos, tiposOs, tiposRetorno, tetos, retornoDias] = await Promise.all([
     prisma.comissaoRegra.findMany({
       where: { empresaId }, orderBy: [{ ativo: "desc" }, { criadoEm: "asc" }],
       select: {
@@ -873,13 +874,15 @@ export async function telaDeComissoes(empresaId: string) {
         divisao: true, divisaoCargos: true, tipoContrato: true, meses: true, usuario: { select: { nome: true } }, cargo: { select: { nome: true } }, servico: { select: { nome: true } },
       },
     }),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { comissaoQuando: true, comissaoLiquidaImpostos: true, comissaoVencimentoTipo: true, comissaoVencimentoDia: true, comissaoExecutorQuando: true, comissaoRetornoDias: true, comissaoRenovacaoGera: true } }),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { comissaoQuando: true, comissaoLiquidaImpostos: true, comissaoVencimentoTipo: true, comissaoVencimentoDia: true, comissaoExecutorQuando: true, comissaoRenovacaoGera: true } }),
     prisma.usuario.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.cargo.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.servico.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, categoria: true } }),
     prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.desempenhoTipoRetorno.findMany({ where: { empresaId }, select: { tipoOsId: true } }),
     tetosDaEmpresa(empresaId),
+    // CF-10: o prazo do retorno é o do Desempenho (um valor só)
+    retornoDiasDaEmpresa(empresaId),
   ]);
   const categorias = [...new Set(servicos.map((s) => s.categoria?.trim()).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return {
@@ -893,7 +896,7 @@ export async function telaDeComissoes(empresaId: string) {
       quando: (cfg?.comissaoQuando ?? "RECEBIMENTO") as Quando, liquidaImpostos: cfg?.comissaoLiquidaImpostos ?? false,
       vencimento: lerVencimento(cfg?.comissaoVencimentoTipo, cfg?.comissaoVencimentoDia),
       // COM-2: o técnico e os tipos de OS que contam como retorno (a mesma lista do Desempenho)
-      executorQuando: (cfg?.comissaoExecutorQuando ?? "CONCLUSAO_OS") as QuandoExecutor, retornoDias: cfg?.comissaoRetornoDias ?? 30,
+      executorQuando: (cfg?.comissaoExecutorQuando ?? "CONCLUSAO_OS") as QuandoExecutor, retornoDias,
       tiposRetorno: tiposRetorno.map((t) => t.tipoOsId),
       // COM-1.2: a renovação do contrato abre um ciclo novo de comissão
       renovacaoGera: cfg?.comissaoRenovacaoGera ?? false,
