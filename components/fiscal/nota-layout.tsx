@@ -44,7 +44,7 @@ export function OpcoesNota({ opcoes, valor, rotulo, ...dados }: {
       <div className="inline-flex rounded-lg border border-surface-border overflow-hidden" role="group" aria-label={rotulo}>
         {opcoes.map((o) => (
           <span key={o.id} aria-pressed={o.id === valor} data-opcao={o.id}
-            className={cn("px-4 py-2 text-sm", o.id === valor ? "bg-acento text-white font-medium" : "bg-surface-alt/60 text-ink-muted")}>
+            className={cn("px-4 py-2 text-sm whitespace-nowrap", o.id === valor ? "bg-acento text-white font-medium" : "bg-surface-alt/60 text-ink-muted")}>
             {o.rotulo}
           </span>
         ))}
