@@ -14,6 +14,9 @@ export default defineConfig({
     // num shard carregado do CI, só esse import passa dos 5 s padrão (tela do técnico, cadastro por foto). O prazo
     // maior é para o import, não para a regra: um teste travado ainda cai, em 30 s.
     testTimeout: 30_000,
+    // Os testes com PostgreSQL real criam o próprio schema no beforeAll (`prisma db push`). Num shard carregado do CI
+    // isso passa dos 10 s padrão do gancho e o arquivo inteiro cai sem testar nada (erro-campo-cliente-pg, 18/12).
+    hookTimeout: 120_000,
     // next-auth importa "next/server" sem extensão (ESM): processado pelo Vite, resolve normal.
     // Necessário para testar o Auth.js real (tests/unit/sessao-ativa.test.ts).
     server: { deps: { inline: ["next-auth"] } },
