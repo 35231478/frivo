@@ -81,6 +81,8 @@ export interface ContaView {
   lancamentoId?: string | null; lancamentoNumero?: string | null; parcelaNumero?: number | null; parcelaTotal?: number | null;
   /** Repetir lançamento (PR 4): a regra, o número no conjunto ("5/12") e quantas seguintes ainda estão em aberto */
   recorrenciaId?: string | null; recorrenciaNumero?: number | null; recorrenciaTotal?: number | null; recorrenciaProximas?: number;
+  /** Número da parcela (18/12): a cobrança da competência do contrato, "7/12" (sem fim, "7"); calculada no servidor */
+  contratoParcela?: number | null; contratoParcelaTotal?: number | null;
   /** Perda: o saldo dado como perdido na marcação */
   valorPerda?: number | null;
   /** Faz parte de uma renegociação (a conta nova ou parcela dela) / a renegociação para onde foi o saldo */
