@@ -19,7 +19,7 @@ O que conta como ponta solta:
   a produção.
 - **Usuário de outra empresa:** cada tela foi aberta pelo administrador da Gelo Sul (empresa sem dados de partida, que lança os
   próprios registros) e pelo administrador da Polar (empresa com um mês de operação). A Gelo Sul nunca deve ver nada da Polar.
-- **Portal:** dois acessos na Polar, no mesmo cliente: Administrador e Usuário de local.
+- **Portal:** dois acessos na Polar, no mesmo cliente: Administrador e Usuário de local (detalhes na seção do portal).
 - **Build de produção** (`next build` + `next start`), telas em 1440x900 e 390x844 (Chromium com emulação de celular).
 - **Robô** (script fora do repositório): carrega cada rota nas duas larguras, registra erro de página, console, HTTP ≥ 400,
   rolagem horizontal, emoji e frases de IA, tira o print e clica em até 30 controles por tela no desktop. Toda gravação
@@ -185,6 +185,42 @@ Todos conferem.
 - nenhum emoji nem frase de IA.
 
 Exceção: VF-09.
+
+### Portal do cliente (Polar, cliente Colégio Novo Horizonte)
+
+Dois acessos no mesmo cliente:
+- **Administrador:** todos os locais, com o financeiro.
+- **Usuário de local:** só a Matriz.
+
+Para testar o recorte por local, a base de QA ganhou o local "Anexo QA", com 3 equipamentos e 4 OS. Assim, a Matriz ficou com
+10 equipamentos e 13 OS. Cada célula vale para os dois perfis, salvo quando a célula diz outra coisa. O portal não tem
+equivalente no CA, então a referência é o próprio sistema.
+
+| Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Início | — | ok (administrador: "2 faturas em aberto", 750,50 = 300 + 450,50; local: sem o card de faturas) | — | — | — | ok (local) | — | — | — | — | — | ok | VP-02 | ok |
+| Chamados | ok (Abrir chamado, nos dois perfis) | ok (detalhe e linha do tempo) | ok (Enviar resposta aparece na linha do tempo; Adicionar anexo) | D-10 | ok ("1263" acha 1) | ok (abas 2, 3, 12 e 17 no administrador, que somam 17; 2, 3, 8 e 13 no local; local "Anexo QA": 4) | — (o mais novo primeiro) | — | — | — | — | ok (o local vê só a Matriz) | ok | ok |
+| Registrar reclamação | ok | — | — | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Equipamentos | — (cadastro da empresa) | ok (detalhe com histórico; o local vê só as OS do seu local) | — | — | ok ("auditório" 2, "AeroClima" 2, "PAT-146" 1, iguais ao banco) | ok (local "Anexo QA": 3; tipo "Piso-Teto": 2; agrupar por local) | — | — | — | — | — | ok (administrador 13, local 10) | ok | ok |
+| Agenda | — | ok (4 próximas visitas) | — | — | — | ok (local) | — | — | — | — | — | ok | ok | ok |
+| Documentos | — | ok | — | — | — | ok (mês do relatório) | — | — | — | ok (PDF do relatório mensal baixa) | — | ok | ok | ok |
+| Faturas | — | ok (10 pagamentos = os 10 recebidos do banco, 21.500,00; "Em aberto" 750,50 = 300 + 450,50; "1 vencido") | — | — | — | — | — | — | — | — (boleto: só registrado) | — | ok (o local vê "Sem permissão") | VP-01 | ok |
+| Orçamentos | — | ok (abre a proposta com Imprimir / PDF) | — | — | — | ok (local) | — | — | — | ok | — | ok (o local vê "Sem permissão") | ok | ok |
+| Obras, Pedido de compra | — | ok (vazios, com a frase do que aparece ali) | — | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Pessoas | ok (Convidar; sem e-mail configurado, oferece o link pelo WhatsApp; o contador vai a 3 de 3) | ok | ok (Trocar locais) | ok (Inativar com confirmação na linha; a vaga volta: 2 de 3) | — | — | — | — | — | — | — | ok (só o administrador, com a autogestão ligada na ficha do cliente) | ok | ok |
+| Minha conta | — | ok | ok (Cargo grava e volta depois de recarregar) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Trocar a senha | — | — | ok (senha atual errada: "Senha atual incorreta.") | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Entrar, Esqueci a senha, Sair | — | ok | — | — | — | — | — | — | — | — | — | ok (depois de Sair, o painel volta para a entrada) | ok | ok |
+
+Conta à mão no financeiro do portal: o Colégio tem 12 contas a receber.
+- **10 recebidas:** 6 de 2.100 + 950 + 4.250 + 1.050 + 2.650 = 21.500. A lista "Pagamentos" mostra as mesmas 10.
+- **2 previstas:** 2.100 do contrato, para janeiro, e 6.548,80 do orçamento aprovado. Não aparecem no portal, porque
+  previsão não é cobrança. Está certo.
+- **2 contas de QA em aberto,** uma vencida (300) e uma a vencer (450,50). Aparecem com "Em aberto: R$ 750,50 · 1 vencido",
+  e o painel mostra o mesmo valor.
+
+Robô do portal: 16 rotas, nos dois perfis, em 1440 e 390. Nenhum erro de página, nenhum HTTP ≥ 500 e nenhuma rolagem
+horizontal. O endereço inexistente mostra "Página não encontrada".
 
 ## Achados
 
@@ -401,6 +437,19 @@ Exceção: VF-09.
 - **Conferido:** Polar, "Todas": o CSV traz as 2 linhas da tela, 42,00 + 85,40 = 127,40, o mesmo do card.
 - **Print:** `prints/cobertura/despesas-campo-exportar-antes-1440.png` e `...-depois-1440.png`.
 
+### VP-01: "Boletos em aberto" lista conta sem boleto
+- **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
+- **Problema:** em Faturas, a seção se chama "Boletos em aberto", mas lista toda conta em aberto. A conta sem boleto aparece
+  com "Boleto indisponível · fale com a empresa". No Início, o mesmo grupo se chama "faturas em aberto".
+- **Recomendação:** chamar a seção de "Em aberto" quando a mexida na área de boleto for liberada.
+
+### VP-02: "Vencimento" ao lado de "1 vencida" parece a data de todas
+- **Gravidade:** Baixa. **Situação:** corrigido.
+- **Problema:** no Início do administrador, o card "2 faturas em aberto" mostrava "1 vencida" e "Vencimento 05/01/2027". A
+  vencida era de 10/12; 05/01 é a próxima.
+- **Correção:** com mais de uma fatura, o texto passa a ser "Próximo vencimento". Com uma só, continua "Vencimento".
+- **PR:** #1088. **Print:** `prints/cobertura/portal-inicio-vencimento-antes-1440.png` e `...-depois-1440.png`.
+
 ### D-07: ordenar pelo nome que aparece na lista (VF-16)
 - **Hoje:** as listas ordenam o cliente pela razão social e mostram o nome fantasia.
 - **Recomendação:** ordenar pelo nome que aparece (o fantasia, ou a razão social quando não há fantasia), como o CA.
@@ -437,6 +486,13 @@ Exceção: VF-09.
 - **Recomendação:** como no CA, Excluir quando não há uso (a mesma contagem do aviso de Inativar) e Inativar quando há.
   - Mexe em `lib/cadastros/registro.ts`, que os PRs #1054 e #1057 também alteram.
   - Entra junto com o VF-10, depois que esses dois PRs entrarem.
+
+### D-10: o cliente cancelar o chamado que abriu (portal)
+- **Hoje:** o chamado aberto pelo portal só pode ser cancelado pela empresa. O cliente que abriu por engano escreve
+  na linha do tempo.
+- **Recomendação:** "Cancelar chamado" no detalhe enquanto o chamado não tem visita agendada, com o motivo indo para a
+  linha do tempo. Depois de agendado, só pela empresa.
+  - Muda o fluxo de atendimento (quem pode encerrar), por isso fica para decidir.
 
 ## Fora desta frente
 
