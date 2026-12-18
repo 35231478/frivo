@@ -144,7 +144,7 @@ const STATUS_RECEBER_ABERTA = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
 const STATUS_PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
 /** A despesa sem fornecedor (opcional, como no CA) fica sem nome: o "—" da lista saía como "— · Banco do Brasil" */
-const nomeFornecedor = (c: Parameters<typeof fornecedorDaConta>[0]) => { const f = fornecedorDaConta(c); return f.id || f.semCadastro ? f.nome : ""; };
+const nomeFornecedor = (c: Parameters<typeof fornecedorDaConta>[0]) => { const f = fornecedorDaConta(c); return f.id || c.fornecedor ? f.nome : ""; };
 
 /**
  * Os lançamentos do Frivo da conta que ainda podem ser par, com data entre `de` e `ate` ("AAAA-MM-DD", inclusivos) e
@@ -531,7 +531,8 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
       data: {
         empresaId: p.empresaId, numero: await proximoNumeroContaPagar(p.empresaId, tx), descricao,
         fornecedorId: fornecedor.fornecedorId ?? null, fornecedor: fornecedor.nome ?? "", fornecedorCnpj: fornecedor.documento ?? null,
-        valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: item.data,
+        // A competência é a data do banco, como na receita acima (sem ela, o Clonar abria com a competência vazia)
+        valorTotal: valor, valorPago: 0, saldoRestante: valor, status: "PENDENTE", dataVencimento: item.data, dataCompetencia: item.data,
         contaBancariaId: item.contaBancariaId, categoriaId: categoria.categoriaId ?? null, centroCustoId: centro.centroCustoId ?? null,
         criadoPorId: p.usuarioId ?? null,
       },
