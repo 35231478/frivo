@@ -340,7 +340,7 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
     const r = await chamar("checklist-diario/config", "PUT", corpo);
     expect(r.status).toBe(200);
     // já estava ligada (antes de o sistema guardar o dia): continua sem limite
-    expect(r.json).toEqual({ ativo: true, dias: [1, 3, 5], templateId: "tpl", todos: false, tecnicos: ["t1", "t3"], desde: null });
+    expect(r.json).toEqual({ ativo: true, dias: [1, 3, 5], templateId: "tpl", todos: false, tecnicos: ["t1", "t3"], desde: null, frequencia: "DIARIO" }); // FR 4: a frequência do modelo vem junto
     expect((await chamar("checklist-diario/config", "GET")).json).toEqual(r.json);
     expect((await chamar("checklist-diario/config", "PUT", { ...corpo, templateId: "tpl-x" })).status).toBe(400);
     expect((await chamar("checklist-diario/config", "PUT", { ...corpo, tecnicos: ["tx"] })).status).toBe(400);

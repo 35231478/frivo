@@ -26,8 +26,11 @@ export interface Guardado {
 }
 
 export const GUARDADO_VAZIO: Guardado = { pendentes: [], registros: [], erro: null };
-/** Quantos dias de registro o aparelho guarda (o porteiro só olha hoje) */
-export const DIAS_GUARDADOS = 14;
+/**
+ * Quantos dias de registro o aparelho guarda. O porteiro olha hoje e, com a frequência mensal do modelo (FR 4), o
+ * checklist feito no mês: cabe um mês inteiro
+ */
+export const DIAS_GUARDADOS = 35;
 const CHAVE = "porteiro:diario";
 
 /** Registra um envio: entra na fila e marca o dia (o "feito" vale sobre o "não vou usar" do mesmo dia) */

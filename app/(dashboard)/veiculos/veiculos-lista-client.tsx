@@ -87,7 +87,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
     { id: "doc_vencendo", rotulo: "Documento vencendo", valor: resumo.docVencendo, icone: FileWarning, cor: "text-atencao-texto", ativo: f.aviso === "doc_vencendo" || f.aviso === "documentos", onClick: () => alternarAviso("doc_vencendo") },
     { id: "revisao_vencida", rotulo: "Revisão vencida", valor: resumo.revisaoVencida, icone: Wrench, cor: "text-atrasado", ativo: f.aviso === "revisao_vencida", onClick: () => alternarAviso("revisao_vencida") },
     { id: "revisao_proxima", rotulo: `Revisão em ${resumo.diasAviso ?? VEICULO_AVISO_DIAS_PADRAO} dias`, valor: resumo.revisaoProxima, icone: Wrench, cor: "text-atencao-texto", ativo: f.aviso === "revisao_proxima", onClick: () => alternarAviso("revisao_proxima") },
-    ...(resumo.semChecklist != null ? [{ id: "sem_checklist", rotulo: "Sem checklist hoje", valor: resumo.semChecklist, icone: ClipboardX, cor: "text-ink-muted", ativo: f.aviso === "sem_checklist", onClick: () => alternarAviso("sem_checklist") }] : []),
+    ...(resumo.semChecklist != null ? [{ id: "sem_checklist", rotulo: "Sem checklist", valor: resumo.semChecklist, icone: ClipboardX, cor: "text-ink-muted", ativo: f.aviso === "sem_checklist", onClick: () => alternarAviso("sem_checklist") }] : []),
   ];
   const contadoresUi = <ContadoresLista contadores={contadores} />;
   const alternar = <AlternarVisao visao={visao} onTrocar={trocarVisao} />;
@@ -169,7 +169,7 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
     { value: "doc_vencido", label: "Documento vencido" }, { value: "doc_vencendo", label: "Documento vencendo" },
     { value: "documentos", label: "Documento vencido ou vencendo" },
     { value: "revisao_vencida", label: "Revisão vencida" }, { value: "revisao_proxima", label: `Revisão em ${diasAviso ?? VEICULO_AVISO_DIAS_PADRAO} dias` },
-    ...(usaChecklist || f.aviso === "sem_checklist" ? [{ value: "sem_checklist" as const, label: "Sem checklist hoje" }] : []),
+    ...(usaChecklist || f.aviso === "sem_checklist" ? [{ value: "sem_checklist" as const, label: "Sem checklist" }] : []),
   ];
   return [
     {
@@ -207,7 +207,7 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
 
 /* ───────── Avisos da linha ───────── */
 function Avisos({ v, vazio }: { v: VeiculoLinha; vazio?: React.ReactNode }) {
-  // "Sem checklist hoje" fica só no indicador do topo (em toda linha viraria ruído); na linha, só o que pede ação
+  // "Sem checklist" (no período, FR 4) fica só no indicador do topo (em toda linha viraria ruído); na linha, só o que pede ação
   const checklistAlerta = v.checklistHoje === "COM_ALERTAS";
   const tem = v.documento || v.revisao || checklistAlerta;
   if (!tem) return <>{vazio ?? null}</>;

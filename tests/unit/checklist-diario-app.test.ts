@@ -212,7 +212,7 @@ describe("a fila do aparelho (pura)", () => {
   const envio = (situacao: "FEITO" | "NAO_VAI_USAR", dia = HOJE, clientId = `c-${Math.random()}`) =>
     (situacao === "FEITO" ? { clientId, dia, feitoEm: "x", veiculoId: "v1", situacao, templateId: "tpl", itens: [] } : { clientId, dia, feitoEm: "x", veiculoId: "v1", situacao }) as any;
 
-  it("o 'feito' vale sobre o 'não vou usar' do mesmo dia; outro 'não vou usar' não rebaixa; guarda 14 dias", () => {
+  it("o 'feito' vale sobre o 'não vou usar' do mesmo dia; outro 'não vou usar' não rebaixa; guarda 35 dias (FR 4: o mês)", () => {
     let g = comEnvio(GUARDADO_VAZIO, envio("NAO_VAI_USAR"));
     expect(situacaoLocal(g, HOJE)).toBe("NAO_VAI_USAR");
     g = comEnvio(g, envio("FEITO"));
@@ -222,9 +222,9 @@ describe("a fila do aparelho (pura)", () => {
     expect(g.pendentes).toHaveLength(3);
     expect(situacaoLocal(g, ONTEM)).toBeNull();
     let h = GUARDADO_VAZIO;
-    for (let d = 1; d <= 20; d++) h = comEnvio(h, envio("FEITO", `2027-01-${String(d).padStart(2, "0")}`));
-    expect(h.registros).toHaveLength(14);
-    expect(h.registros[0].dia).toBe("2027-01-20");
+    for (let d = 0; d < 40; d++) h = comEnvio(h, envio("FEITO", new Date(Date.UTC(2027, 0, 1 + d)).toISOString().slice(0, 10)));
+    expect(h.registros).toHaveLength(35);
+    expect(h.registros[0].dia).toBe("2027-02-09");
     // o mesmo envio de novo não entra duas vezes na fila
     const e = envio("FEITO", HOJE, "fixo");
     expect(comEnvio(comEnvio(GUARDADO_VAZIO, e), e).pendentes).toHaveLength(1);

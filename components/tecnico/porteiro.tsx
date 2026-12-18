@@ -20,6 +20,7 @@ import { reduzirImagem } from "@/lib/imagem-cliente";
 import { novoId } from "@/lib/tecnico/offline/motor";
 import { itemGeraAlerta, primeiroObrigatorioFaltando, type RespostaDoItem } from "@/lib/veiculos/checklist";
 import { hojeBR, MAX_MOTIVO, NOMES_DIAS, diaDaSemana, porteiroAberto, type ResumoPorteiro, type SituacaoDiario } from "@/lib/checklist-diario/regras";
+import { fimDoPeriodo, frequenciaValida, textoPrazoChecklist } from "@/lib/veiculos/frequencia-checklist";
 import { FilaDiario, armazemDoBanco, armazemNaMemoria, feitoParaCorrigir, situacaoLocal, type FeitoLocal, type Guardado } from "@/lib/checklist-diario/aparelho";
 import type { EnvioDiario } from "@/lib/checklist-diario/envio";
 import { BotaoDitar } from "@/components/tecnico/captura";
@@ -97,7 +98,7 @@ export function usePorteiro(resumo: ResumoPorteiro | null | undefined, opcoes: {
   const situacaoHoje: SituacaoDiario | null = local === "FEITO" || servidor === "FEITO" ? "FEITO" : local ?? servidor;
   // Enquanto o banco do aparelho abre (ou a fila é lida), nem trava nem libera às cegas; sem banco, segue sem esperar
   const carregando = !!resumo && !guardado && (fila ? true : !semBanco);
-  const abertoPelaRegra = !!resumo && porteiroAberto(resumo, hoje, guardado?.registros.map((r) => r.dia) ?? []);
+  const abertoPelaRegra = !!resumo && porteiroAberto(resumo, hoje, guardado?.registros ?? []);
   const servidorFeito = resumo?.feitoHoje && resumo.diaServidor === hoje ? { dia: hoje, ...resumo.feitoHoje } : null;
   const feitoHoje = situacaoHoje === "FEITO" ? feitoParaCorrigir(guardado, servidorFeito, hoje) : null;
   return {
@@ -135,6 +136,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
   const [fotosVeiculo, setFotosVeiculo] = useState<FotosPorAngulo>({});
   const { motor } = useTecnico();
   const { modelo, veiculo } = resumo;
+  const frequencia = frequenciaValida(resumo.frequencia);
 
   const base = () => ({ clientId: novoId(), dia: porteiro.hoje, feitoEm: new Date().toISOString(), veiculoId: veiculo.id });
 
@@ -181,6 +183,12 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
           <span className="text-base font-semibold text-ink-muted">{veiculo.modelo}</span>
         </h1>
         <p className="text-sm text-ink-muted" data-porteiro-dia>{dataPorExtenso(porteiro.hoje)}</p>
+        {/* FR 4: semanal, quinzenal ou mensal, o prazo do checklist (um por período; feito, o app libera até o fim dele) */}
+        {frequencia !== "DIARIO" && !corrigir && (
+          <p className="text-sm text-ink-muted" data-porteiro-prazo>
+            {textoPrazoChecklist(frequencia, dataPorExtenso(fimDoPeriodo(frequencia, porteiro.hoje)))}
+          </p>
+        )}
         {(corrigir || trocando) && (
           <p className="pt-2 text-sm text-ink-muted" data-porteiro-texto>
             {corrigir ? <><span className="block">Corrigindo o checklist de hoje: vale até o fim do dia e o gestor vê o que mudou.</span>

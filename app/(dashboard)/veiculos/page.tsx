@@ -7,6 +7,8 @@ import {
   TIPOS_VEICULO, datasAviso, lerFiltrosVeiculos, montarOrderByVeiculos, montarWhereVeiculos, whereAviso,
 } from "@/lib/veiculo-listagem";
 import { diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
+import { whereChecklistNoPeriodo } from "@/lib/veiculos/frequencia-checklist";
+import { chaveDiaBR } from "@/lib/fuso";
 import { VeiculosListaClient, type VeiculoLinha } from "./veiculos-lista-client";
 
 export const metadata: Metadata = { title: "Veículos" };
@@ -27,7 +29,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
   // Os dias de aviso da empresa (Configurações; padrão de fábrica 30): os chips, o filtro e o destaque da linha
   const dias = await diasAvisoVeiculoDaEmpresa(empresaId);
   const where = montarWhereVeiculos(empresaId, f, {}, dias);
-  const { inicioHoje, limite, inicioHojeInstante } = datasAviso(new Date(), dias);
+  const { inicioHoje, limite } = datasAviso(new Date(), dias);
   const avisoComDias = (a: Parameters<typeof whereAviso>[0]) => whereAviso(a, new Date(), dias);
 
   // ── Página atual (paginação no servidor; fotos NÃO vêm aqui — só se existem) ──
@@ -54,7 +56,8 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       : Promise.resolve([]),
     ids.length
       ? prisma.checklistPreenchido.findMany({
-          where: { veiculoId: { in: ids }, criadoEm: { gte: inicioHojeInstante }, inativadoEm: null }, // inativado não conta
+          // FR 4: o checklist que vale no período do modelo dele (o diário, hoje; o semanal, a semana…); inativado não conta
+          where: { veiculoId: { in: ids }, ...whereChecklistNoPeriodo(chaveDiaBR(new Date())) },
           select: { veiculoId: true, status: true }, orderBy: { criadoEm: "desc" },
         })
       : Promise.resolve([]),

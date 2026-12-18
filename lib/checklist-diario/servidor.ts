@@ -12,6 +12,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { diaCivilDeChave } from "@/lib/fuso";
+import { fimDoPeriodo, inicioDoPeriodo } from "@/lib/veiculos/frequencia-checklist";
 import { itemGeraAlerta, statusPelosAlertas, type ItemDoModelo } from "@/lib/veiculos/checklist";
 import {
   colaboradorObrigado, correcaoNoPrazo, decidirGravacao, desdeAoSalvar, diaAceito, hojeBR, horarioDoToque, linhasDoHistorico, MSG_CORRECAO_FORA_DO_DIA, MSG_CORRECAO_INATIVADO,
@@ -26,6 +27,8 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export const SELECT_CONFIG_DIARIO = {
   checklistDiarioAtivo: true, checklistDiarioDias: true, checklistDiarioTemplateId: true, checklistDiarioTodos: true, checklistDiarioTecnicos: true,
   checklistDiarioDesde: true,
+  // FR 4: a frequência do modelo escolhido vale (diário, semanal, quinzenal, mensal)
+  checklistDiarioTemplate: { select: { frequencia: true } },
 } as const satisfies Prisma.ConfiguracaoSelect;
 
 export const chaveDoDia = (d: Date) => d.toISOString().slice(0, 10);
@@ -65,6 +68,17 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
     select: { situacao: true, checklist: { select: { inativadoEm: true, observacaoGeral: true, itens: { select: { itemTemplateId: true, valor: true, foto: true } } } } },
   });
   const feito = registro?.situacao === "FEITO" && registro.checklist && !registro.checklist.inativadoEm ? registro.checklist : null;
+  // FR 4: semanal, quinzenal ou mensal — o checklist FEITO no período (antes de hoje) já libera o app até o fim dele
+  const freq = config.frequencia;
+  const anteriorNoPeriodo = freq !== "DIARIO" && !feito
+    ? await prisma.checklistDiario.findFirst({
+        where: {
+          tecnicoId, empresaId, situacao: "FEITO", dia: { gte: diaCivilDeChave(inicioDoPeriodo(freq, hoje))!, lt: diaCivilDeChave(hoje)! },
+          checklist: { inativadoEm: null },
+        },
+        orderBy: { dia: "desc" }, select: { dia: true },
+      })
+    : null;
   // Fotos do veículo pelo app: o pedido aberto do escritório para ESTE veículo vira o último passo do checklist
   // (ausente = nenhum; erro na leitura: o checklist segue sem o passo, e o cartão do Meu dia cuida do pedido)
   const fotosPedidas = fotosPedidasNoChecklist(await pedidosFotosDoTecnico(empresaId, tecnicoId).catch(() => []), v.id);
@@ -75,6 +89,8 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
     veiculo: { id: v.id, placa: v.placa, modelo: v.modelo },
     modelo: { id: modelo.id, nome: modelo.nome, itens: modelo.itens as ItemDoModelo[] },
     registro: registro ? { dia: hoje, situacao: registro.situacao } : null,
+    frequencia: freq,
+    feitoNoPeriodo: feito ? hoje : anteriorNoPeriodo ? chaveDoDia(anteriorNoPeriodo.dia) : null,
     feitoHoje: feito ? { itens: feito.itens.map((i) => ({ itemTemplateId: i.itemTemplateId, valor: i.valor, temFoto: !!i.foto })), observacaoGeral: feito.observacaoGeral } : null,
   };
 }
@@ -245,7 +261,8 @@ export async function historicoDiario(empresaId: string, de: string, ate: string
   const config = await carregarConfigDiario(empresaId);
   const [registros, tecnicos] = await Promise.all([
     prisma.checklistDiario.findMany({
-      where: { empresaId, dia: { gte: diaCivilDeChave(de)!, lte: diaCivilDeChave(ate)! } },
+      // FR 4: o período inteiro (do início do período de `de` ao fim do de `ate`), para o FEITO cobrir os outros dias
+      where: { empresaId, dia: { gte: diaCivilDeChave(inicioDoPeriodo(config.frequencia, de))!, lte: diaCivilDeChave(fimDoPeriodo(config.frequencia, ate))! } },
       select: {
         id: true, tecnicoId: true, dia: true, situacao: true, feitoEm: true, enviadoOffline: true, motivo: true, checklistId: true,
         situacaoAnterior: true, trocadoEm: true, vistoEm: true,

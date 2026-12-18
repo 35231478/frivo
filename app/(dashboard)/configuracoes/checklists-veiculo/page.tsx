@@ -18,7 +18,7 @@ export default async function ChecklistsVeiculoPage() {
   // Checklist obrigatório no app (o "porteiro"): a configuração da empresa, os modelos ativos e quem tem veículo padrão
   const [config, modelos, colaboradores, sugestaoPadrao] = await Promise.all([
     carregarConfigDiario(u.empresaId),
-    prisma.checklistTemplate.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.checklistTemplate.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, frequencia: true }, orderBy: { nome: "asc" } }),
     prisma.tecnico.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, veiculoPadrao: { select: { placa: true } } }, orderBy: { nome: "asc" } }),
     // QA-57: responsáveis de veículo sem veículo padrão (o checklist não os vê)
     carregarSugestaoPadrao(u.empresaId),
