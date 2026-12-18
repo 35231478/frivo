@@ -14,6 +14,7 @@ import { Situacao } from "@/components/portal/equipamentos-portal";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { hojeISO } from "@/lib/pmoc";
+import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
 export const metadata: Metadata = { title: "Portal — Equipamento" };
 export const dynamic = "force-dynamic";
@@ -106,7 +107,7 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
                   servico: <span className="truncate block">{a.servico}</span>,
                   status: <StatusPill tom={TOM_ESTAGIO_OS[a.statusCodigo] ?? "previsto"}>{a.status}</StatusPill>,
                   relatorio: a.relatorio
-                    ? <a href={`/relatorio/os/${a.relatorio}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-acento hover:underline" data-relatorio-atendimento><FileText className="w-3.5 h-3.5" aria-hidden /> Ver relatório</a>
+                    ? <a href={linkDoRelatorioNoPortal(a.relatorio)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-acento hover:underline" data-relatorio-atendimento><FileText className="w-3.5 h-3.5" aria-hidden /> Ver relatório</a>
                     : <span className="text-ink-muted">—</span>,
                 },
               }))}
@@ -120,7 +121,7 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
                       </Link>
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         <StatusPill tom={TOM_ESTAGIO_OS[a.statusCodigo] ?? "previsto"} tamanho="sm">{a.status}</StatusPill>
-                        {a.relatorio && <a href={`/relatorio/os/${a.relatorio}`} target="_blank" rel="noopener noreferrer" className="text-xs text-acento hover:underline">Relatório</a>}
+                        {a.relatorio && <a href={linkDoRelatorioNoPortal(a.relatorio)} target="_blank" rel="noopener noreferrer" className="text-xs text-acento hover:underline">Relatório</a>}
                       </div>
                     </li>
                   ))}

@@ -8,6 +8,7 @@
  */
 import { etapaCiclo, type EtapaCiclo } from "@/lib/orcamentos/ciclo";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { linkDoOrcamentoNoPortal } from "@/lib/portal/paginas-publicas";
 import type { TomStatus } from "@/components/ui/status-pill";
 
 export type GrupoHistorico = "enviados" | "aprovados" | "recusados";
@@ -90,7 +91,7 @@ export function historicoDeOrcamentos(orcamentos: readonly OrcamentoDoHistorico[
     grupos[grupo].push({
       id: o.id, rotulo: `${o.tipo === "PROPOSTA_CONTRATO" ? "Proposta" : "Orçamento"} ${o.codigo}`, nome: o.nome, apoio,
       motivo: grupo === "recusados" ? o.recusaMotivo?.trim() || null : null, local: o.unidade?.nome ?? null,
-      valor: Number(o.totalGeral), situacao: SITUACAO[etapa]!, href: `/orcamento/${o.tokenPublico}`,
+      valor: Number(o.totalGeral), situacao: SITUACAO[etapa]!, href: linkDoOrcamentoNoPortal(o.tokenPublico),
       em: (quando ?? o.criadoEm).getTime(),
     });
   }
