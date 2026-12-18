@@ -11,6 +11,8 @@ import { AceitePublico } from "@/components/os/aceite-publico";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { getPortalSession } from "@/lib/auth-portal";
 import { aceitePorToken, pedeAvaliacao } from "@/lib/os/aceite-server";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { osCancelada } from "@/lib/publico/cancelado";
 import { rotuloDaOs, temRessalva } from "@/lib/os/aceite";
 import { formatarData } from "@/lib/utils";
 
@@ -27,6 +29,8 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   const aceite = await aceitePorToken(token);
   if (!aceite) notFound();
   const os = aceite.ordemServico;
+  // SEG-12: OS cancelada, o link do aceite mostra só "cancelado" (antes: o resumo e o relatório inteiro, sem o botão)
+  if (osCancelada(os.status)) return <DocumentoCancelado />;
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para /relatorio/aceite/<token>/foto/<ref> (miniatura; a cheia no toque)
   const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", cliente: true });
   if (!r) notFound();
@@ -85,7 +89,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
               </a>
             ) : (
               <p className="bg-surface-alt border border-surface-border rounded-lg px-4 py-3 text-sm text-ink-muted" data-aceite-indisponivel>
-                {os.status === "CANCELADA" ? "Esta ordem de serviço foi cancelada." : "Este serviço voltou a ficar em andamento. A confirmação abre de novo quando ele for concluído."}
+                Este serviço voltou a ficar em andamento. A confirmação abre de novo quando ele for concluído.
               </p>
             )}
           </section>
