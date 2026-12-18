@@ -89,7 +89,7 @@ export default async function ClientesPage({
 
   return (
     <SelecaoMassaProvider entidade="clientes" idsPagina={clientes.map((c) => c.id)} total={total}>
-    <ListaUrl chave="clientes" paramBusca="busca" qAtual={busca}>
+    <ListaUrl chave="clientes" paramBusca="busca" qAtual={busca} rota="/clientes">
     <div className="space-y-3">
       <TopoListaClientes podeCriar={podeCriar} etiquetas={etiquetas} total={total} />
       <div className="card overflow-hidden">
