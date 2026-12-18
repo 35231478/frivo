@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Archive, Ban, ChevronDown, ChevronLeft, ExternalLink, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
-  Copy, PenLine, Pencil, Printer, Receipt, Send, Share2, SlidersHorizontal,
+  Copy, PenLine, Pencil, Receipt, Send, Share2, SlidersHorizontal,
   UserRound, X,
 } from "lucide-react";
 import { cn, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
@@ -173,8 +173,9 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
             <button type="button" onClick={() => setCompartilhando(true)} className="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4" data-compartilhar-os aria-label="Compartilhar">
               <Share2 className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Compartilhar</span>
             </button>
+            {/* OP M3 (18/12, Edione): um botão só para PDF e impressão; o relatório tem "Imprimir / PDF" na barra */}
             <a href={`/ordens/${os.id}/relatorio`} target="_blank" rel="noopener" className="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4"
-              data-exportar-pdf aria-label="Exportar em PDF" title="Abre o relatório da OS para salvar em PDF ou imprimir">
+              data-exportar-pdf aria-label="Exportar em PDF ou imprimir" title="Abre o relatório da OS para salvar em PDF ou imprimir">
               <FileDown className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Exportar em PDF</span>
             </a>
             <MenuAcoes rotulo="Mais opções" largura="w-64" classeGatilho="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4" dadosGatilho={{ "data-mais-acoes": "" }}
@@ -183,7 +184,6 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                 const frivo = itensMais.gerarMedicao || itensMais.nfse || itensMais.ajustar || itensMais.cancelar;
                 return (
                   <>
-                    <LinkMenu href={`/ordens/${os.id}/relatorio?imprimir=1`} icone={Printer} dados={{ "data-mais-imprimir": "" }}>Imprimir</LinkMenu>
                     {itensMais.faturar && <ItemMenu icone={Receipt} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar": "" }} dica="na aba Cobrança">Faturar</ItemMenu>}
                     {itensMais.saldo && <ItemMenu icone={Receipt} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar-saldo": "" }}>Faturar o saldo</ItemMenu>}
                     {itensMais.fatura && <LinkMenu href={`/financeiro/faturas/${ultimaFatura.id}`} icone={Receipt} mesmaAba dados={{ "data-abrir-fatura": ultimaFatura.id }}>Ver a fatura</LinkMenu>}
