@@ -4,6 +4,7 @@ import { aprovacaoRelatorioSchema } from "@/lib/validations";
 import { criarMedicaoDeRelatorio } from "@/lib/financeiro-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
+import { relatorioVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -12,6 +13,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const relatorio = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token } });
   if (!relatorio) return NextResponse.json({ erro: "Relatório não encontrado" }, { status: 404 });
+  if (await relatorioVencidoNoLink(token)) return respostaLinkVencido();
   if (relatorio.status === "APROVADO") {
     return NextResponse.json({ erro: "Relatório já aprovado" }, { status: 400 });
   }

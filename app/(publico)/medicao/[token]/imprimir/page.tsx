@@ -6,6 +6,8 @@ import { relatoriosDaMedicao } from "@/lib/medicao-relatorios-server";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { metadataImpressaoMedicao } from "@/lib/impressao/titulo-arquivo-server";
 import { abertaPeloPortal } from "@/lib/portal/fatura-portal";
+import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
 
@@ -25,6 +27,8 @@ export default async function ImprimirMedicaoPage({ params, searchParams }: { pa
     include: { empresa: true, cliente: true, itens: { orderBy: { ordem: "asc" } } },
   });
   if (!medicao) notFound();
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await medicaoVencidaNoLink(medicao)) return <LinkVencido />;
 
   // DOC-42: as mesmas seções da página (consolidado, resumo mensal e relatórios do mês), com as fotos por referência
   // no tamanho de impressão (DOC-44)

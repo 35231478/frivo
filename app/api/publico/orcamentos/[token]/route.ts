@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { etapaCiclo, ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { registrarVisualizacao } from "@/lib/orcamentos/ciclo-server";
+import { orcamentoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 
 /**
  * O orçamento pelo link público (JSON). Só o que o cliente vê no documento: nada de observações
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   const orcamento = await prisma.orcamento.findUnique({
     where: { tokenPublico: token },
     select: {
-      id: true, empresaId: true, codigo: true, nome: true, status: true, tipo: true, descricao: true, validadeEm: true, criadoEm: true,
+      id: true, empresaId: true, clienteId: true, codigo: true, nome: true, status: true, tipo: true, descricao: true, validadeEm: true, criadoEm: true,
       enviadoEm: true, visualizadoEm: true, assinadoEm: true, assinadoPor: true, recusadoEm: true,
       prazoExecucao: true, formaPagamento: true, garantiaServico: true, garantiaPecas: true, naoIncluso: true, normas: true,
       totalServicos: true, totalProdutos: true, totalGeral: true, descontoServicos: true, tipoDescontoServicos: true,
@@ -45,10 +46,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   if (orcamento.status === "CANCELADO") {
     return NextResponse.json({ erro: "Orçamento cancelado" }, { status: 410 });
   }
+  if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
 
   const sessao = await auth().catch(() => null);
   await registrarVisualizacao(orcamento, { empresaIdSessao: sessao?.user?.empresaId ?? null, ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent") });
 
-  const { id: _id, empresaId: _e, ...publico } = orcamento;
+  const { id: _id, empresaId: _e, clienteId: _c, ...publico } = orcamento;
   return NextResponse.json({ ...publico, etapa: etapaCiclo(orcamento) });
 }

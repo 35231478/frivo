@@ -5001,6 +5001,9 @@ model Medicao {
   percentualFaturado Decimal? @map("percentual_faturado") @db.Decimal(6, 2)
 
   dataEnvio      DateTime? @map("data_envio")
+  /// SEG-12: o ÚLTIMO envio do link ao cliente (o `dataEnvio` guarda o primeiro). O link vale 180 dias a partir dele
+  /// (lib/publico/validade). Regravado a cada envio (lib/faturamento/aprovar-medicao-server › marcarEnviada).
+  linkEnviadoEm  DateTime? @map("link_enviado_em")
   dataAprovacao  DateTime? @map("data_aprovacao")
   dataVencimento DateTime? @map("data_vencimento")
   dataPagamento  DateTime? @map("data_pagamento")

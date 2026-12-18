@@ -4,6 +4,8 @@ import { origemDoPedidoCompleto } from "@/lib/compras/pedido-server";
 import { PedidoCompraDocumento } from "@/components/compras/pedido-compra-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
+import { enviosDoPedidoCompra, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido de compra", robots: { index: false, follow: false } };
@@ -32,6 +34,8 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
     },
   });
   if (!p) notFound();
+  // SEG-12: 180 dias desde o último envio ao fornecedor (quem está logado no sistema, na empresa do pedido, abre sempre)
+  if (await linkVencidoParaQuemAbre({ empresaId: p.empresaId }, enviosDoPedidoCompra(p))) return <LinkVencido />;
 
   return (
     <>

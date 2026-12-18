@@ -9,12 +9,16 @@ import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { formatarData } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Relatório", robots: { index: false, follow: false } };
 
 export default async function RelatorioPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
   // As fotos não vão dentro do HTML: cada uma aponta para /relatorio/<token>/foto/<ref> (miniatura; a cheia no toque)
   const dados = await carregarRelatorioComFotosPeloLink(token);
   if (!dados) notFound();

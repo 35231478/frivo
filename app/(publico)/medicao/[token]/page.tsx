@@ -14,6 +14,8 @@ import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { referenciaNota } from "@/lib/faturamento/fatura";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { abertaPeloPortal, tituloDaFaturaNoPortal } from "@/lib/portal/fatura-portal";
+import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
 
@@ -43,6 +45,8 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
   });
 
   if (!medicao) notFound();
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await medicaoVencidaNoLink(medicao)) return <LinkVencido />;
 
   const cancelada = medicao.status === "CANCELADA";
   const doc = medicao.avulsa || peloPortal ? "Fatura" : "Medição";

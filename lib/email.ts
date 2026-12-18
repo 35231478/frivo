@@ -360,10 +360,13 @@ export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> 
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const ref = m.mes ? `${nomeMes(m.mes)}/${m.ano ?? ""}` : (m.numero ?? "");
   const link = m.tokenPublico ? `${baseUrl()}/medicao/${m.tokenPublico}` : "";
-  return enviarEmail(m.empresaId, {
+  const r = await enviarEmail(m.empresaId, {
     tipo: "MEDICAO_DISPONIVEL", para: dest.para, cc: dest.cc, referenciaId: m.id, referenciaTipo: "Medicao",
     variaveis: { cliente_nome: m.cliente.nomeFantasia ?? m.cliente.nome, mes_referencia: ref, valor: formatarMoeda(Number(m.valorLiquido)), link_documento: link },
   });
+  // SEG-12: o link enviado vale 180 dias a partir deste envio (lib/publico/validade)
+  if (r.ok && link) await prisma.medicao.update({ where: { id: m.id }, data: { linkEnviadoEm: new Date() } }).catch(() => {});
+  return r;
 }
 
 export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEmail> {

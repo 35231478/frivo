@@ -9,6 +9,8 @@ import { fotosDasEquipes } from "@/lib/equipes/foto";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 import { confirmacaoNoRelatorio } from "@/lib/relatorio-os/confirmar-recebimento-server";
 import { ConfirmarRecebimento } from "@/components/relatorio/confirmar-recebimento";
+import { atividadeVencidaNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
 /** A prévia do link (R2): a empresa assinante, o serviço, o local e a data; sem o token certo, nada */
@@ -27,6 +29,8 @@ export default async function RelatorioAtividadePage({
   // a foto cheia no toque (lib/relatorio-os/foto-link)
   const dados = await carregarAtividade(id, t, { fotos: "referencia" });
   if (!dados) notFound();
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await atividadeVencidaNoLink(dados.atividade)) return <LinkVencido />;
   const link = { base: `/relatorio/atividade/${encodeURIComponent(id)}/foto`, t: String(t) };
   const { empresa, os, numero } = dados;
   const { equipamentos, adicionais, fotosServico } = linkarDocumento({ equipamentos: dados.equipamentos, adicionais: dados.adicionais, fotosServico: dados.fotosServico }, link);

@@ -18,6 +18,8 @@ import { getPortalBranding } from "@/lib/portal-server";
 import { abertaPeloPortal } from "@/lib/portal/paginas-publicas";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
+import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +45,8 @@ export default async function OrcamentoPublicoPage({
   });
 
   if (!orcamento) notFound();
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido />;
 
   const proposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   const equipamentos = proposta && orcamento.equipamentosCobertos.length
