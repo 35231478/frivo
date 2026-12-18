@@ -1,0 +1,47 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { agendarPush, notificarAjusteOrcamento } from "@/lib/push/eventos";
+import { prisma } from "@/lib/prisma";
+import { diaCivilPassou } from "@/lib/fuso";
+import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
+import { AJUSTE_MAX, AJUSTE_MIN, EVENTO_AJUSTE, detalheDoAjuste } from "@/lib/orcamentos/ajuste";
+import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
+
+const ajusteSchema = z.object({
+  nome: z.string().trim().min(3, "Informe seu nome.").max(120),
+  comentario: z.string().trim().min(AJUSTE_MIN, "Conte o que precisa mudar.").max(AJUSTE_MAX, "Comentário muito longo."),
+});
+
+/**
+ * PC2-13: o cliente pede ajuste no link público (o mesmo que o portal abre), com o nome e o comentário.
+ * Mesmas regras da recusa: só um orçamento ENVIADO e dentro da validade, com troca atômica. O orçamento volta para
+ * rascunho (como o "Reabrir" do escritório: o ciclo recomeça), a linha do tempo guarda o pedido e o responsável
+ * recebe o aviso por e-mail e no celular.
+ */
+export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const parsed = ajusteSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    const e = parsed.error.flatten().fieldErrors;
+    return NextResponse.json({ erro: e.nome?.[0] ?? e.comentario?.[0] ?? "Dados inválidos" }, { status: 400 });
+  }
+
+  const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { id: true, empresaId: true, status: true, validadeEm: true } });
+  if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (orcamento.status !== "ENVIADO") return NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
+  if (diaCivilPassou(orcamento.validadeEm)) return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
+
+  const ip = ipDaRequisicao(req.headers);
+  const r = await prisma.orcamento.updateMany({
+    where: { id: orcamento.id, status: "ENVIADO" },
+    data: { status: "RASCUNHO", enviadoEm: null, visualizadoEm: null, visualizacoes: 0 },
+  });
+  if (r.count !== 1) return NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
+  const { nome, comentario } = parsed.data;
+  const evento = await registrarEvento({ empresaId: orcamento.empresaId, orcamentoId: orcamento.id, tipo: EVENTO_AJUSTE, detalhe: detalheDoAjuste(nome, comentario), ip });
+  // O escritório recebe o push "Ajuste pedido" (depois da resposta) e o responsável, o e-mail com o comentário
+  agendarPush(() => notificarAjusteOrcamento(orcamento.empresaId, orcamento.id, nome, evento.id));
+  await avisarResponsavel(orcamento.id, "AJUSTE", { quem: nome, comentario });
+
+  return NextResponse.json({ ok: true, status: "RASCUNHO" });
+}
