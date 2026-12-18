@@ -252,13 +252,12 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
     expect(cron).toMatch(/NextResponse\.json\(\{ ok: true, horizonte, recorrentes, \.\.\.faturamento, detalhes, \.\.\.faturarMes \}\)/);
   });
 
-  it("os seletores do diálogo 'Nova OS' do calendário são os do padrão (cadastro inline + editar no contexto)", () => {
+  it("OP M12: o calendário não tem diálogo próprio de Nova OS; o dia leva à Nova OS completa", () => {
     const f = fonte("components/calendario/calendario-grid.tsx");
-    expect(f).toMatch(/SelectCadastroRapido/);
-    expect(f).toMatch(/edicao=\{CLIENTE\.edicao\(\)\}/);
-    expect(f).toMatch(/edicao=\{TIPO_OS\.edicao\(/);
-    expect(f).not.toMatch(/<BuscaSelect/);
+    expect(f).not.toMatch(/SelectCadastroRapido|function CriarOsModal/);
+    expect(f).toContain("router.push(`/ordens/nova");
   });
+
 
   it("prazos e PMOC usam os filtros da casa: sem <form method=\"get\"> nem botão \"Filtrar\"", () => {
     // a tela de prazos virou "Etapas com prazo" e mora em /ordens/etapas (/prazos só redireciona)
