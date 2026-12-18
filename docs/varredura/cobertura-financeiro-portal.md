@@ -118,7 +118,7 @@ uma a pagar (330, em aberto):
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Fornecedores | ok | ok (a linha abre a leitura) | ok, VF-14 | ok (Inativar, com o aviso de uso), VF-10, D-09 | ok | ok (Ativos, Inativos, Todos) | ok (3 colunas) | ok (Exportar, Inativar, Reativar) | ok (pela seleção) | — | ok (ícones na linha) | ok (sem Fluxo de caixa: só ver) | VF-14 | ok |
-| Despesas de campo | ok (o app do técnico; no escritório, Adicionar despesa na OS) | ok (Polar: cards 127,40 = 42 + 85,40) | — (o colaborador corrige pelo app; o escritório aprova, recusa e desaprova) | ok (Recusar com motivo, Desaprovar) | VF-19 | ok | — (a mais nova primeiro) | ok (Marcar as sem alerta) | VF-20 | — | ok (Detalhes, Cupom, Antecipar, Desaprovar) | ok | ok | ok |
+| Despesas de campo | ok (o app do técnico; no escritório, Adicionar despesa na OS) | ok (Polar: cards 127,40 = 42 + 85,40) | — (o colaborador corrige pelo app; o escritório aprova, recusa e desaprova) | ok (Recusar com motivo, Desaprovar) | ok, VF-19 | ok | — (a mais nova primeiro) | ok (Marcar as sem alerta) | ok (CSV), VF-20 | — | ok (Detalhes, Cupom, Antecipar, Desaprovar) | ok | ok | ok |
 | Custo de pessoal | — (vem dos colaboradores) | ok (vazio sem colaborador) | — | — | — | ok (mês) | — | — | — (não tem; a folha sai pelo Fechar mês) | — | — | ok (pede Custo de pessoal) | ok | ok |
 | Modelos de encargos | ok | ok (4 modelos) | ok | D-09 (só Inativar) | ok | ok (Ativos, Inativos, Todos) | ok (3 colunas) | ok (Exportar, Inativar, Reativar) | ok (pela seleção) | — | ok (Editar, Inativar) | ok (pede Custo de pessoal) | ok | ok |
 
@@ -392,8 +392,14 @@ Exceção: VF-09.
 - **Print:** `prints/cobertura/despesas-campo-busca-depois.png`.
 
 ### VF-20: despesas de campo sem exportar
-- **Gravidade:** Baixa. **Situação:** a corrigir (tela).
+- **Gravidade:** Baixa. **Situação:** corrigido.
 - **Problema:** a lista não tem Exportar. As outras listas do financeiro exportam.
+- **Correção:**
+  - o "..." do topo ganha "Exportar planilha", também para quem só vê o financeiro (antes o menu nem aparecia);
+  - o arquivo leva o recorte da tela inteiro (situação, colaborador, busca, período, categoria, alerta), sem paginar;
+  - a lista e o arquivo leem os filtros pela mesma função.
+- **Conferido:** Polar, "Todas": o CSV traz as 2 linhas da tela, 42,00 + 85,40 = 127,40, o mesmo do card.
+- **Print:** `prints/cobertura/despesas-campo-exportar-antes-1440.png` e `...-depois-1440.png`.
 
 ### D-07: ordenar pelo nome que aparece na lista (VF-16)
 - **Hoje:** as listas ordenam o cliente pela razão social e mostram o nome fantasia.

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import Link from "next/link";
-import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, Ban, Check, CheckCircle2, Clock3, FastForward, FileSpreadsheet, Hourglass, Image as ImageIcon, Info, ListChecks, Loader2, MapPin, ScrollText, Tags, Trash2, Undo2, X } from "lucide-react";
 import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
@@ -180,12 +180,14 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       <PageHeader title="Despesas de campo" backHref="/financeiro"
         dica="Despesas que os técnicos lançaram pelo app, com a foto do cupom. Aprovar a paga do bolso do colaborador põe o reembolso na conta a pagar dele (no dia de reembolso da empresa); a paga pela empresa vira conta a pagar já paga na conta ou no cartão que pagou, com o comprovante (o custo da OS e a conta são o mesmo registro). Os alertas pedem um segundo olhar e tiram a despesa da aprovação em massa. Até a decisão, o colaborador pode corrigir ou excluir pelo app."
         // FIN-91 e FIN-93: os dois atalhos num ⋮ (no celular alargavam a página), cada um com o seu ícone
-        actions={podeDecidir && (
-          <MenuAcoes rotulo="Configurar despesas de campo" dadosGatilho={{ "data-menu-despesas": "" }}>
+        // VF-20: o Exportar leva o recorte da tela inteiro (não só a página); quem só visualiza também exporta
+        actions={(
+          <MenuAcoes rotulo="Mais ações" dadosGatilho={{ "data-menu-despesas": "" }}>
             {() => (
               <>
-                <ItemMenu id="politica" icone={ScrollText} href="/configuracoes?aba=financeiras&secao=despesas-reembolso">Política e reembolso</ItemMenu>
-                <ItemMenu id="categorias" icone={Tags} onClick={() => setMapaAberto(true)}>Categorias</ItemMenu>
+                {filtro !== "EXCLUIDAS" && <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/despesas-campo/exportar?${consulta}`}>Exportar planilha</ItemMenu>}
+                {podeDecidir && <ItemMenu id="politica" icone={ScrollText} href="/configuracoes?aba=financeiras&secao=despesas-reembolso">Política e reembolso</ItemMenu>}
+                {podeDecidir && <ItemMenu id="categorias" icone={Tags} onClick={() => setMapaAberto(true)}>Categorias</ItemMenu>}
               </>
             )}
           </MenuAcoes>

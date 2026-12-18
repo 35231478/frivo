@@ -377,7 +377,11 @@ describe("escritório: Financeiro › Despesas de campo", () => {
     expect($("[data-despesa-campo=d2]")).not.toBeNull(); // pendente na lista, mas sem os botões
     expect($("[data-aprovar]")).toBeNull();
     expect($("[data-recusar]")).toBeNull();
-    expect($("[data-menu-despesas]")).toBeNull();
+    // VF-20: o menu aparece só com o Exportar (sem política nem categorias)
+    await abrirMenuDespesas();
+    expect($('[data-item="exportar"]')!.getAttribute("href")).toBe("/api/despesas-campo/exportar?status=PENDENTE");
+    expect($('[data-item="politica"]')).toBeNull();
+    expect($('[data-item="categorias"]')).toBeNull();
     expect($("[data-ver-cupom]")).not.toBeNull();
     expect(texto($("[data-conta-reembolso]"))).toBe("Reembolso: CP-12");
     expect($("[data-conta-reembolso]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1");
