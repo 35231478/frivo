@@ -22,17 +22,17 @@ Severidade: **alta** = quebrado para o usuário; **média** = confuso, redundant
 |---|---|---|
 | OP A1 | Sino "Etapas vencendo hoje" abre a lista errada | Corrigido: #873 |
 | OP M1 | Trilha de Cumprimento de prazos | Corrigido: #873 |
-| OP M2 | "Conferir materiais" e o filtro "OS a conferir" | Decisão do Edione (qual das duas portas fica) |
-| OP M3 | "Exportar em PDF" e "Mais opções › Imprimir" abrem o mesmo relatório | Decisão do Edione |
+| OP M2 | "Conferir materiais" e o filtro "OS a conferir" | Decidido em 18/12 e feito no #1022: a conferência fica dentro da OS; sai o item do menu, e o endereço antigo leva à lista de OS filtrada "a conferir" |
+| OP M3 | "Exportar em PDF" e "Mais opções › Imprimir" abrem o mesmo relatório | Decidido em 18/12 e feito no #1023: um botão só ("Exportar em PDF", que também imprime) |
 | OP M4 | Lápis da lista só abre a OS; clique na linha de Atividades não abre | Linha e cartão de Atividades abrem a OS: #973. O lápis da lista de OS: decisão (ver "Pontos para levar ao Edione") |
-| OP M5 | Pendência técnica: Dispensar só em lote; não se edita | Dispensar na gaveta: #881. Editar: decisão do Edione |
+| OP M5 | Pendência técnica: Dispensar só em lote; não se edita | Dispensar na gaveta: #881. Editar (descrição e equipamento, só a aberta, com o rastro): decidido em 18/12 e feito no #1025 |
 | OP M6 | Mapa: "Nova atividade" e texto do link de configuração | Texto: #877. "Nova atividade" fica: pedido do Edione na tarefa do Mapa (#857) |
 | OP M7 | OS "inativada" no lugar de "cancelada" | Corrigido nas mensagens: #885. O texto gravado no histórico fica (o portal o reconhece) |
 | OP M8 | A mesma explicação três vezes na lista de OS | Corrigido: #973 (fica no ⓘ da tela) |
 | OP M9 | Técnico ou Colaborador conforme a tela | Sem mudança: `docs/vocabulario.md` não define o nome de quem executa (ver "Pontos para levar ao Edione") |
 | OP M10 | "Calendário" no lugar de "Agenda" | Corrigido: #885 |
 | OP M11 | "Unidade" ou "local de atendimento" no lugar de "Local" | Corrigido: #978 |
-| OP M12 | Duas telas de Nova OS | Decisão do Edione |
+| OP M12 | Duas telas de Nova OS | Decidido em 18/12: fica a completa. #1026: o "+ no dia" da Agenda abre a Nova OS com o dia e a hora padrão; sai o modal |
 | OP M13 | "Comentários" na OS, "Conversas" no menu | Sem mudança: a regra não define (ver "Pontos para levar ao Edione") |
 | OP M14 | Obra: Cancelar e Inativar; selo no masculino | Selo: #879. Cancelar e Inativar ficam: não são a mesma coisa (explicado no #879) |
 | OP B8 | "Filtrar" no Mapa | Corrigido: #885 |
@@ -52,9 +52,9 @@ Severidade: **alta** = quebrado para o usuário; **média** = confuso, redundant
 | FR 1 | Documento do veículo não abre | Corrigido: #872 |
 | FR 2 | Checklist do escritório confia no alerta da tela | Corrigido: #875 (também recusa veículo inativo). Modelo inativo: #976. O caminho do app: ver "Rodada de 17/12 (correções)" |
 | FR 3 | Lista de checklists corta em 200 sem paginar | Corrigido: #892 |
-| FR 4 | "Frequência" do modelo sem efeito | Decisão do Edione (tirar o campo ou usar) |
+| FR 4 | "Frequência" do modelo sem efeito | Decidido em 18/12: usar. #1029 (com SQL aditivo): diário, semanal, quinzenal ou mensal; "Sem checklist", o sino e o app seguem o período |
 | FR 5 | Textos do checklist apontam para lugares errados | Textos "Configurações › Checklists de veículo": #877. O resto: #976 |
-| FR 6 | App do técnico só preenche pelo checklist obrigatório | Decisão do Edione |
+| FR 6 | App do técnico só preenche pelo checklist obrigatório | Fica para depois (o Edione vai decidir) |
 | FR 7 | Permissão "Veículos › Checklist" sozinha não abre a tela | Corrigido: #893 |
 | FR 8 a 16 | Rota sem tela, trilhas, termos, textos repetidos, código morto | FR 14 (sino): #873. Trilhas FR 9 e FR 10: #894. FR 11 e FR 12: #976. FR 8, FR 13, FR 16 e o CRLV do FR 11: #977. FR 15 e o resto que fica: ver "Rodada de 17/12 (correções)" |
 
@@ -612,7 +612,7 @@ Aqui está a situação de cada anotação da minha parte: itens 1 e 2 de "Hoje"
 | /ordens | Relatório: foto tirada com o celular deitado na orientação certa, na tela e no PDF | Já feito. O app grava a foto já girada (#473, `lib/tecnico/orientacao-foto.ts`). O servidor aplica a orientação do EXIF na foto e na miniatura da tela (`lib/relatorio-os/foto-servir.ts`) e no PDF (#419). Para as fotos antigas, o #546 deixou o plano e o script de correção. Se alguma ainda aparecer deitada, é preciso o número da OS: seria uma foto antiga gravada por outro caminho. |
 | /ordens | Sino: a notificação clicada continua como se não tivesse sido clicada (27/11) | Já feito no #510. Clicar marca o aviso como lido e o número cai na hora. O aviso fica apagado na lista até o dia seguinte ou até chegar um novo. |
 | /ordens | Tela da OS (OS-4469): profissionalizar, simplificar, clarificar | É o projeto "OS igual ao Field", de outra sessão, com passagem própria em `docs/os-field/passagem.md`. Não mexi. |
-| /ordens | Conferir materiais dentro da OS, e não num menu à parte | Ponto para o Edione (abaixo). Hoje existem as duas portas (OP M2). |
+| /ordens | Conferir materiais dentro da OS, e não num menu à parte | Feito no #1022 (OP M2, decisão de 18/12): sai o item do menu; a conferência fica na OS. |
 | /calendario | A foto do colaborador não aparece em lugar nenhum | Corrigido no #906. Antes a foto aparecia só no balão e na lista do dia; agora aparece também no cartão do mês e da semana. |
 | /calendario | Não pode haver OS sem horário | Já feito no #608: agendar pela tela exige horário. Só as visitas geradas pelo PMOC e pela obra continuam "sem horário", e ficam em "A definir horário" no dia. |
 | /calendario | Está perdendo muito espaço | Pendente de decisão. Na vista do mês, a grade já ocupa a tela toda em 1366 px. Na semana, os cartões são os mesmos do mês: pequenos e com o nome do cliente cortado, e mais da metade da altura fica vazia. Proposta: na semana, um cartão maior, com o cliente inteiro, o local e a foto. A decisão de 11/12 diz que a Agenda fica como está, então é preciso confirmar com o Edione. |
@@ -632,7 +632,7 @@ Aqui está a situação de cada anotação da minha parte: itens 1 e 2 de "Hoje"
 1. **Anotações de 07/12 que conflitam com o menu aprovado em 16/12.** Vale o menu de 16/12. Em 17/12 ficou confirmado que ARTs e Conferir materiais ficam como estão:
    - **ARTs**: o Edione quer a ART dentro do PMOC; o #849 já herda o RT e a ART no PMOC;
    - **Conferir cadastro**, em Configurações;
-   - **Conferir materiais**, em Relatórios: o Edione acha que a conferência deveria ser feita dentro da OS. Hoje existem as duas portas: o menu e o filtro "OS a conferir" da lista de OS (OP M2).
+   - **Conferir materiais**, em Relatórios: o Edione acha que a conferência deveria ser feita dentro da OS. Decidido em 18/12: fica dentro da OS, e o item do menu sai (#1022, OP M2).
 2. **QR Code gerado sem pedir.** Com o módulo QR Codes ligado, o sistema gera o QR sozinho em três casos:
    - no cadastro em campo pelo técnico, quando ele não leu uma etiqueta (`lib/execucao/cadastro-campo.ts`);
    - no cadastro por foto, cujo botão diz "Salvar e gerar QR Code";
@@ -642,18 +642,18 @@ Aqui está a situação de cada anotação da minha parte: itens 1 e 2 de "Hoje"
 3. **Foto da equipe**, para a lista de OS e o relatório: feita no #959, com uma coluna nova (SQL no PR).
 4. **Agenda:** o #954 faz a grade ocupar a altura da tela sem mudar o cartão. O cartão maior na semana, proposto em 16/12, deixou de ser necessário, a menos que o Edione ainda o queira.
 5. **Rodada de 17/12: o que precisa de decisão.** São itens que mudam o que o usuário vê ou a regra, então ficaram sem mudança:
-   - **OP M2:** "Conferir materiais" (menu) e o filtro "OS a conferir" (lista de OS) são a mesma fila. Qual porta fica?
-   - **OP M3:** na OS, "Exportar em PDF" e "Mais opções › Imprimir" abrem o mesmo relatório interno; "Abrir relatório" é a versão do cliente, sem dizer. Fica um só? Renomear o do cliente?
+   - **OP M2:** decidido em 18/12, a conferência fica dentro da OS (#1022).
+   - **OP M3:** decidido em 18/12, um botão só (#1023). "Abrir relatório" (a versão do cliente) ficou como está.
    - **OP M4 (lápis):** na lista de OS, o lápis "Editar" abre a OS, igual ao clique na linha. Vira "Abrir" ou passa a abrir a gaveta Editar OS? (A linha das Atividades já abre a OS: #973.)
-   - **OP M5 (editar):** a pendência técnica não se edita depois de registrada. Entra um "Editar" (descrição e equipamento) na gaveta?
+   - **OP M5 (editar):** decidido em 18/12, entra o "Editar" (#1025).
    - **OP M9:** o nome de quem executa nos filtros da Agenda, da Linha do tempo e do Mapa ("Técnico") e na Nova OS / Atividades ("Colaborador"). A regra só diz que "Técnico" fica como função. Qual nome entra em `docs/vocabulario.md`? No mesmo item: o filtro "Técnico responsável" da lista de OS filtra o responsável do escritório (a coluna se chama "Responsável").
-   - **OP M12:** duas telas de Nova OS. O modal da Agenda não tem Local, Contrato, Prazo nem Equipamentos, e os rótulos diferem. Alinhar o modal ou fazer o "+ no dia" abrir `/ordens/nova?agendarPara=`, como a Linha do tempo e o Mapa?
+   - **OP M12:** decidido em 18/12, fica a Nova OS completa (#1026).
    - **OP M13:** a aba da OS se chama "Comentários" (e "Com o técnico"), o menu chama de "Conversas". Qual nome?
    - **EQ M9 (resto):** "etiqueta" também é a placa do fabricante ("Por foto da etiqueta", "Lido da etiqueta"). A regra reserva Etiqueta para o adesivo do QR. Que nome a placa do fabricante recebe?
    - **EQ M11:** "Apelido" no cadastro e "Nome do equipamento" na edição; "Nº de série" × "Número de série". Qual dos dois?
    - **EQ M12:** "Novo PMOC" na lista × "Novo plano de manutenção" no contrato, que abrem a mesma tela. Qual nome?
-   - **FR 4:** o campo "Frequência" do modelo de checklist não tem efeito. Tirar ou usar?
-   - **FR 6:** com o checklist obrigatório desligado, o colaborador não tem por onde preencher pelo app. Pôr um atalho no app?
+   - **FR 4:** decidido em 18/12, a frequência vale (#1029).
+   - **FR 6:** com o checklist obrigatório desligado, o colaborador não tem por onde preencher pelo app. Pôr um atalho no app? Em 18/12: fica para depois.
    - **FR 11:** "Quem dirige" no responsável do veículo contradiz a dica do campo (o responsável não é quem dirige no dia; esse é o veículo padrão).
    - **FR 15:** tirar o "Inativo" do seletor de status do veículo, deixando só o botão Inativar? É o mesmo padrão do colaborador e da equipe; se sair, sai dos três.
    - **FR 5 (título):** "Checklist de veículo" (preencher, preenchidos, diário) × "Checklists de veículo" (modelos, em Configurações). Renomear um deles?
@@ -766,9 +766,25 @@ Só o que é correção e não muda regra. O que é decisão foi para "Pontos pa
 
 **Observado no caminho:** na OS, o card "Dados do cliente" mostra "CPF/CNPJ 0" quando o cliente não tem documento. É o mesmo sintoma do PDF corrigido no #959, agora na tela. Fica para a sessão da OS.
 
+## Rodada de 18/12 (decisões do Edione)
+
+O Edione decidiu OP M2, OP M3, OP M5, OP M12 e FR 4, sempre no padrão do Field Control. Os prints do Field vêm depois; até lá, segui o padrão do Field que já conhecia. FR 6 fica para depois. Foram PRs pequenos, todos saindo da master, com prints em 1366 e 1920 (`docs/varredura-16-12/prints/`, prefixos `op-m2`, `op-m3`, `op-m5`, `op-m12` e `fr4`).
+
+| PR | Item | O que mudou |
+|---|---|---|
+| #1022 | OP M2 | <ul><li>"Conferir materiais" fica dentro da OS e sai do menu. É a única mudança em `components/layout/sidebar.tsx`: uma linha, como foi feito com Medições.</li><li>O endereço antigo, `/ordens/conferir-materiais` (o pedido citava `/materiais/conferir`, que não existe), leva à lista de OS com o filtro "a conferir".</li></ul> |
+| #1023 | OP M3 | Na OS, "Exportar em PDF" e "Imprimir" viraram um botão só. A barra do relatório continua com "Imprimir / PDF". |
+| #1025 | OP M5 | A pendência técnica aberta ganhou "Editar" (descrição e equipamento do mesmo cliente). A mudança fica no histórico ("Editada: …"). Sem SQL. |
+| #1026 | OP M12 | Uma tela só de Nova OS. O "+ no dia" da Agenda abre `/ordens/nova` com o dia e a hora padrão da agenda em "Agendar para", como a Linha do tempo e o Mapa. O modal curto saiu. |
+| #1029 | FR 4 | <ul><li>A frequência do modelo de checklist vale: diário, semanal (segunda a domingo), quinzenal (1 a 15; 16 ao fim) ou mensal.</li><li>"Sem checklist" (Frota) e "Checklists pendentes" (sino) contam o veículo sem checklist válido no período.</li><li>O checklist obrigatório do app cobra até o do período ser feito e mostra até quando vale.</li><li>**SQL aditivo**: `prisma/sql/2027-06-17_checklist_frequencia_quinzenal.sql` (enum + QUINZENAL), a rodar antes do merge.</li></ul> |
+
+**A conferir com os prints do Field:**
+- o corte da semana (segunda a domingo) e da quinzena (por calendário). Mudar é só em `lib/veiculos/frequencia-checklist.ts`;
+- no app, se um checklist do mesmo veículo feito pelo escritório deve liberar o colaborador. Hoje não libera, nem no diário.
+
 ## O que falta
 
-1. Decisões para o Edione: estão em "Pontos para levar ao Edione" (OP M2, OP M3, OP M4 lápis, OP M5 editar, OP M9, OP M12, OP M13, EQ M9, EQ M11, EQ M12, FR 4, FR 6, FR 11, FR 15 e o título do FR 5). O seguro está em "Proposta: seguro do veículo".
+1. Decisões para o Edione: estão em "Pontos para levar ao Edione" (OP M4 lápis, OP M9, OP M13, EQ M9, EQ M11, EQ M12, FR 6, FR 11, FR 15 e o título do FR 5). OP M2, OP M3, OP M5, OP M12 e FR 4 foram decididos em 18/12 (ver "Rodada de 18/12"). O seguro está em "Proposta: seguro do veículo".
 2. Equipamentos, código morto da auditoria (seção "Equipamentos › BAIXA"): não entrou nesta rodada.
 3. Fora do Operacional 1, para a sessão dessas telas:
    - `components/config/formularios/construtor.tsx` e `components/equipes/montador-equipes.tsx` usam o `DndContext` sem `id`, o mesmo aviso de hidratação que o #907 corrigiu na Agenda;
