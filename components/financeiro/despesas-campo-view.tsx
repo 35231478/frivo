@@ -198,7 +198,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       ) : (
         <BarraFiltros compacto navegar={navegarBarra} filtros={filtrosMenu} paramBusca="os" rapidos={[rapidoExcluidas]}
           periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos rotulo="Data da despesa" />}
-          busca={<FiltroTextoUrl param="os" navegar={navegar} placeholder="OS, colaborador ou descrição" rotulo="Buscar despesa" />} />
+          busca={<FiltroTextoUrl param="os" navegar={navegar} placeholder="OS, colaborador ou descrição" rotulo="Pesquisar despesa" />} />
       )}
 
       {situacoes && (
