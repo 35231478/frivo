@@ -62,7 +62,7 @@ describe("E4.2 — consumo de material (regra pura)", () => {
 
   it("Portão 1: o texto do que falta lista cada material separado sem consumo (quantidade separada); null quando nada falta", () => {
     expect(textoPortaoConsumo([M("Tubo", 5, 5, "SEPARADO"), M("Cap", 1, 1, "CONSUMIDO", 1), M("Gás", 2, 1.5, "SEPARADO")]))
-      .toBe("informar o consumo do material separado (Tubo 5 un, Gás 1,5 un) — aba Materiais & Compras");
+      .toBe("informar o consumo do material separado (Tubo 5 un, Gás 1,5 un) — aba Movimentações");
     expect(textoPortaoConsumo([M("Cap", 1, 1, "CONSUMIDO", 1), M("Tubo", 5)])).toBeNull();
     expect(textoPortaoConsumo([])).toBeNull();
   });

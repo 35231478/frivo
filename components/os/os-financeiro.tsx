@@ -111,7 +111,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
           Nada a cobrar nesta OS: nenhum item executado nem serviço adicional &quot;Cobrar&quot; com preço. O atendimento fica coberto pelo contrato.{" "}
           {onAba && (
             <button type="button" onClick={() => onAba("comercial")} className="font-semibold text-primary-600 hover:underline" data-ir-comercial>
-              Ver os itens (aba Comercial)
+              Ver os itens (aba Serviços)
             </button>
           )}
         </p>
@@ -165,9 +165,9 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
               Nada a faturar ainda: nenhum item desta OS está marcado como executado.{" "}
               {onAba ? (
                 <button type="button" onClick={() => onAba("comercial")} className="font-semibold text-primary-600 hover:underline" data-ir-comercial>
-                  Marcar os itens executados (aba Comercial)
+                  Marcar os itens executados (aba Serviços)
                 </button>
-              ) : "Marque os itens executados na aba Comercial."}
+              ) : "Marque os itens executados na aba Serviços."}
             </p>
           ) : (
             <div className="space-y-2">
