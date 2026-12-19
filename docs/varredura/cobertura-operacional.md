@@ -46,7 +46,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
   - números: clica em cada número do Painel e confere a lista de destino;
   - ações: clica em Exportar e espera o download; clica em cada cabeçalho ordenável e confere a ordem;
   - cliques: varre botões e links e marca "nada aconteceu". Tudo o que o robô marca é conferido com print antes de virar achado.
-- **Referência:** o Field Control (os prints do Edione ainda não chegaram) e os padrões do repositório (`docs/os-field`, `docs/varredura-16-12`).
+- **Referência:** o Field Control e os padrões do repositório (`docs/os-field`, `docs/varredura-16-12`). Os prints do Field chegaram em 19/12 e cobrem estas telas: Início, Calendário (mês e semana), listas de OS, Atividades, Equipamentos e Veículos, o sino e três telas da OS. Eles servem só de referência: não entram no repositório nem nos PRs. O resultado está na seção 5, item 3.
 
 ## 2. Achados
 
@@ -80,6 +80,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-26 | Baixa | App do técnico › Minhas despesas, sem sinal | O Excluir avisava "Despesa excluída." com a exclusão ainda no aparelho. Corrigir e reenviar já diziam "guardada" | Sem internet, excluir uma despesa | PR #1111 |
 | VO-27 | Baixa | App do técnico › Chat, sem sinal | A mensagem na fila mostrava o título do trecho com o cliente ("Hoje · OS-1253 · Cond. Bosque dos Ipês"), que trocava para o local ("Matriz") ao enviar | Sem internet, mandar mensagem numa OS diferente da última | PR #1111 |
 | VO-28 | Média | Orçamento › Editar | Achado do robô. Com a forma de pagamento digitada ("Outro"), a tela abria rolada até Condições comerciais (o título ficava 972 px acima), porque o campo do texto tinha `autoFocus` | Orçamento ORC-2413 › Editar | PR #1112 |
+| VO-29 | Baixa | Painel › Operação do dia | Comparado com o Início do Field: a situação de cada atividade era um texto cinza solto à direita. No Field, é um selo com a bolinha na cor da situação | Painel, dia 18/12, lista à direita | PR #1124 |
 
 **Relatório do robô (`docs/varredura/robo/relatorio.md`, rodada de 18/12), achados do operacional conferidos à mão:**
 - Orçamento › Editar começa acima da tela: confirmado, é o VO-28.
@@ -178,6 +179,11 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - Por que é decisão: o design trata esse texto como placeholder e o deixa claro de propósito. O teste do design system trava que o cinza suave não passa como texto. Mudar o cinza muda o visual de todo o sistema.
 - Recomendação: escurecer o cinza suave para #667085. Ele dá 5,0:1 no branco e 4,7:1 no fundo da página, e continua mais claro que o cinza de apoio (#5B6472), então a hierarquia se mantém. Ícones e placeholders ficam um pouco mais escuros. Se a ideia for não mexer no token, a alternativa é usar o cinza de apoio só no texto de espera dos seletores de filtro.
 - Já corrigido sem decisão (PR #1122): as contagens das abas Ativos, Inativos e Todos e a quantidade das linhas do painel de totais, que são texto de leitura.
+
+**D-16. Situação "Pausada" na atividade (referência: Início e Calendário do Field).**
+- O problema: o Field mostra "Pausada" na contagem do dia e na legenda do Calendário. No Frivo, os motivos de pausa são de dois tipos. O de impedimento vira "Impedida". O de intervalo (almoço e os outros desse tipo) continua como "Em andamento". Quem olha o Painel não sabe que o técnico parou.
+- Por que é decisão: muda a regra da situação (`lib/operacao/situacao`), que vale no Painel, na Linha do tempo, no Mapa e na Agenda, e também as contagens.
+- Recomendação: uma oitava situação, "Pausada", para a pausa de intervalo aberta, como no Field. Ela leva uma cor própria, que não se confunda com "Em andamento" nem com "Impedida". O "X de Y concluídas" não muda, porque a pausada continua para fazer.
 
 ## 4. Mapa
 
@@ -367,5 +373,16 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
    Contraste:
    - ROBO-19 (cinza claro em texto): as contagens das abas e do painel de totais foram corrigidas (PR #1122). O texto de espera dos seletores, que é o resto, ficou como decisão: D-15.
    - ROBO-20 a 23 são do Financeiro e do Portal, fora do operacional: ficam para as frentes desses módulos.
+3. Comparação com os prints do Field (19/12).
+   - Painel x Início:
+     - "Precisa da sua atenção": ok. Já tem as atrasadas com o maior atraso em dias e as solicitações aguardando triagem com a origem (portal ou WhatsApp). Os dois números abrem a lista filtrada.
+     - "Operação do dia": ok. Tem a contagem por situação, a barra por cor, a lista por horário, "atividades em paralelo" com os rostos e "Ver no calendário".
+     - Divergências: o selo da situação em cada linha (VO-29, PR #1124) e a situação "Pausada" (D-16).
+   - Lista de OS: ok. O Field mostra Identificador, Tipo, Cliente e Localização. O Frivo tem essas colunas e mais algumas; a Localização sai primeiro quando falta espaço e volta pelo "Colunas".
+   - Ficha da OS: ok. As abas são as mesmas, com os contadores nos mesmos lugares, e o cartão da atividade tem Compartilhar, Editar e Arquivar.
+     - "Mais opções": o Field tem Imprimir, Exportar para o Conta Azul, Arquivar atividades e Abrir relatório. No Frivo, o PDF fica à vista ("Exportar em PDF") e não há integração com o Conta Azul; o resto é igual.
+     - Comentários: Comunicação interna e externa, iguais. O Frivo tem também "Entre as equipes".
+     - "Observação: Não atribuído", no cartão sem observação, é o texto do Field, de propósito.
+   - Ficam com outra sessão (Op1), que compara com os mesmos prints: sino, Agenda, Equipamentos, Veículos e Atividades. Nessas cinco, este mapa só marca o que o Op1 já resolveu, quando os PRs dele saírem.
 
 Observação de padrão: o "Inativar" dos cadastros usa "Voltar / Sim, inativar" e o "Excluir" usa "Cancelar / Excluir". Funcionam os dois; fica registrado para quem for padronizar os diálogos.
