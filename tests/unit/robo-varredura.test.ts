@@ -22,6 +22,9 @@ import { ACENTO_QUEBRADO, VALOR_VAZADO, palavrasForaDaPagina, lerXlsx, lerCsvBru
 import { gerarXlsx } from "@/lib/folha/planilha";
 import { problemasDoEmail, textoDoHtml, linksDoHtml } from "../robo/emails.mjs";
 import { csvDeClientes, NOME_EXTREMO } from "../robo/extremos.mjs";
+import { telasDoPerfil, getsDaApi, limiteDaApi, seg } from "../robo/desempenho.mjs";
+import { descreverElemento, agruparOcorrencias, hrefGenerico, ABRE_DIALOGO, agruparContraste, corDoTexto } from "../robo/acessibilidade.mjs";
+import { problemasDaTela, soNoWebkit, PERFIS_CELULAR } from "../robo/webkit.mjs";
 import { CENARIOS, contadores, criadosDeNovo, falhasDe, diasDesde } from "../robo/rotinas.mjs";
 import fs from "node:fs";
 import os from "node:os";
@@ -366,5 +369,106 @@ describe("robô: dados extremos", () => {
     const docs = linhas.slice(1).map((l) => l.split(";")[1]);
     expect(new Set(docs).size).toBe(1000);
     expect(linhas[1]).toMatch(/^Robô Lote 0000;/);
+  });
+});
+
+describe("robô: desempenho", () => {
+  const rotas = [
+    { padrao: "/clientes", area: "interno", dinamica: false },
+    { padrao: "/clientes/[id]", area: "interno", dinamica: true },
+    { padrao: "/medicoes/[id]", area: "interno", dinamica: true },
+    { padrao: "/docs/[...slug]", area: "interno", dinamica: true },
+    { padrao: "/portal/dashboard", area: "portal", dinamica: false },
+  ];
+  const perfil = { areas: ["interno"], principais: ["/dashboard"] };
+
+  it("mede as estáticas e as de detalhe que o seed resolve, nunca com id falso", () => {
+    const telas = telasDoPerfil(rotas, perfil, { cliente: "c1" });
+    expect(telas.map((t) => t.url)).toEqual(["/clientes", "/clientes/c1"]);
+    expect(telasDoPerfil(rotas, perfil, { cliente: "c1" }, true)).toEqual([{ padrao: "/dashboard", url: "/dashboard" }]);
+  });
+
+  it("os GETs da API: sem os de fora, sem streaming e sem id falso", () => {
+    const gets = getsDaApi([
+      { rota: "/api/clientes", metodo: "GET" }, { rota: "/api/clientes", metodo: "POST" },
+      { rota: "/api/clientes/[id]", metodo: "GET" }, { rota: "/api/cron/x", metodo: "GET" },
+      { rota: "/api/configuracoes/exportar-dados/baixar", metodo: "GET" }, { rota: "/api/coisa/[id]", metodo: "GET" },
+    ], { cliente: "c1" });
+    expect(gets.map((g) => g.url)).toEqual(["/api/clientes", "/api/clientes/c1"]);
+  });
+
+  it("o limite da consulta: 1 s, ou 3 s quando monta arquivo", () => {
+    expect(limiteDaApi("/api/clientes")).toBe(1000);
+    expect(limiteDaApi("/api/contas-receber/exportar")).toBe(3000);
+    expect(limiteDaApi("/api/pmoc/[id]/pdf")).toBe(3000);
+    expect(seg(1234)).toBe("1,2 s");
+  });
+});
+
+describe("robô: acessibilidade", () => {
+  it("descreve o elemento sem id nem número: o mesmo componente em telas diferentes vira um achado", () => {
+    const a = descreverElemento({ tag: "a", href: "/clientes/cmxkuce0k009y7draz1ia6wqf/editar", icone: "lucide-pencil" });
+    const b = descreverElemento({ tag: "a", href: "/clientes/cmxkucfyb03sp7dradhz21qat/editar", icone: "lucide-pencil" });
+    expect(a).toBe("a para /clientes/:id/editar ícone pencil");
+    expect(a).toBe(b);
+    expect(descreverElemento({ tag: "span", dados: ["data-os-linha=true"], texto: "OS-1234" })).toBe('span [data-os-linha=true] "OS-n"');
+    expect(hrefGenerico("/ordens/42?aba=x")).toBe("/ordens/:id");
+  });
+
+  it("agrupa as ocorrências por regra e elemento, com as telas", () => {
+    const g = agruparOcorrencias([
+      { regra: "button-name", elemento: "button ícone x", tela: "/a" },
+      { regra: "button-name", elemento: "button ícone x", tela: "/b" },
+      { regra: "button-name", elemento: "button ícone x", tela: "/b" },
+      { regra: "label", elemento: "input", tela: "/a" },
+    ]);
+    expect(g).toHaveLength(2);
+    expect(g[0]).toMatchObject({ regra: "button-name", telas: ["/a", "/b"] });
+  });
+
+  it("agrupa o contraste ruim pela cor do texto (a correção é no token da cor)", () => {
+    const oc = (tela: string, elemento: string, extra: string) => ({ regra: "color-contrast", tela, elemento, extra });
+    const g = agruparContraste([
+      oc("/a", "span x", "texto #8a94a6 sobre #ffffff: 3.05:1 (mínimo 4.5:1)"),
+      oc("/b", "span y", "texto #8a94a6 sobre #f7f8fa: 2.87:1 (mínimo 4.5:1)"),
+      oc("/b", "td z", "texto #15803d sobre #e8f2ec: 4.38:1 (mínimo 4.5:1)"),
+      { regra: "label", tela: "/a", elemento: "input", extra: "" },
+    ]);
+    expect(g).toHaveLength(2);
+    expect(g[0]).toMatchObject({ cor: "#8a94a6", total: 2, pior: 2.87, melhor: 3.05, fundos: ["#ffffff", "#f7f8fa"], telas: ["/a", "/b"] });
+    expect(corDoTexto({ extra: "texto #64748b sobre #fff: 4:1" })).toBe("#64748b");
+  });
+
+  it("reconhece os botões que abrem diálogo pelo texto", () => {
+    for (const t of ["Novo cliente", "+ Nova OS", "Adicionar item", "Filtros"]) expect(ABRE_DIALOGO.test(t)).toBe(true);
+    for (const t of ["Salvar", "Excluir", "Novidades"]) expect(ABRE_DIALOGO.test(t)).toBe(false);
+  });
+});
+
+describe("robô: celular de verdade (WebKit)", () => {
+  it("cobre o app do técnico e o portal", () => {
+    expect(PERFIS_CELULAR).toEqual(["tecnico", "portal-admin", "portal-local"]);
+  });
+
+  it("lê os problemas da tela no formato de comparar", () => {
+    const p = problemasDaTela({ branca: false, rolagem: "largura 420px em 390px", cortado: null, imagens: ["/x.png"] }, [{ tipo: "erro-console", detalhe: "x" }], 200);
+    expect(p.map((x) => x.tipo)).toEqual(["rolagem-horizontal", "imagem-quebrada", "erro-console"]);
+    expect(problemasDaTela(null, [], 500)[0].tipo).toBe("erro-servidor");
+    expect(problemasDaTela({ naoEncontrada: true }, [], 200)[0].tipo).toBe("nao-encontrada");
+  });
+
+  it("achado é só o que dá errado no Safari e não no Chrome (a mensagem de erro de cada motor é outra)", () => {
+    const safari = [
+      { tipo: "erro-nao-tratado", detalhe: "TypeError: undefined is not an object" },
+      { tipo: "rolagem-horizontal", detalhe: "largura 412px em 390px" },
+      { tipo: "imagem-quebrada", detalhe: "/a.heic" },
+    ];
+    const chrome = [
+      { tipo: "erro-nao-tratado", detalhe: "TypeError: Cannot read properties of undefined" },
+      { tipo: "rolagem-horizontal", detalhe: "largura 405px em 390px" },
+    ];
+    const { so, comuns } = soNoWebkit(safari, chrome);
+    expect(so).toEqual([{ tipo: "imagem-quebrada", detalhe: "/a.heic" }]);
+    expect(comuns).toHaveLength(2);
   });
 });

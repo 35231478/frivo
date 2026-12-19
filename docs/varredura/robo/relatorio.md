@@ -27,7 +27,7 @@ Os prints de cada achado ficam no artefato `robo-varredura` do GitHub Actions (p
 | Portal: contato de um local | 15 | 15 | 69 |  |
 | Visitante (sem login) | 42 | 42 | 77 |  |
 
-Outras suítes do robô, no mesmo relatório (cada achado com código fixo PERM-xx ou ROBO-xx): [permissões](permissoes.md), [fluxos de ponta a ponta](fluxos.md), [empresa nova do zero](empresa-nova.md), [PDFs, exportações e importações](pdfs.md), [rotinas](rotinas.md), [e-mails](emails.md) e [dados extremos](extremos.md).
+Outras suítes do robô, no mesmo relatório (cada achado com código fixo PERM-xx ou ROBO-xx): [permissões](permissoes.md), [fluxos de ponta a ponta](fluxos.md), [empresa nova do zero](empresa-nova.md), [PDFs, exportações e importações](pdfs.md), [rotinas](rotinas.md), [e-mails](emails.md), [dados extremos](extremos.md), [desempenho](desempenho.md) e [acessibilidade](acessibilidade.md).
 
 ## Achados por módulo e tela
 

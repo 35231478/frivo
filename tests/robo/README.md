@@ -168,6 +168,40 @@ O que o robô cria na empresa de demonstração é excluído no fim.
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:extremos
 ```
 
+## Desempenho (suíte própria)
+
+`tests/robo/desempenho.mjs` gera `docs/varredura/robo/desempenho.md` e `.json`. Cada tela de cada perfil (as de detalhe com um registro de cada tipo do seed) é aberta em 1440 e cronometrada até estar pronta (load e o `<main>`; as de impressão, até o texto). Mais de 3 s é achado, com o tempo do servidor (até o primeiro byte: consultas e montagem) separado do tempo do navegador. Cada GET da API é chamado como administrador: mais de 1 s é consulta lenta (3 s para exportação, PDF e relatório). A medida que estoura é refeita uma vez e vale a menor.
+
+Os tempos são do servidor do robô (next start na máquina do CI, base de QA): servem para comparar telas e rodadas, não como tempo de produção. Todas as medidas ficam no artefato, em `desempenho/medidas.json`; o relatório traz as 10 telas mais lentas. Em `--modo rapido`, só as telas principais e sem a API.
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:desempenho
+```
+
+## Acessibilidade básica (suíte própria)
+
+`tests/robo/acessibilidade.mjs` gera `docs/varredura/robo/acessibilidade.md` e `.json`. Em cada tela do administrador, do app do técnico (em 390), do portal e das telas públicas, o axe-core (que já vem no `npm ci`, pelo eslint-plugin-jsx-a11y) procura:
+
+- botão ou link só com ícone e sem nome;
+- campo ou lista de opções sem rótulo;
+- contraste ruim (abaixo de 4,5:1, ou 3:1 em texto grande).
+
+E o foco em modal: os botões que abrem diálogo (`aria-haspopup="dialog"` e os "Novo…", "Adicionar", "Filtros") são clicados; o foco tem de entrar no diálogo, ficar preso com Tab e voltar ao botão quando o Esc fecha. O mesmo problema em várias telas (o mesmo componente) é um achado só, com as telas onde aparece. Cada ocorrência fica no artefato, em `acessibilidade/ocorrencias.json`.
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:acessibilidade
+```
+
+## Celular de verdade: WebKit/Safari (suíte própria)
+
+`tests/robo/webkit.mjs` gera `docs/varredura/robo/webkit.md` e `.json`. O app do técnico e o portal (contato administrador e contato de um local) são abertos num celular emulado com o WebKit, o motor do Safari (390 px, toque), e depois no Chrome em 390, tela por tela. Em cada uma: erro de servidor, tela em branco, 404, erro não tratado, erro no console, requisição com erro, rolagem horizontal, texto cortado no topo e imagem quebrada. No app do técnico, cada aba da barra de baixo e os detalhes da primeira OS do dia são tocados.
+
+O que dá errado só no Safari é achado desta suíte; o que dá errado nos dois já está no relatório da varredura e aparece aqui só como nota. As duas passadas são uma depois da outra porque o técnico só tem uma sessão por vez (entrar no segundo aparelho derruba o primeiro). O CI instala o WebKit (`npx playwright install --with-deps chromium webkit`); numa máquina sem ele, `--navegador chromium` testa o próprio robô (compara o Chrome com ele mesmo).
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:webkit
+```
+
 ## Achados aceitos
 
 Um achado conhecido e aceito vai para `excecoes.mjs`, com motivo e quem aceitou. Ele sai da lista principal e aparece na seção "Aceitos" do relatório.

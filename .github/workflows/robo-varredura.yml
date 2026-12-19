@@ -68,10 +68,11 @@ jobs:
             next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
             next-${{ runner.os }}-
       - run: npm run build
-      - name: Playwright (Chromium)
+      - name: Playwright (Chromium e WebKit)
         run: |
           npm i --no-save playwright@1.63.0
-          npx playwright install --with-deps chromium
+          # o WebKit (motor do Safari) é da suíte do celular de verdade: app do técnico e portal
+          npx playwright install --with-deps chromium webkit
           # pdftotext e pdfimages: a suíte de PDFs lê o texto e as imagens de cada página
           sudo apt-get install -y --no-install-recommends poppler-utils
       - name: Robô (${{ env.MODO }})
@@ -106,6 +107,21 @@ jobs:
         if: success() || failure()
         timeout-minutes: 10
         run: node tests/robo/extremos.mjs --modo "$MODO"
+      # Desempenho (docs/varredura/robo/desempenho.md): tela acima de 3 s e consulta lenta da API
+      - name: Robô de desempenho
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 20 }}
+        run: node tests/robo/desempenho.mjs --modo "$MODO"
+      # Acessibilidade básica (docs/varredura/robo/acessibilidade.md): axe-core e foco em modal
+      - name: Robô de acessibilidade
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 45 }}
+        run: node tests/robo/acessibilidade.mjs --modo "$MODO"
+      # Celular de verdade (docs/varredura/robo/webkit.md): app do técnico e portal no WebKit, comparados com o Chrome
+      - name: Robô no Safari (WebKit)
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 20 }}
+        run: node tests/robo/webkit.mjs --modo "$MODO"
       # Rotinas (cron) com o relógio simulado (docs/varredura/robo/rotinas.md): por último, porque mudam a base
       - name: Robô das rotinas (relógio simulado)
         if: success() || failure()
