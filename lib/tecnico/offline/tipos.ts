@@ -265,7 +265,7 @@ export interface RetratoAtividade {
   aceite?: AceiteRetrato | null;
   /** Atividade esquecida em andamento (limite, jornada, última gravação); ausente em retratos antigos */
   andamento?: AndamentoRetrato;
-  /** WhatsApp do cliente para o toque de 1 botão no topo da OS; só com "Exibir contatos do cliente". Ausente em retratos antigos */
+  /** WhatsApp do cliente: sempre null desde o app de campo, item 2 (o técnico não vê o número). Ausente em retratos antigos */
   whatsapp?: string | null;
   /** O relatório da visita (link com token, e a empresa e a OS para a mensagem); ausente em retratos antigos */
   relatorio?: RelatorioRetrato | null;

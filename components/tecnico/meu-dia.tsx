@@ -5,9 +5,8 @@ import { CABECALHO_ANTES, idsParaConferir, type SaidaDoDia } from "@/lib/tecnico
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { ComissoesDoDia } from "@/components/tecnico/comissoes-do-dia";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, ChevronDown, Phone, RefreshCw } from "lucide-react";
+import { Camera, ChevronDown, RefreshCw } from "lucide-react";
 import { BarraTipo, LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
-import { linkTelefone } from "@/lib/tecnico/topo-os";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { cn } from "@/lib/utils";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
@@ -16,7 +15,7 @@ import { BARRA_ATALHOS } from "@/components/tecnico/atalho-dia";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, semTravessao, textoEquipamentos, textoPrazoApp } from "@/lib/tecnico/linha-os";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
-import { RegistroAviso, useAcoesDeChegada, useAgora, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
+import { RegistroAviso, useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
@@ -103,13 +102,12 @@ const ROTULO_DETALHE = "text-xs font-semibold text-ink-muted";
 
 /**
  * T1 (2): a OS aberta na própria linha do Meu dia — o essencial para decidir sem entrar: o que fazer (inteiro), o
- * local (unidade e endereço), o contato (ligar) e os equipamentos (nome, TAG e ambiente; do retrato guardado no
- * aparelho — sem ele, a contagem). Respeita "Exibir dados do cliente" e "Exibir contatos do cliente".
+ * local (unidade e endereço) e os equipamentos (nome, TAG e ambiente; do retrato guardado no aparelho — sem ele, a
+ * contagem). Respeita "Exibir dados do cliente". App de campo, item 2 (19/12): sem o contato (o telefone do cliente).
  */
 export function DetalhesNaLinha({ c, equipamentos }: { c: CartaoTela; equipamentos?: Guardado["listaEquipamentos"] }) {
   const { config } = useTecnico();
   const verDados = config.exibirDadosCliente;
-  const tel = config.exibirContatosCliente ? linkTelefone(c.telefone) : null;
   return (
     <div className="pl-[76px] pr-4 pb-3 space-y-3 text-sm" data-detalhes-linha={c.atividadeId}>
       <DetalhesServico c={c} seVazio="Sem descrição" />
@@ -118,12 +116,6 @@ export function DetalhesNaLinha({ c, equipamentos }: { c: CartaoTela; equipament
           <h4 className={ROTULO_DETALHE}>Local</h4>
           {c.unidade && <p className="font-semibold text-ink break-words">{c.unidade}</p>}
           {c.endereco && <p className="text-ink break-words">{semTravessao(c.endereco)}</p>}
-        </section>
-      )}
-      {tel && (
-        <section data-detalhe-contato>
-          <h4 className={ROTULO_DETALHE}>Contato</h4>
-          <a href={tel} className="inline-flex items-center gap-1.5 font-semibold text-primary-700 touch-target" data-ligar-linha><Phone className="w-4 h-4" aria-hidden /> {c.telefone}</a>
         </section>
       )}
       {c.equipamentos > 0 && (
@@ -174,7 +166,6 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
   const semEndereco = verDados && !c.rota && !!c.cliente;
   const encerrada = estado === "concluida" || estado === "cancelada";
   const registro = estado === "chegou" && chegou ? { evento: "CHEGOU" as const, aviso: chegou } : estado === "a-caminho" && aCaminho ? { evento: "A_CAMINHO" as const, aviso: aCaminho } : null;
-  const whatsapp = useWhatsappAviso(guardado?.avisoCliente, registro?.evento ?? null);
   // T1 (14): tipo de OS (com a cor do tipo), a localização inteira e, menor, o cliente e os equipamentos
   const id = identidadeDaOs(c, { verDados });
   // T1 (2): o ícone de detalhes abre a OS ali mesmo (o que fazer inteiro, local, contato, equipamentos)
@@ -251,10 +242,6 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
       {registro && (
         <div className="flex items-center gap-2 pl-[76px] pr-1 pb-2 -mt-1" data-registro-cartao>
           <RegistroAviso evento={registro.evento} aviso={registro.aviso} agora={agora} linha className="flex-1" />
-          {whatsapp && (
-            <a href={whatsapp} target="_blank" rel="noopener noreferrer" data-aviso-whatsapp={registro.evento} aria-label="Avisar pelo WhatsApp"
-              className="shrink-0 px-3 text-sm font-semibold text-primary-700 inline-flex items-center justify-center touch-target">WhatsApp</a>
-          )}
         </div>
       )}
 

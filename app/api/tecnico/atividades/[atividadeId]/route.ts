@@ -79,7 +79,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   // Cadastro em campo (se a empresa permite e o perfil cria equipamento): unidade, tipos que já existem e sugestões de local
   const cadastro = await cadastroParaRetrato(empresaId, cadastroEmCampo(config, permEquip.criar), { clienteId, unidadeId }, daUnidade);
   // Aviso ao cliente ("A caminho" / "Cheguei"), se a empresa permite: o nome da empresa para a mensagem,
-  // o WhatsApp do cliente (só com "Exibir contatos do cliente") e o que já foi registrado hoje
+  // e o que já foi registrado hoje (o WhatsApp do cliente não sai para o app: app de campo, item 2)
   const [avisoCliente, avisos] = await Promise.all([osCancelada ? null : avisoParaRetrato(empresaId, config, cartao.osId), avisosDeHoje(atividadeId)]);
   // Aceite do cliente na conclusão da OS: só vai para quem pode colher (N12: OS › Editar ou OS › Concluir)
   const { permissoes, role } = guard.session.user;

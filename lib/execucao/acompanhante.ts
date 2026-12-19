@@ -20,7 +20,7 @@ import type { ConfigApp } from "@/lib/tecnico/config-app";
 const VISITAS = 5;
 
 export async function acompanhanteParaRetrato(
-  empresaId: string, atividadeId: string, config: Pick<ConfigApp, "exibirDadosCliente" | "exibirContatosCliente">,
+  empresaId: string, atividadeId: string, config: Pick<ConfigApp, "exibirDadosCliente">,
 ): Promise<AcompanhanteTela | null> {
   const a = await prisma.atividadeOs.findFirst({
     where: { id: atividadeId, empresaId },
@@ -46,21 +46,18 @@ export async function acompanhanteParaRetrato(
     take: VISITAS,
     select: { acompanhanteNome: true, acompanhanteFuncao: true, concluidaEm: true, dataAgendada: true },
   });
-  const contatos = config.exibirContatosCliente
-    ? await prisma.contatoCliente.findMany({
-      where: { empresaId, clienteId, ativo: true },
-      select: { nome: true, cargo: true, tipo: true, principal: true },
-      orderBy: { criadoEm: "asc" },
-      take: 50,
-    })
-    : [];
+  // App de campo, item 2: só o NOME e o cargo dos contatos (nunca o telefone nem o e-mail), com os dados do cliente ligados
+  const contatos = await prisma.contatoCliente.findMany({
+    where: { empresaId, clienteId, ativo: true },
+    select: { nome: true, cargo: true, tipo: true, principal: true },
+    orderBy: { criadoEm: "asc" },
+    take: 50,
+  });
   const sugestao = sugerirAcompanhante({
     ultimasVisitas: ultimasVisitas.map((v) => ({ nome: v.acompanhanteNome, funcao: v.acompanhanteFuncao, em: v.concluidaEm ?? v.dataAgendada })),
-    ...(config.exibirContatosCliente && {
-      contatoDaOs: a.ordemServico.contatoOrigem?.ativo ? a.ordemServico.contatoOrigem : null,
-      contatos,
-      contatoDoCliente: a.ordemServico.cliente.contato,
-    }),
+    contatoDaOs: a.ordemServico.contatoOrigem?.ativo ? a.ordemServico.contatoOrigem : null,
+    contatos,
+    contatoDoCliente: a.ordemServico.cliente.contato,
   });
   return { modo, atual, sugestao };
 }
