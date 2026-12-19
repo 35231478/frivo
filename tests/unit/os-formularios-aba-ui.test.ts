@@ -138,6 +138,20 @@ describe("aba Formulários (igual ao Field)", () => {
     expect($$("[data-cartao-formulario]").map((c) => c.getAttribute("data-cartao-formulario"))).toEqual(["chk:a1:e1"]);
   });
 
+  it("desarquivar o último arquivado não prende a lista no filtro de arquivados", async () => {
+    await montarFormularios();
+    await clicar($("[data-arquivar-formulario]"));
+    await act(async () => { $<HTMLInputElement>("[data-mostrar-arquivados]")!.click(); }); await esperar();
+    expect($$("[data-cartao-formulario]").map((c) => c.getAttribute("data-cartao-formulario"))).toEqual(["chk:a1:e1"]);
+    await clicar($("[data-arquivar-formulario]"));
+    expect($("[data-formularios-vazio]")).not.toBeNull();
+    const caixa = $<HTMLInputElement>("[data-mostrar-arquivados]");
+    expect(caixa).not.toBeNull();
+    await act(async () => { caixa!.click(); }); await esperar();
+    expect($$("[data-cartao-formulario]").map((c) => c.getAttribute("data-cartao-formulario"))).toEqual(["chk:a1:e1", "feq:a1:e2:fv"]);
+    expect($("[data-mostrar-arquivados]")).toBeNull();
+  });
+
   it("sem editar: só olha (sem Responder, Arquivar e Salvar)", async () => {
     await montarFormularios(false);
     expect($("[data-responder-formulario]")).toBeNull();

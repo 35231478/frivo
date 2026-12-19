@@ -10,6 +10,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
+import { plural } from "@/lib/texto/plural";
 import { hojeISO } from "@/lib/pmoc";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { execucaoPendente } from "@/lib/pmoc-cronograma";
@@ -51,7 +52,7 @@ export async function cancelarFuturas(pmocId: string, ator: Ator, d: { motivo: s
     }
     if (r.canceladas.length) {
       await registrarHistorico(tx, {
-        pmocId, usuarioId: ator.usuarioId, acao: `${r.canceladas.length} OS futura(s) cancelada(s)`,
+        pmocId, usuarioId: ator.usuarioId, acao: plural(r.canceladas.length, "OS futura cancelada", "OS futuras canceladas"),
         detalhes: `Motivo: ${d.motivo}. ${r.canceladas.join(", ")}.${r.travadas.length ? ` Ficaram: ${r.travadas.map((t) => t.numero).join(", ")} (${r.travadas[0].motivo}).` : ""}`,
       });
     }
@@ -112,7 +113,7 @@ export async function retirarEquipamentoDasFuturas(equipamentoId: string, ator: 
       if (out.retiradas || out.canceladas || out.mantidas) {
         await registrarHistorico(tx, {
           pmocId, usuarioId: ator.usuarioId, acao: `Equipamento ${porque}: saiu das OS futuras`,
-          detalhes: `${rotulo}: retirado de ${out.retiradas} OS${out.canceladas ? `; ${out.canceladas} OS cancelada(s) por ficar sem equipamento` : ""}${out.mantidas ? `; ${out.mantidas} OS ficaram sem equipamento e não foram canceladas (cancele pela OS)` : ""}.`,
+          detalhes: `${rotulo}: retirado de ${out.retiradas} OS${out.canceladas ? `; ${plural(out.canceladas, "OS cancelada", "OS canceladas")} por ficar sem equipamento` : ""}${out.mantidas ? `; ${out.mantidas === 1 ? "1 OS ficou sem equipamento e não foi cancelada" : `${out.mantidas} OS ficaram sem equipamento e não foram canceladas`} (cancele pela OS)` : ""}.`,
         });
       }
       return out;
@@ -125,5 +126,5 @@ export async function retirarEquipamentoDasFuturas(equipamentoId: string, ator: 
 /** O aviso para quem age (toast, impacto): "Saiu de 3 OS futuras do PMOC X" */
 export function textoRetirada(r: RetiradaPlano[]): string | null {
   if (!r.length) return null;
-  return r.map((p) => `Saiu de ${p.retiradas + p.canceladas} OS futura(s) do ${p.nome}${p.canceladas ? ` (${p.canceladas} cancelada(s) por ficar sem equipamento)` : ""}${p.mantidas ? `; ${p.mantidas} ficou(aram) sem equipamento: cancele pela OS` : ""}.`).join(" ");
+  return r.map((p) => `Saiu de ${plural(p.retiradas + p.canceladas, "OS futura", "OS futuras")} do ${p.nome}${p.canceladas ? ` (${plural(p.canceladas, "cancelada", "canceladas")} por ficar sem equipamento)` : ""}${p.mantidas ? `; ${plural(p.mantidas, "ficou", "ficaram")} sem equipamento: cancele pela OS` : ""}.`).join(" ");
 }

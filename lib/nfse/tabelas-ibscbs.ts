@@ -13,20 +13,24 @@
 export const PUBLICACAO_CCLASSTRIB = "2026-10-30";
 export const VERSAO_ANEXO_VII = "1.03.00";
 
-/** Os CSTs do IBS/CBS que têm ao menos um cClassTrib válido para a NFS-e */
+/**
+ * Os CSTs do IBS/CBS que têm ao menos um cClassTrib válido para a NFS-e. `grupoIbsCbs` = o indicador de tributação
+ * do CST na tabela (IndExigeTrib; o "ind_gIBSCBS" da NT 009, item 2.16): sem ele (400, 410, 800, 811, 820) a DPS
+ * não leva o cIndOp nem o grupo gIBSCBS (regra E0859); com ele, o cIndOp é obrigatório (E0860).
+ */
 export const CSTS_IBSCBS = [
-  { cst: "000", nome: "Tributação integral" },
-  { cst: "010", nome: "Tributação com alíquotas uniformes" },
-  { cst: "011", nome: "Tributação com alíquotas uniformes reduzidas" },
-  { cst: "200", nome: "Alíquota reduzida" },
-  { cst: "221", nome: "Alíquota fixa proporcional" },
-  { cst: "400", nome: "Isenção" },
-  { cst: "410", nome: "Imunidade e não incidência" },
-  { cst: "515", nome: "Diferimento com redução de alíquota" },
-  { cst: "550", nome: "Suspensão" },
-  { cst: "800", nome: "Transferência de crédito" },
-  { cst: "811", nome: "Ajustes" },
-  { cst: "820", nome: "Tributação em documento específico" },
+  { cst: "000", nome: "Tributação integral", grupoIbsCbs: true },
+  { cst: "010", nome: "Tributação com alíquotas uniformes", grupoIbsCbs: true },
+  { cst: "011", nome: "Tributação com alíquotas uniformes reduzidas", grupoIbsCbs: true },
+  { cst: "200", nome: "Alíquota reduzida", grupoIbsCbs: true },
+  { cst: "221", nome: "Alíquota fixa proporcional", grupoIbsCbs: true },
+  { cst: "400", nome: "Isenção", grupoIbsCbs: false },
+  { cst: "410", nome: "Imunidade e não incidência", grupoIbsCbs: false },
+  { cst: "515", nome: "Diferimento com redução de alíquota", grupoIbsCbs: true },
+  { cst: "550", nome: "Suspensão", grupoIbsCbs: true },
+  { cst: "800", nome: "Transferência de crédito", grupoIbsCbs: false },
+  { cst: "811", nome: "Ajustes", grupoIbsCbs: false },
+  { cst: "820", nome: "Tributação em documento específico", grupoIbsCbs: false },
 ] as const;
 
 /** cClassTrib válidos para a NFS-e (os 3 primeiros dígitos são o CST: regra E0959) */
