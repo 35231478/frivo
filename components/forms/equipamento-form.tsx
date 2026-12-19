@@ -618,7 +618,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
               <div className="w-12 h-12 rounded-lg bg-surface-alt border border-surface-border flex items-center justify-center shrink-0"><Thermometer className="w-6 h-6 text-ink-subtle" /></div>
             )}
           <div className="min-w-0">
-            <h2 className="font-semibold text-ink truncate">{isEditing ? nomeExibicao : (form.marca || form.modelo || form.nome ? nomeExibicao : "Novo equipamento")}</h2>
+            <h2 className="font-semibold text-ink truncate">{nomeExibicao}</h2>
             <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
               {form.tipo && <TipoBadge tipo={tipoVisual} label={tipoLabel ?? undefined} />}
               <StatusSelo ativo={ativo} />
@@ -628,7 +628,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
         </div>
         <div className="flex items-center gap-2 shrink-0 ml-auto">
           <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
-          <Button type="button" onClick={salvar} loading={salvando}>{isEditing ? "Salvar" : "Cadastrar"}</Button>
+          <Button type="button" onClick={salvar} loading={salvando}>Salvar</Button>
         </div>
       </div>
 
