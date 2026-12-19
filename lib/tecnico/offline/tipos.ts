@@ -63,6 +63,8 @@ export interface CartaoTela {
   obra?: { numero: string; titulo: string; etapa: string | null; quantidadePrevista?: number | null; unidade?: string | null; quantidadeExecutada?: number | null } | null;
   /** OS simultâneas: o local de atendimento (chave opaca; nome null sem "Exibir dados do cliente"). Ausente em listas antigas */
   local?: LocalOs | null;
+  /** Item 4 (Reabrir OS, 19/12): os "Equipamentos previstos" da OS (o Concluir confere). Ausente/null = não informado */
+  equipamentosPrevistos?: number | null;
   /** Chegada pelo GPS: a unidade da OS está sem posição no cadastro (o "Cheguei" leva a do aparelho). Ausente em listas antigas */
   localSemPosicao?: boolean;
 }
