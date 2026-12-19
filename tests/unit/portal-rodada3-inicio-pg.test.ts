@@ -336,15 +336,23 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
 
     // No Início, o chamado com hora marcada diz quando o técnico vem, com a hora (a visita sem horário, sem hora:
     // portal-rodada3-inicio.test.ts, quandoOTecnicoVem; aqui ela está a mais de 7 dias e fica na Agenda)
-    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
-    const inicio = renderToStaticMarkup(await Inicio({}));
-    expect(inicio).toContain("Técnico vem 20/12, 14:00");
-    expect(inicio).not.toContain("12:00");
-    const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
-    const lista = renderToStaticMarkup(await Chamados({}));
-    // (abre na aba "Chamados em aberto": a visita sem horário é a mesma função do Início, textoDaVisita)
-    expect(lista).toMatch(/data-visita-os[^>]*>20\/12\/2026 14:00</);
-    expect(lista).not.toContain("12:00");
+    // As visitas têm data fixa (20/12 e 22/12): o relógio fica em 14/12, meio-dia de Brasília, para o rótulo
+    // não virar "amanhã", "hoje" ou "A reagendar" conforme o dia em que o teste roda. Só o Date é trocado.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-14T15:00:00Z"));
+    try {
+      const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+      const inicio = renderToStaticMarkup(await Inicio({}));
+      expect(inicio).toContain("Técnico vem 20/12, 14:00");
+      expect(inicio).not.toContain("12:00");
+      const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
+      const lista = renderToStaticMarkup(await Chamados({}));
+      // (abre na aba "Chamados em aberto": a visita sem horário é a mesma função do Início, textoDaVisita)
+      expect(lista).toMatch(/data-visita-os[^>]*>20\/12\/2026 14:00</);
+      expect(lista).not.toContain("12:00");
+    } finally {
+      vi.useRealTimers();
+    }
 
     // O chamado aberto pelo cliente continua com a abertura no topo e na etapa
     const chamado = await detalhe("osPortal");
