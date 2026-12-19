@@ -129,15 +129,17 @@ describe.skipIf(!URL_PG)("COM-1 — Ver só os próprios: nada vaza entre vended
     const { carregarBlocos } = await import("@/lib/dashboard/visao-geral-server");
     const { contarSino } = await import("@/lib/alertas/sino-server");
     const ctx = (id: string) => ({ empresaId: "e1", podeVer: () => true, quem: usuario(id) });
-    // A faixa "Hoje" da Visão geral (18/12) conta pela mesma regra da lista de OS: com as cinco em execução, a Ana vê 3
+    // "Precisa da sua atenção" do Painel operacional (18/12) conta as solicitações pela mesma regra da lista de OS:
+    // com as cinco aguardando triagem, a Ana vê 3
     const todas = ["osDaVendaAna", "osCriadaAna", "osVendaAna", "osBeto", "osSemDono"];
-    await prisma.ordemServico.updateMany({ where: { id: { in: todas } }, data: { status: "EM_ANDAMENTO" } });
+    await prisma.ordemServico.updateMany({ where: { id: { in: todas } }, data: { status: "AGUARDANDO_ATENDIMENTO", origem: "PORTAL_CLIENTE" } });
     try {
-      const ana = await carregarBlocos(["hoje"], ctx("uAna")) as any;
-      const gestor = await carregarBlocos(["hoje"], ctx("uGestor")) as any;
-      expect([ana.hoje.emExecucao, gestor.hoje.emExecucao]).toEqual([3, 5]);
+      const ana = await carregarBlocos(["atencao"], ctx("uAna")) as any;
+      const gestor = await carregarBlocos(["atencao"], ctx("uGestor")) as any;
+      expect([ana.atencao.solicitacoes, gestor.atencao.solicitacoes]).toEqual([3, 5]);
+      expect(gestor.atencao.origem).toEqual({ portal: 5, whatsapp: 0 });
     } finally {
-      await prisma.ordemServico.updateMany({ where: { id: { in: todas } }, data: { status: "ABERTA" } });
+      await prisma.ordemServico.updateMany({ where: { id: { in: todas } }, data: { status: "ABERTA", origem: "MANUAL" } });
     }
     const escopo = { orcamentos: true } as any;
     const sinoAna = await contarSino({ empresaId: "e1", usuarioId: "uAna", escopo, filtroTecnico: {} as any, quem: usuario("uAna") }) as any;

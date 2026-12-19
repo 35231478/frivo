@@ -152,7 +152,7 @@ describe("Cadastro de serviço: validação dos campos fiscais (tela, rota e pla
   const erro = (r: ReturnType<typeof criar>) => (r.success ? null : mensagemValidacao(r.error, def));
 
   it("seção própria, na ordem pedida, todos travados por Financeiro › Fiscal", () => {
-    expect(CAMPOS_NFSE_SERVICO.map((c) => c.key)).toEqual(["codigoLc116", "codigoMunicipal", "cnae", "nfseTributacao", "aliquotaISS", "issRetido", "issDevidoNoLocal", "discriminacaoPadrao"]);
+    expect(CAMPOS_NFSE_SERVICO.map((c) => c.key)).toEqual(["codigoLc116", "codigoMunicipal", "cnae", "nfseTributacao", "aliquotaISS", "issRetido", "issDevidoNoLocal", "ibscbsClassTrib", "ibscbsIndOp", "discriminacaoPadrao"]);
     for (const c of CAMPOS_NFSE_SERVICO) {
       expect(c.grupo).toBe("Dados fiscais (NFS-e)");
       expect(c.permissao).toEqual(["financeiro", "fiscal"]);

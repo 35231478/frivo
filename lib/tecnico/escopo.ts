@@ -61,12 +61,20 @@ export const MSG_OS_FORA_DO_ESCOPO_TECNICO = "Esta OS não está atribuída a vo
  * anexos e fotos, mexia no orçamento da OS, criava link público do relatório... Fora do modo técnico: sem consulta.
  */
 export async function osForaDoEscopoTecnico(session: Session, osId: string): Promise<boolean> {
+  return (await osDoTecnico(session, osId)) === "fora";
+}
+
+/**
+ * A OS para o técnico no modo técnico: "dele" (tem atividade dele), "fora" (não tem), "inexistente" (não existe nesta
+ * empresa: a rota responde o 404 dela). Fora do modo técnico: "livre", sem consulta.
+ */
+export async function osDoTecnico(session: Session, osId: string): Promise<"livre" | "dele" | "fora" | "inexistente"> {
   const escopo = escopoDaSessao(session);
-  if (!escopo.restrito) return false;
+  if (!escopo.restrito) return "livre";
   const os = await prisma.ordemServico.findFirst({
     where: { id: osId, empresaId: session.user.empresaId },
     select: { atividades: { where: filtroEscopo(escopo), select: { id: true }, take: 1 } },
   });
-  // OS que não existe (ou de outra empresa): a rota responde o 404 dela
-  return !!os && os.atividades.length === 0;
+  if (!os) return "inexistente";
+  return os.atividades.length ? "dele" : "fora";
 }

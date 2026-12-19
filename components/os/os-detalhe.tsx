@@ -277,7 +277,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       </section>
     ),
     despesas: () => (
-      <DespesasCampoOs osId={os.id} podeEditar={pode("ordens", "editar")} cancelada={os.status === "CANCELADA"} onContagem={(n) => setDespesasQtd((q) => (q === null ? q : n))}
+      <DespesasCampoOs osId={os.id} osNumero={os.numero} podeEditar={pode("ordens", "editar")} cancelada={os.status === "CANCELADA"} onContagem={(n) => setDespesasQtd((q) => (q === null ? q : n))}
         atividades={(os.atividades ?? []).filter((a: any) => a.status !== "CANCELADA").map((a: any) => ({
           id: a.id, titulo: a.titulo, tecnicoId: a.tecnico?.id ?? null, equipe: (a.tecnicosEquipe ?? []).map((t: any) => t.tecnico?.id).filter(Boolean),
         }))} />

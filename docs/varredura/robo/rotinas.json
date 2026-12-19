@@ -1,0 +1,553 @@
+{
+  "suite": "rotinas",
+  "titulo": "rotinas automáticas com o relógio simulado",
+  "modo": "completo",
+  "quando": "2026-12-18T23:10:39.976Z",
+  "resumo": {
+    "verificacoes": 90,
+    "achados": 0
+  },
+  "achados": [],
+  "verificacoes": [
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "sem o segredo do cron",
+      "ok": true,
+      "detalhe": "401"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "/api/cron/faturar-contratos",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (horizonte.contratos=5)"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "/api/cron/lembretes-pedido",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "/api/cron/arts",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "/api/cron/orcamentos-a-fazer",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "/api/cron/ocorrencias",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "/api/cron/municipios",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (antes=5571, total=5571)"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "/api/cron/push",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "/api/email/processar-lembretes",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "/api/cron/conferir-boletos",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "/api/fiscal/reconciliar",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "vencidos pelo dia de Brasília",
+      "ok": true,
+      "detalhe": "2 conta(s) vencida(s), os dias contados pelo dia de Brasília"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "tela /dashboard",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "tela /agenda",
+      "ok": true,
+      "detalhe": "HTTP 404"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "tela /calendario",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "tela /financeiro",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "tela /financeiro/fluxo-caixa",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "Dia comum (21/12, 09:00 em Brasília)",
+      "etapa": "tela /financeiro/faturar",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "sem o segredo do cron",
+      "ok": true,
+      "detalhe": "401"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "/api/cron/faturar-contratos",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (horizonte.contratos=5)"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "/api/cron/lembretes-pedido",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "/api/cron/arts",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "/api/cron/orcamentos-a-fazer",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "/api/cron/ocorrencias",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "/api/cron/municipios",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (antes=5571, total=5571)"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "/api/cron/push",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "/api/email/processar-lembretes",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "/api/cron/conferir-boletos",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "/api/fiscal/reconciliar",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "vencidos pelo dia de Brasília",
+      "ok": true,
+      "detalhe": "2 conta(s) vencida(s), os dias contados pelo dia de Brasília"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "tela /dashboard",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "tela /agenda",
+      "ok": true,
+      "detalhe": "HTTP 404"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "tela /calendario",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "tela /financeiro",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "tela /financeiro/fluxo-caixa",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "21/12 às 23:30 em Brasília (em UTC já é dia 22)",
+      "etapa": "tela /financeiro/faturar",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "sem o segredo do cron",
+      "ok": true,
+      "detalhe": "401"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "/api/cron/faturar-contratos",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (horizonte.contratos=5)"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "/api/cron/lembretes-pedido",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "/api/cron/arts",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "/api/cron/orcamentos-a-fazer",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "/api/cron/ocorrencias",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "/api/cron/municipios",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (antes=5571, total=5571)"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "/api/cron/push",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "/api/email/processar-lembretes",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "/api/cron/conferir-boletos",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "/api/fiscal/reconciliar",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "vencidos pelo dia de Brasília",
+      "ok": true,
+      "detalhe": "2 conta(s) vencida(s), os dias contados pelo dia de Brasília"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "tela /dashboard",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "tela /agenda",
+      "ok": true,
+      "detalhe": "HTTP 404"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "tela /calendario",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "tela /financeiro",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "tela /financeiro/fluxo-caixa",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "31/12 às 23:30 em Brasília (em UTC já é 2027)",
+      "etapa": "tela /financeiro/faturar",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "sem o segredo do cron",
+      "ok": true,
+      "detalhe": "401"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "/api/cron/faturar-contratos",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (horizonte.contratos=5)"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "/api/cron/lembretes-pedido",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "/api/cron/arts",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "/api/cron/orcamentos-a-fazer",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "/api/cron/ocorrencias",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "/api/cron/municipios",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (antes=5571, total=5571)"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "/api/cron/push",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "/api/email/processar-lembretes",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "/api/cron/conferir-boletos",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "/api/fiscal/reconciliar",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "vencidos pelo dia de Brasília",
+      "ok": true,
+      "detalhe": "2 conta(s) vencida(s), os dias contados pelo dia de Brasília"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "tela /dashboard",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "tela /agenda",
+      "ok": true,
+      "detalhe": "HTTP 404"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "tela /calendario",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "tela /financeiro",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "tela /financeiro/fluxo-caixa",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)",
+      "etapa": "tela /financeiro/faturar",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "sem o segredo do cron",
+      "ok": true,
+      "detalhe": "401"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "/api/cron/faturar-contratos",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (horizonte.contratos=5)"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "/api/cron/lembretes-pedido",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "/api/cron/arts",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "/api/cron/orcamentos-a-fazer",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "/api/cron/ocorrencias",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "/api/cron/municipios",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (antes=5571, total=5571)"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "/api/cron/push",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "/api/email/processar-lembretes",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "/api/cron/conferir-boletos",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "/api/fiscal/reconciliar",
+      "ok": true,
+      "detalhe": "200 duas vezes; a 2ª não repete nada (nada a fazer)"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "vencidos pelo dia de Brasília",
+      "ok": true,
+      "detalhe": "2 conta(s) vencida(s), os dias contados pelo dia de Brasília"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "tela /dashboard",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "tela /agenda",
+      "ok": true,
+      "detalhe": "HTTP 404"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "tela /calendario",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "tela /financeiro",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "tela /financeiro/fluxo-caixa",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "29/02/2028 (ano bissexto)",
+      "etapa": "tela /financeiro/faturar",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    }
+  ]
+}
