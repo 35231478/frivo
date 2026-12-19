@@ -135,7 +135,7 @@ export function montarRelatorio(r, { excecoes } = {}) {
   L.push("");
   const json = {
     geradoEm: r.geradoEm, modo: r.modo, commit: r.commit, duracaoMin: r.duracaoMin,
-    resumo: { rotas: { ...r.rotas, naoCobertas: r.rotas.naoCobertas.length }, telasAbertas: r.telasAbertas, cliques: r.cliques, achados: grupos.length, ocorrencias: validos.length, aceitos: aceitos.length, porTipo },
+    resumo: { rotas: { ...r.rotas, naoCobertas: r.rotas.naoCobertas.length }, telasAbertas: r.telasAbertas, cliques: r.cliques, escritasBloqueadas: r.escritasBloqueadas, prazoEsgotado: !!r.prazoEsgotado, achados: grupos.length, ocorrencias: validos.length, aceitos: aceitos.length, porTipo },
     perfis: r.perfis,
     achados: grupos.map(({ chave, ondes, prints, print, ...g }) => ({ ...g, onde: [...new Set(ondes)], prints })),
     aceitos: aceitos.map(({ chave, ...a }) => a),
