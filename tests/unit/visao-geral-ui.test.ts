@@ -146,6 +146,18 @@ describe("Operação do dia (Painel operacional)", () => {
     expect(txt(caixa)).not.toContain("R$");
   });
 
+  it("a situação de cada linha é um selo com a bolinha na cor da barra (como no Início do Field)", () => {
+    render(createElement(SecaoOperacao, { d: DIA as any, verCalendario: false }));
+    const selo = $('[data-atividade-painel="1"] [data-situacao]');
+    expect(selo.getAttribute("data-situacao")).toBe("CONCLUIDA");
+    expect(selo.className).toContain("rounded-full");
+    expect(txt(selo)).toBe("Concluída");
+    const bolinha = selo.querySelector("span[aria-hidden]") as HTMLElement;
+    const barra = $('[data-atividade-painel="1"] > span[aria-hidden]') as HTMLElement;
+    expect(bolinha.style.background).not.toBe("");
+    expect(bolinha.style.background).toBe(barra.style.background);
+  });
+
   it("outro dia: o título do dia muda e as setas seguem; sem atividade, uma linha só", () => {
     render(createElement(SecaoOperacao, { d: { ...DIA, dia: "2026-12-21", atividades: [] } as any, verCalendario: false }));
     expect(txt($("[data-dia]"))).toBe("21 Dezembro Segunda-feira");
