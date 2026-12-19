@@ -7661,6 +7661,10 @@ model NotaFiscal {
   codigoTributacao  String?   @map("codigo_tributacao")
   aliquotaIss       Decimal?  @map("aliquota_iss") @db.Decimal(5, 2)
   issRetido         Boolean   @default(false) @map("iss_retido")
+  /// Reforma tributária: a classificação do IBS/CBS que foi na nota (cClassTrib; o CST são os 3 primeiros dígitos) e o
+  /// cIndOp. Vazio = a nota foi sem o grupo IBS/CBS (emitente fora do Padrão Nacional ou sem classificação)
+  ibscbsClassTrib   String?   @map("ibscbs_class_trib") @db.VarChar(6)
+  ibscbsIndOp       String?   @map("ibscbs_ind_op") @db.VarChar(6)
   valorServicos     Decimal   @map("valor_servicos") @db.Decimal(12, 2)
   valorDesconto     Decimal   @default(0) @map("valor_desconto") @db.Decimal(12, 2)
   discriminacao     String

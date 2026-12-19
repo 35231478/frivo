@@ -11,6 +11,13 @@
 /** @type {Excecao[]} */
 export const EXCECOES = [
   { tipo: "botao-sem-acao", rota: "/tecnico", detalhe: /^Frivo Técnico, Meu dia\b/, motivo: "o logotipo do app leva ao Meu dia: sem efeito quando a tela já é o Meu dia (previsto)", aceitoPor: "robô, 1ª rodada (18/12/2026)" },
+  // "Buscar pelo endereço" consulta ViaCEP e BrasilAPI (lib/nfse/municipio), que o robô bloqueia; sem resposta, a rota
+  // devolve 404 com o motivo, e a tela o mostra ("Não achei o código IBGE… ou digite o código"). O console registra o 404.
+  { tipo: "requisicao-com-erro", rota: "/configuracoes/dados-fiscais", detalhe: /^GET \/api\/fiscal\/municipio → 404\b/, motivo: "a busca do código IBGE depende de ViaCEP/BrasilAPI, bloqueados pelo robô; o 404 vem com o motivo e a tela o mostra", aceitoPor: "robô, conferido no código (19/12/2026)" },
+  { tipo: "erro-console", rota: "/configuracoes/dados-fiscais", detalhe: /status of 404 \(Not Found\) \(depois de um clique\)$/, motivo: "o mesmo 404 da busca do código IBGE (ViaCEP/BrasilAPI bloqueados pelo robô), registrado pelo navegador", aceitoPor: "robô, conferido no código (19/12/2026)" },
+  // Competência › "Editar lançamento" de uma conta paga ou cancelada: abre a edição, que responde 409 com o motivo
+  // ("Conta já paga não muda…") e o mostra; Voltar cai no detalhe (components/financeiro/competencia-view › editarLinha)
+  { tipo: "requisicao-com-erro", rota: "/financeiro/competencia", detalhe: /^GET \/api\/contas-pagar\/[^/]+\/editar → 409\b/, motivo: "conta paga ou cancelada: o 409 traz o motivo (\"Conta já paga não muda\") e a edição o mostra (previsto)", aceitoPor: "robô, conferido no código (19/12/2026)" },
   // Exemplo (não ativo):
   // { tipo: "rolagem-horizontal", rota: /^\/financeiro\/relatorios\//, tela: "390", motivo: "relatórios largos: a gestão é só desktop (rolagem na tabela)", aceitoPor: "Edione, 18/12/2026" },
 ];

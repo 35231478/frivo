@@ -51,9 +51,13 @@ export const ehRuidoConsole = (texto) => RUIDO_CONSOLE.some((r) => r.test(texto)
 /**
  * Exceções que o PRÓPRIO robô causa: ele bloqueia o service worker (serviceWorkers: "block", senão as requisições que o
  * worker faz escapam do bloqueio de escrita e de rede), e o registro do PWA (workbox-window, do next-pwa) lê
- * `.waiting` do registro que não veio. Num navegador de verdade o registro existe.
+ * `.waiting` do registro que não veio. Num navegador de verdade o registro existe. O Chromium e o WebKit (Safari) dizem
+ * isso com palavras diferentes; as duas formas são o mesmo ruído.
  */
-const RUIDO_EXCECAO = [/Cannot read properties of undefined \(reading 'waiting'\)/];
+const RUIDO_EXCECAO = [
+  /Cannot read properties of undefined \(reading 'waiting'\)/, // Chromium
+  /undefined is not an object \(evaluating '[\w$.]*\.waiting'\)/, // WebKit
+];
 
 export const ehRuidoExcecao = (texto) => RUIDO_EXCECAO.some((r) => r.test(texto));
 

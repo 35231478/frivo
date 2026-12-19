@@ -54,6 +54,7 @@ export function ConversaConfigSecao({ valor, onValor, onErro, children }: {
           </span>
           <div className="flex flex-col gap-1.5">
             <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" data-arquivo-conversa
+              aria-label="Imagem da conversa" tabIndex={-1}
               onChange={(e) => { void escolher(e.target.files?.[0]); e.target.value = ""; }} />
             <button type="button" onClick={() => arquivo.current?.click()} data-escolher-imagem
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 touch-target">

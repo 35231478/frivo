@@ -13,14 +13,16 @@
     },
     "telasAbertas": 804,
     "cliques": 3080,
-    "achados": 66,
-    "ocorrencias": 79,
-    "aceitos": 0,
+    "escritasBloqueadas": 495,
+    "prazoEsgotado": false,
+    "achados": 63,
+    "ocorrencias": 76,
+    "aceitos": 3,
     "porTipo": {
       "erro-servidor": 2,
       "erro-hidratacao": 35,
-      "requisicao-com-erro": 4,
-      "erro-console": 3,
+      "requisicao-com-erro": 2,
+      "erro-console": 2,
       "botao-sem-acao": 14,
       "texto-cortado-topo": 8
     }
@@ -726,40 +728,6 @@
     {
       "perfil": "admin",
       "tela": "1440",
-      "padrao": "/configuracoes/dados-fiscais",
-      "caminho": "/configuracoes/dados-fiscais",
-      "modulo": "configuracoes/dados-fiscais",
-      "tipo": "requisicao-com-erro",
-      "detalhe": "GET /api/fiscal/municipio → 404 (depois de um clique)",
-      "titulo": "Requisição com 4xx/5xx inesperado",
-      "gravidade": "media",
-      "onde": [
-        "admin 1440"
-      ],
-      "prints": [
-        "prints/0014-admin-1440-configuracoes_dados-fiscais.png"
-      ]
-    },
-    {
-      "perfil": "admin",
-      "tela": "1440",
-      "padrao": "/financeiro/competencia",
-      "caminho": "/financeiro/competencia",
-      "modulo": "financeiro/competencia",
-      "tipo": "requisicao-com-erro",
-      "detalhe": "GET /api/contas-pagar/cmxkucg76041f7draszhouybs/editar → 409 (depois de um clique)",
-      "titulo": "Requisição com 4xx/5xx inesperado",
-      "gravidade": "media",
-      "onde": [
-        "admin 1440"
-      ],
-      "prints": [
-        "prints/0009-admin-1440-financeiro_competencia.png"
-      ]
-    },
-    {
-      "perfil": "admin",
-      "tela": "1440",
       "padrao": "/financeiro/fiscal",
       "caminho": "/financeiro/fiscal",
       "modulo": "financeiro/fiscal",
@@ -791,23 +759,6 @@
       ],
       "prints": [
         "prints/0040-admin-1440-pmoc_novo-cadastro.png"
-      ]
-    },
-    {
-      "perfil": "admin",
-      "tela": "1440",
-      "padrao": "/configuracoes/dados-fiscais",
-      "caminho": "/configuracoes/dados-fiscais",
-      "modulo": "configuracoes/dados-fiscais",
-      "tipo": "erro-console",
-      "detalhe": "Failed to load resource: the server responded with a status of 404 (Not Found) (depois de um clique)",
-      "titulo": "Erro no console",
-      "gravidade": "media",
-      "onde": [
-        "admin 1440"
-      ],
-      "prints": [
-        "prints/0014-admin-1440-configuracoes_dados-fiscais.png"
       ]
     },
     {
@@ -1235,7 +1186,50 @@
       ]
     }
   ],
-  "aceitos": [],
+  "aceitos": [
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/dados-fiscais",
+      "caminho": "/configuracoes/dados-fiscais",
+      "modulo": "configuracoes/dados-fiscais",
+      "tipo": "requisicao-com-erro",
+      "detalhe": "GET /api/fiscal/municipio → 404 (depois de um clique)",
+      "print": "prints/0014-admin-1440-configuracoes_dados-fiscais.png",
+      "titulo": "Requisição com 4xx/5xx inesperado",
+      "gravidade": "media",
+      "motivoAceito": "a busca do código IBGE depende de ViaCEP/BrasilAPI, bloqueados pelo robô; o 404 vem com o motivo e a tela o mostra",
+      "aceitoPor": "robô, conferido no código (19/12/2026)"
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/competencia",
+      "caminho": "/financeiro/competencia",
+      "modulo": "financeiro/competencia",
+      "tipo": "requisicao-com-erro",
+      "detalhe": "GET /api/contas-pagar/cmxkucg76041f7draszhouybs/editar → 409 (depois de um clique)",
+      "print": "prints/0009-admin-1440-financeiro_competencia.png",
+      "titulo": "Requisição com 4xx/5xx inesperado",
+      "gravidade": "media",
+      "motivoAceito": "conta paga ou cancelada: o 409 traz o motivo (\"Conta já paga não muda\") e a edição o mostra (previsto)",
+      "aceitoPor": "robô, conferido no código (19/12/2026)"
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/dados-fiscais",
+      "caminho": "/configuracoes/dados-fiscais",
+      "modulo": "configuracoes/dados-fiscais",
+      "tipo": "erro-console",
+      "detalhe": "Failed to load resource: the server responded with a status of 404 (Not Found) (depois de um clique)",
+      "print": "prints/0014-admin-1440-configuracoes_dados-fiscais.png",
+      "titulo": "Erro no console",
+      "gravidade": "media",
+      "motivoAceito": "o mesmo 404 da busca do código IBGE (ViaCEP/BrasilAPI bloqueados pelo robô), registrado pelo navegador",
+      "aceitoPor": "robô, conferido no código (19/12/2026)"
+    }
+  ],
   "cadastros": [
     {
       "rota": "/clientes/novo",
