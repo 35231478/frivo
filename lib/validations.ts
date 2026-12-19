@@ -137,10 +137,14 @@ export const comunicacaoPreferenciasSchema = z.object({
   preferencias: z.array(comunicacaoPreferenciaItemSchema),
 });
 
+/** VO-30: o teto do nome e do nome fantasia do cliente (a tela usa o mesmo número no campo). */
+export const NOME_CLIENTE_MAX = 200;
+
 export const clienteSchema = z.object({
   tipoPessoa: z.nativeEnum(TipoPessoa),
-  nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").transform(caixaNome),
-  nomeFantasia: z.string().optional().transform(caixaNome),
+  // VO-30: sem teto, a lista e os PDFs recebiam o texto inteiro (o robô cadastrou 5.000 letras)
+  nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).transform(caixaNome),
+  nomeFantasia: z.string().max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).optional().transform(caixaNome),
   cpfCnpj: z.string().min(11, "CPF/CNPJ inválido"),
   inscricaoEstadual: z.string().optional(),
   // Informações fiscais (todas opcionais/nulas; alimentam a NFS-e). Salvas no create e no edit.
