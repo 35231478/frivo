@@ -7608,6 +7608,12 @@ model EmpresaFiscal {
   /// serviço que não tiver a sua. null = ainda não definida
   ibscbsClassTribPadrao  String?   @map("ibscbs_class_trib_padrao") @db.VarChar(6)
   ibscbsIndOpPadrao      String?   @map("ibscbs_ind_op_padrao") @db.VarChar(6)
+  /// Reforma tributária: as alíquotas do IBS (estadual e municipal) e da CBS, em %, para mostrar os valores na NFS-e de quem
+  /// apura pelo regime regular. Configuráveis (LC 214/2025: art. 344 para o IBS e art. 347 para a CBS de 2027 e 2028);
+  /// nada fixo no código. null = ainda não informada (a nota não mostra os valores)
+  ibsAliquotaUf          Decimal?  @map("ibs_aliquota_uf") @db.Decimal(6, 4)
+  ibsAliquotaMun         Decimal?  @map("ibs_aliquota_mun") @db.Decimal(6, 4)
+  cbsAliquota            Decimal?  @map("cbs_aliquota") @db.Decimal(6, 4)
   /// NAO_CONFIGURADO | PENDENTE | ATIVO | ERRO
   status                 String    @default("NAO_CONFIGURADO")
   ultimoErro             String?   @map("ultimo_erro")
@@ -7662,6 +7668,11 @@ model NotaFiscal {
   /// cIndOp. Vazio = a nota foi sem o grupo IBS/CBS (emitente fora do Padrão Nacional ou sem classificação)
   ibscbsClassTrib   String?   @map("ibscbs_class_trib") @db.VarChar(6)
   ibscbsIndOp       String?   @map("ibscbs_ind_op") @db.VarChar(6)
+  /// As alíquotas do IBS e da CBS (em %) da empresa no envio, quando ela apura pelo regime regular: o painel da nota mostra
+  /// os valores com elas, mesmo que a empresa mude as alíquotas depois. Vazio = a nota não mostra valores de IBS/CBS
+  ibsAliquotaUf     Decimal?  @map("ibs_aliquota_uf") @db.Decimal(6, 4)
+  ibsAliquotaMun    Decimal?  @map("ibs_aliquota_mun") @db.Decimal(6, 4)
+  cbsAliquota       Decimal?  @map("cbs_aliquota") @db.Decimal(6, 4)
   valorServicos     Decimal   @map("valor_servicos") @db.Decimal(12, 2)
   valorDesconto     Decimal   @default(0) @map("valor_desconto") @db.Decimal(12, 2)
   discriminacao     String

@@ -1,5 +1,6 @@
 "use client";
 
+import { EVENTO_DADOS_FISCAIS_SALVOS } from "@/components/fiscal/ibscbs-padrao";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -107,6 +108,8 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
         setE(d.emitente); setF(d.emitente.dados);
         // o aviso fino do topo (IBS/CBS) é do layout: some na hora quando os dois dados ficam salvos
         router.refresh();
+        // o cartão do IBS/CBS (alíquotas só para o regime regular) relê o regime que acabou de ser salvo
+        window.dispatchEvent(new Event(EVENTO_DADOS_FISCAIS_SALVOS));
       }
       // recusado aqui (senha errada, vencido, outro CNPJ…): o arquivo fica para tentar de novo, a senha não
       if (!r.ok && !d.emitente) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar." }); return; }

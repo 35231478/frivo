@@ -387,6 +387,29 @@ describe("gaveta de detalhes", () => {
     expect($('[data-gaveta="reemitir"]', acoes)!.getAttribute("href")).toBe("/financeiro/faturas/m8?nfse=emitir#nfse");
   });
 
+  it("reforma tributária: nota do regime regular mostra IBS e CBS por fora e o total com eles; sem isso, nada muda", async () => {
+    respostas["GET /api/fiscal/notas/nD"] = { status: 200, corpo: { ...DETALHE, ibscbs: { classTrib: "000001", destaca: true, aliquotas: { ibsUf: 0.05, ibsMun: 0.05, cbs: 0.9 } } } };
+    await tela();
+    await clicar($('[data-acao="detalhes"]', linhaTabela("nD")));
+    const g = $("[data-gaveta-nota]", document.body)!;
+    // base = 300 − 30 − ISS 13,50 = 256,50; IBS 0,13 + 0,13; CBS 2,31; o líquido não muda
+    expect(txt($('[data-total-nota="liquido"]', g))).toBe("Valor líquido da notaR$ 270,00");
+    expect(txt($('[data-total-nota="ibs"]', g))).toBe("IBS (estadual 0,05% + municipal 0,05%)R$ 0,26");
+    expect(txt($('[data-total-nota="cbs"]', g))).toBe("CBS (0,9%)R$ 2,31");
+    expect(txt($('[data-total-nota="total-nota"]', g))).toBe("Valor total da nota (com IBS e CBS)R$ 272,57");
+    expect(txt($('[data-totais-ibscbs-texto="valores"]', g))).toMatch(/^O IBS e a CBS são cobrados por fora: somam ao total, não saem do líquido\. Base: R\$ 256,50 \(serviço − desconto − ISS\)\./);
+  });
+
+  it("reforma tributária: Simples sem regime regular (sem alíquotas gravadas) ou nota sem classificação: painel como antes", async () => {
+    respostas["GET /api/fiscal/notas/nD"] = { status: 200, corpo: { ...DETALHE, ibscbs: { classTrib: "000001", destaca: false, aliquotas: { ibsUf: null, ibsMun: null, cbs: null } } } };
+    await tela();
+    await clicar($('[data-acao="detalhes"]', linhaTabela("nD")));
+    const g = $("[data-gaveta-nota]", document.body)!;
+    expect($('[data-total-nota="ibs"]', g)).toBeNull();
+    expect($('[data-total-nota="total-nota"]', g)).toBeNull();
+    expect($("[data-totais-ibscbs-texto]", g)).toBeNull();
+  });
+
   it("autorizada: PDF/XML e origem no rodapé; nota não encontrada vira aviso", async () => {
     respostas["GET /api/fiscal/notas/nA"] = { status: 200, corpo: { ...DETALHE, ...linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122", temPdf: true, temXml: true }), motivo: null } };
     await tela();

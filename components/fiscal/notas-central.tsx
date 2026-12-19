@@ -416,7 +416,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, consultando }: {
               </div>
 
               <aside className="lg:sticky lg:top-20">
-                <TotaisDaNota semRetencoes t={totaisDaNota({ valorServicos: n.valorServicos, valorDesconto: n.valorDesconto, aliquotaIss: n.aliquotaIss, issRetido: n.issRetido })} />
+                <TotaisDaNota semRetencoes t={totaisDaNota({ valorServicos: n.valorServicos, valorDesconto: n.valorDesconto, aliquotaIss: n.aliquotaIss, issRetido: n.issRetido, ibscbs: n.ibscbs })} />
               </aside>
             </div>
 

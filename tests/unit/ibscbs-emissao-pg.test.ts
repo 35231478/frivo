@@ -5,7 +5,9 @@
  *  - serviço com classificação própria: nota separada, com a dele (CST sem tributação: sem cIndOp);
  *  - falta o cIndOp: 409 com a pendência e NADA é gravado nem enviado;
  *  - emitente fora do Padrão Nacional, ou empresa sem classificação: a nota sai como antes (sem RTC009);
- *  - multiempresa: o padrão de outra empresa não vale.
+ *  - multiempresa: o padrão de outra empresa não vale;
+ *  - parte 4: quem destaca (regime regular) grava na nota as alíquotas do envio; a prévia e a nota emitida levam
+ *    o que o painel de totais precisa; o corpo enviado continua só com a classificação (quem calcula é a Sefin).
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/ibscbs-emissao-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -148,5 +150,44 @@ describe.skipIf(!URL_PG)("NFS-e com a classificação do IBS/CBS (PostgreSQL rea
     await emitir(m, "e2");
     expect(corpos()[0].servico[0].ibscbs.valores.tributacao).toEqual({ cst: "200", cct: "200001" });
     expect(corpos()[0].servico[0].ibscbs.codigoOperacao).toBe("050102");
+  });
+
+  it("regime regular: a nota guarda as alíquotas do envio; o corpo vai só com a classificação", async () => {
+    await padrao({ ibscbsClassTribPadrao: "000001", ibscbsIndOpPadrao: "050101" });
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { regimeTributario: "LUCRO_PRESUMIDO", ibsAliquotaUf: 0.05, ibsAliquotaMun: 0.05, cbsAliquota: 0.9 } });
+    const m = await medicao("e1", ["sManu"]);
+    // a prévia leva o que o painel precisa: a classificação do grupo e a situação da empresa
+    const previa = await srv.previaEmissao("e1", m);
+    expect(previa.grupos.map((g: any) => g.ibscbs)).toEqual([{ classTrib: "000001" }]);
+    expect(previa.ibscbsEmpresa).toEqual({ destaca: true, aliquotas: { ibsUf: 0.05, ibsMun: 0.05, cbs: 0.9 } });
+    expect(JSON.stringify(previa)).not.toMatch(/prefeitura|certificadoId/);
+    await emitir(m);
+    expect(corpos()[0].servico[0].ibscbs).toEqual({ finalidadeNFSe: 0, operacaoPessoal: 0, codigoOperacao: "050101", valores: { tributacao: { cst: "000", cct: "000001" } } });
+    const nota = await prisma.notaFiscal.findFirst({ where: { medicaoId: m }, select: { id: true, ibsAliquotaUf: true, ibsAliquotaMun: true, cbsAliquota: true } });
+    expect([nota.ibsAliquotaUf, nota.ibsAliquotaMun, nota.cbsAliquota].map(Number)).toEqual([0.05, 0.05, 0.9]);
+    // a empresa muda a alíquota depois: a nota emitida continua com a do envio
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { cbsAliquota: 8.8 } });
+    const { detalheNota } = await import("@/lib/nfse/central-server");
+    expect((await detalheNota("e1", nota.id))!.ibscbs).toEqual({ classTrib: "000001", destaca: true, aliquotas: { ibsUf: 0.05, ibsMun: 0.05, cbs: 0.9 } });
+    // multiempresa: a nota de outra empresa não abre
+    expect(await detalheNota("e2", nota.id)).toBeNull();
+  });
+
+  it("Simples sem o regime regular: a nota vai com a classificação e sem alíquotas (o painel não mostra valores)", async () => {
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { regimeTributario: "SIMPLES_NACIONAL", ibscbsRegimeRegular: false } });
+    const m = await medicao("e1", ["sManu"]);
+    expect((await srv.previaEmissao("e1", m)).ibscbsEmpresa).toMatchObject({ destaca: false });
+    await emitir(m);
+    const nota = await prisma.notaFiscal.findFirst({ where: { medicaoId: m }, select: { id: true, ibscbsClassTrib: true, ibsAliquotaUf: true, cbsAliquota: true } });
+    expect(nota).toMatchObject({ ibscbsClassTrib: "000001", ibsAliquotaUf: null, cbsAliquota: null });
+    const { detalheNota } = await import("@/lib/nfse/central-server");
+    expect((await detalheNota("e1", nota.id))!.ibscbs).toEqual({ classTrib: "000001", destaca: false, aliquotas: { ibsUf: null, ibsMun: null, cbs: null } });
+  });
+
+  it("regime regular sem as três alíquotas: a nota não guarda alíquota pela metade", async () => {
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { regimeTributario: "LUCRO_REAL", ibsAliquotaUf: 0.05, ibsAliquotaMun: null, cbsAliquota: 0.9 } });
+    const m = await medicao("e1", ["sManu"]);
+    await emitir(m);
+    expect(await prisma.notaFiscal.findFirst({ where: { medicaoId: m }, select: { ibsAliquotaUf: true, cbsAliquota: true } })).toEqual({ ibsAliquotaUf: null, cbsAliquota: null });
   });
 });
