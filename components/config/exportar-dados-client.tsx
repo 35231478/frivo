@@ -38,7 +38,7 @@ export const MSG_DEMOROU = "A exportação está demorando. Confira o resultado 
 export const hrefExportar = (parte: Parte) => (parte === "tudo" ? URL_BAIXAR : `${URL_BAIXAR}?parte=${parte}`);
 
 /**
- * Os botões de baixar (tudo ou por parte) e as últimas exportações. O download é um link comum: o navegador
+ * Os botões de baixar (tudo ou por parte) e as últimas exportações. O download é um formulário POST (SEG-33): o navegador
  * recebe o .zip em streaming e começa a salvar na hora. Enquanto isso, a tela confere a trilha até a
  * exportação nova aparecer concluída (ou não concluída) e avisa.
  */
@@ -106,29 +106,29 @@ export function ExportarDadosClient({ inicial }: { inicial: ExportacaoLinha[] })
             <p className="text-xs text-ink-muted mt-0.5">Cadastros, OS, orçamentos, financeiro, medições e notas fiscais, um CSV por planilha.</p>
           </div>
         </div>
-        <a
-          href={hrefExportar("tudo")}
-          download
-          onClick={() => acompanhar("tudo")}
-          className="btn-primary inline-flex items-center justify-center gap-1.5 min-h-[44px] w-full sm:w-auto"
-          data-exportar="tudo"
-        >
-          <Download className="w-4 h-4" aria-hidden /> Baixar tudo (.zip)
-        </a>
+        {/* SEG-33: o download é POST (um formulário); o navegador baixa o .zip do mesmo jeito, sem sair da tela */}
+        <form method="post" action={hrefExportar("tudo")} onSubmit={() => acompanhar("tudo")}>
+          <button
+            type="submit"
+            className="btn-primary inline-flex items-center justify-center gap-1.5 min-h-[44px] w-full sm:w-auto"
+            data-exportar="tudo"
+          >
+            <Download className="w-4 h-4" aria-hidden /> Baixar tudo (.zip)
+          </button>
+        </form>
         <div className="border-t border-surface-linha pt-3">
           <p className="text-xs font-semibold text-ink-muted mb-2 flex items-center gap-1">Por parte <Dica texto="Para empresa com muito histórico, baixar uma parte de cada vez é mais rápido." rotulo="Baixar por parte" /></p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {PARTES.map((p) => (
-              <a
-                key={p}
-                href={hrefExportar(p)}
-                download
-                onClick={() => acompanhar(p)}
-                className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px]"
-                data-exportar={p}
-              >
-                <Download className="w-4 h-4" aria-hidden /> {ROTULO_PARTE[p]}
-              </a>
+              <form key={p} method="post" action={hrefExportar(p)} onSubmit={() => acompanhar(p)} className="contents">
+                <button
+                  type="submit"
+                  className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px]"
+                  data-exportar={p}
+                >
+                  <Download className="w-4 h-4" aria-hidden /> {ROTULO_PARTE[p]}
+                </button>
+              </form>
             ))}
           </div>
         </div>
