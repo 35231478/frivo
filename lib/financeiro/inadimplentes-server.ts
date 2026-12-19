@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { resumoDoLancamento } from "@/lib/financeiro/parcelas";
+import { SELECT_SERIE_RECEBER, serieDaConta } from "@/lib/financeiro/serie";
 import { condStatusVisualReceber } from "@/lib/listas/filtros";
 import { analisarInadimplentes, type AnaliseInadimplentes } from "@/lib/financeiro/inadimplentes";
 
@@ -14,10 +16,12 @@ export async function inadimplentesDaEmpresa(empresaId: string, agora: Date = ne
     select: {
       id: true, numero: true, descricao: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, clienteId: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
+      // Número da parcela (18/12): o "2/3" na frente da descrição, como nas listas
+      ...SELECT_SERIE_RECEBER,
     },
   });
   return analisarInadimplentes(contas.map((c) => ({
-    id: c.id, numero: c.numero, descricao: c.descricao, status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido),
+    id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido),
     dataVencimento: c.dataVencimento, clienteId: c.clienteId, clienteNome: c.cliente.nomeFantasia ?? c.cliente.nome,
   })), agora);
 }

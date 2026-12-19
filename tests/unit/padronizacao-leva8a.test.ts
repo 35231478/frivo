@@ -18,14 +18,14 @@ import path from "node:path";
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
-const INDICE = "app/(dashboard)/financeiro/page.tsx";
 // PR C: a ficha virou o painel "Detalhes da despesa" (a página [id] só redireciona para a lista com ?conta=)
 const FICHA = "components/financeiro/detalhe/detalhe-conta-pagar.tsx";
 const EDITAR = "app/(dashboard)/financeiro/contas-pagar/[id]/editar/page.tsx";
 const NOVA = "app/(dashboard)/financeiro/contas-pagar/nova/page.tsx";
 const COBRANCA = "app/(dashboard)/financeiro/contas-receber/nova/page.tsx";
 // O fluxo de caixa virou o diário do Conta Azul no F4 (sem o ⓘ da tela antiga; o ⓘ fica na coluna Saldo final)
-const TELAS = [INDICE, EDITAR, NOVA, COBRANCA];
+// O Painel financeiro virou a Visão geral do Conta Azul (18/12): sem o ⓘ da tela antiga; cada número abre a lista
+const TELAS = [EDITAR, NOVA, COBRANCA];
 
 const ACOES = "components/financeiro/conta-pagar-acoes.tsx";
 // O Editar da despesa é o formulário comum (P9): os encaixes do Editar ficam em editar-despesa.tsx

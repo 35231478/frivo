@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
+import { lerJsonLimitado } from "@/lib/publico/corpo-limitado";
 import { prisma } from "@/lib/prisma";
 import { qrUtilizavel } from "@/lib/qrcode-server";
 import { proximoNumeroOs } from "@/lib/os-server";
@@ -16,6 +17,9 @@ import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-
 import { ACAO_CHAMADO_QR, ACAO_ORCAMENTO_QR, contatoDigitadoNoQr } from "@/lib/os/quem-abriu";
 
 type Params = { params: Promise<{ token: string }> };
+
+/** SEG-14: teto do corpo do chamado pelo QR (6 fotos reduzidas no navegador cabem com folga). */
+const MAX_CORPO_CHAMADO_QR = 6 * 1024 * 1024;
 
 const chamadoSchema = z.object({
   tipo: z.enum(["CHAMADO", "ORCAMENTO"]).default("CHAMADO"),
@@ -60,8 +64,13 @@ export async function POST(req: NextRequest, { params }: Params) {
   );
   if (!cfg.paginaPublicaAtiva) return NextResponse.json({ erro: "Página pública desativada." }, { status: 403 });
 
+  // SEG-14: corpo com teto (as fotos vêm reduzidas no navegador; 6 delas cabem com folga)
+  const corpo = await lerJsonLimitado(req, MAX_CORPO_CHAMADO_QR);
+  if (!corpo.ok && corpo.grande) {
+    return NextResponse.json({ erro: "As fotos passam do tamanho permitido. Envie menos fotos ou fotos menores." }, { status: 413 });
+  }
   // QA-19: rota pública responde só a frase (sem o detalhe do zod)
-  const parsed = chamadoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = chamadoSchema.safeParse(corpo.ok ? corpo.json : null);
   if (!parsed.success) return erroValidacaoPublica(parsed.error, "Confira os dados do chamado.");
   const d = parsed.data;
 
@@ -73,16 +82,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     && sessao.user.empresaId === empresaId
     && sessao.user.clienteId === equip.unidade!.clienteId
     && contatoVeLocal(sessao.user, equip.unidadeId);
-  let contatoId = logado ? sessao!.user.id : null;
-  // Y17: anônimo que informa o e-mail de um contato DO MESMO CLIENTE fica identificado para a
-  // triagem (só origem/registro — não dá acesso a nada; quem decide o atendimento é a equipe).
-  if (!contatoId && d.email) {
-    const conhecido = await prisma.contatoCliente.findFirst({
-      where: { empresaId, clienteId: equip.unidade!.clienteId!, ativo: true, email: { equals: d.email, mode: "insensitive" } },
-      select: { id: true },
-    });
-    contatoId = conhecido?.id ?? null;
-  }
+  // SEG-13: só o login do portal liga o chamado a um contato. Sem login, o e-mail digitado não prova quem é:
+  // o chamado fica com o nome e o contato digitados (solicitanteNome/solicitanteContato), sem entrar no portal
+  // do contato nem mandar os avisos da execução para ele
+  const contatoId = logado ? sessao!.user.id : null;
 
   // Gating por tipo, conforme configurações
   if (d.tipo === "ORCAMENTO") {
@@ -91,6 +94,15 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
   } else if (!cfg.botaoChamado || (cfg.chamadoSomenteLogado && !logado)) {
     return NextResponse.json({ erro: "Abertura de chamado pública não está disponível." }, { status: 403 });
+  }
+
+  // SEG-14: sem login, no máximo CHAMADO_QR_ETIQUETA chamados por etiqueta em 24 horas (só o chamado criado conta)
+  const etiqueta = { usuarioId: `qr:${qrcode.id}` };
+  if (!logado) {
+    const cheia = await conferirBloqueio("CHAMADO_QR_ETIQUETA", etiqueta);
+    if (cheia.bloqueado) {
+      return NextResponse.json({ erro: "Este equipamento já recebeu muitos chamados hoje. Fale com a empresa pelo telefone ou WhatsApp." }, { status: 429 });
+    }
   }
 
   // QA-25: anônimo informa ao menos um contato (a confirmação diz que a equipe responde "pelos dados informados");
@@ -155,6 +167,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     },
   });
   }));
+
+  if (!logado) await registrarTentativa("CHAMADO_QR_ETIQUETA", etiqueta);
 
   await prisma.osHistorico.create({
     data: { ordemServicoId: os.id, usuarioId: gestor.id, acao: d.tipo === "ORCAMENTO" ? ACAO_ORCAMENTO_QR : ACAO_CHAMADO_QR, detalhes: `${os.chamadoNumero} — ${d.nome}` },

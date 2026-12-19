@@ -23,7 +23,9 @@ const RAIZ = path.resolve(__dirname, "../..");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); } }));
+vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); }, useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
+// O Painel financeiro (18/12) lê a preferência e o "Ocultar valores" dos cookies deste navegador (aqui, nenhum)
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 
 /** "Agora": 15/11/2026, meio-dia em Brasília */
 const AGORA = new Date("2026-11-15T15:00:00.000Z");

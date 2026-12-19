@@ -1,5 +1,6 @@
 import { AlertTriangle, Bookmark, PauseCircle, Receipt, Shapes, Smartphone } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
+import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
   Boxes, Building2, CalendarCheck, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
@@ -268,6 +269,11 @@ export function hrefSecaoConfig(id: string) {
 
 /** Dados fiscais já na seção "ISS por município" (o atalho do cadastro de serviço) */
 export const hrefIssPorMunicipio = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_ISS_MUNICIPIOS}`;
+/** Reforma tributária: os dados do IBS/CBS nos Dados fiscais (o aviso fino do topo) */
+export const hrefDadosIbsCbs = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_IBSCBS}`;
+/** Reforma tributária: a classificação do IBS/CBS padrão da empresa, nos Dados fiscais (o atalho do cadastro de serviço) */
+export const ANCORA_IBSCBS_PADRAO = "ibscbs-padrao";
+export const hrefIbsCbsPadrao = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_IBSCBS_PADRAO}`;
 
 /** O perfil pode abrir este item? (permissão do módulo da rota antiga, ou o módulo/ação próprios do item) */
 export function podeVerItemConfig(i: ItemConfig, permissoes: Permissoes | null | undefined, role?: string) {

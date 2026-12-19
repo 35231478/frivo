@@ -46,12 +46,17 @@ export function CartaoNumero({ id, valor, rotulo, href, extra, tom = "neutro" }:
 }
 
 /** Painel da linha de três (Saldo em contas, Fluxo de caixa diário, Faturamento) e da linha de baixo */
-export function Painel({ id, titulo, children, className }: { id: string; titulo: string; children: React.ReactNode; className?: string }) {
+export function Painel({ id, titulo, children, className, link }: {
+  id: string; titulo: string; children: React.ReactNode; className?: string;
+  /** Um link à direita do título ("Ver no calendário") */
+  link?: { rotulo: string; href: string } | null;
+}) {
   return (
     <section data-bloco={id} aria-labelledby={`secao-${id}`}
       className={cn("bg-white rounded-card border border-surface-border flex flex-col min-w-0", className)}>
-      <header className="px-5 py-3.5 border-b border-surface-linha">
+      <header className="px-5 py-3.5 border-b border-surface-linha flex items-center justify-between gap-3">
         <h2 id={`secao-${id}`} className="text-[15px] font-medium text-ink">{titulo}</h2>
+        {link && <Link href={link.href} className="text-[13px] text-acento hover:underline shrink-0" data-link-secao={id}>{link.rotulo}</Link>}
       </header>
       <div className="p-5 flex-1 min-w-0">{children}</div>
     </section>

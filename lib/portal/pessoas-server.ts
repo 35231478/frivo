@@ -16,7 +16,7 @@ import { emailDePortalEmUso, MSG_EMAIL_PORTAL_EM_USO } from "@/lib/acesso/email-
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { enviarConvitePortal, VALIDADE_CONVITE_PORTAL_HORAS } from "@/lib/portal/recuperacao";
 import { cabeMaisUm, locaisEscolhidos, msgLimiteAtingido, type SituacaoDoLimite } from "@/lib/portal/limite-acessos";
-import { gravarLocais, limiteDoCliente, locaisDoCliente, ondeAcessoAtivo } from "@/lib/portal/limite-acessos-server";
+import { gravarLocais, limiteDoCliente, locaisDoCliente, ondeOcupaVaga } from "@/lib/portal/limite-acessos-server";
 
 type Usuario = PortalSession["user"];
 
@@ -31,7 +31,7 @@ export const TEXTO_SITUACAO: Record<SituacaoDaPessoa, string> = {
   BLOQUEADO: "Bloqueado",
 };
 
-/** Bloqueado (#607, item e) é com acesso: a senha fica e a vaga continua ocupada; só a empresa desbloqueia */
+/** Bloqueado (#607, item e): a senha fica, a vaga fica livre (decisão de 18/12) e só a empresa desbloqueia */
 export function situacaoDaPessoa(c: { senha: string | null; trocarSenha: boolean; acessoBloqueadoEm?: Date | null }): SituacaoDaPessoa {
   if (!c.senha) return "INATIVO";
   if (c.acessoBloqueadoEm) return "BLOQUEADO";
@@ -81,7 +81,7 @@ export interface OutroAcesso {
   id: string;
   nome: string;
   administrador: boolean;
-  situacao: Exclude<SituacaoDaPessoa, "INATIVO">;
+  situacao: Exclude<SituacaoDaPessoa, "INATIVO" | "BLOQUEADO">;
 }
 
 /**
@@ -96,9 +96,9 @@ export async function pessoasDoCliente(u: Usuario): Promise<{ pessoas: Pessoa[];
       select: SELECAO_PESSOA,
       orderBy: { nome: "asc" },
     }),
-    // O mesmo critério do contador (ondeAcessoAtivo), fora os Usuários de local
+    // O mesmo critério do contador (ondeOcupaVaga: o bloqueado não conta), fora os Usuários de local
     prisma.contatoCliente.findMany({
-      where: { ...ondeAcessoAtivo(empresaId, clienteId), OR: [{ papelPortal: null }, { papelPortal: { not: "LOCAL" } }] },
+      where: { ...ondeOcupaVaga(empresaId, clienteId), OR: [{ papelPortal: null }, { papelPortal: { not: "LOCAL" } }] },
       select: { id: true, nome: true, papelPortal: true, senha: true, trocarSenha: true, acessoBloqueadoEm: true },
       orderBy: { nome: "asc" },
     }),
@@ -227,7 +227,7 @@ export async function reenviarConvite(u: Usuario, id: string, baseUrl: string): 
 export async function inativarPessoa(u: Usuario, id: string): Promise<{ pessoa: Pessoa } | Falha> {
   const p = await pessoaDoCliente(u, id);
   if (!p) return { erro: "Pessoa não encontrada.", status: 404 };
-  // Inativar devolveria a vaga e apagaria o bloqueio: o Administrador do cliente não desfaz o que a empresa bloqueou
+  // Inativar apagaria o bloqueio: o Administrador do cliente não desfaz o que a empresa bloqueou
   if (p.acessoBloqueadoEm && p.senha) return { erro: MSG_BLOQUEADO, status: 409 };
   const c = await prisma.contatoCliente.update({
     where: { id: p.id },

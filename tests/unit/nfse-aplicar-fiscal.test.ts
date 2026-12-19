@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   CAMPOS_FISCAIS, FORM_VAZIO, camposParaAplicar, dadosDoForm, formDoModelo, mudancasServico, rotulosCampos, totalCampos,
 } from "@/lib/nfse/aplicar-fiscal";
+import { CAMPOS_NFSE_SERVICO } from "@/lib/cadastros/registro";
 import { ACOES_ITEM, ENTIDADE, podeAcao } from "@/lib/acoes-massa/acoes";
 import { EXECUTORES } from "@/lib/acoes-massa/server";
 import { montarPermissoes } from "@/lib/permissoes";
@@ -26,8 +27,10 @@ const erro = (e: Record<string, unknown>) => {
 };
 
 describe("camposParaAplicar (o que vai para os serviços)", () => {
-  it("os campos aceitos são exatamente os da seção fiscal do cadastro", () => {
+  it("os campos aceitos são exatamente os da seção fiscal do cadastro, menos a classificação do IBS/CBS (essa tem o padrão da empresa)", () => {
     expect(CAMPOS_FISCAIS).toEqual(["codigoLc116", "codigoMunicipal", "cnae", "nfseTributacao", "aliquotaISS", "issRetido", "issDevidoNoLocal", "discriminacaoPadrao"]);
+    expect(CAMPOS_NFSE_SERVICO.map((c) => c.key).filter((k) => !CAMPOS_FISCAIS.includes(k))).toEqual(["ibscbsClassTrib", "ibscbsIndOp"]);
+    expect(erro({ ibscbsClassTrib: "000001" })).toMatch(/Campo não permitido: ibscbsClassTrib/);
   });
 
   it("normaliza como o cadastro: LC 116 com ponto, CNAE só dígitos, alíquota com vírgula, retido booleano", () => {

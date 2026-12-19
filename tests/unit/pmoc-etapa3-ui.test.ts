@@ -383,7 +383,7 @@ describe("PMOC › Configurações (na lista)", () => {
 describe("Dashboard › PMOC em Vence nos próximos dias", () => {
   it("a seção existe para quem vê só o PMOC; sem nenhuma das fontes, some", async () => {
     const { blocosPermitidos } = await import("@/lib/dashboard/blocos");
-    const ids = (p: Permissoes) => blocosPermitidos(p, "OPERADOR").map((b) => b.id);
+    const ids = (p: Permissoes) => blocosPermitidos("operacional", p, "OPERADOR").map((b) => b.id);
     expect(ids(SO_VER)).toEqual(["vencimentos"]);
     expect(ids(montarPermissoes({ ordens: ["visualizar"] }))).not.toContain("vencimentos");
     expect(ids(permissoesTotais())).toContain("vencimentos");

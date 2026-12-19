@@ -5,7 +5,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chaveDiaBR, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
 import { PRESETS, permissoesTotais, permissoesVazias } from "@/lib/permissoes";
-import { aplicarPreferencia, BLOCOS, blocosPermitidos, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, PREF_PADRAO, serializarPreferencia } from "@/lib/dashboard/blocos";
+import {
+  aplicarPreferencia, BLOCOS, blocosDoPainel, blocosPermitidos, COOKIE_PAINEL, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, PREF_PADRAO,
+  prefPadrao, serializarPreferencia, soFinanceiro,
+} from "@/lib/dashboard/blocos";
 
 const chamadas = vi.hoisted(() => [] as { alvo: string; args: any }[]);
 const falhar = vi.hoisted(() => new Set<string>());
@@ -42,32 +45,56 @@ describe("fuso de Brasília", () => {
   });
 });
 
-describe("seções por permissão (Visão geral, 18/12)", () => {
-  const ids = (p: any, role?: string) => blocosPermitidos(p, role).map((b) => b.id);
+describe("dois painéis (correção do Edione, 18/12): o operacional sem R$ e o financeiro", () => {
+  const ops = (p: any, role?: string) => blocosPermitidos("operacional", p, role).map((b) => b.id);
+  const fins = (p: any, role?: string) => blocosPermitidos("financeiro", p, role).map((b) => b.id);
   const R$ = ["receber-pagar", "saldo", "fluxo", "faturamento"];
 
-  it("sem o financeiro, nenhuma seção de R$: o painel fica só operacional", () => {
-    const t = ids(PRESETS.TECNICO);
-    for (const id of R$) expect(t).not.toContain(id);
-    expect(t).toEqual(["hoje", "equipe", "vencimentos"]);
+  it("cada seção é de um painel só; as de R$ são todas do financeiro", () => {
+    expect(blocosDoPainel("operacional").map((b) => b.id)).toEqual(["atencao", "operacao", "equipe", "vencimentos"]);
+    expect(blocosDoPainel("financeiro").map((b) => b.id)).toEqual(R$);
+    expect(blocosDoPainel("operacional").length + blocosDoPainel("financeiro").length).toBe(BLOCOS.length);
   });
 
-  it("o financeiro vê as seções de R$ e a operação (ele vê as OS)", () => {
-    expect(ids(PRESETS.FINANCEIRO)).toEqual(expect.arrayContaining([...R$, "hoje", "equipe", "vencimentos"]));
+  it("o técnico vê só o operacional; nenhuma seção de R$", () => {
+    expect(ops(PRESETS.TECNICO)).toEqual(["atencao", "operacao", "equipe", "vencimentos"]);
+    expect(fins(PRESETS.TECNICO)).toEqual([]);
+  });
+
+  it("o financeiro vê as seções de R$ no Painel financeiro", () => {
+    expect(fins(PRESETS.FINANCEIRO)).toEqual(R$);
   });
 
   it("o fluxo pede o fluxo de caixa; o faturamento, as contas a receber", () => {
     const semCR = { ...PRESETS.FINANCEIRO, financeiro: { ...PRESETS.FINANCEIRO.financeiro, contasReceber: false } };
-    expect(ids(semCR)).not.toContain("faturamento");
-    expect(ids(semCR)).toContain("fluxo");
+    expect(fins(semCR)).not.toContain("faturamento");
+    expect(fins(semCR)).toContain("fluxo");
     const semFluxo = { ...PRESETS.FINANCEIRO, financeiro: { ...PRESETS.FINANCEIRO.financeiro, fluxoCaixa: false } };
-    expect(ids(semFluxo)).not.toContain("fluxo");
-    expect(ids(semFluxo)).toContain("faturamento");
+    expect(fins(semFluxo)).not.toContain("fluxo");
+    expect(fins(semFluxo)).toContain("faturamento");
   });
 
   it("sem perfil não vê bloco nenhum; ADMIN vê todos", () => {
-    expect(ids(permissoesVazias(), "OPERADOR")).toEqual([]);
-    expect(ids(permissoesVazias(), "ADMIN")).toHaveLength(PREF_PADRAO.ordem.length);
+    expect([...ops(permissoesVazias(), "OPERADOR"), ...fins(permissoesVazias(), "OPERADOR")]).toEqual([]);
+    expect([...ops(permissoesVazias(), "ADMIN"), ...fins(permissoesVazias(), "ADMIN")]).toHaveLength(BLOCOS.length);
+  });
+
+  it("quem só tem o financeiro abre no Painel financeiro; quem tem a operação fica no operacional", () => {
+    const soFin = { ...permissoesVazias(), financeiro: { ...PRESETS.FINANCEIRO.financeiro } };
+    expect(ops(soFin)).toEqual([]);
+    expect(soFinanceiro(soFin)).toBe(true);
+    expect(soFinanceiro(PRESETS.TECNICO)).toBe(false);
+    expect(soFinanceiro(permissoesTotais())).toBe(false);
+    // sem nada nos dois (perfil vazio): fica no /dashboard, que diz que o perfil não libera nenhum módulo
+    expect(soFinanceiro(permissoesVazias(), "OPERADOR")).toBe(false);
+    // o Financeiro desligado na empresa: o financeiro some, então ninguém é mandado para lá
+    expect(soFinanceiro(soFin, undefined, new Set(["financeiro"]))).toBe(false);
+  });
+
+  it("cada painel guarda a sua preferência num cookie próprio", () => {
+    expect(COOKIE_PAINEL.operacional).not.toBe(COOKIE_PAINEL.financeiro);
+    expect(prefPadrao("operacional").ordem).toEqual(["atencao", "operacao", "equipe", "vencimentos"]);
+    expect(prefPadrao("financeiro").ordem).toEqual(R$);
   });
 });
 
@@ -78,42 +105,42 @@ describe("preferência (cookie)", () => {
   });
 
   it("ids desconhecidos e repetidos são descartados", () => {
-    const p = lerPreferencia(encodeURIComponent(JSON.stringify({ ordem: ["saldo", "hack", "saldo", 3], ocultos: ["hoje", "<script>"] })));
-    expect(p).toEqual({ ordem: ["saldo"], ocultos: ["hoje"] });
+    const p = lerPreferencia(encodeURIComponent(JSON.stringify({ ordem: ["saldo", "hack", "saldo", 3], ocultos: ["equipe", "<script>"] })));
+    expect(p).toEqual({ ordem: ["saldo"], ocultos: ["equipe"] });
   });
 
-  it("o cookie do painel antigo (frota, operacional...) não quebra: os ids velhos somem", () => {
-    const p = lerPreferencia(serializarPreferencia({ ordem: ["frota", "operacional", "hoje"], ocultos: ["agenda"] } as any));
-    expect(p).toEqual({ ordem: ["hoje"], ocultos: [] });
+  it("o cookie do painel antigo (frota, hoje...) não quebra: os ids velhos somem", () => {
+    const p = lerPreferencia(serializarPreferencia({ ordem: ["frota", "hoje", "equipe"], ocultos: ["agenda", "hoje"] } as any));
+    expect(p).toEqual({ ordem: ["equipe"], ocultos: [] });
   });
 
   it("aplica ordem e ocultos; seção que não estava na ordem entra no fim", () => {
-    const permitidos = blocosPermitidos(permissoesTotais());
-    const pref = lerPreferencia(serializarPreferencia({ ordem: ["equipe", "hoje"], ocultos: ["fluxo"] }));
+    const permitidos = blocosPermitidos("operacional", permissoesTotais());
+    const pref = lerPreferencia(serializarPreferencia({ ordem: ["equipe", "atencao"], ocultos: ["vencimentos"] }));
     const { todos, visiveis } = aplicarPreferencia(permitidos, pref);
-    expect(todos.slice(0, 2).map((b) => b.id)).toEqual(["equipe", "hoje"]);
-    expect(todos).toHaveLength(permitidos.length);
-    expect(visiveis.map((b) => b.id)).not.toContain("fluxo");
+    expect(todos.map((b) => b.id)).toEqual(["equipe", "atencao", "operacao", "vencimentos"]);
+    expect(visiveis.map((b) => b.id)).toEqual(["equipe", "atencao", "operacao"]);
   });
 
   it("a seção de um MÓDULO que a empresa desligou some do painel (que é núcleo)", () => {
-    const todos = blocosPermitidos(permissoesTotais()).map((b) => b.id);
-    expect(todos).toEqual(PREF_PADRAO.ordem);
+    const todos = BLOCOS.map((b) => b.id);
+    const ambos = (d?: Set<string>) => [...blocosPermitidos("operacional", permissoesTotais(), undefined, d), ...blocosPermitidos("financeiro", permissoesTotais(), undefined, d)].map((b) => b.id);
+    expect(ambos()).toEqual(todos);
     // Financeiro desligado: as quatro seções de R$ saem, a operação fica
-    const semFin = blocosPermitidos(permissoesTotais(), undefined, new Set(["financeiro"])).map((b) => b.id);
-    expect(semFin).toEqual(["hoje", "equipe", "vencimentos"]);
+    expect(ambos(new Set(["financeiro"]))).toEqual(["atencao", "operacao", "equipe", "vencimentos"]);
     // "Vence nos próximos dias" junta cinco módulos: só some quando TODOS estão desligados
     const fontes = ["pmoc", "documentosEmpresa", "equipamentos", "veiculos", "contratos"];
-    expect(blocosPermitidos(permissoesTotais(), undefined, new Set(fontes.slice(1)))).toContainEqual(expect.objectContaining({ id: "vencimentos" }));
-    expect(blocosPermitidos(permissoesTotais(), undefined, new Set(fontes)).map((b) => b.id)).not.toContain("vencimentos");
-    // sem o conjunto (chamada antiga): nada muda — ausência de linha = tudo ligado
-    expect(blocosPermitidos(permissoesTotais(), undefined, new Set()).map((b) => b.id)).toEqual(todos);
+    expect(ambos(new Set(fontes.slice(1)))).toContain("vencimentos");
+    expect(ambos(new Set(fontes))).not.toContain("vencimentos");
+    // conjunto vazio: nada muda — ausência de linha = tudo ligado
+    expect(ambos(new Set())).toEqual(todos);
   });
 
-  it("preferência nunca libera seção sem permissão", () => {
-    const pref = lerPreferencia(serializarPreferencia({ ordem: ["saldo", "hoje"], ocultos: [] }));
-    const { visiveis } = aplicarPreferencia(blocosPermitidos(PRESETS.TECNICO), pref);
+  it("preferência nunca libera seção sem permissão nem de outro painel", () => {
+    const pref = lerPreferencia(serializarPreferencia({ ordem: ["saldo", "equipe"], ocultos: [] }));
+    const { visiveis } = aplicarPreferencia(blocosPermitidos("operacional", permissoesTotais()), pref);
     expect(visiveis.map((b) => b.id)).not.toContain("saldo");
+    expect(aplicarPreferencia(blocosPermitidos("financeiro", PRESETS.TECNICO), pref).visiveis).toEqual([]);
   });
 });
 
@@ -121,7 +148,8 @@ describe("largura na grade de 6 colunas", () => {
   const larg = (ids: string[]) => Object.fromEntries(larguraNaGrade(BLOCOS.filter((b) => ids.includes(b.id))));
 
   it("as faixas ocupam a linha; os três painéis dividem em 2+2+2; Equipe e Vence, 4+2", () => {
-    expect(larg(PREF_PADRAO.ordem)).toEqual({ "receber-pagar": 6, hoje: 6, saldo: 2, fluxo: 2, faturamento: 2, equipe: 4, vencimentos: 2 });
+    expect(larg(prefPadrao("financeiro").ordem)).toEqual({ "receber-pagar": 6, saldo: 2, fluxo: 2, faturamento: 2 });
+    expect(larg(prefPadrao("operacional").ordem)).toEqual({ atencao: 6, operacao: 6, equipe: 4, vencimentos: 2 });
   });
 
   it("com um painel oculto, os outros dois dividem a linha; sozinho, ocupa tudo", () => {
@@ -154,7 +182,7 @@ describe("consultas do dashboard", () => {
 
   it("só consulta as seções pedidas (o financeiro não roda para quem não o vê)", async () => {
     const { carregarBlocos } = await import("@/lib/dashboard/visao-geral-server");
-    await carregarBlocos(blocosPermitidos(PRESETS.TECNICO).map((b) => b.id), { ...ctx(), fontesVencimento: new Set(["equipamentos", "veiculos"] as const) });
+    await carregarBlocos(blocosPermitidos("operacional", PRESETS.TECNICO).map((b) => b.id), { ...ctx(), fontesVencimento: new Set(["equipamentos", "veiculos"] as const) });
     for (const t of ["contaReceber.", "contaPagar.", "contaBancaria.", "movimentoFinanceiro.", "contrato."]) {
       expect(chamadas.some((c) => c.alvo.startsWith(t)), t).toBe(false);
     }
@@ -174,10 +202,20 @@ describe("consultas do dashboard", () => {
     falhar.add("contaReceber.aggregate");
     const { carregarBlocos } = await import("@/lib/dashboard/visao-geral-server");
     const erro = vi.spyOn(console, "error").mockImplementation(() => {});
-    const dados = await carregarBlocos(["hoje", "receber-pagar"], ctx());
+    const dados = await carregarBlocos(["atencao", "receber-pagar"], ctx());
     erro.mockRestore();
     expect(dados["receber-pagar"]).toEqual({ erro: true });
-    expect(dados.hoje).toEqual({ osHoje: 0, emExecucao: 0, atrasadas: 0, solicitacoes: 0 });
+    expect(dados.atencao).toEqual({ atrasadas: 0, maiorAtraso: 0, solicitacoes: 0, origem: { portal: 0, whatsapp: 0 } });
+  });
+
+  it("Precisa da sua atenção: as atrasadas pelo where da lista de Atividades, o maior atraso e as solicitações por origem", async () => {
+    const { dadosAtencao } = await import("@/lib/dashboard/visao-geral-server");
+    const { whereAtividades } = await import("@/lib/atividades/lista");
+    const agora = new Date("2026-12-18T15:00:00Z");
+    await dadosAtencao("e1", undefined, agora);
+    const contagem = chamadas.find((c) => c.alvo === "atividadeOs.count")!;
+    expect(contagem.args.where).toEqual(whereAtividades("e1", { atrasadas: "1" }, agora, {}));
+    expect(chamadas.find((c) => c.alvo === "ordemServico.groupBy")!.args.by).toEqual(["origem"]);
   });
 
   it("sem contas a receber, a faixa mostra só o A pagar (e não consulta o receber)", async () => {

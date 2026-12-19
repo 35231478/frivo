@@ -18,7 +18,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Checkout com nova tentativa: o GitHub devolve 503 de vez em quando e o job caía sem rodar nada.
       - uses: actions/checkout@v4
+        id: checkout1
+        continue-on-error: true
+        with:
+          fetch-depth: 0 # histórico para comparar com a base do PR (schema x SQL)
+      - if: steps.checkout1.outcome == 'failure'
+        run: sleep 20
+      - uses: actions/checkout@v4
+        id: checkout2
+        if: steps.checkout1.outcome == 'failure'
+        continue-on-error: true
+        with:
+          fetch-depth: 0 # histórico para comparar com a base do PR (schema x SQL)
+      - if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
+        run: sleep 60
+      - uses: actions/checkout@v4
+        if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
         with:
           fetch-depth: 0 # histórico para comparar com a base do PR (schema x SQL)
       - uses: actions/setup-node@v4
@@ -46,37 +63,29 @@ jobs:
       fail-fast: false # um shard vermelho não aborta os outros: vê-se tudo que falhou numa rodada
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
-    services:
-      postgres:
-        # Mesma imagem oficial, pelo espelho público da AWS: o Docker Hub devolve 429 (limite anônimo de pulls)
-        # quando vários shards sobem juntos, e o shard cai sem rodar teste nenhum.
-        image: public.ecr.aws/docker/library/postgres:16
-        env:
-          POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci
-          POSTGRES_DB: ci
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
+      # Checkout com nova tentativa: o GitHub devolve 503 de vez em quando e o job caía sem rodar nada.
       - uses: actions/checkout@v4
+        id: checkout1
+        continue-on-error: true
+      - if: steps.checkout1.outcome == 'failure'
+        run: sleep 20
+      - uses: actions/checkout@v4
+        id: checkout2
+        if: steps.checkout1.outcome == 'failure'
+        continue-on-error: true
+      - if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
+        run: sleep 60
+      - uses: actions/checkout@v4
+        if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Os testes de Postgres rodam em paralelo, cada um com o seu schema, e no fim apagam o schema inteiro
-      # (DROP SCHEMA ... CASCADE: ~400 objetos numa transação só). Com vários apagando ao mesmo tempo, a tabela
-      # de travas padrão (64 por conexão) esgota ("out of shared memory"). Mais travas = mesma suíte, sem corrida.
-      - name: Postgres com mais travas por transação
-        run: |
-          docker exec ${{ job.services.postgres.id }} psql -U ci -d ci -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
-          docker restart ${{ job.services.postgres.id }}
-          for i in $(seq 1 30); do docker exec ${{ job.services.postgres.id }} pg_isready -U ci -d ci && break; sleep 1; done
-          docker exec ${{ job.services.postgres.id }} psql -U ci -d ci -Atc "show max_locks_per_transaction"
+      # Postgres 16 de um de três espelhos (o "services:" dependia de um só e caía com "Data limit exceeded"), já com
+      # max_locks_per_transaction alto: os testes apagam schemas inteiros em paralelo (.github/actions/postgres).
+      - uses: ./.github/actions/postgres
       - name: Testes (vitest, shard ${{ matrix.shard }}/6)
         run: npm test -- --shard=${{ matrix.shard }}/6
         env:
@@ -95,7 +104,20 @@ jobs:
       # O heap do next build vem do scripts/build.mjs (6 GB aqui, onde o next build checa os tipos; menos na
       # Vercel, que não checa). Ver docs/build-memoria.md.
     steps:
+      # Checkout com nova tentativa: o GitHub devolve 503 de vez em quando e o job caía sem rodar nada.
       - uses: actions/checkout@v4
+        id: checkout1
+        continue-on-error: true
+      - if: steps.checkout1.outcome == 'failure'
+        run: sleep 20
+      - uses: actions/checkout@v4
+        id: checkout2
+        if: steps.checkout1.outcome == 'failure'
+        continue-on-error: true
+      - if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
+        run: sleep 60
+      - uses: actions/checkout@v4
+        if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
       - uses: actions/setup-node@v4
         with:
           node-version: 22

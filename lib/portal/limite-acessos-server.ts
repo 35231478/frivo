@@ -10,12 +10,20 @@ import { situacaoDoLimite, type SituacaoDoLimite } from "@/lib/portal/limite-ace
 export const ondeAcessoAtivo = (empresaId: string, clienteId: string): Prisma.ContatoClienteWhereInput =>
   ({ empresaId, clienteId, ativo: true, senha: { not: null } });
 
+/**
+ * O que ocupa vaga no limite: o acesso ativo que não está bloqueado. Decisão do Edione (18/12): bloquear libera a vaga, e
+ * desbloquear só passa se houver vaga (rota do bloqueio). O bloqueado segue com acesso para o resto: o Administrador
+ * bloqueado continua sendo o Administrador (um por cliente; ver outroAdministrador).
+ */
+export const ondeOcupaVaga = (empresaId: string, clienteId: string): Prisma.ContatoClienteWhereInput =>
+  ({ ...ondeAcessoAtivo(empresaId, clienteId), acessoBloqueadoEm: null });
+
 export async function limiteDoCliente(empresaId: string, clienteId: string, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<SituacaoDoLimite | null> {
   const cliente = await db.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { portalLimiteAcessos: true } });
   if (!cliente) return null;
   const [locaisAtivos, usados, comPapel] = await Promise.all([
     db.unidade.count({ where: { empresaId, clienteId, ativo: true } }),
-    db.contatoCliente.count({ where: ondeAcessoAtivo(empresaId, clienteId) }),
+    db.contatoCliente.count({ where: ondeOcupaVaga(empresaId, clienteId) }),
     db.contatoCliente.count({ where: { empresaId, clienteId, ativo: true, papelPortal: { not: null } } }),
   ]);
   return situacaoDoLimite({ limiteDaFicha: cliente.portalLimiteAcessos, locaisAtivos, usados, algumComPapel: comPapel > 0 });

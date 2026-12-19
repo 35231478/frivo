@@ -6,7 +6,7 @@
  *  3. Clientes: Segmento e Satisfação fora do padrão da lista (continuam em "Colunas");
  *  4. Ficha do cliente: abre em consulta (cadastro como texto) com "Editar" como ação;
  *  5. Histórico da OS: resumo agrupado, registros sob demanda e o registro completo de auditoria;
- *  6. Gráfico do financeiro: um eixo, legenda, detalhe do mês por toque, tabela.
+ *  (6. o gráfico Entradas × Saídas saiu com o Painel financeiro novo, 18/12.)
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -244,65 +244,5 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
     const { HistoricoOs } = await import("@/components/os/ficha/historico-os");
     await montar(createElement(HistoricoOs, { historico: [] }));
     expect(txt(caixa)).toBe("Nenhum registro.");
-  });
-});
-
-/* ───────────────────────── 6. gráfico do financeiro ───────────────────────── */
-
-const MESES = [
-  { mes: "jun", ref: "2026-06", entradas: 48250.4, saidas: 31200 },
-  { mes: "jul", ref: "2026-07", entradas: 52310.9, saidas: 35880.75 },
-  { mes: "ago", ref: "2026-08", entradas: 18740, saidas: 29950.3 },
-];
-
-describe("6. gráfico do financeiro: legível no desktop e no celular", () => {
-  it("um eixo com valores, legenda das duas séries, resultado do mês e do período", async () => {
-    const { GraficoEntradasSaidas } = await import("@/components/financeiro/grafico-entradas-saidas");
-    await montar(createElement(GraficoEntradasSaidas, { meses: MESES }));
-    expect($$("[data-eixo-y] span").map(txt)).toEqual(["R$ 0", "R$ 20 mil", "R$ 40 mil", "R$ 60 mil"]);
-    expect(txt($("[data-legenda]"))).toBe("Entradas Saídas");
-    expect(txt($("[data-resultado-periodo]"))).toBe("R$ 22.270,25");
-    expect($$("[data-resultado-mes]").map((e) => txt(e.querySelector(".hidden")))).toEqual(["+R$ 17 mil", "+R$ 16 mil", "−R$ 11 mil"]);
-    expect($$("[data-resultado-mes]").map((e) => txt(e.querySelector(".sm\\:hidden")))).toEqual(["+17 mil", "+16 mil", "−11 mil"]);
-    // o mês com o ano no primeiro e na virada
-    expect($$("[data-mes-alvo]").map((b) => txt(b.querySelector("span")))).toEqual(["jun/26", "jul", "ago"]);
-  });
-
-  it("não há mais a linha de saldo com escala própria (dois eixos), nem as cores de status nas séries", () => {
-    const pagina = fonte("app/(dashboard)/financeiro/page.tsx");
-    expect(pagina).not.toContain("polyline");
-    expect(pagina).not.toContain("saldoAcc");
-    const grafico = fonte("components/financeiro/grafico-entradas-saidas.tsx");
-    expect(grafico).not.toMatch(/bg-success-500|bg-atrasado"/);
-    expect(grafico).toContain("serieGrafico.serie1");
-  });
-
-  // Varredura 16/12 (item 2.6): o mês deixou de ser um botão que só abria o detalhe; com o fluxo de caixa liberado, é o
-  // link para o fluxo do mês, e o detalhe abre ao passar o mouse ou com o foco do teclado
-  it("passar o mouse (ou o foco) num mês mostra o detalhe exato", async () => {
-    const { GraficoEntradasSaidas } = await import("@/components/financeiro/grafico-entradas-saidas");
-    await montar(createElement(GraficoEntradasSaidas, { meses: MESES, abrirMes: true }));
-    const ago = $('[data-mes-alvo="2026-08"]')!;
-    await act(async () => { ago.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
-    const det = $('[data-detalhe-mes="2026-08"]')!;
-    // cada linha do detalhe: rótulo e valor (o rótulo das séries leva o quadradinho da cor ao lado)
-    const linhasDet = [...det.querySelectorAll("p")].map((p) => [...p.children].map(txt).filter(Boolean).join(" | ") || txt(p));
-    expect(linhasDet).toEqual(["Agosto de 2026", "Entradas | R$ 18.740,00", "Saídas | R$ 29.950,30", "Resultado | -R$ 11.210,30"]);
-    // o mês da direita abre o detalhe à esquerda (e vice-versa): nunca sai do cartão
-    expect(det.className).toContain("left-0");
-    await act(async () => { $('[data-mes-alvo="2026-06"]')!.focus(); });
-    expect($('[data-detalhe-mes="2026-06"]')!.className).toContain("right-0");
-    expect(ago.getAttribute("aria-label")!.replace(/ /g, " ")).toBe("Agosto de 2026: entradas R$ 18.740,00, saídas R$ 29.950,30, resultado -R$ 11.210,30. Abrir o fluxo de caixa do mês");
-  });
-
-  it("\"Ver em tabela\" traz os números exatos", async () => {
-    const { GraficoEntradasSaidas } = await import("@/components/financeiro/grafico-entradas-saidas");
-    await montar(createElement(GraficoEntradasSaidas, { meses: MESES }));
-    const linhas = [...caixa.querySelectorAll("[data-tabela-grafico] tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map(txt).join(" "));
-    expect(linhas).toEqual([
-      "Junho de 2026 R$ 48.250,40 R$ 31.200,00 R$ 17.050,40",
-      "Julho de 2026 R$ 52.310,90 R$ 35.880,75 R$ 16.430,15",
-      "Agosto de 2026 R$ 18.740,00 R$ 29.950,30 -R$ 11.210,30",
-    ]);
   });
 });

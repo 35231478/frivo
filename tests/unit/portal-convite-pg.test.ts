@@ -107,13 +107,13 @@ describe.skipIf(!URL_PG)("CLI-07: convite do portal (PostgreSQL real)", () => {
   it("o convite vale as horas do convite (não a 1 hora do Esqueci minha senha); vencido, o aviso fala do convite", async () => {
     const c = await prisma.contatoCliente.findUnique({ where: { id: "ct1" } });
     const h = 3600_000;
-    const conviteDe2h = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now() - 2 * h, true);
+    const conviteDe2h = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now() - 2 * h, true);
     expect(await rec.verificarTokenPortal(conviteDe2h)).toMatchObject({ ok: true, convite: true });
     // PC2-10: o link de recuperação não é convite (a tela diz “Criar nova senha”, e não “Criar sua senha”)
-    expect(await rec.verificarTokenPortal(rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha }))).toMatchObject({ ok: true, convite: false });
-    const recuperacaoDe2h = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now() - 2 * h);
+    expect(await rec.verificarTokenPortal(rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }))).toMatchObject({ ok: true, convite: false });
+    const recuperacaoDe2h = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now() - 2 * h);
     expect(await rec.verificarTokenPortal(recuperacaoDe2h)).toEqual({ ok: false, erro: "expirado" });
-    const conviteVencido = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now() - (rec.VALIDADE_CONVITE_PORTAL_HORAS + 1) * h, true);
+    const conviteVencido = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now() - (rec.VALIDADE_CONVITE_PORTAL_HORAS + 1) * h, true);
     expect(await rec.verificarTokenPortal(conviteVencido)).toEqual({ ok: false, erro: "convite_expirado" });
     expect(rec.MENSAGEM_ERRO_TOKEN_PORTAL.convite_expirado).toContain(`${rec.VALIDADE_CONVITE_PORTAL_HORAS} horas`);
     expect(rec.MENSAGEM_ERRO_TOKEN_PORTAL.convite_expirado).toContain("Esqueci minha senha");
