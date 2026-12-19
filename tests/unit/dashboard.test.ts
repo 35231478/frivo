@@ -193,7 +193,9 @@ describe("consultas do dashboard", () => {
     // O saldo e o fluxo usam os motores da tela de Contas financeiras e do Extrato (saldosDaEmpresa, extratoDaEmpresa),
     // que somam os movimentos com as próprias regras: o painel mostra o mesmo número daquelas telas
     await carregarBlocos(PREF_PADRAO.ordem.filter((id) => id !== "fluxo" && id !== "saldo"), ctx());
-    const listas = chamadas.filter((c) => c.alvo.endsWith(".findMany") && !c.alvo.startsWith("tecnico.") && !c.alvo.startsWith("equipe.") && !c.alvo.startsWith("pmocAviso."));
+    // O A faturar (lib/financeiro/a-faturar, itensAFaturar) lê todos os orçamentos aprovados sem fatura: é uma soma, e
+    // precisa ser a mesma da lista que o link abre (?faturar=1); só os campos da soma, nenhuma linha vai para a tela
+    const listas = chamadas.filter((c) => c.alvo.endsWith(".findMany") && !c.alvo.startsWith("tecnico.") && !c.alvo.startsWith("equipe.") && !c.alvo.startsWith("pmocAviso.") && !c.alvo.startsWith("orcamento."));
     expect(listas.length).toBeGreaterThan(0);
     expect(listas.filter((l) => !(l.args?.take > 0)).map((l) => l.alvo)).toEqual([]);
   });

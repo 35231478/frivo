@@ -173,6 +173,8 @@ async function abrirCadastro(config?: any) {
   expect(modal()).toBeTruthy();
 }
 const salvar = () => clicar($("[data-salvar-equipamento]"));
+/** app-07: as opções da datalist do campo, na ordem (a barra do teclado do iPhone mostra as 3 primeiras) */
+const opcoes = (sel: string) => [...document.getElementById($(sel)!.getAttribute("list")!)!.querySelectorAll("option")].map((o) => (o as HTMLOptionElement).value);
 
 /* ═════════════════════════ onde aparece ═════════════════════════ */
 describe("'Cadastrar novo equipamento' no passo de vincular", () => {
@@ -280,9 +282,69 @@ describe("formulário enxuto", () => {
 
   it("sugere os setores e ambientes que já existem na unidade (sem obrigar a escolher um)", async () => {
     await abrirCadastro();
-    expect($("[data-setor]")!.getAttribute("list")).toBe("cadastro-setores");
-    expect([...$("#cadastro-setores")!.querySelectorAll("option")].map((o) => (o as HTMLOptionElement).value)).toEqual(["2º andar", "Térreo"]);
-    expect([...$("#cadastro-ambientes")!.querySelectorAll("option")].map((o) => (o as HTMLOptionElement).value)).toEqual(["Recepção", "Sala 201"]);
+    // retrato antigo (sem `usos`): as listas que ele já trazia, na ordem de sempre
+    expect(opcoes("[data-setor]")).toEqual(["2º andar", "Térreo"]);
+    expect(opcoes("[data-ambiente]")).toEqual(["Recepção", "Sala 201"]);
+    expect(($("[data-setor]") as HTMLInputElement).value).toBe("");
+  });
+});
+
+/* ═════════════ app-07 (teste de campo 19/12): as sugestões de Sala e Setor ═════════════ */
+describe("app-07: sugestões de Sala e Setor na ordem que importa, com chips", () => {
+  const dia = (d: number) => new Date(Date.UTC(2026, 11, d, 12)).toISOString();
+  const USOS = [
+    { id: "f2", setor: "Pátio", ambiente: "Contêiner 02 fundo", em: dia(12), nestaOs: true },
+    { id: "f1", setor: "Pátio", ambiente: "Contêiner 01 fundo", em: dia(11), nestaOs: true },
+    { id: "q1", setor: "Quadra", ambiente: "Contêiner 03 Quadra", em: dia(5) },
+    { id: "q2", setor: "Quadra", ambiente: "Contêiner 03 Quadra", em: dia(5) },
+    { id: "a1", setor: "Administrativo", ambiente: "Almoxarifado", em: dia(1) },
+  ];
+  const chips = (campo: string) => $$(`[data-chips-sugestao="${campo}"] [data-chip-sugestao]`).map((b) => texto(b));
+  beforeEach(() => { ajustar = (r) => ({ ...r, cadastro: { ...CADASTRO, usos: USOS } }); });
+
+  it("o Setor já vem com o último usado nesta OS (e não conta como rascunho); a Sala sugere o próximo número primeiro", async () => {
+    await abrirCadastro();
+    expect(($("[data-setor]") as HTMLInputElement).value).toBe("Pátio");
+    expect(chips("setor")).toEqual(["Quadra", "Administrativo"]); // os outros setores à mão para trocar
+    expect(opcoes("[data-ambiente]")).toEqual(["Contêiner 03 fundo", "Contêiner 02 fundo", "Contêiner 01 fundo"]);
+    expect(chips("ambiente")).toEqual(["Contêiner 03 fundo", "Contêiner 02 fundo", "Contêiner 01 fundo"]);
+    // 2 ou 3 chips com alvo de 44 px (a barra do iPhone só mostra 3)
+    for (const b of $$("[data-chip-sugestao]")) expect(b.className).toContain("touch-target");
+    // o Setor aberto sozinho não é rascunho: o voltar fecha sem perguntar
+    const pergunta = vi.fn(() => false);
+    vi.stubGlobal("confirm", pergunta);
+    await clicar($("[data-voltar-tela-interna]"));
+    expect(pergunta).not.toHaveBeenCalled();
+  });
+
+  it("um toque no chip preenche; a Sala só sugere as do Setor escolhido; o digitado filtra", async () => {
+    await abrirCadastro();
+    await clicar($('[data-chips-sugestao="ambiente"] [data-chip-sugestao="Contêiner 03 fundo"]'));
+    expect(($("[data-ambiente]") as HTMLInputElement).value).toBe("Contêiner 03 fundo");
+    expect(chips("ambiente")).not.toContain("Contêiner 03 fundo");
+    await digitar($("[data-setor]"), "Quadra");
+    await digitar($("[data-ambiente]"), "");
+    expect(opcoes("[data-ambiente]")).toEqual(["Contêiner 04 Quadra", "Contêiner 03 Quadra"]);
+    await digitar($("[data-setor]"), "");
+    await digitar($("[data-ambiente]"), "alm");
+    expect(opcoes("[data-ambiente]")).toEqual(["Almoxarifado"]);
+    // os setores: os 2 últimos, depois os mais usados
+    expect(opcoes("[data-setor]")).toEqual(["Pátio", "Quadra", "Administrativo"]);
+  });
+
+  it("o cadastro que acabou de ir para a fila entra na conta: o próximo segue a sequência dele", async () => {
+    await abrirCadastro();
+    online = false;
+    await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await clicar($('[data-chips-sugestao="ambiente"] [data-chip-sugestao="Contêiner 03 fundo"]'));
+    await salvar();
+    const { irPara } = await import("@/components/tecnico/contexto");
+    await act(async () => { irPara({ ver: "os", a: "aA" }); });
+    await esperar();
+    await abrirDaLista();
+    await clicar($("[data-cadastrar-equipamento]"));
+    expect(($("[data-setor]") as HTMLInputElement).value).toBe("Pátio");
+    expect(chips("ambiente")[0]).toBe("Contêiner 04 fundo");
   });
 });
 
