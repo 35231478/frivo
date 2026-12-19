@@ -410,7 +410,7 @@ export function ConversaChat({
                 // D7: com teclado físico (o computador, mesmo com tela de toque), Enter envia; Shift+Enter quebra a linha
                 if (enterEnvia({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, temTecladoFisico(window.matchMedia?.bind(window)))) { e.preventDefault(); void enviar(); }
               }}
-              className="flex-1 min-w-0 max-h-32 rounded-2xl border border-surface-border px-3.5 py-2.5 text-[15px] resize-none placeholder:truncate focus:outline-none focus:ring-2 focus:ring-primary-500/40" data-texto-mensagem />
+              className="flex-1 min-w-0 max-h-32 rounded-2xl border border-surface-border px-3.5 py-2.5 text-[15px] resize-none placeholder:truncate placeholder:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/40" data-texto-mensagem />
             {ditar?.(texto, (t) => setTexto(t.slice(0, TEXTO_MAX)))}
             <button type="button" onClick={() => void enviar()} disabled={(!texto.trim() && !fila.length) || enviando || preparando} aria-label="Enviar mensagem"
               className="shrink-0 rounded-full bg-primary-600 text-white w-11 h-11 inline-flex items-center justify-center disabled:opacity-40 touch-target" data-enviar-mensagem>
