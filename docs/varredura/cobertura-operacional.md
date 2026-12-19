@@ -98,11 +98,11 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - Colaboradores › "Lista" e Equipamento › Editar › "Identificação": são a opção já marcada (o seletor Lista ou Cartões, a aba aberta).
 - PMOC novo › POST de ART com 400: é a validação do formulário da ART ("Informe o número da ART."), mostrada no campo.
 
-**Observações menores** (vistas na varredura; entram num PR de textos quando juntar mais):
-- Frota › Checklist de veículo › Preenchidos › Inativar: o diálogo usa "Cancelar" e "Inativar"; os outros cadastros usam "Voltar" e "Sim, inativar".
-- Equipes › Inativar: o título repete a palavra ("Inativar equipe Equipe Preventiva?"), porque o nome da equipe já começa por "Equipe".
-- Perfis de acesso, Equipes, Colaboradores: o botão de inativar de cada linha se chama só "Inativar perfil de acesso" (sem o nome); o leitor de tela não diz de qual linha é. O "Editar" já leva o nome.
-- Pendências técnicas: sem equipamento, a linha repete "Reclamação do cliente" no selo e no título.
+**Observações menores** (vistas na varredura; as quatro primeiras foram corrigidas no PR de textos #1123):
+- Frota › Checklist de veículo › Preenchidos › Inativar: o diálogo usava "Cancelar" e "Inativar"; os outros cadastros usam "Voltar" e "Sim, inativar". Feito (#1123).
+- Equipes › Inativar: o título repetia a palavra ("Inativar equipe Equipe Preventiva?"), porque o nome da equipe já começa por "Equipe". Agora sai "Inativar Equipe Preventiva?" (#1123).
+- Perfis de acesso, Equipes, Colaboradores: o botão de inativar de cada linha se chamava só "Inativar perfil de acesso" (sem o nome), e o leitor de tela não dizia de qual linha era. Agora leva o nome, como o "Editar" (#1123).
+- Pendências técnicas: sem equipamento, a linha repetia "Reclamação do cliente" no selo e no título. Agora o título é o começo da descrição (#1123).
 - CI: o teste `seg-custo-cadastros-pg` ("a lista dos kits não traz o custo") procura "120" no JSON inteiro; o id aleatório ou o horário podem conter "120" e o teste falha sem defeito (falhou assim no #1066). É da frente de segurança: fica o aviso aqui.
 
 ## 3. Decisões (mudam regra ou comportamento; com a minha recomendação)
