@@ -201,11 +201,12 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
           const u = it.produtoId ? ultimas[it.produtoId] : undefined;
           return (
             <div key={it._k} className="grid grid-cols-12 gap-2 items-end bg-white border border-surface-border rounded-lg p-2" data-item-editor>
-              <div className="col-span-12 md:col-span-4">
+              {/* min-w-0: o nome longo do produto não invade a Descrição (VO-22) */}
+              <div className="col-span-12 md:col-span-4 min-w-0">
                 <label className="text-[11px] text-ink-muted">Produto</label>
                 <SeletorCadastro entidade="produtos" itens={produtos} valor={it.produtoId} vazio="Manual / digitar" editavel onChange={(v) => escolherProduto(it._k, v)} />
               </div>
-              <div className="col-span-12 md:col-span-3">
+              <div className="col-span-12 md:col-span-3 min-w-0">
                 <label className="text-[11px] text-ink-muted">Descrição</label>
                 <Input value={it.descricao} onChange={(e) => patch(it._k, { descricao: e.target.value })} placeholder="Descrição do material" data-campo="descricao" />
               </div>
