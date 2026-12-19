@@ -203,6 +203,7 @@ portal foi conferido à mão na base de QA:
 | Fluxo contrato, Faturar o mês, fatura, NFS-e, boleto e baixa | ponta a ponta | ok no robô | ok |
 | Fluxo conta a pagar, pagamento e extrato | ponta a ponta | ok no robô | ok |
 | Portal: local e administrador não veem outro local nem outro cliente | 14 GET e 6 telas | ok no robô e na minha varredura | ok |
+| Rotas que o robô não abriu: editar a conta financeira, editar a despesa, recibo e editar a fatura | abertas direto, em 390 | abrem, sem rolagem lateral; a fatura já recebida volta ao detalhe, porque não se edita | ok |
 | `GET /api/categorias-financeiras` só pede login | API | só os nomes do plano de contas; o seletor de categoria também aparece em contratos, compras e documentos do colaborador | ok (fica como está) |
 
 ### NFS-e, dados fiscais e configurações do financeiro (Polar)
