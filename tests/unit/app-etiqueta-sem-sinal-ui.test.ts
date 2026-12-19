@@ -135,6 +135,8 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.body.queryS
 const $$ = (sel: string) => [...document.body.querySelectorAll(sel)] as HTMLElement[];
 const texto = (el: Element | null = document.body) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+// app-06 (19/12): as opções de incluir equipamento ficam na folha do "+ Adicionar equipamento"
+const opcaoAdicionar = async (sel: string) => { await clicar(document.querySelector("[data-adicionar-equipamento]")); await clicar(document.querySelector(`[data-folha-adicionar] ${sel}`)); };
 async function digitar(el: Element | null, v: string) {
   expect(el).toBeTruthy();
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -180,7 +182,7 @@ async function abrirOs() {
 }
 async function abrirCadastro() {
   await abrirOs();
-  await clicar($("[data-abrir-lista-unidade]"));
+  await opcaoAdicionar("[data-abrir-lista-unidade]");
   await clicar($("[data-cadastrar-equipamento]"));
   expect(modal()).toBeTruthy();
 }
@@ -344,7 +346,7 @@ describe("A23 — salvar sem esperar", () => {
 
 describe("A23 — o leitor 'Ler etiqueta ou QR' sem sinal", () => {
   async function fotografarNoLeitor() {
-    await clicar($("[data-ler-etiqueta]"));
+    await opcaoAdicionar("[data-ler-etiqueta]");
     await escolherArquivo($("[data-leitor-foto-input]") as HTMLInputElement, "etiqueta-leitor.jpg");
     await esperarAte(() => !!$('[data-leitor-resultado="naoAchou"]'), "sem leitura");
   }

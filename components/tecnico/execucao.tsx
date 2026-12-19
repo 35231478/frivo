@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BARRA_DIVIDIDA, CARTAO } from "@/components/tecnico/grade";
+import { CARTAO } from "@/components/tecnico/grade";
 import { CAIXA_CARTAO, CartaoEquipamento, ListaPorBloco, MioloEquipamento } from "@/components/tecnico/cartao-equipamento";
 import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
@@ -18,7 +18,10 @@ import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
 import type { AbrirCadastro } from "@/components/tecnico/leitor-etiqueta";
-import { TITULO_LEITOR } from "@/lib/tecnico/leitor-etiqueta";
+import {
+  DESC_CADASTRAR_LOCAL_VAZIO, DESC_CADASTRAR_NOVO, DESC_ESCANEAR, OPCAO_CADASTRAR_NOVO, OPCAO_DO_LOCAL, OPCAO_ESCANEAR, ROTULO_ADICIONAR_EQUIPAMENTO, descDoLocal,
+  type BaseIgual,
+} from "@/lib/tecnico/adicionar-equipamento";
 import dynamic from "next/dynamic";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
@@ -100,8 +103,10 @@ export function textoEstadoAdicional(a: Pick<AdicionalTela, "pendente"> & Parame
 export const MSG_TOQUE_ANTES_DE_CHEGAR = "Toque em Cheguei para começar.";
 
 /** Ler QR Code, Da lista (ou Cadastrar): a barra dividida, a mesma das ações do topo da OS. */
-const BARRA_INCLUIR = BARRA_DIVIDIDA;
-const ACAO_INCLUIR = "flex-1 min-w-0 min-h-[52px] px-2 py-3 text-base font-semibold text-ink inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target";
+// Teste de campo 19/12 (app-06): um botão só "+ Adicionar equipamento" e as três opções na folha
+const BOTAO_ADICIONAR = "w-full rounded-card border border-primary-200 bg-white text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 active:bg-primary-50 touch-target";
+const OPCAO_ADICIONAR = "w-full rounded-card border border-surface-border bg-white text-left px-4 py-3 min-h-[64px] flex items-center gap-3 active:bg-surface-alt touch-target";
+const OPCAO_DESTAQUE = "w-full rounded-card border border-primary-600 bg-primary-600 text-white text-left px-4 py-3 min-h-[64px] flex items-center gap-3 active:bg-primary-700 touch-target";
 
 /**
  * Situação do equipamento na lista: o rótulo em texto e o tom da barra (docs/padrao-visual-app-tecnico.md) —
@@ -211,8 +216,10 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
   // Aberto: o que o leitor já tem (campos lidos, série, foto, QR) — vazio quando veio do botão
-  const [cadastro, setCadastroAberto] = useState<AbrirCadastro | null>(null);
-  const setCadastro = (aberto: boolean | AbrirCadastro) => setCadastroAberto(aberto === true ? {} : aberto || null);
+  const [cadastro, setCadastroAberto] = useState<CadastroAberto | null>(null);
+  const setCadastro = (aberto: boolean | CadastroAberto) => setCadastroAberto(aberto === true ? {} : aberto || null);
+  // app-06: a folha com as três opções (escanear, escolher do local, cadastrar novo)
+  const [adicionar, setAdicionar] = useState(false);
   // "Permitir cadastrar equipamento em campo" (Equipes › App do colaborador): desligado, o botão nem aparece
   // Retrato antigo (guardado no aparelho antes desta versão) não traz `modulos`: tudo ligado
   const temEquipamentos = r.modulos?.equipamentos !== false;
@@ -464,15 +471,13 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             {progresso}
             {x.equipamentos.length >= MIN_BUSCA_EQUIPAMENTOS && <BuscaEquipamentos valor={busca} onMudar={setBusca} />}
             {listaEquipamentos}
-            {/* Campos-ponte do app: "Ler QR Code" é do módulo QR Codes; "Da lista" (com o "Cadastrar novo" dentro), do Equipamentos */}
-            {/* Incluir equipamento: uma barra só, dividida (Ler QR Code e Da lista, ou o Cadastrar sem o módulo) */}
+            {/* app-06: um botão só "+ Adicionar equipamento"; as opções (escanear, escolher do local, cadastrar novo) na folha.
+                "Escanear" é do módulo QR Codes; "Escolher", do Equipamentos; "Cadastrar", da permissão de cadastro em campo */}
             {!so && (temQr || temEquipamentos || podeCadastrar) && (
-              <div className={BARRA_INCLUIR} data-incluir-equipamento>
-                {temQr && <button type="button" onClick={() => setScan(true)} data-ler-qr-os data-ler-etiqueta className={ACAO_INCLUIR}><ScanLine className="w-5 h-5 text-primary-700" aria-hidden /> {TITULO_LEITOR}</button>}
-                {temEquipamentos
-                  ? <button type="button" onClick={() => setLista(true)} data-abrir-lista-unidade className={ACAO_INCLUIR}><ListPlus className="w-5 h-5 text-primary-700" aria-hidden /> Da lista</button>
-                  // Sem o módulo de equipamentos não há lista: o cadastro em campo fica ao lado do QR
-                  : podeCadastrar && <BotaoCadastrar r={r} onCadastrar={() => setCadastro(true)} naBarra />}
+              <div data-incluir-equipamento>
+                <button type="button" onClick={() => setAdicionar(true)} data-adicionar-equipamento className={BOTAO_ADICIONAR}>
+                  <Plus className="w-5 h-5" aria-hidden /> {ROTULO_ADICIONAR_EQUIPAMENTO}
+                </button>
               </div>
             )}
           </PainelOs>
@@ -546,14 +551,19 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
           nomeDoEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? r.equipamentosUnidade.find((u) => u.id === id)?.titulo ?? "Equipamento"} />
       )}
       {conferindo && <ConferenciaRapida r={r} x={x} registrar={registrar} onFechar={() => setConferindo(false)} onMaisFotos={() => { void pedirMovimento(); setConferindo(false); setCameraAberta(true); }} />}
+      {adicionar && <FolhaAdicionar r={r} x={x} temQr={temQr} temEquipamentos={temEquipamentos} podeCadastrar={podeCadastrar} onFechar={() => setAdicionar(false)}
+        onEscanear={() => { setAdicionar(false); setScan(true); }} onEscolher={() => { setAdicionar(false); setLista(true); }}
+        onCadastrar={() => { setAdicionar(false); setCadastro(true); }} />}
       {scan && <LeitorEtiqueta r={r} x={x} endereco={c.endereco} registrar={registrar} podeCadastrar={podeCadastrar && !!r.cadastro?.unidadeId}
         onFechar={() => setScan(false)} onCadastrar={(o) => setCadastro(o)} />}
       {lista && <ListaUnidade r={r} x={x} feitos={feitos} onFechar={() => setLista(false)}
         onVincular={async (ids, refazer) => { setLista(false); await registrar([{ tipo: "vincular", atividadeId, equipamentoIds: ids, ...(refazer.length ? { refazer } : {}) }]); }}
         onCadastrar={podeCadastrar ? () => { setLista(false); setCadastro(true); } : undefined} />}
       {/* T1 (19): o cadastro de equipamento aberto pela OS é tela cheia com a barra fina (não mais o modal) */}
-      {cadastro && <ModalCadastroEquipamento r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar}
-        qrInicial={cadastro.qr} inicial={cadastro.inicial} moldura={TelaInterna} />}
+      {/* app-06: depois de salvar, "Cadastrar outro igual" abre um cadastro novo (key) com tipo, marca, modelo, capacidade e setor */}
+      {cadastro && <ModalCadastroEquipamento key={cadastro.n ?? 0} r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar}
+        qrInicial={cadastro.qr} inicial={cadastro.inicial} igual={cadastro.igual} moldura={TelaInterna}
+        aoCadastrarOutroIgual={(igual) => setCadastro({ igual, n: (cadastro.n ?? 0) + 1 })} />}
       {/* T5: a pergunta do desvincular (mover, apagar ou voltar), o "Desfazer" e o não atendido pelo arrasto */}
       {desvincular.modal}
       {!previa && <FaixaDesfazer />}
@@ -754,6 +764,55 @@ function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x:
   );
 }
 
+type CadastroAberto = AbrirCadastro & { /** app-06: o "Cadastrar outro igual" */ igual?: BaseIgual; n?: number };
+
+/**
+ * app-06 (teste de campo 19/12): as três formas de pôr um equipamento na atividade, com nome claro. Local sem nenhum
+ * equipamento livre: o "Cadastrar equipamento novo" vem primeiro e em destaque (antes ficava escondido no "Da lista").
+ */
+function FolhaAdicionar({ r, x, temQr, temEquipamentos, podeCadastrar, onFechar, onEscanear, onEscolher, onCadastrar }: {
+  r: RetratoAtividade; x: ExecucaoTela; temQr: boolean; temEquipamentos: boolean; podeCadastrar: boolean;
+  onFechar: () => void; onEscanear: () => void; onEscolher: () => void; onCadastrar: () => void;
+}) {
+  const ja = new Set(x.equipamentos.map((e) => e.equipamento.id));
+  const livres = r.equipamentosUnidade.filter((u) => !ja.has(u.id)).length;
+  const localVazio = r.equipamentosUnidade.length === 0;
+  const destaque = podeCadastrar && livres === 0;
+  const opcao = (icone: React.ReactNode, titulo: string, desc: string, forte = false) => (
+    <>
+      <span className={cn("shrink-0 w-10 h-10 rounded-full inline-flex items-center justify-center", forte ? "bg-white/15" : "bg-primary-50 text-primary-700")}>{icone}</span>
+      <span className="min-w-0">
+        <span className="block text-base font-semibold">{titulo}</span>
+        <span className={cn("block text-sm", forte ? "text-white/90" : "text-ink-muted")}>{desc}</span>
+      </span>
+    </>
+  );
+  const cadastrar = podeCadastrar && (r.cadastro?.unidadeId
+    ? <button key="cadastrar" type="button" onClick={onCadastrar} data-opcao-adicionar="cadastrar" data-cadastrar-equipamento data-destaque={destaque || undefined}
+        className={destaque ? OPCAO_DESTAQUE : OPCAO_ADICIONAR}>
+        {opcao(<Plus className="w-5 h-5" aria-hidden />, OPCAO_CADASTRAR_NOVO, localVazio ? DESC_CADASTRAR_LOCAL_VAZIO : DESC_CADASTRAR_NOVO, destaque)}
+      </button>
+    : <p key="cadastrar" className="text-sm text-ink-muted" data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>);
+  return (
+    <Modal aberto titulo={ROTULO_ADICIONAR_EQUIPAMENTO} onFechar={onFechar}>
+      <div className="space-y-2" data-folha-adicionar>
+        {destaque && cadastrar}
+        {temQr && (
+          <button type="button" onClick={onEscanear} data-opcao-adicionar="escanear" data-ler-qr-os data-ler-etiqueta className={OPCAO_ADICIONAR}>
+            {opcao(<ScanLine className="w-5 h-5" aria-hidden />, OPCAO_ESCANEAR, DESC_ESCANEAR)}
+          </button>
+        )}
+        {temEquipamentos && (
+          <button type="button" onClick={onEscolher} data-opcao-adicionar="local" data-abrir-lista-unidade data-livres={livres} className={OPCAO_ADICIONAR}>
+            {opcao(<ListPlus className="w-5 h-5" aria-hidden />, OPCAO_DO_LOCAL, descDoLocal(livres))}
+          </button>
+        )}
+        {!destaque && cadastrar}
+      </div>
+    </Modal>
+  );
+}
+
 function ListaUnidade({ r, x, feitos = new Map(), onFechar, onVincular, onCadastrar }: {
   r: RetratoAtividade; x: ExecucaoTela;
   /** Item 15 (A26): onde cada equipamento já conta fora desta atividade (o selo; vincular pede "Atender de novo") */ feitos?: ReadonlyMap<string, FeitoRetrato>;
@@ -821,15 +880,15 @@ function ListaUnidade({ r, x, feitos = new Map(), onFechar, onVincular, onCadast
 }
 
 /**
- * "Cadastrar novo equipamento" (permissão de Equipes › App do colaborador). Fica dentro do "Da lista"; OS sem unidade
- * definida (cliente com mais de um endereço) explica em vez de oferecer.
+ * "Cadastrar equipamento novo" (permissão de Equipes › App do colaborador) no pé da lista do local, para quem abriu a
+ * lista e não achou (a opção principal fica na folha "+ Adicionar equipamento"); OS sem unidade definida (cliente com mais de um endereço) explica em vez de oferecer.
  */
-function BotaoCadastrar({ r, onCadastrar, naBarra }: { r: RetratoAtividade; onCadastrar: () => void; naBarra?: boolean }) {
-  if (!r.cadastro?.unidadeId) return <p className={cn("text-sm text-ink-muted", naBarra && "flex-1 px-3 py-2 self-center")} data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>;
+function BotaoCadastrar({ r, onCadastrar }: { r: RetratoAtividade; onCadastrar: () => void }) {
+  if (!r.cadastro?.unidadeId) return <p className="text-sm text-ink-muted" data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>;
   return (
     <button type="button" onClick={onCadastrar} data-cadastrar-equipamento data-cadastrar-da-lista
-      className={naBarra ? ACAO_INCLUIR : "w-full rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target"}>
-      <Plus className={cn("w-5 h-5", naBarra && "text-primary-700")} aria-hidden /> {naBarra ? "Cadastrar" : "Cadastrar novo equipamento"}
+      className="w-full rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target">
+      <Plus className="w-5 h-5" aria-hidden /> {OPCAO_CADASTRAR_NOVO}
     </button>
   );
 }
