@@ -512,8 +512,9 @@ function ContasReceberCorpo({
                       </span>
                     ),
                     situacao: (
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                        <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
+                      // O selo "Parcial" desce de linha quando não cabe (não invade a coluna ao lado)
+                      <span className="inline-flex flex-wrap items-center gap-1">
+                        <span className={cn("inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
                           {sv.linhaVermelha && <AlertTriangle className="w-3 h-3" />}{sv.label}
                         </span>
                         {recebidaEmParte(c) && <SeloParcial />}
@@ -676,7 +677,7 @@ export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card
 
 /** Baixa parcial: entrou uma parte e ainda falta (a situação continua a do vencimento) */
 function SeloParcial() {
-  return <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-atencao-claro text-atencao-texto" data-selo-parcial>Parcial</span>;
+  return <span className="whitespace-nowrap text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-atencao-claro text-atencao-texto" data-selo-parcial>Parcial</span>;
 }
 
 /**

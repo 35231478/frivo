@@ -10,13 +10,21 @@ import { LISTA_LC116 } from "@/lib/nfse/lc116";
 import { opcoesCodigoMunicipal } from "@/lib/nfse/busca-codigo";
 import { formatarCnae } from "@/lib/nfse/servico";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { hrefIssPorMunicipio } from "@/lib/navegacao/configuracoes";
+import { hrefIbsCbsPadrao, hrefIssPorMunicipio } from "@/lib/navegacao/configuracoes";
+import { Select } from "@/components/ui/select";
+import { classTribsDoCst, cstDe, nomeCst, rotuloClassTrib, rotuloIndOp, cstComTributacao } from "@/lib/nfse/classificacao-ibscbs";
+import { CSTS_IBSCBS, INDICADORES_OPERACAO } from "@/lib/nfse/tabelas-ibscbs";
+
+const DICA_IBSCBS_SERVICO = "CST, classificação tributária (cClassTrib) e indicador da operação (cIndOp) que a NFS-e do Padrão Nacional leva a partir de 2027 (Nota Técnica 009). Quem calcula o IBS e a CBS é a Sefin.";
+const DICA_IND_OP = "Onde a operação acontece para o IBS/CBS (Anexo VII da NFS-e Nacional, LC 214/2025, art. 11). Confirme com o contador.";
 
 /** O que o serviço herda da empresa + os códigos municipais já usados (GET /api/fiscal/apoio-servico) */
 export interface ApoioFiscal {
   cnaeEmpresa: string | null;
   issEmpresa: number | null;
   servicos: { codigoMunicipal: string | null; nome: string }[];
+  /** Reforma tributária: a classificação do IBS/CBS padrão da empresa (Dados fiscais) */
+  ibscbsPadrao?: { classTrib: string | null; indOp: string | null };
 }
 
 export function useApoioFiscal() {
@@ -37,6 +45,81 @@ function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
       <h5 className="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">{titulo}</h5>
       {children}
     </section>
+  );
+}
+
+/**
+ * Reforma tributária (NT 009): a classificação do IBS/CBS do serviço. Marcado (o padrão): usa a da empresa,
+ * mostrada aqui como vai na nota. Desmarcado: CST → cClassTrib (só os do CST, da tabela oficial para a NFS-e)
+ * e o cIndOp; o cIndOp pode ficar "Padrão da empresa" mesmo com a classificação própria.
+ */
+function BlocoIbsCbs({ valores, mudar, travado, apoio, podeFiscal }: {
+  valores: Record<string, string>; mudar: (k: string, v: string) => void; travado: boolean; apoio: ApoioFiscal | null; podeFiscal: boolean;
+}) {
+  const [proprio, setProprio] = useState(!!(valores.ibscbsClassTrib || valores.ibscbsIndOp));
+  const [cst, setCst] = useState(cstDe(valores.ibscbsClassTrib) ?? "");
+  const padrao = apoio?.ibscbsPadrao;
+  function usarDaEmpresa(sim: boolean) {
+    setProprio(!sim);
+    if (sim) { mudar("ibscbsClassTrib", ""); mudar("ibscbsIndOp", ""); setCst(""); }
+  }
+  return (
+    <Bloco titulo="Reforma tributária (IBS/CBS)">
+      <div className="flex items-center gap-1">
+        <label className="flex items-start gap-2 text-sm text-ink cursor-pointer" data-campo="ibscbsPadrao">
+          <input type="checkbox" className="mt-0.5 w-4 h-4 accent-acento" checked={!proprio} disabled={travado} onChange={(e) => usarDaEmpresa(e.target.checked)} />
+          <span>Usar a classificação padrão da empresa</span>
+        </label>
+        <Dica texto={DICA_IBSCBS_SERVICO} rotulo="Reforma tributária (IBS/CBS)" lado="direita" />
+      </div>
+      {!proprio ? (
+        <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1" data-ibscbs-herdado>
+          {padrao?.classTrib ? (
+            <span>
+              Na nota: <span className="font-mono font-semibold text-ink">CST {cstDe(padrao.classTrib)}</span>
+              {" · "}<span className="font-mono font-semibold text-ink">{padrao.classTrib}</span>
+              {padrao.indOp && <>{" · "}<span className="font-mono font-semibold text-ink">cIndOp {padrao.indOp}</span></>}
+            </span>
+          ) : (
+            <span>A empresa ainda não definiu a classificação padrão do IBS/CBS.</span>
+          )}
+          {podeFiscal && (
+            <a href={hrefIbsCbsPadrao()} target="_blank" rel="noopener" className="font-medium text-primary-700 hover:underline" data-atalho-ibscbs-padrao>
+              Classificação padrão
+            </a>
+          )}
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+          <FormField label="CST">
+            <Select value={cst} placeholder="Escolha…" name="ibscbsCst" disabled={travado}
+              onChange={(e) => {
+                setCst(e.target.value);
+                if (cstDe(valores.ibscbsClassTrib) !== e.target.value) mudar("ibscbsClassTrib", "");
+                // CST sem tributação a declarar: a nota vai sem o cIndOp, então o campo some e não guarda valor
+                if (!cstComTributacao(e.target.value) && valores.ibscbsIndOp) mudar("ibscbsIndOp", "");
+              }}>
+              {CSTS_IBSCBS.map((c) => <option key={c.cst} value={c.cst}>{c.cst} – {c.nome}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Classificação tributária (cClassTrib)">
+            <Select value={valores.ibscbsClassTrib ?? ""} placeholder={cst ? "Escolha…" : "Escolha o CST antes"} name="ibscbsClassTrib" disabled={travado || !cst}
+              onChange={(e) => mudar("ibscbsClassTrib", e.target.value)}>
+              {classTribsDoCst(cst).map((c) => <option key={c.codigo} value={c.codigo} title={c.nome}>{rotuloClassTrib(c.codigo)}</option>)}
+            </Select>
+          </FormField>
+          {(!cst || cstComTributacao(cst)) && <div className="sm:col-span-2">
+            <FormField label="Indicador da operação (cIndOp)" dica={DICA_IND_OP}>
+              <Select value={valores.ibscbsIndOp ?? ""} name="ibscbsIndOp" disabled={travado} onChange={(e) => mudar("ibscbsIndOp", e.target.value)}>
+                <option value="">{padrao?.indOp ? `Padrão da empresa (${padrao.indOp})` : "Padrão da empresa"}</option>
+                {INDICADORES_OPERACAO.map((i) => <option key={i.codigo} value={i.codigo} title={i.caracteristica}>{rotuloIndOp(i.codigo)}</option>)}
+              </Select>
+            </FormField>
+          </div>}
+          {cst && <p className="sm:col-span-2 text-xs text-ink-muted" data-ibscbs-cst-nome>CST {cst}: {nomeCst(cst)}.{!cstComTributacao(cst) && " Sem tributação a declarar: a nota vai sem o indicador da operação."}</p>}
+        </div>
+      )}
+    </Bloco>
   );
 }
 
@@ -171,6 +254,8 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado }: GrupoF
           })}
         </ul>
       </Bloco>
+
+      <BlocoIbsCbs valores={valores} mudar={mudar} travado={travado("ibscbsClassTrib")} apoio={apoio} podeFiscal={podeFiscal} />
 
       <Bloco titulo="Discriminação">
         <CampoCadastroForm {...props("discriminacaoPadrao")} />

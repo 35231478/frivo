@@ -867,13 +867,27 @@ export const acaoMedicaoSchema = z.object({
   ).optional(),
 });
 
+/**
+ * Data de vencimento ou de competência que existe no calendário (robô de varredura, ROBO-04: "2027-02-29" passava calado
+ * e virava 01/03). Só confere o que vem no formato "AAAA-MM-DD" (com ou sem a hora): o resto segue como antes.
+ */
+const DIA_ISO = /^(\d{4})-(\d{2})-(\d{2})/;
+export function diaDoCalendario(v: string): boolean {
+  const m = DIA_ISO.exec(v);
+  if (!m) return true;
+  const [a, mes, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(a, mes - 1, d));
+  return dt.getUTCFullYear() === a && dt.getUTCMonth() === mes - 1 && dt.getUTCDate() === d;
+}
+const vencimentoDoCalendario = z.string().refine(diaDoCalendario, "Data de vencimento inválida").optional().nullable();
+
 export const contaReceberUpdateSchema = z.object({
   status: z.nativeEnum(StatusContaReceber).optional(),
   descricao: z.string().optional(),
   /** Categoria financeira pelo ID (Leva 5.1) */
   categoriaId: z.string().optional().nullable(),
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive()).optional(),
-  dataVencimento: z.string().optional().nullable(),
+  dataVencimento: vencimentoDoCalendario,
   dataRecebimento: z.string().optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   banco: z.string().optional().nullable(),
@@ -888,7 +902,7 @@ export const contaReceberUpdateSchema = z.object({
   /** Comentário da baixa: vai para a linha do tempo (não sobrescreve as observações da conta) */
   comentario: z.string().trim().max(500).optional().nullable(),
   /** Nova receita: data de competência, código de referência (até 60) e NSU (até 40) */
-  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").optional().nullable(),
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").refine(diaDoCalendario, "Data de competência inválida").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   nsu: z.string().trim().max(40, "O NSU vai até 40 caracteres").optional().nullable(),
   /** Previsão de recebimento (PR 6): a data em que o cliente disse que paga; não mexe no vencimento nem no status */
@@ -911,7 +925,7 @@ export const contaPagarSchema = z.object({
   tecnicoId: z.string().optional().nullable(),
   descricao: z.string().min(1, "Descrição é obrigatória"),
   valorTotal: valorObrigatorio,
-  dataVencimento: z.string().optional().nullable(),
+  dataVencimento: vencimentoDoCalendario,
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   banco: z.string().optional().nullable(),
   /** Conta de pagamento (cadastro de Contas bancárias), pelo ID. Ausente na criação = a conta padrão; "" = nenhuma */
@@ -927,7 +941,7 @@ export const contaPagarSchema = z.object({
   /** Boleto colado: linha digitável (47/48) ou código de barras (44); DVs conferidos na rota. "" = sem boleto */
   boleto: z.string().max(80).optional().nullable(),
   /** Nova despesa (P1): data de competência e código de referência (até 60) */
-  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").optional().nullable(),
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").refine(diaDoCalendario, "Data de competência inválida").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   /** Parcelado (P1): o plano da tela; cada parcela vira uma conta a pagar. A soma é conferida na rota */
   parcelas: z.array(z.object({

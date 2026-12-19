@@ -334,7 +334,8 @@ export function itensAguardando(d: DadosAguardando): ItemAguardando[] {
     const proxima = d.faturasAbertas.filter((f) => !f.vencida && f.vencimento).map((f) => f.vencimento!).sort()[0] ?? null;
     itens.push({
       chave: "faturas", tipo: "faturas", principal: n === 1 ? "Fatura em aberto" : `${n} faturas em aberto`,
-      apoio: proxima ? [`Vencimento ${dia(proxima)}`] : [],
+      // VP-02: com mais de uma, a data é a da próxima (a vencida já tem a etiqueta); "Vencimento" sozinho lia como a de todas
+      apoio: proxima ? [`${n === 1 ? "Vencimento" : "Próximo vencimento"} ${dia(proxima)}`] : [],
       valor: valor(d.faturasAbertas.reduce((s, f) => s + f.saldo, 0)),
       estado: vencidas ? { tom: "atrasada", rotulo: vencidas === 1 ? "1 vencida" : `${vencidas} vencidas` } : null,
       href: "/portal/financeiro", externo: false, acao: "Ver",

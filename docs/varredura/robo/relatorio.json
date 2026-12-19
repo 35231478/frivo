@@ -1,0 +1,1425 @@
+{
+  "geradoEm": "2026-12-18 22:29 UTC",
+  "modo": "completo",
+  "commit": "e2becb73a",
+  "duracaoMin": 48,
+  "resumo": {
+    "rotas": {
+      "total": 237,
+      "estaticas": 178,
+      "dinamicas": 59,
+      "visitadas": 223,
+      "naoCobertas": 14
+    },
+    "telasAbertas": 804,
+    "cliques": 3080,
+    "achados": 66,
+    "ocorrencias": 79,
+    "aceitos": 0,
+    "porTipo": {
+      "erro-servidor": 2,
+      "erro-hidratacao": 35,
+      "requisicao-com-erro": 4,
+      "erro-console": 3,
+      "botao-sem-acao": 14,
+      "texto-cortado-topo": 8
+    }
+  },
+  "perfis": [
+    {
+      "id": "admin",
+      "nome": "Administrador",
+      "telas": {
+        "390": 170,
+        "1440": 170
+      },
+      "cliques": 2397,
+      "obs": ""
+    },
+    {
+      "id": "financeiro",
+      "nome": "Financeiro",
+      "telas": {
+        "390": 148,
+        "1440": 170
+      },
+      "cliques": 464,
+      "obs": ""
+    },
+    {
+      "id": "tecnico",
+      "nome": "Técnico (app)",
+      "telas": {
+        "390": 1,
+        "1440": 1
+      },
+      "cliques": 0,
+      "obs": "a sessão caiu em /tecnico"
+    },
+    {
+      "id": "portal-admin",
+      "nome": "Portal: contato administrador",
+      "telas": {
+        "390": 15,
+        "1440": 15
+      },
+      "cliques": 73,
+      "obs": ""
+    },
+    {
+      "id": "portal-local",
+      "nome": "Portal: contato de um local",
+      "telas": {
+        "390": 15,
+        "1440": 15
+      },
+      "cliques": 69,
+      "obs": ""
+    },
+    {
+      "id": "publico",
+      "nome": "Visitante (sem login)",
+      "telas": {
+        "390": 42,
+        "1440": 42
+      },
+      "cliques": 77,
+      "obs": ""
+    }
+  ],
+  "achados": [
+    {
+      "perfil": "tecnico",
+      "tela": "1440",
+      "padrao": "/tecnico",
+      "caminho": "/tecnico",
+      "modulo": "tecnico",
+      "tipo": "erro-servidor",
+      "detalhe": "a sessão caiu: /tecnico levou ao login",
+      "titulo": "Erro de servidor",
+      "gravidade": "grave",
+      "onde": [
+        "tecnico 1440",
+        "tecnico 390"
+      ],
+      "prints": [
+        "prints/0041-tecnico-1440-tecnico.png",
+        "prints/0059-tecnico-390-tecnico.png"
+      ]
+    },
+    {
+      "perfil": "financeiro",
+      "tela": "1440",
+      "padrao": "/veiculos/novo",
+      "caminho": "/veiculos/novo",
+      "modulo": "veiculos",
+      "tipo": "erro-servidor",
+      "detalhe": "a tela não abriu: page.goto: Navigation to \"http://localhost:3399/veiculos/novo\" is interrupted by another navigation to \"http://localhost:3399/sem-permissao?de=%2Fveiculos%2Fchecklist\"",
+      "titulo": "Erro de servidor",
+      "gravidade": "grave",
+      "onde": [
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0037-financeiro-1440-veiculos_novo.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/calendario",
+      "caminho": "/calendario",
+      "modulo": "calendario",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0001-admin-1440-calendario.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes",
+      "caminho": "/configuracoes",
+      "modulo": "configuracoes",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0004-admin-1440-configuracoes.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/admissao",
+      "caminho": "/configuracoes/admissao",
+      "modulo": "configuracoes/admissao",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0005-admin-1440-configuracoes_admissao.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/cargos",
+      "caminho": "/configuracoes/cargos",
+      "modulo": "configuracoes/cargos",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0006-admin-1440-configuracoes_cargos.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/categorias-produto",
+      "caminho": "/configuracoes/categorias-produto",
+      "modulo": "configuracoes/categorias-produto",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0008-admin-1440-configuracoes_categorias-produto.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/email",
+      "caminho": "/configuracoes/email",
+      "modulo": "configuracoes/email",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0016-admin-1440-configuracoes_email.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/email/templates",
+      "caminho": "/configuracoes/email/templates",
+      "modulo": "configuracoes/email",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0018-admin-1440-configuracoes_email_templates.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/financeiro/categorias",
+      "caminho": "/configuracoes/financeiro/categorias",
+      "modulo": "configuracoes/financeiro",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0020-admin-1440-configuracoes_financeiro_categorias.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/financeiro/centros-custo",
+      "caminho": "/configuracoes/financeiro/centros-custo",
+      "modulo": "configuracoes/financeiro",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0022-admin-1440-configuracoes_financeiro_centros-custo.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/formularios-por-tipo",
+      "caminho": "/configuracoes/formularios-por-tipo",
+      "modulo": "configuracoes/formularios-por-tipo",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0032-admin-1440-configuracoes_formularios-por-tipo.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/horario-comercial",
+      "caminho": "/configuracoes/horario-comercial",
+      "modulo": "configuracoes/horario-comercial",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0033-admin-1440-configuracoes_horario-comercial.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/produtos",
+      "caminho": "/configuracoes/produtos",
+      "modulo": "configuracoes/produtos",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0058-admin-1440-configuracoes_produtos.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/servicos",
+      "caminho": "/configuracoes/servicos",
+      "modulo": "configuracoes/servicos",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0069-admin-1440-configuracoes_servicos.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/tipos-os",
+      "caminho": "/configuracoes/tipos-os",
+      "modulo": "configuracoes/tipos-os",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0070-admin-1440-configuracoes_tipos-os.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "390",
+      "padrao": "/desempenho/colaborador/[id]",
+      "caminho": "/desempenho/colaborador/cmxkucdtc000i7dram26cr32i",
+      "modulo": "desempenho",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 390"
+      ],
+      "prints": [
+        "prints/0055-admin-390-desempenho_colaborador_cmxkucdtc000i7dram26cr32i.png"
+      ]
+    },
+    {
+      "perfil": "financeiro",
+      "tela": "1440",
+      "padrao": "/equipes/app-colaborador",
+      "caminho": "/equipes/app-colaborador",
+      "modulo": "equipes",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0036-financeiro-1440-equipes_app-colaborador.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/estoque/notas",
+      "caminho": "/estoque/notas",
+      "modulo": "estoque",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0072-admin-1440-estoque_notas.png"
+      ]
+    },
+    {
+      "perfil": "financeiro",
+      "tela": "1440",
+      "padrao": "/financeiro/categorias",
+      "caminho": "/financeiro/categorias",
+      "modulo": "financeiro/categorias",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0039-financeiro-1440-financeiro_categorias.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/competencia",
+      "caminho": "/financeiro/competencia",
+      "modulo": "financeiro/competencia",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0009-admin-1440-financeiro_competencia.png"
+      ]
+    },
+    {
+      "perfil": "financeiro",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-financeiras/[id]",
+      "caminho": "/financeiro/contas-financeiras/cmxkucfz103tl7draznlqxvyk",
+      "modulo": "financeiro/contas-financeiras",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0067-financeiro-1440-financeiro_contas-financeiras_cmxkucfz103tl7draznlqxvyk.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-pagar",
+      "caminho": "/financeiro/contas-pagar",
+      "modulo": "financeiro/contas-pagar",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0013-admin-1440-financeiro_contas-pagar.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-pagar/[id]",
+      "caminho": "/financeiro/contas-pagar/cmxkucg73041b7draux1wf39d",
+      "modulo": "financeiro/contas-pagar",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0031-admin-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-pagar/nova",
+      "caminho": "/financeiro/contas-pagar/nova",
+      "modulo": "financeiro/contas-pagar",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0038-admin-1440-financeiro_contas-pagar_nova-cadastro.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-receber",
+      "caminho": "/financeiro/contas-receber",
+      "modulo": "financeiro/contas-receber",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0017-admin-1440-financeiro_contas-receber.png",
+        "prints/0047-financeiro-1440-financeiro_contas-receber.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-receber/nova",
+      "caminho": "/financeiro/contas-receber/nova",
+      "modulo": "financeiro/contas-receber",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0019-admin-1440-financeiro_contas-receber_nova.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/despesas-campo",
+      "caminho": "/financeiro/despesas-campo",
+      "modulo": "financeiro/despesas-campo",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0021-admin-1440-financeiro_despesas-campo.png",
+        "prints/0049-financeiro-1440-financeiro_despesas-campo.png"
+      ]
+    },
+    {
+      "perfil": "financeiro",
+      "tela": "1440",
+      "padrao": "/financeiro/extrato",
+      "caminho": "/financeiro/extrato",
+      "modulo": "financeiro/extrato",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0053-financeiro-1440-financeiro_extrato.png"
+      ]
+    },
+    {
+      "perfil": "financeiro",
+      "tela": "1440",
+      "padrao": "/financeiro/faturamento-contratos",
+      "caminho": "/financeiro/faturamento-contratos",
+      "modulo": "financeiro/faturamento-contratos",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0054-financeiro-1440-financeiro_faturamento-contratos.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/fornecedores",
+      "caminho": "/financeiro/fornecedores",
+      "modulo": "financeiro/fornecedores",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0024-admin-1440-financeiro_fornecedores.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/linha-do-tempo",
+      "caminho": "/linha-do-tempo",
+      "modulo": "linha-do-tempo",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0073-admin-1440-linha-do-tempo.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/perfis-acesso",
+      "caminho": "/perfis-acesso",
+      "modulo": "perfis-acesso",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML) (depois de um clique)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0035-admin-1440-perfis-acesso.png"
+      ]
+    },
+    {
+      "perfil": "portal-local",
+      "tela": "1440",
+      "padrao": "/portal/documentos",
+      "caminho": "/portal/documentos",
+      "modulo": "portal",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "portal-local 1440"
+      ],
+      "prints": [
+        "prints/0045-portal-local-1440-portal_documentos.png"
+      ]
+    },
+    {
+      "perfil": "portal-local",
+      "tela": "390",
+      "padrao": "/portal/financeiro",
+      "caminho": "/portal/financeiro",
+      "modulo": "portal",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "portal-local 390"
+      ],
+      "prints": [
+        "prints/0065-portal-local-390-portal_financeiro.png"
+      ]
+    },
+    {
+      "perfil": "publico",
+      "tela": "1440",
+      "padrao": "/relatorio/aceite/[token]",
+      "caminho": "/relatorio/aceite/BDKk7z5Y5XQrGeeuxqUFlPR9nJBDBS8D",
+      "modulo": "relatorio",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "publico 1440"
+      ],
+      "prints": [
+        "prints/0048-publico-1440-relatorio_aceite_BDKk7z5Y5XQrGeeuxqUFlPR9nJBDBS8D.png"
+      ]
+    },
+    {
+      "perfil": "publico",
+      "tela": "390",
+      "padrao": "/relatorio/os/[token]/imprimir",
+      "caminho": "/relatorio/os/30b2df1c-8b4a-4e6b-b6f3-9fa7b50e1f42/imprimir",
+      "modulo": "relatorio",
+      "tipo": "erro-hidratacao",
+      "detalhe": "React #418 (HTML)",
+      "titulo": "Diferença entre servidor e navegador (hidratação do React)",
+      "gravidade": "media",
+      "onde": [
+        "publico 390"
+      ],
+      "prints": [
+        "prints/0066-publico-390-relatorio_os_30b2df1c-8b4a-4e6b-b6f3-9fa7b50e1f42_imprimir.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/dados-fiscais",
+      "caminho": "/configuracoes/dados-fiscais",
+      "modulo": "configuracoes/dados-fiscais",
+      "tipo": "requisicao-com-erro",
+      "detalhe": "GET /api/fiscal/municipio → 404 (depois de um clique)",
+      "titulo": "Requisição com 4xx/5xx inesperado",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0014-admin-1440-configuracoes_dados-fiscais.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/competencia",
+      "caminho": "/financeiro/competencia",
+      "modulo": "financeiro/competencia",
+      "tipo": "requisicao-com-erro",
+      "detalhe": "GET /api/contas-pagar/cmxkucg76041f7draszhouybs/editar → 409 (depois de um clique)",
+      "titulo": "Requisição com 4xx/5xx inesperado",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0009-admin-1440-financeiro_competencia.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/fiscal",
+      "caminho": "/financeiro/fiscal",
+      "modulo": "financeiro/fiscal",
+      "tipo": "requisicao-com-erro",
+      "detalhe": "GET /api/fiscal/municipio → 404 (depois de um clique)",
+      "titulo": "Requisição com 4xx/5xx inesperado",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0023-admin-1440-financeiro_fiscal.png",
+        "prints/0057-financeiro-1440-financeiro_fiscal.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/pmoc/novo",
+      "caminho": "/pmoc/novo",
+      "modulo": "pmoc",
+      "tipo": "requisicao-com-erro",
+      "detalhe": "POST /api/arts → 400",
+      "titulo": "Requisição com 4xx/5xx inesperado",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0040-admin-1440-pmoc_novo-cadastro.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/configuracoes/dados-fiscais",
+      "caminho": "/configuracoes/dados-fiscais",
+      "modulo": "configuracoes/dados-fiscais",
+      "tipo": "erro-console",
+      "detalhe": "Failed to load resource: the server responded with a status of 404 (Not Found) (depois de um clique)",
+      "titulo": "Erro no console",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0014-admin-1440-configuracoes_dados-fiscais.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/fiscal",
+      "caminho": "/financeiro/fiscal",
+      "modulo": "financeiro/fiscal",
+      "tipo": "erro-console",
+      "detalhe": "Failed to load resource: the server responded with a status of 404 (Not Found) (depois de um clique)",
+      "titulo": "Erro no console",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0023-admin-1440-financeiro_fiscal.png",
+        "prints/0057-financeiro-1440-financeiro_fiscal.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/pmoc/novo",
+      "caminho": "/pmoc/novo",
+      "modulo": "pmoc",
+      "tipo": "erro-console",
+      "detalhe": "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "titulo": "Erro no console",
+      "gravidade": "media",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0040-admin-1440-pmoc_novo-cadastro.png"
+      ]
+    },
+    {
+      "perfil": "publico",
+      "tela": "1440",
+      "padrao": "/calculadora",
+      "caminho": "/calculadora",
+      "modulo": "calculadora",
+      "tipo": "botao-sem-acao",
+      "detalhe": "Quarto [button]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "publico 1440"
+      ],
+      "prints": [
+        "prints/0046-publico-1440-calculadora-Quarto.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/colaboradores",
+      "caminho": "/colaboradores",
+      "modulo": "colaboradores",
+      "tipo": "botao-sem-acao",
+      "detalhe": "Lista [button]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0002-admin-1440-colaboradores-Lista.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/equipamentos/[id]/editar",
+      "caminho": "/equipamentos/cmxkuce5j00dq7dra1m7gli9a/editar",
+      "modulo": "equipamentos",
+      "tipo": "botao-sem-acao",
+      "detalhe": "Identificação [button]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0025-admin-1440-equipamentos_cmxkuce5j00dq7dra1m7gli9a_editar-Identifica_o.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/estoque",
+      "caminho": "/estoque",
+      "modulo": "estoque",
+      "tipo": "botao-sem-acao",
+      "detalhe": "PRODUTO [th]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0071-admin-1440-estoque-PRODUTO.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-bancarias",
+      "caminho": "/financeiro/contas-bancarias",
+      "modulo": "financeiro/contas-bancarias",
+      "tipo": "botao-sem-acao",
+      "detalhe": "BANCO [th]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0010-admin-1440-financeiro_contas-bancarias-BANCO.png",
+        "prints/0042-financeiro-1440-financeiro_contas-bancarias-BANCO.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-bancarias",
+      "caminho": "/financeiro/contas-bancarias",
+      "modulo": "financeiro/contas-bancarias",
+      "tipo": "botao-sem-acao",
+      "detalhe": "NOME DA CONTA [th]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0011-admin-1440-financeiro_contas-bancarias-NOME_DA_CONTA.png",
+        "prints/0043-financeiro-1440-financeiro_contas-bancarias-NOME_DA_CONTA.png"
+      ]
+    },
+    {
+      "perfil": "financeiro",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-financeiras",
+      "caminho": "/financeiro/contas-financeiras",
+      "modulo": "financeiro/contas-financeiras",
+      "tipo": "botao-sem-acao",
+      "detalhe": "BANCO [th]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0044-financeiro-1440-financeiro_contas-financeiras-BANCO.png"
+      ]
+    },
+    {
+      "perfil": "financeiro",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-financeiras/[id]",
+      "caminho": "/financeiro/contas-financeiras/cmxkucfz103tl7draznlqxvyk",
+      "modulo": "financeiro/contas-financeiras",
+      "tipo": "botao-sem-acao",
+      "detalhe": "Mais filtros › Baixa [menuitem]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "financeiro 1440"
+      ],
+      "prints": []
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-pagar/[id]",
+      "caminho": "/financeiro/contas-pagar/cmxkucg73041b7draux1wf39d",
+      "modulo": "financeiro/contas-pagar",
+      "tipo": "botao-sem-acao",
+      "detalhe": "Esconder o detalhe dos valores [button]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0026-admin-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d-Esconder_o.png",
+        "prints/0060-financeiro-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d-Esconder_o.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-pagar/[id]",
+      "caminho": "/financeiro/contas-pagar/cmxkucg73041b7draux1wf39d",
+      "modulo": "financeiro/contas-pagar",
+      "tipo": "botao-sem-acao",
+      "detalhe": "Abrir Observações [button]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0027-admin-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d-Abrir_Obse.png",
+        "prints/0061-financeiro-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d-Abrir_Obse.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-pagar/[id]",
+      "caminho": "/financeiro/contas-pagar/cmxkucg73041b7draux1wf39d",
+      "modulo": "financeiro/contas-pagar",
+      "tipo": "botao-sem-acao",
+      "detalhe": "Abrir Anexos [button]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0028-admin-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d-Abrir_Anex.png",
+        "prints/0062-financeiro-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d-Abrir_Anex.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-pagar/[id]",
+      "caminho": "/financeiro/contas-pagar/cmxkucg73041b7draux1wf39d",
+      "modulo": "financeiro/contas-pagar",
+      "tipo": "botao-sem-acao",
+      "detalhe": "Abrir Informações de categoria e centro de custo [button]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0029-admin-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d-Abrir_Info.png",
+        "prints/0063-financeiro-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d-Abrir_Info.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/financeiro/contas-pagar/[id]",
+      "caminho": "/financeiro/contas-pagar/cmxkucg73041b7draux1wf39d",
+      "modulo": "financeiro/contas-pagar",
+      "tipo": "botao-sem-acao",
+      "detalhe": "Abrir Histórico [button]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0030-admin-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d-Abrir_Hist.png",
+        "prints/0064-financeiro-1440-financeiro_contas-pagar_cmxkucg73041b7draux1wf39d-Abrir_Hist.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/pmoc",
+      "caminho": "/pmoc",
+      "modulo": "pmoc",
+      "tipo": "botao-sem-acao",
+      "detalhe": "NOME [th]",
+      "titulo": "Botão que não faz nada",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0015-admin-1440-pmoc-NOME.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/equipes",
+      "caminho": "/equipes",
+      "modulo": "equipes",
+      "tipo": "texto-cortado-topo",
+      "detalhe": "h1.page-title.truncate \"Colaboradores\" coberto por div.absolute.inset-0.bg-ink\\/40",
+      "titulo": "Texto cortado no topo",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0003-admin-1440-equipes.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "390",
+      "padrao": "/equipes",
+      "caminho": "/equipes",
+      "modulo": "equipes",
+      "tipo": "texto-cortado-topo",
+      "detalhe": "h1.page-title.truncate \"Colaboradores\" coberto por p.text-sm.text-ink-muted.flex \"Montar equipes\"",
+      "titulo": "Texto cortado no topo",
+      "gravidade": "leve",
+      "onde": [
+        "admin 390"
+      ],
+      "prints": [
+        "prints/0050-admin-390-equipes.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/equipes/montador",
+      "caminho": "/equipes/montador",
+      "modulo": "equipes",
+      "tipo": "texto-cortado-topo",
+      "detalhe": "h1.page-title.truncate \"Colaboradores\" coberto por div.absolute.inset-0.bg-ink\\/40",
+      "titulo": "Texto cortado no topo",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0007-admin-1440-equipes_montador.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "390",
+      "padrao": "/equipes/montador",
+      "caminho": "/equipes/montador",
+      "modulo": "equipes",
+      "tipo": "texto-cortado-topo",
+      "detalhe": "h1.page-title.truncate \"Colaboradores\" coberto por p.text-sm.text-ink-muted.flex \"Montar equipes\"",
+      "titulo": "Texto cortado no topo",
+      "gravidade": "leve",
+      "onde": [
+        "admin 390"
+      ],
+      "prints": [
+        "prints/0051-admin-390-equipes_montador.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/equipes/novo",
+      "caminho": "/equipes/novo",
+      "modulo": "equipes",
+      "tipo": "texto-cortado-topo",
+      "detalhe": "h1.page-title.truncate \"Colaboradores\" coberto por div.absolute.inset-0.bg-ink\\/40",
+      "titulo": "Texto cortado no topo",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440"
+      ],
+      "prints": [
+        "prints/0012-admin-1440-equipes_novo.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "390",
+      "padrao": "/equipes/novo",
+      "caminho": "/equipes/novo",
+      "modulo": "equipes",
+      "tipo": "texto-cortado-topo",
+      "detalhe": "h1.page-title.truncate \"Colaboradores\" coberto por p.text-sm.text-ink-muted.flex \"Montar equipes\"",
+      "titulo": "Texto cortado no topo",
+      "gravidade": "leve",
+      "onde": [
+        "admin 390"
+      ],
+      "prints": [
+        "prints/0052-admin-390-equipes_novo.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "1440",
+      "padrao": "/orcamentos/[id]/editar",
+      "caminho": "/orcamentos/lead-demo-1/editar",
+      "modulo": "orcamentos",
+      "tipo": "texto-cortado-topo",
+      "detalhe": "h1.font-display.text-2xl.font-bold \"Editar ORC-LD-1\" começa 944px acima da tela",
+      "titulo": "Texto cortado no topo",
+      "gravidade": "leve",
+      "onde": [
+        "admin 1440",
+        "financeiro 1440"
+      ],
+      "prints": [
+        "prints/0034-admin-1440-orcamentos_lead-demo-1_editar.png",
+        "prints/0068-financeiro-1440-orcamentos_lead-demo-1_editar.png"
+      ]
+    },
+    {
+      "perfil": "admin",
+      "tela": "390",
+      "padrao": "/orcamentos/[id]/editar",
+      "caminho": "/orcamentos/lead-demo-1/editar",
+      "modulo": "orcamentos",
+      "tipo": "texto-cortado-topo",
+      "detalhe": "h1.font-display.text-2xl.font-bold \"Editar ORC-LD-1\" começa 1276px acima da tela",
+      "titulo": "Texto cortado no topo",
+      "gravidade": "leve",
+      "onde": [
+        "admin 390"
+      ],
+      "prints": [
+        "prints/0056-admin-390-orcamentos_lead-demo-1_editar.png"
+      ]
+    }
+  ],
+  "aceitos": [],
+  "cadastros": [
+    {
+      "rota": "/clientes/novo",
+      "etapas": {
+        "abriu": true,
+        "validouVazio": true,
+        "salvou": true,
+        "naLista": true,
+        "editou": true,
+        "excluiu": true
+      },
+      "parou": null
+    },
+    {
+      "rota": "/colaboradores/novo",
+      "etapas": {
+        "abriu": true,
+        "validouVazio": true,
+        "salvou": true,
+        "naLista": true,
+        "editou": true,
+        "excluiu": true
+      },
+      "parou": null
+    },
+    {
+      "rota": "/compras/pedidos/novo",
+      "etapas": {
+        "abriu": true
+      },
+      "parou": "sem botão de salvar"
+    },
+    {
+      "rota": "/contratos/novo",
+      "etapas": {
+        "abriu": true,
+        "validouVazio": true
+      },
+      "parou": "salvar: Data de início é obrigatória"
+    },
+    {
+      "rota": "/documentacao-equipe/novo",
+      "etapas": {
+        "abriu": true
+      },
+      "parou": "sem botão de salvar"
+    },
+    {
+      "rota": "/equipamentos/novo",
+      "etapas": {
+        "abriu": true,
+        "validouVazio": true
+      },
+      "parou": "salvar: Preencha marca, modelo e tipo de equipamento."
+    },
+    {
+      "rota": "/equipes/novo",
+      "etapas": {},
+      "parou": "abrir: redirecionou para /colaboradores"
+    },
+    {
+      "rota": "/financeiro/contas-pagar/nova",
+      "etapas": {
+        "abriu": true,
+        "validouVazio": true,
+        "salvou": true,
+        "naLista": true,
+        "editou": true
+      },
+      "parou": "excluir: sem botão de excluir ou inativar"
+    },
+    {
+      "rota": "/financeiro/contas-receber/nova",
+      "etapas": {},
+      "parou": "salvar gera cobrança/boleto (fora do robô)"
+    },
+    {
+      "rota": "/financeiro/faturas/nova",
+      "etapas": {},
+      "parou": "salvar gera cobrança/boleto (fora do robô)"
+    },
+    {
+      "rota": "/orcamentos/novo",
+      "etapas": {
+        "abriu": true,
+        "validouVazio": true
+      },
+      "parou": "salvar: Adicione ao menos um serviço ou produto. | Nenhum item encontrado.Criar “Robô varredura tjb0fg”"
+    },
+    {
+      "rota": "/ordens/nova",
+      "etapas": {
+        "abriu": true
+      },
+      "parou": "sem botão de salvar"
+    },
+    {
+      "rota": "/pmoc/novo",
+      "etapas": {
+        "abriu": true,
+        "validouVazio": true
+      },
+      "parou": "salvar: Informe o número da ART."
+    },
+    {
+      "rota": "/tecnicos/novo",
+      "etapas": {},
+      "parou": "abrir: redirecionou para /colaboradores/novo"
+    },
+    {
+      "rota": "/veiculos/novo",
+      "etapas": {
+        "abriu": true,
+        "validouVazio": true
+      },
+      "parou": "salvar: não saiu da tela nem confirmou"
+    }
+  ],
+  "naoCobertas": [
+    {
+      "padrao": "/estoque/contagens/[id]",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/estoque/contagens/[id]/contar",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/estoque/devolucao/[osId]",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/estoque/separacao/[osId]",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/financeiro/contas-financeiras/[id]/editar",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/financeiro/contas-pagar/[id]/editar",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/financeiro/contas-receber/[id]/recibo",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/financeiro/faturas/[id]/editar",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/ordens/[id]/atividades/[atividadeId]/executar",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/portal/[...naoExiste]",
+      "motivo": "rota de captura (qualquer caminho): coberta pelo 404"
+    },
+    {
+      "padrao": "/portal/obras/[id]",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/projetos/[id]",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/relatorio/atividade/[id]",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    },
+    {
+      "padrao": "/tecnicos/[id]/editar",
+      "motivo": "nenhuma tela levou a um registro deste tipo"
+    }
+  ],
+  "rede": {
+    "servidor": [],
+    "navegador": [
+      "a.tile.openstreetmap.org",
+      "b.tile.openstreetmap.org",
+      "c.tile.openstreetmap.org",
+      "nominatim.openstreetmap.org",
+      "wa.me"
+    ]
+  }
+}

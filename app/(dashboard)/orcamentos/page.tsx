@@ -32,6 +32,7 @@ import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } fro
 import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { AcaoMassaPedido } from "@/components/pedido-cliente/acao-massa-pedido";
+import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 
 export const metadata: Metadata = { title: "Orçamentos" };
 
@@ -123,9 +124,9 @@ export default async function OrcamentosPage({
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
           { param: "moeda", rotulo: "Moeda", opcoes: [...MOEDAS] },
-          { param: "clienteId", rotulo: "Cliente", opcoes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })), busca: true },
+          { param: "clienteId", rotulo: "Cliente", opcoes: opcoesDeClientes(clientes), busca: true },
           { param: "marcadorId", rotulo: "Marcadores", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
-          { param: "contratanteId", rotulo: "Contratante", opcoes: contratantes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })), busca: true, vazio: "Nenhum orçamento com contratante ainda." },
+          { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante ainda." },
           { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
         ]}
       />

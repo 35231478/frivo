@@ -4,7 +4,8 @@ import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-serve
 import { temModulo } from "@/lib/modulos/servidor";
 import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { quantidadeSchema } from "@/lib/tecnico/materiais";
-import { ErroCarregado, registrarCarregado, veiculoDoTecnico } from "@/lib/estoque/veiculo";
+import { ErroCarregado, recusaCarregadoDoTecnico, registrarCarregado, veiculoDoTecnico } from "@/lib/estoque/veiculo";
+import { escopoDaSessao } from "@/lib/tecnico/escopo";
 
 const id = z.string().min(1).max(64);
 const carregadoSchema = z.object({
@@ -36,6 +37,12 @@ export async function POST(req: NextRequest) {
   const d = parsed.data;
   const veiculoId = d.veiculoId ?? await veiculoDoTecnico(empresaId, (await tecnicoDaSessao(guard.session))?.id);
   if (!veiculoId) return NextResponse.json({ erro: "Sem veículo: escolha o veículo ou ligue um ao seu cadastro." }, { status: 400 });
+  // SEG-22: no app do colaborador, só o veículo dele (ou da equipe) e uma OS em que ele tem atividade
+  const escopo = escopoDaSessao(guard.session);
+  if (escopo.restrito) {
+    const recusa = await recusaCarregadoDoTecnico(empresaId, escopo.tecnicoId, { ...d, veiculoId });
+    if (recusa) return NextResponse.json({ erro: recusa }, { status: 403 });
+  }
   try {
     const r = await registrarCarregado(empresaId, guard.session.user.id, { ...d, veiculoId });
     return NextResponse.json(r, { status: 201, headers: { "Cache-Control": "private, no-store" } });

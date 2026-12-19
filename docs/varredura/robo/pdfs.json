@@ -1,0 +1,258 @@
+{
+  "suite": "pdfs",
+  "titulo": "PDFs, exportações e importações",
+  "modo": "completo",
+  "quando": "2026-12-18T22:57:27.766Z",
+  "resumo": {
+    "verificacoes": 38,
+    "achados": 2
+  },
+  "achados": [
+    {
+      "grupo": "exportações",
+      "etapa": "/clientes",
+      "detalhe": "/api/importacao/clientes/exportar: o arquivo tem 15 linha(s) e a tela mostra 13",
+      "severidade": "Média",
+      "codigo": "ROBO-01"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/colaboradores",
+      "detalhe": "/api/importacao/colaboradores/exportar: o arquivo tem 9 linha(s) e a tela mostra 8",
+      "severidade": "Média",
+      "codigo": "ROBO-02"
+    }
+  ],
+  "verificacoes": [
+    {
+      "grupo": "PDFs",
+      "etapa": "Relatório da atividade (link público)",
+      "ok": true,
+      "detalhe": "abre, 23.389 bytes, sem página vazia, sem texto cortado, acentos certos"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "Documento do PMOC",
+      "ok": true,
+      "detalhe": "abre, 21.571 bytes, sem página vazia, sem texto cortado, acentos certos"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "Relatório mensal do PMOC",
+      "ok": true,
+      "detalhe": "abre, 3.799 bytes, sem página vazia, sem texto cortado, acentos certos"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "Documento do PMOC (link público)",
+      "ok": true,
+      "detalhe": "pulado: o seed não tem esse registro"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "Cumprimento de prazos",
+      "ok": true,
+      "detalhe": "abre, 11.646 bytes, sem página vazia, sem texto cortado, acentos certos"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "Relação de contas",
+      "ok": true,
+      "detalhe": "abre, 16.170 bytes, sem página vazia, sem texto cortado, acentos certos"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "Documento emitido (colaborador)",
+      "ok": true,
+      "detalhe": "pulado: o seed não tem esse registro"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "Ficha da admissão",
+      "ok": true,
+      "detalhe": "pulado: o seed não tem esse registro"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "Contrato da admissão",
+      "ok": true,
+      "detalhe": "pulado: o seed não tem esse registro"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "DANFE da nota de compra",
+      "ok": true,
+      "detalhe": "abre, 5.806 bytes, sem página vazia, sem texto cortado, acentos certos"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "Relatório da OS (impressão)",
+      "ok": true,
+      "detalhe": "imprime sem página vazia nem texto cortado"
+    },
+    {
+      "grupo": "PDFs",
+      "etapa": "Recibo da conta recebida (impressão)",
+      "ok": true,
+      "detalhe": "imprime sem página vazia nem texto cortado"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/ordens",
+      "ok": true,
+      "detalhe": "CSV com 67 linha(s), igual ao total da tela"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/atividades",
+      "ok": true,
+      "detalhe": "CSV com 197 linha(s), igual ao total da tela"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/orcamentos",
+      "ok": true,
+      "detalhe": "CSV com 16 linha(s), igual ao total da tela"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/clientes",
+      "ok": false,
+      "detalhe": "/api/importacao/clientes/exportar: o arquivo tem 15 linha(s) e a tela mostra 13",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/equipamentos",
+      "ok": true,
+      "detalhe": "Excel com 54 linha(s), igual ao total da tela"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/colaboradores",
+      "ok": false,
+      "detalhe": "/api/importacao/colaboradores/exportar: o arquivo tem 9 linha(s) e a tela mostra 8",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/financeiro/contas-receber",
+      "ok": true,
+      "detalhe": "CSV com 15 linha(s), igual ao total da tela"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/financeiro/contas-pagar",
+      "ok": true,
+      "detalhe": "CSV com 15 linha(s), igual ao total da tela"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/financeiro/extrato",
+      "ok": true,
+      "detalhe": "CSV com 34 linha(s), igual ao total da tela"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/financeiro/competencia",
+      "ok": true,
+      "detalhe": "CSV com 30 linha(s), igual ao total da tela"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/financeiro/fluxo-caixa",
+      "ok": true,
+      "detalhe": "CSV com 34 linha(s)"
+    },
+    {
+      "grupo": "exportações",
+      "etapa": "/financeiro/fluxo-caixa/categorias",
+      "ok": true,
+      "detalhe": "CSV com 11 linha(s)"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "clientes",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "unidades",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "contatos",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "equipamentos",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "fornecedores",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "servicos",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "produtos",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "estoque",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "colaboradores",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "veiculos",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "contratos",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "pmocs",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "receitas",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    },
+    {
+      "grupo": "importações",
+      "etapa": "despesas",
+      "ok": true,
+      "detalhe": "o modelo passa na prévia; o arquivo ruim volta com mensagem"
+    }
+  ]
+}

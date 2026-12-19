@@ -9,6 +9,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { ACCEPT_ANEXO } from "@/lib/anexos";
 import { cn } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
+import { plural } from "@/lib/texto/plural";
 
 interface AnexoMeta { id: string; tipo: string; nome: string; mime: string; tamanho: number; legenda: string | null; origem: string | null }
 interface FotoOs { origem: "EXECUCAO" | "ADICIONAL" | "ANEXO"; id: string; src: string; legenda: string; equipamento: string | null }
@@ -171,7 +172,7 @@ function EscolherFotosOs({ base, restam, onFechar, onCopiadas }: { base: string;
       const fotos = marcadas.map((k) => { const [origem, id] = k.split(":"); return { origem, id }; });
       const r = await fetch(`${base}/fotos-os`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fotos }) });
       if (!r.ok) { const j = await r.json().catch(() => ({})); toast(j.erro ?? "Não foi possível adicionar as fotos.", "erro"); return; }
-      toast(`${marcadas.length} foto(s) adicionada(s) ao orçamento.`);
+      toast(`${plural(marcadas.length, "foto adicionada", "fotos adicionadas")} ao orçamento.`);
       onCopiadas();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
@@ -210,7 +211,7 @@ function EscolherFotosOs({ base, restam, onFechar, onCopiadas }: { base: string;
           ))
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-linha">
-          <p className="text-xs text-ink-muted">{marcadas.length} marcada(s) · cabem mais {restam}</p>
+          <p className="text-xs text-ink-muted">{plural(marcadas.length, "marcada", "marcadas")} · cabem mais {restam}</p>
           <div className="flex gap-2">
             <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
             <Button type="button" onClick={copiar} disabled={!marcadas.length} loading={salvando} data-confirmar-fotos-os>Adicionar ao orçamento</Button>

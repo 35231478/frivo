@@ -331,7 +331,7 @@ describe.skipIf(!URL_PG)("Leva I.2 — grupo A (PostgreSQL real)", () => {
       await prisma.cliente.update({ where: { id: "clA" }, data: ORIGINAL });
       como("ADMIN", "aSegundo", "eA");
       const mod = await import("@/app/api/configuracoes/exportar-dados/baixar/route");
-      const res: Response = await mod.GET(new NextRequest("http://localhost/api/configuracoes/exportar-dados/baixar?parte=cadastros"));
+      const res: Response = await mod.POST(new NextRequest("http://localhost/api/configuracoes/exportar-dados/baixar?parte=cadastros", { method: "POST" })); // SEG-33
       expect(res.status).toBe(200);
       const csv = abrirZip(new Uint8Array(await res.arrayBuffer()))["01-clientes.csv"];
       expect(csv).toContain(`"'${ORIGINAL.nome.replace(/"/g, '""')}"`);

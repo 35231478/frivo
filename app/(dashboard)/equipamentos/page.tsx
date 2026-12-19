@@ -12,6 +12,7 @@ import { lerRegrasSituacao } from "@/lib/tecnico/regras-situacao";
 import { ultimosAtendimentos } from "@/lib/equipamento-indicadores";
 import { prazoAviso } from "@/lib/prazos-aviso";
 import { EquipamentosListaClient, type EquipLinha } from "./equipamentos-lista-client";
+import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 
 export const metadata: Metadata = { title: "Equipamentos" };
 
@@ -177,7 +178,7 @@ export default async function EquipamentosPage({
       total={total}
       filtros={f}
       opcoes={{
-        clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
+        clientes: opcoesDeClientes(clientes),
         unidades: unidades.map((u) => ({ value: u.id, label: u.cidade ? `${u.nome} — ${u.cidade}` : u.nome })),
         setores: setores.map((s) => s.setor!).filter(Boolean),
         fluidos: fluidos.map((x) => x.fluido!).filter(Boolean),

@@ -34,6 +34,8 @@ const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("@/lib/email", () => ({ enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); }, useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
+// O Painel financeiro (18/12) lê a preferência e o "Ocultar valores" dos cookies deste navegador (aqui, nenhum)
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 const logar = (empresaId = "e1") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes: permissoesTotais(), tecnicoId: null } };
 };
@@ -273,18 +275,18 @@ describe.skipIf(!URL_PG)("Faturamento — Opção A ligada: P2 + P3 (PostgreSQL 
     expect(depois.saldoPrevisto).toBe(antes.saldoPrevisto);
   });
 
-  it("P3: o painel mostra o 'a faturar' (linha no card com ⓘ); o fluxo diário (F4) não", async () => {
+  // 18/12: o Painel financeiro virou a Visão geral do Conta Azul e o card "A receber este mês" (com a linha do a
+  // faturar) saiu. A regra do a faturar segue em lib/financeiro-server (resumoFinanceiro)
+  it("P3: a regra do 'a faturar' continua; o painel novo e o fluxo diário (F4) não o mostram", async () => {
     logar("e3");
     try {
+      const { resumoFinanceiro } = await import("@/lib/financeiro-server");
+      expect((await resumoFinanceiro("e3")).aReceberMes.aFaturar).toEqual({ valor: 2800, qtd: 1 });
       const { default: Painel } = await import("@/app/(dashboard)/financeiro/page");
       const h = renderToStaticMarkup(await Painel());
-      const card = h.match(/data-card-financeiro="A receber este mês"[\s\S]*?<\/a>[\s\S]*?(?=<div class="relative" data-card-financeiro=)/)![0];
-      expect(card).toMatch(/R\$\s?3\.800,00/);
-      expect(card.replace(/<[^>]+>/g, "")).toMatch(/inclui R\$\s?2\.800,00 a faturar · 1 orçamento/);
-      expect(card).toContain("data-dica");
-      // FIN-11: o saldo previsto só no card (a fórmula na ⓘ dele), não repetido nos alertas
-      expect(h).not.toContain("Receber (com a faturar) − Pagar (em aberto)");
-      expect(h).not.toContain("Saldo previsto do mês");
+      expect(h).toContain(">Painel financeiro</h1>");
+      expect(h).not.toContain("a faturar");
+      expect(h).not.toContain("Saldo previsto");
 
       // F4: o fluxo de caixa virou o diário do Conta Azul, só com o que é conta ou dinheiro; o a faturar fica no painel
       // (pergunta 3 do docs/fluxo-extrato/perguntas.md)

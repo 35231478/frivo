@@ -1,4 +1,5 @@
 import { empresasComModulo } from "@/lib/modulos/servidor";
+import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { enviarLembreteOrcamento } from "@/lib/email";
@@ -12,7 +13,7 @@ import { enviarLembreteOrcamento } from "@/lib/email";
 function autorizado(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false; // sem segredo configurado, o cron fica desligado
-  return req.headers.get("authorization") === `Bearer ${secret}`;
+  return segredoDoCronConfere(req.headers.get("authorization"), secret); // SEG-31: tempo constante
 }
 
 async function processar(): Promise<{ enviados: number; detalhes: Record<string, number> }> {

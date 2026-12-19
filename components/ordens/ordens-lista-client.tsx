@@ -31,7 +31,7 @@ import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { AvatarStack } from "@/components/ui/avatar-stack";
 import { formatarDiaCivil } from "@/lib/os/prazos";
 import { FILTROS_PRAZO, ROTULO_FILTRO_PRAZO } from "@/lib/os/prazo-execucao";
-import { Plus, Headset, MessageCircle, Pencil, Sheet } from "lucide-react";
+import { Plus, Headset, MessageCircle, Pencil, Eye, Sheet } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
 import { InputData } from "@/components/ui/input-data";
@@ -550,10 +550,18 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                 marcadores: <MarcadoresDaOs marcadores={os.marcadores ?? []} />,
                 acoes: (
                   <span className="inline-flex items-center justify-end gap-0.5">
-                    <Link href={`/ordens/${os.id}`} prefetch={false} aria-label={`Editar a ${os.chamadoNumero ?? os.numero}`} title="Editar a OS" data-editar-os-lista
-                      className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-primary-200 text-primary-700 hover:bg-primary-50">
-                      <Pencil className="w-3.5 h-3.5" aria-hidden />
-                    </Link>
+                    {/* Sem `ordens.editar` o lápis vira "Abrir" (o mesmo destino, a ficha): o servidor já recusa a edição */}
+                    {pode("ordens", "editar") ? (
+                      <Link href={`/ordens/${os.id}`} prefetch={false} aria-label={`Editar a ${os.chamadoNumero ?? os.numero}`} title="Editar a OS" data-editar-os-lista
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-primary-200 text-primary-700 hover:bg-primary-50">
+                        <Pencil className="w-3.5 h-3.5" aria-hidden />
+                      </Link>
+                    ) : (
+                      <Link href={`/ordens/${os.id}`} prefetch={false} aria-label={`Abrir a ${os.chamadoNumero ?? os.numero}`} title="Abrir a OS" data-abrir-os-lista
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-md border border-surface-border text-ink-muted hover:bg-surface-alt">
+                        <Eye className="w-3.5 h-3.5" aria-hidden />
+                      </Link>
+                    )}
                     <OsInativarBotao osId={os.id} numero={os.chamadoNumero ?? os.numero} status={os.status} variante="icone" />
                   </span>
                 ),

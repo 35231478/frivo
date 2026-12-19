@@ -1,0 +1,187 @@
+{
+  "suite": "fluxos",
+  "titulo": "fluxos de ponta a ponta",
+  "modo": "completo",
+  "quando": "2026-12-18T22:57:21.633Z",
+  "resumo": {
+    "verificacoes": 29,
+    "achados": 0
+  },
+  "achados": [],
+  "verificacoes": [
+    {
+      "grupo": "1. Solicitação → OS → técnico → relatório → aceite",
+      "etapa": "portal abre a solicitação",
+      "ok": true,
+      "detalhe": "chamado CHM-5"
+    },
+    {
+      "grupo": "1. Solicitação → OS → técnico → relatório → aceite",
+      "etapa": "a solicitação aparece para o escritório",
+      "ok": true,
+      "detalhe": "2 na lista"
+    },
+    {
+      "grupo": "1. Solicitação → OS → técnico → relatório → aceite",
+      "etapa": "o escritório aceita e agenda para o técnico",
+      "ok": true,
+      "detalhe": "OS OS-1361 agendada (true)"
+    },
+    {
+      "grupo": "1. Solicitação → OS → técnico → relatório → aceite",
+      "etapa": "a OS aparece no app do técnico",
+      "ok": true,
+      "detalhe": "no Meu dia"
+    },
+    {
+      "grupo": "1. Solicitação → OS → técnico → relatório → aceite",
+      "etapa": "offline: a fila acumulada sincroniza de uma vez",
+      "ok": true,
+      "detalhe": "4 operações aplicadas"
+    },
+    {
+      "grupo": "1. Solicitação → OS → técnico → relatório → aceite",
+      "etapa": "reenviar a mesma fila não duplica",
+      "ok": true,
+      "detalhe": "reenvio: [200,200,200,200]"
+    },
+    {
+      "grupo": "1. Solicitação → OS → técnico → relatório → aceite",
+      "etapa": "a OS conclui e o relatório nasce",
+      "ok": true,
+      "detalhe": "2 relatório(s); link abre com OS-1361"
+    },
+    {
+      "grupo": "1. Solicitação → OS → técnico → relatório → aceite",
+      "etapa": "o cliente dá o aceite pelo link",
+      "ok": true,
+      "detalhe": "aceite: AGUARDANDO → CONFIRMADO"
+    },
+    {
+      "grupo": "1. Solicitação → OS → técnico → relatório → aceite",
+      "etapa": "os números batem: escritório, portal e relatório",
+      "ok": true,
+      "detalhe": "OS-1361 / chamado CHM-5 nas três telas"
+    },
+    {
+      "grupo": "2. Orçamento → aprovação pelo link → OS",
+      "etapa": "criar o orçamento",
+      "ok": true,
+      "detalhe": "ORC-2423: R$ 370,42"
+    },
+    {
+      "grupo": "2. Orçamento → aprovação pelo link → OS",
+      "etapa": "enviar pelo link",
+      "ok": true,
+      "detalhe": "ENVIADO"
+    },
+    {
+      "grupo": "2. Orçamento → aprovação pelo link → OS",
+      "etapa": "o link público mostra o mesmo total",
+      "ok": true,
+      "detalhe": "R$ 370,42 na API, no link e na ficha"
+    },
+    {
+      "grupo": "2. Orçamento → aprovação pelo link → OS",
+      "etapa": "o cliente aprova pelo link",
+      "ok": true,
+      "detalhe": "APROVADO; a segunda aprovação é recusada"
+    },
+    {
+      "grupo": "2. Orçamento → aprovação pelo link → OS",
+      "etapa": "a OS e a fatura nascem com o mesmo valor",
+      "ok": true,
+      "detalhe": "OS OS-1362; fatura Fatura 10; conta CR-957 de R$ 370,42"
+    },
+    {
+      "grupo": "2. Orçamento → aprovação pelo link → OS",
+      "etapa": "baixa do recebimento e a exportação bate",
+      "ok": true,
+      "detalhe": "RECEBIDO; exportação com R$ 370,42 recebido"
+    },
+    {
+      "grupo": "3. Contrato → Faturar o mês → fatura → NFS-e → boleto → baixa",
+      "etapa": "criar o contrato ativo",
+      "ok": true,
+      "detalhe": "CT-49: R$ 1.987,65/mês"
+    },
+    {
+      "grupo": "3. Contrato → Faturar o mês → fatura → NFS-e → boleto → baixa",
+      "etapa": "o contrato aparece no Faturar o mês com o mesmo valor",
+      "ok": true,
+      "detalhe": "linha de R$ 1.987,65"
+    },
+    {
+      "grupo": "3. Contrato → Faturar o mês → fatura → NFS-e → boleto → baixa",
+      "etapa": "faturar o mês gera a fatura e a conta",
+      "ok": true,
+      "detalhe": "fatura MED-11 (PC_RECEBIDO) de R$ 1.987,65"
+    },
+    {
+      "grupo": "3. Contrato → Faturar o mês → fatura → NFS-e → boleto → baixa",
+      "etapa": "NFS-e sem o PlugNotas: recusa clara, sem erro 500",
+      "ok": true,
+      "detalhe": "HTTP 409: Falta corrigir alguns dados antes de emitir."
+    },
+    {
+      "grupo": "3. Contrato → Faturar o mês → fatura → NFS-e → boleto → baixa",
+      "etapa": "boleto sem banco configurado: recusa clara, sem erro 500",
+      "ok": true,
+      "detalhe": "HTTP 400: Emita ou registre a nota fiscal antes do boleto: a cobrança só libera com a nota."
+    },
+    {
+      "grupo": "3. Contrato → Faturar o mês → fatura → NFS-e → boleto → baixa",
+      "etapa": "baixa e a fatura fica paga",
+      "ok": true,
+      "detalhe": "conta RECEBIDO; fatura PAGO"
+    },
+    {
+      "grupo": "4. Conta a pagar → pagamento → extrato",
+      "etapa": "lançar a conta a pagar",
+      "ok": true,
+      "detalhe": "CP-644: R$ 321,09"
+    },
+    {
+      "grupo": "4. Conta a pagar → pagamento → extrato",
+      "etapa": "pagar",
+      "ok": true,
+      "detalhe": "PAGO_TOTAL"
+    },
+    {
+      "grupo": "4. Conta a pagar → pagamento → extrato",
+      "etapa": "o pagamento aparece no extrato com o mesmo valor",
+      "ok": true,
+      "detalhe": "linha do extrato com R$ 321,09"
+    },
+    {
+      "grupo": "5. PMOC → cronograma → OS",
+      "etapa": "criar o plano",
+      "ok": true,
+      "detalhe": "plano cmxtl95vd02vn7d1kzl464gg1"
+    },
+    {
+      "grupo": "5. PMOC → cronograma → OS",
+      "etapa": "equipamento novo no local, ligado ao plano",
+      "ok": true,
+      "detalhe": "equipamento 410y14 ligado"
+    },
+    {
+      "grupo": "5. PMOC → cronograma → OS",
+      "etapa": "item de cronograma mensal",
+      "ok": true,
+      "detalhe": "tipo Instalação"
+    },
+    {
+      "grupo": "5. PMOC → cronograma → OS",
+      "etapa": "publicar gera as OS do cronograma",
+      "ok": true,
+      "detalhe": "12 OS mensais (2026-12 a 2027-11)"
+    },
+    {
+      "grupo": "5. PMOC → cronograma → OS",
+      "etapa": "a primeira OS do plano é executada no app e o relatório nasce",
+      "ok": true,
+      "detalhe": "OS-1363 concluída; 2 relatório(s)"
+    }
+  ]
+}
