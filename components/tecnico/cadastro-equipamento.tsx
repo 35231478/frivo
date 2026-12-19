@@ -16,6 +16,8 @@ import {
   type CadastroEquipamento, type SerieNoAparelho, type TipoCadastro,
 } from "@/lib/tecnico/cadastro-equipamento";
 import { grafiaExistente } from "@/lib/texto/comparar";
+import { CampoSugestoes } from "@/components/tecnico/campo-sugestoes";
+import { ROTULO_SUGESTOES_SALA, ROTULO_SUGESTOES_SETOR, setorInicial, sugestoesSala, sugestoesSetor, usosDaTela } from "@/lib/tecnico/sugestoes-local";
 import { decidirTipo, ordenarPorUso, rotuloFonte, tipoCorrigido, type CadastroLocal, type SinaisTipo } from "@/lib/tecnico/tipo-sugestao";
 import { condensadorasParaLigar, ehUnidadeExterna, type LadoEtiqueta } from "@/lib/equipamento-externa";
 import {
@@ -247,7 +249,11 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const [serie, setSerie] = useState("");
   const [capacidade, setCapacidade] = useState("");
   const [unidadeCap, setUnidadeCap] = useState<string>(UNIDADES_CAPACIDADE[0]);
-  const [setor, setSetor] = useState("");
+  // app-07: os usos de sala e setor do local (do servidor e os cadastros desta atividade na fila): ordenam as sugestões
+  const usos = useMemo(() => usosDaTela(cadastro?.usos, r.equipamentosUnidade, x.equipamentos, cadastro), [cadastro, r.equipamentosUnidade, x.equipamentos]);
+  // app-07: o Setor já vem com o último usado nesta OS
+  const [setorAberto] = useState(() => setorInicial(usos));
+  const [setor, setSetor] = useState(setorAberto);
   const [ambiente, setAmbiente] = useState("");
   const [fotoEquip, setFotoEquip] = useState<string | null>(null);
   const [fotoEtiqueta, setFotoEtiqueta] = useState<string | null>(() => inicial?.fotoEtiqueta ?? null);
@@ -285,6 +291,9 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const marcaFoto = { osNumero: x.os.numero, endereco };
+  // app-07: a Sala só com as salas do Setor escolhido; as duas filtradas pelo que já foi digitado
+  const sugSala = useMemo(() => sugestoesSala(usos, ambiente, setor), [usos, ambiente, setor]);
+  const sugSetor = useMemo(() => sugestoesSetor(usos, setor), [usos, setor]);
   const naOs = useMemo(() => new Set(x.equipamentos.map((e) => e.equipamento.id)), [x.equipamentos]);
 
   useEffect(() => {
@@ -515,7 +524,8 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   }
 
   // g3-01: com qualquer campo ou foto preenchidos, a seta, o X e o toque fora perguntam antes (a pergunta do voltar do aparelho)
-  const rascunho = tipoManual !== null || [marca, modelo, serie, capacidade, setor, ambiente, fluido, tensao, ligadaAId].some((v) => v.trim() !== "")
+  // app-07: o Setor que já veio aberto (o último desta OS) não conta como digitado
+  const rascunho = tipoManual !== null || setor !== setorAberto || [marca, modelo, serie, capacidade, ambiente, fluido, tensao, ligadaAId].some((v) => v.trim() !== "")
     || !!fotoEquip || !!fotoEtiqueta || !!fotoExterna || (qrLido ?? "") !== (qrInicial?.trim() ?? "")
     || (Object.keys(FORM_EXTERNA_VAZIO) as (keyof FormExterna)[]).some((k) => externa[k] !== FORM_EXTERNA_VAZIO[k]);
   const { fechar, marcarToque } = useFecharComRascunho(rascunho, onFechar);
@@ -600,18 +610,13 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
-          {/* g3-23: "Sala" e "Setor", nessa ordem, como no Corrigir */}
-          <label className="block space-y-1">
-            <span className={rotulo}>Sala</span>
-            <input value={ambiente} onChange={(e) => setAmbiente(e.target.value)} maxLength={80} list="cadastro-ambientes" aria-label="Sala" data-ambiente placeholder="Ex.: Sala 201" className={campo} />
-          </label>
-          <label className="block space-y-1">
-            <span className={rotulo}>Setor</span>
-            <input value={setor} onChange={(e) => setSetor(e.target.value)} maxLength={80} list="cadastro-setores" aria-label="Setor" data-setor placeholder="Ex.: 2º andar" className={campo} />
-          </label>
-          <datalist id="cadastro-setores">{(cadastro?.setores ?? []).map((s) => <option key={s} value={s} />)}</datalist>
-          <datalist id="cadastro-ambientes">{(cadastro?.ambientes ?? []).map((s) => <option key={s} value={s} />)}</datalist>
+        {/* g3-23: "Sala" e "Setor", nessa ordem, como no Corrigir. app-07: um embaixo do outro, cada um com as
+            sugestões do local na ordem que importa (a barra do teclado do iPhone e os chips logo abaixo) */}
+        <div className="space-y-3">
+          <CampoSugestoes id={`cadastro-ambiente-${id}`} rotulo="Sala" valor={ambiente} onMudar={setAmbiente} sugestoes={sugSala}
+            rotuloChips={ROTULO_SUGESTOES_SALA} placeholder="Ex.: Sala 201" classeCampo={campo} classeRotulo={rotulo} dados="ambiente" />
+          <CampoSugestoes id={`cadastro-setor-${id}`} rotulo="Setor" valor={setor} onMudar={setSetor} sugestoes={sugSetor}
+            rotuloChips={ROTULO_SUGESTOES_SETOR} placeholder="Ex.: 2º andar" classeCampo={campo} classeRotulo={rotulo} dados="setor" />
         </div>
 
         <div className="space-y-2">

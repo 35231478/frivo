@@ -57,6 +57,9 @@ export const cadastroEquipamentoSchema = z.object({
 export type CadastroEquipamento = z.infer<typeof cadastroEquipamentoSchema>;
 
 /** Um tipo de equipamento que o técnico pode escolher (só os que já existem e estão ativos) */
+/** app-07: um equipamento do local, só o que as sugestões de Sala e Setor precisam */
+export interface UsoNoLocal { id: string; setor: string | null; ambiente: string | null; em: string; nestaOs?: boolean }
+
 export interface TipoCadastro {
   /** Valor do seletor: chave do tipo padrão ou "custom:<id>" */
   valor: string;
@@ -73,6 +76,12 @@ export interface CadastroCampo {
   /** Sugestões de setor e de ambiente: os que já existem nos equipamentos da unidade */
   setores: string[];
   ambientes: string[];
+  /**
+   * app-07 (19/12): a sala e o setor de cada equipamento do local, com quando foi cadastrado e se foi cadastrado nesta
+   * OS (o mais recente primeiro): o app ordena as sugestões (lib/tecnico/sugestoes-local). Ausente = retrato antigo
+   * (as sugestões ficam na ordem de setores/ambientes)
+   */
+  usos?: UsoNoLocal[];
   /**
    * A16: o que a empresa sabe dos tipos (regras, uso de cada tipo, modelos conhecidos e correções) para o app só
    * perguntar na dúvida, também sem sinal. null = desligado na empresa; ausente = retrato antigo. Nos dois, o tipo é
