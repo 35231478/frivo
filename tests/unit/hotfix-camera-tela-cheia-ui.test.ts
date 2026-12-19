@@ -157,7 +157,7 @@ describe("câmera em tela cheia, fora do rodapé com desfoque", () => {
     // A18: o número dos itens não aparece ao lado da barra (fica na dica e para o leitor de tela), então não quebra
     expect(tela).toMatch(/<span className="sr-only" data-progresso>/);
     // …e o "N de M" do botão Próximo é o do ConteudoProximo (o mesmo da OS), numa linha
-    expect(tela).toContain('<ConteudoProximo rotulo="Próximo" destino={destino} />');
+    expect(tela).toContain("<ConteudoProximo rotulo={ROTULO_PROXIMO_EQUIPAMENTO} destino={destino} />"); // app de campo, item 1: "Próximo equipamento"
     const moldura = fs.readFileSync(path.join(RAIZ, "components/tecnico/os-moldura.tsx"), "utf8");
     expect(moldura).toMatch(/className="shrink-0 whitespace-nowrap tabular-nums" data-contador-proximo>\{textoPosicao\(destino\.posicao, destino\.total\)\}/);
   });
