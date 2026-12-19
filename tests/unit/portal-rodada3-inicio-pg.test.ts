@@ -52,6 +52,8 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
   let prisma: any;
 
   beforeAll(async () => {
+    // as visitas do teste têm data fixa (20/12 e 22/12/2026): o "hoje" fica antes delas, senão viram "amanhã" e passado
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-10T15:00:00Z"), shouldAdvanceTime: true });
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
@@ -124,6 +126,7 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
   afterAll(async () => {
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await prisma?.$disconnect();
+    vi.useRealTimers();
   });
 
   it("Início (direção A, #607): chamados e visitas dos próximos 7 dias numa lista só, na ordem de quando o técnico vem", async () => {

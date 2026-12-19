@@ -19,7 +19,7 @@ O que conta como ponta solta:
   a produção.
 - **Usuário de outra empresa:** cada tela foi aberta pelo administrador da Gelo Sul (empresa sem dados de partida, que lança os
   próprios registros) e pelo administrador da Polar (empresa com um mês de operação). A Gelo Sul nunca deve ver nada da Polar.
-- **Portal:** dois acessos na Polar, no mesmo cliente: Administrador e Usuário de local.
+- **Portal:** dois acessos na Polar, no mesmo cliente: Administrador e Usuário de local (detalhes na seção do portal).
 - **Build de produção** (`next build` + `next start`), telas em 1440x900 e 390x844 (Chromium com emulação de celular).
 - **Robô** (script fora do repositório): carrega cada rota nas duas larguras, registra erro de página, console, HTTP ≥ 400,
   rolagem horizontal, emoji e frases de IA, tira o print e clica em até 30 controles por tela no desktop. Toda gravação
@@ -48,10 +48,10 @@ PDF · "..." (menu da linha) · Permissão · 1440 · 390.
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Contas a receber | ok | ok | ok | ok | ok | ok (15 de 15), VF-01 | ok (7 colunas) | ok (10 ações) | ok (CSV) | ok | ok (10 itens) | ok (sem Contas a receber: bloqueia) | VF-03 | ok |
+| Contas a receber | ok, VF-22 | ok | ok | ok | ok | ok (15 de 15), VF-01 | ok (7 colunas) | ok (10 ações) | ok (CSV) | ok | ok (10 itens) | ok (sem Contas a receber: bloqueia) | ok, VF-03 | ok |
 | Informar recebimento | ok (total e parcial com juros) | — | — | — | — | — | — | ok | — | ok (recibo) | — | ok | ok | ok |
 | Cards do receber | — | VF-02 | — | — | — | ok (5 cards) | — | — | — | — | — | — | ok | ok |
-| Contas a pagar | ok | ok | ok | ok (Cancelar; o Excluir do CA é o Cancelar) | ok | ok (15 de 15), VF-01 | ok (6 colunas) | ok (9 ações) | ok (CSV) | ok | ok (7 itens) | ok (sem Fluxo de caixa: só ver), D-08 | ok | ok |
+| Contas a pagar | ok, VF-22 | ok | ok | ok (Cancelar; o Excluir do CA é o Cancelar) | ok | ok (15 de 15), VF-01 | ok (6 colunas) | ok (9 ações) | ok (CSV) | ok | ok (7 itens) | ok (sem Fluxo de caixa: só ver), D-08 | ok | ok |
 | Informar pagamento | ok (total e parcial) | — | — | — | — | — | — | ok | — | — | — | ok (some do menu sem Fluxo de caixa) | ok | ok |
 | Encargos no pagamento parcial | — | — | VF-05 | — | — | — | — | — | — | — | — | — | — | — |
 | Ações em lote, receber | — | — | ok | ok | — | — | — | ok (Recebido, Em aberto, Vencimento, Valor, Conta, Cancelar, Renegociar), VF-06 | — | — | — | ok (API pede Contas a receber) | ok | ok |
@@ -65,7 +65,7 @@ PDF · "..." (menu da linha) · Permissão · 1440 · 390.
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Contas financeiras | ok (caixinha com saldo inicial) | ok | ok | ok (com movimento: barrado, com "Inativar"), VF-07 | ok | ok (Ativas, Inativas) | ok (Banco, Nome) | — | — | — | ok (Ver extrato, Importar, Padrão, Inativar) | D-08 (saldo sem Fluxo de caixa) | ok | ok |
+| Contas financeiras | ok (caixinha com saldo inicial) | ok | ok | ok (com movimento: barrado, com "Inativar"), VF-07 | ok | ok (Ativas, Inativas) | ok (Banco, Nome), VF-21 | — | — | — | ok (Ver extrato, Importar, Padrão, Inativar) | D-08 (saldo sem Fluxo de caixa) | ok | ok |
 
 ### Faturar o mês e faturas (Polar)
 
@@ -118,7 +118,7 @@ uma a pagar (330, em aberto):
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Fornecedores | ok | ok (a linha abre a leitura) | ok, VF-14 | ok (Inativar, com o aviso de uso), VF-10, D-09 | ok | ok (Ativos, Inativos, Todos) | ok (3 colunas) | ok (Exportar, Inativar, Reativar) | ok (pela seleção) | — | ok (ícones na linha) | ok (sem Fluxo de caixa: só ver) | VF-14 | ok |
-| Despesas de campo | ok (o app do técnico; no escritório, Adicionar despesa na OS) | ok (Polar: cards 127,40 = 42 + 85,40) | — (o colaborador corrige pelo app; o escritório aprova, recusa e desaprova) | ok (Recusar com motivo, Desaprovar) | VF-19 | ok | — (a mais nova primeiro) | ok (Marcar as sem alerta) | VF-20 | — | ok (Detalhes, Cupom, Antecipar, Desaprovar) | ok | ok | ok |
+| Despesas de campo | ok (o app do técnico; no escritório, Adicionar despesa na OS) | ok (Polar: cards 127,40 = 42 + 85,40) | — (o colaborador corrige pelo app; o escritório aprova, recusa e desaprova) | ok (Recusar com motivo, Desaprovar) | ok, VF-19 | ok | — (a mais nova primeiro) | ok (Marcar as sem alerta) | ok (CSV), VF-20 | — | ok (Detalhes, Cupom, Antecipar, Desaprovar) | ok | ok | ok |
 | Custo de pessoal | — (vem dos colaboradores) | ok (vazio sem colaborador) | — | — | — | ok (mês) | — | — | — (não tem; a folha sai pelo Fechar mês) | — | — | ok (pede Custo de pessoal) | ok | ok |
 | Modelos de encargos | ok | ok (4 modelos) | ok | D-09 (só Inativar) | ok | ok (Ativos, Inativos, Todos) | ok (3 colunas) | ok (Exportar, Inativar, Reativar) | ok (pela seleção) | — | ok (Editar, Inativar) | ok (pede Custo de pessoal) | ok | ok |
 
@@ -186,6 +186,80 @@ Todos conferem.
 
 Exceção: VF-09.
 
+### Relatório do robô de varredura (18/12), financeiro e portal
+
+O relatório do robô (`docs/varredura/robo/relatorio.md`, PR #1055) foi o ponto de partida. Cada achado do financeiro e do
+portal foi conferido à mão na base de QA:
+
+| Achado do robô | Tela | Conferido à mão | Situação |
+|---|---|---|---|
+| Botão "Banco" e "Nome da conta" sem efeito | Contas financeiras e contas bancárias | ordena, mas só no título | VF-21, corrigido (#1104) |
+| `POST /api/contas-pagar` aceita 29/02/2027 (ROBO-04) | API do pagar | grava 01/03/2027 | VF-22, corrigido (#1104) |
+| "Mais filtros › Baixa" sem efeito | Detalhe da conta financeira | a caixa "Baixa" abre com as duas datas | ok (falso positivo) |
+| Detalhe dos valores, Observações, Anexos, Categoria e centro de custo, Histórico sem efeito | Detalhe da despesa | os 6 abrem e fecham (`aria-expanded` muda) | ok (falso positivo) |
+| `GET /api/contas-pagar/[id]/editar` responde 409 | Competência, "Editar lançamento" de despesa paga | o painel mostra "Conta já paga não muda: lance um estorno ou um ajuste." | ok (regra da conta paga) |
+| `GET /api/fiscal/municipio` responde 404 | Notas fiscais e Dados fiscais | a busca do código IBGE usa ViaCEP e BrasilAPI, que o robô bloqueia; a tela mostra o aviso e deixa digitar o código | ok (sem rede de fora) |
+| Hidratação do React (#418) | 13 telas do financeiro e 2 do portal | não reproduziu | VF-09, observação |
+| Fluxo contrato, Faturar o mês, fatura, NFS-e, boleto e baixa | ponta a ponta | ok no robô | ok |
+| Fluxo conta a pagar, pagamento e extrato | ponta a ponta | ok no robô | ok |
+| Portal: local e administrador não veem outro local nem outro cliente | 14 GET e 6 telas | ok no robô e na minha varredura | ok |
+| Portal no Safari (WebKit, 390, toque), relatório do #1108 | 15 telas por perfil, administrador e local | nenhum achado; só no Safari, nada | ok |
+| Rotas que o robô não abriu: editar a conta financeira, editar a despesa, recibo e editar a fatura | abertas direto, em 390 | abrem, sem rolagem lateral; a fatura já recebida volta ao detalhe, porque não se edita | ok |
+| `GET /api/categorias-financeiras` só pede login | API | só os nomes do plano de contas; o seletor de categoria também aparece em contratos, compras e documentos do colaborador | ok (fica como está) |
+
+### NFS-e, dados fiscais e configurações do financeiro (Polar)
+
+Área da Reforma Tributária: foi só testada, sem correção. Revista de novo depois que o #1057 entrou; o #1109 (grupo
+IBS/CBS na emissão) segue aberto em outra sessão. A emissão de NFS-e não foi feita, porque o emitente da base de QA não
+tem certificado.
+
+| Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Notas fiscais de serviço (central) | — (a nota sai da fatura) | ok ("Em aberto" 15.330,00 = as 4 faturas sem nota: 980 + 2.100 + 2.450 + 9.800) | — | — | ok | ok (mês, 5 cards) | — | — | — | — | — | ok | ok | ok |
+| Dados fiscais (NFS-e) | — | ok (lista o que falta para o emissor) | ok (Salvar: 200) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Classificação do IBS/CBS (padrão da empresa) | — | ok (13 CSTs; o resumo conta os serviços com classificação própria) | ok (sem cClassTrib pede a classificação; CST, cClassTrib e cIndOp voltam depois de recarregar; outra empresa segue vazia) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Serviço › classificação do IBS/CBS | — | ok (mostra o padrão que vai na nota) | ok | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Faturar o mês (configuração) | — | ok | ok (dia de corte grava e volta depois de recarregar) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Despesas de campo e reembolso | — | ok | ok (Salvar: 200) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Portal do cliente (configuração) | ok (Novo tipo de problema: 201) | ok | ok (Salvar: 200; Editar o tipo) | D-09 (tipo de problema só Inativar) | — | ok (Ativos, Inativos, Todos) | — | — | — | — | ok (Editar, Inativar) | ok | ok | ok |
+| Integrações bancárias | — | ok | — (boleto: só registrado) | — | — | — | — | — | — | — | — | ok | ok | ok |
+
+### Portal do cliente (Polar, cliente Colégio Novo Horizonte)
+
+Dois acessos no mesmo cliente:
+- **Administrador:** todos os locais, com o financeiro.
+- **Usuário de local:** só a Matriz.
+
+Para testar o recorte por local, a base de QA ganhou o local "Anexo QA", com 3 equipamentos e 4 OS. Assim, a Matriz ficou com
+10 equipamentos e 13 OS. Cada célula vale para os dois perfis, salvo quando a célula diz outra coisa. O portal não tem
+equivalente no CA, então a referência é o próprio sistema.
+
+| Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Início | — | ok (administrador: "2 faturas em aberto", 750,50 = 300 + 450,50; local: sem o card de faturas) | — | — | — | ok (local) | — | — | — | — | — | ok | VP-02 | ok |
+| Chamados | ok (Abrir chamado, nos dois perfis) | ok (detalhe e linha do tempo) | ok (Enviar resposta aparece na linha do tempo; Adicionar anexo) | D-10 | ok ("1263" acha 1) | ok (abas 2, 3, 12 e 17 no administrador, que somam 17; 2, 3, 8 e 13 no local; local "Anexo QA": 4) | — (o mais novo primeiro) | — | — | — | — | ok (o local vê só a Matriz) | ok | ok |
+| Registrar reclamação | ok | — | — | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Equipamentos | — (cadastro da empresa) | ok (detalhe com histórico; o local vê só as OS do seu local) | — | — | ok ("auditório" 2, "AeroClima" 2, "PAT-146" 1, iguais ao banco) | ok (local "Anexo QA": 3; tipo "Piso-Teto": 2; agrupar por local) | — | — | — | — | — | ok (administrador 13, local 10) | ok | ok |
+| Agenda | — | ok (4 próximas visitas) | — | — | — | ok (local) | — | — | — | — | — | ok | ok | ok |
+| Documentos | — | ok | — | — | — | ok (mês do relatório) | — | — | — | ok (PDF do relatório mensal baixa) | — | ok | ok | ok |
+| Faturas | — | ok (10 pagamentos = os 10 recebidos do banco, 21.500,00; "Em aberto" 750,50 = 300 + 450,50; "1 vencido") | — | — | — | — | — | — | — | — (boleto: só registrado) | — | ok (o local vê "Sem permissão") | VP-01 | ok |
+| Orçamentos | — | ok (abre a proposta com Imprimir / PDF) | — | — | — | ok (local) | — | — | — | ok | — | ok (o local vê "Sem permissão") | ok | ok |
+| Obras, Pedido de compra | — | ok (vazios, com a frase do que aparece ali) | — | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Pessoas | ok (Convidar; sem e-mail configurado, oferece o link pelo WhatsApp; o contador vai a 3 de 3) | ok | ok (Trocar locais) | ok (Inativar com confirmação na linha; a vaga volta: 2 de 3) | — | — | — | — | — | — | — | ok (só o administrador, com a autogestão ligada na ficha do cliente) | ok | ok |
+| Minha conta | — | ok | ok (Cargo grava e volta depois de recarregar) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Trocar a senha | — | — | ok (senha atual errada: "Senha atual incorreta.") | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Entrar, Esqueci a senha, Sair | — | ok | — | — | — | — | — | — | — | — | — | ok (depois de Sair, o painel volta para a entrada) | ok | ok |
+
+Conta à mão no financeiro do portal: o Colégio tem 12 contas a receber.
+- **10 recebidas:** 6 de 2.100 + 950 + 4.250 + 1.050 + 2.650 = 21.500. A lista "Pagamentos" mostra as mesmas 10.
+- **2 previstas:** 2.100 do contrato, para janeiro, e 6.548,80 do orçamento aprovado. Não aparecem no portal, porque
+  previsão não é cobrança. Está certo.
+- **2 contas de QA em aberto,** uma vencida (300) e uma a vencer (450,50). Aparecem com "Em aberto: R$ 750,50 · 1 vencido",
+  e o painel mostra o mesmo valor.
+
+Robô do portal: 16 rotas, nos dois perfis, em 1440 e 390. Nenhum erro de página, nenhum HTTP ≥ 500 e nenhuma rolagem
+horizontal. O endereço inexistente mostra "Página não encontrada".
+
 ## Achados
 
 ### VF-01: cards e "Totais do período" ignoram os filtros no receber e no pagar
@@ -206,10 +280,12 @@ Exceção: VF-09.
   3. O Total do período mostra 5.700,50. Os 1.000 recebidos na parcial ficam de fora dos cards.
 
 ### VF-03: selo "Parcial" invade a coluna Forma de recebimento
-- **Gravidade:** Baixa. **Situação:** correção pronta, entra depois do PR #1051 (número da parcela), que mexe no mesmo arquivo.
+- **Gravidade:** Baixa. **Situação:** corrigido no PR #1091, aberto depois que o #1051 (número da parcela) entrou.
 - **Problema:** em 1440, na conta com recebimento parcial e vencida, os selos "Vencido 3 dias" e "Parcial" não cabem nos 136 px
   da coluna e o "Parcial" fica por cima do "PIX".
 - **Correção:** o selo desce de linha.
+- **Conferido:** a borda direita do selo passou de 1224 px (a célula acaba em 1191) para 1108 px.
+- **Print:** `prints/cobertura/receber-parcial-antes-1440.png` e `...-depois-1440.png`.
 
 ### VF-04: juros, multa e desconto da baixa ficam fora da DRE e da competência
 - **Gravidade:** Média. **Situação:** Decisão D-03.
@@ -244,24 +320,40 @@ Exceção: VF-09.
 - **Correção:** o título passa a ser "Excluir transferência?", como o Excluir das outras telas.
 
 ### VF-09: erro de hidratação do React (#418) intermitente
-- **Gravidade:** Baixa. **Situação:** observação.
-- **Problema:** o robô viu o erro duas vezes:
-  - em `/financeiro/medicoes`, que redireciona para as faturas, logo depois de "Ver todo o período";
-  - ao carregar `/financeiro/custo-pessoal/colaborador`, que redireciona para Custo de pessoal.
-- **Como reproduzir:** repetido de propósito, os dois caminhos não voltaram a dar erro. A tela não quebra, o React refaz a página no navegador. Os
-  dois casos passam por um redirecionamento.
+- **Gravidade:** Baixa. **Situação:** observação, sem correção.
+- **Problema:** o React avisa que o HTML do servidor não bateu com o do navegador e refaz a tela no navegador. A tela não
+  quebra.
+  - Na minha varredura, o erro apareceu duas vezes: em `/financeiro/medicoes` (redireciona para as faturas) e em
+    `/financeiro/custo-pessoal/colaborador` (redireciona para Custo de pessoal).
+  - No relatório do robô (18/12), apareceu em 35 telas. No financeiro: receber, pagar, nova receita, nova despesa, detalhe
+    da despesa, extrato, competência, categorias, centros de custo, fornecedores, despesas de campo, faturamento de
+    contratos e detalhe da conta financeira. No portal: Documentos (perfil local, 1440) e Financeiro (perfil local, 390).
+- **Como reproduzir:** não reproduziu aqui, nas mesmas condições do robô:
+  - servidor em UTC e navegador em Brasília, inclusive depois da meia-noite em UTC, com as datas diferentes;
+  - as telas abertas direto;
+  - a sequência do robô, que clica em cada botão, aperta Esc e reabre a rota.
+- **Recomendação:** o robô guardar a mensagem completa do React (rodando em modo de desenvolvimento numa das telas). A
+  mensagem diz qual elemento diferiu, e aí a correção fica pontual.
 
 ### VF-10: centro de custo sem Excluir, e o aviso de uso só conta o pagar
-- **Gravidade:** Média. **Situação:** correção pronta para depois dos PRs #1054 e #1057, que mexem no mesmo arquivo
-  (`lib/cadastros/registro.ts`).
-- **Problema:** a linha do centro de custo só tem Editar e Inativar. Um centro criado por engano não sai da lista. No CA,
-  o centro sem uso se exclui. O aviso antes de inativar conta só as contas a pagar, mesmo com o centro usado em contas a
-  receber, contratos e rateios.
-- **Reproduzir:** Financeiro › Centros de custo › Novo centro de custo › salvar. A linha não tem lixeira. Ligue o centro a
-  uma conta a receber e clique em Inativar: o aviso diz "Não está em uso".
-- **Correção:** ligar o Excluir que os marcadores da OS já usam (só sem uso; em uso, a recusa diz onde) e contar todos os
-  usos: contas a receber e a pagar (com rateio), contratos, recorrências, notas de compra, fornecedores e automações da
-  conciliação.
+- **Gravidade:** Média. **Situação:** o aviso foi corrigido (#1110); o Excluir é a decisão D-09.
+- **Problema:**
+  - A linha do centro de custo só tem Editar e Inativar, e um centro criado por engano não sai da lista. No CA, o centro
+    sem uso se exclui.
+  - O aviso antes de inativar contava só as contas a pagar, mesmo com o centro usado em contas a receber, contratos e
+    rateios.
+- **Como reproduzir:** Financeiro › Centros de custo, num centro ligado só a uma conta a receber, clique em Inativar. O aviso
+  diz "Não está em uso em nenhum registro".
+- **Correção (#1110):** o aviso conta todos os usos:
+  - contas a pagar e a receber, incluindo as linhas de rateio, com quantas estão em aberto;
+  - contratos ativos;
+  - repetições;
+  - regras da conciliação;
+  - fornecedores que têm o centro como padrão;
+  - notas não lançadas.
+- **Conferido:** na base de QA, o centro "Eventos QA", que está na CR-1, passou de "Não está em uso" para "Usado em 1 conta a
+  receber".
+- **Prints:** `prints/cobertura/centro-uso-antes-1440.png` e `...-depois-1440.png`.
 
 ### VF-11: cada relatório exporta num formato
 - **Gravidade:** Baixa. **Situação:** Decisão D-05.
@@ -310,13 +402,15 @@ Exceção: VF-09.
 - **Reproduzir:** Financeiro › Faturas › clicar em "Cliente".
 
 ### VF-14: fornecedor com CNPJ cortado e telefone sem máscara
-- **Gravidade:** Baixa. **Situação:** a lista corrigida neste PR; a máscara do formulário entra com o VF-10.
+- **Gravidade:** Baixa. **Situação:** corrigido; a lista no #1067 e o formulário no #1110.
 - **Problema:** em 1440 a coluna CNPJ / CPF cortava o número ("11.222.333/000…") e o telefone saía só com os números
   ("62988887777"). No formulário de edição, CNPJ e telefone também aparecem sem máscara.
 - **Reproduzir:** Financeiro › Fornecedores › Novo fornecedor com CNPJ e telefone › ver a lista.
 - **Correção (lista):** a coluna do CNPJ tem 168 px, e o telefone com DDD sai como "(62) 98888-7777". O 0800 e o +55
   ficam como foram digitados.
 - **Prints:** `prints/cobertura/fornecedores-antes-1440.png` e `fornecedores-depois-1440.png` (390 também).
+- **Correção (formulário, #1110):** o CNPJ/CPF e o telefone gravados aparecem com a máscara. Prints:
+  `prints/cobertura/fornecedor-form-antes-1440.png` e `...-depois-1440.png`.
 
 ### VF-15: conciliação mostra "— · Banco do Brasil" na despesa sem fornecedor
 - **Gravidade:** Baixa. **Situação:** corrigido neste PR.
@@ -392,8 +486,51 @@ Exceção: VF-09.
 - **Print:** `prints/cobertura/despesas-campo-busca-depois.png`.
 
 ### VF-20: despesas de campo sem exportar
-- **Gravidade:** Baixa. **Situação:** a corrigir (tela).
+- **Gravidade:** Baixa. **Situação:** corrigido.
 - **Problema:** a lista não tem Exportar. As outras listas do financeiro exportam.
+- **Correção:**
+  - o "..." do topo ganha "Exportar planilha", também para quem só vê o financeiro (antes o menu nem aparecia);
+  - o arquivo leva o recorte da tela inteiro (situação, colaborador, busca, período, categoria, alerta), sem paginar;
+  - a lista e o arquivo leem os filtros pela mesma função.
+- **Conferido:** Polar, "Todas": o CSV traz as 2 linhas da tela, 42,00 + 85,40 = 127,40, o mesmo do card.
+- **Print:** `prints/cobertura/despesas-campo-exportar-antes-1440.png` e `...-depois-1440.png`.
+
+### VF-21: clicar no meio do cabeçalho não ordena
+- **Gravidade:** Baixa. **Situação:** corrigido. **Origem:** robô.
+- **Problema:** nas listas que ordenam pelo cabeçalho, só o título e a seta ordenavam. Em Contas financeiras, o título
+  "Banco" ocupava 55 px de uma célula de 190 px. O clique no resto da célula não fazia nada. O robô achou isso em Contas
+  financeiras, Contas bancárias, Estoque e PMOC.
+- **Correção:** o botão de ordenar ocupa a célula inteira (o componente das tabelas e o cabeçalho das listas antigas).
+  Nada muda na aparência.
+- **Conferido:** em Contas financeiras, o botão passou a ocupar 174 de 190 px. Um clique a 3/4 da célula ordena:
+  `aria-sort` vai para "ascending".
+- **PR:** #1104 (sem print: a aparência não muda).
+
+### VF-22: vencimento que não existe vira o dia seguinte
+- **Gravidade:** Média. **Situação:** corrigido. **Origem:** robô (ROBO-04).
+- **Problema:** a API aceitava a data e gravava outro dia, sem avisar.
+  - O robô mandou `POST /api/contas-pagar` com vencimento 2027-02-29.
+  - A conta foi gravada com vencimento 01/03/2027.
+  - A tela usa o seletor de data e não deixa digitar o dia; o furo é de quem chama a API (importação, integração).
+- **Como reproduzir:** na base de QA, a CP-6 foi gravada com vencimento 01/03/2027.
+- **Correção:** a conta a pagar e a receber, ao criar e ao editar, recusam com "Data de vencimento inválida" (ou "Data de
+  competência inválida"). O dia 29/02/2028, de ano bissexto, continua valendo. Datas fora do formato AAAA-MM-DD seguem como
+  antes.
+- **Conferido:** 2027-02-29 responde 400 com a mensagem no campo; 2028-02-29 responde 201 e grava 29/02/2028.
+- **PR:** #1104.
+
+### VP-01: "Boletos em aberto" lista conta sem boleto
+- **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
+- **Problema:** em Faturas, a seção se chama "Boletos em aberto", mas lista toda conta em aberto. A conta sem boleto aparece
+  com "Boleto indisponível · fale com a empresa". No Início, o mesmo grupo se chama "faturas em aberto".
+- **Recomendação:** chamar a seção de "Em aberto" quando a mexida na área de boleto for liberada.
+
+### VP-02: "Vencimento" ao lado de "1 vencida" parece a data de todas
+- **Gravidade:** Baixa. **Situação:** corrigido.
+- **Problema:** no Início do administrador, o card "2 faturas em aberto" mostrava "1 vencida" e "Vencimento 05/01/2027". A
+  vencida era de 10/12; 05/01 é a próxima.
+- **Correção:** com mais de uma fatura, o texto passa a ser "Próximo vencimento". Com uma só, continua "Vencimento".
+- **PR:** #1088. **Print:** `prints/cobertura/portal-inicio-vencimento-antes-1440.png` e `...-depois-1440.png`.
 
 ### D-07: ordenar pelo nome que aparece na lista (VF-16)
 - **Hoje:** as listas ordenam o cliente pela razão social e mostram o nome fantasia.
@@ -428,9 +565,16 @@ Exceção: VF-09.
 ### D-09: excluir cadastro sem uso (VF-10)
 - **Hoje:** fornecedores, centros de custo e modelos de encargos só têm Inativar, mesmo sem nenhum uso. Só dois
   cadastros do sistema excluem.
-- **Recomendação:** como no CA, Excluir quando não há uso (a mesma contagem do aviso de Inativar) e Inativar quando há.
-  - Mexe em `lib/cadastros/registro.ts`, que os PRs #1054 e #1057 também alteram.
-  - Entra junto com o VF-10, depois que esses dois PRs entrarem.
+- **Recomendação:** como no CA, Excluir quando não há uso e Inativar quando há. A contagem de uso é a mesma do aviso de
+  Inativar, que o #1110 deixou completa para o centro de custo.
+- **Bloqueio:** o #1057 já entrou, então `lib/cadastros/registro.ts` está livre. Falta só a decisão.
+
+### D-10: o cliente cancelar o chamado que abriu (portal)
+- **Hoje:** o chamado aberto pelo portal só pode ser cancelado pela empresa. O cliente que abriu por engano escreve
+  na linha do tempo.
+- **Recomendação:** "Cancelar chamado" no detalhe enquanto o chamado não tem visita agendada, com o motivo indo para a
+  linha do tempo. Depois de agendado, só pela empresa.
+  - Muda o fluxo de atendimento (quem pode encerrar), por isso fica para decidir.
 
 ## Fora desta frente
 
