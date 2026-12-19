@@ -115,8 +115,9 @@ export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: 
 
 /**
  * SEG-16 (varredura de segurança 18/12): a política de conteúdo (CSP) dos scripts, estilos, imagens e conexões.
- * Por enquanto vai em Content-Security-Policy-Report-Only: o navegador NÃO bloqueia nada, só avisa em
- * /api/csp-relatorio o que teria bloqueado. Depois de uma semana sem aviso inesperado, outro PR passa a valer.
+ * Passo 1 (PR 1): foi em Content-Security-Policy-Report-Only, só avisando. Passo 2 (este): VALE — vai no
+ * Content-Security-Policy, junto com o frame-ancestors, e o navegador bloqueia o que estiver fora da lista. O
+ * report-uri continua: o que for bloqueado chega em /api/csp-relatorio (uma linha no log, sem token).
  *
  * O que vem de fora e precisa estar aqui:
  * - mapa: o CSS e os ícones do Leaflet (unpkg.com), os quadros do OpenStreetMap e a busca de endereço (nominatim);
@@ -153,10 +154,8 @@ export function cabecalhosDeSeguranca(env: Record<string, string | undefined>): 
   return [
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "X-Frame-Options", value: "SAMEORIGIN" },
-    // Esta CSP já vale (bloqueia): só diz quem pode pôr o sistema dentro de um iframe
-    { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
-    // SEG-16: a CSP completa, por enquanto só avisando (ver politicaDeConteudo)
-    { key: "Content-Security-Policy-Report-Only", value: politicaDeConteudo(env) },
+    // SEG-16 (passo 2): a CSP completa VALE (ver politicaDeConteudo), com o frame-ancestors que já valia antes
+    { key: "Content-Security-Policy", value: `frame-ancestors 'self'; ${politicaDeConteudo(env)}` },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     // SEG-16: HTTPS obrigatório por um ano, também nos subdomínios (antes só o que a Vercel põe no domínio dela)
     { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
