@@ -87,6 +87,7 @@ import {
 } from "@/lib/tecnico/fotos-minimas";
 import { TITULO_ANTES_DE_CONCLUIR, TITULO_FALTA_PARA_CONCLUIR, opsMarcarNaoAtendidos, pedeFolhaAntes, pendentesAoConcluir, travaAntes, type AntesDeConcluir } from "@/lib/tecnico/faltam-ao-concluir";
 import { FolhaAntesDeConcluir } from "@/components/tecnico/faltam-ao-concluir";
+import { TEXTO_SEGUNDA_CONFIRMACAO, TITULO_SEGUNDA_CONFIRMACAO, motivoSegundaConfirmacao, registradosNaVisita, textoRegistrados } from "@/lib/tecnico/conferir-conclusao";
 
 /** g2-26: o extra avaliado pelo escritório, só leitura */
 export const MSG_ADICIONAL_AVALIADO = "Avaliado pelo escritório. Só leitura.";
@@ -570,6 +571,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       )}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
         obra={r.cartao.obra ?? null} modulos={r.modulos}
+        // Item 4 (Reabrir OS): o previsto da OS, os textos e os equipamentos da unidade (a segunda confirmação)
+        conferencia={{ previsto: r.cartao.equipamentosPrevistos ?? null, textos: [r.cartao.descricao, r.cartao.orientacao, r.cartao.titulo], naUnidade: r.equipamentosUnidade?.length || null }}
         // A17: o passo Materiais — a lista do previsto vira o lançamento de material de sempre (um por produto e
         // equipamento; baixa no servidor conforme a empresa) ou "Não usei material", pela fila
         materialPadrao={r.materialPadrao} registrar={registrar} qrDe={qrDe}
@@ -965,7 +968,7 @@ export const textoHorariosConclusao = (h: { inicio: string | null; termino: stri
 /** g2-40: o título da trava do Concluir (antes, "Ainda não dá para concluir:" em vermelho); P-07: na folha "Antes de concluir" */
 export { TITULO_FALTA_PARA_CONCLUIR };
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe, conferencia }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
@@ -980,6 +983,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   materialPadrao?: MaterialPadraoRetrato | null; registrar?: (ops: NovaOperacao[]) => Promise<void>;
   /** Item 17: o QR de cada equipamento (o aparelho tem o da unidade), o mesmo cartão da lista da OS */
   qrDe?: (id: string) => string | null;
+  /**
+   * Item 4 (Reabrir OS, 19/12; lib/tecnico/conferir-conclusao): o previsto da OS, os textos dela e da visita e os
+   * equipamentos da unidade. Com eles, o Concluir mostra quantos foram registrados e, abaixo do que a OS pede, pede a
+   * segunda confirmação. Ausente = só a contagem
+   */
+  conferencia?: { previsto: number | null; textos: (string | null | undefined)[]; naUnidade: number | null };
 }) {
   // O resumo AUTOMÁTICO: o resumo do relatório da atividade (a mesma montagem, lib/relatorio-os/resumo-equipamentos)
   // escrito em linhas por bloco e sala, montado no aparelho com o que está gravado nele (sem sinal também). Acompanha o que muda na OS (ex.: "Lançar material") ENQUANTO o técnico não mexe;
@@ -1070,6 +1079,10 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
     corpo.current?.querySelector("[data-passo-materiais]")?.scrollIntoView?.({ block: "start" });
     setIrMateriais(false);
   }, [irMateriais, naFolha]);
+  // Item 4 (Reabrir OS): quantos foram registrados e, abaixo do que a OS pede, a segunda confirmação
+  const registrados = registradosNaVisita(x.equipamentos);
+  const menosQuePedido = motivoSegundaConfirmacao({ registrados, previsto: conferencia?.previsto, textos: conferencia?.textos, naUnidade: conferencia?.naUnidade });
+  const [confirmandoMenos, setConfirmandoMenos] = useState(false);
   const irAoEquipamento = (id: string, nasFotos?: boolean) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: true }) }); };
   return (
     <Modal aberto titulo={naFolha ? TITULO_ANTES_DE_CONCLUIR : "Concluir atividade"} onFechar={onFechar} folha>
@@ -1188,7 +1201,20 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           <AcompanhanteNaConclusao a={x.acompanhante} valor={acompanhante} onChange={setAcompanhante} />
           <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
           {pedeRecado && <CampoRecado valor={recado} onChange={setRecado} />}
+          {/* Item 4 (Reabrir OS): quantos equipamentos foram registrados nesta visita, colado ao botão */}
+          <p className="text-sm font-semibold text-ink tabular-nums" data-registrados-conclusao={registrados}>{textoRegistrados(registrados, conferencia?.previsto)}</p>
+          {confirmandoMenos && menosQuePedido && (
+            <div role="alertdialog" aria-labelledby="titulo-menos-equip" className="rounded-card border border-atencao bg-atencao-claro px-4 py-3 space-y-3" data-segunda-confirmacao>
+              <p id="titulo-menos-equip" className="text-base font-bold text-ink">{TITULO_SEGUNDA_CONFIRMACAO}</p>
+              <p className="text-sm text-ink" data-motivo-segunda-confirmacao>{menosQuePedido}</p>
+              <p className="text-sm text-ink-muted">{TEXTO_SEGUNDA_CONFIRMACAO}</p>
+              <button type="button" onClick={() => { setConfirmandoMenos(false); onFechar(); }} data-voltar-registrar
+                className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">Voltar e registrar</button>
+            </div>
+          )}
           <button type="button" disabled={trava || faltaResumo || faltaRevisao || faltaTermino || quantidadeInvalida || !!travaMat || matPendente.invalida} onClick={async () => {
+            // Item 4 (Reabrir OS): abaixo do que a OS pede, o primeiro toque só pergunta; o segundo conclui
+            if (menosQuePedido && !confirmandoMenos) { setConfirmandoMenos(true); return; }
             // QA-64: o material da lista ainda não lançado entra na fila antes da conclusão, como o "Lançar material"
             const opsMat = registrar ? opsDeMaterial(x.atividade.id, matPendente.linhas) : [];
             if (opsMat.length) {
@@ -1206,7 +1232,10 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             if (quem) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao, quem);
             else if (marcacao) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao);
             else onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined);
-          }} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
+          }} data-confirmar-conclusao data-concluir-menos={confirmandoMenos && menosQuePedido ? "" : undefined}
+            className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">
+            {confirmandoMenos && menosQuePedido ? "Concluir mesmo assim" : "Concluir atividade"}
+          </button>
         </div>
       )}
     </Modal>
