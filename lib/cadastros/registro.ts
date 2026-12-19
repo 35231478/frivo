@@ -10,6 +10,8 @@ import { variantesDocumento, type Direcao, type MapaOrdem } from "@/lib/listagem
 import { descricaoLc116, LISTA_LC116 } from "@/lib/nfse/lc116";
 import type { OpcaoCodigo } from "@/lib/nfse/busca-codigo";
 import { erroAliquota, formatarCnae, normalizarCnae, normalizarLc116, TRIBUTACOES_ISS } from "@/lib/nfse/servico";
+import { ehClassTribNfse, ehIndOpNfse, rotuloClassTrib, rotuloIndOp } from "@/lib/nfse/classificacao-ibscbs";
+import { CCLASSTRIB_NFSE, INDICADORES_OPERACAO } from "@/lib/nfse/tabelas-ibscbs";
 import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
@@ -267,6 +269,11 @@ const normalizado = (fn: (v: unknown) => { valor: string | null; erro?: string }
   });
 const lc116 = normalizado((v) => { const r = normalizarLc116(v); return { valor: r.codigo, erro: r.erro }; });
 const cnae = normalizado((v) => { const r = normalizarCnae(v); return { valor: r.cnae, erro: r.erro }; });
+/** Reforma tributária: só códigos da tabela oficial vigente para a NFS-e (lib/nfse/tabelas-ibscbs); vazio = o padrão da empresa */
+const classTribIbsCbs = z.preprocess((v) => (vazio(v) ? null : String(v).trim()),
+  z.string().refine(ehClassTribNfse, "Classificação tributária do IBS/CBS fora da tabela oficial para a NFS-e.").nullable());
+const indOpIbsCbs = z.preprocess((v) => (vazio(v) ? null : String(v).trim()),
+  z.string().refine(ehIndOpNfse, "Indicador da operação fora do Anexo VII da NFS-e.").nullable());
 const aliquotaIss = numero().refine((v) => !erroAliquota(v), "Alíquota de ISS deve estar entre 0 e 100%.");
 const aliquota = (rotulo: string) => numero().refine((v) => !erroAliquota(v), `Alíquota de ${rotulo} deve estar entre 0 e 100%.`);
 /** "true"/"false" do formulário (ou booleano); vazio/ausente = false */
@@ -323,6 +330,11 @@ export const CAMPOS_NFSE_SERVICO: CampoCadastro[] = [
   // 17/12, item 2: exceção da LC 116, art. 3º (padrão: ISS devido no município do prestador)
   { key: "issDevidoNoLocal", label: "ISS devido no local da prestação", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
     opcoes: [{ value: "false", label: "Não — no município do prestador (regra geral)" }, { value: "true", label: "Sim — exceção da LC 116, art. 3º" }] },
+  // Reforma tributária (NT 009): vazio = o padrão da empresa, em Dados fiscais
+  { key: "ibscbsClassTrib", label: "Classificação tributária do IBS/CBS", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
+    opcoes: [{ value: "", label: "Padrão da empresa" }, ...CCLASSTRIB_NFSE.map((c) => ({ value: c.codigo, label: rotuloClassTrib(c.codigo) }))] },
+  { key: "ibscbsIndOp", label: "Indicador da operação (IBS/CBS)", tipo: "select", grupo: GRUPO_NFSE, permissao: FISCAL,
+    opcoes: [{ value: "", label: "Padrão da empresa" }, ...INDICADORES_OPERACAO.map((i) => ({ value: i.codigo, label: rotuloIndOp(i.codigo) }))] },
   // Discriminação
   { key: "discriminacaoPadrao", label: "Discriminação padrão", tipo: "textarea", grupo: GRUPO_NFSE, permissao: FISCAL,
     placeholder: "Ex: Manutenção preventiva de equipamentos de ar-condicionado conforme contrato.",
@@ -581,10 +593,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       retIr: booleano, retPis: booleano, retCofins: booleano, retCsll: booleano, retInss: booleano,
       observacaoFiscal: textoOpcional(),
       nfseTributacao, issRetido: booleano, issDevidoNoLocal: booleano, cnae, discriminacaoPadrao: textoOpcional(),
+      ibscbsClassTrib: classTribIbsCbs, ibscbsIndOp: indOpIbsCbs,
     }, {
       codigo: null, descricao: null, unidade: "un", valorPadrao: null, categoria: null, materiais: [], materiaisEquipamento: [], tabelaExclusivaId: null, codigoMunicipal: null, codigoLc116: null,
       aliquotaISS: null, aliquotaPIS: null, aliquotaCOFINS: null, aliquotaCSLL: null, aliquotaIR: null, aliquotaINSS: null, observacaoFiscal: null,
-      nfseTributacao: null, cnae: null, discriminacaoPadrao: null,
+      nfseTributacao: null, cnae: null, discriminacaoPadrao: null, ibscbsClassTrib: null, ibscbsIndOp: null,
     }),
   },
   cargos: {
