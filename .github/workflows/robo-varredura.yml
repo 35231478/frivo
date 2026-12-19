@@ -30,26 +30,29 @@ jobs:
     name: Robô de varredura (${{ github.event_name == 'pull_request' && 'rápido' || inputs.modo || 'completo' }})
     runs-on: ubuntu-latest
     timeout-minutes: ${{ github.event_name == 'pull_request' && 45 || 300 }}
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:16
-        env:
-          POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci
-          POSTGRES_DB: ci
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       # banco de teste local do job (o robô recusa qualquer outro: tests/robo/seguranca.mjs)
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       NEXT_TELEMETRY_DISABLED: 1
       MODO: ${{ github.event_name == 'pull_request' && 'rapido' || inputs.modo || 'completo' }}
     steps:
+      # Checkout com nova tentativa: o GitHub devolve 503 de vez em quando e o job caía sem rodar nada (como no ci.yml).
       - uses: actions/checkout@v4
+        id: checkout1
+        continue-on-error: true
+      - if: steps.checkout1.outcome == 'failure'
+        run: sleep 20
+      - uses: actions/checkout@v4
+        id: checkout2
+        if: steps.checkout1.outcome == 'failure'
+        continue-on-error: true
+      - if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
+        run: sleep 60
+      - uses: actions/checkout@v4
+        if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
+      # Postgres 16 de um de três espelhos (AWS, Google, Docker Hub), o mesmo do ci.yml: o "services:" puxava de um
+      # lugar só e caía com "Data limit exceeded"
+      - uses: ./.github/actions/postgres
       - uses: actions/setup-node@v4
         with:
           node-version: 22
