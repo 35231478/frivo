@@ -161,7 +161,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Lista (`/ordens`) | ok | ok | ok (lápis) | ok (Cancelar OS) | ok | ok (16 de 17 cartões aplicados e conferidos; Abertura falta); opções de Cliente: VO-08 | ok (Número, Status, Abertura, Prevista, Prioridade); Cliente: D-05 | ok (CSV com o filtro) | — | ok | ok | ok | ok |
+| Lista (`/ordens`) | ok | ok | ok (lápis) | ok (Cancelar OS) | ok | ok (17 de 17 cartões aplicados e conferidos; Abertura, com todos os períodos: 10 a 12/12 dá 18 e 11/12 dá 14, iguais ao banco no horário de Brasília); opções de Cliente: VO-08 | ok (Número, Status, Abertura, Prevista, Prioridade); Cliente: D-05 | ok (CSV com o filtro) | — | ok | ok | ok | ok |
 | Nova OS (`/ordens/nova`) | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
 | Ficha: cabeçalho | — | ok | ok (Editar a OS) | ok (Cancelar, Arquivar) | — | — | — | — | ok (Exportar em PDF) | ok (Arquivar atividades abre a confirmação; Abrir relatório abre nova aba; Ajustar a situação abre o painel com Aplicar e fechar; Cancelar a OS pede confirmação) | ok | ok | ok |
 | Ficha › Geral | ok (Nova atividade, Planejar visitas) | ok | ok (resumo, cliente, local, atividade) | ok (Arquivar atividade; não clicado) | — | — | — | — | — | — | ok (só ver OS: sem lápis e sem Nova atividade; sem acesso a OS: "Sem permissão") | ok | ok |
@@ -211,7 +211,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Cadastro pela foto | ok | — | — | — | — | — | — | — | — | — | ok | ok (aviso de privacidade longo, mas necessário) | ok |
 | Conferir cadastro | — | ok | ok (Manter e Descartar gravam, o contador cai de 2 para 0 e aparece "Nada a conferir"; equipamento intacto) | — | — | ok (Mostrar as já conferidas: Mantida e Descartada, com quem e quando) | — | — | — | ok | ok | ok | ok |
 | Ficha do equipamento | — | ok | ok | ok (Inativar) | — | — | — | — | ok (QR Code › Imprimir etiqueta abre a tela de etiquetas com a prévia; Baixar QR Code) | — (sem menu: Abrir OS, QR Code, Editar e Inativar ficam à vista) | ok | ok | ok |
-| PMOC (lista) | ok (Novo, Criar cópia) | ok | ok | ok (Inativar) | ok | ok (Inativos; D-04; Situação Rascunho 0; Atrasadas 0, a única PMOC está em dia) | falta (só 1 PMOC na base) | D-03 | — | ok | ok | ok | ok |
+| PMOC (lista) | ok (Novo, Criar cópia) | ok | ok | ok (Inativar) | ok | ok (Inativos; D-04; Situação Rascunho 0; Atrasadas 0, a única PMOC está em dia) | ok (com 2 PMOCs: Nome, Cliente, Equip. e Validade, nos dois sentidos) | D-03 | — | ok | ok | ok | ok |
 | PMOC: novo | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
 | PMOC: ficha | ok (ART, laudo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Baixar documento) | ok (Baixar documento, Voltar para rascunho, Renovar, Criar cópia, Inativar) | ok | ok | ok |
 | PMOC › abas: Identificação, Equipamentos AVAC, Ambientes, Cronograma, Ocorrências, Histórico | ok ("Cadastrar equipamento" leva ao novo com o local: VO-18) | ok (varredura das 6 abas: os 8 equipamentos abrem a ficha, as 12 OS do cronograma abrem a OS, Editar ambiente e Reagendar atividades abrem a janela; nenhum clique morto) | ok (Editar ambiente) | — (Excluir do PMOC e Excluir ambiente não clicados) | — | — | — | — | — | — | ok (só ver PMOC: campos desabilitados, o menu só tem Enviar ao cliente; sem acesso: "Sem permissão") | ok | ok |
@@ -263,7 +263,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Conversas | ok (Pessoas lista todo técnico com login; na aba OS, pesquisar a OS mostra "Começar conversa" e abre a conversa dela, vazia, com o aviso de que o cliente não vê) | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
-| Sino (avisos) | — | ok (50 = soma dos 8 itens; cada lista de destino mostra o mesmo número: orçamentos 2, OS sem técnico 2, atrasadas 9, checklists pendentes 2) | — | ok (abrir um item marca lido: o número cai de 3 para 2; o item de compras leva a Pedidos abertos, total 1) | — | — | — | — | — | — | falta | ok | falta |
+| Sino (avisos) | — | ok (50 = soma dos 8 itens; cada lista de destino mostra o mesmo número: orçamentos 2, OS sem técnico 2, atrasadas 9, checklists pendentes 2) | — | ok (abrir um item marca lido: o número cai de 3 para 2; o item de compras leva a Pedidos abertos, total 1) | — | — | — | — | — | — | ok (perfil financeiro sem "fluxo de caixa": "Nada pendente", porque Despesas de campo a aprovar só aparece para quem pode aprovar, a mesma regra da tela) | ok | ok (o menu cabe na largura) |
 | Sino › "Serviços confirmados pelo cliente" | — | D-07 (32 no número, o clique abre só a OS mais recente) | — | — | — | — | — | — | — | — | — | ok | — |
 | Mapa | ok (Nova atividade) | ok | — | — | — | ok (Técnico e Equipe tiram os pinos de fora; "Atividades do dia · 4" bate com os pinos e a lista) | — | — | — | — | ok | ok | ok |
 | Linha do tempo | ok (Nova OS, também por técnico) | ok | — | — | — | VO-12 (Técnico e Equipe); ok (Tipo de OS; Situação = Concluída deixa 2, igual à base) | — | — | — | — | ok | ok | ok |
@@ -282,10 +282,10 @@ As rotas antigas (`/configuracoes/tipos-os`, `/servicos`, `/produtos`, `/marcado
 | Etapas com prazo | ok (pede ao menos uma etapa) | ok | ok | ok | ok | ok | ok | ok |
 | Kits de material | D-08 (salva sem item) | ok | ok | ok | ok | ok | ok | ok |
 | Formulários | ok (Em branco ou modelo pronto); VO-13 | ok | ok | ok (Inativar e Reativar) | ok | ok | ok | ok |
-| Formulários por tipo, Impressão da OS, Retornos | — | ok | falta | — | ok | ok | ok | ok |
+| Formulários por tipo, Impressão da OS, Retornos | — | ok | ok (Formulários por tipo, em Tipos de equipamento › Formulários: o vínculo grava ao escolher o tipo de OS, "Obrigatório" persiste e "Excluir vínculo" pede confirmação. Impressão da OS e Retorno programado: Salvar avisa, a mudança fica depois de recarregar e volta ao desfazer) | — | ok | ok | ok | ok |
 | Categorias de produto | ok | ok | ok | ok | ok | ok | ok | VO-06 |
 | Cargos | ok | ok | ok | ok | ok | ok | ok | VO-06 |
-| QR Code, Horário comercial | — | ok | falta | — | ok | ok | ok | ok |
+| QR Code, Horário comercial | — | ok | ok (Salvar avisa; sábado ligado e a página pública desligada ficam depois de recarregar e voltam ao desfazer) | — | ok | ok | ok | ok |
 
 ### 4.12 App do técnico (online e offline)
 
