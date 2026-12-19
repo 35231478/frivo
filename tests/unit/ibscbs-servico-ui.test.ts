@@ -53,7 +53,14 @@ beforeEach(() => {
     return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
 });
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+// Toda montagem fica registrada: um teste que monta a tela duas vezes não deixa a primeira árvore viva (com os balões
+// das dicas no <body>) para re-renderizar no meio do teste seguinte, depois que o <body> foi limpo
+const raizes: Root[] = [];
+const novaRaiz = (el: HTMLElement) => { const r = createRoot(el); raizes.push(r); return r; };
+afterEach(() => {
+  act(() => { for (const r of raizes.splice(0)) r.unmount(); });
+  caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = "";
+});
 
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
 const texto = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -66,7 +73,7 @@ async function montar(permissoes: Permissoes, role = "OPERADOR") {
   const { Avisos } = await import("@/components/ui/avisos");
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
-  root = createRoot(caixa);
+  root = novaRaiz(caixa);
   await act(async () => { root.render(createElement(PermissoesProvider, { role, permissoes, children: [createElement(Avisos, { key: "a" }), createElement(TelaServicos, { key: "t" })] })); });
   await esperar();
 }
@@ -215,7 +222,7 @@ describe("Dados fiscais: classificação padrão da empresa", () => {
     const { Avisos } = await import("@/components/ui/avisos");
     caixa = document.createElement("div");
     document.body.appendChild(caixa);
-    root = createRoot(caixa);
+    root = novaRaiz(caixa);
     await act(async () => { root.render([createElement(Avisos, { key: "a" }), createElement(ClassificacaoIbsCbsPadrao, { key: "c" })]); });
     await esperar();
   }
