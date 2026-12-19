@@ -25,6 +25,7 @@ import {
   MSG_LEMBRETE_FOTO_PROBLEMA, REGRAS_SITUACAO_RETRATO_ANTIGO, caixasDeTexto, ehFotoProblema, lembrarFotoProblema, situacaoDoTudoNormal,
 } from "@/lib/tecnico/situacao-equipamento";
 import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
+import { ROTULO_PROXIMO_EQUIPAMENTO, ROTULO_VOLTAR_PARA_ATIVIDADE } from "@/lib/tecnico/conferir-conclusao";
 import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
 import { etapaDasFotos, etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { antesDepoisAutomatico, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -38,7 +39,7 @@ import { avisoFotosAntesDepois } from "@/lib/tecnico/fotos-os";
 import { ROTULO_SEGUIR_SEM_FOTO, TITULO_AVISO_FOTOS, faltaFotos, regraDeFotos, salasSemFotos, semReavaliar, textoFaltaFotos, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
-import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
+import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, HostDaCamera, type DesfazerFoto, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import {
@@ -52,7 +53,7 @@ import { podeEditarDadosDaExterna } from "@/lib/tecnico/unidade-externa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { medicaoAnteriorDoItem, textoMedicaoAnterior } from "@/lib/tecnico/ficha-equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
-import { naoAtendido as ehNaoAtendido, proximoEquipamento, sobraAFazer, tudoNormalNoEquipamento } from "@/lib/tecnico/offline/estado";
+import { naoAtendido as ehNaoAtendido, proximoEquipamento, tudoNormalNoEquipamento } from "@/lib/tecnico/offline/estado";
 import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
@@ -233,8 +234,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // Para onde o "Concluir equipamento" leva: o próximo ainda por fazer (ou a OS, quando acabou)
   const proxId = proximoEquipamento(x, equipamentoId);
   const destino = destinoDoProximo(x, proxId, (id) => r?.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo);
-  // Sem próximo: "Concluir atividade" só quando não sobra outro a fazer (sobrando um pulado, volta à lista da OS)
-  const sobra = !destino && sobraAFazer(x, equipamentoId);
+  // App de campo, item 1 (OS-4479, 19/12): dentro do equipamento, o botão nunca conclui a atividade. Sem próximo, ele
+  // diz "Voltar para a atividade"; o Concluir atividade só existe na tela da atividade, com o resumo dos equipamentos
   // A18: a identidade do equipamento, a mesma da linha da lista (a sala em letra grande; o bloco, o tipo e a marca)
   const linha = linhaDoEquipamento(e.equipamento);
   const pular = (id: string) => irPara({ ver: "os", a: atividadeId, e: id }, true);
@@ -280,10 +281,16 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // subir e a OS travaria. A câmera em sequência grava uma a uma: conta também as que acabaram de entrar
   const fotosNaTela = useRef(e.fotos.length);
   useEffect(() => { fotosNaTela.current = e.fotos.length; }, [e.fotos.length]);
-  const foto = async (dataUrl: string, extra: { itemId?: string | null; momento?: "ANTES" | "DEPOIS" | null; problema?: boolean }) => {
+  // Item 3: devolve como desfazer a foto (a miniatura da câmera apaga com um toque: a mesma gravação do "Tirar foto")
+  const foto = async (dataUrl: string, extra: { itemId?: string | null; momento?: "ANTES" | "DEPOIS" | null; problema?: boolean }): Promise<DesfazerFoto | undefined> => {
     if (fotosNaTela.current >= MAX_FOTOS_EQUIPAMENTO_ATIVIDADE) { toast(MSG_LIMITE_FOTOS_EQUIPAMENTO, "erro"); return; }
     fotosNaTela.current++;
-    await registrar([op({ tipo: "foto", dados: { dataUrl, clientId: novoClientId(), ...extra } })]);
+    const clientId = novoClientId();
+    await registrar([op({ tipo: "foto", dados: { dataUrl, clientId, ...extra } })]);
+    return async () => {
+      await registrar([{ tipo: "fotoRemover", atividadeId, dados: { clientId } }]);
+      fotosNaTela.current = Math.max(0, fotosNaTela.current - 1);
+    };
   };
   /**
    * A câmera segue sozinha pelas fotos que faltam depois deste item: as PEDIDAS seguintes (na ordem do checklist)
@@ -381,8 +388,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     const semFotos = regraFotos ? null : avisoFotosAntesDepois(perfil, ultimo.current.fotos);
     if (semFotos) toast(`Equipamento concluído. ${semFotos}.`, "info");
     const prox = proximoEquipamento(x, equipamentoId);
-    // O último: volta à OS já na confirmação da conclusão (quando a atividade pode ser concluída)
-    irPara(prox ? { ver: "os", a: atividadeId, e: prox } : { ver: "os", a: atividadeId, fim: true }, true);
+    // App de campo, item 1: o último volta à tela da atividade, sem abrir a conclusão (antes, …&fim=1 abria o Concluir)
+    irPara(prox ? { ver: "os", a: atividadeId, e: prox } : { ver: "os", a: atividadeId }, true);
   }
 
   // A observação do equipamento fecha a ÚLTIMA etapa ("Depois"; na vistoria, o checklist).
@@ -424,6 +431,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   }
 
   return (
+    <HostDaCamera>
     <div className="space-y-4" style={FIM_SOBRE_O_RODAPE} data-vista="equipamento" data-equipamento={equipamentoId}>
       {/* D1: pausada — a faixa (Retomar) aparece também no equipamento */}
       <FaixaPausa x={x} registrar={registrar} />
@@ -658,7 +666,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
       {/* Rodapé: UM botão, na largura toda e plano (A18; o ⋯ foi para a barra fina): incompleto, "Faltam 3"; completo, o
           próximo equipamento (a sala em letra grande, o bloco, o tipo e a marca, e "2 de 7" numa linha) — no último,
-          "Concluir atividade" (abre a conclusão na OS) */}
+          "Voltar para a atividade" (app de campo, item 1: concluir a atividade só na tela dela) */}
       <div ref={medirRodape} className="fixed inset-x-0 z-20 bg-surface-page/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-equipamento>
         <div className="max-w-2xl mx-auto px-4 py-2 flex items-stretch gap-2">
           {so ? (
@@ -666,15 +674,15 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               Equipamentos da OS
             </button>
           ) : (
-            <button type="button" onClick={() => void concluirEquipamento()} data-concluir-equipamento data-ultimo-equipamento={e.completo && !destino && !sobra ? "" : undefined}
+            <button type="button" onClick={() => void concluirEquipamento()} data-concluir-equipamento data-ultimo-equipamento={e.completo && !destino ? "" : undefined}
               className={cn("flex-1 min-w-0 rounded-card min-h-[56px] text-base font-bold inline-flex items-center justify-center gap-2 touch-target",
                 e.completo ? "px-4 py-2.5 bg-primary-600 text-white active:bg-primary-700" : "py-3 bg-white text-ink border border-surface-border")}>
               {e.completo
                 ? (
                   <span className="w-full min-w-0 flex flex-col items-stretch leading-tight gap-0.5">
                     {destino
-                      ? <span data-destino-concluir><ConteudoProximo rotulo="Próximo" destino={destino} /></span>
-                      : <span className="text-lg text-center" data-destino-concluir>{sobra ? "Concluir equipamento" : "Concluir atividade"}</span>}
+                      ? <span data-destino-concluir><ConteudoProximo rotulo={ROTULO_PROXIMO_EQUIPAMENTO} destino={destino} /></span>
+                      : <span className="text-lg text-center" data-destino-concluir data-voltar-atividade>{ROTULO_VOLTAR_PARA_ATIVIDADE}</span>}
                     {avisoFotos && <span className={cn("text-xs font-medium opacity-90", destino ? "text-left" : "text-center")} data-aviso-fotos>{avisoFotos}</span>}
                   </span>
                 )
@@ -788,6 +796,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           }} />
       )}
     </div>
+    </HostDaCamera>
   );
 }
 
