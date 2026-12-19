@@ -70,24 +70,25 @@ describe("valoresIbsCbs", () => {
 });
 
 describe("totaisDaNota com IBS e CBS", () => {
-  it("por fora: o líquido não muda e o total da nota soma o IBS e a CBS (vTotNF)", () => {
+  it("só destaque: o líquido não muda e não existe total com o IBS e a CBS", () => {
     const t = totaisDaNota({ valorServicos: 1000, valorDesconto: 0, aliquotaIss: 5, issRetido: false, retencoes: [{ chave: "ir", rotulo: "IR", aliquota: 1.5, valor: 15 }],
       ibscbs: { classTrib: "000001", destaca: true, aliquotas: ALIQ } });
-    expect(t).toMatchObject({ iss: 50, subtraem: 15, liquido: 985, totalNota: 994.51 });
+    expect(t).toMatchObject({ iss: 50, subtraem: 15, liquido: 985 });
+    expect(t).not.toHaveProperty("totalNota");
     expect(t.ibscbs).toMatchObject({ tipo: "valores", base: 950, ibs: 0.96, cbs: 8.55 });
   });
   it("ISS retido: a base do IBS/CBS também tira o ISS", () => {
     const t = totaisDaNota({ valorServicos: 1000, valorDesconto: 0, aliquotaIss: 5, issRetido: true, ibscbs: { classTrib: "000001", destaca: true, aliquotas: ALIQ } });
-    expect(t).toMatchObject({ liquido: 950, totalNota: 959.51 });
+    expect(t).toMatchObject({ liquido: 950 });
   });
-  it("Simples sem regime regular: sem valores, total igual ao líquido", () => {
+  it("Simples sem regime regular: sem valores", () => {
     const t = totaisDaNota({ valorServicos: 1000, valorDesconto: 0, aliquotaIss: 5, issRetido: false, ibscbs: { classTrib: "000001", destaca: false, aliquotas: ALIQ } });
-    expect(t).toMatchObject({ ibscbs: null, liquido: 1000, totalNota: 1000 });
+    expect(t).toMatchObject({ ibscbs: null, liquido: 1000 });
   });
-  it("CST da Sefin ou sem alíquotas: o total fica no líquido", () => {
+  it("CST da Sefin ou sem alíquotas: sem valores estimados", () => {
     expect(totaisDaNota({ valorServicos: 100, valorDesconto: 0, aliquotaIss: 5, issRetido: false, ibscbs: { classTrib: "550016", destaca: true, aliquotas: ALIQ } }))
-      .toMatchObject({ ibscbs: { tipo: "sefin", cst: "550" }, totalNota: 100 });
+      .toMatchObject({ ibscbs: { tipo: "sefin", cst: "550" }, liquido: 100 });
     expect(totaisDaNota({ valorServicos: 100, valorDesconto: 0, aliquotaIss: 5, issRetido: false, ibscbs: { classTrib: "000001", destaca: true, aliquotas: null } }))
-      .toMatchObject({ ibscbs: { tipo: "sem-aliquotas" }, totalNota: 100 });
+      .toMatchObject({ ibscbs: { tipo: "sem-aliquotas" }, liquido: 100 });
   });
 });

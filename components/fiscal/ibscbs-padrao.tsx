@@ -15,7 +15,7 @@ const AJUDA = "A classificação que a NFS-e do Padrão Nacional leva a partir d
 /** O formulário do emitente (Dados fiscais) avisa que salvou: o cartão relê o regime */
 export const EVENTO_DADOS_FISCAIS_SALVOS = "frivo:dados-fiscais-salvos";
 const dataPt = (iso: string) => iso.split("-").reverse().join("/");
-const AJUDA_ALIQUOTAS = "Para o painel da NFS-e mostrar o IBS e a CBS de quem apura pelo regime regular. O IBS e a CBS são cobrados por fora: somam ao total da nota. O valor oficial é o que a Sefin Nacional calcula na autorização. Confirme as alíquotas com o contador.";
+const AJUDA_ALIQUOTAS = "Para o painel da NFS-e mostrar o IBS e a CBS de quem apura pelo regime regular. Os valores são só destaque: não entram no líquido, na fatura nem no boleto. O valor oficial é o que a Sefin Nacional calcula na autorização. Confirme as alíquotas com o contador.";
 /** A lei, só como referência para quem preenche (o Frivo não usa estes números: usa o que a empresa informar) */
 const REFERENCIA_LEI = "Referência da LC 214/2025 para 2027 e 2028: IBS de 0,05% estadual e 0,05% municipal (art. 344); CBS: a alíquota de referência menos 0,1 ponto percentual (art. 347).";
 const AJUDA_SN_REGIME_REGULAR = "Se a empresa optar pelo regime regular do IBS/CBS (campo “Regime regular do IBS/CBS”, no alto desta tela), as alíquotas aparecem aqui.";

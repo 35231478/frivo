@@ -158,9 +158,14 @@ describe.skipIf(!URL_PG)("Classificação do IBS/CBS: padrão da empresa e servi
     expect((await padrao()).json.aliquotas).toEqual({ ibsUf: 0.05, ibsMun: 0.05, cbs: null });
   });
 
-  it("Simples: destaca só com o regime regular; MEI nunca", async () => {
+  it("Simples: destaca só com o regime regular; MEI nunca; sem a opção, o servidor não grava alíquota", async () => {
     await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { regimeTributario: "SIMPLES_NACIONAL", ibscbsRegimeRegular: false } });
     expect((await padrao()).json).toMatchObject({ regime: "SIMPLES_NACIONAL", destaca: false });
+    const r = await padrao({ classTrib: "000001", indOp: "050101", aliquotas: { ibsUf: "9", ibsMun: "9", cbs: "9" } });
+    expect(r.status).toBe(200);
+    expect(await prisma.empresaFiscal.findUnique({ where: { empresaId: "e1" }, select: { ibsAliquotaUf: true, ibsAliquotaMun: true, cbsAliquota: true } }))
+      .toEqual(expect.objectContaining({ cbsAliquota: null }));
+    expect(r.json.aliquotas).toEqual({ ibsUf: 0.05, ibsMun: 0.05, cbs: null });
     await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { ibscbsRegimeRegular: true } });
     expect((await padrao()).json).toMatchObject({ destaca: true });
     await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { regimeTributario: "MEI" } });

@@ -2,7 +2,7 @@
  * Reforma tributária — os VALORES do IBS e da CBS que o painel "Totais da nota fiscal" mostra (parte 4).
  *
  * Quem calcula o valor oficial é a calculadora da Sefin Nacional, na autorização (NT 009 da NFS-e Nacional): a DPS
- * só leva a classificação. O Frivo mostra os valores para a empresa ver o total da nota antes de emitir, com as
+ * só leva a classificação. O Frivo mostra os valores (só destaque) para a empresa conferir antes de emitir, com as
  * FÓRMULAS do leiaute da NFS-e (RTC, grupo IBSCBS) e as ALÍQUOTAS que a empresa informou nos Dados fiscais. Nenhuma
  * alíquota fica no código (LC 214/2025: art. 344 fixa o IBS de 2027 e 2028; art. 347 liga a CBS à alíquota de
  * referência, que não é um número da lei).
@@ -11,7 +11,9 @@
  *  - vBC = vServ − vDescIncond − vISSQN (o Frivo não usa os ajustes de base: reembolso, repasse, locação de imóveis);
  *  - pAliqEfet = p × (1 − pRedAliq), com a redução do cClassTrib (PercRedIbs/PercRedCbs da tabela oficial);
  *  - vIBSUF = vBC × pAliqEfetUF; vIBSMun = vBC × pAliqEfetMun; vIBSTot = vIBSUF + vIBSMun; vCBS = vBC × pAliqEfetCBS;
- *  - vTotNF = vLiq + vCBS + vIBSTot (o IBS e a CBS são "por fora": somam ao total, não saem do líquido).
+ *  - O leiaute diz vTotNF = vLiq + vCBS + vIBSTot a partir de 2027 (IBS e CBS "por fora"; Anexo VI, regra E1555), mas o
+ *    Frivo NÃO soma esses valores a nenhum total, fatura, contas a receber ou boleto: são só destaque, até o Edione e o
+ *    contador decidirem (tests/unit/ibscbs-sem-cobranca.test.ts).
  *
  * Só destaca valor quem apura pelo regime regular: Lucro Presumido, Lucro Real e o optante do Simples que escolheu o
  * regime regular (LC 214/2025, art. 41). O Simples sem essa opção e o MEI: a nota vai só com a classificação.

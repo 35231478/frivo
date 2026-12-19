@@ -165,6 +165,12 @@ describe.skipIf(!URL_PG)("NFS-e com a classificação do IBS/CBS (PostgreSQL rea
     expect(corpos()[0].servico[0].ibscbs).toEqual({ finalidadeNFSe: 0, operacaoPessoal: 0, codigoOperacao: "050101", valores: { tributacao: { cst: "000", cct: "000001" } } });
     const nota = await prisma.notaFiscal.findFirst({ where: { medicaoId: m }, select: { id: true, ibsAliquotaUf: true, ibsAliquotaMun: true, cbsAliquota: true } });
     expect([nota.ibsAliquotaUf, nota.ibsAliquotaMun, nota.cbsAliquota].map(Number)).toEqual([0.05, 0.05, 0.9]);
+    // o IBS e a CBS são só destaque: a nota e a medição (de onde saem a fatura, o contas a receber e o boleto) seguem
+    // com os valores do serviço, sem nada somado
+    const valores = await prisma.notaFiscal.findUnique({ where: { id: nota.id }, select: { valorServicos: true, valorDesconto: true } });
+    expect([valores!.valorServicos, valores!.valorDesconto].map(Number)).toEqual([300, 0]);
+    const med = await prisma.medicao.findUnique({ where: { id: m }, select: { valorTotal: true, valorLiquido: true } });
+    expect([med!.valorTotal, med!.valorLiquido].map(Number)).toEqual([300, 300]);
     // a empresa muda a alíquota depois: a nota emitida continua com a do envio
     await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { cbsAliquota: 8.8 } });
     const { detalheNota } = await import("@/lib/nfse/central-server");

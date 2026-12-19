@@ -387,17 +387,17 @@ describe("gaveta de detalhes", () => {
     expect($('[data-gaveta="reemitir"]', acoes)!.getAttribute("href")).toBe("/financeiro/faturas/m8?nfse=emitir#nfse");
   });
 
-  it("reforma tributária: nota do regime regular mostra IBS e CBS por fora e o total com eles; sem isso, nada muda", async () => {
+  it("reforma tributária: nota do regime regular mostra IBS e CBS só como destaque, sem total com eles; o líquido não muda", async () => {
     respostas["GET /api/fiscal/notas/nD"] = { status: 200, corpo: { ...DETALHE, ibscbs: { classTrib: "000001", destaca: true, aliquotas: { ibsUf: 0.05, ibsMun: 0.05, cbs: 0.9 } } } };
     await tela();
     await clicar($('[data-acao="detalhes"]', linhaTabela("nD")));
     const g = $("[data-gaveta-nota]", document.body)!;
     // base = 300 − 30 − ISS 13,50 = 256,50; IBS 0,13 + 0,13; CBS 2,31; o líquido não muda
     expect(txt($('[data-total-nota="liquido"]', g))).toBe("Valor líquido da notaR$ 270,00");
-    expect(txt($('[data-total-nota="ibs"]', g))).toBe("IBS (estadual 0,05% + municipal 0,05%)R$ 0,26");
-    expect(txt($('[data-total-nota="cbs"]', g))).toBe("CBS (0,9%)R$ 2,31");
-    expect(txt($('[data-total-nota="total-nota"]', g))).toBe("Valor total da nota (com IBS e CBS)R$ 272,57");
-    expect(txt($('[data-totais-ibscbs-texto="valores"]', g))).toMatch(/^O IBS e a CBS são cobrados por fora: somam ao total, não saem do líquido\. Base: R\$ 256,50 \(serviço − desconto − ISS\)\./);
+    expect(txt($('[data-total-nota="ibs"]', g))).toBe("IBS destacado (estadual 0,05% + municipal 0,05%)R$ 0,26");
+    expect(txt($('[data-total-nota="cbs"]', g))).toBe("CBS destacada (0,9%)R$ 2,31");
+    expect($('[data-total-nota="total-nota"]', g)).toBeNull(); // nenhum total soma o IBS e a CBS
+    expect(txt($('[data-totais-ibscbs-texto="valores"]', g))).toMatch(/^Só destaque: o IBS e a CBS não entram no valor líquido, na fatura nem no boleto\./);
   });
 
   it("reforma tributária: Simples sem regime regular (sem alíquotas gravadas) ou nota sem classificação: painel como antes", async () => {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { ehClassTribNfse, ehIndOpNfse } from "@/lib/nfse/classificacao-ibscbs";
-import { ibscbsDaEmpresa } from "@/lib/nfse/ibscbs-valores";
+import { destacaIbsCbs, ibscbsDaEmpresa } from "@/lib/nfse/ibscbs-valores";
 
 /** Alíquota em % ("0,05", "0.9", 0.05; vazio = não informada): de 0 a menos de 100, até 4 casas */
 const aliquota = z.union([z.number(), z.string(), z.null()]).transform((v, ctx) => {
@@ -57,7 +57,11 @@ export async function PUT(req: NextRequest) {
   const empresaId = guard.session.user!.empresaId;
   const v = corpo.safeParse(await req.json().catch(() => null));
   if (!v.success) return NextResponse.json({ erro: v.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
-  const a = v.data.aliquotas;
+  // Alíquota só para quem apura pelo regime regular: do Simples sem a opção (e do MEI) o servidor ignora o que vier
+  const atual = v.data.aliquotas
+    ? await prisma.empresaFiscal.findUnique({ where: { empresaId }, select: { regimeTributario: true, ibscbsRegimeRegular: true } })
+    : null;
+  const a = atual && destacaIbsCbs(atual.regimeTributario, atual.ibscbsRegimeRegular) ? v.data.aliquotas : undefined;
   const data = {
     ibscbsClassTribPadrao: v.data.classTrib, ibscbsIndOpPadrao: v.data.indOp,
     ...(a ? { ibsAliquotaUf: a.ibsUf, ibsAliquotaMun: a.ibsMun, cbsAliquota: a.cbs } : {}),

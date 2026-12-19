@@ -234,15 +234,16 @@ describe("o modal Emitir NFS-e", () => {
     expect(confirmar().disabled).toBe(false);
   });
 
-  it("reforma tributária, regime regular: o painel de cada nota mostra IBS e CBS por fora (ou que a Sefin calcula)", async () => {
+  it("reforma tributária, regime regular: o painel de cada nota mostra IBS e CBS só como destaque (ou que a Sefin calcula)", async () => {
     previa.ibscbsEmpresa = { destaca: true, aliquotas: { ibsUf: 0.05, ibsMun: 0.05, cbs: 0.9 } };
     previa.grupos[0].ibscbs = { classTrib: "000001" };
     previa.grupos[1].ibscbs = { classTrib: "550016" };
     await abrirModal();
     const totais = [...modal()!.querySelectorAll("[data-totais-nota]")];
     const tot = (i: number, k: string) => texto(totais[i].querySelector(`[data-total-nota="${k}"] span:last-child`));
-    // nota 1: base 400 − 40 − ISS 18 = 342; IBS 0,17 + 0,17; CBS 3,08; total = líquido 360 + 0,34 + 3,08
-    expect(["liquido", "ibs", "cbs", "total-nota"].map((k) => tot(0, k))).toEqual(["R$ 360,00", "R$ 0,34", "R$ 3,08", "R$ 363,42"]);
+    // nota 1: base 400 − 40 − ISS 18 = 342; IBS 0,17 + 0,17; CBS 3,08; o líquido fica em 360 e não há total com eles
+    expect(["liquido", "ibs", "cbs"].map((k) => tot(0, k))).toEqual(["R$ 360,00", "R$ 0,34", "R$ 3,08"]);
+    expect(totais[0].querySelector('[data-total-nota="total-nota"]')).toBeNull();
     // nota 2: CST 550 (suspensão) tem regra própria: sem estimar
     expect(tot(1, "ibscbs-sefin")).toBe("Calculados pela Sefin");
     expect(totais[1].querySelector('[data-total-nota="total-nota"]')).toBeNull();

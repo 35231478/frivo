@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { Dica } from "@/components/ui/dica";
 import type { TotaisNota } from "@/lib/nfse/totais-nota";
 import { percentualIbsCbs } from "@/lib/nfse/ibscbs-valores";
 import { hrefIbsCbsPadrao } from "@/lib/navegacao/configuracoes";
 
-const rotuloIbs = (uf: number, mun: number) => `IBS (estadual ${percentualIbsCbs(uf)} + municipal ${percentualIbsCbs(mun)})`;
+const rotuloIbs = (uf: number, mun: number) => `IBS destacado (estadual ${percentualIbsCbs(uf)} + municipal ${percentualIbsCbs(mun)})`;
 
 /**
  * Peças da NFS-e no layout do Conta Azul (emissão e visualização): blocos "Informações da Nota Fiscal", "Informações
@@ -80,7 +81,8 @@ function TextoIbsCbs({ t }: { t: TotaisNota }) {
     ? ` Alíquotas com a redução da classificação (IBS ${v.reducaoIbs}%, CBS ${v.reducaoCbs}%).` : "";
   return (
     <p className="text-xs text-ink-muted mt-2" data-totais-ibscbs-texto="valores">
-      O IBS e a CBS são cobrados por fora: somam ao total, não saem do líquido. Base: {formatarMoeda(v.base)} (serviço − desconto − ISS).{reducao} O valor oficial é o que a Sefin Nacional calcular na autorização.
+      Só destaque: o IBS e a CBS não entram no valor líquido, na fatura nem no boleto.{" "}
+      <Dica rotulo="IBS e CBS destacados" texto={`Base: ${formatarMoeda(v.base)} (serviço − desconto − ISS).${reducao} O valor oficial é o que a Sefin Nacional calcular na autorização. Cobrar o IBS e a CBS do cliente depende da confirmação do contador.`} />
     </p>
   );
 }
@@ -109,8 +111,7 @@ export function TotaisDaNota({ t, titulo = "Totais da nota fiscal", semRetencoes
         {linha("Valor líquido da nota", formatarMoeda(t.liquido), { forte: true, dado: "liquido" })}
         {t.ibscbs?.tipo === "valores" && <>
           {linha(rotuloIbs(t.ibscbs.aliquotaIbsUf, t.ibscbs.aliquotaIbsMun), formatarMoeda(t.ibscbs.ibs), { dado: "ibs" })}
-          {linha(`CBS (${percentualIbsCbs(t.ibscbs.aliquotaCbs)})`, formatarMoeda(t.ibscbs.cbs), { dado: "cbs" })}
-          {linha("Valor total da nota (com IBS e CBS)", formatarMoeda(t.totalNota), { forte: true, dado: "total-nota" })}
+          {linha(`CBS destacada (${percentualIbsCbs(t.ibscbs.aliquotaCbs)})`, formatarMoeda(t.ibscbs.cbs), { dado: "cbs" })}
         </>}
         {t.ibscbs?.tipo === "sefin" && linha("IBS e CBS", "Calculados pela Sefin", { dado: "ibscbs-sefin" })}
       </div>

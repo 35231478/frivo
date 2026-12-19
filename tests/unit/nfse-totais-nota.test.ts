@@ -4,7 +4,7 @@ import { tipoDePessoa, totaisDaNota } from "@/lib/nfse/totais-nota";
 describe("totaisDaNota: o painel \"Totais da nota fiscal\"", () => {
   it("ISS pela empresa: o líquido é o serviço menos o desconto e as retenções", () => {
     const t = totaisDaNota({ valorServicos: 400, valorDesconto: 40, aliquotaIss: 5, issRetido: false, retencoes: [{ chave: "inss", rotulo: "INSS", aliquota: 11, valor: 39.6 }, { chave: "csrf", rotulo: "CSRF", aliquota: 4.65, valor: 16.74 }] });
-    expect(t).toEqual({ valorServicos: 400, desconto: 40, base: 360, iss: 18, issRetido: false, inss: 39.6, subtraem: 56.34, liquido: 303.66, ibscbs: null, totalNota: 303.66 });
+    expect(t).toEqual({ valorServicos: 400, desconto: 40, base: 360, iss: 18, issRetido: false, inss: 39.6, subtraem: 56.34, liquido: 303.66, ibscbs: null });
   });
   it("ISS retido pelo cliente: o ISS também subtrai", () => {
     const t = totaisDaNota({ valorServicos: 600, valorDesconto: 0, aliquotaIss: 2.5, issRetido: true });
