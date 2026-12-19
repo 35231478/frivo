@@ -93,7 +93,12 @@ function BlocoIbsCbs({ valores, mudar, travado, apoio, podeFiscal }: {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
           <FormField label="CST">
             <Select value={cst} placeholder="Escolha…" name="ibscbsCst" disabled={travado}
-              onChange={(e) => { setCst(e.target.value); if (cstDe(valores.ibscbsClassTrib) !== e.target.value) mudar("ibscbsClassTrib", ""); }}>
+              onChange={(e) => {
+                setCst(e.target.value);
+                if (cstDe(valores.ibscbsClassTrib) !== e.target.value) mudar("ibscbsClassTrib", "");
+                // CST sem tributação a declarar: a nota vai sem o cIndOp, então o campo some e não guarda valor
+                if (!cstComTributacao(e.target.value) && valores.ibscbsIndOp) mudar("ibscbsIndOp", "");
+              }}>
               {CSTS_IBSCBS.map((c) => <option key={c.cst} value={c.cst}>{c.cst} – {c.nome}</option>)}
             </Select>
           </FormField>
@@ -103,14 +108,14 @@ function BlocoIbsCbs({ valores, mudar, travado, apoio, podeFiscal }: {
               {classTribsDoCst(cst).map((c) => <option key={c.codigo} value={c.codigo} title={c.nome}>{rotuloClassTrib(c.codigo)}</option>)}
             </Select>
           </FormField>
-          <div className="sm:col-span-2">
+          {(!cst || cstComTributacao(cst)) && <div className="sm:col-span-2">
             <FormField label="Indicador da operação (cIndOp)" dica={DICA_IND_OP}>
               <Select value={valores.ibscbsIndOp ?? ""} name="ibscbsIndOp" disabled={travado} onChange={(e) => mudar("ibscbsIndOp", e.target.value)}>
                 <option value="">{padrao?.indOp ? `Padrão da empresa (${padrao.indOp})` : "Padrão da empresa"}</option>
                 {INDICADORES_OPERACAO.map((i) => <option key={i.codigo} value={i.codigo} title={i.caracteristica}>{rotuloIndOp(i.codigo)}</option>)}
               </Select>
             </FormField>
-          </div>
+          </div>}
           {cst && <p className="sm:col-span-2 text-xs text-ink-muted" data-ibscbs-cst-nome>CST {cst}: {nomeCst(cst)}.{!cstComTributacao(cst) && " Sem tributação a declarar: a nota vai sem o indicador da operação."}</p>}
         </div>
       )}
