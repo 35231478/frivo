@@ -335,6 +335,14 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
    - ROBO-10: link do cliente sem nome.
    - ROBO-11 e 12: Pedido de compra.
    - ROBO-15 e 16: App do colaborador.
-   - ROBO-25, 26, 27, 28, 32, 33, 35 e 36: foco e Esc nos diálogos (ART, Novo no cliente, Colaboradores, Filtros, Nova contagem, Adicionar da OS e do orçamento).
+
+   Foco e Esc nos diálogos, feito:
+   - ROBO-24, 25, 29, 30, 31, 33 e 34: o foco não entrava no diálogo (Nova ART, Nova contagem e os outros "Novo…"). Corrigido no componente Modal (PR #1113).
+   - ROBO-27: com campo de `autoFocus` dentro, o Esc mandava o foco para o início da página (Novo colaborador). Mesmo PR.
+   - ROBO-36: o Esc dos marcadores da OS e do orçamento perdia o foco (PR #1115).
+   - Falsos positivos:
+     - ROBO-26: o "Novo" da ficha do cliente é um menu, que o Esc fecha devolvendo o foco. O robô contou a ficha (camada) como o diálogo.
+     - ROBO-35: a lista dos marcadores é um menu suspenso, não um diálogo; o Tab sai dele de propósito.
+     - ROBO-28 e 32: o "Filtros" é o da lista que fica por baixo da ficha aberta em camada.
 
 Observação de padrão: o "Inativar" dos cadastros usa "Voltar / Sim, inativar" e o "Excluir" usa "Cancelar / Excluir". Funcionam os dois; fica registrado para quem for padronizar os diálogos.
