@@ -20,6 +20,8 @@ import {
   DESC_OUTRO_IGUAL, ROTULO_ABRIR_CADASTRADO, ROTULO_OUTRO_IGUAL, ROTULO_VOLTAR_ATIVIDADE_CADASTRO, TITULO_CADASTRADO, contarNomeRepetido, msgNomeRepetido,
   rotuloUsarSugestao, sugerirNomeDiferente, type BaseIgual, type NomeNoLocal,
 } from "@/lib/tecnico/adicionar-equipamento";
+import { CampoSugestoes } from "@/components/tecnico/campo-sugestoes";
+import { ROTULO_SUGESTOES_SALA, ROTULO_SUGESTOES_SETOR, setorInicial, sugestoesSala, sugestoesSetor, usosDaTela } from "@/lib/tecnico/sugestoes-local";
 import { decidirTipo, ordenarPorUso, rotuloFonte, tipoCorrigido, type CadastroLocal, type SinaisTipo } from "@/lib/tecnico/tipo-sugestao";
 import { condensadorasParaLigar, ehUnidadeExterna, type LadoEtiqueta } from "@/lib/equipamento-externa";
 import {
@@ -255,7 +257,11 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const [serie, setSerie] = useState("");
   const [capacidade, setCapacidade] = useState(igual?.capacidade ?? "");
   const [unidadeCap, setUnidadeCap] = useState<string>(igual?.unidadeCap || UNIDADES_CAPACIDADE[0]);
-  const [setor, setSetor] = useState(igual?.setor ?? "");
+  // app-07: os usos de sala e setor do local (do servidor e os cadastros desta atividade na fila): ordenam as sugestões
+  const usos = useMemo(() => usosDaTela(cadastro?.usos, r.equipamentosUnidade, x.equipamentos, cadastro), [cadastro, r.equipamentosUnidade, x.equipamentos]);
+  // app-07: o Setor já vem com o último usado nesta OS; no "outro igual" (app-06) vale o Setor do anterior
+  const [setorAberto] = useState(() => igual?.setor || setorInicial(usos));
+  const [setor, setSetor] = useState(setorAberto);
   // app-06: salvo com o "Cadastrar outro igual" oferecido: o que foi gravado (para o resumo e o próximo cadastro)
   const [cadastrado, setCadastrado] = useState<{ titulo: string; igual: BaseIgual } | null>(null);
   const [ambiente, setAmbiente] = useState("");
@@ -295,6 +301,9 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const marcaFoto = { osNumero: x.os.numero, endereco };
+  // app-07: a Sala só com as salas do Setor escolhido; as duas filtradas pelo que já foi digitado
+  const sugSala = useMemo(() => sugestoesSala(usos, ambiente, setor), [usos, ambiente, setor]);
+  const sugSetor = useMemo(() => sugestoesSetor(usos, setor), [usos, setor]);
   const naOs = useMemo(() => new Set(x.equipamentos.map((e) => e.equipamento.id)), [x.equipamentos]);
   // app-06: os nomes que o local já tem (o cadastro do servidor e os cadastrados agora, ainda na fila deste aparelho)
   const nomesNoLocal = useMemo(() => {
@@ -544,9 +553,10 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
 
   // g3-01: com qualquer campo ou foto preenchidos, a seta, o X e o toque fora perguntam antes (a pergunta do voltar do aparelho)
   // app-06: no "outro igual", o que veio do anterior não conta como digitado
-  const base = { marca: igual?.marca ?? "", modelo: igual?.modelo ?? "", capacidade: igual?.capacidade ?? "", setor: igual?.setor ?? "" };
+  // app-07: o Setor que já veio aberto (o último desta OS ou o do anterior) também não
+  const base = { marca: igual?.marca ?? "", modelo: igual?.modelo ?? "", capacidade: igual?.capacidade ?? "" };
   const rascunho = !cadastrado && (tipoManual !== (igual?.tipo || null)
-    || marca !== base.marca || modelo !== base.modelo || capacidade !== base.capacidade || setor !== base.setor
+    || marca !== base.marca || modelo !== base.modelo || capacidade !== base.capacidade || setor !== setorAberto
     || [serie, ambiente, fluido, tensao, ligadaAId].some((v) => v.trim() !== "")
     || !!fotoEquip || !!fotoEtiqueta || !!fotoExterna || (qrLido ?? "") !== (qrInicial?.trim() ?? "")
     || (Object.keys(FORM_EXTERNA_VAZIO) as (keyof FormExterna)[]).some((k) => externa[k] !== FORM_EXTERNA_VAZIO[k]));
@@ -655,18 +665,13 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
-          {/* g3-23: "Sala" e "Setor", nessa ordem, como no Corrigir */}
-          <label className="block space-y-1">
-            <span className={rotulo}>Sala</span>
-            <input value={ambiente} onChange={(e) => setAmbiente(e.target.value)} maxLength={80} list="cadastro-ambientes" aria-label="Sala" data-ambiente placeholder="Ex.: Sala 201" className={campo} />
-          </label>
-          <label className="block space-y-1">
-            <span className={rotulo}>Setor</span>
-            <input value={setor} onChange={(e) => setSetor(e.target.value)} maxLength={80} list="cadastro-setores" aria-label="Setor" data-setor placeholder="Ex.: 2º andar" className={campo} />
-          </label>
-          <datalist id="cadastro-setores">{(cadastro?.setores ?? []).map((s) => <option key={s} value={s} />)}</datalist>
-          <datalist id="cadastro-ambientes">{(cadastro?.ambientes ?? []).map((s) => <option key={s} value={s} />)}</datalist>
+        {/* g3-23: "Sala" e "Setor", nessa ordem, como no Corrigir. app-07: um embaixo do outro, cada um com as
+            sugestões do local na ordem que importa (a barra do teclado do iPhone e os chips logo abaixo) */}
+        <div className="space-y-3">
+          <CampoSugestoes id={`cadastro-ambiente-${id}`} rotulo="Sala" valor={ambiente} onMudar={setAmbiente} sugestoes={sugSala}
+            rotuloChips={ROTULO_SUGESTOES_SALA} placeholder="Ex.: Sala 201" classeCampo={campo} classeRotulo={rotulo} dados="ambiente" />
+          <CampoSugestoes id={`cadastro-setor-${id}`} rotulo="Setor" valor={setor} onMudar={setSetor} sugestoes={sugSetor}
+            rotuloChips={ROTULO_SUGESTOES_SETOR} placeholder="Ex.: 2º andar" classeCampo={campo} classeRotulo={rotulo} dados="setor" />
         </div>
         {/* app-06: o mesmo nome (sala no mesmo setor) já existe no local: avisa e sugere o próximo da sequência */}
         {repetidos > 0 && sugestaoNome && (

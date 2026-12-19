@@ -6,6 +6,7 @@ import { formatarData } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { whereListaOrcamentos } from "@/lib/listas/filtros";
+import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
 import { lerPeriodo } from "@/lib/periodo";
 import { FILTRO_VENCENDO, LABELS_ETAPA, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
@@ -36,7 +37,10 @@ export async function GET(req: NextRequest) {
   const agora = new Date();
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
   const diasVencendo = sp.validade === FILTRO_VENCENDO ? await diasOrcamentoVencendo(u.empresaId) : undefined;
-  const where = comEscopo(whereListaOrcamentos(u.empresaId, sp, periodo, agora, diasVencendo), filtroOrcamentos(u));
+  const lista = comEscopo(whereListaOrcamentos(u.empresaId, sp, periodo, agora, diasVencendo), filtroOrcamentos(u));
+  // ?faturar=1: o mesmo recorte da lista (o "A faturar" do Painel financeiro)
+  const aFaturar = await condListaAFaturar(u.empresaId, sp, agora);
+  const where = aFaturar ? { AND: [lista, aFaturar] } : lista;
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
   const linhas = await prisma.orcamento.findMany({
     where, orderBy, take: LIMITE,
