@@ -137,6 +137,11 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - Por que é decisão: muda o desenho da ficha (o Field ainda não foi conferido nesse ponto).
 - Recomendação: no cartão de cada local, "Equipamentos (N)" levando a `/equipamentos?cliente=…&unidade=…`, e "Equipamento" no "Novo" do alto, que abre o cadastro já com o cliente (o VO-18 deixa isso pronto).
 
+**D-11. Excluir o anexo da OS a partir da grade.**
+- O problema: na aba Anexos, a grade "Lista de anexos" não tem excluir. O cartão do documento só abre o arquivo. O excluir (com confirmação e registro no histórico) existe, mas dentro da seção recolhida "Fotos por equipamento e documentos". Quem enviou o arquivo errado não acha como tirar.
+- Por que é decisão: a grade segue o desenho combinado em `docs/os-field/igual-ao-field.md`, e os prints do Field ainda não mostram o cartão por dentro.
+- Recomendação: uma lixeira no canto do cartão, para quem pode editar a OS, chamando o mesmo excluir de hoje. Conferir no Field se o cartão tem um menu e seguir o dele.
+
 ## 4. Mapa
 
 ### 4.1 Painel e Agenda
@@ -154,18 +159,18 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Lista (`/ordens`) | ok | ok | ok (lápis) | ok (Cancelar OS) | ok | ok (16 de 17 cartões aplicados e conferidos; Abertura falta); opções de Cliente: VO-08 | ok (Número, Status, Abertura, Prevista, Prioridade); Cliente: D-05 | ok (CSV com o filtro) | — | ok | ok | ok | ok |
 | Nova OS (`/ordens/nova`) | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
 | Ficha: cabeçalho | — | ok | ok (Editar a OS) | ok (Cancelar, Arquivar) | — | — | — | — | ok (Exportar em PDF) | ok (Arquivar atividades abre a confirmação; Abrir relatório abre nova aba; Ajustar a situação abre o painel com Aplicar e fechar; Cancelar a OS pede confirmação) | ok | ok | ok |
-| Ficha › Geral | ok (Nova atividade, Planejar visitas) | ok | ok (resumo, cliente, local, atividade) | ok (Arquivar atividade; não clicado) | — | — | — | — | — | — | falta | ok | falta |
-| Ficha › Formulários | ok (Responder abre a execução) | ok (2 formulários) | ok (Visibilidade + Salvar grava no banco) | ok (Arquivar e Desarquivar); filtro de arquivados: VO-25 | ok (Pesquisar por nome) | ok (Tipo de formulário, Mostrar só os arquivados) | — | — | — | — | falta | ok | falta |
-| Ficha › Vínculos | ok (Adicionar vínculo: busca a OS-1257 e liga) | ok (aparece nos dois lados) | — | ok (Remover o vínculo) | ok | ok (Filtrar por: só os tipos que existem) | — | — | — | — | falta | ok | falta |
-| Ficha › Produtos | ok (Registrar uso do produto; item entra e o total soma) | ok | ok (lápis: quantidade 2, total recalculado) | ok (lixeira com confirmação) | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Serviços | ok (Adicionar serviço, Linha livre) | ok (Previsto e executado) | ok (quantidade 2 × R$ 850,00 = R$ 1.700,00) | ok (Excluir item da OS, com confirmação) | — | — | — | — | — | — | falta | ok | falta |
-| Ficha › Despesas | ok (Adicionar despesa: entra "A aprovar") | ok | D-09 (a despesa do escritório não tem editar) | ok (em Financeiro › Despesas de campo › Detalhes › Excluir, com motivo; VO-15) | — | — | — | — | — | VO-14 (Abrir no financeiro) | falta | ok | falta |
-| Ficha › Movimentações | ok (Conferir materiais; Solicitar compra abre o pedido) | ok | — | — | — | — | — | — | — | — | falta | ok | falta |
-| Ficha › Anexos | ok (Adicionar anexo: foto ou documento) | ok (vazia) | — | falta | ok | — | — | — | — | — | falta | ok | falta |
-| Ficha › Orçamentos | ok (Adicionar orçamento; Vincular existente avisa que não há) | ok (vazia) | — | — | — | — | — | — | — | — | falta | ok | falta |
-| Ficha › Comentários | ok (interna, externa, entre equipes) | ok | — (conversa: a mensagem enviada só tem Responder) | — | — | — | — | — | — | — | falta | ok | falta |
-| Ficha › Histórico | — | ok (Por dia, Resumo; Tudo, Atendimento, Valores, Sistema) | — | — | — | ok | — | — | — | — | falta | ok | falta |
-| Ficha › Cobrança | ok (sem OS concluída: "Conclua a OS para faturar."; concluída sem item executado: o atalho abre Serviços; Faturar não clicado) | ok; VO-16 | — | — | — | — | — | — | — | — | falta | ok | falta |
+| Ficha › Geral | ok (Nova atividade, Planejar visitas) | ok | ok (resumo, cliente, local, atividade) | ok (Arquivar atividade; não clicado) | — | — | — | — | — | — | ok (só ver OS: sem lápis e sem Nova atividade; sem acesso a OS: "Sem permissão") | ok | ok |
+| Ficha › Formulários | ok (Responder abre a execução) | ok (2 formulários) | ok (Visibilidade + Salvar grava no banco) | ok (Arquivar e Desarquivar); filtro de arquivados: VO-25 | ok (Pesquisar por nome) | ok (Tipo de formulário, Mostrar só os arquivados) | — | — | — | — | ok (só ver OS: sem Responder, Arquivar e Salvar) | ok | ok |
+| Ficha › Vínculos | ok (Adicionar vínculo: busca a OS-1257 e liga) | ok (aparece nos dois lados) | — | ok (Remover o vínculo) | ok | ok (Filtrar por: só os tipos que existem) | — | — | — | — | ok (só ver OS: sem Adicionar vínculo) | ok | ok |
+| Ficha › Produtos | ok (Registrar uso do produto; item entra e o total soma) | ok | ok (lápis: quantidade 2, total recalculado) | ok (lixeira com confirmação) | — | — | — | — | — | — | ok (só ver OS: sem Registrar uso) | ok | ok |
+| Ficha › Serviços | ok (Adicionar serviço, Linha livre) | ok (Previsto e executado) | ok (quantidade 2 × R$ 850,00 = R$ 1.700,00) | ok (Excluir item da OS, com confirmação) | — | — | — | — | — | — | ok (só ver OS: sem Adicionar serviço) | ok | ok |
+| Ficha › Despesas | ok (Adicionar despesa: entra "A aprovar") | ok | D-09 (a despesa do escritório não tem editar) | ok (em Financeiro › Despesas de campo › Detalhes › Excluir, com motivo; VO-15) | — | — | — | — | — | VO-14 (Abrir no financeiro) | ok (sem o financeiro a aba some) | ok | ok |
+| Ficha › Movimentações | ok (Conferir materiais; Solicitar compra abre o pedido) | ok | — | — | — | — | — | — | — | — | ok (só ver OS: só a lista) | ok | ok |
+| Ficha › Anexos | ok (Adicionar anexo: documento PDF entra na grade e o contador vira 1) | ok | — | ok (Excluir documento, com confirmação; contador volta a 0); fica na seção recolhida: D-11 | ok | — | — | — | — | — | ok (só ver OS) | ok | ok |
+| Ficha › Orçamentos | ok (Adicionar orçamento; Vincular existente avisa que não há) | ok (vazia) | — | — | — | — | — | — | — | — | ok (só ver OS) | ok | ok |
+| Ficha › Comentários | ok (interna, externa, entre equipes) | ok | — (conversa: a mensagem enviada só tem Responder) | — | — | — | — | — | — | — | ok (só ver OS) | ok | ok |
+| Ficha › Histórico | — | ok (Por dia, Resumo; Tudo, Atendimento, Valores, Sistema) | — | — | — | ok | — | — | — | — | ok (só ver OS) | ok | ok |
+| Ficha › Cobrança | ok (sem OS concluída: "Conclua a OS para faturar."; concluída sem item executado: o atalho abre Serviços; Faturar não clicado) | ok; VO-16 | — | — | — | — | — | — | — | — | ok (sem o financeiro a aba some) | ok | ok |
 | Relatório da OS | — | ok | — | — | — | — | — | — | ok (Imprimir / PDF) | — | ok | ok | ok |
 | Etapas com prazo | ok (na OS: Prazos e etapas › Adicionar etapas, com o modelo reativado em Configurações) | ok (OS-1256, etapa atual e limite) | ok (Avançar etapa: vira Concluído, com quem e quando) | — | — | ok (Status: Ativo 1 e depois 0, Concluído 0 e depois 1, Atrasado 0, Vence hoje 0, o limite é amanhã; Modelo 1; "Usado em" do modelo passa a 1, com o VO-23) | — | — | — | — | ok | ok | ok |
 | Cumprimento de prazos | — | ok | — | — | — | ok (Contrato: 3 de 23; Cliente Clínica Vitta: 3 chamados, os 3 da Clínica; opções em ordem alfabética) | — | — | ok (PDF do cliente) | ok | ok | D-01 | ok |
