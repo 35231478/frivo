@@ -58,7 +58,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-04 | Média | Clientes | A coluna "Nome" mostra o fantasia, mas a ordem era pela razão social: "Edifício Atrium Office" vinha logo depois de "Academia" | Abrir Clientes (ordem padrão) | PR #1056 |
 | VO-05 | Média | Estoque e Veículos | "Importar planilha" sem "Exportar para o Excel", embora a planilha já saísse do servidor | Mais ações em Estoque ou Veículos | PR #1062 |
 | VO-06 | Baixa | Equipamentos (1440); Configurações › Categorias de produto e Cargos (390) | Erro de hidratação do React (#418) ao abrir a tela, intermitente: 3 vezes em cerca de 100 aberturas, sem repetir em 25 tentativas seguidas | Abrir a tela várias vezes e olhar o console | Em observação. Suspeita: `haQuanto` (lista de equipamentos) usa `Date.now()` no `title`. Sem correção até reproduzir |
-| VO-07 | A confirmar | Listas com cabeçalho ordenável no servidor (Orçamentos, Clientes) | No build de produção local, cerca de 1 em 3 cliques no cabeçalho não muda a ordem. O clique chega, o servidor responde em 100 ms, mas a URL não muda (duas requisições RSC por clique). No servidor de desenvolvimento, 4 em 4 cliques funcionam | Orçamentos, clicar 4 vezes em "Valor" | Falta confirmar num build novo da master antes de abrir correção |
+| VO-07 | Alta | Listas que ordenam ou filtram pela URL (Orçamentos, Clientes, Equipamentos, Estoque) e troca de mês da Agenda e do Painel | Só no build de produção: parte dos cliques não fazia nada. O servidor respondia, mas a tela e a URL ficavam iguais. Confirmado no build da master: Orçamentos perdeu 9 de 10 cliques no cabeçalho, Clientes 4, Equipamentos 6 e Estoque 7 de 8. A causa é o Next 15.5: ao trocar só a busca, ele reaproveita a página e, com `loading.tsx` na rota, a tela nova às vezes nunca é aplicada | Build de produção, Orçamentos, clicar 10 vezes em "Valor" | PR #1121 (tira o `loading.tsx` das seis rotas; 0 cliques perdidos) |
 | VO-08 | Média | Filtro Cliente de OS, Atividades, Agenda, Equipamentos, Orçamentos (e Contratante) e Contratos | As opções mostram o fantasia, mas vinham na ordem da razão social: Academia, Edifício, Casa, Clínica... | OS › Filtros › Cliente | PR #1066 |
 | VO-09 | Baixa | App do técnico › equipamento da OS | O texto para leitor de tela do progresso conta as fotos de antes e depois ("0 de 20"); o rodapé não ("Faltam 18") | Abrir um equipamento com fotos mínimas no tipo de OS e ler `[data-progresso]` | Aberto. Só leitor de tela; a barra visível não mostra número |
 | VO-10 | Baixa | App do técnico › Chat (390) | O placeholder "Escreva para o escritório" sai cortado ("Escreva para o escritóri"); com nome personalizado corta mais | Chat no celular de 390 | Aberto. Os testes `chat-1-*` travam o texto; encurtar pede decidir a redação |
@@ -166,6 +166,11 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - Por que é decisão: conferir o formato recusa placas que hoje entram. É o caso de importações antigas, máquinas sem placa (empilhadeira, gerador) e veículos de fora.
 - Recomendação: aceitar os dois formatos brasileiros e, para o resto, uma opção "Sem placa ou placa de fora" que libera o texto livre. Antes, conferir quantas placas fora do formato já existem na base.
 
+**D-14. Nenhum sinal de carregamento ao trocar de tela.**
+- O problema: para corrigir o VO-07, as listas de Orçamentos, Clientes, Equipamentos, Estoque, a Agenda e o Painel deixaram de mostrar o esqueleto ao entrar. A tela anterior fica parada até a nova chegar. Na base local isso leva de 110 a 180 ms; com a rede de um técnico, pode passar de um segundo sem resposta visível.
+- Por que é decisão: muda o que a pessoa vê ao navegar, e o sistema não tem hoje um indicador geral de carregamento.
+- Recomendação: um indicador no próprio item do menu clicado, com o `useLinkStatus` do Next, que vale para todas as telas. Não voltar o `loading.tsx` nessas rotas. Se a espera incomodar só numa tela, usar um `Suspense` com esqueleto dentro da página.
+
 ## 4. Mapa
 
 ### 4.1 Painel e Agenda
@@ -205,7 +210,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Atividades (`/atividades`) | ok (Nova OS) | ok (98, 50 por página) | ok (abre a OS) | — | ok | ok (Cliente 12, Situação concluída 61, Agendamento 18/12: 4, Arquivadas 0: iguais ao banco); opções de Cliente: VO-08 | ok (Identificador, Data, Cliente) | ok (CSV) | — | ok (Exportar, Otimizador de rotas) | ok | ok | ok |
-| Orçamentos (lista) | ok | ok | ok | ok (Cancelar orçamento) | ok | ok (7 cartões; Cancelados ok) | VO-07 (Código, Situação, Valor ok; Nome e Criado perderam cliques); Cliente: D-05 | ok (CSV) | ok (PDF por linha) | ok | ok | ok | ok |
+| Orçamentos (lista) | ok | ok | ok | ok (Cancelar orçamento) | ok | ok (7 cartões; Cancelados ok) | ok após PR #1121 (antes, VO-07: cliques perdidos); Cliente: D-05 | ok (CSV) | ok (PDF por linha) | ok | ok | ok | ok |
 | Orçamento: novo e editar | ok | ok | ok | ok (excluir item) | — | — | — | — | — | — | ok | ok | ok |
 | Orçamento: ficha | — | ok | ok | ok (Cancelar) | — | — | — | — | ok | ok (Mais ações: Gerar PDF e Abrir o link do cliente abrem nova aba; Cliente aprovou abre o registro da aprovação; Cancelar orçamento pede confirmação) | ok | ok | ok |
 
@@ -329,7 +334,10 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
 
 ## 5. Próximos passos desta frente
 
-1. Confirmar o VO-07 num build novo da master.
+1. VO-07, feito (PR #1121). O clique perdido foi confirmado no build da master e corrigido nas seis rotas que leem a URL no servidor.
+   - Medida (cliques perdidos, antes e depois): Orçamentos 9 de 10 → 0; Clientes 4 de 10 → 0; Equipamentos 6 de 10 → 0; Estoque 7 de 8 → 0 de 10; Painel 6 de 8 → 0; Agenda 3 de 8 → 0.
+   - Ficaram com `loading.tsx`, porque não perderam cliques: OS, Contratos, Veículos e Projetos, 8 de 8 com troca direta da URL. Pendências também ficou: perde 4 de 8, mas a tela não troca a URL, então não afeta o uso.
+   - Sem o esqueleto, a entrada pelo menu nessas telas leva de 110 a 180 ms na base local: D-14.
 2. Robô, acessibilidade (`docs/varredura/robo/acessibilidade.md`), nas telas do operacional.
 
    Nomes e rótulos, feito (PR #1117; o axe-core não acha mais nenhuma violação nas seis rotas):
