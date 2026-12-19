@@ -7,7 +7,7 @@ import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/avisos";
-import { classTribsDoCst, cstDe, nomeCst, rotuloClassTrib, rotuloIndOp } from "@/lib/nfse/classificacao-ibscbs";
+import { classTribsDoCst, cstComTributacao, cstDe, nomeCst, rotuloClassTrib, rotuloIndOp } from "@/lib/nfse/classificacao-ibscbs";
 import { CSTS_IBSCBS, INDICADORES_OPERACAO, PUBLICACAO_CCLASSTRIB } from "@/lib/nfse/tabelas-ibscbs";
 import { ANCORA_IBSCBS_PADRAO } from "@/lib/navegacao/configuracoes";
 
@@ -83,6 +83,7 @@ export function ClassificacaoIbsCbsPadrao() {
       </div>
       <p className="text-xs text-ink-muted" data-ibscbs-padrao-resumo>
         {cst ? `CST ${cst}: ${nomeCst(cst)}. ` : ""}
+        {cst && !cstComTributacao(cst) ? "Sem tributação a declarar: a nota vai sem o indicador da operação. " : ""}
         {proprios > 0 ? `${proprios} ${proprios === 1 ? "serviço tem" : "serviços têm"} classificação própria. ` : "Nenhum serviço tem classificação própria. "}
         Tabela oficial de {dataPt(PUBLICACAO_CCLASSTRIB)}.
       </p>

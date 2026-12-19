@@ -53,14 +53,14 @@ describe("tabelas oficiais (CFF 30/10/2026 e Anexo VII v1.03.00)", () => {
 describe("classificacaoDoServico (a do serviço; sem ela, o padrão da empresa)", () => {
   const empresa = { ibscbsClassTribPadrao: "000001", ibscbsIndOpPadrao: "050101" };
   it("serviço sem classificação usa a da empresa", () => {
-    expect(classificacaoDoServico({}, empresa)).toEqual({ cst: "000", classTrib: "000001", indOp: "050101", origem: "empresa" });
+    expect(classificacaoDoServico({}, empresa)).toEqual({ cst: "000", classTrib: "000001", indOp: "050101", comTributacao: true, origem: "empresa" });
     expect(classificacaoDoServico(null, empresa)?.origem).toBe("empresa");
   });
   it("a do serviço vale; o cIndOp vem campo a campo", () => {
     const outro = classTribsDoCst("410")[0].codigo;
-    expect(classificacaoDoServico({ ibscbsClassTrib: outro }, empresa)).toEqual({ cst: "410", classTrib: outro, indOp: "050101", origem: "servico" });
-    expect(classificacaoDoServico({ ibscbsClassTrib: outro, ibscbsIndOp: "050102" }, empresa)?.indOp).toBe("050102");
-    expect(classificacaoDoServico({ ibscbsIndOp: "050102" }, empresa)).toEqual({ cst: "000", classTrib: "000001", indOp: "050102", origem: "empresa" });
+    expect(classificacaoDoServico({ ibscbsClassTrib: outro }, empresa)).toEqual({ cst: "410", classTrib: outro, indOp: null, comTributacao: false, origem: "servico" });
+    expect(classificacaoDoServico({ ibscbsClassTrib: "200001", ibscbsIndOp: "050102" }, empresa)?.indOp).toBe("050102");
+    expect(classificacaoDoServico({ ibscbsIndOp: "050102" }, empresa)).toEqual({ cst: "000", classTrib: "000001", indOp: "050102", comTributacao: true, origem: "empresa" });
   });
   it("sem classificação nenhuma = null (a nota sai como hoje); código fora da tabela é ignorado", () => {
     expect(classificacaoDoServico({}, {})).toBeNull();
