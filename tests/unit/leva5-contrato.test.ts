@@ -56,7 +56,7 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
   return { status: res.status, json: (res.headers.get("content-type") ?? "").includes("json") ? await res.json().catch(() => null) : null };
 }
 
-const ASSINATURA = { nome: "Maria Gestora", cpf: "390.533.447-05", assinaturaUrl: `data:image/png;base64,${"A".repeat(40)}` };
+const ASSINATURA = { nome: "Maria Gestora", cpf: "390.533.447-05", assinaturaUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" }; // SEG-24: um PNG de verdade (1×1)
 const agora = new Date();
 const MES = agora.getMonth() + 1;
 const ANO = agora.getFullYear();

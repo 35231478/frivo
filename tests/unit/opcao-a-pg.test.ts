@@ -48,7 +48,8 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
   const res: Response = await mod[metodo](req, { params: Promise.resolve(params) });
   return { status: res.status, json: (res.headers.get("content-type") ?? "").includes("json") ? await res.json().catch(() => null) : null };
 }
-const ASSINATURA = "data:image/png;base64," + "A".repeat(200);
+// SEG-24: a assinatura pública é conferida pelos bytes, então aqui vai um PNG de verdade (1×1)
+const ASSINATURA = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const aprovar = (token: string) => chamar("publico/orcamentos/[token]/aprovar", "POST", { token }, { nome: "Juliana Ramos", cpf: "123.456.789-09", assinaturaUrl: ASSINATURA });
 
 /** "Agora": 15/11/2026, meio-dia em Brasília */

@@ -293,7 +293,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-A — periodicidade e rotina d
     expect((await execucao(b.id, 2026, 11)).situacao).toBe("AGUARDANDO");
 
     // O cliente aprova pelo link
-    const ap = await chamar("publico/medicoes/[token]/aprovar", "POST", { token: mb.tokenPublico }, { nome: "Carlos Cliente", cpf: "123.456.789-09", assinaturaUrl: "data:image/png;base64,AAAAAAAAAAAAAAAA" });
+    const ap = await chamar("publico/medicoes/[token]/aprovar", "POST", { token: mb.tokenPublico }, { nome: "Carlos Cliente", cpf: "123.456.789-09", assinaturaUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" }); // SEG-24: um PNG de verdade (1×1)
     expect([ap.status, ap.json.status]).toEqual([200, "PC_RECEBIDO"]);
     const aprovada = await prisma.medicao.findUnique({ where: { id: mb.id } });
     // QA-34: aprovada em 27/11, depois do dia 20 do contrato: vence no dia da aprovação, nunca antes

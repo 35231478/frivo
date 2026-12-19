@@ -19,6 +19,7 @@ import {
   TipoComunicacao, CanalComunicacao,
 } from "@prisma/client";
 import { anoBR, mesBR } from "@/lib/fuso";
+import { assinaturaPngNoTeto, ehAssinaturaPng, MSG_ASSINATURA_GRANDE_PUBLICA } from "@/lib/assinatura-png";
 import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
 import { cnpjValido, formatarDocumento } from "@/lib/documento";
@@ -785,8 +786,10 @@ export const aprovacaoPublicaSchema = z.object({
     (v) => v.replace(/\D/g, "").length === 11,
     "CPF inválido"
   ),
+  // SEG-24: o PNG do quadro, conferido pelos bytes, até 300 KB (antes bastava começar com "data:image/")
   assinaturaUrl: z.string().min(20, "Assinatura é obrigatória")
-    .refine((v) => v.startsWith("data:image/"), "Assinatura inválida"),
+    .refine(ehAssinaturaPng, "Assinatura inválida")
+    .refine(assinaturaPngNoTeto, MSG_ASSINATURA_GRANDE_PUBLICA),
 });
 
 // ─────────────────────────────────────────────
