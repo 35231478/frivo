@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { diaCivilPassou } from "@/lib/fuso";
 import { ipDaRequisicao, MOTIVO_RECUSA_MAX, MOTIVO_RECUSA_MIN } from "@/lib/orcamentos/ciclo";
 import { avisarResponsavel, registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
 
 const recusaSchema = z.object({
   nome: z.string().trim().min(3, "Informe seu nome.").max(120),
@@ -23,8 +24,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     return NextResponse.json({ erro: e.nome?.[0] ?? e.motivo?.[0] ?? "Dados inválidos" }, { status: 400 });
   }
 
-  const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { id: true, empresaId: true, status: true, validadeEm: true } });
+  const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_VALIDADE_ORCAMENTO, status: true, validadeEm: true } });
   if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
   if (orcamento.status !== "ENVIADO") return NextResponse.json({ erro: "Este orçamento não está disponível para resposta" }, { status: 400 });
   if (diaCivilPassou(orcamento.validadeEm)) return NextResponse.json({ erro: "Orçamento vencido: a validade terminou." }, { status: 410 });
 

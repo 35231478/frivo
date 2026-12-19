@@ -8,6 +8,8 @@ import { metadataImpressaoMedicao } from "@/lib/impressao/titulo-arquivo-server"
 import { abertaPeloPortal } from "@/lib/portal/fatura-portal";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { medicaoCancelada } from "@/lib/publico/cancelado";
+import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
 
@@ -29,6 +31,8 @@ export default async function ImprimirMedicaoPage({ params, searchParams }: { pa
   if (!medicao) notFound();
   // SEG-12: cancelada, a impressão também mostra só "cancelado"
   if (medicaoCancelada(medicao.status)) return <DocumentoCancelado />;
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await medicaoVencidaNoLink(medicao)) return <LinkVencido />;
 
   // DOC-42: as mesmas seções da página (consolidado, resumo mensal e relatórios do mês), com as fotos por referência
   // no tamanho de impressão (DOC-44)

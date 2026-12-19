@@ -8,6 +8,8 @@ import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { orcamentoCancelado } from "@/lib/publico/cancelado";
+import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
 // Título = nome do arquivo ao salvar em PDF: "Orçamento 2026-0015 - CLIENTE" (antes: "Imprimir Orçamento | Frivo")
@@ -30,6 +32,8 @@ export default async function ImprimirOrcamentoPage({
   if (!orcamento) notFound();
   // SEG-12: cancelado, a impressão também mostra só "cancelado"
   if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado />;
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido />;
 
   const proposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   const equipamentos = proposta && orcamento.equipamentosCobertos.length

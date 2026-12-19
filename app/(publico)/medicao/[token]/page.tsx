@@ -16,6 +16,8 @@ import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino"
 import { abertaPeloPortal, tituloDaFaturaNoPortal } from "@/lib/portal/fatura-portal";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { medicaoCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
+import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
 
@@ -48,6 +50,8 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
   if (!medicao) notFound();
   // SEG-12: cancelada, o link mostra só "cancelado" (antes: o aviso em cima e o documento inteiro, com CNPJ e valores)
   if (medicaoCancelada(medicao.status)) return <DocumentoCancelado />;
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await medicaoVencidaNoLink(medicao)) return <LinkVencido />;
 
   const doc = medicao.avulsa || peloPortal ? "Fatura" : "Medição";
   const aguardando = medicao.status === "AGUARDANDO_APROVACAO";

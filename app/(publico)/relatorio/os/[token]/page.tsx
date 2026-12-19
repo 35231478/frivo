@@ -15,6 +15,8 @@ import { getPortalBranding } from "@/lib/portal-server";
 import { abertaPeloPortal, ROTULO_IMPRIMIR_PORTAL } from "@/lib/portal/paginas-publicas";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { Printer } from "lucide-react";
+import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Relatório da OS", robots: { index: false, follow: false } };
@@ -28,6 +30,8 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
   // O seletor PT EN ES do Field: o idioma vem no endereço (sem ele, português)
   const idioma = idiomaDoEndereco(sp?.idioma);
   const base = `/relatorio/os/${token}`;
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
   // As fotos não vão dentro do HTML: cada uma aponta para /relatorio/os/<token>/foto/<ref> (miniatura; a cheia no toque)
   const r = await relatorioPorToken(token, { fotos: "referencia" });
   if (!r) notFound();

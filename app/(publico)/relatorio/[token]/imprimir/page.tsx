@@ -6,6 +6,8 @@ import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { executadoPorDoRelatorio } from "@/lib/relatorio-os/executado-por-server";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { metadataImpressaoRelatorio } from "@/lib/impressao/titulo-arquivo-server";
+import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 import { portalSemValores } from "@/lib/portal/valores-server";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +18,8 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 
 export default async function ImprimirRelatorioPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
   // As fotos vêm pela rota de foto do link, já no tamanho de impressão (não dentro do HTML)
   const dados = await carregarRelatorioComFotosPeloLink(token, true);
   if (!dados) notFound();

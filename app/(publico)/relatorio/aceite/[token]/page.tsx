@@ -15,6 +15,8 @@ import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { osCancelada } from "@/lib/publico/cancelado";
 import { rotuloDaOs, temRessalva } from "@/lib/os/aceite";
 import { formatarData } from "@/lib/utils";
+import { aceiteVencidoNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Confirmação de serviço", robots: { index: false, follow: false } };
@@ -26,6 +28,8 @@ export const metadata: Metadata = { title: "Confirmação de serviço", robots: 
  */
 export default async function AceitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await aceiteVencidoNoLink(token)) return <LinkVencido />;
   const aceite = await aceitePorToken(token);
   if (!aceite) notFound();
   const os = aceite.ordemServico;
