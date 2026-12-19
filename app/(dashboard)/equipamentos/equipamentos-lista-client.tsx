@@ -78,7 +78,6 @@ function identificadores(e: Pick<EquipLinha, "numeroSerie" | "patrimonio">) {
   return [e.numeroSerie && `S/N ${e.numeroSerie}`, e.patrimonio && `TAG ${e.patrimonio}`].filter(Boolean).join(" · ");
 }
 
-/** "Unidade · Setor · Ambiente" (o que houver). */
 /** "Recepção · 2º andar" — ambiente primeiro, setor como complemento. */
 function ambienteTexto(e: Pick<EquipLinha, "setor" | "ambiente">): string | null {
   const a = ambienteEquipamento(e);
