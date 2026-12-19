@@ -211,6 +211,8 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo
 
 Um achado conhecido e aceito vai para `excecoes.mjs`, com motivo e quem aceitou. Ele sai da lista principal e aparece na seção "Aceitos" do relatório.
 
+Para o relatório já gravado refletir uma exceção nova sem rodar a varredura de novo, `npm run robo:reaplicar-excecoes` refaz `relatorio.md` e `relatorio.json` a partir do `relatorio.json` da última rodada. Ele não abre navegador nem servidor e não toca no banco.
+
 ## Ruído conhecido do próprio robô
 
 - `Cannot read properties of undefined (reading 'waiting')` (Chromium) e `undefined is not an object (evaluating '….waiting')` (WebKit): o registro do PWA lê o service worker que o robô bloqueia. Ele é ignorado.

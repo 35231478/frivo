@@ -7,14 +7,14 @@ Os prints de cada achado ficam no artefato `robo-varredura` do GitHub Actions (p
 
 - Rotas descobertas: 237 (178 fixas, 59 com registro); visitadas: 223; sem cobertura: 14.
 - Telas abertas: 804; cliques: 3080; escritas bloqueadas na exploração: 495.
-- Achados: 66 (79 ocorrências), mais 0 aceitos na lista de exceções.
+- Achados: 63 (76 ocorrências), mais 3 aceitos na lista de exceções.
 
 | Tipo | Gravidade | Achados |
 |---|---|---|
 | Erro de servidor | grave | 2 |
 | Diferença entre servidor e navegador (hidratação do React) | media | 35 |
-| Requisição com 4xx/5xx inesperado | media | 4 |
-| Erro no console | media | 3 |
+| Requisição com 4xx/5xx inesperado | media | 2 |
+| Erro no console | media | 2 |
 | Botão que não faz nada | leve | 14 |
 | Texto cortado no topo | leve | 8 |
 
@@ -74,13 +74,6 @@ Cada linha é um achado; "Onde" diz em quais perfis e larguras ele apareceu. Gra
 | Tela | Achado | Detalhe | Onde | Print |
 |---|---|---|---|---|
 | `/configuracoes/categorias-produto` | Diferença entre servidor e navegador (hidratação do React) (media) | React #418 (HTML) (depois de um clique) | admin 1440 | prints/0008-admin-1440-configuracoes_categorias-produto.png |
-
-### configuracoes/dados-fiscais
-
-| Tela | Achado | Detalhe | Onde | Print |
-|---|---|---|---|---|
-| `/configuracoes/dados-fiscais` | Requisição com 4xx/5xx inesperado (media) | GET /api/fiscal/municipio → 404 (depois de um clique) | admin 1440 | prints/0014-admin-1440-configuracoes_dados-fiscais.png |
-| `/configuracoes/dados-fiscais` | Erro no console (media) | Failed to load resource: the server responded with a status of 404 (Not Found) (depois de um clique) | admin 1440 | prints/0014-admin-1440-configuracoes_dados-fiscais.png |
 
 ### configuracoes/email
 
@@ -168,7 +161,6 @@ Cada linha é um achado; "Onde" diz em quais perfis e larguras ele apareceu. Gra
 | Tela | Achado | Detalhe | Onde | Print |
 |---|---|---|---|---|
 | `/financeiro/competencia` | Diferença entre servidor e navegador (hidratação do React) (media) | React #418 (HTML) (depois de um clique) | admin 1440 | prints/0009-admin-1440-financeiro_competencia.png |
-| `/financeiro/competencia` | Requisição com 4xx/5xx inesperado (media) | GET /api/contas-pagar/cmxkucg76041f7draszhouybs/editar → 409 (depois de um clique) | admin 1440 | prints/0009-admin-1440-financeiro_competencia.png |
 
 ### financeiro/contas-bancarias
 
@@ -339,5 +331,9 @@ O robô bloqueia toda chamada para fora (servidor e navegador). Estes são os de
 
 ## Aceitos (lista de exceções)
 
-Nenhum (a lista fica em `tests/robo/excecoes.mjs`).
+| Tela | Achado | Detalhe | Motivo |
+|---|---|---|---|
+| `/configuracoes/dados-fiscais` | Requisição com 4xx/5xx inesperado | GET /api/fiscal/municipio → 404 (depois de um clique) | a busca do código IBGE depende de ViaCEP/BrasilAPI, bloqueados pelo robô; o 404 vem com o motivo e a tela o mostra |
+| `/financeiro/competencia` | Requisição com 4xx/5xx inesperado | GET /api/contas-pagar/cmxkucg76041f7draszhouybs/editar → 409 (depois de um clique) | conta paga ou cancelada: o 409 traz o motivo ("Conta já paga não muda") e a edição o mostra (previsto) |
+| `/configuracoes/dados-fiscais` | Erro no console | Failed to load resource: the server responded with a status of 404 (Not Found) (depois de um clique) | o mesmo 404 da busca do código IBGE (ViaCEP/BrasilAPI bloqueados pelo robô), registrado pelo navegador |
 

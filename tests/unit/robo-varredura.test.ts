@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { motivoBanco, motivoEndereco, exigirBancoDeTeste, hostLocal } from "../robo/seguranca.mjs";
 import { ambienteDoServidor } from "../robo/servidor.mjs";
 import { padraoDaPasta, regexDoPadrao, resolverDinamicas, descobrirRotas, areaDaRota, moduloDaRota, caminhoComTokenInexistente } from "../robo/rotas.mjs";
-import { excecaoDe } from "../robo/excecoes.mjs";
+import { excecaoDe, EXCECOES } from "../robo/excecoes.mjs";
+import { ocorrenciasDoJson, resultadoDoJson } from "../robo/reaplicar-excecoes.mjs";
 import { montarRelatorio, normalizarDetalhe } from "../robo/relatorio.mjs";
 import { cpfValido, cnpjValido, CADASTROS_FORA } from "../robo/formularios.mjs";
 import { NUNCA_CLICAR } from "../robo/explorar.mjs";
@@ -487,5 +488,30 @@ describe("robô: celular de verdade (WebKit)", () => {
     const { so, comuns } = soNoWebkit(safari, chrome);
     expect(so).toEqual([{ tipo: "imagem-quebrada", detalhe: "/a.heic" }]);
     expect(comuns).toHaveLength(2);
+  });
+});
+
+describe("robô: reaplicar as exceções ao relatório gravado", () => {
+  const relatorio = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../docs/varredura/robo/relatorio.json"), "utf8"));
+
+  it("desfaz o agrupamento: uma ocorrência por perfil e tela, com o print na mesma ordem", () => {
+    const occ = ocorrenciasDoJson({ achados: [{ perfil: "admin", tela: "1440", padrao: "/x", caminho: "/x", modulo: "x", tipo: "botao-sem-acao", detalhe: "Lista [button]", titulo: "t", gravidade: "leve", onde: ["admin 1440", "financeiro 390"], prints: ["a.png", "b.png"] }] });
+    expect(occ).toEqual([
+      { perfil: "admin", tela: "1440", padrao: "/x", caminho: "/x", modulo: "x", tipo: "botao-sem-acao", detalhe: "Lista [button]", print: "a.png" },
+      { perfil: "financeiro", tela: "390", padrao: "/x", caminho: "/x", modulo: "x", tipo: "botao-sem-acao", detalhe: "Lista [button]", print: "b.png" },
+    ]);
+  });
+
+  it("refazer o relatório gravado dá o mesmo relatório (ida e volta)", () => {
+    const md = fs.readFileSync(path.resolve(__dirname, "../../docs/varredura/robo/relatorio.md"), "utf8");
+    const { md: refeito } = montarRelatorio(resultadoDoJson(relatorio, md), { excecoes: EXCECOES });
+    expect(refeito + "\n").toBe(md);
+  });
+
+  it("o 404 do código IBGE e o 409 da conta paga na competência estão aceitos, com motivo", () => {
+    const aceitos = relatorio.aceitos.map((a: { padrao: string; detalhe: string; motivoAceito: string }) => `${a.padrao} ${a.detalhe}`);
+    expect(aceitos.some((a: string) => a.startsWith("/configuracoes/dados-fiscais GET /api/fiscal/municipio → 404"))).toBe(true);
+    expect(aceitos.some((a: string) => /^\/financeiro\/competencia GET \/api\/contas-pagar\/[^/]+\/editar → 409/.test(a))).toBe(true);
+    expect(excecaoDe({ tipo: "requisicao-com-erro", padrao: "/financeiro/competencia", perfil: "admin", tela: "1440", detalhe: "GET /api/contas-pagar/abc/editar → 500" })).toBeUndefined();
   });
 });

@@ -24,6 +24,7 @@
     "robo:acessibilidade": "node tests/robo/acessibilidade.mjs",
     "robo:webkit": "node tests/robo/webkit.mjs",
     "robo:servidor": "node tests/robo/servidor.mjs",
+    "robo:reaplicar-excecoes": "node tests/robo/reaplicar-excecoes.mjs",
     "despoluicao:baseline": "DESPOLUICAO_BASELINE=atualizar vitest run tests/unit/despoluicao-ratchet.test.ts",
     "prints:vendas": "node scripts/vendas/gerar-prints.mjs",
     "typecheck": "node --max-old-space-size=10240 node_modules/typescript/bin/tsc --noEmit",
