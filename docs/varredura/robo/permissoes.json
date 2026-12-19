@@ -1,0 +1,759 @@
+{
+  "modo": "completo",
+  "quando": "2026-12-18T22:45:56.917Z",
+  "duracaoMin": 2,
+  "resumo": {
+    "permissoes": 96,
+    "verificacoes": 81,
+    "achados": 2,
+    "graves": 1
+  },
+  "achados": [
+    {
+      "codigo": "SEG-10",
+      "seg": "SEG-10",
+      "suite": "permissao",
+      "verificacao": "valores ocultos",
+      "permissao": "orcamentos.verCusto",
+      "detalhe": "orcamentos.verCusto: GET /api/produtos: [0].margemVenda=60, [1].margemVenda=60 para quem não pode ver custo",
+      "arquivo": null,
+      "grave": true,
+      "severidade": "Alta"
+    },
+    {
+      "codigo": "PERM-01",
+      "seg": null,
+      "suite": "permissao",
+      "verificacao": "botão",
+      "permissao": "ordens.editar",
+      "detalhe": "ordens.editar: \"Editar a OS-n\" aparece em /ordens/[id] para quem não pode editar",
+      "arquivo": null,
+      "grave": false,
+      "severidade": "Média"
+    }
+  ],
+  "matriz": {
+    "ordens.visualizar": {
+      "apiSem": "ok (48)",
+      "apiCom": "ok",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "ordens.criar": {
+      "apiSem": "ok (4)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "ordens.editar": {
+      "apiSem": "ok (44)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "\"Editar a OS-1265\" aparece sem a permissão em /ordens/cmxkuceao00ih7dranjqyoply",
+      "valores": "—"
+    },
+    "ordens.concluir": {
+      "apiSem": "ok (1)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "ordens.excluir": {
+      "apiSem": "ok (3)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "ordens.liberarSemPedido": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "ordens.enviarRelatorio": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "ordens.conferirMateriais": {
+      "apiSem": "ok (2)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "ordens.concluirSemFotos": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "conversas.visualizar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "conversas.enviar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "clientes.visualizar": {
+      "apiSem": "ok (7)",
+      "apiCom": "ok",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "clientes.criar": {
+      "apiSem": "ok (1)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "clientes.editar": {
+      "apiSem": "ok (12)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "clientes.excluir": {
+      "apiSem": "ok (2)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "equipamentos.visualizar": {
+      "apiSem": "ok (7)",
+      "apiCom": "ok",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "equipamentos.criar": {
+      "apiSem": "ok (3)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "equipamentos.editar": {
+      "apiSem": "ok (6)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "equipamentos.excluir": {
+      "apiSem": "ok (2)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "pmoc.visualizar": {
+      "apiSem": "ok (16)",
+      "apiCom": "ok",
+      "menu": "— (fora do menu)",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "pmoc.criar": {
+      "apiSem": "ok (6)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "pmoc.editar": {
+      "apiSem": "ok (24)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "pmoc.excluir": {
+      "apiSem": "ok (3)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "ocorrencias.tratarParado": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "ocorrencias.tratarAtencao": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "ocorrencias.tratarReclamacao": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "ocorrencias.tratarImpedimento": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "retornos.visualizar": {
+      "apiSem": "ok (1)",
+      "apiCom": "ok",
+      "menu": "— (fora do menu)",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "retornos.gerenciar": {
+      "apiSem": "ok (7)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "projetos.visualizar": {
+      "apiSem": "ok (19)",
+      "apiCom": "ok",
+      "menu": "— (fora do menu)",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "projetos.criar": {
+      "apiSem": "ok (1)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "projetos.editar": {
+      "apiSem": "ok (41)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "projetos.excluir": {
+      "apiSem": "ok (2)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "projetos.verCusto": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "ok (27 GET)"
+    },
+    "projetos.medicoes": {
+      "apiSem": "ok (12)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "calendario.visualizar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "qrcodes.visualizar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "menu": "— (fora do menu)",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "qrcodes.gerenciar": {
+      "apiSem": "ok (2)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "estoque.visualizar": {
+      "apiSem": "ok (3)",
+      "apiCom": "ok",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "estoque.gerenciar": {
+      "apiSem": "ok (9)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "estoque.separar": {
+      "apiSem": "ok (7)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "estoque.contar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "estoque.aprovarContagem": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "compras.visualizar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "menu": "— (fora do menu)",
+      "url": "— (sem tela)",
+      "botao": "—",
+      "valores": "—"
+    },
+    "compras.gerenciar": {
+      "apiSem": "ok (3)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "orcamentos.visualizar": {
+      "apiSem": "ok (8)",
+      "apiCom": "ok",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "orcamentos.criar": {
+      "apiSem": "ok (4)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "orcamentos.editar": {
+      "apiSem": "ok (13)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "orcamentos.aprovar": {
+      "apiSem": "ok (1)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "orcamentos.excluir": {
+      "apiSem": "ok (2)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "orcamentos.verCusto": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": [
+        "GET /api/produtos: [0].margemVenda=60, [1].margemVenda=60"
+      ]
+    },
+    "orcamentos.alterarPrecoTabela": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "orcamentos.trocarVendedor": {
+      "apiSem": "ok (2)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "contratos.visualizar": {
+      "apiSem": "ok (4)",
+      "apiCom": "ok",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "contratos.criar": {
+      "apiSem": "ok (3)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "contratos.editar": {
+      "apiSem": "ok (7)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "contratos.excluir": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "atendimento.atender": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "atendimento.verTodas": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "atendimento.gerenciar": {
+      "apiSem": "ok (12)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "documentosEmpresa.visualizar": {
+      "apiSem": "ok (3)",
+      "apiCom": "ok",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "documentosEmpresa.criar": {
+      "apiSem": "ok (1)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "documentosEmpresa.editar": {
+      "apiSem": "ok (2)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "documentosEmpresa.excluir": {
+      "apiSem": "ok (1)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "licitacao.visualizar": {
+      "apiSem": "ok (4)",
+      "apiCom": "ok",
+      "menu": "— (fora do menu)",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "licitacao.criar": {
+      "apiSem": "ok (1)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "ok",
+      "valores": "—"
+    },
+    "licitacao.editar": {
+      "apiSem": "ok (6)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "licitacao.excluir": {
+      "apiSem": "ok (1)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "financeiro.visualizar": {
+      "apiSem": "ok (15)",
+      "apiCom": "ok",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "financeiro.medicoes": {
+      "apiSem": "ok (19)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "financeiro.contasReceber": {
+      "apiSem": "ok (24)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "financeiro.fluxoCaixa": {
+      "apiSem": "ok (49)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "financeiro.folha": {
+      "apiSem": "ok (11)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "financeiro.fiscal": {
+      "apiSem": "ok (14)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "financeiro.perdas": {
+      "apiSem": "ok (4)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "financeiro.anteciparReembolso": {
+      "apiSem": "ok (1)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "financeiro.encargosBoleto": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "equipes.visualizar": {
+      "apiSem": "ok (2)",
+      "apiCom": "ok",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "equipes.gerenciar": {
+      "apiSem": "ok (17)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "equipes.excluir": {
+      "apiSem": "ok (6)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "veiculos.visualizar": {
+      "apiSem": "ok (6)",
+      "apiCom": "ok",
+      "menu": "ok",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "veiculos.checklist": {
+      "apiSem": "ok (1)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "veiculos.gerenciar": {
+      "apiSem": "ok (11)",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "veiculos.excluir": {
+      "apiSem": "ok (3)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "desempenho.visualizar": {
+      "apiSem": "ok (4)",
+      "apiCom": "ok",
+      "menu": "— (fora do menu)",
+      "url": "ok",
+      "botao": "—",
+      "valores": "—"
+    },
+    "desempenho.revisar": {
+      "apiSem": "ok (5)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "desempenho.gerenciar": {
+      "apiSem": "ok (29)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "admissao.gerenciar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "documentos.criar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "documentos.gerenciar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "documentos.disciplinar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "documentos.enviar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "configuracoes.visualizar": {
+      "apiSem": "ok (19)",
+      "apiCom": "ok",
+      "url": "— (a página se guarda item a item)",
+      "botao": "—",
+      "valores": "—"
+    },
+    "configuracoes.gerenciar": {
+      "apiSem": "ok (52)",
+      "apiCom": "ok",
+      "url": "— (a página se guarda item a item)",
+      "botao": "—",
+      "valores": "—"
+    },
+    "relatorios.visualizar": {
+      "apiSem": "—",
+      "apiCom": "—",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    },
+    "relatorios.exportar": {
+      "apiSem": "ok (1)",
+      "apiCom": "ok",
+      "url": "—",
+      "botao": "—",
+      "valores": "—"
+    }
+  },
+  "soLogin": [
+    "GET /api/alertas (só login)",
+    "GET /api/busca (só login)",
+    "GET /api/cargos (só login)",
+    "GET /api/categorias-financeiras/padrao (só login)",
+    "GET /api/categorias-financeiras/plano (só login)",
+    "GET /api/categorias-financeiras (só login)",
+    "GET /api/configuracoes/qr-code (só login)",
+    "GET /api/configuracoes (só login)",
+    "GET /api/empresa (só login)",
+    "GET /api/fiscal/apoio-servico (só login)",
+    "GET /api/ia/chat (só login)",
+    "GET /api/municipios (só login)",
+    "GET /api/pedidos-cliente/alvos (só login)",
+    "GET /api/perfil/comissoes (só login)",
+    "GET /api/produtos (só login)",
+    "GET /api/push/chave (só login)",
+    "GET /api/servicos (só login)",
+    "GET /api/tecnico/desempenho (só login)",
+    "GET /api/tipos-equipamento (só login)",
+    "GET /api/tipos-os (só login)",
+    "GET /api/tipos-problema (só login)"
+  ],
+  "robustez": [
+    "GET /api/ordens/[id]/atividades/[atividadeId]/proxima-manutencao: 200 para registro de outra empresa (sem dado dela; devia ser 404)",
+    "GET /api/ordens/[id]/compartilhar: 200 para registro de outra empresa (sem dado dela; devia ser 404)",
+    "GET /api/ordens/[id]/conferencia-materiais: 200 para registro de outra empresa (sem dado dela; devia ser 404)",
+    "GET /api/ordens/[id]/equipamentos-removidos: 200 para registro de outra empresa (sem dado dela; devia ser 404)",
+    "GET /api/ordens/[id]/vinculos: 200 para registro de outra empresa (sem dado dela; devia ser 404)"
+  ]
+}

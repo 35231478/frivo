@@ -51,3 +51,6 @@ Thumbs.db
 *.start-out.log
 *.start-err.log
 .start-*.log
+
+# Robô de varredura: prints e logs de cada rodada (vão para o artefato do CI, nunca para o repo)
+/tests/robo/saida/

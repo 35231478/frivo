@@ -166,14 +166,14 @@ describe.skipIf(!URL_PG)("Devolução da sobra + Portões 2/3 (PostgreSQL real)"
     await consumirMateriais("e1", os.id, "u4", [{ id: materiais.tubo, quantidade: 1 }]); // cap: consumo não informado; tubo: sobra 1
     const f = await faturar(os.id);
     expect(f.status).toBe(422);
-    expect(f.json.erro).toBe("Para faturar, falta: informar o consumo de Capacitor 35uF 1 un e devolver ao estoque Tubo de cobre 1/4 1 m — aba Materiais & Compras.");
+    expect(f.json.erro).toBe("Para faturar, falta: informar o consumo de Capacitor 35uF 1 un e devolver ao estoque Tubo de cobre 1/4 1 m — aba Movimentações.");
     const g = await gerarMedicao(os.id);
     expect(g.status).toBe(422);
     expect(g.json.erro).toMatch(/^Para gerar a medição, falta: informar o consumo de Capacitor 35uF 1 un e devolver ao estoque Tubo de cobre 1\/4 1 m/);
     expect(await prisma.medicao.count()).toBe(0);
     // Consumo informado, mas a sobra do tubo ainda não devolvida: só o Portão 2
     await consumirMateriais("e1", os.id, "u4", [{ id: materiais.cap, quantidade: 1 }]);
-    expect((await faturar(os.id)).json.erro).toBe("Para faturar, falta: devolver ao estoque Tubo de cobre 1/4 1 m — aba Materiais & Compras.");
+    expect((await faturar(os.id)).json.erro).toBe("Para faturar, falta: devolver ao estoque Tubo de cobre 1/4 1 m — aba Movimentações.");
     // Devolvida: o portão abre (o que vier depois é a regra de faturar de sempre, não 422)
     expect((await devolver(os.id, [materiais.tubo])).status).toBe(200);
     const ok = await gerarMedicao(os.id);

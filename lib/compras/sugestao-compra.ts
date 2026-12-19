@@ -114,3 +114,14 @@ export function sugestoesDeCompra(
 export function motivoDoPreco(s: Pick<SugestaoCompra, "vezes">): string {
   return `${s.vezes} compras nos últimos ${JANELA_MESES} meses`;
 }
+
+/**
+ * Sem preço sugerido, o rótulo e a dica dizem o porquê (cobertura do operacional VO-21): "compra nova" só quando
+ * não houve compra no período; com menos compras que o mínimo, a sugestão dizia "compra nova" e "Sem compra
+ * registrada" de um produto comprado há um mês (o pedido mostrava a última compra logo depois).
+ */
+export function semPrecoSugerido(s: Pick<SugestaoCompra, "vezes">, minimo = MINIMO_COMPRAS): { rotulo: string; dica: string } {
+  if (s.vezes <= 0) return { rotulo: "compra nova", dica: `Sem compra registrada nos últimos ${JANELA_MESES} meses` };
+  const compras = s.vezes === 1 ? "1 compra" : `${s.vezes} compras`;
+  return { rotulo: "sem preço sugerido", dica: `${compras} nos últimos ${JANELA_MESES} meses: o preço sugerido pede ${minimo} ou mais` };
+}

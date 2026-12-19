@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  filtrosLigados, linhaAtividade, orderByAtividades, ordemAtividades, textoAgendamento, whereAtividades,
+  condAtividadeAtrasada, filtrosLigados, linhaAtividade, orderByAtividades, ordemAtividades, textoAgendamento, whereAtividades,
   type AtividadeDoBanco,
 } from "@/lib/atividades/lista";
 import { distanciaKm, kmDaRota, linkMapa, ordenarRota, rotasDoDia } from "@/lib/atividades/otimizador";
@@ -26,6 +26,19 @@ describe("whereAtividades", () => {
   it("Ver hoje: o dia de hoje em Brasília (de 03:00 UTC a 03:00 UTC do dia seguinte), acima do período", () => {
     const w = whereAtividades("emp", { hoje: "1", de: "2026-01-01" }, AGORA);
     expect(w.dataAgendada).toEqual({ gte: new Date("2026-12-11T03:00:00Z"), lt: new Date("2026-12-12T03:00:00Z") });
+  });
+
+  // 18/12 ("Precisa da sua atenção" do Painel operacional): o número das atrasadas abre esta lista com atrasadas=1
+  it("atrasadas=1: abertas com o prazo vencido (ou, sem prazo, o dia agendado passado), sem OS cancelada nem solicitação pendente", () => {
+    const w = whereAtividades("emp", { atrasadas: "1" }, AGORA);
+    expect(w.AND).toEqual([condAtividadeAtrasada(AGORA)]);
+    expect(condAtividadeAtrasada(AGORA)).toEqual({
+      status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
+      OR: [{ prazo: { lt: new Date("2026-12-11T00:00:00Z") } }, { prazo: null, dataAgendada: { lt: new Date("2026-12-11T03:00:00Z") } }],
+    });
+    expect(w.ordemServico).toMatchObject({ empresaId: "emp", status: { not: "CANCELADA" }, NOT: { origem: { in: ["PORTAL_CLIENTE", "WHATSAPP"] } } });
+    expect(w.arquivadaEm).toBeNull();
+    expect(whereAtividades("emp", {}, AGORA).AND).toBeUndefined();
   });
 
   it("de/até: os dias de Brasília inteiros (o até inclui o dia)", () => {

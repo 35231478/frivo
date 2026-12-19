@@ -19,8 +19,16 @@ export const maxDuration = 300;
  * A trilha: a exportação é REGISTRADA (quem, quando, qual parte) ANTES do primeiro byte — sem o registro, nada
  * sai. No fim, o registro ganha a hora de conclusão e as contagens; se der erro ou o download for interrompido,
  * o motivo.
+ *
+ * SEG-33 (varredura de segurança 18/12): é POST (o botão da tela envia um formulário; o navegador baixa do mesmo
+ * jeito). No GET, qualquer link, pré-carregamento do navegador ou página de fora com a sessão aberta gravava uma
+ * exportação e gerava o pacote inteiro. O GET agora responde 405 e não grava nada.
  */
-export async function GET(req: NextRequest) {
+export async function GET() {
+  return NextResponse.json({ erro: "Baixe pelo botão em Configurações › Exportar dados." }, { status: 405, headers: { Allow: "POST" } });
+}
+
+export async function POST(req: NextRequest) {
   const g = await exigirAdminExportacao();
   if (!g.ok) return g.resposta;
   const parte = req.nextUrl.searchParams.get("parte") ?? "tudo";

@@ -3,6 +3,7 @@
 import { Tags } from "lucide-react";
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { EditorTabelaPreco } from "@/components/cadastros/editores/editor-tabela-preco";
+import { plural } from "@/lib/texto/plural";
 
 /**
  * Tabelas de preço no padrão: inativar/reativar, impacto (clientes que voltam aos preços do catálogo).
@@ -24,7 +25,7 @@ export function TabelasPrecoTela() {
           </span>
         );
         if (col === "itens") return <span className="tabular-nums">{t._count?.itens ?? 0}</span>;
-        if (col === "uso") return t._count?.clientes ? `${t._count.clientes} cliente(s)` : "—";
+        if (col === "uso") return t._count?.clientes ? plural(t._count.clientes, "cliente", "clientes") : "—";
         return undefined;
       }}
     />

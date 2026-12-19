@@ -104,11 +104,19 @@ describe("Aguardando você", () => {
     expect(orc).toMatchObject({ principal: "Orçamento Nº 1", apoio: ["Split novo", "Validade 06/12/2026"], acao: "Aprovar", href: "/orcamento/t1", externo: true });
     expect(orc.valor).toMatch(/^R\$\s952,40$/);
     expect(med).toMatchObject({ principal: "Fatura de novembro/2026", apoio: ["Aguardando aprovação"], acao: "Ver" });
-    expect(fat).toMatchObject({ principal: "2 faturas em aberto", apoio: ["Vencimento 10/12/2026"], estado: { tom: "atrasada", rotulo: "1 vencida" } });
+    expect(fat).toMatchObject({ principal: "2 faturas em aberto", apoio: ["Próximo vencimento 10/12/2026"], estado: { tom: "atrasada", rotulo: "1 vencida" } });
     expect(fat.valor).toMatch(/150,00$/);
     expect(conf).toMatchObject({ principal: "Manutenção preventiva", apoio: ["OS-9", "Concluída 02/12/2026"], acao: "Confirmar", href: "/aceite/x" });
     expect(ped).toMatchObject({ principal: "Pedido de compra", apoio: ["3 serviços sem pedido"], acao: "Enviar" });
     expect(ct).toMatchObject({ principal: "Contrato CT-38", apoio: ["Fim da vigência 20/12/2026"], estado: { rotulo: "16 dias" }, href: null, acao: null });
+  });
+
+  it("VP-02: uma fatura em aberto mostra 'Vencimento'; com mais de uma, 'Próximo vencimento'", () => {
+    const base = { verValores: true, orcamentos: [], faturasAprovar: [], confirmar: [], pedidosSemCompra: 0, contratosVencendo: [] };
+    const uma = itensAguardando({ ...base, faturasAbertas: [{ vencimento: "2027-01-05", vencida: false, saldo: 450.5 }] } as any);
+    expect(uma[0]).toMatchObject({ principal: "Fatura em aberto", apoio: ["Vencimento 05/01/2027"], estado: null });
+    const duas = itensAguardando({ ...base, faturasAbertas: [{ vencimento: "2027-01-05", vencida: false, saldo: 450.5 }, { vencimento: "2027-02-05", vencida: false, saldo: 300 }] } as any);
+    expect(duas[0].apoio).toEqual(["Próximo vencimento 05/01/2027"]);
   });
 
   it("sem 'ver valores', nenhum valor; com 'aprovar medições', a fatura é para aprovar", () => {

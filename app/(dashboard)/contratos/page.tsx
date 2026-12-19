@@ -11,6 +11,7 @@ import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { condContratoAtivo, condContratoVencendo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
 import { situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
+import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 
 export const metadata: Metadata = { title: "Contratos" };
 
@@ -131,7 +132,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
         vencendo: cartoes.vencendo.q, vencidos: cartoes.vencidos.q, diasAviso, cartoes,
       }}
       hoje={hojeChave}
-      opcoesClientes={clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome }))}
+      opcoesClientes={opcoesDeClientes(clientes)}
     />
     <BarraAcoesMassa />
     </SelecaoMassaProvider>

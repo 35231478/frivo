@@ -271,6 +271,9 @@ export function hrefSecaoConfig(id: string) {
 export const hrefIssPorMunicipio = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_ISS_MUNICIPIOS}`;
 /** Reforma tributária: os dados do IBS/CBS nos Dados fiscais (o aviso fino do topo) */
 export const hrefDadosIbsCbs = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_IBSCBS}`;
+/** Reforma tributária: a classificação do IBS/CBS padrão da empresa, nos Dados fiscais (o atalho do cadastro de serviço) */
+export const ANCORA_IBSCBS_PADRAO = "ibscbs-padrao";
+export const hrefIbsCbsPadrao = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_IBSCBS_PADRAO}`;
 
 /** O perfil pode abrir este item? (permissão do módulo da rota antiga, ou o módulo/ação próprios do item) */
 export function podeVerItemConfig(i: ItemConfig, permissoes: Permissoes | null | undefined, role?: string) {
