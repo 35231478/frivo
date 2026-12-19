@@ -39,6 +39,7 @@ import { FILTRO_MATERIAIS_A_CONFERIR } from "@/lib/materiais/regras";
 import { configConferencia } from "@/lib/materiais/conferencia-server";
 import { FILTRO_A_FATURAR } from "@/lib/os/a-faturar";
 import { pode } from "@/lib/permissoes";
+import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 
 export type SPOrdens = Record<string, string | undefined>;
 
@@ -239,7 +240,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     materiaisAConferir,
     osAFaturar,
     opcoes: {
-      clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
+      clientes: opcoesDeClientes(clientes),
       usuarios: usuarios.map((u) => ({ value: u.id, label: u.nome })),
       tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
       contratos: contratos.map((c) => ({ value: c.id, label: c.numero })),
