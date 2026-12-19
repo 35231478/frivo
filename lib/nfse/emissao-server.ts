@@ -24,7 +24,7 @@ import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/fina
 import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
 import {
-  agruparNotas, aguardandoResposta, corpoNotaPlugNotas, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
+  agruparNotas, aguardandoResposta, corpoNotaPlugNotas, levaIbsCbs, pendenciasIbsCbs, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
   pendenciasMedicao, pendenciasNotas, pendenciasTomador, statusVivo,
   type GrupoNota, type ItemEmissao, type Pendencia, type ResultadoConsulta, type StatusNota, type TomadorEmissao,
 } from "@/lib/nfse/nota";
@@ -46,6 +46,8 @@ export interface Ator { id: string | null; empresaId: string }
 const SELECT_SERVICO = {
   id: true, nome: true, codigoLc116: true, codigoMunicipal: true, aliquotaISS: true, nfseTributacao: true,
   issRetido: true, issDevidoNoLocal: true, cnae: true, discriminacaoPadrao: true,
+  // Reforma tributária: a classificação do IBS/CBS própria do serviço (vazio = o padrão da empresa)
+  ibscbsClassTrib: true, ibscbsIndOp: true,
 } as const;
 
 /* ───────── Código IBGE da cidade do cliente ───────── */
@@ -173,7 +175,7 @@ async function preparar(empresaId: string, medicaoId: string) {
   const itens = itensDe(c);
   // As retenções da fatura (as mesmas da conta a receber): as federais vão para as notas, repartidas pelos itens
   const retencoes = calcularRetencoes(baseRetencoes(c.medicao), retencoesDaMedicao(c.medicao));
-  const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa, retencoes };
+  const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa, retencoes, ibscbsPadrao: c.fiscal };
   const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaDaNota(c), observacao: observacaoDaNota(c) });
   const tomador = await tomadorDe(c, await codigoCidadeTomador(c.medicao.cliente, c.fiscal));
   const pendencias = [
@@ -272,6 +274,14 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
 
   const prestadorCnpj = p.c.fiscal!.emitenteCnpj!;
   const contaReceberId = p.c.medicao.contasReceber[0]?.id ?? null;
+  // Padrão Nacional (o emitente no PlugNotas diz): os códigos do serviço vão no formato nacional e a classificação do
+  // IBS/CBS vai na nota (nota.ts). Sem resposta da consulta, fica o formato de antes; o envio diz se o emissor está fora.
+  // Consultado ANTES de gravar as notas: no Padrão Nacional, a classificação incompleta é pendência (nada é enviado)
+  const padraoNacional = await consultarEmpresa(p.ambiente, prestadorCnpj).then(emiteNoPadraoNacional, () => false);
+  if (padraoNacional) {
+    const faltaIbsCbs = pendenciasIbsCbs(grupos);
+    if (faltaIbsCbs.length) throw new ErroEmissao("Falta corrigir alguns dados antes de emitir.", 409, faltaIbsCbs);
+  }
   // Trava a medição: duas emissões ao mesmo tempo (clique duplo, duas abas) não geram nota em dobro
   const notas = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM medicoes WHERE id = ${medicaoId} FOR UPDATE`;
@@ -287,6 +297,8 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
           empresaId, medicaoId, ordemServicoId: o.ordemServicoId ?? null, clienteId: p.c.medicao.clienteId, contaReceberId,
           origem: o.origem, ambiente: p.ambiente, status: "ENVIANDO", grupo: g.chave,
           codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao, aliquotaIss: g.aliquota, issRetido: g.retido,
+          // a classificação do IBS/CBS que vai na nota (só no Padrão Nacional)
+          ...(levaIbsCbs({ padraoNacional, ibscbs: g.ibscbs }) ? { ibscbsClassTrib: g.ibscbs!.classTrib, ibscbsIndOp: g.ibscbs!.indOp } : {}),
           valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
           tomadorCpfCnpj: digitos(p.tomador.cpfCnpj), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
           itens: {
@@ -302,15 +314,12 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
   });
 
   const osIds = [o.ordemServicoId, ...p.c.medicao.itens.map((i) => i.ordemServicoId)];
-  // Padrão Nacional (o emitente no PlugNotas diz): os códigos do serviço vão no formato nacional (nota.ts). Sem
-  // resposta da consulta, fica o formato de antes; o envio logo abaixo diz se o emissor está fora
-  const padraoNacional = await consultarEmpresa(p.ambiente, prestadorCnpj).then(emiteNoPadraoNacional, () => false);
   const resultado = [];
   for (const [i, nota] of notas.entries()) {
     const g = grupos[i];
     const corpo = corpoNotaPlugNotas({
       id: nota.id, prestadorCnpj, tomador: p.tomador, servico: g.servico, discriminacao: g.discriminacao,
-      valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional,
+      valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional, ibscbs: g.ibscbs,
     });
     try {
       const r = await emitirNfse(p.ambiente, corpo);
