@@ -38,7 +38,7 @@ import { avisoFotosAntesDepois } from "@/lib/tecnico/fotos-os";
 import { ROTULO_SEGUIR_SEM_FOTO, TITULO_AVISO_FOTOS, faltaFotos, regraDeFotos, salasSemFotos, semReavaliar, textoFaltaFotos, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
-import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
+import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, HostDaCamera, type DesfazerFoto, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import {
@@ -280,10 +280,16 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // subir e a OS travaria. A câmera em sequência grava uma a uma: conta também as que acabaram de entrar
   const fotosNaTela = useRef(e.fotos.length);
   useEffect(() => { fotosNaTela.current = e.fotos.length; }, [e.fotos.length]);
-  const foto = async (dataUrl: string, extra: { itemId?: string | null; momento?: "ANTES" | "DEPOIS" | null; problema?: boolean }) => {
+  // Item 3: devolve como desfazer a foto (a miniatura da câmera apaga com um toque: a mesma gravação do "Tirar foto")
+  const foto = async (dataUrl: string, extra: { itemId?: string | null; momento?: "ANTES" | "DEPOIS" | null; problema?: boolean }): Promise<DesfazerFoto | undefined> => {
     if (fotosNaTela.current >= MAX_FOTOS_EQUIPAMENTO_ATIVIDADE) { toast(MSG_LIMITE_FOTOS_EQUIPAMENTO, "erro"); return; }
     fotosNaTela.current++;
-    await registrar([op({ tipo: "foto", dados: { dataUrl, clientId: novoClientId(), ...extra } })]);
+    const clientId = novoClientId();
+    await registrar([op({ tipo: "foto", dados: { dataUrl, clientId, ...extra } })]);
+    return async () => {
+      await registrar([{ tipo: "fotoRemover", atividadeId, dados: { clientId } }]);
+      fotosNaTela.current = Math.max(0, fotosNaTela.current - 1);
+    };
   };
   /**
    * A câmera segue sozinha pelas fotos que faltam depois deste item: as PEDIDAS seguintes (na ordem do checklist)
@@ -424,6 +430,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   }
 
   return (
+    <HostDaCamera>
     <div className="space-y-4" style={FIM_SOBRE_O_RODAPE} data-vista="equipamento" data-equipamento={equipamentoId}>
       {/* D1: pausada — a faixa (Retomar) aparece também no equipamento */}
       <FaixaPausa x={x} registrar={registrar} />
@@ -788,6 +795,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           }} />
       )}
     </div>
+    </HostDaCamera>
   );
 }
 
