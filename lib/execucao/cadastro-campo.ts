@@ -16,7 +16,7 @@ import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import {
-  MSG_CADASTRO_DESLIGADO, MSG_SEM_UNIDADE, SERIE_MIN, apresentarCadastro, type CadastroCampo, type CadastroEquipamento, type TipoCadastro,
+  MSG_CADASTRO_DESLIGADO, MSG_SEM_UNIDADE, SERIE_MIN, apresentarCadastro, type CadastroCampo, type CadastroEquipamento, type TipoCadastro, type UsoNoLocal,
 } from "@/lib/tecnico/cadastro-equipamento";
 import { colunasDaExterna, colunasExtrasDaExterna } from "@/lib/equipamento-externa";
 import { condensadoraDoCliente } from "@/lib/equipamento-externa-server";
@@ -67,6 +67,19 @@ export async function cadastroParaRetrato(
     // A16: regras, uso de cada tipo e modelos conhecidos da empresa (desligado = null). Falhou: o cadastro segue como sempre
     sugestaoTipo: await conhecimentoParaRetrato(empresaId).catch((e) => { console.error("[A16] conhecimento dos tipos", e); return null; }),
   };
+}
+
+/**
+ * app-07 (19/12): a sala e o setor de cada equipamento do local (o mais recente primeiro), para o app ordenar as
+ * sugestões pelos usados por último. `nestaOs`: os que quem está com o aparelho cadastrou em campo nesta OS.
+ */
+export function usosParaRetrato(
+  daUnidade: readonly { id: string; setor: string | null; localizacao: string | null; criadoEm: Date }[], nestaOs: ReadonlySet<string>,
+): UsoNoLocal[] {
+  return daUnidade
+    .filter((e) => limpo(e.setor) || limpo(e.localizacao))
+    .map((e) => ({ id: e.id, setor: limpo(e.setor), ambiente: limpo(e.localizacao), em: e.criadoEm.toISOString(), ...(nestaOs.has(e.id) && { nestaOs: true }) }))
+    .sort((a, b) => b.em.localeCompare(a.em));
 }
 
 /** Outros equipamentos da EMPRESA com a mesma série (sem ligar para maiúsculas e espaços nas pontas). */
