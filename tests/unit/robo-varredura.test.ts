@@ -25,6 +25,8 @@ import { csvDeClientes, NOME_EXTREMO } from "../robo/extremos.mjs";
 import { telasDoPerfil, getsDaApi, limiteDaApi, seg } from "../robo/desempenho.mjs";
 import { descreverElemento, agruparOcorrencias, hrefGenerico, ABRE_DIALOGO, agruparContraste, corDoTexto } from "../robo/acessibilidade.mjs";
 import { problemasDaTela, soNoWebkit, PERFIS_CELULAR } from "../robo/webkit.mjs";
+import { cookiesSegurosDaResposta } from "../robo/navegador.mjs";
+import { ehRuidoExcecao } from "../robo/checagens.mjs";
 import { CENARIOS, contadores, criadosDeNovo, falhasDe, diasDesde } from "../robo/rotinas.mjs";
 import fs from "node:fs";
 import os from "node:os";
@@ -446,6 +448,21 @@ describe("robô: acessibilidade", () => {
 });
 
 describe("robô: celular de verdade (WebKit)", () => {
+  it("lê os Set-Cookie com Secure (o WebKit os descarta em http://localhost) e deixa de fora os outros e os que apagam", () => {
+    const cookies = cookiesSegurosDaResposta([
+      { name: "content-type", value: "text/html" },
+      { name: "Set-Cookie", value: "frivo.portal-session-token=abc=1; Path=/; Expires=Wed, 01 Jan 2031 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax\nauthjs.csrf-token=x; Path=/; HttpOnly; SameSite=Lax" },
+      { name: "set-cookie", value: "velho=; Path=/; Max-Age=0; Secure" },
+    ]);
+    expect(cookies).toEqual([{ name: "frivo.portal-session-token", value: "abc=1", path: "/", expires: Math.floor(Date.parse("2031-01-01T00:00:00Z") / 1000), httpOnly: true, sameSite: "Lax" }]);
+  });
+
+  it("o ruído do service worker bloqueado vale nas duas redações (Chromium e WebKit)", () => {
+    expect(ehRuidoExcecao("TypeError: Cannot read properties of undefined (reading 'waiting')")).toBe(true);
+    expect(ehRuidoExcecao("Unhandled Promise Rejection: TypeError: undefined is not an object (evaluating 'c.fn.waiting')")).toBe(true);
+    expect(ehRuidoExcecao("TypeError: undefined is not an object (evaluating 'pedido.itens')")).toBe(false);
+  });
+
   it("cobre o app do técnico e o portal", () => {
     expect(PERFIS_CELULAR).toEqual(["tecnico", "portal-admin", "portal-local"]);
   });
