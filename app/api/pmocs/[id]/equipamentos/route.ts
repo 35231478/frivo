@@ -34,7 +34,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     select: { id: true },
   });
   if (validos.length !== ids.length)
-    return NextResponse.json({ erro: "Há equipamento(s) inativos ou de outro cliente na seleção." }, { status: 400 });
+    return NextResponse.json({ erro: "A seleção tem equipamento inativo ou de outro cliente." }, { status: 400 });
   // PMOC B-1 (B3): no plano publicado, o equipamento não pode estar em outro plano vigente no mesmo período
   if (p!.status === "PUBLICADO") {
     const conflitos = await conflitosVigentes(empresaId, id, ids, p!);

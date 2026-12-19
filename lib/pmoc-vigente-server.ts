@@ -7,6 +7,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { dataBR } from "@/lib/pmoc";
+import { plural } from "@/lib/texto/plural";
 
 export interface Vigencia { dataInicio: Date; dataExpiracao: Date }
 export interface Conflito { equipamento: string; plano: string; ate: string }
@@ -38,7 +39,7 @@ export async function conflitosVigentes(empresaId: string, pmocId: string | null
 /** O texto da recusa: o primeiro conflito pelo nome e quantos mais */
 export function mensagemConflito(c: Conflito[]): string {
   const [p, ...resto] = c;
-  return `${p.equipamento} já está no ${/pmoc/i.test(p.plano) ? p.plano : `PMOC ${p.plano}`}, vigente até ${p.ate}${resto.length ? ` (e mais ${resto.length} equipamento(s) em planos vigentes)` : ""}. Um equipamento só pode estar em um plano vigente: tire-o de um dos dois.`;
+  return `${p.equipamento} já está no ${/pmoc/i.test(p.plano) ? p.plano : `PMOC ${p.plano}`}, vigente até ${p.ate}${resto.length ? ` (e mais ${plural(resto.length, "equipamento", "equipamentos")} em planos vigentes)` : ""}. Um equipamento só pode estar em um plano vigente: tire-o de um dos dois.`;
 }
 
 /** Os outros planos vigentes no mesmo local (o aviso ao publicar) */
