@@ -65,12 +65,30 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-11 | Baixa | Inativar de cadastro (Configurações e cadastros com o aviso de impacto) | "Não está em uso em nenhum registro." aparecia na caixa âmbar de alerta, como se houvesse risco | Configurações › Marcadores, Inativar um marcador sem uso | PR #1076 |
 | VO-12 | Média | Linha do tempo | O total "N atividades em dd/mm" ignorava os filtros de Técnico e Equipe: com Rafael, 2 cartões na tela e "4 atividades" no topo | Linha do tempo de hoje, Filtros, Técnico = Rafael Moura | PR #1077 |
 | VO-13 | Baixa | Configurações › Formulários (novo) | Com uma pergunta na tela e sem texto, o Salvar dizia "Adicione pelo menos uma pergunta." | Novo formulário, Em branco, "Sim / Não / Atenção", Salvar | PR #1081 |
+| VO-14 | Média | OS › Despesas | "Abrir no financeiro" mandava o id interno da OS no campo "Nº da OS": a lista abria com 0 despesas, e a aba mostrava 1 a aprovar | OS com despesa, aba Despesas, Abrir no financeiro | PR #1083 |
+| VO-15 | Baixa | Financeiro › Despesas de campo › Excluir (aberto pela OS) | O motivo exige 3 letras, mas o rótulo não tem asterisco e o botão só fica apagado, sem dizer por quê | Detalhes de uma despesa, Excluir, deixar o motivo vazio | Aberto. O arquivo está no PR #1078, de outra sessão; corrigir depois que ele entrar |
+| VO-16 | Baixa | OS › Cobrança; aviso de produto fora da separação; o que falta de material; histórico | Textos citavam abas que não existem mais: "aba Comercial" (hoje Serviços e Produtos) e "aba Materiais & Compras" (hoje Movimentações). Os atalhos já abriam a aba certa | OS concluída sem item executado, aba Cobrança | PR #1087 |
+| VO-17 | Média | Clientes › ficha › Contatos | Criar ou inativar um contato não mudava o "Contatos (N)": com 2 na lista, o título dizia 1. O "Contato responsável" do local também só via o contato novo depois de recarregar. A dica citava uma "aba Contatos" que não existe | Ficha de um cliente, Novo contato, Salvar | PR #1093 |
+| VO-18 | Média | Equipamentos › Novo | Com `?unidadeId=` (PMOC, Cadastrar condensadora, lista filtrada por local), o contador marcava o Local e os campos Cliente e Local ficavam vazios. Pela lista filtrada só por cliente, o cliente não vinha | Equipamentos, filtro Cliente, Novo equipamento | PR #1094 |
+| VO-19 | Média | Pendências técnicas › Registrar pendência | Registrar uma reclamação (o tipo que já vem no formulário) com a tela na aba de equipamentos dizia "Pendência registrada." e deixava a lista em 0: a pendência parecia não salva (estava na aba Reclamações) | Pendências técnicas, Registrar pendência, cliente e problema, Registrar | PR #1096 |
+| VO-20 | Baixa | Estoque › Contagens › Cancelar contagem | O motivo é obrigatório (3 letras), mas o campo não tem rótulo nem asterisco, só o texto de exemplo; o título não tem "?" | Contagem com um item contado, Cancelar contagem | PR #1100 |
+| VO-21 | Média | Compras › Novo pedido avulso (sugestões do estoque) | Com 1 compra no período, a sugestão dizia "compra nova" e "Sem compra registrada nos últimos 6 meses"; o pedido mostrava "Última compra: R$ 980,00" logo depois | Novo pedido avulso com produto abaixo do mínimo comprado uma vez | PR #1099 |
+| VO-22 | Baixa | Compras › Pedido › Editar (e todo seletor de cadastro com o lápis) | O nome do produto invadia a coluna Descrição e escondia o lápis de editar | Editar um pedido com produto de nome longo, em 1440 | PR #1099 |
+| VO-23 | Baixa | Perfis de acesso, ARTs, Kits, Categorias, Modelos de prazo, Tabelas de preço, Tipos de problema, E-mail, Orçamento (fotos da OS), CRLV por foto | Plural abreviado na tela: "1 usuário(s) · 0 colaborador(es)" (e cortado embaixo das ações no painel de 1440), "2 item(ns)", "3 dia(s)", "1 campo(s) com dúvida estão destacados" | Configurações › Perfis de acesso, coluna Em uso | PR #1101 (telas) e PR #1103 (avisos do servidor: inativar técnico, equipe, orçamento, PMOC e equipamento; histórico do PMOC) |
+| VO-24 | Média | Configurações › Checklists de veículo | Depois de salvar um modelo com um item a mais, a coluna Itens continuava 1 (o banco tinha 2); só acertava ao recarregar | Editar o modelo › Adicionar item › Salvar | PR #1105 |
 
 **Falsos positivos do robô**, conferidos com print e descartados:
 - Agenda: "Tipo de OS" e "Técnico" abrem a lista, que não tem `role=listbox`.
 - Nova OS: "Abrir calendário" abre o seletor nativo do navegador, que não aparece sem tela.
 - Clientes: "Copiar CNPJ" mostra o aviso quando a área de transferência responde, e sem tela ela não responde.
 - Fichas abertas em camada (OS, cliente, equipamento, orçamento, colaborador): o robô também via os botões da lista por baixo da camada.
+
+**Observações menores** (vistas na varredura; entram num PR de textos quando juntar mais):
+- Frota › Checklist de veículo › Preenchidos › Inativar: o diálogo usa "Cancelar" e "Inativar"; os outros cadastros usam "Voltar" e "Sim, inativar".
+- Equipes › Inativar: o título repete a palavra ("Inativar equipe Equipe Preventiva?"), porque o nome da equipe já começa por "Equipe".
+- Perfis de acesso, Equipes, Colaboradores: o botão de inativar de cada linha se chama só "Inativar perfil de acesso" (sem o nome); o leitor de tela não diz de qual linha é. O "Editar" já leva o nome.
+- Pendências técnicas: sem equipamento, a linha repete "Reclamação do cliente" no selo e no título.
+- CI: o teste `seg-custo-cadastros-pg` ("a lista dos kits não traz o custo") procura "120" no JSON inteiro; o id aleatório ou o horário podem conter "120" e o teste falha sem defeito (falhou assim no #1066). É da frente de segurança: fica o aviso aqui.
 
 ## 3. Decisões (mudam regra ou comportamento; com a minha recomendação)
 
@@ -108,6 +126,16 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - Por que é decisão: a regra de hoje (`itensKitSchema`) aceita a lista vazia. Pode haver quem crie o kit primeiro e monte os itens depois.
 - Recomendação: pedir ao menos um item ao salvar ("Adicione ao menos um produto ao kit."), como nas Etapas.
 
+**D-09. Despesa lançada pelo escritório sem editar.**
+- O problema: na aba Despesas da OS, a despesa que o escritório lança não tem lápis nem lixeira. No financeiro há Excluir (com motivo), Recusar e Aprovar, mas não editar. Para corrigir um valor digitado errado, exclui-se e lança-se de novo.
+- Por que é decisão: a regra de hoje só deixa o técnico corrigir a despesa dele, no app, enquanto está a aprovar. A do escritório ficou de fora.
+- Recomendação: "Corrigir" na aba Despesas para a despesa lançada pelo escritório enquanto está "A aprovar", com o mesmo formulário do "Adicionar despesa" e registro no histórico.
+
+**D-10. A ficha do cliente não leva aos equipamentos dele.**
+- O problema: na ficha do cliente não há caminho para os equipamentos. O cartão do local tem Copiar endereço, Compartilhar, Abrir no mapa e Editar, e o "Novo" do alto não tem Equipamento. Para ver ou cadastrar, sai-se da ficha e filtra-se a lista de Equipamentos. A ficha do contrato já tem "Ver todos os equipamentos" por local.
+- Por que é decisão: muda o desenho da ficha (o Field ainda não foi conferido nesse ponto).
+- Recomendação: no cartão de cada local, "Equipamentos (N)" levando a `/equipamentos?cliente=…&unidade=…`, e "Equipamento" no "Novo" do alto, que abre o cadastro já com o cliente (o VO-18 deixa isso pronto).
+
 ## 4. Mapa
 
 ### 4.1 Painel e Agenda
@@ -124,22 +152,22 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Lista (`/ordens`) | ok | ok | ok (lápis) | ok (Cancelar OS) | ok | ok (16 de 17 cartões aplicados e conferidos; Abertura falta); opções de Cliente: VO-08 | ok (Número, Status, Abertura, Prevista, Prioridade); Cliente: D-05 | ok (CSV com o filtro) | — | ok | ok | ok | ok |
 | Nova OS (`/ordens/nova`) | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
-| Ficha: cabeçalho | — | ok | ok (Editar a OS) | ok (Cancelar, Arquivar) | — | — | — | — | ok (Exportar em PDF) | falta | ok | ok | ok |
+| Ficha: cabeçalho | — | ok | ok (Editar a OS) | ok (Cancelar, Arquivar) | — | — | — | — | ok (Exportar em PDF) | ok (Arquivar atividades abre a confirmação; Abrir relatório abre nova aba; Ajustar a situação abre o painel com Aplicar e fechar; Cancelar a OS pede confirmação) | ok | ok | ok |
 | Ficha › Geral | ok (Nova atividade, Planejar visitas) | ok | ok (resumo, cliente, local, atividade) | ok (Arquivar atividade; não clicado) | — | — | — | — | — | — | falta | ok | falta |
 | Ficha › Formulários | ok (Responder abre a execução) | ok (2 formulários) | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Vínculos | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Vínculos | ok (Adicionar vínculo: busca a OS-1257 e liga) | ok (aparece nos dois lados) | — | ok (Remover o vínculo) | ok | ok (Filtrar por: só os tipos que existem) | — | — | — | — | falta | ok | falta |
 | Ficha › Produtos | ok (Registrar uso do produto; item entra e o total soma) | ok | ok (lápis: quantidade 2, total recalculado) | ok (lixeira com confirmação) | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Serviços | ok (Adicionar serviço, Linha livre) | ok (Previsto e executado) | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Ficha › Despesas | ok (Adicionar despesa) | ok | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Serviços | ok (Adicionar serviço, Linha livre) | ok (Previsto e executado) | ok (quantidade 2 × R$ 850,00 = R$ 1.700,00) | ok (Excluir item da OS, com confirmação) | — | — | — | — | — | — | falta | ok | falta |
+| Ficha › Despesas | ok (Adicionar despesa: entra "A aprovar") | ok | D-09 (a despesa do escritório não tem editar) | ok (em Financeiro › Despesas de campo › Detalhes › Excluir, com motivo; VO-15) | — | — | — | — | — | VO-14 (Abrir no financeiro) | falta | ok | falta |
 | Ficha › Movimentações | ok (Conferir materiais; Solicitar compra abre o pedido) | ok | — | — | — | — | — | — | — | — | falta | ok | falta |
 | Ficha › Anexos | ok (Adicionar anexo: foto ou documento) | ok (vazia) | — | falta | ok | — | — | — | — | — | falta | ok | falta |
 | Ficha › Orçamentos | ok (Adicionar orçamento; Vincular existente avisa que não há) | ok (vazia) | — | — | — | — | — | — | — | — | falta | ok | falta |
-| Ficha › Comentários | ok (interna, externa, entre equipes) | ok | falta | falta | — | — | — | — | — | — | falta | ok | falta |
+| Ficha › Comentários | ok (interna, externa, entre equipes) | ok | — (conversa: a mensagem enviada só tem Responder) | — | — | — | — | — | — | — | falta | ok | falta |
 | Ficha › Histórico | — | ok (Por dia, Resumo; Tudo, Atendimento, Valores, Sistema) | — | — | — | ok | — | — | — | — | falta | ok | falta |
-| Ficha › Cobrança | falta | ok | — | — | — | — | — | — | — | — | falta | ok | falta |
+| Ficha › Cobrança | ok (sem OS concluída: "Conclua a OS para faturar."; concluída sem item executado: o atalho abre Serviços; Faturar não clicado) | ok; VO-16 | — | — | — | — | — | — | — | — | falta | ok | falta |
 | Relatório da OS | — | ok | — | — | — | — | — | — | ok (Imprimir / PDF) | — | ok | ok | ok |
-| Etapas com prazo | — | ok (lista vazia na base) | — | — | — | falta (Status, Modelo) | — | — | — | — | ok | ok | ok |
-| Cumprimento de prazos | — | ok | — | — | — | ok (Contrato: 3 de 23); Cliente falta | — | — | ok (PDF do cliente) | ok | ok | D-01 | ok |
+| Etapas com prazo | ok (na OS: Prazos e etapas › Adicionar etapas, com o modelo reativado em Configurações) | ok (OS-1256, etapa atual e limite) | ok (Avançar etapa: vira Concluído, com quem e quando) | — | — | ok (Status: Ativo 1 e depois 0, Concluído 0 e depois 1, Atrasado 0, Vence hoje 0, o limite é amanhã; Modelo 1; "Usado em" do modelo passa a 1, com o VO-23) | — | — | — | — | ok | ok | ok |
+| Cumprimento de prazos | — | ok | — | — | — | ok (Contrato: 3 de 23; Cliente Clínica Vitta: 3 chamados, os 3 da Clínica; opções em ordem alfabética) | — | — | ok (PDF do cliente) | ok | ok | D-01 | ok |
 | Conferir materiais | — | ok (vira filtro da lista de OS) | — | — | ok | ok | — | ok | — | ok | ok | ok | ok |
 
 ### 4.3 Atividades e Orçamentos
@@ -158,10 +186,10 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Lista (`/clientes`) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Segmento; Só inadimplentes: 3; Mostrar inativos: 0, sem inativo na base) | VO-04 (Nome); ok (CPF/CNPJ, Primeira visita, Última visita, Total de visitas) | D-02 | — | ok (Importar, Exportar, Ver no mapa) | ok | ok | ok |
 | Novo e editar | ok | — | ok | — | — | — | — | — | — | — | ok | ok | ok |
 | Ficha: cabeçalho | ok (Novo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Imprimir) | falta | ok | ok | ok |
-| Ficha › Geral, Anexos, Histórico, Portal, Comunicação, Atividades, Ordens de serviço, Cadastro, Tudo o que aconteceu | falta | falta | falta | falta | — | — | — | — | — | falta | falta | falta | falta |
-| Locais do cliente | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Contatos do cliente | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Equipamentos do cliente | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Geral, Anexos, Histórico, Portal, Comunicação, Atividades, Ordens de serviço, Cadastro, Tudo o que aconteceu | — | ok (varredura: todo botão e aba responde, nenhum clique morto) | — | — | — | — | — | — | — | — | falta | ok | falta |
+| Locais do cliente | ok (Novo local, no próprio quadro) | ok | ok (Editar: nome trocado) | ok (Inativar com "Sim, inativar"; vai para "Inativos (1)") | — | — | — | — | — | ok (Copiar endereço, Compartilhar, Abrir no mapa, Tornar principal) | falta | ok | falta |
+| Contatos do cliente | ok (Novo contato); VO-17 | ok | ok (Editar) | ok (Inativar; vai para "Inativos"); VO-17 | — | — | — | — | — | ok (Tornar principal) | falta | ok | falta |
+| Equipamentos do cliente | VO-18 (Novo pela lista filtrada) | ok (Equipamentos com o filtro Cliente: 3 = banco) | — | — | — | ok (Cliente) | — | — | — | — | falta | ok | falta; D-10 |
 
 ### 4.5 Equipamentos, PMOC e ARTs
 
@@ -175,7 +203,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | PMOC (lista) | ok (Novo, Criar cópia) | ok | ok | ok (Inativar) | ok | ok (Inativos; D-04; Situação Rascunho 0; Atrasadas 0, a única PMOC está em dia) | falta (só 1 PMOC na base) | D-03 | — | ok | ok | ok | ok |
 | PMOC: novo | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
 | PMOC: ficha | ok (ART, laudo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Baixar documento) | ok (Baixar documento, Voltar para rascunho, Renovar, Criar cópia, Inativar) | ok | ok | ok |
-| PMOC › abas: Identificação, Equipamentos AVAC, Ambientes, Cronograma, Ocorrências, Histórico | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| PMOC › abas: Identificação, Equipamentos AVAC, Ambientes, Cronograma, Ocorrências, Histórico | ok ("Cadastrar equipamento" leva ao novo com o local: VO-18) | ok (varredura das 6 abas: os 8 equipamentos abrem a ficha, as 12 OS do cronograma abrem a OS, Editar ambiente e Reagendar atividades abrem a janela; nenhum clique morto) | ok (Editar ambiente) | — (Excluir do PMOC e Excluir ambiente não clicados) | — | — | — | — | — | — | falta | ok | falta |
 | ARTs | ok | ok (vazia) | falta | falta | ok | falta (Cliente, Encerradas) | — | — | — | ok (Renovação da ART) | ok | ok | ok |
 
 ### 4.6 Contratos (lado operacional) e Pendências técnicas
@@ -184,8 +212,8 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Contratos (lista) | ok | ok | ok | ok (status) | ok | ok (Frequência anual: 0; Cancelados; Valor 2.000 a 5.000: 3; Início da vigência 1º semestre: 2; Cliente: 1, iguais ao banco); opções de Cliente: VO-08 | ok (Número, Valor, Término, Status); Cliente: D-05 | D-03 | — | ok (Relatório de manutenções, Reajustes a aplicar) | ok | ok | ok |
 | Contrato: ficha | — | ok | ok | ok (Assinado: ativar) | — | — | — | — | falta | falta | ok | ok | ok |
-| Contrato › abas: Contrato, Acompanhamento, OS do contrato, Escopo e locais, Faturamento, Planos de manutenção, Cronograma, RT/ART e documentos, Histórico | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
-| Pendências técnicas (`/ocorrencias`) | ok (Registrar pendência) | ok (vazia) | falta | falta | ok | falta (Situação, Etapa, Minhas) | — | — | — | — | ok | ok | ok |
+| Contrato › abas: Contrato, Acompanhamento, OS do contrato, Escopo e locais, Faturamento, Planos de manutenção, Cronograma, RT/ART e documentos, Histórico | — | ok (varredura das 9 abas: todo botão responde; "Editar no plano" abre o cronograma do PMOC; "Escolher ou cadastrar a ART" abre a edição na aba RT) | — | — | — | — | — | — | — | — | falta | ok | falta |
+| Pendências técnicas (`/ocorrencias`) | ok (Registrar pendência); VO-19 | ok (gaveta: Gerar orçamento, Agendar corretiva, Resolver, Editar, Dispensar, Histórico) | ok (Editar: o texto muda na lista e na gaveta) | ok (Resolver com "O que foi feito"; vai para Encerradas) | ok ("gotejamento": 2 de 3) | ok (Situação Encerradas 0 → 1 depois de resolver; Etapa A orçar 3, Resolvida 0 → 1; Só as minhas 3; iguais ao banco) | — | — | — | — | ok | ok | ok |
 | Pendências de hoje (`/pendencias`) | — | ok | — | — | — | — | — | — | — | — | ok (o perfil financeiro também abre: lista as pendências dele) | ok | ok |
 | Retornos previstos | — | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
 
@@ -195,10 +223,10 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Estoque (lista) | ok (Lançar) | ok | — (movimento não se edita: corrige-se com ajuste) | ok (Inativos) | ok | ok (Situação, Inativos; Uso "Peça" dá 0, tudo é material) | ok (Código, Produto, Categoria, Unidade, Saldo, Local) | VO-05 | — | VO-05 | ok | ok | ok |
 | Produto no estoque | ok (Lançar) | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
-| Contagens | ok | ok (vazia) | falta | falta | — | — | — | — | — | — | ok | ok | ok |
+| Contagens | ok (Nova contagem: CNT-1, 15 produtos) | ok | ok (contar e recontar: 4 → 5 un, "1/15 contados", "Faltam 14") | ok (Excluir só sem item contado; depois, Cancelar contagem com motivo: VO-20) | ok (Nome ou código) | — | — | — | — | ok (Trocar quem conta) | ok | ok | ok |
 | Notas de compra | ok (Importar NF) | ok (vazia) | falta | falta | ok | falta (Status, Data) | — | — | — | — | ok | ok | ok |
 | A separar e A devolver | — | ok (vazias) | — | — | — | — | — | — | — | — | ok | ok | ok |
-| Pedidos de compra | ok (Novo pedido avulso) | ok (vazia) | falta | falta | ok | falta (Status, Origem, Abertos, Cancelados) | — | — | — | — | ok | ok | ok |
+| Pedidos de compra | ok (Novo pedido avulso: PCI-1 pela sugestão do estoque); VO-21 | ok (Baixar PDF, E-mail e WhatsApp pedem fornecedor, com aviso) | ok (Editar); VO-22 | — (Cancelar e Concluir sem NF não clicados) | ok | ok (sem filtro 1; Status Solicitado 1, Cancelado 0; Origem Avulso 1, OS 0; Abertos 1; Cancelados 1: tudo bate com o banco) | — | — | ok (Baixar PDF) | — | ok | ok | ok |
 | Novo pedido | ok | — | — | ok (excluir item) | — | — | — | — | — | — | ok | ok | ok |
 
 ### 4.8 Equipes, Colaboradores e perfis
@@ -207,8 +235,8 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Colaboradores (lista) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Função: técnico de campo 6, responsável técnico 1; Status inativo 0; Cargo 2; Equipe 2; Aviso sem equipe 1) | ok (Colaborador, Cargo e função) | ok (Excel; D-02) | — | ok (Importar, Exportar, Equipes) | ok | ok | ok |
 | Novo e editar colaborador | ok | — | ok | ok | — | — | — | — | — | — | ok | ok | ok |
-| Equipes (`/equipes` leva a Colaboradores com Equipes) | falta | ok | ok (Editar equipe) | ok (Inativar) | — | — | — | — | — | — | ok | ok | ok |
-| Perfis de acesso (em Configurações) | falta | falta | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Equipes (`/equipes` leva a Colaboradores com Equipes) | ok (Nova equipe na gaveta e Salvar composição: "Nova equipe 1" no banco) | ok | ok (Editar equipe) | ok (Inativar) | — | — | — | — | — | — | ok | ok | ok |
+| Perfis de acesso (em Configurações) | ok (Criar perfil: só "OS: Visualizar" marcado, gravado assim no banco) | ok; VO-23 | ok (nome trocado) | ok (Inativar com "Sim, inativar"; vai para Inativos) | ok ("financeiro": 1) | ok (Tipo: Técnico 1, Personalizado 1, Supervisor 0) | — | — | — | ok (Duplicar) | ok (Paula, sem Configurações: "Sem permissão para esta área") | ok | ok |
 
 ### 4.9 Frota e checklists
 
@@ -216,15 +244,15 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Veículos (lista) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Tipo "moto" dá 0; Status manutenção 0; Aviso documento vencido 0; Checklist pendente 2) | ok (Veículo; Ano igual para os 3 na base) | VO-05 | — | VO-05 | ok | ok | ok |
 | Novo e editar veículo | ok | — | ok | ok (Inativar) | — | — | — | — | — | — | ok | VO-03 | ok |
-| Checklist de veículo | ok (modelo; exigência, dias, modelo e veículo padrão salvos) | ok | falta | falta | — | — | — | — | — | — | ok | ok | ok |
-| Configurações › Checklists de veículo | ok (Novo modelo) | falta | falta | falta | ok | — | — | — | — | — | ok | ok | ok |
+| Checklist de veículo | ok (modelo; exigência, dias, modelo e veículo padrão salvos) | ok | ok (Preenchidos › Editar: NOK para OK e observação; a linha vira "Concluído · editado") | ok (Inativar: sai da lista e vai para Inativos; Reativar volta) | — | — | — | — | — | — | ok | ok | ok |
+| Configurações › Checklists de veículo | ok (Novo modelo) | ok | VO-24 (Itens só acerta ao recarregar) | ok (Inativar com "Sim, inativar"; Ativos 1, Inativos 1 = banco) | ok | — | — | — | — | — | ok | ok | ok |
 
 ### 4.10 Conversas, Sino, Mapa e linha do tempo, QR e etiquetas
 
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Conversas | falta | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
-| Sino (avisos) | — | ok (50 = soma dos 8 itens; cada lista de destino mostra o mesmo número: orçamentos 2, OS sem técnico 2, atrasadas 9, checklists pendentes 2) | — | falta (marcar lido) | — | — | — | — | — | — | falta | ok | falta |
+| Conversas | ok (Pessoas lista todo técnico com login; na aba OS, pesquisar a OS mostra "Começar conversa" e abre a conversa dela, vazia, com o aviso de que o cliente não vê) | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
+| Sino (avisos) | — | ok (50 = soma dos 8 itens; cada lista de destino mostra o mesmo número: orçamentos 2, OS sem técnico 2, atrasadas 9, checklists pendentes 2) | — | ok (abrir um item marca lido: o número cai de 3 para 2; o item de compras leva a Pedidos abertos, total 1) | — | — | — | — | — | — | falta | ok | falta |
 | Sino › "Serviços confirmados pelo cliente" | — | D-07 (32 no número, o clique abre só a OS mais recente) | — | — | — | — | — | — | — | — | — | ok | — |
 | Mapa | ok (Nova atividade) | ok | — | — | — | ok (Técnico e Equipe tiram os pinos de fora; "Atividades do dia · 4" bate com os pinos e a lista) | — | — | — | — | ok | ok | ok |
 | Linha do tempo | ok (Nova OS, também por técnico) | ok | — | — | — | VO-12 (Técnico e Equipe); ok (Tipo de OS; Situação = Concluída deixa 2, igual à base) | — | — | — | — | ok | ok | ok |
