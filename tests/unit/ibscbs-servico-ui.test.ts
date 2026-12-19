@@ -276,7 +276,7 @@ describe("Dados fiscais: classificação padrão da empresa", () => {
     await montarCartao();
     expect(blocoAliquotas().dataset.ibscbsAliquotas).toBe("sem-destaque");
     expect(aliquota("cbs")).toBeNull();
-    expect(texto(document.querySelector("[data-ibscbs-sem-destaque]"))).toMatch(/^Simples Nacional sem o regime regular do IBS\/CBS: a nota vai só com a classificação, sem os valores do IBS e da CBS\./);
+    expect(texto(document.querySelector("[data-ibscbs-sem-destaque]"))).toMatch(/^Simples Nacional sem o regime regular: a nota vai só com a classificação, sem os valores do IBS e da CBS\./);
     await salvarPadrao();
     expect(puts).toEqual([{ classTrib: "000001", indOp: "050101" }]);
   });

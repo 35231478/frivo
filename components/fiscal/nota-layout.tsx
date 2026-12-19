@@ -6,6 +6,8 @@ import type { TotaisNota } from "@/lib/nfse/totais-nota";
 import { percentualIbsCbs } from "@/lib/nfse/ibscbs-valores";
 import { hrefIbsCbsPadrao } from "@/lib/navegacao/configuracoes";
 
+const rotuloIbs = (uf: number, mun: number) => `IBS (estadual ${percentualIbsCbs(uf)} + municipal ${percentualIbsCbs(mun)})`;
+
 /**
  * Peças da NFS-e no layout do Conta Azul (emissão e visualização): blocos "Informações da Nota Fiscal", "Informações
  * do Cliente", "Informações do Serviço", "ISS – Imposto sobre Serviço" e "Impostos Retidos", com o painel "Totais da
@@ -106,7 +108,7 @@ export function TotaisDaNota({ t, titulo = "Totais da nota fiscal", semRetencoes
         {(!semRetencoes || t.subtraem > 0) && linha(semRetencoes ? "ISS retido pelo cliente" : "Impostos que subtraem na nota", `−${formatarMoeda(t.subtraem)}`, { negativo: true, dado: "subtraem" })}
         {linha("Valor líquido da nota", formatarMoeda(t.liquido), { forte: true, dado: "liquido" })}
         {t.ibscbs?.tipo === "valores" && <>
-          {linha(`IBS (estadual ${percentualIbsCbs(t.ibscbs.aliquotaIbsUf)} + municipal ${percentualIbsCbs(t.ibscbs.aliquotaIbsMun)})`, formatarMoeda(t.ibscbs.ibs), { dado: "ibs" })}
+          {linha(rotuloIbs(t.ibscbs.aliquotaIbsUf, t.ibscbs.aliquotaIbsMun), formatarMoeda(t.ibscbs.ibs), { dado: "ibs" })}
           {linha(`CBS (${percentualIbsCbs(t.ibscbs.aliquotaCbs)})`, formatarMoeda(t.ibscbs.cbs), { dado: "cbs" })}
           {linha("Valor total da nota (com IBS e CBS)", formatarMoeda(t.totalNota), { forte: true, dado: "total-nota" })}
         </>}

@@ -18,6 +18,7 @@ const dataPt = (iso: string) => iso.split("-").reverse().join("/");
 const AJUDA_ALIQUOTAS = "Para o painel da NFS-e mostrar o IBS e a CBS de quem apura pelo regime regular. O IBS e a CBS são cobrados por fora: somam ao total da nota. O valor oficial é o que a Sefin Nacional calcula na autorização. Confirme as alíquotas com o contador.";
 /** A lei, só como referência para quem preenche (o Frivo não usa estes números: usa o que a empresa informar) */
 const REFERENCIA_LEI = "Referência da LC 214/2025 para 2027 e 2028: IBS de 0,05% estadual e 0,05% municipal (art. 344); CBS: a alíquota de referência menos 0,1 ponto percentual (art. 347).";
+const AJUDA_SN_REGIME_REGULAR = "Se a empresa optar pelo regime regular do IBS/CBS (campo “Regime regular do IBS/CBS”, no alto desta tela), as alíquotas aparecem aqui.";
 const CAMPOS_ALIQUOTA = [
   { chave: "ibsUf", rotulo: "IBS estadual" },
   { chave: "ibsMun", rotulo: "IBS municipal" },
@@ -127,7 +128,7 @@ export function ClassificacaoIbsCbsPadrao() {
         </> : (
           <p className="text-xs text-ink-muted" data-ibscbs-sem-destaque>
             {regime === "SIMPLES_NACIONAL"
-              ? "Simples Nacional sem o regime regular do IBS/CBS: a nota vai só com a classificação, sem os valores do IBS e da CBS. Se a empresa optar pelo regime regular (campo “Regime regular do IBS/CBS”, no alto desta tela), as alíquotas aparecem aqui."
+              ? <>Simples Nacional sem o regime regular: a nota vai só com a classificação, sem os valores do IBS e da CBS. <Dica rotulo="Regime regular do IBS/CBS" texto={AJUDA_SN_REGIME_REGULAR} /></>
               : regime === "MEI"
                 ? "MEI: a nota vai só com a classificação, sem os valores do IBS e da CBS."
                 : "Informe o regime de tributação no alto desta tela: as alíquotas só valem para quem apura pelo regime regular."}
