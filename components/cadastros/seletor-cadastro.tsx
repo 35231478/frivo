@@ -185,7 +185,7 @@ export function SeletorCadastro({
       {/* Escolha única COM BUSCA (components/ui/busca-select): digitar filtra. Cadastro cresce —
           produto, cliente, equipamento, fornecedor —, então rolar uma lista inteira não serve. */}
       <BuscaSelect
-        id={id} nome={nome} className={cn("flex-1", className)} disabled={disabled || carregando}
+        id={id} nome={nome} className={cn("flex-1 min-w-0", className)} disabled={disabled || carregando}
         value={valor ?? ""} rotulo={Titulo}
         placeholder={carregando ? "Carregando…" : textoVazio}
         atributos={{ "data-seletor-cadastro": entidade }}

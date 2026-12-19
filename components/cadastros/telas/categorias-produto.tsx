@@ -1,6 +1,7 @@
 "use client";
 
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
+import { plural } from "@/lib/texto/plural";
 
 /**
  * Categorias de produto no padrão: só o nome. Decisão D3 (05/12): a categoria só agrupa os produtos (listas, filtros,
@@ -12,7 +13,7 @@ export function CategoriasProdutoTela() {
       entidade="categorias-produto"
       ajuda="Agrupa os produtos nas listas, filtros e contagens. A cobrança segue o campo Uso de cada produto."
       celula={(col, c) => {
-        if (col === "uso") return c._count?.produtos ? `${c._count.produtos} produto(s)` : "—";
+        if (col === "uso") return c._count?.produtos ? plural(c._count.produtos, "produto", "produtos") : "—";
         return undefined;
       }}
     />

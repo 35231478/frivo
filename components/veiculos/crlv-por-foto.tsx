@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { reduzirImagem, type QualidadeImagem } from "@/lib/imagem-cliente";
 import { CAMPOS_CRLV, CAMPOS_CRLV_CADASTRO, COMBUSTIVEIS, type CampoCrlv } from "@/lib/veiculo-campos";
+import { plural } from "@/lib/texto/plural";
 
 export type DadosCrlv = Partial<Record<CampoCrlv, string>> & { registrarCrlv?: boolean };
 
@@ -136,7 +137,7 @@ export function CrlvPorFoto({ onAplicar, onConferindo, compacto }: {
             <h2 className="font-semibold text-ink">Confira o que a IA leu do documento</h2>
             <p className="text-xs text-ink-muted mt-0.5">
               Nada foi salvo ainda. Corrija o que estiver errado e confirme para preencher o cadastro.
-              {marcados > 0 && <> <strong className="text-atencao-texto">{marcados} campo(s) com dúvida</strong> estão destacados.</>}
+              {marcados > 0 && <> <strong className="text-atencao-texto">{plural(marcados, "campo com dúvida", "campos com dúvida")}</strong> {marcados === 1 ? "está destacado" : "estão destacados"}.</>}
             </p>
           </div>
         </header>

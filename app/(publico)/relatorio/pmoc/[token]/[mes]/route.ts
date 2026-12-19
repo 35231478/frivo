@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { respostaPdf } from "@/lib/pmoc-documento-server";
 import { gerarRelatorioMensal } from "@/lib/pmoc-relatorio-mensal-server";
+import { linkDoPlanoAberto } from "@/lib/pmoc-link-publico";
 
 const indisponivel = () => new Response("Relatório indisponível. Peça um novo link a quem enviou.", {
   status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" },
@@ -15,6 +16,7 @@ const indisponivel = () => new Response("Relatório indisponível. Peça um novo
 export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string; mes: string }> }) {
   const { token, mes } = await params;
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return indisponivel();
+  if (!(await linkDoPlanoAberto(token))) return indisponivel(); // SEG-30: confere antes de montar o PDF
   const r = await gerarRelatorioMensal({ tokenPublico: token }, mes, new Date(), new URL(req.url).origin);
   if (!r.ok || !r.carregado.ativo || r.carregado.status !== "PUBLICADO") return indisponivel();
   return respostaPdf(r.pdf, true, req); // DOC-83: com o ETag da versão, quem já tem o arquivo recebe 304

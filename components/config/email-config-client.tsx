@@ -12,6 +12,7 @@ import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { plural } from "@/lib/texto/plural";
 
 // D5 (Edione, 07/12): só as notificações que o sistema envia de verdade. Relatório/medição ao gerar, lembrete de
 // vencimento, cobrança vencida, OS aberta e contrato para assinatura saíram da tela (as colunas ficam no banco).
@@ -151,13 +152,13 @@ export function EmailConfigClient() {
         </div>
         <FormGrid cols={3}>
           <FormField label="Não respondido (dias após envio)">
-            <Select value={String(c.diasLembreteOrcamento ?? 3)} onChange={(e) => set("diasLembreteOrcamento", Number(e.target.value))}>{[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{d} dia(s)</option>)}</Select>
+            <Select value={String(c.diasLembreteOrcamento ?? 3)} onChange={(e) => set("diasLembreteOrcamento", Number(e.target.value))}>{[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{plural(d, "dia", "dias")}</option>)}</Select>
           </FormField>
           <FormField label="Vencendo (dias antes)">
-            <Select value={String(c.diasLembreteOrcamentoVencendo ?? 3)} onChange={(e) => set("diasLembreteOrcamentoVencendo", Number(e.target.value))}>{[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{d} dia(s)</option>)}</Select>
+            <Select value={String(c.diasLembreteOrcamentoVencendo ?? 3)} onChange={(e) => set("diasLembreteOrcamentoVencendo", Number(e.target.value))}>{[1, 2, 3, 5, 7].map((d) => <option key={d} value={d}>{plural(d, "dia", "dias")}</option>)}</Select>
           </FormField>
           <FormField label="Aprovado sem OS (dias após)">
-            <Select value={String(c.diasAposAprovacaoSemOs ?? 5)} onChange={(e) => set("diasAposAprovacaoSemOs", Number(e.target.value))}>{[1, 3, 5, 7].map((d) => <option key={d} value={d}>{d} dia(s)</option>)}</Select>
+            <Select value={String(c.diasAposAprovacaoSemOs ?? 5)} onChange={(e) => set("diasAposAprovacaoSemOs", Number(e.target.value))}>{[1, 3, 5, 7].map((d) => <option key={d} value={d}>{plural(d, "dia", "dias")}</option>)}</Select>
           </FormField>
           <FormField label="Máximo de lembretes por orçamento">
             <Select value={String(c.maxLembretesOrcamento ?? 3)} onChange={(e) => set("maxLembretesOrcamento", Number(e.target.value))}>{[1, 2, 3].map((d) => <option key={d} value={d}>{d}</option>)}</Select>

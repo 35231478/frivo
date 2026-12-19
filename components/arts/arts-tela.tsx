@@ -20,6 +20,7 @@ import { ART_VAZIA, FormArt, type OpcaoSimples, type RtOpcao } from "@/component
 import { GavetaArt, TOM_SITUACAO_ART, dataBr } from "@/components/arts/gaveta-art";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type TipoArt } from "@/lib/arts/art";
 import type { ArtTela } from "@/lib/arts/art-server";
+import { plural } from "@/lib/texto/plural";
 
 const AJUDA = "O cadastro das ARTs de todos os clientes: o vencimento, os itens da ART múltipla e a renovação pelo responsável técnico. As mais urgentes vêm primeiro.";
 const DICA_RENOVACAO = "Ligado: o responsável técnico recebe por e-mail os dados para emitir a ART nova e um link seguro (sem login) para mandá-la; o escritório vai em cópia. Desligado: só o aviso nas Pendências e o botão do WhatsApp.";
@@ -123,7 +124,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
                   <span className="font-medium text-ink">ART {a.numero}</span>
                   <span className="block text-xs text-ink-muted">{a.clienteNome} · {ROTULO_TIPO_ART[a.tipo as TipoArt]}{a.rtNome ? ` · ${a.rtNome}` : ""}</span>
                 </span>
-                <span className="text-xs text-ink-muted">{a.tipo === "MULTIPLA" ? `${a.itens.filter((i) => !i.encerrado).length} item(ns)` : `até ${dataBr(a.termino)}`}</span>
+                <span className="text-xs text-ink-muted">{a.tipo === "MULTIPLA" ? plural(a.itens.filter((i) => !i.encerrado).length, "item", "itens") : `até ${dataBr(a.termino)}`}</span>
                 <StatusPill tom={TOM_SITUACAO_ART[a.situacao]} tamanho="sm" data-situacao={a.situacao}>
                   {a.situacao === "VENCENDO" || a.situacao === "VENCIDA" ? textoDias(a.dias) : ROTULO_SITUACAO_ART[a.situacao]}
                 </StatusPill>

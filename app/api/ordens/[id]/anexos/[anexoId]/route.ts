@@ -14,7 +14,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
   const { id, anexoId } = await params;
-  const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
+  // COM-1: "Ver só os próprios" → 404. SEG-17: o app do colaborador mostra as fotos da OS por aqui
+  const foraDoEscopo = await escopoBarra("ordem", id, { appDoColaborador: true });
   if (foraDoEscopo) return foraDoEscopo;
   if (!(await osDaEmpresa(id, guard.session.user!.empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
 
