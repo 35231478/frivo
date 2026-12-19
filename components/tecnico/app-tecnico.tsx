@@ -34,7 +34,7 @@ import { AtalhoChecklist, PorteiroChecklist, usePorteiro } from "@/components/te
 import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { SaidasDaTrava } from "@/components/tecnico/sair";
-import { faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
+import { areaSeguraBaixo, faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
 import { GuiaPrimeiroAcesso, ProvedorPrimeiroAcesso, usePrimeiroAcesso } from "@/components/tecnico/primeiro-acesso";
 import { guiaAbre, type PrimeiroAcessoServidor } from "@/lib/tecnico/primeiro-acesso";
 import { exigeNoAparelho, raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
@@ -167,8 +167,10 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
     const medir = () => {
       raiz.style.setProperty("--tec-topo", `${topo.current?.getBoundingClientRect().height ?? 0}px`);
       raiz.style.setProperty("--tec-barra", `${semBarra ? 0 : barra.current?.getBoundingClientRect().height ?? 0}px`);
-      // Hotfix 2 do iPhone: no app instalado, o quanto a área de layout termina antes do fim da tela (lib/tecnico/fundo-da-tela)
-      raiz.style.setProperty("--tec-fundo", `${faltaNoFundoAgora()}px`);
+      // app-08: no iPhone instalado, a parte da área segura que já fica fora da área do app sai do espaço embaixo da
+      // barra (lib/tecnico/fundo-da-tela); nada desce além do fim da área do app (ali o sistema corta)
+      const segura = areaSeguraBaixo(faltaNoFundoAgora());
+      if (segura) raiz.style.setProperty("--area-segura-baixo", segura); else raiz.style.removeProperty("--area-segura-baixo");
     };
     medir();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(medir) : null;
@@ -176,7 +178,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
     if (barra.current) ro?.observe(barra.current);
     window.addEventListener("resize", medir);
     window.addEventListener("orientationchange", medir);
-    return () => { ro?.disconnect(); window.removeEventListener("resize", medir); window.removeEventListener("orientationchange", medir); };
+    return () => { ro?.disconnect(); window.removeEventListener("resize", medir); window.removeEventListener("orientationchange", medir); raiz.style.removeProperty("--area-segura-baixo"); };
   }, [semBarra]);
 
   // Enquanto o checklist do veículo está na tela, o dia já desce (e fica no aparelho): quem abriu o app com sinal e
