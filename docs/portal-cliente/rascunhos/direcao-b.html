@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rascunho: painel inicial do portal, direção B (por local)</title>
+<link rel="stylesheet" href="estilo.css"></head>
+<body>
+<!-- Direção B: o que pede ação primeiro e, abaixo, um cartão por local. Só para quem tem dois locais ou mais; com um local, é a direção A. -->
+<div class="topo">
+  <div><b>Polar Climatização</b><small>Portal do cliente · Colégio Novo Horizonte</small></div>
+  <div class="pessoa"><span class="avatar">CM</span><span class="nome">Carlos Menezes</span></div>
+</div>
+<div class="casca">
+  <nav class="menu"><a class="ativo">Início</a><a>Chamados</a><a>Equipamentos</a><a>Agenda</a><a>Documentos</a><a>Faturas</a></nav>
+  <main>
+    <div class="cabeca">
+      <h1>Início</h1>
+      <a class="btn principal">Abrir chamado</a>
+    </div>
+
+    <section class="cartao" data-bloco="precisa-de-voce">
+      <header><h2>Precisa de você<span>3</span></h2></header>
+      <div class="linha"><div><div class="p">Orçamento ORC-9001</div><div class="apoio"><span>Unidade Norte</span><span>Válido até 18/12</span></div></div>
+        <div class="dir"><span class="valor">R$ 18.450,00</span><a>Aprovar</a></div></div>
+      <div class="linha"><div><div class="p">Fatura de novembro</div><div class="apoio"><span>Todos os locais</span></div></div>
+        <div class="dir"><span class="valor">R$ 4.200,00</span><a>Aprovar</a></div></div>
+      <div class="linha"><div><div class="p">Manutenção preventiva concluída</div><div class="apoio"><span>Matriz</span><span>01/12</span></div></div>
+        <div class="dir"><a>Confirmar</a></div></div>
+    </section>
+
+    <div class="locais" data-bloco="locais">
+      <article class="local">
+        <h3>Matriz <span class="selo laranja">1 para confirmar</span></h3>
+        <ul>
+          <li><span class="ponto"></span>Corretiva: técnico vem amanhã, 14:00</li>
+          <li><span class="ponto verde"></span>PMOC em dia</li>
+        </ul>
+        <div class="rodape"><span class="apoio"><span>Última visita 01/12</span><a>Relatório</a></span><a class="btn btn-sec">Abrir chamado</a></div>
+      </article>
+      <article class="local">
+        <h3>Unidade Norte <span class="selo laranja">Técnico no local</span></h3>
+        <ul>
+          <li><span class="ponto laranja"></span>Visita técnica desde 09:00</li>
+          <li><span class="ponto verde"></span>PMOC em dia</li>
+        </ul>
+        <div class="rodape"><span class="apoio"><span>Última visita 28/11</span><a>Relatório</a></span><a class="btn btn-sec">Abrir chamado</a></div>
+      </article>
+      <article class="local">
+        <h3>Unidade Sul</h3>
+        <ul>
+          <li><span class="ponto"></span>Chamado aguardando agendamento</li>
+          <li><span class="ponto verde"></span>Próxima preventiva 24/12</li>
+        </ul>
+        <div class="rodape"><span class="apoio"><span>Última visita 05/12</span><a>Relatório</a></span><a class="btn btn-sec">Abrir chamado</a></div>
+      </article>
+    </div>
+  </main>
+</div>
+<nav class="abas"><a class="ativo">Início</a><a>Chamados</a><a>Equip.</a><a>Agenda</a><a>Mais</a></nav>
+</body></html>
