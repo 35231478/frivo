@@ -24,7 +24,7 @@ export function AbasSituacao<T extends string>({ abas, valor, onChange, contagem
           className={cn("flex-1 sm:flex-none px-2 sm:px-3 py-1.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap",
             valor === a.id ? "bg-white text-primary-700 shadow-sm" : "text-ink-muted hover:text-ink")}
         >
-          {a.label}{contagem !== undefined && <> <span className="text-xs text-ink-subtle tabular-nums">({contagem ? contagem[a.id].toLocaleString("pt-BR") : "…"})</span></>}
+          {a.label}{contagem !== undefined && <> <span className="text-xs text-ink-muted tabular-nums" data-aba-contagem>({contagem ? contagem[a.id].toLocaleString("pt-BR") : "…"})</span></>}
         </button>
       ))}
     </div>
