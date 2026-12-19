@@ -332,16 +332,24 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   mensagem diz qual elemento diferiu, e aí a correção fica pontual.
 
 ### VF-10: centro de custo sem Excluir, e o aviso de uso só conta o pagar
-- **Gravidade:** Média. **Situação:** correção pronta para depois dos PRs #1054 e #1057, que mexem no mesmo arquivo
-  (`lib/cadastros/registro.ts`).
-- **Problema:** a linha do centro de custo só tem Editar e Inativar. Um centro criado por engano não sai da lista. No CA,
-  o centro sem uso se exclui. O aviso antes de inativar conta só as contas a pagar, mesmo com o centro usado em contas a
-  receber, contratos e rateios.
-- **Reproduzir:** Financeiro › Centros de custo › Novo centro de custo › salvar. A linha não tem lixeira. Ligue o centro a
-  uma conta a receber e clique em Inativar: o aviso diz "Não está em uso".
-- **Correção:** ligar o Excluir que os marcadores da OS já usam (só sem uso; em uso, a recusa diz onde) e contar todos os
-  usos: contas a receber e a pagar (com rateio), contratos, recorrências, notas de compra, fornecedores e automações da
-  conciliação.
+- **Gravidade:** Média. **Situação:** o aviso foi corrigido (#1110); o Excluir é a decisão D-09.
+- **Problema:**
+  - A linha do centro de custo só tem Editar e Inativar, e um centro criado por engano não sai da lista. No CA, o centro
+    sem uso se exclui.
+  - O aviso antes de inativar contava só as contas a pagar, mesmo com o centro usado em contas a receber, contratos e
+    rateios.
+- **Como reproduzir:** Financeiro › Centros de custo, num centro ligado só a uma conta a receber, clique em Inativar. O aviso
+  diz "Não está em uso em nenhum registro".
+- **Correção (#1110):** o aviso conta todos os usos:
+  - contas a pagar e a receber, incluindo as linhas de rateio, com quantas estão em aberto;
+  - contratos ativos;
+  - repetições;
+  - regras da conciliação;
+  - fornecedores que têm o centro como padrão;
+  - notas não lançadas.
+- **Conferido:** na base de QA, o centro "Eventos QA", que está na CR-1, passou de "Não está em uso" para "Usado em 1 conta a
+  receber".
+- **Prints:** `prints/cobertura/centro-uso-antes-1440.png` e `...-depois-1440.png`.
 
 ### VF-11: cada relatório exporta num formato
 - **Gravidade:** Baixa. **Situação:** Decisão D-05.
@@ -390,13 +398,15 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **Reproduzir:** Financeiro › Faturas › clicar em "Cliente".
 
 ### VF-14: fornecedor com CNPJ cortado e telefone sem máscara
-- **Gravidade:** Baixa. **Situação:** a lista corrigida neste PR; a máscara do formulário entra com o VF-10.
+- **Gravidade:** Baixa. **Situação:** corrigido; a lista no #1067 e o formulário no #1110.
 - **Problema:** em 1440 a coluna CNPJ / CPF cortava o número ("11.222.333/000…") e o telefone saía só com os números
   ("62988887777"). No formulário de edição, CNPJ e telefone também aparecem sem máscara.
 - **Reproduzir:** Financeiro › Fornecedores › Novo fornecedor com CNPJ e telefone › ver a lista.
 - **Correção (lista):** a coluna do CNPJ tem 168 px, e o telefone com DDD sai como "(62) 98888-7777". O 0800 e o +55
   ficam como foram digitados.
 - **Prints:** `prints/cobertura/fornecedores-antes-1440.png` e `fornecedores-depois-1440.png` (390 também).
+- **Correção (formulário, #1110):** o CNPJ/CPF e o telefone gravados aparecem com a máscara. Prints:
+  `prints/cobertura/fornecedor-form-antes-1440.png` e `...-depois-1440.png`.
 
 ### VF-15: conciliação mostra "— · Banco do Brasil" na despesa sem fornecedor
 - **Gravidade:** Baixa. **Situação:** corrigido neste PR.
@@ -551,9 +561,9 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 ### D-09: excluir cadastro sem uso (VF-10)
 - **Hoje:** fornecedores, centros de custo e modelos de encargos só têm Inativar, mesmo sem nenhum uso. Só dois
   cadastros do sistema excluem.
-- **Recomendação:** como no CA, Excluir quando não há uso (a mesma contagem do aviso de Inativar) e Inativar quando há.
-  - Mexe em `lib/cadastros/registro.ts`, que os PRs #1054 e #1057 também alteram.
-  - Entra junto com o VF-10, depois que esses dois PRs entrarem.
+- **Recomendação:** como no CA, Excluir quando não há uso e Inativar quando há. A contagem de uso é a mesma do aviso de
+  Inativar, que o #1110 deixou completa para o centro de custo.
+- **Bloqueio:** o #1057 já entrou, então `lib/cadastros/registro.ts` está livre. Falta só a decisão.
 
 ### D-10: o cliente cancelar o chamado que abriu (portal)
 - **Hoje:** o chamado aberto pelo portal só pode ser cancelado pela empresa. O cliente que abriu por engano escreve
