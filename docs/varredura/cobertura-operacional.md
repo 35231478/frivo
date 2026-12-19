@@ -79,12 +79,24 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-25 | Baixa | OS › Formulários | Ao desarquivar o último formulário arquivado com "Mostrar só os arquivados" marcado, a caixa sumia e a lista ficava vazia, sem como sair do filtro | Arquivar um formulário › Mostrar só os arquivados › Desarquivar | PR #1107 |
 | VO-26 | Baixa | App do técnico › Minhas despesas, sem sinal | O Excluir avisava "Despesa excluída." com a exclusão ainda no aparelho. Corrigir e reenviar já diziam "guardada" | Sem internet, excluir uma despesa | PR #1111 |
 | VO-27 | Baixa | App do técnico › Chat, sem sinal | A mensagem na fila mostrava o título do trecho com o cliente ("Hoje · OS-1253 · Cond. Bosque dos Ipês"), que trocava para o local ("Matriz") ao enviar | Sem internet, mandar mensagem numa OS diferente da última | PR #1111 |
+| VO-28 | Média | Orçamento › Editar | Achado do robô. Com a forma de pagamento digitada ("Outro"), a tela abria rolada até Condições comerciais (o título ficava 972 px acima), porque o campo do texto tinha `autoFocus` | Orçamento ORC-2413 › Editar | PR #1112 |
+
+**Relatório do robô (`docs/varredura/robo/relatorio.md`, rodada de 18/12), achados do operacional conferidos à mão:**
+- Orçamento › Editar começa acima da tela: confirmado, é o VO-28.
+- PERM-01 ("Editar a OS-n" sem `ordens.editar`): já corrigido na master depois da rodada (#1079, o lápis vira "Abrir a OS").
+- Cabeçalhos "PRODUTO" (Estoque) e "NOME" (PMOC) sem ação: o clique fora do título não ordenava. Corrigido pela frente do financeiro (#1104, VF-21), que vale para todas as listas.
+- Hidratação do React (#418) em Agenda, Linha do tempo, Notas de compra, Configurações, App do colaborador e Desempenho: não se repetiu (navegador no horário de Brasília e em UTC). A frente do financeiro chegou ao mesmo resultado (VF-09).
+- ROBO-01 e ROBO-02 (o Excel de clientes e o de colaboradores têm mais linhas que a tela): a planilha é a de reimportação e traz o cadastro inteiro, com os inativos. É a decisão D-02.
+- Veículo novo "não saiu da tela": não se repetiu, porque o cadastro salva e volta à lista. Mas salvou a placa "ROBVAR", fora do formato pedido no campo: D-13.
 
 **Falsos positivos do robô**, conferidos com print e descartados:
 - Agenda: "Tipo de OS" e "Técnico" abrem a lista, que não tem `role=listbox`.
 - Nova OS: "Abrir calendário" abre o seletor nativo do navegador, que não aparece sem tela.
 - Clientes: "Copiar CNPJ" mostra o aviso quando a área de transferência responde, e sem tela ela não responde.
 - Fichas abertas em camada (OS, cliente, equipamento, orçamento, colaborador): o robô também via os botões da lista por baixo da camada.
+- Equipes: o título "Colaboradores" coberto. Equipes abre como painel por cima de Colaboradores, e o título é o da tela de trás.
+- Colaboradores › "Lista" e Equipamento › Editar › "Identificação": são a opção já marcada (o seletor Lista ou Cartões, a aba aberta).
+- PMOC novo › POST de ART com 400: é a validação do formulário da ART ("Informe o número da ART."), mostrada no campo.
 
 **Observações menores** (vistas na varredura; entram num PR de textos quando juntar mais):
 - Frota › Checklist de veículo › Preenchidos › Inativar: o diálogo usa "Cancelar" e "Inativar"; os outros cadastros usam "Voltar" e "Sim, inativar".
@@ -148,6 +160,11 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - O problema: a ficha do contrato não tem Imprimir nem PDF. A ficha do cliente imprime a tela; o orçamento e a OS têm PDF. Para levar o contrato a uma reunião, só sobra o arquivo assinado enviado em "Trocar".
 - Por que é decisão: é preciso escolher o que sai no papel: a aba aberta (como no cliente) ou um resumo do contrato (cliente, vigência, valor, escopo, locais e planos).
 - Recomendação: um "Imprimir" no cabeçalho que gere o resumo numa página, com o mesmo estilo do relatório da OS.
+
+**D-13. Placa do veículo sem conferência de formato.**
+- O problema: o campo pede "AAA-0000 ou AAA0A00", mas o cadastro salva qualquer texto. Na base de QA, "ROBVAR" foi aceito, e o servidor só confere se a placa está preenchida.
+- Por que é decisão: conferir o formato recusa placas que hoje entram. É o caso de importações antigas, máquinas sem placa (empilhadeira, gerador) e veículos de fora.
+- Recomendação: aceitar os dois formatos brasileiros e, para o resto, uma opção "Sem placa ou placa de fora" que libera o texto livre. Antes, conferir quantas placas fora do formato já existem na base.
 
 ## 4. Mapa
 
@@ -313,6 +330,11 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
 ## 5. Próximos passos desta frente
 
 1. Confirmar o VO-07 num build novo da master.
-2. Quando sair `docs/varredura/robo/relatorio.md`, cruzar os achados do operacional com este mapa.
+2. Robô, acessibilidade (`docs/varredura/robo/acessibilidade.md`), nas telas do operacional:
+   - ROBO-06 a 09, 14, 17 e 18: Contratos (combobox, setas e campos sem nome).
+   - ROBO-10: link do cliente sem nome.
+   - ROBO-11 e 12: Pedido de compra.
+   - ROBO-15 e 16: App do colaborador.
+   - ROBO-25, 26, 27, 28, 32, 33, 35 e 36: foco e Esc nos diálogos (ART, Novo no cliente, Colaboradores, Filtros, Nova contagem, Adicionar da OS e do orçamento).
 
 Observação de padrão: o "Inativar" dos cadastros usa "Voltar / Sim, inativar" e o "Excluir" usa "Cancelar / Excluir". Funcionam os dois; fica registrado para quem for padronizar os diálogos.
