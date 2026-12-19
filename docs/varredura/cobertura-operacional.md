@@ -81,7 +81,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-27 | Baixa | App do técnico › Chat, sem sinal | A mensagem na fila mostrava o título do trecho com o cliente ("Hoje · OS-1253 · Cond. Bosque dos Ipês"), que trocava para o local ("Matriz") ao enviar | Sem internet, mandar mensagem numa OS diferente da última | PR #1111 |
 | VO-28 | Média | Orçamento › Editar | Achado do robô. Com a forma de pagamento digitada ("Outro"), a tela abria rolada até Condições comerciais (o título ficava 972 px acima), porque o campo do texto tinha `autoFocus` | Orçamento ORC-2413 › Editar | PR #1112 |
 | VO-29 | Baixa | Painel › Operação do dia | Comparado com o Início do Field: a situação de cada atividade era um texto cinza solto à direita. No Field, é um selo com a bolinha na cor da situação | Painel, dia 18/12, lista à direita | PR #1124 |
-| VO-30 | Baixa | Clientes › Novo e Editar | Achado do robô (ROBO-05, dados extremos). O nome do cliente não tem limite: nem o campo da tela nem a API recusam 5.000 letras, e a lista e os PDFs recebem o texto inteiro | Cadastrar um cliente pela API com o nome de 5.000 letras | Aberto. `lib/validations.ts` está no PR #1082, de outra sessão; depois que ele entrar, limitar a 200 letras com a mensagem no campo |
+| VO-30 | Baixa | Clientes › Novo e Editar | Achado do robô (ROBO-05, dados extremos). O nome do cliente não tem limite: nem o campo da tela nem a API recusam 5.000 letras, e a lista e os PDFs recebem o texto inteiro | Cadastrar um cliente pela API com o nome de 5.000 letras | PR #1126: o nome e o nome fantasia aceitam até 200 caracteres; a API recusa com a mensagem no campo e o campo da tela para em 200. A importação e o lead do site, que usam outro caminho, ficam de fora |
 
 **Relatório do robô (`docs/varredura/robo/relatorio.md`, rodada de 18/12), achados do operacional conferidos à mão:**
 - Orçamento › Editar começa acima da tela: confirmado, é o VO-28.
@@ -89,7 +89,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - Cabeçalhos "PRODUTO" (Estoque) e "NOME" (PMOC) sem ação: o clique fora do título não ordenava. Corrigido pela frente do financeiro (#1104, VF-21), que vale para todas as listas.
 - Hidratação do React (#418) em Agenda, Linha do tempo, Notas de compra, Configurações, App do colaborador e Desempenho: não se repetiu (navegador no horário de Brasília e em UTC). A frente do financeiro chegou ao mesmo resultado (VF-09).
 - ROBO-01 e ROBO-02 (o Excel de clientes e o de colaboradores têm mais linhas que a tela): a planilha é a de reimportação e traz o cadastro inteiro, com os inativos. É a decisão D-02.
-- Dados extremos: o nome do cliente com 5.000 letras é aceito (ROBO-05), é o VO-30. A data 29/02/2027 aceita (ROBO-04) é do contas a pagar, corrigida pela frente do financeiro (#1104, VF-22).
+- Dados extremos: o nome do cliente com 5.000 letras era aceito (ROBO-05), é o VO-30, corrigido no PR #1126. A data 29/02/2027 aceita (ROBO-04) é do contas a pagar, corrigida pela frente do financeiro (#1104, VF-22).
 - Veículo novo "não saiu da tela": não se repetiu, porque o cadastro salva e volta à lista. Mas salvou a placa "ROBVAR", fora do formato pedido no campo: D-13.
 
 **Falsos positivos do robô**, conferidos com print e descartados:
@@ -235,7 +235,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Lista (`/clientes`) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Segmento; Só inadimplentes: 3; Mostrar inativos: 0, sem inativo na base) | VO-04 (Nome); ok (CPF/CNPJ, Primeira visita, Última visita, Total de visitas) | D-02 | — | ok (Importar, Exportar, Ver no mapa) | ok | ok | ok |
-| Novo e editar | VO-30 (nome sem limite) | — | VO-30 | — | — | — | — | — | — | — | ok | ok | ok |
+| Novo e editar | ok (VO-30: nome até 200, PR #1126) | — | ok (VO-30) | — | — | — | — | — | — | — | ok | ok | ok |
 | Ficha: cabeçalho | ok (Novo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Imprimir) | — (sem menu: Novo, Editar, Imprimir e Inativar ficam à vista) | ok | ok | ok |
 | Ficha › Geral, Anexos, Histórico, Portal, Comunicação, Atividades, Ordens de serviço, Cadastro, Tudo o que aconteceu | — | ok (varredura: todo botão e aba responde, nenhum clique morto) | — | — | — | — | — | — | — | — | ok (só ver clientes: sem Novo, Editar e Inativar; contatos e locais desabilitados; sem acesso: "Sem permissão") | ok | ok (as 4 últimas são sub-abas do Histórico) |
 | Locais do cliente | ok (Novo local, no próprio quadro) | ok | ok (Editar: nome trocado) | ok (Inativar com "Sim, inativar"; vai para "Inativos (1)") | — | — | — | — | — | ok (Copiar endereço, Compartilhar, Abrir no mapa, Tornar principal) | ok (só ver: sem Novo local e sem lápis) | ok | ok |
@@ -386,8 +386,6 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
      - Comentários: Comunicação interna e externa, iguais. O Frivo tem também "Entre as equipes".
      - "Observação: Não atribuído", no cartão sem observação, é o texto do Field, de propósito.
    - Ficam com outra sessão (Op1), que compara com os mesmos prints: sino, Agenda, Equipamentos, Veículos e Atividades. Nessas cinco, este mapa só marca o que o Op1 já resolveu, quando os PRs dele saírem.
-4. Esperam PR de outra sessão, porque o arquivo é o mesmo:
-   - VO-15, depois do #1078 (`components/financeiro/despesas-campo-view.tsx`).
-   - VO-30, depois do #1082 (`lib/validations.ts`).
+4. Espera PR de outra sessão, porque o arquivo é o mesmo: o VO-15, depois do #1078 (`components/financeiro/despesas-campo-view.tsx`). O VO-30 esperava o #1082 e está no PR #1126.
 
 Observação de padrão: o "Inativar" dos cadastros usa "Voltar / Sim, inativar" e o "Excluir" usa "Cancelar / Excluir". Funcionam os dois; fica registrado para quem for padronizar os diálogos.

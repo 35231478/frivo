@@ -1,9 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { comNumero, reservarNumeros } from "@/lib/numeracao-server";
-import { formatarNumero } from "@/lib/numeracao";
-
-/** "QR-42" de um sequencial (o contador da empresa é quem dá o sequencial) */
-export const codigoQr = (seq: number) => formatarNumero("qrcode", seq);
 
 /** Gera um QR Code novo ("QR-42") já vinculado ao equipamento — número pelo contador, sob trava. */
 export function gerarQrCodeEquipamento(empresaId: string, equipamentoId: string) {
