@@ -864,7 +864,10 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     expect((await chamar(rota, "PUT", params, { titulo: "Visita geral" })).status).toBe(200);
     expect((await chamar(rota, "PUT", params, { status: "CONCLUIDA" })).status).toBe(200); // já estava concluída
     expect(await data()).toEqual(AGORA);
-    expect((await chamar(rota, "PUT", params, { status: "EM_ANDAMENTO" })).status).toBe(200);
+    // REABRIR OS (19/12): sair de Concluída pela edição não vale mais (409); o caminho é o Reabrir, com motivo
+    expect((await chamar(rota, "PUT", params, { status: "EM_ANDAMENTO" })).status).toBe(409);
+    expect(await data()).toEqual(AGORA);
+    expect((await chamar("ordens/[id]/reabrir", "POST", { id: s.os }, { motivo: "Concluída por engano", atividadeId: s.atividade })).status).toBe(200);
     expect(await data()).toBeNull();
     expect((await chamar(rota, "PUT", params, { status: "CONCLUIDA" })).status).toBe(200);
     expect(await data()).toEqual(new Date("2026-11-13T18:00:00Z")); // concluiu de novo: a data nova

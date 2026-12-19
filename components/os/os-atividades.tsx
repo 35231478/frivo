@@ -13,7 +13,7 @@ import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
-import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore } from "lucide-react";
+import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { FILTROS_SITUACAO, agendamentoDoCartao, duracaoRealMs, filtrarPorSituacao, observacaoDoCartao, textoDuracao, textoDuracaoEstimada } from "@/lib/os/ficha/geral-field";
 import { Modal } from "@/components/ui/modal";
@@ -37,6 +37,9 @@ import { PresentesAtividade } from "@/components/os/presentes-atividade";
 import { ausentes } from "@/lib/equipes/presentes";
 import { visitasAbertasDeInicio } from "@/lib/os/ficha/os-grande";
 import { toast } from "@/components/ui/avisos";
+import { MenuAcoes } from "@/components/ui/menu-acoes";
+import { ReabrirOs } from "@/components/os/reabrir-os";
+import { EVENTO_ATIVIDADE_REABERTA, MSG_USE_REABRIR } from "@/lib/os/reabrir";
 import { ModalConcluirComRetorno, buscarOfertaRetorno, textoRetornoCombinado } from "@/components/retornos/concluir-com-retorno";
 import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
 import type { ProximaManutencao } from "@/lib/retornos/regras";
@@ -118,6 +121,9 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   const visitas = numerarVisitas(atividades.filter((a: any) => a.planoVisitasId));
   const podeEditar = pode("ordens", "editar");
   const podeExcluir = pode("ordens", "excluir");
+  // REABRIR OS (19/12): a atividade concluída volta só pelo "Reabrir" (motivo; lib/os/reabrir.ts)
+  const podeReabrir = pode("ordens", "reabrir");
+  const [reabrindo, setReabrindo] = useState<string | null>(null);
   const podeStatus = podeEditar || pode("ordens", "concluir");
   // Editar / excluir atividade
   const [editando, setEditando] = useState<any | null>(null);
@@ -195,6 +201,16 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     };
     window.addEventListener(EVENTO_ATIVIDADE_ARQUIVADA, ouvir);
     return () => window.removeEventListener(EVENTO_ATIVIDADE_ARQUIVADA, ouvir);
+  }, [osId]);
+
+  // Reaberta (por aqui ou pelo "Mais opções" da OS): a lista acompanha sem recarregar
+  useEffect(() => {
+    const ouvir = (e: Event) => {
+      const d = (e as CustomEvent<{ osId: string; atividade: { id: string; status: string; iniciadaEm: string | null; concluidaEm: string | null } }>).detail;
+      if (d?.osId === osId && d.atividade) setAtividades((p) => p.map((x) => (x.id === d.atividade.id ? { ...x, ...d.atividade } : x)));
+    };
+    window.addEventListener(EVENTO_ATIVIDADE_REABERTA, ouvir);
+    return () => window.removeEventListener(EVENTO_ATIVIDADE_REABERTA, ouvir);
   }, [osId]);
 
   /** Parte 2: arquivar tira o cartão da lista (o filtro "Arquivadas" mostra e desarquiva); nada mais muda */
@@ -363,9 +379,15 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1">
           {podeStatus && (
-            <Select value={a.status} onChange={(e) => alterarStatusAtividade(a.id, e.target.value)} className="text-xs w-auto py-1.5">
+            <Select value={a.status} onChange={(e) => alterarStatusAtividade(a.id, e.target.value)} className="text-xs w-auto py-1.5"
+              disabled={a.status === "CONCLUIDA"} title={a.status === "CONCLUIDA" ? MSG_USE_REABRIR : undefined} data-status-atividade-select={a.id}>
               {Object.entries(STATUS_LABELS).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
             </Select>
+          )}
+          {podeReabrir && a.status === "CONCLUIDA" && (
+            <Button type="button" size="sm" variant="secondary" onClick={() => setReabrindo(a.id)} data-reabrir-atividade-detalhe={a.id}>
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden /> Reabrir
+            </Button>
           )}
           {podeEditar && (
             <button type="button" onClick={() => abrirEdicao(a)} title="Editar atividade"
@@ -451,7 +473,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         const estado = estadoVisivelDaAtividade(a);
         if (field) return <CartaoField key={a.id} a={a} estado={estado} aberto={aberto} onAbrir={() => toggleExpand(a.id)} visita={visitas.get(a.id)}
           onEditar={podeEditar ? () => (onEditarAtividade ? onEditarAtividade(a) : abrirEdicao(a)) : undefined} onCompartilhar={onCompartilhar}
-          onArquivar={podeEditar ? () => arquivar(a, !a.arquivadaEm) : undefined} noRodape={noCabecalho?.(a)}>{aberto && detalhe(a)}</CartaoField>;
+          onArquivar={podeEditar ? () => arquivar(a, !a.arquivadaEm) : undefined} noRodape={noCabecalho?.(a)}
+          onReabrir={podeReabrir && a.status === "CONCLUIDA" ? () => setReabrindo(a.id) : undefined}>{aberto && detalhe(a)}</CartaoField>;
         return (
           <div key={a.id} className="border border-surface-border rounded-lg overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado}>
             <button type="button" onClick={() => toggleExpand(a.id)} data-abrir-atividade={a.id} aria-expanded={aberto}
@@ -588,6 +611,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
           onVoltar={() => setConcluirComRetorno(null)}
           onConcluir={(p) => void alterarStatusAtividade(concluirComRetorno.atividadeId, "CONCLUIDA", p)} />
       )}
+      {/* REABRIR OS: a janela do motivo (a lista acompanha pelo aviso EVENTO_ATIVIDADE_REABERTA) */}
+      <ReabrirOs osId={osId} atividadeId={reabrindo} aberto={!!reabrindo} onFechar={() => setReabrindo(null)} onReaberto={() => onMudou?.()} />
     </div>
   );
 }
@@ -669,9 +694,11 @@ function ErroModal({ texto }: { texto: string }) {
  * "Duração estimada", "Duração real" (sem as pausas), "Data/hora do agendamento" e "Observação". Embaixo, o que é
  * do Frivo (visita N de M, prazo, feitos, formulário) e "Ver o atendimento", que abre a visita inteira.
  */
-function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, onArquivar, noRodape, children }: {
+function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartilhar, onArquivar, onReabrir, noRodape, children }: {
   a: any; estado: string; aberto: boolean; onAbrir: () => void; visita?: { numero: number; total: number };
   onEditar?: () => void; onCompartilhar?: (a: any) => void; onArquivar?: () => void; noRodape?: ReactNode; children?: ReactNode;
+  /** REABRIR OS: o "..." da atividade concluída (só com a permissão "Reabrir OS") */
+  onReabrir?: () => void;
 }) {
   const agora = useAgoraNoNavegador();
   const pausa = a.status === "EM_ANDAMENTO" ? pausaAberta<{ motivo: string; inicio: string; fim: string | null; impedimento: boolean }>(a.pausas ?? []) : null;
@@ -709,6 +736,19 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
                 className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-surface-border text-ink-muted hover:text-acento hover:border-acento">
                 {a.arquivadaEm ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
               </button>
+            )}
+            {onReabrir && (
+              <MenuAcoes rotulo="Mais ações da atividade" largura="w-56" dadosGatilho={{ "data-mais-atividade": a.id }}
+                classeGatilho="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-surface-border text-ink-muted hover:text-acento hover:border-acento"
+                gatilho={<MoreHorizontal className="w-4 h-4" aria-hidden />}>
+                {(fechar) => (
+                  <button type="button" role="menuitem" onClick={() => { fechar(); onReabrir(); }} data-reabrir-atividade={a.id}
+                    className="w-full flex items-start gap-2 px-3 py-2 text-sm text-left text-ink hover:bg-surface-page">
+                    <RotateCcw className="w-4 h-4 mt-0.5 shrink-0 text-ink-muted" aria-hidden />
+                    <span>Reabrir<span className="block text-xs text-ink-muted">pede o motivo</span></span>
+                  </button>
+                )}
+              </MenuAcoes>
             )}
           </div>
         </div>
