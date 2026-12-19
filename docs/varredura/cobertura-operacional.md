@@ -77,6 +77,8 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-23 | Baixa | Perfis de acesso, ARTs, Kits, Categorias, Modelos de prazo, Tabelas de preço, Tipos de problema, E-mail, Orçamento (fotos da OS), CRLV por foto | Plural abreviado na tela: "1 usuário(s) · 0 colaborador(es)" (e cortado embaixo das ações no painel de 1440), "2 item(ns)", "3 dia(s)", "1 campo(s) com dúvida estão destacados" | Configurações › Perfis de acesso, coluna Em uso | PR #1101 (telas) e PR #1103 (avisos do servidor: inativar técnico, equipe, orçamento, PMOC e equipamento; histórico do PMOC) |
 | VO-24 | Média | Configurações › Checklists de veículo | Depois de salvar um modelo com um item a mais, a coluna Itens continuava 1 (o banco tinha 2); só acertava ao recarregar | Editar o modelo › Adicionar item › Salvar | PR #1105 |
 | VO-25 | Baixa | OS › Formulários | Ao desarquivar o último formulário arquivado com "Mostrar só os arquivados" marcado, a caixa sumia e a lista ficava vazia, sem como sair do filtro | Arquivar um formulário › Mostrar só os arquivados › Desarquivar | PR #1107 |
+| VO-26 | Baixa | App do técnico › Minhas despesas, sem sinal | O Excluir avisava "Despesa excluída." com a exclusão ainda no aparelho. Corrigir e reenviar já diziam "guardada" | Sem internet, excluir uma despesa | PR #1111 |
+| VO-27 | Baixa | App do técnico › Chat, sem sinal | A mensagem na fila mostrava o título do trecho com o cliente ("Hoje · OS-1253 · Cond. Bosque dos Ipês"), que trocava para o local ("Matriz") ao enviar | Sem internet, mandar mensagem numa OS diferente da última | PR #1111 |
 
 **Falsos positivos do robô**, conferidos com print e descartados:
 - Agenda: "Tipo de OS" e "Técnico" abrem a lista, que não tem `role=listbox`.
@@ -301,19 +303,16 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
 | Confirmação do cliente: assinatura e estrelas | ok | ok (fica "a enviar") | ok |
 | Baixar PDF do relatório | ok (200, PDF com chegada, início e fim) | — | ok |
 | Sincronização ao voltar a conexão | — | ok: 12 operações na fila; ao voltar, OS concluída, 17 respostas e 4 fotos no servidor | ok |
-| Lançar despesa (tipo, valor, pagamento, foto do cupom), Corrigir e Excluir em Minhas despesas | ok | falta | ok |
-| Ler QR | abre; sem câmera, cai em "Tirar foto do QR" | falta | ok |
-| Chat com o escritório (sem OS e por OS) | ok | falta | VO-10 |
+| Lançar despesa (tipo, valor, pagamento, foto do cupom), Corrigir e Excluir em Minhas despesas | ok | ok: lança com foto da galeria e fica "No aparelho"; corrigir mostra "Correção no aparelho"; ao voltar, o banco tem a despesa, o valor corrigido e a exclusão; VO-26 | ok |
+| Ler QR | abre; sem câmera, cai em "Tirar foto do QR" | ok: o código digitado de um equipamento da OS do dia (QR-2142) abre o equipamento na atividade; um de fora (QR-2101) avisa que a ficha abre com internet | ok |
+| Chat com o escritório (sem OS e por OS) | ok | ok: a mensagem fica com relógio e "Cancelar envio"; ao voltar, as duas (sem OS e da OS-1247) estão em `os_comentarios`; VO-27 | VO-10 |
 | Desempenho (escore, faixas, posição, bônus, atrasos) | ok | — | ok |
 | Perfil (despesas, pagamento, dados, assinatura, avisos, rota, localização, sincronização) | ok | — | ok |
 | Checklist de veículo (exigido ao abrir o app) | ok: abre direto no checklist do PLR0A01; OK/NOK, observação e "Hoje não vou usar o veículo" | ok: enviado sem rede, libera o app na hora e chega ao servidor ao voltar (FEITO) | ok |
 
 ## 5. Próximos passos desta frente
 
-1. Abas das fichas de cliente, PMOC e contrato (varredura em andamento).
-2. Configurações: Formulários por tipo, Impressão da OS e Retornos (salvar).
-3. Filtros que ainda faltam (Etapas, Cumprimento) e o "marcar lido" do Sino.
-4. Confirmar o VO-07 num build novo da master.
-5. Quando sair `docs/varredura/robo/relatorio.md`, cruzar os achados do operacional com este mapa.
+1. Confirmar o VO-07 num build novo da master.
+2. Quando sair `docs/varredura/robo/relatorio.md`, cruzar os achados do operacional com este mapa.
 
 Observação de padrão: o "Inativar" dos cadastros usa "Voltar / Sim, inativar" e o "Excluir" usa "Cancelar / Excluir". Funcionam os dois; fica registrado para quem for padronizar os diálogos.
