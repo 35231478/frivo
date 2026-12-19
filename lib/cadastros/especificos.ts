@@ -792,7 +792,8 @@ const centrosCusto: RegrasCadastro = {
     const cr = `${pl(receber, "conta a receber", "contas a receber")}${emAberto(receberAbertas)}`;
     if (receber) avisos.push(`Usado em ${cr}: seguem com este centro (como “inativo”); só sai das contas novas.`);
     if (contratos) avisos.push(`É o centro de ${pl(contratos, "contrato ativo", "contratos ativos")}: as próximas faturas seguem com ele.`);
-    if (recorrencias) avisos.push(`Está em ${pl(recorrencias, "lançamento que se repete", "lançamentos que se repetem")}: as próximas contas seguem com ele.`);
+    const rep = pl(recorrencias, "lançamento que se repete", "lançamentos que se repetem");
+    if (recorrencias) avisos.push(`Está em ${rep}: as próximas contas seguem com ele.`);
     if (automacoes) avisos.push(`Está em ${pl(automacoes, "regra da conciliação", "regras da conciliação")}.`);
     if (fornecedores) avisos.push(`É o padrão de ${pl(fornecedores, "fornecedor", "fornecedores")}: as próximas notas deles vêm sem centro.`);
     const nt = pl(notas, "nota de compra ainda não lançada", "notas de compra ainda não lançadas");
