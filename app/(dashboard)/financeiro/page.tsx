@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, larguraNaGrade, lerPreferencia, type BlocoId } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
@@ -44,13 +45,15 @@ export default async function FinanceiroDashboardPage() {
   const itensNovo = NOVO_DO_PAINEL.financeiro.filter((k) => podeCriar[k]);
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);
   const largura = larguraNaGrade(visiveis);
+  // O A faturar abre a lista de orçamentos: só com a permissão dela e o módulo ligado
+  const verOrcamentos = podeVer("orcamentos") && empresaTemModulo(desligados, "orcamentos");
 
   function renderizar(id: BlocoId) {
     const d = dados[id];
     const titulo = todos.find((b) => b.id === id)!.titulo;
     if (!d || "erro" in d) return <BlocoComErro id={id} titulo={titulo} />;
     switch (id) {
-      case "receber-pagar": return <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} />;
+      case "receber-pagar": return <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} />;
       case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")} />;
       case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} />;
       case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} />;
