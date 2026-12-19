@@ -11,6 +11,7 @@ import { criptografar, descriptografar } from "@/lib/crypto";
 import { formatarCpfCnpj, formatarData } from "@/lib/utils";
 import { ErroCertificado, lerCertificadoA1 } from "@/lib/nfse/certificado";
 import { situacaoWebhook } from "@/lib/nfse/webhook-server";
+import { pedeDadosIbsCbs } from "@/lib/nfse/ibscbs";
 import { ambienteDisponivel, consultarCertificado, consultarEmpresa, enviarCertificado, ErroPlugNotas, salvarEmpresa } from "@/lib/nfse/plugnotas";
 import {
   corpoEmpresaPlugNotas, LABEL_AMBIENTE, LABEL_STATUS, pendenciasEmitente, prefeituraPlugNotas, situacaoCertificado, soDigitos,
@@ -43,6 +44,8 @@ const dadosDe = (f: Fiscal | null): DadosFiscais => ({
   codigoMunicipio: f?.codigoMunicipio ?? null,
   municipioNome: f?.municipioNome ?? null,
   municipioUf: f?.municipioUf ?? null,
+  ibscbsRegimeRegular: f?.ibscbsRegimeRegular ?? null,
+  codigoAtividadeSn: f?.codigoAtividadeSn ?? null,
 });
 
 /** Credencial da prefeitura guardada: decifra o JSON { login?, senha? }; ilegível (chave trocada, dado corrompido) = null */
@@ -158,6 +161,9 @@ export async function salvarEmitente(p: {
     regimeTributario: p.dados.regimeTributario, regimeEspecial: p.dados.regimeTributario === "MEI" ? null : p.dados.regimeEspecial,
     incentivoFiscal: p.dados.incentivoFiscal, incentivadorCultural: p.dados.incentivadorCultural, ambiente: p.dados.ambiente,
     codigoMunicipio: p.dados.codigoMunicipio, municipioNome: p.dados.municipioNome?.trim() || null, municipioUf: p.dados.municipioUf?.toUpperCase() || null,
+    // IBS/CBS: só do Simples Nacional; nos outros regimes o que estiver guardado fica como está
+    ...(pedeDadosIbsCbs(p.dados.regimeTributario) && p.dados.ibscbsRegimeRegular !== undefined ? { ibscbsRegimeRegular: p.dados.ibscbsRegimeRegular } : {}),
+    ...(pedeDadosIbsCbs(p.dados.regimeTributario) && p.dados.codigoAtividadeSn !== undefined ? { codigoAtividadeSn: p.dados.codigoAtividadeSn } : {}),
     atualizadoPorId: p.usuarioId,
     ...(prefeituraCripto !== undefined ? { prefeituraCripto, prefeituraAtualizadaEm: prefeituraCripto ? new Date() : null } : {}),
   };

@@ -21,7 +21,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { formatarData } from "@/lib/utils";
 import { ConstrutorPerguntas, comChave, type PerguntaTela } from "@/components/config/formularios/construtor";
 import { MODELOS_FORMULARIO, type ModeloFormulario } from "@/lib/formularios/modelos";
-import { duplicarPergunta, opcoesDaEscolha, problemaDaPergunta } from "@/lib/formularios/perguntas";
+import { duplicarPergunta, erroSemPerguntas, opcoesDaEscolha, problemaDaPergunta } from "@/lib/formularios/perguntas";
 import { pontosParaGravar } from "@/lib/os/ficha/formularios-field";
 import {
   Plus, Pencil, Check, Copy, FilePlus2,
@@ -140,8 +140,9 @@ export function TelaFormularios() {
 
   async function salvar() {
     if (!form.nome.trim()) { setErro("Informe o nome do formulário."); return; }
+    const semPerguntas = erroSemPerguntas(campos);
+    if (semPerguntas) { setErro(semPerguntas); return; }
     const camposValidos = campos.filter((c) => c.label.trim());
-    if (camposValidos.length === 0) { setErro("Adicione pelo menos uma pergunta."); return; }
     const problema = camposValidos.map((c) => [c, problemaDaPergunta(c)] as const).find(([, p]) => p);
     if (problema) { setErro(`“${problema[0].label.trim()}”: ${problema[1]}`); return; }
 

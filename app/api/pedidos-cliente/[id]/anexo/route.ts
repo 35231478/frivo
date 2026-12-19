@@ -3,11 +3,14 @@ import { MSG_FORA_DO_ESCOPO, pedidoVisivel } from "@/lib/escopo/proprios-server"
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { respostaAnexo } from "@/lib/anexos-server";
+import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
 
 /** O PDF ou a foto do pedido do cliente (?inline=1 abre no navegador) */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barreira = barreiraPedidos(session); // SEG-18
+  if (barreira) return barreira;
   const { id } = await params;
   // COM-1: "Ver só os próprios" — pedido que cobre OS/orçamento de outro vendedor não existe para a pessoa
   // COM-1.1: o anexo do pedido compartilhado é visto por quem tem alguma OS/orçamento nele (como a gaveta)

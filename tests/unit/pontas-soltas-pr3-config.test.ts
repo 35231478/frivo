@@ -16,11 +16,13 @@ const fonte = (arq: string) => readFileSync(join(process.cwd(), arq), "utf8");
 const copia = (p: Permissoes): Permissoes => JSON.parse(JSON.stringify(p));
 
 describe("N9: Saldo previsto sem link para a própria página", () => {
-  it("nenhum card do dashboard aponta para /financeiro; o card sem lista vira caixa sem link", () => {
-    const f = fonte("app/(dashboard)/financeiro/page.tsx");
-    expect(f).not.toMatch(/href:\s*"\/financeiro"\s*,/);
-    expect(f).toMatch(/titulo: "Saldo previsto"(?:(?!href:)[^}])*dica:/);
-    expect(f).toContain("data-card-sem-link");
+  // 18/12: o Painel financeiro virou a Visão geral do Conta Azul e o card "Saldo previsto" saiu (o saldo previsto
+  // continua no Fluxo de caixa, visão mensal); nada no painel aponta para ele mesmo
+  it("nenhum número do Painel financeiro aponta para /financeiro", () => {
+    for (const f of ["app/(dashboard)/financeiro/page.tsx", "components/dashboard/secoes.tsx", "lib/dashboard/visao-geral.ts"]) {
+      expect(fonte(f), f).not.toMatch(/href(?:=|:)\s*\{?\s*"\/financeiro"/);
+    }
+    expect(fonte("app/(dashboard)/financeiro/page.tsx")).not.toContain("Saldo previsto");
   });
 });
 

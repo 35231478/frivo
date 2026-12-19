@@ -167,8 +167,8 @@ describe.skipIf(!URL_PG)("Consumo de material + Portão 1 (PostgreSQL real)", ()
     // Manual: 422 com o que falta
     const r = await concluir(os.id);
     expect(r.status).toBe(422);
-    expect(r.json.erro).toBe("Para concluir a OS, falta: informar o consumo do material separado (Tubo de cobre 1/4 2 m) — aba Materiais & Compras.");
-    expect(r.json.materiais).toBe("informar o consumo do material separado (Tubo de cobre 1/4 2 m) — aba Materiais & Compras");
+    expect(r.json.erro).toBe("Para concluir a OS, falta: informar o consumo do material separado (Tubo de cobre 1/4 2 m) — aba Movimentações.");
+    expect(r.json.materiais).toBe("informar o consumo do material separado (Tubo de cobre 1/4 2 m) — aba Movimentações");
     expect(await status(os.id)).toBe("EM_ANDAMENTO");
     // Informar o consumo destrava: o próprio POST recalcula o automático
     const c = await consumir(os.id, [{ id: materiais.tubo, quantidade: 2 }]);

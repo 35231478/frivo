@@ -1,0 +1,1027 @@
+{
+  "suite": "empresa-nova",
+  "titulo": "empresa nova do zero",
+  "modo": "completo",
+  "quando": "2026-12-18T22:59:29.737Z",
+  "resumo": {
+    "verificacoes": 169,
+    "achados": 0
+  },
+  "achados": [],
+  "verificacoes": [
+    {
+      "grupo": "cadastro",
+      "etapa": "o dono cria a empresa",
+      "ok": true,
+      "detalhe": "CNPJ 74…; 1º administrador admin.1797634769737"
+    },
+    {
+      "grupo": "cadastro",
+      "etapa": "senha provisória exige a troca",
+      "ok": true,
+      "detalhe": "a API recusa até trocar"
+    },
+    {
+      "grupo": "cadastro",
+      "etapa": "trocar a senha",
+      "ok": true,
+      "detalhe": "a nova senha entra e a API abre"
+    },
+    {
+      "grupo": "implantação",
+      "etapa": "marcar etapa sem dados",
+      "ok": true,
+      "detalhe": "recusa com 400"
+    },
+    {
+      "grupo": "implantação",
+      "etapa": "a tela do começo (/inicio)",
+      "ok": true,
+      "detalhe": "HTTP 200"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/admissoes",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/arts",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/atendimento",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/atividades",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/calendario",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/clientes",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/clientes/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/colaboradores",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/colaboradores/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/compras/pedidos",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/compras/pedidos/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/admissao",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/cargos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/categorias-produto",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/checklists-veiculo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/classificacoes",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/conta",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/dados-fiscais",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/email",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/email/templates",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/financeiras",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/financeiro/categorias",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/financeiro/centros-custo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/formularios",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/formularios-por-tipo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/horario-comercial",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/impressao-os",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/integracoes/inter",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/kits-material",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/marcadores",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/modelos-documento",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/motivos-pausa",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/numeracao",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/operacionais",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/orcamento",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/perfis",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/portal",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/prazos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/produtos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/qr-code",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/retornos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/servicos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/tabelas-preco",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/termos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/tipos-equipamento",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/tipos-os",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/usuarios",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/configuracoes/whatsapp",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/contratos",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/contratos/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/contratos/reajustes",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/contratos/relatorio",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/conversas",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/dashboard",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/desempenho",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/desempenho/configuracao",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/desempenho/fechamento",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/desempenho/premiacoes",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/desempenho/revisao",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/documentacao-equipe",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/documentacao-equipe/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/equipamentos",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/equipamentos/conferir",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/equipamentos/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/equipamentos/novo/foto",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/equipes",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/equipes/app-colaborador",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/equipes/app-colaborador/metricas",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/equipes/montador",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/equipes/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/estoque",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/estoque/contagens",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/estoque/devolucao",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/estoque/notas",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/estoque/separacao",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/categorias",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/centros-custo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/competencia",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/competencia/imprimir",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/contas-bancarias",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/contas-financeiras",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/contas-pagar",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/contas-pagar/importar",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/contas-pagar/nova",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/contas-receber",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/contas-receber/importar",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/contas-receber/nova",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/custo-pessoal",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/custo-pessoal/colaborador",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/custo-pessoal/encargos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/custo-pessoal/importar",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/despesas-campo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/extrato",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/extrato/imprimir",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/faturamento-contratos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/faturar",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/faturas",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/faturas/nova",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/fiscal",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/fluxo-caixa",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/fluxo-caixa/categorias",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/fluxo-caixa/imprimir",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/fornecedores",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/historico",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/medicoes",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/notas-fiscais",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/relatorios",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/relatorios/dre",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/relatorios/inadimplentes",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/relatorios/relacao-contas",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/relatorios/retencoes",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/financeiro/relatorios/visao-de-caixa",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/inicio",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/instalar",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/linha-do-tempo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/mapa",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/ocorrencias",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/orcamentos",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/orcamentos/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/ordens",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/ordens/conferir-materiais",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/ordens/cumprimento",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/ordens/etapas",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/ordens/nova",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/pendencias",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/perfil",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/perfis-acesso",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/pmoc",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/pmoc/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/prazos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/projetos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/qrcodes",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/qrcodes/imprimir",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/retornos",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/retornos/confirmar",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/tecnicos",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/tecnicos/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/veiculos",
+      "ok": true,
+      "detalhe": "estado vazio e botão de criar"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/veiculos/checklist",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "/veiculos/novo",
+      "ok": true,
+      "detalhe": "abre sem erro"
+    },
+    {
+      "grupo": "telas vazias",
+      "etapa": "hidratação do React",
+      "ok": true,
+      "detalhe": "1 tela(s) com o #418: vai para o relatório da varredura (relatorio.md), tela por tela"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Frota",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 2 tela(s) e 4 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Compras",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 2 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Equipamentos",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 2 tela(s) e 2 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "QR Codes",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 2 tela(s) e 2 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "PMOC",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 1 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Estoque",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 1 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Obras",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 1 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Retorno programado",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 2 tela(s) e 2 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Orçamentos e leads",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 3 tela(s) e 2 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Contratos",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 1 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Financeiro",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 5 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "NFS-e",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 2 tela(s) e 1 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Custo de pessoal",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 1 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Desempenho",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 5 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Admissão digital",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 2 tela(s) e 2 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Documentos do colaborador",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 2 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Documentação da equipe",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 2 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "App do colaborador",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 1 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Mapa da equipe",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 1 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Portal do cliente",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 0 tela(s) e 1 rota(s) de API barradas; busca e avisos limpos"
+    },
+    {
+      "grupo": "módulo desligado",
+      "etapa": "Relatórios gerenciais",
+      "ok": true,
+      "detalhe": "some do menu e do painel; 1 tela(s) e 1 rota(s) de API barradas; busca e avisos limpos"
+    }
+  ]
+}

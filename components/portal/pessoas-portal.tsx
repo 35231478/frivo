@@ -22,7 +22,7 @@ export interface PessoaTela {
 }
 interface Local { id: string; nome: string }
 /** Quem conta no limite e não é Usuário de local: o Administrador e os acessos que a empresa liberou */
-export interface OutroAcessoTela { id: string; nome: string; administrador: boolean; situacao: "ATIVO" | "CONVITE" | "BLOQUEADO" }
+export interface OutroAcessoTela { id: string; nome: string; administrador: boolean; situacao: "ATIVO" | "CONVITE" }
 interface Convite { pessoa: PessoaTela; conviteEnviado: boolean; conviteErro: string | null; link: string | null; validadeConviteHoras: number }
 
 /**
@@ -35,13 +35,13 @@ const ACOES_DO_CONVITE = `flex justify-end gap-2 -mx-5 px-5 bg-white ${GRUDA_ACI
 const ACIMA_DA_BARRA = "scroll-mb-[calc(5rem+env(safe-area-inset-bottom))] md:scroll-mb-0";
 
 /** O que conta no limite: o mesmo critério da empresa na ficha do cliente (lib/portal/limite-acessos-server) */
-const REGRA_DO_CONTADOR = "Contam os ativos, os convites enviados e os bloqueados pela empresa. Inativo não conta.";
+const REGRA_DO_CONTADOR = "Contam os ativos e os convites enviados. Inativo e bloqueado não contam.";
 
 const SITUACAO: Record<Situacao, { texto: string; tom: TomStatus }> = {
   ATIVO: { texto: "Ativo", tom: "ok" },
   CONVITE: { texto: "Convite enviado", tom: "atencao" },
   INATIVO: { texto: "Inativo", tom: "previsto" },
-  // #607, item e: a empresa bloqueou; aqui não há ação (só a empresa desbloqueia) e a vaga continua ocupada
+  // #607, item e: a empresa bloqueou; aqui não há ação (só a empresa desbloqueia). O bloqueado não ocupa vaga
   BLOQUEADO: { texto: "Bloqueado", tom: "atrasado" },
 };
 

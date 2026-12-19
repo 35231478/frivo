@@ -40,6 +40,11 @@ export const ABAS_OCORRENCIAS = [
 ] as const satisfies readonly { id: string; rotulo: string; tipos: readonly TipoOcorrencia[] }[];
 export type AbaOcorrencias = (typeof ABAS_OCORRENCIAS)[number]["id"];
 
+/** A aba do painel que mostra um tipo (registrar leva para ela, para a pendência nova aparecer) */
+export function abaDoTipo(tipo: TipoOcorrencia): (typeof ABAS_OCORRENCIAS)[number] | null {
+  return ABAS_OCORRENCIAS.find((a) => (a.tipos as readonly TipoOcorrencia[]).includes(tipo)) ?? null;
+}
+
 /** A situação do equipamento ao fim da visita (lib/relatorio-os/situacao) → o tipo da ocorrência; Normal = nenhum */
 export function tipoDaSituacao(situacao: string | null | undefined): "PARADO" | "ATENCAO" | null {
   return situacao === "PARADO" ? "PARADO" : situacao === "COM_RESTRICAO" ? "ATENCAO" : null;

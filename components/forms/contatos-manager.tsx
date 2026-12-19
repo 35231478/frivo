@@ -38,10 +38,19 @@ interface ContatosManagerProps {
   /** Sugestão (e-mail/telefone) da consulta de CNPJ; o nonce abre "Novo contato" já preenchido. */
   sugestao?: { nome?: string; email?: string; telefone?: string } | null;
   prefillNonce?: number;
+  /** Avisa a ficha a cada mudança nos contatos ativos: o título "Contatos (N)" e o "Contato responsável" dos locais. */
+  onContatos?: (ativos: Contato[]) => void;
 }
 
-export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais = [], sugestao, prefillNonce }: ContatosManagerProps) {
+export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais = [], sugestao, prefillNonce, onContatos }: ContatosManagerProps) {
   const [contatos, setContatos] = useState<Contato[]>(contatosIniciais);
+  const avisar = useRef(onContatos);
+  avisar.current = onContatos;
+  const primeira = useRef(true);
+  useEffect(() => {
+    if (primeira.current) { primeira.current = false; return; }
+    avisar.current?.(contatos);
+  }, [contatos]);
   const [inativos, setInativos] = useState<Contato[]>(inativosIniciais);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
   const [expandido, setExpandido] = useState<Set<string>>(new Set());

@@ -29,7 +29,7 @@ describe("os pares de RBAC caem no módulo certo", () => {
 
 // 18/12 (Visão geral): o bloco Comercial saiu do painel; os contratos que vencem entram em "Vence nos próximos dias"
 describe("painel: os contratos em Vence nos próximos dias", () => {
-  const ids = (desligados: string[]) => blocosPermitidos(permissoesTotais(), "ADMIN", new Set(desligados)).map((b) => b.id);
+  const ids = (desligados: string[]) => blocosPermitidos("operacional", permissoesTotais(), "ADMIN", new Set(desligados)).map((b) => b.id);
   it("sem Orçamentos e Contratos, a seção fica pelas outras fontes", () => {
     expect(ids([])).toContain("vencimentos");
     expect(ids(["orcamentos", "contratos"])).toContain("vencimentos");

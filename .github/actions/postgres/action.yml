@@ -1,0 +1,35 @@
+# Postgres 16 do CI sem depender de um registro só. O "services:" puxa a imagem uma vez, de um lugar só, e o job cai
+# sem rodar nada quando esse lugar recusa: aconteceu com o Docker Hub (429, limite anônimo) e depois com o espelho
+# da AWS ("Data limit exceeded", 18/12, job 155426181796). Aqui: a MESMA imagem oficial (postgres:16), tentada em três
+# espelhos (AWS, Google, Docker Hub), três rodadas com espera crescente. Já sobe com max_locks_per_transaction alto
+# (os testes apagam schemas inteiros em paralelo; com o padrão, "out of shared memory").
+name: Postgres 16 (com espelhos)
+description: Sobe postgres:16 em localhost:5432 (usuário, senha e banco "ci"), tentando vários espelhos da imagem oficial.
+inputs:
+  max-locks:
+    description: max_locks_per_transaction
+    default: "512"
+runs:
+  using: composite
+  steps:
+    - name: Postgres 16 (AWS, Google ou Docker Hub)
+      shell: bash
+      run: |
+        set -u
+        IMAGENS="public.ecr.aws/docker/library/postgres:16 mirror.gcr.io/library/postgres:16 docker.io/library/postgres:16"
+        IMG=""
+        for rodada in 1 2 3; do
+          for img in $IMAGENS; do
+            if docker pull -q "$img"; then IMG="$img"; break 2; fi
+            echo "::warning::o pull de $img falhou (rodada $rodada)"
+          done
+          sleep $((rodada * 15))
+        done
+        if [ -z "$IMG" ]; then echo "::error::nenhum espelho entregou o postgres:16"; exit 1; fi
+        echo "Imagem: $IMG"
+        docker run -d --name postgres -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=ci -p 5432:5432 \
+          "$IMG" -c max_locks_per_transaction=${{ inputs.max-locks }}
+        # pela rede (-h localhost): o servidor provisório da inicialização só escuta no socket
+        for i in $(seq 1 60); do docker exec postgres pg_isready -U ci -d ci -h localhost >/dev/null 2>&1 && break; sleep 1; done
+        docker exec postgres pg_isready -U ci -d ci -h localhost
+        docker exec postgres psql -U ci -d ci -h localhost -Atc "show max_locks_per_transaction"
