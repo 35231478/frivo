@@ -66,6 +66,12 @@ export async function imagemDaPremiacao(empresaId: string, id: string): Promise<
   return p?.imagem ?? null;
 }
 
+/**
+ * SEG-34: os cabeçalhos de segurança da imagem da premiação (os mesmos dos anexos): o navegador não "adivinha" o tipo
+ * (nosniff) e, aberta sozinha, a imagem não roda nada (sandbox). Na tag <img> nada muda.
+ */
+export const CABECALHOS_IMAGEM_PREMIACAO = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" } as const;
+
 /** Data URL → bytes e tipo, para responder como imagem. */
 export function bytesDaImagem(dataUrl: string): { tipo: string; bytes: Buffer } | null {
   const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl);

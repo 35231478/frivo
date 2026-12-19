@@ -125,7 +125,7 @@ export function FormulariosAba({ osId, fotos, podeEditar, onVerVisita, onContage
               Equipamentos da visita
             </button>
           )}
-          {temArquivados && (
+          {(temArquivados || arquivados) && (
             <label className="flex items-center gap-2 text-sm text-ink-muted">
               <input type="checkbox" checked={arquivados} onChange={(e) => { setArquivados(e.target.checked); setPagina(0); setAberto(null); }} data-mostrar-arquivados />
               Mostrar só os arquivados

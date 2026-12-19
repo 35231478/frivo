@@ -101,7 +101,7 @@ export function ThOrd<K extends string>({ label, k, ordem, dir, onOrdenar, class
   const ativo = ordem === k;
   return (
     <th className={cn("text-left px-3 py-2.5 font-semibold whitespace-nowrap", className)} aria-sort={ativo ? (dir === "asc" ? "ascending" : "descending") : undefined}>
-      <button type="button" onClick={() => onOrdenar(k)} data-ordenar={k} className={cn("inline-flex items-center gap-1 hover:text-ink transition-colors uppercase", ativo && "text-ink")}>
+      <button type="button" onClick={() => onOrdenar(k)} data-ordenar={k} className={cn("flex w-full items-center gap-1 hover:text-ink transition-colors uppercase", ativo && "text-ink")}>
         {label}
         {ativo ? (dir === "asc" ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />) : <ArrowUpDown className="w-3 h-3 opacity-40" />}
       </button>
