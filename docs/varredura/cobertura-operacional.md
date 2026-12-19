@@ -171,6 +171,14 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - Por que é decisão: muda o que a pessoa vê ao navegar, e o sistema não tem hoje um indicador geral de carregamento.
 - Recomendação: um indicador no próprio item do menu clicado, com o `useLinkStatus` do Next, que vale para todas as telas. Não voltar o `loading.tsx` nessas rotas. Se a espera incomodar só numa tela, usar um `Suspense` com esqueleto dentro da página.
 
+**D-15. Texto de espera dos seletores com pouco contraste (ROBO-19).**
+- O problema: o texto que aparece no seletor vazio usa o cinza "suave" (#8A94A6), com 2,6:1 a 3,1:1 de contraste; o mínimo é 4,5:1. Exemplos: "Cliente", "Tipo de OS" e "Técnico" nos filtros da Agenda, e "Todos os locais". O robô achou 272 textos em 73 telas, quase todos esse caso.
+  - Nos filtros, esse texto é o nome do filtro: quem enxerga pouco não sabe o que o campo filtra.
+  - O placeholder dos campos de texto usa o mesmo cinza.
+- Por que é decisão: o design trata esse texto como placeholder e o deixa claro de propósito. O teste do design system trava que o cinza suave não passa como texto. Mudar o cinza muda o visual de todo o sistema.
+- Recomendação: escurecer o cinza suave para #667085. Ele dá 5,0:1 no branco e 4,7:1 no fundo da página, e continua mais claro que o cinza de apoio (#5B6472), então a hierarquia se mantém. Ícones e placeholders ficam um pouco mais escuros. Se a ideia for não mexer no token, a alternativa é usar o cinza de apoio só no texto de espera dos seletores de filtro.
+- Já corrigido sem decisão (PR #1122): as contagens das abas Ativos, Inativos e Todos e a quantidade das linhas do painel de totais, que são texto de leitura.
+
 ## 4. Mapa
 
 ### 4.1 Painel e Agenda
@@ -355,5 +363,9 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
      - ROBO-26: o "Novo" da ficha do cliente é um menu, que o Esc fecha devolvendo o foco. O robô contou a ficha (camada) como o diálogo.
      - ROBO-35: a lista dos marcadores é um menu suspenso, não um diálogo; o Tab sai dele de propósito.
      - ROBO-28 e 32: o "Filtros" é o da lista que fica por baixo da ficha aberta em camada.
+
+   Contraste:
+   - ROBO-19 (cinza claro em texto): as contagens das abas e do painel de totais foram corrigidas (PR #1122). O texto de espera dos seletores, que é o resto, ficou como decisão: D-15.
+   - ROBO-20 a 23 são do Financeiro e do Portal, fora do operacional: ficam para as frentes desses módulos.
 
 Observação de padrão: o "Inativar" dos cadastros usa "Voltar / Sim, inativar" e o "Excluir" usa "Cancelar / Excluir". Funcionam os dois; fica registrado para quem for padronizar os diálogos.
