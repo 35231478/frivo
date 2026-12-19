@@ -330,11 +330,14 @@ Testado como Rafael (técnico) num celular de 390, com localização liberada. P
 ## 5. Próximos passos desta frente
 
 1. Confirmar o VO-07 num build novo da master.
-2. Robô, acessibilidade (`docs/varredura/robo/acessibilidade.md`), nas telas do operacional:
-   - ROBO-06 a 09, 14, 17 e 18: Contratos (combobox, setas e campos sem nome).
-   - ROBO-10: link do cliente sem nome.
-   - ROBO-11 e 12: Pedido de compra.
-   - ROBO-15 e 16: App do colaborador.
+2. Robô, acessibilidade (`docs/varredura/robo/acessibilidade.md`), nas telas do operacional.
+
+   Nomes e rótulos, feito (PR #1117; o axe-core não acha mais nenhuma violação nas seis rotas):
+   - ROBO-06 a 09 e 14: o "Cliente" do Contrato (novo e editar) era um combobox sem nome. O rótulo não chegava ao seletor dentro do `Controller`; agora chega pelo contexto do campo, em todo formulário.
+   - ROBO-17 e 18: no Relatório de manutenções, as setas, o Mês, o Ano e o Status ganharam nome.
+   - ROBO-11 e 12: no Pedido de compra, cada rótulo do item (Qtd, Un. e os outros) aponta para o seu campo.
+   - ROBO-15 e 16: no App do colaborador, os campos de arquivo escondidos têm nome e saem do Tab.
+   - ROBO-10 (link do cliente sem nome) não se repetiu: `/clientes` não tem violações.
 
    Foco e Esc nos diálogos, feito:
    - ROBO-24, 25, 29, 30, 31, 33 e 34: o foco não entrava no diálogo (Nova ART, Nova contagem e os outros "Novo…"). Corrigido no componente Modal (PR #1113).
