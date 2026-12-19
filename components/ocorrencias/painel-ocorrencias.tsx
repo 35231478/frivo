@@ -26,7 +26,7 @@ import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import {
   ABAS_OCORRENCIAS, ETAPAS, ROTULO_ETAPA, abaDoTipo, ROTULO_EVENTO, ROTULO_TIPO, agruparPorLocal, etapaAberta, podeAgendarCorretiva, podeGerarOrcamento,
-  rotuloOrigem, type EtapaOcorrencia, type EventoOcorrencia, type TipoOcorrencia,
+  rotuloOrigem, tituloDaOcorrencia, type EtapaOcorrencia, type EventoOcorrencia, type TipoOcorrencia,
 } from "@/lib/ocorrencias/regras";
 import type { LinhaPainel } from "@/lib/ocorrencias/servidor";
 
@@ -41,7 +41,7 @@ const TOM_ETAPA: Record<EtapaOcorrencia, TomStatus> = {
 
 const dias = (n: number) => (n === 0 ? "hoje" : `${n} ${n === 1 ? "dia" : "dias"}`);
 const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-const tituloDa = (l: LinhaPainel) => l.equipamento?.nome ?? ROTULO_TIPO[l.tipo];
+const tituloDa = (l: LinhaPainel) => tituloDaOcorrencia(l);
 
 export interface PropsPainel {
   /** Os tipos que a pessoa trata (as abas sem nenhum deles não aparecem) */
@@ -206,7 +206,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
                               {l.reincidente && <StatusPill tom="atrasado-solido" tamanho="sm" data-reincidente>Reincidente</StatusPill>}
                             </div>
                             <p className="font-medium text-ink mt-1">{tituloDa(l)}{l.equipamento?.local ? <span className="text-ink-muted font-normal"> · {l.equipamento.local}</span> : null}</p>
-                            <p className="text-xs text-ink-muted line-clamp-1">{l.descricao}</p>
+                            {l.equipamento && <p className="text-xs text-ink-muted line-clamp-1">{l.descricao}</p>}
                           </td>
                           <td className="px-3 py-2"><p className="text-ink">{l.cliente ?? "Sem cliente"}</p>{l.unidade && <p className="text-xs text-ink-muted">{l.unidade}</p>}</td>
                           <td className="px-3 py-2">

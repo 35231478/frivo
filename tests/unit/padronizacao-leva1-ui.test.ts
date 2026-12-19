@@ -566,7 +566,7 @@ describe("Tipos de OS no padrão", () => {
     expect($("[data-cartoes]")!.className).toContain("sm:hidden");
     // as ações existem nos dois
     expect(cartoes[0].querySelector("button[aria-label='Editar Manutenção preventiva']")).not.toBeNull();
-    expect(cartoes[0].querySelector("button[aria-label='Inativar tipo de OS']")).not.toBeNull();
+    expect(cartoes[0].querySelector("button[aria-label^='Inativar tipo de OS ']")).not.toBeNull();
   });
 
   it("prazo padrão: a lista diz \"3 dias\" / \"No dia agendado\" / \"—\"; o formulário tem o campo com a explicação e manda o valor digitado", async () => {
@@ -593,14 +593,14 @@ describe("Tipos de OS no padrão", () => {
     await abrir();
     expect(txt($("[data-acao='novo-cadastro']"))).toBe("Novo tipo de OS");
     expect($$("table button[aria-label^='Editar ']")).toHaveLength(2);
-    expect($$("table button[aria-label='Inativar tipo de OS']")).toHaveLength(2);
+    expect($$("table button[aria-label^='Inativar tipo de OS ']")).toHaveLength(2);
     act(() => root.unmount()); caixa.remove();
     await abrir(SEM_CONFIG);
     expect(linhas()).toHaveLength(2);
     expect($("[data-acao='novo-cadastro']")).toBeNull();
     expect($$("button[aria-label^='Editar ']")).toHaveLength(0);
-    expect($$("button[aria-label='Inativar tipo de OS']")).toHaveLength(0);
-    expect($$("button[aria-label='Reativar tipo de OS']")).toHaveLength(0);
+    expect($$("button[aria-label^='Inativar tipo de OS ']")).toHaveLength(0);
+    expect($$("button[aria-label^='Reativar tipo de OS ']")).toHaveLength(0);
   });
 
   it("criar: POST na rota padrão, toast 'Tipo de OS criado.' e a lista recarrega", async () => {
@@ -644,7 +644,7 @@ describe("Tipos de OS no padrão", () => {
   it("inativar: mostra o impacto antes, só inativa ao confirmar e avisa; inativo oferece Reativar", async () => {
     await abrir(undefined, [T1, T3]);
     respostas["GET /api/cadastros/tipos-os/t1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Em uso: 3 atividades de OS."], usos: [{ rotulo: "3 atividades de OS", total: 3 }] } };
-    await clicar($("table tr[data-linha='t1'] button[aria-label='Inativar tipo de OS']"));
+    await clicar($("table tr[data-linha='t1'] button[aria-label^='Inativar tipo de OS ']"));
     expect(tituloDoPainel()).toBe("Inativar tipo de OS Manutenção preventiva?");
     expect(txt(painel()!.querySelector("[data-avisos]"))).toContain("Em uso: 3 atividades de OS.");
     expect(chamadas.some((c) => c.metodo === "DELETE")).toBe(false);
@@ -654,9 +654,9 @@ describe("Tipos de OS no padrão", () => {
     expect(await toasts()).toEqual(["Tipo de OS inativado."]);
     // o inativo: sem "Inativar", com "Reativar"
     const inativo = $("table tr[data-linha='t3']")!;
-    expect(inativo.querySelector("button[aria-label='Inativar tipo de OS']")).toBeNull();
+    expect(inativo.querySelector("button[aria-label^='Inativar tipo de OS ']")).toBeNull();
     respostas["PATCH /api/cadastros/tipos-os/t3"] = { status: 200, corpo: { ...T3, ativo: true } };
-    await clicar(inativo.querySelector("button[aria-label='Reativar tipo de OS']"));
+    await clicar(inativo.querySelector("button[aria-label^='Reativar tipo de OS ']"));
     await clicar(botao("Reativar"));
     expect(chamadas.filter((c) => c.metodo === "PATCH")).toEqual([{ url: "/api/cadastros/tipos-os/t3", metodo: "PATCH", corpo: { ativo: true } }]);
     expect(await toasts()).toEqual(["Tipo de OS inativado.", "Tipo de OS reativado."]);
@@ -665,7 +665,7 @@ describe("Tipos de OS no padrão", () => {
   it("desistir de inativar não grava nem avisa", async () => {
     await abrir();
     respostas["GET /api/cadastros/tipos-os/t1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Não está em uso em nenhum registro."], usos: [] } };
-    await clicar($("table tr[data-linha='t1'] button[aria-label='Inativar tipo de OS']"));
+    await clicar($("table tr[data-linha='t1'] button[aria-label^='Inativar tipo de OS ']"));
     expect(txt(painel())).toContain("Não está em uso em nenhum registro.");
     await clicar(botao("Voltar"));
     expect(painel()).toBeNull();
@@ -692,13 +692,13 @@ describe("Tipos de problema (portal) no padrão", () => {
     expect(dica("Sobre tipos de problema")).toContain("As opções que o cliente escolhe ao abrir um chamado pelo portal");
     expect(txt($("[data-acao='novo-cadastro']"))).toBe("Novo tipo de problema");
     expect($$("table button[aria-label^='Editar ']")).toHaveLength(2);
-    expect($$("table button[aria-label='Inativar tipo de problema']")).toHaveLength(2);
+    expect($$("table button[aria-label^='Inativar tipo de problema ']")).toHaveLength(2);
     expect($$("[data-cartoes] [data-cartao]")).toHaveLength(2);
     act(() => root.unmount()); caixa.remove();
     await abrir(SEM_CONFIG);
     expect(linhas()).toHaveLength(2);
     expect($("[data-acao='novo-cadastro']")).toBeNull();
-    expect($$("button[aria-label^='Editar '], button[aria-label='Inativar tipo de problema']")).toHaveLength(0);
+    expect($$("button[aria-label^='Editar '], button[aria-label^='Inativar tipo de problema ']")).toHaveLength(0);
   });
 
   it("criar e editar gravam na rota padrão e avisam com toast", async () => {

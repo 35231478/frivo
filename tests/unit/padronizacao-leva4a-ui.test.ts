@@ -401,7 +401,7 @@ describe("Clientes: ações da linha", () => {
     act(() => root.unmount());
     await abrir(P(["visualizar", "excluir"]));
     expect($("[data-abrir-cliente]")!.getAttribute("aria-label")).toBe("Ver Padaria Pão Quente");
-    expect(inativarBtn()!.getAttribute("aria-label")).toBe("Inativar cliente"); // como na ficha
+    expect(inativarBtn()!.getAttribute("aria-label")).toBe("Inativar cliente Padaria Pão Quente"); // com o nome da linha, como o "Ver"
   });
 
   it("cliente inativo: Reativar com editar (sem Inativar); sem editar, nada", async () => {
