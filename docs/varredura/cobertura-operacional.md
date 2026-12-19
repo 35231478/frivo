@@ -142,6 +142,11 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 - Por que é decisão: a grade segue o desenho combinado em `docs/os-field/igual-ao-field.md`, e os prints do Field ainda não mostram o cartão por dentro.
 - Recomendação: uma lixeira no canto do cartão, para quem pode editar a OS, chamando o mesmo excluir de hoje. Conferir no Field se o cartão tem um menu e seguir o dele.
 
+**D-12. Contrato sem imprimir nem PDF.**
+- O problema: a ficha do contrato não tem Imprimir nem PDF. A ficha do cliente imprime a tela; o orçamento e a OS têm PDF. Para levar o contrato a uma reunião, só sobra o arquivo assinado enviado em "Trocar".
+- Por que é decisão: é preciso escolher o que sai no papel: a aba aberta (como no cliente) ou um resumo do contrato (cliente, vigência, valor, escopo, locais e planos).
+- Recomendação: um "Imprimir" no cabeçalho que gere o resumo numa página, com o mesmo estilo do relatório da OS.
+
 ## 4. Mapa
 
 ### 4.1 Painel e Agenda
@@ -183,7 +188,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Atividades (`/atividades`) | ok (Nova OS) | ok (98, 50 por página) | ok (abre a OS) | — | ok | ok (Cliente 12, Situação concluída 61, Agendamento 18/12: 4, Arquivadas 0: iguais ao banco); opções de Cliente: VO-08 | ok (Identificador, Data, Cliente) | ok (CSV) | — | ok (Exportar, Otimizador de rotas) | ok | ok | ok |
 | Orçamentos (lista) | ok | ok | ok | ok (Cancelar orçamento) | ok | ok (7 cartões; Cancelados ok) | VO-07 (Código, Situação, Valor ok; Nome e Criado perderam cliques); Cliente: D-05 | ok (CSV) | ok (PDF por linha) | ok | ok | ok | ok |
 | Orçamento: novo e editar | ok | ok | ok | ok (excluir item) | — | — | — | — | — | — | ok | ok | ok |
-| Orçamento: ficha | — | ok | ok | ok (Cancelar) | — | — | — | — | ok | falta | ok | ok | ok |
+| Orçamento: ficha | — | ok | ok | ok (Cancelar) | — | — | — | — | ok | ok (Mais ações: Gerar PDF e Abrir o link do cliente abrem nova aba; Cliente aprovou abre o registro da aprovação; Cancelar orçamento pede confirmação) | ok | ok | ok |
 
 ### 4.4 Clientes
 
@@ -191,11 +196,11 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Lista (`/clientes`) | ok | ok | ok (lápis) | ok (Inativar) | ok | ok (Segmento; Só inadimplentes: 3; Mostrar inativos: 0, sem inativo na base) | VO-04 (Nome); ok (CPF/CNPJ, Primeira visita, Última visita, Total de visitas) | D-02 | — | ok (Importar, Exportar, Ver no mapa) | ok | ok | ok |
 | Novo e editar | ok | — | ok | — | — | — | — | — | — | — | ok | ok | ok |
-| Ficha: cabeçalho | ok (Novo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Imprimir) | falta | ok | ok | ok |
-| Ficha › Geral, Anexos, Histórico, Portal, Comunicação, Atividades, Ordens de serviço, Cadastro, Tudo o que aconteceu | — | ok (varredura: todo botão e aba responde, nenhum clique morto) | — | — | — | — | — | — | — | — | falta | ok | falta |
-| Locais do cliente | ok (Novo local, no próprio quadro) | ok | ok (Editar: nome trocado) | ok (Inativar com "Sim, inativar"; vai para "Inativos (1)") | — | — | — | — | — | ok (Copiar endereço, Compartilhar, Abrir no mapa, Tornar principal) | falta | ok | falta |
-| Contatos do cliente | ok (Novo contato); VO-17 | ok | ok (Editar) | ok (Inativar; vai para "Inativos"); VO-17 | — | — | — | — | — | ok (Tornar principal) | falta | ok | falta |
-| Equipamentos do cliente | VO-18 (Novo pela lista filtrada) | ok (Equipamentos com o filtro Cliente: 3 = banco) | — | — | — | ok (Cliente) | — | — | — | — | falta | ok | falta; D-10 |
+| Ficha: cabeçalho | ok (Novo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Imprimir) | — (sem menu: Novo, Editar, Imprimir e Inativar ficam à vista) | ok | ok | ok |
+| Ficha › Geral, Anexos, Histórico, Portal, Comunicação, Atividades, Ordens de serviço, Cadastro, Tudo o que aconteceu | — | ok (varredura: todo botão e aba responde, nenhum clique morto) | — | — | — | — | — | — | — | — | ok (só ver clientes: sem Novo, Editar e Inativar; contatos e locais desabilitados; sem acesso: "Sem permissão") | ok | ok (as 4 últimas são sub-abas do Histórico) |
+| Locais do cliente | ok (Novo local, no próprio quadro) | ok | ok (Editar: nome trocado) | ok (Inativar com "Sim, inativar"; vai para "Inativos (1)") | — | — | — | — | — | ok (Copiar endereço, Compartilhar, Abrir no mapa, Tornar principal) | ok (só ver: sem Novo local e sem lápis) | ok | ok |
+| Contatos do cliente | ok (Novo contato); VO-17 | ok | ok (Editar) | ok (Inativar; vai para "Inativos"); VO-17 | — | — | — | — | — | ok (Tornar principal) | ok (só ver: "Novo contato" desabilitado) | ok | ok |
+| Equipamentos do cliente | VO-18 (Novo pela lista filtrada) | ok (Equipamentos com o filtro Cliente: 3 = banco) | — | — | — | ok (Cliente) | — | — | — | — | ok (sem acesso a clientes: "Sem permissão") | ok | ok; D-10 |
 
 ### 4.5 Equipamentos, PMOC e ARTs
 
@@ -209,7 +214,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | PMOC (lista) | ok (Novo, Criar cópia) | ok | ok | ok (Inativar) | ok | ok (Inativos; D-04; Situação Rascunho 0; Atrasadas 0, a única PMOC está em dia) | falta (só 1 PMOC na base) | D-03 | — | ok | ok | ok | ok |
 | PMOC: novo | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
 | PMOC: ficha | ok (ART, laudo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Baixar documento) | ok (Baixar documento, Voltar para rascunho, Renovar, Criar cópia, Inativar) | ok | ok | ok |
-| PMOC › abas: Identificação, Equipamentos AVAC, Ambientes, Cronograma, Ocorrências, Histórico | ok ("Cadastrar equipamento" leva ao novo com o local: VO-18) | ok (varredura das 6 abas: os 8 equipamentos abrem a ficha, as 12 OS do cronograma abrem a OS, Editar ambiente e Reagendar atividades abrem a janela; nenhum clique morto) | ok (Editar ambiente) | — (Excluir do PMOC e Excluir ambiente não clicados) | — | — | — | — | — | — | falta | ok | falta |
+| PMOC › abas: Identificação, Equipamentos AVAC, Ambientes, Cronograma, Ocorrências, Histórico | ok ("Cadastrar equipamento" leva ao novo com o local: VO-18) | ok (varredura das 6 abas: os 8 equipamentos abrem a ficha, as 12 OS do cronograma abrem a OS, Editar ambiente e Reagendar atividades abrem a janela; nenhum clique morto) | ok (Editar ambiente) | — (Excluir do PMOC e Excluir ambiente não clicados) | — | — | — | — | — | — | ok (só ver PMOC: campos desabilitados, o menu só tem Enviar ao cliente; sem acesso: "Sem permissão") | ok | ok |
 | ARTs | ok | ok (vazia) | falta | falta | ok | falta (Cliente, Encerradas) | — | — | — | ok (Renovação da ART) | ok | ok | ok |
 
 ### 4.6 Contratos (lado operacional) e Pendências técnicas
@@ -217,8 +222,8 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Tela | Criar | Ver | Editar | Excluir/inativar | Buscar | Filtros | Ordenar | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Contratos (lista) | ok | ok | ok | ok (status) | ok | ok (Frequência anual: 0; Cancelados; Valor 2.000 a 5.000: 3; Início da vigência 1º semestre: 2; Cliente: 1, iguais ao banco); opções de Cliente: VO-08 | ok (Número, Valor, Término, Status); Cliente: D-05 | D-03 | — | ok (Relatório de manutenções, Reajustes a aplicar) | ok | ok | ok |
-| Contrato: ficha | — | ok | ok | ok (Assinado: ativar) | — | — | — | — | falta | falta | ok | ok | ok |
-| Contrato › abas: Contrato, Acompanhamento, OS do contrato, Escopo e locais, Faturamento, Planos de manutenção, Cronograma, RT/ART e documentos, Histórico | — | ok (varredura das 9 abas: todo botão responde; "Editar no plano" abre o cronograma do PMOC; "Escolher ou cadastrar a ART" abre a edição na aba RT) | — | — | — | — | — | — | — | — | falta | ok | falta |
+| Contrato: ficha | — | ok | ok | ok (Assinado: ativar) | — | — | — | — | D-12 (não há imprimir nem PDF) | — (sem menu: Suspender, Duplicar, Editar e Renovar ficam à vista) | ok | ok | ok |
+| Contrato › abas: Contrato, Acompanhamento, OS do contrato, Escopo e locais, Faturamento, Planos de manutenção, Cronograma, RT/ART e documentos, Histórico | — | ok (varredura das 9 abas: todo botão responde; "Editar no plano" abre o cronograma do PMOC; "Escolher ou cadastrar a ART" abre a edição na aba RT) | — | — | — | — | — | — | — | — | ok (só ver contratos: só as abas, sem Suspender, Editar e Renovar; sem acesso: "Sem permissão") | ok | ok |
 | Pendências técnicas (`/ocorrencias`) | ok (Registrar pendência); VO-19 | ok (gaveta: Gerar orçamento, Agendar corretiva, Resolver, Editar, Dispensar, Histórico) | ok (Editar: o texto muda na lista e na gaveta) | ok (Resolver com "O que foi feito"; vai para Encerradas) | ok ("gotejamento": 2 de 3) | ok (Situação Encerradas 0 → 1 depois de resolver; Etapa A orçar 3, Resolvida 0 → 1; Só as minhas 3; iguais ao banco) | — | — | — | — | ok | ok | ok |
 | Pendências de hoje (`/pendencias`) | — | ok | — | — | — | — | — | — | — | — | ok (o perfil financeiro também abre: lista as pendências dele) | ok | ok |
 | Retornos previstos | — | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
