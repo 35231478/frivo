@@ -29,13 +29,23 @@ interface ModalProps {
 export function useCamadaModal(aberto: boolean, onFechar: () => void, painelRef: React.RefObject<HTMLElement | null>) {
   const fecharRef = useRef(onFechar);
   fecharRef.current = onFechar;
+  // ROBO-27: quem tinha o foco é anotado no render que abre, antes de um campo com autoFocus de dentro pegar o foco.
+  // Anotado só no efeito, era o próprio campo (que some ao fechar), e o foco caía no início da página.
+  const antesRef = useRef<HTMLElement | null>(null);
+  const abertoRef = useRef(false);
+  if (aberto && !abertoRef.current && typeof document !== "undefined") antesRef.current = document.activeElement as HTMLElement | null;
+  abertoRef.current = aberto;
   // Esc fecha só a camada do topo (modal dentro de gaveta não fecha a gaveta); foco preso no modal
   useEffect(() => {
     if (!aberto) return;
     // D15: o voltar do aparelho fecha só esta camada (com alteração não salva dentro dela, pergunta antes)
     const vigia = vigiarAlteracoes(() => painelRef.current);
     const camada = abrirCamada({ fechar: () => fecharRef.current(), podeSair: vigia.podeSair, cancelarPergunta: vigia.cancelarPergunta });
-    const antes = document.activeElement as HTMLElement | null;
+    const antes = antesRef.current;
+    // ROBO-24/25/33: o foco entra no diálogo ao abrir (ficava no botão, atrás do fundo escuro). Campo com autoFocus
+    // dentro já está focado e fica; senão vai para o painel (tabIndex -1), sem rolar e sem abrir o teclado do celular.
+    const painel = painelRef.current;
+    if (painel && painel.hasAttribute("tabindex") && !painel.contains(document.activeElement)) painel.focus({ preventScroll: true });
     function onKey(e: KeyboardEvent) {
       if (!noTopo(camada)) return;
       if (e.key === "Escape") { e.stopPropagation(); fecharRef.current(); return; }
@@ -61,12 +71,12 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "md", folh
     // text-left/whitespace-normal: o modal é renderizado no lugar do botão (ex.: célula "Ações" alinhada à
     // direita e sem quebra de linha) e não pode herdar esse alinhamento
     <div className={cn("fixed inset-0 flex justify-center text-left whitespace-normal", folha ? "items-end sm:items-center sm:p-4" : "items-center p-4", CAMADA.modal)}
-      role="dialog" aria-modal="true" data-modal {...(folha && { "data-folha": "" })}>
+      role="dialog" aria-modal="true" aria-label={titulo} data-modal {...(folha && { "data-folha": "" })}>
       <div className="absolute inset-0 bg-ink/40" onClick={onFechar} />
       {/* scroll-pt-20: o que a folha rola até (campo com foco, seção levada à vista) para ABAIXO do cabeçalho fixo, e não
           atrás dele (no "Concluir", o título "Material padrão" e o "Lançar material" ficavam cortados em cima) */}
-      <div ref={painelRef} data-painel-modal className={cn(
-        "relative bg-white border border-surface-border shadow-elevated w-full overflow-y-auto scroll-pt-20",
+      <div ref={painelRef} data-painel-modal tabIndex={-1} className={cn(
+        "relative bg-white border border-surface-border shadow-elevated w-full overflow-y-auto scroll-pt-20 focus:outline-none",
         folha ? "rounded-t-2xl sm:rounded-card max-h-[85vh] sm:max-h-[90vh] pb-[env(safe-area-inset-bottom)]" : "rounded-card max-h-[90vh]",
         { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl", "2xl": "max-w-6xl" }[tamanho],
       )}>
