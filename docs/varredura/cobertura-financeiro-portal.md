@@ -208,13 +208,16 @@ portal foi conferido à mão na base de QA:
 
 ### NFS-e, dados fiscais e configurações do financeiro (Polar)
 
-Área da Reforma Tributária (PR #1057 aberto): foi só testada, sem correção. A emissão de NFS-e não foi feita, porque o
-emitente da base de QA não tem certificado.
+Área da Reforma Tributária: foi só testada, sem correção. Revista de novo depois que o #1057 entrou; o #1109 (grupo
+IBS/CBS na emissão) segue aberto em outra sessão. A emissão de NFS-e não foi feita, porque o emitente da base de QA não
+tem certificado.
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Notas fiscais de serviço (central) | — (a nota sai da fatura) | ok ("Em aberto" 15.330,00 = as 4 faturas sem nota: 980 + 2.100 + 2.450 + 9.800) | — | — | ok | ok (mês, 5 cards) | — | — | — | — | — | ok | ok | ok |
 | Dados fiscais (NFS-e) | — | ok (lista o que falta para o emissor) | ok (Salvar: 200) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Classificação do IBS/CBS (padrão da empresa) | — | ok (13 CSTs; o resumo conta os serviços com classificação própria) | ok (sem cClassTrib pede a classificação; CST, cClassTrib e cIndOp voltam depois de recarregar; outra empresa segue vazia) | — | — | — | — | — | — | — | — | ok | ok | ok |
+| Serviço › classificação do IBS/CBS | — | ok (mostra o padrão que vai na nota) | ok | — | — | — | — | — | — | — | — | ok | ok | ok |
 | Faturar o mês (configuração) | — | ok | ok (dia de corte grava e volta depois de recarregar) | — | — | — | — | — | — | — | — | ok | ok | ok |
 | Despesas de campo e reembolso | — | ok | ok (Salvar: 200) | — | — | — | — | — | — | — | — | ok | ok | ok |
 | Portal do cliente (configuração) | ok (Novo tipo de problema: 201) | ok | ok (Salvar: 200; Editar o tipo) | D-09 (tipo de problema só Inativar) | — | ok (Ativos, Inativos, Todos) | — | — | — | — | ok (Editar, Inativar) | ok | ok | ok |
