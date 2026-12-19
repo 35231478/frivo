@@ -48,10 +48,10 @@ PDF · "..." (menu da linha) · Permissão · 1440 · 390.
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Contas a receber | ok | ok | ok | ok | ok | ok (15 de 15), VF-01 | ok (7 colunas) | ok (10 ações) | ok (CSV) | ok | ok (10 itens) | ok (sem Contas a receber: bloqueia) | ok, VF-03 | ok |
+| Contas a receber | ok, VF-22 | ok | ok | ok | ok | ok (15 de 15), VF-01 | ok (7 colunas) | ok (10 ações) | ok (CSV) | ok | ok (10 itens) | ok (sem Contas a receber: bloqueia) | ok, VF-03 | ok |
 | Informar recebimento | ok (total e parcial com juros) | — | — | — | — | — | — | ok | — | ok (recibo) | — | ok | ok | ok |
 | Cards do receber | — | VF-02 | — | — | — | ok (5 cards) | — | — | — | — | — | — | ok | ok |
-| Contas a pagar | ok | ok | ok | ok (Cancelar; o Excluir do CA é o Cancelar) | ok | ok (15 de 15), VF-01 | ok (6 colunas) | ok (9 ações) | ok (CSV) | ok | ok (7 itens) | ok (sem Fluxo de caixa: só ver), D-08 | ok | ok |
+| Contas a pagar | ok, VF-22 | ok | ok | ok (Cancelar; o Excluir do CA é o Cancelar) | ok | ok (15 de 15), VF-01 | ok (6 colunas) | ok (9 ações) | ok (CSV) | ok | ok (7 itens) | ok (sem Fluxo de caixa: só ver), D-08 | ok | ok |
 | Informar pagamento | ok (total e parcial) | — | — | — | — | — | — | ok | — | — | — | ok (some do menu sem Fluxo de caixa) | ok | ok |
 | Encargos no pagamento parcial | — | — | VF-05 | — | — | — | — | — | — | — | — | — | — | — |
 | Ações em lote, receber | — | — | ok | ok | — | — | — | ok (Recebido, Em aberto, Vencimento, Valor, Conta, Cancelar, Renegociar), VF-06 | — | — | — | ok (API pede Contas a receber) | ok | ok |
@@ -65,7 +65,7 @@ PDF · "..." (menu da linha) · Permissão · 1440 · 390.
 
 | Tela | Criar | Ver | Editar | Excluir/cancelar | Buscar | Filtros e período | Ordenar | Lote | Exportar | Imprimir/PDF | "..." | Permissão | 1440 | 390 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Contas financeiras | ok (caixinha com saldo inicial) | ok | ok | ok (com movimento: barrado, com "Inativar"), VF-07 | ok | ok (Ativas, Inativas) | ok (Banco, Nome) | — | — | — | ok (Ver extrato, Importar, Padrão, Inativar) | D-08 (saldo sem Fluxo de caixa) | ok | ok |
+| Contas financeiras | ok (caixinha com saldo inicial) | ok | ok | ok (com movimento: barrado, com "Inativar"), VF-07 | ok | ok (Ativas, Inativas) | ok (Banco, Nome), VF-21 | — | — | — | ok (Ver extrato, Importar, Padrão, Inativar) | D-08 (saldo sem Fluxo de caixa) | ok | ok |
 
 ### Faturar o mês e faturas (Polar)
 
@@ -186,6 +186,25 @@ Todos conferem.
 
 Exceção: VF-09.
 
+### Relatório do robô de varredura (18/12), financeiro e portal
+
+O relatório do robô (`docs/varredura/robo/relatorio.md`, PR #1055) foi o ponto de partida. Cada achado do financeiro e do
+portal foi conferido à mão na base de QA:
+
+| Achado do robô | Tela | Conferido à mão | Situação |
+|---|---|---|---|
+| Botão "Banco" e "Nome da conta" sem efeito | Contas financeiras e contas bancárias | ordena, mas só no título | VF-21, corrigido (#1104) |
+| `POST /api/contas-pagar` aceita 29/02/2027 (ROBO-04) | API do pagar | grava 01/03/2027 | VF-22, corrigido (#1104) |
+| "Mais filtros › Baixa" sem efeito | Detalhe da conta financeira | a caixa "Baixa" abre com as duas datas | ok (falso positivo) |
+| Detalhe dos valores, Observações, Anexos, Categoria e centro de custo, Histórico sem efeito | Detalhe da despesa | os 6 abrem e fecham (`aria-expanded` muda) | ok (falso positivo) |
+| `GET /api/contas-pagar/[id]/editar` responde 409 | Competência, "Editar lançamento" de despesa paga | o painel mostra "Conta já paga não muda: lance um estorno ou um ajuste." | ok (regra da conta paga) |
+| `GET /api/fiscal/municipio` responde 404 | Notas fiscais e Dados fiscais | a busca do código IBGE usa ViaCEP e BrasilAPI, que o robô bloqueia; a tela mostra o aviso e deixa digitar o código | ok (sem rede de fora) |
+| Hidratação do React (#418) | 13 telas do financeiro e 2 do portal | não reproduziu | VF-09, observação |
+| Fluxo contrato, Faturar o mês, fatura, NFS-e, boleto e baixa | ponta a ponta | ok no robô | ok |
+| Fluxo conta a pagar, pagamento e extrato | ponta a ponta | ok no robô | ok |
+| Portal: local e administrador não veem outro local nem outro cliente | 14 GET e 6 telas | ok no robô e na minha varredura | ok |
+| `GET /api/categorias-financeiras` só pede login | API | só os nomes do plano de contas; o seletor de categoria também aparece em contratos, compras e documentos do colaborador | ok (fica como está) |
+
 ### NFS-e, dados fiscais e configurações do financeiro (Polar)
 
 Área da Reforma Tributária (PR #1057 aberto): foi só testada, sem correção. A emissão de NFS-e não foi feita, porque o
@@ -296,12 +315,20 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **Correção:** o título passa a ser "Excluir transferência?", como o Excluir das outras telas.
 
 ### VF-09: erro de hidratação do React (#418) intermitente
-- **Gravidade:** Baixa. **Situação:** observação.
-- **Problema:** o robô viu o erro duas vezes:
-  - em `/financeiro/medicoes`, que redireciona para as faturas, logo depois de "Ver todo o período";
-  - ao carregar `/financeiro/custo-pessoal/colaborador`, que redireciona para Custo de pessoal.
-- **Como reproduzir:** repetido de propósito, os dois caminhos não voltaram a dar erro. A tela não quebra, o React refaz a página no navegador. Os
-  dois casos passam por um redirecionamento.
+- **Gravidade:** Baixa. **Situação:** observação, sem correção.
+- **Problema:** o React avisa que o HTML do servidor não bateu com o do navegador e refaz a tela no navegador. A tela não
+  quebra.
+  - Na minha varredura, o erro apareceu duas vezes: em `/financeiro/medicoes` (redireciona para as faturas) e em
+    `/financeiro/custo-pessoal/colaborador` (redireciona para Custo de pessoal).
+  - No relatório do robô (18/12), apareceu em 35 telas. No financeiro: receber, pagar, nova receita, nova despesa, detalhe
+    da despesa, extrato, competência, categorias, centros de custo, fornecedores, despesas de campo, faturamento de
+    contratos e detalhe da conta financeira. No portal: Documentos (perfil local, 1440) e Financeiro (perfil local, 390).
+- **Como reproduzir:** não reproduziu aqui, nas mesmas condições do robô:
+  - servidor em UTC e navegador em Brasília, inclusive depois da meia-noite em UTC, com as datas diferentes;
+  - as telas abertas direto;
+  - a sequência do robô, que clica em cada botão, aperta Esc e reabre a rota.
+- **Recomendação:** o robô guardar a mensagem completa do React (rodando em modo de desenvolvimento numa das telas). A
+  mensagem diz qual elemento diferiu, e aí a correção fica pontual.
 
 ### VF-10: centro de custo sem Excluir, e o aviso de uso só conta o pagar
 - **Gravidade:** Média. **Situação:** correção pronta para depois dos PRs #1054 e #1057, que mexem no mesmo arquivo
@@ -452,6 +479,30 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   - a lista e o arquivo leem os filtros pela mesma função.
 - **Conferido:** Polar, "Todas": o CSV traz as 2 linhas da tela, 42,00 + 85,40 = 127,40, o mesmo do card.
 - **Print:** `prints/cobertura/despesas-campo-exportar-antes-1440.png` e `...-depois-1440.png`.
+
+### VF-21: clicar no meio do cabeçalho não ordena
+- **Gravidade:** Baixa. **Situação:** corrigido. **Origem:** robô.
+- **Problema:** nas listas que ordenam pelo cabeçalho, só o título e a seta ordenavam. Em Contas financeiras, o título
+  "Banco" ocupava 55 px de uma célula de 190 px. O clique no resto da célula não fazia nada. O robô achou isso em Contas
+  financeiras, Contas bancárias, Estoque e PMOC.
+- **Correção:** o botão de ordenar ocupa a célula inteira (o componente das tabelas e o cabeçalho das listas antigas).
+  Nada muda na aparência.
+- **Conferido:** em Contas financeiras, o botão passou a ocupar 174 de 190 px. Um clique a 3/4 da célula ordena:
+  `aria-sort` vai para "ascending".
+- **PR:** #1104 (sem print: a aparência não muda).
+
+### VF-22: vencimento que não existe vira o dia seguinte
+- **Gravidade:** Média. **Situação:** corrigido. **Origem:** robô (ROBO-04).
+- **Problema:** a API aceitava a data e gravava outro dia, sem avisar.
+  - O robô mandou `POST /api/contas-pagar` com vencimento 2027-02-29.
+  - A conta foi gravada com vencimento 01/03/2027.
+  - A tela usa o seletor de data e não deixa digitar o dia; o furo é de quem chama a API (importação, integração).
+- **Como reproduzir:** na base de QA, a CP-6 foi gravada com vencimento 01/03/2027.
+- **Correção:** a conta a pagar e a receber, ao criar e ao editar, recusam com "Data de vencimento inválida" (ou "Data de
+  competência inválida"). O dia 29/02/2028, de ano bissexto, continua valendo. Datas fora do formato AAAA-MM-DD seguem como
+  antes.
+- **Conferido:** 2027-02-29 responde 400 com a mensagem no campo; 2028-02-29 responde 201 e grava 29/02/2028.
+- **PR:** #1104.
 
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
