@@ -76,6 +76,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | VO-22 | Baixa | Compras › Pedido › Editar (e todo seletor de cadastro com o lápis) | O nome do produto invadia a coluna Descrição e escondia o lápis de editar | Editar um pedido com produto de nome longo, em 1440 | PR #1099 |
 | VO-23 | Baixa | Perfis de acesso, ARTs, Kits, Categorias, Modelos de prazo, Tabelas de preço, Tipos de problema, E-mail, Orçamento (fotos da OS), CRLV por foto | Plural abreviado na tela: "1 usuário(s) · 0 colaborador(es)" (e cortado embaixo das ações no painel de 1440), "2 item(ns)", "3 dia(s)", "1 campo(s) com dúvida estão destacados" | Configurações › Perfis de acesso, coluna Em uso | PR #1101 (telas) e PR #1103 (avisos do servidor: inativar técnico, equipe, orçamento, PMOC e equipamento; histórico do PMOC) |
 | VO-24 | Média | Configurações › Checklists de veículo | Depois de salvar um modelo com um item a mais, a coluna Itens continuava 1 (o banco tinha 2); só acertava ao recarregar | Editar o modelo › Adicionar item › Salvar | PR #1105 |
+| VO-25 | Baixa | OS › Formulários | Ao desarquivar o último formulário arquivado com "Mostrar só os arquivados" marcado, a caixa sumia e a lista ficava vazia, sem como sair do filtro | Arquivar um formulário › Mostrar só os arquivados › Desarquivar | PR #1107 |
 
 **Falsos positivos do robô**, conferidos com print e descartados:
 - Agenda: "Tipo de OS" e "Técnico" abrem a lista, que não tem `role=listbox`.
@@ -154,7 +155,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Nova OS (`/ordens/nova`) | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
 | Ficha: cabeçalho | — | ok | ok (Editar a OS) | ok (Cancelar, Arquivar) | — | — | — | — | ok (Exportar em PDF) | ok (Arquivar atividades abre a confirmação; Abrir relatório abre nova aba; Ajustar a situação abre o painel com Aplicar e fechar; Cancelar a OS pede confirmação) | ok | ok | ok |
 | Ficha › Geral | ok (Nova atividade, Planejar visitas) | ok | ok (resumo, cliente, local, atividade) | ok (Arquivar atividade; não clicado) | — | — | — | — | — | — | falta | ok | falta |
-| Ficha › Formulários | ok (Responder abre a execução) | ok (2 formulários) | falta | falta | — | — | — | — | — | — | falta | falta | falta |
+| Ficha › Formulários | ok (Responder abre a execução) | ok (2 formulários) | ok (Visibilidade + Salvar grava no banco) | ok (Arquivar e Desarquivar); filtro de arquivados: VO-25 | ok (Pesquisar por nome) | ok (Tipo de formulário, Mostrar só os arquivados) | — | — | — | — | falta | ok | falta |
 | Ficha › Vínculos | ok (Adicionar vínculo: busca a OS-1257 e liga) | ok (aparece nos dois lados) | — | ok (Remover o vínculo) | ok | ok (Filtrar por: só os tipos que existem) | — | — | — | — | falta | ok | falta |
 | Ficha › Produtos | ok (Registrar uso do produto; item entra e o total soma) | ok | ok (lápis: quantidade 2, total recalculado) | ok (lixeira com confirmação) | — | — | — | — | — | — | falta | falta | falta |
 | Ficha › Serviços | ok (Adicionar serviço, Linha livre) | ok (Previsto e executado) | ok (quantidade 2 × R$ 850,00 = R$ 1.700,00) | ok (Excluir item da OS, com confirmação) | — | — | — | — | — | — | falta | ok | falta |
