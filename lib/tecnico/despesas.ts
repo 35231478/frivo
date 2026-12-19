@@ -149,6 +149,8 @@ export const MSG_DESPESA_DO_ESCRITORIO = "Esta despesa foi lançada pelo escrit�
 export const MSG_DESPESA_DECIDIDA_CORRIGIR = "O escritório já decidiu esta despesa: não dá mais para corrigir nem excluir.";
 export const MSG_DESPESA_EXCLUIDA = "Esta despesa foi excluída.";
 export const MSG_DESPESA_DE_OUTRO = "Só quem lançou corrige ou exclui a despesa.";
+/** VO-26: o aviso do Excluir no app — sem sinal a exclusão fica no aparelho ("guardada", como a correção e o reenvio) */
+export const avisoDaExclusao = (semSinal: boolean) => (semSinal ? "Exclusão guardada." : "Despesa excluída.");
 
 const moeda = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const diaBR = (dia: string) => dia.split("-").reverse().join("/");

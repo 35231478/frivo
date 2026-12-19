@@ -300,7 +300,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem, daOs = fal
   const dados = useMemo(() => (carga?.dados ? semCliente(carga.dados, config.exibirDadosCliente) : null), [carga, config.exibirDadosCliente]);
   const osDoDia = useMemo(() => dados?.osDoDia ?? [], [dados]);
   const atividades = useMemo(() => {
-    const daConversa = (dados?.atividadesDasOs ?? []).flatMap((o) => (o.atividadeId ? [{ atividadeId: o.atividadeId, osId: o.osId, osNumero: o.numero, cliente: o.cliente }] : []));
+    const daConversa = (dados?.atividadesDasOs ?? []).flatMap((o) => (o.atividadeId ? [{ atividadeId: o.atividadeId, osId: o.osId, osNumero: o.numero, cliente: o.cliente, ...(o.local && { local: o.local }) }] : []));
     return mapaDeAtividades(osDoDia, [...daConversa, ...(config.exibirDadosCliente ? guardadas : guardadas.map((g) => ({ ...g, cliente: "" })))]);
   }, [dados, osDoDia, guardadas, config.exibirDadosCliente]);
   // P-09: sem a conversa (nem guardada), as mensagens da OS de origem que vieram com ela

@@ -137,10 +137,11 @@ export function semCliente(r: RespostaConversa, exibir: boolean): RespostaConver
  * De que OS é cada atividade do técnico (a fila do aparelho é por atividade): as OS do dia e os retratos guardados
  * no aparelho (a mensagem escrita dentro de uma OS de outro dia). SEM_OS não entra: é "sem OS".
  */
-export function mapaDeAtividades(osDoDia: readonly OsDoDia[], retratos: readonly { atividadeId: string; osId: string; osNumero: string; cliente: string }[] = []): Map<string, OsEtiqueta> {
+export function mapaDeAtividades(osDoDia: readonly OsDoDia[], retratos: readonly { atividadeId: string; osId: string; osNumero: string; cliente: string; local?: string }[] = []): Map<string, OsEtiqueta> {
   const m = new Map<string, OsEtiqueta>();
-  for (const r of retratos) m.set(r.atividadeId, { id: r.osId, numero: r.osNumero, cliente: r.cliente });
-  for (const o of osDoDia) if (o.atividadeId) m.set(o.atividadeId, { id: o.osId, numero: o.numero, cliente: o.cliente });
+  // VO-27: o local vai junto — a mensagem ainda na fila mostra o mesmo título do trecho que terá depois de enviada
+  for (const r of retratos) m.set(r.atividadeId, { id: r.osId, numero: r.osNumero, cliente: r.cliente, ...(r.local && { local: r.local }) });
+  for (const o of osDoDia) if (o.atividadeId) m.set(o.atividadeId, { id: o.osId, numero: o.numero, cliente: o.cliente, ...(o.local && { local: o.local }) });
   return m;
 }
 
