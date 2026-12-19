@@ -29,6 +29,7 @@ import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { FILTRO_PARTE, hrefLancamentosSemConta, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
 import { FONTES_VENCIMENTOS, type BlocoId, type FonteVencimento } from "@/lib/dashboard/blocos";
 import { dadosOsDoDia } from "@/lib/dashboard/dados";
+import { totalAFaturar } from "@/lib/financeiro/a-faturar";
 
 type EscopoOs = Prisma.OrdemServicoWhereInput;
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia || c.nome : "—");
@@ -44,6 +45,8 @@ export type LadoFinanceiro = Record<ParteFinanceira, ParteValor>;
  * campo somado: o saldo do que está em aberto). `receber`: só com Financeiro › Contas a receber.
  */
 export async function dadosReceberPagar(empresaId: string, ver: { receber: boolean }, agora = new Date()) {
+  // A faturar (Edione, 19/12): orçamentos aprovados ainda sem fatura, a OS concluída ou não. Fica numa linha à parte
+  // do A receber e NÃO entra no total: é venda ainda não cobrada. A mesma função da lista (?faturar=1)
   const periodo = (parte: ParteFinanceira) => condPeriodoVencimento(lerPeriodo(FILTRO_PARTE[parte], agora, { permitirTodos: true }));
   const receber = (parte: ParteFinanceira) => prisma.contaReceber.aggregate({
     where: { empresaId, excluidaEm: null, AND: [CARD_SO_COBRANCAS, periodo(parte) ?? {}, condCardPeriodoReceber(FILTRO_PARTE[parte].card, agora) ?? {}] as object[] },
@@ -53,12 +56,13 @@ export async function dadosReceberPagar(empresaId: string, ver: { receber: boole
     where: { empresaId, AND: [periodo(parte) ?? {}, condCardPeriodoPagar(FILTRO_PARTE[parte].card, agora) ?? {}] as object[] },
     _sum: { saldoRestante: true }, _count: { _all: true },
   }).then((a) => ({ valor: Number(a._sum.saldoRestante ?? 0), quantidade: a._count._all }));
-  const [r, p] = await Promise.all([
+  const [r, p, aFaturar] = await Promise.all([
     ver.receber ? Promise.all(PARTES.map(receber)) : null,
     Promise.all(PARTES.map(pagar)),
+    ver.receber ? totalAFaturar(empresaId, agora) : null,
   ]);
   const lado = (xs: ParteValor[]) => Object.fromEntries(PARTES.map((k, i) => [k, xs[i]])) as LadoFinanceiro;
-  return { receber: r ? lado(r) : null, pagar: lado(p) };
+  return { receber: r ? lado(r) : null, pagar: lado(p), aFaturar };
 }
 
 /* ───────── Precisa da sua atenção (Painel operacional) ───────── */
