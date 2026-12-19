@@ -520,7 +520,7 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     await aba("inativos");
     expect(linhas()).toEqual(["f2"]);
     expect($$("[data-inativar-formulario]")).toEqual([]);
-    expect($("[data-formulario='f2'] [data-reativar-formulario]")!.getAttribute("aria-label")).toBe("Reativar formulário");
+    expect($("[data-formulario='f2'] [data-reativar-formulario]")!.getAttribute("aria-label")).toBe("Reativar Formulário antigo");
   });
 
   it("quem só visualiza vê os inativos, sem Reativar", async () => {
@@ -536,7 +536,7 @@ describe("Formulários de OS: aba Inativos e Reativar", () => {
     await aba("inativos");
     await clicar($("[data-formulario='f2'] [data-reativar-formulario]"));
     // o botão padrão confirma antes (o mesmo modal de todo cadastro)
-    expect(txt($("h3", dialogo()))).toBe("Reativar formulário Formulário antigo?");
+    expect(txt($("h3", dialogo()))).toBe("Reativar Formulário antigo?"); // o nome já diz "Formulário"
     await clicar(botao("Reativar", dialogo()));
     expect(gravacoes()).toEqual([{ url: "/api/formularios/f2", metodo: "PUT", corpo: { ativo: true } }]);
     expect(await toasts()).toEqual([["Formulário reativado.", "sucesso"]]);

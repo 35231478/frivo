@@ -29,6 +29,17 @@ export const ROTULO_TIPO: Record<TipoOcorrencia, string> = {
   IMPEDIMENTO: "Impedimento em campo",
 };
 
+/**
+ * O título da pendência na lista e na gaveta: o equipamento. Sem equipamento, o começo da descrição,
+ * porque o tipo já vem no selo ao lado e repetir "Reclamação do cliente" duas vezes não diz nada.
+ */
+export function tituloDaOcorrencia(o: { tipo: TipoOcorrencia; descricao?: string | null; equipamento?: { nome: string } | null }, max = 70): string {
+  if (o.equipamento?.nome) return o.equipamento.nome;
+  const d = (o.descricao ?? "").trim().replace(/\s+/g, " ");
+  if (!d) return ROTULO_TIPO[o.tipo];
+  return d.length > max ? `${d.slice(0, max - 1).trimEnd()}…` : d;
+}
+
 /** Os tipos que vêm da situação do equipamento (a aba "Equipamentos parados e em atenção") */
 export const TIPOS_DO_EQUIPAMENTO: readonly TipoOcorrencia[] = ["PARADO", "ATENCAO"];
 

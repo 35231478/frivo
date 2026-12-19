@@ -10,7 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { Acao } from "@/lib/permissoes";
-import { textoInativar as textoPadraoInativar, textoReativar as textoPadraoReativar } from "@/lib/cadastros/regras-arquivar";
+import { entidadeENome, textoInativar as textoPadraoInativar, textoReativar as textoPadraoReativar } from "@/lib/cadastros/regras-arquivar";
 import { AVISO_SEM_USO, soAvisoSemUso } from "@/lib/cadastros/impacto-textos";
 
 /**
@@ -132,7 +132,7 @@ export function InativarRegistro({
     <>
       {variante === "oculto" ? null : variante === "icone" ? (
         <button
-          type="button" title={`${rotulo} ${entidade}`} aria-label={`${rotulo} ${entidade}`} onClick={abrir}
+          type="button" title={`${rotulo} ${entidade}`} aria-label={`${rotulo} ${entidadeENome(entidade, nome)}`} onClick={abrir}
           className={cn("p-1.5 rounded-md text-ink-muted hover:bg-surface-alt", ALVO_TOQUE, ativo ? "hover:text-atrasado" : "hover:text-ok")}
           data-inativar-registro={ativo ? "inativar" : "reativar"} {...atributos}
         >
@@ -154,7 +154,7 @@ export function InativarRegistro({
       {/* Pelo portal, no <body>: dentro de um cabeçalho com desfoque (backdrop-blur, como o da ficha do
           cliente) o "fixed" do modal ficaria preso ao cabeçalho e cortado pela barra do topo */}
       {aberto && typeof document !== "undefined" && createPortal(
-      <Modal aberto={aberto} onFechar={fechar} titulo={titulo ?? (rotulo === (ativo ? "Inativar" : "Reativar") ? padrao.titulo : `${rotulo} ${entidade} ${nome}?`)} tamanho="sm">
+      <Modal aberto={aberto} onFechar={fechar} titulo={titulo ?? (rotulo === (ativo ? "Inativar" : "Reativar") ? padrao.titulo : `${rotulo} ${entidadeENome(entidade, nome)}?`)} tamanho="sm">
         <div className="space-y-4" onClick={(e) => e.stopPropagation()}>
           <p className="text-sm text-ink">
             {ativo
