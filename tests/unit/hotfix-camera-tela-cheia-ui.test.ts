@@ -56,7 +56,7 @@ describe("câmera em tela cheia, fora do rodapé com desfoque", () => {
     expect(camera.className).toMatch(/\binset-0\b/);
     expect(camera.className).toContain("z-[60]");
     // a tela inteira: 100dvh mais o que falta no fim da tela no app instalado do iPhone (hotfix 2)
-    expect(camera.className).toContain("h-[calc(100dvh+var(--tec-fundo,0px))]");
+    expect(camera.className).toContain("h-[100dvh]"); // app-08: a altura da área do app (nada passa do fim dela)
     expect(camera.querySelector("[data-disparar]")).toBeTruthy();
     expect(document.documentElement.hasAttribute("data-tela-cheia")).toBe(true);
     expect(document.body.style.overflow).toBe("hidden");
@@ -96,7 +96,7 @@ describe("câmera em tela cheia, fora do rodapé com desfoque", () => {
     const bloco = css.match(/^\.app-tecnico-rolagem \{([^}]*)\}/m)![1];
     expect(bloco).toMatch(/position: fixed;/);
     expect(bloco).toMatch(/top: 0;/);
-    expect(bloco).toMatch(/height: calc\(100dvh \+ var\(--tec-fundo, 0px\)\);/);
+    expect(bloco).toMatch(/height: 100dvh;/);
     expect(bloco).toMatch(/overflow-y: auto;/);
     expect(bloco).toMatch(/overscroll-behavior: none;/);
     expect(css).toMatch(/html:has\(\.app-tecnico-rolagem\),\s*html:has\(\.app-tecnico-rolagem\) body \{[^}]*overflow: hidden;[^}]*overscroll-behavior: none;/);
