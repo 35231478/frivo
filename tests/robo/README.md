@@ -198,6 +198,11 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo
 
 O que dá errado só no Safari é achado desta suíte; o que dá errado nos dois já está no relatório da varredura e aparece aqui só como nota. As duas passadas são uma depois da outra porque o técnico só tem uma sessão por vez (entrar no segundo aparelho derruba o primeiro). O CI instala o WebKit (`npx playwright install --with-deps chromium webkit`); numa máquina sem ele, `--navegador chromium` testa o próprio robô (compara o Chrome com ele mesmo).
 
+Dois cuidados do robô que só o WebKit exige (não são defeitos do produto):
+
+- **Hidratação.** O login espera a página carregar (`load`) e confere o campo antes de enviar: no WebKit a hidratação do React chega depois e apagava o e-mail que o robô já tinha digitado ("E-mail inválido").
+- **Cookie `Secure` em http.** O servidor do robô roda em produção e em http://localhost, e o cookie da sessão do portal sai com `Secure` (sempre em produção). O Chromium aceita `Secure` em localhost; o WebKit o descarta, e o portal voltava para o login só no Safari. Em produção (https) isso não acontece. Por isso, só em http://localhost, o robô grava de volta, sem `Secure`, o cookie que o navegador recusou (`navegador.mjs › devolverCookiesSeguros`).
+
 ```bash
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/frivo_qa npm run robo:webkit
 ```
@@ -208,5 +213,5 @@ Um achado conhecido e aceito vai para `excecoes.mjs`, com motivo e quem aceitou.
 
 ## Ruído conhecido do próprio robô
 
-- `Cannot read properties of undefined (reading 'waiting')`: o registro do PWA lê o service worker que o robô bloqueia. Ele é ignorado.
+- `Cannot read properties of undefined (reading 'waiting')` (Chromium) e `undefined is not an object (evaluating '….waiting')` (WebKit): o registro do PWA lê o service worker que o robô bloqueia. Ele é ignorado.
 - Erros de console e de rede logo depois de uma escrita bloqueada são do próprio robô e são ignorados.

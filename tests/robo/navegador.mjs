@@ -51,18 +51,71 @@ export async function novoContexto(browser, { tela, storageState, base, controle
   return ctx;
 }
 
+/** Os Set-Cookie com `Secure` de uma resposta: [{ name, value, path, expires, httpOnly, sameSite }]. */
+export function cookiesSegurosDaResposta(headers) {
+  const saida = [];
+  for (const h of headers) {
+    if (h.name.toLowerCase() !== "set-cookie") continue;
+    for (const linha of h.value.split("\n")) {
+      const [par, ...attrs] = linha.split(";").map((s) => s.trim());
+      if (!attrs.some((a) => /^secure$/i.test(a))) continue;
+      const i = par.indexOf("=");
+      if (i <= 0) continue;
+      const cookie = { name: par.slice(0, i), value: par.slice(i + 1), path: "/", expires: -1, httpOnly: false, sameSite: "Lax" };
+      for (const a of attrs) {
+        const [k, ...v] = a.split("="); const valor = v.join("=");
+        if (/^path$/i.test(k)) cookie.path = valor || "/";
+        else if (/^httponly$/i.test(k)) cookie.httpOnly = true;
+        else if (/^samesite$/i.test(k)) cookie.sameSite = /^strict$/i.test(valor) ? "Strict" : /^none$/i.test(valor) ? "None" : "Lax";
+        else if (/^max-age$/i.test(k)) cookie.expires = Math.floor(Date.now() / 1000) + Number(valor);
+        else if (/^expires$/i.test(k) && cookie.expires === -1) { const t = Date.parse(valor); if (!Number.isNaN(t)) cookie.expires = Math.floor(t / 1000); }
+      }
+      if (cookie.value === "" || (cookie.expires !== -1 && cookie.expires * 1000 <= Date.now())) continue; // apagar, não gravar
+      saida.push(cookie);
+    }
+  }
+  return saida;
+}
+
+/**
+ * O servidor do robô roda em produção (`next start`) e em http://localhost; o cookie da sessão do portal sai com `Secure`
+ * (lib/portal/sessao-cookie-portal: sempre em produção). O Chromium aceita `Secure` em localhost, mas o WebKit o descarta,
+ * e o portal "caía para o login" só no Safari. Em produção (https) isso não acontece, então aqui, e só em http://localhost,
+ * o robô grava de volta, sem `Secure`, o cookie que o navegador recusou. Nada muda no Chromium (o cookie já está lá).
+ */
+async function devolverCookiesSeguros(ctx, base, seguros) {
+  if (!seguros.length || !base.startsWith("http://")) return;
+  const tem = new Set((await ctx.cookies(base)).map((c) => c.name));
+  const ultimo = new Map(seguros.map((c) => [c.name, c]));
+  const faltam = [...ultimo.values()].filter((c) => !tem.has(c.name));
+  if (!faltam.length) return;
+  const { hostname } = new URL(base);
+  await ctx.addCookies(faltam.map((c) => ({ ...c, domain: hostname, secure: false })));
+}
+
 /** Entra com o perfil e devolve o storageState (a sessão é reaproveitada nas duas telas: um login só por perfil). */
 export async function entrar(browser, base, perfil, senha) {
   const controle = { escrita: "livre", foraBloqueadas: new Set() };
   const ctx = await novoContexto(browser, { tela: "1440", base, controle });
   const page = await ctx.newPage();
+  const seguros = [];
+  page.on("response", (r) => { r.headersArray().then((hs) => seguros.push(...cookiesSegurosDaResposta(hs))).catch(() => {}); });
   try {
-    await page.goto(base + perfil.login, { waitUntil: "domcontentloaded" });
-    await page.locator("input[type=email]").first().fill(perfil.email);
-    await page.locator("input[type=password]").first().fill(senha);
+    // "load", e não "domcontentloaded": no WebKit a hidratação do React chega depois e APAGA o que o robô já tinha
+    // digitado (o login do técnico dava "E-mail inválido"). Mesmo assim, confere o campo antes de enviar.
+    await page.goto(base + perfil.login, { waitUntil: "load" });
+    const email = page.locator("input[type=email]").first();
+    const campoSenha = page.locator("input[type=password]").first();
+    for (let tentativa = 0; tentativa < 3; tentativa++) {
+      await email.fill(perfil.email);
+      await campoSenha.fill(senha);
+      await page.waitForTimeout(300);
+      if ((await email.inputValue()) === perfil.email && (await campoSenha.inputValue()) === senha) break;
+    }
     await page.locator("button[type=submit]").first().click();
     await page.waitForURL((u) => !/\/login$/.test(u.pathname), { timeout: 45_000 });
     await page.waitForLoadState("load").catch(() => {});
+    await devolverCookiesSeguros(ctx, base, seguros);
     return { storageState: await ctx.storageState(), destino: new URL(page.url()).pathname };
   } finally {
     await ctx.close();

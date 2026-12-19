@@ -29,7 +29,7 @@ const BASE = {
   aliquotaPIS: null, aliquotaCOFINS: null, aliquotaCSLL: null, aliquotaIR: null, observacaoFiscal: null,
 };
 const HERDA = { ...BASE, id: "s1", nome: "Limpeza de split", codigoLc116: "14.01", aliquotaISS: "5", cnae: null };
-const PROPRIO = { ...BASE, id: "s2", nome: "Instalação", codigo: "INST01", codigoLc116: "14.06", cnae: "4321500", ibscbsClassTrib: "410001", ibscbsIndOp: "050102" };
+const PROPRIO = { ...BASE, id: "s2", nome: "Instalação", codigo: "INST01", codigoLc116: "14.06", cnae: "4321500", ibscbsClassTrib: "000001", ibscbsIndOp: "050102" };
 
 let root: Root;
 let caixa: HTMLDivElement;
@@ -143,19 +143,35 @@ describe("Cadastro de serviço: bloco do IBS/CBS", () => {
     await digitar(sel("ibscbsCst"), "410");
     expect(sel("ibscbsClassTrib").disabled).toBe(false);
     expect(valoresDe(sel("ibscbsClassTrib")).every((c) => c.startsWith("410"))).toBe(true);
-    expect(texto(blocoIbs().querySelector("[data-ibscbs-cst-nome]"))).toBe("CST 410: Imunidade e não incidência.");
+    expect(texto(blocoIbs().querySelector("[data-ibscbs-cst-nome]"))).toBe("CST 410: Imunidade e não incidência. Sem tributação a declarar: a nota vai sem o indicador da operação.");
+    expect(sel("ibscbsIndOp")).toBeNull(); // sem tributação a declarar: a nota vai sem o cIndOp
     await digitar(sel("ibscbsClassTrib"), "410001");
+    await salvar();
+    expect(enviados.at(-1)!.corpo).toMatchObject({ ibscbsClassTrib: "410001" });
+    expect(enviados.at(-1)!.corpo.ibscbsIndOp ?? "").toBe("");
+  });
+
+  it("CST com tributação: o cIndOp aparece e vai no salvar", async () => {
+    await abrir(GESTOR_FISCAL);
+    await marcar(caixaPadrao());
+    await digitar(sel("ibscbsCst"), "000");
+    await digitar(sel("ibscbsClassTrib"), "000001");
     await digitar(sel("ibscbsIndOp"), "050102");
     await salvar();
-    expect(enviados.at(-1)!.corpo).toMatchObject({ ibscbsClassTrib: "410001", ibscbsIndOp: "050102" });
+    expect(enviados.at(-1)!.corpo).toMatchObject({ ibscbsClassTrib: "000001", ibscbsIndOp: "050102" });
   });
 
   it("trocar o CST limpa o cClassTrib que não é dele", async () => {
     await abrir(GESTOR_FISCAL, { nome: "Instalação" });
     expect(caixaPadrao().checked).toBe(false);
-    expect([sel("ibscbsCst").value, sel("ibscbsClassTrib").value, sel("ibscbsIndOp").value]).toEqual(["410", "410001", "050102"]);
-    await digitar(sel("ibscbsCst"), "000");
+    expect([sel("ibscbsCst").value, sel("ibscbsClassTrib").value, sel("ibscbsIndOp").value]).toEqual(["000", "000001", "050102"]);
+    await digitar(sel("ibscbsCst"), "410");
     expect(sel("ibscbsClassTrib").value).toBe("");
+    // CST sem tributação: o cIndOp some e não fica guardado
+    expect(sel("ibscbsIndOp")).toBeNull();
+    await digitar(sel("ibscbsClassTrib"), "410001");
+    await salvar();
+    expect(enviados.at(-1)!.corpo).toMatchObject({ ibscbsClassTrib: "410001", ibscbsIndOp: "" });
   });
 
   it("serviço com classificação própria: marcar o padrão de novo salva vazio", async () => {
