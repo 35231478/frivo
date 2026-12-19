@@ -29,13 +29,19 @@ interface ModalProps {
 export function useCamadaModal(aberto: boolean, onFechar: () => void, painelRef: React.RefObject<HTMLElement | null>) {
   const fecharRef = useRef(onFechar);
   fecharRef.current = onFechar;
+  // ROBO-27: quem tinha o foco é anotado no render que abre, antes de um campo com autoFocus de dentro pegar o foco.
+  // Anotado só no efeito, era o próprio campo (que some ao fechar), e o foco caía no início da página.
+  const antesRef = useRef<HTMLElement | null>(null);
+  const abertoRef = useRef(false);
+  if (aberto && !abertoRef.current && typeof document !== "undefined") antesRef.current = document.activeElement as HTMLElement | null;
+  abertoRef.current = aberto;
   // Esc fecha só a camada do topo (modal dentro de gaveta não fecha a gaveta); foco preso no modal
   useEffect(() => {
     if (!aberto) return;
     // D15: o voltar do aparelho fecha só esta camada (com alteração não salva dentro dela, pergunta antes)
     const vigia = vigiarAlteracoes(() => painelRef.current);
     const camada = abrirCamada({ fechar: () => fecharRef.current(), podeSair: vigia.podeSair, cancelarPergunta: vigia.cancelarPergunta });
-    const antes = document.activeElement as HTMLElement | null;
+    const antes = antesRef.current;
     // ROBO-24/25/33: o foco entra no diálogo ao abrir (ficava no botão, atrás do fundo escuro). Campo com autoFocus
     // dentro já está focado e fica; senão vai para o painel (tabIndex -1), sem rolar e sem abrir o teclado do celular.
     const painel = painelRef.current;

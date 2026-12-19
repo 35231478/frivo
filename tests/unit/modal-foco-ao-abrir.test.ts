@@ -47,8 +47,11 @@ describe("Modal: o foco entra ao abrir", () => {
     expect(document.activeElement).toBe(botao);
   });
 
-  it("com campo de autoFocus: o campo continua com o foco", async () => {
-    await montar(true);
+  it("com campo de autoFocus: o campo continua com o foco, e o Esc devolve o foco ao botão (ROBO-27)", async () => {
+    const botao = await montar(true);
     expect(document.activeElement).toBe(document.querySelector("[data-campo]"));
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(document.querySelector("[data-painel-modal]")).toBeNull();
+    expect(document.activeElement).toBe(botao);
   });
 });
