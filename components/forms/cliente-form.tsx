@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
-import { clienteSchema, type ClienteInput } from "@/lib/validations";
+import { clienteSchema, NOME_CLIENTE_MAX, type ClienteInput } from "@/lib/validations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -579,7 +579,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <FormGrid>
             <FormField label={tipoPessoa === "FISICA" ? "Nome completo" : "Razão social"} required name="nome">
               <div className="relative">
-                <Input {...register("nome")} caixa="nome" valido={!erros.erroDe("nome") && razaoSocialBloqueada} readOnly={razaoSocialBloqueada} className={razaoSocialBloqueada ? "bg-surface-linha text-ink-muted pr-20" : ""} />
+                <Input {...register("nome")} maxLength={NOME_CLIENTE_MAX} caixa="nome" valido={!erros.erroDe("nome") && razaoSocialBloqueada} readOnly={razaoSocialBloqueada} className={razaoSocialBloqueada ? "bg-surface-linha text-ink-muted pr-20" : ""} />
                 {razaoSocialBloqueada && (
                   <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                     <Lock className="w-3.5 h-3.5 text-ink-muted" />
@@ -591,7 +591,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               </div>
             </FormField>
             <FormField label={tipoPessoa === "FISICA" ? "Apelido" : "Nome fantasia"} name="nomeFantasia">
-              <Input {...register("nomeFantasia")} caixa="nome" />
+              <Input {...register("nomeFantasia")} maxLength={NOME_CLIENTE_MAX} caixa="nome" />
             </FormField>
           </FormGrid>
           {/* IN-10: o telefone, o celular e o e-mail do próprio cadastro (a lista e a OS já usam) */}

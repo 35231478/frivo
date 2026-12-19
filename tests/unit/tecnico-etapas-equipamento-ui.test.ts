@@ -174,7 +174,7 @@ describe("etapas do equipamento", () => {
     await digitar(campo, "120"); await sair(campo);
     await esperarAte(() => !!$("[data-destino-concluir]"), "completo");
     // A18: "Próximo" e "2 de 2" numa linha, e o destino (a sala em letra grande)
-    expect([...$("[data-concluir-equipamento] [data-conteudo-proximo] > span")!.children].map((s) => texto(s))).toEqual(["Próximo", "2 de 2"]);
+    expect([...$("[data-concluir-equipamento] [data-conteudo-proximo] > span")!.children].map((s) => texto(s))).toEqual(["Próximo equipamento", "2 de 2"]);
     expect(texto($("[data-concluir-equipamento] [data-sala-proximo]"))).toBe("Sala");
     expect($("[data-etapa='checklist']")!.hasAttribute("data-feita")).toBe(true);
     await clicar($("[data-concluir-equipamento]"));
