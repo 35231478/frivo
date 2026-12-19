@@ -1,10 +1,9 @@
 /**
- * SEG-16 (varredura de segurança 18/12) — cabeçalhos de segurança, passo 1: a CSP completa em Report-Only.
+ * SEG-16 (varredura de segurança 18/12) — cabeçalhos de segurança.
  *
  * Antes: a única CSP era `frame-ancestors 'self'` (nada sobre scripts, estilos, conexões), sem HSTS próprio e sem
- * Permissions-Policy. Agora:
- * - Content-Security-Policy-Report-Only com a política completa (o navegador só avisa, não bloqueia nada);
- * - a CSP que bloqueia continua só com frame-ancestors (passa a valer a completa num PR seguinte);
+ * Permissions-Policy. Passo 1: a política completa em Content-Security-Policy-Report-Only (só avisava). Passo 2 (agora):
+ * - a política completa VALE: vai no Content-Security-Policy, junto com o frame-ancestors, e o Report-Only sai;
  * - Strict-Transport-Security com includeSubDomains e Permissions-Policy (câmera, localização, microfone só do sistema);
  * - os avisos chegam em /api/csp-relatorio (pública, corpo limitado, sem token no log).
  */
@@ -50,11 +49,12 @@ function permite(lista: string[], origem: string): boolean {
   });
 }
 
-describe("SEG-16 — CSP em Report-Only, HSTS e Permissions-Policy", () => {
-  it("a CSP completa vai em Report-Only; a que bloqueia continua só com frame-ancestors", async () => {
+describe("SEG-16 — CSP valendo, HSTS e Permissions-Policy", () => {
+  it("a CSP completa vale (Content-Security-Policy), com o frame-ancestors; sem Report-Only", async () => {
     const h = await cabecalhos();
-    expect(h["Content-Security-Policy"]).toBe("frame-ancestors 'self'");
-    const csp = diretivas(h["Content-Security-Policy-Report-Only"] ?? "");
+    expect(h["Content-Security-Policy-Report-Only"]).toBeUndefined();
+    const csp = diretivas(h["Content-Security-Policy"] ?? "");
+    expect(csp["frame-ancestors"]).toEqual(["'self'"]);
     expect(csp["default-src"]).toEqual(["'self'"]);
     expect(csp["script-src"]).toContain("'self'");
     expect(csp["object-src"]).toEqual(["'none'"]);
@@ -75,7 +75,7 @@ describe("SEG-16 — CSP em Report-Only, HSTS e Permissions-Policy", () => {
   });
 
   it("o que o navegador carrega de fora está liberado (mapa, CEP, WhatsApp, arquivos)", async () => {
-    const csp = diretivas((await cabecalhos())["Content-Security-Policy-Report-Only"]);
+    const csp = diretivas((await cabecalhos())["Content-Security-Policy"]);
     // Mapa: o CSS e os ícones do Leaflet, os quadros do OpenStreetMap e a busca de endereço
     const mapa = ler("components/ui/mapa-endereco.tsx");
     expect(mapa).toContain("https://unpkg.com/leaflet@1.9.4/dist/leaflet.css");
@@ -106,8 +106,8 @@ describe("SEG-16 — CSP em Report-Only, HSTS e Permissions-Policy", () => {
   });
 
   it("a barra da Vercel (vercel.live) só nos previews", async () => {
-    const prod = (await cabecalhos({ VERCEL_ENV: "production" }))["Content-Security-Policy-Report-Only"];
-    const preview = (await cabecalhos({ VERCEL_ENV: "preview" }))["Content-Security-Policy-Report-Only"];
+    const prod = (await cabecalhos({ VERCEL_ENV: "production" }))["Content-Security-Policy"];
+    const preview = (await cabecalhos({ VERCEL_ENV: "preview" }))["Content-Security-Policy"];
     expect(prod).not.toContain("vercel.live");
     expect(diretivas(preview)["script-src"]).toContain("https://vercel.live");
   });
