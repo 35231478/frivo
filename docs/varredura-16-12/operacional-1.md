@@ -810,7 +810,7 @@ Chegaram os prints do Field do sino, do Calendário (mês e semana) e das listas
 ## O que falta
 
 1. Decisões para o Edione: estão em "Pontos para levar ao Edione" (OP M4 lápis, OP M9, OP M13, EQ M9, EQ M11, EQ M12, FR 6, FR 11, FR 15 e o título do FR 5). OP M2, OP M3, OP M5, OP M12 e FR 4 foram decididos em 18/12 (ver "Rodada de 18/12"). O seguro está em "Proposta: seguro do veículo".
-2. Equipamentos, código morto da auditoria (seção "Equipamentos › BAIXA"): não entrou nesta rodada.
+2. Equipamentos, código morto da auditoria (seção "Equipamentos › BAIXA"): em 19/12 saiu o que não tinha uso nenhum: B17 (`PmocBaixarDocumento`), B18 (`codigoQr`), B20 (imports), B21 (ramos do formulário que nunca rodam), B23 (comentário repetido) e o comentário velho do B19. Ficaram, porque tirar apaga teste ou muda a API: B15 e B16 (componentes só usados em teste), a moldura do B19 (só em teste) e B22 (GETs só usados em teste).
 3. Fora do Operacional 1, para a sessão dessas telas:
    - `components/config/formularios/construtor.tsx` e `components/equipes/montador-equipes.tsx` usam o `DndContext` sem `id`, o mesmo aviso de hidratação que o #907 corrigiu na Agenda;
    - "CPF/CNPJ 0" no card do cliente da OS.
