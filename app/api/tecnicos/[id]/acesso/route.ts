@@ -8,7 +8,7 @@ import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-un
 import { PAPEL_LOGIN_DO_APP } from "@/lib/colaborador/login-vinculado";
 import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { urlBasePublica } from "@/lib/acesso/recuperacao";
-import { perfilDaFichaParaLogin } from "@/lib/colaborador/perfil-do-login";
+import { conferirAcessoAoLoginExistente, perfilDaFichaParaLogin } from "@/lib/colaborador/perfil-do-login";
 import type { Permissoes } from "@/lib/permissoes";
 import {
   SELECT_LOGIN_CONVITE, cancelarConviteLogin, convidarLogin, encerrarConvitesAbertos, estadoDoConvite, type LoginConvite,
@@ -140,6 +140,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   if (usuario) {
+    // SEG-35: definir a senha de um login com acessos além dos seus é entrar com eles (a regra do SEG-02)
+    if (senha) {
+      const u = guard.session.user!;
+      const trava = await conferirAcessoAoLoginExistente(empresaId, { role: u.role, permissoes: u.permissoes as Permissoes }, usuario.id);
+      if (trava) return erroNoCampo("senha", trava, 403);
+    }
     await prisma.usuario.update({
       where: { id: usuario.id },
       // Senha redefinida pelo gestor: o técnico troca no próximo login (só reativar não muda nada)
@@ -191,6 +197,11 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const recusa = await recusaParaLigar(empresaId, tecnico.id, email, usuario);
   if (recusa) return recusa;
+  if (usuario) {
+    // SEG-35: o link do convite volta para quem gera; num login com acessos além dos seus, é entrar com eles
+    const trava = await conferirAcessoAoLoginExistente(empresaId, { role: eu.role, permissoes: eu.permissoes as Permissoes }, usuario.id);
+    if (trava) return NextResponse.json({ erro: trava }, { status: 403 });
+  }
   if (!usuario) {
     // Login novo SEM senha conhecida (aleatória, só o hash): quem cria a senha é o técnico, pelo link
     const novo = await perfilDoLoginNovo(empresaId, tecnico.id, eu);
