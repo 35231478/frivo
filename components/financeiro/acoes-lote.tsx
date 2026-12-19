@@ -337,7 +337,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
             </p>
           ) : (
             <p className="text-sm text-ink-muted">
-              Pagas e canceladas ficam como estão.{" "}
+              {tipo === "receber" ? "Recebidas" : "Pagas"} e canceladas ficam como estão.{" "}
               <Dica rotulo="Vencimento em lote" texto={tipo === "receber"
                 ? "Com boleto emitido, cancele o boleto antes de mudar o vencimento."
                 : "Nos dois, a previsão vazia só ganha data com a data única; empurrando dias, ela fica vazia."} />

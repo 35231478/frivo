@@ -9,6 +9,8 @@
  * → autorizada: PDF/XML pelo nosso servidor, nº na medição, medição "NF emitida" e conta a receber
  * liberada. Rejeitada: o motivo fica na nota e os itens voltam a poder ser emitidos.
  */
+import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
+import { serieDoContrato } from "@/lib/financeiro/serie";
 import { liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { prisma } from "@/lib/prisma";
 import { referenciaNota, rotuloMedicao } from "@/lib/faturamento/fatura";
@@ -80,7 +82,7 @@ async function carregar(empresaId: string, medicaoId: string) {
         contrato: { select: { observacaoNota: true } },
         itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } } } },
         nfs: true,
-        contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, contrato: { select: { observacaoNota: true } } } },
+        contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true } } } },
         notasFiscais: { select: { id: true, status: true, numero: true, itens: { select: { medicaoItemId: true } } } },
       },
     }),
@@ -110,6 +112,19 @@ function observacaoDaNota(c: Carga): string | null {
   const textos = [c.medicao.contrato?.observacaoNota, ...c.medicao.contasReceber.map((cr) => cr.contrato?.observacaoNota)]
     .map((t) => t?.trim()).filter((t): t is string => !!t);
   return [...new Set(textos)].join(" ") || null;
+}
+
+/**
+ * A referência da discriminação com o número da parcela do contrato (18/12): a fatura da competência diz qual cobrança
+ * do contrato ela é ("Medição MED-17 · Contrato CT-41, parcela 7/12"; sem fim, "parcela 7"). Só entra a conta que ocupa
+ * a competência do contrato (a fatura adicional não é parcela). A discriminação continua editável na tela.
+ */
+function referenciaDaNota(c: Carga): string {
+  const parcelas = c.medicao.contasReceber.map((cr) => {
+    const s = serieDoContrato(cr);
+    return s && cr.contrato ? `Contrato ${cr.contrato.numero}, parcela ${rotuloNoConjunto(s.contratoParcela, s.contratoParcelaTotal)}` : null;
+  }).filter((t): t is string => !!t);
+  return [referenciaNota(c.medicao), ...new Set(parcelas)].join(" · ");
 }
 
 const ambienteDe = (fiscal: Carga["fiscal"]): Ambiente => (fiscal?.ambiente === "PRODUCAO" ? "PRODUCAO" : "HOMOLOGACAO");
@@ -161,7 +176,7 @@ async function preparar(empresaId: string, medicaoId: string) {
   // As retenções da fatura (as mesmas da conta a receber): as federais vão para as notas, repartidas pelos itens
   const retencoes = calcularRetencoes(baseRetencoes(c.medicao), retencoesDaMedicao(c.medicao));
   const opcoes = { aliquotaPadrao: c.aliquotaPadrao, cnaeEmpresa: c.cnaeEmpresa, retencoes, ibscbsPadrao: c.fiscal };
-  const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaNota(c.medicao), observacao: observacaoDaNota(c) });
+  const grupos = agruparNotas(itens, Number(c.medicao.valorTotal) - Number(c.medicao.valorLiquido), opcoes, { medicaoNumero: c.medicao.numero, osNumeros: numerosOs(c), referencia: referenciaDaNota(c), observacao: observacaoDaNota(c) });
   const tomador = await tomadorDe(c, await codigoCidadeTomador(c.medicao.cliente, c.fiscal));
   const pendencias = [
     ...pendenciasEmitente(emitente),

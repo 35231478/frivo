@@ -1,9 +1,12 @@
 import { notFound } from "next/navigation";
 import { carregarRelatorioComFotosPeloLink } from "@/lib/relatorio-server";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { osCancelada } from "@/lib/publico/cancelado";
 import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { executadoPorDoRelatorio } from "@/lib/relatorio-os/executado-por-server";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { metadataImpressaoRelatorio } from "@/lib/impressao/titulo-arquivo-server";
+import { portalSemValores } from "@/lib/portal/valores-server";
 
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
@@ -16,7 +19,10 @@ export default async function ImprimirRelatorioPage({ params }: { params: Promis
   // As fotos vêm pela rota de foto do link, já no tamanho de impressão (não dentro do HTML)
   const dados = await carregarRelatorioComFotosPeloLink(token, true);
   if (!dados) notFound();
-  const { relatorio, empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
+  if (osCancelada(dados.os.status)) return <DocumentoCancelado />; // SEG-12
+  const { empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
+  // SEG-11: o contato do portal sem "Ver valores" vê o relatório sem o valor
+  const relatorio = (await portalSemValores(dados.relatorio.empresaId, os.clienteId)) ? { ...dados.relatorio, valorFinanceiro: null } : dados.relatorio;
   const executadoPor = await executadoPorDoRelatorio(relatorio);
 
   return (

@@ -166,7 +166,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   };
 
   async function excluirTransferencia(id: string) {
-    if (!(await confirmar({ mensagem: "Excluir esta transferência? Ela sai do saldo das duas contas.", perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ titulo: "Excluir transferência?", mensagem: "Ela sai do saldo das duas contas.", perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Voltar" }))) return;
     const res = await fetch(`/api/financeiro/transferencias/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
     if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível excluir a transferência.", "erro"); return; }
     toast("Transferência excluída.");

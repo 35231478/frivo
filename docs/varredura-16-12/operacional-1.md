@@ -32,7 +32,7 @@ Severidade: **alta** = quebrado para o usuário; **média** = confuso, redundant
 | OP M9 | Técnico ou Colaborador conforme a tela | Sem mudança: `docs/vocabulario.md` não define o nome de quem executa (ver "Pontos para levar ao Edione") |
 | OP M10 | "Calendário" no lugar de "Agenda" | Corrigido: #885 |
 | OP M11 | "Unidade" ou "local de atendimento" no lugar de "Local" | Corrigido: #978 |
-| OP M12 | Duas telas de Nova OS | Decidido em 18/12: fica a completa. #1026: o "+ no dia" da Agenda abre a Nova OS com o dia e a hora padrão; sai o modal |
+| OP M12 | Duas telas de Nova OS | Decidido em 18/12: fica a completa. #1026: o "+ no dia" da Agenda abre a Nova OS com o dia e a hora padrão; sai o modal. #1041: "+ Nova OS" também no topo da Agenda, como no Calendário do Field |
 | OP M13 | "Comentários" na OS, "Conversas" no menu | Sem mudança: a regra não define (ver "Pontos para levar ao Edione") |
 | OP M14 | Obra: Cancelar e Inativar; selo no masculino | Selo: #879. Cancelar e Inativar ficam: não são a mesma coisa (explicado no #879) |
 | OP B8 | "Filtrar" no Mapa | Corrigido: #885 |
@@ -52,7 +52,7 @@ Severidade: **alta** = quebrado para o usuário; **média** = confuso, redundant
 | FR 1 | Documento do veículo não abre | Corrigido: #872 |
 | FR 2 | Checklist do escritório confia no alerta da tela | Corrigido: #875 (também recusa veículo inativo). Modelo inativo: #976. O caminho do app: ver "Rodada de 17/12 (correções)" |
 | FR 3 | Lista de checklists corta em 200 sem paginar | Corrigido: #892 |
-| FR 4 | "Frequência" do modelo sem efeito | Decidido em 18/12: usar. #1029 (com SQL aditivo): diário, semanal, quinzenal ou mensal; "Sem checklist", o sino e o app seguem o período |
+| FR 4 | "Frequência" do modelo sem efeito | Decidido em 18/12: usar. #1029 (com SQL aditivo): diário, semanal, quinzenal ou mensal; "Sem checklist", o sino e o app seguem o período. #1044: a semana vai de domingo a sábado, como no Calendário do Field |
 | FR 5 | Textos do checklist apontam para lugares errados | Textos "Configurações › Checklists de veículo": #877. O resto: #976 |
 | FR 6 | App do técnico só preenche pelo checklist obrigatório | Fica para depois (o Edione vai decidir) |
 | FR 7 | Permissão "Veículos › Checklist" sozinha não abre a tela | Corrigido: #893 |
@@ -778,9 +778,34 @@ O Edione decidiu OP M2, OP M3, OP M5, OP M12 e FR 4, sempre no padrão do Field 
 | #1026 | OP M12 | Uma tela só de Nova OS. O "+ no dia" da Agenda abre `/ordens/nova` com o dia e a hora padrão da agenda em "Agendar para", como a Linha do tempo e o Mapa. O modal curto saiu. |
 | #1029 | FR 4 | <ul><li>A frequência do modelo de checklist vale: diário, semanal (segunda a domingo), quinzenal (1 a 15; 16 ao fim) ou mensal.</li><li>"Sem checklist" (Frota) e "Checklists pendentes" (sino) contam o veículo sem checklist válido no período.</li><li>O checklist obrigatório do app cobra até o do período ser feito e mostra até quando vale.</li><li>**SQL aditivo**: `prisma/sql/2027-06-17_checklist_frequencia_quinzenal.sql` (enum + QUINZENAL), a rodar antes do merge.</li></ul> |
 
-**A conferir com os prints do Field:**
-- o corte da semana (segunda a domingo) e da quinzena (por calendário). Mudar é só em `lib/veiculos/frequencia-checklist.ts`;
-- no app, se um checklist do mesmo veículo feito pelo escritório deve liberar o colaborador. Hoje não libera, nem no diário.
+### Conferência com os prints do Field (18/12)
+
+Chegaram os prints do Field do sino, do Calendário (mês e semana) e das listas de Atividades, Equipamentos e Veículos. Os prints do Field não entram no repo. Comparei cada item da rodada com eles; só abri PR onde havia diferença.
+
+| Item | O que os prints mostram | Resultado |
+|---|---|---|
+| OP M2 | O menu Operações do Field não tem "Conferir materiais" | Igual ao #1022. Sem PR |
+| OP M3 | Os prints não mostram a tela da OS | Nada a comparar |
+| OP M5 | Os prints não mostram a pendência técnica | Nada a comparar |
+| OP M12 | O Calendário e as Atividades do Field têm "+ Nova OS" no topo, à direita. A nossa Agenda só criava pelo "+" do dia | **#1041**: "+ Nova OS" no topo da Agenda, depois de Mês/Semana, para quem pode criar OS. Prints `op-m12-topo-*` |
+| FR 4, semana | A semana do Calendário do Field vai de domingo a sábado ("13 – 19 de dezembro"). A nossa Agenda também. O checklist semanal ia de segunda a domingo | **#1044**: o semanal vai de domingo a sábado. Sem SQL. Prints `fr4-semana-*` |
+| FR 4, quinzena | Os prints não mostram | Segue por calendário (1 a 15; 16 ao fim) |
+| FR 4, checklist do escritório | Os prints não mostram | Segue como está: o feito pelo escritório não libera o colaborador no app. Fica para o Edione |
+
+**Diferenças das cinco telas que não são da rodada de 18/12.** Não mexi em nenhuma; mudar qualquer uma muda o desenho ou a regra, então fica para o Edione:
+- **Sino:** no Field, é uma caixa de notificações. Tem abas "Todas" e "Favoritas", agrupa por dia ("Ontem", "16/12/2026"), deixa favoritar e marcar como lida, e leva a uma "central de notificações". O nosso é um resumo do que está pendente, com contagem por tipo e "Ver pendências de hoje" (feito na rodada do sino).
+- **Agenda:**
+  - o Field tem também a visão "Dia" e a opção "Mostrar fins de semana";
+  - ao lado, mostra um minicalendário e "Atividades pendentes" (sem data);
+  - a legenda do Field tem Cancelada, Impedida, Pendente e Pausada. A nossa tem Aberta/agendada, Em deslocamento, Em andamento, Concluída e Atrasada.
+- **Atividades (`/atividades`):** igual no essencial. As colunas são Identificador, Data do agendamento, Cliente, Localização e Editar, e o topo tem "Ver hoje", "Colunas", "Filtros" e "+ Nova OS". No Field, "Exportar", "Otimizador" e "Atualizar" ficam soltos no topo; aqui ficam em "Mais ações".
+- **Equipamentos:**
+  - no topo, o Field tem "QR Code", "Exportar Excel", "Atualizar" e "Colunas", e filtros em botões: Estado, Status, Tipo de equipamento, Cliente e Etiqueta;
+  - nós temos "Filtros", "Mais ações" e os contadores (Ativos, Parados, Em atenção, Sem QR).
+- **Veículos:**
+  - no topo, o Field tem "Filtrar", "Atualizar" e "Gerar QR Code";
+  - as colunas do Field são Nome, Status, Placa, Tipo, Modelo, Marca, Ano, Registro, Origem e Criado em;
+  - as nossas juntam placa e modelo em "Veículo", "Combustível e tipo", "Responsável e equipe" e "Avisos" (onde aparece o checklist).
 
 ## O que falta
 

@@ -172,6 +172,11 @@ export interface DefCadastro {
   schemaEditar: z.ZodTypeAny;
   /** Colunas que NUNCA saem em resposta nenhuma (ex.: senha do usuário) */
   ocultos?: string[];
+  /**
+   * SEG-10: colunas que só saem para quem vê o CUSTO DE COMPRA (lib/estoque/custo-acesso), como no catálogo da OS. A
+   * margem sobre a venda, com o preço, dá o custo; o custo de referência do kit é o próprio custo.
+   */
+  soComCusto?: string[];
   /** include do Prisma na lista/registro (dados puros, sem funções) */
   incluir?: Record<string, unknown>;
   /** include a mais só no registro único (GET /[id], edição, impacto) — ex.: itens da tabela de preço */
@@ -466,6 +471,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
+    soComCusto: ["margemVenda"],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Gás R410A", caixa: "nome" },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
@@ -826,6 +832,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Como os outros cadastros do catálogo: qualquer usuário logado lê (seletor do serviço); gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/kits-material", editorProprio: true,
     busca: ["nome", "descricao"],
+    soComCusto: ["custoReferencia"],
     // Os itens vêm na lista (poucos por kit): a seção do serviço mostra o kit "aberto" e a lista soma o custo de referência
     incluir: { _count: { select: { servicoMateriais: true } }, itens: ITENS_DO_KIT },
     campos: [

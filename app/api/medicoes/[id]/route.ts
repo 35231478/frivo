@@ -4,7 +4,7 @@ import { travarParaFaturar } from "@/lib/faturamento-os";
 import { calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { respostaRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
+import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { medicaoSchema } from "@/lib/validations";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
@@ -57,6 +57,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Serviços/produtos do catálogo precisam ser da mesma empresa
   try {
     await Promise.all([
+      // SEG-06: o cliente também é da empresa (como no POST); antes, outro CNPJ ia parar no PDF da medição
+      validarRefEmpresa("cliente", data.clienteId, empresaId, "Cliente"),
       validarRefsEmpresa("servico", data.itens.map((i) => i.servicoId), empresaId, "Serviço"),
       validarRefsEmpresa("produto", data.itens.map((i) => i.produtoId), empresaId, "Produto"),
       validarRefsEmpresa("ordemServico", data.itens.map((i) => i.ordemServicoId), empresaId, "OS"),

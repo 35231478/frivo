@@ -1,0 +1,140 @@
+# Robô de varredura (tests/robo/README.md): entra com cada perfil do seed de QA, passa por todas as telas em 1440 e 390,
+# clica em tudo e gera o relatório de pontas soltas. Roda contra um Postgres descartável do próprio job e um servidor
+# local com TODA a rede de fora bloqueada (e-mail, WhatsApp, PlugNotas, Inter, Itaú, mapas): nada sai do runner.
+#  - toda madrugada (05h UTC) e manual: varredura completa;
+#  - em todo PR: o subconjunto rápido (telas principais de cada perfil), com o robô limitado a 8 minutos.
+# O relatório e os prints de cada achado ficam no artefato "robo-varredura-<modo>" (os prints nunca vão para o repo).
+name: Robô de varredura
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "completo (todas as telas, cliques e cadastros) ou rapido (telas principais)"
+        type: choice
+        options: [completo, rapido]
+        default: completo
+  pull_request:
+
+concurrency:
+  group: robo-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  robo:
+    name: Robô de varredura (${{ github.event_name == 'pull_request' && 'rápido' || inputs.modo || 'completo' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 45 || 300 }}
+    env:
+      # banco de teste local do job (o robô recusa qualquer outro: tests/robo/seguranca.mjs)
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      NEXT_TELEMETRY_DISABLED: 1
+      MODO: ${{ github.event_name == 'pull_request' && 'rapido' || inputs.modo || 'completo' }}
+    steps:
+      # Checkout com nova tentativa: o GitHub devolve 503 de vez em quando e o job caía sem rodar nada (como no ci.yml).
+      - uses: actions/checkout@v4
+        id: checkout1
+        continue-on-error: true
+      - if: steps.checkout1.outcome == 'failure'
+        run: sleep 20
+      - uses: actions/checkout@v4
+        id: checkout2
+        if: steps.checkout1.outcome == 'failure'
+        continue-on-error: true
+      - if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
+        run: sleep 60
+      - uses: actions/checkout@v4
+        if: steps.checkout1.outcome == 'failure' && steps.checkout2.outcome == 'failure'
+      # Postgres 16 de um de três espelhos (AWS, Google, Docker Hub), o mesmo do ci.yml: o "services:" puxava de um
+      # lugar só e caía com "Data limit exceeded"
+      - uses: ./.github/actions/postgres
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Banco de QA (schema, empresa de demonstração e perfis do robô)
+        run: |
+          npx prisma db push --skip-generate
+          npx vite-node --config vitest.config.ts scripts/vendas/seed-demo.ts
+          npm run robo:seed
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            next-${{ runner.os }}-
+      - run: npm run build
+      - name: Playwright (Chromium e WebKit)
+        run: |
+          npm i --no-save playwright@1.63.0
+          # o WebKit (motor do Safari) é da suíte do celular de verdade: app do técnico e portal
+          npx playwright install --with-deps chromium webkit
+          # pdftotext e pdfimages: a suíte de PDFs lê o texto e as imagens de cada página
+          sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Robô (${{ env.MODO }})
+        timeout-minutes: ${{ env.MODO == 'rapido' && 8 || 200 }}
+        run: node tests/robo/varredura.mjs --modo "$MODO"
+      # Suíte própria, mesmo relatório (docs/varredura/robo/permissoes.md): no PR, uma permissão por módulo
+      - name: Robô de permissões (${{ env.MODO }})
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 60 }}
+        run: node tests/robo/permissoes.mjs --modo "$MODO"
+      # Fluxos de ponta a ponta (docs/varredura/robo/fluxos.md): rápidos (segundos), rodam no PR e de madrugada
+      - name: Robô de fluxos
+        if: success() || failure()
+        timeout-minutes: 10
+        run: node tests/robo/fluxos.mjs --modo "$MODO"
+      - name: Robô da empresa nova
+        if: success() || failure()
+        timeout-minutes: 25
+        run: node tests/robo/empresa-nova.mjs --modo "$MODO"
+      # PDFs, exportações e importações (docs/varredura/robo/pdfs.md): no PR, os principais de cada tipo
+      - name: Robô de PDFs e exportações
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 30 }}
+        run: node tests/robo/pdfs.mjs --modo "$MODO"
+      # E-mails (docs/varredura/robo/emails.md): capturados num simulador local do Resend, nunca enviados
+      - name: Robô dos e-mails
+        if: success() || failure()
+        timeout-minutes: 10
+        run: node tests/robo/emails.mjs --modo "$MODO"
+      # Dados extremos (docs/varredura/robo/extremos.md): texto, valores, 29/02 e a lista com 1.000 linhas na empresa B
+      - name: Robô dos dados extremos
+        if: success() || failure()
+        timeout-minutes: 10
+        run: node tests/robo/extremos.mjs --modo "$MODO"
+      # Desempenho (docs/varredura/robo/desempenho.md): tela acima de 3 s e consulta lenta da API
+      - name: Robô de desempenho
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 20 }}
+        run: node tests/robo/desempenho.mjs --modo "$MODO"
+      # Acessibilidade básica (docs/varredura/robo/acessibilidade.md): axe-core e foco em modal
+      - name: Robô de acessibilidade
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 45 }}
+        run: node tests/robo/acessibilidade.mjs --modo "$MODO"
+      # Celular de verdade (docs/varredura/robo/webkit.md): app do técnico e portal no WebKit, comparados com o Chrome
+      - name: Robô no Safari (WebKit)
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 20 }}
+        run: node tests/robo/webkit.mjs --modo "$MODO"
+      # Rotinas (cron) com o relógio simulado (docs/varredura/robo/rotinas.md): por último, porque mudam a base
+      - name: Robô das rotinas (relógio simulado)
+        if: success() || failure()
+        timeout-minutes: ${{ env.MODO == 'rapido' && 5 || 20 }}
+        run: node tests/robo/rotinas.mjs --modo "$MODO"
+      - name: Relatório e prints
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robo-varredura-${{ env.MODO }}
+          path: tests/robo/saida
+          retention-days: 14
+          if-no-files-found: ignore

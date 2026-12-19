@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { confirmarPedidoDoPortal, recusarPedidoDoPortal } from "@/lib/pedido-cliente/server";
 import { MSG_SEM_PERMISSAO_PEDIDO, podeInformarPedido } from "@/lib/pedido-cliente/acesso";
+import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
 
 /**
  * PC-2 — CONFERIR o pedido de compra que o comprador anexou no portal:
@@ -14,6 +15,8 @@ import { MSG_SEM_PERMISSAO_PEDIDO, podeInformarPedido } from "@/lib/pedido-clien
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barreira = barreiraPedidos(session); // SEG-18
+  if (barreira) return barreira;
   const { id } = await params;
   // COM-1: "Ver só os próprios" — pedido que cobre OS/orçamento de outro vendedor não existe para a pessoa
   if (await pedidoForaDoEscopo(session.user, id)) return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });

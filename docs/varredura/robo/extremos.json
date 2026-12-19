@@ -1,0 +1,132 @@
+{
+  "suite": "extremos",
+  "titulo": "dados extremos",
+  "modo": "completo",
+  "quando": "2026-12-18T23:24:59.088Z",
+  "resumo": {
+    "verificacoes": 17,
+    "achados": 2
+  },
+  "achados": [
+    {
+      "grupo": "texto extremo",
+      "etapa": "nome com 5.000 letras",
+      "detalhe": "aceito sem limite (devia recusar com mensagem)",
+      "severidade": "Baixa",
+      "codigo": "ROBO-05"
+    },
+    {
+      "grupo": "datas",
+      "etapa": "29/02/2027 (não existe)",
+      "detalhe": "a API aceita calada e grava \"2027-03-01\" (a tela usa o seletor de data, que não deixa digitar)",
+      "severidade": "Baixa",
+      "codigo": "ROBO-04"
+    }
+  ],
+  "verificacoes": [
+    {
+      "grupo": "texto extremo",
+      "etapa": "o nome volta igual pela API",
+      "ok": true,
+      "detalhe": "acentos e emoji intactos"
+    },
+    {
+      "grupo": "texto extremo",
+      "etapa": "ficha em 1440",
+      "ok": true,
+      "detalhe": "nome inteiro, sem rolagem lateral"
+    },
+    {
+      "grupo": "texto extremo",
+      "etapa": "ficha em 390",
+      "ok": true,
+      "detalhe": "nome inteiro, sem rolagem lateral"
+    },
+    {
+      "grupo": "texto extremo",
+      "etapa": "lista em 390",
+      "ok": true,
+      "detalhe": "a busca com acento acha, sem rolagem lateral"
+    },
+    {
+      "grupo": "texto extremo",
+      "etapa": "nome com 5.000 letras",
+      "ok": false,
+      "detalhe": "aceito sem limite (devia recusar com mensagem)",
+      "severidade": "Baixa"
+    },
+    {
+      "grupo": "valores",
+      "etapa": "o total na API",
+      "ok": true,
+      "detalhe": "R$ 100.000.000,02 exato"
+    },
+    {
+      "grupo": "valores",
+      "etapa": "o total na ficha",
+      "ok": true,
+      "detalhe": "\"100.000.000,02\" na tela"
+    },
+    {
+      "grupo": "valores",
+      "etapa": "valor negativo",
+      "ok": true,
+      "detalhe": "recusado com a mensagem no campo servicos.0.valorUnitario: \"Valor não pode ser negativo\""
+    },
+    {
+      "grupo": "datas",
+      "etapa": "29/02/2028 volta igual",
+      "ok": true,
+      "detalhe": "2028-02-29"
+    },
+    {
+      "grupo": "datas",
+      "etapa": "29/02/2027 (não existe)",
+      "ok": false,
+      "detalhe": "a API aceita calada e grava \"2027-03-01\" (a tela usa o seletor de data, que não deixa digitar)",
+      "severidade": "Baixa"
+    },
+    {
+      "grupo": "só o obrigatório",
+      "etapa": "a ficha abre",
+      "ok": true,
+      "detalhe": "sem valor vazado"
+    },
+    {
+      "grupo": "1.000 linhas",
+      "etapa": "importar 1.000 clientes",
+      "ok": true,
+      "detalhe": "0 criados, 1000 atualizados, 0 com erro, em 0.9 s"
+    },
+    {
+      "grupo": "1.000 linhas",
+      "etapa": "a lista mostra o total",
+      "ok": true,
+      "detalhe": "1001 clientes"
+    },
+    {
+      "grupo": "1.000 linhas",
+      "etapa": "tempo da lista",
+      "ok": true,
+      "detalhe": "0.3 s"
+    },
+    {
+      "grupo": "1.000 linhas",
+      "etapa": "a última página",
+      "ok": true,
+      "detalhe": "página 21: 1 linha(s) em 0.3 s"
+    },
+    {
+      "grupo": "1.000 linhas",
+      "etapa": "a busca",
+      "ok": true,
+      "detalhe": "achou em 0.4 s"
+    },
+    {
+      "grupo": "1.000 linhas",
+      "etapa": "a exportação",
+      "ok": true,
+      "detalhe": "1001 linha(s)"
+    }
+  ]
+}

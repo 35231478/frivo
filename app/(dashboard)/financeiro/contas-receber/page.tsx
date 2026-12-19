@@ -11,6 +11,7 @@ import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContasReceberView, type ContaView, type ResumoReceber } from "@/components/financeiro/contas-receber-view";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
+import { serieDoContrato } from "@/lib/financeiro/serie";
 import { contasDoFiltro } from "@/lib/listas/filtros";
 import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
 
@@ -85,7 +86,8 @@ export default async function ContasReceberPage({
           },
           medicao: { select: { numero: true, avulsa: true, status: true } },
           orcamento: { select: { codigo: true } },
-          contrato: { select: { numero: true } },
+          // Número da parcela (18/12): a vigência do contrato dá o "7/12" da cobrança da competência
+          contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
           projeto: { select: { numero: true } },
           projetoMedicao: { select: { numero: true } },
           notasFiscais: { select: { status: true } },
@@ -141,6 +143,7 @@ export default async function ContasReceberPage({
     lancamentoId: c.lancamentoId, lancamentoNumero: c.lancamento?.numero ?? null, parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal,
     recorrenciaId: c.recorrenciaId, recorrenciaNumero: c.recorrenciaNumero, recorrenciaTotal: c.recorrencia?.ocorrencias ?? null,
     recorrenciaProximas: proximas.get(c.id) ?? 0,
+    ...serieDoContrato(c),
     dataVencimento: c.dataVencimento ? c.dataVencimento.toISOString() : null,
     dataRecebimento: c.dataRecebimento ? c.dataRecebimento.toISOString() : null,
     status: c.status, banco: c.banco, formaPagamento: c.formaPagamento,
