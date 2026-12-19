@@ -224,7 +224,7 @@ describe.skipIf(!URL_PG)("portal: senha provisória segura e troca no 1º acesso
   it("'Esqueci minha senha' também conta como troca: limpa a marca", async () => {
     const { gerarTokenSenhaPortal, definirSenhaPortal } = await import("@/lib/portal/recuperacao");
     const c = await contato();
-    const v = await definirSenhaPortal(gerarTokenSenhaPortal({ id: c.id, senha: c.senha }), "PeloLink2027");
+    const v = await definirSenhaPortal(gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }), "PeloLink2027");
     expect(v.ok).toBe(true);
     const depois = await contato();
     expect(depois.trocarSenha).toBe(false);

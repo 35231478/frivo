@@ -26,8 +26,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const cpfLimpo = parsed.data.cpf.replace(/\D/g, "");
 
-  await prisma.relatorioOs.update({
-    where: { id: relatorio.id },
+  // SEG-25: a troca de estado é atômica e só vale para o relatório ainda sem resposta. Dois envios ao mesmo tempo (ou
+  // um depois do outro já ter respondido) não aprovam duas vezes nem trocam a assinatura de quem aprovou primeiro
+  const { count } = await prisma.relatorioOs.updateMany({
+    where: { id: relatorio.id, status: { notIn: ["APROVADO", "REPROVADO"] } },
     data: {
       status: "APROVADO",
       assinadoEm: new Date(),
@@ -36,6 +38,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
       assinaturaUrl: parsed.data.assinaturaUrl,
     },
   });
+  if (count === 0) {
+    const agora = await prisma.relatorioOs.findUnique({ where: { id: relatorio.id }, select: { status: true } });
+    return NextResponse.json({ erro: agora?.status === "REPROVADO" ? "Relatório reprovado" : "Relatório já aprovado" }, { status: 400 });
+  }
 
   // Cria a medição financeira automaticamente (status conforme perfil do cliente).
   // Escrita entrelaçada (OS → Financeiro): com o módulo Financeiro desligado ela simplesmente não
