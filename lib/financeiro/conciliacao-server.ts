@@ -143,6 +143,8 @@ export async function resumoConciliacaoDasContas(empresaId: string, db: Db = pri
 const STATUS_RECEBER_ABERTA = ["PREVISTO", "A_RECEBER", "ATRASADO"] as const;
 const STATUS_PAGAR_ABERTA = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+/** A despesa sem fornecedor (opcional, como no CA) fica sem nome: o "—" da lista saía como "— · Banco do Brasil" */
+const nomeFornecedor = (c: Parameters<typeof fornecedorDaConta>[0]) => { const f = fornecedorDaConta(c); return f.id || f.semCadastro ? f.nome : ""; };
 
 /**
  * Os lançamentos do Frivo da conta que ainda podem ser par, com data entre `de` e `ate` ("AAAA-MM-DD", inclusivos) e
@@ -205,7 +207,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
     const valor = reais(cent(p.valor));
     if (!noDia(p.dataPagamento) || !serve(valor)) continue;
     const c = p.contaPagar;
-    lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: fornecedorDaConta(c).nome, numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: contaId });
+    lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: contaId });
   }
   for (const t of transferencias) {
     const valor = reais(cent(t.valor));
@@ -224,7 +226,7 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
   for (const c of pagar) {
     const valor = reais(cent(c.saldoRestante));
     if (!c.dataVencimento || !noDia(c.dataVencimento) || !valor || !serve(valor)) continue;
-    lista.push({ chave: `cp:${c.id}`, origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: fornecedorDaConta(c).nome, numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: c.contaBancariaId });
+    lista.push({ chave: `cp:${c.id}`, origem: "PAGAR_ABERTA", tipo: "SAIDA", dia: chaveDiaCivil(c.dataVencimento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: c.contaBancariaId });
   }
   return lista;
 }

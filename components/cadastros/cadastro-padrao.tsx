@@ -382,7 +382,8 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                   id: col.key, titulo: col.label, ordenar: col.ordenar ? col.key : undefined,
                   // A 1ª coluna (ou código + nome) identifica o registro: fica sempre; valores em R$ à direita
                   obrigatoria: i < nTitulo, alinhar: col.formato === "moeda" ? "direita" as const : undefined,
-                  largura: col.formato === "codigo" ? 80 : col.formato === "moeda" ? 120 : i >= nTitulo && !col.larga ? 140 : undefined,
+                  // CNPJ / CPF formatado (18 caracteres) cabe inteiro: em 140 saía "11.222.333/000…"
+                  largura: col.formato === "codigo" ? 80 : col.formato === "moeda" ? 120 : col.key === "documento" ? 168 : i >= nTitulo && !col.larga ? 140 : undefined,
                   classe: "truncate",
                 })),
                 ...(aba === "todos" ? [{ id: "situacao", titulo: "Situação", largura: 96 }] : []),

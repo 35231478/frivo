@@ -109,6 +109,17 @@ describe("CadastroPadrao — clique na linha abre a visualização (fornecedores
     expect($("[data-visualizacao-cadastro]")).toBeNull();
   });
 
+  it("a lista mostra o telefone com DDD formatado e o CNPJ inteiro (coluna de 168, não de 140)", async () => {
+    await abrirCadastro("fornecedores", EDITA_FORNECEDOR, { ...FORNECEDOR, telefone: "62988887777", email: null });
+    expect($('tr[data-linha="f1"] [data-celula="contato"]')!.textContent).toBe("(62) 98888-7777");
+    expect($('tr[data-linha="f1"] [data-celula="documento"]')!.textContent).toBe("11.222.333/0001-81");
+    expect($<HTMLElement>('col[data-col="documento"]')!.style.width).toBe("168px");
+    // Outro formato (0800, +55…) fica como foi digitado
+    act(() => root?.unmount()); root = null;
+    await abrirCadastro("fornecedores", EDITA_FORNECEDOR, { ...FORNECEDOR, telefone: "0800 123 4567", email: null });
+    expect($('tr[data-linha="f1"] [data-celula="contato"]')!.textContent).toBe("0800 123 4567");
+  });
+
   it("o lápis da linha (o botão) continua indo direto à edição", async () => {
     await abrirCadastro("fornecedores", EDITA_FORNECEDOR, FORNECEDOR);
     await clicar($('tr[data-linha="f1"] [aria-label="Editar Distribuidora Fictícia"]'));
