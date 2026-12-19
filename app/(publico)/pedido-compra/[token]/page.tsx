@@ -4,6 +4,8 @@ import { origemDoPedidoCompleto } from "@/lib/compras/pedido-server";
 import { PedidoCompraDocumento } from "@/components/compras/pedido-compra-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { pedidoCompraCancelado } from "@/lib/publico/cancelado";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pedido de compra", robots: { index: false, follow: false } };
@@ -32,6 +34,8 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
     },
   });
   if (!p) notFound();
+  // SEG-12: cancelado, o fornecedor vê só "cancelado" (antes: o aviso e o pedido inteiro, com itens e quantidades)
+  if (pedidoCompraCancelado(p.status)) return <DocumentoCancelado />;
 
   return (
     <>
@@ -40,11 +44,6 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
         @media print { html, body { background: white !important; } .print-hide { display: none !important; } }
       `}</style>
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
-        {p.status === "CANCELADO" && (
-          <p className="print-hide max-w-4xl mx-auto mb-3 px-4 py-2 rounded-lg bg-atrasado-claro text-atrasado-texto text-sm font-semibold text-center" data-pedido-cancelado>
-            Este pedido de compra foi cancelado.
-          </p>
-        )}
         <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           <PedidoCompraDocumento
             empresa={p.empresa}

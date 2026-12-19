@@ -238,15 +238,15 @@ describe("pronto-janeiro-3: Cliente › Portal", () => {
       "Convidado por Carlos, pelo portal · Ainda não entrou",
     ]);
   });
-  it("#607, item e: bloquear pede confirmação, avisa que a vaga continua ocupada e esconde o convite; desbloquear volta", async () => {
+  it("#607, item e: bloquear pede confirmação, avisa que a vaga fica livre e esconde o convite; desbloquear volta", async () => {
     await montarLista([{ id: "ct1", nome: "Paula", email: "p@x.test", temAcesso: true, trocarSenha: false }]);
     await clicar(botao("Gerenciar acesso ao portal"));
     respostas[`POST ${URL_ACESSO}/bloqueio`] = { status: 200, corpo: { id: "ct1", acessoBloqueadoEm: "2026-12-18T10:00:00.000Z" } };
     await clicar($("[data-bloquear]"));
-    expect(avisos.perguntas.at(-1)).toBe("Bloquear o acesso de Paula? Não entra no portal até ser desbloqueado. A vaga continua ocupada.");
+    expect(avisos.perguntas.at(-1)).toBe("Bloquear o acesso de Paula? Não entra no portal até ser desbloqueado. A vaga fica livre.");
     expect(pedidos.filter((p) => p.url === `${URL_ACESSO}/bloqueio`).map((p) => p.metodo).at(-1)).toBe("POST");
     expect(texto($("[data-situacao-portal]"))).toBe("Bloqueado");
-    expect(texto($("[data-acesso-bloqueado]"))).toContain("a vaga continua ocupada");
+    expect(texto($("[data-acesso-bloqueado]"))).toContain("não ocupa vaga");
     expect($("[data-convite-email]")).toBeNull();
     expect($("[data-acesso-avancado]")).toBeNull();
     respostas[`DELETE ${URL_ACESSO}/bloqueio`] = { status: 200, corpo: { id: "ct1", acessoBloqueadoEm: null } };

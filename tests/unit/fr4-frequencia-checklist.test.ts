@@ -1,6 +1,6 @@
 /**
  * FR 4 (decisão do Edione, 18/12): a "Frequência" do modelo de checklist de veículo vale de verdade.
- *  - o período de cada frequência (diário, semanal de segunda a domingo, quinzenal 1–15 e 16–fim, mensal);
+ *  - o período de cada frequência (diário, semanal de domingo a sábado, quinzenal 1–15 e 16–fim, mensal);
  *  - o app do colaborador (checklist obrigatório): nos dias marcados, cobra até o checklist do período ser feito;
  *    o "não vou usar" libera só o dia; o diário segue como antes;
  *  - o histórico do gestor não cobra o dia coberto pelo checklist do mesmo período;
@@ -19,23 +19,24 @@ import { feitoNoPeriodo, linhasDoHistorico, normalizarConfigDiario, porteiroAber
 const RAIZ = path.resolve(__dirname, "../..");
 const ler = (p: string) => fs.readFileSync(path.join(RAIZ, p), "utf8");
 
-// 2027-06-14 é segunda; 2027-06-17, quinta; 2027-06-13, domingo
-const SEG = "2027-06-14", QUA = "2027-06-16", QUI = "2027-06-17", DOM_ANTES = "2027-06-13", DOM = "2027-06-20", SEG_SEGUINTE = "2027-06-21";
+// 2027-06-13 é domingo (abre a semana); 2027-06-14, segunda; 2027-06-17, quinta; 2027-06-19, sábado (fecha a semana)
+const SEG = "2027-06-14", QUA = "2027-06-16", QUI = "2027-06-17", SAB = "2027-06-19", DOM_ANTES = "2027-06-13", DOM = "2027-06-20", SEG_SEGUINTE = "2027-06-21";
 
 describe("o período de cada frequência", () => {
   it("diário: o próprio dia", () => {
     expect([inicioDoPeriodo("DIARIO", QUI), fimDoPeriodo("DIARIO", QUI)]).toEqual([QUI, QUI]);
     expect(mesmoPeriodo("DIARIO", QUA, QUI)).toBe(false);
   });
-  it("semanal: de segunda a domingo (o domingo fecha a semana que começou na segunda)", () => {
-    expect([inicioDoPeriodo("SEMANAL", QUI), fimDoPeriodo("SEMANAL", QUI)]).toEqual([SEG, DOM]);
-    expect([inicioDoPeriodo("SEMANAL", DOM), inicioDoPeriodo("SEMANAL", SEG)]).toEqual([SEG, SEG]);
-    expect(inicioDoPeriodo("SEMANAL", DOM_ANTES)).toBe("2027-06-07");
-    expect(mesmoPeriodo("SEMANAL", SEG, DOM)).toBe(true);
-    expect(mesmoPeriodo("SEMANAL", DOM_ANTES, SEG)).toBe(false);
-    expect(mesmoPeriodo("SEMANAL", DOM, SEG_SEGUINTE)).toBe(false);
-    // a semana que atravessa o mês e o ano
-    expect([inicioDoPeriodo("SEMANAL", "2027-01-01"), fimDoPeriodo("SEMANAL", "2026-12-28")]).toEqual(["2026-12-28", "2027-01-03"]);
+  it("semanal: de domingo a sábado, como a semana do Calendário do Field e da nossa Agenda", () => {
+    expect([inicioDoPeriodo("SEMANAL", QUI), fimDoPeriodo("SEMANAL", QUI)]).toEqual([DOM_ANTES, SAB]);
+    expect([inicioDoPeriodo("SEMANAL", DOM_ANTES), inicioDoPeriodo("SEMANAL", SEG), inicioDoPeriodo("SEMANAL", SAB)]).toEqual([DOM_ANTES, DOM_ANTES, DOM_ANTES]);
+    expect(inicioDoPeriodo("SEMANAL", DOM)).toBe(DOM); // o domingo abre a semana seguinte
+    expect(mesmoPeriodo("SEMANAL", DOM_ANTES, SAB)).toBe(true);
+    expect(mesmoPeriodo("SEMANAL", "2027-06-12", DOM_ANTES)).toBe(false); // sábado fecha a semana anterior
+    expect(mesmoPeriodo("SEMANAL", SAB, DOM)).toBe(false);
+    expect(mesmoPeriodo("SEMANAL", DOM, SEG_SEGUINTE)).toBe(true);
+    // a semana que atravessa o mês e o ano (01/01/2027 é sexta)
+    expect([inicioDoPeriodo("SEMANAL", "2027-01-01"), fimDoPeriodo("SEMANAL", "2026-12-28")]).toEqual(["2026-12-27", "2027-01-02"]);
   });
   it("quinzenal: dias 1 a 15 e 16 ao fim do mês (fevereiro e meses de 31 dias)", () => {
     expect([inicioDoPeriodo("QUINZENAL", "2027-06-15"), fimDoPeriodo("QUINZENAL", "2027-06-15")]).toEqual(["2027-06-01", "2027-06-15"]);
@@ -51,21 +52,21 @@ describe("o período de cada frequência", () => {
     expect(mesmoPeriodo("MENSAL", "2027-05-31", "2027-06-01")).toBe(false);
   });
   it("o início do período é a meia-noite de Brasília (03:00 UTC)", () => {
-    expect(instanteInicioDoPeriodo("SEMANAL", QUI).toISOString()).toBe("2027-06-14T03:00:00.000Z");
+    expect(instanteInicioDoPeriodo("SEMANAL", QUI).toISOString()).toBe("2027-06-13T03:00:00.000Z");
     expect(instanteInicioDoPeriodo("DIARIO", QUI).toISOString()).toBe("2027-06-17T03:00:00.000Z");
     expect(instanteInicioDoPeriodo("MENSAL", QUI).toISOString()).toBe("2027-06-01T03:00:00.000Z");
   });
   it("valor desconhecido vale diário; rótulos e explicações das quatro", () => {
     expect([frequenciaValida("X"), frequenciaValida(null), frequenciaValida("QUINZENAL")]).toEqual(["DIARIO", "DIARIO", "QUINZENAL"]);
     expect(FREQUENCIAS_CHECKLIST.map(rotuloFrequencia)).toEqual(["Diário", "Semanal", "Quinzenal", "Mensal"]);
-    expect(EXPLICACAO_FREQUENCIA.SEMANAL).toBe("Um checklist por semana (segunda a domingo).");
+    expect(EXPLICACAO_FREQUENCIA.SEMANAL).toBe("Um checklist por semana (domingo a sábado).");
     expect([checklistValeEm("SEMANAL", SEG, QUI), checklistValeEm("DIARIO", SEG, QUI)]).toEqual([true, false]);
   });
   it("o filtro do período: um ramo por frequência, cada um com o início do PRÓPRIO período; excluído não conta", () => {
     const w = whereChecklistNoPeriodo(QUI);
     expect(w.inativadoEm).toBeNull();
     expect(w.OR.map((o) => [o.template.frequencia, o.criadoEm.gte.toISOString()])).toEqual([
-      ["DIARIO", "2027-06-17T03:00:00.000Z"], ["SEMANAL", "2027-06-14T03:00:00.000Z"],
+      ["DIARIO", "2027-06-17T03:00:00.000Z"], ["SEMANAL", "2027-06-13T03:00:00.000Z"],
       ["QUINZENAL", "2027-06-16T03:00:00.000Z"], ["MENSAL", "2027-06-01T03:00:00.000Z"],
     ]);
   });
@@ -93,7 +94,8 @@ describe("app do colaborador: o checklist obrigatório cobra um por período", (
     expect(porteiroAberto(r, QUI, [{ dia: SEG, situacao: "FEITO" }])).toBe(false);
     expect(porteiroAberto(r, QUI, [{ dia: QUA, situacao: "NAO_VAI_USAR" }])).toBe(true);
     expect(porteiroAberto(r, QUA, [{ dia: QUA, situacao: "NAO_VAI_USAR" }])).toBe(false);
-    expect(porteiroAberto(r, QUI, [{ dia: DOM_ANTES, situacao: "FEITO" }])).toBe(true);
+    expect(porteiroAberto(r, QUI, [{ dia: DOM_ANTES, situacao: "FEITO" }])).toBe(false); // o domingo já é desta semana
+    expect(porteiroAberto(r, QUI, [{ dia: "2027-06-12", situacao: "FEITO" }])).toBe(true); // o sábado fechou a anterior
   });
   it("mensal e quinzenal: o feito no período libera; o do período anterior, não", () => {
     expect(porteiroAberto(resumo({ frequencia: "MENSAL", feitoNoPeriodo: "2027-06-01" }), "2027-06-30")).toBe(false);

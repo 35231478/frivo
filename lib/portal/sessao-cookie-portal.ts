@@ -9,7 +9,22 @@ import { decode, encode, type JWT } from "next-auth/jwt";
  */
 export const COOKIE_PORTAL = "frivo.portal-session-token";
 export const COOKIE_PORTAL_RE = /^(__Secure-)?frivo\.portal-session-token(\.\d+)?$/;
-export const SESSAO_PORTAL_SEG = 30 * 24 * 60 * 60; // o padrão do Auth.js (30 dias)
+/**
+ * SEG-15: a sessão do portal cai depois de 7 DIAS SEM USO (o token vence 7 dias depois da última renovação: cada
+ * visita ao portal renova — components/portal/renovar-sessao-portal) e, mesmo com uso, 30 DIAS depois do login
+ * (`inicio` no token, conferido no servidor em lib/sessao-portal). Antes: 30 dias contados do login, com ou sem uso.
+ */
+export const SESSAO_PORTAL_SEG = 7 * 24 * 60 * 60;
+export const SESSAO_PORTAL_MAXIMA_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * O login deste token passou dos 30 dias (máximo, mesmo com uso)? Token sem `inicio` (emitido antes desta regra) não
+ * vence aqui: o servidor grava o `inicio` na primeira leitura e conta a partir dela.
+ */
+export function sessaoPortalVencida(token: { inicio?: unknown }, agora = Date.now()): boolean {
+  const inicio = Number(token.inicio);
+  return typeof token.inicio === "number" && Number.isFinite(inicio) && agora - inicio > SESSAO_PORTAL_MAXIMA_MS;
+}
 
 export function atributosCookiePortal(nome: string = COOKIE_PORTAL) {
   return { httpOnly: true, sameSite: "lax" as const, path: "/", secure: nome.startsWith("__Secure-") || process.env.NODE_ENV === "production" };

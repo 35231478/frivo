@@ -113,6 +113,58 @@ export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: 
   return !!env.VERCEL && !dev;
 }
 
+/**
+ * SEG-16 (varredura de segurança 18/12): a política de conteúdo (CSP) dos scripts, estilos, imagens e conexões.
+ * Por enquanto vai em Content-Security-Policy-Report-Only: o navegador NÃO bloqueia nada, só avisa em
+ * /api/csp-relatorio o que teria bloqueado. Depois de uma semana sem aviso inesperado, outro PR passa a valer.
+ *
+ * O que vem de fora e precisa estar aqui:
+ * - mapa: o CSS e os ícones do Leaflet (unpkg.com), os quadros do OpenStreetMap e a busca de endereço (nominatim);
+ * - CEP: viacep.com.br e brasilapi.com.br, consultados pelo navegador (lib/cep.ts);
+ * - WhatsApp (Configurações): o SDK da Meta (connect.facebook.net), as janelas e a API dela;
+ * - arquivos: as rotas de arquivo redirecionam para a URL assinada do Vercel Blob; as fotos antigas ficam no S3/utfs.io;
+ * - PDF e anexos abrem num iframe da própria origem (às vezes blob:); o service worker do app (worker-src).
+ * 'unsafe-inline' fica nos scripts por ora: o Next põe scripts inline na página. Trocar por nonce é um passo à parte.
+ */
+export function politicaDeConteudo(env: Record<string, string | undefined>): string {
+  // A barra de comentários da Vercel só aparece nos previews
+  const vercelLive = env.VERCEL_ENV === "preview" ? " https://vercel.live" : "";
+  const diretivas: [string, string][] = [
+    ["default-src", "'self'"],
+    ["script-src", `'self' 'unsafe-inline' https://connect.facebook.net${vercelLive}`],
+    ["style-src", `'self' 'unsafe-inline' https://unpkg.com${vercelLive}`],
+    ["img-src", "'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com https://*.blob.vercel-storage.com https://*.amazonaws.com https://utfs.io https://*.facebook.com https://*.fbcdn.net" + vercelLive],
+    ["font-src", `'self' data:${vercelLive}`],
+    ["connect-src", `'self' https://nominatim.openstreetmap.org https://viacep.com.br https://brasilapi.com.br https://*.facebook.com https://*.blob.vercel-storage.com${vercelLive}`],
+    ["media-src", "'self' blob: data: https://*.blob.vercel-storage.com https://*.amazonaws.com"],
+    ["frame-src", `'self' blob: data: https://*.facebook.com https://*.blob.vercel-storage.com${vercelLive}`],
+    ["worker-src", "'self' blob:"],
+    ["manifest-src", "'self'"],
+    ["object-src", "'none'"],
+    ["base-uri", "'self'"],
+    ["form-action", "'self'"],
+    ["report-uri", "/api/csp-relatorio"],
+  ];
+  return diretivas.map(([nome, valor]) => `${nome} ${valor}`).join("; ");
+}
+
+/** Os cabeçalhos de segurança de todas as rotas (exportado para os testes) */
+export function cabecalhosDeSeguranca(env: Record<string, string | undefined>): { key: string; value: string }[] {
+  return [
+    { key: "X-Content-Type-Options", value: "nosniff" },
+    { key: "X-Frame-Options", value: "SAMEORIGIN" },
+    // Esta CSP já vale (bloqueia): só diz quem pode pôr o sistema dentro de um iframe
+    { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+    // SEG-16: a CSP completa, por enquanto só avisando (ver politicaDeConteudo)
+    { key: "Content-Security-Policy-Report-Only", value: politicaDeConteudo(env) },
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    // SEG-16: HTTPS obrigatório por um ano, também nos subdomínios (antes só o que a Vercel põe no domínio dela)
+    { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+    // SEG-16: câmera (fotos), localização (app do colaborador) e microfone (áudio) só para o próprio sistema
+    { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(self)" },
+  ];
+}
+
 const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: naVercel },
   eslint: { ignoreDuringBuilds: naVercel },
@@ -133,12 +185,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        ],
+        headers: cabecalhosDeSeguranca(process.env),
       },
     ];
   },

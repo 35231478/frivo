@@ -52,7 +52,7 @@ describe.skipIf(!URL_PG)("FR 4: a frequência do modelo de checklist vale (Postg
     // v1..v8: o último checklist de cada um (modelo, dia). v9 sem nenhum; vI inativo; vM em manutenção (continua em uso)
     const casos: [string, keyof typeof modelos | null, string | null][] = [
       ["v1", "SEMANAL", "2027-06-14"], // segunda desta semana: em dia
-      ["v2", "SEMANAL", "2027-06-13"], // domingo passado: outra semana
+      ["v2", "SEMANAL", "2027-06-12"], // sábado passado: a semana (domingo a sábado) já fechou
       ["v3", "DIARIO", "2027-06-16"], // ontem: diário vence no dia
       ["v4", "DIARIO", "2027-06-17"], // hoje
       ["v5", "QUINZENAL", "2027-06-16"], // 2ª quinzena: em dia

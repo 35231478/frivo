@@ -7,6 +7,7 @@
  * caem no dia de Brasília.
  */
 import type { Prisma } from "@prisma/client";
+import { SELECT_SERIE_RECEBER } from "@/lib/financeiro/serie";
 import { prisma } from "@/lib/prisma";
 import { faixasDiaOuInstante, hojeBR, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
@@ -32,7 +33,8 @@ export const FORNECEDOR_DA_CONTA = {
 } as const;
 
 /** Categoria, centro de custo e parcela da conta a receber (o nome em texto é o das contas antigas sem vínculo) */
-export const CLASSIFICACAO_RECEBER = { categoriaId: true, categoria: true, centroCustoId: true, parcelaNumero: true, parcelaTotal: true } as const;
+// Número da parcela (18/12): a série inteira (parcelado, repetição e contrato), não só a parcela
+export const CLASSIFICACAO_RECEBER = { categoriaId: true, categoria: true, centroCustoId: true, ...SELECT_SERIE_RECEBER } as const;
 
 /** As fontes do dinheiro que se mexeu no período, só da empresa (o filtro fino do dia é o das regras puras) */
 export async function fontesDoRealizado(empresaId: string, periodo: PeriodoDias, db: Db = prisma): Promise<FontesRealizado> {

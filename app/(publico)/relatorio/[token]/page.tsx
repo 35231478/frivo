@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { carregarRelatorioComFotosPeloLink } from "@/lib/relatorio-server";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { osCancelada } from "@/lib/publico/cancelado";
 import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { executadoPorDoRelatorio } from "@/lib/relatorio-os/executado-por-server";
 import { AprovacaoRelatorio } from "@/components/relatorio/aprovacao-relatorio";
@@ -9,6 +11,7 @@ import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { formatarData } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { portalSemValores } from "@/lib/portal/valores-server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Relatório", robots: { index: false, follow: false } };
@@ -18,7 +21,11 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
   // As fotos não vão dentro do HTML: cada uma aponta para /relatorio/<token>/foto/<ref> (miniatura; a cheia no toque)
   const dados = await carregarRelatorioComFotosPeloLink(token);
   if (!dados) notFound();
-  const { relatorio, empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
+  // SEG-12: OS cancelada, o link do relatório mostra só "cancelado"
+  if (osCancelada(dados.os.status)) return <DocumentoCancelado />;
+  const { empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
+  // SEG-11: o contato do portal sem "Ver valores" vê o relatório sem o valor
+  const relatorio = (await portalSemValores(dados.relatorio.empresaId, os.clienteId)) ? { ...dados.relatorio, valorFinanceiro: null } : dados.relatorio;
 
   const aprovado = relatorio.status === "APROVADO";
   const reprovado = relatorio.status === "REPROVADO";

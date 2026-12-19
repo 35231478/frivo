@@ -20,7 +20,7 @@ export type ModeloRef =
   | "cliente" | "cargo" | "perfilAcesso" | "tipoOs" | "tabelaPreco" | "servico" | "produto"
   | "checklistTemplate" | "unidade" | "tecnico" | "equipe" | "veiculo" | "formularioTemplate"
   | "prazoTemplate" | "tipoEquipamentoCustom" | "categoriaFinanceira" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "kitMaterial"
-  | "ordemServico" | "orcamento";
+  | "ordemServico" | "orcamento" | "pedidoCompraInterno";
 
 export class ErroRefEmpresa extends Error {}
 

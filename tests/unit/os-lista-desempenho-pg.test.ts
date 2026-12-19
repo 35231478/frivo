@@ -212,7 +212,7 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
     const antigo = async (id: string) => (await prisma.usuario.findUnique({
       where: { id },
       select: {
-        ativo: true, senha: true, sessaoAtiva: true, trocarSenha: true,
+        ativo: true, senha: true, sessaoAtiva: true, sessoesEncerradas: true, trocarSenha: true,
         role: true, perfilAcesso: { select: { nome: true, ativo: true, permissoes: true } },
         empresa: { select: { ativo: true, configuracao: { select: { appUmDispositivo: true } } } },
       },

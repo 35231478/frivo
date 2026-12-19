@@ -232,6 +232,9 @@ describe("Ações em lote do receber (PR 7)", () => {
       ["vencimento", true, "Vencimento"], ["previsao", false, "Previsão de recebimento"],
     ]);
     expect(resumo()).toBe("2 serão alteradas, 2 ignoradas (1 recebida · 1 boleto emitido: mude o vencimento na janela do boleto)");
+    // No receber o aviso fala de recebidas (o "Pagas" é do Contas a pagar)
+    expect(txt($('[role="dialog"]'))).toContain("Recebidas e canceladas ficam como estão.");
+    expect(txt($('[role="dialog"]'))).not.toContain("Pagas e canceladas");
     await clicar($("[data-campo-venc=previsao]"));
     expect(resumo()).toBe("3 serão alteradas, 1 ignorada (1 recebida)");
     expect($('[data-form-lote] input[aria-label="Nova previsão de recebimento"]')).not.toBeNull();
