@@ -409,7 +409,9 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
       id, numero, empresaId: "e1", clienteId: "c1", criadoPorId: "u1", unidadeId: "un2", descricao: "Serviço", prioridade: "NORMAL", status: "AGENDADA", ...extra,
     } });
     await os("osB1", "OS-110", { previsaoConclusao: daqui(1), descricao: "Ar da sala B" });
-    await os("osB2", "OS-111", { status: "CONCLUIDA", dataConclusao: daqui(-10), descricao: "Limpeza da sala B" });
+    // Data fixa: a OS-105 (osConc) nasceu no relógio fixo do beforeAll (09/12, 15:00 UTC); com daqui(-10) no relógio
+    // real, depois das 15:00 UTC a da Sala B ficava mais nova e virava a "última visita" de todos os locais
+    await os("osB2", "OS-111", { status: "CONCLUIDA", dataConclusao: new Date("2026-12-01T12:00:00Z"), descricao: "Limpeza da sala B" });
     await prisma.orcamento.create({ data: { id: "orc4", empresaId: "e1", clienteId: "c1", criadoPorId: "u1", codigo: "ORC-4", nome: "Sala A", status: "ENVIADO", totalGeral: 10, validadeEm: daqui(10), tokenPublico: "pub-4", contatoClienteId: "ct1" } });
     entrar();
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
