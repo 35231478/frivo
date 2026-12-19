@@ -18,6 +18,7 @@ import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { medicaoCancelada, TITULO_CANCELADO } from "@/lib/publico/cancelado";
 import { medicaoVencidaNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 type Busca = Promise<Record<string, string | string[] | undefined>>;
 
@@ -25,11 +26,13 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }): Promise<Metadata> {
   const [{ token }, sp] = await Promise.all([params, searchParams ?? Promise.resolve({})]);
-  const m = await prisma.medicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, avulsa: true, status: true } });
-  if (m && medicaoCancelada(m.status)) return { title: TITULO_CANCELADO, robots: { index: false, follow: false } };
+  const m = await prisma.medicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, avulsa: true, status: true, empresaId: true } });
+  // G5: a prévia do link com a empresa da medição (nome e logo), nunca o Frivo
+  const caminho = `/medicao/${encodeURIComponent(token)}`;
+  if (m && medicaoCancelada(m.status)) return metadataDaEmpresa(m.empresaId, { titulo: TITULO_CANCELADO, caminho });
   // PC2-11: aberta pelo portal, "Fatura 9001" no título (o link do escritório continua "Medição MED-9001")
   const titulo = !m ? "Medição" : abertaPeloPortal(sp) ? tituloDaFaturaNoPortal(m.numero) : referenciaNota(m);
-  return { title: titulo, robots: { index: false, follow: false } };
+  return metadataDaEmpresa(m?.empresaId, { titulo, caminho });
 }
 
 export default async function MedicaoPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Busca }) {

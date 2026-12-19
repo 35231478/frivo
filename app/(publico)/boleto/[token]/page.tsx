@@ -3,9 +3,14 @@ import { AlertCircle, Download } from "lucide-react";
 import { boletoDoLink } from "@/lib/financeiro/boleto-publico-server";
 import { BotaoCopiar } from "@/components/financeiro/botao-copiar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
+import { metadataDoBoleto } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Boleto", robots: { index: false, follow: false } };
+
+/** G5: a prévia do link com a empresa que cobra (nome e logo) e o vencimento, nunca o Frivo. Só a metadata: o boleto em si não muda */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  return metadataDoBoleto((await params).token);
+}
 
 /**
  * O boleto que o cliente abre pelo link do e-mail ou do WhatsApp, sem login e no celular: valor, vencimento, Pix (QR e
