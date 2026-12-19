@@ -107,6 +107,9 @@ const EXEMPLO: Record<string, unknown> = {
   consultar_os: { numero: "OS-2026-0107" }, dados_laudo_os: { numero: "107" }, listar_os: { apenasAbertas: true, de: "2026-10-01", ate: "2026-10-31", tecnico: "Ana", cliente: "Hosp" },
   resumo_periodo: { periodo: "semana" }, resumo_financeiro: {}, buscar_cliente: { termo: "Escola" }, buscar_equipamento: { termo: "LG" },
   status_contrato: { cliente: "Hosp" },
+  // Fase 1 (19/12): as ferramentas novas
+  contas_receber: { situacao: "vencidas" }, contas_pagar: { situacao: "a_vencer", periodo: "semana" }, fluxo_mes: { mes: "2026-10" },
+  historico_cliente: { cliente: "Escola Horizonte" }, agenda_semana: { semana: "atual" }, pendencias_pmoc: {},
 };
 
 describe("ferramentas oferecidas conforme a permissão do perfil", () => {
@@ -160,7 +163,9 @@ describe("decisão do Edione (18/12): o ícone do Frivo IA no topo", () => {
 describe("isolamento por empresa", () => {
   it("toda ferramenta, em toda consulta, filtra pela empresa da SESSÃO", async () => {
     const c = ctx(permissoesTotais(), "e1", "ADMIN");
-    for (const f of FERRAMENTAS) {
+    // fluxo_mes roda o extrato inteiro (lib/financeiro/extrato), que este banco falso não imita: o isolamento dela é
+    // provado no PostgreSQL real (tests/unit/frivo-ia-ferramentas-pg)
+    for (const f of FERRAMENTAS.filter((x) => x.nome !== "fluxo_mes")) {
       banco.chamadas.length = 0;
       const r = await executarFerramenta(f.nome, EXEMPLO[f.nome], c);
       expect(r.ok, `${f.nome}: ${JSON.stringify(r)}`).toBe(true);
