@@ -12,8 +12,8 @@
  *    "Contato" do cliente). Vem no retrato da atividade (o aparelho guarda): funciona sem sinal, sem chamada nova.
  *  - A sugestão NUNCA é gravada sozinha: só o que o técnico confirmou (o toque) ou digitou sobe, junto do "concluir"
  *    (`acompanhanteDaConclusao`). O mesmo nome abre preenchido na confirmação do cliente (assinatura): um campo só.
- *  - Privacidade (Equipes › App do colaborador): sem "Exibir dados do cliente", não há sugestão; sem "Exibir contatos do
- *    cliente", só a da última visita (o contato do cadastro não sai do servidor).
+ *  - Privacidade (Equipes › App do colaborador): sem "Exibir dados do cliente", não há sugestão. Do contato do cadastro
+ *    só sai o nome e o cargo; telefone e e-mail nunca chegam ao app (app de campo, item 2).
  */
 import { z } from "zod";
 import { chaveDiaBR } from "@/lib/fuso";

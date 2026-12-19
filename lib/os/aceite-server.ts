@@ -194,7 +194,8 @@ export async function pedirAceite(ator: { empresaId: string; usuarioId: string; 
   await prisma.osHistorico.create({
     data: { ordemServicoId: os.id, usuarioId: ator.usuarioId, acao: ACAO_PEDIDO, detalhes: [textoDoCanal(canal), para].filter(Boolean).join(": ").slice(0, 500) },
   });
-  return { publicUrl, mensagem, canal, whatsappUrl, emailEnviado, emailPara, erroEmail };
+  // App de campo, item 2: o técnico (restrito) não vê para qual e-mail foi (o escritório vê, aqui e no histórico)
+  return { publicUrl, mensagem, canal, whatsappUrl, emailEnviado, emailPara: ator.restrito ? null : emailPara, erroEmail };
 }
 
 /* ───────── remoto: a confirmação pelo link ───────── */

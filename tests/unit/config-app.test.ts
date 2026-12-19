@@ -15,7 +15,7 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
   it("os padrões combinam com o que o produto pediu", () => {
     expect(CONFIG_APP_PADRAO).toEqual({
       exibirDadosCliente: true,
-      exibirContatosCliente: true,
+      exibirContatosCliente: false, // app de campo, item 2 (19/12): sempre desligado
       esconderValores: true,
       marcaDagua: true,
       marcaDaguaOs: true,
@@ -88,7 +88,9 @@ describe("normalizarConfigApp", () => {
     expect(n.umDispositivo).toBe(false);
     expect(n.marcaDaguaCoordenadas).toBe(true);
     // não informados: padrão
-    expect(n.exibirContatosCliente).toBe(true);
+    expect(n.exibirContatosCliente).toBe(false);
+    // app de campo, item 2: o que estiver gravado não vale (sempre desligado)
+    expect(normalizarConfigApp({ appExibirContatosCliente: true }).exibirContatosCliente).toBe(false);
     expect(n.marcaDagua).toBe(true);
     expect(n.conclusaoObrigatoria).toBe(false);
   });

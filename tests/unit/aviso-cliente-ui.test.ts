@@ -290,7 +290,8 @@ describe("card ANTES de chegar: só se lê", () => {
     await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
     const topo = $("[data-topo-os] [data-problema]")!;
     expect(texto(topo.querySelector("h2"))).toBe("Problema relatado");
-    expect(topo.querySelector("[data-descricao]")!.textContent).toBe(`${PEDIDO}\n\n${RODAPE}`);
+    // App de campo, item 2: do rodapé do QR Code fica só o nome de quem pediu (e-mail e telefone não chegam ao técnico)
+    expect(topo.querySelector("[data-descricao]")!.textContent).toBe(`${PEDIDO}\n\nSolicitante: Marta Lima`);
     await abrirDetalhes();
     const d = $("[data-detalhes-os]")!;
     expect(d.querySelector("[data-problema-completo]")).toBeNull();
@@ -782,32 +783,13 @@ describe("N4: OS de DIA FUTURO não tem 'Cheguei' nem 'A caminho'; a de hoje vai
 });
 
 /* ═════════════════════════ WhatsApp ═════════════════════════ */
-describe("WhatsApp: sem integração de envio, um toque abre a conversa com a mensagem pronta", () => {
+// App de campo, item 2 (Edione, 19/12): o toque "Avisar pelo WhatsApp" saiu — abria o WhatsApp com o número do cliente,
+// e o técnico não vê esse número. "A caminho" e "Cheguei" continuam e o aviso sai pelo Frivo.
+describe("WhatsApp: sem toque e sem número do cliente no app do técnico", () => {
   const link = () => $<HTMLAnchorElement>("[data-aviso-whatsapp]");
-  const mensagem = () => decodeURIComponent(link()!.href.split("?text=")[1]);
 
-  it("no card, depois de 'A caminho'; na OS, depois de 'Cheguei' — em nova aba, com 44 px", async () => {
+  it("nem no card, depois de 'A caminho', nem na OS, depois de 'Cheguei' — mesmo com número num retrato antigo no aparelho", async () => {
     await abrirMeuDia();
-    expect(link()).toBeNull(); // só aparece depois do toque
-    await clicar(botao("A_CAMINHO"));
-    await esperarAte(() => !!link(), "link do WhatsApp");
-    expect(link()!.href.startsWith("https://wa.me/5511966665555?text=")).toBe(true);
-    expect(mensagem()).toBe("Clima Total: nosso técnico está a caminho do seu atendimento.");
-    expect(link()!.target).toBe("_blank");
-    expect(link()!.rel).toContain("noopener");
-    expect(link()!.className).toContain("touch-target");
-    expect(link()!.getAttribute("aria-label")).toBe("Avisar pelo WhatsApp");
-    await clicar(botao("CHEGOU"));
-    await esperarAte(() => vista() === "os", "entrou na OS");
-    await abrirDetalhes();
-    await esperarAte(() => !!link(), "na OS");
-    expect(mensagem()).toBe("Clima Total: nosso técnico chegou ao local.");
-    expect(texto(link())).toBe("Avisar que cheguei"); // g2-61
-    expect(link()!.className).toContain("touch-target");
-  });
-
-  it("'Exibir contatos do cliente' DESLIGADO: sem toque de WhatsApp (mesmo com número num retrato antigo no aparelho)", async () => {
-    await abrirMeuDia({ ...CONFIG_APP_PADRAO, exibirContatosCliente: false });
     await clicar(botao("A_CAMINHO"));
     await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "avisado");
     expect(link()).toBeNull();
@@ -816,7 +798,7 @@ describe("WhatsApp: sem integração de envio, um toque abre a conversa com a me
     await abrirDetalhes();
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "na OS");
     expect(link()).toBeNull();
-    expect(document.body.innerHTML).not.toContain("96666");
+    expect(document.body.innerHTML).not.toMatch(/96666|wa\.me/);
   });
 
   // P-04 (g4-47): "Avisar o cliente" e "Exibir contatos do cliente" são chaves independentes. Com os contatos escondidos,
@@ -847,20 +829,14 @@ describe("WhatsApp: sem integração de envio, um toque abre a conversa com a me
     expect(document.body.innerHTML).not.toMatch(/96666|wa\.me/);
   });
 
-  it("P-04: com as duas chaves ligadas, nada muda — o aviso pelo Frivo e o toque manual do WhatsApp", async () => {
-    await abrirMeuDia({ ...CONFIG_APP_PADRAO, avisarCliente: true, exibirContatosCliente: true });
+  it("uma configuração antiga guardada no aparelho com 'Exibir contatos do cliente' ligado não traz o toque de volta", async () => {
+    const antiga = { ...CONFIG_APP_PADRAO, avisarCliente: true, exibirContatosCliente: true } as unknown as typeof CONFIG_APP_PADRAO;
+    await abrirMeuDia(antiga);
     expect(acoes()).toEqual(["Como chegar", "Cheguei", "A caminho"]);
     await clicar(botao("A_CAMINHO"));
-    await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO" && !!link(), "avisado e com o WhatsApp");
-    expect(link()!.href.startsWith("https://wa.me/5511966665555?text=")).toBe(true);
-  });
-
-  it("cliente sem WhatsApp no cadastro: sem o toque; o e-mail segue normal", async () => {
-    ajustar = (r) => ({ ...r, avisoCliente: { empresa: "Clima Total", whatsapp: null } });
-    await abrirMeuDia();
-    await clicar(botao("A_CAMINHO"));
-    await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "avisado");
+    await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "avisado pelo Frivo");
     expect(link()).toBeNull();
+    expect(document.body.innerHTML).not.toMatch(/96666|wa\.me/);
   });
 });
 
