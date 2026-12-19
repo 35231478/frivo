@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 /**
- * Visão geral (o Painel, 18/12, pedido do Edione): a hierarquia da Visão Geral do Conta Azul. O que se prova, num DOM
- * de verdade e com dados fictícios:
- *  - cada número abre a lista no MESMO filtro que ele conta (A receber / A pagar e a faixa Hoje);
+ * Os dois painéis (18/12, pedido e correção do Edione): o financeiro é a Visão Geral do Conta Azul; o operacional, o
+ * Início do Field, sem R$. O que se prova, num DOM de verdade e com dados fictícios:
+ *  - cada número abre a lista no MESMO filtro que ele conta (A receber / A pagar, atrasadas e solicitações);
+ *  - Operação do dia: o dia com as setas, X de Y concluídas, a contagem por situação e a lista por horário;
  *  - a cor fica só no valor (verde no que entra, vermelho no que sai), sem ponto colorido e sem frase de contexto;
  *  - "Ocultar valores" esconde todo R$ e guarda a escolha por usuário (cookie deste navegador);
  *  - Saldo em contas: o que está sem conta é "Sem conta definida" (apagado, abre o extrato desses lançamentos), e a
@@ -17,13 +18,16 @@ import { readFileSync } from "node:fs";
 import { act, createElement, Fragment } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ValoresDoPainel, BotaoOcultarValores } from "@/components/dashboard/valores";
-import { SecaoEquipe, SecaoHoje, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
+import { SecaoAtencao, SecaoEquipe, SecaoReceberPagar, SecaoSaldo, SecaoVencimentos } from "@/components/dashboard/secoes";
+import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
 import { NovoRegistro } from "@/components/dashboard/novo-registro";
 import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao";
 import {
-  alternarOcultos, COOKIE_OCULTAR_VALORES, FILTRO_HOJE, FILTRO_PARTE, HREF_HOJE, hrefPagar, hrefReceber, valoresOcultos, VALOR_OCULTO,
+  alternarOcultos, COOKIE_OCULTAR_VALORES, FILTRO_PARTE, hrefPagar, hrefReceber, NOVO_DO_PAINEL, textoMaiorAtraso, textoOrigens,
+  valoresOcultos, VALOR_OCULTO,
 } from "@/lib/dashboard/visao-geral";
+import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }), usePathname: () => "/dashboard", useSearchParams: () => new URLSearchParams() }));
@@ -76,23 +80,80 @@ describe("A receber / A pagar", () => {
   });
 });
 
-describe("Hoje", () => {
-  it("os quatro números abrem a lista de OS filtrada; Atrasadas em vermelho só quando há alguma", () => {
-    render(createElement(SecaoHoje, { d: { osHoje: 3, emExecucao: 2, atrasadas: 9, solicitacoes: 0 }, novaOs: null }));
-    expect(href('[data-numero-painel="osHoje"]')).toBe("/ordens?periodo=hoje");
-    expect(href('[data-numero-painel="emExecucao"]')).toBe("/ordens?status=EM_ANDAMENTO&periodo=todos");
-    expect(href('[data-numero-painel="atrasadas"]')).toBe("/ordens?prazo=atrasadas&periodo=todos");
-    expect(href('[data-numero-painel="solicitacoes"]')).toBe(HREF_HOJE.solicitacoes);
-    for (const k of ["osHoje", "emExecucao", "atrasadas"] as const) expect(params(HREF_HOJE[k])).toEqual(FILTRO_HOJE[k]);
+describe("Precisa da sua atenção (Painel operacional)", () => {
+  const D = { atrasadas: 7, maiorAtraso: 12, solicitacoes: 3, origem: { portal: 2, whatsapp: 1 } };
+
+  it("as atrasadas com o maior atraso e as solicitações com a origem; cada número abre a lista filtrada", () => {
+    render(createElement(SecaoAtencao, { d: D, verSolicitacoes: true }));
+    expect(href('[data-numero-painel="atrasadas"]')).toBe("/atividades?atrasadas=1&sort=agendamento&dir=asc");
+    expect(href('[data-numero-painel="solicitacoes"]')).toBe(URL_SOLICITACOES);
+    expect(txt($('[data-cartao="atrasadas"]'))).toBe("7 Atividades atrasadas Maior atraso: 12 dias");
+    expect(txt($('[data-cartao="solicitacoes"]'))).toBe("3 Solicitações aguardando triagem 2 do portal ou QR Code · 1 do WhatsApp");
     expect($('[data-cartao="atrasadas"] .text-atrasado')).not.toBeNull();
-    expect($('[data-cartao="osHoje"] .text-atrasado')).toBeNull();
-    expect(txt(caixa)).toBe("Hoje 3 OS de hoje 2 Em execução agora 9 Atrasadas 0 Solicitações novas");
+    expect(txt(caixa)).not.toContain("R$");
   });
 
-  it("sem atrasadas, o número fica neutro", () => {
-    render(createElement(SecaoHoje, { d: { osHoje: 0, emExecucao: 0, atrasadas: 0, solicitacoes: 0 }, novaOs: { rotulo: "Nova OS", href: "/ordens/nova" } }));
+  it("sem nada pendente, os números ficam neutros e dizem que está em dia; sem a triagem, só as atrasadas", () => {
+    render(createElement(SecaoAtencao, { d: { atrasadas: 0, maiorAtraso: 0, solicitacoes: 0, origem: { portal: 0, whatsapp: 0 } }, verSolicitacoes: false }));
     expect($('[data-cartao="atrasadas"] .text-atrasado')).toBeNull();
-    expect(href('[data-acao-secao="hoje"]')).toBe("/ordens/nova");
+    expect(txt($('[data-cartao="atrasadas"]'))).toBe("0 Atividades atrasadas Nenhuma atividade fora do prazo");
+    expect($('[data-cartao="solicitacoes"]')).toBeNull();
+  });
+
+  it("os textos: singular e plural; só os canais com alguma solicitação", () => {
+    expect(textoMaiorAtraso(1)).toBe("Maior atraso: 1 dia");
+    expect(textoOrigens({ portal: 0, whatsapp: 4 })).toBe("4 do WhatsApp");
+    expect(textoOrigens({ portal: 1, whatsapp: 0 })).toBe("1 do portal ou QR Code");
+  });
+});
+
+describe("Operação do dia (Painel operacional)", () => {
+  const at = (id: string, hora: string | null, situacao: string, extra: object = {}) => ({
+    id, osId: `os-${id}`, numero: `OS-${id}`, cliente: `Cliente ${id}`, titulo: "Preventiva", situacao,
+    inicio: hora ? `2026-12-18T${hora}:00-03:00` : null, semHorario: !hora, duracaoMin: 60, tecnicoIds: [`t${id}`], ...extra,
+  });
+  const DIA = {
+    dia: "2026-12-18", hoje: "2026-12-18",
+    atividades: [
+      at("1", "08:00", "CONCLUIDA"), at("2", "08:00", "EM_ANDAMENTO"), at("3", "08:00", "AGENDADA"), at("4", "08:00", "AGENDADA"),
+      at("5", "13:30", "CANCELADA"), at("6", null, "PENDENTE"),
+    ],
+    tecnicos: { t1: { nome: "Lucas Pereira", foto: null }, t2: { nome: "Ana Souza", foto: null } },
+  };
+
+  it("à esquerda: o dia com as setas, X de Y concluídas (sem as canceladas) e a contagem por situação", () => {
+    render(createElement(SecaoOperacao, { d: DIA as any, verCalendario: true }));
+    expect(txt($("[data-dia]"))).toBe("18 Dezembro Hoje, sexta-feira");
+    expect(href("[data-dia-anterior]")).toBe("/dashboard?dia=2026-12-17");
+    expect(href("[data-dia-seguinte]")).toBe("/dashboard?dia=2026-12-19");
+    expect(txt($("[data-concluidas]"))).toBe("1 de 5 atividades concluídas");
+    expect(txt($('[data-situacao-contagem="AGENDADA"]'))).toBe("Agendada 2");
+    expect(txt($('[data-situacao-contagem="IMPEDIDA"]'))).toBe("Impedida 0");
+    expect($("[data-barra-dia]").children).toHaveLength(5);
+    expect(href('[data-link-secao="operacao"]')).toBe("/calendario?view=semanal&ano=2026&mes=12&dia=18");
+  });
+
+  it("à direita: por horário, o mesmo horário junto ('em paralelo', com os rostos), sem horário no fim; cada linha abre a OS", () => {
+    render(createElement(SecaoOperacao, { d: DIA as any, verCalendario: false }));
+    expect([...caixa.querySelectorAll("[data-faixa]")].map((f) => f.getAttribute("data-faixa"))).toEqual(["8 h", "13 h", "Sem horário"]);
+    const grupo = $('[data-grupo-paralelo="4"]');
+    expect(txt(grupo).startsWith("4 atividades em paralelo")).toBe(true);
+    expect(txt(grupo)).toContain("+1");
+    expect(grupo.querySelectorAll("[data-atividade-painel]")).toHaveLength(4);
+    expect(href('[data-atividade-painel="1"]')).toBe("/ordens/os-1");
+    expect(txt($('[data-atividade-painel="1"]'))).toBe("08:00 ~09:00 Cliente 1 OS-1 · Preventiva Concluída");
+    expect($('[data-link-secao="operacao"]')).toBeNull();
+    expect(txt(caixa)).not.toContain("R$");
+  });
+
+  it("outro dia: o título do dia muda e as setas seguem; sem atividade, uma linha só", () => {
+    render(createElement(SecaoOperacao, { d: { ...DIA, dia: "2026-12-21", atividades: [] } as any, verCalendario: false }));
+    expect(txt($("[data-dia]"))).toBe("21 Dezembro Segunda-feira");
+    expect(href("[data-dia-anterior]")).toBe("/dashboard?dia=2026-12-20");
+    expect(txt($("[data-concluidas]"))).toBe("0 de 0 atividades concluídas");
+    expect(txt($("[data-lista-dia]"))).toBe("Nenhuma atividade neste dia.");
+    act(() => raiz.render(createElement(SecaoOperacao, { d: { ...DIA, dia: "2026-12-19" } as any, verCalendario: false })));
+    expect(href("[data-dia-anterior]")).toBe("/dashboard");
   });
 });
 
@@ -286,10 +347,27 @@ describe("Topo", () => {
     expect(caixa.querySelector('[role="progressbar"]')).toBeNull();
   });
 
+  it("o Novo de cada painel: OS e orçamento no operacional; receita e despesa no financeiro", () => {
+    expect(NOVO_DO_PAINEL).toEqual({ operacional: ["os", "orcamento"], financeiro: ["receber", "pagar"] });
+    expect(ler("app/(dashboard)/dashboard/page.tsx")).toContain("NOVO_DO_PAINEL.operacional.filter");
+    expect(ler("app/(dashboard)/financeiro/page.tsx")).toContain("NOVO_DO_PAINEL.financeiro.filter");
+  });
+
+  it("fonte: o Painel operacional não tem R$ (nem as seções de valor, nem o Ocultar valores); o financeiro tem", () => {
+    const op = ler("app/(dashboard)/dashboard/page.tsx");
+    expect(op).not.toMatch(/SecaoReceberPagar|SecaoSaldo|SecaoFluxo|SecaoFaturamento|BotaoOcultarValores|ValoresDoPainel|formatarMoeda|R\$/);
+    for (const f of ["components/dashboard/operacao-dia.tsx", "lib/dashboard/operacao-dia.ts"]) expect(ler(f), f).not.toMatch(/<Rs\b|formatarMoeda|R\$/);
+    const fin = ler("app/(dashboard)/financeiro/page.tsx");
+    expect(fin).toContain("<BotaoOcultarValores />");
+    // os cards antigos (ícone colorido, título em maiúsculas) e o "Entradas × Saídas" saíram
+    expect(fin).not.toMatch(/uppercase|lucide-react|GraficoEntradasSaidas|resumoFinanceiro/);
+  });
+
   it("fonte: sem Frivo IA, sem saudação, sem ponto colorido; gráficos sem animação nem gradiente", () => {
-    const pagina = ler("app/(dashboard)/dashboard/page.tsx");
-    expect(pagina).not.toMatch(/FrivoIA|frivo-ia/);
-    expect(pagina).not.toMatch(/Bom dia|Boa tarde|Boa noite|Olá/);
+    for (const pagina of [ler("app/(dashboard)/dashboard/page.tsx"), ler("app/(dashboard)/financeiro/page.tsx")]) {
+      expect(pagina).not.toMatch(/FrivoIA|frivo-ia/);
+      expect(pagina).not.toMatch(/Bom dia|Boa tarde|Boa noite|Olá/);
+    }
     for (const f of ["components/dashboard/secoes.tsx", "components/dashboard/ui.tsx"]) expect(ler(f), f).not.toMatch(/data-ponto|rounded-full bg-(ok|atrasado|alerta)/);
     const graficos = ler("components/dashboard/graficos.tsx");
     expect(graficos).not.toMatch(/animate-|transition|linearGradient|gradient-to/);

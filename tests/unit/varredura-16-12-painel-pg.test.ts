@@ -12,7 +12,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -186,16 +185,18 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
     expect(r.aPagarMes).toEqual({ valor: 1100 + 400 + 300 + 90, qtd: pagar.length });
   });
 
-  it("o Painel leva cada número ao filtro dele", async () => {
-    const { default: Painel } = await import("@/app/(dashboard)/financeiro/page");
-    const h = renderToStaticMarkup(await Painel()).replace(/&amp;/g, "&");
-    const hrefDoCard = (titulo: string) => h.match(new RegExp(`data-card-financeiro="${titulo}"[^>]*><a [^>]*?href="([^"]+)"`))?.[1];
-    expect(hrefDoCard("A receber este mês")).toBe("/financeiro/contas-receber?card=EM_ABERTO");
-    expect(hrefDoCard("Recebido este mês")).toBe("/financeiro/contas-receber?periodo=todos&recDe=2026-12-01&recAte=2026-12-31");
-    expect(hrefDoCard("A pagar este mês")).toBe("/financeiro/contas-pagar?card=EM_ABERTO");
-    expect(h).toMatch(/<a [^>]*data-alerta-link="receber" href="\/financeiro\/contas-receber\?card=VENCE_HOJE">2 a receber<\/a>/);
-    // as barras do gráfico abrem o fluxo de caixa do mês
-    expect(h).toContain('href="/financeiro/fluxo-caixa?mes=2026-12"');
-    expect(h).not.toMatch(/<button[^>]*data-mes-alvo/);
+  // 18/12: o Painel financeiro virou a Visão geral do Conta Azul. Vencidos, Vencem hoje e Restante do mês contam as
+  // mesmas contas que a lista do link mostra, dos dois lados
+  it("o Painel financeiro: cada número de A receber e A pagar conta o que a lista do link mostra", async () => {
+    const { dadosReceberPagar } = await import("@/lib/dashboard/visao-geral-server");
+    const { hrefPagar, hrefReceber } = await import("@/lib/dashboard/visao-geral");
+    const d = await dadosReceberPagar("e1", { receber: true }, AGORA);
+    for (const p of ["vencidos", "hoje", "restante"] as const) {
+      expect([p, d.receber![p].quantidade]).toEqual([p, (await listaReceber(daUrl(hrefReceber(p)))).length]);
+      expect([p, d.pagar[p].quantidade]).toEqual([p, (await listaPagar(daUrl(hrefPagar(p)))).length]);
+    }
+    // a previsão que vence hoje está em Vencem hoje, como na faixa da lista
+    expect(await listaReceber(daUrl(hrefReceber("hoje")))).toEqual(["ar-hoje", "prev-hoje"]);
+    expect(d.receber!.hoje.valor).toBe(430);
   });
 });

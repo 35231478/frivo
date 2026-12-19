@@ -3,7 +3,10 @@ import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { CartaoNumero, Painel, TituloSecao, Vazio } from "@/components/dashboard/ui";
 import { Rs } from "@/components/dashboard/valores";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
-import { dataVencimento, HREF_HOJE, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
+import {
+  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
+  type ParteFinanceira,
+} from "@/lib/dashboard/visao-geral";
 import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
 
 /**
@@ -38,21 +41,23 @@ export function SecaoReceberPagar({ d, novaReceita, novaDespesa }: { d: DadosBlo
   );
 }
 
-export function SecaoHoje({ d, novaOs }: { d: DadosBloco["hoje"]; novaOs: Acao }) {
-  const numeros = [
-    { id: "osHoje", rotulo: "OS de hoje", valor: d.osHoje },
-    { id: "emExecucao", rotulo: "Em execução agora", valor: d.emExecucao },
-    { id: "atrasadas", rotulo: "Atrasadas", valor: d.atrasadas },
-    { id: "solicitacoes", rotulo: "Solicitações novas", valor: d.solicitacoes },
-  ] as const;
+/**
+ * "Precisa da sua atenção" (o topo do Painel operacional, como o Início do Field): as atividades atrasadas, com o
+ * maior atraso, e as solicitações aguardando triagem, com a origem. Cada número abre a lista filtrada.
+ */
+export function SecaoAtencao({ d, verSolicitacoes }: { d: DadosBloco["atencao"]; verSolicitacoes: boolean }) {
   return (
-    <section aria-labelledby="secao-hoje" data-bloco="hoje">
-      <TituloSecao id="hoje" titulo="Hoje" acao={novaOs} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {numeros.map((n) => (
-          <CartaoNumero key={n.id} id={n.id} valor={n.valor.toLocaleString("pt-BR")} rotulo={n.rotulo} href={HREF_HOJE[n.id]}
-            tom={n.id === "atrasadas" && n.valor > 0 ? "saida" : "neutro"} />
-        ))}
+    <section aria-labelledby="secao-atencao" data-bloco="atencao">
+      <TituloSecao id="atencao" titulo="Precisa da sua atenção" />
+      <div className={verSolicitacoes ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
+        <CartaoNumero id="atrasadas" valor={d.atrasadas.toLocaleString("pt-BR")} href={HREF_ATIVIDADES_ATRASADAS}
+          rotulo={d.atrasadas === 1 ? "Atividade atrasada" : "Atividades atrasadas"} tom={d.atrasadas > 0 ? "saida" : "neutro"}
+          extra={d.atrasadas > 0 ? textoMaiorAtraso(d.maiorAtraso) : "Nenhuma atividade fora do prazo"} />
+        {verSolicitacoes && (
+          <CartaoNumero id="solicitacoes" valor={d.solicitacoes.toLocaleString("pt-BR")} href={HREF_SOLICITACOES}
+            rotulo={d.solicitacoes === 1 ? "Solicitação aguardando triagem" : "Solicitações aguardando triagem"}
+            extra={d.solicitacoes > 0 ? textoOrigens(d.origem) : "Nenhuma solicitação nova"} />
+        )}
       </div>
     </section>
   );
