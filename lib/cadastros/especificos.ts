@@ -767,22 +767,43 @@ const centrosCusto: RegrasCadastro = {
     const item = await prisma.centroCusto.update({ where: { id: existente.id }, data: dados as { nome?: string } });
     return { ok: true, item };
   },
+  // VF-10: o aviso contava só as contas a pagar; um centro usado no receber, num rateio ou num contrato dizia "Não está em uso"
   async impacto(c, empresaId) {
-    const [contas, abertas, fornecedores, notas] = await Promise.all([
-      prisma.contaPagar.count({ where: { empresaId, centroCustoId: c.id } }),
-      prisma.contaPagar.count({ where: { empresaId, centroCustoId: c.id, status: { notIn: ["PAGO_TOTAL", "CANCELADO"] } } }),
+    const noPagar = { empresaId, OR: [{ centroCustoId: c.id }, { rateios: { some: { centros: { some: { centroCustoId: c.id } } } } }] };
+    const noReceber = { empresaId, OR: [{ centroCustoId: c.id }, { rateios: { some: { centros: { some: { centroCustoId: c.id } } } } }] };
+    const [contas, abertas, receber, receberAbertas, contratos, recorrencias, automacoes, fornecedores, notas] = await Promise.all([
+      prisma.contaPagar.count({ where: noPagar }),
+      prisma.contaPagar.count({ where: { ...noPagar, status: { notIn: ["PAGO_TOTAL", "CANCELADO"] } } }),
+      prisma.contaReceber.count({ where: noReceber }),
+      prisma.contaReceber.count({ where: { ...noReceber, status: { notIn: ["RECEBIDO", "CANCELADO"] } } }),
+      prisma.contrato.count({ where: { empresaId, centroCustoId: c.id, status: { notIn: ["ENCERRADO", "CANCELADO"] } } }),
+      Promise.all([
+        prisma.contaPagarRecorrencia.count({ where: { empresaId, centroCustoId: c.id, encerradaEm: null } }),
+        prisma.contaReceberRecorrencia.count({ where: { empresaId, centroCustoId: c.id } }),
+      ]).then(([p, r]) => p + r),
+      prisma.conciliacaoAutomacao.count({ where: { empresaId, centroCustoId: c.id, ativo: true } }),
       prisma.fornecedor.count({ where: { empresaId, centroCustoPadraoId: c.id } }),
       prisma.notaCompra.count({ where: { empresaId, centroCustoId: c.id, status: { not: "LANCADA" } } }),
     ]);
     const avisos: string[] = [];
-    const ct = `${pl(contas, "conta a pagar", "contas a pagar")}${abertas ? ` (${pl(abertas, "em aberto", "em aberto")})` : ""}`;
+    const emAberto = (n: number) => (n ? ` (${n} em aberto)` : "");
+    const ct = `${pl(contas, "conta a pagar", "contas a pagar")}${emAberto(abertas)}`;
     if (contas) avisos.push(`Usado em ${ct}: seguem com este centro (como “inativo”); só sai das contas novas.`);
+    const cr = `${pl(receber, "conta a receber", "contas a receber")}${emAberto(receberAbertas)}`;
+    if (receber) avisos.push(`Usado em ${cr}: seguem com este centro (como “inativo”); só sai das contas novas.`);
+    if (contratos) avisos.push(`É o centro de ${pl(contratos, "contrato ativo", "contratos ativos")}: as próximas faturas seguem com ele.`);
+    if (recorrencias) avisos.push(`Está em ${pl(recorrencias, "lançamento que se repete", "lançamentos que se repetem")}: as próximas contas seguem com ele.`);
+    if (automacoes) avisos.push(`Está em ${pl(automacoes, "regra da conciliação", "regras da conciliação")}.`);
     if (fornecedores) avisos.push(`É o padrão de ${pl(fornecedores, "fornecedor", "fornecedores")}: as próximas notas deles vêm sem centro.`);
     const nt = pl(notas, "nota de compra ainda não lançada", "notas de compra ainda não lançadas");
     if (notas) avisos.push(`Está em ${nt}: dá para lançar assim mesmo ou trocar antes.`);
     return {
       usos: [
         { rotulo: pl(contas, "conta a pagar", "contas a pagar"), total: contas },
+        { rotulo: pl(receber, "conta a receber", "contas a receber"), total: receber },
+        { rotulo: pl(contratos, "contrato ativo", "contratos ativos"), total: contratos },
+        { rotulo: pl(recorrencias, "repetição", "repetições"), total: recorrencias },
+        { rotulo: pl(automacoes, "regra da conciliação", "regras da conciliação"), total: automacoes },
         { rotulo: pl(fornecedores, "fornecedor (padrão)", "fornecedores (padrão)"), total: fornecedores },
         { rotulo: pl(notas, "nota não lançada", "notas não lançadas"), total: notas },
       ],

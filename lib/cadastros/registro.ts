@@ -25,6 +25,7 @@ import { iconeValido } from "@/lib/equipamento/icones";
 import { BANCOS, bancoDoCodigo, rotuloBanco } from "@/lib/financeiro/bancos";
 import { BANDEIRAS, MODALIDADES, TIPOS_CONTA } from "@/lib/financeiro/contas-financeiras";
 import { TITULO_APP } from "@/lib/colaborador/app";
+import { formatarDocumento } from "@/lib/documento";
 
 const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
 const ROTULO_URGENCIA: Record<string, string> = Object.fromEntries(URGENCIAS.map((u) => [u, URGENCIA_INFO[u].rotulo]));
@@ -76,6 +77,13 @@ export type AcaoCadastro = "listar" | "criar" | "editar" | "inativar" | "reativa
 
 /** Basta UMA das permissões. `null` = qualquer usuário logado (catálogo lido nos seletores de outras telas). */
 export type Requisito = [modulo: string, acao: Acao][] | null;
+
+/** Telefone com DDD (10 ou 11 dígitos) com a máscara; 0800, +55 e o que tiver outro texto ficam como foram digitados */
+export function telefoneParaMostrar(v: string): string {
+  const d = v.replace(/\D/g, "");
+  if (/[^\d\s()-]/.test(v) || d.startsWith("0") || (d.length !== 10 && d.length !== 11)) return v;
+  return d.length === 11 ? d.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3") : d.replace(/(\d{2})(\d{4})(\d{4})/, "($1) $2-$3");
+}
 
 export interface CampoCadastro {
   key: string;
@@ -784,8 +792,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     incluir: { _count: { select: { contasPagar: true } } },
     campos: [
       { key: "nome", label: "Nome / razão social", obrigatorio: true, placeholder: "Ex: Frigelar Distribuidora", caixa: "nome" },
-      { key: "documento", label: "CNPJ / CPF", placeholder: "00.000.000/0000-00" },
-      { key: "telefone", label: "Telefone", placeholder: "(00) 00000-0000" },
+      // VF-14: o valor gravado aparece com a máscara no formulário, como na lista
+      { key: "documento", label: "CNPJ / CPF", placeholder: "00.000.000/0000-00", formatar: formatarDocumento },
+      { key: "telefone", label: "Telefone", placeholder: "(00) 00000-0000", formatar: telefoneParaMostrar },
       { key: "email", label: "E-mail", tipo: "email", placeholder: "contato@fornecedor.com.br" },
       { key: "observacoes", label: "Observações", tipo: "textarea" },
     ],
