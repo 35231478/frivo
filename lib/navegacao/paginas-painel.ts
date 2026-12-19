@@ -16,7 +16,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/configuracoes/checklists-veiculo", "/configuracoes/conta", "/configuracoes/dados-fiscais", "/configuracoes/email",
   "/configuracoes/email/templates", "/configuracoes/financeiras", "/configuracoes/financeiro/categorias",
   "/configuracoes/financeiro/centros-custo", "/configuracoes/formularios", "/configuracoes/formularios-por-tipo",
-  "/configuracoes/horario-comercial", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",
+  "/configuracoes/frivo-ia", "/configuracoes/horario-comercial", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",
   "/configuracoes/kits-material", "/configuracoes/marcadores", "/configuracoes/classificacoes", "/configuracoes/modelos-documento", "/configuracoes/motivos-pausa",
   "/configuracoes/numeracao", "/configuracoes/operacionais", "/configuracoes/orcamento", "/configuracoes/perfis",
   "/configuracoes/portal", "/configuracoes/prazos", "/configuracoes/produtos", "/configuracoes/qr-code",

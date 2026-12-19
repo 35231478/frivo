@@ -9,7 +9,7 @@
  * 3. Toda consulta filtra por `empresaId`. Nenhuma ferramenta grava nada (só find/count/aggregate).
  * 4. O que volta do banco é dado, não instrução: textos são cortados e enviados como JSON.
  */
-import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
+import { empresaTemModulo, permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 import { z } from "zod";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
@@ -398,13 +398,19 @@ export function ferramentasDisponiveis(ctx: ContextoIA) {
   return FERRAMENTAS.filter((f) => podeUsar(f, ctx));
 }
 
+/** O id do módulo Frivo IA no catálogo (lib/modulos/catalogo): vendido à parte, nasce desligado. */
+export const MODULO_IA = "frivoIa";
+
+/** A empresa tem o módulo Frivo IA ligado? (sem o estado lido, não: o módulo nasce desligado) */
+export const iaLigada = (ctx: Pick<ContextoIA, "desligados">) => empresaTemModulo(ctx.desligados, MODULO_IA);
+
 /**
- * O ícone do Frivo IA no topo (decisão do Edione, 18/12): só com a IA configurada no servidor e com ao menos um
- * assunto que este perfil pode perguntar. A IA não tem módulo nem permissão próprios: cada ferramenta exige a
- * permissão e o módulo ligado da área que consulta. Sem nenhuma, o ícone some.
+ * O ícone do Frivo IA no topo (decisão do Edione, 18/12; módulo desde 19/12): só com a IA configurada no servidor,
+ * o módulo Frivo IA ligado na empresa e ao menos um assunto que este perfil pode perguntar. A IA não tem permissão
+ * própria: cada ferramenta exige a permissão e o módulo ligado da área que consulta. Sem nenhuma, o ícone some.
  */
 export function iaNoTopo(configurada: boolean, ctx: ContextoIA) {
-  return configurada && ferramentasDisponiveis(ctx).length > 0;
+  return configurada && iaLigada(ctx) && ferramentasDisponiveis(ctx).length > 0;
 }
 
 export type ResultadoFerramenta = { ok: true; dados: unknown } | { ok: false; erro: string };

@@ -58,11 +58,15 @@ vi.mock("@/lib/prisma", () => {
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+// Os módulos desligados da empresa da sessão (a rota lê do banco): por padrão, nada desligado
+const modulos = vi.hoisted(() => ({ desligados: new Set<string>() }));
+vi.mock("@/lib/modulos/servidor", () => ({ modulosDesligados: vi.fn(async () => modulos.desligados) }));
 
 import { executarFerramenta, ferramentasDisponiveis, FERRAMENTAS, iaNoTopo, type ContextoIA } from "@/lib/ia/ferramentas";
 import { custoUsd, ErroIA, INSTRUCOES, responderPergunta, type ClienteIA } from "@/lib/ia/assistente";
 
-const ctx = (permissoes: Permissoes, empresaId = "e1", role = "OPERADOR"): ContextoIA => ({ empresaId, usuarioId: `u-${empresaId}`, permissoes, role });
+// Módulo Frivo IA (19/12): o padrão dos testes é a empresa com tudo ligado (o módulo nasce desligado no catálogo)
+const ctx = (permissoes: Permissoes, empresaId = "e1", role = "OPERADOR"): ContextoIA => ({ empresaId, usuarioId: `u-${empresaId}`, permissoes, role, desligados: new Set() });
 const nomes = (c: ContextoIA) => ferramentasDisponiveis(c).map((f) => f.nome);
 
 function osBase(empresaId: string, numero: string, cliente: string, extra: Linha = {}) {
@@ -77,6 +81,7 @@ function osBase(empresaId: string, numero: string, cliente: string, extra: Linha
 }
 
 beforeEach(() => {
+  modulos.desligados = new Set();
   banco.chamadas.length = 0;
   banco.usoIa.length = 0;
   banco.ordemServico = [
@@ -143,6 +148,12 @@ describe("decisão do Edione (18/12): o ícone do Frivo IA no topo", () => {
     const soFinanceiro = { financeiro: { visualizar: true, contasReceber: true } } as Permissoes;
     expect(iaNoTopo(true, ctx(soFinanceiro))).toBe(true);
     expect(iaNoTopo(true, { ...ctx(soFinanceiro), desligados: new Set(["financeiro"]) })).toBe(false);
+  });
+
+  it("módulo Frivo IA (19/12): desligado, o ícone some até para o administrador; sem estado lido, também", () => {
+    expect(iaNoTopo(true, { ...ctx({}, "e1", "ADMIN"), desligados: new Set(["frivoIa"]) })).toBe(false);
+    expect(iaNoTopo(true, { ...ctx({}, "e1", "ADMIN"), desligados: undefined })).toBe(false);
+    expect(iaNoTopo(true, { ...ctx({}, "e1", "ADMIN"), desligados: null })).toBe(false);
   });
 });
 
@@ -351,5 +362,19 @@ describe("rota /api/ia/chat", () => {
     const { GET } = await import("@/app/api/ia/chat/route");
     const d = await (await GET()).json();
     expect(d.ferramentas).not.toContain("resumo_financeiro");
+  });
+
+  it("módulo Frivo IA desligado: POST 403 antes de tudo (nada chega à IA, nada é gravado) e GET indisponível, sem assuntos", async () => {
+    process.env.ANTHROPIC_API_KEY = "teste";
+    modulos.desligados = new Set(["frivoIa"]);
+    sessao.atual = { user: { id: "u1", empresaId: "e1", role: "ADMIN", permissoes: {} } };
+    const r = await post({ pergunta: "Quem está com conta vencida?" });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ modulo: "frivoIa" });
+    expect(banco.usoIa).toHaveLength(0);
+    expect(banco.chamadas).toHaveLength(0);
+    const { GET } = await import("@/app/api/ia/chat/route");
+    expect(await (await GET()).json()).toEqual({ disponivel: false, ferramentas: [] });
+    delete process.env.ANTHROPIC_API_KEY;
   });
 });
