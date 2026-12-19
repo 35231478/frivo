@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * REABRIR OS, item 4 (pedido do Edione, 19/12; caso da OS-4479: concluída no app com 1 de vários aparelhos feito).
+ * App de campo, item 1 (versão final, 19/12): o resumo (feitos, com pendência, não atendidos) e a segunda
+ * confirmação também com equipamento do local sem registro nesta visita.
  * Com o banco do aparelho e o motor reais, SEM SINAL:
  *  - o Concluir mostra quantos equipamentos foram registrados nesta visita (e de quantos previstos, se a OS tem);
  *  - com "Equipamentos previstos" maior que os registrados, o primeiro toque só pergunta ("Concluir com menos
@@ -105,7 +107,9 @@ async function abrir(eqs: Eq[] = OS, cartaoExtra: object = {}, naUnidade: Eq[] =
   await esperarAte(() => !!area(), "Concluir aberto");
 }
 
-import { motivoSegundaConfirmacao, pedeTodosOsAparelhos, registradosNaVisita, textoRegistrados } from "@/lib/tecnico/conferir-conclusao";
+import {
+  motivoSegundaConfirmacao, pedeTodosOsAparelhos, registradosNaVisita, resumoDaVisita, semRegistroNoLocal, textoRegistrados, textoResumoDaVisita,
+} from "@/lib/tecnico/conferir-conclusao";
 
 describe("item 4: regras puras da segunda confirmação", () => {
   it("'todos os aparelhos' e variações; textos comuns não", () => {
@@ -177,6 +181,40 @@ describe("item 4: o Concluir do app confere a quantidade (sem sinal)", () => {
     await abrir(OS, { orientacao: "Limpar todos os splits" }, OS);
     await clicar(botao());
     expect($("[data-segunda-confirmacao]")).toBeNull();
+    expect(await concluidas()).toHaveLength(1);
+  });
+});
+
+describe("app de campo, item 1: o resumo e o local sem registro", () => {
+  const v = (id: string, feito: boolean, completo: boolean) => ({ feito, completo, equipamento: { id } });
+  it("resumo: feitos, com pendência e não atendidos (marcados ou nunca tocados)", () => {
+    const r = resumoDaVisita([v("a", true, true), v("b", true, true), v("c", true, false), v("d", false, false), v("e", false, true)]);
+    expect(r).toEqual({ feitos: 2, comPendencia: 1, naoAtendidos: 2 });
+    expect(textoResumoDaVisita(r)).toBe("2 feitos · 1 com pendência · 2 não atendidos");
+    expect(textoResumoDaVisita({ feitos: 1, comPendencia: 0, naoAtendidos: 1 })).toBe("1 feito · 1 não atendido");
+    expect(textoResumoDaVisita(resumoDaVisita([]))).toBe("");
+  });
+  it("sem registro: os do local que nem entraram na visita; sem o local, zero", () => {
+    expect(semRegistroNoLocal(["a", "b", "x", "y"], [v("a", true, true), v("b", false, false)])).toBe(2);
+    expect(semRegistroNoLocal(["a"], [v("a", true, true), v("novo", true, true)])).toBe(0);
+    expect(semRegistroNoLocal(null, [v("a", true, true)])).toBe(0);
+    expect(semRegistroNoLocal([], [])).toBe(0);
+  });
+  it("a segunda confirmação: o previsto e o 'todos' primeiro; depois o local sem registro", () => {
+    expect(motivoSegundaConfirmacao({ registrados: 1, semRegistro: 1 })).toBe("1 equipamento deste local está sem registro nesta visita.");
+    expect(motivoSegundaConfirmacao({ registrados: 2, semRegistro: 5 })).toBe("5 equipamentos deste local estão sem registro nesta visita.");
+    expect(motivoSegundaConfirmacao({ registrados: 2, semRegistro: 0 })).toBeNull();
+    expect(motivoSegundaConfirmacao({ registrados: 1, previsto: 3, semRegistro: 5 })).toBe("A OS prevê 3 equipamentos e só 1 foi registrado nesta visita.");
+  });
+
+  it("o local tem 6 e a visita registrou 2 (o caso da OS-4479): o resumo no topo, pergunta e o segundo toque conclui", async () => {
+    await abrir(OS, {}, [...OS, ...SEIS]);
+    expect(texto($("[data-resumo-visita]"))).toBe("2 feitos");
+    expect($("[data-sem-registro-local]")!.getAttribute("data-sem-registro-local")).toBe("6");
+    await clicar(botao());
+    expect(await concluidas()).toEqual([]);
+    expect(texto($("[data-motivo-segunda-confirmacao]"))).toBe("6 equipamentos deste local estão sem registro nesta visita.");
+    await clicar(botao());
     expect(await concluidas()).toHaveLength(1);
   });
 });

@@ -6,7 +6,15 @@
  *  - o texto da OS ou da visita diz "todos os aparelhos" (ou equipamentos, splits, máquinas...) e os registrados são
  *    menos que os equipamentos da unidade (sem a lista da unidade no aparelho, pergunta sempre).
  * Regra PURA, no aparelho (sem sinal também). Não trava: o técnico confirma e conclui como antes.
+ *
+ * App de campo, item 1 (teste de campo do Edione, 19/12, OS-4479; versão final): dentro do equipamento o botão é
+ * "Próximo equipamento" e, no último, "Voltar para a atividade". O Concluir atividade só existe na tela da atividade,
+ * com o resumo dos equipamentos (feitos, com pendência, não atendidos) e a segunda confirmação também quando há
+ * equipamentos do local sem registro nesta visita.
  */
+
+export const ROTULO_PROXIMO_EQUIPAMENTO = "Próximo equipamento";
+export const ROTULO_VOLTAR_PARA_ATIVIDADE = "Voltar para a atividade";
 
 /** "todos os aparelhos", "todas as evaporadoras", "todos os splits da sala"... */
 const TODOS = /\btod[oa]s\s+(?:os|as)\s+(?:\d+\s+)?(?:aparelhos?|equipamentos?|m[aá]quinas?|splits?|evaporadoras?|condensadoras?|ares?(?:[-\s]condicionados?)?|unidades?|cassetes?|fan[-\s]?coils?)\b/i;
@@ -23,11 +31,52 @@ export function registradosNaVisita(equipamentos: readonly { feito: boolean }[] 
 
 const equip = (n: number) => (n === 1 ? "1 equipamento" : `${n} equipamentos`);
 
+/** "3 feitos · 1 com pendência · 2 não atendidos" (só o que tem; nenhum equipamento = vazio) */
+export function textoResumoDaVisita(r: ResumoDaVisita): string {
+  const partes: string[] = [];
+  if (r.feitos) partes.push(r.feitos === 1 ? "1 feito" : `${r.feitos} feitos`);
+  if (r.comPendencia) partes.push(`${r.comPendencia} com pendência`);
+  if (r.naoAtendidos) partes.push(r.naoAtendidos === 1 ? "1 não atendido" : `${r.naoAtendidos} não atendidos`);
+  return partes.join(" · ");
+}
+
 /** "Equipamentos registrados nesta visita: 1 de 6 previstos" (o previsto só quando a OS tem) */
 export function textoRegistrados(registrados: number, previsto?: number | null): string {
   return previsto != null && previsto > 0
     ? `Equipamentos registrados nesta visita: ${registrados} de ${previsto} ${previsto === 1 ? "previsto" : "previstos"}`
     : `Equipamentos registrados nesta visita: ${registrados}`;
+}
+
+export interface ResumoDaVisita {
+  /** Atendidos e completos */
+  feitos: number;
+  /** Atendidos com item do checklist, foto ou observação ainda faltando */
+  comPendencia: number;
+  /** Não atendidos: marcados pelo técnico ou nunca tocados (entram no relatório como não atendidos) */
+  naoAtendidos: number;
+}
+
+/** O resumo do Concluir: feitos, com pendência e não atendidos (os equipamentos da OS nesta visita) */
+export function resumoDaVisita(equipamentos: readonly { feito: boolean; completo: boolean }[] | undefined): ResumoDaVisita {
+  const r = { feitos: 0, comPendencia: 0, naoAtendidos: 0 };
+  for (const e of equipamentos ?? []) {
+    if (!e.feito) r.naoAtendidos++;
+    else if (e.completo) r.feitos++;
+    else r.comPendencia++;
+  }
+  return r;
+}
+
+/**
+ * Equipamentos do local (a unidade da OS) SEM REGISTRO nesta visita: os da unidade que nem entraram na OS (nem
+ * atendidos, nem marcados como não atendidos). Os da OS ainda a fazer já são confirmados na folha "Antes de concluir"
+ * ("Ficam como não atendidos" › Continuar) e aparecem no resumo como não atendidos. Sem a lista do local (a OS não tem
+ * unidade), zero.
+ */
+export function semRegistroNoLocal(idsDoLocal: readonly string[] | null | undefined, equipamentos: readonly { equipamento: { id: string } }[] | undefined): number {
+  if (!idsDoLocal?.length) return 0;
+  const naVisita = new Set((equipamentos ?? []).map((e) => e.equipamento.id));
+  return new Set(idsDoLocal.filter((id) => !naVisita.has(id))).size;
 }
 
 export interface EntradaConferencia {
@@ -38,6 +87,8 @@ export interface EntradaConferencia {
   textos?: (string | null | undefined)[];
   /** Equipamentos da unidade que o aparelho conhece (null/ausente = não sabe) */
   naUnidade?: number | null;
+  /** App de campo, item 1: equipamentos do local sem registro nesta visita (semRegistroNoLocal) */
+  semRegistro?: number | null;
 }
 
 /** Por que pedir a segunda confirmação (null = conclui direto, como antes) */
@@ -48,9 +99,15 @@ export function motivoSegundaConfirmacao(e: EntradaConferencia): string | null {
   }
   if (pedeTodosOsAparelhos(...(e.textos ?? []))) {
     const naUnidade = e.naUnidade != null && e.naUnidade > 0 ? e.naUnidade : null;
-    if (naUnidade !== null && registrados >= naUnidade) return null;
-    const unidade = naUnidade !== null ? ` (a unidade tem ${equip(naUnidade)})` : "";
-    return `A OS pede todos os aparelhos${unidade} e ${registrados === 1 ? "1 foi registrado" : registrados === 0 ? "nenhum foi registrado" : `${registrados} foram registrados`} nesta visita.`;
+    if (naUnidade === null || registrados < naUnidade) {
+      const unidade = naUnidade !== null ? ` (a unidade tem ${equip(naUnidade)})` : "";
+      return `A OS pede todos os aparelhos${unidade} e ${registrados === 1 ? "1 foi registrado" : registrados === 0 ? "nenhum foi registrado" : `${registrados} foram registrados`} nesta visita.`;
+    }
+  }
+  if (e.semRegistro != null && e.semRegistro > 0) {
+    return e.semRegistro === 1
+      ? "1 equipamento deste local está sem registro nesta visita."
+      : `${e.semRegistro} equipamentos deste local estão sem registro nesta visita.`;
   }
   return null;
 }

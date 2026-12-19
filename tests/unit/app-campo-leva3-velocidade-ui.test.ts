@@ -389,7 +389,8 @@ describe("medições e concluir com uma mão", () => {
     expect(eqA).toEqual(["tudoOk", "resposta", "resposta", "resposta"]); // completo = atendido (o aparelho marca sozinho)
   });
 
-  it("concluir o último equipamento abre a confirmação da conclusão da atividade (sem o toque em 'Concluir atividade')", async () => {
+  // App de campo, item 1 (OS-4479, 19/12): o último equipamento volta à atividade e NÃO abre a conclusão sozinho
+  it("o último equipamento diz 'Voltar para a atividade' e volta sem abrir a conclusão; o Concluir é o botão da atividade", async () => {
     itens = ITENS.map((i) => ({ ...i, pedirFoto: false }));
     await banco.guardarRetrato(retrato(), Date.now());
     await abrirEquipamento("eqA");
@@ -399,11 +400,29 @@ describe("medições e concluir com uma mão", () => {
       await focar(campo("iSuc")); await valor(campo("iSuc"), "128"); await enter(campo("iSuc"));
       await valor(campo("iDes"), "355"); await enter(campo("iDes"));
       await valor(campo("iCor"), "6,8"); await enter(campo("iCor"));
+      if (eq === "eqB") {
+        await esperarAte(() => !!$("[data-destino-concluir]"), "completo");
+        expect(texto($("[data-destino-concluir]"))).toBe("Voltar para a atividade");
+      }
       await clicar($("[data-concluir-equipamento]"));
     }
+    await esperarAte(() => window.location.search === "?ver=os&a=aA", "voltou à atividade");
+    await esperarAte(() => !!$("[data-acao-principal]"), "OS");
+    await esperar();
+    expect($("[data-confirmar-conclusao]")).toBeNull();
+    // o Concluir é o botão da atividade, com o resumo dos equipamentos
+    expect($("[data-acao-principal]")!.getAttribute("data-acao-principal")).toBe("concluir");
+    await clicar($("[data-concluir-atividade]"));
     await esperarAte(() => !!$("[data-confirmar-conclusao]"), "confirmação aberta");
-    expect(window.location.search).toBe("?ver=os&a=aA"); // o atalho sai do endereço (voltar não reabre)
+    expect(texto($("[data-resumo-visita]"))).toBe("2 feitos");
     expect(texto(document.body)).toContain("2 equipamentos atendidos");
+    // o endereço antigo (…&fim=1) não abre mais a conclusão
+    await act(async () => { root!.unmount(); }); caixa!.remove();
+    await abrir("/tecnico?ver=os&a=aA&fim=1");
+    await esperarAte(() => window.location.search === "?ver=os&a=aA", "o atalho sai do endereço");
+    await esperarAte(() => !!$("[data-acao-principal]"), "OS");
+    await esperar();
+    expect($("[data-confirmar-conclusao]")).toBeNull();
   });
 
   it("o último da lista com OUTRO equipamento por fazer: volta à OS sem abrir a confirmação (concluir com equipamento não atendido é decisão do técnico)", async () => {
@@ -414,10 +433,10 @@ describe("medições e concluir com uma mão", () => {
     await focar(campo("iSuc")); await valor(campo("iSuc"), "128"); await enter(campo("iSuc"));
     await valor(campo("iDes"), "355"); await enter(campo("iDes"));
     await valor(campo("iCor"), "6,8"); await enter(campo("iCor"));
-    // A18: com outro por fazer, o último não promete "Concluir atividade"
+    // App de campo, item 1: o último da lista diz "Voltar para a atividade" (sobrando outro a fazer também)
     await esperarAte(() => !!$("[data-destino-concluir]"), "completo");
-    expect(texto($("[data-destino-concluir]"))).toBe("Concluir equipamento");
-    expect($("[data-ultimo-equipamento]")).toBeNull();
+    expect(texto($("[data-destino-concluir]"))).toBe("Voltar para a atividade");
+    expect($("[data-ultimo-equipamento]")).not.toBeNull();
     await clicar($("[data-concluir-equipamento]"));
     await esperarAte(() => window.location.search === "?ver=os&a=aA", "voltou à OS");
     await esperarAte(() => !!$("[data-acao-principal]"), "OS");

@@ -874,7 +874,7 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect(rodape().textContent).not.toMatch(/[—·]/);
     await completar();
     // A18: "Próximo" e "2 de 2" numa linha; a sala em letra grande; embaixo o tipo (e a marca), sem travessão nem seta
-    expect($("[data-destino-concluir] [data-conteudo-proximo] > span")!.textContent).toBe("Próximo2 de 2");
+    expect($("[data-destino-concluir] [data-conteudo-proximo] > span")!.textContent).toBe("Próximo equipamento2 de 2");
     expect($("[data-contador-proximo]")!.textContent).toBe("2 de 2");
     expect($("[data-sala-proximo]")!.textContent).toBe("Sala 1");
     expect($("[data-linha-proximo]")!.textContent).toBe("Split Sala 2");
@@ -888,9 +888,9 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqB", "foi para o próximo");
     expect($("[data-posicao-equipamento]")!.textContent).toBe("Equipamento 2 de 2");
     expect($<HTMLButtonElement>("[data-nav-equipamento=proximo]")!.disabled).toBe(true);
-    // último (nada mais a fazer): "Concluir atividade" — volta para a OS, na confirmação da conclusão
+    // último (nada mais a fazer): "Voltar para a atividade" (app de campo, item 1: o Concluir só na tela da atividade)
     await completar();
-    expect($("[data-destino-concluir]")!.textContent).toBe("Concluir atividade");
+    expect($("[data-destino-concluir]")!.textContent).toBe("Voltar para a atividade");
     expect($("[data-ultimo-equipamento]")).not.toBeNull();
     // as setas pulam sem concluir nem gravar nada
     const antes = (await fila()).length;
@@ -900,8 +900,8 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     await clicar($("[data-nav-equipamento=proximo]"));
     await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqB", "avançou pela seta");
     await clicar(rodape());
-    // App-campo 3 (PR C): o último volta à OS pedindo a confirmação da conclusão (fim=1; a OS abre o modal e limpa o endereço)
-    await esperarAte(() => window.location.search === "?ver=os&a=aA&fim=1", "voltou para a OS");
+    // App de campo, item 1: o último volta à OS sem pedir a conclusão (antes, …&fim=1 abria o Concluir)
+    await esperarAte(() => window.location.search === "?ver=os&a=aA", "voltou para a OS");
   });
 
   it("5 · Fotos ANTES e DEPOIS por equipamento: cada uma na sua seção, com a contagem, gravadas com o momento (sem mudança de banco)", async () => {
@@ -1014,6 +1014,10 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect($("[data-faltam-ao-concluir]")!.getAttribute("data-faltam-ao-concluir")).toBe("1");
     await clicar($("[data-seguir-para-concluir]"));
     expect($("[data-pendencias]")).toBeNull();
+    await clicar($("[data-confirmar-conclusao]"));
+    // App de campo, item 1: a unidade tem equipamento sem registro nesta visita: a segunda confirmação antes de concluir
+    expect($("[data-segunda-confirmacao]")).not.toBeNull();
+    expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
     await clicar($("[data-confirmar-conclusao]"));
     await esperar();
     expect((await fila()).at(-1)).toMatchObject({ tipo: "concluir", estado: "pendente" });
