@@ -113,9 +113,13 @@ export function NormasCampo({ valor, onChange }: { valor: string[]; onChange: (v
  */
 export function FormaPagamentoCampo({ valor, onChange, id }: { valor: string; onChange: (texto: string) => void; id?: string }) {
   const [escolha, setEscolha] = useState<EscolhaPagamento>(() => lerFormaPagamento(valor));
+  // VO-28: o foco vai ao texto livre só quando a pessoa escolhe "Outro". Ao abrir um orçamento que já tem o
+  // texto, a tela não pula para o fim do formulário.
+  const [escolheuOutro, setEscolheuOutro] = useState(false);
   const opcao = FORMAS_PAGAMENTO.find((o) => o.valor === escolha.opcao);
   const mudar = (parcial: Partial<EscolhaPagamento>) => {
     const nova = { ...escolha, ...parcial };
+    if (parcial.opcao === OPCAO_OUTRO) setEscolheuOutro(true);
     setEscolha(nova);
     onChange(textoFormaPagamento(nova));
   };
@@ -152,7 +156,7 @@ export function FormaPagamentoCampo({ valor, onChange, id }: { valor: string; on
           maxLength={FORMA_PAGAMENTO_MAX}
           placeholder="Ex.: 40% na aprovação e 60% em 30 dias"
           aria-label="Forma de pagamento (texto livre)"
-          autoFocus
+          autoFocus={escolheuOutro}
           data-forma-pagamento-outro
         />
       )}
