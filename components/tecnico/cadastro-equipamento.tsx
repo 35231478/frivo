@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, RefreshCw, ScanLine, WifiOff, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Loader2, RefreshCw, ScanLine, WifiOff, X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
@@ -16,6 +16,10 @@ import {
   type CadastroEquipamento, type SerieNoAparelho, type TipoCadastro,
 } from "@/lib/tecnico/cadastro-equipamento";
 import { grafiaExistente } from "@/lib/texto/comparar";
+import {
+  DESC_OUTRO_IGUAL, ROTULO_ABRIR_CADASTRADO, ROTULO_OUTRO_IGUAL, ROTULO_VOLTAR_ATIVIDADE_CADASTRO, TITULO_CADASTRADO, contarNomeRepetido, msgNomeRepetido,
+  rotuloUsarSugestao, sugerirNomeDiferente, type BaseIgual, type NomeNoLocal,
+} from "@/lib/tecnico/adicionar-equipamento";
 import { decidirTipo, ordenarPorUso, rotuloFonte, tipoCorrigido, type CadastroLocal, type SinaisTipo } from "@/lib/tecnico/tipo-sugestao";
 import { condensadorasParaLigar, ehUnidadeExterna, type LadoEtiqueta } from "@/lib/equipamento-externa";
 import {
@@ -214,7 +218,7 @@ export function StatusLeitura({ leitura, onLerDeNovo }: { leitura: Leitura | nul
  * salvar, o equipamento já fica vinculado à atividade e o técnico segue a execução nele. Funciona
  * sem sinal: fica na fila do aparelho e sobe sozinho.
  */
-export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, qrInicial, inicial, aoCadastrar, moldura }: {
+export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, qrInicial, inicial, aoCadastrar, moldura, igual, aoCadastrarOutroIgual }: {
   r: RetratoAtividade; x: ExecucaoTela; /** Endereço da OS para a marca d'água */ endereco?: string | null;
   onFechar: () => void; registrar: (ops: NovaOperacao[]) => Promise<void>;
   /** Etiqueta QR já lida (ex.: fotografada na câmera rápida): o equipamento novo nasce com ela */
@@ -225,6 +229,10 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   aoCadastrar?: (equipamentoId: string) => void | Promise<void>;
   /** T1 (19): o que envolve o cadastro (a OS passa a tela cheia com a barra fina); ausente = o Modal */
   moldura?: React.ComponentType<{ aberto: boolean; titulo: string; onFechar: () => void; children: React.ReactNode }>;
+  /** app-06: o cadastro aberto pelo "Cadastrar outro igual" já vem com tipo, marca, modelo, capacidade e setor */
+  igual?: BaseIgual | null;
+  /** app-06: com ele, depois de salvar aparece a tela "Equipamento cadastrado" com o "Cadastrar outro igual" */
+  aoCadastrarOutroIgual?: (igual: BaseIgual) => void;
 }) {
   const Moldura = moldura ?? Modal;
   const atividadeId = x.atividade.id;
@@ -236,18 +244,20 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const tiposNaLista = useMemo(() => (conhecimento ? ordenarPorUso(tipos, conhecimento.uso) : tipos), [tipos, conhecimento]);
   const [id] = useState(() => novoId());
   // O tipo que o técnico escolheu (null = não mexeu: vale o que o app decidiu, que pode ser vazio na dúvida)
-  const [tipoManual, setTipoManual] = useState<string | null>(null);
+  const [tipoManual, setTipoManual] = useState<string | null>(() => igual?.tipo || null);
   const [etiquetaTipo, setEtiquetaTipo] = useState<SinaisTipo["etiqueta"]>(null);
   const [fotoTipo, setFotoTipo] = useState<SinaisTipo["foto"]>(null);
   const [lendoFoto, setLendoFoto] = useState(false);
   // Os cadastros que o aparelho ainda tem na fila (a correção feita agora já vale para o próximo, sem sinal também)
   const [locais, setLocais] = useState<CadastroLocal[]>([]);
-  const [marca, setMarca] = useState("");
-  const [modelo, setModelo] = useState("");
+  const [marca, setMarca] = useState(igual?.marca ?? "");
+  const [modelo, setModelo] = useState(igual?.modelo ?? "");
   const [serie, setSerie] = useState("");
-  const [capacidade, setCapacidade] = useState("");
-  const [unidadeCap, setUnidadeCap] = useState<string>(UNIDADES_CAPACIDADE[0]);
-  const [setor, setSetor] = useState("");
+  const [capacidade, setCapacidade] = useState(igual?.capacidade ?? "");
+  const [unidadeCap, setUnidadeCap] = useState<string>(igual?.unidadeCap || UNIDADES_CAPACIDADE[0]);
+  const [setor, setSetor] = useState(igual?.setor ?? "");
+  // app-06: salvo com o "Cadastrar outro igual" oferecido: o que foi gravado (para o resumo e o próximo cadastro)
+  const [cadastrado, setCadastrado] = useState<{ titulo: string; igual: BaseIgual } | null>(null);
   const [ambiente, setAmbiente] = useState("");
   const [fotoEquip, setFotoEquip] = useState<string | null>(null);
   const [fotoEtiqueta, setFotoEtiqueta] = useState<string | null>(() => inicial?.fotoEtiqueta ?? null);
@@ -286,6 +296,14 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const [salvando, setSalvando] = useState(false);
   const marcaFoto = { osNumero: x.os.numero, endereco };
   const naOs = useMemo(() => new Set(x.equipamentos.map((e) => e.equipamento.id)), [x.equipamentos]);
+  // app-06: os nomes que o local já tem (o cadastro do servidor e os cadastrados agora, ainda na fila deste aparelho)
+  const nomesNoLocal = useMemo(() => {
+    const porId = new Map<string, NomeNoLocal>();
+    for (const e of [...r.equipamentosUnidade, ...x.equipamentos.map((t) => t.equipamento)]) if (e.id !== id) porId.set(e.id, e);
+    return [...porId.values()];
+  }, [r.equipamentosUnidade, x.equipamentos, id]);
+  const repetidos = contarNomeRepetido(ambiente, setor, nomesNoLocal);
+  const sugestaoNome = repetidos ? sugerirNomeDiferente(ambiente, setor, nomesNoLocal) : null;
 
   useEffect(() => {
     if (!motor || !conhecimento) return;
@@ -415,6 +433,8 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   // A23: o sinal voltou com o cadastro aberto — a etiqueta que esperava é lida sozinha (a mesma foto)
   useEffect(() => {
     const aoVoltar = () => {
+      // app-06: já salvo (a tela "Equipamento cadastrado" ainda aberta), a foto guardada é lida pela fila, não aqui
+      if (salvo.current) return;
       for (const onde of ["equipamento", "externa"] as const) {
         const l = leiturasAgora.current[onde];
         if (l?.tipo === "aviso" && l.esperaSinal) void lerEtiqueta(onde);
@@ -509,16 +529,51 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
       leiturasDepois(dados);
       toast(semSinal() ? "Equipamento guardado no aparelho: sobe quando houver sinal." : "Equipamento cadastrado e vinculado à OS.");
       if (aoCadastrar) { await aoCadastrar(id); onFechar(); return; }
+      if (aoCadastrarOutroIgual) {
+        setCadastrado({
+          titulo: [nomeDoTipo(tipo), dados.ambiente].filter(Boolean).join(" · "),
+          igual: { tipo, marca: marca.trim(), modelo: modelo.trim(), capacidade: capacidade.trim(), unidadeCap, setor: dados.setor ?? "" },
+        });
+        setSalvando(false);
+        return;
+      }
       onFechar();
       irPara({ ver: "os", a: atividadeId, e: id });
     } catch { setSalvando(false); }
   }
 
   // g3-01: com qualquer campo ou foto preenchidos, a seta, o X e o toque fora perguntam antes (a pergunta do voltar do aparelho)
-  const rascunho = tipoManual !== null || [marca, modelo, serie, capacidade, setor, ambiente, fluido, tensao, ligadaAId].some((v) => v.trim() !== "")
+  // app-06: no "outro igual", o que veio do anterior não conta como digitado
+  const base = { marca: igual?.marca ?? "", modelo: igual?.modelo ?? "", capacidade: igual?.capacidade ?? "", setor: igual?.setor ?? "" };
+  const rascunho = !cadastrado && (tipoManual !== (igual?.tipo || null)
+    || marca !== base.marca || modelo !== base.modelo || capacidade !== base.capacidade || setor !== base.setor
+    || [serie, ambiente, fluido, tensao, ligadaAId].some((v) => v.trim() !== "")
     || !!fotoEquip || !!fotoEtiqueta || !!fotoExterna || (qrLido ?? "") !== (qrInicial?.trim() ?? "")
-    || (Object.keys(FORM_EXTERNA_VAZIO) as (keyof FormExterna)[]).some((k) => externa[k] !== FORM_EXTERNA_VAZIO[k]);
+    || (Object.keys(FORM_EXTERNA_VAZIO) as (keyof FormExterna)[]).some((k) => externa[k] !== FORM_EXTERNA_VAZIO[k]));
   const { fechar, marcarToque } = useFecharComRascunho(rascunho, onFechar);
+
+  // app-06: salvo pela OS, a tela diz o que foi cadastrado e oferece o próximo igual (vários iguais no mesmo local)
+  if (cadastrado) {
+    return (
+      <Moldura aberto titulo={TITULO_CADASTRADO} onFechar={onFechar}>
+        <div className="space-y-3" data-cadastro-salvo>
+          <p className="flex items-center gap-2 text-base font-semibold text-ink"><CheckCircle2 className="w-5 h-5 text-ok-texto shrink-0" aria-hidden /> {cadastrado.titulo}</p>
+          <button type="button" onClick={() => { onFechar(); irPara({ ver: "os", a: atividadeId, e: id }); }} data-abrir-cadastrado
+            className="w-full rounded-card bg-primary-600 text-white min-h-[52px] py-3 text-base font-semibold touch-target">{ROTULO_ABRIR_CADASTRADO}</button>
+          <button type="button" onClick={() => aoCadastrarOutroIgual?.(cadastrado.igual)} data-cadastrar-outro-igual
+            className="w-full rounded-card border border-surface-border bg-white text-left px-4 py-3 min-h-[60px] flex items-center gap-3 active:bg-surface-alt touch-target">
+            <Copy className="w-5 h-5 text-primary-700 shrink-0" aria-hidden />
+            <span className="min-w-0">
+              <span className="block text-base font-semibold text-ink">{ROTULO_OUTRO_IGUAL}</span>
+              <span className="block text-sm text-ink-muted">{DESC_OUTRO_IGUAL}</span>
+            </span>
+          </button>
+          <button type="button" onClick={onFechar} data-voltar-atividade-cadastro
+            className="w-full min-h-[48px] py-2 text-base font-semibold text-primary-700 touch-target">{ROTULO_VOLTAR_ATIVIDADE_CADASTRO}</button>
+        </div>
+      </Moldura>
+    );
+  }
 
   const tela = (
     <Moldura aberto titulo="Novo equipamento" onFechar={fechar}>
@@ -613,6 +668,14 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
           <datalist id="cadastro-setores">{(cadastro?.setores ?? []).map((s) => <option key={s} value={s} />)}</datalist>
           <datalist id="cadastro-ambientes">{(cadastro?.ambientes ?? []).map((s) => <option key={s} value={s} />)}</datalist>
         </div>
+        {/* app-06: o mesmo nome (sala no mesmo setor) já existe no local: avisa e sugere o próximo da sequência */}
+        {repetidos > 0 && sugestaoNome && (
+          <div className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-2 space-y-2" role="status" data-nome-repetido={repetidos}>
+            <p className="text-sm text-ink">{msgNomeRepetido(ambiente, repetidos)}</p>
+            <button type="button" onClick={() => setAmbiente(sugestaoNome)} data-usar-sugestao-nome={sugestaoNome}
+              className="rounded-full border border-surface-border bg-white px-3 min-h-[40px] text-sm font-semibold text-ink active:bg-surface-alt touch-target">{rotuloUsarSugestao(sugestaoNome)}</button>
+          </div>
+        )}
 
         <div className="space-y-2">
           <span className={rotulo}>Foto do equipamento</span>
