@@ -12,6 +12,7 @@ import { travaDasLinhasDaOs } from "@/lib/os/trava-edicao-server";
 import { verificarItemDaOs } from "@/lib/precos/trava-tabela-server";
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { plural } from "@/lib/texto/plural";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo)
       await tx.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Preço de tabela alterado", detalhes: textoDaTrilha(trava.alteracoes, trava.veredito.motivo).slice(0, 500) } });
     await tx.osHistorico.create({
-      data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Item de orçamento adicionado", detalhes: prep.pecas.length ? `${prep.descricao} (+ ${prep.pecas.length} peça(s) à parte)` : prep.descricao },
+      data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Item de orçamento adicionado", detalhes: prep.pecas.length ? `${prep.descricao} (+ ${plural(prep.pecas.length, "peça", "peças")} à parte)` : prep.descricao },
     });
     return item;
   });

@@ -207,20 +207,20 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
                 <SeletorCadastro entidade="produtos" itens={produtos} valor={it.produtoId} vazio="Manual / digitar" editavel onChange={(v) => escolherProduto(it._k, v)} />
               </div>
               <div className="col-span-12 md:col-span-3 min-w-0">
-                <label className="text-[11px] text-ink-muted">Descrição</label>
-                <Input value={it.descricao} onChange={(e) => patch(it._k, { descricao: e.target.value })} placeholder="Descrição do material" data-campo="descricao" />
+                <label htmlFor={`item-${it._k}-descricao`} className="text-[11px] text-ink-muted">Descrição</label>
+                <Input id={`item-${it._k}-descricao`} value={it.descricao} onChange={(e) => patch(it._k, { descricao: e.target.value })} placeholder="Descrição do material" data-campo="descricao" />
               </div>
               <div className="col-span-3 md:col-span-1">
-                <label className="text-[11px] text-ink-muted">Qtd</label>
-                <Input inputMode="decimal" className={PLANILHA.numero} value={it.quantidade} onChange={(e) => patch(it._k, { quantidade: e.target.value })} data-campo="quantidade" />
+                <label htmlFor={`item-${it._k}-quantidade`} className="text-[11px] text-ink-muted">Qtd</label>
+                <Input id={`item-${it._k}-quantidade`} inputMode="decimal" className={PLANILHA.numero} value={it.quantidade} onChange={(e) => patch(it._k, { quantidade: e.target.value })} data-campo="quantidade" />
               </div>
               <div className="col-span-3 md:col-span-1">
-                <label className="text-[11px] text-ink-muted">Un.</label>
-                <Input value={it.unidade} onChange={(e) => patch(it._k, { unidade: e.target.value })} data-campo="unidade" />
+                <label htmlFor={`item-${it._k}-unidade`} className="text-[11px] text-ink-muted">Un.</label>
+                <Input id={`item-${it._k}-unidade`} value={it.unidade} onChange={(e) => patch(it._k, { unidade: e.target.value })} data-campo="unidade" />
               </div>
               <div className="col-span-5 md:col-span-2">
-                <label className="text-[11px] text-ink-muted">Estimado (R$/un.)</label>
-                <Input inputMode="decimal" className={PLANILHA.numero} value={it.valorEstimado} onChange={(e) => patch(it._k, { valorEstimado: e.target.value, _auto: false })} placeholder="—" data-campo="valorEstimado" />
+                <label htmlFor={`item-${it._k}-estimado`} className="text-[11px] text-ink-muted">Estimado (R$/un.)</label>
+                <Input id={`item-${it._k}-estimado`} inputMode="decimal" className={PLANILHA.numero} value={it.valorEstimado} onChange={(e) => patch(it._k, { valorEstimado: e.target.value, _auto: false })} placeholder="—" data-campo="valorEstimado" />
               </div>
               <div className="col-span-1 flex justify-center pb-1.5">
                 <button type="button" aria-label="Excluir item" title="Excluir item" onClick={() => setItens((l) => (l.length > 1 ? l.filter((x) => x._k !== it._k) : [novoItem()]))} className="p-1.5 text-ink-muted hover:text-atrasado">

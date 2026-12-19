@@ -35,6 +35,7 @@ export function MarcadoresOs({ osId, iniciais, podeEditar }: { osId: string; ini
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
   const caixa = useRef<HTMLDivElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!aberto || lista) return;
@@ -44,7 +45,8 @@ export function MarcadoresOs({ osId, iniciais, podeEditar }: { osId: string; ini
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => { if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };
+    // ROBO-36: o Esc fecha a lista e devolve o foco ao "Adicionar" (ia para o início da página)
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setAberto(false); botao.current?.focus(); } };
     document.addEventListener("mousedown", fora); document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
   }, [aberto]);
@@ -84,7 +86,7 @@ export function MarcadoresOs({ osId, iniciais, podeEditar }: { osId: string; ini
         {marcados.map((m) => <Pilula key={m.id} m={m} onRemover={podeEditar ? () => void gravar(marcados.filter((x) => x.id !== m.id)) : undefined} />)}
         {!marcados.length && !podeEditar && <span className="text-sm text-ink-subtle">Sem marcadores</span>}
         {podeEditar && (
-          <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-adicionar-marcador
+          <button type="button" ref={botao} onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-adicionar-marcador
             className="inline-flex items-center gap-1 rounded-full border border-dashed border-acento px-2.5 py-0.5 text-xs font-semibold text-acento hover:bg-acento-claro">
             <Plus className="w-3.5 h-3.5" aria-hidden /> Adicionar
           </button>

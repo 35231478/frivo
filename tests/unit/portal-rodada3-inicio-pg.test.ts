@@ -52,6 +52,8 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
   let prisma: any;
 
   beforeAll(async () => {
+    // as visitas do teste têm data fixa (20/12 e 22/12/2026): o "hoje" fica antes delas, senão viram "amanhã" e passado
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-10T15:00:00Z"), shouldAdvanceTime: true });
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
@@ -124,6 +126,7 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
   afterAll(async () => {
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await prisma?.$disconnect();
+    vi.useRealTimers();
   });
 
   it("Início (direção A, #607): chamados e visitas dos próximos 7 dias numa lista só, na ordem de quando o técnico vem", async () => {
@@ -333,15 +336,23 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
 
     // No Início, o chamado com hora marcada diz quando o técnico vem, com a hora (a visita sem horário, sem hora:
     // portal-rodada3-inicio.test.ts, quandoOTecnicoVem; aqui ela está a mais de 7 dias e fica na Agenda)
-    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
-    const inicio = renderToStaticMarkup(await Inicio({}));
-    expect(inicio).toContain("Técnico vem 20/12, 14:00");
-    expect(inicio).not.toContain("12:00");
-    const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
-    const lista = renderToStaticMarkup(await Chamados({}));
-    // (abre na aba "Chamados em aberto": a visita sem horário é a mesma função do Início, textoDaVisita)
-    expect(lista).toMatch(/data-visita-os[^>]*>20\/12\/2026 14:00</);
-    expect(lista).not.toContain("12:00");
+    // As visitas têm data fixa (20/12 e 22/12): o relógio fica em 14/12, meio-dia de Brasília, para o rótulo
+    // não virar "amanhã", "hoje" ou "A reagendar" conforme o dia em que o teste roda. Só o Date é trocado.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-14T15:00:00Z"));
+    try {
+      const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+      const inicio = renderToStaticMarkup(await Inicio({}));
+      expect(inicio).toContain("Técnico vem 20/12, 14:00");
+      expect(inicio).not.toContain("12:00");
+      const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
+      const lista = renderToStaticMarkup(await Chamados({}));
+      // (abre na aba "Chamados em aberto": a visita sem horário é a mesma função do Início, textoDaVisita)
+      expect(lista).toMatch(/data-visita-os[^>]*>20\/12\/2026 14:00</);
+      expect(lista).not.toContain("12:00");
+    } finally {
+      vi.useRealTimers();
+    }
 
     // O chamado aberto pelo cliente continua com a abertura no topo e na etapa
     const chamado = await detalhe("osPortal");

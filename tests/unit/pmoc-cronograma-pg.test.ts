@@ -575,7 +575,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
 
   it("inativar o plano avisa quantas OS futuras do cronograma continuam na agenda", async () => {
     const { id } = await publicado(["q1"], { intervaloMeses: 6 });
-    expect((await chamar("impacto", "GET", { id })).json.avisos).toContain("2 OS futura(s) do cronograma seguem na agenda; ao inativar, dá para cancelá-las de uma vez.");
+    expect((await chamar("impacto", "GET", { id })).json.avisos).toContain("2 OS futuras do cronograma seguem na agenda; ao inativar, dá para cancelá-las de uma vez.");
   });
 
   /* ───────── permissões ───────── */
@@ -769,7 +769,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     expect((await agenda(id, "2027-04")).sort()).toEqual([["2027-04", "Limpeza química", ["q2"], "AGENDADA"], ["2027-04", "PMOC mensal", ["q1"], "AGENDADA"]]);
     const leve = (await ordens(id)).find((o: any) => o.periodo === "PMOC:2027-04" && o.bruto.atividades[0].titulo === "PMOC mensal");
     expect(leve.execucoes).toEqual(["q1"]);
-    expect(leve.bruto.historico.at(-1)).toMatchObject({ acao: "Equipamento retirado pelo cronograma do PMOC", detalhes: "Plano PMOC 2026 — Hospital: 1 equipamento(s) retirado(s) (nesta competência, atendido(s) por Limpeza química)." });
+    expect(leve.bruto.historico.at(-1)).toMatchObject({ acao: "Equipamento retirado pelo cronograma do PMOC", detalhes: "Plano PMOC 2026 — Hospital: 1 equipamento retirado (nesta competência, atendido por Limpeza química)." });
     expect((await reagendar(id)).json.resultado).toEqual(ZERO);
   });
 

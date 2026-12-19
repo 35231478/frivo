@@ -208,7 +208,18 @@ export function textoPrazo(dias: number): string {
 }
 
 export function substituirVariaveis(texto: string, vars: Record<string, string>): string {
-  return semOsDobrado(texto, vars).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k) => vars[k] ?? "");
+  return semPmocDobrado(semOsDobrado(texto, vars), vars).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k) => vars[k] ?? "");
+}
+
+/**
+ * Robô ROBO-03: o plano que já se chama "PMOC 2026/2027 — Clínica Vitta" não ganha outro "PMOC " do modelo. O assunto
+ * "PMOC {{pmoc_nome}} — {{empresa_nome}}" (inclusive nos modelos que a empresa já gravou) sai "PMOC 2026/2027 — …",
+ * não "PMOC PMOC 2026/2027 — …". Mesma regra do envio sem e-mail configurado (api/pmocs/[id]/enviar: `plano`).
+ */
+function semPmocDobrado(texto: string, vars: Record<string, string>): string {
+  return /^PMOC\b/i.test((vars.pmoc_nome ?? "").trim())
+    ? texto.replace(/\bPMOC(?:\s|&nbsp;)+((?:<[a-z]+>)?\{\{\s*pmoc_nome\s*\}\})/gi, "$1")
+    : texto;
 }
 
 /**
@@ -226,7 +237,7 @@ function semOsDobrado(texto: string, vars: Record<string, string>): string {
  * não é HTML: usa `substituirVariaveis`.
  */
 export function substituirVariaveisHtml(texto: string, vars: Record<string, string>): string {
-  return semOsDobrado(texto, vars).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k: string) => {
+  return semPmocDobrado(semOsDobrado(texto, vars), vars).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (_, k: string) => {
     const v = vars[k] ?? "";
     return VARIAVEIS_HTML.has(k.toLowerCase()) ? v : escaparHtml(v);
   });

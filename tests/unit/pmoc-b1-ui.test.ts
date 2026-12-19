@@ -231,16 +231,16 @@ describe("pequenas", () => {
 
 describe("inativar o equipamento: o aviso do PMOC antes de confirmar", () => {
   it("a confirmação diz de quais OS futuras ele sai; o resultado vem no aviso de sucesso", async () => {
-    respostas["GET /api/equipamentos/q1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Sai de 2 OS futura(s) do PMOC 2027 — Clínica ainda não iniciadas; a que ficar sem equipamento é cancelada."] } };
-    respostas["DELETE /api/equipamentos/q1"] = { status: 200, corpo: { ok: true, pmoc: "Saiu de 2 OS futura(s) do PMOC 2027 — Clínica." } };
+    respostas["GET /api/equipamentos/q1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Sai de 2 OS futuras do PMOC 2027 — Clínica ainda não iniciadas; a que ficar sem equipamento é cancelada."] } };
+    respostas["DELETE /api/equipamentos/q1"] = { status: 200, corpo: { ok: true, pmoc: "Saiu de 2 OS futuras do PMOC 2027 — Clínica." } };
     const { EquipamentoAtivoBotao } = await import("@/components/equipamentos/equipamento-ativo-botao");
     const { Avisos } = await import("@/components/ui/avisos");
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement("div", null, createElement(EquipamentoAtivoBotao, { id: "q1", nome: "Split recepção", ativo: true }), createElement(Avisos)) }));
     await clicar($("[data-alternar-equipamento='q1']"));
-    expect(texto($("[role=dialog]"))).toContain("Sai de 2 OS futura(s) do PMOC 2027 — Clínica ainda não iniciadas");
+    expect(texto($("[role=dialog]"))).toContain("Sai de 2 OS futuras do PMOC 2027 — Clínica ainda não iniciadas");
     await clicar($$("[role=dialog] button").find((b) => texto(b) === "Inativar"));
-    expect(ultimoToast()).toBe("Equipamento inativado. Saiu de 2 OS futura(s) do PMOC 2027 — Clínica.");
+    expect(ultimoToast()).toBe("Equipamento inativado. Saiu de 2 OS futuras do PMOC 2027 — Clínica.");
   });
 });
 
