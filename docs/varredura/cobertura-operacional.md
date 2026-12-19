@@ -209,13 +209,13 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Equipamentos (lista) | ok | ok | ok | ok (Inativar) | ok | ok (10 cartões; QR "sem" dá 0) | ok (Equipamento, Cliente e local, Garantia, Último atendimento) | ok (Excel; D-02) | — | ok (Importar, Exportar, QR Codes) | ok | VO-06 | ok |
 | Novo e editar | ok | — | ok | — | — | — | — | — | — | — | ok | VO-03 | ok |
 | Cadastro pela foto | ok | — | — | — | — | — | — | — | — | — | ok | ok (aviso de privacidade longo, mas necessário) | ok |
-| Conferir cadastro | — | ok | falta | — | — | falta (Ver) | — | — | — | ok | ok | ok | ok |
-| Ficha do equipamento | — | ok | ok | ok (Inativar) | — | — | — | — | falta (etiqueta) | falta | ok | ok | ok |
+| Conferir cadastro | — | ok | ok (Manter e Descartar gravam, o contador cai de 2 para 0 e aparece "Nada a conferir"; equipamento intacto) | — | — | ok (Mostrar as já conferidas: Mantida e Descartada, com quem e quando) | — | — | — | ok | ok | ok | ok |
+| Ficha do equipamento | — | ok | ok | ok (Inativar) | — | — | — | — | ok (QR Code › Imprimir etiqueta abre a tela de etiquetas com a prévia; Baixar QR Code) | — (sem menu: Abrir OS, QR Code, Editar e Inativar ficam à vista) | ok | ok | ok |
 | PMOC (lista) | ok (Novo, Criar cópia) | ok | ok | ok (Inativar) | ok | ok (Inativos; D-04; Situação Rascunho 0; Atrasadas 0, a única PMOC está em dia) | falta (só 1 PMOC na base) | D-03 | — | ok | ok | ok | ok |
 | PMOC: novo | ok | — | — | — | — | — | — | — | — | — | ok | ok | ok |
 | PMOC: ficha | ok (ART, laudo) | ok | ok | ok (Inativar) | — | — | — | — | ok (Baixar documento) | ok (Baixar documento, Voltar para rascunho, Renovar, Criar cópia, Inativar) | ok | ok | ok |
 | PMOC › abas: Identificação, Equipamentos AVAC, Ambientes, Cronograma, Ocorrências, Histórico | ok ("Cadastrar equipamento" leva ao novo com o local: VO-18) | ok (varredura das 6 abas: os 8 equipamentos abrem a ficha, as 12 OS do cronograma abrem a OS, Editar ambiente e Reagendar atividades abrem a janela; nenhum clique morto) | ok (Editar ambiente) | — (Excluir do PMOC e Excluir ambiente não clicados) | — | — | — | — | — | — | ok (só ver PMOC: campos desabilitados, o menu só tem Enviar ao cliente; sem acesso: "Sem permissão") | ok | ok |
-| ARTs | ok | ok (vazia) | falta | falta | ok | falta (Cliente, Encerradas) | — | — | — | ok (Renovação da ART) | ok | ok | ok |
+| ARTs | ok (GO20260099001 com valor 98,50 no banco) | ok | ok (Editar na gaveta: número trocado no banco) | ok (Encerrar e Reabrir com aviso; Excluir com confirmação, banco 0) | ok | ok (Cliente: Clínica 1, Hotel 0; Encerradas: 0 sem, 1 com) | — | — | — | ok (Renovação da ART) | ok | ok | ok |
 
 ### 4.6 Contratos (lado operacional) e Pendências técnicas
 
@@ -235,7 +235,7 @@ Este documento é vivo: cada rodada de testes marca mais células e cada correç
 | Estoque (lista) | ok (Lançar) | ok | — (movimento não se edita: corrige-se com ajuste) | ok (Inativos) | ok | ok (Situação, Inativos; Uso "Peça" dá 0, tudo é material) | ok (Código, Produto, Categoria, Unidade, Saldo, Local) | VO-05 | — | VO-05 | ok | ok | ok |
 | Produto no estoque | ok (Lançar) | ok | — | — | ok | — | — | — | — | — | ok | ok | ok |
 | Contagens | ok (Nova contagem: CNT-1, 15 produtos) | ok | ok (contar e recontar: 4 → 5 un, "1/15 contados", "Faltam 14") | ok (Excluir só sem item contado; depois, Cancelar contagem com motivo: VO-20) | ok (Nome ou código) | — | — | — | — | ok (Trocar quem conta) | ok | ok | ok |
-| Notas de compra | ok (Importar NF) | ok (vazia) | falta | falta | ok | falta (Status, Data) | — | — | — | — | ok | ok | ok |
+| Notas de compra | ok (Importar NF: XML fictício com o CNPJ da empresa entra como Importada) | ok (gaveta: chave, PDF, XML, Abrir a nota) | ok (na nota: Salvar rascunho grava e avisa os itens sem produto; Confirmar e lançar não clicado) | ok (Descartar com motivo opcional; vai para "Notas descartadas" com quem, quando e por quê; Restaurar reimporta) | ok | ok (Situação: Importada 1, Conciliada 0, Lançada 0; Data do período: Entrada 1) | — | — | — | — | ok | ok | ok |
 | A separar e A devolver | — | ok (vazias) | — | — | — | — | — | — | — | — | ok | ok | ok |
 | Pedidos de compra | ok (Novo pedido avulso: PCI-1 pela sugestão do estoque); VO-21 | ok (Baixar PDF, E-mail e WhatsApp pedem fornecedor, com aviso) | ok (Editar); VO-22 | — (Cancelar e Concluir sem NF não clicados) | ok | ok (sem filtro 1; Status Solicitado 1, Cancelado 0; Origem Avulso 1, OS 0; Abertos 1; Cancelados 1: tudo bate com o banco) | — | — | ok (Baixar PDF) | — | ok | ok | ok |
 | Novo pedido | ok | — | — | ok (excluir item) | — | — | — | — | — | — | ok | ok | ok |
