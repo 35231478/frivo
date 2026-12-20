@@ -123,6 +123,14 @@ describe("aceite do cliente: a prova e os textos", () => {
     expect(provaDoAceite({ metodo: "REMOTO", ip: "2804:14c::1", colhidoPor: null })).toBe("pelo link de confirmação · IP 2804:14c::1");
     expect(provaDoAceite({ metodo: "REMOTO", ip: null })).toBe("pelo link de confirmação");
     expect(provaDoAceite({ metodo: "REMOTO", ip: "1.2.3.4", colhidoPor: "Carlos" })).toBe("pelo link de confirmação · IP 1.2.3.4"); // quem colhe só existe no local
+
+  });
+
+  it("jornada 20/12: no que vai para o cliente, o aceite no local não mostra o IP (é o do celular do técnico); pelo link, mostra", () => {
+    expect(provaDoAceite({ metodo: "LOCAL", ip: "189.10.20.30", colhidoPor: "Rafael Moura" }, { paraCliente: true })).toBe("no local, com assinatura colhida por Rafael Moura");
+    expect(provaDoAceite({ metodo: "REMOTO", ip: "2804:14c::1" }, { paraCliente: true })).toBe("pelo link de confirmação · IP 2804:14c::1");
+    // o escritório continua vendo o IP do aceite no local
+    expect(provaDoAceite({ metodo: "LOCAL", ip: "189.10.20.30", colhidoPor: "Rafael Moura" })).toBe("no local, com assinatura colhida por Rafael Moura · IP 189.10.20.30");
   });
 
   it("o link público e a mensagem do pedido: diz qual é a OS, traz o link e assina com o nome da empresa", () => {
