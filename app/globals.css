@@ -443,6 +443,30 @@ html:has(.app-tecnico-rolagem) body {
   .anim-gaveta-acena, .anim-gaveta-entra, .anim-gaveta-sobe { animation: none; }
 }
 
+/* --- Nova tela inicial do app do técnico (Meu dia, direção A): movimento só com função e curto (150 a 250 ms) ---
+   o cartão entra suave, a gaveta do "+" sobe, o fundo escurece e o toque responde na hora (leve aperto). Quem pediu
+   menos movimento fica sem nada disso (components/tecnico/inicio-dia.tsx) */
+@keyframes inicioEntra {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes inicioFundo {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@layer utilities {
+  .anim-inicio-entra { animation: inicioEntra 200ms ease-out both; }
+  .anim-inicio-sobe { animation: gavetaSobe 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .anim-inicio-fundo { animation: inicioFundo 150ms ease-out; }
+  .toque-inicio { transition: transform 150ms ease-out, background-color 150ms ease-out; }
+  .toque-inicio:active { transform: scale(0.98); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-inicio-entra, .anim-inicio-sobe, .anim-inicio-fundo { animation: none; }
+  .toque-inicio { transition: none; }
+  .toque-inicio:active { transform: none; }
+}
+
 /* ───────── Calculadora pública (cena premium / render arquitetônico) ───────── */
 /* Cores da cena como variáveis (o SVG usa em fill/stroke/stop-color/filtros; o app interno segue claro) */
 .cena-vars {

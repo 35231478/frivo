@@ -194,6 +194,16 @@ export function situacaoDaPermissao(estado: PermissionState | "indisponivel" | "
   return jaPermitiu ? "feito" : "falta";
 }
 
+/**
+ * G11 (teste de campo de 19/12): o aviso "Localização permitida." / "Câmera permitida." só quando a permissão MUDOU pelo
+ * toque do técnico (estava por perguntar ou negada e ficou permitida). Já permitida antes do toque (ou já feita neste
+ * aparelho): sem aviso, a linha do passo já diz "Permitida".
+ */
+export function avisoDaPermissao(tipo: "localizacao" | "camera", antes: { estado: string; situacao: SituacaoItem }, permitiu: boolean): string | null {
+  if (!permitiu || antes.estado === "granted" || antes.situacao === "feito") return null;
+  return tipo === "localizacao" ? "Localização permitida." : "Câmera permitida.";
+}
+
 /** Notificações e instalação (os mesmos estados do D8, lib/tecnico/primeiros-dias): situação de cada item */
 export function situacaoDasNotificacoes(push: "ativo" | "inativo" | "bloqueado" | "instalar-iphone" | "sem-suporte" | "desligado"): SituacaoItem {
   if (push === "ativo") return "feito";

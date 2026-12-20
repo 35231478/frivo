@@ -16,7 +16,6 @@ import { prisma } from "@/lib/prisma";
 import { marcarComparecimento } from "@/lib/atendimento/prazo-server";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { emailConfigAtiva, enviarEmail, getContatosComunicacao, getEmailsComunicacao, montarDestinatarios } from "@/lib/email";
-import { whatsappContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import {
   ACAO_HISTORICO, EVENTOS_AVISO, TEMPLATE_AVISO, decidirAviso, horarioDoToque, recadoAviso,
@@ -63,15 +62,31 @@ export async function destinatariosDaOs(os: {
  * O WhatsApp do cliente para o toque manual do técnico: o contato que abriu o chamado, depois o
  * contato das comunicações de Ordens que aceita WhatsApp, depois o contato principal / celular do cadastro.
  */
-export async function whatsappParaAviso(os: {
+export async function whatsappParaAviso(os: DadosDoDestino): Promise<string | null> {
+  return (await destinoDoWhatsapp(os))?.whatsapp ?? null;
+}
+
+type DadosDoDestino = {
   clienteId: string; unidadeId: string | null; cliente: { celular: string | null };
-  contatoOrigem: { whatsapp: string | null; ativo: boolean } | null;
-}): Promise<string | null> {
-  if (os.contatoOrigem?.ativo && limpo(os.contatoOrigem.whatsapp)) return limpo(os.contatoOrigem.whatsapp);
+  contatoOrigem: { nome?: string | null; whatsapp: string | null; ativo: boolean } | null;
+};
+
+/**
+ * G6 (teste de campo 19/12): o mesmo destino de `whatsappParaAviso`, com o NOME de quem recebe, para a mensagem
+ * cumprimentar a pessoa ("Olá, Maria."). O celular do cadastro do cliente não tem nome: nome null.
+ */
+export async function destinoDoWhatsapp(os: DadosDoDestino): Promise<{ whatsapp: string; nome: string | null } | null> {
+  if (os.contatoOrigem?.ativo && limpo(os.contatoOrigem.whatsapp)) return { whatsapp: limpo(os.contatoOrigem.whatsapp), nome: limpo(os.contatoOrigem.nome) || null };
   const deOrdens = (await getContatosComunicacao(os.clienteId, TipoComunicacao.ORDENS, { unidadeId: os.unidadeId }))
     .find((c) => (c.canal === CanalComunicacao.WHATSAPP || c.canal === CanalComunicacao.AMBOS) && limpo(c.whatsapp));
-  if (deOrdens) return limpo(deOrdens.whatsapp);
-  return whatsappContatoPrincipal(os.clienteId, os.cliente.celular);
+  if (deOrdens) return { whatsapp: limpo(deOrdens.whatsapp), nome: limpo(deOrdens.nome) || null };
+  // a ordem de whatsappContatoPrincipal (contato principal com WhatsApp, depois o celular do cadastro), com o nome
+  const principal = await prisma.contatoCliente.findFirst({
+    where: { clienteId: os.clienteId, ativo: true, principal: true, NOT: { whatsapp: null } }, orderBy: { criadoEm: "asc" }, select: { nome: true, whatsapp: true },
+  });
+  if (limpo(principal?.whatsapp)) return { whatsapp: limpo(principal!.whatsapp), nome: limpo(principal!.nome) || null };
+  const celular = limpo(os.cliente.celular);
+  return celular ? { whatsapp: celular, nome: null } : null;
 }
 
 /** O WhatsApp do cliente desta OS (para o toque de 1 botão no topo da OS); só com "Exibir contatos do cliente". */

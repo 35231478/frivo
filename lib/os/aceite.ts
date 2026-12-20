@@ -241,18 +241,63 @@ export function servicoNaFrase(servico: string): string {
   return servico.replace(/\p{L}+/gu, (p) => (/^\p{Lu}[\p{Ll}]+$/u.test(p) ? p.toLowerCase() : p));
 }
 
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 /**
- * A mensagem que vai pelo WhatsApp (e serve de corpo do e-mail aberto à mão). G5: com o serviço e o local da OS,
- * "Olá, Maria. Concluímos o serviço de higienização química em Loja Centro (OS-4479)."; sem eles, como antes.
+ * O artigo do serviço pela primeira palavra: "a higienização química", "a preventiva", "o reparo". Sigla ou palavra
+ * de gênero incerto: null (a frase fica "o serviço de ...").
  */
-export function mensagemPedido(d: { contato?: string | null; numeroOs: string; empresa: string; url: string; servico?: string | null; local?: string | null }): string {
+export function artigoDoServico(servico: string): "a" | "o" | null {
+  const primeira = servico.trim().split(/[\s,]+/)[0] ?? "";
+  if (!primeira || primeira === primeira.toUpperCase()) return null;
+  const p = semAcento(primeira);
+  if (/(cao|sao|gem|dade|a)$/.test(p)) return "a";
+  if (/o$/.test(p)) return "o";
+  return null;
+}
+
+const LOCAL_FEMININO = new Set(["escola", "loja", "unidade", "sede", "filial", "matriz", "clinica", "igreja", "fabrica", "academia", "farmacia", "faculdade",
+  "universidade", "creche", "secretaria", "prefeitura", "camara", "agencia", "casa", "sala", "residencia", "fazenda", "padaria", "delegacia", "biblioteca",
+  "policlinica", "maternidade", "santa", "associacao", "cooperativa", "fundacao", "superintendencia", "diretoria", "coordenacao", "subestacao", "central",
+  "empresa", "industria", "distribuidora", "lanchonete", "pousada", "chacara", "galeria", "torre", "capela", "paroquia", "garagem", "cozinha", "recepcao"]);
+const LOCAL_MASCULINO = new Set(["colegio", "hospital", "predio", "bloco", "centro", "condominio", "edificio", "escritorio", "galpao", "shopping", "hotel",
+  "restaurante", "supermercado", "instituto", "laboratorio", "ginasio", "forum", "tribunal", "posto", "banco", "apartamento", "mercado", "deposito",
+  "armazem", "auditorio", "templo", "museu", "teatro", "cinema", "consultorio", "hipermercado", "atacadao", "anexo", "complexo", "campus",
+  "setor", "departamento", "almoxarifado", "refeitorio", "salao", "estudio", "clube", "parque", "terminal", "aeroporto", "quartel", "batalhao", "seminario",
+  "conselho", "nucleo", "polo", "abrigo", "asilo", "lar", "sitio", "rancho", "box", "quiosque", "pavilhao", "andar", "pronto-socorro", "cmei", "cei"]);
+/** Nomes de local que não dizem onde ("Principal", "Geral"): a frase fica sem o local */
+const LOCAL_SEM_NOME = new Set(["principal", "padrao", "unico", "unica", "geral", "-"]);
+
+/**
+ * "do Colégio Estadual...", "da Escola...", e "em ..." quando o gênero da primeira palavra não é conhecido (nunca um
+ * "do"/"da" errado). null = sem local, ou um nome que não diz onde.
+ */
+export function localNaFrase(local: string | null | undefined): string | null {
+  const nome = (local ?? "").trim();
+  if (!nome || LOCAL_SEM_NOME.has(semAcento(nome))) return null;
+  const primeira = semAcento(nome.split(/\s+/)[0]);
+  if (LOCAL_MASCULINO.has(primeira)) return `do ${nome}`;
+  if (LOCAL_FEMININO.has(primeira)) return `da ${nome}`;
+  return `em ${nome}`;
+}
+
+/**
+ * A mensagem que vai pelo WhatsApp (e serve de corpo do e-mail aberto à mão). G6 (teste de campo 19/12), o texto do
+ * Edione: "Olá, Maria. Concluímos a higienização química dos aparelhos do Colégio Estadual X (OS-4479).\n\nVeja o
+ * relatório e confirme o recebimento:\n<link>". "dos aparelhos" só quando a OS teve equipamento; sem serviço, "o
+ * serviço da OS-4479"; sem local, sem o "do ...".
+ */
+export function mensagemPedido(d: { contato?: string | null; numeroOs: string; empresa: string; url: string; servico?: string | null; local?: string | null; comEquipamentos?: boolean }): string {
   const os = rotuloDaOs(d.numeroOs);
   const servico = d.servico?.trim() ? servicoNaFrase(d.servico.trim()) : "";
-  const local = d.local?.trim() ?? "";
-  const feito = servico
-    ? `o serviço de ${servico}${local ? ` em ${local}` : ""} (${os})`
-    : `o serviço da ${os}${local ? ` em ${local}` : ""}`;
-  return `${saudacao(d.contato)} Concluímos ${feito}.\n\nVeja o relatório do que foi feito e confirme o recebimento:\n${d.url}\n\n${d.empresa}`;
+  const local = localNaFrase(d.local);
+  const artigo = servico ? artigoDoServico(servico) : null;
+  const oQue = servico ? (artigo ? `${artigo} ${servico}` : `o serviço de ${servico}`) : "";
+  const aparelhos = d.comEquipamentos && servico && !/aparelho|equipamento|ar-condicionado|ares-condicionados/i.test(servico) ? " dos aparelhos" : "";
+  const feito = oQue
+    ? `${oQue}${aparelhos}${local ? ` ${local}` : ""} (${os})`
+    : `o serviço da ${os}${local ? ` ${local}` : ""}`;
+  return `${saudacao(d.contato)} Concluímos ${feito}.\n\nVeja o relatório e confirme o recebimento:\n${d.url}\n\n${d.empresa}`;
 }
 /** "OS-123" fica como está; número puro ganha o "OS" na frente (QA-17: a regra mora em lib/os/rotulo) */
 export { rotuloDaOs };
