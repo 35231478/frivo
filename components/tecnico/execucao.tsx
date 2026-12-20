@@ -1086,6 +1086,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const [abertoEm] = useState(() => Date.now());
   const suspeito = !!tempo && tempoSuspeito(tempo.inicio, abertoEm, tempo.limite);
   const sugerido = suspeito ? sugerirTermino(tempo!.inicio, tempo!.ultima, abertoEm) : null;
+  // G2 (teste de campo de 19/12): a última gravação no mesmo minuto de agora seriam duas opções iguais; fica uma só
+  const sugeridoAgora = !!sugerido && horaBR(sugerido) === horaBR(abertoEm) && chaveDiaBR(sugerido) === chaveDiaBR(abertoEm);
   const [escolha, setEscolha] = useState<"sugerido" | "agora" | "outro">(sugerido ? "sugerido" : "outro");
   const [outro, setOutro] = useState(sugerido ? horaBR(sugerido) : "");
   const outroEm = escolha === "outro" ? horarioNoDia(outro, tempo?.inicio && chaveDiaBR(tempo.inicio) !== chaveDiaBR(abertoEm) ? new Date(tempo.inicio) : abertoEm) : null;
@@ -1265,7 +1267,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
                 </OpcaoTermino>
               )}
               {/* g2-45: sem o "· agora" (a hora já é a de agora) */}
-              <OpcaoTermino ativo={escolha === "agora"} onClick={() => setEscolha("agora")} chave="agora">{horaBR(abertoEm)}</OpcaoTermino>
+              {!sugeridoAgora && <OpcaoTermino ativo={escolha === "agora"} onClick={() => setEscolha("agora")} chave="agora">{horaBR(abertoEm)}</OpcaoTermino>}
               <OpcaoTermino ativo={escolha === "outro"} onClick={() => setEscolha("outro")} chave="outro">Outro horário</OpcaoTermino>
               {escolha === "outro" && (
                 <div data-termino-outro>

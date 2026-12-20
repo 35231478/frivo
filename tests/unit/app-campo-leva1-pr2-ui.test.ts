@@ -268,6 +268,28 @@ describe("concluir com tempo suspeito", () => {
     await clicar($("[data-concluir-atividade]"));
     expect(texto($('[data-opcao-termino="sugerido"]'))).toBe("14:10 · última gravação");
   });
+  // G2 (teste de campo de 19/12): "15:47 · última gravação" e "15:47" eram duas opções iguais
+  it("última gravação no mesmo minuto de agora: uma opção só (a da última gravação) e 'Outro horário'", async () => {
+    vi.setSystemTime(br(`${HOJE} 15:47`) + 40_000);
+    ultimaGravacao = new Date(br(`${HOJE} 15:47`) + 5_000).toISOString();
+    await abrirOs();
+    await clicar($("[data-concluir-atividade]"));
+    await esperarAte(() => !!$("[data-termino]"), "bloco do término");
+    const opcoes = Array.from(document.querySelectorAll("[data-opcao-termino]"));
+    expect(opcoes.map((o) => o.getAttribute("data-opcao-termino"))).toEqual(["sugerido", "outro"]);
+    expect(opcoes.map((o) => texto(o))).toEqual(["15:47 · última gravação", "Outro horário"]);
+    expect($('[data-opcao-termino="sugerido"]')!.getAttribute("aria-checked")).toBe("true");
+    await clicar($("[data-confirmar-conclusao]"));
+    expect((await gravadas("concluir"))[0].dados).toEqual({ terminoEm: new Date(br(`${HOJE} 15:47`) + 5_000).toISOString(), resumo: RESUMO_AUTOMATICO });
+  });
+  it("um minuto de diferença: as duas horas continuam (15:46 · última gravação e 15:47)", async () => {
+    vi.setSystemTime(br(`${HOJE} 15:47`) + 10_000);
+    ultimaGravacao = new Date(br(`${HOJE} 15:46`) + 50_000).toISOString();
+    await abrirOs();
+    await clicar($("[data-concluir-atividade]"));
+    await esperarAte(() => !!$("[data-termino]"), "bloco do término");
+    expect(Array.from(document.querySelectorAll("[data-opcao-termino]")).map((o) => texto(o))).toEqual(["15:46 · última gravação", "15:47", "Outro horário"]);
+  });
   it("sem gravação no intervalo: sem sugestão — começa em 'Outro horário'", async () => {
     ultimaGravacao = null;
     await abrirOs();
