@@ -6,6 +6,9 @@ import { pode } from "@/lib/permissoes";
 import { PmocEditor } from "@/components/pmoc/pmoc-editor";
 import { configPmoc } from "@/lib/pmoc-documento-server";
 import { idsDaUrl, origemObraDaUrl } from "@/lib/projetos/sugestao";
+import { prisma } from "@/lib/prisma";
+import { dataISO, hojeISO } from "@/lib/pmoc";
+import { vigenciaDoRascunho } from "@/lib/pmoc-do-contrato";
 
 export const metadata: Metadata = { title: "Novo PMOC" };
 
@@ -21,6 +24,9 @@ export default async function NovoPmocPage({ searchParams }: { searchParams?: Pr
   // O "Novo plano de manutenção" do contrato (anotação do dono, 30/11) abre com o cliente, o contrato e o local (quando é um só).
   // O editor confere o contrato na lista dos contratos DO CLIENTE e o servidor, ao salvar, confere a empresa.
   const [clienteId] = idsDaUrl(sp.clienteId), [unidadeId] = idsDaUrl(sp.unidadeId), [contratoId] = idsDaUrl(sp.contratoId);
-  const daObra = clienteId ? { clienteId, unidadeId: unidadeId ?? "", equipamentoIds: idsDaUrl(sp.equipamentoIds), numero: origemObraDaUrl(sp.origemObra), contratoId: contratoId ?? "" } : null;
+  // A vigência vem do contrato, com a mesma regra do "Criar planos para os locais" (anual, sem passar do fim do contrato)
+  const contrato = clienteId && contratoId ? await prisma.contrato.findFirst({ where: { id: contratoId, empresaId: session!.user!.empresaId }, select: { dataInicio: true, dataFim: true } }) : null;
+  const vigencia = contrato ? vigenciaDoRascunho({ dataInicio: dataISO(contrato.dataInicio)!, dataFim: dataISO(contrato.dataFim) }, hojeISO()) : null;
+  const daObra = clienteId ? { clienteId, unidadeId: unidadeId ?? "", equipamentoIds: idsDaUrl(sp.equipamentoIds), numero: origemObraDaUrl(sp.origemObra), contratoId: contratoId ?? "", vigencia } : null;
   return <div className="max-w-5xl mx-auto"><ProtegerSaida><PmocEditor config={config} daObra={daObra} /></ProtegerSaida></div>;
 }
