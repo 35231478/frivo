@@ -207,6 +207,16 @@ portal foi conferido à mão na base de QA:
 | Rotas que o robô não abriu: editar a conta financeira, editar a despesa, recibo e editar a fatura | abertas direto, em 390 | abrem, sem rolagem lateral; a fatura já recebida volta ao detalhe, porque não se edita | ok |
 | `GET /api/categorias-financeiras` só pede login | API | só os nomes do plano de contas; o seletor de categoria também aparece em contratos, compras e documentos do colaborador | ok (fica como está) |
 
+### Exportar contra a tela (20/12, Polar)
+
+O CSV do Exportar foi comparado com a quantidade da lista, com os mesmos filtros na URL. Foram 17 combinações:
+- 10 no receber: padrão, todo o período, Recebido, Vencido + A vencer, cartão Vencido, pesquisa "Colégio", com
+  cancelados, novembro, PIX e valor mínimo;
+- 7 no pagar: padrão, todo o período, Pago, cartão Vencido, pesquisa "Posto", com cancelados e novembro.
+
+As 17 bateram: 11 = 11, 57 = 57, 47 = 47, 3 = 3, 1 = 1, 14 = 14, 57 = 57, 9 = 9, 16 = 16, 48 = 48, 7 = 7, 28 = 28,
+22 = 22, 0 = 0, 7 = 7, 28 = 28, 4 = 4.
+
 ### Isolamento entre empresas, pelo endereço direto (20/12)
 
 Cada empresa chamou as rotas com os ids da outra (Gelo Sul contra a Polar e o contrário), fora das telas. Na gravação, o
