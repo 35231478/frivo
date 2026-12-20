@@ -264,7 +264,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
           <div className="min-w-0 space-y-0.5">
             <p className="text-xs font-bold uppercase tracking-wider text-ok-texto flex items-center gap-1.5"><BadgeCheck className="w-4 h-4" aria-hidden /> {d.aceite.ressalva ? t.aceiteRessalva : t.aceite}</p>
             <p className="text-sm font-semibold text-ink" data-aceite-relatorio-quem>{textoDoAceite(d.aceite)}</p>
-            <p className="text-xs text-ink-muted" data-aceite-relatorio-prova>{provaDoAceite(d.aceite)}</p>
+            <p className="text-xs text-ink-muted" data-aceite-relatorio-prova>{provaDoAceite(d.aceite, { paraCliente: versao === "cliente" })}</p>
             {d.aceite.ressalva && (
               <p className="text-sm text-ink whitespace-pre-wrap break-words" data-aceite-relatorio-ressalva><strong>{t.ressalva}:</strong> {d.aceite.ressalva}</p>
             )}

@@ -8,7 +8,8 @@
  *  - Fornecedor não cadastrado: "Cadastrar fornecedor" no próprio campo, com o cadastro já preenchido pelo XML; salvo,
  *    já fica escolhido.
  *  - Boleto: forma Boleto com a linha; o que o boleto não traz fica vazio e marcado "Não encontrado".
- *  - Foto/PDF nesta etapa: a mensagem da rota aparece no painel. Módulo Frivo IA desligado ou Clonar: sem o botão.
+ *  - Foto ou PDF (PR2): vai para a leitura com IA; o aviso diz "lida pela IA"; o que ela leu com dúvida fica a conferir.
+ *  - Módulo Frivo IA desligado ou Clonar: sem o botão.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -96,10 +97,10 @@ async function digitar(el: Element | null, v: string) {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
   await esperar();
 }
-async function enviarArquivo(conteudo: string, nome: string) {
+async function enviarArquivo(conteudo: string, nome: string, entrada = "[data-arquivo-documento]", tipo = "text/xml") {
   await clicar($("[data-botao-ler-documento]"));
-  const input = $<HTMLInputElement>("[data-arquivo-documento]")!;
-  const arquivo = new File([conteudo], nome, { type: "text/xml" });
+  const input = $<HTMLInputElement>(entrada)!;
+  const arquivo = new File([conteudo], nome, { type: tipo });
   Object.defineProperty(input, "files", { value: [arquivo], configurable: true });
   await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
   await esperar();
@@ -124,6 +125,7 @@ describe("Ler documento: o botão no cabeçalho", () => {
     await clicar(botao);
     expect(txt($("[data-enviar-xml]"))).toBe("Enviar XML da NF-e");
     expect(txt($("[data-colar-linha]"))).toBe("Colar linha do boleto");
+    expect(txt($("[data-enviar-foto]"))).toBe("Foto ou PDF do documento");
     expect($("[data-linha-documento]")).toBeNull();
     await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     await esperar();
@@ -228,14 +230,40 @@ describe("Ler documento: boleto", () => {
   });
 });
 
-describe("Ler documento: limites", () => {
-  it("foto ou PDF nesta etapa: a mensagem da rota aparece no painel e nada muda", async () => {
-    leituraResposta = { status: 422, corpo: { precisaIa: true, tipo: "pdf", erro: "A leitura de foto e PDF ainda não está disponível. Envie o XML da NF-e ou cole a linha digitável do boleto." } };
+describe("Ler documento: foto ou PDF, lidos pela IA (PR2)", () => {
+  it("a foto vai para a leitura; o aviso diz que a IA leu; o que ela leu com dúvida também fica a conferir", async () => {
+    const l = { ...lerXmlNfeDespesa(XML_4521), origem: "ia" as const, duvidosos: ["numeroDocumento" as const] };
+    leituraResposta = { status: 200, corpo: { ...completa(l, { id: "f1", nome: "Frigelar", ativo: true }), conferir: ["valor", "vencimento", "numeroDocumento"] } };
     await montar();
-    await enviarArquivo("%PDF-1.4", "nota.pdf");
-    expect(txt($("[data-painel-ler-documento] [data-erro-leitura]"))).toContain("A leitura de foto e PDF ainda não está disponível");
+    await enviarArquivo("foto", "danfe.jpg", "[data-arquivo-foto]", "image/jpeg");
+    expect((posts("/api/contas-pagar/ler-documento")[0].corpo as FormData).get("arquivo")).toBeInstanceOf(Blob);
+    expect(txt($("[data-aviso-leitura]"))).toBe("Preenchido pela NF-e 4521, lida pela IA. Confira os campos marcados.");
+    expect(txt(campo("codigoReferencia"))).toContain("Lido do documento: confira");
+    expect(txt(campo("dataCompetencia"))).not.toContain("confira");
+    expect(valorDe("descricao")).toBe("NF-e 4521 · Frigelar");
+    expect(posts("/api/contas-pagar")).toHaveLength(0);
+  });
+
+  it("recibo lido pela IA: 'pelo recibo', e o que ele não traz fica vazio e marcado", async () => {
+    const l = { ...lerXmlNfeDespesa(XML_4521), origem: "ia" as const, tipo: "RECIBO" as const, numeroDocumento: "12", chaveNfe: null, parcelas: [], dataEmissao: null };
+    leituraResposta = { status: 200, corpo: completa(l, null) };
+    await montar();
+    await enviarArquivo("%PDF-1.4", "recibo.pdf", "[data-arquivo-foto]", "application/pdf");
+    expect(txt($("[data-aviso-leitura]"))).toBe("Preenchido pelo recibo 12, lido pela IA. Confira os campos marcados.");
+    expect(txt(campo("dataCompetencia"))).toContain("Não encontrado no documento");
+    expect(campo("chaveNfe")).toBeNull();
+  });
+
+  it("a IA não conseguiu ler: a mensagem da rota aparece no painel e nada muda", async () => {
+    leituraResposta = { status: 422, corpo: { erro: "Não consegui ler este documento (foto borrada). Tente outra foto ou preencha à mão.", fallback: true } };
+    await montar();
+    await enviarArquivo("foto", "borrada.jpg", "[data-arquivo-foto]", "image/jpeg");
+    expect(txt($("[data-painel-ler-documento] [data-erro-leitura]"))).toContain("foto borrada");
     expect($("[data-aviso-leitura]")).toBeNull();
   });
+});
+
+describe("Ler documento: limites", () => {
 
   it("módulo Frivo IA desligado: sem o botão (o cabeçalho continua)", async () => {
     await montar({}, ["frivoIa"]);
