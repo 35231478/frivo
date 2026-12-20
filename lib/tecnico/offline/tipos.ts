@@ -208,7 +208,10 @@ export interface ExecucaoTela {
     id: string; nome: string; cor: string; modeloRelatorio?: string | null; /** A17: OBRIGATORIO | OPCIONAL | NAO_USA; ausente = Opcional */ materiaisAoConcluir?: string | null;
     /** Item 16 (2ª rodada): as fotos mínimas por equipamento (antes e depois); ausente (retrato antigo) = sem regra, como antes */
     fotosMinimas?: FotosMinimas;
-  } & Partial<PerfilTipoOs>) | null };
+  } & Partial<PerfilTipoOs>) | null;
+    /** G12: a concluída, quando terminou e o resumo (do servidor ou do "concluir" na fila); ausente em retratos antigos */
+    concluidaEm?: Date | string | null; resumo?: string | null;
+  };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   bloqueada: boolean;
   equipamentos: EquipamentoTela[];

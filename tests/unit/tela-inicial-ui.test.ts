@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { readFileSync } from "node:fs";
 import { abasDoPerfil } from "@/lib/perfil/abas";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -109,9 +110,10 @@ describe("Configurações › Tela inicial", () => {
     const { TelaInicialClient } = await import("@/components/config/tela-inicial-client");
     await montar(createElement(TelaInicialClient, { inicial: { escritorio: "calendario", campo: "meu-dia" }, podeEditar: true }));
     expect($$("[data-opcoes-tela-inicial=escritorio] [data-opcao-tela-inicial]").map((b) => b.dataset.opcaoTelaInicial))
-      .toEqual(["calendario", "dashboard", "pendencias", "ordens", "estoque", "financeiro"]);
+      .toEqual(["calendario", "dashboard", "pendencias", "ordens", "estoque", "financeiro", "frivo-ia"]);
     expect($$("[data-opcoes-tela-inicial=campo] [data-opcao-tela-inicial]").map((b) => b.dataset.opcaoTelaInicial)).toEqual(["meu-dia", "agenda"]);
     expect(escolhido()).toEqual(["calendario", "meu-dia"]);
+    expect($("[data-opcao-tela-inicial=frivo-ia]")!.textContent).toMatch(/Frivo IA/);
     const salvar = $("[data-salvar-tela-inicial]") as HTMLButtonElement;
     expect(salvar.disabled).toBe(true);
     await clicar($("[data-opcoes-tela-inicial=escritorio] [data-opcao-tela-inicial=pendencias]")!);
@@ -120,6 +122,21 @@ describe("Configurações › Tela inicial", () => {
     expect(chamadas.at(-1)).toEqual({ url: "/api/configuracoes/tela-inicial", metodo: "PUT", corpo: { escritorio: "pendencias", campo: "meu-dia" } });
     expect(avisos.toasts.at(-1)?.[0]).toMatch(/Tela inicial salva/);
     expect(salvar.disabled).toBe(true);
+  });
+
+  it("módulo desligado na empresa: a tela dele não aparece para escolher (o servidor manda em ocultas)", async () => {
+    const { TelaInicialClient } = await import("@/components/config/tela-inicial-client");
+    await montar(createElement(TelaInicialClient, { inicial: { escritorio: "dashboard", campo: "agenda" }, podeEditar: true, ocultas: ["frivo-ia", "estoque"] }));
+    expect($$("[data-opcoes-tela-inicial=escritorio] [data-opcao-tela-inicial]").map((b) => b.dataset.opcaoTelaInicial))
+      .toEqual(["calendario", "dashboard", "pendencias", "ordens", "financeiro"]);
+  });
+
+  it("a tela da empresa calcula ocultas pelos módulos desligados e mantém à vista a escolha já gravada", () => {
+    const fonte = readFileSync("components/config/telas/tela-inicial.tsx", "utf8");
+    expect(fonte).toMatch(/modulosDesligados\(u\.empresaId\)/);
+    expect(fonte).toMatch(/!empresaTemModulo\(desligados, o\.modulo\)/);
+    expect(fonte).toMatch(/o\.id !== inicial\.escritorio && o\.id !== inicial\.campo/);
+    expect(fonte).toMatch(/ocultas=\{ocultas\}/);
   });
 
   it("sem Configurações › gerenciar: só leitura (botões travados, sem Salvar)", async () => {

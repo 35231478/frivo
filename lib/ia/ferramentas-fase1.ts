@@ -26,8 +26,12 @@ import { avisosAtivos } from "@/lib/pmoc-avisos-server";
 import { diaMais, hojeBR, lerPeriodo, mesAtual } from "@/lib/periodo";
 import {
   diaBR, dataBR, ehTecnico, escopoOs, lista, nomeCli, num, podeCtx, t, textoCurto,
-  type ContextoIA, type Ferramenta, type ItemListaIA,
+  type ContextoIA, type Ferramenta, type ItemListaIA, type Unidade,
 } from "@/lib/ia/base";
+import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
+import { whereContratos } from "@/lib/listas/filtros";
+
+const CONTAS: Unidade = ["conta", "contas"];
 
 /** Itens que cada lista leva ao modelo e à tela (o resto abre pelo link da lista inteira) */
 const MAX_ITENS = 15;
@@ -109,7 +113,7 @@ export async function receberPorCliente(ctx: ContextoIA, sp: ParamsLista, titulo
     valor: g.saldo,
     href: hrefLista(LISTA_RECEBER, g.id ? { ...sp, clienteId: g.id } : sp),
   }));
-  const l = lista(titulo, hrefLista(LISTA_RECEBER, sp), total._count._all, itens, MAX_ITENS, saldoDoAgregado(total));
+  const l = lista(titulo, hrefLista(LISTA_RECEBER, sp), total._count._all, itens, MAX_ITENS, saldoDoAgregado(total), CONTAS);
   return { periodo: f.periodo.rotulo, clientes: porCliente.length, ...l, restantes: Math.max(0, porCliente.length - l.itens.length) };
 }
 
@@ -167,7 +171,7 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
       }));
       return {
         periodo: f.periodo.rotulo,
-        ...lista(TITULO_PAGAR[i.situacao], hrefLista(LISTA_PAGAR, sp), total._count._all, itens, MAX_ITENS, Number(total._sum.saldoRestante ?? 0)),
+        ...lista(TITULO_PAGAR[i.situacao], hrefLista(LISTA_PAGAR, sp), total._count._all, itens, MAX_ITENS, Number(total._sum.saldoRestante ?? 0), CONTAS),
         observacao: "Valores em reais, pelo saldo que falta pagar. É o mesmo número da lista que o link abre.",
       };
     },
@@ -240,7 +244,7 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
       return {
         vencidos: avisos.filter((a) => a.tipo !== "VENCENDO").length,
         vencendo: avisos.filter((a) => a.tipo === "VENCENDO").length,
-        ...lista("Pendências de PMOC", "/pendencias", avisos.length, itens, MAX_ITENS),
+        ...lista("Pendências de PMOC", "/pendencias", avisos.length, itens, MAX_ITENS, undefined, ["pendência", "pendências"]),
       };
     },
   },
@@ -266,7 +270,8 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
       encontrado: false,
       mensagem: "Há mais de um cliente com esse nome. Peça para o usuário escolher.",
       ...lista("Clientes encontrados", `/clientes?busca=${encodeURIComponent(termo)}`, candidatos.length,
-        candidatos.map((c) => ({ rotulo: nomeCli(c)!, detalhe: c.nomeFantasia && c.nomeFantasia !== c.nome ? c.nome : undefined, href: `/clientes/${c.id}` })), MAX_ITENS),
+        candidatos.map((c) => ({ rotulo: nomeCli(c)!, detalhe: c.nomeFantasia && c.nomeFantasia !== c.nome ? c.nome : undefined, href: `/clientes/${c.id}` })), MAX_ITENS,
+        undefined, ["cliente", "clientes"]),
     };
   }
   const id = (exato[0] ?? candidatos[0]).id;
@@ -277,8 +282,11 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
   const verReceber = valores && podeCtx(ctx, "financeiro", "contasReceber");
   const verOs = podeCtx(ctx, "ordens", "visualizar");
   const osDoCliente = comEscopo({ empresaId: ctx.empresaId, clienteId: id }, escopoOs(ctx));
+  // A mesma regra das listas que os links abrem: OS cancelada fica fora da lista de OS, contrato cancelado da de Contratos
+  const osDaLista = { AND: [osDoCliente, { status: { not: "CANCELADA" as const } }] };
+  const contratosDaLista = whereContratos(ctx.empresaId, { clienteId: id });
 
-  const [cli, os, osTotal, osAbertas, equipamentos, equipTotal, avaliacoes, contratos, faturas] = await Promise.all([
+  const [cli, os, osTotal, osAbertas, equipamentos, equipTotal, avaliacoes, contratos, contratosTotal, faturas] = await Promise.all([
     prisma.cliente.findFirst({
       where: { id, empresaId: ctx.empresaId },
       select: {
@@ -287,10 +295,10 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
       },
     }),
     verOs ? prisma.ordemServico.findMany({
-      where: osDoCliente, orderBy: { criadoEm: "desc" }, take: 10,
+      where: osDaLista, orderBy: { criadoEm: "desc" }, take: 10,
       select: { id: true, numero: true, status: true, descricao: true, criadoEm: true, dataConclusao: true },
     }) : [],
-    verOs ? prisma.ordemServico.count({ where: osDoCliente }) : 0,
+    verOs ? prisma.ordemServico.count({ where: osDaLista }) : 0,
     verOs ? prisma.ordemServico.count({ where: { AND: [osDoCliente, { status: { in: [...ABERTAS] } }] } }) : 0,
     verEquip ? prisma.equipamento.findMany({
       where: { empresaId: ctx.empresaId, unidade: { clienteId: id }, ativo: true }, take: 10, orderBy: { criadoEm: "desc" },
@@ -302,9 +310,11 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
       select: { avaliacao: true, avaliacaoComentario: true, confirmadoEm: true, ordemServico: { select: { id: true, numero: true } } },
     }) : [],
     verContratos ? prisma.contrato.findMany({
-      where: { empresaId: ctx.empresaId, clienteId: id }, orderBy: { dataInicio: "desc" }, take: 5,
+      where: contratosDaLista, orderBy: { dataInicio: "desc" }, take: 5,
       select: { id: true, numero: true, status: true, tipo: true, dataInicio: true, dataFim: true, valorMensal: true },
     }) : [],
+    // o mesmo filtro da lista de Contratos com ?clienteId= (lib/listas/filtros › whereContratos)
+    verContratos ? prisma.contrato.count({ where: contratosDaLista }) : 0,
     valores ? prisma.medicao.findMany({
       where: { empresaId: ctx.empresaId, clienteId: id }, orderBy: { criadoEm: "desc" }, take: 5,
       select: { id: true, numero: true, status: true, valorTotal: true, criadoEm: true },
@@ -322,17 +332,19 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
   const notas = avaliacoes.map((a) => a.avaliacao!).filter((n) => n > 0);
   const listas = [
     verOs ? lista("Ordens de serviço", `/ordens?clienteId=${cli.id}`, osTotal, os.map((o) => ({
-      rotulo: o.numero, detalhe: [o.status, dataBR(o.criadoEm), t(o.descricao, 80)].filter(Boolean).join(" · "), href: `/ordens/${o.id}`,
-    })), 10) : null,
+      rotulo: o.numero, detalhe: [LABELS_STATUS_OS[o.status] ?? o.status, dataBR(o.criadoEm), t(o.descricao, 80)].filter(Boolean).join(" · "), href: `/ordens/${o.id}`,
+    })), 10, undefined, ["OS", "OS"]) : null,
     verEquip ? lista("Equipamentos", `/clientes/${cli.id}`, equipTotal, equipamentos.map((e) => ({
       rotulo: e.nome || [e.marca, e.modelo].filter(Boolean).join(" ") || "Equipamento",
-      detalhe: [e.setor, e.localizacao, e.garantiaAte ? `garantia até ${diaBR(e.garantiaAte)}` : null].filter(Boolean).join(" · ") || undefined,
+      // setor e local costumam vir iguais ("Restaurante"): aparece uma vez
+      detalhe: [...new Set([e.setor, e.localizacao, e.garantiaAte ? `garantia até ${diaBR(e.garantiaAte)}` : null].filter(Boolean))].join(" · ") || undefined,
       href: `/equipamentos/${e.id}`,
-    })), 10) : null,
-    verContratos ? lista("Contratos", `/clientes/${cli.id}`, contratos.length, contratos.map((c) => ({
-      rotulo: c.numero, detalhe: [c.status, c.tipo, `${diaBR(c.dataInicio) ?? "?"} a ${diaBR(c.dataFim) ?? "sem fim"}`].join(" · "),
+    })), 10, undefined, ["equipamento", "equipamentos"]) : null,
+    verContratos ? lista("Contratos", `/contratos?clienteId=${cli.id}`, contratosTotal, contratos.map((c) => ({
+      rotulo: c.numero,
+      detalhe: [LABELS_STATUS_CONTRATO[c.status] ?? c.status, LABELS_TIPO_CONTRATO[c.tipo] ?? c.tipo, `${diaBR(c.dataInicio) ?? "?"} a ${diaBR(c.dataFim) ?? "sem fim"}`].join(" · "),
       ...(valores && c.valorMensal != null ? { valor: Number(c.valorMensal) } : {}), href: `/contratos/${c.id}`,
-    })), 5) : null,
+    })), 5, undefined, ["contrato", "contratos"]) : null,
   ].filter(Boolean);
 
   return {
@@ -403,7 +415,7 @@ async function agendaSemana(semana: "atual" | "proxima", ctx: ContextoIA) {
     semana: `${diaBR(dias[0])} a ${diaBR(dias[6])}`,
     hoje: hojeBR(agora),
     porDia: dias.map((d, k) => ({ dia: rotuloDia(d), atividades: porDia[k].length, href: `/linha-do-tempo?dia=${d}` })),
-    ...lista(`Agenda de ${diaBR(dias[0])} a ${diaBR(dias[6])}`, `/linha-do-tempo?dia=${dias[0]}`, total, itens, MAX_ITENS),
+    ...lista(`Agenda de ${diaBR(dias[0])} a ${diaBR(dias[6])}`, `/linha-do-tempo?dia=${dias[0]}`, total, itens, MAX_ITENS, undefined, ["atividade", "atividades"]),
     // A lista é por técnico: a atividade com dois técnicos aparece nos dois (o total conta a atividade uma vez)
     restantes: Math.max(0, ordenadas.length - Math.min(itens.length, MAX_ITENS)),
     observacao: "Atividades agendadas por dia, pela regra da Linha do tempo. Uma atividade com mais de um técnico conta para cada um deles.",
