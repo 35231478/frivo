@@ -283,11 +283,13 @@
 /* --- App do técnico: a barra de baixo em cápsula flutuante de vidro (referência: WhatsApp no iPhone) ---
    O envoltório só dá as margens (lados, rodapé e a área do gesto de início) e deixa o toque passar para a tela; a
    cápsula desfoca e satura o que rola por trás. Sem suporte ao desfoque, o fundo é branco sólido. */
-/* Embaixo da cápsula: a área do indicador de início UMA vez e no máximo 8 px de margem. Hotfix 2 do iPhone: no app
-   instalado, a área de layout pode terminar antes do fim da tela; a barra desce o que falta (--tec-fundo, medido em
-   lib/tecnico/fundo-da-tela.ts; 0 no navegador e no Android) e fica colada no fim real. */
+/* Embaixo da cápsula: a área do indicador de início UMA vez e no máximo 8 px de margem. app-08 (teste de campo
+   19/12): a barra fica inteira DENTRO da área do app (bottom: 0), empurrada para cima pela área segura. Antes ela
+   descia além do fim da área de layout no app instalado do iPhone e a metade de baixo sumia atrás da faixa cinza do
+   sistema. No iPhone instalado, a parte da área segura que já fica fora da área de layout é descontada
+   (--area-segura-baixo, lib/tecnico/fundo-da-tela.ts): sem espaço vazio dobrado embaixo da cápsula. */
 .barra-app {
-  bottom: calc(-1 * var(--tec-fundo, 0px));
+  bottom: 0;
   padding: 8px 10px calc(var(--area-segura-baixo) + 8px);
   pointer-events: none;
 }
@@ -318,8 +320,8 @@ html[data-tela-cheia] .app-tecnico-rolagem { overflow: hidden; }
   left: 0;
   right: 0;
   height: 100vh;
-  /* Hotfix 2 do iPhone: até o fim real da tela também no app instalado (--tec-fundo é 0 fora dele) */
-  height: calc(100dvh + var(--tec-fundo, 0px));
+  /* app-08: a altura da área do app (nada passa do fim dela, onde o iPhone instalado corta) */
+  height: 100dvh;
   overflow-y: auto;
   overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
