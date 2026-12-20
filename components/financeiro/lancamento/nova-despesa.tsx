@@ -13,6 +13,7 @@ import { contraparteDaDespesa } from "@/lib/financeiro/lancamento";
 import { PageHeader } from "@/components/ui/page-header";
 import { AvisoLeitura, BotaoLerDocumento, CampoChaveNfe, cadastroDoFornecedor, preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
+import { TAMANHO_MAX_ANEXO_RECEBER } from "@/lib/financeiro/anexos-receber";
 
 /** O módulo Frivo IA (lib/modulos/catalogo.ts; o mesmo de MODULO_IA, que mora num arquivo do servidor) */
 const MODULO_IA = "frivoIa";
@@ -78,11 +79,16 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho }: {
   // Ler documento (Frivo IA, Fase 2): só na Nova em branco (não no Clonar) e com o módulo Frivo IA ligado
   const comLeitura = !copia && modulos.tem(MODULO_IA);
   const [leitura, setLeitura] = useState<LeituraCompleta | null>(null);
+  // O arquivo lido vai para a aba Anexo (o PDF acima do limite dos anexos fica de fora, com o aviso)
+  const [arquivoLido, setArquivoLido] = useState<File | null>(null);
   const [versaoLeitura, setVersaoLeitura] = useState(0);
-  const aoLer = (l: LeituraCompleta) => {
-    setLeitura(l); setVersaoLeitura((v) => v + 1);
+  const aoLer = (l: LeituraCompleta, arquivo: File | null) => {
+    setLeitura(l); setArquivoLido(arquivo); setVersaoLeitura((v) => v + 1);
     setBoleto(l.leitura.tipo === "BOLETO" ? l.leitura.linhaDigitavel ?? "" : "");
   };
+  // O PDF lido pode ter até 10 MB; os anexos, até 5 MB (o XML e a foto reduzida sempre cabem)
+  const anexoGrande = !!arquivoLido && arquivoLido.size > TAMANHO_MAX_ANEXO_RECEBER;
+  const avisoAnexo = anexoGrande ? `O arquivo tem mais de ${Math.round(TAMANHO_MAX_ANEXO_RECEBER / 1024 / 1024)} MB e não vai anexado na conta.` : null;
   const chaveNfe = leitura?.leitura.chaveNfe ?? null;
   const [pedidoCompraId, setPedidoCompraId] = useState("");
   const [projetoId, setProjetoId] = useState("");
@@ -96,11 +102,11 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho }: {
   const formulario = (
     // A leitura troca a tela inteira pelo que foi lido (key): os campos entram preenchidos e marcados
     <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
-      documento={leitura ? preenchimentoDaLeitura(leitura) : undefined}
+      documento={leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : undefined}
       cadastroContraparte={leitura ? cadastroDoFornecedor(leitura) : null}
-      aoSalvar={() => setLeitura(null)}
+      aoSalvar={() => { setLeitura(null); setArquivoLido(null); }}
       encaixes={{
-        antesDasInformacoes: leitura ? <AvisoLeitura leitura={leitura} /> : null,
+        antesDasInformacoes: leitura ? <AvisoLeitura leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null,
         // Pedido de compra é do fornecedor: com um colaborador escolhido, não há o que buscar
         aoLadoDaContraparte: (e) => <CampoPedidoCompra fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? ""} valor={pedidoCompraId} onChange={setPedidoCompraId} />,
         // Obra e, quando a conta vem de uma NF-e lida, a chave dela no campo dela

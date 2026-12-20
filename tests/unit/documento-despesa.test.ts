@@ -13,7 +13,7 @@ import path from "node:path";
 import {
   camposDaLeitura, descricaoDaLeitura, nomeLegivel, lerBoletoDespesa, lerDocumentoSemIa, lerXmlNfeDespesa, tipoDoArquivo,
 } from "@/lib/financeiro/documento-despesa";
-import { cadastroDoFornecedor, preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
+import { cadastroDoFornecedor, dicaDaCategoria, preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 
 const xml = (nome: string) => readFileSync(path.resolve(__dirname, "fixtures/nfe", nome), "utf8");
@@ -131,8 +131,27 @@ describe("Nome legível (a razão social do XML vem em maiúsculas)", () => {
 });
 
 describe("O que a Nova despesa recebe (preenchimentoDaLeitura)", () => {
-  const completa = (l: LeituraCompleta["leitura"], fornecedor: LeituraCompleta["fornecedor"] = null): LeituraCompleta => ({
-    leitura: l, ...camposDaLeitura(l), conferir: ["valor", "vencimento"], fornecedor, avisos: [],
+  const completa = (l: LeituraCompleta["leitura"], fornecedor: LeituraCompleta["fornecedor"] = null, categoria: LeituraCompleta["categoria"] = null): LeituraCompleta => ({
+    leitura: l, ...camposDaLeitura(l), conferir: ["valor", "vencimento"], fornecedor, categoria, avisos: [],
+  });
+
+  it("PR3: a categoria do histórico do fornecedor entra marcada como sugestão, e o arquivo lido vai para a aba Anexo", () => {
+    const arquivo = new File(["<nfeProc/>"], "nfe-4521.xml", { type: "text/xml" });
+    const p = preenchimentoDaLeitura(
+      completa(lerXmlNfeDespesa(xml("nfe-4521-frigelar.xml")), { id: "f1", nome: "Frigelar", ativo: true }, { id: "cat-pecas", nome: "Peças", vezes: 3, de: 4 }),
+      arquivo,
+    );
+    expect(p.campos.categoriaId).toBe("cat-pecas");
+    expect(p.destaques.categoria).toBe("sugerido");
+    expect(p.dicas).toEqual({ categoria: "Sugerida: usada em 3 de 4 contas do fornecedor" });
+    expect(p.arquivo).toBe(arquivo);
+    // Sem histórico: a categoria fica para a pessoa, sem marca; sem arquivo (boleto colado): nada na aba Anexo
+    const semHistorico = preenchimentoDaLeitura(completa(lerBoletoDespesa(BANCARIO.linha, new Date("2022-05-01T12:00:00Z"))));
+    expect(semHistorico.campos.categoriaId).toBeUndefined();
+    expect(semHistorico.destaques.categoria).toBeUndefined();
+    expect(semHistorico.arquivo).toBeUndefined();
+    expect(dicaDaCategoria(1, 1)).toBe("Sugerida: usada na última conta do fornecedor");
+    expect(dicaDaCategoria(5, 5)).toBe("Sugerida: usada nas 5 contas do fornecedor");
   });
 
   it("NF-e com fornecedor cadastrado e duplicatas: tudo preenchido, valor e vencimento a conferir, parcelas da nota", () => {

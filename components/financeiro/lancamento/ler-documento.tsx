@@ -15,9 +15,10 @@ import type { CampoDestacavel, DestaqueCampo, PreenchimentoDocumento } from "@/c
 /**
  * O que a leitura vira na Nova despesa: cada campo lido entra preenchido e marcado; o que o documento não trazia fica
  * vazio e marcado (nunca um valor inventado); valor e vencimento lidos ficam "a conferir" (o Salvar é a confirmação).
- * O fornecedor só entra quando está cadastrado na empresa; a descrição usa o nome do cadastro.
+ * O fornecedor só entra quando está cadastrado na empresa; a descrição usa o nome do cadastro. A categoria vem do
+ * histórico desse fornecedor (marcada como sugestão, com quantas contas a usaram) e o arquivo lido vai para a aba Anexo.
  */
-export function preenchimentoDaLeitura(lc: LeituraCompleta): PreenchimentoDocumento {
+export function preenchimentoDaLeitura(lc: LeituraCompleta, arquivo?: File | null): PreenchimentoDocumento {
   const l = lc.leitura;
   // Valor e vencimento sempre a conferir; na leitura por IA, também o que ela leu com dúvida
   const conferir = new Set<string>(lc.conferir);
@@ -34,6 +35,8 @@ export function preenchimentoDaLeitura(lc: LeituraCompleta): PreenchimentoDocume
   else if (!l.fornecedorDocumento && !l.fornecedorNome) destaques.contraparte = "naoLido";
   const boleto = l.tipo === "BOLETO" && !!l.linhaDigitavel;
   if (boleto) destaques.forma = "lido";
+  const cat = lc.categoria;
+  if (cat) destaques.categoria = "sugerido";
   return {
     campos: {
       contraparteId: lc.fornecedor?.id ?? "",
@@ -43,10 +46,26 @@ export function preenchimentoDaLeitura(lc: LeituraCompleta): PreenchimentoDocume
       codigoReferencia: l.numeroDocumento ?? "",
       vencimento: l.vencimento,
       ...(boleto && { forma: "BOLETO" }),
+      ...(cat && { categoriaId: cat.id }),
     },
     parcelas: l.parcelas.length >= 2 ? l.parcelas.map((p) => ({ vencimento: p.vencimento, valor: p.valor })) : undefined,
     destaques,
+    ...(cat && { dicas: { categoria: dicaDaCategoria(cat.vezes, cat.de) } }),
+    ...(arquivo && { arquivo }),
   };
+}
+
+/** "Sugerida: usada na última conta do fornecedor", "… nas 4 contas …", "… em 3 de 4 contas do fornecedor" */
+export function dicaDaCategoria(vezes: number, de: number): string {
+  if (de <= 1) return "Sugerida: usada na última conta do fornecedor";
+  return vezes >= de ? `Sugerida: usada nas ${de} contas do fornecedor` : `Sugerida: usada em ${vezes} de ${de} contas do fornecedor`;
+}
+
+/** O arquivo da foto reduzida, com o nome da original (IMG_2041.heic → IMG_2041.jpg) */
+function arquivoDaFoto(envio: Blob, original: File): File {
+  if (envio === original) return original;
+  const base = (original.name || "documento").replace(/\.[^.]*$/, "") || "documento";
+  return new File([envio], `${base}.jpg`, { type: envio.type || "image/jpeg" });
 }
 
 /**
@@ -75,7 +94,7 @@ export function cadastroDoFornecedor(lc: LeituraCompleta): { rotulo: string; val
  * Enviar XML da NF-e e Colar linha do boleto (lidos sem IA) e Foto ou PDF do documento (lido pela IA, com os dígitos
  * conferidos no servidor). Lê e preenche a tela; quem grava é o Salvar de sempre.
  */
-export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => void }) {
+export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta, arquivo: File | null) => void }) {
   const [aberto, setAberto] = useState(false);
   const [colando, setColando] = useState(false);
   const [linha, setLinha] = useState("");
@@ -97,17 +116,17 @@ export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => 
   }, [aberto]);
   useEffect(() => { if (colando) linhaRef.current?.focus(); }, [colando]);
 
-  async function ler(corpo: FormData) {
+  async function ler(corpo: FormData, arquivo: File | null = null) {
     setLendo(true); setErro(null);
     try {
       const r = await fetch("/api/contas-pagar/ler-documento", { method: "POST", body: corpo });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento."); return; }
       setLinha(""); setColando(false); setAberto(false);
-      onLido(d as LeituraCompleta);
+      onLido(d as LeituraCompleta, arquivo);
     } catch { setErro("Erro de conexão."); } finally { setLendo(false); }
   }
-  const lerArquivo = (f: File | undefined) => { if (!f) return; const fd = new FormData(); fd.append("arquivo", f); void ler(fd); };
+  const lerArquivo = (f: File | undefined) => { if (!f) return; const fd = new FormData(); fd.append("arquivo", f); void ler(fd, f); };
   // Foto: reduzida aqui (1600 px, JPEG) antes de ir para a IA, como a foto da etiqueta; PDF vai como está
   async function lerFoto(f: File | undefined) {
     if (!f) return;
@@ -118,7 +137,7 @@ export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => 
       const { imagem } = await reduzirImagem(f, FOTO_ETIQUETA.ladoMax, FOTO_ETIQUETA.qualidade);
       envio = await (await fetch(imagem.dataUrl)).blob();
     } catch { /* o navegador não abriu a foto: vai a original e o servidor confere o formato */ }
-    const fd = new FormData(); fd.append("arquivo", envio, "documento.jpg"); void ler(fd);
+    const fd = new FormData(); fd.append("arquivo", envio, "documento.jpg"); void ler(fd, arquivoDaFoto(envio, f));
   }
   const lerLinha = () => { if (!linha.trim()) return; const fd = new FormData(); fd.append("texto", linha.trim()); void ler(fd); };
   const OPCAO = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-surface-page disabled:opacity-60";
@@ -162,7 +181,7 @@ export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => 
 }
 
 /** Depois de ler: uma linha no topo do formulário. Os avisos (outro destinatário, fornecedor inativo) só quando há */
-export function AvisoLeitura({ leitura }: { leitura: LeituraCompleta }) {
+export function AvisoLeitura({ leitura, extras = [] }: { leitura: LeituraCompleta; extras?: string[] }) {
   const l = leitura.leitura;
   const nome = nomeDoDocumento(l);
   // "pelo boleto", "pela NF-e 4521", "pelo recibo 12", "pelo documento"
@@ -172,7 +191,7 @@ export function AvisoLeitura({ leitura }: { leitura: LeituraCompleta }) {
   return (
     <div className="rounded-lg border border-acento/20 bg-acento-claro px-4 py-2.5 text-sm" role="status" data-aviso-leitura>
       <p className="text-ink">Preenchido {doc}{ia}. Confira os campos marcados.</p>
-      {leitura.avisos.map((a) => (
+      {[...leitura.avisos, ...extras].map((a) => (
         <p key={a} className="mt-1 flex items-start gap-1.5 text-atencao-texto" data-aviso-leitura-extra>
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{a}
         </p>
