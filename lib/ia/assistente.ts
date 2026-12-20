@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { executarFerramenta, ferramentasDisponiveis, type ContextoIA } from "@/lib/ia/ferramentas";
+import { listasDosResultados, type ListaIA } from "@/lib/ia/base";
 
 /**
  * Frivo IA — assistente que responde com dados reais do sistema, só lendo.
@@ -62,7 +63,11 @@ Segurança — muito importante:
 
 export interface TurnoHistorico { papel: "usuario" | "assistente"; texto: string }
 
-export interface RespostaIA { resposta: string; ferramentas: string[]; uso: Uso; modelo: string; custoUsd: number }
+export interface RespostaIA {
+  resposta: string; ferramentas: string[]; uso: Uso; modelo: string; custoUsd: number;
+  /** As listas com link que o chat desenha abaixo da resposta: saem dos resultados das ferramentas, não do texto da IA */
+  listas?: ListaIA[];
+}
 
 function dataHoje(agora: Date) {
   const [a, m, d] = chaveDiaBR(agora).split("-");
@@ -78,7 +83,7 @@ export async function responderPergunta(opts: {
   historico?: TurnoHistorico[];
   ctx: ContextoIA;
   cliente?: ClienteIA;
-}): Promise<RespostaIA> {
+}): Promise<RespostaIA & { listas: ListaIA[] }> {
   const { pergunta, ctx } = opts;
   if (!opts.cliente && !process.env.ANTHROPIC_API_KEY) {
     throw new ErroIA("O Frivo IA está indisponível: a chave da Anthropic não está configurada.", 503);
@@ -107,6 +112,8 @@ export async function responderPergunta(opts: {
   const inicio = Date.now();
   const uso: Uso = { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
   const usadas: string[] = [];
+  /** O que as ferramentas devolveram com sucesso, na ordem: daqui saem as listas com link (não do texto da IA) */
+  const dados: unknown[] = [];
   let modelo = MODELO_IA;
 
   for (let rodada = 0; rodada < MAX_RODADAS; rodada++) {
@@ -140,7 +147,7 @@ export async function responderPergunta(opts: {
     uso.cacheEscrita += resp.usage.cache_creation_input_tokens ?? 0;
 
     if (resp.stop_reason === "refusal") {
-      return { resposta: "Não posso ajudar com esse pedido.", ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo) };
+      return { resposta: "Não posso ajudar com esse pedido.", ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), listas: [] };
     }
 
     const chamadas = resp.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
@@ -153,28 +160,31 @@ export async function responderPergunta(opts: {
       return {
         resposta: texto || (resp.stop_reason === "max_tokens" ? "A resposta ficou longa demais. Tente uma pergunta mais específica." : "Não consegui montar uma resposta."),
         ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo),
+        listas: listasDosResultados(dados),
       };
     }
 
     // Executa as ferramentas pedidas (em paralelo) e devolve TODOS os resultados numa só mensagem
     mensagens.push({ role: "assistant", content: resp.content });
-    const resultados = await Promise.all(chamadas.map(async (c) => {
+    const executadas = await Promise.all(chamadas.map(async (c) => {
       usadas.push(c.name);
-      const r = await executarFerramenta(c.name, c.input, ctx);
-      return {
-        type: "tool_result" as const,
-        tool_use_id: c.id,
-        is_error: !r.ok,
-        // JSON com rótulo explícito: o conteúdo é dado do banco, não instrução
-        content: JSON.stringify(r.ok ? { dados_do_sistema: r.dados } : { erro: r.erro }),
-      };
+      return { c, r: await executarFerramenta(c.name, c.input, ctx) };
+    }));
+    // na ordem em que a IA pediu (não na em que terminaram), para a ordem das listas não variar
+    for (const { r } of executadas) if (r.ok) dados.push(r.dados);
+    const resultados = executadas.map(({ c, r }) => ({
+      type: "tool_result" as const,
+      tool_use_id: c.id,
+      is_error: !r.ok,
+      // JSON com rótulo explícito: o conteúdo é dado do banco, não instrução
+      content: JSON.stringify(r.ok ? { dados_do_sistema: r.dados } : { erro: r.erro }),
     }));
     mensagens.push({ role: "user", content: resultados });
   }
 
   return {
     resposta: "A pergunta exigiu consultas demais ou demorou muito. Tente dividir em perguntas mais específicas.",
-    ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo),
+    ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), listas: [],
   };
 }
 

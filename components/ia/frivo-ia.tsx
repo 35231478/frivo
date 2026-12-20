@@ -4,13 +4,15 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Bot, Check, Copy, Loader2, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { ListaIA } from "@/lib/ia/lista";
+import { ListaRespostaIA } from "@/components/ia/lista-resposta-ia";
 
 /**
  * Painel de chat do Frivo IA (aberto pelo ícone no topo). Só pergunta e mostra respostas: a IA lê dados
  * do sistema conforme o perfil do usuário e não altera nada.
  */
 
-interface Mensagem { papel: "usuario" | "assistente"; texto: string; erro?: boolean }
+interface Mensagem { papel: "usuario" | "assistente"; texto: string; erro?: boolean; listas?: ListaIA[] }
 
 const SUGESTOES: { texto: string; ferramenta: string }[] = [
   { texto: "Resumo de hoje", ferramenta: "resumo_periodo" },
@@ -100,7 +102,7 @@ export function FrivoIA() {
       });
       const d = await res.json().catch(() => ({}));
       setMensagens((m) => [...m, res.ok
-        ? { papel: "assistente", texto: d.resposta ?? "" }
+        ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [] }
         : { papel: "assistente", texto: d.erro ?? "O Frivo IA está indisponível no momento.", erro: true }]);
     } catch {
       setMensagens((m) => [...m, { papel: "assistente", texto: "Erro de conexão. Tente de novo.", erro: true }]);
@@ -175,6 +177,7 @@ export function FrivoIA() {
                     {m.papel === "assistente" && !m.erro ? (
                       <>
                         <TextoIA texto={m.texto} />
+                        {m.listas?.map((l, k) => <ListaRespostaIA key={k} lista={l} aoAbrir={() => setAberto(false)} />)}
                         <div className="mt-2 flex justify-end"><BotaoCopiar texto={m.texto} /></div>
                       </>
                     ) : m.texto}
