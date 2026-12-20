@@ -30,9 +30,8 @@ export function TelaInterna({ aberto, titulo, onFechar, children, voltar = VOLTA
   const lugar = useLugarDaBarra();
   if (!aberto) return null;
   return (
+    // app-08: até o fim da área do app (inset-0); o rodapé se afasta da área segura pelo padding (--area-segura-baixo)
     <div ref={painel} role="dialog" aria-modal="true" aria-label={titulo} data-tela-interna
-      // Hotfix 2 do iPhone: até o fim real da tela no app instalado (--tec-fundo, lib/tecnico/fundo-da-tela)
-      style={{ bottom: "calc(-1 * var(--tec-fundo, 0px))" }}
       className={cn("fixed inset-0 flex flex-col bg-white text-left whitespace-normal safe-top", CAMADA.modal)}>
       {/* A barra fica no alto desta tela (não no cabeçalho do app, que está por baixo), com os ícones da casca */}
       <ProvedorBarraInterna value={lugar ? { ...lugar, slot: null } : null}>

@@ -46,16 +46,13 @@ const BARRA_ACOES_OS = BARRA_DIVIDIDA;
 
 /** A altura da barra de navegação do app inteira (medida na casca), com a área do indicador de início */
 const ALTURA_DA_BARRA = "var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px)))";
+/** A posição do que fica logo acima da barra de navegação (app-08: a barra fica inteira dentro da área do app) */
+export const ACIMA_DA_BARRA = { bottom: ALTURA_DA_BARRA } as const;
 /**
- * A posição do que fica logo acima da barra de navegação. Hotfix 2 do iPhone: a barra desce até o fim real da tela no
- * app instalado (--tec-fundo, lib/tecnico/fundo-da-tela), então o que fica acima dela desce o mesmo tanto.
- */
-export const ACIMA_DA_BARRA = { bottom: `calc(${ALTURA_DA_BARRA} - var(--tec-fundo, 0px))` } as const;
-/**
- * O rodapé fixo da OS e do equipamento sobre a barra em cápsula: o FUNDO desce até o fim real da tela (por trás da
+ * O rodapé fixo da OS e do equipamento sobre a barra em cápsula: o FUNDO vai até o fim da área do app (por trás da
  * cápsula, sem a faixa por onde a lista apareceria cortada) e os BOTÕES ficam logo acima da barra.
  */
-export const RODAPE_SOBRE_A_BARRA = { bottom: "calc(-1 * var(--tec-fundo, 0px))", paddingBottom: ALTURA_DA_BARRA } as const;
+export const RODAPE_SOBRE_A_BARRA = { bottom: "0px", paddingBottom: ALTURA_DA_BARRA } as const;
 
 /**
  * T1 (última linha cortada): o fim da tela com rodapé fixo (OS, equipamento) fica ACIMA dele, qualquer que seja a

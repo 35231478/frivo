@@ -39,7 +39,7 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
   // As fotos não vão dentro do HTML: cada uma aponta para /relatorio/os/<token>/foto/<ref> (miniatura; a cheia no toque)
-  const r = await relatorioPorToken(token, { fotos: "referencia" });
+  const r = await relatorioPorToken(token, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();
   // SEG-12: OS cancelada, a versão do cliente mostra só "cancelado"
   if (osCancelada(r.dados.status)) return <DocumentoCancelado />;
