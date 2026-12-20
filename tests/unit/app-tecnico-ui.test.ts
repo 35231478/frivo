@@ -1552,19 +1552,34 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     expect($("[data-topo-os] [data-acoes-topo]")!.className).toContain("w-1/3");
   });
 
-  it("(19) a barra fina do topo: voltar ao Meu dia, o chat da OS e, depois de rolar, 'Tipo de OS · OS-0000'", async () => {
+  it("(19) a barra fina do topo: voltar ao Meu dia, o chat da OS e 'Tipo de OS · OS-0000' (G10: desde o alto, sem rolar)", async () => {
     await abrirOs("aA");
     const voltar = $("[data-voltar-os]")!;
     expect(voltar.getAttribute("aria-label")).toBe("Voltar para Meu dia");
     expect($("[data-barra-interna] [data-abrir-comentarios]")).not.toBeNull();
     const titulo = $("[data-titulo-barra]")!;
     expect(texto(titulo)).toBe("Preventiva · OS-aA");
-    expect(titulo.hasAttribute("data-visivel")).toBe(false);
-    // A tela montada sozinha (sem a área do app): vale a rolagem da janela (components/tecnico/rolagem.ts)
+    // G10 (teste de campo 19/12): no alto da OS o título já está à vista (antes, só depois de rolar)
+    expect(titulo.hasAttribute("data-visivel")).toBe(true);
+    expect(titulo.getAttribute("aria-hidden")).toBe("false");
+    // e continua ao rolar (a tela montada sozinha, sem a área do app: vale a rolagem da janela)
     Object.defineProperty(window, "scrollY", { configurable: true, value: 200 });
     await act(async () => { window.dispatchEvent(new Event("scroll")); });
     expect($("[data-titulo-barra]")!.hasAttribute("data-visivel")).toBe(true);
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+  });
+
+  it("G10: os ícones da barra da OS têm nome: o aria-label inteiro e o rótulo curto embaixo (Câmera, Mais, Chat)", async () => {
+    ajustarRetrato = (r) => ({ ...r, execucao: { ...r.execucao, atividade: { ...r.execucao.atividade, status: "EM_ANDAMENTO" } } }) as RetratoAtividade;
+    await abrirOs("aA");
+    const barra = $("[data-barra-interna]")!;
+    expect(barra.hasAttribute("data-rotulos")).toBe(true);
+    const nome = (sel: string) => { const b = barra.querySelector(sel)!; return [b.getAttribute("aria-label"), texto(b.querySelector("[data-rotulo-barra]"))]; };
+    expect(nome("[data-abrir-camera-rapida]")).toEqual(["Câmera rápida", "Câmera"]);
+    expect(nome("[data-mais-acoes]")).toEqual(["Mais ações", "Mais"]);
+    expect(nome("[data-abrir-comentarios]")).toEqual(["Comentários", "Chat"]);
+    // o rótulo é só para quem vê: o leitor de tela lê o aria-label (sem repetir)
+    expect([...barra.querySelectorAll("[data-rotulo-barra]")].every((r) => r.getAttribute("aria-hidden") === "true")).toBe(true);
   });
 
   it("(10) equipamentos (A18 + item 17): na ordem do relatório (bloco, sala, nome), o chip 'Feito' verde com ✓; o número na aba", async () => {

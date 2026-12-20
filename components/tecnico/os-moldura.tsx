@@ -26,6 +26,7 @@ import { estadoDaLinha, identidadeDaOs, semTravessao, textoQr } from "@/lib/tecn
 import { BarraTipo, LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
 import { partesCurtas, textoDaLinha, textoPosicao, type DestinoProximo, type LinhaEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
+import { COM_ROTULO, RotuloDaBarra, useRotulosNaBarra } from "@/components/tecnico/rotulo-barra";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { detalhesDaOs, PRIORIDADE_DESTAQUE } from "@/lib/tecnico/topo-os";
@@ -126,8 +127,11 @@ export function TopoOs({ r, x, agora, previa, acoes }: {
   const nAcoes = [rotaVisivel].filter(Boolean).length;
   return (
     <header className="-mx-4 -mt-4 px-4 pt-3 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
+      {/* G10 (teste de campo 19/12, OS-4479): o título "Higieniz… · OS-4479" fica sempre na barra (antes só aparecia
+          depois de rolar e, no alto, sobravam os ícones sem nome); o corte continua no tipo, com o nº da OS inteiro
+          (g1-24, QA-43). Os ícones ganham o rótulo curto embaixo (Enviado, Câmera, Mais, Chat) */}
       <BarraInterna voltar={{ rotulo: "Meu dia", onClick: () => voltarPara({ ver: "dia" }) }} titulo={tituloDaBarra(id.tipo, c.osNumero)} data-voltar-os
-        direita={<>{acoes}<BotaoComentarios x={x} className="w-11 h-11" /></>} />
+        tituloFixo rotulos direita={<>{acoes}<BotaoComentarios x={x} className="w-11 h-11" /></>} />
       <div className="flex items-start gap-1">
         {/* A18: a cor do tipo de OS é a barra fina ao lado da identidade (não mais o ponto) */}
         <div className="min-w-0 flex-1 flex gap-3">
@@ -334,18 +338,23 @@ export function AcoesDaBarraOs({ menu, camera, cameraGerais }: {
 }) {
   const [maisAberto, setMaisAberto] = useState(false);
   const fechar = () => setMaisAberto(false);
+  // G10: na barra da OS (BarraInterna com `rotulos`), o nome curto embaixo de cada ícone
+  const rotulos = useRotulosNaBarra();
   return (
     <>
       {camera && (
         <button type="button" onClick={camera} aria-label={cameraGerais ? cameraGerais.aviso ?? "Fotos gerais da OS" : "Câmera rápida"} title={cameraGerais ? "Fotos gerais da OS" : "Câmera rápida"}
           disabled={cameraGerais?.desligada} data-abrir-camera-rapida data-camera-gerais={cameraGerais ? "" : undefined}
-          className={cn(ICONE_BARRA, "text-primary-700")}>
-          <Camera className="w-6 h-6" aria-hidden /><span className="sr-only">{cameraGerais ? "Fotos gerais da OS" : "Câmera rápida"}</span>
+          className={cn(ICONE_BARRA, rotulos && COM_ROTULO, "text-primary-700")}>
+          <Camera className="w-6 h-6" aria-hidden />
+          {/* G10: com o rótulo à vista, o nome inteiro fica só no aria-label (sem o texto escondido repetido) */}
+          {rotulos ? <RotuloDaBarra texto={cameraGerais ? "Fotos" : "Câmera"} /> : <span className="sr-only">{cameraGerais ? "Fotos gerais da OS" : "Câmera rápida"}</span>}
         </button>
       )}
       {menu && (
-        <button type="button" onClick={() => setMaisAberto(true)} aria-label="Mais ações" title="Mais ações" data-mais-acoes className={cn(ICONE_BARRA, "text-ink")}>
+        <button type="button" onClick={() => setMaisAberto(true)} aria-label="Mais ações" title="Mais ações" data-mais-acoes className={cn(ICONE_BARRA, rotulos && COM_ROTULO, "text-ink")}>
           <MoreHorizontal className="w-6 h-6" aria-hidden />
+          <RotuloDaBarra texto="Mais" />
         </button>
       )}
       {maisAberto && menu && typeof document !== "undefined" && createPortal(

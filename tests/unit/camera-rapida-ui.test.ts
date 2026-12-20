@@ -207,12 +207,12 @@ describe("atalho grande e câmera em rajada", () => {
   it("na OS: 'Câmera rápida' na barra fina do topo (sempre à mão, sem cobrir a lista), com alvo de 44 px", async () => {
     await abrirOs();
     const b = $("[data-abrir-camera-rapida]")!;
-    expect(texto(b)).toBe("Câmera rápida");
+    // G10 (19/12): o rótulo curto à vista embaixo do ícone; o nome inteiro no aria-label
+    expect(texto(b)).toBe("Câmera");
     expect(b.getAttribute("aria-label")).toBe("Câmera rápida");
-    expect(b.className).toContain("touch-target");
+    expect(b.className).toContain("touch-target"); // 44 px de largura e altura no mínimo
     expect(b.closest("[data-barra-interna]")).toBeTruthy();
     expect(b.closest("[data-rodape-os]")).toBeNull();
-    expect(b.className).toContain("w-11");
     expect(b.className).toContain("h-11");
   });
 
