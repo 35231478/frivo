@@ -8,7 +8,7 @@
  *  - Fornecedor não cadastrado: "Cadastrar fornecedor" no próprio campo, com o cadastro já preenchido pelo XML; salvo,
  *    já fica escolhido.
  *  - Boleto: forma Boleto com a linha; o que o boleto não traz fica vazio e marcado "Não encontrado".
- *  - Foto ou PDF (PR2): vai para a leitura com IA; o aviso diz "lida pela IA"; o que ela leu com dúvida fica a conferir.
+ *  - Foto ou PDF (PR2): vai para a leitura com IA; o aviso é o mesmo (sem cara de IA); o que ela leu com dúvida fica a conferir.
  *  - Módulo Frivo IA desligado ou Clonar: sem o botão.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -211,7 +211,7 @@ describe("Ler documento: XML da NF-e", () => {
 });
 
 describe("Ler documento: boleto", () => {
-  it("Colar linha do boleto: forma Boleto com a linha; o que o boleto não traz fica vazio e marcado", async () => {
+  it("Colar linha do boleto: forma Boleto com a linha; competência = vencimento, a conferir; o resto que o boleto não traz fica vazio e marcado", async () => {
     leituraResposta = { status: 200, corpo: completa(lerBoletoDespesa(BOLETO, new Date("2022-05-01T12:00:00Z")), null) };
     await montar();
     await clicar($("[data-botao-ler-documento]"));
@@ -221,8 +221,11 @@ describe("Ler documento: boleto", () => {
     expect((posts("/api/contas-pagar/ler-documento")[0].corpo as FormData).get("texto")).toBe(BOLETO);
     expect(txt($("[data-aviso-leitura]"))).toBe("Preenchido pelo boleto. Confira os campos marcados.");
     expect(($('[data-campo-boleto="boleto"] input') as HTMLInputElement).value).toBe(BOLETO);
-    expect(txt(campo("dataCompetencia"))).toContain("Não encontrado no documento");
-    expect(valorDe("dataCompetencia")).toBe("");
+    // Sem data de emissão no boleto: a competência é o vencimento, marcada para conferir
+    expect(txt(campo("dataCompetencia"))).toContain("Igual ao vencimento: confira");
+    expect(campo("dataCompetencia")!.className).toContain("bg-atencao-claro");
+    expect(valorDe("dataCompetencia")).toBe(valorDe("dataVencimento"));
+    expect(valorDe("dataCompetencia")).not.toBe("");
     expect(txt(campo("codigoReferencia"))).toContain("Não encontrado no documento");
     expect(txt(campo("fornecedorId"))).toContain("Não encontrado no documento");
     expect(txt(campo("valor"))).toContain("Lido do documento: confira");
@@ -232,13 +235,13 @@ describe("Ler documento: boleto", () => {
 });
 
 describe("Ler documento: foto ou PDF, lidos pela IA (PR2)", () => {
-  it("a foto vai para a leitura; o aviso diz que a IA leu; o que ela leu com dúvida também fica a conferir", async () => {
+  it("a foto vai para a leitura; o aviso é o mesmo de sempre (sem falar de IA); o que ela leu com dúvida também fica a conferir", async () => {
     const l = { ...lerXmlNfeDespesa(XML_4521), origem: "ia" as const, duvidosos: ["numeroDocumento" as const] };
     leituraResposta = { status: 200, corpo: { ...completa(l, { id: "f1", nome: "Frigelar", ativo: true }), conferir: ["valor", "vencimento", "numeroDocumento"] } };
     await montar();
     await enviarArquivo("foto", "danfe.jpg", "[data-arquivo-foto]", "image/jpeg");
     expect((posts("/api/contas-pagar/ler-documento")[0].corpo as FormData).get("arquivo")).toBeInstanceOf(Blob);
-    expect(txt($("[data-aviso-leitura]"))).toBe("Preenchido pela NF-e 4521, lida pela IA. Confira os campos marcados.");
+    expect(txt($("[data-aviso-leitura]"))).toBe("Preenchido pela NF-e 4521. Confira os campos marcados.");
     expect(txt(campo("codigoReferencia"))).toContain("Lido do documento: confira");
     expect(txt(campo("dataCompetencia"))).not.toContain("confira");
     expect(valorDe("descricao")).toBe("NF-e 4521 · Frigelar");
@@ -250,7 +253,7 @@ describe("Ler documento: foto ou PDF, lidos pela IA (PR2)", () => {
     leituraResposta = { status: 200, corpo: completa(l, null) };
     await montar();
     await enviarArquivo("%PDF-1.4", "recibo.pdf", "[data-arquivo-foto]", "application/pdf");
-    expect(txt($("[data-aviso-leitura]"))).toBe("Preenchido pelo recibo 12, lido pela IA. Confira os campos marcados.");
+    expect(txt($("[data-aviso-leitura]"))).toBe("Preenchido pelo recibo 12. Confira os campos marcados.");
     expect(txt(campo("dataCompetencia"))).toContain("Não encontrado no documento");
     expect(campo("chaveNfe")).toBeNull();
   });

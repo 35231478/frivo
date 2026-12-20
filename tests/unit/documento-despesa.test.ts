@@ -189,11 +189,12 @@ describe("O que a Nova despesa recebe (preenchimentoDaLeitura)", () => {
     expect(p.parcelas).toBeUndefined();
   });
 
-  it("boleto: forma Boleto, valor e vencimento a conferir; fornecedor, número e emissão vazios e marcados", () => {
+  it("boleto: forma Boleto; competência = vencimento (sem emissão no boleto), valor e vencimento a conferir; fornecedor e número vazios e marcados", () => {
     const p = preenchimentoDaLeitura(completa(lerBoletoDespesa(BANCARIO.linha, new Date("2022-05-01T12:00:00Z"))));
-    expect(p.campos).toEqual({ contraparteId: "", competencia: "", descricao: "Boleto", valor: 214.03, codigoReferencia: "", vencimento: "2022-05-10", forma: "BOLETO" });
+    expect(p.campos).toEqual({ contraparteId: "", competencia: "2022-05-10", descricao: "Boleto", valor: 214.03, codigoReferencia: "", vencimento: "2022-05-10", forma: "BOLETO" });
     expect(p.destaques).toEqual({
-      contraparte: "naoLido", dataCompetencia: "naoLido", descricao: "lido", valor: "conferir", codigoReferencia: "naoLido", dataVencimento: "conferir", forma: "lido",
+      contraparte: "naoLido", dataCompetencia: "conferir", descricao: "lido", valor: "conferir", codigoReferencia: "naoLido", dataVencimento: "conferir", forma: "lido",
     });
+    expect(p.dicas).toEqual({ dataCompetencia: "Igual ao vencimento: confira" });
   });
 });

@@ -122,7 +122,7 @@ const valorOk = (v: number | null) => (v != null && v > 0 && v < 100_000_000 ? c
  */
 export function sanearLeituraIa(bruto: unknown, hoje: Date = new Date()): LeituraDocumento {
   const p = RespostaDocumento.safeParse(bruto);
-  if (!p.success) throw new ErroDocumento("A IA devolveu uma resposta em formato inesperado. Tente de novo.", 502);
+  if (!p.success) throw new ErroDocumento("Não foi possível ler o documento agora.", 502);
   const r = p.data;
   if (!r.legivel) throw new ErroDocumento(`Não consegui ler este documento${r.problema_imagem ? ` (${r.problema_imagem})` : ""}. Tente outra foto ou preencha à mão.`, 422);
 

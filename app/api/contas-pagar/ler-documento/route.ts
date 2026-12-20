@@ -14,6 +14,19 @@ import { completarLeitura } from "@/lib/financeiro/documento-despesa-server";
 // A leitura com IA: até 2 tentativas de 25 s
 export const maxDuration = 60;
 
+/**
+ * O que a tela mostra para cada falha do leitor de imagem (lib/ocr-ia.ts, o mesmo do equipamento e do CRLV): as mensagens
+ * de lá falam de IA e da chave da Anthropic; aqui a pessoa só precisa saber o que fazer (regra: sem cara de IA na tela).
+ */
+const MSG_TELA: Record<number, string> = {
+  400: "Não consegui abrir este arquivo.",
+  413: "Arquivo grande demais para ler.",
+  422: "Não consegui ler este documento. Tente outra foto ou preencha à mão.",
+  429: "Muitas leituras ao mesmo tempo. Tente de novo em instantes.",
+  503: "A leitura de foto e PDF está indisponível agora.",
+  504: "A leitura demorou demais.",
+};
+
 /** O maior arquivo aceito aqui (a foto tem 5 MB; ela chega reduzida pela tela) */
 const TAMANHO_MAX = 10 * 1024 * 1024;
 
@@ -54,7 +67,7 @@ export async function POST(req: NextRequest) {
   // Foto ou PDF: a leitura com IA (o tamanho antes, para não contar como pedido)
   if (r.tipo === "imagem" && bytes!.length > TAMANHO_MAX_FOTO) return NextResponse.json({ erro: "Foto maior que 5 MB." }, { status: 413 });
   if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA)
-    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde ou preencha à mão.` }, { status: 429 });
+    return NextResponse.json({ erro: "Limite de leituras por hora atingido. Tente mais tarde ou preencha à mão." }, { status: 429 });
   const ctx = { empresaId, usuarioId, permissoes: {} as Permissoes };
   const pergunta = `[contas a pagar] ler documento — ${r.tipo === "pdf" ? "PDF" : "foto"}`;
   const inicio = Date.now();
@@ -70,7 +83,9 @@ export async function POST(req: NextRequest) {
     if (!conhecido) console.error("[ler-documento] leitura com IA falhou:", e);
     const mensagem = conhecido ? e.message : "Não foi possível ler o documento agora.";
     const status = conhecido ? e.status : 502;
+    // Em ia_uso fica o motivo técnico; na tela, o texto da leitura (sem falar de IA nem de chave)
     await registrarUso({ ctx, pergunta, erro: mensagem, duracaoMs: Date.now() - inicio });
-    return NextResponse.json({ erro: `${mensagem}${status >= 500 ? " Preencha à mão ou tente de novo." : ""}`, fallback: true }, { status });
+    const naTela = e instanceof ErroDocumento ? mensagem : MSG_TELA[status] ?? "Não foi possível ler o documento agora.";
+    return NextResponse.json({ erro: `${naTela}${status >= 500 ? " Preencha à mão ou tente de novo." : ""}`, fallback: true }, { status });
   }
 }

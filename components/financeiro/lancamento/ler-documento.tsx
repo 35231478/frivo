@@ -17,14 +17,17 @@ import type { CampoDestacavel, DestaqueCampo, PreenchimentoDocumento } from "@/c
  * vazio e marcado (nunca um valor inventado); valor e vencimento lidos ficam "a conferir" (o Salvar é a confirmação).
  * O fornecedor só entra quando está cadastrado na empresa; a descrição usa o nome do cadastro. A categoria vem do
  * histórico desse fornecedor (marcada como sugestão, com quantas contas a usaram) e o arquivo lido vai para a aba Anexo.
+ * No boleto sem data de emissão, a competência é o vencimento, marcada para conferir.
  */
 export function preenchimentoDaLeitura(lc: LeituraCompleta, arquivo?: File | null): PreenchimentoDocumento {
   const l = lc.leitura;
   // Valor e vencimento sempre a conferir; na leitura por IA, também o que ela leu com dúvida
   const conferir = new Set<string>(lc.conferir);
   const marca = (lido: boolean, campo: CampoDocumento): DestaqueCampo => (!lido ? "naoLido" : conferir.has(campo) ? "conferir" : "lido");
+  // Boleto sem data de emissão: a competência é o vencimento, a conferir (em vez de ficar em branco)
+  const competenciaDoVencimento = l.tipo === "BOLETO" && !l.dataEmissao && !!l.vencimento;
   const destaques: Partial<Record<CampoDestacavel, DestaqueCampo>> = {
-    dataCompetencia: marca(!!l.dataEmissao, "dataEmissao"),
+    dataCompetencia: competenciaDoVencimento ? "conferir" : marca(!!l.dataEmissao, "dataEmissao"),
     descricao: "lido",
     valor: marca(l.valor != null, "valor"),
     codigoReferencia: marca(!!l.numeroDocumento, "numeroDocumento"),
@@ -40,7 +43,7 @@ export function preenchimentoDaLeitura(lc: LeituraCompleta, arquivo?: File | nul
   return {
     campos: {
       contraparteId: lc.fornecedor?.id ?? "",
-      competencia: l.dataEmissao ?? "",
+      competencia: (competenciaDoVencimento ? l.vencimento : l.dataEmissao) ?? "",
       descricao: descricaoDaLeitura(l, lc.fornecedor?.nome),
       valor: l.valor,
       codigoReferencia: l.numeroDocumento ?? "",
@@ -50,7 +53,10 @@ export function preenchimentoDaLeitura(lc: LeituraCompleta, arquivo?: File | nul
     },
     parcelas: l.parcelas.length >= 2 ? l.parcelas.map((p) => ({ vencimento: p.vencimento, valor: p.valor })) : undefined,
     destaques,
-    ...(cat && { dicas: { categoria: dicaDaCategoria(cat.vezes, cat.de) } }),
+    ...((cat || competenciaDoVencimento) && { dicas: {
+      ...(cat && { categoria: dicaDaCategoria(cat.vezes, cat.de) }),
+      ...(competenciaDoVencimento && { dataCompetencia: "Igual ao vencimento: confira" }),
+    } }),
     ...(arquivo && { arquivo }),
   };
 }
@@ -187,10 +193,10 @@ export function AvisoLeitura({ leitura, extras = [] }: { leitura: LeituraComplet
   // "pelo boleto", "pela NF-e 4521", "pelo recibo 12", "pelo documento"
   const artigo = l.tipo === "NFE" || l.tipo === "NFSE" ? "pela" : "pelo";
   const doc = `${artigo} ${l.tipo === "NFE" || l.tipo === "NFSE" ? nome : nome.charAt(0).toLowerCase() + nome.slice(1)}`;
-  const ia = l.origem === "ia" ? (artigo === "pela" ? ", lida pela IA" : ", lido pela IA") : "";
+  // O mesmo texto qualquer que seja a leitura (regra do Edione: sem cara de IA nos textos da tela)
   return (
     <div className="rounded-lg border border-acento/20 bg-acento-claro px-4 py-2.5 text-sm" role="status" data-aviso-leitura>
-      <p className="text-ink">Preenchido {doc}{ia}. Confira os campos marcados.</p>
+      <p className="text-ink">Preenchido {doc}. Confira os campos marcados.</p>
       {[...leitura.avisos, ...extras].map((a) => (
         <p key={a} className="mt-1 flex items-start gap-1.5 text-atencao-texto" data-aviso-leitura-extra>
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{a}
