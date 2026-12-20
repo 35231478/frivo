@@ -540,11 +540,13 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **Problema:** um link antigo ou digitado à mão com uma situação, forma, tipo ou prioridade que não existe abria
   "Algo deu errado"; o Exportar respondia 500. O valor ia cru para o banco.
 - **Onde:** Contas a pagar (`status`, `forma`), Contas a receber (`forma`), Faturas (`status`, `tipo`), Orçamentos
-  (`tipo`) e Ordens de serviço (`status`, `prioridade`, `origem`). São 9 telas e 7 exportações.
+  (`tipo`) e Ordens de serviço (`status`, `prioridade`, `origem`). São 9 telas e 7 exportações. O valor mínimo e o máximo
+  que não são número (`valorMin=abc`) derrubavam também Contas a receber (tela e Exportar) e Contratos.
 - **Como reproduzir:** `/financeiro/contas-pagar?status=NADA`.
 - **Correção:** o valor desconhecido é ignorado e a lista abre sem esse filtro. Na OS, a origem desconhecida continua sem
   achar nada, que já era a regra.
-- **Conferido:** 17 endereços × 14 parâmetros com `=NADA`, nenhuma falha; os filtros válidos seguem iguais.
+- **Conferido:** 17 endereços × 14 parâmetros de enum com `=NADA` e × 30 parâmetros de número e data com valor inválido,
+  nenhuma falha; os filtros válidos seguem iguais.
 - **PR:** #1145.
 
 ### VP-01: "Boletos em aberto" lista conta sem boleto
