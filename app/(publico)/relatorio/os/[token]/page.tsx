@@ -8,7 +8,6 @@ import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDoToken } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { RelatorioEnvio } from "@/components/relatorio/relatorio-envio";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { SeletorIdioma } from "@/components/relatorio/seletor-idioma";
 import { idiomaDoEndereco, linkNoIdioma, textosRelatorio } from "@/lib/relatorio-os/idioma";
 import { getPortalBranding } from "@/lib/portal-server";
@@ -45,7 +44,7 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
   if (osCancelada(r.dados.status)) return <DocumentoCancelado />;
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` });
   const [config, executadoPor, marca] = await Promise.all([
-    getConfigRelatorio(r.empresaId), executadoPorDoToken(token), peloPortal ? getPortalBranding(r.empresaId) : null,
+    getConfigRelatorio(r.empresaId), executadoPorDoToken(token), getPortalBranding(r.empresaId),
   ]);
   const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
 
@@ -53,7 +52,7 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
     <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-surface-border py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
-          {marca ? (
+          {peloPortal ? (
             <>
               <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
               <a href={`${base}/imprimir`} target="_blank" rel="noopener" data-relatorio-imprimir-portal
@@ -63,7 +62,9 @@ export default async function RelatorioOsPage({ params, searchParams }: { params
             </>
           ) : (
             <>
-              <FrivoLogo size="sm" showSubtitle={false} variant="dark" />
+              {/* Jornada 20/12: este é o link que o cliente recebe (Compartilhar › Link do relatório): o topo é o da empresa
+                  da OS, como no aceite, nunca o do Frivo. O idioma e o envio continuam ao lado */}
+              <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
               <div className="flex items-center gap-2 flex-wrap">
                 <SeletorIdioma base={base} atual={idioma} />
                 <RelatorioEnvio token={token} numero={dados.numeroRelatorio ?? dados.numeroOs} empresaNome={empresaNome} emailDestino={dados.envio.email} whatsappDestino={dados.envio.whatsapp} publicPath={base} consulta={linkNoIdioma("", idioma)} rotulos={{ imprimir: textosRelatorio(idioma).imprimirPdf, email: textosRelatorio(idioma).enviarEmail }} />
