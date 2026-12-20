@@ -549,6 +549,17 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   nenhuma falha; os filtros válidos seguem iguais.
 - **PR:** #1145.
 
+### VF-24: a API grava fatura sem itens, que a tela não deixa
+- **Gravidade:** Baixa. **Situação:** corrigido. **Origem:** corpos malformados nas rotas de gravação (20/12).
+- **Problema:** a tela exige ao menos um serviço ou produto; a API não.
+  - `POST /api/medicoes` sem itens gravava uma fatura de R$ 0,00 em rascunho.
+  - `PUT /api/medicoes/[id]` com `itens: []` apagava todos os itens do rascunho.
+- **Correção:** as duas rotas respondem 400, com a frase da tela no campo `itens`. A fatura com um item segue igual.
+- **Conferido:** nas outras 20 rotas de gravação do financeiro, 11 corpos malformados (nulo, lista, texto, JSON quebrado,
+  tipos trocados, valores enormes): nenhum erro 500. Duas rotas aceitam corpo vazio de propósito: o editar parcial da
+  conta e a perda, cujo motivo é opcional também na tela.
+- **PR:** #1150.
+
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
 - **Problema:** em Faturas, a seção se chama "Boletos em aberto", mas lista toda conta em aberto. A conta sem boleto aparece
