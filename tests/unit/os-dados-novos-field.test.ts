@@ -208,6 +208,25 @@ async function digitar(el: Element | null, v: string) {
 }
 const soLeitura = () => montarPermissoes({ ordens: ["visualizar"] });
 
+describe("Reescrever texto da Descrição", () => {
+  it("só o texto, sem o brilho da IA (como o Resumo da OS); enquanto pede, \"Reescrevendo…\" e nada de ícone", async () => {
+    let responder: (r: Response) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((ok) => { responder = ok; })));
+    const { ReescreverDescricao } = await import("@/components/os/ficha/reescrever-descricao");
+    await montar(createElement(ReescreverDescricao, { osId: "os1", descricao: "trocar capacitor split recepcao" }));
+    expect(texto("[data-reescrever-texto]")).toBe("Reescrever texto");
+    expect($("[data-reescrever-descricao] svg")).toBeNull();
+    await clicar($("[data-reescrever-texto]"));
+    expect(texto("[data-reescrever-texto]")).toBe("Reescrevendo…");
+    expect($("[data-reescrever-texto]")!.getAttribute("aria-busy")).toBe("true");
+    expect($("[data-reescrever-descricao] svg")).toBeNull();
+    await act(async () => { responder(new Response(JSON.stringify({ texto: "Trocar o capacitor do split da recepção." }), { status: 200 })); });
+    await esperar();
+    expect(texto("[data-sugestao-descricao] p.whitespace-pre-wrap")).toBe("Trocar o capacitor do split da recepção.");
+    expect(fonte("components/os/ficha/reescrever-descricao.tsx")).not.toMatch(/\bSparkles\b/);
+  });
+});
+
 describe("Resumo da OS na tela", () => {
   const OS = { id: "os1", descricao: "Trocar o capacitor do split da recepção.", atividades: [] };
 
