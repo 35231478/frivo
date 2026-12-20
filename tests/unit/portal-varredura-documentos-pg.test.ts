@@ -121,15 +121,15 @@ describe.skipIf(!URL_PG)("Varredura do portal: Documentos e Agenda (PostgreSQL r
     expect(alheio).not.toContain("Loja do outro");
   });
 
-  it("Agenda: o filtro de local; as especialidades conforme a configuração; a atrasada sem 'era ... — a reagendar'", async () => {
+  it("Agenda: o filtro de local; só o nome do técnico; a atrasada sem 'era ... — a reagendar'", async () => {
     entrar();
     const todas = await agenda();
     for (const n of ["OS-203", "OS-204", "OS-205"]) expect(todas).toContain(n);
     expect(todas).toContain("Rafael Souza");
-    // PJ4.2 (decisão 8): a empresa mostra as especialidades (o padrão), e a Agenda também; desligada, só o nome
-    expect(todas).toContain("Refrigeração");
-    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", mostrarEspecialidadesTecnico: false }, update: { mostrarEspecialidadesTecnico: false } });
-    expect(await agenda()).not.toContain("Refrigeração");
+    // Decisão 10 (jornada 20/12): mesmo com a empresa mostrando as especialidades (o padrão), a Agenda leva só o
+    // nome; a especialidade fica no detalhe da visita
+    expect(todas).not.toContain("Refrigeração");
+    expect(todas).not.toContain("especialista em");
     expect(todas).not.toMatch(/era \d{2}\/\d{2}\/\d{4}/);
     expect(todas).toMatch(/Prevista \d{2}\/\d{2}\/\d{4}/);
     expect(todas).not.toMatch(/OS-20\d · /);
