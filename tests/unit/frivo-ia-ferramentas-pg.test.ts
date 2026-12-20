@@ -104,6 +104,14 @@ describe.skipIf(!URL_PG)("Frivo IA › ferramentas da Fase 1 (PostgreSQL real)",
       { id: "os1", empresaId: "e1", numero: "OS-101", clienteId: "c1", unidadeId: "un1", criadoPorId: "u1", descricao: "Preventiva mensal", status: "AGENDADA" },
       { id: "os2", empresaId: "e1", numero: "OS-102", clienteId: "c1", unidadeId: "un1", criadoPorId: "u1", descricao: "Corretiva", status: "CONCLUIDA", dataConclusao: hora("2026-12-10T10:00") },
       { id: "osx", empresaId: "e2", numero: "OS-900", clienteId: "cx", unidadeId: "unx", criadoPorId: "u2", descricao: "SIGILOSO", status: "AGENDADA" },
+      // cancelada: a lista de OS (sem filtro de status) a esconde, então o histórico também
+      { id: "os3", empresaId: "e1", numero: "OS-103", clienteId: "c1", unidadeId: "un1", criadoPorId: "u1", descricao: "Desistiu", status: "CANCELADA" },
+    ] });
+    await prisma.contrato.createMany({ data: [
+      { id: "ct1", empresaId: "e1", clienteId: "c1", numero: "CT-01", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: dia("2026-01-01"), status: "ATIVO", valorMensal: 900 },
+      // cancelado: fora da lista padrão de Contratos, então fora da contagem
+      { id: "ct2", empresaId: "e1", clienteId: "c1", numero: "CT-02", tipo: "INSTALACAO", dataInicio: dia("2025-01-01"), status: "CANCELADO" },
+      { id: "ctx", empresaId: "e2", clienteId: "cx", numero: "CT-SIGILOSO", tipo: "INSTALACAO", dataInicio: dia("2026-01-01"), status: "ATIVO" },
     ] });
     await prisma.atividadeOs.createMany({ data: [
       { id: "a1", empresaId: "e1", ordemServicoId: "os1", titulo: "Visita", tecnicoId: "t1", dataAgendada: hora("2026-12-15T09:00"), status: "AGENDADA" },
@@ -204,6 +212,11 @@ describe.skipIf(!URL_PG)("Frivo IA › ferramentas da Fase 1 (PostgreSQL real)",
     expect(titulos).toEqual(["Ordens de serviço", "Equipamentos", "Contratos"]);
     expect(r.listas[0].itens.map((i: any) => i.href).sort()).toEqual(["/ordens/os1", "/ordens/os2"]);
     expect(r.listas[1].itens[0]).toMatchObject({ rotulo: "Split sala 3", href: "/equipamentos/eq1" });
+    // Contratos: a contagem da lista de Contratos do cliente (o cancelado fica fora, como na tela), status por extenso
+    expect(r.listas[2]).toMatchObject({ quantidade: 1, href: "/contratos?clienteId=c1", unidade: ["contrato", "contratos"] });
+    expect(r.listas[2].itens).toEqual([expect.objectContaining({ rotulo: "CT-01", valor: 900, href: "/contratos/ct1" })]);
+    expect(r.listas[2].itens[0].detalhe).toMatch(/^Ativo · /);
+    expect(r.listas[0].itens.find((i: any) => i.href === "/ordens/os1").detalhe).toMatch(/^Agendada · /);
     // Nome ambíguo: devolve os candidatos, não escolhe sozinho
     const amb = await rodar("historico_cliente", { cliente: "11222333000" });
     expect(amb.encontrado).toBe(false);
@@ -242,6 +255,52 @@ describe.skipIf(!URL_PG)("Frivo IA › ferramentas da Fase 1 (PostgreSQL real)",
     // A entrada não aceita empresa nem usuário: o schema estrito recusa
     expect((await ia.executarFerramenta("contas_receber", { situacao: "vencidas", empresaId: "e2" }, ctx())).ok).toBe(false);
     expect((await ia.executarFerramenta("historico_cliente", { cliente: "Mercado", empresaId: "e2" }, ctx())).ok).toBe(false);
+  });
+
+  it("PR3 › resposta com lista clicável: a conversa inteira devolve a lista da ferramenta, com o número do card do Painel", async () => {
+    const { responderPergunta } = await import("@/lib/ia/assistente");
+    const { dadosReceberPagar } = await import("@/lib/dashboard/visao-geral-server");
+    const { ListaRespostaIA } = await import("@/components/ia/lista-resposta-ia");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { formatarMoeda } = await import("@/lib/utils");
+    // A IA (simulada) pede as vencidas e o histórico, depois responde com um número ERRADO no texto: a lista não
+    // depende do texto, sai do resultado da ferramenta
+    const roteiro = [
+      { stop_reason: "tool_use", content: [
+        { type: "tool_use", id: "t1", name: "contas_receber", input: { situacao: "vencidas" } },
+        { type: "tool_use", id: "t2", name: "historico_cliente", input: { cliente: "Hospital Santa Clara" } },
+      ] },
+      { stop_reason: "end_turn", content: [{ type: "text", text: "São 999 contas vencidas." }] },
+    ];
+    let passo = 0;
+    const cliente = { beta: { messages: { create: async () => ({ model: "m", usage: { input_tokens: 1, output_tokens: 1 }, ...roteiro[passo++] }) } } } as any;
+    const r = await responderPergunta({ pergunta: "Quem está devendo?", ctx: ctx(), cliente });
+
+    const painel = await dadosReceberPagar("e1", { receber: true }, AGORA);
+    expect(r.listas.map((l) => l.titulo)).toEqual([expect.stringMatching(/vencid/i), "Ordens de serviço", "Equipamentos", "Contratos"]);
+    const vencidas = r.listas[0];
+    expect([vencidas.total, vencidas.quantidade]).toEqual([painel.receber!.vencidos.valor, painel.receber!.vencidos.quantidade]);
+
+    const html = renderToStaticMarkup(createElement(ListaRespostaIA, { lista: vencidas }));
+    expect(html).toContain(`4 contas · ${formatarMoeda(1650)}`);
+    expect(html).toContain('href="/financeiro/contas-receber?card=VENCIDO&amp;periodo=todos&amp;clienteId=c1"');
+    expect(html).toContain("Hospital Santa Clara");
+    expect(html).toContain(formatarMoeda(1300));
+    expect(html).toContain("Abrir na tela");
+    expect(html).not.toContain("999");
+    // O texto da injeção (nome de cliente) aparece como texto escapado, nunca como marcação
+    expect(html).not.toMatch(/<script|javascript:/i);
+
+    // Técnico (com clientes e até financeiro marcados): a lista do histórico chega sem nenhum valor
+    const tecnico = ctx({ ...PRESETS.TECNICO, clientes: { visualizar: true }, financeiro: { visualizar: true, contasReceber: true } } as Permissoes, "TECNICO");
+    passo = 0;
+    roteiro[0] = { stop_reason: "tool_use", content: [{ type: "tool_use", id: "t2", name: "historico_cliente", input: { cliente: "Hospital Santa Clara" } }] };
+    const rt = await responderPergunta({ pergunta: "Histórico do Santa Clara", ctx: tecnico, cliente });
+    expect(rt.listas.length).toBeGreaterThan(0);
+    expect(rt.listas.some((l) => l.total != null || l.itens.some((i) => i.valor != null))).toBe(false);
+    const htmlT = rt.listas.map((l) => renderToStaticMarkup(createElement(ListaRespostaIA, { lista: l }))).join("");
+    expect(htmlT).not.toMatch(/R\$|3333-0001/);
   });
 
   it("isolamento: a empresa 2 vê só o que é dela, pelas mesmas ferramentas", async () => {
