@@ -147,11 +147,14 @@ function Cartoes({ itens, hoje }: { itens: EquipamentoPortal[]; hoje: string }) 
           <Link href={href(e)} className="flex items-center gap-3 px-4 py-3 active:bg-surface-page" data-equipamento-portal={e.id}>
             <FotoEquipamento src={e.foto} nome={e.nome} tamanho="md" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-ink truncate" data-nome-equipamento>{e.nome}</p>
-              {/* o local e, ao lado, o tipo em cinza mais claro, sem "·" (padrão visual) */}
-              <p className="text-xs truncate" data-local-tipo-cartao>
+              {/* Jornada 20/12: sem nome cadastrado, o nome é "Split Hi-Wall (parede) Gree — 9.000 BTU/h" e no iPhone cortava
+                  na capacidade ("Gree — 9...."): os equipamentos de uma escola ficavam todos iguais. Agora quebra em 2 linhas */}
+              <p className="text-sm font-medium text-ink line-clamp-2 break-words" data-nome-equipamento>{e.nome}</p>
+              {/* o local e, ao lado, o tipo em cinza mais claro, sem "·" (padrão visual); o tipo não se repete quando o nome
+                  já começa por ele, e a sala não some no corte */}
+              <p className="text-xs break-words" data-local-tipo-cartao>
                 <span className="text-ink-muted">{e.setor ?? e.local}</span>
-                {e.tipo && <>{(e.setor ?? e.local) ? " " : null}<span className="text-ink-subtle">{e.tipo}</span></>}
+                {e.tipo && !e.nome.startsWith(e.tipo) && <>{(e.setor ?? e.local) ? " " : null}<span className="text-ink-subtle">{e.tipo}</span></>}
               </p>
               <div className="mt-1 flex items-start gap-x-3 gap-y-1 flex-wrap">
                 <Situacao e={e} hoje={hoje} tamanho="sm" />

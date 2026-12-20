@@ -142,6 +142,9 @@ describe("navegação do portal", () => {
     await montar(createElement(PortalShell, { contatoNome: "Paula Exemplo", clienteNome: "Hospital Fictício", branding: BRANDING, permissoes: TODAS, obras: true, children: createElement("p") } as any));
     expect(txt($("[data-portal-empresa]"))).toBe("Clima Fictício");
     expect(txt($("[data-portal-cliente]"))).toBe("Hospital Fictício");
+    // sem logo, o nome da empresa e "Portal do cliente · ..." aparecem em toda largura
+    expect($("[data-portal-empresa]")!.className).not.toContain("hidden");
+    expect($("[data-portal-cliente-linha]")!.className).toContain("truncate");
     expect($$("[data-nav-lateral] a").map(txt)).toEqual(["Início", "Chamados", "Equipamentos", "Agenda", "Documentos", "Faturas", "Obras"]);
     expect($$("[data-nav-inferior] a").map(txt)).toEqual(["Início", "Chamados", "Equip.", "Agenda"]);
     // a tela atual está no "Mais": o botão fica marcado
@@ -151,6 +154,17 @@ describe("navegação do portal", () => {
     expect($("[data-nav-mais-aberto] a[aria-current='page']")!.getAttribute("href")).toBe("/portal/financeiro");
   });
 
+  it("jornada 20/12: com o logo, no celular o logo diz a empresa e a linha mostra o cliente inteiro (até 2 linhas)", async () => {
+    caminho = "/portal/dashboard";
+    const { PortalShell } = await import("@/components/portal/portal-shell");
+    await montar(createElement(PortalShell, { contatoNome: "Carlos", clienteNome: "Colégio Novo Horizonte", branding: { ...BRANDING, logo: "/logo.png" }, permissoes: TODAS, obras: false, children: createElement("p") } as any));
+    expect($("[data-portal-empresa]")!.className).toContain("hidden sm:block");
+    const linha = $("[data-portal-cliente-linha]")!;
+    expect(linha.className).toContain("line-clamp-2");
+    expect(linha.className).toContain("sm:truncate");
+    expect(linha.querySelector("span")!.className).toBe("hidden sm:inline"); // "Portal do cliente ·" só da tela média para cima
+    expect(txt($("[data-portal-cliente]"))).toBe("Colégio Novo Horizonte");
+  });
   it("com até 5 itens, todos na barra e sem 'Mais'", async () => {
     caminho = "/portal/dashboard";
     const { PortalShell } = await import("@/components/portal/portal-shell");

@@ -237,7 +237,9 @@ describe.skipIf(!URL_PG)("Ler documento da Nova despesa (PostgreSQL real)", () =
       try {
         const r = await ler({ arquivo: FOTO, nome: "x.jpg" });
         expect(r.status).toBe(503);
-        expect(r.json).toMatchObject({ fallback: true, erro: expect.stringContaining("Preencha à mão") });
+        expect(r.json).toMatchObject({ fallback: true, erro: "A leitura de foto e PDF está indisponível agora. Preencha à mão ou tente de novo." });
+        // Sem cara de IA na tela: nem IA nem a chave da Anthropic no texto (o motivo técnico fica em ia_uso)
+        expect(r.json.erro).not.toMatch(/\bIA\b|Anthropic|chave/);
         expect(ia.pedidos).toHaveLength(0);
       } finally { process.env.ANTHROPIC_API_KEY = chave; }
     });
@@ -248,6 +250,7 @@ describe.skipIf(!URL_PG)("Ler documento da Nova despesa (PostgreSQL real)", () =
       await prisma.iaUso.createMany({ data: Array.from({ length: 40 }, () => ({ empresaId: "e1", usuarioId: "u-e1", modelo: "m", pergunta: "p" })) });
       const r = await ler({ arquivo: FOTO, nome: "x.jpg" });
       expect(r.status).toBe(429);
+      expect(r.json.erro).toBe("Limite de leituras por hora atingido. Tente mais tarde ou preencha à mão.");
       expect(ia.pedidos).toHaveLength(0);
       await prisma.iaUso.deleteMany();
     });
