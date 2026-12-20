@@ -11,7 +11,7 @@
  * Regra que não muda: o campo que o documento não traz fica VAZIO (null) e é listado em `naoLidos`; nada é inventado.
  * Valor e vencimento são sempre marcados para a pessoa conferir, e nada é gravado aqui: quem grava é o Salvar da tela.
  */
-import { ErroNfe, TAMANHO_MAX_XML, lerNfe } from "@/lib/compras/nfe";
+import { ErroNfe, TAMANHO_MAX_XML, lerNfe, type EnderecoNfe } from "@/lib/compras/nfe";
 import { lerBoleto } from "@/lib/financeiro/boleto";
 import { chaveDiaBR } from "@/lib/fuso";
 
@@ -53,6 +53,10 @@ export interface LeituraDocumento {
   chaveNfe: string | null;
   /** Para quem a NF-e foi emitida (só dígitos): a rota avisa quando não é a empresa */
   destinatarioDocumento: string | null;
+  /** O contato e o endereço do fornecedor (o "Cadastrar fornecedor" da Nova despesa já abre com eles) */
+  fornecedorTelefone: string | null;
+  fornecedorEmail: string | null;
+  fornecedorEndereco: string | null;
 }
 
 export class ErroDocumento extends Error {
@@ -62,7 +66,31 @@ export class ErroDocumento extends Error {
 const vazia = (origem: OrigemLeitura, tipo: TipoDocumento): LeituraDocumento => ({
   origem, tipo, fornecedorDocumento: null, fornecedorNome: null, numeroDocumento: null, dataEmissao: null, valor: null,
   vencimento: null, parcelas: [], linhaDigitavel: null, codigoBarras: null, chaveNfe: null, destinatarioDocumento: null,
+  fornecedorTelefone: null, fornecedorEmail: null, fornecedorEndereco: null,
 });
+
+/** Palavras que ficam minúsculas no meio do nome ("Comercio e Distribuicao"); siglas societárias ficam em maiúsculas */
+const MINUSCULAS = new Set(["e", "de", "da", "do", "das", "dos", "di", "du", "em", "na", "no", "para", "com"]);
+const SIGLAS = new Set(["ME", "EPP", "EIRELI", "SA", "S/A", "S.A.", "S.A", "LTDA-ME", "MEI", "SP", "RJ", "MG", "PR", "SC", "RS"]);
+
+/**
+ * O nome como se escreve: a razão social do XML vem toda em maiúsculas ("FRIGELAR COMERCIO E DISTRIBUICAO S.A.") e
+ * vira "Frigelar Comercio e Distribuicao S.A.". Nome que já tem minúsculas fica como está. Sem acento inventado.
+ */
+export function nomeLegivel(nome: string | null | undefined): string {
+  const s = (nome ?? "").replace(/\s+/g, " ").trim();
+  if (!s || /[a-zà-ÿ]/.test(s)) return s;
+  return s.split(" ").map((p, i) => {
+    if (SIGLAS.has(p) || /^([A-Z]\.){2,}$/.test(p)) return p;
+    if (p === "LTDA" || p === "LTDA.") return p === "LTDA" ? "Ltda" : "Ltda.";
+    const m = p.toLocaleLowerCase("pt-BR");
+    if (i > 0 && MINUSCULAS.has(m)) return m;
+    // Palavra com hífen ou barra: cada parte com a inicial maiúscula
+    return m.replace(/(^|[-/(])([a-zà-ÿ0-9])/g, (_x, a: string, b: string) => a + b.toLocaleUpperCase("pt-BR"));
+  }).join(" ");
+}
+
+const cepComHifen = (cep: string | null) => (cep && /^\d{8}$/.test(cep) ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep);
 
 const dataValida = (s: string | null | undefined): string | null => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T12:00:00Z`)) ? s : null);
 const centavos = (n: number) => Math.round(n * 100) / 100;
@@ -90,7 +118,19 @@ export function lerXmlNfeDespesa(xml: string): LeituraDocumento {
     parcelas: parcelas.length > 1 ? parcelas : [],
     chaveNfe: n.chave,
     destinatarioDocumento: n.destinatario.documento,
+    fornecedorTelefone: n.emitente.telefone,
+    fornecedorEmail: n.emitente.email,
+    fornecedorEndereco: enderecoLegivel(n.emitente.endereco),
   };
+}
+
+/** "Av das Nacoes Unidas, 4777, Pinheiros, Sao Paulo/SP, CEP 05477-000" (o que o XML trouxe, sem inventar) */
+function enderecoLegivel(e: EnderecoNfe | null): string | null {
+  if (!e) return null;
+  const rua = [nomeLegivel(e.logradouro), e.numero, nomeLegivel(e.complemento)].filter(Boolean).join(", ");
+  const cidade = [nomeLegivel(e.cidade), e.uf].filter(Boolean).join("/");
+  const partes = [rua, nomeLegivel(e.bairro), cidade, e.cep ? `CEP ${cepComHifen(e.cep)}` : ""].filter(Boolean);
+  return partes.length ? partes.join(", ").slice(0, 300) : null;
 }
 
 /** A linha digitável (ou o código de barras) do boleto → a leitura. O beneficiário não está na linha: fica vazio. */
@@ -165,8 +205,16 @@ export function camposDaLeitura(l: LeituraDocumento): { lidos: CampoDocumento[];
 
 const ROTULO_TIPO: Record<TipoDocumento, string> = { NFE: "NF-e", NFSE: "NFS-e", BOLETO: "Boleto", RECIBO: "Recibo", OUTRO: "Documento" };
 
-/** A descrição que a Nova despesa já traz ("NF-e 4800 · REFRIGAS…"); a pessoa pode trocar */
-export function descricaoDaLeitura(l: LeituraDocumento): string {
-  const partes = [l.numeroDocumento ? `${ROTULO_TIPO[l.tipo]} ${l.numeroDocumento}` : ROTULO_TIPO[l.tipo], l.fornecedorNome].filter(Boolean);
-  return partes.join(" · ").slice(0, 500);
+/** "NF-e 4521", "Boleto": o documento, como o aviso e a descrição o chamam */
+export function nomeDoDocumento(l: LeituraDocumento): string {
+  return l.numeroDocumento ? `${ROTULO_TIPO[l.tipo]} ${l.numeroDocumento}` : ROTULO_TIPO[l.tipo];
+}
+
+/**
+ * A descrição que a Nova despesa já traz; a pessoa pode trocar. Com o fornecedor achado no cadastro, o nome dele
+ * ("NF-e 4521 · Frigelar"); sem cadastro, a razão social do documento com as maiúsculas arrumadas.
+ */
+export function descricaoDaLeitura(l: LeituraDocumento, nomeCadastro?: string | null): string {
+  const quem = nomeCadastro?.trim() || nomeLegivel(l.fornecedorNome);
+  return [nomeDoDocumento(l), quem].filter(Boolean).join(" · ").slice(0, 500);
 }

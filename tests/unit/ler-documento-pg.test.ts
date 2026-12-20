@@ -5,6 +5,7 @@
  *  - Isolamento: o fornecedor sai só da empresa da sessão (o mesmo CNPJ cadastrado em outra empresa não aparece);
  *    o cadastro antigo, com máscara, também é achado.
  *  - NF-e emitida para outro CNPJ: aviso. Foto e PDF: 422 com precisaIa (a leitura com IA é a etapa seguinte).
+ *  - O Salvar grava a chave da NF-e em cada conta (e em todas as parcelas); dígito errado = 400, nada gravado.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/ler-documento-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -138,6 +139,41 @@ describe.skipIf(!URL_PG)("Ler documento da Nova despesa (PostgreSQL real)", () =
     expect(r.json.leitura).toMatchObject({ fornecedorNome: injecao, valor: 1453 });
     expect(r.json.fornecedor).toMatchObject({ id: "f-refrigas-e1" });
     expect(await prisma.contaPagar.count()).toBe(0);
+  });
+
+  it("Salvar com a chave lida: gravada em cada conta (a nota parcelada leva a mesma chave em todas as parcelas)", async () => {
+    como("e1");
+    const { POST } = await import("@/app/api/contas-pagar/route");
+    const salvar = async (corpo: Record<string, unknown>) => {
+      const res = await POST(new NextRequest("http://localhost/api/contas-pagar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ descricao: "NF-e 4521 · FRIGELAR", valorTotal: 1749.3, dataVencimento: "2026-11-14", dataCompetencia: "2026-10-15", ...corpo }),
+      }));
+      return { status: res.status, json: await res.json().catch(() => null) };
+    };
+    const CHAVE = "35261011222333000181550010000045211000045217";
+    const parcelada = await salvar({
+      chaveNfe: CHAVE, codigoReferencia: "4521",
+      parcelas: [{ vencimento: "2026-11-14", valor: 583.1 }, { vencimento: "2026-12-14", valor: 583.1 }, { vencimento: "2027-01-13", valor: 583.1 }],
+    });
+    expect(parcelada.status).toBe(201);
+    const contas = await prisma.contaPagar.findMany({ where: { empresaId: "e1" }, select: { chaveNfe: true, valorTotal: true } });
+    expect(contas).toHaveLength(3);
+    expect(contas.every((c: any) => c.chaveNfe === CHAVE)).toBe(true);
+
+    // À vista, também; sem chave, a coluna fica vazia
+    const avista = await salvar({ chaveNfe: CHAVE.replace(/(\d{4})/g, "$1 ").trim() });
+    expect(avista.status).toBe(201);
+    expect(avista.json.chaveNfe).toBe(CHAVE);
+    expect((await salvar({})).json.chaveNfe).toBeNull();
+
+    // Chave com o dígito verificador errado: 400 no campo, nada gravado
+    const antes = await prisma.contaPagar.count();
+    const errada = await salvar({ chaveNfe: CHAVE.slice(0, 43) + ((Number(CHAVE[43]) + 1) % 10) });
+    expect(errada.status).toBe(400);
+    expect(JSON.stringify(errada.json)).toContain("chaveNfe");
+    expect(await prisma.contaPagar.count()).toBe(antes);
+    await prisma.contaPagar.deleteMany({ where: { empresaId: "e1" } });
   });
 
   it("sem a permissão de criar conta a pagar: 403", async () => {

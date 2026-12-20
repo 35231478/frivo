@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 /**
  * FRIVO IA, FASE 2 — "Ler documento" na Nova despesa, num DOM de verdade.
- *  - O XML da NF-e abre a despesa JÁ PREENCHIDA: fornecedor, competência (emissão), descrição, valor, código
- *    (número da nota) e as duplicatas no parcelamento; cada campo diz que veio do documento; valor e vencimento "confira".
- *  - Nada é gravado na leitura; o Salvar só grava com a conferência do valor e do vencimento marcada.
- *  - Boleto: forma Boleto com a linha digitável; o que o boleto não traz fica vazio e marcado "Não encontrado".
- *  - Foto/PDF nesta etapa: a mensagem da rota aparece. Módulo Frivo IA desligado ou Clonar: o cartão não aparece.
+ *  - Um botão Ler documento no cabeçalho, ao lado do título, com um painel pequeno: Enviar XML da NF-e e Colar linha do boleto.
+ *  - O XML abre a despesa JÁ PREENCHIDA e marcada; no topo, uma linha só ("Preenchido pela NF-e 4521. Confira os campos
+ *    marcados."); a chave no campo dela; a descrição com o nome do cadastro; o Salvar é a confirmação (sem caixa de
+ *    conferência) e grava as parcelas da nota e a chave. Nada é gravado na leitura.
+ *  - Fornecedor não cadastrado: "Cadastrar fornecedor" no próprio campo, com o cadastro já preenchido pelo XML; salvo,
+ *    já fica escolhido.
+ *  - Boleto: forma Boleto com a linha; o que o boleto não traz fica vazio e marcado "Não encontrado".
+ *  - Foto/PDF nesta etapa: a mensagem da rota aparece no painel. Módulo Frivo IA desligado ou Clonar: sem o botão.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -26,9 +29,10 @@ const avisos = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("@/components/ui/avisos", async (original) => ({ ...(await original<object>()), toast: avisos.toast }));
 
 const XML_4521 = readFileSync(path.resolve(__dirname, "fixtures/nfe/nfe-4521-frigelar.xml"), "utf8");
+const CHAVE_4521 = "35261011222333000181550010000045211000045217";
 const BOLETO = "10492006506100010004200997263900989810000021403";
-const completa = (l: LeituraDocumento, fornecedor: { id: string; nome: string; ativo: boolean } | null) =>
-  ({ leitura: l, ...camposDaLeitura(l), conferir: ["valor", "vencimento"], fornecedor, avisos: [] });
+const completa = (l: LeituraDocumento, fornecedor: { id: string; nome: string; ativo: boolean } | null, avisosLeitura: string[] = []) =>
+  ({ leitura: l, ...camposDaLeitura(l), conferir: ["valor", "vencimento"], fornecedor, avisos: avisosLeitura });
 
 let root: Root;
 let caixa: HTMLDivElement;
@@ -38,6 +42,7 @@ const respostas: Record<string, { status: number; corpo: unknown }> = {
   "GET /api/cadastros/contas-bancarias": { status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true }] },
   "GET /api/cadastros/centros-custo": { status: 200, corpo: [] },
   "GET /api/cadastros/fornecedores": { status: 200, corpo: [{ id: "f1", nome: "Frigelar", ativo: true }] },
+  "POST /api/cadastros/fornecedores": { status: 201, corpo: { id: "f9", nome: "Frigelar Comercio e Distribuicao S.A.", documento: "11222333000181", ativo: true } },
   "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [{ id: "cat1", nome: "Peças", cor: "#0E7490", ativo: true }] },
   "POST /api/contas-pagar": { status: 201, corpo: { ok: true } },
   "GET /api/pedidos-compra": { status: 200, corpo: [] },
@@ -67,6 +72,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
 
+const CABECALHO = { titulo: "Nova despesa", dica: "Despesa avulsa", voltar: "/financeiro/contas-pagar" };
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
 async function montar(props: Record<string, unknown> = {}, desligados: string[] = []) {
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
@@ -77,7 +83,8 @@ async function montar(props: Record<string, unknown> = {}, desligados: string[] 
   root = createRoot(caixa);
   await act(async () => {
     root.render(createElement(ModulosProvider, { desligados, children:
-      createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(NovaDespesa, { contaPadraoId: "cb1", ...props }) }) }));
+      createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children:
+        createElement(NovaDespesa, { contaPadraoId: "cb1", cabecalho: CABECALHO, ...props }) }) }));
   });
   await esperar();
 }
@@ -90,6 +97,7 @@ async function digitar(el: Element | null, v: string) {
   await esperar();
 }
 async function enviarArquivo(conteudo: string, nome: string) {
+  await clicar($("[data-botao-ler-documento]"));
   const input = $<HTMLInputElement>("[data-arquivo-documento]")!;
   const arquivo = new File([conteudo], nome, { type: "text/xml" });
   Object.defineProperty(input, "files", { value: [arquivo], configurable: true });
@@ -97,94 +105,147 @@ async function enviarArquivo(conteudo: string, nome: string) {
   await esperar();
 }
 const campo = (nome: string) => $(`[data-campo-nome="${nome}"]`);
+const valorDe = (nome: string) => ($(`[data-campo-nome="${nome}"] input`) as HTMLInputElement).value;
 const posts = (url: string) => chamadas.filter((c) => c.metodo === "POST" && c.url === url);
+async function escolherCategoria() {
+  await clicar($('[data-campo-nome="categoriaId"] [data-busca-select]'));
+  await clicar($('[data-opcao="cat1"]'));
+}
+
+describe("Ler documento: o botão no cabeçalho", () => {
+  it("fica ao lado do título e abre um painel pequeno com as duas opções; Esc fecha", async () => {
+    await montar();
+    const botao = $("[data-botao-ler-documento]")!;
+    expect(txt(botao)).toBe("Ler documento"); // no celular só o ícone; o nome fica para o leitor de tela
+    // No cabeçalho, junto do título (não um bloco no formulário)
+    expect(botao.closest("[data-form-lancamento]")).toBeNull();
+    expect(txt(botao.closest(".justify-between")!.querySelector("h1"))).toContain("Nova despesa");
+    expect($("[data-painel-ler-documento]")).toBeNull();
+    await clicar(botao);
+    expect(txt($("[data-enviar-xml]"))).toBe("Enviar XML da NF-e");
+    expect(txt($("[data-colar-linha]"))).toBe("Colar linha do boleto");
+    expect($("[data-linha-documento]")).toBeNull();
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    await esperar();
+    expect($("[data-painel-ler-documento]")).toBeNull();
+  });
+});
 
 describe("Ler documento: XML da NF-e", () => {
-  it("abre a despesa preenchida e marcada; sem a conferência não grava; conferida, grava as parcelas da nota", async () => {
+  it("preenche e marca; uma linha no topo; chave no campo dela; descrição com o nome do cadastro; o Salvar grava parcelas e chave", async () => {
     leituraResposta = { status: 200, corpo: completa(lerXmlNfeDespesa(XML_4521), { id: "f1", nome: "Frigelar", ativo: true }) };
     await montar();
-    expect($("[data-ler-documento]")).not.toBeNull();
     await enviarArquivo(XML_4521, "nfe-4521.xml");
 
-    const leituras = posts("/api/contas-pagar/ler-documento");
-    expect(leituras).toHaveLength(1);
-    expect((leituras[0].corpo as FormData).get("arquivo")).toBeInstanceOf(File);
-    // Nada gravado na leitura
+    expect((posts("/api/contas-pagar/ler-documento")[0].corpo as FormData).get("arquivo")).toBeInstanceOf(File);
     expect(posts("/api/contas-pagar")).toHaveLength(0);
+    expect($("[data-painel-ler-documento]")).toBeNull();
 
-    expect(txt($("[data-resumo-leitura]"))).toContain("Lido do XML da NF-e: R$ 1.749,30 em 3 parcelas, 1º vencimento 14/11/2026.");
-    expect(txt($("[data-resumo-leitura]"))).toContain("Nada foi gravado");
-    expect(($('[data-campo-nome="descricao"] input') as HTMLInputElement).value).toBe("NF-e 4521 · FRIGELAR COMERCIO E DISTRIBUICAO S.A.");
-    expect(($('[data-campo-nome="codigoReferencia"] input') as HTMLInputElement).value).toBe("4521");
+    // A linha do topo: curta, sem a lista de campos, sem a chave por extenso e sem "Nada foi gravado"
+    expect(txt($("[data-aviso-leitura]"))).toBe("Preenchido pela NF-e 4521. Confira os campos marcados.");
+    expect(document.body.textContent).not.toContain("Nada foi gravado");
+    expect(document.body.textContent).not.toContain("Preenchido:");
+    // A chave no campo dela
+    expect(($("[data-chave-nfe]") as HTMLTextAreaElement).value).toBe("3526 1011 2223 3300 0181 5500 1000 0045 2110 0004 5217");
+    expect(txt(campo("chaveNfe"))).toContain("Lido do documento");
+
+    expect(valorDe("descricao")).toBe("NF-e 4521 · Frigelar");
+    expect(valorDe("codigoReferencia")).toBe("4521");
     expect(($("[data-parcelamento]") as HTMLSelectElement).value).toBe("3");
     expect(txt(campo("fornecedorId"))).toContain("Lido do documento");
-    expect(txt(campo("dataCompetencia"))).toContain("Lido do documento");
     expect(txt(campo("valor"))).toContain("Lido do documento: confira");
     expect(txt(campo("dataVencimento"))).toContain("Lido do documento: confira");
     expect(campo("valor")!.className).toContain("bg-atencao-claro");
-    expect(campo("descricao")!.className).toContain("bg-acento-claro");
+    // Sem a caixa de conferência: o destaque basta e o Salvar é a confirmação
+    expect(document.body.textContent).not.toContain("Conferi o valor");
+    expect($("[data-cadastro-sugerido]")).toBeNull();
 
-    // Categoria não vem do documento nesta etapa: a pessoa escolhe
-    await clicar($('[data-campo-nome="categoriaId"] [data-busca-select]'));
-    await clicar($('[data-opcao="cat1"]'));
-    await clicar($("[data-salvar]"));
-    expect(posts("/api/contas-pagar")).toHaveLength(0);
-    expect(txt(campo("conferencia"))).toContain("Confira o valor e o vencimento com o documento");
-
-    await clicar($("[data-conferencia-documento] input"));
+    await escolherCategoria();
     await clicar($("[data-salvar]"));
     const gravadas = posts("/api/contas-pagar");
     expect(gravadas).toHaveLength(1);
     expect(gravadas[0].corpo).toMatchObject({
-      fornecedorId: "f1", valorTotal: 1749.3, dataCompetencia: "2026-10-15", codigoReferencia: "4521", descricao: "NF-e 4521 · FRIGELAR COMERCIO E DISTRIBUICAO S.A.",
+      fornecedorId: "f1", valorTotal: 1749.3, dataCompetencia: "2026-10-15", codigoReferencia: "4521", descricao: "NF-e 4521 · Frigelar", chaveNfe: CHAVE_4521,
     });
     expect(gravadas[0].corpo.parcelas.map((p: any) => [p.vencimento, p.valor])).toEqual([["2026-11-14", 583.1], ["2026-12-14", 583.1], ["2027-01-13", 583.1]]);
   });
 
-  it("fornecedor não cadastrado: o campo fica em branco e o resumo diz quem é", async () => {
+  it("aviso de NF-e emitida para outro CNPJ: aparece embaixo da linha do topo", async () => {
+    leituraResposta = { status: 200, corpo: completa(lerXmlNfeDespesa(XML_4521), { id: "f1", nome: "Frigelar", ativo: true }, ["Esta NF-e foi emitida para o CNPJ/CPF 12.345.678/0001-90, não para a sua empresa. Confira antes de salvar."]) };
+    await montar();
+    await enviarArquivo(XML_4521, "nfe-4521.xml");
+    expect(txt($("[data-aviso-leitura-extra]"))).toContain("não para a sua empresa");
+  });
+
+  it("fornecedor não cadastrado: Cadastrar fornecedor no próprio campo, já preenchido pelo XML; salvo, fica escolhido", async () => {
     leituraResposta = { status: 200, corpo: completa(lerXmlNfeDespesa(XML_4521), null) };
     await montar();
     await enviarArquivo(XML_4521, "nfe-4521.xml");
-    expect(txt($("[data-fornecedor-nao-cadastrado]"))).toContain("FRIGELAR COMERCIO E DISTRIBUICAO S.A. (11.222.333/0001-81) não está cadastrado");
-    expect(txt(campo("fornecedorId"))).not.toContain("Lido do documento");
+    // Sem a frase laranja: o botão no campo Fornecedor
+    expect(document.body.textContent).not.toContain("não está cadastrado");
+    const botao = campo("fornecedorId")!.querySelector("[data-cadastro-sugerido]");
+    expect(txt(botao)).toBe("Cadastrar fornecedor");
+    expect(valorDe("descricao")).toBe("NF-e 4521 · Frigelar Comercio e Distribuicao S.A.");
+
+    await clicar(botao);
+    const campoModal = (rotulo: string) => [...document.querySelectorAll("[role=dialog] label")]
+      .find((l) => txt(l.querySelector("span")).replace(/\s*\*$/, "") === rotulo && l.querySelector("input, textarea"))!.querySelector("input, textarea") as HTMLInputElement;
+    expect(txt($("[role=dialog]"))).toContain("Cadastro rápido com os dados da NF-e 4521. Os dados já preenchidos");
+    expect(campoModal("Nome / razão social").value).toBe("Frigelar Comercio e Distribuicao S.A.");
+    expect(campoModal("CNPJ / CPF").value).toBe("11.222.333/0001-81");
+    expect(campoModal("Observações").value).toBe("Endereço (NF-e 4521): Av das Nacoes Unidas, 4777, Pinheiros, Sao Paulo/SP, CEP 05477-000");
+    await clicar([...document.querySelectorAll("button")].find((b) => txt(b).includes("Salvar e selecionar")) ?? null);
+
+    const criado = posts("/api/cadastros/fornecedores");
+    expect(criado).toHaveLength(1);
+    expect(criado[0].corpo).toMatchObject({ nome: "Frigelar Comercio e Distribuicao S.A.", documento: "11.222.333/0001-81" });
+    // Já escolhido, e o botão sai
+    expect($("[data-cadastro-sugerido]")).toBeNull();
+    await escolherCategoria();
+    await clicar($("[data-salvar]"));
+    expect(posts("/api/contas-pagar")[0].corpo).toMatchObject({ fornecedorId: "f9", chaveNfe: CHAVE_4521 });
   });
 });
 
 describe("Ler documento: boleto", () => {
-  it("forma Boleto com a linha lida; o que o boleto não traz fica vazio e marcado", async () => {
+  it("Colar linha do boleto: forma Boleto com a linha; o que o boleto não traz fica vazio e marcado", async () => {
     leituraResposta = { status: 200, corpo: completa(lerBoletoDespesa(BOLETO, new Date("2022-05-01T12:00:00Z")), null) };
     await montar();
+    await clicar($("[data-botao-ler-documento]"));
+    await clicar($("[data-colar-linha]"));
     await digitar($("[data-linha-documento]"), BOLETO);
     await clicar($("[data-ler-linha]"));
     expect((posts("/api/contas-pagar/ler-documento")[0].corpo as FormData).get("texto")).toBe(BOLETO);
+    expect(txt($("[data-aviso-leitura]"))).toBe("Preenchido pelo boleto. Confira os campos marcados.");
     expect(($('[data-campo-boleto="boleto"] input') as HTMLInputElement).value).toBe(BOLETO);
     expect(txt(campo("dataCompetencia"))).toContain("Não encontrado no documento");
-    expect(($('[data-campo-nome="dataCompetencia"] input') as HTMLInputElement).value).toBe("");
+    expect(valorDe("dataCompetencia")).toBe("");
     expect(txt(campo("codigoReferencia"))).toContain("Não encontrado no documento");
     expect(txt(campo("fornecedorId"))).toContain("Não encontrado no documento");
     expect(txt(campo("valor"))).toContain("Lido do documento: confira");
-    expect(txt($("[data-campos-nao-lidos]"))).toContain("Fornecedor, Número do documento, Data de emissão");
+    expect(campo("chaveNfe")).toBeNull();
+    expect($("[data-cadastro-sugerido]")).toBeNull();
   });
 });
 
 describe("Ler documento: limites", () => {
-  it("foto ou PDF nesta etapa: a mensagem da rota aparece e nada muda", async () => {
+  it("foto ou PDF nesta etapa: a mensagem da rota aparece no painel e nada muda", async () => {
     leituraResposta = { status: 422, corpo: { precisaIa: true, tipo: "pdf", erro: "A leitura de foto e PDF ainda não está disponível. Envie o XML da NF-e ou cole a linha digitável do boleto." } };
     await montar();
     await enviarArquivo("%PDF-1.4", "nota.pdf");
-    expect(txt($("[data-erro-leitura]"))).toContain("A leitura de foto e PDF ainda não está disponível");
-    expect($("[data-resumo-leitura]")).toBeNull();
-    expect($("[data-conferencia-documento]")).toBeNull();
+    expect(txt($("[data-painel-ler-documento] [data-erro-leitura]"))).toContain("A leitura de foto e PDF ainda não está disponível");
+    expect($("[data-aviso-leitura]")).toBeNull();
   });
 
-  it("módulo Frivo IA desligado: o cartão não aparece", async () => {
+  it("módulo Frivo IA desligado: sem o botão (o cabeçalho continua)", async () => {
     await montar({}, ["frivoIa"]);
-    expect($("[data-ler-documento]")).toBeNull();
+    expect($("[data-botao-ler-documento]")).toBeNull();
+    expect(txt($("h1"))).toContain("Nova despesa");
     expect($("[data-form-lancamento]")).not.toBeNull();
   });
 
-  it("Clonar lançamento: o cartão não aparece", async () => {
+  it("Clonar lançamento: sem o botão", async () => {
     await montar({ copia: { contraparteId: "f1", competencia: "2026-10-01", descricao: "Aluguel", valor: 100, categoriaId: null, centroCustoId: null, codigoReferencia: null, vencimento: "2026-10-10", forma: null, contaBancariaId: "cb1", observacao: null } });
-    expect($("[data-ler-documento]")).toBeNull();
+    expect($("[data-botao-ler-documento]")).toBeNull();
   });
 });

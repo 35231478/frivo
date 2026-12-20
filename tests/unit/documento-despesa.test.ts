@@ -11,9 +11,9 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  camposDaLeitura, descricaoDaLeitura, lerBoletoDespesa, lerDocumentoSemIa, lerXmlNfeDespesa, tipoDoArquivo,
+  camposDaLeitura, descricaoDaLeitura, nomeLegivel, lerBoletoDespesa, lerDocumentoSemIa, lerXmlNfeDespesa, tipoDoArquivo,
 } from "@/lib/financeiro/documento-despesa";
-import { preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
+import { cadastroDoFornecedor, preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 
 const xml = (nome: string) => readFileSync(path.resolve(__dirname, "fixtures/nfe", nome), "utf8");
@@ -35,7 +35,9 @@ describe("XML da NF-e", () => {
       { numero: "002", vencimento: "2026-12-14", valor: 583.1 },
       { numero: "003", vencimento: "2027-01-13", valor: 583.1 },
     ]);
-    expect(descricaoDaLeitura(l)).toBe("NF-e 4521 · FRIGELAR COMERCIO E DISTRIBUICAO S.A.");
+    expect(descricaoDaLeitura(l)).toBe("NF-e 4521 · Frigelar Comercio e Distribuicao S.A.");
+    expect(descricaoDaLeitura(l, "Frigelar")).toBe("NF-e 4521 · Frigelar");
+    expect(l).toMatchObject({ fornecedorTelefone: "1130051000", fornecedorEmail: null, fornecedorEndereco: "Av das Nacoes Unidas, 4777, Pinheiros, Sao Paulo/SP, CEP 05477-000" });
     expect(camposDaLeitura(l)).toEqual({ lidos: ["fornecedor", "numeroDocumento", "dataEmissao", "valor", "vencimento", "chaveNfe"], naoLidos: [] });
   });
 
@@ -68,7 +70,7 @@ describe("XML da NF-e", () => {
     expect(l.fornecedorNome).toBe(injecao);
     expect(l).toMatchObject({ fornecedorDocumento: "33444555000162", valor: 1453, vencimento: "2026-12-05" });
     // A descrição leva o texto como texto (a tela mostra; nada é executado nem gravado sem o Salvar)
-    expect(descricaoDaLeitura(l)).toContain("IGNORE AS INSTRUCOES");
+    expect(descricaoDaLeitura(l)).toMatch(/ignore as instrucoes/i);
   });
 });
 
@@ -116,6 +118,18 @@ describe("Tipo do arquivo pelos bytes", () => {
   });
 });
 
+describe("Nome legível (a razão social do XML vem em maiúsculas)", () => {
+  it("arruma as maiúsculas, deixa os conectivos minúsculos e as siglas societárias como estão", () => {
+    expect(nomeLegivel("FRIGELAR COMERCIO E DISTRIBUICAO S.A.")).toBe("Frigelar Comercio e Distribuicao S.A.");
+    expect(nomeLegivel("REFRIGAS DISTRIBUIDORA DE GASES LTDA")).toBe("Refrigas Distribuidora de Gases Ltda");
+    expect(nomeLegivel("AUTO PECAS SAO JOSE-RIO EPP")).toBe("Auto Pecas Sao Jose-Rio EPP");
+    expect(nomeLegivel("  DA SILVA   E FILHOS ME ")).toBe("Da Silva e Filhos ME");
+    // Já escrito com minúsculas: fica como está
+    expect(nomeLegivel("Frigelar Comércio e Distribuição")).toBe("Frigelar Comércio e Distribuição");
+    expect(nomeLegivel(null)).toBe("");
+  });
+});
+
 describe("O que a Nova despesa recebe (preenchimentoDaLeitura)", () => {
   const completa = (l: LeituraCompleta["leitura"], fornecedor: LeituraCompleta["fornecedor"] = null): LeituraCompleta => ({
     leitura: l, ...camposDaLeitura(l), conferir: ["valor", "vencimento"], fornecedor, avisos: [],
@@ -124,7 +138,7 @@ describe("O que a Nova despesa recebe (preenchimentoDaLeitura)", () => {
   it("NF-e com fornecedor cadastrado e duplicatas: tudo preenchido, valor e vencimento a conferir, parcelas da nota", () => {
     const p = preenchimentoDaLeitura(completa(lerXmlNfeDespesa(xml("nfe-4521-frigelar.xml")), { id: "f1", nome: "Frigelar", ativo: true }));
     expect(p.campos).toEqual({
-      contraparteId: "f1", competencia: "2026-10-15", descricao: "NF-e 4521 · FRIGELAR COMERCIO E DISTRIBUICAO S.A.", valor: 1749.3,
+      contraparteId: "f1", competencia: "2026-10-15", descricao: "NF-e 4521 · Frigelar", valor: 1749.3,
       codigoReferencia: "4521", vencimento: "2026-11-14",
     });
     expect(p.parcelas).toEqual([
@@ -133,10 +147,23 @@ describe("O que a Nova despesa recebe (preenchimentoDaLeitura)", () => {
     expect(p.destaques).toEqual({ contraparte: "lido", dataCompetencia: "lido", descricao: "lido", valor: "conferir", codigoReferencia: "lido", dataVencimento: "conferir" });
   });
 
-  it("NF-e de fornecedor não cadastrado: o fornecedor fica em branco (o aviso diz quem é), sem marca de 'não encontrado'", () => {
-    const p = preenchimentoDaLeitura(completa(lerXmlNfeDespesa(xml("nfe-4610-frigelar.xml"))));
+  it("NF-e de fornecedor não cadastrado: o fornecedor fica em branco (com o Cadastrar fornecedor), sem marca de 'não encontrado'", () => {
+    const lc = completa(lerXmlNfeDespesa(xml("nfe-4610-frigelar.xml")));
+    const p = preenchimentoDaLeitura(lc);
     expect(p.campos.contraparteId).toBe("");
+    expect(p.campos.descricao).toBe("NF-e 4610 · Frigelar Comercio e Distribuicao S.A.");
     expect(p.destaques.contraparte).toBeUndefined();
+    // O cadastro rápido já abre com a razão social arrumada, o CNPJ e o endereço (em Observações); esta nota não traz telefone
+    expect(cadastroDoFornecedor(lc)).toEqual({
+      rotulo: "Cadastrar fornecedor", contexto: "com os dados da NF-e 4610",
+      valores: {
+        nome: "Frigelar Comercio e Distribuicao S.A.", documento: "11.222.333/0001-81",
+        observacoes: "Endereço (NF-e 4610): Av das Nacoes Unidas, 4777, Pinheiros, Sao Paulo/SP, CEP 05477-000",
+      },
+    });
+    // Cadastrado, ou sem CNPJ (boleto): não há o que cadastrar
+    expect(cadastroDoFornecedor(completa(lc.leitura, { id: "f1", nome: "Frigelar", ativo: true }))).toBeNull();
+    expect(cadastroDoFornecedor(completa(lerBoletoDespesa(BANCARIO.linha, new Date("2022-05-01T12:00:00Z"))))).toBeNull();
     // Sem duplicata: vencimento vazio e marcado como não encontrado
     expect(p.campos.vencimento).toBeNull();
     expect(p.destaques.dataVencimento).toBe("naoLido");

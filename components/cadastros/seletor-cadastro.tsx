@@ -2,6 +2,7 @@
 
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Plus } from "lucide-react";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { cn } from "@/lib/utils";
 import { CADASTROS, type DefCadastro, type EntidadeCadastro } from "@/lib/cadastros/registro";
@@ -91,6 +92,7 @@ function iconeDoItem(entidade: EntidadeCadastro, item: ItemCadastro | null) {
  */
 export function SeletorCadastro({
   entidade, valor, onChange, itens: itensProp, filtrar, placeholder, vazio, className, disabled, id, nome, semCriar, editavel, aoEditar, adicionais,
+  cadastroSugerido,
 }: {
   entidade: EntidadeCadastro;
   valor: string | null | undefined;
@@ -120,12 +122,19 @@ export function SeletorCadastro({
    * despesa). Escolher uma devolve o valor dela e o item null.
    */
   adicionais?: OpcaoBusca[];
+  /**
+   * Um cadastro já preenchido para oferecer num botão embaixo do seletor (Ler documento da Nova despesa: o fornecedor
+   * da NF-e que não está cadastrado). Salvo, o item novo já fica escolhido. Só com a permissão de criar.
+   */
+  cadastroSugerido?: { rotulo: string; valores: Record<string, string>; contexto?: string } | null;
 }) {
   const def = CADASTROS[entidade];
   const proprio = useCadastro(entidade, itensProp);
   // Itens criados inline quando a página trouxe a lista pronta (itensProp é imutável aqui)
   const [extras, setExtras] = useState<ItemCadastro[]>([]);
   const [modal, setModal] = useState(false);
+  // O modal aberto pelo botão do cadastro sugerido (com os valores dele) ou pelo "+ Novo…" da lista (em branco)
+  const [comSugestao, setComSugestao] = useState(false);
   // Itens editados aqui quando a página trouxe a lista pronta (o que foi salvo vale sobre o que veio)
   const [editados, setEditados] = useState<Record<string, ItemCadastro>>({});
   const [editando, setEditando] = useState(false);
@@ -193,7 +202,7 @@ export function SeletorCadastro({
           ...opcoes.map((o) => ({ value: o.valor, label: o.rotulo, inativo: o.inativo, icone: iconeDoItem(entidade, o.item), atributos: { "data-inativo": o.inativo ? "" : undefined } })),
           ...(carregando ? [] : adicionais ?? []),
         ]}
-        acao={comCriar && !carregando ? { rotulo: `${def.feminino ? "Nova" : "Novo"} ${def.singular}…`, onClick: () => setModal(true) } : undefined}
+        acao={comCriar && !carregando ? { rotulo: `${def.feminino ? "Nova" : "Novo"} ${def.singular}…`, onClick: () => { setComSugestao(false); setModal(true); } } : undefined}
         onChange={(v) => onChange(v, opcoes.find((o) => o.valor === v)?.item ?? null)}
       />
       {comEditar && (
@@ -209,10 +218,18 @@ export function SeletorCadastro({
         />
       )}
       {!itensProp && proprio.erro && <p className="text-xs text-atrasado mt-1">{proprio.erro}</p>}
+      {comCriar && cadastroSugerido && !valor && !disabled && !carregando && (
+        <button type="button" className="mt-1.5 inline-flex items-center gap-1 text-sm font-medium text-acento hover:underline" data-cadastro-sugerido
+          onClick={() => { setComSugestao(true); setModal(true); }}>
+          <Plus className="w-4 h-4" aria-hidden />{cadastroSugerido.rotulo}
+        </button>
+      )}
       {comCriar && (
         <CadastroRapidoModal
           aberto={modal} onFechar={() => setModal(false)}
           titulo={`${def.feminino ? "Nova" : "Novo"} ${def.singular}`}
+          contexto={comSugestao ? cadastroSugerido?.contexto : undefined}
+          valoresIniciais={comSugestao ? cadastroSugerido?.valores : undefined}
           campos={camposRapidos(def)} criar={criar} linkCadastroCompleto={def.rota}
           onCriado={(o) => {
             setModal(false);

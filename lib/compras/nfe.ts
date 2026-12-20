@@ -37,13 +37,15 @@ export interface ItemNfe {
 }
 export interface DuplicataNfe { numero: string; vencimento: string; valor: number }
 /** Forma de pagamento (pag/detPag): tPag da NF, o nome amigável e o valor pago nela */
+/** enderEmit, como está no XML (Ler documento da Nova despesa leva para o cadastro do fornecedor) */
+export interface EnderecoNfe { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null; cep: string | null }
 export interface PagamentoNfe { tPag: string; descricao: string; valor: number; aPrazo: boolean | null }
 export interface NotaNfe {
   chave: string;
   numero: string;
   serie: string;
   dataEmissao: Date;
-  emitente: { cnpj: string; nome: string; fantasia: string | null; telefone: string | null; email: string | null };
+  emitente: { cnpj: string; nome: string; fantasia: string | null; telefone: string | null; email: string | null; endereco: EnderecoNfe | null };
   destinatario: { documento: string | null; nome: string | null };
   itens: ItemNfe[];
   totais: { produtos: number; frete: number; desconto: number; outros: number; ipi: number; st: number; nota: number };
@@ -168,6 +170,10 @@ export function lerNfe(xml: string): NotaNfe {
       fantasia: opc(emit.xFant),
       telefone: opc(emit.enderEmit?.fone),
       email: opc(emit.email),
+      endereco: emit.enderEmit ? {
+        logradouro: opc(emit.enderEmit.xLgr), numero: opc(emit.enderEmit.nro), complemento: opc(emit.enderEmit.xCpl),
+        bairro: opc(emit.enderEmit.xBairro), cidade: opc(emit.enderEmit.xMun), uf: opc(emit.enderEmit.UF), cep: opc(emit.enderEmit.CEP),
+      } : null,
     },
     destinatario: { documento: so(txt(inf.dest?.CNPJ) || txt(inf.dest?.CPF)) || null, nome: opc(inf.dest?.xNome) },
     itens,

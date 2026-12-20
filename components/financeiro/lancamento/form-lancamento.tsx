@@ -241,6 +241,8 @@ export interface FormLancamentoProps {
   documento?: PreenchimentoDocumento;
   /** Depois de gravar (antes de sair ou de abrir a próxima): quem abriu pela leitura limpa o que leu */
   aoSalvar?: () => void;
+  /** Despesa: o fornecedor lido e não cadastrado, num botão "Cadastrar fornecedor" no próprio campo (já preenchido) */
+  cadastroContraparte?: { rotulo: string; valores: Record<string, string>; contexto?: string } | null;
   /** Os erros dos campos dos encaixes (campo → mensagem), conferidos junto com os da tela antes de gravar */
   validarEncaixes?: (e: EstadoDoLancamento) => Record<string, string>;
   /**
@@ -256,7 +258,7 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, validarEncaixes, retencao }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, cadastroContraparte, validarEncaixes, retencao }: FormLancamentoProps) {
   const cfg = CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
@@ -537,7 +539,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} />
                 : <SeletorCadastro entidade="fornecedores" valor={f.contraparteId} vazio="Opcional" editavel={!edicao?.contraparteTravada}
                     disabled={!!edicao?.contraparteTravada} adicionais={opcoesColaboradores(colaboradores, f.contraparteId)}
-                    onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte} />}
+                    onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
+                    cadastroSugerido={!edicao && comDocumento ? cadastroContraparte : null} />}
             </FormField>
             <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}
               {...destaque("dataCompetencia")}>

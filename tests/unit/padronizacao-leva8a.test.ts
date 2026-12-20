@@ -42,7 +42,8 @@ describe("o ⓘ e o vocabulário", () => {
     for (const arq of TELAS) {
       const src = ler(arq);
       expect(src, arq).toMatch(/^const AJUDA =/m);
-      expect(src, arq).toMatch(/<Dica texto=\{AJUDA\}|dica=\{AJUDA\}/);
+      // (a Nova despesa passa o cabeçalho para dentro do formulário: `cabecalho={{ …, dica: AJUDA }}`)
+      expect(src, arq).toMatch(/<Dica texto=\{AJUDA\}|dica=\{AJUDA\}|dica: AJUDA\b/);
     }
   });
 

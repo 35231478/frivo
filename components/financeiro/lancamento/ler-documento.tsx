@@ -1,27 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { AlertTriangle, FileText, ScanLine } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Barcode, FileText, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
-import { formatarCpfCnpj, formatarMoeda } from "@/lib/utils";
-import { descricaoDaLeitura, ROTULO_CAMPO, type CampoDocumento } from "@/lib/financeiro/documento-despesa";
+import { formatarCpfCnpj } from "@/lib/utils";
+import { descricaoDaLeitura, nomeDoDocumento, nomeLegivel } from "@/lib/financeiro/documento-despesa";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 import type { CampoDestacavel, DestaqueCampo, PreenchimentoDocumento } from "@/components/financeiro/lancamento/form-lancamento";
 
-const ORIGEM: Record<LeituraCompleta["leitura"]["origem"], string> = {
-  xml_nfe: "do XML da NF-e", boleto: "da linha digitável do boleto", ia: "do documento",
-};
-export const TEXTO_CONFERENCIA = "Conferi o valor e o vencimento com o documento";
-export const ERRO_CONFERENCIA = "Confira o valor e o vencimento com o documento e marque a conferência.";
-
-const diaBr = (iso: string) => iso.split("-").reverse().join("/");
-
 /**
  * O que a leitura vira na Nova despesa: cada campo lido entra preenchido e marcado; o que o documento não trazia fica
- * vazio e marcado (nunca um valor inventado); valor e vencimento lidos ficam "a conferir". O fornecedor só entra
- * quando está cadastrado na empresa (o cadastro do não cadastrado é proposto na própria tela, num passo seguinte).
+ * vazio e marcado (nunca um valor inventado); valor e vencimento lidos ficam "a conferir" (o Salvar é a confirmação).
+ * O fornecedor só entra quando está cadastrado na empresa; a descrição usa o nome do cadastro.
  */
 export function preenchimentoDaLeitura(lc: LeituraCompleta): PreenchimentoDocumento {
   const l = lc.leitura;
@@ -33,7 +26,7 @@ export function preenchimentoDaLeitura(lc: LeituraCompleta): PreenchimentoDocume
     codigoReferencia: marca(!!l.numeroDocumento),
     dataVencimento: marca(!!l.vencimento, true),
   };
-  // O fornecedor: cadastrado entra marcado; lido e não cadastrado fica em branco (o aviso diz qual é); não lido, marcado
+  // O fornecedor: cadastrado entra marcado; lido e não cadastrado fica em branco (com o "Cadastrar fornecedor"); não lido, marcado
   if (lc.fornecedor) destaques.contraparte = "lido";
   else if (!l.fornecedorDocumento && !l.fornecedorNome) destaques.contraparte = "naoLido";
   const boleto = l.tipo === "BOLETO" && !!l.linhaDigitavel;
@@ -42,7 +35,7 @@ export function preenchimentoDaLeitura(lc: LeituraCompleta): PreenchimentoDocume
     campos: {
       contraparteId: lc.fornecedor?.id ?? "",
       competencia: l.dataEmissao ?? "",
-      descricao: descricaoDaLeitura(l),
+      descricao: descricaoDaLeitura(l, lc.fornecedor?.nome),
       valor: l.valor,
       codigoReferencia: l.numeroDocumento ?? "",
       vencimento: l.vencimento,
@@ -53,17 +46,51 @@ export function preenchimentoDaLeitura(lc: LeituraCompleta): PreenchimentoDocume
   };
 }
 
-const lista = (cs: readonly CampoDocumento[]) => cs.map((c) => ROTULO_CAMPO[c]).join(", ");
+/**
+ * O fornecedor lido e não cadastrado: o cadastro rápido já abre com a razão social (maiúsculas arrumadas), o CNPJ, o
+ * telefone e o e-mail do documento. O cadastro de fornecedor não tem campos de endereço: o do XML vai em Observações.
+ */
+export function cadastroDoFornecedor(lc: LeituraCompleta): { rotulo: string; valores: Record<string, string>; contexto: string } | null {
+  const l = lc.leitura;
+  if (lc.fornecedor || !l.fornecedorDocumento) return null;
+  const doc = nomeDoDocumento(l);
+  return {
+    rotulo: "Cadastrar fornecedor",
+    contexto: `com os dados da ${doc}`,
+    valores: {
+      nome: nomeLegivel(l.fornecedorNome),
+      documento: formatarCpfCnpj(l.fornecedorDocumento),
+      ...(l.fornecedorTelefone && { telefone: l.fornecedorTelefone }),
+      ...(l.fornecedorEmail && { email: l.fornecedorEmail }),
+      ...(l.fornecedorEndereco && { observacoes: `Endereço (${doc}): ${l.fornecedorEndereco}` }),
+    },
+  };
+}
 
 /**
- * LER DOCUMENTO (Frivo IA, Fase 2), no alto da Nova despesa: o XML da NF-e ou a linha digitável do boleto, lidos sem IA.
- * Lê e preenche a tela; quem grava é o Salvar de sempre.
+ * LER DOCUMENTO (Frivo IA, Fase 2): o botão no cabeçalho da Nova despesa, ao lado do título, com um painel pequeno:
+ * Enviar XML da NF-e ou Colar linha do boleto (lidos sem IA). Lê e preenche a tela; quem grava é o Salvar de sempre.
  */
-export function LerDocumento({ leitura, onLido }: { leitura: LeituraCompleta | null; onLido: (l: LeituraCompleta) => void }) {
-  const arquivoRef = useRef<HTMLInputElement>(null);
+export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [colando, setColando] = useState(false);
   const [linha, setLinha] = useState("");
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const caixaRef = useRef<HTMLDivElement>(null);
+  const arquivoRef = useRef<HTMLInputElement>(null);
+  const linhaRef = useRef<HTMLInputElement>(null);
+
+  // Fecha ao clicar fora ou com Esc
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => { if (caixaRef.current && !caixaRef.current.contains(e.target as Node)) setAberto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAberto(false); };
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
+  }, [aberto]);
+  useEffect(() => { if (colando) linhaRef.current?.focus(); }, [colando]);
 
   async function ler(corpo: FormData) {
     setLendo(true); setErro(null);
@@ -71,78 +98,69 @@ export function LerDocumento({ leitura, onLido }: { leitura: LeituraCompleta | n
       const r = await fetch("/api/contas-pagar/ler-documento", { method: "POST", body: corpo });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento."); return; }
-      setLinha("");
+      setLinha(""); setColando(false); setAberto(false);
       onLido(d as LeituraCompleta);
     } catch { setErro("Erro de conexão."); } finally { setLendo(false); }
   }
   const lerArquivo = (f: File | undefined) => { if (!f) return; const fd = new FormData(); fd.append("arquivo", f); void ler(fd); };
   const lerLinha = () => { if (!linha.trim()) return; const fd = new FormData(); fd.append("texto", linha.trim()); void ler(fd); };
+  const OPCAO = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-surface-page disabled:opacity-60";
 
-  const l = leitura?.leitura;
   return (
-    <section className="bg-white rounded-card shadow-card border border-surface-border p-5 sm:p-6 space-y-4" aria-labelledby="titulo-ler-documento" data-ler-documento>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="titulo-ler-documento" className="text-base font-semibold text-ink">Ler documento</h2>
-          <p className="text-sm text-ink-muted">Envie o XML da NF-e ou cole a linha do boleto: os campos vêm preenchidos para conferir e salvar.</p>
-        </div>
-        <input ref={arquivoRef} type="file" accept=".xml,text/xml,application/xml" className="sr-only" aria-label="Arquivo do documento" data-arquivo-documento
-          onChange={(e) => { lerArquivo(e.target.files?.[0]); e.target.value = ""; }} />
-        <Button type="button" variant="outline" onClick={() => arquivoRef.current?.click()} disabled={lendo} data-enviar-xml>
-          <FileText className="w-4 h-4" /> Enviar XML da NF-e
-        </Button>
-      </div>
-      <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
-        <div className="flex-1">
-          <FormField label="Linha digitável do boleto">
-            <Input value={linha} onChange={(e) => setLinha(e.target.value)} inputMode="numeric" autoComplete="off" spellCheck={false}
-              placeholder="Cole a linha digitável ou o código de barras" maxLength={200} data-linha-documento
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); lerLinha(); } }} />
-          </FormField>
-        </div>
-        <Button type="button" variant="secondary" onClick={lerLinha} loading={lendo} disabled={!linha.trim()} data-ler-linha>
-          <ScanLine className="w-4 h-4" /> Ler boleto
-        </Button>
-      </div>
-      {erro && <p role="alert" className="text-sm text-atrasado" data-erro-leitura>{erro}</p>}
-
-      {leitura && l && (
-        <div className="rounded-lg bg-acento-claro/60 border border-acento/20 p-4 space-y-2 text-sm" role="status" data-resumo-leitura>
-          <p className="font-medium text-ink">
-            Lido {ORIGEM[l.origem]}{l.valor != null && <>: {formatarMoeda(l.valor)}</>}
-            {l.parcelas.length >= 2 && <> em {l.parcelas.length} parcelas</>}
-            {l.vencimento && <>, {l.parcelas.length >= 2 ? "1º vencimento" : "vencimento"} {diaBr(l.vencimento)}</>}.
-          </p>
-          {leitura.lidos.length > 0 && <p className="text-ink-muted" data-campos-lidos>Preenchido: {lista(leitura.lidos)}.</p>}
-          {leitura.naoLidos.length > 0 && (
-            <p className="text-atencao-texto" data-campos-nao-lidos>Não encontrado no documento (deixado em branco): {lista(leitura.naoLidos)}.</p>
+    <div ref={caixaRef} className="relative" data-ler-documento>
+      <Button type="button" variant="outline" onClick={() => { setAberto((a) => !a); setErro(null); }}
+        title="Ler documento" aria-expanded={aberto} aria-haspopup="dialog" data-botao-ler-documento>
+        <ScanLine className="w-4 h-4" /><span className="sr-only sm:not-sr-only">Ler documento</span>
+      </Button>
+      <input ref={arquivoRef} type="file" accept=".xml,text/xml,application/xml" className="sr-only" tabIndex={-1} aria-label="Arquivo XML da NF-e"
+        data-arquivo-documento onChange={(e) => { lerArquivo(e.target.files?.[0]); e.target.value = ""; }} />
+      {aberto && (
+        <div role="dialog" aria-label="Ler documento" data-painel-ler-documento
+          className="absolute right-0 top-full z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-card border border-surface-border bg-white p-2 shadow-card">
+          <button type="button" className={OPCAO} onClick={() => arquivoRef.current?.click()} disabled={lendo} data-enviar-xml>
+            <FileText className="w-4 h-4 text-acento" aria-hidden /> Enviar XML da NF-e
+          </button>
+          <button type="button" className={OPCAO} onClick={() => setColando((c) => !c)} disabled={lendo} aria-expanded={colando} data-colar-linha>
+            <Barcode className="w-4 h-4 text-acento" aria-hidden /> Colar linha do boleto
+          </button>
+          {colando && (
+            <div className="flex gap-2 px-1 pb-1 pt-1">
+              <Input ref={linhaRef} value={linha} onChange={(e) => setLinha(e.target.value)} inputMode="numeric" autoComplete="off" spellCheck={false}
+                placeholder="Linha digitável ou código de barras" maxLength={200} aria-label="Linha digitável do boleto" data-linha-documento
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); lerLinha(); } }} />
+              <Button type="button" size="sm" onClick={lerLinha} loading={lendo} disabled={!linha.trim()} data-ler-linha>Ler</Button>
+            </div>
           )}
-          {l.chaveNfe && <p className="text-ink-muted break-all" data-chave-nfe>Chave da NF-e: {l.chaveNfe}</p>}
-          {!leitura.fornecedor && l.fornecedorDocumento && (
-            <p className="text-atencao-texto" data-fornecedor-nao-cadastrado>
-              {l.fornecedorNome ?? "O fornecedor"} ({formatarCpfCnpj(l.fornecedorDocumento)}) não está cadastrado: escolha o fornecedor ou cadastre-o no campo Fornecedor.
-            </p>
-          )}
-          {leitura.avisos.map((a) => (
-            <p key={a} className="flex items-start gap-1.5 text-atencao-texto" data-aviso-leitura>
-              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />{a}
-            </p>
-          ))}
-          <p className="text-ink-muted">Nada foi gravado: confira os campos marcados e salve.</p>
+          {lendo && !colando && <p className="px-3 pb-1 text-xs text-ink-muted">Lendo…</p>}
+          {erro && <p role="alert" className="px-3 pb-1.5 pt-1 text-xs text-atrasado-texto" data-erro-leitura>{erro}</p>}
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
-/** A conferência obrigatória do valor e do vencimento (embaixo da condição de pagamento, onde eles estão) */
-export function ConferenciaDocumento({ marcado, onChange }: { marcado: boolean; onChange: (v: boolean) => void }) {
+/** Depois de ler: uma linha no topo do formulário. Os avisos (outro destinatário, fornecedor inativo) só quando há */
+export function AvisoLeitura({ leitura }: { leitura: LeituraCompleta }) {
+  const l = leitura.leitura;
+  const doc = l.tipo === "BOLETO" ? "pelo boleto" : `pela ${nomeDoDocumento(l)}`;
   return (
-    <FormField label={TEXTO_CONFERENCIA} name="conferencia" valor={marcado} rotuloOculto>
-      <label className="flex items-start gap-2 text-sm text-ink cursor-pointer w-fit" data-conferencia-documento>
-        <input type="checkbox" className="mt-0.5" checked={marcado} onChange={(e) => onChange(e.target.checked)} />
-        <span>{TEXTO_CONFERENCIA}</span>
-      </label>
+    <div className="rounded-lg border border-acento/20 bg-acento-claro px-4 py-2.5 text-sm" role="status" data-aviso-leitura>
+      <p className="text-ink">Preenchido {doc}. Confira os campos marcados.</p>
+      {leitura.avisos.map((a) => (
+        <p key={a} className="mt-1 flex items-start gap-1.5 text-atencao-texto" data-aviso-leitura-extra>
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{a}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** A chave da NF-e lida, no campo dela (só leitura: veio do XML, conferida pelo dígito verificador) */
+export function CampoChaveNfe({ chave }: { chave: string }) {
+  return (
+    <FormField label="Chave da NF-e" name="chaveNfe" hint="Lido do documento" className="[&_textarea]:bg-acento-claro">
+      {/* Só leitura; no celular a chave quebra em 2 linhas (blocos de 4) em vez de sair cortada */}
+      <Textarea value={chave.replace(/(\d{4})(?=\d)/g, "$1 ")} readOnly rows={1} className="resize-none min-h-0 leading-5 tabular-nums max-sm:h-[3.875rem]" data-chave-nfe />
     </FormField>
   );
 }
