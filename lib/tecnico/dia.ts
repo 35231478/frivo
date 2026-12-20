@@ -56,6 +56,8 @@ export interface CartaoAtividade {
   cliente: string;
   telefone: string | null;
   unidade: string | null;
+  /** A cidade do local de atendimento (o mesmo endereço do cartão e da rota): vai menor, ao lado do local, no Meu dia */
+  cidade: string | null;
   endereco: string;
   rota: string | null;
   descricao: string;
@@ -124,7 +126,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     atividadeId: a.id, osId: os.id, osNumero: os.numero, titulo: a.titulo, tipoOs: a.tipoOs, status: statusNoApp(a.status, os.status), prioridade: os.prioridade,
     dataAgendada: a.dataAgendada, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null, hora: horaMarcada(a.dataAgendada, a.semHorario), duracaoMin: a.duracaoMin,
     cliente: (c.nomeFantasia ?? "").trim() || c.nome, telefone: (u?.telefone ?? c.telefone ?? "").trim() || null, unidade: u?.nome ?? null,
-    endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
+    cidade: (local.cidade ?? "").trim() || null, endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
     chamado: os.origem === "PORTAL_CLIENTE", orientacao: juntarTextos(a.observacao, os.observacoes),
     prazo: prazoDefinido({ prazoAtividade: a.prazo, prazoOs: os.prazoExecucao }),
     equipamentos: a._count.equipamentos, atendidos: a.equipamentos.length, adicionais: a._count.servicosAdicionais,

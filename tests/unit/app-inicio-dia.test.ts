@@ -136,3 +136,41 @@ describe("nova tela inicial: o aviso de conexão só quando importa", () => {
     expect(avisoDaConexao(ok, { ...lista, baixadoEm: AGORA - 2 * LISTA_VELHA_MS }, AGORA)).toMatchObject({ causa: "lista-velha", acao: "tentar" });
   });
 });
+
+describe("para onde o técnico vai: o local do cartão (pedido de 20/12)", () => {
+  it("a cidade do cartão: a do servidor; nas listas antigas, a do fim do endereço", async () => {
+    const { cidadeDoCartao } = await import("@/lib/tecnico/inicio-dia");
+    expect(cidadeDoCartao({ cidade: "Goiânia", endereco: "" })).toBe("Goiânia");
+    expect(cidadeDoCartao({ endereco: "Rua 10, 200 — Centro, Goiânia/GO" })).toBe("Goiânia");
+    expect(cidadeDoCartao({ endereco: "Rua 10, 200 — Rio Verde" })).toBe("Rio Verde");
+    expect(cidadeDoCartao({ endereco: "Rua 10, 200" })).toBeNull();
+    expect(cidadeDoCartao({ cidade: null, endereco: "" })).toBeNull();
+  });
+
+  it("unidade só com o nome da cidade: o local é o cliente, com a cidade ao lado", async () => {
+    const { localDoInicio } = await import("@/lib/tecnico/inicio-dia");
+    expect(localDoInicio({ unidade: "Goiânia", cliente: "Escola Estadual Centro", endereco: "Rua 1 — Centro, Goiânia/GO", cidade: "Goiânia" }, true))
+      .toEqual({ lugar: "Escola Estadual Centro", cidade: "Goiânia" });
+    // sem acento e caixa diferente ainda é a cidade; e a cidade sai do endereço nas listas antigas
+    expect(localDoInicio({ unidade: "GOIANIA", cliente: "Indústria Alfa", endereco: "Av. 2 — Setor Sul, Goiânia/GO" }, true))
+      .toEqual({ lugar: "Indústria Alfa", cidade: "Goiânia" });
+  });
+
+  it("unidade com nome próprio: o local é a unidade (o órgão contratante não aparece)", async () => {
+    const { localDoInicio } = await import("@/lib/tecnico/inicio-dia");
+    expect(localDoInicio({ unidade: "Escola Estadual Centro", cliente: "Secretaria de Educação", endereco: "", cidade: "Goiânia" }, true))
+      .toEqual({ lugar: "Escola Estadual Centro", cidade: "Goiânia" });
+  });
+
+  it("sem unidade: o cliente; sem nada, o endereço; a cidade igual ao local não repete", async () => {
+    const { localDoInicio } = await import("@/lib/tecnico/inicio-dia");
+    expect(localDoInicio({ unidade: null, cliente: "Clínica Vida", endereco: "", cidade: null }, true)).toEqual({ lugar: "Clínica Vida", cidade: null });
+    expect(localDoInicio({ unidade: null, cliente: "", endereco: "Rua 3 — Centro, Anápolis/GO" }, true)).toEqual({ lugar: "Rua 3, Centro, Anápolis/GO", cidade: "Anápolis" });
+    expect(localDoInicio({ unidade: "Anápolis", cliente: "", endereco: "", cidade: "Anápolis" }, true)).toEqual({ lugar: "Anápolis", cidade: null });
+  });
+
+  it("'Exibir dados do cliente' desligado: nem local nem cidade", async () => {
+    const { localDoInicio } = await import("@/lib/tecnico/inicio-dia");
+    expect(localDoInicio({ unidade: "Escola", cliente: "Sec", endereco: "x", cidade: "Goiânia" }, false)).toEqual({ lugar: null, cidade: null });
+  });
+});

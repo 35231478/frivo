@@ -37,6 +37,8 @@ export interface CartaoTela {
   atividadeId: string; osId: string; osNumero: string; titulo: string; tipoOs: { nome: string; cor: string } | null;
   status: string; prioridade: string; dataAgendada: string | null; dia: string | null; hora: string | null; duracaoMin: number | null;
   cliente: string; telefone: string | null; unidade: string | null; endereco: string; rota: string | null; descricao: string;
+  /** A cidade do local de atendimento. Ausente em listas antigas (lib/tecnico/inicio-dia › cidadeDoCartao lê do endereço) */
+  cidade?: string | null;
   equipamentos: number; atendidos: number; adicionais: number;
   /** D1: a pausa aberta (null = em execução); ausente em listas antigas */
   pausa?: { clientId: string; motivo: string; inicio: string; impedimento: boolean } | null;

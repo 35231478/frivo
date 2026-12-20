@@ -114,3 +114,41 @@ export function linhaParado(
 /** A lista guardada passou deste tempo sem atualizar: o aviso discreto pede para puxar (o app atualiza sozinho ao voltar) */
 export const LISTA_VELHA_MS = 60 * 60_000;
 export const listaVelha = (baixadoEm: number | null | undefined, agora: number = Date.now()) => !!baixadoEm && agora - baixadoEm > LISTA_VELHA_MS;
+
+/* ───────── o local na tela inicial ───────── */
+
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const semTravessaoLocal = (t: string) => t.replace(/\s+[—–-]\s+/g, ", ").trim();
+
+/**
+ * A cidade do cartão: a que o servidor manda e, nas listas guardadas antes dela, a do fim do endereço em linha
+ * ("Rua X, 10 — Centro, Goiânia/GO" → "Goiânia"; lib/tecnico/cartao › enderecoEmLinha).
+ */
+export function cidadeDoCartao(c: { cidade?: string | null; endereco?: string | null }): string | null {
+  const direta = (c.cidade ?? "").trim();
+  if (direta) return direta;
+  const partes = (c.endereco ?? "").split(" — ");
+  if (partes.length < 2) return null;
+  const ultima = partes[partes.length - 1].split(",").pop()!.trim();
+  const cidade = ultima.replace(/\/[A-Za-z]{2}$/, "").trim();
+  return cidade || null;
+}
+
+/**
+ * PARA ONDE o técnico vai (pedido de 20/12 sobre a direção A): o LOCAL é o nome da unidade quando ela tem nome próprio
+ * ("Escola Estadual Centro" de um órgão contratante, que não aparece); a unidade que só leva o nome da cidade (ou sem
+ * nome) não diz o lugar, e aí o local é o cliente ("Indústria Alfa"). A cidade vai menor, ao lado, quando é outra
+ * coisa que o local. Sem nada: o endereço. "Exibir dados do cliente" desligado: nada (o servidor já não manda).
+ */
+export function localDoInicio(
+  c: { unidade: string | null; cliente: string; endereco: string; cidade?: string | null },
+  verDados: boolean,
+): { lugar: string | null; cidade: string | null } {
+  if (!verDados) return { lugar: null, cidade: null };
+  const cidade = cidadeDoCartao(c);
+  const unidade = (c.unidade ?? "").trim();
+  const cliente = (c.cliente ?? "").trim();
+  const unidadeEhCidade = !unidade || (!!cidade && semAcento(unidade) === semAcento(cidade));
+  const lugar = (unidadeEhCidade ? cliente || unidade : unidade) || semTravessaoLocal(c.endereco ?? "") || null;
+  return { lugar, cidade: cidade && lugar && semAcento(cidade) !== semAcento(lugar) ? cidade : null };
+}

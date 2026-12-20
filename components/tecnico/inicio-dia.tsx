@@ -37,7 +37,7 @@ import { duracaoTexto } from "@/lib/tecnico/andamento";
 import { situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { identidadeDaOs } from "@/lib/tecnico/linha-os";
-import { dataLongaBR, linhaParado, listaVelha, proximoEquipamento, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
+import { dataLongaBR, linhaParado, listaVelha, localDoInicio, proximoEquipamento, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
@@ -234,6 +234,7 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
   const { chegar, aCaminho: aCaminhoAgora, tocando, futuro } = useAcoesDeChegada(c);
   const verDados = config.exibirDadosCliente;
   const id = identidadeDaOs(c, { verDados });
+  const onde = localDoInicio(c, verDados);
   const rota = verDados ? c.rota : null;
   // Sem endereço no cadastro (não é a privacidade): a rota fica no lugar, apagada, com o porquê embaixo do local
   const semEndereco = verDados && !c.rota && !!c.cliente;
@@ -265,7 +266,13 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
 
         <button type="button" onClick={abrir} className="block w-full text-left rounded-lg active:bg-white/10 touch-target" data-corpo-cartao>
           <h2 className="text-2xl font-bold leading-tight break-words" data-tipo-os-texto>{id.tipo}</h2>
-          {id.local && <p className="mt-1 text-base text-white/85 leading-snug break-words" data-local-os>{id.local}</p>}
+          {/* Para onde ele vai: o local (unidade com nome próprio, ou o cliente) e, menor, a cidade ao lado */}
+          {onde.lugar && (
+            <p className="mt-1 leading-snug break-words" data-local-os>
+              <span className="text-base font-semibold text-white">{onde.lugar}</span>
+              {onde.cidade && <span className="text-sm text-white/70" data-cidade-os> · {onde.cidade}</span>}
+            </p>
+          )}
           {semEndereco && <p className="mt-1 text-sm text-white/75" data-aviso-sem-endereco>Sem endereço no cadastro</p>}
           {extras.length > 0 && (
             <p className="mt-1 flex flex-wrap gap-x-3 text-sm font-semibold text-white/85" data-extras-destaque>
@@ -349,6 +356,7 @@ export function CartaoParado({ c, fila, guardado, listaEm, comentariosNovos = 0 
   const pausa = status === "EM_ANDAMENTO" ? pausaDoCartao(c.atividadeId, c.pausa, fila) : null;
   const linha = linhaParado({ pausa, iniciadaEm: c.iniciadaEm, dia: c.dia }, !!pausa, agora);
   const id = identidadeDaOs(c, { verDados: config.exibirDadosCliente });
+  const onde = localDoInicio(c, config.exibirDadosCliente);
   const podeRetomar = !!pausa && usuario.podeGravar && !!motor;
   const abrir = () => irPara({ ver: "os", a: c.atividadeId });
   async function retomar() {
@@ -372,7 +380,7 @@ export function CartaoParado({ c, fila, guardado, listaEm, comentariosNovos = 0 
         </span>
         <span className="min-w-0 flex-1 leading-snug">
           <span className="block font-semibold text-ink break-words" data-tipo-os-texto>{id.tipo}</span>
-          {id.local && <span className="block text-sm text-ink-muted break-words" data-local-os>{id.local}</span>}
+          {onde.lugar && <span className="block text-sm text-ink-muted break-words" data-local-os>{onde.lugar}</span>}
           <span className={cn("block text-sm font-semibold", pausa ? "text-atencao-texto" : "text-ink-muted")} data-linha-parado data-pausa-linha={pausa?.motivo}>{linha.texto}</span>
           {comentariosNovos > 0 && <span className="block text-sm font-semibold text-ink" data-cartao-comentarios={comentariosNovos}>{textoComentarios(comentariosNovos)}</span>}
         </span>
@@ -402,6 +410,7 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
   const agora = useAgora();
   const { estado } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
   const id = identidadeDaOs(c, { verDados: config.exibirDadosCliente });
+  const onde = localDoInicio(c, config.exibirDadosCliente);
   const encerrada = estado === "concluida" || estado === "cancelada";
   const rotulo = estado === "concluida" ? "Concluída" : estado === "cancelada" ? "Cancelada" : estado === "em-andamento" ? "Em andamento"
     : estado === "a-caminho" ? "A caminho" : estado === "chegou" ? "No local" : null;
@@ -416,7 +425,7 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
         </span>
         <span className="min-w-0 flex-1 leading-snug">
           <span className={cn("block font-semibold break-words", encerrada ? "text-ink-muted" : "text-ink")} data-tipo-os-texto>{id.tipo}</span>
-          {id.local && <span className="block text-sm text-ink-muted break-words" data-local-os>{id.local}</span>}
+          {onde.lugar && <span className="block text-sm text-ink-muted break-words" data-local-os>{onde.lugar}</span>}
           {(rotulo || extras.length > 0) && (
             <span className="flex flex-wrap gap-x-3 text-sm text-ink-muted" data-estado-linha>
               {rotulo && <span data-status={estado}>{rotulo}</span>}
