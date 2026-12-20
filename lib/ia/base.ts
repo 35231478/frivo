@@ -37,35 +37,7 @@ export interface Ferramenta<S extends z.ZodTypeAny = z.ZodTypeAny> {
 /** O perfil técnico (o app de campo): não vê valor nem telefone de cliente (regra da Fase 1) */
 export const ehTecnico = (ctx: Pick<ContextoIA, "role">) => ctx.role === "TECNICO";
 
-/**
- * A LISTA de registros de uma resposta (Fase 1, item 3): o resumo (quantidade e, quando o perfil vê valores, o total)
- * e cada registro com o endereço da tela certa. O número sai da MESMA consulta da tela que o `href` abre, para o que
- * a IA diz e o que a tela mostra nunca divergirem. A tela do chat desenha a lista a partir daqui, não do texto da IA.
- */
-export interface ListaIA {
-  titulo: string;
-  /** A tela com a lista inteira, já filtrada como a consulta */
-  href: string;
-  quantidade: number;
-  /** Soma em reais (só quando o perfil vê valores) */
-  total?: number;
-  itens: ItemListaIA[];
-  /** Quantos registros ficaram fora de `itens` (o corte da lista); a tela de `href` mostra todos */
-  restantes: number;
-}
-
-export interface ItemListaIA {
-  rotulo: string;
-  detalhe?: string;
-  /** Valor em reais (só quando o perfil vê valores) */
-  valor?: number;
-  href: string;
-}
-
-/** Monta a lista cortada em `max` itens, guardando quantos ficaram fora */
-export function lista(titulo: string, href: string, quantidade: number, itens: ItemListaIA[], max: number, total?: number): ListaIA {
-  return { titulo, href, quantidade, ...(total === undefined ? {} : { total: Math.round(total * 100) / 100 }), itens: itens.slice(0, max), restantes: Math.max(0, quantidade - Math.min(itens.length, max)) };
-}
+export { hrefInterno, lista, listasDosResultados, type ItemListaIA, type ListaIA, type Unidade } from "@/lib/ia/lista";
 
 export const podeCtx = (ctx: ContextoIA, modulo: string, acao: Acao = "visualizar") => pode(ctx.permissoes, modulo, acao, ctx.role);
 export const verFinanceiro = (ctx: ContextoIA) => podeCtx(ctx, "financeiro", "visualizar");

@@ -95,6 +95,11 @@ const esperar = async (n = 8) => { for (let i = 0; i < n; i++) await act(async (
 async function esperarAte(cond: () => boolean, msg = "condição") { for (let i = 0; i < 150; i++) { if (cond()) return; await esperar(1); } throw new Error(`não aconteceu: ${msg}`); }
 const $ = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector(sel) as T | null;
 const texto = (el: Element | null = document.body) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+/** Nova tela inicial (direção A): as comissões ficam na gaveta do "+" acima da barra de baixo, com o leitor e a despesa */
+const abrirMais = async () => {
+  await esperarAte(() => !!$("[data-botao-mais]") || !!$("[data-gaveta-mais]"), "o +");
+  if (!$("[data-gaveta-mais]")) await clicar($("[data-botao-mais]"));
+};
 /** O rótulo e o valor de um total do card (dois spans) */
 const total = (chave: string) => [...($(`[data-total-comissao='${chave}']`)?.children ?? [])].map((c) => texto(c));
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
@@ -149,12 +154,13 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     expect($("header [data-comissao-equip='eqA']")!.className).not.toMatch(/rounded-full|\bbg-/);
   });
 
-  it("o atalho do Meu dia (linha QR · Despesa · Comissões): o A RECEBER (prevista + liberada) do último extrato guardado (sem sinal) e o que está aguardando envio; tocar abre o Perfil", async () => {
+  it("as comissões no '+' do Meu dia (gaveta com Escanear etiqueta e Lançar despesa): o A RECEBER (prevista + liberada) do último extrato guardado (sem sinal) e o que está aguardando envio; tocar abre o Perfil", async () => {
     // com sinal, o atalho busca e guarda o extrato (a Paga fica no extrato do Perfil)
     await abrirApp("/tecnico");
-    await esperarAte(() => !!$("[data-atalhos-dia] [data-comissoes-dia]"), "atalho");
-    // Na barra de ações: o valor com o rótulo "a receber" (o nome "Minhas comissões" vai no rótulo acessível)
-    expect(texto($("[data-comissoes-dia]"))).toBe("R$ 135,00a receber");
+    await abrirMais();
+    await esperarAte(() => !!$("[data-gaveta-mais] [data-comissoes-dia]"), "atalho");
+    // Na gaveta: "Minhas comissões" e, embaixo, o valor com "a receber"
+    expect(texto($("[data-comissoes-dia]"))).toBe("Minhas comissõesR$ 135,00 a receber");
     // R$ 30 prevista + R$ 105 liberada (a paga não entra): concluir a OS libera a comissão e o card NÃO volta a zero
     expect(texto($("[data-total-comissao='a-receber']"))).toBe("R$ 135,00");
     expect($("[data-comissoes-dia]")!.getAttribute("aria-label")).toMatch(/^Minhas comissões: R\$\s135,00 a receber\. Atualizado às \d{2}:\d{2}$/);
@@ -166,6 +172,7 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     await esperarAte(() => !!$("[data-concluir-equipamento]"), "equipamento");
     await clicar($("[data-concluir-equipamento]"));
     await irPara("/tecnico");
+    await abrirMais();
     await esperarAte(() => !!$("[data-aguardando-envio]"), "aguardando no atalho");
     expect(texto($("[data-aguardando-envio]"))).toBe("+ R$ 12,50");
     expect($("[data-comissoes-dia]")!.getAttribute("aria-label")).toMatch(/, mais R\$\s12,50 aguardando envio\./);
@@ -178,6 +185,7 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     localStorage.setItem(chaveTotais(USUARIO.id), JSON.stringify({ ativo: true, prevista: 1, liberada: 2, paga: 3, em: new Date(MEIO_DIA - 60_000).toISOString() }));
     fetchFalso.mockClear();
     await abrirApp("/tecnico");
+    await abrirMais();
     await esperarAte(() => !!$("[data-comissoes-dia]"), "atalho");
     expect(fetchFalso.mock.calls.some(([u]) => u === "/api/perfil/comissoes")).toBe(false);
     expect(texto($("[data-total-comissao='a-receber']"))).toBe("R$ 3,00"); // o guardado (prevista 1 + liberada 2)
@@ -190,7 +198,7 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     // o extrato não vem (servidor fora): o card só teria o guardado — e nada guardado é dele
     extratoFora = true;
     await abrirApp("/tecnico");
-    await esperarAte(() => !!$("[data-atalhos-dia]"), "Meu dia com os atalhos");
+    await abrirMais();
     await esperar(10);
     expect(fetchFalso.mock.calls.some(([u]) => u === "/api/perfil/comissoes")).toBe(true);
     expect($("[data-comissoes-dia]")).toBeNull(); // não mostra o do outro
@@ -201,6 +209,7 @@ describe("COM-2B — a comissão ao vivo no app", () => {
 
   it("A12 (auditoria 05/12): depois de um envio confirmado, o extrato é pedido de novo na hora (o 'aguardando' vira 'a receber', o valor não parece cair)", async () => {
     await abrirApp("/tecnico");
+    await abrirMais();
     await esperarAte(() => !!$("[data-comissoes-dia]"), "atalho");
     expect(texto($("[data-total-comissao='a-receber']"))).toBe("R$ 135,00");
     // sem sinal: conclui o eqB (aguardando envio)
@@ -209,6 +218,7 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     await esperarAte(() => !!$("[data-concluir-equipamento]"), "equipamento");
     await clicar($("[data-concluir-equipamento]"));
     await irPara("/tecnico");
+    await abrirMais();
     await esperarAte(() => !!$("[data-aguardando-envio]"), "aguardando");
     // o sinal volta: o servidor recebe, o retrato novo chega e o extrato (dentro dos 5 minutos) já é pedido de novo
     extrato = { ativo: true, totais: { prevista: 42.5, liberada: 105, paga: 0 }, vendas: [] };

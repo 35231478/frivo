@@ -76,9 +76,11 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
           <section className="bg-white rounded-card shadow-card p-5 sm:p-6 space-y-3" data-aceite-resumo>
             <p className="text-xs uppercase tracking-wider text-ink-muted flex items-center gap-1.5"><ClipboardCheck className="w-4 h-4" aria-hidden /> Confirmação de serviço · {empresaNome}</p>
             <h1 className="text-2xl font-bold text-ink" data-aceite-os>{numero}</h1>
+            {/* G8: o local atendido junto do número */}
+            {dados.local && <p className="-mt-2 text-base font-semibold text-ink break-words" data-aceite-local>{dados.local.nome}</p>}
             <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div><dt className="text-xs text-ink-muted">Serviço</dt><dd className="font-medium text-ink" data-aceite-servico>{servico}</dd></div>
-              <div><dt className="text-xs text-ink-muted">Concluído em</dt><dd className="font-medium text-ink" data-aceite-data>{os.dataConclusao ? formatarData(os.dataConclusao) : "—"}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Concluído em</dt><dd className="font-medium text-ink" data-aceite-data>{os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy HH:mm") : "—"}</dd></div>
               <div><dt className="text-xs text-ink-muted">Equipamentos atendidos</dt><dd className="font-medium text-ink" data-aceite-equipamentos>{atendidos}</dd></div>
             </dl>
             <div>

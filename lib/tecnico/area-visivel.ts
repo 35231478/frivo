@@ -40,6 +40,17 @@ export function areaVisivelDe(janela: { innerHeight: number; visualViewport?: { 
   };
 }
 
+/**
+ * G9 (teste de campo 19/12, OS-4479): a PÁGINA está deslocada? No app só a área do app rola ([data-rolagem-app]); a
+ * página fica parada. O iPhone rola a página para mostrar o campo acima do teclado e, quando o campo sai da tela com o
+ * teclado aberto (o resumo do Concluir, ao concluir), pode não voltar: a área do app fica subida e o fim da tela, vazio.
+ */
+export function paginaDeslocada(janela: { scrollY?: number; pageYOffset?: number; visualViewport?: { offsetTop: number; scale?: number } | null }): boolean {
+  // zoom de pinça: o deslocamento é do técnico (ele está olhando de perto), não do teclado
+  if ((janela.visualViewport?.scale ?? 1) > 1.05) return false;
+  return Math.round(janela.scrollY ?? janela.pageYOffset ?? 0) !== 0 || Math.round(janela.visualViewport?.offsetTop ?? 0) > 0;
+}
+
 /** O campo em foco é de digitar (abre teclado)? */
 export function ehCampoDeTexto(el: Element | null | undefined): boolean {
   if (!el) return false;

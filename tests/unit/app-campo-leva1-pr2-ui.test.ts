@@ -162,7 +162,7 @@ describe("aviso de atividade esquecida em andamento", () => {
     expect(f[0].className).toContain("bg-surface-alt");
     expect(f[0].className).not.toContain("atencao");
     expect($("[data-cartao=aA] [data-tempo-andamento]")!.getAttribute("data-tempo-andamento")).toBe("há 5 h 30 min");
-    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 5 h 30 min");
+    expect(texto($("[data-cartao=aA] [data-chip-destaque]"))).toBe("Em andamento há 5 h 30 min");
     expect($("[data-cartao=aB] [data-tempo-andamento]")).toBeNull();
     await clicar(f[0]);
     await esperarAte(() => window.location.search === "?ver=os&a=aA", "abriu a OS");
@@ -180,7 +180,7 @@ describe("aviso de atividade esquecida em andamento", () => {
     await esperarAte(() => !!$("[data-aviso-andamento]"), "faixa");
     expect($("[data-aviso-andamento]")!.getAttribute("data-aviso-andamento")).toBe("fim-do-dia");
     expect(texto($("[data-aviso-andamento]"))).toBe("Expediente encerrado: 1 OS em andamento");
-    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 2 h 5 min");
+    expect(texto($("[data-cartao=aA] [data-chip-destaque]"))).toBe("Em andamento há 2 h 5 min");
   });
   it("na OS: a faixa fica no topo; começou em outro dia; neutra como a linha do Meu dia (g1-02)", async () => {
     iniciadas.aA = new Date(br("2026-11-11 16:00")).toISOString();
@@ -219,7 +219,7 @@ describe("aviso de atividade esquecida em andamento", () => {
     await abrirApp();
     await esperarAte(() => !!$("[data-aviso-andamento='limite']"), "faixa a partir do toque no aparelho");
     expect(texto($("[data-aviso-andamento]"))).toBe("1 OS em andamento há mais de 4 h");
-    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 4 h 30 min");
+    expect(texto($("[data-cartao=aA] [data-chip-destaque]"))).toBe("Em andamento há 4 h 30 min");
   });
 });
 
