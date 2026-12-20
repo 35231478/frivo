@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 
 /**
  * Infraestrutura comum de leitura de fotos por IA (Claude com visão), usada pelo
- * cadastro de equipamento (etiqueta / placa da sala) e de veículo (CRLV).
+ * cadastro de equipamento (etiqueta / placa da sala), de veículo (CRLV) e pelo
+ * "Ler documento" da Nova despesa (foto ou PDF de nota, boleto e recibo).
  * - A chave vem de ANTHROPIC_API_KEY (nunca do código).
  * - A resposta tem formato fixo (JSON Schema estrito via structured outputs).
  * - Qualquer falha (sem chave, timeout, recusa, JSON inválido) vira `ErroOcr`; a tela
@@ -34,8 +35,33 @@ export function lerDataUrl(dataUrl: unknown): { mediaType: (typeof TIPOS_IMAGEM)
 }
 
 export async function chamarClaude(prompt: string, schema: object, imagem: { mediaType: (typeof TIPOS_IMAGEM)[number]; base64: string }): Promise<unknown> {
-  if (!process.env.ANTHROPIC_API_KEY) throw new ErroOcr("Leitura por IA indisponível: a chave da Anthropic não está configurada.", 503);
-  const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 });
+  return (await chamarClaudeArquivo(prompt, schema, { tipo: "imagem", ...imagem })).dados;
+}
+
+/** A foto (JPG/PNG/WEBP) ou o PDF que vai para a leitura */
+export type ArquivoOcr =
+  | { tipo: "imagem"; mediaType: (typeof TIPOS_IMAGEM)[number]; base64: string }
+  | { tipo: "pdf"; base64: string };
+
+/** Tokens da leitura, para o registro de custo (`ia_uso`) */
+export interface UsoOcr { entrada: number; saida: number; cacheLeitura: number; cacheEscrita: number }
+
+/** Cliente da API (injetável nos testes) */
+export type ClienteOcr = Pick<Anthropic, "beta">;
+
+/**
+ * A mesma leitura, também para PDF, devolvendo o uso de tokens e o modelo que respondeu (o custo vai para `ia_uso`).
+ * Usada pelo "Ler documento" da Nova despesa (nota, boleto, recibo); a etiqueta e o CRLV seguem pelo `chamarClaude`.
+ */
+export async function chamarClaudeArquivo(
+  prompt: string, schema: object, arquivo: ArquivoOcr,
+  opts: { cliente?: ClienteOcr; timeoutMs?: number } = {},
+): Promise<{ dados: unknown; uso: UsoOcr; modelo: string }> {
+  if (!opts.cliente && !process.env.ANTHROPIC_API_KEY) throw new ErroOcr("Leitura por IA indisponível: a chave da Anthropic não está configurada.", 503);
+  const client = opts.cliente ?? new Anthropic({ timeout: opts.timeoutMs ?? TIMEOUT_MS, maxRetries: 1 });
+  const bloco = arquivo.tipo === "pdf"
+    ? { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: arquivo.base64 } }
+    : { type: "image" as const, source: { type: "base64" as const, media_type: arquivo.mediaType, data: arquivo.base64 } };
   let resposta: Anthropic.Beta.BetaMessage;
   try {
     resposta = await client.beta.messages.create({
@@ -48,10 +74,7 @@ export async function chamarClaude(prompt: string, schema: object, imagem: { med
       fallbacks: "default",
       messages: [{
         role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: imagem.mediaType, data: imagem.base64 } },
-          { type: "text", text: prompt },
-        ],
+        content: [bloco, { type: "text", text: prompt }],
       }],
     });
   } catch (e) {
@@ -63,6 +86,13 @@ export async function chamarClaude(prompt: string, schema: object, imagem: { med
   }
   if (resposta.stop_reason === "refusal") throw new ErroOcr("A IA não processou esta imagem.", 422);
   if (resposta.stop_reason === "max_tokens") throw new ErroOcr("A resposta da IA veio incompleta.", 502);
-  const bloco = resposta.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text");
-  try { return JSON.parse(bloco?.text ?? ""); } catch { throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502); }
+  const texto = resposta.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text");
+  let dados: unknown;
+  try { dados = JSON.parse(texto?.text ?? ""); } catch { throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502); }
+  const u = resposta.usage;
+  return {
+    dados,
+    uso: { entrada: u?.input_tokens ?? 0, saida: u?.output_tokens ?? 0, cacheLeitura: u?.cache_read_input_tokens ?? 0, cacheEscrita: u?.cache_creation_input_tokens ?? 0 },
+    modelo: resposta.model || MODELO_OCR,
+  };
 }

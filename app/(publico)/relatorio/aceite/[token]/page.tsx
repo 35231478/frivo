@@ -83,10 +83,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
               <div><dt className="text-xs text-ink-muted">Concluído em</dt><dd className="font-medium text-ink" data-aceite-data>{os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy HH:mm") : "—"}</dd></div>
               <div><dt className="text-xs text-ink-muted">Equipamentos atendidos</dt><dd className="font-medium text-ink" data-aceite-equipamentos>{atendidos}</dd></div>
             </dl>
-            <div>
-              <p className="text-xs text-ink-muted">O que foi pedido</p>
-              <p className="text-sm text-ink whitespace-pre-wrap break-words">{dados.solicitacao}</p>
-            </div>
+            {/* Jornada 20/12: "O que foi pedido" saiu daqui: o mesmo texto vem logo abaixo, em "Descrição do serviço" */}
             {confirmado ? (
               <div className="bg-ok-claro border border-ok/20 rounded-lg px-4 py-3 flex items-start gap-2" data-aceite-confirmado={comRessalva ? "RESSALVA" : "SIMPLES"}>
                 <CheckCircle2 className="w-5 h-5 text-ok-texto shrink-0 mt-0.5" aria-hidden />

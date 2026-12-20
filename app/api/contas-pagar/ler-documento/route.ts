@@ -3,24 +3,36 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { empresaTemModulo, MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
+import { LIMITE_POR_HORA, custoUsd, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
+import type { Permissoes } from "@/lib/permissoes";
+import { ErroOcr } from "@/lib/ocr-ia";
 import { TAMANHO_MAX_XML } from "@/lib/compras/nfe";
-import { lerDocumentoSemIa } from "@/lib/financeiro/documento-despesa";
+import { ErroDocumento, lerDocumentoSemIa } from "@/lib/financeiro/documento-despesa";
+import { TAMANHO_MAX_FOTO, lerDocumentoComIa } from "@/lib/financeiro/documento-despesa-ia";
 import { completarLeitura } from "@/lib/financeiro/documento-despesa-server";
 
-/** O maior arquivo aceito aqui (a foto e o PDF, na leitura com IA, têm o limite deles) */
+// A leitura com IA: até 2 tentativas de 25 s
+export const maxDuration = 60;
+
+/** O maior arquivo aceito aqui (a foto tem 5 MB; ela chega reduzida pela tela) */
 const TAMANHO_MAX = 10 * 1024 * 1024;
 
 /**
  * FRIVO IA, FASE 2 — "Ler documento" da Nova despesa. Lê e devolve; NÃO grava nada (a conta nasce no Salvar da tela).
  *
- * Entrada (multipart): `arquivo` (o XML da NF-e; foto e PDF voltam com `precisaIa`) ou `texto` (a linha digitável ou o
- * código de barras colado). Quem pode: Financeiro › fluxo de caixa (a mesma permissão de criar a conta a pagar), com o
- * módulo Frivo IA ligado na empresa. O fornecedor e os avisos saem só da empresa da sessão.
+ * Entrada (multipart): `arquivo` ou `texto` (a linha digitável ou o código de barras colado).
+ *  - XML da NF-e e linha do boleto: lidos sem IA (exatos e sem custo).
+ *  - Foto (JPG/PNG/WEBP) e PDF: lidos pela IA (lib/financeiro/documento-despesa-ia.ts), com os dígitos conferidos. Cada
+ *    leitura grava uma linha em `ia_uso` (tokens e custo), conta no mesmo limite por hora do assistente e, sem a chave
+ *    da Anthropic ou com a IA fora, volta um erro claro para a pessoa preencher à mão.
+ * Quem pode: Financeiro › fluxo de caixa (a mesma permissão de criar a conta a pagar), com o módulo Frivo IA ligado na
+ * empresa. O fornecedor e os avisos saem só da empresa da sessão.
  */
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
+  const usuarioId = guard.session.user!.id;
   if (!empresaTemModulo(await modulosDesligados(empresaId), MODULO_IA))
     return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
 
@@ -36,9 +48,29 @@ export async function POST(req: NextRequest) {
   }
 
   const r = lerDocumentoSemIa({ bytes, texto: typeof texto === "string" ? texto.slice(0, 200) : null });
-  if (!r.ok && r.precisaIa) {
-    return NextResponse.json({ precisaIa: true, tipo: r.tipo, erro: "A leitura de foto e PDF ainda não está disponível. Envie o XML da NF-e ou cole a linha digitável do boleto." }, { status: 422 });
+  if (r.ok) return NextResponse.json(await completarLeitura(empresaId, r.leitura));
+  if (!r.precisaIa) return NextResponse.json({ erro: r.erro }, { status: 400 });
+
+  // Foto ou PDF: a leitura com IA (o tamanho antes, para não contar como pedido)
+  if (r.tipo === "imagem" && bytes!.length > TAMANHO_MAX_FOTO) return NextResponse.json({ erro: "Foto maior que 5 MB." }, { status: 413 });
+  if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA)
+    return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} pedidos à IA por hora atingido. Tente mais tarde ou preencha à mão.` }, { status: 429 });
+  const ctx = { empresaId, usuarioId, permissoes: {} as Permissoes };
+  const pergunta = `[contas a pagar] ler documento — ${r.tipo === "pdf" ? "PDF" : "foto"}`;
+  const inicio = Date.now();
+  try {
+    const lida = await lerDocumentoComIa({ bytes: bytes!, tipo: r.tipo });
+    await registrarUso({
+      ctx, pergunta, duracaoMs: Date.now() - inicio,
+      resultado: { resposta: "", ferramentas: ["ler_documento"], uso: lida.uso, modelo: lida.modelo, custoUsd: custoUsd(lida.uso, lida.modelo) },
+    });
+    return NextResponse.json(await completarLeitura(empresaId, lida.leitura));
+  } catch (e) {
+    const conhecido = e instanceof ErroOcr || e instanceof ErroDocumento;
+    if (!conhecido) console.error("[ler-documento] leitura com IA falhou:", e);
+    const mensagem = conhecido ? e.message : "Não foi possível ler o documento agora.";
+    const status = conhecido ? e.status : 502;
+    await registrarUso({ ctx, pergunta, erro: mensagem, duracaoMs: Date.now() - inicio });
+    return NextResponse.json({ erro: `${mensagem}${status >= 500 ? " Preencha à mão ou tente de novo." : ""}`, fallback: true }, { status });
   }
-  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: 400 });
-  return NextResponse.json(await completarLeitura(empresaId, r.leitura));
 }

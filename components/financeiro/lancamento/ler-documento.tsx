@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Barcode, FileText, ScanLine } from "lucide-react";
+import { AlertTriangle, Barcode, Camera, FileText, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { formatarCpfCnpj } from "@/lib/utils";
-import { descricaoDaLeitura, nomeDoDocumento, nomeLegivel } from "@/lib/financeiro/documento-despesa";
+import { descricaoDaLeitura, nomeDoDocumento, nomeLegivel, type CampoDocumento } from "@/lib/financeiro/documento-despesa";
+import { reduzirImagem, FOTO_ETIQUETA } from "@/lib/imagem-cliente";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 import type { CampoDestacavel, DestaqueCampo, PreenchimentoDocumento } from "@/components/financeiro/lancamento/form-lancamento";
 
@@ -18,16 +19,18 @@ import type { CampoDestacavel, DestaqueCampo, PreenchimentoDocumento } from "@/c
  */
 export function preenchimentoDaLeitura(lc: LeituraCompleta): PreenchimentoDocumento {
   const l = lc.leitura;
-  const marca = (lido: boolean, conferir = false): DestaqueCampo => (!lido ? "naoLido" : conferir ? "conferir" : "lido");
+  // Valor e vencimento sempre a conferir; na leitura por IA, também o que ela leu com dúvida
+  const conferir = new Set<string>(lc.conferir);
+  const marca = (lido: boolean, campo: CampoDocumento): DestaqueCampo => (!lido ? "naoLido" : conferir.has(campo) ? "conferir" : "lido");
   const destaques: Partial<Record<CampoDestacavel, DestaqueCampo>> = {
-    dataCompetencia: marca(!!l.dataEmissao),
+    dataCompetencia: marca(!!l.dataEmissao, "dataEmissao"),
     descricao: "lido",
-    valor: marca(l.valor != null, true),
-    codigoReferencia: marca(!!l.numeroDocumento),
-    dataVencimento: marca(!!l.vencimento, true),
+    valor: marca(l.valor != null, "valor"),
+    codigoReferencia: marca(!!l.numeroDocumento, "numeroDocumento"),
+    dataVencimento: marca(!!l.vencimento, "vencimento"),
   };
   // O fornecedor: cadastrado entra marcado; lido e não cadastrado fica em branco (com o "Cadastrar fornecedor"); não lido, marcado
-  if (lc.fornecedor) destaques.contraparte = "lido";
+  if (lc.fornecedor) destaques.contraparte = conferir.has("fornecedor") ? "conferir" : "lido";
   else if (!l.fornecedorDocumento && !l.fornecedorNome) destaques.contraparte = "naoLido";
   const boleto = l.tipo === "BOLETO" && !!l.linhaDigitavel;
   if (boleto) destaques.forma = "lido";
@@ -69,7 +72,8 @@ export function cadastroDoFornecedor(lc: LeituraCompleta): { rotulo: string; val
 
 /**
  * LER DOCUMENTO (Frivo IA, Fase 2): o botão no cabeçalho da Nova despesa, ao lado do título, com um painel pequeno:
- * Enviar XML da NF-e ou Colar linha do boleto (lidos sem IA). Lê e preenche a tela; quem grava é o Salvar de sempre.
+ * Enviar XML da NF-e e Colar linha do boleto (lidos sem IA) e Foto ou PDF do documento (lido pela IA, com os dígitos
+ * conferidos no servidor). Lê e preenche a tela; quem grava é o Salvar de sempre.
  */
 export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => void }) {
   const [aberto, setAberto] = useState(false);
@@ -79,6 +83,7 @@ export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => 
   const [erro, setErro] = useState<string | null>(null);
   const caixaRef = useRef<HTMLDivElement>(null);
   const arquivoRef = useRef<HTMLInputElement>(null);
+  const fotoRef = useRef<HTMLInputElement>(null);
   const linhaRef = useRef<HTMLInputElement>(null);
 
   // Fecha ao clicar fora ou com Esc
@@ -103,6 +108,18 @@ export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => 
     } catch { setErro("Erro de conexão."); } finally { setLendo(false); }
   }
   const lerArquivo = (f: File | undefined) => { if (!f) return; const fd = new FormData(); fd.append("arquivo", f); void ler(fd); };
+  // Foto: reduzida aqui (1600 px, JPEG) antes de ir para a IA, como a foto da etiqueta; PDF vai como está
+  async function lerFoto(f: File | undefined) {
+    if (!f) return;
+    if (f.type === "application/pdf" || !f.type.startsWith("image/")) { lerArquivo(f); return; }
+    setLendo(true); setErro(null);
+    let envio: Blob = f;
+    try {
+      const { imagem } = await reduzirImagem(f, FOTO_ETIQUETA.ladoMax, FOTO_ETIQUETA.qualidade);
+      envio = await (await fetch(imagem.dataUrl)).blob();
+    } catch { /* o navegador não abriu a foto: vai a original e o servidor confere o formato */ }
+    const fd = new FormData(); fd.append("arquivo", envio, "documento.jpg"); void ler(fd);
+  }
   const lerLinha = () => { if (!linha.trim()) return; const fd = new FormData(); fd.append("texto", linha.trim()); void ler(fd); };
   const OPCAO = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-surface-page disabled:opacity-60";
 
@@ -114,11 +131,16 @@ export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => 
       </Button>
       <input ref={arquivoRef} type="file" accept=".xml,text/xml,application/xml" className="sr-only" tabIndex={-1} aria-label="Arquivo XML da NF-e"
         data-arquivo-documento onChange={(e) => { lerArquivo(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={fotoRef} type="file" accept="image/*,application/pdf" className="sr-only" tabIndex={-1} aria-label="Foto ou PDF do documento"
+        data-arquivo-foto onChange={(e) => { void lerFoto(e.target.files?.[0]); e.target.value = ""; }} />
       {aberto && (
         <div role="dialog" aria-label="Ler documento" data-painel-ler-documento
           className="absolute right-0 top-full z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-card border border-surface-border bg-white p-2 shadow-card">
           <button type="button" className={OPCAO} onClick={() => arquivoRef.current?.click()} disabled={lendo} data-enviar-xml>
             <FileText className="w-4 h-4 text-acento" aria-hidden /> Enviar XML da NF-e
+          </button>
+          <button type="button" className={OPCAO} onClick={() => fotoRef.current?.click()} disabled={lendo} data-enviar-foto>
+            <Camera className="w-4 h-4 text-acento" aria-hidden /> Foto ou PDF do documento
           </button>
           <button type="button" className={OPCAO} onClick={() => setColando((c) => !c)} disabled={lendo} aria-expanded={colando} data-colar-linha>
             <Barcode className="w-4 h-4 text-acento" aria-hidden /> Colar linha do boleto
@@ -131,7 +153,7 @@ export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => 
               <Button type="button" size="sm" onClick={lerLinha} loading={lendo} disabled={!linha.trim()} data-ler-linha>Ler</Button>
             </div>
           )}
-          {lendo && !colando && <p className="px-3 pb-1 text-xs text-ink-muted">Lendo…</p>}
+          {lendo && !colando && <p className="px-3 pb-1 text-xs text-ink-muted" role="status" data-lendo-documento>Lendo o documento…</p>}
           {erro && <p role="alert" className="px-3 pb-1.5 pt-1 text-xs text-atrasado-texto" data-erro-leitura>{erro}</p>}
         </div>
       )}
@@ -142,10 +164,14 @@ export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta) => 
 /** Depois de ler: uma linha no topo do formulário. Os avisos (outro destinatário, fornecedor inativo) só quando há */
 export function AvisoLeitura({ leitura }: { leitura: LeituraCompleta }) {
   const l = leitura.leitura;
-  const doc = l.tipo === "BOLETO" ? "pelo boleto" : `pela ${nomeDoDocumento(l)}`;
+  const nome = nomeDoDocumento(l);
+  // "pelo boleto", "pela NF-e 4521", "pelo recibo 12", "pelo documento"
+  const artigo = l.tipo === "NFE" || l.tipo === "NFSE" ? "pela" : "pelo";
+  const doc = `${artigo} ${l.tipo === "NFE" || l.tipo === "NFSE" ? nome : nome.charAt(0).toLowerCase() + nome.slice(1)}`;
+  const ia = l.origem === "ia" ? (artigo === "pela" ? ", lida pela IA" : ", lido pela IA") : "";
   return (
     <div className="rounded-lg border border-acento/20 bg-acento-claro px-4 py-2.5 text-sm" role="status" data-aviso-leitura>
-      <p className="text-ink">Preenchido {doc}. Confira os campos marcados.</p>
+      <p className="text-ink">Preenchido {doc}{ia}. Confira os campos marcados.</p>
       {leitura.avisos.map((a) => (
         <p key={a} className="mt-1 flex items-start gap-1.5 text-atencao-texto" data-aviso-leitura-extra>
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{a}
