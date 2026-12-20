@@ -1,6 +1,6 @@
-// SEG-16 (varredura de segurança 18/12): a CSP em Report-Only não teria bloqueado nada nas páginas principais
-// (app, portal, app do colaborador, PDF, mapa, upload). Cada aviso que o navegador daria vira falha, com a página, a
-// diretiva e o que seria bloqueado. Rodar antes de o PR seguinte fazer a CSP valer.
+// SEG-16 (varredura de segurança 18/12): com a CSP valendo, nada das páginas principais é bloqueado (app, portal,
+// app do colaborador, PDF, mapa, upload). Cada bloqueio vira falha, com a página, a diretiva e o que foi bloqueado.
+// (No passo 1 a mesma conferência rodou com a CSP em Report-Only.)
 //
 // Grava no banco local (e desfaz no fim): um contato do portal com senha num cliente da demonstração, e um anexo
 // na OS (o upload).
@@ -47,7 +47,7 @@ function semAvisos(avisos, tela) {
   assert.deepEqual(avisos, [], `${tela}: a CSP teria bloqueado:\n${JSON.stringify(avisos, null, 2)}`);
 }
 
-test("a escuta pega o aviso: uma imagem de fora da lista vira aviso (sem bloquear)", async (t) => {
+test("a escuta pega o bloqueio: uma imagem de fora da lista é bloqueada e avisada", async (t) => {
   if (pular) return t.skip(pular);
   const { ctx, page, fechar } = await abrir();
   const v = await vigiar(ctx, page);
@@ -73,7 +73,10 @@ test("app (escritório): painel, OS, upload de anexo, relatório para imprimir e
   const v = await vigiar(ctx, page);
   try {
     const painel = await v.visitar("/dashboard");
-    assert.ok(painel.headers()["content-security-policy-report-only"], "a página sai com a CSP em Report-Only");
+    const cspDaPagina = painel.headers()["content-security-policy"] ?? "";
+    assert.match(cspDaPagina, /default-src 'self'/, "a página sai com a CSP completa valendo");
+    assert.match(cspDaPagina, /frame-ancestors 'self'/, "com o frame-ancestors de antes");
+    assert.equal(painel.headers()["content-security-policy-report-only"], undefined, "sem o Report-Only");
     await v.visitar("/ordens");
     await v.visitar(`/ordens/${os.id}`);
 
