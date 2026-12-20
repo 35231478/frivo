@@ -8,7 +8,7 @@
 import { prisma } from "@/lib/prisma";
 import { locaisDoContato, type ContatoComLocais } from "@/lib/portal/escopo-local";
 import { chaveDiaBR } from "@/lib/fuso";
-import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
+import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { fotoDoEquipamentoPortal, inicioDaPrimeiraFoto } from "@/lib/portal/equipamentos-server";
 import { ROTULO_ETAPA_CLIENTE, ROTULO_TIPO, TIPOS_DO_EQUIPAMENTO, diasEntre, etapaDa, type EtapaOcorrencia, type TipoOcorrencia } from "@/lib/ocorrencias/regras";
 import { configOcorrencias } from "@/lib/ocorrencias/quem-trata-server";
@@ -85,7 +85,7 @@ export async function equipamentosQuePrecisamDeAtencao(c: ClienteDaOcorrencia, a
       id: true, tipo: true, criadoEm: true, etapa: true, atividadeId: true, equipamentoId: true,
       eventos: { select: { atividadeId: true } },
       unidade: { select: { nome: true } },
-      equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true, localizacao: true, atualizadoEm: true, unidade: { select: { nome: true } } } },
+      equipamento: { select: { nome: true, marca: true, modelo: true, capacidade: true, tipo: true, tipoEquipamento: { select: { nome: true } }, patrimonio: true, setor: true, localizacao: true, atualizadoEm: true, unidade: { select: { nome: true } } } },
       ...SELECT_LIGACOES,
     },
   });
@@ -105,7 +105,9 @@ export async function equipamentosQuePrecisamDeAtencao(c: ClienteDaOcorrencia, a
     const problema = fotosDoProblema[i];
     return {
       id: l.id, tipo, situacao: SITUACAO_CLIENTE[tipo] ?? ROTULO_TIPO[tipo],
-      equipamentoId: l.equipamentoId!, equipamento: rotuloDoEquipamento(e), local: e.localizacao?.trim() || null,
+      equipamentoId: l.equipamentoId!, // Jornada 20/12: o nome é o de toda tela do portal (nomeDoEquipamento: o cadastrado; sem ele, tipo, marca e
+      // capacidade), não "Gree G-Top" (marca e modelo); o local leva o bloco antes da sala, como na lista
+      equipamento: nomeDoEquipamento(e), local: [e.setor?.trim(), e.localizacao?.trim()].filter(Boolean).join(" › ") || null,
       unidade: l.unidade?.nome ?? e.unidade?.nome ?? null,
       desde: chaveDiaBR(l.criadoEm), dias: diasEntre(l.criadoEm, agora),
       etapa: ROTULO_ETAPA_CLIENTE[etapa] ?? ROTULO_ETAPA_CLIENTE.A_ORCAR,
