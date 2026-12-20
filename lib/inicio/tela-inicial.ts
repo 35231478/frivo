@@ -29,6 +29,8 @@ export interface OpcaoTelaInicial {
   rota: string;
   /** A permissão que a tela pede (sem ela, qualquer pessoa logada vê). É a mesma que o portão/página confere. */
   permissao?: [modulo: string, acao: Acao];
+  /** Basta UMA destas permissões: a tela serve vários assuntos (o Frivo IA responde de OS, clientes, financeiro…) */
+  algumaPermissao?: [modulo: string, acao: Acao][];
   /** O módulo do catálogo (lib/modulos) dono da tela: desligado na empresa, a opção some e ninguém cai nela */
   modulo?: string;
 }
@@ -42,6 +44,12 @@ export const OPCOES_TELA_INICIAL: Record<ContextoInicio, readonly OpcaoTelaInici
     { id: "ordens", rotulo: "Ordens de serviço", descricao: "A lista de OS", rota: "/ordens", permissao: ["ordens", "visualizar"], modulo: "ordens" },
     { id: "estoque", rotulo: "Estoque", descricao: "Saldos e extrato do material", rota: "/estoque", permissao: ["estoque", "visualizar"], modulo: "estoque" },
     { id: "financeiro", rotulo: "Financeiro", descricao: "A visão geral do financeiro", rota: "/financeiro", permissao: ["financeiro", "visualizar"], modulo: "financeiro" },
+    // Fase 1 do Frivo IA: só com o módulo ligado na empresa e algum assunto que a IA consulta para o perfil (os mesmos
+    // módulos que as ferramentas pedem, lib/ia/ferramentas › exige; o teste frivo-ia confere que batem)
+    {
+      id: "frivo-ia", rotulo: "Frivo IA", descricao: "As perguntas do dia, respondidas com os dados do sistema", rota: "/frivo-ia", modulo: "frivoIa",
+      algumaPermissao: [["ordens", "visualizar"], ["clientes", "visualizar"], ["equipamentos", "visualizar"], ["contratos", "visualizar"], ["financeiro", "visualizar"], ["pmoc", "visualizar"]],
+    },
   ],
   campo: [
     { id: "meu-dia", rotulo: "Meu dia", descricao: "As OS de hoje, na ordem do dia", rota: ROTA_TECNICO, permissao: ["ordens", "visualizar"] },
@@ -72,6 +80,7 @@ export const contextoDoUsuario = (u: QuemInicia | null | undefined): ContextoIni
 /** A pessoa pode abrir esta tela? (permissão do perfil e módulo ligado na empresa) */
 export function podeVerOpcao(o: OpcaoTelaInicial, quem: QuemInicia | null | undefined, desligados?: ModulosDesligados | null): boolean {
   if (o.modulo && !empresaTemModulo(desligados, o.modulo)) return false;
+  if (o.algumaPermissao && !o.algumaPermissao.some(([m, a]) => pode(quem?.permissoes, m, a, quem?.role ?? undefined))) return false;
   if (!o.permissao) return true;
   return pode(quem?.permissoes, o.permissao[0], o.permissao[1], quem?.role ?? undefined);
 }

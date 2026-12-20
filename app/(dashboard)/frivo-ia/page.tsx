@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import { auth } from "@/lib/auth";
+import type { Permissoes } from "@/lib/permissoes";
+import { modulosDesligados } from "@/lib/modulos/servidor";
+import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
+import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
+import { perguntasProntas } from "@/lib/ia/perguntas-prontas";
+import { ConversaFrivoIA } from "@/components/ia/conversa-frivo-ia";
+
+export const metadata: Metadata = { title: "Frivo IA" };
+
+/**
+ * FRIVO IA em página inteira (Fase 1, item 2): a opção "Frivo IA" da tela inicial (Configurações › Tela inicial e Meu
+ * perfil). Limpa, sem cara de assistente: sem emoji, sem saudação, só as perguntas prontas do dia (calculadas pelas
+ * próprias ferramentas, lib/ia/perguntas-prontas) e o campo. A conversa fica guardada na aba: abrir um registro da
+ * lista e voltar não perde nada.
+ */
+export default async function FrivoIaPage() {
+  const session = await auth();
+  const u = session!.user!;
+  const ctx: ContextoIA = {
+    empresaId: u.empresaId, usuarioId: u.id!, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role,
+    desligados: await modulosDesligados(u.empresaId),
+  };
+  // O portão das rotas de módulo já barra /frivo-ia com o módulo desligado; aqui é a segunda trava
+  const ligada = iaLigada(ctx);
+  const ferramentas = ligada ? ferramentasDisponiveis(ctx).map((f) => f.nome) : [];
+  const disponivel = ligada && !!process.env.ANTHROPIC_API_KEY && ferramentas.length > 0;
+  const prontas = disponivel ? await perguntasProntas(ctx) : [];
+
+  return (
+    <div className="card p-0 overflow-hidden flex flex-col h-[calc(100dvh-11rem)] min-h-[28rem]" data-pagina-frivo-ia>
+      <header className="px-4 py-3 border-b border-surface-border">
+        <div className="max-w-3xl mx-auto">
+          <h1 className="text-base font-semibold text-ink">Frivo IA</h1>
+          <p className="text-xs text-ink-muted">Consulta os dados do sistema · não altera nada</p>
+        </div>
+      </header>
+      {!ligada ? (
+        <p className="p-6 text-sm text-ink-muted max-w-3xl mx-auto w-full">{MSG_MODULO_DESLIGADO(MODULO_IA)}</p>
+      ) : ferramentas.length === 0 ? (
+        <p className="p-6 text-sm text-ink-muted max-w-3xl mx-auto w-full">O seu perfil não tem acesso a nenhum assunto que o Frivo IA consulta.</p>
+      ) : (
+        <ConversaFrivoIA pagina focar guardarEm={`frivo-ia:${u.id}`} estado={{ disponivel, ferramentas }}
+          sugestoes={prontas.map((p) => ({ texto: p.pergunta, detalhe: p.detalhe }))} />
+      )}
+    </div>
+  );
+}
