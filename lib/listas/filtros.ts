@@ -50,6 +50,11 @@ export const ENUMS_DA_URL = {
 export const doEnum = (valor: string | undefined, lista: readonly string[]) => (valor && lista.includes(valor) ? valor : undefined);
 /** "A,B,C" da URL, só com os valores do enum */
 export const listaDoEnum = (valor: string | undefined, lista: readonly string[]) => (valor ?? "").split(",").filter((v) => lista.includes(v));
+/** Número da URL (valor mínimo e máximo); texto, vazio ou infinito: nada (VF-23, o Prisma recusa NaN) */
+export const numeroDaUrl = (valor: string | undefined) => {
+  const n = valor ? Number(valor) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
 
 /**
  * "Mostrar cancelados" (padrão da casa, compartilhado): por padrão as listas escondem os registros
@@ -242,8 +247,9 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   if (sp.clienteId) where.clienteId = sp.clienteId;
   const vigencia = periodoDiaCivil(sp.vigenciaInicio, sp.vigenciaFim);
   if (vigencia) where.dataInicio = vigencia;
-  if (sp.valorMin) where.valorMensal = { ...(where.valorMensal ?? {}), gte: Number(sp.valorMin) };
-  if (sp.valorMax) where.valorMensal = { ...(where.valorMensal ?? {}), lte: Number(sp.valorMax) };
+  const minimoContrato = numeroDaUrl(sp.valorMin), maximoContrato = numeroDaUrl(sp.valorMax);
+  if (minimoContrato !== undefined) where.valorMensal = { ...(where.valorMensal ?? {}), gte: minimoContrato };
+  if (maximoContrato !== undefined) where.valorMensal = { ...(where.valorMensal ?? {}), lte: maximoContrato };
   // Filtro de status: valores diretos do enum + computados (VENCIDO/VENCENDO)
   const STATUS_ENUM = ["ATIVO", "SUSPENSO", "ENCERRADO", "CANCELADO", "EM_RENOVACAO", "AGUARDANDO_ASSINATURA"];
   if (sp.status && STATUS_ENUM.includes(sp.status)) where.status = sp.status;
@@ -345,8 +351,9 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   if (recebimento) and.push(condRecebidaNoPeriodo(recebimento));
   if (sp.recorrencia === "SIM") and.push({ recorrenciaId: { not: null } });
   else if (sp.recorrencia === "NAO") and.push({ recorrenciaId: null });
-  if (sp.valorMin) where.valor = { ...(where.valor ?? {}), gte: Number(sp.valorMin) };
-  if (sp.valorMax) where.valor = { ...(where.valor ?? {}), lte: Number(sp.valorMax) };
+  const minimo = numeroDaUrl(sp.valorMin), maximo = numeroDaUrl(sp.valorMax);
+  if (minimo !== undefined) where.valor = { ...(where.valor ?? {}), gte: minimo };
+  if (maximo !== undefined) where.valor = { ...(where.valor ?? {}), lte: maximo };
   const venc = periodoDiaCivil(sp.vencDe, sp.vencAte);
   if (venc) where.dataVencimento = { ...(where.dataVencimento ?? {}), ...venc };
   const statusSel = (sp.status ?? "").split(",").filter(Boolean);
@@ -620,8 +627,9 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   // P7: situação do agendamento (agendada = marcada e ainda não paga nem cancelada, como o selo da lista)
   if (sp.agendado === "SIM") porRateio.push({ agendadoEm: { not: null }, status: { notIn: ["PAGO_TOTAL", "CANCELADO"] } });
   else if (sp.agendado === "NAO") porRateio.push({ OR: [{ agendadoEm: null }, { status: { in: ["PAGO_TOTAL", "CANCELADO"] } }] });
-  if (sp.valorMin && !Number.isNaN(Number(sp.valorMin))) porRateio.push({ valorTotal: { gte: Number(sp.valorMin) } });
-  if (sp.valorMax && !Number.isNaN(Number(sp.valorMax))) porRateio.push({ valorTotal: { lte: Number(sp.valorMax) } });
+  const minimo = numeroDaUrl(sp.valorMin), maximo = numeroDaUrl(sp.valorMax);
+  if (minimo !== undefined) porRateio.push({ valorTotal: { gte: minimo } });
+  if (maximo !== undefined) porRateio.push({ valorTotal: { lte: maximo } });
   if (porRateio.length) where.AND = [...(where.AND ?? []), ...porRateio];
   if (sp.dataInicio || sp.dataFim) {
     where.dataVencimento = {};

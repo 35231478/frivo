@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { FormaPagamento, Prioridade, StatusContaPagar, StatusMedicaoFin, StatusOS, TipoMedicao, TipoOrcamento } from "@prisma/client";
 import {
-  ENUMS_DA_URL, doEnum, listaDoEnum, whereContasPagar, whereContasReceber, whereMedicoes, whereOrcamentos, whereOrdens,
+  ENUMS_DA_URL, doEnum, listaDoEnum, numeroDaUrl, whereContasPagar, whereContasReceber, whereContratos, whereMedicoes,
+  whereOrcamentos, whereOrdens,
 } from "@/lib/listas/filtros";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 
@@ -66,5 +67,17 @@ describe("VF-23: valores de enum da URL", () => {
     expect(misto.prioridade).toEqual({ in: ["ALTA"] });
     expect(whereOrigemOs("NADA")).toEqual({ in: [] });
     expect(whereOrdens(E, { origem: "NADA" }, agora).origem).toEqual({ in: [] });
+  });
+
+  it("valor mínimo e máximo que não é número vale como sem filtro", () => {
+    expect(numeroDaUrl("150.5")).toBe(150.5);
+    expect(numeroDaUrl("0")).toBe(0);
+    for (const ruim of ["abc", "", undefined, "Infinity"]) expect(numeroDaUrl(ruim)).toBeUndefined();
+    const agora = new Date("2026-12-20T12:00:00Z");
+    expect(whereContasReceber(E, { valorMin: "abc", valorMax: "abc" }, agora)).toEqual(whereContasReceber(E, {}, agora));
+    expect(whereContasReceber(E, { valorMin: "10", valorMax: "20" }, agora).valor).toEqual({ gte: 10, lte: 20 });
+    expect(whereContratos(E, { valorMin: "abc", valorMax: "abc" }, agora)).toEqual(whereContratos(E, {}, agora));
+    expect(whereContratos(E, { valorMin: "100" }, agora).valorMensal).toEqual({ gte: 100 });
+    expect(whereContasPagar(E, { valorMin: "abc" })).toEqual(whereContasPagar(E, {}));
   });
 });
