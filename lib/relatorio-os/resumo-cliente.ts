@@ -1,0 +1,255 @@
+/**
+ * G1 (teste de campo de 19/12, OS-4479; aprovado pelo Edione): o RESUMO DA CONCLUSÃO escrito para o CLIENTE.
+ *
+ * Antes, o "Resumo" do Concluir atividade listava cada aparelho (tipo, BTU, marca, modelo, série), uma linha por
+ * aparelho, com linhas como "Informática: Split Hi-Wall (parede) 12.000 BTU/h · Elgin. Normal.". Essa lista técnica
+ * continua no relatório, na tabela do resumo (lib/relatorio-os/resumo-equipamentos, montada pelo
+ * lib/relatorio-os/conteudo-atividade). O resumo passa a ter de 2 a 6 linhas curtas, nesta ordem:
+ *   1. o que foi feito e onde: "Higienização química de 18 equipamentos nos locais Bloco 01, Administrativo, ...";
+ *   2. os serviços extras, quando houver;
+ *   3. o resultado: "Todos funcionando normalmente após o serviço.";
+ *   4. os problemas em palavras simples (parados e em atenção, com o que o técnico encontrou);
+ *   5. os não atendidos, com o motivo;
+ *   6. a recomendação: o que o técnico registrou que o equipamento precisa (nada é inventado).
+ *
+ * Dois usos, a mesma entrada (a estrutura do resumo do relatório, sem a identificação do aparelho):
+ *  - `textoResumoCliente`: o TEXTO DE BASE, determinístico, montado NO APARELHO (sem sinal também). É o que o técnico
+ *    vê quando a IA não responde (sem sinal, sem a chave, erro, demora) e o ponto de partida dele;
+ *  - `dadosResumoClienteIA`: os dados que a IA lê para escrever o mesmo resumo com frases melhores
+ *    (lib/ia/resumo-conclusao), delimitados e SEM tipo, capacidade, marca, modelo, TAG ou número de série.
+ * Nomes de local e de serviço saem como foram cadastrados (sem corrigir acento nem grafia). Puro.
+ */
+import { PESO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import {
+  resumoDosEquipamentos, type EquipamentoDoResumo, type LinhaResumo, type NaoAtendidoDoResumo,
+} from "@/lib/relatorio-os/resumo-equipamentos";
+
+export interface EntradaResumoCliente {
+  /** O serviço: o nome do tipo de OS, como cadastrado (null = atividade sem tipo) */
+  servico: string | null;
+  /** Os equipamentos atendidos (a mesma estrutura do resumo do relatório) */
+  atendidos: readonly EquipamentoDoResumo[];
+  /** Os da atividade que ficaram sem atender, com o motivo */
+  naoAtendidos?: readonly NaoAtendidoDoResumo[];
+  /** As descrições dos serviços extras da visita */
+  extras?: readonly string[];
+  /** Concluída sem equipamento (dispensa do tipo de OS, recorrente ou justificada) */
+  semEquipamento?: boolean;
+}
+
+/** Até tantos locais pelo nome; mais que isso, "em N locais" */
+export const MAX_LOCAIS = 5;
+/** Até tantos equipamentos pelo nome em cada linha de problema; os outros viram "e mais N" */
+export const MAX_ITENS = 3;
+/** O tamanho de cada texto do técnico que entra no resumo */
+const MAX_DETALHE = 120;
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+const limpo = (t: string | null | undefined) => (t ?? "").replace(/\s+/g, " ").trim();
+const semPonto = (t: string) => limpo(t).replace(/[.;:,\s]+$/, "");
+/** "Compressor não liga" → "compressor não liga" (a sigla fica: "CO2 alto") */
+const minuscula = (t: string) => (/^\p{Lu}\p{Ll}/u.test(t) ? t[0].toLocaleLowerCase("pt-BR") + t.slice(1) : t);
+const cortar = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
+/** "A", "A e B", "A, B e C" */
+export function listaNatural(itens: readonly string[]): string {
+  if (itens.length <= 1) return itens[0] ?? "";
+  return `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}`;
+}
+const distintos = (xs: readonly (string | null | undefined)[]) => [...new Set(xs.map((x) => limpo(x)).filter(Boolean))];
+
+/**
+ * O nome que identifica o equipamento sem sala: o nome cadastrado. Sem nome, o título é a descrição do aparelho (tipo,
+ * capacidade): não entra (o resumo não cita tipo nem BTU)
+ */
+function nomeProprio(b: Pick<EquipamentoDoResumo, "titulo" | "descricao">): string {
+  const t = limpo(b.titulo);
+  return t && t !== limpo(b.descricao) ? t : "";
+}
+
+/** O que a montagem usa do resumo do relatório (as linhas na ordem dele, com defeito primeiro) */
+interface Montagem {
+  linhas: LinhaResumo[];
+  nomes: Record<string, string>;
+  /** Há mais de um setor: o local do problema leva o setor junto ("Sala 1, Bloco A") */
+  variosSetores: boolean;
+  /** O técnico informou a situação de algum equipamento (sem nenhuma, não dá para dizer "funcionando") */
+  informou: boolean;
+}
+
+function montar(e: EntradaResumoCliente): Montagem {
+  const r = resumoDosEquipamentos(e.atendidos, { verSituacao: true });
+  return {
+    linhas: r.linhas, nomes: Object.fromEntries(e.atendidos.map((b) => [b.id, nomeProprio(b)])),
+    variosSetores: distintos(r.linhas.map((l) => l.setor)).length > 1,
+    informou: e.atendidos.some((b) => !!b.situacao),
+  };
+}
+
+/**
+ * Os locais atendidos, sem repetir, na ordem do resumo: o setor (bloco) de cada equipamento; sem setor, a sala (o
+ * equipamento só com o setor cadastrado já vem com ele no lugar da sala: lib/equipamento-descricao › ambienteEquipamento)
+ */
+export function locaisAtendidos(e: Pick<EntradaResumoCliente, "atendidos">): string[] {
+  return distintos(e.atendidos.map((b) => limpo(b.local.complemento) || b.local.principal));
+}
+
+/** "Coordenacao" (sem sala, o nome do equipamento); com mais de um setor, "Sala 1, Bloco A" */
+function ondeDaLinha(l: LinhaResumo, m: Montagem): string {
+  return [limpo(l.sala) || limpo(m.nomes[l.id]) || "Equipamento", m.variosSetores ? limpo(l.setor) : null].filter(Boolean).join(", ");
+}
+
+/** O que o técnico encontrou, como ele escreveu ("compressor não liga; dreno entupido") */
+const achado = (l: LinhaResumo) => cortar(l.encontrado.map(semPonto).filter(Boolean).map(minuscula).join("; "), MAX_DETALHE);
+
+/** "Coordenacao (compressor não liga), Sala 103 e mais 2" */
+function itens(ls: readonly LinhaResumo[], m: Montagem): string {
+  const nomeados = ls.slice(0, MAX_ITENS).map((l) => {
+    const a = achado(l);
+    return a ? `${ondeDaLinha(l, m)} (${a})` : ondeDaLinha(l, m);
+  });
+  const resto = ls.length - nomeados.length;
+  return listaNatural([...nomeados, ...(resto > 0 ? [`mais ${resto}`] : [])]);
+}
+
+function linhaDoQueFoiFeito(e: EntradaResumoCliente): string {
+  const n = e.atendidos.length;
+  const servico = limpo(e.servico);
+  const feito = servico ? `${servico} de ${plural(n, "equipamento", "equipamentos")}` : plural(n, "equipamento atendido", "equipamentos atendidos");
+  const locais = locaisAtendidos(e);
+  const onde = !locais.length ? ""
+    : locais.length > MAX_LOCAIS ? ` em ${locais.length} locais`
+      : ` ${locais.length === 1 ? "no local" : "nos locais"} ${listaNatural(locais)}`;
+  return `${feito}${onde}.`;
+}
+
+function linhaDoResultado(m: Montagem): string | null {
+  const n = m.linhas.length;
+  const normais = m.linhas.filter((l) => l.situacao === "FUNCIONANDO").length;
+  if (!normais) return null;
+  if (!m.informou) return normais === n ? "Nenhum problema registrado." : `${plural(normais, "equipamento", "equipamentos")} sem problema registrado.`;
+  if (normais === n) return n === 1 ? "Funcionando normalmente após o serviço." : "Todos funcionando normalmente após o serviço.";
+  return `${plural(normais, "equipamento funcionando", "equipamentos funcionando")} normalmente após o serviço.`;
+}
+
+function linhaDosProblemas(m: Montagem): string | null {
+  const de = (s: SituacaoEquipamento) => m.linhas.filter((l) => l.situacao === s);
+  const parados = de("PARADO"), atencao = de("COM_RESTRICAO");
+  const frases = [
+    parados.length ? `${plural(parados.length, "equipamento parado", "equipamentos parados")}: ${itens(parados, m)}.` : null,
+    atencao.length ? `${parados.length ? atencao.length : plural(atencao.length, "equipamento", "equipamentos")} em atenção: ${itens(atencao, m)}.` : null,
+  ].filter(Boolean);
+  return frases.length ? frases.join(" ") : null;
+}
+
+function linhaDosNaoAtendidos(e: EntradaResumoCliente, m: Montagem): string | null {
+  const ns = e.naoAtendidos ?? [];
+  if (!ns.length) return null;
+  const variosSetores = m.variosSetores || distintos(ns.map((x) => x.local.complemento)).length > 1;
+  const nomeados = ns.slice(0, MAX_ITENS).map((x) => {
+    const onde = [limpo(x.local.principal) || nomeProprio(x) || "Equipamento", variosSetores ? limpo(x.local.complemento) : null].filter(Boolean).join(", ");
+    const motivo = cortar(minuscula(semPonto(x.motivo ?? "")), MAX_DETALHE);
+    return motivo ? `${onde} (${motivo})` : onde;
+  });
+  const resto = ns.length - nomeados.length;
+  return `${plural(ns.length, "equipamento não atendido", "equipamentos não atendidos")}: ${listaNatural([...nomeados, ...(resto > 0 ? [`mais ${resto}`] : [])])}.`;
+}
+
+/** "Recomendação: troca do compressor (Coordenacao); troca do filtro (Sala 102 e Sala 104)." Só o que foi registrado */
+function linhaDaRecomendacao(m: Montagem): string | null {
+  const grupos = new Map<string, { texto: string; onde: string[]; peso: number }>();
+  for (const l of m.linhas) {
+    const p = semPonto(l.precisa ?? "");
+    if (!p) continue;
+    const chave = p.toLocaleLowerCase("pt-BR");
+    const g = grupos.get(chave) ?? { texto: cortar(minuscula(p), MAX_DETALHE), onde: [], peso: Infinity };
+    g.onde.push(ondeDaLinha(l, m));
+    g.peso = Math.min(g.peso, l.situacao ? PESO_SITUACAO[l.situacao] : 3);
+    grupos.set(chave, g);
+  }
+  if (!grupos.size) return null;
+  const todos = [...grupos.values()].sort((a, b) => a.peso - b.peso);
+  const nomeados = todos.slice(0, MAX_ITENS).map((g) => `${g.texto} (${listaNatural(g.onde.slice(0, MAX_ITENS))}${g.onde.length > MAX_ITENS ? ` e mais ${g.onde.length - MAX_ITENS}` : ""})`);
+  const resto = todos.length - nomeados.length;
+  return `Recomendação: ${nomeados.join("; ")}${resto > 0 ? `; e mais ${resto}` : ""}.`;
+}
+
+/**
+ * O TEXTO DE BASE do resumo da conclusão (ver o topo do arquivo): de 2 a 6 linhas, só com o que foi registrado.
+ * Sem nenhum atendido: "Serviço sem equipamento." (dispensa) ou só os não atendidos; nada registrado: "".
+ */
+export function textoResumoCliente(e: EntradaResumoCliente): string {
+  const extras = distintos(e.extras ?? []).map(semPonto).filter(Boolean);
+  const linhaExtras = extras.length ? `${extras.length === 1 ? "Serviço extra" : "Serviços extras"}: ${extras.join("; ")}.` : null;
+  const m = montar(e);
+  if (!e.atendidos.length) {
+    return [e.semEquipamento ? "Serviço sem equipamento." : null, linhaExtras, linhaDosNaoAtendidos(e, m)].filter(Boolean).join("\n");
+  }
+  return [
+    linhaDoQueFoiFeito(e), linhaExtras, linhaDoResultado(m), linhaDosProblemas(m), linhaDosNaoAtendidos(e, m), linhaDaRecomendacao(m),
+  ].filter(Boolean).join("\n");
+}
+
+/* ───────── Os dados para a IA ───────── */
+
+/** Um texto digitado no sistema, numa linha só, sem os sinais que fecham o bloco de dados, com tamanho máximo */
+const dado = (t: string | null | undefined, n = 200) => cortar(limpo(t).replace(/[<>]/g, ""), n);
+/** Quantos equipamentos detalhados (com problema, achado ou recomendação) entram nos dados; os outros viram "e mais N" */
+export const MAX_DETALHADOS_IA = 30;
+const SITUACAO_IA: Record<SituacaoEquipamento, string> = { FUNCIONANDO: "Normal", COM_RESTRICAO: "Atenção", PARADO: "Parado" };
+
+/**
+ * Os dados do resumo para a IA, entre <dados> e </dados>: o serviço, os totais, a contagem por local, os equipamentos
+ * com algo registrado (onde, situação, o que foi encontrado e o que precisa), os não atendidos com o motivo e os
+ * serviços extras. NUNCA vão tipo, capacidade, marca, modelo, TAG ou número de série (já estão na tabela do relatório).
+ * Os normais sem nada registrado entram só na contagem por local. Sem nenhum atendido: "" (nada a escrever pela IA).
+ */
+export function dadosResumoClienteIA(e: EntradaResumoCliente): string {
+  if (!e.atendidos.length) return "";
+  const m = montar(e);
+  const linhas: string[] = [];
+  linhas.push(`Serviço: ${dado(e.servico) || "não informado"}`);
+  linhas.push(`Equipamentos atendidos: ${m.linhas.length}`);
+  linhas.push(`Situação informada pelo técnico: ${m.informou ? "sim" : "não"}`);
+
+  const porLocal = new Map<string, LinhaResumo[]>();
+  for (const l of m.linhas) {
+    // O mesmo local do texto de base (locaisAtendidos): o setor; sem setor, a sala
+    const k = dado(l.setor, 80) || dado(l.sala, 80) || "Sem local informado";
+    porLocal.set(k, [...(porLocal.get(k) ?? []), l]);
+  }
+  linhas.push("Por local:");
+  for (const [local, ls] of porLocal) {
+    const contagem = (["FUNCIONANDO", "COM_RESTRICAO", "PARADO"] as const)
+      .map((s) => [s, ls.filter((l) => l.situacao === s).length] as const).filter(([, n]) => n > 0)
+      .map(([s, n]) => `${n} ${SITUACAO_IA[s]}`).join(", ");
+    linhas.push(`- ${local}: ${plural(ls.length, "equipamento", "equipamentos")} (${contagem})`);
+  }
+
+  const detalhados = m.linhas.filter((l) => l.defeito || l.encontrado.length || l.precisa);
+  if (detalhados.length) {
+    linhas.push("Registrado pelo técnico:");
+    for (const l of detalhados.slice(0, MAX_DETALHADOS_IA)) {
+      const onde = [dado(l.sala, 80) || dado(m.nomes[l.id], 80) || "Equipamento", dado(l.setor, 80)].filter(Boolean).join(", ");
+      const partes = [
+        `situação ${l.situacao ? SITUACAO_IA[l.situacao] : "não informada"}`,
+        l.encontrado.length ? `encontrado: ${l.encontrado.map((t) => dado(t, 160)).join("; ")}` : null,
+        l.precisa ? `precisa: ${dado(l.precisa, 160)}` : null,
+      ].filter(Boolean);
+      linhas.push(`- ${onde}: ${partes.join("; ")}`);
+    }
+    if (detalhados.length > MAX_DETALHADOS_IA) linhas.push(`- e mais ${detalhados.length - MAX_DETALHADOS_IA} com registro`);
+  }
+
+  const ns = e.naoAtendidos ?? [];
+  if (ns.length) {
+    linhas.push("Não atendidos:");
+    for (const x of ns.slice(0, MAX_DETALHADOS_IA)) {
+      const onde = [dado(x.local.principal, 80) || dado(nomeProprio(x), 80) || "Equipamento", dado(x.local.complemento, 80)].filter(Boolean).join(", ");
+      linhas.push(`- ${onde}${x.motivo ? `: motivo: ${dado(x.motivo, 160)}` : ""}`);
+    }
+    if (ns.length > MAX_DETALHADOS_IA) linhas.push(`- e mais ${ns.length - MAX_DETALHADOS_IA}`);
+  }
+  const extras = distintos(e.extras ?? []).map((t) => dado(t)).filter(Boolean);
+  if (extras.length) linhas.push(`Serviços extras: ${extras.slice(0, 10).join("; ")}`);
+  return `<dados>\n${linhas.join("\n")}\n</dados>`;
+}
