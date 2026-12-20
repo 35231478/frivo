@@ -14,9 +14,15 @@ import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
 import { portalSemValores } from "@/lib/portal/valores-server";
+import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Relatório", robots: { index: false, follow: false } };
+
+/** G5: a prévia do link com a empresa da OS ("Relatório de serviço - OS-4479"), nunca o Frivo */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  return metadataDoRelatorioPorToken(token, `/relatorio/${encodeURIComponent(token)}`);
+}
 
 export default async function RelatorioPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

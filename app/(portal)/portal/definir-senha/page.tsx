@@ -3,9 +3,19 @@ import { Suspense } from "react";
 import { PortalEntrada } from "@/components/portal/portal-entrada";
 import { PortalDefinirSenhaForm } from "@/components/portal/portal-definir-senha-form";
 import { MENSAGEM_ERRO_TOKEN_PORTAL, verificarTokenPortal } from "@/lib/portal/recuperacao";
+import { prisma } from "@/lib/prisma";
+import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
-export const metadata: Metadata = { title: "Portal do cliente — Criar senha" };
 export const dynamic = "force-dynamic";
+
+/** G5: o link do convite (e o de nova senha) mostra na prévia a empresa que convidou, nunca o Frivo */
+export async function generateMetadata(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const token = (await props?.searchParams)?.token;
+  const v = typeof token === "string" && token ? await verificarTokenPortal(token) : null;
+  const c = v?.ok ? await prisma.contatoCliente.findUnique({ where: { id: v.contato.id }, select: { empresaId: true } }) : null;
+  const titulo = v?.ok && v.convite ? "Convite para o portal do cliente" : "Portal do cliente — Criar senha";
+  return metadataDaEmpresa(c?.empresaId, { titulo, detalhe: v?.ok && v.convite ? "Crie sua senha para acessar" : null });
+}
 
 /**
  * UX-5 (Y13): destino do link do e-mail de "Esqueci minha senha" do portal.

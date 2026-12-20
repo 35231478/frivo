@@ -108,7 +108,7 @@ describe.skipIf(!URL_PG)("PC2-11 e PC2-12: a fatura no portal (PostgreSQL real)"
   it("página pública pelo portal: \"Fatura 9001\" no título e no cabeçalho, só o Imprimir / PDF", async () => {
     sessao.portal = null;
     const mod = await import("@/app/(publico)/medicao/[token]/page");
-    expect((await mod.generateMetadata({ params: params(TK), searchParams: busca({ origem: "portal" }) })).title).toBe("Fatura 9001");
+    expect((await mod.generateMetadata({ params: params(TK), searchParams: busca({ origem: "portal" }) })).title).toEqual({ absolute: "Fatura 9001" });
     const html = renderToStaticMarkup(await mod.default({ params: params(TK), searchParams: busca({ origem: "portal" }) }));
     expect(html).toMatch(/data-rotulo-documento[^>]*>Fatura/);
     expect(html).toContain("9001");
@@ -129,8 +129,8 @@ describe.skipIf(!URL_PG)("PC2-11 e PC2-12: a fatura no portal (PostgreSQL real)"
 
   it("pelo link do escritório nada muda: \"Medição MED-9001\" no título e o envio por e-mail e WhatsApp", async () => {
     const mod = await import("@/app/(publico)/medicao/[token]/page");
-    expect((await mod.generateMetadata({ params: params(TK), searchParams: busca() })).title).toBe("Medição MED-9001");
-    expect((await mod.generateMetadata({ params: params(TK) })).title).toBe("Medição MED-9001");
+    expect((await mod.generateMetadata({ params: params(TK), searchParams: busca() })).title).toEqual({ absolute: "Medição MED-9001" });
+    expect((await mod.generateMetadata({ params: params(TK) })).title).toEqual({ absolute: "Medição MED-9001" });
     const html = renderToStaticMarkup(await mod.default({ params: params(TK), searchParams: busca() }));
     expect(html).toContain("MED-9001");
     expect(html).toContain("Enviar por E-mail");

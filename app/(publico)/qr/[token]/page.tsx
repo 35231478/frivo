@@ -16,9 +16,16 @@ import { QrPublicoClient } from "@/components/public/qr-publico-client";
 import { formatarData } from "@/lib/utils";
 import { pmocDoEquipamento } from "@/lib/pmoc-qr-server";
 import { dataBR as dataBRDoPlano } from "@/lib/pmoc";
+import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "QR Code", robots: { index: false, follow: false } };
+
+/** G5: quem escaneia o QR vê na aba e na prévia a empresa do equipamento, nunca o Frivo */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const q = token.length <= 200 ? await prisma.qrcode.findUnique({ where: { tokenPublico: token }, select: { empresaId: true } }) : null;
+  return metadataDaEmpresa(q?.empresaId, { titulo: "Equipamento", caminho: `/qr/${encodeURIComponent(token)}` });
+}
 
 const STATUS_LABEL: Record<string, { label: string; cor: string }> = {
   ABERTA: { label: "Aberta", cor: acento.DEFAULT },

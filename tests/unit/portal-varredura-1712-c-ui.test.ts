@@ -84,6 +84,8 @@ describe("PC2-10: convite e recuperação de senha", () => {
     const pagina = fonte("app/(portal)/portal/definir-senha/page.tsx");
     expect(pagina).toContain("v?.ok && v.convite ? { nome: v.contato.nome } : undefined");
     expect(pagina).toContain("convite={convite}");
-    expect(pagina).toContain('title: "Portal do cliente — Criar senha"');
+    // G5: o título vai pela prévia com a empresa (metadataDaEmpresa)
+    expect(pagina).toContain('"Portal do cliente — Criar senha"');
+    expect(pagina).toContain("metadataDaEmpresa(");
   });
 });

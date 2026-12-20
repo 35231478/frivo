@@ -320,7 +320,8 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     const wa = new URL(r.json.whatsappUrl);
     expect(`${wa.origin}${wa.pathname}`).toBe("https://wa.me/5511966665555");
     expect(wa.searchParams.get("text")).toBe(r.json.mensagem);
-    expect(r.json.mensagem).toBe(`Olá. Concluímos o serviço da OS-${1000 + n}.\n\nVeja o relatório do que foi feito e confirme o recebimento:\n${link}\n\nClima Total`);
+    // G5: a mensagem diz o serviço (o tipo da atividade) e, com local, onde
+    expect(r.json.mensagem).toBe(`Olá. Concluímos o serviço de manutenção preventiva (OS-${1000 + n}).\n\nVeja o relatório do que foi feito e confirme o recebimento:\n${link}\n\nClima Total`);
     // Registro: o último pedido e o histórico; a confirmação continua pendente
     const a = await aceite(x.id);
     expect(a).toMatchObject({ situacao: "PENDENTE", envios: 1, enviadoCanal: "WHATSAPP_EMAIL", enviadoPara: "manutencao@hospital.com · WhatsApp (11) 96666-5555", token });
@@ -336,7 +337,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(resend.enviados[0].to).toBe("recepcao@hospital.com");
     expect(resend.enviados[0].cc).toEqual(["manutencao@hospital.com", "copia@hospital.com"]);
     expect(r.json.whatsappUrl.startsWith("https://wa.me/5511944443333?text=")).toBe(true);
-    expect(r.json.mensagem.startsWith("Olá, Recepção. Concluímos o serviço da OS-")).toBe(true);
+    expect(r.json.mensagem).toMatch(/^Olá, Recepção\. Concluímos o serviço de .*\(OS-\d+\)\./);
     const r2 = await chamar(R_ENVIAR, "POST", { id: x.id });
     expect(r2.json.publicUrl).toBe(r.json.publicUrl);
     expect(await aceite(x.id)).toMatchObject({ envios: 2, situacao: "PENDENTE" });
