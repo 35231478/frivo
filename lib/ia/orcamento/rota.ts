@@ -1,8 +1,8 @@
 /**
  * FRIVO IA, FASE 3 — a porta das rotas do "Elaborar com a IA" (/api/orcamentos/[id]/ia/...), na ordem:
  *  1. sessão e permissão de Orçamentos (ver para ler a conversa; editar para perguntar e mandar documento);
- *  2. o módulo Frivo IA ligado na empresa (desligado: nada chega à IA nem gasta nada);
- *  3. o escopo "Ver só os próprios" (fora dele: 404, como no resto do orçamento);
+ *  2. o escopo "Ver só os próprios" (fora dele: 404, como no resto do orçamento);
+ *  3. o módulo Frivo IA ligado na empresa (desligado: nada chega à IA nem gasta nada);
  *  4. o orçamento da empresa da sessão (de outra empresa: 404).
  * Empresa, usuário e orçamento saem daqui, nunca do corpo da requisição.
  */
@@ -27,11 +27,12 @@ export async function portaIaOrcamento(id: string, acao: "visualizar" | "editar"
   if (guard.erro) return { erro: guard.resposta };
   const u = guard.session.user!;
   const empresaId = u.empresaId;
+  // "Ver só os próprios": o orçamento de outro vendedor some (404) antes de qualquer outra resposta
+  const fora = await escopoBarra("orcamento", id);
+  if (fora) return { erro: fora };
   if (!empresaTemModulo(await modulosDesligados(empresaId), MODULO_IA)) {
     return { erro: NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 }) };
   }
-  const fora = await escopoBarra("orcamento", id);
-  if (fora) return { erro: fora };
   const o = await prisma.orcamento.findFirst({
     where: { id, empresaId },
     select: {

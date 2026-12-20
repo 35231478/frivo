@@ -216,7 +216,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar }: { orcamentoId
             {!estado && !erroCarga && (
               <div className="flex-1 flex items-center justify-center text-sm text-ink-muted gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Abrindo</div>
             )}
-            {erroCarga && <p className="m-4 text-sm text-red-700" role="alert">{erroCarga}</p>}
+            {erroCarga && <p className="m-4 text-sm text-atrasado" role="alert">{erroCarga}</p>}
 
             {estado && (
               <>
@@ -241,12 +241,12 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar }: { orcamentoId
                         const Icone = d.mime === MIME_PDF || /\.pdf$/i.test(d.nome) ? FileText : FileSpreadsheet;
                         return (
                           <li key={d.id} className="flex items-center gap-2 text-sm" data-documento-ia={d.status}>
-                            <Icone className={cn("w-4 h-4 shrink-0", d.status === "ERRO" ? "text-red-600" : "text-ink-muted")} aria-hidden />
+                            <Icone className={cn("w-4 h-4 shrink-0", d.status === "ERRO" ? "text-atrasado" : "text-ink-muted")} aria-hidden />
                             <div className="min-w-0 flex-1">
                               {d.status === "PRONTO" ? (
                                 <a href={`/api/orcamentos/${orcamentoId}/ia/documentos/${d.id}`} target="_blank" rel="noreferrer" className="block truncate text-ink hover:underline" title={d.nome}>{d.nome}</a>
                               ) : <span className="block truncate text-ink" title={d.nome}>{d.nome}</span>}
-                              <span className={cn("block text-xs", d.status === "ERRO" ? "text-red-700" : "text-ink-muted")}>
+                              <span className={cn("block text-xs", d.status === "ERRO" ? "text-atrasado" : "text-ink-muted")}>
                                 {d.status === "PRONTO" ? resumoDocumento(d)
                                   : d.status === "ERRO" ? d.erro ?? "Erro no envio"
                                     : env ? `Enviando ${env.feitas} de ${env.total}` : "Conferindo"}
@@ -254,7 +254,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar }: { orcamentoId
                             </div>
                             {d.status === "ENVIANDO" && <Loader2 className="w-4 h-4 animate-spin text-ink-muted" aria-hidden />}
                             {podeEditar && d.status !== "ENVIANDO" && (
-                              <button type="button" onClick={() => excluir(d)} className="p-1 rounded text-ink-muted hover:text-red-700 hover:bg-red-50" aria-label={`Excluir ${d.nome}`} data-excluir-documento-ia>
+                              <button type="button" onClick={() => excluir(d)} className="p-1 rounded text-ink-muted hover:text-atrasado hover:bg-atrasado-claro" aria-label={`Excluir ${d.nome}`} data-excluir-documento-ia>
                                 <Trash2 className="w-4 h-4" aria-hidden />
                               </button>
                             )}
@@ -264,7 +264,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar }: { orcamentoId
                     </ul>
                   )}
                   {avisoArquivo && (
-                    <p className="flex items-start gap-1.5 text-sm text-red-700" role="alert" data-aviso-arquivo-ia>
+                    <p className="flex items-start gap-1.5 text-sm text-atrasado" role="alert" data-aviso-arquivo-ia>
                       <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {avisoArquivo}
                     </p>
                   )}
@@ -307,7 +307,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar }: { orcamentoId
                     </>
                   )}
                   {erroPergunta && (
-                    <p className="flex items-start gap-1.5 text-sm text-red-700" role="alert" data-erro-ia>
+                    <p className="flex items-start gap-1.5 text-sm text-atrasado" role="alert" data-erro-ia>
                       <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {erroPergunta}
                     </p>
                   )}
