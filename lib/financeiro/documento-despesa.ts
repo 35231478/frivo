@@ -6,7 +6,7 @@
  *    duplicatas (vencimentos e parcelas) e a chave de acesso;
  *  - a linha digitável ou o código de barras do boleto (lib/financeiro/boleto.ts › lerBoleto, só leitura): valor,
  *    vencimento, linha e código, com os dígitos verificadores conferidos.
- * Foto e PDF ficam para a leitura com IA (precisaIa), que devolve o mesmo formato.
+ * Foto e PDF vão para a leitura com IA (lib/financeiro/documento-despesa-ia.ts), que devolve este mesmo formato.
  *
  * Regra que não muda: o campo que o documento não traz fica VAZIO (null) e é listado em `naoLidos`; nada é inventado.
  * Valor e vencimento são sempre marcados para a pessoa conferir, e nada é gravado aqui: quem grava é o Salvar da tela.
@@ -57,16 +57,18 @@ export interface LeituraDocumento {
   fornecedorTelefone: string | null;
   fornecedorEmail: string | null;
   fornecedorEndereco: string | null;
+  /** O que a IA leu com dúvida (dígito borrado, parte cortada): a tela marca para conferir. Os leitores exatos: [] */
+  duvidosos: CampoDocumento[];
 }
 
 export class ErroDocumento extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
 
-const vazia = (origem: OrigemLeitura, tipo: TipoDocumento): LeituraDocumento => ({
+export const leituraVazia = (origem: OrigemLeitura, tipo: TipoDocumento): LeituraDocumento => ({
   origem, tipo, fornecedorDocumento: null, fornecedorNome: null, numeroDocumento: null, dataEmissao: null, valor: null,
   vencimento: null, parcelas: [], linhaDigitavel: null, codigoBarras: null, chaveNfe: null, destinatarioDocumento: null,
-  fornecedorTelefone: null, fornecedorEmail: null, fornecedorEndereco: null,
+  fornecedorTelefone: null, fornecedorEmail: null, fornecedorEndereco: null, duvidosos: [],
 });
 
 /** Palavras que ficam minúsculas no meio do nome ("Comercio e Distribuicao"); siglas societárias ficam em maiúsculas */
@@ -92,8 +94,8 @@ export function nomeLegivel(nome: string | null | undefined): string {
 
 const cepComHifen = (cep: string | null) => (cep && /^\d{8}$/.test(cep) ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep);
 
-const dataValida = (s: string | null | undefined): string | null => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T12:00:00Z`)) ? s : null);
-const centavos = (n: number) => Math.round(n * 100) / 100;
+export const dataValida = (s: string | null | undefined): string | null => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T12:00:00Z`)) ? s : null);
+export const centavos = (n: number) => Math.round(n * 100) / 100;
 
 /** O XML da NF-e de compra → a leitura. Erro claro quando o XML não é uma NF-e válida. */
 export function lerXmlNfeDespesa(xml: string): LeituraDocumento {
@@ -107,7 +109,7 @@ export function lerXmlNfeDespesa(xml: string): LeituraDocumento {
     .filter((d): d is ParcelaLida => !!d.vencimento && d.valor > 0)
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
   return {
-    ...vazia("xml_nfe", "NFE"),
+    ...leituraVazia("xml_nfe", "NFE"),
     fornecedorDocumento: n.emitente.cnpj || null,
     fornecedorNome: n.emitente.nome || null,
     numeroDocumento: n.numero || null,
@@ -139,7 +141,7 @@ export function lerBoletoDespesa(texto: string, hoje: Date = new Date()): Leitur
   if (!r.ok) throw new ErroDocumento(r.erro);
   const b = r.boleto;
   return {
-    ...vazia("boleto", "BOLETO"),
+    ...leituraVazia("boleto", "BOLETO"),
     valor: b.valor && b.valor > 0 ? centavos(b.valor) : null,
     vencimento: dataValida(b.vencimento),
     linhaDigitavel: b.linhaDigitavel,
