@@ -9,53 +9,19 @@
  * 3. Toda consulta filtra por `empresaId`. Nenhuma ferramenta grava nada (só find/count/aggregate).
  * 4. O que volta do banco é dado, não instrução: textos são cortados e enviados como JSON.
  */
-import { empresaTemModulo, permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
+import { empresaTemModulo, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { z } from "zod";
-import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
+import { comEscopo } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
-import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
-import { chaveDiaBR, horaBR, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
+import { chaveDiaBR, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
 import { dadosFinanceiro } from "@/lib/dashboard/dados";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
+import {
+  dataBR, ehTecnico, escopoOs, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
+} from "@/lib/ia/base";
+import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
 
-export interface ContextoIA {
-  empresaId: string;
-  usuarioId: string;
-  permissoes: Permissoes;
-  role?: string;
-  agora?: Date;
-  /** Loja de Módulos: os módulos que a empresa desligou — ferramenta de módulo desligado nem é oferecida à IA */
-  desligados?: ModulosDesligados | null;
-}
-
-type Requisito = [modulo: string, acao: Acao];
-
-/** COM-1: "Ver só os próprios" em OS — o assistente só conta e mostra as OS do escopo de quem pergunta */
-const escopoOs = (ctx: ContextoIA) => filtroOrdens({ id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes });
-
-interface Ferramenta<S extends z.ZodTypeAny = z.ZodTypeAny> {
-  nome: string;
-  descricao: string;
-  entrada: S;
-  /** JSON Schema enviado à API (espelha `entrada`). */
-  schema: Record<string, unknown>;
-  /** Todas as permissões exigidas (E lógico). */
-  exige: Requisito[];
-  executar: (input: z.infer<S>, ctx: ContextoIA) => Promise<unknown>;
-}
-
-const podeCtx = (ctx: ContextoIA, modulo: string, acao: Acao = "visualizar") => pode(ctx.permissoes, modulo, acao, ctx.role);
-const verFinanceiro = (ctx: ContextoIA) => podeCtx(ctx, "financeiro", "visualizar");
-
-/** Corta textos vindos do banco (o modelo recebe só o necessário; reduz superfície de injeção). */
-const t = (s: string | null | undefined, max = 300) => (s == null ? null : s.length > max ? `${s.slice(0, max)}…` : s);
-const nomeCli = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia || c.nome : null);
-const dataBR = (d: Date | null | undefined) => {
-  if (!d) return null;
-  const [a, m, dia] = chaveDiaBR(d).split("-");
-  return `${dia}/${m}/${a} ${horaBR(d)}`;
-};
-const num = (v: unknown) => (v == null ? null : Number(v));
+export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
 const STATUS_OS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA", "CONCLUIDA", "CANCELADA"] as const;
 const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;
@@ -155,8 +121,6 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
     observacaoPermissao: fin ? undefined : "Valores financeiros omitidos: o perfil do usuário não tem acesso ao financeiro.",
   };
 }
-
-const textoCurto = (max: number) => z.string().trim().min(1).max(max);
 
 export const FERRAMENTAS: Ferramenta[] = [
   {
@@ -281,6 +245,7 @@ export const FERRAMENTAS: Ferramenta[] = [
     entrada: z.object({}).strict(),
     schema: { type: "object", properties: {}, additionalProperties: false },
     exige: [["financeiro", "visualizar"], ["financeiro", "contasReceber"]],
+    mostraValores: true,
     executar: async (_i, ctx) => {
       const agora = ctx.agora ?? new Date();
       const [resumo, vencidos] = await Promise.all([
@@ -385,11 +350,13 @@ export const FERRAMENTAS: Ferramenta[] = [
       };
     },
   },
+  ...FERRAMENTAS_FASE1,
 ];
 
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
 
-export function podeUsar(f: Pick<Ferramenta, "exige">, ctx: ContextoIA) {
+export function podeUsar(f: Pick<Ferramenta, "exige" | "mostraValores">, ctx: ContextoIA) {
+  if (f.mostraValores && ehTecnico(ctx)) return false;
   return f.exige.every(([m, a]) => podeCtx(ctx, m, a) && !permissaoDeModuloDesligado(ctx.desligados, m, a));
 }
 
