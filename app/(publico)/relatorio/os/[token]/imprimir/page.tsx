@@ -25,7 +25,7 @@ export default async function ImprimirRelatorioOsPage({ params, searchParams }: 
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
   // As fotos vêm pela rota de foto do link, já no tamanho de impressão (não dentro do HTML)
-  const r = await relatorioPorToken(token, { fotos: "referencia" });
+  const r = await relatorioPorToken(token, { fotos: "referencia", atualizarResumo: true });
   if (!r) notFound();
   if (osCancelada(r.dados.status)) return <DocumentoCancelado />; // SEG-12
   const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` }, true);
