@@ -152,13 +152,27 @@ export function politicaDeConteudo(env: Record<string, string | undefined>): str
   return diretivas.map(([nome, valor]) => `${nome} ${valor}`).join("; ");
 }
 
-/** Os cabeçalhos de segurança de todas as rotas (exportado para os testes) */
-export function cabecalhosDeSeguranca(env: Record<string, string | undefined>): { key: string; value: string }[] {
+/**
+ * Onde a CSP das páginas vale: em tudo, MENOS nas rotas que servem arquivo, que mandam a CSP delas (sandbox: um
+ * HTML/SVG enviado como anexo ou foto não roda nada ao abrir sozinho). O cabeçalho do next.config SUBSTITUI o que a
+ * rota manda (o middleware também): com a CSP das páginas em "/:path*", o sandbox das rotas de arquivo nunca chegava
+ * ao navegador. Ficam de fora:
+ * - /api/... (anexos, fotos, áudio, documentos; o JSON das APIs não é página), menos /api/auth/... (as telas do login);
+ * - as fotos dos links públicos: /relatorio/.../foto/... e /obra/diario/foto/...
+ * Os outros cabeçalhos (nosniff, X-Frame-Options, HSTS...) continuam em todas as rotas.
+ */
+export const ROTAS_COM_CSP_DAS_PAGINAS = "/:path((?!api/(?!auth/)|relatorio/.+/foto/|obra/diario/foto/).*)";
+
+/** A CSP das páginas (SEG-16, passo 2: VALE, ver politicaDeConteudo), com o frame-ancestors que já valia antes */
+export function cspDasPaginas(env: Record<string, string | undefined>): { key: string; value: string }[] {
+  return [{ key: "Content-Security-Policy", value: `frame-ancestors 'self'; ${politicaDeConteudo(env)}` }];
+}
+
+/** Os cabeçalhos de segurança de todas as rotas (exportado para os testes). A CSP das páginas vai à parte: cspDasPaginas */
+export function cabecalhosDeSeguranca(_env: Record<string, string | undefined>): { key: string; value: string }[] {
   return [
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "X-Frame-Options", value: "SAMEORIGIN" },
-    // SEG-16 (passo 2): a CSP completa VALE (ver politicaDeConteudo), com o frame-ancestors que já valia antes
-    { key: "Content-Security-Policy", value: `frame-ancestors 'self'; ${politicaDeConteudo(env)}` },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     // SEG-16: HTTPS obrigatório por um ano, também nos subdomínios (antes só o que a Vercel põe no domínio dela)
     { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
@@ -188,6 +202,10 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: cabecalhosDeSeguranca(process.env),
+      },
+      {
+        source: ROTAS_COM_CSP_DAS_PAGINAS,
+        headers: cspDasPaginas(process.env),
       },
     ];
   },

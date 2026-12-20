@@ -22,7 +22,8 @@ import type { CartaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 /** PR4 (tela Concluir): o resumo que o app escreve com o que foi registrado (1 equipamento atendido, nada fora do normal) */
 // O resumo do relatório escrito em linhas (lib/relatorio-os/resumo-equipamentos): os totais e uma linha por equipamento
 // (a sala, a identificação do relatório — descrição · fabricante — e a situação)
-const RESUMO_AUTOMATICO = "1 equipamento atendido\n\nSala 1: Split Sala 1 · Daikin. Normal.";
+// G1: o resumo para o cliente (lib/relatorio-os/resumo-cliente)
+const RESUMO_AUTOMATICO = "Manutenção preventiva de 1 equipamento no local Sala 1.\nNenhum problema registrado.";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
