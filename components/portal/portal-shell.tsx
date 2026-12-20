@@ -111,9 +111,14 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
               // eslint-disable-next-line @next/next/no-img-element
               <img src={branding.logo} alt="" className="h-9 w-auto max-w-[120px] object-contain shrink-0" />
             )}
+            {/* Jornada 20/12 (iPhone): com o logo, o nome da empresa e "Portal do cliente · <cliente>" cortavam os dois
+                ("Polar Cli...", "Portal do cl...") e o nome do cliente não aparecia. No celular, com o logo: o logo diz a
+                empresa e a linha mostra o cliente inteiro (até 2 linhas); da tela média para cima, como antes */}
             <div className="min-w-0 leading-tight">
-              <p className="font-display font-semibold text-ink truncate" data-portal-empresa>{branding.empresaNome}</p>
-              <p className="text-xs text-ink-muted truncate">Portal do cliente <span aria-hidden>·</span> <span data-portal-cliente>{clienteNome}</span></p>
+              <p className={cn("font-display font-semibold text-ink truncate", branding.logo && "hidden sm:block")} data-portal-empresa>{branding.empresaNome}</p>
+              <p className={cn("text-xs text-ink-muted", branding.logo ? "line-clamp-2 break-words sm:line-clamp-none sm:truncate" : "truncate")} data-portal-cliente-linha>
+                <span className={branding.logo ? "hidden sm:inline" : undefined}>Portal do cliente <span aria-hidden>·</span> </span><span data-portal-cliente>{clienteNome}</span>
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-3 shrink-0">
