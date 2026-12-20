@@ -137,7 +137,11 @@ export interface Execucao {
    * T2 (13): o tipo de OS leva o perfil do app (abas do equipamento, aba Materiais, checklist geral). `modeloRelatorio`:
    * o modelo do relatório (a palavra da linha de totais do resumo do Concluir: "vistoriados"), como o relatório lê
    */
-  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; materiaisAoConcluir?: string | null; /** Item 16 (2ª rodada) */ fotosMinimas?: FotosMinimas } & PerfilTipoOs) | null };
+  atividade: {
+    id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; materiaisAoConcluir?: string | null; /** Item 16 (2ª rodada) */ fotosMinimas?: FotosMinimas } & PerfilTipoOs) | null;
+    /** G12 (teste de campo de 19/12): a concluída diz no topo do app quando terminou e o resumo. Só na CONCLUIDA */
+    concluidaEm?: Date | string | null; resumo?: string | null;
+  };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   /** Atividade concluída/cancelada: só leitura (reabra para editar) */
   bloqueada: boolean;
@@ -189,7 +193,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     select: {
       id: true, titulo: true, status: true, tipoOsId: true,
       tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true, ...SELECT_FOTOS_MINIMAS } },
-      empresaId: true, iniciadaEm: true, criadoEm: true,
+      empresaId: true, iniciadaEm: true, criadoEm: true, concluidaEm: true, resumo: true,
       ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
     },
   });
@@ -328,7 +332,10 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   } : null;
 
   return {
-    atividade: { id: atividade.id, titulo: atividade.titulo, status: atividade.status, tipoOs },
+    atividade: {
+      id: atividade.id, titulo: atividade.titulo, status: atividade.status, tipoOs,
+      ...(atividade.status === "CONCLUIDA" && { concluidaEm: atividade.concluidaEm, resumo: atividade.resumo }),
+    },
     os,
     bloqueada: STATUS_BLOQUEADOS.includes(atividade.status),
     equipamentos,

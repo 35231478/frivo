@@ -11,12 +11,14 @@ type Params = { params: Promise<{ id: string }> };
  * REABRIR OS (lib/os/reabrir.ts). Só quem tem "Ordens de serviço › Reabrir OS" (ordens.reabrir): sem ela, 403.
  *  GET  ?atividadeId=  → o que seria reaberto, as atividades concluídas da OS e o que impede (a tela mostra antes)
  *  POST { motivo, atividadeId? } → reabre; com impedimento, 409 com a lista do que impede e onde resolver
+ * G12 (teste de campo de 19/12): o app do colaborador usa o mesmo "Reabrir" na atividade concluída (só na OS dele e com a
+ * mesma permissão; SEG-17 › appDoColaborador).
  */
 export async function GET(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "reabrir");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  const foraDoEscopo = await escopoBarra("ordem", id);
+  const foraDoEscopo = await escopoBarra("ordem", id, { appDoColaborador: true });
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = guard.session.user!.empresaId;
 
@@ -38,7 +40,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (guard.erro) return guard.resposta;
   const { session } = guard;
   const { id } = await params;
-  const foraDoEscopo = await escopoBarra("ordem", id);
+  const foraDoEscopo = await escopoBarra("ordem", id, { appDoColaborador: true });
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = session.user!.empresaId;
 

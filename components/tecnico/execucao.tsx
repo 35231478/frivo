@@ -68,6 +68,7 @@ import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { AcoesDaBarraOs, FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
+import { AtividadeConcluida } from "@/components/tecnico/atividade-concluida";
 import { destinoDoProximo, ordemNoApp, rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
@@ -310,7 +311,11 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // faixa só leitura diz quem concluiu e leva à Sincronização; a do B7 fica para a recusa com a OS ainda aberta
   const origem = origemDaConclusao(fila, atividadeId);
   const concluidaPorOutro = x.bloqueada && x.atividade.status === "CONCLUIDA" && !origem.concluiuAqui;
-  const faixa = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar, recusadas: concluidaPorOutro ? 0 : recusadasOs.length, diaFuturo: chegada.futuro });
+  // G12 (teste de campo de 19/12): a concluída diz no topo que está concluída, a hora e o resumo (com o "Reabrir");
+  // a faixa "só leitura" da concluída sai (o bloco já diz). Fica a da concluída por outra pessoa com gravação recusada
+  const concluida = !previa && x.atividade.status === "CONCLUIDA";
+  const faixaCalculada = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar, recusadas: concluidaPorOutro ? 0 : recusadasOs.length, diaFuturo: chegada.futuro });
+  const faixa = concluida && faixaCalculada === "somente-leitura" && !(concluidaPorOutro && origem.recusadas) ? null : faixaCalculada;
   // P-07 (g2-37): o Concluir (botão principal ou menu ⋯) abre UMA folha, "Antes de concluir", com tudo o que falta
   // (equipamentos, fotos e materiais) e um atalho em cada item; sem nada faltando, o Concluir de sempre (ModalConcluir)
   function abrirConcluir() {
@@ -425,6 +430,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
           menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} /> : null}
           camera={so ? undefined : naAbaFotos ? gerais.tirar : () => { void pedirMovimento(); setCameraAberta(true); }}
           cameraGerais={naAbaFotos && !so ? { desligada: gerais.lendo || !gerais.vagas, aviso: gerais.vagas ? null : gerais.aviso } : undefined} />} />
+      {concluida && <AtividadeConcluida x={x} agora={agora} aEnviar={aEnviar} />}
       <FaixaDaOs faixa={faixa} x={x} registrar={registrar} andamento={andamento} aEnviar={aEnviar} origem={origem} recusada={recusada} />
       {/* Item 15 (A26): o vínculo recusado (o equipamento já conta em outra atividade da OS), com a saída */}
       {!previa && <RecusasDeVinculo r={r} x={x} fila={fila} />}

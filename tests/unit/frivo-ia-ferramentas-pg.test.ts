@@ -303,6 +303,36 @@ describe.skipIf(!URL_PG)("Frivo IA › ferramentas da Fase 1 (PostgreSQL real)",
     expect(htmlT).not.toMatch(/R\$|3333-0001/);
   });
 
+  it("PR4 › perguntas prontas da página: escolhidas pelos dados do dia, com o número da própria ferramenta", async () => {
+    const { perguntasProntas, MAX_PERGUNTAS } = await import("@/lib/ia/perguntas-prontas");
+    const { formatarMoeda } = await import("@/lib/utils");
+    const prontas = await perguntasProntas(ctx());
+    expect(prontas.length).toBeGreaterThanOrEqual(3);
+    expect(prontas.length).toBeLessThanOrEqual(MAX_PERGUNTAS);
+    // a primeira é o dinheiro parado, com o número do card Vencido (4 contas, R$ 1.650,00)
+    expect(prontas[0]).toEqual({ pergunta: "Quem está com conta vencida?", detalhe: `4 contas · ${formatarMoeda(1650)}`, ferramenta: "contas_receber" });
+    // cada número é o da ferramenta que a IA vai usar para responder
+    const agenda = prontas.find((p) => p.ferramenta === "agenda_semana")!;
+    expect(agenda.detalhe).toBe(`${(await rodar("agenda_semana", { semana: "atual" })).quantidade} atividades`);
+    const pmoc = prontas.find((p) => p.ferramenta === "pendencias_pmoc");
+    if (pmoc) expect(pmoc.detalhe).toMatch(new RegExp(`^${(await rodar("pendencias_pmoc", {})).quantidade} pend`));
+    // uma pergunta por assunto antes de repetir ferramenta
+    expect(new Set(prontas.map((p) => p.ferramenta)).size).toBe(prontas.length);
+
+    // Técnico: nenhuma pergunta de dinheiro (nem com o financeiro marcado no perfil)
+    const tecnico = ctx({ ...PRESETS.TECNICO, clientes: { visualizar: true }, financeiro: { visualizar: true, contasReceber: true } } as Permissoes, "TECNICO");
+    const doTecnico = await perguntasProntas(tecnico);
+    expect(doTecnico.map((p) => p.ferramenta)).not.toEqual(expect.arrayContaining(["contas_receber"]));
+    expect(JSON.stringify(doTecnico)).not.toMatch(/R\$|contas_pagar|contas_receber/);
+
+    // Empresa 2: os números são os dela
+    const e2 = await perguntasProntas(ctx(permissoesTotais(), "ADMIN", "e2", "u2"));
+    expect(e2[0]).toMatchObject({ ferramenta: "contas_receber", detalhe: `1 conta · ${formatarMoeda(99999)}` });
+
+    // Perfil sem nada que a IA consulte: nenhuma pergunta
+    expect(await perguntasProntas(ctx({} as Permissoes, "OPERADOR"))).toEqual([]);
+  });
+
   it("isolamento: a empresa 2 vê só o que é dela, pelas mesmas ferramentas", async () => {
     const c2 = ctx(permissoesTotais(), "ADMIN", "e2", "u2");
     const r = await rodar("contas_receber", { situacao: "vencidas" }, c2);
