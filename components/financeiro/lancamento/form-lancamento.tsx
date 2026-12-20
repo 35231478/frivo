@@ -254,6 +254,8 @@ export interface FormLancamentoProps {
   cadastroContraparte?: { rotulo: string; valores: Record<string, string>; contexto?: string } | null;
   /** Os erros dos campos dos encaixes (campo → mensagem), conferidos junto com os da tela antes de gravar */
   validarEncaixes?: (e: EstadoDoLancamento) => Record<string, string>;
+  /** Nova: uma pergunta antes de gravar (o documento lido que já tem conta); false = não grava e a tela fica como está */
+  confirmarAntesDeSalvar?: () => Promise<boolean>;
   /**
    * Retenções na fonte (só a Nova receita): a grade do faturamento, atrás da chave "Reter impostos na fonte?". O
    * "Valor" é o da nota e a conta sai pelo líquido. `aliquotaIss`: a da empresa (a grade já a traz, desmarcada)
@@ -267,7 +269,7 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, cadastroContraparte, validarEncaixes, retencao }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao }: FormLancamentoProps) {
   const cfg = CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
@@ -477,6 +479,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   async function salvar(depois: Depois) {
     if (salvando || !validar()) return;
     setSalvando(true);
+    if (!edicao && confirmarAntesDeSalvar && !(await confirmarAntesDeSalvar().catch(() => false))) { setSalvando(false); return; }
     if (edicao) {
       try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
       return;
