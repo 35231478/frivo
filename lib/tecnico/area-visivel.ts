@@ -51,8 +51,8 @@ export function ehCampoDeTexto(el: Element | null | undefined): boolean {
 
 /**
  * Hotfix do chat no iPhone instalado (06/12) — onde fica a tela Chat (camada fixa entre o topo e a barra de baixo).
- * Sem teclado, ela segue a MESMA casca da barra (hotfix 2, #441): o fim dela é `--tec-barra` acima do fim da janela,
- * menos o que a barra desce até o fim real da tela (`--tec-fundo`, 0 fora do app instalado) — a caixa de escrever e os
+ * Sem teclado, ela segue a MESMA casca da barra: o fim dela é `--tec-barra` acima do fim da área do app (app-08: a
+ * barra fica inteira dentro dela) — a caixa de escrever e os
  * chips ficam colados em cima da barra, sem faixa, qualquer que seja a área visível que o aparelho informe. Antes, a
  * altura vinha da área visível (que no app instalado termina antes da tela) e sobrava uma faixa entre o chat e a barra.
  * Com o teclado aberto, a barra some e a tela vai até a área visível (o campo logo acima do teclado).
@@ -60,5 +60,5 @@ export function ehCampoDeTexto(el: Element | null | undefined): boolean {
 export function posicaoDaTelaChat(a: AreaVisivel): { top: string; bottom?: string; height?: string } {
   const top = `calc(var(--tec-topo, 0px) + ${a.deslocamento}px)`;
   if (a.teclado) return { top, height: `calc(${a.altura}px - var(--tec-topo, 0px) - var(--tec-barra, 0px))` };
-  return { top, bottom: "calc(var(--tec-barra, 0px) - var(--tec-fundo, 0px))" };
+  return { top, bottom: "var(--tec-barra, 0px)" };
 }

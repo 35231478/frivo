@@ -289,7 +289,7 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite, onde,
 
   return (
     <TelaCheia>
-    <div className={cn("fixed inset-0 h-[calc(100dvh+var(--tec-fundo,0px))] bg-black text-white flex flex-col", sobreModal ? "z-[75]" : "z-[60]")} role="dialog" aria-modal="true" aria-label={`Câmera: ${passo.rotulo}`} data-camera-sequencia data-fase={fase} data-passo={passo.chave}>
+    <div className={cn("fixed inset-0 h-[100dvh] bg-black text-white flex flex-col", sobreModal ? "z-[75]" : "z-[60]")} role="dialog" aria-modal="true" aria-label={`Câmera: ${passo.rotulo}`} data-camera-sequencia data-fase={fase} data-passo={passo.chave}>
       <div className="flex items-center gap-1 pl-1 pr-2 pt-[var(--area-segura-topo)]">
         <button type="button" onClick={() => onFechar(false)} aria-label="Fechar a câmera" data-fechar-camera className="inline-flex items-center justify-center touch-target"><X className="w-6 h-6" /></button>
         <div className="min-w-0 flex-1">

@@ -163,10 +163,10 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
 
   it("o rodapé da OS: o fundo desce até a borda (por trás da cápsula) e os botões ficam logo acima da barra medida", async () => {
     const { RodapeOs, RODAPE_SOBRE_A_BARRA, ACIMA_DA_BARRA } = await import("@/components/tecnico/os-moldura");
-    // Hotfix 2 do iPhone: o fundo desce até o fim REAL da tela (--tec-fundo; 0 fora do app instalado) e os botões ficam
-    // em cima da barra inteira; o que fica "acima da barra" desce o mesmo tanto que ela
-    expect(RODAPE_SOBRE_A_BARRA).toEqual({ bottom: "calc(-1 * var(--tec-fundo, 0px))", paddingBottom: "var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px)))" });
-    expect(ACIMA_DA_BARRA.bottom).toBe("calc(var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px))) - var(--tec-fundo, 0px))");
+    // app-08: o fundo vai até o fim da área do app (nada passa dela, onde o iPhone instalado corta) e os botões ficam em
+    // cima da barra inteira
+    expect(RODAPE_SOBRE_A_BARRA).toEqual({ bottom: "0px", paddingBottom: "var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px)))" });
+    expect(ACIMA_DA_BARRA.bottom).toBe("var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px)))");
     caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
     await act(async () => {
       root!.render(createElement(RodapeOs, { acao: { tipo: "proximo", equipamentoId: "e2" }, tocando: false, onAcao: () => {},
@@ -232,11 +232,11 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
 describe("a barra em cápsula: o CSS", () => {
   it("margem lateral e do rodapé com a área do gesto de início (safe-area); o envoltório não pega o toque", () => {
     const r = regra(".barra-app");
-    // Hotfix 2 do iPhone: a área do indicador de início UMA vez (a variável que é o env()) e no máximo 8 px de margem;
-    // a barra desce até o fim real da tela no app instalado
+    // a área do indicador de início UMA vez (a variável que é o env()) e no máximo 8 px de margem; app-08: a barra fica
+    // inteira dentro da área do app
     expect(r).toMatch(/padding:\s*8px 10px calc\(var\(--area-segura-baixo\) \+ 8px\);/);
     expect(r).not.toContain("env(");
-    expect(r).toContain("bottom: calc(-1 * var(--tec-fundo, 0px))");
+    expect(r).toContain("bottom: 0;");
     expect(r).toContain("pointer-events: none");
   });
 
