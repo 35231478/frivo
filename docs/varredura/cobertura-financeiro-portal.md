@@ -219,6 +219,8 @@ corpo ia válido, para passar da validação e chegar à checagem da empresa. De
 | Gravação: editar, excluir, receber, pagar, estornar, perda, renegociação, pular, tornar recorrente, aprovar e recusar despesa, ação da medição, conciliar, transferência | 60 | 404 ou recusa; o banco não mudou |
 | Telas com o id da outra empresa (conta financeira, despesa, medição) | 4 | "Página não encontrada" ou "Conta não encontrada." no painel |
 | Portal: chamado, equipamento, foto, contrato, PMOC e comentário de outro cliente e, no local, do "Anexo QA" | 38 | 404; o administrador vê o "Anexo QA", o local não; o comentário não gravou |
+| Perfis restritos da Gelo Sul pela API: Paulo (sem Contas a receber, Faturas, Perdas, Fiscal) e Ana (sem Fluxo de caixa, Perdas, Fiscal) | 42 | o que a tela esconde a API recusa (403); o que a tela mostra a API entrega |
+| Sessão do Portal nas rotas do escritório, e o contrário | 13 | Portal vai para a entrada do escritório; escritório recebe 401 nas rotas do Portal |
 
 Nas gravações, a conta, a categoria, o centro e o fornecedor do corpo passam por `lib/ref-empresa` (o id de outra empresa é
 recusado). Nenhum achado.
