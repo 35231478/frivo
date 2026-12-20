@@ -6,7 +6,8 @@ import type { Permissoes } from "@/lib/permissoes";
 import {
   ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, responderPergunta,
 } from "@/lib/ia/assistente";
-import { ferramentasDisponiveis, type ContextoIA } from "@/lib/ia/ferramentas";
+import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
+import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 
 /**
  * Chat do Frivo IA. Empresa, usuário e permissões vêm SÓ da sessão do servidor; o corpo
@@ -34,15 +35,19 @@ async function contexto() {
 export async function GET() {
   const ctx = await contexto();
   if (!ctx) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  // Módulo Frivo IA desligado: indisponível e sem assunto nenhum (a lista não vaza para quem não contratou)
+  const ligada = iaLigada(ctx);
   return NextResponse.json({
-    disponivel: !!process.env.ANTHROPIC_API_KEY,
-    ferramentas: ferramentasDisponiveis(ctx).map((f) => f.nome),
+    disponivel: ligada && !!process.env.ANTHROPIC_API_KEY,
+    ferramentas: ligada ? ferramentasDisponiveis(ctx).map((f) => f.nome) : [],
   });
 }
 
 export async function POST(req: NextRequest) {
   const ctx = await contexto();
   if (!ctx) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  // O módulo é conferido antes de tudo: desligado, nenhuma pergunta chega à IA nem gasta nada
+  if (!iaLigada(ctx)) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
 
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

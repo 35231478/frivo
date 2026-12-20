@@ -348,6 +348,18 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/licitacoes", "/api/licitacoes"],
     permissoes: [["licitacao"]],
   },
+
+  // ── Frivo IA (Fase 1, 19/12): o chat que responde com os dados do sistema, só lendo. Vendido à parte, nasce
+  // DESLIGADO para todas as empresas (nada fixo para uma empresa: liga pela Loja). Sem permissão própria: cada
+  // assunto continua exigindo a permissão da área que consulta (lib/ia/ferramentas › podeUsar). O "Reescrever
+  // texto" da OS e a descrição do orçamento não são o chat e não entram aqui.
+  {
+    id: "frivoIa", nome: "Frivo IA", icone: "Bot", categoria: "operacao", gateAtivo: true, padraoDesligado: true,
+    descricao: "Perguntas sobre OS, clientes, contratos e financeiro, respondidas com os dados do sistema.",
+    aoDesligar: "O histórico de uso fica guardado; o ícone e o chat somem até religar.",
+    rotas: ["/frivo-ia", "/api/ia/chat", "/configuracoes/frivo-ia"],
+    permissoes: [],
+  },
 ];
 
 export const MODULOS_CATALOGO: ModuloCatalogo[] = [...NUCLEO, ...OPCIONAIS];
