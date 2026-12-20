@@ -492,6 +492,9 @@ describe("Confirmação pelo link público", () => {
   it("diz qual OS está sendo confirmada, avisa o que fica registrado e oferece os DOIS caminhos: confirmar ou registrar uma ressalva", async () => {
     await abrir();
     expect(texto($("[data-aceite-rotulo]"))).toBe("Confirmação do recebimento do serviço da OS-123, concluída em 05/11/2026.");
+    // jornada 20/12: o número da OS não quebra no hífen no iPhone
+    expect(texto($("[data-aceite-rotulo-numero]"))).toBe("OS-123");
+    expect($("[data-aceite-rotulo-numero]")?.className).toContain("whitespace-nowrap");
     expect(texto($("[data-aviso-registro]"))).toBe("Ao confirmar, registramos seu nome, a data e a hora e o endereço IP desta confirmação.");
     expect(texto($("[data-confirmar-aceite-publico]"))).toBe("Confirmo o recebimento do serviço");
     expect(texto($("[data-tenho-ressalva]"))).toBe("Tenho uma ressalva");
