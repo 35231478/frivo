@@ -1240,20 +1240,22 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     expect(cab).toContain("Preventiva"); // ainda identifica a OS pelo título/nº
   });
 
-  it("Exibir contatos DESLIGADO: some o 'Ligar', mas a rota (dados) continua", async () => {
-    await abrirOs("aA", undefined, cfg({ exibirContatosCliente: false }));
+  it("sem 'Ligar' (app de campo, item 2), mas a rota (dados) continua", async () => {
+    await abrirOs("aA", undefined, cfg({}));
     const cab = $("header")!.textContent!;
     expect(cab).not.toContain("Ligar");
     expect($("header [data-rota]")!.textContent!.trim()).toBe("Rota");
     expect(cab).toContain("Hospital Santa Luzia");
   });
 
-  it("padrão (tudo ligado): nome, rota e Ligar no topo; endereço em Detalhes", async () => {
+  it("padrão: nome e rota no topo (sem Ligar nem WhatsApp: app de campo, item 2); endereço em Detalhes", async () => {
     await abrirOs("aA");
     const cab = $("header")!.textContent!;
     expect(cab).toContain("Hospital Santa Luzia");
     expect($("header [data-rota]")!.textContent!.trim()).toBe("Rota");
-    expect(cab).toContain("Ligar");
+    expect(cab).not.toContain("Ligar");
+    expect(cab).not.toContain("WhatsApp");
+    expect($("a[href^='tel:'], a[href*='wa.me']")).toBeNull();
     await clicar($("[data-abrir-detalhes]"));
     expect($("[data-detalhes-os] [data-endereco-topo]")!.textContent).toContain("Av. Paulista");
   });
@@ -1500,7 +1502,9 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     const d = linha.querySelector("[data-detalhes-linha]")!;
     expect(texto(d.querySelector("[data-descricao]"))).toBe("Preventiva mensal");
     expect([...d.querySelectorAll("[data-detalhe-local] > *")].map((e) => texto(e))).toEqual(["Local", "Matriz", "Av. Paulista, 1000, São Paulo/SP"]);
-    expect(d.querySelector("[data-ligar-linha]")!.getAttribute("href")).toBe("tel:1133334444");
+    // App de campo, item 2 (19/12): sem o contato (o telefone do cliente) nos detalhes da linha
+    expect(d.querySelector("[data-ligar-linha]")).toBeNull();
+    expect(d.querySelector("[data-detalhe-contato]")).toBeNull();
     await esperarAte(() => d.querySelectorAll("[data-equip-linha-detalhe]").length === 2, "equipamentos do retrato");
     // Varredura g1-12: a mesma linha da lista da OS — a sala e, embaixo, o tipo e a TAG (sem repetir a sala)
     expect(texto(d.querySelector("[data-equip-linha-detalhe=eqA] [data-sala-detalhe]"))).toBe("Sala 1");
@@ -1543,9 +1547,9 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     ajustarRetrato = (r) => ({ ...r, execucao: { ...r.execucao, atividade: { ...r.execucao.atividade, status: "EM_ANDAMENTO" } } }) as RetratoAtividade;
     await abrirOs("aB");
     expect($("[data-topo-os] [data-rota]")!.getAttribute("href")).toContain("google.com/maps/dir/");
-    expect([...$$("[data-topo-os] [data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota", "Ligar"]);
-    // g2-08: cada ação com a largura de um terço (duas ações, dois terços)
-    expect($("[data-topo-os] [data-acoes-topo]")!.className).toContain("w-2/3");
+    expect([...$$("[data-topo-os] [data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota"]);
+    // g2-08: cada ação com a largura de um terço (app de campo, item 2: só a Rota, um terço)
+    expect($("[data-topo-os] [data-acoes-topo]")!.className).toContain("w-1/3");
   });
 
   it("(19) a barra fina do topo: voltar ao Meu dia, o chat da OS e, depois de rolar, 'Tipo de OS · OS-0000'", async () => {

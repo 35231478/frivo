@@ -289,17 +289,19 @@ describe("concluir com tempo suspeito", () => {
 
 /* ═════════════════════ o topo da OS ═════════════════════ */
 describe("topo da OS: o que fazer", () => {
-  it("problema relatado; ligar, WhatsApp, rota e Detalhes em 1 toque; prioridade alta em destaque; o progresso dos equipamentos; endereço em Detalhes", async () => {
+  it("problema relatado; rota e Detalhes em 1 toque (sem Ligar e WhatsApp); prioridade alta em destaque; o progresso dos equipamentos; endereço em Detalhes", async () => {
     await abrirOs();
     const t = $("[data-topo-os]")!;
     expect(texto(t.querySelector("[data-problema] h2"))).toBe("Problema relatado");
     expect(texto(t.querySelector("[data-problema] p"))).toBe("Ar da recepção pingando no balcão.");
-    expect(t.querySelector("[data-ligar]")!.getAttribute("href")).toBe("tel:1133330000");
-    expect(t.querySelector("[data-whatsapp-topo]")!.getAttribute("href")).toBe("https://wa.me/5511966665555");
+    // App de campo, item 2 (19/12): sem Ligar e sem WhatsApp (mesmo com o telefone no retrato antigo do aparelho)
+    expect(t.querySelector("[data-ligar]")).toBeNull();
+    expect(t.querySelector("[data-whatsapp-topo]")).toBeNull();
+    expect(t.querySelector("a[href^='tel:'], a[href*='wa.me']")).toBeNull();
     // P-19: em andamento a Rota continua no topo (antes, T1 (1), sumia ao iniciar); "Detalhes" virou o ícone pequeno
     // ao lado do tipo
     expect(t.querySelector<HTMLAnchorElement>("[data-acoes-topo] [data-rota]")!.getAttribute("href")).toContain("google.com/maps/dir/");
-    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota", "Ligar", "WhatsApp"]);
+    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota"]);
     expect(t.querySelector("[data-abrir-detalhes]")!.getAttribute("aria-label")).toBe("Detalhes da OS");
     expect(texto(t.querySelector("[data-prioridade-topo]"))).toBe("Urgente");
     // D14 (janeiro 2): começados × completos — "1 de 1". Varredura g2-05: um contador só, o da aba (a barra saiu); sem

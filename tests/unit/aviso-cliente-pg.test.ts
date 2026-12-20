@@ -369,11 +369,13 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
   });
 
   /* ───────── o que vai para o aparelho (privacidade) ───────── */
-  it("retrato: nome da empresa para a mensagem, o WhatsApp de Ordens e os toques de HOJE — o e-mail do cliente nunca vai", async () => {
+  // App de campo, item 2 (19/12): o WhatsApp do cliente também não vai mais (o aviso segue pelo e-mail automático)
+  it("retrato: nome da empresa para a mensagem e os toques de HOJE — nem o WhatsApp nem o e-mail do cliente vão", async () => {
     const a = await atividade();
     await sync([toque("A_CAMINHO", a)]);
     const r = await retrato(a);
-    expect(r.avisoCliente).toEqual({ empresa: "Clima Total", whatsapp: "(11) 96666-5555" });
+    expect(r.avisoCliente).toEqual({ empresa: "Clima Total", whatsapp: null });
+    expect(JSON.stringify(r)).not.toMatch(/96666|98888|97777|94444|95555/);
     expect(r.execucao.avisos.A_CAMINHO).toMatchObject({ status: "ENVIADO" });
     expect(r.execucao.avisos.CHEGOU).toBeUndefined();
     const tudo = JSON.stringify(r);
@@ -390,14 +392,18 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     expect((await retrato(a)).execucao.avisos).toEqual({});
   });
 
-  it("WhatsApp do cliente: quem abriu o chamado → contato de Ordens → contato principal → celular do cadastro", async () => {
-    expect((await retrato(await atividade("osChamado"))).avisoCliente.whatsapp).toBe("(11) 94444-3333");
-    expect((await retrato(await atividade("osSimples"))).avisoCliente.whatsapp).toBe("11 95555-1234");
-    expect((await retrato(await atividade("osSem"))).avisoCliente.whatsapp).toBeNull();
+  // App de campo, item 2: a escolha do número continua valendo no servidor (o escritório usa, ex.: o pedido de aceite)
+  it("WhatsApp do cliente (no servidor): quem abriu o chamado → contato de Ordens → contato principal → celular do cadastro", async () => {
+    const { whatsappDoCliente } = await import("@/lib/execucao/aviso-cliente");
+    const numero = (osId: string) => whatsappDoCliente("e1", { exibirContatosCliente: true }, osId);
+    expect(await numero("osChamado")).toBe("(11) 94444-3333");
+    expect(await numero("osSimples")).toBe("11 95555-1234");
+    expect(await numero("osSem")).toBeNull();
+    expect(await whatsappDoCliente("e1", { exibirContatosCliente: false }, "osChamado")).toBeNull();
     // Sem preferência de Ordens: cai no contato principal
     await prisma.comunicacaoPreferencia.deleteMany({ where: { clienteId: "c1" } });
     try {
-      expect((await retrato(await atividade("osA"))).avisoCliente.whatsapp).toBe("(11) 98888-7777");
+      expect(await numero("osA")).toBe("(11) 98888-7777");
     } finally {
       await prisma.comunicacaoPreferencia.create({ data: { empresaId: "e1", clienteId: "c1", contatoId: "kManut", tipo: "ORDENS", canal: "AMBOS" } });
     }
@@ -484,7 +490,8 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
       const igual = await hoje("osEscritorio", { observacao: "Levar escada." }); // o mesmo texto nos dois lugares: uma vez só
       const lista = (await meuDia()).atividades;
       const card = (id: string) => lista.find((c: any) => c.atividadeId === id);
-      expect(card(doChamado)).toMatchObject({ chamado: true, descricao: QR, orientacao: "Levar bomba de dreno.\n\nEntrar pela portaria 2." });
+      // App de campo, item 2: o e-mail e o telefone do solicitante saem do texto que vai para o app
+      expect(card(doChamado)).toMatchObject({ chamado: true, descricao: "Ar da recepção pingando.\n\nSolicitante: Marta Lima", orientacao: "Levar bomba de dreno.\n\nEntrar pela portaria 2." });
       expect(card(doEscritorio)).toMatchObject({ chamado: false, descricao: "Trocar o compressor", orientacao: "Levar escada." });
       expect(card(igual).orientacao).toBe("Levar escada.");
       expect((await retrato(doChamado)).cartao).toMatchObject({ chamado: true, orientacao: "Levar bomba de dreno.\n\nEntrar pela portaria 2." });

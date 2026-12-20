@@ -159,7 +159,8 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
     const a = r.json.atividades[1];
     expect(a).toMatchObject({
       osNumero: "OS-0001", titulo: "Preventiva mensal", status: "AGENDADA", cliente: "Hospital Santa Luzia", unidade: "Matriz",
-      endereco: "Av. Paulista, 1000 — Bela Vista, São Paulo/SP", equipamentos: 2, atendidos: 0, telefone: "1133334444",
+      endereco: "Av. Paulista, 1000 — Bela Vista, São Paulo/SP", equipamentos: 2, atendidos: 0,
+      telefone: null, // app de campo, item 2 (19/12): o telefone do cliente não vai para o app
     });
     expect(a.rota).toBe("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=-23.56%2C-46.65");
     // Unidade sem endereço: usa o do cliente
@@ -211,7 +212,7 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
       expect(oculta.execucao.equipamentos[0].equipamento).toMatchObject({ titulo: "Split Sala 1", tag: "AC-01" });
       const [a] = await cartoes();
       // o que ele precisa para trabalhar continua: OS, título, horário, equipamentos, situação
-      expect(a).toMatchObject({ osNumero: "OS-0001", titulo: "Preventiva mensal", hora: "14:00", equipamentos: 2, status: "AGENDADA", telefone: "1133334444" });
+      expect(a).toMatchObject({ osNumero: "OS-0001", titulo: "Preventiva mensal", hora: "14:00", equipamentos: 2, status: "AGENDADA", telefone: null });
       // "Exibir contatos" desligado: sem telefone (os dados voltam)
       await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appExibirDadosCliente: true, appExibirContatosCliente: false } });
       for (const c of await cartoes()) expect(c.telefone).toBeNull();
@@ -219,9 +220,9 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
     } finally {
       await prisma.configuracao.deleteMany({ where: { empresaId: "e1" } });
     }
-    // sem configuração (padrão): tudo aparece
+    // sem configuração (padrão): os dados aparecem; o telefone do cliente nunca sai para o app (app de campo, item 2)
     expect((await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "aA" })).json.execucao.equipamentos[0].equipamento.unidade).toBe("Matriz");
-    expect((await cartoes())[0]).toMatchObject({ cliente: "Hospital Santa Luzia", telefone: "1133334444", endereco: expect.stringContaining("Av. Paulista") });
+    expect((await cartoes())[0]).toMatchObject({ cliente: "Hospital Santa Luzia", telefone: null, endereco: expect.stringContaining("Av. Paulista") });
   });
 
   it("escopo no servidor: técnico puro lê/grava só as atividades dele; o escritório vê todas; outra empresa não vê", async () => {

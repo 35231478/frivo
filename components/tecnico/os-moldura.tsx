@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Camera, Car, ClipboardCheck, Hourglass, Images, Info, MapPin, MessageCircle, MoreHorizontal, Phone, PlayCircle } from "lucide-react";
+import { Camera, Car, ClipboardCheck, Hourglass, Images, Info, MapPin, MoreHorizontal, PlayCircle } from "lucide-react";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
@@ -28,7 +28,7 @@ import { partesCurtas, textoDaLinha, textoPosicao, type DestinoProximo, type Lin
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
-import { detalhesDaOs, linkTelefone, linkWhatsapp, PRIORIDADE_DESTAQUE } from "@/lib/tecnico/topo-os";
+import { detalhesDaOs, PRIORIDADE_DESTAQUE } from "@/lib/tecnico/topo-os";
 import { MSG_CONCLUIDA, faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
 import { rotuloConferir, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
 import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
@@ -116,15 +116,14 @@ export function TopoOs({ r, x, agora, previa, acoes }: {
   const est = x.naoConcluida ? ESTADO_NAO_CONCLUIDA : estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada, prazo: c.prazo, agora });
   const problema = descricaoParaApp(c.descricao, config);
   const rotaVisivel = config.exibirDadosCliente && (!!c.rota || !!c.cliente) && rotaNoTopo(status);
-  const tel = config.exibirContatosCliente ? linkTelefone(c.telefone) : null;
-  const whats = config.exibirContatosCliente ? linkWhatsapp(r.whatsapp) : null;
+  // App de campo, item 2 (19/12): sem Ligar e sem WhatsApp — o técnico não vê o telefone do cliente (o escritório vê)
   // T1 (14): a mesma identidade da linha do Meu dia (o tipo e os equipamentos como a tela os tem agora)
   // g2-05: o número de equipamentos fica só no contador da aba (no topo, o "5 equip." repetia)
   const id = { ...identidadeDaOs({ ...c, tipoOs: x.atividade.tipoOs ?? c.tipoOs, titulo: x.atividade.titulo || c.titulo, equipamentos: x.equipamentos.length }, { verDados: config.exibirDadosCliente }), equip: null };
   // g2-06: o "O que fazer" igual ao título que está logo acima não se repete
   const oQueFazer = problema && !mesmoTexto(problema, id.tipo) ? problema : null;
-  // g2-08: as ações com a largura de uma coluna (Ligar sozinho não ocupa a barra toda)
-  const nAcoes = [rotaVisivel, !!tel, !!whats].filter(Boolean).length;
+  // g2-08: as ações com a largura de uma coluna (a Rota sozinha não ocupa a barra toda)
+  const nAcoes = [rotaVisivel].filter(Boolean).length;
   return (
     <header className="-mx-4 -mt-4 px-4 pt-3 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
       <BarraInterna voltar={{ rotulo: "Meu dia", onClick: () => voltarPara({ ver: "dia" }) }} titulo={tituloDaBarra(id.tipo, c.osNumero)} data-voltar-os
@@ -159,13 +158,11 @@ export function TopoOs({ r, x, agora, previa, acoes }: {
           <p className="text-base text-ink whitespace-pre-line break-words" data-descricao>{oQueFazer}</p>
         </section>
       )}
-      {/* Rota (antes de iniciar e em andamento), Ligar e WhatsApp: uma barra só, dividida (como os atalhos do Meu dia). g2-08: cada
-          ação com a largura de um terço, alinhadas à esquerda */}
+      {/* Rota (antes de iniciar e em andamento): a barra de atalhos (como os do Meu dia). g2-08: cada ação com a largura de um
+          terço, alinhadas à esquerda. App de campo, item 2: Ligar e WhatsApp saíram */}
       {nAcoes > 0 && (
         <nav className={cn(BARRA_ACOES_OS, nAcoes === 1 ? "w-1/3" : nAcoes === 2 ? "w-2/3" : "w-full")} aria-label="Contato e rota" data-acoes-topo>
           {rotaVisivel && (c.rota ? <BotaoRota rota={c.rota} vertical /> : <RotaSemEndereco vertical />)}
-          {tel && <a href={tel} data-ligar className={ACAO_VERTICAL}><Phone className="w-6 h-6" aria-hidden /> Ligar</a>}
-          {whats && <a href={whats} target="_blank" rel="noopener noreferrer" data-whatsapp-topo className={ACAO_VERTICAL}><MessageCircle className="w-6 h-6" aria-hidden /> WhatsApp</a>}
         </nav>
       )}
       {detalhes && <DetalhesOs r={r} x={x} previa={previa} onFechar={() => setDetalhes(false)} />}

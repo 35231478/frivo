@@ -2,7 +2,7 @@
 
 import { useAgora } from "@/lib/ui/use-agora";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Clock, MessageCircle } from "lucide-react";
+import { CheckCircle2, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
@@ -14,7 +14,7 @@ import { leituraServeParaLocal, type PosicaoLocal } from "@/lib/tecnico/chegada-
 import { modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { chaveDiaBR } from "@/lib/fuso";
-import { EVENTOS_AVISO, avisoDoDia, ehDiaFuturo, linkWhatsappAviso, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
+import { EVENTOS_AVISO, avisoDoDia, ehDiaFuturo, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
 import type { ExecucaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const TOM: Record<TomAviso, string> = {
@@ -23,8 +23,6 @@ const TOM: Record<TomAviso, string> = {
   espera: "bg-surface-alt border-surface-border text-ink",
   neutro: "bg-surface-alt border-surface-border text-ink-muted",
 };
-/** g2-61: o botão diz o que avisa (antes, "Avisar pelo WhatsApp (a caminho)") */
-export const ROTULO_AVISAR_WHATSAPP: Record<EventoAviso, string> = { A_CAMINHO: "Avisar que estou a caminho", CHEGOU: "Avisar que cheguei" };
 
 // O relógio da tela é um só para o sistema inteiro (lib/ui/use-agora.ts); quem já importava daqui continua funcionando
 export { useAgora };
@@ -128,16 +126,11 @@ export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null;
   return { chegar, aCaminho, tocando, futuro };
 }
 
-/**
- * O link que abre o WhatsApp do técnico com a mensagem pronta (o sistema não envia WhatsApp sozinho). P-04: só este toque
- * manual depende de "Exibir contatos do cliente" (ele mostra o número); "A caminho" e "Cheguei" dependem só de "Avisar o
- * cliente", e o aviso pelo Frivo sai com os contatos escondidos também.
+/*
+ * App de campo, item 2 (Edione, 19/12): o toque manual "Avisar pelo WhatsApp" saiu — o link levava o número do
+ * cliente. "A caminho" e "Cheguei" continuam, e o aviso sai pelo Frivo (o servidor manda o e-mail). No futuro volta
+ * pelo chat do Frivo integrado ao WhatsApp da empresa.
  */
-export function useWhatsappAviso(aviso: { empresa: string; whatsapp: string | null } | null | undefined, evento: EventoAviso | null): string | null {
-  const { config } = useTecnico();
-  if (!evento || !aviso || !config.avisarCliente || !config.exibirContatosCliente) return null;
-  return linkWhatsappAviso(aviso.whatsapp, evento, aviso.empresa);
-}
 
 /** O registro de um toque já feito: o evento e "avisado às 14:02" (ou o horário e por que não avisou). Só leitura. */
 export function RegistroAviso({ evento, aviso, agora, className, linha }: {
@@ -167,15 +160,12 @@ export function RegistroAviso({ evento, aviso, agora, className, linha }: {
 
 /**
  * Dentro da OS o técnico JÁ CHEGOU (é o "Cheguei" do card que abre a porta): aqui não há botão, só o
- * registro de hoje — "A caminho" (se tocou) e "Cheguei", com o horário e o que aconteceu com o aviso —
- * e o toque que abre o WhatsApp com a mensagem pronta (com "Exibir contatos do cliente" ligado).
+ * registro de hoje — "A caminho" (se tocou) e "Cheguei", com o horário e o que aconteceu com o aviso.
  * OS que continua de outro dia, sem toque hoje: nada aparece.
  */
 export function ChegadaNaOs({ r, x }: { r: RetratoAtividade; x: ExecucaoTela }) {
   const agora = useAgora();
   const feitos = EVENTOS_AVISO.flatMap((evento) => { const a = avisoDoDia(x.avisos, evento, agora); return a ? [{ evento, a }] : []; });
-  const ultimo = feitos.length ? feitos[feitos.length - 1].evento : null;
-  const whatsapp = useWhatsappAviso(r.avisoCliente, ultimo);
   // Atividade encerrada (só leitura): o registro fica no histórico da OS, não aqui
   if (x.bloqueada || !feitos.length) return null;
   return (
@@ -183,12 +173,6 @@ export function ChegadaNaOs({ r, x }: { r: RetratoAtividade; x: ExecucaoTela }) 
       <div className={cn("grid gap-2", feitos.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
         {feitos.map(({ evento, a }) => <RegistroAviso key={evento} evento={evento} aviso={a} agora={agora} />)}
       </div>
-      {whatsapp && (
-        <a href={whatsapp} target="_blank" rel="noopener noreferrer" data-aviso-whatsapp={ultimo}
-          className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-          <MessageCircle className="w-5 h-5" /> {ROTULO_AVISAR_WHATSAPP[ultimo!]}
-        </a>
-      )}
     </section>
   );
 }

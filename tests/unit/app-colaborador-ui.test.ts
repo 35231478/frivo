@@ -40,16 +40,19 @@ async function montar(inicial = CONFIG_APP_PADRAO) {
 }
 
 describe("Página App do colaborador", () => {
-  it("as 3 seções e os 8 toggles principais estão na tela", async () => {
+  it("as 3 seções e os 7 toggles principais estão na tela; os contatos do cliente, fixos fora do app", async () => {
     await montar();
     expect(caixa.textContent).toContain("Privacidade e comercial");
     expect(caixa.textContent).toContain("Execução e prova");
     expect(caixa.textContent).toContain("Dispositivo");
     for (const rotulo of [
-      "Exibir dados do cliente no app", "Exibir contatos do cliente no app", "Esconder valor de produtos e serviços",
+      "Exibir dados do cliente no app", "Esconder valor de produtos e serviços",
       "Marca d'água nas fotos", "Exigir localização ativa para usar o app", "Foto somente pela câmera",
       "Campo de conclusão obrigatório", "Apenas um dispositivo ativo por colaborador",
     ]) expect(switchDe(rotulo), rotulo).toBeTruthy();
+    // App de campo, item 2 (19/12): a chave saiu; fica a linha fixa
+    expect(switchDe("Exibir contatos do cliente no app")).toBeFalsy();
+    expect($("[data-contatos-fora-do-app]")!.textContent).toBe("Telefone, e-mail e WhatsApp do cliente não aparecem no app do colaborador. O escritório continua vendo.");
   });
 
   it("os sub-itens da marca d'água só aparecem com ela ligada", async () => {
