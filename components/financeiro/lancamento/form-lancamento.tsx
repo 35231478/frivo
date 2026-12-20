@@ -109,22 +109,30 @@ function daConta(c: CamposDaConta): Form {
 /**
  * FRIVO IA, Fase 2 — a Nova despesa aberta pela leitura de um documento (XML da NF-e, boleto, foto ou PDF): os campos
  * lidos já vêm preenchidos e cada um diz de onde veio. "lido": veio do documento; "conferir": veio, mas a pessoa confere
- * (valor e vencimento); "naoLido": o documento não trazia, fica vazio e marcado. Nada é gravado sem o Salvar.
+ * (valor e vencimento); "naoLido": o documento não trazia, fica vazio e marcado; "sugerido": não veio do documento, é
+ * uma sugestão (a categoria pelo histórico do fornecedor). Nada é gravado sem o Salvar.
  */
-export type DestaqueCampo = "lido" | "conferir" | "naoLido";
-export type CampoDestacavel = "contraparte" | "dataCompetencia" | "descricao" | "valor" | "codigoReferencia" | "dataVencimento" | "forma";
+export type DestaqueCampo = "lido" | "conferir" | "naoLido" | "sugerido";
+export type CampoDestacavel = "contraparte" | "dataCompetencia" | "descricao" | "valor" | "codigoReferencia" | "dataVencimento" | "forma" | "categoria";
 export interface PreenchimentoDocumento {
-  campos: { contraparteId?: string; competencia?: string; descricao?: string; valor?: number | null; codigoReferencia?: string; vencimento?: string | null; forma?: string };
+  campos: { contraparteId?: string; competencia?: string; descricao?: string; valor?: number | null; codigoReferencia?: string; vencimento?: string | null; forma?: string; categoriaId?: string };
   /** As duplicatas da nota (duas ou mais): a conta abre parcelada com estes vencimentos e valores */
   parcelas?: ParcelaPlano[];
   destaques: Partial<Record<CampoDestacavel, DestaqueCampo>>;
+  /** A dica de um campo no lugar da padrão do destaque ("Sugerida: usada em 3 de 4 contas do fornecedor") */
+  dicas?: Partial<Record<CampoDestacavel, string>>;
+  /** O arquivo lido (XML, foto ou PDF): já entra na aba Anexo e sobe com a conta, no Salvar */
+  arquivo?: File;
 }
 const DICA_DESTAQUE: Record<DestaqueCampo, string> = {
   lido: "Lido do documento", conferir: "Lido do documento: confira", naoLido: "Não encontrado no documento",
+  sugerido: "Sugerida pelo histórico do fornecedor",
 };
+const LIDO = "[&_input]:bg-acento-claro [&_select]:bg-acento-claro [&_[data-busca-select]]:bg-acento-claro";
 const CLASSE_DESTAQUE: Record<DestaqueCampo, string> = {
   // (o seletor de cadastro, como o Fornecedor, é um botão [data-busca-select])
-  lido: "[&_input]:bg-acento-claro [&_select]:bg-acento-claro [&_[data-busca-select]]:bg-acento-claro",
+  lido: LIDO,
+  sugerido: LIDO,
   conferir: "[&_input]:bg-atencao-claro [&_input]:border-atencao [&_select]:bg-atencao-claro",
   naoLido: "[&_input]:border-dashed [&_input]:border-atencao [&_select]:border-dashed [&_select]:border-atencao [&_[data-busca-select]]:border-dashed [&_[data-busca-select]]:border-atencao",
 };
@@ -138,6 +146,7 @@ function doDocumento(d: PreenchimentoDocumento, contaPadraoId: string | null, ca
     ...base,
     contraparteId: c.contraparteId ?? "", competencia: c.competencia ?? base.competencia, descricao: c.descricao ?? "",
     valor: c.valor ?? null, codigoReferencia: c.codigoReferencia ?? "", forma: c.forma ?? "",
+    categoriaId: c.categoriaId || base.categoriaId,
     // Sem vencimento lido, fica vazio para a pessoa informar (nunca o padrão calculado, que pareceria lido)
     vencimento: c.vencimento ?? "",
     parcelamento: n >= 2 && OPCOES_PARCELAMENTO.includes(n) ? n : "AVISTA",
@@ -288,7 +297,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const [comDocumento, setComDocumento] = useState(!!documento && !edicao && !copia);
   const destaque = (campo: CampoDestacavel) => {
     const d = comDocumento ? documento?.destaques[campo] : undefined;
-    return d ? { hint: DICA_DESTAQUE[d], className: CLASSE_DESTAQUE[d] } : { hint: undefined, className: undefined };
+    return d ? { hint: documento?.dicas?.[campo] ?? DICA_DESTAQUE[d], className: CLASSE_DESTAQUE[d] } : { hint: undefined, className: undefined };
   };
   // Editar: o que a conta já não tinha (as antigas, sem competência, categoria ou vencimento) não trava a gravação
   const legado = {
@@ -314,8 +323,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     return () => { vivo = false; };
   }, [tipo, edicao?.contraparteTravada]);
   const upd = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
-  // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela)
-  const [anexos, setAnexos] = useState<File[]>([]);
+  // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela). O documento
+  // lido pelo Ler documento já entra aqui (a pessoa pode tirar antes de salvar)
+  const [anexos, setAnexos] = useState<File[]>(() => (cfg.temAnexo && comDocumento && documento?.arquivo ? [documento.arquivo] : []));
   const escolherAnexos = (lista: File[]) => {
     const { aceitos, erro } = conferirArquivos(lista);
     erros.definirCampo("anexos", erro);
@@ -570,7 +580,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               </label>
             )}
             {!comRateio && <>
-              <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} className="col-span-2 lg:col-span-1">
+              <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} hint={destaque("categoria").hint}
+                className={cn("col-span-2 lg:col-span-1", destaque("categoria").className)}>
                 <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />
               </FormField>
               <FormField label="Centro de custo">
