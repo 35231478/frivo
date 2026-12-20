@@ -15,19 +15,32 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 const raiz = path.resolve(__dirname, "../..");
 const ler = (arq: string) => readFileSync(path.join(raiz, arq), "utf8");
 
-async function cabecalhos(env: Record<string, string | undefined> = {}) {
+/**
+ * Os cabeçalhos que o next.config põe num caminho, como o Next faz: cada regra vira a regex do routes-manifest
+ * (buildCustomRoute, a mesma que a Vercel usa) e as que casam se somam, a última vencendo na mesma chave.
+ */
+async function cabecalhosDaRota(caminho: string, env: Record<string, string | undefined> = {}) {
   const antes = { ...process.env };
   Object.assign(process.env, env);
   try {
     const config: any = (await import("../../next.config")).default;
     const grupos = await config.headers();
-    const todas = grupos.find((g: any) => g.source === "/:path*");
-    return Object.fromEntries(todas.headers.map((h: any) => [h.key, h.value])) as Record<string, string>;
+    const { buildCustomRoute } = await import("next/dist/lib/build-custom-route");
+    const saida: Record<string, string> = {};
+    for (const g of grupos) {
+      const { regex } = buildCustomRoute("header", g) as { regex: string };
+      if (!new RegExp(regex, "i").test(caminho)) continue;
+      for (const h of g.headers) saida[h.key] = h.value;
+    }
+    return saida;
   } finally {
     for (const k of Object.keys(env)) if (!(k in antes)) delete process.env[k];
     Object.assign(process.env, antes);
   }
 }
+
+/** Os cabeçalhos de uma página do sistema */
+const cabecalhos = (env: Record<string, string | undefined> = {}) => cabecalhosDaRota("/dashboard", env);
 
 /** "script-src 'self' x; img-src ..." vira { "script-src": ["'self'", "x"], ... } */
 function diretivas(politica: string): Record<string, string[]> {
@@ -110,6 +123,85 @@ describe("SEG-16 — CSP valendo, HSTS e Permissions-Policy", () => {
     const preview = (await cabecalhos({ VERCEL_ENV: "preview" }))["Content-Security-Policy"];
     expect(prod).not.toContain("vercel.live");
     expect(diretivas(preview)["script-src"]).toContain("https://vercel.live");
+  });
+});
+
+/** As rotas (route.ts) que mandam CSP própria: direto ou pelas funções que servem arquivo (todas com sandbox) */
+const SERVE_ARQUIVO = /Content-Security-Policy|respostaFoto|respostaAnexo|respostaDoArquivo|respostaAudio|CABECALHOS_IMAGEM_PREMIACAO|foto-servir|respostaFotoClienteDiario|respostaFotoAtendimento|respostaFotoEquipamento/;
+function rotasQueServemArquivo(): string[] {
+  const { readdirSync, statSync } = require("node:fs") as typeof import("node:fs");
+  const achadas: string[] = [];
+  const andar = (dir: string) => {
+    for (const nome of readdirSync(dir)) {
+      const p = path.join(dir, nome);
+      if (statSync(p).isDirectory()) andar(p);
+      else if (nome === "route.ts" && SERVE_ARQUIVO.test(readFileSync(p, "utf8"))) achadas.push(path.relative(path.join(raiz, "app"), path.dirname(p)));
+    }
+  };
+  andar(path.join(raiz, "app"));
+  // app/(publico)/relatorio/[token]/foto/[ref] → /relatorio/x/foto/x
+  return achadas.map((d) => "/" + d.split(path.sep).filter((s) => !/^\(.+\)$/.test(s)).map((s) => (/^\[.+\]$/.test(s) ? "x" : s)).join("/"));
+}
+
+describe("sandbox dos arquivos: a CSP das páginas não cobre a das rotas de arquivo", () => {
+  // Antes: a CSP das páginas ia em "/:path*". O cabeçalho do next.config SUBSTITUI o da rota, então o
+  // "default-src 'none'; sandbox" das rotas de arquivo nunca chegava ao navegador (conferido com o next start).
+  it("as rotas de arquivo saem sem a CSP do next.config (fica a da rota); os outros cabeçalhos continuam", async () => {
+    const arquivos = [
+      "/api/ordens/os1/anexos/a1", "/api/clientes/c1/anexos/a1", "/api/equipamentos/e1/foto", "/api/tecnicos/t1/avatar",
+      "/api/tecnicos/t1/documentos/d1", "/api/pmocs/p1/art", "/api/anotacoes/n1/imagens/i1",
+      "/relatorio/tok/foto/ref", "/relatorio/os/tok/foto/ref", "/relatorio/aceite/tok/foto/ref", "/relatorio/atividade/at1/foto/ref",
+      "/obra/diario/foto/f1",
+    ];
+    for (const c of arquivos) {
+      const h = await cabecalhosDaRota(c);
+      expect(h["Content-Security-Policy"], c).toBeUndefined();
+      expect(h["X-Content-Type-Options"], c).toBe("nosniff");
+      expect(h["X-Frame-Options"], c).toBe("SAMEORIGIN");
+      expect(h["Strict-Transport-Security"], c).toBe("max-age=31536000; includeSubDomains");
+    }
+  });
+
+  it("toda rota que serve arquivo com CSP própria fica de fora (uma rota nova também)", async () => {
+    const rotas = rotasQueServemArquivo();
+    expect(rotas.length).toBeGreaterThan(20);
+    expect(rotas).toEqual(expect.arrayContaining(["/relatorio/x/foto/x", "/obra/diario/foto/x", "/api/equipamentos/x/foto"]));
+    for (const c of rotas) expect((await cabecalhosDaRota(c))["Content-Security-Policy"], c).toBeUndefined();
+  });
+
+  it("as páginas continuam com a CSP completa: app, portal, app do colaborador, links públicos, PDF e login", async () => {
+    const paginas = [
+      "/", "/dashboard", "/ordens/os1", "/mapa", "/tecnico", "/portal/dashboard", "/login", "/definir-senha/tok",
+      "/orcamento/tok", "/relatorio/tok", "/relatorio/atividade/at1", "/relatorio/atividade/at1/pdf", "/relatorio/pmoc/tok",
+      "/obra/relatorio/tok/pdf", "/obra/medicao/tok/pdf", "/api/auth/signin", "/api/auth/error",
+      // parecidos com os de arquivo, mas são páginas
+      "/apis", "/relatorio/fotos", "/obra/diario",
+    ];
+    for (const c of paginas) {
+      const csp = diretivas((await cabecalhosDaRota(c))["Content-Security-Policy"] ?? "");
+      expect(csp["default-src"], c).toEqual(["'self'"]);
+      expect(csp["frame-ancestors"], c).toEqual(["'self'"]);
+    }
+  });
+
+  it("a regra compila no Next (path-to-regexp) e não repete chave com a de todas as rotas", async () => {
+    const config: any = (await import("../../next.config")).default;
+    const grupos = await config.headers();
+    const { ROTAS_COM_CSP_DAS_PAGINAS } = await import("../../next.config");
+    const csp = grupos.find((g: any) => g.source === ROTAS_COM_CSP_DAS_PAGINAS);
+    const todas = grupos.find((g: any) => g.source === "/:path*");
+    expect(csp.headers.map((h: any) => h.key)).toEqual(["Content-Security-Policy"]);
+    expect(todas.headers.map((h: any) => h.key)).not.toContain("Content-Security-Policy");
+  });
+
+  it("as rotas de arquivo mandam a CSP delas, com sandbox (é ela que passa a chegar ao navegador)", async () => {
+    const { respostaFoto, respostaAnexo } = await import("@/lib/anexos-server");
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    expect(respostaFoto(png).headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
+    const html = "data:text/html;base64," + Buffer.from("<html><script>alert(1)</script></html>").toString("base64");
+    const r = respostaAnexo({ nome: "pagina.html", conteudo: html }, true);
+    expect(r.headers.get("Content-Security-Policy")).toContain("sandbox");
+    expect(r.headers.get("Content-Disposition")).toMatch(/^attachment/);
   });
 });
 

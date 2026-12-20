@@ -179,6 +179,73 @@ test("portal do cliente: entrar, painel, documentos, equipamentos e chamados", a
   }
 });
 
+test("arquivos: a rota manda o sandbox dela; a foto abre, o PDF sai inline, um HTML antigo sai como download", async (t) => {
+  // Antes: a CSP das páginas (next.config, "/:path*") substituía a da rota e o sandbox nunca chegava ao navegador
+  if (pular) return t.skip(pular);
+  const db = await prisma();
+  let os, criados = [];
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const pdf = "data:application/pdf;base64," + Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n").toString("base64");
+  const html = "data:text/html;base64," + Buffer.from("<html><body><script>parent.__rodou=1;document.title='rodou'</script></body></html>").toString("base64");
+  try {
+    os = await db.ordemServico.findFirst({ where: { empresa: { usuarios: { some: { email: ADMIN_DEMO } } } }, select: { id: true }, orderBy: { criadoEm: "desc" } });
+    if (os) {
+      for (const [nome, tipo, conteudo] of [["e2e-sandbox.png", "image/png", png], ["e2e-sandbox.pdf", "application/pdf", pdf], ["e2e-sandbox.html", "text/html", html]]) {
+        criados.push(await db.osAnexo.create({ data: { ordemServicoId: os.id, nome, tipo, tamanho: conteudo.length, conteudo }, select: { id: true, nome: true } }));
+      }
+    }
+  } finally { await db.$disconnect(); }
+  if (!os) return t.skip("a demonstração não tem OS");
+  const url = (nome) => `/api/ordens/${os.id}/anexos/${criados.find((c) => c.nome === nome).id}?inline=1`;
+
+  const { ctx, page, fechar } = await abrir({ email: ADMIN_DEMO });
+  const v = await vigiar(ctx, page);
+  try {
+    // A foto aberta sozinha: sai com o sandbox da rota (não com a CSP das páginas) e aparece
+    const foto = await v.visitar(url("e2e-sandbox.png"), 1000);
+    assert.equal(foto.status(), 200);
+    const cspFoto = foto.headers()["content-security-policy"] ?? "";
+    assert.match(cspFoto, /sandbox/, `a foto sai com o sandbox da rota (${cspFoto})`);
+    assert.doesNotMatch(cspFoto, /default-src 'self'/, "e não com a CSP das páginas");
+    assert.equal(foto.headers()["x-content-type-options"], "nosniff");
+    assert.ok(await page.evaluate(() => document.images[0]?.naturalWidth > 0), "a foto aparece aberta sozinha");
+
+    // A mesma foto dentro de uma tela do sistema (a galeria usa <img>)
+    await v.visitar(`/ordens/${os.id}`, 1500);
+    const naTela = await page.evaluate((f) => new Promise((ok) => {
+      const img = new Image();
+      img.onload = () => ok(img.naturalWidth > 0); img.onerror = () => ok(false); img.src = f;
+    }), url("e2e-sandbox.png"));
+    assert.equal(naTela, true, "a foto aparece na tela");
+
+    // O PDF: sem sandbox (o visualizador do navegador não abre em documento sandbox), 200 e inline. (Abrir o PDF
+    // num iframe precisa do visualizador, que o Chromium "headless shell" destes testes não tem: conferido à parte
+    // com o Chromium completo.)
+    const rPdf = await page.request.get(BASE + url("e2e-sandbox.pdf"));
+    assert.equal(rPdf.status(), 200);
+    assert.match(rPdf.headers()["content-type"] ?? "", /application\/pdf/);
+    assert.match(rPdf.headers()["content-disposition"] ?? "", /^inline/);
+    assert.doesNotMatch(rPdf.headers()["content-security-policy"] ?? "", /sandbox/);
+
+    // Um HTML gravado como anexo: sai como download, com sandbox (nunca abre como página do sistema)
+    const rHtml = await page.request.get(BASE + url("e2e-sandbox.html"));
+    assert.match(rHtml.headers()["content-disposition"] ?? "", /^attachment/);
+    assert.match(rHtml.headers()["content-security-policy"] ?? "", /sandbox/);
+
+    // A foto do link público (aqui um token que não existe) também fica sem a CSP das páginas; a página do link tem
+    const rPub = await page.request.get(BASE + "/relatorio/token-que-nao-existe-e2e/foto/x");
+    assert.doesNotMatch(rPub.headers()["content-security-policy"] ?? "", /default-src 'self'/);
+    const rPag = await page.request.get(BASE + "/login");
+    assert.match(rPag.headers()["content-security-policy"] ?? "", /default-src 'self'/, "as páginas continuam com a CSP");
+
+    semAvisos(v.avisos.filter((a) => a.onde.startsWith(`/ordens/`)), "tela da OS com a foto e o PDF");
+  } finally {
+    await fechar();
+    const db2 = await prisma();
+    try { await db2.osAnexo.deleteMany({ where: { id: { in: criados.map((c) => c.id) } } }); } finally { await db2.$disconnect(); }
+  }
+});
+
 test("os avisos chegam a /api/csp-relatorio sem login (204)", async (t) => {
   if (pular) return t.skip(pular);
   const r = await fetch(BASE + "/api/csp-relatorio", {
