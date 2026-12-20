@@ -357,7 +357,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
     id: "frivoIa", nome: "Frivo IA", icone: "Bot", categoria: "operacao", gateAtivo: true, padraoDesligado: true,
     descricao: "Perguntas sobre OS, clientes, contratos e financeiro, respondidas com os dados do sistema.",
     aoDesligar: "O histórico de uso fica guardado; o ícone e o chat somem até religar.",
-    rotas: ["/frivo-ia", "/api/ia/chat", "/configuracoes/frivo-ia"],
+    rotas: ["/frivo-ia", "/api/ia/chat", "/configuracoes/frivo-ia", "/api/contas-pagar/ler-documento"],
     permissoes: [],
   },
 ];

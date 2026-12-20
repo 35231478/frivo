@@ -10,6 +10,11 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { Dica } from "@/components/ui/dica";
 import { lerBoleto } from "@/lib/financeiro/boleto";
 import { contraparteDaDespesa } from "@/lib/financeiro/lancamento";
+import { ConferenciaDocumento, ERRO_CONFERENCIA, LerDocumento, preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
+import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
+
+/** O módulo Frivo IA (lib/modulos/catalogo.ts; o mesmo de MODULO_IA, que mora num arquivo do servidor) */
+const MODULO_IA = "frivoIa";
 
 const AJUDA_VALOR_ESTIMADO = "Para energia, água e cartão: cada conta nasce com o valor previsto e marcada a confirmar. O ajuste vem com o boleto.";
 
@@ -62,7 +67,17 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
  */
 export function NovaDespesa({ contaPadraoId, copia }: { contaPadraoId?: string | null; copia?: CamposDaConta }) {
   const { pode } = usePermissoes();
-  const comObra = useModulos().tem("projetos") && pode("projetos", "visualizar");
+  const modulos = useModulos();
+  const comObra = modulos.tem("projetos") && pode("projetos", "visualizar");
+  // Ler documento (Frivo IA, Fase 2): só na Nova em branco (não no Clonar) e com o módulo Frivo IA ligado
+  const comLeitura = !copia && modulos.tem(MODULO_IA);
+  const [leitura, setLeitura] = useState<LeituraCompleta | null>(null);
+  const [versaoLeitura, setVersaoLeitura] = useState(0);
+  const [conferido, setConferido] = useState(false);
+  const aoLer = (l: LeituraCompleta) => {
+    setLeitura(l); setConferido(false); setVersaoLeitura((v) => v + 1);
+    setBoleto(l.leitura.tipo === "BOLETO" ? l.leitura.linhaDigitavel ?? "" : "");
+  };
   const [pedidoCompraId, setPedidoCompraId] = useState("");
   const [projetoId, setProjetoId] = useState("");
   const [boleto, setBoleto] = useState("");
@@ -73,16 +88,25 @@ export function NovaDespesa({ contaPadraoId, copia }: { contaPadraoId?: string |
   const comBoleto = (e: EstadoDoLancamento) => e.forma === "BOLETO" && !e.parcelado && !e.repetindo;
 
   return (
-    <FormLancamento tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
+    // A leitura troca a tela inteira pelo que foi lido (key): os campos entram preenchidos e marcados
+    <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
+      documento={leitura ? preenchimentoDaLeitura(leitura) : undefined}
+      aoSalvar={() => { setLeitura(null); setConferido(false); }}
       encaixes={{
+        antesDasInformacoes: comLeitura ? <LerDocumento leitura={leitura} onLido={aoLer} /> : null,
         // Pedido de compra é do fornecedor: com um colaborador escolhido, não há o que buscar
         aoLadoDaContraparte: (e) => <CampoPedidoCompra fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? ""} valor={pedidoCompraId} onChange={setPedidoCompraId} />,
         fimDasInformacoes: comObra ? <CampoObra valor={projetoId} onChange={setProjetoId} /> : null,
-        abaixoDaForma: (e) => comBoleto(e) ? (
-          // id: o "Adicionar boleto" do detalhe abre a edição aqui (#boleto)
-          <div id="boleto" className="max-w-xl scroll-mt-20">
-            <CampoBoleto valor={boleto} onChange={setBoleto} name="boleto" rotulo="Linha digitável" valorParcela={e.valor} vencimentoParcela={e.vencimento} />
-          </div>
+        abaixoDaForma: (e) => comBoleto(e) || leitura ? (
+          <>
+            {comBoleto(e) && (
+              // id: o "Adicionar boleto" do detalhe abre a edição aqui (#boleto)
+              <div id="boleto" className="max-w-xl scroll-mt-20">
+                <CampoBoleto valor={boleto} onChange={setBoleto} name="boleto" rotulo="Linha digitável" valorParcela={e.valor} vencimentoParcela={e.vencimento} />
+              </div>
+            )}
+            {leitura && <div className={comBoleto(e) ? "mt-4" : undefined}><ConferenciaDocumento marcado={conferido} onChange={setConferido} /></div>}
+          </>
         ) : null,
         naRepeticao: (
           <label className="flex items-start gap-2 text-sm text-ink cursor-pointer" data-valor-estimado>
@@ -95,10 +119,12 @@ export function NovaDespesa({ contaPadraoId, copia }: { contaPadraoId?: string |
         ),
       }}
       validarEncaixes={(e): Record<string, string> => {
+        // Aberta pela leitura de um documento: valor e vencimento sempre conferidos pela pessoa antes de gravar
+        const conferencia: Record<string, string> = leitura && !conferido ? { conferencia: ERRO_CONFERENCIA } : {};
         // O boleto é conferido aqui também (o dígito errado não chega ao servidor)
-        if (!comBoleto(e) || !boleto.replace(/\D/g, "")) return {};
+        if (!comBoleto(e) || !boleto.replace(/\D/g, "")) return conferencia;
         const b = lerBoleto(boleto);
-        return b.ok ? {} : { boleto: `Boleto: ${b.erro}` };
+        return b.ok ? conferencia : { ...conferencia, boleto: `Boleto: ${b.erro}` };
       }}
       extras={(e) => ({
         pedidoCompraId: pedidoCompraId || null,
