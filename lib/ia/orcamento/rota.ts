@@ -16,6 +16,8 @@ import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { ErroIA } from "@/lib/ia/assistente";
 import { ErroDocumentoIA } from "@/lib/ia/orcamento/documentos-server";
 
+export const MSG_CANCELADO = "Orçamento cancelado. Reabra para enviar documentos ou perguntar.";
+
 export interface OrcamentoDaIA { id: string; codigo: string; nome: string; status: string; cliente: string | null; local: string | null }
 
 export type PortaIA =
@@ -42,6 +44,8 @@ export async function portaIaOrcamento(id: string, acao: "visualizar" | "editar"
     },
   });
   if (!o) return { erro: NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 }) };
+  // Excluído (cancelado): as cópias na Anthropic já foram apagadas; nada sobe de novo até reabrir. Ler continua.
+  if (acao === "editar" && o.status === "CANCELADO") return { erro: NextResponse.json({ erro: MSG_CANCELADO }, { status: 409 }) };
   const local = o.unidade ? [o.unidade.nome, o.unidade.cidade && `${o.unidade.cidade}${o.unidade.estado ? `/${o.unidade.estado}` : ""}`].filter(Boolean).join(", ") : null;
   return {
     empresaId, usuarioId: u.id,

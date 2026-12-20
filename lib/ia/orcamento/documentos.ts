@@ -33,7 +33,7 @@ export const MSG_TIPO = "Envie PDF ou planilha (.xlsx ou .csv).";
 export const MSG_TAMANHO = `Documento maior que ${DOCUMENTO_MAX_BYTES / 1024 / 1024} MB. Divida o PDF em partes menores.`;
 export const MSG_PAGINAS = `PDF com mais de ${PAGINAS_MAX_DOCUMENTO} páginas. Divida em partes menores.`;
 export const MSG_PAGINAS_ORCAMENTO = `Passa de ${PAGINAS_MAX_ORCAMENTO} páginas somadas neste orçamento. Envie só as partes que importam.`;
-export const MSG_LIMITE_DOCUMENTOS = `Este orçamento já tem ${DOCUMENTOS_MAX} documentos para a IA. Exclua um para enviar outro.`;
+export const MSG_LIMITE_DOCUMENTOS = `Este orçamento já tem ${DOCUMENTOS_MAX} documentos. Exclua um para enviar outro.`;
 
 /** Quantas partes a tela manda para um arquivo deste tamanho */
 export const partesDe = (tamanho: number) => Math.max(1, Math.ceil(tamanho / PARTE_MAX_BYTES));

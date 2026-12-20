@@ -214,6 +214,28 @@ export async function textoDaPlanilha(d: { id: string; nome: string; chaveArquiv
 }
 
 /**
+ * O orçamento foi excluído (cancelado): apaga as cópias dos documentos na Anthropic. Os documentos e a conversa ficam no
+ * Frivo, como os anexos (reaberto, o PDF volta a subir na próxima pergunta). Nunca lança: não segura o cancelamento.
+ */
+export async function apagarCopiasIaDoOrcamento(empresaId: string, orcamentoId: string, cliente?: ClienteArquivosIA): Promise<number> {
+  try {
+    const docs = await prisma.orcamentoIaDocumento.findMany({
+      where: { empresaId, orcamentoId, iaArquivoId: { not: null } }, select: { id: true, iaArquivoId: true },
+    });
+    if (!docs.length) return 0;
+    // Esquece o file_id antes: mesmo se a Anthropic falhar agora, o arquivo de lá vence sozinho (90 dias) e nunca é reusado
+    await prisma.orcamentoIaDocumento.updateMany({ where: { id: { in: docs.map((d) => d.id) } }, data: { iaArquivoId: null, iaArquivoEm: null } });
+    if (!cliente && !process.env.ANTHROPIC_API_KEY) return 0;
+    const c = cliente ?? new Anthropic({ timeout: 20_000, maxRetries: 1 });
+    const r = await Promise.allSettled(docs.map((d) => c.files.delete(d.iaArquivoId!)));
+    return r.filter((x) => x.status === "fulfilled").length;
+  } catch (e) {
+    console.error("[ia-orcamento] não foi possível apagar as cópias na Anthropic:", e instanceof Error ? e.message : e);
+    return 0;
+  }
+}
+
+/**
  * Exclui o documento: a linha (com as partes) e a cópia na Anthropic. O arquivo guardado fica no armazenamento,
  * como em todo o Frivo (o que já foi referenciado nunca se apaga; apagarNuncaReferenciado só desfaz envio falho).
  */

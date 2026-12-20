@@ -27,9 +27,16 @@ const TIMEOUT_MS = 240_000;
 /** Cliente da API (injetável nos testes): as mensagens e a área de arquivos */
 export type ClienteIAOrcamento = Pick<Anthropic, "beta" | "files">;
 
+// Textos da tela sem falar de IA nem da chave (regra do Edione, a mesma do "Ler documento"); o motivo técnico vai a ia_uso
 export const MSG_LIMITE_HORA = `Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente mais tarde.`;
 export const msgLimiteMes = (limite: number) =>
-  `A empresa chegou ao limite de gasto da IA deste mês (US$ ${limite.toFixed(2).replace(".", ",")}). Fale com o administrador.`;
+  `A empresa chegou ao limite de gasto deste mês (US$ ${limite.toFixed(2).replace(".", ",")}). Fale com o administrador.`;
+export const MSG_INDISPONIVEL = "Indisponível no momento. Tente de novo mais tarde.";
+
+/** O erro da pergunta: a mensagem é a da tela; `motivo` é o técnico, que fica só em ia_uso */
+export class ErroConversa extends ErroIA {
+  constructor(message: string, status: number, public motivo: string) { super(message, status); }
+}
 
 /** O gasto da empresa com a IA no mês corrente (Brasília), somado em ia_uso (o chat do topo e o orçamento) */
 export async function gastoDoMes(empresaId: string, agora: Date = new Date()): Promise<number> {
@@ -94,10 +101,10 @@ export interface RespostaOrcamentoIA {
 }
 
 function erroDaApi(e: unknown): never {
-  if (e instanceof Anthropic.APIConnectionTimeoutError) throw new ErroIA("A IA demorou demais para ler os documentos. Tente de novo.", 504);
-  if (e instanceof Anthropic.AuthenticationError) throw new ErroIA("A IA está indisponível: chave da Anthropic inválida.", 503);
-  if (e instanceof Anthropic.RateLimitError) throw new ErroIA("Muitas perguntas ao mesmo tempo. Tente de novo em instantes.", 429);
-  if (e instanceof Anthropic.APIError) throw new ErroIA("A IA está indisponível no momento.", 502);
+  if (e instanceof Anthropic.APIConnectionTimeoutError) throw new ErroConversa("A leitura dos documentos demorou demais. Tente de novo.", 504, "tempo esgotado na API");
+  if (e instanceof Anthropic.AuthenticationError) throw new ErroConversa(MSG_INDISPONIVEL, 503, "chave da Anthropic inválida (401)");
+  if (e instanceof Anthropic.RateLimitError) throw new ErroConversa("Muitas perguntas ao mesmo tempo. Tente de novo em instantes.", 429, "limite da API (429)");
+  if (e instanceof Anthropic.APIError) throw new ErroConversa(MSG_INDISPONIVEL, 502, `erro da API (${e.status ?? "sem status"}): ${e.message.slice(0, 200)}`);
   throw e;
 }
 
@@ -111,7 +118,7 @@ export async function perguntarNoOrcamento(op: {
   orcamento: { id: string; codigo: string; nome: string; cliente: string | null; local: string | null };
   cliente?: ClienteIAOrcamento;
 }): Promise<RespostaOrcamentoIA> {
-  if (!op.cliente && !process.env.ANTHROPIC_API_KEY) throw new ErroIA("A IA está indisponível: a chave da Anthropic não está configurada.", 503);
+  if (!op.cliente && !process.env.ANTHROPIC_API_KEY) throw new ErroConversa(MSG_INDISPONIVEL, 503, "ANTHROPIC_API_KEY não configurada");
   const cliente = op.cliente ?? new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 });
   const { empresaId, orcamento } = op;
 

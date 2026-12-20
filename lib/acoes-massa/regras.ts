@@ -158,6 +158,9 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<
     await tx.orcamento.update({ where: { id }, data: { status: "CANCELADO", lembretesAtivos: false } });
     await cancelarPrevistasDoOrcamento(tx, { id, codigo: o.codigo, empresaId: ctx.empresaId }, ctx.usuarioId);
   });
+  // Frivo IA, Fase 3: os documentos do "Elaborar com a IA" saem da Anthropic (no Frivo ficam, como os anexos)
+  const { apagarCopiasIaDoOrcamento } = await import("@/lib/ia/orcamento/documentos-server");
+  await apagarCopiasIaDoOrcamento(ctx.empresaId, id);
   return ok();
 }
 

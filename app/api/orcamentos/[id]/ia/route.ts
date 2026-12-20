@@ -3,7 +3,7 @@ import { z } from "zod";
 import { portaIaOrcamento, respostaDeErro } from "@/lib/ia/orcamento/rota";
 import { listarDocumentos } from "@/lib/ia/orcamento/documentos-server";
 import {
-  conferirLimites, historicoDaConversa, perguntarNoOrcamento, registrarUsoOrcamento,
+  ErroConversa, MSG_INDISPONIVEL, conferirLimites, historicoDaConversa, perguntarNoOrcamento, registrarUsoOrcamento,
 } from "@/lib/ia/orcamento/conversa-server";
 import { PERGUNTA_RESUMO, ROTULO_RESUMO } from "@/lib/ia/orcamento/conversa";
 import {
@@ -50,9 +50,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const pergunta = resumo ? PERGUNTA_RESUMO : (parsed.data as { pergunta: string }).pergunta;
   const rotulo = resumo ? ROTULO_RESUMO : undefined;
 
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ erro: "A IA está indisponível: a chave da Anthropic não está configurada." }, { status: 503 });
-  }
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ erro: MSG_INDISPONIVEL }, { status: 503 });
   const limite = await conferirLimites(p.empresaId, p.usuarioId);
   if (limite) return NextResponse.json({ erro: limite.erro }, { status: limite.status });
 
@@ -63,7 +61,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     await registrarUsoOrcamento({ ...base, resultado, duracaoMs: Date.now() - inicio });
     return NextResponse.json({ pergunta: resultado.pergunta, resposta: resultado.resposta });
   } catch (e) {
-    await registrarUsoOrcamento({ ...base, erro: e instanceof Error ? e.message : "erro", duracaoMs: Date.now() - inicio });
+    // Em ia_uso, o motivo técnico; na tela, só o que a pessoa precisa saber
+    await registrarUsoOrcamento({ ...base, erro: e instanceof ErroConversa ? e.motivo : e instanceof Error ? e.message : "erro", duracaoMs: Date.now() - inicio });
     return respostaDeErro(e, "pergunta");
   }
 }

@@ -18,6 +18,9 @@ import { ROTULO_RESUMO, rotuloCitacao, type CitacaoIA, type MensagemIA, type Seg
  * orçamento muda, e nada vai ao cliente.
  */
 
+// Textos da tela sem falar de IA nem da chave (regra do Edione, a mesma do "Ler documento"): só o botão diz "IA"
+const MSG_INDISPONIVEL_TELA = "Perguntas indisponíveis no momento. Os documentos e a conversa continuam aqui.";
+
 interface EstadoPainel { disponivel: boolean; documentos: DocumentoIA[]; mensagens: MensagemIA[] }
 type Envio = { nome: string; feitas: number; total: number };
 
@@ -84,7 +87,11 @@ async function lerJson(r: Response) {
   return d;
 }
 
-export function ElaborarComIA({ orcamentoId, codigo, podeEditar }: { orcamentoId: string; codigo: string; podeEditar: boolean }) {
+export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
+  orcamentoId: string; codigo: string; podeEditar: boolean;
+  /** Por que está só para ler (ex.: orçamento cancelado) */
+  aviso?: string;
+}) {
   const [aberto, setAberto] = useState(false);
   const [montado, setMontado] = useState(false);
   const [estado, setEstado] = useState<EstadoPainel | null>(null);
@@ -159,7 +166,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar }: { orcamentoId
   async function excluir(d: DocumentoIA) {
     const sim = await confirmar({
       titulo: `Excluir ${d.nome}?`, perigo: true, confirmarTexto: "Excluir", cancelarTexto: "Cancelar",
-      mensagem: "A IA deixa de ler este documento. A conversa já feita continua salva.",
+      mensagem: "O documento sai da conversa. O que já foi respondido continua salvo.",
     });
     if (!sim) return;
     try {
@@ -271,8 +278,9 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar }: { orcamentoId
                 </section>
 
                 <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4" data-conversa-ia>
+                  {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-somente-leitura-ia>{aviso}</p>}
                   {!estado.disponivel && (
-                    <p className="text-sm text-ink-muted" role="status">A IA está indisponível: a chave da Anthropic não está configurada no servidor.</p>
+                    <p className="text-sm text-ink-muted" role="status" data-indisponivel-ia>{MSG_INDISPONIVEL_TELA}</p>
                   )}
                   {estado.mensagens.length === 0 && !pensando && (
                     <div className="space-y-3" data-inicio-ia>
@@ -323,14 +331,14 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar }: { orcamentoId
                     <div className="flex items-end gap-2">
                       <textarea value={pergunta} onChange={(e) => setPergunta(e.target.value)} rows={1} maxLength={2000}
                         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-                        placeholder="Pergunte sobre os documentos" aria-label="Pergunta para a IA" data-pergunta-campo-ia
+                        placeholder="Pergunte sobre os documentos" aria-label="Pergunta sobre os documentos" data-pergunta-campo-ia
                         className="flex-1 min-w-0 max-h-32 rounded-2xl border border-surface-border px-3.5 py-2.5 text-[15px] resize-none placeholder:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/40" />
                       <button type="submit" disabled={!podePerguntar || !pergunta.trim()} aria-label="Enviar pergunta"
                         className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-full bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50" data-enviar-ia>
                         <Send className="w-4 h-4" aria-hidden />
                       </button>
                     </div>
-                    <p className="text-xs text-ink-muted">A IA pode errar. Confira na página citada antes de usar no orçamento.</p>
+                    <p className="text-xs text-ink-muted">Confira na página citada antes de usar no orçamento.</p>
                   </form>
                 )}
               </>

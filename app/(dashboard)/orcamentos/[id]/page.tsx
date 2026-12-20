@@ -45,6 +45,7 @@ import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { ClipboardList, ExternalLink, CheckCircle2, FileSignature } from "lucide-react";
 import { ElaborarComIA } from "@/components/orcamento/elaborar-com-ia";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
+import { MSG_CANCELADO } from "@/lib/ia/orcamento/rota";
 
 export const metadata: Metadata = { title: "Orçamento" };
 
@@ -387,7 +388,8 @@ export default async function OrcamentoDetalhePage({
           <AcoesEnvio orcamentoId={orcamento.id} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
             etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
         }
-        ia={comIa ? <ElaborarComIA orcamentoId={orcamento.id} codigo={orcamento.codigo} podeEditar={podeEditarMarcas} /> : null}
+        ia={comIa ? <ElaborarComIA orcamentoId={orcamento.id} codigo={orcamento.codigo} podeEditar={podeEditarMarcas && orcamento.status !== "CANCELADO"}
+          aviso={orcamento.status === "CANCELADO" ? MSG_CANCELADO : undefined} /> : null}
         paineis={{ geral, itens, anexos, historico, os: abaOs, cobranca: abaCobranca }}
       />
     </>

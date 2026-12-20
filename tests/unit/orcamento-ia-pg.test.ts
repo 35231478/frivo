@@ -178,7 +178,9 @@ describe.skipIf(!URL_PG)("Elaborar com a IA no orçamento (PostgreSQL real)", ()
 
     // sem a chave da Anthropic: avisa (503) e nada é gravado
     logar("uAna", "e1");
-    expect((await rotaIa.POST(json("/api/orcamentos/o1/ia", "POST", { pergunta: "Qual o prazo?" }), p1("o1"))).status).toBe(503);
+    const semChave = await rotaIa.POST(json("/api/orcamentos/o1/ia", "POST", { pergunta: "Qual o prazo?" }), p1("o1"));
+    expect(semChave.status).toBe(503);
+    expect((await semChave.json()).erro).not.toMatch(/\bIA\b|Anthropic|chave/); // sem cara de IA na tela
     expect(await prisma.orcamentoIaMensagem.count()).toBe(0);
   });
 
@@ -290,6 +292,62 @@ describe.skipIf(!URL_PG)("Elaborar com a IA no orçamento (PostgreSQL real)", ()
     expect(f.pedidos).toHaveLength(2);
     expect(f.enviados).toHaveLength(1);
     expect(f.pedidos[1].messages[0].content[0].source.file_id).toBe(f.enviados[0].id);
+  });
+
+  it("erro da API: a tela recebe o que fazer, sem IA nem chave; o motivo técnico vai a ia_uso", async () => {
+    const { perguntarNoOrcamento, registrarUsoOrcamento, ErroConversa } = await import("@/lib/ia/orcamento/conversa-server");
+    const orc = { id: "o1", codigo: "ORC-1", nome: "PMOC da clínica", cliente: null, local: null };
+    for (const [erro, status] of [
+      [new Anthropic.AuthenticationError(401, { error: { message: "invalid x-api-key" } }, "invalid x-api-key", new Headers()), 503],
+      [new Anthropic.InternalServerError(500, { error: { message: "overloaded" } }, "overloaded", new Headers()), 502],
+    ] as const) {
+      const f = clienteFalso();
+      f.cliente.beta.messages.create = vi.fn(async () => { throw erro; });
+      const e = await perguntarNoOrcamento({ empresaId: "e1", usuarioId: "uAna", pergunta: "x", orcamento: orc, cliente: f.cliente }).catch((x) => x);
+      expect(e).toBeInstanceOf(ErroConversa);
+      expect(e.status).toBe(status);
+      expect(e.message).not.toMatch(/\bIA\b|Anthropic|chave/);
+      await registrarUsoOrcamento({ empresaId: "e1", usuarioId: "uAna", orcamentoId: "o1", pergunta: "x", erro: e.motivo, duracaoMs: 1 });
+    }
+    const erros = await prisma.iaUso.findMany({ where: { orcamentoId: "o1", sucesso: false }, orderBy: { criadoEm: "asc" } });
+    expect(erros.map((u: any) => u.erro)).toEqual([expect.stringMatching(/chave da Anthropic inválida \(401\)/), expect.stringMatching(/erro da API \(500\)/)]);
+  });
+
+  it("excluir (cancelar) o orçamento apaga as cópias na Anthropic; documentos e conversa ficam; nada sobe até reabrir", async () => {
+    logar("uAna", "e1");
+    const { apagarCopiasIaDoOrcamento, garantirArquivoIa } = await import("@/lib/ia/orcamento/documentos-server");
+    const { cancelarOrcamento, reativarOrcamento } = await import("@/lib/acoes-massa/regras");
+    const ctx = { empresaId: "e1", usuarioId: "uAna", usuarioNome: "Ana" };
+    const f = clienteFalso();
+    const docs = await prisma.orcamentoIaDocumento.findMany({ where: { orcamentoId: "o1", status: "PRONTO", mime: "application/pdf" } });
+    expect(docs.length).toBeGreaterThan(0);
+    await prisma.orcamentoIaDocumento.updateMany({ where: { orcamentoId: "o1" }, data: { iaArquivoId: null, iaArquivoEm: null } });
+    for (const d of docs) await garantirArquivoIa({ ...d, iaArquivoId: null, iaArquivoEm: null }, undefined, f.cliente);
+
+    // a regra em si, com a API simulada: apaga lá e esquece o file_id aqui
+    expect(await apagarCopiasIaDoOrcamento("e1", "o1", f.cliente)).toBe(docs.length);
+    expect(f.apagados.sort()).toEqual(f.enviados.map((e) => e.id).sort());
+    expect(await prisma.orcamentoIaDocumento.count({ where: { orcamentoId: "o1", iaArquivoId: { not: null } } })).toBe(0);
+    // a outra empresa e o outro orçamento não são tocados; sem nada para apagar, não chama a API
+    expect(await apagarCopiasIaDoOrcamento("e2", "o1", f.cliente)).toBe(0);
+
+    // o Cancelar de verdade (a mesma regra da tela e da ação em massa) passa por ela
+    await prisma.orcamentoIaDocumento.updateMany({ where: { orcamentoId: "o1" }, data: { iaArquivoId: "file_antigo", iaArquivoEm: new Date() } });
+    expect((await cancelarOrcamento("o1", ctx)).ok).toBe(true);
+    expect(await prisma.orcamentoIaDocumento.count({ where: { orcamentoId: "o1", iaArquivoId: { not: null } } })).toBe(0);
+    expect(await prisma.orcamentoIaDocumento.count({ where: { orcamentoId: "o1" } })).toBeGreaterThan(0);
+    expect(await prisma.orcamentoIaMensagem.count({ where: { orcamentoId: "o1" } })).toBeGreaterThan(0);
+
+    // cancelado: lê a conversa, mas não pergunta nem envia (o PDF não volta à Anthropic)
+    expect((await rotaIa.GET(json("/api/orcamentos/o1/ia", "GET"), p1("o1"))).status).toBe(200);
+    const r = await rotaIa.POST(json("/api/orcamentos/o1/ia", "POST", { resumo: true }), p1("o1"));
+    expect(r.status).toBe(409);
+    expect((await r.json()).erro).toMatch(/cancelado.*Reabra/);
+    expect((await rotaDocs.POST(json("/api/orcamentos/o1/ia/documentos", "POST", { nome: "x.pdf", tamanho: 10 }), p1("o1"))).status).toBe(409);
+
+    // reaberto: volta a aceitar (o PDF sobe de novo na próxima pergunta)
+    expect((await reativarOrcamento("o1", ctx)).ok).toBe(true);
+    expect((await rotaDocs.POST(json("/api/orcamentos/o1/ia/documentos", "POST", { nome: "y.pdf", tamanho: 10 }), p1("o1"))).status).toBe(201);
   });
 
   it("os limites: por hora da pessoa e por mês da empresa (o gasto da outra empresa não conta)", async () => {
