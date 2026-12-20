@@ -17,9 +17,15 @@ import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { Printer } from "lucide-react";
 import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Relatório da OS", robots: { index: false, follow: false } };
+
+/** G5: a prévia do link com a empresa da OS ("Relatório de serviço - OS-4479"), nunca o Frivo */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  return metadataDoRelatorioPorToken(token, `/relatorio/os/${encodeURIComponent(token)}`);
+}
 
 /** Link público do relatório da OS = VERSÃO DO CLIENTE (só as seções que o cliente vê). */
 export default async function RelatorioOsPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams?: Promise<{ idioma?: string | string[]; origem?: string | string[] }> }) {

@@ -136,6 +136,9 @@ const SELECT_OS_PEDIDO = {
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
   contatoOrigem: { select: { nome: true, email: true, whatsapp: true, ativo: true } },
   empresa: { select: { nome: true, nomeFantasia: true } },
+  // G5: o serviço e o local na mensagem do WhatsApp
+  unidade: { select: { nome: true } },
+  atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } }, orderBy: { criadoEm: "asc" } },
 } satisfies Prisma.OrdemServicoSelect;
 
 export interface PedidoDeAceite {
@@ -162,7 +165,10 @@ export async function pedirAceite(ator: { empresaId: string; usuarioId: string; 
 
   const publicUrl = `${origem}${caminhoPublicoAceite(token)}`;
   const empresa = limpo(os.empresa.nomeFantasia) || os.empresa.nome;
-  const mensagem = mensagemPedido({ contato: os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null, numeroOs: os.numero, empresa, url: publicUrl });
+  const mensagem = mensagemPedido({
+    contato: os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null, numeroOs: os.numero, empresa, url: publicUrl,
+    servico: servicoDaOs(os.atividades.map((a) => a.tipoOs?.nome), null), local: os.unidade?.nome,
+  });
 
   const numero = so === "email" ? null : await whatsappParaAviso(os);
   const numeroLiberado = !ator.restrito || (await carregarConfigApp(ator.empresaId)).exibirContatosCliente;

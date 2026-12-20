@@ -8,7 +8,8 @@ import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { AceitePublico } from "@/components/os/aceite-publico";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
+import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
+import { getPortalBranding } from "@/lib/portal-server";
 import { getPortalSession } from "@/lib/auth-portal";
 import { aceitePorToken, pedeAvaliacao } from "@/lib/os/aceite-server";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
@@ -17,9 +18,16 @@ import { rotuloDaOs, temRessalva } from "@/lib/os/aceite";
 import { formatarData } from "@/lib/utils";
 import { aceiteVencidoNoLink } from "@/lib/publico/validade-server";
 import { LinkVencido } from "@/components/public/link-vencido";
+import { metadataDaOs } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Confirmação de serviço", robots: { index: false, follow: false } };
+
+/** G5: a prévia do link no WhatsApp com a empresa da OS ("Relatório de serviço - OS-4479"), nunca o Frivo */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const aceite = await aceitePorToken(token);
+  return metadataDaOs(aceite?.ordemServico.id, { caminho: `/relatorio/aceite/${encodeURIComponent(token)}` });
+}
 
 /**
  * Link público do ACEITE: o cliente vê de qual OS se trata (número, data, o que foi feito, os
@@ -39,7 +47,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", cliente: true, atualizarResumo: true });
   if (!r) notFound();
   const dados = linkarDocumento(r.dados, { base: `/relatorio/aceite/${encodeURIComponent(token)}/foto` });
-  const [config, executadoPor] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId)]);
+  const [config, executadoPor, marca] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId), getPortalBranding(aceite.empresaId)]);
   const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta
   const sessao = await getPortalSession().catch(() => null);
@@ -56,7 +64,8 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
     <div className="min-h-screen flex flex-col" data-pagina-aceite={confirmado ? "CONFIRMADO" : disponivel ? "PENDENTE" : "INDISPONIVEL"}>
       <header className="bg-white border-b border-surface-border py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
-          <FrivoLogo size="sm" showSubtitle={false} variant="dark" />
+          {/* G5: o link vai só para o cliente: o topo é o da empresa da OS (logo e nome), nunca o do Frivo */}
+          <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
           {noPortal && <Link href="/portal/dashboard" className="text-sm font-medium text-primary-600 hover:underline" data-voltar-portal>Voltar ao portal</Link>}
         </div>
       </header>

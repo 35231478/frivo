@@ -11,6 +11,7 @@ import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-ob
 import { DiarioCliente } from "@/components/projetos/diario-cliente";
 import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
+import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +20,9 @@ const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
-  const m = /^[A-Za-z0-9_-]{20,80}$/.test(token) ? await prisma.projetoMedicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true } } } }) : null;
-  return { title: m ? `${tituloMedicao(m.numero)} — obra ${m.projeto.numero}` : "Medição", robots: { index: false, follow: false } };
+  const m = /^[A-Za-z0-9_-]{20,80}$/.test(token) ? await prisma.projetoMedicao.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true, empresaId: true } } } }) : null;
+  // G5: a prévia do link com a empresa da obra, nunca o Frivo
+  return metadataDaEmpresa(m?.projeto.empresaId, { titulo: m ? `${tituloMedicao(m.numero)} — obra ${m.projeto.numero}` : "Medição", caminho: `/obra/medicao/${encodeURIComponent(token)}` });
 }
 
 /** Uma célula de valor: no celular, o rótulo em cima e o valor inteiro numa linha; no computador, a coluna da tabela */

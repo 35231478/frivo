@@ -236,9 +236,23 @@ export function provaDoAceite(a: Pick<AceiteResumo, "metodo" | "ip" | "colhidoPo
 /** O link público de confirmação (sem login: quem tem o token confirma) */
 export const caminhoPublicoAceite = (token: string) => `/relatorio/aceite/${encodeURIComponent(token)}`;
 
-/** A mensagem que vai pelo WhatsApp (e serve de corpo do e-mail aberto à mão) */
-export function mensagemPedido(d: { contato?: string | null; numeroOs: string; empresa: string; url: string }): string {
-  return `${saudacao(d.contato)} Concluímos o serviço da ${rotuloDaOs(d.numeroOs)}.\n\nVeja o relatório do que foi feito e confirme o recebimento:\n${d.url}\n\n${d.empresa}`;
+/** "Higienização Química PMOC" vira "higienização química PMOC" (a sigla fica), para entrar no meio da frase */
+export function servicoNaFrase(servico: string): string {
+  return servico.replace(/\p{L}+/gu, (p) => (/^\p{Lu}[\p{Ll}]+$/u.test(p) ? p.toLowerCase() : p));
+}
+
+/**
+ * A mensagem que vai pelo WhatsApp (e serve de corpo do e-mail aberto à mão). G5: com o serviço e o local da OS,
+ * "Olá, Maria. Concluímos o serviço de higienização química em Loja Centro (OS-4479)."; sem eles, como antes.
+ */
+export function mensagemPedido(d: { contato?: string | null; numeroOs: string; empresa: string; url: string; servico?: string | null; local?: string | null }): string {
+  const os = rotuloDaOs(d.numeroOs);
+  const servico = d.servico?.trim() ? servicoNaFrase(d.servico.trim()) : "";
+  const local = d.local?.trim() ?? "";
+  const feito = servico
+    ? `o serviço de ${servico}${local ? ` em ${local}` : ""} (${os})`
+    : `o serviço da ${os}${local ? ` em ${local}` : ""}`;
+  return `${saudacao(d.contato)} Concluímos ${feito}.\n\nVeja o relatório do que foi feito e confirme o recebimento:\n${d.url}\n\n${d.empresa}`;
 }
 /** "OS-123" fica como está; número puro ganha o "OS" na frente (QA-17: a regra mora em lib/os/rotulo) */
 export { rotuloDaOs };

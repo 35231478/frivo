@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requirePortalSession, getPortalBranding } from "@/lib/portal-server";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { acessoPedidoNoPortal } from "@/lib/pedido-cliente/portal-server";
@@ -7,8 +8,18 @@ import { orcamentosDoHistorico } from "@/lib/portal/orcamento-local-server";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { podeGerirPessoas } from "@/lib/portal/pessoas-server";
 import { RenovarSessaoPortal } from "@/components/portal/renovar-sessao-portal";
+import { getPortalSession } from "@/lib/auth-portal";
+import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
+
+/** G5: a aba e a prévia com o nome e o logo da empresa ("Portal — Agenda · Termofrio"), nunca o Frivo */
+export async function generateMetadata(): Promise<Metadata> {
+  const sessao = await getPortalSession().catch(() => null);
+  const m = await metadataDaEmpresa(sessao?.user?.empresaId, { titulo: "Portal do cliente" });
+  const empresa = typeof m.applicationName === "string" ? m.applicationName : null;
+  return empresa ? { ...m, title: { default: `Portal do cliente · ${empresa}`, template: `%s · ${empresa}` } } : m;
+}
 
 export default async function PortalProtegidoLayout({ children }: { children: React.ReactNode }) {
   const sessao = await requirePortalSession();
