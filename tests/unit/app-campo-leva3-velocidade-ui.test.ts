@@ -415,7 +415,7 @@ describe("medições e concluir com uma mão", () => {
     await clicar($("[data-concluir-atividade]"));
     await esperarAte(() => !!$("[data-confirmar-conclusao]"), "confirmação aberta");
     expect(texto($("[data-resumo-visita]"))).toBe("2 feitos");
-    expect(texto(document.body)).toContain("2 equipamentos atendidos");
+    expect(texto(document.body)).toContain("Preventiva de 2 equipamentos no local Sala.");
     // o endereço antigo (…&fim=1) não abre mais a conclusão
     await act(async () => { root!.unmount(); }); caixa!.remove();
     await abrir("/tecnico?ver=os&a=aA&fim=1");

@@ -16,15 +16,15 @@ const eq = (id: string, titulo: string, extra: object = {}) => ({
 });
 const conclusao = (atendidos: number, naoAtendidos = 0) => ({ ok: true, semEquipamento: false, dispensa: null, pendencias: [], atendidos, naoAtendidos, mensagem: null });
 
-describe("resumo automático da OS", () => {
-  // O resumo do relatório escrito em linhas (lib/relatorio-os/resumo-equipamentos): totais e uma linha por
-  // equipamento com a situação, mesmo quando está tudo normal; sem sala (retrato sem local), o nome do equipamento
-  it("todos atendidos e nada fora do normal: os totais e uma linha por equipamento (Normal)", () => {
+describe("resumo automático da conclusão (G1: escrito para o cliente)", () => {
+  // G1 (teste de campo 19/12): o que foi feito e onde, o resultado, os problemas e a recomendação, em poucas linhas;
+  // sem a lista de equipamentos (fica na tabela do relatório). Sem sala (retrato sem local), o nome do equipamento
+  it("todos atendidos e nada fora do normal, sem a situação informada: não diz 'funcionando', diz que nada foi registrado", () => {
     const x: any = { equipamentos: [eq("a", "Split Sala 1"), eq("b", "Split Sala 2")], adicionais: [], materiais: [], conclusao: conclusao(2) };
-    expect(resumoAutomatico(x).split("\n")).toEqual(["2 equipamentos atendidos", "", "Split Sala 1. Normal.", "Split Sala 2. Normal."]);
+    expect(resumoAutomatico(x).split("\n")).toEqual(["2 equipamentos atendidos.", "Nenhum problema registrado."]);
   });
 
-  it("junta o que o escritório precisa saber: não atendido com o motivo, fora da faixa, Atenção, extras e materiais", () => {
+  it("junta o que o cliente precisa saber: extras, o resultado, a atenção com o que foi encontrado e o não atendido com o motivo; sem materiais", () => {
     const x: any = {
       equipamentos: [
         eq("a", "Split Sala 1", { respostas: { m1: resp({ valor: 95, unidade: "psi" }), i1: resp({ status: "ATENCAO", observacao: "bandeja com lodo" }) } }),
@@ -36,20 +36,15 @@ describe("resumo automático da OS", () => {
       conclusao: conclusao(2, 1),
     };
     expect(resumoAutomatico(x).split("\n")).toEqual([
-      // a linha de totais do relatório (com defeito = atenção ou parado), com os não atendidos
-      "2 equipamentos atendidos · 1 em atenção · 1 não atendido",
-      "",
-      // atenção primeiro: na ordem do checklist, a medição fora da faixa (como o relatório escreve) e o texto do
-      // técnico (sem "Atenção em" e sem o nome do item)
-      "Split Sala 1. Atenção: Pressão de sucção fora do esperado; bandeja com lodo.",
-      "Split Sala 2. Normal.",
-      "",
-      "Não atendido",
-      "Split Sala 3. Motivo: sala trancada.",
-      "",
+      "2 equipamentos atendidos.",
       "Serviço extra: Troca do capacitor.",
-      "Materiais: 2 un Filtro G4; 1,5 kg Gás R410A.",
+      "1 equipamento sem problema registrado.",
+      // na ordem do checklist, a medição fora da faixa (como o relatório escreve) e o texto do técnico
+      "1 equipamento em atenção: Split Sala 1 (pressão de sucção fora do esperado; bandeja com lodo).",
+      "1 equipamento não atendido: Split Sala 3 (sala trancada).",
     ]);
+    // os materiais estão na seção deles no relatório
+    expect(resumoAutomatico(x)).not.toMatch(/Materiais|Filtro G4/);
   });
 
   it("serviço sem equipamento (dispensa): diz isso; sem nada registrado: vazio", () => {

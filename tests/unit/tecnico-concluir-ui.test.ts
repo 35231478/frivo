@@ -114,13 +114,12 @@ async function abrir(e = "", config = CONFIG_APP_PADRAO) {
 
 const cartao = (atividadeId: string, hora: string, cliente: string) => ({ ...retrato().cartao, atividadeId, osId: `os-${atividadeId}`, osNumero: `OS-${atividadeId}`, hora, cliente, status: "AGENDADA" });
 const guardarDia = (...cartoes: unknown[]) => banco.gravar("meuDia", { dados: { tecnico: { id: "uT", nome: "Técnico" }, dia: HOJE, atividades: cartoes, anteriores: [] }, baixadoEm: Date.now() });
-// O resumo do relatório escrito em linhas (lib/relatorio-os/resumo-equipamentos): totais; uma linha por equipamento: a
-// sala, a identificação do relatório, a situação e o que foi encontrado (a medição fora da faixa como o relatório escreve)
+// G1: o resumo escrito para o cliente (lib/relatorio-os/resumo-cliente): o que foi feito e onde, o resultado (sem a
+// situação informada, "sem problema registrado") e o problema com o que foi encontrado (a medição fora da faixa)
 const AUTOMATICO = [
-  "2 equipamentos atendidos · 1 em atenção",
-  "",
-  "Sala: Split · Marca. Atenção: Pressão de sucção fora do esperado.",
-  "Sala: Split · Marca. Normal.",
+  "2 equipamentos atendidos no local Sala.",
+  "1 equipamento sem problema registrado.",
+  "1 equipamento em atenção: Sala (pressão de sucção fora do esperado).",
 ].join("\n");
 const area = () => $<HTMLTextAreaElement>("[role=dialog] textarea")!;
 async function escrever(el: HTMLTextAreaElement, v: string) {
@@ -133,7 +132,7 @@ describe("tela Concluir", () => {
   it("resumo em números, horários e o resumo automático já escrito: conclui em 2 toques com o texto do app", async () => {
     await abrir();
     await clicar($("[data-concluir-atividade]"));
-    // g2-45: a contagem saiu (o resumo começa por ela: "2 equipamentos atendidos"); os horários numa linha
+    // g2-45: a contagem saiu (o resumo começa pelo que foi feito: "2 equipamentos atendidos"); os horários numa linha
     expect($("[data-numeros-conclusao]")).toBeNull();
     expect(texto($("[data-horarios-conclusao]"))).toBe("10:00–12:00 · 2h");
     expect(area().value).toBe(AUTOMATICO);

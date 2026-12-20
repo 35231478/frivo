@@ -281,7 +281,8 @@ const fotosDe = (respostas: Resposta[], origem: "re" | "ra"): FotoRelatorio[] =>
  */
 export const semComplementoDoTipo = (descricao: string) => descricao.replace(/\s*\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim() || descricao;
 
-function blocoEquipamento(e: Equip, unidade: string | null): Omit<BlocoEquipamento, "checklist" | "fotos" | "checklistTipo" | "resumoChecklist" | "observacoes" | "situacao" | "necessidade"> {
+/** A identificação do equipamento no relatório (local, título, descrição, fabricante, TAG, série, QR, ícone) */
+export function blocoEquipamento(e: Equip, unidade: string | null): Omit<BlocoEquipamento, "checklist" | "fotos" | "checklistTipo" | "resumoChecklist" | "observacoes" | "situacao" | "necessidade"> {
   const amb = ambienteEquipamento(e, null);
   const descricao = semComplementoDoTipo(descricaoEquipamento(e));
   return {
