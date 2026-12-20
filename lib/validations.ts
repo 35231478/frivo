@@ -824,6 +824,8 @@ export const medicaoItemSchema = z.object({
   observacao: z.string().optional().nullable(),
 });
 
+export const MSG_FATURA_SEM_ITENS = "Adicione ao menos um serviço ou produto.";
+
 export const medicaoSchema = z.object({
   clienteId: z.string().min(1, "Cliente é obrigatório"),
   contratoId: z.string().optional().nullable(),
@@ -847,7 +849,8 @@ export const medicaoSchema = z.object({
     (v) => (v === "" || v == null ? 0 : Number(v)),
     z.number().nonnegative().max(100)
   ).default(0),
-  itens: z.array(medicaoItemSchema).default([]),
+  // VF-24: a fatura tem ao menos um item, como a tela já exige (antes a API gravava fatura de R$ 0,00 sem nada)
+  itens: z.array(medicaoItemSchema).min(1, MSG_FATURA_SEM_ITENS).default([]),
   /** Preço de tabela alterado (lib/precos/trava-tabela): o motivo, exigido de quem tem a permissão */
   motivoPrecoTabela: z.string().trim().max(300).optional().nullable(),
 });
