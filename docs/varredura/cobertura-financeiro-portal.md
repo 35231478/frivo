@@ -207,6 +207,22 @@ portal foi conferido à mão na base de QA:
 | Rotas que o robô não abriu: editar a conta financeira, editar a despesa, recibo e editar a fatura | abertas direto, em 390 | abrem, sem rolagem lateral; a fatura já recebida volta ao detalhe, porque não se edita | ok |
 | `GET /api/categorias-financeiras` só pede login | API | só os nomes do plano de contas; o seletor de categoria também aparece em contratos, compras e documentos do colaborador | ok (fica como está) |
 
+### Isolamento entre empresas, pelo endereço direto (20/12)
+
+Cada empresa chamou as rotas com os ids da outra (Gelo Sul contra a Polar e o contrário), fora das telas. Na gravação, o
+corpo ia válido, para passar da validação e chegar à checagem da empresa. Depois, o banco foi comparado com o de antes
+(hash das 13 tabelas do financeiro).
+
+| O que | Chamadas | Resultado |
+|---|---|---|
+| Leitura: contas a receber e a pagar, recebimentos, pagamentos, anexos, medições, despesas de campo, categorias, contas financeiras, centros, fornecedores, transferências, linha do extrato | 41 | 404 ou lista vazia; nenhum dado da outra empresa |
+| Gravação: editar, excluir, receber, pagar, estornar, perda, renegociação, pular, tornar recorrente, aprovar e recusar despesa, ação da medição, conciliar, transferência | 60 | 404 ou recusa; o banco não mudou |
+| Telas com o id da outra empresa (conta financeira, despesa, medição) | 4 | "Página não encontrada" ou "Conta não encontrada." no painel |
+| Portal: chamado, equipamento, foto, contrato, PMOC e comentário de outro cliente e, no local, do "Anexo QA" | 38 | 404; o administrador vê o "Anexo QA", o local não; o comentário não gravou |
+
+Nas gravações, a conta, a categoria, o centro e o fornecedor do corpo passam por `lib/ref-empresa` (o id de outra empresa é
+recusado). Nenhum achado.
+
 ### NFS-e, dados fiscais e configurações do financeiro (Polar)
 
 Área da Reforma Tributária: foi só testada, sem correção. Revista de novo depois que o #1057 entrou; o #1109 (grupo
@@ -518,6 +534,18 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   antes.
 - **Conferido:** 2027-02-29 responde 400 com a mensagem no campo; 2028-02-29 responde 201 e grava 29/02/2028.
 - **PR:** #1104.
+
+### VF-23: filtro com valor desconhecido na URL derruba a tela e o Exportar
+- **Gravidade:** Média. **Situação:** corrigido. **Origem:** robô de parâmetros (20/12).
+- **Problema:** um link antigo ou digitado à mão com uma situação, forma, tipo ou prioridade que não existe abria
+  "Algo deu errado"; o Exportar respondia 500. O valor ia cru para o banco.
+- **Onde:** Contas a pagar (`status`, `forma`), Contas a receber (`forma`), Faturas (`status`, `tipo`), Orçamentos
+  (`tipo`) e Ordens de serviço (`status`, `prioridade`, `origem`). São 9 telas e 7 exportações.
+- **Como reproduzir:** `/financeiro/contas-pagar?status=NADA`.
+- **Correção:** o valor desconhecido é ignorado e a lista abre sem esse filtro. Na OS, a origem desconhecida continua sem
+  achar nada, que já era a regra.
+- **Conferido:** 17 endereços × 14 parâmetros com `=NADA`, nenhuma falha; os filtros válidos seguem iguais.
+- **PR:** #1145.
 
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
