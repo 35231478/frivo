@@ -130,9 +130,12 @@ export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: 
 export function politicaDeConteudo(env: Record<string, string | undefined>): string {
   // A barra de comentários da Vercel só aparece nos previews
   const vercelLive = env.VERCEL_ENV === "preview" ? " https://vercel.live" : "";
+  // Só no `next dev`: o modo de desenvolvimento do Next/React usa eval (recarga e mensagens de erro); sem isso a página
+  // não hidrata e o login local não funciona. Produção, preview e testes: nunca (NODE_ENV não é "development")
+  const evalDoDev = env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
   const diretivas: [string, string][] = [
     ["default-src", "'self'"],
-    ["script-src", `'self' 'unsafe-inline' https://connect.facebook.net${vercelLive}`],
+    ["script-src", `'self' 'unsafe-inline'${evalDoDev} https://connect.facebook.net${vercelLive}`],
     ["style-src", `'self' 'unsafe-inline' https://unpkg.com${vercelLive}`],
     ["img-src", "'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com https://*.blob.vercel-storage.com https://*.amazonaws.com https://utfs.io https://*.facebook.com https://*.fbcdn.net" + vercelLive],
     ["font-src", `'self' data:${vercelLive}`],

@@ -111,6 +111,30 @@ describe("SEG-16 — CSP valendo, HSTS e Permissions-Policy", () => {
     expect(prod).not.toContain("vercel.live");
     expect(diretivas(preview)["script-src"]).toContain("https://vercel.live");
   });
+
+  // Antes: o 'unsafe-eval' faltava também no `next dev`, cujo modo de desenvolvimento usa eval: a página não
+  // hidratava e o login local não entrava (o formulário ia como GET). Só o dev ganha; produção fica igual.
+  it("produção, preview e testes: sem 'unsafe-eval' em nenhuma diretiva", async () => {
+    for (const env of [
+      { NODE_ENV: "production", VERCEL_ENV: "production" },
+      { NODE_ENV: "production", VERCEL_ENV: "preview" },
+      { NODE_ENV: "production" },
+      { NODE_ENV: "test" },
+    ]) {
+      const csp = (await cabecalhos(env))["Content-Security-Policy"];
+      expect(csp, JSON.stringify(env)).not.toContain("unsafe-eval");
+      expect(csp, JSON.stringify(env)).not.toContain("'unsafe-eval'");
+    }
+    const { politicaDeConteudo } = await import("../../next.config");
+    expect(politicaDeConteudo({})).not.toContain("unsafe-eval");
+    expect(diretivas(politicaDeConteudo({ NODE_ENV: "production" }))["script-src"]).toEqual(["'self'", "'unsafe-inline'", "https://connect.facebook.net"]);
+  });
+
+  it("só no next dev (NODE_ENV=development): 'unsafe-eval' no script-src, e em nada mais", async () => {
+    const csp = diretivas((await cabecalhos({ NODE_ENV: "development" }))["Content-Security-Policy"]);
+    expect(csp["script-src"]).toContain("'unsafe-eval'");
+    for (const [nome, valores] of Object.entries(csp)) if (nome !== "script-src") expect(valores, nome).not.toContain("'unsafe-eval'");
+  });
 });
 
 describe("SEG-16 — /api/csp-relatorio", () => {
