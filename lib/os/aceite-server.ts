@@ -24,7 +24,7 @@ import { agendarPush, notificarAceite } from "@/lib/push/eventos";
 import { NOTA_BAIXA_ACEITE } from "@/lib/alertas/sino";
 import { whatsappLink } from "@/lib/utils";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
-import { destinatariosDaOs, whatsappParaAviso } from "@/lib/execucao/aviso-cliente";
+import { destinatariosDaOs, destinoDoWhatsapp } from "@/lib/execucao/aviso-cliente";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
@@ -138,7 +138,8 @@ const SELECT_OS_PEDIDO = {
   empresa: { select: { nome: true, nomeFantasia: true } },
   // G5: o serviço e o local na mensagem do WhatsApp
   unidade: { select: { nome: true } },
-  atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } } }, orderBy: { criadoEm: "asc" } },
+  // G6: "dos aparelhos" só quando a OS teve equipamento
+  atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true } }, _count: { select: { equipamentos: true } } }, orderBy: { criadoEm: "asc" } },
 } satisfies Prisma.OrdemServicoSelect;
 
 export interface PedidoDeAceite {
@@ -165,12 +166,15 @@ export async function pedirAceite(ator: { empresaId: string; usuarioId: string; 
 
   const publicUrl = `${origem}${caminhoPublicoAceite(token)}`;
   const empresa = limpo(os.empresa.nomeFantasia) || os.empresa.nome;
+  // G6: cumprimenta quem recebe o WhatsApp (o contato do chamado, o de Ordens ou o principal), não só o do chamado
+  const destino = await destinoDoWhatsapp(os);
   const mensagem = mensagemPedido({
-    contato: os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null, numeroOs: os.numero, empresa, url: publicUrl,
+    contato: destino?.nome ?? (os.contatoOrigem?.ativo ? os.contatoOrigem.nome : null), numeroOs: os.numero, empresa, url: publicUrl,
     servico: servicoDaOs(os.atividades.map((a) => a.tipoOs?.nome), null), local: os.unidade?.nome,
+    comEquipamentos: os.atividades.some((a) => a._count.equipamentos > 0),
   });
 
-  const numero = so === "email" ? null : await whatsappParaAviso(os);
+  const numero = so === "email" ? null : destino?.whatsapp ?? null;
   const numeroLiberado = !ator.restrito || (await carregarConfigApp(ator.empresaId)).exibirContatosCliente;
   const whatsappUrl = numero && numeroLiberado ? whatsappLink(numero, mensagem) : null;
 
