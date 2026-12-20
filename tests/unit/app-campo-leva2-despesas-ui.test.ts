@@ -135,12 +135,18 @@ async function abrirApp(endereco = "/tecnico", config = CONFIG_APP_PADRAO) {
 const fechar = () => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; };
 const salvar = () => $<HTMLButtonElement>("[data-salvar-despesa]")!;
 /** Na OS, a despesa fica no menu "Mais ações" (⋯) do rodapé */
+/** Nova tela inicial (direção A): no Meu dia, a despesa fora de OS fica na gaveta do "+" acima da barra de baixo */
+const abrirMais = async () => {
+  await esperarAte(() => !!$("[data-botao-mais]") || !!$("[data-gaveta-mais]"), "o +");
+  if (!$("[data-gaveta-mais]")) await clicar($("[data-botao-mais]"));
+};
 const maisAcoes = async () => { if ($("[data-mais-acoes]") && !$("[data-menu-os]")) await clicar($("[data-mais-acoes]")); };
 
 describe("técnico: lançar despesa", () => {
   it("o botão está no Meu dia (sem OS) e na OS (desta OS); com a permissão desligada, some dos dois e de Minhas despesas", async () => {
     await abrirApp();
-    expect(texto($(`[data-lancar-despesa="${SEM_OS}"]`))).toBe("Lançar despesa");
+    await abrirMais();
+    expect(texto($(`[data-lancar-despesa="${SEM_OS}"]`))).toContain("Lançar despesa");
     fechar();
     await abrirApp("/tecnico?ver=os&a=aA");
     await maisAcoes();
@@ -148,6 +154,7 @@ describe("técnico: lançar despesa", () => {
     fechar();
     const desligada = { ...CONFIG_APP_PADRAO, lancarDespesas: false };
     await abrirApp("/tecnico", desligada);
+    await abrirMais(); // o "+" fica pelo "Escanear etiqueta"
     expect($("[data-lancar-despesa]")).toBeNull();
     fechar();
     await abrirApp("/tecnico?ver=os&a=aA", desligada);
@@ -160,6 +167,7 @@ describe("técnico: lançar despesa", () => {
 
   it("só lança completo: categoria, valor > 0, como pagou e a FOTO do cupom; 'Outros' pede descrição", async () => {
     await abrirApp();
+    await abrirMais();
     await clicar($(`[data-lancar-despesa="${SEM_OS}"]`));
     expect($$("[data-modal-despesa] [data-categoria]").map(texto)).toEqual(["Combustível", "Pedágio", "Estacionamento", "Alimentação", "Hospedagem", "Material comprado em campo", "Outros"]);
     expect(salvar().disabled).toBe(true);
@@ -189,6 +197,7 @@ describe("técnico: lançar despesa", () => {
   it("sem sinal: grava no aparelho (fila, sem OS) e aparece em Minhas despesas como 'No aparelho'; com sinal sobe e vira 'Aguardando aprovação'", async () => {
     await abrirApp();
     online = false;
+    await abrirMais();
     await clicar($(`[data-lancar-despesa="${SEM_OS}"]`));
     await clicar($('[data-categoria="PEDAGIO"]'));
     await digitar($("[data-valor-despesa-campo]"), "12,50");
@@ -590,8 +599,8 @@ describe("auditoria 05/12 — despesas sem beco", () => {
     const config = { ...CONFIG_APP_PADRAO, politicaDespesas: { ...CONFIG_APP_PADRAO.politicaDespesas, exigeOs: true } };
     await abrirApp("/tecnico", config);
     // g4-16: o atalho fora de OS levava a um aviso sem saída ("Entendi"): com "exige OS" ele não aparece
-    await esperarAte(() => !!$("[data-atalhos-dia]"), "atalhos do dia");
-    expect($(`[data-atalhos-dia] [data-lancar-despesa="${SEM_OS}"]`)).toBeNull();
+    await abrirMais();
+    expect($(`[data-gaveta-mais] [data-lancar-despesa="${SEM_OS}"]`)).toBeNull();
     fechar();
     // Minhas despesas: sem "Lançar despesa"; diz onde lançar e abre a OS do dia (a em andamento, da lista guardada)
     await abrirApp("/tecnico?ver=despesas", config);

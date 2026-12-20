@@ -168,7 +168,7 @@ describe("P-17: a próxima com outra OS em andamento", () => {
     expect($$("[data-cheguei]")).toHaveLength(0);
     expect($("[data-cartao='a2']")!.getAttribute("data-estado")).toBe("em-andamento");
     expect($("[data-cartao='a1'] [data-corpo-cartao]")).toBeTruthy(); // tocar na linha abre a OS (o Cheguei fica no rodapé dela)
-    expect(texto($("[data-resumo-dia]"))).toBe("3 OS");
+    expect(texto($("[data-resumo-dia]"))).toBe("3 serviços"); // direção A: a quantidade de serviços à direita do "Hoje"
     await clicar($("[data-nav='agenda']"));
     await ate(() => !!$("[data-vista='agenda'] [data-cartao='a3']"), "a Agenda");
     expect($("[data-vista='agenda'] [data-proxima]")).toBeNull();

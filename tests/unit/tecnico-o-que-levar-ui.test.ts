@@ -225,10 +225,11 @@ describe("O que levar — Meu dia", () => {
     expect($("[data-desmarcar-separados]")).toBeNull();
   });
 
-  it("o bloco vem ANTES dos cards (é o que se lê antes de sair) e não mostra valor nenhum", async () => {
+  it("o bloco vem logo depois da OS de agora (e das paradas), antes das que vêm depois, e não mostra valor nenhum", async () => {
     await abrirMeuDia();
-    const ordem = $$("[data-o-que-levar-dia], [data-cartao]").map((e) => (e.hasAttribute("data-o-que-levar-dia") ? "bloco" : "card"));
-    expect(ordem[0]).toBe("bloco");
+    // Nova tela inicial (direção A): o cartão de destaque é a primeira coisa; o "O que levar" vem antes de "Depois"
+    const ordem = $$("[data-o-que-levar-dia], [data-destaque], [data-secao-depois]").map((e) => (e.hasAttribute("data-o-que-levar-dia") ? "bloco" : e.hasAttribute("data-destaque") ? "destaque" : "depois"));
+    expect(ordem).toEqual(["destaque", "bloco", "depois"]);
     await abrirTelaLevar();
     expect(texto($("[data-vista='levar']"))).not.toMatch(/R\$|valor|custo/i);
   });
@@ -366,8 +367,9 @@ describe("Como chegar — o botão de rota", () => {
     // pausa, a aA perde o "Cheguei" enquanto a aB está em andamento: tests/unit/app-p02-p17-meu-dia*.test.ts)
     ajustarCartao = (c) => (c.atividadeId === "aB" ? { ...c, pausa: { clientId: "pz", motivo: "Aguardando peça", inicio: "2026-11-12T14:00:00.000Z", impedimento: false } } : c);
     await abrirMeuDia();
-    expect(acoes("aA")).toEqual(["Como chegar", "Cheguei", "A caminho"]);
-    expect(acoes("aS")).toEqual(["Como chegar"]); // na linha de cada OS, mesmo fora da próxima
+    // Nova tela inicial: a rota fica no cartão de destaque (a OS de agora), ao lado do botão grande
+    expect(acoes("aA")).toEqual(["Cheguei", "Como chegar", "Avisar que estou a caminho"]);
+    expect(acoes("aS")).toEqual([]); // as de "Depois" são compactas: tocar abre a OS (a rota fica no topo dela)
     const link = card("aA")!.querySelector<HTMLAnchorElement>("[data-rota]")!;
     expect(link.getAttribute("aria-label")).toBe("Como chegar");
     expect(link.getAttribute("href")).toBe(ROTA);
@@ -382,14 +384,15 @@ describe("Como chegar — o botão de rota", () => {
   it("no iPHONE o Mapas da Apple entra na escolha; escolhido, fica lembrado e o botão passa a abrir direto nele", async () => {
     usarAparelho(IPHONE);
     await abrirMeuDia();
-    await clicar(card("aA")!.querySelector("[data-rota]"));
+    // a aB em andamento é o destaque (com a rota)
+    await clicar(card("aB")!.querySelector("[data-rota]"));
     expect($$("[data-abrir-rota]").map((a) => texto(a))).toEqual(["Google Maps", "Waze", "Mapas da Apple"]);
     const apple = $<HTMLAnchorElement>("[data-abrir-rota='apple']")!;
     expect(apple.getAttribute("href")).toBe("https://maps.apple.com/?daddr=-23.5%2C-46.6&dirflg=d");
     await clicar(apple);
     expect(window.localStorage.getItem("frivo:app-rota")).toBe("apple");
     expect($("[data-escolher-rota]")).toBeNull();
-    const link = card("aA")!.querySelector<HTMLAnchorElement>("[data-rota]")!;
+    const link = card("aB")!.querySelector<HTMLAnchorElement>("[data-rota]")!;
     expect(link.getAttribute("data-app-rota")).toBe("apple");
     expect(link.getAttribute("href")).toBe("https://maps.apple.com/?daddr=-23.5%2C-46.6&dirflg=d");
   });
@@ -397,7 +400,7 @@ describe("Como chegar — o botão de rota", () => {
   it("'Mapas da Apple' lembrado num aparelho que NÃO é Apple: o botão volta a perguntar (e o link segue sendo o do Google)", async () => {
     window.localStorage.setItem("frivo:app-rota", "apple");
     await abrirMeuDia();
-    const link = card("aA")!.querySelector<HTMLAnchorElement>("[data-rota]")!;
+    const link = card("aB")!.querySelector<HTMLAnchorElement>("[data-rota]")!;
     expect(link.getAttribute("data-app-rota")).toBeNull();
     expect(link.getAttribute("href")).toBe(ROTA);
     await clicar(link);
@@ -405,7 +408,10 @@ describe("Como chegar — o botão de rota", () => {
   });
 
   it("SEM ENDEREÇO no cadastro: o botão fica no lugar, apagado, com o porquê — e o 'Cheguei' continua valendo", async () => {
+    // a aN (sem endereço) é a OS de agora: as outras do dia já terminaram
+    ajustarCartao = (c) => (c.atividadeId === "aN" ? c : { ...c, status: "CONCLUIDA" });
     await abrirMeuDia();
+    expect($("[data-destaque]")!.getAttribute("data-destaque")).toBe("aN");
     const semEndereco = card("aN")!.querySelector<HTMLButtonElement>("[data-rota-sem-endereco]")!;
     expect(semEndereco).toBeTruthy();
     expect(semEndereco.disabled).toBe(true);
@@ -415,7 +421,8 @@ describe("Como chegar — o botão de rota", () => {
     expect(card("aN")!.querySelector("[data-rota]")).toBeNull();
     // Os cards com endereço não ganham o aviso
     expect(card("aA")!.querySelector("[data-rota-sem-endereco], [data-aviso-sem-endereco]")).toBeNull();
-    // o "Cheguei" continua valendo: a linha abre a OS, e o rodapé dela tem o "Cheguei"
+    expect(card("aN")!.querySelector("[data-cheguei]")).not.toBeNull();
+    // o "Cheguei" continua valendo: o cartão abre a OS, e o rodapé dela tem o "Cheguei"
     await clicar(card("aN")!.querySelector("[data-corpo-cartao]"));
     await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
     expect($("[data-rodape-os] [data-cheguei]")).toBeTruthy();
