@@ -159,7 +159,7 @@ describe("As Solicitações dos clientes: portal, QR Code e WhatsApp", () => {
   it("o filtro de origem da lista: uma, várias (separadas por vírgula), inválida não traz nada", () => {
     expect(whereOrigemOs("WHATSAPP")).toBe("WHATSAPP");
     expect(whereOrigemOs("PORTAL_CLIENTE,WHATSAPP")).toEqual({ in: ["PORTAL_CLIENTE", "WHATSAPP"] });
-    expect(whereOrigemOs("NADA")).toBe("__nenhuma__");
+    expect(whereOrigemOs("NADA")).toEqual({ in: [] });
   });
 
   it("o atalho da tela completa e o rótulo da origem", () => {
