@@ -3,7 +3,6 @@ import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
-import { PageHeader } from "@/components/ui/page-header";
 import { NovaDespesa } from "@/components/financeiro/lancamento/nova-despesa";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
@@ -26,8 +25,11 @@ export default async function NovaContaPagarPage({ searchParams }: { searchParam
 
   return (
     <div className="max-w-6xl mx-auto">
-      <PageHeader title="Nova despesa" dica={AJUDA} backHref="/financeiro/contas-pagar" />
-      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined} /></ProtegerSaida>
+      {/* O cabeçalho vai dentro da Nova despesa: o botão Ler documento (Frivo IA, Fase 2) fica ao lado do título */}
+      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
+        <NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined}
+          cabecalho={{ titulo: "Nova despesa", dica: AJUDA, voltar: "/financeiro/contas-pagar" }} />
+      </ProtegerSaida>
     </div>
   );
 }
