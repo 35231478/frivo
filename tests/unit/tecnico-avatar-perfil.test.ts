@@ -58,8 +58,17 @@ async function abrirApp(u: Record<string, unknown>, vista = "") {
 }
 
 describe("topo do app: quem está logado", () => {
-  it("com foto de perfil: mostra a FOTO; toca e abre o Perfil; alvo de toque de 44 px", async () => {
+  // Nova tela inicial (direção A, 20/12): no Meu dia o topo fica sem a marca, os ícones e a foto (que já está em
+  // Perfil); nas outras abas (aqui, a Agenda) o topo continua como era
+  it("no Meu dia o topo não tem a foto, a marca nem os ícones sem nome", async () => {
     await abrirApp(usuario({ avatar: FOTO }));
+    expect($("[data-topo-app]")!.hasAttribute("data-topo-inicio")).toBe(true);
+    expect($("[data-avatar-topo], [data-marca-topo], [data-topo-app] [data-sync]")).toBeNull();
+    expect(texto($("[data-cabecalho-inicio] h1"))).toBe("Hoje");
+  });
+
+  it("com foto de perfil: mostra a FOTO; toca e abre o Perfil; alvo de toque de 44 px", async () => {
+    await abrirApp(usuario({ avatar: FOTO }), "?ver=agenda");
     const topo = $("[data-avatar-topo]")!;
     expect(topo.querySelector("img")!.getAttribute("src")).toBe(FOTO);
     expect(topo.querySelector("img")!.getAttribute("alt")).toBe("João Silva");
@@ -72,7 +81,7 @@ describe("topo do app: quem está logado", () => {
   });
 
   it("sem foto: as INICIAIS (primeiro e último nome) — nunca um avatar vazio", async () => {
-    await abrirApp(usuario({ avatar: null }));
+    await abrirApp(usuario({ avatar: null }), "?ver=agenda");
     const topo = $("[data-avatar-topo]")!;
     expect(topo.querySelector("img")).toBeNull();
     expect(texto(topo)).toBe("JS");
@@ -80,15 +89,16 @@ describe("topo do app: quem está logado", () => {
   });
 
   it("iniciais: nome composto usa primeiro + último; um nome só usa as duas primeiras letras; sem a foto no cadastro antigo também", async () => {
-    await abrirApp(usuario({ nome: "Carlos Eduardo de Oliveira" })); // `avatar` ausente (página antiga guardada no aparelho)
+    await abrirApp(usuario({ nome: "Carlos Eduardo de Oliveira" }), "?ver=agenda"); // `avatar` ausente (página antiga guardada no aparelho)
     expect(texto($("[data-avatar-topo]"))).toBe("CO");
+    await esperar(20); // a 1ª rodada do motor termina antes de desmontar (o banco fecha no unmount)
     act(() => root.unmount()); document.body.innerHTML = "";
-    await abrirApp(usuario({ nome: "Marina" }));
+    await abrirApp(usuario({ nome: "Marina" }), "?ver=agenda");
     expect(texto($("[data-avatar-topo]"))).toBe("MA");
   });
 
-  it("o indicador de sincronização continua no topo, ao lado da foto", async () => {
-    await abrirApp(usuario({ avatar: FOTO }));
+  it("o indicador de sincronização continua no topo, ao lado da foto (fora do Meu dia)", async () => {
+    await abrirApp(usuario({ avatar: FOTO }), "?ver=agenda");
     const cabecalho = $("header")!;
     expect(cabecalho.querySelector("[data-sync]")).toBeTruthy();
     expect(texto(cabecalho)).toContain("Frivo");
@@ -205,8 +215,10 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
     vi.mocked(signOut).mockClear();
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ erro: "Sessão expirada" }), { status: 401, headers: { "content-type": "application/json" } })));
     await abrirApp(usuario());
-    await esperarAte(() => !!$("[data-sync='sessao']"), "indicador da sessão expirada");
-    await clicar($("[data-sync='sessao']"));
+    // No Meu dia, o aviso da tela (o topo não tem mais o ícone): "Entre de novo" e "Ver"
+    await esperarAte(() => !!$("[data-aviso-conexao='sessao']"), "aviso da sessão expirada");
+    expect(texto($("[data-aviso-conexao='sessao'] p"))).toBe("Entre de novo. Sessão expirada. Nada foi perdido.");
+    await clicar($("[data-aviso-conexao='sessao'] [data-ver-sincronizacao]"));
     expect(window.location.search).toBe("?ver=perfil&sec=sincronizacao");
     // "Sincronizar agora" só daria 401 de novo: no lugar, a saída de verdade
     expect($("[data-sincronizar]")).toBeNull();

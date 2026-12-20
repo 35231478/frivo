@@ -1,7 +1,7 @@
 "use client";
 
 import { CAMADA } from "@/lib/ui/camadas";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { abrirCamada, fecharCamada, noTopo, prenderFoco } from "@/components/ui/camadas";
@@ -57,6 +57,20 @@ export function useCamadaModal(aberto: boolean, onFechar: () => void, painelRef:
       vigia.parar();
       fecharCamada(camada);
       if (antes && document.contains(antes)) antes.focus?.();
+    };
+  }, [aberto, painelRef]);
+  // G9 (teste de campo 19/12, OS-4479): ao fechar, o campo com foco DENTRO da camada perde o foco ANTES de a camada sair
+  // da página. O Safari do iPhone não avisa quando o campo focado é tirado da página (sem blur/focusout): o teclado
+  // fechava sem devolver a tela, o app do técnico ficava achando que o teclado estava aberto e a área do app ficava
+  // deslocada, com a lista cortada no meio da tela. Acontecia ao concluir a atividade com o resumo em edição: o botão
+  // que abriu o Concluir (o rodapé da OS) some na conclusão, e o foco não tinha para onde voltar.
+  // (o efeito de layout desfaz antes de o React tirar os nós da página; o efeito comum desfaz depois)
+  useLayoutEffect(() => {
+    if (!aberto) return;
+    const painel = painelRef.current;
+    return () => {
+      const ativo = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+      if (ativo && painel?.contains(ativo)) ativo.blur?.();
     };
   }, [aberto, painelRef]);
 }

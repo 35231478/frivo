@@ -514,7 +514,9 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     tipos: [...new Set(ativs.map((a) => a.tipoOs?.nome).filter(Boolean) as string[])],
     status: os.status,
     situacao,
-    datas: { abertura: os.criadoEm, inicio: os.dataInicio, conclusao: os.dataConclusao, previsao: os.previsaoConclusao },
+    // G8 (teste de campo 19/12): o início com a hora de verdade: a primeira atividade iniciada (o app grava a hora do
+    // toque, mesmo sem sinal); sem ela, a da OS (que nasce quando o status muda, às vezes só na sincronização)
+    datas: { abertura: os.criadoEm, inicio: primeiraData([...ativs.map((a) => a.iniciadaEm), os.dataInicio]), conclusao: os.dataConclusao, previsao: os.previsaoConclusao },
     solicitacao: os.descricao,
     cliente: os.cliente,
     contrato: os.contrato,
@@ -777,4 +779,10 @@ export async function relatorioPorToken(token: string, op: { fotos?: CargaFotos;
   if (!carregada) return null;
   const os = semFormulariosPrivados(carregada, await chavesPrivadas(rel.ordemServicoId, rel.empresaId));
   return { empresaId: rel.empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(rel.empresaId) }) };
+}
+
+/** A data mais cedo da lista (null quando não há nenhuma) */
+export function primeiraData(datas: (Date | null | undefined)[]): Date | null {
+  const validas = datas.filter((d): d is Date => d instanceof Date && !Number.isNaN(d.getTime()));
+  return validas.length ? new Date(Math.min(...validas.map((d) => d.getTime()))) : null;
 }

@@ -67,11 +67,31 @@ describe("prévia dos links públicos (regras)", () => {
   it("a mensagem do WhatsApp diz o serviço e o local; sem eles, como antes", async () => {
     const { mensagemPedido, servicoNaFrase } = await import("@/lib/os/aceite");
     expect(servicoNaFrase("Higienização Química PMOC")).toBe("higienização química PMOC");
-    expect(mensagemPedido({ contato: "Maria Lima", numeroOs: "OS-4479", empresa: "Termofrio", url: "https://x/a", servico: "Higienização Química", local: "Loja Centro" }))
-      .toBe("Olá, Maria. Concluímos o serviço de higienização química em Loja Centro (OS-4479).\n\nVeja o relatório do que foi feito e confirme o recebimento:\nhttps://x/a\n\nTermofrio");
-    expect(mensagemPedido({ contato: "Maria", numeroOs: "OS-1", empresa: "E", url: "u", servico: "Corretiva" }).split("\n")[0]).toBe("Olá, Maria. Concluímos o serviço de corretiva (OS-1).");
-    expect(mensagemPedido({ contato: "Maria", numeroOs: "OS-1", empresa: "E", url: "u", local: "Bloco A" }).split("\n")[0]).toBe("Olá, Maria. Concluímos o serviço da OS-1 em Bloco A.");
+    // G6: o texto do Edione (teste de campo 19/12)
+    expect(mensagemPedido({ contato: "Maria Lima", numeroOs: "OS-4479", empresa: "Termofrio", url: "https://x/a", servico: "Higienização Química", local: "Colégio Estadual João Carneiro dos Santos", comEquipamentos: true }))
+      .toBe("Olá, Maria. Concluímos a higienização química dos aparelhos do Colégio Estadual João Carneiro dos Santos (OS-4479).\n\nVeja o relatório e confirme o recebimento:\nhttps://x/a\n\nTermofrio");
+    expect(mensagemPedido({ contato: "Maria", numeroOs: "OS-1", empresa: "E", url: "u", servico: "Corretiva" }).split("\n")[0]).toBe("Olá, Maria. Concluímos a corretiva (OS-1).");
+    expect(mensagemPedido({ contato: "Maria", numeroOs: "OS-1", empresa: "E", url: "u", local: "Bloco A" }).split("\n")[0]).toBe("Olá, Maria. Concluímos o serviço da OS-1 do Bloco A.");
     expect(mensagemPedido({ contato: "Maria", numeroOs: "OS-1", empresa: "E", url: "u" }).split("\n")[0]).toBe("Olá, Maria. Concluímos o serviço da OS-1.");
+  });
+
+  it("G6: o artigo do serviço, o do/da do local e o tratamento junto do nome", async () => {
+    const { artigoDoServico, localNaFrase, mensagemPedido } = await import("@/lib/os/aceite");
+    const { saudacao } = await import("@/lib/mensagens/saudacao");
+    expect(["higienização química", "manutenção preventiva", "limpeza", "instalação", "reparo", "PMOC", "check-up"].map(artigoDoServico)).toEqual(["a", "a", "a", "a", "o", null, null]);
+    expect(localNaFrase("Colégio Estadual João Carneiro dos Santos")).toBe("do Colégio Estadual João Carneiro dos Santos");
+    expect(localNaFrase("Escola Municipal Ana")).toBe("da Escola Municipal Ana");
+    expect(localNaFrase("Loja Centro")).toBe("da Loja Centro");
+    expect(localNaFrase("Hospital Santa Luzia")).toBe("do Hospital Santa Luzia");
+    // gênero desconhecido (sigla, nome próprio): "em", nunca um do/da errado
+    expect(localNaFrase("UBS Jardim")).toBe("em UBS Jardim");
+    expect(localNaFrase("Termofrio")).toBe("em Termofrio");
+    expect([localNaFrase("Principal"), localNaFrase(" "), localNaFrase(null)]).toEqual([null, null, null]);
+    // sigla no serviço: "o serviço de PMOC"; "dos aparelhos" só com equipamento e sem repetir aparelho no nome
+    expect(mensagemPedido({ numeroOs: "OS-2", empresa: "E", url: "u", servico: "PMOC", comEquipamentos: true }).split("\n")[0]).toBe("Olá. Concluímos o serviço de PMOC dos aparelhos (OS-2).");
+    expect(mensagemPedido({ numeroOs: "OS-2", empresa: "E", url: "u", servico: "Instalação de ar-condicionado", comEquipamentos: true }).split("\n")[0]).toBe("Olá. Concluímos a instalação de ar-condicionado (OS-2).");
+    expect(mensagemPedido({ numeroOs: "OS-2", empresa: "E", url: "u", servico: "Visita técnica", local: "Loja Centro" }).split("\n")[0]).toBe("Olá. Concluímos a visita técnica da Loja Centro (OS-2).");
+    expect([saudacao("Seu Jorge"), saudacao("Dra. Paula Reis"), saudacao("Maria Lima"), saudacao("Dr."), saudacao(" ")]).toEqual(["Olá, Seu Jorge.", "Olá, Dra. Paula.", "Olá, Maria.", "Olá, Dr.", "Olá."]);
   });
 });
 

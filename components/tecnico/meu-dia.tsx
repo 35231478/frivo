@@ -3,7 +3,6 @@
 import { AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
 import { CABECALHO_ANTES, idsParaConferir, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
 import { pausaDoCartao } from "@/lib/pausas/regras";
-import { ComissoesDoDia } from "@/components/tecnico/comissoes-do-dia";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, ChevronDown, RefreshCw } from "lucide-react";
 import { BarraTipo, LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
@@ -11,20 +10,17 @@ import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { cn } from "@/lib/utils";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
 import { ACAO_ICONE, BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
-import { BARRA_ATALHOS } from "@/components/tecnico/atalho-dia";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
-import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, semTravessao, textoEquipamentos, textoPrazoApp } from "@/lib/tecnico/linha-os";
+import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, semTravessao, textoEquipamentos, textoPrazoApp } from "@/lib/tecnico/linha-os";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { RegistroAviso, useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { CATALOGO_RECENTE_MS, RETRATO_RECENTE_MS, type MotorSync } from "@/lib/tecnico/offline/motor";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { guardadoDoRetrato, situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
-import { BotaoQrEquipamento } from "@/components/tecnico/qr-equipamento";
 import { AvisosDoDia, andamentoDoCartao, type DadosAndamento } from "@/components/tecnico/andamento";
 import { duracaoTexto } from "@/lib/tecnico/andamento";
 import { useComentariosNovos } from "@/components/tecnico/comentarios";
-import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { BARRA_DIVIDIDA, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { chaveDoTrecho, diasAnteriores, diasDaAgenda, juntarDiasAgenda, proximoDesde, urlDoTrecho, type TrechoAgenda } from "@/lib/tecnico/agenda";
 import { Dica } from "@/components/ui/dica";
@@ -33,6 +29,11 @@ import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 import { EVENTO_DIA_GUARDADO } from "@/lib/tecnico/chegada-gps";
 import { FotosVeiculoDoDia } from "@/components/tecnico/fotos-veiculo-app";
 import type { PedidoFotosApp } from "@/lib/veiculos/pedido-fotos";
+import { contadorServicos, gruposDoInicio } from "@/lib/tecnico/inicio-dia";
+import {
+  AvisoConexaoInicio, BotaoMais, CabecalhoInicio, useDepoisDoTituloInicio, CartaoCompacto, CartaoDestaque, CartaoParado, EsqueletoInicio, IndicadorPuxar, NadaMaisHoje, SecaoInicio,
+  situacaoNoInicio, usePuxarParaAtualizar,
+} from "@/components/tecnico/inicio-dia";
 /** Prioridades que merecem destaque na linha */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
 /** O espaço dos ícones de ação (44 px cada) à direita do nome e do endereço */
@@ -441,10 +442,14 @@ export async function faxinaDoAparelho(motor: MotorSync, doDia: string[]) {
   } catch { /* banco fechado (saindo): fica para a próxima */ }
 }
 
-/** "Meu dia": as OS de hoje atribuídas a mim, em ordem de horário — abre sem sinal (fica no aparelho). */
+/**
+ * "Meu dia": as OS de hoje atribuídas a mim — abre sem sinal (fica no aparelho). Nova tela inicial (direção A, 20/12):
+ * a OS de agora em destaque, "Parado", "Depois" e o "+" (components/tecnico/inicio-dia).
+ */
 export function MeuDia() {
   const { motor, usuario, capturarPosicao } = useTecnico();
   const fila = useFila();
+  const depoisDoTitulo = useDepoisDoTituloInicio();
   const [r, setR] = useState<{ dados: RespostaMeuDia | null; baixadoEm: number | null; doAparelho: boolean; erro?: string } | null>(null);
   const [atualizando, setAtualizando] = useState(false);
 
@@ -478,32 +483,28 @@ export function MeuDia() {
   const d = r?.dados;
   const guardados = useGuardados([...(d?.anteriores ?? []), ...(d?.atividades ?? [])].map((c) => c.atividadeId));
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
-  const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], { guardados, listaEm: r?.baixadoEm });
-  const contador = d && d.tecnico ? contadorDoDia(resumo.total, resumo.concluidas) : null;
-  const barra = barraDoDia(d?.atividades ?? [], fila, guardados, r?.baixadoEm ?? null);
-  const pct = Math.round(barra.fracao * 100);
+  const op = { guardados, listaEm: r?.baixadoEm };
+  const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], op);
+  const contador = d && d.tecnico ? contadorServicos(resumo.total, resumo.concluidas) : null;
+  // Nova tela inicial (direção A): a OS de agora em destaque, depois as paradas, as que vêm depois e as encerradas
+  const leitura = (c: CartaoTela) => ({ guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm });
+  const g = gruposDoInicio(d?.atividades ?? [], d?.anteriores ?? [], (c) => situacaoNoInicio(c, fila, leitura(c)));
+  // P-17: com outra OS em andamento (uma de outro dia), a próxima de hoje fica sem o "Cheguei"
+  const outraEmAndamento = !g.destaqueEmAndamento && (d?.anteriores ?? []).some((c) => emAndamentoAgora(c, fila, op));
+  // A lista atualiza ao puxar a tela para baixo (o lugar do antigo "Atualizado às / Atualizar")
+  const puxar = usePuxarParaAtualizar(carregar);
   // T1 (19): voltar de uma OS reabre a lista onde ela estava
   useRestaurarRolagem(!!r);
+  const cartao = (c: CartaoTela) => ({ c, fila, guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm, comentariosNovos: comentarios.get(c.atividadeId) });
   return (
-    <div className="space-y-3" data-vista="dia">
-      {/* T1 (4): o cabeçalho mais baixo — a data curta e o contador numa linha; a barra (só com algo a contar) e, discreta,
-          a hora da lista (sem saudação nem frase) */}
-      <header className="space-y-1">
-        <div className="flex items-baseline justify-between gap-3">
-          <h1 className="text-xl font-bold text-ink leading-tight" data-data-dia>{dataCurtaBR()}</h1>
-          {contador && <p className="text-sm font-semibold text-ink tabular-nums" data-resumo-dia>{contador}</p>}
-        </div>
-        {/* Varredura g1-03/g1-18: só a barra (o "%" ao lado media outra coisa que o contador), na cor do Frivo como a do
-            primeiro acesso (o verde é de Normal/feito) */}
-        {barra.mostrar && (
-          <div className="h-1.5 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-label="Andamento das OS de hoje" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} data-progresso-dia={pct}>
-            <div className="h-full bg-acento rounded-full transition-all" style={{ width: `${pct}%` }} />
-          </div>
-        )}
-        <AvisoAparelho baixadoEm={r?.baixadoEm ?? null} doAparelho={r?.doAparelho} onAtualizar={carregar} atualizando={atualizando} />
-      </header>
+    <div className="space-y-4 pb-20" data-vista="dia">
+      <IndicadorPuxar puxado={puxar.puxado} atualizando={puxar.atualizando} />
+      <CabecalhoInicio contador={contador} />
+      {depoisDoTitulo && <div className="empty:hidden [&>[data-atalho-checklist]]:mb-0">{depoisDoTitulo}</div>}
+      {/* Só sem internet, com a lista velha ou com gravação que não subiu */}
+      <AvisoConexaoInicio lista={r} onTentar={carregar} atualizando={atualizando} />
 
-      {!r && <div className={cn(CARTAO, "h-72 animate-pulse")} data-carregando aria-busy="true" />}
+      {!r && <EsqueletoInicio />}
       {r && !d && <SemNadaGuardado oQue="o seu dia" erro={r.erro} semSinal={motor?.atual.situacao === "offline"} onTentar={carregar} atualizando={atualizando} />}
       {d?.aviso && <AvisoDaLista aviso={d.aviso} data-aviso />}
 
@@ -511,47 +512,40 @@ export function MeuDia() {
       {d && d.tecnico && <AvisoOutroAparelho outro={r?.doAparelho ? null : d.outroAparelho} />}
       {d && d.tecnico && d.dia && <FaixasSaiuDoDia hoje={d.dia} novas={r?.doAparelho ? undefined : d.saidas} />}
 
-      {/* Atividade esquecida em andamento: uma linha só (com uma OS, o toque abre a OS para concluir) */}
-      {d && <AvisosDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} andamento={d.andamento} />}
-
-      {/* Os atalhos do dia, numa linha (cada um some com a opção da empresa desligada):
-          QR (abre o equipamento na OS de hoje, ou a ficha) · despesa fora de OS · comissões (a prevista e o que não subiu) */}
-      {d && d.tecnico && (
-        <div className={BARRA_ATALHOS} data-atalhos-dia>
-          <BotaoQrEquipamento atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />
-          <BotaoLancarDespesa atalho />
-          <ComissoesDoDia />
-        </div>
-      )}
+      {/* Atividade de hoje esquecida em andamento (limite da empresa, fim do expediente). As de outro dia já estão em
+          "Parado": o aviso "1 OS em andamento de outro dia" saiu (repetia a seção) */}
+      {d && <AvisosDoDia cartoes={d.atividades} fila={fila} andamento={d.andamento} />}
 
       {/* Fotos do veículo pelo app: o pedido do escritório ("Fotos do veículo <placa>" e "Fotografar"), sem travar nada */}
       {d && d.tecnico && <FotosVeiculoDoDia pedidos={d.pedidosFotos} />}
 
+      {/* A OS de hoje vem sempre antes das paradas */}
+      {d && g.destaque && (
+        <CartaoDestaque {...cartao(g.destaque)} emAndamento={g.destaqueEmAndamento} outraEmAndamento={outraEmAndamento} andamento={d.andamento} />
+      )}
+      {d && g.parados.length > 0 && (
+        <SecaoInicio titulo="Parado" data-secao-parado>
+          {g.parados.map((c) => <CartaoParado key={c.atividadeId} {...cartao(c)} />)}
+        </SecaoInicio>
+      )}
+
       {/* O que carregar no veículo antes de sair: a soma dos materiais previstos das OS ainda por fazer */}
       {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} dia={d.dia} />}
 
-      {d && d.anteriores.length > 0 && (
-        <section className="space-y-1.5">
-          <h2 className={TITULO_GRUPO}>Começadas antes</h2>
-          <ul className={LISTA_OS}>
-            {d.anteriores.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} mostrarDia guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} andamento={d.andamento} />)}
-          </ul>
-        </section>
+      {d && g.depois.length > 0 && (
+        <SecaoInicio titulo="Depois" data-secao-depois>
+          {g.depois.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
+        </SecaoInicio>
       )}
-      {d && d.atividades.length > 0 && (
-        <section className="space-y-1.5">
-          {d.anteriores.length > 0 && <h2 className={TITULO_GRUPO}>Hoje</h2>}
-          <ul className={LISTA_OS}>
-            {d.atividades.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} proxima={c.atividadeId === resumo.proxima} guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} andamento={d.andamento} />)}
-          </ul>
-        </section>
+      {d && d.tecnico && !g.depois.length && <NadaMaisHoje vazio={!d.atividades.length && !d.anteriores.length} />}
+      {d && g.encerradas.length > 0 && (
+        <SecaoInicio titulo="Concluídas" data-secao-encerradas>
+          {g.encerradas.map((c) => <CartaoCompacto key={c.atividadeId} {...cartao(c)} />)}
+        </SecaoInicio>
       )}
-      {d && d.tecnico && !d.atividades.length && !d.anteriores.length && (
-        <div className={cn(CARTAO, "flex items-center gap-2 pl-4 pr-1 py-1 min-h-[56px]")} data-dia-vazio>
-          <p className="min-w-0 flex-1 text-sm font-semibold text-ink">Nenhuma OS hoje</p>
-          <button type="button" onClick={() => irPara({ ver: "agenda" })} className="shrink-0 px-3 text-sm font-semibold text-primary-700 touch-target">Agenda</button>
-        </div>
-      )}
+
+      {/* O "+" acima da barra de baixo: Escanear etiqueta e Lançar despesa (no lugar da fileira do topo) */}
+      {d && d.tecnico && <BotaoMais atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />}
     </div>
   );
 }
