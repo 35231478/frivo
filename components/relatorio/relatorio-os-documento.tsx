@@ -14,6 +14,7 @@ import { TITULO_FOTOS_GERAIS } from "@/lib/relatorio-os/fotos";
 import { ExecutadoPor } from "@/components/relatorio/executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { documentoParaMostrar } from "@/lib/documento";
+import { nomesDoCliente } from "@/lib/relatorio-os/nome-cliente";
 import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-os/conteudo-atividade";
 import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
@@ -41,6 +42,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
 }) {
   // O documento do cliente só quando é um CPF ou CNPJ de verdade (lib/documento)
   const docCliente = documentoParaMostrar(d.cliente.cpfCnpj);
+  const nomes = nomesDoCliente(d.cliente);
   const t = textosRelatorio(idioma);
   const w = (s: string) => palavraNoIdioma(s, idioma);
   const ve = (s: SecaoRelatorioId) => mostraSecao(config, s, versao);
@@ -60,18 +62,20 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
       <header className="pb-4 border-b border-surface-border" data-secao="cabecalho">
         <CabecalhoDocumento empresa={d.empresa} rotulo={t.ordemServico} numero={d.numeroOs} titulo={d.tipos.length ? d.tipos.join(", ") : t.relatorioAtendimento} textoEmitido={idioma === "pt" ? undefined : (q) => emitidoNoIdioma(q, idioma)} atributosNumero={{ "data-numero-os": true }}>
           {d.numeroRelatorio && <p className="text-xs text-ink-muted">{t.relatorio} {d.numeroRelatorio}</p>}
+          {/* G8: o local atendido junto do número (a unidade: "Colégio Estadual ..."), não só lá embaixo */}
+          {d.local && <p className="mt-1 text-sm font-semibold text-ink break-words max-w-[18rem] sm:ml-auto" data-local-topo>{d.local.nome}</p>}
           {versao === "interna" && (
             <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider bg-ink text-white px-2 py-0.5 rounded" data-marca-interna>
               <Lock className="w-3 h-3" /> {t.versaoInterna}
             </p>
           )}
         </CabecalhoDocumento>
-        <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
-          <Dado rotulo={t.tipo} valor={d.tipos.join(", ") || "—"} />
+        {/* G8: sem "Tipo" (é o título logo acima); início e conclusão com a hora */}
+        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <Dado rotulo={t.situacao} valor={w(d.situacao)} destaque={d.status === "CONCLUIDA" ? "ok" : d.status === "CANCELADA" ? "erro" : undefined} />
           <Dado rotulo={t.abertura} valor={formatarData(d.datas.abertura)} />
-          <Dado rotulo={t.inicio} valor={d.datas.inicio ? formatarData(d.datas.inicio) : "—"} />
-          <Dado rotulo={d.datas.conclusao ? t.conclusao : t.previsao} valor={d.datas.conclusao ? formatarData(d.datas.conclusao) : d.datas.previsao ? formatarData(d.datas.previsao) : "—"} />
+          <div data-data-inicio><Dado rotulo={t.inicio} valor={d.datas.inicio ? formatarData(d.datas.inicio, DATA_E_HORA) : "—"} /></div>
+          <div data-data-conclusao><Dado rotulo={d.datas.conclusao ? t.conclusao : t.previsao} valor={d.datas.conclusao ? formatarData(d.datas.conclusao, DATA_E_HORA) : d.datas.previsao ? formatarData(d.datas.previsao) : "—"} /></div>
         </dl>
       </header>
 
@@ -98,8 +102,9 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
         <section className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 py-3 border-y border-surface-border" data-secao="clienteLocal">
           <div>
             <Titulo>{t.dadosCliente}</Titulo>
-            <p className="font-semibold text-ink">{d.cliente.nomeFantasia ?? d.cliente.nome}</p>
-            {d.cliente.nomeFantasia && <p className="text-xs text-ink-muted">{d.cliente.nome}</p>}
+            {/* G8: o nome por extenso (o abreviado fica embaixo), quebrando a linha em vez de cortar */}
+            <p className="font-semibold text-ink break-words" data-nome-cliente>{nomes.principal}</p>
+            {nomes.outro && <p className="text-xs text-ink-muted break-words" data-outro-nome-cliente>{nomes.outro}</p>}
             {docCliente && <p className="text-xs text-ink-muted" data-documento-cliente>{docCliente.rotulo} {docCliente.valor}</p>}
             {enderecoStr(d.cliente) && <p className="text-xs text-ink-muted">{enderecoStr(d.cliente)}</p>}
           </div>
@@ -581,6 +586,8 @@ export function SecaoFotosServico({ fotos, titulo = TITULO_FOTOS_GERAIS }: { fot
   );
 }
 
+/** G8: "19/12/2026 08:00" (o "às" de formatarDataHora não cabe na grade do topo) */
+const DATA_E_HORA = "dd/MM/yyyy HH:mm";
 const hora = (d: Date | string) => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 function duracao(min: number | null) {
