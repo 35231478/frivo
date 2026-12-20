@@ -227,10 +227,17 @@ export function textoDoAceite(a: Pick<AceiteResumo, "nome" | "confirmadoEm">): s
   return `Confirmado por ${(a.nome ?? "").trim() || "cliente"}${quando ? ` em ${quando.dia} às ${quando.hora}` : ""}`;
 }
 
-/** A prova, em uma linha: como foi, por quem foi colhido e de onde veio */
-export function provaDoAceite(a: Pick<AceiteResumo, "metodo" | "ip" | "colhidoPor">): string {
-  const como = a.metodo === "LOCAL" ? `no local, com assinatura${a.colhidoPor ? ` colhida por ${a.colhidoPor}` : ""}` : "pelo link de confirmação";
-  return [como, a.ip ? `IP ${a.ip}` : ""].filter(Boolean).join(" · ");
+/**
+ * A prova, em uma linha: como foi, por quem foi colhido e de onde veio.
+ * Jornada 20/12: no aceite colhido no local, o IP gravado é o do celular do técnico (a assinatura sobe pela fila do
+ * app), não o do cliente; no que vai para o cliente (link e relatório) ele sai e fica a assinatura e quem colheu. O
+ * escritório continua vendo o IP; no aceite pelo link, o IP é do cliente e fica nos dois.
+ */
+export function provaDoAceite(a: Pick<AceiteResumo, "metodo" | "ip" | "colhidoPor">, opcoes: { paraCliente?: boolean } = {}): string {
+  const noLocal = a.metodo === "LOCAL";
+  const como = noLocal ? `no local, com assinatura${a.colhidoPor ? ` colhida por ${a.colhidoPor}` : ""}` : "pelo link de confirmação";
+  const ip = a.ip && !(noLocal && opcoes.paraCliente) ? `IP ${a.ip}` : "";
+  return [como, ip].filter(Boolean).join(" · ");
 }
 
 /** O link público de confirmação (sem login: quem tem o token confirma) */
