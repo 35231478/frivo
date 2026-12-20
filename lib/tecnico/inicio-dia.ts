@@ -114,3 +114,59 @@ export function linhaParado(
 /** A lista guardada passou deste tempo sem atualizar: o aviso discreto pede para puxar (o app atualiza sozinho ao voltar) */
 export const LISTA_VELHA_MS = 60 * 60_000;
 export const listaVelha = (baixadoEm: number | null | undefined, agora: number = Date.now()) => !!baixadoEm && agora - baixadoEm > LISTA_VELHA_MS;
+
+/* ───────── o local na tela inicial ───────── */
+
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const semTravessaoLocal = (t: string) => t.replace(/\s+[—–-]\s+/g, ", ").trim();
+
+/**
+ * A cidade do cartão: a que o servidor manda e, nas listas guardadas antes dela, a do fim do endereço em linha
+ * ("Rua X, 10 — Centro, Goiânia/GO" → "Goiânia"; lib/tecnico/cartao › enderecoEmLinha).
+ */
+export function cidadeDoCartao(c: { cidade?: string | null; endereco?: string | null }): string | null {
+  const direta = (c.cidade ?? "").trim();
+  if (direta) return direta;
+  const partes = (c.endereco ?? "").split(" — ");
+  if (partes.length < 2) return null;
+  const ultima = partes[partes.length - 1].split(",").pop()!.trim();
+  const cidade = ultima.replace(/\/[A-Za-z]{2}$/, "").trim();
+  return cidade || null;
+}
+
+/** Nome de unidade que não diz o lugar: "Principal", "Matriz", "Sede", "Unidade 1", "Filial 2"… */
+const GENERICOS = new Set(["principal", "matriz", "sede", "filial", "unidade", "unica", "padrao", "escritorio", "loja", "geral", "central",
+  "unidade principal", "unidade unica", "unidade padrao", "sede principal", "unidade matriz", "unidade sede", "loja principal"]);
+export function unidadeGenerica(nome: string | null | undefined): boolean {
+  const n = semAcento(nome ?? "").replace(/[.\-_/]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!n) return true;
+  return GENERICOS.has(n) || /^(unidade|filial|loja|sede|matriz|bloco|predio|escritorio)\s*(n[ºo°]?\s*)?\d+$/.test(n) || /^\d+$/.test(n);
+}
+
+/**
+ * PARA ONDE o técnico vai (print real de 20/12, OS-4480: o cartão mostrava só "Principal"):
+ *  - a linha principal é o CLIENTE, como no resto do app (nome fantasia, senão o nome);
+ *  - a UNIDADE entra depois só quando ajuda: o cliente tem mais de uma unidade, ou o nome dela não é genérico
+ *    (Principal, Matriz, Sede, Unidade 1… não entram); a unidade que só repete a cidade ou o cliente também não;
+ *  - a CIDADE vai menor, ao lado, quando é outra coisa que o cliente e a unidade.
+ * Sem cliente (cartão antigo ou cadastro incompleto): a unidade ou o endereço no lugar dele.
+ * "Exibir dados do cliente" desligado: nada (o servidor já não manda).
+ */
+export function localDoInicio(
+  c: { unidade: string | null; cliente: string; endereco: string; cidade?: string | null; variasUnidades?: boolean },
+  verDados: boolean,
+): { cliente: string | null; unidade: string | null; cidade: string | null } {
+  if (!verDados) return { cliente: null, unidade: null, cidade: null };
+  const cidade = cidadeDoCartao(c);
+  const igual = (a: string | null, b: string | null) => !!a && !!b && semAcento(a) === semAcento(b);
+  const nomeUnidade = (c.unidade ?? "").trim() || null;
+  const cliente = (c.cliente ?? "").trim() || nomeUnidade || semTravessaoLocal(c.endereco ?? "") || null;
+  const mostraUnidade = !!nomeUnidade && (c.variasUnidades === true || !unidadeGenerica(nomeUnidade)) && !igual(nomeUnidade, cidade) && !igual(nomeUnidade, cliente);
+  const unidade = mostraUnidade ? nomeUnidade : null;
+  return { cliente, unidade, cidade: cidade && !igual(cidade, cliente) && !igual(cidade, unidade) ? cidade : null };
+}
+
+/** Cabe numa linha só ("Crm · Goiânia")? Senão o cliente numa linha e a unidade com a cidade na outra (sem cortar) */
+export function localNumaLinha(l: { cliente: string | null; unidade: string | null; cidade: string | null }, limite: number): boolean {
+  return [l.cliente, l.unidade, l.cidade].filter(Boolean).join(" · ").length <= limite;
+}
