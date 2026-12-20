@@ -463,11 +463,12 @@ export function BlocoEquip({ b, checklist, fotos, interna = false, contagem = tr
     : formPrimeiro ? <Checklist grupos={b.checklist} parte="inicio" idioma={idioma} />
       : checklist ? <p className="text-xs text-ink-subtle">{t.semChecklist}</p> : null;
   // O que vem depois do começo do formulário. Na tela do cliente fica no "Ver mais" do Field; no papel, inteiro
-  const temResto = (tipoPrimeiro && (partes(b.checklistTipo, "resto").length > 0 || b.checklist.length > 0))
+  // Jornada 20/12: as fotos (antes, depois, filtros...) ficam FORA do "Ver mais": no link, o cliente via só 3 itens do
+  // formulário por equipamento e nenhuma foto, a não ser abrindo um por um. O "Ver mais" guarda só o resto do formulário
+  const temRestoFormulario = (tipoPrimeiro && (partes(b.checklistTipo, "resto").length > 0 || b.checklist.length > 0))
     || (checklist && !tipoPrimeiro && (formPrimeiro ? partes(b.checklist, "resto").length > 0 : b.checklist.length > 0))
-    || (checklist && b.observacoes.length > 0)
-    || (comFotos && !!inicio);
-  const resto = (
+    || (checklist && b.observacoes.length > 0);
+  const restoFormulario = (
     <>
       {tipoPrimeiro && <ChecklistTipo grupos={b.checklistTipo} interna={interna} parte="resto" idioma={idioma} />}
       {checklist && <Checklist grupos={b.checklist} parte={formPrimeiro ? "resto" : undefined} idioma={idioma} />}
@@ -477,16 +478,17 @@ export function BlocoEquip({ b, checklist, fotos, interna = false, contagem = tr
           {b.observacoes.map((o, i) => <p key={i} className="text-sm whitespace-pre-wrap">{o}</p>)}
         </div>
       )}
-      {comFotos && inicio && <FotosRelatorio fotos={b.fotos} />}
     </>
   );
+  const fotosDepois = comFotos && inicio ? <FotosRelatorio fotos={b.fotos} /> : null;
   return (
     // Separação entre um equipamento e o outro: espaço e uma linha, sem caixa (R4)
     <div id={`equipamento-${b.id}`} className="pt-4 pb-2 border-t-2 border-surface-border first:border-t-0 first:pt-1 space-y-2 scroll-mt-4" data-equipamento={b.id}>
       {inicio || !comFotos
         ? <div style={SEM_QUEBRA} data-inicio-equipamento>{cabecalho}{inicio}</div>
         : <FotosRelatorio fotos={b.fotos} cabeca={cabecalho} />}
-      {recolher && temResto ? <VerMaisRelatorio verMais={t.verMais} verMenos={t.verMenos}>{resto}</VerMaisRelatorio> : resto}
+      {recolher && temRestoFormulario ? <VerMaisRelatorio verMais={t.verMais} verMenos={t.verMenos}>{restoFormulario}</VerMaisRelatorio> : restoFormulario}
+      {fotosDepois}
     </div>
   );
 }

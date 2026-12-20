@@ -7,7 +7,8 @@ import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { executadoPorDoRelatorio } from "@/lib/relatorio-os/executado-por-server";
 import { AprovacaoRelatorio } from "@/components/relatorio/aprovacao-relatorio";
 import { RelatorioEnvio } from "@/components/relatorio/relatorio-envio";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
+import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
+import { getPortalBranding } from "@/lib/portal-server";
 import { formatarData } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
@@ -41,15 +42,16 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
   const reprovado = relatorio.status === "REPROVADO";
   const podeAprovar = !aprovado && !reprovado;
 
-  const [emailDestino, whatsappDestino, executadoPor] = await Promise.all([
-    emailCobranca(os.cliente), whatsappCobranca(os.cliente), executadoPorDoRelatorio(relatorio),
+  const [emailDestino, whatsappDestino, executadoPor, marca] = await Promise.all([
+    emailCobranca(os.cliente), whatsappCobranca(os.cliente), executadoPorDoRelatorio(relatorio), getPortalBranding(relatorio.empresaId),
   ]);
 
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-surface-border py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
-          <FrivoLogo size="sm" showSubtitle={false} variant="dark" />
+          {/* Jornada 20/12: o link vai para o cliente: o topo é o da empresa da OS, nunca o do Frivo */}
+          <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
           <RelatorioEnvio token={token} numero={relatorio.numero} empresaNome={empresa.nomeFantasia ?? empresa.nome} emailDestino={emailDestino} whatsappDestino={whatsappDestino} />
         </div>
       </header>
