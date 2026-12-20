@@ -2,6 +2,8 @@
  * A faixa "só leitura" da OS no app do técnico. Atividade CANCELADA pelo escritório não é "concluída": o técnico
  * precisa saber que a visita foi cancelada (e que reabrir é com o escritório), não que ele terminou o serviço.
  */
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
+
 export type TomFaixa = "ok" | "atencao";
 export interface FaixaSomenteLeitura { texto: string; tom: TomFaixa }
 
@@ -44,3 +46,20 @@ export function faixaSomenteLeitura(status: string, aEnviar = 0, origem?: Origem
   }
   return { texto: `${MSG_CONCLUIDA}${aEnviar ? ` ${aEnviar === 1 ? "1 gravação" : `${aEnviar} gravações`} deste celular a enviar.` : ""}`, tom: "ok" };
 }
+
+/**
+ * G12 (teste de campo de 19/12): o topo da atividade concluída no app. "Concluída às 15:47" no dia; em outro dia,
+ * "Concluída em 18/12 às 15:47"; sem a hora (retrato antigo), "Concluída".
+ */
+export function textoConcluidaEm(concluidaEm: Date | string | null | undefined, agora: Date | number): string {
+  const em = concluidaEm ? new Date(concluidaEm) : null;
+  if (!em || Number.isNaN(em.getTime())) return "Concluída";
+  const dia = chaveDiaBR(em);
+  if (dia === chaveDiaBR(agora)) return `Concluída às ${horaBR(em)}`;
+  return `Concluída em ${dia.split("-").reverse().slice(0, 2).join("/")} às ${horaBR(em)}`;
+}
+
+/** G12: a conclusão ainda está neste celular (a enviar): o "Reabrir" espera, o servidor ainda não sabe que concluiu */
+export const MSG_CONCLUSAO_A_ENVIAR = "A enviar";
+/** G12: o resumo da concluída abre recolhido a partir de tantas linhas ("Ver tudo") */
+export const LINHAS_RESUMO_CONCLUIDA = 6;
