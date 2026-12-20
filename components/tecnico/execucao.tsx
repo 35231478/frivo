@@ -29,6 +29,7 @@ import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
 import { ProximaParada } from "@/components/tecnico/proxima-parada";
 import { useRapida } from "@/components/tecnico/use-rapida";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
+import { guardarResumoIa, pedirResumoConclusaoIA, resumoIaGuardado } from "@/lib/tecnico/resumo-ia";
 // Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
 const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
@@ -595,6 +596,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         // A17: o passo Materiais — a lista do previsto vira o lançamento de material de sempre (um por produto e
         // equipamento; baixa no servidor conforme a empresa) ou "Não usei material", pela fila
         materialPadrao={r.materialPadrao} registrar={registrar} qrDe={qrDe}
+        // G1: a IA lê o que está no servidor: só com sinal e com tudo desta atividade já enviado
+        pedirResumoIA={aEnviar === 0 && typeof navigator !== "undefined" && navigator.onLine ? () => pedirResumoConclusaoIA(atividadeId) : undefined}
         onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento, acompanhante) => {
         // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
         await registrar([
@@ -1028,6 +1031,8 @@ export const textoFotosSemEquipamento = (n: number) => (n === 1 ? "1 foto sem eq
 export const MSG_FALTA_RESUMO = "Escreva o resumo.";
 /** P-03: a marcação da revisão do resumo ("Conclusão obrigatória" ligada na empresa) */
 export const ROTULO_REVISEI_RESUMO = "Revisei o resumo";
+/** G1: enquanto a IA escreve o resumo (o texto de base já está no campo) */
+export const MSG_ESCREVENDO_RESUMO = "Melhorando o texto…";
 /** g2-41: a trava de materiais colada ao passo (o "Materiais:" do começo é o próprio passo, logo acima) */
 export const MSG_TRAVA_MATERIAIS_NO_PASSO = "Confirme os materiais ou toque em Não usei material.";
 /** g2-45: "17:15–17:56 · 41 min" (antes, "Início 17:15 · Término 17:56 (agora) · 41 min") */
@@ -1036,7 +1041,7 @@ export const textoHorariosConclusao = (h: { inicio: string | null; termino: stri
 /** g2-40: o título da trava do Concluir (antes, "Ainda não dá para concluir:" em vermelho); P-07: na folha "Antes de concluir" */
 export { TITULO_FALTA_PARA_CONCLUIR };
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe, conferencia }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe, conferencia, pedirResumoIA }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
@@ -1058,15 +1063,27 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
    * null = a OS não tem local) — equipamento do local sem registro nesta visita também pede a segunda confirmação
    */
   conferencia?: { previsto: number | null; textos: (string | null | undefined)[]; naUnidade: number | null; idsDoLocal?: string[] | null };
+  /** G1: o texto do resumo pela IA (só com sinal e a fila da atividade em dia); ausente = fica o texto de base */
+  pedirResumoIA?: () => Promise<string | null>;
 }) {
-  // O resumo AUTOMÁTICO: o resumo do relatório da atividade (a mesma montagem, lib/relatorio-os/resumo-equipamentos)
-  // escrito em linhas por bloco e sala, montado no aparelho com o que está gravado nele (sem sinal também). Acompanha o que muda na OS (ex.: "Lançar material") ENQUANTO o técnico não mexe;
-  // o texto que ele editou fica (e volta ao reabrir o Concluir, guardado no aparelho até concluir)
+  // G1 (teste de campo 19/12): o resumo AUTOMÁTICO é escrito para o cliente (o que foi feito e onde, o resultado, os
+  // problemas e a recomendação; lib/relatorio-os/resumo-cliente), montado no aparelho com o que está gravado nele (sem
+  // sinal também): é o texto de base. Com sinal e a fila em dia, a IA reescreve com os mesmos dados (pedirResumoIA)
+  // e o texto dela entra no lugar do de base enquanto o técnico não mexe. Acompanha o que muda na OS ENQUANTO o técnico
+  // não mexe; o texto que ele editou fica (e volta ao reabrir o Concluir, guardado no aparelho até concluir)
   const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
-  const automatico = useMemo(() => (x.conclusao.ok ? resumoAutomatico(base) : ""),
-    [x.conclusao.ok, x.equipamentos, x.adicionais, x.materiais, x.conclusao.dispensa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const textoBase = useMemo(() => (x.conclusao.ok ? resumoAutomatico(base) : ""),
+    [x.conclusao.ok, x.equipamentos, x.adicionais, x.conclusao.dispensa]); // eslint-disable-line react-hooks/exhaustive-deps
+  // O texto da IA vale só para o texto de base de quando foi pedido (mudou algo na OS: volta o de base)
+  const [ia, setIa] = useState<{ base: string; texto: string } | null>(() => {
+    const t = textoBase ? resumoIaGuardado(x.atividade.id, textoBase) : null;
+    return t ? { base: textoBase, texto: t } : null;
+  });
+  const automatico = ia && ia.base === textoBase ? ia.texto : textoBase;
   const chaveRascunho = `${RASCUNHO_RESUMO}${x.atividade.id}`;
   const [editado, setEditado] = useState<string | null>(() => lerRascunhoResumo(chaveRascunho));
+  // O técnico já mexeu no resumo (editou, ditou ou marcou "Revisei"): o texto da IA que chegar depois não entra
+  const mexeu = useRef(editado !== null);
   const resumo = editado ?? automatico;
   const { config } = useTecnico();
   // P-03: "Conclusão obrigatória" (Configuracao.appConclusaoObrigatoria) = o técnico revisa o resumo que o app escreveu.
@@ -1076,6 +1093,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const exigeRevisao = config.conclusaoObrigatoria;
   const [revisado, setRevisado] = useState<string | null>(() => editado);
   const setResumo = (t: string) => {
+    mexeu.current = true;
     const proprio = t === automatico ? null : t;
     setEditado(proprio);
     setRevisado(t);
@@ -1141,6 +1159,24 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   };
   const [etapa, setEtapa] = useState<"antes" | "concluir">("antes");
   const naFolha = etapa === "antes" && pedeFolhaAntes(antes);
+  // G1: no passo do resumo (não na folha "Antes de concluir", que ainda muda a OS), com sinal e a fila em dia, pede o
+  // texto da IA uma vez; sem resposta, fica o de base. O que chega depois de o técnico mexer não entra
+  const [pedindoIa, setPedindoIa] = useState(false);
+  const pediuIa = useRef(false);
+  const aberto = useRef(true);
+  useEffect(() => () => { aberto.current = false; }, []);
+  useEffect(() => {
+    if (naFolha || !pedirResumoIA || pediuIa.current || !textoBase || automatico !== textoBase || mexeu.current) return;
+    if (!x.equipamentos.some((e) => e.feito)) return;
+    pediuIa.current = true;
+    const pedidoCom = textoBase;
+    setPedindoIa(true);
+    void pedirResumoIA().then((texto) => {
+      if (!texto) return;
+      guardarResumoIa(x.atividade.id, pedidoCom, texto);
+      if (aberto.current && !mexeu.current) setIa({ base: pedidoCom, texto });
+    }).finally(() => { if (aberto.current) setPedindoIa(false); });
+  }, [naFolha, !!pedirResumoIA]); // eslint-disable-line react-hooks/exhaustive-deps
   const trava = travaAntes(antes);
   // O atalho dos materiais: abre o Concluir no passo Materiais
   const corpo = useRef<HTMLDivElement>(null);
@@ -1232,10 +1268,16 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {/* A17: o passo Materiais obrigatório trava com a mesma regra do servidor. g2-41: a frase colada ao passo (antes,
               no rodapé, longe dele) */}
           {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}
-          <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}>
+          <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}
+            data-resumo-origem={editado !== null ? "tecnico" : automatico !== textoBase ? "ia" : "base"}>
             {/* g2-44: "Resumo" e o asterisco (o "(obrigatório)" repetia o asterisco) */}
             <ObservacaoVoz rotulo="Resumo" obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo}
               linhas={verTudo ? linhasDoResumoAberto(resumo) : linhasDoResumo(resumo)} />
+            {pedindoIa && editado === null && (
+              <p className="mt-1 text-xs text-ink-muted inline-flex items-center gap-1.5" role="status" data-resumo-ia-pedindo>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> {MSG_ESCREVENDO_RESUMO}
+              </p>
+            )}
             {/* Muitos equipamentos: o campo abre recolhido; "Ver tudo" mostra o resumo inteiro */}
             {resumoLongo(resumo) && (
               <button type="button" onClick={() => setVerTudo((v) => !v)} data-ver-tudo-resumo aria-expanded={verTudo}
@@ -1246,7 +1288,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {/* P-03: a empresa exige a revisão do resumo: um toque, colado ao resumo */}
           {exigeRevisao && !faltaResumo && (
             <label className="flex items-center gap-3 rounded-card border border-surface-border bg-white px-4 py-3 min-h-[56px] touch-target" data-revisar-resumo={faltaRevisao ? "falta" : "ok"}>
-              <input type="checkbox" checked={!faltaRevisao} onChange={(e) => setRevisado(e.target.checked ? resumo : null)} data-marcar-revisado
+              <input type="checkbox" checked={!faltaRevisao} onChange={(e) => { mexeu.current = true; setRevisado(e.target.checked ? resumo : null); }} data-marcar-revisado
                 className="w-5 h-5 accent-primary-600" />
               <span className="text-base font-semibold text-ink">{ROTULO_REVISEI_RESUMO}</span>
             </label>

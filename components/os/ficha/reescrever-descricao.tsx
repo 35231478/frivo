@@ -4,9 +4,9 @@
  * "REESCREVER TEXTO" da Descrição (OS igual ao Field, parte 7), embaixo da Descrição em Dados da OS. A IA devolve a
  * descrição reescrita (os mesmos fatos, sem acrescentar nada); a pessoa lê e decide: "Usar este texto" grava (fica no
  * Histórico, com o antes e o depois) e "Descartar" deixa como estava.
+ * Só o texto, sem o brilho da IA (decisão do Edione, 18/12, a mesma do Resumo da OS).
  */
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function ReescreverDescricao({ osId, descricao, onAtualizado }: { osId: string; descricao: string; onAtualizado?: (parcial: { descricao: string }) => void }) {
@@ -40,9 +40,9 @@ export function ReescreverDescricao({ osId, descricao, onAtualizado }: { osId: s
   return (
     <div data-reescrever-descricao>
       {!sugestao && (
-        <button type="button" onClick={() => void pedir()} disabled={pedindo || !descricao.trim()} data-reescrever-texto
-          className="inline-flex items-center gap-1 text-xs font-semibold text-acento hover:underline disabled:opacity-50 disabled:no-underline">
-          <Sparkles className="w-3.5 h-3.5" aria-hidden /> {pedindo ? "Reescrevendo…" : "Reescrever texto"}
+        <button type="button" onClick={() => void pedir()} disabled={pedindo || !descricao.trim()} data-reescrever-texto aria-busy={pedindo}
+          className="text-xs font-semibold text-acento hover:underline disabled:opacity-50 disabled:no-underline">
+          {pedindo ? "Reescrevendo…" : "Reescrever texto"}
         </button>
       )}
       {sugestao && (
