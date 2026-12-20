@@ -30,10 +30,13 @@ export async function completarLeitura(empresaId: string, leitura: LeituraDocume
     leitura.tipo === "NFE" ? prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnpj: true } }) : null,
   ]);
   const avisos: string[] = [];
-  if (empresa && !mesmaRaizCnpj(leitura.destinatarioDocumento, empresa.cnpj)) {
+  // No XML o destinatário sempre vem; na leitura por IA, só avisa quando ela leu o destinatário (sem ler, não acusa)
+  if (empresa && (leitura.origem === "xml_nfe" || leitura.destinatarioDocumento) && !mesmaRaizCnpj(leitura.destinatarioDocumento, empresa.cnpj)) {
     avisos.push(`Esta NF-e foi emitida para ${leitura.destinatarioDocumento ? `o CNPJ/CPF ${formatarCpfCnpj(leitura.destinatarioDocumento)}` : "outro destinatário"}, não para a sua empresa. Confira antes de salvar.`);
   }
   if (fornecedor && !fornecedor.ativo) avisos.push(`O fornecedor ${fornecedor.nome} está inativo no cadastro.`);
   const { lidos, naoLidos } = camposDaLeitura(leitura);
-  return { leitura, lidos, naoLidos, conferir: CAMPOS_CONFERIR, fornecedor, avisos };
+  // Valor e vencimento sempre; o que a IA leu com dúvida, também
+  const conferir = [...new Set([...CAMPOS_CONFERIR, ...(leitura.duvidosos ?? []).filter((c) => lidos.includes(c))])];
+  return { leitura, lidos, naoLidos, conferir, fornecedor, avisos };
 }
