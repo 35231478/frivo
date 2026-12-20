@@ -244,10 +244,12 @@ describe("Meu dia", () => {
     expect(d.querySelector<HTMLAnchorElement>("[data-rota]")!.href).toContain("google.com/maps/dir/");
     expect([...$("[data-secao-depois]")!.querySelectorAll("[data-cartao]")].map((x) => x.getAttribute("data-cartao"))).toEqual(["aA", "aG"]);
     const c = $("[data-cartao=aA]")!;
-    // o tipo de OS e o local (sem o nome do órgão contratante); sem a barra colorida na esquerda
+    // o tipo de OS e para onde ele vai (print real de 20/12): o CLIENTE e a cidade; a unidade "Matriz" (genérica, do
+    // cliente de uma unidade só) não entra; sem a barra colorida na esquerda
     expect(c.querySelector("[data-tipo-os-texto]")!.textContent).toBe("Preventiva");
-    expect(c.querySelector("[data-local-os]")!.textContent).toBe("Matriz");
-    expect(c.textContent).not.toContain("Hospital Santa Luzia");
+    expect(c.querySelector("[data-cliente-os]")!.textContent).toBe("Hospital Santa Luzia");
+    expect(c.querySelector("[data-cidade-os]")!.textContent).toContain("São Paulo");
+    expect(c.querySelector("[data-unidade-os]")).toBeNull();
     expect(c.querySelector("[data-cor-tipo], [data-barra-tipo]")).toBeNull();
     // o topo: a data pequena (longa, sem saudação nem nome), "Hoje" e a quantidade de serviços
     expect($("h1")!.textContent).toBe("Hoje");
@@ -326,10 +328,11 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     // ações (tocar abre). Sem Câmera (a foto é no local)
     expect(acoes($("[data-cartao=aB]")!)).toEqual(["Cheguei", "Como chegar", "Avisar que estou a caminho"]);
     expect(acoes(c)).toEqual([]);
-    expect(c.textContent).toContain("Matriz");
+    expect(c.textContent).toContain("Hospital Santa Luzia");
     act(() => root.unmount()); caixa.remove();
     await abrirMeuDia(cfg({ exibirDadosCliente: false, exibirContatosCliente: false }));
     expect(acoes($("[data-cartao=aB]")!)).toEqual(["Cheguei", "Avisar que estou a caminho"]);
+    expect($$("[data-local-os]")).toEqual([]); // sem os dados do cliente: nem cliente, nem unidade, nem cidade
     for (const id of ["aA", "aG"]) expect(acoes($(`[data-cartao=${id}]`)!), id).toEqual([]);
     expect($$("[data-rota]")).toEqual([]);
     expect($$("a[href^='tel:']")).toEqual([]);
@@ -467,6 +470,16 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     expect($("[data-aviso-conexao]")!.textContent).toMatch(/^Sem internet\. Lista guardada às \d\d:\d\d\. 1 gravação no celular, sobe quando voltar\.$/);
   });
 
+  it("o contador do topo conta só os serviços de HOJE: a OS parada de outro dia fica na seção dela (print real de 20/12)", async () => {
+    const original = meuDia.anteriores;
+    meuDia.anteriores = [{ ...cartao("aV", "09:00", "Indústria Alfa"), dia: "2026-10-12", status: "EM_ANDAMENTO", pausa: { clientId: "pV", motivo: "Chuva", inicio: "2026-10-12T15:00:00.000Z", impedimento: true } }] as never;
+    try {
+      await abrirMeuDia(undefined, 4); // as 3 de hoje e a parada
+      expect($("[data-resumo-dia]")!.textContent).toBe("3 serviços");
+      expect([...$("[data-secao-parado]")!.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["aV"]);
+    } finally { meuDia.anteriores = original; }
+  });
+
   it("selo de prioridade só quando merece destaque; toque ≥44px no cartão e nas ações", async () => {
     const original = meuDia.atividades;
     meuDia.atividades = [cartao("aB", "08:30", "Padaria Pão Quente", { prioridade: "URGENTE" }), cartao("aA", "14:00", "Hospital Santa Luzia")];
@@ -479,7 +492,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
       // o local sempre inteiro (sem cortar com reticências)
       const local = $("[data-cartao=aA] [data-local-os]")!;
       expect(local.className).not.toMatch(/line-clamp|truncate/);
-      expect(local.textContent).toBe("Matriz");
+      expect(local.querySelector("[data-cliente-os]")!.textContent).toBe("Hospital Santa Luzia");
       for (const el of [$("[data-cartao=aA] button"), $("[data-cartao=aB] [data-corpo-cartao]"), $("[data-cartao=aB] [data-rota]"), $("[data-cartao=aB] [data-cheguei]"), $("[data-cartao=aB] [data-aviso=A_CAMINHO]")]) expect(el!.className).toContain("touch-target");
     } finally { meuDia.atividades = original; }
   });

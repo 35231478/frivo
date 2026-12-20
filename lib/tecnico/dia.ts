@@ -29,7 +29,7 @@ const SELECT_CARTAO = {
       criadoPor: { select: { nome: true } },
       // Projetos (O-1, PR B): a obra e a etapa da OS (o cartão e "Detalhes" mostram)
       projetoVinculo: { select: { quantidadeExecutada: true, projeto: { select: { numero: true, titulo: true } }, etapa: { select: { nome: true, quantidadePrevista: true, unidadeQuantidade: true } } } },
-      cliente: { select: { nome: true, nomeFantasia: true, telefone: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
+      cliente: { select: { nome: true, nomeFantasia: true, telefone: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true, _count: { select: { unidades: { where: { ativo: true } } } } } },
       unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, latitude: true, longitude: true, telefone: true } },
     },
   },
@@ -58,6 +58,8 @@ export interface CartaoAtividade {
   unidade: string | null;
   /** A cidade do local de atendimento (o mesmo endereço do cartão e da rota): vai menor, ao lado do local, no Meu dia */
   cidade: string | null;
+  /** O cliente tem mais de uma unidade ativa: o Meu dia mostra a unidade mesmo com nome genérico ("Matriz", "Unidade 2") */
+  variasUnidades: boolean;
   endereco: string;
   rota: string | null;
   descricao: string;
@@ -126,7 +128,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     atividadeId: a.id, osId: os.id, osNumero: os.numero, titulo: a.titulo, tipoOs: a.tipoOs, status: statusNoApp(a.status, os.status), prioridade: os.prioridade,
     dataAgendada: a.dataAgendada, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null, hora: horaMarcada(a.dataAgendada, a.semHorario), duracaoMin: a.duracaoMin,
     cliente: (c.nomeFantasia ?? "").trim() || c.nome, telefone: (u?.telefone ?? c.telefone ?? "").trim() || null, unidade: u?.nome ?? null,
-    cidade: (local.cidade ?? "").trim() || null, endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
+    cidade: (local.cidade ?? "").trim() || null, variasUnidades: (c._count?.unidades ?? 0) > 1, endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
     chamado: os.origem === "PORTAL_CLIENTE", orientacao: juntarTextos(a.observacao, os.observacoes),
     prazo: prazoDefinido({ prazoAtividade: a.prazo, prazoOs: os.prazoExecucao }),
     equipamentos: a._count.equipamentos, atendidos: a.equipamentos.length, adicionais: a._count.servicosAdicionais,

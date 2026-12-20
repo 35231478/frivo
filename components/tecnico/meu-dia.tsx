@@ -485,7 +485,9 @@ export function MeuDia() {
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
   const op = { guardados, listaEm: r?.baixadoEm };
   const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], op);
-  const contador = d && d.tecnico ? contadorServicos(resumo.total, resumo.concluidas) : null;
+  // O contador do topo conta só os serviços de HOJE: a OS parada de outro dia aparece na seção dela (Parado)
+  const resumoHoje = resumoDoDia(d?.atividades ?? [], fila, [], op);
+  const contador = d && d.tecnico ? contadorServicos(resumoHoje.total, resumoHoje.concluidas) : null;
   // Nova tela inicial (direção A): a OS de agora em destaque, depois as paradas, as que vêm depois e as encerradas
   const leitura = (c: CartaoTela) => ({ guardado: guardados.get(c.atividadeId), listaEm: r?.baixadoEm });
   const g = gruposDoInicio(d?.atividades ?? [], d?.anteriores ?? [], (c) => situacaoNoInicio(c, fila, leitura(c)));

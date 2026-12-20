@@ -37,7 +37,7 @@ import { duracaoTexto } from "@/lib/tecnico/andamento";
 import { situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { identidadeDaOs } from "@/lib/tecnico/linha-os";
-import { dataLongaBR, linhaParado, listaVelha, localDoInicio, proximoEquipamento, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
+import { dataLongaBR, linhaParado, listaVelha, localDoInicio, localNumaLinha, proximoEquipamento, type SituacaoInicio } from "@/lib/tecnico/inicio-dia";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
@@ -266,13 +266,8 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
 
         <button type="button" onClick={abrir} className="block w-full text-left rounded-lg active:bg-white/10 touch-target" data-corpo-cartao>
           <h2 className="text-2xl font-bold leading-tight break-words" data-tipo-os-texto>{id.tipo}</h2>
-          {/* Para onde ele vai: o local (unidade com nome próprio, ou o cliente) e, menor, a cidade ao lado */}
-          {onde.lugar && (
-            <p className="mt-1 leading-snug break-words" data-local-os>
-              <span className="text-base font-semibold text-white">{onde.lugar}</span>
-              {onde.cidade && <span className="text-sm text-white/70" data-cidade-os> · {onde.cidade}</span>}
-            </p>
-          )}
+          {/* Para onde ele vai: o cliente; a unidade quando ajuda; a cidade menor, ao lado */}
+          <LocalDoCartao onde={onde} destaque />
           {semEndereco && <p className="mt-1 text-sm text-white/75" data-aviso-sem-endereco>Sem endereço no cadastro</p>}
           {extras.length > 0 && (
             <p className="mt-1 flex flex-wrap gap-x-3 text-sm font-semibold text-white/85" data-extras-destaque>
@@ -342,6 +337,31 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
 /* ───────── parado ───────── */
 
 /**
+ * O local do cartão: "Crm · Goiânia" numa linha; longo, o cliente numa linha e a unidade com a cidade na outra
+ * (quebra só entre as partes ou entre palavras, nunca corta com reticências). `destaque`: no cartão escuro.
+ */
+function LocalDoCartao({ onde, destaque }: { onde: ReturnType<typeof localDoInicio>; destaque?: boolean }) {
+  if (!onde.cliente) return null;
+  const forte = destaque ? "text-base font-semibold text-white" : "text-sm text-ink-muted";
+  const fraco = destaque ? "text-sm text-white/70" : "text-sm text-ink-subtle";
+  const unidade = destaque ? "text-base text-white/90" : "text-sm text-ink-muted";
+  // Com unidade e longo, o cliente fica sozinho na primeira linha e a unidade + cidade vão para a de baixo
+  const clienteSozinho = !!onde.unidade && !localNumaLinha(onde, destaque ? 32 : 28);
+  // Cada parte quebra inteira para a linha de baixo; o "·" fica à esquerda dela e some quando ela abre a linha
+  // (a faixa é puxada 0,75rem para fora e cortada pelo overflow)
+  const parte = "relative min-w-0 break-words pl-3 before:absolute before:left-0 before:w-3 before:text-center before:content-['·']";
+  return (
+    <span className={cn("block overflow-hidden leading-snug", destaque && "mt-1")} data-local-os data-uma-linha={(!!onde.unidade && !clienteSozinho) || undefined}>
+      <span className="-ml-3 flex flex-wrap items-baseline">
+        <span className={cn(parte, forte, clienteSozinho && "basis-full")} data-cliente-os>{onde.cliente}</span>
+        {onde.unidade && <span className={cn(parte, unidade)} data-unidade-os>{onde.unidade}</span>}
+        {onde.cidade && <span className={cn(parte, fraco)} data-cidade-os>{onde.cidade}</span>}
+      </span>
+    </span>
+  );
+}
+
+/**
  * A OS pausada ou de outro dia, compacta: o ícone de pausa, o tipo, a unidade, o motivo e desde quando ("Pausada por
  * chuva · desde 06/12") e "Retomar" (grava a retomada, como o botão da OS, e abre a OS). Sem prazo nem "Atrasada".
  */
@@ -380,7 +400,7 @@ export function CartaoParado({ c, fila, guardado, listaEm, comentariosNovos = 0 
         </span>
         <span className="min-w-0 flex-1 leading-snug">
           <span className="block font-semibold text-ink break-words" data-tipo-os-texto>{id.tipo}</span>
-          {onde.lugar && <span className="block text-sm text-ink-muted break-words" data-local-os>{onde.lugar}</span>}
+          <LocalDoCartao onde={onde} />
           <span className={cn("block text-sm font-semibold", pausa ? "text-atencao-texto" : "text-ink-muted")} data-linha-parado data-pausa-linha={pausa?.motivo}>{linha.texto}</span>
           {comentariosNovos > 0 && <span className="block text-sm font-semibold text-ink" data-cartao-comentarios={comentariosNovos}>{textoComentarios(comentariosNovos)}</span>}
         </span>
@@ -425,7 +445,7 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
         </span>
         <span className="min-w-0 flex-1 leading-snug">
           <span className={cn("block font-semibold break-words", encerrada ? "text-ink-muted" : "text-ink")} data-tipo-os-texto>{id.tipo}</span>
-          {onde.lugar && <span className="block text-sm text-ink-muted break-words" data-local-os>{onde.lugar}</span>}
+          <LocalDoCartao onde={onde} />
           {(rotulo || extras.length > 0) && (
             <span className="flex flex-wrap gap-x-3 text-sm text-ink-muted" data-estado-linha>
               {rotulo && <span data-status={estado}>{rotulo}</span>}

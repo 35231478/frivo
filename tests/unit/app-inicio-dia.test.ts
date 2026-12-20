@@ -137,7 +137,7 @@ describe("nova tela inicial: o aviso de conexão só quando importa", () => {
   });
 });
 
-describe("para onde o técnico vai: o local do cartão (pedido de 20/12)", () => {
+describe("para onde o técnico vai: cliente, unidade quando ajuda, cidade (print real de 20/12)", () => {
   it("a cidade do cartão: a do servidor; nas listas antigas, a do fim do endereço", async () => {
     const { cidadeDoCartao } = await import("@/lib/tecnico/inicio-dia");
     expect(cidadeDoCartao({ cidade: "Goiânia", endereco: "" })).toBe("Goiânia");
@@ -147,30 +147,47 @@ describe("para onde o técnico vai: o local do cartão (pedido de 20/12)", () =>
     expect(cidadeDoCartao({ cidade: null, endereco: "" })).toBeNull();
   });
 
-  it("unidade só com o nome da cidade: o local é o cliente, com a cidade ao lado", async () => {
-    const { localDoInicio } = await import("@/lib/tecnico/inicio-dia");
-    expect(localDoInicio({ unidade: "Goiânia", cliente: "Escola Estadual Centro", endereco: "Rua 1 — Centro, Goiânia/GO", cidade: "Goiânia" }, true))
-      .toEqual({ lugar: "Escola Estadual Centro", cidade: "Goiânia" });
-    // sem acento e caixa diferente ainda é a cidade; e a cidade sai do endereço nas listas antigas
-    expect(localDoInicio({ unidade: "GOIANIA", cliente: "Indústria Alfa", endereco: "Av. 2 — Setor Sul, Goiânia/GO" }, true))
-      .toEqual({ lugar: "Indústria Alfa", cidade: "Goiânia" });
+  it("nomes genéricos de unidade", async () => {
+    const { unidadeGenerica } = await import("@/lib/tecnico/inicio-dia");
+    for (const n of ["Principal", "MATRIZ", "Sede", "Unidade 1", "Unidade nº 2", "Filial 3", "Unidade Principal", "Sede principal", "Única", "", null, "1"])
+      expect(unidadeGenerica(n), String(n)).toBe(true);
+    for (const n of ["Colégio Estadual João Carneiro dos Santos", "Bloco Administrativo", "Hospital Norte", "Escola Estadual Centro"])
+      expect(unidadeGenerica(n), n).toBe(false);
   });
 
-  it("unidade com nome próprio: o local é a unidade (o órgão contratante não aparece)", async () => {
-    const { localDoInicio } = await import("@/lib/tecnico/inicio-dia");
-    expect(localDoInicio({ unidade: "Escola Estadual Centro", cliente: "Secretaria de Educação", endereco: "", cidade: "Goiânia" }, true))
-      .toEqual({ lugar: "Escola Estadual Centro", cidade: "Goiânia" });
+  it("OS-4480 (cliente com uma unidade 'Principal'): Crm · Goiânia, sem a unidade", async () => {
+    const { localDoInicio, localNumaLinha } = await import("@/lib/tecnico/inicio-dia");
+    const l = localDoInicio({ unidade: "Principal", cliente: "Crm", endereco: "Rua 1 — Centro, Goiânia/GO", cidade: "Goiânia", variasUnidades: false }, true);
+    expect(l).toEqual({ cliente: "Crm", unidade: null, cidade: "Goiânia" });
+    expect(localNumaLinha(l, 32)).toBe(true);
+    // lista antiga, sem `variasUnidades`: o genérico também fica de fora
+    expect(localDoInicio({ unidade: "Principal", cliente: "Crm", endereco: "Rua 1 — Centro, Goiânia/GO" }, true)).toEqual({ cliente: "Crm", unidade: null, cidade: "Goiânia" });
   });
 
-  it("sem unidade: o cliente; sem nada, o endereço; a cidade igual ao local não repete", async () => {
-    const { localDoInicio } = await import("@/lib/tecnico/inicio-dia");
-    expect(localDoInicio({ unidade: null, cliente: "Clínica Vida", endereco: "", cidade: null }, true)).toEqual({ lugar: "Clínica Vida", cidade: null });
-    expect(localDoInicio({ unidade: null, cliente: "", endereco: "Rua 3 — Centro, Anápolis/GO" }, true)).toEqual({ lugar: "Rua 3, Centro, Anápolis/GO", cidade: "Anápolis" });
-    expect(localDoInicio({ unidade: "Anápolis", cliente: "", endereco: "", cidade: "Anápolis" }, true)).toEqual({ lugar: "Anápolis", cidade: null });
+  it("unidade com nome próprio: cliente · unidade · cidade; longo vai em duas linhas", async () => {
+    const { localDoInicio, localNumaLinha } = await import("@/lib/tecnico/inicio-dia");
+    const l = localDoInicio({ unidade: "Colégio Estadual João Carneiro dos Santos", cliente: "Conselho Regional de Educação", endereco: "", cidade: "Aparecida de Goiânia" }, true);
+    expect(l).toEqual({ cliente: "Conselho Regional de Educação", unidade: "Colégio Estadual João Carneiro dos Santos", cidade: "Aparecida de Goiânia" });
+    expect(localNumaLinha(l, 32)).toBe(false);
   });
 
-  it("'Exibir dados do cliente' desligado: nem local nem cidade", async () => {
+  it("cliente com várias unidades: a unidade entra mesmo com nome genérico", async () => {
     const { localDoInicio } = await import("@/lib/tecnico/inicio-dia");
-    expect(localDoInicio({ unidade: "Escola", cliente: "Sec", endereco: "x", cidade: "Goiânia" }, false)).toEqual({ lugar: null, cidade: null });
+    expect(localDoInicio({ unidade: "Matriz", cliente: "Rede Bom Preço", endereco: "", cidade: "Anápolis", variasUnidades: true }, true))
+      .toEqual({ cliente: "Rede Bom Preço", unidade: "Matriz", cidade: "Anápolis" });
+  });
+
+  it("a unidade que só repete a cidade ou o cliente não entra; a cidade igual ao cliente não repete", async () => {
+    const { localDoInicio } = await import("@/lib/tecnico/inicio-dia");
+    expect(localDoInicio({ unidade: "Goiânia", cliente: "Escola Estadual Centro", endereco: "", cidade: "Goiânia", variasUnidades: true }, true))
+      .toEqual({ cliente: "Escola Estadual Centro", unidade: null, cidade: "Goiânia" });
+    expect(localDoInicio({ unidade: "Clínica Vida", cliente: "CLINICA VIDA", endereco: "", cidade: null }, true)).toEqual({ cliente: "CLINICA VIDA", unidade: null, cidade: null });
+    expect(localDoInicio({ unidade: null, cliente: "Anápolis", endereco: "", cidade: "Anápolis" }, true)).toEqual({ cliente: "Anápolis", unidade: null, cidade: null });
+  });
+
+  it("sem cliente: a unidade ou o endereço no lugar; privacidade: nada", async () => {
+    const { localDoInicio } = await import("@/lib/tecnico/inicio-dia");
+    expect(localDoInicio({ unidade: null, cliente: "", endereco: "Rua 3 — Centro, Anápolis/GO" }, true)).toEqual({ cliente: "Rua 3, Centro, Anápolis/GO", unidade: null, cidade: "Anápolis" });
+    expect(localDoInicio({ unidade: "Escola", cliente: "Sec", endereco: "x", cidade: "Goiânia" }, false)).toEqual({ cliente: null, unidade: null, cidade: null });
   });
 });
