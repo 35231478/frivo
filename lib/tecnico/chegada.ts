@@ -34,7 +34,7 @@ export interface Guardado {
    * T1 (2): os equipamentos da atividade para os detalhes na linha. Varredura g1-12: a mesma linha da lista da OS — a
    * sala (sem sala, o nome) e a linha curta (tipo, marca e o QR; sem QR, a TAG), de lib/tecnico/equipamento-na-lista
    */
-  listaEquipamentos?: { id: string; sala: string; curto: string }[];
+  listaEquipamentos?: { id: string; sala: string; curto: string; /** Nova tela inicial: já resolvido (o "Próximo" pula) */ resolvido?: boolean }[];
 }
 
 /** O que o card aproveita de um retrato guardado. */
@@ -48,7 +48,7 @@ export function guardadoDoRetrato(r: RetratoAtividade, salvoEm: number, fila?: O
     const qrDe = (id: string) => r.equipamentosUnidade?.find((u) => u.id === id)?.qr?.codigo ?? null;
     g.listaEquipamentos = ordemNoApp(lista).map((e) => {
       const l = linhaDoEquipamento(e.equipamento);
-      return { id: e.equipamento.id, sala: l.sala, curto: textoCurto(l, qrDe(e.equipamento.id)) };
+      return { id: e.equipamento.id, sala: l.sala, curto: textoCurto(l, qrDe(e.equipamento.id)), resolvido: resolvido(e) };
     });
   }
   return g;
@@ -56,8 +56,9 @@ export function guardadoDoRetrato(r: RetratoAtividade, salvoEm: number, fila?: O
 
 /** T1 (4): resolvido = atendido e completo, ou marcado como não atendido (o técnico já decidiu) */
 export function equipamentosResolvidos(lista: readonly EquipamentoTela[]): { total: number; resolvidos: number } {
-  return { total: lista.length, resolvidos: lista.filter((e) => (e.feito && e.completo) || naoAtendido(e)).length };
+  return { total: lista.length, resolvidos: lista.filter(resolvido).length };
 }
+const resolvido = (e: EquipamentoTela) => (e.feito && e.completo) || naoAtendido(e);
 
 /** A execução da OS abre? Agendada só depois do "Cheguei" de hoje; qualquer outra situação, sim. */
 export function podeEntrar(status: string, avisos: AvisosTela | null | undefined, agora: number = Date.now()): boolean {

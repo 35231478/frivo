@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BotaoVoltar, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
-import { AlertTriangle, CheckCircle2, Loader2, QrCode, RefreshCw, WifiOff } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, WifiOff } from "lucide-react";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { cn, formatarData } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
@@ -14,7 +14,6 @@ import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { destinoDoQr, MSG_FICHA_SEM_SINAL, type AtendimentoFicha, type AtividadeDoDia, type DestinoQr, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
 import { toqueLeve } from "@/lib/haptico";
 import { SeloGarantia } from "@/components/tecnico/garantia";
-import { ATALHO_DIA, ICONE_ATALHO } from "@/components/tecnico/atalho-dia";
 
 /** Para onde o QR lido leva, com as OS do dia guardadas no aparelho (funciona sem sinal). */
 export function useDestinoQr() {
@@ -40,27 +39,21 @@ export function irParaDestino(d: DestinoQr, online = typeof navigator === "undef
   return true;
 }
 
-/** "Ler QR do equipamento" no Meu dia: aponta a câmera e o app abre o equipamento certo. */
-export function BotaoQrEquipamento({ atividadeIds }: { atividadeIds: string[] }) {
-  const { usuario } = useTecnico();
-  const [aberto, setAberto] = useState(false);
+/** Nova tela inicial: o rótulo do leitor no "+" do Meu dia (o título da câmera é o mesmo) */
+export const ROTULO_ESCANEAR = "Escanear etiqueta";
+
+/**
+ * "Escanear etiqueta" no "+" do Meu dia: aponta a câmera e o app abre o equipamento certo (na OS de hoje, na unidade
+ * ou a ficha). A gaveta do "+" fecha antes e o leitor abre sozinho (components/tecnico/inicio-dia).
+ */
+export function LeitorQrDoDia({ atividadeIds, onFechar }: { atividadeIds: string[]; onFechar: () => void }) {
   const destino = useDestinoQr();
   async function ler(valor: string) {
-    setAberto(false);
+    onFechar();
     toqueLeve();
     irParaDestino(await destino(valor, atividadeIds));
   }
-  // Sem o módulo QR Codes a etiqueta não existe para a empresa (o servidor também recusa a ficha)
-  if (usuario.qrcodes === false) return null;
-  return (
-    <>
-      {/* Atalho da linha do Meu dia */}
-      <button type="button" onClick={() => setAberto(true)} data-ler-qr-dia aria-label="Ler QR do equipamento" className={ATALHO_DIA}>
-        <QrCode className={ICONE_ATALHO} aria-hidden /> Ler QR
-      </button>
-      {aberto && <ScannerQR onFechar={() => setAberto(false)} onLer={ler} />}
-    </>
-  );
+  return <ScannerQR titulo={ROTULO_ESCANEAR} onFechar={onFechar} onLer={ler} />;
 }
 
 type Estado = { fase: "carregando" } | { fase: "ok"; ficha: FichaEquipamento } | { fase: "erro"; texto: string; semSinal?: boolean; tentar?: boolean };

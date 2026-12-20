@@ -129,7 +129,7 @@ describe("a barra em cápsula: o desenho", () => {
     expect(bolha()!.style.transform).toBe("translateX(0%)");
   });
 
-  it("T1 (19): na OS o cabeçalho é o lugar da barra fina (sem a marca); o \"Meu dia\" de baixo volta à lista e a marca reaparece", async () => {
+  it("T1 (19): na OS o cabeçalho é o lugar da barra fina (sem a marca); o \"Meu dia\" de baixo volta à lista (o topo do início: sem marca, com 'Hoje')", async () => {
     await abrirApp(USUARIO, "/tecnico?ver=os&a=a1");
     await esperar();
     const topo = $("[data-topo-app]")!;
@@ -139,11 +139,14 @@ describe("a barra em cápsula: o desenho", () => {
     await tocar("dia");
     expect(new URL(window.location.href).searchParams.get("ver")).toBeNull();
     expect($("[data-topo-app]")!.hasAttribute("data-topo-interno")).toBe(false);
-    expect($("[data-topo-app]")!.textContent).toContain("Frivo");
+    // Nova tela inicial (direção A, 20/12): no Meu dia o topo fica limpo e a tela diz "Hoje"
+    expect($("[data-topo-app]")!.hasAttribute("data-topo-inicio")).toBe(true);
+    await esperarAte(() => !!$("[data-cabecalho-inicio]"), "cabeçalho do início");
+    expect($("[data-cabecalho-inicio] h1")!.textContent).toBe("Hoje");
   });
 
-  it("prints 05/12: no Meu dia a 390 px a marca não sai cortada — só 'Frivo' com o ícone, sem reticências, ao lado da localização, da sincronização e do avatar", async () => {
-    await abrirApp();
+  it("prints 05/12: a 390 px a marca não sai cortada — só 'Frivo' com o ícone, sem reticências, ao lado da localização, da sincronização e do avatar (nas abas fora do Meu dia)", async () => {
+    await abrirApp(USUARIO, "/tecnico?ver=agenda");
     const topo = $("[data-topo-app]")!;
     const marca = topo.querySelector("[data-marca-topo]")!;
     expect(marca.textContent!.trim()).toBe("Frivo");

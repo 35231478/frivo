@@ -105,7 +105,8 @@ describe("câmera em tela cheia, fora do rodapé com desfoque", () => {
     // o topo fica preso no alto da área, com a área do relógio
     const app = fs.readFileSync(path.join(RAIZ, "components/tecnico/app-tecnico.tsx"), "utf8");
     expect(app).toMatch(/className="app-tecnico-rolagem bg-surface-page campo-sol" data-rolagem-app/);
-    expect(app).toMatch(/<header ref=\{topo\} className="sticky top-0 z-30 bg-white border-b border-surface-border safe-top"/);
+    // (Meu dia, direção A: no início o topo fica na cor da página, sem a linha; nas outras telas, branco com a linha)
+    expect(app).toMatch(/<header ref=\{topo\} className=\{cn\("sticky top-0 z-30 safe-top", inicio \? "bg-surface-page" : "bg-white border-b border-surface-border"\)\}/);
   });
 
   it("a posição guardada, o 'voltar ao alto' e o título ao rolar usam a área do app; fora dela, a janela", async () => {
