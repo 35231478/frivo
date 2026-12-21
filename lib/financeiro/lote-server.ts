@@ -9,6 +9,7 @@ import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { descreverAlteracoes } from "@/lib/financeiro/conta-receber-gestao";
 import { estornarRecebimento } from "@/lib/financeiro/perda-estorno-server";
+import { ACOES_LOTE_TRAVADAS, MSG_LOTE_CONCILIADA, contasConciliadas } from "@/lib/financeiro/conciliacao-guarda";
 import { temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { lerRateio, redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { acompanharValorNoRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
@@ -99,6 +100,11 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
       const regra = { ...linha, notas: linha.notasFiscais, renegociacao: await ehRenegociacao(tx, linha), rateio };
       contas.set(id, regra);
       itens.push({ id, numero: linha.numero, motivo: motivoLoteReceber(p.acao, regra, p.vencimento ?? undefined, p.contaBancariaId, extra), saldo: saldoDaConta(linha) });
+    }
+    // Conta com baixa conciliada com o extrato do banco: só a descrição muda (lib/financeiro/conciliacao-guarda)
+    if (ACOES_LOTE_TRAVADAS.has(p.acao)) {
+      const conciliadas = await contasConciliadas(tx, p.empresaId, "receber", ids);
+      for (const it of itens) if (!it.motivo && conciliadas.has(it.id)) it.motivo = MSG_LOTE_CONCILIADA;
     }
     const resumo = resumoLote(itens);
     const feitas: ItemFeito[] = [];
@@ -212,6 +218,11 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
       const regra = { ...linha, rateio: p.acao === "valor" ? await lerRateioPagar(tx, linha.id) : null };
       contas.set(id, regra);
       itens.push({ id, numero: linha.numero, motivo: motivoLotePagar(p.acao, regra, p.vencimento ?? undefined, p.contaBancariaId, extra), saldo: Number(linha.saldoRestante) });
+    }
+    // Conta com baixa conciliada com o extrato do banco: só a descrição muda (lib/financeiro/conciliacao-guarda)
+    if (ACOES_LOTE_TRAVADAS.has(p.acao)) {
+      const conciliadas = await contasConciliadas(tx, p.empresaId, "pagar", ids);
+      for (const it of itens) if (!it.motivo && conciliadas.has(it.id)) it.motivo = MSG_LOTE_CONCILIADA;
     }
     const resumo = resumoLote(itens);
     const feitas: ItemFeito[] = [];

@@ -233,6 +233,16 @@ describe("tela: importações na Implantação", () => {
     expect($$("[role='dialog'] button").map((b) => b.textContent)).toContain("Fechar");
   });
 
+  it("conta da importação conciliada com o extrato do banco: a prévia diz por quê e não há botão de desfazer", async () => {
+    const bloqueio = "Não dá para desfazer: a conta CR-7 tem baixa conciliada com o extrato do banco. Desfaça a conciliação antes, na conta financeira (Conciliação bancária), e desfaça a importação depois.";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...PREVIA, lote: { ...PREVIA.lote, entidade: "receitas" }, bloqueio }), { status: 200 })));
+    await render([L({ entidade: "receitas" })]);
+    await clicar("[data-acao='ver-lote']");
+    expect($("[data-previa-bloqueio]")!.textContent).toBe(bloqueio);
+    expect($("[data-acao='confirmar-desfazer']")).toBeNull();
+    expect($$("[role='dialog'] button").map((b) => b.textContent)).toContain("Fechar");
+  });
+
   it("erro no desfazer (algo mudou no meio): mostra a mensagem, o diálogo fica e nada recarrega", async () => {
     vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => init?.method === "POST"
       ? new Response(JSON.stringify({ erro: "O registro Clínica Alfa (fictícia) mudou durante o desfazer. Tente de novo." }), { status: 409 })

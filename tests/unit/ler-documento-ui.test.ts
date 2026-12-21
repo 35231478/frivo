@@ -33,8 +33,8 @@ const XML_4521 = readFileSync(path.resolve(__dirname, "fixtures/nfe/nfe-4521-fri
 const CHAVE_4521 = "35261011222333000181550010000045211000045217";
 const BOLETO = "10492006506100010004200997263900989810000021403";
 const completa = (l: LeituraDocumento, fornecedor: { id: string; nome: string; ativo: boolean } | null, avisosLeitura: string[] = [],
-  categoria: { id: string; nome: string; vezes: number; de: number } | null = null) =>
-  ({ leitura: l, ...camposDaLeitura(l), conferir: ["valor", "vencimento"], fornecedor, categoria, avisos: avisosLeitura });
+  categoria: { id: string; nome: string; vezes: number; de: number } | null = null, duplicadas: unknown[] = []) =>
+  ({ leitura: l, ...camposDaLeitura(l), conferir: ["valor", "vencimento"], fornecedor, categoria, duplicadas, avisos: avisosLeitura });
 
 let root: Root;
 let caixa: HTMLDivElement;
@@ -336,6 +336,93 @@ describe("Ler documento: categoria pelo histórico e documento anexado (PR3)", (
     await esperar();
     expect(anexosNaTela()).toEqual([]);
     expect(txt($("[data-aviso-leitura]"))).toContain("O arquivo tem mais de 5 MB e não vai anexado na conta.");
+  });
+});
+
+describe("Ler documento: aviso de duplicidade e o documento vindo do chat (PR4)", () => {
+  const DUP_CHAVE = { tipo: "conta", id: "cp-velha", numero: "CP-0041", descricao: "NF-e 4521 · Frigelar", vencimento: "2026-11-14", valor: 583.1, motivo: "chave" };
+  const DUP_VALOR = { tipo: "conta", id: "cp-mao", numero: "CP-0050", descricao: "Gás R-410A", vencimento: "2026-12-05", valor: 1453, motivo: "valor" };
+  const criada = { status: 201, corpo: { id: "cp1" } };
+  let antes: typeof respostas;
+  beforeEach(() => { antes = { ...respostas }; respostas["POST /api/contas-pagar"] = criada; respostas["POST /api/contas-pagar/cp1/anexos"] = { status: 201, corpo: [] }; });
+  afterEach(() => { for (const k of Object.keys(respostas)) delete respostas[k]; Object.assign(respostas, antes); });
+
+  it("mesma chave: o aviso no topo com a conta que já existe (abre em outra aba); sem cara de IA", async () => {
+    leituraResposta = { status: 200, corpo: completa(lerXmlNfeDespesa(XML_4521), { id: "f1", nome: "Frigelar", ativo: true }, [], null, [DUP_CHAVE]) };
+    await montar();
+    await enviarArquivo(XML_4521, "nfe-4521.xml");
+    const aviso = $("[data-aviso-duplicidade]")!;
+    expect(aviso).not.toBeNull();
+    expect(txt(aviso)).toContain("Esta NF-e já foi lançada em outra conta.");
+    expect(txt(aviso)).toContain("Conta CP-0041 · NF-e 4521 · Frigelar · R$ 583,10 · vence 14/11/2026");
+    const link = aviso.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe("/financeiro/contas-pagar?conta=cp-velha");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(txt($("[data-aviso-leitura]"))).not.toMatch(/\bIA\b|intelig/i);
+  });
+
+  it("Salvar pergunta antes; 'Voltar e conferir' não grava nada; 'Salvar mesmo assim' grava", async () => {
+    leituraResposta = { status: 200, corpo: completa(lerXmlNfeDespesa(XML_4521), { id: "f1", nome: "Frigelar", ativo: true }, [], { id: "cat1", nome: "Peças", vezes: 1, de: 1 }, [DUP_CHAVE]) };
+    const perguntas: string[] = [];
+    let resposta = false;
+    vi.stubGlobal("confirm", vi.fn((m: string) => { perguntas.push(m); return resposta; }));
+    await montar();
+    await enviarArquivo(XML_4521, "nfe-4521.xml");
+    await clicar($("[data-salvar]"));
+    expect(perguntas).toEqual(["Esta NF-e já foi lançada em outra conta. Salvar mesmo assim?"]);
+    expect(posts("/api/contas-pagar")).toHaveLength(0);
+    // A tela continua como estava (nada perdido)
+    expect($("[data-aviso-duplicidade]")).not.toBeNull();
+    resposta = true;
+    await clicar($("[data-salvar]"));
+    expect(perguntas).toHaveLength(2);
+    expect(posts("/api/contas-pagar")).toHaveLength(1);
+  });
+
+  it("sem duplicidade: nenhum aviso e o Salvar não pergunta", async () => {
+    leituraResposta = { status: 200, corpo: completa(lerXmlNfeDespesa(XML_4521), { id: "f1", nome: "Frigelar", ativo: true }, [], { id: "cat1", nome: "Peças", vezes: 1, de: 1 }) };
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal("confirm", confirm);
+    await montar();
+    await enviarArquivo(XML_4521, "nfe-4521.xml");
+    expect($("[data-aviso-duplicidade]")).toBeNull();
+    await clicar($("[data-salvar]"));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(posts("/api/contas-pagar")).toHaveLength(1);
+  });
+
+  it("os textos por motivo: boleto, mesmo fornecedor + valor + vencimento e a NF-e em Notas de compra", async () => {
+    const { tituloDuplicidade, linhaDuplicidade } = await import("@/components/financeiro/lancamento/ler-documento");
+    expect(tituloDuplicidade([])).toBeNull();
+    expect(tituloDuplicidade([{ ...DUP_CHAVE, motivo: "boleto" } as any])).toBe("Este boleto já foi lançado em outra conta.");
+    expect(tituloDuplicidade([DUP_VALOR as any])).toBe("Já existe conta deste fornecedor com o mesmo valor e vencimento.");
+    expect(tituloDuplicidade([DUP_CHAVE, { ...DUP_CHAVE, id: "x" }] as any)).toBe("Esta NF-e já foi lançada em outras contas.");
+    const nota = { tipo: "nota", id: "n1", numero: "4855", descricao: "REFRIGAS", vencimento: null, valor: 2856, motivo: "chave" } as any;
+    expect(tituloDuplicidade([nota])).toBe("Esta NF-e já está em Notas de compra (nº 4855).");
+    expect(linhaDuplicidade(nota).replace(/\s/g, " ")).toBe("NF-e 4855 · REFRIGAS · R$ 2.856,00");
+  });
+
+  it("vindo do chat (?documento=): abre preenchida com a leitura guardada na aba, com o arquivo na aba Anexo", async () => {
+    const { guardarDocumento } = await import("@/components/financeiro/lancamento/documento-pendente");
+    const lc = completa(lerXmlNfeDespesa(XML_4521), { id: "f1", nome: "Frigelar", ativo: true }, [], null, [DUP_CHAVE]);
+    const id = guardarDocumento(lc as any, new File([XML_4521], "nfe-4521.xml", { type: "text/xml" }));
+    await montar({ documentoId: id });
+    expect(txt($("[data-aviso-leitura]"))).toContain("Preenchido pela NF-e 4521. Confira os campos marcados.");
+    expect($("[data-aviso-duplicidade]")).not.toBeNull();
+    expect(valorDe("descricao")).toBe("NF-e 4521 · Frigelar");
+    expect([...document.querySelectorAll("[data-aba-anexo] [data-anexo]")].map((li) => txt(li.querySelector("[title]")))).toEqual(["nfe-4521.xml"]);
+    // A leitura veio da memória da aba: nenhuma chamada nova à leitura
+    expect(posts("/api/contas-pagar/ler-documento")).toHaveLength(0);
+  });
+
+  it("documento que não está mais na aba (recarregou) ou módulo desligado: a Nova abre em branco", async () => {
+    const { guardarDocumento } = await import("@/components/financeiro/lancamento/documento-pendente");
+    await montar({ documentoId: "nao-existe" });
+    expect($("[data-aviso-leitura]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    const id = guardarDocumento(completa(lerXmlNfeDespesa(XML_4521), null) as any, null);
+    await montar({ documentoId: id }, ["frivoIa"]);
+    expect($("[data-aviso-leitura]")).toBeNull();
   });
 });
 

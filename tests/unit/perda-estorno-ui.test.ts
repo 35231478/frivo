@@ -202,6 +202,44 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
     expect(avisos.toast).toHaveBeenCalledWith(expect.stringMatching(/^Estorno de R\$\s?300,00 em CR-2026-0042\. O valor volta a faltar\.$/), "sucesso");
   });
 
+  it("modal Estornar: recebimento conciliado com o extrato do banco mostra a linha do banco e 'Desfazer conciliação e estornar'", async () => {
+    respostas["GET /api/contas-receber/cr1/recebimentos"] = { status: 200, corpo: [
+      { id: "r1", valor: 300, data: "2026-11-05T00:00:00.000Z", origem: "MANUAL", formaPagamento: "PIX", usuario: "Ana", estornadoEm: null },
+    ] };
+    const linha = { itemId: "it1", dia: "2026-11-05", valor: 300, descricao: "PIX JOAO", conta: "Itaú", contaId: "cb1" };
+    respostas["POST /api/contas-receber/cr1/recebimentos/estornar"] = { status: 409, corpo: { erro: "Conciliado com o extrato do banco (…).", codigo: "CONCILIADO", linhasBanco: [linha], podeDesfazer: true } };
+    await menu({ valorRecebido: 300 });
+    await clicar(itemMenu("estornar"));
+    await digitar($('textarea[aria-label="Motivo do estorno"]'), "Lançado na conta errada");
+    await clicar($("[data-confirmar-estorno]"));
+    expect(txt($("[data-aviso-conciliado]"))).toMatch(/^Conciliado com o extrato do banco\. Para estornar, desfaça a conciliação antes\./);
+    expect(txt($("[data-linhas-banco]"))).toMatch(/^05\/11\/2026 · Itaú · PIX JOAO\s?R\$\s?300,00\s?Ver no extrato$/);
+    expect($<HTMLAnchorElement>("[data-ver-conciliacao]")!.getAttribute("href")).toBe("/financeiro/contas-financeiras/cb1?aba=movimentacoes&mes=2026-11");
+    expect($<HTMLButtonElement>("[data-confirmar-estorno]")!.disabled).toBe(true);
+    expect(avisos.toast).not.toHaveBeenCalled();
+    respostas["POST /api/contas-receber/cr1/recebimentos/estornar"] = { status: 200, corpo: { ok: true } };
+    await clicar($("[data-desfazer-conciliacao]"));
+    expect(enviados("POST").map((c) => c.corpo)).toEqual([
+      { recebimentoId: "r1", motivo: "Lançado na conta errada" },
+      { recebimentoId: "r1", motivo: "Lançado na conta errada", desfazerConciliacao: true },
+    ]);
+    expect(avisos.toast).toHaveBeenCalledWith(expect.stringMatching(/A linha do banco voltou para as pendentes da conciliação\. O valor volta a faltar\.$/), "sucesso");
+  });
+
+  it("modal Estornar conciliado, sem acesso ao fluxo de caixa: só o aviso, sem o botão de desfazer", async () => {
+    respostas["GET /api/contas-receber/cr1/recebimentos"] = { status: 200, corpo: [
+      { id: "r1", valor: 300, data: "2026-11-05T00:00:00.000Z", origem: "MANUAL", formaPagamento: "PIX", usuario: "Ana", estornadoEm: null },
+    ] };
+    respostas["POST /api/contas-receber/cr1/recebimentos/estornar"] = { status: 409, corpo: { erro: "Conciliado.", codigo: "CONCILIADO", linhasBanco: [], podeDesfazer: false } };
+    await menu({ valorRecebido: 300 });
+    await clicar(itemMenu("estornar"));
+    await digitar($('textarea[aria-label="Motivo do estorno"]'), "Lançado na conta errada");
+    await clicar($("[data-confirmar-estorno]"));
+    expect($("[data-aviso-conciliado]")).not.toBeNull();
+    expect($("[data-desfazer-conciliacao]")).toBeNull();
+    expect($("[data-sem-desfazer]")).not.toBeNull();
+  });
+
   it("modal Estornar: a baixa antiga (recebida antes do histórico) aparece como uma opção e vai sem recebimentoId", async () => {
     respostas["GET /api/contas-receber/cr1/recebimentos"] = { status: 200, corpo: [] };
     await menu({ status: "RECEBIDO", valorRecebido: 0 });

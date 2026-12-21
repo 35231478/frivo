@@ -1,5 +1,6 @@
 "use client";
 
+import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState } from "react";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
@@ -994,23 +995,28 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
   }, [conta.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const valorEscolhido = escolhido === "ANTIGA" ? conta.valor : lista?.find((r) => r.id === escolhido)?.valor ?? 0;
-  async function estornar() {
+  // Conciliado com o extrato do banco: o servidor recusa e a tela oferece "Desfazer conciliação e estornar"
+  const [conciliado, setConciliado] = useState<BloqueioConciliado | null>(null);
+  async function estornar(desfazerConciliacao = false) {
     if (!escolhido) { setErro("Escolha o recebimento a estornar."); return; }
     const inv = motivoTextoInvalido(motivo, "o motivo do estorno");
     if (inv) { setErro(inv); return; }
     setErro(""); setSalvando(true);
-    const e = await enviar(`/api/contas-receber/${conta.id}/recebimentos/estornar`, "POST", {
-      ...(escolhido !== "ANTIGA" && { recebimentoId: escolhido }), motivo: motivo.trim(),
+    const { erro: e, dados } = await enviarComResposta(`/api/contas-receber/${conta.id}/recebimentos/estornar`, "POST", {
+      ...(escolhido !== "ANTIGA" && { recebimentoId: escolhido }), motivo: motivo.trim(), ...(desfazerConciliacao && { desfazerConciliacao: true }),
     });
     setSalvando(false);
+    const bloqueio = e ? lerBloqueioConciliado(dados) : null;
+    if (bloqueio) { setConciliado(bloqueio); return; }
     if (e) { setErro(e); return; }
-    toast(`Estorno de ${formatarMoeda(valorEscolhido)} em ${conta.numero}. O valor volta a faltar.`, "sucesso");
+    const voltou = desfazerConciliacao ? MSG_LINHA_VOLTOU : "";
+    toast(`Estorno de ${formatarMoeda(valorEscolhido)} em ${conta.numero}.${voltou} O valor volta a faltar.`, "sucesso");
     onPronto();
   }
   const linha = (id: string, rotulo: string, detalhe: string, valor: number, bloqueio: string | null) => (
     <li key={id}>
       <label className={`flex items-start gap-2 px-3 py-2 ${bloqueio ? "opacity-60 cursor-not-allowed" : "cursor-pointer hover:bg-surface-alt"} ${escolhido === id ? "bg-primary-50" : ""}`} data-opcao-estorno={id}>
-        <input type="radio" name="recebimento-estorno" disabled={!!bloqueio} checked={escolhido === id} onChange={() => setEscolhido(id)} className="mt-1 accent-primary-600" />
+        <input type="radio" name="recebimento-estorno" disabled={!!bloqueio} checked={escolhido === id} onChange={() => { setEscolhido(id); setConciliado(null); }} className="mt-1 accent-primary-600" />
         <span className="flex-1 min-w-0">
           <span className="flex justify-between gap-2"><span className="text-sm font-medium text-ink">{rotulo}</span><span className="text-sm font-semibold tabular-nums text-ink">{formatarMoeda(valor)}</span></span>
           <span className="block text-xs text-ink-muted">{detalhe}</span>
@@ -1022,6 +1028,7 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
   return (
     <div className="space-y-4" data-estornar-recebimento>
       <Erro texto={erro} />
+      {conciliado && <AvisoConciliado bloqueio={conciliado} acao="estornar" ocupado={salvando} onDesfazer={() => void estornar(true)} />}
       <p className="text-sm text-ink-muted">
         Para desfazer um recebimento informado errado. O valor volta a faltar e o estorno fica no histórico.
         {" "}<Dica rotulo="Estorno" texto="Pago pelo boleto no banco não se estorna aqui: o banco confirmou o pagamento. Se a fatura estava paga, ela volta ao passo anterior." />
@@ -1038,7 +1045,7 @@ function EstornarRecebimento({ conta, inicial, onPronto, onCancelar }: {
       </FormField>
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
-        <Button variant="danger" loading={salvando} onClick={estornar} disabled={!escolhido} data-confirmar-estorno><Undo2 className="w-4 h-4" /> Estornar {escolhido ? formatarMoeda(valorEscolhido) : ""}</Button>
+        <Button variant="danger" loading={salvando} onClick={() => void estornar()} disabled={!escolhido || !!conciliado} data-confirmar-estorno><Undo2 className="w-4 h-4" /> Estornar {escolhido ? formatarMoeda(valorEscolhido) : ""}</Button>
       </div>
     </div>
   );

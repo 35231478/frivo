@@ -383,8 +383,11 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
               const garantia = !!e.equipamento.garantiaAte;
               // Item 15 (A26): já feito (ou em aberto) em outra atividade da OS — o selo discreto
               const feito = feitos.get(e.equipamento.id);
+              // Direção A: o próximo equipamento (o mesmo do botão do rodapé) fica destacado na lista
+              const ehProximo = !!proximo && proximo === e.equipamento.id;
               const corpo = (
-                <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} extra={(garantia || com || feito) && (
+                <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} marcador
+                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                         {feito && <SeloFeito f={feito} />}
                         <SeloGarantia fim={e.equipamento.garantiaAte} texto />
@@ -403,7 +406,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                   data-equip-previa={e.equipamento.id} data-tom={s.tom}>{corpo}</button>
               ) : (
                 <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave} data-tom={s.tom}
-                  className={cn(CAIXA_CARTAO, "min-h-[56px] active:bg-surface-alt touch-target")}>
+                  data-proximo-na-lista={ehProximo || undefined}
+                  className={cn(CAIXA_CARTAO, "min-h-[56px] active:bg-surface-alt touch-target", ehProximo && "border-primary-600 ring-1 ring-primary-600")}>
                   {corpo}
                 </button>
               );
@@ -464,8 +468,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         // Antes de chegar: só a lista, para ler (as abas e o que se grava abrem com o "Cheguei")
         <section className="space-y-2">
           {/* g2-24: o mesmo cabeçalho das abas; antes de chegar não há aba, então o número fica aqui (um só) */}
+          {/* Direção A: o progresso "N de M" fica na barra do cartão do topo; aqui, só quantos são */}
           <CabecalhoSecao titulo="Equipamentos"
-            contagem={x.equipamentos.length > 0 && <span data-atendidos>{andamentoEq.completos} de {x.equipamentos.length}</span>} />
+            contagem={x.equipamentos.length > 0 && <span data-atendidos>{x.equipamentos.length}</span>} />
           {progresso}
           {listaEquipamentos}
         </section>

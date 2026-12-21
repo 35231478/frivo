@@ -7,6 +7,7 @@ import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
+import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
   inicioJanelaPerdas, motivoNaoEstornar, motivoNaoMarcarPerda, motivoNaoReverterPerda, motivoTextoInvalido,
@@ -33,6 +34,8 @@ export async function marcarPerda(tx: Tx, p: { empresaId: string; contaId: strin
   const c = await contaDaEmpresa(tx, p.empresaId, p.contaId);
   const m = motivoNaoMarcarPerda(c);
   if (m) throw new ErroConta(409, m);
+  // Conciliada com o extrato do banco: não vira perda sem desfazer a conciliação (lib/financeiro/conciliacao-guarda)
+  await exigirSemConciliacao(tx, { empresaId: p.empresaId, alvo: { contasReceber: [c.id] }, acao: "marcar como perda" });
   const valorPerda = saldoDaConta(c);
   const motivo = (p.motivo ?? "").trim().slice(0, 500);
   // Guardado: só vira perda se ainda está como lemos (sem boleto emitido no meio)
@@ -107,8 +110,10 @@ async function medicaoDaCobranca(tx: Tx, c: { medicaoId: string | null; lancamen
  * A medição de origem que estava PAGA volta ao passo anterior (NF emitida / boleto gerado / liberada).
  * `lote`: o "Definir como em aberto" das ações em lote (PR 7) passa por aqui, conta a conta; a linha do tempo diz que
  * veio do lote.
+ * Recebimento conciliado com o extrato do banco: recusa (409, `codigo: "CONCILIADO"`); com `desfazerConciliacao`, desfaz
+ * a conciliação da linha do banco na mesma transação (ela volta para as pendentes) e estorna.
  */
-export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaId: string; recebimentoId?: string | null; motivo: string; usuarioId?: string | null; lote?: boolean }) {
+export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaId: string; recebimentoId?: string | null; motivo: string; usuarioId?: string | null; lote?: boolean; desfazerConciliacao?: boolean; ofereceDesfazer?: boolean }) {
   const invalido = motivoTextoInvalido(p.motivo, "o motivo do estorno");
   if (invalido) throw new ErroConta(400, invalido);
   const motivo = p.motivo.trim().slice(0, 500);
@@ -122,6 +127,10 @@ export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaI
     if (!r) throw new ErroConta(404, "Recebimento não encontrado.");
     const m = motivoNaoEstornar(c, r);
     if (m) throw new ErroConta(409, m);
+    await exigirSemConciliacao(tx, {
+      empresaId: p.empresaId, usuarioId: p.usuarioId, alvo: { recebimentos: [r.id] }, acao: "estornar",
+      desfazer: p.desfazerConciliacao, oferecerDesfazer: p.ofereceDesfazer,
+    }, agora);
     // Trava contra estorno duplo (dois cliques, duas abas): só um pedido marca
     const ok = await tx.contaReceberRecebimento.updateMany({
       where: { id: r.id, estornadoEm: null },

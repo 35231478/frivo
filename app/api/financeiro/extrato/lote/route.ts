@@ -3,7 +3,7 @@ import { z } from "zod";
 import { pode } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { ACOES_LOTE_EXTRATO, MAX_LOTE, motivoPedidoExtratoInvalido } from "@/lib/financeiro/extrato-acoes";
 import { executarLoteExtrato } from "@/lib/financeiro/extrato-lote-server";
 
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ ok: true, feitas: r.feitas, ignoradas: r.ignoradas });
   } catch (e) {
-    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     console.error("[lote extrato]", d.acao, e);
     return NextResponse.json({ erro: "Não foi possível concluir. Confira o extrato e tente de novo." }, { status: 500 });
   }

@@ -319,17 +319,19 @@ describe("topo da OS: o que fazer", () => {
     expect(t.querySelector("[data-ligar]")).toBeNull();
     expect(t.querySelector("[data-whatsapp-topo]")).toBeNull();
     expect(t.querySelector("a[href^='tel:'], a[href*='wa.me']")).toBeNull();
-    // P-19: em andamento a Rota continua no topo (antes, T1 (1), sumia ao iniciar); "Detalhes" virou o ícone pequeno
-    // ao lado do tipo
+    // P-19: em andamento a Rota continua no topo (antes, T1 (1), sumia ao iniciar). Direção A: a rota é o ícone do
+    // cartão escuro e "Detalhes da OS" é a linha recolhida logo abaixo
     expect(t.querySelector<HTMLAnchorElement>("[data-acoes-topo] [data-rota]")!.getAttribute("href")).toContain("google.com/maps/dir/");
-    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota"]);
+    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => e.getAttribute("aria-label"))).toEqual(["Como chegar"]);
     expect(t.querySelector("[data-abrir-detalhes]")!.getAttribute("aria-label")).toBe("Detalhes da OS");
     expect(texto(t.querySelector("[data-prioridade-topo]"))).toBe("Urgente");
-    // D14 (janeiro 2): começados × completos — "1 de 1". Varredura g2-05: um contador só, o da aba (a barra saiu); sem
-    // atendido com pendência, nenhuma linha a mais
-    expect($("[role=progressbar]")).toBeNull();
+    // D14 (janeiro 2): começados × completos — "1 de 1". Direção A: o "N de M" e a barra ficam no cartão do topo (a aba
+    // diz só quantos são); sem atendido com pendência, nenhuma linha a mais
+    const barra = t.querySelector("[data-cabecalho-os] [role=progressbar]")!;
+    expect([barra.getAttribute("aria-valuenow"), barra.getAttribute("aria-valuemax")]).toEqual(["1", "1"]);
+    expect(t.querySelector("[data-progresso-os]")!.getAttribute("data-progresso-os")).toBe("1/1");
     expect($("[data-com-pendencia]")).toBeNull();
-    expect(texto($("[data-atendidos]"))).toBe("1 de 1");
+    expect(texto($("[data-atendidos]"))).toBe("1");
     // O dado de escritório e o endereço NÃO estão no topo; estão em "Detalhes"
     expect(texto(t)).not.toContain("Ana Escritório");
     expect(texto(t)).not.toContain("Levar bomba de dreno");
