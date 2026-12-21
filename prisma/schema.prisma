@@ -6743,6 +6743,8 @@ model RelatorioOs {
   atividade    AtividadeOs? @relation(fields: [atividadeId], references: [id])
   contrato     Contrato?    @relation(fields: [contratoId], references: [id])
   medicao      Medicao?     @relation(fields: [medicaoId], references: [id])
+  /// Relatório único (e): o PDF do relatório da OS guardado (um por relatório; relatorio_os_pdfs)
+  pdfGuardado  RelatorioOsPdf?
 
   @@unique([numero, empresaId])
   @@map("relatorios_os")
@@ -10792,6 +10794,27 @@ model RelatorioPdf {
   @@index([empresaId])
   @@index([chaveArquivo])
   @@map("relatorio_pdfs")
+}
+
+/// Relatório único (e): o PDF do relatório da OS (todas as atividades concluídas, uma seção cada) guardado no
+/// armazenamento. Uma linha por relatório da OS; a mesma ideia de relatorio_pdfs (versão = sha256 do conteúdo).
+model RelatorioOsPdf {
+  id           String   @id @default(cuid())
+  /// A empresa da OS (a chave do arquivo começa por ela; toda leitura confere)
+  empresaId    String   @map("empresa_id")
+  relatorioId  String   @unique @map("relatorio_id")
+  chaveArquivo String   @map("chave_arquivo")
+  /// sha256 do conteúdo que entrou no PDF (todas as atividades, fotos, aceite) e da versão do gerador
+  versao       String
+  tamanho      Int
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  relatorio RelatorioOs @relation(fields: [relatorioId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("relatorio_os_pdfs")
 }
 
 /// R5 (teste de campo 05/12): a pendência "ORÇAMENTO A FAZER" de uma OS. UMA por OS (`ordemServicoId` único).
