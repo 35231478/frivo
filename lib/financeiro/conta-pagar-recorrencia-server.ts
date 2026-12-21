@@ -209,17 +209,29 @@ const futurasEmAberto = (contas: Awaited<ReturnType<typeof contasDaRecorrencia>>
  * Cancela (não apaga) um conjunto de contas, com o motivo na observação. `motivoCancelamento` (D12): o motivo digitado
  * por quem cancelou, no campo próprio.
  */
+/** A observação da conta cancelada pela repetição: a da pessoa fica, e o porquê do sistema vai depois (VF-31) */
+export const observacaoAoCancelar = (atual: string | null | undefined, motivo: string) =>
+  atual?.trim() ? `${atual.trimEnd()}\n${motivo}` : motivo;
+
 /**
- * Cancela as ocorrências em aberto. O motivo vai para o campo do cancelamento, como no cancelar comum: a observação
- * que a pessoa escreveu na conta fica (VF-31; antes o texto fixo apagava a observação).
+ * Cancela as ocorrências em aberto. O porquê do sistema vai para a observação, DEPOIS do que a pessoa escreveu (antes
+ * o texto fixo apagava a observação, VF-31). `motivoCancelamento` só leva o motivo que a pessoa digitou (D12).
  */
 async function cancelarContas(ids: string[], motivo: string, motivoCancelamento?: string) {
   if (ids.length === 0) return 0;
-  const { count } = await prisma.contaPagar.updateMany({
-    where: { id: { in: ids }, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
-    data: { status: "CANCELADO", motivoCancelamento: motivoCancelamento?.trim() || motivo },
+  return prisma.$transaction(async (tx) => {
+    const abertas = await tx.contaPagar.findMany({
+      where: { id: { in: ids }, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
+      select: { id: true, observacao: true },
+    });
+    for (const c of abertas) {
+      await tx.contaPagar.update({
+        where: { id: c.id },
+        data: { status: "CANCELADO", observacao: observacaoAoCancelar(c.observacao, motivo), ...(motivoCancelamento && { motivoCancelamento }) },
+      });
+    }
+    return abertas.length;
   });
-  return count;
 }
 
 /** Pular UMA ocorrência: a conta é cancelada (status, nunca delete) e a regra continua valendo. */

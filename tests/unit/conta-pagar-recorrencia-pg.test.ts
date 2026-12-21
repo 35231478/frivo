@@ -295,7 +295,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     expect([edicao.status, edicao.json.erro]).toEqual([409, "Esta despesa recorrente já foi encerrada."]);
   });
 
-  it("VF-31: cancelar pela repetição guarda o motivo no campo do cancelamento e não apaga a observação", async () => {
+  it("VF-31: cancelar pela repetição não apaga a observação; o porquê do sistema vai depois dela", async () => {
     const regra = await criar({ ocorrencias: 3, observacao: "Nota da pessoa" });
     const dez = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12 } });
     expect((await chamar(R.pular, "POST", { id: dez.id }, { motivo: "Galpão fechado em dezembro" })).status).toBe(200);
@@ -303,9 +303,16 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     const contas = await prisma.contaPagar.findMany({ where: { recorrenciaId: regra.id }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }] });
     expect(contas.map((c: any) => [c.refAno, c.refMes, c.status, c.observacao, c.motivoCancelamento])).toEqual([
       [2026, 11, "PENDENTE", "Nota da pessoa", null],
-      [2026, 12, "CANCELADO", "Nota da pessoa", "Galpão fechado em dezembro"],
-      [2027, 1, "CANCELADO", "Nota da pessoa", "Despesa recorrente encerrada: esta ocorrência não será cobrada."],
+      [2026, 12, "CANCELADO", "Nota da pessoa\nOcorrência pulada: a despesa recorrente continua valendo.", "Galpão fechado em dezembro"],
+      [2027, 1, "CANCELADO", "Nota da pessoa\nDespesa recorrente encerrada: esta ocorrência não será cobrada.", null],
     ]);
+  });
+
+  it("VF-31: sem observação, fica só o porquê do sistema, como antes", async () => {
+    const { observacaoAoCancelar } = await import("@/lib/financeiro/conta-pagar-recorrencia-server");
+    expect(observacaoAoCancelar(null, "Pulada.")).toBe("Pulada.");
+    expect(observacaoAoCancelar("  ", "Pulada.")).toBe("Pulada.");
+    expect(observacaoAoCancelar("Nota\n", "Pulada.")).toBe("Nota\nPulada.");
   });
 
   it("encurtar o término cancela o que ficou fora; esticar gera o que passou a caber", async () => {
