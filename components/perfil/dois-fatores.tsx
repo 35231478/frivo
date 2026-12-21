@@ -9,6 +9,7 @@ import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { formatarData } from "@/lib/utils";
+import { Dica } from "@/components/ui/dica";
 
 /**
  * Meu perfil › Segurança › Verificação em duas etapas (lib/acesso/dois-fatores). Ligada, o login pede, além da senha, o
@@ -23,6 +24,9 @@ type Etapa =
   | { tipo: "senha"; acao: "iniciar" | "desativar" | "codigos" }
   | { tipo: "qr"; qrCode: string; segredo: string }
   | { tipo: "codigos"; codigos: string[] };
+
+/** A primeira linha do arquivo dos códigos de recuperação */
+const TITULO_DOS_CODIGOS = "Frivo: códigos de recuperação (verificação em duas etapas)";
 
 const TITULOS: Record<"iniciar" | "desativar" | "codigos", string> = {
   iniciar: "Ativar a verificação em duas etapas",
@@ -94,8 +98,9 @@ export function DoisFatores() {
     finally { setEnviando(false); }
   }
 
+  // O arquivo/área de transferência: o título, o aviso e um código por linha
   const textoDosCodigos = (codigos: string[]) =>
-    `Frivo: códigos de recuperação da verificação em duas etapas\nCada código entra uma vez.\n\n${codigos.join("\n")}\n`;
+    [TITULO_DOS_CODIGOS, "Cada código entra uma vez.", "", ...codigos, ""].join("\n");
 
   async function copiar(codigos: string[]) {
     try { await navigator.clipboard.writeText(textoDosCodigos(codigos)); toast("Códigos copiados."); }
@@ -162,7 +167,7 @@ export function DoisFatores() {
                   ? "Desativada, o login volta a pedir só a senha."
                   : etapa.acao === "codigos"
                     ? "Os códigos de recuperação antigos deixam de valer."
-                    : "Precisa de um aplicativo autenticador no celular (Google Authenticator, Microsoft Authenticator, Authy ou 1Password)."}
+                    : <>Precisa de um aplicativo autenticador no celular. <Dica rotulo="Aplicativos autenticadores" texto="Google Authenticator, Microsoft Authenticator, Authy ou 1Password." /></>}
               </p>
               <FormField label="Sua senha" required name="senha">
                 <Input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="current-password" autoFocus />
@@ -205,8 +210,8 @@ export function DoisFatores() {
           {etapa?.tipo === "codigos" && (
             <div className="space-y-4" data-etapa-2fa="codigos">
               <p className="text-sm text-ink">
-                Guarde estes códigos num lugar seguro. Se o celular se perder, cada um deles entra no lugar do código do aplicativo, uma vez só.
-                Eles não aparecem de novo.
+                Guarde estes códigos num lugar seguro: eles não aparecem de novo.{" "}
+                <Dica rotulo="Sobre os códigos de recuperação" texto="Se o celular se perder, cada código entra no lugar do código do aplicativo, uma vez só." />
               </p>
               <ul className="grid grid-cols-2 gap-2 font-mono text-sm text-ink bg-surface-alt rounded-lg p-3" data-lista-codigos>
                 {etapa.codigos.map((c) => <li key={c}>{c}</li>)}

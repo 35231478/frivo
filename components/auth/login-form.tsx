@@ -30,7 +30,7 @@ export function destinoPosLogin(callbackUrl: string | null | undefined): string 
 export function mensagemErroLogin(code: string | undefined): string {
   const minutos = /^bloqueado-(\d+)$/.exec(code ?? "")?.[1];
   if (minutos) return `Muitas tentativas. Aguarde ${minutos} min e tente de novo, ou use “Esqueci minha senha”.`;
-  if (code === CODIGO_2FA_INVALIDO) return "Código inválido. Digite o código que aparece agora no aplicativo (ou um código de recuperação ainda não usado).";
+  if (code === CODIGO_2FA_INVALIDO) return "Código inválido. Use o código atual do aplicativo ou um código de recuperação não usado.";
   return "E-mail ou senha inválidos.";
 }
 
