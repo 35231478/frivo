@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { movimentoDoExtrato, MSG_CONCILIACAO_F11 } from "@/lib/financeiro/conciliacao";
 import { MODOS_DESFAZER, podeReceberDe } from "@/lib/financeiro/conciliacao-desfazer";
 import { desfazerComModo, itemDoMovimento, previaDesfazer } from "@/lib/financeiro/conciliacao-desfazer-server";
@@ -29,10 +30,10 @@ export async function GET(req: NextRequest) {
 /**
  * POST — Desfazer conciliação pelo extrato (docs/fluxo-extrato/proposta.md, Parte 7): `movimento` é o id da linha do
  * extrato ("r-", "p-", "ts-" ou "te-" e o id); `modo` é MANTER (o padrão), ESTORNAR ou EXCLUIR, com o `motivo` nos dois
- * últimos (lib/financeiro/conciliacao-desfazer). Só da empresa; Financeiro › Fluxo de caixa.
+ * últimos (lib/financeiro/conciliacao-desfazer). Só da empresa; Financeiro › Fluxo de caixa e Conciliar extrato.
  */
 export async function POST(req: NextRequest) {
-  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Escolha o lançamento." }, { status: 400 });

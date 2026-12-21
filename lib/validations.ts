@@ -897,12 +897,18 @@ const vencimentoDoCalendario = z.string().refine(diaDoCalendario, "Data de venci
  */
 export const diaQueExiste = (v: string) => DIA_ISO.test(v) && diaDoCalendario(v) && !Number.isNaN(Date.parse(v));
 
+/**
+ * Valor que chega a um centavo (VF-30). O banco guarda duas casas: 0,004 passava no "maior que zero" e virava
+ * uma conta ou um pagamento de R$ 0,00.
+ */
+export const temCentavo = (v: number) => Number.isFinite(v) && Math.round(v * 100) > 0;
+
 export const contaReceberUpdateSchema = z.object({
   status: z.nativeEnum(StatusContaReceber).optional(),
   descricao: z.string().optional(),
   /** Categoria financeira pelo ID (Leva 5.1) */
   categoriaId: z.string().optional().nullable(),
-  valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive()).optional(),
+  valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive().refine(temCentavo, "Valor deve ser maior que zero")).optional(),
   dataVencimento: vencimentoDoCalendario,
   dataRecebimento: z.string().optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
@@ -931,7 +937,7 @@ export const contaReceberUpdateSchema = z.object({
 
 const valorObrigatorio = z.preprocess(
   (v) => (v === "" || v == null ? undefined : Number(v)),
-  z.number().positive("Valor deve ser maior que zero"),
+  z.number().positive("Valor deve ser maior que zero").refine(temCentavo, "Valor deve ser maior que zero"),
 );
 
 export const contaPagarSchema = z.object({

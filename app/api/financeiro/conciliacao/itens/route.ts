@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { arquivarItens, restaurarItens } from "@/lib/financeiro/conciliacao-server";
 
 const schema = z.object({ acao: z.enum(["arquivar", "restaurar"]), ids: z.array(z.string().max(40)).min(1).max(500) });
 
 /**
  * POST — Arquivar linhas pendentes ou Restaurar linhas arquivadas (docs/fluxo-extrato/proposta.md, Parte 7).
- * Linha do banco não se exclui: fica arquivada. Só as linhas da empresa; Financeiro › Fluxo de caixa. Devolve quantas mudaram.
+ * Linha do banco não se exclui: fica arquivada. Só as linhas da empresa; Financeiro › Fluxo de caixa e Conciliar extrato. Devolve quantas mudaram.
  */
 export async function POST(req: NextRequest) {
-  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Escolha os lançamentos do banco." }, { status: 400 });

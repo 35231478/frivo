@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { CheckCircle2, ChevronDown, Receipt } from "lucide-react";
+import { CheckCircle2, ChevronDown, Percent, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
@@ -15,6 +15,7 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { motivoEncargosRecebimento, totalDoRecebimento, type Encargos, type TipoLancamento } from "@/lib/financeiro/detalhe-lancamento";
+import { ROTULO_MEIO_COBRANCA, sugestaoEncargos, type EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 
 /** O que o painel manda para quem grava (o POST de recebimentos / pagamentos) */
 export interface DadosInformar extends Encargos {
@@ -45,7 +46,7 @@ const BOTAO_SECAO = "inline-flex items-center px-2.5 py-1 rounded-md text-xs fon
  * Não sabe gravar: `onConfirmar` manda os dados e devolve o erro (ou null). As regras do valor (parcial, boleto) vêm
  * de quem usa (`motivoValor`), as mesmas do servidor. Cancelar, Esc e o X chamam `onCancelar`: um nível só.
  */
-export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", onCancelar, onConfirmar }: {
+export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, onCancelar, onConfirmar }: {
   aberto: boolean; tipo: TipoLancamento;
   /** O número da conta, ao lado do título */
   numero: string;
@@ -67,6 +68,10 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
   encargos?: readonly (keyof Encargos)[];
   /** PR C: o título da seção de anexos ("Anexos"; no pagar, "Comprovante") */
   rotuloAnexos?: string;
+  /** Cobrança C1: o vencimento ("AAAA-MM-DD") e a multa e os juros padrão de cada meio (Configurar cobranças). Com os
+   * dois, a receita paga depois do vencimento por boleto ou Pix mostra o que o padrão cobra e o botão de aplicar */
+  vencimento?: string | null;
+  encargosPadrao?: EncargosPorMeio | null;
   onCancelar: () => void;
   /** Grava. `emitirRecibo`: o "Confirmar e emitir recibo". Devolve o erro, ou null quando deu certo */
   onConfirmar: (dados: DadosInformar, opcoes: { emitirRecibo: boolean }) => Promise<string | null>;
@@ -97,6 +102,10 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
   const motivo = valor == null || v <= 0 ? `Informe o ${R.valor.toLowerCase()}.` : motivoValor(v, enc) ?? motivoEncargosRecebimento(v, enc);
   const campos = encargos ?? ENCARGOS_PADRAO[tipo];
   const naoRecibo = motivoRecibo ? motivoRecibo(quita) : null;
+  const sugestao = tipo === "receita" && campos.includes("multa") && campos.includes("juros")
+    ? sugestaoEncargos({ valor: v, vencimento, dataRecebimento: data, forma: forma || null, padrao: encargosPadrao })
+    : null;
+  const aplicada = !!sugestao && Math.round(enc.multa * 100) === Math.round(sugestao.multa * 100) && Math.round(enc.juros * 100) === Math.round(sugestao.juros * 100);
 
   async function confirmar(emitirRecibo: boolean) {
     if (!data) { setErro(`Informe a ${R.data.toLowerCase()}.`); return; }
@@ -159,6 +168,25 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
           </FormField>
           {campos.map((k) => <Fragment key={k}>{encargo(k, ROTULO_ENCARGO[k])}</Fragment>)}
         </div>
+        {sugestao && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 rounded-lg bg-surface-alt border border-surface-border px-3 py-2.5" data-sugestao-encargos>
+            <p className="flex items-start gap-2 text-sm text-ink min-w-0 flex-1">
+              <Percent className="w-4 h-4 mt-0.5 shrink-0 text-ink-muted" />
+              <span>
+                {sugestao.dias === 1 ? "1 dia" : `${sugestao.dias} dias`} depois do vencimento. Pelo padrão do {ROTULO_MEIO_COBRANCA[sugestao.meio]}:
+                {" "}multa <strong className="tabular-nums">{formatarMoeda(sugestao.multa)}</strong> e juros <strong className="tabular-nums">{formatarMoeda(sugestao.juros)}</strong>.
+              </span>
+            </p>
+            {aplicada
+              ? <span className="text-sm font-semibold text-ok-texto whitespace-nowrap" data-encargos-aplicados>Aplicados</span>
+              : (
+                <Button type="button" variant="secondary" size="sm" className="self-start sm:self-auto whitespace-nowrap" data-aplicar-encargos
+                  onClick={() => setEnc((x) => ({ ...x, multa: sugestao.multa, juros: sugestao.juros }))}>
+                  Aplicar multa e juros
+                </Button>
+              )}
+          </div>
+        )}
         {valor != null && v > 0 && !quita && !motivo && (
           <p className="text-sm text-atencao-texto" data-aviso-parcial>{tipo === "receita" ? "Recebimento" : "Pagamento"} parcial: continuam em aberto <strong>{formatarMoeda(Math.round((saldo - v) * 100) / 100)}</strong>.</p>
         )}
