@@ -626,28 +626,18 @@ describe("respeita as permissões do app do colaborador", () => {
 });
 
 /* ═════════════════════════ atalho na Agenda ═════════════════════════ */
-// Nova tela inicial (direção A, 20/12): o Meu dia não tem mais o ícone de câmera nos cartões (o cartão de destaque
-// leva ao "Continuar"); o atalho segue nas linhas da Agenda
+// Direção A (Agenda, 21/12): a linha da Agenda é a do Meu dia, sem ícones; a câmera rápida fica na OS, a um toque
 describe("atalho na Agenda", () => {
-  it("cada OS em aberto tem 'Câmera' (44 px): abre a OS já na câmera rápida e tira o atalho do endereço", async () => {
+  it("a linha da Agenda não tem o ícone de câmera: tocar abre a OS", async () => {
     window.history.replaceState(null, "", "/tecnico?ver=agenda");
-    const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
     const { AppTecnico } = await import("@/components/tecnico/app-tecnico");
-    void ProvedorTecnico;
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     await act(async () => { root.render(createElement(AppTecnico, { usuario: USUARIO as any, config: CONFIG_APP_PADRAO, perfilInicial: { nome: "João", email: "j@x.com", avatar: null, empresaNome: "Clima", perfilNome: null, cargo: "Técnico" } })); });
-    await esperarAte(() => !!$("[data-camera-cartao]"), "cartão com o atalho");
-    const atalho = $("[data-camera-cartao]")!;
-    // Na linha da OS é um ícone de ação (docs/padrao-visual-app-tecnico.md), com o nome no aria-label
-    expect(atalho.getAttribute("aria-label")).toBe("Câmera");
-    expect(atalho.querySelector("svg")).toBeTruthy();
-    expect(atalho.className).toContain("touch-target");
-    expect(atalho.className).toMatch(/\bw-11\b/);
-    expect(atalho.className).toMatch(/\bh-11\b/);
-    await clicar(atalho);
-    await esperarAte(() => !!$("[data-camera-rapida]"), "câmera aberta");
-    expect(window.location.search).toBe("?ver=os&a=aA"); // sem o &cam=1: voltar não reabre a câmera
-    expect($("[data-vista]")!.getAttribute("data-vista")).toBe("os");
+    await esperarAte(() => !!$("[data-cartao=aA]"), "linha da OS");
+    expect($("[data-camera-cartao]")).toBeNull();
+    await clicar($("[data-cartao=aA] [data-corpo-cartao]"));
+    await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os", "OS aberta");
+    expect(window.location.search).toBe("?ver=os&a=aA");
   });
 });
 

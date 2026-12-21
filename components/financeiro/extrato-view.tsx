@@ -33,8 +33,9 @@ import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelec
 import { Modal } from "@/components/ui/modal";
 import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
 import { DesfazerConciliacao } from "@/components/financeiro/conciliacao/desfazer-conciliacao";
-import { ACOES_DE_LEITURA, acoesDaLinha, contaDaLinha, enderecosDaLinha, linhaSelecionavel } from "@/lib/financeiro/extrato-acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { SEM_PERMISSAO_CONCILIAR } from "@/lib/financeiro/conciliacao-permissao";
+import { ACOES_DE_LEITURA, acoesDaLinha, contaDaLinha, enderecosDaLinha, linhaSelecionavel } from "@/lib/financeiro/extrato-acoes";
 import { EditarLancamentoConciliado, type LancamentoConciliado } from "@/components/financeiro/editar-lancamento-conciliado";
 import { SITUACOES_CONCILIACAO } from "@/lib/financeiro/conciliacao";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
@@ -120,8 +121,10 @@ function ExtratoTela(p: ExtratoViewProps) {
   const { linhas, totais, periodo, filtros, categorias, centros, total, pagina, porPagina, ordem } = p;
   const router = useRouter();
   // O perfil somente leitura (Contador) consulta: sem Nova, Importar, seleção em lote e as ações que gravam
-  const { somenteLeitura } = usePermissoes();
+  const { pode, somenteLeitura } = usePermissoes();
   const selecionavel = (id: string) => !somenteLeitura && linhaSelecionavel(id);
+  // Conciliação PR5: desfazer a conciliação pede Financeiro › Conciliar extrato
+  const podeConc = pode("financeiro", "conciliar");
   const travada = p.contaTravada?.id ?? null;
   const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: travada ? "conta-financeira" : "extrato", qAtual: filtros.q });
   const card = filtros.card;
@@ -194,7 +197,7 @@ function ExtratoTela(p: ExtratoViewProps) {
           {(fechar) => (
             <>
               <ItemMenu id="editar-transferencia" icone={Pencil} onClick={() => { fechar(); setTransferencia(id); }}>Editar transferência</ItemMenu>
-              {l.conciliada && <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
+              {l.conciliada && <ItemMenu id="desfazer-conciliacao" icone={Unlink} desabilitado={!podeConc} motivo={podeConc ? null : SEM_PERMISSAO_CONCILIAR} onClick={() => { fechar(); desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
               <ItemMenu id="excluir-transferencia" icone={Trash2} perigo onClick={() => { fechar(); void excluirTransferencia(id); }}>Excluir transferência</ItemMenu>
             </>
           )}
@@ -208,7 +211,7 @@ function ExtratoTela(p: ExtratoViewProps) {
       if (!l.conciliada || somenteLeitura) return null;
       return (
         <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
-          {(fechar) => <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
+          {(fechar) => <ItemMenu id="desfazer-conciliacao" icone={Unlink} desabilitado={!podeConc} motivo={podeConc ? null : SEM_PERMISSAO_CONCILIAR} onClick={() => { fechar(); desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
         </MenuAcoes>
       );
     }
@@ -223,7 +226,7 @@ function ExtratoTela(p: ExtratoViewProps) {
         {(fechar) => (
           <>
             {acoes.includes("editar") && <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); editar(); }}>Editar lançamento</ItemMenu>}
-            {acoes.includes("desfazer") && <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
+            {acoes.includes("desfazer") && <ItemMenu id="desfazer-conciliacao" icone={Unlink} desabilitado={!podeConc} motivo={podeConc ? null : SEM_PERMISSAO_CONCILIAR} onClick={() => { fechar(); desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
             {acoes.includes("comprovante") && end.comprovante && <ItemMenu id="ver-comprovante" icone={Paperclip} onClick={() => { fechar(); window.open(end.comprovante!, "_blank", "noopener"); }}>Ver comprovante</ItemMenu>}
             {acoes.includes("detalhes") && <ItemMenu id="ver-detalhes" icone={Eye} onClick={() => { fechar(); abrirNoPainel(conta); }}>Ver detalhes do lançamento</ItemMenu>}
             {acoes.includes("clonar") && <ItemMenu id="clonar-lancamento" icone={Copy} onClick={() => { fechar(); router.push(end.clonar); }}>Clonar lançamento</ItemMenu>}

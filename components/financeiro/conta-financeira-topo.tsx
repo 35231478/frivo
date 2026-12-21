@@ -14,6 +14,7 @@ import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { SEM_PERMISSAO_CONCILIAR } from "@/lib/financeiro/conciliacao-permissao";
 
 export interface ContaFinanceiraTopoProps {
   /** A conta aberta (o mesmo item da gaveta do cadastro) */
@@ -40,7 +41,10 @@ export interface ContaFinanceiraTopoProps {
 export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, conciliacao = null }: ContaFinanceiraTopoProps) {
   // As janelas da conciliação (importar, configurar, arquivados) gravam: fora do perfil somente leitura (Contador)
   const janelasDaConta = useJanelasConciliacao();
-  const janelas = usePermissoes().somenteLeitura ? null : janelasDaConta;
+  const { pode, somenteLeitura } = usePermissoes();
+  const janelas = somenteLeitura ? null : janelasDaConta;
+  // Conciliação PR5: importar o extrato pede Financeiro › Conciliar extrato
+  const podeConc = pode("financeiro", "conciliar");
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -94,7 +98,7 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
                     {janelas && (
                       <>
                         <ItemMenu id="importar-extrato" icone={FileUp} onClick={() => { fechar(); janelas.abrir("importar"); }}
-                          desabilitado={!conta.ativo} motivo={conta.ativo ? null : "Conta inativa: reative para importar."}>Importar extrato (.OFX)</ItemMenu>
+                          desabilitado={!conta.ativo || !podeConc} motivo={!podeConc ? SEM_PERMISSAO_CONCILIAR : conta.ativo ? null : "Conta inativa: reative para importar."}>Importar extrato (.OFX)</ItemMenu>
                         <ItemMenu id="configurar-conciliacao" icone={Settings2} onClick={() => { fechar(); janelas.abrir("configurar"); }}>Configurar conciliação</ItemMenu>
                         <ItemMenu id="ver-arquivados" icone={Archive} onClick={() => { fechar(); janelas.abrir("arquivados"); }}>Ver lançamentos arquivados</ItemMenu>
                       </>

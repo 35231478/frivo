@@ -82,11 +82,12 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
     const texto = situacao === "CONFIRMADO" ? textoDoAceite({ nome: r.aceite!.nome, confirmadoEm: r.aceite!.confirmadoEm }) : textoDoAceite({ nome: x.aceiteLocal!.nome, confirmadoEm: x.aceiteLocal!.em });
     return (
       <>
-        <section className="rounded-card bg-success-50 border border-success-200 px-3 py-3 text-success-800 flex items-start gap-2" data-aceite-app={situacao}>
-          <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
+        {/* Direção A (21/12): uma linha curta no cartão branco, logo abaixo do cartão escuro da concluída */}
+        <section className="rounded-card bg-white border border-surface-border px-4 py-3 text-ink flex items-start gap-2" data-aceite-app={situacao}>
+          <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-success-600" aria-hidden />
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold">Confirmação do cliente</span>
-            <span className="block text-sm" data-aceite-app-texto>{texto}{situacao === "COLHIDO_NO_APARELHO" && aEnviar > 0 ? " (a enviar)" : ""}</span>
+            <span className="block text-sm font-semibold">Confirmação do cliente</span>
+            <span className="block text-sm text-ink-muted" data-aceite-app-texto>{texto}{situacao === "COLHIDO_NO_APARELHO" && aEnviar > 0 ? " (a enviar)" : ""}</span>
             {refazivel && (
               <button type="button" onClick={() => setAssinando(true)} data-aceite-refazer
                 className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-primary-700 min-h-[44px]">

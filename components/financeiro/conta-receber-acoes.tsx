@@ -59,6 +59,7 @@ import { InputData } from "@/components/ui/input-data";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { Dica } from "@/components/ui/dica";
 import { mensagemCobranca } from "@/lib/financeiro/mensagem-cobranca";
+import type { EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta } from "@/components/financeiro/lancamento/bloco-anexos";
@@ -171,9 +172,19 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   // Estornar a partir da linha de um recebimento (painel): ele já vem escolhido
   const [estornoInicial, setEstornoInicial] = useState<string | null>(null);
   const fechar = () => setModal(null);
+  // Cobrança C1: a multa e os juros padrão de cada meio (Configurar cobranças), lidos quando o Informar recebimento abre
+  const [encargosPadrao, setEncargosPadrao] = useState<EncargosPorMeio | null>(null);
   // O painel de cima: o do endereço (detalhe) ou um local (quem não guarda no endereço)
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
   const ctlPainel: ControlePainel = painel ?? { atual: painelLocal, abrir: setPainelLocal, fechar: () => setPainelLocal(null) };
+  const informando = ctlPainel.atual === "receber";
+  useEffect(() => {
+    if (!informando || encargosPadrao) return;
+    let vivo = true;
+    fetch("/api/configuracoes/cobrancas").then((r) => (r.ok ? r.json() : null))
+      .then((d: EncargosPorMeio | null) => { if (vivo && d?.BOLETO && d.PIX) setEncargosPadrao(d); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [informando, encargosPadrao]);
   // Uma ação gravou. A perda marcada (ou revertida) de dentro do Editar fecha o Editar junto: volta ao detalhe
   const pronto = () => { fechar(); if (ctlPainel.atual === "editar") ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); };
   const ehParcela = !!conta.lancamentoId;
@@ -297,6 +308,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
           motivoValor={(v) => motivoValorRecebimento(conta, v) ?? motivoParcialComBoleto(conta, v)}
           motivoRecibo={(quita) => (quita ? null : "O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.")}
           anexos={<AnexosDaConta contaId={conta.id} />}
+          vencimento={conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : null} encargosPadrao={encargosPadrao}
           onCancelar={ctlPainel.fechar} onConfirmar={confirmarRecebimento} />
       )}
       <Modal aberto={modal === "parcelar"} onFechar={fechar} titulo={`Parcelar ${conta.numero}`} tamanho="lg">

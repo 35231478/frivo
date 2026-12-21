@@ -61,12 +61,14 @@ describe("guarda da conciliação: cobertura", () => {
     expect(velhos).toEqual([]);
   });
 
-  it("as rotas de estorno levam o pedido de desfazer só para quem tem o fluxo de caixa", () => {
+  it("as rotas de estorno levam o pedido de desfazer só para quem tem o fluxo de caixa e Conciliar extrato (PR5)", () => {
     const receber = fs.readFileSync(path.join(RAIZ, "app/api/contas-receber/[id]/recebimentos/estornar/route.ts"), "utf8");
     expect(receber).toMatch(/desfazerConciliacao: corpo\.data\.desfazerConciliacao && podeDesfazer/);
-    expect(receber).toMatch(/pode\(guard\.session\.user!\.permissoes, "financeiro", "fluxoCaixa"/);
+    expect(receber).toMatch(/podeDesfazer = podeConciliar\(guard\.session\.user!\.permissoes, guard\.session\.user!\.role\)/);
     const pagar = fs.readFileSync(path.join(RAIZ, "app/api/contas-pagar/[id]/pagamentos/estornar/route.ts"), "utf8");
     expect(pagar).toMatch(/exigirPermissao\("financeiro", "fluxoCaixa"\)/);
+    expect(pagar).toMatch(/podeDesfazer = podeConciliar\(/);
+    expect(pagar).toMatch(/desfazerConciliacao: corpo\.data\.desfazerConciliacao && podeDesfazer/);
   });
 
   it("linha do extrato do banco não se apaga (só arquiva e restaura)", () => {

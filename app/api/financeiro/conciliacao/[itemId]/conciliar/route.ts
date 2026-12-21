@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { conciliar } from "@/lib/financeiro/conciliacao-server";
 import { AJUSTES_CONCILIACAO } from "@/lib/financeiro/conciliacao";
 
@@ -11,10 +11,10 @@ const schema = z.object({ chave: chave.optional(), chaves: z.array(chave).min(1)
  * POST — Conciliar a linha do banco com o lançamento do Frivo (docs/fluxo-extrato/proposta.md, Parte 7). Corpo:
  * `chave` do par ("r:", "p:", "t:", "cr:" ou "cp:" e o id) ou `chaves` (Buscar lançamento: mais de um, a soma igual
  * ao valor do banco). `ajuste` (Revisar valores): JUROS, DESCONTO, TARIFA ou PARCIAL fecham a diferença na conta em aberto
- * escolhida (lib/financeiro/conciliacao). Só da empresa; Financeiro › Fluxo de caixa.
+ * escolhida (lib/financeiro/conciliacao). Só da empresa; Financeiro › Fluxo de caixa e Conciliar extrato.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ itemId: string }> }) {
-  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Escolha o lançamento do Frivo." }, { status: 400 });
