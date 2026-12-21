@@ -5,6 +5,7 @@
  */
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { recalcularContaPagar } from "@/lib/financeiro-server";
+import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { ajusteDoTotal, conferirEncargosPagamento, motivoNaoEstornarPagamento, motivoTextoInvalido } from "@/lib/financeiro/pagamento-pagar";
 
@@ -79,7 +80,7 @@ export async function registrarPagamentoPagar(tx: Tx, p: { empresaId: string; co
  * Estorna um pagamento (D10). O pagamento fica no histórico (estornado, com quem, quando e o motivo) e sai das somas;
  * os juros ou a multa que ele somou ao total saem junto, e o desconto que tirou volta (PR D). Saldo e status voltam pela regra de sempre.
  */
-export async function estornarPagamentoPagar(tx: Tx, p: { empresaId: string; contaId: string; pagamentoId: string; motivo: string; usuarioId?: string | null }) {
+export async function estornarPagamentoPagar(tx: Tx, p: { empresaId: string; contaId: string; pagamentoId: string; motivo: string; usuarioId?: string | null; desfazerConciliacao?: boolean; ofereceDesfazer?: boolean }) {
   const invalido = motivoTextoInvalido(p.motivo, "o motivo do estorno");
   if (invalido) throw new ErroConta(400, invalido);
   const motivo = p.motivo.trim().slice(0, 500);
@@ -87,6 +88,11 @@ export async function estornarPagamentoPagar(tx: Tx, p: { empresaId: string; con
   const pg = await tx.pagamentoContaPagar.findFirst({ where: { id: p.pagamentoId, contaPagarId: conta.id } });
   const bloqueio = motivoNaoEstornarPagamento(conta, pg);
   if (bloqueio) throw new ErroConta(pg ? 409 : 404, bloqueio);
+  // Conciliado com o extrato do banco: recusa, ou desfaz a conciliação na mesma transação (lib/financeiro/conciliacao-guarda)
+  await exigirSemConciliacao(tx, {
+    empresaId: p.empresaId, usuarioId: p.usuarioId, alvo: { pagamentos: [pg!.id] }, acao: "estornar",
+    desfazer: p.desfazerConciliacao, oferecerDesfazer: p.ofereceDesfazer,
+  });
   // Trava contra estorno duplo: só um pedido marca
   const ok = await tx.pagamentoContaPagar.updateMany({
     where: { id: pg!.id, estornadoEm: null },

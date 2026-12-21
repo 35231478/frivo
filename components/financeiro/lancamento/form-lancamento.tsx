@@ -254,6 +254,8 @@ export interface FormLancamentoProps {
   cadastroContraparte?: { rotulo: string; valores: Record<string, string>; contexto?: string } | null;
   /** Os erros dos campos dos encaixes (campo → mensagem), conferidos junto com os da tela antes de gravar */
   validarEncaixes?: (e: EstadoDoLancamento) => Record<string, string>;
+  /** Nova: uma pergunta antes de gravar (o documento lido que já tem conta); false = não grava e a tela fica como está */
+  confirmarAntesDeSalvar?: () => Promise<boolean>;
   /**
    * Retenções na fonte (só a Nova receita): a grade do faturamento, atrás da chave "Reter impostos na fonte?". O
    * "Valor" é o da nota e a conta sai pelo líquido. `aliquotaIss`: a da empresa (a grade já a traz, desmarcada)
@@ -267,7 +269,7 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, cadastroContraparte, validarEncaixes, retencao }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao }: FormLancamentoProps) {
   const cfg = CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
@@ -477,6 +479,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   async function salvar(depois: Depois) {
     if (salvando || !validar()) return;
     setSalvando(true);
+    if (!edicao && confirmarAntesDeSalvar && !(await confirmarAntesDeSalvar().catch(() => false))) { setSalvando(false); return; }
     if (edicao) {
       try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
       return;
@@ -760,7 +763,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         {/* Rodapé fixo: Voltar e Salvar ▾ (salvar e clonar, salvar e nova em branco) */}
         {/* PR E: empilhado no detalhe, o rodapé fica no pé do painel (bottom-0) e o Voltar volta um nível */}
-        <div className={cn("sticky z-20", edicao?.noPainel ? "bottom-0" : "bottom-20 lg:bottom-4")} data-rodape-lancamento>
+        {/* No celular, bottom-0: o sticky conta a partir do padding do <main> (pb-24, que já passa da barra de baixo). Com
+            bottom-20 ele subia mais 80px e, no fim da rolagem, cobria o fim do último cartão (a aba Anexo) */}
+        <div className={cn("sticky z-20", edicao?.noPainel ? "bottom-0" : "bottom-0 lg:bottom-4")} data-rodape-lancamento>
           <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
             <Button type="button" variant="secondary" onClick={() => (edicao?.noPainel ? edicao.noPainel.onVoltar() : router.back())} disabled={salvando && !!edicao?.noPainel} data-voltar>Voltar</Button>
             {edicao?.noPainel?.informar ? (

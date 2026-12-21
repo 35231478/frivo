@@ -207,7 +207,9 @@ describe("telas: onde a pausa aparece", () => {
     expect(mo).toContain('const pausada = !!x.pausa && status === "EM_ANDAMENTO";');
     expect(mo).toContain("const est = x.naoConcluida ? ESTADO_NAO_CONCLUIDA : estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? \"antes\", status, pausada, prazo: c.prazo, agora });");
     expect(mo).toContain('export const ESTADO_NAO_CONCLUIDA = { tom: "neutra", rotulo: "Não concluída", pulsa: false } as const;');
-    expect(mo).toContain("<PontoEstado tom={est.tom} rotulo={est.rotulo} pulsa={est.pulsa} className=\"self-center\" data-status={status} />");
+    // direção A: no cartão escuro o estado é um selo claro com o ponto (a mesma cor do tom) e o rótulo
+    expect(mo).toContain('data-status={status} data-tom-estado={est.tom}>');
+    expect(mo).toContain('PONTO_ESCURO[est.tom], est.pulsa && "ponto-pulsando")');
     const ex = lerArq("components/tecnico/execucao.tsx");
     expect(ex).toContain("const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== \"concluir\" ? abrirConcluir : null;");
     const regras = lerArq("lib/tecnico/acao-os.ts");

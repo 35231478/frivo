@@ -8,6 +8,15 @@ import { hojeBR } from "@/lib/periodo";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { dataDepoisDeHoje, errosDasContas, MSG_DATA_FUTURA, type TransferenciaDados } from "@/lib/financeiro/transferencias";
+import { ligacoesDoAlvo, linhaDoAviso, mensagemConciliado, type AcaoBloqueada } from "@/lib/financeiro/conciliacao-guarda";
+
+/** Transferência conciliada com o extrato do banco: só a descrição muda; excluir pede desfazer a conciliação antes */
+async function bloqueioConciliada(empresaId: string, id: string, acao: AcaoBloqueada, db: Db): Promise<ResultadoTransferencia | null> {
+  const ligs = await ligacoesDoAlvo(db, empresaId, { transferencias: [id] });
+  if (!ligs.length) return null;
+  const linhas = [...new Map(ligs.map((l) => [l.extratoItem.id, linhaDoAviso(l)])).values()];
+  return { ok: false, status: 409, erro: mensagemConciliado(acao, linhas, false) };
+}
 
 export type ResultadoTransferencia =
   | { ok: true; id: string }
@@ -41,8 +50,14 @@ export async function criarTransferencia(empresaId: string, usuarioId: string | 
 }
 
 export async function editarTransferencia(empresaId: string, id: string, d: TransferenciaDados, agora = new Date(), db: Db = prisma): Promise<ResultadoTransferencia> {
-  const antes = await db.transferenciaConta.findFirst({ where: { id, empresaId, excluidaEm: null }, select: { contaOrigemId: true, contaDestinoId: true } });
+  const antes = await db.transferenciaConta.findFirst({ where: { id, empresaId, excluidaEm: null }, select: { contaOrigemId: true, contaDestinoId: true, data: true, valor: true } });
   if (!antes) return naoEncontrada;
+  const soDescricao = antes.contaOrigemId === d.contaOrigemId && antes.contaDestinoId === d.contaDestinoId
+    && antes.data.toISOString().slice(0, 10) === d.data && Math.round(Number(antes.valor) * 100) === Math.round(Number(d.valor) * 100);
+  if (!soDescricao) {
+    const travada = await bloqueioConciliada(empresaId, id, "alterar", db);
+    if (travada) return travada;
+  }
   const campos = await conferir(empresaId, d, agora, antes, db);
   if (campos) return { ok: false, status: 400, erro: Object.values(campos)[0], campos };
   await db.transferenciaConta.update({
@@ -53,6 +68,8 @@ export async function editarTransferencia(empresaId: string, id: string, d: Tran
 }
 
 export async function excluirTransferencia(empresaId: string, id: string, usuarioId: string | null, agora = new Date(), db: Db = prisma): Promise<ResultadoTransferencia> {
+  const travada = await bloqueioConciliada(empresaId, id, "excluir", db);
+  if (travada) return travada;
   const r = await db.transferenciaConta.updateMany({ where: { id, empresaId, excluidaEm: null }, data: { excluidaEm: agora, excluidaPorId: usuarioId } });
   return r.count ? { ok: true, id } : naoEncontrada;
 }

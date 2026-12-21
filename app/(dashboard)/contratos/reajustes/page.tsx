@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
-import { listarReajustes } from "@/lib/contratos/reajuste-server";
+import { listarReajustes, resumoDosReajustesLigados } from "@/lib/contratos/reajuste-server";
 import { ReajustesView } from "@/components/contratos/reajustes-view";
 
 export const metadata: Metadata = { title: "Reajustes a aplicar" };
@@ -15,5 +15,7 @@ export default async function ReajustesPage() {
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
   if (!pode(session!.user!.permissoes, "contratos", "editar", session!.user!.role)) redirect("/sem-permissao");
   const linhas = await listarReajustes(session!.user!.empresaId);
-  return <ReajustesView linhas={linhas} />;
+  // Lista vazia: diz o próximo aniversário (em vez de mandar ligar o reajuste que já está ligado)
+  const ligados = linhas.length ? null : await resumoDosReajustesLigados(session!.user!.empresaId);
+  return <ReajustesView linhas={linhas} ligados={ligados} />;
 }

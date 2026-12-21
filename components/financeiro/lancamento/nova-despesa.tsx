@@ -11,7 +11,9 @@ import { Dica } from "@/components/ui/dica";
 import { lerBoleto } from "@/lib/financeiro/boleto";
 import { contraparteDaDespesa } from "@/lib/financeiro/lancamento";
 import { PageHeader } from "@/components/ui/page-header";
-import { AvisoLeitura, BotaoLerDocumento, CampoChaveNfe, cadastroDoFornecedor, preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
+import { AvisoLeitura, BotaoLerDocumento, CampoChaveNfe, cadastroDoFornecedor, perguntaDuplicidade, preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
+import { confirmar } from "@/components/ui/avisos";
+import { documentoPendente } from "@/components/financeiro/lancamento/documento-pendente";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 import { TAMANHO_MAX_ANEXO_RECEBER } from "@/lib/financeiro/anexos-receber";
 
@@ -67,9 +69,11 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
  * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
  * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-export function NovaDespesa({ contaPadraoId, copia, cabecalho }: {
+export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
   contaPadraoId?: string | null;
   copia?: CamposDaConta;
+  /** O documento lido no chat da Frivo IA (?documento=): a tela abre preenchida com ele (documento-pendente) */
+  documentoId?: string | null;
   /** O cabeçalho da página (título, ⓘ e voltar): aqui, para levar o botão Ler documento ao lado do título */
   cabecalho?: { titulo: string; dica?: string; voltar: string };
 }) {
@@ -86,6 +90,12 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho }: {
     setLeitura(l); setArquivoLido(arquivo); setVersaoLeitura((v) => v + 1);
     setBoleto(l.leitura.tipo === "BOLETO" ? l.leitura.linhaDigitavel ?? "" : "");
   };
+  // Veio do chat da Frivo IA: a leitura já feita lá abre aqui (a mesma do Ler documento); sem ela, a Nova em branco
+  useEffect(() => {
+    if (!comLeitura) return;
+    const d = documentoPendente(documentoId);
+    if (d) aoLer(d.leitura, d.arquivo);
+  }, [documentoId]); // eslint-disable-line react-hooks/exhaustive-deps
   // O PDF lido pode ter até 10 MB; os anexos, até 5 MB (o XML e a foto reduzida sempre cabem)
   const anexoGrande = !!arquivoLido && arquivoLido.size > TAMANHO_MAX_ANEXO_RECEBER;
   const avisoAnexo = anexoGrande ? `O arquivo tem mais de ${Math.round(TAMANHO_MAX_ANEXO_RECEBER / 1024 / 1024)} MB e não vai anexado na conta.` : null;
@@ -132,6 +142,8 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho }: {
           </label>
         ),
       }}
+      // Duplicidade: o documento lido que já tem conta pergunta antes de gravar
+      confirmarAntesDeSalvar={leitura?.duplicadas?.length ? () => confirmar(perguntaDuplicidade(leitura.duplicadas)) : undefined}
       validarEncaixes={(e): Record<string, string> => {
         // O boleto é conferido aqui também (o dígito errado não chega ao servidor)
         if (!comBoleto(e) || !boleto.replace(/\D/g, "")) return {};

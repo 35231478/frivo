@@ -7,8 +7,8 @@ import { chaveDoMaterial, type MaterialPrevisto } from "@/lib/tecnico/o-que-leva
 import type { MaterialTela } from "@/lib/tecnico/materiais";
 
 describe("contadores das abas", () => {
-  it("equipamentos: completos de total; as outras: quantos há", () => {
-    expect(contadoresDaOs({ completos: 12, equipamentos: 40, materiais: 3, fotos: 0, extras: 1 })).toEqual({ equipamentos: "12 de 40", materiais: "3", fotos: "0", extras: "1" });
+  it("todas dizem quantos há (direção A: o \"N de M\" dos equipamentos fica na barra do topo da OS)", () => {
+    expect(contadoresDaOs({ completos: 12, equipamentos: 40, materiais: 3, fotos: 0, extras: 1 })).toEqual({ equipamentos: "40", materiais: "3", fotos: "0", extras: "1" });
     expect(contadoresDaOs({ completos: 0, equipamentos: 0, materiais: 0, fotos: 0, extras: 0 }).equipamentos).toBe("0");
   });
   it("só as quatro abas valem (o que vier guardado de outra versão cai na primeira)", () => {

@@ -134,6 +134,7 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
             {previa && (
               <>
                 {previa.nota && <p className="text-sm text-ink bg-surface-alt/60 border border-surface-border rounded-lg p-3" data-previa-nota>{previa.nota}</p>}
+                {previa.bloqueio && <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/40 rounded-lg p-3" role="alert" data-previa-bloqueio>{previa.bloqueio}</p>}
                 <Grupo titulo={aberto.entidade === ENTIDADE_FOTOS ? "Sai do equipamento" : excluiLogico(aberto.entidade) ? "Será excluído (o histórico fica)" : "Será apagado"}
                   vazio={excluiLogico(aberto.entidade) ? "Nada para excluir." : "Nada para apagar."} itens={previa.apagar} data="apagar" destaque />
                 {previa.ficam.length > 0 && (
@@ -150,8 +151,8 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
             )}
             {erro && <p className="text-sm text-atrasado" role="alert">{erro}</p>}
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
-              <Button variant="secondary" onClick={fechar} disabled={desfazendo}>{previa?.apagar.length ? "Cancelar" : "Fechar"}</Button>
-              {previa && previa.apagar.length > 0 && (
+              <Button variant="secondary" onClick={fechar} disabled={desfazendo}>{previa?.apagar.length && !previa.bloqueio ? "Cancelar" : "Fechar"}</Button>
+              {previa && !previa.bloqueio && previa.apagar.length > 0 && (
                 <Button variant="danger" onClick={desfazer} loading={desfazendo} data-acao="confirmar-desfazer">
                   {aberto.entidade === ENTIDADE_FOTOS
                     ? `Tirar ${previa.apagar.length} ${previa.apagar.length === 1 ? "foto" : "fotos"}`

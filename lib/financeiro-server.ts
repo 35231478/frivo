@@ -841,6 +841,9 @@ const osFuturasIntocadasDoContrato = (contratoId: string, agora: Date): Prisma.O
   atividades: { none: { OR: [{ status: { not: "AGENDADA" } }, { dataAgendada: { lt: agora } }] } },
 });
 
+/** As OS dos avisos em ordem de data (por número, OS-10 vinha antes de OS-2) */
+const EM_ORDEM_DE_DATA: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ previsaoConclusao: "asc" }, { criadoEm: "asc" }];
+
 /**
  * O que a saída de ATIVO faria AGORA (o modal de troca de status mostra antes de confirmar): as OS
  * futuras e intocadas que seriam canceladas, as previsões em aberto (quantas e quanto) e as OS que
@@ -848,11 +851,11 @@ const osFuturasIntocadasDoContrato = (contratoId: string, agora: Date): Prisma.O
  */
 export async function impactoSaidaDoContrato(contratoId: string, agora = new Date()) {
   const [osACancelar, previsoes, osSeguem] = await Promise.all([
-    prisma.ordemServico.findMany({ where: osFuturasIntocadasDoContrato(contratoId, agora), select: { numero: true }, orderBy: { numero: "asc" } }),
+    prisma.ordemServico.findMany({ where: osFuturasIntocadasDoContrato(contratoId, agora), select: { numero: true }, orderBy: EM_ORDEM_DE_DATA }),
     prisma.contaReceber.aggregate({ where: previsoesAbertasDoContrato(contratoId), _count: { _all: true }, _sum: { valor: true } }),
     prisma.ordemServico.findMany({
       where: { contratoId, status: { notIn: ["CONCLUIDA", "CANCELADA"] }, NOT: osFuturasIntocadasDoContrato(contratoId, agora) },
-      select: { numero: true }, orderBy: { numero: "asc" },
+      select: { numero: true }, orderBy: EM_ORDEM_DE_DATA,
     }),
   ]);
   return {
@@ -884,11 +887,76 @@ export async function encerrarFinanceiroDoContrato(contratoId: string, motivo = 
     agendarPush(() => notificarOsCancelada(os.empresaId, os.id, motivo));
     if (usuarioId) {
       await prisma.osHistorico.create({
-        data: { ordemServicoId: os.id, usuarioId, acao: "OS cancelada", detalhes: motivo },
+        data: {
+          ordemServicoId: os.id, usuarioId, acao: ACAO_OS_CANCELADA_PELO_CONTRATO, detalhes: motivo,
+          alteracoes: { origem: "contrato", mudancas: [{ campo: "Status da OS", antes: "Agendada", depois: "Cancelada" }] },
+        },
       });
     }
   }
   return { previsoesCanceladas, osCanceladas: candidatas.length };
+}
+
+/**
+ * A ação que só a saída de ATIVO grava no histórico da OS (o cancelamento manual grava "OS inativada
+ * (cancelada)"; o PUT da OS, "Status alterado"). É por ela que a volta a ATIVO acha o que reabrir.
+ */
+const ACAO_OS_CANCELADA_PELO_CONTRATO = "OS cancelada";
+
+/**
+ * As OS que a saída de ATIVO cancelou e que ainda dá para devolver à agenda: canceladas, do contrato,
+ * nada no financeiro e nenhuma atividade passada ou que tenha andado (o mesmo "futura e intocada" da
+ * saída, só que com a OS cancelada). A última linha do histórico tem de ser o cancelamento pelo
+ * contrato: se alguém mexeu na OS depois, ela fica como está.
+ */
+async function osCanceladasPeloContrato(contratoId: string, agora: Date) {
+  const candidatas = await prisma.ordemServico.findMany({
+    where: { ...osFuturasIntocadasDoContrato(contratoId, agora), status: "CANCELADA" },
+    select: { id: true, numero: true, historico: { orderBy: { criadoEm: "desc" }, take: 1, select: { acao: true } } },
+    orderBy: EM_ORDEM_DE_DATA,
+  });
+  return candidatas.filter((o) => o.historico[0]?.acao === ACAO_OS_CANCELADA_PELO_CONTRATO);
+}
+
+/**
+ * O que a volta a ATIVO faria AGORA (o modal mostra antes de confirmar): as OS que voltam para a agenda
+ * e quantas canceladas pelo contrato ficam como estão porque a data já passou.
+ */
+export async function impactoVoltaDoContrato(contratoId: string, agora = new Date()) {
+  const [voltam, passadas] = await Promise.all([
+    osCanceladasPeloContrato(contratoId, agora),
+    prisma.ordemServico.count({
+      where: {
+        contratoId, status: "CANCELADA", medicaoItens: { none: {} },
+        atividades: { some: { dataAgendada: { lt: agora } } },
+        historico: { some: { acao: ACAO_OS_CANCELADA_PELO_CONTRATO } },
+      },
+    }),
+  ]);
+  return { osVoltam: voltam.map((o) => o.numero), osPassadas: passadas };
+}
+
+/**
+ * Contrato voltou a ATIVO: as OS futuras que a saída de ATIVO cancelou voltam para a agenda (Agendada),
+ * como as previsões que ela cancelou revivem em `gerarPrevisaoContratoContasReceber`. Sem isso o plano de
+ * manutenção parava em silêncio: o cronograma conta a execução daquela OS como gerada e não a cria de novo.
+ * As de data passada ficam canceladas (o mês parado não volta). Retorna quantas voltaram.
+ */
+export async function reabrirOsDoContrato(contratoId: string, motivo: string, usuarioId: string, agora = new Date()) {
+  const voltam = await osCanceladasPeloContrato(contratoId, agora);
+  let reabertas = 0;
+  for (const os of voltam) {
+    const r = await prisma.ordemServico.updateMany({ where: { id: os.id, status: "CANCELADA" }, data: { status: "AGENDADA" } });
+    if (!r.count) continue;
+    reabertas++;
+    await prisma.osHistorico.create({
+      data: {
+        ordemServicoId: os.id, usuarioId, acao: "OS de volta à agenda", detalhes: motivo,
+        alteracoes: { origem: "contrato", mudancas: [{ campo: "Status da OS", antes: "Cancelada", depois: "Agendada" }] },
+      },
+    });
+  }
+  return reabertas;
 }
 
 // ─────────────────────────────────────────────
