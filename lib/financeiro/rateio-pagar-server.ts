@@ -10,7 +10,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroRefEmpresa, categoriaParaGravar, centroCustoParaGravar } from "@/lib/ref-empresa";
-import { distribuirRateio, motivoRateioInvalido, normalizarRateio, principalDoRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { distribuirRateio, motivoRateioInvalido, normalizarRateio, principalDoRateio, rateioPorParcela, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, camposDoPrincipal, type RateioConferido, type RateioEntrada } from "@/lib/financeiro/rateio-receber-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -90,16 +90,15 @@ export async function acompanharValorNoRateioPagar(db: Db, p: { empresaId: strin
 }
 
 /**
- * O rateio de cada parcela de um parcelado: o rateio do lançamento na proporção do valor de cada parcela (centavos
- * na primeira linha). Devolve o motivo quando uma parcela fica pequena demais para as linhas.
+ * O rateio de cada parcela de um parcelado: o rateio do lançamento na proporção do valor de cada parcela, e a soma das
+ * parcelas fecha com o rateio do lançamento por categoria e por centro (rateioPorParcela). Devolve o motivo quando uma
+ * parcela fica pequena demais para as linhas.
  */
 export function rateioDasParcelas(linhas: readonly LinhaRateio[], valores: readonly number[]): { porParcela: LinhaRateio[][] } | { erro: string } {
-  const porParcela: LinhaRateio[][] = [];
+  const porParcela = rateioPorParcela(linhas, valores);
   for (const [i, v] of valores.entries()) {
-    const ls = distribuirRateio(linhas, v);
-    const motivo = motivoRateioInvalido(v, ls);
+    const motivo = motivoRateioInvalido(v, porParcela[i]);
     if (motivo) return { erro: `Parcela ${i + 1}: o valor não dá para dividir no rateio (${motivo})` };
-    porParcela.push(ls);
   }
   return { porParcela };
 }
