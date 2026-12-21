@@ -84,3 +84,78 @@ export function juntarDiasAgenda<G extends { dia: string }>(base: G[], trechos: 
 export function diasAnteriores<G extends { dia: string }>(grupos: G[], hoje: string): G[] {
   return grupos.filter((g) => g.dia < hoje).sort((a, b) => b.dia.localeCompare(a.dia));
 }
+
+/* ── direção A: a faixa da semana e os dias sem OS ── */
+
+const SIGLAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"] as const;
+const meioDia = (dia: string) => new Date(`${dia}T12:00:00Z`);
+
+/** O dia `n` dias depois (ou antes, com n negativo) da chave "AAAA-MM-DD" */
+export function somarDias(dia: string, n: number): string {
+  const d = meioDia(dia);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Os dias de `de` até `ate` (inclusive), em ordem; vazio quando `ate` vem antes de `de` */
+export function diasEntre(de: string, ate: string): string[] {
+  const dias: string[] = [];
+  for (let d = de; d <= ate && dias.length < 400; d = somarDias(d, 1)) dias.push(d);
+  return dias;
+}
+
+/** A segunda-feira da semana do dia (a faixa vai de segunda a domingo) */
+export const inicioDaSemana = (dia: string): string => somarDias(dia, -((meioDia(dia).getUTCDay() + 6) % 7));
+
+export interface DiaDaFaixa {
+  dia: string;
+  sigla: (typeof SIGLAS)[number];
+  numero: number;
+  /** Quantas OS o dia tem (0 = sem serviço: o dia fica discreto) */
+  os: number;
+  hoje: boolean;
+  /** O dia está na parte da Agenda já carregada (tocar leva até ele na lista) */
+  carregado: boolean;
+}
+
+/** Os 7 dias da semana que começa em `inicio`, com a contagem de OS de cada um */
+export function faixaDaSemana(inicio: string, contagem: ReadonlyMap<string, number>, hoje: string, carregado: { de: string; ate: string }): DiaDaFaixa[] {
+  return diasEntre(inicio, somarDias(inicio, 6)).map((dia) => ({
+    dia, sigla: SIGLAS[meioDia(dia).getUTCDay()], numero: Number(dia.slice(8, 10)), os: contagem.get(dia) ?? 0,
+    hoje: dia === hoje, carregado: dia >= carregado.de && dia <= carregado.ate,
+  }));
+}
+
+/** "21 a 27 dez"; virando o mês, "29 dez a 4 jan" */
+export function rotuloDoPeriodo(de: string, ate: string): string {
+  const parte = (d: string) => ({ n: Number(d.slice(8, 10)), m: MESES[Number(d.slice(5, 7)) - 1] });
+  const a = parte(de), b = parte(ate);
+  return a.m === b.m ? `${a.n} a ${b.n} ${b.m}` : `${a.n} ${a.m} a ${b.n} ${b.m}`;
+}
+
+/** A semana que começa em `inicio`: "21 a 27 dez" */
+export const rotuloDaSemana = (inicio: string): string => rotuloDoPeriodo(inicio, somarDias(inicio, 6));
+
+export type BlocoAgenda<G> = { tipo: "dia"; g: G } | { tipo: "vazio"; de: string; ate: string; dias: string[] };
+
+/**
+ * A lista da Agenda com os dias sem OS no meio, discretos: de `de` até `ate`, cada dia com OS é um bloco e os dias
+ * seguidos sem OS viram UMA linha só ("24 a 27 dez, Sem OS"). Hoje fica sempre numa linha própria, mesmo sem OS. Um
+ * grupo fora do período continua na lista, no lugar dele.
+ */
+export function blocosDaAgenda<G extends { dia: string; atividades: unknown[] }>(grupos: G[], de: string, ate: string, hoje: string): BlocoAgenda<G>[] {
+  const porDia = new Map(grupos.filter((g) => g.atividades.length).map((g) => [g.dia, g]));
+  const dias = [...new Set([...diasEntre(de, ate), ...porDia.keys()])].sort();
+  const blocos: BlocoAgenda<G>[] = [];
+  for (const dia of dias) {
+    const g = porDia.get(dia);
+    if (g) { blocos.push({ tipo: "dia", g }); continue; }
+    const ultimo = blocos[blocos.length - 1];
+    // Junta com o vazio de ontem (o dia anterior, sem buraco), menos quando um dos dois é hoje
+    if (ultimo?.tipo === "vazio" && somarDias(ultimo.ate, 1) === dia && dia !== hoje && ultimo.ate !== hoje) {
+      ultimo.ate = dia; ultimo.dias.push(dia);
+    } else blocos.push({ tipo: "vazio", de: dia, ate: dia, dias: [dia] });
+  }
+  return blocos;
+}
