@@ -132,7 +132,7 @@ describe("Nome legível (a razão social do XML vem em maiúsculas)", () => {
 
 describe("O que a Nova despesa recebe (preenchimentoDaLeitura)", () => {
   const completa = (l: LeituraCompleta["leitura"], fornecedor: LeituraCompleta["fornecedor"] = null, categoria: LeituraCompleta["categoria"] = null): LeituraCompleta => ({
-    leitura: l, ...camposDaLeitura(l), conferir: ["valor", "vencimento"], fornecedor, categoria, avisos: [],
+    leitura: l, ...camposDaLeitura(l), conferir: ["valor", "vencimento"], fornecedor, categoria, duplicadas: [], avisos: [],
   });
 
   it("PR3: a categoria do histórico do fornecedor entra marcada como sugestão, e o arquivo lido vai para a aba Anexo", () => {
