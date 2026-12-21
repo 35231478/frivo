@@ -665,7 +665,8 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 
 - Ao cancelar com "Esta e as próximas" (ou pular uma ocorrência), o texto fixo ia por cima da observação da conta, e o
   motivo do cancelamento ficava vazio.
-- Correção: PR #1214. O motivo vai para o campo próprio, como no cancelar comum, e a observação fica.
+- Correção: PR #1214. A observação fica, e o texto do sistema vem na linha de baixo. O campo do motivo continua só
+  com o que a pessoa digitou (D12).
 - As contas canceladas antes da correção continuam com o texto fixo.
 - Visto no mesmo teste e deixado como está (é regra, coberta pelo teste da recorrência): retomar uma despesa
   recorrente pausada não reabre as contas que a pausa cancelou. Pausar e retomar só existem na API.
