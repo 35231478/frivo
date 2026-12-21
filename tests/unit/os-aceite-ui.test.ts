@@ -267,7 +267,7 @@ describe("Aceite na OS (escritório)", () => {
     expect($("[data-aceite-os='CONFIRMADO']")).toBeTruthy();
     expect(texto($("[data-aceite-titulo]"))).toBe("Confirmada pelo cliente");
     expect(texto($("[data-aceite-quem]"))).toBe("Confirmado por Marta Nunes em 12/11/2026 às 12:00");
-    expect(texto($("[data-aceite-prova]"))).toBe("no local, com assinatura colhida por Ana Souza · IP 177.1.2.3");
+    expect(texto($("[data-aceite-prova]"))).toBe("no local, com assinatura colhida por Ana Souza"); // relatório único (21/12): IP do aceite no local só no histórico
     expect($("[data-aceite-assinatura]")?.getAttribute("src")).toBe(ASSINATURA);
     expect($("[data-aceite-assinatura]")?.getAttribute("alt")).toBe("Assinatura de Marta Nunes");
     expect($$("[data-aceite-os] button")).toEqual([]);
