@@ -64,6 +64,8 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     });
     process.env.DATABASE_URL = url;
     process.env.CRON_SECRET = "segredo-teste";
+    // A chave do e-mail é guardada criptografada (lib/crypto): no CI não há NEXTAUTH_SECRET no ambiente
+    process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
     srv = await import("@/lib/financeiro/regua-cobranca-server");
