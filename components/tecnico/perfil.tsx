@@ -4,7 +4,7 @@ import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
-import { AlertTriangle, Bell, ClipboardCheck, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, ChevronDown, ClipboardCheck, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { DetalhesLocalizacao } from "@/components/tecnico/indicador-localizacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -33,6 +33,7 @@ import { SEM_OS } from "@/lib/tecnico/despesas";
 import { conflitosDaFila } from "@/lib/tecnico/continuidade";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { useSair } from "@/components/tecnico/sair";
+import { textoEquipes, type VinculosDoPerfil } from "@/lib/tecnico/perfil";
 import { TelaPrimeiroAcesso, TopoPrimeiroAcesso, usePrimeiroAcessoNoPerfil } from "@/components/tecnico/primeiro-acesso";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
@@ -216,6 +217,30 @@ const ROTULO_PUSH: Record<EstadoPush["situacao"], string> = {
   ativo: "Ligados", inativo: "Desligados", bloqueado: "Bloqueados", "instalar-iphone": "Instalar o app", "sem-suporte": "Sem suporte", desligado: "Indisponíveis",
 };
 
+/** "Mais opções" aberto ou fechado nesta sessão do app (voltar de uma linha não fecha a lista) */
+const CHAVE_MAIS_OPCOES = "frivo:perfil-mais-opcoes";
+function lerMaisOpcoes(): boolean | null {
+  try { const v = sessionStorage.getItem(CHAVE_MAIS_OPCOES); return v === null ? null : v === "1"; } catch { return null; }
+}
+function guardarMaisOpcoes(v: boolean) {
+  try { sessionStorage.setItem(CHAVE_MAIS_OPCOES, v ? "1" : "0"); } catch { /* sem armazenamento: só nesta tela */ }
+}
+
+/** A equipe e o veículo (GET /api/tecnico/perfil), guardados no aparelho: sem sinal, abre com o que desceu da última vez */
+function useVinculosDoPerfil(): VinculosDoPerfil | null {
+  const { motor } = useTecnico();
+  const [v, setV] = useState<VinculosDoPerfil | null>(null);
+  useEffect(() => {
+    if (!motor) return;
+    let vivo = true;
+    // Qualquer falha (sem sinal e nada guardado, erro do servidor): o Perfil abre do mesmo jeito, sem as duas linhas
+    Promise.resolve().then(() => motor.baixarLista<VinculosDoPerfil>("perfil", "/api/tecnico/perfil"))
+      .then((r) => { if (vivo && Array.isArray(r.dados?.equipes)) setV(r.dados); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [motor]);
+  return v;
+}
+
 function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicial; checklist: ChecklistNoPerfil }) {
   const { estado: estadoMotor, usuario, config, avatar, rastreio } = useTecnico();
   // A8 (auditoria 05/12): a faixa e o "Sair com gravações" contam também o checklist do veículo
@@ -232,60 +257,99 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
 
   // C7 (auditoria 05/12) + N3: o Sair de um jeito só (sem sinal avisa; com gravações no aparelho, pergunta)
   const sair = useSair(estado);
+  const vinculos = useVinculosDoPerfil();
+  const equipes = vinculos ? textoEquipes(vinculos.equipes) : null;
+  // "Mais opções" abre sozinho com algo pedindo atenção; o toque do técnico fica valendo até sair do app
+  const alerta = !!primeiroAcesso?.alerta || (!!rastreio && !rastreio.desligado && rastreio.leitura === "sem-permissao");
+  const [escolha, setEscolha] = useState<boolean | null>(lerMaisOpcoes);
+  const mais = escolha ?? alerta;
+  const alternarMais = (v: boolean) => { setEscolha(v); guardarMaisOpcoes(v); };
 
   return (
-    <div className="space-y-5" data-vista="perfil">
-      {/* A faixa do alto: quem é. P-24 (g4-28): sem o estado do aparelho, que o ícone do topo já mostra; a
-          Sincronização abre pela linha dela, em Conta */}
-      <section className={cn(CARTAO, "w-full p-4 flex items-center gap-3")} data-faixa-perfil>
-        <span className="shrink-0" data-avatar-perfil data-com-foto={avatar ? "" : undefined}><AvatarTecnico nome={usuario.nome} fotoUrl={avatar} size={56} /></span>
-        <span className="min-w-0 flex-1 space-y-1">
-          <span className="block text-lg font-bold text-ink leading-tight truncate">{usuario.nome}</span>
-          {/* Cargo e empresa separados por peso, sem "·" (docs/padrao-visual-app-tecnico.md, regra 6) */}
-          <span className={cn("flex gap-2 min-w-0", LEGENDA)} data-cargo-perfil>
-            {cargo && <span className="shrink-0 font-semibold text-ink" data-cargo>{cargo}</span>}
-            {usuario.empresaNome && <span className="min-w-0 truncate" data-empresa>{usuario.empresaNome}</span>}
+    <div className="space-y-4" data-vista="perfil">
+      {/* Direção A: o cartão escuro do alto, só o essencial: quem é (foto, nome, cargo e empresa), a equipe e o veículo.
+          P-24 (g4-28): sem o estado do aparelho, que o ícone do topo já mostra */}
+      <section className="rounded-card bg-primary-800 text-white p-4 space-y-3" data-faixa-perfil>
+        <div className="flex items-center gap-3">
+          <span className="shrink-0" data-avatar-perfil data-com-foto={avatar ? "" : undefined}><AvatarTecnico nome={usuario.nome} fotoUrl={avatar} size={56} /></span>
+          <span className="min-w-0 flex-1 space-y-1">
+            <span className="block text-lg font-bold leading-tight truncate">{usuario.nome}</span>
+            {/* Cargo e empresa separados por peso, sem "·" (docs/padrao-visual-app-tecnico.md, regra 6) */}
+            <span className="flex gap-2 min-w-0 text-sm text-white/70" data-cargo-perfil>
+              {cargo && <span className="shrink-0 font-semibold text-white" data-cargo>{cargo}</span>}
+              {usuario.empresaNome && <span className="min-w-0 truncate" data-empresa>{usuario.empresaNome}</span>}
+            </span>
           </span>
-        </span>
+        </div>
+        {/* Equipe e veículo, só leitura (quem muda é o escritório). Ainda sem a resposta: nada (não pisca "Sem equipe") */}
+        {vinculos && (
+          <dl className="border-t border-white/15 pt-3 space-y-2 text-sm" data-vinculos-perfil>
+            <div className="flex items-baseline justify-between gap-3" data-equipe-perfil>
+              <dt className="shrink-0 text-white/70">Equipe</dt>
+              <dd className={cn("min-w-0 text-right break-words", equipes ? "font-semibold" : "text-white/60")}>{equipes ?? "Sem equipe"}</dd>
+            </div>
+            {vinculos.veiculo !== undefined && (
+              <div className="flex items-baseline justify-between gap-3" data-veiculo-perfil>
+                <dt className="shrink-0 text-white/70">Veículo</dt>
+                <dd className="min-w-0 text-right break-words">
+                  {vinculos.veiculo
+                    ? <><span className="font-semibold tabular-nums" data-placa>{vinculos.veiculo.placa}</span>{vinculos.veiculo.modelo && <span className="ml-2 text-white/70">{vinculos.veiculo.modelo}</span>}</>
+                    : <span className="text-white/60">Sem veículo</span>}
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
       </section>
 
-      <GrupoApp titulo="Meu dinheiro" data-grupo-perfil="dinheiro">
-        {comissao?.ativo && (
-          <LinhaApp Icone={Percent} rotulo="Comissões" valor={formatarMoeda(aReceber(comissao))} legendaValor="a receber" onClick={() => abrir("comissoes")} data-linha-perfil="comissoes" />
-        )}
-        <LinhaApp Icone={Receipt} rotulo="Despesas" valor={pendenteDespesas > 0 ? formatarMoeda(pendenteDespesas) : undefined} legendaValor={LEGENDA_DESPESAS_PENDENTES}
-          onClick={() => irPara({ ver: "despesas" })} data-linha-perfil="despesas" data-minhas-despesas />
+      {/* O resto, recolhido: as mesmas linhas, com as mesmas regras de quando cada uma aparece. Abre sozinho quando uma
+          delas pede atenção (primeiro acesso por terminar, localização bloqueada) */}
+      <section className="space-y-3" data-mais-opcoes-perfil>
+        <button type="button" onClick={() => alternarMais(!mais)} aria-expanded={mais} data-abrir-mais-opcoes
+          className={cn(CARTAO, "w-full min-h-[52px] px-4 flex items-center justify-between gap-3 text-left font-semibold text-ink active:bg-surface-alt touch-target")}>
+          <span>Mais opções</span>
+          <ChevronDown className={cn("w-5 h-5 shrink-0 text-ink-subtle transition-transform", mais && "rotate-180")} aria-hidden />
+        </button>
+        <div className="space-y-5" hidden={!mais} data-lista-mais-opcoes>
+          <GrupoApp titulo="Meu dinheiro" data-grupo-perfil="dinheiro">
+            {comissao?.ativo && (
+              <LinhaApp Icone={Percent} rotulo="Comissões" valor={formatarMoeda(aReceber(comissao))} legendaValor="a receber" onClick={() => abrir("comissoes")} data-linha-perfil="comissoes" />
+            )}
+            <LinhaApp Icone={Receipt} rotulo="Despesas" valor={pendenteDespesas > 0 ? formatarMoeda(pendenteDespesas) : undefined} legendaValor={LEGENDA_DESPESAS_PENDENTES}
+              onClick={() => irPara({ ver: "despesas" })} data-linha-perfil="despesas" data-minhas-despesas />
 
-        {/* REEMBOLSO: para onde vai o reembolso das despesas (só leitura). O dado sensível só vai à tela ao abrir a dele */}
-        {/* g4-38: a mesma condição do primeiro acesso (o Pix vale para o reembolso OU para a comissão) */}
-        {(config.lancarDespesas || comissao?.ativo) && <LinhaApp Icone={Landmark} rotulo="Dados de pagamento" onClick={() => abrir("pagamento")} data-linha-perfil="pagamento" data-abrir-dados-pagamento />}
-      </GrupoApp>
+            {/* REEMBOLSO: para onde vai o reembolso das despesas (só leitura). O dado sensível só vai à tela ao abrir a dele */}
+            {/* g4-38: a mesma condição do primeiro acesso (o Pix vale para o reembolso OU para a comissão) */}
+            {(config.lancarDespesas || comissao?.ativo) && <LinhaApp Icone={Landmark} rotulo="Dados de pagamento" onClick={() => abrir("pagamento")} data-linha-perfil="pagamento" data-abrir-dados-pagamento />}
+          </GrupoApp>
 
-      {/* ESTOQUE-CONTAGEM: quem conta estoque abre as contagens dele daqui. Sem quem conte, o grupo some */}
-      <GrupoApp titulo="Meu trabalho" data-grupo-perfil="trabalho">
-        {podeContar && usuario.estoque !== false && <LinhaApp Icone={ClipboardCheck} rotulo="Contagem de estoque" href="/estoque/contagens" data-linha-perfil="contagem" data-contagens-app />}
-      </GrupoApp>
+          {/* ESTOQUE-CONTAGEM: quem conta estoque abre as contagens dele daqui. Sem quem conte, o grupo some */}
+          <GrupoApp titulo="Meu trabalho" data-grupo-perfil="trabalho">
+            {podeContar && usuario.estoque !== false && <LinhaApp Icone={ClipboardCheck} rotulo="Contagem de estoque" href="/estoque/contagens" data-linha-perfil="contagem" data-contagens-app />}
+          </GrupoApp>
 
-      <GrupoApp titulo="Conta" data-grupo-perfil="conta">
-        <LinhaApp Icone={UserRound} rotulo="Meus dados" onClick={() => abrir("dados")} data-linha-perfil="dados" />
-        {/* A13: o primeiro acesso guiado, com o que falta (só com o guia ligado pela empresa) */}
-        {primeiroAcesso && (
-          <LinhaApp Icone={ListChecks} rotulo="Primeiro acesso" valor={primeiroAcesso.texto} tom={primeiroAcesso.alerta ? "alerta" : "normal"}
-            onClick={() => abrir("acesso")} data-linha-perfil="acesso" />
-        )}
-        {/* T2 (22): a assinatura do colaborador, desenhada uma vez (vai no relatório, em "Executado por") */}
-        <LinhaApp Icone={PenLine} rotulo="Minha assinatura" onClick={() => abrir("assinatura")} data-linha-perfil="assinatura" />
-        {/* Avisos (notificações com o app fechado e "Escolher os avisos"): sempre com a linha dela, com o estado neste aparelho */}
-        <LinhaApp Icone={Bell} rotulo="Avisos" valor={push ? ROTULO_PUSH[push.situacao] : undefined} onClick={() => abrir("avisos")} data-linha-perfil="avisos" />
-        <LinhaApp Icone={Navigation} rotulo="App de rota" valor={nomeRota} onClick={() => abrir("rota")} data-linha-perfil="rota" />
-        {/* T1 (3): só com o rastreamento ligado pela empresa (desligado, nada é lido) */}
-        {rastreio && !rastreio.desligado && (
-          <LinhaApp Icone={rastreio.leitura === "sem-permissao" ? MapPinOff : MapPin} rotulo="Localização" tom={rastreio.leitura === "sem-permissao" ? "alerta" : "normal"}
-            valor={rastreio.leitura === "sem-permissao" ? "Bloqueada" : "Compartilhada"} onClick={() => abrir("localizacao")} data-linha-perfil="localizacao" />
-        )}
-        {/* P-24 (g4-28): o que subiu e o que não subiu. Sem valor: o estado fica só no ícone do topo */}
-        <LinhaApp Icone={RefreshCw} rotulo="Sincronização" onClick={() => abrir("sincronizacao")} data-linha-perfil="sincronizacao" />
-      </GrupoApp>
+          <GrupoApp titulo="Conta" data-grupo-perfil="conta">
+            <LinhaApp Icone={UserRound} rotulo="Meus dados" onClick={() => abrir("dados")} data-linha-perfil="dados" />
+            {/* A13: o primeiro acesso guiado, com o que falta (só com o guia ligado pela empresa) */}
+            {primeiroAcesso && (
+              <LinhaApp Icone={ListChecks} rotulo="Primeiro acesso" valor={primeiroAcesso.texto} tom={primeiroAcesso.alerta ? "alerta" : "normal"}
+                onClick={() => abrir("acesso")} data-linha-perfil="acesso" />
+            )}
+            {/* T2 (22): a assinatura do colaborador, desenhada uma vez (vai no relatório, em "Executado por") */}
+            <LinhaApp Icone={PenLine} rotulo="Minha assinatura" onClick={() => abrir("assinatura")} data-linha-perfil="assinatura" />
+            {/* Avisos (notificações com o app fechado e "Escolher os avisos"): sempre com a linha dela, com o estado neste aparelho */}
+            <LinhaApp Icone={Bell} rotulo="Avisos" valor={push ? ROTULO_PUSH[push.situacao] : undefined} onClick={() => abrir("avisos")} data-linha-perfil="avisos" />
+            <LinhaApp Icone={Navigation} rotulo="App de rota" valor={nomeRota} onClick={() => abrir("rota")} data-linha-perfil="rota" />
+            {/* T1 (3): só com o rastreamento ligado pela empresa (desligado, nada é lido) */}
+            {rastreio && !rastreio.desligado && (
+              <LinhaApp Icone={rastreio.leitura === "sem-permissao" ? MapPinOff : MapPin} rotulo="Localização" tom={rastreio.leitura === "sem-permissao" ? "alerta" : "normal"}
+                valor={rastreio.leitura === "sem-permissao" ? "Bloqueada" : "Compartilhada"} onClick={() => abrir("localizacao")} data-linha-perfil="localizacao" />
+            )}
+            {/* P-24 (g4-28): o que subiu e o que não subiu. Sem valor: o estado fica só no ícone do topo */}
+            <LinhaApp Icone={RefreshCw} rotulo="Sincronização" onClick={() => abrir("sincronizacao")} data-linha-perfil="sincronizacao" />
+          </GrupoApp>
+        </div>
+      </section>
 
       <button type="button" onClick={sair} data-sair
         className="w-full mt-3 rounded-card border border-atrasado/20 bg-white text-atrasado py-3 font-semibold inline-flex items-center justify-center gap-2 touch-target">

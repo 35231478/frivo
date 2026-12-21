@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Relatório de contratos" };
 export default async function RelatorioContratosPage({ searchParams }: { searchParams: Promise<{ mes?: string; ano?: string; voltar?: string }> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
 
   const agora = new Date();
   const mes = Number(sp.mes) || mesBR(agora);

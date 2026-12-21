@@ -29,7 +29,7 @@ const REC = "components/forms/recorrencia-locais.tsx";
 describe("Leva 6A — a permissão é checada antes de a tela abrir", () => {
   it("/contratos/novo exige Contratos › criar (a mesma do POST)", () => {
     const f = fonte(NOVO);
-    expect(f).toMatch(/pode\(session!\.user!\.permissoes, "contratos", "criar", session!\.user!\.role\)/);
+    expect(f).toMatch(/pode\(session\.user\.permissoes, "contratos", "criar", session\.user\.role\)/);
     expect(f).toMatch(/redirect\("\/sem-permissao"\)/);
   });
 
@@ -42,7 +42,7 @@ describe("Leva 6A — a permissão é checada antes de a tela abrir", () => {
   });
 
   it("/contratos/reajustes segue sendo de quem edita contrato", () => {
-    expect(fonte(REAJ_PAG)).toMatch(/pode\(session!\.user!\.permissoes, "contratos", "editar"/);
+    expect(fonte(REAJ_PAG)).toMatch(/pode\(session\.user\.permissoes, "contratos", "editar"/);
   });
 
   it("o formulário não tem mais o modo somente leitura (um jeito só de ver o contrato: a visualização)", () => {

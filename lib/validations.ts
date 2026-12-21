@@ -891,12 +891,24 @@ export function diaDoCalendario(v: string): boolean {
 }
 const vencimentoDoCalendario = z.string().refine(diaDoCalendario, "Data de vencimento inválida").optional().nullable();
 
+/**
+ * A data da baixa, da previsão ou do lote (VF-28): "AAAA-MM-DD" (com ou sem a hora) de um dia que existe e que se lê.
+ * Antes, "2026-02-30" virava 02/03 calado e "abc" no pagamento dava erro 500.
+ */
+export const diaQueExiste = (v: string) => DIA_ISO.test(v) && diaDoCalendario(v) && !Number.isNaN(Date.parse(v));
+
+/**
+ * Valor que chega a um centavo (VF-30). O banco guarda duas casas: 0,004 passava no "maior que zero" e virava
+ * uma conta ou um pagamento de R$ 0,00.
+ */
+export const temCentavo = (v: number) => Number.isFinite(v) && Math.round(v * 100) > 0;
+
 export const contaReceberUpdateSchema = z.object({
   status: z.nativeEnum(StatusContaReceber).optional(),
   descricao: z.string().optional(),
   /** Categoria financeira pelo ID (Leva 5.1) */
   categoriaId: z.string().optional().nullable(),
-  valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive()).optional(),
+  valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive().refine(temCentavo, "Valor deve ser maior que zero")).optional(),
   dataVencimento: vencimentoDoCalendario,
   dataRecebimento: z.string().optional().nullable(),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
@@ -916,7 +928,7 @@ export const contaReceberUpdateSchema = z.object({
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   nsu: z.string().trim().max(40, "O NSU vai até 40 caracteres").optional().nullable(),
   /** Previsão de recebimento (PR 6): a data em que o cliente disse que paga; não mexe no vencimento nem no status */
-  previsaoRecebimento: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de previsão inválida").optional().nullable(),
+  previsaoRecebimento: z.string().refine(diaQueExiste, "Data de previsão inválida").optional().nullable(),
 });
 
 // ─────────────────────────────────────────────
@@ -925,7 +937,7 @@ export const contaReceberUpdateSchema = z.object({
 
 const valorObrigatorio = z.preprocess(
   (v) => (v === "" || v == null ? undefined : Number(v)),
-  z.number().positive("Valor deve ser maior que zero"),
+  z.number().positive("Valor deve ser maior que zero").refine(temCentavo, "Valor deve ser maior que zero"),
 );
 
 export const contaPagarSchema = z.object({
@@ -964,7 +976,7 @@ export const contaPagarUpdateSchema = contaPagarSchema.omit({ parcelas: true }).
   /** DESPESA RECORRENTE: alcance da edição de uma conta gerada. Ausente = só esta ocorrência. */
   escopo: z.enum(["ESTA", "ESTA_E_PROXIMAS"]).optional(),
   /** Previsão de pagamento (P6): a data em que a empresa pretende pagar; não mexe no vencimento nem no status */
-  previsaoPagamento: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de previsão inválida").optional().nullable(),
+  previsaoPagamento: z.string().refine(diaQueExiste, "Data de previsão inválida").optional().nullable(),
 });
 
 /**
@@ -1001,7 +1013,7 @@ export const recorrenciaUpdateSchema = recorrenciaSchema.partial();
 
 export const pagamentoContaPagarSchema = z.object({
   valor: valorObrigatorio,
-  dataPagamento: z.string().min(1, "Data é obrigatória"),
+  dataPagamento: z.string().min(1, "Data é obrigatória").refine(diaQueExiste, "Data do pagamento inválida"),
   formaPagamento: z.nativeEnum(FormaPagamento).optional().nullable(),
   banco: z.string().optional().nullable(),
   /** De qual conta bancária saiu (o nome vai para `banco`). Ausente = a conta de pagamento da conta */

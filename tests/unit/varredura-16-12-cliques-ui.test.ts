@@ -121,14 +121,15 @@ describe("IN-02/IN-17: imprimir a ficha não leva a lista de baixo", () => {
   });
 });
 
-describe("CF-04: Multa e juros do boleto", () => {
-  const URL_B = "/api/configuracoes/boleto";
+describe("CF-04: Multa e juros (Configurar cobranças: boleto e Pix numa tela só)", () => {
+  const URL_B = "/api/configuracoes/cobrancas";
   const salvar = () => $<HTMLButtonElement>("[data-salvar-encargos]")!;
+  const LIDO = { BOLETO: { multaPercentual: 2, jurosPercentualMes: 1 }, PIX: { multaPercentual: 2, jurosPercentualMes: 1 } };
 
   it("antes de a leitura chegar, Salvar fica travado (não grava 0%)", async () => {
     respostas[`GET ${URL_B}`] = "pendente";
-    const { BoletoEncargosConfig } = await import("@/components/config/boleto-encargos-config");
-    await montar(createElement(BoletoEncargosConfig));
+    const { CobrancasConfig } = await import("@/components/config/cobrancas-config");
+    await montar(createElement(CobrancasConfig));
     expect(salvar().disabled).toBe(true);
     await clicar(salvar());
     expect(pedidos.filter((p) => p.metodo === "PUT")).toEqual([]);
@@ -136,25 +137,25 @@ describe("CF-04: Multa e juros do boleto", () => {
 
   it("se a leitura falha, avisa e Salvar continua travado", async () => {
     respostas[`GET ${URL_B}`] = { status: 500, corpo: { erro: "falhou" } };
-    const { BoletoEncargosConfig } = await import("@/components/config/boleto-encargos-config");
-    await montar(createElement(BoletoEncargosConfig));
+    const { CobrancasConfig } = await import("@/components/config/cobrancas-config");
+    await montar(createElement(CobrancasConfig));
     expect(txt($("[data-encargos-falha-leitura]"))).toBe("Não foi possível ler a multa e os juros. Recarregue a página.");
     expect(salvar().disabled).toBe(true);
   });
 
   it("lido, salva os valores; campo vazio é recusado com a mensagem", async () => {
-    respostas[`GET ${URL_B}`] = { status: 200, corpo: { multaPercentual: 2, jurosPercentualMes: 1 } };
-    respostas[`PUT ${URL_B}`] = { status: 200, corpo: { ok: true } };
-    const { BoletoEncargosConfig } = await import("@/components/config/boleto-encargos-config");
-    await montar(createElement(BoletoEncargosConfig));
+    respostas[`GET ${URL_B}`] = { status: 200, corpo: LIDO };
+    respostas[`PUT ${URL_B}`] = { status: 200, corpo: LIDO };
+    const { CobrancasConfig } = await import("@/components/config/cobrancas-config");
+    await montar(createElement(CobrancasConfig));
     expect(salvar().disabled).toBe(false);
-    expect($<HTMLInputElement>("[data-multa-padrao]")!.value).toBe("2");
-    await digitar($<HTMLInputElement>("[data-juros-padrao]"), "");
+    expect($<HTMLInputElement>("[data-multa-meio=BOLETO]")!.value).toBe("2");
+    await digitar($<HTMLInputElement>("[data-juros-meio=BOLETO]"), "");
     await clicar(salvar());
-    expect(txt($("[role=alert]"))).toBe("Preencha a multa e os juros. Para não cobrar, use 0.");
+    expect(txt($("[role=alert]"))).toBe("Preencha a multa e os juros de cada meio. Para não cobrar, use 0.");
     expect(pedidos.filter((p) => p.metodo === "PUT")).toEqual([]);
-    await digitar($<HTMLInputElement>("[data-juros-padrao]"), "0");
+    await digitar($<HTMLInputElement>("[data-juros-meio=BOLETO]"), "0");
     await clicar(salvar());
-    expect(pedidos.filter((p) => p.metodo === "PUT").map((p) => p.corpo)).toEqual([{ multaPercentual: 2, jurosPercentualMes: 0 }]);
+    expect(pedidos.filter((p) => p.metodo === "PUT").map((p) => p.corpo)).toEqual([{ ...LIDO, BOLETO: { multaPercentual: 2, jurosPercentualMes: 0 } }]);
   });
 });

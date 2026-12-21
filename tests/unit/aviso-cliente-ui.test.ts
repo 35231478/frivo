@@ -739,8 +739,9 @@ describe("N4: OS de DIA FUTURO não tem 'Cheguei' nem 'A caminho'; a de hoje vai
     expect(card("aD")!.hasAttribute("data-proxima")).toBe(true);
     expect(botao("CHEGOU", "aD")).toBeNull();
     expect(botao("A_CAMINHO", "aD")).toBeNull();
-    expect(acoes("aD")).toEqual(["Como chegar"]);
-    expect(acoes("aA")).toEqual(["Como chegar", "Cheguei", "A caminho"]);
+    // Direção A: a linha da Agenda é a do Meu dia (o "Como chegar" fica na OS); só a próxima de hoje tem os dois toques
+    expect(acoes("aD")).toEqual([]);
+    expect(acoes("aA")).toEqual(["Cheguei", "A caminho"]);
     await clicar(botao("A_CAMINHO", "aA"));
     expect($("[data-confirmacao]")).toBeNull();
     await esperarAte(() => avisosEnviados().length === 1, "a caminho de hoje enviado");

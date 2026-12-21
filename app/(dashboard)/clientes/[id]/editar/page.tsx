@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { ClienteForm } from "@/components/forms/cliente-form";
 import { carregarFichaCliente } from "@/lib/clientes/ficha-server";
 import { valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
@@ -13,11 +13,11 @@ export const metadata: Metadata = { title: "Editar cliente" };
 export default async function EditarClientePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
   const { id } = await params;
   const { aba } = await searchParams;
-  const session = await auth();
-  const ficha = await carregarFichaCliente(id, session!.user!.empresaId, session!.user);
+  const session = await exigirSessao();
+  const ficha = await carregarFichaCliente(id, session.user.empresaId, session.user);
   if (!ficha) notFound();
   // Os valores do financeiro só saem do servidor para quem vê o financeiro (contas a receber ou faturas)
-  const u = session!.user!;
+  const u = session.user;
   const valores = valoresDoCabecalho(ficha, veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)));
   // A aba Atendimento igual à da ficha: as conversas do WhatsApp do cliente, com a mesma conferência
   // (módulo ligado e quem atende ou vê todas, dentro de conversasDoCliente)

@@ -300,13 +300,19 @@ export function condCardReceber(card: string, agora = new Date()) {
   }
 }
 
+/**
+ * O texto da busca como literal no LIKE (VF-29): o Prisma não escapa "%" nem "_", então buscar "%" trazia todas as contas
+ * e "50%" achava "50" seguido de qualquer coisa. Com a barra na frente, o banco procura o próprio caractere.
+ */
+export const literalNaBusca = (texto: string) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
+
 /** where de Contas a Receber a partir da URL (busca, painel de filtros, chips de status e cartão). */
 export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()) {
   // Excluída (exclusão lógica) não aparece em lugar nenhum da lista/exportação; a conta PARCELADA
   // (o lançamento) também não — as cobranças dela são as parcelas, que aparecem cada uma na sua linha
   const where: any = { empresaId, excluidaEm: null };
   const and: any[] = [{ status: { not: "PARCELADO" } }];
-  const q = (sp.q ?? "").trim();
+  const q = literalNaBusca((sp.q ?? "").trim());
   if (q) {
     and.push({
       OR: [
@@ -577,15 +583,16 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   // "Cancelado" ou marcar "Mostrar cancelados" os traz de volta.
   else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADO" };
   // Busca por texto: no nome do cadastro ligado, no texto antigo, na descrição e no número
-  if (sp.fornecedor) where.OR = [
-    { fornecedorCadastro: { nome: { contains: sp.fornecedor, mode: "insensitive" } } },
-    { fornecedor: { contains: sp.fornecedor, mode: "insensitive" } },
-    { descricao: { contains: sp.fornecedor, mode: "insensitive" } },
-    { numero: { contains: sp.fornecedor, mode: "insensitive" } },
+  const buscaFornecedor = sp.fornecedor ? literalNaBusca(sp.fornecedor) : "";
+  if (buscaFornecedor) where.OR = [
+    { fornecedorCadastro: { nome: { contains: buscaFornecedor, mode: "insensitive" } } },
+    { fornecedor: { contains: buscaFornecedor, mode: "insensitive" } },
+    { descricao: { contains: buscaFornecedor, mode: "insensitive" } },
+    { numero: { contains: buscaFornecedor, mode: "insensitive" } },
     // Nova despesa (P1): o código de referência (nota, pedido) também acha a conta
-    { codigoReferencia: { contains: sp.fornecedor, mode: "insensitive" } },
+    { codigoReferencia: { contains: buscaFornecedor, mode: "insensitive" } },
     // P6: o texto antigo do banco do fornecedor
-    { banco: { contains: sp.fornecedor, mode: "insensitive" } },
+    { banco: { contains: buscaFornecedor, mode: "insensitive" } },
   ];
   if (sp.fornecedorId) where.fornecedorId = sp.fornecedorId;
   // Rateio (P3): a conta aparece por QUALQUER linha do rateio, não só pela categoria (e pelo centro) da maior linha,
@@ -732,10 +739,11 @@ export function whereMedicoes(empresaId: string, sp: SP, periodo: { gte?: Date |
   if (sp.nota === FILTRO_SEM_NOTA) e.push(whereMedicaoSemNota());
   if (e.length) where.AND = e;
   if (sp.busca) {
+    const busca = literalNaBusca(sp.busca);
     where.OR = [
-      { numero: { contains: sp.busca, mode: "insensitive" } },
-      { descricao: { contains: sp.busca, mode: "insensitive" } },
-      { cliente: { nome: { contains: sp.busca, mode: "insensitive" } } },
+      { numero: { contains: busca, mode: "insensitive" } },
+      { descricao: { contains: busca, mode: "insensitive" } },
+      { cliente: { nome: { contains: busca, mode: "insensitive" } } },
     ];
   }
   return where;

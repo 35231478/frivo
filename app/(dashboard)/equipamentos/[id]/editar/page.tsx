@@ -15,11 +15,11 @@ export default async function EditarEquipamentoPage({ params, searchParams }: { 
   const { id } = await params;
   const { aba, de } = await searchParams;
   const session = await exigirModuloNaPagina("equipamentos");
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
   // EQP-01: a aba QR Code saiu da edição; o link antigo abre a ficha com o "QR Code" já aberto
   if (aba === "qrcode") redirect(urlQrDoEquipamento(id));
   // Sem permissão de editar: abre o perfil (ficha técnica + histórico), que é somente leitura.
-  if (!pode(session!.user!.permissoes, "equipamentos", "editar", session!.user!.role)) redirect(`/equipamentos/${id}`);
+  if (!pode(session.user.permissoes, "equipamentos", "editar", session.user.role)) redirect(`/equipamentos/${id}`);
 
   const equipamento = await prisma.equipamento.findFirst({
     where: { id, empresaId },
@@ -38,7 +38,7 @@ export default async function EditarEquipamentoPage({ params, searchParams }: { 
   // "Última manutenção" (só leitura): a conclusão mais recente entre as OS do equipamento, pelo mesmo critério da ficha
   // (ligação direta, lista da atividade e serviço adicional). A lista de OS fica na ficha, aba Atendimento (EQ M6).
   const ultima = await prisma.ordemServico.findFirst({
-    where: { AND: [whereOsDoEquipamento(empresaId, id, filtroOrdens(session!.user)), { status: "CONCLUIDA", dataConclusao: { not: null } }] },
+    where: { AND: [whereOsDoEquipamento(empresaId, id, filtroOrdens(session.user)), { status: "CONCLUIDA", dataConclusao: { not: null } }] },
     orderBy: { dataConclusao: "desc" },
     select: { dataConclusao: true },
   });

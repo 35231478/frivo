@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: TITULO_RETENCOES };
 export default async function RetencoesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) redirect("/sem-permissao");
   const r = await relatorioRetencoesDaEmpresa(u.empresaId, sp);
   return <RetencoesView relatorio={r} anos={anosDoSeletor(anoBR(), r.ano)} />;
