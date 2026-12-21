@@ -572,6 +572,19 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   conta e a perda, cujo motivo é opcional também na tela.
 - **PR:** #1150.
 
+### VF-25: as parcelas somadas não fecham com o rateio do lançamento
+- **Gravidade:** Baixa. **Situação:** corrigido no pagar; o receber fica para depois. **Origem:** totais contra os
+  registros, parcelado com rateio (21/12).
+- **Problema:** cada parcela dividia o rateio sozinha e jogava a sobra de centavos na 1ª linha. Somadas, as parcelas
+  davam outro valor por categoria e por centro. Exemplo: despesa de R$ 1.000,00 em 7x, rateio 333,33 / 333,33 / 333,34,
+  gravava 333,42 / 333,29 / 333,29. No receber, o mesmo caso dá o mesmo resultado.
+- **Correção:** a sobra de cada parcela vai para a linha mais atrás da proporção, e a diferença passa de uma parcela
+  para a próxima. Cada parcela fecha com o valor dela, e a soma das parcelas fecha com o rateio, por categoria e por
+  centro.
+- **Receber:** a mesma troca, em `lib/financeiro/parcelas-server.ts`, espera os PRs da Conciliação que mexem nesse
+  arquivo (#1179 e #1182).
+- **PR:** #1184.
+
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
 - **Problema:** em Faturas, a seção se chama "Boletos em aberto", mas lista toda conta em aberto. A conta sem boleto aparece
@@ -628,6 +641,16 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **Recomendação:** "Cancelar chamado" no detalhe enquanto o chamado não tem visita agendada, com o motivo indo para a
   linha do tempo. Depois de agendado, só pela empresa.
   - Muda o fluxo de atendimento (quem pode encerrar), por isso fica para decidir.
+
+### D-11: DRE e Análise por categorias pelas linhas do rateio
+- **Hoje:** a conta com rateio entra na DRE inteira na categoria da maior linha. Essa diferença foi aceita em
+  `docs/financeiro/relatorios.md`. A proposta do receber dizia que os relatórios por categoria somariam pelas linhas,
+  e isso ficou para depois.
+- **Exemplo (base de QA):** receita de R$ 1.000,00 com Receita de Produtos 333,33, Receitas de Serviços 333,33 e
+  Rendimentos de Aplicações 333,34. A DRE põe os R$ 1.000,00 em Receitas financeiras, e a Receita bruta fica vazia.
+- **Recomendação:** a DRE, a Visão de caixa e a Análise por categorias somam pelas linhas do rateio (e o filtro de
+  centro de custo, pelos centros das linhas).
+  - Muda o resultado dos relatórios de quem já usa rateio, por isso fica para decidir.
 
 ## Fora desta frente
 
