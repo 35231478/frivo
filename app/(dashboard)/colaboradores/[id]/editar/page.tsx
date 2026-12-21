@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { estadoDoConvite } from "@/lib/acesso/convite-acesso";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound, redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
@@ -27,12 +27,12 @@ export const metadata: Metadata = { title: "Editar colaborador" };
 
 export default async function EditarColaboradorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await auth();
-  const empresaId = session!.user!.empresaId;
+  const session = await exigirSessao();
+  const empresaId = session.user.empresaId;
   // Ficha completa (CPF, RG, endereço, documentos): mesma permissão que a API exige (CA9)
-  if (!pode(session!.user!.permissoes, "equipes", "gerenciar", session!.user!.role)) redirect("/sem-permissao");
+  if (!pode(session.user.permissoes, "equipes", "gerenciar", session.user.role)) redirect("/sem-permissao");
 
-  const user = session!.user!;
+  const user = session.user;
   // Os campos do formulário e nada mais: banco, PIX, admissão, salário, assinatura e GPS têm tela e permissão
   // próprias e não vão para o navegador por aqui (lib/colaborador/ficha)
   const [colaborador, desligados] = await Promise.all([

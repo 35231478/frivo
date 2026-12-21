@@ -14,6 +14,6 @@ export default async function PremiacoesPage() {
   const session = await exigirModuloNaPagina("desempenho");
   const pode = podeNoDesempenho(session);
   if (!pode.visualizar) redirect("/sem-permissao");
-  const perfis = await prisma.desempenhoPerfil.findMany({ where: { empresaId: session!.user.empresaId }, orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { id: true, nome: true } });
+  const perfis = await prisma.desempenhoPerfil.findMany({ where: { empresaId: session.user.empresaId }, orderBy: [{ ordem: "asc" }, { nome: "asc" }], select: { id: true, nome: true } });
   return <PremiacoesDesempenho mesAtual={competenciaAtual()} pode={pode} perfis={perfis} />;
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { diaQueExiste } from "@/lib/validations";
 import type { Acao } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
@@ -15,7 +16,7 @@ import { executarLotePagar, executarLoteReceber, type PedidoLote, type Resultado
  * receber, com rota própria (devolve o PDF): /api/contas-receber/lote/cobranca; o "Emitir boletos" também (chama o
  * banco conta a conta, fora de uma transação só): /api/contas-receber/lote/boletos.
  */
-const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida");
+const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida").refine(diaQueExiste, "Data inválida");
 const schema = z.object({
   acao: z.enum(ACOES_LOTE),
   ids: z.array(z.string().min(1).max(40)).min(1, "Nenhuma conta selecionada").max(MAX_LOTE, `No máximo ${MAX_LOTE} contas por vez.`),

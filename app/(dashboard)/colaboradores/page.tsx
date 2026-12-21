@@ -1,7 +1,7 @@
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import {
@@ -24,9 +24,9 @@ const selectLinha = {
 } as const;
 
 export default async function ColaboradoresPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const session = await auth();
-  const empresaId = session!.user!.empresaId;
-  const verCpf = pode(session!.user!.permissoes, "equipes", "gerenciar", session!.user!.role);
+  const session = await exigirSessao();
+  const empresaId = session.user.empresaId;
+  const verCpf = pode(session.user.permissoes, "equipes", "gerenciar", session.user.role);
   const f = lerFiltrosColaboradores(await searchParams);
   const { inicioHoje, limite } = datasAvisoColaborador();
 

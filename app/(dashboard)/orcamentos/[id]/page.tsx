@@ -61,8 +61,8 @@ export default async function OrcamentoDetalhePage({
   const sp = (await searchParams) ?? {};
   const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
-  if (session?.user && !(await noEscopo(session.user, "orcamento", id))) notFound();
-  const empresaId = session!.user!.empresaId;
+  if (!(await noEscopo(session.user, "orcamento", id))) notFound();
+  const empresaId = session.user.empresaId;
 
   const [orcamento, empresa] = await Promise.all([
     prisma.orcamento.findFirst({
@@ -106,13 +106,13 @@ export default async function OrcamentoDetalhePage({
   const jaEnviadoPorEmail = (await prisma.orcamentoEvento.count({ where: { orcamentoId: id, empresaId, tipo: "ENVIADO_EMAIL" } })) > 0;
 
   // auditoria 05/12, O3: editar (e o "Editar" das ações) só com "Orçamentos › Editar", a mesma exigência da API
-  const podeEditar = orcamento.status === "RASCUNHO" && pode(session!.user!.permissoes, "orcamentos", "editar", session!.user!.role);
+  const podeEditar = orcamento.status === "RASCUNHO" && pode(session.user.permissoes, "orcamentos", "editar", session.user.role);
   const [pedidos, precosTabela] = await Promise.all([
     pedidoDosOrcamentos(empresaId, [orcamento.id]),
     // O lápis da linha: sem "Alterar preço de tabela", o item da tabela do cliente não mostra o campo de preço
     precosDaTabelaDoCliente(empresaId, orcamento.clienteId),
   ]);
-  const u = session!.user!;
+  const u = session.user;
   // Conta a receber do orçamento aprovado (o outro lado do vínculo): só para quem vê o financeiro
   const contasReceber = pode(u.permissoes, "financeiro", "visualizar", u.role) ? await contasVinculadas(empresaId, { orcamentoId: orcamento.id }) : [];
   // A OS do orçamento: a que ele gerou ou, se não gerou, a 1ª vinculada (o "Gerar OS" nunca cria outra)

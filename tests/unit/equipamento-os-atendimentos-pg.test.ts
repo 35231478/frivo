@@ -23,7 +23,7 @@ vi.setConfig({ testTimeout: 60_000 });
 describe("a edição do equipamento usa o critério da ficha", () => {
   it("a página de edição busca a última manutenção com whereOsDoEquipamento e o escopo de quem vê (a lista de OS saiu da edição no 17/12, EQ M6)", () => {
     const fonte = fs.readFileSync(path.join(RAIZ, "app/(dashboard)/equipamentos/[id]/editar/page.tsx"), "utf8");
-    expect(fonte).toContain("whereOsDoEquipamento(empresaId, id, filtroOrdens(session!.user))");
+    expect(fonte).toContain("whereOsDoEquipamento(empresaId, id, filtroOrdens(session.user))");
     expect(fonte).not.toMatch(/ordensServico:\s*\{\s*orderBy/);
     // EQ M6: uma consulta só (a última OS concluída), não as 30 últimas OS
     expect(fonte).toContain('orderBy: { dataConclusao: "desc" }');

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode } from "@/lib/permissoes";
 
 /**
@@ -8,7 +8,7 @@ import { pode } from "@/lib/permissoes";
  * oculto e a rota de gravação também recusa) — o mesmo de Novo cliente e Novo orçamento.
  */
 export default async function NovaOsLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
-  if (!pode(session?.user?.permissoes, "ordens", "criar", session?.user?.role)) redirect("/ordens");
+  const session = await exigirSessao();
+  if (!pode(session.user.permissoes, "ordens", "criar", session.user.role)) redirect("/ordens");
   return <>{children}</>;
 }

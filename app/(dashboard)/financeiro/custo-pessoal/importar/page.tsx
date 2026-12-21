@@ -11,7 +11,7 @@ const AJUDA = "A planilha (CSV ou Excel) grava no mesmo cadastro de Equipes › 
 
 export default async function ImportarColaboradoresPage() {
   const session = await exigirModuloNaPagina("folha");
-  if (!pode(session?.user?.permissoes, "financeiro", "folha", session?.user?.role)) redirect("/sem-permissao");
+  if (!pode(session.user.permissoes, "financeiro", "folha", session.user.role)) redirect("/sem-permissao");
   return (
     <div className="max-w-4xl mx-auto">
       <PageHeader title="Importar colaboradores" dica={AJUDA} backHref="/financeiro/custo-pessoal" />
