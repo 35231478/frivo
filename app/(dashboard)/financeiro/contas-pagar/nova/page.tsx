@@ -16,18 +16,19 @@ const AJUDA = "Despesa avulsa: o que não vem de nota de compra (serviço, alugu
  * Nova despesa: o formulário comum da Nova receita no tipo despesa (docs/contas-pagar/proposta.md, P1).
  * Criar conta a pagar é mexer em dinheiro: Financeiro › fluxo de caixa (a mesma permissão da rota).
  */
-export default async function NovaContaPagarPage({ searchParams }: { searchParams: Promise<{ clonar?: string }> }) {
+export default async function NovaContaPagarPage({ searchParams }: { searchParams: Promise<{ clonar?: string; documento?: string }> }) {
   const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
   // Clonar lançamento (Extrato › Ações): abre preenchida com a despesa da empresa; de outra empresa, abre em branco
-  const { clonar } = await searchParams;
+  // documento: o lido no chat da Frivo IA (só um id; a leitura mora na memória da aba, nunca na URL)
+  const { clonar, documento } = await searchParams;
   const copia = clonar ? await camposParaClonar(u.empresaId, "pagar", clonar) : null;
 
   return (
     <div className="max-w-6xl mx-auto">
       {/* O cabeçalho vai dentro da Nova despesa: o botão Ler documento (Frivo IA, Fase 2) fica ao lado do título */}
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
-        <NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined}
+        <NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined} documentoId={documento ?? null}
           cabecalho={{ titulo: "Nova despesa", dica: AJUDA, voltar: "/financeiro/contas-pagar" }} />
       </ProtegerSaida>
     </div>

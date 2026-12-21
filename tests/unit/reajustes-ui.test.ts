@@ -67,11 +67,11 @@ afterEach(() => { act(() => root.unmount()); caixa.remove(); document.body.inner
 
 // A tela vive dentro do provider de permissões (as três decisões exigem Contratos › editar, coberto
 // em padronizacao-leva6a-ui.test.ts); aqui o assunto é a mecânica do reajuste, com quem pode decidir.
-async function montar(linhas = LINHAS, permissoes = permissoesTotais()) {
+async function montar(linhas = LINHAS, permissoes = permissoesTotais(), ligados: unknown = undefined) {
   const { ReajustesView } = await import("@/components/contratos/reajustes-view");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   await act(async () =>
-    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(ReajustesView, { linhas }) })),
+    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(ReajustesView, { linhas, ligados: ligados as any }) })),
   );
 }
 
@@ -163,5 +163,12 @@ describe("Reajustes a aplicar", () => {
   it("vazio: explica onde ligar", async () => {
     await montar([]);
     expect($("[data-lista-vazia]")!.textContent).toContain("Ligue “Reajuste anual” no contrato (aba Gestão), com percentual fixo.");
+  });
+
+  it("vazio com reajuste já ligado: diz o próximo aniversário, em vez de mandar ligar", async () => {
+    await montar([], permissoesTotais(), { ligados: 1, proximo: { numero: "CT-1", aniversario: { ano: 2027, mes: 12 } } });
+    const texto = $("[data-lista-vazia]")!.textContent;
+    expect(texto).toContain("1 contrato tem reajuste anual ligado. O próximo aniversário é o do CT-1, em dez/2027: ele aparece aqui quando chegar.");
+    expect(texto).not.toContain("Ligue");
   });
 });

@@ -446,14 +446,14 @@ describe("Como chegar — o botão de rota", () => {
   it("DENTRO DA OS: com endereço, 'Rota' no topo (antes de iniciar e em andamento); sem endereço no cadastro, o botão apagado com o aviso", async () => {
     await abrirApp({}, "/tecnico?ver=os&a=aB");
     await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os" && !!$("[data-topo-os] [data-rota]"), "OS em andamento com rota");
-    expect(texto($("[data-topo-os] [data-acoes-topo] [data-rota]"))).toBe("Rota");
+    expect($("[data-topo-os] [data-acoes-topo] [data-rota]")!.getAttribute("aria-label")).toBe("Como chegar"); // direção A: o ícone no cartão
     expect($("[data-topo-os] [data-rota]")!.getAttribute("href")).toBe(ROTA);
     expect($("[data-topo-os] [data-rota]")!.getAttribute("target")).toBe("_blank");
     expect($("[data-topo-os] [data-rota-sem-endereco]")).toBeNull();
     ajustarCartao = (c) => (c.atividadeId === "aB" ? { ...c, endereco: "", rota: null } : c);
     await reabrir({}, "/tecnico?ver=os&a=aB");
     await esperarAte(() => !!$("[data-topo-os] [data-rota-sem-endereco]"), "OS em andamento sem endereço");
-    expect(texto($("[data-topo-os] [data-rota-sem-endereco]"))).toBe("Sem endereço");
+    expect(texto($("[data-topo-os] [data-aviso-sem-endereco]"))).toBe("Sem endereço no cadastro"); // direção A: a rota apagada e o porquê embaixo do local
     expect($("[data-topo-os] [data-rota]")).toBeNull();
     ajustarCartao = (c) => c;
     // a empresa esconde os dados do cliente: em andamento também não há Rota nem "Sem endereço" (a regra de antes)
@@ -462,13 +462,13 @@ describe("Como chegar — o botão de rota", () => {
     expect($("[data-topo-os] [data-rota], [data-topo-os] [data-rota-sem-endereco]")).toBeNull();
     await reabrir({}, "/tecnico?ver=os&a=aA");
     await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os-antes-de-chegar" && !!$("header [data-rota]"), "OS com rota");
-    expect(texto($("header [data-rota]"))).toBe("Rota");
+    expect($("header [data-rota]")!.getAttribute("aria-label")).toBe("Como chegar");
     expect($("header [data-rota-sem-endereco]")).toBeNull();
     ajustarCartao = (c) => (c.atividadeId === "aA" ? { ...c, endereco: "", rota: null } : c);
     await reabrir({}, "/tecnico?ver=os&a=aA");
     await esperarAte(() => !!$("header [data-rota-sem-endereco]"), "OS sem endereço");
-    expect(texto($("header [data-rota-sem-endereco]"))).toBe("Sem endereço");
-    expect($("header [data-rota-sem-endereco]")!.getAttribute("aria-label")).toBe("Rota: sem endereço no cadastro");
+    expect(texto($("header [data-aviso-sem-endereco]"))).toBe("Sem endereço no cadastro");
+    expect($("header [data-rota-sem-endereco]")!.getAttribute("aria-label")).toBe("Como chegar: sem endereço no cadastro"); // o ícone do cartão (direção A)
     expect($("header [data-rota]")).toBeNull();
   });
 

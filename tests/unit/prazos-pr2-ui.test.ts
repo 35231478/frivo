@@ -237,6 +237,8 @@ describe("App do técnico — o selo de prazo", () => {
     // o topo da OS fica na moldura da tela (components/tecnico/os-moldura.tsx)
     const moldura = fonte("components/tecnico/os-moldura.tsx");
     expect(moldura).toContain("const status = x.atividade.status;");
-    expect(moldura).toContain("<SeloPrazo prazo={c.prazo} status={status} agora={agora} />");
+    // direção A: o selo do prazo vai numa pílula clara dentro do cartão escuro do topo
+    expect(moldura).toContain("<SeloPrazoNoEscuro prazo={c.prazo} status={status} agora={agora} />");
+    expect(moldura).toContain("<SeloPrazo prazo={prazo} status={status} agora={agora} />");
   });
 });
