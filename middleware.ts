@@ -7,6 +7,7 @@ import { apagarCookiesDaSessao, loginAposEncerrar, semCookieDaSessao } from "@/l
 import { destinoModoTecnicoComRetorno, emModoTecnico } from "@/lib/tecnico/modo";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { MSG_SESSAO_EXPIRADA_API, semSessao } from "@/lib/acesso/sem-sessao";
+import { CABECALHO_CAMINHO } from "@/lib/acesso/sem-sessao-pagina";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
 
 // Instância leve do Auth.js (sem provider/bcrypt/Prisma) — apenas lê e verifica o
@@ -77,6 +78,17 @@ function redirecionar(url: URL): NextResponse {
   return res;
 }
 
+/**
+ * Segue para a página levando o endereço pedido num cabeçalho da REQUISIÇÃO (não vai para o navegador): se o servidor
+ * recusar a sessão, a página manda para o login e volta aqui depois (lib/acesso/exigir-sessao › exigirSessao). O valor que o
+ * navegador mandar com esse nome é trocado pelo daqui.
+ */
+function seguir(req: NextRequest): NextResponse {
+  const cabecalhos = new Headers(req.headers);
+  cabecalhos.set(CABECALHO_CAMINHO, req.nextUrl.pathname + req.nextUrl.search);
+  return NextResponse.next({ request: { headers: cabecalhos } });
+}
+
 const portao = auth(function middleware(req: NextRequest & { auth: any }) {
   const { pathname } = req.nextUrl;
 
@@ -107,7 +119,7 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
     if (troca) return redirecionar(new URL(troca.destino, req.url));
     // Troca pendente num caminho liberado (a tela ou a rota da troca): nada mais decide aqui. O modo
     // técnico mandaria a tela de troca para o app, e o app de volta para a troca (ciclo).
-    if (trocaPendente(req.auth.user)) return NextResponse.next();
+    if (trocaPendente(req.auth.user)) return seguir(req);
   }
 
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do
@@ -132,7 +144,7 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
     }
   }
 
-  return NextResponse.next();
+  return seguir(req);
 });
 
 // O middleware LÊ a sessão, mas não regrava o cookie dela: uma resposta que saiu com o cookie antigo

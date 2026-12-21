@@ -20,7 +20,7 @@ export default async function PmocPage({ params, searchParams }: {
   const { aba, copia, criado, renovado } = await searchParams;
   const session = await exigirModuloNaPagina("pmoc"); // Loja de Módulos: desligado, redireciona e explica
   // O middleware já exige pmoc.visualizar para /pmoc/*; editar/criar são checados na tela e no servidor
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
   const [pmoc, config] = await Promise.all([prisma.pmoc.findFirst({ where: { id, empresaId }, select: SELECT_PMOC }), configPmoc(empresaId)]);
   if (!pmoc) notFound();
   const dados = serializarPmoc<PmocDados>(JSON.parse(JSON.stringify(pmoc)));
@@ -28,7 +28,7 @@ export default async function PmocPage({ params, searchParams }: {
     destinoDoCliente(pmoc.clienteId, empresaId), ocorrenciasPendentes(pmoc.id),
     prisma.unidade.findFirst({ where: { id: pmoc.unidadeId, empresaId }, select: { nome: true } }),
   ]);
-  const quem = session!.user!;
+  const quem = session.user;
   // O aviso de vencimento de hoje já teve ciência? (aí não aparece mais no cabeçalho do plano)
   const aviso = avisoDoPlano(pmoc, config.diasAviso);
   const ciente = aviso ? await prisma.pmocAviso.findFirst({ where: { pmocId: pmoc.id, tipo: aviso.tipo, dataExpiracao: pmoc.dataExpiracao, vistoEm: { not: null } }, select: { id: true } }) : null;

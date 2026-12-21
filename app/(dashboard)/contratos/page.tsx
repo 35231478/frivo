@@ -33,7 +33,7 @@ const SORT_MAP: Record<string, (dir: "asc" | "desc") => any> = {
 export default async function ContratosPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
 
   // Vigência é dia civil: vence depois do último dia, no calendário de Brasília
   const agora = new Date();

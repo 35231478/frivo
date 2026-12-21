@@ -30,7 +30,7 @@ export default async function CumprimentoPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   // Loja de Módulos: com os Relatórios gerenciais desligados, a página redireciona e explica
   const session = await exigirModuloNaPagina("relatorios");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "relatorios", "visualizar", u.role)) redirect("/ordens");
   const empresaId = u.empresaId;
 

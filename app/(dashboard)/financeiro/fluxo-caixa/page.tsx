@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Fluxo de caixa" };
 export default async function FluxoCaixaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
   const empresaId = u.empresaId;
 

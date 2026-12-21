@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { diaQueExiste } from "@/lib/validations";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
@@ -15,7 +16,7 @@ const encargo = z.preprocess((v) => (v === "" || v == null ? undefined : Number(
 const schema = z.object({
   /** Sem valor = o que falta receber (baixa total) */
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().optional()),
-  data: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Informe a data do recebimento"),
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Informe a data do recebimento").refine(diaQueExiste, "Data do recebimento inválida"),
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
   contaBancariaId: z.string().optional().nullable(),
   comentario: z.string().max(500).optional().nullable(),

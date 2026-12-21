@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Despesas de campo" };
 /** Financeiro › Despesas de campo. Ver: Financeiro › Visualizar; aprovar e recusar: quem lança contas a pagar (Fluxo de caixa). */
 export default async function DespesasCampoPage() {
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "financeiro", "visualizar", u.role)) redirect("/sem-permissao");
   return <DespesasCampoView podeDecidir={pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)} podeAnteciparReembolso={pode(u.permissoes, "financeiro", "anteciparReembolso", u.role)} abas={abasContasPagar(u.permissoes, u.role)} />;
 }

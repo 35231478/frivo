@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { ehDonoDoFrivo } from "@/lib/anotacoes/dono";
 import { listarAnotacoes } from "@/lib/anotacoes/servidor";
 import { AnotacoesLista } from "@/components/anotacoes/anotacoes-lista";
@@ -18,8 +18,7 @@ export const metadata: Metadata = { title: "Minhas anotações" };
  * leitura é presa a (empresa, usuário) da sessão — SUPER_ADMIN não é chave-mestra entre empresas.
  */
 export default async function AnotacoesPage() {
-  const session = await auth();
-  if (!session) redirect("/sessao-encerrada");
+  const session = await exigirSessao();
   if (!ehDonoDoFrivo(session.user)) redirect("/sem-permissao");
 
   const anotacoes = await listarAnotacoes({

@@ -24,7 +24,7 @@ const AJUDA = "Escolha o cliente: a tela sugere quem atende a ele. Documento ven
 export default async function NovoEnvioPage({ searchParams }: { searchParams?: Promise<Record<string, string | undefined>> }) {
   const sp = (await searchParams) ?? {};
   const session = await exigirModuloNaPagina("documentacao-equipe"); // Loja de Módulos: desligado, redireciona e explica
-  const user = session!.user!;
+  const user = session.user;
   if (!pode(user.permissoes, "documentos", "enviar", user.role)) redirect("/sem-permissao");
   const empresaId = user.empresaId;
 
