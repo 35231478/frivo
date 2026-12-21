@@ -209,11 +209,15 @@ const futurasEmAberto = (contas: Awaited<ReturnType<typeof contasDaRecorrencia>>
  * Cancela (não apaga) um conjunto de contas, com o motivo na observação. `motivoCancelamento` (D12): o motivo digitado
  * por quem cancelou, no campo próprio.
  */
+/**
+ * Cancela as ocorrências em aberto. O motivo vai para o campo do cancelamento, como no cancelar comum: a observação
+ * que a pessoa escreveu na conta fica (VF-31; antes o texto fixo apagava a observação).
+ */
 async function cancelarContas(ids: string[], motivo: string, motivoCancelamento?: string) {
   if (ids.length === 0) return 0;
   const { count } = await prisma.contaPagar.updateMany({
     where: { id: { in: ids }, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
-    data: { status: "CANCELADO", observacao: motivo, ...(motivoCancelamento && { motivoCancelamento }) },
+    data: { status: "CANCELADO", motivoCancelamento: motivoCancelamento?.trim() || motivo },
   });
   return count;
 }

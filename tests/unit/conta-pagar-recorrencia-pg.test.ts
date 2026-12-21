@@ -295,6 +295,19 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     expect([edicao.status, edicao.json.erro]).toEqual([409, "Esta despesa recorrente já foi encerrada."]);
   });
 
+  it("VF-31: cancelar pela repetição guarda o motivo no campo do cancelamento e não apaga a observação", async () => {
+    const regra = await criar({ ocorrencias: 3, observacao: "Nota da pessoa" });
+    const dez = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12 } });
+    expect((await chamar(R.pular, "POST", { id: dez.id }, { motivo: "Galpão fechado em dezembro" })).status).toBe(200);
+    expect((await chamar(R.regra, "DELETE", { id: regra.id }, undefined, "?motivo=Mudamos de galpão")).status).toBe(200);
+    const contas = await prisma.contaPagar.findMany({ where: { recorrenciaId: regra.id }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }] });
+    expect(contas.map((c: any) => [c.refAno, c.refMes, c.status, c.observacao, c.motivoCancelamento])).toEqual([
+      [2026, 11, "PENDENTE", "Nota da pessoa", null],
+      [2026, 12, "CANCELADO", "Nota da pessoa", "Galpão fechado em dezembro"],
+      [2027, 1, "CANCELADO", "Nota da pessoa", "Despesa recorrente encerrada: esta ocorrência não será cobrada."],
+    ]);
+  });
+
   it("encurtar o término cancela o que ficou fora; esticar gera o que passou a caber", async () => {
     const regra = await criar({ ocorrencias: 5 });
     expect((await contasDa(regra.id)).length).toBe(5);
