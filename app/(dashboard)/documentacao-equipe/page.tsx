@@ -45,7 +45,7 @@ const conteudo = (e: EnvioDaLista) =>
 export default async function DocumentacaoEquipePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("documentacao-equipe"); // Loja de Módulos: desligado, redireciona e explica
-  const user = session!.user!;
+  const user = session.user;
   if (!pode(user.permissoes, "documentos", "enviar", user.role)) redirect("/sem-permissao");
 
   const busca = (sp.q ?? "").trim();

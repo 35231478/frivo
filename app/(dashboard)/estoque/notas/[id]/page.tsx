@@ -42,7 +42,7 @@ const moeda4 = (n: number) => n.toLocaleString("pt-BR", { style: "currency", cur
 export default async function NotaCompraPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ de?: string }> }) {
   const [{ id }, session, sp] = await Promise.all([params, exigirModuloNaPagina("estoque"), searchParams ?? Promise.resolve({} as { de?: string })]);
   const doFinanceiro = sp.de === "contas-pagar";
-  const u = session!.user!;
+  const u = session.user;
   const nota = await carregarNota(u.empresaId, id);
   if (!nota) notFound();
   const gerencia = pode(u.permissoes, "estoque", "gerenciar", u.role);

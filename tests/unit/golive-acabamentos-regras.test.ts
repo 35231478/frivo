@@ -94,7 +94,7 @@ describe("b) satisfação = média do aceite das OS", () => {
     const lista = fonte("app/(dashboard)/clientes/page.tsx");
     expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150 }');
     // PJ4.2 (decisão 14): com o usuário (o "Ver só os próprios" em OS conta só as OS dele)
-    expect(lista).toContain("const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session!.user);");
+    expect(lista).toContain("const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session.user);");
     expect(lista).toContain("satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,");
     expect(lista).not.toContain("c.satisfacao");
   });

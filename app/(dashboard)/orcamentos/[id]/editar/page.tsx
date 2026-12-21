@@ -29,10 +29,10 @@ export default async function EditarOrcamentoPage({
   const { id } = await params;
   const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
-  if (session?.user && !(await noEscopo(session.user, "orcamento", id))) notFound();
+  if (!(await noEscopo(session.user, "orcamento", id))) notFound();
   // auditoria 05/12, O4: sem "Orçamentos › Editar" volta para o detalhe, como /orcamentos/novo volta para a lista
-  if (!pode(session?.user?.permissoes, "orcamentos", "editar", session?.user?.role)) redirect(`/orcamentos/${id}`);
-  const empresaId = session!.user!.empresaId;
+  if (!pode(session.user.permissoes, "orcamentos", "editar", session.user.role)) redirect(`/orcamentos/${id}`);
+  const empresaId = session.user.empresaId;
 
   const orcamento = await prisma.orcamento.findFirst({
     where: { id, empresaId },
@@ -85,7 +85,7 @@ export default async function EditarOrcamentoPage({
     ? await linhasParaOEditor(empresaId, id) : [];
 
   // "Orçamentos › Ver custo e margem": sem ela, o custo dos materiais NÃO vai ao navegador (o salvar recalcula no servidor)
-  const verCusto = podeVerCusto(session!.user);
+  const verCusto = podeVerCusto(session.user);
   const cortarCusto = <S extends { materiais?: { custoUnit?: unknown }[] | null }>(servicos: S[]): S[] => (verCusto ? servicos : semCustoNosServicos(servicos));
   const inicial = {
     id: orcamento.id,

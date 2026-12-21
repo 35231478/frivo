@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import type { Permissoes } from "@/lib/permissoes";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
@@ -16,8 +16,8 @@ export const metadata: Metadata = { title: "Frivo IA" };
  * lista e voltar não perde nada.
  */
 export default async function FrivoIaPage() {
-  const session = await auth();
-  const u = session!.user!;
+  const session = await exigirSessao();
+  const u = session.user;
   const ctx: ContextoIA = {
     empresaId: u.empresaId, usuarioId: u.id!, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role,
     desligados: await modulosDesligados(u.empresaId),

@@ -31,7 +31,7 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
   const sp = await searchParams;
   // Módulo da empresa (entitlement): desligado, a rota redireciona — acima do RBAC do usuário
   const session = await exigirModuloNaPagina("compras");
-  const u = session!.user!;
+  const u = session.user;
   const empresaId = u.empresaId;
   const podeCriar = pode(u.permissoes, "compras", "gerenciar", u.role);
   const busca = sp.q ?? "";

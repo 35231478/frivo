@@ -13,9 +13,9 @@ export const metadata: Metadata = { title: "Reajustes a aplicar" };
  */
 export default async function ReajustesPage() {
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
-  if (!pode(session!.user!.permissoes, "contratos", "editar", session!.user!.role)) redirect("/sem-permissao");
-  const linhas = await listarReajustes(session!.user!.empresaId);
+  if (!pode(session.user.permissoes, "contratos", "editar", session.user.role)) redirect("/sem-permissao");
+  const linhas = await listarReajustes(session.user.empresaId);
   // Lista vazia: diz o próximo aniversário (em vez de mandar ligar o reajuste que já está ligado)
-  const ligados = linhas.length ? null : await resumoDosReajustesLigados(session!.user!.empresaId);
+  const ligados = linhas.length ? null : await resumoDosReajustesLigados(session.user.empresaId);
   return <ReajustesView linhas={linhas} ligados={ligados} />;
 }

@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "QR Codes" };
 
 export default async function QrcodesPage() {
   const session = await exigirModuloNaPagina("qrcodes");
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
 
   const [qrcodes, equipamentosLivres, proximoCodigo] = await Promise.all([
     // Todas, canceladas inclusive (a tela as mostra só no filtro "Canceladas"): o filtro é o de lib/qrcodes/lista

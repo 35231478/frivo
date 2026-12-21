@@ -24,7 +24,7 @@ const AJUDA = "Remuneração, adicionais, horas extras, benefícios e descontos 
 export default async function FolhaDoColaboradorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await exigirModuloNaPagina("folha");
-  const user = session!.user!;
+  const user = session.user;
   if (!pode(user.permissoes, "financeiro", "folha", user.role)) redirect("/sem-permissao");
 
   const c = await prisma.tecnico.findFirst({

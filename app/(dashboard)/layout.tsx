@@ -1,6 +1,5 @@
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
-import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { COOKIE_MENU_LATERAL, fixacaoDoCookie } from "@/lib/layout/menu-lateral";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -35,9 +34,8 @@ import { AvisoIbsCbs } from "@/components/fiscal/aviso-ibscbs";
 import { iaNoTopo } from "@/lib/ia/ferramentas";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
-  // Sem sessão válida (inclusive usuário inativado): limpa o cookie e vai para o login
-  if (!session) redirect("/sessao-encerrada");
+  // Sem sessão válida (inclusive usuário inativado): limpa o cookie e vai para o login, que volta a este endereço
+  const session = await exigirSessao();
 
   // Técnico puro: sem o menu do sistema (o middleware só deixa ele aqui no checklist do veículo)
   if (emModoTecnico(session.user)) {

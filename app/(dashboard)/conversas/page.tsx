@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode } from "@/lib/permissoes";
 import { escopoDaSessao } from "@/lib/tecnico/escopo";
 import { urlConversaApp } from "@/lib/chat/regras";
@@ -16,16 +16,16 @@ export const metadata: Metadata = { title: "Conversas" };
  * quem tem a permissão "Conversas"). A lista à esquerda e a conversa aberta à direita. O técnico usa o app.
  */
 export default async function ConversasPage({ searchParams }: { searchParams: Promise<{ os?: string; pessoa?: string; setor?: string }> }) {
-  const session = await auth();
-  const u = session!.user!;
+  const session = await exigirSessao();
+  const u = session.user;
   const { os, pessoa, setor } = await searchParams;
-  if (escopoDaSessao(session!).restrito) redirect(urlConversaApp());
+  if (escopoDaSessao(session).restrito) redirect(urlConversaApp());
   const podeConversas = pode(u.permissoes, "conversas", "visualizar", u.role);
   // Quem vê OS usa a visão por OS; a por pessoa pede "Conversas" (o administrador sempre)
   const podeVerOs = pode(u.permissoes, "ordens", "visualizar", u.role);
   if (!podeVerOs && !podeConversas) redirect("/sem-permissao");
   // Junção de 16/12: o Atendimento (WhatsApp) é a outra aba, só com o módulo ligado e para quem atende ou vê todas
-  const abas = abasDoAtendimento({ clientes: abreAtendimento(session!, await temModulo(u.empresaId as string, "whatsapp")), equipe: true });
+  const abas = abasDoAtendimento({ clientes: abreAtendimento(session, await temModulo(u.empresaId as string, "whatsapp")), equipe: true });
   return (
     <div style={estiloComAbas(abas)}>
       <ConversasEscritorio osInicial={podeVerOs ? os ?? null : null} pessoaInicial={pessoa ?? null} setorInicial={setor ?? null} podeConversas={podeConversas} podeVerOs={podeVerOs}

@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Imprimir etiquetas" };
 export default async function ImprimirQrPage({ searchParams }: { searchParams: Promise<{ ids?: string; de?: string }> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("qrcodes");
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
 
   // Aberta pela ficha do equipamento, a seta volta para a ficha; pela tela de QR Codes, para a lista
   const voltar = rotaInternaSegura(sp.de) ?? "/qrcodes";

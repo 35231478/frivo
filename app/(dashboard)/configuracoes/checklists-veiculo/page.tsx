@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Checklists de veículo" };
 export default async function ChecklistsVeiculoPage() {
   // Frota desligada: a tela dos modelos de checklist vai junto (é parte do módulo)
   const session = await exigirModuloNaPagina("veiculos");
-  const u = session!.user!;
+  const u = session.user;
   // Checklist obrigatório no app (o "porteiro"): a configuração da empresa, os modelos ativos e quem tem veículo padrão
   const [config, modelos, colaboradores, sugestaoPadrao] = await Promise.all([
     carregarConfigDiario(u.empresaId),
