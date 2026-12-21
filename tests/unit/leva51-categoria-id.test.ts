@@ -199,7 +199,8 @@ describe("conta a receber grava e lê por id", () => {
     expect(await gerarPrevisaoContratoContasReceber("ct1")).toBeGreaterThan(0);
     const geradas = db.t.contaReceber.filter((c) => c.numero?.startsWith("CT-001/"));
     expect(geradas.length).toBeGreaterThan(0);
-    expect(geradas.every((c) => c.categoriaId === "cat-contrato" && c.categoria === "Contrato")).toBe(true);
+    // D1 (Edione, 21/12): o texto "Contrato" não é mais gravado (era o "Contrato (sem cadastro)" das contas sem categoria)
+    expect(geradas.every((c) => c.categoriaId === "cat-contrato" && c.categoria == null)).toBe(true);
   });
   it("sem categoria padrão de contrato, a conta nasce sem categoria (o nome “Contrato” não é mais procurado)", async () => {
     const hoje = new Date();
@@ -214,7 +215,8 @@ describe("conta a receber grava e lê por id", () => {
     expect(await gerarPrevisaoContratoContasReceber("ct2")).toBeGreaterThan(0);
     const geradas = db.t.contaReceber.filter((c) => c.numero?.startsWith("CT-002/"));
     expect(geradas.length).toBeGreaterThan(0);
-    expect(geradas.every((c) => c.categoriaId == null)).toBe(true);
+    // D1: sem a do contrato e sem padrão, nada de texto: o campo pede para escolher (não "Contrato (sem cadastro)")
+    expect(geradas.every((c) => c.categoriaId == null && c.categoria == null)).toBe(true);
   });
 });
 

@@ -8,7 +8,10 @@ import { InputData } from "@/components/ui/input-data";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
-import { contaDaBusca, DIAS_BUSCA, situacaoDoCandidato, somarDias, type CandidatoFrivo, type LinhaBanco } from "@/lib/financeiro/conciliacao";
+import {
+  contaDaBusca, DIAS_BUSCA, MSG_REVISAR, revisaoDaBusca, situacaoDoCandidato, somarDias, textoDoAjuste,
+  type AjusteConciliacao, type CandidatoFrivo, type LinhaBanco,
+} from "@/lib/financeiro/conciliacao";
 
 const br = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 const tomDaSituacao = (t: ReturnType<typeof situacaoDoCandidato>["tom"]) => (t === "ok" ? "ok" : t === "atrasado" ? "atrasado" : t === "aberto" ? "atencao" : "previsto");
@@ -17,8 +20,10 @@ const tomDaSituacao = (t: ReturnType<typeof situacaoDoCandidato>["tom"]) => (t =
  * Buscar lançamento (docs/fluxo-extrato/proposta.md, Parte 7), a janela do Conta Azul: "Escolha os lançamentos para
  * conciliar com o valor do banco". Em cima, a linha do banco; o período (vem com 3 dias antes e depois da data do
  * banco) e a pesquisa; a lista do mesmo sentido (desta conta e as em aberto sem conta, "(Em branco)"); embaixo, Valor
- * do lançamento bancário, Valor selecionado e Diferença. Conciliar só acende com a diferença zerada; pode juntar
- * mais de um (um depósito que paga duas contas).
+ * do lançamento bancário, Valor selecionado e Diferença. Conciliar acende com a diferença zerada; pode juntar
+ * mais de um (um depósito que paga duas contas). Com diferença e uma conta em aberto entre os escolhidos, Revisar
+ * valores fecha a diferença nela: juros e multa, desconto, tarifa do banco ou baixa parcial (o resto fica em aberto e
+ * outra linha do banco quita depois).
  */
 export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }: {
   linha: LinhaBanco | null;
@@ -34,10 +39,11 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
   const [erro, setErro] = useState("");
   const [sel, setSel] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
+  const [ajuste, setAjuste] = useState<AjusteConciliacao | null>(null);
 
   useEffect(() => {
     if (!linha) return;
-    setDe(somarDias(linha.dia, -DIAS_BUSCA)); setAte(somarDias(linha.dia, DIAS_BUSCA)); setQ(""); setSel([]); setLista(null); setErro("");
+    setDe(somarDias(linha.dia, -DIAS_BUSCA)); setAte(somarDias(linha.dia, DIAS_BUSCA)); setQ(""); setSel([]); setLista(null); setErro(""); setAjuste(null);
   }, [linha]);
 
   const carregar = useCallback(async () => {
@@ -59,14 +65,18 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
 
   const escolhidos = useMemo(() => (lista ?? []).filter((c) => sel.includes(c.chave)), [lista, sel]);
   const contas = linha ? contaDaBusca(linha, escolhidos) : null;
-  const alternar = (chave: string) => setSel((s) => (s.includes(chave) ? s.filter((x) => x !== chave) : [...s, chave]));
+  const alternar = (chave: string) => { setAjuste(null); setSel((s) => (s.includes(chave) ? s.filter((x) => x !== chave) : [...s, chave])); };
+  // Revisar valores: só com diferença e exatamente uma conta em aberto escolhida
+  const revisao = linha && contas && !contas.fecha ? revisaoDaBusca(linha, escolhidos) : null;
+  const ajusteValido = !!revisao && !!ajuste && revisao.ajustes.includes(ajuste);
+  const podeConciliar = !!contas?.fecha || ajusteValido;
 
   async function conciliar() {
-    if (!linha || !contas?.fecha || enviando) return;
+    if (!linha || !podeConciliar || enviando) return;
     setEnviando(true);
     try {
       const r = await fetch(`/api/financeiro/conciliacao/${encodeURIComponent(linha.id)}/conciliar`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaves: sel }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chaves: sel, ...(!contas?.fecha && ajusteValido && { ajuste }) }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível conciliar.", "erro"); return; }
@@ -174,9 +184,24 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
             <div><dt className="text-xs text-ink-muted">Diferença</dt><dd className={cn("font-semibold tabular-nums", contas.diferenca === 0 ? "text-ok-texto" : "text-atrasado")} data-diferenca>{formatarMoeda(contas.diferenca)}</dd></div>
           </dl>
         )}
+        {revisao && (
+          <fieldset className="rounded-lg border border-surface-border px-3 py-2 space-y-2" data-revisar-valores>
+            <legend className="px-1 text-sm font-medium text-ink">Revisar valores</legend>
+            {revisao.ajustes.map((a) => {
+              const t = textoDoAjuste(a, entrada, formatarMoeda(Math.abs(revisao.banco - revisao.falta) / 100), formatarMoeda((revisao.falta - revisao.banco) / 100));
+              return (
+                <label key={a} className="flex items-start gap-2 text-sm cursor-pointer" data-ajuste={a}>
+                  <input type="radio" name="ajuste-conciliacao" className="mt-1" checked={ajuste === a} onChange={() => setAjuste(a)} />
+                  <span className="min-w-0"><span className="font-medium text-ink">{t.titulo}</span><span className="block text-xs text-ink-muted">{t.texto}</span></span>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
+        {contas && !contas.fecha && !revisao && escolhidos.length > 0 && <p className="text-xs text-ink-muted" data-dica-revisar>{MSG_REVISAR.dica}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onFechar}>Cancelar</Button>
-          <Button onClick={conciliar} loading={enviando} disabled={!contas?.fecha} data-buscar-conciliar>Conciliar</Button>
+          <Button onClick={conciliar} loading={enviando} disabled={!podeConciliar} data-buscar-conciliar>Conciliar</Button>
         </div>
       </div>
     </Modal>

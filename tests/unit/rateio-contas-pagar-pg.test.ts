@@ -139,7 +139,9 @@ describe.skipIf(!URL_PG)("Rateio das contas a pagar (PostgreSQL real)", () => {
       expect(c.categoriaId).toBe("material");
     }
     expect((await linhas(r.json.parcelas[0].id)).map((l: any) => l.valor)).toEqual([233.34, 100]);
-    expect((await linhas(r.json.parcelas[1].id)).map((l: any) => l.valor)).toEqual([233.34, 99.99]); // os centavos vão para a 1ª linha
+    // VF-25: a sobra vai para a linha mais atrás da proporção, e as parcelas somam o rateio do lançamento (700 / 300)
+    expect((await linhas(r.json.parcelas[1].id)).map((l: any) => l.valor)).toEqual([233.33, 100]);
+    expect((await linhas(r.json.parcelas[2].id)).map((l: any) => l.valor)).toEqual([233.33, 100]);
   });
 
   it("editar: o valor novo redistribui; trocar só a categoria recusa; a lista troca as linhas; null tira o rateio", async () => {

@@ -6,13 +6,15 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 export const metadata: Metadata = { title: "Categorias financeiras" };
 
 /** Plano de categorias (Contas a receber, PR 2): Financeiro › Cadastros › Categorias financeiras, como lá. Permissões do cadastro em registro.ts. */
-export default async function CategoriasFinanceirasPage() {
+export default async function CategoriasFinanceirasPage({ searchParams }: { searchParams: Promise<{ padrao?: string }> }) {
   await exigirModuloNaPagina("financeiro");
+  // D1: ?padrao=1 abre direto a janela das categorias padrão (o atalho do contrato sem categoria)
+  const { padrao } = await searchParams;
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       <PageHeader title="Categorias financeiras" dica="Os planos de receita e de despesa, com grupos numerados e categorias dentro." backHref="/financeiro" />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
-        <PlanoCategorias />
+        <PlanoCategorias abrirPadrao={padrao === "1"} />
       </div>
     </div>
   );

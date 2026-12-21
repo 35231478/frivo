@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { categoriaPadraoDoContrato } from "@/lib/financeiro/plano-categorias-server";
 import { notFound, redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
@@ -122,6 +123,8 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const renovacao = podeEditar ? dadosDaRenovacao(contrato, diasAviso) : null;
   const desfazivel = podeEditar ? await reajusteDesfazivel(empresaId, contrato.id) : null;
 
+  // D1: sem categoria no contrato, a linha diz qual padrão vale (ou que não há nenhuma)
+  const categoriaPadrao = contrato.categoriaFinanceira ? null : await categoriaPadraoDoContrato(empresaId);
   const num = (v: unknown) => (v == null ? null : Number(v));
   return (
     <ContratoVisualizacao
@@ -134,6 +137,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
         materiaisCampo: contrato.materiaisCampo ?? null,
         reajustes: contrato.reajustes.map((r) => ({ ...r, percentual: Number(r.percentual), valorAnterior: Number(r.valorAnterior), valorNovo: Number(r.valorNovo) })),
       }}
+      categoriaPadrao={categoriaPadrao}
       podeEditar={podeEditar} podeCancelar={p("contratos", "excluir")} veClientes={p("clientes", "visualizar")}
       art={art} locais={locais} limiteEquipamentos={LIMITE_EQUIPAMENTOS}
       cobrancas={cobrancas} podeAbrirConta={p("financeiro", "contasReceber")} veFaturamento={p("financeiro", "medicoes")}

@@ -30,7 +30,7 @@ import { FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server
 import { categoriaParaGravar, centroCustoParaGravar, ErroRefEmpresa, fornecedorParaGravar } from "@/lib/ref-empresa";
 import { lerOfx, MAX_BYTES_OFX, MSG_OFX, textoDoOfx } from "@/lib/financeiro/ofx";
 import {
-  avisoMesesAnteriores, chaveDaDescricao, lerChave, linhaDaTela, movimentoDoExtrato, MSG_CONCILIACAO as MSG, MSG_CONCILIACAO_F11 as MSG_F11,
+  avisoMesesAnteriores, chaveDaDescricao, lerChave, MSG_REVISAR, partesDaBaixa, type AjusteConciliacao, linhaDaTela, movimentoDoExtrato, MSG_CONCILIACAO as MSG, MSG_CONCILIACAO_F11 as MSG_F11,
   paresSugeridos, PREFERENCIAS_PADRAO, resumoDasPendentes, somarDias, sugestaoDaLinha, DIAS_APROXIMADA, TIPOS_AUTOMACAO,
   type Automacao, type CandidatoFrivo, type LinhaBanco, type OrigemCandidato, type PreferenciasConciliacao, type SugestaoLancamento,
 } from "@/lib/financeiro/conciliacao";
@@ -364,7 +364,10 @@ async function emTransacao<T extends object>(fn: (tx: Tx) => Promise<T>, db: typ
  * Confere a empresa, a conta, o sentido e se ele já está ligado. A conta em aberto ganha a baixa do que falta, na data
  * e na conta do banco, antes de ligar.
  */
-async function ligarChave(tx: Tx, p: { empresaId: string; usuarioId: string | null }, item: LinhaTrancada, alvo: { origem: OrigemCandidato; id: string }): Promise<number> {
+async function ligarChave(
+  tx: Tx, p: { empresaId: string; usuarioId: string | null }, item: LinhaTrancada, alvo: { origem: OrigemCandidato; id: string },
+  revisar?: { banco: number; ajuste: AjusteConciliacao },
+): Promise<number> {
   const conta = item.contaBancariaId;
   const entrada = item.centavos > 0;
   const sentido = (e: boolean) => { if (e !== entrada) throw new ErroConta(409, MSG.sentidoDiferente); };
@@ -411,24 +414,34 @@ async function ligarChave(tx: Tx, p: { empresaId: string; usuarioId: string | nu
     if (c.contaBancariaId && c.contaBancariaId !== conta) throw new ErroConta(409, MSG.outraConta);
     sentido(true);
     const falta = cent(c.valor) - cent(c.valorRecebido);
-    // A baixa de sempre (trava a conta, confere o saldo), do que falta: a conta sai quitada
+    // A baixa de sempre (trava a conta, confere o saldo): do que falta (a conta sai quitada), ou a revisada (juros,
+    // desconto, tarifa ou só uma parte: o resto fica em aberto)
+    const partes = partesDaBaixa(true, revisar?.banco ?? falta, falta, revisar?.ajuste);
+    if (!partes) throw new ErroConta(409, MSG_REVISAR.ajusteInvalido);
     const b = await registrarRecebimento(tx, {
-      empresaId: p.empresaId, contaId: alvo.id, valor: reais(falta), data: item.data, contaBancariaId: conta,
+      empresaId: p.empresaId, contaId: alvo.id, valor: reais(partes.valor), data: item.data, contaBancariaId: conta,
+      jurosMulta: reais(partes.jurosMulta), desconto: reais(partes.desconto), tarifa: reais(partes.tarifa),
       origem: "MANUAL", observacao: OBS, usuarioId: p.usuarioId,
     });
     await ligar(tx, p.empresaId, item, p.usuarioId, { recebimentoId: b.recebimentoId });
-    return cent(b.valor);
+    return partes.valor + partes.jurosMulta - partes.desconto - partes.tarifa;
   }
   const c = await tx.contaPagar.findFirst({ where: { id: alvo.id, empresaId: p.empresaId }, select: { contaBancariaId: true, saldoRestante: true, status: true } });
   if (!c || !(STATUS_PAGAR_ABERTA as readonly string[]).includes(c.status)) throw new ErroConta(404, MSG.parNaoEncontrado);
   if (c.contaBancariaId && c.contaBancariaId !== conta) throw new ErroConta(409, MSG.outraConta);
   sentido(false);
+  const falta = cent(c.saldoRestante);
+  const partes = partesDaBaixa(false, revisar?.banco ?? falta, falta, revisar?.ajuste);
+  if (!partes) throw new ErroConta(409, MSG_REVISAR.ajusteInvalido);
   const b = await registrarPagamentoPagar(tx, {
     empresaId: p.empresaId, contaId: alvo.id,
-    pagamento: { valor: reais(cent(c.saldoRestante)), dataPagamento: item.data, contaBancariaId: conta, banco: item.contaBancaria.nome, observacao: OBS, jurosMulta: 0, usuarioId: p.usuarioId },
+    pagamento: {
+      valor: reais(partes.valor), dataPagamento: item.data, contaBancariaId: conta, banco: item.contaBancaria.nome, observacao: OBS,
+      jurosMulta: reais(partes.jurosMulta), desconto: reais(partes.desconto), usuarioId: p.usuarioId,
+    },
   });
   await ligar(tx, p.empresaId, item, p.usuarioId, { pagamentoId: b.pagamento.id });
-  return cent(c.saldoRestante);
+  return partes.valor;
 }
 
 /**
@@ -437,16 +450,29 @@ async function ligarChave(tx: Tx, p: { empresaId: string; usuarioId: string | nu
  * paga duas contas). A conta em aberto ganha a baixa do que falta antes de ligar. Tudo numa transação: se a soma não
  * fecha, nada fica.
  */
-export async function conciliar(p: { empresaId: string; usuarioId: string | null; itemId: string; chave?: string; chaves?: string[] }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string }>> {
+export async function conciliar(
+  p: { empresaId: string; usuarioId: string | null; itemId: string; chave?: string; chaves?: string[]; ajuste?: AjusteConciliacao | null },
+  agora = new Date(), db: typeof prisma = prisma,
+): Promise<Resultado<{ itemId: string }>> {
   const chaves = p.chaves ?? (p.chave ? [p.chave] : []);
   if (!chaves.length) return falha(400, MSG_F11.nenhum);
   if (new Set(chaves).size !== chaves.length) return falha(400, MSG_F11.repetido);
   const alvos = chaves.map(lerChave);
   if (alvos.some((a) => !a)) return falha(400, MSG.parNaoEncontrado);
+  // Revisar valores: a diferença vai para a (única) conta em aberto escolhida, ligada por último
+  const abertas = alvos.filter((a) => a!.origem === "RECEBER_ABERTA" || a!.origem === "PAGAR_ABERTA");
+  if (p.ajuste && abertas.length !== 1) return falha(409, MSG_REVISAR.umaAberta);
   return emTransacao(async (tx) => {
     const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);
     let soma = 0;
-    for (const alvo of alvos) soma += await ligarChave(tx, p, item, alvo!);
+    if (p.ajuste) {
+      for (const alvo of alvos) if (alvo !== abertas[0]) soma += await ligarChave(tx, p, item, alvo!);
+      const banco = Math.abs(item.centavos) - soma;
+      if (banco <= 0) throw new ErroConta(409, MSG_REVISAR.semDiferenca);
+      soma += await ligarChave(tx, p, item, abertas[0]!, { banco, ajuste: p.ajuste });
+    } else {
+      for (const alvo of alvos) soma += await ligarChave(tx, p, item, alvo!);
+    }
     if (soma !== Math.abs(item.centavos)) throw new ErroConta(409, chaves.length > 1 ? MSG_F11.diferenca : MSG.valorDiferente);
     return { itemId: item.id };
   }, db);

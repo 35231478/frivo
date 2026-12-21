@@ -26,6 +26,7 @@ import {
 } from "@/lib/tecnico/continuidade";
 import type { ExecucaoTela, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import type { ChaveConversa } from "@/lib/chat/canais";
+import { EVENTO_ABRIR_ANTERIOR } from "@/lib/tecnico/antes-de-comecar";
 
 const quandoCompleto = (iso: string) => `${dataCurta(iso)} ${horaBR(iso)}`;
 
@@ -61,6 +62,12 @@ function Campo({ rotulo, children, ...dados }: { rotulo: string; children: React
  */
 export function BlocoAtendimentoAnterior({ r, x }: { r: Pick<RetratoAtividade, "continuidade">; x: Pick<ExecucaoTela, "atividade" | "naoConcluida"> }) {
   const [aberto, setAberto] = useState(false);
+  // A linha da última visita do "Antes de começar" abre este detalhe (sem repetir o resumo lá em cima)
+  useEffect(() => {
+    const abrir = () => setAberto(true);
+    window.addEventListener(EVENTO_ABRIR_ANTERIOR, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_ANTERIOR, abrir);
+  }, []);
   const b = blocoAnterior(r.continuidade, x);
   if (!b) return null;
   const a = b.anterior;

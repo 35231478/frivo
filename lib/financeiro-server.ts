@@ -178,7 +178,7 @@ async function repartirPorContrato(
       conta = await tx.contaReceber.create({
         data: {
           empresaId: m.empresaId, clienteId: m.clienteId, medicaoId: m.id, descricao, valor: parte, status: alvo.status,
-          dataVencimento: m.dataVencimento, categoria: "Contrato", clienteCnpj: m.cliente?.cpfCnpj ?? null,
+          dataVencimento: m.dataVencimento, clienteCnpj: m.cliente?.cpfCnpj ?? null,
           // PR2: a classificação e o pagamento do contrato (sem categoria no contrato, a padrão)
           ...camposDaCobranca(ct, ct.categoriaId ? null : await categoriaPadraoId(tx, m.empresaId, "CONTRATO")),
           ...(ocupada
@@ -676,7 +676,6 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
         valor,
         status: "PREVISTO",
         dataVencimento: venc,
-        categoria: "Contrato",
         // PR2: a categoria do contrato (ou a padrão), centro de custo, conta, forma e observação de pagamento
         ...camposDaCobranca(contrato, catContrato),
         clienteCnpj: contrato.cliente?.cpfCnpj ?? null,

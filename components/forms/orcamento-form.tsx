@@ -39,6 +39,8 @@ import { Select } from "@/components/ui/select";
 import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
 import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
 import { ItensSugeridosDaOs } from "@/components/orcamento/itens-sugeridos-da-os";
+import { ItensDosDocumentos } from "@/components/orcamento/itens-dos-documentos";
+import { linhasDosDocumentos, type LinhaDosDocumentos } from "@/lib/ia/orcamento/itens";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
 import {
   FormaPagamentoCampo, GARANTIAS_PECAS_SUGERIDAS, GARANTIAS_SERVICO_SUGERIDAS, NaoInclusoCampo, NormasCampo,
@@ -151,6 +153,9 @@ interface OrcamentoFormProps {
   regraIss?: RegraIssOrcamento;
   /** Há chave da IA no servidor? Sem ela o botão "Gerar descrição" fica desabilitado com aviso */
   iaDisponivel?: boolean;
+  /** "Levar ao orçamento" (Elaborar com a IA): as linhas da lista dos documentos entram no fim das tabelas, marcadas;
+   * só ficam no orçamento se a pessoa salvar, e aí viram "levadas" na lista */
+  itensDosDocumentos?: LinhaDosDocumentos[];
   /** Da OS de origem: tipo, unidade e equipamento principal (prévia do nome automático) */
   contextoNome?: Omit<ContextoNomeOrcamento, "cliente" | "itens">;
   /**
@@ -252,6 +257,7 @@ export function OrcamentoForm({
   issAliquota: issAliquotaEmpresa = 0,
   regraIss,
   iaDisponivel = false,
+  itensDosDocumentos,
   contextoNome,
   embutido,
   padroes,
@@ -347,10 +353,12 @@ export function OrcamentoForm({
   }));
   const [servicos, setServicos] = useState<ItemTabela[]>(
     // valorGravado: o preço já salvo (a tabela do cliente não o troca ao abrir; ver lib/precos/trava-tabela)
-    inicial?.servicos.map((s) => ({ ...s, id: s.id || novoId(), valorGravado: Number(s.valorUnitario) })) ?? linhasDaOs("SERVICO", servicosIniciais),
+    [...(inicial?.servicos.map((s) => ({ ...s, id: s.id || novoId(), valorGravado: Number(s.valorUnitario) })) ?? linhasDaOs("SERVICO", servicosIniciais)),
+      ...linhasDosDocumentos(itensDosDocumentos ?? [], "SERVICO", catalogoServicos).map((l) => ({ ...l, id: novoId() }))],
   );
   const [produtos, setProdutos] = useState<ItemTabela[]>(
-    inicial?.produtos.map((p) => ({ ...p, id: p.id || novoId(), valorGravado: Number(p.valorUnitario) })) ?? linhasDaOs("PRODUTO", produtosIniciais),
+    [...(inicial?.produtos.map((p) => ({ ...p, id: p.id || novoId(), valorGravado: Number(p.valorUnitario) })) ?? linhasDaOs("PRODUTO", produtosIniciais)),
+      ...linhasDosDocumentos(itensDosDocumentos ?? [], "PRODUTO", catalogoProdutos).map((l) => ({ ...l, id: novoId() }))],
   );
   const [ordensIds, setOrdensIds] = useState<string[]>(
     inicial?.ordensServicoIds ?? (osInicialId ? [osInicialId] : []),
@@ -494,7 +502,7 @@ export function OrcamentoForm({
     if (materializouSugeridos.current) return;
     materializouSugeridos.current = true;
     for (const s of servicos) {
-      const c = s.sugeridaDaOs && s.catalogoId ? catalogoServicos.find((x) => x.id === s.catalogoId) : undefined;
+      const c = (s.sugeridaDaOs || s.daLista) && s.catalogoId ? catalogoServicos.find((x) => x.id === s.catalogoId) : undefined;
       if (c) void materializarServico(s, c);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -686,6 +694,13 @@ export function OrcamentoForm({
         return;
       }
       const saved = await res.json();
+      // As linhas da lista dos documentos que ficaram no orçamento salvo viram "levadas" (a falha não desfaz o salvar)
+      const levadas = [...servicos, ...produtos].flatMap((l) => (l.daLista && l.descricao.trim() ? [l.daLista.iaItemId] : []));
+      if (levadas.length && saved?.id) {
+        await fetch(`/api/orcamentos/${saved.id}/ia/itens/levar`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: levadas }),
+        }).catch(() => null);
+      }
       if (embutido) { embutido.onSalvo(saved); return; }
       // replace: o formulário sai do histórico, e o X/Esc do orçamento salvo não volta para ele (CO-01)
       if (mode === "novo") abrirFichaCriada(`/orcamentos/${saved.id}`, { substituir: true });
@@ -867,6 +882,11 @@ export function OrcamentoForm({
           </FormField>
         </FormSection>
       </div>
+
+      <ItensDosDocumentos linhas={[...servicos, ...produtos]} onTirar={() => {
+        setServicos((prev) => prev.filter((s) => !s.daLista));
+        setProdutos((prev) => prev.filter((p) => !p.daLista));
+      }} />
 
       {osOrigem && (
         <ItensSugeridosDaOs linhas={[...servicos, ...produtos]} onTirar={() => {

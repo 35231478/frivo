@@ -361,7 +361,8 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
     <EditorInline rotulo="Categoria" dados={{ "data-campo-categoria": "" }}
       valor={comRateio
         ? <button type="button" onClick={() => abrirSecao("categorias")} className="text-acento hover:underline" data-categorias-informadas>{`${d.rateio!.length} informadas`}</button>
-        : nomeCategoria}
+        // D1: sem categoria nenhuma, o campo pede para escolher (no lápis)
+        : nomeCategoria === "—" ? <span className="text-atencao-texto font-medium" data-categoria-pendente>Escolha a categoria</span> : nomeCategoria}
       aoAbrir={() => setCatRascunho(d.categoriaId ?? "")}
       // Com rateio, a categoria muda nas linhas do rateio (no Editar), como o servidor exige
       onLapis={podeLapis && comRateio ? () => abrir("editar") : undefined}

@@ -180,6 +180,12 @@ async function contratoDeAntes(db: Db, empresaId: string): Promise<string | null
   return c?.id ?? null;
 }
 
+/** D1: a padrão de mensalidade de contrato com o nome (a ficha e o formulário do contrato dizem qual vale), ou null */
+export async function categoriaPadraoDoContrato(empresaId: string): Promise<{ id: string; nome: string } | null> {
+  const id = await categoriaPadraoId(prisma, empresaId, "CONTRATO");
+  return id ? prisma.categoriaFinanceira.findFirst({ where: { id, empresaId }, select: { id: true, nome: true } }) : null;
+}
+
 export async function categoriasPadraoDaEmpresa(empresaId: string): Promise<Record<string, string>> {
   const linhas = await prisma.categoriaPadrao.findMany({ where: { empresaId }, select: { operacao: true, categoriaId: true } });
   if (!linhas.length) {
