@@ -1,5 +1,6 @@
 "use client";
 
+import { AVISO_SEM_CATEGORIA_CONTRATO, HREF_CATEGORIAS_PADRAO, vazioCategoriaDoContrato } from "@/lib/contratos/categoria";
 import { DICA_PRAZO_ATENDIMENTO, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
 import { JORNADA_PADRAO, regrasAtendimentoSchema, rotuloDaJornada, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import { prazosDoFormulario, prazosParaOFormulario, type PrazosDoFormulario } from "@/lib/atendimento/formulario";
@@ -115,6 +116,8 @@ interface ContratoFormProps {
    * reajuste). Não vêm o número, as datas, a ART, os anexos nem o histórico: é outro contrato (lib/contratos/duplicar-server).
    */
   modelo?: ContratoComRelacoes | null;
+  /** D1: a categoria padrão de mensalidade de contrato da empresa (null = não definida: o campo pede para escolher) */
+  categoriaPadrao?: { nome: string } | null;
 }
 
 function Painel({ ativo, id, children }: { ativo: boolean; id: string; children: React.ReactNode }) {
@@ -154,7 +157,7 @@ const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia", "fat
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp }: ContratoFormProps) {
+export function ContratoForm({ initialData, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
@@ -760,9 +763,17 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
           <div className="space-y-2" data-classificacao>
             <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">Classificação</p>
             <FormGrid>
-              <FormField label="Categoria financeira" name="categoriaId" dica="A categoria das contas a receber deste contrato. Em branco, vale a categoria padrão de mensalidade de contrato (Categorias financeiras › Categorias padrão).">
+              <FormField label="Categoria financeira" name="categoriaId" dica="A categoria das contas a receber deste contrato. Em branco, vale a categoria padrão de mensalidade de contrato (Categorias financeiras › Configurar categorias padrão).">
                 <Controller name="categoriaId" control={control} render={({ field }) => (
-                  <SeletorCategoria tipo="RECEITA" valor={(field.value as string) ?? ""} onChange={(v) => field.onChange(v)} vazio="A categoria padrão" nome="categoriaId" />
+                  <>
+                    <SeletorCategoria tipo="RECEITA" valor={(field.value as string) ?? ""} onChange={(v) => field.onChange(v)} vazio={vazioCategoriaDoContrato(categoriaPadrao)} nome="categoriaId" />
+                    {!field.value && !categoriaPadrao && (
+                      <p className="text-xs text-atencao-texto mt-1" data-aviso-sem-categoria>
+                        {AVISO_SEM_CATEGORIA_CONTRATO}{" "}
+                        <Link href={HREF_CATEGORIAS_PADRAO} target="_blank" className="underline font-medium">Definir a padrão</Link>
+                      </p>
+                    )}
+                  </>
                 )} />
               </FormField>
               <FormField label="Centro de custo" name="centroCustoId">
