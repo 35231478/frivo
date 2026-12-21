@@ -29,6 +29,7 @@ import type { FichaRetrato } from "@/lib/tecnico/ficha-equipamento";
 import type { CorrecaoLocal, ModoNaFolha } from "@/lib/tecnico/corrigir-equipamento";
 import type { ConhecimentoTipos } from "@/lib/tecnico/tipo-sugestao";
 import type { ConflitoNaFila, ContinuidadeRetrato } from "@/lib/tecnico/continuidade";
+import type { AntesDeComecarRetrato } from "@/lib/tecnico/antes-de-comecar";
 
 export type { Operacao };
 export type TipoOperacao = Operacao["tipo"];
@@ -303,6 +304,11 @@ export interface RetratoAtividade {
    * da OS já conta fora desta atividade. Ausente = retrato antigo (nada aparece)
    */
   continuidade?: ContinuidadeRetrato | null;
+  /**
+   * Frivo IA: o "Antes de começar" (até 3 linhas dos registros do local: reclamação ou chamado aberto, pendência,
+   * medição fora da faixa, última visita). null = módulo desligado ou nada a dizer; ausente = retrato antigo
+   */
+  antes?: AntesDeComecarRetrato | null;
   geradoEm: string;
 }
 
