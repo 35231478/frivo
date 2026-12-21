@@ -102,11 +102,11 @@ function SaldoPorDia({ aberto, onFechar, conta, mes, saldo }: {
                 {marca(d.dia) ? <StatusPill tom="atrasado" tamanho="sm">{MSG_SALDO_BANCO.comecou}</StatusPill>
                   : d.doArquivo ? <StatusPill tom="previsto" tamanho="sm">Do arquivo</StatusPill> : null}
               </span>
-              <span className="grid grid-cols-3 gap-2 text-xs text-ink-muted">
-                <span>Banco<b className="block text-sm text-ink tabular-nums">{moeda(d.banco)}</b></span>
-                <span>Frivo<b className="block text-sm text-ink tabular-nums">{moeda(d.frivo)}</b></span>
-                <span className="text-right">Diferença<b className={cn("block text-sm tabular-nums", tomDif(d.diferenca))}>{moeda(d.diferenca)}</b></span>
-              </span>
+              <dl className="space-y-0.5 text-xs text-ink-muted">
+                <div className="flex items-baseline justify-between gap-3"><dt>Banco</dt><dd className="text-sm text-ink tabular-nums whitespace-nowrap">{moeda(d.banco)}</dd></div>
+                <div className="flex items-baseline justify-between gap-3"><dt>Frivo</dt><dd className="text-sm text-ink tabular-nums whitespace-nowrap">{moeda(d.frivo)}</dd></div>
+                <div className="flex items-baseline justify-between gap-3"><dt>Diferença</dt><dd className={cn("text-sm font-semibold tabular-nums whitespace-nowrap", tomDif(d.diferenca))}>{moeda(d.diferenca)}</dd></div>
+              </dl>
             </li>
           ))}
         </ul>
@@ -118,20 +118,19 @@ function SaldoPorDia({ aberto, onFechar, conta, mes, saldo }: {
                 <th className="px-3 py-2 text-right">Saldo no banco</th>
                 <th className="px-3 py-2 text-right">{MSG_SALDO_BANCO.colunaFrivo}</th>
                 <th className="px-3 py-2 text-right">Diferença</th>
-                <th className="px-3 py-2"><span className="sr-only">Situação</span></th>
               </tr>
             </thead>
             <tbody>
               {saldo.dias.map((d) => (
                 <tr key={d.dia} className={cn("border-t border-surface-border", marca(d.dia) && "bg-atrasado/5")} data-saldo-dia={d.dia}>
-                  <td className="px-3 py-2 tabular-nums">{br(d.dia)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums" title={d.banco === null ? MSG_SALDO_BANCO.semSaldo : undefined}>{moeda(d.banco)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{moeda(d.frivo)}</td>
-                  <td className={cn("px-3 py-2 text-right tabular-nums font-medium", tomDif(d.diferenca))}>{moeda(d.diferenca)}</td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2">
+                    <span className="block tabular-nums">{br(d.dia)}</span>
                     {marca(d.dia) ? <StatusPill tom="atrasado" tamanho="sm">{MSG_SALDO_BANCO.comecou}</StatusPill>
                       : d.doArquivo ? <StatusPill tom="previsto" tamanho="sm">Do arquivo</StatusPill> : null}
                   </td>
+                  <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap" title={d.banco === null ? MSG_SALDO_BANCO.semSaldo : undefined}>{moeda(d.banco)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{moeda(d.frivo)}</td>
+                  <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap font-medium", tomDif(d.diferenca))}>{moeda(d.diferenca)}</td>
                 </tr>
               ))}
             </tbody>
