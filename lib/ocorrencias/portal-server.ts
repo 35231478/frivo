@@ -8,7 +8,7 @@
 import { prisma } from "@/lib/prisma";
 import { locaisDoContato, type ContatoComLocais } from "@/lib/portal/escopo-local";
 import { chaveDiaBR } from "@/lib/fuso";
-import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { nomeNoPortal } from "@/lib/equipamento-descricao";
 import { fotoDoEquipamentoPortal, inicioDaPrimeiraFoto } from "@/lib/portal/equipamentos-server";
 import { ROTULO_ETAPA_CLIENTE, ROTULO_TIPO, TIPOS_DO_EQUIPAMENTO, diasEntre, etapaDa, type EtapaOcorrencia, type TipoOcorrencia } from "@/lib/ocorrencias/regras";
 import { configOcorrencias } from "@/lib/ocorrencias/quem-trata-server";
@@ -105,9 +105,10 @@ export async function equipamentosQuePrecisamDeAtencao(c: ClienteDaOcorrencia, a
     const problema = fotosDoProblema[i];
     return {
       id: l.id, tipo, situacao: SITUACAO_CLIENTE[tipo] ?? ROTULO_TIPO[tipo],
-      equipamentoId: l.equipamentoId!, // Jornada 20/12: o nome é o de toda tela do portal (nomeDoEquipamento: o cadastrado; sem ele, tipo, marca e
-      // capacidade), não "Gree G-Top" (marca e modelo); o local leva o bloco antes da sala, como na lista
-      equipamento: nomeDoEquipamento(e), local: [e.setor?.trim(), e.localizacao?.trim()].filter(Boolean).join(" › ") || null,
+      equipamentoId: l.equipamentoId!, // Jornada 20/12: o nome é o de toda tela do portal (nomeNoPortal: o cadastrado; sem ele, a sala;
+      // sem sala, tipo, marca e capacidade), não "Gree G-Top" (marca e modelo); o local leva o bloco antes da sala, como
+      // na lista, sem repetir a sala que virou o nome
+      equipamento: nomeNoPortal(e), local: [e.setor?.trim(), e.localizacao?.trim()].filter((v) => v && v !== nomeNoPortal(e)).join(" › ") || null,
       unidade: l.unidade?.nome ?? e.unidade?.nome ?? null,
       desde: chaveDiaBR(l.criadoEm), dias: diasEntre(l.criadoEm, agora),
       etapa: ROTULO_ETAPA_CLIENTE[etapa] ?? ROTULO_ETAPA_CLIENTE.A_ORCAR,
