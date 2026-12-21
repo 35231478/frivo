@@ -121,6 +121,11 @@ describe.skipIf(!URL_PG)("DRE configurável (PostgreSQL real)", () => {
     const { dreDaEmpresa } = await import("@/lib/financeiro/dre-server");
     const d = await dreDaEmpresa("e1", "caixa", { ano: "2026" }, AGORA);
     expect(d.categorias.find((c: any) => c.id === "g402")?.linhaDre).toBe("DESPESAS_OPERACIONAIS");
+    // A DRE por centro de custo também (a mesma montagem)
+    const { dreCentrosDaEmpresa } = await import("@/lib/financeiro/dre-centros-server");
+    const c = await dreCentrosDaEmpresa("e1", { mes: "2026-03" }, AGORA);
+    const totalDe = (secao: string) => (c.linhas.find((l: any) => l.tipo !== "resultado" && l.secao.secao === secao) as any)?.secao.valores.at(-1);
+    expect([totalDe("CUSTOS"), totalDe("DESPESAS_OPERACIONAIS"), totalDe("DESPESAS_FINANCEIRAS")]).toEqual([-1000, -3000, -200]);
   });
 
   it("null volta ao automático; linha inválida 400; sem a permissão do plano, 403", async () => {
