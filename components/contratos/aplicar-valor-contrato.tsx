@@ -42,7 +42,7 @@ export function DialogoAplicarValor({ aberto, proxima, valorAntes, valorDepois, 
   const fechar = () => { if (!salvando) { setEscolha(null); onFechar(); } };
 
   return (
-    <Modal aberto={aberto} onFechar={fechar} tamanho="sm" titulo="Alterar o valor do contrato">
+    <Modal aberto={aberto} onFechar={fechar} tamanho="sm" titulo="Editar o valor do contrato">
       <div className="space-y-4" data-dialogo-aplicar-valor>
         <p className="text-sm text-ink">
           O valor de cada cobrança muda de <span className="font-semibold">{formatarMoeda(valorAntes)}</span> para{" "}
