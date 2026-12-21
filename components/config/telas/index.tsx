@@ -19,6 +19,7 @@ import { TelaKitsMaterial } from "./kits-material";
 import { TelaBancoInter } from "./banco-inter";
 import { TelaFaturarMes } from "./faturar-mes";
 import { TelaDadosFiscais } from "./dados-fiscais";
+import { TelaNfeProduto } from "./nfe-produto";
 import { TelaEmpresa } from "./empresa";
 import { TelaUsuarios } from "./usuarios";
 import { TelaPerfis } from "./perfis";
@@ -69,6 +70,7 @@ const TELAS: Record<string, () => ReactNode> = {
   "banco-inter": () => <TelaBancoInter />,
   "faturar-mes": () => <TelaFaturarMes />,
   "dados-fiscais": () => <TelaDadosFiscais />,
+  "nfe-produto": () => <TelaNfeProduto />,
   empresa: () => <TelaEmpresa parte="empresa" />,
   preferencias: () => <TelaEmpresa parte="preferencias" />,
   "tela-inicial": () => <TelaTelaInicial />,

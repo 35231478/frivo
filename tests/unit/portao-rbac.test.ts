@@ -209,7 +209,7 @@ describe("Configurações: quem tem a permissão de um item chega ao item dele",
   it("cada perfil vê só o cartão dele — o RH não ganha usuários, perfis nem o resto", () => {
     const ids = (p: ReturnType<typeof montarPermissoes>) => secoesVisiveis(p, "OPERADOR").flatMap((s) => s.subgrupos.flatMap((g) => g.itens.map((i) => i.id)));
     expect(ids(RH)).toEqual(["admissao"]);
-    expect(ids(FISCAL)).toEqual(["dados-fiscais"]);
+    expect(ids(FISCAL)).toEqual(["dados-fiscais", "nfe-produto"]);
     expect(ids(MODELOS)).toEqual(["modelos-documento"]);
     expect(ids(NADA), "sem nenhum cartão a página manda para /sem-permissao").toEqual([]);
     expect(ids(ENVIA), "enviar documentação ao cliente não é configurar nada").toEqual([]);

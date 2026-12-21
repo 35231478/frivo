@@ -366,7 +366,8 @@ const ROTA_MODULO: Record<string, string> = {
  * de Configurações, que confere item a item — por isso não passa pelo portão de "Configurações".
  * (Um teste mantém esta lista igual à dos itens com permissão própria.)
  */
-export const CONFIG_COM_PERMISSAO_PROPRIA = ["dados-fiscais", "admissao", "modelos-documento", "whatsapp"];
+// NF-e de produto (PR1): "nfe-produto" pede Financeiro › Fiscal, como os Dados fiscais
+export const CONFIG_COM_PERMISSAO_PROPRIA = ["dados-fiscais", "nfe-produto", "admissao", "modelos-documento", "whatsapp"];
 
 /**
  * Retorna o módulo da rota — aquele em que o middleware exige poder ENTRAR (`podeEntrarNoModulo`:
