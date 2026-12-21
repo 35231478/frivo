@@ -60,7 +60,7 @@ PDF · "..." (menu da linha) · Permissão · 1440 · 390.
 | Transferências | ok | ok | ok | ok, VF-08 | ok (pelo extrato) | ok (filtro Tipo do extrato) | ok (pela data, como o extrato e o CA) | — | ok (CSV com as duas pontas) | ok (Imprimir do extrato) | ok (2 itens) | ok (pede Fluxo de caixa) | ok | ok |
 | Visão de competência | ok (Receita, Despesa, Transferência) | ok | ok | ok | ok | ok (4 de 4) | ok (3 colunas) | ok (Excluir lançamentos) | ok (CSV) | ok (página própria) | ok (2 itens) | ok (pede Fluxo de caixa) | ok | ok |
 | Juros e multa da baixa na DRE e na competência | — | VF-04 | — | — | — | — | — | — | — | — | — | — | — | — |
-| Importar receitas e despesas por planilha | ok (11 e 9 linhas de teste) | ok (prévia) | — | ok (Desfazer o lote; a que teve movimento fica) | — | — | — | ok | — | — | — | ok (pede Contas a receber / Fluxo de caixa) | ok | ok |
+| Importar receitas e despesas por planilha | ok (11 e 9 linhas de teste) | ok (prévia), VF-27 | — | ok (Desfazer o lote; a que teve movimento fica) | — | — | — | ok | — | — | — | ok (pede Contas a receber / Fluxo de caixa) | ok | ok |
 | Repetir lançamento (receber e pagar) | ok (mensal a partir de 31/01, com postergar) | ok | VF-26 | ok | — | — | — | — | — | — | — | ok | ok | ok |
 | Histórico do financeiro | — | ok (conciliação, transferência, edição, exclusão) | — | — | ok | ok (período) | ok (data) | — | — | — | — | ok (pede Fluxo de caixa) | ok | ok |
 
@@ -100,6 +100,10 @@ Todos conferem.
 | Importar extrato (.OFX) | ok (5 linhas; o lançamento já baixado é achado sozinho) | ok | — | — | — | — | — | — | — | — | — | ok (sem Fluxo de caixa: bloqueia) | ok | ok |
 | Conciliações pendentes | ok (Novo lançamento e Nova transferência a partir da linha do banco) | ok | — | ok (Arquivar, Restaurar, Desfazer conciliação) | ok | ok (Todos, Recebimentos, Pagamentos; mês) | ok (data e valor) | ok (Conciliar em lote) | — | — | ok (Ações da conta: 5 itens) | ok (sem Fluxo de caixa: bloqueia) | ok | ok |
 | Configurar conciliação | ok (automação: a categoria vem sugerida na linha) | ok | ok (preferências gravam) | ok (Excluir automação, com confirmação) | — | — | — | — | — | — | — | ok (pede Fluxo de caixa) | ok | ok |
+
+Cartão de crédito (21/12): a conta que paga a fatura de outra empresa é recusada ("Conta não encontrada."); despesa de
+120 paga no cartão: "Cartões de crédito −120,00" e total 11.109,10 − 120 = 10.989,10; a fatura paga por transferência do BB
+zera o cartão e mantém o total. Confere.
 
 Conta à mão (BB, arquivo com +1.500, −860, −45,90, +250 e −12):
 - **Pendente ao importar:** 832,10, a soma das linhas.
@@ -602,6 +606,12 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   data civil gravada, sem o fuso do servidor. A data digitada na conta editada fica como foi digitada.
 - **Receber:** "esta e as próximas" não leva as datas às próximas, por regra escrita na rota. Sem mudança.
 - **PR:** #1199.
+
+### VF-27: a prévia da importação diz "1 serão criados"
+- **Gravidade:** Baixa (texto). **Situação:** corrigido. **Origem:** importar receitas por planilha, 1440 e 390 (21/12).
+- **Problema:** o contador da prévia não concordava com a planilha nem com o número; o resumo do fim já dizia "1 criada".
+- **Correção:** "1 será criada", "4 serão criadas" (receitas, despesas); "4 serão criados" nos cadastros masculinos.
+- **PR:** #1200.
 
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
