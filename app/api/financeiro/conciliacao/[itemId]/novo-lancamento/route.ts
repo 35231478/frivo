@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { novoLancamento } from "@/lib/financeiro/conciliacao-server";
 
 const schema = z.object({
@@ -16,7 +16,7 @@ const schema = z.object({
  * contraparteId (cliente na entrada, obrigatório; fornecedor na saída, opcional) e centroCustoId.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ itemId: string }> }) {
-  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });

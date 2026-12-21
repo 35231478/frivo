@@ -60,6 +60,7 @@ export const linkarFotos = (fs: FotoRelatorio[], l: LinkFotos, impressao = false
 export function linkarDocumento<T extends {
   equipamentos?: { fotos: FotoRelatorio[]; fotoCadastro?: FotoRelatorio | null }[]; blocos?: { fotos: FotoRelatorio[]; fotoCadastro?: FotoRelatorio | null }[] | null;
   adicionais?: { fotos: FotoRelatorio[] }[]; fotosServico?: FotoRelatorio[]; geral?: { fotos: FotoRelatorio[] };
+  secoes?: { equipamentos: { fotos: FotoRelatorio[]; fotoCadastro?: FotoRelatorio | null }[]; adicionais: { fotos: FotoRelatorio[] }[]; geral: { fotos: FotoRelatorio[] } }[];
 }>(d: T, l: LinkFotos, impressao = false): T {
   const fs = (x: FotoRelatorio[]) => linkarFotos(x, l, impressao);
   // O bloco do equipamento: as fotos e a do cadastro (a miniatura do cabeçalho), todas pela rota
@@ -72,6 +73,11 @@ export function linkarDocumento<T extends {
     ...(d.adicionais && { adicionais: d.adicionais.map((a) => ({ ...a, fotos: fs(a.fotos) })) }),
     ...(d.fotosServico && { fotosServico: fs(d.fotosServico) }),
     ...(d.geral && { geral: { ...d.geral, fotos: fs(d.geral.fotos) } }),
+    // relatório único (a2): a seção de cada atividade traz os mesmos blocos, adicionais e formulário, também pela rota
+    ...(d.secoes && { secoes: d.secoes.map((s) => ({
+      ...s, equipamentos: s.equipamentos.map(bloco), adicionais: s.adicionais.map((a) => ({ ...a, fotos: fs(a.fotos) })),
+      geral: { ...s.geral, fotos: fs(s.geral.fotos) },
+    })) }),
   };
 }
 
