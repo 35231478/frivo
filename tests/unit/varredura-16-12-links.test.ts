@@ -118,7 +118,7 @@ describe("CO-03: 'Decidir em Contratos › Reajustes' só é link para quem edit
     expect(fonte("components/contratos/contrato-visualizacao.tsx")).toContain("c={c} comSugestao podeDecidir={podeEditar}");
     expect(fonte("components/forms/contrato-form.tsx")).toContain('podeDecidir={podePerm("contratos", "editar")}');
     // A tela exige exatamente isso
-    expect(fonte("app/(dashboard)/contratos/reajustes/page.tsx")).toContain('pode(session!.user!.permissoes, "contratos", "editar", session!.user!.role)');
+    expect(fonte("app/(dashboard)/contratos/reajustes/page.tsx")).toContain('pode(session.user.permissoes, "contratos", "editar", session.user.role)');
   });
 });
 
@@ -149,7 +149,7 @@ describe("ES-06: a NF do pedido e a conta a pagar da nota só são link para que
     expect(pagina).toContain('const veContasPagar = financeiroLigado && pode(u.permissoes, "financeiro", "visualizar", u.role);');
     expect(pagina).toMatch(/\{veContasPagar\s*\? <Link href=\{`\/financeiro\/contas-pagar\/\$\{c\.id\}`\}/);
     // A mesma barreira da lista de contas a pagar
-    expect(fonte("app/(dashboard)/financeiro/contas-pagar/page.tsx")).toContain('pode(session!.user!.permissoes, "financeiro", "visualizar", session!.user!.role)');
+    expect(fonte("app/(dashboard)/financeiro/contas-pagar/page.tsx")).toContain('pode(session.user.permissoes, "financeiro", "visualizar", session.user.role)');
   });
 });
 

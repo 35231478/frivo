@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Análise de inadimplentes" };
 export default async function InadimplentesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) redirect("/sem-permissao");
   const agora = new Date();
   const a = await inadimplentesDaEmpresa(u.empresaId, agora);

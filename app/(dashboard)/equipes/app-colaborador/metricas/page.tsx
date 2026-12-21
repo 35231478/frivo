@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { periodoDias } from "@/lib/metricas-app/painel";
@@ -16,8 +16,8 @@ export const metadata: Metadata = { title: "Métricas do app" };
  * do app" desligado, a tela não existe: volta para o App do colaborador. Tudo pelo empresaId.
  */
 export default async function MetricasAppPage({ searchParams }: { searchParams: Promise<{ dias?: string }> }) {
-  const session = await auth();
-  const u = session!.user!;
+  const session = await exigirSessao();
+  const u = session.user;
   if (!pode(u.permissoes, "configuracoes", "gerenciar", u.role)) redirect("/sem-permissao");
   const [appLigado, medindo] = await Promise.all([temModulo(u.empresaId, "app-tecnico"), medindoUso(u.empresaId)]);
   if (!appLigado || !medindo) redirect("/equipes/app-colaborador");

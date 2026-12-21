@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { ITENS_CONFIGURACOES, grupoDaUrl, hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
 import { empresaTemModulo, moduloDaPermissao, moduloDaRotaModular, permissaoDeModuloDesligado, rotuloModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
@@ -16,13 +16,13 @@ export const metadata: Metadata = { title: "Configurações" };
  */
 export default async function ConfiguracoesPage({ searchParams }: { searchParams: Promise<{ aba?: string; secao?: string }> }) {
   const { aba, secao } = await searchParams;
-  const session = await auth();
-  const permissoes = session?.user?.permissoes;
-  const role = session?.user?.role;
+  const session = await exigirSessao();
+  const permissoes = session.user.permissoes;
+  const role = session.user.role;
 
   // Os MÓDULOS que a empresa desligou somem daqui também: o cartão (e a gaveta) de um item que
   // pertence a um módulo desligado não aparece — mesma regra do menu, que já some pelo provider.
-  const empresaId = session?.user?.empresaId as string | undefined;
+  const empresaId = session.user.empresaId as string | undefined;
   const desligados = empresaId ? await modulosDesligados(empresaId) : null;
   // Duas portas para o mesmo "não": a rota antiga do item é de um módulo desligado, ou a PERMISSÃO própria
   // do item é (ex.: Comissões → "Desempenho › Gerenciar", Dados fiscais → "Financeiro › Fiscal").

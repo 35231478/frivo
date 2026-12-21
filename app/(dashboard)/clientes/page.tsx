@@ -2,7 +2,7 @@ import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/component
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { whereClientes } from "@/lib/listas/filtros";
@@ -39,13 +39,13 @@ export default async function ClientesPage({
 }) {
   const sp = await searchParams;
   const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "" } = sp;
-  const session = await auth();
-  const empresaId = session!.user!.empresaId;
-  const podeCriar = pode(session!.user!.permissoes, "clientes", "criar", session!.user!.role);
-  const massa = temAcaoMassa(session!.user!.permissoes, session!.user!.role, "clientes");
+  const session = await exigirSessao();
+  const empresaId = session.user.empresaId;
+  const podeCriar = pode(session.user.permissoes, "clientes", "criar", session.user.role);
+  const massa = temAcaoMassa(session.user.permissoes, session.user.role, "clientes");
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   // COM-1.1: com "Ver só os próprios" em OS, ordenar pela contagem de OS revelaria o volume dos outros: vale o padrão
-  const ordem = ordemSemVolumeDosOutros(session!.user, lerOrdem(sp, ORDEM_CLIENTES));
+  const ordem = ordemSemVolumeDosOutros(session.user, lerOrdem(sp, ORDEM_CLIENTES));
   const orderBy = ordemPrisma(ordem, ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES) as Prisma.ClienteOrderByWithRelationInput[];
 
   // "Só inadimplentes" (e o status financeiro dos links antigos) filtra no banco: a lista não lê todos os clientes
@@ -55,7 +55,7 @@ export default async function ClientesPage({
   const incluir = {
     // COM-1.1: com "Ver só os próprios", a contagem de OS é só a das OS da pessoa (nada que revele o volume dos outros)
     // CLI-09: a contagem de locais é só a dos ativos (a mesma que a ficha mostra)
-    _count: { select: { unidades: { where: { ativo: true } }, ordensServico: { where: filtroOrdens(session!.user) }, contratos: { where: { status: "ATIVO" } } } },
+    _count: { select: { unidades: { where: { ativo: true } }, ordensServico: { where: filtroOrdens(session.user) }, contratos: { where: { status: "ATIVO" } } } },
     // O contato principal (ou o primeiro ativo): o telefone da coluna "Telefone"
     contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 1, select: { nome: true, telefone: true, whatsapp: true } },
   } satisfies Prisma.ClienteInclude;
@@ -73,7 +73,7 @@ export default async function ClientesPage({
     const todos = await prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true } });
     let ids = ordenarPorNomeExibido(todos, ordem.campo === "nome" ? ordem.dir : "asc").map((c) => c.id);
     if (ehOrdemDeVisita(ordem.campo)) {
-      visitas = await visitasDosClientes(empresaId, ids, session!.user);
+      visitas = await visitasDosClientes(empresaId, ids, session.user);
       ids = ordenarPorVisita(ids, visitas, ordem.campo, ordem.dir);
     }
     const { skip, take } = janela(pagina, porPagina);
@@ -81,10 +81,10 @@ export default async function ClientesPage({
     const linhas = await prisma.cliente.findMany({ where: { ...where, id: { in: ids } }, include: incluir });
     const porId = new Map(linhas.map((c) => [c.id, c]));
     clientes = ids.map((id) => porId.get(id)).filter((c): c is NonNullable<typeof c> => !!c);
-    visitas ??= await visitasDosClientes(empresaId, ids, session!.user);
+    visitas ??= await visitasDosClientes(empresaId, ids, session.user);
   } else {
     clientes = total ? await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) }) : [];
-    visitas = await visitasDosClientes(empresaId, clientes.map((c) => c.id), session!.user);
+    visitas = await visitasDosClientes(empresaId, clientes.map((c) => c.id), session.user);
   }
   const visitasDe = (id: string) => visitas.get(id) ?? SEM_VISITAS;
   // O status financeiro vira só o aviso de inadimplente ao lado do nome (calculado só para a página)
@@ -93,7 +93,7 @@ export default async function ClientesPage({
   const telefones = new Map(clientes.map((c) => [c.id, telefoneDaLista(c.contatosCliente[0], c)]));
   // Satisfação = média das notas do aceite das OS de cada cliente (lib/clientes/satisfacao), só da página
   // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, só as OS da pessoa
-  const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session!.user);
+  const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session.user);
 
 
   return (
