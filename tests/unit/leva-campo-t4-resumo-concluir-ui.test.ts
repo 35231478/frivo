@@ -2,10 +2,9 @@
 /**
  * Leva campo 05/12 — "Detalhe do T4": o "Resumo para o escritório" na tela Concluir atividade, com o banco do
  * aparelho e o motor reais, SEM SINAL (fetch falha, navigator.onLine = false):
- *  - já preenchido no formato do resumo do relatório (totais; por bloco e sala, uma linha por equipamento: a
- *    identificação do relatório, a situação e o texto do técnico; com defeito primeiro; não atendidos com o motivo),
- *    montado no aparelho com o que está gravado nele (lib/relatorio-os/resumo-equipamentos, a mesma montagem do
- *    relatório da atividade);
+ *  - já preenchido. G1 (teste de campo de 19/12): escrito para o cliente, em poucas linhas (o que foi feito e onde,
+ *    o resultado, os problemas e os não atendidos com o motivo), montado no aparelho com o que está gravado nele
+ *    (lib/relatorio-os/resumo-cliente); a lista técnica fica na tabela do relatório;
  *  - editável e obrigatório; o que o técnico editou não é sobrescrito (nem ao reabrir, nem quando a OS muda);
  *  - muitos equipamentos: recolhido, com "Ver tudo";
  *  - sem o parágrafo "O app escreveu o resumo…";
@@ -69,20 +68,13 @@ const OS: Eq[] = [
   { id: "e3", titulo: "Split 3", ambiente: "Sala 103", setor: "Bloco A" },
   { id: "e4", titulo: "Split 4", ambiente: "Sala 104", setor: "Bloco B", feito: false, observacao: "sala trancada" },
 ];
-// O formato do resumo do relatório (lib/relatorio-os/resumo-equipamentos): totais; por BLOCO e SALA, a identificação do
-// relatório (descrição · marca), a situação e o que foi encontrado; não atendidos com o motivo no fim
+// G1: o resumo para o cliente (lib/relatorio-os/resumo-cliente): o que foi feito e onde, o resultado, os problemas e
+// os não atendidos com o motivo; sem modelo, marca nem capacidade (ficam na tabela do relatório)
 const NOVO_FORMATO = [
-  "3 equipamentos atendidos · 1 em atenção · 1 não atendido",
-  "",
-  "Bloco A",
-  "Sala 102: Split · LG. Atenção: bandeja com lodo, limpar.",
-  "Sala 103: Split · LG. Normal.",
-  "",
-  "Bloco B",
-  "Sala 101: Split · LG. Normal.",
-  "",
-  "Não atendido",
-  "Sala 104, Bloco B: Split · LG. Motivo: sala trancada.",
+  "3 equipamentos atendidos nos locais Bloco A e Bloco B.",
+  "2 equipamentos sem problema registrado.",
+  "1 equipamento em atenção: Sala 102, Bloco A (bandeja com lodo, limpar).",
+  "1 equipamento não atendido: Sala 104, Bloco B (sala trancada).",
 ].join("\n");
 
 const fetchApp = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
@@ -167,8 +159,12 @@ describe("Concluir atividade — o resumo para o escritório no formato novo (se
     desmontar();
     const mudou = OS.map((e) => (e.id === "e1" ? { ...e, respostas: { i1: r({ status: "ATENCAO", observacao: "filtro rasgado" }), i2: r({ status: "OK" }) } } : e));
     await abrir(mudou);
-    expect(area().value.split("\n").slice(0, 4)).toEqual(["3 equipamentos atendidos · 2 em atenção · 1 não atendido", "", "Bloco A", "Sala 102: Split · LG. Atenção: bandeja com lodo, limpar."]);
-    expect(area().value).toContain("Bloco B\nSala 101: Split · LG. Atenção: filtro rasgado.\n");
+    expect(area().value.split("\n")).toEqual([
+      "3 equipamentos atendidos nos locais Bloco A e Bloco B.",
+      "1 equipamento sem problema registrado.",
+      "2 equipamentos em atenção: Sala 102, Bloco A (bandeja com lodo, limpar) e Sala 101, Bloco B (filtro rasgado).",
+      "1 equipamento não atendido: Sala 104, Bloco B (sala trancada).",
+    ]);
   });
 
   // P-03: obrigatório = revisar o resumo do app ("Revisei o resumo" libera, sem digitar)
@@ -183,13 +179,14 @@ describe("Concluir atividade — o resumo para o escritório no formato novo (se
     expect(await concluidas()).toEqual([]);
   });
 
-  it("muitos equipamentos: recolhido, com 'Ver tudo' (e 'Recolher')", async () => {
+  it("muitos equipamentos: o resumo do app continua curto; um texto longo recolhe, com 'Ver tudo' (e 'Recolher')", async () => {
     const muitos: Eq[] = Array.from({ length: 15 }, (_, i) => ({ id: `m${i + 1}`, titulo: `Split ${i + 1}`, ambiente: `Sala ${i + 1}`, setor: i % 2 ? "Bloco B" : "Bloco A" }));
     await abrir(muitos);
-    // totais, linha em branco, e por bloco: título, 8 (A) ou 7 (B) salas e a linha em branco entre os dois
-    expect(area().value.split("\n")).toHaveLength(1 + 1 + (1 + 8) + 1 + (1 + 7));
-    expect(area().value.split("\n")[0]).toBe("15 equipamentos atendidos");
-    expect(area().value.split("\n").filter((l) => /^Bloco [AB]$/.test(l))).toEqual(["Bloco A", "Bloco B"]);
+    // G1: 15 equipamentos cabem em duas linhas (a lista fica na tabela do relatório)
+    expect(area().value.split("\n")).toEqual(["15 equipamentos atendidos nos locais Bloco A e Bloco B.", "Nenhum problema registrado."]);
+    expect($("[data-ver-tudo-resumo]")).toBeNull();
+    // o técnico escreveu um texto longo: o campo recolhe
+    await escrever(area(), Array.from({ length: 20 }, (_, i) => `Sala ${i + 1}: filtro lavado.`).join("\n"));
     expect(Number(area().rows)).toBe(LINHAS_RESUMO_RECOLHIDO);
     const ver = $<HTMLButtonElement>("[data-ver-tudo-resumo]")!;
     expect(ver).toBeTruthy();

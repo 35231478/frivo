@@ -6,6 +6,8 @@ import { decodificarDataUrl, validarArquivoUpload, type ArquivoValidado } from "
 import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { MSG_TIPO_ANEXO_RECEBER, TAMANHO_MAX_ANEXO_RECEBER, TIPOS_ANEXO_RECEBER, erroDoArquivo } from "@/lib/financeiro/anexos-receber";
 import { SELECT_ANEXO_PAGAR, anexoPagarParaView, anexosDaContaPagar, contaPagarParaAnexos } from "@/lib/financeiro/anexos-pagar-server";
+import { TAMANHO_MAX_XML } from "@/lib/compras/nfe";
+import { anexoXmlNfe } from "@/lib/financeiro/documento-despesa-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,7 +25,8 @@ export async function GET(_: NextRequest, { params }: Params) {
 
 /**
  * Envia um ou mais arquivos (campo `arquivo`, repetido) para a despesa: as mesmas regras da receita (PDF e imagem, até
- * 5 MB cada, tipo decidido pelos BYTES). Um arquivo recusado recusa o envio inteiro, com o nome dele no campo "anexos";
+ * 5 MB cada, tipo decidido pelos BYTES) e, só aqui, o XML de uma NF-e válida (o documento do Ler documento, servido
+ * sempre como download). Um arquivo recusado recusa o envio inteiro, com o nome dele no campo "anexos";
  * nada é gravado. Cada arquivo vai para o armazenamento fora do banco (sem ele, fica no banco, pendente).
  */
 export async function POST(req: NextRequest, { params }: Params) {
@@ -40,6 +43,11 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const validos: ArquivoValidado[] = [];
   for (const file of arquivos) {
+    // O XML da NF-e (o documento lido pelo Ler documento): aceito só quando é uma NF-e válida, até 2 MB
+    if (file.size <= TAMANHO_MAX_XML) {
+      const xml = anexoXmlNfe(new Uint8Array(await file.arrayBuffer()), file.name || "nfe.xml");
+      if (xml) { validos.push(xml); continue; }
+    }
     const v = await validarArquivoUpload(file, { tipos: TIPOS_ANEXO_RECEBER, tamanhoMax: TAMANHO_MAX_ANEXO_RECEBER, mensagemTipo: MSG_TIPO_ANEXO_RECEBER });
     if (!v.ok) return erroNoCampo("anexos", erroDoArquivo(file.name || "arquivo", v.erro));
     validos.push(v.arquivo);

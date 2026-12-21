@@ -153,7 +153,9 @@ describe("o que a tela manda", () => {
   it("a aprovação pelo link: nome com 3 letras; a assinatura só se for imagem; a recusa e o cancelamento pedem o motivo", () => {
     expect(aprovacaoLinkSchema.safeParse({ nome: "  Ma " }).error?.issues[0].message).toBe("Informe o nome de quem aprova.");
     expect(aprovacaoLinkSchema.parse({ nome: " Marta ", documento: "  ", assinaturaUrl: "javascript:alert(1)" })).toEqual({ nome: "Marta", documento: null, assinaturaUrl: null });
-    expect(aprovacaoLinkSchema.parse({ nome: "Marta", assinaturaUrl: "data:image/png;base64,QUJDREVGR0hJSg==" }).assinaturaUrl).toBe("data:image/png;base64,QUJDREVGR0hJSg==");
+    // SEG-24: a assinatura é conferida pelos bytes (um PNG de verdade; "ABCDEFGHIJ" em base64 já não passa)
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    expect(aprovacaoLinkSchema.parse({ nome: "Marta", assinaturaUrl: png }).assinaturaUrl).toBe(png);
     expect(recusaSchema.safeParse({ motivo: "ok" }).error?.issues[0].message).toBe("Informe o motivo da recusa.");
     expect(recusaSchema.parse({ motivo: " Falta o duto " })).toEqual({ nome: null, motivo: "Falta o duto" });
     expect(cancelarMedicaoSchema.safeParse({}).error?.issues[0].message).toBe("Informe o motivo do cancelamento.");

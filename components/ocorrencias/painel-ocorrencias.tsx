@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Ban, CalendarPlus, CheckCircle2, FilePlus2, History, Pencil, RotateCcw, X } from "lucide-react";
@@ -25,8 +25,8 @@ import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-li
 import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import {
-  ABAS_OCORRENCIAS, ETAPAS, ROTULO_ETAPA, ROTULO_EVENTO, ROTULO_TIPO, agruparPorLocal, etapaAberta, podeAgendarCorretiva, podeGerarOrcamento,
-  rotuloOrigem, type EtapaOcorrencia, type EventoOcorrencia, type TipoOcorrencia,
+  ABAS_OCORRENCIAS, ETAPAS, ROTULO_ETAPA, abaDoTipo, ROTULO_EVENTO, ROTULO_TIPO, agruparPorLocal, etapaAberta, podeAgendarCorretiva, podeGerarOrcamento,
+  rotuloOrigem, tituloDaOcorrencia, type EtapaOcorrencia, type EventoOcorrencia, type TipoOcorrencia,
 } from "@/lib/ocorrencias/regras";
 import type { LinhaPainel } from "@/lib/ocorrencias/servidor";
 
@@ -41,7 +41,7 @@ const TOM_ETAPA: Record<EtapaOcorrencia, TomStatus> = {
 
 const dias = (n: number) => (n === 0 ? "hoje" : `${n} ${n === 1 ? "dia" : "dias"}`);
 const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-const tituloDa = (l: LinhaPainel) => l.equipamento?.nome ?? ROTULO_TIPO[l.tipo];
+const tituloDa = (l: LinhaPainel) => tituloDaOcorrencia(l);
 
 export interface PropsPainel {
   /** Os tipos que a pessoa trata (as abas sem nenhum deles não aparecem) */
@@ -77,15 +77,20 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
   const [aberta, setAberta] = useState<string | null>(idInicial);
   const [modal, setModal] = useState<null | "dispensar" | "corretiva" | "orcamento" | "registrar" | "editar">(null);
 
+  // Só a resposta do último pedido vale: trocar de aba logo depois de registrar dispara dois pedidos, e o da aba
+  // antiga não pode chegar por último e cobrir a lista certa.
+  const ultimoPedido = useRef(0);
   const carregar = useCallback(async () => {
+    const pedido = ++ultimoPedido.current;
     setErro(null);
     const qs = new URLSearchParams({ aba, situacao, ...(etapa ? { etapa } : {}), ...(busca.trim() ? { busca: busca.trim() } : {}), ...(minhas ? { minhas: "1" } : {}) });
     try {
       const r = await fetch(`/api/ocorrencias?${qs}`);
       const j = await r.json().catch(() => ({}));
+      if (pedido !== ultimoPedido.current) return;
       if (!r.ok) { setErro(j.erro ?? "Não foi possível carregar as pendências."); setLinhas([]); return; }
       setLinhas(j.linhas);
-    } catch { setErro("Sem conexão. Tente de novo."); setLinhas([]); }
+    } catch { if (pedido === ultimoPedido.current) { setErro("Sem conexão. Tente de novo."); setLinhas([]); } }
   }, [aba, situacao, etapa, busca, minhas]);
 
   useEffect(() => {
@@ -201,7 +206,7 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
                               {l.reincidente && <StatusPill tom="atrasado-solido" tamanho="sm" data-reincidente>Reincidente</StatusPill>}
                             </div>
                             <p className="font-medium text-ink mt-1">{tituloDa(l)}{l.equipamento?.local ? <span className="text-ink-muted font-normal"> · {l.equipamento.local}</span> : null}</p>
-                            <p className="text-xs text-ink-muted line-clamp-1">{l.descricao}</p>
+                            {l.equipamento && <p className="text-xs text-ink-muted line-clamp-1">{l.descricao}</p>}
                           </td>
                           <td className="px-3 py-2"><p className="text-ink">{l.cliente ?? "Sem cliente"}</p>{l.unidade && <p className="text-xs text-ink-muted">{l.unidade}</p>}</td>
                           <td className="px-3 py-2">
@@ -246,7 +251,8 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
       {modal === "dispensar" && <ModalDispensar ids={escolhidas.map((l) => l.id)} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "corretiva" && <ModalCorretiva linhas={paraCorretiva.length ? paraCorretiva : escolhidas} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
       {modal === "orcamento" && <ModalOrcamentoPorLocal linhas={paraOrcar} aoFechar={() => setModal(null)} />}
-      {modal === "registrar" && <ModalRegistrar tipos={tipos} aoFechar={() => setModal(null)} aoMudar={aoMudar} />}
+      {modal === "registrar" && <ModalRegistrar tipos={tipos} aoFechar={() => setModal(null)} aoMudar={aoMudar}
+        aoRegistrar={(t) => { const a = abaDoTipo(t); if (a && abas.some((x) => x.id === a.id)) setAba(a.id); return a?.rotulo ?? null; }} />}
     </div>
   );
 }
@@ -527,7 +533,11 @@ function ModalOrcamentoPorLocal({ linhas, aoFechar }: { linhas: LinhaPainel[]; a
 interface EquipamentoOpcao { id: string; nome: string | null; marca: string | null; modelo: string | null; patrimonio: string | null; unidadeId: string; unidade: { nome: string } | null }
 const rotuloEquipamentoOpcao = (e: EquipamentoOpcao) => [e.nome || [e.marca, e.modelo].filter(Boolean).join(" ") || "Equipamento", e.patrimonio, e.unidade?.nome].filter(Boolean).join(" · ");
 
-function ModalRegistrar({ tipos, aoFechar, aoMudar }: { tipos: TipoOcorrencia[]; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void> }) {
+function ModalRegistrar({ tipos, aoFechar, aoMudar, aoRegistrar }: {
+  tipos: TipoOcorrencia[]; aoFechar: () => void; aoMudar: (msg?: string) => Promise<void>;
+  /** Leva o painel para a aba do tipo registrado (devolve o nome da aba, para o aviso) */
+  aoRegistrar?: (tipo: TipoOcorrencia) => string | null;
+}) {
   const [tipo, setTipo] = useState<TipoOcorrencia>(tipos.includes("RECLAMACAO") ? "RECLAMACAO" : tipos[0]);
   const [clienteId, setClienteId] = useState("");
   const [equipamentoId, setEquipamentoId] = useState("");
@@ -549,7 +559,10 @@ function ModalRegistrar({ tipos, aoFechar, aoMudar }: { tipos: TipoOcorrencia[];
       const r = await fetch("/api/ocorrencias", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ tipo, clienteId, equipamentoId: equipamentoId || null, descricao }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : j.erro ?? "Não foi possível registrar."); return; }
-      await aoMudar("Pendência registrada.");
+      // Cobertura do operacional VO-19: a pendência nova aparece na aba do tipo dela (antes a lista ficava na aba
+      // em que estava e, com uma reclamação registrada em "Equipamentos parados", mostrava 0).
+      const rotulo = aoRegistrar?.(tipo) ?? null;
+      await aoMudar(rotulo ? `Pendência registrada em ${rotulo}.` : "Pendência registrada.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
   return (

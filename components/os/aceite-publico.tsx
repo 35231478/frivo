@@ -61,7 +61,7 @@ export function AceitePublico({ token, rotulo, nomeSugerido, pedirAvaliacao = fa
       <div>
         <h2 className="text-lg font-bold text-ink flex items-center gap-2"><CheckCircle2 className="w-5 h-5 text-success-600" aria-hidden /> Confirmar o serviço</h2>
         <p className="text-sm text-ink-muted mt-1" data-aceite-rotulo>
-          <span>Confirmação do recebimento do serviço da </span><strong className="text-ink">{rotulo}</strong>.
+          <span>Confirmação do recebimento do serviço da </span><strong className="text-ink">{rotuloSemQuebra(rotulo)}</strong>.
         </p>
       </div>
       {erro && (
@@ -109,4 +109,14 @@ export function AceitePublico({ token, rotulo, nomeSugerido, pedirAvaliacao = fa
       )}
     </section>
   );
+}
+
+/**
+ * Jornada 20/12 (iPhone): "OS-1288, concluída em 20/12/2026" quebrava no hífen ("OS-" numa linha, "1288" na outra).
+ * O número da OS fica inteiro numa linha; o resto da frase quebra onde precisar.
+ */
+function rotuloSemQuebra(rotulo: string) {
+  const i = rotulo.indexOf(", ");
+  const numero = i < 0 ? rotulo : rotulo.slice(0, i);
+  return <><span className="whitespace-nowrap" data-aceite-rotulo-numero>{numero}</span>{i < 0 ? null : rotulo.slice(i)}</>;
 }

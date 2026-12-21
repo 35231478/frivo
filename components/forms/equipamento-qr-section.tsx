@@ -27,7 +27,7 @@ async function erroDa(res: Response, reserva: string): Promise<string> {
 
 /**
  * O QR do equipamento num lugar só (EQP-01): ver, imprimir a etiqueta, baixar, gerar, vincular uma etiqueta livre ou
- * desvincular. Usado na aba QR Code da edição e no botão "QR Code" da ficha (components/equipamentos/qr-botao).
+ * desvincular. Usado no botão "QR Code" da ficha (components/equipamentos/qr-botao).
  * Toda gravação avisa (toast) e chama `onMudou`; desvincular pede confirmação; recusada pelo servidor, fica como está.
  */
 

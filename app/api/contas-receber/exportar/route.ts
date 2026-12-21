@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { camposDoConjunto, numeroNoConjunto, recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { numeroNoConjunto, recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { serieDaConta } from "@/lib/financeiro/serie";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -27,7 +28,9 @@ const COLUNAS_CSV_RECEBER = [
 
 /** Os documentos de origem (o da conta ou, na parcela, o do lançamento): as relações; os ids vêm com a conta */
 const RELACOES_ORIGEM = {
-  medicao: { select: { numero: true, avulsa: true } }, orcamento: { select: { codigo: true } }, contrato: { select: { numero: true } },
+  medicao: { select: { numero: true, avulsa: true } }, orcamento: { select: { codigo: true } },
+  // Número da parcela (18/12): a vigência dá o "7/12" da cobrança do contrato
+  contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
   projeto: { select: { numero: true } }, projetoMedicao: { select: { numero: true } }, _count: { select: { renegociadas: true } },
 } as const;
 const DOCUMENTOS = {
@@ -104,8 +107,8 @@ export async function GET(req: NextRequest) {
       data(c.dataVencimento),
       reais(Number(c.valor)),
       sv.label,
-      // A parcela ("2/3") ou a ocorrência da repetição ("5/12")
-      numeroNoConjunto(camposDoConjunto(c)) ?? "",
+      // A parcela ("2/3"), a ocorrência da repetição ("5/12") ou a cobrança do contrato ("7/12"; sem fim, "7")
+      numeroNoConjunto(serieDaConta(c)) ?? "",
       reais(recebidoDaConta(c)),
       reais(saldoDaConta(c)),
       // PR 8: as colunas que a lista ganhou (PRs 1 a 6)

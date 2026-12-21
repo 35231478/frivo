@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Download, ExternalLink, Mail, MessageCircle, Send, ShieldX } from "lucide-react";
+import { Copy, ExternalLink, Mail, MessageCircle, Send, ShieldX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
@@ -13,16 +13,6 @@ import { tituloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 
 export interface DestinoEnvio { contato: string | null; whatsapp: string | null; email: string | null }
 interface RespostaEnvio { erro?: string; publicUrl?: string; whatsappUrl?: string; mailtoUrl?: string; emailEnviado?: boolean; erroEmail?: string | null; para?: string | null }
-
-/** "Baixar documento": o PDF do plano, gerado no servidor na hora */
-export function PmocBaixarDocumento({ pmocId }: { pmocId: string }) {
-  return (
-    <a href={`/api/pmocs/${pmocId}/documento`} data-baixar-documento
-      className="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium">
-      <Download className="w-4 h-4" /> Baixar documento
-    </a>
-  );
-}
 
 /**
  * "Enviar ao cliente": o link público do documento por WhatsApp (wa.me), por e-mail ou copiado.

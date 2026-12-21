@@ -29,6 +29,7 @@ import { chaveDiaCivil } from "@/lib/os/prazos";
 import { CONCLUSAO_MAX, OBSERVACAO_MAX, textoContador } from "@/lib/os/ficha/editar-atividade";
 import { CLASSIFICACAO_NOME_MAX, nomeDoCadastro, textoVisualizado } from "@/lib/os/ficha/dados-novos-field";
 import { cn } from "@/lib/utils";
+import { MSG_USE_REABRIR } from "@/lib/os/reabrir";
 
 const SITUACOES = [
   { valor: "AGENDADA", rotulo: "Agendada" },
@@ -138,7 +139,9 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
       <Cartao titulo="Informações gerais" dados="informacoes">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Situação" required>
-            <Select value={f.status} onChange={(e) => mudar({ status: e.target.value })} disabled={!podeStatus} aria-label="Situação" data-situacao-atividade>
+            {/* REABRIR OS: a concluída sai de Concluída só pelo "Reabrir" do "..." da atividade (pede o motivo) */}
+            <Select value={f.status} onChange={(e) => mudar({ status: e.target.value })} disabled={!podeStatus || a.status === "CONCLUIDA"}
+              title={a.status === "CONCLUIDA" ? MSG_USE_REABRIR : undefined} aria-label="Situação" data-situacao-atividade>
               {SITUACOES.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
             </Select>
           </FormField>

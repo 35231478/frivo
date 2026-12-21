@@ -254,13 +254,16 @@ export const MSG_FOTO_INVALIDA = "Não consegui abrir essa foto. Tire outra ou d
  * Pede a câmera traseira (getUserMedia). Se o aparelho não tiver "traseira" (notebook, alguns
  * tablets), aceita qualquer câmera. Lança o erro do navegador quando ela não abre.
  */
-export async function abrirCamera(op: { /** Pede resolução alta (fotos), não só o bastante para ler QR */ alta?: boolean } = {}): Promise<MediaStream> {
+export async function abrirCamera(op: {
+  /** Pede resolução alta (fotos), não só o bastante para ler QR */ alta?: boolean;
+  /** App de campo, item 3: a câmera da frente (a troca de câmera da câmera do app) */ frente?: boolean;
+} = {}): Promise<MediaStream> {
   const midia = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
   // O jsQR desce enquanto a pessoa responde ao pedido da câmera: na primeira leitura ele já está aqui
   void carregarLeitorQr();
   if (!midia?.getUserMedia) throw Object.assign(new Error(MSG_SEM_API_CAMERA), { name: "SemApiCamera" });
   try {
-    return await midia.getUserMedia({ video: { facingMode: { ideal: "environment" }, ...(op.alta && { width: { ideal: 1920 }, height: { ideal: 1080 } }) }, audio: false });
+    return await midia.getUserMedia({ video: { facingMode: { ideal: op.frente ? "user" : "environment" }, ...(op.alta && { width: { ideal: 1920 }, height: { ideal: 1080 } }) }, audio: false });
   } catch (e) {
     if ((e as { name?: string })?.name !== "OverconstrainedError") throw e;
     return midia.getUserMedia({ video: true, audio: false });

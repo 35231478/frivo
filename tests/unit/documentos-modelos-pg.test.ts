@@ -11,7 +11,7 @@
  *    assinatura, depois de assinar — e o PDF de antes sai marcado PRÉVIA;
  *  - a assinatura grava a prova (nome, hora, IP, navegador, foto) e não acontece duas vezes;
  *  - a validade do modelo vira data de vencimento no anexo (o aviso que já existe passa a valer);
- *  - ADVERTÊNCIA é blindada: sem "› disciplinar" não gera, não aparece no histórico e o PDF é 404;
+ *  - ADVERTÊNCIA é blindada: sem "› disciplinar" não gera, não aparece no histórico, o PDF é 404 e não assina (SEG-09);
  *  - cancelar não apaga: guarda quem, quando e por quê, e tira o anexo da ficha com rastro;
  *  - duas assinaturas ao mesmo tempo gravam UMA (a corrida é decidida pelo próprio UPDATE);
  *  - o que não é imagem não vira foto de assinatura;
@@ -464,6 +464,32 @@ describe.skipIf(!URL_PG)("Motor de documentos (PostgreSQL real)", () => {
     const pdf = await chamar("pdf", "GET", { id: a.json.id });
     expect(pdf.status).toBe(404);
     expect(pdf.bytes).toBeNull();
+  });
+
+  it("SEG-09: sem \"› disciplinar\" a advertência não é assinada (a mesma 404, nada gravado); com ela, assina", async () => {
+    const adv = await criarModelo({ nome: "Advertência", tipo: "ADVERTENCIA", texto: TEXTO_ADVERTENCIA });
+    const g = await chamar("gerados", "POST", {
+      id: "t1", corpo: { modeloId: adv, valores: { motivo: "atraso reiterado", ocorridoEm: "10/11/2026", medida: "Advertência escrita" } },
+    });
+    expect(g.status, JSON.stringify(g.json)).toBe(201);
+
+    comoGerador();
+    expect(await erro(chamar("assinar", "POST", { id: g.json.id, corpo: { nome: "Marina Alves Pereira", selfie: FOTO } })))
+      .toBe("404 Documento não encontrado");
+    const depois = await prisma.documentoEmitido.findUnique({ where: { id: g.json.id } });
+    expect([depois.assinaturaEm, depois.assinaturaNome]).toEqual([null, null]);
+    expect(await prisma.colaboradorDocumento.count({ where: { colaboradorId: "t1" } })).toBe(0);
+
+    // quem gera documento continua assinando o que não é disciplinar
+    const termo = await criarModelo({ nome: "Termo", tipo: "TERMO", texto: "Recebi, {{nome}}, o notebook em {{entregaEm}}." });
+    const t = await chamar("gerados", "POST", { id: "t1", corpo: { modeloId: termo, valores: { entregaEm: "16/11/2026" } } });
+    expect((await chamar("assinar", "POST", { id: t.json.id, corpo: { nome: "Marina Alves Pereira", selfie: FOTO } })).status).toBe(200);
+
+    // e quem tem "› disciplinar" assina a advertência
+    como();
+    const ok = await chamar("assinar", "POST", { id: g.json.id, corpo: { nome: "Marina Alves Pereira", selfie: FOTO } });
+    expect(ok.status, JSON.stringify(ok.json)).toBe(200);
+    expect(ok.json.assinadoPor).toBe("Marina Alves Pereira");
   });
 
   /* ───────────────────────── cancelar ───────────────────────── */

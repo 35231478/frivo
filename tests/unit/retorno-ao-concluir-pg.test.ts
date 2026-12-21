@@ -42,6 +42,7 @@ describe.skipIf(!URL_PG)("Retorno programado: Próxima manutenção ao concluir 
   let prisma: any;
   let atividade: typeof import("@/app/api/ordens/[id]/atividades/[atividadeId]/route");
   let oferta: typeof import("@/app/api/ordens/[id]/atividades/[atividadeId]/proxima-manutencao/route");
+  let reabrir: typeof import("@/app/api/ordens/[id]/reabrir/route");
   const hoje = hojeISO();
 
   beforeAll(async () => {
@@ -54,6 +55,7 @@ describe.skipIf(!URL_PG)("Retorno programado: Próxima manutenção ao concluir 
     ({ prisma } = await import("@/lib/prisma"));
     atividade = await import("@/app/api/ordens/[id]/atividades/[atividadeId]/route");
     oferta = await import("@/app/api/ordens/[id]/atividades/[atividadeId]/proxima-manutencao/route");
+    reabrir = await import("@/app/api/ordens/[id]/reabrir/route");
 
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Clima Fictício", cnpj: "12.345.678/0001-90", email: "e@x.test" },
@@ -190,7 +192,13 @@ describe.skipIf(!URL_PG)("Retorno programado: Próxima manutenção ao concluir 
 
   it("um retorno por OS: depois de combinado não pergunta, e reabrir e concluir de novo com o campo é recusado", async () => {
     logar();
-    expect((await mudar("os1", "a1", { status: "EM_ANDAMENTO" })).status).toBe(200);
+    // REABRIR OS (19/12): pelo "Reabrir" (com motivo); a edição não tira mais de Concluída
+    expect((await mudar("os1", "a1", { status: "EM_ANDAMENTO" })).status).toBe(409);
+    const r = await reabrir.POST(new NextRequest("http://localhost/api/ordens/os1/reabrir", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ motivo: "Concluída por engano no app", atividadeId: "a1" }),
+    }), { params: Promise.resolve({ id: "os1" }) });
+    expect(r.status).toBe(200);
     expect((await perguntar("os1", "a1")).json).toEqual({ oferta: null });
     expect(await mudar("os1", "a1", { status: "CONCLUIDA", proximaManutencao: { dataPrevista: dataDoRetorno(hoje, 6) } }))
       .toMatchObject({ status: 409, json: { erro: MSG_RETORNO_JA_COMBINADO } });

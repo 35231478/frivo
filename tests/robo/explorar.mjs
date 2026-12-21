@@ -1,0 +1,273 @@
+// ROBÔ DE VARREDURA — o explorador de cliques (tests/robo/README.md).
+// Em cada tela: marca tudo o que é clicável (botões, abas, itens de menu, filtros, ordenação, paginação, ícones, "..."),
+// clica um por um e vê se aconteceu ALGUMA coisa: mudou a tela (DOM), mudou o endereço, saiu requisição, abriu janela,
+// diálogo, menu, download, seletor de arquivo, copiou, imprimiu, moveu o foco ou a rolagem. Nada disso = "botão que não
+// faz nada". Depois de cada clique, desfaz: Esc, "Cancelar"/"Fechar" no diálogo (NUNCA o "Confirmar"), volta à rota.
+// Toda escrita está bloqueada nesta fase (navegador.mjs): um "Enviar", "Emitir", "Pagar" só faz a requisição ser abortada.
+
+const DEBUG = !!process.env.ROBO_DEBUG;
+
+const CLICAVEIS = [
+  "button", "[role=button]", "[role=tab]", "[role=menuitem]", "[role=menuitemradio]", "[role=menuitemcheckbox]",
+  "[role=combobox]:not(input):not(textarea)", "[role=switch]", "[role=checkbox]:not(input)", "[role=radio]:not(input)", "summary",
+  "th[aria-sort]", "[aria-haspopup]:not(input)", "a[href='#']", "a[role=button]",
+].join(", ");
+
+/** Nomes que o robô nunca clica: sair da conta derruba a sessão da varredura inteira. */
+export const NUNCA_CLICAR = /^(sair|sair da conta|logout|encerrar sess[aã]o|desconectar)$|\bsair do sistema\b/i;
+
+/** Botões de fechar/cancelar dentro de um diálogo: o caminho de volta (nunca o de confirmar). */
+const FECHAR = /^(cancelar|fechar|voltar|não|nao|agora não|depois|×|x)$/i;
+
+/**
+ * Roda no navegador: marca os clicáveis visíveis com data-robo-alvo e devolve a lista. `escopo` = "conteudo" (fora do
+ * menu lateral e do cabeçalho) ou "moldura" (só o menu e o cabeçalho, explorados uma vez por perfil e tela).
+ */
+export function marcarClicaveis({ seletor, escopo, inicio }) {
+  const visivel = (el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const s = getComputedStyle(el);
+    if (s.visibility === "hidden" || s.display === "none" || Number(s.opacity) === 0 || s.pointerEvents === "none") return false;
+    return !el.closest("[aria-hidden=true], [inert]");
+  };
+  const nomeDe = (el) => (el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || el.querySelector("svg title")?.textContent || el.querySelector("[class*=sr-only]")?.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60);
+  const naMoldura = (el) => !!el.closest("aside, header, nav[aria-label], [data-sidebar], [data-mobile-nav]") && !el.closest("main [role=dialog], main");
+  const saida = [];
+  const contagem = {};
+  let n = inicio;
+  for (const el of document.querySelectorAll(seletor)) {
+    if (el.matches(":disabled, [aria-disabled=true]") || !visivel(el)) continue;
+    // ícone de ajuda: o efeito é o balão de dica no passar do mouse, não o clique
+    const dica = el.getAttribute("aria-describedby");
+    if (el.matches("[data-dica]") || (dica && document.getElementById(dica)?.getAttribute("role") === "tooltip")) continue;
+    if (el.closest("[data-robo-ignorar]")) continue;
+    // o que já está ativo (a aba aberta, o item do menu da tela atual) e as alças de arrastar não têm o que fazer no clique
+    if (el.matches("[aria-current]:not([aria-current=false]), [aria-selected=true], [role=tab][data-state=active]")) continue;
+    if (getComputedStyle(el).cursor === "grab") continue;
+    // tabela: só a primeira linha de dados (as outras repetem os mesmos botões, cada um com o nome do registro)
+    const linha = el.closest("tbody tr, [role=row]");
+    if (linha) {
+      let ant = linha.previousElementSibling;
+      while (ant && !ant.querySelector("td, [role=cell], [role=gridcell]")) ant = ant.previousElementSibling;
+      if (ant) continue;
+    }
+    const moldura = naMoldura(el);
+    // item de um menu aberto (ele vive num portal, fora da moldura e do conteúdo) entra nos dois escopos
+    if (!el.closest("[role=menu]") && (escopo === "moldura") !== moldura) continue;
+    const papel = el.getAttribute("role") || el.tagName.toLowerCase();
+    const nome = nomeDe(el);
+    const base = `${papel}|${nome}`;
+    contagem[base] = (contagem[base] ?? 0) + 1;
+    const chave = `${base}|${contagem[base]}`;
+    if (!el.hasAttribute("data-robo-alvo")) el.setAttribute("data-robo-alvo", String(n++));
+    saida.push({ alvo: el.getAttribute("data-robo-alvo"), chave, papel, nome, emMenu: !!el.closest("[role=menu]") });
+  }
+  return { lista: saida, proximo: n };
+}
+
+/** Roda no navegador: a "foto" do estado, para comparar antes e depois do clique. */
+function estadoDaTela(alvo) {
+  const camadas = document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [role=tooltip], dialog[open], [data-radix-popper-content-wrapper], [data-sonner-toast], [role=status]:not(:empty)").length;
+  const el = alvo ? document.querySelector(`[data-robo-alvo="${alvo}"]`) : null;
+  const ativo = document.activeElement;
+  return {
+    mut: window.__robo?.mut ?? 0,
+    acoes: window.__robo?.acoes ?? 0,
+    url: location.href,
+    camadas,
+    menuAberto: !!document.querySelector("[role=menu]"),
+    dialogoAberto: !!document.querySelector("[role=dialog], [role=alertdialog], dialog[open]"),
+    foco: ativo && ativo !== document.body && ativo !== el && !(el && el.contains(ativo)) ? (ativo.tagName + (ativo.getAttribute("name") ?? "")) : "",
+    rolagem: Math.round(window.scrollY) + Math.round(document.querySelector("main")?.scrollTop ?? 0),
+    validacaoNativa: !!(el && el.form && (el.type === "submit" || el.getAttribute("type") === "submit") && !el.form.checkValidity()),
+  };
+}
+
+/** Instrumenta copiar e imprimir (efeitos que não mexem na tela) e deixa a impressão sem diálogo. */
+const SCRIPT_ACOES = `(() => {
+  if (window.__roboAcoes) return; window.__roboAcoes = true;
+  window.__robo = window.__robo || { mut: 0 }; window.__robo.acoes = 0;
+  const conta = () => { window.__robo.acoes++; };
+  window.print = () => conta();
+  // o foco que vai para OUTRO lugar (o "E-mail" do resumo de erros leva ao campo) é efeito do clique
+  document.addEventListener("focusin", (e) => { if (!e.target.closest?.("[data-robo-clicando]")) conta(); }, true);
+  try { const w = navigator.clipboard?.writeText?.bind(navigator.clipboard); if (w) navigator.clipboard.writeText = (t) => { conta(); return w(t).catch(() => {}); }; } catch {}
+  // o seletor de data nativo (showPicker) não aparece no DOM: conta como efeito
+  try { const sp = HTMLInputElement.prototype.showPicker; if (sp) HTMLInputElement.prototype.showPicker = function () { conta(); try { return sp.call(this); } catch {} }; } catch {}
+  try { const ex = document.execCommand.bind(document); document.execCommand = (c, ...r) => { if (c === "copy") conta(); return ex(c, ...r); }; } catch {}
+})();`;
+
+/** Ruído de fundo da tela (relógios, animações): mudanças do DOM em 700 ms sem ninguém mexer. */
+async function medirRuido(page) {
+  const a = await page.evaluate(() => window.__robo?.mut ?? 0);
+  await page.waitForTimeout(700);
+  const b = await page.evaluate(() => window.__robo?.mut ?? 0);
+  return b - a;
+}
+
+/** Desfaz o que o clique abriu: Esc, depois Cancelar/Fechar, e por fim recarrega a rota. */
+async function desfazer(page, urlDaRota) {
+  for (let i = 0; i < 2; i++) {
+    const e = await page.evaluate(estadoDaTela, null).catch(() => null);
+    if (!e) break;
+    if (!e.dialogoAberto && !e.menuAberto) break;
+    await page.keyboard.press("Escape").catch(() => {});
+    await page.waitForTimeout(250);
+  }
+  const ainda = await page.evaluate(estadoDaTela, null).catch(() => null);
+  if (ainda?.dialogoAberto) {
+    const dialogo = page.locator("[role=dialog], [role=alertdialog], dialog[open]").last();
+    const botoes = dialogo.locator("button");
+    const n = await botoes.count().catch(() => 0);
+    for (let i = 0; i < n; i++) {
+      const t = ((await botoes.nth(i).innerText({ timeout: 500 }).catch(() => "")) || (await botoes.nth(i).getAttribute("aria-label", { timeout: 500 }).catch(() => "")) || "").trim();
+      if (FECHAR.test(t) || /^fechar/i.test(t)) { await botoes.nth(i).click({ timeout: 1500 }).catch(() => {}); break; }
+    }
+    await page.waitForTimeout(250);
+  }
+  const fim = await page.evaluate(estadoDaTela, null).catch(() => null);
+  if (!fim || fim.dialogoAberto || new URL(fim.url).pathname + new URL(fim.url).search !== new URL(urlDaRota).pathname + new URL(urlDaRota).search) {
+    await page.goto(urlDaRota, { waitUntil: "load", timeout: 45_000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    return "recarregou";
+  }
+  return "ok";
+}
+
+/**
+ * Explora a tela aberta em `page` (já na rota `urlDaRota`). Devolve { cliques, semAcao: [{nome, papel, seletor}],
+ * navegou: [urls], naoClicaveis }. `jaVistos` (Set de chaves) evita repetir a moldura entre as telas.
+ */
+export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = "conteudo", jaVistos = new Set(), aoSemAcao, tetoMs = 90_000 }) {
+  const inicio = Date.now();
+  const dentroDoTeto = () => Date.now() - inicio < tetoMs; // uma tela pesada não segura a trilha inteira
+  const sinais = { janela: 0, dialogoNativo: 0, download: 0, arquivo: 0 };
+  const aoPopup = (p) => { sinais.janela++; p.close().catch(() => {}); };
+  const aoDialogo = (d) => { sinais.dialogoNativo++; d.dismiss().catch(() => {}); }; // confirm()/alert(): sempre "Cancelar"
+  const aoDownload = (d) => { sinais.download++; d.cancel().catch(() => {}); };
+  const aoArquivo = () => { sinais.arquivo++; };
+  page.context().on("page", aoPopup);
+  page.on("dialog", aoDialogo);
+  page.on("download", aoDownload);
+  page.on("filechooser", aoArquivo);
+  const resultado = { cliques: 0, semAcao: [], navegou: new Set(), naoClicaveis: 0 };
+  try {
+    await page.evaluate(SCRIPT_ACOES);
+    const ruido = await medirRuido(page);
+    let proximo = 1;
+    const marcar = async () => {
+      const r = await page.evaluate(marcarClicaveis, { seletor: CLICAVEIS, escopo, inicio: proximo });
+      proximo = r.proximo;
+      return r.lista;
+    };
+    const fila = [];
+    const naFila = new Set();
+    // o que um clique revela (o conteúdo da aba ou da seção do formulário) entra na FRENTE da fila: é explorado antes
+    // da próxima aba, enquanto ainda está à vista
+    const encher = async (naFrente = false) => {
+      const novos = [];
+      for (const c of await marcar()) {
+        if (naFila.has(c.chave) || jaVistos.has(c.chave) || NUNCA_CLICAR.test(c.nome)) continue;
+        naFila.add(c.chave);
+        novos.push(c);
+      }
+      if (naFrente) fila.unshift(...novos); else fila.push(...novos);
+    };
+    await encher();
+    while (fila.length && resultado.cliques < limite && dentroDoTeto()) {
+      const c = fila.shift();
+      jaVistos.add(c.chave);
+      // o elemento ainda está lá? (a tela pode ter sido recarregada: procura de novo pela chave)
+      let alvo = c.alvo;
+      if (!(await page.locator(`[data-robo-alvo="${alvo}"]`).count().catch(() => 0))) {
+        const achado = (await marcar()).find((x) => x.chave === c.chave);
+        if (!achado) continue;
+        alvo = achado.alvo;
+      }
+      const loc = page.locator(`[data-robo-alvo="${alvo}"]`).first();
+      // ficou oculto (outra aba ou seção do formulário): volta a poder entrar na fila quando reaparecer
+      if (!(await loc.isVisible().catch(() => false))) { naFila.delete(c.chave); jaVistos.delete(c.chave); continue; }
+      const tClique = Date.now();
+      const antes = await page.evaluate(estadoDaTela, alvo).catch(() => null);
+      if (!antes) continue;
+      const req0 = monitor.estado.requisicoes;
+      const ab0 = monitor.estado.abortadas;
+      const s0 = { ...sinais };
+      let clicou = true;
+      await loc.scrollIntoViewIfNeeded({ timeout: 1500 }).catch(() => {});
+      await loc.evaluate((el) => el.setAttribute("data-robo-clicando", ""), null, { timeout: 500 }).catch(() => {});
+      await loc.click({ timeout: 1500 }).catch(async () => {
+        // algo por cima (um toast, uma camada esquecida): Esc e tenta de novo uma vez
+        await page.keyboard.press("Escape").catch(() => {});
+        await loc.click({ timeout: 1000 }).catch(() => { clicou = false; });
+      });
+      if (DEBUG) console.log(`  [clique] ${c.papel} "${c.nome}" ${clicou ? "ok" : "não clicável"} ${Date.now() - tClique} ms`);
+      if (!clicou) { resultado.naoClicaveis++; continue; }
+      resultado.cliques++;
+      await page.waitForTimeout(450);
+      await page.waitForLoadState("load", { timeout: 8000 }).catch(() => {});
+      const depois = await page.evaluate(estadoDaTela, alvo).catch(() => null);
+      await page.evaluate(() => document.querySelectorAll("[data-robo-clicando]").forEach((e) => e.removeAttribute("data-robo-clicando"))).catch(() => {});
+      const urlMudou = !depois || depois.url !== antes.url;
+      const mudouDom = depois && depois.mut - antes.mut > (ruido > 0 ? ruido * 3 + 5 : 0);
+      const efeito =
+        urlMudou || mudouDom || antes.validacaoNativa ||
+        monitor.estado.requisicoes > req0 || monitor.estado.abortadas > ab0 ||
+        (depois && (depois.camadas !== antes.camadas || depois.acoes > antes.acoes || depois.foco !== antes.foco || depois.rolagem !== antes.rolagem)) ||
+        sinais.janela > s0.janela || sinais.dialogoNativo > s0.dialogoNativo || sinais.download > s0.download || sinais.arquivo > s0.arquivo;
+      if (!efeito) {
+        const item = { nome: c.nome || "(sem nome)", papel: c.papel, alvo };
+        resultado.semAcao.push(item);
+        await aoSemAcao?.(item, loc);
+      }
+      if (urlMudou && depois) resultado.navegou.add(depois.url);
+      // abriu um menu ("..."): clica em cada item dele, reabrindo o menu a cada vez
+      if (depois?.menuAberto && !antes.menuAberto && !c.emMenu) {
+        const itens = (await marcar()).filter((x) => x.emMenu && !jaVistos.has(x.chave) && !NUNCA_CLICAR.test(x.nome)).slice(0, 12);
+        for (const it of itens) {
+          if (resultado.cliques >= limite || !dentroDoTeto()) break;
+          jaVistos.add(it.chave);
+          if (!(await page.locator("[role=menu]").count().catch(() => 0))) {
+            await loc.click({ timeout: 2000 }).catch(() => {});
+            await page.waitForTimeout(250);
+          }
+          const doMenu = (await marcar()).find((x) => x.chave === it.chave);
+          if (!doMenu) continue;
+          const l2 = page.locator(`[data-robo-alvo="${doMenu.alvo}"]`).first();
+          const a2 = await page.evaluate(estadoDaTela, doMenu.alvo).catch(() => null);
+          const r2 = monitor.estado.requisicoes, b2 = monitor.estado.abortadas, t2 = { ...sinais };
+          if (!a2 || !(await l2.click({ timeout: 2000 }).then(() => true).catch(() => false))) { resultado.naoClicaveis++; continue; }
+          resultado.cliques++;
+          await page.waitForTimeout(450);
+          const d2 = await page.evaluate(estadoDaTela, doMenu.alvo).catch(() => null);
+          // fechar o menu é o mínimo que um item faz: conta como efeito só se aconteceu mais alguma coisa
+          // (o menu que continua aberto e mudou — uma caixa marcada — também é efeito)
+          const ef2 = !d2 || d2.url !== a2.url || monitor.estado.requisicoes > r2 || monitor.estado.abortadas > b2 ||
+            d2.dialogoAberto || d2.acoes > a2.acoes || d2.rolagem !== a2.rolagem ||
+            sinais.janela > t2.janela || sinais.dialogoNativo > t2.dialogoNativo || sinais.download > t2.download || sinais.arquivo > t2.arquivo ||
+            (d2.menuAberto && d2.mut - a2.mut > (ruido > 0 ? ruido * 3 + 5 : 0)) ||
+            (d2.mut - a2.mut > (ruido > 0 ? ruido * 3 + 5 : 0) + 40);
+          if (!ef2) {
+            const item = { nome: `${c.nome || "menu"} › ${it.nome || "(sem nome)"}`, papel: it.papel, alvo: doMenu.alvo };
+            resultado.semAcao.push(item);
+            await aoSemAcao?.(item, null);
+          }
+          if (d2 && d2.url !== a2.url) resultado.navegou.add(d2.url);
+          await desfazer(page, urlDaRota);
+        }
+      }
+      const tVolta = Date.now();
+      const volta = await desfazer(page, urlDaRota);
+      if (DEBUG) console.log(`  [volta] ${volta} ${Date.now() - tVolta} ms (clique inteiro ${Date.now() - tClique} ms)`);
+      if (volta === "recarregou") await page.evaluate(SCRIPT_ACOES).catch(() => {});
+      await encher(true); // abas e filtros mostram botões novos: entram na frente da fila
+    }
+  } finally {
+    page.context().off("page", aoPopup);
+    page.off("dialog", aoDialogo);
+    page.off("download", aoDownload);
+    page.off("filechooser", aoArquivo);
+  }
+  return { ...resultado, navegou: [...resultado.navegou] };
+}

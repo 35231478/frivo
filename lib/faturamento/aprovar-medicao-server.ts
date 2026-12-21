@@ -17,7 +17,8 @@ export async function marcarEnviada(medicaoId: string): Promise<boolean> {
   if (!m || (m.status !== "RASCUNHO" && m.status !== "AGUARDANDO_APROVACAO")) return false;
   const r = await prisma.medicao.updateMany({
     where: { id: medicaoId, status: { in: ["RASCUNHO", "AGUARDANDO_APROVACAO"] } },
-    data: { status: "AGUARDANDO_APROVACAO", dataEnvio: m.dataEnvio ?? new Date() },
+    // SEG-12: o 1º envio fica em dataEnvio; o último, em linkEnviadoEm (o link vale 180 dias a partir dele)
+    data: { status: "AGUARDANDO_APROVACAO", dataEnvio: m.dataEnvio ?? new Date(), linkEnviadoEm: new Date() },
   });
   return r.count === 1;
 }

@@ -320,7 +320,9 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     const wa = new URL(r.json.whatsappUrl);
     expect(`${wa.origin}${wa.pathname}`).toBe("https://wa.me/5511966665555");
     expect(wa.searchParams.get("text")).toBe(r.json.mensagem);
-    expect(r.json.mensagem).toBe(`Olá. Concluímos o serviço da OS-${1000 + n}.\n\nVeja o relatório do que foi feito e confirme o recebimento:\n${link}\n\nClima Total`);
+    // G5/G6: a mensagem diz o serviço (o tipo da atividade), "dos aparelhos" (a OS teve equipamento) e cumprimenta quem
+    // recebe o WhatsApp (o contato de Ordens), com o tratamento junto do nome
+    expect(r.json.mensagem).toBe(`Olá, Seu Jorge. Concluímos a manutenção preventiva dos aparelhos (OS-${1000 + n}).\n\nVeja o relatório e confirme o recebimento:\n${link}\n\nClima Total`);
     // Registro: o último pedido e o histórico; a confirmação continua pendente
     const a = await aceite(x.id);
     expect(a).toMatchObject({ situacao: "PENDENTE", envios: 1, enviadoCanal: "WHATSAPP_EMAIL", enviadoPara: "manutencao@hospital.com · WhatsApp (11) 96666-5555", token });
@@ -336,7 +338,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(resend.enviados[0].to).toBe("recepcao@hospital.com");
     expect(resend.enviados[0].cc).toEqual(["manutencao@hospital.com", "copia@hospital.com"]);
     expect(r.json.whatsappUrl.startsWith("https://wa.me/5511944443333?text=")).toBe(true);
-    expect(r.json.mensagem.startsWith("Olá, Recepção. Concluímos o serviço da OS-")).toBe(true);
+    expect(r.json.mensagem).toMatch(/^Olá, Recepção\. Concluímos a manutenção preventiva dos aparelhos \(OS-\d+\)\./);
     const r2 = await chamar(R_ENVIAR, "POST", { id: x.id });
     expect(r2.json.publicUrl).toBe(r.json.publicUrl);
     expect(await aceite(x.id)).toMatchObject({ envios: 2, situacao: "PENDENTE" });
@@ -386,15 +388,15 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect((await chamar(R_ACEITE, "GET", { id: antiga.id })).json.estado).toBe("AGUARDANDO");
   });
 
-  it("técnico do app dispara o envio nas OS DELE; o número do cliente só vai para o aparelho com 'Exibir contatos do cliente'", async () => {
+  // App de campo, item 2 (19/12): o número e o e-mail do cliente nunca vão para o aparelho (antes, o número ia com
+  // "Exibir contatos do cliente" ligado); o e-mail sai do servidor e o escritório vê para onde foi
+  it("técnico do app dispara o envio nas OS DELE; nem o número nem o e-mail do cliente vão para o aparelho", async () => {
     const x = await concluida();
     comoTecnico();
-    const com = (await chamar(R_ENVIAR, "POST", { id: x.id })).json;
-    expect(com).toMatchObject({ canal: "WHATSAPP_EMAIL", emailEnviado: true });
-    expect(com.whatsappUrl).toContain("wa.me/5511966665555");
-    await opcao({ appExibirContatosCliente: false });
+    await opcao({ appExibirContatosCliente: true }); // o que estiver gravado não vale mais
     const sem = (await chamar(R_ENVIAR, "POST", { id: x.id })).json;
-    expect(sem).toMatchObject({ canal: "EMAIL", whatsappUrl: null, emailEnviado: true }); // o e-mail sai do servidor; o número não vai para o aparelho
+    expect(sem).toMatchObject({ canal: "EMAIL", whatsappUrl: null, emailEnviado: true, emailPara: null });
+    expect(JSON.stringify(sem)).not.toMatch(/hospital\.com|96666/);
     expect((await aceite(x.id)).enviadoPara).toBe("manutencao@hospital.com");
     // O escritório não é afetado por essa opção do app
     comoEscritorio();

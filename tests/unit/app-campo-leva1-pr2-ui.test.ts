@@ -19,9 +19,8 @@ import { JORNADA_PADRAO } from "@/lib/atendimento/prazo";
 import type { CartaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 /** PR4 (tela Concluir): o resumo que o app escreve com o que foi registrado (1 equipamento atendido, nada fora do normal) */
-// O resumo do relatório escrito em linhas (lib/relatorio-os/resumo-equipamentos): os totais e uma linha por equipamento
-// (a sala, a identificação do relatório — descrição · fabricante — e a situação)
-const RESUMO_AUTOMATICO = "1 equipamento atendido\n\nSala 1: Split Sala 1 · Daikin. Normal.";
+// G1: o resumo escrito para o cliente (lib/relatorio-os/resumo-cliente): o serviço (o tipo de OS), onde, e o resultado
+const RESUMO_AUTOMATICO = "Manutenção preventiva de 1 equipamento no local Sala 1.\nNenhum problema registrado.";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
@@ -162,7 +161,7 @@ describe("aviso de atividade esquecida em andamento", () => {
     expect(f[0].className).toContain("bg-surface-alt");
     expect(f[0].className).not.toContain("atencao");
     expect($("[data-cartao=aA] [data-tempo-andamento]")!.getAttribute("data-tempo-andamento")).toBe("há 5 h 30 min");
-    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 5 h 30 min");
+    expect(texto($("[data-cartao=aA] [data-chip-destaque]"))).toBe("Em andamento há 5 h 30 min");
     expect($("[data-cartao=aB] [data-tempo-andamento]")).toBeNull();
     await clicar(f[0]);
     await esperarAte(() => window.location.search === "?ver=os&a=aA", "abriu a OS");
@@ -180,7 +179,7 @@ describe("aviso de atividade esquecida em andamento", () => {
     await esperarAte(() => !!$("[data-aviso-andamento]"), "faixa");
     expect($("[data-aviso-andamento]")!.getAttribute("data-aviso-andamento")).toBe("fim-do-dia");
     expect(texto($("[data-aviso-andamento]"))).toBe("Expediente encerrado: 1 OS em andamento");
-    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 2 h 5 min");
+    expect(texto($("[data-cartao=aA] [data-chip-destaque]"))).toBe("Em andamento há 2 h 5 min");
   });
   it("na OS: a faixa fica no topo; começou em outro dia; neutra como a linha do Meu dia (g1-02)", async () => {
     iniciadas.aA = new Date(br("2026-11-11 16:00")).toISOString();
@@ -219,7 +218,7 @@ describe("aviso de atividade esquecida em andamento", () => {
     await abrirApp();
     await esperarAte(() => !!$("[data-aviso-andamento='limite']"), "faixa a partir do toque no aparelho");
     expect(texto($("[data-aviso-andamento]"))).toBe("1 OS em andamento há mais de 4 h");
-    expect(texto($("[data-cartao=aA] [data-status]"))).toBe("Em andamento há 4 h 30 min");
+    expect(texto($("[data-cartao=aA] [data-chip-destaque]"))).toBe("Em andamento há 4 h 30 min");
   });
 });
 
@@ -268,6 +267,28 @@ describe("concluir com tempo suspeito", () => {
     await clicar($("[data-concluir-atividade]"));
     expect(texto($('[data-opcao-termino="sugerido"]'))).toBe("14:10 · última gravação");
   });
+  // G2 (teste de campo de 19/12): "15:47 · última gravação" e "15:47" eram duas opções iguais
+  it("última gravação no mesmo minuto de agora: uma opção só (a da última gravação) e 'Outro horário'", async () => {
+    vi.setSystemTime(br(`${HOJE} 15:47`) + 40_000);
+    ultimaGravacao = new Date(br(`${HOJE} 15:47`) + 5_000).toISOString();
+    await abrirOs();
+    await clicar($("[data-concluir-atividade]"));
+    await esperarAte(() => !!$("[data-termino]"), "bloco do término");
+    const opcoes = Array.from(document.querySelectorAll("[data-opcao-termino]"));
+    expect(opcoes.map((o) => o.getAttribute("data-opcao-termino"))).toEqual(["sugerido", "outro"]);
+    expect(opcoes.map((o) => texto(o))).toEqual(["15:47 · última gravação", "Outro horário"]);
+    expect($('[data-opcao-termino="sugerido"]')!.getAttribute("aria-checked")).toBe("true");
+    await clicar($("[data-confirmar-conclusao]"));
+    expect((await gravadas("concluir"))[0].dados).toEqual({ terminoEm: new Date(br(`${HOJE} 15:47`) + 5_000).toISOString(), resumo: RESUMO_AUTOMATICO });
+  });
+  it("um minuto de diferença: as duas horas continuam (15:46 · última gravação e 15:47)", async () => {
+    vi.setSystemTime(br(`${HOJE} 15:47`) + 10_000);
+    ultimaGravacao = new Date(br(`${HOJE} 15:46`) + 50_000).toISOString();
+    await abrirOs();
+    await clicar($("[data-concluir-atividade]"));
+    await esperarAte(() => !!$("[data-termino]"), "bloco do término");
+    expect(Array.from(document.querySelectorAll("[data-opcao-termino]")).map((o) => texto(o))).toEqual(["15:46 · última gravação", "15:47", "Outro horário"]);
+  });
   it("sem gravação no intervalo: sem sugestão — começa em 'Outro horário'", async () => {
     ultimaGravacao = null;
     await abrirOs();
@@ -289,24 +310,28 @@ describe("concluir com tempo suspeito", () => {
 
 /* ═════════════════════ o topo da OS ═════════════════════ */
 describe("topo da OS: o que fazer", () => {
-  it("problema relatado; ligar, WhatsApp, rota e Detalhes em 1 toque; prioridade alta em destaque; o progresso dos equipamentos; endereço em Detalhes", async () => {
+  it("problema relatado; rota e Detalhes em 1 toque (sem Ligar e WhatsApp); prioridade alta em destaque; o progresso dos equipamentos; endereço em Detalhes", async () => {
     await abrirOs();
     const t = $("[data-topo-os]")!;
     expect(texto(t.querySelector("[data-problema] h2"))).toBe("Problema relatado");
     expect(texto(t.querySelector("[data-problema] p"))).toBe("Ar da recepção pingando no balcão.");
-    expect(t.querySelector("[data-ligar]")!.getAttribute("href")).toBe("tel:1133330000");
-    expect(t.querySelector("[data-whatsapp-topo]")!.getAttribute("href")).toBe("https://wa.me/5511966665555");
-    // P-19: em andamento a Rota continua no topo (antes, T1 (1), sumia ao iniciar); "Detalhes" virou o ícone pequeno
-    // ao lado do tipo
+    // App de campo, item 2 (19/12): sem Ligar e sem WhatsApp (mesmo com o telefone no retrato antigo do aparelho)
+    expect(t.querySelector("[data-ligar]")).toBeNull();
+    expect(t.querySelector("[data-whatsapp-topo]")).toBeNull();
+    expect(t.querySelector("a[href^='tel:'], a[href*='wa.me']")).toBeNull();
+    // P-19: em andamento a Rota continua no topo (antes, T1 (1), sumia ao iniciar). Direção A: a rota é o ícone do
+    // cartão escuro e "Detalhes da OS" é a linha recolhida logo abaixo
     expect(t.querySelector<HTMLAnchorElement>("[data-acoes-topo] [data-rota]")!.getAttribute("href")).toContain("google.com/maps/dir/");
-    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota", "Ligar", "WhatsApp"]);
+    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => e.getAttribute("aria-label"))).toEqual(["Como chegar"]);
     expect(t.querySelector("[data-abrir-detalhes]")!.getAttribute("aria-label")).toBe("Detalhes da OS");
     expect(texto(t.querySelector("[data-prioridade-topo]"))).toBe("Urgente");
-    // D14 (janeiro 2): começados × completos — "1 de 1". Varredura g2-05: um contador só, o da aba (a barra saiu); sem
-    // atendido com pendência, nenhuma linha a mais
-    expect($("[role=progressbar]")).toBeNull();
+    // D14 (janeiro 2): começados × completos — "1 de 1". Direção A: o "N de M" e a barra ficam no cartão do topo (a aba
+    // diz só quantos são); sem atendido com pendência, nenhuma linha a mais
+    const barra = t.querySelector("[data-cabecalho-os] [role=progressbar]")!;
+    expect([barra.getAttribute("aria-valuenow"), barra.getAttribute("aria-valuemax")]).toEqual(["1", "1"]);
+    expect(t.querySelector("[data-progresso-os]")!.getAttribute("data-progresso-os")).toBe("1/1");
     expect($("[data-com-pendencia]")).toBeNull();
-    expect(texto($("[data-atendidos]"))).toBe("1 de 1");
+    expect(texto($("[data-atendidos]"))).toBe("1");
     // O dado de escritório e o endereço NÃO estão no topo; estão em "Detalhes"
     expect(texto(t)).not.toContain("Ana Escritório");
     expect(texto(t)).not.toContain("Levar bomba de dreno");

@@ -106,7 +106,7 @@ export function PainelTotais({ periodo, selecao, unidade, feminino, abertoInicia
               </dt>
               <dd className="text-right whitespace-nowrap">
                 <span className={cn("font-semibold tabular-nums", l.cor ?? "text-ink")} data-painel-valor>{formatarMoeda(l.v)}</span>
-                {l.q != null && <span className="ml-1.5 text-[11px] text-ink-subtle" data-painel-qtd>{qtd(l.q)}</span>}
+                {l.q != null && <span className="ml-1.5 text-[11px] text-ink-muted" data-painel-qtd>{qtd(l.q)}</span>}
               </dd>
             </div>
           ))}

@@ -143,6 +143,16 @@ export function problemaDaPergunta(c: CampoPergunta): string | null {
   return null;
 }
 
+/**
+ * VO-13: o erro do Salvar quando nenhuma pergunta tem texto. As perguntas em branco são descartadas ao salvar;
+ * se havia pergunta na tela e todas estão em branco, o pedido é escrever o texto, não "adicionar" outra.
+ */
+export function erroSemPerguntas(campos: readonly { label: string }[]): string | null {
+  if (campos.some((c) => c.label.trim())) return null;
+  if (campos.length === 0) return "Adicione pelo menos uma pergunta.";
+  return campos.length === 1 ? "Escreva o texto da pergunta." : "Escreva o texto de pelo menos uma pergunta.";
+}
+
 /** Valor da resposta para leitura humana do Sim / Não (com Atenção) */
 const SIM = ["sim", "true", "1", "yes"];
 const ATENCAO_TEXTOS = ["atenção", "atencao"];

@@ -1,20 +1,26 @@
 /**
- * Catálogo das seções do Painel (Visão geral) — arquivo puro (servidor e client).
- * 18/12 (pedido do Edione): o painel segue a hierarquia da Visão Geral do Conta Azul, uma faixa por assunto:
- *  1. A receber / A pagar (números grandes, verde e vermelho);
- *  2. a faixa operacional de hoje (OS de hoje, em execução, atrasadas, solicitações novas);
- *  3. três painéis do mesmo tamanho: Saldo em contas, Fluxo de caixa diário e Faturamento;
- *  4. Equipe hoje e Vence nos próximos dias.
- * Cada seção declara a permissão necessária: quem não a tem nem vê a seção (e o servidor nem roda as consultas dela).
- * Sem o financeiro, as seções de R$ somem e o painel fica operacional.
+ * Catálogo das seções dos DOIS painéis — arquivo puro (servidor e client).
+ *
+ * Correção do Edione (18/12, depois do #1027): o Frivo tem dois painéis, e cada um segue um modelo.
+ *  - PAINEL FINANCEIRO (/financeiro) = a Visão geral do Conta Azul: A receber e A pagar (números grandes, verde e
+ *    vermelho) e os três painéis do mesmo tamanho, Saldo em contas, Fluxo de caixa diário e Faturamento.
+ *  - PAINEL OPERACIONAL (/dashboard) = o Início do Field, sem nenhum R$: "Precisa da sua atenção" (atividades
+ *    atrasadas e solicitações aguardando triagem), "Operação do dia", e embaixo Equipe hoje e Vence nos próximos dias.
+ * Os dois no mesmo padrão visual (o do #1027). Cada seção declara a permissão necessária: quem não a tem nem vê a
+ * seção (e o servidor nem roda as consultas dela).
  */
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { empresaTemModulo, type ModulosDesligados } from "@/lib/modulos/catalogo";
 
-export type BlocoId = "receber-pagar" | "hoje" | "saldo" | "fluxo" | "faturamento" | "equipe" | "vencimentos";
+export type PainelId = "operacional" | "financeiro";
+
+export type BlocoId =
+  | "atencao" | "operacao" | "equipe" | "vencimentos"
+  | "receber-pagar" | "saldo" | "fluxo" | "faturamento";
 
 export interface BlocoDef {
   id: BlocoId;
+  painel: PainelId;
   titulo: string;
   descricao: string;
   /**
@@ -25,7 +31,7 @@ export interface BlocoDef {
   peso?: number;
   /** Quem pode ver (recebe as permissões e o role do usuário). */
   visivel: (p: Permissoes | undefined, role?: string) => boolean;
-  /** Módulo da empresa a que a seção pertence: desligado, a seção some do painel (que é núcleo). */
+  /** Módulo da empresa a que a seção pertence: desligado, a seção some do painel. */
   modulo?: string;
   /** Seção de mais de um módulo: some só quando TODOS estão desligados (Vence nos próximos dias) */
   algumModulo?: string[];
@@ -38,62 +44,86 @@ export const FONTES_VENCIMENTOS = ["pmoc", "documentosEmpresa", "equipamentos", 
 export type FonteVencimento = (typeof FONTES_VENCIMENTOS)[number];
 
 export const BLOCOS: BlocoDef[] = [
+  /* ───────── Painel operacional (o Início do Field) ───────── */
   {
-    id: "receber-pagar", titulo: "A receber e a pagar", modulo: "financeiro",
-    descricao: "Vencidos, vencem hoje e o restante do mês",
-    visivel: (p, r) => pode(p, "financeiro", "visualizar", r),
-  },
-  {
-    id: "hoje", titulo: "Hoje",
-    descricao: "OS de hoje, em execução, atrasadas e solicitações novas",
+    id: "atencao", painel: "operacional", titulo: "Precisa da sua atenção",
+    descricao: "Atividades atrasadas e solicitações aguardando triagem",
     visivel: (p, r) => pode(p, "ordens", "visualizar", r),
   },
   {
-    id: "saldo", titulo: "Saldo em contas", grupo: "paineis", modulo: "financeiro",
-    descricao: "O saldo de hoje de cada conta",
-    visivel: (p, r) => pode(p, "financeiro", "visualizar", r),
+    id: "operacao", painel: "operacional", titulo: "Operação do dia",
+    descricao: "As atividades do dia, por horário e por situação",
+    visivel: (p, r) => pode(p, "ordens", "visualizar", r),
   },
   {
-    id: "fluxo", titulo: "Fluxo de caixa diário", grupo: "paineis", modulo: "financeiro",
-    descricao: "Recebimentos, pagamentos e saldo dos últimos e dos próximos dias",
-    visivel: (p, r) => fin(p, r, "fluxoCaixa"),
-  },
-  {
-    id: "faturamento", titulo: "Faturamento", grupo: "paineis", modulo: "financeiro",
-    descricao: "O faturado de cada mês do ano",
-    visivel: (p, r) => fin(p, r, "contasReceber"),
-  },
-  {
-    id: "equipe", titulo: "Equipe hoje", grupo: "baixo", peso: 2,
+    id: "equipe", painel: "operacional", titulo: "Equipe hoje", grupo: "baixo", peso: 2,
     descricao: "As atividades de hoje de cada técnico",
     visivel: (p, r) => pode(p, "ordens", "visualizar", r),
   },
   {
-    id: "vencimentos", titulo: "Vence nos próximos dias", grupo: "baixo", peso: 1, algumModulo: [...FONTES_VENCIMENTOS],
+    id: "vencimentos", painel: "operacional", titulo: "Vence nos próximos dias", grupo: "baixo", peso: 1, algumModulo: [...FONTES_VENCIMENTOS],
     descricao: "PMOC, documentos, garantias, frota e contratos",
     visivel: (p, r) => FONTES_VENCIMENTOS.some((m) => pode(p, m, "visualizar", r)),
+  },
+  /* ───────── Painel financeiro (a Visão geral do Conta Azul) ───────── */
+  {
+    id: "receber-pagar", painel: "financeiro", titulo: "A receber e a pagar", modulo: "financeiro",
+    descricao: "Vencidos, vencem hoje e o restante do mês",
+    visivel: (p, r) => pode(p, "financeiro", "visualizar", r),
+  },
+  {
+    id: "saldo", painel: "financeiro", titulo: "Saldo em contas", grupo: "paineis", modulo: "financeiro",
+    descricao: "O saldo de hoje de cada conta",
+    visivel: (p, r) => pode(p, "financeiro", "visualizar", r),
+  },
+  {
+    id: "fluxo", painel: "financeiro", titulo: "Fluxo de caixa diário", grupo: "paineis", modulo: "financeiro",
+    descricao: "Recebimentos, pagamentos e saldo dos últimos e dos próximos dias",
+    visivel: (p, r) => fin(p, r, "fluxoCaixa"),
+  },
+  {
+    id: "faturamento", painel: "financeiro", titulo: "Faturamento", grupo: "paineis", modulo: "financeiro",
+    descricao: "O faturado de cada mês do ano",
+    visivel: (p, r) => fin(p, r, "contasReceber"),
   },
 ];
 
 const IDS = new Set<string>(BLOCOS.map((b) => b.id));
 
+/** As seções de um painel, na ordem padrão */
+export const blocosDoPainel = (painel: PainelId) => BLOCOS.filter((b) => b.painel === painel);
+
 /**
- * Seções que o perfil pode ver, na ordem padrão. `desligados`: os módulos que a EMPRESA desligou
+ * Seções que o perfil pode ver num painel, na ordem padrão. `desligados`: os módulos que a EMPRESA desligou
  * (omitido = tudo ligado) — a seção de um módulo desligado some do painel, como some do menu.
  */
-export function blocosPermitidos(p: Permissoes | undefined, role?: string, desligados?: ModulosDesligados): BlocoDef[] {
-  return BLOCOS.filter((b) => b.visivel(p, role)
+export function blocosPermitidos(painel: PainelId, p: Permissoes | undefined, role?: string, desligados?: ModulosDesligados): BlocoDef[] {
+  return blocosDoPainel(painel).filter((b) => b.visivel(p, role)
     && (!b.modulo || !desligados || empresaTemModulo(desligados, b.modulo))
     && (!b.algumModulo || !desligados || b.algumModulo.some((m) => empresaTemModulo(desligados, m))));
 }
 
-/** Preferência do usuário (por navegador, em cookie): ordem e seções ocultas. */
+/**
+ * Quem só tem o financeiro abre direto no Painel financeiro: o operacional não tem nada para ele (nenhuma seção) e o
+ * financeiro tem. Quem só tem o operacional já fica no operacional (o /financeiro pede o Financeiro).
+ */
+export function soFinanceiro(p: Permissoes | undefined, role?: string, desligados?: ModulosDesligados): boolean {
+  return blocosPermitidos("operacional", p, role, desligados).length === 0 && blocosPermitidos("financeiro", p, role, desligados).length > 0;
+}
+
+/** Preferência do usuário (por navegador, em cookie, um por painel): ordem e seções ocultas. */
 export interface PreferenciaDashboard { ordem: BlocoId[]; ocultos: BlocoId[] }
 
-export const COOKIE_DASHBOARD = "frivo_dashboard";
+/**
+ * O cookie de cada painel. O do operacional tem nome novo: o antigo ("frivo_dashboard") guardava a ordem do painel
+ * de antes, e nela as seções novas iriam para o fim
+ */
+export const COOKIE_PAINEL: Record<PainelId, string> = { operacional: "frivo_painel_operacional", financeiro: "frivo_painel_financeiro" };
+
+export const prefPadrao = (painel: PainelId): PreferenciaDashboard => ({ ordem: blocosDoPainel(painel).map((b) => b.id), ocultos: [] });
 export const PREF_PADRAO: PreferenciaDashboard = { ordem: BLOCOS.map((b) => b.id), ocultos: [] };
 
-/** Lê o cookie com tolerância: valor inválido/antigo vira o padrão; ids desconhecidos (os blocos do painel antigo) somem. */
+/** Lê o cookie com tolerância: valor inválido/antigo vira o padrão; ids desconhecidos (os do painel antigo) somem. */
 export function lerPreferencia(valor: string | undefined | null): PreferenciaDashboard {
   if (!valor) return PREF_PADRAO;
   try {

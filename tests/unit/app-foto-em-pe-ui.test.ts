@@ -195,7 +195,8 @@ describe("câmera rápida", () => {
 describe("todos os toques que abrem a câmera do app pedem o sensor dentro do toque", () => {
   const ler = (f: string) => fs.readFileSync(path.resolve(__dirname, "../..", f), "utf8");
   it.each([
-    ["components/tecnico/camera-sequencia.tsx", /onClick=\{\(\) => \{ void pedirMovimento\(\); setAberta\(passos\(\)\); \}\}/],
+    // Item 3: o toque pede o sensor e abre a câmera (na tela com anfitrião, a câmera fica com a tela)
+    ["components/tecnico/camera-sequencia.tsx", /onClick=\{\(\) => \{\s*void pedirMovimento\(\);[\s\S]{0,160}if \(anfitriao\) anfitriao\(\{ passos: passos\(\)[^}]*\}\); else setAberta\(passos\(\)\);/],
     ["components/tecnico/fotos-os.tsx", /if \(aoVivo\) \{ void pedirMovimento\(\); setCamera\(/],
     ["components/tecnico/execucao.tsx", /\(\) => \{ void pedirMovimento\(\); setCameraAberta\(true\); \}/],
     ["components/tecnico/execucao.tsx", /onMaisFotos=\{\(\) => \{ void pedirMovimento\(\);/],

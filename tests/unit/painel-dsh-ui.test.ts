@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SecaoEquipe, SecaoHoje } from "@/components/dashboard/secoes";
+import { SecaoAtencao, SecaoEquipe } from "@/components/dashboard/secoes";
 import { lerFiltros, montarWhere, whereMedicaoForaRecente } from "@/lib/equipamento-listagem";
 import { BLOCOS } from "@/lib/dashboard/blocos";
 
@@ -38,10 +38,12 @@ describe("DSH-02: as listas que o painel abria", () => {
 });
 
 describe("DSH-03: cada número de hoje diz o que conta", () => {
-  it("a faixa Hoje conta OS (e abre a lista de OS de hoje); a Equipe hoje conta atividades", () => {
-    const op = renderToStaticMarkup(SecaoHoje({ d: { osHoje: 2, emExecucao: 0, atrasadas: 0, solicitacoes: 0 }, novaOs: null }));
-    expect(op).toContain("OS de hoje");
-    expect(op).toContain('href="/ordens?periodo=hoje"');
+  // 18/12 (Painel operacional = o Início do Field): a faixa "Hoje" deu lugar a "Precisa da sua atenção", que conta
+  // atividades atrasadas (e abre a lista de Atividades filtrada)
+  it("as atrasadas contam atividades (e abrem a lista de Atividades); a Equipe hoje conta atividades", () => {
+    const op = renderToStaticMarkup(SecaoAtencao({ d: { atrasadas: 2, maiorAtraso: 3, solicitacoes: 0, origem: { portal: 0, whatsapp: 0 } }, verSolicitacoes: false }));
+    expect(op).toContain("Atividades atrasadas");
+    expect(op).toContain('href="/atividades?atrasadas=1&amp;sort=agendamento&amp;dir=asc"');
     const equipe = renderToStaticMarkup(SecaoEquipe({ d: { linhas: [{ chave: "t1", nome: "Ana", equipe: null, concluidas: 1, total: 3, aoVivoDesde: null, atual: null }], outros: 0, total: 3 } as any }));
     expect(equipe).toContain("Equipe hoje");
     expect(equipe).toContain("1/3");

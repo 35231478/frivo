@@ -16,6 +16,7 @@
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, partesBR } from "@/lib/fuso";
 import { faturamentoDaOrigem } from "@/lib/faturamento-os";
+import { FILTRO_A_FATURAR } from "@/lib/orcamentos/ciclo";
 
 export interface ItemAFaturar {
   orcamentoId: string; codigo: string; nome: string; clienteNome: string;
@@ -80,6 +81,21 @@ export async function itensAFaturar(empresaId: string, agora = new Date()): Prom
     });
   }
   return itens;
+}
+
+/**
+ * `?faturar=1` na lista (e no Exportar) de orçamentos: os mesmos orçamentos do "A faturar" do Painel financeiro, pela
+ * mesma função (itensAFaturar), para a lista e o número baterem. Sem o filtro na URL, null.
+ */
+export async function condListaAFaturar(empresaId: string, sp: { faturar?: string }, agora = new Date()) {
+  if (sp.faturar !== FILTRO_A_FATURAR) return null;
+  return { id: { in: (await itensAFaturar(empresaId, agora)).map((i) => i.orcamentoId) } };
+}
+
+/** Todos os orçamentos a faturar, sem recorte de mês: valor e quantidade (o "A faturar" do Painel financeiro) */
+export async function totalAFaturar(empresaId: string, agora = new Date()) {
+  const itens = await itensAFaturar(empresaId, agora);
+  return { valor: Math.round(itens.reduce((s, i) => s + i.valor, 0) * 100) / 100, quantidade: itens.length };
 }
 
 /** A faturar num período de meses ("AAAA-MM", inclusive): soma, quantidade e os orçamentos */

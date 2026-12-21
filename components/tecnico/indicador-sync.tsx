@@ -3,6 +3,12 @@
 import { AlertTriangle, CloudOff, CloudUpload, Loader2, LogIn, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
+import { COM_ROTULO, RotuloDaBarra, useRotulosNaBarra } from "@/components/tecnico/rotulo-barra";
+
+/** G10: o rótulo curto embaixo do ícone, na barra da OS (o texto inteiro fica no aria-label) */
+export const ROTULO_CURTO_SYNC: Record<EstadoSync["situacao"], string> = {
+  sincronizado: "Enviado", sincronizando: "Enviando", pendente: "A enviar", offline: "Sem sinal", erro: "Erro", recusado: "Recusado", sessao: "Entrar",
+};
 
 /**
  * Rótulo do indicador (sem sinal / sincronizando / sincronizado + os casos que pedem ação). g4-34: "Sem sinal" (o resto
@@ -46,11 +52,18 @@ export function IndicadorSync({ estado, onClick }: { estado: EstadoSync; onClick
   const r = rotuloSync(estado);
   const Icone = ICONE[estado.situacao];
   const n = estado.situacao === "erro" ? estado.erros : estado.pendentes;
-  return (
-    <button type="button" onClick={onClick} title={r.detalhe} aria-label={`${r.texto}. ${r.detalhe}.`} data-sync={estado.situacao} data-sync-compacto
-      className={cn("relative inline-flex items-center justify-center gap-0.5 rounded-full px-1 touch-target", tomSync(estado.situacao))}>
+  const rotulos = useRotulosNaBarra();
+  const icone = (
+    <>
       <Icone className={cn("w-5 h-5", estado.situacao === "sincronizando" && "animate-spin")} aria-hidden />
       {estado.situacao !== "sincronizado" && n > 0 && <span className="text-xs font-bold tabular-nums">{n}</span>}
+    </>
+  );
+  return (
+    <button type="button" onClick={onClick} title={r.detalhe} aria-label={`${r.texto}. ${r.detalhe}.`} data-sync={estado.situacao} data-sync-compacto
+      className={cn("relative inline-flex items-center justify-center gap-0.5 rounded-full px-1 touch-target", rotulos && COM_ROTULO, tomSync(estado.situacao))}>
+      {rotulos ? <span className="inline-flex items-center gap-0.5">{icone}</span> : icone}
+      <RotuloDaBarra texto={ROTULO_CURTO_SYNC[estado.situacao]} />
     </button>
   );
 }

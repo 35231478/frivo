@@ -183,8 +183,9 @@ describe("a folha do Corrigir", () => {
     expect($<HTMLInputElement>("[data-corrigir-serie]")!.value).toBe("SER-A");
     // a lista dos tipos na ordem de uso da empresa (A16)
     expect([...$<HTMLSelectElement>("[data-corrigir-tipo]")!.options].map((o) => o.value)).toEqual(["te1", "te2", "te3"]);
-    // sala e setor sugerem o que a unidade já tem
-    expect([...$$("datalist")].flatMap((d) => [...d.querySelectorAll("option")].map((o) => o.value))).toEqual(expect.arrayContaining(["Sala 1", "Sala 2", "Térreo"]));
+    // sala e setor sugerem o que a unidade já tem (app-07: o próximo da sequência primeiro; o próprio equipamento não entra)
+    expect([...$$("datalist")].map((d) => [...d.querySelectorAll("option")].map((o) => o.value))).toEqual([["Sala 3", "Sala 2"], ["Térreo"]]);
+    expect($$("[data-chips-sugestao='corrigir-localizacao'] [data-chip-sugestao]").map((b) => texto(b))).toEqual(["Sala 3", "Sala 2"]);
     expect(texto($("[data-corrigir-salvar]"))).toBe("Salvar correção");
     expect($<HTMLButtonElement>("[data-corrigir-salvar]")!.disabled).toBe(true);
     // voltar ao mesmo valor = nada mudou

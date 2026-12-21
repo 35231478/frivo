@@ -7,36 +7,51 @@ import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { executadoPorDoRelatorio } from "@/lib/relatorio-os/executado-por-server";
 import { AprovacaoRelatorio } from "@/components/relatorio/aprovacao-relatorio";
 import { RelatorioEnvio } from "@/components/relatorio/relatorio-envio";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
+import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
+import { getPortalBranding } from "@/lib/portal-server";
 import { formatarData } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { relatorioVencidoNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
+import { portalSemValores } from "@/lib/portal/valores-server";
+import { metadataDoRelatorioPorToken } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Relatório", robots: { index: false, follow: false } };
+
+/** G5: a prévia do link com a empresa da OS ("Relatório de serviço - OS-4479"), nunca o Frivo */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  return metadataDoRelatorioPorToken(token, `/relatorio/${encodeURIComponent(token)}`);
+}
 
 export default async function RelatorioPublicoPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
   // As fotos não vão dentro do HTML: cada uma aponta para /relatorio/<token>/foto/<ref> (miniatura; a cheia no toque)
   const dados = await carregarRelatorioComFotosPeloLink(token);
   if (!dados) notFound();
   // SEG-12: OS cancelada, o link do relatório mostra só "cancelado"
   if (osCancelada(dados.os.status)) return <DocumentoCancelado />;
-  const { relatorio, empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
+  const { empresa, equipamentos, os, blocos, adicionais, fotosServico } = dados;
+  // SEG-11: o contato do portal sem "Ver valores" vê o relatório sem o valor
+  const relatorio = (await portalSemValores(dados.relatorio.empresaId, os.clienteId)) ? { ...dados.relatorio, valorFinanceiro: null } : dados.relatorio;
 
   const aprovado = relatorio.status === "APROVADO";
   const reprovado = relatorio.status === "REPROVADO";
   const podeAprovar = !aprovado && !reprovado;
 
-  const [emailDestino, whatsappDestino, executadoPor] = await Promise.all([
-    emailCobranca(os.cliente), whatsappCobranca(os.cliente), executadoPorDoRelatorio(relatorio),
+  const [emailDestino, whatsappDestino, executadoPor, marca] = await Promise.all([
+    emailCobranca(os.cliente), whatsappCobranca(os.cliente), executadoPorDoRelatorio(relatorio), getPortalBranding(relatorio.empresaId),
   ]);
 
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-surface-border py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
-          <FrivoLogo size="sm" showSubtitle={false} variant="dark" />
+          {/* Jornada 20/12: o link vai para o cliente: o topo é o da empresa da OS, nunca o do Frivo */}
+          <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
           <RelatorioEnvio token={token} numero={relatorio.numero} empresaNome={empresa.nomeFantasia ?? empresa.nome} emailDestino={emailDestino} whatsappDestino={whatsappDestino} />
         </div>
       </header>

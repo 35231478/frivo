@@ -82,8 +82,11 @@ describe("Contas financeiras — gaveta e tela (docs/fluxo-extrato, Parte 6)", (
     expect(ler("app/(dashboard)/financeiro/contas-receber/nova/page.tsx")).toMatch(/<FormLancamento tipo="receita" contaPadraoId=\{await contaPadraoDaEmpresa\(u\.empresaId\)\}/);
     // Nova receita: a conta de recebimento nasce com a padrão (e volta a ela no "Salvar e nova em branco")
     expect(ler("components/financeiro/lancamento/form-lancamento.tsx")).toMatch(/contaBancariaId: contaPadraoId \?\? ""/);
-    // (o Editar, P9 do pagar, abre com a conta; o Clonar do extrato, com a da original ou a padrão; a Nova, com a padrão)
-    expect(ler("components/financeiro/lancamento/form-lancamento.tsx")).toMatch(
-      /useState<Form>\(\(\) => \(edicao \? daConta\(edicao\.conta\)\s*: copia \? \{[^}]*contaBancariaId: copia\.contaBancariaId \?\? contaPadraoId \?\? "" \}\s*: vazio\(contaPadraoId, categoriaInicial\)\)\)/);
+    // (o Editar, P9 do pagar, abre com a conta; o Clonar do extrato, com a da original ou a padrão; a Nova, com a padrão;
+    // a Nova aberta pela leitura de um documento (Frivo IA, Fase 2) parte da Nova em branco, também com a padrão)
+    const form = ler("components/financeiro/lancamento/form-lancamento.tsx");
+    expect(form).toMatch(
+      /useState<Form>\(\(\) => \(edicao \? daConta\(edicao\.conta\)\s*: copia \? \{[^}]*contaBancariaId: copia\.contaBancariaId \?\? contaPadraoId \?\? "" \}\s*: documento \? doDocumento\(documento, contaPadraoId, categoriaInicial\)\s*: vazio\(contaPadraoId, categoriaInicial\)\)\)/);
+    expect(form).toMatch(/function doDocumento\([^)]*\): Form \{\s*const base = vazio\(contaPadraoId, categoriaInicial\);/);
   });
 });

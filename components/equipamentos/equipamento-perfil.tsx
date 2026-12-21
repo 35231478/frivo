@@ -16,7 +16,7 @@ import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { situacaoGarantia, diasRestantesGarantia } from "@/lib/equipamento-garantia";
 import {
   Pencil, QrCode, ClipboardList, User, ExternalLink, CircleCheck, History, Wrench, FileText, Camera,
-  ChevronLeft, ChevronRight, ClipboardPlus, Printer, CalendarCheck, CalendarClock, Hash, ShieldCheck,
+  ChevronLeft, ChevronRight, ClipboardPlus, CalendarCheck, CalendarClock, Hash, ShieldCheck,
   Cpu, MapPin, StickyNote, PencilLine, LayoutDashboard, Paperclip, X, ListChecks,
 } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";

@@ -2,8 +2,13 @@ import Link from "next/link";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { CartaoNumero, Painel, TituloSecao, Vazio } from "@/components/dashboard/ui";
 import { Rs } from "@/components/dashboard/valores";
+import { Dica } from "@/components/ui/dica";
+import { HREF_A_FATURAR } from "@/lib/orcamentos/ciclo";
 import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/graficos";
-import { dataVencimento, HREF_HOJE, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, type ParteFinanceira } from "@/lib/dashboard/visao-geral";
+import {
+  dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
+  type ParteFinanceira,
+} from "@/lib/dashboard/visao-geral";
 import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
 
 /**
@@ -14,8 +19,9 @@ import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-ser
 type Acao = { rotulo: string; href: string } | null;
 
 /** Um lado da faixa financeira: Vencidos e Vencem hoje (com o Restante do mês embaixo), como no Conta Azul */
-function LadoReceberPagar({ id, titulo, lado, acao, tom, href }: {
+function LadoReceberPagar({ id, titulo, lado, acao, tom, href, rodape }: {
   id: "receber" | "pagar"; titulo: string; lado: LadoFinanceiro; acao: Acao; tom: "entrada" | "saida"; href: (p: ParteFinanceira) => string;
+  rodape?: React.ReactNode;
 }) {
   return (
     <section aria-labelledby={`secao-${id}`} className="min-w-0" data-bloco={id}>
@@ -25,34 +31,63 @@ function LadoReceberPagar({ id, titulo, lado, acao, tom, href }: {
         <CartaoNumero id={`${id}-hoje`} valor={<Rs valor={lado.hoje.valor} prefixoMenor />} rotulo="Vencem hoje" href={href("hoje")} tom={tom}
           extra={<Link href={href("restante")} className="hover:underline" data-numero-painel={`${id}-restante`}>Restante do mês: <Rs valor={lado.restante.valor} /></Link>} />
       </div>
+      {rodape}
     </section>
   );
 }
 
-export function SecaoReceberPagar({ d, novaReceita, novaDespesa }: { d: DadosBloco["receber-pagar"]; novaReceita: Acao; novaDespesa: Acao }) {
+const AJUDA_A_FATURAR = "Orçamentos aprovados que ainda não viraram fatura nem conta a receber, com a OS concluída ou não. É venda ainda não cobrada: não entra no A receber.";
+
+/** A linha "A faturar" do A receber: valor e quantidade; com acesso aos orçamentos, abre a lista deles */
+function LinhaAFaturar({ a, verLista }: { a: { valor: number; quantidade: number }; verLista: boolean }) {
+  const texto = (
+    <>
+      <span className="text-ink-muted">A faturar</span>
+      <Rs valor={a.valor} className="font-medium text-ink" />
+      <span className="text-ink-muted">· {a.quantidade} {a.quantidade === 1 ? "orçamento" : "orçamentos"}</span>
+    </>
+  );
+  return (
+    <div className="mt-3 flex items-center justify-between gap-2 bg-white rounded-card border border-surface-border px-4 py-3 text-sm" data-a-faturar>
+      {verLista
+        ? <Link href={HREF_A_FATURAR} className="flex flex-wrap items-baseline gap-x-2 hover:underline" data-numero-painel="a-faturar">{texto}</Link>
+        : <span className="flex flex-wrap items-baseline gap-x-2">{texto}</span>}
+      <Dica rotulo="A faturar" texto={AJUDA_A_FATURAR} />
+    </div>
+  );
+}
+
+export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos = false }: {
+  d: DadosBloco["receber-pagar"]; novaReceita: Acao; novaDespesa: Acao;
+  /** Abre a lista do A faturar (Orçamentos › visualizar, com o módulo ligado) */
+  verOrcamentos?: boolean;
+}) {
+  const rodape = d.aFaturar && d.aFaturar.quantidade > 0 ? <LinhaAFaturar a={d.aFaturar} verLista={verOrcamentos} /> : null;
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-5" data-bloco="receber-pagar">
-      {d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} />}
+      {d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} rodape={rodape} />}
       <LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} />
     </div>
   );
 }
 
-export function SecaoHoje({ d, novaOs }: { d: DadosBloco["hoje"]; novaOs: Acao }) {
-  const numeros = [
-    { id: "osHoje", rotulo: "OS de hoje", valor: d.osHoje },
-    { id: "emExecucao", rotulo: "Em execução agora", valor: d.emExecucao },
-    { id: "atrasadas", rotulo: "Atrasadas", valor: d.atrasadas },
-    { id: "solicitacoes", rotulo: "Solicitações novas", valor: d.solicitacoes },
-  ] as const;
+/**
+ * "Precisa da sua atenção" (o topo do Painel operacional, como o Início do Field): as atividades atrasadas, com o
+ * maior atraso, e as solicitações aguardando triagem, com a origem. Cada número abre a lista filtrada.
+ */
+export function SecaoAtencao({ d, verSolicitacoes }: { d: DadosBloco["atencao"]; verSolicitacoes: boolean }) {
   return (
-    <section aria-labelledby="secao-hoje" data-bloco="hoje">
-      <TituloSecao id="hoje" titulo="Hoje" acao={novaOs} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {numeros.map((n) => (
-          <CartaoNumero key={n.id} id={n.id} valor={n.valor.toLocaleString("pt-BR")} rotulo={n.rotulo} href={HREF_HOJE[n.id]}
-            tom={n.id === "atrasadas" && n.valor > 0 ? "saida" : "neutro"} />
-        ))}
+    <section aria-labelledby="secao-atencao" data-bloco="atencao">
+      <TituloSecao id="atencao" titulo="Precisa da sua atenção" />
+      <div className={verSolicitacoes ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
+        <CartaoNumero id="atrasadas" valor={d.atrasadas.toLocaleString("pt-BR")} href={HREF_ATIVIDADES_ATRASADAS}
+          rotulo={d.atrasadas === 1 ? "Atividade atrasada" : "Atividades atrasadas"} tom={d.atrasadas > 0 ? "saida" : "neutro"}
+          extra={d.atrasadas > 0 ? textoMaiorAtraso(d.maiorAtraso) : "Nenhuma atividade fora do prazo"} />
+        {verSolicitacoes && (
+          <CartaoNumero id="solicitacoes" valor={d.solicitacoes.toLocaleString("pt-BR")} href={HREF_SOLICITACOES}
+            rotulo={d.solicitacoes === 1 ? "Solicitação aguardando triagem" : "Solicitações aguardando triagem"}
+            extra={d.solicitacoes > 0 ? textoOrigens(d.origem) : "Nenhuma solicitação nova"} />
+        )}
       </div>
     </section>
   );

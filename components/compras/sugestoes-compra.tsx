@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { formatarMoeda } from "@/lib/utils";
 import { formatarQtd } from "@/lib/estoque/regras";
-import { JANELA_MESES, motivoDoPreco, type SugestaoCompra } from "@/lib/compras/sugestao-compra";
+import { motivoDoPreco, semPrecoSugerido, type SugestaoCompra } from "@/lib/compras/sugestao-compra";
 
 const VAZIO: SugestaoCompra[] = [];
 
@@ -53,14 +53,14 @@ export function SugestoesCompra({ itens, jaNaLista, onUsar }: {
           onClick={() => onUsar(s)}
           data-usar-sugestao-compra={s.produtoId}
           title={s.valorUnitario == null
-            ? `Sem compra registrada nos últimos ${JANELA_MESES} meses`
+            ? semPrecoSugerido(s).dica
             : `${s.fornecedor ?? "Fornecedor não identificado"} · ${motivoDoPreco(s)}`}
           className="inline-flex items-center gap-1.5 rounded-full border border-surface-border bg-white px-2.5 py-1 font-medium text-ink hover:border-primary-500 hover:text-primary-600"
         >
           {s.nome}
           <span className="text-ink-muted">faltam {formatarQtd(s.faltam)} {s.unidade}</span>
           {s.valorUnitario == null
-            ? <span className="text-ink-subtle">· compra nova</span>
+            ? <span className="text-ink-subtle" data-sem-preco>· {semPrecoSugerido(s).rotulo}</span>
             : <span className="tabular-nums text-ink-muted">· {formatarMoeda(s.valorUnitario)}</span>}
         </button>
       ))}

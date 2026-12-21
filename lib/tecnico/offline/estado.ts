@@ -138,7 +138,9 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "concluir": {
       // Item 4 (2ª rodada): o "Acompanhado por" que foi junto vale já (a assinatura do cliente abre com o mesmo nome)
       const acompanhante = acompanhanteNaTela(x.acompanhante, op.dados.acompanhante);
-      return { ...x, atividade: { ...x.atividade, status: "CONCLUIDA" }, bloqueada: true, pausa: null, ...(acompanhante && { acompanhante }) };
+      // G12: a hora do término (o confirmado no Concluir ou a do toque) e o resumo, no topo da OS (sem sinal também)
+      const concluidaEm = op.dados.terminoEm ?? op.em ?? op.criadoEm;
+      return { ...x, atividade: { ...x.atividade, status: "CONCLUIDA", concluidaEm, resumo: op.dados.resumo ?? null }, bloqueada: true, pausa: null, ...(acompanhante && { acompanhante }) };
     }
 
     // D1: a pausa vale já na tela (sem sinal também); o servidor confere o motivo ao sincronizar

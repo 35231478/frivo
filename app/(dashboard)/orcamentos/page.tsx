@@ -32,6 +32,8 @@ import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } fro
 import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { AcaoMassaPedido } from "@/components/pedido-cliente/acao-massa-pedido";
+import { opcoesDeClientes } from "@/lib/clientes/opcoes";
+import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
 
 export const metadata: Metadata = { title: "Orçamentos" };
 
@@ -62,7 +64,10 @@ export default async function OrcamentosPage({
   const diasVencendo = sp.validade === FILTRO_VENCENDO ? await diasOrcamentoVencendo(empresaId) : null;
   // COM-1: "Ver só os próprios" — a lista, a contagem e os cards do funil só com os orçamentos em que a pessoa é o vendedor
   const escopo = filtroOrcamentos(session!.user);
-  const where = comEscopo(whereListaOrcamentos(empresaId, sp, periodo, agora, diasVencendo ?? undefined), escopo);
+  // ?faturar=1 (o "A faturar" do Painel financeiro): os orçamentos da mesma função do número (lib/financeiro/a-faturar)
+  const aFaturar = await condListaAFaturar(empresaId, sp, agora);
+  const lista = comEscopo(whereListaOrcamentos(empresaId, sp, periodo, agora, diasVencendo ?? undefined), escopo);
+  const where = aFaturar ? { AND: [lista, aFaturar] } : lista;
   // Cards de funil: só o período (busca e demais filtros mexem só na lista)
   const noPeriodo = condPeriodoCriacao(periodo);
   const soma = (c: string) => prisma.orcamento.aggregate({
@@ -123,9 +128,9 @@ export default async function OrcamentosPage({
         chips={[
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
           { param: "moeda", rotulo: "Moeda", opcoes: [...MOEDAS] },
-          { param: "clienteId", rotulo: "Cliente", opcoes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })), busca: true },
+          { param: "clienteId", rotulo: "Cliente", opcoes: opcoesDeClientes(clientes), busca: true },
           { param: "marcadorId", rotulo: "Marcadores", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
-          { param: "contratanteId", rotulo: "Contratante", opcoes: contratantes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })), busca: true, vazio: "Nenhum orçamento com contratante ainda." },
+          { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante ainda." },
           { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
         ]}
       />

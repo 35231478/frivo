@@ -53,7 +53,7 @@ export function situacaoDoContato(c: Pick<Contato, "temAcesso" | "trocarSenha" |
 const SITUACAO: Record<Situacao, { texto: string; classe: string; dica?: string }> = {
   ATIVO: { texto: "Ativo", classe: "bg-success-50 text-success-700" },
   CONVITE: { texto: "Convite enviado", classe: "bg-atencao-claro text-atencao-texto", dica: "O contato ainda não entrou para criar a própria senha." },
-  BLOQUEADO: { texto: "Bloqueado", classe: "bg-atrasado-claro text-atrasado-texto", dica: "Não entra no portal até ser desbloqueado. A vaga continua ocupada." },
+  BLOQUEADO: { texto: "Bloqueado", classe: "bg-atrasado-claro text-atrasado-texto", dica: "Não entra no portal até ser desbloqueado. Não ocupa vaga." },
   INATIVO: { texto: "Inativo", classe: "bg-surface-linha text-ink-muted" },
   SEM: { texto: "Sem acesso", classe: "bg-surface-linha text-ink-muted" },
 };
@@ -227,7 +227,7 @@ function LimiteDeAcessos({ clienteId, acessos, onSalvo }: { clienteId: string; a
         </p>
         <p className={cn("text-xs", cheio ? "text-atencao-texto" : "text-ink-muted")}>
           {cheio ? "Limite atingido. Revogue um acesso ou aumente o limite."
-            : acessos.valendo ? "Contam os acessos ativos, os convites enviados e os bloqueados. Revogar devolve a vaga."
+            : acessos.valendo ? "Contam os acessos ativos e os convites enviados. Bloquear ou revogar libera a vaga."
             : "O limite passa a valer quando alguém recebe papel ou quando o número é trocado aqui."}
         </p>
       </div>

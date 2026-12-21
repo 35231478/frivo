@@ -40,6 +40,7 @@ export function SetoresConfigSecao({ valor, onValor, onErro }: { valor: SetoresC
         <Dica rotulo="Setores" texto="Cada setor (Financeiro, RH…) vira uma conversa à parte no Chat do app, na ordem desta lista. Só quem atende o setor e o administrador leem; o resto do escritório e o líder da equipe não. Setor não se apaga: inativo, a conversa fica só para leitura." />
       </h3>
       <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" data-arquivo-setor
+        aria-label="Imagem do setor" tabIndex={-1}
         onChange={(e) => { void escolher(e.target.files?.[0]); e.target.value = ""; }} />
       {!valor.setores.length && <p className="text-sm text-ink-muted" data-sem-setores>Nenhum setor. Sem setores, o Chat do app tem só a conversa com o escritório.</p>}
       <ul className="space-y-3">

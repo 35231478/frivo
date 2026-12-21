@@ -65,13 +65,15 @@ describe("F11: link da NFS-e no detalhe da conta a receber", () => {
 });
 
 describe("N4: painel financeiro sem a permissão de contas a receber", () => {
-  it("os três cards de contas a receber passam pela permissão da página de destino; sem href, o card não é link", () => {
-    const painel = ler("app/(dashboard)/financeiro/page.tsx");
-    expect(painel).toMatch(/pode\(session!\.user!\.permissoes, "financeiro", "contasReceber", session!\.user!\.role\)/);
-    // Varredura 16/12: os endereços vêm de lib/financeiro/painel-links (linksPainel), ainda pela permissão
-    expect(painel.match(/href: seReceber\(links\.(aReceberMes|recebidoMes|vencidoReceber)\)/g)).toHaveLength(3);
-    expect(painel).not.toMatch(/href: links\.(aReceberMes|recebidoMes|vencidoReceber)/);
-    expect(painel).not.toMatch(/href: "\/financeiro\/contas-receber/);
+  // 18/12: o Painel financeiro virou a Visão geral do Conta Azul. Sem Contas a receber, o lado "A receber" não é
+  // consultado nem aparece, o Faturamento (que soma o recebido) some e o "Novo" não oferece a receita
+  it("sem Contas a receber, nada de contas a receber no painel (nem número, nem link, nem a Nova receita)", () => {
+    const servidor = ler("lib/dashboard/visao-geral-server.ts");
+    expect(servidor).toContain('dadosReceberPagar(empresaId, { receber: podeVer("financeiro", "contasReceber") }, agora)');
+    expect(servidor).toContain("ver.receber ? Promise.all(PARTES.map(receber)) : null");
+    expect(ler("components/dashboard/secoes.tsx")).toContain("{d.receber && <LadoReceberPagar");
+    expect(ler("lib/dashboard/blocos.ts")).toMatch(/id: "faturamento",[^}]*fin\(p, r, "contasReceber"\)/);
+    expect(ler("app/(dashboard)/financeiro/page.tsx")).toContain('receber: podeVer("financeiro", "contasReceber")');
     // a página de destino exige a mesma ação
     expect(ler("app/(dashboard)/financeiro/contas-receber/page.tsx")).toMatch(/"financeiro", "contasReceber"/);
   });

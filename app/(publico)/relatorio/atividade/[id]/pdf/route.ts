@@ -8,6 +8,7 @@ import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { quemAtendeu } from "@/lib/relatorio-os/quem-atendeu";
 import { fotoDaEquipeParaPdf, fotosDePerfilParaPdf } from "@/lib/relatorio-os/quem-atendeu-server";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { atividadeVencidaNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 
 export const dynamic = "force-dynamic";
 /** Reduzir as fotos de uma visita grande (99 fotos) leva alguns segundos na primeira vez; depois o PDF é o guardado */
@@ -36,6 +37,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!dados) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
   // SEG-12: cancelado, nem o PDF sai
   if (atividadeDoRelatorioCancelada(dados.os.status, dados.atividade.status)) return NextResponse.json({ erro: MSG_DOCUMENTO_CANCELADO }, { status: 410 });
+  if (await atividadeVencidaNoLink(dados.atividade)) return respostaLinkVencido(); // SEG-12: 180 dias desde o último envio
   // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou): entra também na versão do PDF guardado.
   // Anotação 07/12: os mesmos executores dão o "Quem atendeu" (com a foto de perfil, que também entra na versão)
   const { empresaId: emp, id: ativId, tecnicoId, equipe } = dados.atividade;

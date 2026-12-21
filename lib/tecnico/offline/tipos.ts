@@ -37,6 +37,10 @@ export interface CartaoTela {
   atividadeId: string; osId: string; osNumero: string; titulo: string; tipoOs: { nome: string; cor: string } | null;
   status: string; prioridade: string; dataAgendada: string | null; dia: string | null; hora: string | null; duracaoMin: number | null;
   cliente: string; telefone: string | null; unidade: string | null; endereco: string; rota: string | null; descricao: string;
+  /** A cidade do local de atendimento. Ausente em listas antigas (lib/tecnico/inicio-dia › cidadeDoCartao lê do endereço) */
+  cidade?: string | null;
+  /** O cliente tem mais de uma unidade ativa. Ausente em listas antigas (= uma só) */
+  variasUnidades?: boolean;
   equipamentos: number; atendidos: number; adicionais: number;
   /** D1: a pausa aberta (null = em execução); ausente em listas antigas */
   pausa?: { clientId: string; motivo: string; inicio: string; impedimento: boolean } | null;
@@ -63,6 +67,8 @@ export interface CartaoTela {
   obra?: { numero: string; titulo: string; etapa: string | null; quantidadePrevista?: number | null; unidade?: string | null; quantidadeExecutada?: number | null } | null;
   /** OS simultâneas: o local de atendimento (chave opaca; nome null sem "Exibir dados do cliente"). Ausente em listas antigas */
   local?: LocalOs | null;
+  /** Item 4 (Reabrir OS, 19/12): os "Equipamentos previstos" da OS (o Concluir confere). Ausente/null = não informado */
+  equipamentosPrevistos?: number | null;
   /** Chegada pelo GPS: a unidade da OS está sem posição no cadastro (o "Cheguei" leva a do aparelho). Ausente em listas antigas */
   localSemPosicao?: boolean;
 }
@@ -204,7 +210,10 @@ export interface ExecucaoTela {
     id: string; nome: string; cor: string; modeloRelatorio?: string | null; /** A17: OBRIGATORIO | OPCIONAL | NAO_USA; ausente = Opcional */ materiaisAoConcluir?: string | null;
     /** Item 16 (2ª rodada): as fotos mínimas por equipamento (antes e depois); ausente (retrato antigo) = sem regra, como antes */
     fotosMinimas?: FotosMinimas;
-  } & Partial<PerfilTipoOs>) | null };
+  } & Partial<PerfilTipoOs>) | null;
+    /** G12: a concluída, quando terminou e o resumo (do servidor ou do "concluir" na fila); ausente em retratos antigos */
+    concluidaEm?: Date | string | null; resumo?: string | null;
+  };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   bloqueada: boolean;
   equipamentos: EquipamentoTela[];
@@ -265,7 +274,7 @@ export interface RetratoAtividade {
   aceite?: AceiteRetrato | null;
   /** Atividade esquecida em andamento (limite, jornada, última gravação); ausente em retratos antigos */
   andamento?: AndamentoRetrato;
-  /** WhatsApp do cliente para o toque de 1 botão no topo da OS; só com "Exibir contatos do cliente". Ausente em retratos antigos */
+  /** WhatsApp do cliente: sempre null desde o app de campo, item 2 (o técnico não vê o número). Ausente em retratos antigos */
   whatsapp?: string | null;
   /** O relatório da visita (link com token, e a empresa e a OS para a mensagem); ausente em retratos antigos */
   relatorio?: RelatorioRetrato | null;

@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
 import { sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
 import {
-  reajusteSugerivel, sugestaoReajuste, textoCompetencia, textoPercentual, type HojeReajuste, type SugestaoReajuste,
+  reajusteSugerivel, resumoReajustesLigados, sugestaoReajuste, textoCompetencia, textoPercentual, type HojeReajuste, type ResumoReajustesLigados, type SugestaoReajuste,
 } from "@/lib/contratos/reajuste";
 import { formatarMoeda } from "@/lib/utils";
 
@@ -69,6 +69,15 @@ export async function listarReajustes(empresaId: string, agora = new Date()): Pr
     })
     .filter((l): l is LinhaReajuste => !!l)
     .sort((a, b) => ordem[a.situacao] - ordem[b.situacao] || a.aniversario.ano - b.aniversario.ano || a.aniversario.mes - b.aniversario.mes || a.numero.localeCompare(b.numero));
+}
+
+/** Para a tela vazia: quantos contratos ativos têm o reajuste ligado e qual o próximo aniversário */
+export async function resumoDosReajustesLigados(empresaId: string, agora = new Date()): Promise<ResumoReajustesLigados> {
+  const contratos = await prisma.contrato.findMany({
+    where: { empresaId, status: "ATIVO", reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO" },
+    select: CAMPOS,
+  });
+  return resumoReajustesLigados(contratos, hojeReajuste(agora));
 }
 
 /** O número do sino: só os pendentes (adiado e "vem chegando" não tocam o sino) */

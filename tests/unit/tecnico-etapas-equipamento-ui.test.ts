@@ -174,7 +174,7 @@ describe("etapas do equipamento", () => {
     await digitar(campo, "120"); await sair(campo);
     await esperarAte(() => !!$("[data-destino-concluir]"), "completo");
     // A18: "Próximo" e "2 de 2" numa linha, e o destino (a sala em letra grande)
-    expect([...$("[data-concluir-equipamento] [data-conteudo-proximo] > span")!.children].map((s) => texto(s))).toEqual(["Próximo", "2 de 2"]);
+    expect([...$("[data-concluir-equipamento] [data-conteudo-proximo] > span")!.children].map((s) => texto(s))).toEqual(["Próximo equipamento", "2 de 2"]);
     expect(texto($("[data-concluir-equipamento] [data-sala-proximo]"))).toBe("Sala");
     expect($("[data-etapa='checklist']")!.hasAttribute("data-feita")).toBe(true);
     await clicar($("[data-concluir-equipamento]"));
@@ -287,5 +287,73 @@ describe("PR D: o equipamento no padrão do app (docs/padrao-visual-app-tecnico.
     await clicar($("[data-concluir-equipamento]"));
     expect($$("[data-falta-item]").map((li) => li.getAttribute("data-item"))).toEqual(["i1", "i2", "m1"]);
     for (const li of $$("[data-falta-item]")) expect(li.className).toContain("bg-atrasado-claro");
+  });
+});
+
+describe("direção A: o topo é o cartão escuro e o checklist vai em seções", () => {
+  const respondido = (status: string) => ({ status, observacao: null, valor: null, unidade: null, audio: false });
+  const lista = (k: string) => $(`[data-lista-checklist="${k}"]`)!;
+  const cabeca = (k: string) => $(`[data-abrir-secao="${k}"]`)!;
+
+  it("o cartão do topo: o estado, a posição com as setas, a sala grande e a barra; a ficha também numa linha recolhida", async () => {
+    await abrir();
+    const c = $("[data-topo-equipamento] [data-cabecalho-equipamento]")!;
+    expect(c.className).toContain("bg-primary-800");
+    expect(texto(c.querySelector("[data-estado-equipamento]"))).toBe("A fazer");
+    expect(c.querySelector("[data-estado-equipamento]")!.getAttribute("data-estado-equipamento")).toBe("a-fazer");
+    expect(texto(c.querySelector("[data-posicao-equipamento]"))).toBe("Equipamento 1 de 2");
+    expect(c.querySelector("[data-nav-equipamento=proximo]")).not.toBeNull();
+    expect(texto(c.querySelector("h1"))).toBe("Sala");
+    expect(c.querySelector("[data-progresso]")).not.toBeNull();
+    await clicar($("[data-abrir-ficha-linha]"));
+    await esperarAte(() => !!$("[data-rodape-ficha]"), "ficha aberta");
+  });
+
+  it("nada respondido: a primeira pendente (Checklist) aberta, Medições recolhida com a contagem; o cabeçalho abre e fecha", async () => {
+    await abrir();
+    await clicar($("[data-etapa='checklist']"));
+    expect($$("[data-secao-checklist]").map((s) => s.getAttribute("data-secao-checklist"))).toEqual(["checklist", "medicoes"]);
+    expect(cabeca("checklist").getAttribute("aria-expanded")).toBe("true");
+    expect(lista("checklist").hidden).toBe(false);
+    expect(cabeca("medicoes").getAttribute("aria-expanded")).toBe("false");
+    expect(lista("medicoes").hidden).toBe(true);
+    expect(texto(cabeca("medicoes").querySelector("[data-contagem-secao]"))).toBe("0 de 1");
+    await clicar(cabeca("medicoes"));
+    expect(lista("medicoes").hidden).toBe(false);
+    await clicar(cabeca("checklist"));
+    expect(lista("checklist").hidden).toBe(true);
+  });
+
+  it("o Checklist resolvido abre recolhido, com o marcador verde; a próxima pendente (Medições) abre", async () => {
+    respostasEqA = { i1: respondido("OK"), i2: respondido("NAO_SE_APLICA") };
+    await abrir();
+    const sc = $("[data-secao-checklist=checklist]")!;
+    expect(sc.hasAttribute("data-resolvida")).toBe(true);
+    expect(sc.querySelector("[data-marcador-secao]")!.className).toContain("bg-success-600");
+    expect(texto(cabeca("checklist").querySelector("[data-contagem-secao]"))).toBe("2 de 2");
+    expect(lista("checklist").hidden).toBe(true);
+    expect(lista("medicoes").hidden).toBe(false);
+  });
+
+  it("'Tudo normal' resolve o Checklist: ele continua aberto (nada pula) e Medições abre", async () => {
+    await abrir();
+    await clicar($("[data-etapa='checklist']"));
+    await clicar($("[data-tudo-ok]"));
+    await esperarAte(() => $("[data-secao-checklist=checklist]")!.hasAttribute("data-resolvida"), "checklist resolvido");
+    expect(lista("checklist").hidden).toBe(false);
+    expect(lista("medicoes").hidden).toBe(false);
+  });
+
+  it("'Ver o que falta' abre as seções com falta; o atalho de um item abre a seção dele", async () => {
+    await abrir();
+    expect(lista("medicoes").hidden).toBe(true);
+    await clicar($("[data-concluir-equipamento]"));
+    expect(lista("checklist").hidden).toBe(false);
+    expect(lista("medicoes").hidden).toBe(false);
+    await clicar(cabeca("medicoes"));
+    expect(lista("medicoes").hidden).toBe(true);
+    const atalho = $$("[data-faltas] [data-pendencia]").find((b) => /Pressão de sucção/.test(texto(b)));
+    await clicar(atalho);
+    expect(lista("medicoes").hidden).toBe(false);
   });
 });

@@ -86,6 +86,9 @@ export interface ServicoFiscal {
   municipioIss?: string | null;
   /** 17/12, item 2: o município onde o ISS é devido (padrão o do prestador; exceção o local). Vai explícito na nota */
   incidencia?: Pick<Incidencia, "tipo" | "cidade" | "uf" | "chave" | "codigoIbge" | "motivo"> | null;
+  /** Reforma tributária: a classificação do IBS/CBS própria do serviço (vazio = o padrão da empresa) */
+  ibscbsClassTrib?: string | null;
+  ibscbsIndOp?: string | null;
 }
 
 /**

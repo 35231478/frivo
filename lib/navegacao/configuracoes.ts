@@ -1,5 +1,6 @@
-import { AlertTriangle, Bookmark, PauseCircle, Receipt, Shapes, Smartphone } from "lucide-react";
+import { AlertTriangle, Bookmark, Bot, PauseCircle, Receipt, Shapes, Smartphone } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
+import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
   Boxes, Building2, CalendarCheck, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
@@ -72,6 +73,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "modulos", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Blocks, label: "Módulos", dica: "O que esta empresa usa do Frivo: ligar e desligar módulos", termos: ["ligar", "desligar", "estoque", "frota", "PMOC", "QR"] },
           // Anotações 02/12: o que abre primeiro ao entrar (escritório e app de campo), lib/inicio. Mexe na empresa toda:
           // "Configurações › Gerenciar", como os Módulos
+          // Frivo IA (Fase 1, 19/12): o uso do mês (perguntas e custo). Só com o módulo ligado (a rota é do módulo
+          // "frivoIa") e para quem configura a empresa, como os Módulos
+          { id: "frivo-ia", href: "/configuracoes/frivo-ia", modulo: "configuracoes", acao: "gerenciar", icone: Bot, label: "Frivo IA", dica: "Uso do Frivo IA no mês: perguntas, custo e quem perguntou", termos: ["IA", "assistente", "custo", "inteligência artificial"] },
           { id: "tela-inicial", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: House, label: "Tela inicial", dica: "O que abre primeiro ao entrar: no escritório e no app de campo", termos: ["início", "abre primeiro"] },
           // Implantação: o passo a passo de quem está começando (sempre aqui; no painel, em destaque até 100%).
           // Mesma permissão dos Módulos: quem configura a empresa
@@ -268,6 +272,11 @@ export function hrefSecaoConfig(id: string) {
 
 /** Dados fiscais já na seção "ISS por município" (o atalho do cadastro de serviço) */
 export const hrefIssPorMunicipio = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_ISS_MUNICIPIOS}`;
+/** Reforma tributária: os dados do IBS/CBS nos Dados fiscais (o aviso fino do topo) */
+export const hrefDadosIbsCbs = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_IBSCBS}`;
+/** Reforma tributária: a classificação do IBS/CBS padrão da empresa, nos Dados fiscais (o atalho do cadastro de serviço) */
+export const ANCORA_IBSCBS_PADRAO = "ibscbs-padrao";
+export const hrefIbsCbsPadrao = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_IBSCBS_PADRAO}`;
 
 /** O perfil pode abrir este item? (permissão do módulo da rota antiga, ou o módulo/ação próprios do item) */
 export function podeVerItemConfig(i: ItemConfig, permissoes: Permissoes | null | undefined, role?: string) {

@@ -103,6 +103,8 @@ export function BuscaSelect({
   const escolher = (v: string) => { onChange(v); fechar(true); };
   // Dentro de um FormField com erro: borda vermelha + aria-invalid + aria-describedby
   const campo = useCampo();
+  // Dentro de um Controller o id do rótulo não chega como prop: vem do FormField (o rótulo vira o nome do seletor)
+  const idDoBotao = id ?? campo?.idDoRotulo;
 
   function teclado(e: React.KeyboardEvent) {
     if (disabled) return;
@@ -127,7 +129,7 @@ export function BuscaSelect({
   return (
     <div className={cn("relative", className)} ref={ref} onKeyDown={teclado} {...atributos}>
       <button
-        ref={botaoRef} type="button" id={id} name={nome} disabled={disabled}
+        ref={botaoRef} type="button" id={idDoBotao} name={nome} disabled={disabled}
         onClick={() => (aberto ? fechar() : setAberto(true))}
         role="combobox" aria-expanded={aberto} aria-haspopup="listbox"
         aria-controls={aberto ? idLista : undefined} aria-label={rotulo}

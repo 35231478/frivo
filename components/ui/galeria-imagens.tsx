@@ -147,7 +147,7 @@ export function GaleriaImagens({ fotos, onChange, srcDe }: Props) {
 
       {processando && <p data-galeria-processando className="flex items-center gap-1.5 text-xs text-ink-muted"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Otimizando a foto…</p>}
       {erro && <p className="text-xs text-atrasado">{erro}</p>}
-      <p className="text-xs text-ink-subtle">Até {MAX_IMAGENS} imagens (JPG, PNG ou WEBP). A primeira é a principal — clique numa miniatura para defini-la. As fotos são otimizadas automaticamente.</p>
+      <p className="text-xs text-ink-subtle">Até {MAX_IMAGENS} imagens (JPG, PNG ou WEBP). Clique numa miniatura para torná-la a principal.</p>
     </div>
   );
 }

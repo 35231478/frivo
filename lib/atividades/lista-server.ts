@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { janela, lerPaginacao, paginaValida, type ParamsUrl } from "@/lib/listagem";
 import { linhaAtividade, orderByAtividades, whereAtividades, type LinhaAtividade } from "@/lib/atividades/lista";
+import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 
 export const SELECT_ATIVIDADE_LISTA = {
   id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, arquivadaEm: true,
@@ -40,7 +41,7 @@ export async function carregarAtividades(empresaId: string, sp: ParamsUrl, agora
   return {
     linhas: atividades.map(linhaAtividade), total, pagina, porPagina,
     opcoes: {
-      clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
+      clientes: opcoesDeClientes(clientes),
       colaboradores: colaboradores.map((u) => ({ value: u.id, label: u.nome })),
     },
   };

@@ -16,7 +16,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export const ACAO_HISTORICO_ITENS = "Itens marcados como executados";
 
 export function detalheItensAoConcluir(n: number): string {
-  return `${n === 1 ? "1 item marcado" : `${n} itens marcados`} como executado${n === 1 ? "" : "s"} ao concluir a última atividade (dá para desmarcar na aba Comercial).`;
+  return `${n === 1 ? "1 item marcado" : `${n} itens marcados`} como executado${n === 1 ? "" : "s"} ao concluir a última atividade (dá para desmarcar na aba Serviços).`;
 }
 
 export async function marcarItensAoConcluirUltima(

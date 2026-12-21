@@ -371,7 +371,11 @@ describe.skipIf(!URL_PG)("Leva 1 de segurança: fotos pelos bytes, anexos binár
     const mapa = Object.fromEntries(todas.headers.map((h: any) => [h.key, h.value]));
     expect(mapa["X-Content-Type-Options"]).toBe("nosniff");
     expect(mapa["X-Frame-Options"]).toBe("SAMEORIGIN");
-    expect(mapa["Content-Security-Policy"]).toContain("frame-ancestors 'self'");
     expect(mapa["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
+    // A CSP das páginas (com o frame-ancestors) vai numa regra à parte, fora das rotas de arquivo (seg-csp.test.ts)
+    const { ROTAS_COM_CSP_DAS_PAGINAS } = await import("../../next.config");
+    const paginas = grupos.find((g: any) => g.source === ROTAS_COM_CSP_DAS_PAGINAS);
+    const cspPaginas = Object.fromEntries(paginas.headers.map((h: any) => [h.key, h.value]));
+    expect(cspPaginas["Content-Security-Policy"]).toContain("frame-ancestors 'self'");
   });
 });

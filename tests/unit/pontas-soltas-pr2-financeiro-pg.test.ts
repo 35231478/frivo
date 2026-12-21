@@ -26,6 +26,8 @@ vi.setConfig({ testTimeout: 60_000 });
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); }, notFound: () => { throw new Error("404"); }, useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
+// O Painel financeiro (18/12) lê a preferência e o "Ocultar valores" dos cookies deste navegador (aqui, nenhum)
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 
 const entrar = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "u1" : "u2", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
@@ -150,27 +152,22 @@ describe.skipIf(!URL_PG)("Pontas soltas PR 2 — Financeiro (PostgreSQL real)", 
       expect({ valor: Number(lista._sum.saldoRestante), qtd: lista._count }).toEqual(r.pagasVencidas);
     });
 
-    it("N4: sem 'Contas a receber' os três cards de contas a receber não têm link; os de contas a pagar continuam", async () => {
+    // 18/12: o Painel financeiro virou a Visão geral do Conta Azul (A receber e A pagar em Vencidos, Vencem hoje e
+    // Restante do mês). Sem Contas a receber, o lado A receber nem aparece; o A pagar continua com os links
+    it("N4: sem 'Contas a receber' o painel não mostra nem abre contas a receber; o A pagar continua", async () => {
       const { default: Painel } = await import("@/app/(dashboard)/financeiro/page");
       entrar(montarPermissoes({ financeiro: ["visualizar"] }));
       try {
         const h = renderToStaticMarkup(await Painel());
         expect(h).not.toContain('href="/financeiro/contas-receber');
-        // Os três de contas a receber e o Saldo previsto, que não tem lista própria (N9, pontas soltas PR 3)
-        expect(h.match(/data-card-sem-link/g)).toHaveLength(4);
-        for (const t of ["A receber este mês", "Recebido este mês", "Vencido a receber"]) {
-          expect(h).toMatch(new RegExp(`data-card-financeiro="${t.replace(/[()]/g, "\\$&")}"><div class="[^"]*" data-card-sem-link`));
-        }
+        expect(h).not.toContain('data-bloco="receber"');
         expect(h).toContain('href="/financeiro/contas-pagar?card=VENCIDO&amp;periodo=todos"');
       } finally { entrar(); }
 
       const h = renderToStaticMarkup(await Painel());
-      // Com a permissão, só o Saldo previsto fica sem link (N9)
-      expect(h.match(/data-card-sem-link/g)).toHaveLength(1);
-      expect(h).toMatch(/data-card-financeiro="Saldo previsto"><div class="[^"]*" data-card-sem-link/);
-      // Varredura 16/12 (item 7): o recebido do mês abre a lista pelo dia do recebimento, não pelo vencimento
-      expect(h).toContain('href="/financeiro/contas-receber?periodo=todos&amp;recDe=2026-11-01&amp;recAte=2026-11-30"');
+      expect(h).toContain('data-bloco="receber"');
       expect(h).toContain('href="/financeiro/contas-receber?card=VENCIDO&amp;periodo=todos"');
+      expect(h).not.toContain("data-card-financeiro");
     });
   });
 

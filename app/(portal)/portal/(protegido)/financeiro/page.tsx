@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { SELECT_SERIE_RECEBER, serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 import { boletoParaOCliente } from "@/lib/financeiro/boleto-situacao";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao, STATUS_CONTA_PORTAL } from "@/lib/portal-server";
@@ -48,12 +49,13 @@ export default async function PortalFinanceiro() {
         id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true,
         boletoId: true, boletoStatus: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
         medicao: { select: { boletoUrl: true, boletoCodigoBarras: true } },
+        ...SELECT_SERIE_RECEBER,
       },
       orderBy: { dataVencimento: "asc" },
     }) : Promise.resolve([]),
     prisma.contaReceber.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: "RECEBIDO" },
-      select: { id: true, numero: true, descricao: true, valor: true, dataRecebimento: true },
+      select: { id: true, numero: true, descricao: true, valor: true, dataRecebimento: true, ...SELECT_SERIE_RECEBER },
       orderBy: { dataRecebimento: "desc" }, take: 20,
     }),
     // Sem boleto, o caminho para pagar: a chave PIX ou o contato da empresa
@@ -64,6 +66,8 @@ export default async function PortalFinanceiro() {
     temModulo(user.empresaId, "fiscal"),
   ]);
   const descricao = (d: string) => semNomeDoCliente(d, [cliente?.nome, cliente?.nomeFantasia]);
+  // Número da parcela (18/12): "2/3 - …" na frente, como na lista do escritório (parcelado, repetição ou contrato)
+  const resumo = (c: { descricao: string } & ContaDaSerie) => resumoDoLancamento({ descricao: descricao(c.descricao), ...serieDaConta(c) });
 
   // O cliente vê o que falta pagar (a parte já paga de uma conta não aparece de novo)
   // Boleto cancelado, vencido ou pago no banco não é oferecido (o cliente pagaria um código que não vale)
@@ -105,7 +109,7 @@ export default async function PortalFinanceiro() {
                 return (
                   <div key={b.id} className="px-5 py-3.5 flex items-start justify-between gap-3" data-boleto-portal={b.id}>
                     <div className="min-w-0 space-y-1">
-                      <p className="text-sm font-medium text-ink truncate">{descricao(b.descricao)}</p>
+                      <p className="text-sm font-medium text-ink truncate" data-resumo-boleto-portal>{resumo(b)}</p>
                       <p className="text-xs text-ink-muted flex items-center gap-2 flex-wrap">
                         <span>Vencimento <span className="tabular-nums">{formatarData(b.dataVencimento)}</span></span>
                         {vencido && <StatusPill tom="atrasado" tamanho="sm">Vencido</StatusPill>}
@@ -133,7 +137,7 @@ export default async function PortalFinanceiro() {
         ) : (
           <div>
             {pagos.map((p) => (
-              <PortalLinha key={p.id} principal={descricao(p.descricao)} apoio={`Pago em ${formatarData(p.dataRecebimento)}`}
+              <PortalLinha key={p.id} principal={resumo(p)} apoio={`Pago em ${formatarData(p.dataRecebimento)}`}
                 direita={<>{verValores && <span className="font-semibold text-ink tabular-nums">{formatarMoeda(Number(p.valor))}</span>}<StatusPill tom="ok" tamanho="sm">Pago</StatusPill></>} />
             ))}
           </div>

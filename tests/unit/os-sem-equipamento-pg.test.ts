@@ -17,6 +17,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { MSG_SAIDAS_SEM_EQUIPAMENTO, MSG_SEM_EQUIPAMENTO } from "@/lib/execucao/pendencias";
+import { MSG_PAINEL_BLOQUEADO } from "@/lib/tecnico/painel";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_os_sem_equip_${process.pid}`;
@@ -253,9 +254,11 @@ describe.skipIf(!URL_PG)("OS sem equipamento: tipo que não exige, recorrente e 
     comoTecnico("t1", "uT");
     expect((await chamar(JUSTIFICAR, "POST", { id: os }, { motivo: "Motivo suficiente aqui" })).status).toBe(403);
     expect((await prisma.ordemServico.findUnique({ where: { id: os } })).semEquipamentoMotivo).toBeNull();
-    // o técnico da atividade pode (o perfil Técnico tem "concluir OS")
+    // o técnico da atividade pode (o perfil Técnico tem "concluir OS"), pelo app: a rota da OS é do escritório (SEG-17)
     comoTecnico("t1", "uT");
-    expect((await chamar(JUSTIFICAR, "POST", { id: os }, { motivo: "Local fechado, só avaliação", atividadeId: at })).status).toBe(200);
+    expect((await chamar(JUSTIFICAR, "POST", { id: os }, { motivo: "Local fechado, só avaliação", atividadeId: at })).json).toEqual({ erro: MSG_PAINEL_BLOQUEADO });
+    const pelaFila = await chamar("tecnico/sync", "POST", {}, { operacoes: [{ id: randomUUID(), tipo: "concluir", atividadeId: at, em: new Date().toISOString(), dados: { semEquipamentoMotivo: "Local fechado, só avaliação" } }] });
+    expect(pelaFila.json.resultados[0]).toMatchObject({ ok: true });
     expect(await historico(os, "Conclusão sem equipamento autorizada")).toEqual([["uT", "Local fechado, só avaliação"]]);
     logar();
     const { os: os2 } = await novaOs("tManut");

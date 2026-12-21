@@ -8,16 +8,26 @@ import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { AceitePublico } from "@/components/os/aceite-publico";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
+import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
+import { getPortalBranding } from "@/lib/portal-server";
 import { getPortalSession } from "@/lib/auth-portal";
 import { aceitePorToken, pedeAvaliacao } from "@/lib/os/aceite-server";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { osCancelada } from "@/lib/publico/cancelado";
 import { rotuloDaOs, temRessalva } from "@/lib/os/aceite";
 import { formatarData } from "@/lib/utils";
+import { aceiteVencidoNoLink } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
+import { metadataDaOs } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Confirmação de serviço", robots: { index: false, follow: false } };
+
+/** G5: a prévia do link no WhatsApp com a empresa da OS ("Relatório de serviço - OS-4479"), nunca o Frivo */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const aceite = await aceitePorToken(token);
+  return metadataDaOs(aceite?.ordemServico.id, { caminho: `/relatorio/aceite/${encodeURIComponent(token)}` });
+}
 
 /**
  * Link público do ACEITE: o cliente vê de qual OS se trata (número, data, o que foi feito, os
@@ -26,16 +36,18 @@ export const metadata: Metadata = { title: "Confirmação de serviço", robots: 
  */
 export default async function AceitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await aceiteVencidoNoLink(token)) return <LinkVencido />;
   const aceite = await aceitePorToken(token);
   if (!aceite) notFound();
   const os = aceite.ordemServico;
   // SEG-12: OS cancelada, o link do aceite mostra só "cancelado" (antes: o resumo e o relatório inteiro, sem o botão)
   if (osCancelada(os.status)) return <DocumentoCancelado />;
   // DOC-23: as fotos não vão dentro do HTML; cada uma aponta para /relatorio/aceite/<token>/foto/<ref> (miniatura; a cheia no toque)
-  const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", cliente: true });
+  const r = await relatorioInterno(os.id, aceite.empresaId, { fotos: "referencia", cliente: true, atualizarResumo: true });
   if (!r) notFound();
   const dados = linkarDocumento(r.dados, { base: `/relatorio/aceite/${encodeURIComponent(token)}/foto` });
-  const [config, executadoPor] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId)]);
+  const [config, executadoPor, marca] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId), getPortalBranding(aceite.empresaId)]);
   const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta
   const sessao = await getPortalSession().catch(() => null);
@@ -52,7 +64,8 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
     <div className="min-h-screen flex flex-col" data-pagina-aceite={confirmado ? "CONFIRMADO" : disponivel ? "PENDENTE" : "INDISPONIVEL"}>
       <header className="bg-white border-b border-surface-border py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
-          <FrivoLogo size="sm" showSubtitle={false} variant="dark" />
+          {/* G5: o link vai só para o cliente: o topo é o da empresa da OS (logo e nome), nunca o do Frivo */}
+          <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
           {noPortal && <Link href="/portal/dashboard" className="text-sm font-medium text-primary-600 hover:underline" data-voltar-portal>Voltar ao portal</Link>}
         </div>
       </header>
@@ -63,15 +76,14 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
           <section className="bg-white rounded-card shadow-card p-5 sm:p-6 space-y-3" data-aceite-resumo>
             <p className="text-xs uppercase tracking-wider text-ink-muted flex items-center gap-1.5"><ClipboardCheck className="w-4 h-4" aria-hidden /> Confirmação de serviço · {empresaNome}</p>
             <h1 className="text-2xl font-bold text-ink" data-aceite-os>{numero}</h1>
+            {/* G8: o local atendido junto do número */}
+            {dados.local && <p className="-mt-2 text-base font-semibold text-ink break-words" data-aceite-local>{dados.local.nome}</p>}
             <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div><dt className="text-xs text-ink-muted">Serviço</dt><dd className="font-medium text-ink" data-aceite-servico>{servico}</dd></div>
-              <div><dt className="text-xs text-ink-muted">Concluído em</dt><dd className="font-medium text-ink" data-aceite-data>{os.dataConclusao ? formatarData(os.dataConclusao) : "—"}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Concluído em</dt><dd className="font-medium text-ink" data-aceite-data>{os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy HH:mm") : "—"}</dd></div>
               <div><dt className="text-xs text-ink-muted">Equipamentos atendidos</dt><dd className="font-medium text-ink" data-aceite-equipamentos>{atendidos}</dd></div>
             </dl>
-            <div>
-              <p className="text-xs text-ink-muted">O que foi pedido</p>
-              <p className="text-sm text-ink whitespace-pre-wrap break-words">{dados.solicitacao}</p>
-            </div>
+            {/* Jornada 20/12: "O que foi pedido" saiu daqui: o mesmo texto vem logo abaixo, em "Descrição do serviço" */}
             {confirmado ? (
               <div className="bg-ok-claro border border-ok/20 rounded-lg px-4 py-3 flex items-start gap-2" data-aceite-confirmado={comRessalva ? "RESSALVA" : "SIMPLES"}>
                 <CheckCircle2 className="w-5 h-5 text-ok-texto shrink-0 mt-0.5" aria-hidden />

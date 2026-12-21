@@ -183,6 +183,8 @@ const abrirMeuDia = async (usuario: Record<string, unknown> = {}) => {
 };
 async function lerQr(valor: string) {
   leitura.valor = valor;
+  // Nova tela inicial (direção A): o leitor fica na gaveta do "+" acima da barra de baixo
+  await clicar($("[data-botao-mais]"));
   await clicar($("[data-ler-qr-dia]"));
   await clicar($("[data-ler-falso]"));
   await esperar(12);
@@ -190,14 +192,18 @@ async function lerQr(valor: string) {
 
 /* ═════════════════════ QR no Meu dia ═════════════════════ */
 describe("Ler QR do equipamento (Meu dia)", () => {
-  it("o atalho está no Meu dia (linha QR · Despesa · Comissões), grande, com texto; some sem o módulo QR Codes", async () => {
+  it("o leitor está no '+' do Meu dia (gaveta com Escanear etiqueta e Lançar despesa), grande, com texto; some sem o módulo QR Codes", async () => {
     await abrirMeuDia();
-    const b = $("[data-atalhos-dia] [data-ler-qr-dia]")!;
-    expect(texto(b)).toBe("Ler QR");
-    expect(b.getAttribute("aria-label")).toBe("Ler QR do equipamento");
+    expect($("[data-atalhos-dia]")).toBeNull(); // a fileira do topo saiu
+    const mais = $("[data-botao-mais]")!;
+    expect(mais.className).toMatch(/\bw-14\b/); // 56 px
+    await clicar(mais);
+    const b = $("[data-gaveta-mais] [data-ler-qr-dia]")!;
+    expect(texto(b)).toBe("Escanear etiquetaAbre o equipamento pelo QR"); // o nome e, embaixo, o detalhe
     expect(b.className).toContain("touch-target");
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await abrirMeuDia({ qrcodes: false });
+    if ($("[data-botao-mais]")) await clicar($("[data-botao-mais]"));
     expect($("[data-ler-qr-dia]")).toBeNull();
   });
   it("equipamento na OS de hoje (já no local): abre o equipamento DENTRO da OS — nada gravado", async () => {

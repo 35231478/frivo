@@ -199,7 +199,7 @@ describe("barra inferior do app: Meu dia · Agenda · Perfil", () => {
 
   it("só a barra inferior vibra: o atalho do topo (foto → Perfil) não", async () => {
     const vibrate = vi.fn(() => true); navegador(vibrate);
-    await abrirApp();
+    await abrirApp(USUARIO, "/tecnico?ver=agenda"); // a foto fica no topo das abas fora do Meu dia (direção A, 20/12)
     await act(async () => { $<HTMLButtonElement>("[data-avatar-topo]")!.click(); });
     await esperarAte(() => vista() === "perfil", "perfil");
     expect(vibrate).not.toHaveBeenCalled();

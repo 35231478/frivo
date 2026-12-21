@@ -43,9 +43,12 @@ export function CancelarContagem({ id, numero, depois, compacto }: { id: string;
       <Button type="button" variant="secondary" size={compacto ? "sm" : undefined} onClick={() => { setMotivo(""); setErro(""); setAberto(true); }} data-cancelar={id}>
         <X className="w-4 h-4" /> Cancelar contagem
       </Button>
-      <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo={`Cancelar a contagem ${numero}`} tamanho="sm">
+      <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo={`Cancelar a contagem ${numero}?`} tamanho="sm">
         <form onSubmit={cancelar} className="space-y-3" noValidate data-form-cancelar-contagem>
-          <Input value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(""); }} placeholder="Motivo" maxLength={500} aria-label="Motivo" error={!!erro} data-motivo-cancelamento />
+          {/* VO-20: o motivo é obrigatório; com rótulo e asterisco, como o "Quem vai contar" ao lado */}
+          <FormField label="Motivo" required name="motivoCancelamento">
+            <Input value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(""); }} maxLength={500} error={!!erro} name="motivoCancelamento" data-motivo-cancelamento />
+          </FormField>
           {erro && <p role="alert" className="text-sm text-atrasado">{erro}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setAberto(false)}>Voltar</Button>

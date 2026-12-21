@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { GaleriaImagens } from "@/components/ui/galeria-imagens";
 import { ROTA_FOTO, srcDaFoto } from "@/lib/arquivos/foto-equipamento-ref";
+import { plural } from "@/lib/texto/plural";
 import { aliviarFotos } from "@/lib/imagem-cliente";
 import { AvisoSerieDuplicada } from "@/components/equipamentos/aviso-serie-duplicada";
 import { Bloco, Opcionais } from "@/components/ui/bloco-cadastro";
@@ -113,6 +114,8 @@ type Aba = "identificacao" | "localizacao" | "tecnicos";
 interface EquipamentoFormProps {
   initialData?: any;
   unidadeIdFixo?: string;
+  /** Novo vindo da lista filtrada por cliente (?clienteId=): o cliente já vem escolhido. */
+  clienteIdInicial?: string;
   abaInicial?: string;
   /** De onde a pessoa veio (?de= da página, como nas equipes: o PMOC, a ficha, a lista). Só caminho interno vale. */
   voltar?: string | null;
@@ -120,7 +123,7 @@ interface EquipamentoFormProps {
 
 const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos"];
 
-export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar }: EquipamentoFormProps) {
+export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, abaInicial, voltar }: EquipamentoFormProps) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const isEditing = !!initialData;
@@ -140,7 +143,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
   // Os valores como estão no banco (data URL antiga ou "arquivo:"): voltam iguais ao salvar; a tela mostra por srcFoto
   const [fotos, setFotos] = useState<string[]>(initialData?.fotos ?? []);
   const srcFoto = (v: string) => srcDaFoto(v, ROTA_FOTO.escritorio(initialData?.id ?? "novo"));
-  const [clienteId, setClienteId] = useState<string>(initialData?.unidade?.clienteId ?? "");
+  const [clienteId, setClienteId] = useState<string>(initialData?.unidade?.clienteId ?? clienteIdInicial ?? "");
   const [clientes, setClientes] = useState<{ id: string; nome: string; nomeFantasia?: string | null }[]>([]);
   const [carregandoClientes, setCarregandoClientes] = useState(true);
   const [unidades, setUnidades] = useState<UnidadeItem[]>([]);
@@ -198,6 +201,20 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
       .catch(() => {})
       .finally(() => setCarregandoClientes(false));
   }, []);
+
+  // Novo com o local já escolhido (?unidadeId=, do PMOC, da condensadora, da lista filtrada por local): o cliente
+  // vem do local, para o Cliente e o Local aparecerem preenchidos (antes o contador marcava o Local e os dois
+  // campos ficavam vazios).
+  useEffect(() => {
+    if (initialData || !unidadeIdFixo || clienteId) return;
+    let vivo = true;
+    fetch(`/api/unidades/${encodeURIComponent(unidadeIdFixo)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((u: { clienteId?: string } | null) => { if (vivo && u?.clienteId) setClienteId(u.clienteId); })
+      .catch(() => {});
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unidadeIdFixo]);
 
   // Carrega unidades ao escolher cliente
   useEffect(() => {
@@ -574,7 +591,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
         <div className="sticky bottom-20 lg:bottom-4 z-20" data-barra-acoes>
           <div>
             <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
-              <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `Faltam ${obrigatorios.length - feitos} campo(s) obrigatório(s).`}</span>
+              <span className="text-xs text-ink-muted hidden sm:inline">{feitos === obrigatorios.length ? "Campos obrigatórios preenchidos." : `${obrigatorios.length - feitos === 1 ? "Falta" : "Faltam"} ${plural(obrigatorios.length - feitos, "campo obrigatório", "campos obrigatórios")}.`}</span>
               <div className="flex items-center gap-2 ml-auto">
                 <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
                 <Button type="button" onClick={salvar} loading={salvando}>Cadastrar equipamento</Button>
@@ -601,7 +618,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
               <div className="w-12 h-12 rounded-lg bg-surface-alt border border-surface-border flex items-center justify-center shrink-0"><Thermometer className="w-6 h-6 text-ink-subtle" /></div>
             )}
           <div className="min-w-0">
-            <h2 className="font-semibold text-ink truncate">{isEditing ? nomeExibicao : (form.marca || form.modelo || form.nome ? nomeExibicao : "Novo equipamento")}</h2>
+            <h2 className="font-semibold text-ink truncate">{nomeExibicao}</h2>
             <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
               {form.tipo && <TipoBadge tipo={tipoVisual} label={tipoLabel ?? undefined} />}
               <StatusSelo ativo={ativo} />
@@ -611,7 +628,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
         </div>
         <div className="flex items-center gap-2 shrink-0 ml-auto">
           <Button type="button" variant="secondary" onClick={() => router.back()}>Cancelar</Button>
-          <Button type="button" onClick={salvar} loading={salvando}>{isEditing ? "Salvar" : "Cadastrar"}</Button>
+          <Button type="button" onClick={salvar} loading={salvando}>Salvar</Button>
         </div>
       </div>
 

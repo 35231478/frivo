@@ -22,6 +22,7 @@ import {
   VALIDADE_LINK_DIAS, type AlvoArt, type DadosRenovacao, type RenovacaoInput,
 } from "@/lib/arts/art";
 import { configArt, ErroArt, espelhar } from "@/lib/arts/art-server";
+import { plural } from "@/lib/texto/plural";
 
 const DIA_MS = 86_400_000;
 const brData = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10).split("-").reverse().join("/") : null);
@@ -85,7 +86,7 @@ export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId
     : [];
   const tr = totalTr(equips.map((e) => e.capacidade));
   const sistemas = [...new Set(equips.map((e) => e.tipoEquipamento?.nome ?? LABELS_TIPO_EQUIPAMENTO[e.tipo] ?? e.tipo))];
-  const trTotal = equips.length && tr.tr > 0 ? `${formatarTr(tr.tr)}${tr.semCapacidade ? ` (${tr.semCapacidade} equipamento(s) sem capacidade cadastrada)` : ""}` : null;
+  const trTotal = equips.length && tr.tr > 0 ? `${formatarTr(tr.tr)}${tr.semCapacidade ? ` (${plural(tr.semCapacidade, "equipamento", "equipamentos")} sem capacidade cadastrada)` : ""}` : null;
 
   const termino = item ? (item.termino ?? art.termino) : art.termino;
   const inicio = item ? (item.inicio ?? art.inicio) : art.inicio;
