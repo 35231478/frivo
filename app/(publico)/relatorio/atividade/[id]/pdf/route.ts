@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   // Anotação 07/12: os mesmos executores dão o "Quem atendeu" (com a foto de perfil, que também entra na versão)
   const { empresaId: emp, id: ativId, tecnicoId, equipe } = dados.atividade;
   const executores = await executadoPorDaAtividade(ativId, emp);
-  const executadoPor = await executadoPorConforme(emp, "cliente", async () => executores);
+  const executadoPor = await executadoPorConforme(emp, async () => executores);
   const comFoto = dados.conteudo.fotoQuemAtendeu;
   const quem = {
     pessoas: quemAtendeu(executores, tecnicoId),

@@ -31,7 +31,7 @@ const os = (extra: Partial<OsParaRelatorio> = {}): OsParaRelatorio => ({
   ...extra,
 } as OsParaRelatorio);
 
-const html = (o = os()) => renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados: montarRelatorioOs(o, null), config: CONFIG_RELATORIO_PADRAO, versao: "cliente" }));
+const html = (o = os()) => renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados: montarRelatorioOs(o, null), config: CONFIG_RELATORIO_PADRAO }));
 const texto = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 describe("G8: o topo do relatório do cliente", () => {

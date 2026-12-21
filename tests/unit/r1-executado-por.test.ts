@@ -123,12 +123,11 @@ describe("configuração por empresa (Impressão da OS/relatório)", () => {
     expect(SECOES_RELATORIO.find((s) => s.id === "executadoPor")?.label).toBe("Executado por");
     expect(CONFIG_RELATORIO_PADRAO.executadoPor).toEqual({ ativo: true, cliente: true });
   });
-  it("configuração salva antes da seção existir: sai ligada; desligada some nas duas versões", () => {
+  it("configuração salva antes da seção existir: sai ligada; desligada some (relatório único)", () => {
     const antiga = mesclarConfigRelatorio({ fotos: { ativo: false, cliente: false } });
-    expect(mostraSecao(antiga, "executadoPor", "cliente")).toBe(true);
+    expect(mostraSecao(antiga, "executadoPor")).toBe(true);
     const desligada = mesclarConfigRelatorio({ executadoPor: { ativo: false, cliente: true } });
-    expect(mostraSecao(desligada, "executadoPor", "cliente")).toBe(false);
-    expect(mostraSecao(desligada, "executadoPor", "interna")).toBe(false);
+    expect(mostraSecao(desligada, "executadoPor")).toBe(false);
   });
 });
 

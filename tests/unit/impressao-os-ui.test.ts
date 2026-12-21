@@ -42,27 +42,26 @@ const $ = <T extends Element = HTMLElement>(sel: string) => caixa.querySelector(
 const clicar = async (el: Element | null) => { await act(async () => { (el as HTMLElement).click(); }); };
 const linha = (id: string) => $(`[data-secao="${id}"]`)!;
 const chave = (id: string) => linha(id).querySelector('[role="switch"]') as HTMLButtonElement;
-const quem = (id: string, q: "cliente" | "interno") => linha(id).querySelector(`[data-quem="${q}"]`) as HTMLButtonElement;
-const contas = () => [$("[data-conta=cliente]")!.textContent, $("[data-conta=interna]")!.textContent];
+const conta = () => $("[data-conta-secoes]")!.textContent;
 const botao = (t: string) => [...caixa.querySelectorAll("button")].find((b) => b.textContent?.trim() === t) ?? null;
 
 describe("tela Impressão da OS", () => {
-  it("mudar quem vê e ligar/desligar atualiza os contadores; salvar envia tudo", async () => {
+  // Relatório único (decisão do Edione, 21/12): sem "Cliente vê / Só interno"; um interruptor por seção, um contador
+  it("um interruptor por seção atualiza o contador; ligar grava as duas chaves juntas; salvar envia tudo", async () => {
     await montar();
-    expect(contas()).toEqual(["11", "14"]); // R1: + "Executado por"; A25: + "Previstos e vinculados" (só interna); parte 15: + "Valores" (os dois)
-    expect(quem("tempos", "interno").getAttribute("aria-checked")).toBe("true");
-    await clicar(quem("tempos", "cliente"));
-    expect(contas()).toEqual(["12", "14"]);
-    await clicar(quem("fotos", "interno"));
-    expect(contas()).toEqual(["11", "14"]);
+    expect(conta()).toBe("11"); // os padrões "só interno" (previstos, não atendidos e horários) não aparecem
+    expect(linha("tempos").querySelector("[data-quem]")).toBeNull();
+    expect(chave("tempos").getAttribute("aria-checked")).toBe("false");
+    await clicar(chave("tempos"));
+    expect(chave("tempos").getAttribute("aria-checked")).toBe("true");
+    expect(conta()).toBe("12");
     await clicar(chave("equipe"));
     expect(chave("equipe").getAttribute("aria-checked")).toBe("false");
-    expect(contas()).toEqual(["10", "13"]);
-    expect(quem("equipe", "cliente").disabled).toBe(true); // desligada: escolha travada
+    expect(conta()).toBe("11");
     await clicar(botao("Salvar"));
     expect(enviados).toEqual([{ url: "/api/configuracoes/impressao-os", metodo: "PUT", corpo: {
       ...CONFIG_RELATORIO_PADRAO,
-      tempos: { ativo: true, cliente: true }, fotos: { ativo: true, cliente: false }, equipe: { ativo: false, cliente: true },
+      tempos: { ativo: true, cliente: true }, equipe: { ativo: false, cliente: false },
       // Leva J: "Mostrar especialidades do técnico" vai junto (padrão ligado)
       mostrarEspecialidadesTecnico: true,
     } }]);
@@ -72,24 +71,24 @@ describe("tela Impressão da OS", () => {
     expect($('[role="alert"]')).toBeNull();
   });
 
-  it("erro da API aparece; restaurar padrão volta tudo", async () => {
-    await montar(true, { ...CONFIG_RELATORIO_PADRAO, fotos: { ativo: false, cliente: true } });
-    expect(contas()).toEqual(["10", "13"]);
+  it("o valor antigo 'só interno' (ativo sem cliente) aparece desligado; erro da API aparece; restaurar padrão volta tudo", async () => {
+    await montar(true, { ...CONFIG_RELATORIO_PADRAO, fotos: { ativo: true, cliente: false } });
+    expect(chave("fotos").getAttribute("aria-checked")).toBe("false");
+    expect(conta()).toBe("10");
     resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
     await clicar(botao("Salvar"));
     expect($('[role="alert"]')!.textContent).toBe("Sem permissão para esta ação");
     await clicar(botao("Restaurar padrão"));
-    expect(contas()).toEqual(["11", "14"]);
+    expect(conta()).toBe("11");
     expect($('[role="alert"]')).toBeNull();
   });
 
   it("sem permissão de gerenciar: tudo travado e sem Salvar", async () => {
     await montar(false);
     expect(chave("fotos").disabled).toBe(true);
-    expect(quem("fotos", "interno").disabled).toBe(true);
     expect(botao("Salvar")).toBeNull();
     expect($("[data-somente-leitura]")).not.toBeNull();
     await clicar(chave("fotos"));
-    expect(contas()).toEqual(["11", "14"]);
+    expect(conta()).toBe("11");
   });
 });

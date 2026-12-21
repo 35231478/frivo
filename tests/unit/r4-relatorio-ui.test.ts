@@ -328,7 +328,7 @@ describe("Configurações › Impressão da OS: relatório da atividade por tipo
     expect($$("[data-grupo-secoes]").map((g) => g.dataset.grupoSecoes)).toEqual(["todos", "HIGIENIZACAO"]);
     expect($$("[data-secao-atividade]").map((s) => s.dataset.secaoAtividade)).toEqual(["situacaoEquipamento", "fotoQuemAtendeu", "acompanhante", "conclusao", "higienizacaoProduto", "higienizacaoMetodo"]);
     // o contador das seções da OS não muda com as seções da atividade (parte 15: + "Valores", a linha de totais da OS)
-    expect($("[data-conta='cliente']")!.textContent).toBe("11");
+    expect($("[data-conta-secoes]")!.textContent).toBe("11");
     const sel = $("[data-tipo-os='t1'] select") as HTMLSelectElement;
     expect([...sel.options].map((o) => o.textContent)).toEqual(["Padrão", "Vistoria", "Higienização"]);
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "VISTORIA"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -337,7 +337,8 @@ describe("Configurações › Impressão da OS: relatório da atividade por tipo
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(prod, "Bactericida Fictício"); prod.dispatchEvent(new Event("input", { bubbles: true })); });
     await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === "Salvar")!.click(); });
     expect(corpo.modelosPorTipo).toEqual({ t1: "VISTORIA", t2: "HIGIENIZACAO" });
-    expect(corpo.acompanhante).toEqual({ ativo: false, cliente: true });
+    // relatório único (21/12): um interruptor só, que liga e desliga para todos
+    expect(corpo.acompanhante).toEqual({ ativo: false, cliente: false });
     expect("vistoriaDefeitos" in corpo).toBe(false);
     expect(corpo.higienizacao).toMatchObject({ produto: "Bactericida Fictício" });
   });

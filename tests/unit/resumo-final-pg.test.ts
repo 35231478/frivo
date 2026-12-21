@@ -105,7 +105,7 @@ describe.skipIf(!URL_PG)("o resumo da OS na conclusão e no link do cliente (Pos
 
   it("sem a IA, o relatório do cliente não mostra o resumo da manhã: mostra o do técnico", async () => {
     const { relatorioInterno } = await import("@/lib/relatorio-os/dados");
-    const r = (await relatorioInterno("osC", "e1", { cliente: true, atualizarResumo: true }))!;
+    const r = (await relatorioInterno("osC", "e1", { atualizarResumo: true }))!;
     expect(r.dados.resumoOs).toBe(DO_TECNICO);
     expect(await resumoGravado("osC")).toBe(VELHO); // nada gravado sem a IA
   });
@@ -117,7 +117,7 @@ describe.skipIf(!URL_PG)("o resumo da OS na conclusão e no link do cliente (Pos
     expect(ia.beta.messages.create.mock.calls[0][0].messages[0].content).toContain(DO_TECNICO);
     expect(await resumoGravado("osA")).toMatch(/^Fizemos a higienização/);
     const { relatorioInterno } = await import("@/lib/relatorio-os/dados");
-    expect((await relatorioInterno("osA", "e1", { cliente: true }))!.dados.resumoOs).toMatch(/^Fizemos a higienização/);
+    expect((await relatorioInterno("osA", "e1"))!.dados.resumoOs).toMatch(/^Fizemos a higienização/);
     // o uso fica no registro da IA
     expect(await prisma.iaUso.count({ where: { empresaId: "e1", pergunta: { contains: "conclusão da OS" } } })).toBe(1);
     expect(await atualizarResumoDaOs("osA", "e1", { origem: "link do cliente", cliente: ia })).toBe("em-dia");
@@ -130,7 +130,7 @@ describe.skipIf(!URL_PG)("o resumo da OS na conclusão e no link do cliente (Pos
     expect(await atualizarResumoDaOs("osMao", "e1", { origem: "link do cliente", cliente: ia })).toBe("em-dia");
     expect(ia.beta.messages.create).not.toHaveBeenCalled();
     const { relatorioInterno } = await import("@/lib/relatorio-os/dados");
-    expect((await relatorioInterno("osMao", "e1", { cliente: true }))!.dados.resumoOs).toBe("Escrito à mão pelo escritório.");
+    expect((await relatorioInterno("osMao", "e1"))!.dados.resumoOs).toBe("Escrito à mão pelo escritório.");
   });
 
   it("a IA demorou mais que o limite: o link não espera, sai o do técnico; a resposta grava quando chega", async () => {
@@ -138,7 +138,7 @@ describe.skipIf(!URL_PG)("o resumo da OS na conclusão e no link do cliente (Pos
     const ia = iaFalsa("Resumo que chegou atrasado.", 400);
     expect(await atualizarResumoDaOs("osB", "e1", { origem: "link do cliente", cliente: ia, limiteMs: 50 })).toBe("demorou");
     const { relatorioInterno } = await import("@/lib/relatorio-os/dados");
-    expect((await relatorioInterno("osB", "e1", { cliente: true }))!.dados.resumoOs).toBe(DO_TECNICO);
+    expect((await relatorioInterno("osB", "e1"))!.dados.resumoOs).toBe(DO_TECNICO);
     await new Promise((r) => setTimeout(r, 700));
     expect(await resumoGravado("osB")).toBe("Resumo que chegou atrasado.");
   });

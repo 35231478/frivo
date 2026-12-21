@@ -41,7 +41,7 @@ const os = (extra: Partial<OsParaRelatorio> = {}): OsParaRelatorio => ({
 });
 const html = (op: { idioma?: "pt" | "en" | "es"; recolher?: boolean; o?: OsParaRelatorio; config?: typeof CONFIG_RELATORIO_PADRAO } = {}) =>
   renderToStaticMarkup(createElement(RelatorioOsDocumento, {
-    dados: montarRelatorioOs(op.o ?? os(), null), config: op.config ?? CONFIG_RELATORIO_PADRAO, versao: "cliente", idioma: op.idioma, recolher: op.recolher,
+    dados: montarRelatorioOs(op.o ?? os(), null), config: op.config ?? CONFIG_RELATORIO_PADRAO, idioma: op.idioma, recolher: op.recolher,
   }));
 
 describe("idioma do relatório", () => {
