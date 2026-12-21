@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 /**
  * Seleção de linhas numa lista — a parte que a `TabelaPro` e os cartões do celular precisam: QUAIS
@@ -28,6 +29,8 @@ interface CtxLinhas {
   alternar: (id: string, marcar?: boolean) => void;
   alternarPagina: (marcar: boolean) => void;
   limpar: () => void;
+  /** false no perfil somente leitura (Contador): a lista não oferece caixas de seleção nem lote */
+  ativa: boolean;
 }
 const SelecaoLinhasCtx = createContext<CtxLinhas | null>(null);
 
@@ -37,12 +40,19 @@ export function useSelecaoLinhas() {
   return c;
 }
 
+/** Se a lista em volta oferece seleção (false no somente leitura): a tela tira a coluna das caixas */
+export const useComSelecao = () => useSelecaoLinhas().ativa;
+
 /**
  * Seleção simples da página: marcar/desmarcar uma linha ou a página inteira. Quando a página muda
  * (outros ids: filtro, período, paginação), a seleção zera — assim o que está marcado está sempre
  * na tela, e o painel de totais soma o que o usuário vê.
+ * No perfil somente leitura (Contador) não há seleção: a página não tem ids marcáveis e as caixas não aparecem
+ * (sem seleção, sem lote; o servidor recusa o lote de qualquer forma).
  */
-export function SelecaoLinhasProvider({ idsPagina, children }: { idsPagina: string[]; children: ReactNode }) {
+export function SelecaoLinhasProvider({ idsPagina: idsDaPagina, children }: { idsPagina: string[]; children: ReactNode }) {
+  const ativa = !usePermissoes().somenteLeitura;
+  const idsPagina = useMemo(() => (ativa ? idsDaPagina : []), [ativa, idsDaPagina]);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const chave = idsPagina.join("|");
   const anterior = useRef(chave);
@@ -51,12 +61,13 @@ export function SelecaoLinhasProvider({ idsPagina, children }: { idsPagina: stri
   }, [chave]);
 
   const alternar = useCallback((id: string, marcar?: boolean) => {
+    if (!ativa) return;
     setSelecionados((s) => {
       const n = new Set(s);
       if (marcar ?? !n.has(id)) n.add(id); else n.delete(id);
       return n;
     });
-  }, []);
+  }, [ativa]);
   const alternarPagina = useCallback((marcar: boolean) => {
     setSelecionados((s) => {
       const n = new Set(s);
@@ -66,7 +77,7 @@ export function SelecaoLinhasProvider({ idsPagina, children }: { idsPagina: stri
   }, [idsPagina]);
   const limpar = useCallback(() => setSelecionados(new Set()), []);
 
-  const value = useMemo<CtxLinhas>(() => ({ selecionados, idsPagina, alternar, alternarPagina, limpar }), [selecionados, idsPagina, alternar, alternarPagina, limpar]);
+  const value = useMemo<CtxLinhas>(() => ({ selecionados, idsPagina, alternar, alternarPagina, limpar, ativa }), [selecionados, idsPagina, alternar, alternarPagina, limpar, ativa]);
   return (
     <SelecaoLinhasCtx.Provider value={value}>
       <SelecionadosProvider selecionados={selecionados}>{children}</SelecionadosProvider>
@@ -79,7 +90,8 @@ const clsCheckbox = CAIXA_MARCAR;
 /** Caixa de uma linha (mesma cara da seleção em massa). Não deixa o clique "vazar" para a linha/link.
  *  No celular a área de toque é de 44 px (o <label> em volta marca e desmarca), sem mudar a altura da linha. */
 export function CheckboxSelecao({ id, rotulo, className, ...resto }: { id: string; rotulo?: string; className?: string } & Record<`data-${string}`, string | undefined>) {
-  const { selecionados, alternar } = useSelecaoLinhas();
+  const { selecionados, alternar, ativa } = useSelecaoLinhas();
+  if (!ativa) return null;
   return (
     <label className={cn(AREA_CAIXA_MARCAR, className)} onClick={(e) => e.stopPropagation()} data-area-selecao>
       <input

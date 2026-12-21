@@ -82,7 +82,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
   const { filtros, resumo } = dados;
   // O perfil somente leitura (Contador) não abre as medições: o card Em aberto fica sem o link
   const { somenteLeitura } = usePermissoes();
-  const { selecionados } = useSelecaoLinhas();
+  const { selecionados , ativa: comSelecao } = useSelecaoLinhas();
   const selecionadas = useMemo(() => dados.notas.filter((n) => selecionados.has(n.id)), [dados.notas, selecionados]);
   const totaisSelecao = useMemo(() => totaisNotas(selecionadas), [selecionadas]);
   const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: "notas-fiscais", qAtual: filtros.q, paramBusca: "q" });
@@ -162,7 +162,8 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
                 tela="notas-fiscais"
                 atributos={{ "data-tabela": true }}
                 colunas={[
-                  { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" },
+                  // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
+                  ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
                   { id: "situacao", titulo: "Situação", largura: 200, obrigatoria: true },
                   { id: "numero", titulo: "Número", largura: 96 },
                   { id: "data", titulo: "Data", largura: 96 },
@@ -200,7 +201,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
               {dados.notas.map((n) => (
                 <li key={n.id} className={cn("p-3 space-y-2", selecionados.has(n.id) && "bg-primary-50")} data-nota={n.id} data-status={n.status} data-selecionada={selecionados.has(n.id) ? "" : undefined}>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="pt-0.5 w-4 shrink-0"><CheckboxSelecao id={n.id} rotulo={n.numero ? `nota ${n.numero}` : n.tomadorNome} /></div>
+                    {comSelecao && <div className="pt-0.5 w-4 shrink-0"><CheckboxSelecao id={n.id} rotulo={n.numero ? `nota ${n.numero}` : n.tomadorNome} /></div>}
                     <div className="min-w-0 flex-1 space-y-1">
                       <Situacao n={n} />
                       <p className="font-medium text-ink truncate">{n.tomadorNome}</p>
