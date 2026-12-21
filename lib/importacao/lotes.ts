@@ -17,6 +17,7 @@ import { motivosDaReceitaImportada, NOTA_DESFAZER_RECEITAS } from "@/lib/importa
 import { excluirReceitaImportada, recebimentoDaImportacao } from "@/lib/importacao/receitas-server";
 import { motivosDaDespesaImportada, NOTA_DESFAZER_DESPESAS } from "@/lib/importacao/despesas";
 import { excluirDespesaImportada, pagamentoDaImportacao } from "@/lib/importacao/despesas-server";
+import { contasConciliadas } from "@/lib/financeiro/conciliacao-guarda";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Delegate = {
@@ -75,6 +76,8 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
     } };
   for (const r of relacoes.filter((x) => !x.lista)) select[r.campo] = true;
   const linhas = await delegate(db, entidade).findMany({ where: { id: { in: ids }, empresaId }, select });
+  // Receita ou despesa com baixa conciliada com o extrato do banco: fica (desfazer pediria desfazer a conciliação antes)
+  const conciliadas = receita || despesa ? await contasConciliadas(db, empresaId, receita ? "receber" : "pagar", ids) : new Set<string>();
   const saida = new Map<string, string[]>();
   for (const l of linhas) {
     const motivos: string[] = [];
@@ -86,6 +89,7 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
       motivos.push("alterado depois desta importação (pela tela ou por outra planilha)");
     if (receita) motivos.push(...motivosDaReceitaImportada({ ...(l as { status: string }), recebimentosDeFora: cont.recebimentos ?? 0 }));
     if (despesa) motivos.push(...motivosDaDespesaImportada({ ...(l as { status: string }), pagamentosDeFora: cont.pagamentos ?? 0 }));
+    if (conciliadas.has(String(l.id))) motivos.push("conciliada com o extrato do banco");
     // A unidade principal é o endereço do cliente: só sai junto com ele
     if (entidade === "unidades" && l.principal && !apagando.has(`clientes:${l.clienteId}`))
       motivos.push("é a unidade principal de um cliente que fica");

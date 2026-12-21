@@ -166,19 +166,14 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
     return () => clearTimeout(t);
   }, [aberto, carregar]);
 
-  async function agir(acao: "restaurar" | "excluir") {
+  async function restaurar() {
     if (!sel.size || ocupado) return;
-    if (acao === "excluir" && !(await confirmar({
-      titulo: "Excluir lançamentos do banco?",
-      mensagem: `${sel.size === 1 ? "O lançamento arquivado sai" : `Os ${sel.size} lançamentos arquivados saem`} do Frivo. Importar o mesmo arquivo de novo ${sel.size === 1 ? "o traz" : "os traz"} de volta.`,
-      confirmarTexto: "Excluir", perigo: true,
-    }))) return;
     setOcupado(true);
     try {
-      const r = await fetch("/api/financeiro/conciliacao/itens", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao, ids: [...sel] }) });
+      const r = await fetch("/api/financeiro/conciliacao/itens", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "restaurar", ids: [...sel] }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
-      toast(acao === "restaurar" ? (d.feitos === 1 ? "Lançamento restaurado." : `${d.feitos} lançamentos restaurados.`) : (d.feitos === 1 ? "Lançamento excluído." : `${d.feitos} lançamentos excluídos.`));
+      toast(d.feitos === 1 ? "Lançamento restaurado." : `${d.feitos} lançamentos restaurados.`);
       setSel(new Set());
       await carregar();
       router.refresh();
@@ -199,7 +194,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
         )}
         <div className="text-sm text-ink"><b>{conta.nome}</b>{conta.tipo && <span className="text-ink-muted"> · {conta.tipo}</span>}</div>
         <p className="text-xs text-ink-muted">
-          Restaurado, volta para as pendentes. Se repete outro já conciliado, o dinheiro conta duas vezes.
+          Linha do banco não se exclui: fica aqui. Restaurada, volta para as pendentes.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <div>
@@ -222,8 +217,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
         </div>
         <div className="flex items-center gap-2">
           <span className="text-sm text-ink-muted">{sel.size} selecionado(s)</span>
-          <Button variant="outline" size="sm" onClick={() => agir("restaurar")} disabled={!sel.size || ocupado} data-restaurar>Restaurar</Button>
-          <Button variant="outline" size="sm" onClick={() => agir("excluir")} disabled={!sel.size || ocupado} className="text-atrasado" data-excluir-arquivados>Excluir</Button>
+          <Button variant="outline" size="sm" onClick={() => void restaurar()} disabled={!sel.size || ocupado} data-restaurar>Restaurar</Button>
         </div>
         {erro && <p className="text-sm text-atrasado">{erro}</p>}
         <div className="overflow-x-auto rounded-card border border-surface-border">

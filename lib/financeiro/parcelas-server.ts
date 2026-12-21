@@ -31,8 +31,12 @@ export const planoSchema = z.array(z.object({
 
 /** Recusa de regra com o status HTTP certo (409 = estado da conta; 400 = dado enviado) */
 export class ErroConta extends Error {
-  constructor(public status: number, mensagem: string) { super(mensagem); }
+  /** `extra`: o que a tela precisa além da mensagem (ex.: `codigo: "CONCILIADO"` e as linhas do banco ligadas) */
+  constructor(public status: number, mensagem: string, public extra?: Record<string, unknown>) { super(mensagem); }
 }
+
+/** O corpo JSON de um ErroConta nas rotas: `{ erro, ...extra }` */
+export const corpoErroConta = (e: ErroConta) => ({ erro: e.message, ...(e.extra ?? {}) });
 
 export const travarConta = (tx: Prisma.TransactionClient, id: string) => tx.$queryRaw`SELECT id FROM contas_receber WHERE id = ${id} FOR UPDATE`;
 

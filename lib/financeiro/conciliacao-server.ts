@@ -577,11 +577,8 @@ export async function restaurarItens(empresaId: string, ids: string[], db: Db = 
   const r = await db.extratoItem.updateMany({ where: { id: { in: ids }, empresaId, situacao: "ARQUIVADO" }, data: { situacao: "PENDENTE", arquivadoEm: null, arquivadoPorId: null } });
   return r.count;
 }
-/** Excluir: só a linha arquivada (a linha repetida, por exemplo). Importar o mesmo arquivo de novo a traz de volta */
-export async function excluirItensArquivados(empresaId: string, ids: string[], db: Db = prisma) {
-  const r = await db.extratoItem.deleteMany({ where: { id: { in: ids }, empresaId, situacao: "ARQUIVADO" } });
-  return r.count;
-}
+// Linha do banco nunca se exclui (como no Conta Azul): o que não serve fica arquivado, e volta pelo Restaurar.
+// Apagar faria a linha voltar a cada nova importação do mesmo período.
 
 export interface LinhaArquivada extends LinhaBanco { arquivadoEm: string | null }
 

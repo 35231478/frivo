@@ -1,3 +1,5 @@
+import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { contaConciliada } from "@/lib/financeiro/lancamento-conciliado-server";
 import { motivoEdicaoConciliada, soCamposLivres } from "@/lib/financeiro/lancamento-conciliado";
 import { z } from "zod";
@@ -222,10 +224,17 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   // D12 (05/12): o motivo é pedido e fica na conta, com a mesma regra do cancelamento em lote
   const lido = lerMotivoCancelamento(await req.json().catch(() => null));
   if (lido.erro !== undefined) return NextResponse.json({ erro: lido.erro, campo: "motivo" }, { status: 400 });
-  await prisma.$transaction([
-    prisma.contaPagar.update({ where: { id }, data: { status: "CANCELADO", motivoCancelamento: lido.motivo } }),
-    prisma.contaPagarEvento.create({ data: { empresaId, contaPagarId: id, tipo: "CANCELADA", detalhe: lido.motivo || null, usuarioId: guard.session.user.id ?? null } }),
-  ]);
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Pagamento conciliado com o extrato do banco: não cancela sem desfazer a conciliação (lib/financeiro/conciliacao-guarda)
+      await exigirSemConciliacao(tx, { empresaId, alvo: { contasPagar: [id] }, acao: "cancelar" });
+      await tx.contaPagar.update({ where: { id }, data: { status: "CANCELADO", motivoCancelamento: lido.motivo } });
+      await tx.contaPagarEvento.create({ data: { empresaId, contaPagarId: id, tipo: "CANCELADA", detalhe: lido.motivo || null, usuarioId: guard.session.user.id ?? null } });
+    });
+  } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
+    throw e;
+  }
   return NextResponse.json({ ok: true });
 }
 
