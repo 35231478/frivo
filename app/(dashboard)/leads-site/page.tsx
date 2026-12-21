@@ -56,8 +56,8 @@ export default async function LeadsSitePage({
   await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // QA-06: a lista só existe para a empresa que tem a calculadora no site (módulo "Leads do site", nasce desligado)
   const session = await exigirModuloNaPagina("leadsSite");
-  if (!pode(session!.user!.permissoes, "orcamentos", "visualizar", session!.user!.role)) redirect("/sem-permissao");
-  const empresaId = session!.user!.empresaId;
+  if (!pode(session.user.permissoes, "orcamentos", "visualizar", session.user.role)) redirect("/sem-permissao");
+  const empresaId = session.user.empresaId;
 
   const filtro = FILTROS.find((f) => f.key === status) ?? FILTROS[0];
 
@@ -70,7 +70,7 @@ export default async function LeadsSitePage({
     ...conversaoDoFiltroLead(filtro.key),
   };
   // COM-1: "Ver só os próprios" — só os leads (orçamentos) em que a pessoa é o vendedor
-  const escopo = filtroOrcamentos(session!.user);
+  const escopo = filtroOrcamentos(session.user);
 
   // UX-4 (Y5): paginação de servidor no lugar do corte fixo de 200
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);

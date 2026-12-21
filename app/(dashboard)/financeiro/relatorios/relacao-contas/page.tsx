@@ -18,7 +18,7 @@ export default async function RelacaoContasPage({ searchParams }: { searchParams
   // Um valor por parâmetro; só a engrenagem (ocultar0…) usa a lista
   const sp = Object.fromEntries(Object.entries(todos).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   const permitidos = ladosPermitidos(u);
   if (!permitidos.length) redirect("/sem-permissao");
   const agora = new Date();

@@ -35,7 +35,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
   params: Promise<{ produtoId: string }>; searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const [{ produtoId }, sp, session] = await Promise.all([params, searchParams, exigirModuloNaPagina("estoque")]);
-  const u = session!.user!;
+  const u = session.user;
   const extrato = await extratoProduto(u.empresaId, produtoId, sp);
   if (!extrato) notFound();
   const { produto: p, movimentacoes, total, pagina, porPagina, somaRazao, periodo, busca } = extrato;

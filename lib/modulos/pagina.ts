@@ -12,7 +12,7 @@
  * (O sistema já usa esse padrão: `moduloDaRota` devolvendo null significa "a página confere".)
  */
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { temModulo } from "./servidor";
 
 /**
@@ -20,9 +20,9 @@ import { temModulo } from "./servidor";
  * Devolve a sessão para a página seguir usando (ela já ia chamar `auth()` de qualquer jeito).
  */
 export async function exigirModuloNaPagina(modulo: string) {
-  const session = await auth();
-  if (!session) redirect("/sessao-encerrada");
-  const empresaId = (session.user as any).empresaId as string | undefined;
+  // Sem sessão: o login, e de volta aqui depois de entrar (lib/acesso/exigir-sessao › exigirSessao)
+  const session = await exigirSessao();
+  const empresaId = session.user.empresaId as string | undefined;
   if (empresaId && !(await temModulo(empresaId, modulo))) {
     redirect(`/sem-permissao?modulo=${encodeURIComponent(modulo)}`);
   }

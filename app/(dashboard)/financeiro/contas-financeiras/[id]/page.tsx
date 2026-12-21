@@ -31,7 +31,7 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   const p = (m: string, a: Acao) => pode(u.permissoes, m, a, u.role);
   if (!p("financeiro", "fluxoCaixa")) redirect("/sem-permissao");
   const empresaId = u.empresaId;

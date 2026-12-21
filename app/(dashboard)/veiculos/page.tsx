@@ -24,7 +24,7 @@ const selectLinha = {
 export default async function VeiculosPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // Módulo da empresa (entitlement): desligado, a rota redireciona — acima do RBAC do usuário
   const session = await exigirModuloNaPagina("veiculos");
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
   const f = lerFiltrosVeiculos(await searchParams);
   // Os dias de aviso da empresa (Configurações; padrão de fábrica 30): os chips, o filtro e o destaque da linha
   const dias = await diasAvisoVeiculoDaEmpresa(empresaId);

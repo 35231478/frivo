@@ -14,7 +14,7 @@ export default async function ChecklistVeiculoPage({ searchParams }: { searchPar
   const { veiculoId = "", aba = "" } = await searchParams;
   // Módulo da empresa (entitlement): desligado, a rota redireciona — acima do RBAC do usuário
   const session = await exigirModuloNaPagina("veiculos");
-  const u = session!.user!;
+  const u = session.user;
   const empresaId = u.empresaId;
   // O portão do middleware deixa esta tela para a página (moduloDaRota): entra quem preenche OU quem vê a frota
   const podeVer = pode(u.permissoes, "veiculos", "visualizar", u.role);

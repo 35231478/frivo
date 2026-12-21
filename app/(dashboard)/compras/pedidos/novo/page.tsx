@@ -14,7 +14,7 @@ const AJUDA = "Pedido que não vem de OS nem de orçamento, como reposição de 
 export default async function NovoPedidoAvulsoPage() {
   // Módulo da empresa (entitlement): desligado, a rota redireciona — acima do RBAC do usuário
   const session = await exigirModuloNaPagina("compras");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "compras", "gerenciar", u.role)) redirect("/sem-permissao");
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
