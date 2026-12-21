@@ -18,7 +18,7 @@ import {
   MAX_PARCELAS, descricaoParcela, motivoNaoParcelar, motivoParcialComBoleto, motivoPlanoInvalido, motivoValorRecebimento, numeroParcela,
   quitaConta, reajustarValores, saldoDaConta, type ParcelaPlano,
 } from "@/lib/financeiro/parcelas";
-import { distribuirRateio, motivoRateioInvalido, principalDoRateio, temRateio } from "@/lib/financeiro/rateio";
+import { motivoRateioInvalido, principalDoRateio, rateioPorParcela, temRateio } from "@/lib/financeiro/rateio";
 import { gravarRateio, lerRateio, redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -246,8 +246,8 @@ export interface PedidoParcelar { empresaId: string; contaId: string; parcelas: 
 /**
  * Divide a conta em parcelas (com a conta TRANCADA). A conta vira o lançamento (PARCELADO); cada
  * parcela herda cliente, categoria, centro de custo, forma e conta bancária, e ganha vencimento/valor
- * próprios. Conta com rateio (PR 3): cada parcela recebe o rateio na proporção do valor dela (centavos na
- * primeira linha), e a categoria e o centro da parcela são os da maior linha dela. Devolve as parcelas criadas.
+ * próprios. Conta com rateio (PR 3): cada parcela recebe o rateio na proporção do valor dela, e as parcelas
+ * somadas fecham com o rateio da conta (rateioPorParcela, VF-25), e a categoria e o centro da parcela são os da maior linha dela. Devolve as parcelas criadas.
  */
 export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParcelar) {
   await travarConta(tx, p.contaId);
@@ -261,7 +261,7 @@ export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParce
   const n = p.parcelas.length;
   // Rateio: o de cada parcela, conferido ANTES de mexer em qualquer coisa (parcela pequena demais não divide)
   const rateio = await lerRateio(tx, conta.id);
-  const rateios = temRateio(rateio) ? p.parcelas.map((x) => distribuirRateio(rateio, x.valor)) : null;
+  const rateios = temRateio(rateio) ? rateioPorParcela(rateio, p.parcelas.map((x) => x.valor)) : null;
   if (rateios) for (const [k, r] of rateios.entries()) {
     const motivo = motivoRateioInvalido(p.parcelas[k].valor, r);
     if (motivo) throw new ErroConta(400, `A parcela ${k + 1} é pequena demais para o rateio: ${motivo}`);
