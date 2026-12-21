@@ -5,7 +5,7 @@
  *  - o lançamento encontrado: mesmo sentido, mesmo valor, data pela preferência (exata/aproximada até 5 dias), a data
  *    mais perto ganha, no empate o movimento ganha da conta em aberto, cada lançamento do Frivo serve a uma linha só;
  *  - contadores, busca, ordem, o aviso dos meses anteriores e o aviso da baixa;
- *  - as rotas: todas pedem a permissão do extrato e usam a empresa da sessão.
+ *  - as rotas: todas pedem a permissão do extrato (as que gravam, também Conciliar extrato) e usam a empresa da sessão.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -164,7 +164,8 @@ describe("F10: as rotas da conciliação", () => {
 
   it.each(rotas.map((r) => [path.relative(dir, r), r]))("%s: permissão do extrato e a empresa da sessão", (_n, r) => {
     const s = readFileSync(r, "utf8");
-    expect(s).toMatch(/exigirPermissao\("financeiro", "fluxoCaixa"\)/);
+    // Conciliação PR5: as que gravam pedem também "Conciliar extrato" (exigirConciliar = fluxo de caixa + conciliar)
+    expect(s).toMatch(/exigirPermissao\("financeiro", "fluxoCaixa"\)|exigirConciliar\(\)/);
     expect(s).toMatch(/empresaId/);
     expect(s).not.toMatch(/body\.empresaId|searchParams\.get\("empresaId"\)/);
   });
