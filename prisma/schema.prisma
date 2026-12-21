@@ -537,6 +537,8 @@ model Empresa {
   deParasProduto          DeParaProdutoFornecedor[]
   orcamentos              Orcamento[]
   orcamentoAnexos         OrcamentoAnexo[]
+  orcamentoIaDocumentos   OrcamentoIaDocumento[]
+  orcamentoIaMensagens    OrcamentoIaMensagem[]
   orcamentoEventos        OrcamentoEvento[]
   pedidoCompraEventos     PedidoCompraEvento[]
   pedidoCompraVinculos    PedidoCompraVinculo[]
@@ -1080,6 +1082,8 @@ model Configuracao {
   faturarMesUltima       String?   @map("faturar_mes_ultima")
   faturarMesUltimaEm     DateTime? @map("faturar_mes_ultima_em")
   faturarMesUltimoResumo Json?     @map("faturar_mes_ultimo_resumo")
+  /// Frivo IA, Fase 3: o limite de gasto mensal da IA da empresa em US$ (nulo = o padrão, US$ 50 ou IA_LIMITE_MENSAL_USD)
+  iaLimiteMensalUsd      Decimal?  @map("ia_limite_mensal_usd") @db.Decimal(10, 2)
 
   empresa                 Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   checklistDiarioTemplate ChecklistTemplate? @relation(fields: [checklistDiarioTemplateId], references: [id], onDelete: SetNull)
@@ -2647,6 +2651,11 @@ model Servico {
   retCsll             Boolean  @default(false) @map("ret_csll")
   retInss             Boolean  @default(false) @map("ret_inss")
   observacaoFiscal    String?  @map("observacao_fiscal")
+  /// Reforma tributária (NT 009 da NFS-e Nacional): classificação tributária do IBS/CBS deste serviço
+  /// (cClassTrib da tabela oficial; o CST são os 3 primeiros dígitos). Vazio = o padrão da empresa
+  ibscbsClassTrib     String?  @map("ibscbs_class_trib") @db.VarChar(6)
+  /// Indicador da operação (cIndOp, Anexo VII da NFS-e Nacional). Vazio = o padrão da empresa
+  ibscbsIndOp         String?  @map("ibscbs_ind_op") @db.VarChar(6)
 
   ativo    Boolean  @default(true)
   criadoEm DateTime @default(now()) @map("criado_em")
@@ -4729,6 +4738,9 @@ model Orcamento {
   unidade            Unidade?              @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
   contatoCliente     ContatoCliente?       @relation(fields: [contatoClienteId], references: [id], onDelete: SetNull)
   anexos             OrcamentoAnexo[]
+  /// Frivo IA, Fase 3: os documentos que a IA lê e a conversa do "Elaborar com a IA"
+  iaDocumentos       OrcamentoIaDocumento[]
+  iaMensagens        OrcamentoIaMensagem[]
   eventos            OrcamentoEvento[]
   servicos           OrcamentoServico[]
   produtos           OrcamentoProduto[]
@@ -4810,6 +4822,73 @@ model OrcamentoAnexo {
   @@index([empresaId])
   @@index([chaveArquivo])
   @@map("orcamento_anexos")
+}
+
+/// FRIVO IA, Fase 3 (Entrega A): o documento da obra que a IA lê no "Elaborar com a IA" (projeto, memorial, termo de
+/// referência, edital, planilha do cliente). Não é anexo do orçamento: não vai ao cliente e vale em qualquer etapa.
+model OrcamentoIaDocumento {
+  id           String    @id @default(cuid())
+  empresaId    String    @map("empresa_id")
+  orcamentoId  String    @map("orcamento_id")
+  nome         String
+  /// "application/pdf", "text/csv" ou a planilha .xlsx (lida como texto)
+  mime         String
+  tamanho      Int
+  /// Páginas do PDF (contadas no servidor); planilha = null
+  paginas      Int?
+  /// "ENVIANDO" (as partes estão chegando) | "PRONTO" | "ERRO"
+  status       String    @default("ENVIANDO")
+  erro         String?
+  sha256       String?
+  /// O arquivo no armazenamento (privado); sem chave, os bytes ficam em orcamento_ia_documento_partes
+  chaveArquivo String?   @map("chave_arquivo")
+  /// O arquivo na área de arquivos da Anthropic (file_id); apagado lá quando o documento é excluído
+  iaArquivoId  String?   @map("ia_arquivo_id")
+  iaArquivoEm  DateTime? @map("ia_arquivo_em")
+  criadoPorId  String?   @map("criado_por_id")
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+
+  empresa   Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento                   @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+  partes    OrcamentoIaDocumentoParte[]
+
+  @@index([orcamentoId, criadoEm])
+  @@index([empresaId])
+  @@map("orcamento_ia_documentos")
+}
+
+/// As partes do envio (até 3 MB cada: o corpo da requisição na Vercel vai até 4,5 MB)
+model OrcamentoIaDocumentoParte {
+  id          String @id @default(cuid())
+  documentoId String @map("documento_id")
+  ordem       Int
+  bytes       Bytes
+
+  documento OrcamentoIaDocumento @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  @@unique([documentoId, ordem])
+  @@map("orcamento_ia_documento_partes")
+}
+
+/// A conversa do "Elaborar com a IA", salva no orçamento (a resposta guarda as citações: documento e página)
+model OrcamentoIaMensagem {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  orcamentoId String   @map("orcamento_id")
+  /// Quem perguntou (sem chave: apagar o usuário não apaga a conversa)
+  usuarioId   String?  @map("usuario_id")
+  /// "usuario" | "assistente"
+  papel       String
+  texto       String   @db.Text
+  citacoes    Json?
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  @@index([orcamentoId, criadoEm])
+  @@index([empresaId])
+  @@map("orcamento_ia_mensagens")
 }
 
 /// Linha do tempo do orçamento: envio (e-mail, WhatsApp, link), visualização, aprovação, recusa,
@@ -5007,6 +5086,9 @@ model Medicao {
   percentualFaturado Decimal? @map("percentual_faturado") @db.Decimal(6, 2)
 
   dataEnvio      DateTime? @map("data_envio")
+  /// SEG-12: o ÚLTIMO envio do link ao cliente (o `dataEnvio` guarda o primeiro). O link vale 180 dias a partir dele
+  /// (lib/publico/validade). Regravado a cada envio (lib/faturamento/aprovar-medicao-server › marcarEnviada).
+  linkEnviadoEm  DateTime? @map("link_enviado_em")
   dataAprovacao  DateTime? @map("data_aprovacao")
   dataVencimento DateTime? @map("data_vencimento")
   dataPagamento  DateTime? @map("data_pagamento")
@@ -6099,6 +6181,10 @@ model ContaPagar {
   /// fornecedor. As contas antigas ficam vazias; onde precisar de uma data, vale o vencimento.
   dataCompetencia    DateTime?        @map("data_competencia") @db.Date
   codigoReferencia   String?          @map("codigo_referencia") @db.VarChar(60)
+  /// Frivo IA, Fase 2: a chave de 44 dígitos da NF-e de que a conta foi lançada (Ler documento). Sem UNIQUE: a nota
+  /// com duplicatas vira uma conta por parcela, e a duplicidade é aviso. As contas antigas ficam vazias
+  /// (prisma/sql/2027-06-21_contas_pagar_chave_nfe.sql)
+  chaveNfe           String?          @map("chave_nfe") @db.VarChar(44)
   /// Previsão de pagamento (P6): a data em que a empresa pretende pagar. Só guardada e mostrada (coluna Pagamento,
   /// filtro, Editar); não mexe no vencimento, no status nem nos cards. Vazia = a tela mostra o vencimento
   previsaoPagamento  DateTime?        @map("previsao_pagamento") @db.Date
@@ -6174,6 +6260,7 @@ model ContaPagar {
   @@index([contaBancariaId])
   @@index([empresaId, dataCompetencia])
   @@index([lancamentoId])
+  @@index([empresaId, chaveNfe])
   @@map("contas_pagar")
 }
 
@@ -7194,6 +7281,9 @@ model IaUso {
   erro               String?
   duracaoMs          Int      @default(0) @map("duracao_ms")
   criadoEm           DateTime @default(now()) @map("criado_em")
+  /// Frivo IA, Fase 3: de onde veio a pergunta ("chat" = o chat do topo; "orcamento" = Elaborar com a IA)
+  origem             String   @default("chat")
+  orcamentoId        String?  @map("orcamento_id")
 
   @@index([empresaId, criadoEm])
   @@index([usuarioId, criadoEm])
@@ -7580,6 +7670,12 @@ model EmpresaFiscal {
   codigoMunicipio        String?   @map("codigo_municipio") @db.VarChar(7)
   municipioNome          String?   @map("municipio_nome")
   municipioUf            String?   @map("municipio_uf") @db.VarChar(2)
+  /// Reforma tributária (NT 009 da NFS-e Nacional), só para o Simples Nacional: a empresa optou por apurar
+  /// IBS e CBS pelo regime regular (LC 214/2025, art. 41)? null = ainda não informado. Vira regApIBSCBSSN
+  /// (Não = 1, IBS e CBS pelo Simples; Sim = 3, IBS e CBS pelo regime regular).
+  ibscbsRegimeRegular    Boolean?  @map("ibscbs_regime_regular")
+  /// Código da atividade do Simples Nacional (cAtvSN da NT 009: 7 a 14 ou 90); null = ainda não informado
+  codigoAtividadeSn      String?   @map("codigo_atividade_sn") @db.VarChar(2)
   /// Certificado A1: id no PlugNotas + o que foi lido do .pfx (titular, CNPJ, validade)
   certificadoId          String?   @map("certificado_id")
   certificadoTitular     String?   @map("certificado_titular")
@@ -7593,6 +7689,10 @@ model EmpresaFiscal {
   emitenteCnpj           String?   @map("emitente_cnpj") @db.VarChar(14)
   emitenteAmbiente       String?   @map("emitente_ambiente")
   emitenteSincronizadoEm DateTime? @map("emitente_sincronizado_em")
+  /// Reforma tributária: a classificação do IBS/CBS padrão da empresa (cClassTrib e cIndOp), usada por todo
+  /// serviço que não tiver a sua. null = ainda não definida
+  ibscbsClassTribPadrao  String?   @map("ibscbs_class_trib_padrao") @db.VarChar(6)
+  ibscbsIndOpPadrao      String?   @map("ibscbs_ind_op_padrao") @db.VarChar(6)
   /// NAO_CONFIGURADO | PENDENTE | ATIVO | ERRO
   status                 String    @default("NAO_CONFIGURADO")
   ultimoErro             String?   @map("ultimo_erro")
@@ -7643,6 +7743,10 @@ model NotaFiscal {
   codigoTributacao  String?   @map("codigo_tributacao")
   aliquotaIss       Decimal?  @map("aliquota_iss") @db.Decimal(5, 2)
   issRetido         Boolean   @default(false) @map("iss_retido")
+  /// Reforma tributária: a classificação do IBS/CBS que foi na nota (cClassTrib; o CST são os 3 primeiros dígitos) e o
+  /// cIndOp. Vazio = a nota foi sem o grupo IBS/CBS (emitente fora do Padrão Nacional ou sem classificação)
+  ibscbsClassTrib   String?   @map("ibscbs_class_trib") @db.VarChar(6)
+  ibscbsIndOp       String?   @map("ibscbs_ind_op") @db.VarChar(6)
   valorServicos     Decimal   @map("valor_servicos") @db.Decimal(12, 2)
   valorDesconto     Decimal   @default(0) @map("valor_desconto") @db.Decimal(12, 2)
   discriminacao     String

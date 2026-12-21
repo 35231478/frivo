@@ -106,6 +106,53 @@ function daConta(c: CamposDaConta): Form {
   };
 }
 
+/**
+ * FRIVO IA, Fase 2 — a Nova despesa aberta pela leitura de um documento (XML da NF-e, boleto, foto ou PDF): os campos
+ * lidos já vêm preenchidos e cada um diz de onde veio. "lido": veio do documento; "conferir": veio, mas a pessoa confere
+ * (valor e vencimento); "naoLido": o documento não trazia, fica vazio e marcado; "sugerido": não veio do documento, é
+ * uma sugestão (a categoria pelo histórico do fornecedor). Nada é gravado sem o Salvar.
+ */
+export type DestaqueCampo = "lido" | "conferir" | "naoLido" | "sugerido";
+export type CampoDestacavel = "contraparte" | "dataCompetencia" | "descricao" | "valor" | "codigoReferencia" | "dataVencimento" | "forma" | "categoria";
+export interface PreenchimentoDocumento {
+  campos: { contraparteId?: string; competencia?: string; descricao?: string; valor?: number | null; codigoReferencia?: string; vencimento?: string | null; forma?: string; categoriaId?: string };
+  /** As duplicatas da nota (duas ou mais): a conta abre parcelada com estes vencimentos e valores */
+  parcelas?: ParcelaPlano[];
+  destaques: Partial<Record<CampoDestacavel, DestaqueCampo>>;
+  /** A dica de um campo no lugar da padrão do destaque ("Sugerida: usada em 3 de 4 contas do fornecedor") */
+  dicas?: Partial<Record<CampoDestacavel, string>>;
+  /** O arquivo lido (XML, foto ou PDF): já entra na aba Anexo e sobe com a conta, no Salvar */
+  arquivo?: File;
+}
+const DICA_DESTAQUE: Record<DestaqueCampo, string> = {
+  lido: "Lido do documento", conferir: "Lido do documento: confira", naoLido: "Não encontrado no documento",
+  sugerido: "Sugerida pelo histórico do fornecedor",
+};
+const LIDO = "[&_input]:bg-acento-claro [&_select]:bg-acento-claro [&_[data-busca-select]]:bg-acento-claro";
+const CLASSE_DESTAQUE: Record<DestaqueCampo, string> = {
+  // (o seletor de cadastro, como o Fornecedor, é um botão [data-busca-select])
+  lido: LIDO,
+  sugerido: LIDO,
+  conferir: "[&_input]:bg-atencao-claro [&_input]:border-atencao [&_select]:bg-atencao-claro",
+  naoLido: "[&_input]:border-dashed [&_input]:border-atencao [&_select]:border-dashed [&_select]:border-atencao [&_[data-busca-select]]:border-dashed [&_[data-busca-select]]:border-atencao",
+};
+
+/** A tela preenchida pela leitura: os campos lidos por cima da Nova em branco; duplicatas viram o parcelamento */
+function doDocumento(d: PreenchimentoDocumento, contaPadraoId: string | null, categoriaInicial: string): Form {
+  const base = vazio(contaPadraoId, categoriaInicial);
+  const c = d.campos;
+  const n = d.parcelas?.length ?? 0;
+  return {
+    ...base,
+    contraparteId: c.contraparteId ?? "", competencia: c.competencia ?? base.competencia, descricao: c.descricao ?? "",
+    valor: c.valor ?? null, codigoReferencia: c.codigoReferencia ?? "", forma: c.forma ?? "",
+    categoriaId: c.categoriaId || base.categoriaId,
+    // Sem vencimento lido, fica vazio para a pessoa informar (nunca o padrão calculado, que pareceria lido)
+    vencimento: c.vencimento ?? "",
+    parcelamento: n >= 2 && OPCOES_PARCELAMENTO.includes(n) ? n : "AVISTA",
+  };
+}
+
 /** "informar": no Editar empilhado, salva e abre o Informar pagamento no lugar (PR E) */
 type Depois = "voltar" | "clonar" | "nova" | "informar";
 
@@ -199,8 +246,16 @@ export interface FormLancamentoProps {
   edicao?: EdicaoLancamento;
   /** Clonar lançamento: a Nova abre preenchida com os campos de outra conta (sem anexos, baixas nem situação) */
   copia?: CamposDaConta;
+  /** Ler documento (Frivo IA, Fase 2): a Nova abre com o que foi lido, cada campo marcado (lido, conferir, não achado) */
+  documento?: PreenchimentoDocumento;
+  /** Depois de gravar (antes de sair ou de abrir a próxima): quem abriu pela leitura limpa o que leu */
+  aoSalvar?: () => void;
+  /** Despesa: o fornecedor lido e não cadastrado, num botão "Cadastrar fornecedor" no próprio campo (já preenchido) */
+  cadastroContraparte?: { rotulo: string; valores: Record<string, string>; contexto?: string } | null;
   /** Os erros dos campos dos encaixes (campo → mensagem), conferidos junto com os da tela antes de gravar */
   validarEncaixes?: (e: EstadoDoLancamento) => Record<string, string>;
+  /** Nova: uma pergunta antes de gravar (o documento lido que já tem conta); false = não grava e a tela fica como está */
+  confirmarAntesDeSalvar?: () => Promise<boolean>;
   /**
    * Retenções na fonte (só a Nova receita): a grade do faturamento, atrás da chave "Reter impostos na fonte?". O
    * "Valor" é o da nota e a conta sai pelo líquido. `aliquotaIss`: a da empresa (a grade já a traz, desmarcada)
@@ -214,7 +269,7 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, validarEncaixes, retencao }: FormLancamentoProps) {
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao }: FormLancamentoProps) {
   const cfg = CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
@@ -238,7 +293,15 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   // Clonar: a conta antiga sem competência vale pelo vencimento em todos os relatórios; o clone já nasce com ela preenchida
   const [f, setF] = useState<Form>(() => (edicao ? daConta(edicao.conta)
     : copia ? { ...daConta(copia), competencia: copia.competencia ?? copia.vencimento ?? chaveHojeBR(), vencimento: copia.vencimento, contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
+    : documento ? doDocumento(documento, contaPadraoId, categoriaInicial)
     : vazio(contaPadraoId, categoriaInicial)));
+  // O destaque de cada campo (só na Nova aberta pela leitura de um documento): a dica embaixo e a cor do campo
+  // (o Salvar e criar nova abre a Nova em branco: os destaques vão embora com o que foi lido)
+  const [comDocumento, setComDocumento] = useState(!!documento && !edicao && !copia);
+  const destaque = (campo: CampoDestacavel) => {
+    const d = comDocumento ? documento?.destaques[campo] : undefined;
+    return d ? { hint: documento?.dicas?.[campo] ?? DICA_DESTAQUE[d], className: CLASSE_DESTAQUE[d] } : { hint: undefined, className: undefined };
+  };
   // Editar: o que a conta já não tinha (as antigas, sem competência, categoria ou vencimento) não trava a gravação
   const legado = {
     competencia: !!edicao && !edicao.conta.competencia,
@@ -263,8 +326,9 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     return () => { vivo = false; };
   }, [tipo, edicao?.contraparteTravada]);
   const upd = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
-  // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela)
-  const [anexos, setAnexos] = useState<File[]>([]);
+  // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela). O documento
+  // lido pelo Ler documento já entra aqui (a pessoa pode tirar antes de salvar)
+  const [anexos, setAnexos] = useState<File[]>(() => (cfg.temAnexo && comDocumento && documento?.arquivo ? [documento.arquivo] : []));
   const escolherAnexos = (lista: File[]) => {
     const { aceitos, erro } = conferirArquivos(lista);
     erros.definirCampo("anexos", erro);
@@ -315,7 +379,12 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   // As parcelas saem do valor, da quantidade, do 1º vencimento e do intervalo; cada linha ainda pode ser ajustada.
   // Mudou qualquer um desses, o ajuste à mão recomeça (como no Parcelar).
   const chavePlano = JSON.stringify([valorConta, qtd, vencimento, f.intervalo, f.dias]);
-  const [ajuste, setAjuste] = useState<{ chave: string; plano: ParcelaPlano[] } | null>(null);
+  // A nota com duplicatas já abre com os vencimentos e valores delas (o ajuste à mão, com a chave da tela inicial)
+  const [ajuste, setAjuste] = useState<{ chave: string; plano: ParcelaPlano[] } | null>(() => {
+    const ps = !edicao && !copia ? documento?.parcelas : undefined;
+    if (!ps || ps.length < 2 || !OPCOES_PARCELAMENTO.includes(ps.length)) return null;
+    return { chave: JSON.stringify([documento?.campos.valor ?? null, ps.length, documento?.campos.vencimento ?? "", "MENSAL", String(DIAS_INTERVALO_PADRAO)]), plano: ps };
+  });
   const planoBase = parcelado && (valorConta ?? 0) > 0 && vencimento && !motivoIntervalo ? dividirEmParcelas(valorConta!, qtd, vencimento, intervalo) : [];
   const plano = ajuste?.chave === chavePlano ? ajuste.plano : planoBase;
   const motivoPlano = parcelado && plano.length ? motivoPlanoInvalido(valorConta ?? 0, plano) : null;
@@ -411,6 +480,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   async function salvar(depois: Depois) {
     if (salvando || !validar()) return;
     setSalvando(true);
+    if (!edicao && confirmarAntesDeSalvar && !(await confirmarAntesDeSalvar().catch(() => false))) { setSalvando(false); return; }
     if (edicao) {
       try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
       return;
@@ -450,6 +520,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       } else if (falhas.length) toast(avisoAnexosNaoEnviados(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma, falhas), "erro");
       else toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
       marcarFormularioSalvo();
+      aoSalvar?.();
       if (depois === "voltar") {
         router.push(cfg.lista);
         router.refresh();
@@ -457,6 +528,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       }
       // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
       setAnexos([]);
+      setComDocumento(false);
       if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
@@ -476,20 +548,22 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               cima, competência e valor lado a lado e a descrição embaixo (grid denso) */}
           <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[minmax(0,1.2fr)_210px_minmax(0,1.8fr)_170px] gap-4" data-linha-contraparte>
             <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
-              hint={edicao?.contraparteTravada ?? undefined} className="col-span-2 lg:col-span-1">
+              hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={cn("col-span-2 lg:col-span-1", destaque("contraparte").className)}>
               {tipo === "receita"
                 ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} />
                 : <SeletorCadastro entidade="fornecedores" valor={f.contraparteId} vazio="Opcional" editavel={!edicao?.contraparteTravada}
                     disabled={!!edicao?.contraparteTravada} adicionais={opcoesColaboradores(colaboradores, f.contraparteId)}
-                    onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte} />}
+                    onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
+                    cadastroSugerido={!edicao && comDocumento ? cadastroContraparte : null} />}
             </FormField>
-            <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}>
+            <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}
+              {...destaque("dataCompetencia")}>
               <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
             </FormField>
-            <FormField label="Descrição" name="descricao" required className="col-span-2 lg:col-span-1">
+            <FormField label="Descrição" name="descricao" required hint={destaque("descricao").hint} className={cn("col-span-2 lg:col-span-1", destaque("descricao").className)}>
               <Input value={f.descricao} onChange={(e) => upd("descricao", e.target.value)} maxLength={500} />
             </FormField>
-            <FormField label={repetir ? "Valor de cada ocorrência" : comRetencao ? "Valor da nota" : "Valor"} name="valor" valor={f.valor} required>
+            <FormField label={repetir ? "Valor de cada ocorrência" : comRetencao ? "Valor da nota" : "Valor"} name="valor" valor={f.valor} required {...destaque("valor")}>
               <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} />
             </FormField>
           </div>
@@ -510,15 +584,16 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               </label>
             )}
             {!comRateio && <>
-              <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} className="col-span-2 lg:col-span-1">
+              <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} hint={destaque("categoria").hint}
+                className={cn("col-span-2 lg:col-span-1", destaque("categoria").className)}>
                 <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />
               </FormField>
               <FormField label="Centro de custo">
                 <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />
               </FormField>
             </>}
-            <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo}
-              className={cn(comRateio && (aceitaRateio ? "col-span-2 lg:col-span-1 lg:col-start-4" : "col-span-2 lg:col-span-1 lg:col-start-3"))}>
+            <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo} hint={destaque("codigoReferencia").hint}
+              className={cn(comRateio && (aceitaRateio ? "col-span-2 lg:col-span-1 lg:col-start-4" : "col-span-2 lg:col-span-1 lg:col-start-3"), destaque("codigoReferencia").className)}>
               <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} placeholder="Opcional" />
             </FormField>
           </div>
@@ -593,7 +668,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 </Select>
               </FormField>
             )}
-            <FormField label={parcelado || repetir ? "1º vencimento" : "Vencimento"} name="dataVencimento" valor={vencimento} required={!legado.vencimento}>
+            <FormField label={parcelado || repetir ? "1º vencimento" : "Vencimento"} name="dataVencimento" valor={vencimento} required={!legado.vencimento} {...destaque("dataVencimento")}>
               <InputData value={vencimento} onChange={(v) => setF((x) => ({ ...x, vencimento: v, diaCobranca: "" }))} aria-label={parcelado || repetir ? "Primeiro vencimento" : "Vencimento"} />
             </FormField>
             {parcelado && (
@@ -614,7 +689,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 </div>
               </FormField>
             )}
-            <FormField label="Forma de pagamento" className={cn(parcelado && "col-span-2 lg:col-span-1")}>
+            <FormField label="Forma de pagamento" hint={destaque("forma").hint} className={cn(parcelado && "col-span-2 lg:col-span-1", destaque("forma").className)}>
               <Select value={f.forma} onChange={(e) => upd("forma", e.target.value)}>
                 <option value="">Selecione…</option>
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}

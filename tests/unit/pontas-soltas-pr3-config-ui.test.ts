@@ -74,24 +74,28 @@ async function comPermissoes(filho: ReactNode, permissoes: Permissoes = permisso
 }
 
 describe("N9: Dashboard financeiro", () => {
-  it("Saldo previsto é uma caixa sem link; os outros cards levam à lista", async () => {
-    vi.doMock("@/lib/modulos/pagina", () => ({ exigirModuloNaPagina: async () => ({ user: { permissoes: permissoesTotais(), role: "ADMIN", empresaId: "e1" } }) }));
-    vi.doMock("@/components/financeiro/grafico-entradas-saidas", () => ({ GraficoEntradasSaidas: () => null }));
-    const conta = { valor: 100, qtd: 1 };
-    vi.doMock("@/lib/financeiro-server", () => ({
-      resumoFinanceiro: async () => ({
-        aReceberMes: { ...conta, aFaturar: { valor: 0, qtd: 0 } }, recebidoMes: conta, vencidoReceber: conta, aPagarMes: conta, pagasVencidas: conta,
-        saldoPrevisto: 250, meses: [], alertas: { vencemHoje: 0, vencemHojeReceber: 0, vencemHojePagar: 0, vencidasSemNotificacao: 0 },
+  // 18/12: o Painel financeiro virou a Visão geral do Conta Azul (o card "Saldo previsto" saiu); cada número abre a
+  // lista que ele conta e nada aponta para o próprio painel
+  it("os números levam à lista; nenhum link volta para /financeiro", async () => {
+    vi.doMock("@/lib/modulos/pagina", () => ({ exigirModuloNaPagina: async () => ({ user: { id: "u1", permissoes: permissoesTotais(), role: "ADMIN", empresaId: "e1" } }) }));
+    vi.doMock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+    vi.doMock("@/lib/modulos/servidor", () => ({ modulosDesligados: async () => new Set<string>() }));
+    const parte = { valor: 100, quantidade: 1 };
+    const lado = { vencidos: parte, hoje: parte, restante: parte };
+    vi.doMock("@/lib/dashboard/visao-geral-server", () => ({
+      carregarBlocos: async () => ({
+        "receber-pagar": { receber: lado, pagar: lado },
+        saldo: { total: 0, emBranco: 0, hrefSemConta: "/financeiro/extrato", contas: [] },
+        fluxo: { erro: true }, faturamento: { erro: true },
       }),
     }));
     const { default: Pagina } = await import("@/app/(dashboard)/financeiro/page");
     await montar(await Pagina());
-    const saldo = $("[data-card-financeiro='Saldo previsto']")!;
-    expect(saldo.querySelector("a")).toBeNull();
-    expect(saldo.querySelector("[data-card-sem-link]")?.textContent).toContain("Saldo previsto");
-    // Varredura 16/12 (item 8): abre as contas em aberto do mês (card Em aberto), as que o card conta
-    expect($("[data-card-financeiro='A receber este mês'] a")?.getAttribute("href")).toBe("/financeiro/contas-receber?card=EM_ABERTO");
+    expect($("[data-painel-titulo]")?.textContent).toBe("Painel financeiro");
+    expect($("[data-numero-painel='receber-vencidos']")?.getAttribute("href")).toMatch(/^\/financeiro\/contas-receber\?/);
+    expect($("[data-numero-painel='pagar-hoje']")?.getAttribute("href")).toMatch(/^\/financeiro\/contas-pagar\?/);
     expect([...document.querySelectorAll("a")].some((a) => a.getAttribute("href") === "/financeiro")).toBe(false);
+    expect(document.querySelector("[data-card-financeiro]")).toBeNull();
   }, 60_000);
 });
 

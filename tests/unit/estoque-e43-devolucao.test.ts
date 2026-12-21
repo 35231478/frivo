@@ -68,8 +68,8 @@ describe("E4.3 — devolução da sobra (regra pura)", () => {
 
   it("Portões 2/3: o texto junta o consumo não informado e a sobra não devolvida; null quando tudo prestado contas", () => {
     expect(textoPortaoPrestacao([M("Tubo", 5, 5, "CONSUMIDO", 3), M("Cap", 1, 1, "SEPARADO"), M("Gás", 2, 2, "CONSUMIDO", 2)]))
-      .toBe("informar o consumo de Cap 1 un e devolver ao estoque Tubo 2 un — aba Materiais & Compras");
-    expect(textoPortaoPrestacao([M("Tubo", 5, 5, "CONSUMIDO", 3)])).toBe("devolver ao estoque Tubo 2 un — aba Materiais & Compras");
+      .toBe("informar o consumo de Cap 1 un e devolver ao estoque Tubo 2 un — aba Movimentações");
+    expect(textoPortaoPrestacao([M("Tubo", 5, 5, "CONSUMIDO", 3)])).toBe("devolver ao estoque Tubo 2 un — aba Movimentações");
     expect(textoPortaoPrestacao([M("Tubo", 5, 5, "DEVOLVIDO", 3, { quantidadeDevolvida: 2 }), M("Gás", 2, 2, "CONSUMIDO", 2)])).toBeNull();
     expect(textoPortaoPrestacao([M("Tubo", 5)])).toBeNull(); // nem separado: nada a prestar contas
   });

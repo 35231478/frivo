@@ -75,6 +75,8 @@ export interface DadosFiscais {
   regimeTributario: Regime | null; regimeEspecial: RegimeEspecial | null;
   incentivoFiscal: boolean; incentivadorCultural: boolean; ambiente: Ambiente;
   codigoMunicipio: string | null; municipioNome: string | null; municipioUf: string | null;
+  /** Reforma tributária (lib/nfse/ibscbs), só do Simples Nacional; ausente = manter o que está guardado */
+  ibscbsRegimeRegular?: boolean | null; codigoAtividadeSn?: string | null;
 }
 
 /**

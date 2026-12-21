@@ -6,7 +6,7 @@
  *     muda; o X volta a mostrar todas; ligar o filtro escolhe a mesma OS nos chips; o título preso mostra só a data
  *     (a OS já está na faixa); OS sem mensagem: "Sem mensagens nesta OS".
  *  2. A TELA DO CHAT tinha altura própria (a área visível), fora da casca nova do #441: no app instalado ela terminava
- *     ~47 pt acima da barra. Agora, sem teclado, o fim dela segue a barra (--tec-barra - --tec-fundo), como os rodapés
+ *     ~47 pt acima da barra. Agora, sem teclado, o fim dela segue a barra (--tec-barra), como os rodapés
  *     das outras telas; com o teclado, a área visível (como antes).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -167,12 +167,12 @@ describe("1. no app: ligar o filtro escolhe a mesma OS nos chips", () => {
 });
 
 describe("2. a tela do Chat segue a casca do #441", () => {
-  it("sem teclado: o fim é a barra (que desce até o fim real da tela no app instalado), nada da área visível", () => {
+  it("sem teclado: o fim é a barra (app-08: inteira dentro da área do app), nada da área visível", () => {
     const p = posicaoDaTelaChat({ altura: 805, deslocamento: 0, teclado: false });
-    expect(p).toEqual({ top: "calc(var(--tec-topo, 0px) + 0px)", bottom: "calc(var(--tec-barra, 0px) - var(--tec-fundo, 0px))" });
+    expect(p).toEqual({ top: "calc(var(--tec-topo, 0px) + 0px)", bottom: "var(--tec-barra, 0px)" });
     expect(JSON.stringify(p)).not.toContain("805");
     // o mesmo fim dos botões que ficam acima da barra nas outras telas (os-moldura: ACIMA_DA_BARRA)
-    expect(readFileSync("components/tecnico/os-moldura.tsx", "utf8")).toContain("- var(--tec-fundo, 0px))` }");
+    expect(readFileSync("components/tecnico/os-moldura.tsx", "utf8")).toContain("export const ACIMA_DA_BARRA = { bottom: ALTURA_DA_BARRA } as const;");
   });
 
   it("com teclado: a área visível (a barra some, o campo encosta no teclado), como antes", () => {

@@ -189,9 +189,13 @@ export const rotuloNoConjunto = (n?: number | null, total?: number | null) => (n
 export interface NoConjunto {
   parcelaNumero?: number | null; parcelaTotal?: number | null;
   recorrenciaNumero?: number | null; recorrenciaTotal?: number | null;
+  /** Número da parcela (decisão do Edione, 18/12): a cobrança da competência do contrato ("7/12"; sem fim, "7"),
+   * calculada da vigência e da competência (lib/financeiro/serie.ts), nunca gravada */
+  contratoParcela?: number | null; contratoParcelaTotal?: number | null;
 }
 export const numeroNoConjunto = (c: NoConjunto) =>
-  rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal) ?? rotuloNoConjunto(c.recorrenciaNumero, c.recorrenciaTotal);
+  rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal) ?? rotuloNoConjunto(c.recorrenciaNumero, c.recorrenciaTotal)
+  ?? rotuloNoConjunto(c.contratoParcela, c.contratoParcelaTotal);
 
 /** "Parcela 2/3" */
 export const rotuloParcela = (c: { parcelaNumero?: number | null; parcelaTotal?: number | null }) => {
@@ -204,7 +208,9 @@ export const rotuloNaCobranca = (c: NoConjunto) => {
   const p = rotuloParcela(c);
   if (p) return p;
   const r = rotuloNoConjunto(c.recorrenciaNumero, c.recorrenciaTotal);
-  return r ? `Cobrança ${r}` : null;
+  if (r) return `Cobrança ${r}`;
+  const k = rotuloNoConjunto(c.contratoParcela, c.contratoParcelaTotal);
+  return k ? `Parcela ${k}` : null;
 };
 
 /** A descrição gravada da parcela leva " — parcela 2/3" no fim (o e-mail e o WhatsApp mandam assim) */
@@ -226,7 +232,7 @@ export function resumoDoLancamento(c: { descricao: string } & NoConjunto): strin
  */
 export function descricaoParaCobranca(c: { descricao: string } & NoConjunto): string {
   if (rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal)) return c.descricao;
-  const r = rotuloNoConjunto(c.recorrenciaNumero, c.recorrenciaTotal);
+  const r = numeroNoConjunto(c);
   return r ? `${c.descricao} — ${r}` : c.descricao;
 }
 
@@ -242,6 +248,7 @@ export function mensagemBoletoDaConta(c: NoConjunto, mensagem?: string | null): 
 export const camposDoConjunto = (c: NoConjunto & { recorrencia?: { ocorrencias: number } | null }): NoConjunto => ({
   parcelaNumero: c.parcelaNumero ?? null, parcelaTotal: c.parcelaTotal ?? null,
   recorrenciaNumero: c.recorrenciaNumero ?? null, recorrenciaTotal: c.recorrencia?.ocorrencias ?? c.recorrenciaTotal ?? null,
+  contratoParcela: c.contratoParcela ?? null, contratoParcelaTotal: c.contratoParcelaTotal ?? null,
 });
 
 /** Número e descrição da parcela a partir do lançamento: "CR-2026-0042/2" e "… — parcela 2/3" */

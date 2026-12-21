@@ -4,7 +4,7 @@
  *  - sem login: 401; sem permissão de OS: 403; supervisor de OS SEM permissão de custo: 200 mas SEM a chave custoUnit
  *    (GET da OS, catálogo do item, respostas de POST/PUT/PATCH, props da página da OS);
  *  - com Estoque › visualizar ou Orçamentos › ver custo (ou admin): o custo vem;
- *  - técnico: o painel da OS é bloqueado (403) e o catálogo vem sem custo; o app não lê custo;
+ *  - técnico: o painel da OS e o catálogo do orçamento da OS são bloqueados (403, SEG-17); o app não lê custo;
  *  - o salvar decide o custo no servidor: custo forjado é ignorado; produto que já estava mantém o custo gravado
  *    (mesmo com compra nova); produto novo pega o custo médio; o supervisor salva sem apagar o custo;
  *  - "última compra" pela OS: 403 sem a regra;
@@ -110,7 +110,10 @@ describe.skipIf(!URL_PG)("Custo na OS só com permissão (PostgreSQL real)", () 
     await prisma.atividadeOs.create({ data: { id: "aCusto", empresaId: "e1", ordemServicoId: "os1", titulo: "Instalação", tecnicoId: "t1" } });
     const tec = await catalogo("servicoId=sInst");
     await prisma.atividadeOs.delete({ where: { id: "aCusto" } });
-    expect(tec.status).toBe(200);
+    // SEG-17: mesmo na OS dele, o catálogo é do orçamento da OS no painel do escritório (o app do colaborador lança
+    // materiais pelas rotas /api/tecnico/…): 403 com o aviso do painel, e nunca o custo
+    expect(tec.status).toBe(403);
+    expect(tec.json.erro).toBe("Esta área é do painel e não fica disponível no app do técnico.");
     expect(tec.texto).not.toMatch(/custoUnit/);
   });
 

@@ -5,6 +5,7 @@ import { ListPlus } from "lucide-react";
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { toast } from "@/components/ui/avisos";
+import { plural } from "@/lib/texto/plural";
 
 /**
  * Tipos de problema do portal no padrão. Rodada 2 (B): cada tipo sugere a urgência e o tipo de OS; a lista padrão de
@@ -41,7 +42,7 @@ function CompletarPadrao({ aoCompletar }: { aoCompletar: () => void }) {
       const r = await fetch("/api/tipos-problema/padrao", { method: "POST" });
       const d = await r.json().catch(() => null);
       if (!r.ok) { toast(d?.erro ?? "Não foi possível completar a lista.", "erro"); return; }
-      toast(d.criados ? `${d.criados} tipo(s) da lista padrão acrescentado(s).` : "A lista já tem todos os tipos padrão.");
+      toast(d.criados ? `${plural(d.criados, "tipo da lista padrão acrescentado", "tipos da lista padrão acrescentados")}.` : "A lista já tem todos os tipos padrão.");
       aoCompletar();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }

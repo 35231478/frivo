@@ -164,7 +164,8 @@ describe("Categorias de produto", () => {
     await montar(createElement(CategoriasProdutoTela));
     expect($$("[data-cadastro=categorias-produto] thead th").map(txt).filter((t) => t !== "Selecionar a página").slice(0, 2)).toEqual(["Categoria", "Produtos"]);
     const linhas = $$("[data-cadastro=categorias-produto] tbody tr");
-    expect(txt(linhas[0])).toMatch(/^Peças de reposição\s*1 produto\(s\)/);
+    // VO-23 (cobertura do operacional): o plural é escrito ("1 produto"), não "1 produto(s)"
+    expect(txt(linhas[0])).toMatch(/^Peças de reposição\s*1 produto$/);
     expect(txt(linhas[1])).toMatch(/^Materiais de instalação\/consumo\s*—/);
     expect(linhas.some((l) => l.querySelector("[data-comportamento]"))).toBe(false);
     await clicar($("[data-acao=novo-cadastro]"));

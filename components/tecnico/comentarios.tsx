@@ -13,6 +13,7 @@ import { Citacao } from "@/components/chat/citacao";
 import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/lib/chat/identidade";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 import { BotaoDitar } from "@/components/tecnico/captura";
+import { COM_ROTULO, RotuloDaBarra, useRotulosNaBarra } from "@/components/tecnico/rotulo-barra";
 
 const VISIVEIS = 4;
 /** g2-58: o (i) curto (o "sem sinal, sobe sozinho" vale para tudo no app) */
@@ -58,10 +59,13 @@ export function BotaoComentarios({ x, className }: { x: ExecucaoTela; className?
   // g2-57: o número só com novos (o total em cinza aparecia sempre, sem nada a ler)
   const n = novos;
   const rotulo = novos ? `Comentários: ${novos === 1 ? "1 novo" : `${novos} novos`}` : total ? `Comentários (${total})` : "Comentários";
+  const rotulos = useRotulosNaBarra();
   return (
     <button type="button" onClick={() => irPara({ ver: "chat", c: "principal", a: x.atividade.id, daOs: true })} aria-label={rotulo} title={rotulo} data-abrir-comentarios={novos}
-      className={cn("relative inline-flex items-center justify-center rounded-full text-ink active:bg-surface-alt touch-target", className)}>
+      className={cn("relative inline-flex items-center justify-center rounded-full text-ink active:bg-surface-alt touch-target", className, rotulos && COM_ROTULO)}>
       <MessageSquare className="w-6 h-6" aria-hidden />
+      {/* G10: na barra da OS, o nome embaixo (o mesmo da barra de baixo do app) */}
+      <RotuloDaBarra texto="Chat" />
       {n > 0 && (
         <span className={cn("absolute top-0.5 right-0.5 min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold leading-5 text-center", novos ? "bg-acento text-white" : "bg-surface-linha text-ink")}
           data-contador-comentarios={n}>{n > 99 ? "99+" : n}</span>

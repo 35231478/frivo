@@ -1,0 +1,55 @@
+{
+  "suite": "desempenho",
+  "titulo": "desempenho",
+  "modo": "completo",
+  "quando": "2026-12-18T23:35:49.707Z",
+  "resumo": {
+    "verificacoes": 7,
+    "achados": 0
+  },
+  "achados": [],
+  "verificacoes": [
+    {
+      "grupo": "telas: Administrador",
+      "etapa": "telas dentro de 3 s",
+      "ok": true,
+      "detalhe": "163 de 163 telas (2 redirecionam: não são deste perfil)"
+    },
+    {
+      "grupo": "telas: Financeiro",
+      "etapa": "telas dentro de 3 s",
+      "ok": true,
+      "detalhe": "41 de 41 telas"
+    },
+    {
+      "grupo": "telas: Técnico (app)",
+      "etapa": "telas dentro de 3 s",
+      "ok": true,
+      "detalhe": "1 de 1 telas"
+    },
+    {
+      "grupo": "telas: Portal: contato administrador",
+      "etapa": "telas dentro de 3 s",
+      "ok": true,
+      "detalhe": "13 de 13 telas"
+    },
+    {
+      "grupo": "telas: Portal: contato de um local",
+      "etapa": "telas dentro de 3 s",
+      "ok": true,
+      "detalhe": "13 de 13 telas"
+    },
+    {
+      "grupo": "consultas da API",
+      "etapa": "consultas dentro do limite",
+      "ok": true,
+      "detalhe": "287 de 287 GETs"
+    },
+    {
+      "grupo": "as 10 telas mais lentas",
+      "etapa": "ranking",
+      "ok": true,
+      "detalhe": "/financeiro/faturar 1,1 s · /orcamentos/[id]/editar 0,9 s · /veiculos/checklist 0,9 s · /financeiro/medicoes 0,9 s · /ordens/[id]/relatorio 0,8 s · /orcamentos/novo 0,7 s · /financeiro/contas-pagar/[id] 0,7 s · /financeiro/contas-pagar/[id]/editar 0,7 s · /financeiro/historico 0,7 s · /financeiro/contas-bancarias 0,7 s"
+    }
+  ]
+}

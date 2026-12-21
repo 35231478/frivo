@@ -241,10 +241,10 @@ describe("o PMOC novo pela sugestão", () => {
   });
 
   it("a recusa dos equipamentos: o plano fica criado, o aviso diz o porquê e abre a aba", async () => {
-    respostas["POST /api/pmocs/pNovo/equipamentos"] = { status: 400, corpo: { erro: "Há equipamento(s) inativos ou de outro cliente na seleção." } };
+    respostas["POST /api/pmocs/pNovo/equipamentos"] = { status: 400, corpo: { erro: "A seleção tem equipamento inativo ou de outro cliente." } };
     await abrirPmoc(DA_OBRA);
     await clicar(botao("Criar PMOC"));
-    expect(texto($$("[data-toast='erro']").at(-1) ?? null)).toBe("Há equipamento(s) inativos ou de outro cliente na seleção.");
+    expect(texto($$("[data-toast='erro']").at(-1) ?? null)).toBe("A seleção tem equipamento inativo ou de outro cliente.");
     expect(nav.push).toHaveBeenCalledWith("/pmoc/pNovo?aba=equipamentos&criado=1");
   });
 

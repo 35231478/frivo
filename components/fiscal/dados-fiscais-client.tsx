@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, FileKey2, FileUp, FlaskConical, Landmark, Loader2, MapPin, PlugZap, Save, ShieldCheck, X, XCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, CheckCircle2, FileKey2, FileUp, FlaskConical, Landmark, Loader2, MapPin, PlugZap, Save, Scale, ShieldCheck, X, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { Input } from "@/components/ui/input";
@@ -16,8 +17,14 @@ import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { ACEITA_CERTIFICADO, ehArquivoCertificado, LABEL_AMBIENTE, LABEL_REGIME, REGIMES, REGIMES_ESPECIAIS, type Ambiente, type StatusEmitente } from "@/lib/nfse/regras";
 import type { EmitenteTela } from "@/lib/nfse/emitente-server";
 import { AvisoPlugNotas } from "@/components/fiscal/aviso-plugnotas";
+import { ANCORA_IBSCBS, ATIVIDADES_SN, LABEL_ATIVIDADE_SN, pedeDadosIbsCbs, pendenciasIbsCbs, type AtividadeSn } from "@/lib/nfse/ibscbs";
 
 const AJUDA_CERTIFICADO = "Arquivo do certificado digital A1, com extensão .pfx ou .p12.";
+const DICA_IBSCBS = "A partir de janeiro de 2027, a NFS-e do Simples Nacional informa estes dois dados (Nota Técnica 009 da NFS-e Nacional). Confirme com o contador.";
+const DICA_REGIME_REGULAR = "Sim, se a empresa do Simples Nacional optou por apurar IBS e CBS pelo regime regular (LC 214/2025, art. 41). Não, se apura pelo Simples.";
+const DICA_ATIVIDADE_SN = "Enquadramento da atividade no Simples Nacional (LC 123/2006), na lista da Nota Técnica 009. Vale para todas as notas da empresa.";
+const TEXTO_IBSCBS_FORA_DO_SN = "IBS e CBS são apurados pelo regime regular. A Nota Técnica 009 não pede dados extras para este regime.";
+const TEXTO_IBSCBS_MEI = "O MEI não informa o regime do IBS/CBS nem o código da atividade (Nota Técnica 009).";
 const TOM_STATUS: Record<StatusEmitente, TomStatus> = { NAO_CONFIGURADO: "previsto", PENDENTE: "atencao", ATIVO: "ok", ERRO: "atrasado" };
 
 /**
@@ -27,6 +34,7 @@ const TOM_STATUS: Record<StatusEmitente, TomStatus> = { NAO_CONFIGURADO: "previs
  */
 export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
   const [e, setE] = useState(inicial);
+  const router = useRouter();
   const [f, setF] = useState(inicial.dados);
   const [senha, setSenha] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -39,6 +47,10 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
   const [ocupado, setOcupado] = useState<"salvar" | "testar" | "municipio" | null>(null);
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro" | "aviso"; texto: string } | null>(null);
   const muda = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => { setF((s) => ({ ...s, [k]: v })); setMsg(null); };
+  // O aviso do topo abre a tela já na seção do IBS/CBS
+  const secaoIbsCbs = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (window.location.hash === `#${ANCORA_IBSCBS}`) secaoIbsCbs.current?.scrollIntoView?.({ block: "start" }); }, []);
+  const faltaIbsCbs = pendenciasIbsCbs(f.regimeTributario, f);
 
   /** Arquivo escolhido no seletor ou solto na área: só .pfx/.p12 (soltar não passa pelo filtro do seletor). Fica só na memória da tela até o envio. */
   function escolherArquivo(novo: File | null | undefined) {
@@ -79,6 +91,10 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
     corpo.append("codigoMunicipio", f.codigoMunicipio ?? "");
     corpo.append("municipioNome", f.municipioNome ?? "");
     corpo.append("municipioUf", f.municipioUf ?? "");
+    if (pedeDadosIbsCbs(f.regimeTributario)) {
+      corpo.append("ibscbsRegimeRegular", f.ibscbsRegimeRegular == null ? "" : String(f.ibscbsRegimeRegular));
+      corpo.append("codigoAtividadeSn", f.codigoAtividadeSn ?? "");
+    }
     if (arquivo) { corpo.append("certificado", arquivo); corpo.append("senha", senha); }
     if (prefLogin.trim()) corpo.append("prefeituraLogin", prefLogin.trim());
     if (prefSenha) corpo.append("prefeituraSenha", prefSenha);
@@ -87,7 +103,11 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
     try {
       const r = await fetch("/api/fiscal/emitente", { method: "POST", body: corpo });
       const d = await r.json().catch(() => ({}));
-      if (d.emitente) { setE(d.emitente); setF(d.emitente.dados); }
+      if (d.emitente) {
+        setE(d.emitente); setF(d.emitente.dados);
+        // o aviso fino do topo (IBS/CBS) é do layout: some na hora quando os dois dados ficam salvos
+        router.refresh();
+      }
       // recusado aqui (senha errada, vencido, outro CNPJ…): o arquivo fica para tentar de novo, a senha não
       if (!r.ok && !d.emitente) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar." }); return; }
       // chegou ao servidor e foi processado: a senha e o arquivo saem da tela; a prefeitura já está guardada
@@ -196,6 +216,44 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
           <ToggleSwitch label="Incentivador cultural" dica="Ative se a empresa é incentivadora cultural." checked={f.incentivadorCultural} onChange={(v) => muda("incentivadorCultural", v)} />
         </div>
       </FormSection>
+
+      <div ref={secaoIbsCbs} id={ANCORA_IBSCBS} className="scroll-mt-4" data-secao-ibscbs>
+        <FormSection title="Reforma tributária (IBS/CBS)" icon={<Scale className="w-4 h-4" />} dica={DICA_IBSCBS}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField label="Regime de tributação">
+              <Input value={f.regimeTributario ? LABEL_REGIME[f.regimeTributario] : "Escolha em Regime tributário"} readOnly disabled name="regimeTributacaoLeitura" data-regime-leitura />
+            </FormField>
+            {pedeDadosIbsCbs(f.regimeTributario) && (
+              <>
+                <FormField label="Regime regular do IBS/CBS" dica={DICA_REGIME_REGULAR}>
+                  <Select value={f.ibscbsRegimeRegular == null ? "" : String(f.ibscbsRegimeRegular)} placeholder="Escolha…" name="ibscbsRegimeRegular"
+                    onChange={(ev) => muda("ibscbsRegimeRegular", ev.target.value === "" ? null : ev.target.value === "true")}>
+                    <option value="true">Sim</option>
+                    <option value="false">Não</option>
+                  </Select>
+                </FormField>
+                <div className="sm:col-span-2">
+                <FormField label="Código da atividade do Simples Nacional" dica={DICA_ATIVIDADE_SN}>
+                  <Select value={f.codigoAtividadeSn ?? ""} placeholder="Escolha…" name="codigoAtividadeSn"
+                    onChange={(ev) => muda("codigoAtividadeSn", (ev.target.value || null) as AtividadeSn | null)}>
+                    {ATIVIDADES_SN.map((a) => <option key={a.id} value={a.id} title={a.descricao}>{LABEL_ATIVIDADE_SN[a.id]}</option>)}
+                  </Select>
+                </FormField>
+                </div>
+              </>
+            )}
+          </div>
+          {f.regimeTributario && !pedeDadosIbsCbs(f.regimeTributario) && (
+            <p className="text-xs text-ink-muted" data-ibscbs-nao-se-aplica>{f.regimeTributario === "MEI" ? TEXTO_IBSCBS_MEI : TEXTO_IBSCBS_FORA_DO_SN}</p>
+          )}
+          {faltaIbsCbs.length > 0 && (
+            <p className="text-xs text-atencao-texto flex items-start gap-1.5" data-pendencias-ibscbs>
+              <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />
+              <span>Falta para a NFS-e de 2027: {faltaIbsCbs.join("; ")}. A emissão de hoje não muda.</span>
+            </p>
+          )}
+        </FormSection>
+      </div>
 
       <FormSection title="Município da emissão" icon={<MapPin className="w-4 h-4" />} dica="Município onde a empresa emite a NFS-e, identificado pelo código IBGE de 7 dígitos.">
         <p className="text-xs text-ink-muted" data-endereco-empresa>

@@ -91,22 +91,14 @@ describe.skipIf(!URL_PG)("Resumo para o escritório na conclusão (PostgreSQL re
     const r = await retrato("aA");
     expect(r.execucao.conclusao.ok).toBe(true);
     const resumo = resumoAutomatico(r.execucao);
-    // O formato do resumo do relatório (lib/relatorio-os/resumo-equipamentos), por bloco e sala
+    // G1: o resumo escrito para o cliente (lib/relatorio-os/resumo-cliente); a lista técnica fica na tabela do relatório
     expect(resumo.split("\n")).toEqual([
-      "3 equipamentos atendidos · 1 em atenção · 1 não atendido",
-      "",
-      "Bloco A",
-      "Sala 102: Split Hi-Wall 12.000 BTU/h · LG S4. Atenção: bandeja com lodo, limpar.",
-      "",
-      "Bloco B",
-      "Sala 101: Split Hi-Wall 12.000 BTU/h · LG S4. Normal.",
-      "",
-      "Sem setor informado",
-      "Recepção: Split Hi-Wall 12.000 BTU/h · LG S4. Normal.",
-      "",
-      "Não atendido",
-      "Sala 104, Bloco B: Split Hi-Wall 12.000 BTU/h · LG S4. Motivo: sala trancada.",
+      "3 equipamentos atendidos nos locais Recepção, Bloco A e Bloco B.",
+      "2 equipamentos sem problema registrado.",
+      "1 equipamento em atenção: Sala 102, Bloco A (bandeja com lodo, limpar).",
+      "1 equipamento não atendido: Sala 104, Bloco B (sala trancada).",
     ]);
+    expect(resumo).not.toMatch(/BTU|LG S4|Hi-Wall/);
     expect(resumo).not.toMatch(/Atenção em|Dreno e bandeja/);
     const [res] = await sync([op("concluir", "aA", { dados: { resumo } })]);
     expect(res).toMatchObject({ ok: true });
@@ -135,9 +127,13 @@ describe.skipIf(!URL_PG)("Resumo para o escritório na conclusão (PostgreSQL re
     // não informado: o campo nem vai (o retrato não cresce à toa)
     expect(r.execucao.equipamentos.find((e: any) => e.equipamento.id === "eq3")).not.toHaveProperty("situacao");
     expect(r.execucao.atividade.tipoOs.modeloRelatorio).toBe("VISTORIA");
-    const resumo = resumoAutomatico(r.execucao).split("\n");
-    expect(resumo[0]).toBe("3 equipamentos vistoriados · 1 em atenção · 1 parado · 1 não atendido");
-    // o bloco com o parado vem primeiro, como no relatório
-    expect(resumo.slice(2, 4)).toEqual(["Bloco B", "Sala 101: Split Hi-Wall 12.000 BTU/h · LG S4. Parado. Precisa: Troca do compressor."]);
+    // G1: o serviço, o resultado, o parado primeiro (como no relatório) e a recomendação registrada
+    expect(resumoAutomatico(r.execucao).split("\n")).toEqual([
+      "Vistoria de 3 equipamentos nos locais Recepção, Bloco A e Bloco B.",
+      "1 equipamento funcionando normalmente após o serviço.",
+      "1 equipamento parado: Sala 101, Bloco B. 1 em atenção: Sala 102, Bloco A (bandeja com lodo, limpar).",
+      "1 equipamento não atendido: Sala 104, Bloco B (sala trancada).",
+      "Recomendação: troca do compressor (Sala 101, Bloco B).",
+    ]);
   });
 });

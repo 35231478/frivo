@@ -88,6 +88,8 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.body.queryS
 const $$ = (sel: string) => [...document.body.querySelectorAll<HTMLElement>(sel)];
 const texto = (el: Element | null = document.body) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+// app-06 (19/12): as opções de incluir equipamento ficam na folha do "+ Adicionar equipamento"
+const opcaoAdicionar = async (sel: string) => { await clicar(document.querySelector("[data-adicionar-equipamento]")); await clicar(document.querySelector(`[data-folha-adicionar] ${sel}`)); };
 const digitar = async (el: HTMLTextAreaElement | null, v: string) => {
   expect(el).toBeTruthy();
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
@@ -247,7 +249,7 @@ describe("o equipamento já feito em outra atividade da OS", () => {
   it("'Da lista': o selo diz onde e quando; marcar e vincular pergunta 'Atender de novo?' — Cancelar não grava nada", async () => {
     const confirmar = vi.spyOn(await import("@/components/ui/avisos"), "confirmar").mockResolvedValue(false);
     await abrir();
-    await clicar($("[data-abrir-lista-unidade]"));
+    await opcaoAdicionar("[data-abrir-lista-unidade]");
     expect(texto($("[data-item-unidade='eqC'] [data-selo-feito]"))).toBe("Feito em 05/12 por Equipe B");
     expect($("[data-item-unidade='eqD'] [data-selo-feito]")).toBeNull();
     await clicar($("[data-item-unidade='eqC'] input"));
@@ -267,7 +269,7 @@ describe("o equipamento já feito em outra atividade da OS", () => {
   it("'Da lista' sem nenhum já feito: vincula sem perguntar (como antes)", async () => {
     const confirmar = vi.spyOn(await import("@/components/ui/avisos"), "confirmar").mockResolvedValue(true);
     await abrir();
-    await clicar($("[data-abrir-lista-unidade]"));
+    await opcaoAdicionar("[data-abrir-lista-unidade]");
     await clicar($("[data-item-unidade='eqD'] input"));
     await clicar($("[data-vincular-lista]"));
     await esperarAte(() => !$("[data-lista-unidade]"), "lista fechou");

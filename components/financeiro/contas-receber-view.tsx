@@ -81,6 +81,8 @@ export interface ContaView {
   lancamentoId?: string | null; lancamentoNumero?: string | null; parcelaNumero?: number | null; parcelaTotal?: number | null;
   /** Repetir lançamento (PR 4): a regra, o número no conjunto ("5/12") e quantas seguintes ainda estão em aberto */
   recorrenciaId?: string | null; recorrenciaNumero?: number | null; recorrenciaTotal?: number | null; recorrenciaProximas?: number;
+  /** Número da parcela (18/12): a cobrança da competência do contrato, "7/12" (sem fim, "7"); calculada no servidor */
+  contratoParcela?: number | null; contratoParcelaTotal?: number | null;
   /** Perda: o saldo dado como perdido na marcação */
   valorPerda?: number | null;
   /** Faz parte de uma renegociação (a conta nova ou parcela dela) / a renegociação para onde foi o saldo */
@@ -510,8 +512,9 @@ function ContasReceberCorpo({
                       </span>
                     ),
                     situacao: (
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                        <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
+                      // O selo "Parcial" desce de linha quando não cabe (não invade a coluna ao lado)
+                      <span className="inline-flex flex-wrap items-center gap-1">
+                        <span className={cn("inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
                           {sv.linhaVermelha && <AlertTriangle className="w-3 h-3" />}{sv.label}
                         </span>
                         {recebidaEmParte(c) && <SeloParcial />}
@@ -674,7 +677,7 @@ export function temFiltroAlemDoPeriodo(f: object, chaves: string[] = ["q", "card
 
 /** Baixa parcial: entrou uma parte e ainda falta (a situação continua a do vencimento) */
 function SeloParcial() {
-  return <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-atencao-claro text-atencao-texto" data-selo-parcial>Parcial</span>;
+  return <span className="whitespace-nowrap text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-atencao-claro text-atencao-texto" data-selo-parcial>Parcial</span>;
 }
 
 /**

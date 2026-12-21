@@ -20,6 +20,8 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { diaMais } from "@/lib/periodo";
 import { ehTransferencia, hrefContaPagar, inicioDoEmBranco, noPeriodo, saldosNoDia, somaSaldos, type ContaParaSaldo, type Movimento, type OrigemMovimento } from "@/lib/financeiro/movimentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
+import { serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
 import { ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO } from "@/lib/financeiro/lista-receber";
 import { ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR } from "@/lib/financeiro/lista-pagar";
 
@@ -30,13 +32,12 @@ const reais = (c: number) => c / 100;
 export const CONTA_EM_BRANCO = "branco";
 
 /** Conta a receber em aberto: a cobrança (parcela, sem o lançamento parcelado) que ainda tem saldo */
-export interface ReceberEmAberto {
+export interface ReceberEmAberto extends ContaDaSerie {
   id: string; numero: string; descricao: string; nome: string;
   valor: unknown; valorRecebido: unknown; status: string;
   dataVencimento: Date | string | null; excluidaEm?: Date | string | null;
   contaBancariaId: string | null;
   categoriaId?: string | null; categoria?: string | null; centroCustoId?: string | null;
-  parcelaNumero?: number | null; parcelaTotal?: number | null;
 }
 /** Conta a pagar em aberto, pelo que falta pagar */
 export interface PagarEmAberto {
@@ -159,9 +160,8 @@ export function linhasEmAberto(e: { receber: ReceberEmAberto[]; pagar: PagarEmAb
   return lista;
 }
 
-/** "2/3" da parcela (sem parcela, null) */
-export const parcelaDe = (c: { parcelaNumero?: number | null; parcelaTotal?: number | null }) =>
-  c.parcelaNumero && c.parcelaTotal ? `${c.parcelaNumero}/${c.parcelaTotal}` : null;
+/** "2/3" da conta na série: parcelado, repetição ou contrato (sem fim, só "7"); fora de série, null */
+export const parcelaDe = (c: ContaDaSerie) => numeroNoConjunto(serieDaConta(c));
 
 /** Um movimento realizado como linha do extrato */
 export const linhaRealizada = (m: Movimento): LinhaExtrato => ({

@@ -4,6 +4,7 @@
  * gerarContaReceberDaMedicao).
  */
 import { cobrancasPorAno, parcelaDoContrato, textoParcela, type ResumoAno } from "@/lib/contratos/parcela";
+import { serieDoContrato } from "@/lib/financeiro/serie";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { origemDaConta } from "@/lib/financeiro/conta-receber-gestao";
@@ -82,7 +83,8 @@ const INCLUDE_ORIGEM = {
           ordensServico: { select: { ordemServicoId: true } },
         },
       },
-      contrato: { select: { id: true, numero: true } },
+      // Número da parcela (18/12): a vigência do contrato dá o "7/12" da cobrança da competência
+      contrato: { select: { id: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
       projeto: { select: { id: true, numero: true, titulo: true } },
       projetoMedicao: { select: { numero: true } },
       notasFiscais: { select: { id: true, numero: true, status: true }, orderBy: { criadoEm: "asc" } },
@@ -211,6 +213,8 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     parcelaNumero: conta.parcelaNumero, parcelaTotal: conta.parcelaTotal, lancamentoId: conta.lancamentoId,
     // Repetição: a ocorrência "5/12"
     recorrenciaNumero: conta.recorrenciaNumero, recorrenciaTotal: conta.recorrencia?.ocorrencias ?? null,
+    // Contrato: a cobrança da competência "7/12" (sem fim, "7")
+    ...serieDoContrato(conta),
     lancamento: lanc ? { id: lanc.id, numero: lanc.numero, valor: num(lanc.valor) } : null,
     parcelas: parcelas.map((x) => ({
       id: x.id, numero: x.numero, valor: num(x.valor), status: x.status, dataVencimento: x.dataVencimento,

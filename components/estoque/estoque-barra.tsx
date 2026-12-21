@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, FileText, FileUp, MinusCircle, PackageX } from "lucide-react";
+import { AlertTriangle, FileText, FileUp, MinusCircle, PackageX, Sheet } from "lucide-react";
 import { BarraFiltros, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
@@ -14,12 +14,15 @@ import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 
 /**
  * O ALTO DA TELA ESTOQUE (o cabeçalho padrão das listas): título com o ⓘ, total e busca por produto numa linha; à
- * direita Filtros (situação, uso, inativos), Mais ações (Importar planilha; Notas de compra para quem não lança) e,
+ * direita Filtros (situação, uso, inativos), Mais ações (Importar planilha; Exportar para o Excel; Notas de compra para quem não lança) e,
  * para quem lança, o primário Importar NF de compra. Os filtros aplicados viram etiquetas logo abaixo. A busca acha
  * pelo nome, descrição, código (número), código de origem e local (lib/estoque/servidor › whereEstoque).
  */
-export function TopoListaEstoque({ total, ajuda, podeLancar, situacoes, usos }: {
-  total: number; ajuda?: ReactNode; podeLancar: boolean; situacoes: Opcao[]; usos: Opcao[];
+export function TopoListaEstoque({ total, ajuda, podeLancar, podeExportar = false, situacoes, usos }: {
+  total: number; ajuda?: ReactNode; podeLancar: boolean;
+  /** Exportar para o Excel: os saldos (o custo só sai para quem vê custo; quem decide é a rota da planilha) */
+  podeExportar?: boolean;
+  situacoes: Opcao[]; usos: Opcao[];
 }) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
@@ -40,6 +43,8 @@ export function TopoListaEstoque({ total, ajuda, podeLancar, situacoes, usos }: 
   // Mais ações: a importação por planilha (antes um botão solto) e, para quem só vê, as Notas de compra
   const maisAcoes: AcaoLista[] = [
     ...(podeLancar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "estoque" } } satisfies AcaoLista] : []),
+    // VO-05: a planilha dos saldos já existia no servidor, sem o item na tela
+    ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/estoque/exportar", download: true, dados: { "data-exportar-estoque": "" } } satisfies AcaoLista] : []),
     ...(!podeLancar ? [{ id: "notas", rotulo: "Notas de compra", icone: FileText, href: "/estoque/notas", dados: { "data-ir-notas": "" } } satisfies AcaoLista] : []),
   ];
   return (

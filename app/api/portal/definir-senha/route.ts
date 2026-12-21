@@ -2,10 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { z } from "zod";
 import { problemaSenha, SENHA_MAXIMA } from "@/lib/acesso/senha";
+import { conferirBloqueio, ipDaRequisicao, registrarTentativa } from "@/lib/acesso/limite";
 import { definirSenhaPortal, MENSAGEM_ERRO_TOKEN_PORTAL } from "@/lib/portal/recuperacao";
 
-/** Pública: define a nova senha do contato do portal pelo link assinado (uso único). */
+/**
+ * Pública: define a nova senha do contato do portal pelo link assinado (uso único).
+ *
+ * SEG-28: o mesmo limite do /definir-senha do sistema (DEFINIR_SENHA): só LINK RECUSADO conta, por IP. Passou do
+ * limite, nem o link é conferido. Quem tem o link bom cria a senha como antes.
+ */
 const schema = z.object({ token: z.string().min(1).max(2000), senha: z.string().max(SENHA_MAXIMA) }).strict();
+const MSG_BLOQUEIO = (min: number) => `Muitas tentativas com links inválidos. Aguarde ${min} min e tente de novo.`;
 
 export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
@@ -15,7 +22,14 @@ export async function POST(req: NextRequest) {
   const problema = problemaSenha(senha);
   if (problema) return erroNoCampo("senha", problema);
 
+  const ip = ipDaRequisicao(req.headers);
+  const b = await conferirBloqueio("DEFINIR_SENHA", { ip });
+  if (b.bloqueado) return NextResponse.json({ erro: MSG_BLOQUEIO(b.minutos) }, { status: 429 });
+
   const r = await definirSenhaPortal(token, senha);
-  if (!r.ok) return NextResponse.json({ erro: MENSAGEM_ERRO_TOKEN_PORTAL[r.erro] }, { status: 400 });
+  if (!r.ok) {
+    await registrarTentativa("DEFINIR_SENHA", { ip });
+    return NextResponse.json({ erro: MENSAGEM_ERRO_TOKEN_PORTAL[r.erro] }, { status: 400 });
+  }
   return NextResponse.json({ ok: true });
 }

@@ -12,6 +12,7 @@ import { z } from "zod";
 import { lerNumero, reais, textoNumero } from "@/lib/projetos/planilha";
 import { somarMeses } from "@/lib/projetos/recebimento";
 import { opcoesDiarioEnvio } from "@/lib/projetos/diario";
+import { assinaturaPngAceita } from "@/lib/assinatura-png";
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const r4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
@@ -249,7 +250,8 @@ export const MSG_MOTIVO_RECUSA = "Informe o motivo da recusa.";
 export const aprovacaoLinkSchema = z.object({
   nome: z.string({ required_error: MSG_NOME_APROVACAO }).trim().min(3, MSG_NOME_APROVACAO).max(120, "Até 120 caracteres."),
   documento: z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v ?? "").trim().slice(0, 30) || null),
-  assinaturaUrl: z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v && v.startsWith("data:image/") && v.length > 20 ? v.slice(0, 400_000) : null)),
+  // SEG-24: o PNG do quadro conferido pelos bytes, até 300 KB (antes: qualquer "data:image/", cortado no meio)
+  assinaturaUrl: z.union([z.string(), z.null(), z.undefined()]).transform((v) => (assinaturaPngAceita(v) ? v : null)),
 });
 /** O escritório marca como aprovada: o nome de quem aprovou do lado do cliente (o documento vem no arquivo) */
 export const aprovacaoEscritorioSchema = z.object({ nome: aprovacaoLinkSchema.shape.nome });

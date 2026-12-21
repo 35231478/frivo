@@ -125,7 +125,10 @@ describe("leitura da NF-e (layout 4.00)", () => {
   it("lê a fixture: chave, número, emitente, destinatário, itens, totais, duplicatas e protocolo", () => {
     const n = lerNfe(XML1);
     expect([n.chave, n.numero, n.serie, n.dataEmissao.toISOString()]).toEqual([CHAVE1, "4521", "1", "2026-10-15T13:30:00.000Z"]);
-    expect(n.emitente).toEqual({ cnpj: "11222333000181", nome: "FRIGELAR COMERCIO E DISTRIBUICAO S.A.", fantasia: "FRIGELAR", telefone: "1130051000", email: null });
+    expect(n.emitente).toEqual({
+      cnpj: "11222333000181", nome: "FRIGELAR COMERCIO E DISTRIBUICAO S.A.", fantasia: "FRIGELAR", telefone: "1130051000", email: null,
+      endereco: { logradouro: "AV DAS NACOES UNIDAS", numero: "4777", complemento: null, bairro: "PINHEIROS", cidade: "SAO PAULO", uf: "SP", cep: "05477000" },
+    });
     expect(n.destinatario).toEqual({ documento: "12345678000190", nome: "CLIMA TOTAL LTDA" });
     expect(n.itens.map((i) => [i.numeroItem, i.codigo, i.descricao, i.ncm, i.cfop, i.unidade, i.quantidade, i.valorUnitario, i.valorTotal, i.ean])).toEqual([
       [1, "R410A-11", "GAS REFRIGERANTE R410A CILINDRO 11,35KG", "29037990", "5102", "UN", 2, 689.9, 1379.8, "7891234567895"],

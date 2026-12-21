@@ -255,7 +255,7 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     expect(status.map((s: any) => s.status)).toEqual(["AGENDADA", "AGENDADA", "CANCELADA", "CANCELADA"]);
     const [, , a3] = await executores(id);
     expect((await historicoDaOs(a3.osId)).at(-1)).toEqual({ acao: "OS inativada (cancelada)", detalhes: "AGENDADA → CANCELADA — Motivo: Cliente encerrou o contrato (cancelamento em lote do PMOC 2027 — Clínica)." });
-    expect(await prisma.pmocHistorico.findFirst({ where: { pmocId: id, acao: "2 OS futura(s) cancelada(s)" }, select: { detalhes: true } })).toMatchObject({ detalhes: expect.stringContaining("Motivo: Cliente encerrou o contrato.") });
+    expect(await prisma.pmocHistorico.findFirst({ where: { pmocId: id, acao: "2 OS futuras canceladas" }, select: { detalhes: true } })).toMatchObject({ detalhes: expect.stringContaining("Motivo: Cliente encerrou o contrato.") });
     // De novo: nada mais a cancelar
     expect((await chamar("futuras", "GET", { id })).json.ordens).toEqual([]);
   });
@@ -272,7 +272,7 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     expect(r.json.travadas).toEqual([{ numero: expect.any(String), motivo: expect.stringMatching(/medi/i) }]);
     const status = async (osId: string) => (await prisma.ordemServico.findUnique({ where: { id: osId }, select: { status: true } })).status;
     expect([await status(a1.osId), await status(a2.osId)]).toEqual(["CANCELADA", "AGENDADA"]);
-    expect((await prisma.pmocHistorico.findFirst({ where: { pmocId: id, acao: "1 OS futura(s) cancelada(s)" } })).detalhes).toMatch(/Ficaram: OS-/);
+    expect((await prisma.pmocHistorico.findFirst({ where: { pmocId: id, acao: "1 OS futura cancelada" } })).detalhes).toMatch(/Ficaram: OS-/);
   });
 
   it("encurtar a vigência: o impacto e o cancelamento só pegam as OS depois do novo último dia", async () => {
@@ -289,9 +289,9 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     await novoItem(id, { intervaloMeses: 6 });
     expect((await publicar(id)).status).toBe(200);
     const aviso = await chamar("impactoEquipamento", "GET", { id: "q3" });
-    expect(aviso.json.avisos).toEqual(["Sai de 2 OS futura(s) do PMOC 2027 — Clínica ainda não iniciadas; a que ficar sem equipamento é cancelada."]);
+    expect(aviso.json.avisos).toEqual(["Sai de 2 OS futuras do PMOC 2027 — Clínica ainda não iniciadas; a que ficar sem equipamento é cancelada."]);
     const r = await chamar("equipamento", "DELETE", { id: "q3" });
-    expect(r.json.pmoc).toBe("Saiu de 2 OS futura(s) do PMOC 2027 — Clínica (2 cancelada(s) por ficar sem equipamento).");
+    expect(r.json.pmoc).toBe("Saiu de 2 OS futuras do PMOC 2027 — Clínica (2 canceladas por ficar sem equipamento).");
     // q3 era sozinho no Anexo: as 2 OS dele foram canceladas; as da Sede seguem com q1 e q2
     const os = await prisma.ordemServico.findMany({ where: { pmocExecucoes: { some: { pmocId: id } } }, select: { status: true, unidadeId: true } });
     expect(os.filter((o: any) => o.unidadeId === "u1").every((o: any) => o.status === "AGENDADA")).toBe(true);
@@ -309,7 +309,7 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     expect((await publicar(id)).status).toBe(200);
     const r = await chamar("equipamento", "PUT", { id: "q2", corpo: { tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "teSplit", marca: "LG", modelo: "S4", nome: "Split consultório", unidadeId: "u2" } });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
-    expect(r.json.pmoc).toBe("Saiu de 2 OS futura(s) do PMOC 2027 — Clínica.");
+    expect(r.json.pmoc).toBe("Saiu de 2 OS futuras do PMOC 2027 — Clínica.");
     expect(await prisma.atividadeEquipamento.count({ where: { equipamentoId: "q2" } })).toBe(0);
     // Mudar de unidade DENTRO do mesmo cliente não mexe no PMOC
     const r2 = await chamar("equipamento", "PUT", { id: "q1", corpo: { tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "teSplit", marca: "LG", modelo: "S4", nome: "Split recepção", unidadeId: "u1b" } });

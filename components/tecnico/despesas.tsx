@@ -25,7 +25,7 @@ import {
 } from "@/lib/tecnico/despesas";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { avisoDoLimite, excessoDoLimite, MSG_EXIGE_OS } from "@/lib/reembolso/config";
-import { ATALHO_DIA, ICONE_ATALHO } from "@/components/tecnico/atalho-dia";
+import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 
 /** A5 (auditoria 05/12): o caminho para lançar quando a empresa pede a OS em toda despesa */
@@ -312,27 +312,26 @@ export function VistaDespesas() {
 }
 
 /** O botão que abre o lançamento (no Meu dia e na OS); some com a permissão desligada. */
-export function BotaoLancarDespesa({ atividadeId, osNumero, className, aoFechar, atalho }: { atividadeId?: string; osNumero?: string; className?: string; /** Item do menu "Mais ações" da OS: o menu fecha junto */ aoFechar?: () => void;
-  /** Atalho da linha do Meu dia (ícone em cima, rótulo embaixo) */ atalho?: boolean }) {
+/**
+ * B3 (auditoria 05/12): quem só VÊ as OS (sem OS › Editar nem Concluir) não envia nada (o lançamento ficava "No
+ * aparelho" para sempre). g4-16: a empresa que pede a OS em toda despesa não tem o lançamento fora de OS (o "+" do Meu
+ * dia), que levava a um aviso sem saída.
+ */
+export function podeLancarDespesa(config: Pick<ConfigApp, "lancarDespesas" | "politicaDespesas">, usuario: { podeGravar?: boolean }, comOs: boolean): boolean {
+  if (!config.lancarDespesas || !usuario.podeGravar) return false;
+  return comOs || !config.politicaDespesas.exigeOs;
+}
+
+export function BotaoLancarDespesa({ atividadeId, osNumero, className, aoFechar }: { atividadeId?: string; osNumero?: string; className?: string; /** Item do menu "Mais ações" da OS: o menu fecha junto */ aoFechar?: () => void }) {
   const { config, usuario } = useTecnico();
   const [aberto, setAberto] = useState(false);
-  // B3 (auditoria 05/12): quem só VÊ as OS (sem OS › Editar nem Concluir) não envia nada — o lançamento ficava "No
-  // aparelho" para sempre (o envio exige uma das duas)
-  if (!config.lancarDespesas || !usuario.podeGravar) return null;
-  // g4-16: a empresa pede a OS em toda despesa: o atalho fora de OS (Meu dia) não aparece (levava a um aviso sem saída)
-  if (!atividadeId && config.politicaDespesas.exigeOs) return null;
+  if (!podeLancarDespesa(config, usuario, !!atividadeId)) return null;
   return (
     <>
-      {atalho ? (
-        <button type="button" onClick={() => setAberto(true)} data-lancar-despesa={atividadeId ?? SEM_OS} className={ATALHO_DIA}>
-          <Receipt className={ICONE_ATALHO} aria-hidden /> Lançar despesa
-        </button>
-      ) : (
-        <button type="button" onClick={() => setAberto(true)} data-lancar-despesa={atividadeId ?? SEM_OS}
-          className={cn("w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target", className)}>
-          <Receipt className="w-5 h-5" /> {atividadeId ? "Lançar despesa desta OS" : "Lançar despesa"}
-        </button>
-      )}
+      <button type="button" onClick={() => setAberto(true)} data-lancar-despesa={atividadeId ?? SEM_OS}
+        className={cn("w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target", className)}>
+        <Receipt className="w-5 h-5" /> {atividadeId ? "Lançar despesa desta OS" : "Lançar despesa"}
+      </button>
       {aberto && <ModalDespesa atividadeId={atividadeId} osNumero={osNumero} onFechar={() => { setAberto(false); aoFechar?.(); }} />}
     </>
   );

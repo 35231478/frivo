@@ -195,7 +195,8 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
     expect(todas.linhas.find((l) => l.id === "os01")!.estagio).toBe("FATURADA");
     expect(todas.linhas.find((l) => l.id === "os03")!.atividades).toBe(0);
     expect(todas.linhas.some((l) => l.id === "osOutra")).toBe(false);
-    expect(todas.opcoes).toMatchObject({ clientes: [{ value: "c2", label: "Hospital Santa Luzia" }, { value: "c1", label: "Bom Preço" }], usuarios: [{ value: "uA", label: "Ana Souza" }, { value: "uB", label: "Bruno Dias" }] });
+    // VO-08 (cobertura do operacional): as opções do filtro Cliente seguem o nome que aparece (o fantasia), não a razão social
+    expect(todas.opcoes).toMatchObject({ clientes: [{ value: "c1", label: "Bom Preço" }, { value: "c2", label: "Hospital Santa Luzia" }], usuarios: [{ value: "uA", label: "Ana Souza" }, { value: "uB", label: "Bruno Dias" }] });
   });
 
   it("a lista de OS: menos idas ao banco em fila (antes 8 ondas só nas linhas; agora 2)", async () => {

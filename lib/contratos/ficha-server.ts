@@ -11,6 +11,7 @@ import { CAMPOS_REGRA_ATENDIMENTO } from "@/lib/atendimento/prazo";
 import { hrefNovoPlanoDoContrato, type PlanoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
 import { locaisDoContrato } from "@/lib/pmoc-do-contrato-server";
 import { locaisSemPlano } from "@/lib/pmoc-do-contrato";
+import { dataISO } from "@/lib/pmoc";
 
 /** Os relacionamentos que a edição usa (a visualização soma os dela por cima) */
 export const INCLUIR_CONTRATO = {
@@ -39,13 +40,13 @@ interface Quem { permissoes: Permissoes | null | undefined; role?: string; empre
  * para criar um — só para quem vê PMOC, com o módulo ligado (null = a seção não aparece). A recorrência de OS antiga
  * (só leitura) não gera mais OS: o aviso pede o plano.
  */
-export async function planosDoContrato(u: Quem, c: { id: string; clienteId: string; recorrencia: boolean; unidades: { unidadeId: string }[]; recorrenciasLocais: { ativa: boolean }[] }):
-  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean; locaisSemPlano: { contratoId: string; nomes: string[] } | null } | null> {
+export async function planosDoContrato(u: Quem, c: { id: string; clienteId: string; dataFim?: Date | null; recorrencia: boolean; unidades: { unidadeId: string }[]; recorrenciasLocais: { ativa: boolean }[] }):
+  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean; locaisSemPlano: { contratoId: string; nomes: string[] } | null; contratoFim: string | null } | null> {
   const vePmoc = pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(u.empresaId, "pmoc"));
   if (!vePmoc) return null;
   const planos = await prisma.pmoc.findMany({
     where: { empresaId: u.empresaId, contratoId: c.id, ativo: true }, orderBy: { dataInicio: "desc" },
-    select: { id: true, nome: true, status: true, dataInicio: true, dataExpiracao: true },
+    select: { id: true, nome: true, status: true, unidadeId: true, dataInicio: true, dataExpiracao: true },
   });
   const podeCriarPlano = pode(u.permissoes, "pmoc", "criar", u.role);
   // Item 3 (PMOC 12/2026): os locais cobertos que ainda não têm plano ligado a este contrato (o "Criar planos para os
@@ -56,5 +57,7 @@ export async function planosDoContrato(u: Quem, c: { id: string; clienteId: stri
     locaisSemPlano: semPlano.length ? { contratoId: c.id, nomes: semPlano } : null,
     novoHref: podeCriarPlano ? hrefNovoPlanoDoContrato({ id: c.id, clienteId: c.clienteId, unidadeIds: c.unidades.map((x) => x.unidadeId) }) : null,
     recorrenciaAntiga: c.recorrencia || c.recorrenciasLocais.some((r) => r.ativa),
+    // O plano que termina antes do contrato (o renovado, por exemplo) ganha o aviso na aba
+    contratoFim: dataISO(c.dataFim ?? null),
   };
 }

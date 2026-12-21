@@ -56,6 +56,13 @@ interface Props {
   usaSituacao: boolean;
 }
 
+/** "Novo equipamento" leva o filtro da lista: o local (que traz o cliente) ou, sem local, o cliente. */
+export function hrefNovoEquipamento(f: { cliente?: string | null; unidade?: string | null }): string {
+  if (f.unidade) return `/equipamentos/novo?unidadeId=${encodeURIComponent(f.unidade)}`;
+  if (f.cliente) return `/equipamentos/novo?clienteId=${encodeURIComponent(f.cliente)}`;
+  return "/equipamentos/novo";
+}
+
 function haQuanto(iso: string | null) {
   if (!iso) return null;
   const dias = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -71,7 +78,6 @@ function identificadores(e: Pick<EquipLinha, "numeroSerie" | "patrimonio">) {
   return [e.numeroSerie && `S/N ${e.numeroSerie}`, e.patrimonio && `TAG ${e.patrimonio}`].filter(Boolean).join(" · ");
 }
 
-/** "Unidade · Setor · Ambiente" (o que houver). */
 /** "Recepção · 2º andar" — ambiente primeiro, setor como complemento. */
 function ambienteTexto(e: Pick<EquipLinha, "setor" | "ambiente">): string | null {
   const a = ambienteEquipamento(e);
@@ -131,7 +137,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={podeCriar ? (
           <BotaoNovo
-            rotulo="Novo equipamento" href={`/equipamentos/novo${f.unidade ? `?unidadeId=${f.unidade}` : ""}`} dados={{ "data-novo-equipamento": "" }}
+            rotulo="Novo equipamento" href={hrefNovoEquipamento(f)} dados={{ "data-novo-equipamento": "" }}
             opcoes={[{ id: "por-foto", rotulo: "Por foto da etiqueta", icone: Camera, href: "/equipamentos/novo/foto", dados: { "data-novo-por-foto": "" } }]}
           />
         ) : null}

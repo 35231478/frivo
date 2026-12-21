@@ -9,8 +9,10 @@ import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servid
 import { ANEXOS_MAX_COMENTARIO, TAMANHO_MAX_ANEXO_COMENTARIO, TEXTO_MAX_COMENTARIO, erroDoComentario } from "@/lib/os/ficha/comentarios-externos";
 import { comentariosExternosDaOs } from "@/lib/os/comentarios-externos-server";
 import { agendarPush, notificarRespostaPortal } from "@/lib/push/eventos";
+import { conferirBloqueio, registrarTentativa } from "@/lib/acesso/limite";
 
 type Params = { params: Promise<{ id: string }> };
+const MSG_MUITAS_RESPOSTAS = (min: number) => `Muitas respostas em sequência. Tente de novo em ${min} min.`;
 
 /**
  * POST /api/portal/chamados/[id]/comentarios (multipart) — OS igual ao Field, parte 16: o CLIENTE RESPONDE PELO PORTAL.
@@ -32,6 +34,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId, clienteId, ...escopoDasOs(sessao.user) }, select: { id: true, status: true } });
   if (!os) return NextResponse.json({ erro: "Chamado não encontrado." }, { status: 404 });
   if (os.status === "CANCELADA") return NextResponse.json({ erro: "Este chamado foi cancelado e não recebe mais respostas." }, { status: 409 });
+  // SEG-29: 30 respostas por hora por contato (LIMITES.PORTAL_COMENTARIO); só a resposta gravada conta
+  const bloqueio = await conferirBloqueio("PORTAL_COMENTARIO", { usuarioId: contatoId });
+  if (bloqueio.bloqueado) return NextResponse.json({ erro: MSG_MUITAS_RESPOSTAS(bloqueio.minutos) }, { status: 429 });
 
   const form = await req.formData().catch(() => null);
   if (!form) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
@@ -73,6 +78,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     return c;
   }));
 
+  await registrarTentativa("PORTAL_COMENTARIO", { usuarioId: contatoId });
   agendarPush(() => notificarRespostaPortal(empresaId, os.id, criado.id, texto));
   const [comentario] = (await comentariosExternosDaOs(empresaId, os.id, { contatoId })).filter((c) => c.id === criado.id);
   return NextResponse.json({ comentario }, { status: 201 });

@@ -10,6 +10,8 @@ import { ToqueNaCamada, useFecharComRascunho } from "@/components/tecnico/fechar
 import { UNIDADES_CAPACIDADE, montarCapacidade } from "@/lib/tecnico/cadastro-equipamento";
 import { ordenarPorUso, type CadastroLocal } from "@/lib/tecnico/tipo-sugestao";
 import { chaveComparacao, grafiaExistente } from "@/lib/texto/comparar";
+import { CampoSugestoes } from "@/components/tecnico/campo-sugestoes";
+import { ROTULO_SUGESTOES_SALA, ROTULO_SUGESTOES_SETOR, sugestoesSala, sugestoesSetor, usosDaTela } from "@/lib/tecnico/sugestoes-local";
 import {
   avisoMesmoModelo, dadosDaCorrecao, montarCorrecao, separarCapacidade, tiposDaFolha, valorDoTipo, valoresDoEquipamento,
   type CampoDaFolha, type ModoNaFolha,
@@ -81,6 +83,13 @@ export function FolhaCorrigirEquipamento({ e, x, r, registrar, onFechar, onOutro
 
   const ambientes = useMemo(() => unicos([...(r.cadastro?.ambientes ?? []), ...r.equipamentosUnidade.map((u) => u.ambiente)]), [r]);
   const setores = useMemo(() => unicos([...(r.cadastro?.setores ?? []), ...r.equipamentosUnidade.map((u) => u.setor)]), [r]);
+  // app-07: as sugestões ordenadas pelos usos do local (sem o próprio equipamento)
+  const usos = useMemo(() => usosDaTela(r.cadastro?.usos, r.equipamentosUnidade, x.equipamentos, r.cadastro).filter((u) => u.id !== e.id), [r, x.equipamentos, e.id]);
+  // o valor que já veio do cadastro não filtra (só o que o técnico digitar)
+  const digitadoSala = f.localizacao === inicial.localizacao ? "" : f.localizacao;
+  const digitadoSetor = f.setor === inicial.setor ? "" : f.setor;
+  const sugSala = useMemo(() => sugestoesSala(usos, digitadoSala, f.setor), [usos, digitadoSala, f.setor]);
+  const sugSetor = useMemo(() => sugestoesSetor(usos, digitadoSetor), [usos, digitadoSetor]);
   // Só o que o técnico mexeu vai (o "12000" sem unidade no cadastro não vira "12000 BTU/h" sozinho). Sala e setor iguais
   // (maiúscula, acento, espaço) a um que a unidade já tem: a grafia que já existe
   const editados = useMemo(() => {
@@ -144,17 +153,12 @@ export function FolhaCorrigirEquipamento({ e, x, r, registrar, onFechar, onOutro
         )}
         {aviso && <p role="status" className="text-sm text-ink-muted" data-aviso-mesmo-modelo>{aviso}</p>}
 
-        <div className="grid grid-cols-2 gap-2">
-          <label className="block space-y-1">
-            <span className={rotulo}>Sala</span>
-            <input value={f.localizacao} onChange={muda("localizacao")} maxLength={120} list={`corrigir-ambientes-${e.id}`} aria-label="Sala" data-corrigir-localizacao className={campo} />
-          </label>
-          <label className="block space-y-1">
-            <span className={rotulo}>Setor</span>
-            <input value={f.setor} onChange={muda("setor")} maxLength={120} list={`corrigir-setores-${e.id}`} aria-label="Setor" data-corrigir-setor className={campo} />
-          </label>
-          <datalist id={`corrigir-ambientes-${e.id}`}>{ambientes.map((s) => <option key={s} value={s} />)}</datalist>
-          <datalist id={`corrigir-setores-${e.id}`}>{setores.map((s) => <option key={s} value={s} />)}</datalist>
+        {/* app-07: as mesmas sugestões do cadastro (os usados por último no local, a Sala do Setor escolhido) e os chips */}
+        <div className="space-y-3">
+          <CampoSugestoes id={`corrigir-ambiente-${e.id}`} rotulo="Sala" valor={f.localizacao} onMudar={(v) => muda("localizacao")({ target: { value: v } })}
+            sugestoes={sugSala} rotuloChips={ROTULO_SUGESTOES_SALA} maxLength={120} classeCampo={campo} classeRotulo={rotulo} dados="corrigir-localizacao" />
+          <CampoSugestoes id={`corrigir-setor-${e.id}`} rotulo="Setor" valor={f.setor} onMudar={(v) => muda("setor")({ target: { value: v } })}
+            sugestoes={sugSetor} rotuloChips={ROTULO_SUGESTOES_SETOR} maxLength={120} classeCampo={campo} classeRotulo={rotulo} dados="corrigir-setor" />
         </div>
 
         <div className="grid grid-cols-2 gap-2">

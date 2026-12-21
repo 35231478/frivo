@@ -150,11 +150,13 @@ describe("limite do campo (4.000 caracteres)", () => {
     expect(ficaram).toBeGreaterThan(0);
     expect(linhas.at(-1)).toBe(`… e mais ${30 - ficaram}.`);
     expect(["", "Bloco A", "Bloco B"]).not.toContain(linhas.at(-2));
-    // o texto inteiro do app respeita o teto do servidor, com os extras e os materiais no fim
+    // G1: o texto do app (para o cliente) não lista os equipamentos: com 120 em atenção, poucas linhas e no teto
     const x: any = { equipamentos: Array.from({ length: 120 }, (_, i) => tela(`m${i}`, { ambiente: `Sala ${i + 1}`, setor: `Bloco ${i % 3}` }, { i1: resp({ status: "ATENCAO", observacao: "filtro muito sujo, trocar na próxima visita preventiva" }) })), adicionais: [{ descricao: "Troca do capacitor", fotos: [] }], materiais: [], conclusao: { dispensa: null } };
     const texto = resumoAutomatico(x);
     expect(texto.length).toBeLessThanOrEqual(LIMITE_RESUMO);
-    expect(texto).toMatch(/… e mais \d+\.\n\nServiço extra: Troca do capacitor\.$/);
+    expect(texto.split("\n").length).toBeLessThanOrEqual(6);
+    expect(texto).toContain("Serviço extra: Troca do capacitor.");
+    expect(texto).toMatch(/120 equipamentos em atenção: .+ e mais 117\./);
   });
 });
 
@@ -211,23 +213,17 @@ describe("no aparelho (sem sinal): o retrato basta e chega ao mesmo resumo do re
     expect(app.contagem).toBe(`${relatorio.contagem} · 1 não atendido`);
   });
 
-  it("o texto do Concluir: por bloco e sala, com o que precisa e os não atendidos; extras e materiais no fim", () => {
+  it("G1: o texto do Concluir é para o cliente: o que foi feito e onde, o resultado, os problemas e a recomendação; sem a lista técnica", () => {
     expect(resumoAutomatico(x).split("\n")).toEqual([
-      "4 equipamentos vistoriados · 1 em atenção · 1 parado · 1 não atendido",
-      "",
-      // o bloco com o pior caso primeiro (o parado), como no relatório
-      "Bloco B",
-      "Sala 201: Split Hi-Wall 12.000 BTU/h · Agratto ECS12. Parado. Precisa: troca do compressor.",
-      "",
-      "Bloco A",
-      "Sala 102: Split Hi-Wall 12.000 BTU/h · Agratto ECS12. Atenção: filtro rasgado; Pressão de sucção fora do esperado.",
-      "Sala 101: Split Hi-Wall 12.000 BTU/h · Agratto ECS12 · TAG 0042. Normal.",
-      "Sala 301: Split Hi-Wall 12.000 BTU/h · LG S4. Normal.",
-      "",
-      "Não atendido",
-      "Sala 202, Bloco B: Split Hi-Wall 12.000 BTU/h · Agratto ECS12. Motivo: sala trancada.",
-      "",
-      "Materiais: 2 un Filtro G4.",
+      "Vistoria de 4 equipamentos nos locais Bloco A e Bloco B.",
+      "2 equipamentos funcionando normalmente após o serviço.",
+      // os problemas na ordem do relatório (parados, depois em atenção), com o que o técnico encontrou
+      "1 equipamento parado: Sala 201, Bloco B. 1 em atenção: Sala 102, Bloco A (filtro rasgado; pressão de sucção fora do esperado).",
+      "1 equipamento não atendido: Sala 202, Bloco B (sala trancada).",
+      "Recomendação: troca do compressor (Sala 201, Bloco B).",
     ]);
+    // modelo, marca, série, TAG e BTU ficam na tabela do relatório (as mesmas linhas acima); materiais, na seção deles
+    expect(resumoAutomatico(x)).not.toMatch(/BTU|Agratto|AGRATTO|ECS12|LG S4|TAG|0042|Hi-Wall|Materiais|Filtro G4/);
+    expect(resumoDoAparelho(x).linhas.find((l) => l.id === "a1")!.equipamento).toBe("Split Hi-Wall 12.000 BTU/h · Agratto ECS12 · TAG 0042");
   });
 });

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { SELECT_PEDIDO_ORCAMENTO, SELECT_PEDIDO_OS, situacaoDaOs, situacaoDoOrcamento, totalLigado, valoresDasOs } from "@/lib/pedido-cliente/server";
 import { aguardandoPedido } from "@/lib/pedido-cliente/regra";
 import { podeLiberarSemPedido } from "@/lib/pedido-cliente/acesso";
+import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
 
 const lista = (v: string | null) => (v ?? "").split(",").map((x) => x.trim()).filter((x) => x && x.length <= 64).slice(0, 500);
 
@@ -15,6 +16,8 @@ const lista = (v: string | null) => (v ?? "").split(",").map((x) => x.trim()).fi
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barreira = barreiraPedidos(session); // SEG-18
+  if (barreira) return barreira;
   const empresaId = session.user.empresaId;
   let osIds = lista(req.nextUrl.searchParams.get("os"));
   let orcIds = lista(req.nextUrl.searchParams.get("orc"));

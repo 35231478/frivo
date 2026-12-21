@@ -55,24 +55,27 @@ describe("Ausência de linha = módulo ligado", () => {
   it("a exceção: o Atendimento WhatsApp nasce DESLIGADO (vendido à parte) — sem linha, sem estado lido, fora", () => {
     // QA-06: "Leads do site" também (só serve à empresa que tem a calculadora no site)
     // Licitações, fase 1: "Documentos da empresa" e o quadro de Licitações também (vendidos à parte)
-    expect(MODULOS_PADRAO_DESLIGADO).toEqual(["leadsSite", "whatsapp", "documentosEmpresa", "licitacoes"]);
+    expect(MODULOS_PADRAO_DESLIGADO).toEqual(["leadsSite", "whatsapp", "documentosEmpresa", "licitacoes", "frivoIa"]);
+    // Frivo IA (Fase 1, 19/12): vendido à parte, nasce desligado para todas as empresas
+    expect(empresaTemModulo(null, "frivoIa")).toBe(false);
     expect(empresaTemModulo(null, "documentosEmpresa")).toBe(false);
     expect(empresaTemModulo(null, "licitacoes")).toBe(false);
     expect(empresaTemModulo(null, "leadsSite")).toBe(false);
     expect(empresaTemModulo(null, "whatsapp")).toBe(false);
     expect(empresaTemModulo(undefined, "whatsapp")).toBe(false);
     // o estado padrão (tabela vazia, ou o banco fora do ar) é ele fora e todo o resto dentro
-    expect([...ESTADO_PADRAO]).toEqual(["leadsSite", "whatsapp", "documentosEmpresa", "licitacoes"]);
-    for (const m of MODULOS_CATALOGO) expect(empresaTemModulo(ESTADO_PADRAO, m.id), m.id).toBe(!["whatsapp", "leadsSite", "documentosEmpresa", "licitacoes"].includes(m.id));
-    expect(desligadosDasLinhas([])).toEqual(new Set(["leadsSite", "whatsapp", "documentosEmpresa", "licitacoes"]));
+    expect([...ESTADO_PADRAO]).toEqual(["leadsSite", "whatsapp", "documentosEmpresa", "licitacoes", "frivoIa"]);
+    for (const m of MODULOS_CATALOGO) expect(empresaTemModulo(ESTADO_PADRAO, m.id), m.id).toBe(!["whatsapp", "leadsSite", "documentosEmpresa", "licitacoes", "frivoIa"].includes(m.id));
+    expect(desligadosDasLinhas([])).toEqual(new Set(["leadsSite", "whatsapp", "documentosEmpresa", "licitacoes", "frivoIa"]));
     // só uma linha ativo = true liga; a linha desligada mantém fora; os outros seguem a regra de sempre
-    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: true }, { modulo: "leadsSite", ativo: true }, { modulo: "documentosEmpresa", ativo: true }, { modulo: "licitacoes", ativo: true }])).toEqual(new Set());
-    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: true }])).toEqual(new Set(["leadsSite", "documentosEmpresa", "licitacoes"]));
-    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: false }, { modulo: "veiculos", ativo: false }])).toEqual(new Set(["leadsSite", "whatsapp", "documentosEmpresa", "licitacoes", "veiculos"]));
-    expect(desligadosDasLinhas([{ modulo: "ordens", ativo: false }, { modulo: "whatsapp", ativo: true }, { modulo: "leadsSite", ativo: true }, { modulo: "documentosEmpresa", ativo: true }, { modulo: "licitacoes", ativo: true }])).toEqual(new Set());
+    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: true }, { modulo: "leadsSite", ativo: true }, { modulo: "documentosEmpresa", ativo: true }, { modulo: "licitacoes", ativo: true }, { modulo: "frivoIa", ativo: true }])).toEqual(new Set());
+    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: true }])).toEqual(new Set(["leadsSite", "documentosEmpresa", "licitacoes", "frivoIa"]));
+    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: false }, { modulo: "veiculos", ativo: false }])).toEqual(new Set(["leadsSite", "whatsapp", "documentosEmpresa", "licitacoes", "frivoIa", "veiculos"]));
+    expect(desligadosDasLinhas([{ modulo: "ordens", ativo: false }, { modulo: "whatsapp", ativo: true }, { modulo: "leadsSite", ativo: true }, { modulo: "documentosEmpresa", ativo: true }, { modulo: "licitacoes", ativo: true }, { modulo: "frivoIa", ativo: true }])).toEqual(new Set());
     expect(ligadoSemLinha("licitacoes")).toBe(false);
     expect(ligadoSemLinha("leadsSite")).toBe(false);
     expect(ligadoSemLinha("whatsapp")).toBe(false);
+    expect(ligadoSemLinha("frivoIa")).toBe(false);
     expect(ligadoSemLinha("documentosEmpresa")).toBe(false);
     expect(ligadoSemLinha("veiculos")).toBe(true);
   });
@@ -142,7 +145,7 @@ describe("A migração é módulo a módulo", () => {
     // (o Atendimento WhatsApp, os Documentos da empresa e as Licitações nascem com gate, padrão desligado)
     // + Retorno programado (09/12): nasce com gate, ligado por padrão
     expect([...MODULOS_COM_GATE].sort()).toEqual([
-      "admissao", "app-tecnico", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "documentosEmpresa", "equipamentos", "estoque", "financeiro", "fiscal", "folha", "leadsSite", "licitacoes", "mapa", "orcamentos", "pmoc", "portal", "projetos", "qrcodes", "relatorios", "retornos", "veiculos", "whatsapp",
+      "admissao", "app-tecnico", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "documentosEmpresa", "equipamentos", "estoque", "financeiro", "fiscal", "folha", "frivoIa", "leadsSite", "licitacoes", "mapa", "orcamentos", "pmoc", "portal", "projetos", "qrcodes", "relatorios", "retornos", "veiculos", "whatsapp",
     ]);
   });
 
@@ -261,7 +264,8 @@ describe("O catálogo é coerente com o resto do sistema", () => {
     // dele, e o gate age pelo layout protegido e pela guarda de cada rota de /api/portal (tests/unit/modulos-portal)
     // O gate deles é pela rota: a permissão que usam é do núcleo (a OS, a equipe) ou do contato do cliente
     // Leads do site (QA-06) também: a tela pede "Orçamentos › Ver", par que é do módulo Orçamentos
-    const SEM_PERMISSAO_DA_EQUIPE = ["portal", "app-tecnico", "mapa", "leadsSite"];
+    // Frivo IA também: sem permissão própria, cada assunto exige a permissão da área que consulta (lib/ia/ferramentas)
+    const SEM_PERMISSAO_DA_EQUIPE = ["portal", "app-tecnico", "mapa", "leadsSite", "frivoIa"];
     for (const id of MODULOS_COM_GATE) {
       const m = moduloCatalogo(id)!;
       expect(m.rotas?.length, id).toBeGreaterThan(0);

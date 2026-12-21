@@ -37,7 +37,7 @@ interface Props {
   locaisIniciais?: { unidadeId: string; padrao: boolean }[];
   /** Os locais ativos do cliente. Sem nenhum, a escolha de locais não aparece */
   locaisDoCliente?: { id: string; nome: string }[];
-  /** #607, item e: a empresa bloqueou o acesso (a senha fica, a vaga continua ocupada) */
+  /** #607, item e: a empresa bloqueou o acesso (a senha fica; não ocupa vaga no limite) */
   bloqueadoInicial?: boolean;
   onChange?: (info: AcessoChange) => void;
 }
@@ -167,11 +167,11 @@ export function PortalAcessoContato({
 
   /**
    * Bloquear (#607, item e): o contato não entra e a sessão aberta cai; a senha, o papel e os locais ficam, e a vaga
-   * continua ocupada. O Administrador do cliente não desbloqueia. Desbloquear volta como estava, sem convite novo.
+   * fica livre (decisão de 18/12). O Administrador do cliente não desbloqueia. Desbloquear volta como estava, sem convite novo, se o limite tiver vaga.
    */
   async function trocarBloqueio(bloquear: boolean) {
     if (bloquear && !(await confirmar({
-      mensagem: `Bloquear o acesso de ${contatoNome}? Não entra no portal até ser desbloqueado. A vaga continua ocupada.`,
+      mensagem: `Bloquear o acesso de ${contatoNome}? Não entra no portal até ser desbloqueado. A vaga fica livre.`,
       perigo: true, confirmarTexto: "Bloquear acesso",
     }))) return;
     setFb(null); setSalvando(true); setAcao("bloqueio");
@@ -323,7 +323,7 @@ export function PortalAcessoContato({
         )}
       </div>
       {temAcesso && bloqueado && (
-        <p className="text-[11px] text-ink-muted" data-acesso-bloqueado>Bloqueado: não entra no portal e a vaga continua ocupada.</p>
+        <p className="text-[11px] text-ink-muted" data-acesso-bloqueado>Bloqueado: não entra no portal e não ocupa vaga.</p>
       )}
       {temAcesso && !bloqueado && avancado && (
         <div className="flex flex-wrap items-center gap-2 border-t border-surface-linha pt-2" data-acesso-avancado-painel>

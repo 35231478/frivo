@@ -135,7 +135,7 @@ describe.skipIf(!URL_PG)("Pessoas no portal: o Administrador do cliente gerencia
       { id: "ctCarlos", nome: "Carlos", administrador: true, situacao: "ATIVO" },
       { id: "ctPaula", nome: "Paula", administrador: false, situacao: "ATIVO" },
     ]);
-    const contam = r.json.pessoas.filter((p: any) => p.situacao !== "INATIVO").length + r.json.outros.length;
+    const contam = r.json.pessoas.filter((p: any) => !["INATIVO", "BLOQUEADO"].includes(p.situacao)).length + r.json.outros.length;
     expect(contam).toBe(r.json.limite.usados);
     expect(JSON.stringify(r.json)).not.toContain("$2a$");
   });
@@ -203,7 +203,7 @@ describe.skipIf(!URL_PG)("Pessoas no portal: o Administrador do cliente gerencia
     expect((await lista()).json.limite.usados).toBe(4);
     // o inativo continua na lista, mas fora da conta
     const depois = (await lista()).json;
-    expect(depois.pessoas.filter((p: any) => p.situacao !== "INATIVO").length + depois.outros.length).toBe(depois.limite.usados);
+    expect(depois.pessoas.filter((p: any) => !["INATIVO", "BLOQUEADO"].includes(p.situacao)).length + depois.outros.length).toBe(depois.limite.usados);
 
     expect((await reenviar("ctRui")).json.pessoa.situacao).toBe("CONVITE");
     expect((await ler("ctRui")).trocarSenha).toBe(true);

@@ -154,7 +154,7 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
 
   return (
     <TelaCheia>
-    <div className="fixed inset-0 z-[60] h-[calc(100dvh+var(--tec-fundo,0px))] bg-black text-white flex flex-col" role="dialog" aria-modal="true" aria-label="Câmera rápida" data-camera-rapida data-fase={fase}>
+    <div className="fixed inset-0 z-[60] h-[100dvh] bg-black text-white flex flex-col" role="dialog" aria-modal="true" aria-label="Câmera rápida" data-camera-rapida data-fase={fase}>
       <div className="flex items-center justify-between gap-2 pl-1 pr-3 pt-[var(--area-segura-topo)]">
         <button type="button" onClick={pronto} aria-label="Fechar a câmera" className="inline-flex items-center justify-center touch-target"><X className="w-6 h-6" /></button>
         {identidade?.estado === "identificado" ? (

@@ -3,6 +3,7 @@
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { EditorKitMaterial } from "@/components/cadastros/editores/editor-kit-material";
 import { formatarMoeda } from "@/lib/utils";
+import { plural } from "@/lib/texto/plural";
 
 /**
  * Kits de material (E3.2) no padrão: nome + itens (produto + quantidade), editor próprio. A lista mostra quantos
@@ -23,11 +24,11 @@ export function KitsMaterialTela() {
           return (
             <span className="tabular-nums whitespace-nowrap" data-custo-kit={c.total}>
               {formatarMoeda(c.total)}
-              {c.semCusto.length > 0 && <>{" "}<span className="text-[10px] text-atencao-texto ml-1" title="Produto(s) sem custo de compra registrado: soma incompleta">({c.semCusto.length} sem custo)</span></>}
+              {c.semCusto.length > 0 && <>{" "}<span className="text-[10px] text-atencao-texto ml-1" title={c.semCusto.length === 1 ? "Um produto sem custo de compra registrado: soma incompleta" : "Produtos sem custo de compra registrado: soma incompleta"}>({c.semCusto.length} sem custo)</span></>}
             </span>
           );
         }
-        if (col === "uso") return k._count?.servicoMateriais ? `${k._count.servicoMateriais} serviço(s)` : "—";
+        if (col === "uso") return k._count?.servicoMateriais ? plural(k._count.servicoMateriais, "serviço", "serviços") : "—";
         return undefined;
       }}
     />

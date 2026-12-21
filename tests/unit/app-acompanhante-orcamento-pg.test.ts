@@ -151,12 +151,16 @@ describe.skipIf(!URL_PG)("Item 4: acompanhante e orçamento automáticos no Conc
       expect((await retrato(a.id)).execucao.acompanhante.sugestao).toEqual({ nome: "Seu Jorge", funcao: "Manutenção", origem: "CONTATO" });
     });
 
-    it("privacidade: sem 'Exibir contatos do cliente' só a última visita; sem 'Exibir dados do cliente', nenhuma", async () => {
+    // App de campo, item 2 (19/12): a sugestão usa só o NOME e o cargo dos contatos (sem telefone nem e-mail), então não
+    // depende mais da antiga "Exibir contatos do cliente" (que ficou sempre desligada)
+    it("privacidade: a sugestão pelos contatos traz só nome e função; sem 'Exibir dados do cliente', nenhuma", async () => {
       comoTecnico();
       const deposito = await atividade({ unidadeId: "un3", tipoOsId: "tSug" });
       const matriz = await atividade({ unidadeId: "un1", tipoOsId: "tSug" });
       await privacidade(true, false);
-      expect((await retrato(deposito.id)).execucao.acompanhante).toEqual({ modo: "SUGERIDO", atual: null, sugestao: null });
+      const pelosContatos = (await retrato(deposito.id)).execucao.acompanhante.sugestao;
+      expect(pelosContatos?.nome).toBeTruthy();
+      expect(Object.keys(pelosContatos).sort()).toEqual(expect.not.arrayContaining(["telefone", "email", "whatsapp", "celular"]));
       expect((await retrato(matriz.id)).execucao.acompanhante.sugestao.nome).toBe("Maria Souza");
       await privacidade(false, true);
       expect((await retrato(matriz.id)).execucao.acompanhante.sugestao).toBeNull();

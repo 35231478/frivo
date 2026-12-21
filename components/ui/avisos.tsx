@@ -91,6 +91,9 @@ const COR: Record<TipoToast, string> = {
   info: "bg-ink text-white",
 };
 
+/** O topo dos toasts: 1,25rem, ou a área segura do aparelho (--area-segura-topo, app/globals.css) mais 0,5rem */
+export const TOPO_TOAST = "top-[max(1.25rem,calc(var(--area-segura-topo)+0.5rem))]";
+
 /** Host dos toasts e da confirmação — montar UMA vez por layout. */
 export function Avisos() {
   const [, setTick] = useState(0);
@@ -112,7 +115,9 @@ export function Avisos() {
   return (
     <>
       {/* Toasts */}
-      <div className={`fixed top-5 right-5 ${CAMADA.toast} flex flex-col gap-2 items-end pointer-events-none`} aria-live="polite" data-toasts>
+      {/* G11 (teste de campo de 19/12): abaixo da área segura do celular (relógio e bateria do iPhone). No computador a
+          área segura é 0 e o topo continua 1,25rem (o mesmo top-5 de antes) */}
+      <div className={`fixed ${TOPO_TOAST} right-5 ${CAMADA.toast} flex flex-col gap-2 items-end pointer-events-none`} aria-live="polite" data-toasts>
         {estado.toasts.map((t) => {
           const Icone = ICONE[t.tipo];
           return (

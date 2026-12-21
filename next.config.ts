@@ -113,6 +113,74 @@ export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: 
   return !!env.VERCEL && !dev;
 }
 
+/**
+ * SEG-16 (varredura de segurança 18/12): a política de conteúdo (CSP) dos scripts, estilos, imagens e conexões.
+ * Passo 1 (PR 1): foi em Content-Security-Policy-Report-Only, só avisando. Passo 2 (este): VALE — vai no
+ * Content-Security-Policy, junto com o frame-ancestors, e o navegador bloqueia o que estiver fora da lista. O
+ * report-uri continua: o que for bloqueado chega em /api/csp-relatorio (uma linha no log, sem token).
+ *
+ * O que vem de fora e precisa estar aqui:
+ * - mapa: o CSS e os ícones do Leaflet (unpkg.com), os quadros do OpenStreetMap e a busca de endereço (nominatim);
+ * - CEP: viacep.com.br e brasilapi.com.br, consultados pelo navegador (lib/cep.ts);
+ * - WhatsApp (Configurações): o SDK da Meta (connect.facebook.net), as janelas e a API dela;
+ * - arquivos: as rotas de arquivo redirecionam para a URL assinada do Vercel Blob; as fotos antigas ficam no S3/utfs.io;
+ * - PDF e anexos abrem num iframe da própria origem (às vezes blob:); o service worker do app (worker-src).
+ * 'unsafe-inline' fica nos scripts por ora: o Next põe scripts inline na página. Trocar por nonce é um passo à parte.
+ */
+export function politicaDeConteudo(env: Record<string, string | undefined>): string {
+  // A barra de comentários da Vercel só aparece nos previews
+  const vercelLive = env.VERCEL_ENV === "preview" ? " https://vercel.live" : "";
+  // Só no `next dev`: o modo de desenvolvimento do Next/React usa eval (recarga e mensagens de erro); sem isso a página
+  // não hidrata e o login local não funciona. Produção, preview e testes: nunca (NODE_ENV não é "development")
+  const evalDoDev = env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
+  const diretivas: [string, string][] = [
+    ["default-src", "'self'"],
+    ["script-src", `'self' 'unsafe-inline'${evalDoDev} https://connect.facebook.net${vercelLive}`],
+    ["style-src", `'self' 'unsafe-inline' https://unpkg.com${vercelLive}`],
+    ["img-src", "'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com https://*.blob.vercel-storage.com https://*.amazonaws.com https://utfs.io https://*.facebook.com https://*.fbcdn.net" + vercelLive],
+    ["font-src", `'self' data:${vercelLive}`],
+    ["connect-src", `'self' https://nominatim.openstreetmap.org https://viacep.com.br https://brasilapi.com.br https://*.facebook.com https://*.blob.vercel-storage.com${vercelLive}`],
+    ["media-src", "'self' blob: data: https://*.blob.vercel-storage.com https://*.amazonaws.com"],
+    ["frame-src", `'self' blob: data: https://*.facebook.com https://*.blob.vercel-storage.com${vercelLive}`],
+    ["worker-src", "'self' blob:"],
+    ["manifest-src", "'self'"],
+    ["object-src", "'none'"],
+    ["base-uri", "'self'"],
+    ["form-action", "'self'"],
+    ["report-uri", "/api/csp-relatorio"],
+  ];
+  return diretivas.map(([nome, valor]) => `${nome} ${valor}`).join("; ");
+}
+
+/**
+ * Onde a CSP das páginas vale: em tudo, MENOS nas rotas que servem arquivo, que mandam a CSP delas (sandbox: um
+ * HTML/SVG enviado como anexo ou foto não roda nada ao abrir sozinho). O cabeçalho do next.config SUBSTITUI o que a
+ * rota manda (o middleware também): com a CSP das páginas em "/:path*", o sandbox das rotas de arquivo nunca chegava
+ * ao navegador. Ficam de fora:
+ * - /api/... (anexos, fotos, áudio, documentos; o JSON das APIs não é página), menos /api/auth/... (as telas do login);
+ * - as fotos dos links públicos: /relatorio/.../foto/... e /obra/diario/foto/...
+ * Os outros cabeçalhos (nosniff, X-Frame-Options, HSTS...) continuam em todas as rotas.
+ */
+export const ROTAS_COM_CSP_DAS_PAGINAS = "/:path((?!api/(?!auth/)|relatorio/.+/foto/|obra/diario/foto/).*)";
+
+/** A CSP das páginas (SEG-16, passo 2: VALE, ver politicaDeConteudo), com o frame-ancestors que já valia antes */
+export function cspDasPaginas(env: Record<string, string | undefined>): { key: string; value: string }[] {
+  return [{ key: "Content-Security-Policy", value: `frame-ancestors 'self'; ${politicaDeConteudo(env)}` }];
+}
+
+/** Os cabeçalhos de segurança de todas as rotas (exportado para os testes). A CSP das páginas vai à parte: cspDasPaginas */
+export function cabecalhosDeSeguranca(_env: Record<string, string | undefined>): { key: string; value: string }[] {
+  return [
+    { key: "X-Content-Type-Options", value: "nosniff" },
+    { key: "X-Frame-Options", value: "SAMEORIGIN" },
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    // SEG-16: HTTPS obrigatório por um ano, também nos subdomínios (antes só o que a Vercel põe no domínio dela)
+    { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+    // SEG-16: câmera (fotos), localização (app do colaborador) e microfone (áudio) só para o próprio sistema
+    { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(self)" },
+  ];
+}
+
 const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: naVercel },
   eslint: { ignoreDuringBuilds: naVercel },
@@ -133,12 +201,11 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        ],
+        headers: cabecalhosDeSeguranca(process.env),
+      },
+      {
+        source: ROTAS_COM_CSP_DAS_PAGINAS,
+        headers: cspDasPaginas(process.env),
       },
     ];
   },

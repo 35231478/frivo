@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
-import { clienteSchema, type ClienteInput } from "@/lib/validations";
+import { clienteSchema, NOME_CLIENTE_MAX, type ClienteInput } from "@/lib/validations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -319,6 +319,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
   // PJ4.2 (decisão 12): os locais como estão agora (a aba Endereços edita sem recarregar a página)
   const [enderecosLocais, setEnderecosLocais] = useState<{ principal?: boolean; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null }[] | null>(null);
+  // Os contatos ativos como estão agora na ficha: o título "Contatos (N)" e o "Contato responsável" dos locais
+  // acompanham o que se cria ou inativa ali, sem recarregar.
+  const [contatosAtivos, setContatosAtivos] = useState<{ id: string; nome: string }[]>(() =>
+    (initialData?.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome })));
 
   async function onSubmit(data: ClienteInput, continuar = false) {
     if (!podeSalvar) return;
@@ -519,7 +523,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                     <h2 className="text-sm font-semibold text-ink mb-3">Dados da localização</h2>
                     <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
                       somenteLeitura={!pode("clientes", "editar")}
-                      contatos={(initialData!.contatosCliente ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
+                      contatos={contatosAtivos}
                       razaoSocialCliente={initialData!.tipoPessoa === "FISICA" ? null : initialData!.nome}
                       enderecoCliente={{ endereco: initialData!.endereco, numero: initialData!.numero, complemento: initialData!.complemento, bairro: initialData!.bairro, cidade: initialData!.cidade, estado: initialData!.estado, cep: initialData!.cep, telefone: initialData!.telefone }}
                       onLocais={setEnderecosLocais}
@@ -527,9 +531,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                   </section>
                 </div>
                 <aside className="rounded-card border border-surface-border bg-white p-4 sm:p-5 min-w-0 self-start" data-contatos-cliente>
-                  <h2 className="text-sm font-semibold text-ink mb-3" data-titulo-contatos>Contatos ({initialData!.contatosCliente?.length ?? 0})</h2>
+                  <h2 className="text-sm font-semibold text-ink mb-3" data-titulo-contatos>Contatos ({contatosAtivos.length})</h2>
                   <fieldset disabled={!pode("clientes", "editar")} className="min-w-0">
-                    <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []} />
+                    <ContatosManager clienteId={initialData!.id} contatosIniciais={initialData!.contatosCliente ?? []} inativosIniciais={initialData!.contatosInativos ?? []}
+                      onContatos={(ativos) => setContatosAtivos(ativos.map((c) => ({ id: c.id, nome: c.nome })))} />
                   </fieldset>
                 </aside>
               </div>
@@ -574,7 +579,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <FormGrid>
             <FormField label={tipoPessoa === "FISICA" ? "Nome completo" : "Razão social"} required name="nome">
               <div className="relative">
-                <Input {...register("nome")} caixa="nome" valido={!erros.erroDe("nome") && razaoSocialBloqueada} readOnly={razaoSocialBloqueada} className={razaoSocialBloqueada ? "bg-surface-linha text-ink-muted pr-20" : ""} />
+                <Input {...register("nome")} maxLength={NOME_CLIENTE_MAX} caixa="nome" valido={!erros.erroDe("nome") && razaoSocialBloqueada} readOnly={razaoSocialBloqueada} className={razaoSocialBloqueada ? "bg-surface-linha text-ink-muted pr-20" : ""} />
                 {razaoSocialBloqueada && (
                   <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                     <Lock className="w-3.5 h-3.5 text-ink-muted" />
@@ -586,7 +591,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               </div>
             </FormField>
             <FormField label={tipoPessoa === "FISICA" ? "Apelido" : "Nome fantasia"} name="nomeFantasia">
-              <Input {...register("nomeFantasia")} caixa="nome" />
+              <Input {...register("nomeFantasia")} maxLength={NOME_CLIENTE_MAX} caixa="nome" />
             </FormField>
           </FormGrid>
           {/* IN-10: o telefone, o celular e o e-mail do próprio cadastro (a lista e a OS já usam) */}
@@ -873,6 +878,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             </p>
           ) : (
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
+          {/* Na ficha (consulta) os botões ficam desligados: o caminho é o Editar, dito aqui (antes, nada explicava) */}
+          {consulta && editarHref && (
+            <p className="text-xs text-ink-muted" data-portal-consulta>
+              Para dar acesso, reenviar o convite ou revogar, <Link href={editarHref} className="font-medium text-primary-600 hover:underline">edite o cliente</Link>.
+            </p>
+          )}
           {isEditing && !portalAtivo && initialData?.contatosCliente?.some((c) => c.temAcesso) && (
             <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/30 rounded-card px-3 py-2" data-portal-legado-desligado>
               Portal desligado (cadastro antigo). Salvar o acesso de um contato ou enviar o convite religa.

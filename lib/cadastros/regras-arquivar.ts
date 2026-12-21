@@ -105,12 +105,23 @@ export interface TextoInativar {
  * {entidade} sai das listas e seletores; nada é apagado e pode ser reativado depois." (desde a leva 5,
  * endereço e contato também reativam pela tela: a promessa vale para todos).
  */
+/**
+ * "{entidade} {nome}", sem repetir a entidade quando o nome já começa por ela: a equipe "Equipe
+ * Preventiva" vira "Equipe Preventiva", não "equipe Equipe Preventiva". Sem nome, só a entidade.
+ */
+export function entidadeENome(entidade: string, nome: string | null | undefined): string {
+  const n = (nome ?? "").trim();
+  if (!n) return entidade;
+  const e = entidade.toLocaleLowerCase("pt-BR");
+  const inicio = n.toLocaleLowerCase("pt-BR");
+  return inicio === e || inicio.startsWith(`${e} `) ? n : `${entidade} ${n}`;
+}
+
 export function textoInativar(entidade: string, nome: string | null | undefined, genero: Genero = "m"): TextoInativar {
   const art = genero === "f" ? "A" : "O";
   const fim = genero === "f" ? "a" : "o";
-  const n = (nome ?? "").trim();
   return {
-    titulo: `Inativar ${entidade}${n ? ` ${n}` : ""}?`,
+    titulo: `Inativar ${entidadeENome(entidade, nome)}?`,
     mensagem: `Tem certeza? ${art} ${entidade} sai das listas e seletores; nada é apagado e pode ser reativad${fim} depois.`,
     confirmar: "Sim, inativar",
   };
@@ -118,9 +129,8 @@ export function textoInativar(entidade: string, nome: string | null | undefined,
 
 export function textoReativar(entidade: string, nome: string | null | undefined, genero: Genero = "m"): TextoInativar {
   const art = genero === "f" ? "A" : "O";
-  const n = (nome ?? "").trim();
   return {
-    titulo: `Reativar ${entidade}${n ? ` ${n}` : ""}?`,
+    titulo: `Reativar ${entidadeENome(entidade, nome)}?`,
     mensagem: `${art} ${entidade} volta a aparecer nas listas e nos seletores.`,
     confirmar: "Reativar",
   };
@@ -254,6 +264,29 @@ export function avisosSaidaContrato(s: SaidaContrato): string[] {
   if (seguem.length) {
     const qtd = pl(seguem.length, "OS já em andamento", "OS já em andamento");
     a.push(`Tem ${qtd} (${ate3(seguem)}): ${seguem.length === 1 ? "segue" : "seguem"} normalmente.`);
+  }
+  return a;
+}
+
+export interface VoltaContrato {
+  /** OS que a saída de Ativo cancelou e voltam para a agenda */
+  osVoltam: string[];
+  /** canceladas pela saída cuja data já passou: ficam canceladas */
+  osPassadas: number;
+}
+
+/** O que acontece ao voltar para Ativo (lib/financeiro-server › reabrirOsDoContrato), dito antes. */
+export function avisosVoltaContrato(v: VoltaContrato): string[] {
+  const a: string[] = [];
+  const n = v.osVoltam.length;
+  if (n) {
+    const voltam = n === 1 ? "Volta" : "Voltam", canceladas = n === 1 ? "cancelada" : "canceladas";
+    a.push(`${voltam} para a agenda ${n} OS ${canceladas} quando o contrato saiu de Ativo (${ate3(v.osVoltam)}).`);
+  }
+  if (v.osPassadas > 0) {
+    const um = v.osPassadas === 1, canceladas = um ? "cancelada" : "canceladas";
+    const ficam = um ? "já passou da data e fica cancelada" : "já passaram da data e ficam canceladas";
+    a.push(`${v.osPassadas} OS ${canceladas} nesse período ${ficam}.`);
   }
   return a;
 }

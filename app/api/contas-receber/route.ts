@@ -5,6 +5,7 @@ import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, re
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { diaDoCalendario } from "@/lib/validations";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { ErroConta, parcelarConta, planoSchema } from "@/lib/financeiro/parcelas-server";
 import { ErroRateio, conferirRateio, gravarRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
@@ -18,9 +19,9 @@ const schema = z.object({
   // Categoria financeira pelo ID (o nome não é mais aceito: renomear a categoria desligava as contas)
   categoriaId: z.string().optional().nullable(),
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().positive("Valor deve ser maior que zero")),
-  dataVencimento: z.string().optional().nullable(),
+  dataVencimento: z.string().refine(diaDoCalendario, "Data de vencimento inválida").optional().nullable(),
   /** Nova receita: a data de competência (o mês a que a receita pertence), o código de referência e o NSU */
-  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").optional().nullable(),
+  dataCompetencia: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Data de competência inválida").refine(diaDoCalendario, "Data de competência inválida").optional().nullable(),
   codigoReferencia: z.string().trim().max(60, "O código de referência vai até 60 caracteres").optional().nullable(),
   nsu: z.string().trim().max(40, "O NSU vai até 40 caracteres").optional().nullable(),
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),

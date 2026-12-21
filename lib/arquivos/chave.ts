@@ -29,6 +29,8 @@ const EXTENSOES: Record<string, string> = {
   "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
   "application/vnd.ms-excel": "xls", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
   "application/zip": "zip",
+  // O XML da NF-e anexado na conta a pagar (Frivo IA, Fase 2)
+  "application/xml": "xml",
   // Atendimento WhatsApp: áudio e vídeo da conversa, e o PowerPoint
   "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/aac": "aac", "audio/amr": "amr", "audio/mp4": "m4a",
   "video/mp4": "mp4", "video/3gpp": "3gp",

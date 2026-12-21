@@ -129,7 +129,41 @@ describe("o catálogo", () => {
   it("o Perfil só mostra o que a pessoa vê: técnico vê Meu dia e Agenda; perfil sem OS não vê nada no app", () => {
     expect(opcoesVisiveis("campo", tecnico).map((o) => o.id)).toEqual(["meu-dia", "agenda"]);
     expect(opcoesVisiveis("campo", { role: "OPERADOR", permissoes: permissoesVazias() })).toEqual([]);
-    expect(opcoesVisiveis("escritorio", admin).map((o) => o.id)).toEqual(OPCOES_TELA_INICIAL.escritorio.map((o) => o.id));
+    // Frivo IA é módulo contratado à parte (desligado por padrão): sem a linha ligada, fica fora; ligado, entra
+    expect(opcoesVisiveis("escritorio", admin).map((o) => o.id)).toEqual(OPCOES_TELA_INICIAL.escritorio.map((o) => o.id).filter((id) => id !== "frivo-ia"));
+    expect(opcoesVisiveis("escritorio", admin, new Set()).map((o) => o.id)).toEqual(OPCOES_TELA_INICIAL.escritorio.map((o) => o.id));
+  });
+});
+
+describe("Frivo IA como tela inicial (Fase 1, PR4)", () => {
+  const ligado = new Set<string>();
+  const frivo = OPCOES_TELA_INICIAL.escritorio.find((o) => o.id === "frivo-ia")!;
+
+  it("é uma opção do escritório que abre a página cheia /frivo-ia, presa ao módulo frivoIa; não existe no app de campo", () => {
+    expect(frivo).toMatchObject({ rotulo: "Frivo IA", rota: "/frivo-ia", modulo: "frivoIa" });
+    expect(OPCOES_TELA_INICIAL.campo.map((o) => o.id)).not.toContain("frivo-ia");
+    expect(ler("lib/navegacao/paginas-painel.ts")).toMatch(/"\/frivo-ia"/);
+  });
+
+  it("só aparece com o módulo ligado E alguma permissão que o Frivo IA consulta", () => {
+    expect(opcoesVisiveis("escritorio", admin, new Set(["frivoIa"])).map((o) => o.id)).not.toContain("frivo-ia");
+    expect(opcoesVisiveis("escritorio", { role: "OPERADOR", permissoes: permissoesVazias() }, ligado).map((o) => o.id)).not.toContain("frivo-ia");
+    expect(opcoesVisiveis("escritorio", operador({ financeiro: ["visualizar"] }), ligado).map((o) => o.id)).toContain("frivo-ia");
+    expect(opcoesVisiveis("escritorio", operador({ pmoc: ["visualizar"] }), ligado).map((o) => o.id)).toContain("frivo-ia");
+  });
+
+  it("escolhida pela empresa e o módulo desligado depois: cai na tela de sempre, nada quebra", () => {
+    expect(rota({ quem: admin, empresa: { escritorio: "frivo-ia" }, preferencia: null, desligados: ligado })).toBe("/frivo-ia");
+    expect(rota({ quem: admin, empresa: { escritorio: "frivo-ia" }, preferencia: null, desligados: new Set(["frivoIa"]) })).toBe("/dashboard");
+    expect(rota({ quem: admin, empresa: { escritorio: "calendario" }, preferencia: { escritorio: "frivo-ia" }, desligados: new Set(["frivoIa"]) })).toBe("/calendario");
+  });
+
+  it("as permissões da opção são as mesmas que liberam alguma ferramenta do Frivo IA (sem opção que abre página vazia)", () => {
+    const fonte = ler("lib/ia/ferramentas.ts") + ler("lib/ia/ferramentas-fase1.ts");
+    const modulosDasFerramentas = new Set([...fonte.matchAll(/exige:\s*\[\s*\[\s*"(\w+)",\s*"visualizar"/g)].map((m) => m[1]));
+    expect(modulosDasFerramentas.size).toBeGreaterThan(0);
+    expect(new Set(frivo.algumaPermissao!.map(([m]) => m))).toEqual(modulosDasFerramentas);
+    expect(frivo.algumaPermissao!.every(([, a]) => a === "visualizar")).toBe(true);
   });
 });
 

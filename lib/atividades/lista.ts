@@ -12,12 +12,30 @@
  *   tecnicoId    o colaborador responsável pela atividade
  *   situacao     AGENDADA, EM_DESLOCAMENTO, EM_ANDAMENTO, CONCLUIDA, CANCELADA
  *   de, ate      o dia do agendamento (aaaa-mm-dd)
+ *   atrasadas=1  só as atrasadas (condAtividadeAtrasada) — o "Precisa da sua atenção" do Painel abre aqui
  *   arquivadas=1 mostra também as arquivadas (como o "Arquivadas" do filtro da OS)
  *   sort, dir    identificador | agendamento | cliente; asc | desc (padrão: o agendamento mais novo em cima, como
  *                no Field)
  */
 import type { Prisma } from "@prisma/client";
-import { inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
+import { hojeDiaCivil, inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
+import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
+
+/**
+ * A ATIVIDADE ATRASADA (o "Precisa da sua atenção" do Painel e o filtro `atrasadas=1` da lista): aberta (agendada ou
+ * em andamento) e com o dia de referência já passado em Brasília — o prazo próprio ou, sem ele, o dia agendado. É a
+ * mesma referência do Desempenho (lib/desempenho/regras › diaDeReferencia). A OS inativada e a solicitação ainda
+ * pendente ficam fora (como na Agenda).
+ */
+export function condAtividadeAtrasada(agora: Date): Prisma.AtividadeOsWhereInput {
+  return {
+    status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
+    OR: [
+      { prazo: { lt: hojeDiaCivil(agora) } },
+      { prazo: null, dataAgendada: { lt: inicioHojeBR(agora) } },
+    ],
+  };
+}
 
 export const SITUACOES_ATIVIDADE = ["AGENDADA", "EM_ANDAMENTO", "CONCLUIDA", "CANCELADA"] as const;
 export type SituacaoAtividadeLista = (typeof SITUACOES_ATIVIDADE)[number];
@@ -57,6 +75,12 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
   if (tecnicoId) w.tecnicoId = tecnicoId;
   const situacao = um(sp.situacao);
   if ((SITUACOES_ATIVIDADE as readonly string[]).includes(situacao)) w.status = situacao as SituacaoAtividadeLista;
+
+  if (um(sp.atrasadas) === "1") {
+    w.AND = [condAtividadeAtrasada(agora)];
+    os.status = { not: "CANCELADA" };
+    os.NOT = { ...SOLICITACAO_PENDENTE };
+  }
 
   // "Ver hoje" manda sobre o período escolhido: é o dia de hoje em Brasília
   if (um(sp.hoje) === "1") {

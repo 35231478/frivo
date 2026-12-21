@@ -1,0 +1,166 @@
+{
+  "suite": "emails",
+  "titulo": "e-mails (capturados no simulador, nunca enviados)",
+  "modo": "completo",
+  "quando": "2026-12-18T23:16:52.302Z",
+  "resumo": {
+    "verificacoes": 24,
+    "achados": 1
+  },
+  "achados": [
+    {
+      "grupo": "e-mails",
+      "etapa": "documento do PMOC por e-mail: \"PMOC PMOC 2026/2027 — Clínica Vitta — Polar Climatização\"",
+      "detalhe": "palavra repetida no assunto: \"PMOC PMOC\"",
+      "severidade": "Média",
+      "codigo": "ROBO-03"
+    }
+  ],
+  "verificacoes": [
+    {
+      "grupo": "gatilhos",
+      "etapa": "e-mail de teste (Configurações)",
+      "ok": true,
+      "detalhe": "1 e-mail(s): \"Teste de configuração — Frivo\""
+    },
+    {
+      "grupo": "gatilhos",
+      "etapa": "orçamento enviado por e-mail",
+      "ok": true,
+      "detalhe": "1 e-mail(s): \"Orçamento Nº 2425 — Polar Climatização\""
+    },
+    {
+      "grupo": "dados",
+      "etapa": "orçamento: número",
+      "ok": true,
+      "detalhe": "\"2425\" no e-mail"
+    },
+    {
+      "grupo": "dados",
+      "etapa": "orçamento: valor",
+      "ok": true,
+      "detalhe": "\"2.469,12\" no e-mail"
+    },
+    {
+      "grupo": "gatilhos",
+      "etapa": "recuperação de senha (sistema)",
+      "ok": true,
+      "detalhe": "1 e-mail(s): \"Criar nova senha — Polar Climatização\""
+    },
+    {
+      "grupo": "dados",
+      "etapa": "recuperação (sistema): destinatário",
+      "ok": true,
+      "detalhe": "vai para quem pediu"
+    },
+    {
+      "grupo": "gatilhos",
+      "etapa": "recuperação de senha (portal)",
+      "ok": true,
+      "detalhe": "1 e-mail(s): \"Nova senha do portal do cliente — Polar Climatização\""
+    },
+    {
+      "grupo": "dados",
+      "etapa": "recuperação (portal): destinatário",
+      "ok": true,
+      "detalhe": "vai para quem pediu"
+    },
+    {
+      "grupo": "gatilhos",
+      "etapa": "link da OS por e-mail",
+      "ok": true,
+      "detalhe": "1 e-mail(s): \"Ordem de serviço OS-1181 — Polar Climatização\""
+    },
+    {
+      "grupo": "dados",
+      "etapa": "link da OS: número da OS",
+      "ok": true,
+      "detalhe": "\"OS-1181\" no e-mail"
+    },
+    {
+      "grupo": "gatilhos",
+      "etapa": "confirmação do serviço (aceite)",
+      "ok": true,
+      "detalhe": "1 e-mail(s): \"Confirme o serviço da OS-1181 — Polar Climatização\""
+    },
+    {
+      "grupo": "dados",
+      "etapa": "aceite: número da OS",
+      "ok": true,
+      "detalhe": "\"OS-1181\" no e-mail"
+    },
+    {
+      "grupo": "gatilhos",
+      "etapa": "documento do PMOC por e-mail",
+      "ok": true,
+      "detalhe": "1 e-mail(s): \"PMOC PMOC 2026/2027 — Clínica Vitta — Polar Climatização\""
+    },
+    {
+      "grupo": "dados",
+      "etapa": "PMOC: nome do plano",
+      "ok": true,
+      "detalhe": "\"PMOC 2026/2027 — Clínica Vitta\" no e-mail"
+    },
+    {
+      "grupo": "gatilhos",
+      "etapa": "rotina /api/email/processar-lembretes",
+      "ok": true,
+      "detalhe": "0 lembrete(s)"
+    },
+    {
+      "grupo": "gatilhos",
+      "etapa": "rotina /api/cron/orcamentos-a-fazer",
+      "ok": true,
+      "detalhe": "0 lembrete(s)"
+    },
+    {
+      "grupo": "gatilhos",
+      "etapa": "rotina /api/cron/lembretes-pedido",
+      "ok": true,
+      "detalhe": "0 lembrete(s)"
+    },
+    {
+      "grupo": "e-mails",
+      "etapa": "e-mail de teste (Configurações): \"Teste de configuração — Frivo\"",
+      "ok": true,
+      "detalhe": "forma ok, 0 link(s) abrem"
+    },
+    {
+      "grupo": "e-mails",
+      "etapa": "orçamento enviado por e-mail: \"Orçamento Nº 2425 — Polar Climatização\"",
+      "ok": true,
+      "detalhe": "forma ok, 1 link(s) abrem"
+    },
+    {
+      "grupo": "e-mails",
+      "etapa": "recuperação de senha (sistema): \"Criar nova senha — Polar Climatização\"",
+      "ok": true,
+      "detalhe": "forma ok, 1 link(s) abrem"
+    },
+    {
+      "grupo": "e-mails",
+      "etapa": "recuperação de senha (portal): \"Nova senha do portal do cliente — Polar Climatização\"",
+      "ok": true,
+      "detalhe": "forma ok, 1 link(s) abrem"
+    },
+    {
+      "grupo": "e-mails",
+      "etapa": "link da OS por e-mail: \"Ordem de serviço OS-1181 — Polar Climatização\"",
+      "ok": true,
+      "detalhe": "forma ok, 1 link(s) abrem"
+    },
+    {
+      "grupo": "e-mails",
+      "etapa": "confirmação do serviço (aceite): \"Confirme o serviço da OS-1181 — Polar Climatização\"",
+      "ok": true,
+      "detalhe": "forma ok, 1 link(s) abrem"
+    },
+    {
+      "grupo": "e-mails",
+      "etapa": "documento do PMOC por e-mail: \"PMOC PMOC 2026/2027 — Clínica Vitta — Polar Climatização\"",
+      "ok": false,
+      "detalhe": "palavra repetida no assunto: \"PMOC PMOC\"",
+      "severidade": "Média"
+    }
+  ]
+}

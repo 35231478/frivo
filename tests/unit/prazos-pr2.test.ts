@@ -209,8 +209,8 @@ describe("Menu e vocabulário", () => {
     expect(fonte("components/layout/header.tsx")).toContain('doPainel("osAtrasadas")');
     expect(fonte("lib/alertas/pendencias.ts")).toContain('rotulo: "OS atrasadas", tom: "atrasado"');
     expect(fonte("lib/alertas/pendencias.ts")).toContain('href: () => "/ordens?prazo=atrasadas&periodo=todos"');
-    // Visão geral (18/12): "Atrasadas" da faixa Hoje
-    expect(fonte("lib/dashboard/visao-geral.ts")).toContain('atrasadas: { prazo: "atrasadas", periodo: "todos" }');
+    // Painel operacional (18/12): "Atividades atrasadas" de "Precisa da sua atenção" abre a lista de Atividades filtrada
+    expect(fonte("lib/dashboard/visao-geral.ts")).toContain('HREF_ATIVIDADES_ATRASADAS = "/atividades?atrasadas=1&sort=agendamento&dir=asc"');
   });
 
   it("os \"modelos de prazo\" viraram \"Etapas com prazo\" em Configurações, na OS e nas mensagens do cadastro", () => {
