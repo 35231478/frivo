@@ -212,6 +212,17 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect(await prisma.configuracao.findUnique({ where: { empresaId: "e2" }, select: { reguaCobrancaDias: true } })).toEqual({ reguaCobrancaDias: [-3, 0, 3, 7] });
   });
 
+  it("a tela geral de Configurações (que manda a configuração INTEIRA de volta) continua salvando e não mexe na régua", async () => {
+    logar();
+    const geral = await chamar("configuracoes", "GET");
+    expect(geral.status).toBe(200);
+    expect(geral.json).toMatchObject({ reguaCobrancaAtiva: true, reguaCobrancaDias: [-1, 0, 5], reguaCobrancaMaxEnvios: 3 });
+    const volta = await chamar("configuracoes", "PUT", { ...geral.json, reguaCobrancaAtiva: false, reguaCobrancaDias: [9], reguaCobrancaMaxEnvios: 1 });
+    expect(volta.status).toBe(200);
+    expect(await prisma.configuracao.findUnique({ where: { empresaId: "e1" }, select: { reguaCobrancaAtiva: true, reguaCobrancaDias: true, reguaCobrancaMaxEnvios: true } }))
+      .toEqual({ reguaCobrancaAtiva: true, reguaCobrancaDias: [-1, 0, 5], reguaCobrancaMaxEnvios: 3 });
+  });
+
   it("clientes fora da régua: tirar e pôr de volta; cliente de outra empresa não muda", async () => {
     expect((await chamar("configuracoes/regua-cobranca/clientes", "POST", { clienteId: "k1", ativa: false })).json.clientesFora.map((c: any) => c.id)).toEqual(["k1", "k2"]);
     expect((await chamar("configuracoes/regua-cobranca/clientes", "POST", { clienteId: "k1", ativa: true })).json.clientesFora.map((c: any) => c.id)).toEqual(["k2"]);
