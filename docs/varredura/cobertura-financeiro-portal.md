@@ -189,6 +189,26 @@ Polar (empresa com dados de partida), dezembro:
 
 Todos conferem.
 
+### Renegociar, perda e parcelar contra os relatórios (21/12)
+
+Gelo Sul e Polar, base local. Cada tela foi lida antes e depois da gravação, e tudo foi desfeito no fim.
+
+| Gravação | O que mudou | Conferido |
+|---|---|---|
+| Renegociar CR-3 (1.000) com juros 100, multa 50 e desconto 20, em 2 parcelas de 565 | Abertos 3.200,50 → 2.200,50 em dez; 565 em jan e em fev | ok: a DRE e a competência de dez seguem com os 1.000 da original, sem contar duas vezes |
+| Receber a parcela 1 (565) | Extrato, fluxo e relação "baixa" +565 | ok. Os 130 de juros, multa e desconto entram inteiros na categoria da conta; a DRE não os mostra (a mesma pergunta da D-03) |
+| Desfazer a renegociação | Com dinheiro na parcela: "Já entrou dinheiro em CR-30/1"; depois do estorno, desfaz | ok: CR-3 volta a receber, saldos 11.109,10 |
+| Marcar a perda de CR-2 (2.200,50) | Abertos, painel e inadimplência −2.200,50; "Valor da perda" 2.200,50 | DRE sem a perda: D-13 |
+| "O cliente pagou" 500 da perda | Caixa +500; 1.700,50 voltam a vencido | D-13 |
+| Parcelar CR-3 | Recusa soma 999,99, parcela zero ou negativa e 30/02 | Aceita vencimentos fora de ordem (a 1/2 vence depois da 2/2), no receber e no pagar. Nota, sem achado |
+| Portal (Colégio): parcelar 450,50 em 2 e renegociar 300 com juros 30 | "Em aberto" 750,50 → 780,50 (225,25 + 330 + 225,25) | ok. Com a perda de uma parcela: 555,25, e a parcela some do portal |
+| Transferência BB → Caixa de 100 | Saldos por conta mudam; total igual; fora da DRE e da visão de caixa | ok |
+| Perfil sem Perdas (Ana) | "Marcar como perda" e "Renegociar" desabilitados, com o motivo | ok |
+| Valor grande (12.345.678,90) em 390 | Cards, painel e listas | ok, sem rolagem lateral |
+
+A conta nova da renegociação nasce sem data de competência. Todos os relatórios usam o vencimento no lugar, e a
+competência não conta a renegociação, então nada muda nos números.
+
 ### Robô nas rotas do financeiro
 
 42 rotas, 1440 e 390, como Gelo Sul e como Polar, sem cliques:
@@ -613,6 +633,22 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **Correção:** "1 será criada", "4 serão criadas" (receitas, despesas); "4 serão criados" nos cadastros masculinos.
 - **PR:** #1200.
 
+### VF-28: data da baixa que não existe vira outro dia
+- **Gravidade:** Média (data errada no caixa). **Situação:** corrigido. **Origem:** API do recebimento e do pagamento (21/12).
+- **Problema:** "2026-02-30" no recebimento, no pagamento, em "O cliente pagou", na previsão e nos lotes virava 02/03/2026
+  calado. No pagamento do pagar, texto na data ("abc", "21/12/2026") dava erro 500. A tela não deixa digitar o dia
+  errado; a brecha era a API.
+- **Correção:** a API recusa com 400 e a mensagem no campo; nada é gravado. É a regra do VF-22 levada à baixa.
+- **PR:** #1202.
+
+### VF-29: buscar "%" traz todas as contas
+- **Gravidade:** Baixa. **Situação:** corrigido. **Origem:** busca do receber, do pagar e das medições (21/12).
+- **Problema:** o Prisma não escapa "%" e "_" no LIKE. "%" trazia as 3 contas do mês; "50%" achava "500". O extrato e a
+  competência acertavam (a busca deles é no código).
+- **Correção:** o texto é procurado como está. As buscas de OS, clientes, orçamentos, contratos e compras têm o mesmo
+  curinga e ficam fora desta frente.
+- **PR:** #1203.
+
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
 - **Problema:** em Faturas, a seção se chama "Boletos em aberto", mas lista toda conta em aberto. A conta sem boleto aparece
@@ -686,6 +722,30 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   pendentes acham pelo valor.
 - **Recomendação:** as quatro listas acham também pelo valor exato ("1.500,00", "1500", "1500,00"), como a conciliação.
   - É comportamento novo na busca, por isso fica para decidir.
+
+### D-13: a perda aparece na DRE? E a recuperação parcial?
+- **Hoje:** marcar a perda tira o saldo dos abertos, do painel, da inadimplência e do portal do cliente, e a relação de
+  contas mostra o valor na coluna "Valor da perda". Mas a DRE continua com a receita inteira e não mostra a perda.
+  - Exemplo: CR-2 de 3.200,50, com 1.000 recebidos; a perda de 2.200,50 não aparece em nenhuma linha da DRE.
+- **Recuperação parcial:** em "O cliente pagou" com 500 dos 2.200,50 perdidos, a conta volta inteira para "em aberto"
+  (1.700,50 a receber, vencida) e sai da perda.
+- **Recomendação:**
+  - A perda entra na DRE como despesa, numa linha própria de perdas com recebíveis.
+  - Na recuperação parcial, o que não foi pago continua como perda.
+  - As duas mudam regra de negócio, por isso ficam para decidir.
+
+### D-14: a baixa aceita data futura?
+- **Hoje:** a importação recusa o pagamento ou recebimento com data futura, como o Conta Azul ("baixa em data futura"). A
+  tela "Informar pagamento" e "Informar recebimento" e a API aceitam: um pagamento de 01/06/2027 entra no extrato e no
+  saldo desse dia.
+- **Recomendação:** recusar a data futura também na tela e na API, com a mesma mensagem da importação. O que ainda vai
+  ser pago fica como "agendado" ou com a data prevista.
+
+### D-15: inativar conta financeira com saldo
+- **Hoje:** inativar não confere o saldo. A "Reserva QA" (Gelo Sul) ficou inativa com 100,00 de saldo inicial, e esses
+  100 saem do "Saldo de todas as contas", do painel, do fluxo e do extrato, sem aviso.
+- **Recomendação:** ao inativar, mostrar o saldo na confirmação e pedir uma transferência antes quando ele não for zero.
+  Muda o que o usuário pode fazer, por isso fica para decidir.
 
 ## Fora desta frente
 
