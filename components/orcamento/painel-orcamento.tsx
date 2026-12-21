@@ -53,8 +53,10 @@ export interface DadosTopo {
  * Compartilhar e X), as abas com o número de itens e, no vencido, o aviso preso no rodapé.
  * Varredura 16/12, CO-07: um Editar só (o lápis), um PDF só (Mais ações) e o Compartilhar só compartilha.
  */
-export function PainelOrcamento({ topo, abas, aba, compartilhar, paineis }: {
+export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: {
   topo: DadosTopo;
+  /** FRIVO IA, Fase 3: o botão "Elaborar com a IA" (com o painel ao lado), quando o módulo está ligado */
+  ia?: ReactNode;
   abas: { id: AbaOrcamento; total?: number }[];
   /** A aba pedida no endereço (?aba=) */
   aba: AbaOrcamento;
@@ -120,7 +122,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, paineis }: {
       <div className="absolute inset-0 bg-ink/40" aria-hidden onClick={fechar} data-fundo-painel-orcamento />
       <div ref={painelRef} role="dialog" aria-modal="true" aria-label={`Orçamento ${topo.codigo}`} tabIndex={-1}
         className="absolute inset-y-0 right-0 w-full lg:w-[calc(100%-15rem)] flex flex-col bg-surface-page shadow-elevated outline-none">
-        <TopoOrcamento topo={topo} fechar={fechar} abrirCompartilhar={() => setJanela(true)} />
+        <TopoOrcamento topo={topo} fechar={fechar} abrirCompartilhar={() => setJanela(true)} ia={ia} />
         <nav className="flex items-end gap-6 px-6 border-b border-surface-border bg-white overflow-x-auto" aria-label="Abas do orçamento" data-abas-orcamento>
           {abas.map((a) => (
             <a key={a.id} href={`?aba=${a.id}`} aria-current={a.id === abaAtiva ? "page" : undefined} data-aba={a.id}
@@ -154,7 +156,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, paineis }: {
   );
 }
 
-function TopoOrcamento({ topo, fechar, abrirCompartilhar }: { topo: DadosTopo; fechar: () => void; abrirCompartilhar: () => void }) {
+function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTopo; fechar: () => void; abrirCompartilhar: () => void; ia?: ReactNode }) {
   const router = useRouter();
   const { pode } = usePermissoes();
   const [ocupado, setOcupado] = useState(false);
@@ -215,7 +217,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar }: { topo: DadosTopo; f
 
   const pdf = `/orcamento/${topo.tokenPublico}/imprimir`;
   return (
-    <header className="shrink-0 flex items-center gap-3 px-6 py-3 bg-white border-b border-surface-border" data-topo-orcamento>
+    <header className="shrink-0 flex items-center gap-3 px-4 sm:px-6 py-3 bg-white border-b border-surface-border" data-topo-orcamento>
       {topo.podeEditar ? (
         <Link href={`/orcamentos/${topo.id}/editar`} className="w-9 h-9 rounded-full bg-primary-50 text-primary-600 inline-flex items-center justify-center hover:bg-primary-100"
           aria-label="Editar o orçamento" title="Editar o orçamento" data-lapis-orcamento>
@@ -228,15 +230,16 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar }: { topo: DadosTopo; f
       )}
       <div className="min-w-0 flex items-baseline gap-3">
         <h2 className="text-xl font-semibold text-ink truncate" title={topo.nome}>{topo.nome}</h2>
-        <span className="text-xs italic text-ink-muted shrink-0">Atualizado em {topo.atualizadoEm}</span>
+        <span className="hidden sm:inline text-xs italic text-ink-muted shrink-0">Atualizado em {topo.atualizadoEm}</span>
       </div>
       <div className="ml-auto flex items-center gap-2 shrink-0">
+        {ia}
         <button type="button" onClick={aoReabrir} disabled={!podeReabrir || ocupado} title={motivoReabrir ?? "Voltar para rascunho para editar e enviar de novo"}
-          className={cn(BOTAO, podeReabrir && "text-primary-700 border-primary-200 hover:bg-primary-50")} data-reabrir>
-          <RotateCcw className="w-4 h-4" aria-hidden /> Reabrir
+          aria-label="Reabrir" className={cn(BOTAO, podeReabrir && "text-primary-700 border-primary-200 hover:bg-primary-50")} data-reabrir>
+          <RotateCcw className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Reabrir</span>
         </button>
         <MenuAcoes rotulo="Mais ações" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
-          gatilho={<><span aria-hidden>···</span> Mais ações</>}>
+          gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais ações</span></>}>
           {(f) => (
             <>
               <ItemMenu id="pdf" icone={Printer} href={pdf} novaAba onClick={f}>Gerar PDF ou imprimir</ItemMenu>
@@ -255,8 +258,8 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar }: { topo: DadosTopo; f
             </>
           )}
         </MenuAcoes>
-        <button type="button" onClick={abrirCompartilhar} disabled={!!semCompartilhar} title={semCompartilhar ?? undefined} className={BOTAO} data-compartilhar>
-          <Share2 className="w-4 h-4" aria-hidden /> Compartilhar
+        <button type="button" onClick={abrirCompartilhar} disabled={!!semCompartilhar} title={semCompartilhar ?? undefined} aria-label="Compartilhar" className={BOTAO} data-compartilhar>
+          <Share2 className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Compartilhar</span>
         </button>
         <button type="button" onClick={fechar} className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-surface-border bg-white hover:bg-surface-alt"
           aria-label="Fechar o orçamento" title="Fechar (Esc)" data-fechar-orcamento>

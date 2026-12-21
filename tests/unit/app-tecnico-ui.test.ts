@@ -1250,7 +1250,7 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     await abrirOs("aA", undefined, cfg({}));
     const cab = $("header")!.textContent!;
     expect(cab).not.toContain("Ligar");
-    expect($("header [data-rota]")!.textContent!.trim()).toBe("Rota");
+    expect($("header [data-rota]")!.getAttribute("aria-label")).toBe("Como chegar"); // direção A: o ícone da rota no cartão do topo
     expect(cab).toContain("Hospital Santa Luzia");
   });
 
@@ -1258,7 +1258,7 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     await abrirOs("aA");
     const cab = $("header")!.textContent!;
     expect(cab).toContain("Hospital Santa Luzia");
-    expect($("header [data-rota]")!.textContent!.trim()).toBe("Rota");
+    expect($("header [data-rota]")!.getAttribute("aria-label")).toBe("Como chegar"); // direção A: o ícone da rota no cartão do topo
     expect(cab).not.toContain("Ligar");
     expect(cab).not.toContain("WhatsApp");
     expect($("a[href^='tel:'], a[href*='wa.me']")).toBeNull();
@@ -1538,30 +1538,35 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     expect(d.querySelector("[data-detalhe-equipamentos]")).not.toBeNull();
   });
 
-  it("(14) o topo da OS mostra a mesma identidade: o tipo com a cor, o local e o cliente (g2-05: o nº de equipamentos fica só na aba)", async () => {
+  it("(14) direção A: o topo da OS é o cartão do Meu dia — o tipo, o cliente (a regra do #1156) e a cidade; o progresso na barra", async () => {
     await abrirOs("aA");
-    const t = $("[data-topo-os]")!;
+    const t = $("[data-topo-os] [data-cabecalho-os]")!;
     expect(texto(t.querySelector("[data-tipo-os-texto]"))).toBe("Preventiva");
-    expect(t.querySelector("[data-cor-tipo]")!.getAttribute("data-cor-tipo")).toBe("#0EA5E9");
-    expect(texto(t.querySelector("[data-local-os]"))).toBe("Matriz");
+    // o cliente na linha principal; "Matriz" (unidade única, nome genérico) não entra; a cidade ao lado
     expect(texto(t.querySelector("[data-cliente-os]"))).toBe("Hospital Santa Luzia");
+    expect(t.querySelector("[data-unidade-os]")).toBeNull();
     expect(t.querySelector("[data-equipamentos-os]")).toBeNull();
-    expect(texto($("[data-aba=equipamentos] [data-atendidos]"))).toBe("0 de 2");
+    expect(t.querySelector("[data-progresso-os]")!.getAttribute("data-progresso-os")).toBe("0/2");
+    expect(texto($("[data-aba=equipamentos] [data-atendidos]"))).toBe("2");
   });
 
   it("(1) e P-19: a Rota antes de iniciar e também em andamento (antes ela saía da barra); 'Detalhes' é um ícone pequeno", async () => {
     await abrirOs("aA");
     expect($("[data-topo-os] [data-rota]")).not.toBeNull(); // agendada (chegou, ainda não iniciou no servidor)
+    // Direção A: "Detalhes da OS" é a linha recolhida logo abaixo do cartão (abre e fecha no lugar)
     const det = $("[data-topo-os] [data-abrir-detalhes]")!;
-    expect(texto(det)).toBe("");
-    expect(det.getAttribute("aria-label")).toBe("Detalhes da OS");
+    expect(texto(det)).toBe("Detalhes da OS");
+    expect(det.getAttribute("aria-expanded")).toBe("false");
+    expect($("[data-detalhes-os]")).toBeNull();
+    await clicar(det);
+    expect(det.getAttribute("aria-expanded")).toBe("true");
+    expect($("[data-topo-os] [data-detalhes-os]")).not.toBeNull();
     act(() => root.unmount()); caixa.remove();
     ajustarRetrato = (r) => ({ ...r, execucao: { ...r.execucao, atividade: { ...r.execucao.atividade, status: "EM_ANDAMENTO" } } }) as RetratoAtividade;
     await abrirOs("aB");
     expect($("[data-topo-os] [data-rota]")!.getAttribute("href")).toContain("google.com/maps/dir/");
-    expect([...$$("[data-topo-os] [data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota"]);
-    // g2-08: cada ação com a largura de um terço (app de campo, item 2: só a Rota, um terço)
-    expect($("[data-topo-os] [data-acoes-topo]")!.className).toContain("w-1/3");
+    // Direção A: a rota é o ícone do cartão escuro (como no Meu dia), com o nome no aria-label
+    expect([...$$("[data-topo-os] [data-acoes-topo] > *")].map((e) => e.getAttribute("aria-label"))).toEqual(["Como chegar"]);
   });
 
   it("(19) a barra fina do topo: voltar ao Meu dia, o chat da OS e 'Tipo de OS · OS-0000' (G10: desde o alto, sem rolar)", async () => {
@@ -1605,17 +1610,24 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     await abrirOs("aA");
     // A18: a mesma sala, e o nome desempata (Split Sala 1 antes de Split Sala 2) — o concluído não muda de lugar
     expect($$("[data-lista-equipamentos] [data-equip-linha]").map((e) => e.getAttribute("data-equip-linha"))).toEqual(["eqA", "eqB"]);
-    // Item 17: o chip do estado, cor = significado (Feito verde com ✓, A fazer neutro)
-    const pronto = $("[data-equip-linha=eqA] [data-situacao-texto] [data-chip-estado]")!;
-    expect(texto(pronto)).toBe("Feito");
-    expect(pronto.getAttribute("data-chip-estado")).toBe("feito");
-    expect(pronto.className).toContain("bg-ok-claro text-ok-texto");
+    // Direção A: o estado é o marcador à esquerda (cheio com o ✓ = feito; vazio = falta); o texto do estado fica para o
+    // leitor de tela (o chip só aparece quando diz algo a mais, como "Falta 1")
+    const pronto = $("[data-equip-linha=eqA] [data-marcador-estado]")!;
+    expect(pronto.getAttribute("data-marcador-estado")).toBe("feito");
+    expect(pronto.className).toContain("bg-success-600");
     expect(pronto.querySelector("svg")).not.toBeNull();
-    const aFazer = $("[data-equip-linha=eqB] [data-situacao-texto] [data-chip-estado]")!;
-    expect(texto(aFazer)).toBe("A fazer");
-    expect(aFazer.className).toContain("bg-white border border-surface-border text-ink-muted");
-    expect($("[data-progresso-equipamentos]")).toBeNull(); // o número fica só na aba (não se repete na barra)
-    expect(texto($("[data-aba=equipamentos]"))).toContain("1 de 2");
+    expect(texto($("[data-equip-linha=eqA] [data-situacao-texto] [data-chip-estado]"))).toBe("Feito");
+    expect($("[data-equip-linha=eqA] [data-situacao-texto]")!.className).toBe("sr-only");
+    expect($("[data-equip-linha=eqB] [data-situacao-texto]")!.className).toBe("sr-only");
+    expect($("[data-equip-linha=eqB] [data-marcador-estado]")!.getAttribute("data-marcador-estado")).toBe("a-fazer");
+    expect(texto($("[data-equip-linha=eqB] [data-situacao-texto] [data-chip-estado]"))).toBe("A fazer");
+    // o próximo (o do botão do rodapé) fica destacado na lista
+    expect($("[data-equip-linha=eqB]")!.hasAttribute("data-proximo-na-lista")).toBe(true);
+    expect(texto($("[data-equip-linha=eqB] [data-destaque-na-lista]"))).toBe("Próximo");
+    expect($("[data-equip-linha=eqA]")!.hasAttribute("data-proximo-na-lista")).toBe(false);
+    // o "1 de 2" fica na barra do cartão do topo; a aba diz quantos são
+    expect($("[data-progresso-os]")!.getAttribute("data-progresso-os")).toBe("1/2");
+    expect(texto($("[data-aba=equipamentos]"))).toBe("Equipamentos2");
   });
 
   it("(A18) a lista agrupada por bloco (com mais de um), na ordem da sala; o bloco não se repete na linha; o Próximo da OS mostra a sala e a linha do cartão (g2-04/g2-13)", async () => {

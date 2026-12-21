@@ -281,6 +281,8 @@ export async function PUT(req: NextRequest) {
     // Faturar o mês (PR4) — dia de corte e geração automática: rota própria (/api/configuracoes/faturar-mes); a tela geral não sobrescreve
     faturarMesCorte: _fmCorte, faturarMesAuto: _fmAuto, faturarMesDia: _fmDia, faturarMesAutoPorId: _fmPor,
     faturarMesUltima: _fmUltima, faturarMesUltimaEm: _fmUltimaEm, faturarMesUltimoResumo: _fmResumo,
+    // Frivo IA, Fase 3 — o limite de gasto mensal da IA não tem tela ainda (SQL ou rota própria); a tela geral não sobrescreve
+    iaLimiteMensalUsd: _iaLimite,
     ...entrada
   } = semCampoMorto(body);
   const parsed = configuracaoSchema.safeParse(entrada);

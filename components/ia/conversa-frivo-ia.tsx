@@ -1,18 +1,72 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertCircle, Check, Copy, Loader2, Send } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, AlertTriangle, Check, Copy, FileText, Loader2, Paperclip, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ListaIA } from "@/lib/ia/lista";
 import { ListaRespostaIA } from "@/components/ia/lista-resposta-ia";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { corpoDaLeitura, resumoDaLeitura, type ResumoDocumento } from "@/components/financeiro/lancamento/ler-documento";
+import { guardarDocumento, hrefNovaDespesaComDocumento, temDocumento } from "@/components/financeiro/lancamento/documento-pendente";
+import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 
 /**
  * A CONVERSA do Frivo IA: as mensagens, as listas com link e o campo de pergunta. A mesma no painel do topo
  * (components/ia/frivo-ia) e na página inteira (/frivo-ia, a opção de tela inicial). Só pergunta e mostra respostas:
  * a IA lê dados do sistema conforme o perfil e não altera nada.
+ *
+ * FASE 2 (PR4): quem pode criar conta a pagar anexa aqui a nota, o boleto, o recibo ou o XML da NF-e. A leitura é a
+ * mesma do Ler documento da Nova despesa (/api/contas-pagar/ler-documento); a resposta é um cartão com o que foi lido
+ * e o "Abrir na Nova despesa", que abre a tela preenchida. Gravar continua sendo o Salvar de lá.
  */
 
-export interface Mensagem { papel: "usuario" | "assistente"; texto: string; erro?: boolean; listas?: ListaIA[] }
+export interface Mensagem {
+  papel: "usuario" | "assistente";
+  texto: string;
+  erro?: boolean;
+  listas?: ListaIA[];
+  /** O arquivo que a pessoa anexou (o nome) */
+  anexo?: string;
+  /** O documento lido, em texto (o cartão com o "Abrir na Nova despesa") */
+  documento?: ResumoDocumento;
+}
+
+/** Os arquivos que o clipe aceita: os mesmos do Ler documento (XML da NF-e, foto e PDF) */
+const ACEITA_DOCUMENTO = ".xml,text/xml,application/xml,image/*,application/pdf";
+
+/** O cartão do documento lido: o que veio, o que faltou, os avisos e o botão para a Nova despesa */
+function CartaoDocumento({ doc, aoAbrir }: { doc: ResumoDocumento; aoAbrir?: () => void }) {
+  // A leitura mora na memória da aba: depois de recarregar, o cartão continua na conversa, mas pede o arquivo de novo
+  const disponivel = temDocumento(doc.id);
+  return (
+    <div className="text-sm" data-documento-lido>
+      <p className="flex items-start gap-1.5 font-semibold text-ink break-words">
+        <FileText className="w-4 h-4 mt-0.5 shrink-0 text-acento" aria-hidden />{doc.titulo}
+      </p>
+      <ul className="mt-1.5 space-y-0.5 pl-[1.375rem] text-ink">
+        {doc.linhas.map((l) => <li key={l} className="break-words">{l}</li>)}
+      </ul>
+      {doc.avisos.map((a) => (
+        <p key={a} className="mt-1.5 flex items-start gap-1.5 text-atencao-texto" data-aviso-documento>
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{a}
+        </p>
+      ))}
+      {disponivel ? (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <Link href={hrefNovaDespesaComDocumento(doc.id)} onClick={aoAbrir} data-abrir-nova-despesa
+            className="inline-flex items-center rounded-card bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700">
+            Abrir na Nova despesa
+          </Link>
+          <span className="text-xs text-ink-muted">Nada é gravado antes do Salvar.</span>
+        </div>
+      ) : (
+        <p className="mt-2 text-xs text-ink-muted" data-documento-expirado>Para abrir na Nova despesa, anexe o arquivo de novo.</p>
+      )}
+    </div>
+  );
+}
 export interface EstadoIA { disponivel: boolean; ferramentas: string[] }
 export interface Sugestao { texto: string; detalhe?: string }
 
@@ -51,12 +105,20 @@ function BotaoCopiar({ texto }: { texto: string }) {
   );
 }
 
+const listaDeTexto = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "string");
+const documentoValido = (d: ResumoDocumento) =>
+  typeof d.id === "string" && typeof d.titulo === "string" && listaDeTexto(d.linhas) && listaDeTexto(d.avisos);
+
 /** Lê a conversa guardada na aba (página inteira): volta da tela que a lista abriu e a conversa continua lá */
 function lerGuardada(chave?: string): Mensagem[] {
   if (!chave || typeof window === "undefined") return [];
   try {
     const v = JSON.parse(window.sessionStorage.getItem(chave) ?? "[]");
-    return Array.isArray(v) ? v.filter((m) => m && (m.papel === "usuario" || m.papel === "assistente") && typeof m.texto === "string").slice(-40) : [];
+    if (!Array.isArray(v)) return [];
+    return v.filter((m) => m && (m.papel === "usuario" || m.papel === "assistente") && typeof m.texto === "string")
+      // O cartão do documento só volta inteiro (texto nas linhas e nos avisos); torto, fica só o texto
+      .map((m) => (m.documento && !documentoValido(m.documento) ? { ...m, documento: undefined } : m))
+      .slice(-40);
   } catch { return []; }
 }
 
@@ -75,8 +137,14 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [lendoDocumento, setLendoDocumento] = useState(false);
   const fimRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const arquivoRef = useRef<HTMLInputElement>(null);
+  // O clipe: a mesma regra de criar conta a pagar (o servidor confere de novo, com o módulo Frivo IA)
+  const { pode } = usePermissoes();
+  const modulos = useModulos();
+  const podeAnexar = modulos.tem("financeiro") && pode("financeiro", "fluxoCaixa");
 
   useEffect(() => { setMensagens(lerGuardada(guardarEm)); }, [guardarEm]);
   useEffect(() => {
@@ -89,7 +157,8 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
   async function perguntar(p: string) {
     const pergunta = p.trim();
     if (!pergunta || enviando) return;
-    const historico = mensagens.filter((m) => !m.erro).map(({ papel, texto }) => ({ papel, texto }));
+    // O documento anexado não vai para o histórico: o texto dele é do documento, não da conversa
+    const historico = mensagens.filter((m) => !m.erro && !m.anexo && !m.documento).map(({ papel, texto }) => ({ papel, texto }));
     setMensagens((m) => [...m, { papel: "usuario", texto: pergunta }]);
     setTexto("");
     setEnviando(true);
@@ -109,6 +178,29 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
     }
   }
 
+  /** O arquivo anexado: lido como no Ler documento da Nova despesa; nada é gravado aqui */
+  async function lerDocumento(f: File | undefined) {
+    if (!f || enviando) return;
+    const nome = f.name || "documento";
+    setMensagens((m) => [...m, { papel: "usuario", texto: nome, anexo: nome }]);
+    setEnviando(true); setLendoDocumento(true);
+    try {
+      const { corpo, arquivo } = await corpoDaLeitura(f);
+      const res = await fetch("/api/contas-pagar/ler-documento", { method: "POST", body: corpo });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMensagens((m) => [...m, { papel: "assistente", texto: typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento.", erro: true }]);
+        return;
+      }
+      const resumo = resumoDaLeitura(d as LeituraCompleta, guardarDocumento(d as LeituraCompleta, arquivo));
+      setMensagens((m) => [...m, { papel: "assistente", texto: resumo.titulo, documento: resumo }]);
+    } catch {
+      setMensagens((m) => [...m, { papel: "assistente", texto: "Erro de conexão. Tente de novo.", erro: true }]);
+    } finally {
+      setEnviando(false); setLendoDocumento(false);
+    }
+  }
+
   return (
     <>
       <div className={cn("flex-1 overflow-y-auto", pagina ? "py-6" : "px-4 py-4 bg-surface-alt/50")} aria-live="polite">
@@ -125,6 +217,11 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
           {mensagens.length === 0 && estado?.disponivel && (
             <div className="space-y-3">
               {introducao}
+              {podeAnexar && (
+                <p className="text-xs text-ink-muted" data-dica-anexar>
+                  Para lançar uma despesa, anexe a nota fiscal, o boleto, o recibo ou o XML da NF-e no clipe ao lado do campo.
+                </p>
+              )}
               {sugestoes.length > 0 && (pagina ? (
                 <ul className="rounded-card border border-surface-border bg-white divide-y divide-surface-border" data-perguntas-prontas>
                   {sugestoes.map((s) => (
@@ -158,7 +255,13 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
                   : m.erro ? "bg-atrasado-claro border border-atrasado/20 text-atrasado-texto rounded-bl-md text-sm"
                     : "bg-white border border-surface-border text-ink rounded-bl-md",
               )}>
-                {m.papel === "assistente" && !m.erro ? (
+                {m.documento && !m.erro ? (
+                  <CartaoDocumento doc={m.documento} aoAbrir={aoNavegar} />
+                ) : m.anexo ? (
+                  <span className="inline-flex items-center gap-1.5 break-all" data-anexo-conversa>
+                    <Paperclip className="w-3.5 h-3.5 shrink-0" aria-hidden />{m.anexo}
+                  </span>
+                ) : m.papel === "assistente" && !m.erro ? (
                   <>
                     <TextoIA texto={m.texto} />
                     {m.listas?.map((l, k) => <ListaRespostaIA key={k} lista={l} aoAbrir={aoNavegar} />)}
@@ -170,7 +273,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
           ))}
           {enviando && (
             <div className="flex items-center gap-2 text-sm text-ink-muted">
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Consultando o sistema…
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> {lendoDocumento ? "Lendo o documento…" : "Consultando o sistema…"}
             </div>
           )}
           <div ref={fimRef} />
@@ -179,6 +282,17 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
 
       <form className={cn("border-t border-surface-border bg-white", pagina ? "py-3" : "p-3")} onSubmit={(e) => { e.preventDefault(); perguntar(texto); }}>
         <div className={cn("flex items-end gap-2", pagina && "max-w-3xl mx-auto px-4")}>
+          {podeAnexar && (
+            <>
+              <input ref={arquivoRef} type="file" accept={ACEITA_DOCUMENTO} className="sr-only" tabIndex={-1} aria-label="Arquivo do documento"
+                data-arquivo-conversa onChange={(e) => { void lerDocumento(e.target.files?.[0]); e.target.value = ""; }} />
+              <button type="button" onClick={() => arquivoRef.current?.click()} disabled={enviando || estado?.disponivel === false}
+                title="Anexar nota, boleto ou recibo" aria-label="Anexar nota, boleto ou recibo" data-anexar-documento
+                className="p-2.5 rounded-card border border-surface-border text-ink-muted hover:text-ink hover:bg-surface-alt disabled:opacity-40">
+                <Paperclip className="w-4 h-4" aria-hidden />
+              </button>
+            </>
+          )}
           <textarea ref={inputRef} value={texto} onChange={(e) => setTexto(e.target.value)} rows={1} maxLength={2000}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); perguntar(texto); } }}
             placeholder={estado?.disponivel === false ? "Indisponível no momento" : "Pergunte algo… (Enter envia)"}

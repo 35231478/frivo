@@ -654,7 +654,7 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
     await esperarAte(() => vista() === "os", "entrou na OS");
     expect(EXECUCAO).toContain($("[data-acao-principal]")!.getAttribute("data-acao-principal"));
     // P-19: depois de iniciar, a mesma Rota continua no topo (antes ela sumia)
-    expect(texto($("[data-acoes-topo] [data-rota]"))).toBe("Rota");
+    expect($("[data-acoes-topo] [data-rota]")!.getAttribute("aria-label")).toBe("Como chegar"); // direção A: o ícone no cartão do topo
   });
 
   it("'A caminho' pelo rodapé da OS: avisa o cliente e o principal vira 'Cheguei'", async () => {
