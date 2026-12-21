@@ -76,8 +76,6 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
     } };
   for (const r of relacoes.filter((x) => !x.lista)) select[r.campo] = true;
   const linhas = await delegate(db, entidade).findMany({ where: { id: { in: ids }, empresaId }, select });
-  // Receita ou despesa com baixa conciliada com o extrato do banco: fica (desfazer pediria desfazer a conciliação antes)
-  const conciliadas = receita || despesa ? await contasConciliadas(db, empresaId, receita ? "receber" : "pagar", ids) : new Set<string>();
   const saida = new Map<string, string[]>();
   for (const l of linhas) {
     const motivos: string[] = [];
@@ -89,7 +87,6 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
       motivos.push("alterado depois desta importação (pela tela ou por outra planilha)");
     if (receita) motivos.push(...motivosDaReceitaImportada({ ...(l as { status: string }), recebimentosDeFora: cont.recebimentos ?? 0 }));
     if (despesa) motivos.push(...motivosDaDespesaImportada({ ...(l as { status: string }), pagamentosDeFora: cont.pagamentos ?? 0 }));
-    if (conciliadas.has(String(l.id))) motivos.push("conciliada com o extrato do banco");
     // A unidade principal é o endereço do cliente: só sai junto com ele
     if (entidade === "unidades" && l.principal && !apagando.has(`clientes:${l.clienteId}`))
       motivos.push("é a unidade principal de um cliente que fica");
@@ -131,6 +128,30 @@ export interface PreviaDesfazer {
   naoExistem: ItemDesfazer[];
   /** Um aviso do tipo de planilha (ex.: estoque não se desfaz por aqui) */
   nota?: string;
+  /** Por que o desfazer está recusado inteiro (conta da importação com baixa conciliada com o extrato do banco) */
+  bloqueio?: string;
+}
+
+/**
+ * Desfazer a importação com conta conciliada: recusado inteiro (como no Conta Azul, o conciliado só muda depois de
+ * desfazer a conciliação). Sem isto, o desfazer estornaria a baixa e a linha do banco ficaria ligada a nada.
+ */
+export class ErroDesfazerConciliado extends Error {}
+export const msgDesfazerConciliado = (numeros: string[]) => {
+  const lista = numeros.slice(0, 5).join(", ") + (numeros.length > 5 ? ` e mais ${numeros.length - 5}` : "");
+  return `Não dá para desfazer: ${numeros.length === 1 ? "a conta" : "as contas"} ${lista} ${numeros.length === 1 ? "tem baixa conciliada" : "têm baixa conciliada"} com o extrato do banco. Desfaça a conciliação antes, na conta financeira (Conciliação bancária), e desfaça a importação depois.`;
+};
+
+/** As contas (receitas ou despesas) do lote, ainda vivas, com baixa conciliada: os números, para a mensagem */
+async function contasConciliadasDoLote(db: Db, empresaId: string, entidade: string, ids: string[]): Promise<string[]> {
+  if (!ids.length || (entidade !== "receitas" && entidade !== "despesas")) return [];
+  const receber = entidade === "receitas";
+  const conc = [...(await contasConciliadas(db, empresaId, receber ? "receber" : "pagar", ids))];
+  if (!conc.length) return [];
+  const contas = receber
+    ? await db.contaReceber.findMany({ where: { id: { in: conc }, empresaId }, select: { numero: true }, orderBy: { numero: "asc" } })
+    : await db.contaPagar.findMany({ where: { id: { in: conc }, empresaId }, select: { numero: true }, orderBy: { numero: "asc" } });
+  return contas.map((c) => c.numero);
 }
 
 const NOTA_ESTOQUE = "Os lançamentos de estoque nunca são apagados (o extrato do estoque não se reescreve). Para corrigir um saldo, importe a planilha de novo com o saldo certo: ela lança só a diferença.";
@@ -181,6 +202,8 @@ export async function previaDesfazer(loteId: string, ctx: Ctx, db: Db = prisma):
   const porChave = new Map(criados.map((i) => [`${i.entidade}:${i.registroId}`, i]));
   for (const [k, ms] of emUso) ficam.push({ ...item(porChave.get(k)!), motivos: ms });
   const porLinha = (a: ItemDesfazer, b: ItemDesfazer) => (a.linha ?? 0) - (b.linha ?? 0);
+  const vivos = criados.filter((i) => nomes.has(`${i.entidade}:${i.registroId}`));
+  const conciliadas = await contasConciliadasDoLote(db, ctx.empresaId, lote.entidade, vivos.filter((i) => i.entidade === lote.entidade).map((i) => i.registroId));
   return {
     lote: {
       id: lote.id, entidade: lote.entidade, arquivo: lote.arquivo, criadoEm: lote.criadoEm.toISOString(), criados: lote.criados,
@@ -193,6 +216,7 @@ export async function previaDesfazer(loteId: string, ctx: Ctx, db: Db = prisma):
     ...(lote.entidade === "estoque" && { nota: NOTA_ESTOQUE }),
     ...(lote.entidade === "receitas" && { nota: NOTA_DESFAZER_RECEITAS }),
     ...(lote.entidade === "despesas" && { nota: NOTA_DESFAZER_DESPESAS }),
+    ...(conciliadas.length && { bloqueio: msgDesfazerConciliado(conciliadas) }),
   };
 }
 
@@ -222,6 +246,8 @@ export async function desfazerLote(loteId: string, ctx: Ctx & { usuarioId: strin
       if (tabela) await tx.$queryRawUnsafe(`SELECT "id" FROM "${tabela}" WHERE "id" = ANY($1::text[]) AND "empresa_id" = $2 FOR UPDATE`, ids, ctx.empresaId);
     }
     const p = (await previaDesfazer(loteId, ctx, tx))!;
+    // Conta da importação com baixa conciliada: nada é desfeito (a transação volta atrás inteira)
+    if (p.bloqueio) throw new ErroDesfazerConciliado(p.bloqueio);
     const agora = new Date();
     for (const it of p.apagar) {
       // Conta lançada não se apaga: a receita e a despesa saem como no Excluir da linha (lib/importacao/*-server)

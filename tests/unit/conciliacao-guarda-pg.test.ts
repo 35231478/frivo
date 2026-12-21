@@ -8,7 +8,7 @@
  *  - perda, renegociação, exclusão da conta a receber, cancelamento da conta a pagar: recusados;
  *  - lotes (contas a receber, contas a pagar e extrato): a conciliada sai como ignorada, com o motivo; o resto segue;
  *  - transferência conciliada: só a descrição muda; excluir pede desfazer;
- *  - desfazer importação de planilha: a receita conciliada fica, com o motivo;
+ *  - desfazer importação de planilha com conta conciliada: recusado inteiro, com o porquê;
  *  - nada da outra empresa;
  *  - os casos que dão problema: conciliou no lançamento errado, OFX importado em dobro e período sobreposto, estorno
  *    feito pelo banco depois da baixa, Pix com boleto aberto, transferência D+1, pagamento em duplicidade.
@@ -234,15 +234,32 @@ describe.skipIf(!URL_PG)("Conciliação: guarda de integridade (PostgreSQL real)
     expect(await prisma.transferenciaConta.findUnique({ where: { id: "t1" } })).toMatchObject({ descricao: "Depósito do caixa (envelope 12)", excluidaEm: null });
   });
 
-  it("desfazer importação de planilha: a receita conciliada fica, com o motivo", async () => {
-    const { previaDesfazer } = await import("@/lib/importacao/lotes");
+  it("desfazer importação de planilha com conta conciliada: recusado inteiro, com o porquê; sem conciliação, passa", async () => {
+    const { previaDesfazer, desfazerLote, ErroDesfazerConciliado } = await import("@/lib/importacao/lotes");
+    const ctx = { empresaId: "e1", pode: () => true, temModulo: () => true };
     await prisma.importacaoLote.create({ data: {
-      id: "lote1", empresaId: "e1", usuarioId: "u1", entidade: "receitas", arquivo: "receitas.xlsx", criados: 1, criadoEm: new Date("2026-12-01T10:00:00Z"),
-      itens: { create: [{ empresaId: "e1", entidade: "receitas", registroId: "cr1", acao: "CRIADO", linha: 2 }] },
+      id: "lote1", empresaId: "e1", usuarioId: "u1", entidade: "receitas", arquivo: "receitas.xlsx", criados: 2, criadoEm: new Date("2026-12-01T10:00:00Z"),
+      itens: { create: [
+        { empresaId: "e1", entidade: "receitas", registroId: "cr1", acao: "CRIADO", linha: 2 },
+        { empresaId: "e1", entidade: "receitas", registroId: "cr6", acao: "CRIADO", linha: 3 },
+      ] },
     } });
-    const p = await previaDesfazer("lote1", { empresaId: "e1", pode: () => true, temModulo: () => true });
-    expect(p!.apagar).toEqual([]);
-    expect(p!.ficam).toEqual([expect.objectContaining({ id: "cr1", motivos: expect.arrayContaining(["conciliada com o extrato do banco"]) })]);
+    const p = await previaDesfazer("lote1", ctx);
+    expect(p!.bloqueio).toBe("Não dá para desfazer: a conta R-1 tem baixa conciliada com o extrato do banco. Desfaça a conciliação antes, na conta financeira (Conciliação bancária), e desfaça a importação depois.");
+    await expect(desfazerLote("lote1", { ...ctx, usuarioId: "u1" })).rejects.toBeInstanceOf(ErroDesfazerConciliado);
+    const r = await chamar("importacao/lotes/[id]/desfazer", "POST", { id: "lote1" });
+    expect(r).toMatchObject({ status: 409, json: { codigo: "CONCILIADO", erro: p!.bloqueio } });
+    // nada foi desfeito: nem a conta sem conciliação (tudo ou nada)
+    expect(await prisma.importacaoLote.findUnique({ where: { id: "lote1" } })).toMatchObject({ desfeitoEm: null, apagados: 0 });
+    expect(await prisma.contaReceber.count({ where: { id: { in: ["cr1", "cr6"] }, excluidaEm: null } })).toBe(2);
+    expect(await situacao("B1")).toBe("CONCILIADO");
+    // outra importação, sem conta conciliada: sem bloqueio
+    await prisma.importacaoLote.create({ data: {
+      id: "lote2", empresaId: "e1", usuarioId: "u1", entidade: "receitas", arquivo: "outras.xlsx", criados: 1, criadoEm: new Date("2026-12-01T10:00:00Z"),
+      itens: { create: [{ empresaId: "e1", entidade: "receitas", registroId: "cr6", acao: "CRIADO", linha: 2 }] },
+    } });
+    expect((await previaDesfazer("lote2", ctx))!.bloqueio).toBeUndefined();
+    expect(await previaDesfazer("lote1", { ...ctx, empresaId: "e2" })).toBeNull();
   });
 
   it("OFX importado em dobro e período sobreposto: nada repete e a conciliada continua conciliada", async () => {
