@@ -66,7 +66,7 @@ function textoUso(u?: UsoCategoria) {
  * embaixo, as abas de receita e de despesa. A aba "A classificar" é do Frivo: as categorias de antes do plano
  * esperam ali, com a sugestão pelo uso, até alguém aplicar.
  */
-export function PlanoCategorias() {
+export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean } = {}) {
   const [itens, setItens] = useState<Item[]>([]);
   const [uso, setUso] = useState<Record<string, UsoCategoria>>({});
   // As categorias já usadas: o DELETE as inativa em vez de excluir, e a tela diz isso no botão
@@ -78,7 +78,7 @@ export function PlanoCategorias() {
   const [situacao, setSituacao] = useState<SituacaoCategoria>("ativas");
   const [fechados, setFechados] = useState<Set<string>>(new Set());
   const [form, setForm] = useState<Formulario | null>(null);
-  const [padraoAberto, setPadraoAberto] = useState(false);
+  const [padraoAberto, setPadraoAberto] = useState(abrirPadrao);
   const [criandoPlano, setCriandoPlano] = useState(false);
 
   const podeCriar = usePodeCriar(permissaoCriarCadastro(DEF));

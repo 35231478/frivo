@@ -6,7 +6,7 @@ import type { Prisma } from "@prisma/client";
 import type { EscopoDasOs } from "@/lib/portal-server";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, horaBR } from "@/lib/fuso";
-import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { nomeNoPortal } from "@/lib/equipamento-descricao";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
 import { textoTecnicosDaOs } from "@/lib/atividade-equipe";
 import { estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs, type OsDoPortal } from "@/lib/portal/inicio";
@@ -29,7 +29,7 @@ export const SELECT_OS_PORTAL = {
   criadoEm: true, previsaoConclusao: true,
   unidade: { select: { id: true, nome: true } },
   tipoProblema: { select: { nome: true } },
-  equipamento: { select: { nome: true, tipo: true, marca: true, modelo: true, capacidade: true, tipoEquipamento: { select: { nome: true } } } },
+  equipamento: { select: { nome: true, tipo: true, marca: true, modelo: true, capacidade: true, localizacao: true, tipoEquipamento: { select: { nome: true } } } },
   atividades: {
     where: { status: { not: "CANCELADA" as const } }, orderBy: { criadoEm: "asc" as const },
     select: {
@@ -58,7 +58,7 @@ export function osDoPortal(o: OsLidaPortal, tiposDeVisita: ReadonlySet<string>, 
     numero: o.chamadoNumero ?? o.numero,
     natureza: naturezaDaOs({ origem: o.origem, periodoRecorrencia: o.periodoRecorrencia, temExecucaoPmoc: o.pmocExecucoes.length > 0, tipoOsIds }, tiposDeVisita),
     servico: servicoParaOCliente({ tipos: o.atividades.map((a) => a.tipoOs?.nome), tipoProblema: o.tipoProblema?.nome, descricao: o.descricao }),
-    onde: ondeDoServico({ unidade: o.unidade?.nome ?? null, equipamento: o.equipamento ? nomeDoEquipamento(o.equipamento) : null, equipamentos: equipamentos.size }),
+    onde: ondeDoServico({ unidade: o.unidade?.nome ?? null, equipamento: o.equipamento ? nomeNoPortal(o.equipamento) : null, equipamentos: equipamentos.size }),
     localId: o.unidade?.id ?? null,
     status: o.status,
     estado: estadoParaOCliente(o.status, visitaPassou),

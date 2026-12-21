@@ -33,7 +33,10 @@ export const TOM_SITUACAO_EQUIP: Record<SituacaoEquipPortal, TomLinha> = {
 /** A linha da lista do portal (já pronta para a tela: datas em "AAAA-MM-DD", textos formatados) */
 export interface EquipamentoPortal {
   id: string;
+  /** Sem nome cadastrado, a sala (nomeNoPortal) */
   nome: string;
+  /** Quando o nome é a sala, o aparelho ("Split Hi-Wall Gree — 9.000 BTU/h"); senão, null */
+  aparelho?: string | null;
   /** O modelo só quando é um código diferente do nome */
   modelo: string | null;
   marca: string | null;

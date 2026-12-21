@@ -46,6 +46,7 @@ import { ClipboardList, ExternalLink, CheckCircle2, FileSignature } from "lucide
 import { ElaborarComIA } from "@/components/orcamento/elaborar-com-ia";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { MSG_CANCELADO } from "@/lib/ia/orcamento/rota";
+import { MSG_SO_RASCUNHO } from "@/lib/ia/orcamento/itens";
 
 export const metadata: Metadata = { title: "Orçamento" };
 
@@ -389,7 +390,9 @@ export default async function OrcamentoDetalhePage({
             etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
         }
         ia={comIa ? <ElaborarComIA orcamentoId={orcamento.id} codigo={orcamento.codigo} podeEditar={podeEditarMarcas && orcamento.status !== "CANCELADO"}
-          aviso={orcamento.status === "CANCELADO" ? MSG_CANCELADO : undefined} /> : null}
+          aviso={orcamento.status === "CANCELADO" ? MSG_CANCELADO : undefined}
+          podeLevar={orcamento.status === "RASCUNHO"}
+          avisoLevar={orcamento.status === "RASCUNHO" || orcamento.status === "CANCELADO" ? undefined : MSG_SO_RASCUNHO} /> : null}
         paineis={{ geral, itens, anexos, historico, os: abaOs, cobranca: abaCobranca }}
       />
     </>

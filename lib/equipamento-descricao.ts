@@ -100,6 +100,19 @@ export function nomeDoEquipamento(e: EquipamentoNomeavel): string {
   return texto || limpo(e.modelo) || "Equipamento";
 }
 
+/**
+ * Decisão 9 (jornada 20/12): no PORTAL, o equipamento sem nome cadastrado se chama pela sala ("Sala 03"), como no
+ * relatório; sem sala, o nome de sempre (tipo, marca e capacidade). Com nome cadastrado, ele.
+ */
+export function nomeNoPortal(e: EquipamentoNomeavel & { localizacao?: string | null }): string {
+  return limpo(e.nome) || limpo(e.localizacao) || nomeDoEquipamento(e);
+}
+
+/** Quando o nome no portal é a sala, o aparelho vai embaixo ("Split Hi-Wall Gree — 9.000 BTU/h"); senão, null */
+export function aparelhoNoPortal(e: EquipamentoNomeavel & { localizacao?: string | null }): string | null {
+  return !limpo(e.nome) && limpo(e.localizacao) ? nomeDoEquipamento(e) : null;
+}
+
 /** Marca + o modelo só quando ele é um código diferente do nome ("Frescor FS-12i"; modelo repetido: só "Frescor") */
 export function fabricanteDistinto(e: Pick<EquipamentoNomeavel, "nome" | "marca" | "modelo">): string {
   return [limpo(e.marca), modeloDistinto(e)].filter(Boolean).join(" ");

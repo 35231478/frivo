@@ -21,7 +21,7 @@ import { chaveDiaCivil, diaCivilPassou } from "@/lib/fuso";
 import { estadoParaOCliente } from "@/lib/portal/inicio";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { ultimosAtendimentos } from "@/lib/equipamento-indicadores";
-import { formatarCapacidade, modeloDistinto, nomeDoEquipamento, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
+import { aparelhoNoPortal, formatarCapacidade, modeloDistinto, nomeNoPortal, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
 import { LABELS_GRAVIDADE, LABELS_SITUACAO, type GravidadeOcorrencia, type SituacaoOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { marcaInformada, proximaPrevista, situacaoDoEquipamento, type EquipamentoPortal } from "@/lib/portal/equipamentos";
 import { mapaDeModulos, temModulo } from "@/lib/modulos/servidor";
@@ -125,10 +125,13 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
     const doPmoc = preventivas.get(e.id);
     const pmoc = doPmoc?.length ? conformidadeDoEquipamento(doPmoc, hoje, tolerancia) : null;
     const nAbertas = abertas.get(e.id) ?? 0;
-    const setor = [e.setor, e.localizacao].map((v) => (v ?? "").trim()).filter(Boolean);
+    const nome = nomeNoPortal(e);
+    // A sala que virou o nome não se repete na linha do setor
+    const setor = [e.setor, e.localizacao].map((v) => (v ?? "").trim()).filter((v) => v && v !== nome);
     return {
       id: e.id,
-      nome: nomeDoEquipamento(e),
+      nome,
+      aparelho: aparelhoNoPortal(e),
       modelo: modeloDistinto(e),
       marca: marcaInformada(e.marca),
       tipo: rotuloTipoEquipamento(e),
