@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
+import { gerarRelatoriosDaOs } from "@/lib/relatorio-server";
 import { estagioAutomatico, statusCorresponde, statusDoEstagio, type StatusOsGravado } from "@/lib/os/status";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { pendenciaPedidaPeloTecnico, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
@@ -20,11 +21,15 @@ import { semDerrubarOcorrencias, sincronizarOcorrenciasDaOs as sincronizarOcorre
  *
  * Idempotente: chamar de novo sem mudança não grava nada. Devolve o status final.
  *
+ * Relatório único (b): a cada chamada, o relatório da OS nasce se já há atividade concluída e ele ainda não existe.
+ *
  * PMOC (ocorrências automáticas): depois, a OS corretiva ou o chamado de equipamento coberto por plano vigente vira
  * (ou atualiza) a ocorrência do plano — com qualquer status final, inclusive o manual e o cancelado.
  */
 export async function sincronizarStatusOs(osId: string, empresaId: string, usuarioId?: string | null): Promise<string | null> {
   const status = await recalcularStatusOs(osId, empresaId, usuarioId);
+  // Relatório único (b): o relatório da OS nasce na primeira atividade concluída, sem esperar a OS (idempotente)
+  if (status !== null && status !== "CANCELADA") await gerarRelatoriosDaOs(osId, empresaId).catch((e) => console.error("Falha ao abrir o relatório da OS", e));
   if (status !== null) await semDerrubar("OS", () => sincronizarOcorrenciasDaOs(osId, empresaId, usuarioId ?? null));
   // R5: o "Precisa de orçamento" que o técnico marcou no app abre a pendência (em qualquer OS, concluída ou não)
   if (status !== null) await semDerrubarPendencia(() => pendenciaPedidaPeloTecnico(osId, empresaId));

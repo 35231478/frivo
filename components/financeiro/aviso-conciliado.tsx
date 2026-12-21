@@ -67,7 +67,7 @@ export function AvisoConciliado({ bloqueio, acao, onDesfazer, ocupado }: {
           </Button>
         </div>
       ) : (
-        <p className="text-xs" data-sem-desfazer>Desfazer a conciliação fica na conta financeira (quem tem acesso ao fluxo de caixa).</p>
+        <p className="text-xs" data-sem-desfazer>Desfazer a conciliação fica na conta financeira, com a permissão Financeiro › Conciliar extrato.</p>
       )}
     </div>
   );

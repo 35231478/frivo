@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { MSG_CONCILIADO } from "@/lib/financeiro/lancamento-conciliado";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { SEM_PERMISSAO_CONCILIAR } from "@/lib/financeiro/conciliacao-permissao";
 
 export interface LancamentoConciliado {
   lista: "receber" | "pagar";
@@ -31,6 +33,8 @@ export function EditarLancamentoConciliado({ l, onFechar, onSalvo, onDesfazer }:
   /** Desfazer a conciliação (o mesmo da linha); true = desfeita */
   onDesfazer: () => Promise<boolean>;
 }) {
+  // Conciliação PR5: desfazer pede Financeiro › Conciliar extrato
+  const podeConc = usePermissoes().pode("financeiro", "conciliar");
   const [descricao, setDescricao] = useState(l.descricao);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -53,6 +57,7 @@ export function EditarLancamentoConciliado({ l, onFechar, onSalvo, onDesfazer }:
       <div role="status" className="bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-4 py-3 space-y-2" data-aviso-conciliado>
         <p className="flex items-start gap-2"><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {MSG_CONCILIADO}</p>
         <Button type="button" variant="secondary" className="text-xs py-1.5 px-3" data-desfazer-no-editar
+          disabled={!podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR}
           onClick={async () => { if (await onDesfazer()) onFechar(); }}>
           <Unlink className="w-3.5 h-3.5" /> Desfazer a conciliação
         </Button>

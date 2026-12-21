@@ -14,6 +14,8 @@ import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoCont
 import { ErroItensContrato, gravarItensDoContrato, itensDoContrato, itensParaGravar } from "@/lib/contratos/itens-server";
 import { itensDaCobranca } from "@/lib/contratos/itens";
 import { valorTotalDaVigencia } from "@/lib/contratos/renovacao";
+import { APLICAR_VALOR, motivoDoValor, valorMudou, type AplicarValor } from "@/lib/contratos/valor-contrato";
+import { proximaParcelaPrevista, valorSoNaParcela } from "@/lib/contratos/valor-contrato-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -108,6 +110,27 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (e instanceof ErroItensContrato) return erroNoCampo(e.campo, e.message, 400);
     const r = respostaRefEmpresa(e); if (r) return r; throw e;
   }
+  // D2 (como no CA): o valor mudou no meio da vigência. A tela pergunta se vale "apenas para a parcela prevista" (o contrato
+  // fica como está e só a próxima parcela prevista leva o valor novo) ou "para todas as próximas" (o contrato muda e as
+  // parcelas previstas acompanham). Sem a resposta (tela antiga, outra integração), vale para todas, como sempre foi.
+  const aplicarValor: AplicarValor = APLICAR_VALOR.includes(body?.aplicarValor) ? body.aplicarValor : "TODAS";
+  const valorAntes = existente.valorMensal == null ? 0 : Number(existente.valorMensal);
+  const valorNovo = Number(itensGravar.contrato.valorMensal ?? 0);
+  const mudouValor = valorMudou(valorAntes, valorNovo);
+  const proxima = mudouValor && contratoGeraFinanceiro(existente.status) ? await proximaParcelaPrevista(prisma, existente) : null;
+  const soNaParcela = aplicarValor === "PROXIMA" && !!proxima;
+  if (soNaParcela) {
+    // Os itens e o desconto gravados ficam (o resto da edição vale)
+    itensGravar = await itensParaGravar(
+      empresaId,
+      { itens: linhasGravadas, descontoTipo: existente.descontoTipo, desconto: existente.desconto == null ? null : Number(existente.desconto) },
+      [existente.servicoId, ...gravados.map((g) => g.servicoId)],
+    );
+  }
+  const motivoValor = mudouValor
+    ? motivoDoValor({ antes: valorAntes, depois: valorNovo, aplicar: aplicarValor, proxima, periodicidade: existente.periodicidade, referencia: existente.nfseReferencia })
+    : null;
+
   // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
   try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
   catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
@@ -143,6 +166,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
       include: { unidades: true },
     });
     await gravarItensDoContrato(tx, id, itensGravar.itens);
+    // D2: o antes e o depois do valor no Histórico do contrato (o status fica igual; a tela mostra "Valor alterado")
+    if (motivoValor) {
+      await tx.contratoHistoricoStatus.create({
+        data: { empresaId, contratoId: id, statusAnterior: existente.status, statusNovo: existente.status, motivo: motivoValor.slice(0, 500), usuarioId: session.user!.id },
+      });
+    }
+    if (soNaParcela && proxima) {
+      await valorSoNaParcela(tx, { empresaId, contratoNumero: c.numero, parcela: proxima, valor: valorNovo, usuarioId: session.user!.id });
+    }
     // A ART do contrato pelo item da ART (undefined: a tela não mandou, nada muda)
     if (artId !== undefined) await definirArtDoContrato(tx, empresaId, id, c.clienteId, artId);
     return c;
