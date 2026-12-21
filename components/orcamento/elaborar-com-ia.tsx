@@ -3,6 +3,7 @@
 import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, Bot, FileSpreadsheet, FileText, Loader2, Paperclip, Send, Trash2, X } from "lucide-react";
+import { ListaDosDocumentos } from "@/components/orcamento/lista-dos-documentos";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import { confirmar } from "@/components/ui/avisos";
@@ -94,11 +95,16 @@ async function lerJson(r: Response) {
   return d;
 }
 
-export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
+export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLevar = false, avisoLevar }: {
   orcamentoId: string; codigo: string; podeEditar: boolean;
   /** Por que está só para ler (ex.: orçamento cancelado) */
   aviso?: string;
+  /** Entrega B: o orçamento recebe as linhas da lista (está em rascunho) */
+  podeLevar?: boolean;
+  /** Por que não recebe (ex.: já enviado) */
+  avisoLevar?: string;
 }) {
+  const [aba, setAba] = useState<"perguntas" | "lista">("perguntas");
   const [aberto, setAberto] = useState(false);
   const [montado, setMontado] = useState(false);
   const [estado, setEstado] = useState<EstadoPainel | null>(null);
@@ -285,6 +291,21 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
                   )}
                 </section>
 
+                <div className="flex gap-1 px-4 pt-2 border-b border-surface-border" role="tablist" aria-label="O que fazer com os documentos">
+                  {([["perguntas", "Perguntas"], ["lista", "Materiais e serviços"]] as const).map(([k, rotulo]) => (
+                    <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)} data-aba-ia={k}
+                      className={cn("px-3 py-2 -mb-px text-sm font-semibold border-b-2", aba === k ? "border-primary-600 text-primary-700" : "border-transparent text-ink-muted hover:text-ink")}>
+                      {rotulo}
+                    </button>
+                  ))}
+                </div>
+
+                {aba === "lista" ? (
+                  <div className="flex-1 overflow-y-auto px-4 py-4" role="tabpanel" data-aba-lista-ia>
+                    <ListaDosDocumentos orcamentoId={orcamentoId} podeEditar={podeEditar} podeLevar={podeLevar} avisoLevar={avisoLevar}
+                      disponivel={estado.disponivel} temDocumento={prontos.length > 0} />
+                  </div>
+                ) : (<>
                 <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4" data-conversa-ia>
                   {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-somente-leitura-ia>{aviso}</p>}
                   {!estado.disponivel && (
@@ -351,6 +372,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso }: {
                     <p className="text-xs text-ink-muted">Confira na página citada antes de usar no orçamento.</p>
                   </form>
                 )}
+                </>)}
               </>
             )}
           </section>

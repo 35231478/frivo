@@ -539,6 +539,7 @@ model Empresa {
   orcamentoAnexos         OrcamentoAnexo[]
   orcamentoIaDocumentos   OrcamentoIaDocumento[]
   orcamentoIaMensagens    OrcamentoIaMensagem[]
+  orcamentoIaItens        OrcamentoIaItem[]
   orcamentoEventos        OrcamentoEvento[]
   pedidoCompraEventos     PedidoCompraEvento[]
   pedidoCompraVinculos    PedidoCompraVinculo[]
@@ -4741,6 +4742,8 @@ model Orcamento {
   /// Frivo IA, Fase 3: os documentos que a IA lê e a conversa do "Elaborar com a IA"
   iaDocumentos       OrcamentoIaDocumento[]
   iaMensagens        OrcamentoIaMensagem[]
+  /// Entrega B: a lista de materiais e serviços lida dos documentos
+  iaItens            OrcamentoIaItem[]
   eventos            OrcamentoEvento[]
   servicos           OrcamentoServico[]
   produtos           OrcamentoProduto[]
@@ -4851,6 +4854,7 @@ model OrcamentoIaDocumento {
   empresa   Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   orcamento Orcamento                   @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   partes    OrcamentoIaDocumentoParte[]
+  itens     OrcamentoIaItem[]
 
   @@index([orcamentoId, criadoEm])
   @@index([empresaId])
@@ -4889,6 +4893,43 @@ model OrcamentoIaMensagem {
   @@index([orcamentoId, criadoEm])
   @@index([empresaId])
   @@map("orcamento_ia_mensagens")
+}
+
+/// Entrega B: uma linha da lista de materiais e serviços lida dos documentos do orçamento, com a página de onde saiu
+/// e o produto ou serviço do cadastro que corresponde (nenhum: proposta de cadastro). Só texto e números.
+model OrcamentoIaItem {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  orcamentoId String   @map("orcamento_id")
+  /// Excluído o documento, a linha fica (sem o link da página)
+  documentoId String?  @map("documento_id")
+  pagina      Int?
+  trecho      String?
+  /// "MATERIAL" | "SERVICO"
+  tipo        String
+  descricao   String
+  unidade     String?
+  /// Vazia quando o documento não diz
+  quantidade  Decimal? @db.Decimal(12, 3)
+  /// Sem chave estrangeira: o id é conferido na empresa (e ativo) a cada uso
+  produtoId   String?  @map("produto_id")
+  servicoId   String?  @map("servico_id")
+  /// Os parecidos do cadastro, para a pessoa trocar: [{ id, nome, unidade, nota }]
+  candidatos  Json?
+  /// "SUGERIDO" | "DESCARTADO" | "LEVADO"
+  situacao    String   @default("SUGERIDO")
+  ordem       Int      @default(0)
+  criadoPorId String?  @map("criado_por_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento             @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+  documento OrcamentoIaDocumento? @relation(fields: [documentoId], references: [id], onDelete: SetNull)
+
+  @@index([orcamentoId, situacao])
+  @@index([empresaId])
+  @@index([documentoId])
+  @@map("orcamento_ia_itens")
 }
 
 /// Linha do tempo do orçamento: envio (e-mail, WhatsApp, link), visualização, aprovação, recusa,
