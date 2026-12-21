@@ -8,7 +8,7 @@ import { corDado } from "@/lib/ui/tokens";
 export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
-  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto"
+  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar"
   | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir"
   | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
@@ -49,6 +49,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   verSoProprios: "Ver só os próprios",
   anteciparReembolso: "Antecipar reembolso",
   encargosBoleto: "Mudar multa e juros do boleto",
+  conciliar: "Conciliar extrato",
   contar: "Contar estoque",
   aprovarContagem: "Aprovar contagem",
   atender: "Atender (sem dono e as suas)",
@@ -170,7 +171,10 @@ export const SECOES: SecaoDef[] = [
       // "perdas" = marcar uma cobrança como perda (inadimplência) e reverter — gerente/administrador
       // "anteciparReembolso" = tirar um reembolso de despesa de campo do grupo e pagar antes (motivo obrigatório)
       // "encargosBoleto" = na emissão do boleto, mudar a multa e os juros do padrão da empresa (Configurações › Banco Inter)
-      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto"] },
+      // "conciliar" (Conciliação PR5) = importar o extrato, conciliar, arquivar, desfazer e configurar a conciliação.
+      // Ver o extrato e as pendências continua no "fluxoCaixa"; conciliar pede os dois (prisma/sql/2027-06-26_permissao_conciliar.sql
+      // deu a ação a todo perfil que já tinha o fluxo de caixa)
+      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto"] },
     ],
   },
   {
@@ -484,7 +488,7 @@ export const PRESETS: Record<string, Permissoes> = {
     ordens: ["visualizar"],
     orcamentos: ["visualizar", "criar", "editar", "aprovar"],
     contratos: ["visualizar", "criar", "editar", "excluir"],
-    financeiro: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "folha", "fiscal"],
+    financeiro: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal"],
     compras: ["visualizar", "gerenciar"],
     estoque: ["visualizar"],
     documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],
