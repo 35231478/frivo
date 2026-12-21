@@ -32,7 +32,7 @@ import { ordemDosEquipamentos } from "@/lib/relatorio-os/resumo-equipamentos";
 import { semFormulariosPrivados } from "@/lib/relatorio-os/privados";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 import { chavesPrivadas } from "@/lib/relatorio-os/privados-server";
-import { valorSimNao } from "@/lib/formularios/perguntas";
+import { assinaturasDosFormularios, checklistDosFormularios, formulariosDasRespostas, fotosDosFormularios } from "@/lib/relatorio-os/formulario-lido";
 import { enderecoStr, type ClienteInfo, type ContratoInfo, type EmpresaInfo } from "@/components/relatorio/cabecalho-relatorio";
 import type { StatusItem } from "@/lib/execucao/pendencias";
 import { refFoto } from "@/lib/relatorio-os/foto-link";
@@ -118,6 +118,21 @@ export interface AtendimentoRelatorio {
   colaborador: string | null; veiculo: string | null; conclusao: string | null;
 }
 
+/**
+ * Relatório único (a2): cada atividade (visita) é uma seção do relatório da OS, com o que aconteceu nela: a
+ * informação de atendimento, os equipamentos atendidos nela, os adicionais, o formulário da atividade e as
+ * assinaturas colhidas nela.
+ */
+export interface SecaoAtividadeRelatorio {
+  numero: number;
+  atividadeId: string;
+  atendimento: AtendimentoRelatorio;
+  equipamentos: BlocoEquipamento[];
+  adicionais: AdicionalRelatorio[];
+  geral: { checklist: GrupoChecklist[]; fotos: FotoRelatorio[] };
+  assinaturas: AssinaturaColetada[];
+}
+
 export interface RelatorioOsDados {
   empresa: EmpresaInfo;
   numeroOs: string;
@@ -158,6 +173,8 @@ export interface RelatorioOsDados {
    * cinco quadros (Data, Início, Fim, Duração e Colaborador) e a descrição da conclusão (o texto do técnico)
    */
   atendimentos: AtendimentoRelatorio[];
+  /** Relatório único (a2): uma seção por atividade, na ordem das atividades */
+  secoes: SecaoAtividadeRelatorio[];
   /** D1: as pausas do técnico — SÓ a versão interna mostra (o cliente nunca vê almoço nem impedimento) */
   pausas: { atividade: string; motivo: string; impedimento: boolean; inicio: Date; fim: Date | null; naoConcluida: boolean; observacao: string | null }[];
   observacoes: string[];
@@ -242,38 +259,16 @@ export interface OsParaRelatorio {
 export interface RelatorioRef { numero: string; observacao: string | null; assinaturaUrl: string | null; assinadoPor: string | null; assinadoEm: Date | null }
 
 /* ───────── Montagem (pura) ───────── */
+// Relatório único (a2): o relatório lê os formulários por FormularioLido (lib/relatorio-os/formulario-lido); o
+// adaptador de hoje monta a partir das respostas. O modelo unificado de formulários só precisa entregar o mesmo formato.
+export { valorResposta } from "@/lib/relatorio-os/formulario-lido";
 const ehImagem = (url: string | null) => !!url && /^data:image\//.test(url);
-const ehFoto = (r: Resposta) => !!r.arquivoUrl && (r.campo.tipo === "FOTO" || (r.campo.tipo !== "ASSINATURA" && ehImagem(r.arquivoUrl)));
-const ehAssinatura = (r: Resposta) => r.campo.tipo === "ASSINATURA" && !!r.arquivoUrl;
-
-/** Valor da resposta para leitura humana: Sim/Não/Atenção, data dd/mm/aaaa, lista "a, b". */
-export function valorResposta(tipo: string, resposta: string | null): string {
-  const v = (resposta ?? "").trim();
-  if (tipo === "SIM_NAO") return valorSimNao(v);
-  if (tipo === "DATA") { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); if (m) return `${m[3]}/${m[2]}/${m[1]}`; }
-  if (tipo === "MULTIPLA_ESCOLHA" && v.startsWith("[")) { try { const a = JSON.parse(v); if (Array.isArray(a)) return a.join(", "); } catch { /* texto */ } }
-  return v;
-}
-
-/** Respostas → grupos de checklist (por formulário da atividade), na ordem dos campos. */
-function checklistDe(respostas: Resposta[], atividade: string): GrupoChecklist[] {
-  const grupos = new Map<string, GrupoChecklist & { ordem: number[] }>();
-  for (const r of respostas) {
-    // Foto e assinatura vão para as suas seções; resposta em branco não entra
-    if (ehFoto(r) || r.campo.tipo === "FOTO" || r.campo.tipo === "ASSINATURA" || !(r.resposta ?? "").trim()) continue;
-    const nome = r.formulario?.nome ?? "Checklist";
-    const g = grupos.get(nome) ?? { formulario: nome, atividade, itens: [], ordem: [] };
-    g.itens.push({ label: r.campo.label, tipo: r.campo.tipo, valor: valorResposta(r.campo.tipo, r.resposta) });
-    g.ordem.push(r.campo.ordem ?? 0);
-    grupos.set(nome, g);
-  }
-  return [...grupos.values()].map(({ ordem, ...g }) => ({
-    ...g, itens: g.itens.map((it, i) => ({ it, o: ordem[i] })).sort((a, b) => a.o - b.o).map((x) => x.it),
-  }));
-}
-/** `origem`: "re" = formulário do equipamento, "ra" = formulário da atividade (a ref leva a foto pela rota do link) */
-const fotosDe = (respostas: Resposta[], origem: "re" | "ra"): FotoRelatorio[] =>
-  respostas.filter(ehFoto).map((r) => ({ url: r.arquivoUrl!, legenda: r.campo.label, ...(r.id && { ref: refFoto(origem, r.id) }) }));
+/** Os formulários de uma atividade: os da atividade (sem equipamento) e os do equipamento */
+const formulariosDaAtividade = (a: { id: string; respostas: Resposta[] }) => formulariosDasRespostas(a.id, a.respostas, "ra");
+const formulariosDoEquipamento = (a: { id: string }, rs: (Resposta & { equipamentoId: string })[]) => formulariosDasRespostas(a.id, rs, "re");
+/** As assinaturas colhidas nos formulários de uma visita (os da atividade e os do equipamento) */
+const assinaturasDaAtividade = (a: { id: string; respostas: Resposta[]; respostasEquipamento: (Resposta & { equipamentoId: string })[] }) =>
+  assinaturasDosFormularios([...formulariosDaAtividade(a), ...formulariosDoEquipamento(a, a.respostasEquipamento)]);
 
 /**
  * O tipo no documento do cliente sem o complemento entre parênteses do cadastro ("Split Hi-Wall (parede) — 12.000
@@ -440,8 +435,9 @@ export function blocosAtendidos(ativs: Atividade[], unidade: string | null, prin
           };
         }));
       const rs = a.respostasEquipamento.filter((r) => r.equipamentoId === e.id);
-      checklist.push(...checklistDe(rs, a.titulo));
-      fotos.push(...fotosDe(rs, "re"));
+      const fs = formulariosDoEquipamento(a, rs);
+      checklist.push(...checklistDosFormularios(fs, a.titulo));
+      fotos.push(...fotosDosFormularios(fs));
       const vinculo = a.equipamentos.find((v) => v.equipamento.id === e.id);
       const obs = (vinculo?.observacao ?? "").trim();
       if (obs && !observacoes.includes(obs)) observacoes.push(obs);
@@ -502,10 +498,38 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
   const coletadas: AssinaturaColetada[] = [];
   const vistas = new Set<string>();
   const add = (a: AssinaturaColetada) => { if (!vistas.has(a.url)) { vistas.add(a.url); coletadas.push(a); } };
-  for (const a of ativs) for (const r of [...a.respostas, ...a.respostasEquipamento]) {
-    if (ehAssinatura(r)) add({ rotulo: r.campo.label, url: r.arquivoUrl!, nome: null, data: null });
-  }
+  for (const a of ativs) for (const x of assinaturasDaAtividade(a)) add({ ...x, nome: null, data: null });
   if (relatorio?.assinaturaUrl) add({ rotulo: "Aprovação do cliente", url: relatorio.assinaturaUrl, nome: relatorio.assinadoPor, data: relatorio.assinadoEm });
+
+  const atendimentoDe = (a: Atividade): AtendimentoRelatorio => {
+    const real = !!a.iniciadaEm;
+    const inicio = a.iniciadaEm ?? null;
+    const fim = a.concluidaEm ?? null;
+    return {
+      titulo: a.titulo, tipo: a.tipoOs?.nome ?? null, status: a.status,
+      situacao: (ROTULO_ESTADO_ATIVIDADE as Record<string, string>)[a.status] ?? a.status,
+      observacao: (a.observacao ?? "").trim() || null,
+      data: a.iniciadaEm ?? a.dataAgendada ?? null, inicio, fim, real,
+      duracaoMin: inicio && fim ? Math.max(0, Math.round((fim.getTime() - inicio.getTime()) / 60_000)) : real ? null : a.duracaoMin,
+      colaborador: textoTecnicosAtividade(a, { especialidades: op.especialidades }),
+      veiculo: a.veiculo ? [a.veiculo.placa, [a.veiculo.marca, a.veiculo.modelo].filter(Boolean).join(" ")].filter(Boolean).join(" — ") : null,
+      conclusao: textoDoTecnico(a) || null,
+    };
+  };
+
+  // Relatório único (a2): uma seção por visita. Os equipamentos da seção são os atendidos NELA (o mesmo aparelho
+  // atendido em duas visitas aparece nas duas, cada uma com o que foi feito nela). OS antiga sem equipamento
+  // vinculado: o principal vai na primeira visita.
+  const secoes: SecaoAtividadeRelatorio[] = ativs.map((a, i) => {
+    const vistasDaVisita = new Set<string>();
+    return {
+      numero: i + 1, atividadeId: a.id, atendimento: atendimentoDe(a),
+      equipamentos: blocosAtendidos([a], unidade, i === 0 && blocos.length && !ativs.some((x) => x.equipamentos.length) ? os.equipamento : null, os.status === "CONCLUIDA").blocos,
+      adicionais: adicionaisDe([a]),
+      geral: { checklist: checklistDosFormularios(formulariosDaAtividade(a), a.titulo), fotos: fotosDosFormularios(formulariosDaAtividade(a)) },
+      assinaturas: assinaturasDaAtividade(a).filter((x) => !vistasDaVisita.has(x.url) && vistasDaVisita.add(x.url)).map((x) => ({ ...x, nome: null, data: null })),
+    };
+  });
 
   return {
     empresa: os.empresa,
@@ -538,8 +562,8 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     naoAtendidos,
     adicionais: adicionaisDe(ativs),
     geral: {
-      checklist: ativs.flatMap((a) => checklistDe(a.respostas, a.titulo)),
-      fotos: ativs.flatMap((a) => fotosDe(a.respostas, "ra")),
+      checklist: ativs.flatMap((a) => checklistDosFormularios(formulariosDaAtividade(a), a.titulo)),
+      fotos: ativs.flatMap((a) => fotosDosFormularios(formulariosDaAtividade(a))),
     },
     fotosServico,
     tempos: ativs.map((a) => a.iniciadaEm
@@ -548,21 +572,8 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
           duracaoMin: a.concluidaEm ? Math.max(0, Math.round((a.concluidaEm.getTime() - a.iniciadaEm.getTime()) / 60_000)) : null,
         }
       : { atividade: a.titulo, status: a.status, inicio: a.dataAgendada ?? a.criadoEm, fim: null, duracaoMin: a.duracaoMin, real: false }),
-    atendimentos: ativs.map((a): AtendimentoRelatorio => {
-      const real = !!a.iniciadaEm;
-      const inicio = a.iniciadaEm ?? null;
-      const fim = a.concluidaEm ?? null;
-      return {
-        titulo: a.titulo, tipo: a.tipoOs?.nome ?? null, status: a.status,
-        situacao: (ROTULO_ESTADO_ATIVIDADE as Record<string, string>)[a.status] ?? a.status,
-        observacao: (a.observacao ?? "").trim() || null,
-        data: a.iniciadaEm ?? a.dataAgendada ?? null, inicio, fim, real,
-        duracaoMin: inicio && fim ? Math.max(0, Math.round((fim.getTime() - inicio.getTime()) / 60_000)) : real ? null : a.duracaoMin,
-        colaborador: textoTecnicosAtividade(a, { especialidades: op.especialidades }),
-        veiculo: a.veiculo ? [a.veiculo.placa, [a.veiculo.marca, a.veiculo.modelo].filter(Boolean).join(" ")].filter(Boolean).join(" — ") : null,
-        conclusao: textoDoTecnico(a) || null,
-      };
-    }),
+    atendimentos: ativs.map(atendimentoDe),
+    secoes,
     pausas: ativs.flatMap((a) => (a.pausas ?? []).map((p) => ({ atividade: a.titulo, motivo: p.motivo, impedimento: p.impedimento, inicio: p.inicio, fim: p.fim, naoConcluida: p.naoConcluida, observacao: p.observacao }))),
     observacoes: [os.observacoes, relatorio?.observacao].map((x) => (x ?? "").trim()).filter((x, i, arr) => x && arr.indexOf(x) === i),
     // Só o aceite CONFIRMADO entra no relatório (o pendente não é prova de nada)
