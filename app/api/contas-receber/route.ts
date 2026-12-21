@@ -7,7 +7,7 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { diaDoCalendario } from "@/lib/validations";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
-import { ErroConta, parcelarConta, planoSchema } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta, parcelarConta, planoSchema } from "@/lib/financeiro/parcelas-server";
 import { ErroRateio, conferirRateio, gravarRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
 import { criarRepeticao, motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 import { criarReceita, dadosDaReceita, DETALHE_LANCAMENTO_MANUAL, type EntradaReceita } from "@/lib/financeiro/nova-receita-server";
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
     }, { timeout: 20_000 });
     return NextResponse.json(r, { status: 201 });
   } catch (e) {
-    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;
   }
 }
