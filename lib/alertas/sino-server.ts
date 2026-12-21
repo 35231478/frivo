@@ -11,6 +11,8 @@ import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { contarCadastrosAConferir, SEM_CADASTROS_A_CONFERIR } from "@/lib/equipamento/alteracoes-campo-server";
 import { contarOcorrenciasDoSino, SEM_OCORRENCIAS_SINO } from "@/lib/ocorrencias/servidor";
 import { contarRetornosAConfirmar, SEM_RETORNOS_A_CONFIRMAR } from "@/lib/retornos/pendencia-server";
+import { contarDespesasDuplicadas, SEM_DESPESAS_DUPLICADAS } from "@/lib/financeiro/despesas-duplicadas-server";
+import { contarReceitasSemNfse, SEM_RECEITAS_SEM_NFSE } from "@/lib/financeiro/receitas-sem-nfse-server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
@@ -142,6 +144,15 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const faturasAuto = e.osAFaturar && temFinanceiro
     ? avisoDoFaturarMes(empresaId, agora).catch((err) => { console.error("[sino] faturar o mês", err); return null; })
     : Promise.resolve(null);
+
+  // Cobrança C5: despesa possivelmente duplicada e receita de serviço sem NFS-e — no sino (na lista, fora do número
+  // vermelho, como a fila A faturar) e no painel; nunca derrubam o sino
+  const duplicadas = e.despesasDuplicadas && temFinanceiro
+    ? contarDespesasDuplicadas(empresaId).catch((err) => { console.error("[sino] despesas duplicadas", err); return SEM_DESPESAS_DUPLICADAS; })
+    : Promise.resolve(SEM_DESPESAS_DUPLICADAS);
+  const semNfse = e.receitasSemNfse && temFinanceiro && temFiscal
+    ? contarReceitasSemNfse(empresaId).catch((err) => { console.error("[sino] receita sem NFS-e", err); return SEM_RECEITAS_SEM_NFSE; })
+    : Promise.resolve(SEM_RECEITAS_SEM_NFSE);
 
   // Atendimento WhatsApp (PR 5): os alarmes das conversas que esta pessoa vê na tela de Atendimento (módulo ligado)
   const contarWhatsapp = async () => (e.whatsapp && empresaTemModulo(desligados, "whatsapp")
@@ -332,6 +343,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...(await ocorrenciasComigo),
     ...(await filaFaturar),
     faturasAuto: await faturasAuto,
+    ...(await duplicadas),
+    ...(await semNfse),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)
