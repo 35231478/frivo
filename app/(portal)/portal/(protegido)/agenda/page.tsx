@@ -69,10 +69,14 @@ export default async function PortalAgenda(props: { searchParams?: Promise<Recor
     <PortalLinha key={o.id} href={`/portal/chamados/${o.id}`}
       principal={servicoParaOCliente({ tipos: o.atividades.map((a) => a.tipoOs?.nome), tipoProblema: o.tipoProblema?.nome, descricao: o.descricao }) ?? (o.chamadoNumero ?? o.numero)}
       apoio={
-        <span className="flex gap-x-3 truncate">
-          <span className="font-mono">{o.chamadoNumero ?? o.numero}</span>
-          {o.unidade && !local && <span className="truncate">{o.unidade.nome}</span>}
-          {quemAtende(o) && <span className="truncate" data-agenda-tecnicos>{quemAtende(o)}</span>}
+        // No celular o técnico vai numa linha própria, inteiro (quebra se precisar), abaixo do número e do local;
+        // da tela pequena para cima, volta para a mesma linha
+        <span className="flex min-w-0 flex-wrap gap-x-3 sm:flex-nowrap">
+          <span className="flex min-w-0 basis-full gap-x-3 sm:basis-auto">
+            <span className="font-mono shrink-0">{o.chamadoNumero ?? o.numero}</span>
+            {o.unidade && !local && <span className="min-w-0 truncate">{o.unidade.nome}</span>}
+          </span>
+          {quemAtende(o) && <span className="basis-full whitespace-normal break-words sm:basis-auto sm:min-w-0 sm:truncate" data-agenda-tecnicos>{quemAtende(o)}</span>}
         </span>
       }
       direita={direita} />
