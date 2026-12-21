@@ -146,7 +146,9 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
     expect(m).not.toContain("function CartaoAtividade");
     // T1 (14): a identidade da OS (tipo, local, cliente e equipamentos) é um desenho só, o mesmo do topo da OS; o
     // cliente e o local saem INTEIROS (antes, até 2 linhas aqui e cortado no topo — o defeito do "um tratamento só")
-    expect(m).toContain("<LinhasIdentidadeOs id={id} destaque={proxima} apagada={apagada} recuo={recuoIcones} titulo={c.titulo} />");
+    // Direção A (Agenda): a linha é a do Meu dia, com o tipo e o cliente pela regra do #1156 (LocalDoCartao)
+    expect(m).toContain('data-tipo-os-texto>{id.tipo}</span>');
+    expect(m).toContain("<LocalDoCartao onde={onde} />");
     const ident = ler("components/tecnico/identidade-os.tsx");
     expect(ident).toMatch(/className="min-w-0 break-words" data-cliente-os/);
     expect(ident).not.toMatch(/truncate|line-clamp/);

@@ -1,6 +1,7 @@
 import { pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
+import { TITULO_DRE_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
 import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
@@ -88,6 +89,9 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       id: "dre", nome: "DRE", relatorios: [
         { id: "dre", nome: "DRE", href: hrefDre("competencia", ano), modo: "pagina", exige: FLUXO,
           descricao: "O resultado do ano mês a mês pela competência: receita, deduções, custos, despesas e o resultado, com análise vertical e horizontal." },
+        // 21/12, item 1: o resultado de cada centro de custo (a empresa que usa um centro por obra vê cada obra)
+        { id: "dre-centro-custo", nome: TITULO_DRE_CENTROS, href: URL_DRE_CENTROS, modo: "pagina", exige: FLUXO,
+          descricao: "A DRE do período com um centro de custo (ou obra) por coluna: receita, custos, lucro bruto, despesas, resultado e margem, com o rateio das contas." },
       ],
     },
     {
