@@ -23,7 +23,7 @@ export const SELECT_PMOC = {
   artId: true, art: { select: { arquivoNome: true } },
   // PMOC B-1: quem executa as OS do cronograma e o contrato ligado
   tecnicoPadraoId: true, equipePadraoId: true, contratoId: true,
-  contrato: { select: { id: true, numero: true } },
+  contrato: { select: { id: true, numero: true, status: true } }, // D4: o status pausa ou encerra o plano
   tecnicoPadrao: { select: { id: true, nome: true } }, equipePadrao: { select: { id: true, nome: true } },
   cliente: { select: { id: true, nome: true, nomeFantasia: true } },
   unidade: { select: { id: true, nome: true, cidade: true, estado: true } },

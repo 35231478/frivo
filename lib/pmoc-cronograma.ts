@@ -36,7 +36,7 @@
 import { z } from "zod";
 import { proximasOcorrencias } from "@/lib/recorrencia-helpers";
 import { chaveDiaBR, diaCivilUTC, instanteBR } from "@/lib/fuso";
-import { hojeISO, situacaoPmoc } from "@/lib/pmoc";
+import { hojeISO, situacaoPmoc, type ContratoDoPmoc } from "@/lib/pmoc";
 
 /* ───────── o item do cronograma ───────── */
 
@@ -154,19 +154,22 @@ export function proximaOcorrencia(item: DatasDoItem, dataExpiracao: string, agor
 
 /* ───────── o plano pode gerar? ───────── */
 
-export type MotivoSemGerar = "INATIVO" | "RASCUNHO" | "EXPIRADO";
+export type MotivoSemGerar = "INATIVO" | "RASCUNHO" | "EXPIRADO" | "PAUSADO" | "ENCERRADO";
 export const TEXTO_SEM_GERAR: Record<MotivoSemGerar, string> = {
   INATIVO: "Plano inativo: o cronograma não gera OS.",
   RASCUNHO: "Plano em rascunho: as OS são geradas quando ele for publicado.",
   EXPIRADO: "Plano expirado: o cronograma não gera mais OS.",
+  PAUSADO: "Plano pausado (contrato suspenso): o cronograma não gera OS até o contrato voltar a ativo.",
+  ENCERRADO: "Plano encerrado (contrato cancelado ou encerrado): o cronograma não gera mais OS.",
 };
-export interface PmocDoCronograma { status: string; ativo: boolean; dataInicio: string; dataExpiracao: string }
+/** `contrato`: o contrato ligado (D4): suspenso pausa o plano, cancelado/encerrado o encerra */
+export interface PmocDoCronograma { status: string; ativo: boolean; dataInicio: string; dataExpiracao: string; contrato?: ContratoDoPmoc }
 
 /** Por que este plano não gera OS agora (null = gera) */
 export function motivoSemGerar(pmoc: PmocDoCronograma, agora: Date = new Date()): MotivoSemGerar | null {
   if (!pmoc.ativo) return "INATIVO";
   const s = situacaoPmoc(pmoc, agora).status;
-  return s === "RASCUNHO" ? "RASCUNHO" : s === "EXPIRADO" ? "EXPIRADO" : null;
+  return s === "VIGENTE" ? null : s;
 }
 
 /* ───────── o plano de reagendamento ───────── */

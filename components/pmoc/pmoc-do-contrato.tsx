@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { FileBadge, Plus } from "lucide-react";
-import { dataBR, dataISO, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
+import { dataBR, dataISO, efeitoDoContrato, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
 import { planosQueTerminamAntes } from "@/lib/pmoc-do-contrato";
 import { Dica } from "@/components/ui/dica";
 import { CriarPlanosDosLocais } from "@/components/pmoc/criar-planos-dos-locais";
 
 export interface PlanoDoContrato { id: string; nome: string; status?: string; unidadeId?: string | null; dataInicio: Date | string; dataExpiracao: Date | string }
+
+export const AVISO_PLANOS_PAUSADOS = "Contrato suspenso: os planos estão pausados e não geram OS. As OS futuras foram canceladas; reativando o contrato, os planos e as OS voltam.";
+export const AVISO_PLANOS_ENCERRADOS = "Contrato cancelado ou encerrado: os planos foram encerrados junto, não geram mais OS e as OS futuras foram canceladas.";
 
 /** PMOC B-1: o(s) plano(s) PMOC ligado(s) ao contrato, numa linha (o vínculo é feito no plano) */
 export function PlanosDoContrato({ planos }: { planos: PlanoDoContrato[] }) {
@@ -34,12 +37,16 @@ export function PlanosDoContrato({ planos }: { planos: PlanoDoContrato[] }) {
  * "Criar planos para os locais sem plano" faz um rascunho por local, de uma vez.
  * `contratoFim` ("AAAA-MM-DD"): o plano (o último de cada local) que termina antes do contrato ganha o aviso — o caso
  * do contrato renovado com o plano da vigência anterior, que para de gerar OS no fim dele.
+ * `contratoStatus` (D4): suspenso pausa os planos publicados, cancelado/encerrado os encerra; reativado, voltam.
  */
-export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null, contratoFim = null }: {
+export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null, contratoFim = null, contratoStatus = null }: {
   planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga?: boolean;
   locaisSemPlano?: { contratoId: string; nomes: string[] } | null;
   contratoFim?: string | null;
+  contratoStatus?: string | null;
 }) {
+  const contrato = contratoStatus ? { status: contratoStatus } : null;
+  const efeito = planos.length ? efeitoDoContrato(contrato) : null;
   const antes = new Set(planosQueTerminamAntes(planos.map((p) => ({ id: p.id, unidadeId: p.unidadeId ?? null, dataExpiracao: dataISO(p.dataExpiracao) ?? "" })), contratoFim).map((p) => p.id));
   return (
     <div className="space-y-3" data-planos-do-contrato>
@@ -47,6 +54,11 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
         <p className="flex items-center gap-1.5 text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-recorrencia-antiga>
           A recorrência de OS deste contrato não gera mais OS.
           <Dica rotulo="Recorrência de OS" texto="A OS periódica vem do plano de manutenção ligado ao contrato. As OS que a recorrência já gerou continuam na agenda." />
+        </p>
+      )}
+      {efeito && (
+        <p className="text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-planos-pelo-contrato={efeito}>
+          {efeito === "PAUSADO" ? AVISO_PLANOS_PAUSADOS : AVISO_PLANOS_ENCERRADOS}
         </p>
       )}
       {antes.size > 0 && contratoFim && (
@@ -60,7 +72,7 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
       ) : (
         <ul className="divide-y divide-surface-border border border-surface-border rounded-lg">
           {planos.map((p) => {
-            const s = p.status ? LABELS_STATUS_PMOC[situacaoPmoc({ status: p.status, dataInicio: p.dataInicio, dataExpiracao: p.dataExpiracao }).status] : null;
+            const s = p.status ? LABELS_STATUS_PMOC[situacaoPmoc({ status: p.status, dataInicio: p.dataInicio, dataExpiracao: p.dataExpiracao, contrato }).status] : null;
             return (
               <li key={p.id} className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3 py-2 text-sm">
                 <Link href={`/pmoc/${p.id}`} className="font-medium text-primary-600 hover:underline min-w-0 truncate" data-pmoc-ligado={p.id}>{p.nome}</Link>

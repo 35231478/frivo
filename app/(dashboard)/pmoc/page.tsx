@@ -49,6 +49,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
     where,
     select: {
       id: true, nome: true, status: true, dataInicio: true, dataExpiracao: true, ativo: true, clienteId: true,
+      contrato: { select: { status: true } }, // D4: pausado ou encerrado pelo contrato
       cliente: { select: { nome: true, nomeFantasia: true } },
       unidade: { select: { nome: true, cidade: true, estado: true } },
       equipamentos: { select: { equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } },
