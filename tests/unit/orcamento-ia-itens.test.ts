@@ -157,3 +157,26 @@ describe("as linhas que vão para o editor", () => {
     expect(linhasDosDocumentos([], "PRODUTO", produtos)).toEqual([]);
   });
 });
+
+describe("linguagem da tela da lista: sem IA, Anthropic nem chave; frases curtas", () => {
+  const { readFileSync } = require("node:fs") as typeof import("node:fs");
+  const path = require("node:path") as typeof import("node:path");
+  const ler = (f: string) => readFileSync(path.resolve(__dirname, "../..", f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+  it("os quadros (painel e editor) não falam de IA", () => {
+    for (const f of ["components/orcamento/lista-dos-documentos.tsx", "components/orcamento/itens-dos-documentos.tsx"]) {
+      expect(ler(f)).not.toMatch(/\bIA\b|Anthropic|\bchave\b|[Ii]ntelig/);
+    }
+  });
+
+  it("as mensagens da lista que chegam à tela", async () => {
+    const { MSG_SO_RASCUNHO } = await import("@/lib/ia/orcamento/itens");
+    const servidor = ler("lib/ia/orcamento/itens-server.ts");
+    const msgs = [...servidor.matchAll(/export const MSG_\w+ = "([^"]+)"/g)].map((m) => m[1]);
+    expect(msgs.length).toBeGreaterThanOrEqual(5);
+    for (const m of [...msgs, MSG_SO_RASCUNHO]) {
+      expect(m).not.toMatch(/\bIA\b|Anthropic|\bchave\b|você|!/);
+      expect(m.length).toBeLessThan(110);
+    }
+  });
+});

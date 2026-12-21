@@ -256,6 +256,9 @@ export interface LinhaDosDocumentos {
   origem: string;
 }
 
+/** Fora do rascunho, o orçamento não recebe as linhas (o editor só abre em rascunho) */
+export const MSG_SO_RASCUNHO = "Só orçamento em rascunho recebe as linhas. Use Reabrir para levar.";
+
 /** A marca da linha que veio da lista dos documentos (não é gravada): o id na lista, de onde saiu e o texto lido */
 export interface DaLista {
   iaItemId: string;
