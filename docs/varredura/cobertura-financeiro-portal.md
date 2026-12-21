@@ -60,6 +60,15 @@ PDF · "..." (menu da linha) · Permissão · 1440 · 390.
 | Transferências | ok | ok | ok | ok, VF-08 | ok (pelo extrato) | ok (filtro Tipo do extrato) | ok (pela data, como o extrato e o CA) | — | ok (CSV com as duas pontas) | ok (Imprimir do extrato) | ok (2 itens) | ok (pede Fluxo de caixa) | ok | ok |
 | Visão de competência | ok (Receita, Despesa, Transferência) | ok | ok | ok | ok | ok (4 de 4) | ok (3 colunas) | ok (Excluir lançamentos) | ok (CSV) | ok (página própria) | ok (2 itens) | ok (pede Fluxo de caixa) | ok | ok |
 | Juros e multa da baixa na DRE e na competência | — | VF-04 | — | — | — | — | — | — | — | — | — | — | — | — |
+| Importar receitas e despesas por planilha | ok (11 e 9 linhas de teste) | ok (prévia) | — | ok (Desfazer o lote; a que teve movimento fica) | — | — | — | ok | — | — | — | ok (pede Contas a receber / Fluxo de caixa) | ok | ok |
+| Repetir lançamento (receber e pagar) | ok (mensal a partir de 31/01, com postergar) | ok | VF-26 | ok | — | — | — | — | — | — | — | ok | ok | ok |
+| Histórico do financeiro | — | ok (conciliação, transferência, edição, exclusão) | — | — | ok | ok (período) | ok (data) | — | — | — | — | ok (pede Fluxo de caixa) | ok | ok |
+
+Planilhas, conta à mão (Gelo Sul, 21/12):
+- **Receitas:** 11 linhas, 4 gravadas. Recusadas: a repetida, 29/02/2027, 31/04/2027, ano com 2 dígitos, 3 casas decimais, conta inativa e CNPJ inválido. Caixa: 450 + 300 (a recebida) = 750. Importar de novo: as 11 recusadas ("Já lançada").
+- **Desfazer:** saíram 3; a que recebeu 34,56 depois da importação ficou, com o motivo. Caixa voltou a 450.
+- **Despesas:** "-154,00" entra como 154; código de referência repetido com outra descrição é barrado; pagamento futuro é barrado. Caixa: 450 − 200 = 250; desfazer volta a 450.
+- **Repetição:** 31/01/2027 (domingo) vai para 01/02; fevereiro fecha em 28/02 (domingo), que vai para 01/03. Igual no receber e no pagar.
 
 ### Contas financeiras
 
@@ -584,6 +593,15 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - **Receber:** a mesma troca, em `lib/financeiro/parcelas-server.ts`, depois dos PRs da Conciliação (#1179 e #1182).
   O reajuste das parcelas (retenções, valor da medição) segue redistribuindo cada parcela pelas linhas dela.
 - **PR:** #1184 (pagar) e #1195 (receber).
+
+### VF-26: despesa recorrente, o dia novo nas próximas ignora o "fim de semana" da série
+- **Gravidade:** Baixa. **Situação:** corrigido. **Origem:** cliques, "esta e as próximas" na despesa recorrente (21/12).
+- **Problema:** trocar o vencimento com "esta e as próximas" gravava o dia novo nas próximas sempre como "manter".
+  Série mensal com "postergar", 3/6 editada para 27/03/2027: a 6/6 ficou em 27/06/2027, domingo.
+- **Correção:** as próximas usam o ajuste da própria série (o mesmo das ocorrências geradas depois). O dia é lido da
+  data civil gravada, sem o fuso do servidor. A data digitada na conta editada fica como foi digitada.
+- **Receber:** "esta e as próximas" não leva as datas às próximas, por regra escrita na rota. Sem mudança.
+- **PR:** #1199.
 
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
