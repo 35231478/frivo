@@ -7,7 +7,8 @@
  *  - Conciliar: liga a linha a um recebimento, um pagamento ou um lado de uma transferência; com a conta ainda em
  *    aberto, dá a baixa antes (a mesma baixa do Contas a receber e do Contas a pagar), na data e na conta do banco.
  *  - Novo lançamento e Nova transferência: criam o lançamento já com a data, o valor e a conta da linha, e ligam.
- *  - Arquivar, Restaurar e Excluir (só a arquivada).
+ *  - Arquivar e Restaurar (a linha do banco não se exclui).
+ *  - Desfazer: lib/financeiro/conciliacao-desfazer-server (as 3 opções do Conta Azul).
  *
  * Uma linha CONCILIADO cujo lançamento do Frivo deixou de valer (recebimento ou pagamento estornado, conta cancelada
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
@@ -627,6 +628,8 @@ export async function buscarLancamentos(empresaId: string, itemId: string, filtr
 /**
  * Desfaz a conciliação da linha do banco: as ligações ficam guardadas como desfeitas (quem e quando), a linha volta
  * para as pendentes e o lançamento do Frivo fica como está (a baixa feita ao conciliar não se desfaz sozinha).
+ * As rotas usam o desfazer com as 3 opções do Conta Azul (lib/financeiro/conciliacao-desfazer-server), que faz isto
+ * no modo MANTER.
  */
 export async function desfazerConciliacao(p: { empresaId: string; usuarioId: string | null; itemId: string }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string }>> {
   return emTransacao(async (tx) => {
@@ -638,29 +641,6 @@ export async function desfazerConciliacao(p: { empresaId: string; usuarioId: str
     await tx.extratoItem.update({ where: { id: item.id }, data: { situacao: "PENDENTE" } });
     return { itemId: item.id };
   }, db);
-}
-
-/**
- * Desfazer conciliação pelo extrato: o movimento ("r-", "p-", "ts-" ou "te-" e o id) acha a linha do banco ligada a
- * ele (na transferência, a do lado da conta) e desfaz a conciliação dela inteira.
- */
-export async function desfazerPorMovimento(p: { empresaId: string; usuarioId: string | null; movimento: string }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string }>> {
-  const m = movimentoDoExtrato(p.movimento);
-  if (!m) return falha(400, MSG_F11.naoConciliado);
-  const lado = m.transferenciaId
-    ? await db.transferenciaConta.findFirst({ where: { id: m.transferenciaId, empresaId: p.empresaId }, select: { contaOrigemId: true, contaDestinoId: true } })
-    : null;
-  const lig = await db.conciliacao.findFirst({
-    where: {
-      empresaId: p.empresaId, desfeitaEm: null,
-      ...(m.recebimentoId && { recebimentoId: m.recebimentoId }),
-      ...(m.pagamentoId && { pagamentoId: m.pagamentoId }),
-      ...(m.transferenciaId && { transferenciaId: m.transferenciaId, extratoItem: { contaBancariaId: (m.lado === "SAIDA" ? lado?.contaOrigemId : lado?.contaDestinoId) ?? "-" } }),
-    },
-    select: { extratoItemId: true },
-  });
-  if (!lig) return falha(409, MSG_F11.naoConciliado);
-  return desfazerConciliacao({ empresaId: p.empresaId, usuarioId: p.usuarioId, itemId: lig.extratoItemId }, agora, db);
 }
 
 /** Os movimentos do extrato ("r-", "p-", "ts-", "te-") com conciliação valendo: o ícone e o filtro do extrato */
