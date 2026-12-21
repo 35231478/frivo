@@ -38,7 +38,7 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos, 
   return (
     <div className="bg-white text-ink">
       {/* PÁGINA 1 — CAPA / RESUMO */}
-      <CabecalhoDocumento empresa={empresa} rotulo="Relatório" numero={relatorio.numero} titulo={TITULO_RELATORIO[relatorio.tipo] ?? "Relatório de manutenção"} emitidoEm={relatorio.criadoEm}>
+      <CabecalhoDocumento empresa={empresa} rotulo="Ordem de serviço" numero={os.numero} titulo={TITULO_RELATORIO[relatorio.tipo] ?? "Relatório de manutenção"} emitidoEm={relatorio.criadoEm}>
         <p className="text-xs text-ink-muted">Ref.: {nomeMes(relatorio.mesReferencia)}/{relatorio.anoReferencia}</p>
       </CabecalhoDocumento>
 

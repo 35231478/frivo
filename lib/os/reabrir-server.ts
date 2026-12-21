@@ -54,7 +54,8 @@ export async function fatosDaReabertura(osId: string, atividadeId: string | null
     prisma.relatorioOs.findFirst({
       where: { ordemServicoId: osId, status: { not: "RASCUNHO" }, OR: [{ escopo: "GERAL" }, ...(atividadeId ? [{ escopo: "ATIVIDADE" as const, atividadeId }] : [])] },
       orderBy: { atualizadoEm: "desc" },
-      select: { numero: true, atualizadoEm: true },
+      // Relatório único (d): o número mostrado é o da OS (o REL-n fica só no banco)
+      select: { atualizadoEm: true, ordemServico: { select: { numero: true } } },
     }),
     // O relatório da atividade mandado ao cliente (WhatsApp/e-mail, à mão ou automático); o que falhou não conta
     atividadeId ? prisma.relatorioEnvio.findFirst({
@@ -99,7 +100,7 @@ export async function fatosDaReabertura(osId: string, atividadeId: string | null
     : null;
 
   const relatorioEnviado = relatorio
-    ? { numero: relatorio.numero, quando: relatorio.atualizadoEm.toISOString(), destino: null }
+    ? { numero: relatorio.ordemServico.numero, quando: relatorio.atualizadoEm.toISOString(), destino: null }
     : envio
       ? { numero: null, quando: envio.criadoEm.toISOString(), destino: envio.destinatarioNome || envio.destino }
       : link

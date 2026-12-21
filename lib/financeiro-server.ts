@@ -526,7 +526,8 @@ export async function criarMedicaoDeRelatorio(relatorioId: string) {
       where: { ordemServicoId: relatorio.ordemServicoId, executado: true, tipo: "PRODUTO" }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
       select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, produtoId: true },
     });
-    const linhas = linhasMedicaoCompleta(relatorio.numero, valor, relatorio.ordemServicoId, pecas);
+    // Relatório único (d): o número mostrado é o da OS (o REL-n fica só no banco)
+    const linhas = linhasMedicaoCompleta(relatorio.ordemServico.numero, valor, relatorio.ordemServicoId, pecas);
 
     const medicao = await tx.medicao.create({
       data: {
@@ -539,7 +540,7 @@ export async function criarMedicaoDeRelatorio(relatorioId: string) {
         tipo: relatorio.contratoId ? "MENSAL_FIXO" : "ADICIONAL",
         mes: relatorio.mesReferencia,
         ano: relatorio.anoReferencia,
-        descricao: `Relatório ${relatorio.numero}`,
+        descricao: `Relatório ${relatorio.ordemServico.numero}`,
         status: status as any,
         valorTotal: valor,
         valorLiquido: valor,
