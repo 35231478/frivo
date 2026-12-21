@@ -20,6 +20,9 @@ const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_r1_pagina_pg_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
 
+// Relatório único (c): o link da atividade leva ao relatório da OS (tests/unit/relatorio-links-antigos-pg). Aqui se
+// confere o documento da atividade, que continua sendo o do PDF até o passo (e) e a página quando não há para onde ir
+vi.mock("@/lib/relatorio-os/destino-unico-server", async (orig) => ({ ...(await orig<object>()), destinoDoLinkDaAtividade: async () => null }));
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
   redirect: (u: string) => { throw new Error(`REDIRECT ${u}`); },

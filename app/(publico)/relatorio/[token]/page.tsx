@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { destinoDoRelatorioAntigo } from "@/lib/relatorio-os/destino-unico-server";
 import { carregarRelatorioComFotosPeloLink } from "@/lib/relatorio-server";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { osCancelada } from "@/lib/publico/cancelado";
@@ -29,6 +30,9 @@ export default async function RelatorioPublicoPage({ params }: { params: Promise
   const { token } = await params;
   // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
   if (await relatorioVencidoNoLink(token)) return <LinkVencido />;
+  // Relatório único (c): o endereço antigo abre o relatório da OS (o da atividade, na seção dela); a medição completa fica
+  const destino = await destinoDoRelatorioAntigo(token);
+  if (destino) redirect(destino);
   // As fotos não vão dentro do HTML: cada uma aponta para /relatorio/<token>/foto/<ref> (miniatura; a cheia no toque)
   const dados = await carregarRelatorioComFotosPeloLink(token);
   if (!dados) notFound();

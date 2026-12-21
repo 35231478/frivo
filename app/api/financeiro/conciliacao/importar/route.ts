@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { importarExtrato } from "@/lib/financeiro/conciliacao-server";
 import { MAX_BYTES_OFX, MSG_OFX } from "@/lib/financeiro/ofx";
 
 /**
  * POST — Importar extrato (.OFX) numa conta da empresa (docs/fluxo-extrato/proposta.md, Parte 7). Formulário com
- * `contaId` e `arquivo`. A permissão é a do extrato (Financeiro › Fluxo de caixa). Devolve quantas linhas entraram e
+ * `contaId` e `arquivo`. Pede Financeiro › Fluxo de caixa e Conciliar extrato. Devolve quantas linhas entraram e
  * quantas a conta já tinha.
  */
 export async function POST(req: NextRequest) {
-  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const form = await req.formData().catch(() => null);
   const contaId = form?.get("contaId");

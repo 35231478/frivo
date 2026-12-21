@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { preferenciasDaEmpresa, salvarPreferencias } from "@/lib/financeiro/conciliacao-server";
 
 const schema = z.object({ exata: z.boolean(), aproximada: z.boolean() });
@@ -13,7 +14,7 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
-  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });

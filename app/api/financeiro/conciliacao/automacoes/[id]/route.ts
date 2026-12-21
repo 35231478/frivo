@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { excluirAutomacao, salvarAutomacao, schemaAutomacao } from "@/lib/financeiro/conciliacao-server";
 
 /** PUT e DELETE — editar ou excluir uma automação da empresa (docs/fluxo-extrato/proposta.md, Parte 7) */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const parsed = schemaAutomacao.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
@@ -16,7 +16,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const g = await exigirPermissao("financeiro", "fluxoCaixa");
+  const g = await exigirConciliar();
   if (g.erro) return g.resposta;
   const { id } = await params;
   if (!(await excluirAutomacao(g.session.user!.empresaId, id))) return NextResponse.json({ erro: "Automação não encontrada." }, { status: 404 });
