@@ -844,7 +844,10 @@ function ExcluirConta({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPr
  * Marcar como perda (inadimplência): o que falta receber sai do a receber e vira perda. O já recebido
  * continua recebido; a nota fiscal não é cancelada. Volta atrás por "Reverter perda".
  */
-function MarcarPerda({ conta, onPronto, onCancelar }: { conta: ContaAcoes; onPronto: () => void; onCancelar: () => void }) {
+/** Marcar como perda: o detalhe da conta e a tela de Inadimplentes (C4) usam */
+export function MarcarPerda({ conta, onPronto, onCancelar }: {
+  conta: Pick<ContaAcoes, "id" | "numero" | "status" | "valor" | "valorRecebido">; onPronto: () => void; onCancelar: () => void;
+}) {
   const saldo = saldoDaConta(conta);
   const recebido = conta.valorRecebido ?? 0;
   const [motivo, setMotivo] = useState("");

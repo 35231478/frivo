@@ -1,5 +1,6 @@
 import { diasAteVencimento } from "@/lib/financeiro-status";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 
 /**
  * Análise de inadimplentes (decisão 2 da docs/financeiro/paridade-passagem.md; também a primeira do Relatórios ▾ do
@@ -39,7 +40,18 @@ export interface ContaInadimplencia {
   dataVencimento: Date | string | null;
   clienteId: string;
   clienteNome: string;
+  /** C4: os contatos de cobrança do cliente (para o Enviar lembrete) */
+  clienteWhatsapp?: string | null;
+  clienteEmail?: string | null;
+  /** C4: a última cobrança registrada (lembrete, WhatsApp, e-mail) e a data em que o cliente disse que paga */
+  ultimaCobrancaEm?: Date | string | null;
+  previsaoRecebimento?: Date | string | null;
+  /** C4: o boleto (o emitido em aberto não deixa marcar perda) */
+  boletoStatus?: string | null;
 }
+
+/** C4: por que a parcela vencida está "Em andamento" (a cobrança já começou) */
+export interface Andamento { tipo: "COBRADA" | "PROMESSA"; /** AAAA-MM-DD */ em: string; texto: string }
 
 export interface ParcelaVencida {
   id: string;
@@ -50,11 +62,16 @@ export interface ParcelaVencida {
   dias: number;
   faixa: FaixaAtraso;
   saldo: number;
+  /** C4: nulo = atrasada sem cobrança depois do vencimento; senão, o que já foi feito */
+  andamento?: Andamento | null;
+  boletoStatus?: string | null;
 }
 
 export interface ClienteInadimplente {
   clienteId: string;
   nome: string;
+  whatsapp?: string | null;
+  email?: string | null;
   parcelas: ParcelaVencida[];
   total: number;
   maiorAtraso: number;
@@ -81,7 +98,7 @@ const cent = (v: number) => Math.round(v * 100);
  * filtre) ou não tem saldo fica fora.
  */
 export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date = new Date()): AnaliseInadimplentes {
-  const porCliente = new Map<string, { nome: string; parcelas: ParcelaVencida[]; centavos: number }>();
+  const porCliente = new Map<string, { nome: string; parcelas: ParcelaVencida[]; centavos: number; whatsapp: string | null; email: string | null }>();
   for (const c of contas) {
     if (c.status !== "A_RECEBER" && c.status !== "ATRASADO") continue;
     const ate = diasAteVencimento(c.dataVencimento, agora);
@@ -90,8 +107,13 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
     if (saldo <= 0) continue;
     const dias = -ate;
     const venc = typeof c.dataVencimento === "string" ? c.dataVencimento : c.dataVencimento!.toISOString();
-    const g = porCliente.get(c.clienteId) ?? { nome: c.clienteNome, parcelas: [], centavos: 0 };
-    g.parcelas.push({ id: c.id, numero: c.numero, descricao: c.descricao, vencimento: venc.slice(0, 10), dias, faixa: faixaDoAtraso(dias), saldo });
+    const g = porCliente.get(c.clienteId) ?? { nome: c.clienteNome, parcelas: [], centavos: 0, whatsapp: c.clienteWhatsapp ?? null, email: c.clienteEmail ?? null };
+    const vencimento = venc.slice(0, 10);
+    g.parcelas.push({
+      id: c.id, numero: c.numero, descricao: c.descricao, vencimento, dias, faixa: faixaDoAtraso(dias), saldo,
+      andamento: andamentoDaParcela({ vencimento, ultimaCobrancaEm: c.ultimaCobrancaEm, previsaoRecebimento: c.previsaoRecebimento }, agora),
+      boletoStatus: c.boletoStatus ?? null,
+    });
     g.centavos += cent(saldo);
     porCliente.set(c.clienteId, g);
   }
@@ -99,7 +121,7 @@ export function analisarInadimplentes(contas: ContaInadimplencia[], agora: Date 
   const clientes: ClienteInadimplente[] = [...porCliente.entries()].map(([clienteId, g]) => {
     const parcelas = g.parcelas.sort((a, b) => b.dias - a.dias || a.numero.localeCompare(b.numero, "pt-BR"));
     return {
-      clienteId, nome: g.nome, parcelas, total: g.centavos / 100, maiorAtraso: parcelas[0].dias,
+      clienteId, nome: g.nome, whatsapp: g.whatsapp, email: g.email, parcelas, total: g.centavos / 100, maiorAtraso: parcelas[0].dias,
       percentual: totalCent ? Math.round((g.centavos / totalCent) * 1000) / 10 : 0,
     };
   }).sort((a, b) => b.total - a.total || b.maiorAtraso - a.maiorAtraso || a.nome.localeCompare(b.nome, "pt-BR"));
@@ -122,12 +144,13 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
  * O filtro da tela: a busca (nome do cliente, número ou descrição da conta) e a faixa de atraso (o card clicado).
  * Cliente que fica sem parcela some; o total e o percentual de cada um passam a ser os do filtro.
  */
-export function filtrarInadimplentes(a: AnaliseInadimplentes, f: { busca?: string; faixa?: FaixaAtraso | null }): ClienteInadimplente[] {
+export function filtrarInadimplentes(a: AnaliseInadimplentes, f: { busca?: string; faixa?: FaixaAtraso | null; aba?: AbaInadimplentes | null }): ClienteInadimplente[] {
   const termo = semAcento((f.busca ?? "").trim());
   const filtrados = a.clientes.flatMap((c) => {
     const nomeBate = !termo || semAcento(c.nome).includes(termo);
     const parcelas = c.parcelas.filter((p) =>
       (!f.faixa || p.faixa === f.faixa)
+      && (!f.aba || (f.aba === "andamento") === !!p.andamento)
       && (nomeBate || semAcento(p.numero).includes(termo) || semAcento(p.descricao).includes(termo)));
     if (!parcelas.length) return [];
     const centavos = parcelas.reduce((s, p) => s + cent(p.saldo), 0);
@@ -160,3 +183,164 @@ export function csvInadimplentes(clientes: ClienteInadimplente[]): string {
   }
   return linhas.join("\n");
 }
+
+/* ───────── C4: Inadimplentes como tela de trabalho ───────── */
+
+/**
+ * As abas (como no Conta Azul): "Atrasadas" são as vencidas em aberto em que ninguém mexeu depois do vencimento;
+ * "Em andamento", as vencidas em que a cobrança já começou (uma cobrança registrada depois do vencimento, ou o cliente
+ * prometeu pagar numa data que ainda não passou); "Resolvidas", as que venceram e foram resolvidas nos últimos
+ * JANELA_RESOLVIDAS_DIAS dias (recebidas com atraso, renegociadas ou marcadas como perda). Sem SQL: tudo é lido do
+ * que já existe (o histórico da conta e a previsão de recebimento).
+ */
+export const ABAS_INADIMPLENTES = [
+  { id: "atrasadas", rotulo: "Atrasadas" },
+  { id: "andamento", rotulo: "Em andamento" },
+  { id: "resolvidas", rotulo: "Resolvidas" },
+] as const;
+export type AbaInadimplentes = (typeof ABAS_INADIMPLENTES)[number]["id"];
+export const ehAbaInadimplentes = (v: unknown): v is AbaInadimplentes => ABAS_INADIMPLENTES.some((a) => a.id === v);
+
+/** Quantos dias para trás a aba Resolvidas olha */
+export const JANELA_RESOLVIDAS_DIAS = 90;
+
+const diaBR = (iso: string) => iso.split("-").reverse().join("/");
+const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * Em andamento? A cobrança registrada no dia do vencimento ou depois conta (a de antes é lembrete, não cobrança do
+ * atraso); a promessa conta enquanto a data dela não passou (promessa vencida volta para Atrasadas). Valem as duas:
+ * a mais recente explica.
+ */
+export function andamentoDaParcela(p: { vencimento: string; ultimaCobrancaEm?: Date | string | null; previsaoRecebimento?: Date | string | null }, agora: Date = new Date()): Andamento | null {
+  const hoje = chaveDiaBR(agora);
+  const cobrada = p.ultimaCobrancaEm ? chaveDiaBR(p.ultimaCobrancaEm) : null;
+  const promessa = p.previsaoRecebimento ? chaveDiaCivil(p.previsaoRecebimento) : null;
+  const opcoes: Andamento[] = [];
+  if (cobrada && cobrada >= p.vencimento) opcoes.push({ tipo: "COBRADA", em: cobrada, texto: `Cobrada em ${diaBR(cobrada)}` });
+  if (promessa && promessa >= hoje) opcoes.push({ tipo: "PROMESSA", em: promessa, texto: `Prometeu pagar em ${diaBR(promessa)}` });
+  // A promessa (futura) explica melhor o que esperar que a última cobrança
+  return opcoes.find((o) => o.tipo === "PROMESSA") ?? opcoes[0] ?? null;
+}
+
+/** Quantas parcelas e clientes há em cada aba de vencidas (o número na aba) */
+export function contarAbas(a: AnaliseInadimplentes): { atrasadas: number; andamento: number } {
+  const todas = a.clientes.flatMap((c) => c.parcelas);
+  const andamento = todas.filter((p) => p.andamento).length;
+  return { atrasadas: todas.length - andamento, andamento };
+}
+
+export type ComoResolveu = "RECEBIDA" | "RENEGOCIADA" | "PERDA";
+export const ROTULO_RESOLVEU: Record<ComoResolveu, string> = { RECEBIDA: "Recebida", RENEGOCIADA: "Renegociada", PERDA: "Perda" };
+
+/** A conta como o servidor lê para a aba Resolvidas */
+export interface ContaResolvidaBruta {
+  id: string; numero: string; descricao: string; status: string; clienteId: string; clienteNome: string;
+  valor: number; valorRecebido: number; valorPerda?: number | null;
+  dataVencimento: Date | string | null; dataRecebimento?: Date | string | null; perdaEm?: Date | string | null;
+  /** A data da renegociação (a conta nova foi criada) */
+  renegociadaEm?: Date | string | null;
+}
+
+export interface ContaResolvida {
+  id: string; numero: string; descricao: string; clienteId: string; clienteNome: string;
+  /** AAAA-MM-DD */
+  vencimento: string; resolvidaEm: string;
+  como: ComoResolveu;
+  /** Dias de atraso quando foi resolvida */
+  dias: number;
+  valor: number;
+}
+
+/**
+ * A aba Resolvidas: só o que estava VENCIDO quando foi resolvido (recebida no dia do vencimento não é inadimplência)
+ * e foi resolvido nos últimos `JANELA_RESOLVIDAS_DIAS` dias; a resolvida mais recente primeiro. O valor é o que se
+ * resolveu: o recebido, o que virou perda ou o saldo que foi para a renegociação.
+ */
+export function analisarResolvidas(contas: ContaResolvidaBruta[], agora: Date = new Date()): ContaResolvida[] {
+  const hoje = chaveDiaBR(agora);
+  const r: ContaResolvida[] = [];
+  for (const c of contas) {
+    if (!c.dataVencimento) continue;
+    const vencimento = chaveDiaCivil(c.dataVencimento);
+    let como: ComoResolveu | null = null; let quando: string | null = null; let valor = 0;
+    if (c.status === "RECEBIDO" && c.dataRecebimento) { como = "RECEBIDA"; quando = chaveDiaCivil(c.dataRecebimento); valor = c.valorRecebido || c.valor; }
+    else if (c.status === "PERDA" && c.perdaEm) { como = "PERDA"; quando = chaveDiaBR(c.perdaEm); valor = Number(c.valorPerda ?? 0) || Math.max(0, c.valor - c.valorRecebido); }
+    else if (c.status === "RENEGOCIADO" && c.renegociadaEm) { como = "RENEGOCIADA"; quando = chaveDiaBR(c.renegociadaEm); valor = Math.max(0, c.valor - c.valorRecebido); }
+    if (!como || !quando) continue;
+    const dias = diasEntre(vencimento, quando);
+    if (dias < 1) continue;
+    const ha = diasEntre(quando, hoje);
+    if (ha < 0 || ha > JANELA_RESOLVIDAS_DIAS) continue;
+    r.push({ id: c.id, numero: c.numero, descricao: c.descricao, clienteId: c.clienteId, clienteNome: c.clienteNome, vencimento, resolvidaEm: quando, como, dias, valor: Math.round(valor * 100) / 100 });
+  }
+  return r.sort((a, b) => b.resolvidaEm.localeCompare(a.resolvidaEm) || a.clienteNome.localeCompare(b.clienteNome, "pt-BR") || a.numero.localeCompare(b.numero, "pt-BR"));
+}
+
+/** A planilha da aba Resolvidas (o mesmo formato da das vencidas) */
+export function csvResolvidas(lista: ContaResolvida[]): string {
+  const num = (v: number) => v.toFixed(2).replace(".", ",");
+  const campo = (s: string) => (/[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const linhas = ["Cliente;Número;Descrição;Vencimento;Resolvida em;Como;Dias de atraso;Valor"];
+  for (const c of lista) {
+    linhas.push([campo(c.clienteNome), campo(c.numero), campo(c.descricao), diaBR(c.vencimento), diaBR(c.resolvidaEm), ROTULO_RESOLVEU[c.como], String(c.dias), num(c.valor)].join(";"));
+  }
+  return linhas.join("\n");
+}
+
+/** A busca da aba Resolvidas (cliente, número ou descrição) */
+export function filtrarResolvidas(lista: ContaResolvida[], busca: string): ContaResolvida[] {
+  const termo = semAcento(busca.trim());
+  if (!termo) return lista;
+  return lista.filter((c) => [c.clienteNome, c.numero, c.descricao].some((t) => semAcento(t).includes(termo)));
+}
+
+/**
+ * O lembrete do cliente (Enviar lembrete): uma mensagem só com as vencidas escolhidas, formal como a cobrança da
+ * conta (lib/financeiro/mensagem-cobranca.ts): o que está em aberto, o total, como pagar sem boleto (a chave PIX da
+ * empresa) e quem cobra.
+ */
+export function mensagemLembreteCliente(d: {
+  parcelas: Pick<ParcelaVencida, "numero" | "descricao" | "vencimento" | "saldo">[];
+  formatar: (v: number) => string; pix?: string | null; empresa?: string | null;
+}): string {
+  const total = d.parcelas.reduce((s, p) => s + cent(p.saldo), 0) / 100;
+  const um = d.parcelas.length === 1;
+  const linhas = [
+    "Prezados,",
+    "",
+    um ? "Consta em aberto a cobrança abaixo, já vencida:" : `Constam em aberto as ${d.parcelas.length} cobranças abaixo, já vencidas:`,
+    "",
+    ...d.parcelas.map((p) => `- ${p.descricao.trim()} (${p.numero}): ${d.formatar(p.saldo)}, venceu em ${diaBR(p.vencimento)}`),
+  ];
+  if (!um) linhas.push("", `Total em aberto: ${d.formatar(total)}`);
+  const pix = d.pix?.trim();
+  if (pix) linhas.push("", `Chave PIX: ${pix}`);
+  linhas.push("", "Se o pagamento já foi feito, desconsidere esta mensagem.");
+  const empresa = d.empresa?.trim();
+  if (empresa) linhas.push("", empresa);
+  return linhas.join("\n");
+}
+
+/** O histórico de cobranças do cliente: o que entra (o resto do histórico da conta fica no detalhe dela) */
+export const TIPOS_HISTORICO_COBRANCA = [
+  "COBRANCA_ENVIADA", "BOLETO_EMITIDO", "RECEBIDA", "RECEBIMENTO_PARCIAL", "RENEGOCIADA", "PERDA", "PERDA_REVERTIDA", "ESTORNADA",
+] as const;
+
+export interface EventoCobranca { id: string; em: string; tipo: string; rotulo: string; contaId: string; numero: string; detalhe: string | null; quem: string }
+
+/** As rotas do C4 */
+export const API_INADIMPLENTES = "/api/financeiro/inadimplentes";
+export const hrefInformarRecebimento = (contaId: string) => `/financeiro/contas-receber?conta=${encodeURIComponent(contaId)}&painel=receber`;
+
+export const MSG_INADIMPLENTES = {
+  semContato: "O cliente não tem WhatsApp nem e-mail de cobrança no cadastro.",
+  semWhatsapp: "Sem WhatsApp de cobrança no cadastro do cliente.",
+  semEmail: "Sem e-mail de cobrança no cadastro do cliente.",
+  nadaEscolhido: "Escolha ao menos uma conta.",
+  lembreteRegistrado: (n: number) => (n === 1 ? "Lembrete registrado no histórico da conta." : `Lembrete registrado no histórico das ${n} contas.`),
+  semHistorico: "Nenhuma cobrança registrada para este cliente.",
+  falhaHistorico: "Não foi possível ler o histórico. Tente de novo.",
+  vazioAndamento: "Nenhuma cobrança em andamento.",
+  vazioResolvidas: `Nada resolvido nos últimos ${JANELA_RESOLVIDAS_DIAS} dias.`,
+} as const;
