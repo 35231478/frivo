@@ -1273,6 +1273,14 @@ model Usuario {
   /// acesso ao app dado ou redefinido na ficha do colaborador). Até a própria pessoa trocar, o sistema
   /// só abre a tela de troca (middleware + lib/acesso/troca-obrigatoria). Ela mesma trocando: volta a false.
   trocarSenha     Boolean   @default(false) @map("trocar_senha")
+  /// Verificação em duas etapas (aplicativo autenticador, TOTP; lib/acesso/dois-fatores). O segredo vai criptografado
+  /// (lib/crypto). Com `totpAtivadoEm` nulo é uma ativação começada e não confirmada: o login ainda não pede o código.
+  totpSegredo     String?   @map("totp_segredo")
+  totpAtivadoEm   DateTime? @map("totp_ativado_em")
+  /// O último passo de 30 s aceito: o mesmo código não entra duas vezes
+  totpUltimoPasso Int?      @map("totp_ultimo_passo")
+  /// Códigos de recuperação ainda não usados (SHA-256 de cada um); cada código entra uma vez
+  totpRecuperacao String[]  @default([]) @map("totp_recuperacao")
   criadoEm        DateTime  @default(now()) @map("criado_em")
   atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 

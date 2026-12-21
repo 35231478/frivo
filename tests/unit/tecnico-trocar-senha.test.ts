@@ -102,6 +102,8 @@ describe("app do técnico › Perfil › Meus dados › Segurança (o único lug
       if (String(url).startsWith("/api/perfil/comissoes")) return new Response(JSON.stringify({ ativo: false }), { status: 200, headers: { "content-type": "application/json" } });
       // Idem a "Tela inicial" de Meus dados (anotações 02/12), que lê a preferência ao abrir (testes em tela-inicial-ui)
       if (String(url).startsWith("/api/preferencias/inicio")) return new Response(JSON.stringify({ erro: "fora deste teste" }), { status: 404, headers: { "content-type": "application/json" } });
+      // Idem o bloco "Verificação em duas etapas" (Acesso e contador, PR 1), que lê o estado do 2FA ao abrir
+      if (String(url) === "/api/perfil/dois-fatores" && !init?.method) return new Response(JSON.stringify({ ativo: false, ativadoEm: null, codigosRestantes: 0 }), { status: 200, headers: { "content-type": "application/json" } });
       chamadas.push({ url, init }); return responder();
     }));
   });
