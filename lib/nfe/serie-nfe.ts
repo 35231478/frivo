@@ -34,7 +34,7 @@ export const NUMERO_NFE_MAXIMO = 999_999_999;
 export const MENSAGEM_NUMERO = "O próximo número vai de 1 a 999.999.999.";
 
 /** A série que cada empresa recebe na primeira vez que abre a tela. */
-export const SERIE_PADRAO = { serie: 1, proximoNumero: 1, padrao: true, ambiente: AMBIENTE_NFE_LIBERADO } as const;
+export const SERIE_PADRAO = { nome: "Série 1", serie: 1, proximoNumero: 1, padrao: true, ambiente: AMBIENTE_NFE_LIBERADO } as const;
 
 /** Número como aparece para as pessoas: 000.001.234 (o DANFE mostra assim). */
 export function formatarNumeroNfe(n: number): string {

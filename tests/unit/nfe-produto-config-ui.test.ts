@@ -143,7 +143,8 @@ describe("Configurações › NF-e de produto", () => {
     const celula = vistos.cadastros.find((c) => c.entidade === "series-nfe")!.celula!;
     const texto = (v: unknown) => { const d = document.createElement("div"); const r = createRoot(d); act(() => r.render(v as any)); const t = d.textContent; act(() => r.unmount()); return t; };
     expect(texto(celula("proximoNumero", { proximoNumero: 1234 }))).toBe("000.001.234");
-    expect(texto(celula("ambiente", { ambiente: "HOMOLOGACAO" }))).toBe("Homologação (teste)");
+    expect(texto(celula("ambiente", { ambiente: "HOMOLOGACAO" }))).toBe("Homologação");
+    expect(texto(celula("ambiente", { ambiente: "PRODUCAO" }))).toBe("Produção");
     expect(texto(celula("padrao", { padrao: true }))).toBe("Padrão");
     expect(texto(celula("padrao", { padrao: false }))).toBe("–");
     expect(celula("serie", {})).toBeUndefined();

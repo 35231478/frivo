@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS "nfe_series" (
     "id" TEXT NOT NULL,
     "empresa_id" TEXT NOT NULL,
     "ambiente" TEXT NOT NULL DEFAULT 'HOMOLOGACAO',
+    "nome" TEXT NOT NULL,
     "serie" INTEGER NOT NULL,
     "proximo_numero" INTEGER NOT NULL DEFAULT 1,
     "padrao" BOOLEAN NOT NULL DEFAULT false,
@@ -44,4 +45,4 @@ END $$;
 COMMIT;
 
 -- Conferir:
--- SELECT count(*) FROM information_schema.columns WHERE table_name = 'nfe_series';  (9)
+-- SELECT count(*) FROM information_schema.columns WHERE table_name = 'nfe_series';  (10)

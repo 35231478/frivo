@@ -1260,7 +1260,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   "series-nfe": {
     entidade: "series-nfe", modelo: "nfeSerie", singular: "série", plural: "séries", feminino: true,
     modulo: "financeiro", permissoes: PERMISSOES_FISCAL, chave: "id", rota: "/configuracoes/nfe-produto",
-    busca: ["ambiente"], buscaNumero: ["serie", "proximoNumero"], ordem: [{ padrao: "desc" }, { serie: "asc" }],
+    busca: ["nome"], buscaNumero: ["serie", "proximoNumero"], ordem: [{ padrao: "desc" }, { serie: "asc" }],
     campos: [
       { key: "serie", label: "Série", tipo: "inteiro", obrigatorio: true, placeholder: "Ex.: 1",
         ajuda: "De 0 a 889. Use a mesma série que o contador indicar." },
@@ -1270,7 +1270,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         rotulosBooleano: { sim: "Sim: a emissão usa esta série", nao: "Não" } },
     ],
     colunas: [
-      { key: "serie", label: "Série", ordenar: "serie" },
+      { key: "nome", label: "Série", ordenar: "serie" },
       { key: "proximoNumero", label: "Próximo número", ordenar: "proximoNumero" },
       { key: "ambiente", label: "Ambiente" },
       { key: "padrao", label: "Padrão" },

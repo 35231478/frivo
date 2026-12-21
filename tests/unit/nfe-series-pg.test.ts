@@ -81,7 +81,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: série e numeração (PostgreSQL real
   it("a série 1 nasce na 1ª leitura (padrão, número 1, homologação), uma vez por empresa; quem só cuida dos cadastros lê", async () => {
     logar("uConfig", "e1", "config");
     const lista = await listar();
-    expect(lista.map((s) => [s.serie, s.proximoNumero, s.padrao, s.ambiente])).toEqual([[1, 1, true, "HOMOLOGACAO"]]);
+    expect(lista.map((s) => [s.nome, s.serie, s.proximoNumero, s.padrao, s.ambiente])).toEqual([["Série 1", 1, 1, true, "HOMOLOGACAO"]]);
     await listar();
     expect(await prisma.nfeSerie.count({ where: { empresaId: "e1" } })).toBe(1);
     expect(await prisma.nfeSerie.count({ where: { empresaId: "e2" } })).toBe(0);
@@ -140,6 +140,22 @@ describe.skipIf(!URL_PG)("NF-e de produto: série e numeração (PostgreSQL real
     // trocar o número para um que existe = 409
     r = await editar(r2.corpo.id, { serie: 0 });
     expect(r.status).toBe(409);
+    // trocar para um número livre muda o nome junto
+    r = await editar(r2.corpo.id, { serie: 5 });
+    expect(r.status).toBe(200);
+    expect(r.corpo).toMatchObject({ serie: 5, nome: "Série 5" });
+    r = await editar(r2.corpo.id, { serie: 2 });
+    expect(r.corpo.nome).toBe("Série 2");
+  });
+
+  it("a busca e as sugestões da lista acham pelo nome e pelo número", async () => {
+    logar("uAdmin", "e1");
+    const pagina = async (q: string) => (await (await colecao.GET(req(`/api/cadastros/series-nfe?ativo=todos&pagina=1&por=50&q=${encodeURIComponent(q)}`), ctx("series-nfe"))).json());
+    expect((await pagina("Série 2")).itens.map((s: any) => s.nome)).toEqual(["Série 2"]);
+    expect((await pagina("1234")).itens.map((s: any) => s.nome)).toEqual(["Série 0"]);
+    const r = await colecao.GET(req(`/api/cadastros/series-nfe?sugestoes=1&ativo=todos&q=${encodeURIComponent("Série")}`), ctx("series-nfe"));
+    expect(r.status).toBe(200);
+    expect((await r.json()).sugestoes.map((x: any) => x.rotulo).sort()).toEqual(["Série 0", "Série 1", "Série 2"]);
   });
 
   it("RESERVA: 20 ao mesmo tempo saem 20 números diferentes, em sequência; o próximo anda junto", async () => {
@@ -162,7 +178,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: série e numeração (PostgreSQL real
     const s2 = await prisma.nfeSerie.findFirst({ where: { empresaId: "e1", serie: 2 } });
     expect(await numeracao.reservarNumeroNfe("e1", s2.id)).toMatchObject({ ok: false, status: 422, erro: "Esta série está inativa. Ative ou escolha outra." });
     // uma série de produção gravada direto no banco (a tela não deixa) não numera
-    const prod = await prisma.nfeSerie.create({ data: { empresaId: "e1", ambiente: "PRODUCAO", serie: 1, proximoNumero: 1 } });
+    const prod = await prisma.nfeSerie.create({ data: { empresaId: "e1", ambiente: "PRODUCAO", nome: "Série 1", serie: 1, proximoNumero: 1 } });
     expect(await numeracao.reservarNumeroNfe("e1", prod.id)).toMatchObject({ ok: false, status: 422, erro: "A NF-e de produto ainda está em teste: só a homologação está liberada." });
     expect((await prisma.nfeSerie.findUnique({ where: { id: prod.id } })).proximoNumero).toBe(1);
     await prisma.nfeSerie.delete({ where: { id: prod.id } });

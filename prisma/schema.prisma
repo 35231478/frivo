@@ -11222,6 +11222,8 @@ model NfeSerie {
   empresaId     String   @map("empresa_id")
   /// HOMOLOGACAO | PRODUCAO (só HOMOLOGACAO por enquanto)
   ambiente      String   @default("HOMOLOGACAO")
+  /// "Série 1": gravado pelo servidor junto com a série (a lista, o menu e a busca dos cadastros leem "nome")
+  nome          String
   /// 0 a 889 (890 a 999 são da SEFAZ: nota avulsa e contingência)
   serie         Int
   proximoNumero Int      @default(1) @map("proximo_numero")

@@ -83,7 +83,8 @@ function SeriesNfe() {
         ajuda="Cada série tem a sua sequência. A emissão usa a série padrão. O número de teste não gasta o de produção. Série inativa não numera nota nova."
         celula={(col, r) => {
           if (col === "proximoNumero") return <span className="tabular-nums" data-proximo-numero>{formatarNumeroNfe(Number(r.proximoNumero ?? 1))}</span>;
-          if (col === "ambiente") return <span>{ROTULO_AMBIENTE_NFE[r.ambiente as AmbienteNfe] ?? String(r.ambiente ?? "")}</span>;
+          // Na coluna, o nome curto (o aviso no alto da aba diz que é teste)
+          if (col === "ambiente") return <span>{r.ambiente === "HOMOLOGACAO" ? "Homologação" : ROTULO_AMBIENTE_NFE[r.ambiente as AmbienteNfe] ?? String(r.ambiente ?? "")}</span>;
           if (col === "padrao") return <span data-serie-padrao={r.padrao ? "sim" : "nao"}>{r.padrao ? "Padrão" : "–"}</span>;
           return undefined;
         }}

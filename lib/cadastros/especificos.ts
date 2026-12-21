@@ -884,6 +884,8 @@ const regrasFiscais: RegrasCadastro = {
  * padrão não deixa de ser padrão sozinha nem fica inativa (a emissão precisa de uma).
  */
 const msgSerieDup = (n: unknown) => `Já existe a série ${n}. Edite a que existe ou use outro número.`;
+/** O nome que a lista, o menu e a busca mostram (a série não tem nome próprio) */
+const nomeDaSerie = (n: number) => `Série ${n}`;
 const PADRAO_SAI_SOZINHA = "Para trocar a série padrão, marque outra como padrão: esta deixa de ser na hora.";
 const seriesNfe: RegrasCadastro = {
   antesDeListar: async (empresaId) => { const { garantirSerieNfe } = await import("@/lib/nfe/numeracao-nfe-server"); await garantirSerieNfe(empresaId); },
@@ -897,7 +899,7 @@ const seriesNfe: RegrasCadastro = {
       const temOutra = await tx.nfeSerie.count({ where: { empresaId: ator.empresaId, ambiente } });
       const padrao = !temOutra || dados.padrao === true;
       if (padrao) await tx.nfeSerie.updateMany({ where: { empresaId: ator.empresaId, ambiente, padrao: true }, data: { padrao: false } });
-      return tx.nfeSerie.create({ data: { ...(dados as any), padrao, ambiente, empresaId: ator.empresaId, ativo: true } });
+      return tx.nfeSerie.create({ data: { ...(dados as any), nome: nomeDaSerie(dados.serie as number), padrao, ambiente, empresaId: ator.empresaId, ativo: true } });
     });
     return { ok: true, item };
   },
@@ -911,7 +913,7 @@ const seriesNfe: RegrasCadastro = {
     const item = await prisma.$transaction(async (tx) => {
       if (dados.padrao === true && !existente.padrao)
         await tx.nfeSerie.updateMany({ where: { empresaId: ator.empresaId, ambiente, padrao: true }, data: { padrao: false } });
-      return tx.nfeSerie.update({ where: { id: existente.id }, data: dados as any });
+      return tx.nfeSerie.update({ where: { id: existente.id }, data: { ...(dados as any), ...("serie" in dados && { nome: nomeDaSerie(dados.serie as number) }) } });
     });
     return { ok: true, item };
   },
