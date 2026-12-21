@@ -15,7 +15,7 @@ export default async function NovoEquipamentoPage({
   const { unidadeId, clienteId, de } = await searchParams;
   const session = await exigirModuloNaPagina("equipamentos");
   // Sem permissão de criar: volta para a listagem (o botão "Novo" já fica oculto).
-  if (!pode(session?.user?.permissoes, "equipamentos", "criar", session?.user?.role)) redirect("/equipamentos");
+  if (!pode(session.user.permissoes, "equipamentos", "criar", session.user.role)) redirect("/equipamentos");
   return (
     <div className="max-w-4xl mx-auto">
       <ProtegerSaida><EquipamentoForm unidadeIdFixo={unidadeId} clienteIdInicial={clienteId} voltar={de} /></ProtegerSaida>

@@ -47,7 +47,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
   const { id } = await params;
   const { aba } = await searchParams;
   const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
-  const u = session!.user!;
+  const u = session.user;
   const p = (m: string, a: Parameters<typeof pode>[2]) => pode(u.permissoes, m, a, u.role);
   const podeEditar = p("contratos", "editar");
   if (!podeEditar && !p("contratos", "visualizar")) redirect("/sem-permissao");

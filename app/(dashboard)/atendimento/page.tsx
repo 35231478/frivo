@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { ehFiltro, entraNoAtendimento, papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { AtendimentoTela } from "@/components/atendimento/atendimento-tela";
 import { Dica } from "@/components/ui/dica";
@@ -25,8 +25,8 @@ const AJUDA = "As conversas do WhatsApp da empresa. Cada uma tem um atendente po
  * filtro também pode vir (?filtro=alarmes: o toque nas Pendências e no sino).
  */
 export default async function AtendimentoPage({ searchParams }: { searchParams: Promise<{ c?: string; filtro?: string }> }) {
-  const session = await auth();
-  const u = session!.user!;
+  const session = await exigirSessao();
+  const u = session.user;
   if (!entraNoAtendimento(papelNoAtendimento({ id: u.id!, permissoes: u.permissoes, role: u.role }))) redirect("/sem-permissao");
   // QA-08: o middleware não lê os módulos da empresa (só o perfil), e a API do Atendimento barra o módulo desligado.
   // Sem esta conferência, a tela abria inteira e cada filtro dava 403. Desligado: o aviso, e o caminho até Módulos.
@@ -42,7 +42,7 @@ export default async function AtendimentoPage({ searchParams }: { searchParams: 
   }
   const { c, filtro } = await searchParams;
   // Junção de 16/12: as Conversas da equipe são a outra aba (só para quem pode abrir /conversas)
-  const abas = abasDoAtendimento({ clientes: true, equipe: abreConversas(session!) });
+  const abas = abasDoAtendimento({ clientes: true, equipe: abreConversas(session) });
   return (
     <div className="space-y-3" style={estiloComAbas(abas)}>
       <h1 className="page-title flex items-center gap-1.5">Atendimento <Dica texto={AJUDA} rotulo="Atendimento" lado="direita" /></h1>

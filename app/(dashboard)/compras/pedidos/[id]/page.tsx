@@ -18,7 +18,7 @@ export default async function PedidoCompraDetalhe({ params }: { params: Promise<
   const { id } = await params;
   // Módulo da empresa (entitlement): desligado, a rota redireciona — acima do RBAC do usuário
   const session = await exigirModuloNaPagina("compras");
-  const u = session!.user!;
+  const u = session.user;
   const pedido = await carregarPedido(id, u.empresaId);
   if (!pedido) notFound();
   // Mesma regra da API: Compras, comprador designado ou quem vê a OS/orçamento de origem

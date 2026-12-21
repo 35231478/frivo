@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { PainelOcorrencias } from "@/components/ocorrencias/painel-ocorrencias";
 import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
@@ -16,8 +16,8 @@ export const metadata: Metadata = { title: "Pendências técnicas" };
  * Desligado em Configurações › Ocorrências: o menu some e a página volta para o início.
  */
 export default async function OcorrenciasPage({ searchParams }: { searchParams: Promise<{ aba?: string; id?: string; aviso?: string }> }) {
-  const session = await auth();
-  const u = session?.user;
+  const session = await exigirSessao();
+  const u = session.user;
   if (!u?.empresaId) redirect("/login");
   const tipos = tiposQuePodeTratar(u.permissoes as Permissoes, u.role);
   if (!tipos.length || !(await ocorrenciasLigadas(u.empresaId))) redirect("/");

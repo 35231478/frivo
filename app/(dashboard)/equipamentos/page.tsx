@@ -31,7 +31,7 @@ export default async function EquipamentosPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await exigirModuloNaPagina("equipamentos");
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
   const f = lerFiltros(await searchParams);
   // Situação atual Parado ou Atenção (anotação do Edione): uma consulta serve ao filtro, aos atalhos e ao selo da linha
   const [defeito, config] = await Promise.all([

@@ -19,7 +19,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
   const { aba } = await searchParams;
   // Módulo da empresa (entitlement): desligado, a rota redireciona — acima do RBAC do usuário
   const session = await exigirModuloNaPagina("veiculos");
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
 
   const veiculo = await prisma.veiculo.findFirst({
     where: { id, empresaId },
@@ -53,7 +53,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
     .slice(0, 10);
 
   // Despesas do veículo (PR 6): os dias de aviso da empresa; o Valor só com o Financeiro; o link da conta, de quem o vê
-  const u = session!.user!;
+  const u = session.user;
   const [diasAviso, geraConta] = await Promise.all([diasAvisoVeiculoDaEmpresa(empresaId), temModulo(empresaId, "financeiro")]);
   const contasDespesa = geraConta && pode(u.permissoes, "financeiro", "visualizar", u.role)
     ? await contasDaFicha(empresaId, veiculo.documentos.map((d) => d.contaPagarId))
@@ -94,7 +94,7 @@ export default async function EditarVeiculoPage({ params, searchParams }: { para
       )}
       <ProtegerSaida><VeiculoForm abaInicial={aba} diasAviso={diasAviso} geraConta={geraConta} contasDespesa={contasDespesa}
         key={veiculo.status} initialData={initialData} ocorrencias={ocorrencias}
-        somenteLeitura={!pode(session!.user!.permissoes, "veiculos", "gerenciar", session!.user!.role)}
+        somenteLeitura={!pode(session.user.permissoes, "veiculos", "gerenciar", session.user.role)}
       /></ProtegerSaida>
     </div>
   );

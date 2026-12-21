@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Notas fiscais" };
 export default async function NotasFiscaisPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("fiscal");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "financeiro", "fiscal", u.role)) redirect("/sem-permissao");
   return <NotasCentralView dados={await carregarCentral(u.empresaId, sp)} />;
 }

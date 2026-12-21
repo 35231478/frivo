@@ -24,7 +24,7 @@ const FORM = "components/forms/orcamento-form.tsx";
 describe("prioridade nº 1 — o que grava só aparece para quem pode", () => {
   it("/orcamentos: 'Novo orçamento' passa por Orçamentos › criar, como o POST da rota", () => {
     const src = ler(LISTA);
-    expect(src).toMatch(/const podeCriar = pode\(session!\.user!\.permissoes, "orcamentos", "criar", session!\.user!\.role\)/);
+    expect(src).toMatch(/const podeCriar = pode\(session\.user\.permissoes, "orcamentos", "criar", session\.user\.role\)/);
     // o botão mora no topo da lista (parte 18a), que recebe a mesma regra
     expect(src).toMatch(/<TopoListaOrcamentos\s+total=\{total\} podeCriar=\{podeCriar\}/);
     expect(ler("components/orcamento/topo-lista-orcamentos.tsx")).toContain('novo={podeCriar ? <BotaoNovo rotulo="Novo orçamento" href="/orcamentos/novo"');

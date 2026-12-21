@@ -63,8 +63,8 @@ describe("prioridade 1: faturar só para quem pode", () => {
   it("a ficha, a criação e a edição barram na rota, como a lista já fazia", () => {
     for (const arq of [FICHA, NOVA, EDITAR]) expect(ler(arq), arq).toContain(TRAVA("medicoes"));
     // a lista e o faturamento de contratos já barravam (não regride)
-    expect(ler(LISTA)).toContain('pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)');
-    expect(ler(FATURAMENTO)).toContain('pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)');
+    expect(ler(LISTA)).toContain('pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)');
+    expect(ler(FATURAMENTO)).toContain('pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)');
     // Faturar o mês (PR3): o endereço antigo só redireciona; as telas de fatura têm a trava
     expect(ler(ANTIGO)).toContain("redirect(destinoMedicoesAntigo(");
   });

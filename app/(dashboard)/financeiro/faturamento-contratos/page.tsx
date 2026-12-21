@@ -15,11 +15,11 @@ export const metadata: Metadata = { title: "Faturamento de contratos" };
 export default async function FaturamentoContratosPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("financeiro");
-  if (!pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)) redirect("/sem-permissao");
+  if (!pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)) redirect("/sem-permissao");
   // Por competência: só mês a mês (sem intervalo)
   const periodo = lerPeriodo({ mes: sp.mes });
   const [ano, mes] = periodo.mes!.split("-").map(Number);
-  const dados = await painelFaturamentoContratos(session!.user!.empresaId, ano, mes);
+  const dados = await painelFaturamentoContratos(session.user.empresaId, ano, mes);
   return (
     <FaturamentoContratosView
       periodo={periodoTela(periodo)}

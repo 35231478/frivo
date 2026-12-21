@@ -21,7 +21,7 @@ export default async function EquipamentoPerfilPage({
   const { id } = await params;
   const { aba, qr } = await searchParams;
   const session = await exigirModuloNaPagina("equipamentos");
-  const empresaId = session!.user!.empresaId;
+  const empresaId = session.user.empresaId;
 
   const equipamento = await prisma.equipamento.findFirst({
     where: { id, empresaId },
@@ -87,7 +87,7 @@ export default async function EquipamentoPerfilPage({
     ?? equipamento.tipo;
 
   // Linha do tempo de atendimentos (OS diretas + atividades com vários equipamentos)
-  const linhaDoTempo = await carregarHistoricoEquipamento(empresaId, id, filtroOrdens(session!.user)); // COM-1: escopo
+  const linhaDoTempo = await carregarHistoricoEquipamento(empresaId, id, filtroOrdens(session.user)); // COM-1: escopo
 
   // Visão rápida — derivada dos atendimentos; a "próxima" é a atividade agendada mais próxima (a do plano de
   // manutenção inclusive: o PMOC gera as OS do cronograma). A previsão pela recorrência do contrato saiu (anotação do
@@ -108,7 +108,7 @@ export default async function EquipamentoPerfilPage({
   // T3 (17): a condensadora a que ele está ligado e, se ele é a condensadora, as internas ligadas a ele
   const ligacoes = await ligacoesDoEquipamento(empresaId, id, equipamento.ligadaAId);
   // A32: a Visão geral, com os mesmos dados da ficha do app (os valores só com Financeiro › Visualizar)
-  const visaoGeral = await visaoGeralDoEquipamento(empresaId, id, { permissoes: session!.user!.permissoes, role: session!.user!.role });
+  const visaoGeral = await visaoGeralDoEquipamento(empresaId, id, { permissoes: session.user.permissoes, role: session.user.role });
   // A24/A30: os dados deste cadastro alterados em campo, ainda a conferir (o aviso leva a Conferir cadastro)
   const alteracoesPendentes = await prisma.equipamentoAlteracaoCampo.count({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" } });
   // GER-05: "Garantia vencendo" nos dias de aviso da empresa

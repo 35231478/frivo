@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Histórico" };
 export default async function HistoricoFinanceiroPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
 
   const periodo = lerPeriodo(sp, new Date(), { padrao: "mes" });
