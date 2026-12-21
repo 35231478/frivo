@@ -12,8 +12,19 @@ import { diasAvisoLaudo, laudosParaTela, SELECT_LAUDO, type LaudoTela } from "@/
 export const OS_FEITAS_PORTAL = 12;
 export const PROXIMAS_PORTAL = 6;
 
-export type SituacaoPlanoPortal = "VIGENTE" | "A_INICIAR" | "ENCERRADO";
-export const LABEL_SITUACAO_PORTAL: Record<SituacaoPlanoPortal, string> = { VIGENTE: "Vigente", A_INICIAR: "A iniciar", ENCERRADO: "Vigência encerrada" };
+/** D4: PAUSADO = contrato suspenso; CONTRATO_ENCERRADO = contrato cancelado ou encerrado (ENCERRADO é a vigência que acabou) */
+export type SituacaoPlanoPortal = "VIGENTE" | "A_INICIAR" | "ENCERRADO" | "PAUSADO" | "CONTRATO_ENCERRADO";
+export const LABEL_SITUACAO_PORTAL: Record<SituacaoPlanoPortal, string> = {
+  VIGENTE: "Vigente", A_INICIAR: "A iniciar", ENCERRADO: "Vigência encerrada", PAUSADO: "Pausado", CONTRATO_ENCERRADO: "Encerrado",
+};
+
+/** A situação do plano no portal, pela vigência e pelo contrato ligado */
+export function situacaoNoPortal(s: { status: string; aIniciar: boolean }): SituacaoPlanoPortal {
+  if (s.status === "PAUSADO") return "PAUSADO";
+  if (s.status === "ENCERRADO") return "CONTRATO_ENCERRADO";
+  if (s.status === "EXPIRADO") return "ENCERRADO";
+  return s.aIniciar ? "A_INICIAR" : "VIGENTE";
+}
 
 export interface OsFeitaPortal { id: string; numero: string; data: string | null; relatorio: string | null }
 export interface ProximaPortal { data: string; numero: string | null }
@@ -52,7 +63,7 @@ export async function planosDoPortal(empresaId: string, clienteId: string, op: {
   const planos = await prisma.pmoc.findMany({
     where: ondePlanoDoPortal(empresaId, clienteId, agora, op.locais),
     select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, responsavelTecnico: { select: { registroUf: true, rnp: true } },
-      unidade: { select: { nome: true } } },
+      unidade: { select: { nome: true } }, contrato: { select: { status: true } } },
     orderBy: [{ dataExpiracao: "desc" }, { nome: "asc" }],
   });
   if (!planos.length) return [];
@@ -78,7 +89,9 @@ export async function planosDoPortal(empresaId: string, clienteId: string, op: {
 
   return planos.map((p) => {
     const s = situacaoPmoc(p, agora);
-    const situacao: SituacaoPlanoPortal = s.status === "EXPIRADO" ? "ENCERRADO" : s.aIniciar ? "A_INICIAR" : "VIGENTE";
+    const situacao = situacaoNoPortal(s);
+    // Pausado ou encerrado pelo contrato: nada está previsto (as OS futuras foram canceladas com ele)
+    const semProximas = situacao === "PAUSADO" || situacao === "CONTRATO_ENCERRADO";
     let feitas: OsFeitaPortal[] | null = null;
     let proximas: ProximaPortal[] | null = null;
     if (op.verOS) {
@@ -100,7 +113,7 @@ export async function planosDoPortal(empresaId: string, clienteId: string, op: {
         const chave = os ? `os:${os.id}` : `dia:${data}`;
         if (!chaves.has(chave)) chaves.set(chave, { data, numero: os?.numero ?? null });
       }
-      proximas = [...chaves.values()].sort((a, b) => a.data.localeCompare(b.data) || (a.numero ?? "").localeCompare(b.numero ?? "")).slice(0, PROXIMAS_PORTAL);
+      proximas = semProximas ? [] : [...chaves.values()].sort((a, b) => a.data.localeCompare(b.data) || (a.numero ?? "").localeCompare(b.numero ?? "")).slice(0, PROXIMAS_PORTAL);
     }
     return {
       id: p.id, nome: p.nome, unidadeId: p.unidadeId, unidadeNome: p.unidade.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, situacao,

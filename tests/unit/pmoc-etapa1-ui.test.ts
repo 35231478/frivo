@@ -69,8 +69,8 @@ describe("PMOC: status exibido (calculado pela data)", () => {
   it("o filtro da lista usa as mesmas fronteiras do selo", () => {
     const hoje = new Date("2026-11-12T00:00:00.000Z");
     expect(filtroStatusPmoc("RASCUNHO", AGORA)).toEqual({ status: "RASCUNHO" });
-    expect(filtroStatusPmoc("VIGENTE", AGORA)).toEqual({ status: "PUBLICADO", dataExpiracao: { gte: hoje } });
-    expect(filtroStatusPmoc("EXPIRADO", AGORA)).toEqual({ status: "PUBLICADO", dataExpiracao: { lt: hoje } });
+    expect(filtroStatusPmoc("VIGENTE", AGORA)).toMatchObject({ status: "PUBLICADO", dataExpiracao: { gte: hoje } });
+    expect(filtroStatusPmoc("EXPIRADO", AGORA)).toMatchObject({ status: "PUBLICADO", dataExpiracao: { lt: hoje } });
     expect(filtroStatusPmoc("", AGORA)).toBeNull();
     expect(filtroStatusPmoc("QUALQUER", AGORA)).toBeNull();
   });

@@ -36,6 +36,7 @@ export async function avisosAtivos(empresaId: string, agora: Date = new Date(), 
     take: 500, // os que expiram antes primeiro; uma empresa não chega perto disso
     select: {
       id: true, nome: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true,
+      contrato: { select: { status: true } }, // D4: plano pausado/encerrado pelo contrato não avisa vencimento
       cliente: { select: { nome: true, nomeFantasia: true } },
       avisos: { select: { tipo: true, dataExpiracao: true, vistoEm: true } },
     },
@@ -81,7 +82,7 @@ export async function registrarAvisosPmoc(empresaId: string, agora: Date = new D
  * Devolve o tipo marcado, ou null se o plano não tem aviso (ou não é desta empresa).
  */
 export async function darCienciaDoAviso(pmocId: string, empresaId: string, usuarioId: string, agora: Date = new Date()): Promise<TipoAviso | null> {
-  const p = await prisma.pmoc.findFirst({ where: { id: pmocId, empresaId }, select: { id: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true } });
+  const p = await prisma.pmoc.findFirst({ where: { id: pmocId, empresaId }, select: { id: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, contrato: { select: { status: true } } } });
   if (!p) return null;
   const a = avisoDoPlano(p, (await configPmoc(empresaId)).diasAviso, agora);
   if (!a) return null;

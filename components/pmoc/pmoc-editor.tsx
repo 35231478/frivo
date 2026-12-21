@@ -65,7 +65,7 @@ export interface PmocDados {
   /** PMOC B-1: quem executa as OS do cronograma (técnico OU equipe) e o contrato ligado (todos opcionais) */
   tecnicoPadraoId?: string | null; equipePadraoId?: string | null; contratoId?: string | null;
   tecnicoPadrao?: { id: string; nome: string } | null; equipePadrao?: { id: string; nome: string } | null;
-  contrato?: { id: string; numero: string } | null;
+  contrato?: { id: string; numero: string; status?: string } | null;
 }
 
 type Aba = "identificacao" | "equipamentos" | "ambientes" | "cronograma" | "ocorrencias" | "historico";
