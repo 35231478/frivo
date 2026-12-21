@@ -10,7 +10,7 @@ dos dois lados. Este PR dá ao contas a pagar as tabelas dele e liga a chave na 
 | Onde | Agora |
 |---|---|
 | Nova despesa | A chave **Habilitar rateio**, como na Nova receita. O seletor das linhas só mostra categorias de despesa |
-| Parcelado | Cada parcela é uma conta a pagar inteira e leva o rateio na proporção do valor dela. Os centavos ficam na 1ª linha, a mesma regra das parcelas |
+| Parcelado | Cada parcela é uma conta a pagar inteira e leva o rateio na proporção do valor dela. A sobra de centavos de cada parcela vai para a linha mais atrás da proporção, e as parcelas somadas fecham com o rateio do lançamento, por categoria e por centro (VF-25) |
 | Editar | A conta com rateio abre com as linhas. Mudar o valor redistribui o rateio. Desligar volta a uma categoria só (a da maior linha) |
 | Lista | Categoria: **"2 categorias"**, com os nomes no title. Centro: **"2 centros"** quando as linhas têm mais de um |
 | Filtros Categoria e Centro de custo | Acham a conta por qualquer linha do rateio |

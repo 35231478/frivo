@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { desfazerLote } from "@/lib/importacao/lotes";
+import { desfazerLote, ErroDesfazerConciliado } from "@/lib/importacao/lotes";
 import { exigirLotes } from "@/lib/importacao/lotes-rotas";
 
 /**
@@ -13,6 +13,8 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
   try {
     r = await desfazerLote((await params).id, g.ctx);
   } catch (e) {
+    // Conta conciliada com o extrato do banco: recusado com o porquê (nada foi desfeito)
+    if (e instanceof ErroDesfazerConciliado) return NextResponse.json({ erro: e.message, codigo: "CONCILIADO" }, { status: 409 });
     // tudo ou nada: se algo mudou no meio (ou a transação não fechou), nada foi apagado
     console.error("[importacao/lotes] desfazer", e);
     const msg = e instanceof Error && /mudou durante o desfazer/.test(e.message) ? e.message : "Não foi possível desfazer agora. Nada foi apagado; tente de novo.";

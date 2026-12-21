@@ -81,7 +81,9 @@ describe("F11: o extrato", () => {
     expect(s).toMatch(/data-conciliada/);
     expect(s).toMatch(/Situação da conciliação/);
     expect(s).toMatch(/Desfazer conciliação/);
-    expect(s).toMatch(/\/api\/financeiro\/conciliacao\/desfazer/);
+    // PR2: a janela com as 3 opções do Conta Azul (components/financeiro/conciliacao/desfazer-conciliacao)
+    expect(s).toMatch(/<DesfazerConciliacao movimento=/);
+    expect(ler("components/financeiro/conciliacao/desfazer-conciliacao.tsx")).toMatch(/\/api\/financeiro\/conciliacao\/desfazer/);
     for (const f of ["app/(dashboard)/financeiro/extrato/page.tsx", "app/(dashboard)/financeiro/contas-financeiras/[id]/page.tsx"]) {
       expect(ler(f), f).toMatch(/conciliada: l\.conciliada/);
       // Os filtros vão pela lista da URL do extrato (PARAMS_FILTRO_EXTRATO), que tem o "conciliacao"

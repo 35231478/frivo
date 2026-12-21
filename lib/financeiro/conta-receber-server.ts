@@ -3,6 +3,7 @@
  * onde/quando a conta nasce fica em lib/financeiro-server.ts (gerarContaReceberDoOrcamento /
  * gerarContaReceberDaMedicao).
  */
+import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { cobrancasPorAno, parcelaDoContrato, textoParcela, type ResumoAno } from "@/lib/contratos/parcela";
 import { serieDoContrato } from "@/lib/financeiro/serie";
 import type { Prisma } from "@prisma/client";
@@ -44,6 +45,8 @@ export async function excluirContaReceber(
   },
 ): Promise<boolean> {
   const c = p.conta;
+  // Baixa conciliada com o extrato do banco: não exclui sem desfazer a conciliação (lib/financeiro/conciliacao-guarda)
+  await exigirSemConciliacao(db, { empresaId: p.empresaId, alvo: { contasReceber: [c.id] }, acao: "excluir" });
   const r = await db.contaReceber.updateMany({
     where: { id: c.id, empresaId: p.empresaId, excluidaEm: null },
     data: { excluidaEm: new Date(), status: "CANCELADO", canceladaEm: c.canceladaEm ?? new Date(), motivoCancelamento: c.motivoCancelamento ?? "Excluída" },

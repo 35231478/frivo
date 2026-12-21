@@ -3,6 +3,7 @@ import { formatarData } from "@/lib/utils";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { estornarRecebimento } from "@/lib/financeiro/perda-estorno-server";
 import { estornarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
+import { MSG_LOTE_CONCILIADA, baixasConciliadas, contasConciliadas } from "@/lib/financeiro/conciliacao-guarda";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { executarLotePagar, executarLoteReceber, type ResultadoLote } from "@/lib/financeiro/lote-server";
 import { motivoForaDoLote, separarPorLista, type AcaoLoteExtrato } from "@/lib/financeiro/extrato-acoes";
@@ -137,6 +138,11 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
   const detalhe = (antes: string | null) => `Conta: ${nome(antes)} → ${destino.nome}`;
 
   await prisma.$transaction(async (tx) => {
+    // Conciliado com o extrato do banco: a conta não muda (a linha do banco é de uma conta só; lib/financeiro/conciliacao-guarda)
+    const arConciliadas = g.receber.length ? await contasConciliadas(tx, p.empresaId, "receber", g.receber) : new Set<string>();
+    const apConciliadas = g.pagar.length ? await contasConciliadas(tx, p.empresaId, "pagar", g.pagar) : new Set<string>();
+    const baixasNoBanco = g.recebimentos.length || g.pagamentos.length
+      ? await baixasConciliadas(tx, p.empresaId, { recebimentos: g.recebimentos, pagamentos: g.pagamentos }) : new Set<string>();
     if (g.receber.length) {
       const contas = await tx.contaReceber.findMany({ where: { id: { in: g.receber }, empresaId: p.empresaId, excluidaEm: null }, select: { id: true, numero: true, contaBancariaId: true, status: true } });
       const mapa = new Map(contas.map((c) => [c.id, c]));
@@ -144,6 +150,7 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
         const c = mapa.get(id);
         if (!c) { r.ignoradas.push({ id: `ar-${id}`, numero: "", motivo: NAO_ENCONTRADO }); continue; }
         if (c.status === "RECEBIDO" || c.status === "CANCELADO") { r.ignoradas.push({ id: `ar-${id}`, numero: c.numero, motivo: "A conta mudou: já não está em aberto." }); continue; }
+        if (arConciliadas.has(id)) { r.ignoradas.push({ id: `ar-${id}`, numero: c.numero, motivo: MSG_LOTE_CONCILIADA }); continue; }
         await tx.contaReceber.update({ where: { id }, data: { contaBancariaId: destino.id, banco: destino.nome } });
         await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: id, tipo: "EDITADA", detalhe: detalhe(c.contaBancariaId) + SUFIXO, usuarioId: p.usuarioId }, tx);
         r.feitas.push({ id: `ar-${id}`, numero: c.numero, detalhe: detalhe(c.contaBancariaId) });
@@ -156,6 +163,7 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
         const c = mapa.get(id);
         if (!c) { r.ignoradas.push({ id: `ap-${id}`, numero: "", motivo: NAO_ENCONTRADO }); continue; }
         if (c.status === "PAGO_TOTAL" || c.status === "CANCELADO") { r.ignoradas.push({ id: `ap-${id}`, numero: c.numero, motivo: "A conta mudou: já não está em aberto." }); continue; }
+        if (apConciliadas.has(id)) { r.ignoradas.push({ id: `ap-${id}`, numero: c.numero, motivo: MSG_LOTE_CONCILIADA }); continue; }
         await tx.contaPagar.update({ where: { id }, data: { contaBancariaId: destino.id } });
         r.feitas.push({ id: `ap-${id}`, numero: c.numero, detalhe: detalhe(c.contaBancariaId) });
       }
@@ -167,6 +175,7 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
         const x = mapa.get(id);
         if (!x) { r.ignoradas.push({ id: `r-${id}`, numero: "", motivo: NAO_ENCONTRADO }); continue; }
         if (x.estornadoEm) { r.ignoradas.push({ id: `r-${id}`, numero: x.contaReceber.numero, motivo: "Recebimento estornado." }); continue; }
+        if (baixasNoBanco.has(id)) { r.ignoradas.push({ id: `r-${id}`, numero: x.contaReceber.numero, motivo: MSG_LOTE_CONCILIADA }); continue; }
         await tx.contaReceberRecebimento.update({ where: { id }, data: { contaBancariaId: destino.id } });
         const texto = `${detalhe(x.contaBancariaId)} (recebimento de ${formatarData(x.data)})`;
         await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: x.contaReceberId, tipo: "EDITADA", detalhe: texto + SUFIXO, usuarioId: p.usuarioId }, tx);
@@ -180,6 +189,7 @@ export async function executarLoteExtrato(p: PedidoLoteExtrato): Promise<Resulta
         const x = mapa.get(id);
         if (!x) { r.ignoradas.push({ id: `p-${id}`, numero: "", motivo: NAO_ENCONTRADO }); continue; }
         if (x.estornadoEm) { r.ignoradas.push({ id: `p-${id}`, numero: x.contaPagar.numero, motivo: "Pagamento estornado." }); continue; }
+        if (baixasNoBanco.has(id)) { r.ignoradas.push({ id: `p-${id}`, numero: x.contaPagar.numero, motivo: MSG_LOTE_CONCILIADA }); continue; }
         await tx.pagamentoContaPagar.update({ where: { id }, data: { contaBancariaId: destino.id, banco: destino.nome } });
         r.feitas.push({ id: `p-${id}`, numero: x.contaPagar.numero, detalhe: `${detalhe(x.contaBancariaId)} (pagamento de ${formatarData(x.dataPagamento)})` });
       }
