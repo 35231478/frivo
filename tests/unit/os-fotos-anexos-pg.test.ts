@@ -395,9 +395,13 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
     expect(dados.fotosServico.find((f: any) => f.url === geral)).toEqual({ url: geral, legenda: "Quadro elétrico", ref: expect.stringMatching(/^ax:/) });
     expect(dados.fotosServico.find((f: any) => f.url === deNaoAtendido)!.legenda).toMatch(/^Condensadora sem acesso — /);
     expect(dados.equipamentos.some((b: any) => b.id === "eqB")).toBe(false);
-    // cada foto sai uma vez só
+    // cada foto sai uma vez só (relatório único, a2: as seções por atividade são outra leitura dos mesmos blocos,
+    // então conta-se fora delas; e, dentro delas, a do equipamento sai uma vez, na visita em que foi tirada)
     const tudo = JSON.stringify(dados);
-    for (const f of [doEquip, geral, deNaoAtendido]) expect(tudo.split(f).length - 1).toBe(1);
+    const { secoes, ...plano } = dados as any;
+    for (const f of [doEquip, geral, deNaoAtendido]) expect(JSON.stringify(plano).split(f).length - 1).toBe(1);
+    expect(JSON.stringify(secoes).split(doEquip).length - 1).toBe(1);
+    expect(JSON.stringify(secoes)).not.toContain(geral);
     // do escritório e o PDF: nunca
     expect(tudo).not.toContain(doEscritorio);
     expect(tudo).not.toContain("JVBERi0=");
