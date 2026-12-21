@@ -283,6 +283,14 @@ describe.skipIf(!URL_PG)("A34: ocorrências (PostgreSQL real)", () => {
     const itens = await atencao({ empresaId: "e1", clienteId: "c1" });
     expect(itens.map((i) => [i.equipamentoId, i.situacao, i.etapa])).toEqual([["eqA", "Parado", "Em análise"], ["eqC", "Parado", "Em análise"]]);
     expect(itens[0].desde).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // jornada 20/12: o nome de toda tela do portal (o cadastrado), e o local com o bloco antes da sala
+    expect(itens[0].equipamento).toBe("Split recepção");
+    await prisma.equipamento.update({ where: { id: "eqC" }, data: { nome: null, marca: "Gree", modelo: "G-Top", capacidade: "9000", setor: "Bloco 01", localizacao: "Sala 03" } });
+    const semNome = (await atencao({ empresaId: "e1", clienteId: "c1" })).find((i) => i.equipamentoId === "eqC")!;
+    expect(semNome.equipamento).not.toBe("Gree G-Top"); // marca e modelo nunca é o nome
+    expect(semNome.equipamento).toMatch(/Gree — 9\.000 BTU\/h$/);
+    expect(semNome.local).toBe("Bloco 01 › Sala 03");
+    await prisma.equipamento.update({ where: { id: "eqC" }, data: { nome: "Split sala 3", marca: "Marca", modelo: "M1", capacidade: null, setor: null, localizacao: null } });
     expect(await atencao({ empresaId: "e2", clienteId: "c1" })).toEqual([]);
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { ocorrenciasPortalAtencao: false } });
     expect(await atencao({ empresaId: "e1", clienteId: "c1" })).toEqual([]);

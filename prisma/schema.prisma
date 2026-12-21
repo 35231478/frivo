@@ -537,6 +537,8 @@ model Empresa {
   deParasProduto          DeParaProdutoFornecedor[]
   orcamentos              Orcamento[]
   orcamentoAnexos         OrcamentoAnexo[]
+  orcamentoIaDocumentos   OrcamentoIaDocumento[]
+  orcamentoIaMensagens    OrcamentoIaMensagem[]
   orcamentoEventos        OrcamentoEvento[]
   pedidoCompraEventos     PedidoCompraEvento[]
   pedidoCompraVinculos    PedidoCompraVinculo[]
@@ -1080,6 +1082,8 @@ model Configuracao {
   faturarMesUltima       String?   @map("faturar_mes_ultima")
   faturarMesUltimaEm     DateTime? @map("faturar_mes_ultima_em")
   faturarMesUltimoResumo Json?     @map("faturar_mes_ultimo_resumo")
+  /// Frivo IA, Fase 3: o limite de gasto mensal da IA da empresa em US$ (nulo = o padrão, US$ 50 ou IA_LIMITE_MENSAL_USD)
+  iaLimiteMensalUsd      Decimal?  @map("ia_limite_mensal_usd") @db.Decimal(10, 2)
 
   empresa                 Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   checklistDiarioTemplate ChecklistTemplate? @relation(fields: [checklistDiarioTemplateId], references: [id], onDelete: SetNull)
@@ -4734,6 +4738,9 @@ model Orcamento {
   unidade            Unidade?              @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
   contatoCliente     ContatoCliente?       @relation(fields: [contatoClienteId], references: [id], onDelete: SetNull)
   anexos             OrcamentoAnexo[]
+  /// Frivo IA, Fase 3: os documentos que a IA lê e a conversa do "Elaborar com a IA"
+  iaDocumentos       OrcamentoIaDocumento[]
+  iaMensagens        OrcamentoIaMensagem[]
   eventos            OrcamentoEvento[]
   servicos           OrcamentoServico[]
   produtos           OrcamentoProduto[]
@@ -4815,6 +4822,73 @@ model OrcamentoAnexo {
   @@index([empresaId])
   @@index([chaveArquivo])
   @@map("orcamento_anexos")
+}
+
+/// FRIVO IA, Fase 3 (Entrega A): o documento da obra que a IA lê no "Elaborar com a IA" (projeto, memorial, termo de
+/// referência, edital, planilha do cliente). Não é anexo do orçamento: não vai ao cliente e vale em qualquer etapa.
+model OrcamentoIaDocumento {
+  id           String    @id @default(cuid())
+  empresaId    String    @map("empresa_id")
+  orcamentoId  String    @map("orcamento_id")
+  nome         String
+  /// "application/pdf", "text/csv" ou a planilha .xlsx (lida como texto)
+  mime         String
+  tamanho      Int
+  /// Páginas do PDF (contadas no servidor); planilha = null
+  paginas      Int?
+  /// "ENVIANDO" (as partes estão chegando) | "PRONTO" | "ERRO"
+  status       String    @default("ENVIANDO")
+  erro         String?
+  sha256       String?
+  /// O arquivo no armazenamento (privado); sem chave, os bytes ficam em orcamento_ia_documento_partes
+  chaveArquivo String?   @map("chave_arquivo")
+  /// O arquivo na área de arquivos da Anthropic (file_id); apagado lá quando o documento é excluído
+  iaArquivoId  String?   @map("ia_arquivo_id")
+  iaArquivoEm  DateTime? @map("ia_arquivo_em")
+  criadoPorId  String?   @map("criado_por_id")
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+
+  empresa   Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento                   @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+  partes    OrcamentoIaDocumentoParte[]
+
+  @@index([orcamentoId, criadoEm])
+  @@index([empresaId])
+  @@map("orcamento_ia_documentos")
+}
+
+/// As partes do envio (até 3 MB cada: o corpo da requisição na Vercel vai até 4,5 MB)
+model OrcamentoIaDocumentoParte {
+  id          String @id @default(cuid())
+  documentoId String @map("documento_id")
+  ordem       Int
+  bytes       Bytes
+
+  documento OrcamentoIaDocumento @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+
+  @@unique([documentoId, ordem])
+  @@map("orcamento_ia_documento_partes")
+}
+
+/// A conversa do "Elaborar com a IA", salva no orçamento (a resposta guarda as citações: documento e página)
+model OrcamentoIaMensagem {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  orcamentoId String   @map("orcamento_id")
+  /// Quem perguntou (sem chave: apagar o usuário não apaga a conversa)
+  usuarioId   String?  @map("usuario_id")
+  /// "usuario" | "assistente"
+  papel       String
+  texto       String   @db.Text
+  citacoes    Json?
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  orcamento Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+
+  @@index([orcamentoId, criadoEm])
+  @@index([empresaId])
+  @@map("orcamento_ia_mensagens")
 }
 
 /// Linha do tempo do orçamento: envio (e-mail, WhatsApp, link), visualização, aprovação, recusa,
@@ -7207,6 +7281,9 @@ model IaUso {
   erro               String?
   duracaoMs          Int      @default(0) @map("duracao_ms")
   criadoEm           DateTime @default(now()) @map("criado_em")
+  /// Frivo IA, Fase 3: de onde veio a pergunta ("chat" = o chat do topo; "orcamento" = Elaborar com a IA)
+  origem             String   @default("chat")
+  orcamentoId        String?  @map("orcamento_id")
 
   @@index([empresaId, criadoEm])
   @@index([usuarioId, criadoEm])

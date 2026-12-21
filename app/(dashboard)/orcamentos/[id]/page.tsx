@@ -43,6 +43,9 @@ import { LABELS_STATUS_OS, LABELS_TIPO_ORCAMENTO, formatarData } from "@/lib/uti
 import { pedidoDosOrcamentos } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { ClipboardList, ExternalLink, CheckCircle2, FileSignature } from "lucide-react";
+import { ElaborarComIA } from "@/components/orcamento/elaborar-com-ia";
+import { MODULO_IA } from "@/lib/ia/ferramentas";
+import { MSG_CANCELADO } from "@/lib/ia/orcamento/rota";
 
 export const metadata: Metadata = { title: "Orçamento" };
 
@@ -145,6 +148,9 @@ export default async function OrcamentoDetalhePage({
   const opcoesMarcadores = podeEditarMarcas
     ? await prisma.osMarcador.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, cor: true } })
     : [];
+
+  // FRIVO IA, Fase 3: "Elaborar com a IA" (módulo frivoIa; quem só vê o orçamento lê a conversa, não pergunta)
+  const comIa = await temModulo(empresaId, MODULO_IA);
 
   const agora = new Date();
   const etapa = etapaCiclo(orcamento, agora);
@@ -382,6 +388,8 @@ export default async function OrcamentoDetalhePage({
           <AcoesEnvio orcamentoId={orcamento.id} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
             etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
         }
+        ia={comIa ? <ElaborarComIA orcamentoId={orcamento.id} codigo={orcamento.codigo} podeEditar={podeEditarMarcas && orcamento.status !== "CANCELADO"}
+          aviso={orcamento.status === "CANCELADO" ? MSG_CANCELADO : undefined} /> : null}
         paineis={{ geral, itens, anexos, historico, os: abaOs, cobranca: abaCobranca }}
       />
     </>

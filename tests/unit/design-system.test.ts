@@ -184,7 +184,7 @@ describe("regras da identidade nas telas varridas", () => {
     expect(tipo.match(/data-barra-tipo/g)).toHaveLength(1);
     expect(tipo).toMatch(/<span className=\{cn\(LARGURA_BARRA, "shrink-0", solta \? "self-stretch rounded-full" : "absolute inset-y-0 left-0"\)\}\s+style=\{\{ backgroundColor: cor \}\} aria-hidden data-barra-tipo data-cor-tipo=\{cor\} \/>/);
     const comTipo = casos.map(([, f]) => f).filter((f) => /<BarraTipo\b/.test(ler(f))).sort();
-    expect(comTipo).toEqual(["components/tecnico/meu-dia.tsx", "components/tecnico/os-moldura.tsx"]);
+    expect(comTipo).toEqual(["components/tecnico/meu-dia.tsx"]); // direção A: o topo da OS é o cartão escuro, sem a barra do tipo
     expect(ler("components/tecnico/meu-dia.tsx").match(/<BarraTipo cor=\{id\.cor\} \/>/g)).toHaveLength(1);
     expect(ler("docs/design-system.md")).toMatch(/Exceção registrada: a linha da OS no Meu dia/);
     expect(ler("docs/design-system.md")).toContain("`components/tecnico/identidade-os.tsx`");
