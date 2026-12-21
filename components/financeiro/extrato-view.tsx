@@ -32,6 +32,7 @@ import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { Modal } from "@/components/ui/modal";
 import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
+import { DesfazerConciliacao } from "@/components/financeiro/conciliacao/desfazer-conciliacao";
 import { acoesDaLinha, contaDaLinha, enderecosDaLinha, linhaSelecionavel } from "@/lib/financeiro/extrato-acoes";
 import { EditarLancamentoConciliado, type LancamentoConciliado } from "@/components/financeiro/editar-lancamento-conciliado";
 import { SITUACOES_CONCILIACAO } from "@/lib/financeiro/conciliacao";
@@ -126,6 +127,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   const { selecionados, limpar } = useSelecaoLinhas();
   const marcadas = useMemo(() => linhas.filter((l) => selecionados.has(l.id)), [linhas, selecionados]);
   const [exclusao, setExclusao] = useState<ItemExclusao | null>(null);
+  const [desfazer, setDesfazer] = useState<string | null>(null);
   const [conciliado, setConciliado] = useState<(LancamentoConciliado & { linhaId: string }) | null>(null);
   // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima do extrato, no endereço
   // (?conta=ID), como no Contas a receber; a despesa, o painel comum "Detalhes da despesa" (?despesa=ID)
@@ -172,15 +174,8 @@ function ExtratoTela(p: ExtratoViewProps) {
     toast("Transferência excluída.");
     router.refresh();
   }
-  // Desfazer conciliação (Parte 7): a linha do banco volta para as pendentes da conta; o lançamento fica
-  async function desfazerConciliacao(l: Pick<LinhaExtratoTela, "id">): Promise<boolean> {
-    if (!(await confirmar({ titulo: "Desfazer conciliação?", mensagem: "O lançamento do banco volta para as conciliações pendentes da conta. Este lançamento fica como está.", confirmarTexto: "Desfazer", cancelarTexto: "Voltar" }))) return false;
-    const res = await fetch("/api/financeiro/conciliacao/desfazer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ movimento: l.id }) }).catch(() => null);
-    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível desfazer a conciliação.", "erro"); return false; }
-    toast("Conciliação desfeita.");
-    router.refresh();
-    return true;
-  }
+  // Desfazer conciliação (Parte 7): a janela com as 3 opções do Conta Azul (só desfazer, voltar para em aberto, excluir)
+  const desfazerConciliacao = (l: Pick<LinhaExtratoTela, "id">) => setDesfazer(l.id);
   // As ações da linha, na ordem do Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 1). Transferência:
   // editar e excluir a transferência. Receita e despesa: Editar, Desfazer conciliação, Ver comprovante, Ver detalhes,
   // Clonar e Excluir lançamento, cada uma no fluxo que já existe (lib/financeiro/extrato-acoes)
@@ -192,7 +187,7 @@ function ExtratoTela(p: ExtratoViewProps) {
           {(fechar) => (
             <>
               <ItemMenu id="editar-transferencia" icone={Pencil} onClick={() => { fechar(); setTransferencia(id); }}>Editar transferência</ItemMenu>
-              {l.conciliada && <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); void desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
+              {l.conciliada && <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
               <ItemMenu id="excluir-transferencia" icone={Trash2} perigo onClick={() => { fechar(); void excluirTransferencia(id); }}>Excluir transferência</ItemMenu>
             </>
           )}
@@ -205,7 +200,7 @@ function ExtratoTela(p: ExtratoViewProps) {
       if (!l.conciliada) return null;
       return (
         <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
-          {(fechar) => <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); void desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
+          {(fechar) => <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
         </MenuAcoes>
       );
     }
@@ -220,7 +215,7 @@ function ExtratoTela(p: ExtratoViewProps) {
         {(fechar) => (
           <>
             {acoes.includes("editar") && <ItemMenu id="editar-lancamento" icone={Pencil} onClick={() => { fechar(); editar(); }}>Editar lançamento</ItemMenu>}
-            {acoes.includes("desfazer") && <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); void desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
+            {acoes.includes("desfazer") && <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
             {acoes.includes("comprovante") && end.comprovante && <ItemMenu id="ver-comprovante" icone={Paperclip} onClick={() => { fechar(); window.open(end.comprovante!, "_blank", "noopener"); }}>Ver comprovante</ItemMenu>}
             {acoes.includes("detalhes") && <ItemMenu id="ver-detalhes" icone={Eye} onClick={() => { fechar(); abrirNoPainel(conta); }}>Ver detalhes do lançamento</ItemMenu>}
             {acoes.includes("clonar") && <ItemMenu id="clonar-lancamento" icone={Copy} onClick={() => { fechar(); router.push(end.clonar); }}>Clonar lançamento</ItemMenu>}
@@ -512,10 +507,13 @@ function ExtratoTela(p: ExtratoViewProps) {
       <Modal aberto={!!conciliado} onFechar={() => setConciliado(null)} titulo={conciliado ? `Editar ${conciliado.numero || "lançamento"}` : "Editar lançamento"}>
         {conciliado && (
           <EditarLancamentoConciliado l={conciliado} onFechar={() => setConciliado(null)}
-            onSalvo={() => { setConciliado(null); router.refresh(); }} onDesfazer={() => desfazerConciliacao({ id: conciliado.linhaId })} />
+            onSalvo={() => { setConciliado(null); router.refresh(); }} onDesfazer={async () => { desfazerConciliacao({ id: conciliado.linhaId }); return true; }} />
         )}
       </Modal>
 
+      <Modal aberto={!!desfazer} onFechar={() => setDesfazer(null)} titulo="Desfazer conciliação">
+        {desfazer && <DesfazerConciliacao movimento={desfazer} onFechar={(feito) => { setDesfazer(null); if (feito) router.refresh(); }} />}
+      </Modal>
       <Modal aberto={!!exclusao} onFechar={() => setExclusao(null)} titulo="Excluir lançamento">
         {exclusao && <ExcluirLancamento itens={[exclusao]} onFechar={(feito) => { setExclusao(null); if (feito) router.refresh(); }} />}
       </Modal>
