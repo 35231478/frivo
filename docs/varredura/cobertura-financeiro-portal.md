@@ -661,6 +661,15 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
 - Correção: PR #1211 (o valor precisa chegar a um centavo). A tela não muda, porque a máscara já limita a duas casas.
 - No mesmo teste, baixas e estornos simultâneos na mesma conta: só um passa e o saldo fica certo.
 
+### VF-31: encerrar a despesa recorrente apaga a observação das contas futuras
+
+- Ao cancelar com "Esta e as próximas" (ou pular uma ocorrência), o texto fixo ia por cima da observação da conta, e o
+  motivo do cancelamento ficava vazio.
+- Correção: PR #1214. O motivo vai para o campo próprio, como no cancelar comum, e a observação fica.
+- As contas canceladas antes da correção continuam com o texto fixo.
+- Visto no mesmo teste e deixado como está (é regra, coberta pelo teste da recorrência): retomar uma despesa
+  recorrente pausada não reabre as contas que a pausa cancelou. Pausar e retomar só existem na API.
+
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
 - **Problema:** em Faturas, a seção se chama "Boletos em aberto", mas lista toda conta em aberto. A conta sem boleto aparece
