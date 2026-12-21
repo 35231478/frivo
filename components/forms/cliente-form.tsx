@@ -878,6 +878,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
             </p>
           ) : (
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
+          {/* Na ficha (consulta) os botões ficam desligados: o caminho é o Editar, dito aqui (antes, nada explicava) */}
+          {consulta && editarHref && (
+            <p className="text-xs text-ink-muted" data-portal-consulta>
+              Para dar acesso, reenviar o convite ou revogar, <Link href={editarHref} className="font-medium text-primary-600 hover:underline">edite o cliente</Link>.
+            </p>
+          )}
           {isEditing && !portalAtivo && initialData?.contatosCliente?.some((c) => c.temAcesso) && (
             <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/30 rounded-card px-3 py-2" data-portal-legado-desligado>
               Portal desligado (cadastro antigo). Salvar o acesso de um contato ou enviar o convite religa.
