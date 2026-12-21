@@ -988,7 +988,7 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     // (19/12): na OS concluída, "Reabrir" (com a permissão "Reabrir OS"), antes do "Ajustar a situação à mão"
     expect(itens).toEqual(["Faturar", "Arquivar atividades", "Abrir relatório", "Emitir NFS-e", "Reabrir", "Ajustar a situação à mão", "Cancelar a OS"]);
     expect(doMenu("[data-mais-imprimir]")).toBeNull();
-    expect(doMenu("[data-mais-abrir-relatorio]")?.getAttribute("href")).toBe("/ordens/os1/relatorio?versao=cliente");
+    expect(doMenu("[data-mais-abrir-relatorio]")?.getAttribute("href")).toBe("/ordens/os1/relatorio"); // relatório único (21/12): sem versão
     await clicar(doMenu("[data-mais-arquivar-atividades]"));
     expect(document.querySelector("[data-arquivar-atividades]")?.textContent).toContain("Atividade a1");
   });
