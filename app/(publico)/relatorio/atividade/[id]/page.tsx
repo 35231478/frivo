@@ -49,7 +49,7 @@ export default async function RelatorioAtividadePage({
     // 17/12: a foto da equipe ao lado do nome dela, também pela rota do link
     equipe ? fotosDasEquipes([equipe.id]) : null,
   ]);
-  const executadoPor = await executadoPorConforme(dados.atividade.empresaId, "cliente", async () => executores);
+  const executadoPor = await executadoPorConforme(dados.atividade.empresaId, async () => executores);
   const quem = {
     pessoas: quemAtendeu(executores, dados.atividade.tecnicoId),
     fotos: Object.fromEntries(executores.filter((e) => e.foto).map((e) => [e.tecnicoId, urlFoto(link, refFoto("tc", e.tecnicoId), "mini")])),

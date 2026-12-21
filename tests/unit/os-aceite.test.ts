@@ -9,6 +9,7 @@
  * O servidor está em os-aceite-pg; as telas, em os-aceite-ui.
  */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   ACAO_ACEITE, ACAO_EMERGENCIA, ACAO_PEDIDO, ASSINATURA_MAX_BYTES, MSG_GATE, ROTULO_ESTADO, ROTULO_METODO, aceiteLocalSchema, aceiteNoApp, aceitePublicoSchema, bytesDoDataUrl,
   caminhoPublicoAceite, canalDoPedido, estadoDoAceite, gateDoChamado, mensagemPedido, motivoSemAceite, provaDoAceite, recadoDoPedido, rotuloDaOs, rotuloDaPendencia, servicoDaOs,
@@ -117,8 +118,8 @@ describe("aceite do cliente: a prova e os textos", () => {
     expect(textoDoAceite({ nome: null, confirmadoEm: "2026-01-09T12:00:00.000Z" })).toBe("Confirmado por cliente em 09/01/2026 às 09:00");
   });
 
-  it("como e de onde: no local (com quem colheu) ou pelo link, com o IP", () => {
-    expect(provaDoAceite({ metodo: "LOCAL", ip: "189.10.20.30", colhidoPor: "Carlos Oliveira" })).toBe("no local, com assinatura colhida por Carlos Oliveira · IP 189.10.20.30");
+  it("como e de onde: no local (com quem colheu, sem o IP) ou pelo link, com o IP", () => {
+    expect(provaDoAceite({ metodo: "LOCAL", ip: "189.10.20.30", colhidoPor: "Carlos Oliveira" })).toBe("no local, com assinatura colhida por Carlos Oliveira");
     expect(provaDoAceite({ metodo: "LOCAL", ip: null, colhidoPor: null })).toBe("no local, com assinatura");
     expect(provaDoAceite({ metodo: "REMOTO", ip: "2804:14c::1", colhidoPor: null })).toBe("pelo link de confirmação · IP 2804:14c::1");
     expect(provaDoAceite({ metodo: "REMOTO", ip: null })).toBe("pelo link de confirmação");
@@ -126,11 +127,10 @@ describe("aceite do cliente: a prova e os textos", () => {
 
   });
 
-  it("jornada 20/12: no que vai para o cliente, o aceite no local não mostra o IP (é o do celular do técnico); pelo link, mostra", () => {
-    expect(provaDoAceite({ metodo: "LOCAL", ip: "189.10.20.30", colhidoPor: "Rafael Moura" }, { paraCliente: true })).toBe("no local, com assinatura colhida por Rafael Moura");
-    expect(provaDoAceite({ metodo: "REMOTO", ip: "2804:14c::1" }, { paraCliente: true })).toBe("pelo link de confirmação · IP 2804:14c::1");
-    // o escritório continua vendo o IP do aceite no local
-    expect(provaDoAceite({ metodo: "LOCAL", ip: "189.10.20.30", colhidoPor: "Rafael Moura" })).toBe("no local, com assinatura colhida por Rafael Moura · IP 189.10.20.30");
+  it("relatório único (21/12): o IP do aceite no local (o do celular de quem colheu) não aparece para ninguém; fica no histórico da OS", () => {
+    expect(provaDoAceite({ metodo: "LOCAL", ip: "189.10.20.30", colhidoPor: "Rafael Moura" })).toBe("no local, com assinatura colhida por Rafael Moura");
+    expect(provaDoAceite({ metodo: "REMOTO", ip: "2804:14c::1" })).toBe("pelo link de confirmação · IP 2804:14c::1");
+    expect(readFileSync("lib/os/aceite-server.ts", "utf8")).toContain("(assinatura colhida na tela${origem.ip ? `, IP ${origem.ip}` : \"\"})");
   });
 
   it("o link público e a mensagem do pedido: diz qual é a OS, traz o link e assina com o nome da empresa", () => {

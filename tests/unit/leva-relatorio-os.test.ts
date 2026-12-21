@@ -173,11 +173,11 @@ describe("configuração de impressão", () => {
     expect(CONFIG_RELATORIO_PADRAO.equipe.ativo).toBe(true);
   });
 
-  it("quem vê: desligada = ninguém; ligada + cliente = as duas versões; ligada + só interno = só a interna", () => {
+  it("relatório único (21/12): a seção aparece com as duas chaves ligadas; o antigo 'só interno' não aparece para ninguém", () => {
     const c = comConfig({ fotos: { ativo: false, cliente: true }, tempos: { ativo: true, cliente: false }, equipe: { ativo: true, cliente: true } });
-    expect([mostraSecao(c, "fotos", "cliente"), mostraSecao(c, "fotos", "interna")]).toEqual([false, false]);
-    expect([mostraSecao(c, "tempos", "cliente"), mostraSecao(c, "tempos", "interna")]).toEqual([false, true]);
-    expect([mostraSecao(c, "equipe", "cliente"), mostraSecao(c, "equipe", "interna")]).toEqual([true, true]);
+    expect(mostraSecao(c, "fotos")).toBe(false);
+    expect(mostraSecao(c, "tempos")).toBe(false);
+    expect(mostraSecao(c, "equipe")).toBe(true);
   });
 
   it("corpo do PUT: todas as seções, só { ativo, cliente } booleanos", () => {
@@ -370,7 +370,7 @@ describe("API /api/configuracoes/impressao-os", () => {
   });
 });
 
-// ═════════════════════════ Páginas: versão do cliente × interna ═════════════════════════
+// ═════════════════════════ Páginas: relatório único (o mesmo no link e na tela da empresa) ═════════════════════════
 const publica = async (token: string) => {
   const { default: P } = await import("@/app/(publico)/relatorio/os/[token]/page");
   return renderToStaticMarkup(await P({ params: Promise.resolve({ token }) }));
@@ -381,19 +381,19 @@ const publicaImprimir = async (token: string) => {
 };
 const interna = async (id: string, versao?: string) => {
   const { default: P } = await import("@/app/(impressao)/ordens/[id]/relatorio/page");
-  return renderToStaticMarkup(await P({ params: Promise.resolve({ id }), searchParams: Promise.resolve(versao ? { versao } : {}) }));
+  return renderToStaticMarkup(await P({ params: Promise.resolve({ id }), searchParams: Promise.resolve((versao ? { versao } : {}) as { imprimir?: string }) })); // link antigo com ?versao= abre o mesmo
 };
 // Parte 6 (igual ao Field): Informações complementares, Descrição do serviço e Informações de atendimento (uma por
 // atividade, com os horários e o colaborador) no lugar de Equipe e Horários e duração. R1: o técnico que executou assina no fim
 const TODAS = ["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atendimento", "equipamentos", "checklistGeral", "naoAtendidos", "observacoes", "assinaturas", "executadoPor"];
 const DO_CLIENTE = TODAS.filter((s) => s !== "naoAtendidos");
 
-describe("versões do relatório", () => {
-  it("link público = versão do cliente: sem as seções 'só interno' e sem a marca interna", async () => {
+describe("relatório único", () => {
+  it("link público: sem as seções desligadas para o relatório e sem marca de versão", async () => {
     sessao.atual = null; // público: não precisa de login
     const h = await publica("tok-1");
     expect(secoes(h)).toEqual(DO_CLIENTE);
-    expect(h).toContain('data-versao="cliente"');
+    expect(h).not.toContain("data-versao");
     expect(h).not.toContain("data-marca-interna");
     expect(h).not.toContain("Cassete do auditório");
     expect(h).not.toContain("1h 35min");
@@ -411,23 +411,21 @@ describe("versões do relatório", () => {
     expect(blocoA).toContain(IMG("FOTO_A"));
     expect(blocoA).not.toContain(IMG("FOTO_B"));
     expect(h.split(IMG("ASS")).length - 1).toBe(1); // assinatura replicada sai uma vez
-    expect(await publicaImprimir("tok-1")).toContain('data-versao="cliente"');
+    expect(secoes(await publicaImprimir("tok-1"))).toEqual(DO_CLIENTE);
   });
 
-  it("versão interna (logado): todas as seções ligadas + marca 'Versão interna'; ?versao=cliente = prévia do cliente", async () => {
+  it("a tela da empresa (logado) é exatamente o que o cliente vê: as mesmas seções, sem abas de versão; o antigo ?versao=cliente abre o mesmo", async () => {
     const h = await interna("os1");
-    expect(secoes(h)).toEqual(TODAS);
-    expect(h).toContain("data-marca-interna");
-    expect(h).toContain("Cassete do auditório");
-    expect(h).toContain("1h 35min");
-    expect(attrs(h, "data-aba-versao")).toEqual(["interna", "cliente"]);
-    const p = await interna("os1", "cliente");
-    expect(secoes(p)).toEqual(DO_CLIENTE);
-    expect(p).toContain('href="/relatorio/os/tok-1"');
-    expect(p).not.toContain("data-marca-interna");
+    expect(secoes(h)).toEqual(DO_CLIENTE);
+    expect(h).not.toContain("data-marca-interna");
+    expect(h).not.toContain("Cassete do auditório");
+    expect(h).not.toContain("1h 35min");
+    expect(attrs(h, "data-aba-versao")).toEqual([]);
+    expect(h).toContain('href="/relatorio/os/tok-1"'); // abrir o link do cliente
+    expect(secoes(await interna("os1", "cliente"))).toEqual(DO_CLIENTE);
   });
 
-  it("a configuração da empresa manda: só interno some do cliente; desligada some das duas", async () => {
+  it("a configuração da empresa manda, igual para todos: o antigo 'só interno' e a desligada não aparecem", async () => {
     salvarConfig(comConfig({ fotos: { ativo: true, cliente: false }, equipe: { ativo: false, cliente: true }, tempos: { ativo: true, cliente: true } }));
     const cli = await publica("tok-1");
     expect(secoes(cli)).toEqual(["cabecalho", "resultado", "clienteLocal", "complementares", "descricao", "atendimento", "equipamentos", "checklistGeral", "observacoes", "assinaturas", "executadoPor"]);
@@ -436,9 +434,9 @@ describe("versões do relatório", () => {
     expect(cli).not.toContain(IMG("FOTO_GERAL"));
     expect(cli).toContain("Filtro limpo"); // checklist continua
     const int = await interna("os1");
-    expect(int).toContain(IMG("FOTO_A"));
-    expect(int).toContain(IMG("FOTO_GERAL"));
-    expect(secoes(int)).not.toContain("equipe");
+    expect(int).not.toContain(IMG("FOTO_A"));
+    expect(int).not.toContain(IMG("FOTO_GERAL"));
+    expect(secoes(int)).toEqual(secoes(cli));
     expect(int).not.toContain("ABC1D23");
     // config de OUTRA empresa não afeta esta
     salvarConfig(comConfig({ resultado: { ativo: false, cliente: false } }), "e2");
@@ -479,7 +477,7 @@ describe("versões do relatório", () => {
     logar(so({ clientes: { visualizar: true } }));
     await expect(interna("os1")).rejects.toThrow("NEXT_REDIRECT /sem-permissao");
     logar(so({ ordens: { visualizar: true } }));
-    expect(secoes(await interna("os1"))).toEqual(TODAS);
+    expect(secoes(await interna("os1"))).toEqual(DO_CLIENTE);
   });
 
   it("abrir o relatório não grava nada", async () => {
@@ -499,8 +497,9 @@ describe("tela Configurações › Impressão da OS", () => {
     const h = await tela();
     expect(attrs(h, "data-secao")).toEqual(SECOES_RELATORIO.map((s) => s.id));
     expect(h).toMatch(/aria-checked="false" aria-label="Incluir Fotos da execução"/);
-    expect(h).toContain('data-conta="cliente">11<'); // R1: + "Executado por"; parte 15: + "Valores" (linha de totais)
-    expect(h).toContain('data-conta="interna">13<'); // A25: + "Previstos e vinculados" (só interna)
+    // Relatório único (21/12): um contador só, das seções que aparecem (o antigo "só interno" não conta)
+    expect(h).toContain('data-conta-secoes="true">11<'); // R1: + "Executado por"; parte 15: + "Valores" (linha de totais)
+    expect(h).not.toContain("data-quem=");
     expect(h).not.toContain("data-somente-leitura");
     logar(so({ configuracoes: { visualizar: true } }));
     const r = await tela();

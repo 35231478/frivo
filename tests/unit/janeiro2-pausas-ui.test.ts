@@ -226,7 +226,9 @@ describe("telas: onde a pausa aparece", () => {
     expect(pend).toContain('rotulo: "Visitas não concluídas (reagendar)"');
     expect(lerArq("components/layout/header.tsx")).toContain('{doPainel("impedimentosAbertos")}');
     const doc = lerArq("components/relatorio/relatorio-os-documento.tsx");
-    expect(doc).toContain('{versao === "interna" && d.pausas.length > 0 && (');
+    // Relatório único (21/12): as pausas ficam na OS, no sistema; o relatório (o mesmo para todos) não as mostra
+    expect(doc).not.toContain('data-secao="pausas"');
+    expect(doc).not.toContain("d.pausas");
     // o relatório de atividade (o do cliente, PDF e WhatsApp) não lê pausas
     expect(lerArq("lib/relatorio-atividade-pdf.ts")).not.toMatch(/pausa/i);
   });

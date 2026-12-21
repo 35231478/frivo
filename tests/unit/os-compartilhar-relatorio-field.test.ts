@@ -82,13 +82,14 @@ describe("Relatório do cliente sem os formulários marcados Privado", () => {
     expect(a.fotosAtendimento.map((x) => `${x.equipamentoId}:${!!x.item}`)).toEqual(["e1:false", "e2:true"]);
   });
 
-  it("sem privado, nada muda; os caminhos do cliente usam o filtro e a versão interna não", () => {
+  it("sem privado, nada muda; relatório único (21/12): o formulário Privado não entra no relatório para ninguém", () => {
     expect(semFormulariosPrivados(os, new Set())).toBe(os);
     const dados = fonte("lib/relatorio-os/dados.ts");
-    expect(dados).toContain("const os = op.cliente ? semFormulariosPrivados(carregada, await chavesPrivadas(osId, empresaId)) : carregada;");
+    expect(dados).toContain("const os = semFormulariosPrivados(carregada, await chavesPrivadas(osId, empresaId));");
     expect(dados).toContain("const os = semFormulariosPrivados(carregada, await chavesPrivadas(rel.ordemServicoId, rel.empresaId));");
-    expect(fonte("app/(impressao)/ordens/[id]/relatorio/page.tsx")).toContain('cliente: versao === "cliente"');
-    expect(fonte("app/(publico)/relatorio/aceite/[token]/page.tsx")).toContain("cliente: true");
+    expect(dados).not.toContain("op.cliente");
+    expect(fonte("app/(impressao)/ordens/[id]/relatorio/page.tsx")).not.toContain("searchParams.versao");
+    expect(fonte("app/(publico)/relatorio/aceite/[token]/page.tsx")).not.toContain("cliente: true");
     expect(fonte("lib/relatorio-server.ts").match(/semFormulariosPrivados\(/g)?.length).toBe(2);
   });
 });

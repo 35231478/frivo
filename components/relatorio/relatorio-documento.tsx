@@ -130,7 +130,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
 
       {/* EQUIPAMENTOS ATENDIDOS — ambiente e equipamento separados (tabela compartilhada) */}
       {blocos ? <BlocosEquipamentos blocos={blocos} /> : <EquipamentosTabela equipamentos={equipamentos} unidadeNome={os.unidade?.nome} />}
-      <SecaoAdicionais adicionais={adicionais} fotos interna={false} />
+      <SecaoAdicionais adicionais={adicionais} fotos />
       <SecaoFotosServico fotos={fotosServico} />
 
       {/* RELATÓRIO TÉCNICO — DOC-33: com os blocos de equipamento, só o card que tem o que mostrar (texto, resumo

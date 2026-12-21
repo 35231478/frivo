@@ -272,10 +272,11 @@ describe.skipIf(!URL_PG)("Executado por: ficha, congelamento, relatório e PDF (
     const t2 = await textoDoPdf((await pdf()).bytes);
     expect(t2).toContain("RESPONSÁVEL TÉCNICO");
     expect(t2).not.toContain("Técnico de refrigeração · CREA SP-506");
-    // "Só interno": a versão do cliente (o link e o PDF) também não mostra
+    // O antigo "só interno" (ativo, sem cliente): relatório único (21/12), não aparece para ninguém
     expect((await rota("api/configuracoes/impressao-os", "PUT", { ...CONFIG_RELATORIO_PADRAO, executadoPor: { ativo: true, cliente: false } })).status).toBe(200);
     const { executadoPorConforme, executadoPorDaAtividade } = await exec();
-    expect(await executadoPorConforme("e1", "cliente", () => executadoPorDaAtividade("a1", "e1"))).toEqual([]);
-    expect(await executadoPorConforme("e1", "interna", () => executadoPorDaAtividade("a1", "e1"))).toHaveLength(2);
+    expect(await executadoPorConforme("e1", () => executadoPorDaAtividade("a1", "e1"))).toEqual([]);
+    expect((await rota("api/configuracoes/impressao-os", "PUT", CONFIG_RELATORIO_PADRAO)).status).toBe(200);
+    expect(await executadoPorConforme("e1", () => executadoPorDaAtividade("a1", "e1"))).toHaveLength(2);
   });
 });
