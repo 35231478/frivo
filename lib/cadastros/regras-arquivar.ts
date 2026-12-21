@@ -279,10 +279,14 @@ export interface VoltaContrato {
 export function avisosVoltaContrato(v: VoltaContrato): string[] {
   const a: string[] = [];
   const n = v.osVoltam.length;
-  if (n) a.push(`${n === 1 ? "Volta" : "Voltam"} para a agenda ${n} OS ${n === 1 ? "cancelada" : "canceladas"} quando o contrato saiu de Ativo (${ate3(v.osVoltam)}).`);
+  if (n) {
+    const voltam = n === 1 ? "Volta" : "Voltam", canceladas = n === 1 ? "cancelada" : "canceladas";
+    a.push(`${voltam} para a agenda ${n} OS ${canceladas} quando o contrato saiu de Ativo (${ate3(v.osVoltam)}).`);
+  }
   if (v.osPassadas > 0) {
-    const um = v.osPassadas === 1;
-    a.push(`${v.osPassadas} OS ${um ? "cancelada" : "canceladas"} nesse período ${um ? "já passou da data e fica cancelada" : "já passaram da data e ficam canceladas"}.`);
+    const um = v.osPassadas === 1, canceladas = um ? "cancelada" : "canceladas";
+    const ficam = um ? "já passou da data e fica cancelada" : "já passaram da data e ficam canceladas";
+    a.push(`${v.osPassadas} OS ${canceladas} nesse período ${ficam}.`);
   }
   return a;
 }
