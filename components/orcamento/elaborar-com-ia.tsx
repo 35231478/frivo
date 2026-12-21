@@ -220,7 +220,7 @@ export function ElaborarComIA({ orcamentoId, codigo, podeEditar, aviso, podeLeva
       {montado && aberto && createPortal(
         <div className={cn("fixed inset-0 flex justify-end", CAMADA.gaveta)} role="dialog" aria-modal="true" aria-label={`Elaborar com a IA, ${codigo}`} data-painel-elaborar-ia>
           <div className="absolute inset-0 bg-black/30 hidden sm:block" onClick={() => setAberto(false)} aria-hidden />
-          <section className="relative flex flex-col bg-white w-full sm:w-[480px] h-full sm:shadow-2xl">
+          <section className="relative flex flex-col bg-white w-full sm:w-[480px] h-full sm:shadow-2xl pb-[var(--area-segura-baixo)]" data-painel-ia-corpo>
             <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-surface-border">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="p-1.5 rounded-lg bg-acento-claro"><Bot className="w-4 h-4 text-acento" aria-hidden /></span>

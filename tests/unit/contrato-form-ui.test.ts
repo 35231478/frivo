@@ -794,3 +794,33 @@ describe("COM-1.2: vendedor do contrato no cabeçalho e a troca no histórico", 
     expect(painel("gestao").textContent).toContain("Aguardando");
   });
 });
+
+// ═════════════════════════ Topo fixo no celular (390) ═════════════════════════
+describe("topo fixo do Editar contrato no celular: só Cancelar e Salvar à vista, o resto no ⋮", () => {
+  const EDITANDO = { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL",
+    dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [] };
+
+  it("no topo, Salvar e continuar e a documentação somem abaixo de sm; o ⋮ (só abaixo de sm) traz os dois", async () => {
+    await montar(permissoesTotais(), EDITANDO);
+    const topo = $("[data-botoes-contrato='topo']")!;
+    expect(topo.className).toContain("max-sm:flex-nowrap");
+    const continuar = [...topo.querySelectorAll("button")].find((b) => b.textContent?.includes("Salvar e continuar"))!;
+    expect(continuar.className).toContain("max-sm:hidden");
+    expect(topo.querySelector("[data-atalho-documentacao]")!.parentElement!.className).toContain("max-sm:hidden");
+    expect(topo.querySelector("[data-cancelar-contrato]")).toBeTruthy();
+    const gatilho = topo.querySelector("[data-mais-opcoes-topo]")!;
+    expect(gatilho.closest(".sm\\:hidden")).toBeTruthy();
+    await clicar(gatilho);
+    const menu = document.querySelector("[data-menu-acoes]")!;
+    expect([...menu.querySelectorAll("[role=menuitem]")].map((i) => i.textContent)).toEqual(["Salvar e continuar", "Enviar documentação da equipe"]);
+    expect(menu.querySelector("[data-item='documentacao']")!.getAttribute("href")).toBe("/documentacao-equipe/novo?clienteId=c1&contratoId=ct1");
+    // o rodapé continua com tudo à vista
+    expect($("[data-botoes-contrato='rodape'] [data-mais-opcoes-topo]")).toBeNull();
+  });
+
+  it("sem a permissão de enviar documentos, o ⋮ só tem o Salvar e continuar", async () => {
+    await montar({ ...permissoesTotais(), documentos: [] } as Permissoes, EDITANDO);
+    await clicar($("[data-botoes-contrato='topo'] [data-mais-opcoes-topo]"));
+    expect([...document.querySelectorAll("[data-menu-acoes] [role=menuitem]")].map((i) => i.textContent)).toEqual(["Salvar e continuar"]);
+  });
+});
