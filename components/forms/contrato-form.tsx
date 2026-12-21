@@ -37,7 +37,7 @@ import {
   FileText, ClipboardList, HardHat, MapPin, TrendingUp, Settings2,
   Paperclip, StickyNote, Building2, FileCheck, Wand2, DollarSign,
   Plus, CalendarDays, ChevronDown, History, Trash2, SlidersHorizontal, Timer,
-  CalendarClock,
+  CalendarClock, FolderOutput,
 } from "lucide-react";
 import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { CampoArt } from "@/components/arts/campo-art";
@@ -53,7 +53,8 @@ import { itensDaCobranca, problemaDosItens, servicoPrincipal, totaisDoContrato, 
 import { mesesDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
+import { AtalhoDocumentacao, hrefNovoEnvio } from "@/components/documentacao/atalho-documentacao";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
@@ -564,18 +565,31 @@ export function ContratoForm({ initialData, catalogoServicos = [], horarioComerc
 
   // Cancelar volta para a visualização do contrato (o novo, para a lista)
   const voltarHref = isEditing ? `/contratos/${initialData!.id}` : "/contratos";
+  // No celular (topo fixo), só Cancelar e Salvar ficam à vista; "Salvar e continuar" e a documentação vão para o ⋮
+  const hrefDocumentacao = isEditing && initialData?.clienteId && podePerm("documentos", "enviar")
+    ? hrefNovoEnvio(initialData.clienteId, statusVal === "ATIVO" ? initialData.id : null) : null;
   const BotoesAcao = ({ compact = false }: { compact?: boolean }) => (
-    <div className="flex items-center gap-2 flex-wrap">
-      {atalhoDocumentacao(compact)}
+    <div className={cn("flex items-center gap-2", compact ? "flex-wrap max-sm:flex-nowrap max-sm:ml-auto" : "flex-wrap")} data-botoes-contrato={compact ? "topo" : "rodape"}>
+      {compact ? <div className="contents max-sm:hidden">{atalhoDocumentacao(compact)}</div> : atalhoDocumentacao(compact)}
       {/* Link (não router.push): o aviso de sair sem salvar (components/ui/proteger-saida) só pergunta nos links */}
       <Link href={voltarHref} className={cn("btn-secondary", compact && "px-3 py-1.5 text-xs")} data-cancelar-contrato>Cancelar</Link>
-      <Button type="button" variant="outline" size={compact ? "sm" : "md"} loading={isSubmitting} onClick={salvarEContinuar}>
+      <Button type="button" variant="outline" size={compact ? "sm" : "md"} loading={isSubmitting} onClick={salvarEContinuar} className={compact ? "max-sm:hidden" : undefined}>
         <span className={compact ? "hidden lg:inline" : ""}>Salvar e continuar</span>
         <span className={compact ? "lg:hidden" : "hidden"}>Continuar</span>
       </Button>
       <Button type="button" variant="primary" size={compact ? "sm" : "md"} loading={isSubmitting} onClick={salvar}>
         <FileCheck className="w-4 h-4" /> Salvar
       </Button>
+      {compact && (
+        <div className="sm:hidden">
+          <MenuAcoes rotulo="Mais opções" largura="min-w-56" dadosGatilho={{ "data-mais-opcoes-topo": "" }}>
+            {(fechar) => (<>
+              <ItemMenu id="salvar-continuar" icone={FileCheck} onClick={() => { fechar(); void salvarEContinuar(); }}>Salvar e continuar</ItemMenu>
+              {hrefDocumentacao && <ItemMenu id="documentacao" icone={FolderOutput} href={hrefDocumentacao} onClick={fechar}>Enviar documentação da equipe</ItemMenu>}
+            </>)}
+          </MenuAcoes>
+        </div>
+      )}
     </div>
   );
 
