@@ -6,10 +6,11 @@
  * visita, quando é a mesma do "Atendimento anterior", abre aquele cartão em vez de repetir o resumo.
  * Regras: lib/tecnico/antes-de-comecar.ts; servidor: lib/tecnico/antes-de-comecar-server.ts.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { EVENTO_ABRIR_ANTERIOR, antesNaTela, partesDaLinha, type LinhaAntes } from "@/lib/tecnico/antes-de-comecar";
+import { EVENTO_ABRIR_ANTERIOR, antesNaTela, linhasLongas, marcaDasLinhas, partesDaLinha, type LinhaAntes } from "@/lib/tecnico/antes-de-comecar";
+import { antesIaGuardado, guardarAntesIa, pedirAntesIA } from "@/lib/tecnico/antes-ia";
 import type { ExecucaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 /** O texto da linha: o rótulo (antes do primeiro ": ") em negrito */
@@ -20,8 +21,33 @@ function TextoLinha({ texto }: { texto: string }) {
 
 export function BlocoAntesDeComecar({ r, x }: { r: Pick<RetratoAtividade, "antes" | "continuidade">; x: Pick<ExecucaoTela, "atividade" | "naoConcluida"> }) {
   const [aberto, setAberto] = useState(false);
-  const linhas = r.antes?.linhas ?? [];
-  if (!linhas.length || x.naoConcluida || !antesNaTela(x.atividade.status)) return null;
+  const regras = r.antes?.linhas ?? [];
+  const atividadeId = x.atividade.id;
+  const marca = regras.length ? marcaDasLinhas(regras) : "";
+  // PR2: o texto curto do modelo, guardado no aparelho para ESTAS linhas (senão, o texto das regras)
+  const [curtas, setCurtas] = useState<LinhaAntes[] | null>(null);
+  const pedido = useRef<string | null>(null);
+  const visivel = regras.length > 0 && !x.naoConcluida && antesNaTela(x.atividade.status);
+  useEffect(() => {
+    if (!visivel) return;
+    setCurtas(antesIaGuardado(atividadeId, marca));
+  }, [visivel, atividadeId, marca]);
+  // Ao abrir, com sinal e com texto cortado: pede a versão curta uma vez por marca (a resposta de outra marca não entra)
+  useEffect(() => {
+    if (!aberto || !visivel || curtas || pedido.current === marca || !linhasLongas(regras).length) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    pedido.current = marca;
+    void pedirAntesIA(atividadeId).then((r) => {
+      if (!r || r.base !== marca) return;
+      guardarAntesIa(atividadeId, marca, r.linhas);
+      if (montado.current) setCurtas(r.linhas);
+    });
+  }, [aberto, visivel, curtas, marca, atividadeId, regras]);
+  // Fechar o bloco no meio do pedido não perde a resposta; sair da tela, sim (fica guardada no aparelho)
+  const montado = useRef(true);
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
+  if (!visivel) return null;
+  const linhas = curtas ?? regras;
   const anteriorId = r.continuidade?.anterior?.id ?? null;
   const abreAnterior = (l: LinhaAntes) => l.assunto === "visita" && !!l.atividadeId && l.atividadeId === anteriorId;
   return (

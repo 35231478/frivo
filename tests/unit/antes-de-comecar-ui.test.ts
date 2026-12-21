@@ -15,7 +15,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
 import { CONFIG_APP_PADRAO } from "@/lib/tecnico/config-app";
 import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
-import type { AntesDeComecarRetrato } from "@/lib/tecnico/antes-de-comecar";
+import { marcaDasLinhas, type AntesDeComecarRetrato } from "@/lib/tecnico/antes-de-comecar";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
@@ -36,6 +36,28 @@ const LINHAS: AntesDeComecarRetrato = { linhas: [
   { assunto: "medicao", texto: "Split Recepção, 05/12: Pressão de sucção 45 psi fora da faixa" },
   { assunto: "visita", texto: "Última visita em 05/12: Preventiva de novembro", atividadeId: "aZ" },
 ] };
+/** PR2: a reclamação cortada (com o texto inteiro em `longo`) e o que a rota devolve encurtado */
+const LONGO = "O cassete do showroom voltou a pingar em cima do balcão de vendas, molhou os folhetos e o gerente pediu urgência";
+const LONGAS: AntesDeComecarRetrato = { linhas: [
+  { assunto: "cliente", texto: "Reclamação aberta em 04/12: O cassete do showroom voltou a pingar em cima do balcão de vendas, molhou os… (mais 1)",
+    longo: { rotulo: "Reclamação aberta em 04/12", texto: LONGO, sufixo: " (mais 1)" } },
+  { assunto: "visita", texto: "Última visita em 05/12: Preventiva de novembro", atividadeId: "aZ" },
+] };
+const CURTAS = [
+  { assunto: "cliente", texto: "Reclamação aberta em 04/12: Cassete do showroom pingando no balcão de vendas (mais 1)", curtoIa: true },
+  LONGAS.linhas[1],
+];
+/** Com sinal (ou sem), a rota do curto respondendo `resposta`; o resto do app sem rede. Devolve os pedidos feitos à rota */
+function comSinal(resposta: () => Promise<Response>, online = true) {
+  const urls: string[] = [];
+  Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => online });
+  vi.stubGlobal("fetch", vi.fn(async (u: RequestInfo | URL) => {
+    const url = String(u);
+    if (url.includes("/antes-de-comecar")) { urls.push(url); return resposta(); }
+    throw new TypeError("Failed to fetch");
+  }));
+  return () => urls;
+}
 let antes: AntesDeComecarRetrato | null | undefined;
 let status = "EM_ANDAMENTO";
 let naoConcluida: { motivo: string; em: string } | null = null;
@@ -68,7 +90,7 @@ beforeAll(async () => { await Promise.all([import("@/components/tecnico/contexto
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(AGORA);
   (globalThis as any).indexedDB = new IDBFactory();
-  sessionStorage.clear();
+  sessionStorage.clear(); localStorage.clear();
   antes = LINHAS; status = "EM_ANDAMENTO"; naoConcluida = null;
   vi.stubGlobal("fetch", fetchApp);
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => false });
@@ -154,6 +176,55 @@ describe("Antes de começar na tela da OS", () => {
     await clicar($("[data-abrir-antes]"));
     expect($("[data-abrir-anterior-pelo-antes]")).toBeNull();
     expect(texto($("[data-linha-antes='visita']"))).toBe("Última visita em 01/10: Troca do capacitor");
+  });
+
+  it("PR2: com sinal e texto cortado, ao abrir pede o curto UMA vez; entra no lugar e fica guardado no aparelho (vale sem sinal)", async () => {
+    antes = LONGAS;
+    const marca = marcaDasLinhas(LONGAS.linhas);
+    const pedidos = comSinal(async () => new Response(JSON.stringify({ base: marca, linhas: CURTAS }), { status: 200 }));
+    await abrir();
+    expect(pedidos()).toHaveLength(0); // fechado: nada pedido
+    await clicar($("[data-abrir-antes]"));
+    await esperarAte(() => texto($("[data-linha-antes='cliente']")).includes("balcão de vendas (mais 1)"), "texto curto");
+    expect(texto($("[data-linha-antes='cliente']"))).toBe("Reclamação aberta em 04/12: Cassete do showroom pingando no balcão de vendas (mais 1)");
+    expect(pedidos()).toEqual(["/api/tecnico/atividades/aA/antes-de-comecar"]);
+    expect(JSON.parse(localStorage.getItem("frivo:antes-ia:aA")!)).toMatchObject({ marca, linhas: CURTAS });
+    // fecha e abre: não pede de novo
+    await clicar($("[data-abrir-antes]")); await clicar($("[data-abrir-antes]"));
+    expect(pedidos()).toHaveLength(1);
+    // a OS de novo, sem sinal: o curto guardado aparece, sem pedido
+    act(() => root!.unmount()); root = null; caixa.remove();
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => false });
+    await abrir();
+    await clicar($("[data-abrir-antes]"));
+    expect(texto($("[data-linha-antes='cliente']"))).toContain("Cassete do showroom pingando no balcão de vendas");
+    expect(pedidos()).toHaveLength(1);
+  });
+
+  it("PR2: resposta de outras linhas (marca diferente), erro do servidor ou sem sinal: fica o texto da regra, sem aviso", async () => {
+    antes = LONGAS;
+    const regra = LONGAS.linhas[0].texto;
+    for (const caso of ["marca", "erro", "offline"] as const) {
+      localStorage.clear();
+      const pedidos = comSinal(async () => (caso === "erro"
+        ? new Response(JSON.stringify({ erro: "x", fallback: true }), { status: 502 })
+        : new Response(JSON.stringify({ base: "outra", linhas: CURTAS }), { status: 200 })), caso !== "offline");
+      await abrir();
+      await clicar($("[data-abrir-antes]"));
+      await esperar(10);
+      expect(texto($("[data-linha-antes='cliente']")), caso).toBe(regra);
+      expect(pedidos(), caso).toHaveLength(caso === "offline" ? 0 : 1);
+      expect(localStorage.getItem("frivo:antes-ia:aA"), caso).toBeNull();
+      act(() => root!.unmount()); root = null; caixa.remove();
+    }
+  });
+
+  it("PR2: sem texto cortado, nada é pedido (sem custo)", async () => {
+    const pedidos = comSinal(async () => new Response("{}", { status: 200 }));
+    await abrir();
+    await clicar($("[data-abrir-antes]"));
+    await esperar(10);
+    expect(pedidos()).toHaveLength(0);
   });
 
   it("sem linhas, retrato antigo, OS concluída ou visita não concluída: o bloco não aparece", async () => {

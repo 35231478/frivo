@@ -191,6 +191,8 @@ export async function responderPergunta(opts: {
 /** Grava o uso. Nunca lança: sem a tabela (SQL não rodado) o chat segue funcionando. */
 export async function registrarUso(dados: {
   ctx: ContextoIA; pergunta: string; resultado?: RespostaIA; erro?: string; duracaoMs: number;
+  /** De onde veio o pedido (ia_uso.origem); ausente = "chat", o padrão da coluna */
+  origem?: string;
 }) {
   const { ctx, resultado } = dados;
   const uso = resultado?.uso ?? { entrada: 0, saida: 0, cacheLeitura: 0, cacheEscrita: 0 };
@@ -210,6 +212,7 @@ export async function registrarUso(dados: {
         sucesso: !dados.erro,
         erro: dados.erro?.slice(0, 300) ?? null,
         duracaoMs: dados.duracaoMs,
+        ...(dados.origem && { origem: dados.origem }),
       },
     });
   } catch (e) {
