@@ -217,7 +217,8 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // Desligado: não EMITE nota nova (tela, OS, medição, rotina do contrato — esta espera a NF registrada à mão).
     // A nota que já está na prefeitura continua chegando (aviso do PlugNotas e reconciliação: fato externo).
     rotas: ["/financeiro/notas-fiscais", "/financeiro/fiscal", "/api/fiscal"],
-    permissoes: [["financeiro", "fiscal"]], dependeDe: ["financeiro"],
+    // NF-e de produto (PR2): "Emitir NF-e" é do mesmo módulo fiscal (desligado, não emite nota de produto também)
+    permissoes: [["financeiro", "fiscal"], ["financeiro", "emitirNfe"]], dependeDe: ["financeiro"],
   },
   {
     id: "folha", nome: "Custo de pessoal", icone: "BadgeDollarSign", categoria: "financeiro", gateAtivo: true,

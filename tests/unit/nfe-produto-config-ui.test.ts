@@ -133,6 +133,28 @@ describe("Configurações › NF-e de produto", () => {
     expect(caixa.querySelector('[data-cadastro="regras-fiscais"]')).toBeTruthy();
   });
 
+  it("PR2 › Série e numeração: o aviso de homologação e a lista de séries com número, ambiente e padrão", async () => {
+    await montar();
+    await clicar(aba("series"));
+    expect(caixa.querySelector('[data-cadastro="series-nfe"]')).toBeTruthy();
+    const aviso = caixa.querySelector("[data-ambiente-nfe]")!.textContent!;
+    expect(aviso).toContain("Ambiente: Homologação (teste)");
+    expect(aviso).toContain("só a homologação está liberada");
+    const celula = vistos.cadastros.find((c) => c.entidade === "series-nfe")!.celula!;
+    const texto = (v: unknown) => { const d = document.createElement("div"); const r = createRoot(d); act(() => r.render(v as any)); const t = d.textContent; act(() => r.unmount()); return t; };
+    expect(texto(celula("proximoNumero", { proximoNumero: 1234 }))).toBe("000.001.234");
+    expect(texto(celula("ambiente", { ambiente: "HOMOLOGACAO" }))).toBe("Homologação (teste)");
+    expect(texto(celula("padrao", { padrao: true }))).toBe("Padrão");
+    expect(texto(celula("padrao", { padrao: false }))).toBe("–");
+    expect(celula("serie", {})).toBeUndefined();
+    // os textos da aba também são curtos
+    const w = document.createTreeWalker(caixa, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const t = n.textContent!.trim();
+      if (t) { expect(t.length, t).toBeLessThan(110); expect(t).not.toMatch(/!|\bvocê\b|\p{Extended_Pictographic}/u); }
+    }
+  });
+
   it("os textos da tela: curtos, sem exclamação, sem emoji", async () => {
     await montar();
     await clicar(aba("conferir"));

@@ -16,6 +16,7 @@ import {
   CSOSNS, CODIGOS_CSOSN, CODIGOS_CST_PIS_COFINS, CSTS_PIS_COFINS, DESTINATARIOS, OPCOES_ORIGEM, ROTULO_DESTINATARIO, ROTULO_TIPO_NATUREZA, TIPOS_NATUREZA,
   cfopSaidaValido, formatarCest, formatarNcm, normalizarCest, normalizarGtin, normalizarNcm, normalizarNcmRegra, normalizarUnidadeTributavel,
 } from "@/lib/nfe/fiscal-produto";
+import { MENSAGEM_NUMERO, MENSAGEM_SERIE, NUMERO_NFE_MAXIMO, SERIE_MAXIMA, SERIE_MINIMA } from "@/lib/nfe/serie-nfe";
 import { ORIGEM_MERCADORIA } from "@/lib/compras/rotulos";
 import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
@@ -75,12 +76,14 @@ export const ENTIDADES_CADASTRO = [
   "os-marcadores", "classificacoes-atividade",
   // NF-e de produto (PR1): naturezas de operação e regras fiscais de saída
   "naturezas-operacao", "regras-fiscais",
+  // NF-e de produto (PR2): a série e o próximo número da NF-e
+  "series-nfe",
 ] as const;
 export type EntidadeCadastro = (typeof ENTIDADES_CADASTRO)[number];
 export type ModeloCadastro = "produto" | "servico" | "cargo" | "categoriaFinanceira" | "perfilAcesso" | "modeloEncargos" | "usuario"
   | "tipoEquipamentoCustom" | "tabelaPreco" | "termoReferenciaTemplate" | "prazoTemplate" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "kitMaterial"
   | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia" | "osMarcador" | "classificacaoAtividade"
-  | "naturezaOperacao" | "regraFiscalProduto";
+  | "naturezaOperacao" | "regraFiscalProduto" | "nfeSerie";
 export type AcaoCadastro = "listar" | "criar" | "editar" | "inativar" | "reativar";
 
 /** Basta UMA das permissões. `null` = qualquer usuário logado (catálogo lido nos seletores de outras telas). */
@@ -1249,6 +1252,36 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       cstPis: cstPisCofins("PIS"), cstCofins: cstPisCofins("COFINS"),
       ibscbsClassTrib: classTribIbsCbs, observacao: textoOpcional(2000),
     }, { naturezaId: null, produtoId: null, ncm: null, prioridade: 0, csosn: "102", aliquotaCreditoSn: null, cfop: null, cstPis: "49", cstCofins: "49", ibscbsClassTrib: null, observacao: null }),
+  },
+
+  // NF-e de produto (PR2): a série da NF-e e o próximo número dela. Só a homologação (teste) por enquanto: o
+  // ambiente não é campo, o servidor grava HOMOLOGACAO (lib/cadastros/especificos › seriesNfe). Não se exclui: o
+  // número já usado não pode voltar; a série que não serve mais fica inativa.
+  "series-nfe": {
+    entidade: "series-nfe", modelo: "nfeSerie", singular: "série", plural: "séries", feminino: true,
+    modulo: "financeiro", permissoes: PERMISSOES_FISCAL, chave: "id", rota: "/configuracoes/nfe-produto",
+    busca: ["ambiente"], buscaNumero: ["serie", "proximoNumero"], ordem: [{ padrao: "desc" }, { serie: "asc" }],
+    campos: [
+      { key: "serie", label: "Série", tipo: "inteiro", obrigatorio: true, placeholder: "Ex.: 1",
+        ajuda: "De 0 a 889. Use a mesma série que o contador indicar." },
+      { key: "proximoNumero", label: "Próximo número", tipo: "inteiro", obrigatorio: true, placeholder: "1",
+        ajuda: "O número que a próxima NF-e desta série vai receber." },
+      { key: "padrao", label: "Série padrão", tipo: "booleano",
+        rotulosBooleano: { sim: "Sim: a emissão usa esta série", nao: "Não" } },
+    ],
+    colunas: [
+      { key: "serie", label: "Série", ordenar: "serie" },
+      { key: "proximoNumero", label: "Próximo número", ordenar: "proximoNumero" },
+      { key: "ambiente", label: "Ambiente" },
+      { key: "padrao", label: "Padrão" },
+    ],
+    ...schemas({
+      serie: z.preprocess((v) => (vazio(v) ? undefined : Number(v)),
+        z.number({ required_error: "Informe a série.", invalid_type_error: MENSAGEM_SERIE }).int(MENSAGEM_SERIE).min(SERIE_MINIMA, MENSAGEM_SERIE).max(SERIE_MAXIMA, MENSAGEM_SERIE)),
+      proximoNumero: z.preprocess((v) => (vazio(v) ? undefined : Number(v)),
+        z.number({ required_error: "Informe o próximo número.", invalid_type_error: MENSAGEM_NUMERO }).int(MENSAGEM_NUMERO).min(1, MENSAGEM_NUMERO).max(NUMERO_NFE_MAXIMO, MENSAGEM_NUMERO)),
+      padrao: booleano,
+    }, { padrao: false }),
   },
 
   "motivos-urgencia": {
