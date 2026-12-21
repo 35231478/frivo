@@ -16,8 +16,10 @@ import {
   DIAS_APROXIMADA, ROTULO_TIPO_AUTOMACAO, TIPOS_AUTOMACAO, nomeDoMes,
   type Automacao, type PreferenciasConciliacao, type TipoAutomacao,
 } from "@/lib/financeiro/conciliacao";
+import { MSG_SALDO_BANCO } from "@/lib/financeiro/conciliacao-saldo";
+import type { SaldoBancoDaConta } from "@/lib/financeiro/conciliacao-saldo-server";
 
-type Janela = null | "importar" | "arquivados" | "configurar";
+type Janela = null | "importar" | "arquivados" | "configurar" | "saldos";
 interface Ctx { abrir: (j: Exclude<Janela, null>) => void }
 const ContextoConciliacao = createContext<Ctx | null>(null);
 
@@ -34,14 +36,16 @@ const capitalizar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * As janelas da conciliação bancária do detalhe da conta (docs/fluxo-extrato/proposta.md, Parte 7): Importar extrato
- * (.OFX), Lançamentos arquivados e Configurar conciliação (Preferências e Automações). `?importar=1` na URL (o "Importar" da lista de contas)
- * abre a de importar.
+ * (.OFX), Lançamentos arquivados, Configurar conciliação (Preferências e Automações) e Saldo por dia (banco x Frivo).
+ * `?importar=1` na URL (o "Importar" da lista de contas) abre a de importar.
  */
-export function JanelasConciliacao({ conta, mes, preferencias, children }: {
+export function JanelasConciliacao({ conta, mes, preferencias, saldoBanco = null, children }: {
   conta: { id: string; nome: string; tipo: string | null; ativo: boolean };
   /** O mês da tela ("AAAA-MM") */
   mes: string;
   preferencias: PreferenciasConciliacao;
+  /** PR4: o saldo do banco x Frivo do mês da tela; null = nenhum extrato importado trouxe saldo */
+  saldoBanco?: SaldoBancoDaConta | null;
   children: ReactNode;
 }) {
   const sp = useSearchParams();
@@ -63,7 +67,79 @@ export function JanelasConciliacao({ conta, mes, preferencias, children }: {
       <ImportarExtrato aberto={janela === "importar"} onFechar={fechar} conta={conta} />
       <LancamentosArquivados aberto={janela === "arquivados"} onFechar={fechar} conta={conta} mesInicial={mes} />
       <ConfigurarConciliacao aberto={janela === "configurar"} onFechar={fechar} preferencias={preferencias} />
+      {saldoBanco && <SaldoPorDia aberto={janela === "saldos"} onFechar={fechar} conta={conta} mes={mes} saldo={saldoBanco} />}
     </ContextoConciliacao.Provider>
+  );
+}
+
+const moeda = (v: number | null) => (v === null ? "—" : formatarMoeda(v));
+const tomDif = (v: number | null) => (v === null ? "text-ink-muted" : Math.round(v * 100) === 0 ? "text-ok-texto" : "text-atrasado");
+
+/**
+ * Saldo por dia (PR4): o saldo do banco (do arquivo OFX e, antes dele, pelas linhas do extrato) e o do Frivo no fim
+ * de cada dia do mês da tela que teve movimento, com a diferença. O primeiro dia com diferença fica marcado: é por
+ * onde começar a procurar o que falta conciliar ou lançar.
+ */
+function SaldoPorDia({ aberto, onFechar, conta, mes, saldo }: {
+  aberto: boolean; onFechar: () => void; conta: { nome: string }; mes: string; saldo: SaldoBancoDaConta;
+}) {
+  const marca = (dia: string) => dia === saldo.primeiroDiferente;
+  const semBanco = saldo.dias.every((d) => d.banco === null);
+  return (
+    <Modal aberto={aberto} onFechar={onFechar} titulo="Saldo do banco x Frivo" tamanho="lg">
+      <div className="space-y-3" data-janela-saldos>
+        <div>
+          <p className="text-sm font-semibold text-ink">{conta.nome} · {capitalizar(nomeDoMes(mes))}</p>
+          <p className="text-xs text-ink-muted">{MSG_SALDO_BANCO.explica}</p>
+        </div>
+        {semBanco && <p className="text-sm text-ink-muted" data-sem-saldo-banco>{MSG_SALDO_BANCO.semSaldo}</p>}
+        {/* Celular: um cartão por dia */}
+        <ul className="sm:hidden rounded-card border border-surface-border divide-y divide-surface-border" data-cartoes-saldo>
+          {saldo.dias.map((d) => (
+            <li key={d.dia} className={cn("px-3 py-2.5 text-sm space-y-1", marca(d.dia) && "bg-atrasado/5")} data-saldo-dia={d.dia}>
+              <span className="flex items-center justify-between gap-2">
+                <b className="tabular-nums">{br(d.dia)}</b>
+                {marca(d.dia) ? <StatusPill tom="atrasado" tamanho="sm">{MSG_SALDO_BANCO.comecou}</StatusPill>
+                  : d.doArquivo ? <StatusPill tom="previsto" tamanho="sm">Do arquivo</StatusPill> : null}
+              </span>
+              <span className="grid grid-cols-3 gap-2 text-xs text-ink-muted">
+                <span>Banco<b className="block text-sm text-ink tabular-nums">{moeda(d.banco)}</b></span>
+                <span>Frivo<b className="block text-sm text-ink tabular-nums">{moeda(d.frivo)}</b></span>
+                <span className="text-right">Diferença<b className={cn("block text-sm tabular-nums", tomDif(d.diferenca))}>{moeda(d.diferenca)}</b></span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden sm:block rounded-card border border-surface-border overflow-x-auto max-h-[26rem] overflow-y-auto">
+          <table className="w-full text-sm" data-tabela-saldo>
+            <thead className="bg-surface-alt text-left text-xs uppercase tracking-wide text-ink-muted sticky top-0">
+              <tr>
+                <th className="px-3 py-2">Dia</th>
+                <th className="px-3 py-2 text-right">Saldo no banco</th>
+                <th className="px-3 py-2 text-right">{MSG_SALDO_BANCO.colunaFrivo}</th>
+                <th className="px-3 py-2 text-right">Diferença</th>
+                <th className="px-3 py-2"><span className="sr-only">Situação</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {saldo.dias.map((d) => (
+                <tr key={d.dia} className={cn("border-t border-surface-border", marca(d.dia) && "bg-atrasado/5")} data-saldo-dia={d.dia}>
+                  <td className="px-3 py-2 tabular-nums">{br(d.dia)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums" title={d.banco === null ? MSG_SALDO_BANCO.semSaldo : undefined}>{moeda(d.banco)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{moeda(d.frivo)}</td>
+                  <td className={cn("px-3 py-2 text-right tabular-nums font-medium", tomDif(d.diferenca))}>{moeda(d.diferenca)}</td>
+                  <td className="px-3 py-2 text-right">
+                    {marca(d.dia) ? <StatusPill tom="atrasado" tamanho="sm">{MSG_SALDO_BANCO.comecou}</StatusPill>
+                      : d.doArquivo ? <StatusPill tom="previsto" tamanho="sm">Do arquivo</StatusPill> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex justify-end"><Button variant="outline" onClick={onFechar}>Fechar</Button></div>
+      </div>
+    </Modal>
   );
 }
 

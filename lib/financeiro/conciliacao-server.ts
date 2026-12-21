@@ -86,7 +86,7 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
   if (p.bytes.byteLength > MAX_BYTES_OFX) return falha(400, MSG_OFX.grande);
   const leitura = lerOfx(textoDoOfx(p.bytes));
   if (!leitura.ok) return falha(400, leitura.erro);
-  const { linhas, inicio, fim } = leitura.extrato;
+  const { linhas, inicio, fim, saldo } = leitura.extrato;
   if (!linhas.length) return falha(400, MSG_OFX.vazio);
   const de = inicio ?? linhas[0].data, ate = fim ?? linhas[linhas.length - 1].data;
   const r = await db.$transaction(async (tx) => {
@@ -94,6 +94,8 @@ export async function importarExtrato(p: { empresaId: string; contaId: string; u
       data: {
         empresaId: p.empresaId, contaBancariaId: conta.id, arquivoNome: p.arquivoNome.slice(0, 200) || "extrato.ofx", formato: "OFX",
         periodoInicio: diaGravado(de), periodoFim: diaGravado(ate), criadoPorId: p.usuarioId,
+        // PR4: o saldo que o banco informa no arquivo (a âncora do saldo do banco por dia)
+        saldoBanco: saldo?.valor ?? null, saldoBancoEm: saldo ? diaGravado(saldo.dia) : null,
       },
       select: { id: true },
     });

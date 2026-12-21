@@ -12,6 +12,7 @@ import { ExtratoView } from "@/components/financeiro/extrato-view";
 import { ContaFinanceiraTopo } from "@/components/financeiro/conta-financeira-topo";
 import { AbasLink } from "@/components/ui/tabs";
 import { conciliacaoDaConta, resumoConciliacaoDasContas } from "@/lib/financeiro/conciliacao-server";
+import { saldoDoBancoDaConta } from "@/lib/financeiro/conciliacao-saldo-server";
 import { AbaPendentes } from "@/components/financeiro/conciliacao/aba-pendentes";
 import { JanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { ROTULO_TIPO, ehTipoConta } from "@/lib/financeiro/contas-financeiras";
@@ -61,7 +62,9 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const dias = e.periodo.tipo === "mes" && e.periodo.dias?.de && e.periodo.dias.ate
     ? { de: e.periodo.dias.de, ate: e.periodo.dias.ate }
     : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
-  const tela = resumoConc ? await conciliacaoDaConta(empresaId, id, dias) : null;
+  const [tela, saldoBanco] = resumoConc
+    ? await Promise.all([conciliacaoDaConta(empresaId, id, dias), saldoDoBancoDaConta(empresaId, id, dias, agora)])
+    : [null, null];
   const preferencias = tela?.preferencias ?? { exata: true, aproximada: true };
   const aba = sp.aba === "movimentacoes" || sp.aba === "pendentes" ? sp.aba : resumoConc ? "pendentes" : "movimentacoes";
   const hrefAba = (a: string) => {
@@ -76,13 +79,13 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
   const diaBr = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : null);
 
   return (
-    <JanelasConciliacao conta={{ id, nome: conta.nome, tipo: ehTipoConta(conta.tipo) ? ROTULO_TIPO[conta.tipo] : null, ativo: conta.ativo }} mes={mes} preferencias={preferencias}>
+    <JanelasConciliacao conta={{ id, nome: conta.nome, tipo: ehTipoConta(conta.tipo) ? ROTULO_TIPO[conta.tipo] : null, ativo: conta.ativo }} mes={mes} preferencias={preferencias} saldoBanco={saldoBanco}>
     <div className="space-y-4">
       <ContaFinanceiraTopo
         conta={conta} periodo={periodo} hoje={hoje}
         contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, ativo: c.ativo }))}
         podeEditar={p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar")}
-        conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0 } : null}
+        conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0, saldoBanco: saldoBanco?.ultimo ?? null } : null}
       />
       <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
         { id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") },
