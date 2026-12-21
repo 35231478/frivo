@@ -16,6 +16,8 @@ import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { BuscarLancamento } from "@/components/financeiro/conciliacao/buscar-lancamento";
 import { plural } from "@/lib/texto/plural";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { SEM_PERMISSAO_CONCILIAR, SO_VER_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import {
   avisoAoConciliar, filtrarPendentes, ordenarPendentes, ROTULO_ORDEM, situacaoDoCandidato, tipoDaLinha,
   type CandidatoFrivo, type FiltroTipoPendente, type LinhaBanco, type OrdemPendentes, type SugestaoLancamento,
@@ -66,6 +68,8 @@ async function enviar(url: string, corpo: unknown): Promise<{ ok: boolean; erro?
  */
 export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, contas, sugestoes = {} }: AbaPendentesProps) {
   const janelas = useJanelasConciliacao();
+  // Conciliação PR5: sem "Conciliar extrato", a tela é só para ver (o servidor recusa do mesmo jeito)
+  const podeConc = usePermissoes().pode("financeiro", "conciliar");
   const onImportar = () => janelas?.abrir("importar");
   const onArquivados = () => janelas?.abrir("arquivados");
   const router = useRouter();
@@ -100,7 +104,8 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         <FileUp className="w-8 h-8 mx-auto text-ink-subtle" aria-hidden />
         <p className="text-sm text-ink">Importe o extrato do banco (arquivo OFX) para conciliar os lançamentos desta conta.</p>
         <p className="text-xs text-ink-muted">No site ou no aplicativo do banco, exporte o extrato no formato OFX (Money).</p>
-        {conta.ativo && <Button onClick={onImportar} data-importar-vazio><FileUp className="w-4 h-4" />Importar extrato (.OFX)</Button>}
+        {conta.ativo && podeConc && <Button onClick={onImportar} data-importar-vazio><FileUp className="w-4 h-4" />Importar extrato (.OFX)</Button>}
+        {!podeConc && <p className="text-xs text-atencao-texto" data-so-ver-conciliacao>{SEM_PERMISSAO_CONCILIAR}</p>}
       </div>
     );
   }
@@ -185,6 +190,9 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
           ))}
         </div>
 
+        {!podeConc && (
+          <p className="rounded-lg bg-atencao-claro border border-atencao px-3 py-2 text-sm text-atencao-texto" data-so-ver-conciliacao>{SO_VER_CONCILIACAO}</p>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border pb-3">
           <div className="flex flex-wrap items-center gap-2" data-barra-lote>
             <label className="inline-flex items-center gap-2 px-2 text-sm text-ink">
@@ -192,9 +200,9 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
                 onChange={() => setSel(todosMarcados ? new Set() : new Set(visiveis.map((p) => p.linha.id)))} data-selecionar-todos />
               {marcados.length ? plural(marcados.length, "selecionado", "selecionados") : "Selecionar lançamentos"}
             </label>
-            <Button size="sm" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!comPar.length || !!lote || !conta.ativo} data-lote-conciliar>Conciliar</Button>
+            <Button size="sm" onClick={conciliarLote} loading={lote === "conciliar"} disabled={!comPar.length || !!lote || !conta.ativo || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-conciliar>Conciliar</Button>
             <Button size="sm" variant="outline" onClick={desvincularLote} disabled={!comPar.length || !!lote} data-lote-desvincular><Unlink className="w-4 h-4" />Desvincular</Button>
-            <Button size="sm" variant="outline" onClick={arquivarLote} loading={lote === "arquivar"} disabled={!marcados.length || !!lote} data-lote-arquivar><Archive className="w-4 h-4" />Arquivar</Button>
+            <Button size="sm" variant="outline" onClick={arquivarLote} loading={lote === "arquivar"} disabled={!marcados.length || !!lote || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-lote-arquivar><Archive className="w-4 h-4" />Arquivar</Button>
           </div>
           <MenuAcoes rotulo="Ordenar" largura="min-w-64" dadosGatilho={{ "data-ordenar": "menu" }}
             classeGatilho="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt"
@@ -217,7 +225,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             {visiveis.map((p) => (
               <ParConciliacao key={p.linha.id} conta={conta} par={{ linha: p.linha, par: parDe(p) }} hoje={hoje} outras={outras}
                 categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} aoMudar={atualizar}
-                sugestao={sugestoes[p.linha.id] ?? null} selecionado={sel.has(p.linha.id)} onSelecionar={() => alternar(p.linha.id)}
+                sugestao={sugestoes[p.linha.id] ?? null} podeConc={podeConc} selecionado={sel.has(p.linha.id)} onSelecionar={() => alternar(p.linha.id)}
                 onBuscar={() => setBuscando(p.linha)} onDesvincular={() => setDispensados((d) => new Set(d).add(p.linha.id))} />
             ))}
           </div>
@@ -228,7 +236,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   );
 }
 
-function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, centros, aoMudar, sugestao, selecionado, onSelecionar, onBuscar, onDesvincular }: {
+function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, centros, aoMudar, sugestao, podeConc, selecionado, onSelecionar, onBuscar, onDesvincular }: {
   conta: { id: string; nome: string; ativo: boolean };
   par: ParTela;
   hoje: string;
@@ -238,6 +246,8 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
   centros: ItemCadastro[];
   aoMudar: () => void;
   sugestao: SugestaoLancamento | null;
+  /** Conciliação PR5: Financeiro › Conciliar extrato (sem ela, Conciliar, Arquivar e Pesquisar ficam travados) */
+  podeConc: boolean;
   selecionado: boolean;
   onSelecionar: () => void;
   onBuscar: () => void;
@@ -259,7 +269,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
     : !!outraContaId;
 
   async function conciliar() {
-    if (ocupado || !conta.ativo) return;
+    if (ocupado || !conta.ativo || !podeConc) return;
     if (!achado) {
       const c: Record<string, string> = {};
       if (aba === "novo") {
@@ -282,7 +292,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
   }
 
   async function arquivar() {
-    if (ocupado) return;
+    if (ocupado || !podeConc) return;
     setOcupado("arquivar");
     const r = await enviar("/api/financeiro/conciliacao/itens", { acao: "arquivar", ids: [linha.id] });
     setOcupado("");
@@ -313,13 +323,13 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-surface-border px-4 py-2.5">
           <span className="rounded bg-surface-alt px-2 py-0.5 text-xs text-ink-muted">Arquivo OFX</span>
-          <Button variant="outline" size="sm" onClick={arquivar} loading={ocupado === "arquivar"} disabled={!!ocupado} data-arquivar>Arquivar</Button>
+          <Button variant="outline" size="sm" onClick={arquivar} loading={ocupado === "arquivar"} disabled={!!ocupado || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} data-arquivar>Arquivar</Button>
         </div>
       </div>
 
       {/* Conciliar, no meio (no celular, embaixo do par) */}
       <div className="order-last lg:order-none flex items-center justify-center">
-        <Button onClick={conciliar} loading={ocupado === "conciliar"} disabled={!!ocupado || !pronto || !conta.ativo} className="w-full lg:w-auto" data-conciliar>Conciliar</Button>
+        <Button onClick={conciliar} loading={ocupado === "conciliar"} disabled={!!ocupado || !pronto || !conta.ativo || !podeConc} title={podeConc ? undefined : SEM_PERMISSAO_CONCILIAR} className="w-full lg:w-auto" data-conciliar>Conciliar</Button>
       </div>
 
       {/* Lançamento do Frivo */}
@@ -329,7 +339,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white">Lançamento encontrado</span>
               <span className="inline-flex items-center gap-3 text-sm">
-                <button type="button" onClick={onBuscar} className="font-medium text-primary-600 hover:underline" data-buscar-outro>Pesquisar outro</button>
+                <button type="button" onClick={onBuscar} disabled={!podeConc} className="font-medium text-primary-600 hover:underline disabled:opacity-50 disabled:no-underline" data-buscar-outro>Pesquisar outro</button>
                 <button type="button" onClick={onDesvincular} className="inline-flex items-center gap-1 font-medium text-ink-muted hover:text-ink" data-desvincular><Unlink className="w-3.5 h-3.5" aria-hidden />Desvincular</button>
               </span>
             </div>
@@ -355,7 +365,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
                     className={cn("rounded-md px-3 py-1 text-xs font-semibold", aba === k ? "bg-primary-600 text-white" : "text-ink hover:bg-surface-alt")}>{r}</button>
                 ))}
               </div>
-              <button type="button" onClick={onBuscar} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline" data-buscar-lancamento><Search className="w-3.5 h-3.5" aria-hidden />Pesquisar lançamento</button>
+              <button type="button" onClick={onBuscar} disabled={!podeConc} className="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline disabled:opacity-50 disabled:no-underline" data-buscar-lancamento><Search className="w-3.5 h-3.5" aria-hidden />Pesquisar lançamento</button>
             </div>
             {aba === "novo" ? (
               <div className="grid gap-3 sm:grid-cols-2">

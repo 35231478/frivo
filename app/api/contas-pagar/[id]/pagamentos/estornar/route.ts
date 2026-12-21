@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { estornarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
+import { podeConciliar } from "@/lib/financeiro/conciliacao-permissao";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -16,13 +17,15 @@ export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
+  const podeDesfazer = podeConciliar(guard.session.user!.permissoes, guard.session.user!.role);
   const corpo = z.object({ pagamentoId: z.string().min(1), motivo: z.string().max(500), desfazerConciliacao: z.boolean().optional() }).safeParse(await req.json().catch(() => ({})));
   if (!corpo.success) return NextResponse.json({ erro: "Escolha o pagamento e informe o motivo do estorno." }, { status: 400 });
   try {
     const r = await prisma.$transaction((tx) => estornarPagamentoPagar(tx, {
       empresaId: guard.session.user.empresaId, contaId: id, pagamentoId: corpo.data.pagamentoId,
       motivo: corpo.data.motivo, usuarioId: guard.session.user.id,
-      desfazerConciliacao: corpo.data.desfazerConciliacao, ofereceDesfazer: true,
+      // Desfazer a conciliação junto (Conciliação PR5): só com Conciliar extrato
+      desfazerConciliacao: corpo.data.desfazerConciliacao && podeDesfazer, ofereceDesfazer: podeDesfazer,
     }), { timeout: 20_000 });
     return NextResponse.json({ ok: true, valor: r.valor, jurosMulta: r.jurosMulta, desconto: r.desconto, conta: r.conta });
   } catch (e) {
