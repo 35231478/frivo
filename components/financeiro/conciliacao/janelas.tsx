@@ -183,6 +183,8 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
   const linhas = dados?.linhas ?? [];
   const outro = dados?.outrosMeses[0];
   const todas = linhas.length > 0 && linhas.every((l) => sel.has(l.id));
+  const alternar = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const alternarTodas = () => setSel(todas ? new Set() : new Set(linhas.map((l) => l.id)));
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo="Lançamentos arquivados" tamanho="xl">
       <div className="space-y-4" data-janela-arquivados>
@@ -220,11 +222,40 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
           <Button variant="outline" size="sm" onClick={() => void restaurar()} disabled={!sel.size || ocupado} data-restaurar>Restaurar</Button>
         </div>
         {erro && <p className="text-sm text-atrasado">{erro}</p>}
-        <div className="overflow-x-auto rounded-card border border-surface-border">
+        {/* Celular: um cartão por linha (data, origem, descrição, valor, situação e a caixa), como o resto do Frivo */}
+        <div className="sm:hidden rounded-card border border-surface-border" data-cartoes-arquivados>
+          {linhas.length > 0 && (
+            <label className="flex items-center gap-3 px-3 py-2 border-b border-surface-border bg-surface-alt text-xs font-medium text-ink-muted">
+              <input type="checkbox" aria-label="Selecionar todos" checked={todas} onChange={alternarTodas} />
+              Selecionar todos
+            </label>
+          )}
+          <ul className="divide-y divide-surface-border">
+            {!dados ? <li className="px-3 py-6 text-center text-sm text-ink-muted">Carregando…</li>
+              : linhas.length === 0 ? <li className="px-3 py-6 text-center text-sm text-ink-muted">Nenhum lançamento arquivado neste mês.</li>
+              : linhas.map((l) => (
+                <li key={l.id} className={cn("flex gap-3 px-3 py-2.5", sel.has(l.id) && "bg-primary-50/60")} data-arquivado={l.id}>
+                  <input type="checkbox" className="mt-1" aria-label={`Selecionar ${l.descricao}`} checked={sel.has(l.id)} onChange={() => alternar(l.id)} />
+                  <button type="button" onClick={() => alternar(l.id)} className="min-w-0 flex-1 text-left text-sm space-y-0.5">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="tabular-nums text-ink-muted">{br(l.dia)} · Arquivo OFX</span>
+                      <StatusPill tom="previsto" tamanho="sm">Arquivado</StatusPill>
+                    </span>
+                    <span className="block text-ink break-words">{l.descricao}</span>
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-xs text-ink-muted">{l.documento ? `Documento ${l.documento}` : ""}</span>
+                      <span className={cn("font-semibold tabular-nums whitespace-nowrap", l.valor < 0 ? "text-atrasado" : "text-ok-texto")} data-valor>{formatarMoeda(l.valor).replace("R$", "").trim()}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </div>
+        <div className="hidden sm:block overflow-x-auto rounded-card border border-surface-border">
           <table className="w-full text-sm">
             <thead className="bg-surface-alt text-xs uppercase tracking-wide text-ink-muted">
               <tr>
-                <th className="w-10 px-3 py-2"><input type="checkbox" aria-label="Selecionar todos" checked={todas} onChange={() => setSel(todas ? new Set() : new Set(linhas.map((l) => l.id)))} /></th>
+                <th className="w-10 px-3 py-2"><input type="checkbox" aria-label="Selecionar todos" checked={todas} onChange={alternarTodas} /></th>
                 <th className="px-3 py-2 text-left">Data</th><th className="px-3 py-2 text-left">Origem</th><th className="px-3 py-2 text-left">Descrição</th>
                 <th className="px-3 py-2 text-right">Valor (R$)</th><th className="px-3 py-2 text-left">Situação</th>
               </tr>
@@ -234,7 +265,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
                 : linhas.length === 0 ? <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-muted" data-sem-arquivados>Nenhum lançamento arquivado neste mês.</td></tr>
                 : linhas.map((l) => (
                   <tr key={l.id} className="border-t border-surface-border" data-arquivado={l.id}>
-                    <td className="px-3 py-2"><input type="checkbox" aria-label={`Selecionar ${l.descricao}`} checked={sel.has(l.id)} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); return n; })} /></td>
+                    <td className="px-3 py-2"><input type="checkbox" aria-label={`Selecionar ${l.descricao}`} checked={sel.has(l.id)} onChange={() => alternar(l.id)} /></td>
                     <td className="px-3 py-2 tabular-nums whitespace-nowrap">{br(l.dia)}</td>
                     <td className="px-3 py-2 whitespace-nowrap">Arquivo OFX</td>
                     <td className="px-3 py-2">{l.descricao}{l.documento && <span className="block text-xs text-ink-muted">Documento {l.documento}</span>}</td>
