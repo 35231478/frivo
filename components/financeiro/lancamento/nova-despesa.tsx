@@ -10,6 +10,15 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { Dica } from "@/components/ui/dica";
 import { lerBoleto } from "@/lib/financeiro/boleto";
 import { contraparteDaDespesa } from "@/lib/financeiro/lancamento";
+import { PageHeader } from "@/components/ui/page-header";
+import { AvisoLeitura, BotaoLerDocumento, CampoChaveNfe, cadastroDoFornecedor, perguntaDuplicidade, preenchimentoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
+import { confirmar } from "@/components/ui/avisos";
+import { documentoPendente } from "@/components/financeiro/lancamento/documento-pendente";
+import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
+import { TAMANHO_MAX_ANEXO_RECEBER } from "@/lib/financeiro/anexos-receber";
+
+/** O módulo Frivo IA (lib/modulos/catalogo.ts; o mesmo de MODULO_IA, que mora num arquivo do servidor) */
+const MODULO_IA = "frivoIa";
 
 const AJUDA_VALOR_ESTIMADO = "Para energia, água e cartão: cada conta nasce com o valor previsto e marcada a confirmar. O ajuste vem com o boleto.";
 
@@ -60,9 +69,37 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
  * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
  * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-export function NovaDespesa({ contaPadraoId, copia }: { contaPadraoId?: string | null; copia?: CamposDaConta }) {
+export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
+  contaPadraoId?: string | null;
+  copia?: CamposDaConta;
+  /** O documento lido no chat da Frivo IA (?documento=): a tela abre preenchida com ele (documento-pendente) */
+  documentoId?: string | null;
+  /** O cabeçalho da página (título, ⓘ e voltar): aqui, para levar o botão Ler documento ao lado do título */
+  cabecalho?: { titulo: string; dica?: string; voltar: string };
+}) {
   const { pode } = usePermissoes();
-  const comObra = useModulos().tem("projetos") && pode("projetos", "visualizar");
+  const modulos = useModulos();
+  const comObra = modulos.tem("projetos") && pode("projetos", "visualizar");
+  // Ler documento (Frivo IA, Fase 2): só na Nova em branco (não no Clonar) e com o módulo Frivo IA ligado
+  const comLeitura = !copia && modulos.tem(MODULO_IA);
+  const [leitura, setLeitura] = useState<LeituraCompleta | null>(null);
+  // O arquivo lido vai para a aba Anexo (o PDF acima do limite dos anexos fica de fora, com o aviso)
+  const [arquivoLido, setArquivoLido] = useState<File | null>(null);
+  const [versaoLeitura, setVersaoLeitura] = useState(0);
+  const aoLer = (l: LeituraCompleta, arquivo: File | null) => {
+    setLeitura(l); setArquivoLido(arquivo); setVersaoLeitura((v) => v + 1);
+    setBoleto(l.leitura.tipo === "BOLETO" ? l.leitura.linhaDigitavel ?? "" : "");
+  };
+  // Veio do chat da Frivo IA: a leitura já feita lá abre aqui (a mesma do Ler documento); sem ela, a Nova em branco
+  useEffect(() => {
+    if (!comLeitura) return;
+    const d = documentoPendente(documentoId);
+    if (d) aoLer(d.leitura, d.arquivo);
+  }, [documentoId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // O PDF lido pode ter até 10 MB; os anexos, até 5 MB (o XML e a foto reduzida sempre cabem)
+  const anexoGrande = !!arquivoLido && arquivoLido.size > TAMANHO_MAX_ANEXO_RECEBER;
+  const avisoAnexo = anexoGrande ? `O arquivo tem mais de ${Math.round(TAMANHO_MAX_ANEXO_RECEBER / 1024 / 1024)} MB e não vai anexado na conta.` : null;
+  const chaveNfe = leitura?.leitura.chaveNfe ?? null;
   const [pedidoCompraId, setPedidoCompraId] = useState("");
   const [projetoId, setProjetoId] = useState("");
   const [boleto, setBoleto] = useState("");
@@ -72,12 +109,23 @@ export function NovaDespesa({ contaPadraoId, copia }: { contaPadraoId?: string |
   // A linha digitável é de UMA conta: com parcelas ou repetindo, cada conta recebe a dela depois
   const comBoleto = (e: EstadoDoLancamento) => e.forma === "BOLETO" && !e.parcelado && !e.repetindo;
 
-  return (
-    <FormLancamento tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
+  const formulario = (
+    // A leitura troca a tela inteira pelo que foi lido (key): os campos entram preenchidos e marcados
+    <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
+      documento={leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : undefined}
+      cadastroContraparte={leitura ? cadastroDoFornecedor(leitura) : null}
+      aoSalvar={() => { setLeitura(null); setArquivoLido(null); }}
       encaixes={{
+        antesDasInformacoes: leitura ? <AvisoLeitura leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null,
         // Pedido de compra é do fornecedor: com um colaborador escolhido, não há o que buscar
         aoLadoDaContraparte: (e) => <CampoPedidoCompra fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? ""} valor={pedidoCompraId} onChange={setPedidoCompraId} />,
-        fimDasInformacoes: comObra ? <CampoObra valor={projetoId} onChange={setProjetoId} /> : null,
+        // Obra e, quando a conta vem de uma NF-e lida, a chave dela no campo dela
+        fimDasInformacoes: chaveNfe ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 [&_.max-w-md]:max-w-none">
+            {comObra && <CampoObra valor={projetoId} onChange={setProjetoId} />}
+            <CampoChaveNfe chave={chaveNfe} />
+          </div>
+        ) : comObra ? <CampoObra valor={projetoId} onChange={setProjetoId} /> : null,
         abaixoDaForma: (e) => comBoleto(e) ? (
           // id: o "Adicionar boleto" do detalhe abre a edição aqui (#boleto)
           <div id="boleto" className="max-w-xl scroll-mt-20">
@@ -94,6 +142,8 @@ export function NovaDespesa({ contaPadraoId, copia }: { contaPadraoId?: string |
           </label>
         ),
       }}
+      // Duplicidade: o documento lido que já tem conta pergunta antes de gravar
+      confirmarAntesDeSalvar={leitura?.duplicadas?.length ? () => confirmar(perguntaDuplicidade(leitura.duplicadas)) : undefined}
       validarEncaixes={(e): Record<string, string> => {
         // O boleto é conferido aqui também (o dígito errado não chega ao servidor)
         if (!comBoleto(e) || !boleto.replace(/\D/g, "")) return {};
@@ -105,7 +155,17 @@ export function NovaDespesa({ contaPadraoId, copia }: { contaPadraoId?: string |
         ...(comObra && { projetoId: projetoId || null }),
         boleto: comBoleto(e) ? boleto.trim() || null : null,
         ...(e.repetindo && valorEstimado && { valorEstimado: true }),
+        // A chave da NF-e lida vai junto (gravada em cada conta; a repetição não a leva)
+        ...(!e.repetindo && chaveNfe && { chaveNfe }),
       })}
     />
+  );
+  if (!cabecalho) return formulario;
+  return (
+    <>
+      <PageHeader title={cabecalho.titulo} dica={cabecalho.dica} backHref={cabecalho.voltar}
+        actions={comLeitura ? <BotaoLerDocumento onLido={aoLer} /> : undefined} />
+      {formulario}
+    </>
   );
 }

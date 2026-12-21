@@ -3,14 +3,15 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Ban, Loader2, RotateCcw, AlertTriangle, Info } from "lucide-react";
+import { Ban, Check, Loader2, RotateCcw, AlertTriangle, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { Acao } from "@/lib/permissoes";
-import { textoInativar as textoPadraoInativar, textoReativar as textoPadraoReativar } from "@/lib/cadastros/regras-arquivar";
+import { entidadeENome, textoInativar as textoPadraoInativar, textoReativar as textoPadraoReativar } from "@/lib/cadastros/regras-arquivar";
+import { AVISO_SEM_USO, soAvisoSemUso } from "@/lib/cadastros/impacto-textos";
 
 /**
  * Botão "Inativar / Reativar" com confirmação, para cadastros com soft-delete
@@ -131,7 +132,7 @@ export function InativarRegistro({
     <>
       {variante === "oculto" ? null : variante === "icone" ? (
         <button
-          type="button" title={`${rotulo} ${entidade}`} aria-label={`${rotulo} ${entidade}`} onClick={abrir}
+          type="button" title={`${rotulo} ${entidade}`} aria-label={`${rotulo} ${entidadeENome(entidade, nome)}`} onClick={abrir}
           className={cn("p-1.5 rounded-md text-ink-muted hover:bg-surface-alt", ALVO_TOQUE, ativo ? "hover:text-atrasado" : "hover:text-ok")}
           data-inativar-registro={ativo ? "inativar" : "reativar"} {...atributos}
         >
@@ -153,7 +154,7 @@ export function InativarRegistro({
       {/* Pelo portal, no <body>: dentro de um cabeçalho com desfoque (backdrop-blur, como o da ficha do
           cliente) o "fixed" do modal ficaria preso ao cabeçalho e cortado pela barra do topo */}
       {aberto && typeof document !== "undefined" && createPortal(
-      <Modal aberto={aberto} onFechar={fechar} titulo={titulo ?? (rotulo === (ativo ? "Inativar" : "Reativar") ? padrao.titulo : `${rotulo} ${entidade} ${nome}?`)} tamanho="sm">
+      <Modal aberto={aberto} onFechar={fechar} titulo={titulo ?? (rotulo === (ativo ? "Inativar" : "Reativar") ? padrao.titulo : `${rotulo} ${entidadeENome(entidade, nome)}?`)} tamanho="sm">
         <div className="space-y-4" onClick={(e) => e.stopPropagation()}>
           <p className="text-sm text-ink">
             {ativo
@@ -222,6 +223,10 @@ export function InativarRegistro({
  */
 export function AvisosImpacto({ avisos, titulo = "Antes de confirmar, saiba que:" }: { avisos?: string[] | null; titulo?: string }) {
   if (!avisos?.length) return null;
+  // VO-11: "não está em uso" sozinho é a notícia boa, numa linha neutra (não no bloco de alerta)
+  if (soAvisoSemUso(avisos)) {
+    return <p data-sem-uso className="flex items-center gap-1.5 text-sm text-ink-muted"><Check className="w-4 h-4 text-ok" aria-hidden /> {AVISO_SEM_USO}</p>;
+  }
   return (
     <div data-avisos className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">
       <p className="flex items-center gap-1.5 font-semibold"><Info className="w-4 h-4" /> {titulo}</p>

@@ -19,5 +19,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     id, ator.empresaId,
     { nome: String(b.nome ?? ""), selfie: String(b.selfie ?? "") },
     { ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent") },
+    undefined,
+    { podeDisciplinar: ator.podeDisciplinar },
   ));
 }

@@ -32,6 +32,31 @@ import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
 type SP = Record<string, string | undefined>;
 
 /**
+ * VF-23: os valores de enum do banco que a URL pode trazer. Um valor que não existe (link antigo, digitado à mão) é
+ * ignorado, como se o filtro não viesse: o Prisma recusa enum desconhecido, e a tela caía em "Algo deu errado" e o
+ * Exportar em erro 500. O teste (url-filtro-enum) confere cada lista com o schema.
+ */
+export const ENUMS_DA_URL = {
+  statusOs: ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA", "CONCLUIDA", "CANCELADA"],
+  prioridade: ["BAIXA", "NORMAL", "ALTA", "URGENTE", "CRITICO"],
+  tipoOrcamento: ["COMUM", "PROPOSTA_CONTRATO"],
+  formaPagamento: ["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"],
+  statusContaPagar: ["PENDENTE", "PAGO_PARCIAL", "PAGO_TOTAL", "VENCIDO", "CANCELADO"],
+  tipoMedicao: ["MENSAL_FIXO", "ADICIONAL", "FATURA_UNICA"],
+  statusMedicao: ["RASCUNHO", "AGUARDANDO_APROVACAO", "APROVADA", "AGUARDANDO_PC", "PC_RECEBIDO", "NF_EMITIDA", "BOLETO_GERADO", "PAGO", "CANCELADA"],
+} as const satisfies Record<string, readonly string[]>;
+
+/** O valor da URL, se for do enum; senão, nada */
+export const doEnum = (valor: string | undefined, lista: readonly string[]) => (valor && lista.includes(valor) ? valor : undefined);
+/** "A,B,C" da URL, só com os valores do enum */
+export const listaDoEnum = (valor: string | undefined, lista: readonly string[]) => (valor ?? "").split(",").filter((v) => lista.includes(v));
+/** Número da URL (valor mínimo e máximo); texto, vazio ou infinito: nada (VF-23, o Prisma recusa NaN) */
+export const numeroDaUrl = (valor: string | undefined) => {
+  const n = valor ? Number(valor) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/**
  * "Mostrar cancelados" (padrão da casa, compartilhado): por padrão as listas escondem os registros
  * cancelados — eles continuam existindo (auditoria/fiscal) e saem dos totais; `?cancelados=1` (o
  * filtro em "Mais filtros") os traz de volta. Também aceita o `inativos=1` antigo de Orçamentos.
@@ -69,8 +94,8 @@ export function periodoOrdens(sp: SP, agora = new Date()) {
  * cada OS, que o banco não calcula; a classificação é a regra única de lib/atendimento/prazo.ts.
  */
 export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAtendimento: string[] | null = null) {
-  const statusList = (sp.status ?? "").split(",").filter(Boolean);
-  const prioridadeList = (sp.prioridade ?? "").split(",").filter(Boolean);
+  const statusList = listaDoEnum(sp.status, ENUMS_DA_URL.statusOs);
+  const prioridadeList = listaDoEnum(sp.prioridade, ENUMS_DA_URL.prioridade);
   const where: any = { empresaId };
   // Sem filtro de status, OS inativadas (CANCELADA) ficam fora; o chip "Cancelada" as mostra
   if (statusList.length) where.status = { in: statusList };
@@ -190,7 +215,8 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   if (sp.validade === FILTRO_VENCENDO) e.push(whereOrcamentoVencendo(hojeDiaCivil(agora), diasVencendo));
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOrcamentoAguardando());
   if (e.length) where.AND = e;
-  if (sp.tipo) where.tipo = sp.tipo;
+  const tipoOrcamento = doEnum(sp.tipo, ENUMS_DA_URL.tipoOrcamento);
+  if (tipoOrcamento) where.tipo = tipoOrcamento;
   if (sp.dataInicio || sp.dataFim) {
     where.criadoEm = periodoInstanteBR(sp.dataInicio, sp.dataFim) ?? {};
   }
@@ -221,8 +247,9 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   if (sp.clienteId) where.clienteId = sp.clienteId;
   const vigencia = periodoDiaCivil(sp.vigenciaInicio, sp.vigenciaFim);
   if (vigencia) where.dataInicio = vigencia;
-  if (sp.valorMin) where.valorMensal = { ...(where.valorMensal ?? {}), gte: Number(sp.valorMin) };
-  if (sp.valorMax) where.valorMensal = { ...(where.valorMensal ?? {}), lte: Number(sp.valorMax) };
+  const minimoContrato = numeroDaUrl(sp.valorMin), maximoContrato = numeroDaUrl(sp.valorMax);
+  if (minimoContrato !== undefined) where.valorMensal = { ...(where.valorMensal ?? {}), gte: minimoContrato };
+  if (maximoContrato !== undefined) where.valorMensal = { ...(where.valorMensal ?? {}), lte: maximoContrato };
   // Filtro de status: valores diretos do enum + computados (VENCIDO/VENCENDO)
   const STATUS_ENUM = ["ATIVO", "SUSPENSO", "ENCERRADO", "CANCELADO", "EM_RENOVACAO", "AGUARDANDO_ASSINATURA"];
   if (sp.status && STATUS_ENUM.includes(sp.status)) where.status = sp.status;
@@ -298,7 +325,8 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   // categoria (e pelo centro) da maior linha, que é o que a conta guarda nos campos de sempre
   if (sp.categoria) and.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
   if (sp.centro) and.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
-  if (sp.forma) where.formaPagamento = sp.forma;
+  const forma = doEnum(sp.forma, ENUMS_DA_URL.formaPagamento);
+  if (forma) where.formaPagamento = forma;
   // PR 6: a Conta (de recebimento), pelo cadastro: "contas=id1,id2,branco" ("branco" = sem conta; sem o parâmetro =
   // todas). O texto livre "Banco" saiu: o texto antigo é achado pela busca
   const contas = contasDoFiltro(sp.contas);
@@ -323,8 +351,9 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   if (recebimento) and.push(condRecebidaNoPeriodo(recebimento));
   if (sp.recorrencia === "SIM") and.push({ recorrenciaId: { not: null } });
   else if (sp.recorrencia === "NAO") and.push({ recorrenciaId: null });
-  if (sp.valorMin) where.valor = { ...(where.valor ?? {}), gte: Number(sp.valorMin) };
-  if (sp.valorMax) where.valor = { ...(where.valor ?? {}), lte: Number(sp.valorMax) };
+  const minimo = numeroDaUrl(sp.valorMin), maximo = numeroDaUrl(sp.valorMax);
+  if (minimo !== undefined) where.valor = { ...(where.valor ?? {}), gte: minimo };
+  if (maximo !== undefined) where.valor = { ...(where.valor ?? {}), lte: maximo };
   const venc = periodoDiaCivil(sp.vencDe, sp.vencAte);
   if (venc) where.dataVencimento = { ...(where.dataVencimento ?? {}), ...venc };
   const statusSel = (sp.status ?? "").split(",").filter(Boolean);
@@ -542,7 +571,8 @@ export interface ExtrasPagar { idsVeiculo?: string[] }
 /** where de Contas a Pagar a partir da URL (os filtros da tela e, no P6, os do "Mais filtros" do Conta Azul). */
 export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar = {}) {
   const where: any = { empresaId };
-  if (sp.status) where.status = sp.status;
+  const status = doEnum(sp.status, ENUMS_DA_URL.statusContaPagar);
+  if (status) where.status = status;
   // Cancelados fora da lista padrão (continuam existindo; já saem dos cards/totais). Filtrar o status
   // "Cancelado" ou marcar "Mostrar cancelados" os traz de volta.
   else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADO" };
@@ -578,7 +608,8 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   const origem = condOrigemPagar(sp.origem, extras.idsVeiculo);
   if (origem) porRateio.push(origem);
   // P6, Mais filtros do Conta Azul: forma, data do lançamento, previsão, pagamento, recorrência, boleto, valor
-  if (sp.forma) where.formaPagamento = sp.forma;
+  const forma = doEnum(sp.forma, ENUMS_DA_URL.formaPagamento);
+  if (forma) where.formaPagamento = forma;
   // Como no receber (#759): "Data do lançamento" é a data da despesa (a competência; sem ela, o vencimento, como na
   // Visão de competência) e "Data de cadastro" é quando foi criada no sistema
   const lancamento = periodoDiaCivil(sp.lancDe, sp.lancAte);
@@ -596,8 +627,9 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   // P7: situação do agendamento (agendada = marcada e ainda não paga nem cancelada, como o selo da lista)
   if (sp.agendado === "SIM") porRateio.push({ agendadoEm: { not: null }, status: { notIn: ["PAGO_TOTAL", "CANCELADO"] } });
   else if (sp.agendado === "NAO") porRateio.push({ OR: [{ agendadoEm: null }, { status: { in: ["PAGO_TOTAL", "CANCELADO"] } }] });
-  if (sp.valorMin && !Number.isNaN(Number(sp.valorMin))) porRateio.push({ valorTotal: { gte: Number(sp.valorMin) } });
-  if (sp.valorMax && !Number.isNaN(Number(sp.valorMax))) porRateio.push({ valorTotal: { lte: Number(sp.valorMax) } });
+  const minimo = numeroDaUrl(sp.valorMin), maximo = numeroDaUrl(sp.valorMax);
+  if (minimo !== undefined) porRateio.push({ valorTotal: { gte: minimo } });
+  if (maximo !== undefined) porRateio.push({ valorTotal: { lte: maximo } });
   if (porRateio.length) where.AND = [...(where.AND ?? []), ...porRateio];
   if (sp.dataInicio || sp.dataFim) {
     where.dataVencimento = {};
@@ -687,10 +719,12 @@ export const whereItemDeObra = (empresaId: string) => ({
 
 export function whereMedicoes(empresaId: string, sp: SP, periodo: { gte?: Date | null; lt?: Date | null } = {}) {
   const where: any = { empresaId };
-  if (sp.status) where.status = sp.status;
+  const status = doEnum(sp.status, ENUMS_DA_URL.statusMedicao);
+  if (status) where.status = status;
   else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADA" };
   if (sp.clienteId) where.clienteId = sp.clienteId;
-  if (sp.tipo) where.tipo = sp.tipo;
+  const tipo = doEnum(sp.tipo, ENUMS_DA_URL.tipoMedicao);
+  if (tipo) where.tipo = tipo;
   if (sp.origem === ORIGEM_OBRA) where.itens = { some: whereItemDeObra(empresaId) };
   if (periodo.gte || periodo.lt) where.criadoEm = { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) };
   const e: object[] = [];

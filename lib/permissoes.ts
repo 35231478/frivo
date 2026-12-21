@@ -9,7 +9,7 @@ export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
   | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto"
-  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos"
+  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir"
   | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
@@ -56,6 +56,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   enviarRelatorio: "Enviar relatório ao cliente",
   conferirMateriais: "Conferir materiais do campo",
   concluirSemFotos: "Concluir sem as fotos mínimas",
+  reabrir: "Reabrir OS",
   tratarParado: "Tratar equipamento parado",
   tratarAtencao: "Tratar equipamento em atenção",
   tratarReclamacao: "Tratar reclamação do cliente",
@@ -89,7 +90,10 @@ export const SECOES: SecaoDef[] = [
       // das fotos mínimas do tipo de OS (lib/tecnico/fotos-minimas); o servidor confere de novo e o histórico da OS diz
       // quem pulou. Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga; o administrador tem sempre; o
       // perfil Supervisor novo nasce com ela; o Técnico não.
-      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio", "conferirMateriais", "concluirSemFotos"] },
+      // reabrir (REABRIR OS, 19/12): "Reabrir" na OS e na atividade concluídas, com motivo (lib/os/reabrir.ts). O
+      // Administrador tem por padrão (o SQL 2027-06-20_ordens_reabrir.sql liga nos perfis Administrador já gravados);
+      // os outros perfis o dono liga na tela.
+      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio", "conferirMateriais", "concluirSemFotos", "reabrir"] },
       // CHAT-1: a tela Conversas por PESSOA (a conversa com cada técnico, com e sem OS): ver e enviar. As mensagens com
       // OS seguem também a permissão de OS e o "Ver só os próprios"; a visão por OS pede só "OS › Visualizar". Perfil
       // gravado antes não a tem (nenhum UPDATE em perfis): o administrador liga na tela; o administrador tem sempre.

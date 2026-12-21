@@ -10,6 +10,7 @@ import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 import { aoAprovarOrcamento } from "@/lib/orcamentos/aprovado-server";
 import { getPortalSession } from "@/lib/auth-portal";
 import { contatoQueAprovou } from "@/lib/portal/orcamento-local-server";
+import { orcamentoVencidoNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 
 /**
  * Aceite digital no link público: nome, CPF e assinatura de quem aprova, com data/hora, IP e
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
 
   const orcamento = await prisma.orcamento.findUnique({ where: { tokenPublico: token } });
   if (!orcamento) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  if (await orcamentoVencidoNoLink(orcamento)) return respostaLinkVencido();
   if (orcamento.status !== "ENVIADO") {
     return NextResponse.json(
       { erro: "Este orçamento não está disponível para aprovação" },

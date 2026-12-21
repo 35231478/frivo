@@ -56,7 +56,7 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     expect(SECOES_CONFIGURACOES.map((s) => s.label)).toEqual(["Empresa", "Usuários e acesso", "Equipe de campo", "Operação", "Comercial e financeiro", "Clientes e comunicação"]);
     const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.map((i) => i.label)]);
     expect(sub("empresa")).toEqual([
-      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Tela inicial", "Implantação"]],
+      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Frivo IA", "Tela inicial", "Implantação"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
       // A Padronização de digitação saiu (08/12): a correção é na hora, ligada em Preferências
       ["Avançado", true, ["Numeração de documentos", "Exportar dados"]],
@@ -160,7 +160,8 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
     // O operador com TODAS as permissões vê tudo, menos o que é só do administrador (Exportar dados)
     // O WhatsApp fica de fora: o módulo dele nasce desligado (e é o estado padrão também sem banco)
     // Documentos da empresa tem módulo próprio, que também nasce desligado
-    const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp" && i.id !== "documentos-empresa");
+    // O Frivo IA (19/12) também: o uso do mês só aparece com o módulo ligado
+    const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp" && i.id !== "documentos-empresa" && i.id !== "frivo-ia");
     expect(el.props.visiveis).toEqual(semModuloDesligado.filter((i) => !i.soAdmin).map((i) => i.id));
     logar(permissoesTotais(), "ADMIN");
     expect((await pagina({})).props.visiveis).toEqual(semModuloDesligado.map((i) => i.id));

@@ -19,6 +19,7 @@ import { CONCLUSAO_MAX, conferirHorarios } from "@/lib/os/ficha/editar-atividade
 import { formatarDataHora } from "@/lib/utils";
 import { diaNoHistorico, mudancasEntre } from "@/lib/os/ficha/historico-field";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
+import { MSG_USE_REABRIR } from "@/lib/os/reabrir";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -40,6 +41,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 403 });
 
   const { status, titulo, tipoOsId, tecnicoId, dataAgendada, duracaoMin, observacao, resumo, prazo } = body;
+  // REABRIR OS (19/12): tirar a atividade de Concluída só pelo "Reabrir" (permissão própria, motivo no histórico,
+  // descarte do que a conclusão gerou e trava do que já saiu da empresa; POST /api/ordens/[id]/reabrir)
+  if (existente.status === "CONCLUIDA" && status !== undefined && status !== "CONCLUIDA")
+    return NextResponse.json({ erro: MSG_USE_REABRIR }, { status: 409 });
   if (prazo !== undefined && prazo !== null && prazo !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(String(prazo)))
     return NextResponse.json({ erro: "Prazo inválido." }, { status: 400 });
 
@@ -90,7 +95,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   // Trava da conclusão: pelo menos 1 equipamento ATENDIDO e, em cada atendido, o checklist do tipo
   // respondido (com a foto/observação que o item pede) e o formulário obrigatório preenchido. A
-  // mensagem diz exatamente o que falta, equipamento por equipamento. Reabrir não apaga nada.
+  // mensagem diz exatamente o que falta, equipamento por equipamento.
   if (status === "CONCLUIDA" && existente.status !== "CONCLUIDA") {
     const trava = await travaConclusao(empresaId, id, atividadeId);
     if (trava) return respostaAcao(trava);

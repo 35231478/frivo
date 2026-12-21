@@ -90,7 +90,7 @@ describe("aba Financeiro da OS avulsa concluída", () => {
   it("sem o atalho de aba: o texto ainda aponta o lugar", async () => {
     const { OsFinanceiro } = await import("@/components/os/os-financeiro");
     await montar(createElement(OsFinanceiro, props({ faturamento: faturamento(0) }) as any));
-    expect(document.querySelector("[data-nada-a-faturar]")!.textContent).toContain("Marque os itens executados na aba Comercial.");
+    expect(document.querySelector("[data-nada-a-faturar]")!.textContent).toContain("Marque os itens executados na aba Serviços."); // VO-16: a aba Comercial virou Produtos e Serviços
     expect(document.querySelector("[data-ir-comercial]")).toBeNull();
   });
 

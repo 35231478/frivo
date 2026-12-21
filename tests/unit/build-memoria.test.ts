@@ -16,11 +16,12 @@ describe("heap do next build (scripts/build.mjs)", () => {
     expect(nodeOptionsDoBuild({ VERCEL: "" })).toBe(`--max-old-space-size=${HEAP_COM_TIPOS_MB}`); // vazio = fora da Vercel
   });
 
-  it("cabe na máquina de 8 GB da Vercel com folga; a checagem de tipos do next build (CI e local) com 8 GB", () => {
+  it("cabe na máquina de 8 GB da Vercel com folga; a checagem de tipos do next build (CI e local) com 12 GB", () => {
     expect(HEAP_VERCEL_MB).toBeLessThanOrEqual(4096);
     expect(HEAP_VERCEL_MB).toBeGreaterThanOrEqual(2048);
     // 06/12: a checagem de tipos chegou a 6,6 GB de RSS na master e estourou o teto de 6 GB no CI (runner de 16 GB)
-    expect(HEAP_COM_TIPOS_MB).toBe(8192);
+    // 20/12: chegou a 8,8 GB e estourou o teto de 8 GB (#1170); o runner tem 16 GB e a compilação já terminou
+    expect(HEAP_COM_TIPOS_MB).toBe(12288);
   });
 
   it("na Vercel o teto é sempre o do script: o herdado sai, com hífen OU underline (o painel tinha --max_old_space_size=8192)", () => {
@@ -91,9 +92,20 @@ describe("next.config: tipos e lint no next build", () => {
     expect(tc).toMatch(/--max-old-space-size=10240/);
   });
 
-  it("o Postgres dos testes vem do espelho público da AWS, não do Docker Hub (429 por limite anônimo derrubava os shards)", () => {
-    const imagens = [...ler(".github/workflows/ci.yml").matchAll(/^\s*image:\s*(\S+)/gm)].map((m) => m[1]);
-    expect(imagens).toContain("public.ecr.aws/docker/library/postgres:16");
-    for (const img of imagens) expect(img).toMatch(/^public\.ecr\.aws\//);
+  it("o Postgres dos testes não depende de um registro só (Docker Hub deu 429; o espelho da AWS, Data limit exceeded)", () => {
+    const ci = ler(".github/workflows/ci.yml");
+    // nada de "services:" com imagem fixa: o job usa a ação que tenta os espelhos
+    expect([...ci.matchAll(/^\s*image:\s*(\S+)/gm)]).toHaveLength(0);
+    expect(ci).toMatch(/uses: \.\/\.github\/actions\/postgres/);
+    const acao = ler(".github/actions/postgres/action.yml");
+    for (const img of ["public.ecr.aws/docker/library/postgres:16", "mirror.gcr.io/library/postgres:16", "docker.io/library/postgres:16"]) expect(acao).toContain(img);
+    expect(acao).toMatch(/max_locks_per_transaction/);
+  });
+
+  it("todo checkout do CI tem nova tentativa (503 do GitHub derrubava o job)", () => {
+    const ci = ler(".github/workflows/ci.yml");
+    const jobs = ["typecheck", "testes", "build"];
+    expect(ci.match(/id: checkout1\n\s+continue-on-error: true/g)).toHaveLength(jobs.length);
+    expect(ci.match(/if: steps\.checkout1\.outcome == 'failure' && steps\.checkout2\.outcome == 'failure'\n/g)?.length).toBeGreaterThanOrEqual(jobs.length);
   });
 });

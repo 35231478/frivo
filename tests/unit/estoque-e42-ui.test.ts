@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Estoque E4.2 — as telas num DOM de verdade, API simulada:
- *  - "Material da OS" (aba Materiais & Compras): "Informar consumo" abre os campos com o separado como padrão; menos vira
+ *  - "Material da OS" (aba Movimentações): "Informar consumo" abre os campos com o separado como padrão; menos vira
  *    sobra pendente de devolução, mais avisa e pede confirmação; o POST leva a quantidade consumida; a lista acompanha
  *    (consumido X, pend. devolução, por quem · quando); "Desfazer" manda o DELETE; OS finalizada não desfaz; sem a
  *    permissão não informa; a pílula "trava a conclusão" só com a amarra ligada;
@@ -79,7 +79,7 @@ const campo = (id: string) => linha(id).querySelector<HTMLInputElement>("[data-c
 const posts = () => chamadas.filter((c) => c.metodo === "POST").map((c) => c.corpo);
 const remontar = async (el: ReactElement) => { await act(async () => { root.unmount(); }); caixa.remove(); await montar(el); };
 
-describe("E4.2 — consumo na OS (aba Materiais & Compras)", () => {
+describe("E4.2 — consumo na OS (aba Movimentações)", () => {
   it("'Informar consumo': padrão = o separado; menos vira sobra, mais pede confirmação; POST com o consumido; a lista acompanha (consumido, pend. devolução, por quem); 'Desfazer' manda o DELETE", async () => {
     const { OsSeparacao } = await import("@/components/os/os-separacao");
     const onMudou = vi.fn();
@@ -164,7 +164,7 @@ describe("E4.2 — a amarra em Configurações", () => {
     const dica = document.querySelector('[data-dica][aria-label="Ajuda: Exigir prestação de contas de material para finalizar a OS"]');
     expect(dica).toBeTruthy();
     const balao = document.getElementById(dica!.getAttribute("aria-describedby")!);
-    expect(txt(balao)).toBe("Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Materiais & Compras). Desligado: a OS mostra o que falta, mas não trava.");
+    expect(txt(balao)).toBe("Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). Desligado: a OS mostra o que falta, mas não trava.");
     const sw = rotulo!.querySelector<HTMLInputElement>("input[type='checkbox'], button[role='switch']");
     expect(sw).toBeTruthy();
     expect(sw!.getAttribute("aria-checked") ?? String((sw as HTMLInputElement).checked)).toBe("false");

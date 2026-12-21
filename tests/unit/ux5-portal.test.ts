@@ -65,7 +65,7 @@ describe.skipIf(!URL_PG)("UX-5 — portal que cobra sozinho (PostgreSQL real)", 
 
   it("Y13: token válido define a senha nova (bcrypt), zera a provisória e MORRE no segundo uso", async () => {
     const c = await contato();
-    const token = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha });
+    const token = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email });
 
     const v = await rec.verificarTokenPortal(token);
     expect(v.ok).toBe(true);
@@ -84,12 +84,12 @@ describe.skipIf(!URL_PG)("UX-5 — portal que cobra sozinho (PostgreSQL real)", 
 
   it("Y13: adulterado, expirado, de usuário INTERNO e de contato revogado não valem", async () => {
     const c = await contato();
-    const token = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha });
+    const token = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email });
 
     // Assinatura adulterada
     expect((await rec.verificarTokenPortal(token.slice(0, -2) + "zz")).ok).toBe(false);
     // Expirado (gerado 2 h no passado)
-    const velho = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now() - 2 * 3600_000);
+    const velho = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now() - 2 * 3600_000);
     expect(await rec.verificarTokenPortal(velho)).toEqual({ ok: false, erro: "expirado" });
 
     // Token de USUÁRIO INTERNO (mesma assinatura HMAC, sem a marca do portal) NÃO entra
@@ -159,7 +159,7 @@ describe.skipIf(!URL_PG)("UX-5 — portal que cobra sozinho (PostgreSQL real)", 
       return { status: res.status, json: await res.json() };
     };
     const c = await contato();
-    const token = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha });
+    const token = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email });
     const fraca = await chamarDefinir({ token, senha: "curta" });
     expect(fraca.status).toBe(400);
     const ruim = await chamarDefinir({ token: "abc.def", senha: "senha-valida-1" });
@@ -179,8 +179,8 @@ describe.skipIf(!URL_PG)("UX-5 — portal que cobra sozinho (PostgreSQL real)", 
       return el.props.children.props.children.props.erroDoLink as string | undefined;
     };
     const c = await contato();
-    const valido = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha });
-    const velho = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now() - 2 * 3600_000);
+    const valido = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email });
+    const velho = rec.gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now() - 2 * 3600_000);
 
     expect(await erroDaTela(valido)).toBeUndefined();
     expect(await erroDaTela(velho)).toBe(MENSAGEM_ERRO_TOKEN_PORTAL.expirado);

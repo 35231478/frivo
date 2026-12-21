@@ -336,15 +336,23 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
 
     // No Início, o chamado com hora marcada diz quando o técnico vem, com a hora (a visita sem horário, sem hora:
     // portal-rodada3-inicio.test.ts, quandoOTecnicoVem; aqui ela está a mais de 7 dias e fica na Agenda)
-    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
-    const inicio = renderToStaticMarkup(await Inicio({}));
-    expect(inicio).toContain("Técnico vem 20/12, 14:00");
-    expect(inicio).not.toContain("12:00");
-    const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
-    const lista = renderToStaticMarkup(await Chamados({}));
-    // (abre na aba "Chamados em aberto": a visita sem horário é a mesma função do Início, textoDaVisita)
-    expect(lista).toMatch(/data-visita-os[^>]*>20\/12\/2026 14:00</);
-    expect(lista).not.toContain("12:00");
+    // As visitas têm data fixa (20/12 e 22/12): o relógio fica em 14/12, meio-dia de Brasília, para o rótulo
+    // não virar "amanhã", "hoje" ou "A reagendar" conforme o dia em que o teste roda. Só o Date é trocado.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-14T15:00:00Z"));
+    try {
+      const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+      const inicio = renderToStaticMarkup(await Inicio({}));
+      expect(inicio).toContain("Técnico vem 20/12, 14:00");
+      expect(inicio).not.toContain("12:00");
+      const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
+      const lista = renderToStaticMarkup(await Chamados({}));
+      // (abre na aba "Chamados em aberto": a visita sem horário é a mesma função do Início, textoDaVisita)
+      expect(lista).toMatch(/data-visita-os[^>]*>20\/12\/2026 14:00</);
+      expect(lista).not.toContain("12:00");
+    } finally {
+      vi.useRealTimers();
+    }
 
     // O chamado aberto pelo cliente continua com a abertura no topo e na etapa
     const chamado = await detalhe("osPortal");
@@ -401,7 +409,9 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
       id, numero, empresaId: "e1", clienteId: "c1", criadoPorId: "u1", unidadeId: "un2", descricao: "Serviço", prioridade: "NORMAL", status: "AGENDADA", ...extra,
     } });
     await os("osB1", "OS-110", { previsaoConclusao: daqui(1), descricao: "Ar da sala B" });
-    await os("osB2", "OS-111", { status: "CONCLUIDA", dataConclusao: daqui(-10), descricao: "Limpeza da sala B" });
+    // Data fixa: a OS-105 (osConc) nasceu no relógio fixo do beforeAll (09/12, 15:00 UTC); com daqui(-10) no relógio
+    // real, depois das 15:00 UTC a da Sala B ficava mais nova e virava a "última visita" de todos os locais
+    await os("osB2", "OS-111", { status: "CONCLUIDA", dataConclusao: new Date("2026-12-01T12:00:00Z"), descricao: "Limpeza da sala B" });
     await prisma.orcamento.create({ data: { id: "orc4", empresaId: "e1", clienteId: "c1", criadoPorId: "u1", codigo: "ORC-4", nome: "Sala A", status: "ENVIADO", totalGeral: 10, validadeEm: daqui(10), tokenPublico: "pub-4", contatoClienteId: "ct1" } });
     entrar();
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");

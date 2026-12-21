@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ATALHO_DIA } from "@/components/tecnico/atalho-dia";
+import { Wallet } from "lucide-react";
+import { DETALHE_GAVETA, ICONE_GAVETA, ITEM_GAVETA, ROTULO_GAVETA } from "@/components/tecnico/atalho-dia";
 import { formatarMoeda } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { useTecnico, irPara } from "@/components/tecnico/contexto";
@@ -68,13 +69,13 @@ export function useTotaisComissao(): (TotaisGuardados & { ativo: boolean }) | nu
 }
 
 /**
- * COM-2B — "Comissões" no Meu dia (atalho da linha QR · Despesa · Comissões): o que a pessoa tem A RECEBER (prevista +
+ * COM-2B — "Comissões" no Meu dia (na gaveta do "+", com Escanear etiqueta e Lançar despesa): o que a pessoa tem A RECEBER (prevista +
  * liberada ainda não paga: `aReceber`) e, AO VIVO, o que ela já garantiu no aparelho e ainda não subiu (equipamento
  * feito e completo → "+ R$ aguardando envio"). A paga fica no extrato do Perfil. Só o dela: nunca
  * custo, margem ou o valor dos colegas. Sem sinal, mostra o último extrato guardado. Some quando a empresa não paga
  * comissão. Tocar abre o extrato no Perfil.
  */
-export function ComissoesDoDia() {
+export function ComissoesDoDia({ aoAbrir }: { /** A gaveta do "+" fecha junto */ aoAbrir?: () => void } = {}) {
   const { motor, estado } = useTecnico();
   const totais = useTotaisComissao();
   const [aguardando, setAguardando] = useState(0);
@@ -95,20 +96,24 @@ export function ComissoesDoDia() {
   }, [motor, estado.versao]);
 
   if (!totais?.ativo) return null;
-  // Atalho da linha do Meu dia: o que tem a receber e, ao vivo, o que ainda não subiu. A paga fica no extrato do Perfil.
+  // Na gaveta do "+" do Meu dia: o que tem a receber e, ao vivo, o que ainda não subiu. A paga fica no extrato do Perfil.
   const valor = aReceber(totais);
   return (
-    <button type="button" onClick={() => irPara({ ver: "perfil", sec: "comissoes" })} data-comissoes-dia
+    <button type="button" onClick={() => { aoAbrir?.(); irPara({ ver: "perfil", sec: "comissoes" }); }} data-comissoes-dia
       aria-label={`Minhas comissões: ${formatarMoeda(valor)} a receber${aguardando > 0 ? `, mais ${formatarMoeda(aguardando)} aguardando envio` : ""}. Atualizado às ${horaBR(new Date(totais.em))}`}
-      className={ATALHO_DIA}>
-      {/* O valor no lugar do ícone e "a receber" no lugar do rótulo: a ação mostra o número (sem pílula) */}
-      <span className="block text-base font-bold text-ink tabular-nums truncate max-w-full" data-total-comissao="a-receber">{formatarMoeda(valor)}</span>
-      <span className="block text-xs font-medium text-ink-muted" aria-hidden>a receber</span>
-      {aguardando > 0 && (
-        <span key={aguardando} className="anim-comissao block text-[11px] font-semibold text-success-700 tabular-nums truncate max-w-full" data-aguardando-envio>
-          + {formatarMoeda(aguardando)}
+      className={ITEM_GAVETA}>
+      <span className={ICONE_GAVETA}><Wallet className="w-5 h-5" aria-hidden /></span>
+      <span className="min-w-0 flex-1" aria-hidden>
+        <span className={ROTULO_GAVETA}>Minhas comissões</span>
+        <span className={DETALHE_GAVETA}>
+          <span className="font-semibold text-ink tabular-nums" data-total-comissao="a-receber">{formatarMoeda(valor)}</span> a receber
+          {aguardando > 0 && (
+            <span key={aguardando} className="anim-comissao ml-2 font-semibold text-success-700 tabular-nums" data-aguardando-envio>
+              + {formatarMoeda(aguardando)}
+            </span>
+          )}
         </span>
-      )}
+      </span>
     </button>
   );
 }

@@ -33,7 +33,8 @@ export function AbasOs({ ativa, contadores, onTrocar, abas = ABAS_OS }: { ativa:
     onTrocar(prox);
     document.getElementById(`aba-os-${prox}`)?.focus();
   }
-  // Abas de texto com o contador, a aberta sublinhada (sem a caixa cinza em volta; docs/padrao-visual-app-tecnico.md)
+  // Abas de texto com o contador ao lado, a aberta sublinhada (direção A: discretas, a lista é o principal); na tela
+  // estreita o contador desce para baixo do nome em vez de a barra rolar e esconder a última aba
   return (
     <div role="tablist" aria-label="Partes da OS" onKeyDown={teclado} data-abas-os
       className="flex border-b border-surface-border">
@@ -42,10 +43,10 @@ export function AbasOs({ ativa, contadores, onTrocar, abas = ABAS_OS }: { ativa:
         return (
           <button key={a.id} type="button" role="tab" id={`aba-os-${a.id}`} aria-selected={sel} aria-controls={`painel-os-${a.id}`} tabIndex={sel ? 0 : -1}
             onClick={() => onTrocar(a.id)} data-aba={a.id}
-            className={cn("flex-auto min-w-0 min-h-[52px] -mb-px border-b-2 px-2 py-1.5 flex flex-col items-center justify-center leading-tight touch-target",
+            className={cn("flex-auto min-w-0 min-h-[44px] -mb-px border-b-2 px-1 py-2 flex flex-wrap items-baseline content-center justify-center gap-x-1 text-center leading-tight touch-target",
               sel ? "border-ink text-ink" : "border-transparent text-ink-muted active:text-ink")}>
-            <span className={cn("text-sm", sel ? "font-bold" : "font-semibold")}>{a.rotulo}</span>
-            <span className={cn("text-sm tabular-nums", sel ? "font-bold" : "font-medium")} data-contador-aba={a.id}
+            <span className={cn("text-sm whitespace-nowrap", sel ? "font-semibold" : "font-medium")}>{a.rotulo}</span>
+            <span className={cn("text-sm tabular-nums", sel ? "font-semibold text-ink-muted" : "font-medium text-ink-subtle")} data-contador-aba={a.id}
               {...(a.id === "equipamentos" ? { "data-atendidos": "" } : {})}>{contadores[a.id]}</span>
           </button>
         );

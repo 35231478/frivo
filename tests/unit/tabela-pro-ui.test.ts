@@ -122,6 +122,8 @@ describe("desenho", () => {
     expect($('th[data-coluna="codigo"]')!.getAttribute("aria-sort")).toBeNull();
     await clicar($('[data-ordenar="codigo"]'));
     expect(onOrdenar).toHaveBeenCalledWith("codigo");
+    // robô de varredura: o clique no meio do cabeçalho (fora do título) não fazia nada; o botão ocupa a célula
+    expect($('[data-ordenar="codigo"]')!.className).toContain("w-full");
     expect($('th[data-coluna="cliente"] button')).toBeNull();
     await montar();
     expect($("[data-ordenar]")).toBeNull();

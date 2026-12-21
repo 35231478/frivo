@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { processarRenovacoesArt } from "@/lib/arts/renovacao-server";
 
 /**
@@ -12,7 +13,7 @@ export const maxDuration = 300;
 function autorizado(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false;
-  return req.headers.get("authorization") === `Bearer ${secret}`;
+  return segredoDoCronConfere(req.headers.get("authorization"), secret); // SEG-31: tempo constante
 }
 
 export async function GET(req: NextRequest) {

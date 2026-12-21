@@ -37,6 +37,7 @@ import { TelaImplantacao } from "./implantacao";
 import { TelaExportarDados } from "./exportar-dados";
 import { TelaTelaInicial } from "./tela-inicial";
 import { TelaWhatsapp } from "./whatsapp";
+import { TelaFrivoIa } from "./frivo-ia";
 import { TelaEnvioRelatorio } from "./envio-relatorio";
 import { TelaOcorrencias } from "./ocorrencias";
 import { TelaRetornos } from "./retornos";
@@ -72,6 +73,7 @@ const TELAS: Record<string, () => ReactNode> = {
   preferencias: () => <TelaEmpresa parte="preferencias" />,
   "tela-inicial": () => <TelaTelaInicial />,
   whatsapp: () => <TelaWhatsapp />,
+  "frivo-ia": () => <TelaFrivoIa />,
   usuarios: () => <TelaUsuarios />,
   perfis: () => <TelaPerfis />,
   cargos: () => <TelaCargos />,

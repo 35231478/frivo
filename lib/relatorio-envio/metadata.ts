@@ -19,7 +19,7 @@ export function origemDe(h: { get(n: string): string | null }): string | null {
 
 /** `logo`: o endereço ABSOLUTO do logo (null = sem logo cadastrado); `url`: o endereço absoluto do link */
 export function metadataDoRelatorio(p: PreviaRelatorio | null, op: { logo?: string | null; url?: string | null } = {}): Metadata {
-  if (!p) return { ...BASE, title: { absolute: "Relatório" }, description: null, openGraph: { title: "Relatório" }, twitter: { card: "summary", title: "Relatório" } };
+  if (!p) return { ...BASE, title: { absolute: "Relatório" }, description: null, icons: null, manifest: null, applicationName: null, openGraph: { title: "Relatório" }, twitter: { card: "summary", title: "Relatório" } };
   const descricao = p.descricao || undefined;
   const imagens = op.logo ? [{ url: op.logo, alt: p.empresa }] : undefined;
   return {
@@ -28,6 +28,9 @@ export function metadataDoRelatorio(p: PreviaRelatorio | null, op: { logo?: stri
     description: descricao ?? null,
     applicationName: p.empresa,
     appleWebApp: { title: p.empresa },
+    // G5: o ícone da aba é o logo da empresa (o do Frivo vinha do layout raiz)
+    icons: op.logo ? { icon: op.logo, apple: op.logo } : null,
+    manifest: null,
     openGraph: { type: "website", locale: "pt_BR", siteName: p.empresa, title: p.titulo, description: descricao, images: imagens, ...(op.url && { url: op.url }) },
     twitter: { card: "summary", title: p.titulo, description: descricao, images: imagens },
   };

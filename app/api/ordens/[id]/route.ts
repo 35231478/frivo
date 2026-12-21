@@ -1,6 +1,7 @@
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
+import { Prioridade, StatusOS } from "@prisma/client";
 import { erroDoLocalDaOs, erroDoResponsavelDaOs } from "@/lib/os/vinculos-os";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -176,7 +177,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const existente = await prisma.ordemServico.findFirst({ where: { id, empresaId } });
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
+  // SEG-21 (varredura de segurança 18/12): corpo, status e prioridade conferidos antes de gravar (antes, um status ou
+  // uma prioridade fora da lista chegava ao banco e a rota respondia 500)
+  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (body.status !== undefined && !(Object.values(StatusOS) as unknown[]).includes(body.status)) return erroNoCampo("status", "Status inválido.");
+  if (body.prioridade !== undefined && !(Object.values(Prioridade) as unknown[]).includes(body.prioridade)) return erroNoCampo("prioridade", "Prioridade inválida.");
   const { status, prioridade, descricao, observacoes, unidadeId, contratoId, responsavelId, previsaoConclusao, prazoExecucao } = body;
   // O prazo de execução é um DIA (o "Prazo para finalizar"); a data prevista é agenda — campos diferentes
   const prazoDigitado = prazoExecucao === undefined ? undefined : lerPrazoDigitado(prazoExecucao);

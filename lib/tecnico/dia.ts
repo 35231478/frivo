@@ -24,12 +24,12 @@ const SELECT_CARTAO = {
   tipoOs: { select: { nome: true, cor: true } },
   ordemServico: {
     select: {
-      id: true, numero: true, status: true, prioridade: true, descricao: true, origem: true, observacoes: true, prazoExecucao: true,
+      id: true, numero: true, status: true, prioridade: true, descricao: true, origem: true, observacoes: true, prazoExecucao: true, quantidadePrevista: true,
       clienteId: true, unidadeId: true,
       criadoPor: { select: { nome: true } },
       // Projetos (O-1, PR B): a obra e a etapa da OS (o cartão e "Detalhes" mostram)
       projetoVinculo: { select: { quantidadeExecutada: true, projeto: { select: { numero: true, titulo: true } }, etapa: { select: { nome: true, quantidadePrevista: true, unidadeQuantidade: true } } } },
-      cliente: { select: { nome: true, nomeFantasia: true, telefone: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
+      cliente: { select: { nome: true, nomeFantasia: true, telefone: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true, _count: { select: { unidades: { where: { ativo: true } } } } } },
       unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, latitude: true, longitude: true, telefone: true } },
     },
   },
@@ -56,6 +56,10 @@ export interface CartaoAtividade {
   cliente: string;
   telefone: string | null;
   unidade: string | null;
+  /** A cidade do local de atendimento (o mesmo endereço do cartão e da rota): vai menor, ao lado do local, no Meu dia */
+  cidade: string | null;
+  /** O cliente tem mais de uma unidade ativa: o Meu dia mostra a unidade mesmo com nome genérico ("Matriz", "Unidade 2") */
+  variasUnidades: boolean;
   endereco: string;
   rota: string | null;
   descricao: string;
@@ -99,6 +103,8 @@ export interface CartaoAtividade {
    * leva a posição do aparelho e o servidor grava na unidade (lib/tecnico/chegada-gps). Só o sim/não sai daqui.
    */
   localSemPosicao: boolean;
+  /** Item 4 (Reabrir OS, 19/12): os "Equipamentos previstos" da OS; o Concluir pede a segunda confirmação abaixo disso */
+  equipamentosPrevistos: number | null;
 }
 
 export type ObraDoCartao = {
@@ -122,7 +128,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     atividadeId: a.id, osId: os.id, osNumero: os.numero, titulo: a.titulo, tipoOs: a.tipoOs, status: statusNoApp(a.status, os.status), prioridade: os.prioridade,
     dataAgendada: a.dataAgendada, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null, hora: horaMarcada(a.dataAgendada, a.semHorario), duracaoMin: a.duracaoMin,
     cliente: (c.nomeFantasia ?? "").trim() || c.nome, telefone: (u?.telefone ?? c.telefone ?? "").trim() || null, unidade: u?.nome ?? null,
-    endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
+    cidade: (local.cidade ?? "").trim() || null, variasUnidades: (c._count?.unidades ?? 0) > 1, endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
     chamado: os.origem === "PORTAL_CLIENTE", orientacao: juntarTextos(a.observacao, os.observacoes),
     prazo: prazoDefinido({ prazoAtividade: a.prazo, prazoOs: os.prazoExecucao }),
     equipamentos: a._count.equipamentos, atendidos: a.equipamentos.length, adicionais: a._count.servicosAdicionais,
@@ -130,6 +136,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     iniciadaEm: (a.iniciadaEm ?? (a.status === "EM_ANDAMENTO" ? a.dataAgendada : null))?.toISOString() ?? null,
     // Dado de escritório (vai para "Detalhes" no topo da OS)
     criadoPor: os.criadoPor?.nome ?? null, origem: os.origem,
+    equipamentosPrevistos: os.quantidadePrevista ?? null,
     pausa: a.pausas[0] ? { clientId: a.pausas[0].clientId, motivo: a.pausas[0].motivo, inicio: a.pausas[0].inicio.toISOString(), impedimento: a.pausas[0].impedimento } : null,
     obra: os.projetoVinculo ? {
       numero: os.projetoVinculo.projeto.numero, titulo: os.projetoVinculo.projeto.titulo, etapa: os.projetoVinculo.etapa?.nome ?? null,

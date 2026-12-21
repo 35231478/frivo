@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { bytesDaImagem } from "@/lib/desempenho/premiacoes-server";
+import { bytesDaImagem, CABECALHOS_IMAGEM_PREMIACAO } from "@/lib/desempenho/premiacoes-server";
 import { imagemDaTvComModulo } from "@/lib/desempenho/tv-modulo-server";
 
 /** A imagem do brinde para a TV: só com o link válido da empresa dona da premiação. */
@@ -8,5 +8,5 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ token:
   const imagem = await imagemDaTvComModulo(token, id);
   const arquivo = imagem ? bytesDaImagem(imagem) : null;
   if (!arquivo) return NextResponse.json({ erro: "Imagem não encontrada" }, { status: 404 });
-  return new NextResponse(new Uint8Array(arquivo.bytes), { headers: { "Content-Type": arquivo.tipo, "Cache-Control": "no-store" } });
+  return new NextResponse(new Uint8Array(arquivo.bytes), { headers: { "Content-Type": arquivo.tipo, "Cache-Control": "no-store", ...CABECALHOS_IMAGEM_PREMIACAO } });
 }

@@ -23,6 +23,7 @@ import { comConteudo, conteudoComoDataUrl, type LinhaArquivo } from "@/lib/arqui
 import { resolverFotosAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO, type LinhaFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { notaDoAceite } from "@/lib/os/aceite";
 import { LABELS_STATUS_OS , comparaNatural } from "@/lib/utils";
+import { resumoDoTecnico, resumoParaRelatorio } from "@/lib/os/resumo-final";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/equipamento-descricao";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
@@ -215,6 +216,9 @@ export interface OsParaRelatorio {
   numero: string; status: string; descricao: string; observacoes: string | null;
   /** Parte 7: o Resumo da OS (ausente em quem monta o relatório sem carregá-lo) */
   resumo?: string | null;
+  /** G3: quando o resumo foi feito e se foi escrito à mão (o relatório nunca mostra o da IA de antes da conclusão) */
+  resumoEm?: Date | null;
+  resumoEditado?: boolean;
   /** As linhas das abas Serviços e Produtos (ausente em quem monta o relatório sem carregá-las) */
   itensOrcamento?: LinhaTotal[];
   criadoEm: Date; dataInicio: Date | null; dataConclusao: Date | null; previsaoConclusao: Date | null;
@@ -277,7 +281,8 @@ const fotosDe = (respostas: Resposta[], origem: "re" | "ra"): FotoRelatorio[] =>
  */
 export const semComplementoDoTipo = (descricao: string) => descricao.replace(/\s*\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim() || descricao;
 
-function blocoEquipamento(e: Equip, unidade: string | null): Omit<BlocoEquipamento, "checklist" | "fotos" | "checklistTipo" | "resumoChecklist" | "observacoes" | "situacao" | "necessidade"> {
+/** A identificação do equipamento no relatório (local, título, descrição, fabricante, TAG, série, QR, ícone) */
+export function blocoEquipamento(e: Equip, unidade: string | null): Omit<BlocoEquipamento, "checklist" | "fotos" | "checklistTipo" | "resumoChecklist" | "observacoes" | "situacao" | "necessidade"> {
   const amb = ambienteEquipamento(e, null);
   const descricao = semComplementoDoTipo(descricaoEquipamento(e));
   return {
@@ -509,7 +514,9 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     tipos: [...new Set(ativs.map((a) => a.tipoOs?.nome).filter(Boolean) as string[])],
     status: os.status,
     situacao,
-    datas: { abertura: os.criadoEm, inicio: os.dataInicio, conclusao: os.dataConclusao, previsao: os.previsaoConclusao },
+    // G8 (teste de campo 19/12): o início com a hora de verdade: a primeira atividade iniciada (o app grava a hora do
+    // toque, mesmo sem sinal); sem ela, a da OS (que nasce quando o status muda, às vezes só na sincronização)
+    datas: { abertura: os.criadoEm, inicio: primeiraData([...ativs.map((a) => a.iniciadaEm), os.dataInicio]), conclusao: os.dataConclusao, previsao: os.previsaoConclusao },
     solicitacao: os.descricao,
     cliente: os.cliente,
     contrato: os.contrato,
@@ -520,7 +527,11 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     } : null,
     equipe,
     resultado: { texto, relato: relatos.join(" ").slice(0, 280), atendidos: blocos.length, totalEquipamentos: total, atividades: ativs.length, concluidas },
-    resumoOs: os.resumo?.trim() || null,
+    // G3: nunca o resumo da IA de antes da conclusão; nesse caso, o do técnico (lib/os/resumo-final)
+    resumoOs: os.resumo === undefined ? null : resumoParaRelatorio(
+      { status: os.status, dataConclusao: os.dataConclusao, resumo: os.resumo, resumoEm: os.resumoEm ?? null, resumoEditado: !!os.resumoEditado },
+      resumoDoTecnico(ativs),
+    ),
     totais: totaisDaOs(os.itensOrcamento),
     previstoVinculado: avisoPrevisto && os.quantidadePrevista != null ? { previsto: os.quantidadePrevista, vinculados, aviso: avisoPrevisto } : null,
     equipamentos: blocos,
@@ -736,7 +747,8 @@ const SELECT_REL = { numero: true, observacao: true, assinaturaUrl: true, assina
  * de foto dela.
  */
 /** `cliente`: a prévia do que o cliente vê (sem os formulários privados); sem ele, a versão interna inteira */
-export async function relatorioInterno(osId: string, empresaId: string, op: { fotos?: CargaFotos; cliente?: boolean } = {}) {
+export async function relatorioInterno(osId: string, empresaId: string, op: { fotos?: CargaFotos; cliente?: boolean; atualizarResumo?: boolean } = {}) {
+  if (op.atualizarResumo) await resumoEmDia(osId, empresaId);
   const carregada = await carregarOsParaRelatorio(osId, empresaId, op);
   if (!carregada) return null;
   const os = op.cliente ? semFormulariosPrivados(carregada, await chavesPrivadas(osId, empresaId)) : carregada;
@@ -744,12 +756,33 @@ export async function relatorioInterno(osId: string, empresaId: string, op: { fo
   return { empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(empresaId) }) };
 }
 
+/**
+ * G3: o cliente abriu o relatório (aceite ou link): refaz o resumo da OS se ela mudou desde o último, esperando até
+ * RESUMO_LIMITE_MS. Não deu: o relatório sai com o resumo do técnico (resumoParaRelatorio), nunca o velho.
+ */
+const RESUMO_LIMITE_MS = 12_000;
+async function resumoEmDia(osId: string, empresaId: string) {
+  try {
+    // Importado aqui: o relatório interno, o PDF e as outras telas não carregam a IA
+    const { atualizarResumoDaOs } = await import("@/lib/ia/resumo-os");
+    await atualizarResumoDaOs(osId, empresaId, { origem: "link do cliente", limiteMs: RESUMO_LIMITE_MS });
+  }
+  catch (e) { console.error("[os-resumo-ia] falha ao conferir o resumo no link do cliente", e); }
+}
+
 /** Versão do cliente (link público): pelo token do relatório; a empresa vem do próprio relatório. Sem os formulários privados. */
-export async function relatorioPorToken(token: string, op: { fotos?: CargaFotos } = {}) {
+export async function relatorioPorToken(token: string, op: { fotos?: CargaFotos; atualizarResumo?: boolean } = {}) {
   const rel = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_REL, ordemServicoId: true, empresaId: true } });
   if (!rel) return null;
+  if (op.atualizarResumo) await resumoEmDia(rel.ordemServicoId, rel.empresaId);
   const carregada = await carregarOsParaRelatorio(rel.ordemServicoId, rel.empresaId, op);
   if (!carregada) return null;
   const os = semFormulariosPrivados(carregada, await chavesPrivadas(rel.ordemServicoId, rel.empresaId));
   return { empresaId: rel.empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(rel.empresaId) }) };
+}
+
+/** A data mais cedo da lista (null quando não há nenhuma) */
+export function primeiraData(datas: (Date | null | undefined)[]): Date | null {
+  const validas = datas.filter((d): d is Date => d instanceof Date && !Number.isNaN(d.getTime()));
+  return validas.length ? new Date(Math.min(...validas.map((d) => d.getTime()))) : null;
 }

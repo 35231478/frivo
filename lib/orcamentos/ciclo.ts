@@ -168,6 +168,11 @@ export const DIAS_ORCAMENTO_VENCENDO_PADRAO = 3;
 /** O valor do filtro na URL da lista de orçamentos (`?validade=vencendo`) */
 export const FILTRO_VENCENDO = "vencendo";
 
+/** `?faturar=1` na lista de orçamentos: os aprovados ainda sem fatura (o "A faturar" do Painel financeiro) */
+export const FILTRO_A_FATURAR = "1";
+/** A lista do "A faturar" do Painel: todo o período, porque o orçamento conta seja qual for o mês em que foi criado */
+export const HREF_A_FATURAR = `/orcamentos?faturar=${FILTRO_A_FATURAR}&periodo=todos`;
+
 /**
  * Orçamento VENCENDO (painel de pendências, sino e `?validade=vencendo`): enviado, ainda sem resposta,
  * com a validade de hoje até `dias` à frente (dia civil; o que vence hoje ainda vale hoje). O prazo é o

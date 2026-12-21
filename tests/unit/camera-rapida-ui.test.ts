@@ -88,6 +88,7 @@ const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (!online) throw new TypeError("Failed to fetch");
   const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "content-type": "application/json" } });
   if (url.includes("/api/tecnico/meu-dia")) return json({ tecnico: { id: "t1", nome: "João" }, dia: "2026-11-12", atividades: [base().cartao], anteriores: [] });
+  if (url.startsWith("/api/tecnico/agenda")) return json({ tecnico: { id: "t1", nome: "João" }, dias: [{ dia: "2026-11-12", atividades: [base().cartao] }], anteriores: [] });
   if (url.startsWith("/api/tecnico/atividades/")) {
     const r = base();
     return json({ ...r, execucao: estadoDaAtividade(r, enviadas.map((o, i) => ({ ...o, seq: i + 1, criadoEm: o.em, estado: "enviada", tentativas: 0 }))) });
@@ -207,12 +208,12 @@ describe("atalho grande e câmera em rajada", () => {
   it("na OS: 'Câmera rápida' na barra fina do topo (sempre à mão, sem cobrir a lista), com alvo de 44 px", async () => {
     await abrirOs();
     const b = $("[data-abrir-camera-rapida]")!;
-    expect(texto(b)).toBe("Câmera rápida");
+    // G10 (19/12): o rótulo curto à vista embaixo do ícone; o nome inteiro no aria-label
+    expect(texto(b)).toBe("Câmera");
     expect(b.getAttribute("aria-label")).toBe("Câmera rápida");
-    expect(b.className).toContain("touch-target");
+    expect(b.className).toContain("touch-target"); // 44 px de largura e altura no mínimo
     expect(b.closest("[data-barra-interna]")).toBeTruthy();
     expect(b.closest("[data-rodape-os]")).toBeNull();
-    expect(b.className).toContain("w-11");
     expect(b.className).toContain("h-11");
   });
 
@@ -624,10 +625,12 @@ describe("respeita as permissões do app do colaborador", () => {
   });
 });
 
-/* ═════════════════════════ atalho no Meu dia ═════════════════════════ */
-describe("atalho no Meu dia", () => {
+/* ═════════════════════════ atalho na Agenda ═════════════════════════ */
+// Nova tela inicial (direção A, 20/12): o Meu dia não tem mais o ícone de câmera nos cartões (o cartão de destaque
+// leva ao "Continuar"); o atalho segue nas linhas da Agenda
+describe("atalho na Agenda", () => {
   it("cada OS em aberto tem 'Câmera' (44 px): abre a OS já na câmera rápida e tira o atalho do endereço", async () => {
-    window.history.replaceState(null, "", "/tecnico");
+    window.history.replaceState(null, "", "/tecnico?ver=agenda");
     const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
     const { AppTecnico } = await import("@/components/tecnico/app-tecnico");
     void ProvedorTecnico;
@@ -635,7 +638,7 @@ describe("atalho no Meu dia", () => {
     await act(async () => { root.render(createElement(AppTecnico, { usuario: USUARIO as any, config: CONFIG_APP_PADRAO, perfilInicial: { nome: "João", email: "j@x.com", avatar: null, empresaNome: "Clima", perfilNome: null, cargo: "Técnico" } })); });
     await esperarAte(() => !!$("[data-camera-cartao]"), "cartão com o atalho");
     const atalho = $("[data-camera-cartao]")!;
-    // Na linha da OS do Meu dia é um ícone de ação (docs/padrao-visual-app-tecnico.md), com o nome no aria-label
+    // Na linha da OS é um ícone de ação (docs/padrao-visual-app-tecnico.md), com o nome no aria-label
     expect(atalho.getAttribute("aria-label")).toBe("Câmera");
     expect(atalho.querySelector("svg")).toBeTruthy();
     expect(atalho.className).toContain("touch-target");

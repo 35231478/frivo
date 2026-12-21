@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
-import type { ClienteIA, RespostaIA } from "@/lib/ia/assistente";
+import { registrarUso, type ClienteIA, type RespostaIA } from "@/lib/ia/assistente";
 import { pedirTextoIA } from "@/lib/ia/texto";
 import { ROTULO_ESTADO_ATIVIDADE } from "@/lib/os/estado-atividade";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
-import { formatarDataHora } from "@/lib/utils";
-import { RESUMO_MAX } from "@/lib/os/ficha/dados-novos-field";
+import { LABELS_STATUS_OS, formatarDataHora } from "@/lib/utils";
+import { RESUMO_MAX, marcaDoResumo, resumoPrecisaRefazer } from "@/lib/os/ficha/dados-novos-field";
+import type { Permissoes } from "@/lib/permissoes";
 
 /**
  * OS IGUAL AO FIELD, PARTE 7: o RESUMO DA OS feito pela IA e o "Reescrever texto" da Descrição.
@@ -15,13 +16,15 @@ import { RESUMO_MAX } from "@/lib/os/ficha/dados-novos-field";
  * A OS é sempre buscada pela empresa da sessão.
  */
 
-export const INSTRUCOES_RESUMO = `Você escreve o RESUMO de uma ordem de serviço de uma empresa de manutenção de ar-condicionado e refrigeração. O resumo aparece no topo da OS para o escritório e no relatório que o cliente recebe.
+export const INSTRUCOES_RESUMO = `Você escreve o RESUMO de uma ordem de serviço de uma empresa de manutenção de ar-condicionado e refrigeração. O resumo sai no relatório que o CLIENTE recebe e no topo da OS para o escritório.
 
-Como escrever:
-- Português do Brasil, tom profissional e direto; sem gírias, sem emojis, sem markdown (nada de #, ** ou tabelas).
-- Entre 40 e 140 palavras, em um ou dois parágrafos curtos. Sem saudação, sem título e sem assinatura.
-- Diga o que foi pedido, o que já foi feito (e quando) e o que ainda falta, nessa ordem. Cite os equipamentos quando vierem nos dados.
-- Não repita a lista inteira de itens do checklist: resuma.
+Como escrever (G3, revisão do Edione, 18/12):
+- Português do Brasil, para o cliente: tom profissional, simples e direto; sem gírias, sem emojis, sem markdown (nada de #, ** ou tabelas).
+- Curto: entre 30 e 90 palavras, em um ou dois parágrafos. Sem saudação, sem título e sem assinatura.
+- Com a OS concluída, diga nesta ordem: o que foi feito e onde; o resultado; os problemas encontrados, em linguagem simples; e a recomendação, se houver nos dados.
+- Com a OS ainda em andamento, diga o que foi pedido, o que já foi feito e o que falta.
+- Fale dos equipamentos pela quantidade e pelo local ("os 18 aparelhos do Bloco A"). NUNCA cite modelo, marca, número de série nem capacidade (BTU) de cada aparelho: isso já está na tabela do relatório.
+- Não repita a lista de itens do checklist: resuma.
 
 Regras rígidas (nunca quebre):
 - Use SOMENTE as informações fornecidas. Não invente causas, medições, prazos, garantias, valores ou nomes. Se algo não veio, não mencione.
@@ -50,15 +53,19 @@ export async function dadosDoResumo(osId: string, empresaId: string): Promise<st
   const os = await prisma.ordemServico.findFirst({
     where: { id: osId, empresaId },
     select: {
-      numero: true, descricao: true,
+      numero: true, descricao: true, status: true,
       tipoOs: { select: { nome: true } },
+      unidade: { select: { nome: true } },
       atividades: {
         where: { arquivadaEm: null },
         orderBy: { criadoEm: "asc" },
         select: {
           titulo: true, status: true, dataAgendada: true, concluidaEm: true, observacao: true, relatorioTexto: true, relatorioConclusao: true,
+          // G3: o resumo que o técnico escreve ao Concluir no app (antes a IA não lia e resumia a OS como "não executada")
+          resumo: true,
           tipoOs: { select: { nome: true } },
-          equipamentos: { select: { feito: true, equipamento: { select: { nome: true, marca: true, modelo: true } } } },
+          // G3: só a quantidade e o local dos atendidos; modelo, marca, série e BTU ficam na tabela do relatório
+          equipamentos: { select: { feito: true, equipamento: { select: { setor: true, localizacao: true } } } },
         },
       },
       servicosAdicionais: { where: { atividade: { status: { not: "CANCELADA" } } }, orderBy: { criadoEm: "asc" }, select: { descricao: true } },
@@ -67,6 +74,8 @@ export async function dadosDoResumo(osId: string, empresaId: string): Promise<st
   if (!os) return null;
   if (!os.descricao?.trim() && !os.atividades.length) return "";
   const linhas: string[] = [`Ordem de serviço ${os.numero}`];
+  linhas.push(`Situação da OS: ${LABELS_STATUS_OS[os.status] ?? os.status}`);
+  if (os.unidade?.nome) linhas.push(`Local: ${corta(os.unidade.nome, 120)}`);
   const tipos = [os.tipoOs?.nome, ...os.atividades.map((a) => a.tipoOs?.nome)].filter((t): t is string => !!t);
   if (tipos.length) linhas.push(`Tipo: ${[...new Set(tipos)].join(", ")}`);
   linhas.push(`Pedido (descrição da OS): ${corta(os.descricao, 1500) || "não informado"}`);
@@ -75,8 +84,13 @@ export async function dadosDoResumo(osId: string, empresaId: string): Promise<st
     const quando = a.status === "CONCLUIDA" && a.concluidaEm ? `concluída em ${formatarDataHora(a.concluidaEm)}`
       : a.dataAgendada ? `agendada para ${formatarDataHora(a.dataAgendada)}` : "sem data";
     linhas.push(`Atividade ${i + 1}: ${corta(a.titulo, 200)} (${situacao}, ${quando})`);
-    const feitos = a.equipamentos.filter((e) => e.feito).map((e) => corta([e.equipamento.nome, e.equipamento.marca, e.equipamento.modelo].filter(Boolean).join(" "), 120));
-    if (feitos.length) linhas.push(`  · equipamentos atendidos: ${feitos.slice(0, 15).join("; ")}`);
+    const feitos = a.equipamentos.filter((e) => e.feito);
+    if (feitos.length) {
+      const locais = [...new Set(feitos.map((e) => corta([e.equipamento.setor, e.equipamento.localizacao].filter(Boolean).join(" / "), 80)).filter(Boolean))];
+      linhas.push(`  · equipamentos atendidos: ${feitos.length}${locais.length ? ` (locais: ${locais.slice(0, 10).join("; ")}${locais.length > 10 ? "; e outros" : ""})` : ""}`);
+    }
+    const doTecnico = corta(a.resumo, 1200);
+    if (doTecnico) linhas.push(`  · resumo do técnico na conclusão: ${doTecnico}`);
     const relato = textoDoTecnico(a);
     if (relato) linhas.push(`  · relato do técnico: ${corta(relato, 800)}`);
     if (a.relatorioConclusao?.trim()) linhas.push(`  · conclusão: ${corta(a.relatorioConclusao, 600)}`);
@@ -98,4 +112,48 @@ export async function reescreverDescricao(opts: { texto: string; cliente?: Clien
     instrucoes: INSTRUCOES_REESCREVER, texto: `<dados>\n${opts.texto}\n</dados>\n\nReescreva a descrição.`, cliente: opts.cliente,
     recusa: "A IA não conseguiu reescrever este texto.",
   });
+}
+
+/**
+ * G3 (teste de campo de 18/12, OS-4479): o resumo era refeito só quando alguém abria a OS no escritório. O cliente
+ * recebeu o resumo das 09:49 ("nenhuma atividade foi executada") com a OS concluída às 18:47. Agora a conclusão da OS
+ * (lib/os/ao-concluir-server) e a abertura do relatório pelo cliente (aceite e link do relatório) também refazem,
+ * com a mesma regra da tela: a OS mudou desde o último (a marca) e ninguém escreveu à mão.
+ *
+ * Sem a IA, com erro ou sem resposta em `limiteMs`, nada é gravado (ou grava depois, se a resposta ainda chegar): o
+ * relatório não mostra o resumo velho (lib/os/resumo-final) e usa o resumo do técnico. Devolve o que aconteceu.
+ */
+export async function atualizarResumoDaOs(
+  osId: string, empresaId: string, op: { usuarioId?: string | null; origem: string; limiteMs?: number; cliente?: ClienteIA },
+): Promise<"refeito" | "em-dia" | "sem-ia" | "erro" | "demorou" | "nada"> {
+  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { resumo: true, resumoEditado: true, resumoBase: true, criadoPorId: true } });
+  if (!os) return "nada";
+  const dados = await dadosDoResumo(osId, empresaId);
+  if (!dados) return "nada";
+  const marca = marcaDoResumo(dados);
+  if (!resumoPrecisaRefazer(os, marca)) return "em-dia";
+  if (!op.cliente && !process.env.ANTHROPIC_API_KEY) return "sem-ia";
+
+  // O uso da IA fica no registro: de quem concluiu ou, sem pessoa (o link do cliente), de quem abriu a OS
+  const ctx = { empresaId, usuarioId: op.usuarioId ?? os.criadoPorId, permissoes: {} as Permissoes };
+  const pergunta = `[os] resumo IA — ${op.origem}`;
+  const inicio = Date.now();
+  const trabalho = (async () => {
+    try {
+      const r = await gerarResumoOs({ dados, cliente: op.cliente });
+      await registrarUso({ ctx, pergunta, resultado: r, duracaoMs: Date.now() - inicio });
+      // Só troca se ninguém escreveu à mão enquanto a IA respondia
+      const n = await prisma.ordemServico.updateMany({
+        where: { id: osId, empresaId, resumoEditado: false },
+        data: { resumo: r.resposta, resumoEm: new Date(), resumoBase: marca, resumoEditado: false, resumoPorId: null },
+      });
+      return n.count ? "refeito" as const : "em-dia" as const;
+    } catch (e) {
+      console.error("[os-resumo-ia] não refez o resumo:", e instanceof Error ? e.message : e);
+      await registrarUso({ ctx, pergunta, erro: e instanceof Error ? e.message : "erro", duracaoMs: Date.now() - inicio }).catch(() => {});
+      return "erro" as const;
+    }
+  })();
+  if (!op.limiteMs) return trabalho;
+  return Promise.race([trabalho, new Promise<"demorou">((ok) => setTimeout(() => ok("demorou"), op.limiteMs))]);
 }

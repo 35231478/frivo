@@ -1,7 +1,7 @@
 /**
- * Visão geral (o Painel, 18/12): o que cada número abre e a preferência "Ocultar valores". Puro: serve à página, aos
- * componentes e ao servidor. Cada número CONTA pelo mesmo filtro que o link abre (lib/dashboard/dados), para o número
- * do painel e as linhas da lista não se separarem.
+ * Os dois painéis (o operacional e o financeiro, 18/12): o que cada número abre e a preferência "Ocultar valores".
+ * Puro: serve à página, aos componentes e ao servidor. Cada número CONTA pelo mesmo filtro que o link abre, para o
+ * número do painel e as linhas da lista não se separarem.
  */
 import { LISTA_PAGAR, LISTA_RECEBER, hrefLista, type ParamsLista } from "@/lib/financeiro/painel-links";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
@@ -27,22 +27,25 @@ export const hrefPagar = (parte: ParteFinanceira) => hrefLista(LISTA_PAGAR, FILT
 /** O faturado de um mês ("AAAA-MM"): o card Total do período da lista de contas a receber naquele mês */
 export const hrefFaturamentoMes = (mes: string) => hrefLista(LISTA_RECEBER, { mes, card: "TOTAL" });
 
-/** A faixa operacional de hoje: o filtro da lista de OS que cada número conta */
-export type NumeroHoje = "osHoje" | "emExecucao" | "atrasadas" | "solicitacoes";
-export const FILTRO_HOJE: Record<Exclude<NumeroHoje, "solicitacoes">, ParamsLista> = {
-  // A OS com atividade (agendada, iniciada ou concluída) ou previsão hoje: o período "Hoje" da lista
-  osHoje: { periodo: "hoje" },
-  emExecucao: { status: "EM_ANDAMENTO", periodo: "todos" },
-  atrasadas: { prazo: "atrasadas", periodo: "todos" },
-};
-export const HREF_HOJE: Record<NumeroHoje, string> = {
-  osHoje: hrefLista("/ordens", FILTRO_HOJE.osHoje),
-  emExecucao: hrefLista("/ordens", FILTRO_HOJE.emExecucao),
-  atrasadas: hrefLista("/ordens", FILTRO_HOJE.atrasadas),
-  solicitacoes: URL_SOLICITACOES,
-};
+/* ───────── Precisa da sua atenção (Painel operacional) ───────── */
 
-/** O que o "Novo" do Painel cria (o perfil vê só o que pode criar) e as telas de cadastro */
+/**
+ * O que cada cartão abre: as atividades atrasadas na lista de Atividades (`atrasadas=1`, a mesma regra que o número
+ * conta, lib/atividades/lista › condAtividadeAtrasada), da mais antiga para a mais nova; as solicitações aguardando
+ * triagem na lista de OS filtrada (lib/solicitacoes).
+ */
+export const HREF_ATIVIDADES_ATRASADAS = "/atividades?atrasadas=1&sort=agendamento&dir=asc";
+export const HREF_SOLICITACOES = URL_SOLICITACOES;
+
+/** "Maior atraso: 12 dias" (o dia de referência mais antigo entre as atrasadas) */
+export const textoMaiorAtraso = (dias: number) => `Maior atraso: ${dias} ${dias === 1 ? "dia" : "dias"}`;
+
+/** De onde vêm as solicitações: "2 do portal ou QR Code · 1 do WhatsApp" (só os canais com alguma) */
+export function textoOrigens(o: { portal: number; whatsapp: number }): string {
+  return [o.portal ? `${o.portal} do portal ou QR Code` : null, o.whatsapp ? `${o.whatsapp} do WhatsApp` : null].filter(Boolean).join(" · ");
+}
+
+/** O que o "Novo" de cada painel cria (o perfil vê só o que pode criar) e as telas de cadastro */
 export type ItemNovo = "os" | "orcamento" | "receber" | "pagar";
 export const HREF_NOVO: Record<ItemNovo, string> = {
   os: "/ordens/nova",
@@ -50,6 +53,8 @@ export const HREF_NOVO: Record<ItemNovo, string> = {
   receber: "/financeiro/contas-receber/nova",
   pagar: "/financeiro/contas-pagar/nova",
 };
+/** O operacional cria OS e orçamento; o financeiro, receita e despesa */
+export const NOVO_DO_PAINEL = { operacional: ["os", "orcamento"], financeiro: ["receber", "pagar"] } as const satisfies Record<string, readonly ItemNovo[]>;
 
 /**
  * O extrato só dos lançamentos sem conta financeira (o "(Em branco)" do extrato, `contas=branco`, CONTA_EM_BRANCO de

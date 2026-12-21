@@ -16,6 +16,7 @@ import { TopoListaClientes } from "@/components/clientes/topo-lista-clientes";
 import { etiquetasEmUso } from "@/lib/clientes/etiquetas-server";
 import { visitasDosClientes } from "@/lib/clientes/visitas-server";
 import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/visitas";
+import { ordenarPorNomeExibido } from "@/lib/clientes/nome-exibido";
 
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
@@ -63,16 +64,24 @@ export default async function ClientesPage({
   const pagina = paginaValida(paginaPedida, porPagina, total);
   // Primeira visita, Última visita e Total de visitas (como no Field): atividades concluídas das OS do cliente. Para
   // ordenar por elas, conta de todos os clientes do filtro e corta a página depois; senão, só da página.
+  // VO-04: a coluna "Nome" mostra o fantasia; a ordem por nome (e o padrão) é pelo nome exibido, feita aqui pelo mesmo
+  // caminho (ler id e nomes de todos do filtro, ordenar, cortar a página). O banco só ordenaria pela razão social.
   let clientes;
   let visitas;
-  if (total && ehOrdemDeVisita(ordem.campo)) {
-    const todos = await prisma.cliente.findMany({ where, select: { id: true }, orderBy });
-    visitas = await visitasDosClientes(empresaId, todos.map((c) => c.id), session!.user);
+  const porNome = !ordem.campo || ordem.campo === "nome";
+  if (total && (porNome || ehOrdemDeVisita(ordem.campo))) {
+    const todos = await prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true } });
+    let ids = ordenarPorNomeExibido(todos, ordem.campo === "nome" ? ordem.dir : "asc").map((c) => c.id);
+    if (ehOrdemDeVisita(ordem.campo)) {
+      visitas = await visitasDosClientes(empresaId, ids, session!.user);
+      ids = ordenarPorVisita(ids, visitas, ordem.campo, ordem.dir);
+    }
     const { skip, take } = janela(pagina, porPagina);
-    const ids = ordenarPorVisita(todos.map((c) => c.id), visitas, ordem.campo, ordem.dir).slice(skip, skip + take);
+    ids = ids.slice(skip, skip + take);
     const linhas = await prisma.cliente.findMany({ where: { ...where, id: { in: ids } }, include: incluir });
     const porId = new Map(linhas.map((c) => [c.id, c]));
     clientes = ids.map((id) => porId.get(id)).filter((c): c is NonNullable<typeof c> => !!c);
+    visitas ??= await visitasDosClientes(empresaId, ids, session!.user);
   } else {
     clientes = total ? await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) }) : [];
     visitas = await visitasDosClientes(empresaId, clientes.map((c) => c.id), session!.user);

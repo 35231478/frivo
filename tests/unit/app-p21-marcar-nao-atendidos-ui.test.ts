@@ -155,8 +155,8 @@ describe("P-21: Marcar como não atendidos, na folha Antes de concluir (sem sina
     expect($("[data-campo-recado]")).toBeTruthy();
     // o resumo do app já traz os dois com o motivo
     const resumo = $<HTMLTextAreaElement>("[data-resumo-escritorio] textarea")!.value;
-    expect(resumo.split("\n")[0]).toBe("1 equipamento atendido · 2 não atendidos");
-    expect(resumo).toContain("Motivo: Marcado ao concluir a atividade.");
+    expect(resumo.split("\n")[0]).toBe("Higienização de 1 equipamento no local Bloco A.");
+    expect(resumo).toMatch(/^2 equipamentos não atendidos: .+ \(marcado ao concluir a atividade\)\.$/m);
     await clicar($("[data-confirmar-conclusao]"));
     await esperarAte(() => !$("[data-confirmar-conclusao]"), "concluído");
     expect((await fila()).map((o) => o.tipo)).toEqual(["equipamento", "equipamento", "concluir"]);
@@ -199,7 +199,7 @@ describe("P-21: Marcar como não atendidos, na folha Antes de concluir (sem sina
     await clicar($("[data-marcar-nao-atendidos]"));
     await esperarAte(() => !!$("[data-confirmar-conclusao]"), "Concluir");
     expect((await fila()).map((o) => o.equipamentoId)).toEqual(["e103", "e104"]);
-    expect($<HTMLTextAreaElement>("[data-resumo-escritorio] textarea")!.value).toContain("Motivo: Sala trancada.");
+    expect($<HTMLTextAreaElement>("[data-resumo-escritorio] textarea")!.value).toContain("Sala 105 (sala trancada)");
   });
 });
 

@@ -14,7 +14,8 @@ import { enviarBoleto, type ResultadoEmail } from "@/lib/email";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
-import { camposDoConjunto, mensagemBoletoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { mensagemBoletoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { serieDaConta } from "@/lib/financeiro/serie";
 import { ENCARGOS_FABRICA, encargosDaEmissao, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 
@@ -64,7 +65,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
   emitida = await prisma.$transaction(async (tx) => {
     const [trava] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contas_receber WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     if (!trava) throw new ErroBoleto("Conta não encontrada", 404);
-    const conta = await tx.contaReceber.findFirst({ where: { id: contaId, empresaId, excluidaEm: null }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } } } });
+    const conta = await tx.contaReceber.findFirst({ where: { id: contaId, empresaId, excluidaEm: null }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
     if (!conta) throw new ErroBoleto("Conta não encontrada", 404);
     const motivo = motivoSemBoleto(conta);
     if (motivo) throw new ErroBoleto(motivo);
@@ -83,7 +84,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
         dataVencimento: vencimento,
         // Parcela: "Parcela 2/3" na frente do que a pessoa escreveu (o cliente vê de qual parcela é); ocorrência da
         // repetição: "Cobrança 5/12"
-        mensagem: mensagemBoletoDaConta(camposDoConjunto(conta), o.mensagem),
+        mensagem: mensagemBoletoDaConta(serieDaConta(conta), o.mensagem),
         descontoValor: o.descontoValor,
         multaPercentual: enc.encargos.multaPercentual,
         jurosPercentualMes: enc.encargos.jurosPercentualMes,

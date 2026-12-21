@@ -5,6 +5,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
 import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, metadataDocumentoOrcamento } from "@/lib/orcamentos/documento-server";
+import { metadataDoOrcamento } from "@/lib/publico/previa-server";
 import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { RespostaPublica } from "@/components/orcamento/resposta-publica";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
@@ -20,12 +21,18 @@ import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { DocumentoCancelado } from "@/components/public/documento-cancelado";
 import { orcamentoCancelado } from "@/lib/publico/cancelado";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
+import { enviosDoOrcamento, linkVencidoParaQuemAbre } from "@/lib/publico/validade-server";
+import { LinkVencido } from "@/components/public/link-vencido";
 
 export const dynamic = "force-dynamic";
 
 // Título = nome do arquivo ao salvar/imprimir em PDF: "Orçamento 2026-0015 - CLIENTE"
+/** G5: a prévia do link com a empresa do orçamento (nome e logo), nunca o Frivo */
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
-  return { ...(await metadataDocumentoOrcamento((await params).token)), robots: { index: false, follow: false } };
+  const { token } = await params;
+  const [documento, previa] = await Promise.all([metadataDocumentoOrcamento(token), metadataDoOrcamento(token)]);
+  // A aba segue com o nome do arquivo do PDF; a prévia do link, com a empresa e sem o nome do cliente
+  return { ...previa, title: documento.title };
 }
 
 export default async function OrcamentoPublicoPage({
@@ -47,6 +54,8 @@ export default async function OrcamentoPublicoPage({
   if (!orcamento) notFound();
   // SEG-12: cancelado, o link mostra só "cancelado" (nada do cliente nem dos valores)
   if (orcamentoCancelado(orcamento.status)) return <DocumentoCancelado />;
+  // SEG-12: 180 dias desde o último envio (quem está logado no sistema ou no portal abre sempre)
+  if (await linkVencidoParaQuemAbre(orcamento, enviosDoOrcamento(orcamento))) return <LinkVencido />;
 
   const proposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   const equipamentos = proposta && orcamento.equipamentosCobertos.length

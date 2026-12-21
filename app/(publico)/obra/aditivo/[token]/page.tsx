@@ -7,6 +7,7 @@ import { reais, textoNumero } from "@/lib/projetos/planilha";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
 import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-obra";
+import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +16,9 @@ const sinal = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${reais(Math.ab
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
-  const a = tokenAditivoValido(token) ? await prisma.projetoAditivo.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true } } } }) : null;
-  return { title: a ? `Aditivo ${a.numero} — obra ${a.projeto.numero}` : "Aditivo", robots: { index: false, follow: false } };
+  const a = tokenAditivoValido(token) ? await prisma.projetoAditivo.findUnique({ where: { tokenPublico: token }, select: { numero: true, projeto: { select: { numero: true, empresaId: true } } } }) : null;
+  // G5: a prévia do link com a empresa da obra, nunca o Frivo
+  return metadataDaEmpresa(a?.projeto.empresaId, { titulo: a ? `Aditivo ${a.numero} — obra ${a.projeto.numero}` : "Aditivo", caminho: `/obra/aditivo/${encodeURIComponent(token)}` });
 }
 
 /**

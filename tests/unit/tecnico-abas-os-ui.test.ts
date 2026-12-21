@@ -90,6 +90,8 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.body.queryS
 const $$ = (sel: string) => [...document.body.querySelectorAll<HTMLElement>(sel)];
 const texto = (el: Element | null = document.body) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+// app-06 (19/12): as opções de incluir equipamento ficam na folha do "+ Adicionar equipamento"
+const opcaoAdicionar = async (sel: string) => { await clicar(document.querySelector("[data-adicionar-equipamento]")); await clicar(document.querySelector(`[data-folha-adicionar] ${sel}`)); };
 const digitar = async (el: HTMLInputElement | null, v: string) => {
   expect(el).toBeTruthy();
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
@@ -117,7 +119,7 @@ describe("abas da OS", () => {
     materiais = [{ id: "m1", clientId: "m1", produtoId: "p9", descricao: "Gás", unidade: "kg", quantidade: 1, equipamentoId: null, meu: true, criadoPor: null }];
     await abrir();
     expect($$("[data-abas-os] [role=tab]").map((t) => t.dataset.aba)).toEqual(["equipamentos", "materiais", "fotos", "extras"]);
-    expect($$("[data-contador-aba]").map((c) => texto(c))).toEqual(["0 de 2", "1", "0", "0"]);
+    expect($$("[data-contador-aba]").map((c) => texto(c))).toEqual(["2", "1", "0", "0"]) // direção A: o "N de M" fica na barra do cartão do topo;
     // QA-15: a aba conta só as fotos gerais da OS (as do equipamento ficam no equipamento) e diz isso no nome
     expect(texto(aba("fotos")).replace(/\s*\d+$/, "")).toBe("Fotos gerais");
     expect(aba("equipamentos")!.getAttribute("aria-selected")).toBe("true");
@@ -190,22 +192,22 @@ describe("busca de equipamentos (OS grandes)", () => {
     await clicar($("[data-limpar-busca]"));
     expect(linhas().length).toBe(7);
     // o contador da aba é sempre do total, não do filtrado
-    expect(texto($("[data-contador-aba='equipamentos']"))).toBe("0 de 7");
+    expect(texto($("[data-contador-aba='equipamentos']"))).toBe("7");
   });
 });
 
 describe("QR / Da lista / Cadastrar", () => {
-  it("na OS só 'Ler etiqueta ou QR' e 'Da lista'; o 'Cadastrar novo' está dentro da lista", async () => {
+  it("app-06: na OS só '+ Adicionar equipamento'; o 'Cadastrar equipamento novo' também fica no pé da lista do local", async () => {
     await abrir();
     const painelEq = painel("equipamentos");
-    expect(texto(painelEq)).toContain("Ler etiqueta ou QR"); // T3 (11): o leitor único substituiu o "Ler QR Code"
-    expect(texto(painelEq)).toContain("Da lista");
+    expect(texto(painelEq)).toContain("Adicionar equipamento");
+    expect(texto(painelEq)).not.toContain("Da lista");
     expect($("[data-cadastrar-equipamento]")).toBeNull();
-    await clicar($("[data-abrir-lista-unidade]"));
+    await opcaoAdicionar("[data-abrir-lista-unidade]");
     // Item 17: o mesmo cartão da lista da OS — a SALA no título e a linha curta embaixo (sem QR, a TAG)
     expect(texto($('[data-lista-unidade] [data-item-unidade="eqX"] [data-sala-equip]'))).toBe("Depósito");
     expect(texto($('[data-lista-unidade] [data-item-unidade="eqX"] [data-ident-equip]'))).toContain("TAG EQ-X");
-    expect(texto($("[data-lista-unidade] [data-cadastrar-equipamento]"))).toBe("Cadastrar novo equipamento");
+    expect(texto($("[data-lista-unidade] [data-cadastrar-equipamento]"))).toBe("Cadastrar equipamento novo");
   });
 });
 
@@ -298,12 +300,11 @@ describe("lista de equipamentos: um cartão por equipamento, por bloco, com o ch
     expect(situacao(base)).toMatchObject({ chave: "nao-iniciado", rotulo: "A fazer", tom: "a-fazer" });
   });
 
-  it("'Ler etiqueta ou QR' e 'Da lista' numa barra só, dividida, com alvo de 44 px", async () => {
+  it("app-06: um botão só '+ Adicionar equipamento', largura toda, com alvo de 44 px", async () => {
     await abrir();
     const barra = $("[data-painel='equipamentos'] [data-incluir-equipamento]")!;
-    // T3 (11): o leitor único "Ler etiqueta ou QR" substituiu o "Ler QR Code"
-    expect([...barra.children].map((b) => texto(b))).toEqual(["Ler etiqueta ou QR", "Da lista"]);
-    expect(barra.className).toContain("[&>*~*]:border-l");
-    for (const b of [...barra.children]) expect(b.className).toContain("touch-target");
+    expect([...barra.children].map((b) => texto(b))).toEqual(["Adicionar equipamento"]);
+    expect(barra.children[0].className).toContain("w-full");
+    expect(barra.children[0].className).toContain("touch-target");
   });
 });

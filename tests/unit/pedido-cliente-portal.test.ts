@@ -168,7 +168,8 @@ describe("as amarras: cron, limite, SQL", () => {
     const v = JSON.parse(ler("vercel.json"));
     expect(v.crons).toContainEqual({ path: "/api/cron/lembretes-pedido", schedule: "41 11 * * *" });
     expect(ler("middleware.ts")).toContain('"/api/cron/lembretes-pedido",');
-    expect(ler("app/api/cron/lembretes-pedido/route.ts")).toContain("req.headers.get(\"authorization\") === `Bearer ${secret}`");
+    // SEG-31: a mesma conferência do Bearer <CRON_SECRET>, em tempo constante
+    expect(ler("app/api/cron/lembretes-pedido/route.ts")).toContain("segredoDoCronConfere(req.headers.get(\"authorization\"), secret)");
   });
   it("o envio pelo portal tem limite (por contato e por IP)", () => {
     expect(LIMITES.PORTAL_PEDIDO_COMPRA).toEqual({ janelaMs: 60 * 60_000, max: { usuario: 10, ip: 30 } });

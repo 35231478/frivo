@@ -129,7 +129,7 @@ describe("a barra em cápsula: o desenho", () => {
     expect(bolha()!.style.transform).toBe("translateX(0%)");
   });
 
-  it("T1 (19): na OS o cabeçalho é o lugar da barra fina (sem a marca); o \"Meu dia\" de baixo volta à lista e a marca reaparece", async () => {
+  it("T1 (19): na OS o cabeçalho é o lugar da barra fina (sem a marca); o \"Meu dia\" de baixo volta à lista (o topo do início: sem marca, com 'Hoje')", async () => {
     await abrirApp(USUARIO, "/tecnico?ver=os&a=a1");
     await esperar();
     const topo = $("[data-topo-app]")!;
@@ -139,11 +139,14 @@ describe("a barra em cápsula: o desenho", () => {
     await tocar("dia");
     expect(new URL(window.location.href).searchParams.get("ver")).toBeNull();
     expect($("[data-topo-app]")!.hasAttribute("data-topo-interno")).toBe(false);
-    expect($("[data-topo-app]")!.textContent).toContain("Frivo");
+    // Nova tela inicial (direção A, 20/12): no Meu dia o topo fica limpo e a tela diz "Hoje"
+    expect($("[data-topo-app]")!.hasAttribute("data-topo-inicio")).toBe(true);
+    await esperarAte(() => !!$("[data-cabecalho-inicio]"), "cabeçalho do início");
+    expect($("[data-cabecalho-inicio] h1")!.textContent).toBe("Hoje");
   });
 
-  it("prints 05/12: no Meu dia a 390 px a marca não sai cortada — só 'Frivo' com o ícone, sem reticências, ao lado da localização, da sincronização e do avatar", async () => {
-    await abrirApp();
+  it("prints 05/12: a 390 px a marca não sai cortada — só 'Frivo' com o ícone, sem reticências, ao lado da localização, da sincronização e do avatar (nas abas fora do Meu dia)", async () => {
+    await abrirApp(USUARIO, "/tecnico?ver=agenda");
     const topo = $("[data-topo-app]")!;
     const marca = topo.querySelector("[data-marca-topo]")!;
     expect(marca.textContent!.trim()).toBe("Frivo");
@@ -163,10 +166,10 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
 
   it("o rodapé da OS: o fundo desce até a borda (por trás da cápsula) e os botões ficam logo acima da barra medida", async () => {
     const { RodapeOs, RODAPE_SOBRE_A_BARRA, ACIMA_DA_BARRA } = await import("@/components/tecnico/os-moldura");
-    // Hotfix 2 do iPhone: o fundo desce até o fim REAL da tela (--tec-fundo; 0 fora do app instalado) e os botões ficam
-    // em cima da barra inteira; o que fica "acima da barra" desce o mesmo tanto que ela
-    expect(RODAPE_SOBRE_A_BARRA).toEqual({ bottom: "calc(-1 * var(--tec-fundo, 0px))", paddingBottom: "var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px)))" });
-    expect(ACIMA_DA_BARRA.bottom).toBe("calc(var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px))) - var(--tec-fundo, 0px))");
+    // app-08: o fundo vai até o fim da área do app (nada passa dela, onde o iPhone instalado corta) e os botões ficam em
+    // cima da barra inteira
+    expect(RODAPE_SOBRE_A_BARRA).toEqual({ bottom: "0px", paddingBottom: "var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px)))" });
+    expect(ACIMA_DA_BARRA.bottom).toBe("var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px)))");
     caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
     await act(async () => {
       root!.render(createElement(RodapeOs, { acao: { tipo: "proximo", equipamentoId: "e2" }, tocando: false, onAcao: () => {},
@@ -232,11 +235,11 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
 describe("a barra em cápsula: o CSS", () => {
   it("margem lateral e do rodapé com a área do gesto de início (safe-area); o envoltório não pega o toque", () => {
     const r = regra(".barra-app");
-    // Hotfix 2 do iPhone: a área do indicador de início UMA vez (a variável que é o env()) e no máximo 8 px de margem;
-    // a barra desce até o fim real da tela no app instalado
+    // a área do indicador de início UMA vez (a variável que é o env()) e no máximo 8 px de margem; app-08: a barra fica
+    // inteira dentro da área do app
     expect(r).toMatch(/padding:\s*8px 10px calc\(var\(--area-segura-baixo\) \+ 8px\);/);
     expect(r).not.toContain("env(");
-    expect(r).toContain("bottom: calc(-1 * var(--tec-fundo, 0px))");
+    expect(r).toContain("bottom: 0;");
     expect(r).toContain("pointer-events: none");
   });
 

@@ -117,7 +117,7 @@ export const linkDoApp = (rotaGoogle: string, app: AppRota): string =>
 
 /* ───────── Privacidade (Equipes › App do colaborador) ───────── */
 
-interface DadosDoCliente { cliente: string; telefone: string | null; unidade: string | null; endereco: string; rota: string | null; descricao: string }
+interface DadosDoCliente { cliente: string; telefone: string | null; unidade: string | null; cidade?: string | null; endereco: string; rota: string | null; descricao: string }
 type Privacidade = { exibirDadosCliente: boolean; exibirContatosCliente: boolean };
 
 /** O rodapé que o chamado aberto pelo QR Code grava na descrição: "[Chamado via QR Code] Solicitante: … · E-mail: … · Telefone: …" */
@@ -150,7 +150,7 @@ export function aplicarPrivacidade<T extends DadosDoCliente & { local?: LocalOs 
   return {
     ...c,
     descricao: descricaoParaApp(c.descricao, config),
-    ...(!config.exibirDadosCliente && { cliente: "", unidade: null, endereco: "", rota: null }),
+    ...(!config.exibirDadosCliente && { cliente: "", unidade: null, endereco: "", rota: null, ...("cidade" in c && { cidade: null }) }),
     // OS simultâneas: a chave do local fica (é opaca); o nome do local, não
     ...(!config.exibirDadosCliente && c.local && { local: { ...c.local, nome: null } }),
     ...(!config.exibirContatosCliente && { telefone: null }),

@@ -9,6 +9,7 @@ import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { RelatorioObraCorpo } from "@/components/projetos/relatorio-obra";
 import { DiarioCliente } from "@/components/projetos/diario-cliente";
+import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +17,9 @@ type Props = { params: Promise<{ token: string }>; searchParams: Promise<Record<
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { token } = await params;
-  const p = TOKEN_RELATORIO_OBRA.test(token) ? await prisma.projeto.findFirst({ where: { relatorioToken: token, ativo: true }, select: { numero: true } }) : null;
-  return { title: p ? `Relatório da obra ${p.numero}` : "Relatório da obra", robots: { index: false, follow: false } };
+  const p = TOKEN_RELATORIO_OBRA.test(token) ? await prisma.projeto.findFirst({ where: { relatorioToken: token, ativo: true }, select: { numero: true, empresaId: true } }) : null;
+  // G5: a prévia do link com a empresa da obra, nunca o Frivo
+  return metadataDaEmpresa(p?.empresaId, { titulo: p ? `Relatório da obra ${p.numero}` : "Relatório da obra", caminho: `/obra/relatorio/${encodeURIComponent(token)}` });
 }
 
 /**

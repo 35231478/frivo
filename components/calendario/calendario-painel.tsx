@@ -25,8 +25,8 @@ interface Opcoes {
 const selectCls = "w-full bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
 
 export function CalendarioPainel({
-  celulas, eventosPorDia, opcoes, totalMes,
-}: { celulas: CelulaDia[]; eventosPorDia: Record<string, CardOs[]>; opcoes: Opcoes; totalMes: number }) {
+  celulas, eventosPorDia, opcoes,
+}: { celulas: CelulaDia[]; eventosPorDia: Record<string, CardOs[]>; opcoes: Opcoes; totalMes?: number }) {
   const pathname = usePathname();
   const sp = useSearchParams();
 
@@ -72,16 +72,24 @@ export function CalendarioPainel({
     const casa = (c: CardOs) => cardCasa(c, filtros);
     const inMonth = new Set(celulas.filter((c) => c.inMonth).map((c) => c.dateKey));
     const dim = new Set<string>();
-    let x = 0;
+    // Conta a OS uma vez, mesmo com cartão em dois dias (o total do cabeçalho segue a mesma regra)
+    const x = new Set<string>();
     for (const [k, cards] of Object.entries(eventosPorDia)) {
       for (const card of cards) {
         const ok = casa(card);
         if (!ok && filtrando) dim.add(card.chave);
-        if (ok && inMonth.has(k)) x++;
+        if (ok && inMonth.has(k)) x.add(card.id);
       }
     }
-    return { dimmedIds: dim, exibidos: x };
+    return { dimmedIds: dim, exibidos: x.size };
   }, [eventosPorDia, celulas, filtros, filtrando]);
+  // VO-01: o total também conta a OS uma vez (o `totalMes` da página conta cartões: a OS com visita em dois dias contava
+  // dois e o número não batia com a lista de OS do mesmo mês)
+  const totalOs = useMemo(() => {
+    const ids = new Set<string>();
+    for (const c of celulas) if (c.inMonth) for (const card of eventosPorDia[c.dateKey] ?? []) ids.add(card.id);
+    return ids.size;
+  }, [eventosPorDia, celulas]);
 
   function limpar() {
     setFiltros(FILTROS_VAZIOS);
@@ -94,8 +102,8 @@ export function CalendarioPainel({
   const resumo = (
     <span className="text-sm text-ink-muted whitespace-nowrap" data-resumo-calendario>
       {filtrando
-        ? <><strong className="text-ink">{exibidos}</strong> de <strong className="text-ink">{totalMes}</strong> ordens de serviço</>
-        : <><strong className="text-ink">{totalMes}</strong> {totalMes === 1 ? "ordem de serviço" : "ordens de serviço"}</>}
+        ? <><strong className="text-ink">{exibidos}</strong> de <strong className="text-ink">{totalOs}</strong> ordens de serviço</>
+        : <><strong className="text-ink">{totalOs}</strong> {totalOs === 1 ? "ordem de serviço" : "ordens de serviço"}</>}
     </span>
   );
 

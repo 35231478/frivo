@@ -135,6 +135,8 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.body.queryS
 const $$ = (sel: string) => [...document.body.querySelectorAll(sel)] as HTMLElement[];
 const texto = (el: Element | null = document.body) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+// app-06 (19/12): as opções de incluir equipamento ficam na folha do "+ Adicionar equipamento"
+const opcaoAdicionar = async (sel: string) => { await clicar(document.querySelector("[data-adicionar-equipamento]")); await clicar(document.querySelector(`[data-folha-adicionar] ${sel}`)); };
 async function digitar(el: Element | null, v: string) {
   expect(el).toBeTruthy();
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -215,7 +217,7 @@ describe("'Equipamentos da unidade': a sala no título, agrupada por setor, com 
   it("item 17: o mesmo cartão da lista da OS — título = sala; linha curta = tipo curto, marca e TAG; grupos por bloco ('Sem bloco' no fim), sala em ordem natural", async () => {
     ajustar = UNIDADE;
     await abrirOs();
-    await clicar($("[data-abrir-lista-unidade]"));
+    await opcaoAdicionar("[data-abrir-lista-unidade]");
     expect($$("[data-lista-unidade] [data-grupo-bloco]").map((g) => g.getAttribute("data-grupo-bloco"))).toEqual(["Bloco A", "Bloco B", ""]);
     expect($$('[data-lista-unidade] [data-grupo-bloco="Bloco A"] [data-sala-equip]').map((t) => texto(t))).toEqual(["Sala 2", "Sala 10"]);
     expect(texto($('[data-item-unidade="eq10"] [data-ident-equip]'))).toBe("Split 9.000 · Gree · TAG AC-10");
@@ -230,7 +232,7 @@ describe("'Equipamentos da unidade': a sala no título, agrupada por setor, com 
   it("'Selecionar todos' marca os que a busca mostra e vincula todos de uma vez; tocar de novo desmarca", async () => {
     ajustar = UNIDADE;
     await abrirOs();
-    await clicar($("[data-abrir-lista-unidade]"));
+    await opcaoAdicionar("[data-abrir-lista-unidade]");
     const todos = $("[data-selecionar-todos] input")!;
     await clicar(todos);
     expect($$("[data-lista-unidade] [data-item-unidade] input:checked")).toHaveLength(4);
@@ -248,9 +250,9 @@ describe("'Equipamentos da unidade': a sala no título, agrupada por setor, com 
 
   it("'Cadastrar novo equipamento' é um botão secundário comum, sem borda tracejada", async () => {
     await abrirOs();
-    await clicar($("[data-abrir-lista-unidade]"));
+    await opcaoAdicionar("[data-abrir-lista-unidade]");
     const b = $("[data-lista-unidade] [data-cadastrar-equipamento]")!;
-    expect(texto(b)).toBe("Cadastrar novo equipamento");
+    expect(texto(b)).toBe("Cadastrar equipamento novo"); // app-06: o mesmo nome da opção da folha
     expect(b.className).not.toMatch(/dashed/);
     expect(b.className).toMatch(/border-surface-border/);
   });
@@ -258,15 +260,16 @@ describe("'Equipamentos da unidade': a sala no título, agrupada por setor, com 
 
 /* ═════════════════════════ (11) o leitor único ═════════════════════════ */
 describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de série, foto da etiqueta — nada trava", () => {
-  const abrirLeitor = async () => { await abrirOs(); await clicar($("[data-ler-etiqueta]")); };
+  const abrirLeitor = async () => { await abrirOs(); await opcaoAdicionar("[data-ler-etiqueta]"); };
   const ler = async (valor: string) => { qr.valor = valor; await clicar($("[data-scanner-falso]")); await esperar(); };
   const naUrl = () => new URLSearchParams(window.location.search);
 
-  it("o botão diz 'Ler etiqueta ou QR' e substitui o 'Ler QR Code'; o leitor oferece fotografar a etiqueta", async () => {
+  it("app-06: a opção 'Escanear etiqueta' da folha abre o leitor 'Ler etiqueta ou QR', que oferece fotografar a etiqueta", async () => {
     await abrirOs();
-    expect(texto($("[data-ler-etiqueta]"))).toBe("Ler etiqueta ou QR");
     expect(texto($("[data-incluir-equipamento]"))).not.toContain("Ler QR Code");
-    await clicar($("[data-ler-etiqueta]"));
+    await clicar($("[data-adicionar-equipamento]"));
+    expect(texto($("[data-folha-adicionar] [data-ler-etiqueta]"))).toContain("Escanear etiqueta");
+    await clicar($("[data-folha-adicionar] [data-ler-etiqueta]"));
     expect($("[data-scanner-falso-caixa]")!.getAttribute("data-titulo")).toBe("Ler etiqueta ou QR");
     expect(texto($("[data-leitor-fotografar]"))).toBe("Fotografar a etiqueta");
     expect($("[data-leitor-fotografar]")!.className).not.toMatch(/dashed/);
@@ -277,7 +280,7 @@ describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de séri
   it("P-06: com 'Foto somente pela câmera', a etiqueta é só pela câmera; o arquivo antigo é recusado e nada é lido", async () => {
     const { CONFIG_APP_PADRAO } = await import("@/lib/tecnico/config-app");
     await abrirOs(undefined, { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true });
-    await clicar($("[data-ler-etiqueta]"));
+    await opcaoAdicionar("[data-ler-etiqueta]");
     const input = $("[data-leitor-foto-input]")!;
     expect(input.getAttribute("capture")).toBe("environment");
     expect(input.getAttribute("data-somente-camera")).toBe("true");
@@ -361,7 +364,7 @@ describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de séri
       expect(perguntar).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
       await esperarAte(() => !$("[data-modal-cadastro-equipamento]"), "o cadastro fechou");
     } finally { delete (window as unknown as { confirm?: unknown }).confirm; }
-    await clicar($("[data-ler-etiqueta]"));
+    await opcaoAdicionar("[data-ler-etiqueta]");
     await ler("QR-2026-4321");
     const [s] = await gravadas("scan");
     expect(s).toMatchObject({ valor: "QR-2026-4321" });
@@ -438,7 +441,7 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
     ajustar = OS_DEFEITO;
     await abrirOs();
     expect(NA_OS.filter((e) => !e.numeroSerie)).toHaveLength(11);
-    await clicar($("[data-ler-etiqueta]"));
+    await opcaoAdicionar("[data-ler-etiqueta]");
     await fotografar($("[data-leitor-foto-input]"), "etiqueta-elgin.jpg");
   };
 
@@ -547,12 +550,12 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
     await abrirOs();
     online = false;
     fotoQr.barras = ["car0002"];
-    await clicar($("[data-ler-etiqueta]"));
+    await opcaoAdicionar("[data-ler-etiqueta]");
     await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
     await esperarAte(() => naUrl().get("e") === "ca2", "achou pela barra");
     expect(pedidos.some((p) => p.url.endsWith("/etiqueta"))).toBe(false);
     fotoQr.barras = [];
-    await clicar($("[data-ler-etiqueta]"));
+    await opcaoAdicionar("[data-ler-etiqueta]");
     await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
     await esperarAte(() => !!$('[data-leitor-resultado="naoAchou"]'), "sem leitura");
     // A23: antes "Sem sinal: a etiqueta não foi lida no aparelho." — agora a leitura espera o sinal ("Ler de novo" e sozinha)
@@ -609,7 +612,7 @@ describe("correção T3: setor e ambiente — a grafia que a localização já t
 const modal = () => $("[data-modal-cadastro-equipamento]");
 async function abrirCadastro() {
   await abrirOs();
-  await clicar($("[data-abrir-lista-unidade]"));
+  await opcaoAdicionar("[data-abrir-lista-unidade]");
   await clicar($("[data-cadastrar-equipamento]"));
   expect(modal()).toBeTruthy();
 }

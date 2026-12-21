@@ -49,6 +49,7 @@ const rotasPublicas = [
   "/documentacao/",  // link da documentação da equipe, que o cliente abre (não libera "/documentacao-equipe", da empresa)
   "/qr/",
   "/api/qr/",
+  "/api/csp-relatorio", // SEG-16: avisos da CSP, que o navegador manda também do portal e dos links públicos
   "/calculadora",     // calculadora de BTU pública (lead do site, sem login)
   "/privacidade",     // páginas institucionais públicas (sem login, indexáveis)
   "/faq",

@@ -20,8 +20,10 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     const cliente = p.cliente.nomeFantasia ?? p.cliente.nome;
     avisos.push(`Inativado, ${cliente} fica sem PMOC ativo neste local. A lei exige um plano em vigor.`);
   }
-  if (p._count.equipamentos) avisos.push(`Os ${p._count.equipamentos} equipamento(s) vinculados continuam no cadastro e no PMOC (nada é apagado).`);
+  if (p._count.equipamentos) avisos.push(`${p._count.equipamentos === 1 ? "O equipamento vinculado continua" : `Os ${p._count.equipamentos} equipamentos vinculados continuam`} no cadastro e no PMOC (nada é apagado).`);
   const futuras = await osFuturasDoPlano(id, guard.session.user!.empresaId);
-  if (futuras) avisos.push(`${futuras} OS futura(s) do cronograma seguem na agenda; ao inativar, dá para cancelá-las de uma vez.`);
+  if (futuras) avisos.push(futuras === 1
+    ? "1 OS futura do cronograma segue na agenda; ao inativar, dá para cancelá-la."
+    : `${futuras} OS futuras do cronograma seguem na agenda; ao inativar, dá para cancelá-las de uma vez.`);
   return NextResponse.json({ bloqueio: null, avisos });
 }

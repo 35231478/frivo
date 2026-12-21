@@ -179,7 +179,7 @@ describe.skipIf(!URL_PG)("OS cancelada no escritório: some do app e o servidor 
     expect(ok.cartao.status).toBe("EM_ANDAMENTO"); // o "Cheguei" do caso anterior começou o atendimento
     expect(ok.execucao.bloqueada).toBe(false);
     expect(ok.avisoCliente).not.toBeNull();
-    expect(ok.whatsapp).toBe("(11) 97777-0000");
+    expect(ok.whatsapp).toBeNull(); // app de campo, item 2: o número do cliente não sai para o app
   });
 
   it("o comentário da OS cancelada segue a regra dele (conversa só para leitura)", async () => {

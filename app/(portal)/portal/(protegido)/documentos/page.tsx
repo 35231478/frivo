@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao, locaisDoPortal } from "@/lib/portal-server";
 import { escopoDoContrato, escopoDoLocal, locaisDoContato } from "@/lib/portal/escopo-local";
 import { SemAcesso } from "@/components/portal/sem-acesso";
-import { cn, formatarData, nomeMes, LABELS_TIPO_RELATORIO } from "@/lib/utils";
+import { cn, formatarData, nomeMes, COR_STATUS_CONTRATO, LABELS_STATUS_CONTRATO, LABELS_TIPO_RELATORIO } from "@/lib/utils";
 
 /** "dezembro/2026": no meio da frase, o mês em caixa baixa */
 const mesMinusculo = (m: number | null | undefined) => nomeMes(m).toLocaleLowerCase("pt-BR");
@@ -50,7 +50,8 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
 
   const [relatorios, contratos, planosTodos] = await Promise.all([
     prisma.relatorioOs.findMany({
-      where: { empresaId: user.empresaId, ordemServico: { clienteId: user.clienteId, unidadeId: local || undefined, ...escopoDoLocal(user) }, escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
+      // SEG-11: a medição completa é o valor do serviço: só para quem tem "Ver valores"
+      where: { empresaId: user.empresaId, ordemServico: { clienteId: user.clienteId, unidadeId: local || undefined, ...escopoDoLocal(user) }, escopo: { in: exigePermissao(sessao, "verValores") ? ["GERAL", "MEDICAO_COMPLETA"] : ["GERAL"] } },
       select: {
         id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true,
         // PC-16: o serviço e o local da OS, para o cliente saber de que visita é o relatório
@@ -61,7 +62,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
     !modulos.contratos ? Promise.resolve([]) : prisma.contrato.findMany({
       // Decisão 7 do #607: o contrato que cobre outro local fica fora para o Usuário de local
       where: { empresaId: user.empresaId, clienteId: user.clienteId, ...escopoDoContrato(user) },
-      select: { id: true, numero: true, tipo: true, artNumero: true, dataInicio: true, dataFim: true, documento: true, responsavelTecnico: { select: { nome: true, crea: true, registroUf: true, rnp: true } } },
+      select: { id: true, numero: true, tipo: true, status: true, artNumero: true, dataInicio: true, dataFim: true, documento: true, responsavelTecnico: { select: { nome: true, crea: true, registroUf: true, rnp: true } } },
       orderBy: { criadoEm: "desc" },
     }),
     // PMOC PR C (C1): os planos publicados dos locais do cliente (as OS do plano só com "Ver OS")
@@ -81,7 +82,8 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       <PortalTitulo titulo="Documentos" acoes={<FiltroLocalPortal locais={locais} valor={local} />} />
 
       {/* Alertas de vencimento */}
-      {contratos.filter((c) => c.dataFim && c.dataFim >= hoje && c.dataFim <= em30).map((c) => (
+      {/* Só o contrato em vigor avisa que vence: o suspenso, o cancelado e o encerrado dizem o status na lista */}
+      {contratos.filter((c) => c.status === "ATIVO" && c.dataFim && c.dataFim >= hoje && c.dataFim <= em30).map((c) => (
         <div key={c.id} className="bg-atencao-claro text-atencao-texto text-sm rounded-lg px-4 py-2.5 flex items-center gap-2" data-contrato-vencendo>
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden /> Contrato {c.numero} {textoDoVencimento(diasAteDiaCivil(c.dataFim, agora) ?? 0)}.
         </div>
@@ -131,7 +133,14 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         <PortalSecao titulo="Contratos" corpo="lista" data-documentos-contratos>
           {contratos.length === 0 ? <PortalVazio compacto icone={FileSignature} titulo="Nenhum contrato disponível" /> : contratos.map((c) => (
             <PortalLinha key={c.id} principal={`Contrato ${c.numero}`} apoio={`Vigência ${formatarData(c.dataInicio)} a ${c.dataFim ? formatarData(c.dataFim) : "indeterminado"}`}
-              href={c.documento || undefined} externo direita={c.documento ? <ExternalLink className="w-4 h-4 text-ink-subtle" aria-hidden /> : undefined} />
+              href={c.documento || undefined} externo data-status-contrato={c.status}
+              direita={<>
+                {/* O cliente vê se o contrato está em vigor (antes só a vigência: o suspenso parecia ativo) */}
+                <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full", COR_STATUS_CONTRATO[c.status] ?? "bg-surface-linha text-ink-muted")}>
+                  {LABELS_STATUS_CONTRATO[c.status] ?? c.status}
+                </span>
+                {c.documento && <ExternalLink className="w-4 h-4 text-ink-subtle" aria-hidden />}
+              </>} />
           ))}
         </PortalSecao>
       </div>}

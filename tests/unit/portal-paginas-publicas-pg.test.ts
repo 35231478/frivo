@@ -83,13 +83,14 @@ describe.skipIf(!URL_PG)("PC2-19: o orçamento e o relatório abertos pelo porta
     expect(t).toContain("Imprimir / PDF");
   });
 
-  it("relatório pelo link do escritório: o idioma e o envio continuam", async () => {
+  it("relatório pelo link do escritório: o idioma e o envio continuam, com o topo da empresa (jornada 20/12: sem o Frivo)", async () => {
     const { default: P } = await import("@/app/(publico)/relatorio/os/[token]/page");
     const t = topo(renderToStaticMarkup(await P({ params: params(TK_REL) })));
-    expect(t).toMatch(FRIVO);
+    expect(t).not.toMatch(FRIVO);
     expect(t).toContain("data-seletor-idioma");
     expect(t).toContain("Enviar por E-mail");
-    expect(t).not.toContain("data-topo-empresa");
+    expect(t).toContain("data-topo-empresa");
+    expect(t).not.toContain("data-relatorio-imprimir-portal");
   });
 
   it("fatura pelo portal: o mesmo topo da empresa; pelo escritório, o de sempre", async () => {

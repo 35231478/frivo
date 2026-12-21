@@ -56,7 +56,7 @@ describe("câmera em tela cheia, fora do rodapé com desfoque", () => {
     expect(camera.className).toMatch(/\binset-0\b/);
     expect(camera.className).toContain("z-[60]");
     // a tela inteira: 100dvh mais o que falta no fim da tela no app instalado do iPhone (hotfix 2)
-    expect(camera.className).toContain("h-[calc(100dvh+var(--tec-fundo,0px))]");
+    expect(camera.className).toContain("h-[100dvh]"); // app-08: a altura da área do app (nada passa do fim dela)
     expect(camera.querySelector("[data-disparar]")).toBeTruthy();
     expect(document.documentElement.hasAttribute("data-tela-cheia")).toBe(true);
     expect(document.body.style.overflow).toBe("hidden");
@@ -96,7 +96,7 @@ describe("câmera em tela cheia, fora do rodapé com desfoque", () => {
     const bloco = css.match(/^\.app-tecnico-rolagem \{([^}]*)\}/m)![1];
     expect(bloco).toMatch(/position: fixed;/);
     expect(bloco).toMatch(/top: 0;/);
-    expect(bloco).toMatch(/height: calc\(100dvh \+ var\(--tec-fundo, 0px\)\);/);
+    expect(bloco).toMatch(/height: 100dvh;/);
     expect(bloco).toMatch(/overflow-y: auto;/);
     expect(bloco).toMatch(/overscroll-behavior: none;/);
     expect(css).toMatch(/html:has\(\.app-tecnico-rolagem\),\s*html:has\(\.app-tecnico-rolagem\) body \{[^}]*overflow: hidden;[^}]*overscroll-behavior: none;/);
@@ -105,7 +105,8 @@ describe("câmera em tela cheia, fora do rodapé com desfoque", () => {
     // o topo fica preso no alto da área, com a área do relógio
     const app = fs.readFileSync(path.join(RAIZ, "components/tecnico/app-tecnico.tsx"), "utf8");
     expect(app).toMatch(/className="app-tecnico-rolagem bg-surface-page campo-sol" data-rolagem-app/);
-    expect(app).toMatch(/<header ref=\{topo\} className="sticky top-0 z-30 bg-white border-b border-surface-border safe-top"/);
+    // (Meu dia, direção A: no início o topo fica na cor da página, sem a linha; nas outras telas, branco com a linha)
+    expect(app).toMatch(/<header ref=\{topo\} className=\{cn\("sticky top-0 z-30 safe-top", inicio \? "bg-surface-page" : "bg-white border-b border-surface-border"\)\}/);
   });
 
   it("a posição guardada, o 'voltar ao alto' e o título ao rolar usam a área do app; fora dela, a janela", async () => {
@@ -157,7 +158,7 @@ describe("câmera em tela cheia, fora do rodapé com desfoque", () => {
     // A18: o número dos itens não aparece ao lado da barra (fica na dica e para o leitor de tela), então não quebra
     expect(tela).toMatch(/<span className="sr-only" data-progresso>/);
     // …e o "N de M" do botão Próximo é o do ConteudoProximo (o mesmo da OS), numa linha
-    expect(tela).toContain('<ConteudoProximo rotulo="Próximo" destino={destino} />');
+    expect(tela).toContain("<ConteudoProximo rotulo={ROTULO_PROXIMO_EQUIPAMENTO} destino={destino} />"); // app de campo, item 1: "Próximo equipamento"
     const moldura = fs.readFileSync(path.join(RAIZ, "components/tecnico/os-moldura.tsx"), "utf8");
     expect(moldura).toMatch(/className="shrink-0 whitespace-nowrap tabular-nums" data-contador-proximo>\{textoPosicao\(destino\.posicao, destino\.total\)\}/);
   });

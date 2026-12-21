@@ -44,8 +44,16 @@ export function motivoSemAdicionarDespesa(o: { podeEditar: boolean; cancelada: b
   if (!o.atividades) return "Crie uma atividade na OS antes: a despesa fica ligada a ela.";
   return null;
 }
-export function DespesasCampoOs({ osId, atividades = [], podeEditar = false, cancelada = false, onContagem }: {
-  osId: string; atividades?: AtividadeDaDespesa[]; podeEditar?: boolean; cancelada?: boolean;
+/**
+ * VO-14: o "Abrir no financeiro" da aba Despesas. O filtro `os` do financeiro é o campo "Nº da OS" (busca pelo número);
+ * antes ia o id interno da OS e a lista abria vazia. Vai em "Todas", como a aba (que mostra a aprovar, aprovadas e recusadas).
+ */
+export function hrefDespesasDaOs(numero: string): string {
+  return `/financeiro/despesas-campo?${new URLSearchParams({ os: numero, situacao: "TODAS" }).toString()}`;
+}
+
+export function DespesasCampoOs({ osId, osNumero, atividades = [], podeEditar = false, cancelada = false, onContagem }: {
+  osId: string; osNumero?: string; atividades?: AtividadeDaDespesa[]; podeEditar?: boolean; cancelada?: boolean;
   /** O número de despesas, para o selo da aba acompanhar (a lançada aqui conta na hora) */
   onContagem?: (n: number) => void;
 }) {
@@ -113,7 +121,7 @@ export function DespesasCampoOs({ osId, atividades = [], podeEditar = false, can
           </li>
         ))}
       </ul>
-      <Link href={`/financeiro/despesas-campo?os=${osId}`} className="text-sm text-acento hover:underline" data-abrir-despesas-os>Abrir no financeiro</Link>
+      <Link href={hrefDespesasDaOs(osNumero ?? osId)} className="text-sm text-acento hover:underline" data-abrir-despesas-os>Abrir no financeiro</Link>
       {janela}
     </section>
   );

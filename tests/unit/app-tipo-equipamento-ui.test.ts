@@ -130,6 +130,8 @@ const $ = <T extends Element = HTMLElement>(sel: string) => document.body.queryS
 const $$ = (sel: string) => [...document.body.querySelectorAll(sel)] as HTMLElement[];
 const texto = (el: Element | null = document.body) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+// app-06 (19/12): as opções de incluir equipamento ficam na folha do "+ Adicionar equipamento"
+const opcaoAdicionar = async (sel: string) => { await clicar(document.querySelector("[data-adicionar-equipamento]")); await clicar(document.querySelector(`[data-folha-adicionar] ${sel}`)); };
 async function digitar(el: Element | null, v: string) {
   expect(el).toBeTruthy();
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
@@ -167,7 +169,7 @@ async function abrirCadastro() {
     await esperarAte(() => !!$("[data-vista]"), "OS carregada");
     await esperar();
   }
-  await clicar($("[data-abrir-lista-unidade]"));
+  await opcaoAdicionar("[data-abrir-lista-unidade]");
   await clicar($("[data-cadastrar-equipamento]"));
   expect(modal()).toBeTruthy();
 }
@@ -321,9 +323,9 @@ describe("a correção ensina o modelo", () => {
     expect(op.dados).toMatchObject({ tipo: "CASSETE", tipoCorrigidoDe: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "S4-W12JA3AA" });
     expect(op.estado).toBe("pendente");
     // o próximo, do mesmo modelo, no mesmo aparelho e ainda sem sinal
-    const { irPara } = await import("@/components/tecnico/contexto");
-    await act(async () => { irPara({ ver: "os", a: "aA" }); });
-    await esperarAte(() => !!$("[data-abrir-lista-unidade]"), "de volta à OS");
+    // app-06: a tela "Equipamento cadastrado" volta para a atividade
+    await clicar($("[data-voltar-atividade-cadastro]"));
+    await esperarAte(() => !!$("[data-adicionar-equipamento]"), "de volta à OS");
     await abrirCadastro();
     await digitar($("[data-marca]"), "LG");
     await digitar($("[data-modelo]"), "S4W12JA3AA");

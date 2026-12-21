@@ -1,0 +1,247 @@
+{
+  "suite": "webkit",
+  "titulo": "celular de verdade (WebKit/Safari)",
+  "modo": "completo",
+  "quando": "2026-12-19T02:27:09.156Z",
+  "resumo": {
+    "verificacoes": 39,
+    "achados": 0
+  },
+  "achados": [],
+  "verificacoes": [
+    {
+      "grupo": "Técnico (app)",
+      "etapa": "entrar no Safari",
+      "ok": true,
+      "detalhe": "o login funciona no WebKit"
+    },
+    {
+      "grupo": "Técnico (app)",
+      "etapa": "/tecnico",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Técnico (app)",
+      "etapa": "/tecnico › tocar em \"Meu dia\"",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Técnico (app)",
+      "etapa": "/tecnico › tocar em \"Agenda\"",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Técnico (app)",
+      "etapa": "/tecnico › tocar em \"Chat\"",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Técnico (app)",
+      "etapa": "/tecnico › tocar em \"Desempenho\"",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Técnico (app)",
+      "etapa": "/tecnico › tocar em \"Perfil\"",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "entrar no Safari",
+      "ok": true,
+      "detalhe": "o login funciona no WebKit"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/agenda",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/chamados",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/chamados/novo",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/dashboard",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/documentos",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/equipamentos",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/financeiro",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/obras",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/orcamentos",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/pedidos-compra",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/perfil",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/pessoas",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/reclamacao",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/chamados/[id]",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato administrador",
+      "etapa": "/portal/equipamentos/[id]",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "entrar no Safari",
+      "ok": true,
+      "detalhe": "o login funciona no WebKit"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/agenda",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/chamados",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/chamados/novo",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/dashboard",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/documentos",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/equipamentos",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/financeiro",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/obras",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/orcamentos",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/pedidos-compra",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/perfil",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/pessoas",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/reclamacao",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/chamados/[id]",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    },
+    {
+      "grupo": "Portal: contato de um local",
+      "etapa": "/portal/equipamentos/[id]",
+      "ok": true,
+      "detalhe": "sem problema no Safari"
+    }
+  ]
+}
