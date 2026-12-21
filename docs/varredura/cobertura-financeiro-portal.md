@@ -680,6 +680,13 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   centro de custo, pelos centros das linhas).
   - Muda o resultado dos relatórios de quem já usa rateio, por isso fica para decidir.
 
+### D-12: a busca das listas acha pelo valor?
+- **Hoje:** "Pesquisar no período" do receber, do pagar, do extrato e da competência procura no número, na descrição, no
+  cliente ou fornecedor e no código de referência. Digitar "1.500,00" ou "1500" não acha nada. Só as conciliações
+  pendentes acham pelo valor.
+- **Recomendação:** as quatro listas acham também pelo valor exato ("1.500,00", "1500", "1500,00"), como a conciliação.
+  - É comportamento novo na busca, por isso fica para decidir.
+
 ## Fora desta frente
 
 - Boleto (Inter em produção): só registrado, sem correção.
