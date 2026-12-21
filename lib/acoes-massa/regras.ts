@@ -4,7 +4,7 @@ import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadas
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { prisma } from "@/lib/prisma";
-import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
+import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, reabrirOsDoContrato } from "@/lib/financeiro-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { anotarInativacao, cancelarPrevistasDoOrcamento, impactoColaborador, impactoEquipe, impactoOrcamento, impactoVeiculo } from "@/lib/inativacao-server";
@@ -191,11 +191,12 @@ export async function mudarStatusContrato(id: string, novo: StatusContrato, ctx:
     }),
   ]);
   // CO2: saiu de ATIVO → limpa a receita fantasma (previsões PREVISTO e OS futuras intocadas);
-  // voltou a ATIVO → regenera as previsões dali em diante.
+  // voltou a ATIVO → regenera as previsões dali em diante e devolve à agenda as OS futuras que a saída cancelou.
   if (!contratoGeraFinanceiro(novo)) {
     await encerrarFinanceiroDoContrato(id, `Contrato ${novo.toLowerCase().replace(/_/g, " ")}${ctx.motivo ? ` — ${ctx.motivo}` : ""}`, ctx.usuarioId).catch(() => null);
   } else {
     await gerarPrevisaoContratoContasReceber(id, ctx.usuarioId).catch(() => 0);
+    await reabrirOsDoContrato(id, `Contrato voltou a ativo${ctx.motivo ? ` — ${ctx.motivo}` : ""}`, ctx.usuarioId).catch(() => 0);
   }
   // COM-1.2: fechou (saiu de "Aguardando assinatura") gera a comissão do vendedor; renovou gera se a empresa quiser;
   // parou/voltou recalcula (as mensalidades dali em diante param de gerar). Nunca derruba a troca de status.
