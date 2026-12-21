@@ -247,8 +247,8 @@ export async function PUT(req: NextRequest) {
     comissaoRenovacaoGera: _comRenov,
     // QA-59 — a data de corte da divisão em equipe é do sistema (gravada quando o SQL roda); ninguém a muda pela tela
     comissaoEquipeDesde: _comEquipeDesde,
-    // Boleto — multa e juros da empresa: rota própria (/api/configuracoes/boleto); a tela geral não sobrescreve
-    boletoMultaPercentual: _bolMulta, boletoJurosMesPercentual: _bolJuros,
+    // Multa e juros do boleto e do Pix: rotas próprias (/api/configuracoes/cobrancas e /boleto); a tela geral não sobrescreve
+    boletoMultaPercentual: _bolMulta, boletoJurosMesPercentual: _bolJuros, pixMultaPercentual: _pixMulta, pixJurosMesPercentual: _pixJuros,
     // Leva J — "Mostrar especialidades do técnico": rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve
     mostrarEspecialidadesTecnico: _espTec,
     // R4: o padrão da higienização no relatório da atividade: rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve

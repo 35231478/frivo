@@ -230,3 +230,40 @@ describe("formulário e ficha (CT-07 e CT-08)", () => {
     }
   });
 });
+
+describe("D3 (como no CA): por mais N meses e a numeração das parcelas na renovação", () => {
+  const d3 = (extra: Record<string, unknown> = {}) => dados({ inicio: "2026-01-01", periodicidade: "MENSAL", ...extra });
+
+  it("vem com 12 meses e a prévia: hoje 1 a 12, renovado 1 a 24, as novas de 13/24 a 24/24", async () => {
+    stubFetch(() => [200, { ok: true }]);
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: d3() as any, variante: "botao" }));
+    await clicar($("[data-renovar-contrato]"));
+    expect(($("[data-renovar-meses]") as HTMLInputElement).value).toBe("12");
+    expect(txt($("[data-numeracao-renovacao]"))).toBe("Hoje: parcelas 1 a 12. Renovado até 31/12/2027: 1 a 24, e as novas seguem de 13/24 a 24/24.");
+  });
+
+  it("por mais 6 meses leva o fim a 30/06/2027 (último dia do mês) e é ele que vai no POST; a data avulsa limpa o N", async () => {
+    stubFetch(() => [200, { ok: true }]);
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: d3() as any, variante: "botao" }));
+    await clicar($("[data-renovar-contrato]"));
+    await digitar($("[data-renovar-meses]"), "6");
+    expect(($("#renovacao-fim") as HTMLInputElement).value).toBe("30/06/2027");
+    expect(txt($("[data-numeracao-renovacao]"))).toBe("Hoje: parcelas 1 a 12. Renovado até 30/06/2027: 1 a 18, e as novas seguem de 13/18 a 18/18.");
+    await digitar($("#renovacao-fim"), "15/03/2027");
+    expect(($("[data-renovar-meses]") as HTMLInputElement).value).toBe("");
+    expect(txt($("[data-numeracao-renovacao]"))).toContain("Renovado até 15/03/2027: 1 a 15");
+    await clicar($("[data-confirmar-renovacao]"));
+    expect(chamadas[0].corpo.fimNovo).toBe("2027-03-15");
+  });
+
+  it("trimestral conta por cobrança (4 por ano); fim inválido não mostra prévia", async () => {
+    const { RenovarContrato } = await import("@/components/contratos/renovar-contrato");
+    await montar(createElement(RenovarContrato, { dados: d3({ periodicidade: "TRIMESTRAL" }) as any, variante: "botao" }));
+    await clicar($("[data-renovar-contrato]"));
+    expect(txt($("[data-numeracao-renovacao]"))).toBe("Hoje: parcelas 1 a 4. Renovado até 31/12/2027: 1 a 8, e as novas seguem de 5/8 a 8/8.");
+    await digitar($("#renovacao-fim"), "30/06/2026");
+    expect($("[data-numeracao-renovacao]")).toBeNull();
+  });
+});

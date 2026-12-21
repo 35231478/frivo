@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { diaQueExiste } from "@/lib/validations";
+import { diaQueExiste, temCentavo } from "@/lib/validations";
 import type { Acao } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
@@ -30,7 +30,7 @@ const schema = z.object({
   ]).optional().nullable(),
   motivo: z.string().trim().max(500).optional().nullable(),
   /** Alterar valor */
-  valor: z.number().positive().max(MAX_VALOR).optional().nullable(),
+  valor: z.number().positive().max(MAX_VALOR).refine(temCentavo, "Valor deve ser maior que zero").optional().nullable(),
 }).strict();
 
 const PERMISSAO: Record<TipoLista, Acao> = { receber: "contasReceber", pagar: "fluxoCaixa" };

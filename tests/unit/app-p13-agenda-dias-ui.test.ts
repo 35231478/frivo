@@ -17,7 +17,8 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
 import { chaveDiaBR, inicioHojeBR } from "@/lib/fuso";
 import {
-  AGENDA_HORIZONTE, DESDES_FRENTE, chaveDoTrecho, diasAnteriores, diasDaAgenda, juntarDiasAgenda, periodoDaAgenda, proximoDesde, urlDoTrecho,
+  AGENDA_HORIZONTE, DESDES_FRENTE, blocosDaAgenda, chaveDoTrecho, diasAnteriores, diasDaAgenda, diasEntre, faixaDaSemana, inicioDaSemana, juntarDiasAgenda,
+  periodoDaAgenda, proximoDesde, rotuloDaSemana, rotuloDoPeriodo, somarDias, urlDoTrecho,
 } from "@/lib/tecnico/agenda";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -197,12 +198,17 @@ describe("P-13: Agenda com 'Ver mais 14 dias' e 'Dias anteriores'", () => {
     await clicar($("[data-ver-mais-dias]"));
     expect(pedidos.at(-1)).toBe("/api/tecnico/agenda?desde=28&dias=14");
     expect(diasNaTela()).toEqual([dia(0), dia(3), dia(15), dia(30)]);
-    // trecho sem OS: diz o período (o toque não parece "não ter feito nada")
+    // trecho sem OS: os dias seguidos sem OS viram uma linha só, discreta, com o período e "Sem OS" (o toque não parece
+    // "não ter feito nada")
     await clicar($("[data-ver-mais-dias]"));
     expect(pedidos.at(-1)).toBe("/api/tecnico/agenda?desde=42&dias=14");
-    const de = new Date(`${dia(42)}T12:00:00Z`), ate = new Date(`${dia(55)}T12:00:00Z`);
-    const curta = (d: Date) => `${d.getUTCDate()} ${["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][d.getUTCMonth()]}`;
-    expect($("[data-mais-vazio]")!.textContent).toBe(`Nenhuma OS de ${curta(de)} a ${curta(ate)}`);
+    const vazio = $(`[data-dias-vazios~="${dia(55)}"]`)!;
+    expect(vazio.getAttribute("data-dia-vazio")).toBe(dia(31));
+    expect(vazio.getAttribute("data-dias-vazios")!.split(" ")).toHaveLength(25);
+    const curta = (d: string) => { const x = new Date(`${d}T12:00:00Z`); return { n: x.getUTCDate(), m: ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][x.getUTCMonth()] }; };
+    const a = curta(dia(31)), b = curta(dia(55));
+    expect(vazio.textContent).toBe(`${a.m === b.m ? `${a.n} a ${b.n} ${b.m}` : `${a.n} ${a.m} a ${b.n} ${b.m}`}Sem OS`);
+    expect($("[data-mais-vazio]")).toBeNull();
     await clicar($("[data-ver-mais-dias]"));
     await clicar($("[data-ver-mais-dias]"));
     expect(pedidos.at(-1)).toBe("/api/tecnico/agenda?desde=70&dias=14");
@@ -300,5 +306,114 @@ describe("P-13: Agenda com 'Ver mais 14 dias' e 'Dias anteriores'", () => {
     expect([...pedidos].sort()).toEqual(["/api/tecnico/agenda?desde=-7&dias=7", "/api/tecnico/agenda?desde=14&dias=14", "/api/tecnico/agenda?dias=14"]);
     await esperarAte(() => diasNaTela().includes(dia(16)), "o dia novo do trecho");
     expect(cartoesEm("[data-agenda-dias-anteriores]")).toEqual(["aOntem", "aNovaMenos2", "aMenos3a", "aMenos3b"]);
+  });
+});
+
+/* ═════════════════════════ direção A (21/12): a semana no topo e os dias sem OS ═════════════════════════ */
+describe("Agenda na direção A: as regras da semana e dos dias sem OS (lib/tecnico/agenda)", () => {
+  it("somarDias, inicioDaSemana (segunda) e o rótulo da semana, virando mês e ano", () => {
+    expect(somarDias("2026-12-31", 1)).toBe("2027-01-01");
+    expect(somarDias("2026-03-01", -1)).toBe("2026-02-28");
+    expect(diasEntre("2026-12-30", "2027-01-02")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(diasEntre("2026-12-22", "2026-12-21")).toEqual([]);
+    expect(inicioDaSemana("2026-12-21")).toBe("2026-12-21"); // segunda
+    expect(inicioDaSemana("2026-12-24")).toBe("2026-12-21");
+    expect(inicioDaSemana("2026-12-27")).toBe("2026-12-21"); // domingo fecha a semana
+    expect(rotuloDaSemana("2026-12-21")).toBe("21 a 27 dez");
+    expect(rotuloDaSemana("2026-12-28")).toBe("28 dez a 3 jan");
+    expect(rotuloDoPeriodo("2026-12-25", "2026-12-25")).toBe("25 a 25 dez");
+  });
+
+  it("faixaDaSemana: segunda a domingo, a contagem de OS, hoje e o que já foi carregado", () => {
+    const f = faixaDaSemana("2026-12-21", new Map([["2026-12-21", 3], ["2026-12-24", 1]]), "2026-12-22", { de: "2026-12-22", ate: "2027-01-04" });
+    expect(f.map((x) => x.sigla)).toEqual(["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]);
+    expect(f.map((x) => x.numero)).toEqual([21, 22, 23, 24, 25, 26, 27]);
+    expect(f.map((x) => x.os)).toEqual([3, 0, 0, 1, 0, 0, 0]);
+    expect(f.filter((x) => x.hoje).map((x) => x.dia)).toEqual(["2026-12-22"]);
+    expect(f.map((x) => x.carregado)).toEqual([false, true, true, true, true, true, true]);
+  });
+
+  it("blocosDaAgenda: os dias seguidos sem OS viram uma linha; hoje fica sempre sozinho; grupo fora do período fica no lugar", () => {
+    const g = (d: string, n = 1) => ({ dia: d, atividades: Array.from({ length: n }, (_, i) => `${d}-${i}`) });
+    const b = blocosDaAgenda([g("2026-12-21", 2), g("2026-12-24"), g("2026-12-23", 0), g("2027-01-10")], "2026-12-21", "2026-12-27", "2026-12-22");
+    expect(b.map((x) => (x.tipo === "dia" ? `os ${x.g.dia}` : `vazio ${x.dias.join(",")}`))).toEqual([
+      "os 2026-12-21", "vazio 2026-12-22", "vazio 2026-12-23", "os 2026-12-24", "vazio 2026-12-25,2026-12-26,2026-12-27", "os 2027-01-10",
+    ]);
+    expect(blocosDaAgenda([], "2026-12-21", "2026-12-23", "2026-12-21").map((x) => (x.tipo === "vazio" ? [x.de, x.ate] : null))).toEqual([
+      ["2026-12-21", "2026-12-21"], ["2026-12-22", "2026-12-23"],
+    ]);
+  });
+});
+
+describe("Agenda na direção A: a semana no topo, hoje em destaque e os dias sem OS discretos", () => {
+  const rolou: string[] = [];
+  beforeEach(() => {
+    rolou.length = 0;
+    (Element.prototype as any).scrollIntoView = function (this: Element) {
+      rolou.push(this.getAttribute("data-grupo-dia") ?? this.getAttribute("data-dia-vazio") ?? "?");
+    };
+  });
+
+  it("a semana de hoje (segunda a domingo): hoje na pílula escura, o dia com OS com a contagem, o sem OS discreto", async () => {
+    await abrirAgenda();
+    const faixa = $("[data-faixa-semana]")!;
+    const inicio = inicioDaSemana(dia(0));
+    expect(faixa.getAttribute("data-faixa-semana")).toBe(inicio);
+    expect($("[data-rotulo-semana]")!.textContent).toBe(rotuloDaSemana(inicio));
+    const dias = [...faixa.querySelectorAll<HTMLButtonElement>("[data-dia-faixa]")];
+    expect(dias.map((d) => d.getAttribute("data-dia-faixa"))).toEqual(diasEntre(inicio, somarDias(inicio, 6)));
+    const hoje = faixa.querySelector<HTMLButtonElement>("[data-hoje-faixa]")!;
+    expect(hoje.getAttribute("data-dia-faixa")).toBe(dia(0));
+    expect(hoje.className).toContain("bg-primary-800");
+    expect(hoje.textContent).toContain("1 OS");
+    // um dia sem OS da semana (amanhã ou ontem): discreto e sem contagem
+    const semOs = dias.find((d) => d.getAttribute("data-os-faixa") === "0")!;
+    expect(semOs.className).toContain("text-ink-subtle");
+    expect(semOs.textContent).not.toContain("OS");
+    // começa na semana de hoje: não há semana anterior carregada (sem "Dias anteriores")
+    expect($<HTMLButtonElement>("[data-semana-anterior]")!.disabled).toBe(true);
+    expect($<HTMLButtonElement>("[data-semana-seguinte]")!.disabled).toBe(false);
+  });
+
+  it("tocar num dia leva a lista até ele; as setas andam de semana dentro do que já foi carregado", async () => {
+    await abrirAgenda();
+    await clicar($(`[data-dia-faixa="${dia(0)}"]`));
+    expect(rolou).toEqual([dia(0)]);
+    const inicio = inicioDaSemana(dia(0));
+    await clicar($("[data-semana-seguinte]"));
+    expect($("[data-faixa-semana]")!.getAttribute("data-faixa-semana")).toBe(somarDias(inicio, 7));
+    expect($("[data-rotulo-semana]")!.textContent).toBe(rotuloDaSemana(somarDias(inicio, 7)));
+    expect($<HTMLButtonElement>("[data-semana-anterior]")!.disabled).toBe(false);
+    // o dia sem OS leva à linha "Sem OS" que o contém
+    const vazioNaFaixa = $$("[data-dia-faixa]").find((d) => d.getAttribute("data-os-faixa") === "0" && !(d as HTMLButtonElement).disabled)!;
+    await clicar(vazioNaFaixa);
+    const alvo = $(`[data-dias-vazios~="${vazioNaFaixa.getAttribute("data-dia-faixa")}"]`)!;
+    expect(rolou.at(-1)).toBe(alvo.getAttribute("data-dia-vazio"));
+    // "Dias anteriores" carrega a semana de antes
+    await clicar($("[data-semana-anterior]"));
+    await clicar($("[data-ver-dias-anteriores]"));
+    expect($<HTMLButtonElement>("[data-semana-anterior]")!.disabled).toBe(somarDias(inicio, -1) < dia(-7));
+  });
+
+  it("na lista: 'Hoje' na pílula escura e os dias sem OS numa linha discreta ('Sem OS'), os seguidos juntos", async () => {
+    await abrirAgenda();
+    const hoje = $(`[data-dia-agenda="${dia(0)}"] [data-hoje-agenda]`)!;
+    expect(hoje.textContent).toBe("Hoje");
+    expect(hoje.className).toContain("bg-primary-800");
+    // amanhã e depois de amanhã sem OS: uma linha só, entre hoje e o dia 3
+    const vazio = $(`[data-dias-vazios~="${dia(1)}"]`)!;
+    expect(vazio.getAttribute("data-dias-vazios")).toBe(`${dia(1)} ${dia(2)}`);
+    expect(vazio.textContent!.endsWith("Sem OS")).toBe(true);
+    expect(vazio.className).toContain("text-ink-subtle");
+    const ordem = [...caixa.querySelectorAll("[data-grupo-dia], [data-dia-vazio]")].map((e) => e.getAttribute("data-grupo-dia") ?? `vazio ${e.getAttribute("data-dia-vazio")}`);
+    expect(ordem.slice(0, 4)).toEqual([dia(0), `vazio ${dia(1)}`, dia(3), `vazio ${dia(4)}`]);
+  });
+
+  it("sem nenhuma OS no período: fica o 'Nenhuma OS agendada' (sem as linhas 'Sem OS')", async () => {
+    osPorDia = {};
+    await abrirAgenda();
+    expect($("[data-agenda-vazia]")!.textContent).toBe("Nenhuma OS agendada");
+    expect($("[data-dia-vazio]")).toBeNull();
+    expect($("[data-faixa-semana]")).not.toBeNull();
   });
 });
