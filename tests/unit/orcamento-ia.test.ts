@@ -146,8 +146,9 @@ describe("linguagem da tela: só o botão diz 'IA'; avisos e erros sem IA, Anthr
   });
 
   it("as mensagens que chegam à tela", async () => {
-    const { MSG_DWG: dwg, MSG_TIPO: tipo, MSG_TAMANHO: tam, MSG_PAGINAS, MSG_PAGINAS_ORCAMENTO, MSG_LIMITE_DOCUMENTOS } = await import("@/lib/ia/orcamento/documentos");
-    const mensagens = [dwg, tipo, tam, MSG_PAGINAS, MSG_PAGINAS_ORCAMENTO, MSG_LIMITE_DOCUMENTOS];
+    const { MSG_DWG: dwg, MSG_TIPO: tipo, MSG_TAMANHO: tam, MSG_PAGINAS, MSG_PAGINAS_ORCAMENTO, MSG_LIMITE_DOCUMENTOS, msgArquivoNaoGuardado } = await import("@/lib/ia/orcamento/documentos");
+    // o nome do arquivo é limitado (limparNome); "Projeto executivo - bloco B.pdf" é um nome comprido de verdade
+    const mensagens = [dwg, tipo, tam, MSG_PAGINAS, MSG_PAGINAS_ORCAMENTO, MSG_LIMITE_DOCUMENTOS, msgArquivoNaoGuardado("Projeto executivo - bloco B.pdf")];
     for (const m of mensagens) {
       expect(m).not.toMatch(/\bIA\b|Anthropic|\bchave\b/);
       expect(m.length).toBeLessThan(110);
