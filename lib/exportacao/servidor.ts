@@ -10,6 +10,8 @@
  *    documentos pessoais (lib/importacao/servidor, carregarExportacao).
  *  - Os cadastros que a Implantação importa saem com as MESMAS colunas da planilha de importação.
  */
+import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
+import { serieDaConta } from "@/lib/financeiro/serie";
 import { prisma } from "@/lib/prisma";
 import { defPara, OPCOES_PERIODICIDADE, OPCOES_TIPO_CONTRATO, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import type { OpcaoRef } from "@/lib/importacao/motor";
@@ -255,13 +257,15 @@ function contasReceber(empresaId: string, conta: Contagem) {
       id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, dataRecebimento: true, formaPagamento: true,
       parcelaNumero: true, parcelaTotal: true, categoria: true, refMes: true, refAno: true, observacao: true, criadoEm: true,
       cliente: { select: { cpfCnpj: true, nome: true } }, categoriaFinanceira: { select: { nome: true } },
-      contrato: { select: { numero: true } }, orcamento: { select: { codigo: true } },
+      contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } }, orcamento: { select: { codigo: true } },
+      recorrenciaNumero: true, recorrencia: { select: { ocorrencias: true } }, contratoId: true,
     },
   }));
   return csvEmPedacos(COLUNAS.contas_receber, mapear(lotes, (cs) => cs.map((c) => [
     c.numero, c.cliente?.cpfCnpj ?? "", c.cliente?.nome ?? "", c.descricao, dinheiro(n(c.valor)), dinheiro(n(c.valorRecebido)), rotulo(LABELS_STATUS_CONTA_RECEBER, c.status),
     dia(c.dataVencimento), dia(c.dataRecebimento), rotulo(LABELS_FORMA_PAGAMENTO, c.formaPagamento),
-    c.parcelaNumero ? `${c.parcelaNumero}/${c.parcelaTotal ?? ""}` : "", c.categoriaFinanceira?.nome ?? c.categoria ?? "", referencia(c.refMes, c.refAno),
+    // Número da parcela (18/12): parcelado, repetição ou contrato
+    numeroNoConjunto(serieDaConta(c)) ?? "", c.categoriaFinanceira?.nome ?? c.categoria ?? "", referencia(c.refMes, c.refAno),
     c.contrato?.numero ?? "", c.orcamento?.codigo ?? "", c.observacao ?? "", instante(c.criadoEm), c.id,
   ])), conta);
 }

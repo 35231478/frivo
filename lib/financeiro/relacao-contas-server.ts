@@ -19,7 +19,9 @@ import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { valorAPagar } from "@/lib/financeiro/lista-pagar";
 import { FORNECEDOR_DA_CONTA, fontesDoRealizado } from "@/lib/financeiro/movimentos-server";
 import { hrefContaPagar, movimentosRealizados } from "@/lib/financeiro/movimentos";
-import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { recebidoDaConta, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { SELECT_SERIE_RECEBER, serieDaConta, type ContaDaSerie } from "@/lib/financeiro/serie";
+import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import {
   diasDoMes, filtrarNiveis, filtrarParcelas, ladosDaUrl, montarRelacao, opcoesDosChips, opcoesDosNiveis,
@@ -41,12 +43,15 @@ const CLASSIFICACAO = {
 const SELECT_RECEBER = {
   id: true, descricao: true, status: true, valor: true, valorRecebido: true, valorPerda: true,
   dataVencimento: true, dataCompetencia: true, categoria: true, ...CLASSIFICACAO, ...SELECT_ORIGEM_RECEBER,
+  // Número da parcela (18/12): o "2/3" na frente da descrição, como nas listas
+  ...SELECT_SERIE_RECEBER,
   cliente: { select: { nome: true, nomeFantasia: true } },
   recebimentos: { where: { estornadoEm: null }, select: { valor: true, jurosMulta: true, desconto: true, tarifa: true } },
 } as const;
 const SELECT_PAGAR = {
   id: true, descricao: true, status: true, valorPago: true, saldoRestante: true,
   dataVencimento: true, dataCompetencia: true, ...FORNECEDOR_DA_CONTA, ...CLASSIFICACAO, ...SELECT_ORIGEM_PAGAR,
+  parcelaNumero: true, parcelaTotal: true,
   pagamentos: { where: PAGAMENTO_VALENDO, select: { valor: true } },
 } as const;
 
@@ -58,14 +63,19 @@ type ContaReceberRel = {
   id: string; descricao: string; status: string; valor: unknown; valorRecebido: unknown; valorPerda: unknown;
   dataVencimento: Date | null; dataCompetencia: Date | null; cliente: { nome: string; nomeFantasia: string | null };
   recebimentos: { valor: unknown; jurosMulta: unknown; desconto: unknown; tarifa: unknown }[]; categoria: string | null;
-} & Classificacao & Parameters<typeof origemDaContaReceber>[0];
+} & ContaDaSerie & Classificacao & Parameters<typeof origemDaContaReceber>[0];
 type ContaPagarRel = {
   id: string; descricao: string; status: string; valorPago: unknown; saldoRestante: unknown;
   dataVencimento: Date | null; dataCompetencia: Date | null; pagamentos: { valor: unknown }[];
+  parcelaNumero: number | null; parcelaTotal: number | null;
 } & Parameters<typeof fornecedorDaConta>[0] & Classificacao & Parameters<typeof origemDaContaPagar>[0];
 
 /** O cadastro da empresa que a parcela consulta: as categorias (a conta antiga só com o nome) e as contas de veículo */
-interface Contexto { categorias: CategoriaFinanceiraOpcao[]; deVeiculo: Set<string> }
+interface Contexto {
+  categorias: CategoriaFinanceiraOpcao[]; deVeiculo: Set<string>;
+  /** O "5/12" das despesas repetidas (o mesmo cálculo da lista do contas a pagar) */
+  repeticao: Map<string, { numero: number; total: number | null }>;
+}
 
 /** As categorias e os centros da conta: o principal e os do rateio, sem repetir */
 function classificacao(c: Classificacao & { categoria?: string | null }, cx: Contexto): Pick<ParcelaRelacao, "categorias" | "centros"> {
@@ -81,7 +91,7 @@ function daReceber(c: ContaReceberRel, cx: Contexto): Omit<ParcelaRelacao, "data
   // O que entrou: as baixas (com juros e multa, menos desconto e tarifa); a recebida antiga, sem baixa gravada, pelo valor
   const baixado = c.recebimentos.length ? c.recebimentos.reduce((s, r) => s + cent(dinheiroDoRecebimento(r)), 0) : cent(recebidoDaConta(c));
   return {
-    id: c.id, lado: "receber", descricao: c.descricao, nome: nomeCliente(c.cliente),
+    id: c.id, lado: "receber", descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), nome: nomeCliente(c.cliente),
     vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
     aberto: cent(saldoDaConta(c)), baixado, perda: c.status === "PERDA" ? cent(c.valorPerda) : 0, href: hrefContaReceber(c.id),
     origem: origemDaContaReceber(c), ...classificacao(c, cx),
@@ -91,7 +101,11 @@ function daPagar(c: ContaPagarRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
   // A conta antiga, paga sem pagamento gravado, pelo valor pago
   const baixado = c.pagamentos.length ? c.pagamentos.reduce((s, p) => s + cent(p.valor), 0) : cent(c.valorPago);
   return {
-    id: c.id, lado: "pagar", descricao: c.descricao, nome: fornecedorDaConta(c).nome,
+    id: c.id, lado: "pagar", nome: fornecedorDaConta(c).nome,
+    descricao: resumoDoLancamento({
+      descricao: c.descricao, parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal,
+      recorrenciaNumero: cx.repeticao.get(c.id)?.numero ?? null, recorrenciaTotal: cx.repeticao.get(c.id)?.total ?? null,
+    }),
     vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
     aberto: cent(valorAPagar(c) ?? 0), baixado, perda: 0, href: hrefContaPagar(c.id),
     origem: origemDaContaPagar(c, cx.deVeiculo.has(c.id)), ...classificacao(c, cx),
@@ -99,12 +113,13 @@ function daPagar(c: ContaPagarRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
 }
 
 /** O contexto das contas buscadas (só da empresa) */
-async function contexto(empresaId: string, pagar: { id: string }[]): Promise<Contexto> {
-  const [categorias, deVeiculo] = await Promise.all([
+async function contexto(empresaId: string, pagar: { id: string; recorrenciaId: string | null }[]): Promise<Contexto> {
+  const [categorias, deVeiculo, repeticao] = await Promise.all([
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
     contasDeVeiculo(empresaId, pagar.map((c) => c.id)),
+    numerosDaRepeticao(empresaId, pagar),
   ]);
-  return { categorias, deVeiculo };
+  return { categorias, deVeiculo, repeticao };
 }
 
 /** As parcelas do mês, já com a data do relatório */

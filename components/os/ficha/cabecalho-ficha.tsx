@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Archive, Ban, ChevronDown, ChevronLeft, ExternalLink, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
-  Copy, PenLine, Pencil, Receipt, Send, Share2, SlidersHorizontal,
+  Copy, PenLine, Pencil, Receipt, RotateCcw, Send, Share2, SlidersHorizontal,
   UserRound, X,
 } from "lucide-react";
 import { cn, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
@@ -28,6 +28,7 @@ import { BotaoFaturar } from "@/components/faturamento/botao-faturar";
 import { textoDoUltimoPedido, type ControleAceite } from "@/components/os/os-aceite";
 import { AvisoStatusManual, PainelAjusteStatus } from "@/components/os/ficha/status-manual";
 import { usePainelOs } from "@/components/os/ficha/painel-os";
+import { ReabrirOs } from "@/components/os/reabrir-os";
 import { CompartilharOs } from "@/components/os/ficha/compartilhar-os";
 import { ArquivarAtividades } from "@/components/os/ficha/arquivar-atividades";
 
@@ -114,6 +115,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
   const [cancelando, setCancelando] = useState(false);
   const [compartilhando, setCompartilhando] = useState(false);
   const [arquivando, setArquivando] = useState(false);
+  const [reabrindo, setReabrindo] = useState(false);
 
   // O "Mais opções", na ordem do Field (parte 6): Imprimir, Faturar, Arquivar atividades e Abrir relatório; depois de
   // uma linha, o que é do Frivo: Gerar medição, Emitir NFS-e, Ajustar a situação à mão e Cancelar a OS
@@ -128,6 +130,8 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
     faturar: podeFaturar,
     arquivar: podeEditar && !cancelada && atividadesDaOs.length > 0,
     ajustar: podeEditar && !cancelada,
+    // REABRIR OS (19/12): a OS concluída volta, com motivo (lib/os/reabrir.ts); só quem tem "Reabrir OS"
+    reabrir: os.status === "CONCLUIDA" && pode("ordens", "reabrir"),
     gerarMedicao: gerarMedicao.pode && acao?.tipo !== "gerar-medicao",
     nfse: nfse.pode,
     saldo: !!saldoAFaturar,
@@ -181,7 +185,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
             <MenuAcoes rotulo="Mais opções" largura="w-64" classeGatilho="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-4" dadosGatilho={{ "data-mais-acoes": "" }}
               gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Mais opções</span></>}>
               {(fechar) => {
-                const frivo = itensMais.gerarMedicao || itensMais.nfse || itensMais.ajustar || itensMais.cancelar;
+                const frivo = itensMais.gerarMedicao || itensMais.nfse || itensMais.reabrir || itensMais.ajustar || itensMais.cancelar;
                 return (
                   <>
                     {itensMais.faturar && <ItemMenu icone={Receipt} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar": "" }} dica="na aba Cobrança">Faturar</ItemMenu>}
@@ -192,6 +196,9 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                     {frivo && <SeparadorMenu />}
                     {itensMais.gerarMedicao && <ItemMenu icone={FileBarChart} onClick={() => { fechar(); gerarMedicao.executar(); }} dados={{ "data-mais-gerar-medicao": "" }}>Gerar medição</ItemMenu>}
                     {itensMais.nfse && <ItemMenu icone={Send} onClick={() => { fechar(); nfse.abrir(); }} dados={{ "data-acao": "emitir-nfse-os" }}>Emitir NFS-e</ItemMenu>}
+                    {itensMais.reabrir && (
+                      <ItemMenu icone={RotateCcw} onClick={() => { fechar(); setReabrindo(true); }} dados={{ "data-mais-reabrir": "" }} dica="pede o motivo">Reabrir</ItemMenu>
+                    )}
                     {itensMais.ajustar && (
                       <ItemMenu icone={SlidersHorizontal} onClick={() => { fechar(); setAjustando(true); }} dados={{ "data-ajustar-status": "" }}
                         dica={status.manual ? "em ajuste manual" : `automático: ${ROTULO_ESTAGIO[status.automatico]}`}>
@@ -221,6 +228,8 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
       <EditarOs os={os} aberto={editando} onFechar={() => setEditando(false)} onAtualizado={onAtualizado} />
       <CompartilharOs osId={os.id} aberto={compartilhando} onFechar={() => setCompartilhando(false)} podeEnviar={podeEditar}
         pedidoAceite={pedidoAceite} onRelatorios={() => onIr({ tipo: "aba", aba: "relatorios" })} />
+      <ReabrirOs osId={os.id} aberto={reabrindo} onFechar={() => setReabrindo(false)}
+        onReaberto={(r) => onAtualizado({ ...(r.status && { status: r.status }), statusManual: false })} />
       {arquivando && <ArquivarAtividades osId={os.id} atividades={atividadesDaOs} onFechar={() => setArquivando(false)} />}
       {cancelando && (
         <OsInativarBotao osId={os.id} numero={os.chamadoNumero ?? os.numero} status={os.status} variante="oculto" abrirAoMontar

@@ -118,6 +118,13 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
 
   const daLinha = useCallback((linha: string) => visiveis.filter((a) => (linha === SEM_TECNICO ? a.tecnicoIds.length === 0 : a.tecnicoIds.includes(linha))), [visiveis]);
 
+  // VO-12: o total do topo conta as atividades que aparecem em alguma linha (uma vez cada, mesmo com dois técnicos).
+  // Antes contava só o filtro de tipo e de situação: com Técnico ou Equipe, a tela mostrava 2 e o total dizia 4
+  const naTela = useMemo(() => {
+    const ids = new Set(linhas.map((l) => l.id));
+    return visiveis.filter((a) => (a.tecnicoIds.length === 0 ? ids.has(SEM_TECNICO) : a.tecnicoIds.some((t) => ids.has(t))));
+  }, [linhas, visiveis]);
+
   // O eixo cabe todas as barras do dia (não só as filtradas: o eixo não pula ao filtrar)
   const faixa = useMemo(() => {
     const ints: Intervalo[] = [];
@@ -255,7 +262,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
         <label className="inline-flex items-center gap-2 cursor-pointer">
           <input type="checkbox" checked={periodico} onChange={(e) => { setPeriodico(e.target.checked); lembrar({ periodico: e.target.checked }); }} data-atualizar-periodico /> Atualizar a cada minuto
         </label>
-        <span className="ml-auto text-xs text-ink-muted" data-total-atividades>{visiveis.length} {visiveis.length === 1 ? "atividade" : "atividades"} em {dataBR(dia)}</span>
+        <span className="ml-auto text-xs text-ink-muted" data-total-atividades>{naTela.length} {naTela.length === 1 ? "atividade" : "atividades"} em {dataBR(dia)}</span>
       </div>
       {verFiltros && (
         <div className="px-3 sm:px-4 py-2 border-b border-surface-border flex flex-wrap items-center gap-2" data-filtros>

@@ -120,7 +120,8 @@ describe("Kits de material", () => {
     const linhas = $$("[data-cadastro=kits-material] tbody tr");
     expect(linhas).toHaveLength(2);
     expect(txt(linhas[0])).toContain("2 itens");
-    expect(txt(linhas[0])).toContain("2 serviço(s)");
+    // VO-23 (cobertura do operacional): o plural é escrito ("2 serviços"), não "2 serviço(s)"
+    expect(txt(linhas[0])).toContain("2 serviços");
     const custo = linhas[0].querySelector("[data-custo-kit]")!;
     expect(custo.getAttribute("data-custo-kit")).toBe("25");
     expect(txt(custo)).toMatch(/R\$\s?25,00 \(1 sem custo\)/);

@@ -29,6 +29,17 @@ export const ROTULO_TIPO: Record<TipoOcorrencia, string> = {
   IMPEDIMENTO: "Impedimento em campo",
 };
 
+/**
+ * O título da pendência na lista e na gaveta: o equipamento. Sem equipamento, o começo da descrição,
+ * porque o tipo já vem no selo ao lado e repetir "Reclamação do cliente" duas vezes não diz nada.
+ */
+export function tituloDaOcorrencia(o: { tipo: TipoOcorrencia; descricao?: string | null; equipamento?: { nome: string } | null }, max = 70): string {
+  if (o.equipamento?.nome) return o.equipamento.nome;
+  const d = (o.descricao ?? "").trim().replace(/\s+/g, " ");
+  if (!d) return ROTULO_TIPO[o.tipo];
+  return d.length > max ? `${d.slice(0, max - 1).trimEnd()}…` : d;
+}
+
 /** Os tipos que vêm da situação do equipamento (a aba "Equipamentos parados e em atenção") */
 export const TIPOS_DO_EQUIPAMENTO: readonly TipoOcorrencia[] = ["PARADO", "ATENCAO"];
 
@@ -39,6 +50,11 @@ export const ABAS_OCORRENCIAS = [
   { id: "impedimentos", rotulo: "Impedimentos", tipos: ["IMPEDIMENTO"] },
 ] as const satisfies readonly { id: string; rotulo: string; tipos: readonly TipoOcorrencia[] }[];
 export type AbaOcorrencias = (typeof ABAS_OCORRENCIAS)[number]["id"];
+
+/** A aba do painel que mostra um tipo (registrar leva para ela, para a pendência nova aparecer) */
+export function abaDoTipo(tipo: TipoOcorrencia): (typeof ABAS_OCORRENCIAS)[number] | null {
+  return ABAS_OCORRENCIAS.find((a) => (a.tipos as readonly TipoOcorrencia[]).includes(tipo)) ?? null;
+}
 
 /** A situação do equipamento ao fim da visita (lib/relatorio-os/situacao) → o tipo da ocorrência; Normal = nenhum */
 export function tipoDaSituacao(situacao: string | null | undefined): "PARADO" | "ATENCAO" | null {

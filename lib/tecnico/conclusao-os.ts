@@ -1,6 +1,6 @@
 /**
  * App do técnico — a TELA CONCLUIR. Regras puras (a tela só desenha):
- *  - o RESUMO AUTOMÁTICO da OS (o técnico confere e conclui, sem digitar);
+ *  - o RESUMO AUTOMÁTICO da conclusão, escrito para o cliente (o técnico confere e conclui, sem digitar);
  *  - os HORÁRIOS automáticos (início pelo "Cheguei"/1ª gravação, término na hora de concluir);
  *  - o RESUMO em números (atendidos, não atendidos, extras, materiais, fotos);
  *  - a PRÓXIMA PARADA do dia, depois de concluir.
@@ -11,13 +11,13 @@ import { ambienteEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/e
 import { modeloDoTipo } from "@/lib/relatorio-os/modelos";
 import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
 import type { CartaoTela, EquipamentoInfo, EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
+import { textoResumoCliente, type EntradaResumoCliente } from "@/lib/relatorio-os/resumo-cliente";
 import {
-  LIMITE_RESUMO, ordemDosEquipamentos, resumoDosEquipamentos, textoDoResumo,
+  LIMITE_RESUMO, ordemDosEquipamentos, resumoDosEquipamentos,
   type EquipamentoDoResumo, type IdentificacaoDoResumo, type ResumoDosEquipamentos,
 } from "@/lib/relatorio-os/resumo-equipamentos";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
 /**
  * A sala e o setor como o relatório lê (lib/relatorio-os/dados › blocoEquipamento: ambienteEquipamento; sem sala, o
@@ -84,20 +84,29 @@ export function resumoDoAparelho(x: Pick<ExecucaoTela, "equipamentos"> & { ativi
 }
 
 /**
- * O resumo que o app escreve para o escritório: o resumo do relatório escrito em linhas, por bloco e sala
- * (lib/relatorio-os/resumo-equipamentos › textoDoResumo) e, depois, os extras e os materiais. O técnico pode corrigir
- * ou completar antes de concluir; o que ele editou não é sobrescrito (a tela cuida disso).
+ * A entrada do resumo da conclusão com o que está NO APARELHO (sem sinal também): o serviço (o tipo de OS), os
+ * atendidos e os não atendidos (com o motivo) na estrutura do resumo do relatório, os serviços extras e a dispensa.
  */
-export function resumoAutomatico(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "materiais" | "conclusao"> & { atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): string {
-  const fim: string[] = [];
-  if (x.adicionais.length) fim.push(`${x.adicionais.length === 1 ? "Serviço extra" : "Serviços extras"}: ${x.adicionais.map((a) => a.descricao.trim()).filter(Boolean).join("; ")}.`);
-  const materiais = x.materiais ?? [];
-  if (materiais.length) fim.push(`Materiais: ${materiais.map((m) => `${qtd(m.quantidade)} ${m.unidade} ${m.descricao}`.trim()).join("; ")}.`);
-  const resto = fim.join("\n");
-  const inicio = x.equipamentos.length
-    ? textoDoResumo(resumoDoAparelho(x), { limite: Math.max(500, LIMITE_RESUMO - resto.length - 2) })
-    : x.conclusao.dispensa ? "Serviço sem equipamento." : "";
-  return [inicio, resto].filter(Boolean).join("\n\n");
+export function entradaDoResumoCliente(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "conclusao"> & { atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): EntradaResumoCliente {
+  return {
+    servico: x.atividade?.tipoOs?.nome ?? null,
+    atendidos: x.equipamentos.filter((e) => e.feito).map(equipamentoDoResumo).sort(ordemDosEquipamentos),
+    naoAtendidos: x.equipamentos.filter((e) => !e.feito).map((e) => ({ ...identificacaoNoAparelho(e), motivo: e.observacao })).sort(ordemDosEquipamentos),
+    extras: x.adicionais.map((a) => a.descricao),
+    semEquipamento: !!x.conclusao.dispensa,
+  };
+}
+
+/**
+ * G1 (teste de campo de 19/12): o resumo que o app escreve ao concluir, PARA O CLIENTE — o texto de base
+ * (lib/relatorio-os/resumo-cliente): o que foi feito e onde, o resultado, os problemas e a recomendação, de 2 a 6
+ * linhas, sem modelo, série nem BTU (a lista técnica fica na tabela do relatório). Com sinal, a IA reescreve com os
+ * mesmos dados (lib/ia/resumo-conclusao); sem ela, vale este. O técnico corrige, completa ou dita antes de concluir;
+ * o que ele editou não é sobrescrito (a tela cuida disso). Os materiais saíram do resumo: estão na seção deles no
+ * relatório.
+ */
+export function resumoAutomatico(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "conclusao"> & { materiais?: ExecucaoTela["materiais"]; atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): string {
+  return textoResumoCliente(entradaDoResumoCliente(x)).slice(0, LIMITE_RESUMO);
 }
 
 /** Quantas linhas o texto ocupa no celular (~34 letras por linha) */

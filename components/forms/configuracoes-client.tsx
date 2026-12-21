@@ -399,7 +399,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </div>
           <ToggleSwitch label="Pedir avaliação do cliente" dica="No aceite da OS, o cliente dá de 1 a 5 estrelas e um comentário, se quiser. Nunca trava a confirmação."
             checked={cfg.aceitePedirAvaliacao} onChange={() => toggleCfg("aceitePedirAvaliacao")} />
-          <ToggleSwitch label="Exigir prestação de contas de material para finalizar a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Materiais &amp; Compras). Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />
+          <ToggleSwitch label="Exigir prestação de contas de material para finalizar a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Movimentações). Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />
           <div data-cfg-previsto-orcamento>
             <ToggleSwitch label="Preencher os equipamentos previstos pelo orçamento" dica={DICA_PREVISTO_ORCAMENTO}
               checked={cfg.osPrevistoDoOrcamento} onChange={() => toggleCfg("osPrevistoDoOrcamento")} />

@@ -7,9 +7,10 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
-import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { categoriaParaGravar, centroCustoParaGravar, colaboradorParaGravar, contaBancariaParaGravar, fornecedorParaGravar, respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
+import { chaveValida } from "@/lib/compras/nfe";
 import { ehParcelado, motivoNaoParcelarDespesa, parcelasDaDespesa } from "@/lib/financeiro/nova-despesa";
 import { dadosDaNovaDespesa } from "@/lib/financeiro/nova-despesa-server";
 import { principalDoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
@@ -32,6 +33,11 @@ const schema = contaPagarSchema.extend({
   repeticao: repeticaoSchema.optional().nullable(),
   /** Valor a confirmar (energia, água, cartão): só com a repetição; cada conta nasce "a confirmar" */
   valorEstimado: z.boolean().optional(),
+  /**
+   * Frivo IA, Fase 2 (Ler documento): a chave da NF-e lida, gravada em cada conta (a nota parcelada leva a mesma chave
+   * em todas as parcelas). Conferida pelo dígito verificador; não vai na repetição (uma nota não se repete).
+   */
+  chaveNfe: z.string().trim().optional().nullable(),
 });
 
 export async function GET() {
@@ -64,6 +70,8 @@ export async function POST(req: NextRequest) {
 
   // Fornecedor opcional, como no Conta Azul (pergunta 4): tarifa de banco, imposto. Ou o colaborador, nunca os dois
   if (d.fornecedorId && d.tecnicoId) return erroNoCampo("fornecedorId", "Escolha o fornecedor ou o colaborador, não os dois.");
+  const chaveNfe = d.chaveNfe?.replace(/\D/g, "") || null;
+  if (chaveNfe && !chaveValida(chaveNfe)) return erroNoCampo("chaveNfe", "Chave da NF-e inválida (44 dígitos com dígito verificador).");
   const parcelado = ehParcelado(d.parcelas);
   if (d.repeticao && parcelado) return erroNoCampo("repeticao", "Repetir lançamento e parcelamento não se combinam: escolha um dos dois.");
   const regra = d.repeticao ? regraDaEntrada(d.repeticao, d.dataCompetencia) : null;
@@ -91,6 +99,9 @@ export async function POST(req: NextRequest) {
   /** O rateio de cada conta que nasce (uma só, ou uma por parcela) */
   let rateios: LinhaRateio[][] = [];
   try {
+    // SEG-19 (varredura de segurança 18/12): o pedido de compra da conta é da empresa (antes, o id de um pedido de
+    // outra empresa era gravado e a conta aparecia como "do pedido" dele)
+    await validarRefEmpresa("pedidoCompraInterno", d.pedidoCompraId, empresaId, "Pedido de compra");
     if (d.rateio) {
       rateio = await conferirRateioDespesa(empresaId, d.valorTotal, d.rateio);
       const r = parcelado ? rateioDasParcelas(rateio.linhas, d.parcelas!.map((p) => p.valor)) : { porParcela: [rateio.linhas] };
@@ -141,14 +152,14 @@ export async function POST(req: NextRequest) {
 
   const numero = await proximoNumeroContaPagar(empresaId);
   // Os mesmos campos da importação de despesas por planilha (lib/financeiro/nova-despesa-server)
-  const dados = dadosDaNovaDespesa(empresaId, numero, {
+  const dados = { chaveNfe, ...dadosDaNovaDespesa(empresaId, numero, {
     fornecedorId: fornecedor.fornecedorId, favorecido, fornecedorCnpj: fornecedor.documento ?? null, tecnicoId,
     descricao: d.descricao, valor: d.valorTotal, dataVencimento: d.dataVencimento, dataCompetencia: d.dataCompetencia,
     formaPagamento: d.formaPagamento, banco: d.banco, contaBancariaId: contaPagamento.contaBancariaId ?? null,
     pedidoCompraId: d.pedidoCompraId, observacao: d.observacao, categoriaId: categoria.categoriaId ?? null,
     centroCustoId: centro.centroCustoId ?? null, projetoId: obra.projetoId ?? null, codigoReferencia: d.codigoReferencia,
     criadoPorId: guard.session.user.id ?? null,
-  });
+  }) };
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação
     const conta = await prisma.$transaction(async (tx) => {

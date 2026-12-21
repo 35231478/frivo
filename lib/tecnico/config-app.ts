@@ -34,8 +34,12 @@ export function politicaDoApp(json: unknown): PoliticaDespesasApp {
 export interface ConfigApp {
   /** Mostra nome/endereço/descrição do cliente no app */
   exibirDadosCliente: boolean;
-  /** Mostra os contatos do cliente (Ligar/WhatsApp) no app */
-  exibirContatosCliente: boolean;
+  /**
+   * Os contatos do cliente (telefone, e-mail, WhatsApp) no app. App de campo, item 2 (Edione, 19/12): SEMPRE
+   * desligado — o técnico não vê o número nem o e-mail do cliente, e a API do app não os manda. O escritório
+   * continua vendo. No futuro volta pelo chat do Frivo integrado ao WhatsApp da empresa (só o nome do contato).
+   */
+  exibirContatosCliente: false;
   /** Esconde qualquer valor de produtos/serviços no app */
   esconderValores: boolean;
   /** Carimba as fotos com marca d'água (data/hora sempre) */
@@ -122,9 +126,12 @@ export interface ConfigApp {
   locaisExterna: string[];
 }
 
+/** App de campo, item 2: a linha fixa da tela Equipes › App do colaborador, no lugar da antiga chave */
+export const TEXTO_CONTATOS_FORA_DO_APP = "Telefone, e-mail e WhatsApp do cliente não aparecem no app do colaborador. O escritório continua vendo.";
+
 export const CONFIG_APP_PADRAO: ConfigApp = {
   exibirDadosCliente: true,
-  exibirContatosCliente: true,
+  exibirContatosCliente: false,
   esconderValores: true,
   marcaDagua: true,
   marcaDaguaOs: true,
@@ -274,7 +281,8 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
   const ou = (v: boolean | null | undefined, padrao: boolean) => (typeof v === "boolean" ? v : padrao);
   return {
     exibirDadosCliente: ou(row.appExibirDadosCliente, CONFIG_APP_PADRAO.exibirDadosCliente),
-    exibirContatosCliente: ou(row.appExibirContatosCliente, CONFIG_APP_PADRAO.exibirContatosCliente),
+    // App de campo, item 2: o que estiver gravado não vale mais (sempre desligado; a coluna fica, sem SQL)
+    exibirContatosCliente: false,
     esconderValores: ou(row.appEsconderValores, CONFIG_APP_PADRAO.esconderValores),
     marcaDagua: ou(row.appMarcaDagua, CONFIG_APP_PADRAO.marcaDagua),
     marcaDaguaOs: ou(row.appMarcaDaguaOs, CONFIG_APP_PADRAO.marcaDaguaOs),

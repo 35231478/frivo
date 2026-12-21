@@ -156,6 +156,14 @@ describe("a conversa (o mesmo componente no escritório e no app)", () => {
     } finally { delete (window as any).ontouchstart; vi.restoreAllMocks(); }
   });
 
+  it("VO-10: o texto de espera sai em 14px (cabe \"Escreva para o escritório\" no celular de 390); o digitado segue em 15px", async () => {
+    await conversa({ placeholder: "Escreva para o escritório" });
+    const campo = $("[data-texto-mensagem]") as HTMLTextAreaElement;
+    expect(campo.placeholder).toBe("Escreva para o escritório");
+    expect(campo.className).toContain("placeholder:text-sm");
+    expect(campo.className).toContain("text-[15px]");
+  });
+
   it("escrever: vazio não envia; Enter envia (Shift+Enter não); a foto escolhida aparece antes de enviar e vai junto", async () => {
     const onEnviar = await conversa();
     expect(($("[data-enviar-mensagem]") as HTMLButtonElement).disabled).toBe(true);

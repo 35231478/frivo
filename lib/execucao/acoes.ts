@@ -224,6 +224,14 @@ export const formularioSchema = z.object({
 }).strict().refine((d) => d.resposta !== undefined || d.arquivoUrl !== undefined, "Nada para gravar.");
 
 /**
+ * SEG-23 (varredura de segurança 18/12): o texto é um endereço (http, data, javascript, blob..., "//" ou um caminho
+ * "/..."). Fora do campo FOTO, `arquivoUrl` só leva texto: o relatório mostra a assinatura como imagem, e um endereço
+ * ali faria o navegador do cliente buscar a imagem fora (rastreio) ou chamar uma rota do próprio sistema.
+ */
+export const pareceEndereco = (v: string) =>
+  /^\s*(?:(?:https?|data|javascript|vbscript|blob|ftp|file|wss?|mailto|tel|cid):|\/|\\)/i.test(v);
+
+/**
  * Responde UM campo do formulário do tipo (tipo de OS × tipo de equipamento) para ESTE equipamento.
  * Só o campo enviado muda, só neste equipamento (nada é replicado para outro do mesmo tipo).
  */
@@ -248,7 +256,9 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
     const v = validarDataUrl(arquivoUrl, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
     if (!v.ok) return erro(400, v.erro);
     arquivoUrl = v.arquivo.conteudo;
-  } else if (arquivoUrl && arquivoUrl.length > 300) {
+  } else if (arquivoUrl && (arquivoUrl.length > 300 || pareceEndereco(arquivoUrl))) {
+    // SEG-23: fora da FOTO, o campo guarda texto (a ASSINATURA manda o nome de quem assina); um endereço ali vira a
+    // imagem da assinatura no relatório do cliente, carregada de fora (rastreio)
     return erro(400, "Valor inválido para este campo.");
   }
 

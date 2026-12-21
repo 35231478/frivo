@@ -14,6 +14,7 @@ import { FormArt, type OpcaoSimples, type RtOpcao } from "@/components/arts/form
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
 import type { ArtDetalhe, ItemArtTela } from "@/lib/arts/art-server";
 import { registroCompletoRt } from "@/lib/rt/registro";
+import { plural } from "@/lib/texto/plural";
 
 export const TOM_SITUACAO_ART: Record<SituacaoArt, TomStatus> = { VIGENTE: "ok", VENCENDO: "atencao", VENCIDA: "atrasado", ENCERRADA: "previsto", SEM_TERMINO: "previsto" };
 export const dataBr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
@@ -213,7 +214,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
                   </div>
                 </div>
               )}
-              {encerrados.length > 0 && <p className="text-xs text-ink-muted">{encerrados.length} item(ns) encerrado(s) ou renovado(s).</p>}
+              {encerrados.length > 0 && <p className="text-xs text-ink-muted">{plural(encerrados.length, "item encerrado ou renovado", "itens encerrados ou renovados")}.</p>}
             </section>
 
             {(art.pmocs.length > 0 || art.orcamentos.length > 0 || art.anteriores.length > 0) && (

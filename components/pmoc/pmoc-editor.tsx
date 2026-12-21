@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
-  ChevronLeft, Save, Loader2, AlertTriangle, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen,
+  ChevronLeft, Save, Loader2, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX, DoorOpen,
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
@@ -108,7 +108,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   inicial?: PmocDados; abaInicial?: string; copiaRecente?: boolean; criadoRecente?: boolean; renovadoRecente?: boolean;
   /** Projetos O-5 (PR D): o plano novo sugerido pela obra entregue — o cliente, o local e os equipamentos (entram ao salvar) */
   /** Plano novo pré-preenchido pela URL: a obra entregue (O-5) ou o contrato ("Novo plano de manutenção", com o contratoId) */
-  daObra?: { clienteId: string; unidadeId: string; equipamentoIds: string[]; numero: string | null; contratoId?: string } | null;
+  daObra?: { clienteId: string; unidadeId: string; equipamentoIds: string[]; numero: string | null; contratoId?: string; vigencia?: { dataInicio: string; dataExpiracao: string } | null } | null;
   /** Quantas ocorrências do plano ainda não foram resolvidas (o número na aba) */
   ocorrenciasPendentes?: number;
   /** O padrão da empresa: antecedência do aviso de vencimento e texto técnico dos planos novos */
@@ -146,8 +146,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     descricao: inicial ? (inicial.descricao ?? "") : textoPadrao,
     clienteId: inicial?.clienteId ?? daObra?.clienteId ?? "",
     unidadeId: inicial?.unidadeId ?? daObra?.unidadeId ?? "",
-    dataInicio: inicial?.dataInicio ?? hoje,
-    dataExpiracao: inicial?.dataExpiracao ?? umAnoDepois(hoje),
+    // Aberto pelo contrato: a vigência dele (app/(dashboard)/pmoc/novo › vigenciaDoRascunho)
+    dataInicio: inicial?.dataInicio ?? daObra?.vigencia?.dataInicio ?? hoje,
+    dataExpiracao: inicial?.dataExpiracao ?? daObra?.vigencia?.dataExpiracao ?? umAnoDepois(hoje),
     responsavelTecnicoId: inicial?.responsavelTecnicoId ?? "",
     rtNome: inicial?.rtNome ?? "",
     rtCrea: inicial?.rtCrea ?? "",

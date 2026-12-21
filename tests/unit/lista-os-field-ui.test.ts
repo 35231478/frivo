@@ -55,6 +55,9 @@ const OPCOES = { clientes: [], usuarios: [], tiposOs: [], contratos: [], ufs: ["
 
 /** Desenha de novo a mesma tela (o endereço muda sem remontar, como na navegação do Next) */
 let desenhar: () => void = () => {};
+/** Quem está vendo a lista (o padrão é o administrador) */
+let papel = "ADMIN";
+let perms: ReturnType<typeof permissoesTotais> | null = null;
 async function montar(qs = "", ordens: unknown[] = [OS1], extras: Record<string, unknown> = {}) {
   nav.qs = qs;
   if (root) { act(() => root.unmount()); caixa.remove(); }
@@ -63,7 +66,7 @@ async function montar(qs = "", ordens: unknown[] = [OS1], extras: Record<string,
   ]);
   const periodo = periodoTela(periodoOrdens(Object.fromEntries(new URLSearchParams(qs).entries()), AGORA));
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  desenhar = () => root.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais(), children:
+  desenhar = () => root.render(createElement(PermissoesProvider, { role: papel, permissoes: perms ?? permissoesTotais(), children:
     createElement(SelecaoMassaProvider as any, { entidade: "ordens", idsPagina: (ordens as { id: string }[]).map((o) => o.id), total: ordens.length, children:
       createElement(OrdensListaClient as any, { ordens, total: ordens.length, pagina: 1, porPagina: 50, periodo, opcoes: OPCOES, ...extras }),
     }),
@@ -156,6 +159,19 @@ describe("lista de OS igual ao Field", () => {
     const editar = $<HTMLAnchorElement>("[data-editar-os-lista]")!;
     expect(editar.getAttribute("href")).toBe("/ordens/os1");
     expect(editar.getAttribute("aria-label")).toBe("Editar a OS-1");
+  });
+
+  it("sem ordens.editar (robô de permissões, PERM-01): no lugar do lápis, Abrir a OS", async () => {
+    papel = "OPERADOR";
+    perms = permissoesTotais();
+    perms.ordens.editar = false;
+    try {
+      await montar();
+      expect($("[data-editar-os-lista]")).toBeNull();
+      const abrir = $<HTMLAnchorElement>("[data-abrir-os-lista]")!;
+      expect(abrir.getAttribute("href")).toBe("/ordens/os1");
+      expect(abrir.getAttribute("aria-label")).toBe("Abrir a OS-1");
+    } finally { papel = "ADMIN"; perms = null; }
   });
 
   it("gaveta Filtros: sem aviso fixo (17/12, OP M8: a explicação fica no ⓘ do título), Pesquisar filtros, os filtros do Field primeiro, cada um vale na hora e sai pelo X", async () => {

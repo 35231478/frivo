@@ -6,6 +6,7 @@ import {
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, ranquearSugestoes, type ParamsUrl, type Sugestao } from "@/lib/listagem";
 import { REGRAS, type Ator, type Registro } from "@/lib/cadastros/especificos";
 import { pode, rotuloPermissao } from "@/lib/permissoes";
+import { AVISO_SEM_USO } from "@/lib/cadastros/impacto-textos";
 
 /**
  * Cadastros padronizados — lado do servidor (Prisma). Toda operação recebe o empresaId da SESSÃO;
@@ -245,7 +246,7 @@ export async function impactoCadastro(entidade: EntidadeCadastro, id: string, em
   const bloqueio = ator && regras?.bloqueioAtivo ? await regras.bloqueioAtivo(r as Registro, false, ator) : null;
   if (regras?.impacto) {
     const e = await regras.impacto(r as Registro, empresaId);
-    return { bloqueio, avisos: e.avisos.length ? e.avisos : ["Não está em uso em nenhum registro."], usos: e.usos.filter((u) => u.total > 0) };
+    return { bloqueio, avisos: e.avisos.length ? e.avisos : [AVISO_SEM_USO], usos: e.usos.filter((u) => u.total > 0) };
   }
   const usos = (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0);
   const o = def.feminino ? "a" : "o";
@@ -254,7 +255,7 @@ export async function impactoCadastro(entidade: EntidadeCadastro, id: string, em
       `Em uso: ${juntar(usos.map((u) => u.rotulo))}.`,
       `Nada é apagado: esses registros seguem com ${o} ${def.singular} (como “inativ${o}”); só sai das novas escolhas.`,
     ]
-    : [`Não está em uso em nenhum registro.`];
+    : [AVISO_SEM_USO];
   return { bloqueio, avisos, usos };
 }
 

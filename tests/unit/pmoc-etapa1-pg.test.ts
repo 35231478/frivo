@@ -164,7 +164,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 1: cadastro base (PostgreSQL real)", ()
     const id = await criar();
     for (const ruim of ["qInativo", "qOutroCliente", "qE2", "nao-existe"]) {
       const r = await vincular(id, ["q1", ruim]);
-      expect(r, ruim).toMatchObject({ status: 400, json: { erro: "Há equipamento(s) inativos ou de outro cliente na seleção." } });
+      expect(r, ruim).toMatchObject({ status: 400, json: { erro: "A seleção tem equipamento inativo ou de outro cliente." } });
     }
     expect((await vincular(id, [])).status).toBe(400);
     expect((await ler(id)).equipamentos).toEqual([]);
@@ -297,12 +297,12 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 1: cadastro base (PostgreSQL real)", ()
     expect(r.json.avisos).toEqual([
       `Este PMOC está vigente até ${dia(335).split("-").reverse().join("/")}.`,
       "Inativado, Hospital Santa Clara fica sem PMOC ativo neste local. A lei exige um plano em vigor.",
-      "Os 1 equipamento(s) vinculados continuam no cadastro e no PMOC (nada é apagado).",
+      "O equipamento vinculado continua no cadastro e no PMOC (nada é apagado).",
     ]);
     const rascunho = await criar();
     expect((await chamar("impacto", "GET", { id: rascunho })).json).toEqual({ bloqueio: null, avisos: [] });
     const expirado = await publicado({ dataInicio: dia(-400), dataExpiracao: dia(-1) }, "q2");
-    expect((await chamar("impacto", "GET", { id: expirado })).json.avisos).toEqual(["Os 1 equipamento(s) vinculados continuam no cadastro e no PMOC (nada é apagado)."]);
+    expect((await chamar("impacto", "GET", { id: expirado })).json.avisos).toEqual(["O equipamento vinculado continua no cadastro e no PMOC (nada é apagado)."]);
   });
 
   /* ───────── permissões (RBAC do módulo pmoc) ───────── */

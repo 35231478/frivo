@@ -136,6 +136,21 @@ function montarEmailLead(data: DadosLeadSite, codigo: string): string {
   `;
 }
 
+/** O cliente da empresa com este telefone (só os dígitos; o 55 do país à frente ou não), o mais antigo */
+async function clientePeloTelefone(empresaId: string, digitos: string): Promise<{ id: string } | null> {
+  if (digitos.length < 10) return null;
+  const local = digitos.length >= 12 && digitos.startsWith("55") ? digitos.slice(2) : digitos;
+  const formas = [local, `55${local}`];
+  const achados = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM clientes
+    WHERE empresa_id = ${empresaId}
+      AND (regexp_replace(coalesce(celular, ''), '\\D', '', 'g') = ANY(${formas})
+        OR regexp_replace(coalesce(telefone, ''), '\\D', '', 'g') = ANY(${formas}))
+    ORDER BY criado_em ASC
+    LIMIT 1`;
+  return achados[0] ?? null;
+}
+
 /**
  * Cria o lead. `fonte` entra na observação/log (ex.: "Calculadora de BTU do site", "Calculadora do Frivo").
  * Devolve erro claro em vez de lançar nos casos esperados (validação, tenant); erros de banco sobem.
@@ -154,6 +169,8 @@ export async function criarLeadDoSite(entrada: unknown, fonte = "Calculadora de 
   const digits = data.whatsapp.replace(/\D/g, "");
   const cpfCnpjPlaceholder = `SITE-${digits || Date.now()}`;
   let cliente = await prisma.cliente.findFirst({ where: { empresaId, email: { equals: data.email, mode: "insensitive" } }, select: { id: true } });
+  // SEG-08: o mesmo telefone já cadastrado (celular ou telefone, com ou sem máscara e o 55) é o mesmo cliente
+  if (!cliente) cliente = await clientePeloTelefone(empresaId, digits);
   if (!cliente) {
     cliente = await prisma.cliente.upsert({
       where: { cpfCnpj_empresaId: { cpfCnpj: cpfCnpjPlaceholder, empresaId } },

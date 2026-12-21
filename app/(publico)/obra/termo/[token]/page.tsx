@@ -6,6 +6,7 @@ import { textoGarantiaDoTermo, tokenTermoValido } from "@/lib/projetos/entrega";
 import { prisma } from "@/lib/prisma";
 import { formatarData } from "@/lib/utils";
 import { AssinaturaTermo } from "@/components/projetos/assinatura-termo";
+import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,9 @@ const dataBR = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").revers
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
-  const t = tokenTermoValido(token) ? await prisma.projetoTermoEntrega.findUnique({ where: { token }, select: { projeto: { select: { numero: true } } } }) : null;
-  return { title: t ? `Termo de entrega — obra ${t.projeto.numero}` : "Termo de entrega", robots: { index: false, follow: false } };
+  const t = tokenTermoValido(token) ? await prisma.projetoTermoEntrega.findUnique({ where: { token }, select: { projeto: { select: { numero: true, empresaId: true } } } }) : null;
+  // G5: a prévia do link com a empresa da obra, nunca o Frivo
+  return metadataDaEmpresa(t?.projeto.empresaId, { titulo: t ? `Termo de entrega — obra ${t.projeto.numero}` : "Termo de entrega", caminho: `/obra/termo/${encodeURIComponent(token)}` });
 }
 
 /**

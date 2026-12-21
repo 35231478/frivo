@@ -92,12 +92,12 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
           <h1 className="page-title flex items-center gap-1.5">Relatório de manutenções — {nomeMes(mes)}/{ano} <Dica texto={AJUDA} rotulo="Relatório de manutenções" lado="direita" /></h1>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => irPara(mesAnterior.m, mesAnterior.a)} className="p-2 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronLeft className="w-4 h-4" /></button>
-          <select value={mes} onChange={(e) => irPara(Number(e.target.value), ano)} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm">
+          <button type="button" aria-label="Mês anterior" onClick={() => irPara(mesAnterior.m, mesAnterior.a)} className="p-2 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronLeft className="w-4 h-4" aria-hidden /></button>
+          <select aria-label="Mês" value={mes} onChange={(e) => irPara(Number(e.target.value), ano)} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm">
             {MESES_PT.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
           </select>
-          <input type="number" value={ano} onChange={(e) => irPara(mes, Number(e.target.value) || ano)} className="w-24 bg-white border border-surface-border rounded-lg px-3 py-2 text-sm" />
-          <button onClick={() => irPara(mesSeguinte.m, mesSeguinte.a)} className="p-2 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronRight className="w-4 h-4" /></button>
+          <input type="number" aria-label="Ano" value={ano} onChange={(e) => irPara(mes, Number(e.target.value) || ano)} className="w-24 bg-white border border-surface-border rounded-lg px-3 py-2 text-sm" />
+          <button type="button" aria-label="Próximo mês" onClick={() => irPara(mesSeguinte.m, mesSeguinte.a)} className="p-2 rounded-lg border border-surface-border hover:bg-surface-alt"><ChevronRight className="w-4 h-4" aria-hidden /></button>
         </div>
       </div>
 
@@ -138,7 +138,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
 
       {/* Filtros */}
       <div className="card p-4 flex flex-wrap gap-2">
-        <select value={fStatus} onChange={(e) => setFStatus(e.target.value)} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm">
+        <select aria-label="Status" value={fStatus} onChange={(e) => setFStatus(e.target.value)} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm">
           <option value="">Todos status do mês</option>
           {Object.entries(LABEL_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>

@@ -179,7 +179,10 @@ describe("com equipamento a fazer: “Faltam N”", () => {
     expect(titulo()).toBe("Concluir atividade");
     // g2-45: a contagem é a primeira linha do resumo (a linha de números à parte saiu)
     expect($("[data-numeros-conclusao]")).toBeNull();
-    expect(($("[data-resumo-escritorio] textarea") as HTMLTextAreaElement).value.split("\n")[0]).toBe("2 equipamentos atendidos · 2 não atendidos");
+    // G1: o resumo para o cliente começa pelo que foi feito e onde; os não atendidos vêm com o motivo
+    const resumo = ($("[data-resumo-escritorio] textarea") as HTMLTextAreaElement).value;
+    expect(resumo.split("\n")[0]).toBe("Higienização de 2 equipamentos no local Bloco A.");
+    expect(resumo).toMatch(/^2 equipamentos não atendidos: /m);
     await clicar($("[data-confirmar-conclusao]"));
     await esperarAte(() => !$("[data-confirmar-conclusao]"), "concluído");
     expect((await fila()).map((o) => o.tipo)).toEqual(["concluir"]);

@@ -52,7 +52,7 @@ function abrirZip(bytes: Uint8Array): Record<string, string> {
 
 async function baixar(parte?: string) {
   const mod = await import("@/app/api/configuracoes/exportar-dados/baixar/route");
-  const res: Response = await mod.GET(new NextRequest(`http://localhost/api/configuracoes/exportar-dados/baixar${parte ? `?parte=${parte}` : ""}`));
+  const res: Response = await mod.POST(new NextRequest(`http://localhost/api/configuracoes/exportar-dados/baixar${parte ? `?parte=${parte}` : ""}`, { method: "POST" })); // SEG-33
   return res;
 }
 async function baixarTudo(parte?: string) {

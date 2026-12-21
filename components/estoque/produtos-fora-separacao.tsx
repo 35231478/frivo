@@ -5,7 +5,7 @@ import { avisoProdutosFora, type ProdutoForaDaSeparacao } from "@/lib/estoque/se
 
 /**
  * QA-38: o produto do catálogo vendido como item da OS (fora de um serviço) não entra na separação. Em vez de a tela
- * dizer só "nada a separar", ela lista esses produtos, diz por que ficam de fora e leva à aba Comercial da OS, onde
+ * dizer só "nada a separar", ela lista esses produtos, diz por que ficam de fora e leva à aba Produtos da OS, onde
  * o produto vira material de um serviço. `linkOs` = null para quem não abre a OS (só Estoque › separar); dentro da
  * própria OS, `onIrComercial` troca de aba sem recarregar.
  */
@@ -22,8 +22,8 @@ export function ProdutosForaSeparacao({ produtos, linkOs = null, onIrComercial }
           ))}
         </ul>
         {onIrComercial
-          ? <button type="button" onClick={onIrComercial} className="text-xs font-semibold text-primary-600 hover:underline" data-acao="ir-comercial">Abrir a aba Comercial</button>
-          : linkOs && <Link href={linkOs} className="inline-block text-xs font-semibold text-primary-600 hover:underline" data-acao="ir-comercial">Abrir a aba Comercial da OS</Link>}
+          ? <button type="button" onClick={onIrComercial} className="text-xs font-semibold text-primary-600 hover:underline" data-acao="ir-comercial">Abrir a aba Produtos</button>
+          : linkOs && <Link href={linkOs} className="inline-block text-xs font-semibold text-primary-600 hover:underline" data-acao="ir-comercial">Abrir a aba Produtos da OS</Link>}
       </div>
     </div>
   );

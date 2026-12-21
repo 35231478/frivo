@@ -13,6 +13,11 @@ export interface CampoContexto {
   invalido: boolean;
   /** Ids do texto de erro/dica abaixo do campo (aria-describedby) */
   descricaoId?: string;
+  /**
+   * O id para onde o rótulo aponta, quando o filho único não o recebeu como prop (ex.: um `Controller` do
+   * react-hook-form em volta do seletor): o controle de dentro usa este id e o rótulo vira o nome dele.
+   */
+  idDoRotulo?: string;
 }
 
 export const CampoCtx = createContext<CampoContexto | null>(null);

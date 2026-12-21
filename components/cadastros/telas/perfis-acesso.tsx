@@ -8,6 +8,7 @@ import { EditorPerfil } from "@/components/cadastros/editores/editor-perfil";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TIPOS_PERFIL_LABEL } from "@/lib/permissoes";
+import { plural } from "@/lib/texto/plural";
 
 /** Perfis de acesso no padrão: inativar/reativar (nunca apaga), impacto antes de inativar, duplicar. */
 export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
@@ -38,7 +39,9 @@ export function PerfisAcessoTela({ titulo }: { titulo?: string }) {
         );
         if (col === "uso") {
           const u = p._count?.usuarios ?? 0, c = p._count?.colaboradores ?? 0;
-          return u + c ? `${u} usuário(s) · ${c} colaborador(es)` : "—";
+          // VO-23: o plural escrito, e só o que não é zero (cabe na coluna do painel em 1440)
+          const partes = [u ? plural(u, "usuário", "usuários") : null, c ? plural(c, "colaborador", "colaboradores") : null].filter(Boolean);
+          return partes.length ? partes.join(" · ") : "—";
         }
         return undefined;
       }}

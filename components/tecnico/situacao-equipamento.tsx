@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { toqueLeve } from "@/lib/haptico";
 import { ESCOLHIDO, NAO_ESCOLHIDO, SIGNIFICADO_SITUACAO } from "@/components/tecnico/escolha";
 import { ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
-import { BotaoCamera } from "@/components/tecnico/camera-sequencia";
+import { BotaoCamera, type DesfazerFoto } from "@/components/tecnico/camera-sequencia";
 import { FotosDoEquipamento } from "@/components/tecnico/fotos-equipamento";
 import { ROTULO_SITUACAO, SITUACOES_EQUIPAMENTO, situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import {
@@ -40,7 +40,8 @@ export interface CaixaProblema {
   audio: string | null;
   onAudio: (dataUrl: string | null) => void;
   /** A foto do problema: a mesma câmera do equipamento (um jeito só) */
-  onFoto: (dataUrl: string) => Promise<void>;
+  /** Item 3: pode devolver como desfazer a foto (a miniatura da câmera apaga) */
+  onFoto: (dataUrl: string) => Promise<void | DesfazerFoto>;
   onRemoverFoto?: (f: FotoTela) => void;
   titulo: string;
   marca?: MarcaFoto;

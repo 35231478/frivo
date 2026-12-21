@@ -97,8 +97,9 @@ export function FotosRelatorio({ fotos, cabeca, tituloUnico = true, pequena = fa
                 return (
                   <figure key={i} className={`min-w-0 ${LARGURA_IMPRESSAO[tam]} print:shrink-0`} data-foto={foto.ref ?? i} data-faixa={primeira ? faixa.id : undefined}>
                     {mostraTitulo && (
-                      <p className="h-7 flex items-end text-[10px] leading-[14px] font-semibold uppercase tracking-wide text-ink mb-0.5 overflow-hidden" aria-hidden={!primeira || undefined}>
-                        {primeira && <span className="line-clamp-2"><span data-titulo-faixa>{faixa.titulo}</span> <span className="text-ink-muted font-normal tabular-nums" data-qtd-faixa>({faixa.fotos.length})</span></span>}
+                      <p className="h-[42px] sm:h-7 print:h-7 flex items-end text-[10px] leading-[14px] font-semibold uppercase tracking-wide text-ink mb-0.5 overflow-hidden" aria-hidden={!primeira || undefined} data-titulo-faixa-linha>
+                        {/* Jornada 20/12: no iPhone (3 fotos por linha) "LIMPEZA DA SERPENTINA EVAPORADORA (1)" precisa de 3 linhas e saía "LIMPEZA DA SERPENTINA..." */}
+                        {primeira && <span className="line-clamp-3 sm:line-clamp-2 print:line-clamp-2"><span data-titulo-faixa>{faixa.titulo}</span> <span className="text-ink-muted font-normal tabular-nums" data-qtd-faixa>({faixa.fotos.length})</span></span>}
                       </p>
                     )}
                     <CelulaFoto src={foto.url} alt={legenda ?? faixa.titulo} onAbrir={() => setAberta(i)}

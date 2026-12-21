@@ -48,6 +48,17 @@ const nItens = (t: Modelo) => t._count?.itens ?? t.itens?.length ?? 0;
 const nPreenchidos = (t: Modelo) => t._count?.preenchidos ?? 0;
 
 /**
+ * VO-24 (cobertura do operacional): o modelo salvo volta da API com os itens ativos, mas sem o `_count` da lista. Juntar
+ * por cima da linha antiga guardava o `_count.itens` de antes, e a coluna Itens só acertava ao recarregar a página.
+ */
+export function mesclarModeloSalvo<T extends Modelo>(lista: T[], salvo: T, novo: boolean): T[] {
+  if (novo) return [...lista, salvo];
+  return lista.map((t) => (t.id === salvo.id
+    ? { ...t, ...salvo, _count: { ...t._count, ...salvo._count, itens: salvo._count?.itens ?? salvo.itens?.length ?? t._count?.itens } }
+    : t));
+}
+
+/**
  * Frota › Checklists: os modelos de checklist de veículo, no padrão de lista — busca, tabela no desktop
  * e cartões no celular; criar e editar na gaveta. Novo, Editar e Inativar só para quem tem
  * Configurações › Gerenciar ou Frota › Gerenciar (as mesmas permissões que a rota exige); sem elas, a
@@ -117,7 +128,7 @@ export function ChecklistTemplatesClient() {
       const res = await fetch(novo ? "/api/checklist-templates" : `/api/checklist-templates/${editando}`, { method: novo ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar o modelo.")); return; }
       const salvo: Modelo = await res.json();
-      setModelos((p) => (novo ? [...(p ?? []), salvo] : (p ?? []).map((t) => (t.id === salvo.id ? { ...t, ...salvo } : t))));
+      setModelos((p) => mesclarModeloSalvo(p ?? [], salvo, novo));
       router.refresh(); // C6: o "Checklist obrigatório no app" (lista do servidor) vê o modelo novo/renomeado
       setEditando(null);
       toast(novo ? "Modelo de checklist criado." : "Modelo de checklist salvo.");

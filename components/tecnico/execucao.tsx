@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BARRA_DIVIDIDA, CARTAO } from "@/components/tecnico/grade";
+import { CARTAO } from "@/components/tecnico/grade";
 import { CAIXA_CARTAO, CartaoEquipamento, ListaPorBloco, MioloEquipamento } from "@/components/tecnico/cartao-equipamento";
 import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
@@ -18,7 +18,10 @@ import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
 import type { AbrirCadastro } from "@/components/tecnico/leitor-etiqueta";
-import { TITULO_LEITOR } from "@/lib/tecnico/leitor-etiqueta";
+import {
+  DESC_CADASTRAR_LOCAL_VAZIO, DESC_CADASTRAR_NOVO, DESC_ESCANEAR, OPCAO_CADASTRAR_NOVO, OPCAO_DO_LOCAL, OPCAO_ESCANEAR, ROTULO_ADICIONAR_EQUIPAMENTO, descDoLocal,
+  type BaseIgual,
+} from "@/lib/tecnico/adicionar-equipamento";
 import dynamic from "next/dynamic";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
@@ -26,6 +29,7 @@ import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
 import { ProximaParada } from "@/components/tecnico/proxima-parada";
 import { useRapida } from "@/components/tecnico/use-rapida";
 import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
+import { guardarResumoIa, pedirResumoConclusaoIA, resumoIaGuardado } from "@/lib/tecnico/resumo-ia";
 // Velocidade: a câmera rápida, a conferência e o leitor (com a biblioteca de QR) só carregam quando o técnico os abre
 const CameraRapida = dynamic(() => import("@/components/tecnico/camera-rapida").then((m) => m.CameraRapida), { ssr: false });
 const ConferenciaRapida = dynamic(() => import("@/components/tecnico/conferencia-rapida").then((m) => m.ConferenciaRapida), { ssr: false });
@@ -65,6 +69,7 @@ import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { AcoesDaBarraOs, FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
+import { AtividadeConcluida } from "@/components/tecnico/atividade-concluida";
 import { destinoDoProximo, ordemNoApp, rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
@@ -87,6 +92,10 @@ import {
 } from "@/lib/tecnico/fotos-minimas";
 import { TITULO_ANTES_DE_CONCLUIR, TITULO_FALTA_PARA_CONCLUIR, opsMarcarNaoAtendidos, pedeFolhaAntes, pendentesAoConcluir, travaAntes, type AntesDeConcluir } from "@/lib/tecnico/faltam-ao-concluir";
 import { FolhaAntesDeConcluir } from "@/components/tecnico/faltam-ao-concluir";
+import {
+  TEXTO_SEGUNDA_CONFIRMACAO, TITULO_SEGUNDA_CONFIRMACAO, motivoSegundaConfirmacao, registradosNaVisita, resumoDaVisita, semRegistroNoLocal,
+  textoRegistrados, textoResumoDaVisita,
+} from "@/lib/tecnico/conferir-conclusao";
 
 /** g2-26: o extra avaliado pelo escritório, só leitura */
 export const MSG_ADICIONAL_AVALIADO = "Avaliado pelo escritório. Só leitura.";
@@ -100,8 +109,10 @@ export function textoEstadoAdicional(a: Pick<AdicionalTela, "pendente"> & Parame
 export const MSG_TOQUE_ANTES_DE_CHEGAR = "Toque em Cheguei para começar.";
 
 /** Ler QR Code, Da lista (ou Cadastrar): a barra dividida, a mesma das ações do topo da OS. */
-const BARRA_INCLUIR = BARRA_DIVIDIDA;
-const ACAO_INCLUIR = "flex-1 min-w-0 min-h-[52px] px-2 py-3 text-base font-semibold text-ink inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target";
+// Teste de campo 19/12 (app-06): um botão só "+ Adicionar equipamento" e as três opções na folha
+const BOTAO_ADICIONAR = "w-full rounded-card border border-primary-200 bg-white text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 active:bg-primary-50 touch-target";
+const OPCAO_ADICIONAR = "w-full rounded-card border border-surface-border bg-white text-left px-4 py-3 min-h-[64px] flex items-center gap-3 active:bg-surface-alt touch-target";
+const OPCAO_DESTAQUE = "w-full rounded-card border border-primary-600 bg-primary-600 text-white text-left px-4 py-3 min-h-[64px] flex items-center gap-3 active:bg-primary-700 touch-target";
 
 /**
  * Situação do equipamento na lista: o rótulo em texto e o tom da barra (docs/padrao-visual-app-tecnico.md) —
@@ -146,7 +157,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   atividadeId: string; equipamentoId?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ camera?: boolean;
   /** P-07: o atalho das fotos do "Antes de concluir" — o equipamento abre já na etapa das fotos */ fotos?: boolean;
   /** QR lido no Meu dia: equipamento da unidade fora desta atividade — pergunta se inclui */ incluir?: string | null;
-  /** Acabou de concluir o último equipamento: abre já a confirmação da conclusão */ fim?: boolean;
+  /** Endereço antigo do último equipamento (…&fim=1): só sai do endereço (app de campo, item 1) */ fim?: boolean;
   /** Acabou de chegar ("Cheguei"): segue para o primeiro equipamento a fazer */ primeiro?: boolean;
 }) {
   const { retrato, tela, fila, aEnviar, registrar, carregando } = useAtividade(atividadeId);
@@ -211,8 +222,10 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
   // Aberto: o que o leitor já tem (campos lidos, série, foto, QR) — vazio quando veio do botão
-  const [cadastro, setCadastroAberto] = useState<AbrirCadastro | null>(null);
-  const setCadastro = (aberto: boolean | AbrirCadastro) => setCadastroAberto(aberto === true ? {} : aberto || null);
+  const [cadastro, setCadastroAberto] = useState<CadastroAberto | null>(null);
+  const setCadastro = (aberto: boolean | CadastroAberto) => setCadastroAberto(aberto === true ? {} : aberto || null);
+  // app-06: a folha com as três opções (escanear, escolher do local, cadastrar novo)
+  const [adicionar, setAdicionar] = useState(false);
   // "Permitir cadastrar equipamento em campo" (Equipes › App do colaborador): desligado, o botão nem aparece
   // Retrato antigo (guardado no aparelho antes desta versão) não traz `modulos`: tudo ligado
   const temEquipamentos = r.modulos?.equipamentos !== false;
@@ -251,12 +264,10 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
     setCameraAberta(true);
     irPara({ ver: "os", a: atividadeId }, true);
   }, [camera, so, atividadeId]);
-  // Concluiu o último equipamento (…&fim=1): com todos atendidos, a confirmação já abre; o atalho sai do endereço
+  // App de campo, item 1 (19/12): o endereço antigo do último equipamento (…&fim=1) não abre mais a conclusão sozinho
+  // (foi assim que a OS-4479 foi concluída por engano); o atalho só sai do endereço. Concluir é o botão da atividade
   useEffect(() => {
-    if (!fim) return;
-    irPara({ ver: "os", a: atividadeId }, true);
-    // Só com TODOS atendidos: com algum de fora, concluir é decisão do técnico (o botão de sempre)
-    if (!so && x.conclusao.ok && !x.conclusao.naoAtendidos && !aConferir) setConcluir(true);
+    if (fim) irPara({ ver: "os", a: atividadeId }, true);
   }, [fim]); // eslint-disable-line react-hooks/exhaustive-deps
   // Atividade encerrada e nada a conferir: não sobra nada da câmera rápida no aparelho
   useEffect(() => { if (x.bloqueada && !aConferir && rapida.salvos.length) void guardaRapida?.limpar(atividadeId); }, [x.bloqueada, aConferir, rapida.salvos.length, guardaRapida, atividadeId]);
@@ -301,7 +312,11 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // faixa só leitura diz quem concluiu e leva à Sincronização; a do B7 fica para a recusa com a OS ainda aberta
   const origem = origemDaConclusao(fila, atividadeId);
   const concluidaPorOutro = x.bloqueada && x.atividade.status === "CONCLUIDA" && !origem.concluiuAqui;
-  const faixa = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar, recusadas: concluidaPorOutro ? 0 : recusadasOs.length, diaFuturo: chegada.futuro });
+  // G12 (teste de campo de 19/12): a concluída diz no topo que está concluída, a hora e o resumo (com o "Reabrir");
+  // a faixa "só leitura" da concluída sai (o bloco já diz). Fica a da concluída por outra pessoa com gravação recusada
+  const concluida = !previa && x.atividade.status === "CONCLUIDA";
+  const faixaCalculada = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar, recusadas: concluidaPorOutro ? 0 : recusadasOs.length, diaFuturo: chegada.futuro });
+  const faixa = concluida && faixaCalculada === "somente-leitura" && !(concluidaPorOutro && origem.recusadas) ? null : faixaCalculada;
   // P-07 (g2-37): o Concluir (botão principal ou menu ⋯) abre UMA folha, "Antes de concluir", com tudo o que falta
   // (equipamentos, fotos e materiais) e um atalho em cada item; sem nada faltando, o Concluir de sempre (ModalConcluir)
   function abrirConcluir() {
@@ -368,8 +383,11 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
               const garantia = !!e.equipamento.garantiaAte;
               // Item 15 (A26): já feito (ou em aberto) em outra atividade da OS — o selo discreto
               const feito = feitos.get(e.equipamento.id);
+              // Direção A: o próximo equipamento (o mesmo do botão do rodapé) fica destacado na lista
+              const ehProximo = !!proximo && proximo === e.equipamento.id;
               const corpo = (
-                <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} extra={(garantia || com || feito) && (
+                <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} marcador
+                  destaque={ehProximo ? "Próximo" : null} extra={(garantia || com || feito) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                         {feito && <SeloFeito f={feito} />}
                         <SeloGarantia fim={e.equipamento.garantiaAte} texto />
@@ -388,7 +406,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                   data-equip-previa={e.equipamento.id} data-tom={s.tom}>{corpo}</button>
               ) : (
                 <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave} data-tom={s.tom}
-                  className={cn(CAIXA_CARTAO, "min-h-[56px] active:bg-surface-alt touch-target")}>
+                  data-proximo-na-lista={ehProximo || undefined}
+                  className={cn(CAIXA_CARTAO, "min-h-[56px] active:bg-surface-alt touch-target", ehProximo && "border-primary-600 ring-1 ring-primary-600")}>
                   {corpo}
                 </button>
               );
@@ -416,6 +435,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
           menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} /> : null}
           camera={so ? undefined : naAbaFotos ? gerais.tirar : () => { void pedirMovimento(); setCameraAberta(true); }}
           cameraGerais={naAbaFotos && !so ? { desligada: gerais.lendo || !gerais.vagas, aviso: gerais.vagas ? null : gerais.aviso } : undefined} />} />
+      {concluida && <AtividadeConcluida x={x} agora={agora} aEnviar={aEnviar} />}
       <FaixaDaOs faixa={faixa} x={x} registrar={registrar} andamento={andamento} aEnviar={aEnviar} origem={origem} recusada={recusada} />
       {/* Item 15 (A26): o vínculo recusado (o equipamento já conta em outra atividade da OS), com a saída */}
       {!previa && <RecusasDeVinculo r={r} x={x} fila={fila} />}
@@ -448,8 +468,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         // Antes de chegar: só a lista, para ler (as abas e o que se grava abrem com o "Cheguei")
         <section className="space-y-2">
           {/* g2-24: o mesmo cabeçalho das abas; antes de chegar não há aba, então o número fica aqui (um só) */}
+          {/* Direção A: o progresso "N de M" fica na barra do cartão do topo; aqui, só quantos são */}
           <CabecalhoSecao titulo="Equipamentos"
-            contagem={x.equipamentos.length > 0 && <span data-atendidos>{andamentoEq.completos} de {x.equipamentos.length}</span>} />
+            contagem={x.equipamentos.length > 0 && <span data-atendidos>{x.equipamentos.length}</span>} />
           {progresso}
           {listaEquipamentos}
         </section>
@@ -464,15 +485,13 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             {progresso}
             {x.equipamentos.length >= MIN_BUSCA_EQUIPAMENTOS && <BuscaEquipamentos valor={busca} onMudar={setBusca} />}
             {listaEquipamentos}
-            {/* Campos-ponte do app: "Ler QR Code" é do módulo QR Codes; "Da lista" (com o "Cadastrar novo" dentro), do Equipamentos */}
-            {/* Incluir equipamento: uma barra só, dividida (Ler QR Code e Da lista, ou o Cadastrar sem o módulo) */}
+            {/* app-06: um botão só "+ Adicionar equipamento"; as opções (escanear, escolher do local, cadastrar novo) na folha.
+                "Escanear" é do módulo QR Codes; "Escolher", do Equipamentos; "Cadastrar", da permissão de cadastro em campo */}
             {!so && (temQr || temEquipamentos || podeCadastrar) && (
-              <div className={BARRA_INCLUIR} data-incluir-equipamento>
-                {temQr && <button type="button" onClick={() => setScan(true)} data-ler-qr-os data-ler-etiqueta className={ACAO_INCLUIR}><ScanLine className="w-5 h-5 text-primary-700" aria-hidden /> {TITULO_LEITOR}</button>}
-                {temEquipamentos
-                  ? <button type="button" onClick={() => setLista(true)} data-abrir-lista-unidade className={ACAO_INCLUIR}><ListPlus className="w-5 h-5 text-primary-700" aria-hidden /> Da lista</button>
-                  // Sem o módulo de equipamentos não há lista: o cadastro em campo fica ao lado do QR
-                  : podeCadastrar && <BotaoCadastrar r={r} onCadastrar={() => setCadastro(true)} naBarra />}
+              <div data-incluir-equipamento>
+                <button type="button" onClick={() => setAdicionar(true)} data-adicionar-equipamento className={BOTAO_ADICIONAR}>
+                  <Plus className="w-5 h-5" aria-hidden /> {ROTULO_ADICIONAR_EQUIPAMENTO}
+                </button>
               </div>
             )}
           </PainelOs>
@@ -546,14 +565,19 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
           nomeDoEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? r.equipamentosUnidade.find((u) => u.id === id)?.titulo ?? "Equipamento"} />
       )}
       {conferindo && <ConferenciaRapida r={r} x={x} registrar={registrar} onFechar={() => setConferindo(false)} onMaisFotos={() => { void pedirMovimento(); setConferindo(false); setCameraAberta(true); }} />}
+      {adicionar && <FolhaAdicionar r={r} x={x} temQr={temQr} temEquipamentos={temEquipamentos} podeCadastrar={podeCadastrar} onFechar={() => setAdicionar(false)}
+        onEscanear={() => { setAdicionar(false); setScan(true); }} onEscolher={() => { setAdicionar(false); setLista(true); }}
+        onCadastrar={() => { setAdicionar(false); setCadastro(true); }} />}
       {scan && <LeitorEtiqueta r={r} x={x} endereco={c.endereco} registrar={registrar} podeCadastrar={podeCadastrar && !!r.cadastro?.unidadeId}
         onFechar={() => setScan(false)} onCadastrar={(o) => setCadastro(o)} />}
       {lista && <ListaUnidade r={r} x={x} feitos={feitos} onFechar={() => setLista(false)}
         onVincular={async (ids, refazer) => { setLista(false); await registrar([{ tipo: "vincular", atividadeId, equipamentoIds: ids, ...(refazer.length ? { refazer } : {}) }]); }}
         onCadastrar={podeCadastrar ? () => { setLista(false); setCadastro(true); } : undefined} />}
       {/* T1 (19): o cadastro de equipamento aberto pela OS é tela cheia com a barra fina (não mais o modal) */}
-      {cadastro && <ModalCadastroEquipamento r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar}
-        qrInicial={cadastro.qr} inicial={cadastro.inicial} moldura={TelaInterna} />}
+      {/* app-06: depois de salvar, "Cadastrar outro igual" abre um cadastro novo (key) com tipo, marca, modelo, capacidade e setor */}
+      {cadastro && <ModalCadastroEquipamento key={cadastro.n ?? 0} r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar}
+        qrInicial={cadastro.qr} inicial={cadastro.inicial} igual={cadastro.igual} moldura={TelaInterna}
+        aoCadastrarOutroIgual={(igual) => setCadastro({ igual, n: (cadastro.n ?? 0) + 1 })} />}
       {/* T5: a pergunta do desvincular (mover, apagar ou voltar), o "Desfazer" e o não atendido pelo arrasto */}
       {desvincular.modal}
       {!previa && <FaixaDesfazer />}
@@ -570,9 +594,15 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       )}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
         obra={r.cartao.obra ?? null} modulos={r.modulos}
+        // Item 4 (Reabrir OS): o previsto da OS, os textos e os equipamentos da unidade (a segunda confirmação)
+        // App de campo, item 1: os equipamentos do local (só com a OS num local: sem ele, a lista é a do cliente inteiro)
+        conferencia={{ previsto: r.cartao.equipamentosPrevistos ?? null, textos: [r.cartao.descricao, r.cartao.orientacao, r.cartao.titulo], naUnidade: r.equipamentosUnidade?.length || null,
+          idsDoLocal: x.os.unidadeId ? (r.equipamentosUnidade ?? []).map((u) => u.id) : null }}
         // A17: o passo Materiais — a lista do previsto vira o lançamento de material de sempre (um por produto e
         // equipamento; baixa no servidor conforme a empresa) ou "Não usei material", pela fila
         materialPadrao={r.materialPadrao} registrar={registrar} qrDe={qrDe}
+        // G1: a IA lê o que está no servidor: só com sinal e com tudo desta atividade já enviado
+        pedirResumoIA={aEnviar === 0 && typeof navigator !== "undefined" && navigator.onLine ? () => pedirResumoConclusaoIA(atividadeId) : undefined}
         onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento, acompanhante) => {
         // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
         await registrar([
@@ -754,6 +784,55 @@ function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x:
   );
 }
 
+type CadastroAberto = AbrirCadastro & { /** app-06: o "Cadastrar outro igual" */ igual?: BaseIgual; n?: number };
+
+/**
+ * app-06 (teste de campo 19/12): as três formas de pôr um equipamento na atividade, com nome claro. Local sem nenhum
+ * equipamento livre: o "Cadastrar equipamento novo" vem primeiro e em destaque (antes ficava escondido no "Da lista").
+ */
+function FolhaAdicionar({ r, x, temQr, temEquipamentos, podeCadastrar, onFechar, onEscanear, onEscolher, onCadastrar }: {
+  r: RetratoAtividade; x: ExecucaoTela; temQr: boolean; temEquipamentos: boolean; podeCadastrar: boolean;
+  onFechar: () => void; onEscanear: () => void; onEscolher: () => void; onCadastrar: () => void;
+}) {
+  const ja = new Set(x.equipamentos.map((e) => e.equipamento.id));
+  const livres = r.equipamentosUnidade.filter((u) => !ja.has(u.id)).length;
+  const localVazio = r.equipamentosUnidade.length === 0;
+  const destaque = podeCadastrar && livres === 0;
+  const opcao = (icone: React.ReactNode, titulo: string, desc: string, forte = false) => (
+    <>
+      <span className={cn("shrink-0 w-10 h-10 rounded-full inline-flex items-center justify-center", forte ? "bg-white/15" : "bg-primary-50 text-primary-700")}>{icone}</span>
+      <span className="min-w-0">
+        <span className="block text-base font-semibold">{titulo}</span>
+        <span className={cn("block text-sm", forte ? "text-white/90" : "text-ink-muted")}>{desc}</span>
+      </span>
+    </>
+  );
+  const cadastrar = podeCadastrar && (r.cadastro?.unidadeId
+    ? <button key="cadastrar" type="button" onClick={onCadastrar} data-opcao-adicionar="cadastrar" data-cadastrar-equipamento data-destaque={destaque || undefined}
+        className={destaque ? OPCAO_DESTAQUE : OPCAO_ADICIONAR}>
+        {opcao(<Plus className="w-5 h-5" aria-hidden />, OPCAO_CADASTRAR_NOVO, localVazio ? DESC_CADASTRAR_LOCAL_VAZIO : DESC_CADASTRAR_NOVO, destaque)}
+      </button>
+    : <p key="cadastrar" className="text-sm text-ink-muted" data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>);
+  return (
+    <Modal aberto titulo={ROTULO_ADICIONAR_EQUIPAMENTO} onFechar={onFechar}>
+      <div className="space-y-2" data-folha-adicionar>
+        {destaque && cadastrar}
+        {temQr && (
+          <button type="button" onClick={onEscanear} data-opcao-adicionar="escanear" data-ler-qr-os data-ler-etiqueta className={OPCAO_ADICIONAR}>
+            {opcao(<ScanLine className="w-5 h-5" aria-hidden />, OPCAO_ESCANEAR, DESC_ESCANEAR)}
+          </button>
+        )}
+        {temEquipamentos && (
+          <button type="button" onClick={onEscolher} data-opcao-adicionar="local" data-abrir-lista-unidade data-livres={livres} className={OPCAO_ADICIONAR}>
+            {opcao(<ListPlus className="w-5 h-5" aria-hidden />, OPCAO_DO_LOCAL, descDoLocal(livres))}
+          </button>
+        )}
+        {!destaque && cadastrar}
+      </div>
+    </Modal>
+  );
+}
+
 function ListaUnidade({ r, x, feitos = new Map(), onFechar, onVincular, onCadastrar }: {
   r: RetratoAtividade; x: ExecucaoTela;
   /** Item 15 (A26): onde cada equipamento já conta fora desta atividade (o selo; vincular pede "Atender de novo") */ feitos?: ReadonlyMap<string, FeitoRetrato>;
@@ -821,15 +900,15 @@ function ListaUnidade({ r, x, feitos = new Map(), onFechar, onVincular, onCadast
 }
 
 /**
- * "Cadastrar novo equipamento" (permissão de Equipes › App do colaborador). Fica dentro do "Da lista"; OS sem unidade
- * definida (cliente com mais de um endereço) explica em vez de oferecer.
+ * "Cadastrar equipamento novo" (permissão de Equipes › App do colaborador) no pé da lista do local, para quem abriu a
+ * lista e não achou (a opção principal fica na folha "+ Adicionar equipamento"); OS sem unidade definida (cliente com mais de um endereço) explica em vez de oferecer.
  */
-function BotaoCadastrar({ r, onCadastrar, naBarra }: { r: RetratoAtividade; onCadastrar: () => void; naBarra?: boolean }) {
-  if (!r.cadastro?.unidadeId) return <p className={cn("text-sm text-ink-muted", naBarra && "flex-1 px-3 py-2 self-center")} data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>;
+function BotaoCadastrar({ r, onCadastrar }: { r: RetratoAtividade; onCadastrar: () => void }) {
+  if (!r.cadastro?.unidadeId) return <p className="text-sm text-ink-muted" data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>;
   return (
     <button type="button" onClick={onCadastrar} data-cadastrar-equipamento data-cadastrar-da-lista
-      className={naBarra ? ACAO_INCLUIR : "w-full rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target"}>
-      <Plus className={cn("w-5 h-5", naBarra && "text-primary-700")} aria-hidden /> {naBarra ? "Cadastrar" : "Cadastrar novo equipamento"}
+      className="w-full rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target">
+      <Plus className="w-5 h-5" aria-hidden /> {OPCAO_CADASTRAR_NOVO}
     </button>
   );
 }
@@ -957,6 +1036,8 @@ export const textoFotosSemEquipamento = (n: number) => (n === 1 ? "1 foto sem eq
 export const MSG_FALTA_RESUMO = "Escreva o resumo.";
 /** P-03: a marcação da revisão do resumo ("Conclusão obrigatória" ligada na empresa) */
 export const ROTULO_REVISEI_RESUMO = "Revisei o resumo";
+/** G1: enquanto a IA escreve o resumo (o texto de base já está no campo) */
+export const MSG_ESCREVENDO_RESUMO = "Melhorando o texto…";
 /** g2-41: a trava de materiais colada ao passo (o "Materiais:" do começo é o próprio passo, logo acima) */
 export const MSG_TRAVA_MATERIAIS_NO_PASSO = "Confirme os materiais ou toque em Não usei material.";
 /** g2-45: "17:15–17:56 · 41 min" (antes, "Início 17:15 · Término 17:56 (agora) · 41 min") */
@@ -965,7 +1046,7 @@ export const textoHorariosConclusao = (h: { inicio: string | null; termino: stri
 /** g2-40: o título da trava do Concluir (antes, "Ainda não dá para concluir:" em vermelho); P-07: na folha "Antes de concluir" */
 export { TITULO_FALTA_PARA_CONCLUIR };
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe, conferencia, pedirResumoIA }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
@@ -980,15 +1061,34 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   materialPadrao?: MaterialPadraoRetrato | null; registrar?: (ops: NovaOperacao[]) => Promise<void>;
   /** Item 17: o QR de cada equipamento (o aparelho tem o da unidade), o mesmo cartão da lista da OS */
   qrDe?: (id: string) => string | null;
+  /**
+   * Item 4 (Reabrir OS, 19/12; lib/tecnico/conferir-conclusao): o previsto da OS, os textos dela e da visita e os
+   * equipamentos da unidade. Com eles, o Concluir mostra quantos foram registrados e, abaixo do que a OS pede, pede a
+   * segunda confirmação. Ausente = só a contagem. App de campo, item 1: `idsDoLocal` (os equipamentos da unidade da OS;
+   * null = a OS não tem local) — equipamento do local sem registro nesta visita também pede a segunda confirmação
+   */
+  conferencia?: { previsto: number | null; textos: (string | null | undefined)[]; naUnidade: number | null; idsDoLocal?: string[] | null };
+  /** G1: o texto do resumo pela IA (só com sinal e a fila da atividade em dia); ausente = fica o texto de base */
+  pedirResumoIA?: () => Promise<string | null>;
 }) {
-  // O resumo AUTOMÁTICO: o resumo do relatório da atividade (a mesma montagem, lib/relatorio-os/resumo-equipamentos)
-  // escrito em linhas por bloco e sala, montado no aparelho com o que está gravado nele (sem sinal também). Acompanha o que muda na OS (ex.: "Lançar material") ENQUANTO o técnico não mexe;
-  // o texto que ele editou fica (e volta ao reabrir o Concluir, guardado no aparelho até concluir)
+  // G1 (teste de campo 19/12): o resumo AUTOMÁTICO é escrito para o cliente (o que foi feito e onde, o resultado, os
+  // problemas e a recomendação; lib/relatorio-os/resumo-cliente), montado no aparelho com o que está gravado nele (sem
+  // sinal também): é o texto de base. Com sinal e a fila em dia, a IA reescreve com os mesmos dados (pedirResumoIA)
+  // e o texto dela entra no lugar do de base enquanto o técnico não mexe. Acompanha o que muda na OS ENQUANTO o técnico
+  // não mexe; o texto que ele editou fica (e volta ao reabrir o Concluir, guardado no aparelho até concluir)
   const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
-  const automatico = useMemo(() => (x.conclusao.ok ? resumoAutomatico(base) : ""),
-    [x.conclusao.ok, x.equipamentos, x.adicionais, x.materiais, x.conclusao.dispensa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const textoBase = useMemo(() => (x.conclusao.ok ? resumoAutomatico(base) : ""),
+    [x.conclusao.ok, x.equipamentos, x.adicionais, x.conclusao.dispensa]); // eslint-disable-line react-hooks/exhaustive-deps
+  // O texto da IA vale só para o texto de base de quando foi pedido (mudou algo na OS: volta o de base)
+  const [ia, setIa] = useState<{ base: string; texto: string } | null>(() => {
+    const t = textoBase ? resumoIaGuardado(x.atividade.id, textoBase) : null;
+    return t ? { base: textoBase, texto: t } : null;
+  });
+  const automatico = ia && ia.base === textoBase ? ia.texto : textoBase;
   const chaveRascunho = `${RASCUNHO_RESUMO}${x.atividade.id}`;
   const [editado, setEditado] = useState<string | null>(() => lerRascunhoResumo(chaveRascunho));
+  // O técnico já mexeu no resumo (editou, ditou ou marcou "Revisei"): o texto da IA que chegar depois não entra
+  const mexeu = useRef(editado !== null);
   const resumo = editado ?? automatico;
   const { config } = useTecnico();
   // P-03: "Conclusão obrigatória" (Configuracao.appConclusaoObrigatoria) = o técnico revisa o resumo que o app escreveu.
@@ -998,6 +1098,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const exigeRevisao = config.conclusaoObrigatoria;
   const [revisado, setRevisado] = useState<string | null>(() => editado);
   const setResumo = (t: string) => {
+    mexeu.current = true;
     const proprio = t === automatico ? null : t;
     setEditado(proprio);
     setRevisado(t);
@@ -1014,6 +1115,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const [abertoEm] = useState(() => Date.now());
   const suspeito = !!tempo && tempoSuspeito(tempo.inicio, abertoEm, tempo.limite);
   const sugerido = suspeito ? sugerirTermino(tempo!.inicio, tempo!.ultima, abertoEm) : null;
+  // G2 (teste de campo de 19/12): a última gravação no mesmo minuto de agora seriam duas opções iguais; fica uma só
+  const sugeridoAgora = !!sugerido && horaBR(sugerido) === horaBR(abertoEm) && chaveDiaBR(sugerido) === chaveDiaBR(abertoEm);
   const [escolha, setEscolha] = useState<"sugerido" | "agora" | "outro">(sugerido ? "sugerido" : "outro");
   const [outro, setOutro] = useState(sugerido ? horaBR(sugerido) : "");
   const outroEm = escolha === "outro" ? horarioNoDia(outro, tempo?.inicio && chaveDiaBR(tempo.inicio) !== chaveDiaBR(abertoEm) ? new Date(tempo.inicio) : abertoEm) : null;
@@ -1061,6 +1164,24 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   };
   const [etapa, setEtapa] = useState<"antes" | "concluir">("antes");
   const naFolha = etapa === "antes" && pedeFolhaAntes(antes);
+  // G1: no passo do resumo (não na folha "Antes de concluir", que ainda muda a OS), com sinal e a fila em dia, pede o
+  // texto da IA uma vez; sem resposta, fica o de base. O que chega depois de o técnico mexer não entra
+  const [pedindoIa, setPedindoIa] = useState(false);
+  const pediuIa = useRef(false);
+  const aberto = useRef(true);
+  useEffect(() => () => { aberto.current = false; }, []);
+  useEffect(() => {
+    if (naFolha || !pedirResumoIA || pediuIa.current || !textoBase || automatico !== textoBase || mexeu.current) return;
+    if (!x.equipamentos.some((e) => e.feito)) return;
+    pediuIa.current = true;
+    const pedidoCom = textoBase;
+    setPedindoIa(true);
+    void pedirResumoIA().then((texto) => {
+      if (!texto) return;
+      guardarResumoIa(x.atividade.id, pedidoCom, texto);
+      if (aberto.current && !mexeu.current) setIa({ base: pedidoCom, texto });
+    }).finally(() => { if (aberto.current) setPedindoIa(false); });
+  }, [naFolha, !!pedirResumoIA]); // eslint-disable-line react-hooks/exhaustive-deps
   const trava = travaAntes(antes);
   // O atalho dos materiais: abre o Concluir no passo Materiais
   const corpo = useRef<HTMLDivElement>(null);
@@ -1070,6 +1191,15 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
     corpo.current?.querySelector("[data-passo-materiais]")?.scrollIntoView?.({ block: "start" });
     setIrMateriais(false);
   }, [irMateriais, naFolha]);
+  // Item 4 (Reabrir OS): quantos foram registrados e, abaixo do que a OS pede, a segunda confirmação
+  const registrados = registradosNaVisita(x.equipamentos);
+  // App de campo, item 1: o resumo (feitos, com pendência, não atendidos) e os do local sem registro (a OS dispensada de
+  // equipamento, ou justificada sem ele, não conta: a visita não é por equipamento)
+  const resumoEquip = resumoDaVisita(x.equipamentos);
+  const porEquipamento = !!conferencia && !x.dispensaEquipamento && !justificado && (x.equipamentos?.length ?? 0) > 0;
+  const semRegistro = porEquipamento ? semRegistroNoLocal(conferencia!.idsDoLocal ?? null, x.equipamentos) : 0;
+  const menosQuePedido = motivoSegundaConfirmacao({ registrados, previsto: conferencia?.previsto, textos: conferencia?.textos, naUnidade: conferencia?.naUnidade, semRegistro });
+  const [confirmandoMenos, setConfirmandoMenos] = useState(false);
   const irAoEquipamento = (id: string, nasFotos?: boolean) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: true }) }); };
   return (
     <Modal aberto titulo={naFolha ? TITULO_ANTES_DE_CONCLUIR : "Concluir atividade"} onFechar={onFechar} folha>
@@ -1125,6 +1255,15 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               <button type="button" onClick={() => { setJustificado(null); setEtapa("antes"); }} className="ml-2 underline font-semibold" data-trocar-motivo>Trocar</button>
             </div>
           )}
+          {/* Item 4 (Reabrir OS) e app de campo, item 1: quantos equipamentos foram registrados e o resumo deles, no topo */}
+          <div className="rounded-card border border-surface-border bg-white px-4 py-3 space-y-1" data-resumo-equipamentos>
+            <p className="text-sm font-semibold text-ink tabular-nums" data-registrados-conclusao={registrados}>{textoRegistrados(registrados, conferencia?.previsto)}</p>
+            {textoResumoDaVisita(resumoEquip) && (
+              <p className="text-sm text-ink tabular-nums" data-resumo-visita data-feitos={resumoEquip.feitos} data-com-pendencia={resumoEquip.comPendencia}
+                data-nao-atendidos={resumoEquip.naoAtendidos}>{textoResumoDaVisita(resumoEquip)}</p>
+            )}
+            {semRegistro > 0 && <p className="text-sm text-ink-muted" data-sem-registro-local={semRegistro}>{semRegistro === 1 ? "1 equipamento do local sem registro" : `${semRegistro} equipamentos do local sem registro`}</p>}
+          </div>
           {/* g2-45: os horários numa linha só ("17:15–17:56 · 41 min"); a contagem saiu (o resumo logo abaixo já começa por
               ela) */}
           {!suspeito && tempo?.inicio && (
@@ -1134,10 +1273,16 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {/* A17: o passo Materiais obrigatório trava com a mesma regra do servidor. g2-41: a frase colada ao passo (antes,
               no rodapé, longe dele) */}
           {travaMat && <p className="-mt-2 text-sm font-semibold text-ink" role="status" data-trava-materiais>{MSG_TRAVA_MATERIAIS_NO_PASSO}</p>}
-          <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}>
+          <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}
+            data-resumo-origem={editado !== null ? "tecnico" : automatico !== textoBase ? "ia" : "base"}>
             {/* g2-44: "Resumo" e o asterisco (o "(obrigatório)" repetia o asterisco) */}
             <ObservacaoVoz rotulo="Resumo" obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo}
               linhas={verTudo ? linhasDoResumoAberto(resumo) : linhasDoResumo(resumo)} />
+            {pedindoIa && editado === null && (
+              <p className="mt-1 text-xs text-ink-muted inline-flex items-center gap-1.5" role="status" data-resumo-ia-pedindo>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> {MSG_ESCREVENDO_RESUMO}
+              </p>
+            )}
             {/* Muitos equipamentos: o campo abre recolhido; "Ver tudo" mostra o resumo inteiro */}
             {resumoLongo(resumo) && (
               <button type="button" onClick={() => setVerTudo((v) => !v)} data-ver-tudo-resumo aria-expanded={verTudo}
@@ -1148,7 +1293,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {/* P-03: a empresa exige a revisão do resumo: um toque, colado ao resumo */}
           {exigeRevisao && !faltaResumo && (
             <label className="flex items-center gap-3 rounded-card border border-surface-border bg-white px-4 py-3 min-h-[56px] touch-target" data-revisar-resumo={faltaRevisao ? "falta" : "ok"}>
-              <input type="checkbox" checked={!faltaRevisao} onChange={(e) => setRevisado(e.target.checked ? resumo : null)} data-marcar-revisado
+              <input type="checkbox" checked={!faltaRevisao} onChange={(e) => { mexeu.current = true; setRevisado(e.target.checked ? resumo : null); }} data-marcar-revisado
                 className="w-5 h-5 accent-primary-600" />
               <span className="text-base font-semibold text-ink">{ROTULO_REVISEI_RESUMO}</span>
             </label>
@@ -1175,7 +1320,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
                 </OpcaoTermino>
               )}
               {/* g2-45: sem o "· agora" (a hora já é a de agora) */}
-              <OpcaoTermino ativo={escolha === "agora"} onClick={() => setEscolha("agora")} chave="agora">{horaBR(abertoEm)}</OpcaoTermino>
+              {!sugeridoAgora && <OpcaoTermino ativo={escolha === "agora"} onClick={() => setEscolha("agora")} chave="agora">{horaBR(abertoEm)}</OpcaoTermino>}
               <OpcaoTermino ativo={escolha === "outro"} onClick={() => setEscolha("outro")} chave="outro">Outro horário</OpcaoTermino>
               {escolha === "outro" && (
                 <div data-termino-outro>
@@ -1188,7 +1333,18 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           <AcompanhanteNaConclusao a={x.acompanhante} valor={acompanhante} onChange={setAcompanhante} />
           <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
           {pedeRecado && <CampoRecado valor={recado} onChange={setRecado} />}
+          {confirmandoMenos && menosQuePedido && (
+            <div role="alertdialog" aria-labelledby="titulo-menos-equip" className="rounded-card border border-atencao bg-atencao-claro px-4 py-3 space-y-3" data-segunda-confirmacao>
+              <p id="titulo-menos-equip" className="text-base font-bold text-ink">{TITULO_SEGUNDA_CONFIRMACAO}</p>
+              <p className="text-sm text-ink" data-motivo-segunda-confirmacao>{menosQuePedido}</p>
+              <p className="text-sm text-ink-muted">{TEXTO_SEGUNDA_CONFIRMACAO}</p>
+              <button type="button" onClick={() => { setConfirmandoMenos(false); onFechar(); }} data-voltar-registrar
+                className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">Voltar e registrar</button>
+            </div>
+          )}
           <button type="button" disabled={trava || faltaResumo || faltaRevisao || faltaTermino || quantidadeInvalida || !!travaMat || matPendente.invalida} onClick={async () => {
+            // Item 4 (Reabrir OS): abaixo do que a OS pede, o primeiro toque só pergunta; o segundo conclui
+            if (menosQuePedido && !confirmandoMenos) { setConfirmandoMenos(true); return; }
             // QA-64: o material da lista ainda não lançado entra na fila antes da conclusão, como o "Lançar material"
             const opsMat = registrar ? opsDeMaterial(x.atividade.id, matPendente.linhas) : [];
             if (opsMat.length) {
@@ -1206,7 +1362,10 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             if (quem) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao, quem);
             else if (marcacao) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao);
             else onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined);
-          }} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
+          }} data-confirmar-conclusao data-concluir-menos={confirmandoMenos && menosQuePedido ? "" : undefined}
+            className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">
+            {confirmandoMenos && menosQuePedido ? "Concluir mesmo assim" : "Concluir atividade"}
+          </button>
         </div>
       )}
     </Modal>

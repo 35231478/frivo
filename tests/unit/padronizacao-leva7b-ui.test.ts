@@ -92,13 +92,16 @@ describe("a faixa de sugestões do pedido avulso", () => {
     expect(gas.getAttribute("title")).toBe("Refrimais · 2 compras nos últimos 6 meses");
   });
 
-  it("histórico fino: aparece como compra nova, sem preço (não chuta)", async () => {
+  // Cobertura do operacional VO-21: com 1 compra no período (abaixo do mínimo de 2), segue sem preço (não chuta),
+  // mas não diz mais "compra nova" nem "Sem compra registrada" de um produto que foi comprado.
+  it("histórico fino: aparece sem preço sugerido, dizendo quantas compras houve (não chuta)", async () => {
     await montar();
     const cap = $('[data-usar-sugestao-compra="pCap"]')!;
     expect(txt(cap)).toContain("faltam 10 pc");
-    expect(txt(cap)).toContain("compra nova");
+    expect(txt(cap)).toContain("sem preço sugerido");
+    expect(txt(cap)).not.toContain("compra nova");
     expect(txt(cap)).not.toContain("R$");
-    expect(cap.getAttribute("title")).toBe("Sem compra registrada nos últimos 6 meses");
+    expect(cap.getAttribute("title")).toBe("1 compra nos últimos 6 meses: o preço sugerido pede 2 ou mais");
   });
 
   it("clicar coloca a linha no pedido (quantidade = o que falta, valor = o último preço) e segue editável", async () => {

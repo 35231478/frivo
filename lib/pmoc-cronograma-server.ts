@@ -21,6 +21,7 @@ import { executorDoItem } from "@/lib/pmoc-executor";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
 import { cobertoPeloPlano, dataBR, dataISO, hojeISO } from "@/lib/pmoc";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { plural } from "@/lib/texto/plural";
 import {
   descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
   nomeComPmoc, resumirPlano, soCriar, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
@@ -197,7 +198,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
             empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: naHora(nova.data, horaPadrao), semHorario: false, ...executor,
             equipamentos: { create: nova.equipamentoIds.map((equipamentoId) => ({ equipamentoId })) },
           } },
-          historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pelo cronograma do PMOC", detalhes: `Plano ${c.nome}, competência ${nova.periodo}: ${nova.equipamentoIds.length} equipamento(s).${semExecutor}` } },
+          historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pelo cronograma do PMOC", detalhes: `Plano ${c.nome}, competência ${nova.periodo}: ${plural(nova.equipamentoIds.length, "equipamento", "equipamentos")}.${semExecutor}` } },
         },
         select: { id: true, numero: true },
       });
@@ -215,7 +216,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       incluidosPorOs.set(inc.osId, (incluidosPorOs.get(inc.osId) ?? 0) + 1);
       r.incluidos++;
     }
-    for (const [osId, n] of incluidosPorOs) await historico(osId, "Equipamento incluído pelo cronograma do PMOC", `Plano ${c.nome}: ${n} equipamento(s) incluído(s).`);
+    for (const [osId, n] of incluidosPorOs) await historico(osId, "Equipamento incluído pelo cronograma do PMOC", `Plano ${c.nome}: ${plural(n, "equipamento incluído", "equipamentos incluídos")}.`);
 
     // 3. OS cuja data o cronograma mudou
     for (const m of plano.mover) {
@@ -263,8 +264,8 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
     for (const [osId, rets] of retiradosPorOs) {
       // Dois motivos diferentes, duas linhas no histórico: o que passou para outro serviço e o que saiu do cronograma
       const cedidos = rets.filter((x) => x.substituidoPor), fora = rets.length - cedidos.length;
-      if (cedidos.length) await historico(osId, "Equipamento retirado pelo cronograma do PMOC", `Plano ${c.nome}: ${cedidos.length} equipamento(s) retirado(s) (nesta competência, atendido(s) por ${servicos(cedidos)}).`);
-      if (fora) await historico(osId, "Equipamento retirado pelo cronograma do PMOC", `Plano ${c.nome}: ${fora} equipamento(s) retirado(s) (inativo ou fora do cronograma).`);
+      if (cedidos.length) await historico(osId, "Equipamento retirado pelo cronograma do PMOC", `Plano ${c.nome}: ${plural(cedidos.length, "equipamento retirado", "equipamentos retirados")} (nesta competência, ${cedidos.length === 1 ? "atendido" : "atendidos"} por ${servicos(cedidos)}).`);
+      if (fora) await historico(osId, "Equipamento retirado pelo cronograma do PMOC", `Plano ${c.nome}: ${plural(fora, "equipamento retirado", "equipamentos retirados")} (inativo ou fora do cronograma).`);
     }
     // 6. PMOC B-1: OS futuras do plano, ainda não iniciadas e SEM ninguém (nem técnico nem equipe), recebem o executor
     //    do item. Nunca troca quem alguém já escolheu à mão, nem mexe em OS iniciada, passada ou fechada.

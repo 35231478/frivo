@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
-import { configAppParaPayload, type ConfigApp } from "@/lib/tecnico/config-app";
+import { configAppParaPayload, TEXTO_CONTATOS_FORA_DO_APP, type ConfigApp } from "@/lib/tecnico/config-app";
 import { FOTOS_GERAIS_MAX, FOTOS_GERAIS_MIN, limiteFotosGeraisValido } from "@/lib/tecnico/fotos-gerais";
 import { cn } from "@/lib/utils";
 import { DICA_SIMULTANEAS, MODOS_SIMULTANEAS, ROTULO_SIMULTANEAS } from "@/lib/tecnico/simultaneas";
@@ -117,11 +117,8 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             dica="Desligado: o app não mostra o nome, o local nem a descrição do cliente — só a OS, o tipo e os equipamentos."
             checked={cfg.exibirDadosCliente} onChange={set("exibirDadosCliente")}
           />
-          <ToggleSwitch
-            label="Exibir contatos do cliente no app"
-            dica="Desligado: esconde os botões de Ligar/WhatsApp do cliente no app."
-            checked={cfg.exibirContatosCliente} onChange={set("exibirContatosCliente")}
-          />
+          {/* App de campo, item 2 (19/12): os contatos do cliente nunca aparecem no app (antes, uma chave aqui) */}
+          <p className="py-3 text-sm text-ink-muted" data-contatos-fora-do-app>{TEXTO_CONTATOS_FORA_DO_APP}</p>
           <ToggleSwitch
             label="Esconder valor de produtos e serviços"
             dica="Ligado: o colaborador não vê preço de produtos nem de serviços no app."

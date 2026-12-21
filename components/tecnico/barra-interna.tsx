@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { IndicadorSync } from "@/components/tecnico/indicador-sync";
 import { IndicadorLocalizacao } from "@/components/tecnico/indicador-localizacao";
 import { aoRolar, posicaoDaRolagem } from "@/components/tecnico/rolagem";
+import { ProvedorRotulosNaBarra } from "@/components/tecnico/rotulo-barra";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 
 interface Lugar { slot: HTMLElement | null; estado: EstadoSync; onSync: () => void }
@@ -66,11 +67,16 @@ export function useRolou(limite = ROLAGEM_TITULO): boolean {
   return rolou;
 }
 
-export function BarraInterna({ voltar, titulo, direita, tituloFixo, ...dados }: {
+export function BarraInterna({ voltar, titulo, direita, tituloFixo, rotulos, ...dados }: {
   voltar: { rotulo: string; onClick: () => void };
   /** "Tipo de OS · OS-0000" (aparece ao rolar) */ titulo: string;
   /** O chat da OS (o ícone com o contador) */ direita?: React.ReactNode;
-  /** O título sempre à vista (a tela não tem um topo com ele em letra grande, ex.: o cadastro de equipamento) */ tituloFixo?: boolean;
+  /**
+   * O título sempre à vista (a tela não tem um topo com ele em letra grande, ex.: o cadastro de equipamento). G10: a OS
+   * também (o técnico perdia de vista em qual OS estava; ficavam só os ícones)
+   */
+  tituloFixo?: boolean;
+  /** G10: os ícones com um rótulo curto embaixo (components/tecnico/rotulo-barra) */ rotulos?: boolean;
 } & Record<`data-${string}`, string | boolean | undefined>) {
   const lugar = useContext(LugarDaBarra);
   const rolou = useRolou() || !!tituloFixo;
@@ -91,7 +97,8 @@ export function BarraInterna({ voltar, titulo, direita, tituloFixo, ...dados }: 
   }, [titulo, partes.length]);
   const pedacos = partes.length > 1 && !cabe ? [partes[1].replace(/^ · /, "")] : partes;
   const conteudo = (
-    <div className="flex items-center gap-1 h-12 px-1 max-w-2xl mx-auto" data-barra-interna>
+    <ProvedorRotulosNaBarra value={!!rotulos}>
+    <div className="flex items-center gap-1 h-12 px-1 max-w-2xl mx-auto" data-barra-interna data-rotulos={rotulos || undefined}>
       <button type="button" onClick={voltar.onClick} aria-label={`Voltar para ${voltar.rotulo}`} title={voltar.rotulo}
         className="shrink-0 inline-flex items-center justify-center rounded-full text-primary-700 active:bg-surface-alt touch-target" data-voltar-barra {...dados}>
         <ArrowLeft className="w-6 h-6" aria-hidden />
@@ -108,6 +115,7 @@ export function BarraInterna({ voltar, titulo, direita, tituloFixo, ...dados }: 
       {lugar && <IndicadorSync estado={lugar.estado} onClick={lugar.onSync} compacto />}
       {direita}
     </div>
+    </ProvedorRotulosNaBarra>
   );
   if (lugar?.slot) return createPortal(conteudo, lugar.slot);
   // Fora da casca: no alto da própria tela, fixa ao rolar

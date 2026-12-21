@@ -31,10 +31,11 @@ import { useAreaVisivel } from "@/components/tecnico/use-area-visivel";
 import { BloqueioLocalizacao, useLocalizacaoObrigatoria } from "@/components/tecnico/localizacao-gate";
 import type { PerfilClient } from "@/components/perfil/perfil-client";
 import { AtalhoChecklist, PorteiroChecklist, usePorteiro } from "@/components/tecnico/porteiro";
+import { DepoisDoTituloInicio } from "@/components/tecnico/inicio-dia";
 import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { SaidasDaTrava } from "@/components/tecnico/sair";
-import { faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
+import { areaSeguraBaixo, faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
 import { GuiaPrimeiroAcesso, ProvedorPrimeiroAcesso, usePrimeiroAcesso } from "@/components/tecnico/primeiro-acesso";
 import { guiaAbre, type PrimeiroAcessoServidor } from "@/lib/tecnico/primeiro-acesso";
 import { exigeNoAparelho, raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
@@ -161,14 +162,20 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   const semBarra = travadoLoc || travadoPorteiro || travadoGuia || area.teclado;
   // T1 (19): a OS (e o equipamento e o checklist dentro dela) é tela interna: a barra fina no lugar do cabeçalho
   const interna = vista?.ver === "os" && !travadoLoc && !travadoPorteiro && !travadoGuia && !(semBanco && !motor);
+  // Nova tela inicial (direção A, 20/12): no Meu dia o topo fica sem a marca, os ícones sem nome (localização e
+  // sincronização) e a foto (que já está em Perfil). A tela diz a data e "Hoje"; o aviso de conexão aparece nela só
+  // quando importa. Nas outras abas e nas travas o topo continua como era
+  const inicio = (!vista || vista.ver === "dia" || desligada) && !travadoLoc && !travadoPorteiro && !travadoGuia && !(semBanco && !motor);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const raiz = document.documentElement;
     const medir = () => {
       raiz.style.setProperty("--tec-topo", `${topo.current?.getBoundingClientRect().height ?? 0}px`);
       raiz.style.setProperty("--tec-barra", `${semBarra ? 0 : barra.current?.getBoundingClientRect().height ?? 0}px`);
-      // Hotfix 2 do iPhone: no app instalado, o quanto a área de layout termina antes do fim da tela (lib/tecnico/fundo-da-tela)
-      raiz.style.setProperty("--tec-fundo", `${faltaNoFundoAgora()}px`);
+      // app-08: no iPhone instalado, a parte da área segura que já fica fora da área do app sai do espaço embaixo da
+      // barra (lib/tecnico/fundo-da-tela); nada desce além do fim da área do app (ali o sistema corta)
+      const segura = areaSeguraBaixo(faltaNoFundoAgora());
+      if (segura) raiz.style.setProperty("--area-segura-baixo", segura); else raiz.style.removeProperty("--area-segura-baixo");
     };
     medir();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(medir) : null;
@@ -176,7 +183,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
     if (barra.current) ro?.observe(barra.current);
     window.addEventListener("resize", medir);
     window.addEventListener("orientationchange", medir);
-    return () => { ro?.disconnect(); window.removeEventListener("resize", medir); window.removeEventListener("orientationchange", medir); };
+    return () => { ro?.disconnect(); window.removeEventListener("resize", medir); window.removeEventListener("orientationchange", medir); raiz.style.removeProperty("--area-segura-baixo"); };
   }, [semBarra]);
 
   // Enquanto o checklist do veículo está na tela, o dia já desce (e fica no aparelho): quem abriu o app com sinal e
@@ -207,10 +214,10 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
       <Avisos />
       {/* OS simultâneas: a pausa da outra OS, pedida pelo "Pausar e iniciar esta?" */}
       <HostSimultaneas />
-      <header ref={topo} className="sticky top-0 z-30 bg-white border-b border-surface-border safe-top" data-topo-app data-topo-interno={interna || undefined}>
+      <header ref={topo} className={cn("sticky top-0 z-30 safe-top", inicio ? "bg-surface-page" : "bg-white border-b border-surface-border")} data-topo-app data-topo-interno={interna || undefined} data-topo-inicio={inicio || undefined}>
         {/* T1 (19): nas telas internas (OS, equipamento, checklist) o cabeçalho é a barra fina da tela (voltar, título ao
             rolar, sincronização em ícone e o chat); a marca fica só nas telas da barra de baixo */}
-        {interna ? <div ref={setSlot} className="min-h-12" data-lugar-barra-interna /> : (
+        {interna ? <div ref={setSlot} className="min-h-12" data-lugar-barra-interna /> : inicio ? null : (
         <div className="flex items-center justify-between gap-2 px-4 h-14 max-w-2xl mx-auto">
           {/* Prints 05/12: a 390 px, "Frivo · Técnico" saía cortado ("Frivo · Téc…") ao lado da localização, da
               sincronização e do avatar. A marca fica só "Frivo" com o ícone, inteira (nada com reticências) */}
@@ -257,8 +264,10 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             : semBanco && !motor ? <SemArmazenamento />
             : !vista || !motor ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div> : (
               <ProvedorBarraInterna value={{ slot, estado: estadoApp, onSync: abrirSincronizacao }}>
-                {resumoPorteiro && ativa === "dia" && <AtalhoChecklist porteiro={porteiro} />}
-                <Conteudo vista={vista} perfilInicial={perfilInicial} erroChecklist={checklist.erro} pendentesChecklist={checklist.pendentes} dispensarErroChecklist={porteiro.dispensarErro} />
+                {/* Nova tela inicial (direção A): o atalho do checklist vai para baixo do "Hoje" (dentro do Meu dia) */}
+                <DepoisDoTituloInicio.Provider value={resumoPorteiro && ativa === "dia" ? <AtalhoChecklist porteiro={porteiro} /> : null}>
+                  <Conteudo vista={vista} perfilInicial={perfilInicial} erroChecklist={checklist.erro} pendentesChecklist={checklist.pendentes} dispensarErroChecklist={porteiro.dispensarErro} />
+                </DepoisDoTituloInicio.Provider>
                 {/* Chegada pelo GPS: "Chegou a <unidade>?" perto do local de uma OS de hoje (P-01: "Só na chegada" e
                     "Acompanhar no mapa", com o raio da empresa) */}
                 {raioNoAparelho(config) > 0 && <HostChegada />}

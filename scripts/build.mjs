@@ -4,8 +4,8 @@
  *
  * - Na Vercel (VERCEL definido): a máquina tem 8 GB e o next build NÃO checa tipos nem lint (next.config; o job
  *   Typecheck do CI é o portão). Teto menor: o heap não passa da RAM do container e sobra para os outros processos.
- * - No CI e local: o next build checa os tipos, e essa etapa sozinha já chega a 6,6 GB de RSS neste projeto
- *   (medição de 06/12 na master). Teto de 8 GB: o runner do GitHub tem 16 GB e o processo da compilação já terminou.
+ * - No CI e local: o next build checa os tipos, e essa etapa sozinha já chega a 8,8 GB de RSS neste projeto
+ *   (medição de 20/12). Teto de 12 GB: o runner do GitHub tem 16 GB e o processo da compilação já terminou.
  * - Na Vercel o teto é SEMPRE o daqui, para todos os processos (o build worker herda o NODE_OPTIONS): qualquer
  *   --max-old-space-size ou --max_old_space_size herdado (o painel da Vercel tinha --max_old_space_size=8192) sai.
  *   O orçamento de memória medido em docs/build-memoria.md só vale com um valor só.
@@ -16,7 +16,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
 export const HEAP_VERCEL_MB = 4096;
-export const HEAP_COM_TIPOS_MB = 8192;
+export const HEAP_COM_TIPOS_MB = 12288;
 
 /** --max-old-space-size / --max_old_space_size, com o valor depois de "=" ou de espaço (o Node aceita as duas grafias) */
 const TETO_HEAP = /--max[-_]old[-_]space[-_]size(?:=|\s+)\S+/g;

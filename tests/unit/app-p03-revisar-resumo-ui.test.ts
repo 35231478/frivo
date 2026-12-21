@@ -64,7 +64,8 @@ const OS: Eq[] = [
   { id: "e1", titulo: "Split 1", ambiente: "Sala 101", setor: "Bloco A" },
   { id: "e2", titulo: "Split 2", ambiente: "Sala 102", setor: "Bloco A" },
 ];
-const RESUMO_OS = ["2 equipamentos atendidos", "", "Bloco A", "Sala 101: Split · LG. Normal.", "Sala 102: Split · LG. Normal."].join("\n");
+// G1: o resumo do app escrito para o cliente (lib/relatorio-os/resumo-cliente)
+const RESUMO_OS = ["2 equipamentos atendidos no local Bloco A.", "Nenhum problema registrado."].join("\n");
 const LIGADA = { ...CONFIG_APP_PADRAO, conclusaoObrigatoria: true };
 
 const fetchApp = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
@@ -195,14 +196,18 @@ describe("P-03: Conclusão obrigatória = revisar o resumo (sem sinal)", () => {
     expect(botao().disabled).toBe(false);
   });
 
-  it("ligada: muitos equipamentos, o resumo abre inteiro (com 'Recolher'); desligada, recolhido como antes", async () => {
+  it("ligada: resumo longo, abre inteiro (com 'Recolher'); desligada, recolhido como antes", async () => {
+    // G1: o resumo do app tem poucas linhas mesmo com muitos equipamentos; longo é o que o técnico escreveu
     const muitos: Eq[] = Array.from({ length: 15 }, (_, i) => ({ id: `m${i + 1}`, titulo: `Split ${i + 1}`, ambiente: `Sala ${i + 1}`, setor: i % 2 ? "Bloco B" : "Bloco A" }));
+    const longo = Array.from({ length: 20 }, (_, i) => `Sala ${i + 1}: filtro lavado e dreno desobstruído.`).join("\n");
+    localStorage.setItem("frivo:resumo-conclusao:aA", longo);
     await abrir(muitos, LIGADA);
     expect(Number(area().rows)).toBe(linhasDoResumoAberto(area().value));
     expect(Number(area().rows)).toBeGreaterThan(LINHAS_RESUMO_RECOLHIDO);
     expect(texto($("[data-ver-tudo-resumo]"))).toBe("Recolher");
     expect($("[data-ver-tudo-resumo]")!.getAttribute("aria-expanded")).toBe("true");
     desmontar();
+    localStorage.setItem("frivo:resumo-conclusao:aA", longo);
     await abrir(muitos);
     expect(Number(area().rows)).toBe(LINHAS_RESUMO_RECOLHIDO);
     expect(texto($("[data-ver-tudo-resumo]"))).toBe("Ver tudo");
@@ -230,7 +235,7 @@ describe("P-03: o resumo do app mudou depois da revisão", () => {
     // o Split 2 entrou em atenção (ex.: gravado de outro aparelho): o resumo do app acompanha e a revisão volta a faltar
     await desenhar(OS.map((e) => (e.id === "e2" ? { ...e, respostas: { i1: r({ status: "OK" }), i2: r({ status: "ATENCAO", observacao: "bandeja com lodo" }) } } : e)));
     expect(area().value).not.toBe(RESUMO_OS);
-    expect(area().value).toContain("Sala 102: Split · LG. Atenção: bandeja com lodo.");
+    expect(area().value).toContain("1 equipamento em atenção: Sala 102 (bandeja com lodo).");
     expect(marca()!.checked).toBe(false);
     expect(botao().disabled).toBe(true);
     await clicar(marca());

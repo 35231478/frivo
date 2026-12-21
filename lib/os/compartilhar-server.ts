@@ -78,7 +78,8 @@ export async function compartilharOs(
       console.error("[compartilhar a OS] falha ao enviar o e-mail", e);
       envio = { ok: false, erro: "erro inesperado" };
     }
-    if (envio.ok) { r.emailEnviado = true; r.emailPara = dest.para; await registrar(os.id, ator.usuarioId, "e-mail", [dest.para, ...dest.cc]); }
+    // App de campo, item 2: o técnico (restrito) não vê o e-mail do cliente; o histórico guarda para o escritório
+    if (envio.ok) { r.emailEnviado = true; r.emailPara = ator.restrito ? null : dest.para; await registrar(os.id, ator.usuarioId, "e-mail", [dest.para, ...dest.cc]); }
     else r.erroEmail = `falha no envio: ${envio.erro ?? "sem detalhe"}`;
   }
   return r;

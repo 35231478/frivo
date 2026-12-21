@@ -44,7 +44,7 @@ describe("Compartilhar OS: qual é o Link da OS", () => {
   it("o Link de Assinatura manda por um canal só quando a janela pede (?canal=)", () => {
     expect(fonte("app/api/ordens/[id]/aceite/enviar/route.ts")).toContain('canal === "email" || canal === "whatsapp"');
     const servidor = fonte("lib/os/aceite-server.ts");
-    expect(servidor).toContain('so === "email" ? null : await whatsappParaAviso(os)');
+    expect(servidor).toContain('so === "email" ? null : destino?.whatsapp ?? null');
     expect(servidor).toContain('so === "whatsapp" ? { motivo: "só pelo WhatsApp" } : await destinatariosDaOs(os)');
   });
 });

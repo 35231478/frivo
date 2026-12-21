@@ -123,13 +123,21 @@ describe("aceite do cliente: a prova e os textos", () => {
     expect(provaDoAceite({ metodo: "REMOTO", ip: "2804:14c::1", colhidoPor: null })).toBe("pelo link de confirmação · IP 2804:14c::1");
     expect(provaDoAceite({ metodo: "REMOTO", ip: null })).toBe("pelo link de confirmação");
     expect(provaDoAceite({ metodo: "REMOTO", ip: "1.2.3.4", colhidoPor: "Carlos" })).toBe("pelo link de confirmação · IP 1.2.3.4"); // quem colhe só existe no local
+
+  });
+
+  it("jornada 20/12: no que vai para o cliente, o aceite no local não mostra o IP (é o do celular do técnico); pelo link, mostra", () => {
+    expect(provaDoAceite({ metodo: "LOCAL", ip: "189.10.20.30", colhidoPor: "Rafael Moura" }, { paraCliente: true })).toBe("no local, com assinatura colhida por Rafael Moura");
+    expect(provaDoAceite({ metodo: "REMOTO", ip: "2804:14c::1" }, { paraCliente: true })).toBe("pelo link de confirmação · IP 2804:14c::1");
+    // o escritório continua vendo o IP do aceite no local
+    expect(provaDoAceite({ metodo: "LOCAL", ip: "189.10.20.30", colhidoPor: "Rafael Moura" })).toBe("no local, com assinatura colhida por Rafael Moura · IP 189.10.20.30");
   });
 
   it("o link público e a mensagem do pedido: diz qual é a OS, traz o link e assina com o nome da empresa", () => {
     expect(caminhoPublicoAceite("abc_DEF-123")).toBe("/relatorio/aceite/abc_DEF-123");
     expect(caminhoPublicoAceite("a b/c")).toBe("/relatorio/aceite/a%20b%2Fc");
     expect(mensagemPedido({ contato: "Maria Lima Souza", numeroOs: "OS-123", empresa: "Clima Total", url: "https://x.com/relatorio/aceite/t" }))
-      .toBe("Olá, Maria. Concluímos o serviço da OS-123.\n\nVeja o relatório do que foi feito e confirme o recebimento:\nhttps://x.com/relatorio/aceite/t\n\nClima Total");
+      .toBe("Olá, Maria. Concluímos o serviço da OS-123.\n\nVeja o relatório e confirme o recebimento:\nhttps://x.com/relatorio/aceite/t\n\nClima Total");
     expect(mensagemPedido({ contato: " ", numeroOs: "2026-0042", empresa: "Clima Total", url: "u" }).startsWith("Olá. Concluímos o serviço da OS 2026-0042.")).toBe(true);
     expect(mensagemPedido({ numeroOs: "OS-9", empresa: "E", url: "u" }).startsWith("Olá. Concluímos")).toBe(true);
     expect([rotuloDaOs("OS-123"), rotuloDaOs(" os 55 "), rotuloDaOs("2026-0042"), rotuloDaOs("OSCAR-1")]).toEqual(["OS-123", "os 55", "OS 2026-0042", "OS OSCAR-1"]);

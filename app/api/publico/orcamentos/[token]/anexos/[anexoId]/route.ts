@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { linhaDoAnexo, SELECT_ARQUIVO_ANEXO_ORCAMENTO } from "@/lib/orcamentos/anexos-server";
+import { orcamentoVencidoNoLink, respostaLinkVencido, SELECT_VALIDADE_ORCAMENTO } from "@/lib/publico/validade-server";
 
 type Params = { params: Promise<{ token: string; anexoId: string }> };
 
@@ -15,8 +16,9 @@ export async function GET(req: NextRequest, { params }: Params) {
   const { token, anexoId } = await params;
   const anexo = await prisma.orcamentoAnexo.findFirst({
     where: { id: anexoId, orcamento: { tokenPublico: token, status: { not: "CANCELADO" } } },
-    select: { ...SELECT_ARQUIVO_ANEXO_ORCAMENTO, empresaId: true },
+    select: { ...SELECT_ARQUIVO_ANEXO_ORCAMENTO, empresaId: true, orcamento: { select: SELECT_VALIDADE_ORCAMENTO } },
   });
   if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
+  if (await orcamentoVencidoNoLink(anexo.orcamento)) return respostaLinkVencido();
   return respostaDoArquivo(anexo.empresaId, linhaDoAnexo(anexo), req.nextUrl.searchParams.get("inline") === "1", { cacheSegundos: CACHE_ARQUIVO_FIXO_SEGUNDOS });
 }

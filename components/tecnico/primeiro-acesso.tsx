@@ -38,7 +38,7 @@ import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { exigeNoAparelho, modoNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import {
   AVISO_MIN, CHAVE_PRIMEIRO_ACESSO, PORQUE_PASSO, PRIMEIRO_ACESSO_VAZIO, REGRAS_PRIMEIRO_ACESSO_PADRAO, ROTULO_ITEM, ROTULO_SITUACAO, TITULO_PASSO,
-  contadorDoGuia, linhasLgpd, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd,
+  avisoDaPermissao, contadorDoGuia, linhasLgpd, listaPrimeiroAcesso, mensagemAoEscritorio, MSG_SEM_PIX, passosDoGuia, resumoDoPerfil, situacaoDaPermissao, situacaoDasNotificacoes, textoLgpd, versaoLgpd,
   type EntradaLgpd, type GuardadoPrimeiroAcesso, type ItemNaLista, type ItemPrimeiroAcesso, type PrimeiroAcessoServidor, type RegrasPrimeiroAcesso,
   type SituacaoItem,
 } from "@/lib/tecnico/primeiro-acesso";
@@ -498,6 +498,8 @@ function PassoPermissao({ tipo, situacao }: { tipo: "localizacao" | "camera"; si
   async function permitir() {
     if (!pa) return;
     setPedindo(true); setMotivo(null);
+    // G11: o estado ANTES do pedido, para avisar só quando a permissão mudou
+    const antes = { estado: await (tipo === "localizacao" ? permissaoLocalizacao() : permissaoCamera()), situacao };
     let ok = false;
     if (tipo === "localizacao") {
       ok = !!(await posicaoAtual(15000));
@@ -508,7 +510,9 @@ function PassoPermissao({ tipo, situacao }: { tipo: "localizacao" | "camera"; si
       const { abrirCamera, causaSemCamera, pararCamera } = await import("@/lib/qr/leitor");
       try { pararCamera(await abrirCamera()); ok = true; } catch (e) { setMotivo(causaSemCamera(e)); }
     }
-    if (ok) { await pa.marcar(tipo === "localizacao" ? { localizacao: Date.now() } : { camera: Date.now() }); toast(tipo === "localizacao" ? "Localização permitida." : "Câmera permitida."); }
+    if (ok) await pa.marcar(tipo === "localizacao" ? { localizacao: Date.now() } : { camera: Date.now() });
+    const aviso = avisoDaPermissao(tipo, antes, ok);
+    if (aviso) toast(aviso);
     setPedindo(false);
     pa.reler();
   }

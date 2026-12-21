@@ -5,7 +5,8 @@
 import { NextResponse } from "next/server";
 import type { Session } from "next-auth";
 import { auth } from "@/lib/auth";
-import { MSG_OS_FORA_DO_ESCOPO_TECNICO, osForaDoEscopoTecnico } from "@/lib/tecnico/escopo";
+import { MSG_OS_FORA_DO_ESCOPO_TECNICO, osDoTecnico } from "@/lib/tecnico/escopo";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { filtroOrcamentos, filtroOrdens, soProprios, type QuemVe } from "./proprios";
 
@@ -25,17 +26,28 @@ export async function noEscopo(u: QuemVe & { empresaId?: string | null }, tipo: 
  * Para o topo de cada rota `/api/orcamentos/[id]/…` e `/api/ordens/[id]/…`: devolve a resposta 404 quando o registro
  * está fora do escopo da pessoa logada, ou null para seguir. Sem sessão devolve null (o guarda de permissão responde).
  */
-export async function escopoBarra(tipo: "orcamento" | "ordem", id: string): Promise<NextResponse | null> {
+export async function escopoBarra(
+  tipo: "orcamento" | "ordem", id: string, op: { appDoColaborador?: boolean } = {},
+): Promise<NextResponse | null> {
   // Fora de uma requisição (rotinas chamando o handler direto) não há sessão a limitar: quem responde é o guarda de
   // permissão da rota, que roda antes e já exige a sessão.
   let session: { user?: unknown } | null = null;
   try { session = (await auth()) as { user?: unknown } | null; } catch { session = null; }
   const u = session?.user as (QuemVe & { empresaId?: string }) | undefined;
   if (!u) return null;
-  // SEG-03: no modo técnico, a OS precisa ter atividade dele. 403 com o aviso de sempre do app (as rotas da execução
-  // e o aceite já respondiam assim ao técnico de fora da atividade)
-  if (tipo === "ordem" && (await osForaDoEscopoTecnico(session as Session, id))) {
-    return NextResponse.json({ erro: MSG_OS_FORA_DO_ESCOPO_TECNICO }, { status: 403 });
+  if (tipo === "ordem") {
+    const situacao = await osDoTecnico(session as Session, id);
+    // SEG-03: no modo técnico, a OS precisa ter atividade dele. 403 com o aviso de sempre do app (as rotas da execução
+    // e o aceite já respondiam assim ao técnico de fora da atividade)
+    if (situacao === "fora") return NextResponse.json({ erro: MSG_OS_FORA_DO_ESCOPO_TECNICO }, { status: 403 });
+    // SEG-17: mesmo na OS dele, as rotas /api/ordens/[id]/… são do escritório (o PUT da atividade trocava datas, status
+    // e equipe sem as regras do app; o orçamento da OS; o relatório de outra atividade). O app do colaborador faz tudo
+    // pelas rotas /api/tecnico/… (que conferem a atividade) e só usa daqui as marcadas com `appDoColaborador` (a
+    // foto/anexo da OS e o envio do link do aceite). OS que não existe: a rota responde o 404 dela, como antes
+    if (situacao === "dele" && !op.appDoColaborador) {
+      const bloqueio = bloqueioPainelTecnico(session as Session);
+      if (bloqueio) return bloqueio;
+    }
   }
   return (await noEscopo(u, tipo, id)) ? null : NextResponse.json({ erro: MSG_FORA_DO_ESCOPO }, { status: 404 });
 }

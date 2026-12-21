@@ -85,6 +85,8 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
 const chamadasA = (trecho: string, metodo?: string) => banco.chamadas.filter((c) => c.caminho.includes(trecho) && (!metodo || c.metodo === metodo));
 
 vi.setConfig({ testTimeout: 90_000 });
+// Relógio parado entre a situação no banco (10/12) e os vencimentos (15/12 e 20/12): o vencimento fixo não pode virar passado.
+const AGORA = new Date("2026-12-12T15:00:00.000Z");
 
 describe.skipIf(!URL_PG)("Regressão do Inter — o que funciona em produção continua funcionando (PostgreSQL real, rede simulada)", () => {
   let prisma: any;
@@ -135,11 +137,14 @@ describe.skipIf(!URL_PG)("Regressão do Inter — o que funciona em produção c
       empresaId: "e1", ativo: true, ambiente: "PRODUCAO", clientId: "cid-producao", clientSecret: criptografar("SEGREDO"), contaCorrente: "12345678",
       certificado: criptografar("CERTIFICADO-PEM"), chavePrivada: criptografar("CHAVE-PEM"), webhookSecret: "tk-producao", contaBancariaId: "kInter",
     } });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AGORA);
   }, 240_000);
 
   beforeEach(() => { logar(); banco.chamadas.length = 0; });
 
   afterAll(async () => {
+    vi.useRealTimers();
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await prisma?.$disconnect();
   });

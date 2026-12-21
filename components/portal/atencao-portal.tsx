@@ -20,8 +20,9 @@ export function AtencaoPortal({ itens, limite }: { itens: EquipamentoAtencao[]; 
           className="flex items-center gap-3 px-5 py-3 border-b border-surface-linha last:border-0 hover:bg-surface-page transition-colors">
           <FotoEquipamento src={o.foto} nome={o.equipamento} />
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-ink truncate">{o.equipamento}</div>
-            <div className="text-xs text-ink-muted mt-0.5 truncate">{[o.unidade, o.local].filter(Boolean).join(" › ")}</div>
+            <div className="text-sm font-medium text-ink break-words" data-atencao-nome>{o.equipamento}</div>
+            {/* Jornada 20/12: no iPhone a linha cortava antes da sala ("Colégio Estadual João Carneiro..."); agora quebra */}
+            <div className="text-xs text-ink-muted mt-0.5 break-words" data-atencao-local>{[o.unidade, o.local].filter(Boolean).join(" › ")}</div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               <PontoEstado tom={o.tipo === "PARADO" ? "atrasada" : "a-fazer"} rotulo={o.situacao} />
               <span className="text-ink-muted tabular-nums">Desde {diaBR(o.desde)} ({dias(o.dias)})</span>

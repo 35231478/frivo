@@ -1,0 +1,454 @@
+{
+  "suite": "acessibilidade",
+  "titulo": "acessibilidade básica",
+  "modo": "completo",
+  "quando": "2026-12-19T00:20:44.927Z",
+  "resumo": {
+    "verificacoes": 32,
+    "achados": 31
+  },
+  "achados": [
+    {
+      "grupo": "botão sem nome (só ícone)",
+      "etapa": "button[type=button] [role=combobox] [aria-haspopup=listbox] ícone chevron-down \"Clínica Vitta — Clínica Vitta Diagnóstic\"",
+      "detalhe": "em 1 tela(s): /contratos/[id]/editar",
+      "severidade": "Média",
+      "codigo": "ROBO-06"
+    },
+    {
+      "grupo": "botão sem nome (só ícone)",
+      "etapa": "button[type=button] [role=combobox] [aria-haspopup=listbox] ícone chevron-down \"Selecione o cliente\"",
+      "detalhe": "em 1 tela(s): /contratos/novo",
+      "severidade": "Média",
+      "codigo": "ROBO-07"
+    },
+    {
+      "grupo": "botão sem nome (só ícone)",
+      "etapa": "button ícone chevron-left",
+      "detalhe": "em 1 tela(s): /contratos/relatorio",
+      "severidade": "Média",
+      "codigo": "ROBO-08"
+    },
+    {
+      "grupo": "botão sem nome (só ícone)",
+      "etapa": "button ícone chevron-right",
+      "detalhe": "em 1 tela(s): /contratos/relatorio",
+      "severidade": "Média",
+      "codigo": "ROBO-09"
+    },
+    {
+      "grupo": "link sem nome (só ícone)",
+      "etapa": "a para /clientes/:id",
+      "detalhe": "em 1 tela(s): /clientes",
+      "severidade": "Média",
+      "codigo": "ROBO-10"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input [data-campo=quantidade]",
+      "detalhe": "em 1 tela(s): /compras/pedidos/novo",
+      "severidade": "Média",
+      "codigo": "ROBO-11"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input [data-campo=unidade]",
+      "detalhe": "em 1 tela(s): /compras/pedidos/novo",
+      "severidade": "Média",
+      "codigo": "ROBO-12"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input",
+      "detalhe": "em 1 tela(s): /configuracoes/portal",
+      "severidade": "Média",
+      "codigo": "ROBO-13"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input[type=number]",
+      "detalhe": "em 1 tela(s): /contratos/relatorio",
+      "severidade": "Média",
+      "codigo": "ROBO-14"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input[type=file] [data-arquivo-conversa=true]",
+      "detalhe": "em 1 tela(s): /equipes/app-colaborador",
+      "severidade": "Média",
+      "codigo": "ROBO-15"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input[type=file] [data-arquivo-setor=true]",
+      "detalhe": "em 1 tela(s): /equipes/app-colaborador",
+      "severidade": "Média",
+      "codigo": "ROBO-16"
+    },
+    {
+      "grupo": "lista de opções sem rótulo",
+      "etapa": "select \"Janeiro Fevereiro Março Abril Maio Junho\"",
+      "detalhe": "em 1 tela(s): /contratos/relatorio",
+      "severidade": "Média",
+      "codigo": "ROBO-17"
+    },
+    {
+      "grupo": "lista de opções sem rótulo",
+      "etapa": "select \"Todos status do mês Concluído Em andamen\"",
+      "detalhe": "em 1 tela(s): /contratos/relatorio",
+      "severidade": "Média",
+      "codigo": "ROBO-18"
+    },
+    {
+      "grupo": "contraste ruim",
+      "etapa": "texto na cor #8a94a6",
+      "detalhe": "2,62:1 a 3,05:1 (mínimo 4,5:1) sobre #ffffff, #f7f8fa, #fafbfc, #fbeae8, #e6f2f5, #f0f6f8: 272 texto(s) em 73 tela(s) (/calendario, /clientes/novo, /colaboradores/[id]/editar, /colaboradores/novo e mais 69); por exemplo span \"Cliente\"; span \"Tipo de OS\"; span \"Todos os locais\"; span \"Técnico\"",
+      "severidade": "Baixa",
+      "codigo": "ROBO-19"
+    },
+    {
+      "grupo": "contraste ruim",
+      "etapa": "texto na cor #64748b",
+      "detalhe": "4,08:1 a 4,21:1 (mínimo 4,5:1) sobre #f0f1f3, #ebeef1: 10 texto(s) em 2 tela(s) (/financeiro/medicoes, /financeiro/notas-fiscais); por exemplo span [data-categoria=sem-cadastro] \"Contrato (sem cadastro)\"",
+      "severidade": "Baixa",
+      "codigo": "ROBO-20"
+    },
+    {
+      "grupo": "contraste ruim",
+      "etapa": "texto na cor #15803d",
+      "detalhe": "3,78:1 a 4,38:1 (mínimo 4,5:1) sobre #e3efe9, #e8f2ec, #e4dfd7: 9 texto(s) em 3 tela(s) (/financeiro/competencia, /financeiro/contas-receber, /financeiro/extrato); por exemplo span [data-categoria=cmxkucfyt03tb7draqzexva6g] \"Serviços avulsos\"",
+      "severidade": "Baixa",
+      "codigo": "ROBO-21"
+    },
+    {
+      "grupo": "contraste ruim",
+      "etapa": "texto na cor #b45309",
+      "detalhe": "3,8:1 a 4,23:1 (mínimo 4,5:1) sobre #f3eae4, #f4dbd2: 4 texto(s) em 3 tela(s) (/financeiro/competencia, /financeiro/contas-pagar, /financeiro/extrato); por exemplo span [data-categoria=cmxkucfyv03td7draix37zrnc] \"Materiais e peças\"",
+      "severidade": "Baixa",
+      "codigo": "ROBO-22"
+    },
+    {
+      "grupo": "contraste ruim",
+      "etapa": "texto na cor #7c838e",
+      "detalhe": "3,82:1 (mínimo 4,5:1) sobre #ffffff: 3 texto(s) em 1 tela(s) (/portal/chamados); por exemplo span \"n\"",
+      "severidade": "Baixa",
+      "codigo": "ROBO-23"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Nova admissão\"",
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /admissoes",
+      "severidade": "Média",
+      "codigo": "ROBO-24"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Nova ART\"",
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /arts",
+      "severidade": "Média",
+      "codigo": "ROBO-25"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Novo\"",
+      "detalhe": "o Esc não fecha o diálogo; em 1 tela(s): /clientes/[id]",
+      "severidade": "Média",
+      "codigo": "ROBO-26"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Novo colaborador\"",
+      "detalhe": "ao fechar com Esc, o foco vai para o início da página e não volta ao botão; em 1 tela(s): /colaboradores",
+      "severidade": "Média",
+      "codigo": "ROBO-27"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Filtros\"",
+      "detalhe": "o Esc não fecha o diálogo; em 1 tela(s): /colaboradores/[id]/editar",
+      "severidade": "Média",
+      "codigo": "ROBO-28"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Novo grupo do ranking\"",
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /desempenho/configuracao",
+      "severidade": "Média",
+      "codigo": "ROBO-29"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Nova premiação\"",
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /desempenho/premiacoes",
+      "severidade": "Média",
+      "codigo": "ROBO-30"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Novo documento\"",
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /documentos-empresa",
+      "severidade": "Média",
+      "codigo": "ROBO-31"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Filtros\"",
+      "detalhe": "ao fechar com Esc, o foco vai para o início da página e não volta ao botão; em 1 tela(s): /equipamentos/[id]",
+      "severidade": "Média",
+      "codigo": "ROBO-32"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Nova contagem\"",
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /estoque/contagens",
+      "severidade": "Média",
+      "codigo": "ROBO-33"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Nova licitação\"",
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /licitacoes",
+      "severidade": "Média",
+      "codigo": "ROBO-34"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Adicionar\"",
+      "detalhe": "com Tab, o foco sai do diálogo aberto (não fica preso); em 2 tela(s): /orcamentos/[id], /ordens/[id]",
+      "severidade": "Média",
+      "codigo": "ROBO-35"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Adicionar\"",
+      "detalhe": "ao fechar com Esc, o foco vai para o início da página e não volta ao botão; em 2 tela(s): /orcamentos/[id], /ordens/[id]",
+      "severidade": "Média",
+      "codigo": "ROBO-36"
+    }
+  ],
+  "verificacoes": [
+    {
+      "grupo": "botão sem nome (só ícone)",
+      "etapa": "button[type=button] [role=combobox] [aria-haspopup=listbox] ícone chevron-down \"Clínica Vitta — Clínica Vitta Diagnóstic\"",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /contratos/[id]/editar",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "botão sem nome (só ícone)",
+      "etapa": "button[type=button] [role=combobox] [aria-haspopup=listbox] ícone chevron-down \"Selecione o cliente\"",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /contratos/novo",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "botão sem nome (só ícone)",
+      "etapa": "button ícone chevron-left",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /contratos/relatorio",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "botão sem nome (só ícone)",
+      "etapa": "button ícone chevron-right",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /contratos/relatorio",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "link sem nome (só ícone)",
+      "etapa": "a para /clientes/:id",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /clientes",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input [data-campo=quantidade]",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /compras/pedidos/novo",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input [data-campo=unidade]",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /compras/pedidos/novo",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /configuracoes/portal",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input[type=number]",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /contratos/relatorio",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input[type=file] [data-arquivo-conversa=true]",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /equipes/app-colaborador",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "campo sem rótulo",
+      "etapa": "input[type=file] [data-arquivo-setor=true]",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /equipes/app-colaborador",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "lista de opções sem rótulo",
+      "etapa": "select \"Janeiro Fevereiro Março Abril Maio Junho\"",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /contratos/relatorio",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "lista de opções sem rótulo",
+      "etapa": "select \"Todos status do mês Concluído Em andamen\"",
+      "ok": false,
+      "detalhe": "em 1 tela(s): /contratos/relatorio",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "resumo",
+      "etapa": "telas e diálogos",
+      "ok": true,
+      "detalhe": "190 telas examinadas e 43 diálogos abertos"
+    },
+    {
+      "grupo": "contraste ruim",
+      "etapa": "texto na cor #8a94a6",
+      "ok": false,
+      "detalhe": "2,62:1 a 3,05:1 (mínimo 4,5:1) sobre #ffffff, #f7f8fa, #fafbfc, #fbeae8, #e6f2f5, #f0f6f8: 272 texto(s) em 73 tela(s) (/calendario, /clientes/novo, /colaboradores/[id]/editar, /colaboradores/novo e mais 69); por exemplo span \"Cliente\"; span \"Tipo de OS\"; span \"Todos os locais\"; span \"Técnico\"",
+      "severidade": "Baixa"
+    },
+    {
+      "grupo": "contraste ruim",
+      "etapa": "texto na cor #64748b",
+      "ok": false,
+      "detalhe": "4,08:1 a 4,21:1 (mínimo 4,5:1) sobre #f0f1f3, #ebeef1: 10 texto(s) em 2 tela(s) (/financeiro/medicoes, /financeiro/notas-fiscais); por exemplo span [data-categoria=sem-cadastro] \"Contrato (sem cadastro)\"",
+      "severidade": "Baixa"
+    },
+    {
+      "grupo": "contraste ruim",
+      "etapa": "texto na cor #15803d",
+      "ok": false,
+      "detalhe": "3,78:1 a 4,38:1 (mínimo 4,5:1) sobre #e3efe9, #e8f2ec, #e4dfd7: 9 texto(s) em 3 tela(s) (/financeiro/competencia, /financeiro/contas-receber, /financeiro/extrato); por exemplo span [data-categoria=cmxkucfyt03tb7draqzexva6g] \"Serviços avulsos\"",
+      "severidade": "Baixa"
+    },
+    {
+      "grupo": "contraste ruim",
+      "etapa": "texto na cor #b45309",
+      "ok": false,
+      "detalhe": "3,8:1 a 4,23:1 (mínimo 4,5:1) sobre #f3eae4, #f4dbd2: 4 texto(s) em 3 tela(s) (/financeiro/competencia, /financeiro/contas-pagar, /financeiro/extrato); por exemplo span [data-categoria=cmxkucfyv03td7draix37zrnc] \"Materiais e peças\"",
+      "severidade": "Baixa"
+    },
+    {
+      "grupo": "contraste ruim",
+      "etapa": "texto na cor #7c838e",
+      "ok": false,
+      "detalhe": "3,82:1 (mínimo 4,5:1) sobre #ffffff: 3 texto(s) em 1 tela(s) (/portal/chamados); por exemplo span \"n\"",
+      "severidade": "Baixa"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Nova admissão\"",
+      "ok": false,
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /admissoes",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Nova ART\"",
+      "ok": false,
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /arts",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Novo\"",
+      "ok": false,
+      "detalhe": "o Esc não fecha o diálogo; em 1 tela(s): /clientes/[id]",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Novo colaborador\"",
+      "ok": false,
+      "detalhe": "ao fechar com Esc, o foco vai para o início da página e não volta ao botão; em 1 tela(s): /colaboradores",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Filtros\"",
+      "ok": false,
+      "detalhe": "o Esc não fecha o diálogo; em 1 tela(s): /colaboradores/[id]/editar",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Novo grupo do ranking\"",
+      "ok": false,
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /desempenho/configuracao",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Nova premiação\"",
+      "ok": false,
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /desempenho/premiacoes",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Novo documento\"",
+      "ok": false,
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /documentos-empresa",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Filtros\"",
+      "ok": false,
+      "detalhe": "ao fechar com Esc, o foco vai para o início da página e não volta ao botão; em 1 tela(s): /equipamentos/[id]",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Nova contagem\"",
+      "ok": false,
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /estoque/contagens",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Nova licitação\"",
+      "ok": false,
+      "detalhe": "ao abrir, o foco não entra no diálogo; em 1 tela(s): /licitacoes",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Adicionar\"",
+      "ok": false,
+      "detalhe": "com Tab, o foco sai do diálogo aberto (não fica preso); em 2 tela(s): /orcamentos/[id], /ordens/[id]",
+      "severidade": "Média"
+    },
+    {
+      "grupo": "foco em modal",
+      "etapa": "\"Adicionar\"",
+      "ok": false,
+      "detalhe": "ao fechar com Esc, o foco vai para o início da página e não volta ao botão; em 2 tela(s): /orcamentos/[id], /ordens/[id]",
+      "severidade": "Média"
+    }
+  ]
+}

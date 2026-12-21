@@ -109,7 +109,9 @@ const salasDoAviso = () => $$("[data-aviso-fotos-minimas] [data-sala-sem-foto]")
 describe("o contador da OS: P-18, o atendido conta mesmo sem foto; a falta fica embaixo do contador e no chip", () => {
   it("3 de 3 com o padrão (1 e 1): a aba e o bloco contam; embaixo, as salas sem as fotos; o chip da sala sem foto diz o que falta (g2-01/g2-02)", async () => {
     await abrir(retrato());
-    expect(texto($("[data-atendidos]"))).toBe("3 de 3");
+    // Direção A: o "3 de 3" fica na barra do cartão do topo; a aba diz quantos são
+    expect($("[data-progresso-os]")!.getAttribute("data-progresso-os")).toBe("3/3");
+    expect(texto($("[data-atendidos]"))).toBe("3");
     expect(texto($("[data-rotulo-bloco]"))).toMatch(/3 de 3/);
     // P-18: a pendência (a foto que falta) logo embaixo do contador; nada a explicar como "com pendência" no checklist
     expect($("[data-com-pendencia]")).toBeNull();
@@ -124,12 +126,16 @@ describe("o contador da OS: P-18, o atendido conta mesmo sem foto; a falta fica 
   });
   it("mínimo 0 (a empresa desligou) e OS sem tipo: 3 de 3, como antes", async () => {
     await abrir(retrato({ fotosMinimas: { antes: 0, depois: 0 } }));
-    expect(texto($("[data-atendidos]"))).toBe("3 de 3");
+    // Direção A: o "3 de 3" fica na barra do cartão do topo; a aba diz quantos são
+    expect($("[data-progresso-os]")!.getAttribute("data-progresso-os")).toBe("3/3");
+    expect(texto($("[data-atendidos]"))).toBe("3");
     expect($("[data-com-pendencia]")).toBeNull();
     expect($("[data-sem-fotos-contador]")).toBeNull();
     act(() => root!.unmount()); root = null; caixa.remove();
     await abrir(retrato({ tipoOs: null }));
-    expect(texto($("[data-atendidos]"))).toBe("3 de 3");
+    // Direção A: o "3 de 3" fica na barra do cartão do topo; a aba diz quantos são
+    expect($("[data-progresso-os]")!.getAttribute("data-progresso-os")).toBe("3/3");
+    expect(texto($("[data-atendidos]"))).toBe("3");
   });
 });
 

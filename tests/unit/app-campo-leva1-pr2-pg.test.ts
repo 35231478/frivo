@@ -106,7 +106,9 @@ describe.skipIf(!URL_PG)("app de campo, leva 1 (PR 2): atividade esquecida e top
     expect(r.andamento.jornada).toHaveLength(7);
     expect(new Date(r.andamento.ultimaGravacaoEm).getTime()).toBeCloseTo(Date.now() - 2 * H, -4);
     expect(r.cartao).toMatchObject({ iniciadaEm: (await atividade("aA")).iniciadaEm.toISOString(), criadoPor: "Ana Escritório", origem: "PORTAL_CLIENTE" });
-    expect(r.whatsapp).toBe("(11) 96666-5555");
+    // App de campo, item 2 (19/12): a API do app não manda o WhatsApp nem o telefone do cliente
+    expect(r.whatsapp).toBeNull();
+    expect(r.cartao.telefone).toBeNull();
     const d = (await chamar("tecnico/meu-dia", "GET")).json;
     expect(d.andamento).toMatchObject({ limiteHoras: 4 });
     // Atividade antiga em andamento (sem a coluna): o cartão usa a hora agendada
@@ -190,7 +192,9 @@ describe.skipIf(!URL_PG)("app de campo, leva 1 (PR 2): atividade esquecida e top
 
   it("reabrir pelo escritório recomeça o início (não acusa esquecida pela execução anterior)", async () => {
     comoEscritorio();
-    const r = await chamar("ordens/[id]/atividades/[atividadeId]", "PUT", { id: "osA", atividadeId: "aA" }, { status: "EM_ANDAMENTO" });
+    // REABRIR OS (19/12): pelo "Reabrir" (com motivo); a edição não tira mais de Concluída
+    expect((await chamar("ordens/[id]/atividades/[atividadeId]", "PUT", { id: "osA", atividadeId: "aA" }, { status: "EM_ANDAMENTO" })).status).toBe(409);
+    const r = await chamar("ordens/[id]/reabrir", "POST", { id: "osA" }, { motivo: "Concluída por engano no app", atividadeId: "aA" });
     expect(r.status).toBe(200);
     const a = await atividade("aA");
     expect(Math.abs(a.iniciadaEm.getTime() - Date.now())).toBeLessThan(60_000);

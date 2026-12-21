@@ -13,7 +13,7 @@ import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo } from "@/lib/tecnico/
 import { aplicarPrivacidade } from "@/lib/tecnico/cartao";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
-import { cadastroParaRetrato } from "@/lib/execucao/cadastro-campo";
+import { cadastroParaRetrato, usosParaRetrato } from "@/lib/execucao/cadastro-campo";
 import { cadastradosEmCampoPor } from "@/lib/execucao/desfazer-cadastro";
 import { desvinculoParaRetrato } from "@/lib/execucao/desvincular-equipamento";
 import { avisoParaRetrato, avisosDeHoje, whatsappDoCliente } from "@/lib/execucao/aviso-cliente";
@@ -70,7 +70,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     where: { empresaId, ativo: true, ...(unidadeId ? { unidadeId } : { unidade: { clienteId } }) },
     orderBy: [{ localizacao: "asc" }, { nome: "asc" }],
     take: 300,
-    select: { ...SELECT_EQUIP_EXECUCAO, qrcode: { select: { tokenPublico: true, codigo: true } } },
+    // app-07: criadoEm ordena as sugestões de Sala e Setor (os usados por último primeiro)
+    select: { ...SELECT_EQUIP_EXECUCAO, criadoEm: true, qrcode: { select: { tokenPublico: true, codigo: true } } },
   });
   // Permissões do app (Equipes › App do colaborador): dado do cliente oculto nem sai do servidor
   const config = await carregarConfigApp(empresaId);
@@ -79,7 +80,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   // Cadastro em campo (se a empresa permite e o perfil cria equipamento): unidade, tipos que já existem e sugestões de local
   const cadastro = await cadastroParaRetrato(empresaId, cadastroEmCampo(config, permEquip.criar), { clienteId, unidadeId }, daUnidade);
   // Aviso ao cliente ("A caminho" / "Cheguei"), se a empresa permite: o nome da empresa para a mensagem,
-  // o WhatsApp do cliente (só com "Exibir contatos do cliente") e o que já foi registrado hoje
+  // e o que já foi registrado hoje (o WhatsApp do cliente não sai para o app: app de campo, item 2)
   const [avisoCliente, avisos] = await Promise.all([osCancelada ? null : avisoParaRetrato(empresaId, config, cartao.osId), avisosDeHoje(atividadeId)]);
   // Aceite do cliente na conclusão da OS: só vai para quem pode colher (N12: OS › Editar ou OS › Concluir)
   const { permissoes, role } = guard.session.user;
@@ -185,7 +186,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     motivosPausa: await motivosDaEmpresa(empresaId).then((ms) => ms.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto }))),
     equipamentosUnidade: daUnidade.map(({ qrcode, ...e }) => ({ ...comFotosExterna(semUnidade(apresentarEquipamento(e))), tipoEquipamentoId: e.tipoEquipamentoId, qr: qrcode })),
     checklistsPorTipo,
-    cadastro,
+    // app-07: a sala e o setor de cada equipamento do local, com quando e se foi cadastrado nesta OS (as sugestões)
+    cadastro: cadastro && { ...cadastro, usos: usosParaRetrato(daUnidade, meusCadastros) },
     // A24: o "Corrigir" da ficha (o modo da empresa; null = desligado). Os tipos só vão aqui sem o cadastro em campo.
     // P-05: sem "Equipamentos › Editar", "com conferência" vira "só sugere"
     correcao: await correcaoParaRetrato(empresaId, modoCorrecaoEfetivo(config.corrigirEquipamento, permEquip.editar), cadastro).catch(() => null),

@@ -22,7 +22,8 @@ export const SOLICITACAO_PENDENTE = { origem: { in: [...ORIGENS_SOLICITACAO] as 
 /** O filtro de origem da lista: uma origem, ou várias separadas por vírgula ("PORTAL_CLIENTE,WHATSAPP"). Inválida = nada */
 export function whereOrigemOs(param: string): string | { in: string[] } {
   const lista = [...new Set(param.split(","))].filter((o) => (ORIGENS_OS as readonly string[]).includes(o));
-  return lista.length > 1 ? { in: lista } : (lista[0] ?? "__nenhuma__");
+  // Nenhuma origem válida: não acha nada (lista vazia; um texto fora do enum o Prisma recusa, VF-23)
+  return lista.length === 1 ? lista[0] : { in: lista };
 }
 
 /** A OS é uma Solicitação do cliente (de qualquer canal)? */

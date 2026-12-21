@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { enviarEmail } from "@/lib/email";
@@ -34,9 +34,17 @@ const assinar = (corpo: string) => createHmac("sha256", segredo()).update(corpo)
  */
 export const VALIDADE_CONVITE_PORTAL_HORAS = VALIDADE_CONVITE_HORAS;
 
-export function gerarTokenSenhaPortal(c: { id: string; senha: string }, agora = Date.now(), convite = false): string {
+/**
+ * SEG-28: a "impressão" do e-mail do contato (hash curto do e-mail como o login compara). Vai assinada no link: se a
+ * empresa troca o e-mail do contato depois do envio, o link que foi para o e-mail antigo deixa de valer. Não permite
+ * recuperar o e-mail.
+ */
+export const impressaoDoEmail = (email: string) =>
+  createHash("sha256").update(`portal-email:${email.trim().toLowerCase()}`).digest("base64url").slice(0, 22);
+
+export function gerarTokenSenhaPortal(c: { id: string; senha: string; email: string }, agora = Date.now(), convite = false): string {
   const validade = convite ? VALIDADE_CONVITE_PORTAL_HORAS * 3600_000 : VALIDADE_RECUPERACAO_PORTAL_MIN * 60_000;
-  const dados = { u: c.id, e: agora + validade, f: impressaoDaSenha(c.senha), p: "pc", ...(convite ? { c: 1 } : {}) };
+  const dados = { u: c.id, e: agora + validade, f: impressaoDaSenha(c.senha), m: impressaoDoEmail(c.email), p: "pc", ...(convite ? { c: 1 } : {}) };
   const corpo = b64(JSON.stringify(dados));
   return `${corpo}.${assinar(corpo)}`;
 }
@@ -55,7 +63,7 @@ export async function verificarTokenPortal(token: string, agora = Date.now()): P
   | { ok: false; erro: ErroTokenPortal }
 > {
   const [corpo, assinatura] = String(token ?? "").split(".");
-  let dados: { u?: string; e?: number; f?: string; p?: string; c?: number } = {};
+  let dados: { u?: string; e?: number; f?: string; m?: string; p?: string; c?: number } = {};
   try { dados = JSON.parse(Buffer.from(corpo ?? "", "base64url").toString("utf8")); } catch { /* inválido abaixo */ }
   const erro = (e: ErroTokenPortal) => ({ ok: false as const, erro: e });
   if (!corpo || !assinatura) return erro("invalido");
@@ -71,6 +79,8 @@ export async function verificarTokenPortal(token: string, agora = Date.now()): P
     select: { id: true, nome: true, email: true, senha: true },
   });
   if (!c?.email) return erro("invalido");
+  // SEG-28: o link é do e-mail para onde foi. Link emitido antes desta marca (sem `m`) vale até expirar, como antes
+  if (dados.m !== undefined && dados.m !== impressaoDoEmail(c.email)) return erro("invalido");
   if (impressaoDaSenha(c.senha!) !== dados.f) return erro("usado");
   return { ok: true, contato: { id: c.id, nome: c.nome, email: c.email }, convite: dados.c === 1 };
 }
@@ -105,7 +115,7 @@ export async function enviarRecuperacaoPortal(email: string, baseUrl: string): P
   for (const c of contatos) {
     // Loja de Módulos: com o Portal desligado não há onde entrar — nada de link (a resposta pública segue a mesma)
     if (!(await temModulo(c.empresaId, "portal"))) continue;
-    const link = `${baseUrl.replace(/\/$/, "")}/portal/definir-senha?token=${encodeURIComponent(gerarTokenSenhaPortal({ id: c.id, senha: c.senha! }))}`;
+    const link = `${baseUrl.replace(/\/$/, "")}/portal/definir-senha?token=${encodeURIComponent(gerarTokenSenhaPortal({ id: c.id, senha: c.senha!, email: c.email! }))}`;
     const r = await enviarEmail(c.empresaId, {
       // Modelo próprio do portal (o contato do cliente não usa "o sistema"), com a mesma unidade da tela: "1 hora"
       tipo: "PORTAL_RECUPERACAO_SENHA", para: c.email!,
@@ -128,7 +138,7 @@ export async function enviarConvitePortal(
 ): Promise<{ ok: boolean; erro?: string; link?: string }> {
   // O convite nunca derruba quem chama (liberar o acesso continua valendo): sem o segredo do link, só não envia
   let token: string;
-  try { token = gerarTokenSenhaPortal({ id: c.id, senha: c.senha }, Date.now(), true); } catch (e) {
+  try { token = gerarTokenSenhaPortal({ id: c.id, senha: c.senha, email: c.email }, Date.now(), true); } catch (e) {
     console.warn(`[portal] convite não enviado (contato ${c.id}): ${e instanceof Error ? e.message : e}`);
     return { ok: false, erro: "Link do convite indisponível no servidor." };
   }

@@ -238,35 +238,35 @@ const voltarAoMeuDia = async () => { await clicar([...$$("button")].find((b) => 
 
 /* ═════════════════════════ antes de chegar ═════════════════════════ */
 describe("card ANTES de chegar: só se lê", () => {
-  it("ações: 'Como chegar' e 'Cheguei' (principal, cheio, na cor da marca); 'A caminho' discreto ao lado; sem 'Ligar' e sem 'Câmera'", async () => {
+  it("ações: 'Cheguei' (o botão grande do cartão de destaque) e a rota; 'A caminho' discreto embaixo; sem 'Ligar' e sem 'Câmera'", async () => {
     await abrirMeuDia();
     expect(estado()).toBe("antes");
-    expect(acoes()).toEqual(["Como chegar", "Cheguei", "A caminho"]);
+    // Nova tela inicial (direção A): o botão grande e a rota quadrada ao lado; o "A caminho" embaixo, em texto
+    expect(acoes()).toEqual(["Cheguei", "Como chegar", "Avisar que estou a caminho"]);
     const cheguei = botao("CHEGOU")!;
-    expect(cheguei.className).toContain("bg-acento");
-    expect(cheguei.className).toContain("text-white");
+    expect(cheguei.className).toContain("bg-white");
+    expect(cheguei.className).toContain("text-primary-800");
     expect(cheguei.disabled).toBe(false);
-    // "A caminho" é secundário: sem preenchimento, texto apagado — e o "Cheguei" não depende dele
+    // "A caminho" é secundário: sem preenchimento — e o "Cheguei" não depende dele
     const aCaminho = botao("A_CAMINHO")!;
     expect(aCaminho.className).not.toContain("bg-");
-    expect(aCaminho.className).toContain("text-ink-muted");
     for (const el of [cheguei, aCaminho, corpo(), card()!.querySelector("[data-rota]")]) expect(el!.className).toContain("touch-target");
     expect(card()!.querySelector("[data-ligar], a[href^='tel:']")).toBeNull();
     expect(card()!.querySelector("[data-camera-cartao]")).toBeNull();
-    expect(texto(card()!.querySelector("[data-status]"))).toBe("A fazer");
+    expect(texto(card()!.querySelector("[data-chip-destaque]"))).toBe("Próxima");
     expect(registro("A_CAMINHO")).toBeNull();
   });
 
-  it("PR5: a PRÓXIMA PARADA (a 1ª agendada que falta) em destaque pelo peso, com o 'Cheguei' na linha; as outras não", async () => {
+  it("PR5: a PRÓXIMA PARADA (a 1ª agendada que falta) é o cartão de destaque, com o 'Cheguei'; as outras não", async () => {
     await abrirMeuDia();
     expect($$("[data-cartao][data-proxima]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aA"]);
-    // destaque pelo peso do texto, não por moldura nem selo (docs/padrao-visual-app-tecnico.md)
-    expect(card()!.querySelector("[data-tipo-os-texto]")!.className).toContain("font-bold");
-    expect(card()!.querySelector("[data-hora]")!.className).toContain("font-bold");
-    expect(card()!.className).not.toMatch(/border-|ring-/);
+    // Nova tela inicial: o destaque é o cartão na cor primária escura, sem moldura nem borda colorida
+    expect($("[data-destaque]")!.getAttribute("data-destaque")).toBe("aA");
+    expect(card()!.className).toContain("bg-primary-800");
+    expect(card()!.className).not.toMatch(/border-|ring-|gradient/);
     expect($("[data-selo-proxima]")).toBeNull();
     for (const outra of ["aB", "aC"]) {
-      expect(card(outra)!.querySelector("[data-tipo-os-texto]")!.className, outra).not.toContain("font-bold");
+      expect(card(outra)!.hasAttribute("data-destaque"), outra).toBe(false);
       expect(botao("CHEGOU", outra), outra).toBeNull();
     }
   });
@@ -274,7 +274,8 @@ describe("card ANTES de chegar: só se lê", () => {
   it("PR5: tocar na linha abre a PRÉVIA da OS — só leitura, nada gravado; a execução abre pelo 'Cheguei'", async () => {
     await abrirMeuDia();
     expect(corpo()!.tagName).toBe("BUTTON"); // a linha inteira (horário, cliente, endereço e serviço) é o toque que abre
-    expect($$("[data-cartao]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aC", "aA", "aB"]);
+    // A OS de agora em destaque, depois a parada (aB, pausada) e, no fim, a concluída (aC)
+    expect($$("[data-cartao]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aA", "aB", "aC"]);
     await clicar(corpo());
     expect(window.location.search).toBe("?ver=os&a=aA");
     await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
@@ -290,7 +291,8 @@ describe("card ANTES de chegar: só se lê", () => {
     await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
     const topo = $("[data-topo-os] [data-problema]")!;
     expect(texto(topo.querySelector("h2"))).toBe("Problema relatado");
-    expect(topo.querySelector("[data-descricao]")!.textContent).toBe(`${PEDIDO}\n\n${RODAPE}`);
+    // App de campo, item 2: do rodapé do QR Code fica só o nome de quem pediu (e-mail e telefone não chegam ao técnico)
+    expect(topo.querySelector("[data-descricao]")!.textContent).toBe(`${PEDIDO}\n\nSolicitante: Marta Lima`);
     await abrirDetalhes();
     const d = $("[data-detalhes-os]")!;
     expect(d.querySelector("[data-problema-completo]")).toBeNull();
@@ -328,7 +330,7 @@ describe("card ANTES de chegar: só se lê", () => {
     await abrirMeuDia(semDados);
     for (const dado of ["Marta", "marta@", "97777", "Hospital Santa Luzia", "Av. Paulista"]) expect(texto(), dado).not.toContain(dado);
     expect($("[data-rota], [data-rota-sem-endereco]")).toBeNull(); // sem "Como chegar"
-    expect(acoes()).toEqual(["Cheguei", "A caminho"]);
+    expect(acoes()).toEqual(["Cheguei", "Avisar que estou a caminho"]);
     // PR5: o card abre a prévia; em Detalhes, o pedido e a orientação ficam, sem a identidade
     await clicar(corpo());
     await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
@@ -363,16 +365,13 @@ describe("'A caminho': opcional — avisa e some, deixando o 'Cheguei'", () => {
     expect(lotes[0].agora).toBe(new Date(MEIO_DIA).toISOString());
     expect(estado()).toBe("a-caminho");
     expect(botao("A_CAMINHO")).toBeNull();
-    expect(acoes()).toEqual(["Como chegar", "Cheguei"]);
+    expect(acoes()).toEqual(["Cheguei", "Como chegar"]);
     expect(dito("A_CAMINHO")).toBe("A caminho · avisado às 12:00");
     expect([...registro("A_CAMINHO")!.querySelectorAll("span > span")].map((x) => texto(x))).toEqual(["A caminho", "avisado às 12:00"]);
     expect(registro("A_CAMINHO")!.tagName).toBe("P"); // registro, não botão
     // Varredura g1-21: o estado usa o nome do toque ("A caminho", o mesmo do botão e do registro), com o tom próprio do
     // deslocamento; o escritório continua dizendo "Em deslocamento"
-    expect(texto(card()!.querySelector("[data-status]"))).toBe("A caminho");
-    expect(card()!.querySelector("[data-status]")!.className).toContain("text-deslocamento-texto");
-    // A18: o tom no ponto ao lado do rótulo (a barra da linha passou a ser a cor do tipo de OS)
-    expect(card()!.querySelector("[data-status] [data-ponto-estado]")!.className).toContain("bg-deslocamento");
+    expect(texto(card()!.querySelector("[data-chip-destaque]"))).toBe("A caminho");
     expect(card()!.querySelector("[data-barra-status]")).toBeNull();
     expect(recados).toEqual(["Cliente avisado: técnico a caminho."]);
     // ainda não chegou: o card não tem Câmera; só o card tocado mudou
@@ -407,7 +406,7 @@ describe("'A caminho': opcional — avisa e some, deixando o 'Cheguei'", () => {
     await abrirMeuDia();
     expect(estado()).toBe("a-caminho");
     expect(dito("A_CAMINHO")).toBe("A caminho · avisado às 11:30");
-    expect(acoes()).toEqual(["Como chegar", "Cheguei"]);
+    expect(acoes()).toEqual(["Cheguei", "Como chegar"]);
   });
 
   it("SEM SINAL: o toque fica no aparelho com o horário local; nada é enviado; nada sobre o aviso ao cliente (QA-07)", async () => {
@@ -421,7 +420,7 @@ describe("'A caminho': opcional — avisa e some, deixando o 'Cheguei'", () => {
     expect(registro("A_CAMINHO")!.dataset.avisoFeito).toBe("no-aparelho");
     expect(dito("A_CAMINHO")).toBe("A caminho · 12:00");
     expect(toasts()).toEqual([]);
-    expect(acoes()).toEqual(["Como chegar", "Cheguei"]);
+    expect(acoes()).toEqual(["Cheguei", "Como chegar"]);
   });
 
   it("SEM SINAL, o sinal volta 2 min depois: o aviso ainda faz sentido — sai, com o horário do toque", async () => {
@@ -501,7 +500,7 @@ describe("'Cheguei': registra a chegada, avisa o cliente e ENTRA na OS", () => {
     expect(avisosEnviados()).toHaveLength(2);
   });
 
-  it("de volta ao Meu dia: o card diz 'No local', abre a OS pelo corpo, ganha a Câmera e não pede 'Cheguei' de novo", async () => {
+  it("de volta ao Meu dia: o card diz 'No local', abre a OS pelo corpo, ganha o 'Continuar' e não pede 'Cheguei' de novo", async () => {
     await abrirMeuDia();
     await clicar(botao("CHEGOU"));
     await esperarAte(() => vista() === "os", "entrou na OS");
@@ -509,10 +508,10 @@ describe("'Cheguei': registra a chegada, avisa o cliente e ENTRA na OS", () => {
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "chegada confirmada");
     await voltarAoMeuDia();
     expect(estado()).toBe("chegou");
-    expect(texto(card()!.querySelector("[data-status]"))).toBe("No local");
+    expect(texto(card()!.querySelector("[data-chip-destaque]"))).toBe("No local");
     expect(botao("CHEGOU")).toBeNull();
     expect(botao("A_CAMINHO")).toBeNull();
-    expect(acoes()).toEqual(["Câmera", "Como chegar"]);
+    expect(acoes()).toEqual(["Continuar", "Como chegar"]);
     expect(corpo()!.tagName).toBe("BUTTON");
     expect(dito("CHEGOU")).toBe("Cheguei · avisado às 12:00");
     await clicar(corpo());
@@ -521,12 +520,13 @@ describe("'Cheguei': registra a chegada, avisa o cliente e ENTRA na OS", () => {
     expect(avisosEnviados()).toHaveLength(1); // entrar de novo não avisa de novo
   });
 
-  it("a Câmera do card (depois de chegar) abre a OS direto na câmera rápida", async () => {
+  it("o 'Continuar' do cartão de destaque (depois de chegar) abre a OS; a câmera fica dentro dela (o cartão não tem mais o ícone)", async () => {
     servidor.avisos.aA = { CHEGOU: { em: new Date(MEIO_DIA - 10 * MIN).toISOString(), status: "ENVIADO" } };
     await abrirMeuDia();
-    await clicar(card()!.querySelector("[data-camera-cartao]"));
-    await esperarAte(() => !!$("[data-camera-rapida]"), "câmera rápida aberta");
-    expect(vista()).toBe("os");
+    expect(card()!.querySelector("[data-camera-cartao]")).toBeNull();
+    await clicar(card()!.querySelector("[data-continuar]"));
+    await esperarAte(() => vista() === "os", "abriu a OS");
+    expect(window.location.search).toBe("?ver=os&a=aA");
   });
 
   it("o aparelho não conseguiu guardar o toque: avisa, NÃO entra na OS e o botão volta a valer", async () => {
@@ -632,7 +632,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     await reabrir();
     await esperarAte(() => $$("[data-cartao]").length === 3, "Meu dia do aparelho");
     await esperarAte(() => estado() === "chegou", "card lê a OS guardada");
-    expect(acoes()).toEqual(["Câmera", "Como chegar"]);
+    expect(acoes()).toEqual(["Continuar", "Como chegar"]);
   });
 });
 
@@ -654,7 +654,7 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
     await esperarAte(() => vista() === "os", "entrou na OS");
     expect(EXECUCAO).toContain($("[data-acao-principal]")!.getAttribute("data-acao-principal"));
     // P-19: depois de iniciar, a mesma Rota continua no topo (antes ela sumia)
-    expect(texto($("[data-acoes-topo] [data-rota]"))).toBe("Rota");
+    expect($("[data-acoes-topo] [data-rota]")!.getAttribute("aria-label")).toBe("Como chegar"); // direção A: o ícone no cartão do topo
   });
 
   it("'A caminho' pelo rodapé da OS: avisa o cliente e o principal vira 'Cheguei'", async () => {
@@ -682,10 +682,11 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
     expect(acoesRodape()).toEqual(["Cheguei"]);
   });
 
-  it("OS já EM ANDAMENTO (o técnico chegou antes): entra direto pelo card e pelo link, com Câmera e sem 'Cheguei'", async () => {
+  it("OS já EM ANDAMENTO (o técnico chegou antes): entra direto pelo card e pelo link, sem 'Cheguei'", async () => {
     await abrirMeuDia();
     expect(estado("aB")).toBe("em-andamento");
-    expect(acoes("aB")).toEqual(["Câmera", "Como chegar"]);
+    // Pausada: fica em "Parado", com o "Retomar"
+    expect(acoes("aB")).toEqual(["Retomar"]);
     expect(botao("CHEGOU", "aB")).toBeNull();
     await clicar(corpo("aB"));
     await esperarAte(() => vista() === "os", "abriu a OS");
@@ -708,7 +709,7 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
   it("OS concluída: abre para leitura, sem Câmera nem 'Cheguei'", async () => {
     await abrirMeuDia();
     expect(estado("aC")).toBe("concluida");
-    expect(acoes("aC")).toEqual(["Como chegar"]);
+    expect(acoes("aC")).toEqual([]); // em "Concluídas", compacta: tocar abre
     await clicar(corpo("aC"));
     await esperarAte(() => vista() === "os", "abriu a OS");
     // g2-52: sem a faixa da concluída; o estado do topo diz "Concluída"
@@ -721,7 +722,7 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
     ajustarCartao = (c) => (c.atividadeId === "aA" ? { ...c, avisos: ontem } : c); // o aparelho ainda guarda o de ontem
     await abrirMeuDia();
     expect(estado()).toBe("antes");
-    expect(acoes()).toEqual(["Como chegar", "Cheguei", "A caminho"]);
+    expect(acoes()).toEqual(["Cheguei", "Como chegar", "Avisar que estou a caminho"]);
     await reabrir(undefined, "/tecnico?ver=os&a=aA");
     expect(vista()).toBe("os-antes-de-chegar");
   });
@@ -782,32 +783,13 @@ describe("N4: OS de DIA FUTURO não tem 'Cheguei' nem 'A caminho'; a de hoje vai
 });
 
 /* ═════════════════════════ WhatsApp ═════════════════════════ */
-describe("WhatsApp: sem integração de envio, um toque abre a conversa com a mensagem pronta", () => {
+// App de campo, item 2 (Edione, 19/12): o toque "Avisar pelo WhatsApp" saiu — abria o WhatsApp com o número do cliente,
+// e o técnico não vê esse número. "A caminho" e "Cheguei" continuam e o aviso sai pelo Frivo.
+describe("WhatsApp: sem toque e sem número do cliente no app do técnico", () => {
   const link = () => $<HTMLAnchorElement>("[data-aviso-whatsapp]");
-  const mensagem = () => decodeURIComponent(link()!.href.split("?text=")[1]);
 
-  it("no card, depois de 'A caminho'; na OS, depois de 'Cheguei' — em nova aba, com 44 px", async () => {
+  it("nem no card, depois de 'A caminho', nem na OS, depois de 'Cheguei' — mesmo com número num retrato antigo no aparelho", async () => {
     await abrirMeuDia();
-    expect(link()).toBeNull(); // só aparece depois do toque
-    await clicar(botao("A_CAMINHO"));
-    await esperarAte(() => !!link(), "link do WhatsApp");
-    expect(link()!.href.startsWith("https://wa.me/5511966665555?text=")).toBe(true);
-    expect(mensagem()).toBe("Clima Total: nosso técnico está a caminho do seu atendimento.");
-    expect(link()!.target).toBe("_blank");
-    expect(link()!.rel).toContain("noopener");
-    expect(link()!.className).toContain("touch-target");
-    expect(link()!.getAttribute("aria-label")).toBe("Avisar pelo WhatsApp");
-    await clicar(botao("CHEGOU"));
-    await esperarAte(() => vista() === "os", "entrou na OS");
-    await abrirDetalhes();
-    await esperarAte(() => !!link(), "na OS");
-    expect(mensagem()).toBe("Clima Total: nosso técnico chegou ao local.");
-    expect(texto(link())).toBe("Avisar que cheguei"); // g2-61
-    expect(link()!.className).toContain("touch-target");
-  });
-
-  it("'Exibir contatos do cliente' DESLIGADO: sem toque de WhatsApp (mesmo com número num retrato antigo no aparelho)", async () => {
-    await abrirMeuDia({ ...CONFIG_APP_PADRAO, exibirContatosCliente: false });
     await clicar(botao("A_CAMINHO"));
     await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "avisado");
     expect(link()).toBeNull();
@@ -816,7 +798,7 @@ describe("WhatsApp: sem integração de envio, um toque abre a conversa com a me
     await abrirDetalhes();
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "na OS");
     expect(link()).toBeNull();
-    expect(document.body.innerHTML).not.toContain("96666");
+    expect(document.body.innerHTML).not.toMatch(/96666|wa\.me/);
   });
 
   // P-04 (g4-47): "Avisar o cliente" e "Exibir contatos do cliente" são chaves independentes. Com os contatos escondidos,
@@ -829,7 +811,7 @@ describe("WhatsApp: sem integração de envio, um toque abre a conversa com a me
     ajustar = (r) => ({ ...r, avisoCliente: { empresa: "Clima Total", whatsapp: null } });
     servidor.status.aB = "AGENDADA"; // a outra OS do dia, ainda antes de chegar (para o rodapé da OS)
     await abrirMeuDia(semContatos);
-    expect(acoes()).toEqual(["Como chegar", "Cheguei", "A caminho"]);
+    expect(acoes()).toEqual(["Cheguei", "Como chegar", "Avisar que estou a caminho"]);
     await clicar(botao("A_CAMINHO"));
     await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "avisado pelo Frivo");
     expect(dito("A_CAMINHO")).toBe("A caminho · avisado às 12:00");
@@ -847,20 +829,14 @@ describe("WhatsApp: sem integração de envio, um toque abre a conversa com a me
     expect(document.body.innerHTML).not.toMatch(/96666|wa\.me/);
   });
 
-  it("P-04: com as duas chaves ligadas, nada muda — o aviso pelo Frivo e o toque manual do WhatsApp", async () => {
-    await abrirMeuDia({ ...CONFIG_APP_PADRAO, avisarCliente: true, exibirContatosCliente: true });
-    expect(acoes()).toEqual(["Como chegar", "Cheguei", "A caminho"]);
+  it("uma configuração antiga guardada no aparelho com 'Exibir contatos do cliente' ligado não traz o toque de volta", async () => {
+    const antiga = { ...CONFIG_APP_PADRAO, avisarCliente: true, exibirContatosCliente: true } as unknown as typeof CONFIG_APP_PADRAO;
+    await abrirMeuDia(antiga);
+    expect(acoes()).toEqual(["Cheguei", "Como chegar", "Avisar que estou a caminho"]);
     await clicar(botao("A_CAMINHO"));
-    await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO" && !!link(), "avisado e com o WhatsApp");
-    expect(link()!.href.startsWith("https://wa.me/5511966665555?text=")).toBe(true);
-  });
-
-  it("cliente sem WhatsApp no cadastro: sem o toque; o e-mail segue normal", async () => {
-    ajustar = (r) => ({ ...r, avisoCliente: { empresa: "Clima Total", whatsapp: null } });
-    await abrirMeuDia();
-    await clicar(botao("A_CAMINHO"));
-    await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "avisado");
+    await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "avisado pelo Frivo");
     expect(link()).toBeNull();
+    expect(document.body.innerHTML).not.toMatch(/96666|wa\.me/);
   });
 });
 
@@ -872,7 +848,7 @@ describe("respeita as permissões do app do colaborador", () => {
     await guardarNoAparelho();
     online = false; // nem sem sinal fala em aviso
     await abrirMeuDia(semAviso);
-    expect(acoes()).toEqual(["Como chegar", "Cheguei"]);
+    expect(acoes()).toEqual(["Cheguei", "Como chegar"]);
     expect(texto()).not.toContain("a caminho");
     await clicar(botao("CHEGOU"));
     await esperarAte(() => vista() === "os", "entrou na OS");

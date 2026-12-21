@@ -155,7 +155,7 @@ describe("Concluir (g2-40, g2-45, g2-68, g2-70, g2-48)", () => {
     const s = await import("@/lib/tecnico/somente-leitura");
     expect(s.MSG_CANCELADA).toBe("Cancelada pelo escritório.");
     const v = await import("@/components/tecnico/aviso-cliente");
-    expect(v.ROTULO_AVISAR_WHATSAPP).toEqual({ A_CAMINHO: "Avisar que estou a caminho", CHEGOU: "Avisar que cheguei" });
+    expect("ROTULO_AVISAR_WHATSAPP" in v).toBe(false); // app de campo, item 2: o toque do WhatsApp saiu
   });
   it("g2-48: um toast só no orçamento", async () => {
     const o = await import("@/components/tecnico/precisa-orcamento");

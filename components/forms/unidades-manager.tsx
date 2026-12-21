@@ -334,7 +334,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
               </Button>
             </div>
           </FormField>
-          <FormField label="Contato responsável" dica="Um dos contatos do cliente (aba Contatos).">
+          <FormField label="Contato responsável" dica="Um dos contatos do cliente, cadastrados no quadro Contatos da ficha.">
             <Select value={form.contatoResponsavelId} onChange={(e) => updateField("contatoResponsavelId", e.target.value)}
               aria-label="Contato responsável pelo local" data-local-contato>
               <option value="">Nenhum</option>

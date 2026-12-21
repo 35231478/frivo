@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * "Exportar dados" — a tela, num DOM de verdade:
- *  - "Baixar tudo" e as três partes são links de download para a rota (o navegador recebe o .zip em streaming);
+ *  - "Baixar tudo" e as três partes são formulários POST para a rota (SEG-33; o navegador recebe o .zip em streaming);
  *  - as últimas exportações: quando, quem, parte, linhas e a situação (concluída, gerando, não concluída);
  *  - ao clicar, a tela avisa que está gerando e confere a trilha até a exportação NOVA aparecer concluída (aviso
  *    de sucesso) ou não concluída (aviso de erro); a antiga que já estava na lista não engana;
@@ -52,15 +52,16 @@ const $$ = (s: string) => [...caixa.querySelectorAll(s)] as HTMLElement[];
 async function passar(ms: number) { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); }
 
 describe("Exportar dados — tela", () => {
-  it("os links de download: tudo e as três partes", async () => {
+  it("os botões de download: tudo e as três partes (SEG-33: formulário POST, nunca link GET)", async () => {
     await montar([]);
-    const links = $$("a[data-exportar]");
-    expect(links.map((a) => [a.dataset.exportar, a.getAttribute("href"), a.hasAttribute("download")])).toEqual([
-      ["tudo", "/api/configuracoes/exportar-dados/baixar", true],
-      ["cadastros", "/api/configuracoes/exportar-dados/baixar?parte=cadastros", true],
-      ["operacao", "/api/configuracoes/exportar-dados/baixar?parte=operacao", true],
-      ["financeiro", "/api/configuracoes/exportar-dados/baixar?parte=financeiro", true],
+    const links = $$("button[data-exportar]");
+    expect(links.map((b) => { const f = b.closest("form")!; return [b.dataset.exportar, f.getAttribute("action"), f.getAttribute("method"), b.getAttribute("type")]; })).toEqual([
+      ["tudo", "/api/configuracoes/exportar-dados/baixar", "post", "submit"],
+      ["cadastros", "/api/configuracoes/exportar-dados/baixar?parte=cadastros", "post", "submit"],
+      ["operacao", "/api/configuracoes/exportar-dados/baixar?parte=operacao", "post", "submit"],
+      ["financeiro", "/api/configuracoes/exportar-dados/baixar?parte=financeiro", "post", "submit"],
     ]);
+    expect($$("a[href*='exportar-dados/baixar']")).toEqual([]);
     expect(links.map((a) => a.textContent?.trim())).toEqual(["Baixar tudo (.zip)", "Cadastros", "Operação", "Financeiro"]);
     for (const a of links) expect(a.className).toContain("min-h-[44px]");
     expect($("[data-exportar-vazio]")?.textContent).toBe("Nenhuma exportação ainda.");
@@ -86,9 +87,9 @@ describe("Exportar dados — tela", () => {
     (toast as any).mockClear();
     await montar([linha("velha")]);
     historico = [linha("velha")];
-    const a = $('a[data-exportar="cadastros"]')!;
+    const a = $('button[data-exportar="cadastros"]')!;
     // O navegador cuidaria do download; aqui só o clique
-    a.addEventListener("click", (e) => e.preventDefault());
+    a.closest("form")!.addEventListener("submit", (e) => e.preventDefault());
     await act(async () => { a.click(); });
     expect($("[data-exportar-estado]")?.textContent).toBe("Gerando a parte Cadastros: o download começa em instantes.");
 
@@ -117,8 +118,8 @@ describe("Exportar dados — tela", () => {
     const { toast } = await import("@/components/ui/avisos");
     (toast as any).mockClear();
     await montar([]);
-    const a = $('a[data-exportar="tudo"]')!;
-    a.addEventListener("click", (e) => e.preventDefault());
+    const a = $('button[data-exportar="tudo"]')!;
+    a.closest("form")!.addEventListener("submit", (e) => e.preventDefault());
     await act(async () => { a.click(); });
     expect($("[data-exportar-estado]")?.textContent).toBe("Gerando o pacote: o download começa em instantes.");
     historico = [linha("x", { concluidaEm: null, erro: "Download interrompido antes do fim." })];
@@ -131,8 +132,8 @@ describe("Exportar dados — tela", () => {
     const { MSG_NAO_COMECOU } = await import("@/components/config/exportar-dados-client");
     (toast as any).mockClear();
     await montar([]);
-    const a = $('a[data-exportar="financeiro"]')!;
-    a.addEventListener("click", (e) => e.preventDefault());
+    const a = $('button[data-exportar="financeiro"]')!;
+    a.closest("form")!.addEventListener("submit", (e) => e.preventDefault());
     await act(async () => { a.click(); });
     await passar(16_000);
     expect(toast).not.toHaveBeenCalled();
@@ -149,8 +150,8 @@ describe("Exportar dados — tela", () => {
     const { MSG_DEMOROU } = await import("@/components/config/exportar-dados-client");
     (toast as any).mockClear();
     await montar([]);
-    const a = $('a[data-exportar="tudo"]')!;
-    a.addEventListener("click", (e) => e.preventDefault());
+    const a = $('button[data-exportar="tudo"]')!;
+    a.closest("form")!.addEventListener("submit", (e) => e.preventDefault());
     await act(async () => { a.click(); });
     historico = [linha("y", { concluidaEm: null, erro: null, criadoEm: "2026-11-27T15:00:01.000Z" })];
     await passar(6 * 60_000 + 8000);

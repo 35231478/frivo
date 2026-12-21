@@ -86,6 +86,32 @@ export async function veiculoDoTecnico(empresaId: string, tecnicoId: string | nu
 
 export class ErroCarregado extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
 
+export const MSG_VEICULO_FORA_DO_TECNICO = "Este veículo não é seu nem da sua equipe. Fale com o escritório.";
+export const MSG_OS_FORA_DO_TECNICO = "Esta OS não está atribuída a você. Fale com o escritório.";
+
+/**
+ * SEG-22 (varredura de segurança 18/12): no app do colaborador (modo técnico), o "Carregado" só vale para um veículo
+ * dele (o padrão do cadastro, o que ele é responsável ou o de uma equipe em que está, como líder ou membro) e para
+ * uma OS/atividade em que ele tem atividade. Antes aceitava qualquer veículo e qualquer OS da empresa. Fora do modo
+ * técnico (escritório), nada muda. Veículo, OS ou atividade que não existem na empresa seguem para registrarCarregado,
+ * que responde o 400 dele (como antes). Devolve o motivo da recusa (403) ou null.
+ */
+export async function recusaCarregadoDoTecnico(empresaId: string, tecnicoId: string | null, d: Pick<DadosCarregado, "veiculoId" | "ordemServicoId" | "atividadeId">): Promise<string | null> {
+  const daEquipe = { OR: [{ liderId: tecnicoId ?? "" }, { membros: { some: { id: tecnicoId ?? "" } } }] };
+  const meuVeiculo = tecnicoId ? [{ colaboradoresPadrao: { some: { id: tecnicoId } } }, { responsavelId: tecnicoId }, { equipe: daEquipe }] : [];
+  const veiculo = await prisma.veiculo.findFirst({ where: { id: d.veiculoId, empresaId }, select: { id: true } });
+  if (veiculo && !(meuVeiculo.length && (await prisma.veiculo.count({ where: { id: veiculo.id, OR: meuVeiculo } }))))
+    return MSG_VEICULO_FORA_DO_TECNICO;
+  const minhas = { OR: [{ tecnicoId: tecnicoId ?? "" }, { tecnicosEquipe: { some: { tecnicoId: tecnicoId ?? "" } } }] };
+  if (d.ordemServicoId && (await prisma.ordemServico.count({ where: { id: d.ordemServicoId, empresaId } }))
+    && !(tecnicoId && (await prisma.atividadeOs.count({ where: { ordemServicoId: d.ordemServicoId, empresaId, ...minhas } }))))
+    return MSG_OS_FORA_DO_TECNICO;
+  if (d.atividadeId && (await prisma.atividadeOs.count({ where: { id: d.atividadeId, empresaId } }))
+    && !(tecnicoId && (await prisma.atividadeOs.count({ where: { id: d.atividadeId, empresaId, ...minhas } }))))
+    return MSG_OS_FORA_DO_TECNICO;
+  return null;
+}
+
 export interface DadosCarregado {
   veiculoId: string; produtoId: string; quantidade: number;
   ordemServicoId?: string | null; atividadeId?: string | null;

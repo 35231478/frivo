@@ -8,6 +8,7 @@ import { raioNoAparelho } from "@/lib/tecnico/localizacao-modo";
 import {
   localizacaoNoTopo, ROTULO_FAIXA_LOCALIZACAO, ROTULO_ICONE_LOCALIZACAO, ROTULO_ICONE_LOCALIZACAO_BLOQUEADA,
 } from "@/lib/tecnico/localizacao-topo";
+import { COM_ROTULO, RotuloDaBarra, useRotulosNaBarra } from "@/components/tecnico/rotulo-barra";
 
 const abrirDetalhes = () => irPara({ ver: "perfil", sec: "localizacao" });
 
@@ -23,10 +24,13 @@ export function IndicadorLocalizacao() {
   const bloqueada = topo.faixa === "bloqueada";
   const Icone = bloqueada ? MapPinOff : MapPin;
   const rotulo = bloqueada ? ROTULO_ICONE_LOCALIZACAO_BLOQUEADA : ROTULO_ICONE_LOCALIZACAO;
+  const rotulos = useRotulosNaBarra();
   return (
     <button type="button" onClick={abrirDetalhes} data-indicador-localizacao data-leitura={rastreio.leitura} aria-label={rotulo} title={rotulo}
-      className={cn("inline-flex items-center justify-center rounded-full touch-target", bloqueada ? "text-atrasado-texto" : "text-acento")}>
+      className={cn("inline-flex items-center justify-center rounded-full touch-target", rotulos && COM_ROTULO, bloqueada ? "text-atrasado-texto" : "text-acento")}>
       <Icone className="w-5 h-5" aria-hidden />
+      {/* G10: o rótulo curto na barra da OS */}
+      <RotuloDaBarra texto="Local" />
     </button>
   );
 }

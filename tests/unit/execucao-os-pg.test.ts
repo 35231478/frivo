@@ -285,7 +285,9 @@ describe.skipIf(!URL_PG)("execução da OS por equipamento (PostgreSQL real)", (
     expect((await chamar(`${A}/equipamentos/[vinculoId]`, "DELETE", { ...p2(), vinculoId: v.id })).status).toBe(409);
 
     // Reabrir e voltar: tudo igual (respostas, observações, fotos)
-    expect((await chamar(A, "PUT", p2(), { status: "EM_ANDAMENTO" })).status).toBe(200);
+    // REABRIR OS (19/12): pelo "Reabrir" (com motivo); a edição não tira mais de Concluída
+    expect((await chamar(A, "PUT", p2(), { status: "EM_ANDAMENTO" })).status).toBe(409);
+    expect((await chamar("ordens/[id]/reabrir", "POST", { id: p2().id }, { motivo: "Faltou conferir o eqB", atividadeId: p2().atividadeId })).status).toBe(200);
     const reaberta = await exec(p2());
     // (o status da OS também muda: ele acompanha as atividades sozinho — central da OS)
     const semStatus = (x: any) => ({ ...x, atividade: { ...x.atividade, status: null }, os: { ...x.os, status: null }, bloqueada: null });
@@ -348,10 +350,11 @@ describe.skipIf(!URL_PG)("execução da OS por equipamento (PostgreSQL real)", (
     expect(dados.resultado.texto).toBe("1 de 3 equipamentos atendido · 1 de 2 atividades concluída");
     expect(dados.equipamentos.some((x) => x.id === "eqI")).toBe(false); // nunca "todos os da unidade"
 
-    // Relatórios gerados na conclusão (link antigo: geral e por atividade) — também só o atendido
+    // Relatórios gerados na conclusão — também só o atendido. G4: a OS concluiu com UMA atividade (a cancelada veio
+    // depois), então sai só o relatório geral (antes: o da atividade e o geral, o mesmo serviço duas vezes)
     const { carregarRelatorioPorToken } = await import("@/lib/relatorio-server");
     const rels = await prisma.relatorioOs.findMany({ where: { ordemServicoId: os2 }, orderBy: { escopo: "asc" } });
-    expect(rels.map((r: any) => r.escopo).sort()).toEqual(["ATIVIDADE", "GERAL"]);
+    expect(rels.map((r: any) => r.escopo)).toEqual(["GERAL"]);
     for (const rel of rels) {
       const d = (await carregarRelatorioPorToken(rel.tokenPublico))!;
       expect(d.equipamentos.map((e: any) => e.id)).toEqual(["eqA"]);

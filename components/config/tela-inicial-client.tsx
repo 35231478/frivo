@@ -14,7 +14,11 @@ type Escolha = Record<ContextoInicio, string>;
  * campo. Mostra o catálogo inteiro (lib/inicio): quem não pode ver a escolhida cai na tela de sempre, e cada pessoa
  * pode escolher outra no próprio perfil. Sem Configurações › gerenciar: só leitura.
  */
-export function TelaInicialClient({ inicial, podeEditar }: { inicial: Escolha; podeEditar: boolean }) {
+export function TelaInicialClient({ inicial, podeEditar, ocultas = [] }: {
+  inicial: Escolha; podeEditar: boolean;
+  /** As telas de módulo desligado na empresa (o servidor calcula): não aparecem para escolher */
+  ocultas?: string[];
+}) {
   const [escolha, setEscolha] = useState<Escolha>(inicial);
   const [salvando, setSalvando] = useState(false);
   const [salvo, setSalvo] = useState<Escolha>(inicial);
@@ -34,7 +38,7 @@ export function TelaInicialClient({ inicial, podeEditar }: { inicial: Escolha; p
 
   const grupo = (c: ContextoInicio, rotulo: string) => (
     <OpcoesTelaInicial
-      id={c} rotulo={rotulo} opcoes={[...OPCOES_TELA_INICIAL[c]]} valor={escolha[c]} desabilitado={!podeEditar}
+      id={c} rotulo={rotulo} opcoes={OPCOES_TELA_INICIAL[c].filter((o) => !ocultas.includes(o.id))} valor={escolha[c]} desabilitado={!podeEditar}
       onEscolher={(id) => setEscolha((e) => ({ ...e, [c]: id }))}
     />
   );

@@ -184,7 +184,7 @@ describe.skipIf(!URL_PG)("Projetos O-3 — o custo por hora congelado na conclus
     expect(await apontamentos(a)).toEqual([["bruno", 10, "CONCLUSAO"], ["rita", 20, "CONCLUSAO"]]);
     await salario("rita", 8800);
     // Reabre (o início recomeça) e conclui de novo, sem o Bruno: só Rita, a R$ 40,00
-    expect((await chamar(ATIVIDADE, "PUT", { id: os1, atividadeId: a }, { status: "EM_ANDAMENTO" })).status).toBe(200);
+    expect((await chamar("ordens/[id]/reabrir", "POST", { id: os1 }, { motivo: "Reabrir para trocar a equipe", atividadeId: a })).status).toBe(200);
     await prisma.atividadeTecnico.deleteMany({ where: { atividadeId: a } });
     await prisma.atividadeOs.update({ where: { id: a }, data: { iniciadaEm: new Date(Date.now() - 1 * H) } });
     expect((await chamar(ATIVIDADE, "PUT", { id: os1, atividadeId: a }, { status: "CONCLUIDA" })).status).toBe(200);

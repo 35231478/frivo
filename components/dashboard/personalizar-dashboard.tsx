@@ -7,7 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
-import { COOKIE_DASHBOARD, PREF_PADRAO, serializarPreferencia, type BlocoId } from "@/lib/dashboard/blocos";
+import { COOKIE_PAINEL, prefPadrao, serializarPreferencia, type BlocoId, type PainelId } from "@/lib/dashboard/blocos";
 
 interface Item { id: BlocoId; titulo: string; descricao: string }
 
@@ -17,7 +17,8 @@ const AJUDA = "Escolha as seções e a ordem. Vale para este navegador. Só apar
  * Liga/desliga e reordena os blocos. A preferência fica num cookie deste navegador
  * (sem banco): o servidor lê o cookie e só consulta os blocos visíveis, já na ordem certa.
  */
-export function PersonalizarDashboard({ blocos, ocultosIniciais }: { blocos: Item[]; ocultosIniciais: BlocoId[] }) {
+export function PersonalizarDashboard({ painel, blocos, ocultosIniciais }: { painel: PainelId; blocos: Item[]; ocultosIniciais: BlocoId[] }) {
+  const cookie = COOKIE_PAINEL[painel];
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [lista, setLista] = useState<Item[]>(blocos);
@@ -40,8 +41,8 @@ export function PersonalizarDashboard({ blocos, ocultosIniciais }: { blocos: Ite
   function gravar(valor: string | null) {
     const umAno = 60 * 60 * 24 * 365;
     document.cookie = valor === null
-      ? `${COOKIE_DASHBOARD}=; path=/; max-age=0; samesite=lax`
-      : `${COOKIE_DASHBOARD}=${valor}; path=/; max-age=${umAno}; samesite=lax`;
+      ? `${cookie}=; path=/; max-age=0; samesite=lax`
+      : `${cookie}=${valor}; path=/; max-age=${umAno}; samesite=lax`;
     setAberto(false);
     router.refresh();
   }
@@ -49,7 +50,7 @@ export function PersonalizarDashboard({ blocos, ocultosIniciais }: { blocos: Ite
   function salvar() {
     // Guarda a ordem completa (inclui blocos de outros perfis na posição padrão)
     const meus = lista.map((b) => b.id);
-    const ordem = [...meus, ...PREF_PADRAO.ordem.filter((id) => !meus.includes(id))];
+    const ordem = [...meus, ...prefPadrao(painel).ordem.filter((id) => !meus.includes(id))];
     gravar(serializarPreferencia({ ordem, ocultos: [...ocultos] }));
   }
 
