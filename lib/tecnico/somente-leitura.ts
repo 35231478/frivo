@@ -61,5 +61,7 @@ export function textoConcluidaEm(concluidaEm: Date | string | null | undefined, 
 
 /** G12: a conclusão ainda está neste celular (a enviar): o "Reabrir" espera, o servidor ainda não sabe que concluiu */
 export const MSG_CONCLUSAO_A_ENVIAR = "A enviar";
-/** G12: o resumo da concluída abre recolhido a partir de tantas linhas ("Ver tudo") */
-export const LINHAS_RESUMO_CONCLUIDA = 6;
+/** G12 e direção A (21/12): o resumo da concluída abre recolhido em duas linhas ("Ver tudo") */
+export const LINHAS_RESUMO_CONCLUIDA = 2;
+/** Mais de duas linhas, ou um parágrafo que passa de duas linhas do celular (cerca de 90 letras): abre recolhido */
+export const resumoConcluidaLongo = (resumo: string): boolean => resumo.split("\n").length > LINHAS_RESUMO_CONCLUIDA || resumo.length > 90;
