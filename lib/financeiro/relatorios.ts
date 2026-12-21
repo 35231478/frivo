@@ -1,6 +1,7 @@
 import { pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
+import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import { URL_RELACAO_CONTAS } from "@/lib/financeiro/relacao-contas";
 import { URL_RETENCOES } from "@/lib/financeiro/relatorio-retencoes";
@@ -116,6 +117,9 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
         // 17/12, item 6: o que os clientes retiveram nas faturas (o contador confere as guias por aqui)
         { id: "retencoes", nome: "Retenções na fonte", href: URL_RETENCOES, modo: "pagina", exige: RECEBER,
           descricao: "O ISS, IR, PIS, COFINS, CSLL e INSS retidos pelos clientes nas faturas, por mês, imposto e cliente, com Excel." },
+        // 21/12, item 2: o lucro bruto de cada OS, obra e contrato (receita menos material, mão de obra e despesa de campo)
+        { id: "margem", nome: TITULO_MARGEM, href: URL_MARGEM, modo: "pagina", exige: FLUXO,
+          descricao: "A receita menos o material, a mão de obra e a despesa de campo de cada OS, obra ou contrato: o lucro bruto e a margem, no total e mês a mês." },
         { id: "relacao-lancamentos", nome: "Relação de lançamentos no caixa", href: "/financeiro/extrato/imprimir", modo: "aba", exige: FLUXO,
           descricao: "Os lançamentos do mês em todas as contas, com a situação, o valor e o saldo, pronto para imprimir." },
       ],
