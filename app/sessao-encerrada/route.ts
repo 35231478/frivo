@@ -23,7 +23,10 @@ export async function GET(req: NextRequest) {
   const voltarPara = caminhoLocal(req.nextUrl.searchParams.get("callbackUrl"));
   if (voltarPara) destino.searchParams.set("callbackUrl", voltarPara);
   const lido = await lerTokenDoPedido(req);
-  if ((await motivoDoToken(lido?.token ?? null)) === "outro-aparelho") destino.searchParams.set("motivo", "outro-aparelho");
+  const motivo = await motivoDoToken(lido?.token ?? null);
+  if (motivo === "outro-aparelho") destino.searchParams.set("motivo", "outro-aparelho");
+  // O perfil passou a ser somente leitura (o Contador) depois do login: entrar de novo traz o acesso novo
+  if (motivo === "somente-leitura") destino.searchParams.set("motivo", "acesso-mudou");
   const res = NextResponse.redirect(destino);
   apagarCookiesDaSessao(res, req.cookies.getAll().map((c) => c.name));
   return res;

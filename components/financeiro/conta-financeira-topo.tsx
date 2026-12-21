@@ -13,6 +13,7 @@ import { EditorContaFinanceira, type ContaParaCartao } from "@/components/cadast
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { useJanelasConciliacao } from "@/components/financeiro/conciliacao/janelas";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 export interface ContaFinanceiraTopoProps {
   /** A conta aberta (o mesmo item da gaveta do cadastro) */
@@ -37,7 +38,9 @@ export interface ContaFinanceiraTopoProps {
  * por categorias entra com a parte dela (F7).
  */
 export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, conciliacao = null }: ContaFinanceiraTopoProps) {
-  const janelas = useJanelasConciliacao();
+  // As janelas da conciliação (importar, configurar, arquivados) gravam: fora do perfil somente leitura (Contador)
+  const janelasDaConta = useJanelasConciliacao();
+  const janelas = usePermissoes().somenteLeitura ? null : janelasDaConta;
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();

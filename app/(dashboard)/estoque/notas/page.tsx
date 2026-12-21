@@ -1,8 +1,9 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { pode } from "@/lib/permissoes";
+import { pode, podeVerNotasRecebidas } from "@/lib/permissoes";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
 import { descartesRecentes, listarNotas } from "@/lib/compras/notas";
 import { TopoListaNotas } from "@/components/compras/topo-lista-notas";
@@ -28,6 +29,8 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const doFinanceiro = sp.de === "contas-pagar";
   const u = (await exigirModuloNaPagina("estoque"))!.user!;
+  // Estoque › Visualizar OU Financeiro › Fiscal (o contador): o portão do middleware deixa a página conferir
+  if (!podeVerNotasRecebidas(u.permissoes, u.role)) redirect("/sem-permissao");
   const podeImportar = pode(u.permissoes, "estoque", "gerenciar", u.role);
   const busca = sp.q ?? "";
   // O período (por emissão ou entrada) também filtra: a lista vazia oferece "Limpar"
@@ -46,7 +49,10 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
       <div className="space-y-3">
         {doFinanceiro
           ? <Link href="/financeiro/contas-pagar" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar="contas-pagar"><ArrowLeft className="w-4 h-4" /> Contas a pagar</Link>
-          : <Link href="/estoque" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Estoque</Link>}
+          : pode(u.permissoes, "estoque", "visualizar", u.role)
+            ? <Link href="/estoque" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Estoque</Link>
+            // Quem chega pelo fiscal, sem o Estoque (o contador): o Voltar leva ao Financeiro
+            : <Link href="/financeiro" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar="financeiro"><ArrowLeft className="w-4 h-4" /> Financeiro</Link>}
         <TopoListaNotas total={total} podeImportar={podeImportar} doFinanceiro={doFinanceiro} ajuda={<Dica texto={AJUDA} rotulo="Notas de compra" lado="direita" />} />
 
         <NotasLista

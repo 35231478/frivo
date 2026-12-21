@@ -63,7 +63,9 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
     : { de: `${mes}-01`, ate: new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10) };
   const tela = resumoConc ? await conciliacaoDaConta(empresaId, id, dias) : null;
   const preferencias = tela?.preferencias ?? { exata: true, aproximada: true };
-  const aba = sp.aba === "movimentacoes" || sp.aba === "pendentes" ? sp.aba : resumoConc ? "pendentes" : "movimentacoes";
+  // O perfil somente leitura (Contador) vê as Movimentações; as Conciliações pendentes são trabalho de conciliar
+  const leitura = u.somenteLeitura === true;
+  const aba = leitura ? "movimentacoes" : sp.aba === "movimentacoes" || sp.aba === "pendentes" ? sp.aba : resumoConc ? "pendentes" : "movimentacoes";
   const hrefAba = (a: string) => {
     const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v != null && !["aba", "pagina", "importar"].includes(k)) as [string, string][]);
     q.set("aba", a);
@@ -81,11 +83,11 @@ export default async function ContaFinanceiraPage({ params, searchParams }: {
       <ContaFinanceiraTopo
         conta={conta} periodo={periodo} hoje={hoje}
         contas={d.contas.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, ativo: c.ativo }))}
-        podeEditar={p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar")}
+        podeEditar={!leitura && (p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar"))}
         conciliacao={resumoConc && quando ? { ultimaImportacao: quando, ultimoLancamento: diaBr(resumoConc.ultimoLancamento), valorPendente: tela?.resumo.valorPendente ?? 0 } : null}
       />
       <AbasLink rotulo="Detalhe da conta" active={aba} tabs={[
-        { id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") },
+        ...(leitura ? [] : [{ id: "pendentes", label: "Conciliações pendentes", href: hrefAba("pendentes") }]),
         { id: "movimentacoes", label: "Movimentações", href: hrefAba("movimentacoes") },
       ]} />
       {aba === "pendentes" ? (

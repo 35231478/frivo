@@ -33,7 +33,8 @@ import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelec
 import { Modal } from "@/components/ui/modal";
 import { ExcluirLancamento, type ItemExclusao } from "@/components/financeiro/excluir-lancamento";
 import { DesfazerConciliacao } from "@/components/financeiro/conciliacao/desfazer-conciliacao";
-import { acoesDaLinha, contaDaLinha, enderecosDaLinha, linhaSelecionavel } from "@/lib/financeiro/extrato-acoes";
+import { ACOES_DE_LEITURA, acoesDaLinha, contaDaLinha, enderecosDaLinha, linhaSelecionavel } from "@/lib/financeiro/extrato-acoes";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { EditarLancamentoConciliado, type LancamentoConciliado } from "@/components/financeiro/editar-lancamento-conciliado";
 import { SITUACOES_CONCILIACAO } from "@/lib/financeiro/conciliacao";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
@@ -109,13 +110,18 @@ const CARDS: { key: CardExtrato | "TOTAL"; rotulo: string; icone: ComponentType<
 
 /** A seleção é da página (como nas listas): o saldo inicial não se marca */
 export function ExtratoView(p: ExtratoViewProps) {
-  const ids = useMemo(() => p.linhas.filter((l) => linhaSelecionavel(l.id)).map((l) => l.id), [p.linhas]);
+  // Somente leitura (Contador): sem a seleção, que só serve às ações em lote
+  const { somenteLeitura } = usePermissoes();
+  const ids = useMemo(() => (somenteLeitura ? [] : p.linhas.filter((l) => linhaSelecionavel(l.id)).map((l) => l.id)), [p.linhas, somenteLeitura]);
   return <SelecaoLinhasProvider idsPagina={ids}><ExtratoTela {...p} /></SelecaoLinhasProvider>;
 }
 
 function ExtratoTela(p: ExtratoViewProps) {
   const { linhas, totais, periodo, filtros, categorias, centros, total, pagina, porPagina, ordem } = p;
   const router = useRouter();
+  // O perfil somente leitura (Contador) consulta: sem Nova, Importar, seleção em lote e as ações que gravam
+  const { somenteLeitura } = usePermissoes();
+  const selecionavel = (id: string) => !somenteLeitura && linhaSelecionavel(id);
   const travada = p.contaTravada?.id ?? null;
   const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: travada ? "conta-financeira" : "extrato", qAtual: filtros.q });
   const card = filtros.card;
@@ -182,6 +188,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   const Acoes = ({ l }: { l: LinhaExtratoTela }) => {
     const id = idTransferencia(l);
     if (id) {
+      if (somenteLeitura) return null;
       return (
         <MenuAcoes rotulo="Ações da transferência" largura="min-w-56">
           {(fechar) => (
@@ -194,10 +201,11 @@ function ExtratoTela(p: ExtratoViewProps) {
         </MenuAcoes>
       );
     }
-    const acoes = acoesDaLinha(l.id, { receber: p.podeReceber, pagar: p.podeVerPagar }, l);
+    const acoes = acoesDaLinha(l.id, { receber: p.podeReceber, pagar: p.podeVerPagar }, l)
+      .filter((a) => !somenteLeitura || ACOES_DE_LEITURA.includes(a));
     const conta = contaDaLinha(l);
     if (!acoes.length || !conta) {
-      if (!l.conciliada) return null;
+      if (!l.conciliada || somenteLeitura) return null;
       return (
         <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
           {(fechar) => <ItemMenu id="desfazer-conciliacao" icone={Unlink} onClick={() => { fechar(); desfazerConciliacao(l); }}>Desfazer conciliação</ItemMenu>}
@@ -290,7 +298,7 @@ function ExtratoTela(p: ExtratoViewProps) {
           {/* Importar ▾ depois do Imprimir, como no Conta Azul. De lá, só "Por planilha manualmente": a importação de
               receitas do Contas a receber (o mesmo assistente, voltando para cá); o "Com ajuda da IA" ainda não existe.
               Lançar receita é a permissão do Nova receita */}
-          {p.podeReceber && (
+          {p.podeReceber && !somenteLeitura && (
             <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
               gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
               {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("extrato")}>Por planilha manualmente</ItemMenu>}
@@ -391,7 +399,7 @@ function ExtratoTela(p: ExtratoViewProps) {
             ordenacao={{ ativa: "data", dir: ordem, onOrdenar: () => navegar({ ordem: ordem === "asc" ? "desc" : null }) }}
             colunas={[
               // As 14 do Conta Azul, na ordem dele: as 5 primeiras marcadas; as outras no menu "Colunas"
-              { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" },
+              { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: somenteLeitura ? null : <CheckboxSelecaoPagina />, classe: "pl-3" },
               { id: "data", titulo: "Data", largura: 96, obrigatoria: true, ordenar: "data" },
               { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true, dica: "A descrição do lançamento, a categoria e o cliente ou fornecedor." },
               { id: "situacao", titulo: "Situação", largura: 132 },
@@ -429,10 +437,10 @@ function ExtratoTela(p: ExtratoViewProps) {
                   );
                   return (
                     <li key={l.id} data-cartao-linha={l.id} className={cn("flex items-start", selecionados.has(l.id) && "bg-primary-50")}>
-                      <div className="pl-4 pt-3.5 w-8 shrink-0">{linhaSelecionavel(l.id) && <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} />}</div>
+                      <div className="pl-4 pt-3.5 w-8 shrink-0">{selecionavel(l.id) && <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} />}</div>
                       {href ? <Link href={href} className="flex-1 min-w-0 block pl-2 pr-1 py-3 space-y-1"
                           onClick={noPainel ? (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); abrirNoPainel(noPainel); } : undefined}>{corpo}</Link>
-                        : idT ? <button type="button" onClick={() => setTransferencia(idT)} className="flex-1 min-w-0 text-left pl-2 pr-1 py-3 space-y-1">{corpo}</button>
+                        : idT && !somenteLeitura ? <button type="button" onClick={() => setTransferencia(idT)} className="flex-1 min-w-0 text-left pl-2 pr-1 py-3 space-y-1">{corpo}</button>
                         : <div className="flex-1 min-w-0 pl-2 pr-4 py-3 space-y-1">{corpo}</div>}
                       {(href || idT) && <div className="px-1 py-2"><Acoes l={l} /></div>}
                     </li>
@@ -443,12 +451,12 @@ function ExtratoTela(p: ExtratoViewProps) {
             linhas={linhas.map((l) => ({
               id: l.id,
               href: hrefLinha(l),
-              aoAbrir: idTransferencia(l) ? () => setTransferencia(idTransferencia(l))
+              aoAbrir: idTransferencia(l) ? (somenteLeitura ? undefined : () => setTransferencia(idTransferencia(l)))
                 : contaNoPainel(l) ? () => abrirNoPainel(contaNoPainel(l)!) : undefined,
               atributos: { "data-linha-extrato": l.id, "data-realizada": l.realizada ? "" : undefined },
               classe: selecionados.has(l.id) ? "bg-primary-50" : l.situacao === "VENCIDO" ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
               celulas: {
-                sel: linhaSelecionavel(l.id) ? <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /> : null,
+                sel: selecionavel(l.id) ? <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /> : null,
                 data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.dia)}</span>,
                 resumo: <Resumo l={l} />,
                 situacao: <Situacao l={l} />,

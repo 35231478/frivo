@@ -37,10 +37,12 @@ export default async function FinanceiroDashboardPage() {
   const { todos, visiveis } = aplicarPreferencia(blocosPermitidos("financeiro", permissoes, user.role, desligados), pref);
   const dados = await carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user });
 
-  // O que o perfil pode criar (as mesmas exigências das telas de cadastro)
+  // O que o perfil pode criar (as mesmas exigências das telas de cadastro). O perfil somente leitura
+  // (Contador) não cria nada: o Novo e os atalhos somem.
+  const gravaAqui = !user.somenteLeitura;
   const podeCriar: Partial<Record<ItemNovo, boolean>> = {
-    receber: podeVer("financeiro", "contasReceber"),
-    pagar: podeVer("financeiro", "fluxoCaixa"),
+    receber: gravaAqui && podeVer("financeiro", "contasReceber"),
+    pagar: gravaAqui && podeVer("financeiro", "fluxoCaixa"),
   };
   const itensNovo = NOVO_DO_PAINEL.financeiro.filter((k) => podeCriar[k]);
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);
