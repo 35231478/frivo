@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound, redirect } from "next/navigation";
 import { pode, rotaInternaSegura } from "@/lib/permissoes";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/page-header";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
@@ -20,10 +20,10 @@ export const metadata: Metadata = { title: "Editar equipe" };
 export default async function EditarEquipePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ de?: string }> }) {
   const { id } = await params;
   const voltar = rotaInternaSegura((await searchParams)?.de) ?? "/colaboradores?equipes=1";
-  const session = await auth();
-  const empresaId = session!.user!.empresaId;
+  const session = await exigirSessao();
+  const empresaId = session.user.empresaId;
   // Editar exige "gerenciar"; quem só visualiza vê as equipes no montador (somente leitura)
-  if (!pode(session!.user!.permissoes, "equipes", "gerenciar", session!.user!.role)) redirect("/colaboradores?equipes=1");
+  if (!pode(session.user.permissoes, "equipes", "gerenciar", session.user.role)) redirect("/colaboradores?equipes=1");
 
   const equipe = await prisma.equipe.findFirst({
     where: { id, empresaId },

@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function ConfirmarManutencaoPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const session = await exigirModuloNaPagina("retornos");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "retornos", "gerenciar", u.role)) redirect("/sem-permissao");
   const [{ id }, retornos, desligados] = await Promise.all([searchParams, retornosAConfirmar(u.empresaId), modulosDesligados(u.empresaId)]);
   return (

@@ -37,7 +37,7 @@ const AJUDA = "O saldo de cada produto que controla estoque, com destaque para o
 export default async function EstoquePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("estoque");
-  const u = session!.user!;
+  const u = session.user;
   const podeLancar = pode(u.permissoes, "estoque", "gerenciar", u.role);
   // Custo médio: só para quem pode ver custo de compra (para os outros a coluna nem existe e o dado nem é calculado)
   const veCusto = usuarioVeCustoDeCompra(u);

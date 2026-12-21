@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function ConferirCadastroPage({ searchParams }: { searchParams: Promise<{ aba?: string; ver?: string; equipamentoId?: string }> }) {
   const session = await exigirModuloNaPagina("equipamentos");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "equipamentos", "visualizar", u.role)) redirect("/sem-permissao");
   const sp = await searchParams;
   const todas = sp.ver === "todas";

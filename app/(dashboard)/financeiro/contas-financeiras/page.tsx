@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Contas financeiras" };
  */
 export default async function ContasFinanceirasPage() {
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   const p = (m: string, a: Acao) => pode(u.permissoes, m, a, u.role);
   if (!p("financeiro", "visualizar") && !p("configuracoes", "visualizar")) redirect("/sem-permissao");
   const agora = new Date();

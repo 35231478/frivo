@@ -1,7 +1,7 @@
 import { temModulo } from "@/lib/modulos/servidor";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { ClienteForm } from "@/components/forms/cliente-form";
 import { carregarFichaCliente } from "@/lib/clientes/ficha-server";
 import { valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
@@ -19,11 +19,11 @@ export const metadata: Metadata = { title: "Cliente" };
 export default async function ClienteFichaPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
   const { id } = await params;
   const { aba } = await searchParams;
-  const session = await auth();
-  const ficha = await carregarFichaCliente(id, session!.user!.empresaId, session!.user);
+  const session = await exigirSessao();
+  const ficha = await carregarFichaCliente(id, session.user.empresaId, session.user);
   if (!ficha) notFound();
   // Os valores do financeiro só saem do servidor para quem vê o financeiro (contas a receber ou faturas)
-  const u = session!.user!;
+  const u = session.user;
   // Financeiro desligado (Loja de Módulos): o sinal de atraso continua (é o retrato das contas que existem), sem
   // valores nem o atalho para as contas a receber (a tela do financeiro não abre)
   const valores = valoresDoCabecalho(ficha, veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(u.empresaId, "financeiro")));
