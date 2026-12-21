@@ -119,7 +119,7 @@ describe("abas da OS", () => {
     materiais = [{ id: "m1", clientId: "m1", produtoId: "p9", descricao: "Gás", unidade: "kg", quantidade: 1, equipamentoId: null, meu: true, criadoPor: null }];
     await abrir();
     expect($$("[data-abas-os] [role=tab]").map((t) => t.dataset.aba)).toEqual(["equipamentos", "materiais", "fotos", "extras"]);
-    expect($$("[data-contador-aba]").map((c) => texto(c))).toEqual(["0 de 2", "1", "0", "0"]);
+    expect($$("[data-contador-aba]").map((c) => texto(c))).toEqual(["2", "1", "0", "0"]) // direção A: o "N de M" fica na barra do cartão do topo;
     // QA-15: a aba conta só as fotos gerais da OS (as do equipamento ficam no equipamento) e diz isso no nome
     expect(texto(aba("fotos")).replace(/\s*\d+$/, "")).toBe("Fotos gerais");
     expect(aba("equipamentos")!.getAttribute("aria-selected")).toBe("true");
@@ -192,7 +192,7 @@ describe("busca de equipamentos (OS grandes)", () => {
     await clicar($("[data-limpar-busca]"));
     expect(linhas().length).toBe(7);
     // o contador da aba é sempre do total, não do filtrado
-    expect(texto($("[data-contador-aba='equipamentos']"))).toBe("0 de 7");
+    expect(texto($("[data-contador-aba='equipamentos']"))).toBe("7");
   });
 });
 

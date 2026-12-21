@@ -25,7 +25,8 @@ export const abaValida = (aba: AbaOs, abas: readonly { id: AbaOs }[]): AbaOs => 
 /** O contador de cada aba: equipamentos "completos de total"; as outras, quantos itens há. */
 export function contadoresDaOs(c: { completos: number; equipamentos: number; materiais: number; fotos: number; extras: number }): Record<AbaOs, string> {
   return {
-    equipamentos: c.equipamentos ? `${c.completos} de ${c.equipamentos}` : "0",
+    // Direção A: o "N de M" fica na barra do cartão do topo da OS; a aba diz só quantos são, como as outras
+    equipamentos: String(c.equipamentos),
     materiais: String(c.materiais),
     fotos: String(c.fotos),
     extras: String(c.extras),
