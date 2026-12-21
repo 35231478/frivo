@@ -649,6 +649,18 @@ horizontal. O endereço inexistente mostra "Página não encontrada".
   curinga e ficam fora desta frente.
 - **PR:** #1203.
 
+### VF-30: valor abaixo de um centavo vira conta de R$ 0,00
+
+- Pela API, 0,004 passava no "maior que zero" e o banco gravava R$ 0,00. Afetava:
+  - criar conta a pagar e a receber;
+  - o pagamento do pagar;
+  - editar o valor;
+  - alterar valor em lote;
+  - o valor da nota na retenção avulsa.
+- A conta ficava em aberto e não fechava. O recebimento e a transferência já recusavam.
+- Correção: PR #1211 (o valor precisa chegar a um centavo). A tela não muda, porque a máscara já limita a duas casas.
+- No mesmo teste, baixas e estornos simultâneos na mesma conta: só um passa e o saldo fica certo.
+
 ### VP-01: "Boletos em aberto" lista conta sem boleto
 - **Gravidade:** Baixa. **Situação:** só registrado (área de boleto).
 - **Problema:** em Faturas, a seção se chama "Boletos em aberto", mas lista toda conta em aberto. A conta sem boleto aparece
