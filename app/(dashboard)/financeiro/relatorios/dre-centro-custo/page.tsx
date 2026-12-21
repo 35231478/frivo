@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: TITULO_DRE_CENTROS };
 export default async function DreCentrosPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("financeiro");
-  const u = session!.user!;
+  const u = session.user;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
   const d = await dreCentrosDaEmpresa(u.empresaId, sp);
   return (
