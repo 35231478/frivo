@@ -300,3 +300,74 @@ export function movimentoDoExtrato(id: string): { recebimentoId?: string; pagame
 
 /** O filtro "Situação da conciliação" do extrato */
 export const SITUACOES_CONCILIACAO = [{ v: "CONCILIADO", l: "Conciliados" }, { v: "NAO_CONCILIADO", l: "Não conciliados" }] as const;
+
+// ── PR3: Revisar valores (juros e multa, desconto, tarifa ou baixa parcial) e N:1 ───────────────
+
+/**
+ * Revisar valores (o Conta Azul): o banco veio diferente do que falta na conta em aberto. A diferença fecha com
+ *  - JUROS: o banco veio a mais; a diferença entra como juros e multa e a conta fica quitada;
+ *  - DESCONTO: o banco veio a menos; a diferença é desconto e a conta fica quitada;
+ *  - TARIFA: só no recebimento; o banco descontou a tarifa dele; a conta fica quitada;
+ *  - PARCIAL: o banco veio a menos; a baixa é só do que entrou ou saiu e o resto fica em aberto. Outra linha do banco
+ *    quita o resto depois (N:1: várias linhas do banco para a mesma conta).
+ * O pagamento não tem campo de tarifa: no pagamento, a tarifa do banco é outra despesa (Novo lançamento).
+ */
+export const AJUSTES_CONCILIACAO = ["JUROS", "DESCONTO", "TARIFA", "PARCIAL"] as const;
+export type AjusteConciliacao = (typeof AJUSTES_CONCILIACAO)[number];
+
+/** Os ajustes que fecham a diferença (centavos, positivos): nenhum quando o banco é igual ao que falta */
+export function ajustesPossiveis(entrada: boolean, bancoCent: number, faltaCent: number): AjusteConciliacao[] {
+  if (bancoCent <= 0 || faltaCent <= 0 || bancoCent === faltaCent) return [];
+  if (bancoCent > faltaCent) return ["JUROS"];
+  return entrada ? ["DESCONTO", "TARIFA", "PARCIAL"] : ["DESCONTO", "PARCIAL"];
+}
+
+/** As partes da baixa (centavos) para o banco fechar com a conta em aberto; null = o ajuste não serve a esta diferença */
+export interface PartesDaBaixa { valor: number; jurosMulta: number; desconto: number; tarifa: number }
+export function partesDaBaixa(entrada: boolean, bancoCent: number, faltaCent: number, ajuste?: AjusteConciliacao | null): PartesDaBaixa | null {
+  const zero = { jurosMulta: 0, desconto: 0, tarifa: 0 };
+  if (bancoCent === faltaCent) return { valor: faltaCent, ...zero };
+  if (!ajuste || !ajustesPossiveis(entrada, bancoCent, faltaCent).includes(ajuste)) return null;
+  const dif = Math.abs(bancoCent - faltaCent);
+  if (ajuste === "PARCIAL") return { valor: bancoCent, ...zero };
+  // Recebimento: o valor abate a conta (quita) e o dinheiro é valor + juros − desconto − tarifa.
+  // Pagamento: o valor é o dinheiro que saiu; juros somam ao total e o desconto sai dele (lib/financeiro/pagamento-pagar).
+  const valor = entrada ? faltaCent : bancoCent;
+  if (ajuste === "JUROS") return { valor, ...zero, jurosMulta: dif };
+  if (ajuste === "DESCONTO") return { valor, ...zero, desconto: dif };
+  return { valor, ...zero, tarifa: dif };
+}
+
+/** Os textos de cada ajuste na janela (a diferença em reais, já formatada) */
+export function textoDoAjuste(a: AjusteConciliacao, entrada: boolean, diferenca: string, resta: string): { titulo: string; texto: string } {
+  const veio = entrada ? "entrou" : "saiu";
+  switch (a) {
+    case "JUROS": return { titulo: "Juros e multa", texto: `${diferenca} a mais entram como juros e multa; a conta fica quitada.` };
+    case "DESCONTO": return { titulo: "Desconto", texto: `${diferenca} a menos como desconto; a conta fica quitada.` };
+    case "TARIFA": return { titulo: "Tarifa do banco", texto: `O banco descontou ${diferenca} de tarifa; a conta fica quitada.` };
+    case "PARCIAL": return { titulo: "Baixa parcial", texto: `A baixa é do que ${veio}; ${resta} ficam em aberto na conta.` };
+  }
+}
+
+/**
+ * Buscar lançamento com diferença: a revisão vale quando há exatamente uma conta em aberto entre os escolhidos. A parte
+ * do banco que vai para ela é o banco menos os outros escolhidos (centavos).
+ */
+export function revisaoDaBusca(linha: Pick<LinhaBanco, "valor">, escolhidos: Pick<CandidatoFrivo, "chave" | "origem" | "valor">[]):
+  { chave: string; banco: number; falta: number; ajustes: AjusteConciliacao[] } | null {
+  const abertas = escolhidos.filter(ehAberto);
+  if (abertas.length !== 1) return null;
+  const aberta = abertas[0];
+  const outros = escolhidos.filter((c) => c !== aberta).reduce((s, c) => s + cent(c.valor), 0);
+  const banco = Math.abs(cent(linha.valor)) - outros;
+  const falta = cent(aberta.valor);
+  const ajustes = ajustesPossiveis(cent(linha.valor) > 0, banco, falta);
+  return ajustes.length ? { chave: aberta.chave, banco, falta, ajustes } : null;
+}
+
+export const MSG_REVISAR = {
+  umaAberta: "Para revisar valores, escolha uma conta em aberto (a diferença vai para ela).",
+  ajusteInvalido: "Este ajuste não fecha a diferença entre o banco e a conta.",
+  semDiferenca: "Os outros lançamentos escolhidos já passam do valor do banco.",
+  dica: "Para fechar a diferença com juros, desconto, tarifa ou baixa parcial, escolha uma conta em aberto.",
+} as const;

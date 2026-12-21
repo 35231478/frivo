@@ -2,14 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { conciliar } from "@/lib/financeiro/conciliacao-server";
+import { AJUSTES_CONCILIACAO } from "@/lib/financeiro/conciliacao";
 
 const chave = z.string().min(3).max(80);
-const schema = z.object({ chave: chave.optional(), chaves: z.array(chave).min(1).max(50).optional() }).refine((d) => d.chave || d.chaves);
+const schema = z.object({ chave: chave.optional(), chaves: z.array(chave).min(1).max(50).optional(), ajuste: z.enum(AJUSTES_CONCILIACAO).nullish() }).refine((d) => d.chave || d.chaves);
 
 /**
  * POST — Conciliar a linha do banco com o lançamento do Frivo (docs/fluxo-extrato/proposta.md, Parte 7). Corpo:
  * `chave` do par ("r:", "p:", "t:", "cr:" ou "cp:" e o id) ou `chaves` (Buscar lançamento: mais de um, a soma igual
- * ao valor do banco). Só da empresa; Financeiro › Fluxo de caixa.
+ * ao valor do banco). `ajuste` (Revisar valores): JUROS, DESCONTO, TARIFA ou PARCIAL fecham a diferença na conta em aberto
+ * escolhida (lib/financeiro/conciliacao). Só da empresa; Financeiro › Fluxo de caixa.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ itemId: string }> }) {
   const g = await exigirPermissao("financeiro", "fluxoCaixa");
@@ -18,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ite
   if (!parsed.success) return NextResponse.json({ erro: "Escolha o lançamento do Frivo." }, { status: 400 });
   const { itemId } = await params;
   const u = g.session.user!;
-  const r = await conciliar({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, chave: parsed.data.chave, chaves: parsed.data.chaves });
+  const r = await conciliar({ empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, chave: parsed.data.chave, chaves: parsed.data.chaves, ajuste: parsed.data.ajuste });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json({ ok: true });
 }
