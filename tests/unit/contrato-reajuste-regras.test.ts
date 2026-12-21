@@ -3,8 +3,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  aniversarioDevido, mesAniversarioDe, percentualDe, primeiroAniversario, proximoAniversario, reajusteSugerivel, sugestaoReajuste,
-  textoCompetencia, textoPercentual, textoSugestao, valorReajustado,
+  aniversarioDevido, mesAniversarioDe, percentualDe, primeiroAniversario, proximoAniversario, reajusteSugerivel, resumoReajustesLigados, sugestaoReajuste,
+  textoCompetencia, textoPercentual, textoSemReajusteParaDecidir, textoSugestao, valorReajustado,
 } from "@/lib/contratos/reajuste";
 import { competenciasDoContrato } from "@/lib/financeiro/contrato-previsao";
 
@@ -95,5 +95,20 @@ describe("horizonte", () => {
     expect(futuras).toHaveLength(13);
     expect(futuras.at(-1)).toEqual({ ano: 2027, mes: 11 });
     expect(competenciasDoContrato(new Date(2014, 2, 1), null, hoje, 3).filter((c) => c.ano >= 2027).map((c) => c.mes)).toEqual([3, 6, 9]);
+  });
+});
+
+describe("tela vazia de Reajustes a aplicar", () => {
+  it("conta só os ligados (ativo, percentual fixo, com valor) e diz o próximo aniversário", () => {
+    const hoje = { ano: 2026, mes: 12 };
+    const r = resumoReajustesLigados([
+      { ...base, numero: "CT-1", dataInicio: new Date("2026-12-01T12:00:00Z") }, // 1º aniversário: dez/2027
+      { ...base, numero: "CT-2", dataInicio: new Date("2026-06-01T12:00:00Z") }, // jun/2027
+      { ...base, numero: "CT-3", status: "SUSPENSO" },
+      { ...base, numero: "CT-4", reajusteIndice: "IPCA" },
+    ], hoje);
+    expect(r).toEqual({ ligados: 2, proximo: { numero: "CT-2", aniversario: { ano: 2027, mes: 6 } } });
+    expect(sp(textoSemReajusteParaDecidir(r))).toBe("2 contratos têm reajuste anual ligado. O próximo aniversário é o do CT-2, em jun/2027: ele aparece aqui quando chegar.");
+    expect(textoSemReajusteParaDecidir(resumoReajustesLigados([], hoje))).toBe("Ligue “Reajuste anual” no contrato (aba Gestão), com percentual fixo.");
   });
 });
